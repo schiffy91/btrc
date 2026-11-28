@@ -1,48 +1,99 @@
-/* btrc standard library — one joinable native thread over a managed body.
- *
- * NativeWorker is the single owner of the pthread start/join envelope that the
- * background-job executor and native device providers share. start() retains
- * the worker, and through its field the body, in a calloc'd context for the
- * whole life of the thread, so no thread can outlive the object it runs;
- * join() releases that context and drops the body. A started worker is
- * therefore never destroyed before it is joined; an owner that drops it
- * unjoined leaks the thread rather than freeing what it runs. The thread
- * enters BTRC only through the runtime's foreign-thread boundary, so an
- * exception or cleanup failure in the body becomes a failed worker instead of
- * crossing the C ABI. A worker starts at most once and belongs to its owner
- * thread.
- */
+//! One joinable POSIX thread that runs btrc code, for the executor's
+//! workers and for native device providers that need a thread of their own.
+//!
+//! `start` keeps the worker, and through it the body, alive for the whole
+//! life of the thread, so no thread outlives what it runs; `join` lets them
+//! go. The thread enters btrc through the runtime's foreign-thread boundary,
+//! so an exception or a failed cleanup in the body marks the worker failed
+//! instead of crossing into C. A worker starts at most once. Only its owner
+//! thread calls `start`, `join`, `running` and `workerFailed`; nothing checks
+//! this.
+//!
+//! @example A count made on another thread
+//! ```btrc
+//! import Library.System.Concurrency.NativeWorker;
+//!
+//! class Counter implements INativeWorkerBody {
+//! 	public int count = 0;
+//!
+//! 	public Counter() {}
+//!
+//! 	public int workLoop() {
+//! 		for (int index = 0; index < 1000; index++) { self.count++; }
+//! 		return 0;
+//! 	}
+//! }
+//!
+//! int main() {
+//! 	Counter counter = Counter();
+//! 	NativeWorker worker = NativeWorker();
+//! 	if (worker.start(counter) != NATIVE_WORKER_STARTED) { return 1; }
+//! 	if (worker.start(counter) != NATIVE_WORKER_START_INVALID) { return 1; }
+//! 	if (!worker.join() || worker.running() || worker.workerFailed()) { return 1; }
+//! 	return counter.count == 1000 ? 0 : 1;
+//! }
+//! ```
 
-/* The managed work one native thread runs. workLoop returns 0 on success;
- * anything else, or an escaping exception, marks the worker failed. */
+/// The btrc code a `NativeWorker` thread runs.
 interface INativeWorkerBody {
+	/// Runs on the worker thread until the work is done.
+	///
+	/// @returns 0 on success; any other value, or an exception that escapes,
+	/// marks the worker failed
 	int workLoop();
 }
 
+/// The outcome of `NativeWorker.start`.
 enum NativeWorkerStartKind {
+	/// The thread is running the body.
 	NATIVE_WORKER_STARTED = 0,
+	/// The body is null, or the worker was already started.
 	NATIVE_WORKER_START_INVALID = 1,
+	/// The thread's context could not be allocated.
 	NATIVE_WORKER_START_OUT_OF_MEMORY = 2,
+	/// `pthread_create` failed.
 	NATIVE_WORKER_START_THREAD_FAILED = 3
 };
 
-/* The thread's only handle on BTRC state: one retained worker. */
+/// What a worker thread holds: one retained `NativeWorker`. Internal to
+/// `NativeWorker.start`.
 struct NativeWorkerContext {
 	NativeWorker worker;
 };
 
+/// Runs a context's body; the runtime's foreign-thread boundary calls it on
+/// the worker thread. Never call it directly.
+///
+/// @param raw a `NativeWorkerContext`
+/// @returns what the body's `workLoop` returned
 int nativeWorkerRun(void* raw) {
 	struct NativeWorkerContext* context = (struct NativeWorkerContext*)raw;
 	NativeWorker worker = context->worker;
 	return worker.runBody();
 }
 
+/// The `pthread_create` entry point of a worker thread. Never call it
+/// directly.
+///
+/// @param raw a `NativeWorkerContext`
+/// @returns null when the body returned 0; `raw` when it failed or threw
 void* nativeWorkerEntry(void* raw) {
 	int result = 1;
 	if (__btrc_native_thread_invoke(nativeWorkerRun, raw, &result) != 0) { return raw; }
 	return result == 0 ? null : raw;
 }
 
+/// The owner of one joinable thread that runs an `INativeWorkerBody`.
+///
+/// Join every started worker. A worker that is dropped without being joined
+/// leaks its thread, along with the body it runs, instead of freeing what the
+/// thread still uses.
+///
+/// @example
+///     import Library.System.Concurrency.NativeWorker;
+///
+///     NativeWorker idle = NativeWorker();
+///     if (idle.running() || !idle.join() || idle.workerFailed()) { return 1; }
 class NativeWorker {
 	private INativeWorkerBody? _body = null;
 	private struct NativeWorkerContext* _context = null;
@@ -51,10 +102,14 @@ class NativeWorker {
 	private bool _joined = false;
 	private bool _failed = false;
 
+	/// Makes a worker with no thread yet.
 	public NativeWorker() { self._handle = (pthread_t)0; }
 
-	/* Starts the thread running body.workLoop(). Anything but STARTED leaves
-	 * nothing retained and the worker unstarted. */
+	/// Starts a thread that runs `body.workLoop()`.
+	///
+	/// @param body the work; the worker keeps it until `join`
+	/// @returns `NATIVE_WORKER_STARTED`; any other kind leaves nothing
+	/// retained and the worker unstarted
 	public NativeWorkerStartKind start(INativeWorkerBody body) {
 		if (body == null || self._started) { return NATIVE_WORKER_START_INVALID; }
 		var context = (struct NativeWorkerContext*)calloc(1, sizeof(struct NativeWorkerContext));
@@ -74,17 +129,23 @@ class NativeWorker {
 		return NATIVE_WORKER_STARTED;
 	}
 
-	/* Internal: the thread entry's hook, called on the worker thread only
-	 * through nativeWorkerEntry. Owners never call it. */
+	/// Runs the body on the calling thread; the worker thread's entry calls
+	/// it. Owners never call it.
+	///
+	/// @returns what `workLoop` returned; 1 when there is no body
 	public int runBody() {
 		INativeWorkerBody? body = self._body;
 		if (body == null) { return 1; }
 		return body.workLoop();
 	}
 
-	/* Joins a started thread once and releases its context. False means the
-	 * join itself failed: the thread and everything it retains stay live for
-	 * a retry. An unstarted or already joined worker joins trivially. */
+	/// Blocks until the thread ends, then releases the worker's hold on
+	/// itself and the body.
+	///
+	/// @returns true when the thread was joined, and at once for a worker
+	/// that was never started or is already joined; false when
+	/// `pthread_join` failed, leaving the thread and what it holds alive for
+	/// another try
 	public bool join() {
 		if (!self._started || self._joined) { return true; }
 		void* result = null;
@@ -95,8 +156,16 @@ class NativeWorker {
 		return true;
 	}
 
+	/// Whether the worker was started and not yet joined.
+	///
+	/// @returns true from a successful `start` until `join`, even after the
+	/// body has returned
 	public bool running() { return self._started && !self._joined; }
 
+	/// Whether the body failed.
+	///
+	/// @returns true after `join` when `workLoop` returned a nonzero value or
+	/// threw; false before `join`
 	public bool workerFailed() { return self._failed; }
 
 	private void releaseContext() {

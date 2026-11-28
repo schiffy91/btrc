@@ -1,4 +1,28 @@
-/* btrc standard library — userspace filesystems (FUSE). */
+//! Everything needed to serve a file system, in one import: `Userspace`,
+//! `IUserspaceFileSystem` and `UserspaceRequest`.
+//!
+//! The module declares nothing itself. `UserspaceMemory` and
+//! `UserspaceForwarding` are imported on their own.
+//!
+//! @platform macos partial Imports `Userspace`, whose macOS provider is a
+//! placeholder: `Userspace.supported()` is false and `Userspace.mount` throws.
+//! @platform windows unsupported Imports `Userspace`, which has no Windows
+//! provider, so a program that imports this module does not build for
+//! Windows.
+//! @platform ios unsupported Imports `Userspace`, which has no iOS provider,
+//! so a program that imports this module does not build for iOS.
+//! @platform android unsupported Imports `Userspace`, which has no Android
+//! provider, so a program that imports this module does not build for
+//! Android.
+//!
+//! @example
+//!     import Library.System.FUSE;
+//!
+//!     if (Userspace.root() != 1L) { return 1; }
+//!     UserspaceError missing = UserspaceError.notFound();
+//!     if (missing.kind() != USERSPACE_NOT_FOUND) { return 1; }
+//!     UserspaceOptions options = UserspaceOptions();
+//!     if (options.name != "btrc") { return 1; }
 
 import Library.System.FUSE.IUserspaceFileSystem;
 import Library.System.FUSE.Userspace;

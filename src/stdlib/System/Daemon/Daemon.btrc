@@ -1,21 +1,90 @@
-/* btrc standard library — daemon specs and capability-based Unix supervision
- * The stdlib keeps daemon intent declarative. Platform-specific service
- * managers can consume DaemonSpec without changing app code.
- */
+//! A background service described as data, and the controller that starts,
+//! checks and stops it through protected control files.
+//!
+//! `DaemonSpec` names the service and the `Command` it runs. Its fields stay
+//! declarative, so a platform's own service manager can read them as they
+//! are. `DaemonController` runs the service under a supervisor of its own:
+//! the supervisor writes a control record holding a fresh 128-bit token and
+//! answers liveness probes that echo it, and a stop request is a file named
+//! and filled with that token. The token is the capability; the record's
+//! process id is informational, and the controller never signals a process.
+//!
+//! On Unix the supervisor is a `/bin/sh` script started under `nohup`. It
+//! runs the command in a process group of its own (with `setsid` when there
+//! is one, shell job control otherwise), sends `TERM` to the group on stop and
+//! `KILL` about a second later, and with `restart(true)` starts the command
+//! again whenever it exits. Control files and logs live in private (`0700`)
+//! directories and are owner-only (`0600`) regular files.
+//!
+//! On Windows the supervisor is a companion executable built with the
+//! application: the native build writes `<application>.btrc-supervisor.exe`
+//! beside it, and the two must ship together under those names. The
+//! application embeds the companion's digest, so a missing or changed
+//! companion fails `start`. The companion starts the command suspended,
+//! assigns it to a kill-on-close job object and only then resumes it; stop
+//! ends the whole job. It runs as the launching user and registers no Windows
+//! service.
+//!
+//! @example Starting, checking and stopping a service
+//! ```btrc no-run
+//! import Library.System.Daemon;
+//! import Library.System.FileSystem;
+//! import Library.System.Process;
+//!
+//! string state = FileSystem.tempDir("daemon-");
+//! if (state.isEmpty()) { return 1; }
+//! DaemonSpec spec = DaemonSpec("sleeper", Command("/bin/sleep").arg("30")).control(PathTools.join(state, "sleeper.control")).log(PathTools.join(state, "sleeper.log"));
+//! DaemonController controller = DaemonController();
+//! bool ok = controller.start(spec).ok() && controller.status(spec).ok();
+//! ok = ok && controller.start(spec).code == 1;
+//! ok = ok && controller.stop(spec).ok() && controller.status(spec).code == 1;
+//! FileSystem.removeRecursive(state);
+//! if (!ok) { return 1; }
+//! ```
 
 import Library.Core.Collections.Vector;
 import Library.System.Daemon.DaemonControl;
 import Library.System.FileSystem;
 import Library.System.Process;
 
+/// What a background service is: its name, the command it runs, where its
+/// control record and log live, its working directory, and whether it
+/// restarts.
+///
+/// The setters return the spec, so they chain. Nothing is checked until the
+/// spec is used: `DaemonController` refuses a bad name or an unsafe path with
+/// code 125.
+///
+/// @example
+///     import Library.System.Daemon;
+///     import Library.System.Process;
+///
+///     DaemonSpec spec = DaemonSpec("indexer", Command("indexer").arg("--watch")).restart(true).cwd("/");
+///     if (!spec.controlFile.endsWith("indexer.control") || !spec.logFile.endsWith("indexer.log")) { return 1; }
+///     if (!spec.autoRestart || spec.workingDirectory != "/") { return 1; }
+///     if (spec.renderStartCommand("relative.control", "relative.log") != "exit 125") { return 1; }
 class DaemonSpec {
+	/// The service's name: letters, digits, "-", "_" and "."; not "." or "..".
 	public string name;
+	/// The program and arguments the service runs.
 	public Command command;
+	/// The absolute path of the control record.
 	public string controlFile;
+	/// The absolute path of the log that receives the service's stdout and
+	/// stderr.
 	public string logFile;
+	/// The directory the service runs in; "" for the controller's own.
 	public string workingDirectory;
+	/// Whether the supervisor starts the command again each time it exits.
 	public bool autoRestart;
 
+	/// Describes a service with the default control record and log,
+	/// `<name>.control` and `<name>.log` in
+	/// `DaemonControlPaths.defaultDirectory()`, no working directory and no
+	/// restart.
+	///
+	/// @param name the service's name
+	/// @param command what it runs
 	public DaemonSpec(string name, Command command) {
 		self.name = name;
 		self.command = command;
@@ -26,49 +95,137 @@ class DaemonSpec {
 		self.autoRestart = false;
 	}
 
+	/// Sets where the control record lives.
+	///
+	/// @param path an absolute path in a private directory
+	/// @returns this spec
 	public DaemonSpec control(string path) {
 		self.controlFile = path;
 		return self;
 	}
 
+	/// Sets where the service's output goes.
+	///
+	/// @param path an absolute path in a private directory, not the control
+	/// record
+	/// @returns this spec
 	public DaemonSpec log(string path) {
 		self.logFile = path;
 		return self;
 	}
 
+	/// Sets the directory the service runs in.
+	///
+	/// @returns this spec
 	public DaemonSpec cwd(string path) {
 		self.workingDirectory = path;
 		return self;
 	}
 
+	/// Sets whether the supervisor starts the command again each time it
+	/// exits.
+	///
+	/// @returns this spec
 	public DaemonSpec restart(bool enabled) {
 		self.autoRestart = enabled;
 		return self;
 	}
 
-	/* This renders the controller's local supervisor for the canonical control
-	 * and log paths its caller prepared; it never rewrites the spec. Platform
-	 * service managers may continue to consume the declarative fields
-	 * directly. A path that is not already canonical, a control record that
-	 * exists, or an unsafe log renders a command that fails with 125. */
+	/// The `/bin/sh` command line that starts the Unix supervisor for this
+	/// spec, as `DaemonController.start` runs it.
+	///
+	/// The caller must already have prepared the paths: each one canonical,
+	/// as `DaemonControlFiles.canonicalFilePath` returns it, in a private
+	/// directory, with the control record absent and the log absent or an
+	/// owner-only file. It never changes the spec, and each call draws a new
+	/// token.
+	///
+	/// @param controlFile the canonical control record path
+	/// @param logFile the canonical log path
+	/// @returns the command line; "exit 125" when the name, the command or a
+	/// path is not acceptable, or no token can be drawn
+	/// @throws "DaemonSpec.renderStartCommand is unavailable on Windows: the
+	/// supervisor is a POSIX /bin/sh script; use DaemonController.start" on
+	/// Windows
+	/// @platform windows unsupported Always throws: the Windows supervisor is
+	/// a companion executable, not a shell script; use `DaemonController.start`.
+	/// @platform android unsupported The command runs `/bin/sh`, and Android's
+	/// shell is `/system/bin/sh`.
+	/// @platform ios unsupported The command starts a detached `/bin/sh`
+	/// supervisor, which an iOS app cannot run.
 	public string renderStartCommand(string controlFile, string logFile) { return DaemonHostProvider.renderStartCommand(self.name, self.command, self.workingDirectory, self.autoRestart, controlFile, logFile); }
 }
 
+/// Starts, checks and stops the services `DaemonSpec`s describe.
+///
+/// Every operation returns an `ExecResult` whose `code` is 0 on success, 1
+/// when no supervisor answers or a control record already exists, 124 when a
+/// stop missed its deadline, and 125 for an unsafe spec or a supervisor that
+/// failed to start or answer; `err` says which. Each call blocks while it
+/// waits for the supervisor.
+///
+/// @platform windows partial A companion executable supervises instead of
+/// `/bin/sh`; build the application with its native link plan and ship the
+/// `.btrc-supervisor.exe` beside it. A start whose outcome cannot be
+/// confirmed returns 125 with `startIndeterminate` set: check `status` before
+/// starting again. The token provider's `BCryptGenRandom` binding is selected
+/// only for the MinGW (`windows-gnu`) targets.
+/// @platform android unsupported `start` launches the supervisor with
+/// `/bin/sh`, and Android's shell is `/system/bin/sh`, so it fails with code
+/// 127.
+/// @platform ios unsupported Does not build: `start` launches the supervisor
+/// through `UnixShell`, whose provider uses `posix_spawn_file_actions_addchdir_np`,
+/// which the iOS SDK marks unavailable, and an iOS app cannot run a detached
+/// background process.
+/// @see DaemonSpec
 class DaemonController {
+	/// The shell `start` launches the Unix supervisor with; unused on Windows.
 	public UnixShell shell;
 
+	/// Makes a controller.
 	public DaemonController() { self.shell = UnixShell(); }
 
+	/// Starts the service and waits until its supervisor answers a probe.
+	///
+	/// It creates the default state directories when the spec uses them,
+	/// refuses an existing control record, and creates the log as an
+	/// owner-only file. It returns after the supervisor has written its record
+	/// and echoed a probe, waiting up to about 8 seconds in all.
+	///
+	/// @returns code 0 when the service runs; 1 with "daemon control record
+	/// already exists"; 125 with "unsafe daemon specification", "unsafe daemon
+	/// log file", "daemon supervisor did not publish control state" or "daemon
+	/// supervisor failed its liveness handshake"; on Unix the launching
+	/// shell's code with "failed to launch daemon supervisor" when the shell
+	/// failed
 	public ExecResult start(DaemonSpec spec) {
 		if (spec == null) { return ExecResult(125, "", "unsafe daemon specification", "daemon start"); }
 		return DaemonHostProvider.start(self.shell, spec.name, spec.command, spec.controlFile, spec.logFile, spec.workingDirectory, spec.autoRestart);
 	}
 
+	/// Asks the supervisor to stop the service and waits until its control
+	/// record is gone.
+	///
+	/// The supervisor ends the command's process group (on Windows, its job)
+	/// and removes its control files before it exits.
+	///
+	/// @param timeoutMilliseconds how long to wait for the record to go; more
+	/// than 0
+	/// @returns code 0 once the record is gone; 1 with "daemon supervisor is
+	/// not responding" when there is no valid record; 124 with "daemon did not
+	/// confirm termination before the deadline"; 125 with "invalid daemon stop
+	/// timeout", "unsafe daemon stop capability", "failed to create daemon
+	/// stop capability" or "unsafe daemon specification"
 	public ExecResult stop(DaemonSpec spec, int timeoutMilliseconds = 7500) {
 		if (spec == null) { return ExecResult(125, "", "unsafe daemon specification", "daemon stop"); }
 		return DaemonHostProvider.stop(spec.name, spec.command, spec.controlFile, spec.logFile, timeoutMilliseconds);
 	}
 
+	/// Checks that the supervisor answers a fresh probe, waiting up to 1.5
+	/// seconds.
+	///
+	/// @returns code 0 when it answers; 1 with "daemon supervisor is not
+	/// responding"; 125 with "unsafe daemon specification"
 	public ExecResult status(DaemonSpec spec) {
 		if (spec == null) { return ExecResult(125, "", "unsafe daemon specification", "daemon status"); }
 		return DaemonHostProvider.status(spec.name, spec.command, spec.controlFile, spec.logFile);

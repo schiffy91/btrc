@@ -1,0 +1,12 @@
+//! Terminal input and output: lines, prompts, hidden passwords, raw keys,
+//! the terminal's size and colours, and child processes on a
+//! pseudo-terminal.
+//!
+//! `Console` writes to standard output and standard error. `Terminal` reads
+//! lines and keys from standard input and describes the terminal on
+//! standard output. `TerminalPasswordInput` reads a password with the echo
+//! off and restores the terminal even when interrupted. These three have one
+//! provider for the Unix platforms (termios, ioctl and the C library) and one
+//! for Windows (the Win32 console API). `PTYProcess` runs a child on a
+//! pseudo-terminal, on Linux and macOS only; import it on its own, since
+//! `Library.System.Terminal.Terminal` does not bring it in.

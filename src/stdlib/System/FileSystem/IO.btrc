@@ -1,29 +1,77 @@
-/* btrc standard library — IO
- * Object-oriented file I/O, stream snapshots, and Path helpers.
- */
+//! Buffered file streams (`File`), whole-file helpers (`Path`), and the metadata
+//! types the exact handles share (`FileSnapshot`, `FileKind`).
+//!
+//! `File` wraps a C library stream (`fopen`). It follows the path when it opens,
+//! reads and writes through the C library's buffer, and closes when it is
+//! released. Failures return false or an empty value and set `failed()`, which
+//! stays set. Use one `File` from one thread at a time. When a file must not be
+//! swapped between a check and a read, use `FileSystem.openFileExact` instead.
+//!
+//! `DescriptorFlags` sets the descriptor flags the library's sockets and pipes
+//! rely on.
 
 import Library.Core.Bytes;
 import Library.Core.Data.JSON;
 import Library.Core.Collections.Vector;
 import Library.System.Platform;
 
-/* The descriptor flags every library socket and pipe sets: close-on-exec so
- * no child inherits it, and nonblocking I/O for deadline-driven waits. */
+/// The flags every library socket and pipe descriptor carries: close-on-exec, so
+/// no child process inherits it, and nonblocking I/O for deadline-driven waits.
+///
+/// @platform windows partial Every method returns false and changes nothing:
+/// the Windows provider has no descriptor flags to set.
 class DescriptorFlags {
+	/// Marks a descriptor close-on-exec.
+	///
+	/// @returns whether the flag is now set
 	class bool closeOnExec(int descriptor) { return IOHostProvider.closeOnExec(descriptor); }
 
+	/// Puts a descriptor in nonblocking mode.
+	///
+	/// @returns whether the flag is now set
 	class bool nonblocking(int descriptor) { return IOHostProvider.nonblocking(descriptor); }
 
+	/// Sets close-on-exec and, when asked, nonblocking mode.
+	///
+	/// @param nonblocking whether to set nonblocking mode as well
+	/// @returns whether every requested flag is set; nonblocking mode is not tried
+	/// when close-on-exec fails
 	class bool configure(int descriptor, bool nonblocking) { return DescriptorFlags.closeOnExec(descriptor) && (!nonblocking || DescriptorFlags.nonblocking(descriptor)); }
 }
 
+/// What `File.readLineBounded` found.
 enum BoundedLineReadKind {
+	/// A line was read.
 	FILE_LINE_READ_LINE = 0,
+	/// No bytes were left.
 	FILE_LINE_READ_END = 1,
+	/// The line was longer than the limit; it was read through its newline and
+	/// dropped.
 	FILE_LINE_READ_LIMIT_EXCEEDED = 2,
+	/// Reading failed, or the file was closed or had failed before.
 	FILE_LINE_READ_IO_FAILED = 3
 };
 
+/// One line read with a length limit, as `File.readLineBounded` returns it.
+///
+/// @example
+///     import Library.System.FileSystem;
+///     import Library.System.FileSystem.IO;
+///
+///     string directory = FileSystem.tempDir("lines-");
+///     if (directory.isEmpty()) { return 1; }
+///     string path = PathTools.join(directory, "input.txt");
+///     bool ok = Path.writeAll(path, "short\nthis line is too long\nend");
+///     File input = File(path, "rb");
+///     BoundedLineRead first = input.readLineBounded(8);
+///     BoundedLineRead second = input.readLineBounded(8);
+///     BoundedLineRead third = input.readLineBounded(8);
+///     BoundedLineRead fourth = input.readLineBounded(8);
+///     ok = ok && first.hasLine() && first.lineText() == "short" && second.limitExceeded();
+///     ok = ok && third.hasLine() && third.lineText() == "end" && fourth.atEnd();
+///     input.close();
+///     FileSystem.removeRecursive(directory);
+///     if (!ok) { return 1; }
 class BoundedLineRead {
 	private BoundedLineReadKind _kind;
 	private Bytes _payload;
@@ -33,31 +81,72 @@ class BoundedLineRead {
 		self._payload = payload;
 	}
 
+	/// The result for a line read.
+	///
+	/// @param payload the line's bytes, without its ending
+	/// @returns the result
 	class BoundedLineRead Line(Bytes payload) { return BoundedLineRead(FILE_LINE_READ_LINE, payload); }
 
+	/// The result when no bytes were left.
+	///
+	/// @returns the result
 	class BoundedLineRead End() { return BoundedLineRead(FILE_LINE_READ_END, Bytes()); }
 
+	/// The result for a line longer than the limit.
+	///
+	/// @returns the result
 	class BoundedLineRead LimitExceeded() { return BoundedLineRead(FILE_LINE_READ_LIMIT_EXCEEDED, Bytes()); }
 
+	/// The result for a failed read.
+	///
+	/// @returns the result
 	class BoundedLineRead Failed() { return BoundedLineRead(FILE_LINE_READ_IO_FAILED, Bytes()); }
 
+	/// Which of the four results this is.
+	///
+	/// @returns the kind
 	public BoundedLineReadKind kind() { return self._kind; }
 
+	/// Whether a line was read.
+	///
+	/// @returns true when `lineBytes` and `lineText` have a line to give
 	public bool hasLine() { return self._kind == FILE_LINE_READ_LINE; }
 
+	/// Whether the stream had no bytes left.
+	///
+	/// @returns true at the end
 	public bool atEnd() { return self._kind == FILE_LINE_READ_END; }
 
+	/// Whether the line was longer than the limit.
+	///
+	/// @returns true when the line was dropped
 	public bool limitExceeded() { return self._kind == FILE_LINE_READ_LIMIT_EXCEEDED; }
 
+	/// Whether reading failed.
+	///
+	/// @returns true on failure
 	public bool ioFailed() { return self._kind == FILE_LINE_READ_IO_FAILED; }
 
+	/// A copy of the line's bytes, without its ending.
+	///
+	/// @returns the bytes
+	/// @throws "bounded line has no bytes" when no line was read
 	public Bytes lineBytes() {
 		if (self._kind != FILE_LINE_READ_LINE) { throw "bounded line has no bytes"; }
 		return self._payload.slice(0, self._payload.length);
 	}
 
+	/// Whether the line is valid UTF-8 with no NUL byte, so `lineText` accepts it.
+	///
+	/// @returns false when no line was read
 	public bool lineIsNulFreeUtf8() { return self._kind == FILE_LINE_READ_LINE && self._payload.isNulFreeUtf8(); }
 
+	/// The line as text, without its ending.
+	///
+	/// @returns the text
+	/// @throws "bounded line has no text" when no line was read
+	/// @throws "bounded line is not NUL-free UTF-8" when the bytes are not valid
+	/// UTF-8 or contain a NUL
 	public string lineText() {
 		if (self._kind != FILE_LINE_READ_LINE) { throw "bounded line has no text"; }
 		if (!self._payload.isNulFreeUtf8()) { throw "bounded line is not NUL-free UTF-8"; }
@@ -65,14 +154,49 @@ class BoundedLineRead {
 	}
 }
 
-/* Copied metadata shared by stream inspection and exact filesystem handles. */
+/// What kind of entry a `FileSnapshot` describes.
 enum FileKind {
+	/// A regular file.
 	FILE_REGULAR = 0,
+	/// A directory.
 	FILE_DIRECTORY = 1,
+	/// A symbolic link. On Windows also a junction, a mount point or another
+	/// name-surrogate reparse point.
 	FILE_SYMLINK = 2,
+	/// Anything else: a device, socket, pipe or FIFO.
 	FILE_OTHER = 3
 };
 
+/// Metadata copied from one look at a file-system entry: its kind, size,
+/// identity, mode and times.
+///
+/// A snapshot never changes once made. `sameObject` compares identity, the device
+/// and inode. `sameVersion` also compares kind, size, mode and the modification
+/// and status-change times, so a file rewritten in place gets a new version.
+///
+/// @platform windows partial The device is the volume serial number and the
+/// inode the 64-bit file ID. The mode is made up from the attributes (`0666`, or
+/// `0444` when read-only, plus `0111` for a directory, and `0777` for a link), not
+/// read from the access control list, and a directory's size is 0.
+///
+/// @example
+///     import Library.System.FileSystem;
+///     import Library.System.FileSystem.IO;
+///
+///     string directory = FileSystem.tempDir("snapshot-");
+///     if (directory.isEmpty()) { return 1; }
+///     string path = PathTools.join(directory, "data.txt");
+///     bool ok = FileSystem.writeText(path, "one");
+///     File file = File(path, "rb");
+///     FileSnapshotRead read = file.snapshot();
+///     FileSnapshot? named = FileSystem.inspect(path);
+///     ok = ok && read.ok() && named != null && read.snapshot().sameObject(named) && read.snapshot().sameVersion(named);
+///     ok = ok && read.snapshot().kind() == FILE_REGULAR && read.snapshot().size() == 3LL;
+///     file.close();
+///     ok = ok && file.snapshot().kind() == FILE_SNAPSHOT_CLOSED;
+///     FileSystem.removeRecursive(directory);
+///     if (!ok) { return 1; }
+/// @see FileSystem.inspect
 class FileSnapshot {
 	private FileKind _kind;
 	private long long _size;
@@ -84,6 +208,17 @@ class FileSnapshot {
 	private unsigned long long _changedSeconds;
 	private unsigned long long _changedNanoseconds;
 
+	/// Builds a snapshot from its fields.
+	///
+	/// @param size the size in bytes
+	/// @param device the id of the file system that holds the entry (`st_dev`)
+	/// @param inode the entry's number on that file system (`st_ino`)
+	/// @param mode the type and permission bits (`st_mode`)
+	/// @param modifiedSeconds the modification time, in seconds since 1970
+	/// @param modifiedNanoseconds the nanoseconds within that second
+	/// @param changedSeconds the status-change time (`st_ctime`), in seconds since
+	/// 1970
+	/// @param changedNanoseconds the nanoseconds within that second
 	public FileSnapshot(FileKind kind, long long size, unsigned long long device, unsigned long long inode, unsigned long long mode, unsigned long long modifiedSeconds, unsigned long long modifiedNanoseconds, unsigned long long changedSeconds, unsigned long long changedNanoseconds) {
 		self._kind = kind;
 		self._size = size;
@@ -96,6 +231,13 @@ class FileSnapshot {
 		self._changedNanoseconds = changedNanoseconds;
 	}
 
+	/// Builds a snapshot from the array the providers fill.
+	///
+	/// Package plumbing for the providers.
+	///
+	/// @param fields nine values in constructor order, the kind first as a code: 0
+	/// regular, 1 directory, 2 symbolic link, anything else other
+	/// @returns the snapshot
 	class FileSnapshot fromFields(long long* fields) {
 		FileKind kind = FILE_OTHER;
 		if (fields[0] == 0LL) {
@@ -108,23 +250,54 @@ class FileSnapshot {
 		return FileSnapshot(kind, fields[1], (unsigned long long)fields[2], (unsigned long long)fields[3], (unsigned long long)fields[4], (unsigned long long)fields[5], (unsigned long long)fields[6], (unsigned long long)fields[7], (unsigned long long)fields[8]);
 	}
 
+	/// What kind of entry this is.
+	///
+	/// @returns the kind
 	public FileKind kind() { return self._kind; }
 
+	/// The entry's size.
+	///
+	/// @returns the size in bytes; for a symbolic link, the length of its text
 	public long long size() { return self._size; }
 
-	/* The file system that holds the entry (st_dev; the volume serial number
-	 * on Windows). Two entries on one device can be renamed into each other. */
+	/// The file system that holds the entry (`st_dev`; the volume serial number on
+	/// Windows).
+	///
+	/// Two entries on one device can be renamed into each other.
+	///
+	/// @returns the device id
 	public unsigned long long device() { return self._device; }
 
-	/* The entry's number on its device (st_ino; the file index on Windows). */
+	/// The entry's number on its device (`st_ino`; the file ID on Windows).
+	///
+	/// @returns the inode number
 	public unsigned long long inode() { return self._inode; }
 
+	/// Whether this entry was modified later than `other`.
+	///
+	/// @param other the snapshot to compare with; it must not be null
+	/// @returns true when this modification time is strictly later
 	public bool modifiedAfter(FileSnapshot other) { return self._modifiedSeconds > other._modifiedSeconds || (self._modifiedSeconds == other._modifiedSeconds && self._modifiedNanoseconds > other._modifiedNanoseconds); }
 
+	/// Whether two snapshots describe the same object: the same device and inode.
+	///
+	/// @returns false when `other` is null
 	public bool sameObject(FileSnapshot other) { return other != null && self._device == other._device && self._inode == other._inode; }
 
+	/// Whether two snapshots agree on kind, size, mode and modification time,
+	/// whatever object each describes.
+	///
+	/// This is for content that never changes once written but may be replaced by
+	/// an identical copy, such as a store whose files are deduplicated into hard
+	/// links: the inode and change time move, the rest does not.
+	///
+	/// @returns false when `other` is null
 	public bool sameImmutableVersion(FileSnapshot other) { return other != null && self._kind == other._kind && self._size == other._size && self._mode == other._mode && self._modifiedSeconds == other._modifiedSeconds && self._modifiedNanoseconds == other._modifiedNanoseconds; }
 
+	/// Whether two snapshots describe the same object in the same state.
+	///
+	/// @returns true when `sameObject` holds and kind, size, mode, modification time
+	/// and change time are all equal; false when `other` is null
 	public bool sameVersion(FileSnapshot other) { return self.sameObject(other) && self._kind == other._kind && self._size == other._size && self._mode == other._mode && self._modifiedSeconds == other._modifiedSeconds && self._modifiedNanoseconds == other._modifiedNanoseconds && self._changedSeconds == other._changedSeconds && self._changedNanoseconds == other._changedNanoseconds; }
 
 	private void appendU64(Bytes bytes, unsigned long long value) {
@@ -133,6 +306,10 @@ class FileSnapshot {
 		}
 	}
 
+	/// The snapshot as bytes, for use in a cache key.
+	///
+	/// @returns 73 bytes: a format byte (1), then the nine fields as little-endian
+	/// 64-bit values in constructor order
 	public Bytes cacheToken() {
 		Bytes token = Bytes();
 		token.append(1);
@@ -149,13 +326,20 @@ class FileSnapshot {
 	}
 }
 
+/// Whether `File.snapshot` could describe the stream.
 enum FileSnapshotReadKind {
+	/// The snapshot was read.
 	FILE_SNAPSHOT_AVAILABLE = 0,
+	/// The `File` is closed.
 	FILE_SNAPSHOT_CLOSED = 1,
+	/// The platform cannot describe the stream: on Windows, a file whose ID is wider
+	/// than 64 bits (ReFS).
 	FILE_SNAPSHOT_UNSUPPORTED = 2,
+	/// The system call failed; see `nativeCode`.
 	FILE_SNAPSHOT_FAILED = 3
 };
 
+/// The metadata of an open `File`'s stream, or why there is none.
 class FileSnapshotRead {
 	private FileSnapshotReadKind _kind;
 	private FileSnapshot? _snapshot;
@@ -167,27 +351,74 @@ class FileSnapshotRead {
 		self._nativeCode = nativeCode;
 	}
 
+	/// Wraps a snapshot as a success.
+	///
+	/// @returns the result
 	class FileSnapshotRead Available(FileSnapshot snapshot) { return FileSnapshotRead(FILE_SNAPSHOT_AVAILABLE, snapshot, 0); }
 
+	/// The result for a closed file.
+	///
+	/// @returns the result
 	class FileSnapshotRead Closed() { return FileSnapshotRead(FILE_SNAPSHOT_CLOSED, null, 0); }
 
+	/// The result for a stream the platform cannot describe.
+	///
+	/// @returns the result
 	class FileSnapshotRead Unsupported() { return FileSnapshotRead(FILE_SNAPSHOT_UNSUPPORTED, null, 0); }
 
+	/// The result for a failed system call.
+	///
+	/// @param nativeCode errno, or a Win32 error code on Windows
+	/// @returns the result
 	class FileSnapshotRead Failed(int nativeCode) { return FileSnapshotRead(FILE_SNAPSHOT_FAILED, null, nativeCode); }
 
+	/// Which of the four results this is.
+	///
+	/// @returns the kind
 	public FileSnapshotReadKind kind() { return self._kind; }
 
+	/// Whether a snapshot is available.
+	///
+	/// @returns true when `snapshot` holds one
 	public bool ok() { return self._kind == FILE_SNAPSHOT_AVAILABLE; }
 
+	/// The stream's metadata.
+	///
+	/// @returns the snapshot
+	/// @throws "file stream snapshot is unavailable" unless `ok()`
 	public FileSnapshot snapshot() {
 		FileSnapshot? snap = self._snapshot;
 		if (snap == null) { throw "file stream snapshot is unavailable"; }
 		return snap;
 	}
 
+	/// The system's code for a failed read.
+	///
+	/// @returns errno (a Win32 error code on Windows) for `FILE_SNAPSHOT_FAILED`,
+	/// otherwise 0
 	public int nativeCode() { return self._nativeCode; }
 }
 
+/// A file opened through the C library's buffered streams.
+///
+/// Reads and writes return false or empty values on failure and set `failed()`,
+/// which stays set. The file is closed by `close` or when the object is released.
+///
+/// @example
+///     import Library.System.FileSystem;
+///     import Library.System.FileSystem.IO;
+///
+///     string directory = FileSystem.tempDir("io-");
+///     if (directory.isEmpty()) { return 1; }
+///     string path = PathTools.join(directory, "lines.txt");
+///     File output = File(path, "wb");
+///     bool ok = output.writeLine("alpha") && output.write("beta\r\n") && output.close();
+///     File input = File(path, "rb");
+///     ok = ok && input.ok() && input.readLine() == "alpha" && input.readLine() == "beta";
+///     ok = ok && input.readLine() == "" && input.eof() && !input.failed() && input.close();
+///     FileSystem.removeRecursive(directory);
+///     if (!ok) { return 1; }
+/// @see Path
 class File {
 	private FILE* handle;
 	private string path;
@@ -196,6 +427,14 @@ class File {
 	private bool ownsHandle;
 	private bool ioFailed;
 
+	/// Opens `path` with `fopen`; check `ok()` before using the file.
+	///
+	/// @param path the file; null leaves the object closed and failed
+	/// @param mode an `fopen` mode such as "r", "w", "a" or "r+", with "b" for
+	/// binary; null leaves the object closed and failed
+	/// @platform windows partial Without "b" in `mode` the C runtime opens the file
+	/// in text mode, which turns "\r\n" into "\n" when reading and "\n" into "\r\n"
+	/// when writing. Add "b" for exact bytes, as `Path.readAll` does.
 	public File(string path, string mode = "r") {
 		self.path = path == null ? "" : path;
 		self.mode = mode == null ? "" : mode;
@@ -205,11 +444,21 @@ class File {
 		self.ioFailed = !self.isOpen;
 	}
 
+	/// Whether the file is open.
+	///
+	/// @returns false when opening failed and after `close`
 	public bool ok() { return self.isOpen; }
 
+	/// Whether opening, or any read, write, flush or close since, failed.
+	///
+	/// @returns true once a failure happened; it is never cleared
 	public bool failed() { return self.ioFailed; }
 
-	/* Copied metadata from this stream's descriptor, never a fresh path open. */
+	/// The metadata of the open stream, read from its descriptor and never from the
+	/// path.
+	///
+	/// @returns the snapshot, or why there is none (`FILE_SNAPSHOT_CLOSED` for a
+	/// closed file)
 	public FileSnapshotRead snapshot() {
 		if (!self.isOpen) { return FileSnapshotRead.Closed(); }
 		long long fields[14];
@@ -219,8 +468,18 @@ class File {
 		return FileSnapshotRead.Available(FileSnapshot.fromFields(fields));
 	}
 
+	/// The rest of the file as text.
+	///
+	/// @returns the remaining bytes as a string; "" when closed. A NUL byte ends a
+	/// string, so read binary data with `readBytes`
 	public string read() { return self.readBytes().toStringLossy(); }
 
+	/// The next line, without its ending.
+	///
+	/// A "\r\n" ending loses both characters; a "\r" anywhere else is kept.
+	///
+	/// @returns the line; "" at the end of the file and when closed, so check `eof()`
+	/// to tell an empty line from the end
 	public string readLine() {
 		if (!self.isOpen) { return ""; }
 		Bytes line = Bytes();
@@ -243,6 +502,16 @@ class File {
 		return line.toStringLossy();
 	}
 
+	/// The next line, refusing one longer than a limit.
+	///
+	/// The last line is returned whether or not it ends with a newline, and a
+	/// "\r\n" ending loses both characters.
+	///
+	/// @param maximumBytes the most bytes a line may hold, not counting its ending
+	/// @returns the line; `atEnd()` when no bytes are left; `limitExceeded()` for a
+	/// longer line, which is consumed through its newline; `ioFailed()` when the file
+	/// is closed, failed before, or the read fails
+	/// @throws "bounded line maximumBytes is negative" for a negative limit
 	public BoundedLineRead readLineBounded(int maximumBytes) {
 		if (maximumBytes < 0) { throw "bounded line maximumBytes is negative"; }
 		if (!self.isOpen || self.ioFailed) { return BoundedLineRead.Failed(); }
@@ -294,6 +563,10 @@ class File {
 		return BoundedLineRead.End();
 	}
 
+	/// Every remaining line.
+	///
+	/// @returns the lines without their endings, empty lines included, but no empty
+	/// line after a final newline; reading stops at a failure, so check `failed()`
 	public Vector<string> readLines() {
 		Vector<string> lines = [];
 		if (!self.isOpen) { return lines; }
@@ -307,6 +580,10 @@ class File {
 		return lines;
 	}
 
+	/// The rest of the file as bytes.
+	///
+	/// @returns the bytes read; empty when closed; on a read error, the bytes before
+	/// it, with `failed()` set
 	public Bytes readBytes() {
 		Bytes out = Bytes();
 		if (!self.isOpen) { return out; }
@@ -320,6 +597,10 @@ class File {
 		return out;
 	}
 
+	/// Writes bytes at the current position.
+	///
+	/// @returns true when every byte was written (an empty buffer writes nothing);
+	/// false when closed, `b` is null or a write falls short
 	public bool writeBytes(Bytes b) {
 		if (!self.isOpen || b == null) { return false; }
 		int total = b.length;
@@ -340,6 +621,12 @@ class File {
 		return true;
 	}
 
+	/// Makes the object read and write a C stream it does not own, after closing the
+	/// file it had.
+	///
+	/// The object never closes `h`; its owner does. The path becomes "".
+	///
+	/// @param h the stream; NULL leaves the object closed and failed
 	public void setHandle(FILE* h) {
 		bool closeFailed = false;
 		if (self.isOpen) { closeFailed = !self.close(); }
@@ -350,6 +637,9 @@ class File {
 		self.ioFailed = closeFailed || !self.isOpen;
 	}
 
+	/// Writes text at the current position, without a newline.
+	///
+	/// @returns false when closed, `text` is null or the write fails
 	public bool write(string text) {
 		if (!self.isOpen || text == null) { return false; }
 		bool wrote = (int)fputs(text, self.handle) != EOF;
@@ -357,6 +647,9 @@ class File {
 		return wrote;
 	}
 
+	/// Writes text and then "\n".
+	///
+	/// @returns false when closed, `text` is null or a write fails
 	public bool writeLine(string text) {
 		if (!self.write(text)) { return false; }
 		bool wroteNewline = (int)fputc('\n', self.handle) != EOF;
@@ -366,6 +659,11 @@ class File {
 
 	public void __del__() { self.close(); }
 
+	/// Closes the file; calling it again does nothing.
+	///
+	/// @returns false when closing failed, which can report a write error from
+	/// buffered data; true when the file was already closed. A stream given to
+	/// `setHandle` is let go, not closed
 	public bool close() {
 		if (!self.isOpen) { return true; }
 		int status = self.ownsHandle ? fclose(self.handle) : 0;
@@ -376,11 +674,18 @@ class File {
 		return status == 0;
 	}
 
+	/// Whether a read has run into the end of the file.
+	///
+	/// @returns true when closed, or once a read reached the end; false before any
+	/// read has tried to go past it
 	public bool eof() {
 		if (!self.isOpen) { return true; }
 		return feof(self.handle) != 0;
 	}
 
+	/// Hands buffered data to the operating system. It does not sync the disk.
+	///
+	/// @returns false when closed or the flush fails
 	public bool flush() {
 		if (!self.isOpen) { return false; }
 		bool flushed = (int)fflush(self.handle) == 0;
@@ -389,9 +694,33 @@ class File {
 	}
 }
 
+/// Whole-file reads and writes by path, with no detail about failures.
+///
+/// @example
+///     import Library.Core.Data.JSON;
+///     import Library.System.FileSystem;
+///     import Library.System.FileSystem.IO;
+///
+///     string directory = FileSystem.tempDir("path-");
+///     if (directory.isEmpty()) { return 1; }
+///     string path = PathTools.join(directory, "settings.json");
+///     bool ok = Path.writeAll(path, "{\"retries\": 3}") && Path.exists(path);
+///     JSONValue settings = Path.readJSON(path);
+///     ok = ok && !settings.isError() && settings.get("retries").asInt() == 3;
+///     ok = ok && Path.readAll(PathTools.join(directory, "missing")) == "";
+///     FileSystem.removeRecursive(directory);
+///     if (!ok) { return 1; }
+/// @see FileSystem
 class Path {
+	/// Whether `stat` succeeds on the path, following symbolic links.
+	///
+	/// @returns false for null, a dangling link, or a path that cannot be examined
 	class bool exists(string path) { return IOHostProvider.pathExists(path); }
 
+	/// A whole file as text, read in binary mode.
+	///
+	/// @returns the contents; "" when the file cannot be opened, read or closed, the
+	/// same as for an empty file
 	class string readAll(string path) {
 		var f = File(path, "rb");
 		if (!f.ok()) { return ""; }
@@ -401,8 +730,19 @@ class Path {
 		return content;
 	}
 
+	/// Parses a whole file as JSON.
+	///
+	/// @returns the parsed value; an error value (`isError()`) when the file cannot
+	/// be read or is not valid JSON
 	class JSONValue readJSON(string path) { return JSONValue.parse(Path.readAll(path)); }
 
+	/// Creates or truncates a file and writes text to it, in binary mode.
+	///
+	/// The write is not atomic: a reader can see a partial file, and a failure can
+	/// leave one behind.
+	///
+	/// @returns false for a null argument or any failure
+	/// @see FileSystem.writeAtomic
 	class bool writeAll(string path, string content) {
 		if (path == null || content == null) { return false; }
 		var f = File(path, "wb");

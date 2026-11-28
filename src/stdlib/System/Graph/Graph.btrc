@@ -1,14 +1,51 @@
-/* btrc standard library — graph-based execution helpers
- *
- * This module keeps the graph mechanics generic: JSONValue graph parsing, CLI
- * target/arg parsing, status listing, and dependency traversal. Callers keep
- * domain-specific readiness checks and node execution in their own runners.
- *
- * A node can be switched off without being removed: its `disabled` field holds
- * the reason, which is the only thing that marks it. A disabled node keeps its
- * place in the graph and in `required`; the runner is expected to skip it and
- * say why. A node that still runs may not depend on one that does not.
- */
+//! Dependency graphs of named steps, read from JSON and put in run order.
+//!
+//! The module keeps the graph mechanics generic: parsing a graph file,
+//! reading targets and `--arg key=value` pairs from a command line, listing
+//! the nodes and ordering them so every node comes after the nodes it
+//! depends on. A runner keeps its own readiness checks and runs each node
+//! itself.
+//!
+//! A graph file is one JSON object:
+//!
+//! ```
+//! {
+//!   "name": "release",
+//!   "workspaceRoot": "..",
+//!   "default": ["package"],
+//!   "required": ["test"],
+//!   "nodes": [
+//!     {"id": "build", "spec": "steps/build.json", "args": {"jobs": 8}},
+//!     {"id": "test", "spec": "steps/test.json", "after": ["build"]},
+//!     {"id": "package", "spec": "steps/package.json", "after": ["test"]},
+//!     {"id": "sign", "spec": "steps/sign.json", "disabled": "no signing key on CI"}
+//!   ]
+//! }
+//! ```
+//!
+//! Every field but `nodes` and each node's `id` and `spec` may be left out.
+//! Relative paths are resolved against the directory of the graph file.
+//!
+//! A node can be switched off without being removed: its `disabled` field
+//! holds the reason, which is the only thing that marks it. A disabled node
+//! keeps its place in the graph and in `required`; the runner is expected to
+//! skip it and say why. A node that still runs may not depend on one that
+//! does not.
+//!
+//! Errors in a graph are data errors, so they throw catchable messages
+//! rather than ending the process.
+//!
+//! @example
+//!     import Library.Core.Collections.Vector;
+//!     import Library.System.Graph;
+//!
+//!     string text = "{\"nodes\": [{\"id\": \"fetch\", \"spec\": \"fetch.json\"}, {\"id\": \"build\", \"spec\": \"build.json\", \"after\": [\"fetch\"]}, {\"id\": \"docs\", \"spec\": \"docs.json\", \"disabled\": \"no doc tools\"}]}";
+//!     ExecutionGraph graph = GraphParser.parse(text, "/work/graph.json");
+//!     GraphTraversal traversal = GraphTraversal(graph);
+//!     Vector<string> order = traversal.order(["build"]);
+//!     if (!traversal.ok() || order.join(",") != "fetch,build") { return 1; }
+//!     if (graph.resolvedSpecPath(graph.node("build")) != "/work/build.json") { return 1; }
+//!     if (graph.enabledTargets(graph.defaultTargets()).join(",") != "fetch,build") { return 1; }
 
 import Library.Core.Collections.Map;
 import Library.Core.Collections.Set;
@@ -19,13 +56,35 @@ import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
 import Library.System.Terminal.Console;
 
+/// One step of a graph: its id, the file that describes it, what it waits
+/// for and its arguments.
+///
+/// @example
+///     import Library.System.Graph;
+///
+///     GraphNode node = GraphNode();
+///     node.id = "lint";
+///     node.specPath = "lint.json";
+///     if (!node.enabled()) { return 1; }
+///     node.disabled = "linter not installed";
+///     if (node.enabled()) { return 1; }
 class GraphNode {
+	/// The node's name, unique in its graph.
 	public string id;
+	/// The path of the file that describes the step (the JSON `spec`), as
+	/// written; `ExecutionGraph.resolvedSpecPath` resolves it.
 	public string specPath;
+	/// The ids of the nodes that must run before this one (the JSON
+	/// `after`).
 	public Vector<string> after;
+	/// The step's arguments (the JSON `args`). A JSON string is kept as
+	/// decoded text and any other value as its compact JSON text, so 8 is
+	/// "8".
 	public Map<string, string> args;
+	/// Why the node is not run, or empty for a node that is.
 	public string disabled;  // why this node is not run; empty for a node that is
 
+	/// Makes a node with every field empty.
 	public GraphNode() {
 		self.id = "";
 		self.specPath = "";
@@ -34,18 +93,56 @@ class GraphNode {
 		self.disabled = "";
 	}
 
+	/// Whether the node is run.
+	///
+	/// @returns false when `disabled` holds a reason
 	public bool enabled() { return self.disabled.isEmpty(); }
 }
 
+/// A parsed graph: its nodes in file order, its default and required
+/// targets, and where its relative paths start.
+///
+/// `GraphParser` builds one from JSON and validates it. A graph built by
+/// hand is not checked until `validationError` or `valid` is called.
+///
+/// @example Building a graph by hand
+///     import Library.System.Graph;
+///
+///     ExecutionGraph graph = ExecutionGraph();
+///     graph.baseDir = "/work";
+///     GraphNode build = GraphNode();
+///     build.id = "build";
+///     build.specPath = "build.json";
+///     GraphNode test = GraphNode();
+///     test.id = "test";
+///     test.specPath = "/specs/test.json";
+///     test.after.push("build");
+///     graph.nodes.push(build);
+///     graph.nodes.push(test);
+///     if (!graph.valid() || graph.hasNode("deploy")) { return 1; }
+///     if (graph.resolvedSpecPath(test) != "/specs/test.json") { return 1; }
+///     if (graph.resolvedSpecPath(build) != "/work/build.json") { return 1; }
 class ExecutionGraph {
+	/// The graph's name (the JSON `name`), "graph" when the file gives none.
 	public string name;
+	/// The path the graph was read from, as given to the parser; "" for a
+	/// graph built by hand.
 	public string path;
+	/// The directory relative paths are resolved against: the graph file's
+	/// directory, or "." by default.
 	public string baseDir;
+	/// The workspace root as written (the JSON `workspaceRoot`), "." by
+	/// default; `resolvedWorkspaceRoot` resolves it.
 	public string workspaceRoot;
+	/// The targets to run when none are named (the JSON `default`).
 	public Vector<string> defaults;
+	/// The targets a runner must not skip (the JSON `required`). The module
+	/// only checks that they exist.
 	public Vector<string> required;
+	/// The nodes, in file order.
 	public Vector<GraphNode> nodes;
 
+	/// Makes an empty graph named "graph" whose paths resolve against ".".
 	public ExecutionGraph() {
 		self.name = "graph";
 		self.path = "";
@@ -56,19 +153,41 @@ class ExecutionGraph {
 		self.nodes = [];
 	}
 
+	/// Resolves a path against a base directory.
+	///
+	/// @param base the directory a relative `value` is joined onto
+	/// @param value the path to resolve
+	/// @returns `value` itself when it starts with "/", otherwise `base` and
+	/// `value` joined
+	/// @platform windows partial Only a path that starts with "/" counts as
+	/// absolute, so a drive path such as `C:\specs\a.json` is joined onto the
+	/// base. Write absolute paths in a graph with forward slashes from the
+	/// root, or keep them relative.
 	public string resolvePath(string base, string value) {
 		if (value.startsWith("/")) { return value; }
 		return PathTools.join(base, value);
 	}
 
+	/// The workspace root, resolved against `baseDir`.
+	///
+	/// @returns the resolved path
 	public string resolvedWorkspaceRoot() { return self.resolvePath(self.baseDir, self.workspaceRoot); }
 
+	/// A node's spec file, resolved against `baseDir`.
+	///
+	/// @param node a node of this graph
+	/// @returns the resolved path
 	public string resolvedSpecPath(GraphNode node) { return self.resolvePath(self.baseDir, node.specPath); }
 
-	/* Looks up a node by id. Unknown ids are a DATA error (the graph came from
-     * user JSON), so this throws a catchable message instead of aborting the
-     * whole process. Wrap in try/catch, or pre-validate with valid() /
-     * validationError() / GraphValidation.nodeIds(). */
+	/// Looks up a node by id.
+	///
+	/// An unknown id is a data error (the graph came from user JSON), so this
+	/// throws a catchable message instead of ending the process. Check first
+	/// with `hasNode`, or validate the graph.
+	///
+	/// @param id the node's id
+	/// @returns the first node with that id
+	/// @throws "Unknown graph node: <id>" when no node has the id
 	public GraphNode node(string id) {
 		for item in self.nodes {
 			if (item.id == id) { return item; }
@@ -76,6 +195,10 @@ class ExecutionGraph {
 		throw f"Unknown graph node: {id}";
 	}
 
+	/// Whether a node has the id.
+	///
+	/// @param id the id to look for
+	/// @returns false for an unknown or null id
 	public bool hasNode(string id) {
 		if (id == null) { return false; }
 		for item in self.nodes {
@@ -84,6 +207,10 @@ class ExecutionGraph {
 		return false;
 	}
 
+	/// The targets to run when the command line names none.
+	///
+	/// @returns `defaults` when it is not empty, otherwise every node's id in
+	/// file order
 	public Vector<string> defaultTargets() {
 		if (!self.defaults.isEmpty()) { return self.defaults; }
 		Vector<string> result = [];
@@ -93,7 +220,11 @@ class ExecutionGraph {
 		return result;
 	}
 
-	/* The targets among `targets` that are still run, in the same order. */
+	/// The targets that are still run, in the order given.
+	///
+	/// @param targets node ids, such as `defaultTargets()`
+	/// @returns the ids of enabled nodes; an id that names no node is kept,
+	/// so a later traversal reports it
 	public Vector<string> enabledTargets(Vector<string> targets) {
 		Vector<string> result = [];
 		for id in targets {
@@ -102,14 +233,49 @@ class ExecutionGraph {
 		return result;
 	}
 
+	/// The first problem with the graph.
+	///
+	/// @returns the message `GraphValidation.error` gives, or "" for a valid
+	/// graph
+	/// @see GraphValidation.error
 	public string validationError() { return GraphValidation.error(self); }
 
+	/// Whether the graph has no problem `validationError` would report.
+	///
+	/// @returns true for a valid graph
 	public bool valid() { return self.validationError().isEmpty(); }
 }
 
+/// Reads a graph runner's targets and `--arg key=value` pairs from its
+/// command line.
+///
+/// Both methods parse with `CLICommandLine`, where an option written as
+/// `--name value` takes the next word as its value when that word does not
+/// start with "-". A boolean flag placed before a target therefore swallows
+/// it; write such a flag as `--name=true` or after the targets.
+///
+/// @example
+///     import Library.Core.Collections.Map;
+///     import Library.Core.Collections.Vector;
+///     import Library.System.CLI;
+///     import Library.System.Graph;
+///
+///     CLIArgs args = CLIArgs.from(["run", "build", "test", "--arg", "mode=fast", "--arg=jobs=4"]);
+///     Map<string, string> values = GraphCLI.args(args, 1);
+///     Vector<string> targets = GraphCLI.targets(args, 1);
+///     if (values.get("mode") != "fast" || values.get("jobs") != "4") { return 1; }
+///     if (targets.join(" ") != "build test") { return 1; }
 class GraphCLI {
-	/* Each --arg must be key=value with a non-empty key. A malformed pair is
-	 * user input, so it throws a catchable message instead of exiting. */
+	/// The `--arg key=value` pairs of a command line.
+	///
+	/// A key given twice keeps its last value. The value may contain "=".
+	///
+	/// @param args the program's arguments
+	/// @param startIndex the index of the first argument to read, after any
+	/// subcommand
+	/// @returns the pairs, empty when there is no `--arg`
+	/// @throws "Expected --arg key=value, got: <value>" when a pair has no
+	/// "=" or an empty key
 	class Map<string, string> args(CLIArgs args, int startIndex) {
 		Map<string, string> result = {};
 		CLICommandLine parsed = CLICommandLine.parseFrom(args, startIndex);
@@ -121,13 +287,33 @@ class GraphCLI {
 		return result;
 	}
 
+	/// The operands of a command line: the words that are not options or
+	/// option values, and everything after "--".
+	///
+	/// @param args the program's arguments
+	/// @param startIndex the index of the first argument to read
+	/// @returns the targets in order, empty when none are named
 	class Vector<string> targets(CLIArgs args, int startIndex) {
 		CLICommandLine parsed = CLICommandLine.parseFrom(args, startIndex);
 		return parsed.operands;
 	}
 }
 
+/// Prints a graph for people to read.
+///
+/// @example
+///     import Library.System.Graph;
+///
+///     ExecutionGraph graph = GraphParser.parse("{\"nodes\": [{\"id\": \"a\", \"spec\": \"a.json\"}]}", "/work/graph.json");
+///     GraphReport.list(graph);
 class GraphReport {
+	/// Writes one line per node to standard output, in file order.
+	///
+	/// Each line is `<id> <- <after, comma-separated, or "root"> :: <resolved
+	/// spec path>`, followed by ` [disabled: <reason>]` for a disabled node,
+	/// such as `test <- build :: /work/test.json`.
+	///
+	/// @param graph the graph to list
 	class void list(ExecutionGraph graph) {
 		for node in graph.nodes {
 			var parents = node.after.isEmpty() ? "root" : node.after.join(",");
@@ -137,14 +323,45 @@ class GraphReport {
 	}
 }
 
+/// Orders nodes so that each comes after every node it depends on.
+///
+/// A traversal is a depth-first walk with an explicit stack, so a long chain
+/// of dependencies cannot overflow the C call stack, and it takes time in
+/// proportion to the nodes and dependencies it reaches. It works on the
+/// graph as it is when `order` or `visit` is called. Disabled nodes are
+/// ordered like any other; `ExecutionGraph.enabledTargets` filters targets.
+///
+/// @example Finding a cycle
+///     import Library.System.Graph;
+///
+///     ExecutionGraph graph = ExecutionGraph();
+///     GraphNode first = GraphNode();
+///     first.id = "first";
+///     first.specPath = "first.json";
+///     first.after.push("second");
+///     GraphNode second = GraphNode();
+///     second.id = "second";
+///     second.specPath = "second.json";
+///     second.after.push("first");
+///     graph.nodes.push(first);
+///     graph.nodes.push(second);
+///     GraphTraversal traversal = GraphTraversal(graph);
+///     traversal.order([]);
+///     if (traversal.ok() || traversal.error != "Cycle in graph at first") { return 1; }
 class GraphTraversal {
+	/// The graph being walked.
 	public ExecutionGraph graph;
+	/// The ids already placed in `ordered`.
 	public Set<string> done;
+	/// The ids on the path being walked now.
 	public Set<string> visiting;
+	/// The ids in run order: each after the nodes it depends on.
 	public Vector<string> ordered;
+	/// The first problem found, or "" when there was none.
 	public string error;
 	private Map<string, GraphNode> index;
 
+	/// Starts an empty traversal of a graph.
 	public GraphTraversal(ExecutionGraph graph) {
 		self.graph = graph;
 		self.done = {};
@@ -163,8 +380,17 @@ class GraphTraversal {
 		}
 	}
 
-	/* Visits id and its dependencies against the current graph: 0, or 1 with
-	 * error set. Nodes already done in this traversal are not visited again. */
+	/// Adds a node and the nodes it depends on to `ordered`, continuing the
+	/// traversal.
+	///
+	/// Nodes already done are not visited again, so several calls build one
+	/// order. Nothing is reset: `error` stays set once a call fails, and the
+	/// failed path stays in `visiting`, so a later `visit` that reaches one of
+	/// its nodes reports a cycle. Call `order` to start over.
+	///
+	/// @param id the node to add
+	/// @returns 0 when the node is placed; 1 with `error` set to "Unknown graph
+	/// node: <id>" or "Cycle in graph at <id>"
 	public int visit(string id) {
 		self.indexNodes();
 		return self.visitIndexed(id);
@@ -218,6 +444,13 @@ class GraphTraversal {
 		return 0;
 	}
 
+	/// Starts over and orders the targets and everything they depend on.
+	///
+	/// @param targets the node ids to run; empty means
+	/// `ExecutionGraph.defaultTargets`
+	/// @returns `ordered`: every node reached, each after its dependencies.
+	/// It stops at the first unknown id or cycle and returns the order so far,
+	/// so check `ok` before using it.
 	public Vector<string> order(Vector<string> targets) {
 		self.done = {};
 		self.visiting = {};
@@ -232,10 +465,34 @@ class GraphTraversal {
 		return self.ordered;
 	}
 
+	/// Whether the traversal has found no problem.
+	///
+	/// @returns false once `error` is set
 	public bool ok() { return self.error.isEmpty(); }
 }
 
+/// Checks a graph for the mistakes a hand-written graph file can hold.
+///
+/// @example A node that depends on a disabled one
+///     import Library.System.Graph;
+///
+///     ExecutionGraph graph = ExecutionGraph();
+///     GraphNode sign = GraphNode();
+///     sign.id = "sign";
+///     sign.specPath = "sign.json";
+///     sign.disabled = "no key";
+///     GraphNode upload = GraphNode();
+///     upload.id = "upload";
+///     upload.specPath = "upload.json";
+///     upload.after.push("sign");
+///     graph.nodes.push(sign);
+///     graph.nodes.push(upload);
+///     if (GraphValidation.error(graph) != "Graph node upload depends on disabled node: sign") { return 1; }
 class GraphValidation {
+	/// Every node's id, in file order.
+	///
+	/// @param graph the graph to read
+	/// @returns the ids, duplicates included
 	class Vector<string> nodeIds(ExecutionGraph graph) {
 		Vector<string> result = [];
 		for node in graph.nodes {
@@ -244,6 +501,14 @@ class GraphValidation {
 		return result;
 	}
 
+	/// The first problem with a graph, checked in this order: no nodes; a
+	/// node without an id or a spec; a duplicate id; a dependency on a
+	/// missing node; an enabled node that depends on a disabled one; a
+	/// default or required target that names no node; a cycle.
+	///
+	/// @param graph the graph to check
+	/// @returns the problem as a sentence, such as "Duplicate graph node id:
+	/// build", or "" for a valid graph
 	class string error(ExecutionGraph graph) {
 		if (graph.nodes.isEmpty()) {
 			return f"Graph has no nodes: {graph.path}";
@@ -279,7 +544,29 @@ class GraphValidation {
 	}
 }
 
+/// Reads a graph from JSON text or a file and validates it.
+///
+/// @example Reading a graph file
+///     import Library.System.FileSystem;
+///     import Library.System.Graph;
+///
+///     string directory = FileSystem.tempDir("graph-");
+///     if (directory.isEmpty()) { return 1; }
+///     string path = f"{directory}/graph.json";
+///     FileSystem.writeText(path, "{\"name\": \"demo\", \"nodes\": [{\"id\": \"a\", \"spec\": \"a.json\", \"args\": {\"jobs\": 4}}]}");
+///     ExecutionGraph graph = GraphParser.readFile(path);
+///     bool ok = graph.name == "demo" && graph.baseDir == directory && graph.node("a").args.get("jobs") == "4";
+///     FileSystem.removeRecursive(directory);
+///     if (!ok) { return 1; }
 class GraphParser {
+	/// Reads an optional string field of a JSON object.
+	///
+	/// @param object the object to read
+	/// @param key the field
+	/// @param fallback what to return when the field is absent or null
+	/// @returns the field's text, or `fallback`
+	/// @throws "Graph field <key> must be a string" when the field holds
+	/// another type
 	class string stringField(JSONValue object, string key, string fallback) {
 		JSONValue value = object.get(key);
 		if (value.isNull()) { return fallback; }
@@ -287,6 +574,13 @@ class GraphParser {
 		return value.asString();
 	}
 
+	/// Reads an optional array-of-strings field of a JSON object.
+	///
+	/// @param object the object to read
+	/// @param key the field
+	/// @returns the strings in order, empty when the field is absent or null
+	/// @throws "Graph field <key> must be an array of strings" when the field
+	/// is not an array or holds something other than strings
 	class Vector<string> stringArray(JSONValue object, string key) {
 		Vector<string> result = [];
 		JSONValue value = object.get(key);
@@ -300,8 +594,15 @@ class GraphParser {
 		return result;
 	}
 
-	/* args values are template text: strings are used as decoded, and any
-	 * other JSON value as its compact JSON text. */
+	/// Reads a node's `args` object as text values.
+	///
+	/// Values are template text: a string is used as decoded, and any other
+	/// JSON value as its compact JSON text.
+	///
+	/// @param object the node's JSON object
+	/// @returns the arguments, empty when `args` is absent or null
+	/// @throws "Graph field args must be an object" when `args` is another
+	/// type
 	class Map<string, string> args(JSONValue object) {
 		Map<string, string> result = {};
 		JSONValue value = object.get("args");
@@ -314,6 +615,20 @@ class GraphParser {
 		return result;
 	}
 
+	/// Reads one node from its JSON object.
+	///
+	/// The `disabled` reason is trimmed of surrounding white space.
+	///
+	/// @param object the node's JSON object
+	/// @returns the node
+	/// @throws "Graph node must be an object" when `object` is not one
+	/// @throws "Graph node <id> is disabled without a reason" when `disabled`
+	/// is present but empty or only white space
+	/// @throws "Graph node is missing id" when `id` is absent or empty
+	/// @throws "Graph node <id> is missing spec" when `spec` is absent or
+	/// empty
+	/// @throws a field-type message from `stringField`, `stringArray` or
+	/// `args`
 	class GraphNode node(JSONValue object) {
 		if (!object.isObject()) { throw "Graph node must be an object"; }
 		var node = GraphNode();
@@ -337,6 +652,21 @@ class GraphParser {
 		return node;
 	}
 
+	/// Parses a graph from JSON text and validates it.
+	///
+	/// @param text the JSON
+	/// @param path where the text came from: it is kept as `path`, and its
+	/// directory becomes `baseDir`
+	/// @returns the valid graph
+	/// @throws "Graph file is not valid JSON: <path>" when the text does not
+	/// parse
+	/// @throws "Graph file must hold a JSON object: <path>" when the document
+	/// is not an object
+	/// @throws "Graph field nodes must be an array" when `nodes` is another
+	/// type
+	/// @throws a message from `node` for a malformed node, or the
+	/// `GraphValidation.error` message for an invalid graph (one without
+	/// nodes included)
 	class ExecutionGraph parse(string text, string path) {
 		JSONValue document = JSONValue.parse(text);
 		if (document.isError()) { throw f"Graph file is not valid JSON: {path}"; }
@@ -364,8 +694,15 @@ class GraphParser {
 		return graph;
 	}
 
-	/* An unreadable file is an I/O error, reported as such rather than as an
-	 * empty graph. */
+	/// Reads a graph file and parses it.
+	///
+	/// @param path the file
+	/// @returns the valid graph
+	/// @throws "Cannot open graph file: <path>" when `path` is null or not a
+	/// regular file
+	/// @throws "Graph file is not valid JSON: <path>" when the file cannot be
+	/// read, as well as when it holds no JSON
+	/// @throws every message `parse` throws
 	class ExecutionGraph readFile(string path) {
 		if (path == null || !FileSystem.isFile(path)) { throw f"Cannot open graph file: {path}"; }
 		return GraphParser.parse(Path.readAll(path), path);

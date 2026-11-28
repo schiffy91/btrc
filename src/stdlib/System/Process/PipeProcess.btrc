@@ -1,15 +1,79 @@
-/* btrc standard library — bidirectional pipe process session. */
+//! A conversation with a child process: the caller writes to its standard
+//! input and reads its standard output while it runs.
+//!
+//! @example
+//!     import Library.Core.Time.Timer;
+//!     import Library.System.Process.PipeProcess;
+//!
+//!     PipeProcess cat = PipeProcess("/bin/sh", ["-c", "exec cat"]);
+//!     long long deadline = MonotonicClock.deadlineAfter(5000LL);
+//!     cat.writeLine("first", deadline);
+//!     cat.writeText("second\r\nthird", deadline);
+//!     if (cat.readLine(deadline) != "first" || cat.readLine(deadline) != "second") { return 1; }
+//!     cat.closeInput();
+//!     if (cat.readLine(deadline) != "third" || cat.readLine(deadline) != null) { return 1; }
+//!     if (cat.wait(deadline) != 0) { return 1; }
+//!     cat.close();
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.System.Process.ChildProcess;
 
-/* Bidirectional byte-preserving child session over nonblocking pipes.
- * Unrelated parent descriptors >= 3 are closed before exec, and dropping the
- * session kills and reaps an unfinished child. */
+/// A running child whose standard input and output are pipes held by the
+/// caller.
+///
+/// Bytes pass through unchanged in both directions. The child starts in its
+/// own process group with every other descriptor of the parent closed; its
+/// stderr goes to the error log or the caller's stderr. Every `deadline` is a
+/// `MonotonicClock` deadline in milliseconds, and 0 waits as long as it
+/// takes. Closing or destroying the session kills and reaps a child that has
+/// not been waited for, so call `closeInput` and `wait` first to let it
+/// finish. One thread should use a session at a time.
+///
+/// @platform windows unsupported The constructor always throws "PipeProcess
+/// is unavailable on Windows": the Windows provider has no pipe session.
+/// @platform ios unsupported Does not build: the Unix provider starts
+/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
+/// marks unavailable, and an iOS app cannot start a child process.
+/// @example
+///     import Library.System.Process.PipeProcess;
+///
+///     PipeProcess sleeper = PipeProcess("/bin/sh", ["-c", "exec sleep 30"]);
+///     if (sleeper.pid() <= 0) { return 1; }
+///     sleeper.kill();
+///     if (sleeper.wait() != 137) { return 1; }
+/// @see Process.pipe
 class PipeProcess {
 	private NativePipeState _state;
 
+	/// Starts the program with its standard input and output connected to
+	/// the session.
+	///
+	/// The program is found as `ChildProcess.run` finds it. Its `argv[0]` is
+	/// `executable` as given.
+	///
+	/// @param executable the program: a path, or a name looked up on the
+	/// child's `PATH`
+	/// @param arguments the arguments after the program name
+	/// @param errorLog a file that receives the child's stderr, created or
+	/// emptied with mode `0o600`; "" lets the child write to the caller's
+	/// stderr
+	/// @param cwd the child's working directory; "" for the current one
+	/// @param environment `NAME=value` entries that replace or add to the
+	/// inherited environment
+	/// @param unsetEnvironment names the child does not inherit
+	/// @throws "executable cannot be empty" for a null or empty `executable`
+	/// @throws "Cannot find executable: <executable>" when the program is not
+	/// found
+	/// @throws "Cannot open child error log: <errorLog>" when the log cannot
+	/// be created
+	/// @throws "Cannot start <executable>: <reason>" when the program cannot
+	/// be executed
+	/// @throws "Cannot create child input pipe", "Cannot create child output
+	/// pipe", "Cannot allocate child arguments" or "Cannot configure child
+	/// pipes" when the system runs out of a resource
+	/// @throws the messages of `ChildProcess.validateArguments` and
+	/// `ChildProcess.validateEnvironment` for a bad entry
 	public PipeProcess(string executable, Vector<string> arguments = [], string errorLog = "", string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) {
 		if (executable == null || executable.isEmpty()) {
 			throw "executable cannot be empty";
@@ -18,34 +82,101 @@ class PipeProcess {
 		self._state = ProcessHostProvider.openPipeSession(executable, arguments, errorLog, cwd, environment, unsetEnvironment);
 	}
 
+	/// The child's process id.
+	///
+	/// @returns the id, which is also the id of the child's process group;
+	/// -1 once the child has been waited for or the session closed
 	public int pid() { return self._state.pid(); }
 
+	/// Writes bytes to the child's standard input, blocking until all of
+	/// them are written.
+	///
+	/// @param bytes the bytes; null or empty writes nothing
+	/// @param deadline when to give up waiting for room in the pipe; 0 waits
+	/// as long as it takes
+	/// @throws "Child input timed out" when the deadline passes first, and
+	/// also after `closeInput`
+	/// @throws "Child input closed" when the child has closed its end
+	/// @throws "Cannot poll child pipe" when waiting for the pipe fails
 	public void write(Bytes bytes, long long deadline = 0LL) { ProcessHostProvider.writePipe(self._state, bytes, deadline); }
 
+	/// Writes text to the child's standard input.
+	///
+	/// @param text the text, without a terminating NUL; null or "" writes
+	/// nothing
+	/// @param deadline when to give up; 0 waits as long as it takes
+	/// @throws what `write` throws
 	public void writeText(string text, long long deadline = 0LL) {
 		if (text == null || text.isEmpty()) { return; }
 		self.write(Bytes.fromString(text), deadline);
 	}
 
+	/// Writes a line and a line feed to the child's standard input.
+	///
+	/// @param line the line without its "\n"; null writes only "\n"
+	/// @param deadline when to give up; 0 waits as long as it takes
+	/// @throws what `write` throws
 	public void writeLine(string line, long long deadline = 0LL) {
 		string payload = line == null ? "\n" : f"{line}\n";
 		self.write(Bytes.fromString(payload), deadline);
 	}
 
-	/* Returns null on EOF; throws on timeout or I/O error. */
+	/// Reads the next bytes the child wrote to its standard output.
+	///
+	/// Blocks until output arrives. Bytes `readLine` read ahead come back
+	/// first.
+	///
+	/// @param deadline when to give up; 0 waits as long as it takes
+	/// @returns up to 64 KiB; null once the child has closed its output and
+	/// everything has been read
+	/// @throws "Child output timed out" when the deadline passes first
+	/// @throws "Cannot read child output" or "Cannot poll child pipe" when
+	/// the pipe fails
 	public Bytes? read(long long deadline = 0LL) { return ProcessHostProvider.readPipe(self._state, deadline); }
 
-	/* Read one LF-terminated line (stripping trailing LF and optional CR), or null on EOF. */
+	/// Reads the next line the child wrote to its standard output.
+	///
+	/// A line ends at "\n"; the "\n" and a "\r" before it are removed. Bytes
+	/// after the line are kept for the next read.
+	///
+	/// @param deadline when to give up; 0 waits as long as it takes
+	/// @returns the line; the unterminated rest of the output once the child
+	/// closes it; null when nothing is left
+	/// @throws "Child output timed out" when the deadline passes first
+	/// @throws "Cannot read child output" or "Cannot poll child pipe" when
+	/// the pipe fails
 	public string? readLine(long long deadline = 0LL) { return ProcessHostProvider.readPipeLine(self._state, deadline); }
 
+	/// Closes the child's standard input, so it reads end of file.
+	///
+	/// Calling it again does nothing.
 	public void closeInput() { ProcessHostProvider.closePipeInput(self._state); }
 
+	/// Closes the child's standard input; the same as `closeInput`.
 	public void closeStdin() { self.closeInput(); }
 
+	/// Waits for the child to exit and reaps it.
+	///
+	/// It does not close the child's input: a child that reads until end of
+	/// file needs `closeInput` first, or it never exits.
+	///
+	/// @param deadline when to give up; 0 waits as long as it takes
+	/// @returns the exit code, 128 + N when signal N ended the child; 0 when
+	/// it was already waited for
+	/// @throws "Child did not exit before deadline" when the deadline passes
+	/// first
+	/// @throws "Cannot wait for child" when `waitpid` fails
 	public int wait(long long deadline = 0LL) { return ProcessHostProvider.waitPipe(self._state, deadline); }
 
+	/// Sends `SIGKILL` to the child's process group.
+	///
+	/// It does not reap the child; `wait` or `close` does.
 	public void kill() { ProcessHostProvider.killPipe(self._state); }
 
+	/// Closes both pipes and, unless the child was already waited for, kills
+	/// and reaps it.
+	///
+	/// Destroying the session does the same. Calling it again does nothing.
 	public void close() { ProcessHostProvider.closePipeSession(self._state); }
 
 	public void __del__() { self.close(); }

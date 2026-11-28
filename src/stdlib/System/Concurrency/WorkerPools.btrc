@@ -1,38 +1,88 @@
-/* Pools of workers that each answer one request at a time. The owner decides
- * what runs where and when; a pool only delivers requests, hands back each
- * reply exactly once and owns its workers' lifetimes. The contracts here are
- * portable; `InlineWorkerPool` answers in the owner, and `HostWorkerPools`
- * opens the host's pools (forked worker processes on linux and macOS). */
+//! Pools of workers that each answer one text request at a time, and the
+//! pool that runs its one worker inside the owner.
+//!
+//! The owner decides what runs where and when; a pool only delivers
+//! requests, hands back each reply exactly once and owns its workers'
+//! lifetimes. These contracts are portable. `InlineWorkerPool` answers in the
+//! owner itself, and `HostWorkerPools` opens the host's own pools, which are
+//! forked worker processes on Linux and macOS. Processes are there for work
+//! that allocates many managed objects: threads share the process-wide
+//! reference-counting lock, so such work slows down as threads are added.
+//!
+//! @example
+//! ```btrc
+//! import Library.System.Concurrency.WorkerPools;
+//!
+//! class Upper implements IWorkerRequestHandler {
+//! 	public Upper() {}
+//!
+//! 	public string handle(string request) { return request.toUpper(); }
+//! }
+//!
+//! int main() {
+//! 	InlineWorkerPool pool = InlineWorkerPool(Upper());
+//! 	if (!pool.send(0, "quiet") || pool.send(0, "again")) { return 1; }
+//! 	WorkerReply reply = pool.awaitReply();
+//! 	if (reply.kind != WorkerReplyKind.WORKER_REPLY_READY || reply.payload != "QUIET") { return 1; }
+//! 	if (pool.awaitReply().kind != WorkerReplyKind.WORKER_REPLY_EMPTY) { return 1; }
+//! 	return pool.close() ? 0 : 1;
+//! }
+//! ```
+
 import Library.Core.Collections.Vector;
 
-/* Runs inside a worker: answers one request with one reply. */
+/// The code a worker runs: it answers one request with one reply.
+///
+/// In a forked worker the handler runs in a child process. What it changes in
+/// memory stays in that worker, for its later requests, and never reaches the
+/// owner. Requests and replies are text, so each ends at its first NUL byte.
 interface IWorkerRequestHandler {
+	/// Answers one request.
+	///
+	/// @returns the reply; a string the handler throws instead reaches the
+	/// owner as `WORKER_REPLY_RAISED`
 	string handle(string request);
 }
 
+/// What `IWorkerPool.awaitReply` returned.
 enum WorkerReplyKind {
-	/* A worker answered its outstanding request. */
+	/// A worker answered its outstanding request.
 	WORKER_REPLY_READY = 0,
-	/* No request is outstanding, so nothing can arrive. */
+	/// No request is outstanding, so nothing can arrive.
 	WORKER_REPLY_EMPTY = 1,
-	/* A worker exited, crashed or broke the protocol. The pool has already
-	 * terminated every worker; no further request is accepted. */
+	/// A worker exited, crashed or broke the protocol, or the pool is not
+	/// open. The pool has already terminated every worker; no further
+	/// request is accepted.
 	WORKER_REPLY_FAILED = 2,
-	/* No reply arrived within the caller's timeout. Outstanding requests stay
-	 * outstanding and the pool stays open. */
+	/// No reply arrived within the caller's timeout. Outstanding requests stay
+	/// outstanding and the pool stays open.
 	WORKER_REPLY_TIMEOUT = 3,
-	/* The worker's handler threw; `error` is exactly what it threw. The
-	 * worker is idle again and the pool stays open, so the owner decides
-	 * whether to raise it, terminate the pool or carry on. */
+	/// The worker's handler threw; `error` is exactly what it threw. The
+	/// worker is idle again and the pool stays open, so the owner decides
+	/// whether to raise it, terminate the pool or carry on.
 	WORKER_REPLY_RAISED = 4
 };
 
+/// One reply from a pool, or the reason there is none.
+///
+/// @example
+///     import Library.System.Concurrency.WorkerPools;
+///
+///     WorkerReply reply = WorkerReply(WorkerReplyKind.WORKER_REPLY_READY, 2, "done", "");
+///     if (reply.worker != 2 || reply.payload != "done" || !reply.error.isEmpty()) { return 1; }
 class WorkerReply {
+	/// What happened.
 	public WorkerReplyKind kind;
+	/// The worker that answered or failed; -1 when no single worker is
+	/// involved.
 	public int worker;
+	/// The handler's answer for `WORKER_REPLY_READY`; "" otherwise.
 	public string payload;
+	/// What the handler threw for `WORKER_REPLY_RAISED`, or why the pool
+	/// failed or timed out; "" otherwise.
 	public string error;
 
+	/// Makes a reply.
 	public WorkerReply(WorkerReplyKind kind, int worker, string payload, string error) {
 		self.kind = kind;
 		self.worker = worker;
@@ -41,14 +91,25 @@ class WorkerReply {
 	}
 }
 
-/* What one worker process used over its whole life, as its reaper saw it:
- * CPU time in microseconds and peak resident memory in KiB, whatever unit the
- * host reports it in. */
+/// What one worker process used over its whole life, as reported when it was
+/// reaped.
+///
+/// Peak memory is in KiB on every host, whatever unit the host reports it in.
+///
+/// @example
+///     import Library.System.Concurrency.WorkerPools;
+///
+///     WorkerUsage usage = WorkerUsage(1500LL, 250LL, 2048LL);
+///     if (usage.userMicros + usage.systemMicros != 1750LL || usage.maxResidentKibibytes != 2048LL) { return 1; }
 class WorkerUsage {
+	/// CPU time spent in the worker's own code, in microseconds.
 	public long long userMicros;
+	/// CPU time the system spent for the worker, in microseconds.
 	public long long systemMicros;
+	/// The worker's peak resident memory, in KiB.
 	public long long maxResidentKibibytes;
 
+	/// Records a worker's usage.
 	public WorkerUsage(long long userMicros, long long systemMicros, long long maxResidentKibibytes) {
 		self.userMicros = userMicros;
 		self.systemMicros = systemMicros;
@@ -56,43 +117,87 @@ class WorkerUsage {
 	}
 }
 
-/* Owner-side view of a started pool. Requests go only to idle workers, and a
- * worker is idle again once its reply has been returned by awaitReply. */
+/// The owner's side of a started pool of workers, numbered from 0.
+///
+/// Requests go only to idle workers, and a worker is idle again once
+/// `awaitReply` has returned its reply. One thread, the owner, uses a pool.
 interface IWorkerPool {
+	/// The number of workers.
+	///
+	/// @returns the count, fixed when the pool opened
 	int size();
+	/// Whether a worker can take a request now.
+	///
+	/// @returns false for a busy worker, a number out of range, or a pool
+	/// that failed or closed
 	bool idle(int worker);
-	/* Deliver one request to an idle worker; false if the worker is busy or
-	 * the pool has failed or closed. */
+	/// Delivers one request to an idle worker.
+	///
+	/// @returns false when the worker is busy or the pool has failed or
+	/// closed; also when the request cannot be written, which fails the pool
 	bool send(int worker, string request);
-	/* Block until an outstanding request is answered (READY, or RAISED when
-	 * its handler threw), return EMPTY if none is outstanding, or FAILED once
-	 * any worker has failed. A
-	 * nonnegative timeout bounds the wait with no reply and returns TIMEOUT;
-	 * a negative one waits indefinitely. */
+	/// Waits for the next reply to an outstanding request.
+	///
+	/// @param timeoutMilliseconds how long to wait with no reply before
+	/// returning `WORKER_REPLY_TIMEOUT`; negative waits as long as it takes
+	/// @returns `READY` or `RAISED` with the reply; `EMPTY` when no request
+	/// is outstanding; `FAILED` once any worker has failed or the pool is
+	/// closed; `TIMEOUT` when the time passes first
 	WorkerReply awaitReply(int timeoutMilliseconds = -1);
-	/* Let every idle worker finish and reap it. False if a request was still
-	 * outstanding (those workers are terminated) or any worker exited
-	 * abnormally. */
+	/// Lets every worker finish and reaps it.
+	///
+	/// @returns false when a request was still outstanding, in which case
+	/// every worker is terminated instead, or when a worker exited
+	/// abnormally
 	bool close();
-	/* Kill every worker and reap it. Idempotent. */
+	/// Kills every worker and reaps it. Calling it again does nothing.
 	void terminate();
-	/* What `worker` used, once close or terminate has reaped it; null before
-	 * then, for a worker that is the owner itself, and on hosts that do not
-	 * report a reaped child's usage. */
+	/// What a worker used, once `close` or `terminate` has reaped it.
+	///
+	/// @returns the usage; null before then, for a worker that is the owner
+	/// itself, and on hosts that do not report a reaped child's usage
 	WorkerUsage? usage(int worker);
 }
 
+/// Opens the pools a host can run.
+///
+/// @see HostWorkerPools
 interface IWorkerPoolFactory {
-	/* A started pool of `workers` workers running `handler`, or null when the
-	 * host cannot start one. */
+	/// Starts a pool of workers that run a handler.
+	///
+	/// @param workers how many workers to start
+	/// @param handler the code every worker runs
+	/// @returns the started pool; null when the host cannot start one, so
+	/// the owner can do the work itself
 	IWorkerPool? open(int workers, IWorkerRequestHandler handler);
-	/* How many workers suit this host when the owner has no preference. */
+	/// How many workers suit this host when the owner has no preference.
+	///
+	/// @returns at least 1
 	int suggestedWorkers();
 }
 
-/* A pool whose single worker is the owner itself: each request is answered
- * as it is sent, and awaitReply hands the answers back in order. It runs the
- * same schedule as a pool of processes where none can be forked. */
+/// A pool whose one worker is the owner itself, for hosts that cannot fork.
+///
+/// `send` runs the handler at once, on the owner's thread, and `awaitReply`
+/// hands the answer back, so the owner follows the same schedule as with a
+/// pool of processes. It reports no usage.
+///
+/// @example
+///     import Library.System.Concurrency.WorkerPools;
+///
+///     class Echo implements IWorkerRequestHandler {
+///         public Echo() {}
+///
+///         public string handle(string request) { return request; }
+///     }
+///
+///     int main() {
+///         InlineWorkerPool pool = InlineWorkerPool(Echo());
+///         if (pool.size() != 1 || !pool.idle(0) || pool.idle(1)) { return 1; }
+///         pool.terminate();
+///         if (pool.send(0, "late") || pool.awaitReply().kind != WorkerReplyKind.WORKER_REPLY_FAILED) { return 1; }
+///         return 0;
+///     }
 class InlineWorkerPool implements IWorkerPool {
 	private IWorkerRequestHandler handler;
 	private Vector<string> answers = [];
@@ -101,14 +206,26 @@ class InlineWorkerPool implements IWorkerPool {
 	private bool busy = false;
 	private bool closed = false;
 
+	/// Makes an open pool that answers with `handler`.
 	public InlineWorkerPool(IWorkerRequestHandler handler) { self.handler = handler; }
 
+	/// The number of workers.
+	///
+	/// @returns 1
 	public int size() { return 1; }
 
+	/// Whether the pool can take a request now.
+	///
+	/// @returns true only for worker 0, while its last answer has been
+	/// collected and the pool is open
 	public bool idle(int worker) { return worker == 0 && !self.busy && !self.closed; }
 
-	/* A handler that throws never escapes send: awaitReply hands the throw
-	 * back as RAISED, exactly as a forked worker's would be. */
+	/// Runs the handler on the request, on the calling thread.
+	///
+	/// A string the handler throws does not escape: `awaitReply` hands it back
+	/// as `WORKER_REPLY_RAISED`, as a forked worker's would be.
+	///
+	/// @returns false when the pool is not idle
 	public bool send(int worker, string request) {
 		if (!self.idle(worker)) { return false; }
 		self.busy = true;
@@ -121,6 +238,13 @@ class InlineWorkerPool implements IWorkerPool {
 		return true;
 	}
 
+	/// Hands back the answer to the last request.
+	///
+	/// It never waits, so the timeout is ignored.
+	///
+	/// @returns `READY` or `RAISED` for worker 0; `EMPTY` when nothing was
+	/// sent; `FAILED` with "worker pool is not open" after `close` or
+	/// `terminate`
 	public WorkerReply awaitReply(int timeoutMilliseconds = -1) {
 		if (self.closed) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_FAILED, -1, "", "worker pool is not open"); }
 		if (!self.busy) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_EMPTY, -1, "", ""); }
@@ -130,14 +254,21 @@ class InlineWorkerPool implements IWorkerPool {
 		return WorkerReply(WorkerReplyKind.WORKER_REPLY_READY, 0, answer, "");
 	}
 
+	/// Closes the pool; an answer not yet collected is dropped.
+	///
+	/// @returns false when an answer was not collected or the pool was
+	/// already closed
 	public bool close() {
 		bool clean = !self.busy && !self.closed;
 		self.closed = true;
 		return clean;
 	}
 
+	/// Closes the pool.
 	public void terminate() { self.closed = true; }
 
-	/* The only worker is the owner, whose usage is its own. */
+	/// The worker's usage, which this pool never has: the worker is the owner.
+	///
+	/// @returns null
 	public WorkerUsage? usage(int worker) { return null; }
 }

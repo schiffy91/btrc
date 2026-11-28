@@ -1,8 +1,51 @@
-/* Read-only memory-mapped file reader with bounds-checked binary accessors. */
+//! Read-only access to a whole file through memory, with bounds-checked readers
+//! for binary formats.
+//!
+//! On Unix `MappedFile.openReadOnly` maps the file (`mmap`, read-only and
+//! private), so the bytes are paged in as they are read and nothing is copied up
+//! front. Every accessor checks its range and throws on a read outside the
+//! file, so a malformed file cannot make a reader touch memory beyond it. The
+//! mapping stays valid after the file is renamed or removed; if another process
+//! shortens the file while it is mapped, touching the lost pages ends the
+//! program with `SIGBUS`.
+//!
+//! @platform windows partial The file is not mapped: `openReadOnly` reads all
+//! of it into memory with C stdio, so opening costs the file's size in memory
+//! and later changes to the file are not seen. The size comes from `ftell`,
+//! whose `long` is 32 bits on Windows, so a file of 2 GiB or more does not open.
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Array;
 
+/// A file opened read-only for random access, with little- and big-endian
+/// readers and copies into arrays.
+///
+/// Offsets are in bytes from the start of the file. A reader throws "MappedFile
+/// is closed" after `close`, and "MappedFile read out of bounds" when the range
+/// does not lie within the file. The mapping is released by `close` or when the
+/// object is released.
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.System.FileSystem;
+///     import Library.System.FileSystem.MappedFile;
+///
+///     string directory = FileSystem.tempDir("mapped-");
+///     if (directory.isEmpty()) { return 1; }
+///     string path = PathTools.join(directory, "header.bin");
+///     Bytes header = Bytes.fromString("BTRC");
+///     header.append(1);
+///     header.append(0);
+///     header.append(0);
+///     header.append(2);
+///     bool ok = FileSystem.writeBytes(path, header);
+///     MappedFile mapped = MappedFile.openReadOnly(path);
+///     ok = ok && mapped.size() == 8LL && mapped.matchesAscii(0LL, "BTRC");
+///     ok = ok && mapped.readU16LE(4LL) == 1 && mapped.readU16BE(6LL) == 2;
+///     ok = ok && mapped.findPair(0LL, mapped.size(), 0, 2) == 6LL && mapped.sliceBytes(1LL, 2).toString() == "TR";
+///     mapped.close();
+///     FileSystem.removeRecursive(directory);
+///     if (!ok || mapped.isOpen()) { return 1; }
 class MappedFile {
 	private BtrcMappedRegion? _region;
 	private long long _size;
@@ -12,6 +55,15 @@ class MappedFile {
 		self._region = region;
 	}
 
+	/// Opens a regular file for reading through memory.
+	///
+	/// An empty file opens with size 0 and nothing mapped.
+	///
+	/// @returns the open file
+	/// @throws "MappedFile.openReadOnly requires a non-empty path" for a null or
+	/// empty path
+	/// @throws "MappedFile.openReadOnly failed to open file" when the file cannot be
+	/// opened or mapped, or is not a regular file
 	class MappedFile openReadOnly(string path) {
 		if (path == null || path.length == 0) { throw "MappedFile.openReadOnly requires a non-empty path"; }
 		var region = btrcMappedFileOpen(path);
@@ -19,10 +71,17 @@ class MappedFile {
 		return MappedFile(region);
 	}
 
+	/// Whether the file is open.
+	///
+	/// @returns false after `close`
 	public bool isOpen() { return self._region != null; }
 
+	/// The file's size when it was opened.
+	///
+	/// @returns the size in bytes; 0 after `close`
 	public long long size() { return self._region != null ? self._size : 0LL; }
 
+	/// Releases the mapping; calling it again does nothing.
 	public void close() {
 		self._region = null;
 		self._size = 0LL;
@@ -37,6 +96,11 @@ class MappedFile {
 		}
 	}
 
+	/// The byte at `offset`.
+	///
+	/// @returns a value from 0 to 255
+	/// @throws "MappedFile read out of bounds" outside the file
+	/// @throws "MappedFile is closed" after `close`
 	public int byteAt(long long offset) {
 		self.checkRange(offset, 1LL);
 		unsigned char b = 0;
@@ -46,6 +110,11 @@ class MappedFile {
 		return (int)b;
 	}
 
+	/// An unsigned 16-bit little-endian value.
+	///
+	/// @returns a value from 0 to 65535
+	/// @throws "MappedFile read out of bounds" when the two bytes are not all in the
+	/// file
 	public int readU16LE(long long offset) {
 		self.checkRange(offset, 2LL);
 		unsigned char buf[2];
@@ -55,6 +124,11 @@ class MappedFile {
 		return (int)buf[0] | ((int)buf[1] << 8);
 	}
 
+	/// An unsigned 16-bit big-endian value.
+	///
+	/// @returns a value from 0 to 65535
+	/// @throws "MappedFile read out of bounds" when the two bytes are not all in the
+	/// file
 	public int readU16BE(long long offset) {
 		self.checkRange(offset, 2LL);
 		unsigned char buf[2];
@@ -64,6 +138,11 @@ class MappedFile {
 		return ((int)buf[0] << 8) | (int)buf[1];
 	}
 
+	/// An unsigned 32-bit little-endian value.
+	///
+	/// @returns the value
+	/// @throws "MappedFile read out of bounds" when the four bytes are not all in
+	/// the file
 	public unsigned int readU32LE(long long offset) {
 		self.checkRange(offset, 4LL);
 		unsigned char buf[4];
@@ -73,6 +152,11 @@ class MappedFile {
 		return (unsigned int)buf[0] | ((unsigned int)buf[1] << 8) | ((unsigned int)buf[2] << 16) | ((unsigned int)buf[3] << 24);
 	}
 
+	/// An unsigned 32-bit big-endian value.
+	///
+	/// @returns the value
+	/// @throws "MappedFile read out of bounds" when the four bytes are not all in
+	/// the file
 	public unsigned int readU32BE(long long offset) {
 		self.checkRange(offset, 4LL);
 		unsigned char buf[4];
@@ -82,6 +166,11 @@ class MappedFile {
 		return ((unsigned int)buf[0] << 24) | ((unsigned int)buf[1] << 16) | ((unsigned int)buf[2] << 8) | (unsigned int)buf[3];
 	}
 
+	/// A signed 32-bit little-endian value.
+	///
+	/// @returns the value, two's complement
+	/// @throws "MappedFile read out of bounds" when the four bytes are not all in
+	/// the file
 	public int readI32LE(long long offset) {
 		unsigned int raw = self.readU32LE(offset);
 		int out = 0;
@@ -89,6 +178,11 @@ class MappedFile {
 		return out;
 	}
 
+	/// A signed 32-bit big-endian value.
+	///
+	/// @returns the value, two's complement
+	/// @throws "MappedFile read out of bounds" when the four bytes are not all in
+	/// the file
 	public int readI32BE(long long offset) {
 		unsigned int raw = self.readU32BE(offset);
 		int out = 0;
@@ -96,6 +190,11 @@ class MappedFile {
 		return out;
 	}
 
+	/// An unsigned 64-bit little-endian value.
+	///
+	/// @returns the value
+	/// @throws "MappedFile read out of bounds" when the eight bytes are not all in
+	/// the file
 	public unsigned long long readU64LE(long long offset) {
 		self.checkRange(offset, 8LL);
 		unsigned char buf[8];
@@ -109,6 +208,11 @@ class MappedFile {
 		return value;
 	}
 
+	/// An unsigned 64-bit big-endian value.
+	///
+	/// @returns the value
+	/// @throws "MappedFile read out of bounds" when the eight bytes are not all in
+	/// the file
 	public unsigned long long readU64BE(long long offset) {
 		self.checkRange(offset, 8LL);
 		unsigned char buf[8];
@@ -122,6 +226,11 @@ class MappedFile {
 		return value;
 	}
 
+	/// A signed 64-bit little-endian value.
+	///
+	/// @returns the value, two's complement
+	/// @throws "MappedFile read out of bounds" when the eight bytes are not all in
+	/// the file
 	public long long readI64LE(long long offset) {
 		unsigned long long raw = self.readU64LE(offset);
 		long long out = 0LL;
@@ -129,6 +238,11 @@ class MappedFile {
 		return out;
 	}
 
+	/// An IEEE 754 single-precision value stored little-endian.
+	///
+	/// @returns the value
+	/// @throws "MappedFile read out of bounds" when the four bytes are not all in
+	/// the file
 	public float readF32LE(long long offset) {
 		unsigned int raw = self.readU32LE(offset);
 		float out = 0.0f;
@@ -136,6 +250,11 @@ class MappedFile {
 		return out;
 	}
 
+	/// An IEEE 754 double-precision value stored little-endian.
+	///
+	/// @returns the value
+	/// @throws "MappedFile read out of bounds" when the eight bytes are not all in
+	/// the file
 	public double readF64LE(long long offset) {
 		unsigned long long raw = self.readU64LE(offset);
 		double out = 0.0;
@@ -143,6 +262,12 @@ class MappedFile {
 		return out;
 	}
 
+	/// A copy of `length` bytes starting at `offset`.
+	///
+	/// @returns the bytes; empty for a length of 0
+	/// @throws "MappedFile.sliceBytes length cannot be negative" for a negative
+	/// length
+	/// @throws "MappedFile read out of bounds" when the range is not all in the file
 	public Bytes sliceBytes(long long offset, int length) {
 		if (length < 0) { throw "MappedFile.sliceBytes length cannot be negative"; }
 		self.checkRange(offset, (long long)length);
@@ -162,6 +287,14 @@ class MappedFile {
 		return out;
 	}
 
+	/// Copies `count` 32-bit values starting at `offset` into the first `count`
+	/// slots of `dst`, in the host's byte order (little-endian on every btrc
+	/// target).
+	///
+	/// @param dst the array to fill; it must hold at least `count` values
+	/// @throws "MappedFile.copyToIntArray invalid target" when `dst` is null, `count`
+	/// is negative or `dst` is too short
+	/// @throws "MappedFile read out of bounds" when the range is not all in the file
 	public void copyToIntArray(long long offset, Array<int> dst, int count) {
 		if (dst == null || count < 0 || count > dst.length) { throw "MappedFile.copyToIntArray invalid target"; }
 		if (count == 0) { return; }
@@ -180,6 +313,14 @@ class MappedFile {
 		}
 	}
 
+	/// Copies `count` 64-bit values starting at `offset` into the first `count`
+	/// slots of `dst`, in the host's byte order (little-endian on every btrc
+	/// target).
+	///
+	/// @param dst the array to fill; it must hold at least `count` values
+	/// @throws "MappedFile.copyToLongArray invalid target" when `dst` is null,
+	/// `count` is negative or `dst` is too short
+	/// @throws "MappedFile read out of bounds" when the range is not all in the file
 	public void copyToLongArray(long long offset, Array<long long> dst, int count) {
 		if (dst == null || count < 0 || count > dst.length) { throw "MappedFile.copyToLongArray invalid target"; }
 		if (count == 0) { return; }
@@ -198,6 +339,14 @@ class MappedFile {
 		}
 	}
 
+	/// Copies `count` single-precision values starting at `offset` into the first
+	/// `count` slots of `dst`, in the host's byte order (little-endian on every btrc
+	/// target).
+	///
+	/// @param dst the array to fill; it must hold at least `count` values
+	/// @throws "MappedFile.copyToFloatArray invalid target" when `dst` is null,
+	/// `count` is negative or `dst` is too short
+	/// @throws "MappedFile read out of bounds" when the range is not all in the file
 	public void copyToFloatArray(long long offset, Array<float> dst, int count) {
 		if (dst == null || count < 0 || count > dst.length) { throw "MappedFile.copyToFloatArray invalid target"; }
 		if (count == 0) { return; }
@@ -216,11 +365,22 @@ class MappedFile {
 		}
 	}
 
+	/// Whether the bytes at `offset` equal `text`, as in a magic number check.
+	///
+	/// @returns false when closed, `text` is null, or the text does not fit before
+	/// the end of the file; true for an empty `text`
 	public bool matchesAscii(long long offset, string text) {
 		if (self._region == null || text == null) { return false; }
 		return btrcMappedFileMatches(self._region, offset, text, (size_t)text.length) != 0;
 	}
 
+	/// A NUL-terminated or fixed-width text field.
+	///
+	/// @param maxLength the field's width; that many bytes must be in the file
+	/// @returns the bytes before the first NUL, or all `maxLength` bytes when there
+	/// is none; "" when `maxLength` is 0 or less
+	/// @throws "MappedFile read out of bounds" when fewer than `maxLength` bytes
+	/// remain after `offset`
 	public string readAscii(long long offset, int maxLength) {
 		if (maxLength <= 0) { return ""; }
 		Bytes raw = self.sliceBytes(offset, maxLength);
@@ -233,6 +393,15 @@ class MappedFile {
 		return trimmed.toString();
 	}
 
+	/// Finds the first place where byte `b0` is followed by byte `b1`.
+	///
+	/// @param start where to begin; a negative value is treated as 0
+	/// @param end where the pair must have ended; a value past the end of the file
+	/// is treated as its end
+	/// @param b0 the first byte; only its low eight bits count
+	/// @param b1 the second byte; only its low eight bits count
+	/// @returns the offset of `b0`, or -1 when there is no such pair
+	/// @throws "MappedFile is closed" after `close`
 	public long long findPair(long long start, long long end, int b0, int b1) {
 		if (self._region == null) { throw "MappedFile is closed"; }
 		return btrcMappedFileFindPair(self._region, start, end, b0, b1);

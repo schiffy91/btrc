@@ -1,0 +1,8 @@
+//! Dependency graphs of named steps for task runners: read from a JSON file,
+//! validated, listed and put in run order.
+//!
+//! The `Graph` module parses a graph file into an `ExecutionGraph`, reads a
+//! runner's targets and `--arg key=value` pairs from its command line, prints
+//! the nodes, and orders the nodes so each comes after the ones it depends
+//! on. Running a node, and deciding whether it is ready, stays with the
+//! runner. Everything is btrc source and works the same on every target.

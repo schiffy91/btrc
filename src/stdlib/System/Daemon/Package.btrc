@@ -1,0 +1,15 @@
+//! Background services: a declarative description of one, and a controller
+//! that starts, checks and stops it under a supervisor through protected
+//! control files.
+//!
+//! `Daemon` holds `DaemonSpec` and `DaemonController`, which is what
+//! applications use. `DaemonControl`, `DaemonControlFiles` and
+//! `DaemonControlProtocol` are the layer beneath it, exported for conformance
+//! tests and lower-level callers. A random token written into the
+//! supervisor's control record is the only capability: whoever can read the
+//! record can probe and stop the service, and nothing signals a process id.
+//!
+//! The Unix supervisor is a `/bin/sh` script; the Windows supervisor is a
+//! companion executable built and shipped with the application. Android has
+//! no `/bin/sh` and an iOS app cannot run a detached background process, so
+//! the controller works on Linux, macOS and Windows only.

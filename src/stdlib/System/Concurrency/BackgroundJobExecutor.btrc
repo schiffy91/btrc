@@ -1,37 +1,125 @@
-/* Bounded background jobs. BTRC owns queue, cancellation and worker lifetime;
- * imported pthread declarations supply only the operating-system primitives. */
+//! A fixed pool of worker threads that runs jobs for one owner thread, which
+//! collects each result when it is ready instead of blocking on the work.
+//!
+//! The thread that opens a `BackgroundJobExecutor` is its owner, and every
+//! call but `open` must come from it; from another thread, a call that
+//! returns a result gets `NOT_OWNER`. The executor runs 1 to 16 workers and
+//! holds at most a fixed number of jobs (1 to 4096): queued, running, or
+//! finished and not yet claimed. A job is a `BackgroundJobWork` object holding its data, a
+//! `BackgroundJobAction` function that a worker calls with it, and a
+//! `BackgroundJobGeneration` that groups it with related jobs. The owner
+//! claims finished jobs with `poll`, which never waits, or `awaitCompletion`,
+//! which does; each finished job is handed over exactly once, together with
+//! its work. Failures come back as result values with a kind and a message,
+//! not as exceptions.
+//!
+//! Cancellation is cooperative: a queued job that is cancelled never runs,
+//! and a running action must check `BackgroundJobCancellation.requested` and
+//! return. `close` blocks until every worker has finished, so an action must
+//! always return in the end. Only `BackgroundJobExecutor` and the classes it
+//! returns are for programs; the slot, ring, queue and registration classes
+//! are its machinery.
+//!
+//! @example A sum computed on a worker
+//! ```btrc
+//! import Library.System.Concurrency;
+//!
+//! class SumWork extends BackgroundJobWork {
+//! 	public int limit;
+//! 	public long long total = 0LL;
+//!
+//! 	public SumWork(int limit) { self.limit = limit; }
+//! }
+//!
+//! BackgroundJobCompletionKind sumUpTo(BackgroundJobWork work, BackgroundJobCancellation cancellation) {
+//! 	SumWork sum = (SumWork)work;
+//! 	for (int value = 1; value <= sum.limit; value++) {
+//! 		if (cancellation.requested()) { return BACKGROUND_JOB_CANCELLED; }
+//! 		sum.total += (long long)value;
+//! 	}
+//! 	return BACKGROUND_JOB_COMPLETED;
+//! }
+//!
+//! int main() {
+//! 	BackgroundJobsOpen opened = BackgroundJobExecutor.open(2, 8);
+//! 	if (opened.kind != BACKGROUND_JOBS_OPENED || opened.executor == null) { return 1; }
+//! 	BackgroundJobExecutor executor = opened.executor;
+//! 	BackgroundJobGeneration generation = BackgroundJobGeneration(1ULL);
+//! 	BackgroundJobSubmit submitted = executor.submit(generation, SumWork(1000), sumUpTo);
+//! 	if (submitted.kind != BACKGROUND_JOB_SUBMITTED) { return 1; }
+//! 	BackgroundJobPoll done = executor.awaitCompletion();
+//! 	if (done.kind != BACKGROUND_JOB_POLL_READY || done.completion == null) { return 1; }
+//! 	BackgroundJobCompletion completion = done.completion;
+//! 	if (completion.kind != BACKGROUND_JOB_COMPLETED || ((SumWork)completion.work()).total != 500500LL) { return 1; }
+//! 	if (executor.awaitCompletion().kind != BACKGROUND_JOB_POLL_EMPTY) { return 1; }
+//! 	return executor.close(BACKGROUND_JOBS_DRAIN).kind == BACKGROUND_JOBS_CLOSED ? 0 : 1;
+//! }
+//! ```
+
 import Library.System.Concurrency.NativeWorker;
 import Library.Media.Realtime.OwnedBuffer;
 import Library.Core.Collections.Vector;
 import Library.Interop.Callback;
 
+/// How a job ended, as its action reports it.
 enum BackgroundJobCompletionKind {
+	/// The action did its work.
 	BACKGROUND_JOB_COMPLETED = 0,
+	/// The action failed, threw, or returned a value outside this enum.
 	BACKGROUND_JOB_FAILED = 1,
+	/// The job was cancelled before it ran, or its action stopped early.
 	BACKGROUND_JOB_CANCELLED = 2
 };
 
+/// What `BackgroundJobExecutor.close` does with jobs that have not finished.
 enum BackgroundJobsCloseMode {
+	/// Let queued and running jobs finish.
 	BACKGROUND_JOBS_DRAIN = 0,
+	/// Request cancellation of every queued and running job first.
 	BACKGROUND_JOBS_CANCEL_PENDING = 1
 };
 
+/// Whether a `BackgroundJobQueue` could allocate and initialize what it
+/// needs.
 enum BackgroundQueueInitState {
+	/// Ready to use.
 	QUEUE_INIT_READY = 0,
+	/// Memory ran out.
 	QUEUE_INIT_OOM = 1,
+	/// A mutex or condition variable could not be initialized.
 	QUEUE_INIT_THREAD_FAILED = 2
 };
 
+/// The outcome of `BackgroundJobExecutor.open`.
 enum BackgroundJobsOpenKind {
+	/// The executor is running.
 	BACKGROUND_JOBS_OPENED = 0,
+	/// The worker count or capacity is out of range.
 	BACKGROUND_JOBS_OPEN_INVALID = 1,
+	/// Memory ran out.
 	BACKGROUND_JOBS_OPEN_OOM = 2,
+	/// A thread, mutex or condition variable could not be created.
 	BACKGROUND_JOBS_OPEN_THREAD_FAILED = 3
 };
 
+/// The result of `BackgroundJobExecutor.open`: the executor, or why there is
+/// none.
+///
+/// @example
+///     import Library.System.Concurrency;
+///
+///     BackgroundJobsOpen tooMany = BackgroundJobExecutor.open(17, 8);
+///     if (tooMany.kind != BACKGROUND_JOBS_OPEN_INVALID || tooMany.executor != null) { return 1; }
+///     if (tooMany.error != "worker count must be 1..16 and capacity 1..4096") { return 1; }
 class BackgroundJobsOpen {
+	/// Whether the executor opened, and if not why.
 	public BackgroundJobsOpenKind kind;
+	/// The executor when `kind` is `BACKGROUND_JOBS_OPENED`. After a partial
+	/// start that could not be cleaned up it is also set, with
+	/// `BACKGROUND_JOBS_OPEN_THREAD_FAILED`, so the caller can retry `close`;
+	/// null otherwise.
 	public BackgroundJobExecutor? executor;
+	/// Why it did not open; "" when it did.
 	public string error;
 
 	private BackgroundJobsOpen(BackgroundJobsOpenKind kind, BackgroundJobExecutor? executor, string error) {
@@ -40,28 +128,59 @@ class BackgroundJobsOpen {
 		self.error = error;
 	}
 
+	/// A result for an executor that opened.
+	///
+	/// @returns the result
 	class BackgroundJobsOpen Opened(BackgroundJobExecutor executor) { return BackgroundJobsOpen(BACKGROUND_JOBS_OPENED, executor, ""); }
 
+	/// A result for a worker count or capacity out of range.
+	///
+	/// @returns the result
 	class BackgroundJobsOpen Invalid(string error) { return BackgroundJobsOpen(BACKGROUND_JOBS_OPEN_INVALID, null, error); }
 
+	/// A result for an executor that ran out of memory while opening.
+	///
+	/// @returns the result
 	class BackgroundJobsOpen OutOfMemory(string error) { return BackgroundJobsOpen(BACKGROUND_JOBS_OPEN_OOM, null, error); }
 
+	/// A result for a thread or synchronization object that could not be
+	/// created.
+	///
+	/// @param executor the partly started executor, when `close` must be
+	/// retried on it
+	/// @returns the result
 	class BackgroundJobsOpen ThreadFailed(string error, BackgroundJobExecutor? executor = null) { return BackgroundJobsOpen(BACKGROUND_JOBS_OPEN_THREAD_FAILED, executor, error); }
 }
 
+/// The outcome of `BackgroundJobExecutor.submit`.
 enum BackgroundJobSubmitKind {
+	/// The job is queued.
 	BACKGROUND_JOB_SUBMITTED = 0,
+	/// As many jobs as the capacity allows are outstanding.
 	BACKGROUND_JOB_SUBMIT_QUEUE_FULL = 1,
+	/// The executor is closed or closing, or its lock failed.
 	BACKGROUND_JOB_SUBMIT_CLOSED = 2,
+	/// The generation, work or action is null.
 	BACKGROUND_JOB_SUBMIT_INVALID = 3,
+	/// The call came from a thread other than the owner.
 	BACKGROUND_JOB_SUBMIT_NOT_OWNER = 4,
+	/// The executor has issued every ticket number it has.
 	BACKGROUND_JOB_SUBMIT_TICKETS_EXHAUSTED = 5,
+	/// Memory ran out; the executor does not currently return it.
 	BACKGROUND_JOB_SUBMIT_OOM = 6
 };
 
+/// The result of `BackgroundJobExecutor.submit`: the job's ticket, or why it
+/// was not queued.
+///
+/// A job that was not queued leaves nothing retained: the caller still owns
+/// its work.
 class BackgroundJobSubmit {
+	/// Whether the job was queued, and if not why.
 	public BackgroundJobSubmitKind kind;
+	/// The job's ticket when it was queued; null otherwise.
 	public BackgroundJobTicket? ticket;
+	/// Why it was not queued; "" when it was.
 	public string error;
 
 	private BackgroundJobSubmit(BackgroundJobSubmitKind kind, BackgroundJobTicket? ticket, string error) {
@@ -70,32 +189,76 @@ class BackgroundJobSubmit {
 		self.error = error;
 	}
 
+	/// A result for a queued job.
+	///
+	/// @returns the result
 	class BackgroundJobSubmit Submitted(BackgroundJobTicket ticket) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMITTED, ticket, ""); }
 
+	/// A result for an executor with no free slot.
+	///
+	/// @returns the result
 	class BackgroundJobSubmit QueueFull(string error) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMIT_QUEUE_FULL, null, error); }
 
+	/// A result for a closed executor.
+	///
+	/// @returns the result
 	class BackgroundJobSubmit Closed(string error) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMIT_CLOSED, null, error); }
 
+	/// A result for an incomplete submission.
+	///
+	/// @returns the result
 	class BackgroundJobSubmit Invalid(string error) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMIT_INVALID, null, error); }
 
+	/// A result for a call from the wrong thread.
+	///
+	/// @returns the result
 	class BackgroundJobSubmit NotOwner(string error) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMIT_NOT_OWNER, null, error); }
 
+	/// A result for an executor out of ticket numbers.
+	///
+	/// @returns the result
 	class BackgroundJobSubmit TicketsExhausted(string error) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMIT_TICKETS_EXHAUSTED, null, error); }
 
+	/// A result for a submission that ran out of memory.
+	///
+	/// @returns the result
 	class BackgroundJobSubmit OutOfMemory(string error) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMIT_OOM, null, error); }
 }
 
+/// The outcome of `BackgroundJobExecutor.cancel` and `cancelGeneration`.
 enum BackgroundJobCancelKind {
+	/// Cancellation was requested of the jobs that matched.
 	BACKGROUND_JOB_CANCEL_REQUESTED = 0,
+	/// The job has already finished; its completion is waiting to be claimed.
 	BACKGROUND_JOB_CANCEL_ALREADY_TERMINAL = 1,
+	/// No outstanding job matches the ticket.
 	BACKGROUND_JOB_CANCEL_STALE = 2,
+	/// The executor is closed or closing, or its lock failed.
 	BACKGROUND_JOB_CANCEL_CLOSED = 3,
+	/// The call came from a thread other than the owner.
 	BACKGROUND_JOB_CANCEL_NOT_OWNER = 4
 };
 
+/// The result of a cancellation request.
+///
+/// @example
+///     import Library.System.Concurrency;
+///
+///     BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 4);
+///     if (opened.executor == null) { return 1; }
+///     BackgroundJobExecutor executor = opened.executor;
+///     BackgroundJobCancel none = executor.cancelGeneration(BackgroundJobGeneration(7ULL));
+///     if (none.kind != BACKGROUND_JOB_CANCEL_REQUESTED || none.requested != 0) { return 1; }
+///     BackgroundJobCancel stale = executor.cancel(BackgroundJobTicket(99ULL, BackgroundJobGeneration(7ULL)));
+///     if (stale.kind != BACKGROUND_JOB_CANCEL_STALE) { return 1; }
+///     executor.close();
 class BackgroundJobCancel {
+	/// What the request found.
 	public BackgroundJobCancelKind kind;
+	/// How many queued or running jobs were asked to stop; 0 unless `kind`
+	/// is `BACKGROUND_JOB_CANCEL_REQUESTED`.
 	public int requested;
+	/// Why the request was refused; "" otherwise.
 	public string error;
 
 	private BackgroundJobCancel(BackgroundJobCancelKind kind, int requested, string error) {
@@ -104,28 +267,67 @@ class BackgroundJobCancel {
 		self.error = error;
 	}
 
+	/// A result for a request that reached `requested` jobs.
+	///
+	/// @returns the result
 	class BackgroundJobCancel Requested(int requested) { return BackgroundJobCancel(BACKGROUND_JOB_CANCEL_REQUESTED, requested, ""); }
 
+	/// A result for a job that has already finished.
+	///
+	/// @returns the result
 	class BackgroundJobCancel AlreadyTerminal() { return BackgroundJobCancel(BACKGROUND_JOB_CANCEL_ALREADY_TERMINAL, 0, ""); }
 
+	/// A result for a ticket that matches no outstanding job.
+	///
+	/// @returns the result
 	class BackgroundJobCancel Stale() { return BackgroundJobCancel(BACKGROUND_JOB_CANCEL_STALE, 0, ""); }
 
+	/// A result for a closed executor.
+	///
+	/// @returns the result
 	class BackgroundJobCancel Closed() { return BackgroundJobCancel(BACKGROUND_JOB_CANCEL_CLOSED, 0, ""); }
 
+	/// A result for a call from the wrong thread.
+	///
+	/// @returns the result
 	class BackgroundJobCancel NotOwner(string error) { return BackgroundJobCancel(BACKGROUND_JOB_CANCEL_NOT_OWNER, 0, error); }
 }
 
+/// The outcome of `BackgroundJobExecutor.poll` and `awaitCompletion`.
 enum BackgroundJobPollKind {
+	/// A finished job is handed over in `completion`.
 	BACKGROUND_JOB_POLL_READY = 0,
+	/// No finished job is waiting; from `awaitCompletion`, no job is
+	/// outstanding at all.
 	BACKGROUND_JOB_POLL_EMPTY = 1,
+	/// The executor is closed, a worker failed, or synchronization failed.
 	BACKGROUND_JOB_POLL_CLOSED = 2,
+	/// The call came from a thread other than the owner.
 	BACKGROUND_JOB_POLL_NOT_OWNER = 3,
+	/// A worker held the queue at that moment; poll again.
 	BACKGROUND_JOB_POLL_BUSY = 4
 };
 
+/// The result of claiming a finished job.
+///
+/// @example
+///     import Library.System.Concurrency;
+///
+///     BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 4);
+///     if (opened.executor == null) { return 1; }
+///     BackgroundJobExecutor executor = opened.executor;
+///     BackgroundJobPoll nothing = executor.poll();
+///     if (nothing.kind != BACKGROUND_JOB_POLL_EMPTY || nothing.completion != null) { return 1; }
+///     executor.close();
+///     if (executor.poll().kind != BACKGROUND_JOB_POLL_CLOSED) { return 1; }
 class BackgroundJobPoll {
+	/// Whether a job was handed over, and if not why.
 	public BackgroundJobPollKind kind;
+	/// The finished job when `kind` is `BACKGROUND_JOB_POLL_READY`; null
+	/// otherwise.
 	public BackgroundJobCompletion? completion;
+	/// Why nothing could be claimed, for `CLOSED` and `NOT_OWNER`; ""
+	/// otherwise.
 	public string error;
 
 	private BackgroundJobPoll(BackgroundJobPollKind kind, BackgroundJobCompletion? completion, string error) {
@@ -134,33 +336,80 @@ class BackgroundJobPoll {
 		self.error = error;
 	}
 
+	/// A result that hands over a finished job.
+	///
+	/// @returns the result
 	class BackgroundJobPoll Ready(BackgroundJobCompletion completion) { return BackgroundJobPoll(BACKGROUND_JOB_POLL_READY, completion, ""); }
 
+	/// A result for nothing to claim.
+	///
+	/// @returns the result
 	class BackgroundJobPoll Empty() { return BackgroundJobPoll(BACKGROUND_JOB_POLL_EMPTY, null, ""); }
 
+	/// A result for a closed or failed executor.
+	///
+	/// @returns the result
 	class BackgroundJobPoll Closed(string error) { return BackgroundJobPoll(BACKGROUND_JOB_POLL_CLOSED, null, error); }
 
+	/// A result for a call from the wrong thread.
+	///
+	/// @returns the result
 	class BackgroundJobPoll NotOwner(string error) { return BackgroundJobPoll(BACKGROUND_JOB_POLL_NOT_OWNER, null, error); }
 
+	/// A result for a queue a worker was holding.
+	///
+	/// @returns the result
 	class BackgroundJobPoll Busy() { return BackgroundJobPoll(BACKGROUND_JOB_POLL_BUSY, null, ""); }
 }
 
+/// The outcome of `BackgroundJobExecutor.close`.
 enum BackgroundJobsCloseKind {
+	/// Every worker joined and every unclaimed job was disposed of.
 	BACKGROUND_JOBS_CLOSED = 0,
+	/// An earlier call already closed the executor.
 	BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED = 1,
+	/// The call came from a thread other than the owner.
 	BACKGROUND_JOBS_CLOSE_NOT_OWNER = 2,
+	/// The mode is not one of the two, or differs from the mode of a close
+	/// being retried.
 	BACKGROUND_JOBS_CLOSE_INVALID_MODE = 3,
+	/// A worker could not be joined; retry with the same mode.
 	BACKGROUND_JOBS_CLOSE_JOIN_FAILED = 4,
+	/// The executor closed, but a worker had failed or disposing of a job's
+	/// work threw.
 	BACKGROUND_JOBS_CLOSE_WORKER_FAILED = 5,
+	/// A mutex or condition variable could not be locked or destroyed; retry
+	/// with the same mode.
 	BACKGROUND_JOBS_CLOSE_SYNC_FAILED = 6
 };
 
+/// The result of `BackgroundJobExecutor.close`, with counts of the finished
+/// jobs nobody claimed.
+///
+/// The counts cover the jobs still outstanding when the workers stopped;
+/// their work is released and their results are gone.
+///
+/// @example
+///     import Library.System.Concurrency;
+///
+///     BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 4);
+///     if (opened.executor == null) { return 1; }
+///     BackgroundJobExecutor executor = opened.executor;
+///     BackgroundJobsClose closed = executor.close();
+///     if (closed.kind != BACKGROUND_JOBS_CLOSED || closed.disposed != 0) { return 1; }
+///     if (executor.close().kind != BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED) { return 1; }
 class BackgroundJobsClose {
+	/// Whether the executor closed, and if not why.
 	public BackgroundJobsCloseKind kind;
+	/// Unclaimed jobs that had completed.
 	public int completed;
+	/// Unclaimed jobs that had failed.
 	public int failed;
+	/// Unclaimed jobs that were cancelled or never finished.
 	public int cancelled;
+	/// All the unclaimed jobs whose work was released.
 	public int disposed;
+	/// Why the close did not succeed cleanly; "" when it did.
 	public string error;
 
 	private BackgroundJobsClose(BackgroundJobsCloseKind kind, int completed, int failed, int cancelled, int disposed, string error) {
@@ -172,40 +421,110 @@ class BackgroundJobsClose {
 		self.error = error;
 	}
 
+	/// A result for a clean close.
+	///
+	/// @returns the result
 	class BackgroundJobsClose Closed(int completed, int failed, int cancelled, int disposed) { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSED, completed, failed, cancelled, disposed, ""); }
 
+	/// A result for an executor that was already closed.
+	///
+	/// @returns the result
 	class BackgroundJobsClose AlreadyClosed() { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED, 0, 0, 0, 0, ""); }
 
+	/// A result for a call from the wrong thread.
+	///
+	/// @returns the result
 	class BackgroundJobsClose NotOwner(string error) { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSE_NOT_OWNER, 0, 0, 0, 0, error); }
 
+	/// A result for a mode that cannot be used.
+	///
+	/// @returns the result
 	class BackgroundJobsClose InvalidMode(string error) { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSE_INVALID_MODE, 0, 0, 0, 0, error); }
 
+	/// A result for a worker that could not be joined.
+	///
+	/// @returns the result
 	class BackgroundJobsClose JoinFailed(int completed, int failed, int cancelled, int disposed, string error) { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSE_JOIN_FAILED, completed, failed, cancelled, disposed, error); }
 
+	/// A result for a close that finished after a worker failure.
+	///
+	/// @returns the result
 	class BackgroundJobsClose WorkerFailed(int completed, int failed, int cancelled, int disposed, string error) { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSE_WORKER_FAILED, completed, failed, cancelled, disposed, error); }
 
+	/// A result for a synchronization failure during close.
+	///
+	/// @returns the result
 	class BackgroundJobsClose SyncFailed(int completed, int failed, int cancelled, int disposed, string error) { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSE_SYNC_FAILED, completed, failed, cancelled, disposed, error); }
 }
 
+/// The data of one job: subclass it with the inputs the action reads and the
+/// results it writes.
+///
+/// The executor keeps the work from `submit` until the job's completion is
+/// claimed, which hands it back. While the job runs, a worker thread uses
+/// it, so the owner should leave it alone until then.
+///
+/// @see BackgroundJobCompletion.work
 class BackgroundJobWork {
+	/// Makes an empty work object.
 	public BackgroundJobWork() {}
 }
 
+/// A job's cancellation flag: the owner sets it, the job's action reads it.
+///
+/// Safe to use from any thread.
+///
+/// @example
+///     import Library.System.Concurrency;
+///
+///     BackgroundJobCancellation flag = BackgroundJobCancellation();
+///     if (flag.requested()) { return 1; }
+///     flag.request();
+///     if (!flag.requested()) { return 1; }
 class BackgroundJobCancellation {
 	private Atomic<bool> cancelled;
 
+	/// Makes a flag that is not set.
 	public BackgroundJobCancellation() { self.cancelled.init(false); }
 
+	/// Whether cancellation has been requested.
+	///
+	/// @returns true once `request` has been called
 	public bool requested() { return self.cancelled.load(MemoryOrder.ACQUIRE); }
 
+	/// Requests cancellation. It cannot be undone.
 	public void request() { self.cancelled.store(true, MemoryOrder.RELEASE); }
 }
 
+/// The function a worker calls to run a job: it gets the job's work and its
+/// cancellation flag and says how the job ended.
+///
+/// It must be a top-level function, not a lambda that captures. A string it
+/// throws, or a value outside `BackgroundJobCompletionKind`, makes the job
+/// `BACKGROUND_JOB_FAILED`.
 typedef CFunction<BackgroundJobCompletionKind, BackgroundJobWork, BackgroundJobCancellation> BackgroundJobAction;
 
+/// A nonzero number that groups jobs, so that `cancelGeneration` can cancel
+/// them together.
+///
+/// Generations are compared by value: two objects with the same number are
+/// the same generation.
+///
+/// @example
+///     import Library.System.Concurrency;
+///
+///     BackgroundJobGeneration document = BackgroundJobGeneration(42ULL);
+///     if (document.value() != 42ULL) { return 1; }
+///     bool refused = false;
+///     try { BackgroundJobGeneration zero = BackgroundJobGeneration(0ULL); } catch (string message) { refused = message == "background job generation zero is reserved"; }
+///     if (!refused) { return 1; }
 class BackgroundJobGeneration {
 	private unsigned long long identity;
 
+	/// Makes a generation.
+	///
+	/// @param identity the number, not 0
+	/// @throws "background job generation zero is reserved" for 0
 	public BackgroundJobGeneration(unsigned long long identity) {
 		if (identity == 0ULL) {
 			throw "background job generation zero is reserved";
@@ -213,13 +532,33 @@ class BackgroundJobGeneration {
 		self.identity = identity;
 	}
 
+	/// The generation's number.
+	///
+	/// @returns the number, never 0
 	public unsigned long long value() { return self.identity; }
 }
 
+/// Names one submitted job: the number the executor gave it and its
+/// generation.
+///
+/// An executor numbers its jobs 1, 2, 3 and so on. A completion carries a
+/// new ticket with the same numbers, so compare tickets by `sequence` and
+/// `generation().value()`, not by identity.
+///
+/// @example
+///     import Library.System.Concurrency;
+///
+///     BackgroundJobTicket ticket = BackgroundJobTicket(3ULL, BackgroundJobGeneration(2ULL));
+///     if (ticket.sequence() != 3ULL || ticket.generation().value() != 2ULL) { return 1; }
 class BackgroundJobTicket {
 	private unsigned long long sequenceIdentity;
 	private BackgroundJobGeneration generationIdentity;
 
+	/// Makes a ticket.
+	///
+	/// @param sequence the job's number, not 0
+	/// @throws "invalid background job ticket" for sequence 0 or a null
+	/// generation
 	public BackgroundJobTicket(unsigned long long sequence, BackgroundJobGeneration generation) {
 		if (sequence == 0ULL || generation == null) {
 			throw "invalid background job ticket";
@@ -228,16 +567,36 @@ class BackgroundJobTicket {
 		self.generationIdentity = generation;
 	}
 
+	/// The job's number within its executor.
+	///
+	/// @returns the number, never 0
 	public unsigned long long sequence() { return self.sequenceIdentity; }
 
+	/// The job's generation.
+	///
+	/// @returns the generation
 	public BackgroundJobGeneration generation() { return self.generationIdentity; }
 }
 
+/// A finished job handed back to the owner: how it ended, its ticket and its
+/// work.
+///
+/// @example
+///     import Library.System.Concurrency;
+///
+///     BackgroundJobTicket ticket = BackgroundJobTicket(1ULL, BackgroundJobGeneration(1ULL));
+///     BackgroundJobCompletion completion = BackgroundJobCompletion(BACKGROUND_JOB_CANCELLED, ticket, BackgroundJobWork());
+///     if (completion.kind != BACKGROUND_JOB_CANCELLED || completion.ticket.sequence() != 1ULL) { return 1; }
 class BackgroundJobCompletion {
+	/// How the job ended.
 	public BackgroundJobCompletionKind kind;
+	/// The job's ticket.
 	public BackgroundJobTicket ticket;
 	private BackgroundJobWork ownedWork;
 
+	/// Makes a completion.
+	///
+	/// @throws "invalid background job completion" for a null ticket or work
 	public BackgroundJobCompletion(BackgroundJobCompletionKind kind, BackgroundJobTicket ticket, BackgroundJobWork work) {
 		if (ticket == null || work == null) {
 			throw "invalid background job completion";
@@ -247,25 +606,42 @@ class BackgroundJobCompletion {
 		self.ownedWork = work;
 	}
 
+	/// The work the job was submitted with, with whatever its action wrote.
+	///
+	/// @returns the work; cast it back to the subclass that was submitted
 	public BackgroundJobWork work() { return self.ownedWork; }
 }
 
+/// Where a `BackgroundJobSlot` is in a job's life.
 enum BackgroundJobState {
+	/// Holds no job.
 	BACKGROUND_SLOT_FREE,
+	/// Holds a job waiting for a worker.
 	BACKGROUND_SLOT_QUEUED,
+	/// Holds a job a worker is running.
 	BACKGROUND_SLOT_RUNNING,
+	/// Holds a finished job waiting to be claimed.
 	BACKGROUND_SLOT_TERMINAL
 };
 
+/// One of an executor's fixed job slots; internal to `BackgroundJobQueue`.
+///
+/// The queue changes a slot only while holding its lock, except that a
+/// worker calls `run` on a slot it has taken.
 class BackgroundJobSlot {
+	/// Where the slot's job is in its life.
 	public BackgroundJobState state;
+	/// The job's number; 0 when the slot is free.
 	public unsigned long long sequence;
+	/// The number of the job's generation; 0 when the slot is free.
 	public unsigned long long generation;
+	/// How the job ended, once it has.
 	public BackgroundJobCompletionKind result;
 	private BackgroundJobWork? ownedWork;
 	private BackgroundJobAction action;
 	private BackgroundJobCancellation? cancellation;
 
+	/// Makes a free slot.
 	public BackgroundJobSlot() {
 		self.state = BACKGROUND_SLOT_FREE;
 		self.sequence = 0ULL;
@@ -276,6 +652,8 @@ class BackgroundJobSlot {
 		self.cancellation = null;
 	}
 
+	/// Loads a job into the slot, with a fresh cancellation flag, and marks it
+	/// queued.
 	public void prepare(unsigned long long sequence, BackgroundJobGeneration generation, BackgroundJobWork work, BackgroundJobAction action) {
 		self.sequence = sequence;
 		self.generation = generation.value();
@@ -286,8 +664,15 @@ class BackgroundJobSlot {
 		self.state = BACKGROUND_SLOT_QUEUED;
 	}
 
+	/// Sets the job's cancellation flag; does nothing for a free slot.
 	public void cancel() { if (self.cancellation != null) { self.cancellation.request(); } }
 
+	/// Runs the job's action on the calling thread.
+	///
+	/// @returns `BACKGROUND_JOB_CANCELLED` without calling the action when
+	/// cancellation was already requested; `BACKGROUND_JOB_FAILED` for a free
+	/// slot, a thrown string or an out-of-range result; otherwise what the
+	/// action returned
 	public BackgroundJobCompletionKind run() {
 		if (self.ownedWork == null || self.action == null || self.cancellation == null) { return BACKGROUND_JOB_FAILED; }
 		if (self.cancellation.requested()) { return BACKGROUND_JOB_CANCELLED; }
@@ -299,11 +684,18 @@ class BackgroundJobSlot {
 		}
 	}
 
+	/// The finished job as a completion for the owner.
+	///
+	/// @returns a completion carrying the slot's result, a new ticket and the
+	/// work
+	/// @throws "invalid background completion" unless the slot holds a
+	/// finished job
 	public BackgroundJobCompletion completion() {
 		if (self.state != BACKGROUND_SLOT_TERMINAL || self.ownedWork == null) { throw "invalid background completion"; }
 		return BackgroundJobCompletion(self.result, BackgroundJobTicket(self.sequence, BackgroundJobGeneration(self.generation)), self.ownedWork);
 	}
 
+	/// Empties the slot and releases its work.
 	public void clear() {
 		/* Detach before releasing user work: a destructor may throw or reenter. */
 		BackgroundJobWork? retired = self.ownedWork;
@@ -316,23 +708,33 @@ class BackgroundJobSlot {
 	}
 }
 
+/// A fixed-size first-in, first-out queue of slot numbers; internal to
+/// `BackgroundJobQueue`, which guards it with its lock.
 class BackgroundJobRing {
 	private OwnedBuffer<int> storage;
 	private int head;
 	private int size;
 
+	/// Allocates room for `capacity` entries.
 	public BackgroundJobRing(int capacity) {
 		self.storage = OwnedBuffer((size_t)capacity);
 		self.head = 0;
 		self.size = 0;
 	}
 
+	/// Whether the storage could be allocated.
+	///
+	/// @returns false when memory ran out
 	public bool opened() { return self.storage.opened(); }
 
+	/// How many entries the ring holds.
 	public int length {
 		get { return self.size; }
 	}
 
+	/// Adds a slot number at the back.
+	///
+	/// @returns false when the ring is full
 	public bool push(int slot) {
 		int capacity = (int)self.storage.length;
 		if (self.size >= capacity) { return false; }
@@ -341,6 +743,9 @@ class BackgroundJobRing {
 		return true;
 	}
 
+	/// Removes the slot number at the front.
+	///
+	/// @returns the number; -1 when the ring is empty
 	public int pop() {
 		if (self.size == 0) { return -1; }
 		int slot = self.storage.get((size_t)self.head);
@@ -349,20 +754,36 @@ class BackgroundJobRing {
 		return slot;
 	}
 
+	/// Removes every entry.
 	public void clear() { self.head = 0; self.size = 0; }
 }
 
-/* A borrowed native wake endpoint, not a domain callback. Called under queue
- * synchronization: it must be bounded, nonthrowing, and must not reenter jobs.
- * The context remains alive until registration cancellation is COMPLETE. */
+/// A native function the executor calls whenever it changes whether a
+/// finished job is waiting to be claimed.
+///
+/// It receives the registered context and the current level: true while any
+/// finished job is unclaimed, false once none is. It runs on a worker or the
+/// owner thread while the executor's queue is locked, so it must be quick,
+/// must not throw, must never call the executor, and must not take a lock
+/// that the owner holds while it waits on the executor. Its usual job is to
+/// store the level and wake the owner's event loop, which then calls `poll`.
+/// It is not a place to deliver results.
 typedef CFunction<void, void*, bool> BackgroundJobCompletionWake;
 
+/// The registration `BackgroundJobExecutor.subscribeCompletionReady`
+/// returns; cancel it through its `ICallbackRegistration` methods.
+///
+/// Every method must be called on the thread that created it, and throws
+/// "background completion registration requires its owner thread"
+/// otherwise.
 class BackgroundJobCompletionRegistration implements ICallbackRegistration {
 	private BackgroundJobQueue queue;
 	private pthread_t owner;
 	private unsigned long long epoch;
 	private CallbackCancellation cancellation;
 
+	/// Makes an inactive registration for a queue, owned by the calling
+	/// thread.
 	public BackgroundJobCompletionRegistration(BackgroundJobQueue queue) {
 		self.queue = queue;
 		self.owner = pthread_self();
@@ -374,16 +795,35 @@ class BackgroundJobCompletionRegistration implements ICallbackRegistration {
 		if (pthread_equal(self.owner, pthread_self()) == 0) { throw "background completion registration requires its owner thread"; }
 	}
 
+	/// Installs the wake function on the queue, which calls it at once with
+	/// the current level.
+	///
+	/// @param context passed to every call of `wake`; it must stay valid until
+	/// cancellation completes
+	/// @throws what `BackgroundJobQueue.subscribeCompletionReady` throws
 	public void activate(BackgroundJobCompletionWake wake, void* context) {
 		self.requireOwner();
 		self.epoch = self.queue.subscribeCompletionReady(wake, context);
 	}
 
+	/// Whether the wake function is still installed and no cancellation has
+	/// been requested.
+	///
+	/// @returns false after `cancel`, and once the executor closed
 	public bool isOpen() {
 		self.requireOwner();
 		return self.cancellation == CALLBACK_CANCELLATION_NOT_REQUESTED && self.epoch != 0ULL && self.queue.completionReadyRegistered(self.epoch);
 	}
 
+	/// Removes the wake function, calling it one last time with false.
+	///
+	/// Once cancellation is requested the executor stops calling the wake
+	/// function with new levels.
+	///
+	/// @returns `CALLBACK_CANCELLATION_COMPLETE` when it is removed and the
+	/// context may be released; `CALLBACK_CANCELLATION_PENDING` while a worker
+	/// holds the queue, so call `pollCompletion` later;
+	/// `CALLBACK_CANCELLATION_RETRYABLE_FAILURE` when the lock failed
 	public CallbackCancellation cancel() {
 		self.requireOwner();
 		if (self.cancellation == CALLBACK_CANCELLATION_COMPLETE) { return self.cancellation; }
@@ -391,6 +831,13 @@ class BackgroundJobCompletionRegistration implements ICallbackRegistration {
 		return self.cancellation;
 	}
 
+	/// Finishes a cancellation that was pending.
+	///
+	/// @returns `CALLBACK_CANCELLATION_NOT_REQUESTED` while the registration
+	/// is open; a final result (`COMPLETE`, `RETRYABLE_FAILURE` or `FAILED`)
+	/// again as it was, so retry a retryable failure with `cancel`; otherwise
+	/// the result of trying to remove the wake function again, as `cancel`
+	/// reports it
 	public CallbackCancellation pollCompletion() {
 		self.requireOwner();
 		if (self.cancellation == CALLBACK_CANCELLATION_COMPLETE || self.cancellation == CALLBACK_CANCELLATION_RETRYABLE_FAILURE || self.cancellation == CALLBACK_CANCELLATION_FAILED) { return self.cancellation; }
@@ -400,6 +847,13 @@ class BackgroundJobCompletionRegistration implements ICallbackRegistration {
 	}
 }
 
+/// The executor's shared state: its job slots, the queue of waiting jobs,
+/// the queue of finished ones, and the lock and conditions that guard them.
+///
+/// Internal to `BackgroundJobExecutor`, which checks the calling thread and
+/// the executor's state before it calls these methods. Each worker runs
+/// `workLoop`. Methods that cannot lock return a closed or failed result
+/// instead of throwing, except where noted.
 class BackgroundJobQueue implements INativeWorkerBody {
 	private pthread_mutex_t* mutex;
 	private pthread_cond_t* available;
@@ -425,6 +879,8 @@ class BackgroundJobQueue implements INativeWorkerBody {
 	private unsigned long long completionEpoch;
 	private Atomic<bool> completionCancelling;
 
+	/// Allocates `capacity` slots and the queue's synchronization; `status`
+	/// says whether that worked.
 	public BackgroundJobQueue(int capacity) {
 		self.mutex = null;
 		self.available = null;
@@ -465,6 +921,9 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		self.initStatus = QUEUE_INIT_READY;
 	}
 
+	/// Whether construction succeeded.
+	///
+	/// @returns `QUEUE_INIT_READY`, or what ran out
 	public BackgroundQueueInitState status() { return self.initStatus; }
 
 	/* All ready transitions and endpoint retirement share the queue mutex.
@@ -473,6 +932,16 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		if (self.completionWake != null && !self.completionCancelling.load(MemoryOrder.ACQUIRE)) { self.completionWake(self.completionContext, self.completed.length > 0); }
 	}
 
+	/// Installs the one wake function and calls it at once with the current
+	/// level.
+	///
+	/// @returns the registration's number, which `cancelCompletionReady`
+	/// takes
+	/// @throws "background completion wake is null" for a null `wake`
+	/// @throws "background completion synchronization failed" when the lock
+	/// fails
+	/// @throws "background completion registration is closed, occupied or
+	/// exhausted" when the queue is closing or already has a wake function
 	public unsigned long long subscribeCompletionReady(BackgroundJobCompletionWake wake, void* context) {
 		if (wake == null) { throw "background completion wake is null"; }
 		if (pthread_mutex_lock(self.mutex) != 0) { throw "background completion synchronization failed"; }
@@ -490,11 +959,19 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		return epoch;
 	}
 
+	/// Whether a registration is the one installed; owner thread only.
+	///
+	/// @returns false once it was cancelled or the queue closed
 	public bool completionReadyRegistered(unsigned long long epoch) {
 		/* Owner-thread only: workers invoke but never change the endpoint. */
 		return self.mutexReady && self.completionWake != null && epoch == self.completionEpoch;
 	}
 
+	/// Removes a registration's wake function without waiting for the lock.
+	///
+	/// @returns `CALLBACK_CANCELLATION_PENDING` when a worker holds the lock;
+	/// `CALLBACK_CANCELLATION_RETRYABLE_FAILURE` when locking failed;
+	/// otherwise `CALLBACK_CANCELLATION_COMPLETE`
 	public CallbackCancellation cancelCompletionReady(unsigned long long epoch) {
 		if (!self.mutexReady || epoch == 0ULL) { return CALLBACK_CANCELLATION_COMPLETE; }
 		if (epoch == self.completionEpoch) { self.completionCancelling.store(true, MemoryOrder.RELEASE); }
@@ -524,6 +1001,11 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		pthread_cond_broadcast(self.finished);
 	}
 
+	/// A worker's life: take queued jobs and run them until the queue closes
+	/// and nothing is waiting.
+	///
+	/// @returns 0 when the queue closed; 1 when synchronization failed, which
+	/// also fails the queue and cancels its jobs
 	public int workLoop() {
 		for (;;) {
 			if (pthread_mutex_lock(self.mutex) != 0) { return 1; }
@@ -550,6 +1032,9 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		return 1;
 	}
 
+	/// Queues a job in a free slot and wakes a worker.
+	///
+	/// @returns the result, as `BackgroundJobExecutor.submit` describes it
 	public BackgroundJobSubmit submit(BackgroundJobGeneration generation, BackgroundJobWork work, BackgroundJobAction action) {
 		if (pthread_mutex_lock(self.mutex) != 0) { return BackgroundJobSubmit.Closed("background job synchronization failed"); }
 		BackgroundJobTicket? ticket = null;
@@ -578,6 +1063,12 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		return BackgroundJobSubmit.Closed("background job executor is closed");
 	}
 
+	/// Requests cancellation of one job, or of every queued or running job of
+	/// a generation.
+	///
+	/// @param sequence the job's number; ignored when `wholeGeneration` is true
+	/// @returns the result, as `BackgroundJobExecutor.cancel` and
+	/// `cancelGeneration` describe it
 	public BackgroundJobCancel cancel(unsigned long long generation, unsigned long long sequence, bool wholeGeneration) {
 		if (pthread_mutex_lock(self.mutex) != 0) { return BackgroundJobCancel.Closed(); }
 		int status = wholeGeneration ? 0 : 2; /* 0 = requested, 1 = terminal, 2 = stale, 3 = closed */
@@ -602,6 +1093,9 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		return BackgroundJobCancel.Stale();
 	}
 
+	/// How many jobs are queued, running, or finished and unclaimed.
+	///
+	/// @returns the count; 0 when the lock fails
 	public int outstanding() {
 		if (pthread_mutex_lock(self.mutex) != 0) { return 0; }
 		int result = self.outstandingCount;
@@ -609,6 +1103,9 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		return result;
 	}
 
+	/// Claims the oldest finished job without waiting for the lock.
+	///
+	/// @returns the result, as `BackgroundJobExecutor.poll` describes it
 	public BackgroundJobPoll poll() {
 		int locked = pthread_mutex_trylock(self.mutex);
 		if (locked == EBUSY) { return BackgroundJobPoll.Busy(); }
@@ -627,10 +1124,14 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		return BackgroundJobPoll.Ready(completion);
 	}
 
-	/* Blocks the owner until a completion is claimable. The predicate is
-	 * rechecked after every wakeup; with nothing outstanding the wait would
-	 * never end, so it returns Empty instead, and a failed worker (which may
-	 * strand queued work) ends it with Closed. */
+	/// Blocks until a finished job can be claimed, and claims it.
+	///
+	/// With nothing outstanding the wait would never end, so it returns
+	/// `BACKGROUND_JOB_POLL_EMPTY` instead, and a failed worker, which may
+	/// strand queued work, ends it with `BACKGROUND_JOB_POLL_CLOSED`.
+	///
+	/// @returns the result, as `BackgroundJobExecutor.awaitCompletion`
+	/// describes it
 	public BackgroundJobPoll awaitCompletion() {
 		if (pthread_mutex_lock(self.mutex) != 0) { return BackgroundJobPoll.Closed("background job synchronization failed"); }
 		for (;;) {
@@ -660,6 +1161,10 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		return BackgroundJobPoll.Closed("background job synchronization failed");
 	}
 
+	/// Stops accepting jobs and wakes every worker and waiter, cancelling
+	/// unfinished jobs first for `BACKGROUND_JOBS_CANCEL_PENDING`.
+	///
+	/// @returns false when the lock fails
 	public bool beginClose(BackgroundJobsCloseMode mode) {
 		if (pthread_mutex_lock(self.mutex) != 0) { return false; }
 		self.closing = true;
@@ -692,6 +1197,14 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		return true;
 	}
 
+	/// After every worker has been joined: disposes of the unclaimed jobs,
+	/// retires the wake function and destroys the synchronization objects.
+	///
+	/// It counts and disposes of the jobs only once, so a retry after
+	/// `BACKGROUND_JOBS_CLOSE_SYNC_FAILED` only destroys what is left.
+	///
+	/// @param workerFailed whether a joined worker reported failure
+	/// @returns the result, as `BackgroundJobExecutor.close` describes it
 	public BackgroundJobsClose finishClose(bool workerFailed) {
 		if (!self.retired) {
 			self.retired = true;
@@ -727,6 +1240,27 @@ class BackgroundJobQueue implements INativeWorkerBody {
 	}
 }
 
+/// A pool of worker threads that runs jobs submitted by one owner thread and
+/// hands each finished job back to it once.
+///
+/// Make one with `open`; the thread that calls it is the owner. Every other
+/// method checks the calling thread: on another thread `isOpen` is false,
+/// `outstanding` is 0, `subscribeCompletionReady` throws, and the rest return
+/// a `NOT_OWNER` result.
+/// Destroying an executor that was not closed closes it with
+/// `BACKGROUND_JOBS_CANCEL_PENDING`, blocking until the workers finish, and
+/// throws "BackgroundJobExecutor destruction did not join workers" when that
+/// close fails.
+///
+/// @example
+///     import Library.System.Concurrency;
+///
+///     BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 4);
+///     if (opened.kind != BACKGROUND_JOBS_OPENED || opened.executor == null) { return 1; }
+///     BackgroundJobExecutor executor = opened.executor;
+///     if (!executor.isOpen() || executor.outstanding() != 0) { return 1; }
+///     if (executor.awaitCompletion().kind != BACKGROUND_JOB_POLL_EMPTY) { return 1; }
+///     if (executor.close().kind != BACKGROUND_JOBS_CLOSED || executor.isOpen()) { return 1; }
 class BackgroundJobExecutor {
 	private pthread_t owner;
 	private BackgroundJobQueue queue;
@@ -744,6 +1278,18 @@ class BackgroundJobExecutor {
 		self.finishing = false;
 	}
 
+	/// Starts an executor whose owner is the calling thread.
+	///
+	/// @param workerCount the number of worker threads, 1 to 16
+	/// @param capacity the most jobs outstanding at once, 1 to 4096: queued,
+	/// running, or finished and unclaimed
+	/// @returns the result: `BACKGROUND_JOBS_OPENED` with the executor;
+	/// `BACKGROUND_JOBS_OPEN_INVALID` with "worker count must be 1..16 and
+	/// capacity 1..4096"; `BACKGROUND_JOBS_OPEN_OOM` or
+	/// `BACKGROUND_JOBS_OPEN_THREAD_FAILED` when memory, a thread or a
+	/// synchronization object could not be had, the latter with the executor
+	/// and "partial worker startup requires close retry" when the workers
+	/// already started could not be stopped
 	class BackgroundJobsOpen open(int workerCount, int capacity) {
 		if (workerCount <= 0 || workerCount > 16 || capacity <= 0 || capacity > 4096) {
 			return BackgroundJobsOpen.Invalid("worker count must be 1..16 and capacity 1..4096");
@@ -772,12 +1318,44 @@ class BackgroundJobExecutor {
 
 	private bool onOwner() { return pthread_equal(self.owner, pthread_self()) != 0; }
 
+	/// Whether the executor accepts calls: it is open, not closing, and the
+	/// caller is the owner.
+	///
+	/// @returns false on any other thread, and once `close` has been called
 	public bool isOpen() { return self.onOwner() && !self.closed && self.closingMode < 0; }
 
+	/// How many jobs are queued, running, or finished and unclaimed.
+	///
+	/// @returns the count; 0 on another thread or once the executor is closing
 	public int outstanding() { return self.isOpen() && self.onOwner() ? self.queue.outstanding() : 0; }
 
-	/* Owner-thread registration; only the native ready endpoint is invoked on
-	 * workers. poll()/awaitCompletion() retain sole ownership of result delivery. */
+	/// Registers a native function to be told whenever a finished job starts
+	/// or stops waiting to be claimed.
+	///
+	/// The function is called at once with the current level, then whenever
+	/// it changes, and with false when the registration is cancelled or the
+	/// executor closes. It only signals: completions are still claimed with
+	/// `poll` or `awaitCompletion`. An executor has at most one registration
+	/// at a time, and a new one needs the old one cancelled first.
+	///
+	/// @param wake the function; see `BackgroundJobCompletionWake` for what it
+	/// may do
+	/// @param context passed to every call of `wake`; it is borrowed and must
+	/// stay valid until the registration's cancellation reports
+	/// `CALLBACK_CANCELLATION_COMPLETE` or `close` succeeds
+	/// @param owner the callback scope that tracks the registration; it must
+	/// have been created on this thread
+	/// @returns the registration
+	/// @throws "background completion registration requires its owner thread"
+	/// on another thread
+	/// @throws "background job executor is closed" once `close` has been
+	/// called
+	/// @throws "background completion registration is incomplete" for a null
+	/// `wake` or `owner`
+	/// @throws "background completion registration is closed, occupied or
+	/// exhausted" when a registration is already active
+	/// @throws what `owner` throws when it was created on another thread or
+	/// is closing
 	public ICallbackRegistration subscribeCompletionReady(BackgroundJobCompletionWake wake, void* context, CallbackScope owner) {
 		if (!self.onOwner()) { throw "background completion registration requires its owner thread"; }
 		if (!self.isOpen()) { throw "background job executor is closed"; }
@@ -789,6 +1367,18 @@ class BackgroundJobExecutor {
 		return registration;
 	}
 
+	/// Queues a job for the next free worker.
+	///
+	/// The executor keeps `work` until the job's completion is claimed or the
+	/// executor closes.
+	///
+	/// @param generation the job's group, for `cancelGeneration`
+	/// @param work the job's data, which `action` receives
+	/// @param action the function a worker calls to run the job
+	/// @returns the result: `BACKGROUND_JOB_SUBMITTED` with the ticket;
+	/// `QUEUE_FULL` when `capacity` jobs are outstanding; `CLOSED`, `INVALID`
+	/// for a null argument, `NOT_OWNER`, or `TICKETS_EXHAUSTED`, each with a
+	/// message
 	public BackgroundJobSubmit submit(BackgroundJobGeneration generation, BackgroundJobWork work, BackgroundJobAction action) {
 		if (!self.onOwner()) { return BackgroundJobSubmit.NotOwner("background job submission requires its owner thread"); }
 		if (!self.isOpen()) { return BackgroundJobSubmit.Closed("background job executor is closed"); }
@@ -796,6 +1386,15 @@ class BackgroundJobExecutor {
 		return self.queue.submit(generation, work, action);
 	}
 
+	/// Requests cancellation of one job.
+	///
+	/// A queued job then never runs and completes as cancelled; a running
+	/// job's action sees its flag set.
+	///
+	/// @returns `BACKGROUND_JOB_CANCEL_REQUESTED` with `requested` 1 for a
+	/// queued or running job; `ALREADY_TERMINAL` when it has finished but not
+	/// been claimed; `STALE` when no outstanding job has that ticket, or the
+	/// ticket is null; `CLOSED` or `NOT_OWNER` otherwise
 	public BackgroundJobCancel cancel(BackgroundJobTicket ticket) {
 		if (!self.onOwner()) { return BackgroundJobCancel.NotOwner("background job cancellation requires its owner thread"); }
 		if (!self.isOpen()) { return BackgroundJobCancel.Closed(); }
@@ -803,6 +1402,11 @@ class BackgroundJobExecutor {
 		return self.queue.cancel(ticket.generation().value(), ticket.sequence(), false);
 	}
 
+	/// Requests cancellation of every queued and running job of a generation.
+	///
+	/// @returns `BACKGROUND_JOB_CANCEL_REQUESTED` with the number of jobs
+	/// asked to stop, which may be 0; `STALE` for a null generation; `CLOSED`
+	/// or `NOT_OWNER` otherwise
 	public BackgroundJobCancel cancelGeneration(BackgroundJobGeneration generation) {
 		if (!self.onOwner()) { return BackgroundJobCancel.NotOwner("background job cancellation requires its owner thread"); }
 		if (!self.isOpen()) { return BackgroundJobCancel.Closed(); }
@@ -810,21 +1414,44 @@ class BackgroundJobExecutor {
 		return self.queue.cancel(generation.value(), 0ULL, true);
 	}
 
+	/// Claims the oldest finished job, if there is one, without waiting.
+	///
+	/// @returns `BACKGROUND_JOB_POLL_READY` with the completion; `EMPTY` when
+	/// no finished job is waiting; `BUSY` when a worker held the queue at that
+	/// moment; `CLOSED` or `NOT_OWNER` with a message
 	public BackgroundJobPoll poll() {
 		if (!self.onOwner()) { return BackgroundJobPoll.NotOwner("background job polling requires its owner thread"); }
 		if (!self.isOpen()) { return BackgroundJobPoll.Closed("background job executor is closed"); }
 		return self.queue.poll();
 	}
 
-	/* Blocking counterpart of poll() for owners that schedule dependent work:
-	 * Ready hands over one completion, Empty means nothing is outstanding, and
-	 * Closed reports a failed worker or synchronization. */
+	/// Blocks until a job finishes and claims it, for an owner whose next step
+	/// depends on the result.
+	///
+	/// @returns `BACKGROUND_JOB_POLL_READY` with the completion; `EMPTY` at
+	/// once when no job is outstanding; `CLOSED` when a worker failed
+	/// ("background job worker failed"), synchronization failed or the
+	/// executor is closed; `NOT_OWNER` on another thread
 	public BackgroundJobPoll awaitCompletion() {
 		if (!self.onOwner()) { return BackgroundJobPoll.NotOwner("background job waiting requires its owner thread"); }
 		if (!self.isOpen()) { return BackgroundJobPoll.Closed("background job executor is closed"); }
 		return self.queue.awaitCompletion();
 	}
 
+	/// Stops the executor: no new jobs, every worker joined, every unclaimed
+	/// job's work released.
+	///
+	/// Blocks until each worker finishes the job it is running, so it is not
+	/// suited to a thread that must stay responsive. After `JOIN_FAILED` or
+	/// `SYNC_FAILED` the executor stays alive; call `close` again with the
+	/// same mode.
+	///
+	/// @param mode whether queued and running jobs finish or are cancelled
+	/// first
+	/// @returns `BACKGROUND_JOBS_CLOSED` with the counts of unclaimed jobs;
+	/// `WORKER_FAILED` when the executor closed but a worker had failed;
+	/// `ALREADY_CLOSED`, `NOT_OWNER`, `INVALID_MODE`, `JOIN_FAILED` or
+	/// `SYNC_FAILED` otherwise
 	public BackgroundJobsClose close(BackgroundJobsCloseMode mode = BACKGROUND_JOBS_CANCEL_PENDING) {
 		if (!self.onOwner()) { return BackgroundJobsClose.NotOwner("background job close requires its owner thread"); }
 		if (self.closed) { return BackgroundJobsClose.AlreadyClosed(); }

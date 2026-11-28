@@ -82,6 +82,146 @@ name = "sealBytes"
 doc = "Encrypts a message and returns the ciphertext followed by the 16-byte tag."
 
 [[members]]
+type = "AdvisoryFileLock"
+name = "acquire"
+doc = "Opens or creates the file and takes the exclusive lock."
+
+[[members]]
+type = "AdvisoryFileLock"
+name = "close"
+doc = "Releases the lock and closes the file, which stays on disk."
+
+[[members]]
+type = "AdvisoryFileLock"
+name = "identity"
+doc = "The file that was locked."
+
+[[members]]
+type = "AdvisoryFileLock"
+name = "isOpen"
+doc = "Whether the lock is held."
+
+[[members]]
+type = "AdvisoryFileLock"
+name = "path"
+doc = "The path the lock was taken on."
+
+[[members]]
+type = "AdvisoryFileLock"
+name = "validate"
+doc = "Checks that the path still names the locked file."
+
+[[members]]
+type = "AdvisoryLockOpen"
+name = "Err"
+doc = "Wraps an error as a failure."
+
+[[members]]
+type = "AdvisoryLockOpen"
+name = "Ok"
+doc = "Wraps an acquired lock as a success."
+
+[[members]]
+type = "AdvisoryLockOpen"
+name = "error"
+doc = "Why acquiring failed."
+
+[[members]]
+type = "AdvisoryLockOpen"
+name = "ok"
+doc = "Whether the lock was acquired."
+
+[[members]]
+type = "AdvisoryLockOpen"
+name = "value"
+doc = "The acquired lock."
+
+[[members]]
+type = "ApplicationDirectories"
+name = "resolve"
+doc = "Resolves the three roots within a length budget."
+
+[[members]]
+type = "ApplicationDirectories"
+name = "resolveStandard"
+doc = "Resolves the three roots within the standard 32768-byte budget."
+
+[[members]]
+type = "ApplicationDirectoryEnvironmentValue"
+name = "present"
+doc = "Whether the variable is set to a non-empty value."
+
+[[members]]
+type = "ApplicationDirectoryEnvironmentValue"
+name = "read"
+doc = "Reads a variable without copying a value longer than `maximumBytes`."
+
+[[members]]
+type = "ApplicationDirectoryEnvironmentValue"
+name = "tooLong"
+doc = "Whether the value was longer than the limit."
+
+[[members]]
+type = "ApplicationDirectoryEnvironmentValue"
+name = "value"
+doc = "The variable's value."
+
+[[members]]
+type = "ApplicationDirectoryLimits"
+name = "maximumPathBytes"
+doc = "The longest root allowed."
+
+[[members]]
+type = "ApplicationDirectoryLimits"
+name = "standard"
+doc = "The usual budget."
+
+[[members]]
+type = "ApplicationDirectoryResolve"
+name = "Err"
+doc = "Wraps an error as a failure."
+
+[[members]]
+type = "ApplicationDirectoryResolve"
+name = "Ok"
+doc = "Wraps resolved roots as a success."
+
+[[members]]
+type = "ApplicationDirectoryResolve"
+name = "error"
+doc = "Why resolution failed."
+
+[[members]]
+type = "ApplicationDirectoryResolve"
+name = "ok"
+doc = "Whether resolution succeeded."
+
+[[members]]
+type = "ApplicationDirectoryResolve"
+name = "value"
+doc = "The resolved roots."
+
+[[members]]
+type = "ApplicationDirectoryResolver"
+name = "resolve"
+doc = "Resolves the three roots within a length budget."
+
+[[members]]
+type = "ApplicationDirectoryRoots"
+name = "cacheRoot"
+doc = "The root for data the application can recreate."
+
+[[members]]
+type = "ApplicationDirectoryRoots"
+name = "configRoot"
+doc = "The root for the user's settings."
+
+[[members]]
+type = "ApplicationDirectoryRoots"
+name = "stateRoot"
+doc = "The root for data the application keeps between runs."
+
+[[members]]
 type = "Array"
 name = "contains"
 doc = "Whether any slot equals `val`, by a linear scan."
@@ -185,6 +325,531 @@ doc = "Adds `length` bytes to the message."
 type = "BLAKE2b"
 name = "updateBytes"
 doc = "Adds the bytes of `data` to the message, copying them through a stack buffer that is wiped afterwards."
+
+[[members]]
+type = "BackgroundJobCancel"
+name = "AlreadyTerminal"
+doc = "A result for a job that has already finished."
+
+[[members]]
+type = "BackgroundJobCancel"
+name = "Closed"
+doc = "A result for a closed executor."
+
+[[members]]
+type = "BackgroundJobCancel"
+name = "NotOwner"
+doc = "A result for a call from the wrong thread."
+
+[[members]]
+type = "BackgroundJobCancel"
+name = "Requested"
+doc = "A result for a request that reached `requested` jobs."
+
+[[members]]
+type = "BackgroundJobCancel"
+name = "Stale"
+doc = "A result for a ticket that matches no outstanding job."
+
+[[members]]
+type = "BackgroundJobCancel"
+name = "error"
+doc = "Why the request was refused; \"\" otherwise."
+
+[[members]]
+type = "BackgroundJobCancel"
+name = "kind"
+doc = "What the request found."
+
+[[members]]
+type = "BackgroundJobCancel"
+name = "requested"
+doc = "How many queued or running jobs were asked to stop; 0 unless `kind` is `BACKGROUND_JOB_CANCEL_REQUESTED`."
+
+[[members]]
+type = "BackgroundJobCancellation"
+name = "request"
+doc = "Requests cancellation. It cannot be undone."
+
+[[members]]
+type = "BackgroundJobCancellation"
+name = "requested"
+doc = "Whether cancellation has been requested."
+
+[[members]]
+type = "BackgroundJobCompletion"
+name = "kind"
+doc = "How the job ended."
+
+[[members]]
+type = "BackgroundJobCompletion"
+name = "ticket"
+doc = "The job's ticket."
+
+[[members]]
+type = "BackgroundJobCompletion"
+name = "work"
+doc = "The work the job was submitted with, with whatever its action wrote."
+
+[[members]]
+type = "BackgroundJobCompletionRegistration"
+name = "activate"
+doc = "Installs the wake function on the queue, which calls it at once with the current level."
+
+[[members]]
+type = "BackgroundJobCompletionRegistration"
+name = "cancel"
+doc = "Removes the wake function, calling it one last time with false."
+
+[[members]]
+type = "BackgroundJobCompletionRegistration"
+name = "isOpen"
+doc = "Whether the wake function is still installed and no cancellation has been requested."
+
+[[members]]
+type = "BackgroundJobCompletionRegistration"
+name = "pollCompletion"
+doc = "Finishes a cancellation that was pending."
+
+[[members]]
+type = "BackgroundJobExecutor"
+name = "awaitCompletion"
+doc = "Blocks until a job finishes and claims it, for an owner whose next step depends on the result."
+
+[[members]]
+type = "BackgroundJobExecutor"
+name = "cancel"
+doc = "Requests cancellation of one job."
+
+[[members]]
+type = "BackgroundJobExecutor"
+name = "cancelGeneration"
+doc = "Requests cancellation of every queued and running job of a generation."
+
+[[members]]
+type = "BackgroundJobExecutor"
+name = "close"
+doc = "Stops the executor: no new jobs, every worker joined, every unclaimed job's work released."
+
+[[members]]
+type = "BackgroundJobExecutor"
+name = "isOpen"
+doc = "Whether the executor accepts calls: it is open, not closing, and the caller is the owner."
+
+[[members]]
+type = "BackgroundJobExecutor"
+name = "open"
+doc = "Starts an executor whose owner is the calling thread."
+
+[[members]]
+type = "BackgroundJobExecutor"
+name = "outstanding"
+doc = "How many jobs are queued, running, or finished and unclaimed."
+
+[[members]]
+type = "BackgroundJobExecutor"
+name = "poll"
+doc = "Claims the oldest finished job, if there is one, without waiting."
+
+[[members]]
+type = "BackgroundJobExecutor"
+name = "submit"
+doc = "Queues a job for the next free worker."
+
+[[members]]
+type = "BackgroundJobExecutor"
+name = "subscribeCompletionReady"
+doc = "Registers a native function to be told whenever a finished job starts or stops waiting to be claimed."
+
+[[members]]
+type = "BackgroundJobGeneration"
+name = "value"
+doc = "The generation's number."
+
+[[members]]
+type = "BackgroundJobPoll"
+name = "Busy"
+doc = "A result for a queue a worker was holding."
+
+[[members]]
+type = "BackgroundJobPoll"
+name = "Closed"
+doc = "A result for a closed or failed executor."
+
+[[members]]
+type = "BackgroundJobPoll"
+name = "Empty"
+doc = "A result for nothing to claim."
+
+[[members]]
+type = "BackgroundJobPoll"
+name = "NotOwner"
+doc = "A result for a call from the wrong thread."
+
+[[members]]
+type = "BackgroundJobPoll"
+name = "Ready"
+doc = "A result that hands over a finished job."
+
+[[members]]
+type = "BackgroundJobPoll"
+name = "completion"
+doc = "The finished job when `kind` is `BACKGROUND_JOB_POLL_READY`; null otherwise."
+
+[[members]]
+type = "BackgroundJobPoll"
+name = "error"
+doc = "Why nothing could be claimed, for `CLOSED` and `NOT_OWNER`; \"\" otherwise."
+
+[[members]]
+type = "BackgroundJobPoll"
+name = "kind"
+doc = "Whether a job was handed over, and if not why."
+
+[[members]]
+type = "BackgroundJobQueue"
+name = "awaitCompletion"
+doc = "Blocks until a finished job can be claimed, and claims it."
+
+[[members]]
+type = "BackgroundJobQueue"
+name = "beginClose"
+doc = "Stops accepting jobs and wakes every worker and waiter, cancelling unfinished jobs first for `BACKGROUND_JOBS_CANCEL_PENDING`."
+
+[[members]]
+type = "BackgroundJobQueue"
+name = "cancel"
+doc = "Requests cancellation of one job, or of every queued or running job of a generation."
+
+[[members]]
+type = "BackgroundJobQueue"
+name = "cancelCompletionReady"
+doc = "Removes a registration's wake function without waiting for the lock."
+
+[[members]]
+type = "BackgroundJobQueue"
+name = "completionReadyRegistered"
+doc = "Whether a registration is the one installed; owner thread only."
+
+[[members]]
+type = "BackgroundJobQueue"
+name = "finishClose"
+doc = "After every worker has been joined: disposes of the unclaimed jobs, retires the wake function and destroys the synchronization objects."
+
+[[members]]
+type = "BackgroundJobQueue"
+name = "outstanding"
+doc = "How many jobs are queued, running, or finished and unclaimed."
+
+[[members]]
+type = "BackgroundJobQueue"
+name = "poll"
+doc = "Claims the oldest finished job without waiting for the lock."
+
+[[members]]
+type = "BackgroundJobQueue"
+name = "status"
+doc = "Whether construction succeeded."
+
+[[members]]
+type = "BackgroundJobQueue"
+name = "submit"
+doc = "Queues a job in a free slot and wakes a worker."
+
+[[members]]
+type = "BackgroundJobQueue"
+name = "subscribeCompletionReady"
+doc = "Installs the one wake function and calls it at once with the current level."
+
+[[members]]
+type = "BackgroundJobQueue"
+name = "workLoop"
+doc = "A worker's life: take queued jobs and run them until the queue closes and nothing is waiting."
+
+[[members]]
+type = "BackgroundJobRing"
+name = "clear"
+doc = "Removes every entry."
+
+[[members]]
+type = "BackgroundJobRing"
+name = "length"
+doc = "How many entries the ring holds."
+
+[[members]]
+type = "BackgroundJobRing"
+name = "opened"
+doc = "Whether the storage could be allocated."
+
+[[members]]
+type = "BackgroundJobRing"
+name = "pop"
+doc = "Removes the slot number at the front."
+
+[[members]]
+type = "BackgroundJobRing"
+name = "push"
+doc = "Adds a slot number at the back."
+
+[[members]]
+type = "BackgroundJobSlot"
+name = "cancel"
+doc = "Sets the job's cancellation flag; does nothing for a free slot."
+
+[[members]]
+type = "BackgroundJobSlot"
+name = "clear"
+doc = "Empties the slot and releases its work."
+
+[[members]]
+type = "BackgroundJobSlot"
+name = "completion"
+doc = "The finished job as a completion for the owner."
+
+[[members]]
+type = "BackgroundJobSlot"
+name = "generation"
+doc = "The number of the job's generation; 0 when the slot is free."
+
+[[members]]
+type = "BackgroundJobSlot"
+name = "prepare"
+doc = "Loads a job into the slot, with a fresh cancellation flag, and marks it queued."
+
+[[members]]
+type = "BackgroundJobSlot"
+name = "result"
+doc = "How the job ended, once it has."
+
+[[members]]
+type = "BackgroundJobSlot"
+name = "run"
+doc = "Runs the job's action on the calling thread."
+
+[[members]]
+type = "BackgroundJobSlot"
+name = "sequence"
+doc = "The job's number; 0 when the slot is free."
+
+[[members]]
+type = "BackgroundJobSlot"
+name = "state"
+doc = "Where the slot's job is in its life."
+
+[[members]]
+type = "BackgroundJobSubmit"
+name = "Closed"
+doc = "A result for a closed executor."
+
+[[members]]
+type = "BackgroundJobSubmit"
+name = "Invalid"
+doc = "A result for an incomplete submission."
+
+[[members]]
+type = "BackgroundJobSubmit"
+name = "NotOwner"
+doc = "A result for a call from the wrong thread."
+
+[[members]]
+type = "BackgroundJobSubmit"
+name = "OutOfMemory"
+doc = "A result for a submission that ran out of memory."
+
+[[members]]
+type = "BackgroundJobSubmit"
+name = "QueueFull"
+doc = "A result for an executor with no free slot."
+
+[[members]]
+type = "BackgroundJobSubmit"
+name = "Submitted"
+doc = "A result for a queued job."
+
+[[members]]
+type = "BackgroundJobSubmit"
+name = "TicketsExhausted"
+doc = "A result for an executor out of ticket numbers."
+
+[[members]]
+type = "BackgroundJobSubmit"
+name = "error"
+doc = "Why it was not queued; \"\" when it was."
+
+[[members]]
+type = "BackgroundJobSubmit"
+name = "kind"
+doc = "Whether the job was queued, and if not why."
+
+[[members]]
+type = "BackgroundJobSubmit"
+name = "ticket"
+doc = "The job's ticket when it was queued; null otherwise."
+
+[[members]]
+type = "BackgroundJobTicket"
+name = "generation"
+doc = "The job's generation."
+
+[[members]]
+type = "BackgroundJobTicket"
+name = "sequence"
+doc = "The job's number within its executor."
+
+[[members]]
+type = "BackgroundJobsClose"
+name = "AlreadyClosed"
+doc = "A result for an executor that was already closed."
+
+[[members]]
+type = "BackgroundJobsClose"
+name = "Closed"
+doc = "A result for a clean close."
+
+[[members]]
+type = "BackgroundJobsClose"
+name = "InvalidMode"
+doc = "A result for a mode that cannot be used."
+
+[[members]]
+type = "BackgroundJobsClose"
+name = "JoinFailed"
+doc = "A result for a worker that could not be joined."
+
+[[members]]
+type = "BackgroundJobsClose"
+name = "NotOwner"
+doc = "A result for a call from the wrong thread."
+
+[[members]]
+type = "BackgroundJobsClose"
+name = "SyncFailed"
+doc = "A result for a synchronization failure during close."
+
+[[members]]
+type = "BackgroundJobsClose"
+name = "WorkerFailed"
+doc = "A result for a close that finished after a worker failure."
+
+[[members]]
+type = "BackgroundJobsClose"
+name = "cancelled"
+doc = "Unclaimed jobs that were cancelled or never finished."
+
+[[members]]
+type = "BackgroundJobsClose"
+name = "completed"
+doc = "Unclaimed jobs that had completed."
+
+[[members]]
+type = "BackgroundJobsClose"
+name = "disposed"
+doc = "All the unclaimed jobs whose work was released."
+
+[[members]]
+type = "BackgroundJobsClose"
+name = "error"
+doc = "Why the close did not succeed cleanly; \"\" when it did."
+
+[[members]]
+type = "BackgroundJobsClose"
+name = "failed"
+doc = "Unclaimed jobs that had failed."
+
+[[members]]
+type = "BackgroundJobsClose"
+name = "kind"
+doc = "Whether the executor closed, and if not why."
+
+[[members]]
+type = "BackgroundJobsOpen"
+name = "Invalid"
+doc = "A result for a worker count or capacity out of range."
+
+[[members]]
+type = "BackgroundJobsOpen"
+name = "Opened"
+doc = "A result for an executor that opened."
+
+[[members]]
+type = "BackgroundJobsOpen"
+name = "OutOfMemory"
+doc = "A result for an executor that ran out of memory while opening."
+
+[[members]]
+type = "BackgroundJobsOpen"
+name = "ThreadFailed"
+doc = "A result for a thread or synchronization object that could not be created."
+
+[[members]]
+type = "BackgroundJobsOpen"
+name = "error"
+doc = "Why it did not open; \"\" when it did."
+
+[[members]]
+type = "BackgroundJobsOpen"
+name = "executor"
+doc = "The executor when `kind` is `BACKGROUND_JOBS_OPENED`. After a partial start that could not be cleaned up it is also set, with `BACKGROUND_JOBS_OPEN_THREAD_FAILED`, so the caller can retry `close`; null otherwise."
+
+[[members]]
+type = "BackgroundJobsOpen"
+name = "kind"
+doc = "Whether the executor opened, and if not why."
+
+[[members]]
+type = "BackgroundProcess"
+name = "code"
+doc = "The child's exit code, once it has been reaped."
+
+[[members]]
+type = "BackgroundProcess"
+name = "isRunning"
+doc = "Whether the child is still running; the same as `running`."
+
+[[members]]
+type = "BackgroundProcess"
+name = "kill"
+doc = "Ends the child with `SIGKILL`, if it is still running."
+
+[[members]]
+type = "BackgroundProcess"
+name = "pid"
+doc = "The child's process id, which is also its process group id."
+
+[[members]]
+type = "BackgroundProcess"
+name = "running"
+doc = "Whether the child is still running, reaping it without blocking if it has exited."
+
+[[members]]
+type = "BackgroundProcess"
+name = "start"
+doc = "Starts a program and returns once it has been executed."
+
+[[members]]
+type = "BackgroundProcess"
+name = "stop"
+doc = "Stops the child: `SIGTERM`, then `SIGKILL` if it has not exited within the grace period, and reaps it."
+
+[[members]]
+type = "BackgroundProcess"
+name = "terminate"
+doc = "Asks the child to stop by sending it `SIGTERM`, if it is still running."
+
+[[members]]
+type = "BackgroundProcess"
+name = "tryWait"
+doc = "How the child ended, without blocking."
+
+[[members]]
+type = "BackgroundProcess"
+name = "wait"
+doc = "Blocks until the child exits, and reaps it."
+
+[[members]]
+type = "BackgroundProcess"
+name = "waitUntil"
+doc = "Waits for the child to exit, checking every 10 milliseconds until a deadline."
 
 [[members]]
 type = "Base64"
@@ -537,6 +1202,66 @@ name = "open"
 doc = "Opens the window for the next `seconds`, replacing any earlier deadline."
 
 [[members]]
+type = "BoundedLineRead"
+name = "End"
+doc = "The result when no bytes were left."
+
+[[members]]
+type = "BoundedLineRead"
+name = "Failed"
+doc = "The result for a failed read."
+
+[[members]]
+type = "BoundedLineRead"
+name = "LimitExceeded"
+doc = "The result for a line longer than the limit."
+
+[[members]]
+type = "BoundedLineRead"
+name = "Line"
+doc = "The result for a line read."
+
+[[members]]
+type = "BoundedLineRead"
+name = "atEnd"
+doc = "Whether the stream had no bytes left."
+
+[[members]]
+type = "BoundedLineRead"
+name = "hasLine"
+doc = "Whether a line was read."
+
+[[members]]
+type = "BoundedLineRead"
+name = "ioFailed"
+doc = "Whether reading failed."
+
+[[members]]
+type = "BoundedLineRead"
+name = "kind"
+doc = "Which of the four results this is."
+
+[[members]]
+type = "BoundedLineRead"
+name = "limitExceeded"
+doc = "Whether the line was longer than the limit."
+
+[[members]]
+type = "BoundedLineRead"
+name = "lineBytes"
+doc = "A copy of the line's bytes, without its ending."
+
+[[members]]
+type = "BoundedLineRead"
+name = "lineIsNulFreeUtf8"
+doc = "Whether the line is valid UTF-8 with no NUL byte, so `lineText` accepts it."
+
+[[members]]
+type = "BoundedLineRead"
+name = "lineText"
+doc = "The line as text, without its ending."
+
+[[members]]
 type = "BrotliDecoder"
 name = "decode"
 doc = "Decompresses the whole stream, which must produce exactly `expected` bytes."
@@ -762,6 +1487,431 @@ name = "zeros"
 doc = "A new buffer of `count` zero bytes."
 
 [[members]]
+type = "CLIArgs"
+name = "command"
+doc = "The first argument, which many programs read as a command's name."
+
+[[members]]
+type = "CLIArgs"
+name = "from"
+doc = "Makes the arguments from a vector of strings, which it copies."
+
+[[members]]
+type = "CLIArgs"
+name = "get"
+doc = "The argument at `index`."
+
+[[members]]
+type = "CLIArgs"
+name = "length"
+doc = "How many arguments there are, not counting the program's name."
+
+[[members]]
+type = "CLIArgs"
+name = "program"
+doc = "The program's name, as `from` was given it or as `Platform.programName()` reports it."
+
+[[members]]
+type = "CLIArgs"
+name = "require"
+doc = "The argument at `index`, which must be there."
+
+[[members]]
+type = "CLIArgs"
+name = "values"
+doc = "The arguments, without the program's name."
+
+[[members]]
+type = "CLICommand"
+name = "alias"
+doc = "Adds another name the command answers to."
+
+[[members]]
+type = "CLICommand"
+name = "aliases"
+doc = "Other names the command answers to."
+
+[[members]]
+type = "CLICommand"
+name = "matches"
+doc = "Whether `value` is the command's name or one of its aliases."
+
+[[members]]
+type = "CLICommand"
+name = "name"
+doc = "The command's name."
+
+[[members]]
+type = "CLICommandLine"
+name = "addOption"
+doc = "Records an option, as the parser does."
+
+[[members]]
+type = "CLICommandLine"
+name = "errors"
+doc = "What could not be read, such as `--=value`; empty when everything could."
+
+[[members]]
+type = "CLICommandLine"
+name = "flag"
+doc = "Whether the option's last occurrence has the value \"true\"."
+
+[[members]]
+type = "CLICommandLine"
+name = "has"
+doc = "Whether the option was given."
+
+[[members]]
+type = "CLICommandLine"
+name = "isNegativeNumber"
+doc = "Whether a token is a negative number, such as \"-5\", \"-1.25\" or \"-1e-3\"."
+
+[[members]]
+type = "CLICommandLine"
+name = "isOptionValue"
+doc = "Whether a token can be the value of the option before it."
+
+[[members]]
+type = "CLICommandLine"
+name = "ok"
+doc = "Whether the arguments were read without error."
+
+[[members]]
+type = "CLICommandLine"
+name = "operand"
+doc = "The operand at `index`."
+
+[[members]]
+type = "CLICommandLine"
+name = "operandCount"
+doc = "How many operands there are."
+
+[[members]]
+type = "CLICommandLine"
+name = "operands"
+doc = "The arguments that are not options, in order."
+
+[[members]]
+type = "CLICommandLine"
+name = "option"
+doc = "The value of the option's last occurrence."
+
+[[members]]
+type = "CLICommandLine"
+name = "optionNames"
+doc = "Each option's name with its dashes, in order; `optionValues` holds the value at the same index."
+
+[[members]]
+type = "CLICommandLine"
+name = "optionValues"
+doc = "Each option's value, in order; \"true\" for an option given alone."
+
+[[members]]
+type = "CLICommandLine"
+name = "parse"
+doc = "Reads every argument."
+
+[[members]]
+type = "CLICommandLine"
+name = "parseFrom"
+doc = "Reads the arguments from `startIndex` on."
+
+[[members]]
+type = "CLICommandLine"
+name = "values"
+doc = "The values of every occurrence of the option, in order."
+
+[[members]]
+type = "CLIHelp"
+name = "blank"
+doc = "Adds an empty line."
+
+[[members]]
+type = "CLIHelp"
+name = "continuation"
+doc = "Adds a line of text in the description column, to go on with the previous item's description."
+
+[[members]]
+type = "CLIHelp"
+name = "item"
+doc = "Adds a command or option and its description."
+
+[[members]]
+type = "CLIHelp"
+name = "line"
+doc = "Adds a line as it is."
+
+[[members]]
+type = "CLIHelp"
+name = "lines"
+doc = "The lines so far."
+
+[[members]]
+type = "CLIHelp"
+name = "padding"
+doc = "The spaces that put text in the description column."
+
+[[members]]
+type = "CLIHelp"
+name = "print"
+doc = "Writes the text and a newline to standard output."
+
+[[members]]
+type = "CLIHelp"
+name = "render"
+doc = "The text: the lines joined with newlines."
+
+[[members]]
+type = "CLIHelp"
+name = "section"
+doc = "Adds an empty line, then `title` followed by a colon."
+
+[[members]]
+type = "CLIHelp"
+name = "width"
+doc = "The width of the signature column; 30 unless changed."
+
+[[members]]
+type = "CLIHelp"
+name = "withWidth"
+doc = "Sets the width of the signature column, kept between 1 and 4096."
+
+[[members]]
+type = "CLIOptionSpec"
+name = "defaultValue"
+doc = "The value recorded when the option is not given; \"\" for none."
+
+[[members]]
+type = "CLIOptionSpec"
+name = "description"
+doc = "What the help text says about the option."
+
+[[members]]
+type = "CLIOptionSpec"
+name = "isFlag"
+doc = "Whether the option is a flag, which takes no value."
+
+[[members]]
+type = "CLIOptionSpec"
+name = "longName"
+doc = "The long name, such as \"--output\"."
+
+[[members]]
+type = "CLIOptionSpec"
+name = "matches"
+doc = "Whether a token is the option's long or short name."
+
+[[members]]
+type = "CLIOptionSpec"
+name = "required"
+doc = "Whether leaving the option out is an error."
+
+[[members]]
+type = "CLIOptionSpec"
+name = "shortName"
+doc = "The short name, such as \"-o\", or \"\" for none."
+
+[[members]]
+type = "CLIOptionSpec"
+name = "signature"
+doc = "The option as help text shows it, such as \"-o, --output <FILE>\"."
+
+[[members]]
+type = "CLIOptionSpec"
+name = "valueLabel"
+doc = "What the help text calls the value; \"\" shows as VALUE."
+
+[[members]]
+type = "CLIParsed"
+name = "addOption"
+doc = "Records an option, as the parser does."
+
+[[members]]
+type = "CLIParsed"
+name = "command"
+doc = "The name of the subcommand chosen, or \"\" when none was."
+
+[[members]]
+type = "CLIParsed"
+name = "errorMessage"
+doc = "Every error message, one per line."
+
+[[members]]
+type = "CLIParsed"
+name = "errors"
+doc = "One message per problem, the subcommand's included; empty when there were none."
+
+[[members]]
+type = "CLIParsed"
+name = "flag"
+doc = "Whether the option's last value is \"true\"."
+
+[[members]]
+type = "CLIParsed"
+name = "has"
+doc = "Whether the option was given or has a default."
+
+[[members]]
+type = "CLIParsed"
+name = "help"
+doc = "The help text of the command whose arguments held `-h` or `--help`; \"\" otherwise."
+
+[[members]]
+type = "CLIParsed"
+name = "helpRequested"
+doc = "Whether `-h` or `--help` came before any `--`; parsing stopped there."
+
+[[members]]
+type = "CLIParsed"
+name = "ok"
+doc = "Whether the arguments were read without error."
+
+[[members]]
+type = "CLIParsed"
+name = "option"
+doc = "The option's last value."
+
+[[members]]
+type = "CLIParsed"
+name = "optionNames"
+doc = "Each option's long name with its dashes, in order; `optionValues` holds the value at the same index."
+
+[[members]]
+type = "CLIParsed"
+name = "optionValues"
+doc = "Each option's value, in order; \"true\" or \"false\" for a flag."
+
+[[members]]
+type = "CLIParsed"
+name = "positional"
+doc = "The positional argument at `index`."
+
+[[members]]
+type = "CLIParsed"
+name = "positionals"
+doc = "The positional arguments, in order."
+
+[[members]]
+type = "CLIParsed"
+name = "subcommand"
+doc = "What the subcommand read from the arguments after its name, or null when none was chosen."
+
+[[members]]
+type = "CLIParsed"
+name = "values"
+doc = "Every value the option was given, in order."
+
+[[members]]
+type = "CLIPositionalSpec"
+name = "description"
+doc = "What the help text says about the argument."
+
+[[members]]
+type = "CLIPositionalSpec"
+name = "name"
+doc = "The name that help text and error messages use."
+
+[[members]]
+type = "CLIPositionalSpec"
+name = "required"
+doc = "Whether leaving the argument out is an error."
+
+[[members]]
+type = "CLIPositionalSpec"
+name = "tokenLabel"
+doc = "The argument as a usage line shows it."
+
+[[members]]
+type = "CLISpec"
+name = "alias"
+doc = "Adds another name that chooses this spec as a subcommand; null and \"\" are ignored."
+
+[[members]]
+type = "CLISpec"
+name = "aliases"
+doc = "Other names that choose this spec as a subcommand."
+
+[[members]]
+type = "CLISpec"
+name = "allowExtraPositionals"
+doc = "Accepts positionals beyond those declared, or with `false` refuses them."
+
+[[members]]
+type = "CLISpec"
+name = "extraPositionals"
+doc = "Whether positionals beyond those declared are accepted."
+
+[[members]]
+type = "CLISpec"
+name = "flag"
+doc = "Declares a flag: an option that takes no value."
+
+[[members]]
+type = "CLISpec"
+name = "helpText"
+doc = "The help text: a usage line, the summary, then the commands, arguments and options."
+
+[[members]]
+type = "CLISpec"
+name = "matchesCommand"
+doc = "Whether `token` is this spec's name or one of its aliases."
+
+[[members]]
+type = "CLISpec"
+name = "name"
+doc = "The command's name, as usage lines and subcommand matching use it."
+
+[[members]]
+type = "CLISpec"
+name = "option"
+doc = "Declares an option that takes a value."
+
+[[members]]
+type = "CLISpec"
+name = "options"
+doc = "The declared flags and options, in order."
+
+[[members]]
+type = "CLISpec"
+name = "parse"
+doc = "Parses a vector of arguments."
+
+[[members]]
+type = "CLISpec"
+name = "parseArgs"
+doc = "Parses the arguments of a `CLIArgs`, without the program's name."
+
+[[members]]
+type = "CLISpec"
+name = "parseWithPrefix"
+doc = "Parses arguments, naming the parent commands in any help text."
+
+[[members]]
+type = "CLISpec"
+name = "positional"
+doc = "Declares the next positional argument."
+
+[[members]]
+type = "CLISpec"
+name = "positionals"
+doc = "The declared positional arguments, in order."
+
+[[members]]
+type = "CLISpec"
+name = "subcommand"
+doc = "Declares a subcommand; null is ignored."
+
+[[members]]
+type = "CLISpec"
+name = "subcommands"
+doc = "The declared subcommands, in order."
+
+[[members]]
+type = "CLISpec"
+name = "summary"
+doc = "One line about the command, shown under its usage line and in its parent's list of commands."
+
+[[members]]
 type = "CRC32"
 name = "crc"
 doc = "The CRC-32 of the bytes from `start` up to, not including, `end`."
@@ -837,6 +1987,151 @@ name = "sealBytes"
 doc = "Encrypts a message and returns the ciphertext followed by the 16-byte tag."
 
 [[members]]
+type = "ChildDescriptorMapping"
+name = "childDescriptor"
+doc = "The number the child sees it as: 3 or more, and below the process's descriptor limit minus one."
+
+[[members]]
+type = "ChildDescriptorMapping"
+name = "sourceDescriptor"
+doc = "The parent's descriptor; it stays open in the parent."
+
+[[members]]
+type = "ChildProcess"
+name = "assignmentHasName"
+doc = "Whether an environment entry `NAME=value` sets a given variable."
+
+[[members]]
+type = "ChildProcess"
+name = "closePipe"
+doc = "Closes both ends of a pipe from `openPipe` and sets them to -1."
+
+[[members]]
+type = "ChildProcess"
+name = "descriptorCloseBound"
+doc = "The number of descriptors a child must close after `fork`, as `run` does, for a native launcher that forks on its own."
+
+[[members]]
+type = "ChildProcess"
+name = "failure"
+doc = "A result for a child that could not be started: code 127, no output."
+
+[[members]]
+type = "ChildProcess"
+name = "findExecutable"
+doc = "The file `run` would execute for a program name."
+
+[[members]]
+type = "ChildProcess"
+name = "openPipe"
+doc = "Opens a pipe whose two descriptors are close-on-exec and above stderr."
+
+[[members]]
+type = "ChildProcess"
+name = "render"
+doc = "A program and its arguments as one POSIX shell line, for logs and `ExecResult.command`."
+
+[[members]]
+type = "ChildProcess"
+name = "run"
+doc = "Runs a program to completion and returns its exit code and captured output."
+
+[[members]]
+type = "ChildProcess"
+name = "validOutputs"
+doc = "Whether `run` accepts a pair of output modes."
+
+[[members]]
+type = "ChildProcess"
+name = "validateArguments"
+doc = "Checks an argument vector before a launch."
+
+[[members]]
+type = "ChildProcess"
+name = "validateEnvironment"
+doc = "Checks a child's environment overrides and unsets before a launch."
+
+[[members]]
+type = "ChildProcessCapture"
+name = "buffer"
+doc = "The bytes kept so far."
+
+[[members]]
+type = "ChildProcessCapture"
+name = "closeCapture"
+doc = "Closes the descriptor and stops capturing."
+
+[[members]]
+type = "ChildProcessCapture"
+name = "descriptor"
+doc = "The descriptor being read; -1 once the capture is closed."
+
+[[members]]
+type = "ChildProcessCapture"
+name = "exceeded"
+doc = "Whether more than `limit` bytes arrived."
+
+[[members]]
+type = "ChildProcessCapture"
+name = "failed"
+doc = "Whether a read failed; the capture is then closed."
+
+[[members]]
+type = "ChildProcessCapture"
+name = "limit"
+doc = "The most bytes `buffer` keeps."
+
+[[members]]
+type = "ChildProcessCapture"
+name = "open"
+doc = "Whether the descriptor is still being read."
+
+[[members]]
+type = "ChildProcessCapture"
+name = "readReady"
+doc = "Reads one chunk of up to 4096 bytes from the descriptor."
+
+[[members]]
+type = "ChildProcessCapture"
+name = "text"
+doc = "The bytes kept so far, as text."
+
+[[members]]
+type = "Command"
+name = "arg"
+doc = "Appends one argument."
+
+[[members]]
+type = "Command"
+name = "args"
+doc = "Appends several arguments in order."
+
+[[members]]
+type = "Command"
+name = "arguments"
+doc = "The arguments after the program, in order."
+
+[[members]]
+type = "Command"
+name = "command"
+doc = "The program: a path, or a name looked up on the child's `PATH`."
+
+[[members]]
+type = "Command"
+name = "flag"
+doc = "Appends an option and its value as two arguments, such as `-o` and a path."
+
+[[members]]
+type = "Command"
+name = "render"
+doc = "The command as one POSIX shell line."
+
+[[members]]
+type = "Command"
+name = "toString"
+doc = "The command as one POSIX shell line; the same as `render`."
+
+[[members]]
 type = "CompiledRegex"
 name = "find"
 doc = "The byte offset where the first match in `text` begins."
@@ -855,6 +2150,46 @@ doc = "Whether the pattern compiled."
 type = "CompiledRegex"
 name = "test"
 doc = "Whether the pattern matches anywhere in `text`."
+
+[[members]]
+type = "Console"
+name = "error"
+doc = "Writes a message and a newline to standard error."
+
+[[members]]
+type = "Console"
+name = "flush"
+doc = "Sends what is buffered for standard output to its file or terminal."
+
+[[members]]
+type = "Console"
+name = "flushError"
+doc = "Sends what is buffered for standard error to its file or terminal."
+
+[[members]]
+type = "Console"
+name = "isErrorTty"
+doc = "Whether standard error is a terminal."
+
+[[members]]
+type = "Console"
+name = "isTty"
+doc = "Whether standard output is a terminal."
+
+[[members]]
+type = "Console"
+name = "log"
+doc = "Writes a message and a newline to standard output."
+
+[[members]]
+type = "Console"
+name = "write"
+doc = "Writes a message to standard output without a newline."
+
+[[members]]
+type = "Console"
+name = "writeError"
+doc = "Writes a message to standard error without a newline."
 
 [[members]]
 type = "ConstantTime"
@@ -885,6 +2220,246 @@ doc = "Zeroes every byte of a `Bytes` buffer and keeps its length."
 type = "ConstantTime"
 name = "wipeLimbs"
 doc = "Overwrites `count` 64-bit limbs with zeros through a volatile view."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "absent"
+doc = "Whether nothing at all is at a path, not even a dangling symbolic link."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "canonicalFilePath"
+doc = "The path with its parent replaced by the parent's real path, so later opens do not pass through symbolic links above it."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "canonicalPrivateDirectory"
+doc = "Whether a path is a private directory: owned by the effective user, mode exactly `0700`."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "create"
+doc = "Creates an owner-only file with the given text and flushes it to disk."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "createPrivateDirectory"
+doc = "Creates a private directory, or accepts one already there."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "ensureDefaultDirectory"
+doc = "Creates `DaemonControlPaths.defaultDirectory()`, and `$HOME/.btrc` above it when the default is under `HOME`, as private directories."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "ownedDirectory"
+doc = "Whether a path is a directory owned by the effective user whose permission bits, masked by `mask`, equal `required`."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "ownedHome"
+doc = "Whether a path is a home directory the default state directory may sit in: owned by the effective user and writable by nobody else."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "prepareLog"
+doc = "Creates a log as an owner-only file for appending, or checks the one already there."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "prepareParent"
+doc = "Prepares the directory a control record or log will go in, as `start` does: creates the default state directories when the path is in them, then requires a private parent."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "read"
+doc = "Reads a small owner-only file."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "remove"
+doc = "Removes an owner-only file."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "safeLogPath"
+doc = "Whether a log path can be used: nothing is there yet, or an owner-only file in a private directory is."
+
+[[members]]
+type = "DaemonControlFiles"
+name = "secureParent"
+doc = "Whether a path's parent is a private directory."
+
+[[members]]
+type = "DaemonControlPaths"
+name = "absolute"
+doc = "Whether a path is absolute under the target's rules."
+
+[[members]]
+type = "DaemonControlPaths"
+name = "acknowledgement"
+doc = "The path where the supervisor answers a probe."
+
+[[members]]
+type = "DaemonControlPaths"
+name = "defaultDirectory"
+doc = "The directory that holds control records and logs unless a spec names others."
+
+[[members]]
+type = "DaemonControlPaths"
+name = "probe"
+doc = "The path of one probe."
+
+[[members]]
+type = "DaemonControlPaths"
+name = "probePrefix"
+doc = "The prefix every probe of a supervisor shares."
+
+[[members]]
+type = "DaemonControlPaths"
+name = "stop"
+doc = "The path of a stop request."
+
+[[members]]
+type = "DaemonControlPaths"
+name = "validDaemonName"
+doc = "Whether a name can name a daemon, and so its files."
+
+[[members]]
+type = "DaemonControlProtocol"
+name = "pauseBeforeRetry"
+doc = "Sleeps 20 milliseconds before the next attempt of a polling loop, unless the deadline has passed."
+
+[[members]]
+type = "DaemonControlProtocol"
+name = "probe"
+doc = "Asks the supervisor of a record whether it is alive, and waits for its answer."
+
+[[members]]
+type = "DaemonControlProtocol"
+name = "randomToken"
+doc = "A fresh capability token."
+
+[[members]]
+type = "DaemonControlProtocol"
+name = "record"
+doc = "Reads and parses a control record."
+
+[[members]]
+type = "DaemonControlProtocol"
+name = "waitForRecord"
+doc = "Waits for a valid control record to appear."
+
+[[members]]
+type = "DaemonControlProtocol"
+name = "waitForRemoval"
+doc = "Waits for a supervisor to remove its control record."
+
+[[members]]
+type = "DaemonControlRecord"
+name = "parse"
+doc = "Parses a control record's text."
+
+[[members]]
+type = "DaemonControlRecord"
+name = "parsePid"
+doc = "Reads a record's process id."
+
+[[members]]
+type = "DaemonControlRecord"
+name = "supervisorPid"
+doc = "The supervisor's process id, for information only; -1 in an invalid record."
+
+[[members]]
+type = "DaemonControlRecord"
+name = "token"
+doc = "The supervisor's capability token; \"\" in an invalid record."
+
+[[members]]
+type = "DaemonControlRecord"
+name = "valid"
+doc = "Whether the record parsed; the other fields mean nothing when it did not."
+
+[[members]]
+type = "DaemonControlRecord"
+name = "validToken"
+doc = "Whether a string has the form of a capability token."
+
+[[members]]
+type = "DaemonController"
+name = "shell"
+doc = "The shell `start` launches the Unix supervisor with; unused on Windows."
+
+[[members]]
+type = "DaemonController"
+name = "start"
+doc = "Starts the service and waits until its supervisor answers a probe."
+
+[[members]]
+type = "DaemonController"
+name = "status"
+doc = "Checks that the supervisor answers a fresh probe, waiting up to 1.5 seconds."
+
+[[members]]
+type = "DaemonController"
+name = "stop"
+doc = "Asks the supervisor to stop the service and waits until its control record is gone."
+
+[[members]]
+type = "DaemonSpec"
+name = "autoRestart"
+doc = "Whether the supervisor starts the command again each time it exits."
+
+[[members]]
+type = "DaemonSpec"
+name = "command"
+doc = "The program and arguments the service runs."
+
+[[members]]
+type = "DaemonSpec"
+name = "control"
+doc = "Sets where the control record lives."
+
+[[members]]
+type = "DaemonSpec"
+name = "controlFile"
+doc = "The absolute path of the control record."
+
+[[members]]
+type = "DaemonSpec"
+name = "cwd"
+doc = "Sets the directory the service runs in."
+
+[[members]]
+type = "DaemonSpec"
+name = "log"
+doc = "Sets where the service's output goes."
+
+[[members]]
+type = "DaemonSpec"
+name = "logFile"
+doc = "The absolute path of the log that receives the service's stdout and stderr."
+
+[[members]]
+type = "DaemonSpec"
+name = "name"
+doc = "The service's name: letters, digits, \"-\", \"_\" and \".\"; not \".\" or \"..\"."
+
+[[members]]
+type = "DaemonSpec"
+name = "renderStartCommand"
+doc = "The `/bin/sh` command line that starts the Unix supervisor for this spec, as `DaemonController.start` runs it."
+
+[[members]]
+type = "DaemonSpec"
+name = "restart"
+doc = "Sets whether the supervisor starts the command again each time it exits."
+
+[[members]]
+type = "DaemonSpec"
+name = "workingDirectory"
+doc = "The directory the service runs in; \"\" for the controller's own."
 
 [[members]]
 type = "DateTime"
@@ -955,6 +2530,251 @@ doc = "Seconds since 1970-01-01 00:00:00 UTC, reading the fields as UTC."
 type = "DateTime"
 name = "year"
 doc = "The year in the proleptic Gregorian calendar, such as 2024."
+
+[[members]]
+type = "DescriptorFlags"
+name = "closeOnExec"
+doc = "Marks a descriptor close-on-exec."
+
+[[members]]
+type = "DescriptorFlags"
+name = "configure"
+doc = "Sets close-on-exec and, when asked, nonblocking mode."
+
+[[members]]
+type = "DescriptorFlags"
+name = "nonblocking"
+doc = "Puts a descriptor in nonblocking mode."
+
+[[members]]
+type = "Directory"
+name = "entries"
+doc = "Every name in the directory except \".\" and \"..\", in the order the system returns them."
+
+[[members]]
+type = "Directory"
+name = "failed"
+doc = "Whether the last `entries()` call failed to open, read or close the directory."
+
+[[members]]
+type = "Directory"
+name = "path"
+doc = "The directory, as given."
+
+[[members]]
+type = "Directory"
+name = "stream"
+doc = "Iterates the directory without holding its whole listing."
+
+[[members]]
+type = "DirectoryEntry"
+name = "belongsTo"
+doc = "Whether `directory` is the handle that listed this entry."
+
+[[members]]
+type = "DirectoryEntry"
+name = "name"
+doc = "The entry's name."
+
+[[members]]
+type = "DirectoryEntry"
+name = "path"
+doc = "The entry's path."
+
+[[members]]
+type = "DirectoryEntry"
+name = "snapshot"
+doc = "What the name held when it was listed."
+
+[[members]]
+type = "DirectoryHandle"
+name = "adoptNativeState"
+doc = "Wraps a directory a provider opened, and counts it as open."
+
+[[members]]
+type = "DirectoryHandle"
+name = "close"
+doc = "Closes the handle."
+
+[[members]]
+type = "DirectoryHandle"
+name = "inspect"
+doc = "Takes a fresh snapshot of a listed entry and checks that it is the version that was listed."
+
+[[members]]
+type = "DirectoryHandle"
+name = "isOpen"
+doc = "Whether the handle is open."
+
+[[members]]
+type = "DirectoryHandle"
+name = "next"
+doc = "Reads the next entry and takes a snapshot of it that does not follow links."
+
+[[members]]
+type = "DirectoryHandle"
+name = "openDirectory"
+doc = "Opens a listed subdirectory."
+
+[[members]]
+type = "DirectoryHandle"
+name = "openExact"
+doc = "Opens a directory for listing."
+
+[[members]]
+type = "DirectoryHandle"
+name = "openFile"
+doc = "Opens a listed regular file."
+
+[[members]]
+type = "DirectoryHandle"
+name = "openedSnapshot"
+doc = "The directory as it was when it was opened."
+
+[[members]]
+type = "DirectoryHandle"
+name = "path"
+doc = "The path the handle was opened with."
+
+[[members]]
+type = "DirectoryHandle"
+name = "snapshot"
+doc = "The directory as it is now, read through the handle."
+
+[[members]]
+type = "DirectoryHandleOpen"
+name = "Err"
+doc = "Wraps an error as a failed open."
+
+[[members]]
+type = "DirectoryHandleOpen"
+name = "Ok"
+doc = "Wraps an open handle as a success."
+
+[[members]]
+type = "DirectoryHandleOpen"
+name = "error"
+doc = "Why the open failed."
+
+[[members]]
+type = "DirectoryHandleOpen"
+name = "ok"
+doc = "Whether the open succeeded."
+
+[[members]]
+type = "DirectoryHandleOpen"
+name = "value"
+doc = "The open handle."
+
+[[members]]
+type = "DirectoryStep"
+name = "Done"
+doc = "The step after the last entry."
+
+[[members]]
+type = "DirectoryStep"
+name = "Entry"
+doc = "Wraps a listed entry."
+
+[[members]]
+type = "DirectoryStep"
+name = "Err"
+doc = "Wraps an error as a failed step."
+
+[[members]]
+type = "DirectoryStep"
+name = "entry"
+doc = "The entry this step produced."
+
+[[members]]
+type = "DirectoryStep"
+name = "error"
+doc = "Why reading failed."
+
+[[members]]
+type = "DirectoryStep"
+name = "isDone"
+doc = "Whether the listing is finished."
+
+[[members]]
+type = "DirectoryStep"
+name = "isEntry"
+doc = "Whether the step produced an entry."
+
+[[members]]
+type = "DirectoryStep"
+name = "isFailed"
+doc = "Whether reading failed."
+
+[[members]]
+type = "DirectoryStep"
+name = "kind"
+doc = "Which of the three steps this is."
+
+[[members]]
+type = "DirectoryStream"
+name = "close"
+doc = "Closes the directory; calling it again does nothing."
+
+[[members]]
+type = "DirectoryStream"
+name = "failed"
+doc = "Whether opening, reading or closing failed."
+
+[[members]]
+type = "DirectoryStream"
+name = "name"
+doc = "The entry the most recent successful `next()` reached."
+
+[[members]]
+type = "DirectoryStream"
+name = "next"
+doc = "Moves to the next entry, past \".\" and \"..\"."
+
+[[members]]
+type = "DirectoryStream"
+name = "ok"
+doc = "Whether the directory was opened and the stream is not closed."
+
+[[members]]
+type = "DurableReplaceResult"
+name = "Committed"
+doc = "The result for a change made and synced."
+
+[[members]]
+type = "DurableReplaceResult"
+name = "DurabilityUncertain"
+doc = "Wraps the sync error of a change that was made but may not be durable."
+
+[[members]]
+type = "DurableReplaceResult"
+name = "Failed"
+doc = "Wraps an error as a change that was not made."
+
+[[members]]
+type = "DurableReplaceResult"
+name = "error"
+doc = "Why the change failed or may not be durable."
+
+[[members]]
+type = "DurableReplaceResult"
+name = "isDurabilityUncertain"
+doc = "Whether the change was made but its directory could not be synced."
+
+[[members]]
+type = "DurableReplaceResult"
+name = "isFailed"
+doc = "Whether the change was not made."
+
+[[members]]
+type = "DurableReplaceResult"
+name = "kind"
+doc = "Which of the three results this is."
+
+[[members]]
+type = "DurableReplaceResult"
+name = "ok"
+doc = "Whether the change is made and synced."
 
 [[members]]
 type = "ECDH"
@@ -1087,6 +2907,276 @@ name = "unset"
 doc = "Removes a variable."
 
 [[members]]
+type = "ExactBytesRead"
+name = "Err"
+doc = "Wraps an error as a failed read."
+
+[[members]]
+type = "ExactBytesRead"
+name = "Ok"
+doc = "Wraps the bytes read."
+
+[[members]]
+type = "ExactBytesRead"
+name = "error"
+doc = "Why the read failed."
+
+[[members]]
+type = "ExactBytesRead"
+name = "ok"
+doc = "Whether the read succeeded."
+
+[[members]]
+type = "ExactBytesRead"
+name = "value"
+doc = "The bytes read."
+
+[[members]]
+type = "ExactFileSnapshot"
+name = "validate"
+doc = "Compares a fresh snapshot with the expected one."
+
+[[members]]
+type = "ExclusiveFileLease"
+name = "close"
+doc = "Releases the lock and the lease's handles; the lock file stays."
+
+[[members]]
+type = "ExclusiveFileLease"
+name = "isOpen"
+doc = "Whether the lease is still held."
+
+[[members]]
+type = "ExclusiveFileLease"
+name = "readRegularChild"
+doc = "Reads a whole file in the directory."
+
+[[members]]
+type = "ExclusiveFileLease"
+name = "removeRegularChildDurably"
+doc = "Removes a file in the directory, then syncs the directory."
+
+[[members]]
+type = "ExclusiveFileLease"
+name = "replaceRegularChildDurably"
+doc = "Replaces a file's contents so a crash leaves the old contents or the new, never a mix."
+
+[[members]]
+type = "ExclusiveFileLease"
+name = "validate"
+doc = "Checks that the lock file is still the one that was locked, and still secure."
+
+[[members]]
+type = "ExclusiveLeaseOpen"
+name = "Err"
+doc = "Wraps an error as a failure."
+
+[[members]]
+type = "ExclusiveLeaseOpen"
+name = "Ok"
+doc = "Wraps an acquired lease as a success."
+
+[[members]]
+type = "ExclusiveLeaseOpen"
+name = "error"
+doc = "Why acquiring failed."
+
+[[members]]
+type = "ExclusiveLeaseOpen"
+name = "ok"
+doc = "Whether the lease was acquired."
+
+[[members]]
+type = "ExclusiveLeaseOpen"
+name = "value"
+doc = "The acquired lease."
+
+[[members]]
+type = "ExecResult"
+name = "captureExceeded"
+doc = "Whether output passed a capture limit (code 125); \"child output exceeded capture limit\" is then added to `err`."
+
+[[members]]
+type = "ExecResult"
+name = "captureFailed"
+doc = "Whether output could not be read (code 127); \"failed to poll child output\" is then added to `err`."
+
+[[members]]
+type = "ExecResult"
+name = "capturedStderrBytes"
+doc = "The bytes kept from the stderr capture, before any added diagnostic."
+
+[[members]]
+type = "ExecResult"
+name = "capturedStdoutBytes"
+doc = "The bytes kept from the stdout capture, combined stderr included; 0 for streamed or suppressed output and for a result built by hand."
+
+[[members]]
+type = "ExecResult"
+name = "check"
+doc = "Throws unless the exit code is 0."
+
+[[members]]
+type = "ExecResult"
+name = "code"
+doc = "The exit code, with the conventions above."
+
+[[members]]
+type = "ExecResult"
+name = "command"
+doc = "The command line, each word quoted with `ShellWords.quote`; redacted when the run was given a secret."
+
+[[members]]
+type = "ExecResult"
+name = "err"
+doc = "The captured stderr as text, followed by any diagnostic line the run added; for a child that never started, only the reason."
+
+[[members]]
+type = "ExecResult"
+name = "errBytes"
+doc = "The captured stderr, byte for byte, without added diagnostics."
+
+[[members]]
+type = "ExecResult"
+name = "ok"
+doc = "Whether the exit code is 0."
+
+[[members]]
+type = "ExecResult"
+name = "out"
+doc = "The captured stdout as text; \"\" when stdout was not collected."
+
+[[members]]
+type = "ExecResult"
+name = "outBytes"
+doc = "The captured stdout, byte for byte."
+
+[[members]]
+type = "ExecResult"
+name = "startIndeterminate"
+doc = "Whether a daemon may have started although its start reported failure: check its status before starting it again."
+
+[[members]]
+type = "ExecResult"
+name = "stderr"
+doc = "The captured stderr as text, with any diagnostic the run added."
+
+[[members]]
+type = "ExecResult"
+name = "stderrBytes"
+doc = "A copy of the captured stderr bytes, without added diagnostics."
+
+[[members]]
+type = "ExecResult"
+name = "stdout"
+doc = "The captured stdout as text."
+
+[[members]]
+type = "ExecResult"
+name = "stdoutBytes"
+doc = "A copy of the captured stdout bytes."
+
+[[members]]
+type = "ExecResult"
+name = "terminatingSignal"
+doc = "The signal that ended the child, or 0; 0 also for a child the run killed for its timeout or capture limit."
+
+[[members]]
+type = "ExecResult"
+name = "timedOut"
+doc = "Whether the run's timeout killed the child (code 124)."
+
+[[members]]
+type = "ExecResult"
+name = "trimmed"
+doc = "The captured stdout with surrounding whitespace removed, for a command that prints one value."
+
+[[members]]
+type = "ExecResult"
+name = "wasTimedOut"
+doc = "Whether the run's timeout killed the child."
+
+[[members]]
+type = "ExecutionGraph"
+name = "baseDir"
+doc = "The directory relative paths are resolved against: the graph file's directory, or \".\" by default."
+
+[[members]]
+type = "ExecutionGraph"
+name = "defaultTargets"
+doc = "The targets to run when the command line names none."
+
+[[members]]
+type = "ExecutionGraph"
+name = "defaults"
+doc = "The targets to run when none are named (the JSON `default`)."
+
+[[members]]
+type = "ExecutionGraph"
+name = "enabledTargets"
+doc = "The targets that are still run, in the order given."
+
+[[members]]
+type = "ExecutionGraph"
+name = "hasNode"
+doc = "Whether a node has the id."
+
+[[members]]
+type = "ExecutionGraph"
+name = "name"
+doc = "The graph's name (the JSON `name`), \"graph\" when the file gives none."
+
+[[members]]
+type = "ExecutionGraph"
+name = "node"
+doc = "Looks up a node by id."
+
+[[members]]
+type = "ExecutionGraph"
+name = "nodes"
+doc = "The nodes, in file order."
+
+[[members]]
+type = "ExecutionGraph"
+name = "path"
+doc = "The path the graph was read from, as given to the parser; \"\" for a graph built by hand."
+
+[[members]]
+type = "ExecutionGraph"
+name = "required"
+doc = "The targets a runner must not skip (the JSON `required`). The module only checks that they exist."
+
+[[members]]
+type = "ExecutionGraph"
+name = "resolvePath"
+doc = "Resolves a path against a base directory."
+
+[[members]]
+type = "ExecutionGraph"
+name = "resolvedSpecPath"
+doc = "A node's spec file, resolved against `baseDir`."
+
+[[members]]
+type = "ExecutionGraph"
+name = "resolvedWorkspaceRoot"
+doc = "The workspace root, resolved against `baseDir`."
+
+[[members]]
+type = "ExecutionGraph"
+name = "valid"
+doc = "Whether the graph has no problem `validationError` would report."
+
+[[members]]
+type = "ExecutionGraph"
+name = "validationError"
+doc = "The first problem with the graph."
+
+[[members]]
+type = "ExecutionGraph"
+name = "workspaceRoot"
+doc = "The workspace root as written (the JSON `workspaceRoot`), \".\" by default; `resolvedWorkspaceRoot` resolves it."
+
+[[members]]
 type = "Expect"
 name = ">"
 doc = "Checks that two values of any type are equal, the way `==` compares them."
@@ -1162,6 +3252,911 @@ name = "throws"
 doc = "Runs an action and checks that it throws."
 
 [[members]]
+type = "File"
+name = "close"
+doc = "Closes the file; calling it again does nothing."
+
+[[members]]
+type = "File"
+name = "eof"
+doc = "Whether a read has run into the end of the file."
+
+[[members]]
+type = "File"
+name = "failed"
+doc = "Whether opening, or any read, write, flush or close since, failed."
+
+[[members]]
+type = "File"
+name = "flush"
+doc = "Hands buffered data to the operating system. It does not sync the disk."
+
+[[members]]
+type = "File"
+name = "ok"
+doc = "Whether the file is open."
+
+[[members]]
+type = "File"
+name = "read"
+doc = "The rest of the file as text."
+
+[[members]]
+type = "File"
+name = "readBytes"
+doc = "The rest of the file as bytes."
+
+[[members]]
+type = "File"
+name = "readLine"
+doc = "The next line, without its ending."
+
+[[members]]
+type = "File"
+name = "readLineBounded"
+doc = "The next line, refusing one longer than a limit."
+
+[[members]]
+type = "File"
+name = "readLines"
+doc = "Every remaining line."
+
+[[members]]
+type = "File"
+name = "setHandle"
+doc = "Makes the object read and write a C stream it does not own, after closing the file it had."
+
+[[members]]
+type = "File"
+name = "snapshot"
+doc = "The metadata of the open stream, read from its descriptor and never from the path."
+
+[[members]]
+type = "File"
+name = "write"
+doc = "Writes text at the current position, without a newline."
+
+[[members]]
+type = "File"
+name = "writeBytes"
+doc = "Writes bytes at the current position."
+
+[[members]]
+type = "File"
+name = "writeLine"
+doc = "Writes text and then \"\\n\"."
+
+[[members]]
+type = "FileHandle"
+name = "adoptNativeState"
+doc = "Wraps a file a provider opened, and counts it as open."
+
+[[members]]
+type = "FileHandle"
+name = "close"
+doc = "Closes the handle."
+
+[[members]]
+type = "FileHandle"
+name = "inspectExact"
+doc = "Describes what is at `path` without following a final symbolic link."
+
+[[members]]
+type = "FileHandle"
+name = "isOpen"
+doc = "Whether the handle is open."
+
+[[members]]
+type = "FileHandle"
+name = "openExact"
+doc = "Opens a regular file for reading."
+
+[[members]]
+type = "FileHandle"
+name = "openedSnapshot"
+doc = "The file as it was when it was opened."
+
+[[members]]
+type = "FileHandle"
+name = "path"
+doc = "The path the handle was opened with."
+
+[[members]]
+type = "FileHandle"
+name = "readAt"
+doc = "Reads up to `maximumBytes` bytes at `offset`."
+
+[[members]]
+type = "FileHandle"
+name = "snapshot"
+doc = "The file as it is now, read through the handle."
+
+[[members]]
+type = "FileHandleOpen"
+name = "Err"
+doc = "Wraps an error as a failed open."
+
+[[members]]
+type = "FileHandleOpen"
+name = "Ok"
+doc = "Wraps an open handle as a success."
+
+[[members]]
+type = "FileHandleOpen"
+name = "error"
+doc = "Why the open failed."
+
+[[members]]
+type = "FileHandleOpen"
+name = "ok"
+doc = "Whether the open succeeded."
+
+[[members]]
+type = "FileHandleOpen"
+name = "value"
+doc = "The open handle."
+
+[[members]]
+type = "FileReadResult"
+name = "Data"
+doc = "Wraps the bytes of a read."
+
+[[members]]
+type = "FileReadResult"
+name = "End"
+doc = "The result for a read at or past the end of the file."
+
+[[members]]
+type = "FileReadResult"
+name = "Failed"
+doc = "Wraps an error as a failed read."
+
+[[members]]
+type = "FileReadResult"
+name = "bytes"
+doc = "The bytes read."
+
+[[members]]
+type = "FileReadResult"
+name = "error"
+doc = "Why the read failed."
+
+[[members]]
+type = "FileReadResult"
+name = "isEnd"
+doc = "Whether the read was at or past the end of the file."
+
+[[members]]
+type = "FileReadResult"
+name = "isFailed"
+doc = "Whether the read failed."
+
+[[members]]
+type = "FileReadResult"
+name = "kind"
+doc = "Which of the three results this is."
+
+[[members]]
+type = "FileRevision"
+name = "equals"
+doc = "Whether two revisions are equal."
+
+[[members]]
+type = "FileRevision"
+name = "fromSnapshot"
+doc = "The revision of one entry's snapshot."
+
+[[members]]
+type = "FileRevision"
+name = "value"
+doc = "The revision as a number, for storing or printing."
+
+[[members]]
+type = "FileRevisionBuilder"
+name = "append"
+doc = "Adds bytes to the hash."
+
+[[members]]
+type = "FileRevisionBuilder"
+name = "appendSnapshot"
+doc = "Adds a snapshot's `cacheToken()` to the hash."
+
+[[members]]
+type = "FileRevisionBuilder"
+name = "appendTerminatedText"
+doc = "Adds text followed by a NUL byte, so \"ab\" then \"c\" differs from \"a\" then \"bc\"."
+
+[[members]]
+type = "FileRevisionBuilder"
+name = "appendU64"
+doc = "Adds a number as eight little-endian bytes."
+
+[[members]]
+type = "FileRevisionBuilder"
+name = "revision"
+doc = "The revision of everything added so far; adding more afterwards is allowed."
+
+[[members]]
+type = "FileSnapshot"
+name = "cacheToken"
+doc = "The snapshot as bytes, for use in a cache key."
+
+[[members]]
+type = "FileSnapshot"
+name = "device"
+doc = "The file system that holds the entry (`st_dev`; the volume serial number on Windows)."
+
+[[members]]
+type = "FileSnapshot"
+name = "fromFields"
+doc = "Builds a snapshot from the array the providers fill."
+
+[[members]]
+type = "FileSnapshot"
+name = "inode"
+doc = "The entry's number on its device (`st_ino`; the file ID on Windows)."
+
+[[members]]
+type = "FileSnapshot"
+name = "kind"
+doc = "What kind of entry this is."
+
+[[members]]
+type = "FileSnapshot"
+name = "modifiedAfter"
+doc = "Whether this entry was modified later than `other`."
+
+[[members]]
+type = "FileSnapshot"
+name = "sameImmutableVersion"
+doc = "Whether two snapshots agree on kind, size, mode and modification time, whatever object each describes."
+
+[[members]]
+type = "FileSnapshot"
+name = "sameObject"
+doc = "Whether two snapshots describe the same object: the same device and inode."
+
+[[members]]
+type = "FileSnapshot"
+name = "sameVersion"
+doc = "Whether two snapshots describe the same object in the same state."
+
+[[members]]
+type = "FileSnapshot"
+name = "size"
+doc = "The entry's size."
+
+[[members]]
+type = "FileSnapshotRead"
+name = "Available"
+doc = "Wraps a snapshot as a success."
+
+[[members]]
+type = "FileSnapshotRead"
+name = "Closed"
+doc = "The result for a closed file."
+
+[[members]]
+type = "FileSnapshotRead"
+name = "Failed"
+doc = "The result for a failed system call."
+
+[[members]]
+type = "FileSnapshotRead"
+name = "Unsupported"
+doc = "The result for a stream the platform cannot describe."
+
+[[members]]
+type = "FileSnapshotRead"
+name = "kind"
+doc = "Which of the four results this is."
+
+[[members]]
+type = "FileSnapshotRead"
+name = "nativeCode"
+doc = "The system's code for a failed read."
+
+[[members]]
+type = "FileSnapshotRead"
+name = "ok"
+doc = "Whether a snapshot is available."
+
+[[members]]
+type = "FileSnapshotRead"
+name = "snapshot"
+doc = "The stream's metadata."
+
+[[members]]
+type = "FileSnapshotResult"
+name = "Err"
+doc = "Wraps an error as a failure."
+
+[[members]]
+type = "FileSnapshotResult"
+name = "Ok"
+doc = "Wraps a snapshot as a success."
+
+[[members]]
+type = "FileSnapshotResult"
+name = "error"
+doc = "Why the inspection failed."
+
+[[members]]
+type = "FileSnapshotResult"
+name = "ok"
+doc = "Whether the inspection succeeded."
+
+[[members]]
+type = "FileSnapshotResult"
+name = "value"
+doc = "The snapshot."
+
+[[members]]
+type = "FileStatus"
+name = "error"
+doc = "The errno of a failed `stat`, 0 when it succeeded; `EINVAL` for a null path."
+
+[[members]]
+type = "FileStatus"
+name = "exists"
+doc = "Whether something exists at the path once links are followed."
+
+[[members]]
+type = "FileStatus"
+name = "found"
+doc = "Whether `stat` succeeded."
+
+[[members]]
+type = "FileStatus"
+name = "gid"
+doc = "The owner's group id, links followed; 0 when not found."
+
+[[members]]
+type = "FileStatus"
+name = "isDir"
+doc = "Whether the path, links followed, is a directory."
+
+[[members]]
+type = "FileStatus"
+name = "isFile"
+doc = "Whether the path, links followed, is a regular file."
+
+[[members]]
+type = "FileStatus"
+name = "isMissing"
+doc = "Whether both looks reported that nothing is at the path."
+
+[[members]]
+type = "FileStatus"
+name = "isSymlink"
+doc = "Whether the path itself is a symbolic link."
+
+[[members]]
+type = "FileStatus"
+name = "linkError"
+doc = "The errno of a failed `lstat`, 0 when it succeeded; `EINVAL` for a null path."
+
+[[members]]
+type = "FileStatus"
+name = "linkFound"
+doc = "Whether `lstat` succeeded."
+
+[[members]]
+type = "FileStatus"
+name = "linkMode"
+doc = "`st_mode` of the path itself, a final link not followed; 0 when not found."
+
+[[members]]
+type = "FileStatus"
+name = "mode"
+doc = "`st_mode` of what the path names once links are followed; 0 when not found."
+
+[[members]]
+type = "FileStatus"
+name = "mtimeSeconds"
+doc = "The modification time in whole seconds since 1970, links followed."
+
+[[members]]
+type = "FileStatus"
+name = "path"
+doc = "The path as given; \"\" for null."
+
+[[members]]
+type = "FileStatus"
+name = "permissions"
+doc = "The permission bits, links followed."
+
+[[members]]
+type = "FileStatus"
+name = "size"
+doc = "The size in bytes, links followed; 0 when not found."
+
+[[members]]
+type = "FileStatus"
+name = "uid"
+doc = "The owner's user id, links followed; 0 when not found."
+
+[[members]]
+type = "FileSystem"
+name = "absolutePath"
+doc = "An absolute form of a path, canonical when the path exists."
+
+[[members]]
+type = "FileSystem"
+name = "appendText"
+doc = "Appends text to a file, creating it if it is missing."
+
+[[members]]
+type = "FileSystem"
+name = "chmod"
+doc = "Changes the permission bits of what the path names, links followed."
+
+[[members]]
+type = "FileSystem"
+name = "copyFile"
+doc = "Copies a regular file, links followed, to `destination`, which is written as `writeAtomicBytes` writes it."
+
+[[members]]
+type = "FileSystem"
+name = "createTemporaryDirectory"
+doc = "Creates a private directory in the system's temporary directory that `close()` removes again."
+
+[[members]]
+type = "FileSystem"
+name = "exists"
+doc = "Whether something exists at the path, links followed."
+
+[[members]]
+type = "FileSystem"
+name = "inspect"
+doc = "What is at `path` now: kind, size, device, inode, mode and times."
+
+[[members]]
+type = "FileSystem"
+name = "inspectExact"
+doc = "Describes what is at `path`, a final symbolic link not followed."
+
+[[members]]
+type = "FileSystem"
+name = "isCanonicalRoot"
+doc = "Whether a path resolves to the root of a file system: `/`, a drive root such as `C:\\`, or a UNC share."
+
+[[members]]
+type = "FileSystem"
+name = "isDir"
+doc = "Whether the path, links followed, is a directory."
+
+[[members]]
+type = "FileSystem"
+name = "isFile"
+doc = "Whether the path, links followed, is a regular file."
+
+[[members]]
+type = "FileSystem"
+name = "isSymlink"
+doc = "Whether the path itself is a symbolic link."
+
+[[members]]
+type = "FileSystem"
+name = "listDir"
+doc = "The names in a directory."
+
+[[members]]
+type = "FileSystem"
+name = "mkdir"
+doc = "Creates one directory."
+
+[[members]]
+type = "FileSystem"
+name = "mkdirOne"
+doc = "Creates one directory unless it already exists as one."
+
+[[members]]
+type = "FileSystem"
+name = "mkdirp"
+doc = "Creates a directory and any missing parents."
+
+[[members]]
+type = "FileSystem"
+name = "nativeError"
+doc = "Classifies a native error code the way the package's own calls do."
+
+[[members]]
+type = "FileSystem"
+name = "openDirectoryExact"
+doc = "Opens a directory for listing, pinned to the object the path names now."
+
+[[members]]
+type = "FileSystem"
+name = "openFileExact"
+doc = "Opens a regular file for reading, pinned to the object the path names now."
+
+[[members]]
+type = "FileSystem"
+name = "openFileTreeSnapshot"
+doc = "Starts a bounded snapshot of the directory tree at `path`."
+
+[[members]]
+type = "FileSystem"
+name = "openPrivateDirectory"
+doc = "Opens, and creates if its last component is missing, a directory only the current user can use."
+
+[[members]]
+type = "FileSystem"
+name = "openRegularFileSnapshot"
+doc = "Opens a regular file for reads of an exact length that fail if the file changes."
+
+[[members]]
+type = "FileSystem"
+name = "ownedHandleInventory"
+doc = "How many exact handles the program holds open."
+
+[[members]]
+type = "FileSystem"
+name = "readBytes"
+doc = "The whole of a regular file as bytes, NUL bytes included."
+
+[[members]]
+type = "FileSystem"
+name = "readLink"
+doc = "The text a symbolic link stores, as written and not resolved."
+
+[[members]]
+type = "FileSystem"
+name = "readText"
+doc = "A whole file as text, links followed."
+
+[[members]]
+type = "FileSystem"
+name = "realPath"
+doc = "The canonical absolute path, every link, \".\" and \"..\" resolved."
+
+[[members]]
+type = "FileSystem"
+name = "removeFile"
+doc = "Removes a file or a symbolic link, but not a directory."
+
+[[members]]
+type = "FileSystem"
+name = "removeIfExists"
+doc = "Removes a file or a symbolic link if one is there."
+
+[[members]]
+type = "FileSystem"
+name = "removeRecursive"
+doc = "Removes a file, a symbolic link, or a directory and everything in it."
+
+[[members]]
+type = "FileSystem"
+name = "rename"
+doc = "Renames or moves an entry, replacing a file already at `destination`."
+
+[[members]]
+type = "FileSystem"
+name = "revision"
+doc = "The cache revision of one snapshot."
+
+[[members]]
+type = "FileSystem"
+name = "stat"
+doc = "Looks at a path once."
+
+[[members]]
+type = "FileSystem"
+name = "symlink"
+doc = "Creates a symbolic link."
+
+[[members]]
+type = "FileSystem"
+name = "tempDir"
+doc = "Creates a fresh, private directory in the system's temporary directory and returns its path; the caller removes it."
+
+[[members]]
+type = "FileSystem"
+name = "writeAtomic"
+doc = "Replaces a file's contents with text, as `writeAtomicBytes` does."
+
+[[members]]
+type = "FileSystem"
+name = "writeAtomicBytes"
+doc = "Replaces a file's contents so a reader sees the old file or the new one, never a mix."
+
+[[members]]
+type = "FileSystem"
+name = "writeBytes"
+doc = "Creates or truncates a file and writes bytes to it, NUL bytes included."
+
+[[members]]
+type = "FileSystem"
+name = "writeText"
+doc = "Creates or truncates a file and writes text to it."
+
+[[members]]
+type = "FileSystemCloseResult"
+name = "AlreadyClosed"
+doc = "The result for a handle that was closed before."
+
+[[members]]
+type = "FileSystemCloseResult"
+name = "Closed"
+doc = "The result for a handle this call closed."
+
+[[members]]
+type = "FileSystemCloseResult"
+name = "Failed"
+doc = "Wraps an error as a failed close."
+
+[[members]]
+type = "FileSystemCloseResult"
+name = "error"
+doc = "Why closing failed."
+
+[[members]]
+type = "FileSystemCloseResult"
+name = "isFailed"
+doc = "Whether closing failed."
+
+[[members]]
+type = "FileSystemCloseResult"
+name = "kind"
+doc = "Which of the three results this is."
+
+[[members]]
+type = "FileSystemCloseResult"
+name = "ok"
+doc = "Whether the handle is closed without error."
+
+[[members]]
+type = "FileSystemDiagnostics"
+name = "ownedHandleInventory"
+doc = "The exact handles open right now, across all threads."
+
+[[members]]
+type = "FileSystemError"
+name = "asChange"
+doc = "This error restated as a change, for a failure that means an entry moved after it was first seen."
+
+[[members]]
+type = "FileSystemError"
+name = "changed"
+doc = "An `FS_CHANGED` error with the message \"filesystem entry changed during the operation\"."
+
+[[members]]
+type = "FileSystemError"
+name = "closed"
+doc = "An `FS_CLOSED` error with native code 0 and the message \"filesystem handle is closed\"."
+
+[[members]]
+type = "FileSystemError"
+name = "invalid"
+doc = "An `FS_INVALID_ARGUMENT` error with native code 0 and the message \"filesystem argument is invalid\"."
+
+[[members]]
+type = "FileSystemError"
+name = "kind"
+doc = "The kind of failure, the part to branch on."
+
+[[members]]
+type = "FileSystemError"
+name = "message"
+doc = "A human-readable description of the failure."
+
+[[members]]
+type = "FileSystemError"
+name = "nativeCode"
+doc = "The system's code for the failure."
+
+[[members]]
+type = "FileSystemError"
+name = "operation"
+doc = "The operation that failed."
+
+[[members]]
+type = "FileSystemError"
+name = "path"
+doc = "The path the failure concerns."
+
+[[members]]
+type = "FileSystemError"
+name = "symlink"
+doc = "An `FS_SYMLINK` error with native code 0 and the message \"filesystem operation refuses a symbolic link\"."
+
+[[members]]
+type = "FileSystemError"
+name = "unsupported"
+doc = "An `FS_UNSUPPORTED` error with native code 0 and the message \"exact filesystem handles are unsupported\"."
+
+[[members]]
+type = "FileSystemError"
+name = "wrongType"
+doc = "An `FS_WRONG_TYPE` error with native code 0 and the message \"filesystem entry has the wrong type\"."
+
+[[members]]
+type = "FileSystemHandleInventory"
+name = "openCount"
+doc = "How many exact handles were open."
+
+[[members]]
+type = "FileSystemHandleInventory"
+name = "sameAs"
+doc = "Whether two inventories hold the same count."
+
+[[members]]
+type = "FileTreeLimits"
+name = "maximumDepth"
+doc = "How many levels below the root may be entered."
+
+[[members]]
+type = "FileTreeLimits"
+name = "maximumEntries"
+doc = "How many entries the tree may hold."
+
+[[members]]
+type = "FileTreeLimits"
+name = "maximumNameBytes"
+doc = "The longest entry name allowed."
+
+[[members]]
+type = "FileTreeLimits"
+name = "maximumPathBytes"
+doc = "The longest path allowed."
+
+[[members]]
+type = "FileTreeSnapshot"
+name = "advance"
+doc = "Does the next bounded piece of the walk."
+
+[[members]]
+type = "FileTreeSnapshot"
+name = "close"
+doc = "Stops the walk and closes every handle it holds."
+
+[[members]]
+type = "FileTreeSnapshot"
+name = "open"
+doc = "Opens the directory at `path` and starts a walk of it."
+
+[[members]]
+type = "FileTreeSnapshot"
+name = "takeOwnership"
+doc = "Starts a walk at a directory that is already open, taking ownership of its handle."
+
+[[members]]
+type = "FileTreeSnapshotFrame"
+name = "depth"
+doc = "The directory's level below the root."
+
+[[members]]
+type = "FileTreeSnapshotFrame"
+name = "directory"
+doc = "The frame's directory."
+
+[[members]]
+type = "FileTreeSnapshotFrame"
+name = "finishReading"
+doc = "Marks the directory's listing as complete."
+
+[[members]]
+type = "FileTreeSnapshotFrame"
+name = "hasEntry"
+doc = "Whether a read entry is still to be visited."
+
+[[members]]
+type = "FileTreeSnapshotFrame"
+name = "insert"
+doc = "Adds a read entry, keeping the entries sorted by name in byte order."
+
+[[members]]
+type = "FileTreeSnapshotFrame"
+name = "nextEntry"
+doc = "The next entry to visit, in byte order of the names."
+
+[[members]]
+type = "FileTreeSnapshotFrame"
+name = "reading"
+doc = "Whether the directory's entries are still being read."
+
+[[members]]
+type = "FileTreeSnapshotOpen"
+name = "Err"
+doc = "Wraps an error as a failed open."
+
+[[members]]
+type = "FileTreeSnapshotOpen"
+name = "Ok"
+doc = "Wraps an open snapshot as a success."
+
+[[members]]
+type = "FileTreeSnapshotOpen"
+name = "error"
+doc = "Why the open failed."
+
+[[members]]
+type = "FileTreeSnapshotOpen"
+name = "ok"
+doc = "Whether the open succeeded."
+
+[[members]]
+type = "FileTreeSnapshotOpen"
+name = "value"
+doc = "The open snapshot."
+
+[[members]]
+type = "FileTreeSnapshotStep"
+name = "Advanced"
+doc = "The step for work done with more to do."
+
+[[members]]
+type = "FileTreeSnapshotStep"
+name = "Complete"
+doc = "Wraps the revision of a completed walk."
+
+[[members]]
+type = "FileTreeSnapshotStep"
+name = "Failed"
+doc = "Wraps an error as a failed step."
+
+[[members]]
+type = "FileTreeSnapshotStep"
+name = "error"
+doc = "Why the walk failed."
+
+[[members]]
+type = "FileTreeSnapshotStep"
+name = "kind"
+doc = "Which of the three steps this is."
+
+[[members]]
+type = "FileTreeSnapshotStep"
+name = "ok"
+doc = "Whether the walk has not failed."
+
+[[members]]
+type = "FileTreeSnapshotStep"
+name = "revision"
+doc = "The revision of the completed tree."
+
+[[members]]
+type = "FileWatchEvent"
+name = "isDirectory"
+doc = "Whether the system reported the entry as a directory."
+
+[[members]]
+type = "FileWatchEvent"
+name = "kind"
+doc = "What happened."
+
+[[members]]
+type = "FileWatchEvent"
+name = "path"
+doc = "The entry that changed: absolute and canonical on macOS, the root as given joined with the names below it on Linux. A path longer than 4095 bytes is cut there."
+
+[[members]]
+type = "FileWatcher"
+name = "close"
+doc = "Stops watching and drops the events not yet polled; calling it again does nothing."
+
+[[members]]
+type = "FileWatcher"
+name = "isOpen"
+doc = "Whether the watcher is watching."
+
+[[members]]
+type = "FileWatcher"
+name = "open"
+doc = "Starts watching a directory and everything below it."
+
+[[members]]
+type = "FileWatcher"
+name = "poll"
+doc = "The events since the last poll, waiting up to `timeoutMs` when there are none."
+
+[[members]]
+type = "FileWatcher"
+name = "supported"
+doc = "Whether this target has a working watcher."
+
+[[members]]
 type = "Fnv1a32"
 name = "appendByte"
 doc = "Folds in one byte."
@@ -1195,6 +4190,131 @@ doc = "Whether `text` matches at least one of several patterns."
 type = "Glob"
 name = "matches"
 doc = "Whether `text` matches `pattern` from start to end."
+
+[[members]]
+type = "GraphCLI"
+name = "args"
+doc = "The `--arg key=value` pairs of a command line."
+
+[[members]]
+type = "GraphCLI"
+name = "targets"
+doc = "The operands of a command line: the words that are not options or option values, and everything after \"--\"."
+
+[[members]]
+type = "GraphNode"
+name = "after"
+doc = "The ids of the nodes that must run before this one (the JSON `after`)."
+
+[[members]]
+type = "GraphNode"
+name = "args"
+doc = "The step's arguments (the JSON `args`). A JSON string is kept as decoded text and any other value as its compact JSON text, so 8 is \"8\"."
+
+[[members]]
+type = "GraphNode"
+name = "disabled"
+doc = "Why the node is not run, or empty for a node that is."
+
+[[members]]
+type = "GraphNode"
+name = "enabled"
+doc = "Whether the node is run."
+
+[[members]]
+type = "GraphNode"
+name = "id"
+doc = "The node's name, unique in its graph."
+
+[[members]]
+type = "GraphNode"
+name = "specPath"
+doc = "The path of the file that describes the step (the JSON `spec`), as written; `ExecutionGraph.resolvedSpecPath` resolves it."
+
+[[members]]
+type = "GraphParser"
+name = "args"
+doc = "Reads a node's `args` object as text values."
+
+[[members]]
+type = "GraphParser"
+name = "node"
+doc = "Reads one node from its JSON object."
+
+[[members]]
+type = "GraphParser"
+name = "parse"
+doc = "Parses a graph from JSON text and validates it."
+
+[[members]]
+type = "GraphParser"
+name = "readFile"
+doc = "Reads a graph file and parses it."
+
+[[members]]
+type = "GraphParser"
+name = "stringArray"
+doc = "Reads an optional array-of-strings field of a JSON object."
+
+[[members]]
+type = "GraphParser"
+name = "stringField"
+doc = "Reads an optional string field of a JSON object."
+
+[[members]]
+type = "GraphReport"
+name = "list"
+doc = "Writes one line per node to standard output, in file order."
+
+[[members]]
+type = "GraphTraversal"
+name = "done"
+doc = "The ids already placed in `ordered`."
+
+[[members]]
+type = "GraphTraversal"
+name = "error"
+doc = "The first problem found, or \"\" when there was none."
+
+[[members]]
+type = "GraphTraversal"
+name = "graph"
+doc = "The graph being walked."
+
+[[members]]
+type = "GraphTraversal"
+name = "ok"
+doc = "Whether the traversal has found no problem."
+
+[[members]]
+type = "GraphTraversal"
+name = "order"
+doc = "Starts over and orders the targets and everything they depend on."
+
+[[members]]
+type = "GraphTraversal"
+name = "ordered"
+doc = "The ids in run order: each after the nodes it depends on."
+
+[[members]]
+type = "GraphTraversal"
+name = "visit"
+doc = "Adds a node and the nodes it depends on to `ordered`, continuing the traversal."
+
+[[members]]
+type = "GraphTraversal"
+name = "visiting"
+doc = "The ids on the path being walked now."
+
+[[members]]
+type = "GraphValidation"
+name = "error"
+doc = "The first problem with a graph, checked in this order: no nodes; a node without an id or a spec; a duplicate id; a dependency on a missing node; an enabled node that depends on a disabled one; a default or required target that names no node; a cycle."
+
+[[members]]
+type = "GraphValidation"
+name = "nodeIds"
+doc = "Every node's id, in file order."
 
 [[members]]
 type = "Grapheme"
@@ -1325,6 +4445,51 @@ doc = "Adds `length` bytes to the message."
 type = "HMAC"
 name = "updateBytes"
 doc = "Adds the bytes of `data` to the message, copying them through a stack buffer that is wiped afterwards."
+
+[[members]]
+type = "HostWorkerPools"
+name = "open"
+doc = "Starts a pool of workers that run a handler."
+
+[[members]]
+type = "HostWorkerPools"
+name = "suggestedWorkers"
+doc = "How many workers suit this host when the caller has no preference."
+
+[[members]]
+type = "InlineWorkerPool"
+name = "awaitReply"
+doc = "Hands back the answer to the last request."
+
+[[members]]
+type = "InlineWorkerPool"
+name = "close"
+doc = "Closes the pool; an answer not yet collected is dropped."
+
+[[members]]
+type = "InlineWorkerPool"
+name = "idle"
+doc = "Whether the pool can take a request now."
+
+[[members]]
+type = "InlineWorkerPool"
+name = "send"
+doc = "Runs the handler on the request, on the calling thread."
+
+[[members]]
+type = "InlineWorkerPool"
+name = "size"
+doc = "The number of workers."
+
+[[members]]
+type = "InlineWorkerPool"
+name = "terminate"
+doc = "Closes the pool."
+
+[[members]]
+type = "InlineWorkerPool"
+name = "usage"
+doc = "The worker's usage, which this pool never has: the worker is the owner."
 
 [[members]]
 type = "JSONNum"
@@ -1942,6 +5107,121 @@ name = "values"
 doc = "A new vector of the values, in table order."
 
 [[members]]
+type = "MappedFile"
+name = "byteAt"
+doc = "The byte at `offset`."
+
+[[members]]
+type = "MappedFile"
+name = "close"
+doc = "Releases the mapping; calling it again does nothing."
+
+[[members]]
+type = "MappedFile"
+name = "copyToFloatArray"
+doc = "Copies `count` single-precision values starting at `offset` into the first `count` slots of `dst`, in the host's byte order (little-endian on every btrc target)."
+
+[[members]]
+type = "MappedFile"
+name = "copyToIntArray"
+doc = "Copies `count` 32-bit values starting at `offset` into the first `count` slots of `dst`, in the host's byte order (little-endian on every btrc target)."
+
+[[members]]
+type = "MappedFile"
+name = "copyToLongArray"
+doc = "Copies `count` 64-bit values starting at `offset` into the first `count` slots of `dst`, in the host's byte order (little-endian on every btrc target)."
+
+[[members]]
+type = "MappedFile"
+name = "findPair"
+doc = "Finds the first place where byte `b0` is followed by byte `b1`."
+
+[[members]]
+type = "MappedFile"
+name = "isOpen"
+doc = "Whether the file is open."
+
+[[members]]
+type = "MappedFile"
+name = "matchesAscii"
+doc = "Whether the bytes at `offset` equal `text`, as in a magic number check."
+
+[[members]]
+type = "MappedFile"
+name = "openReadOnly"
+doc = "Opens a regular file for reading through memory."
+
+[[members]]
+type = "MappedFile"
+name = "readAscii"
+doc = "A NUL-terminated or fixed-width text field."
+
+[[members]]
+type = "MappedFile"
+name = "readF32LE"
+doc = "An IEEE 754 single-precision value stored little-endian."
+
+[[members]]
+type = "MappedFile"
+name = "readF64LE"
+doc = "An IEEE 754 double-precision value stored little-endian."
+
+[[members]]
+type = "MappedFile"
+name = "readI32BE"
+doc = "A signed 32-bit big-endian value."
+
+[[members]]
+type = "MappedFile"
+name = "readI32LE"
+doc = "A signed 32-bit little-endian value."
+
+[[members]]
+type = "MappedFile"
+name = "readI64LE"
+doc = "A signed 64-bit little-endian value."
+
+[[members]]
+type = "MappedFile"
+name = "readU16BE"
+doc = "An unsigned 16-bit big-endian value."
+
+[[members]]
+type = "MappedFile"
+name = "readU16LE"
+doc = "An unsigned 16-bit little-endian value."
+
+[[members]]
+type = "MappedFile"
+name = "readU32BE"
+doc = "An unsigned 32-bit big-endian value."
+
+[[members]]
+type = "MappedFile"
+name = "readU32LE"
+doc = "An unsigned 32-bit little-endian value."
+
+[[members]]
+type = "MappedFile"
+name = "readU64BE"
+doc = "An unsigned 64-bit big-endian value."
+
+[[members]]
+type = "MappedFile"
+name = "readU64LE"
+doc = "An unsigned 64-bit little-endian value."
+
+[[members]]
+type = "MappedFile"
+name = "size"
+doc = "The file's size when it was opened."
+
+[[members]]
+type = "MappedFile"
+name = "sliceBytes"
+doc = "A copy of `length` bytes starting at `offset`."
+
+[[members]]
 type = "Math"
 name = "E"
 doc = "Euler's number e, the base of the natural logarithm, as a `float`."
@@ -2357,6 +5637,201 @@ name = "digestBytes"
 doc = "The SHA-256 of a byte buffer."
 
 [[members]]
+type = "NativeWorker"
+name = "join"
+doc = "Blocks until the thread ends, then releases the worker's hold on itself and the body."
+
+[[members]]
+type = "NativeWorker"
+name = "runBody"
+doc = "Runs the body on the calling thread; the worker thread's entry calls it. Owners never call it."
+
+[[members]]
+type = "NativeWorker"
+name = "running"
+doc = "Whether the worker was started and not yet joined."
+
+[[members]]
+type = "NativeWorker"
+name = "start"
+doc = "Starts a thread that runs `body.workLoop()`."
+
+[[members]]
+type = "NativeWorker"
+name = "workerFailed"
+doc = "Whether the body failed."
+
+[[members]]
+type = "PTYProcess"
+name = "close"
+doc = "Kills the child's process group, reaps the child and closes the terminal."
+
+[[members]]
+type = "PTYProcess"
+name = "echoDisabled"
+doc = "Whether the terminal's echo is off now, as it is while the child reads a password."
+
+[[members]]
+type = "PTYProcess"
+name = "readUntil"
+doc = "Waits for output from the child and returns the next chunk of it."
+
+[[members]]
+type = "PTYProcess"
+name = "start"
+doc = "Starts an executable with a new pseudo-terminal as its controlling terminal."
+
+[[members]]
+type = "PTYProcess"
+name = "waitExitUntil"
+doc = "Waits for the child to exit, reading and discarding its output so a full terminal cannot keep it from exiting."
+
+[[members]]
+type = "PTYProcess"
+name = "writeUntil"
+doc = "Writes all of the bytes to the child's terminal before the deadline."
+
+[[members]]
+type = "Path"
+name = "exists"
+doc = "Whether `stat` succeeds on the path, following symbolic links."
+
+[[members]]
+type = "Path"
+name = "readAll"
+doc = "A whole file as text, read in binary mode."
+
+[[members]]
+type = "Path"
+name = "readJSON"
+doc = "Parses a whole file as JSON."
+
+[[members]]
+type = "Path"
+name = "writeAll"
+doc = "Creates or truncates a file and writes text to it, in binary mode."
+
+[[members]]
+type = "PathTools"
+name = "absolute"
+doc = "An absolute form of a path."
+
+[[members]]
+type = "PathTools"
+name = "basename"
+doc = "The last component of a path under the target's rules."
+
+[[members]]
+type = "PathTools"
+name = "basenameFor"
+doc = "The last component of a path, trailing separators ignored."
+
+[[members]]
+type = "PathTools"
+name = "dirname"
+doc = "Everything before the last component, under the target's rules."
+
+[[members]]
+type = "PathTools"
+name = "dirnameFor"
+doc = "Everything before the last component of a path."
+
+[[members]]
+type = "PathTools"
+name = "hasDrivePrefixFor"
+doc = "Whether a path starts with a drive letter and a colon, as in `C:`."
+
+[[members]]
+type = "PathTools"
+name = "isAbsolute"
+doc = "Whether a path is absolute under the target's rules."
+
+[[members]]
+type = "PathTools"
+name = "isAbsoluteFor"
+doc = "Whether a path is absolute."
+
+[[members]]
+type = "PathTools"
+name = "isRootRelativeFor"
+doc = "Whether a Windows path starts at the root of the current drive, as `\\temp` does."
+
+[[members]]
+type = "PathTools"
+name = "isSeparatorFor"
+doc = "Whether a character separates path components."
+
+[[members]]
+type = "PathTools"
+name = "join"
+doc = "Joins two paths under the target's rules."
+
+[[members]]
+type = "PathTools"
+name = "joinFor"
+doc = "Joins two paths."
+
+[[members]]
+type = "PathTools"
+name = "rootLengthFor"
+doc = "The length of a path's root."
+
+[[members]]
+type = "PipeProcess"
+name = "close"
+doc = "Closes both pipes and, unless the child was already waited for, kills and reaps it."
+
+[[members]]
+type = "PipeProcess"
+name = "closeInput"
+doc = "Closes the child's standard input, so it reads end of file."
+
+[[members]]
+type = "PipeProcess"
+name = "closeStdin"
+doc = "Closes the child's standard input; the same as `closeInput`."
+
+[[members]]
+type = "PipeProcess"
+name = "kill"
+doc = "Sends `SIGKILL` to the child's process group."
+
+[[members]]
+type = "PipeProcess"
+name = "pid"
+doc = "The child's process id."
+
+[[members]]
+type = "PipeProcess"
+name = "read"
+doc = "Reads the next bytes the child wrote to its standard output."
+
+[[members]]
+type = "PipeProcess"
+name = "readLine"
+doc = "Reads the next line the child wrote to its standard output."
+
+[[members]]
+type = "PipeProcess"
+name = "wait"
+doc = "Waits for the child to exit and reaps it."
+
+[[members]]
+type = "PipeProcess"
+name = "write"
+doc = "Writes bytes to the child's standard input, blocking until all of them are written."
+
+[[members]]
+type = "PipeProcess"
+name = "writeLine"
+doc = "Writes a line and a line feed to the child's standard input."
+
+[[members]]
+type = "PipeProcess"
+name = "writeText"
+doc = "Writes text to the child's standard input."
+
+[[members]]
 type = "Platform"
 name = "currentDirectory"
 doc = "The working directory of the process."
@@ -2482,6 +5957,196 @@ name = "update"
 doc = "Adds `length` bytes to the message."
 
 [[members]]
+type = "PrivateDirectory"
+name = "acquireExclusiveLease"
+doc = "Takes the exclusive lock on a lock file in this directory, creating the file if it is missing."
+
+[[members]]
+type = "PrivateDirectory"
+name = "close"
+doc = "Closes the directory."
+
+[[members]]
+type = "PrivateDirectory"
+name = "isOpen"
+doc = "Whether the directory is open."
+
+[[members]]
+type = "PrivateDirectory"
+name = "leaseActive"
+doc = "Whether a lease is the one this directory currently holds."
+
+[[members]]
+type = "PrivateDirectory"
+name = "openAbsoluteLeaf"
+doc = "Opens the private directory at an absolute path, creating its last component if it is missing."
+
+[[members]]
+type = "PrivateDirectory"
+name = "openChildDirectory"
+doc = "Opens a private directory inside this one, creating it if it is missing."
+
+[[members]]
+type = "PrivateDirectory"
+name = "path"
+doc = "The path the directory was opened with."
+
+[[members]]
+type = "PrivateDirectory"
+name = "readRegularChildForLease"
+doc = "Package plumbing behind `ExclusiveFileLease.readRegularChild`; call that instead."
+
+[[members]]
+type = "PrivateDirectory"
+name = "releaseExclusiveLease"
+doc = "Package plumbing behind `ExclusiveFileLease.close`; call that instead."
+
+[[members]]
+type = "PrivateDirectory"
+name = "removeRegularChildDurablyForLease"
+doc = "Package plumbing behind `ExclusiveFileLease.removeRegularChildDurably`; call that instead."
+
+[[members]]
+type = "PrivateDirectory"
+name = "replaceRegularChildDurablyForLease"
+doc = "Package plumbing behind `ExclusiveFileLease.replaceRegularChildDurably`; call that instead."
+
+[[members]]
+type = "PrivateDirectory"
+name = "validateLeaseFor"
+doc = "Package plumbing behind `ExclusiveFileLease.validate`; call that instead."
+
+[[members]]
+type = "PrivateDirectory"
+name = "validatePath"
+doc = "Checks that the path still names the directory that was opened and that the directory is still private."
+
+[[members]]
+type = "PrivateDirectoryOpen"
+name = "Err"
+doc = "Wraps an error as a failed open."
+
+[[members]]
+type = "PrivateDirectoryOpen"
+name = "Ok"
+doc = "Wraps an open directory as a success."
+
+[[members]]
+type = "PrivateDirectoryOpen"
+name = "error"
+doc = "Why the open failed."
+
+[[members]]
+type = "PrivateDirectoryOpen"
+name = "ok"
+doc = "Whether the open succeeded."
+
+[[members]]
+type = "PrivateDirectoryOpen"
+name = "value"
+doc = "The open directory."
+
+[[members]]
+type = "PrivateFileRead"
+name = "Data"
+doc = "Wraps the bytes of a file that was read."
+
+[[members]]
+type = "PrivateFileRead"
+name = "Failed"
+doc = "Wraps an error as a failed read."
+
+[[members]]
+type = "PrivateFileRead"
+name = "Missing"
+doc = "The result for a file that does not exist."
+
+[[members]]
+type = "PrivateFileRead"
+name = "bytes"
+doc = "The file's contents."
+
+[[members]]
+type = "PrivateFileRead"
+name = "error"
+doc = "Why the read failed."
+
+[[members]]
+type = "PrivateFileRead"
+name = "isFailed"
+doc = "Whether the read failed."
+
+[[members]]
+type = "PrivateFileRead"
+name = "isMissing"
+doc = "Whether the file does not exist."
+
+[[members]]
+type = "PrivateFileRead"
+name = "isRead"
+doc = "Whether the file was read."
+
+[[members]]
+type = "PrivateFileRead"
+name = "kind"
+doc = "Which of the three results this is."
+
+[[members]]
+type = "Process"
+name = "exec"
+doc = "Replaces the running program with another one in the same process."
+
+[[members]]
+type = "Process"
+name = "findExecutable"
+doc = "The file `run` would execute for a program name."
+
+[[members]]
+type = "Process"
+name = "pipe"
+doc = "Starts a program whose standard input and output are pipes the caller writes and reads."
+
+[[members]]
+type = "Process"
+name = "run"
+doc = "Runs a program to completion and returns its exit code and captured output."
+
+[[members]]
+type = "Process"
+name = "shell"
+doc = "Runs a command line through `/bin/sh -c` and returns its result."
+
+[[members]]
+type = "Process"
+name = "start"
+doc = "Starts a program that runs alongside the caller."
+
+[[members]]
+type = "ProcessStatus"
+name = "code"
+doc = "The process's exit code."
+
+[[members]]
+type = "ProcessStatus"
+name = "ok"
+doc = "Whether the process exited with code 0."
+
+[[members]]
+type = "ProcessStatus"
+name = "raw"
+doc = "The status as the system reported it: the `waitpid` status word on Unix, the exit code on Windows."
+
+[[members]]
+type = "ProcessStatus"
+name = "terminatingSignal"
+doc = "The signal that ended the process."
+
+[[members]]
+type = "ProcessThreads"
+name = "count"
+doc = "The number of live threads in the process, the caller's included."
+
+[[members]]
 type = "PublicKey"
 name = "bytes"
 doc = "The key's 32 bytes."
@@ -2605,6 +6270,66 @@ doc = "Replaces every non-overlapping match of `pattern` in `text` with literal 
 type = "Regex"
 name = "subst"
 doc = "The substitution that `replace` and `replaceAll` share: copies the text between matches and inserts `replacement` at each match."
+
+[[members]]
+type = "RegularFileSnapshot"
+name = "close"
+doc = "Closes the file."
+
+[[members]]
+type = "RegularFileSnapshot"
+name = "isOpen"
+doc = "Whether the snapshot is open."
+
+[[members]]
+type = "RegularFileSnapshot"
+name = "open"
+doc = "Opens a regular file no larger than `maximumBytes`."
+
+[[members]]
+type = "RegularFileSnapshot"
+name = "path"
+doc = "The path the snapshot was opened with."
+
+[[members]]
+type = "RegularFileSnapshot"
+name = "readExactAt"
+doc = "Reads exactly `byteCount` bytes at `offset`, in chunks of up to 64 KiB."
+
+[[members]]
+type = "RegularFileSnapshot"
+name = "revision"
+doc = "The version that was opened."
+
+[[members]]
+type = "RegularFileSnapshot"
+name = "size"
+doc = "The file's size when it was opened."
+
+[[members]]
+type = "RegularFileSnapshotOpen"
+name = "Err"
+doc = "Wraps an error as a failed open."
+
+[[members]]
+type = "RegularFileSnapshotOpen"
+name = "Ok"
+doc = "Wraps an open snapshot as a success."
+
+[[members]]
+type = "RegularFileSnapshotOpen"
+name = "error"
+doc = "Why the open failed."
+
+[[members]]
+type = "RegularFileSnapshotOpen"
+name = "ok"
+doc = "Whether the open succeeded."
+
+[[members]]
+type = "RegularFileSnapshotOpen"
+name = "value"
+doc = "The open snapshot."
 
 [[members]]
 type = "SHA256"
@@ -3032,6 +6757,41 @@ name = "unite"
 doc = "A new set with every element of this set and of `other`: the union."
 
 [[members]]
+type = "ShellWords"
+name = "isEnvName"
+doc = "Whether a string is a POSIX environment variable name."
+
+[[members]]
+type = "ShellWords"
+name = "isEnvNameChar"
+doc = "Whether a character may appear after the first in a POSIX environment variable name."
+
+[[members]]
+type = "ShellWords"
+name = "isEnvNameStart"
+doc = "Whether a character may start a POSIX environment variable name."
+
+[[members]]
+type = "ShellWords"
+name = "isSafeArg"
+doc = "Whether a word can be passed to a POSIX shell without quoting."
+
+[[members]]
+type = "ShellWords"
+name = "isSafeArgChar"
+doc = "Whether a character needs no quoting in a POSIX shell word."
+
+[[members]]
+type = "ShellWords"
+name = "quote"
+doc = "Quotes a word so a POSIX shell reads it back as exactly one word."
+
+[[members]]
+type = "ShellWords"
+name = "redact"
+doc = "Replaces a secret in a command line with \"***\", including the forms shell quoting gives it."
+
+[[members]]
 type = "SigningKey"
 name = "fromOpenSSH"
 doc = "Reads the key from an unencrypted OpenSSH private key file, such as an SSH host key."
@@ -3270,6 +7030,141 @@ doc = "The byte offset of the first `target` that is not inside a quoted string.
 type = "TOML"
 name = "value"
 doc = "The value of a `key = value` line, unquoted as `unquote` does."
+
+[[members]]
+type = "TemporaryDirectory"
+name = "close"
+doc = "Removes the directory and everything in it, then lets go of the handle."
+
+[[members]]
+type = "TemporaryDirectory"
+name = "create"
+doc = "Creates a temporary directory and keeps a handle on it."
+
+[[members]]
+type = "TemporaryDirectory"
+name = "isOpen"
+doc = "Whether `close` has not run yet."
+
+[[members]]
+type = "TemporaryDirectory"
+name = "path"
+doc = "Where the directory is."
+
+[[members]]
+type = "TemporaryDirectory"
+name = "reserveDir"
+doc = "Creates a fresh private directory in the system's temporary directory and returns its path, leaving its removal to the caller."
+
+[[members]]
+type = "TemporaryDirectory"
+name = "reserveDirIn"
+doc = "Creates a fresh private directory inside the existing directory `parent` and returns its canonical path, leaving its removal to the caller."
+
+[[members]]
+type = "TemporaryDirectory"
+name = "validPrefix"
+doc = "Whether a string can start a temporary directory's name."
+
+[[members]]
+type = "TemporaryDirectoryOpen"
+name = "Err"
+doc = "Wraps an error as a failure."
+
+[[members]]
+type = "TemporaryDirectoryOpen"
+name = "Ok"
+doc = "Wraps a created directory as a success."
+
+[[members]]
+type = "TemporaryDirectoryOpen"
+name = "error"
+doc = "Why creation failed."
+
+[[members]]
+type = "TemporaryDirectoryOpen"
+name = "ok"
+doc = "Whether the directory was created."
+
+[[members]]
+type = "TemporaryDirectoryOpen"
+name = "value"
+doc = "The created directory."
+
+[[members]]
+type = "Terminal"
+name = "enableColors"
+doc = "Lets ANSI/VT escape sequences (colours, cursor movement) through to the terminals on standard output and standard error."
+
+[[members]]
+type = "Terminal"
+name = "enterRawMode"
+doc = "Switches the terminal on standard input to raw key input."
+
+[[members]]
+type = "Terminal"
+name = "prompt"
+doc = "Writes a label to standard error and reads one line from standard input."
+
+[[members]]
+type = "Terminal"
+name = "promptPassword"
+doc = "Reads a password without echoing it."
+
+[[members]]
+type = "Terminal"
+name = "readLine"
+doc = "Reads one line from standard input, without its newline."
+
+[[members]]
+type = "Terminal"
+name = "size"
+doc = "The visible size of the terminal on standard output."
+
+[[members]]
+type = "TerminalPasswordInput"
+name = "maxPasswordBytes"
+doc = "The longest password a prompt accepts, in bytes."
+
+[[members]]
+type = "TerminalPasswordInput"
+name = "prompt"
+doc = "Shows a label on standard error and reads one line from standard input without echoing it."
+
+[[members]]
+type = "TerminalPasswordInput"
+name = "signalReadDescriptor"
+doc = "The read end of the Unix prompt's signal self-pipe."
+
+[[members]]
+type = "TerminalPasswordInput"
+name = "signalWriteDescriptor"
+doc = "The write end of the Unix prompt's signal self-pipe."
+
+[[members]]
+type = "TerminalRawMode"
+name = "isActive"
+doc = "Whether raw input is still on."
+
+[[members]]
+type = "TerminalRawMode"
+name = "readByte"
+doc = "Reads the next byte of input, blocking until a key is pressed."
+
+[[members]]
+type = "TerminalRawMode"
+name = "restore"
+doc = "Returns the terminal to the mode it had before raw input began."
+
+[[members]]
+type = "TerminalSize"
+name = "columns"
+doc = "The width in columns."
+
+[[members]]
+type = "TerminalSize"
+name = "rows"
+doc = "The height in rows."
 
 [[members]]
 type = "Test"
@@ -4027,6 +7922,1076 @@ name = "wordScalar"
 doc = "Whether the byte at `offset` starts a word scalar for keyboard navigation: an ASCII letter, digit or `_`, or any non-ASCII byte."
 
 [[members]]
+type = "UnixShell"
+name = "logError"
+doc = "Writes a line to the process's stderr."
+
+[[members]]
+type = "UnixShell"
+name = "run"
+doc = "Runs a command line through `/bin/sh -c` and returns its result."
+
+[[members]]
+type = "Userspace"
+name = "mount"
+doc = "Mounts `files` at `directory`."
+
+[[members]]
+type = "Userspace"
+name = "root"
+doc = "The node of the mounted directory itself."
+
+[[members]]
+type = "Userspace"
+name = "supported"
+doc = "Whether this target can mount a file system at all."
+
+[[members]]
+type = "UserspaceAnswer"
+name = "answered"
+doc = "Whether the request has been answered."
+
+[[members]]
+type = "UserspaceAnswer"
+name = "caller"
+doc = "Who made the request."
+
+[[members]]
+type = "UserspaceAnswer"
+name = "channel"
+doc = "Where the answer goes."
+
+[[members]]
+type = "UserspaceAnswer"
+name = "claim"
+doc = "Marks the request answered."
+
+[[members]]
+type = "UserspaceAnswer"
+name = "fail"
+doc = "Fails the request with `error`, unless it was already answered."
+
+[[members]]
+type = "UserspaceAnswer"
+name = "unique"
+doc = "The request's id, which every answer quotes."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "accessed"
+doc = "When the contents were last read, in seconds."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "accessedNanoseconds"
+doc = "The nanoseconds part of `accessed`."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "blockSize"
+doc = "The preferred size for I/O, in bytes (`st_blksize`)."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "blocks"
+doc = "How many 512-byte blocks the node takes up."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "changed"
+doc = "When the node's attributes were last changed (`ctime`), in seconds."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "changedNanoseconds"
+doc = "The nanoseconds part of `changed`."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "device"
+doc = "The device number of a character or block device node (`st_rdev`); only its low 32 bits are sent."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "group"
+doc = "The owner's group id."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "isDirectory"
+doc = "Whether the node is a directory."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "kind"
+doc = "The node's kind, sent as the file-type bits of the mode."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "links"
+doc = "How many names the node has."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "modified"
+doc = "When the contents were last changed, in seconds."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "modifiedNanoseconds"
+doc = "The nanoseconds part of `modified`."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "number"
+doc = "The inode number `stat` shows, often the node itself."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "permissions"
+doc = "The permission bits, such as `0o644`; bits above `0o7777` are dropped."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "size"
+doc = "The size in bytes."
+
+[[members]]
+type = "UserspaceAttributes"
+name = "user"
+doc = "The owner's user id."
+
+[[members]]
+type = "UserspaceAttributesReply"
+name = "attributes"
+doc = "Answers with the node's attributes, unless the request was already answered."
+
+[[members]]
+type = "UserspaceAttributesReply"
+name = "caller"
+doc = "Who made the request."
+
+[[members]]
+type = "UserspaceAttributesReply"
+name = "fail"
+doc = "Fails the operation, unless the request was already answered."
+
+[[members]]
+type = "UserspaceCaller"
+name = "group"
+doc = "The group id of the calling process."
+
+[[members]]
+type = "UserspaceCaller"
+name = "process"
+doc = "The id of the calling process, or 0 when it runs where this process cannot see it, such as in another PID namespace."
+
+[[members]]
+type = "UserspaceCaller"
+name = "user"
+doc = "The user id of the calling process."
+
+[[members]]
+type = "UserspaceChanges"
+name = "accessed"
+doc = "The new access time, in seconds since the Unix epoch."
+
+[[members]]
+type = "UserspaceChanges"
+name = "accessedNanoseconds"
+doc = "The nanoseconds part of `accessed`."
+
+[[members]]
+type = "UserspaceChanges"
+name = "accessedNow"
+doc = "Whether the access time becomes the current time, in place of `accessed`."
+
+[[members]]
+type = "UserspaceChanges"
+name = "group"
+doc = "The new group id, or -1 to keep the group."
+
+[[members]]
+type = "UserspaceChanges"
+name = "hasAccessed"
+doc = "Whether the access time is to change."
+
+[[members]]
+type = "UserspaceChanges"
+name = "hasModified"
+doc = "Whether the modification time is to change."
+
+[[members]]
+type = "UserspaceChanges"
+name = "hasOwner"
+doc = "Whether the owner, the group or both are to change."
+
+[[members]]
+type = "UserspaceChanges"
+name = "hasPermissions"
+doc = "Whether `permissions` is to change."
+
+[[members]]
+type = "UserspaceChanges"
+name = "hasSize"
+doc = "Whether the size is to change, as `truncate` asks."
+
+[[members]]
+type = "UserspaceChanges"
+name = "modified"
+doc = "The new modification time, in seconds since the Unix epoch."
+
+[[members]]
+type = "UserspaceChanges"
+name = "modifiedNanoseconds"
+doc = "The nanoseconds part of `modified`."
+
+[[members]]
+type = "UserspaceChanges"
+name = "modifiedNow"
+doc = "Whether the modification time becomes the current time, in place of `modified`."
+
+[[members]]
+type = "UserspaceChanges"
+name = "permissions"
+doc = "The new permission bits."
+
+[[members]]
+type = "UserspaceChanges"
+name = "size"
+doc = "The new size in bytes."
+
+[[members]]
+type = "UserspaceChanges"
+name = "user"
+doc = "The new owner's user id, or -1 to keep the owner."
+
+[[members]]
+type = "UserspaceCreateReply"
+name = "caller"
+doc = "Who made the request."
+
+[[members]]
+type = "UserspaceCreateReply"
+name = "created"
+doc = "Answers with the new name's entry and the open file's handle, unless the request was already answered."
+
+[[members]]
+type = "UserspaceCreateReply"
+name = "fail"
+doc = "Fails the create, unless the request was already answered."
+
+[[members]]
+type = "UserspaceDataReply"
+name = "caller"
+doc = "Who made the request."
+
+[[members]]
+type = "UserspaceDataReply"
+name = "data"
+doc = "Answers with `data`, unless the request was already answered."
+
+[[members]]
+type = "UserspaceDataReply"
+name = "fail"
+doc = "Fails the operation, unless the request was already answered."
+
+[[members]]
+type = "UserspaceDoneReply"
+name = "caller"
+doc = "Who made the request."
+
+[[members]]
+type = "UserspaceDoneReply"
+name = "done"
+doc = "Answers that the operation succeeded, unless the request was already answered."
+
+[[members]]
+type = "UserspaceDoneReply"
+name = "fail"
+doc = "Fails the operation, unless the request was already answered."
+
+[[members]]
+type = "UserspaceEntry"
+name = "attributes"
+doc = "The node's attributes."
+
+[[members]]
+type = "UserspaceEntry"
+name = "attributesMilliseconds"
+doc = "How long the kernel may remember the attributes."
+
+[[members]]
+type = "UserspaceEntry"
+name = "generation"
+doc = "A number that changes when a node number is reused for a different node."
+
+[[members]]
+type = "UserspaceEntry"
+name = "nameMilliseconds"
+doc = "How long the kernel may remember that the name leads to this node."
+
+[[members]]
+type = "UserspaceEntry"
+name = "node"
+doc = "The node the name refers to. It must not be 0, which the kernel reads as \"no such name\"."
+
+[[members]]
+type = "UserspaceEntry"
+name = "remembered"
+doc = "Sets how long the kernel may remember the name and the attributes."
+
+[[members]]
+type = "UserspaceEntryReply"
+name = "caller"
+doc = "Who made the request."
+
+[[members]]
+type = "UserspaceEntryReply"
+name = "fail"
+doc = "Fails the operation, unless the request was already answered."
+
+[[members]]
+type = "UserspaceEntryReply"
+name = "found"
+doc = "Answers with the name's node and attributes, unless the request was already answered."
+
+[[members]]
+type = "UserspaceEntryReply"
+name = "missing"
+doc = "Answers that there is no such name, unless the request was already answered."
+
+[[members]]
+type = "UserspaceError"
+name = "accessDenied"
+doc = "The error for a caller whose permissions do not allow the operation: `EACCES`."
+
+[[members]]
+type = "UserspaceError"
+name = "busy"
+doc = "The error for a node that is in use: `EBUSY`."
+
+[[members]]
+type = "UserspaceError"
+name = "exists"
+doc = "The error for a name that already exists: `EEXIST`."
+
+[[members]]
+type = "UserspaceError"
+name = "fromNative"
+doc = "The error for an errno a system call left, with the errno kept exactly."
+
+[[members]]
+type = "UserspaceError"
+name = "invalid"
+doc = "The error for a request or argument that makes no sense: `EINVAL`."
+
+[[members]]
+type = "UserspaceError"
+name = "io"
+doc = "The error for a failure no other kind describes: `EIO`."
+
+[[members]]
+type = "UserspaceError"
+name = "isDirectory"
+doc = "The error for a file operation on a directory: `EISDIR`."
+
+[[members]]
+type = "UserspaceError"
+name = "kind"
+doc = "The kind of failure."
+
+[[members]]
+type = "UserspaceError"
+name = "message"
+doc = "The C library's description of the errno, from `strerror`."
+
+[[members]]
+type = "UserspaceError"
+name = "nameTooLong"
+doc = "The error for a name longer than the file system allows: `ENAMETOOLONG`."
+
+[[members]]
+type = "UserspaceError"
+name = "native"
+doc = "The errno the calling program sees."
+
+[[members]]
+type = "UserspaceError"
+name = "noAttribute"
+doc = "The error for an extended attribute the node does not have: `ENODATA`."
+
+[[members]]
+type = "UserspaceError"
+name = "noSpace"
+doc = "The error for a file system with no room left: `ENOSPC`."
+
+[[members]]
+type = "UserspaceError"
+name = "notDirectory"
+doc = "The error for a parent or path step that is not a directory: `ENOTDIR`."
+
+[[members]]
+type = "UserspaceError"
+name = "notEmpty"
+doc = "The error for removing or replacing a directory that still has names in it: `ENOTEMPTY`."
+
+[[members]]
+type = "UserspaceError"
+name = "notFound"
+doc = "The error for a name that does not exist: `ENOENT`."
+
+[[members]]
+type = "UserspaceError"
+name = "notPermitted"
+doc = "The error for an operation the node does not allow to anyone, such as a hard link to a directory: `EPERM`."
+
+[[members]]
+type = "UserspaceError"
+name = "otherDevice"
+doc = "The error for a rename or link that would cross file systems: `EXDEV`."
+
+[[members]]
+type = "UserspaceError"
+name = "stale"
+doc = "The error for a node the file system no longer knows: `ESTALE`."
+
+[[members]]
+type = "UserspaceError"
+name = "tooSmall"
+doc = "The error for an answer larger than the room the caller gave, such as an attribute value: `ERANGE`."
+
+[[members]]
+type = "UserspaceError"
+name = "unavailable"
+doc = "The error for contents that exist but cannot be reached now: `EHOSTUNREACH`."
+
+[[members]]
+type = "UserspaceError"
+name = "unsupported"
+doc = "The error for an operation the file system does not do: `ENOSYS`."
+
+[[members]]
+type = "UserspaceForwardedNode"
+name = "descriptor"
+doc = "An `O_PATH` descriptor that names the file; it cannot be read or written."
+
+[[members]]
+type = "UserspaceForwardedNode"
+name = "key"
+doc = "The file's identity: which of the devices seen so far it is on, in the top 8 bits, and its inode number below."
+
+[[members]]
+type = "UserspaceForwardedNode"
+name = "lookups"
+doc = "How many lookups of the node the kernel holds; at 0 the descriptor is closed."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "allocate"
+doc = "Calls `fallocate` on the open file with the caller's mode."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "attribute"
+doc = "Reads one of the real file's extended attributes."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "attributeNames"
+doc = "Lists the real file's extended attribute names."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "attributeStore"
+doc = "Whether extended attributes are passed on."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "attributes"
+doc = "Reports what `fstat` says of the real file, to be remembered for `attributesMilliseconds`."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "attributesMilliseconds"
+doc = "How long the kernel may remember a node's attributes, in milliseconds: one second unless changed."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "capacity"
+doc = "How many descriptors this process may hold at once, which bounds the nodes and open files together."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "change"
+doc = "Changes the real file's permissions, owner, size and times as `changes` says, then answers with its new attributes."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "close"
+doc = "Closes the open file's descriptor."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "closeDirectory"
+doc = "Closes a directory listing's descriptor."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "create"
+doc = "Creates and opens the real file with the caller's flags and permissions, and answers with it passed through, as `open` does."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "descriptor"
+doc = "The `O_PATH` descriptor that names a node's file."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "drop"
+doc = "Lets go of every node held on the device of the folder shown in place of `stand`, so that device can be unmounted."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "flush"
+doc = "Answers at once: writes have already gone to the real file."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "forget"
+doc = "Gives back lookups; a node with none left has its descriptor closed. The root is never let go."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "link"
+doc = "Makes another real name for the node's file: a hard link."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "list"
+doc = "Lists the real directory from `offset` on, \".\" and \"..\" included, in the order and with the offsets the system gives."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "lookup"
+doc = "Looks `name` up in the real directory, without following a symbolic link."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "makeDirectory"
+doc = "Makes the real directory."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "nameMilliseconds"
+doc = "How long the kernel may remember a name, in milliseconds: one second unless changed. A directory nothing else changes can make it long."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "nodeCount"
+doc = "How many nodes the file system holds."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "open"
+doc = "Opens the real file with the caller's flags and answers with it passed through, its descriptor as the handle."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "openDirectory"
+doc = "Opens the real directory for listing; the handle is the new descriptor."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "read"
+doc = "Reads from the open file's descriptor with `pread`."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "readLink"
+doc = "Reads the real symbolic link's target, at most 4096 bytes of it."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "redirect"
+doc = "Shows the folder `directory` wherever the folder `stand` would be seen in the forwarded directory: one folder in place of another, without a mount."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "remove"
+doc = "Removes the real name with `unlinkat`."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "removeAttribute"
+doc = "Removes one of the real file's extended attributes."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "removeDirectory"
+doc = "Removes the real directory with `unlinkat` and `AT_REMOVEDIR`."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "rename"
+doc = "Renames the real name with `renameat2`, so `exclusive` and `exchange` are the system's `RENAME_NOREPLACE` and `RENAME_EXCHANGE`."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "seek"
+doc = "Finds the next data or hole in the open file with `lseek`."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "setAttribute"
+doc = "Sets one of the real file's extended attributes."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "shutdown"
+doc = "Closes the descriptors of every node and every open directory listing."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "statistics"
+doc = "Reports what `fstatvfs` says of the file system under the node, or under the forwarded directory for a node it does not hold."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "symbolicLink"
+doc = "Makes the real symbolic link."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "synchronize"
+doc = "Saves the open file with `fsync`, or `fdatasync` when `dataOnly`."
+
+[[members]]
+type = "UserspaceForwarding"
+name = "write"
+doc = "Writes to the open file's descriptor with `pwrite`."
+
+[[members]]
+type = "UserspaceListReply"
+name = "add"
+doc = "Adds a name to the batch if it fits."
+
+[[members]]
+type = "UserspaceListReply"
+name = "caller"
+doc = "Who made the request."
+
+[[members]]
+type = "UserspaceListReply"
+name = "done"
+doc = "Sends the batch, unless the request was already answered. A batch with no names tells the kernel the listing has ended."
+
+[[members]]
+type = "UserspaceListReply"
+name = "fail"
+doc = "Fails the listing, unless the request was already answered."
+
+[[members]]
+type = "UserspaceListReply"
+name = "wantsEntries"
+doc = "Whether each name should carry its entry, which saves the kernel a lookup per name."
+
+[[members]]
+type = "UserspaceListed"
+name = "entry"
+doc = "The name's entry, in a listing that carries entries; null otherwise. A name listed with an entry counts as one lookup of its node."
+
+[[members]]
+type = "UserspaceListed"
+name = "kind"
+doc = "The node's kind."
+
+[[members]]
+type = "UserspaceListed"
+name = "name"
+doc = "The name."
+
+[[members]]
+type = "UserspaceListed"
+name = "next"
+doc = "The offset that continues the listing after this name; never 0."
+
+[[members]]
+type = "UserspaceListed"
+name = "node"
+doc = "The inode number the listing shows for the name, usually its node."
+
+[[members]]
+type = "UserspaceMemory"
+name = "allocate"
+doc = "Fails with `ENOSYS`: space is not reserved in advance."
+
+[[members]]
+type = "UserspaceMemory"
+name = "attributes"
+doc = "Reports a node's attributes, to be remembered for `rememberMilliseconds`."
+
+[[members]]
+type = "UserspaceMemory"
+name = "change"
+doc = "Changes the permissions, owner, size and modification time that `changes` names, then answers with the new attributes."
+
+[[members]]
+type = "UserspaceMemory"
+name = "close"
+doc = "Closes an open file; there is nothing to release."
+
+[[members]]
+type = "UserspaceMemory"
+name = "closeDirectory"
+doc = "Closes a directory; there is nothing to release."
+
+[[members]]
+type = "UserspaceMemory"
+name = "create"
+doc = "Makes and opens an empty file that belongs to the caller; the handle is its node."
+
+[[members]]
+type = "UserspaceMemory"
+name = "flush"
+doc = "Answers at once: there is nothing to write back."
+
+[[members]]
+type = "UserspaceMemory"
+name = "forget"
+doc = "Gives back lookups; a node with no names and no lookups left is discarded."
+
+[[members]]
+type = "UserspaceMemory"
+name = "link"
+doc = "Gives an existing file or symbolic link another name."
+
+[[members]]
+type = "UserspaceMemory"
+name = "list"
+doc = "Lists a directory: \".\", \"..\", then its names in the order they were added."
+
+[[members]]
+type = "UserspaceMemory"
+name = "lookup"
+doc = "Finds `name` in a directory."
+
+[[members]]
+type = "UserspaceMemory"
+name = "makeDirectory"
+doc = "Makes an empty directory that belongs to the caller."
+
+[[members]]
+type = "UserspaceMemory"
+name = "nodeCount"
+doc = "How many nodes the file system holds."
+
+[[members]]
+type = "UserspaceMemory"
+name = "open"
+doc = "Opens a file; the handle is its node."
+
+[[members]]
+type = "UserspaceMemory"
+name = "openDirectory"
+doc = "Opens a directory; the handle is its node."
+
+[[members]]
+type = "UserspaceMemory"
+name = "read"
+doc = "Reads up to `size` bytes from `offset`; from the end on, it answers no bytes."
+
+[[members]]
+type = "UserspaceMemory"
+name = "readLink"
+doc = "Reads a symbolic link's target."
+
+[[members]]
+type = "UserspaceMemory"
+name = "rememberMilliseconds"
+doc = "How long the kernel may remember names and attributes, in milliseconds: an hour unless changed."
+
+[[members]]
+type = "UserspaceMemory"
+name = "remove"
+doc = "Removes a name that is not a directory."
+
+[[members]]
+type = "UserspaceMemory"
+name = "removeDirectory"
+doc = "Removes an empty directory."
+
+[[members]]
+type = "UserspaceMemory"
+name = "rename"
+doc = "Moves a name, or swaps two."
+
+[[members]]
+type = "UserspaceMemory"
+name = "statistics"
+doc = "Reports the number of nodes; every block count is 0."
+
+[[members]]
+type = "UserspaceMemory"
+name = "symbolicLink"
+doc = "Makes a symbolic link that belongs to the caller, with permissions `0o777`."
+
+[[members]]
+type = "UserspaceMemory"
+name = "synchronize"
+doc = "Answers at once: the contents are only in memory."
+
+[[members]]
+type = "UserspaceMemory"
+name = "write"
+doc = "Writes `data` at `offset`, filling any gap before it with zero bytes."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "add"
+doc = "Adds a name to this directory and touches it."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "changed"
+doc = "When the node last changed."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "children"
+doc = "A directory's names and the nodes they lead to."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "data"
+doc = "A file's contents."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "drop"
+doc = "Removes a name from this directory and touches it."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "group"
+doc = "The owner's group id."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "kind"
+doc = "What the node is."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "links"
+doc = "How many names the node has. A directory reports 2 links whatever this holds."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "lookups"
+doc = "How many lookups of the node the kernel holds. A node with no names and no lookups left is discarded."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "modified"
+doc = "When the contents last changed; also reported as the access time."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "names"
+doc = "A directory's names, in the order they were added, which is the order they are listed in."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "permissions"
+doc = "The permission bits."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "target"
+doc = "A symbolic link's target."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "touch"
+doc = "Sets the modification and change times to now."
+
+[[members]]
+type = "UserspaceMemoryNode"
+name = "user"
+doc = "The owner's user id."
+
+[[members]]
+type = "UserspaceMount"
+name = "close"
+doc = "Unmounts the directory and closes the device; calling it again does nothing."
+
+[[members]]
+type = "UserspaceMount"
+name = "forgetContents"
+doc = "Tells the kernel to forget a node's cached contents, or only its attributes."
+
+[[members]]
+type = "UserspaceMount"
+name = "forgetName"
+doc = "Tells the kernel to forget what it remembers of `name` in the directory `parent`."
+
+[[members]]
+type = "UserspaceMount"
+name = "handle"
+doc = "The descriptor that becomes readable when a request waits."
+
+[[members]]
+type = "UserspaceMount"
+name = "isOpen"
+doc = "Whether the mount is still in place."
+
+[[members]]
+type = "UserspaceMount"
+name = "passthrough"
+doc = "Whether the kernel agreed to read and write passed-through files directly."
+
+[[members]]
+type = "UserspaceMount"
+name = "serve"
+doc = "Serves requests until the mount is gone."
+
+[[members]]
+type = "UserspaceMount"
+name = "step"
+doc = "Takes one request and calls the file system with it."
+
+[[members]]
+type = "UserspaceOffsetReply"
+name = "fail"
+doc = "Fails the seek, unless the request was already answered."
+
+[[members]]
+type = "UserspaceOffsetReply"
+name = "offset"
+doc = "Answers with the offset found, unless the request was already answered."
+
+[[members]]
+type = "UserspaceOpenReply"
+name = "caller"
+doc = "Who made the request."
+
+[[members]]
+type = "UserspaceOpenReply"
+name = "fail"
+doc = "Fails the open, unless the request was already answered."
+
+[[members]]
+type = "UserspaceOpenReply"
+name = "opened"
+doc = "Answers with the file system's handle for the open file, unless the request was already answered."
+
+[[members]]
+type = "UserspaceOpenReply"
+name = "passthrough"
+doc = "Answers with a real file that the kernel reads and writes directly, unless the request was already answered."
+
+[[members]]
+type = "UserspaceOptions"
+name = "allowOthers"
+doc = "Whether users other than `user` may use the mount (`allow_other`)."
+
+[[members]]
+type = "UserspaceOptions"
+name = "group"
+doc = "The group that owns the mount, or -1 for the group running the file system."
+
+[[members]]
+type = "UserspaceOptions"
+name = "kernelPermissions"
+doc = "Whether the kernel checks permissions against the attributes before asking the file system (`default_permissions`). Off, the kernel checks nothing and every decision is the file system's."
+
+[[members]]
+type = "UserspaceOptions"
+name = "name"
+doc = "The mount's source, and the second half of its type, `fuse.<name>`; at most 90 bytes, or mounting fails."
+
+[[members]]
+type = "UserspaceOptions"
+name = "passthrough"
+doc = "Whether to ask the kernel to read and write the files answered with `UserspaceOpenReply.passthrough` directly. `UserspaceMount.passthrough` says whether it agreed."
+
+[[members]]
+type = "UserspaceOptions"
+name = "user"
+doc = "The user that owns the mount, or -1 for the user running the file system. Without `allowOthers`, it is the only user let in."
+
+[[members]]
+type = "UserspaceSizeReply"
+name = "fail"
+doc = "Fails the request, unless it was already answered."
+
+[[members]]
+type = "UserspaceSizeReply"
+name = "size"
+doc = "Answers with the size in bytes, unless the request was already answered."
+
+[[members]]
+type = "UserspaceStatistics"
+name = "blockSize"
+doc = "The size of a block in bytes, also sent as the fragment size."
+
+[[members]]
+type = "UserspaceStatistics"
+name = "blocks"
+doc = "The file system's size, in blocks."
+
+[[members]]
+type = "UserspaceStatistics"
+name = "blocksAvailable"
+doc = "Free blocks an unprivileged user may use."
+
+[[members]]
+type = "UserspaceStatistics"
+name = "blocksFree"
+doc = "Free blocks, counting those kept for root."
+
+[[members]]
+type = "UserspaceStatistics"
+name = "longestName"
+doc = "The longest name allowed, in bytes."
+
+[[members]]
+type = "UserspaceStatistics"
+name = "nodes"
+doc = "How many nodes the file system has room for."
+
+[[members]]
+type = "UserspaceStatistics"
+name = "nodesFree"
+doc = "How many more nodes it can hold."
+
+[[members]]
+type = "UserspaceStatisticsReply"
+name = "fail"
+doc = "Fails the request, unless it was already answered."
+
+[[members]]
+type = "UserspaceStatisticsReply"
+name = "statistics"
+doc = "Answers with `statistics`, unless the request was already answered."
+
+[[members]]
+type = "UserspaceWriteReply"
+name = "caller"
+doc = "Who made the request."
+
+[[members]]
+type = "UserspaceWriteReply"
+name = "fail"
+doc = "Fails the write, unless the request was already answered."
+
+[[members]]
+type = "UserspaceWriteReply"
+name = "written"
+doc = "Answers with how many bytes were written, unless the request was already answered."
+
+[[members]]
 type = "Vector"
 name = ">"
 doc = "A new vector of `fn` applied to each element, whose element type `U` may differ from `T`."
@@ -4250,6 +9215,41 @@ doc = "Exchanges the elements at two indexes."
 type = "Vector"
 name = "take"
 doc = "A new vector with the first `n` elements."
+
+[[members]]
+type = "WorkerReply"
+name = "error"
+doc = "What the handler threw for `WORKER_REPLY_RAISED`, or why the pool failed or timed out; \"\" otherwise."
+
+[[members]]
+type = "WorkerReply"
+name = "kind"
+doc = "What happened."
+
+[[members]]
+type = "WorkerReply"
+name = "payload"
+doc = "The handler's answer for `WORKER_REPLY_READY`; \"\" otherwise."
+
+[[members]]
+type = "WorkerReply"
+name = "worker"
+doc = "The worker that answered or failed; -1 when no single worker is involved."
+
+[[members]]
+type = "WorkerUsage"
+name = "maxResidentKibibytes"
+doc = "The worker's peak resident memory, in KiB."
+
+[[members]]
+type = "WorkerUsage"
+name = "systemMicros"
+doc = "CPU time the system spent for the worker, in microseconds."
+
+[[members]]
+type = "WorkerUsage"
+name = "userMicros"
+doc = "CPU time spent in the worker's own code, in microseconds."
 
 [[members]]
 type = "X25519"

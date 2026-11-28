@@ -1,10 +1,33 @@
-/* Shared error, outcome, and handle-inventory types for System.FileSystem. */
+//! The error, outcome and open-handle count types shared by the exact handles,
+//! tree snapshots and application directories.
+//!
+//! Nothing in those modules throws for an expected failure. A call returns an
+//! outcome object instead: ask `ok()` or the outcome's own predicates first, then
+//! read the value or `error()`. Reading the side that is not there throws, with
+//! the fixed message each accessor documents.
+//!
+//! Every failure is a `FileSystemError`: a `FileSystemErrorKind` to branch on,
+//! the operation and path it concerns, the native code (errno on Unix, a Win32
+//! error code on Windows) and a message. Code that branches should test the
+//! kind, not the native code or the message, which differ between platforms.
 
 import Library.Core.Bytes;
 import Library.System.FileSystem.IO;
 
+/// The number of exact handles the program holds open, read through
+/// `FileSystem.ownedHandleInventory`.
+///
+/// Package plumbing: only the handle classes change it, through
+/// `btrcOwnExactFileSystemHandle` and `btrcReleaseExactFileSystemHandle`.
 static Atomic<int> btrcOwnedExactFileSystemHandles;
 
+/// Counts one more open exact handle.
+///
+/// Package plumbing called by the handle constructors; application code never
+/// calls it.
+///
+/// @throws "filesystem handle inventory overflowed" when the count had already
+/// wrapped negative
 static void btrcOwnExactFileSystemHandle() {
 	int previous = btrcOwnedExactFileSystemHandles.fetchAdd(1, MemoryOrder.RELAXED);
 	if (previous < 0) {
@@ -12,6 +35,13 @@ static void btrcOwnExactFileSystemHandle() {
 	}
 }
 
+/// Counts one exact handle as closed.
+///
+/// Package plumbing called by the handles' `close`; application code never calls
+/// it.
+///
+/// @throws "filesystem handle inventory underflowed" when no handle was counted
+/// open
 static void btrcReleaseExactFileSystemHandle() {
 	int previous = btrcOwnedExactFileSystemHandles.fetchSub(1, MemoryOrder.RELAXED);
 	if (previous <= 0) {
@@ -19,19 +49,57 @@ static void btrcReleaseExactFileSystemHandle() {
 	}
 }
 
+/// What went wrong in a file-system operation, independent of the platform's
+/// error codes.
 enum FileSystemErrorKind {
+	/// A null, empty or malformed argument, a name too long (`EINVAL`,
+	/// `ENAMETOOLONG`), or a name Windows paths cannot address.
 	FS_INVALID_ARGUMENT = 0,
+	/// Nothing exists at the path (`ENOENT`).
 	FS_NOT_FOUND = 1,
+	/// Permission was refused (`EACCES`, `EPERM`), or a private file or directory
+	/// failed its owner and mode checks. On Windows also a sharing or lock violation.
 	FS_ACCESS_DENIED = 2,
+	/// The operation met a symbolic link it refuses to follow (`ELOOP`).
 	FS_SYMLINK = 3,
+	/// The entry is a directory where a file was wanted, or the reverse (`ENOTDIR`,
+	/// `EISDIR`).
 	FS_WRONG_TYPE = 4,
+	/// The entry changed, moved or disappeared between two checks made by one
+	/// operation.
 	FS_CHANGED = 5,
+	/// A limit was reached: descriptors, memory, disk space, a byte or entry budget
+	/// the caller set, or a lock another holder has.
 	FS_RESOURCE_EXHAUSTED = 6,
+	/// Any other failure the system reported.
 	FS_IO = 7,
+	/// The handle was closed before the call.
 	FS_CLOSED = 8,
+	/// The platform or the file system cannot do this (`ENOSYS`, `ENOTSUP`).
 	FS_UNSUPPORTED = 9
 };
 
+/// A failed file-system operation: the kind of failure, which operation on which
+/// path, and the system's code and text for it.
+///
+/// Every outcome type in the package carries one on failure, and
+/// `FileSystem.nativeError` builds one from an errno. An error never changes once
+/// made.
+///
+/// @example
+///     import Library.System.FileSystem;
+///     import Library.System.FileSystem.FileSystemTypes;
+///
+///     string directory = FileSystem.tempDir("error-");
+///     if (directory.isEmpty()) { return 1; }
+///     string missing = PathTools.join(directory, "missing");
+///     FileSnapshotResult inspected = FileSystem.inspectExact(missing);
+///     FileSystem.removeRecursive(directory);
+///     if (inspected.ok()) { return 1; }
+///     FileSystemError error = inspected.error();
+///     if (error.kind() != FS_NOT_FOUND || error.path() != missing) { return 1; }
+///     if (FileSystem.nativeError("open settings", "settings.toml", 2).kind() != FS_NOT_FOUND) { return 1; }
+/// @see FileSystem.nativeError
 class FileSystemError {
 	private FileSystemErrorKind _kind;
 	private string _operation;
@@ -39,6 +107,13 @@ class FileSystemError {
 	private int _nativeCode;
 	private string _message;
 
+	/// Builds an error from its parts.
+	///
+	/// @param operation what was being done, such as "open file"; null becomes ""
+	/// @param path the path concerned; null becomes ""
+	/// @param nativeCode errno, a Win32 error code on Windows, or 0 when no system
+	/// call failed
+	/// @param message the text to show; null becomes ""
 	public FileSystemError(FileSystemErrorKind kind, string operation, string path, int nativeCode, string message) {
 		self._kind = kind;
 		self._operation = operation == null ? "" : operation;
@@ -47,18 +122,49 @@ class FileSystemError {
 		self._message = message == null ? "" : message;
 	}
 
+	/// An `FS_INVALID_ARGUMENT` error with native code 0 and the message
+	/// "filesystem argument is invalid".
+	///
+	/// @returns the error
 	class FileSystemError invalid(string operation, string path) { return FileSystemError(FS_INVALID_ARGUMENT, operation, path, 0, "filesystem argument is invalid"); }
 
+	/// An `FS_CLOSED` error with native code 0 and the message "filesystem handle is
+	/// closed".
+	///
+	/// @returns the error
 	class FileSystemError closed(string operation, string path) { return FileSystemError(FS_CLOSED, operation, path, 0, "filesystem handle is closed"); }
 
+	/// An `FS_UNSUPPORTED` error with native code 0 and the message "exact filesystem
+	/// handles are unsupported".
+	///
+	/// @returns the error
 	class FileSystemError unsupported(string operation, string path) { return FileSystemError(FS_UNSUPPORTED, operation, path, 0, "exact filesystem handles are unsupported"); }
 
+	/// An `FS_CHANGED` error with the message "filesystem entry changed during the
+	/// operation".
+	///
+	/// @param nativeCode the code of the call that noticed the change, or 0
+	/// @returns the error
 	class FileSystemError changed(string operation, string path, int nativeCode = 0) { return FileSystemError(FS_CHANGED, operation, path, nativeCode, "filesystem entry changed during the operation"); }
 
+	/// An `FS_SYMLINK` error with native code 0 and the message "filesystem operation
+	/// refuses a symbolic link".
+	///
+	/// @returns the error
 	class FileSystemError symlink(string operation, string path) { return FileSystemError(FS_SYMLINK, operation, path, 0, "filesystem operation refuses a symbolic link"); }
 
+	/// An `FS_WRONG_TYPE` error with native code 0 and the message "filesystem entry
+	/// has the wrong type".
+	///
+	/// @returns the error
 	class FileSystemError wrongType(string operation, string path) { return FileSystemError(FS_WRONG_TYPE, operation, path, 0, "filesystem entry has the wrong type"); }
 
+	/// This error restated as a change, for a failure that means an entry moved
+	/// after it was first seen.
+	///
+	/// @returns an `FS_CHANGED` error for `operation` and `path` that keeps this
+	/// error's native code, when this error is `FS_NOT_FOUND`, `FS_SYMLINK` or
+	/// `FS_WRONG_TYPE`; otherwise this error itself
 	public FileSystemError asChange(string operation, string path) {
 		if (self._kind == FS_NOT_FOUND || self._kind == FS_SYMLINK || self._kind == FS_WRONG_TYPE) {
 			return FileSystemError.changed(operation, path, self._nativeCode);
@@ -66,17 +172,37 @@ class FileSystemError {
 		return self;
 	}
 
+	/// The kind of failure, the part to branch on.
+	///
+	/// @returns the kind
 	public FileSystemErrorKind kind() { return self._kind; }
 
+	/// The operation that failed.
+	///
+	/// @returns a short phrase such as "open file" or "read directory", or ""; the
+	/// wording can differ between platforms
 	public string operation() { return self._operation; }
 
+	/// The path the failure concerns.
+	///
+	/// @returns the path as the caller gave it or as the package built it, or ""
 	public string path() { return self._path; }
 
+	/// The system's code for the failure.
+	///
+	/// @returns errno on Unix and a Win32 error code on Windows; 0 for most failures
+	/// the package detects itself, though some carry a representative code such as
+	/// `EPERM` or `EFBIG`
 	public int nativeCode() { return self._nativeCode; }
 
+	/// A human-readable description of the failure.
+	///
+	/// @returns the system's text for the native code, or the package's own sentence
 	public string message() { return self._message; }
 }
 
+/// The `FileSnapshot` an inspection produced, or the `FileSystemError` it failed
+/// with.
 class FileSnapshotResult {
 	private FileSnapshot? _value;
 	private FileSystemError? _error;
@@ -86,18 +212,35 @@ class FileSnapshotResult {
 		self._error = error;
 	}
 
+	/// Wraps a snapshot as a success.
+	///
+	/// @returns the result
 	class FileSnapshotResult Ok(FileSnapshot snapshot) { return FileSnapshotResult(snapshot, null); }
 
+	/// Wraps an error as a failure.
+	///
+	/// @returns the result
 	class FileSnapshotResult Err(FileSystemError error) { return FileSnapshotResult(null, error); }
 
+	/// Whether the inspection succeeded.
+	///
+	/// @returns true when `value` holds a snapshot
 	public bool ok() { return self._value != null; }
 
+	/// The snapshot.
+	///
+	/// @returns the snapshot
+	/// @throws "filesystem snapshot result failed" when the inspection failed
 	public FileSnapshot value() {
 		FileSnapshot? v = self._value;
 		if (v == null) { throw "filesystem snapshot result failed"; }
 		return v;
 	}
 
+	/// Why the inspection failed.
+	///
+	/// @returns the error
+	/// @throws "filesystem snapshot result succeeded" when it succeeded
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "filesystem snapshot result succeeded"; }
@@ -105,12 +248,21 @@ class FileSnapshotResult {
 	}
 }
 
+/// What one read of a `FileHandle` produced.
 enum FileReadKind {
+	/// Bytes were read.
 	FS_READ_DATA = 0,
+	/// The offset is at or past the end of the file.
 	FS_READ_END = 1,
+	/// The read failed.
 	FS_READ_FAILED = 2
 };
 
+/// One bounded read: some bytes, the end of the file, or a failure.
+///
+/// A read returns at most the bytes asked for, and possibly fewer.
+///
+/// @see FileHandle.readAt
 class FileReadResult {
 	private FileReadKind _kind;
 	private Bytes? _bytes;
@@ -122,24 +274,50 @@ class FileReadResult {
 		self._error = error;
 	}
 
+	/// Wraps the bytes of a read.
+	///
+	/// @returns the result
 	class FileReadResult Data(Bytes bytes) { return FileReadResult(FS_READ_DATA, bytes, null); }
 
+	/// The result for a read at or past the end of the file.
+	///
+	/// @returns the result
 	class FileReadResult End() { return FileReadResult(FS_READ_END, null, null); }
 
+	/// Wraps an error as a failed read.
+	///
+	/// @returns the result
 	class FileReadResult Failed(FileSystemError error) { return FileReadResult(FS_READ_FAILED, null, error); }
 
+	/// Which of the three results this is.
+	///
+	/// @returns the kind
 	public FileReadKind kind() { return self._kind; }
 
+	/// Whether the read was at or past the end of the file.
+	///
+	/// @returns true at the end
 	public bool isEnd() { return self._kind == FS_READ_END; }
 
+	/// Whether the read failed.
+	///
+	/// @returns true on failure
 	public bool isFailed() { return self._kind == FS_READ_FAILED; }
 
+	/// The bytes read.
+	///
+	/// @returns the bytes, never empty for a data result
+	/// @throws "file read has no data" for an end or failed result
 	public Bytes bytes() {
 		Bytes? b = self._bytes;
 		if (b == null) { throw "file read has no data"; }
 		return b;
 	}
 
+	/// Why the read failed.
+	///
+	/// @returns the error
+	/// @throws "file read has no error" unless the read failed
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "file read has no error"; }
@@ -147,12 +325,17 @@ class FileReadResult {
 	}
 }
 
+/// What closing a handle did.
 enum FileSystemCloseKind {
+	/// This call closed it.
 	FS_CLOSED_NOW = 0,
+	/// It was closed before; nothing happened.
 	FS_ALREADY_CLOSED = 1,
+	/// Closing failed; see the result's `error`.
 	FS_CLOSE_FAILED = 2
 };
 
+/// The result of closing a handle: closed now, closed before, or failed.
 class FileSystemCloseResult {
 	private FileSystemCloseKind _kind;
 	private FileSystemError? _error;
@@ -162,18 +345,41 @@ class FileSystemCloseResult {
 		self._error = error;
 	}
 
+	/// The result for a handle this call closed.
+	///
+	/// @returns the result
 	class FileSystemCloseResult Closed() { return FileSystemCloseResult(FS_CLOSED_NOW, null); }
 
+	/// The result for a handle that was closed before.
+	///
+	/// @returns the result
 	class FileSystemCloseResult AlreadyClosed() { return FileSystemCloseResult(FS_ALREADY_CLOSED, null); }
 
+	/// Wraps an error as a failed close.
+	///
+	/// @returns the result
 	class FileSystemCloseResult Failed(FileSystemError error) { return FileSystemCloseResult(FS_CLOSE_FAILED, error); }
 
+	/// Which of the three results this is.
+	///
+	/// @returns the kind
 	public FileSystemCloseKind kind() { return self._kind; }
 
+	/// Whether the handle is closed without error.
+	///
+	/// @returns true unless closing failed; a handle that was already closed counts
+	/// as success
 	public bool ok() { return self._kind != FS_CLOSE_FAILED; }
 
+	/// Whether closing failed.
+	///
+	/// @returns true on failure
 	public bool isFailed() { return self._kind == FS_CLOSE_FAILED; }
 
+	/// Why closing failed.
+	///
+	/// @returns the error
+	/// @throws "filesystem close succeeded" unless closing failed
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "filesystem close succeeded"; }
@@ -181,12 +387,24 @@ class FileSystemCloseResult {
 	}
 }
 
+/// What reading a file under an exclusive lease found.
 enum PrivateFileReadKind {
+	/// The file was read.
 	PRIVATE_FILE_DATA = 0,
+	/// No file has that name.
 	PRIVATE_FILE_MISSING = 1,
+	/// The read failed.
 	PRIVATE_FILE_FAILED = 2
 };
 
+/// The result of reading a file under an `ExclusiveFileLease`: its bytes, the
+/// fact that it does not exist, or a failure.
+///
+/// It has one predicate per state and no `ok()`. Before the stdlib restructure,
+/// `ok()` on a private read meant "did not fail" (read or missing), so a
+/// predicate by that name would be read both ways.
+///
+/// @see ExclusiveFileLease.readRegularChild
 class PrivateFileRead {
 	private PrivateFileReadKind _kind;
 	private Bytes? _bytes;
@@ -198,29 +416,55 @@ class PrivateFileRead {
 		self._error = error;
 	}
 
+	/// Wraps the bytes of a file that was read.
+	///
+	/// @returns the result
 	class PrivateFileRead Data(Bytes bytes) { return PrivateFileRead(PRIVATE_FILE_DATA, bytes, null); }
 
+	/// The result for a file that does not exist.
+	///
+	/// @returns the result
 	class PrivateFileRead Missing() { return PrivateFileRead(PRIVATE_FILE_MISSING, null, null); }
 
+	/// Wraps an error as a failed read.
+	///
+	/// @returns the result
 	class PrivateFileRead Failed(FileSystemError error) { return PrivateFileRead(PRIVATE_FILE_FAILED, null, error); }
 
+	/// Which of the three results this is.
+	///
+	/// @returns the kind
 	public PrivateFileReadKind kind() { return self._kind; }
 
-	/* One predicate per state, and no ok(): before the stdlib restructure a
-	 * private read's ok() meant "did not fail" (data or missing), so a
-	 * predicate by that name would read either way. */
+	/// Whether the file was read.
+	///
+	/// @returns true when `bytes` holds its contents
 	public bool isRead() { return self._kind == PRIVATE_FILE_DATA; }
 
+	/// Whether the file does not exist.
+	///
+	/// @returns true when nothing has that name
 	public bool isMissing() { return self._kind == PRIVATE_FILE_MISSING; }
 
+	/// Whether the read failed.
+	///
+	/// @returns true on failure
 	public bool isFailed() { return self._kind == PRIVATE_FILE_FAILED; }
 
+	/// The file's contents.
+	///
+	/// @returns the bytes, empty for an empty file
+	/// @throws "private file read has no bytes" unless the file was read
 	public Bytes bytes() {
 		Bytes? b = self._bytes;
 		if (b == null) { throw "private file read has no bytes"; }
 		return b;
 	}
 
+	/// Why the read failed.
+	///
+	/// @returns the error
+	/// @throws "private file read has no error" unless the read failed
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "private file read has no error"; }
@@ -228,12 +472,21 @@ class PrivateFileRead {
 	}
 }
 
+/// How a durable replace or remove ended.
 enum DurableReplaceKind {
+	/// The change is made and synced to the disk.
 	DURABLE_REPLACE_COMMITTED = 0,
+	/// The change was not made; the old file, or its absence, is as it was.
 	DURABLE_REPLACE_FAILED = 1,
+	/// The change is made, but syncing the directory failed, so it may not survive a
+	/// crash.
 	DURABLE_REPLACE_UNCERTAIN = 2
 };
 
+/// The result of replacing or removing a file under an `ExclusiveFileLease`:
+/// committed, failed, or made without a confirmed sync.
+///
+/// @see ExclusiveFileLease.replaceRegularChildDurably
 class DurableReplaceResult {
 	private DurableReplaceKind _kind;
 	private FileSystemError? _error;
@@ -243,20 +496,45 @@ class DurableReplaceResult {
 		self._error = error;
 	}
 
+	/// The result for a change made and synced.
+	///
+	/// @returns the result
 	class DurableReplaceResult Committed() { return DurableReplaceResult(DURABLE_REPLACE_COMMITTED, null); }
 
+	/// Wraps an error as a change that was not made.
+	///
+	/// @returns the result
 	class DurableReplaceResult Failed(FileSystemError error) { return DurableReplaceResult(DURABLE_REPLACE_FAILED, error); }
 
+	/// Wraps the sync error of a change that was made but may not be durable.
+	///
+	/// @returns the result
 	class DurableReplaceResult DurabilityUncertain(FileSystemError error) { return DurableReplaceResult(DURABLE_REPLACE_UNCERTAIN, error); }
 
+	/// Which of the three results this is.
+	///
+	/// @returns the kind
 	public DurableReplaceKind kind() { return self._kind; }
 
+	/// Whether the change is made and synced.
+	///
+	/// @returns true only when committed
 	public bool ok() { return self._kind == DURABLE_REPLACE_COMMITTED; }
 
+	/// Whether the change was not made.
+	///
+	/// @returns true when nothing changed
 	public bool isFailed() { return self._kind == DURABLE_REPLACE_FAILED; }
 
+	/// Whether the change was made but its directory could not be synced.
+	///
+	/// @returns true when the change may be lost in a crash
 	public bool isDurabilityUncertain() { return self._kind == DURABLE_REPLACE_UNCERTAIN; }
 
+	/// Why the change failed or may not be durable.
+	///
+	/// @returns the error
+	/// @throws "durable replace succeeded" when the change was committed
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "durable replace succeeded"; }
@@ -264,6 +542,10 @@ class DurableReplaceResult {
 	}
 }
 
+/// Bytes read at an exact length from a `RegularFileSnapshot`, or the error that
+/// prevented it.
+///
+/// @see RegularFileSnapshot.readExactAt
 class ExactBytesRead {
 	private Bytes? _value;
 	private FileSystemError? _error;
@@ -273,18 +555,35 @@ class ExactBytesRead {
 		self._error = error;
 	}
 
+	/// Wraps the bytes read.
+	///
+	/// @returns the result
 	class ExactBytesRead Ok(Bytes bytes) { return ExactBytesRead(bytes, null); }
 
+	/// Wraps an error as a failed read.
+	///
+	/// @returns the result
 	class ExactBytesRead Err(FileSystemError error) { return ExactBytesRead(null, error); }
 
+	/// Whether the read succeeded.
+	///
+	/// @returns true when `value` holds the bytes; a zero-length read succeeds
 	public bool ok() { return self._value != null; }
 
+	/// The bytes read.
+	///
+	/// @returns exactly the number of bytes asked for
+	/// @throws "exact bytes read failed" when the read failed
 	public Bytes value() {
 		Bytes? b = self._value;
 		if (b == null) { throw "exact bytes read failed"; }
 		return b;
 	}
 
+	/// Why the read failed.
+	///
+	/// @returns the error
+	/// @throws "exact bytes read succeeded" when it succeeded
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "exact bytes read succeeded"; }
@@ -292,9 +591,34 @@ class ExactBytesRead {
 	}
 }
 
+/// A count of the exact handles the program held open at one moment.
+///
+/// It counts open `FileHandle`, `DirectoryHandle`, `TemporaryDirectory`,
+/// `PrivateDirectory`, `ExclusiveFileLease` and `AdvisoryFileLock` objects,
+/// including those inside a `RegularFileSnapshot` or `FileTreeSnapshot`. It
+/// never probes the system's descriptor table. Compare two inventories to check
+/// that code closed what it opened.
+///
+/// @example
+///     import Library.System.FileSystem;
+///     import Library.System.FileSystem.FileSystemHandles;
+///     import Library.System.FileSystem.FileSystemTypes;
+///
+///     FileSystemHandleInventory before = FileSystem.ownedHandleInventory();
+///     TemporaryDirectoryOpen created = FileSystem.createTemporaryDirectory("inventory-");
+///     if (!created.ok()) { return 1; }
+///     TemporaryDirectory scratch = created.value();
+///     bool counted = FileSystem.ownedHandleInventory().openCount() == before.openCount() + 1;
+///     bool closed = scratch.close().ok();
+///     if (!counted || !closed || !FileSystem.ownedHandleInventory().sameAs(before)) { return 1; }
 class FileSystemHandleInventory {
 	private int _openCount;
 
+	/// Records a count.
+	///
+	/// @param openCount the number of open handles
+	/// @throws "filesystem handle inventory cannot be negative" when `openCount` is
+	/// negative
 	public FileSystemHandleInventory(int openCount) {
 		if (openCount < 0) {
 			throw "filesystem handle inventory cannot be negative";
@@ -302,12 +626,25 @@ class FileSystemHandleInventory {
 		self._openCount = openCount;
 	}
 
+	/// How many exact handles were open.
+	///
+	/// @returns the count
 	public int openCount() { return self._openCount; }
 
+	/// Whether two inventories hold the same count.
+	///
+	/// @returns false when `other` is null
 	public bool sameAs(FileSystemHandleInventory other) { return other != null && self._openCount == other._openCount; }
 }
 
+/// Diagnostics about the package's own resources.
 class FileSystemDiagnostics {
+	/// The exact handles open right now, across all threads.
+	///
+	/// @returns the count, read without ordering against other threads' opens and
+	/// closes
+	/// @throws "filesystem handle inventory is negative" when the count is corrupt
+	/// @see FileSystem.ownedHandleInventory
 	class FileSystemHandleInventory ownedHandleInventory() {
 		int count = btrcOwnedExactFileSystemHandles.load(MemoryOrder.RELAXED);
 		if (count < 0) {

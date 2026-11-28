@@ -1,14 +1,42 @@
-/* btrc standard library -- platform-native per-user application directories.
- *
- * This resolves generic state, cache, and configuration roots only. Callers
- * append their own application identifier and remain responsible for creating
- * directories. Environment strings are bounded before they are copied; on
- * Windows the roots are the shell's known folders, never the environment.
- * Resolution reports through ApplicationDirectoryResolve: invalid limits are
- * FS_INVALID_ARGUMENT, a root over the byte limit is FS_INVALID_ARGUMENT with
- * native code ENAMETOOLONG, a missing or relative HOME is FS_NOT_FOUND, and an
- * unsupported platform is FS_UNSUPPORTED.
- */
+//! The per-user roots for an application's state, cache and configuration, as
+//! each platform names them.
+//!
+//! `ApplicationDirectories.resolveStandard()` returns three generic roots.
+//! Append your own application identifier and create the directories yourself:
+//! nothing is created or checked on disk.
+//!
+//! On macOS and iOS state and configuration go in `$HOME/Library/Application
+//! Support` and the cache in `$HOME/Library/Caches`; on iOS `HOME` is the app's
+//! sandbox container. On Linux the roots are `XDG_STATE_HOME`, `XDG_CACHE_HOME`
+//! and `XDG_CONFIG_HOME`, each used only when set to an absolute path, else
+//! `$HOME/.local/state`, `$HOME/.cache` and `$HOME/.config`. On Windows they are
+//! the shell's known folders, never the environment.
+//!
+//! Environment values are length-checked before they are copied, and "." and
+//! ".." in them are resolved as text. A failure is a `FileSystemError` from the
+//! operation "resolve application directories": `FS_INVALID_ARGUMENT` for limits
+//! outside 1 to 1048576 bytes or a root over the limit (native code
+//! `ENAMETOOLONG`, `ERROR_FILENAME_EXCED_RANGE` on Windows), `FS_NOT_FOUND` for
+//! a missing or relative `HOME`, and `FS_UNSUPPORTED` on a platform without
+//! roots.
+//!
+//! @platform windows partial The state and configuration roots are both
+//! `FOLDERID_LocalAppData` and the cache root is `FOLDERID_RoamingAppData`, so a
+//! cache kept there roams with the user's profile. For a local cache, join the
+//! state root with "Cache".
+//! @platform android unsupported Resolution always fails with `FS_UNSUPPORTED`:
+//! Android's per-app directories come from the Java `Context`, which no provider
+//! reaches.
+//!
+//! @example
+//!     import Library.System.FileSystem;
+//!     import Library.System.FileSystem.ApplicationDirectories;
+//!
+//!     ApplicationDirectoryResolve resolved = ApplicationDirectories.resolveStandard();
+//!     if (!resolved.ok()) { return 1; }
+//!     ApplicationDirectoryRoots roots = resolved.value();
+//!     string cache = PathTools.join(roots.cacheRoot(), "com.example.notes");
+//!     if (!PathTools.isAbsolute(cache) || roots.stateRoot().isEmpty() || roots.configRoot().isEmpty()) { return 1; }
 
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
@@ -16,6 +44,8 @@ import Library.System.FileSystem.FileSystemHandles;
 import Library.System.FileSystem.FileSystemTypes;
 import Library.System.Platform;
 
+/// The resolved `ApplicationDirectoryRoots`, or the error that stopped
+/// resolution.
 class ApplicationDirectoryResolve {
 	private ApplicationDirectoryRoots? _value;
 	private FileSystemError? _error;
@@ -25,18 +55,35 @@ class ApplicationDirectoryResolve {
 		self._error = error;
 	}
 
+	/// Wraps resolved roots as a success.
+	///
+	/// @returns the result
 	class ApplicationDirectoryResolve Ok(ApplicationDirectoryRoots value) { return ApplicationDirectoryResolve(value, null); }
 
+	/// Wraps an error as a failure.
+	///
+	/// @returns the result
 	class ApplicationDirectoryResolve Err(FileSystemError error) { return ApplicationDirectoryResolve(null, error); }
 
+	/// Whether resolution succeeded.
+	///
+	/// @returns true when `value` holds the roots
 	public bool ok() { return self._value != null; }
 
+	/// The resolved roots.
+	///
+	/// @returns the roots
+	/// @throws "ApplicationDirectoryResolve failed" when resolution failed
 	public ApplicationDirectoryRoots value() {
 		ApplicationDirectoryRoots? v = self._value;
 		if (v == null) { throw "ApplicationDirectoryResolve failed"; }
 		return v;
 	}
 
+	/// Why resolution failed.
+	///
+	/// @returns the error
+	/// @throws "ApplicationDirectoryResolve succeeded" when it succeeded
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "ApplicationDirectoryResolve succeeded"; }
@@ -44,21 +91,40 @@ class ApplicationDirectoryResolve {
 	}
 }
 
+/// The length budget the resolved roots must fit.
 class ApplicationDirectoryLimits {
 	private int maximumBytes;
 
+	/// Sets the budget.
+	///
+	/// @param maximumPathBytes the longest root allowed, in bytes; resolution
+	/// accepts 1 to 1048576
 	public ApplicationDirectoryLimits(int maximumPathBytes) { self.maximumBytes = maximumPathBytes; }
 
+	/// The usual budget.
+	///
+	/// @returns a budget of 32768 bytes
 	class ApplicationDirectoryLimits standard() { return ApplicationDirectoryLimits(32768); }
 
+	/// The longest root allowed.
+	///
+	/// @returns the length in bytes
 	public int maximumPathBytes() { return self.maximumBytes; }
 }
 
+/// The three per-user roots, each an absolute, normalized path.
 class ApplicationDirectoryRoots {
 	private string statePath;
 	private string cachePath;
 	private string configPath;
 
+	/// Records three roots after checking their form.
+	///
+	/// On Unix a root must start with `/` and have no empty, "." or ".." component
+	/// and no trailing separator; on Windows it must start with a drive or UNC root.
+	///
+	/// @throws "application directory roots must be absolute normalized paths" when
+	/// a root breaks those rules
 	public ApplicationDirectoryRoots(string stateRoot, string cacheRoot, string configRoot) {
 		if (!FileSystemHostProvider.normalizedApplicationRoot(stateRoot) || !FileSystemHostProvider.normalizedApplicationRoot(cacheRoot) || !FileSystemHostProvider.normalizedApplicationRoot(configRoot)) { throw "application directory roots must be absolute normalized paths"; }
 		self.statePath = stateRoot;
@@ -66,13 +132,23 @@ class ApplicationDirectoryRoots {
 		self.configPath = configRoot;
 	}
 
+	/// The root for data the application keeps between runs.
+	///
+	/// @returns the path
 	public string stateRoot() { return self.statePath; }
 
+	/// The root for data the application can recreate.
+	///
+	/// @returns the path
 	public string cacheRoot() { return self.cachePath; }
 
+	/// The root for the user's settings.
+	///
+	/// @returns the path
 	public string configRoot() { return self.configPath; }
 }
 
+/// An environment variable read with a length limit.
 class ApplicationDirectoryEnvironmentValue {
 	private bool valuePresent;
 	private bool valueTooLong;
@@ -84,6 +160,9 @@ class ApplicationDirectoryEnvironmentValue {
 		self.environmentValue = value;
 	}
 
+	/// Reads a variable without copying a value longer than `maximumBytes`.
+	///
+	/// @returns the reading; a variable set to "" counts as absent
 	class ApplicationDirectoryEnvironmentValue read(string name, int maximumBytes) {
 		bool present = false;
 		bool tooLong = false;
@@ -91,14 +170,25 @@ class ApplicationDirectoryEnvironmentValue {
 		return ApplicationDirectoryEnvironmentValue(present, tooLong, value);
 	}
 
+	/// Whether the variable is set to a non-empty value.
+	///
+	/// @returns true when it is set, too long or not
 	public bool present() { return self.valuePresent; }
 
+	/// Whether the value was longer than the limit.
+	///
+	/// @returns true when the value was not copied for that reason
 	public bool tooLong() { return self.valueTooLong; }
 
+	/// The variable's value.
+	///
+	/// @returns the value, or "" when absent or too long
 	public string value() { return self.environmentValue; }
 }
 
+/// Resolves the roots by the rules of the platform the program was compiled for.
 class ApplicationDirectoryResolver {
+	/// Makes a resolver; it holds no state.
 	public ApplicationDirectoryResolver() {}
 
 	private string normalizedAbsolute(string path) {
@@ -185,6 +275,10 @@ class ApplicationDirectoryResolver {
 		return ApplicationDirectoryResolve.Ok(ApplicationDirectoryRoots(resolved.localData(), resolved.roamingData(), resolved.cacheRoot()));
 	}
 
+	/// Resolves the three roots within a length budget.
+	///
+	/// @param limits the budget; it must not be null
+	/// @returns the roots, or the error
 	public ApplicationDirectoryResolve resolve(ApplicationDirectoryLimits limits) {
 		int maximumBytes = limits.maximumPathBytes();
 		if (maximumBytes <= 0 || maximumBytes > 1048576) { return self.rejected(FS_INVALID_ARGUMENT, 0, "Application directory path limits must be between 1 and 1048576 bytes."); }
@@ -198,8 +292,18 @@ class ApplicationDirectoryResolver {
 	}
 }
 
+/// Entry points for the per-user application roots.
+///
+/// @see ApplicationDirectoryRoots
 class ApplicationDirectories {
+	/// Resolves the three roots within a length budget.
+	///
+	/// @param limits the budget; it must not be null
+	/// @returns the roots, or the error
 	class ApplicationDirectoryResolve resolve(ApplicationDirectoryLimits limits) { return ApplicationDirectoryResolver().resolve(limits); }
 
+	/// Resolves the three roots within the standard 32768-byte budget.
+	///
+	/// @returns the roots, or the error
 	class ApplicationDirectoryResolve resolveStandard() { return ApplicationDirectories.resolve(ApplicationDirectoryLimits.standard()); }
 }

@@ -1,4 +1,23 @@
-/* btrc standard library — unified Process facade. */
+//! One place to start every kind of child process, and to replace the
+//! current process with another program.
+//!
+//! `import Library.System.Process;` brings in the whole package. Each member
+//! of `Process` forwards to the class that owns the work (`ChildProcess`,
+//! `UnixShell`, `BackgroundProcess`, `PipeProcess`) with the same defaults,
+//! except that `run` has no descriptor options and `shell` does not log
+//! failures unless asked.
+//!
+//! @example
+//!     import Library.System.Process;
+//!
+//!     ExecResult greeting = Process.run("/bin/sh", ["-c", "echo hello world"]);
+//!     if (!greeting.ok() || greeting.trimmed() != "hello world") { return 1; }
+//!
+//!     ExecResult sum = Process.shell("echo $((LEFT + 2))", env=["LEFT=3"]);
+//!     if (sum.trimmed() != "5") { return 1; }
+//!
+//!     ExecResult failed = Process.run("/bin/sh", ["-c", "echo oops >&2; exit 4"]);
+//!     if (failed.code != 4 || failed.stderr() != "oops\n") { return 1; }
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
@@ -7,19 +26,165 @@ import Library.System.Process.Command;
 import Library.System.Process.PipeProcess;
 import Library.System.Process.ShellWords;
 
-/* Unified process facade for direct argv execution, shell pipelines, streaming
- * pipes, background children, and current-process exec handoff. */
+/// Starts child processes and hands the current process over to another
+/// program.
+///
+/// Every member is static. A child is found the way `ChildProcess.run` finds
+/// it: a name with a `/` is a path relative to the child's working
+/// directory, any other name is looked up on the child's `PATH`.
+///
+/// @example
+///     import Library.System.Process;
+///
+///     string? shell = Process.findExecutable("sh");
+///     if (shell == null) { return 1; }
+///     ExecResult listed = Process.run(shell, ["-c", "pwd"], cwd="/");
+///     if (listed.trimmed() != "/") { return 1; }
+/// @see ChildProcess
 class Process {
+	/// Runs a program to completion and returns its exit code and captured
+	/// output.
+	///
+	/// Blocks until the child exits and its captured streams close. This is
+	/// `ChildProcess.run` without the descriptor options; see it for every
+	/// parameter.
+	///
+	/// @param executable the program: a path, or a name looked up on the
+	/// child's `PATH`
+	/// @param arguments the arguments after the program name
+	/// @param stdinData text written to the child's standard input, which is
+	/// then closed
+	/// @param stdinBytes bytes written to the child's standard input instead
+	/// of `stdinData`
+	/// @param check whether to throw, as `ExecResult.check` does, when the exit
+	/// code is not 0
+	/// @returns the result; code 127 with the reason in `err` when the child
+	/// could not start
+	/// @throws the messages `ChildProcess.run` throws for an invalid argument,
+	/// and "Command failed (<code>): ..." when `check` is true and the code is
+	/// not 0
+	/// @platform windows partial Runs only on the MinGW (`windows-gnu`)
+	/// targets; on `windows-msvc` every call returns code 127 with "the launch
+	/// seam is qualified only for the MinGW (gnu) rows". `foreground` returns
+	/// code 127 because a console has no foreground handoff, a batch file is
+	/// refused because no `cmd.exe` is inserted, and `terminatingSignal` is
+	/// always 0.
+	/// @platform ios unsupported Does not build: the Unix provider starts
+	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
+	/// marks unavailable, and an iOS app cannot start a child process.
+	/// @see ChildProcess.run
 	class ExecResult run(string executable, Vector<string> arguments = [], string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, string stdinData = "", Bytes? stdinBytes = null, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COLLECT, bool foreground = false, ChildStdin stdinMode = CHILD_STDIN_NULL, bool check = false) { return ChildProcess.run(executable, arguments, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment, timeoutMilliseconds=timeoutMilliseconds, maxStdoutBytes=maxStdoutBytes, maxStderrBytes=maxStderrBytes, stdinData=stdinData, stdout=stdout, stderr=stderr, foreground=foreground, stdinMode=stdinMode, stdinBytes=stdinBytes, check=check); }
 
+	/// Runs a command line through `/bin/sh -c` and returns its result.
+	///
+	/// Blocks until the shell exits. By default stderr is merged into the
+	/// captured stdout, and the shell inherits the caller's standard input
+	/// unless `stdin` or `stdinBytes` is given. `env` adds or replaces
+	/// variables in the shell's environment.
+	///
+	/// @param command the shell command line, passed to `/bin/sh -c` unchanged
+	/// @param logCommand whether to print "LOG: <command>" to stderr first
+	/// @param logFailure whether to print "Command failed (<code>): <command>"
+	/// to stderr when the code is not 0
+	/// @param check whether to throw when the code is not 0; the failure is
+	/// then printed to stderr as well
+	/// @param redactSubstring a secret to replace with "***", together with
+	/// its shell-quoted forms, in the logged command and the result's
+	/// `command`
+	/// @param stdin text written to the shell's standard input
+	/// @param env `NAME=value` entries for the shell's environment
+	/// @returns the result, whose `command` is the redacted command line
+	/// @throws "Command failed (<code>): <command>" when `check` is true and
+	/// the code is not 0, and the messages `UnixShell.run` throws
+	/// @platform windows unsupported Returns code 127 with "UnixShell.run is
+	/// unavailable on Windows: there is no POSIX /bin/sh; use ChildProcess.run
+	/// with an argument vector".
+	/// @platform ios unsupported Does not build: the Unix provider starts
+	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
+	/// marks unavailable, and an iOS app cannot start a child process.
+	/// @platform android unsupported Runs `/bin/sh`, and Android's shell is
+	/// `/system/bin/sh`, so the result is code 127; run `/system/bin/sh` with
+	/// `ChildProcess.run` instead.
+	/// @see UnixShell.run
 	class ExecResult shell(string command, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COMBINE, bool logCommand = false, bool logFailure = false, bool check = false, string redactSubstring = "", string stdin = "", Bytes? stdinBytes = null, string cwd = "", Vector<string> env = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, bool foreground = false) { return UnixShell().run(command, stdout=stdout, stderr=stderr, logCommand=logCommand, logFailure=logFailure, throwOnFailure=check, redactSubstring=redactSubstring, stdin=stdin, cwd=cwd, env=env, timeoutMilliseconds=timeoutMilliseconds, maxStdoutBytes=maxStdoutBytes, maxStderrBytes=maxStderrBytes, foreground=foreground, stdinBytes=stdinBytes); }
 
+	/// Starts a program that runs alongside the caller.
+	///
+	/// Returns once the program has been executed. By default the child
+	/// writes to the caller's stdout and stderr and reads the caller's stdin.
+	///
+	/// @param executable the program: a path, or a name looked up on the
+	/// child's `PATH`
+	/// @param arguments the arguments after the program name
+	/// @param killOnDrop whether destroying the handle before the child was
+	/// waited for kills the child's process group
+	/// @returns the handle of the running child
+	/// @throws the messages `BackgroundProcess.start` throws
+	/// @platform windows unsupported Always throws "BackgroundProcess.start is
+	/// unavailable on Windows".
+	/// @platform ios unsupported Does not build: the Unix provider starts
+	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
+	/// marks unavailable, and an iOS app cannot start a child process.
+	/// @see BackgroundProcess.start
 	class BackgroundProcess start(string executable, Vector<string> arguments = [], Vector<string> environment = [], Vector<string> unsetEnvironment = [], string cwd = "", CommandOutput stdout = COMMAND_OUTPUT_STREAM, CommandOutput stderr = COMMAND_OUTPUT_STREAM, ChildStdin stdinMode = CHILD_STDIN_INHERIT, bool killOnDrop = false) { return BackgroundProcess.start(executable, arguments, environment=environment, unsetEnvironment=unsetEnvironment, cwd=cwd, stdout=stdout, stderr=stderr, stdinMode=stdinMode, killOnDrop=killOnDrop); }
 
+	/// The file `run` would execute for a program name.
+	///
+	/// @param executable the program: a name with a `/` is taken relative to
+	/// `cwd`, any other is looked up on the `PATH` the child would have
+	/// @param cwd the child's working directory; "" for the current one
+	/// @param environment `NAME=value` entries the child would get, which may
+	/// replace `PATH`
+	/// @param unsetEnvironment names the child would not inherit
+	/// @returns the path; null when no `PATH` directory holds an executable
+	/// file of that name
+	/// @throws the messages `ChildProcess.findExecutable` throws
+	/// @platform windows unsupported Always throws
+	/// "ChildProcess.findExecutable is unavailable on Windows".
+	/// @see ChildProcess.findExecutable
 	class string? findExecutable(string executable, string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) { return ChildProcess.findExecutable(executable, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment); }
 
+	/// Starts a program whose standard input and output are pipes the caller
+	/// writes and reads.
+	///
+	/// @param executable the program: a path, or a name looked up on the
+	/// child's `PATH`
+	/// @param arguments the arguments after the program name
+	/// @param errorLog a file that receives the child's stderr, created or
+	/// emptied with mode `0o600`; "" lets the child write to the caller's
+	/// stderr
+	/// @returns the open session
+	/// @throws the messages the `PipeProcess` constructor throws
+	/// @platform windows unsupported Always throws "PipeProcess is unavailable
+	/// on Windows".
+	/// @platform ios unsupported Does not build: the Unix provider starts
+	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
+	/// marks unavailable, and an iOS app cannot start a child process.
+	/// @see PipeProcess
 	class PipeProcess pipe(string executable, Vector<string> arguments = [], string errorLog = "", string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) { return PipeProcess(executable, arguments, errorLog=errorLog, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment); }
 
+	/// Replaces the running program with another one in the same process.
+	///
+	/// On success it does not return: the new program keeps the process id
+	/// and every descriptor that is not close-on-exec. `command[0]` is looked
+	/// up like a child's executable, relative to the current directory or on
+	/// the `PATH` of the new environment.
+	///
+	/// @param command the program and its arguments
+	/// @param argv0 the name the new program sees as its `argv[0]`; ""
+	/// passes `command[0]`
+	/// @param environment `NAME=value` entries that replace or add to the
+	/// current environment
+	/// @param unsetEnvironment names the new program does not inherit
+	/// @throws "Process.exec requires a non-empty command vector" for a null or
+	/// empty `command`
+	/// @throws "Process.exec executable cannot be empty" when `command[0]` is ""
+	/// @throws "Cannot execute: <program>" when the program cannot be found
+	/// @throws "Cannot execute <program>: <reason>" when `execve` fails
+	/// @throws the messages of `ChildProcess.validateArguments` and
+	/// `ChildProcess.validateEnvironment` for a bad entry
+	/// @platform windows unsupported Always throws "Process.exec is
+	/// unavailable on Windows".
 	class void exec(Vector<string> command, string argv0 = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) {
 		if (command == null || command.length == 0) {
 			throw "Process.exec requires a non-empty command vector";

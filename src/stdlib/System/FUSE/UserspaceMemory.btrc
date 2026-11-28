@@ -1,29 +1,69 @@
-/* A userspace filesystem held in memory.
- *
- * Files, directories and symbolic links that exist only while the program
- * runs. It is the smallest complete filesystem: every operation is answered
- * from a few maps, with nothing underneath. Use it for scratch space, as a
- * fixture in tests, or as the model to read before writing another one. */
+//! A complete userspace file system held in memory: files, directories and
+//! symbolic links that exist only while the program runs.
+//!
+//! Every operation is answered from a few maps, with nothing underneath. Use
+//! it for scratch space, as a fixture in tests, or as the model to read before
+//! writing another file system. Its methods can be called without a mount, so
+//! a test can drive it directly through replies of its own (see
+//! `UserspaceMemory`).
+//!
+//! @platform windows unsupported Does not build: it fails requests with
+//! `UserspaceError.stale`, and the Windows hosted ABI has no `ESTALE`.
 
 import Library.Core.Bytes;
 import Library.System.FUSE.IUserspaceFileSystem;
 import Library.System.FUSE.UserspaceRequest;
 import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
+/// One node of a `UserspaceMemory`: its kind, owner, times and contents, and
+/// for a directory its names.
+///
+/// It is public so the file system's maps can hold it; `UserspaceMemory` gives
+/// no access to its nodes. Times are whole seconds since the Unix epoch.
+///
+/// @example
+///     import Library.System.FUSE.UserspaceMemory;
+///     import Library.System.FUSE.UserspaceRequest;
+///
+///     UserspaceMemoryNode folder = UserspaceMemoryNode(USERSPACE_DIRECTORY, 0o755, 501, 20);
+///     folder.add("notes.txt", 2L);
+///     if (folder.children.get("notes.txt") != 2L || folder.names.length != 1) { return 1; }
+///     folder.drop("notes.txt");
+///     if (folder.children.has("notes.txt") || folder.names.length != 0) { return 1; }
 class UserspaceMemoryNode {
+	/// What the node is.
 	public UserspaceNodeKind kind;
+	/// The permission bits.
 	public int permissions;
+	/// The owner's user id.
 	public int user;
+	/// The owner's group id.
 	public int group;
+	/// How many names the node has. A directory reports 2 links whatever this
+	/// holds.
 	public int links = 1;
+	/// How many lookups of the node the kernel holds. A node with no names and no
+	/// lookups left is discarded.
 	public long lookups = 0L;
+	/// When the contents last changed; also reported as the access time.
 	public long modified;
+	/// When the node last changed.
 	public long changed;
+	/// A file's contents.
 	public Bytes data = Bytes();
+	/// A symbolic link's target.
 	public string target = "";
+	/// A directory's names, in the order they were added, which is the order they
+	/// are listed in.
 	public Vector<string> names = [];
+	/// A directory's names and the nodes they lead to.
 	public Map<string, long> children = {};
 
+	/// Makes a node with no names or contents, modified and changed now.
+	///
+	/// @param permissions the permission bits, such as `0o644`
+	/// @param user the owner's user id
+	/// @param group the owner's group id
 	public UserspaceMemoryNode(UserspaceNodeKind kind, int permissions, int user, int group) {
 		self.kind = kind;
 		self.permissions = permissions;
@@ -33,17 +73,25 @@ class UserspaceMemoryNode {
 		self.changed = self.modified;
 	}
 
+	/// Sets the modification and change times to now.
 	public void touch() {
 		self.modified = (long)time(NULL);
 		self.changed = self.modified;
 	}
 
+	/// Adds a name to this directory and touches it.
+	///
+	/// The name must not be there already: the list of names would hold it twice.
 	public void add(string name, long node) {
 		self.children.put(name, node);
 		self.names.push(name);
 		self.touch();
 	}
 
+	/// Removes a name from this directory and touches it.
+	///
+	/// @throws "Vector remove index out of bounds: -1 (length=<n>)" when the name
+	/// is not there
 	public void drop(string name) {
 		self.children.remove(name);
 		self.names.remove(self.names.indexOf(name));
@@ -51,16 +99,78 @@ class UserspaceMemoryNode {
 	}
 }
 
+/// A file system held in memory, with files, directories, symbolic links and
+/// hard links.
+///
+/// It implements `IUserspaceFileSystem`, `IUserspaceWriter` and
+/// `IUserspaceLinker`. It has no extended attributes and no hole seeking, so
+/// the mount answers those with `ENOSYS`, and `allocate` fails the same way.
+/// Nodes are numbered from 2 upward and never reused, and an open file's or
+/// directory's handle is its node. The root belongs to user 0 with
+/// permissions `0o755`; a node made through the mount belongs to the caller.
+/// A node whose last name is gone stays while the kernel still holds lookups
+/// of it, so open files keep working. Nothing is synchronized: use it from the
+/// thread that serves the mount.
+///
+/// @example Creating, writing and reading a file without a mount
+/// ```btrc
+/// import Library.Core.Bytes;
+/// import Library.Core.Collections.Vector;
+/// import Library.System.FUSE.Userspace;
+/// import Library.System.FUSE.UserspaceMemory;
+/// import Library.System.FUSE.UserspaceRequest;
+///
+/// /* Keeps the node and bytes of the answers, which a mount would send to the kernel. */
+/// class Answers implements IUserspaceChannel {
+/// 	public long node = 0L;
+/// 	public Bytes read = Bytes();
+/// 	public int failures = 0;
+///
+/// 	public void fail(long unique, int native) { self.failures++; }
+/// 	public void done(long unique) {}
+/// 	public void entry(long unique, UserspaceEntry entry) { self.node = entry.node; }
+/// 	public void missing(long unique, long rememberMilliseconds) {}
+/// 	public void attributes(long unique, UserspaceAttributes attributes, long rememberMilliseconds) {}
+/// 	public void opened(long unique, long handle, bool keepCache, int direct) {}
+/// 	public void created(long unique, UserspaceEntry entry, long handle, int direct) { self.node = entry.node; }
+/// 	public void data(long unique, Bytes data) { self.read = data; }
+/// 	public void listing(long unique, Vector<UserspaceListed> names, int capacity, bool withEntries) {}
+/// 	public void written(long unique, long count) {}
+/// 	public void statistics(long unique, UserspaceStatistics statistics) {}
+/// 	public void size(long unique, long size) {}
+/// 	public void offset(long unique, long offset) {}
+/// }
+///
+/// int main() {
+/// 	Answers answers = Answers();
+/// 	UserspaceCaller caller = UserspaceCaller(501, 20, 0);
+/// 	UserspaceMemory files = UserspaceMemory();
+/// 	files.create(UserspaceCreateReply(UserspaceAnswer(1L, caller, answers)), Userspace.root(), "note.txt", 0o644, 0);
+/// 	long note = answers.node;
+/// 	files.write(UserspaceWriteReply(UserspaceAnswer(2L, caller, answers)), note, note, 0L, Bytes.fromString("hello"));
+/// 	files.read(UserspaceDataReply(UserspaceAnswer(3L, caller, answers)), note, note, 0L, 64);
+/// 	if (answers.read.toString() != "hello" || files.nodeCount() != 2) { return 1; }
+/// 	files.create(UserspaceCreateReply(UserspaceAnswer(4L, caller, answers)), Userspace.root(), "note.txt", 0o644, 0);
+/// 	return answers.failures == 1 ? 0 : 1;
+/// }
+/// ```
 class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUserspaceLinker {
 	private Map<long, UserspaceMemoryNode> nodes = {};
 	private long next = 2L;
-
-	/* How long the kernel may remember names and attributes. Everything
-	 * changes through the mount, so the kernel always knows. */
+	/// How long the kernel may remember names and attributes, in milliseconds:
+	/// an hour unless changed.
+	///
+	/// Everything changes through the mount, so the kernel always knows when what
+	/// it remembers is out of date.
 	public long rememberMilliseconds = 3600000L;
 
+	/// Makes an empty file system: only the root directory, owned by user 0 with
+	/// permissions `0o755`.
 	public UserspaceMemory() { self.nodes.put(1L, UserspaceMemoryNode(USERSPACE_DIRECTORY, 0o755, 0, 0)); }
 
+	/// How many nodes the file system holds.
+	///
+	/// @returns at least 1, the root
 	public int nodeCount() { return self.nodes.length; }
 
 	private UserspaceAttributes describe(long node) {
@@ -106,6 +216,11 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 
 	/* ---- IUserspaceFileSystem ---- */
 
+	/// Finds `name` in a directory.
+	///
+	/// Fails with `ENOTDIR` when `parent` is not a directory, and answers missing,
+	/// not to be remembered, when the name is not there. Each entry found adds one
+	/// lookup of its node.
 	public void lookup(UserspaceEntryReply reply, long parent, string name) {
 		UserspaceMemoryNode? held = self.directory(parent);
 		if (held == null) { reply.fail(UserspaceError.notDirectory()); }
@@ -113,17 +228,25 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 		else { reply.found(self.entry(held.children.get(name))); }
 	}
 
+	/// Gives back lookups; a node with no names and no lookups left is discarded.
 	public void forget(long node, long count) {
 		if (!self.nodes.has(node)) { return; }
 		self.nodes.get(node).lookups -= count;
 		self.reap(node);
 	}
 
+	/// Reports a node's attributes, to be remembered for `rememberMilliseconds`.
+	///
+	/// Fails with `ESTALE` for a node it does not hold.
 	public void attributes(UserspaceAttributesReply reply, long node, long handle) {
 		if (!self.nodes.has(node)) { reply.fail(UserspaceError.stale()); }
 		else { reply.attributes(self.describe(node), self.rememberMilliseconds); }
 	}
 
+	/// Opens a file; the handle is its node.
+	///
+	/// `O_TRUNC` in `flags` empties the file. Fails with `ESTALE` for a node it
+	/// does not hold and `EISDIR` for a directory.
 	public void open(UserspaceOpenReply reply, long node, int flags) {
 		if (!self.nodes.has(node)) { reply.fail(UserspaceError.stale()); }
 		else if (self.nodes.get(node).kind == USERSPACE_DIRECTORY) { reply.fail(UserspaceError.isDirectory()); }
@@ -137,6 +260,10 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 		}
 	}
 
+	/// Reads up to `size` bytes from `offset`; from the end on, it answers no
+	/// bytes.
+	///
+	/// Fails with `ESTALE` for a node it does not hold.
 	public void read(UserspaceDataReply reply, long node, long handle, long offset, int size) {
 		if (!self.nodes.has(node)) {
 			reply.fail(UserspaceError.stale());
@@ -149,13 +276,24 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 		reply.data(data.slice((int)start, (int)end));
 	}
 
+	/// Closes an open file; there is nothing to release.
 	public void close(UserspaceDoneReply reply, long node, long handle) { reply.done(); }
 
+	/// Opens a directory; the handle is its node.
+	///
+	/// Fails with `ENOTDIR` for a node that is not a directory.
 	public void openDirectory(UserspaceOpenReply reply, long node) {
 		if (self.directory(node) == null) { reply.fail(UserspaceError.notDirectory()); }
 		else { reply.opened(node); }
 	}
 
+	/// Lists a directory: ".", "..", then its names in the order they were added.
+	///
+	/// A name's offset is its position plus 3. ".." is listed with the
+	/// directory's own node, not its parent's. Removing a name while a listing is
+	/// under way moves the later names up one place, so that listing can miss
+	/// one. When entries are asked for, a name that does not fit gives its lookup
+	/// back. Fails with `ENOTDIR` for a node that is not a directory.
 	public void list(UserspaceListReply reply, long node, long handle, long offset) {
 		UserspaceMemoryNode? held = self.directory(node);
 		if (held == null) {
@@ -178,8 +316,10 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 		reply.done();
 	}
 
+	/// Closes a directory; there is nothing to release.
 	public void closeDirectory(UserspaceDoneReply reply, long node, long handle) { reply.done(); }
 
+	/// Reports the number of nodes; every block count is 0.
 	public void statistics(UserspaceStatisticsReply reply, long node) {
 		UserspaceStatistics statistics = UserspaceStatistics();
 		statistics.nodes = (long)self.nodes.length;
@@ -188,6 +328,11 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 
 	/* ---- IUserspaceWriter ---- */
 
+	/// Makes and opens an empty file that belongs to the caller; the handle is
+	/// its node.
+	///
+	/// `flags` is not used. Fails with `ENOTDIR` when `parent` is not a directory
+	/// and `EEXIST` when the name is taken.
 	public void create(UserspaceCreateReply reply, long parent, string name, int permissions, int flags) {
 		UserspaceMemoryNode? held = self.directory(parent);
 		if (held == null) { reply.fail(UserspaceError.notDirectory()); }
@@ -198,6 +343,9 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 		}
 	}
 
+	/// Writes `data` at `offset`, filling any gap before it with zero bytes.
+	///
+	/// Fails with `ESTALE` for a node it does not hold.
 	public void write(UserspaceWriteReply reply, long node, long handle, long offset, Bytes data) {
 		if (!self.nodes.has(node)) {
 			reply.fail(UserspaceError.stale());
@@ -214,6 +362,13 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 		reply.written((long)data.length);
 	}
 
+	/// Changes the permissions, owner, size and modification time that `changes`
+	/// names, then answers with the new attributes.
+	///
+	/// The access time is not stored apart from the modification time, so access
+	/// time changes are ignored, and times keep whole seconds. A size change also
+	/// sets the modification time to now, and every change sets the change time
+	/// to now. Fails with `ESTALE` for a node it does not hold.
 	public void change(UserspaceAttributesReply reply, long node, long handle, UserspaceChanges changes) {
 		if (!self.nodes.has(node)) {
 			reply.fail(UserspaceError.stale());
@@ -235,6 +390,10 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 		reply.attributes(self.describe(node), self.rememberMilliseconds);
 	}
 
+	/// Makes an empty directory that belongs to the caller.
+	///
+	/// Fails with `ENOTDIR` when `parent` is not a directory and `EEXIST` when the
+	/// name is taken.
 	public void makeDirectory(UserspaceEntryReply reply, long parent, string name, int permissions) {
 		UserspaceMemoryNode? held = self.directory(parent);
 		if (held == null) { reply.fail(UserspaceError.notDirectory()); }
@@ -249,6 +408,10 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 		self.reap(node);
 	}
 
+	/// Removes a name that is not a directory.
+	///
+	/// Fails with `ENOTDIR` when `parent` is not a directory, `ENOENT` when the
+	/// name is not there and `EISDIR` when it names a directory.
 	public void remove(UserspaceDoneReply reply, long parent, string name) {
 		UserspaceMemoryNode? held = self.directory(parent);
 		if (held == null) { reply.fail(UserspaceError.notDirectory()); }
@@ -260,6 +423,11 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 		}
 	}
 
+	/// Removes an empty directory.
+	///
+	/// Fails with `ENOTDIR` when `parent` or the name is not a directory,
+	/// `ENOENT` when the name is not there and `ENOTEMPTY` when the directory has
+	/// names in it.
 	public void removeDirectory(UserspaceDoneReply reply, long parent, string name) {
 		UserspaceMemoryNode? held = self.directory(parent);
 		if (held == null) { reply.fail(UserspaceError.notDirectory()); }
@@ -275,6 +443,13 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 		}
 	}
 
+	/// Moves a name, or swaps two.
+	///
+	/// An existing `newName` is replaced, unless `exclusive` (`EEXIST`) or it is
+	/// a directory with names in it (`ENOTEMPTY`). With `exchange`, both names
+	/// must exist (`ENOENT`). Renaming a name onto its own node does nothing.
+	/// Fails with `ENOTDIR` when either parent is not a directory and `ENOENT`
+	/// when `name` is not there.
 	public void rename(UserspaceDoneReply reply, long parent, string name, long newParent, string newName, bool exclusive, bool exchange) {
 		UserspaceMemoryNode? from = self.directory(parent);
 		UserspaceMemoryNode? to = self.directory(newParent);
@@ -323,19 +498,30 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 		reply.done();
 	}
 
+	/// Answers at once: there is nothing to write back.
 	public void flush(UserspaceDoneReply reply, long node, long handle) { reply.done(); }
 
+	/// Answers at once: the contents are only in memory.
 	public void synchronize(UserspaceDoneReply reply, long node, long handle, bool dataOnly) { reply.done(); }
 
+	/// Fails with `ENOSYS`: space is not reserved in advance.
 	public void allocate(UserspaceDoneReply reply, long node, long handle, int mode, long offset, long length) { reply.fail(UserspaceError.unsupported()); }
 
 	/* ---- IUserspaceLinker ---- */
 
+	/// Reads a symbolic link's target.
+	///
+	/// Fails with `EINVAL` for a node that is not a symbolic link.
 	public void readLink(UserspaceDataReply reply, long node) {
 		if (!self.nodes.has(node) || self.nodes.get(node).kind != USERSPACE_SYMLINK) { reply.fail(UserspaceError.invalid()); }
 		else { reply.data(Bytes.fromString(self.nodes.get(node).target)); }
 	}
 
+	/// Makes a symbolic link that belongs to the caller, with permissions
+	/// `0o777`.
+	///
+	/// Fails with `ENOTDIR` when `parent` is not a directory and `EEXIST` when the
+	/// name is taken.
 	public void symbolicLink(UserspaceEntryReply reply, long parent, string name, string target) {
 		UserspaceMemoryNode? held = self.directory(parent);
 		if (held == null) { reply.fail(UserspaceError.notDirectory()); }
@@ -347,6 +533,11 @@ class UserspaceMemory implements IUserspaceFileSystem, IUserspaceWriter, IUsersp
 		}
 	}
 
+	/// Gives an existing file or symbolic link another name.
+	///
+	/// Fails with `EPERM` for a directory, `EEXIST` when the name is taken, and
+	/// `ENOTDIR` when `newParent` is not a directory or when the file system does
+	/// not hold `node`.
 	public void link(UserspaceEntryReply reply, long node, long newParent, string newName) {
 		UserspaceMemoryNode? held = self.directory(newParent);
 		if (held == null || !self.nodes.has(node)) { reply.fail(UserspaceError.notDirectory()); }

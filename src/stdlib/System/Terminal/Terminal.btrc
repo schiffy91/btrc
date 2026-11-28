@@ -1,77 +1,173 @@
-/* btrc standard library — terminal and console input
- *
- * Line input, prompts and hidden password prompts on standard input, the
- * visible size of the terminal on standard output, ANSI colour output and raw
- * key input. `[[package.providers]]` selects the host's implementation of
- * the TerminalProvider seam: termios, ioctl and the C library on Unix
- * (Unix/TerminalProvider.btrc), and the Win32 console API on Windows
- * (Windows/TerminalProvider.btrc), where console input arrives as UTF-16 and
- * is returned as UTF-8. Redirected input reads the same bounded way on both. */
+//! Line input, prompts and hidden password prompts on standard input, the
+//! visible size of the terminal on standard output, ANSI colour output and
+//! raw key input.
+//!
+//! `[[package.providers]]` selects the host's implementation: termios, ioctl
+//! and the C library on the Unix platforms, and the Win32 console API on
+//! Windows, where console input arrives as UTF-16 and is returned as UTF-8.
+//! Input redirected from a file or a pipe is read the same bounded way on
+//! both. Every read blocks until its line or key arrives or input ends.
+//!
+//! @example
+//!     import Library.System.Terminal.Terminal;
+//!
+//!     TerminalSize? size = Terminal.size();
+//!     int columns = size == null ? 80 : size.columns;
+//!     if (columns <= 0) { return 1; }
+//!     string title = "build finished";
+//!     if (Terminal.enableColors()) { print(f"\x1b[32m{title}\x1b[0m"); } else { print(title); }
 
 import Library.System.Terminal.Console;
 import Library.System.Terminal.TerminalPasswordInput;
 
-/* The visible size of a terminal, in character cells. */
+/// The visible size of a terminal, in character cells.
+///
+/// @example
+///     import Library.System.Terminal.Terminal;
+///
+///     TerminalSize size = TerminalSize(80, 24);
+///     if (size.columns * size.rows != 1920) { return 1; }
 class TerminalSize {
+	/// The width in columns.
 	public int columns;
+	/// The height in rows.
 	public int rows;
 
+	/// Holds a width and a height.
 	public TerminalSize(int columns, int rows) {
 		self.columns = columns;
 		self.rows = rows;
 	}
 }
 
-/* Raw key input from the terminal on standard input: each key arrives as it
- * is pressed, unechoed and without line editing, and the interrupt keys are
- * ordinary input (Ctrl-C is the byte 3). Text arrives as UTF-8 and the
- * arrow, function and editing keys as VT escape sequences ("\x1b[A" for the
- * up arrow) on every platform. The terminal's previous mode comes back on
- * restore() or when the object is released. */
+/// Raw key input from the terminal on standard input, until it is restored.
+///
+/// Each key arrives as it is pressed, unechoed and without line editing, and
+/// the interrupt keys are ordinary input (Ctrl-C is the byte 3). Text arrives
+/// as UTF-8 and the arrow, function and editing keys as VT escape sequences
+/// ("\x1b[A" for the up arrow) on every platform. Output processing stays on,
+/// so "\n" still starts a new line. The terminal's previous mode comes back
+/// on `restore` or when the object is released, including on an exception
+/// path.
+///
+/// @example Reading keys until q
+/// ```btrc no-run
+/// import Library.System.Terminal.Terminal;
+///
+/// TerminalRawMode? opened = Terminal.enterRawMode();
+/// if (opened == null) { return 0; }
+/// TerminalRawMode raw = opened;
+/// int key = raw.readByte();
+/// while (key != -1 && key != 'q') {
+/// 	print(f"key {key}");
+/// 	key = raw.readByte();
+/// }
+/// if (!raw.restore()) { return 1; }
+/// ```
 class TerminalRawMode {
 	private TerminalModeState _saved;
 	private bool _active;
 
+	/// Takes over a mode the provider has already switched; programs call
+	/// `Terminal.enterRawMode` instead.
+	///
+	/// @param saved the terminal state to put back on `restore`
 	public TerminalRawMode(TerminalModeState saved) {
 		self._saved = saved;
 		self._active = true;
 	}
 
-	/* The next byte of input, or -1 at the end of input, on a read error or
-	 * after restore(). */
+	/// Reads the next byte of input, blocking until a key is pressed.
+	///
+	/// A key that is several bytes (UTF-8 text or an escape sequence) comes
+	/// back one byte per call. It reads the terminal directly, so bytes the C
+	/// library already buffered for `stdin` (after a `Terminal.readLine`, say)
+	/// are not seen.
+	///
+	/// @returns the byte, 0 to 255; -1 at the end of input, on a read error
+	/// or after `restore`
 	public int readByte() {
 		if (!self._active) { return -1; }
 		return TerminalProvider.readRawByte(self._saved);
 	}
 
-	/* Return the terminal to the mode it had before; true when it is back. */
+	/// Returns the terminal to the mode it had before raw input began.
+	///
+	/// @returns true when the old mode is back, and on every call after the
+	/// first; false when the terminal refused it
 	public bool restore() {
 		if (!self._active) { return true; }
 		self._active = false;
 		return TerminalProvider.restoreMode(self._saved);
 	}
 
+	/// Whether raw input is still on.
+	///
+	/// @returns false after `restore`
 	public bool isActive() { return self._active; }
 
 	public void __del__() { self.restore(); }
 }
 
+/// Reads lines, prompts and keys from standard input and describes the
+/// terminal on standard output.
+///
+/// Every member is static.
+///
+/// @example Asking for a name and a password
+/// ```btrc no-run
+/// import Library.System.Terminal.Terminal;
+///
+/// string name = Terminal.prompt("Name: ");
+/// string password = Terminal.promptPassword("Password: ");
+/// if (name.isEmpty() || password.isEmpty()) { return 1; }
+/// ```
+///
+/// @see Console
+/// @see TerminalPasswordInput
 class Terminal {
-	/* One line from stdin without its newline. At most `maxBytes` bytes are
-	 * kept; the rest of a longer line is consumed and dropped, so memory stays
-	 * bounded and the next read starts on the following line. */
+	/// Reads one line from standard input, without its newline.
+	///
+	/// Blocks until a newline or the end of input. At most `maxBytes` bytes
+	/// are kept; the rest of a longer line is consumed and dropped, so memory
+	/// stays bounded and the next read starts on the following line. Bytes
+	/// that are not UTF-8 are replaced. On Unix a carriage return before the
+	/// newline is kept; at a Windows console the CRLF that Enter sends is the
+	/// terminator.
+	///
+	/// @param maxBytes the most bytes of the line to keep; 0 or less keeps
+	/// none
+	/// @returns the line; "" for an empty line and at the end of input
 	class string readLine(int maxBytes = 1048576) { return TerminalProvider.readLine(maxBytes > 0 ? maxBytes : 0); }
 
+	/// Writes a label to standard error and reads one line from standard
+	/// input.
+	///
+	/// @param label the text to show, such as "Name: "; null shows nothing
+	/// @returns the line as `readLine` returns it, up to 1 MiB
 	class string prompt(string label) {
 		Console.writeError(label == null ? "" : label);
 		Console.flushError();
 		return Terminal.readLine();
 	}
 
+	/// Reads a password without echoing it.
+	///
+	/// @param label the text to show on standard error
+	/// @returns the password, or "" when the prompt was interrupted or the
+	/// line was longer than `TerminalPasswordInput.maxPasswordBytes`
+	/// @throws "TerminalPasswordInput: the console's echo could not be
+	/// restored" on Windows, when the console's input mode cannot be put back
+	/// @see TerminalPasswordInput.prompt
 	class string promptPassword(string label) { return TerminalPasswordInput.prompt(label); }
 
-	/* The visible size of the terminal on standard output, or null when
-	 * standard output is not a terminal. */
+	/// The visible size of the terminal on standard output.
+	///
+	/// On Windows this is the console window's size, not its scroll-back
+	/// buffer's.
+	///
+	/// @returns the size, or null when standard output is not a terminal or
+	/// reports a zero size
 	class TerminalSize? size() {
 		int columns = 0;
 		int rows = 0;
@@ -79,14 +175,23 @@ class Terminal {
 		return TerminalSize(columns, rows);
 	}
 
-	/* Let ANSI/VT escape sequences (colours, cursor movement) through to the
-	 * terminals on standard output and standard error, turning on the
-	 * Windows console's VT processing where it is off. True when standard
-	 * output is a terminal that interprets them. */
+	/// Lets ANSI/VT escape sequences (colours, cursor movement) through to
+	/// the terminals on standard output and standard error.
+	///
+	/// A Unix terminal interprets them itself, so there this changes nothing
+	/// and only answers. On Windows it turns on the console's virtual
+	/// terminal processing for standard output and standard error.
+	///
+	/// @returns true when standard output is a terminal that interprets the
+	/// sequences; on Unix, false when `TERM` is unset or "dumb"
 	class bool enableColors() { return TerminalProvider.enableColors(); }
 
-	/* Switch the terminal on standard input to raw key input, or null when
-	 * standard input is not a terminal or its mode cannot be changed. */
+	/// Switches the terminal on standard input to raw key input.
+	///
+	/// Input already typed is kept.
+	///
+	/// @returns the raw mode, which restores the terminal when released; null
+	/// when standard input is not a terminal or its mode cannot be changed
 	class TerminalRawMode? enterRawMode() {
 		TerminalModeState? saved = TerminalProvider.enterRawMode();
 		if (saved == null) { return null; }

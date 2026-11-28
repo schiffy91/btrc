@@ -1,20 +1,68 @@
-/* Native recursive directory change watcher (FSEvents on macOS, inotify on Linux, snapshot fallback elsewhere). */
+//! Notifications of changes anywhere under a directory, for rebuilding,
+//! reloading or invalidating a cache.
+//!
+//! `FileWatcher.open` watches a directory and everything below it, and `poll`
+//! returns the changes seen since the last call. Treat events as hints: a burst
+//! may be coalesced or reported more than once, the kinds differ between
+//! systems, and `FILE_WATCH_RESCAN` means events were lost. Use an event to
+//! decide what to look at again, then look with `FileSystem` or a
+//! `FileTreeSnapshot`.
+//!
+//! On macOS the provider uses FSEvents. A background dispatch queue collects the
+//! events and `poll` takes them, so they arrive in batches at most every
+//! `latencyMs`. Paths are absolute and canonical, links such as `/var`
+//! resolved. A record that carries several changes becomes one event of the
+//! strongest kind, in the order rescan, removed, renamed, created, modified, and
+//! more than 65536 unread events collapse into one rescan event.
+//!
+//! On Linux the provider uses inotify, with one watch per directory; a new
+//! subdirectory is watched once its creation is read. All work happens inside
+//! `poll`. Paths are the root as given joined with the names below it. A write
+//! gives a modified event for each `write` call and one more when the file is
+//! closed, and a rename gives a renamed event for the old name and another for
+//! the new one.
+//!
+//! @platform android partial No provider watches here: the placeholder's
+//! `supported()` is false, `open` succeeds without watching anything, and `poll`
+//! never returns an event. Compare `FileTreeSnapshot` revisions on a timer
+//! instead.
+//! @platform ios partial No provider watches here: the placeholder's
+//! `supported()` is false, `open` succeeds without watching anything, and `poll`
+//! never returns an event. Compare `FileTreeSnapshot` revisions on a timer
+//! instead.
+//! @platform windows partial No provider watches here: the placeholder's
+//! `supported()` is false, `open` succeeds without watching anything, and `poll`
+//! never returns an event. Compare `FileTreeSnapshot` revisions on a timer
+//! instead.
 
 import Library.Core.Collections.Vector;
 
+/// What a `FileWatchEvent` reports.
 enum FileWatchEventKind {
+	/// An entry was created.
 	FILE_WATCH_CREATED = 0,
+	/// An entry's contents or metadata changed.
 	FILE_WATCH_MODIFIED = 1,
+	/// An entry was removed, or the watched directory itself was deleted.
 	FILE_WATCH_REMOVED = 2,
+	/// An entry was renamed; its old and new names each get an event.
 	FILE_WATCH_RENAMED = 3,
+	/// Events were lost: rescan the tree, starting at the event's path.
 	FILE_WATCH_RESCAN = 4
 };
 
+/// One change a `FileWatcher` saw.
 class FileWatchEvent {
+	/// What happened.
 	public FileWatchEventKind kind;
+	/// The entry that changed: absolute and canonical on macOS, the root as given
+	/// joined with the names below it on Linux. A path longer than 4095 bytes is cut
+	/// there.
 	public string path;
+	/// Whether the system reported the entry as a directory.
 	public bool isDirectory;
 
+	/// Records an event; the providers make them.
 	public FileWatchEvent(FileWatchEventKind kind, string path, bool isDirectory) {
 		self.kind = kind;
 		self.path = path;
@@ -22,35 +70,104 @@ class FileWatchEvent {
 	}
 }
 
+/// The provider side of a `FileWatcher`: one open watch.
 interface IFileWatchSession {
+	/// Returns the events gathered since the last call, waiting up to `timeoutMs`
+	/// for a first one.
+	///
+	/// @returns the events; empty when none arrived in time or the session is
+	/// closed
 	Vector<FileWatchEvent> poll(int timeoutMs);
+	/// Whether the session is watching.
+	///
+	/// @returns false after `close`
 	bool isOpen();
+	/// Stops watching and drops the events not yet returned.
 	void close();
 }
 
+/// A recursive watch on a directory tree, read by polling.
+///
+/// Poll it from one thread. `close` stops watching and drops the events not yet
+/// polled, and runs when the object is released.
+///
+/// ```
+/// import Library.System.FileSystem;
+/// import Library.System.FileSystem.FileWatcher;
+///
+/// if (!FileWatcher.supported()) { return 0; }
+/// string directory = FileSystem.tempDir("watch-");
+/// if (directory.isEmpty()) { return 1; }
+/// FileWatcher watcher = FileWatcher.open(directory, 50);
+/// bool seen = false;
+/// if (FileSystem.writeText(PathTools.join(directory, "new.txt"), "x")) {
+/// 	for (int attempt = 0; attempt < 50 && !seen; attempt++) {
+/// 		for event in watcher.poll(100) {
+/// 			if (event.path.endsWith("new.txt")) { seen = true; }
+/// 		}
+/// 	}
+/// }
+/// watcher.close();
+/// FileSystem.removeRecursive(directory);
+/// if (!seen) { return 1; }
+/// ```
+/// @see FileTreeSnapshot
 class FileWatcher {
 	private IFileWatchSession? _session;
 
 	private FileWatcher(IFileWatchSession session) { self._session = session; }
 
+	/// Whether this target has a working watcher.
+	///
+	/// @returns true on macOS and Linux; false where the placeholder provider is
+	/// used and nothing is ever reported
 	class bool supported() { return FileWatcherProvider.supported(); }
 
+	/// Starts watching a directory and everything below it.
+	///
+	/// @param rootPath an existing directory
+	/// @param latencyMs how long FSEvents may gather events before handing them
+	/// over; a value below 10 becomes 10
+	/// @returns the watcher
+	/// @throws "FileWatcher.open requires a non-empty rootPath" for a null or empty
+	/// path
+	/// @throws "MacOS FileWatcher failed to start FSEvents stream" on macOS when
+	/// `rootPath` is not a directory or the stream cannot start
+	/// @throws "Linux FileWatcher failed to initialize inotify" on Linux when
+	/// `rootPath` is not a directory or inotify cannot start
+	/// @platform linux partial `latencyMs` is ignored: inotify reports each change
+	/// as `poll` reads it, uncoalesced, so one file can give several
+	/// `FILE_WATCH_MODIFIED` events; coalesce by path when that matters. A
+	/// subdirectory beyond the inotify watch limit is not watched, and nothing says
+	/// so.
 	class FileWatcher open(string rootPath, int latencyMs = 100) {
 		if (rootPath == null || rootPath.length == 0) { throw "FileWatcher.open requires a non-empty rootPath"; }
 		if (latencyMs < 10) { latencyMs = 10; }
 		return FileWatcher(FileWatcherProvider.open(rootPath, latencyMs));
 	}
 
+	/// The events since the last poll, waiting up to `timeoutMs` when there are
+	/// none.
+	///
+	/// @param timeoutMs how long to wait for a first event; 0 or less returns at
+	/// once
+	/// @returns the events in the order they were seen; empty when none arrived in
+	/// time or the watcher is closed
 	public Vector<FileWatchEvent> poll(int timeoutMs = 0) {
 		if (self._session == null) { return []; }
 		return self._session.poll(timeoutMs);
 	}
 
+	/// Whether the watcher is watching.
+	///
+	/// @returns false after `close`
 	public bool isOpen() {
 		if (self._session == null) { return false; }
 		return self._session.isOpen();
 	}
 
+	/// Stops watching and drops the events not yet polled; calling it again does
+	/// nothing.
 	public void close() {
 		if (self._session != null) {
 			self._session.close();

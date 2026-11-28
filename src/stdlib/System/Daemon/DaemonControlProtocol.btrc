@@ -1,11 +1,54 @@
-/* Random capability and liveness-handshake protocol for daemon control.
- * Exported beneath DaemonController (Library.System.Daemon); see DaemonControl.btrc. */
+//! Capability tokens and the file handshakes a controller uses to find, probe
+//! and wait for a daemon supervisor.
+//!
+//! A token is 16 random bytes from the system (`/dev/urandom` on Unix,
+//! `BCryptGenRandom` on Windows) written as 32 lowercase hex digits. A probe
+//! is a file named with a fresh challenge and holding the supervisor's token;
+//! the supervisor answers by writing the token to the probe's `.ack` file.
+//! The waits poll every 20 milliseconds and block the calling thread.
+//! Applications use `DaemonController`; this module is exported beneath it.
+//!
+//! @example
+//!     import Library.System.Daemon.DaemonControl;
+//!     import Library.System.Daemon.DaemonControlFiles;
+//!     import Library.System.Daemon.DaemonControlProtocol;
+//!     import Library.System.FileSystem;
+//!
+//!     string state = FileSystem.tempDir("daemon-protocol-");
+//!     if (state.isEmpty()) { return 1; }
+//!     string control = PathTools.join(state, "worker.control");
+//!     string token = DaemonControlProtocol.randomToken();
+//!     bool ok = DaemonControlRecord.validToken(token) && !DaemonControlProtocol.record(control).valid;
+//!     ok = ok && DaemonControlFiles.create(control, f"btrc-daemon-v1\n{token}\n4242\n");
+//!     DaemonControlRecord record = DaemonControlProtocol.record(control);
+//!     ok = ok && record.valid && record.token == token && DaemonControlProtocol.waitForRecord(control, 100);
+//!     ok = ok && !DaemonControlProtocol.probe(control, record, 0);
+//!     ok = ok && DaemonControlFiles.remove(control) && DaemonControlProtocol.waitForRemoval(control, record, 100);
+//!     FileSystem.removeRecursive(state);
+//!     if (!ok) { return 1; }
 
 import Library.Core.Time.Timer;
 import Library.System.Daemon.DaemonControl;
 import Library.System.Daemon.DaemonControlFiles;
 
+/// The token and handshake steps of the daemon control protocol.
+///
+/// Every member is static.
+///
+/// @example
+///     import Library.System.Daemon.DaemonControlProtocol;
+///
+///     string first = DaemonControlProtocol.randomToken();
+///     string second = DaemonControlProtocol.randomToken();
+///     if (first.length != 32 || first == second) { return 1; }
+///     if (!DaemonControlProtocol.pauseBeforeRetry(-1LL)) { return 1; }
 class DaemonControlProtocol {
+	/// Sleeps 20 milliseconds before the next attempt of a polling loop,
+	/// unless the deadline has passed.
+	///
+	/// @param deadline a `MonotonicClock` deadline; negative for none
+	/// @returns false at once when the deadline has passed; otherwise, after
+	/// the sleep, whether time is left
 	class bool pauseBeforeRetry(long long deadline) {
 		if (deadline >= 0LL && !MonotonicClock.before(deadline)) {
 			return false;
@@ -14,6 +57,10 @@ class DaemonControlProtocol {
 		return deadline < 0LL || MonotonicClock.before(deadline);
 	}
 
+	/// A fresh capability token.
+	///
+	/// @returns 32 lowercase hex digits; "" when the system's random source
+	/// fails
 	class string randomToken() {
 		unsigned char bytes[16];
 		if (!DaemonRandomProvider.fill(bytes)) { return ""; }
@@ -27,8 +74,29 @@ class DaemonControlProtocol {
 		return __btrc_string_adopt(token);
 	}
 
+	/// Reads and parses a control record.
+	///
+	/// @returns the record; an invalid one when the file is missing, unsafe
+	/// or malformed
+	/// @platform windows unsupported Reads and writes control files through
+	/// `DaemonControlFiles`, which is Unix only; the Windows controller probes
+	/// through its own native store.
 	class DaemonControlRecord record(string controlFile) { return DaemonControlRecord.parse(DaemonControlFiles.read(controlFile)); }
 
+	/// Asks the supervisor of a record whether it is alive, and waits for its
+	/// answer.
+	///
+	/// It writes a probe with a fresh challenge, polls for the matching
+	/// acknowledgement, and removes both files before it returns.
+	///
+	/// @param timeoutMilliseconds how long to wait for the answer; 0 checks
+	/// once
+	/// @returns whether the supervisor echoed the record's token in time;
+	/// false for an invalid record, a negative timeout, or a probe that cannot
+	/// be written
+	/// @platform windows unsupported Reads and writes control files through
+	/// `DaemonControlFiles`, which is Unix only; the Windows controller probes
+	/// through its own native store.
 	class bool probe(string controlFile, DaemonControlRecord record, int timeoutMilliseconds) {
 		if (!record.valid || timeoutMilliseconds < 0) { return false; }
 		string challenge = DaemonControlProtocol.randomToken();
@@ -57,6 +125,14 @@ class DaemonControlProtocol {
 		return acknowledged;
 	}
 
+	/// Waits for a valid control record to appear.
+	///
+	/// @param timeoutMilliseconds how long to wait; 0 checks once
+	/// @returns whether a valid record was read in time; false for a negative
+	/// timeout
+	/// @platform windows unsupported Reads and writes control files through
+	/// `DaemonControlFiles`, which is Unix only; the Windows controller probes
+	/// through its own native store.
 	class bool waitForRecord(string controlFile, int timeoutMilliseconds) {
 		if (timeoutMilliseconds < 0) { return false; }
 		long long deadline = MonotonicClock.deadlineAfter((long long)timeoutMilliseconds);
@@ -71,6 +147,20 @@ class DaemonControlProtocol {
 		return false;
 	}
 
+	/// Waits for a supervisor to remove its control record.
+	///
+	/// A record that cannot be read counts as removed only when nothing is
+	/// left at the path, since the supervisor may delete it between the read
+	/// and the check.
+	///
+	/// @param original the record the supervisor wrote
+	/// @param timeoutMilliseconds how long to wait; 0 checks once
+	/// @returns true once the record is gone; false when a different record
+	/// replaced it, something unreadable is left in its place, the time ran
+	/// out, or the timeout is negative
+	/// @platform windows unsupported Reads and writes control files through
+	/// `DaemonControlFiles`, which is Unix only; the Windows controller probes
+	/// through its own native store.
 	class bool waitForRemoval(string controlFile, DaemonControlRecord original, int timeoutMilliseconds) {
 		if (timeoutMilliseconds < 0) { return false; }
 		long long deadline = MonotonicClock.deadlineAfter((long long)timeoutMilliseconds);
