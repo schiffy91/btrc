@@ -1,0 +1,32 @@
+import Library.Core.Compression.ZlibReader;
+import Library.Testing;
+
+void expectFailure(Bytes input, int start, int end, int count, string message) {
+	try {
+		ZlibReader.inflate(input, start, end, count);
+	} catch (string error) {
+		Expect.contains(error, message);
+		return;
+	}
+	Expect.fail("inflate accepted invalid input");
+}
+
+int main() {
+	var tile = Bytes.fromHex("ff78da4b4c4a4e042300113d03730000");
+	if (tile == null) { throw "invalid fixture"; }
+	Expect.strEq(ZlibReader.inflate(tile, 1, tile.length, 9).toString(), "abcabcabc");
+	Expect.strEq(ZlibReader.inflate(tile, 1, tile.length - 2, 9).toString(), "abcabcabc");
+	expectFailure(tile, 1, tile.length, 8, "Excess DEFLATE output");
+	expectFailure(tile, 1, tile.length, 10, "too short");
+	expectFailure(tile, -1, tile.length, 9, "Invalid zlib");
+	expectFailure(tile, 1, tile.length + 1, 9, "Invalid zlib");
+	expectFailure(tile, 1, 1, 0, "Invalid zlib");
+	expectFailure(tile, 1, tile.length, -1, "Invalid zlib");
+	tile.set(tile.length - 3, 0);
+	expectFailure(tile, 1, tile.length, 9, "Adler-32");
+	var empty = Bytes.fromHex("789c030000000001");
+	if (empty == null) { throw "invalid fixture"; }
+	Expect.intEq(ZlibReader.inflate(empty, 0, empty.length, 0).length, 0);
+	print("PASS ZlibInflate");
+	return 0;
+}

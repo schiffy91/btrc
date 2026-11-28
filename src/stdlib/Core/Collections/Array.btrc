@@ -30,6 +30,7 @@ import Library.Core.Collections.Iterable;
 class Array<T> implements Iterable {
 	private T* data;
 	private int len;
+	private bool decodingWords = false;
 
 	/// Creates an array of `size` zeroed slots.
 	///
@@ -203,6 +204,33 @@ class Array<T> implements Iterable {
 		}
 	}
 
+	/// Fills a range from packed 16- or 32-bit words. Each word is passed to convert.
+	/// The byte span must remain valid throughout the call. Offset is in output elements.
+	public void copyPackedWords(int offset, Span<const unsigned char> bytes, int width, bool bigEndian, CFunction<T, uint> convert) {
+		if (!bytes.isValid() || (width != 2 && width != 4) || bytes.length % (size_t)width != (size_t)0 || offset < 0 || offset > self.len || bytes.length / (size_t)width > (size_t)(self.len - offset) || convert == null) { throw "Invalid packed word range"; }
+		if (self.decodingWords) { throw "Recursive packed word conversion"; }
+		self.decodingWords = true;
+		try {
+			int shift = bigEndian ? (width - 1) * 8 : 0;
+			int step = bigEndian ? -8 : 8;
+			int start = shift;
+			int last = bigEndian ? 0 : (width - 1) * 8;
+			uint word = 0u;
+			int index = offset;
+			for octet in bytes {
+				word |= (uint)octet << shift;
+				if (shift == last) {
+					T value = convert(word);
+					keep value;
+					release self.data[index];
+					self.data[index++] = value;
+					shift = start;
+					word = 0u;
+				} else { shift += step; }
+			}
+		} finally { self.decodingWords = false; }
+	}
+
 	/// Whether the array has no slots.
 	///
 	/// @returns true when `length` is 0, as after `free`
@@ -214,6 +242,7 @@ class Array<T> implements Iterable {
 	/// The destructor calls this method, so an explicit call is only needed
 	/// to release memory early.
 	public void free() {
+		if (self.decodingWords) { throw "Cannot free an array during packed word conversion"; }
 		for (int i = 0; i < self.len; i++) {
 			release self.data[i];
 		}

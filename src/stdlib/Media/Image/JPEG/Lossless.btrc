@@ -81,7 +81,7 @@ class JPEGLosslessWriter {
 	}
 
 	class Bytes encode16(int width, int height, int components, int precision, Array<unsigned short> samples) {
-		if (width <= 0 || height <= 0 || components < 1 || components > 4 || precision < 2 || precision > 16) {
+		if (width <= 0 || height <= 0 || width > 65535 || height > 65535 || components < 1 || components > 4 || precision < 2 || precision > 16) {
 			throw "Invalid lossless JPEG encode parameters";
 		}
 		if ((long long)width * (long long)height * (long long)components > (long long)samples.length) {

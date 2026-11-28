@@ -54,6 +54,17 @@ class ZlibReader {
 		self.stream.reset(1 << ((method >> 4) + 8));
 	}
 
+	/// Inflates one zlib stream from input[start, end) and verifies its Adler-32.
+	/// The stream must produce exactly outputSize bytes. Padding after its trailer is allowed.
+	class Bytes inflate(Bytes input, int start, int end, int outputSize) {
+		if (input == null || start < 0 || start >= end || end > input.length || outputSize < 0) { throw "Invalid zlib input range or output size"; }
+		Vector<int> ranges = [start, end];
+		var reader = ZlibReader(input, ranges);
+		var output = reader.readBytes(outputSize);
+		reader.finishStream(true, false);
+		return output;
+	}
+
 	private void updateAdlerByte(int value) {
 		self.low = (self.low + (unsigned int)value) % 65521u;
 		self.high = (self.high + self.low) % 65521u;
@@ -133,11 +144,13 @@ class ZlibReader {
 	/// not match the output
 	/// @throws "Trailing zlib input" when `exact` is true and input follows
 	/// the trailer
-	public void finish(bool exact = true) {
-		if (!self.stream.finish(exact)) { return; }
+	public void finish(bool exact = true) { self.finishStream(exact, exact); }
+
+	private void finishStream(bool requireCompleteOutput, bool rejectTrailingInput) {
+		if (!self.stream.finish(requireCompleteOutput)) { return; }
 		unsigned int check = 0u;
 		for (int i = 0; i < 4; i++) { check = (check << 8) | (unsigned int)self.stream.byte(); }
 		if (check != ((self.high << 16) | self.low)) { throw "zlib stream fails its Adler-32 check"; }
-		if (exact && self.stream.more()) { throw "Trailing zlib input"; }
+		if (rejectTrailingInput && self.stream.more()) { throw "Trailing zlib input"; }
 	}
 }

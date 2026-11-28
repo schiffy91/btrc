@@ -1,0 +1,4 @@
+half patterns: 65536, NaN patterns: 2046
+half midpoints: 31744
+24-bit NaN and subnormal patterns: 262140
+PASS: test_stdlib_float_bits

@@ -1,0 +1,146 @@
+#define COBJMACROS
+#include <windows.h>
+#include <shobjidl.h>
+#include <stdint.h>
+#include <stdio.h>
+#include "../Trash.h"
+
+typedef struct {
+    IFileOperationProgressSink api;
+    LONG references;
+    HRESULT status;
+    BtrcTrashResult result;
+} TrashSink;
+
+static HRESULT STDMETHODCALLTYPE query(IFileOperationProgressSink *s, REFIID id, void **out) {
+    if (!out) return E_POINTER;
+    *out = NULL;
+    if (!IsEqualIID(id, &IID_IUnknown) && !IsEqualIID(id, &IID_IFileOperationProgressSink)) return E_NOINTERFACE;
+    *out = s;
+    IFileOperationProgressSink_AddRef(s);
+    return S_OK;
+}
+
+static ULONG STDMETHODCALLTYPE addRef(IFileOperationProgressSink *s) {
+    return (ULONG)InterlockedIncrement(&((TrashSink *)s)->references);
+}
+
+static ULONG STDMETHODCALLTYPE release(IFileOperationProgressSink *s) {
+    return (ULONG)InterlockedDecrement(&((TrashSink *)s)->references);
+}
+
+static HRESULT STDMETHODCALLTYPE idle(IFileOperationProgressSink *s) { (void)s; return S_OK; }
+static HRESULT STDMETHODCALLTYPE finish(IFileOperationProgressSink *s, HRESULT hr) { (void)s; return hr; }
+static HRESULT STDMETHODCALLTYPE beforeName(IFileOperationProgressSink *s, DWORD flags, IShellItem *item, LPCWSTR name) {
+    (void)s; (void)flags; (void)item; (void)name; return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE afterName(IFileOperationProgressSink *s, DWORD flags, IShellItem *item, LPCWSTR name, HRESULT hr, IShellItem *newItem) {
+    (void)newItem; (void)beforeName(s, flags, item, name); return hr;
+}
+static HRESULT STDMETHODCALLTYPE beforeTransfer(IFileOperationProgressSink *s, DWORD flags, IShellItem *item, IShellItem *to, LPCWSTR name) {
+    (void)to; return beforeName(s, flags, item, name);
+}
+static HRESULT STDMETHODCALLTYPE afterTransfer(IFileOperationProgressSink *s, DWORD flags, IShellItem *item, IShellItem *to, LPCWSTR name, HRESULT hr, IShellItem *newItem) {
+    (void)to; return afterName(s, flags, item, name, hr, newItem);
+}
+static HRESULT STDMETHODCALLTYPE afterNew(IFileOperationProgressSink *s, DWORD flags, IShellItem *to, LPCWSTR name, LPCWSTR templateName, DWORD attrs, HRESULT hr, IShellItem *item) {
+    (void)templateName; (void)attrs; return afterName(s, flags, to, name, hr, item);
+}
+static HRESULT STDMETHODCALLTYPE progress(IFileOperationProgressSink *s, UINT total, UINT done) {
+    (void)s; (void)total; (void)done; return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE beforeDelete(IFileOperationProgressSink *s, DWORD flags, IShellItem *item) {
+    (void)s; (void)item;
+    return (flags & TSF_DELETE_RECYCLE_IF_POSSIBLE) ? S_OK : E_ABORT;
+}
+
+static char *utf8(LPCWSTR value) {
+    int bytes = WideCharToMultiByte(CP_UTF8, 0, value, -1, NULL, 0, NULL, NULL);
+    if (bytes <= 0) return NULL;
+    char *text = malloc((size_t)bytes);
+    if (text && !WideCharToMultiByte(CP_UTF8, 0, value, -1, text, bytes, NULL, NULL)) { free(text); return NULL; }
+    return text;
+}
+
+static HRESULT STDMETHODCALLTYPE afterDelete(IFileOperationProgressSink *s, DWORD flags, IShellItem *item, HRESULT hr, IShellItem *newItem) {
+    (void)flags; (void)item;
+    TrashSink *sink = (TrashSink *)s;
+    sink->status = hr;
+    if (SUCCEEDED(hr) && newItem) {
+        PWSTR path = NULL;
+        if (SUCCEEDED(IShellItem_GetDisplayName(newItem, SIGDN_FILESYSPATH, &path))) {
+            sink->result->destination = utf8(path);
+            CoTaskMemFree(path);
+        }
+    }
+    return hr;
+}
+
+static IFileOperationProgressSinkVtbl sinkMethods = {
+    query, addRef, release, idle, finish, beforeName, afterName, beforeTransfer, afterTransfer,
+    beforeTransfer, afterTransfer, beforeDelete, afterDelete, beforeName, afterNew, progress, idle, idle, idle
+};
+
+struct RecycleOperation {
+    const wchar_t *path;
+    BtrcTrashResult result;
+};
+
+/* Shell operations run on an STA even when the caller uses a multithreaded COM apartment. */
+static DWORD WINAPI recycle(void *context) {
+    struct RecycleOperation *request = context;
+    BtrcTrashResult result = request->result;
+    HRESULT initialized = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    HRESULT hr = initialized;
+    IFileOperation *op = NULL;
+    IShellItem *item = NULL;
+    TrashSink sink = {{&sinkMethods}, 1, E_ABORT, result};
+    if (SUCCEEDED(hr)) hr = CoCreateInstance(&CLSID_FileOperation, NULL, CLSCTX_INPROC_SERVER, &IID_IFileOperation, (void **)&op);
+    if (SUCCEEDED(hr)) hr = SHCreateItemFromParsingName(request->path, NULL, &IID_IShellItem, (void **)&item);
+    if (SUCCEEDED(hr)) hr = IFileOperation_SetOperationFlags(op, FOFX_RECYCLEONDELETE | FOFX_ADDUNDORECORD |
+            FOFX_EARLYFAILURE | FOF_NOERRORUI | FOF_SILENT | FOF_NOCONFIRMATION);
+    if (SUCCEEDED(hr)) hr = IFileOperation_DeleteItem(op, item, &sink.api);
+    if (SUCCEEDED(hr)) hr = IFileOperation_PerformOperations(op);
+    if (SUCCEEDED(hr)) {
+        BOOL stopped = FALSE;
+        hr = IFileOperation_GetAnyOperationsAborted(op, &stopped);
+        if (SUCCEEDED(hr)) hr = stopped || sink.status != S_OK ? (FAILED(sink.status) ? sink.status : E_ABORT) : S_OK;
+    }
+    if (FAILED(hr)) {
+        result->fallback = "The shell could not recycle the item";
+        result->message = malloc(64);
+        if (result->message) snprintf(result->message, 64, "IFileOperation failed (HRESULT 0x%08lx)", (unsigned long)hr);
+    }
+    if (item) IShellItem_Release(item);
+    if (op) IFileOperation_Release(op);
+    if (SUCCEEDED(initialized)) CoUninitialize();
+    return 0;
+}
+
+BtrcTrashResult btrcMoveToTrash(const char *path) {
+    BtrcTrashResult result = calloc(1, sizeof *result);
+    if (!result) return NULL;
+    int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, NULL, 0);
+    wchar_t *wide = n > 0 ? calloc((size_t)n, sizeof *wide) : NULL;
+    if (!wide || !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, n)) {
+        free(wide);
+        result->fallback = "Invalid UTF-8 path or out of memory";
+        return result;
+    }
+    DWORD size = GetFullPathNameW(wide, 0, NULL, NULL);
+    wchar_t *full = size ? calloc((size_t)size, sizeof *full) : NULL;
+    DWORD length = full ? GetFullPathNameW(wide, size, full, NULL) : 0;
+    free(wide);
+    if (!length || length >= size) { free(full); result->fallback = "Could not resolve the Windows path"; return result; }
+
+    struct RecycleOperation request = {full, result};
+    HANDLE worker = CreateThread(NULL, 0, recycle, &request, 0, NULL);
+    if (worker) {
+        WaitForSingleObject(worker, INFINITE);
+        CloseHandle(worker);
+    } else {
+        result->fallback = "Could not start the shell recycle operation";
+    }
+    free(full);
+    return result;
+}

@@ -1,0 +1,1 @@
+{"manifest-hash":"e4d4c57e78093af4d79bd0597caec318aa43023b8d2277ee42477c711cb8d494","packages":[{"dependencies":{},"manifest-hash":"f8582bdc16c134511fb0ad1b6532a3e6c49df006d1668bf3f2f943ab9f056f00","name":"shaderhelpers","source":{"path":"."}}],"root":"shaderhelpers","schema":3}

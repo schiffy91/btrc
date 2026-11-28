@@ -75,6 +75,42 @@ class JPEGTransform {
 		}
 	}
 
+	// Exact 2x2 box-averaged 8x8 inverse DCT for 1/4-scale preview decoding.
+	public void inverseBlock2x2(unsigned char* out, int outStride, int* coefficients, int* steps) {
+		static const int activeZZ[25] = {
+			0, 1, 6, 15, 28,
+			2, 4, 13, 26, 42,
+			9, 11, 24, 40, 53,
+			20, 22, 38, 51, 60,
+			35, 36, 49, 58, 63
+		};
+		long long dq[25];
+		for (int i = 0; i < 25; i++) {
+			int z = activeZZ[i];
+			dq[i] = (long long)coefficients[z] * (long long)steps[z];
+		}
+		long long midTop[5];
+		long long midBot[5];
+		for (int c = 0; c < 5; c++) {
+			long long even = dq[c] * 8192LL;
+			long long odd = dq[5 + c] * 7423LL - dq[10 + c] * 2606LL + dq[15 + c] * 1742LL - dq[20 + c] * 1477LL;
+			midTop[c] = (even + odd + 1024LL) >> 11;
+			midBot[c] = (even - odd + 1024LL) >> 11;
+		}
+		long long even0 = midTop[0] * 8192LL;
+		long long odd0 = midTop[1] * 7423LL - midTop[2] * 2606LL + midTop[3] * 1742LL - midTop[4] * 1477LL;
+		long long p00 = 128LL + ((even0 + odd0 + 131072LL) >> 18);
+		long long p01 = 128LL + ((even0 - odd0 + 131072LL) >> 18);
+		long long even1 = midBot[0] * 8192LL;
+		long long odd1 = midBot[1] * 7423LL - midBot[2] * 2606LL + midBot[3] * 1742LL - midBot[4] * 1477LL;
+		long long p10 = 128LL + ((even1 + odd1 + 131072LL) >> 18);
+		long long p11 = 128LL + ((even1 - odd1 + 131072LL) >> 18);
+		out[0] = (unsigned char)(p00 < 0LL ? 0LL : p00 > 255LL ? 255LL : p00);
+		out[1] = (unsigned char)(p01 < 0LL ? 0LL : p01 > 255LL ? 255LL : p01);
+		out[outStride] = (unsigned char)(p10 < 0LL ? 0LL : p10 > 255LL ? 255LL : p10);
+		out[outStride + 1] = (unsigned char)(p11 < 0LL ? 0LL : p11 > 255LL ? 255LL : p11);
+	}
+
 	class int rounded(double value) { return (int)(value < 0.0 ? value - 0.5 : value + 0.5); }
 
 	class int clipped(int value) { return value < 0 ? 0 : value > 255 ? 255 : value; }

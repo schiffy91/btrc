@@ -24,6 +24,11 @@
 //!     if (prefix == null || !packet.startsWith(prefix)) { return 1; }
 
 import Library.Core.Text.Strings;
+import Library.Core.Collections.Array;
+import Library.Core.Math.Float;
+
+/// Byte order of multibyte samples in a buffer.
+enum ByteOrder { LITTLE_ENDIAN_ORDER, BIG_ENDIAN_ORDER };
 
 /// A growable byte buffer that carries its own length.
 ///
@@ -353,6 +358,44 @@ class Bytes {
 	public unsigned long long loadU64LE(long long offset) {
 		if (offset < 0LL || offset > (long long)self.len - 8LL) { throw "Bytes loadU64LE offset is out of bounds"; }
 		return (unsigned long long)(unsigned char)self.data[offset] | ((unsigned long long)(unsigned char)self.data[offset + 1LL] << 8) | ((unsigned long long)(unsigned char)self.data[offset + 2LL] << 16) | ((unsigned long long)(unsigned char)self.data[offset + 3LL] << 24) | ((unsigned long long)(unsigned char)self.data[offset + 4LL] << 32) | ((unsigned long long)(unsigned char)self.data[offset + 5LL] << 40) | ((unsigned long long)(unsigned char)self.data[offset + 6LL] << 48) | ((unsigned long long)(unsigned char)self.data[offset + 7LL] << 56);
+	}
+
+	private const unsigned char* packedStart(int offset, int count, int width) {
+		if (offset < 0 || offset > self.len || count < 0 || count > (self.len - offset) / width) { throw "Bytes packed read out of bounds"; }
+		if (count == 0) { return null; }
+		return (const unsigned char*)self.data + offset;
+	}
+
+	/// Reads count unsigned 16-bit samples into target, starting at targetOffset.
+	public void readU16Into(int offset, Array<unsigned short> target, int targetOffset, int count, ByteOrder order) {
+		if (target == null) { throw "Missing packed word destination"; }
+		var first = self.packedStart(offset, count, 2);
+		Span<const unsigned char> source = Span(first, count * 2);
+		target.copyPackedWords(targetOffset, source, 2, order == BIG_ENDIAN_ORDER, PackedSample.unsigned16);
+	}
+
+	/// Reads count unsigned 32-bit samples into target, starting at targetOffset.
+	public void readU32Into(int offset, Array<uint> target, int targetOffset, int count, ByteOrder order) {
+		if (target == null) { throw "Missing packed word destination"; }
+		var first = self.packedStart(offset, count, 4);
+		Span<const unsigned char> source = Span(first, count * 4);
+		target.copyPackedWords(targetOffset, source, 4, order == BIG_ENDIAN_ORDER, PackedSample.unsigned32);
+	}
+
+	/// Widens count binary16 samples into target.
+	public void readF16Into(int offset, Array<float> target, int targetOffset, int count, ByteOrder order) {
+		if (target == null) { throw "Missing packed word destination"; }
+		var first = self.packedStart(offset, count, 2);
+		Span<const unsigned char> source = Span(first, count * 2);
+		target.copyPackedWords(targetOffset, source, 2, order == BIG_ENDIAN_ORDER, PackedSample.binary16);
+	}
+
+	/// Reinterprets count binary32 samples into target, preserving their bits.
+	public void readF32Into(int offset, Array<float> target, int targetOffset, int count, ByteOrder order) {
+		if (target == null) { throw "Missing packed word destination"; }
+		var first = self.packedStart(offset, count, 4);
+		Span<const unsigned char> source = Span(first, count * 4);
+		target.copyPackedWords(targetOffset, source, 4, order == BIG_ENDIAN_ORDER, Float.fromBits);
 	}
 
 	/// Appends the low 16 bits of `value` as two bytes, least significant first.
@@ -790,4 +833,13 @@ class Bytes {
 	}
 
 	public void __del__() { self.free(); }
+}
+
+/// Scalar interpretations used by packed byte readers.
+class PackedSample {
+	class unsigned short unsigned16(uint word) { return (unsigned short)word; }
+
+	class uint unsigned32(uint word) { return word; }
+
+	class float binary16(uint word) { return Float.fromHalf((int)word); }
 }

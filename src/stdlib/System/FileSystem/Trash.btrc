@@ -1,0 +1,11 @@
+/// The operating system's trash or recycle bin.
+class FileTrash {
+	class string? move(string path) {
+		if (path == null || path.isEmpty()) { throw "Cannot trash an empty path"; }
+		var result = btrcMoveToTrash(path);
+		if (result == null) { throw "Could not allocate trash operation"; }
+		var message = btrcTrashError(result);
+		if (message != null) { throw f"Could not trash {path}: {message}"; }
+		return btrcTrashDestination(result);
+	}
+}

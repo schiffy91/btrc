@@ -1,0 +1,85 @@
+import Library.Core.Bytes.BitPattern;
+
+/// Reinterprets binary32 bits and converts the binary16 and DNG 24-bit formats.
+/// Widening preserves signed zeros, infinities, and NaN payloads.
+class Float {
+	/// Returns the float with the given binary32 bits.
+	class float fromBits(uint bits) { return BitPattern32.floatingPoint(bits); }
+
+	/// Returns the binary32 bits of value.
+	class uint toBits(float value) { return BitPattern32.fromFloatingPoint(value); }
+
+	/// Widens the binary16 value in the low 16 bits.
+	class float fromHalf(int bits) {
+		uint half = (uint)bits & 0xFFFFu;
+		uint sign = (half & 0x8000u) << 16;
+		uint exponent = (half >> 10) & 0x1Fu;
+		uint fraction = half & 0x3FFu;
+		if (exponent == 0x1Fu) { return Float.fromBits(sign | 0x7F800000u | (fraction << 13)); }
+		if (exponent != 0u) { return Float.fromBits(sign | ((exponent + 112u) << 23) | (fraction << 13)); }
+		if (fraction == 0u) { return Float.fromBits(sign); }
+		/* A subnormal half is fraction * 2^-24: move its leading bit to the
+		 * implicit position and lower the exponent once per shift. */
+		uint shifts = 0u;
+		while ((fraction & 0x400u) == 0u) {
+			fraction <<= 1;
+			shifts++;
+		}
+		return Float.fromBits(sign | ((113u - shifts) << 23) | ((fraction & 0x3FFu) << 13));
+	}
+
+	/// Returns the nearest binary16 representation, rounding ties to even.
+	class int toHalf(float value) {
+		uint bits = Float.toBits(value);
+		uint sign = (bits >> 16) & 0x8000u;
+		uint exponent = (bits >> 23) & 0xFFu;
+		uint fraction = bits & 0x7FFFFFu;
+		if (exponent == 0xFFu) {
+			if (fraction == 0u) { return (int)(sign | 0x7C00u); }
+			/* The payload's high bits survive; a payload held only in the
+			 * dropped bits becomes the quiet NaN, never an infinity. */
+			uint payload = fraction >> 13;
+			return (int)(sign | 0x7C00u | (payload != 0u ? payload : 0x200u));
+		}
+		int unbiased = (int)exponent - 127;
+		if (unbiased > 15) { return (int)(sign | 0x7C00u); }
+		if (unbiased >= -14) {
+			/* A normal half. A carry out of the fraction raises the exponent,
+			 * up to infinity, which is the correctly rounded result. */
+			uint half = ((uint)(unbiased + 15) << 10) | (fraction >> 13);
+			uint rest = fraction & 0x1FFFu;
+			if (rest > 0x1000u || (rest == 0x1000u && (half & 1u) != 0u)) { half++; }
+			return (int)(sign | half);
+		}
+		/* Below 2^-25 every value rounds to zero; 2^-25 itself is a tie. */
+		if (unbiased < -25) { return (int)sign; }
+		/* A subnormal half counts units of 2^-24, and value is
+		 * significand * 2^(unbiased - 23), so the count is the significand
+		 * shifted right by -(unbiased + 1), 14 to 24 places. */
+		uint significand = fraction | 0x800000u;
+		int shift = -(unbiased + 1);
+		uint half = significand >> shift;
+		uint rest = significand & ((1u << shift) - 1u);
+		uint halfway = 1u << (shift - 1);
+		if (rest > halfway || (rest == halfway && (half & 1u) != 0u)) { half++; }
+		return (int)(sign | half);
+	}
+
+	/// Widens the DNG float in the low 24 bits (one sign, seven exponent, and sixteen fraction bits).
+	class float fromFloat24(int bits) {
+		uint narrow = (uint)bits & 0xFFFFFFu;
+		uint sign = (narrow & 0x800000u) << 8;
+		uint exponent = (narrow >> 16) & 0x7Fu;
+		uint fraction = narrow & 0xFFFFu;
+		if (exponent == 0x7Fu) { return Float.fromBits(sign | 0x7F800000u | (fraction << 7)); }
+		if (exponent != 0u) { return Float.fromBits(sign | ((exponent + 64u) << 23) | (fraction << 7)); }
+		if (fraction == 0u) { return Float.fromBits(sign); }
+		/* A subnormal is fraction * 2^-78, a normal float once renormalized. */
+		uint shifts = 0u;
+		while ((fraction & 0x10000u) == 0u) {
+			fraction <<= 1;
+			shifts++;
+		}
+		return Float.fromBits(sign | ((65u - shifts) << 23) | ((fraction & 0xFFFFu) << 7));
+	}
+}

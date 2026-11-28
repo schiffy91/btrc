@@ -39,6 +39,7 @@ import Library.System.FileSystem.FileSystemHandles;
 import Library.System.FileSystem.FileSystemTypes;
 import Library.System.FileSystem.FileTree;
 import Library.System.FileSystem.IO;
+import ./Trash.btrc;
 import Library.System.Platform;
 
 /// One look at a path: what it is, its size, owner, mode and modification time,
@@ -514,6 +515,10 @@ class PathTools {
 ///     FileSystem.removeRecursive(directory);
 ///     if (!ok) { return 1; }
 class FileSystem {
+	/// Moves an item to the system trash. Returns its new path where the host supplies one.
+	/// Throws if the operating system cannot trash the item.
+	class string? moveToTrash(string path) { return FileTrash.move(path); }
+
 	/// The cache revision of one snapshot.
 	///
 	/// @returns `FileRevision.fromSnapshot(snapshot)`

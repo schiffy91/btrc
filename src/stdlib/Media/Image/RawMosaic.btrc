@@ -19,7 +19,9 @@ enum BayerPattern {
 	/// Green, blue; red, green.
 	BAYER_GBRG = 3,
 	/// No Bayer filter, as on a monochrome sensor.
-	BAYER_NONE = 4
+	BAYER_NONE = 4,
+	/// A six-by-six X-Trans color filter array.
+	CFA_XTRANS_6X6 = 5
 };
 
 /// One plane of raw sensor samples, with the black and white levels, white
@@ -73,16 +75,18 @@ class RawMosaic {
 	public int calibrationIlluminant2;
 	/// The EXIF orientation of the image, 1 to 8.
 	public int orientation;
+	/* 6x6 X-Trans CFA pattern (row-major 36 ints: 0=R, 1=G, 2=B). */
+	public Array<int> xtransPattern;
 
 	/// Makes a mosaic of zero samples with neutral metadata.
 	///
-	/// `width * height` must not exceed 2,147,483,647; that is not checked.
+	/// The mosaic may hold up to 2,147,483,647 samples. Larger dimensions throw.
 	///
 	/// @param bitDepth the significant bits of each sample, 8 to 16
 	/// @throws "Invalid RawMosaic dimensions or bit depth" when a side is 0 or
 	/// less or `bitDepth` is outside 8..16
 	public RawMosaic(int width, int height, int bitDepth = 14, BayerPattern cfaPattern = BAYER_RGGB) {
-		if (width <= 0 || height <= 0 || bitDepth < 8 || bitDepth > 16) {
+		if (width <= 0 || height <= 0 || width > 2147483647 / height || bitDepth < 8 || bitDepth > 16) {
 			throw "Invalid RawMosaic dimensions or bit depth";
 		}
 		self.width = width;
@@ -108,6 +112,10 @@ class RawMosaic {
 		self.calibrationIlluminant1 = 21; /* D65 */
 		self.calibrationIlluminant2 = 17; /* StdA */
 		self.orientation = 1;
+		int colors[36] = {1,2,0,1,0,2, 0,1,1,2,1,1, 2,1,1,0,1,1, 1,0,2,1,2,0, 2,1,1,0,1,1, 0,1,1,2,1,1};
+		Array<int> xt = Array(36);
+		for (int i = 0; i < 36; i++) { xt.set(i, colors[i]); }
+		self.xtransPattern = xt;
 	}
 
 	/// One sample.
@@ -144,5 +152,22 @@ class RawMosaic {
 		self.asShotNeutral.set(0, r);
 		self.asShotNeutral.set(1, g);
 		self.asShotNeutral.set(2, b);
+	}
+
+	public int xtransColorAt(int x, int y) {
+		int px = ((x % 6) + 6) % 6;
+		int py = ((y % 6) + 6) % 6;
+		return self.xtransPattern.get(py * 6 + px);
+	}
+
+	public void setXTransPattern(Array<int> pattern36) {
+		if (pattern36 == null || pattern36.length != 36) {
+			throw "X-Trans pattern must contain exactly 36 entries";
+		}
+		for (int i = 0; i < 36; i++) {
+			int c = pattern36.get(i);
+			if (c < 0 || c > 2) { throw "Invalid X-Trans CFA color index"; }
+		}
+		self.xtransPattern.copyFrom(0, pattern36, 0, 36);
 	}
 }

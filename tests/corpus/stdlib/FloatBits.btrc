@@ -1,0 +1,134 @@
+/* Float bit casts: binary32 round trips, every binary16 and
+ * every DNG 24-bit pattern widened and compared with an exact reference
+ * computed in double, binary16 round trips, and toHalf's rounding at every
+ * midpoint between adjacent halves, one float on each side of it, and at
+ * the overflow and underflow boundaries. */
+import Library.Core.Math.Float;
+import Library.Testing;
+
+void check(bool condition) {
+	if (!condition) { Expect.fail("Float bit pattern mismatch"); }
+}
+
+/* The value of a finite pattern with fractionBits of fraction and the given
+ * exponent bias, computed in double, where it is exact. */
+double reference(int sign, int exponent, int fraction, int fractionBits, int bias) {
+	double magnitude = exponent == 0 ? ldexp((double)fraction, 1 - bias - fractionBits) : ldexp((double)(fraction + (1 << fractionBits)), exponent - bias - fractionBits);
+	return sign != 0 ? -magnitude : magnitude;
+}
+
+int checkHalves() {
+	int nans = 0;
+	for (int half = 0; half < 65536; half++) {
+		int sign = half >> 15;
+		int exponent = (half >> 10) & 0x1F;
+		int fraction = half & 0x3FF;
+		float wide = Float.fromHalf(half);
+		uint bits = Float.toBits(wide);
+		if (exponent == 0x1F) {
+			check(bits == ((uint)sign << 31 | 0x7F800000u | ((uint)fraction << 13)));
+			if (fraction != 0) { nans++; }
+		} else {
+			check((double)wide == reference(sign, exponent, fraction, 10, 15));
+			check((bits >> 31) == (uint)sign);
+		}
+		check(Float.toHalf(wide) == half);
+		/* Bits above the low 16 are ignored. */
+		check(Float.toBits(Float.fromHalf(half | 0x5A0000)) == bits);
+	}
+	return nans;
+}
+
+/* The nearest half to the midpoint between each pair of adjacent positive
+ * halves is the even one, and a float on either side of the midpoint goes
+ * to that side. Above the largest finite half the neighbour is 2^16, which
+ * rounds to infinity. */
+int checkRounding() {
+	int midpoints = 0;
+	for (int half = 0; half < 0x7C00; half++) {
+		double low = (double)Float.fromHalf(half);
+		double high = half + 1 == 0x7C00 ? 65536.0 : (double)Float.fromHalf(half + 1);
+		float middle = (float)((low + high) / 2.0);
+		check((double)middle == (low + high) / 2.0);
+		int even = (half & 1) == 0 ? half : half + 1;
+		uint bits = Float.toBits(middle);
+		check(Float.toHalf(middle) == even);
+		check(Float.toHalf(Float.fromBits(bits - 1u)) == half);
+		check(Float.toHalf(Float.fromBits(bits + 1u)) == half + 1);
+		check(Float.toHalf(-middle) == (even | 0x8000));
+		check(Float.toHalf(Float.fromBits((bits - 1u) | 0x80000000u)) == (half | 0x8000));
+		midpoints++;
+	}
+	/* Overflow, the smallest values and the specials. */
+	check(Float.toHalf(65504.0f) == 0x7BFF);
+	check(Float.toHalf(65519.996f) == 0x7BFF);
+	check(Float.toHalf(65520.0f) == 0x7C00);
+	check(Float.toHalf(1.0e10f) == 0x7C00);
+	check(Float.toHalf(-1.0e10f) == 0xFC00);
+	check(Float.toHalf(Float.fromBits(0x7F800000u)) == 0x7C00);
+	check(Float.toHalf(Float.fromBits(0xFF800000u)) == 0xFC00);
+	check(Float.toHalf(Float.fromBits(0x7FC00000u)) == 0x7E00);
+	/* A NaN whose payload is only in the dropped bits stays a NaN. */
+	check(Float.toHalf(Float.fromBits(0x7F800001u)) == 0x7E00);
+	check(Float.toHalf(Float.fromBits(0xFF802000u)) == 0xFC01);
+	check(Float.toHalf(ldexpf(1.0f, -25)) == 0);
+	check(Float.toHalf(ldexpf(1.5f, -25)) == 1);
+	check(Float.toHalf(ldexpf(1.0f, -24)) == 1);
+	check(Float.toHalf(ldexpf(1.0f, -26)) == 0);
+	check(Float.toHalf(ldexpf(1.0f, -14)) == 0x0400);
+	check(Float.toHalf(Float.fromBits(0x00000001u)) == 0);
+	check(Float.toHalf(Float.fromBits(0x80000001u)) == 0x8000);
+	check(Float.toHalf(-0.0f) == 0x8000);
+	check(Float.toHalf(1.0f) == 0x3C00);
+	check(Float.toHalf(-2.0f) == 0xC000);
+	check(Float.toHalf(0.1f) == 0x2E66);
+	return midpoints;
+}
+
+int checkFloat24() {
+	int nans = 0;
+	int subnormals = 0;
+	for (int narrow = 0; narrow < 0x1000000; narrow++) {
+		int sign = narrow >> 23;
+		int exponent = (narrow >> 16) & 0x7F;
+		int fraction = narrow & 0xFFFF;
+		float wide = Float.fromFloat24(narrow);
+		uint bits = Float.toBits(wide);
+		if (exponent == 0x7F) {
+			check(bits == ((uint)sign << 31 | 0x7F800000u | ((uint)fraction << 7)));
+			if (fraction != 0) { nans++; }
+			continue;
+		}
+		check((double)wide == reference(sign, exponent, fraction, 16, 63));
+		check((bits >> 31) == (uint)sign);
+		if (exponent == 0 && fraction != 0) {
+			/* Every 24-bit subnormal is a normal float. */
+			check((bits & 0x7F800000u) != 0u);
+			subnormals++;
+		}
+	}
+	check(Float.fromFloat24(0x3F0000) == 1.0f);
+	check(Float.fromFloat24(0xC00000) == -2.0f);
+	check(Float.fromFloat24(0x7EFFFF) == ldexpf(131071.0f, 47));
+	return nans + subnormals;
+}
+
+void checkBitCasts() {
+	check(Float.toBits(1.0f) == 0x3F800000u);
+	check(Float.toBits(-0.0f) == 0x80000000u);
+	check(Float.fromBits(0x40490FDBu) == 3.14159274f);
+	uint patterns[6] = {0u, 0x80000000u, 0x00000001u, 0x7F7FFFFFu, 0x7FA00001u, 0xFFC12345u};
+	for (int i = 0; i < 6; i++) { check(Float.toBits(Float.fromBits(patterns[i])) == patterns[i]); }
+}
+
+int main() {
+	checkBitCasts();
+	int halfNans = checkHalves();
+	int midpoints = checkRounding();
+	int float24Specials = checkFloat24();
+	print(f"half patterns: 65536, NaN patterns: {halfNans}");
+	print(f"half midpoints: {midpoints}");
+	print(f"24-bit NaN and subnormal patterns: {float24Specials}");
+	print("PASS: test_stdlib_float_bits");
+	return 0;
+}

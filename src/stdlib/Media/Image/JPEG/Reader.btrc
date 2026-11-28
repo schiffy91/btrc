@@ -191,25 +191,27 @@ class JPEGReader {
 		JPEGScan(self.input, start, last, high, low).decode(scan, columns, rows, self.restart, arithmetic);
 	}
 
-	private Image raster() {
+	private Image raster(int scaleDiv = 1) {
 		if (self.planes.isEmpty()) { throw "Missing JPEG frame"; }
 		var transform = JPEGTransform();
 		for plane in self.planes {
 			if (plane.precision.get(0) < 0 || (!self.lossless && plane.quant == null)) { throw "Missing JPEG component scan"; }
-			if (!self.lossless) { plane.reconstruct(transform); }
+			if (!self.lossless) { plane.reconstruct(transform, scaleDiv); }
 			plane.setRaster(self.width, self.height, self.maxH, self.maxV);
 		}
-		var image = Image.tryCreate(self.width, self.height);
+		int outWidth = (self.width + scaleDiv - 1) / scaleDiv;
+		int outHeight = (self.height + scaleDiv - 1) / scaleDiv;
+		var image = Image.tryCreate(outWidth, outHeight);
 		if (image == null) { throw "Could not allocate JPEG raster"; }
 		var count = self.planes.length;
-		var rgb = count == 3 && !self.jfif && (self.adobe == 0 || (self.adobe < 0 && self.planes.get(0).id == 82 && self.planes.get(1).id == 71 && self.planes.get(2).id == 66));
+		var rgb = self.dctIsRgb();
 		// The planes are looked up once: a lookup per sample costs more than the sample.
 		var one = self.planes.get(0);
 		var two = count > 1 ? self.planes.get(1) : one;
 		var three = count > 1 ? self.planes.get(2) : one;
 		var four = count == 4 ? self.planes.get(3) : one;
-		for (int y = 0; y < self.height; y++) {
-			for (int x = 0; x < self.width; x++) {
+		for (int y = 0; y < outHeight; y++) {
+			for (int x = 0; x < outWidth; x++) {
 				var r = one.expanded(x, y);
 				var g = r;
 				var b = r;
@@ -236,6 +238,38 @@ class JPEGReader {
 			}
 		}
 		return image;
+	}
+
+	public void prepareDct() {
+		self.parseStream();
+		if (self.planes.isEmpty() || self.lossless) { throw "Expected DCT JPEG frame"; }
+		for plane in self.planes {
+			if (plane.precision.get(0) < 0 || plane.quant == null) { throw "Missing JPEG component scan"; }
+			plane.setRaster(self.width, self.height, self.maxH, self.maxV);
+		}
+	}
+
+	public Vector<JPEGComponent> dctPlanes() { return self.planes; }
+
+	public int dctWidth() { return self.width; }
+
+	public int dctHeight() { return self.height; }
+
+	public int dctMaxH() { return self.maxH; }
+
+	public int dctMaxV() { return self.maxV; }
+
+	public int dctMcuColumns() { return self.columns; }
+
+	public int dctMcuRows() { return self.rows; }
+
+	public bool dctJfif() { return self.jfif; }
+
+	public int dctAdobe() { return self.adobe; }
+
+	public bool dctIsRgb() {
+		var count = self.planes.length;
+		return count == 3 && !self.jfif && (self.adobe == 0 || (self.adobe < 0 && self.planes.get(0).id == 82 && self.planes.get(1).id == 71 && self.planes.get(2).id == 66));
 	}
 
 	private JPEGLosslessPlane losslessPlane() {
@@ -285,6 +319,17 @@ class JPEGReader {
 	public Image decode() {
 		self.parseStream();
 		return self.raster();
+	}
+
+	public Image decodeScaled(int maxEdge) {
+		self.parseStream();
+		int edge = self.width > self.height ? self.width : self.height;
+		int divisor = 1;
+		if (maxEdge > 0 && !self.lossless) {
+			if (edge / 8 >= maxEdge) { divisor = 8; }
+			else if (edge / 4 >= maxEdge) { divisor = 4; }
+		}
+		return self.raster(divisor);
 	}
 
 	public JPEGLosslessPlane decodeLossless16() {

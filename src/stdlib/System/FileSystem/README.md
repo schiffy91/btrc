@@ -40,6 +40,23 @@ as a stream of names, so a caller that filters entries never materializes the
 whole listing; `close()` reports read or close failure, and a dropped stream
 closes itself.
 
+## Moving an item to Trash
+
+`FileSystem.moveToTrash(path)` returns the new path when the operating system supplies one, or
+`null` after a successful move with no reported path. It throws on failure.
+
+macOS and iOS use Foundation's `trashItemAtURL`, which selects the trash for the item's volume.
+Windows uses the shell Recycle Bin. Linux writes a freedesktop `.trashinfo` record and moves
+the item into the home or volume trash. Its record preserves the original path for restoration.
+
+Android 11 and later support trash for individual MediaStore items. Supply a media item URI or
+the path of a visible indexed item. An Android host packages `Android/MediaTrash.java` and
+calls `dev.btrc.filesystem.MediaTrash.install(context)` after loading its native library.
+The synchronous call moves media the app can modify. When Android requires user consent, the host
+calls `MediaTrash.request(activity, path, requestCode)` and checks for `RESULT_OK` in
+`onActivityResult`. Android has no system trash for arbitrary app-private files. Earlier Android
+releases lack `MediaStore.IS_TRASHED`.
+
 ## Outcomes
 
 Every open, read, snapshot and resolution in the package returns one

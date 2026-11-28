@@ -288,3 +288,73 @@ language = "c"
 standard = "c11"
 modules = ["Linux.FileWatcherProvider"]
 os = ["linux"]
+
+[[native.bindings]]
+module = "Trash"
+header = "Trash.h"
+language = "c"
+standard = "c11"
+symbols = ["BtrcTrashResult", "btrcMoveToTrash", "btrcTrashDestination", "btrcTrashError", "btrcTrashRelease"]
+owned-results = ["btrcMoveToTrash"]
+read-only-borrows = ["btrcMoveToTrash.path"]
+borrowed-parameters = ["btrcTrashDestination.result", "btrcTrashError.result"]
+
+[native.bindings.resources.BtrcTrashResult]
+ownership = "unique"
+release = "btrcTrashRelease"
+
+[native.bindings.copied-results.btrcTrashDestination]
+kind = "string"
+owner = "result"
+
+[native.bindings.copied-results.btrcTrashError]
+kind = "string"
+owner = "result"
+
+[[native.sources]]
+path = "Apple/Trash.m"
+language = "objective-c"
+standard = "c11"
+modules = ["Trash"]
+os = ["ios", "macos"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["Trash"]
+os = ["ios", "macos"]
+
+[[native.sources]]
+path = "Linux/Trash.c"
+language = "c"
+standard = "c11"
+modules = ["Trash"]
+os = ["linux"]
+
+[[native.sources]]
+path = "Windows/Trash.c"
+language = "c"
+standard = "c11"
+modules = ["Trash"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "shell32"
+modules = ["Trash"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "ole32"
+modules = ["Trash"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "uuid"
+modules = ["Trash"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Android/Trash.c"
+language = "c"
+standard = "c11"
+modules = ["Trash"]
+os = ["android"]
