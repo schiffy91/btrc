@@ -1,0 +1,117 @@
+/* The settings structs of Library.ML.Kernels, filled from tensor layouts.
+ *
+ * Internal to the ML package: Tensor, Tape and the optimizers build every
+ * strided or broadcast launch here, so the index arithmetic each kernel
+ * expects is written once. Nothing here touches a GPU. */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math.Math;
+import Library.ML.Kernels;
+import Library.ML.TensorShape;
+
+/* The layout of one kernel operand: extents, element strides and the
+ * element offset of its first element. */
+class StridedOperand {
+	public Vector<int> shape;
+	public Vector<int> strides;
+	public long offset;
+
+	public StridedOperand(Vector<int> shape, Vector<int> strides, long offset) {
+		self.shape = shape.copy();
+		self.strides = strides.copy();
+		self.offset = offset;
+	}
+
+	class StridedOperand contiguous(Vector<int> shape) { return StridedOperand(shape, TensorShape.contiguousStrides(shape), 0); }
+}
+
+class KernelSettings {
+	/* `value` as an int, for a kernel's element offsets and counts. */
+	class int index(long value, string operation) {
+		if (value < 0 || value > 2147483647) { throw f"{operation}: {value} does not fit a kernel index"; }
+		return (int)value;
+	}
+
+	/* result = left op right with NumPy broadcasting. Every operand may be a
+	 * strided view; `result` has the broadcast shape. */
+	class BroadcastSettings broadcast(int operation, StridedOperand left, StridedOperand right, StridedOperand result, string label) {
+		Vector<int> shape = result.shape;
+		if (shape.length > ML_MAXIMUM_RANK) { throw f"{label}: rank {shape.length} exceeds the kernels' {ML_MAXIMUM_RANK} axes"; }
+		Vector<int> leftStrides = TensorShape.broadcastStrides(left.shape, left.strides, shape);
+		Vector<int> rightStrides = TensorShape.broadcastStrides(right.shape, right.strides, shape);
+		BroadcastSettings settings = {0};
+		settings.rank = shape.length;
+		settings.operation = operation;
+		for (int axis = 0; axis < ML_MAXIMUM_RANK; axis++) {
+			bool used = axis < shape.length;
+			settings.resultShape[axis] = used ? shape[axis] : 1;
+			settings.resultStrides[axis] = used ? result.strides[axis] : 0;
+			settings.leftStrides[axis] = used ? leftStrides[axis] : 0;
+			settings.rightStrides[axis] = used ? rightStrides[axis] : 0;
+		}
+		settings.resultOffset = KernelSettings.index(result.offset, label);
+		settings.leftOffset = KernelSettings.index(left.offset, label);
+		settings.rightOffset = KernelSettings.index(right.offset, label);
+		return settings;
+	}
+
+	/* A strided copy of `source` into `destination` of the same shape:
+	 * maximum(x, x) is x, including -0 and NaN. */
+	class BroadcastSettings copy(StridedOperand source, StridedOperand destination, string label) {
+		return KernelSettings.broadcast(ML_BROADCAST_MAXIMUM, source, source, destination, label);
+	}
+
+	/* The sum over `axis` of a contiguous `shape` read from `inputOffset`. */
+	class ReduceSettings reduce(Vector<int> shape, int axis, long inputOffset, float scale, long resultOffset) {
+		ReduceSettings settings = {0};
+		settings.outer = TensorShape.outerCount(shape, axis);
+		settings.axisLength = shape[axis];
+		settings.inner = TensorShape.innerCount(shape, axis);
+		settings.inputOffset = KernelSettings.index(inputOffset, "sum");
+		settings.resultOffset = KernelSettings.index(resultOffset, "sum");
+		settings.scale = scale;
+		return settings;
+	}
+
+	/* Rows of the last axis of a contiguous `shape`. */
+	class NormSettings rows(Vector<int> shape, float epsilon) {
+		NormSettings settings = {0};
+		settings.rowLength = shape[shape.length - 1];
+		settings.rowCount = KernelSettings.index(TensorShape.elementCount(shape) / (long)settings.rowLength, "rows");
+		settings.epsilon = epsilon;
+		return settings;
+	}
+
+	class RopeSettings rope(Vector<int> shape, int positionOffset, float base, float direction) {
+		RopeSettings settings = {0};
+		settings.width = shape[shape.length - 1];
+		settings.positions = shape[shape.length - 2];
+		settings.positionOffset = positionOffset;
+		settings.base = base;
+		settings.direction = direction;
+		return settings;
+	}
+
+	class EmbeddingSettings embedding(Vector<int> tableShape, long tokenCount) {
+		EmbeddingSettings settings = {0};
+		settings.tokenCount = KernelSettings.index(tokenCount, "embedding");
+		settings.width = tableShape[1];
+		settings.vocabulary = tableShape[0];
+		return settings;
+	}
+
+	/* [.., length, width] operands with every leading axis folded into heads. */
+	class AttentionSettings attention(Vector<int> queryShape, Vector<int> keyShape, bool causal) {
+		AttentionSettings settings = {0};
+		settings.queries = queryShape[queryShape.length - 2];
+		settings.keys = keyShape[keyShape.length - 2];
+		settings.width = queryShape[queryShape.length - 1];
+		settings.heads = KernelSettings.index(TensorShape.elementCount(queryShape) / ((long)settings.queries * (long)settings.width), "attention");
+		settings.causal = causal ? 1 : 0;
+		settings.scale = 1.0f / Math.sqrt((float)settings.width);
+		return settings;
+	}
+
+	/* The number of workgroups that cover `count` items `size` at a time. */
+	class int groups(int count, int size) { return (count + size - 1) / size; }
+}

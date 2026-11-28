@@ -1,0 +1,188 @@
+/* Matrix multiplication on the GPU (docs/design/gpu-native.md 6.3).
+ *
+ * c = alpha * op(a) * op(b) + beta * c, recorded into a batch like any other
+ * command. Where the device has GPU_FEATURE_BLAS the backend's vendor GEMM
+ * runs (cuBLAS on CUDA, MetalPerformanceShaders on Metal); otherwise, or
+ * when the vendor refuses the element type, the portable `gemmTiled` kernel
+ * below does, for float operands. MPS multiplies float only, so Float16 and
+ * BFloat16 need cuBLAS; without it they fail with a message that says to
+ * convert to float.
+ *
+ * The portable kernel lives here, not in Library.ML.Kernels as the design
+ * lists it: Library.ML depends on Library.GPU, so Library.GPU cannot reach
+ * a kernel of Library.ML. */
+
+import Library.Core.Text.Strings;
+import Library.GPU.Driver;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+
+enum BlasType { BLAS_FLOAT, BLAS_FLOAT16, BLAS_BFLOAT16 };
+
+/* One operand: rows x columns, row-major, starting at elementOffset, with
+ * rowStride elements between rows (0 means columns). `transpose` makes the
+ * operand of the product the matrix's transpose. */
+class BlasMatrix {
+	public IGPUBuffer buffer;
+	public int rows;
+	public int columns;
+	public long elementOffset;
+	public int rowStride;
+	public bool transpose;
+
+	public BlasMatrix(IGPUBuffer buffer, int rows, int columns, long elementOffset = 0, int rowStride = 0, bool transpose = false) {
+		self.buffer = buffer;
+		self.rows = rows;
+		self.columns = columns;
+		self.elementOffset = elementOffset;
+		self.rowStride = rowStride;
+		self.transpose = transpose;
+	}
+
+	public int leadingDimension() { return self.rowStride != 0 ? self.rowStride : self.columns; }
+
+	/* The extents of op(matrix). */
+	public int productRows() { return self.transpose ? self.columns : self.rows; }
+
+	public int productColumns() { return self.transpose ? self.rows : self.columns; }
+}
+
+/* ---- the portable kernel ---- */
+
+/* c = alpha op(a) op(b) + beta c over the batches. Element (i, k) of op(a)
+ * is a[aOffset + batch aBatchStride + i aRowStride + k aColumnStride], so a
+ * transpose is a swap of the two strides; likewise b. c is row-major with
+ * cRowStride. With beta 0 the old c is not read. */
+struct GemmSettings {
+	int m;
+	int n;
+	int k;
+	int aOffset;
+	int aRowStride;
+	int aColumnStride;
+	int aBatchStride;
+	int bOffset;
+	int bRowStride;
+	int bColumnStride;
+	int bBatchStride;
+	int cOffset;
+	int cRowStride;
+	int cBatchStride;
+	float alpha;
+	float beta;
+};
+
+/* Dispatched as dispatchGroups(ceil(n / 8), ceil(m / 8), batches).
+ * Invocation (x, y) computes c[row y, column x] of the workgroup's tile; the
+ * shared tile holds 8 x 8 of op(a) and then 8 x 8 of op(b). */
+@gpu compute(workgroup = [8, 8, 1]) void gemmTiled(WorkgroupPosition position, GemmSettings settings, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> c, SharedMemory<float, 128> tile) {
+	int column = position.localIndex.x;
+	int row = position.localIndex.y;
+	int batch = position.groupIndex.z;
+	int rowIndex = position.groupIndex.y * 8 + row;
+	int columnIndex = position.groupIndex.x * 8 + column;
+	int aBase = settings.aOffset + batch * settings.aBatchStride;
+	int bBase = settings.bOffset + batch * settings.bBatchStride;
+	float total = 0.0f;
+	for (int kStart = 0; kStart < settings.k; kStart += 8) {
+		int aColumn = kStart + column;
+		float aValue = 0.0f;
+		if (rowIndex < settings.m && aColumn < settings.k) { aValue = a[aBase + rowIndex * settings.aRowStride + aColumn * settings.aColumnStride]; }
+		tile[row * 8 + column] = aValue;
+		int bRow = kStart + row;
+		float bValue = 0.0f;
+		if (bRow < settings.k && columnIndex < settings.n) { bValue = b[bBase + bRow * settings.bRowStride + columnIndex * settings.bColumnStride]; }
+		tile[64 + row * 8 + column] = bValue;
+		workgroupBarrier();
+		for (int inner = 0; inner < 8; inner++) { total = total + tile[row * 8 + inner] * tile[64 + inner * 8 + column]; }
+		workgroupBarrier();
+	}
+	if (rowIndex < settings.m && columnIndex < settings.n) {
+		int index = settings.cOffset + batch * settings.cBatchStride + rowIndex * settings.cRowStride + columnIndex;
+		float product = settings.alpha * total;
+		if (settings.beta != 0.0f) { product = product + settings.beta * c[index]; }
+		c[index] = product;
+	}
+}
+
+class Blas {
+	/* Whether gemm on this device's batches reaches the vendor GEMM for float. */
+	class bool usesVendorKernel(GPUDevice device) { return device.supports(GPU_FEATURE_BLAS); }
+
+	class void gemm(GPUCommandBatch batch, BlasType type, BlasMatrix a, BlasMatrix b, BlasMatrix c, float alpha = 1.0f, float beta = 0.0f) {
+		Blas.gemmBatched(batch, type, 1, a, 0, b, 0, c, 0, alpha, beta);
+	}
+
+	/* batchCount multiplications; each operand advances by its batch stride
+	 * in elements. */
+	class void gemmBatched(GPUCommandBatch batch, BlasType type, int batchCount, BlasMatrix a, long aBatchStride, BlasMatrix b, long bBatchStride, BlasMatrix c, long cBatchStride, float alpha = 1.0f, float beta = 0.0f) {
+		Blas.check(type, batchCount, a, b, c);
+		if (Blas.usesVendorKernel(a.buffer.device()) && Blas.vendor(batch, type, batchCount, a, aBatchStride, b, bBatchStride, c, cBatchStride, alpha, beta)) { return; }
+		if (type != BLAS_FLOAT) {
+			throw "Blas.gemm: this device has no vendor GEMM for Float16 or BFloat16 matrices; convert them to float";
+		}
+		GemmSettings settings = {0};
+		settings.m = a.productRows();
+		settings.n = b.productColumns();
+		settings.k = a.productColumns();
+		settings.aOffset = Blas.index(a.elementOffset);
+		settings.aRowStride = a.transpose ? 1 : a.leadingDimension();
+		settings.aColumnStride = a.transpose ? a.leadingDimension() : 1;
+		settings.aBatchStride = Blas.index(aBatchStride);
+		settings.bOffset = Blas.index(b.elementOffset);
+		settings.bRowStride = b.transpose ? 1 : b.leadingDimension();
+		settings.bColumnStride = b.transpose ? b.leadingDimension() : 1;
+		settings.bBatchStride = Blas.index(bBatchStride);
+		settings.cOffset = Blas.index(c.elementOffset);
+		settings.cRowStride = c.leadingDimension();
+		settings.cBatchStride = Blas.index(cBatchStride);
+		settings.alpha = alpha;
+		settings.beta = beta;
+		batch.dispatchGroups(gemmTiled, (settings.n + 7) / 8, (settings.m + 7) / 8, batchCount, settings, a.buffer, b.buffer, c.buffer);
+	}
+
+	class void check(BlasType type, int batchCount, BlasMatrix a, BlasMatrix b, BlasMatrix c) {
+		if (batchCount < 1) { throw f"Blas.gemm: batch count {batchCount} is not positive"; }
+		if (a.productColumns() != b.productRows()) { throw f"Blas.gemm: op(a) is {a.productRows()} x {a.productColumns()} and op(b) is {b.productRows()} x {b.productColumns()}"; }
+		if (c.transpose) { throw "Blas.gemm: the result cannot be transposed"; }
+		if (c.rows != a.productRows() || c.columns != b.productColumns()) { throw f"Blas.gemm: the result is {c.rows} x {c.columns}; the product is {a.productRows()} x {b.productColumns()}"; }
+		int size = type == BLAS_FLOAT ? 4 : 2;
+		if (a.buffer.elementSize() != size || b.buffer.elementSize() != size || c.buffer.elementSize() != size) { throw f"Blas.gemm: every operand must have {size}-byte elements for its type"; }
+	}
+
+	class int index(long value) {
+		if (value < 0 || value > 2147483647) { throw f"Blas.gemm: {value} does not fit a kernel index"; }
+		return (int)value;
+	}
+
+	/* The backend's GEMM. False when it lacks one for this type; a failure
+	 * of any other kind throws. */
+	class bool vendor(GPUCommandBatch batch, BlasType type, int batchCount, BlasMatrix a, long aBatchStride, BlasMatrix b, long bBatchStride, BlasMatrix c, long cBatchStride, float alpha, float beta) {
+		long size = type == BLAS_FLOAT ? 4 : 2;
+		BtrcGpuBlasGemm gemm = {0};
+		gemm.type = type == BLAS_FLOAT ? BTRC_GPU_BLAS_FLOAT : (type == BLAS_FLOAT16 ? BTRC_GPU_BLAS_FLOAT16 : BTRC_GPU_BLAS_BFLOAT16);
+		gemm.batchCount = (uint32_t)batchCount;
+		gemm.alpha = alpha;
+		gemm.beta = beta;
+		gemm.a = Blas.operand(a, aBatchStride, size);
+		gemm.b = Blas.operand(b, bBatchStride, size);
+		gemm.c = Blas.operand(c, cBatchStride, size);
+		BtrcGpuError error = {0};
+		if (btrc_gpu_blas_gemm(batch.driverBatch(), &gemm, &error)) { return true; }
+		if (error.status == BTRC_GPU_UNSUPPORTED) { return false; }
+		throw f"GPU work failed: {Strings.copy(error.message)}";
+	}
+
+	class BtrcGpuBlasOperand operand(BlasMatrix matrix, long batchStride, long elementSize) {
+		BtrcGpuBlasOperand operand = {0};
+		operand.buffer = matrix.buffer.driverBuffer();
+		operand.offset = (uint64_t)(matrix.elementOffset * elementSize);
+		operand.batchStride = (uint64_t)(batchStride * elementSize);
+		operand.rows = (uint32_t)matrix.rows;
+		operand.columns = (uint32_t)matrix.columns;
+		operand.rowStride = (uint32_t)matrix.rowStride;
+		operand.transpose = matrix.transpose;
+		return operand;
+	}
+}

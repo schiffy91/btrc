@@ -16,8 +16,9 @@
  * Row kernels (normalization, softmax, cross-entropy) take one invocation
  * per row of `rowLength` contiguous elements and sum with compensation. The
  * tiled kernels take WorkgroupPosition: attention covers 16 queries of one
- * head per workgroup and streams 16 keys at a time through SharedMemory;
- * the GEMM covers an 8 x 8 tile of the product per workgroup. */
+ * head per workgroup and streams 16 keys at a time through SharedMemory.
+ * The portable GEMM the design lists here is `gemmTiled` in
+ * Library.GPU.Blas, because Library.GPU cannot depend on Library.ML. */
 
 import Library.ML.KernelMath;
 
@@ -79,6 +80,10 @@ struct BroadcastSettings {
 	}
 	result[resultIndex] = value;
 }
+
+/* result = value everywhere: zeroed gradients and backward seeds. Not in
+ * the design's list; a buffer cannot be cleared inside a batch otherwise. */
+@gpu compute void fillFloats(ElementIndex element, float value, ReadWriteBuffer<float> result) { result[element.index] = value; }
 
 /* result = input * scale + offset. */
 @gpu compute void scaleAdd(ElementIndex element, float scale, float offset, ReadBuffer<float> input, ReadWriteBuffer<float> result) {
@@ -533,64 +538,6 @@ const int ML_ATTENTION_MAXIMUM_WIDTH = 128;
 			int dimension = c * 16 + lane;
 			if (dimension < settings.width) { queryGradient[queryBase + dimension] = queryAccumulator[c] * settings.scale; }
 		}
-	}
-}
-
-/* ---- portable GEMM ---- */
-
-/* c = alpha op(a) op(b) + beta c over `batches` products. Element (i, k)
- * of op(a) is a[aOffset + batch aBatchStride + i aRowStride + k
- * aColumnStride], so a transpose is a swap of the two strides; likewise b.
- * c is row-major with cRowStride. With beta 0 the old c is not read. */
-struct GemmSettings {
-	int m;
-	int n;
-	int k;
-	int aOffset;
-	int aRowStride;
-	int aColumnStride;
-	int aBatchStride;
-	int bOffset;
-	int bRowStride;
-	int bColumnStride;
-	int bBatchStride;
-	int cOffset;
-	int cRowStride;
-	int cBatchStride;
-	float alpha;
-	float beta;
-};
-
-/* Dispatched as dispatchGroups(ceil(n / 8), ceil(m / 8), batches).
- * Invocation (x, y) computes c[row y, column x] of the workgroup's tile; the
- * shared tile holds 8 x 8 of op(a) then 8 x 8 of op(b). */
-@gpu compute(workgroup = [8, 8, 1]) void gemmTiled(WorkgroupPosition position, GemmSettings settings, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> c, SharedMemory<float, 128> tile) {
-	int column = position.localIndex.x;
-	int row = position.localIndex.y;
-	int batch = position.groupIndex.z;
-	int rowIndex = position.groupIndex.y * 8 + row;
-	int columnIndex = position.groupIndex.x * 8 + column;
-	int aBase = settings.aOffset + batch * settings.aBatchStride;
-	int bBase = settings.bOffset + batch * settings.bBatchStride;
-	float total = 0.0f;
-	for (int kStart = 0; kStart < settings.k; kStart += 8) {
-		int aColumn = kStart + column;
-		float aValue = 0.0f;
-		if (rowIndex < settings.m && aColumn < settings.k) { aValue = a[aBase + rowIndex * settings.aRowStride + aColumn * settings.aColumnStride]; }
-		tile[row * 8 + column] = aValue;
-		int bRow = kStart + row;
-		float bValue = 0.0f;
-		if (bRow < settings.k && columnIndex < settings.n) { bValue = b[bBase + bRow * settings.bRowStride + columnIndex * settings.bColumnStride]; }
-		tile[64 + row * 8 + column] = bValue;
-		workgroupBarrier();
-		for (int inner = 0; inner < 8; inner++) { total = total + tile[row * 8 + inner] * tile[64 + inner * 8 + column]; }
-		workgroupBarrier();
-	}
-	if (rowIndex < settings.m && columnIndex < settings.n) {
-		int index = settings.cOffset + batch * settings.cBatchStride + rowIndex * settings.cRowStride + columnIndex;
-		float product = settings.alpha * total;
-		if (settings.beta != 0.0f) { product = product + settings.beta * c[index]; }
-		c[index] = product;
 	}
 }
 

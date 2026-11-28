@@ -1,1 +1,137 @@
-/* Placeholder: Library.ML.Optimizers is written in slice 3E. */
+/* Optimizers over Library.ML.Tape parameters (docs/design/gpu-native.md 7).
+ *
+ * A step records one kernel per parameter into the caller's batch; it reads
+ * each Parameter's gradient, so the tape's batch must have run first
+ * (Tape.flush). A parameter stored as Float16 or BFloat16 is trained through
+ * its float master copy: the step updates the master and writes the
+ * rounded working copy back. */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math.Math;
+import Library.GPU.GPUCommandBatch;
+import Library.ML.KernelSettings;
+import Library.ML.Kernels;
+import Library.ML.Tape;
+import Library.ML.Tensor;
+
+interface IOptimizer {
+	void step(GPUCommandBatch batch);
+	void zeroGradients(GPUCommandBatch batch);
+}
+
+/* The float tensor a step updates for a parameter, and the rounding back
+ * into a 16-bit working copy. */
+class OptimizerWeights {
+	class Tensor of(Parameter parameter, string optimizer) {
+		Tensor? master = parameter.master();
+		if (master != null) { return master; }
+		if (parameter.value().type() != TENSOR_FLOAT) {
+			throw f"{optimizer}: parameter '{parameter.name()}' is {TensorTypes.name(parameter.value().type())}; create it with keepFloatMaster";
+		}
+		return parameter.value();
+	}
+
+	class void writeBack(GPUCommandBatch batch, Parameter parameter) {
+		Tensor? master = parameter.master();
+		if (master == null) { return; }
+		Tensor value = parameter.value();
+		int count = KernelSettings.index(value.elementCount(), "optimizer");
+		if (value.type() == TENSOR_BFLOAT16) {
+			batch.dispatch(floatToBFloat16, count, master.buffer(), value.buffer());
+		} else {
+			batch.dispatch(floatToFloat16, count, master.buffer(), value.buffer());
+		}
+	}
+}
+
+/* Adam with decoupled weight decay:
+ * w -= learningRate * (mhat / (sqrt(vhat) + epsilon) + weightDecay * w). */
+class AdamW implements IOptimizer {
+	private Vector<Parameter> _parameters;
+	private Vector<Tensor> _firstMoments;
+	private Vector<Tensor> _secondMoments;
+	private float _learningRate;
+	private float _beta1;
+	private float _beta2;
+	private float _epsilon;
+	private float _weightDecay;
+	private int _steps;
+
+	public AdamW(Vector<Parameter> parameters, float learningRate = 1e-3f, float beta1 = 0.9f, float beta2 = 0.999f, float epsilon = 1e-8f, float weightDecay = 0.01f) {
+		self._parameters = parameters.copy();
+		self._firstMoments = [];
+		self._secondMoments = [];
+		for parameter in parameters {
+			OptimizerWeights.of(parameter, "AdamW");
+			self._firstMoments.push(Tensor.zeros(parameter.value().device(), parameter.value().shape(), TENSOR_FLOAT));
+			self._secondMoments.push(Tensor.zeros(parameter.value().device(), parameter.value().shape(), TENSOR_FLOAT));
+		}
+		self._learningRate = learningRate;
+		self._beta1 = beta1;
+		self._beta2 = beta2;
+		self._epsilon = epsilon;
+		self._weightDecay = weightDecay;
+		self._steps = 0;
+	}
+
+	public void setLearningRate(float learningRate) { self._learningRate = learningRate; }
+
+	public int stepCount() { return self._steps; }
+
+	public void step(GPUCommandBatch batch) {
+		self._steps = self._steps + 1;
+		AdamSettings settings = {0};
+		settings.learningRate = self._learningRate;
+		settings.beta1 = self._beta1;
+		settings.beta2 = self._beta2;
+		settings.epsilon = self._epsilon;
+		settings.weightDecay = self._weightDecay;
+		settings.biasCorrection1 = (float)(1.0 - Math.powerDouble((double)self._beta1, self._steps));
+		settings.biasCorrection2 = (float)(1.0 - Math.powerDouble((double)self._beta2, self._steps));
+		for (int index = 0; index < self._parameters.length; index++) {
+			Parameter parameter = self._parameters[index];
+			Tensor weights = OptimizerWeights.of(parameter, "AdamW");
+			int count = KernelSettings.index(weights.elementCount(), "AdamW");
+			batch.dispatch(adamStep, count, settings, parameter.gradient().buffer(), weights.buffer(), self._firstMoments[index].buffer(), self._secondMoments[index].buffer());
+			OptimizerWeights.writeBack(batch, parameter);
+		}
+	}
+
+	public void zeroGradients(GPUCommandBatch batch) {
+		for parameter in self._parameters { parameter.zeroGradient(batch); }
+	}
+}
+
+/* Stochastic gradient descent with momentum:
+ * velocity = momentum * velocity + g; w -= learningRate * velocity. */
+class SGD implements IOptimizer {
+	private Vector<Parameter> _parameters;
+	private Vector<Tensor> _velocities;
+	private float _learningRate;
+	private float _momentum;
+
+	public SGD(Vector<Parameter> parameters, float learningRate, float momentum = 0.0f) {
+		self._parameters = parameters.copy();
+		self._velocities = [];
+		for parameter in parameters {
+			OptimizerWeights.of(parameter, "SGD");
+			self._velocities.push(Tensor.zeros(parameter.value().device(), parameter.value().shape(), TENSOR_FLOAT));
+		}
+		self._learningRate = learningRate;
+		self._momentum = momentum;
+	}
+
+	public void step(GPUCommandBatch batch) {
+		for (int index = 0; index < self._parameters.length; index++) {
+			Parameter parameter = self._parameters[index];
+			Tensor weights = OptimizerWeights.of(parameter, "SGD");
+			int count = KernelSettings.index(weights.elementCount(), "SGD");
+			batch.dispatch(sgdStep, count, self._learningRate, self._momentum, parameter.gradient().buffer(), weights.buffer(), self._velocities[index].buffer());
+			OptimizerWeights.writeBack(batch, parameter);
+		}
+	}
+
+	public void zeroGradients(GPUCommandBatch batch) {
+		for parameter in self._parameters { parameter.zeroGradient(batch); }
+	}
+}
