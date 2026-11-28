@@ -30,14 +30,12 @@ class ConstantTime {
 		for (int index = 0; index < length; index++) { data[index] = (unsigned char)0; }
 	}
 
-	/// Zeroes every byte of a `Bytes` buffer and keeps its length.
+	/// Wipes every byte of the allocation using volatile stores. The current length is preserved.
 	///
-	/// The stores go through `Bytes.set`, not through a volatile view.
-	///
-	/// @param data the buffer to clear; null does nothing
+	/// @param data the buffer to clear, or null
 	class void wipeBytes(Bytes data) {
 		if (data == null) { return; }
-		for (int index = 0; index < data.length; index++) { data.set(index, 0); }
+		data.wipe();
 	}
 
 	/// Overwrites `count` 64-bit limbs with zeros through a volatile view.

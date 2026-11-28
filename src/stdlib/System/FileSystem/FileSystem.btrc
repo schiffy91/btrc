@@ -540,7 +540,7 @@ class FileSystem {
 	/// A symbolic link describes itself unless `followLinks` resolves it first.
 	///
 	/// @param followLinks whether to describe what a link finally points to
-	/// @returns the snapshot, or null when nothing is there, a dangling link
+	/// @returns the snapshot, or null for a missing path or a non-directory parent, a dangling link
 	/// followed included
 	/// @throws "FileSystem.inspect requires a path" for a null or empty path
 	/// @throws "Cannot resolve the links of <path>" when the path exists but its
@@ -573,7 +573,7 @@ class FileSystem {
 			if (target.isEmpty()) {
 				FileStatus status = FileStatus(path);
 				if (status.found) { throw f"Cannot resolve the links of {path}"; }
-				if (FileSystemHostProvider.isMissingError(status.error)) { return null; }
+				if (FileSystemHostProvider.isMissingError(status.error) || FileSystemHostProvider.isNotDirectoryError(status.error)) { return null; }
 				FileSystemError failure = FileSystem.nativeError("inspect", path, status.error);
 				throw f"Cannot inspect {path}: {failure.message()}";
 			}
@@ -581,7 +581,7 @@ class FileSystem {
 		FileSnapshotResult inspected = FileHandle.inspectExact(target);
 		if (inspected.ok()) { return inspected.value(); }
 		FileSystemError error = inspected.error();
-		if (error.kind() == FS_NOT_FOUND) { return null; }
+		if (error.kind() == FS_NOT_FOUND || (error.kind() == FS_WRONG_TYPE && FileSystemHostProvider.isNotDirectoryError(error.nativeCode()))) { return null; }
 		throw f"Cannot inspect {path}: {error.message()}";
 	}
 

@@ -204,17 +204,13 @@ class JSONValue {
 		return v;
 	}
 
-	/// A new JSON integer outside the range of `int`, kept as a double.
+	/// Stores a whole number outside the range of `int` as a double.
 	///
-	/// Values within the signed 64-bit range are written as plain integers,
-	/// and larger ones with 17 significant digits. Integers above 2^53 cannot
-	/// all be stored exactly. `d` should be a whole number: the value is not
-	/// checked, and a fraction is dropped when it is written out.
-	///
-	/// @returns a number for which `isInt` is true; the error sentinel when
-	/// `d` is NaN or infinite
+	/// @returns the JSON error value for a nonfinite number
+	/// @throws for a fractional value
 	class JSONValue makeIntegral(double d) {
 		if (!Math.isFinite(d)) { return JSONValue.makeError(); }
+		if (Math.floorDouble(d) != d) { throw f"JSONValue.makeIntegral: {d} is not integral (makeFloat keeps a fraction)"; }
 		var v = JSONValue();
 		v.tag = JSON_NUMBER;
 		v.numVal = d;
@@ -257,27 +253,19 @@ class JSONValue {
 
 	/* ---- Builders (for constructing trees in code) --------------------- */
 
-	/// Appends an element to an array.
+	/// Appends a reference to `child` to this array.
 	///
-	/// The array holds a reference to `child`, not a copy. Call it on an
-	/// array: on any other kind the child is stored but never read or
-	/// written out.
-	///
-	/// @param child the element to add
-	public void push(JSONValue child) { self.arr.push(child); }
+	/// @throws when the receiver is not an array
+	public void push(JSONValue child) {
+		if (self.tag != JSON_ARRAY) { throw "JSONValue.push needs an array"; }
+		self.arr.push(child);
+	}
 
-	/// Adds a member to an object, or replaces the value of an existing key in
-	/// place.
+	/// Adds an object member or replaces its value in place. New keys retain insertion order.
 	///
-	/// New keys go after the existing ones, so output follows insertion
-	/// order. Lookups scan the keys of a small object; once an object has
-	/// more than 8 keys it also keeps a hash index, so `set`, `get` and `has`
-	/// stay fast on large objects. Call it on an object: on any other kind the
-	/// member is stored but never read or written out.
-	///
-	/// @param key the member name
-	/// @param value the member's value, held by reference
+	/// @throws when the receiver is not an object
 	public void set(string key, JSONValue value) {
+		if (self.tag != JSON_OBJECT) { throw "JSONValue.set needs an object"; }
 		int position = self.keyPosition(key);
 		if (position >= 0) {
 			self.objVals.set(position, value);

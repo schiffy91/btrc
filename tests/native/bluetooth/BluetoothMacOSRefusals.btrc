@@ -1,0 +1,24 @@
+/* On macOS the L2CAP provider is a placeholder: there are no channels, and
+ * a refusal names the reason (ENOTSUP) rather than "Undefined error: 0". */
+
+import Library.Hardware.Bluetooth.BluetoothAddress;
+import Library.Hardware.Bluetooth.L2CAP;
+
+#include <assert.h>
+#include <errno.h>
+#include <string.h>
+
+int main() {
+	assert(!L2CAP.supported());
+	string reason = Strings.copy(strerror(ENOTSUP));
+	string listened = "";
+	try { L2CAPListener.listen(BluetoothAddress.any(), 0x1001); } catch (string error) { listened = error; }
+	assert(listened == f"Cannot listen on L2CAP PSM 4097: {reason}");
+	BluetoothAddress? peer = BluetoothAddress.parse("00:11:22:33:44:55");
+	if (peer == null) { return 2; }
+	string connected = "";
+	try { L2CAPChannel.connect(BluetoothAddress.any(), peer, 0x1001, L2CAP_SECURITY_NONE, 100); } catch (string error) { connected = error; }
+	assert(connected.startsWith("Cannot create an L2CAP socket"));
+	print("PASS: no L2CAP channels here, and the refusal says why");
+	return 0;
+}

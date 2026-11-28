@@ -108,13 +108,27 @@ class USBGadget {
 	/// port is not in device mode
 	class Vector<string> controllers() { return USBGadgetProvider.controllers(); }
 
+	/// Whether the name is a valid single configfs entry.
+	class bool validName(string? name) {
+		if (name == null || name.isEmpty() || name == "." || name.contains("/") || name.contains("..")) { return false; }
+		for (int index = 0; index < name.length; index++) {
+			int code = (int)(unsigned char)name[index];
+			if (code < 32 || code == 127) { return false; }
+		}
+		return true;
+	}
+
 	/// Takes apart a gadget of this name that a crashed process left behind.
 	///
 	/// It unbinds the controller, unmounts the function and removes the
 	/// configfs directories, ignoring what is already gone. It needs root.
 	///
 	/// @param name the gadget's name, as given to `open`
-	class void remove(string name) { USBGadgetProvider.remove(name); }
+	/// @throws for an invalid gadget name
+	class void remove(string name) {
+		if (!USBGadget.validName(name)) { throw f"Invalid USB gadget name '{name}'"; }
+		USBGadgetProvider.remove(name);
+	}
 
 	/// Presents a device on a controller as the gadget `name`.
 	///
@@ -137,6 +151,7 @@ class USBGadget {
 	/// gadget.
 	class USBGadget open(USBVirtualDevice device, string name, string controller = "") {
 		if (device == null || name == null || name.isEmpty()) { throw "A gadget needs a device and a name"; }
+		if (!USBGadget.validName(name)) { throw f"Invalid USB gadget name '{name}'"; }
 		string chosen = controller;
 		if (chosen.isEmpty()) {
 			Vector<string> found = USBGadgetProvider.controllers();

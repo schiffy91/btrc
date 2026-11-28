@@ -397,13 +397,11 @@ class List<T> implements Iterable {
 	/// @returns the length
 	public int iterLen() { return self.len; }
 
-	/// The element at index `n`, found by walking from the front: O(n).
+	/// Returns the element at index `n` during iteration. Finding a list element by index takes O(n).
 	///
-	/// A `for` loop over a `List` follows the links instead of calling this
-	/// method, so it stays O(length) in all.
-	///
-	/// @param n an index in `0..length-1`
-	/// @returns the element at `n`
-	/// @throws "List node n missing (length=len)" when `n` is `length` or more
-	public T iterGet(int n) { return self.nodeAt(n).value; }
+	/// @throws when `n` is negative or at least `length`
+	public T iterGet(int n) {
+		if (n < 0 || n >= self.len) { throw f"List index out of bounds: {n} (length={self.len})"; }
+		return self.nodeAt(n).value;
+	}
 }

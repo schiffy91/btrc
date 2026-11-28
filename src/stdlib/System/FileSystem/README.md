@@ -28,11 +28,14 @@ cases as class methods: `exists`, `isDir`, `isFile`, `isSymlink`, `mkdir`,
 `absolutePath`, `tempDir`, `listDir`, `readText`, `readBytes` and
 `writeText`; the working directory is `Platform.currentDirectory()`.
 `FileSystem.inspect(path, followLinks)` returns the `FileSnapshot` of what is
-there (kind, size, `device()`, `inode()`) or null when nothing is, and
+there (kind, size, `device()`, `inode()`) or null when nothing can be (no such
+entry, a dangling link followed, or a path through a file), and throws for any
+other failure, such as permission denied or a link loop.
 `FileSystem.nativeError(operation, path, code)` turns an errno (a Win32 code
 on Windows) into the `FileSystemError` the package's own calls report.
 `TemporaryDirectory.reserveDirIn(parent, prefix)` creates a private directory
-inside a named parent, for a rename that must stay on that file system. `DirectoryStream` reads one directory
+named `<prefix>.XXXXXX` inside a named parent, for a rename that must stay on
+that file system. `DirectoryStream` reads one directory
 as a stream of names, so a caller that filters entries never materializes the
 whole listing; `close()` reports read or close failure, and a dropped stream
 closes itself.

@@ -155,11 +155,12 @@ class PublicKey {
 	/// The key as an `authorized_keys` line: `ssh-ed25519`, the base64 of the
 	/// key blob and the comment.
 	///
-	/// @param comment text after the key, such as `user@host`; "" writes none
+	/// @param comment text after the key, such as `user@host`; null or "" omits it
 	/// @returns one line, without a line break
-	public string toOpenSSH(string comment = "") {
+	public string toOpenSSH(string? comment = "") {
 		string line = f"{SSHWire.keyType()} {Base64.encode(self.blob())}";
-		return comment.isEmpty() ? line : f"{line} {comment}";
+		if (comment == null || comment.isEmpty()) { return line; }
+		return f"{line} {comment}";
 	}
 
 	/// The fingerprint `ssh-keygen -l` prints for this key.

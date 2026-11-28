@@ -128,17 +128,12 @@ class Bytes {
 		}
 	}
 
-	/// Overwrites every byte with zero through volatile writes, which the C
-	/// compiler cannot remove.
-	///
-	/// The length does not change. Only the bytes inside the current length
-	/// are cleared, so wipe a secret before `clear`, `resize` or `free`. A
-	/// buffer that grew may also have left earlier copies in memory that it
-	/// gave back to the allocator; this does not reach them.
+	/// Overwrites the entire allocation using volatile stores and leaves the length unchanged.
+	/// This also clears bytes retained after a shrink. Copies in previously freed allocations are out of reach.
 	public void wipe() {
-		if (self.data != null && self.len > 0) {
+		if (self.data != null && self.cap > 0) {
 			volatile unsigned char* p = (volatile unsigned char*)self.data;
-			for (int i = 0; i < self.len; i++) {
+			for (int i = 0; i < self.cap; i++) {
 				p[i] = 0;
 			}
 		}

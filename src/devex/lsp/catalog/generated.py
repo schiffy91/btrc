@@ -243,7 +243,7 @@ ARRAY_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("isEmpty", "bool", "method", (), "Whether the array has no slots."),
     BuiltinMemberSpec("free", "void", "method", (), "Drops every element and returns the storage to the allocator."),
     BuiltinMemberSpec("iterLen", "int", "method", (), "The number of slots, for `for` loops."),
-    BuiltinMemberSpec("iterGet", "T", "method", (("int", "i"),), "The element at index `i`, for `for` loops."),
+    BuiltinMemberSpec("iterGet", "T", "method", (("int", "i"),), "Returns the element at index `i` during iteration."),
 )
 
 # Generated from src/stdlib/listnode.btrc
@@ -276,7 +276,7 @@ LIST_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("free", "void", "method", (), "Removes every element; the same as `clear`."),
     BuiltinMemberSpec("toVector", "Vector<T>", "method", (), "A new vector with the elements in list order."),
     BuiltinMemberSpec("iterLen", "int", "method", (), "The number of elements."),
-    BuiltinMemberSpec("iterGet", "T", "method", (("int", "n"),), "The element at index `n`, found by walking from the front: O(n)."),
+    BuiltinMemberSpec("iterGet", "T", "method", (("int", "n"),), "Returns the element at index `n` during iteration. Finding a list element by index takes O(n)."),
 )
 
 # Generated from src/stdlib/map.btrc
@@ -296,7 +296,7 @@ MAP_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("values", "Vector<V>", "method", (), "A new vector of the values, in table order."),
     BuiltinMemberSpec("containsValue", "bool", "method", (("V", "value"),), "Whether any entry's value equals `value`, by scanning every slot."),
     BuiltinMemberSpec("set", "void", "method", (("K", "key"), ("V", "value"),), "Stores `value` under `key`; the same as `put`, and what `m[key] = value` calls."),
-    BuiltinMemberSpec("merge", "void", "method", (("Map<K, V>", "other"),), "Copies every entry of `other` into this map; where both have a key, the value from `other` wins."),
+    BuiltinMemberSpec("merge", "void", "method", (("Map<K, V>?", "other"),), "Copies every entry of `other` into this map; where both have a key, the value from `other` wins."),
     BuiltinMemberSpec("iterLen", "int", "method", (), "The number of entries."),
     BuiltinMemberSpec("iterGet", "K", "method", (("int", "n"),), "The key of the `n`th entry in table order, found by counting from the first slot: O(capacity) per call."),
     BuiltinMemberSpec("iterValueAt", "V", "method", (("int", "n"),), "The value of the `n`th entry in table order: O(capacity) per call."),
@@ -375,7 +375,7 @@ VECTOR_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("reduce", "T", "method", (("T", "init"), ("__fn_ptr<T, T, T>", "fn"),), "Folds the elements from the first to the last into one value."),
     BuiltinMemberSpec("copy", "Vector<T>", "method", (), "A new vector with the same elements in the same order."),
     BuiltinMemberSpec("iterLen", "int", "method", (), "The number of elements, for `for` loops."),
-    BuiltinMemberSpec("iterGet", "T", "method", (("int", "i"),), "The element at index `i`, for `for` loops."),
+    BuiltinMemberSpec("iterGet", "T", "method", (("int", "i"),), "Returns the element at index `i` during iteration."),
 )
 
 # Generated from src/stdlib/ownedclosure.btrc
@@ -653,11 +653,11 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("subst", "string", "method", (("string", "pattern"), ("string", "text"), ("string", "replacement"), ("bool", "all"),), "The substitution that `replace` and `replaceAll` share: copies the text between matches and inserts `replacement` at each match."),
     )),
     ("Strings", (
-        BuiltinMemberSpec("checkedLength", "int", "method", (("string", "s"),), "The length of a string in bytes, up to its first NUL."),
+        BuiltinMemberSpec("checkedLength", "int", "method", (("string", "s"),), "Returns the byte length of a NUL-terminated string. A null string has length zero."),
         BuiltinMemberSpec("copy", "string", "method", (("string", "s"),), "A new string with the same bytes as `s`."),
-        BuiltinMemberSpec("repeat", "string", "method", (("string", "s"), ("int", "count"),), "`s` written `count` times in a row; the same as the built-in `s.repeat(count)`."),
+        BuiltinMemberSpec("repeat", "string", "method", (("string", "s"), ("int", "count"),), "Repeats the text `count` times. Null text or a nonpositive count gives an empty string."),
         BuiltinMemberSpec("join", "string", "method", (("Vector<string>", "items"), ("string", "sep"),), "Joins strings with a separator between each pair; the same as `items.join(sep)`."),
-        BuiltinMemberSpec("replace", "string", "method", (("string", "s"), ("string", "old"), ("string", "replacement"),), "Replaces every non-overlapping occurrence of `old` with `replacement`; the same as the built-in `s.replace(old, replacement)`."),
+        BuiltinMemberSpec("replace", "string", "method", (("string", "s"), ("string", "old"), ("string", "replacement"),), "Replaces non-overlapping matches from left to right. A null replacement deletes each match."),
         BuiltinMemberSpec("split", "Vector<string>", "method", (("string", "s"), ("string", "delim"),), "Splits a string at every occurrence of a delimiter."),
         BuiltinMemberSpec("isDigit", "bool", "method", (("char", "c"),), "Whether a byte is an ASCII digit, `0` through `9`."),
         BuiltinMemberSpec("isAlpha", "bool", "method", (("char", "c"),), "Whether a byte is an ASCII letter, `a` through `z` or `A` through `Z`."),
@@ -716,8 +716,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("authenticate", "void", "method", (("unsigned char*", "tag"), ("unsigned char*", "ciphertext"), ("int", "length"), ("unsigned char*", "associated"), ("int", "associatedLength"), ("unsigned char*", "nonce"), ("unsigned char*", "schedule"), ("int", "rounds"),), "Computes the 16-byte tag over the associated data and the ciphertext, and wipes the hash key and accumulator."),
         BuiltinMemberSpec("seal", "bool", "method", (("unsigned char*", "ciphertext"), ("unsigned char*", "tag"), ("unsigned char*", "plaintext"), ("int", "length"), ("unsigned char*", "associated"), ("int", "associatedLength"), ("unsigned char*", "nonce"), ("unsigned char*", "key"), ("int", "keyLength"),), "Encrypts `length` bytes and writes the detached 16-byte tag."),
         BuiltinMemberSpec("open", "bool", "method", (("unsigned char*", "plaintext"), ("unsigned char*", "ciphertext"), ("int", "length"), ("unsigned char*", "tag"), ("unsigned char*", "associated"), ("int", "associatedLength"), ("unsigned char*", "nonce"), ("unsigned char*", "key"), ("int", "keyLength"),), "Checks the tag and decrypts only when it matches."),
-        BuiltinMemberSpec("sealBytes", "Bytes?", "method", (("Bytes", "plaintext"), ("Bytes", "associated"), ("Bytes", "nonce"), ("Bytes", "key"),), "Encrypts a message and returns the ciphertext followed by the 16-byte tag."),
-        BuiltinMemberSpec("openBytes", "Bytes?", "method", (("Bytes", "ciphertextAndTag"), ("Bytes", "associated"), ("Bytes", "nonce"), ("Bytes", "key"),), "Checks and decrypts what `sealBytes` returned."),
+        BuiltinMemberSpec("sealBytes", "Bytes?", "method", (("Bytes", "plaintext"), ("Bytes", "associated"), ("Bytes", "nonce"), ("Bytes", "key"),), "Encrypts the plaintext and appends its 16-byte authentication tag."),
+        BuiltinMemberSpec("openBytes", "Bytes?", "method", (("Bytes", "ciphertextAndTag"), ("Bytes", "associated"), ("Bytes", "nonce"), ("Bytes", "key"),), "Authenticates the ciphertext with the supplied associated data before returning the plaintext."),
     )),
     ("ChaCha20", (
         BuiltinMemberSpec("load", "unsigned int", "method", (("unsigned char*", "bytes"),), "Reads a 32-bit little-endian word."),
@@ -734,12 +734,12 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("authenticate", "void", "method", (("unsigned char*", "tag"), ("unsigned char*", "ciphertext"), ("int", "length"), ("unsigned char*", "associated"), ("int", "associatedLength"), ("unsigned char*", "nonce"), ("unsigned char*", "key"),), "Computes the 16-byte tag over the associated data and the ciphertext."),
         BuiltinMemberSpec("seal", "bool", "method", (("unsigned char*", "ciphertext"), ("unsigned char*", "tag"), ("unsigned char*", "plaintext"), ("int", "length"), ("unsigned char*", "associated"), ("int", "associatedLength"), ("unsigned char*", "nonce"), ("unsigned char*", "key"),), "Encrypts `length` bytes and writes the detached 16-byte tag."),
         BuiltinMemberSpec("open", "bool", "method", (("unsigned char*", "plaintext"), ("unsigned char*", "ciphertext"), ("int", "length"), ("unsigned char*", "tag"), ("unsigned char*", "associated"), ("int", "associatedLength"), ("unsigned char*", "nonce"), ("unsigned char*", "key"),), "Checks the tag and decrypts only when it matches."),
-        BuiltinMemberSpec("sealBytes", "Bytes?", "method", (("Bytes", "plaintext"), ("Bytes", "associated"), ("Bytes", "nonce"), ("Bytes", "key"),), "Encrypts a message and returns the ciphertext followed by the 16-byte tag."),
-        BuiltinMemberSpec("openBytes", "Bytes?", "method", (("Bytes", "ciphertextAndTag"), ("Bytes", "associated"), ("Bytes", "nonce"), ("Bytes", "key"),), "Checks and decrypts what `sealBytes` returned."),
+        BuiltinMemberSpec("sealBytes", "Bytes?", "method", (("Bytes", "plaintext"), ("Bytes", "associated"), ("Bytes", "nonce"), ("Bytes", "key"),), "Encrypts the plaintext and appends its 16-byte authentication tag."),
+        BuiltinMemberSpec("openBytes", "Bytes?", "method", (("Bytes", "ciphertextAndTag"), ("Bytes", "associated"), ("Bytes", "nonce"), ("Bytes", "key"),), "Authenticates the ciphertext with the supplied associated data before returning the plaintext."),
     )),
     ("ConstantTime", (
         BuiltinMemberSpec("wipe", "void", "method", (("unsigned char*", "data"), ("int", "length"),), "Overwrites `length` bytes with zeros."),
-        BuiltinMemberSpec("wipeBytes", "void", "method", (("Bytes", "data"),), "Zeroes every byte of a `Bytes` buffer and keeps its length."),
+        BuiltinMemberSpec("wipeBytes", "void", "method", (("Bytes", "data"),), "Wipes every byte of the allocation using volatile stores. The current length is preserved."),
         BuiltinMemberSpec("wipeLimbs", "void", "method", (("long long*", "limbs"), ("int", "count"),), "Overwrites `count` 64-bit limbs with zeros through a volatile view."),
         BuiltinMemberSpec("equal", "bool", "method", (("unsigned char*", "left"), ("unsigned char*", "right"), ("int", "length"),), "Whether two raw buffers hold the same `length` bytes."),
         BuiltinMemberSpec("equalBytes", "bool", "method", (("Bytes", "left"), ("Bytes", "right"),), "Whether two `Bytes` buffers hold the same bytes."),
@@ -1239,7 +1239,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("validateEnvironment", "void", "method", (("Vector<string>", "environment"), ("Vector<string>", "unsetEnvironment"),), "Checks a child's environment overrides and unsets before a launch."),
         BuiltinMemberSpec("findExecutable", "string?", "method", (("string", "executable"), ("string", "cwd"), ("Vector<string>", "environment"), ("Vector<string>", "unsetEnvironment"),), "The file `run` would execute for a program name."),
         BuiltinMemberSpec("assignmentHasName", "bool", "method", (("string", "assignment"), ("string", "name"),), "Whether an environment entry `NAME=value` sets a given variable."),
-        BuiltinMemberSpec("descriptorCloseBound", "int", "method", (), "The number of descriptors a child must close after `fork`, as `run` does, for a native launcher that forks on its own."),
+        BuiltinMemberSpec("descriptorCloseBound", "int", "method", (), "Returns the upper descriptor bound to close after a fork. The bound is between 3 and 1048576. On macOS, an unlimited or very large limit uses kern.maxfilesperproc when available."),
         BuiltinMemberSpec("failure", "ExecResult", "method", (("string", "command"), ("string", "message"),), "A result for a child that could not be started: code 127, no output."),
         BuiltinMemberSpec("validOutputs", "bool", "method", (("CommandOutput", "stdout"), ("CommandOutput", "stderr"),), "Whether `run` accepts a pair of output modes."),
         BuiltinMemberSpec("render", "string", "method", (("string", "executable"), ("Vector<string>", "arguments"),), "A program and its arguments as one POSIX shell line, for logs and `ExecResult.command`."),

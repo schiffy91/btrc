@@ -40,7 +40,11 @@ key types are refused (null).
 ## Trust
 
 `TrustedKeys(path)` loads a list, `contains(key)` answers whether a peer is
-trusted, and `add`, `addLine` and `remove` change the list and save it.
+trusted, and `add`, `addLine` and `remove` change the list and save it. A
+missing file is an empty list; a file that is there but cannot be read
+throws. Saving keeps the lines the list does not read (comments, blank lines,
+other key types) where they were, turns line breaks in a label into spaces,
+and writes a new file at mode 0600 before renaming it over the old one.
 
 ## The channel
 

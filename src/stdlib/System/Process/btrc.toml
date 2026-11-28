@@ -51,6 +51,7 @@ symbols = [
 	"btrcPosixTerminatingSignal",
 	"btrcPosixSuppressSigpipe",
 	"btrcPosixWriteNoSigpipe",
+	"btrcPosixDescriptorLimitBound",
 ]
 read-only-borrows = ["btrcPosixWriteNoSigpipe.data"]
 os = ["android", "ios", "linux", "macos"]

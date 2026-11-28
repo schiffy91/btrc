@@ -1,0 +1,25 @@
+/* Strings.repeat and Strings.replace throw when their result would be longer
+ * than an int counts (2147483647 bytes), before allocating it, where the
+ * built-in methods stop the program. Results that fit are unchanged. */
+
+#include <assert.h>
+
+int main() {
+	bool threw = false;
+	try { Strings.repeat("ab", 1500000000); } catch (string error) { threw = error.contains("2147483647"); }
+	assert(threw);
+
+	string thousand = Strings.repeat("a", 1000);
+	string wide = Strings.repeat("xyz", 1000000);
+	threw = false;
+	try { Strings.replace(thousand, "a", wide); } catch (string error) { threw = error.contains("2147483647"); }
+	assert(threw);
+
+	assert(Strings.repeat("ab", 3) == "ababab" && Strings.repeat("ab", 0) == "" && Strings.repeat("ab", -2) == "");
+	assert(Strings.repeat("", 2000000000) == "");
+	assert(Strings.replace("a.b.c", ".", "::") == "a::b::c" && Strings.replace("aaa", "aa", "b") == "ba");
+	assert(Strings.replace(thousand, "a", "") == "" && Strings.replace("abc", "", "x") == "abc");
+	assert(Strings.checkedLength(thousand) == 1000 && Strings.checkedLength("") == 0);
+	print("PASS Strings overflow");
+	return 0;
+}

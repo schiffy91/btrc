@@ -44,7 +44,7 @@ class ProcessHostProvider {
 		throw "ChildProcess.findExecutable is unavailable on Windows";
 	}
 
-	class int descriptorCloseBound() { throw "ChildProcess.descriptorCloseBound is unavailable on Windows"; }
+	class int launcherDescriptorCloseBound() { throw "ChildProcess.descriptorCloseBound is unavailable on Windows"; }
 
 	class void validateEnvironment(Vector<string> environment, Vector<string> unsetEnvironment) {
 		if (environment == null || unsetEnvironment == null || environment.length < 0 || unsetEnvironment.length < 0) {

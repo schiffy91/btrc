@@ -1,7 +1,7 @@
 //! L2CAP channels: Bluetooth's packet connections, which the HID, audio and
 //! serial profiles are built on.
 //!
-//! A channel carries whole packets of up to 4096 bytes in both directions. A
+//! A channel sends packets up to 4096 bytes and receives packets up to 65535 bytes. A
 //! PSM names the service a channel is for, as a port does for TCP. Every
 //! wait takes a timeout in milliseconds, capped at one day; zero or less
 //! tries once without waiting. Sockets are nonblocking underneath, so no call
@@ -70,11 +70,12 @@ enum L2CAPSecurity {
 	L2CAP_SECURITY_AUTHENTICATED = 3
 };
 
-/// Size limits of the channels here.
+/// Packet limits in bytes.
 enum L2CAPLimit {
-	/// The largest packet a channel here sends or receives, in bytes. A
-	/// longer incoming packet is cut to this length.
-	L2CAP_PACKET = 4096
+	/// Maximum outbound packet size.
+	L2CAP_PACKET = 4096,
+	/// Maximum inbound packet size.
+	L2CAP_LARGEST_PACKET = 65535
 };
 
 /// What the module needs from the platform: whether channels exist, and the
@@ -237,7 +238,7 @@ class L2CAPChannel {
 	/// channel is closed or the kernel cannot tell
 	public int unsent() { return self.descriptor >= 0 ? L2CAPProvider.unsent(self.descriptor) : 0; }
 
-	/// Receives the next packet.
+	/// Appends the entire next packet, up to 65535 bytes.
 	///
 	/// @param packet the buffer the packet is appended to
 	/// @param timeoutMilliseconds how long to wait for a packet; 0 or less
@@ -247,11 +248,11 @@ class L2CAPChannel {
 	/// channel, `L2CAP_FAILED` when it failed, is closed or `packet` is null.
 	/// Closed and failed channels are closed here too.
 	public int receive(Bytes? packet, int timeoutMilliseconds) {
-		unsigned char buffer[4096];
+		unsigned char buffer[65535];
 		if (self.descriptor < 0 || packet == null) { return L2CAP_FAILED; }
 		long long deadline = L2CAP.deadlineAfter(timeoutMilliseconds);
 		while (true) {
-			int count = btrcBluetoothReadPacket(self.descriptor, buffer, L2CAP_PACKET);
+			int count = btrcBluetoothReadPacket(self.descriptor, buffer, L2CAP_LARGEST_PACKET);
 			if (count > 0) {
 				packet.appendRaw((char*)buffer, count);
 				return count;

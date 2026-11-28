@@ -46,6 +46,14 @@ import Library.Hardware.USB.USBDescriptors;
 import Library.Hardware.USB.USBIP;
 import Library.Net.Sockets;
 
+/// Status returned before a device transfer reaches the kernel.
+enum USBHostStatus {
+	/// The device handle is closed (EBADF).
+	USB_HOST_CLOSED = -9,
+	/// A transfer argument is invalid (EINVAL).
+	USB_HOST_INVALID = -22
+};
+
 /// Questions about this machine's USB host side.
 class USBHost {
 	/// Whether this target can open devices and attach USB/IP ones.
@@ -145,11 +153,11 @@ class USBHostDevice {
 	/// most 4096
 	/// @param reply the bytes to append the reply to
 	/// @param timeoutMilliseconds how long to wait; 0 waits without limit
-	/// @returns the reply's length, or a negative errno; -1 when the device is
-	/// closed, an argument is null or `setup.length` is over 4096
+	/// @returns bytes read or a negative errno, including USB_HOST_CLOSED and USB_HOST_INVALID
 	public int controlIn(USBSetup setup, Bytes reply, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
-		if (self.handle < 0 || setup == null || reply == null || setup.length > 4096) { return -1; }
+		if (self.handle < 0) { return USB_HOST_CLOSED; }
+		if (setup == null || reply == null || setup.length > 4096) { return USB_HOST_INVALID; }
 		int count = USBHostProvider.control(self.handle, setup.requestType, setup.request, setup.value, setup.index, buffer, setup.length, timeoutMilliseconds);
 		if (count > 0) { reply.appendRaw((char*)buffer, count); }
 		return count;
@@ -164,7 +172,8 @@ class USBHostDevice {
 	/// closed, an argument is null or `data` is over 4096 bytes
 	public int controlOut(USBSetup setup, Bytes data, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
-		if (self.handle < 0 || setup == null || data == null || data.length > 4096) { return -1; }
+		if (self.handle < 0) { return USB_HOST_CLOSED; }
+		if (setup == null || data == null || data.length > 4096) { return USB_HOST_INVALID; }
 		for (int i = 0; i < data.length; i++) { buffer[i] = (unsigned char)data.get(i); }
 		return USBHostProvider.control(self.handle, setup.requestType, setup.request, setup.value, setup.index, buffer, data.length, timeoutMilliseconds);
 	}
@@ -181,7 +190,8 @@ class USBHostDevice {
 	/// closed, `packet` is null or `capacity` is out of range
 	public int transferIn(int endpoint, int capacity, Bytes packet, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
-		if (self.handle < 0 || packet == null || capacity < 0 || capacity > 4096) { return -1; }
+		if (self.handle < 0) { return USB_HOST_CLOSED; }
+		if (packet == null || capacity < 0 || capacity > 4096) { return USB_HOST_INVALID; }
 		int count = USBHostProvider.transfer(self.handle, 0x80 | (endpoint & 0x0F), buffer, capacity, timeoutMilliseconds);
 		if (count > 0) { packet.appendRaw((char*)buffer, count); }
 		return count;
@@ -198,7 +208,8 @@ class USBHostDevice {
 	/// closed, `packet` is null or over 4096 bytes
 	public int transferOut(int endpoint, Bytes packet, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
-		if (self.handle < 0 || packet == null || packet.length > 4096) { return -1; }
+		if (self.handle < 0) { return USB_HOST_CLOSED; }
+		if (packet == null || packet.length > 4096) { return USB_HOST_INVALID; }
 		for (int i = 0; i < packet.length; i++) { buffer[i] = (unsigned char)packet.get(i); }
 		return USBHostProvider.transfer(self.handle, endpoint & 0x0F, buffer, packet.length, timeoutMilliseconds);
 	}

@@ -265,19 +265,13 @@ class ChildProcess {
 		return ProcessHostProvider.assignmentHasName(assignment, name);
 	}
 
-	/// The number of descriptors a child must close after `fork`, as `run`
-	/// does, for a native launcher that forks on its own.
+	/// Returns the upper descriptor bound to close after a fork. The bound is between 3 and 1048576.
+	/// On macOS, an unlimited or very large limit uses kern.maxfilesperproc when available.
 	///
-	/// It is the process's hard `RLIMIT_NOFILE` limit; on macOS an unlimited
-	/// or very large limit is replaced by `kern.maxfilesperproc`.
-	///
-	/// @returns the bound, at least 3 and at most 1048576
-	/// @throws "Cannot read the process's descriptor limit" when the limit
-	/// cannot be read, is unlimited, or is above 1048576
-	/// @platform windows unsupported Always throws
-	/// "ChildProcess.descriptorCloseBound is unavailable on Windows".
+	/// @throws when the descriptor limit cannot be read
+	/// @platform windows unsupported Windows has no fork or RLIMIT_NOFILE.
 	class int descriptorCloseBound() {
-		int bound = ProcessHostProvider.descriptorCloseBound();
+		int bound = ProcessHostProvider.launcherDescriptorCloseBound();
 		if (bound < 0) {
 			throw "Cannot read the process's descriptor limit";
 		}

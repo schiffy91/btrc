@@ -70,9 +70,8 @@ class GzipCRC32 {
 	}
 }
 
-/// Decompresses gzip data held in memory.
-///
-/// Every member is static.
+/// Decodes concatenated gzip members and verifies their sizes and CRC-32 checksums.
+/// Zero padding may follow the last member.
 class Gzip {
 	/// Decompresses a complete gzip file.
 	///
@@ -99,8 +98,15 @@ class Gzip {
 		var crc = GzipCRC32();
 		var result = Bytes();
 		var block = Bytes.zeros(32768);
+		bool first = true;
 		while (stream.more()) {
 			int header = stream.inputOffset();
+			if (!first) {
+				bool padding = true;
+				for (int i = header; padding && i < input.length; i++) { padding = input.get(i) == 0; }
+				if (padding) { break; }
+			}
+			first = false;
 			if (stream.byte() != 31 || stream.byte() != 139 || stream.byte() != 8) { throw "Invalid gzip member header"; }
 			int flags = stream.byte();
 			if ((flags & 224) != 0) { throw "Reserved gzip flags"; }

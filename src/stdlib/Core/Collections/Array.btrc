@@ -231,12 +231,11 @@ class Array<T> implements Iterable {
 	/// @returns the length
 	public int iterLen() { return self.len; }
 
-	/// The element at index `i`, for `for` loops.
+	/// Returns the element at index `i` during iteration.
 	///
-	/// Unlike `get`, this method does not check `i`; a `for` loop only asks
-	/// for indexes below `iterLen()`.
-	///
-	/// @param i an index in `0..length-1`
-	/// @returns the element at `i`
-	public T iterGet(int i) { return self.data[i]; }
+	/// @throws when `i` is negative or at least `length`
+	public T iterGet(int i) {
+		if (i < 0 || i >= self.len) { throw f"Array index out of bounds: {i} (length={self.len})"; }
+		return self.data[i];
+	}
 }

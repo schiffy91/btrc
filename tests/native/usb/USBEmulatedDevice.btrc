@@ -121,10 +121,115 @@ class USBEmulatedDevice {
 		assert(USBEmulatedDevice.refused(stranger, "9-9"));
 		USBEmulatedDevice.unplug(wrong, other);
 	}
+
+	/* Write raw bytes to the host's stream, as an export would. */
+	class void send(int descriptor, unsigned char* bytes, int count) { assert(write(descriptor, bytes, (size_t)count) == (ssize_t)count); }
+
+	/* A transfer reply: `payload` bytes of value `fill` follow for IN data. */
+	class void reply(int descriptor, long long sequence, int payload, int fill, int cut) {
+		unsigned char frame[USBIP_HEADER + 64];
+		USBIPWire.reply(frame, USBIP_SUBMIT_REPLY, sequence, 0, payload);
+		for (int index = 0; index < payload; index++) { frame[USBIP_HEADER + index] = (unsigned char)fill; }
+		int total = USBIP_HEADER + payload;
+		USBEmulatedDevice.send(descriptor, frame, cut > 0 ? cut : total);
+		if (cut > 0) { USBEmulatedDevice.send(descriptor, frame + cut, total - cut); }
+	}
+
+	/* The sequence number of the next request the host wrote. */
+	class long long request(int descriptor) {
+		unsigned char header[USBIP_HEADER];
+		assert(read(descriptor, header, (size_t)USBIP_HEADER) == (ssize_t)USBIP_HEADER);
+		return USBIPWire.u32(header, 4);
+	}
+
+	/* A transfer that timed out is still answered, late; the host drops that
+	 * reply instead of failing the next transfer on it, and a reply that
+	 * arrives in pieces across a timeout is not lost. */
+	class void lateReplies() {
+		int pair[2];
+		assert(socketpair((int)AF_UNIX, (int)SOCK_STREAM, 0, pair) == 0);
+		USBIPHost host = USBIPHost(TCPStream.adopt(pair[0], IPv4Address.loopback()), 100);
+		assert(host.transferIn(1, 64, Bytes()) == USBIP_TIMED_OUT);
+		long long first = USBEmulatedDevice.request(pair[1]);
+		assert(host.transferOut(2, Bytes.fromString("x")) == USBIP_TIMED_OUT);
+		long long second = USBEmulatedDevice.request(pair[1]);
+		unsigned char ignored[1];
+		assert(read(pair[1], ignored, (size_t)1) == (ssize_t)1);
+		USBEmulatedDevice.reply(pair[1], first, 3, 0xEE, 0);
+		USBEmulatedDevice.reply(pair[1], second, 0, 0, 0);
+		/* The host writes the third request before reading; its reply is
+		 * already queued behind the two late ones. */
+		USBEmulatedDevice.reply(pair[1], second + 1LL, 2, 0x42, 0);
+		Bytes packet = Bytes();
+		assert(host.transferIn(1, 64, packet) == 2 && packet.length == 2 && packet.get(0) == 0x42);
+		assert(USBEmulatedDevice.request(pair[1]) == second + 1LL);
+
+		/* Half a reply, a timeout, then the rest and the next reply. */
+		unsigned char header[USBIP_HEADER];
+		USBIPWire.reply(header, USBIP_SUBMIT_REPLY, second + 2LL, 0, 4);
+		USBEmulatedDevice.send(pair[1], header, 20);
+		assert(host.transferIn(1, 64, Bytes()) == USBIP_TIMED_OUT);
+		assert(USBEmulatedDevice.request(pair[1]) == second + 2LL);
+		unsigned char rest[USBIP_HEADER + 4];
+		for (int index = 0; index < USBIP_HEADER - 20; index++) { rest[index] = header[20 + index]; }
+		for (int index = 0; index < 4; index++) { rest[USBIP_HEADER - 20 + index] = (unsigned char)0x11; }
+		USBEmulatedDevice.send(pair[1], rest, USBIP_HEADER - 20 + 4);
+		USBEmulatedDevice.reply(pair[1], second + 3LL, 1, 0x7F, 30);
+		Bytes next = Bytes();
+		assert(host.transferIn(1, 64, next) == 1 && next.get(0) == 0x7F);
+		host.connection().close();
+		close(pair[1]);
+	}
+
+	/* An export may list more devices than fit any fixed table; every entry
+	 * is read, so the stream stays in step for the next request. */
+	class void longDeviceList() {
+		int pair[2];
+		assert(socketpair((int)AF_UNIX, (int)SOCK_STREAM, 0, pair) == 0);
+		unsigned char listing[12 + 20 * (USBIP_DEVICE + 4)];
+		USBIPWire.operation(listing, USBIP_REPLY_DEVICES, 0);
+		USBIPWire.putU32(listing, 8, 20LL);
+		USBDeviceDescription description = EchoPad.description();
+		for (int entry = 0; entry < 20; entry++) {
+			unsigned char* at = listing + 12 + entry * (USBIP_DEVICE + 4);
+			USBIPWire.device(at, description);
+			USBIPWire.putU16(at, 302, entry);
+			USBIPWire.zero(at + USBIP_DEVICE, 4);
+		}
+		USBEmulatedDevice.send(pair[1], listing, 12 + 20 * (USBIP_DEVICE + 4));
+		unsigned char refusal[8];
+		USBIPWire.operation(refusal, USBIP_REPLY_IMPORT, 1);
+		USBEmulatedDevice.send(pair[1], refusal, 8);
+		USBIPHost host = USBIPHost(TCPStream.adopt(pair[0], IPv4Address.loopback()), 2000);
+		Vector<USBIPDevice> listed = host.devices();
+		assert(listed.length == 20 && listed.get(19).product == 19);
+		assert(USBEmulatedDevice.refused(host, "1-1"));
+		host.connection().close();
+		close(pair[1]);
+	}
+
+	/* A gadget name reaches configfs and a mount point as root, so one that
+	 * is not a single entry name is refused before anything is touched. */
+	class void gadgetNames() {
+		assert(USBGadget.validName("btrc-pad") && USBGadget.validName("pad.1"));
+		Vector<string> invalid = ["", ".", "..", "../etc", "a/b", "a..b", "pad\n", "/abs"];
+		for name in invalid {
+			assert(!USBGadget.validName(name));
+			string removed = "";
+			try { USBGadget.remove(name); } catch (string error) { removed = error; }
+			assert(removed.startsWith("Invalid USB gadget name") || (name.isEmpty() && !removed.isEmpty()));
+			string opened = "";
+			try { USBGadget.open(USBVirtualDevice(EchoPad.description(), EchoPad()), name); } catch (string error) { opened = error; }
+			assert(opened.startsWith("Invalid USB gadget name") || (name.isEmpty() && opened == "A gadget needs a device and a name"));
+		}
+	}
 }
 
 int main() {
 	USBEmulatedDevice.run();
+	USBEmulatedDevice.lateReplies();
+	USBEmulatedDevice.longDeviceList();
+	USBEmulatedDevice.gadgetNames();
 	print("PASS: emulated USB device over USB/IP");
 	return 0;
 }

@@ -1331,6 +1331,10 @@ class FileSystemHostProvider {
 
 	class bool isMissingError(int err) { return err == ENOENT; }
 
+	/* ENOTDIR is POSIX's; the Windows codes that mean nothing is there
+	 * (file or path not found) already classify as not found. */
+	class bool isNotDirectoryError(int err) { return false; }
+
 	class int invalidErrorCode() { return EINVAL; }
 
 	class int chmodPath(string path, int mode) {

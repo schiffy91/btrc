@@ -7,6 +7,7 @@ binary imports on each host.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -191,6 +192,45 @@ def test_reads_the_key_pair_ssh_keygen_writes(compiler: str, tmp_path: Path, req
     )
     assert derived.returncode == 0, derived.stderr
     assert derived.stdout.split()[:2] == wrote.stdout.split()[:2]
+
+
+WIPE = """\
+import Library.Core.Bytes;
+import Library.Crypto.Primitives.ConstantTime;
+
+int main() {
+	Bytes secret = Bytes.fromString("a secret the next free must not leave behind");
+	ConstantTime.wipeBytes(secret);
+	return secret.get(0);
+}
+"""
+
+
+def _function_body(c_source: str, name: str) -> str:
+    """The definition of the C function `name` in `c_source`, up to its closing brace."""
+    found = re.search(rf"^(?:static )?void {name}\([^;{{]*\) {{$", c_source, re.MULTILINE)
+    assert found is not None, f"{name} is not defined"
+    return c_source[found.start() : c_source.index("\n}\n", found.end())]
+
+
+def test_a_bytes_wipe_stores_through_a_volatile_pointer(
+    compiler: str, tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    """ConstantTime.wipeBytes zeroes through Bytes.wipe, not Bytes.set.
+
+    Plain stores into a buffer that is freed next are dead to an optimizer, so
+    one may drop them. Bytes.wipe reads its pointer through a volatile object
+    first, and covers the whole allocation.
+    """
+    source = tmp_path / "Wipe.btrc"
+    source.write_text(WIPE)
+    generated = tmp_path / f"wipe-{compiler}.c"
+    _transpile(compiler, source, generated, request)
+    text = generated.read_text()
+    wipe_bytes = _function_body(text, "ConstantTime_wipeBytes")
+    assert "Bytes_wipe(" in wipe_bytes and "Bytes_set(" not in wipe_bytes
+    wipe = _function_body(text, "Bytes_wipe")
+    assert "volatile" in wipe and "self->cap" in wipe
 
 
 def test_both_frontends_plan_the_crypto_group_alike(tmp_path: Path, request: pytest.FixtureRequest) -> None:

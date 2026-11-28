@@ -1,5 +1,16 @@
 import Library.Core.Compression.ZlibReader;
 
+/* Read `count` of the 9 bytes, then finish(false); what it threw, or "". */
+string lenientFinish(Bytes bytes, int count) {
+	try {
+		unsigned char target[9];
+		var reader = ZlibReader(bytes, [0, bytes.length]);
+		reader.read(target, count);
+		reader.finish(false);
+	} catch (string error) { return error; }
+	return "";
+}
+
 /* A zlib stream carrying "abcabcabc" with a backwards match. It is
  * divided between input ranges (including an empty range) and output
  * reads. Exactly-sized consumers also require the Adler trailer and
@@ -30,6 +41,16 @@ int main() {
 		} catch (string error) { refused = true; }
 		if (!refused) { throw "Invalid zlib stream was accepted"; }
 	}
+
+	/* finish(false): a reader that stops early is not checked, one that
+	 * read everything is, and input after the trailer is allowed. */
+	var damaged = input.slice(0, input.length);
+	damaged.set(damaged.length - 1, 0);
+	if (lenientFinish(damaged, 8) != "") { throw "A zlib reader that stopped early was checked"; }
+	if (!lenientFinish(damaged, 9).contains("Adler-32")) { throw "A whole zlib stream skipped its Adler-32 check"; }
+	var trailing = input.slice(0, input.length);
+	trailing.append(0);
+	if (lenientFinish(trailing, 9) != "") { throw "finish(false) refused input after the trailer"; }
 	print("PASS ZlibReader");
 	return 0;
 }

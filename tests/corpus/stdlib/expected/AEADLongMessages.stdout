@@ -1,0 +1,4 @@
+PASS ChaCha20-Poly1305
+PASS AES-128-GCM
+PASS AES-256-GCM
+PASS empty and malformed inputs

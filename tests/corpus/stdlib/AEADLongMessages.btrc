@@ -1,0 +1,64 @@
+/* AES-GCM and ChaCha20-Poly1305 sealBytes/openBytes past the 16,624-byte
+ * message and 256-byte associated-data caps they used to have: a
+ * 20,000-byte message under 300 bytes of associated data, checked against
+ * the SHA-256 of what an independent implementation sealed, then opened,
+ * and refused once altered. Pure btrc, so every target runs it. */
+
+import Library.Crypto.Hash.SHA256;
+import Library.Crypto.Primitives.AESGCM;
+import Library.Crypto.Primitives.ChaCha20;
+import Library.Testing;
+
+class LongMessages {
+	class Bytes pattern(int count, int multiplier, int offset) {
+		Bytes out = Bytes();
+		for (int index = 0; index < count; index++) { out.append((index * multiplier + offset) & 255); }
+		return out;
+	}
+
+	class Bytes counting(int count) { return LongMessages.pattern(count, 1, 0); }
+
+	class void check(string name, Bytes? sealed, string digest, string tag, Bytes? opened, Bytes? altered, Bytes plain) {
+		if (sealed == null || opened == null) { throw f"{name}: a long message was refused"; }
+		Expect.isTrue(sealed.length == plain.length + 16);
+		Expect.isTrue(SHA256.digestBytes(sealed) == digest);
+		Expect.isTrue(sealed.slice(sealed.length - 16, sealed.length).toHex() == tag);
+		Expect.isTrue(opened == plain);
+		Expect.isTrue(altered == null);
+		print(f"PASS {name}");
+	}
+}
+
+int main() {
+	Bytes plain = LongMessages.pattern(20000, 7, 3);
+	Bytes associated = LongMessages.pattern(300, 13, 1);
+	Bytes nonce = LongMessages.counting(12);
+	Bytes wide = LongMessages.counting(32);
+	Bytes narrow = LongMessages.counting(16);
+
+	Bytes? chacha = ChaCha20Poly1305.sealBytes(plain, associated, nonce, wide);
+	if (chacha == null) { throw "ChaCha20-Poly1305 refused a long message"; }
+	Bytes changed = chacha.slice(0, chacha.length);
+	changed.set(19000, changed.get(19000) ^ 1);
+	LongMessages.check("ChaCha20-Poly1305", chacha, "f38a516c0d07cdc4a16dc7134b9788a9498046969f92a4a1a9adef25723e4b00", "4324cef885e2bf87fea6292344b6597d", ChaCha20Poly1305.openBytes(chacha, associated, nonce, wide), ChaCha20Poly1305.openBytes(changed, associated, nonce, wide), plain);
+
+	Bytes? aes128 = AESGCM.sealBytes(plain, associated, nonce, narrow);
+	if (aes128 == null) { throw "AES-128-GCM refused a long message"; }
+	Bytes shorter = associated.slice(0, 299);
+	LongMessages.check("AES-128-GCM", aes128, "cd4c34d4a39232e652b857ccda0d5151961099e57a058f1c16085abe663ba2a6", "830360e5d8d951b80e634a1de3c7dba3", AESGCM.openBytes(aes128, associated, nonce, narrow), AESGCM.openBytes(aes128, shorter, nonce, narrow), plain);
+
+	Bytes? aes256 = AESGCM.sealBytes(plain, associated, nonce, wide);
+	if (aes256 == null) { throw "AES-256-GCM refused a long message"; }
+	Bytes cut = aes256.slice(0, aes256.length - 1);
+	LongMessages.check("AES-256-GCM", aes256, "43ef21f3c47e4d284e73afc692263ef30fbb43080fb690fccbf5cc9d337d54d3", "c782dfce9f6cfac989cb09fdebd3e0b8", AESGCM.openBytes(aes256, associated, nonce, wide), AESGCM.openBytes(cut, associated, nonce, wide), plain);
+
+	/* An empty message still carries its tag, and opens to nothing. */
+	Bytes? empty = ChaCha20Poly1305.sealBytes(Bytes(), Bytes(), nonce, wide);
+	if (empty == null) { throw "ChaCha20-Poly1305 refused an empty message"; }
+	Bytes? none = ChaCha20Poly1305.openBytes(empty, Bytes(), nonce, wide);
+	Expect.isTrue(empty.length == 16 && none != null && none.length == 0);
+	Expect.isTrue(AESGCM.sealBytes(plain, associated, LongMessages.counting(11), wide) == null);
+	Expect.isTrue(AESGCM.openBytes(LongMessages.counting(15), associated, nonce, wide) == null);
+	print("PASS empty and malformed inputs");
+	return 0;
+}

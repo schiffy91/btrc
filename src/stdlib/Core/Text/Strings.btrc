@@ -10,9 +10,7 @@
 //! `.removePrefix()`, `.removeSuffix()`, `.isEmpty()`, `.isBlank()`,
 //! `.isDigit()`, `.isAlpha()`, `.isAlnum()`, `.isUpper()`, `.isLower()`,
 //! `.split()`, `.toInt()`, `.toFloat()`, `.toDouble()`, `.toLong()` and
-//! `.toBool()`. `Strings.repeat`, `replace`, `count` and `find` call the
-//! built-in of the same name, so both spellings share one implementation and
-//! one null contract; new code calls the built-ins.
+//! `.toBool()`. The static `repeat` and `replace` methods throw if the result exceeds the maximum string length.
 //!
 //! Every `Strings` operation works on bytes, not on Unicode text. Lengths,
 //! indices, offsets and slices count bytes, and a string ends at its first NUL
@@ -44,17 +42,15 @@ import Library.Core.Collections.Vector;
 ///
 /// @see UTF8
 class Strings {
-	/// The length of a string in bytes, up to its first NUL.
+	/// Returns the byte length of a NUL-terminated string. A null string has length zero.
 	///
-	/// Long strings that the runtime tracks are measured once and the result
-	/// is cached, so repeated calls on a large text stay cheap. The process
-	/// ends with a message if a string is longer than 2147483647 bytes.
-	///
-	/// @param s the string to measure; null counts as 0
-	/// @returns the byte count, never negative
-	/* Raw C memory boundaries repeat this nonnegative postcondition locally so
-	 * strict optimizing compilers can prove every signed-to-size_t conversion. */
-	class int checkedLength(string s) { return __btrc_string_length(s); }
+	/// @throws when the string exceeds 2147483647 bytes
+	class int checkedLength(string s) {
+		if (s == null) { return 0; }
+		size_t length = strlen(s);
+		if (length > (size_t)2147483647) { throw "A string is longer than 2147483647 bytes"; }
+		return (int)length;
+	}
 
 	/// A new string with the same bytes as `s`.
 	///
@@ -70,15 +66,15 @@ class Strings {
 		return __btrc_string_adopt(result);
 	}
 
-	/// `s` written `count` times in a row; the same as the built-in `s.repeat(count)`.
+	/// Repeats the text `count` times. Null text or a nonpositive count gives an empty string.
 	///
-	/// The process ends with a message if the result would be longer than
-	/// 2147483647 bytes.
-	///
-	/// @param s the text to repeat; null gives ""
-	/// @param count how many copies; 0 or less gives ""
-	/// @returns the repeated text
-	class string repeat(string s, int count) { return s.repeat(count); }
+	/// @throws when the result exceeds 2147483647 bytes
+	class string repeat(string s, int count) {
+		if (s == null || count <= 0) { return ""; }
+		int length = Strings.checkedLength(s);
+		if (length > 0 && count > 2147483647 / length) { throw f"Strings.repeat: {count} copies of {length} bytes exceed 2147483647 bytes"; }
+		return s.repeat(count);
+	}
 
 	/// Joins strings with a separator between each pair; the same as `items.join(sep)`.
 	///
@@ -89,18 +85,21 @@ class Strings {
 	/// @see Vector.join
 	class string join(Vector<string> items, string sep) { return items == null ? "" : items.join(sep); }
 
-	/// Replaces every non-overlapping occurrence of `old` with `replacement`;
-	/// the same as the built-in `s.replace(old, replacement)`.
+	/// Replaces non-overlapping matches from left to right. A null replacement deletes each match.
 	///
-	/// The search runs left to right and does not rescan replaced text. The
-	/// process ends with a message if the result would be longer than
-	/// 2147483647 bytes.
-	///
-	/// @param s the text to search; null gives ""
-	/// @param old the text to find; null or "" leaves `s` unchanged
-	/// @param replacement the text to insert; null deletes each match
-	/// @returns a new string with the replacements made
-	class string replace(string s, string old, string replacement) { return s.replace(old, replacement); }
+	/// @throws when the result exceeds 2147483647 bytes
+	class string replace(string s, string old, string replacement) {
+		if (s != null) {
+			int length = Strings.checkedLength(s);
+			int oldLength = Strings.checkedLength(old);
+			int newLength = Strings.checkedLength(replacement);
+			if (oldLength > 0 && newLength > oldLength) {
+				long long total = (long long)length + (long long)s.count(old) * (long long)(newLength - oldLength);
+				if (total > 2147483647LL) { throw f"Strings.replace: the result would be {total} bytes, more than 2147483647"; }
+			}
+		}
+		return s.replace(old, replacement);
+	}
 
 	/// Splits a string at every occurrence of a delimiter.
 	///

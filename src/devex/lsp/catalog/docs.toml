@@ -69,7 +69,7 @@ doc = "Checks the tag and decrypts only when it matches."
 [[members]]
 type = "AESGCM"
 name = "openBytes"
-doc = "Checks and decrypts what `sealBytes` returned."
+doc = "Authenticates the ciphertext with the supplied associated data before returning the plaintext."
 
 [[members]]
 type = "AESGCM"
@@ -79,7 +79,7 @@ doc = "Encrypts `length` bytes and writes the detached 16-byte tag."
 [[members]]
 type = "AESGCM"
 name = "sealBytes"
-doc = "Encrypts a message and returns the ciphertext followed by the 16-byte tag."
+doc = "Encrypts the plaintext and appends its 16-byte authentication tag."
 
 [[members]]
 type = "AdvisoryFileLock"
@@ -264,7 +264,7 @@ doc = "Whether the array has no slots."
 [[members]]
 type = "Array"
 name = "iterGet"
-doc = "The element at index `i`, for `for` loops."
+doc = "Returns the element at index `i` during iteration."
 
 [[members]]
 type = "Array"
@@ -1909,7 +1909,7 @@ doc = "Every byte, copied into a new string with a NUL added at the end."
 [[members]]
 type = "Bytes"
 name = "wipe"
-doc = "Overwrites every byte with zero through volatile writes, which the C compiler cannot remove."
+doc = "Overwrites the entire allocation using volatile stores and leaves the length unchanged. This also clears bytes retained after a shrink. Copies in previously freed allocations are out of reach."
 
 [[members]]
 type = "Bytes"
@@ -2659,7 +2659,7 @@ doc = "Checks the tag and decrypts only when it matches."
 [[members]]
 type = "ChaCha20Poly1305"
 name = "openBytes"
-doc = "Checks and decrypts what `sealBytes` returned."
+doc = "Authenticates the ciphertext with the supplied associated data before returning the plaintext."
 
 [[members]]
 type = "ChaCha20Poly1305"
@@ -2669,7 +2669,7 @@ doc = "Encrypts `length` bytes and writes the detached 16-byte tag."
 [[members]]
 type = "ChaCha20Poly1305"
 name = "sealBytes"
-doc = "Encrypts a message and returns the ciphertext followed by the 16-byte tag."
+doc = "Encrypts the plaintext and appends its 16-byte authentication tag."
 
 [[members]]
 type = "ChildDescriptorMapping"
@@ -2694,7 +2694,7 @@ doc = "Closes both ends of a pipe from `openPipe` and sets them to -1."
 [[members]]
 type = "ChildProcess"
 name = "descriptorCloseBound"
-doc = "The number of descriptors a child must close after `fork`, as `run` does, for a native launcher that forks on its own."
+doc = "Returns the upper descriptor bound to close after a fork. The bound is between 3 and 1048576. On macOS, an unlimited or very large limit uses kern.maxfilesperproc when available."
 
 [[members]]
 type = "ChildProcess"
@@ -2899,7 +2899,7 @@ doc = "Overwrites `length` bytes with zeros."
 [[members]]
 type = "ConstantTime"
 name = "wipeBytes"
-doc = "Zeroes every byte of a `Bytes` buffer and keeps its length."
+doc = "Wipes every byte of the allocation using volatile stores. The current length is preserved."
 
 [[members]]
 type = "ConstantTime"
@@ -7654,7 +7654,7 @@ doc = "A new JSON integer."
 [[members]]
 type = "JSONValue"
 name = "makeIntegral"
-doc = "A new JSON integer outside the range of `int`, kept as a double."
+doc = "Stores a whole number outside the range of `int` as a double."
 
 [[members]]
 type = "JSONValue"
@@ -7679,12 +7679,12 @@ doc = "Parses one JSON document."
 [[members]]
 type = "JSONValue"
 name = "push"
-doc = "Appends an element to an array."
+doc = "Appends a reference to `child` to this array."
 
 [[members]]
 type = "JSONValue"
 name = "set"
-doc = "Adds a member to an object, or replaces the value of an existing key in place."
+doc = "Adds an object member or replaces its value in place. New keys retain insertion order."
 
 [[members]]
 type = "JSONValue"
@@ -7784,7 +7784,7 @@ doc = "Sends this channel's packets ahead of other traffic on the adapter."
 [[members]]
 type = "L2CAPChannel"
 name = "receive"
-doc = "Receives the next packet."
+doc = "Appends the entire next packet, up to 65535 bytes."
 
 [[members]]
 type = "L2CAPChannel"
@@ -7924,7 +7924,7 @@ doc = "Whether the list has no elements."
 [[members]]
 type = "List"
 name = "iterGet"
-doc = "The element at index `n`, found by walking from the front: O(n)."
+doc = "Returns the element at index `n` during iteration. Finding a list element by index takes O(n)."
 
 [[members]]
 type = "List"
@@ -11333,6 +11333,11 @@ doc = "Keys the session for sending and returns the header the receiver needs."
 
 [[members]]
 type = "SecretStreamSession"
+name = "lastTag"
+doc = "Returns the tag from the last successfully opened message. A failed open leaves it unchanged. It is -1 after initialization or a wipe."
+
+[[members]]
+type = "SecretStreamSession"
 name = "openBytes"
 doc = "Opens the next sealed message of the stream."
 
@@ -11709,7 +11714,7 @@ doc = "Copies the contents into a new string."
 [[members]]
 type = "Strings"
 name = "checkedLength"
-doc = "The length of a string in bytes, up to its first NUL."
+doc = "Returns the byte length of a NUL-terminated string. A null string has length zero."
 
 [[members]]
 type = "Strings"
@@ -11774,12 +11779,12 @@ doc = "Whether `left` sorts before `right` in byte order."
 [[members]]
 type = "Strings"
 name = "repeat"
-doc = "`s` written `count` times in a row; the same as the built-in `s.repeat(count)`."
+doc = "Repeats the text `count` times. Null text or a nonpositive count gives an empty string."
 
 [[members]]
 type = "Strings"
 name = "replace"
-doc = "Replaces every non-overlapping occurrence of `old` with `replacement`; the same as the built-in `s.replace(old, replacement)`."
+doc = "Replaces non-overlapping matches from left to right. A null replacement deletes each match."
 
 [[members]]
 type = "Strings"
@@ -12879,7 +12884,7 @@ doc = "Trusts the key in an OpenSSH key line, labelled as the line labels it, an
 [[members]]
 type = "TrustedKeys"
 name = "contains"
-doc = "Whether `key` is trusted."
+doc = "Whether the key is in the file."
 
 [[members]]
 type = "TrustedKeys"
@@ -12889,17 +12894,27 @@ doc = "The label a trusted key was given."
 [[members]]
 type = "TrustedKeys"
 name = "length"
-doc = "How many keys are trusted."
+doc = "The number of trusted keys."
 
 [[members]]
 type = "TrustedKeys"
 name = "list"
-doc = "The trusted keys with their labels."
+doc = "Returns a new vector of the stored entries in file order."
 
 [[members]]
 type = "TrustedKeys"
 name = "remove"
 doc = "Stops trusting `key` and saves."
+
+[[members]]
+type = "TrustedKeysLine"
+name = "entry"
+doc = "The parsed key, if recognized."
+
+[[members]]
+type = "TrustedKeysLine"
+name = "text"
+doc = "The original text of an unrecognized line."
 
 [[members]]
 type = "USBBytes"
@@ -13075,6 +13090,11 @@ doc = "Does what is due without blocking: answers the host's requests, hands arr
 type = "USBGadget"
 name = "supported"
 doc = "Whether this target can act as a USB device at all."
+
+[[members]]
+type = "USBGadget"
+name = "validName"
+doc = "Whether the name is a valid single configfs entry."
 
 [[members]]
 type = "USBGadget"
@@ -13274,7 +13294,7 @@ doc = "Runs a host-to-device control transfer on endpoint 0."
 [[members]]
 type = "USBIPHost"
 name = "devices"
-doc = "Lists the devices the export offers."
+doc = "Lists every device the export advertises. Kernel exports close the stream after listing."
 
 [[members]]
 type = "USBIPHost"
@@ -14679,7 +14699,7 @@ doc = "Whether the vector has no elements."
 [[members]]
 type = "Vector"
 name = "iterGet"
-doc = "The element at index `i`, for `for` loops."
+doc = "Returns the element at index `i` during iteration."
 
 [[members]]
 type = "Vector"

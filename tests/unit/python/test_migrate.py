@@ -844,3 +844,84 @@ def test_steam_imports_name_the_steam_cli_package() -> None:
     assert result.migrated == "import Steam.SteamShortcuts;\nvoid main() {}\n"
     assert [diag.code for diag in result.unmigrated_issues] == ["BTRC-MIG001"]
     assert "btrc.toml must declare as a dependency" in result.unmigrated_issues[0].message
+
+
+def test_a_rerun_over_a_migrated_tree_reads_ok_as_is_read(tmp_path: Path) -> None:
+    # Gap 24, nixos btrc-wave10: the tree already spells PrivateFileRead, and its ok() was
+    # written when ok() meant data was read, whether a project method or readRegularChild
+    # types the receiver. A missing secret is not data.
+    files = {
+        "RootSecretFile.btrc": (
+            "class RootSecretFile {\n"
+            "    public PrivateFileRead read(int maximumBytes) { return PrivateFileRead.Missing(); }\n"
+            "}\n"
+        ),
+        "Installer.btrc": (
+            "class Installer {\n"
+            "    private RootSecretFile installerPassword;\n"
+            "    public string password() {\n"
+            "        var existing = self.installerPassword.read(4096);\n"
+            "        bool missingPlaintext = !existing.ok();\n"
+            "        if (existing.ok()) { return existing.bytes().toString(); }\n"
+            '        var direct = self.lease.readRegularChild("other", 16);\n'
+            '        return direct.ok() && !missingPlaintext ? "read" : "";\n'
+            "    }\n"
+            "}\n"
+        ),
+    }
+    migrated = _migrate_tree(tmp_path, files)
+    text, codes = migrated["Installer.btrc"]
+    assert "bool missingPlaintext = !existing.isRead();" in text
+    assert "if (existing.isRead()) { return existing.bytes().toString(); }" in text
+    assert 'return direct.isRead() && !missingPlaintext ? "read" : "";' in text
+    assert "isFailed" not in text
+    assert codes.count("BTRC-MIG007") == 3
+    rerun = _migrate_tree(tmp_path, {name: migrated[name][0] for name in files})
+    assert rerun["Installer.btrc"][0] == text
+
+
+def test_variable_types_hold_only_inside_their_function() -> None:
+    # Gap 25, nixos RootSecretFile: the second `result` is a DurableReplaceResult, whose ok()
+    # stays; the first one's PrivateFileReadOutcome type must not reach it.
+    source = (
+        "class RootSecretFile {\n"
+        "    public PrivateFileReadOutcome read(int maximumBytes) {\n"
+        "        var result = self.lease.readRegularChild(PathTools.basename(self.path), maximumBytes);\n"
+        '        if (!result.ok()) { throw "Cannot safely read secret storage"; }\n'
+        "        return result;\n"
+        "    }\n"
+        "    public void write(Bytes bytes) {\n"
+        "        var result = self.lease.replaceRegularChildDurably(PathTools.basename(self.path), bytes);\n"
+        '        if (!result.ok()) { throw "Secret could not be durably stored"; }\n'
+        "    }\n"
+        "}\n"
+        "int sizeOf(Vector<int> items) { return items.size(); }\n"
+        "long long bytesOf(FileSnapshot items) { return items.size(); }\n"
+    )
+    migrated, codes = _migrate(source)
+    assert '        if (result.isFailed()) { throw "Cannot safely read secret storage"; }\n' in migrated
+    assert '        if (!result.ok()) { throw "Secret could not be durably stored"; }\n' in migrated
+    assert "int sizeOf(Vector<int> items) { return items.length; }" in migrated
+    assert "long long bytesOf(FileSnapshot items) { return items.size(); }" in migrated
+    assert codes.count("BTRC-MIG007") == 1
+
+
+def test_data_flags_only_storage_a_collection_hid() -> None:
+    # Gap 26, steam-cli's cursor and drive's FUSE reply: a project field named data, and a
+    # method named data, are not a collection's storage.
+    source = (
+        "class ShortcutCursor {\n"
+        "    public Bytes data;\n"
+        "    private int at = 0;\n"
+        "    public int next() { return self.data.readU32LE(self.at); }\n"
+        "}\n"
+        "int parse(ShortcutCursor cursor) { return cursor.data.readU32LE(0); }\n"
+        "void answer(FuseReply reply) { reply.data(Bytes()); }\n"
+        "int raw(Bytes buffer) {\n"
+        "    var pointer = buffer.data;\n"
+        "    return 0;\n"
+        "}\n"
+    )
+    result = BtrcMigrator().migrate_source(source, filename="SteamShortcuts.btrc")
+    flagged = [diag.line for diag in result.diagnostics if diag.code == "BTRC-MIG002"]
+    assert flagged == [9]

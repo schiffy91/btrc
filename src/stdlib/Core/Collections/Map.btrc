@@ -388,9 +388,10 @@ class Map<K, V> implements Iterable {
 	/// Merging into an empty map copies `other`'s table layout without
 	/// rehashing. `other` is not changed.
 	///
-	/// @param other the entries to add
+	/// @param other the entries to add, or null to leave the map unchanged
 	/// @throws the errors of `resize` when the table must grow and cannot
-	public void merge(Map<K, V> other) {
+	public void merge(Map<K, V>? other) {
+		if (other == null) { return; }
 		if (self.len == 0 && other.len > 0) {
 			self.copySlots(other);
 			return;

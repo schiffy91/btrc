@@ -70,6 +70,22 @@ def test_bluetooth_values_and_refusals_on_both_frontends(
     assert ran.stderr == ""
 
 
+def test_macos_placeholder_refuses_channels_with_a_reason(
+    compiler: str, tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    """The macOS L2CAP placeholder sets an error code, so a refused listener names ENOTSUP."""
+    if sys.platform != "darwin":
+        pytest.skip("requires macOS: the placeholder L2CAP provider is selected there")
+    generated = tmp_path / f"macos-refusals-{compiler}.c"
+    executable = tmp_path / f"macos-refusals-{compiler}"
+    plan = _transpile(compiler, FIXTURE / "BluetoothMacOSRefusals.btrc", generated, request)
+    _build("clang", plan, generated, executable)
+    ran = subprocess.run([str(executable)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout == "PASS: no L2CAP channels here, and the refusal says why\n"
+    assert ran.stderr == ""
+
+
 def test_loopback_program_builds_and_plans_alike(compiler: str, tmp_path: Path, request: pytest.FixtureRequest) -> None:
     """Both frontends build the two-controller program and plan it identically."""
     _require_host()
