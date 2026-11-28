@@ -475,7 +475,7 @@ class NativeBoundaryLowerer:
                 IRVarDecl(CType(native_type), "native", init=value),
                 IRAssign(value, IRLiteral("NULL")),
                 IRAssign(closing, IRLiteral("true")),
-                IRAssign(closing_thread, IRCall("pthread_self", [])),
+                IRAssign(closing_thread, self._exceptions.native_value(IRCall("pthread_self", []), "pthread_t")),
                 unlock,
                 IRVarDecl(CType(close_type), "result", init=IRCall(release_symbol, [IRVar("native")]))
                 if status_release
@@ -652,7 +652,7 @@ class NativeBoundaryLowerer:
                     attachment_borrowed,
                     attached,
                     IRAssign(closing, IRLiteral("true")),
-                    IRAssign(closing_thread, IRCall("pthread_self", [])),
+                    IRAssign(closing_thread, self._exceptions.native_value(IRCall("pthread_self", []), "pthread_t")),
                     unlock,
                 ],
             )

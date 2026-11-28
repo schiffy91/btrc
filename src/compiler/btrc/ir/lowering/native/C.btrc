@@ -869,7 +869,7 @@ class CNativeLowerer {
 		IRNode value = IRNode.fieldAccess(result, "value", true);
 		statements.push(slot);
 		statements.push(self.boundary.protectSlot(slot, self.managedValues.runtimeType(declaration.returnType)));
-		statements.push(IRNode.assignment(value, call));
+		statements.push(IRNode.assignment(value, self.boundary.nativeValue(call, self.boundary.nativeSpellings.get(declaration.returnType.base))));
 		statements.push(IRNode.ifStatement(IRNode.binary(value, "==", IRNode.literal("NULL")), IRNode.block([
 			IRNode.expressionStatement(IRNode.call("__btrc_native_" + declaration.returnType.base + "_release", [result])), IRNode.assignment(result, IRNode.literal("NULL"))
 		]), null));

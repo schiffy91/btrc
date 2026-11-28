@@ -1585,7 +1585,7 @@ class CNativeLowerer:
             [
                 slot,
                 self._boundary.protect_slot(slot, declaration.return_type),
-                IRAssign(value, call),
+                IRAssign(value, self._exceptions.native_value(call, self._boundary.native_spellings[resource])),
             ]
         )
         statements.append(

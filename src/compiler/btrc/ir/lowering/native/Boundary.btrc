@@ -317,7 +317,7 @@ class NativeBoundaryLowerer {
 			]), null)); }
 		close.extend([borrowed, IRNode.variableDeclaration(nativeType, "native", value),
 			IRNode.assignment(value, IRNode.literal("NULL")), IRNode.assignment(closing, IRNode.literal("true")),
-			IRNode.assignment(closingThread, IRNode.call("pthread_self", noArguments)), unlock
+			IRNode.assignment(closingThread, self.nativeValue(IRNode.call("pthread_self", noArguments), "pthread_t")), unlock
 		]);
 		IRNode destroyCall = IRNode.call(destroySymbol, [IRNode.variable("native")]);
 		if (statusRelease) { close.push(IRNode.variableDeclaration(closeType, "result", destroyCall)); }
@@ -389,7 +389,7 @@ class NativeBoundaryLowerer {
 			self.nativeUniqueFunction(module, prefix + "_begin_attachment", "void", parameters, [
 				self.nativeNullGuard(owner, f"Native resource {resource.name}: attachment on null owner"), lock, exclusive,
 				self.nativeNullGuard(value, f"Native resource {resource.name}: use after close"), attachmentBorrowed, attached,
-				IRNode.assignment(closing, IRNode.literal("true")), IRNode.assignment(closingThread, IRNode.call("pthread_self", noArguments)), unlock
+				IRNode.assignment(closing, IRNode.literal("true")), IRNode.assignment(closingThread, self.nativeValue(IRNode.call("pthread_self", noArguments), "pthread_t")), unlock
 			]);
 			self.nativeUniqueFunction(module, prefix + "_end_attachment", "void", [IRParam("void*", "raw")], [
 				IRNode.ifStatement(IRNode.binary(IRNode.variable("raw"), "==", IRNode.literal("NULL")), IRNode.block([IRNode.returnStatement(null)]), null),
