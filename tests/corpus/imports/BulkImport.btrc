@@ -1,7 +1,8 @@
 import ./helpers/**
+import Library.Testing;
 
 int main() {
-    assert(ImportedMessage.value() == "bulk-import-ok");
+    Expect.strEq(ImportedMessage.value(), "bulk-import-ok");
     print("PASS: test_bulk_import");
     return 0;
 }

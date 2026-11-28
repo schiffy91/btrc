@@ -1,5 +1,6 @@
+import Library.Testing;
+
 import ../parenthelper/Up.btrc
-#include <assert.h>
 
 // Parent-directory relative import: `import ../dir/file.btrc`. Every other
 // relative-import form has an e2e corpus test (./file, ./dir/*, ./dir/**,
@@ -8,8 +9,8 @@ import ../parenthelper/Up.btrc
 // test in imports/parenttest/ reaching into the sibling imports/parenthelper/
 // dir exercises the `..` segment hermetically.
 int main() {
-	assert(ParentHelper.value() == 42);
-	assert(ParentHelper.label() == "from-parent-dir");
+	Expect.intEq(ParentHelper.value(), 42);
+	Expect.strEq(ParentHelper.label(), "from-parent-dir");
 
 	print("PASS: test_import_parent");
 	return 0;
