@@ -32,6 +32,16 @@ def binding_lines(c_source: str) -> list[str]:
     return [line.strip() for line in c_source.splitlines() if "(BtrcGpuArguments){" in line]
 
 
+def held_operand(c_source: str, call: str, pattern: str, value: str) -> bool:
+    """Whether ``pattern`` in the pack reads an operand temporary assigned ``value``.
+
+    A pack that calls driver* methods evaluates its call's operands into
+    temporaries first (G3), so a uniform or constant reaches it through one.
+    """
+    held = re.search(pattern.replace("OPERAND", r"(__btrc_call_operand_\d+)"), call)
+    return held is not None and f"{held.group(1)} = {value})" in c_source
+
+
 @pytest.mark.parametrize("name", OUTPUT)
 def test_shader_pack_layout(name: str) -> None:
     source = reference_c(name)
@@ -40,14 +50,17 @@ def test_shader_pack_layout(name: str) -> None:
     if name == "Compute":
         assert "const BtrcGpuShaderDescriptor paintStroke__gpu =" in source
         assert ".shaders = {(&paintStroke__gpu), NULL}" in calls[0]
-        assert ".settings = settings" in calls[0]
+        assert held_operand(source, calls[0], r"\.settings = OPERAND\}", "settings")
         # A driver* method can raise, so its value reaches the pack through a guarded temporary.
-        texture = re.search(r"(__btrc_call_result_\d+) = GPUTexture2D_driverTexture\(prevMask\)", source)
+        texture = re.search(
+            r"(__btrc_call_result_\d+) = GPUTexture2D_driverTexture\((__btrc_call_operand_\d+)\)", source
+        )
         assert texture is not None and f".texture = {texture.group(1)}" in calls[0]
+        assert f"{texture.group(2)} = prevMask)" in source
         assert ".resourceCount = 2u" in calls[0]
-        assert ".flip = ((uint32_t)true)" in calls[1]
-        size = re.search(r"(__btrc_call_result_\d+) = IGPUBuffer_elementSize\(erased\)", source)
-        assert size is not None
+        assert held_operand(source, calls[1], r"\.flip = \(\(uint32_t\)OPERAND\)", "true")
+        size = re.search(r"(__btrc_call_result_\d+) = IGPUBuffer_elementSize\((__btrc_call_operand_\d+)\)", source)
+        assert size is not None and f"{size.group(2)} = erased)" in source
         check = re.search(
             r"__btrc_gpu_require_element_size\("
             + size.group(1)
@@ -57,7 +70,7 @@ def test_shader_pack_layout(name: str) -> None:
         assert check is not None and check.start() < source.index(calls[1])
     elif name == "Specialization":
         assert "BTRC_GPU_SPECIALIZE_I32, BTRC_GPU_SPECIALIZE_BOOL, BTRC_GPU_SPECIALIZE_F32" in source
-        assert ".offset = 2.0f" in calls[0] and ".scale = " not in calls[0]
+        assert held_operand(source, calls[0], r"\.offset = OPERAND\}", "2.0f") and ".scale = " not in calls[0]
         assert ".specializationCount = {3u, 0u}" in calls[0]
         assert ".specializationCount = {1u, 2u}" in calls[1]
         captured = re.findall(r"btrc_gpu_specialization_f32\((\w+)\)", calls[1])
