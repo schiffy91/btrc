@@ -248,41 +248,40 @@ class JumpScopeIndex {
 		}
 	}
 
-	private void collectNested(Node? node, bool nested) {
-		if (node == null) { return; }
-		nested = nested || node.kind == NK_LAMBDA_EXPR;
-		if (nested && node.kind == NK_LABEL_STMT && !self.nestedLabels.has(node.name)) {
-			self.nestedLabels.put(node.name, node);
-		}
-		Vector<Node> children = [];
-		/* The fat-node field order differs from ASDL for these constructors.
-		 * Preserve source-tree preorder when choosing a nested label diagnostic. */
-		if (node.kind == NK_WHILE_STMT) {
-			self.collectNested(node.condition, nested);
-			self.collectNested(node.bodyNode, nested);
-		} else if (node.kind == NK_C_FOR_STMT) {
-			self.collectNested(node.init, nested);
-			self.collectNested(node.condition, nested);
-			self.collectNested(node.update, nested);
-			self.collectNested(node.bodyNode, nested);
-		} else if (node.kind == NK_FOR_IN_STMT || node.kind == NK_PARALLEL_FOR_STMT) {
-			self.collectNested(node.iterable, nested);
-			self.collectNested(node.bodyNode, nested);
-		} else if (node.kind == NK_ASSIGN_EXPR) {
-			self.collectNested(node.target, nested);
-			self.collectNested(node.valueNode, nested);
-		} else if (node.kind == NK_MAP_ENTRY) {
-			self.collectNested(node.key, nested);
-			self.collectNested(node.valueNode, nested);
-		} else if (node.kind == NK_CAST_EXPR) {
-			self.collectNested(node.targetType, nested);
-			self.collectNested(node.expr, nested);
-		} else if (node.kind == NK_COMPOUND_LITERAL) {
-			self.collectNested(node.targetType, nested);
-			self.collectNested(node.initializer, nested);
-		} else {
-			AstStructure.children(node, children);
-			for child in children { self.collectNested(child, nested); }
+	private void collectNested(Node? root, bool insideLambda) {
+		if (root == null) { return; }
+		Vector<Node> pending = [root];
+		Vector<bool> nesting = [insideLambda];
+		while (pending.length > 0) {
+			Node node = pending.pop();
+			bool nested = nesting.pop() || node.kind == NK_LAMBDA_EXPR;
+			if (nested && node.kind == NK_LABEL_STMT && !self.nestedLabels.has(node.name)) { self.nestedLabels.put(node.name, node); }
+			/* Preserve ASDL order for the first nested-label diagnostic. */
+			if (node.kind == NK_WHILE_STMT) {
+				if (node.bodyNode != null) { pending.push(node.bodyNode); }
+				if (node.condition != null) { pending.push(node.condition); }
+			} else if (node.kind == NK_C_FOR_STMT) {
+				if (node.bodyNode != null) { pending.push(node.bodyNode); }
+				if (node.update != null) { pending.push(node.update); }
+				if (node.condition != null) { pending.push(node.condition); }
+				if (node.init != null) { pending.push(node.init); }
+			} else if (node.kind == NK_FOR_IN_STMT || node.kind == NK_PARALLEL_FOR_STMT) {
+				if (node.bodyNode != null) { pending.push(node.bodyNode); }
+				if (node.iterable != null) { pending.push(node.iterable); }
+			} else if (node.kind == NK_ASSIGN_EXPR) {
+				if (node.valueNode != null) { pending.push(node.valueNode); }
+				if (node.target != null) { pending.push(node.target); }
+			} else if (node.kind == NK_MAP_ENTRY) {
+				if (node.valueNode != null) { pending.push(node.valueNode); }
+				if (node.key != null) { pending.push(node.key); }
+			} else if (node.kind == NK_CAST_EXPR) {
+				if (node.expr != null) { pending.push(node.expr); }
+				if (node.targetType != null) { pending.push(node.targetType); }
+			} else if (node.kind == NK_COMPOUND_LITERAL) {
+				if (node.initializer != null) { pending.push(node.initializer); }
+				if (node.targetType != null) { pending.push(node.targetType); }
+			} else { AstStructure.pushChildrenInReverse(node, pending); }
+			while (nesting.length < pending.length) { nesting.push(nested); }
 		}
 	}
 }
@@ -497,14 +496,6 @@ class ControlFlowValidator {
 		self.state.localBindings = previousLocalBindings;
 	}
 
-	private void prepareExpressionList(Vector<Node> expressions, Map<string, Node> variables) {
-		int index = 0;
-		while (index < expressions.length) {
-			self.prepareExpression(expressions.get(index), variables);
-			index = index + 1;
-		}
-	}
-
 	/* A bound is validated as an expression, so its lambdas are prepared
 	 * first, as every other expression's are. */
 	private void prepareArrayBound(Node? typeExpr, Map<string, Node> variables) {
@@ -519,32 +510,36 @@ class ControlFlowValidator {
 	/* Statement analysis owns nested executable bodies. Prepare every lambda
      * block before ordinary expression recursion, then let validation of that
      * block recursively prepare any nested lambdas in lexical scope. */
-	public void prepareExpression(Node? expression, Map<string, Node> variables) {
-		if (expression == null) { return; }
-		if (expression.kind == NK_LAMBDA_EXPR) {
-			self.prepareLambdaBody(expression, variables);
-			return;
+	public void prepareExpression(Node? root, Map<string, Node> variables) {
+		if (root == null) { return; }
+		Vector<Node> pending = [root];
+		while (pending.length > 0) {
+			Node expression = pending.pop();
+			if (expression.kind == NK_LAMBDA_EXPR) {
+				self.prepareLambdaBody(expression, variables);
+				continue;
+			}
+			self.expressions.recordSpawnedLambda(expression);
+			AstStructure.pushReversed(pending, expression.partsStorage);
+			AstStructure.pushReversed(pending, expression.entriesStorage);
+			AstStructure.pushReversed(pending, expression.elementsStorage);
+			AstStructure.pushReversed(pending, expression.argsStorage);
+			if (expression.key != null) { pending.push(expression.key); }
+			if (expression.fn != null) { pending.push(expression.fn); }
+			if (expression.valueNode != null) { pending.push(expression.valueNode); }
+			if (expression.target != null) { pending.push(expression.target); }
+			if (expression.falseExpr != null) { pending.push(expression.falseExpr); }
+			if (expression.trueExpr != null) { pending.push(expression.trueExpr); }
+			if (expression.condition != null) { pending.push(expression.condition); }
+			if (expression.index != null) { pending.push(expression.index); }
+			if (expression.obj != null) { pending.push(expression.obj); }
+			if (expression.callee != null) { pending.push(expression.callee); }
+			if (expression.operand != null) { pending.push(expression.operand); }
+			if (expression.right != null) { pending.push(expression.right); }
+			if (expression.left != null) { pending.push(expression.left); }
+			if (expression.expression != null) { pending.push(expression.expression); }
+			if (expression.expr != null) { pending.push(expression.expr); }
 		}
-		self.prepareExpression(expression.expr, variables);
-		self.prepareExpression(expression.expression, variables);
-		self.prepareExpression(expression.left, variables);
-		self.prepareExpression(expression.right, variables);
-		self.prepareExpression(expression.operand, variables);
-		self.prepareExpression(expression.callee, variables);
-		self.prepareExpression(expression.obj, variables);
-		self.prepareExpression(expression.index, variables);
-		self.prepareExpression(expression.condition, variables);
-		self.prepareExpression(expression.trueExpr, variables);
-		self.prepareExpression(expression.falseExpr, variables);
-		self.prepareExpression(expression.target, variables);
-		self.prepareExpression(expression.valueNode, variables);
-		self.expressions.recordSpawnedLambda(expression);
-		self.prepareExpression(expression.fn, variables);
-		self.prepareExpression(expression.key, variables);
-		self.prepareExpressionList(expression.args(), variables);
-		self.prepareExpressionList(expression.elements(), variables);
-		self.prepareExpressionList(expression.entries(), variables);
-		self.prepareExpressionList(expression.parts(), variables);
 	}
 
 	private void validateExpression(Node? expression, Map<string, Node> variables) {
@@ -1522,6 +1517,21 @@ class NullableFlow {
 	/* ---- access paths ---- */
 
 	public string path(Node? expression) {
+		if (expression == null || expression.kind != NK_FIELD_ACCESS_EXPR) { return self.bindingPath(expression); }
+		Vector<string> fields = [];
+		Node? root = expression;
+		while (root != null && root.kind == NK_FIELD_ACCESS_EXPR) {
+			fields.push(root.field);
+			root = root.obj;
+		}
+		string binding = self.bindingPath(root);
+		if (binding.isEmpty()) { return ""; }
+		fields.push(binding);
+		fields.reverse();
+		return fields.join(".");
+	}
+
+	private string bindingPath(Node? expression) {
 		if (expression == null) { return ""; }
 		if (expression.kind == NK_IDENTIFIER) {
 			if (self.bindings.has(expression.name)) { return self.bindings.get(expression.name); }
@@ -1531,10 +1541,6 @@ class NullableFlow {
 			return "";
 		}
 		if (expression.kind == NK_SELF_EXPR) { return self.bindings.has("self") ? self.bindings.get("self") : ""; }
-		if (expression.kind == NK_FIELD_ACCESS_EXPR) {
-			string parent = self.path(expression.obj);
-			return parent.isEmpty() ? "" : parent + "." + expression.field;
-		}
 		return "";
 	}
 
@@ -1554,26 +1560,29 @@ class NullableFlow {
 
 	/* ---- effects ---- */
 
-	private void collectEffects(Node? expression, NullableFlowEffects effects, bool skipUndeclaredStores) {
-		if (expression == null || expression.kind == NK_LAMBDA_EXPR) { return; }
-		if (expression.kind == NK_ASSIGN_EXPR) {
-			if (!skipUndeclaredStores || !self.undeclaredStore(expression.target)) {
-				string target = self.path(expression.target);
-				if (target.isEmpty()) { effects.unknownAssignment = true; }
-				else { effects.assignments.push(target); }
-			}
-		} else if (expression.kind == NK_CALL_EXPR) {
-			effects.hasCall = true;
-			for argument in expression.args() {
-				if (argument.kind == NK_UNARY_EXPR && argument.op == "&") {
-					string address = self.path(argument.operand);
-					if (!address.isEmpty()) { effects.addressEscapes.push(address); }
+	private void collectEffects(Node? root, NullableFlowEffects effects, bool skipUndeclaredStores) {
+		if (root == null) { return; }
+		Vector<Node> pending = [root];
+		while (pending.length > 0) {
+			Node expression = pending.pop();
+			if (expression.kind == NK_LAMBDA_EXPR) { continue; }
+			if (expression.kind == NK_ASSIGN_EXPR) {
+				if (!skipUndeclaredStores || !self.undeclaredStore(expression.target)) {
+					string target = self.path(expression.target);
+					if (target.isEmpty()) { effects.unknownAssignment = true; }
+					else { effects.assignments.push(target); }
+				}
+			} else if (expression.kind == NK_CALL_EXPR) {
+				effects.hasCall = true;
+				for argument in expression.args() {
+					if (argument.kind == NK_UNARY_EXPR && argument.op == "&") {
+						string address = self.path(argument.operand);
+						if (!address.isEmpty()) { effects.addressEscapes.push(address); }
+					}
 				}
 			}
+			AstStructure.pushChildrenInReverse(expression, pending);
 		}
-		Vector<Node> children = [];
-		AstStructure.children(expression, children);
-		for child in children { self.collectEffects(child, effects, skipUndeclaredStores); }
 	}
 
 	/* A store to a local the loop body itself declares cannot kill an outer fact. */
@@ -1661,27 +1670,40 @@ class NullableFlow {
 
 	/* ---- conditions ---- */
 
-	public Map<string, bool> outcome(Node? expression, bool truth) {
-		Map<string, bool> none = {};
-		if (expression == null) { return none; }
-		if (expression.kind == NK_UNARY_EXPR && expression.op == "!") { return self.outcome(expression.operand, !truth); }
-		if (expression.kind != NK_BINARY_EXPR) { return none; }
-		if (expression.op == "==" || expression.op == "!=") {
-			string compared = "";
-			if (NullableFlow.nullLiteral(expression.left)) { compared = self.path(expression.right); }
-			else if (NullableFlow.nullLiteral(expression.right)) { compared = self.path(expression.left); }
-			bool proves = (expression.op == "!=" && truth) || (expression.op == "==" && !truth);
-			if (!compared.isEmpty() && proves) { none.put(compared, true); }
-			return none;
+	public Map<string, bool> outcome(Node? root, bool truth) {
+		if (root == null || (root.kind != NK_BINARY_EXPR && root.kind != NK_UNARY_EXPR)) { return {}; }
+		Vector<Node> pending = [root];
+		Vector<bool> outcomes = [truth];
+		Vector<bool> joins = [false];
+		Vector<Map<string, bool>> answers = [];
+		while (pending.length > 0) {
+			Node expression = pending.pop();
+			bool requested = outcomes.pop();
+			if (joins.pop()) {
+				Map<string, bool> right = answers.pop();
+				Map<string, bool> left = answers.pop();
+				if ((expression.op == "&&") == requested) {
+					if (left.length > 0) { left = self.survivingExpression(left, expression.right); }
+					answers.push(NullableFlow.unite(left, right));
+				} else { answers.push(NullableFlow.intersect(left, right)); }
+			} else if (expression.kind == NK_UNARY_EXPR && expression.op == "!") {
+				pending.push(expression.operand); outcomes.push(!requested); joins.push(false);
+			} else if (expression.kind == NK_BINARY_EXPR && (expression.op == "&&" || expression.op == "||")) {
+				pending.push(expression); outcomes.push(requested); joins.push(true);
+				pending.push(expression.right); outcomes.push(requested); joins.push(false);
+				pending.push(expression.left); outcomes.push(requested); joins.push(false);
+			} else {
+				Map<string, bool> facts = {};
+				if (expression.kind == NK_BINARY_EXPR && (expression.op == "==" || expression.op == "!=") && (expression.op == "!=") == requested) {
+					string compared = "";
+					if (NullableFlow.nullLiteral(expression.left)) { compared = self.path(expression.right); }
+					else if (NullableFlow.nullLiteral(expression.right)) { compared = self.path(expression.left); }
+					if (!compared.isEmpty()) { facts.put(compared, true); }
+				}
+				answers.push(facts);
+			}
 		}
-		if (expression.op == "&&" || expression.op == "||") {
-			Map<string, bool> left = self.outcome(expression.left, truth);
-			Map<string, bool> right = self.outcome(expression.right, truth);
-			bool sequential = (expression.op == "&&") == truth;
-			if (sequential) { return NullableFlow.unite(self.survivingExpression(left, expression.right), right); }
-			return NullableFlow.intersect(left, right);
-		}
-		return none;
+		return answers.pop();
 	}
 
 	/* ---- checks ---- */
@@ -1705,29 +1727,38 @@ class NullableFlow {
 		}
 	}
 
-	private void check(Node? expression, Map<string, bool> facts, Map<string, Node> vars) {
-		if (expression == null || expression.kind == NK_LAMBDA_EXPR) { return; }
-		if (expression.kind == NK_FIELD_ACCESS_EXPR) { self.checkAccess(expression, facts, vars); }
-		if (expression.kind == NK_ASSIGN_EXPR && expression.op == "=") {
-			self.checkStoreWith(self.types.inferType(expression.target, vars), false, expression.valueNode, "assignment target", facts, vars);
-		} else if (expression.kind == NK_CALL_EXPR) {
-			self.checkArguments(expression, facts, vars);
-			self.checkNullableCallee(expression, facts, vars);
+	private void check(Node? root, Map<string, bool> initial, Map<string, Node> vars) {
+		if (root == null) { return; }
+		Vector<Node> pending = [root];
+		Vector<Map<string, bool>> known = [initial];
+		while (pending.length > 0) {
+			Node expression = pending.pop();
+			Map<string, bool> facts = known.pop();
+			if (expression.kind == NK_LAMBDA_EXPR) { continue; }
+			if (expression.kind == NK_FIELD_ACCESS_EXPR) { self.checkAccess(expression, facts, vars); }
+			if (expression.kind == NK_ASSIGN_EXPR && expression.op == "=") {
+				self.checkStoreWith(self.types.inferType(expression.target, vars), false, expression.valueNode, "assignment target", facts, vars);
+			} else if (expression.kind == NK_CALL_EXPR) {
+				self.checkArguments(expression, facts, vars);
+				self.checkNullableCallee(expression, facts, vars);
+			}
+			if (expression.kind == NK_BINARY_EXPR && (expression.op == "&&" || expression.op == "||")) {
+				pending.push(expression.right);
+				known.push(NullableFlow.unite(facts, self.outcome(expression.left, expression.op == "&&")));
+				pending.push(expression.left);
+				known.push(facts);
+			} else if (expression.kind == NK_TERNARY_EXPR) {
+				pending.push(expression.falseExpr);
+				known.push(NullableFlow.unite(facts, self.outcome(expression.condition, false)));
+				pending.push(expression.trueExpr);
+				known.push(NullableFlow.unite(facts, self.outcome(expression.condition, true)));
+				pending.push(expression.condition);
+				known.push(facts);
+			} else {
+				AstStructure.pushChildrenInReverse(expression, pending);
+				while (known.length < pending.length) { known.push(facts); }
+			}
 		}
-		if (expression.kind == NK_BINARY_EXPR && (expression.op == "&&" || expression.op == "||")) {
-			self.check(expression.left, facts, vars);
-			self.check(expression.right, NullableFlow.unite(facts, self.outcome(expression.left, expression.op == "&&")), vars);
-			return;
-		}
-		if (expression.kind == NK_TERNARY_EXPR) {
-			self.check(expression.condition, facts, vars);
-			self.check(expression.trueExpr, NullableFlow.unite(facts, self.outcome(expression.condition, true)), vars);
-			self.check(expression.falseExpr, NullableFlow.unite(facts, self.outcome(expression.condition, false)), vars);
-			return;
-		}
-		Vector<Node> children = [];
-		AstStructure.children(expression, children);
-		for child in children { self.check(child, facts, vars); }
 	}
 
 	private void checkAccess(Node access, Map<string, bool> facts, Map<string, Node> vars) {
@@ -1773,29 +1804,39 @@ class NullableFlow {
 		return !typeExpr.isNullable && !typeExpr.isArray && typeExpr.pointerDepth <= 1 && (typeExpr.base == "string" || analyzed.isClass(typeExpr.base) || analyzed.isGenericClass(typeExpr.base) || analyzed.isInterface(typeExpr.base));
 	}
 
-	private bool mayBeNull(Node value, Map<string, bool> facts, Map<string, Node> vars) {
+	private bool mayBeNull(Node root, Map<string, bool> initial, Map<string, Node> vars) {
 		if (self.unreachable) { return false; }
-		if (NullableFlow.nullLiteral(value)) { return true; }
-		/* `a ?? b` is null only when its fallback `b` may be. */
-		Node? rightOperand = value.right;
-		if (value.kind == NK_BINARY_EXPR && value.op == "??" && rightOperand != null) { return self.mayBeNull(rightOperand, facts, vars); }
-		Node? leftOperand = value.left;
-		if (value.kind == NK_BINARY_EXPR && value.op == "+" && leftOperand != null && rightOperand != null) {
-			Node? concatenated = self.types.inferType(value, vars);
-			if (concatenated != null && concatenated.base == "string" && concatenated.pointerDepth <= 1) {
-				/* A concatenation is null only when one of its operands may be. */
-				return self.mayBeNull(leftOperand, facts, vars) || self.mayBeNull(rightOperand, facts, vars);
+		Vector<Node> pending = [root];
+		Vector<Map<string, bool>> known = [initial];
+		while (pending.length > 0) {
+			Node value = pending.pop();
+			Map<string, bool> facts = known.pop();
+			if (NullableFlow.nullLiteral(value)) { return true; }
+			if (value.kind == NK_BINARY_EXPR && value.op == "??" && value.right != null) {
+				pending.push(value.right); known.push(facts);
+				continue;
 			}
+			if (value.kind == NK_BINARY_EXPR && value.op == "+" && value.left != null && value.right != null) {
+				Node? concatenated = self.types.inferType(value, vars);
+				if (concatenated != null && concatenated.base == "string" && concatenated.pointerDepth <= 1) {
+					pending.push(value.right); known.push(facts);
+					pending.push(value.left); known.push(facts);
+					continue;
+				}
+			}
+			if (value.kind == NK_TERNARY_EXPR) {
+				if (value.falseExpr != null) {
+					pending.push(value.falseExpr); known.push(NullableFlow.unite(facts, self.outcome(value.condition, false)));
+				}
+				if (value.trueExpr != null) {
+					pending.push(value.trueExpr); known.push(NullableFlow.unite(facts, self.outcome(value.condition, true)));
+				}
+				continue;
+			}
+			string path = self.path(value);
+			if ((path.isEmpty() || !facts.has(path)) && self.nullableType(self.types.inferType(value, vars))) { return true; }
 		}
-		if (value.kind == NK_TERNARY_EXPR) {
-			Node? whenTrue = value.trueExpr;
-			Node? whenFalse = value.falseExpr;
-			if (whenTrue != null && self.mayBeNull(whenTrue, NullableFlow.unite(facts, self.outcome(value.condition, true)), vars)) { return true; }
-			return whenFalse != null && self.mayBeNull(whenFalse, NullableFlow.unite(facts, self.outcome(value.condition, false)), vars);
-		}
-		string known = self.path(value);
-		if (!known.isEmpty() && facts.has(known)) { return false; }
-		return self.nullableType(self.types.inferType(value, vars));
+		return false;
 	}
 
 	/* The positional arguments of a call to a source callable, each checked
