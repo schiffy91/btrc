@@ -6,6 +6,7 @@ import {
 } from 'vscode-languageclient/node';
 
 import { DebugLaunchResolver } from '../debugger/launcher';
+import { FormatDocumentCommand } from '../language_server/formatting';
 import { LanguageServerLaunchResolver } from '../language_server/launcher';
 import { LanguageServerSession } from '../language_server/session';
 import { TargetSetting } from '../language_server/target';
@@ -152,6 +153,7 @@ export class ExtensionController {
                 notification,
             ).catch(() => undefined);
         };
+        new FormatDocumentCommand(vscode, () => client).register(this.context);
         const session = new LanguageServerSession(
             launch,
             (serverOptions) => {

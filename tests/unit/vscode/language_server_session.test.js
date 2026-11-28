@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const extensionBuild = path.resolve(__dirname, '..', '..', '..', 'build', 'devex', 'vscode');
-const extensionSource = path.resolve(__dirname, '..', '..', 'devex', 'vscode');
+const extensionSource = path.resolve(__dirname, '..', '..', '..', 'src', 'devex', 'vscode');
 const {
     LanguageServerSession,
 } = require(path.join(extensionBuild, 'out', 'language_server', 'session.js'));

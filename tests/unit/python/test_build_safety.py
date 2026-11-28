@@ -43,6 +43,7 @@ CANONICAL_TARGETS = (
     "format-check",
     "bench",
     "docs",
+    "lsp-catalog",
     "extension",
     "linux-ci",
     "devcontainer",

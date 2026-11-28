@@ -77,3 +77,20 @@ Every default is a command-line option and applies identically in `check` and
 boolean operators. An indivisible token may exceed the requested width. A line
 comment inside a construct prevents that construct from being joined, because
 joining would change which source the comment owns.
+
+## In the editor
+
+The language server formats with the same engine: `textDocument/formatting`
+formats the whole buffer and `textDocument/rangeFormatting` keeps only the
+changed lines that overlap the selection. Layout and indentation depend on the
+whole file, so a range is formatted in that context; a range whose edit alone
+would change the token stream, such as part of an import block that regroups,
+is refused. The client's `insertSpaces` and `tabSize` choose the indent style
+and width, and every other setting is the default style above. A buffer that
+does not parse gets no edits, and the reason goes to the server's log.
+
+The VS Code extension turns on `editor.formatOnSave` for btrc files, with this
+server as the default formatter and tabs four wide. Turn it off with
+`"[btrc]": { "editor.formatOnSave": false }`. The `btrc: Format Document`
+command formats the active btrc editor through the server whichever formatter
+VS Code would otherwise pick.

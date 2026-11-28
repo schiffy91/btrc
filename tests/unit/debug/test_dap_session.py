@@ -196,8 +196,8 @@ def _spawn(tmp_path, program, name="prog", stop_on_entry=False):
         "launch",
         {
             "program": str(prog),
-            "btrcpy": [sys.executable, "-m", "src.compiler.python.main"],
-            "btrcpyCwd": REPO,
+            "compiler": [sys.executable, "-m", "src.compiler.python.main"],
+            "compilerCwd": REPO,
             "stopOnEntry": stop_on_entry,
         },
     )["success"]

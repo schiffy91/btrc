@@ -1,19 +1,554 @@
-# Documentation for builtin members that have no stdlib source.
+# Documentation for the built-ins the language defines without stdlib source.
 #
-# The language defines these members itself, so no /// comment can describe
-# them. The LSP catalog generator (src/compiler/codegen/builtins.py) reads this
-# file; a member declared in stdlib source is documented there instead, and
-# btrcdoc carries its text into src/devex/lsp/catalog/docs.toml.
+# No /// comment can describe these, so they are documented here: the
+# keywords, the free functions every program may call, and the members of
+# string, Atomic, Span and the collection intrinsics. The LSP catalog generator
+# (src/compiler/codegen/builtins.py) reads this file and requires an entry for
+# each of them; a member declared in stdlib source is documented there
+# instead, and btrcdoc carries its text into src/devex/lsp/catalog/docs.toml.
 #
-# schema-version 1: one [[members]] table per member, with three strings.
-#   type  the builtin type, as the catalog names it
-#   name  the member
-#   doc   one sentence, shown in completion, hover and signature help
+# schema-version 2: three kinds of table, each holding strings only.
+#   [[keywords]]   name, doc        every keyword of src/language/grammar.ebnf
+#   [[functions]]  name, doc        every intrinsic free function
+#   [[members]]    type, name, doc  every member with no stdlib source
+# `type` is the builtin type as the catalog names it, `name` the keyword,
+# function or member, and `doc` one sentence for completion, hover and
+# signature help.
 #
-# The generator rejects an entry for a member that does not ask for its text
+# The generator rejects an entry for anything that does not ask for its text
 # here (docs/design/doc-comments.md, "The LSP catalog").
 
-schema-version = 1
+schema-version = 2
+
+[[keywords]]
+name = "abstract"
+doc = "Declares a class that cannot be constructed, or a method its subclasses must implement."
+
+[[keywords]]
+name = "auto"
+doc = "Declares a block-scope object with automatic storage, as in C; `var` is the type-inference spelling."
+
+[[keywords]]
+name = "bool"
+doc = "Boolean type: `true` or `false`."
+
+[[keywords]]
+name = "break"
+doc = "Exits the nearest loop or switch."
+
+[[keywords]]
+name = "case"
+doc = "Declares a switch branch."
+
+[[keywords]]
+name = "catch"
+doc = "Handles an error thrown in the preceding try block."
+
+[[keywords]]
+name = "char"
+doc = "Character type: one byte."
+
+[[keywords]]
+name = "class"
+doc = "Declares a class with fields and methods; inside a class body, marks a static member."
+
+[[keywords]]
+name = "const"
+doc = "Qualifies a type as read-only."
+
+[[keywords]]
+name = "continue"
+doc = "Continues with the next iteration of the nearest loop."
+
+[[keywords]]
+name = "default"
+doc = "Declares the switch branch taken when no case matches."
+
+[[keywords]]
+name = "delete"
+doc = "Frees a heap-allocated object."
+
+[[keywords]]
+name = "do"
+doc = "Begins a loop whose body runs before its condition is tested."
+
+[[keywords]]
+name = "double"
+doc = "Double-precision floating-point type."
+
+[[keywords]]
+name = "else"
+doc = "Declares the branch taken when an if condition is false."
+
+[[keywords]]
+name = "enum"
+doc = "Declares an enumeration; `enum class` declares variants that carry values."
+
+[[keywords]]
+name = "extends"
+doc = "Names the parent class or interface."
+
+[[keywords]]
+name = "extern"
+doc = "Declares a variable or function defined in another translation unit."
+
+[[keywords]]
+name = "false"
+doc = "The boolean false value."
+
+[[keywords]]
+name = "finally"
+doc = "Runs cleanup after a try block and its catch, whether or not an error was thrown."
+
+[[keywords]]
+name = "float"
+doc = "Single-precision floating-point type."
+
+[[keywords]]
+name = "for"
+doc = "Declares a loop: `for x in collection { }` or the C form `for (init; condition; update)`."
+
+[[keywords]]
+name = "function"
+doc = "Declares a function type or a lambda written with its return type."
+
+[[keywords]]
+name = "goto"
+doc = "Jumps to a label in this function, in the same block or an enclosing block."
+
+[[keywords]]
+name = "if"
+doc = "Runs its body when the condition is true."
+
+[[keywords]]
+name = "implements"
+doc = "Names the interfaces a class implements."
+
+[[keywords]]
+name = "import"
+doc = "Imports declarations from another module, package or source file."
+
+[[keywords]]
+name = "in"
+doc = "Separates the loop variables from the collection in a for-in loop."
+
+[[keywords]]
+name = "int"
+doc = "Integer type."
+
+[[keywords]]
+name = "interface"
+doc = "Declares an interface: method signatures a class implements."
+
+[[keywords]]
+name = "keep"
+doc = "Retains a reference: on a parameter, the callee keeps the argument; on a return type, the caller owns the result; as a statement, adds a reference."
+
+[[keywords]]
+name = "long"
+doc = "Long integer type."
+
+[[keywords]]
+name = "new"
+doc = "Allocates an object on the heap and calls its constructor."
+
+[[keywords]]
+name = "null"
+doc = "The null value of a nullable type."
+
+[[keywords]]
+name = "override"
+doc = "Marks a method that replaces a compatible method inherited from a parent class."
+
+[[keywords]]
+name = "parallel"
+doc = "Marks a for-in loop whose iterations may run in parallel."
+
+[[keywords]]
+name = "private"
+doc = "Restricts a member to its own class."
+
+[[keywords]]
+name = "public"
+doc = "Makes a member visible outside its class."
+
+[[keywords]]
+name = "register"
+doc = "Declares a block-scope object whose address is never taken, as in C."
+
+[[keywords]]
+name = "release"
+doc = "Releases a reference; the object is destroyed when its count reaches zero, and the variable becomes null."
+
+[[keywords]]
+name = "return"
+doc = "Returns from the current function or method, with a value unless it returns void."
+
+[[keywords]]
+name = "self"
+doc = "The current object instance."
+
+[[keywords]]
+name = "short"
+doc = "Short integer type."
+
+[[keywords]]
+name = "signed"
+doc = "Signed integer modifier."
+
+[[keywords]]
+name = "sizeof"
+doc = "The size in bytes of a type or an expression."
+
+[[keywords]]
+name = "spawn"
+doc = "Starts a lambda on a new thread and returns its Thread."
+
+[[keywords]]
+name = "static"
+doc = "Declares class-level storage or behavior, or internal linkage at file scope, as in C."
+
+[[keywords]]
+name = "string"
+doc = "String type: UTF-8 text."
+
+[[keywords]]
+name = "struct"
+doc = "Declares a C structure: plain value fields with no methods."
+
+[[keywords]]
+name = "super"
+doc = "The parent-class implementation of the current method or constructor."
+
+[[keywords]]
+name = "switch"
+doc = "Branches on a value to the matching case."
+
+[[keywords]]
+name = "throw"
+doc = "Throws an error to the nearest enclosing catch."
+
+[[keywords]]
+name = "true"
+doc = "The boolean true value."
+
+[[keywords]]
+name = "try"
+doc = "Begins a block whose errors the following catch or finally handles."
+
+[[keywords]]
+name = "typedef"
+doc = "Declares a type alias."
+
+[[keywords]]
+name = "union"
+doc = "Declares a C union: members that share one storage location."
+
+[[keywords]]
+name = "unsigned"
+doc = "Unsigned integer modifier."
+
+[[keywords]]
+name = "var"
+doc = "Declares a variable whose type is inferred from its initializer."
+
+[[keywords]]
+name = "void"
+doc = "The type of no value: a function that returns nothing, or an untyped pointer target."
+
+[[keywords]]
+name = "volatile"
+doc = "Qualifies a type whose accesses must not be optimized away."
+
+[[keywords]]
+name = "while"
+doc = "Runs its body for as long as the condition is true."
+
+[[functions]]
+name = "exit"
+doc = "Ends the process with the given status code."
+
+[[functions]]
+name = "len"
+doc = "The length of a string in bytes."
+
+[[functions]]
+name = "print"
+doc = "Writes the message and a newline to standard output."
+
+[[functions]]
+name = "range"
+doc = "The integers from 0 up to, but not including, n."
+
+[[members]]
+type = "string"
+name = "len"
+doc = "Length of the string (bytes)"
+
+[[members]]
+type = "string"
+name = "byteLen"
+doc = "Byte length"
+
+[[members]]
+type = "string"
+name = "length"
+doc = "Length of the string (bytes)"
+
+[[members]]
+type = "string"
+name = "charLen"
+doc = "UTF-8 character count"
+
+[[members]]
+type = "string"
+name = "equals"
+doc = "Compare strings"
+
+[[members]]
+type = "string"
+name = "contains"
+doc = "Check if contains substring"
+
+[[members]]
+type = "string"
+name = "startsWith"
+doc = "Check prefix"
+
+[[members]]
+type = "string"
+name = "endsWith"
+doc = "Check suffix"
+
+[[members]]
+type = "string"
+name = "indexOf"
+doc = "Index of first occurrence"
+
+[[members]]
+type = "string"
+name = "lastIndexOf"
+doc = "Index of last occurrence"
+
+[[members]]
+type = "string"
+name = "find"
+doc = "Find from start index"
+
+[[members]]
+type = "string"
+name = "count"
+doc = "Count non-overlapping occurrences"
+
+[[members]]
+type = "string"
+name = "charAt"
+doc = "Character at index"
+
+[[members]]
+type = "string"
+name = "isEmpty"
+doc = "True if string is empty"
+
+[[members]]
+type = "string"
+name = "isBlank"
+doc = "Empty or all whitespace"
+
+[[members]]
+type = "string"
+name = "isUpper"
+doc = "All chars are uppercase"
+
+[[members]]
+type = "string"
+name = "isLower"
+doc = "All chars are lowercase"
+
+[[members]]
+type = "string"
+name = "isAlnum"
+doc = "All chars are alphanumeric"
+
+[[members]]
+type = "string"
+name = "isDigit"
+doc = "All chars are digits"
+
+[[members]]
+type = "string"
+name = "isAlpha"
+doc = "All chars are alphabetic"
+
+[[members]]
+type = "string"
+name = "trim"
+doc = "Remove leading/trailing whitespace"
+
+[[members]]
+type = "string"
+name = "lstrip"
+doc = "Remove leading whitespace"
+
+[[members]]
+type = "string"
+name = "rstrip"
+doc = "Remove trailing whitespace"
+
+[[members]]
+type = "string"
+name = "toUpper"
+doc = "Convert to uppercase"
+
+[[members]]
+type = "string"
+name = "toLower"
+doc = "Convert to lowercase"
+
+[[members]]
+type = "string"
+name = "substring"
+doc = "Extract substring"
+
+[[members]]
+type = "string"
+name = "replace"
+doc = "Replace occurrences"
+
+[[members]]
+type = "string"
+name = "repeat"
+doc = "Repeat N times"
+
+[[members]]
+type = "string"
+name = "reverse"
+doc = "Reverse the string"
+
+[[members]]
+type = "string"
+name = "capitalize"
+doc = "Uppercase first char"
+
+[[members]]
+type = "string"
+name = "title"
+doc = "Capitalize each word"
+
+[[members]]
+type = "string"
+name = "swapCase"
+doc = "Swap upper/lower case"
+
+[[members]]
+type = "string"
+name = "padLeft"
+doc = "Left-pad"
+
+[[members]]
+type = "string"
+name = "padRight"
+doc = "Right-pad"
+
+[[members]]
+type = "string"
+name = "center"
+doc = "Center with padding"
+
+[[members]]
+type = "string"
+name = "zfill"
+doc = "Left-pad with zeros (preserves sign)"
+
+[[members]]
+type = "string"
+name = "removePrefix"
+doc = "Remove prefix if present"
+
+[[members]]
+type = "string"
+name = "removeSuffix"
+doc = "Remove suffix if present"
+
+[[members]]
+type = "string"
+name = "split"
+doc = "Split into a string array"
+
+[[members]]
+type = "string"
+name = "toInt"
+doc = "Parse as integer"
+
+[[members]]
+type = "string"
+name = "toFloat"
+doc = "Parse as float"
+
+[[members]]
+type = "string"
+name = "toDouble"
+doc = "Parse as double"
+
+[[members]]
+type = "string"
+name = "toLong"
+doc = "Parse as long"
+
+[[members]]
+type = "string"
+name = "toBool"
+doc = "Parse as bool (false for empty, \"false\", \"0\")"
+
+[[members]]
+type = "Atomic"
+name = "init"
+doc = "Initialize stable atomic storage"
+
+[[members]]
+type = "Atomic"
+name = "load"
+doc = "Load with explicit C11 ordering"
+
+[[members]]
+type = "Atomic"
+name = "store"
+doc = "Store with explicit C11 ordering"
+
+[[members]]
+type = "Atomic"
+name = "exchange"
+doc = "Exchange with explicit C11 ordering"
+
+[[members]]
+type = "Atomic"
+name = "fetchAdd"
+doc = "Atomically add and return the previous value"
+
+[[members]]
+type = "Atomic"
+name = "fetchSub"
+doc = "Atomically subtract and return the previous value"
+
+[[members]]
+type = "Atomic"
+name = "fetchAnd"
+doc = "Atomically AND and return the previous value"
+
+[[members]]
+type = "Atomic"
+name = "fetchOr"
+doc = "Atomically OR and return the previous value"
+
+[[members]]
+type = "Atomic"
+name = "fetchXor"
+doc = "Atomically XOR and return the previous value"
+
+[[members]]
+type = "Atomic"
+name = "compareExchangeStrong"
+doc = "Strong compare-exchange with exact C11 ordering"
 
 [[members]]
 type = "Span"
@@ -39,3 +574,8 @@ doc = "Copy an in-range element without changing output on failure"
 type = "Span"
 name = "trySet"
 doc = "Replace an in-range element"
+
+[[members]]
+type = "Map"
+name = "forEach"
+doc = "Call fn(key, value) for each entry"

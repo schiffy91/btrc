@@ -464,8 +464,10 @@ Matrix and every rule `btrcdoc check` enforces. `btrcdoc` is btrc source under
 `make docs` builds it through the reference compiler, holds the packages named
 in the Makefile's `BTRCDOC_CHECKED` to 100% coverage with passing doctests, and
 writes `build/docs/user` and `build/docs/compiler`. The LSP catalog's member
-text comes from `src/devex/lsp/catalog/docs.toml`, which `btrcdoc catalog`
-writes, and from the hand-written `src/language/builtins_docs.toml`.
+text comes from `src/devex/lsp/catalog/docs.toml`, which `make lsp-catalog`
+rewrites with `btrcdoc catalog` before regenerating the catalog, and from the
+hand-written `src/language/builtins_docs.toml`, which documents every keyword,
+intrinsic function and intrinsic member.
 
 ## Verification
 
@@ -562,6 +564,7 @@ make format               Format Python (ruff) and BTRC (btrc-format) sources
 make format-check         Check both formattings without modifying files
 make bench                Measure compile time, startup, emitted-C size, cc time and generated-code speed
 make docs                 Build btrcdoc, check the documented packages and write both wikis
+make lsp-catalog          Refresh the LSP catalog's documentation from the stdlib's /// comments
 make extension            Package VSCode extension (.vsix)
 make devcontainer         Generate .devcontainer/ and build image
 make linux-ci             Run LINUX_CI_TARGETS in that container, as Linux CI does

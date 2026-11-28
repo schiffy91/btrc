@@ -13,7 +13,6 @@ from src.devex.lsp.analysis.resolution import SemanticResolver
 from src.devex.lsp.catalog.builtins import BuiltinCatalog
 
 _MAX_EDIT_DISTANCE = 2
-_PRIMITIVE_TYPES = frozenset({"int", "float", "double", "long", "short", "char", "bool", "void", "unsigned"})
 
 
 @dataclass(frozen=True)
@@ -38,7 +37,7 @@ class CodeActionProvider:
 
     def _known_names(self, result: DocumentAnalysis) -> set[str]:
         """Every top-level symbol name visible to the analyzer (composed program)."""
-        names: set[str] = set(_PRIMITIVE_TYPES | self.catalog.type_names)
+        names: set[str] = set(self.catalog.type_keywords | self.catalog.type_names)
         a = result.analyzed
         if a is not None:
             names |= set(a.class_table)

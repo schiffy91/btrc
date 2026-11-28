@@ -21,56 +21,58 @@ from src.compiler.python.syntax.ast.generated import ClassDecl, FieldDecl, Metho
 
 from . import GeneratedArtifact
 from .hosted_abi import TargetManifest, TargetUnion
+from .vocabulary import LanguageVocabulary, Symbol, Word
 
-# Parameter names and documentation for the string intrinsics. Names, return
-# types and parameter types come from the analyzer's STRING_METHODS table; the
-# generator fails when the two disagree on which members exist or on arity.
-STRING_MEMBER_DOCUMENTATION = MappingProxyType(
+# Parameter names of the string intrinsics. Names, return types and parameter
+# types come from the analyzer's STRING_METHODS table; the generator fails when
+# the two disagree on which members exist or on arity. Documentation for these
+# and every other language-defined built-in is src/language/builtins_docs.toml.
+STRING_MEMBER_PARAMETERS = MappingProxyType(
     {
-        "len": ("field", (), "Length of the string (bytes)"),
-        "byteLen": ("method", (), "Byte length"),
-        "length": ("method", (), "Length of the string (bytes)"),
-        "charLen": ("method", (), "UTF-8 character count"),
-        "equals": ("method", ("other",), "Compare strings"),
-        "contains": ("method", ("sub",), "Check if contains substring"),
-        "startsWith": ("method", ("prefix",), "Check prefix"),
-        "endsWith": ("method", ("suffix",), "Check suffix"),
-        "indexOf": ("method", ("sub",), "Index of first occurrence"),
-        "lastIndexOf": ("method", ("sub",), "Index of last occurrence"),
-        "find": ("method", ("sub", "start"), "Find from start index"),
-        "count": ("method", ("sub",), "Count non-overlapping occurrences"),
-        "charAt": ("method", ("index",), "Character at index"),
-        "isEmpty": ("method", (), "True if string is empty"),
-        "isBlank": ("method", (), "Empty or all whitespace"),
-        "isUpper": ("method", (), "All chars are uppercase"),
-        "isLower": ("method", (), "All chars are lowercase"),
-        "isAlnum": ("method", (), "All chars are alphanumeric"),
-        "isDigit": ("method", (), "All chars are digits"),
-        "isAlpha": ("method", (), "All chars are alphabetic"),
-        "trim": ("method", (), "Remove leading/trailing whitespace"),
-        "lstrip": ("method", (), "Remove leading whitespace"),
-        "rstrip": ("method", (), "Remove trailing whitespace"),
-        "toUpper": ("method", (), "Convert to uppercase"),
-        "toLower": ("method", (), "Convert to lowercase"),
-        "substring": ("method", ("start", "end"), "Extract substring"),
-        "replace": ("method", ("old", "replacement"), "Replace occurrences"),
-        "repeat": ("method", ("count",), "Repeat N times"),
-        "reverse": ("method", (), "Reverse the string"),
-        "capitalize": ("method", (), "Uppercase first char"),
-        "title": ("method", (), "Capitalize each word"),
-        "swapCase": ("method", (), "Swap upper/lower case"),
-        "padLeft": ("method", ("width", "fill"), "Left-pad"),
-        "padRight": ("method", ("width", "fill"), "Right-pad"),
-        "center": ("method", ("width", "fill"), "Center with padding"),
-        "zfill": ("method", ("width",), "Left-pad with zeros (preserves sign)"),
-        "removePrefix": ("method", ("prefix",), "Remove prefix if present"),
-        "removeSuffix": ("method", ("suffix",), "Remove suffix if present"),
-        "split": ("method", ("delim",), "Split into a string array"),
-        "toInt": ("method", (), "Parse as integer"),
-        "toFloat": ("method", (), "Parse as float"),
-        "toDouble": ("method", (), "Parse as double"),
-        "toLong": ("method", (), "Parse as long"),
-        "toBool": ("method", (), 'Parse as bool (false for empty, "false", "0")'),
+        "len": ("field", ()),
+        "byteLen": ("method", ()),
+        "length": ("method", ()),
+        "charLen": ("method", ()),
+        "equals": ("method", ("other",)),
+        "contains": ("method", ("sub",)),
+        "startsWith": ("method", ("prefix",)),
+        "endsWith": ("method", ("suffix",)),
+        "indexOf": ("method", ("sub",)),
+        "lastIndexOf": ("method", ("sub",)),
+        "find": ("method", ("sub", "start")),
+        "count": ("method", ("sub",)),
+        "charAt": ("method", ("index",)),
+        "isEmpty": ("method", ()),
+        "isBlank": ("method", ()),
+        "isUpper": ("method", ()),
+        "isLower": ("method", ()),
+        "isAlnum": ("method", ()),
+        "isDigit": ("method", ()),
+        "isAlpha": ("method", ()),
+        "trim": ("method", ()),
+        "lstrip": ("method", ()),
+        "rstrip": ("method", ()),
+        "toUpper": ("method", ()),
+        "toLower": ("method", ()),
+        "substring": ("method", ("start", "end")),
+        "replace": ("method", ("old", "replacement")),
+        "repeat": ("method", ("count",)),
+        "reverse": ("method", ()),
+        "capitalize": ("method", ()),
+        "title": ("method", ()),
+        "swapCase": ("method", ()),
+        "padLeft": ("method", ("width", "fill")),
+        "padRight": ("method", ("width", "fill")),
+        "center": ("method", ("width", "fill")),
+        "zfill": ("method", ("width",)),
+        "removePrefix": ("method", ("prefix",)),
+        "removeSuffix": ("method", ("suffix",)),
+        "split": ("method", ("delim",)),
+        "toInt": ("method", ()),
+        "toFloat": ("method", ()),
+        "toDouble": ("method", ()),
+        "toLong": ("method", ()),
+        "toBool": ("method", ()),
     }
 )
 
@@ -79,15 +81,7 @@ INTRINSIC_COLLECTION_MEMBERS = MappingProxyType(
     {
         # Vector and Set higher-order methods live in stdlib source. Map.forEach is
         # an IR-generation intrinsic and therefore has no stdlib declaration.
-        "Map": (
-            (
-                "forEach",
-                "void",
-                "method",
-                (("fn", "callback"),),
-                "Call fn(key, value) for each entry",
-            ),
-        ),
+        "Map": (("forEach", "void", "method", (("fn", "callback"),)),),
     }
 )
 
@@ -95,57 +89,15 @@ INTRINSIC_COLLECTION_MEMBERS = MappingProxyType(
 INTRINSIC_TYPE_MEMBERS = MappingProxyType(
     {
         "Atomic": (
-            ("init", "void", "method", (("T", "value"),), "Initialize stable atomic storage"),
-            ("load", "T", "method", (("MemoryOrder", "order"),), "Load with explicit C11 ordering"),
-            (
-                "store",
-                "void",
-                "method",
-                (("T", "value"), ("MemoryOrder", "order")),
-                "Store with explicit C11 ordering",
-            ),
-            (
-                "exchange",
-                "T",
-                "method",
-                (("T", "value"), ("MemoryOrder", "order")),
-                "Exchange with explicit C11 ordering",
-            ),
-            (
-                "fetchAdd",
-                "T",
-                "method",
-                (("T", "value"), ("MemoryOrder", "order")),
-                "Atomically add and return the previous value",
-            ),
-            (
-                "fetchSub",
-                "T",
-                "method",
-                (("T", "value"), ("MemoryOrder", "order")),
-                "Atomically subtract and return the previous value",
-            ),
-            (
-                "fetchAnd",
-                "T",
-                "method",
-                (("T", "value"), ("MemoryOrder", "order")),
-                "Atomically AND and return the previous value",
-            ),
-            (
-                "fetchOr",
-                "T",
-                "method",
-                (("T", "value"), ("MemoryOrder", "order")),
-                "Atomically OR and return the previous value",
-            ),
-            (
-                "fetchXor",
-                "T",
-                "method",
-                (("T", "value"), ("MemoryOrder", "order")),
-                "Atomically XOR and return the previous value",
-            ),
+            ("init", "void", "method", (("T", "value"),)),
+            ("load", "T", "method", (("MemoryOrder", "order"),)),
+            ("store", "void", "method", (("T", "value"), ("MemoryOrder", "order"))),
+            ("exchange", "T", "method", (("T", "value"), ("MemoryOrder", "order"))),
+            ("fetchAdd", "T", "method", (("T", "value"), ("MemoryOrder", "order"))),
+            ("fetchSub", "T", "method", (("T", "value"), ("MemoryOrder", "order"))),
+            ("fetchAnd", "T", "method", (("T", "value"), ("MemoryOrder", "order"))),
+            ("fetchOr", "T", "method", (("T", "value"), ("MemoryOrder", "order"))),
+            ("fetchXor", "T", "method", (("T", "value"), ("MemoryOrder", "order"))),
             (
                 "compareExchangeStrong",
                 "bool",
@@ -156,16 +108,14 @@ INTRINSIC_TYPE_MEMBERS = MappingProxyType(
                     ("MemoryOrder", "successOrder"),
                     ("MemoryOrder", "failureOrder"),
                 ),
-                "Strong compare-exchange with exact C11 ordering",
             ),
         ),
-        # An empty documentation string is read from src/language/builtins_docs.toml.
         "Span": (
-            ("length", "size_t", "method", (), ""),
-            ("isEmpty", "bool", "method", (), ""),
-            ("isValid", "bool", "method", (), ""),
-            ("tryGet", "bool", "method", (("size_t", "index"), ("T*", "output")), ""),
-            ("trySet", "bool", "method", (("size_t", "index"), ("T", "value")), ""),
+            ("length", "size_t", "method", ()),
+            ("isEmpty", "bool", "method", ()),
+            ("isValid", "bool", "method", ()),
+            ("tryGet", "bool", "method", (("size_t", "index"), ("T*", "output"))),
+            ("trySet", "bool", "method", (("size_t", "index"), ("T", "value"))),
         ),
     }
 )
@@ -223,53 +173,76 @@ class BuiltinCatalogSpec:
 
 
 class BuiltinMemberDocumentation:
-    """Documentation text for catalog members, from the two files that hold it.
+    """Documentation text for the catalog, from the two files that hold it.
 
     ``src/devex/lsp/catalog/docs.toml`` is written by ``btrcdoc catalog`` from
-    the stdlib's ``///`` comments. ``src/language/builtins_docs.toml`` is
-    written by hand for members the language defines without stdlib source.
-    Both hold ``[[members]]`` tables with ``type``, ``name`` and ``doc``
-    (docs/design/doc-comments.md). A member neither file names keeps its own
-    name as its text, which is what an undocumented member looks like.
+    the stdlib's ``///`` comments: ``[[members]]`` tables with ``type``,
+    ``name`` and ``doc`` (schema 1). ``src/language/builtins_docs.toml`` is
+    written by hand for what the language defines without stdlib source:
+    ``[[keywords]]`` and ``[[functions]]`` tables with ``name`` and ``doc``,
+    and ``[[members]]`` tables (schema 2). Both are described in
+    docs/design/doc-comments.md. A stdlib member neither file names keeps its
+    own name as its text, which is what an undocumented member looks like; a
+    language built-in must be documented.
     """
 
     STDLIB_PATH = PurePosixPath("src/devex/lsp/catalog/docs.toml")
     INTRINSIC_PATH = PurePosixPath("src/language/builtins_docs.toml")
+    _STDLIB_SCHEMA = (1, {"members": ("type", "name", "doc")})
+    _LANGUAGE_SCHEMA = (
+        2,
+        {"keywords": ("name", "doc"), "functions": ("name", "doc"), "members": ("type", "name", "doc")},
+    )
 
     def __init__(
         self,
         stdlib: Mapping[tuple[str, str], str] | None = None,
         intrinsic: Mapping[tuple[str, str], str] | None = None,
+        keywords: Mapping[str, str] | None = None,
+        functions: Mapping[str, str] | None = None,
     ) -> None:
         self._stdlib = MappingProxyType(dict(stdlib or {}))
         self._intrinsic = MappingProxyType(dict(intrinsic or {}))
+        self._keywords = MappingProxyType(dict(keywords or {}))
+        self._functions = MappingProxyType(dict(functions or {}))
 
     @classmethod
     def load(cls, repository_root: Path) -> BuiltinMemberDocumentation:
+        stdlib = cls._read(repository_root / cls.STDLIB_PATH, cls._STDLIB_SCHEMA, required=False)
+        language = cls._read(repository_root / cls.INTRINSIC_PATH, cls._LANGUAGE_SCHEMA, required=True)
         return cls(
-            cls._read(repository_root / cls.STDLIB_PATH, required=False),
-            cls._read(repository_root / cls.INTRINSIC_PATH, required=True),
+            stdlib.get("members", {}),
+            language.get("members", {}),
+            {name: doc for (name,), doc in language.get("keywords", {}).items()},
+            {name: doc for (name,), doc in language.get("functions", {}).items()},
         )
 
     @staticmethod
-    def _read(path: Path, *, required: bool) -> dict[tuple[str, str], str]:
+    def _read(path: Path, schema: tuple, *, required: bool) -> dict[str, dict[tuple[str, ...], str]]:
+        version, tables = schema
         if not path.exists() and not required:
             return {}
         try:
             document = tomllib.loads(path.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
             raise BuiltinCatalogGenerationError(f"cannot read member documentation {path}: {error}") from error
-        if document.get("schema-version") != 1 or set(document) - {"schema-version", "members"}:
-            raise BuiltinCatalogGenerationError(f"{path} must hold schema-version = 1 and [[members]] tables only")
-        entries: dict[tuple[str, str], str] = {}
-        for member in document.get("members", ()):
-            if set(member) != {"type", "name", "doc"} or not all(isinstance(value, str) for value in member.values()):
-                raise BuiltinCatalogGenerationError(f"{path}: a [[members]] table holds the strings type, name and doc")
-            key = (member["type"], member["name"])
-            if key in entries or not member["doc"].strip():
-                raise BuiltinCatalogGenerationError(f"{path}: {key[0]}.{key[1]} is documented twice or with no text")
-            entries[key] = member["doc"]
-        return entries
+        if document.get("schema-version") != version or set(document) - {"schema-version", *tables}:
+            names = " and ".join(f"[[{table}]]" for table in tables)
+            raise BuiltinCatalogGenerationError(f"{path} must hold schema-version = {version} and {names} tables only")
+        result: dict[str, dict[tuple[str, ...], str]] = {}
+        for table, keys in tables.items():
+            entries: dict[tuple[str, ...], str] = {}
+            for row in document.get(table, ()):
+                if set(row) != set(keys) or not all(isinstance(value, str) for value in row.values()):
+                    raise BuiltinCatalogGenerationError(
+                        f"{path}: a [[{table}]] table holds the strings {', '.join(keys[:-1])} and {keys[-1]}"
+                    )
+                key = tuple(row[name] for name in keys[:-1])
+                if key in entries or not row["doc"].strip():
+                    raise BuiltinCatalogGenerationError(f"{path}: {'.'.join(key)} is documented twice or with no text")
+                entries[key] = row["doc"]
+            result[table] = entries
+        return result
 
     def member(self, type_name: str, member_name: str) -> str:
         """The text of a member declared in stdlib source; its name when it has none."""
@@ -286,14 +259,36 @@ class BuiltinMemberDocumentation:
                 f"{self.INTRINSIC_PATH} does not document the intrinsic member {type_name}.{member_name}"
             ) from None
 
-    def verify_intrinsic(self, documented_here: frozenset[tuple[str, str]]) -> None:
-        """Reject a hand-written entry that names no intrinsic member awaiting its text."""
+    def keyword(self, name: str) -> str:
+        try:
+            return self._keywords[name]
+        except KeyError:
+            raise BuiltinCatalogGenerationError(f"{self.INTRINSIC_PATH} does not document the keyword {name}") from None
 
-        stale = sorted(set(self._intrinsic) - documented_here)
-        if stale:
-            names = ", ".join(f"{type_name}.{member_name}" for type_name, member_name in stale)
+    def function(self, name: str) -> str:
+        try:
+            return self._functions[name]
+        except KeyError:
             raise BuiltinCatalogGenerationError(
-                f"{self.INTRINSIC_PATH} documents {names}: not an intrinsic member whose text this file owns"
+                f"{self.INTRINSIC_PATH} does not document the intrinsic function {name}"
+            ) from None
+
+    def verify_intrinsic(
+        self,
+        members: frozenset[tuple[str, str]],
+        keywords: frozenset[str] | None = None,
+        functions: frozenset[str] | None = None,
+    ) -> None:
+        """Reject a hand-written entry that names no built-in awaiting its text."""
+
+        stale = [f"{type_name}.{member_name}" for type_name, member_name in sorted(set(self._intrinsic) - members)]
+        if keywords is not None:
+            stale.extend(f"keyword {name}" for name in sorted(set(self._keywords) - keywords))
+        if functions is not None:
+            stale.extend(f"function {name}" for name in sorted(set(self._functions) - functions))
+        if stale:
+            raise BuiltinCatalogGenerationError(
+                f"{self.INTRINSIC_PATH} documents {', '.join(stale)}: not a built-in whose text this file owns"
             )
 
 
@@ -489,23 +484,37 @@ class BuiltinStdlibScanner:
 class BuiltinCatalogRenderer:
     """Render a scanned builtin catalog as one immutable Python data module."""
 
-    def __init__(self, documentation: BuiltinMemberDocumentation | None = None) -> None:
+    def __init__(
+        self,
+        documentation: BuiltinMemberDocumentation | None = None,
+        keywords: tuple[Word, ...] = (),
+        operators: tuple[Symbol, ...] = (),
+    ) -> None:
         self._documentation = documentation or BuiltinMemberDocumentation()
+        self._keywords = keywords
+        self._operators = operators
 
     def render(self, catalog: BuiltinCatalogSpec) -> str:
         self._documentation.verify_intrinsic(
             frozenset(
-                (type_name, name)
-                for type_name, members in INTRINSIC_TYPE_MEMBERS.items()
-                for name, _return_type, _kind, _parameters, documentation in members
-                if not documentation
-            )
+                {("string", name) for name in STRING_METHODS}
+                | {
+                    (type_name, member[0])
+                    for table in (INTRINSIC_TYPE_MEMBERS, INTRINSIC_COLLECTION_MEMBERS)
+                    for type_name, members in table.items()
+                    for member in members
+                }
+            ),
+            frozenset(word.text for word in self._keywords),
+            frozenset(INTRINSIC_FUNCTIONS),
         )
         lines = [
             '"""Generated immutable builtin declarations for the btrc LSP.',
             "",
-            "Auto-generated from stdlib .btrc files by tools/compiler_codegen/builtins.py.",
-            "DO NOT EDIT BY HAND — edit the stdlib source or the generator instead.",
+            "Auto-generated by src/compiler/codegen/builtins.py from the stdlib sources,",
+            "src/language/grammar.ebnf, src/language/builtins_docs.toml and",
+            "src/devex/lsp/catalog/docs.toml. DO NOT EDIT BY HAND — edit those or the",
+            "generator instead.",
             "",
             '"""',
             "",
@@ -520,9 +529,35 @@ class BuiltinCatalogRenderer:
             "",
             "    name: str",
             "    return_type: str",
-            '    kind: str  # "field" or "method"',
+            '    kind: str  # "field", "method" or "function"',
             "    params: tuple[tuple[str, str], ...] = ()",
             '    doc: str = ""',
+            "",
+            "",
+            "@dataclass(frozen=True)",
+            "class KeywordSpec:",
+            '    """Generated schema for one keyword of src/language/grammar.ebnf."""',
+            "",
+            "    name: str",
+            '    role: str  # the editor role (src/compiler/codegen/vocabulary.py): "type", "control", ...',
+            "    doc: str",
+            "",
+            "",
+            "# " + "-" * 75,
+            "# Keywords",
+            "# " + "-" * 75,
+            "",
+            "KEYWORDS: tuple[KeywordSpec, ...] = (",
+            *(
+                f'    KeywordSpec("{word.text}", "{word.role}", "{self._escape(self._documentation.keyword(word.text))}"),'
+                for word in self._keywords
+            ),
+            ")",
+            "",
+            "# Every operator of src/language/grammar.ebnf and its editor role: (operator, role)",
+            "OPERATORS: tuple[tuple[str, str], ...] = (",
+            *(f'    ("{self._escape(symbol.text)}", "{symbol.role}"),' for symbol in self._operators),
+            ")",
             "",
             "",
             "# " + "-" * 75,
@@ -583,12 +618,13 @@ class BuiltinCatalogRenderer:
             (
                 ")",
                 "",
-                "# Built-in free function signatures: name -> (return_type, params)",
-                "BUILTIN_FUNCTION_SIGNATURES: tuple[tuple[str, tuple[str, tuple[tuple[str, str], ...]]], ...] = (",
+                "# Built-in free functions every program may call without an import",
+                "BUILTIN_FUNCTIONS: tuple[BuiltinMemberSpec, ...] = (",
             )
         )
         lines.extend(
-            f'    ("{name}", ("{return_type}", {self._format_parameters(parameters)})),'
+            f'    BuiltinMemberSpec("{name}", "{return_type}", "function", {self._format_parameters(parameters)}, '
+            f'"{self._escape(self._documentation.function(name))}"),'
             for name, (return_type, parameters) in INTRINSIC_FUNCTIONS.items()
         )
         lines.append(")")
@@ -607,13 +643,13 @@ class BuiltinCatalogRenderer:
             for field in collection.fields
         )
         lines.extend(self._method_row(collection.name, method, indent="    ") for method in collection.methods)
-        for name, return_type, _kind, parameters, documentation in intrinsics:
+        for name, return_type, _kind, parameters in intrinsics:
             lines.append(
                 self._raw_method_row(
                     name,
                     return_type,
                     parameters,
-                    documentation,
+                    self._documentation.intrinsic(collection.name, name),
                     indent="    ",
                 )
             )
@@ -622,28 +658,28 @@ class BuiltinCatalogRenderer:
 
     @staticmethod
     def _string_members() -> tuple:
-        """The analyzer's string intrinsics, documented; a mismatch is a generation error."""
+        """The analyzer's string intrinsics with their parameter names; a mismatch is a generation error."""
 
         methods = STRING_METHODS
-        undocumented = sorted(set(methods) - set(STRING_MEMBER_DOCUMENTATION))
-        stale = sorted(set(STRING_MEMBER_DOCUMENTATION) - set(methods))
-        if undocumented or stale:
+        unnamed = sorted(set(methods) - set(STRING_MEMBER_PARAMETERS))
+        stale = sorted(set(STRING_MEMBER_PARAMETERS) - set(methods))
+        if unnamed or stale:
             raise BuiltinCatalogGenerationError(
-                f"string member documentation differs from the analyzer (undocumented: {undocumented}; stale: {stale})"
+                f"string member parameters differ from the analyzer (unnamed: {unnamed}; stale: {stale})"
             )
         entries = []
         for name, method in methods.items():
-            kind, parameter_names, documentation = STRING_MEMBER_DOCUMENTATION[name]
+            kind, parameter_names = STRING_MEMBER_PARAMETERS[name]
             if len(parameter_names) != len(method.argument_types):
-                raise BuiltinCatalogGenerationError(f"string member {name} documents the wrong parameter count")
+                raise BuiltinCatalogGenerationError(f"string member {name} names the wrong parameter count")
             parameters = tuple(zip(method.argument_types, parameter_names, strict=True))
-            entries.append((name, method.return_type, kind, parameters, documentation))
+            entries.append((name, method.return_type, kind, parameters))
         return tuple(entries)
 
     def _intrinsic_members(self, variable_name: str, entries: tuple, type_name: str = "string") -> str:
         lines = [f"{variable_name}: tuple[BuiltinMemberSpec, ...] = ("]
-        for name, return_type, kind, parameters, documentation in entries:
-            escaped = self._escape(documentation or self._documentation.intrinsic(type_name, name))
+        for name, return_type, kind, parameters in entries:
+            escaped = self._escape(self._documentation.intrinsic(type_name, name))
             lines.append(
                 f'    BuiltinMemberSpec("{name}", "{return_type}", "{kind}", '
                 f'{self._format_parameters(parameters)}, "{escaped}"),'
@@ -694,7 +730,7 @@ class BuiltinCatalogRenderer:
 
 
 class BuiltinCatalogGenerator:
-    """Generate the LSP builtin catalog artifact from stdlib declarations."""
+    """Generate the LSP builtin catalog artifact from stdlib declarations, the grammar and the docs files."""
 
     _OUTPUT_PATH = PurePosixPath("src/devex/lsp/catalog/generated.py")
 
@@ -702,7 +738,10 @@ class BuiltinCatalogGenerator:
         if targets is None:
             targets = TargetManifest.load_repository(repository_root)
         self._scanner = BuiltinStdlibScanner(repository_root / "src/stdlib", targets)
-        self._renderer = BuiltinCatalogRenderer(BuiltinMemberDocumentation.load(repository_root))
+        vocabulary = LanguageVocabulary.load(repository_root)
+        self._renderer = BuiltinCatalogRenderer(
+            BuiltinMemberDocumentation.load(repository_root), vocabulary.keywords, vocabulary.operators
+        )
 
     def artifacts(self) -> tuple[GeneratedArtifact, ...]:
         catalog = self._scanner.scan()

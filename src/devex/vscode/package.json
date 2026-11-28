@@ -50,9 +50,28 @@
         "path": "./config/grammar.json"
       }
     ],
+    "commands": [
+      {
+        "command": "btrc.formatDocument",
+        "title": "Format Document",
+        "category": "btrc"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "btrc.formatDocument",
+          "when": "editorLangId == btrc"
+        }
+      ]
+    },
     "configurationDefaults": {
       "[btrc]": {
-        "editor.semanticHighlighting.enabled": true
+        "editor.semanticHighlighting.enabled": true,
+        "editor.defaultFormatter": "btrc-dev.btrc",
+        "editor.formatOnSave": true,
+        "editor.insertSpaces": false,
+        "editor.tabSize": 4
       }
     },
     "breakpoints": [
@@ -96,25 +115,45 @@
                 "description": "Working directory for the debugged program.",
                 "default": "${workspaceFolder}"
               },
+              "compiler": {
+                "type": [
+                  "string",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "Command that runs the btrc compiler: the self-hosted btrcc or the reference compiler (e.g. \"bin/btrcc\" or [\"python3\", \"-m\", \"src.compiler.python.main\"]). Auto-detected from the workspace, then btrcc on PATH, when omitted."
+              },
+              "compilerCwd": {
+                "type": "string",
+                "description": "Working directory for the compiler and the native-plan builder. Defaults to the program's directory."
+              },
+              "nativePlan": {
+                "type": [
+                  "string",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "Command that builds the program's native link plan (btrc-native-plan, or [\"python3\", \"-m\", \"src.runtime.link_plan.native_plan\"]). Auto-detected with the compiler when omitted."
+              },
               "btrcpy": {
                 "type": [
                   "string",
                   "array"
                 ],
-                "description": "Command that runs the btrc compiler (e.g. \"bin/btrcpy\"). Auto-detected from the workspace when omitted."
-              },
-              "cc": {
-                "type": "string",
-                "description": "C compiler used to build the debug binary.",
-                "default": "cc"
-              },
-              "cflags": {
-                "type": "array",
                 "items": {
                   "type": "string"
                 },
-                "description": "Extra flags passed to the C compiler.",
-                "default": []
+                "description": "Earlier name of \"compiler\".",
+                "deprecationMessage": "Use \"compiler\" instead."
+              },
+              "cc": {
+                "type": "string",
+                "description": "C compiler the native-plan builder compiles and links the debug build with.",
+                "default": "cc"
               }
             }
           }
@@ -215,7 +254,7 @@
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "esbuild-base": "esbuild ./src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node",
-    "esbuild-test-modules": "esbuild ./src/language_server/launcher.ts ./src/language_server/session.ts ./src/language_server/target.ts ./src/debugger/launcher.ts ./src/runtime/process.ts ./src/runtime/python.ts --bundle --outbase=src --outdir=out --external:vscode --format=cjs --platform=node",
+    "esbuild-test-modules": "esbuild ./src/language_server/launcher.ts ./src/language_server/session.ts ./src/language_server/target.ts ./src/language_server/formatting.ts ./src/debugger/launcher.ts ./src/runtime/process.ts ./src/runtime/python.ts --bundle --outbase=src --outdir=out --external:vscode --format=cjs --platform=node",
     "compile": "node -e \"require('node:fs').rmSync('out',{recursive:true,force:true})\" && npm run esbuild-base",
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck && npm run compile && npm run esbuild-test-modules && node --test ../../../tests/unit/vscode/*.test.js",

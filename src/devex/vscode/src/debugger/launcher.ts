@@ -10,10 +10,18 @@ export interface DebugAdapterLaunch {
     cwd: string;
 }
 
+/**
+ * The toolchain a debug build runs: the btrc compiler and the native-plan
+ * builder that links what the compiler's link plan names.
+ */
 export interface CompilerLaunch {
     command: string[];
     cwd?: string;
+    nativePlan?: string[];
 }
+
+const REFERENCE_COMPILER_MODULE = 'src.compiler.python.main';
+const NATIVE_PLAN_MODULE = 'src.runtime.link_plan.native_plan';
 
 /** Resolves and registers the btrc debug adapter and compiler launch plans. */
 export class DebugLaunchResolver implements
@@ -71,7 +79,7 @@ export class DebugLaunchResolver implements
             configuration.stopOnEntry = false;
         }
 
-        if (!configuration.btrcpy) {
+        if (!configuration.compiler && !configuration.btrcpy) {
             const cancellation = new AbortController();
             if (token?.isCancellationRequested) { cancellation.abort(); }
             const subscription = token?.onCancellationRequested(
@@ -85,9 +93,12 @@ export class DebugLaunchResolver implements
             }
             if (token?.isCancellationRequested) { return undefined; }
             if (compiler) {
-                configuration.btrcpy = compiler.command;
+                configuration.compiler = compiler.command;
+                if (compiler.nativePlan && !configuration.nativePlan) {
+                    configuration.nativePlan = compiler.nativePlan;
+                }
                 if (compiler.cwd) {
-                    configuration.btrcpyCwd = configuration.btrcpyCwd
+                    configuration.compilerCwd = configuration.compilerCwd
                         || compiler.cwd;
                     configuration.cwd = configuration.cwd || compiler.cwd;
                 }
@@ -118,6 +129,14 @@ export class DebugLaunchResolver implements
         return undefined;
     }
 
+    /**
+     * Find the toolchain for a debug build: the workspace's self-hosted
+     * ``bin/btrcc``, its ``bin/btrcpy`` wrapper or reference compiler module,
+     * a ``btrcc`` on PATH, then the extension's bundled reference compiler.
+     * A Python reference compiler links with the native-plan module under the
+     * same interpreter; ``btrcc`` with ``btrc-native-plan`` on PATH, else that
+     * module from the workspace or the bundle.
+     */
     async resolveCompiler(
         signal?: AbortSignal,
     ): Promise<CompilerLaunch | undefined> {
@@ -127,8 +146,26 @@ export class DebugLaunchResolver implements
             pythonSupport ??= this.python.supports(this.pythonCommand, signal);
             return pythonSupport;
         };
+        const nativePlanModule = [this.pythonCommand, '-m', NATIVE_PLAN_MODULE];
+        const packagedNativePlan = this.host.resolveCommand('btrc-native-plan');
 
         if (this.workspaceRoot) {
+            const selfHosted = path.join(this.workspaceRoot, 'bin', 'btrcc');
+            if (this.host.isLaunchableFile(selfHosted)) {
+                let nativePlan = packagedNativePlan ? [packagedNativePlan] : undefined;
+                const workspaceNativePlan = path.join(
+                    this.workspaceRoot, 'src', 'runtime', 'link_plan', 'native_plan.py',
+                );
+                if (
+                    this.host.exists(workspaceNativePlan)
+                    && await supportsPython()
+                ) {
+                    nativePlan = nativePlanModule;
+                }
+                if (signal?.aborted) { return undefined; }
+                return { command: [selfHosted], cwd: this.workspaceRoot, nativePlan };
+            }
+
             const wrapper = path.join(this.workspaceRoot, 'bin', 'btrcpy');
             if (
                 this.host.isLaunchableFile(wrapper)
@@ -137,6 +174,7 @@ export class DebugLaunchResolver implements
                 return {
                     command: [this.pythonCommand, wrapper],
                     cwd: this.workspaceRoot,
+                    nativePlan: nativePlanModule,
                 };
             }
             if (signal?.aborted) { return undefined; }
@@ -153,36 +191,40 @@ export class DebugLaunchResolver implements
                 && await supportsPython()
             ) {
                 return {
-                    command: [
-                        this.pythonCommand,
-                        '-m',
-                        'src.compiler.python.main',
-                    ],
+                    command: [this.pythonCommand, '-m', REFERENCE_COMPILER_MODULE],
                     cwd: this.workspaceRoot,
+                    nativePlan: nativePlanModule,
                 };
             }
             if (signal?.aborted) { return undefined; }
         }
 
+        const bundledRoot = path.join(this.extensionPath, 'server');
+        const installed = this.host.resolveCommand('btrcc');
+        if (installed) {
+            const bundledNativePlan = path.join(
+                bundledRoot, 'src', 'runtime', 'link_plan', 'native_plan.py',
+            );
+            if (packagedNativePlan) {
+                return { command: [installed], cwd: this.workspaceRoot, nativePlan: [packagedNativePlan] };
+            }
+            if (this.host.exists(bundledNativePlan) && await supportsPython()) {
+                return { command: [installed], cwd: bundledRoot, nativePlan: nativePlanModule };
+            }
+            if (signal?.aborted) { return undefined; }
+        }
+
         const bundledCompiler = path.join(
-            this.extensionPath,
-            'server',
-            'src',
-            'compiler',
-            'python',
-            'main.py',
+            bundledRoot, 'src', 'compiler', 'python', 'main.py',
         );
         if (
             this.host.exists(bundledCompiler)
             && await supportsPython()
         ) {
             return {
-                command: [
-                    this.pythonCommand,
-                    '-m',
-                    'src.compiler.python.main',
-                ],
-                cwd: path.join(this.extensionPath, 'server'),
+                command: [this.pythonCommand, '-m', REFERENCE_COMPILER_MODULE],
+                cwd: bundledRoot,
+                nativePlan: nativePlanModule,
             };
         }
         return undefined;

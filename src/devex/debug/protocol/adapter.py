@@ -363,7 +363,7 @@ class BtrcDebugAdapter:
         stdin,
         stdout,
         *,
-        program_builder_factory=ProgramBuilder,
+        program_builder_factory=ProgramBuilder.for_launch,
         lldb_module=lldb,
         session=None,
     ):
@@ -427,13 +427,7 @@ class BtrcDebugAdapter:
             raise RuntimeError("launch has already been processed")
         configuration = LaunchConfig.from_arguments(self._arguments(request))
         try:
-            builder = self._program_builder_factory(
-                configuration.btrcpy_command,
-                c_compiler=configuration.cc,
-                c_flags=configuration.cflags,
-                cwd=configuration.compiler_cwd,
-            )
-            artifact = builder.build(configuration.program)
+            artifact = self._program_builder_factory(configuration).build(configuration.program)
         except BuildError as error:
             self.events.output("stderr", str(error) + "\n")
             self.writer.respond(request, success=False, message="build failed")

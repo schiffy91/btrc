@@ -153,7 +153,6 @@ class OccurrenceIndex:
 
 Ref = tuple
 _IDENTIFIER_PATTERN = re.compile("[A-Za-z_][A-Za-z0-9_]*\\Z")
-_ASSIGN_OPS = frozenset({"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="})
 
 
 class NavigationProvider:
@@ -816,7 +815,7 @@ class NavigationProvider:
             if tok.type != TokenKind.IDENT or tok.value != name:
                 continue
             nxt = tokens[i + 1] if i + 1 < len(tokens) else None
-            if nxt is not None and nxt.value in _ASSIGN_OPS:
+            if nxt is not None and nxt.value in self.resolver.catalog.operators("assignment"):
                 writes.add((tok.line, tok.col))
         return writes
 

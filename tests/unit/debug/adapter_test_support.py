@@ -111,7 +111,7 @@ def adapter(request_message, session, artifact=None, program_builder_factory=Non
     instance.reader = QueueReader([request_message])
     instance.writer = RecordingWriter()
     instance.session = session
-    instance._program_builder_factory = program_builder_factory or adapter_module.ProgramBuilder
+    instance._program_builder_factory = program_builder_factory or adapter_module.ProgramBuilder.for_launch
     instance.coordinates = DapCoordinates()
     instance.events = adapter_module.ProcessEventLoop(session, instance.writer)
     if request_message.get("command") != "launch":

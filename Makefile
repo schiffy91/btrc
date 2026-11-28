@@ -1,7 +1,7 @@
 .PHONY: all help build btrcc btrcc-dist package gpu gpu-required btrcc-test \
         test test-suite test-fast test-nightly test-e40 test-boundaries test-c11 bootstrap \
         lint format format-check generate generated-check compiler-codegen-check \
-        bench docs extension linux-ci devcontainer clean
+        bench docs lsp-catalog extension linux-ci devcontainer clean
 
 # The targets `make help` lists are the canonical ones, and each is defined in
 # this file with the stages it runs. CI's shards, the per-platform release
@@ -403,6 +403,13 @@ docs: build $(BTRCDOC) ## Check the documented packages and build both wikis -> 
 	rm -rf build/docs/user build/docs/compiler
 	$(NIX) $(BTRCDOC) build --out build/docs/user $(BTRCDOC_STDLIB) src/stdlib
 	$(NIX) $(BTRCDOC) build --out build/docs/compiler --kind compiler $(BTRCDOC_COMPILER_ROOTS)
+
+# Rewrite the catalog's strings from every stdlib /// comment, then regenerate
+# src/devex/lsp/catalog/generated.py from them and src/language/builtins_docs.toml.
+# Run it after documenting stdlib members; `docs` fails until it has been run.
+lsp-catalog: $(BTRCDOC) ## Refresh the LSP catalog's documentation from the stdlib's /// comments
+	$(NIX) $(BTRCDOC) catalog --out $(BTRCDOC_CATALOG) $(BTRCDOC_STDLIB) src/stdlib
+	$(NIX) python3 -m src.compiler.codegen.main generate
 
 # ─── VSCode Extension ───────────────────────────────────────────────────────
 

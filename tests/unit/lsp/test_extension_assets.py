@@ -112,6 +112,7 @@ def test_extension_packaging_stages_lsp_payload(tmp_path):
     bundle_root = extension_root / "server"
 
     assert (bundle_root / "src" / "devex" / "lsp" / "__main__.py").exists()
+    assert (bundle_root / "src" / "devex" / "formatter" / "engine.py").exists()
     compiler_root = bundle_root / "src" / "compiler" / "python"
     assert (compiler_root / "application" / "compiler.py").exists()
     assert (compiler_root / "application" / "pipeline.py").exists()
@@ -120,6 +121,7 @@ def test_extension_packaging_stages_lsp_payload(tmp_path):
     assert (bundle_root / "src" / "language" / "grammar.ebnf").exists()
     assert (bundle_root / "src" / "stdlib" / "System" / "Process" / "Process.btrc").exists()
     assert (bundle_root / "src" / "runtime" / "windows-win32" / "windows_security.h").is_file()
+    assert (bundle_root / "src" / "runtime" / "link_plan" / "native_plan.py").is_file()
     for dependency in ("pygls", "lsprotocol", "attrs", "cattrs"):
         assert (bundle_root / "vendor" / dependency).is_dir()
     assert (bundle_root / "vendor" / "typing_extensions.py").is_file()

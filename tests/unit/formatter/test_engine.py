@@ -906,3 +906,44 @@ def test_the_formatter_signs_each_doc_block_with_the_token_it_precedes() -> None
 def test_doc_comment_text_is_never_rewritten() -> None:
     with pytest.raises(FormatError, match="comment contents"):
         formatted("/// trailing space \nint value()\n{\n    return 1;\n}\n")
+
+
+RANGE_SOURCE = "int main() {\nint a = 1;\n        int b = 2;\nreturn a + b;\n}\n"
+
+
+def test_format_lines_keeps_every_change_outside_the_range_unmade() -> None:
+    result = BtrcFormatter().format_lines(RANGE_SOURCE, 3, 3, "Range.btrc")
+
+    assert result == "int main() {\nint a = 1;\n\tint b = 2;\nreturn a + b;\n}\n"
+
+
+def test_format_lines_over_the_whole_file_is_a_full_format() -> None:
+    assert BtrcFormatter().format_lines(RANGE_SOURCE, 1, 5, "Range.btrc") == formatted(RANGE_SOURCE)
+
+
+def test_format_lines_refuses_a_partial_edit_that_changes_the_token_stream() -> None:
+    source = "import Library.Core.Collections.Vector;\nimport ./Support.btrc;\nimport Library.Core.Collections.Map;\n"
+    regrouped = formatted(source)
+    assert regrouped != source
+
+    with pytest.raises(FormatError, match="only this range"):
+        BtrcFormatter().format_lines(source, 3, 3, "Imports.btrc")
+
+
+def test_format_lines_rejects_an_empty_range() -> None:
+    with pytest.raises(ValueError):
+        BtrcFormatter().format_lines(RANGE_SOURCE, 3, 2, "Range.btrc")
+
+
+def test_changed_runs_split_a_reindented_block_into_line_edits() -> None:
+    before = "a {\n  b;\n  c;\n}\n"
+    after = "a {\n\tb;\n\tc;\n}\n"
+
+    assert BtrcFormatter.changed_runs(before, after) == [(1, 2, ["\tb;\n"]), (2, 3, ["\tc;\n"])]
+
+
+def test_changed_runs_keep_a_joined_block_whole() -> None:
+    before = "f(\n\ta,\n\tb);\n"
+    after = "f(a, b);\n"
+
+    assert BtrcFormatter.changed_runs(before, after) == [(0, 3, ["f(a, b);\n"])]

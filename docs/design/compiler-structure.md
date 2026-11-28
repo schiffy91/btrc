@@ -584,7 +584,9 @@ src/compiler/codegen/
   manifest_fields.py
   runtime.py
   stdlib_symbols.py
+  textmate.py
   verification.py
+  vocabulary.py
 ```
 
 `src/runtime/core/manifest.toml` owns helper names, dependencies, headers,
@@ -624,12 +626,18 @@ src/compiler/btrc/generated/hosted_abi/Tables.btrc
 src/compiler/python/abi/native_generated.py
 src/compiler/btrc/generated/native_abi/Models.btrc
 src/devex/lsp/catalog/generated.py
+src/devex/vscode/config/grammar.json
 src/stdlib/btrc.symbols
 ```
 
 `src/stdlib/btrc.symbols` is the root-stdlib symbol index (symbol to defining
 module) that `StdlibSymbolIndex` in `frontend/symbol_index.py` reads; it is
 rendered by `src/compiler/codegen/stdlib_symbols.py`.
+
+`src/devex/vscode/config/grammar.json` is the VS Code TextMate grammar.
+`vocabulary.py` reads every keyword, operator, annotation, contextual word and
+literal pattern from `grammar.ebnf`, with an editor role taken from the
+productions that use it, and `textmate.py` renders the grammar around them.
 
 ## Exact developer-experience destination
 
@@ -660,6 +668,7 @@ src/devex/
       units.py                    # FileUnit/dependency model
       cache.py                    # Workspace/Unit/Package caches
       workspace.py                # Workspace composition owner
+      documentation.py            # DocBlock/UnitDocumentation/DocumentationIndex
 
     features/
       __init__.py
@@ -670,6 +679,7 @@ src/devex/
       semantic_tokens.py          # SemanticTokenProvider
       symbols.py                  # SymbolProvider
       code_actions.py             # CodeActionProvider
+      formatting.py               # FormattingProvider
 
   debug/
     __init__.py
@@ -704,7 +714,7 @@ src/devex/
 
     config/
       language.json
-      grammar.json
+      grammar.json               # generated from grammar.ebnf
 
     src/
       extension.ts               # thin activate/deactivate entry point
@@ -715,6 +725,8 @@ src/devex/
       language_server/
         launcher.ts              # LanguageServerLaunchResolver
         session.ts               # LanguageServerSession
+        target.ts                # TargetSetting
+        formatting.ts            # FormatDocumentCommand
 
       debugger/
         launcher.ts              # DebugLaunchResolver/provider/factory

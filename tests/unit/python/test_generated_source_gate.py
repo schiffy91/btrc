@@ -22,6 +22,7 @@ GENERATED_PATHS = (
     REPO / "src/compiler/python/syntax/ast/generated.py",
     REPO / "src/compiler/btrc/generated/ast/Node.btrc",
     REPO / "src/devex/lsp/catalog/generated.py",
+    REPO / "src/devex/vscode/config/grammar.json",
     REPO / "src/stdlib/btrc.symbols",
 )
 HOSTED_ABI = REPO / "src/compiler/btrc/generated/hosted_abi"
@@ -43,12 +44,15 @@ CODEGEN_IMPORT_GRAPH = {
             "intrinsic_effects",
             "runtime",
             "stdlib_symbols",
+            "textmate",
             "verification",
         }
     ),
     "runtime": frozenset({"__init__", "intrinsic_effects", "manifest_fields"}),
     "stdlib_symbols": frozenset({"__init__", "hosted_abi"}),
+    "textmate": frozenset({"__init__", "builtins", "vocabulary"}),
     "verification": frozenset({"__init__", "manifest_fields"}),
+    "vocabulary": frozenset(),
     "wayland_keysym": frozenset(),
 }
 
