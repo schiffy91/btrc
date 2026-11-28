@@ -228,6 +228,8 @@ dependency = "nccl"
 os = "linux"
 source = "GPU/Cuda/CudaCollective.c"
 name = "libnccl.so.2"
+# Only gpu_cuda_fixtures.py sets this on a non-Linux host.
+test-only-defines = ["BTRC_GPU_CUDA_COLLECTIVE_ENABLED"]
 
 # Readable names for the raw records a dependency shows up as.
 [[dependencies]]

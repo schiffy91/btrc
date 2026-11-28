@@ -232,6 +232,46 @@ def test_another_systems_header_in_a_shared_source_is_not_a_finding() -> None:
     assert not any(name in ("windows.h", "pty.h", "util.h", "libproc.h") for _, _, name in names)
 
 
+def test_literal_runtime_loads_follow_the_source_branch(tmp_path: Path) -> None:
+    path = tmp_path / "driver.c"
+    text = """#if defined(_WIN32)
+LoadLibraryA("vendor.dll");
+#elif defined(__linux__) && !defined(__ANDROID__)
+dlopen("libvendor.so", 2);
+#endif
+dlopen("misplaced.dll", 2);
+"""
+    targets = ("windows-x86_64", "linux-x86_64", "android-aarch64")
+    assert DependencyAudit._target_loads(text, path, targets) == {
+        targets[0]: {"vendor.dll", "misplaced.dll"},
+        targets[1]: {"libvendor.so", "misplaced.dll"},
+        targets[2]: {"misplaced.dll"},
+    }
+
+
+def test_collective_fixture_flag_only_enables_nccl_in_test_builds() -> None:
+    path = STDLIB / "GPU/Cuda/CudaCollective.c"
+    audit = DependencyAudit()
+    findings = audit._file(
+        path, ("GPU/Cuda/CollectiveBinding",), ("linux-x86_64", "windows-x86_64"), frozenset(), set()
+    )
+    assert [(item.target, audit._class(item)) for item in findings if item.name == "libnccl.so.2"] == [
+        ("linux-x86_64", "feature")
+    ]
+
+
+def test_misplaced_driver_load_is_still_a_third_party_dependency(tmp_path: Path) -> None:
+    stdlib = tmp_path / "src/stdlib"
+    source = stdlib / "GPU/Cuda/CudaDriver.c"
+    source.parent.mkdir(parents=True)
+    source.write_text('#if defined(__linux__)\ndlopen("nvcuda.dll", 2);\n#endif\n')
+    audit = DependencyAudit(stdlib=stdlib, runtime=tmp_path / "src/runtime")
+    findings = audit._file(source, ("GPU/GPUDevice",), ("linux-x86_64", "windows-x86_64"), frozenset(), set())
+    assert [(item.target, item.name, audit._class(item)) for item in findings] == [
+        ("linux-x86_64", "nvcuda.dll", "third-party")
+    ]
+
+
 def _compile(tmp_path: Path, compiler: list[str], flags: list[str], output: str) -> Path | None:
     source = tmp_path / "probe.c"
     source.write_text(

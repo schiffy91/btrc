@@ -16,17 +16,6 @@ failure names the module, the target and the dependency.
 | Dependency | Module | Targets | How it is required | Replacement |
 | --- | --- | --- | --- | --- |
 | WebKitGTK | `UI/Native/WebView/Linux/Install` | linux | headers `webkit/webkit.h`; pkg-config `webkitgtk-6.0` | Optional WebKitGTK-backed Linux web view package moved from packages/embedded-web into src/stdlib/UI/Native/WebView; keep isolated behind explicit import until Slice 1C unifies UI/Native |
-| cublas64_11.dll | `GPU/Driver` | linux | loads `cublas64_11.dll` | **unlisted** |
-| cublas64_12.dll | `GPU/Driver` | linux | loads `cublas64_12.dll` | **unlisted** |
-| cublas64_13.dll | `GPU/Driver` | linux | loads `cublas64_13.dll` | **unlisted** |
-| libcublas.so | `GPU/Driver` | windows | loads `libcublas.so` | **unlisted** |
-| libcublas.so.11 | `GPU/Driver` | windows | loads `libcublas.so.11` | **unlisted** |
-| libcublas.so.12 | `GPU/Driver` | windows | loads `libcublas.so.12` | **unlisted** |
-| libcublas.so.13 | `GPU/Driver` | windows | loads `libcublas.so.13` | **unlisted** |
-| libcuda.so | `GPU/Driver` | windows | loads `libcuda.so` | **unlisted** |
-| libcuda.so.1 | `GPU/Driver` | windows | loads `libcuda.so.1` | **unlisted** |
-| libnccl.so.2 | `GPU/Cuda/CollectiveBinding` | android, ios, macos, windows | loads `libnccl.so.2` | **unlisted** |
-| nvcuda.dll | `GPU/Driver` | linux | loads `nvcuda.dll` | **unlisted** |
 
 ## Standards data used by first-party implementations
 
