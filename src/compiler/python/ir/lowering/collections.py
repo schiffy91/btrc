@@ -170,7 +170,11 @@ class CollectionLowerer:
         topology = self._cycles.generic_instance_needs_visitor(
             concrete.base, list(concrete.generic_args)
         ) and self._contains_self_storage_mutation(function.body)
-        cleanup_enabled = self._cleanup_scope.exception_cleanup_active()
+        # Under error returns no runtime marker exists: the topology token is a
+        # slot the frame exit releases, and nothing between an owned return
+        # value and its return can raise, so that value needs no protection.
+        error_return = self._cleanup_scope.error_return
+        cleanup_enabled = self._cleanup_scope.exception_cleanup_active() and not error_return
         return_runtime_name = self._values.runtime_name(return_type) if self._values.is_managed(return_type) else None
         if not topology and not (batched_release and cleanup_enabled and return_runtime_name is not None):
             return False
@@ -207,6 +211,11 @@ class CollectionLowerer:
                 ),
             )
             prologue.append(token_declaration)
+            if error_return:
+                self._session.require_helper("__btrc_arc_topology_cleanup")
+                self._cleanup_scope.declare_frame_slot(
+                    function.name, token_name, "void*", "__btrc_arc_topology_cleanup"
+                )
             if marker_name is not None:
                 self._session.require_helper("__btrc_arc_topology_cleanup")
                 prologue.append(
@@ -284,7 +293,7 @@ class CollectionLowerer:
                             is_cycle_return_temp=True,
                         )
                     )
-                    if return_runtime_name is not None:
+                    if return_runtime_name is not None and marker_name is not None:
                         # The original return already left its try frames and
                         # transferred its local owner. Protect that owner again
                         # until topology completion and the final cycle drain.
@@ -892,7 +901,7 @@ class CollectionLowerer:
         result = collection
         if self._cleanup_scope.exception_cleanup_active():
             temporary.init = IRLiteral(text="NULL")
-            sequence.insert(0, self._lifetime.register_cleanup_slot(temporary, type_expr))
+            sequence[0:0] = self._lifetime.cleanup_slot_expressions(temporary, type_expr)
             result_decl = IRVarDecl(
                 c_type=CType(text=f"{mangled}*"),
                 name=self._session.fresh_temp("__btrc_construction_handoff"),

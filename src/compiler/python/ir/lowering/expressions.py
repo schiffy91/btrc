@@ -1876,8 +1876,13 @@ class ExpressionLowerer:
         return self._calls.materialize_value(plan, lowered, converted=converted)
 
     def constructor_cleanup_guard(self, self_declaration: IRVarDecl):
-        """Return registration/discard statements around a throwing init call."""
-        if not self.program_uses_exceptions():
+        """Return registration/discard statements around a throwing init call.
+
+        Under error returns the partially constructed object is a slot of the
+        allocating function instead, released by the pad of the guard after
+        the init call, so nothing is registered.
+        """
+        if not self.program_uses_exceptions() or self._cleanup_scope.error_return:
             return ([], [])
         self._session.require_helper("__btrc_cleanup_mark")
         self._session.require_helper("__btrc_discard_cleanups_to")

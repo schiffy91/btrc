@@ -258,6 +258,8 @@ EXPECTED_PRIMARY_RETAINED = {
         "CTypeLowerer",
         "ExpressionLowerer",
         "OwnershipLowerer",
+        "CleanupScopeState",
+        "ManagedLifetimeLowerer",
     },
     "ExpressionLowerer": {
         "LoweringSession",

@@ -391,6 +391,9 @@ class ControlFlowLowerer:
                     case.statements.extend(self._lifetime.release_scope(managed))
                     if marker_active and marker_referenced:
                         case.statements.extend(self._cleanup_scope.exit(marker))
+                if self._cleanup_scope.error_return:
+                    case.statements.extend(self._lifetime.unwind_pad(falls_through))
+                if falls_through:
                     self.mark_tail_labels(case.statements)
                 lowered_case = IRCase(
                     value=value,

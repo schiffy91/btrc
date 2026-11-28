@@ -73,7 +73,7 @@ class OwnershipBoundary {
 			fprintf(stderr, "internal compiler error: cleanup declaration/name mismatch: %s\n", name);
 			exit(1);
 		}
-		self.prefix.push(self.lifetime.registerCleanupSlot(declaration, runtimeType));
+		for expression in self.lifetime.cleanupSlotExpressions(declaration, runtimeType) { self.prefix.push(expression); }
 	}
 
 	public void addLoweredOperand(Node expression, Node resolvedType, IRNode lowered, bool owned, bool keepValue) { self.addLoweredCallOperand(expression, resolvedType, lowered, owned, keepValue, false); }
@@ -175,8 +175,10 @@ class OwnershipBoundary {
 		IRNode resultDeclaration = IRNode.variableDeclaration(resultC, resultName, null);
 		/* Without suffix cleanup the stored value is consumed immediately;
          * operands run before the assignment. Managed protection below owns
-         * its volatile slot; the setjmp planner handles actual captures. */
-		((IRDeclarationPayload)resultDeclaration.payload).isVolatile = self.context.exceptionsAreEnabled() && self.suffix.length > 0;
+         * its volatile slot; the setjmp planner handles actual captures.
+		 * Under error returns nothing jumps back across a call, so no slot
+		 * is volatile. */
+		((IRDeclarationPayload)resultDeclaration.payload).isVolatile = self.context.exceptionsAreEnabled() && self.suffix.length > 0 && !self.lifetime.errorReturn;
 		self.declarations.push(resultDeclaration);
 		self.context.recordLocal(resultDeclaration);
 		IRNode result = IRNode.variable(resultName);

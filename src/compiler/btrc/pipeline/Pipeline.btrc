@@ -971,6 +971,7 @@ class CompilerPipeline {
 		if (options.runDce && !usesArchive) { lowerer.setStdlibKeys(StdlibReachability.classify(program.declarations(), self.hostedAbi)); }
 		lowerer.setNativeDefines(packages.linkPlan.preprocessorDefinitions());
 		lowerer.setDebug(options.debug);
+		lowerer.setErrorReturn(options.errorReturn);
 		IRModule module = lowerer.lower(program);
 		module.debug = options.debug;
 		module.errorReturn = options.errorReturn;

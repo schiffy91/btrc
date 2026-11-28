@@ -199,12 +199,122 @@ class StatementLowerer implements ITryBodyLowering {
 			self.emitScopeRelease(managed, stmts);
 			self.emitCleanupScopeExit(cleanupMarker, stmts);
 		}
+		if (self.managedLifetime.errorReturn) { self.closeBlockScope(stmts, fallsThrough); }
 		self.managedLifetime.popCleanupScope();
 		callableFlow.finishScope(enclosingCallables);
 		self.context.restoreBorrowedBindings(borrowedBindings);
 		self.context.restoreSourceBindings(sourceBindings);
 		self.gpuPipeline.restoreHostCapacities(gpuHostSnapshot);
 		return IRStatementSequence(stmts).lexicalBlock();
+	}
+
+	/* Lower an expression-bodied lambda's implicit return. Under error
+	 * returns its temporaries are slots, so the body is a scope of its own
+	 * with a pad, as a block body is. */
+	public void lowerExpressionBody(Node returnStatement, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow) {
+		if (!self.managedLifetime.errorReturn) {
+			self.lowerReturn(returnStatement, varTypes, out, callableFlow);
+			return;
+		}
+		self.managedLifetime.pushCleanupScope();
+		Vector<IRNode> statements = [];
+		self.lowerReturn(returnStatement, varTypes, statements, callableFlow);
+		self.closeBlockScope(statements, false);
+		self.managedLifetime.popCleanupScope();
+		for statement in statements { out.push(statement); }
+	}
+
+	/* The pad that closes one lowered block's scope (section 2.5). A
+	 * runtime-sized array nests the rest of its block in a scope of its own,
+	 * which the pad of the enclosing block cannot enter; that shape is
+	 * refused until such a block closes a pad of its own. */
+	public void closeBlockScope(Vector<IRNode> stmts, bool fallsThrough) {
+		Vector<IRNode> pad = [];
+		self.unwindPad(fallsThrough, pad);
+		if (pad.length == 0) { return; }
+		for statement in stmts {
+			if (statement.kind == IRK_VAR_DECL) {
+				IRDeclarationPayload declaration = (IRDeclarationPayload)statement.payload;
+				if (declaration.arraySize != null && declaration.arraySize.kind != IRK_LITERAL) {
+					fprintf(stderr, "error: %s\n", ExceptionLowerer.unwindArrayUnsupported());
+					exit(1);
+				}
+			}
+		}
+		for statement in pad { stmts.push(statement); }
+	}
+
+	/* Close the innermost scope's pad (docs/design/error-return-exceptions.md,
+	 * 2.5). Each stage some guard or raise names gets its label, and below
+	 * the highest named stage every slot is taken and released in reverse
+	 * declaration order; the last stage continues where the scope's own slots
+	 * end, in the enclosing scope or at the frame exit. A body that may fall
+	 * through skips the pad. A scope no jump names emits nothing, and jumps
+	 * made before its first slot go straight to its continuation. */
+	public void unwindPad(bool fallsThrough, Vector<IRNode> out) {
+		UnwindScope scope = self.managedLifetime.unwindScope();
+		Vector<int> staged = [];
+		Vector<IRNode> leaving = [];
+		int index = 0;
+		while (index < scope.jumps.length) {
+			int stage = scope.jumpStages.get(index);
+			if (stage == 0) {
+				leaving.push(scope.jumps.get(index));
+			} else if (!staged.contains(stage)) {
+				staged.push(stage);
+			}
+			index = index + 1;
+		}
+		if (staged.length > 0) {
+			staged.sort();
+			Map<int, string> labels = {};
+			for stage in staged { labels.put(stage, self.context.freshTemporary("__btrc_unwind")); }
+			string end = fallsThrough ? self.context.freshTemporary("__btrc_scope_end") : "";
+			if (end != "") { out.push(IRNode.gotoStatement(end)); }
+			int stage = staged.get(staged.length - 1);
+			while (stage > 0) {
+				if (labels.has(stage)) {
+					string label = labels.get(stage);
+					out.push(IRNode.labelStatement(label));
+					int jumpIndex = 0;
+					while (jumpIndex < scope.jumps.length) {
+						if (scope.jumpStages.get(jumpIndex) == stage) { scope.jumps.get(jumpIndex).name = label; }
+						jumpIndex = jumpIndex + 1;
+					}
+				}
+				self.releaseSlot(scope.slots.get(stage - 1), out);
+				stage = stage - 1;
+			}
+			IRNode continuation = IRNode.gotoStatement("");
+			out.push(continuation);
+			leaving.push(continuation);
+			if (end != "") { out.push(IRNode.labelStatement(end)); }
+		}
+		self.managedLifetime.continueUnwind(scope, leaving);
+	}
+
+	/* Take one slot, clear it and release what it held, as an early return does. */
+	public void releaseSlot(UnwindSlot slot, Vector<IRNode> out) {
+		if (slot.releaseFunction == "__btrc_thread_free") {
+			self.context.referenceHelper("__btrc_thread_free");
+			Vector<IRNode> args = [];
+			args.push(self.concurrency.consumeThreadHandle(IRNode.variable(slot.name)));
+			out.push(IRNode.expressionStatement(IRNode.call("__btrc_thread_free", args)));
+			return;
+		}
+		string valueType = slot.emittedName != "" ? self.managedValues.runtimeCType(slot.emittedName) : slot.cType.trim();
+		string valueName = self.context.freshTemporary("__btrc_scope_released");
+		out.push(IRNode.variableDeclaration(valueType, valueName, IRNode.variable(slot.name)));
+		out.push(IRNode.assignment(IRNode.variable(slot.name), IRNode.literal("NULL")));
+		if (slot.emittedName != "") {
+			out.push(IRNode.expressionStatement(self.managedLifetime.releaseRuntime(IRNode.variable(valueName), slot.emittedName)));
+		} else {
+			/* A direct release is a runtime helper: a thread handle, a
+			 * partially constructed object, a topology token. */
+			Vector<IRNode> args = [];
+			args.push(IRNode.variable(valueName));
+			out.push(IRNode.expressionStatement(IRNode.call(slot.releaseFunction, args)));
+		}
 	}
 
 	public void emitCleanupScopeExit(string marker, Vector<IRNode> out) {
@@ -1284,8 +1394,9 @@ class StatementLowerer implements ITryBodyLowering {
 			if (fallsThrough) {
 				self.emitScopeRelease(managed, body);
 				self.emitCleanupScopeExit(cleanupMarker, body);
-				self.controlFlow.markTailLabels(body);
 			}
+			if (self.managedLifetime.errorReturn) { self.unwindPad(fallsThrough, body); }
+			if (fallsThrough) { self.controlFlow.markTailLabels(body); }
 			self.managedLifetime.popCleanupScope();
 			self.context.restoreBorrowedBindings(caseBorrowedBindings);
 			self.context.restoreSourceBindings(caseSourceBindings);
@@ -1431,6 +1542,7 @@ class StatementLowerer implements ITryBodyLowering {
 				self.emitScopeRelease(managed, scopedStatements);
 				self.emitCleanupScopeExit(cleanupMarker, scopedStatements);
 			}
+			if (self.managedLifetime.errorReturn) { self.unwindPad(fallsThrough, scopedStatements); }
 			self.managedLifetime.popCleanupScope();
 			lowered = IRNode.block(scopedStatements);
 		}

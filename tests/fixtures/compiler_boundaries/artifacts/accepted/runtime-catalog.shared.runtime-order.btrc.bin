@@ -92,6 +92,7 @@ __btrc_ptr_hash
 __btrc_arc_header_of
 __btrc_arc_type_of
 __btrc_arc_validate
+__btrc_arc_validate_unlocked
 __btrc_suspect_locked
 __btrc_arc_incoming_teardown_pending
 __btrc_arc_reverse_state

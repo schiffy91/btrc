@@ -173,6 +173,10 @@ NAME_READ_CONTRACTS = {
         {"declaration"},
         "An entry guard calls fail for every kind except IRK_VAR_DECL.",
     ),
+    "btrc/ir/lowering/ownership/Lifetime.btrc:ManagedLifetimeLowerer.declareSlot": (
+        {"declaration"},
+        "An entry guard exits for every kind except IRK_VAR_DECL; the name becomes the slot's variable.",
+    ),
     "btrc/ir/optimization/Optimizer.btrc:IROptimizer.collectTemporaryNames": (
         {"node"},
         "renumberedName admits only variables, declarations, labels and gotos: labels join the temporaries' "

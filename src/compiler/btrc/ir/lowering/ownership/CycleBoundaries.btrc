@@ -673,7 +673,10 @@ class CycleBoundaryLowerer {
 	public bool installCollectionBoundary(IRFunction definition, bool topologyEligible) {
 		if (definition.body == null) { return false; }
 		bool topology = topologyEligible && self.containsSelfTopologyMutation(definition.body);
-		bool cleanupEnabled = self.context.exceptionsAreEnabled();
+		/* Under error returns no runtime marker exists: the topology token is
+		 * a slot the frame exit releases, and nothing between an owned return
+		 * value and its return can raise, so that value needs no protection. */
+		bool cleanupEnabled = self.context.exceptionsAreEnabled() && !self.lifetime.errorReturn;
 		Node? returnType = self.cTypes.resolveBodyType(self.context.currentReturnType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
 		string returnRuntimeType = self.context.currentReturnOwned && self.managedValues.isManaged(returnType) ? self.managedValues.runtimeType(returnType) : "";
 		if (!topology && !(self.context.hasBatchedCycleRelease && cleanupEnabled && returnRuntimeType != "")) { return false; }
@@ -682,6 +685,10 @@ class CycleBoundaryLowerer {
 		if (topology) {
 			self.context.referenceHelper("__btrc_arc_topology_begin");
 			self.context.referenceHelper("__btrc_arc_topology_complete");
+			if (self.lifetime.errorReturn) {
+				self.context.referenceHelper("__btrc_arc_topology_cleanup");
+				self.lifetime.declareFrameSlot(definition.name, token, "void*", "__btrc_arc_topology_cleanup");
+			}
 		}
 		if (cleanupEnabled) {
 			self.context.referenceHelper("__btrc_cleanup_mark");

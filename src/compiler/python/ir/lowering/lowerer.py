@@ -97,7 +97,9 @@ class IRLowerer:
         facts = program_facts if program_facts is not None else ProgramLoweringFacts()
         if facts.uses_trycatch is None:
             facts.uses_trycatch = TranslationUnitLowerer.program_uses_trycatch(analyzed.program)
-        program_has_exceptions = facts.uses_trycatch
+        # Under error returns the exception bit's readers take their "on" branch
+        # unconditionally (docs/design/error-return-exceptions.md, section 2.5).
+        program_has_exceptions = facts.uses_trycatch or error_return
 
         default_context = DefaultArgumentLoweringContext(identity)
         types = CTypeLowerer(
@@ -114,6 +116,7 @@ class IRLowerer:
         cleanup_scope = CleanupScopeState(
             session,
             cross_function_enabled=program_has_exceptions,
+            error_return=error_return,
         )
         lifetime = ManagedLifetimeLowerer(
             context=session,
@@ -242,6 +245,8 @@ class IRLowerer:
             types,
             expressions,
             ownership,
+            cleanup_scope,
+            lifetime,
         )
         iteration = IterationLowerer(
             session,

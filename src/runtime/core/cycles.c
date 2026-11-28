@@ -130,7 +130,11 @@ static inline void __btrc_arc_validate(void* object) {
         exit(1);
     }
 }
-
+/* btrc-runtime-helper:end __btrc_arc_validate */
+/* The unlocked check is a row of its own: a unit can carry the collector,
+ * which validates headers, without any ARC mutation, the only code that
+ * checks them unlocked, and clang rejects an unused function. */
+/* btrc-runtime-helper:begin __btrc_arc_validate_unlocked */
 static inline void __btrc_arc_validate_unlocked(void* object) {
 #if !defined(__BTRC_ARC_CHECKS)
     (void)object;
@@ -156,7 +160,7 @@ static inline void __btrc_arc_validate_unlocked(void* object) {
         exit(1);
     }
 }
-/* btrc-runtime-helper:end __btrc_arc_validate */
+/* btrc-runtime-helper:end __btrc_arc_validate_unlocked */
 /* btrc-runtime-helper:begin __btrc_destroyed_tracking */
 /* ARC cascade-destroy tracking: avoid reading freed memory */
 /* __btrc_tls.tracking, __btrc_tls.destroyed and __btrc_tls.destroyed_count live in the thread-local record __btrc_tls. */

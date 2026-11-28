@@ -84,7 +84,7 @@ if TYPE_CHECKING:
         ExceptionalCallableCapture,
     )
     from .expressions import ExpressionLowerer
-    from .ownership import OwnershipLowerer
+    from .ownership import CleanupScopeState, ManagedLifetimeLowerer, OwnershipLowerer
     from .session import LoweringSession, TryJumpFrame
 # Every field name per dataclass type, or None for a type that is not one; the
 # setjmp search reflects over each type once instead of once per node.
@@ -1339,6 +1339,13 @@ class _LexicalVisibilityPass:
 class ExceptionLowerer:
     """Own exceptions lowering for one run."""
 
+    # The error-return runtime (docs/design/error-return-exceptions.md, 2.2).
+    RAISE = "__btrc_error_raise"
+    UNHANDLED = "__btrc_error_unhandled"
+    TLS_RECORD = "__btrc_tls_state"
+    TRY_UNSUPPORTED = "BTRC_ERROR_RETURN does not support try yet"
+    UNWIND_ARRAY_UNSUPPORTED = "BTRC_ERROR_RETURN does not support a runtime-sized array in a scope that unwinds yet"
+
     def __init__(
         self,
         session: LoweringSession,
@@ -1346,12 +1353,149 @@ class ExceptionLowerer:
         types: CTypeLowerer,
         expressions: ExpressionLowerer,
         ownership: OwnershipLowerer,
+        cleanup_scope: CleanupScopeState,
+        lifetime: ManagedLifetimeLowerer,
     ) -> None:
         self._session = session
         self._analyzed = analyzed
         self._types = types
         self._expressions = expressions
         self._ownership = ownership
+        self._cleanup_scope = cleanup_scope
+        self._lifetime = lifetime
+
+    # -- error returns: scopes, frames, program entries ----------------------
+
+    def close_block_scope(self, statements: list[IRStmt], falls_through: bool) -> list[IRStmt]:
+        """The pad that closes one lowered block's scope (section 2.5).
+
+        A runtime-sized array nests the rest of its block in a scope of its
+        own, which the pad of the enclosing block cannot enter; that shape is
+        refused until such a block closes a pad of its own.
+        """
+        pad = self._lifetime.unwind_pad(falls_through)
+        if pad and any(
+            isinstance(statement, IRVarDecl)
+            and statement.array_size is not None
+            and not isinstance(statement.array_size, IRLiteral)
+            for statement in statements
+        ):
+            raise CodegenError(self.UNWIND_ARRAY_UNSUPPORTED)
+        return pad
+
+    def raise_error(self, message: IRExpr) -> list[IRStmt]:
+        """``__btrc_error_raise(message)`` and the jump to the pad stage covering this point."""
+        self._session.require_helper(self.RAISE)
+        return [
+            IRExprStmt(expr=IRCall(callee=self.RAISE, args=[message], helper_ref=self.RAISE)),
+            self._cleanup_scope.unwind_jump(),
+        ]
+
+    def unhandled(self) -> IRExprStmt:
+        self._session.require_helper(self.UNHANDLED)
+        return IRExprStmt(expr=IRCall(callee=self.UNHANDLED, args=[], helper_ref=self.UNHANDLED, never_returns=True))
+
+    @classmethod
+    def frame_zero(cls, return_type: CType) -> IRExpr | None:
+        """What a function returns when an error leaves it (I2): nothing, NULL, 0 or ``(T){0}``."""
+        text = return_type.text.strip()
+        if text == "void":
+            return None
+        if text.endswith("*"):
+            return IRLiteral(text="NULL")
+        if all(word in _ARITHMETIC_TYPE_WORDS for word in text.split()):
+            return IRLiteral(text="0")
+        return IRCompoundLiteral(c_type=CType(text=text), fields=[])
+
+    def finish_error_frames(self, module: IRModule) -> None:
+        """Give each function its frame exit and error-state local (sections 2.5 and 3.3).
+
+        Lowering left the jumps that reach a function's frame exit naming the
+        label its body allocated when it closed. Here, once every rewrite of
+        the body is done, the label, the releases of the slots a rewrite added
+        to the whole body, and the zero return follow the body. A program
+        entry's frame exit reports the error, and each of its normal returns
+        is preceded by a check of the flag no guard observed.
+        """
+        if not module.error_return:
+            return
+        scope = self._cleanup_scope
+        by_exit = {frame.exit: frame for frame in scope.closed_frames if frame.exit}
+        by_state = {frame.state: frame for frame in scope.closed_frames if frame.state}
+        for function in module.function_defs:
+            if function.body is None:
+                continue
+            frame = next(
+                (
+                    by_exit.get(node.name) if isinstance(node, IRGoto) else by_state.get(node.name)
+                    for node in function.walk()
+                    if (isinstance(node, IRGoto) and node.name in by_exit)
+                    or (isinstance(node, IRVar) and node.name in by_state)
+                ),
+                None,
+            )
+            entry = function.role == "program_entry"
+            if frame is None and not entry:
+                continue
+            state = frame.state if frame is not None else ""
+            if entry:
+                if not state:
+                    state = self._session.fresh_temp("__btrc_error_state")
+                self._check_before_returns(function.body.stmts, state)
+                if IRStatementSequence(function.body.stmts).may_fall_through():
+                    function.body.stmts.append(self._epilogue_check(state))
+            body = function.body.stmts
+            if frame is not None and frame.exit:
+                if IRStatementSequence(body).may_fall_through():
+                    body.append(IRReturn(value=self.frame_zero(function.return_type)))
+                body.append(IRLabel(name=frame.exit))
+                for slot in scope.frame_slots.get(function.name, ()):
+                    body.extend(self._lifetime.release_slot(slot))
+                body.append(self.unhandled() if entry else IRReturn(value=self.frame_zero(function.return_type)))
+                function.error_exit = frame.exit
+            if state:
+                self._session.require_helper(self.TLS_RECORD)
+                body.insert(
+                    0,
+                    IRVarDecl(
+                        c_type=CType(text="__btrc_tls_record*"),
+                        name=state,
+                        init=IRAddressOf(expr=IRVar(name="__btrc_tls")),
+                    ),
+                )
+                function.error_state = state
+
+    def _epilogue_check(self, state: str) -> IRIf:
+        """``if (state->error_pending) __btrc_error_unhandled();``"""
+        return IRIf(
+            condition=IRFieldAccess(obj=IRVar(name=state), field="error_pending", arrow=True),
+            then_block=IRBlock(stmts=[self.unhandled()]),
+        )
+
+    def _check_before_returns(self, statements: list[IRStmt], state: str) -> None:
+        """Put a program entry's epilogue check before each of its returns."""
+        index = 0
+        while index < len(statements):
+            statement = statements[index]
+            if isinstance(statement, IRReturn):
+                statements.insert(index, self._epilogue_check(state))
+                index += 2
+                continue
+            for nested in self._nested_statement_lists(statement):
+                self._check_before_returns(nested, state)
+            index += 1
+
+    @staticmethod
+    def _nested_statement_lists(statement: IRStmt) -> list[list[IRStmt]]:
+        if isinstance(statement, IRBlock):
+            return [statement.stmts]
+        if isinstance(statement, IRIf):
+            return [block.stmts for block in (statement.then_block, statement.else_block) if block is not None]
+        if isinstance(statement, (IRWhile, IRDoWhile, IRFor)):
+            return [statement.body.stmts] if statement.body is not None else []
+        if isinstance(statement, IRSwitch):
+            return [case.body for case in statement.cases]
+        return []
 
     @staticmethod
     def _global_storages(module, type_facts) -> dict[str, Storage]:
@@ -1994,6 +2138,8 @@ class ExceptionLowerer:
     @contextmanager
     def try_catch_scope(self, node: TryCatchStmt, provenance: CallableProvenance):
         """Own the lifetime of one structured try/catch lowering transaction."""
+        if self._cleanup_scope.error_return:
+            raise CodegenError(self.TRY_UNSUPPORTED)
         self._session.in_trycatch_depth += 1
         try:
             yield self._create_try_catch_plan(node, provenance)
@@ -2327,8 +2473,12 @@ class ExceptionLowerer:
         ]
 
     def lower_throw(self, node: ThrowStmt, provenance: CallableProvenance) -> list[IRStmt]:
-        self._require_setjmp()
-        self._session.require_helper("__btrc_throw")
+        """A throw raises its message. Under error returns it then jumps to the
+        pad covering it, which releases an owned message after the runtime
+        copied it (section 2.7)."""
+        if not self._cleanup_scope.error_return:
+            self._require_setjmp()
+            self._session.require_helper("__btrc_throw")
         prepared = self._expressions.prepare_value(
             node.expr,
             TypeExpr(base="string"),
@@ -2339,6 +2489,8 @@ class ExceptionLowerer:
             prepared.effective_type,
             owned=prepared.owned,
         )
+        if self._cleanup_scope.error_return:
+            return [*operand.statements, *self.raise_error(operand.value)]
         return [
             *operand.statements,
             IRExprStmt(

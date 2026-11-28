@@ -1367,10 +1367,23 @@ class GeneratedRuntimeCatalogData {
 			"__btrc_arc_validate",
 			[
 			"/* Header invariants are checked on every retain, release and edge move.\n * That is a debugging aid, not a memory-safety boundary: the checks cost\n * about a twentieth of a compiled program's time, so they stay on under a\n * sanitizer or BTRC_ARC_CHECKS and are compiled out otherwise. */\n#if defined(BTRC_ARC_CHECKS) || defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)\n#define __BTRC_ARC_CHECKS 1\n#elif defined(__has_feature)\n#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)\n#define __BTRC_ARC_CHECKS 1\n#endif\n#endif\nstatic inline void __btrc_arc_validate(void* object) {\n#if !defined(__BTRC_ARC_CHECKS)\n    (void)object;\n    return;\n#endif\n    if (!object) return;\n    __btrc_arc_header* header = __btrc_arc_header_of(object);\n    int state = atomic_load_explicit(&header->state, memory_order_acquire);\n    int erc = atomic_load_explicit(&header->edge_rc, memory_order_acquire);\n    int rc = atomic_load_explicit(&header->rc, memory_order_acquire);\n    void* witness = atomic_load_expli",
-			"cit(&header->live_witness, memory_order_relaxed);\n    int live = state == __BTRC_ARC_LIVE\n        && rc > 0 && erc >= 0\n        && erc <= rc\n        && header->deferred_next == NULL && !header->suppress_hook;\n    int queued = state == __BTRC_ARC_QUEUED\n        && rc == 0 && erc == 0\n        && witness == NULL && header->incoming == NULL;\n    int destroying = state == __BTRC_ARC_DESTROYING\n        && rc == 0 && erc == 0\n        && witness == NULL && header->incoming == NULL\n        && header->deferred_next == NULL && !header->suppress_hook;\n    if ((!live && !queued && !destroying) || !header->type\n            || !header->type->destroy\n            || (header->type->hook\n                && (!header->type->guard || !header->type->raise))) {\n        fprintf(stderr, \"btrc: invalid ARC header\\n\");\n        exit(1);\n    }\n}\n\nstatic inline void __btrc_arc_validate_unlocked(void* object) {\n#if !defined(__BTRC_ARC_CHECKS)\n    (void)object;\n    return;\n#endif\n    if (!object) return;\n    __btrc_arc_header* header = __btr",
-			"c_arc_header_of(object);\n    int state = atomic_load_explicit(&header->state, memory_order_acquire);\n    int rc = atomic_load_explicit(&header->rc, memory_order_acquire);\n    int erc = atomic_load_explicit(&header->edge_rc, memory_order_acquire);\n    int live = state == __BTRC_ARC_LIVE\n        && rc > 0 && erc >= 0\n        && header->deferred_next == NULL && !header->suppress_hook;\n    int queued = state == __BTRC_ARC_QUEUED && rc == 0 && erc == 0;\n    int destroying = state == __BTRC_ARC_DESTROYING\n        && rc == 0 && erc == 0\n        && header->deferred_next == NULL && !header->suppress_hook;\n    if ((!live && !queued && !destroying) || !header->type\n            || !header->type->destroy\n            || (header->type->hook\n                && (!header->type->guard || !header->type->raise))) {\n        fprintf(stderr, \"btrc: invalid ARC header\\n\");\n        exit(1);\n    }\n}",
+			"cit(&header->live_witness, memory_order_relaxed);\n    int live = state == __BTRC_ARC_LIVE\n        && rc > 0 && erc >= 0\n        && erc <= rc\n        && header->deferred_next == NULL && !header->suppress_hook;\n    int queued = state == __BTRC_ARC_QUEUED\n        && rc == 0 && erc == 0\n        && witness == NULL && header->incoming == NULL;\n    int destroying = state == __BTRC_ARC_DESTROYING\n        && rc == 0 && erc == 0\n        && witness == NULL && header->incoming == NULL\n        && header->deferred_next == NULL && !header->suppress_hook;\n    if ((!live && !queued && !destroying) || !header->type\n            || !header->type->destroy\n            || (header->type->hook\n                && (!header->type->guard || !header->type->raise))) {\n        fprintf(stderr, \"btrc: invalid ARC header\\n\");\n        exit(1);\n    }\n}",
 		],
 			["__btrc_arc_header_of"],
+			null,
+			null,
+			null,
+			false,
+			"unknown",
+			null));
+		self.rows.push(GeneratedRuntimeHelperRow(
+			"cycles",
+			"__btrc_arc_validate_unlocked",
+			[
+			"static inline void __btrc_arc_validate_unlocked(void* object) {\n#if !defined(__BTRC_ARC_CHECKS)\n    (void)object;\n    return;\n#endif\n    if (!object) return;\n    __btrc_arc_header* header = __btrc_arc_header_of(object);\n    int state = atomic_load_explicit(&header->state, memory_order_acquire);\n    int rc = atomic_load_explicit(&header->rc, memory_order_acquire);\n    int erc = atomic_load_explicit(&header->edge_rc, memory_order_acquire);\n    int live = state == __BTRC_ARC_LIVE\n        && rc > 0 && erc >= 0\n        && header->deferred_next == NULL && !header->suppress_hook;\n    int queued = state == __BTRC_ARC_QUEUED && rc == 0 && erc == 0;\n    int destroying = state == __BTRC_ARC_DESTROYING\n        && rc == 0 && erc == 0\n        && header->deferred_next == NULL && !header->suppress_hook;\n    if ((!live && !queued && !destroying) || !header->type\n            || !header->type->destroy\n            || (header->type->hook\n                && (!header->type->guard || !header->type->raise))) {\n        fprintf(stderr,",
+			" \"btrc: invalid ARC header\\n\");\n        exit(1);\n    }\n}",
+		],
+			["__btrc_arc_header_of", "__btrc_arc_validate"],
 			null,
 			null,
 			null,
@@ -1394,22 +1407,22 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
+	}
+
+	private void pushRows12() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_arc_incoming_teardown_pending",
 			[
 			"static int __btrc_arc_incoming_teardown_pending(\n        void* object) {\n    __btrc_arc_header* header = __btrc_arc_header_of(object);\n    if (!header->incoming) return 0;\n    for (__btrc_arc_incoming* edge = header->incoming;\n            edge; edge = edge->next) {\n        void* owner = edge->owner;\n        if (!owner || owner == object) return 0;\n        __btrc_arc_validate_unlocked(owner);\n        if (atomic_load_explicit(\n                &__btrc_arc_header_of(owner)->state, memory_order_acquire)\n                != __BTRC_ARC_DESTROYING)\n            return 0;\n    }\n    return 1;\n}",
 		],
-			["__btrc_arc_validate"],
+			["__btrc_arc_validate", "__btrc_arc_validate_unlocked"],
 			null,
 			null,
 			null,
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows12() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_arc_reverse_state",
@@ -1512,6 +1525,9 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
+	}
+
+	private void pushRows13() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_arc_mutation_lock",
@@ -1526,9 +1542,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows13() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_cycle_collector_state",
@@ -1640,6 +1653,9 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
+	}
+
+	private void pushRows14() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_arc_active_drains_state",
@@ -1653,9 +1669,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows14() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_arc_drain",
@@ -1666,7 +1679,7 @@ class GeneratedRuntimeCatalogData {
 			"btrc_tls.error_pending)\n                    __btrc_arc_raise_unlocked(type, __btrc_tls.error_msg);\n                continue;\n            }\n            if (type->hook && !suppress_hook) {\n                char error[1024];\n                error[0] = '\\0';\n                if (type->guard(type->hook, object, error, sizeof error)\n                        && !has_error) {\n                    memcpy(first_error, error, sizeof first_error);\n                    first_raise = type->raise;\n                    has_error = 1;\n                }\n            }\n            type->destroy(object);\n            continue;\n        }\n        int pending = atomic_load_explicit(\n            &__btrc_suspect_count_atomic, memory_order_relaxed) > 0;\n        int flush_req = atomic_load_explicit(\n            &__btrc_arc_topology_flush_pending, memory_order_acquire) != 0;\n        if (!pending && flush_req\n                && !__btrc_arc_any_topology_active()\n                && atomic_load_explicit(&__btrc_arc_topology_active, memory_order_rel",
 			"axed) == 0)\n            atomic_store_explicit(&__btrc_arc_topology_flush_pending, 0, memory_order_release);\n        if (!(pending && (force_cycles || cascade || flush_req))) break;\n        int collected = __btrc_collect_cycles_once();\n        if (collected == 1) continue;\n        break;\n    }\n    __btrc_tls.arc_draining = 0;\n    if (atomic_fetch_sub_explicit(\n            &__btrc_arc_shared.stripes[stripe].drains, 1, memory_order_release) <= 0) {\n        fprintf(stderr, \"btrc: invalid ARC drain count\\n\");\n        exit(1);\n    }\n    if (has_parked) {\n        memcpy(__btrc_tls.error_msg, parked_error, sizeof parked_error);\n        __btrc_tls.error_pending = 1;\n    }\n    if (has_error) {\n        __btrc_arc_type transport = {\n            .visit = NULL, .destroy = NULL, .hook = NULL,\n            .guard = NULL, .raise = first_raise};\n        __btrc_arc_raise_unlocked(&transport, first_error);\n    }\n}",
 		],
-			["__btrc_arc_deferred_state", "__btrc_collect_cycles_once", "__btrc_arc_mutation_lock", "__btrc_arc_topology_state", "__btrc_arc_topology_depth_state", "__btrc_arc_shutdown_state", "__btrc_arc_active_drains_state"],
+			["__btrc_arc_deferred_state", "__btrc_collect_cycles_once", "__btrc_arc_topology_state", "__btrc_arc_topology_depth_state", "__btrc_arc_shutdown_state", "__btrc_arc_active_drains_state"],
 			["limits.h", "stdio.h", "stdlib.h", "string.h"],
 			null,
 			null,
@@ -1687,7 +1700,7 @@ class GeneratedRuntimeCatalogData {
 			"     int edge, const __btrc_arc_type** out_suspect_type) {\n    *out_suspect_type = NULL;\n    if (!object) return 0;\n    __btrc_arc_validate(object);\n    __btrc_arc_header* header = __btrc_arc_header_of(object);\n    const __btrc_arc_type* type = __btrc_arc_type_of(object, fallback);\n    if (!type || !type->destroy) { fprintf(stderr, \"btrc: untyped managed release\\n\"); exit(1); }\n    if (atomic_load_explicit(&header->state, memory_order_acquire) != __BTRC_ARC_LIVE) {\n        fprintf(stderr, \"btrc: release of non-live managed object\\n\");\n        exit(1);\n    }\n    int cur_erc = atomic_load_explicit(&header->edge_rc, memory_order_relaxed);\n    if (edge) {\n        int prev_erc = atomic_fetch_sub_explicit(\n            &header->edge_rc, 1, memory_order_acq_rel);\n        if (prev_erc <= 0) { fprintf(stderr, \"btrc: reference count underflow\\n\"); exit(1); }\n        cur_erc = prev_erc - 1;\n    }\n    int prev_rc = atomic_fetch_sub_explicit(&header->rc, 1, memory_order_acq_rel);\n    if (prev_rc <= 0) { fprintf(stderr, \"bt",
 			"rc: reference count underflow\\n\"); exit(1); }\n    int new_rc = prev_rc - 1;\n    if (new_rc == 0) {\n        if (cur_erc != 0 || header->incoming != NULL) {\n            fprintf(stderr, \"btrc: terminal object retained an incoming edge\\n\");\n            exit(1);\n        }\n        if (atomic_load_explicit(&header->in_suspects, memory_order_acquire)) {\n            __btrc_arc_suspect_lock();\n            __btrc_forget_suspect(object);\n            __btrc_arc_suspect_unlock();\n        }\n        __btrc_arc_enqueue_locked(object);\n        return 0;\n    }\n    __btrc_arc_validate(object);\n    if (type->visit && new_rc == cur_erc\n            && !__btrc_arc_incoming_teardown_pending(object)) {\n        atomic_fetch_add_explicit(&header->pin_lock, 1u, memory_order_acq_rel);\n        *out_suspect_type = type;\n    }\n    return 0;\n}",
 		],
-			["__btrc_suspect_locked", "__btrc_arc_incoming_teardown_pending", "__btrc_arc_reverse_proves_live", "__btrc_forget_suspect", "__btrc_arc_deferred_state", "__btrc_arc_mutation_lock", "__btrc_arc_snapshot_gate_state", "__btrc_arc_topology_state", "__btrc_arc_topology_depth_state"],
+			["__btrc_suspect_locked", "__btrc_arc_incoming_teardown_pending", "__btrc_arc_reverse_proves_live", "__btrc_forget_suspect", "__btrc_arc_deferred_state", "__btrc_arc_mutation_lock", "__btrc_arc_snapshot_gate_state", "__btrc_arc_topology_state", "__btrc_arc_topology_depth_state", "__btrc_arc_validate_unlocked"],
 			null,
 			null,
 			null,
@@ -1760,6 +1773,9 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
+	}
+
+	private void pushRows15() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"trycatch",
 			"__btrc_flush_cycles_guarded",
@@ -1773,9 +1789,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows15() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_destroyed_tracking",
@@ -1869,6 +1882,9 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
+	}
+
+	private void pushRows16() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"trycatch",
 			"__btrc_discard_cleanups_to",
@@ -1882,9 +1898,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows16() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"trycatch",
 			"__btrc_throw",
@@ -1977,6 +1990,9 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
+	}
+
+	private void pushRows17() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_arc_topology_begin",
@@ -1992,9 +2008,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows17() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_arc_topology_leave",
@@ -2088,6 +2101,9 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
+	}
+
+	private void pushRows18() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_arc_retain_checked",
@@ -2102,9 +2118,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows18() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_arc_retain",
@@ -2126,7 +2139,7 @@ class GeneratedRuntimeCatalogData {
 			"_raise_unlocked(\n                error_type, \"cannot retain destroying managed object\");\n        }\n        if (!owner) {\n            fprintf(stderr, \"btrc: managed edge requires an owner\\n\");\n            exit(1);\n        }\n        int prev_rc = atomic_fetch_add_explicit(&header->rc, 1, memory_order_relaxed);\n        if (prev_rc == INT_MAX) { fprintf(stderr, \"btrc: reference count overflow\\n\"); exit(1); }\n        int prev_erc = atomic_fetch_add_explicit(&header->edge_rc, 1, memory_order_release);\n        if (prev_erc == INT_MAX) { fprintf(stderr, \"btrc: reference count overflow\\n\"); exit(1); }\n        __btrc_arc_mutator_leave(stripe);\n        return 0;\n    }\n    void* locks[3];\n    int lock_count = 0;\n    __btrc_arc_lock_objs(object, owner, NULL, locks, lock_count);\n    __btrc_arc_validate(object);\n    if (owner) __btrc_arc_validate(owner);\n    const __btrc_arc_type* error_type = header->type;\n    int obj_state = atomic_load_explicit(&header->state, memory_order_acquire);\n    int owner_bad = owner && atomic_lo",
 			"ad_explicit(\n        &__btrc_arc_header_of(owner)->state, memory_order_acquire) != __BTRC_ARC_LIVE;\n    if (obj_state != __BTRC_ARC_LIVE || owner_bad) {\n        if (owner_bad) error_type = __btrc_arc_header_of(owner)->type;\n        __btrc_arc_unlock_objs(locks, lock_count);\n        __btrc_arc_mutator_leave(stripe);\n        if (recoverable) return 1;\n        __btrc_arc_raise_unlocked(\n            error_type, \"cannot retain destroying managed object\");\n    }\n    int prev_rc = atomic_fetch_add_explicit(&header->rc, 1, memory_order_relaxed);\n    if (prev_rc == INT_MAX) { fprintf(stderr, \"btrc: reference count overflow\\n\"); exit(1); }\n    int prev_erc = atomic_fetch_add_explicit(&header->edge_rc, 1, memory_order_release);\n    if (prev_erc == INT_MAX) { fprintf(stderr, \"btrc: reference count overflow\\n\"); exit(1); }\n    __btrc_arc_register_incoming(object, owner);\n    __btrc_arc_validate(object);\n    __btrc_arc_unlock_objs(locks, lock_count);\n    __btrc_arc_mutator_leave(stripe);\n    return 0;\n}",
 		],
-			["__btrc_arc_register_incoming", "__btrc_arc_validate", "__btrc_arc_mutation_lock", "__btrc_arc_deferred_state"],
+			["__btrc_arc_register_incoming", "__btrc_arc_validate", "__btrc_arc_mutation_lock", "__btrc_arc_deferred_state", "__btrc_arc_validate_unlocked"],
 			null,
 			null,
 			null,
@@ -2155,7 +2168,7 @@ class GeneratedRuntimeCatalogData {
 			"stripe);\n        return 0;\n    }\n    void* locks[3];\n    int lock_count = 0;\n    __btrc_arc_lock_objs(object, owner, NULL, locks, lock_count);\n    __btrc_arc_validate(object);\n    if (owner) __btrc_arc_validate(owner);\n    const __btrc_arc_type* error_type = header->type;\n    int obj_state = atomic_load_explicit(&header->state, memory_order_acquire);\n    int owner_bad = owner && atomic_load_explicit(\n        &__btrc_arc_header_of(owner)->state, memory_order_acquire) != __BTRC_ARC_LIVE;\n    if (obj_state != __BTRC_ARC_LIVE || owner_bad) {\n        if (owner_bad) error_type = __btrc_arc_header_of(owner)->type;\n        __btrc_arc_unlock_objs(locks, lock_count);\n        __btrc_arc_mutator_leave(stripe);\n        if (recoverable) return 1;\n        __btrc_arc_raise_unlocked(\n            error_type, \"cannot retain destroying managed object\");\n    }\n    int cur_erc = atomic_load_explicit(&header->edge_rc, memory_order_relaxed);\n    int cur_rc = atomic_load_explicit(&header->rc, memory_order_acquire);\n    if (cur_erc ==",
 			" INT_MAX || cur_erc >= cur_rc) {\n        fprintf(stderr, \"btrc: invalid owned-edge adoption\\n\");\n        exit(1);\n    }\n    __btrc_arc_register_incoming(object, owner);\n    atomic_fetch_add_explicit(&header->edge_rc, 1, memory_order_release);\n    __btrc_arc_validate(object);\n    __btrc_arc_unlock_objs(locks, lock_count);\n    __btrc_arc_mutator_leave(stripe);\n    return 0;\n}",
 		],
-			["__btrc_arc_register_incoming", "__btrc_arc_validate", "__btrc_arc_mutation_lock", "__btrc_arc_deferred_state"],
+			["__btrc_arc_register_incoming", "__btrc_arc_validate", "__btrc_arc_mutation_lock", "__btrc_arc_deferred_state", "__btrc_arc_validate_unlocked"],
 			null,
 			null,
 			null,
@@ -2183,7 +2196,7 @@ class GeneratedRuntimeCatalogData {
 			"_state != __BTRC_ARC_LIVE\n                    && owner_state != __BTRC_ARC_DESTROYING)) {\n            const __btrc_arc_type* type = header->type;\n            if (owner && owner_state != __BTRC_ARC_LIVE\n                    && owner_state != __BTRC_ARC_DESTROYING)\n                type = __btrc_arc_header_of(owner)->type;\n            if (lock_owner) __btrc_arc_obj_unlock(owner);\n            __btrc_arc_mutator_leave(stripe);\n            __btrc_arc_raise_unlocked(\n                type, \"cannot retain destroying managed object\");\n        }\n        if (lock_owner) __btrc_arc_obj_unlock(owner);\n        __btrc_arc_mutator_leave(stripe);\n        return 0;\n    }\n    void* locks[3];\n    int lock_count = 0;\n    __btrc_arc_lock_objs(object, owner, NULL, locks, lock_count);\n    __btrc_arc_validate(object);\n    if (owner) __btrc_arc_validate(owner);\n    int obj_state = atomic_load_explicit(&header->state, memory_order_acquire);\n    int owner_state = owner\n        ? atomic_load_explicit(&__btrc_arc_header_of(owner)->state, me",
 			"mory_order_acquire)\n        : __BTRC_ARC_LIVE;\n    if (obj_state != __BTRC_ARC_LIVE\n            || (owner && owner_state != __BTRC_ARC_LIVE\n                && owner_state != __BTRC_ARC_DESTROYING)) {\n        const __btrc_arc_type* type = header->type;\n        if (owner && owner_state != __BTRC_ARC_LIVE\n                && owner_state != __BTRC_ARC_DESTROYING)\n            type = __btrc_arc_header_of(owner)->type;\n        __btrc_arc_unlock_objs(locks, lock_count);\n        __btrc_arc_mutator_leave(stripe);\n        __btrc_arc_raise_unlocked(\n            type, \"cannot retain destroying managed object\");\n    }\n    __btrc_arc_unregister_incoming(object, owner);\n    __btrc_arc_unlock_objs(locks, lock_count);\n    __btrc_arc_mutator_leave(stripe);\n    return 0;\n}",
 		],
-			["__btrc_arc_unregister_incoming", "__btrc_arc_validate", "__btrc_arc_mutation_lock", "__btrc_arc_deferred_state"],
+			["__btrc_arc_unregister_incoming", "__btrc_arc_validate", "__btrc_arc_mutation_lock", "__btrc_arc_deferred_state", "__btrc_arc_validate_unlocked"],
 			null,
 			null,
 			null,
@@ -2202,13 +2215,16 @@ class GeneratedRuntimeCatalogData {
 			"dge_rc, 1, memory_order_acq_rel);\n                if (prev_erc < 0 || prev_erc == INT_MAX) {\n                    fprintf(stderr, \"btrc: invalid owned-edge adoption\\n\");\n                    exit(1);\n                }\n            }\n        } else {\n            int prev_rc = atomic_fetch_add_explicit(&next->rc, 1, memory_order_relaxed);\n            if (prev_rc == INT_MAX) { fprintf(stderr, \"btrc: reference count overflow\\n\"); exit(1); }\n            int prev_erc = atomic_fetch_add_explicit(&next->edge_rc, 1, memory_order_release);\n            if (prev_erc == INT_MAX) { fprintf(stderr, \"btrc: reference count overflow\\n\"); exit(1); }\n            __btrc_arc_register_incoming(replacement, owner);\n        }\n        if (replacement_locked) __btrc_arc_validate(replacement);\n        else __btrc_arc_validate_unlocked(replacement);\n    }\n    if (object) {\n        if (object_locked) {\n            __btrc_arc_release_locked_obj(object, fallback, 1, &suspect_type);\n            if (suspect_type) suspect_obj = object;\n        } ",
 			"else {\n            __btrc_arc_release_leaf_obj(object, 1);\n        }\n    }\n    __btrc_arc_unlock_objs(locks, lock_count);\n    __btrc_arc_slot_unlock(slot_s);\n    if (suspect_obj)\n        __btrc_arc_maybe_suspect_pinned(suspect_obj, suspect_type, stripe);\n    __btrc_arc_mutator_leave(stripe);\n    if (__btrc_tls.arc_deferred_head) __btrc_arc_drain_deferred(0);\n    return 0;\n}",
 		],
-			["__btrc_arc_release_impl", "__btrc_arc_register_incoming", "__btrc_arc_unregister_incoming", "__btrc_arc_mutation_lock", "__btrc_arc_drain"],
+			["__btrc_arc_release_impl", "__btrc_arc_register_incoming", "__btrc_arc_unregister_incoming", "__btrc_arc_mutation_lock", "__btrc_arc_drain", "__btrc_arc_validate_unlocked"],
 			null,
 			null,
 			null,
 			false,
 			"unknown",
 			null));
+	}
+
+	private void pushRows19() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_arc_replace_edge",
@@ -2222,9 +2238,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows19() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_arc_release_edge",
@@ -2247,7 +2260,7 @@ class GeneratedRuntimeCatalogData {
 			"_explicit(&header->edge_rc, memory_order_acquire) != 0\n                    || header->incoming != NULL) {\n                fprintf(stderr, \"btrc: terminal object retained an incoming edge\\n\");\n                exit(1);\n            }\n            if (atomic_load_explicit(&header->in_suspects, memory_order_acquire)) {\n                __btrc_arc_suspect_lock();\n                __btrc_forget_suspect(object);\n                __btrc_arc_suspect_unlock();\n            }\n            __btrc_arc_enqueue_locked(object);\n        }\n        __btrc_arc_mutator_leave(stripe);\n        if (__btrc_tls.arc_deferred_head) __btrc_arc_drain_deferred(0);\n        return 0;\n    }\n    __btrc_arc_obj_lock(object);\n    __btrc_arc_validate(object);\n    if (atomic_load_explicit(&header->state, memory_order_acquire) != __BTRC_ARC_LIVE) {\n        fprintf(stderr, \"btrc: release of non-live managed object\\n\");\n        exit(1);\n    }\n    int cur_erc = atomic_load_explicit(&header->edge_rc, memory_order_relaxed);\n    int prev_rc = atomic_fetch_sub_e",
 			"xplicit(&header->rc, 1, memory_order_acq_rel);\n    if (prev_rc <= 0) {\n        fprintf(stderr, \"btrc: reference count underflow\\n\");\n        exit(1);\n    }\n    if (prev_rc == 1) {\n        if (cur_erc != 0 || header->incoming != NULL) {\n            fprintf(stderr, \"btrc: terminal object retained an incoming edge\\n\");\n            exit(1);\n        }\n        if (atomic_load_explicit(&header->in_suspects, memory_order_acquire)) {\n            __btrc_arc_suspect_lock();\n            __btrc_forget_suspect(object);\n            __btrc_arc_suspect_unlock();\n        }\n        __btrc_arc_enqueue_locked(object);\n    } else {\n        __btrc_arc_validate(object);\n    }\n    __btrc_arc_obj_unlock(object);\n    __btrc_arc_mutator_leave(stripe);\n    if (__btrc_tls.arc_deferred_head) __btrc_arc_drain_deferred(0);\n    return 0;\n}",
 		],
-			["__btrc_arc_type_of", "__btrc_arc_validate", "__btrc_forget_suspect", "__btrc_arc_deferred_state", "__btrc_arc_mutation_lock", "__btrc_arc_drain"],
+			["__btrc_arc_type_of", "__btrc_arc_validate", "__btrc_forget_suspect", "__btrc_arc_deferred_state", "__btrc_arc_mutation_lock", "__btrc_arc_drain", "__btrc_arc_validate_unlocked"],
 			null,
 			null,
 			null,
@@ -2320,6 +2333,9 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
+	}
+
+	private void pushRows20() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"errors",
 			"__btrc_arc_hook_guard",
@@ -2333,9 +2349,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows20() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"errors",
 			"__btrc_error_reraise",
@@ -2431,6 +2444,9 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			["raise"]));
+	}
+
+	private void pushRows21() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_arc_abandon_graph",
@@ -2452,9 +2468,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows21() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_arc_abandon_queue_state",
@@ -2476,7 +2489,7 @@ class GeneratedRuntimeCatalogData {
 			"header = __btrc_arc_header_of(object);\n    if (atomic_load_explicit(&header->state, memory_order_acquire) != __BTRC_ARC_LIVE) {\n        __btrc_arc_mutator_leave(stripe);\n        fprintf(stderr, \"btrc: invalid deferred construction abandon\\n\");\n        exit(1);\n    }\n    if (__btrc_tls.abandon_count < 0 || __btrc_tls.abandon_cap < 0\n            || __btrc_tls.abandon_count > __btrc_tls.abandon_cap) {\n        __btrc_arc_mutator_leave(stripe);\n        fprintf(stderr, \"btrc: invalid construction abandon capacity\\n\");\n        exit(1);\n    }\n    for (int i = 0; i < __btrc_tls.abandon_count; i++) {\n        if (__btrc_tls.abandon_queue[i] == object) {\n            __btrc_arc_mutator_leave(stripe);\n            fprintf(stderr, \"btrc: duplicate deferred construction abandon\\n\");\n            exit(1);\n        }\n    }\n    if (__btrc_tls.abandon_count == INT_MAX) {\n        __btrc_arc_mutator_leave(stripe);\n        fprintf(stderr, \"btrc: construction abandon queue overflow\\n\");\n        exit(1);\n    }\n    if (__btrc_tls.abandon",
 			"_count >= __btrc_tls.abandon_cap) {\n        if (__btrc_tls.abandon_cap > INT_MAX / 2) {\n            __btrc_arc_mutator_leave(stripe);\n            fprintf(stderr, \"btrc: construction abandon capacity overflow\\n\");\n            exit(1);\n        }\n        int cap = __btrc_tls.abandon_cap\n            ? __btrc_tls.abandon_cap * 2 : 16;\n        if ((size_t)cap > SIZE_MAX / sizeof(void*)) {\n            __btrc_arc_mutator_leave(stripe);\n            fprintf(stderr, \"btrc: construction abandon size overflow\\n\");\n            exit(1);\n        }\n        size_t bytes = sizeof(void*) * (size_t)cap;\n        __btrc_tls.abandon_queue = (void**)__btrc_safe_realloc(\n            __btrc_tls.abandon_queue, bytes);\n        __btrc_tls.abandon_cap = cap;\n    }\n    __btrc_tls.abandon_queue[__btrc_tls.abandon_count++] = object;\n    __btrc_tls.abandon_drain_callback =\n        __btrc_arc_drain_abandon_queue;\n    atomic_store_explicit(&__btrc_arc_topology_flush_pending, 1, memory_order_release);\n    __btrc_arc_mutator_leave(stripe);\n}",
 		],
-			["__btrc_arc_abandon_graph", "__btrc_arc_abandon_queue_state", "__btrc_safe_realloc", "__btrc_arc_mutation_lock", "__btrc_arc_topology_state", "__btrc_arc_topology_depth_state"],
+			["__btrc_arc_abandon_graph", "__btrc_arc_abandon_queue_state", "__btrc_safe_realloc", "__btrc_arc_mutation_lock", "__btrc_arc_topology_state", "__btrc_arc_topology_depth_state", "__btrc_arc_validate_unlocked"],
 			["limits.h", "stdint.h", "stdio.h", "stdlib.h"],
 			null,
 			null,
@@ -2502,7 +2515,7 @@ class GeneratedRuntimeCatalogData {
 			[
 			"static inline int __btrc_poll_cycles(void) {\n    if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_relaxed)) {\n        fprintf(stderr, \"btrc: ARC operation after shutdown\\n\");\n        exit(1);\n    }\n    if (atomic_load_explicit(&__btrc_suspect_count_atomic, memory_order_relaxed) >= 256)\n        __btrc_arc_drain_deferred(1);\n    return 0;\n}",
 		],
-			["__btrc_arc_drain", "__btrc_arc_mutation_lock"],
+			["__btrc_arc_drain", "__btrc_arc_lock_state", "__btrc_arc_snapshot_state", "__btrc_arc_shutdown_state"],
 			null,
 			null,
 			null,
@@ -2516,7 +2529,7 @@ class GeneratedRuntimeCatalogData {
 			"static void __btrc_arc_thread_state_finalize(void) {\n    if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {\n        fprintf(stderr, \"btrc: ARC operation after shutdown\\n\");\n        exit(1);\n    }\n    if (__btrc_tls.tracking != 0\n            || __btrc_tls.arc_topology_depth != 0\n            || __btrc_tls.arc_draining\n            || __btrc_tls.arc_deferred_head\n            || __btrc_tls.arc_deferred_tail\n            || __btrc_tls.abandon_queue\n            || __btrc_tls.abandon_count != 0\n            || __btrc_tls.abandon_drain_callback) {\n        fprintf(stderr, \"btrc: ARC thread cleanup during active work\\n\");\n        exit(1);\n    }\n    free(__btrc_tls.destroyed);\n    __btrc_tls.destroyed = NULL;\n    __btrc_tls.destroyed_count = 0;\n    __btrc_tls.destroyed_cap = 0;\n    free(__btrc_tls.abandon_queue);\n    __btrc_tls.abandon_queue = NULL;\n    __btrc_tls.abandon_count = 0;\n    __btrc_tls.abandon_cap = 0;\n    __btrc_tls.abandon_drain_callback = NULL;\n}\nstatic void __btrc_arc_thread_state_clean",
 			"up(void) {\n    __btrc_arc_drain_pending_abandons();\n    __btrc_arc_drain_deferred(1);\n    __btrc_arc_thread_state_finalize();\n}",
 		],
-			["__btrc_arc_abandon_queue_state", "__btrc_arc_abandon_queue_drain", "__btrc_arc_drain", "__btrc_arc_mutation_lock", "__btrc_arc_topology_depth_state", "__btrc_arc_deferred_state", "__btrc_destroyed_tracking", "__btrc_destroyed_capacity"],
+			["__btrc_arc_abandon_queue_state", "__btrc_arc_abandon_queue_drain", "__btrc_arc_drain", "__btrc_arc_lock_state", "__btrc_arc_snapshot_state", "__btrc_arc_shutdown_state", "__btrc_arc_topology_depth_state", "__btrc_arc_deferred_state", "__btrc_destroyed_tracking", "__btrc_destroyed_capacity"],
 			null,
 			null,
 			null,
@@ -2531,7 +2544,7 @@ class GeneratedRuntimeCatalogData {
 			"&__btrc_arc_snapshot_pending, memory_order_acquire) != 0\n            || __btrc_collecting != 0) {\n        fprintf(stderr, \"btrc: ARC cleanup during active work\\n\");\n        exit(1);\n    }\n    if (__btrc_arc_any_topology_active()\n            || atomic_load_explicit(&__btrc_arc_topology_active, memory_order_acquire) != 0) {\n        fprintf(stderr, \"btrc: ARC cleanup during topology mutation\\n\");\n        exit(1);\n    }\n    free(__btrc_suspects);\n    free(__btrc_visit_table);\n    free(__btrc_destroy_table);\n    free(__btrc_suspect_keys);\n    free(__btrc_suspect_slots);\n    free(__btrc_reverse_queue);\n    free(__btrc_reverse_keys);\n    free(__btrc_reverse_marks);\n    free(__btrc_cycle_scratch.vertices);\n    free(__btrc_cycle_scratch.edges);\n    free(__btrc_cycle_scratch.queue);\n    free(__btrc_cycle_scratch.object_keys);\n    free(__btrc_cycle_scratch.object_values);\n    free(__btrc_cycle_scratch.object_marks);\n    free(__btrc_cycle_scratch.slot_keys);\n    free(__btrc_cycle_scratch.slot_values);\n    free(__btrc_cyc",
 			"le_scratch.slot_marks);\n    memset(&__btrc_cycle_scratch, 0, sizeof(__btrc_cycle_scratch));\n    __btrc_suspects = NULL;\n    __btrc_visit_table = NULL;\n    __btrc_destroy_table = NULL;\n    __btrc_suspect_keys = NULL;\n    __btrc_suspect_slots = NULL;\n    __btrc_reverse_queue = NULL;\n    __btrc_reverse_keys = NULL;\n    __btrc_reverse_marks = NULL;\n    __btrc_suspect_count = __btrc_suspect_cap = 0;\n    atomic_store_explicit(&__btrc_suspect_count_atomic, 0, memory_order_release);\n    __btrc_suspect_key_cap = 0;\n    __btrc_reverse_queue_cap = __btrc_reverse_key_cap = 0;\n    atomic_store_explicit(&__btrc_reverse_count, 0, memory_order_release);\n    __btrc_reverse_epoch = 0;\n    if (__btrc_tls.arc_deferred_head || __btrc_tls.arc_deferred_tail\n            || __btrc_tls.arc_draining) {\n        fprintf(stderr, \"btrc: ARC cleanup during active drain\\n\");\n        exit(1);\n    }\n    atomic_store_explicit(&__btrc_arc_topology_flush_pending, 0, memory_order_release);\n    __btrc_collecting = 0;\n    __btrc_arc_unlock_raw();\n}",
 		],
-			["__btrc_flush_cycles", "__btrc_arc_thread_state_cleanup", "__btrc_suspect_capacity", "__btrc_arc_reverse_state", "__btrc_arc_deferred_state", "__btrc_arc_drain", "__btrc_arc_mutation_lock", "__btrc_arc_lock_state", "__btrc_arc_snapshot_state", "__btrc_arc_snapshot_gate_state", "__btrc_arc_shutdown_state", "__btrc_arc_active_drains_state", "__btrc_arc_active_unwinds_state", "__btrc_arc_topology_state", "__btrc_cycle_collector_state"],
+			["__btrc_flush_cycles", "__btrc_arc_thread_state_cleanup", "__btrc_suspect_capacity", "__btrc_arc_reverse_state", "__btrc_arc_deferred_state", "__btrc_arc_drain", "__btrc_arc_lock_state", "__btrc_arc_snapshot_state", "__btrc_arc_snapshot_gate_state", "__btrc_arc_shutdown_state", "__btrc_arc_active_drains_state", "__btrc_arc_active_unwinds_state", "__btrc_arc_topology_state", "__btrc_cycle_collector_state"],
 			null,
 			null,
 			null,
@@ -2551,6 +2564,9 @@ class GeneratedRuntimeCatalogData {
 			true,
 			"unknown",
 			null));
+	}
+
+	private void pushRows22() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"process",
 			"__btrc_close_descriptors_from",
@@ -2565,9 +2581,6 @@ class GeneratedRuntimeCatalogData {
 			true,
 			"unknown",
 			null));
-	}
-
-	private void pushRows22() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"process",
 			"__btrc_close_descriptors_except",
@@ -2662,6 +2675,9 @@ class GeneratedRuntimeCatalogData {
 			true,
 			"unknown",
 			null));
+	}
+
+	private void pushRows23() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"process",
 			"__btrc_enter_working_directory_descriptor",
@@ -2675,9 +2691,6 @@ class GeneratedRuntimeCatalogData {
 			true,
 			"unknown",
 			null));
-	}
-
-	private void pushRows23() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"process",
 			"__btrc_exec_signal_guard_begin",
@@ -2772,6 +2785,9 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
+	}
+
+	private void pushRows24() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"threads",
 			"__btrc_thread_destroy_handle",
@@ -2785,9 +2801,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows24() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"threads",
 			"__btrc_thread_box_dispose",
@@ -2881,6 +2894,9 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
+	}
+
+	private void pushRows25() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"threads",
 			"__btrc_mutex_value_callback_guard",
@@ -2894,9 +2910,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows25() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"threads",
 			"__btrc_mutex_finalize_callback_guard",
@@ -2991,6 +3004,9 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
+	}
+
+	private void pushRows26() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"threads",
 			"__btrc_mutex_string_release",
@@ -3004,9 +3020,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows26() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"threads",
 			"__btrc_mutex_val_get",
@@ -3104,6 +3117,9 @@ class GeneratedRuntimeCatalogData {
 			true,
 			"unknown",
 			null));
+	}
+
+	private void pushRows27() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_interface_try_methods",
@@ -3117,9 +3133,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows27() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"cycles",
 			"__btrc_interface_methods",
@@ -3213,6 +3226,9 @@ class GeneratedRuntimeCatalogData {
 			true,
 			"blocking",
 			null));
+	}
+
+	private void pushRows28() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"process",
 			"__btrc_windows_launch_close",
@@ -3226,9 +3242,6 @@ class GeneratedRuntimeCatalogData {
 			true,
 			"blocking",
 			null));
-	}
-
-	private void pushRows28() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"process",
 			"__btrc_windows_quote_argv_utf8",
@@ -3320,6 +3333,9 @@ class GeneratedRuntimeCatalogData {
 			true,
 			"blocking",
 			null));
+	}
+
+	private void pushRows29() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"process",
 			"__btrc_windows_supervisor_spawn_managed",
@@ -3333,9 +3349,6 @@ class GeneratedRuntimeCatalogData {
 			true,
 			"blocking",
 			null));
-	}
-
-	private void pushRows29() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"process",
 			"__btrc_windows_supervisor_poll_managed",
@@ -3427,6 +3440,9 @@ class GeneratedRuntimeCatalogData {
 			true,
 			"blocking",
 			null));
+	}
+
+	private void pushRows30() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"process",
 			"__btrc_windows_daemon_file_types",
@@ -3440,9 +3456,6 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"unknown",
 			null));
-	}
-
-	private void pushRows30() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"process",
 			"__btrc_windows_daemon_directory_open",
@@ -3534,6 +3547,9 @@ class GeneratedRuntimeCatalogData {
 			true,
 			"blocking",
 			null));
+	}
+
+	private void pushRows31() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"process",
 			"__btrc_windows_daemon_file_flush",
@@ -3547,9 +3563,6 @@ class GeneratedRuntimeCatalogData {
 			true,
 			"blocking",
 			null));
-	}
-
-	private void pushRows31() {
 		self.rows.push(GeneratedRuntimeHelperRow(
 			"process",
 			"__btrc_windows_daemon_file_dispose",

@@ -710,13 +710,17 @@ class ManagedTypeLowerer {
 			values.push(IRNode.literal("NULL"));
 		}
 		values.push(IRNode.functionReference(emittedName + "_destroy"));
+		/* Under error returns a descriptor raises by setting the pending error,
+		 * and an error that leaves a destructor hook is fatal at its guard (D2). */
+		string raiseName = self.lifetime.errorReturn ? "__btrc_error_raise" : "__btrc_throw";
 		if (hasHook) {
 			string hookName = GenericSpecializer.destructorHookName(emittedName);
-			self.context.referenceHelper("__btrc_arc_guard_hook");
-			self.context.referenceHelper("__btrc_throw");
+			string guardName = self.lifetime.errorReturn ? "__btrc_arc_hook_guard" : "__btrc_arc_guard_hook";
+			self.context.referenceHelper(guardName);
+			self.context.referenceHelper(raiseName);
 			values.push(IRNode.functionReference(hookName));
-			values.push(IRNode.functionReference("__btrc_arc_guard_hook"));
-			values.push(IRNode.functionReference("__btrc_throw"));
+			values.push(IRNode.functionReference(guardName));
+			values.push(IRNode.functionReference(raiseName));
 			IRFunctionDecl hookDeclaration = IRFunctionDecl(hookName, "void", true);
 			hookDeclaration.params.push(IRParam("void*", "object"));
 			module.functionDecls.push(hookDeclaration);
@@ -724,8 +728,8 @@ class ManagedTypeLowerer {
 			values.push(IRNode.literal("NULL"));
 			values.push(IRNode.literal("NULL"));
 			if (self.context.exceptionsAreEnabled()) {
-				self.context.referenceHelper("__btrc_throw");
-				values.push(IRNode.functionReference("__btrc_throw"));
+				self.context.referenceHelper(raiseName);
+				values.push(IRNode.functionReference(raiseName));
 			} else {
 				values.push(IRNode.literal("NULL"));
 			}

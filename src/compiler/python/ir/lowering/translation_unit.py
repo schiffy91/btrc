@@ -217,6 +217,7 @@ class TranslationUnitLowerer:
         self._emit_fn_ptr_typedefs()
         self._session.module.enum_defs = self._types.atomic_lock_free_proofs() + self._session.module.enum_defs
         self._cleanup_slots.finalize()
+        self._exceptions.finish_error_frames(self._session.module)
         if self._session.owned_group is None:
             self._exceptions.apply_setjmp_volatility(self._session.module)
         else:

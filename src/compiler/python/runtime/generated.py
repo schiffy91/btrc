@@ -1870,24 +1870,36 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             ' && !queued && !destroying) || !header->type\n            || !header->typ'
             'e->destroy\n            || (header->type->hook\n                && (!heade'
             'r->type->guard || !header->type->raise))) {\n        fprintf(stderr, "btr'
-            'c: invalid ARC header\\n");\n        exit(1);\n    }\n}\n\nstatic inline void '
-            '__btrc_arc_validate_unlocked(void* object) {\n#if !defined(__BTRC_ARC_CHE'
-            'CKS)\n    (void)object;\n    return;\n#endif\n    if (!object) return;\n    _'
-            '_btrc_arc_header* header = __btrc_arc_header_of(object);\n    int state ='
-            ' atomic_load_explicit(&header->state, memory_order_acquire);\n    int rc '
-            '= atomic_load_explicit(&header->rc, memory_order_acquire);\n    int erc ='
-            ' atomic_load_explicit(&header->edge_rc, memory_order_acquire);\n    int l'
-            'ive = state == __BTRC_ARC_LIVE\n        && rc > 0 && erc >= 0\n        && '
-            'header->deferred_next == NULL && !header->suppress_hook;\n    int queued '
-            '= state == __BTRC_ARC_QUEUED && rc == 0 && erc == 0;\n    int destroying '
-            '= state == __BTRC_ARC_DESTROYING\n        && rc == 0 && erc == 0\n        '
-            '&& header->deferred_next == NULL && !header->suppress_hook;\n    if ((!li'
-            've && !queued && !destroying) || !header->type\n            || !header->t'
-            'ype->destroy\n            || (header->type->hook\n                && (!hea'
-            'der->type->guard || !header->type->raise))) {\n        fprintf(stderr, "b'
-            'trc: invalid ARC header\\n");\n        exit(1);\n    }\n}'
+            'c: invalid ARC header\\n");\n        exit(1);\n    }\n}'
         ),
         depends_on=('__btrc_arc_header_of',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='unknown',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='cycles',
+        name='__btrc_arc_validate_unlocked',
+        c_source=(
+            'static inline void __btrc_arc_validate_unlocked(void* object) {\n#if !def'
+            'ined(__BTRC_ARC_CHECKS)\n    (void)object;\n    return;\n#endif\n    if (!ob'
+            'ject) return;\n    __btrc_arc_header* header = __btrc_arc_header_of(objec'
+            't);\n    int state = atomic_load_explicit(&header->state, memory_order_ac'
+            'quire);\n    int rc = atomic_load_explicit(&header->rc, memory_order_acqu'
+            'ire);\n    int erc = atomic_load_explicit(&header->edge_rc, memory_order_'
+            'acquire);\n    int live = state == __BTRC_ARC_LIVE\n        && rc > 0 && e'
+            'rc >= 0\n        && header->deferred_next == NULL && !header->suppress_ho'
+            'ok;\n    int queued = state == __BTRC_ARC_QUEUED && rc == 0 && erc == 0;\n'
+            '    int destroying = state == __BTRC_ARC_DESTROYING\n        && rc == 0 &'
+            '& erc == 0\n        && header->deferred_next == NULL && !header->suppress'
+            '_hook;\n    if ((!live && !queued && !destroying) || !header->type\n      '
+            '      || !header->type->destroy\n            || (header->type->hook\n     '
+            '           && (!header->type->guard || !header->type->raise))) {\n       '
+            ' fprintf(stderr, "btrc: invalid ARC header\\n");\n        exit(1);\n    }\n}'
+        ),
+        depends_on=('__btrc_arc_header_of', '__btrc_arc_validate'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -1980,7 +1992,7 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             '                != __BTRC_ARC_DESTROYING)\n            return 0;\n    }\n  '
             '  return 1;\n}'
         ),
-        depends_on=('__btrc_arc_validate',),
+        depends_on=('__btrc_arc_validate', '__btrc_arc_validate_unlocked'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -2789,7 +2801,7 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             ' .guard = NULL, .raise = first_raise};\n        __btrc_arc_raise_unlocked'
             '(&transport, first_error);\n    }\n}'
         ),
-        depends_on=('__btrc_arc_deferred_state', '__btrc_collect_cycles_once', '__btrc_arc_mutation_lock', '__btrc_arc_topology_state', '__btrc_arc_topology_depth_state', '__btrc_arc_shutdown_state', '__btrc_arc_active_drains_state'),
+        depends_on=('__btrc_arc_deferred_state', '__btrc_collect_cycles_once', '__btrc_arc_topology_state', '__btrc_arc_topology_depth_state', '__btrc_arc_shutdown_state', '__btrc_arc_active_drains_state'),
         required_headers=('limits.h', 'stdio.h', 'stdlib.h', 'string.h'),
         provided_types=(),
         provided_objects=(),
@@ -2927,7 +2939,7 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'k, 1u, memory_order_acq_rel);\n        *out_suspect_type = type;\n    }\n  '
             '  return 0;\n}'
         ),
-        depends_on=('__btrc_suspect_locked', '__btrc_arc_incoming_teardown_pending', '__btrc_arc_reverse_proves_live', '__btrc_forget_suspect', '__btrc_arc_deferred_state', '__btrc_arc_mutation_lock', '__btrc_arc_snapshot_gate_state', '__btrc_arc_topology_state', '__btrc_arc_topology_depth_state'),
+        depends_on=('__btrc_suspect_locked', '__btrc_arc_incoming_teardown_pending', '__btrc_arc_reverse_proves_live', '__btrc_forget_suspect', '__btrc_arc_deferred_state', '__btrc_arc_mutation_lock', '__btrc_arc_snapshot_gate_state', '__btrc_arc_topology_state', '__btrc_arc_topology_depth_state', '__btrc_arc_validate_unlocked'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -3649,7 +3661,7 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             '    __btrc_arc_unlock_objs(locks, lock_count);\n    __btrc_arc_mutator_le'
             'ave(stripe);\n    return 0;\n}'
         ),
-        depends_on=('__btrc_arc_register_incoming', '__btrc_arc_validate', '__btrc_arc_mutation_lock', '__btrc_arc_deferred_state'),
+        depends_on=('__btrc_arc_register_incoming', '__btrc_arc_validate', '__btrc_arc_mutation_lock', '__btrc_arc_deferred_state', '__btrc_arc_validate_unlocked'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -3723,7 +3735,7 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             ');\n    __btrc_arc_validate(object);\n    __btrc_arc_unlock_objs(locks, lo'
             'ck_count);\n    __btrc_arc_mutator_leave(stripe);\n    return 0;\n}'
         ),
-        depends_on=('__btrc_arc_register_incoming', '__btrc_arc_validate', '__btrc_arc_mutation_lock', '__btrc_arc_deferred_state'),
+        depends_on=('__btrc_arc_register_incoming', '__btrc_arc_validate', '__btrc_arc_mutation_lock', '__btrc_arc_deferred_state', '__btrc_arc_validate_unlocked'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -3789,7 +3801,7 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             '(locks, lock_count);\n    __btrc_arc_mutator_leave(stripe);\n    return 0;'
             '\n}'
         ),
-        depends_on=('__btrc_arc_unregister_incoming', '__btrc_arc_validate', '__btrc_arc_mutation_lock', '__btrc_arc_deferred_state'),
+        depends_on=('__btrc_arc_unregister_incoming', '__btrc_arc_validate', '__btrc_arc_mutation_lock', '__btrc_arc_deferred_state', '__btrc_arc_validate_unlocked'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -3892,7 +3904,7 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'c_arc_mutator_leave(stripe);\n    if (__btrc_tls.arc_deferred_head) __btr'
             'c_arc_drain_deferred(0);\n    return 0;\n}'
         ),
-        depends_on=('__btrc_arc_release_impl', '__btrc_arc_register_incoming', '__btrc_arc_unregister_incoming', '__btrc_arc_mutation_lock', '__btrc_arc_drain'),
+        depends_on=('__btrc_arc_release_impl', '__btrc_arc_register_incoming', '__btrc_arc_unregister_incoming', '__btrc_arc_mutation_lock', '__btrc_arc_drain', '__btrc_arc_validate_unlocked'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -3988,7 +4000,7 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'bject);\n    __btrc_arc_mutator_leave(stripe);\n    if (__btrc_tls.arc_def'
             'erred_head) __btrc_arc_drain_deferred(0);\n    return 0;\n}'
         ),
-        depends_on=('__btrc_arc_type_of', '__btrc_arc_validate', '__btrc_forget_suspect', '__btrc_arc_deferred_state', '__btrc_arc_mutation_lock', '__btrc_arc_drain'),
+        depends_on=('__btrc_arc_type_of', '__btrc_arc_validate', '__btrc_forget_suspect', '__btrc_arc_deferred_state', '__btrc_arc_mutation_lock', '__btrc_arc_drain', '__btrc_arc_validate_unlocked'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -4505,7 +4517,7 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'ore_explicit(&__btrc_arc_topology_flush_pending, 1, memory_order_release'
             ');\n    __btrc_arc_mutator_leave(stripe);\n}'
         ),
-        depends_on=('__btrc_arc_abandon_graph', '__btrc_arc_abandon_queue_state', '__btrc_safe_realloc', '__btrc_arc_mutation_lock', '__btrc_arc_topology_state', '__btrc_arc_topology_depth_state'),
+        depends_on=('__btrc_arc_abandon_graph', '__btrc_arc_abandon_queue_state', '__btrc_safe_realloc', '__btrc_arc_mutation_lock', '__btrc_arc_topology_state', '__btrc_arc_topology_depth_state', '__btrc_arc_validate_unlocked'),
         required_headers=('limits.h', 'stdint.h', 'stdio.h', 'stdlib.h'),
         provided_types=(),
         provided_objects=(),
@@ -4536,7 +4548,7 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             '(atomic_load_explicit(&__btrc_suspect_count_atomic, memory_order_relaxed'
             ') >= 256)\n        __btrc_arc_drain_deferred(1);\n    return 0;\n}'
         ),
-        depends_on=('__btrc_arc_drain', '__btrc_arc_mutation_lock'),
+        depends_on=('__btrc_arc_drain', '__btrc_arc_lock_state', '__btrc_arc_snapshot_state', '__btrc_arc_shutdown_state'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -4564,7 +4576,7 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'read_state_cleanup(void) {\n    __btrc_arc_drain_pending_abandons();\n    '
             '__btrc_arc_drain_deferred(1);\n    __btrc_arc_thread_state_finalize();\n}'
         ),
-        depends_on=('__btrc_arc_abandon_queue_state', '__btrc_arc_abandon_queue_drain', '__btrc_arc_drain', '__btrc_arc_mutation_lock', '__btrc_arc_topology_depth_state', '__btrc_arc_deferred_state', '__btrc_destroyed_tracking', '__btrc_destroyed_capacity'),
+        depends_on=('__btrc_arc_abandon_queue_state', '__btrc_arc_abandon_queue_drain', '__btrc_arc_drain', '__btrc_arc_lock_state', '__btrc_arc_snapshot_state', '__btrc_arc_shutdown_state', '__btrc_arc_topology_depth_state', '__btrc_arc_deferred_state', '__btrc_destroyed_tracking', '__btrc_destroyed_capacity'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -4619,7 +4631,7 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             '&__btrc_arc_topology_flush_pending, 0, memory_order_release);\n    __btrc'
             '_collecting = 0;\n    __btrc_arc_unlock_raw();\n}'
         ),
-        depends_on=('__btrc_flush_cycles', '__btrc_arc_thread_state_cleanup', '__btrc_suspect_capacity', '__btrc_arc_reverse_state', '__btrc_arc_deferred_state', '__btrc_arc_drain', '__btrc_arc_mutation_lock', '__btrc_arc_lock_state', '__btrc_arc_snapshot_state', '__btrc_arc_snapshot_gate_state', '__btrc_arc_shutdown_state', '__btrc_arc_active_drains_state', '__btrc_arc_active_unwinds_state', '__btrc_arc_topology_state', '__btrc_cycle_collector_state'),
+        depends_on=('__btrc_flush_cycles', '__btrc_arc_thread_state_cleanup', '__btrc_suspect_capacity', '__btrc_arc_reverse_state', '__btrc_arc_deferred_state', '__btrc_arc_drain', '__btrc_arc_lock_state', '__btrc_arc_snapshot_state', '__btrc_arc_snapshot_gate_state', '__btrc_arc_shutdown_state', '__btrc_arc_active_drains_state', '__btrc_arc_active_unwinds_state', '__btrc_arc_topology_state', '__btrc_cycle_collector_state'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),

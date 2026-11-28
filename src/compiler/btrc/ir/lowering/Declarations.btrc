@@ -2199,8 +2199,11 @@ class DeclarationLowerer {
      * memset makes untouched managed fields null; initialized fields are therefore
      * reclaimed by the same destructor used after a successful construction. */
 
+	/* Under error returns the partially constructed object is a slot of the
+	 * allocating function instead, released by the pad of the guard after the
+	 * init call, so nothing is registered. */
 	private string beginConstructorCleanup(string selfName, Vector<IRNode> output) {
-		if (!self.context.exceptionsAreEnabled()) { return ""; }
+		if (!self.context.exceptionsAreEnabled() || self.managedLifetime.errorReturn) { return ""; }
 
 		self.context.referenceHelper("__btrc_cleanup_mark");
 		string marker = self.context.freshTemporary("__btrc_constructor_cleanup");

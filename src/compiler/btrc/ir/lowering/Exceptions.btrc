@@ -73,6 +73,7 @@ interface ITryBodyLowering {
 	void lowerBreakInto(Vector<IRNode> out, CallableFlowState callableFlow);
 	void lowerContinueInto(Vector<IRNode> out, CallableFlowState callableFlow);
 	string lexicalBindingCName(string name);
+	void releaseSlot(UnwindSlot slot, Vector<IRNode> out);
 }
 
 class ExceptionLowerer {
@@ -99,11 +100,148 @@ class ExceptionLowerer {
 		self.tryJumpStack = [];
 	}
 
+	class string tryUnsupported() { return "BTRC_ERROR_RETURN does not support try yet"; }
+
+	class string unwindArrayUnsupported() { return "BTRC_ERROR_RETURN does not support a runtime-sized array in a scope that unwinds yet"; }
+
+	/* __btrc_error_raise(message) and the jump to the pad stage covering this point. */
+	public void raiseError(IRNode message, Vector<IRNode> out) {
+		self.context.referenceHelper("__btrc_error_raise");
+		Vector<IRNode> args = [];
+		args.push(message);
+		out.push(IRNode.expressionStatement(IRNode.call("__btrc_error_raise", args)));
+		out.push(self.managedLifetime.unwindJump());
+	}
+
+	public IRNode unhandled() {
+		self.context.referenceHelper("__btrc_error_unhandled");
+		Vector<IRNode> args = [];
+		IRNode call = IRNode.call("__btrc_error_unhandled", args);
+		((IRCallPayload)call.payload).neverReturns = true;
+		return IRNode.expressionStatement(call);
+	}
+
+	/* What a function returns when an error leaves it (I2): nothing, NULL, 0
+	 * or (T){0}. */
+	class IRNode? frameZero(string returnType) {
+		string text = returnType.trim();
+		if (text == "void") { return null; }
+		if (text.endsWith("*")) { return IRNode.literal("NULL"); }
+		bool arithmetic = true;
+		for word in Strings.split(text, " ") {
+			if (word == "") { continue; }
+			if (!(word == "_Bool" || word == "bool" || word == "char" || word == "double" || word == "float" || word == "int" || word == "long" || word == "short" || word == "signed" || word == "unsigned")) {
+				arithmetic = false;
+			}
+		}
+		if (arithmetic) { return IRNode.literal("0"); }
+		Vector<string> names = [];
+		Vector<IRNode> values = [];
+		return IRNode.compoundLiteral(text, names, values);
+	}
+
+	/* Give each function its frame exit and error-state local (sections 2.5
+	 * and 3.3). Lowering left the jumps that reach a function's frame exit
+	 * naming the label its body allocated when it closed. Here, once every
+	 * rewrite of the body is done, the label, the releases of the slots a
+	 * rewrite added to the whole body, and the zero return follow the body.
+	 * A program entry's frame exit reports the error, and each of its normal
+	 * returns is preceded by a check of the flag no guard observed. */
+	public void finishErrorFrames(IRModule module, ITryBodyLowering statements) {
+		if (!self.managedLifetime.errorReturn) { return; }
+		Map<string, UnwindFrame> byExit = {};
+		Map<string, UnwindFrame> byState = {};
+		for frame in self.managedLifetime.closedFrames {
+			if (frame.exit != "") { byExit.put(frame.exit, frame); }
+			if (frame.state != "") { byState.put(frame.state, frame); }
+		}
+		for definition in module.functions {
+			if (definition.body == null) { continue; }
+			UnwindFrame? found = self.frameOf(definition.body, byExit, byState);
+			bool entry = definition.role == "program_entry";
+			if (found == null && !entry) { continue; }
+			string state = found != null ? found.state : "";
+			Vector<IRNode> body = definition.body.stmtsMut();
+			if (entry) {
+				if (state == "") { state = self.context.freshTemporary("__btrc_error_state"); }
+				self.checkBeforeReturns(body, state);
+				if (IRStatementSequence(body).mayFallThrough()) { body.push(self.epilogueCheck(state)); }
+			}
+			if (found != null && found.exit != "") {
+				if (IRStatementSequence(body).mayFallThrough()) { body.push(IRNode.returnStatement(ExceptionLowerer.frameZero(definition.returnType))); }
+				body.push(IRNode.labelStatement(found.exit));
+				if (self.managedLifetime.frameSlots.has(definition.name)) {
+					for slot in self.managedLifetime.frameSlots.get(definition.name) { statements.releaseSlot(slot, body); }
+				}
+				if (entry) { body.push(self.unhandled()); }
+				else { body.push(IRNode.returnStatement(ExceptionLowerer.frameZero(definition.returnType))); }
+				definition.errorExit = found.exit;
+			}
+			if (state != "") {
+				self.context.referenceHelper("__btrc_tls_state");
+				body.insert(0, IRNode.variableDeclaration("__btrc_tls_record*", state, IRNode.addressOf(IRNode.variable("__btrc_tls"))));
+				definition.errorState = state;
+			}
+		}
+	}
+
+	/* The closed frame whose exit label a goto of body names, or whose state
+	 * local body reads, in body order. */
+	private UnwindFrame? frameOf(IRNode node, Map<string, UnwindFrame> byExit, Map<string, UnwindFrame> byState) {
+		if (node.kind == IRK_GOTO && byExit.has(node.name)) { return byExit.get(node.name); }
+		if (node.kind == IRK_VAR && byState.has(node.name)) { return byState.get(node.name); }
+		for child in node.children() {
+			UnwindFrame? found = self.frameOf(child, byExit, byState);
+			if (found != null) { return found; }
+		}
+		return null;
+	}
+
+	/* if (state->error_pending) __btrc_error_unhandled(); */
+	private IRNode epilogueCheck(string state) {
+		Vector<IRNode> report = [];
+		report.push(self.unhandled());
+		return IRNode.ifStatement(IRNode.fieldAccess(IRNode.variable(state), "error_pending", true), IRNode.block(report), null);
+	}
+
+	/* Put a program entry's epilogue check before each of its returns. */
+	private void checkBeforeReturns(Vector<IRNode> statements, string state) {
+		int index = 0;
+		while (index < statements.length) {
+			IRNode statement = statements.get(index);
+			if (statement.kind == IRK_RETURN) {
+				statements.insert(index, self.epilogueCheck(state));
+				index = index + 2;
+				continue;
+			}
+			for nested in ExceptionLowerer.nestedLists(statement) { self.checkBeforeReturns(nested.stmtsMut(), state); }
+			index = index + 1;
+		}
+	}
+
+	/* The statement lists directly inside a block, an if, a loop or a switch. */
+	class Vector<IRNode> nestedLists(IRNode statement) {
+		Vector<IRNode> result = [];
+		if (statement.kind == IRK_BLOCK || statement.kind == IRK_CASE) {
+			result.push(statement);
+		} else if (statement.kind == IRK_IF) {
+			result.push(((IRControlPayload)statement.payload).thenBlock);
+			if (((IRControlPayload)statement.payload).elseBlock != null) { result.push(((IRControlPayload)statement.payload).elseBlock); }
+		} else if (statement.kind == IRK_WHILE || statement.kind == IRK_DO_WHILE || statement.kind == IRK_FOR) {
+			if (((IRControlPayload)statement.payload).body != null) { result.push(((IRControlPayload)statement.payload).body); }
+		} else if (statement.kind == IRK_SWITCH) {
+			for item in statement.args() { result.push(item); }
+		}
+		return result;
+	}
+
 	public void lowerThrow(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow) {
 		/* throw expr -> __btrc_throw(expr). An owned message stays
 		 * registered for cleanup until the throw unwinds it, as Python's
-		 * materialize_terminal_operand keeps it. */
-		self.context.referenceHelper("__btrc_throw");
+		 * materialize_terminal_operand keeps it. Under error returns the
+		 * throw raises the message and jumps to the pad covering it, which
+		 * releases an owned message after the runtime copied it (2.7). */
+		if (!self.managedLifetime.errorReturn) { self.context.referenceHelper("__btrc_throw"); }
 		Node messageType = SemanticTypeSystem.primitive("string");
 		PreparedValue prepared = self.expressions.prepareTargetValue(node.expr, messageType, varTypes, callableFlow);
 		IRNode e = prepared.value;
@@ -120,6 +258,10 @@ class ExceptionLowerer {
 			for declaration in terminalDeclarations { out.push(declaration); }
 			for registration in registrations { out.push(IRNode.expressionStatement(registration)); }
 			e = IRNode.variable(terminalName);
+		}
+		if (self.managedLifetime.errorReturn) {
+			self.raiseError(e, out);
+			return;
 		}
 		Vector<IRNode> targs = [];
 		targs.push(e);
@@ -288,6 +430,10 @@ class ExceptionLowerer {
 	/* Lower try/catch to setjmp/longjmp boilerplate (mirrors
      * control_flow._lower_try_catch, common catch-present subset). */
 	public void lowerTryCatch(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow, ITryBodyLowering statements) {
+		if (self.managedLifetime.errorReturn) {
+			fprintf(stderr, "error: %s\n", ExceptionLowerer.tryUnsupported());
+			exit(1);
+		}
 		/* Mark that everything lowered for this construct (try body, catch,
          * finally) lives inside a try/catch, so class-pointer returns get
          * laundered against the gcc -O2 setjmp cross-branch miscompile (see
