@@ -13,7 +13,7 @@ neither makes the JNI/Activity shell available at this baseline.
 
 ## Provider, Java host and main loop
 
-The provider directory is `src/stdlib/GUI/Android/`. Reuse the Stage 29
+The provider directory is `src/stdlib/UI/Native/Android/`. Reuse the Stage 29
 application/Activity lifecycle owner (CX-P2-41) and its main executor. The small
 Java Activity host in `tools/android/shell/` owns Android entry points and view
 attachment, not product policy, persistence or a second btrc object registry.

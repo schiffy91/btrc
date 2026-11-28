@@ -82,11 +82,11 @@ painted lookalikes nor successful screenshot capture prove native behavior.
 | `GUI/MacOS/MacOSTextField.btrc` and other MacOS owners | Actual AppKit controls. The text field delegates editing to AppKit and preserves unchanged text. This is valuable implementation, but does not prove all IME, undo, assistive-technology or mixed native/GPU journeys. |
 | `GUI/Linux/LinuxApplication.btrc`, `LinuxPainter.btrc`, `LinuxTextField.btrc` | SDL windows with WebGPU-painted controls. The text field implements caret, selection and clipboard itself; movement uses UTF-8 scalar boundaries, which do not establish grapheme-cluster editing. The SDL adapter flattens committed `SDL_EVENT_TEXT_INPUT`, without a corresponding text-editing/preedit payload branch. Treat full IME composition and native-widget semantics as gaps. |
 | `GUI/IGPUView.btrc`, `GUICaptureLayer.btrc`, provider GPU/capture owners | Embedded GPU rendering and capture have implementations. Preserve them and qualify clipping, occlusion, resize, focus and accessibility when adding toolkits; a readback image is not a screen-reader tree. |
-| `src/stdlib/UI/Element.btrc`, `Render.btrc`, `Semantics.btrc`, `Typography.btrc` | A separate custom renderer already has retained trees, semantics, focus, text editing, adjustable ranges, selects and virtual grids. Reuse suitable semantic values and action boundaries. No OS accessibility bridge was found in the audited GUI/UI sources; internal activation and semantic metadata alone do not establish one. |
-| `src/stdlib/App/App.btrc` | Keyboard, pointer and scroll value contracts exist, including cancellation and scroll phases. Touch identity, multi-touch, pen data, keyboard insets and mobile scene facts need explicit extensions. |
+| `src/stdlib/UI/Canvas/Element.btrc`, `Render.btrc`, `Semantics.btrc`, `Typography.btrc` | A separate custom renderer already has retained trees, semantics, focus, text editing, adjustable ranges, selects and virtual grids. Reuse suitable semantic values and action boundaries. No OS accessibility bridge was found in the audited GUI/UI sources; internal activation and semantic metadata alone do not establish one. |
+| `src/stdlib/UI/Native/App.btrc` | Keyboard, pointer and scroll value contracts exist, including cancellation and scroll phases. Touch identity, multi-touch, pen data, keyboard insets and mobile scene facts need explicit extensions. |
 | BTRSmith `src/application/adapters/{ApplicationView,PlayerScreen,SettingsScreen}.btrc` | Real native controls already compose Library, Settings and Player. Preserve their persistent editor owners. Search/select/slider sampling and manual geometry expose stdlib event/layout gaps; `ApplicationView.present` currently rejects widths below 480, a concrete mobile-layout blocker. |
 | BTRSmith `src/frontend/library/AlbumGrid.btrc` | A product-owned recycled pool and binding counters already exist. Extract a reusable collection contract only after preserving stable identities, scroll anchors and bounded binding behavior; do not replace it with one native view per album. |
-| `src/tests/native/gui/`, `src/tests/python/test_native_linux_providers.py`, native GUI/interop tests | Existing fixtures cover controls, input, containers, sizing, work, capture and GPU surfaces through both frontends in applicable hosts. These are starting evidence, not a complete keyboard/IME/accessibility/device matrix. No live suite was rerun for this document. |
+| `tests/native/gui/`, `tests/unit/python/test_native_linux_providers.py`, native GUI/interop tests | Existing fixtures cover controls, input, containers, sizing, work, capture and GPU surfaces through both frontends in applicable hosts. These are starting evidence, not a complete keyboard/IME/accessibility/device matrix. No live suite was rerun for this document. |
 
 Some GUI README passages still describe native/GPU composition as future work
 despite current GPU/capture owners. UI0 reconciles documentation with source and
@@ -184,7 +184,7 @@ properties, which makes action/range/selection contracts part of UI8.
 
 ### Existing public API inventory
 
-The current `src/stdlib/GUI/I*.btrc` surface contains **19 interface files,
+The current `src/stdlib/UI/Native/I*.btrc` surface contains **19 interface files,
 24 interfaces and 135 directly declared methods**, including five callback/work
 interfaces. Inherited methods are counted once at their declaring interface.
 `GUI.btrc` adds **27 factory/service methods**. These are source counts at the
@@ -192,7 +192,7 @@ audit revision, not 162 independent behaviors or passing tests. Helper value
 types, other exported GUI modules, `App`, `UI` and product callers remain part
 of UI0's broader operation inventory.
 
-| Existing owner (under `src/stdlib/GUI/`) | Declared methods | Work needed beyond the current contract |
+| Existing owner (under `src/stdlib/UI/Native/`) | Declared methods | Work needed beyond the current contract |
 | --- | ---: | --- |
 | `IApplication` | 8 | Scene/lifecycle observation, suspend/restoration and an explicit worker-completion wakeup path. `post` and `postAfter` currently require the UI thread. |
 | `IWindow` | 18 | Close veto, resize/scale/activation events, scene association, restored placement and typed asynchronous modal results. |
@@ -238,7 +238,7 @@ nine contract increments to implement before expanding the widget set.
 | --- | --- | --- |
 | macOS | AppKit controls and GPU child surface implemented; portable contracts incomplete | Extend existing AppKit owners. Prove field-editor continuity, menu/responder routing, accessibility and multi-window behavior. |
 | Linux | SDL/WebGPU window and painted controls implemented | Evaluate GTK4 as the native-widget provider first. Prove toolkit controls, IME, accessibility and embedded WebGPU on both Wayland and X11 before migration. Keep the current path working until equivalent product evidence exists. |
-| Windows | No `Library.GUI` provider found | Follow W2's Win32/common-control route first, with checked COM where required. Prove Unicode editing, per-monitor DPI, UI Automation and GPU child composition. Record modern theme/control limitations; evaluate WinUI only if the required interaction cannot be delivered acceptably. |
+| Windows | No `Library.UI.Native` provider found | Follow W2's Win32/common-control route first, with checked COM where required. Prove Unicode editing, per-monitor DPI, UI Automation and GPU child composition. Record modern theme/control limitations; evaluate WinUI only if the required interaction cannot be delivered acceptably. |
 | iOS/iPadOS | No GUI provider or mobile app lifecycle implementation found | UIKit controls, view controllers/scenes and a native GPU host through existing checked Objective-C ownership. Prove touch, keyboard/IME, safe areas, adaptive navigation and VoiceOver. |
 | Android | No GUI provider or Activity/JNI implementation found | Standard Activity and native Views through A1's checked JNI boundary. Prove EditText/IME, list recycling, Back, TalkBack and GPU surface composition. This is a BTRC integration recommendation, not a claim that Views are Android's preferred framework for every new app. |
 
@@ -268,7 +268,7 @@ provider. **Partial** means code exists but the complete contract and live
 qualification remain open. **Custom** means the current implementation draws
 the control itself. **Missing** means no implementation of the requested
 portable native capability was found. None of these cells means qualified.
-The provider declarations in `src/stdlib/GUI/btrc.toml` select only macOS and
+The provider declarations in `src/stdlib/UI/Native/btrc.toml` select only macOS and
 Linux; the three new providers also require the platform-roadmap prerequisites.
 
 | Native capability | macOS | Linux | Windows | iOS/iPadOS | Android |
@@ -286,7 +286,7 @@ Linux; the three new providers also require the platform-roadmap prerequisites.
 
 The accessibility row concerns the common semantics bridge, not whether an
 individual AppKit control already exposes native accessibility. Likewise,
-existing GPU support outside `Library.GUI` does not supply a Windows or mobile
+existing GPU support outside `Library.UI.Native` does not supply a Windows or mobile
 GUI surface owner. The full source inventory below retains these distinctions; UI0 still needs
 the operation-level catalog and execution evidence.
 
@@ -300,7 +300,7 @@ native-widget parity remains open. **M** means no provider implementation of
 that portable family was found in the audited surface. These classifications
 are neither pass counts nor estimates of remaining effort.
 
-The scope includes `Library.GUI` and the adjacent `Library.Tray` service.
+The scope includes `Library.UI.Native` and the adjacent `Library.UI.Native.Tray` service.
 Internal custom `Library.UI` semantics and BTRSmith-specific widgets remain
 reuse candidates described below; they do not supply a missing native provider.
 For N10/N37/N40/N42/N43, macOS **P** credits the existing native editor/control
@@ -505,7 +505,7 @@ not a fabricated empty-success implementation.
 | N53 | Rich text and attributed content — M | Native spans/links/attachments, editing/selection, copy/paste, accessibility and bounded document resources. | UI11 |
 | N54 | Web content view — M | Native engine owner, navigation policy, script-message ownership, load/error/cancel and accessible focus traversal; no renderer replacement for ordinary controls. | UI11 |
 | N55 | Print and document preview — M | Native print/preview flow, pagination/export, cancellation and mobile share/print adaptation. | UI11 |
-| N56 | Notifications, badges and tray/status item — P | Preserve existing macOS/Linux `Library.Tray` providers; add typed app-command integration, notification permission/action routing, badges and lifecycle qualification. Tray has no compulsory mobile equivalent. | UI11 |
+| N56 | Notifications, badges and tray/status item — P | Preserve existing macOS/Linux `Library.UI.Native.Tray` providers; add typed app-command integration, notification permission/action routing, badges and lifecycle qualification. Tray has no compulsory mobile equivalent. | UI11 |
 | N57 | Media/system transport UI — M | Now-playing metadata/actions and lock-screen/system media integration sharing product commands. Promote earlier if P5 inventory requires it. | UI11 |
 | N58 | Advanced data editing — M | Reorderable sections, drag handles, inline cell editors, hierarchical tables and accessibility-preserving identity. | UI11 |
 | N59 | Specialized document surfaces — M/C | Reusable accessible diagram/chart/timeline host contracts with navigation/zoom; retain BTRSmith's existing custom musical renderers. | UI11 |
@@ -713,7 +713,7 @@ continuously replenished. Never drop a final input event to yield the executor.
 These are proposed regression cases, not tests that have passed. They make
 UI1–UI3 reviewable before expanding the widget surface. Keep the behavioral
 case shared; execute it through each provider and both compiler frontends.
-Start from `src/tests/native/gui/`, the AppKit runtime tests and Linux provider
+Start from `tests/native/gui/`, the AppKit runtime tests and Linux provider
 tests; extend their real native fixtures rather than introducing a mock UI
 runtime. Each case records input mechanism, observed events/state and teardown
 evidence, with physical IME and assistive-input evidence where automation

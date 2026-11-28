@@ -102,8 +102,8 @@ entry adaptation CL-P1-21 owns and the host-entry encoding CX-P2-41 owns.
 
 ## GUI programs
 
-A program that imports `Library.GUI` is an app on iOS, not an executable
-`simctl spawn` can run: UIKit owns its process (src/stdlib/GUI/README.md,
+A program that imports `Library.UI.Native` is an app on iOS, not an executable
+`simctl spawn` can run: UIKit owns its process (src/stdlib/UI/Native/README.md,
 the UIKit shim). `GUIAppBuilder.package` packs a linked program into a
 bundle with the Info.plist a scene-based app needs (a launch screen, both
 device families, more than one scene on a tablet) and an ad-hoc signature;

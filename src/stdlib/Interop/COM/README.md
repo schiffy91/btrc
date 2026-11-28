@@ -1,4 +1,4 @@
-# Library.COM
+# Library.Interop.COM
 
 The COM apartment and the runtime that compiler-generated COM bindings call
 (interop step 5, [native-interop-ownership.md](../../../docs/design/native-interop-ownership.md)
@@ -16,11 +16,11 @@ section 2.4).
   while it is allocated. `btrcCOMTextUnits`, `btrcCOMTextLength` and
   `btrcCOMEncodeText` copy the UTF-16 BSTR and CoTaskMemAlloc strings of
   `copied-outputs` into BTRC strings. A program with COM resources must
-  import `Library.COM.COMApartment`.
+  import `Library.Interop.COM.COMApartment`.
 
 On Windows, CoInitializeEx and CoUninitialize come from ole32, and the
 package's link records (`native.libraries`) link ole32, uuid (the SDK's IID
 objects) and oleaut32 (SysFreeString) into every program that loads it.
 Elsewhere there is no COM runtime, so the program supplies both functions, as
-the proxy COM fixtures do (`src/tests/python/test_native_com_interfaces.py`,
-`src/tests/python/test_native_com_sinks.py`).
+the proxy COM fixtures do (`tests/unit/python/test_native_com_interfaces.py`,
+`tests/unit/python/test_native_com_sinks.py`).

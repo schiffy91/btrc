@@ -1,6 +1,6 @@
 # JPEG
 
-`Library.Image.JPEG` reads and writes JPEG bytes using BTRC and the host math library. It needs no native image codec. `JPEG.decode(bytes, maxPixels)` returns an `Image` in stored orientation. The default limit is 64 million pixels. The decoder checks padded coefficient storage separately. `JPEG.encode(image, quality)` writes an opaque baseline RGB image as full-resolution YCbCr, discarding alpha. Quality ranges from 1 to 100 and defaults to 82.
+`Library.Media.Image.JPEG` reads and writes JPEG bytes using BTRC and the host math library. It needs no native image codec. `JPEG.decode(bytes, maxPixels)` returns an `Image` in stored orientation. The default limit is 64 million pixels. The decoder checks padded coefficient storage separately. `JPEG.encode(image, quality)` writes an opaque baseline RGB image as full-resolution YCbCr, discarding alpha. Quality ranges from 1 to 100 and defaults to 82.
 
 The reader supports 8-bit sequential and progressive DCT with Huffman or arithmetic entropy coding, restart intervals, grayscale, YCbCr, RGB, CMYK, and Adobe YCCK. It reconstructs DCT samples using a two-pass integer inverse transform and interpolates common two-fold chroma subsampling at the sample centers. Color component conversion does not perform ICC color management. Huffman lossless frames support 2–8 bits per sample, all seven predictors, point transforms and row-aligned restart intervals. Arithmetic DCT scans support default and explicit conditioning tables. Invalid data and unsupported formats throw.
 

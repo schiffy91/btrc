@@ -1,15 +1,15 @@
-# Library.UI
+# Library.UI.Canvas
 
-`Library.UI` is a declarative element tree with deterministic layout,
+`Library.UI.Canvas` is a declarative element tree with deterministic layout,
 backend-neutral semantics, `UIEvent` messages and a proof raster. It holds no
 platform handles and has no presentation host: no GPU painter, window or
 native session consumes `UIFrame`. Applications build `UIElement` trees, call
 `UIRenderer.layout(root, width, height)` for geometry, and own presentation
-themselves (native controls and GPU views live in `Library.GUI`).
+themselves (native controls and GPU views live in `Library.UI.Native`).
 
 ## Modules
 
-`import Library.UI;` is an import-only facade over an acyclic module graph;
+`import Library.UI.Canvas;` is an import-only facade over an acyclic module graph;
 each module can also be imported alone:
 
 | Module | Owns |
@@ -182,7 +182,7 @@ style, so `apply("color: red")` is an error rather than a bad read.
 Rows accept `align-items: start | center | end` for children shorter than
 the row; columns and grids ignore it. `UIColor.css()` prints
 `#rrggbbaa`, the form every colour property accepts, so themes compose into
-rules; `UIColor.fromRgba(...)`/`rgba()` bridge `Library.Image`, and
+rules; `UIColor.fromRgba(...)`/`rgba()` bridge `Library.Media.Image`, and
 `UITheme.dark()`/`light()` are a matched pair that applications can
 pick between at runtime.
 
@@ -235,7 +235,7 @@ buttons/inputs/selects remain single-line. Explicit line breaks are retained;
 spaces at a soft break are not painted. Long words and paths break to fit.
 The deterministic proof font breaks at scalar cells and ASCII whitespace
 instead of claiming linguistic shaping; system text is shaped by
-`Library.GUI` (`GUI.rasterizeText`), not by `UITypography`.
+`Library.UI.Native` (`GUI.rasterizeText`), not by `UITypography`.
 
 `UITypography.wrap` produces immutable `UITextLayout` lines with
 their exact metrics and vertical positions. Layout boxes expose that same

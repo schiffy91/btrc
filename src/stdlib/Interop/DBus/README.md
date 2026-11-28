@@ -6,9 +6,9 @@ to the bus daemon's socket and links no D-Bus library: on Linux what the
 system supplies is the kernel and the C library, and a system service is
 reached over its socket by code in this tree.
 
-It exists for the stdlib's own Linux providers. `Tray/Linux/LinuxTray.btrc`
+It exists for the stdlib's own Linux providers. `UI/Native/Tray/Linux/LinuxTray.btrc`
 serves a StatusNotifierItem and its menu on the session bus with it, and
-`Bluetooth/Linux/BluetoothAdapterProvider.btrc` drives BlueZ on the system
+`Hardware/Bluetooth/Linux/BluetoothAdapterProvider.btrc` drives BlueZ on the system
 bus. It is exported so those groups can import it, and it is a general
 client, but it carries only what they need: a client connection to a message
 bus, with no server side, no peer-to-peer listener and no object tree.
@@ -34,7 +34,7 @@ compile on the other targets.
 `DBusConnection.session()` first honors `DBUS_SESSION_BUS_ADDRESS`, then
 tries the user's socket at `$XDG_RUNTIME_DIR/bus`. A legacy X11 session can
 also advertise an address in `~/.dbus/session-bus/<machine-id>-<display>`,
-which `autolaunch:` reads directly when `DISPLAY` is set. `Library.DBus`
+which `autolaunch:` reads directly when `DISPLAY` is set. `Library.Interop.DBus`
 never spawns `dbus-launch`. `DBusConnection.system()` honors
 `DBUS_SYSTEM_BUS_ADDRESS` and defaults to `/var/run/dbus/system_bus_socket`.
 
@@ -139,8 +139,8 @@ reader validates the attached descriptor count and every referenced index.
 
 ## Tests
 
-`src/tests/python/test_dbus_runtime.py` builds the programs in
-`src/tests/native/dbus` through both compilers. `DBusConformance` runs
+`tests/unit/python/test_dbus_runtime.py` builds the programs in
+`tests/native/dbus` through both compilers. `DBusConformance` runs
 against a private `dbus-daemon`: addresses, the codec, Hello, RequestName,
 ListNames, GetNameOwner, AddMatch and NameOwnerChanged, error replies,
 timeouts, and every type between two connections of this client.

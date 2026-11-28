@@ -2,7 +2,7 @@
 // a map's vector, a recursive class whose fields reuse its own argument or a
 // fixed one, and a written type nested 8 levels deep (a type the program
 // writes out is not limited). Only a use that grows its own arguments is
-// refused (docs/language/translation-limits.md).
+// refused (docs/specs/translation-limits.md).
 
 class Tree<T> {
 	public T value;

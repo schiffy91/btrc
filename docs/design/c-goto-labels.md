@@ -2,7 +2,7 @@
 
 PLAN.md Stage 20 (`ccompat-r11-goto-labels`) adds `goto` and labels. D19 approves the row, and its consumer is the Stage 14 probe battery. Header inline functions never reach btrc, because the C compiler compiles their bodies.
 
-Both parsers accept `goto name;` and `name:`. Source-to-C execution is covered by `src/tests/python/test_goto_syntax.py`, the native runtime cases in `src/tests/btrc/test_jump_validation_records.py`, and `src/tests/c_compat/GotoForwardLabel.btrc`.
+Both parsers accept `goto name;` and `name:`. Source-to-C execution is covered by `tests/unit/python/test_goto_syntax.py`, the native runtime cases in `tests/unit/btrc/test_jump_validation_records.py`, and `tests/corpus/c_compat/GotoForwardLabel.btrc`.
 
 A drafter and two adversarial reviewers compared the options on 2026-10-02 (workflow `wf_926e5dfc-b6e`). One reviewer covered implementability in both compilers; the other covered ARC and setjmp. Every finding was re-checked against the code at `3812e44`, or with gcc 13.3 and clang 18.1 under the gate flags (`Makefile:321`). Each finding and its resolution is listed at the end of this section.
 
@@ -114,7 +114,7 @@ Each owner lives in one class per compiler and gets a contract test in both. Nei
 
 **Rendering.** The btrc `AstCanonicalRenderer` gains two branches: `name`, `name_line`, `name_col` for `GotoStmt`, and `name` for `LabelStmt`. The Python renderer and `AstJsonCodec` are generic. `AstStructure.children` gains nothing, because neither kind has a child.
 
-**Kind coverage.** `src/tests/btrc/test_jump_dispatch_coverage.py` parses both compiler implementations and audits each terminal-statement dispatcher separately. A dispatcher must handle goto or have a specific reason recorded in the test. GPU refusal paths, return-type collection, expression-only generic walks and break-specific queries are intentional exceptions.
+**Kind coverage.** `tests/unit/btrc/test_jump_dispatch_coverage.py` parses both compiler implementations and audits each terminal-statement dispatcher separately. A dispatcher must handle goto or have a specific reason recorded in the test. GPU refusal paths, return-type collection, expression-only generic walks and break-specific queries are intentional exceptions.
 
 The native IR name audit checks reads on explicitly typed `IRNode` parameters and locals. Branch and short-circuit kind guards distinguish label names from value references; constructor-only and declaration-only readers have recorded input contracts. Canonical rendering preserves the name as metadata. The reference optimizer regression proves that labels named like otherwise unused functions and globals do not retain those values.
 
@@ -438,7 +438,7 @@ The construct is one commit (D5): Python first, then the btrc port by the same i
     | leave lambda | `int main() { var f = () => { goto done; }; done: return 0; }` | R3 at 1:30 |
     | enter lambda | `int main() { int n = 0; if (n == 0) { goto inner; } var f = () => { inner: print("x"); }; f(); return n; }` | R4 at 1:39 |
     | sibling lambda | `int main() { var f = () => { goto inner; }; var g = () => { inner: print("x"); }; f(); g(); return 0; }` | R2 at 1:30 |
-    | parallel | `import Library.Vector;\nint main() { Vector<int> xs = [1, 2]; parallel for x in xs { if (x == 2) { goto done; } } done: return 0; }` | R8 at 2:76 |
+    | parallel | `import Library.Core.Collections.Vector;\nint main() { Vector<int> xs = [1, 2]; parallel for x in xs { if (x == 2) { goto done; } } done: return 0; }` | R8 at 2:76 |
     | past VLA | `int main() { int count = 2; if (count > 0) { goto inside; } int values[count]; values[0] = 1; inside: return 0; }` | R9 `values` at 1:65, reported at 1:46 |
     | VLA in finally | `int main() { int count = 2; if (count > 0) { goto done; } try { print("x"); } finally { int values[count]; values[0] = 1; } done: return 0; }` | R9 `values` at 1:93, reported at 1:46 |
     | read / capture / backward reach | `int main() { int n = 0; if (n == 0) { goto done; } int x = 5; n = x; done: return n + x; }`; `… done: var f = () => x; return f(); }`; `… int x = 5; again: n = n + x; done: if (n < 3) { goto again; } return n; }` | R11 `'x' (1:56)` at 1:39 |

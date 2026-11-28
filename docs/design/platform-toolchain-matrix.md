@@ -166,7 +166,7 @@ container's disk could not carry it beside the SDK; it stays an unavailable row.
 
 The acceptance Mac on 2026-09-30: Apple M1 Max, 8P+2E, 64 GiB, macOS 27.0.
 `python3 -m tools.qualification.toolchain` (owner:
-`tools/qualification/toolchain.py`) reads the table below, runs each command
+`.github/ci/toolchain.py`) reads the table below, runs each command
 read-only on the Mac, and prints every fact that no longer holds. Change a row
 here when a provisioning step changes the host. `present` means the command
 succeeds and prints the text; `absent` means the command is missing or fails,

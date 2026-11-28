@@ -621,7 +621,7 @@ lowering session; only immutable program facts are shared.
 
 Nearly every unit begins with the same feature macros and includes, and a
 cold build otherwise parses those headers once per unit: preprocessing was
-most of the native compile. The native plan builder (`tools/native_plan.py`,
+most of the native compile. The native plan builder (`src/runtime/link_plan/native_plan.py`,
 `_PreludeAccelerator`) precompiles each prologue that at least sixteen of the
 units it is about to compile share, and compiles a unit with the longest one
 that is a prefix of its own leading lines; fewer units, as in an edit build,
@@ -747,7 +747,7 @@ shapes without including the entire shared declaration inventory in every key.
   compilers (1,922 runs), each unit linked with the others, with
   whole-program output unchanged (285 frozen boundary records) and the
   self-hosted bootstrap at its byte-stable fixed point.
-- `src/tests/python/test_module_units.py`: groups/SCC ordering, record
+- `tests/unit/python/test_module_units.py`: groups/SCC ordering, record
   round-trip and corruption, stable names, and the fixture's clean build,
   full reuse, private body edit (only `Catalog` lowered, only its unit
   changes), byte-identical clean rebuild in a fresh cache, interface edit and
@@ -950,7 +950,7 @@ exactly the edited group's unit.
 
 The compiler owns grouping, ordering, barriers and deterministic merging. The
 stdlib owns synchronization, bounded work delivery and worker lifecycle:
-`Library.BackgroundJobs.BackgroundJobExecutor` is the bounded pool, and
+`Library.System.Concurrency.BackgroundJobExecutor` is the bounded pool, and
 `awaitCompletion()` is the blocking completion wait a dependency scheduler
 needs (predicate-rechecked condition wait; `EMPTY` with nothing outstanding;
 `CLOSED` after worker failure). Worker-owned lowering sessions and immutable
@@ -978,7 +978,7 @@ reference compiler, whose interpreter lock serializes threads.
 
 ## Fixture
 
-`src/tests/native/modules/` holds the M11a fixture: the `Shapes` library
+`tests/native/modules/` holds the M11a fixture: the `Shapes` library
 (generic `Box<T>`, inherited managed `Shape` with `Square`/`Rectangle`
 implementing the `Measured` interface, a native header `ShapeScale.h`, a
 throwing `checkedArea`, and a retaining `ShapeShelf`), consumers `Gallery`

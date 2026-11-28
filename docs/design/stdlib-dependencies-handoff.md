@@ -7,7 +7,7 @@ and dependency whenever another third-party requirement appears. Land verified
 changes incrementally on `main`.
 
 The audit is `docs/design/stdlib-dependencies.md`, generated from
-`tools/qualification/stdlib-dependencies.toml` by
+`tests/stdlib-dependencies.toml` by
 `python -m tools.qualification.dependencies report --write`. `make
 stdlib-dependencies` (also run by `make lint` and the Strict stdlib workflow)
 fails on any third-party requirement without a `[[pending]]` row, and on any
@@ -22,7 +22,7 @@ finish line.
 | `claude/exciting-cori-xcqe5y` | `main` plus the HTTP work below and this handoff. **Not yet on main**: see the failures below. |
 | `claude/exciting-cori-xcqe5y-crypto` | libsodium → first-party Ed25519, X25519, BLAKE2b, SHA-512, ChaCha20, Poly1305 and secretstream in BTRC. Primitives committed with vectors; the rest is a WIP commit. Interrupted. |
 | `claude/exciting-cori-xcqe5y-image` | libpng and libjpeg-turbo → a first-party PNG codec and the existing JPEG codec, as a portable decoder for Linux, Windows and Android. Three commits plus WIP. Interrupted while writing inventory rows. |
-| `claude/exciting-cori-xcqe5y-dbus` | libdbus → `Library.DBus`, a first-party D-Bus client; Tray and the BlueZ provider ported; tests against a real bus and a stand-in BlueZ. Seven commits plus WIP. Interrupted while writing a pytest module. |
+| `claude/exciting-cori-xcqe5y-dbus` | libdbus → `Library.Interop.DBus`, a first-party D-Bus client; Tray and the BlueZ provider ported; tests against a real bus and a stand-in BlueZ. Seven commits plus WIP. Interrupted while writing a pytest module. |
 | `claude/exciting-cori-xcqe5y-fonts` | FreeType → a first-party TrueType reader and rasterizer. Mostly WIP. Interrupted while retargeting the compiler tests that use the FreeType binding as a fixture. |
 
 The four workstream branches start from `0593397` or `15dec6b`. Each needs

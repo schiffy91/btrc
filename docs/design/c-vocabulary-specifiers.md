@@ -42,7 +42,7 @@ Each defect below was either reproduced or read from the code at `c7f785e`. Prob
 | # | Defect | Evidence | Fixed by |
 |---|--------|----------|----------|
 | D-1 | A btrc `volatile int* p` means C's `int* volatile p`. Both compilers analyze the qualifier as the object's (`StorageModel.volatile_qualifier_depths`, `analyzer/storage.py:330-353`, documents "btrc's explicit volatile qualifies the represented storage object"). Both emit it after the `*` (`CType.qualify_volatile_object`, `ir/nodes.py:76-81`). `test_ir_declarations.py:183-221` and `test_qualifier_provenance_contracts.py:35-43` pin this. No btrc, stdlib or example source writes `volatile T*`: grep finds it only in C text inside `generated/runtime/Catalog.btrc`. | probe `volatile.btrc` through both compilers | r15a |
-| D-2 | Integer `/` and `%` in C constant contexts lower through `__btrc_div`/`__btrc_mod`. These are `_Generic` calls to `static inline` helpers (`src/runtime/c/core.c:53-58`). Both compilers emit `static int table[((int)__btrc_div(((int)12), ((int)4)))];` and `case ((int)__btrc_div(...)):`. btrcc also emits an enum value this way; Python emits plain `/` there. gcc `-pedantic-errors` rejects all three forms, and a constant-bounded local silently becomes a VLA. | probe `constdiv.btrc` | shared owner B (constant lowering) |
+| D-2 | Integer `/` and `%` in C constant contexts lower through `__btrc_div`/`__btrc_mod`. These are `_Generic` calls to `static inline` helpers (`src/runtime/core/core.c:53-58`). Both compilers emit `static int table[((int)__btrc_div(((int)12), ((int)4)))];` and `case ((int)__btrc_div(...)):`. btrcc also emits an enum value this way; Python emits plain `/` there. gcc `-pedantic-errors` rejects all three forms, and a constant-bounded local silently becomes a VLA. | probe `constdiv.btrc` | shared owner B (constant lowering) |
 | D-3 | The constant evaluators are untyped `long long` (`analyzer/expressions.py:1477-1600`; `validation/Constants.btrc:151-240`). `1u - 2 < 0` is 1 in btrc and 0 in C. `'\xff'` is 255 in both compilers (`LiteralDecoder.decode_character`, `lexer/lexer.py:126`; `ConstantValidator.characterConstant`, `Constants.btrc:65`), but it is -1 on every target where `char` is signed. | source reading | shared owner B (typed evaluator) |
 | D-4 | Literal typing and cast ranges use the host's widths: `CIntegerWidths.native()` (`analyzer/types.py:117-126`), btrc `IntegerLiteral.typeName` (`syntax/Literals.btrc:98-145`), and `builtinCastRange`/`abiCastRange` (`Constants.btrc:296-408`). A Linux compile with `--target windows-x86_64` types `long` as 64 bits. | source reading | shared owner B (`TargetLayout`) |
 | D-5 | `1.f` lexes as `1` `.` `f`. Both analyzers accept member `f` on an `int` literal, and the text reaches C, which reads a float. `.5` and `1.` are refused, with different wording in each compiler. `5.toString()` is valid btrc today and must stay valid. | `--emit-tokens`; probe `lit.btrc` | stragglers |
@@ -72,7 +72,7 @@ Each defect below was either reproduced or read from the code at `c7f785e`. Prob
 
 As a result, Python accepts `() => { while (true) { return 1; } }` and btrcc refuses it.
 
-**D-13's owner.** The third predicate does not wait for r15b. It is deleted first, in its own both-compiler parity commit (`CL-C-02`, `src/tests/btrc/test_lambda_termination_parity.py`), which leaves btrc one lambda termination check, on `ControlFlowValidator`'s statement-analysis path, as Python has one (`_analyze_lambda`). `ExpressionValidator.validateLambda` drops its duplicate check, because `validation/Expressions.btrc` cannot import `ControlFlowValidator` without the self-hosted compiler's first import cycle. The goto design needs that commit before Stage 20 (`c-goto-labels.md`, review M3). r15b then replaces the two remaining predicates with the completion owner below, and unifies the missing-return and lambda wording (D-7).
+**D-13's owner.** The third predicate does not wait for r15b. It is deleted first, in its own both-compiler parity commit (`CL-C-02`, `tests/unit/btrc/test_lambda_termination_parity.py`), which leaves btrc one lambda termination check, on `ControlFlowValidator`'s statement-analysis path, as Python has one (`_analyze_lambda`). `ExpressionValidator.validateLambda` drops its duplicate check, because `validation/Expressions.btrc` cannot import `ControlFlowValidator` without the self-hosted compiler's first import cycle. The goto design needs that commit before Stage 20 (`c-goto-labels.md`, review M3). r15b then replaces the two remaining predicates with the completion owner below, and unifies the missing-return and lambda wording (D-7).
 
 The vocabulary commit records D-1, D-2, D-3, D-5, D-8, D-9 and D-12 as `known-divergence` probes. Each owner flips its probe in the commit that fixes it. D-13 is not a C construct, so the parity commit's test, extended by the completion owner, covers it instead of a probe.
 
@@ -1038,7 +1038,7 @@ Regenerate `syntax/ast/generated.py` and `generated/ast/Node.btrc`, and update `
 
 The shape invariants are the "Lowering invariants" above. This commit lands the checks that need no lane: the flags' types, the shape of `alignment`, where `IRStaticAssert` may appear, and the refusal of `IRGoto`/`IRLabel`.
 
-**4. `targets.toml`.** This is C4's file and generator (`tools/compiler_codegen/hosted_abi.py`, `TargetManifest`), which outputs `abi/generated.py` and `generated/hosted_abi/Tables.btrc`. Sizes and alignments are in bytes, and spec fields are spelled as the generated fields.
+**4. `targets.toml`.** This is C4's file and generator (`src/compiler/codegen/hosted_abi.py`, `TargetManifest`), which outputs `abi/generated.py` and `generated/hosted_abi/Tables.btrc`. Sizes and alignments are in bytes, and spec fields are spelled as the generated fields.
 
 ```toml
 [target_layout]                 # cells every target shares
@@ -1104,7 +1104,7 @@ C4 left `__SIZEOF_LONG_DOUBLE__` out for the same reason.
 
 C4 omitted `__SIZEOF_LONG__`, `__SIZEOF_WCHAR_T__`, `__LP64__` and `_LP64` because the analyzers took `long` from the host. Commit B removes that reason, but restoring the four macros stays with Stage 24, which owns the predefined-macro table.
 
-**5. `hosted_abi.toml`** (generator `tools/compiler_codegen/hosted_abi.py`):
+**5. `hosted_abi.toml`** (generator `src/compiler/codegen/hosted_abi.py`):
 - `va_list`, `char16_t` and `char32_t` join `[names] types`, `typedefs` and `owned`.
 - `va_arg` leaves `macros` and `owned` (`:3594`, `:8033`), because it is now a keyword.
 - An optional function key, `noreturn = true` (default false), is set on the existing rows for `abort`, `exit`, `_Exit` and `quick_exit`.
@@ -1112,7 +1112,7 @@ C4 omitted `__SIZEOF_LONG__`, `__SIZEOF_WCHAR_T__`, `__LP64__` and `_LP64` becau
 **6. `intrinsic_effects.toml`** moves to `schema_version = 2` and adds a sorted `[[functions]]` table.
 - **Rows.** `va_copy`, `va_end` and `va_start`, each with `realtime_effect = "safe"` and no `c_callee`. `IRModule.realtime_intrinsic_targets`, and so the IR dumps, are unchanged.
 - **No `va_arg` row.** `VaArgExpr` is safe by kind.
-- **Generator.** `tools/compiler_codegen/intrinsic_effects.py`:
+- **Generator.** `src/compiler/codegen/intrinsic_effects.py`:
   - accepts the new root key (`_ROOT_KEYS`) and the new version;
   - checks that every function row names a hosted macro and no hosted function row;
   - generates `GeneratedIntrinsicFunctionRow` into `runtime/generated.py` and `generated/runtime/Catalog.btrc`.
@@ -1455,7 +1455,7 @@ The manifest (`manifest.toml`) holds 311 records; C2 changes two and adds none. 
 **Unchanged:**
 - tokens: no boundary source contains a new token;
 - C artifacts, diagnostics and behavior;
-- the runtime source, metadata and order records. The runtime metadata channel reads `src/runtime/c/manifest.toml`, not `intrinsic_effects.toml`.
+- the runtime source, metadata and order records. The runtime metadata channel reads `src/runtime/core/manifest.toml`, not `intrinsic_effects.toml`.
 
 Neither shared-owner commit nor any lane changes a boundary record: the boundary sources contain no constant context, `sizeof`, qualifier, specifier or `exit` call.
 

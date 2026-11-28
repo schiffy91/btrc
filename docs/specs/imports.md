@@ -29,7 +29,7 @@ declares `Vector`. Where the literal must become a collection value, as a
 `var` initializer or a for-in iterable, the program must declare that class
 (`Vector` for a list literal, `Map` for a map literal). Otherwise both
 compilers reject the literal with `List literal needs the Vector class; add
-'import Library.Vector;'` (or the `Map` equivalent). A literal whose type is
+'import Library.Core.Collections.Vector;'` (or the `Map` equivalent). A literal whose type is
 inferred, wherever it stands (nested in another literal, in a lambda, a
 conditional or a receiver), takes its type from its first element or entry,
 and another one that does not fit is rejected (`Map value 1 has type 'string'
@@ -59,11 +59,25 @@ Directory and standard-library import forms create one directed edge to every
 resolved module. Each imported module must still declare its own dependencies.
 
 ```btrc
-import Library.Vector;
-import Library.{FileSystem, JSON};
+import Library.System.FileSystem;
+import Library.{Core.Text.Regex, System.Platform};
 import ./Model.btrc;
 import ./commands/*;
 ```
+
+## The Core prelude
+
+In strict mode every user source file imports the modules listed under
+`prelude` in `src/stdlib/Core/btrc.toml` without writing an import: `Vector`,
+`Map`, `Set`, `Array`, `List`, `Iterable`, `Bytes`, `StringBuilder`, `Strings`,
+`Math`, `JSON`, `DateTime` and `Timer`. The resolver adds one directed edge
+from each user file to each prelude module, so the visibility rules above
+apply to them unchanged.
+
+A prelude module is left out of a compilation when a user file declares a
+top-level name that the module, or a module it imports, also declares. A
+program that defines its own `Vector` therefore compiles, and loses the
+library one. Every other standard-library module needs an explicit import.
 
 ## `#include` creates one compilation unit
 

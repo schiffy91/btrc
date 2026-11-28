@@ -1,7 +1,7 @@
 # Compilation caches and artifact publication
 
 How `btrcpy`, `btrcc` and `btrc-native-plan` reuse earlier work and publish
-their outputs. The [README](../../README.md#quick-start) carries the summary;
+their outputs. The [compiler architecture guide](../compiler/architecture.md#units-and-caches) carries the summary;
 this page is the detailed contract. `btrcpy --help` and `btrcc --help` list
 the flags named here.
 

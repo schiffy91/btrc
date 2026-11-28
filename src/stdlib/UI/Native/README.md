@@ -1,6 +1,6 @@
 # BTRC GUI
 
-`import Library.GUI;` selects the native provider for the compilation target
+`import Library.UI.Native;` selects the native provider for the compilation target
 through the `[[package.providers]]` entries in `btrc.toml`: `MacOS.GUIProvider`
 (AppKit) for `macos`, and `Shim.GUIProvider` for `linux` (native Wayland),
 `windows` (Win32 and Common Controls 6, with WebView2 for the web view),
@@ -244,15 +244,15 @@ an incompatible implementation returns null. This is a provider integration
 boundary, not a product API. The factory's `GUIProvider` and `ApplicationSlot`
 modules are private, including named references through transitive imports.
 
-Export policy: consumers import `Library.GUI` and the portable `I*` contracts,
+Export policy: consumers import `Library.UI.Native` and the portable `I*` contracts,
 never a platform module. Two provider modules stay exported on purpose as the
-AppKit seam for `Library.Tray`: `MacOS.AppKitText` and `MacOS.MacOSRunLoop`.
+AppKit seam for `Library.UI.Native.Tray`: `MacOS.AppKitText` and `MacOS.MacOSRunLoop`.
 Every other `MacOS.*` module and every `Linux.*` module is private to the
 package; the Linux Tray talks to the StatusNotifierItem bus itself and needs no
 GUI seam. The providers' own conformance fixtures, which assert native state
 through their modules (AppKit readback on macOS; the provider's own event queue and a
 stalled `ShimNodeView` on Linux), compile against a test data root whose copy
-of this manifest re-exports them (`src/tests/gui_provider_root.py`); products
+of this manifest re-exports them (`tests/harness/gui_provider_root.py`); products
 cannot. Inside the provider,
 `MacOSButton(title, actions)` reports clicks through a
 `MacOSActionQueue(capacity = 256)` (1 to 65536) that wraps the portable
@@ -322,8 +322,8 @@ compositor's socket with no GTK4, X11, Pango, Cairo, or link-time
   supplies the WebKitGTK control outside `src/stdlib` through the toolkit-neutral
   external-control ABI in `EmbeddedWebHost/BtrcEmbeddedWebHost.h`. Call
   `EmbeddedWeb.install()` before the first `WebView.create()` or use
-  `EmbeddedWeb.create()`. Plain `Library.GUI` programs that do not import
-  `packages/embedded-web` never link WebKitGTK or GTK4.
+  `EmbeddedWeb.create()`. Plain `Library.UI.Native` programs that do not import
+  `src/stdlib/UI/Native/WebView` never link WebKitGTK or GTK4.
 - X11 is not supported by the default Linux provider (no GTK4/X11 backend;
   Xwayland is not required for Wayland sessions). X11-only environments require
   a Wayland compositor such as `labwc`.
@@ -332,12 +332,12 @@ compositor's socket with no GTK4, X11, Pango, Cairo, or link-time
 - To build a standalone Linux GUI example directly:
 
 ```sh
-python -m tools.ui.build_wayland_preview src/tests/fixtures/gui/Wayland.btrc -o /tmp/btrc-wayland
+python -m tools.ui.build_wayland_preview tests/fixtures/gui/Wayland.btrc -o /tmp/btrc-wayland
 /tmp/btrc-wayland
 ```
 
 Pass `--compiler /path/to/btrcc` to use the self-hosted compiler. Both
-`src/tests/fixtures/gui/Wayland.btrc` and `src/tests/fixtures/gui/Native.btrc` run inside a Wayland
+`tests/fixtures/gui/Wayland.btrc` and `tests/fixtures/gui/Native.btrc` run inside a Wayland
 session.
 
 On Windows the same provider runs over `Windows/Win32*.c`:
@@ -397,7 +397,7 @@ the system's own views through JNI (`Android/Java`, package `dev.btrc.shim`):
   path, so the directory picker reports that it is unavailable.
 - An app has no pkg-config search path, so its build gives the compiler and
   the linker wgpu-native's directories and packs `libwgpu_native.so` and the
-  shim's Java into the app (`tools/target_hosts/android/gui.py` does this
+  shim's Java into the app (`tests/targets/android/gui.py` does this
   for tests, with the SDK's own tools).
 
 On iOS and iPadOS the same provider runs over `IOS/UIKit*.m`:
@@ -443,11 +443,11 @@ On iOS and iPadOS the same provider runs over `IOS/UIKit*.m`:
   move to another scene if one is connected.
 - An app has no pkg-config search path, so its build gives the compiler and
   the linker wgpu-native's directories and links its static library
-  (`tools/target_hosts/ios/gui.py` does this for tests, with Xcode's own
+  (`tests/targets/ios/gui.py` does this for tests, with Xcode's own
   tools, and packs the bundle a scene-based app needs). `BTRC_SHIM_OUTPUT`
   names a directory that receives what the program prints and its result.
 
-The shared conformance suite (`src/tests/native/gui/conformance`) is the
+The shared conformance suite (`tests/native/gui/conformance`) is the
 regression: each case runs through both compilers on X11 and on Wayland with
 real input (XTEST; a wlroots compositor's virtual pointer and keyboard) in a
 private session from `.github/ci/headless-session.sh`. `LinuxGUIShutdown.btrc`
@@ -461,14 +461,13 @@ lavapipe Vulkan driver, so they run there as they do locally.
 
 The rest of this file covers the offscreen raster surface. `Surface` owns its
 pixel buffer, resizing, fills, bitmap text, blending and readback in BTRC.
-Optional FreeType loading uses checked SDK owners and copied glyph snapshots.
-Native windows and product controls use `Library.GUI`; painted widget
-trees use `Library.UI`. The legacy immediate-mode widgets (`RasterGUI`,
+Native windows and product controls use `Library.UI.Native`; painted widget
+trees use `Library.UI.Canvas`. The legacy immediate-mode widgets (`RasterGUI`,
 `GUIApp`, `Theme`, `GUIInput`, `Color`) and the declarative `View` tree were
-removed: they duplicated `Library.UI` and `Library.Image` inside the
+removed: they duplicated `Library.UI.Canvas` and `Library.Media.Image` inside the
 OS-native group.
 
-Raster is opt-in: import it with `import Library.GUI.Raster;`; no native
+Raster is opt-in: import it with `import Library.UI.Fonts.Raster;`; no native
 raster archive or header is needed. `Surface.opened()` reports invalid
 dimensions or backing-allocation failure. Failed resize preserves the old
 image; successful resize preserves overlapping pixels and clears newly exposed
@@ -479,7 +478,7 @@ destruction; there is no opaque `Surface.handle` or native surface destructor.
 
 | File | Role |
 |------|------|
-| `GUI.btrc` | The `GUI` facade: application slot, view factories, scheduling, directory picker, text rasterization and capture. |
+| `Native.btrc` | The `GUI` facade: application slot, view factories, scheduling, directory picker, text rasterization and capture. |
 | `ApplicationSlot.btrc` | Package-private single application owner the facade publishes and clears. |
 | `IApplication.btrc` | `IApplication` lifecycle and view-factory contract, `IApplicationWork`. |
 | `IWindow.btrc`, `IView.btrc` | Window and view contracts, pointer/scroll/key handler interfaces. |
@@ -491,12 +490,12 @@ destruction; there is no opaque `Surface.handle` or native surface destructor.
 | `IDirectoryPicker.btrc` | Directory-picker request/outcome values and contract. |
 | `IFilePicker.btrc` | File- and folder-picker modes, filters, request/outcome values and contract. |
 | `GUICaptureLayer.btrc` | `GUICaptureLayer`: completed GPU readback pixels for `GUI.capture`. |
-| `TextRun.btrc` | `TextRun` and `TextRasterization`: one shaped line rasterized by the provider's system text. |
+| `../Fonts/TextRun.btrc` | `TextRun` and `TextRasterization`: one shaped line rasterized by the provider's system text. |
 | `ActionMailbox.btrc` | Bounded, ordered click storage both providers deliver button actions from. |
-| `GUIInt.btrc` | Saturating integer geometry for raster measurement. |
-| `Raster.btrc` | BTRC-owned `Surface` storage, resize, clear/fill/blend, bitmap and scalable text, readback/PPM. Colors are `Library.Image` `RGBA` values. |
-| `Font.btrc` / `IFontFace.btrc` | Managed per-surface selection, the `IFontFace` contract and owned glyph/metric snapshots; scalable rasterization lives in `Raster.btrc`. |
-| `FreeType.btrc` | First-party `FreeType.load` factory dispatching by magic bytes to `OpenType/` and `Bitmap/` readers without `libfreetype`. |
+| `../Fonts/GUIInt.btrc` | Saturating integer geometry for raster measurement. |
+| `../Fonts/Raster.btrc` | BTRC-owned `Surface` storage, resize, clear/fill/blend, bitmap and scalable text, readback/PPM. Colors are `Library.Media.Image` `RGBA` values. |
+| `../Fonts/Font.btrc` / `../Fonts/IFontFace.btrc` | Managed per-surface selection, the `IFontFace` contract and owned glyph/metric snapshots; scalable rasterization lives in `Raster.btrc`. |
+| `../Fonts/Fonts.btrc` | First-party `Fonts.load` factory dispatching by magic bytes to `OpenType/` and `Bitmap/` readers without `libfreetype`. |
 | `MacOS/` | AppKit provider: `GUIProvider`, `MacOS*` views and application, run-loop signal, composed capture, SDK headers. |
 | `Shim/` | The provider for platforms whose toolkit is reached through a C contract: `GUIProvider`, `WebViewProvider`, `Shim*` views and application, and the contract's headers. |
 | `Linux/` | Native Wayland provider (`Wayland/`: wire protocol, windows, controls, software scene, AT-SPI accessibility, shared-frame DMA-BUF receiver, lazy GPU subsurface bridge), portal directory picker, and desktop font configuration. |
@@ -509,8 +508,8 @@ destruction; there is no opaque `Surface.handle` or native surface destructor.
 Render to an offscreen buffer, inspect pixels or save a PPM:
 
 ```btrc
-import Library.Image;
-import Library.GUI.Raster;
+import Library.Media.Image;
+import Library.UI.Fonts.Raster;
 
 var surface = Surface(320, 200);
 surface.clear(RGBA(250, 248, 245));
@@ -534,8 +533,8 @@ Two backends:
   on each surface; its measurement follows that selection:
 
   ```btrc
-  import Library.GUI.Raster;
-  import Library.GUI.Font;
+  import Library.UI.Fonts.Raster;
+  import Library.UI.Fonts.Font;
 
   // face is an IFontFace supplied by the font provider.
   var font = new Font(face);
@@ -556,12 +555,12 @@ Two backends:
 File loading is first-party and carries no native SDK or `libfreetype` dependency:
 
 ```btrc
-import Library.GUI.FreeType;
+import Library.UI.Fonts;
 
-surface.setFont(FreeType.load("/path/to/font.ttf", 18));
+surface.setFont(Fonts.load("/path/to/font.ttf", 18));
 ```
 
-`FreeType.load(path, pixelSize)` detects the font format from file header magic
+`Fonts.load(path, pixelSize)` detects the font format from file header magic
 bytes rather than filename extensions and reads the file into memory at open,
 so loaded faces continue to work if the source file is later unlinked.
 
@@ -579,7 +578,7 @@ alignment zones with small-size blue boost, horizontal stem fitting,
 SFNT `CBLC`/`CBDT` color PNG strikes and `EBLC`/`EBDT` (`bloc`/`bdat`)
 monochrome/grayscale strikes at their stored pixel sizes.
 
-`FreeType.load(path, pixelSize)` throws on a missing path, an unloadable or
+`Fonts.load(path, pixelSize)` throws on a missing path, an unloadable or
 corrupt file, or a nonpositive pixel size instead of silently falling back to
 the bundled 8×8 bitmap font. Face metrics are computed at load. Stateful outline
 and bitmap-strike faces admit one `glyph()` call at a time (overlapping calls
@@ -594,7 +593,7 @@ vertical stems are not grid-fitted. `FontSnapshotConformance.btrc`,
 `GUIFontConformance.btrc`, `HintedFontConformance.btrc`,
 `CFFMeasurementConformance.btrc`, `MonochromeFontConformance.btrc`,
 `LegacyBDFFontConformance.btrc`, and `ColorBitmapFontConformance.btrc` in
-`src/tests/native/gui/` cover the snapshot domain and first-party loader.
+`tests/native/gui/` cover the snapshot domain and first-party loader.
 
 ## Dynamic resizing
 

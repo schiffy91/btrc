@@ -59,7 +59,7 @@ return `ICallbackRegistration`. All reads, setters, subscriptions and delivery
 are confined to the control's application UI executor. This draft does not make
 controls worker-safe; workers use CX-UIA-19's publisher.
 
-Use [Library.Callback](../../../src/stdlib/Callback.btrc), not a second token
+Use [Library.Interop.Callback](../../../src/stdlib/Callback.btrc), not a second token
 or lifetime scheme. An independent application/component scope owns the
 registration before native publication. Match the existing button policy:
 one receiver per control/event channel; reject a replacement until the old

@@ -81,7 +81,7 @@ They were checked against the [UI1 checkpoint](ui1-feasibility.md) and the real 
 
 ### Value types
 
-**`GUI/ControlEvents.btrc`** (new module). It imports `Library.UI.Element` and `Library.Vector`; `Library.UI` never imports `Library.GUI`.
+**`GUI/ControlEvents.btrc`** (new module). It imports `Library.UI.Canvas.Element` and `Library.Core.Collections.Vector`; `Library.UI` never imports `Library.UI.Native`.
 
 | Type | Fields or enumerators | Origin |
 | --- | --- | --- |
@@ -133,7 +133,7 @@ They were checked against the [UI1 checkpoint](ui1-feasibility.md) and the real 
 | `enum WindowExposureReason` | `WINDOW_EXPOSURE_REASON_NONE`, `WINDOW_EXPOSURE_REASON_HIDDEN`, `WINDOW_EXPOSURE_REASON_MINIMIZED`, `WINDOW_EXPOSURE_REASON_OCCLUDED` | R, from LC:190–191 ("keep reasons for `notExposed`") |
 | `class ViewInteractionState` | `bool localVisible; bool localEnabled; bool inheritedEligible; bool effectiveEligible; bool layoutParticipating; WindowExposure exposure; bool faulted; long long stateRevision;` | LC:153–162; reconciler adds `faulted` |
 
-**`IContainer.btrc` values.** IContainer.btrc gains `import Library.Vector;`.
+**`IContainer.btrc` values.** IContainer.btrc gains `import Library.Core.Collections.Vector;`.
 
 | Type | Fields or enumerators | Origin |
 | --- | --- | --- |
@@ -234,7 +234,7 @@ interface IApplicationHostAttachment extends ICallbackRegistration {
 
 **Who implements and calls what**
 
-- **`IApplicationHost`** is implemented by a platform shell's host entry, in its provider directory, or by a test host under `src/tests/native/gui/ui2/`. Application code never implements it.
+- **`IApplicationHost`** is implemented by a platform shell's host entry, in its provider directory, or by a test host under `tests/native/gui/ui2/`. Application code never implements it.
   - `requestTurn()` returns true while the attachment is open and false once detach has completed.
   - `scheduleTurn` is called by the provider on the UI executor thread, with the earliest deadline at which it needs a turn, in its declared monotonic clock. Each call replaces the previous deadline, and 0 means no timed turn is pending. A pull host uses it as its wait timeout; a push host arms one native timer.
 - **`IApplicationHostAttachment`** is implemented by the provider.
@@ -322,7 +322,7 @@ Each new entry calls `GUIProvider.requireUIThread()` and forwards to `GUIApplica
 
 ### Non-catalog change: `BackgroundJobExecutor.subscribeCompletionReady`
 
-This is not a UI catalog id; the drift gate rejects it (parity 3). It is specified as a BackgroundJobs contract in `src/stdlib/BackgroundJobs/README.md`, with its own regression test in `src/tests/python/test_background_jobs_runtime.py`, and E04's case rows cite that test as a regression. CX-UIA-21 fixes its signature in that README.
+This is not a UI catalog id; the drift gate rejects it (parity 3). It is specified as a BackgroundJobs contract in `src/stdlib/System/Concurrency/README.md`, with its own regression test in `tests/unit/python/test_background_jobs_runtime.py`, and E04's case rows cite that test as a regression. CX-UIA-21 fixes its signature in that README.
 
 The obligations come from EX:58 and EX:153–160:
 - It runs on the owner thread.
@@ -752,7 +752,7 @@ These settle desktop B2 and N1–N15.
 - **Quit trial.** E46's quit-cancel trial is driven by `[NSApp terminate:]` on macOS and an injected `SDL_EVENT_QUIT` on Linux.
 - **macOS E40 and E24** add trials with an open popup, a slider drag, live resize and a sheet (never `runModal`).
 - **Fault injection** (N4). RolledBack, FailedConsistent and quarantine are proven by probe-owned seams:
-  - on macOS, swizzled AppKit mutation selectors under `src/tests/native/gui/ui2/probes/macos` raise `NSException`, which the adapter translates;
+  - on macOS, swizzled AppKit mutation selectors under `tests/native/gui/ui2/probes/macos` raise `NSException`, which the adapter translates;
   - on Linux, the GPU and SDL allocations of a reattach are interposed.
 
   Infallible software steps are not fault boundaries. No fault seam is compiled into the shipped stdlib.
@@ -841,13 +841,13 @@ No compiler change blocks UI2. The parity reviewer's reproductions are in `revie
 1. **CX-UIA-21 writes the production interface from this record, exactly as it is written here:**
    - the `I*.btrc` changes, the `GUI.btrc` facade mirrors and `GUI/ControlEvents.btrc`;
    - the BackgroundJobs completion hook, with its README contract and regression test;
-   - portable fixtures under `src/tests/native/gui/ui2/` for E01–E04, E29, E31, E35, E39, E40 and E46, plus the two-axis scroll fixture and the host-attached journey;
+   - portable fixtures under `tests/native/gui/ui2/` for E01–E04, E29, E31, E35, E39, E40 and E46, plus the two-axis scroll fixture and the host-attached journey;
    - the operation shard rows, `amendments/cx-uia-21.toml`, and the E-case link hunk as a fragment.
 2. **CX-UIA-21's owned paths gain:**
-   - `src/stdlib/GUI/{IButton,IImageView}.btrc` (comments only);
-   - `src/tests/native/gui/NativeGUI.btrc` (`ForeignView`);
+   - `src/stdlib/UI/Native/{IButton,IImageView}.btrc` (comments only);
+   - `tests/native/gui/NativeGUI.btrc` (`ForeignView`);
    - `docs/design/native-ui-catalog/amendments/cx-uia-21.toml` and the named operation shard files;
-   - `src/stdlib/BackgroundJobs/README.md` and `src/tests/python/test_background_jobs_runtime.py`;
+   - `src/stdlib/System/Concurrency/README.md` and `tests/unit/python/test_background_jobs_runtime.py`;
    - the `surface/GUIModules.toml` hunk, if that file exists.
 3. **CX-UIA-22 and CX-UIA-23 stack on CX-UIA-21.**
    - **CX-UIA-22 gains** every macOS `IView` implementer it does not yet own: `MacOS{Button,GPUView,Grid,Label,LevelIndicator,Panel,ProgressIndicator,Stack}.btrc`, plus `MacOSViewInput.btrc` for provider-owned slider tracking.

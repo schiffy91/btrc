@@ -1,121 +1,158 @@
 # BTRC standard library layout
 
-`src/stdlib` is the compiler-owned `btrc_stdlib_runtime` package. Its shape is
-the API surface, so the layout follows a few fixed rules.
+`src/stdlib` is the compiler-owned standard library. It is written in btrc,
+and its directory layout is its import API: `import Library.Net.HTTP.HTTPClient;`
+names `Net/HTTP/HTTPClient.btrc`.
 
-- **The root is the closed prelude.** Each root file is one self-contained
-  primitive imported as `Library.<Name>` (`Vector`, `Map`, `Strings`, `Bytes`,
-  `Math`, `JSON`, `Process`, `Callback`, `Random`, ...), and a root module
-  imports only other root modules. The root set is also the legacy relaxed
-  composition unit (`import Library.*`) and the prebuilt core archive, so
-  nothing with a native binding, a nested source graph, or a dependency on a
-  group folder lives here; `Graph` and `Testing` are folders for that reason
-  even though each holds one module today.
-  The root manifest selects the private `Process` and `IO` host providers.
-  Strict imports, relaxed composition and the core archive load those providers
-  for the target row; root source files keep their imports within the prelude.
-- **A functional group with more than one module is a folder** named after the
-  group, with a facade module of the same name inside it: `HTTP/HTTP.btrc`,
-  `Terminal/Terminal.btrc`, `Daemon/Daemon.btrc`, `FileSystem/FileSystem.btrc`,
-  `Digest/Digest.btrc`, `Image/Image.btrc`, `UI/UI.btrc`.
-  `import Library.HTTP;` still selects the facade; the group's other modules
-  are addressed by their folder path (`Library.HTTP.HTTPClient`,
-  `Library.FileSystem.FileTree`, `Library.Digest.SHA256`). Files are named
-  after their primary class, so a module path reads folder then class. A
-  facade only imports: `Image/Image.btrc` imports `Image/Pixels.btrc` (the
-  `Image` pixel class and fixture codecs), `EncodedImage` and
-  `DDSEncodedImageDecoder`, and `UI/UI.btrc` imports the six UI modules.
-  Three groups are documented exceptions. `GPU` has no facade: every module
-  binds the native WebGPU SDK, so a consumer imports only the owners it uses
-  (`Library.GPU.GPUDevice`, `Library.GPU.GPUSurfaceRenderer`, ...) rather than
-  linking all of them through one import. `Realtime` has no facade either:
-  each of its modules is a separate realtime contract a consumer takes on only
-  when it needs it (see `Realtime/README.md`). `App` is a folder holding one
-  module, like `Graph`: its input-event and application-error values
-  belong beside the GUI groups, not in the closed prelude and its
-  prebuilt core archive. `Java` is a one-module folder too: its
-  `JavaVirtualMachine` binds `jni.h` and owns the C runtime
-  (`JavaRuntime.c`) that compiler-generated Java bindings call. So is `COM`:
-  its `COMApartment` owns the apartment and the C runtime (`COMRuntime.c`)
-  that compiler-generated COM bindings call.
-- **Platform code lives in a platform subfolder of its group** (`Audio/MacOS`,
-  `Audio/Linux`, `GUI/MacOS`, `GUI/Linux`, `GUI/Windows`, `GUI/IOS`,
-  `LocalApplicationChannel/Linux`, `DBus/Linux`, `Tray/MacOS`, `Tray/Linux`,
-  `BackgroundJobs/Linux`, `Terminal/Windows`; `BackgroundJobs/Unix` and
-  `Terminal/Unix` for code the Unix rows share, and `BackgroundJobs/Apple`,
-  `Digest/Apple`, `Image/Apple`, `USB/Apple` and `LocalApplicationChannel/Apple` for code macOS, iOS and
-  iPadOS share)
-  and implements the
-  group's portable contract: `GUI/MacOS/MacOSDirectoryPicker` and
-  `GUI/Linux/LinuxDirectoryPicker` implement `GUI/IDirectoryPicker`,
-  `Image/Apple/AppleEncodedImageDecoder` implements `Image/IEncodedImageDecoder`
-  (declared in `Image/EncodedImage.btrc`; Linux, Windows and Android take
-  `Image/PortableEncodedImageDecoder`, BTRC's own PNG and JPEG codecs, through
-  `Image/Portable`, and `Image/Linux/LinuxEncodedImageDecoder` is that decoder's
-  earlier name), and `Audio/MacOS/MacOSAudioDevice`
-  and `Audio/Linux/LinuxAudioDevice` each supply an `IAudioDevicePlatform` to the
-  shared provider in `Audio/AudioDevice.btrc`. A `[[package.providers]]`
-  entry in the group's `btrc.toml` maps one portable module to its
-  implementation per target OS (`GUI` to `MacOS.GUIProvider` or
-  `Linux.GUIProvider`, `Audio` to `MacOS.AudioProvider` or
-  `Linux.AudioProvider`); consumers import the portable module and never name
-  a platform module. Selection follows the compilation target, so a program
-  transpiled on one host for another must pass `--target` or compose its host
-  capabilities explicitly; the self-hosted compiler's Windows entry therefore
-  passes no worker-pool factory (see `BackgroundJobs/README.md`).
-- **`btrc.symbols` is generated, not edited.** It maps every canonical root
-  symbol to its owning module so strict import visibility does not have to
-  parse the root stdlib on every compile. `make compiler-codegen-generate`
-  rewrites it after a root module changes; a stale index is ignored, and
-  `generated-check` fails until it is regenerated.
-- **Each group is its own package.** A group folder carries its own
-  `btrc.toml` (`btrc_stdlib_<group>`) with the group's exports, providers,
-  `[[native.bindings]]`, frameworks and pkg-config entries, and its import
-  headers (`GUI/MacOS/AppKit.h`, `Image/Apple/ImageIO.h`,
-  `GPU/WebGPUImports.h`, `BackgroundJobs/NativeThreads.h`) sit beside the code
-  they describe. Module names inside a group manifest are group-relative
-  (`MacOS.MacOSWindow`). The root `btrc.toml` names `btrc_stdlib_runtime`,
-  exports the prelude and depends on every group by path; both compilers
-  resolve that graph, and ordinary export visibility applies between groups.
-  Its own `[[package.providers]]` select `Process`'s private host seam:
-  `Windows/ProcessHostProvider` (the CreateProcessW provider over the
-  runtime's `windows_os.c`) on windows rows and the declaration-free
-  `Unix/ProcessHostProvider` shell on every other row, where `Process.btrc`
-  keeps its POSIX bodies.
-  A group that imports another group (`Daemon` imports `FileSystem`, `Tray`
-  imports `GUI`) does not list it under `[dependencies]`: every group is
-  already a dependency of the root package, so `import Library.<Group>...`
-  resolves through the stdlib tree and the root `btrc.lock` covers the whole
-  graph. A group folder therefore never carries its own `btrc.lock`.
-- **The Windows POSIX header overlays are not stdlib modules.** They live in
-  `src/runtime/windows/` (see its `README.md`) and are added only to Windows
-  builds through the Makefile's `WIN_COMPAT` flags.
-- **Interfaces are `I`-prefixed** (`IView`, `IWindow`, `IDirectoryPicker`,
-  `IEncodedImageDecoder`, `IAudioDeviceProvider`, `IRealtimeClipTransport`);
-  providers are `<Platform><Capability>`; facades keep the group name. Value
-  types carry no platform prefix. The one exemption is the root `Iterable<T>`:
-  it is the language's for-in protocol, named for the loop it enables, not a
-  stdlib capability.
-- **Enum members are prefixed constants** (`AUDIO_DEVICE_BUSY`,
-  `STACK_ALIGN_START`, `CALLBACK_CANCELLATION_PENDING`): upper snake case
-  carrying their enum's stem, named unqualified. A bare `Pending` or `Start`
-  would claim a root symbol every importer sees.
+## Domains
 
-Current groups: `App`, `Audio` (`Linux/`, `MacOS/`), `BackgroundJobs`
-(`Linux/`, `MacOS/`, `Unix/`), `Bluetooth` (`Linux/`, `MacOS/`, `Unix/`), `Compression`, `Crypto` (`Apple/`, `Primitives/`, `Unix/`, `Windows/`), `DBus` (`Linux/`), `Daemon`, `Digest` (`MacOS/`), `FileSystem`,
-`GPU`, `Graph`, `GUI` (`FreeType/`, `Linux/`, `MacOS/`, `Windows/`), `HID`, `HTTP`, `Image`
-(`Apple/`, `Linux/`, `Portable/`), `LocalApplicationChannel` (`Linux/`, `MacOS/`), `Network`
-(`Unix/`), `Realtime`, `Steam`, `TLS`, `Terminal` (`Unix/`, `Windows/`), `Testing`, `Tray` (`Linux/`, `MacOS/`), `UI`,
-`USB` (`Apple/`, `Linux/`, `Unix/`).
-Each group with behavior worth explaining has its own `README.md`.
+The library has ten top-level domains. `ML` becomes the eleventh when it lands.
+
+| Domain | Packages | Covers |
+| --- | --- | --- |
+| `Core` | one package | Collections, text, bytes, compression, math, JSON and TOML, time |
+| `System` | `CLI`, `Concurrency`, `Daemon`, `FUSE`, `FileSystem`, `Graph`, `Platform`, `Process`, `Terminal` | The host: files, processes, terminals, worker pools, daemons, userspace filesystems |
+| `Net` | `HTTP`, `IPC`, `Sockets`, `TLS` | TCP sockets, first-party TLS 1.2 and 1.3, HTTP client and server, local application channels |
+| `Crypto` | `Channel`, `Hash`, `Keys`, `Primitives` | SHA-256 and checksums, Ed25519 signing keys, an encrypted channel, the primitives under them |
+| `GPU` | one package | Device, programs, buffers, textures, surface rendering, readback |
+| `UI` | `Canvas`, `Fonts`, `Native`, `Native/Tray`, `Native/WebView` | Native windows and controls, a declarative element tree, font loading and rasterization, tray, embedded web view |
+| `Media` | `Audio`, `Image`, `Realtime`, `Transport` | Audio devices and realtime callbacks, PNG and JPEG codecs, DDS decoding, realtime buffers and queues, clip transport |
+| `Hardware` | `Bluetooth`, `HID`, `USB` | USB descriptors, hosts and gadgets, the HID contract, Bluetooth addresses, pairing and L2CAP |
+| `Testing` | one package | `Expect` assertions, `TestDir`, `TestCase` and `TestSuite` |
+| `Interop` | `COM`, `Callback`, `DBus`, `Java` | Owned C callbacks, a first-party D-Bus client, the COM apartment and the Java VM that generated bindings call |
+
+No `.btrc` file sits at the root of `src/stdlib`. The root holds only
+`btrc.toml`, `btrc.lock`, `btrc.symbols` and this file.
+
+## The Core prelude
+
+`Core/btrc.toml` lists a `prelude`. In strict mode both compilers import these
+modules into every user source file, so a program uses them without an import:
+
+| Module | Declares |
+| --- | --- |
+| `Collections.Vector`, `Collections.Map`, `Collections.Set`, `Collections.Array`, `Collections.List` | The collection classes |
+| `Collections.Iterable` | `Iterable<T>`, the for-in protocol |
+| `Bytes.Bytes` | `Bytes` |
+| `Text.StringBuilder`, `Text.Strings` | `StringBuilder`, `Strings`, `UTF8` |
+| `Math.Math` | `Math` |
+| `Data.JSON` | `JSONValue`, `JSONParser` |
+| `Time.DateTime`, `Time.Timer` | `DateTime`, `Timer`, `MonotonicClock` |
+
+A prelude module is skipped when a user file declares a top-level name that the
+module also declares, so a program may define its own `Vector`. Everything
+else is imported explicitly, including the rest of `Core`
+(`import Library.Core.Text.Regex;`, `import Library.Core.Math.Random;`).
+`--relaxed-imports` composes the same prelude modules without per-file
+visibility. The rule is specified in
+[`docs/specs/imports.md`](../../docs/specs/imports.md).
+
+## Packages and dependencies
+
+Each package is a folder with its own `btrc.toml`, named
+`btrc_stdlib_<domain>_<package>` (`btrc_stdlib_net_http`), or
+`btrc_stdlib_<domain>` when the domain is one package (`btrc_stdlib_core`,
+`btrc_stdlib_gpu`, `btrc_stdlib_testing`). The manifest declares the modules
+the package exports, its target providers, and its native bindings, sources,
+frameworks and libraries. Module names inside a manifest are relative to the
+package (`MacOS.MacOSWindow`).
+
+Every package lists the packages it imports under `[dependencies]`, by
+relative path:
+
+```toml
+# src/stdlib/Net/TLS/btrc.toml
+[dependencies]
+Core = { path = "../../Core" }
+System_Platform = { path = "../../System/Platform" }
+Crypto_Hash = { path = "../../Crypto/Hash" }
+Crypto_Primitives = { path = "../../Crypto/Primitives" }
+```
+
+`Core` has no dependencies. The root `btrc.toml` is the
+`btrc_stdlib_runtime` package: it exports nothing and depends on all 36
+packages by path, so one root `btrc.lock` covers the graph and no package
+carries its own lock.
+
+The library may require first-party code and what the target's operating
+system supplies. `tests/stdlib-dependencies.toml` lists what each system
+supplies and the remaining third-party rows, and
+`tests/harness/dependencies.py` fails on a requirement without a row.
+
+## Facades and module paths
+
+A package with more than one public module usually has a facade module named
+after its folder: `Net/HTTP/HTTP.btrc`, `System/FileSystem/FileSystem.btrc`,
+`Media/Image/Image.btrc`, `UI/Canvas/Canvas.btrc`. `import Library.Net.HTTP;`
+selects the facade, and the other modules are addressed by path
+(`Library.Net.HTTP.HTTPClient`, `Library.System.FileSystem.FileTree`,
+`Library.Crypto.Hash.SHA256`). A facade only imports. Write the package name
+once: `Library.Net.HTTP` is the facade, and a path that repeats the name is
+rejected by `tests/unit/btrc/test_naming_convention_contract.py`.
+
+Some packages have no facade, and a consumer imports the modules it uses:
+`GPU` (`Library.GPU.GPUDevice`), `Media/Realtime`
+(`Library.Media.Realtime.OwnedBuffer`), `Media/Transport`, `Interop/COM`,
+`Interop/Java`, and the folders inside `Core`
+(`Library.Core.Collections.Vector`).
+
+Files are named after their primary class, in PascalCase with capitalized
+acronyms (`HTTPClient.btrc`, `MacOSWindow.btrc`).
+
+## Platform code
+
+Platform code lives in a platform subfolder of its package and implements the
+package's portable contract: `UI/Native/MacOS`, `UI/Native/Windows`,
+`Media/Audio/Linux`, `Net/Sockets/Windows`, `System/Process/Unix`. `Unix` holds
+what the POSIX targets share, and `Apple` holds what macOS, iOS and iPadOS
+share. A `[[package.providers]]` entry maps a portable module to its
+implementation for each target OS:
+
+```toml
+# src/stdlib/Media/Audio/btrc.toml
+[[package.providers]]
+module = "Audio"
+implementation = "MacOS.AudioProvider"
+os = ["macos"]
+```
+
+Consumers import the portable module and never name a platform module.
+Selection follows the compilation target, so a program transpiled on one host
+for another passes `--target`.
+
+Native headers that a package binds sit beside the code they describe
+(`UI/Native/MacOS/AppKit.h`, `Media/Image/Apple/ImageIO.h`,
+`System/Concurrency/NativeThreads.h`). The Windows POSIX header overlays are
+not stdlib modules: they live in `src/runtime/windows-posix/`.
+
+## Naming
+
+Interfaces are `I`-prefixed (`IView`, `IWindow`, `IDirectoryPicker`,
+`IEncodedImageDecoder`). Providers are `<Platform><Capability>`. Value types
+carry no platform prefix. `Iterable<T>` is the one interface without the
+prefix, because it is the language's for-in protocol.
+
+Enum members are prefixed constants in upper snake case that carry their
+enum's stem (`AUDIO_DEVICE_BUSY`, `STACK_ALIGN_START`), because a bare
+`Pending` or `Start` would claim a top-level name that every importer sees.
+
+## `btrc.symbols`
+
+`btrc.symbols` maps each top-level stdlib symbol to the module that declares
+it, so strict import checks do not parse the library on every compile. It is
+generated: `make compiler-codegen-generate` rewrites it, and
+`make generated-check` fails on a stale index.
+
+Packages with behavior worth explaining have their own `README.md`.
 
 ## Drift findings
 
 The structure-first review of the stdlib, the compilers' stdlib-facing code,
 tests, tools and CI between 2026-10-01 and 2026-10-03 ranked 77 btrc findings
-(`btrc-D001` to `btrc-D077`; the BTRSmith findings are tracked in BTRSmith's
-`docs/NativePlatformPlan.md`). 76 are closed and 1 has a documented exception.
-Evidence is the commit or commits that closed it.
+(`btrc-D001` to `btrc-D077`; the BTRSmith findings are tracked in the BTRSmith
+repository). 76 are closed and 1 has a documented exception. Evidence is the
+commit or commits that closed it. The Area column uses the directory names of
+that review, before the library was arranged into domains.
 
 - **D024 (exception).** The Linux dev shell has no lldb whose Python matches
   the DAP adapter, and the native header reader has no Linux compiler
@@ -125,7 +162,7 @@ Evidence is the commit or commits that closed it.
   both to the Linux shell and deleting those four skip rules.
 - **D044.** `ImageIoCleanup`'s packaged binding is proved only on macOS,
   where the native header reader runs it.
-- **D067.** `src/tests/fixtures/native-package/Makefile` is standalone so
+- **D067.** `tests/fixtures/native-package/Makefile` is standalone so
   the flake's `native-package-plan` check copies only that directory into its
   sandbox. Its header comment says so.
 

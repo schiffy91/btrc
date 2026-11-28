@@ -12,7 +12,7 @@ authorities, not evidence their planned compiler features already exist.
 
 ## One provider, OS-owned entry
 
-D24 names the directory `src/stdlib/GUI/IOS/`. iOS and iPadOS share it and
+D24 names the directory `src/stdlib/UI/Native/IOS/`. iOS and iPadOS share it and
 `App/IOS`; there is one `ios` ledger family. Reuse Stage 29's application/scene
 lifecycle owner (CX-P2-36), not a second UIApplication or product-state store.
 

@@ -5,7 +5,7 @@ cross-compile to Windows with `zig cc -target x86_64-windows-gnu`. It is applied
 **only** to Windows builds, via the Makefile variable:
 
 ```make
-WIN_COMPAT := -I src/runtime/windows -include src/runtime/windows/btrc_win_compat.h
+WIN_COMPAT := -I src/runtime/windows-posix -include src/runtime/windows-posix/btrc_win_compat.h
 ```
 
 POSIX (macOS/Linux) builds never add these flags, so their output is unchanged.
@@ -94,20 +94,19 @@ with internal linkage and zero third-party source:
   defined. Matching operates byte-wise in the C locale (ASCII character classes
   and ASCII `REG_ICASE` folding) even after `setlocale`.
 
-`src/tests/python/test_regex_parity.py` runs `PosixMatching.c` against the host
+`tests/unit/python/test_regex_parity.py` runs `PosixMatching.c` against the host
 C library and the Windows overlay (requiring identical output), verifies POSIX
 disambiguation, error codes and ReDoS bounds in `PosixRegexSemantics.c`, and
 cross-builds both fixtures plus the regex, fnmatch and glob corpus programs for
 Windows x64 and ARM64 (`windows.yml` executes them natively on Windows).
-`src/tests/python/test_windows_posix_overlay.py` checks macro and symbol
+`tests/unit/python/test_windows_posix_overlay.py` checks macro and symbol
 hygiene and cross-TU compilation/execution. Known dialect notes relative to
 glibc and macOS: `RE_DUP_MAX` is 255 (as on macOS; glibc allows 32767); empty
 patterns compile (as on glibc; macOS refuses them); unmatched `)` in ERE is a
 literal `')'` (as in POSIX, glibc and macOS); single-byte C-locale collating
 elements `[[.a.]]` and equivalence classes `[[=a=]]` are supported while
 multi-byte forms fail with `REG_ECOLLATE`; and matching stays byte-wise in the
-C locale. See `docs/workstreams/stdlib-dependencies/regex-compatibility.md` for
-the full compatibility record against the retired bundled implementation.
+C locale.
 
 ## Coverage
 
@@ -121,10 +120,10 @@ The following boundaries remain intentional:
 
 * `Process` launches through its own Win32 backend, not this overlay:
   `Windows/ProcessHostProvider.btrc` calls the runtime's separately compiled
-  `src/runtime/c/windows_os.c` (CreateProcessW with an explicit stdio handle
+  `src/runtime/windows-win32/windows_os.c` (CreateProcessW with an explicit stdio handle
   list, a kill-on-close job, overlapped pipes), which every builder links when
-  emitted C retains it. `Library.Terminal` reaches the console through its own
-  Win32 provider (`src/stdlib/Terminal/Windows`), not through `termios.h`.
+  emitted C retains it. `Library.System.Terminal` reaches the console through its own
+  Win32 provider (`src/stdlib/System/Terminal/Windows`), not through `termios.h`.
   Sockets still need a real Win32 backend; retained calls to those APIs fail
   compilation or at runtime instead of silently using link-only stubs.
 * Filesystem and compiler I/O generally uses narrow C-runtime functions or

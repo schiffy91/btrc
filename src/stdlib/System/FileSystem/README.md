@@ -1,22 +1,22 @@
-# `Library.FileSystem`
+# `Library.System.FileSystem`
 
 The `btrc_stdlib_filesystem` group: path helpers, simple whole-file
 operations, and exact, descriptor-backed handles with typed outcomes. The
 implementation is POSIX, and on Windows rows a Win32 provider backs the same
-API ([Windows](#windows) below). `import Library.FileSystem;` selects the
+API ([Windows](#windows) below). `import Library.System.FileSystem;` selects the
 facade; the other modules are addressed by their folder path.
 
 | Module | Owns |
 |--------|------|
-| `Library.FileSystem` (`FileSystem.btrc`) | The `FileSystem` facade, `FileStatus`, `DirectoryStream`, `Directory` and `PathTools`. |
-| `Library.FileSystem.FileSystemHandles` | Exact handles and their typed outcomes. |
-| `Library.FileSystem.FileTree` | Bounded, deterministic tree snapshots and cache revisions. |
-| `Library.FileSystem.ApplicationDirectories` | Per-user state, cache and configuration roots. |
-| `Library.FileSystem.Userspace` | `Userspace.mount` and `UserspaceMount`: a filesystem this process serves, on a directory. Linux only. |
-| `Library.FileSystem.IUserspaceFileSystem` | The interfaces a served filesystem implements, `UserspaceOptions` and `IUserspaceMount`. |
-| `Library.FileSystem.UserspaceRequest` | `UserspaceError`, attributes, entries and the reply each operation is answered through. |
-| `Library.FileSystem.UserspaceMemory` | A served filesystem held in memory. |
-| `Library.FileSystem.UserspaceForwarding` | A served filesystem that forwards to a real directory. Linux only. |
+| `Library.System.FileSystem` (`FileSystem.btrc`) | The `FileSystem` facade, `FileStatus`, `DirectoryStream`, `Directory` and `PathTools`. |
+| `Library.System.FileSystem.FileSystemHandles` | Exact handles and their typed outcomes. |
+| `Library.System.FileSystem.FileTree` | Bounded, deterministic tree snapshots and cache revisions. |
+| `Library.System.FileSystem.ApplicationDirectories` | Per-user state, cache and configuration roots. |
+| `Library.System.FUSE.Userspace` | `Userspace.mount` and `UserspaceMount`: a filesystem this process serves, on a directory. Linux only. |
+| `Library.System.FUSE.IUserspaceFileSystem` | The interfaces a served filesystem implements, `UserspaceOptions` and `IUserspaceMount`. |
+| `Library.System.FUSE.UserspaceRequest` | `UserspaceError`, attributes, entries and the reply each operation is answered through. |
+| `Library.System.FUSE.UserspaceMemory` | A served filesystem held in memory. |
+| `Library.System.FUSE.UserspaceForwarding` | A served filesystem that forwards to a real directory. Linux only. |
 
 ## Paths and simple operations
 
@@ -54,7 +54,7 @@ valid value for a zero-byte read and a short read is always an error),
 `<TemporaryDirectory>`, `<PrivateDirectory>`, `<ExclusiveFileLease>`,
 `<AdvisoryFileLock>`, `<FileTreeSnapshot>` and
 `<ApplicationDirectoryRoots>`. A generic class cannot yet declare static
-methods (docs/known-language-gaps.md), so producers construct it directly:
+methods (docs/specs/known-language-gaps.md), so producers construct it directly:
 `new FileSystemOutcome<T>(value, null)` or `new FileSystemOutcome<T>(null,
 error)`.
 
@@ -121,8 +121,8 @@ invalid limits are `FS_INVALID_ARGUMENT`, a root over the byte limit is
 Environment values are bounded before they are copied. Callers append their
 own application identifier and create the directories themselves.
 
-`Library.Daemon` builds its owner-only control files on this group. The
-corpus tests are `src/tests/stdlib/FileSystemHandlesContract.btrc`,
+`Library.System.Daemon` builds its owner-only control files on this group. The
+corpus tests are `tests/corpus/stdlib/FileSystemHandlesContract.btrc`,
 `FileSystemHandlesReal.btrc`, `FileSystemHandleInventoryReal.btrc`,
 `FileSystemReadBytes.btrc`, `FileTreeSnapshotReal.btrc` and
 `ApplicationDirectories.btrc`.
@@ -138,11 +138,11 @@ windows build needs the toolchain's MinGW-w64 headers and no native header
 reader or extra library. `FileSystemHandles.btrc` keeps one class per
 concept: each POSIX body sits under `#if !defined(_WIN32)` and its Windows
 twin under `#else`, so the generated C on every other row is unchanged.
-Identity shared with `Library.IO` (`File.snapshot`) lives in
-`src/stdlib/Windows/Win32FileIdentity.c`.
+Identity shared with `Library.System.FileSystem.IO` (`File.snapshot`) lives in
+`src/stdlib/System/FileSystem/Windows/Win32FileIdentity.c`.
 
 What Windows does differently, each adaptation pinned by
-`src/tests/native/filesystem_windows/WindowsFileSystemCases.btrc` (run on x64
+`tests/native/filesystem_windows/WindowsFileSystemCases.btrc` (run on x64
 and ARM64 by `windows.yml`'s `win32-native` job, through both compilers, with
 the FileSystem corpus programs):
 
@@ -268,9 +268,9 @@ Two filesystems ship with the module:
   held on the shown folder's device so that the device can be removed.
 
 Linux has the provider: the kernel's FUSE protocol, spoken directly on
-`/dev/fuse` (`Linux/LinuxUserspace.btrc`; `Linux/Fuse.h` keeps the kernel's
+`/dev/fuse` (`../FUSE/Linux/LinuxUserspace.btrc`; `../FUSE/Linux/Fuse.h` keeps the kernel's
 structures C-side). Mounting needs `CAP_SYS_ADMIN`. On macOS
 `Userspace.supported()` is false and mounting throws; importing
-`Library.FileSystem.Userspace` for any other target is an error.
-`src/tests/native/userspace` serves all three kinds in a VM
+`Library.System.FUSE.Userspace` for any other target is an error.
+`tests/native/userspace` serves all three kinds in a VM
 (`nix build .#checks.x86_64-linux.userspace-filesystem`).

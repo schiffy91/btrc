@@ -442,7 +442,7 @@ constrained measurement; UI5's writer owns the final IView signature.
 ## Portable fixture plan and acceptance
 
 The following are **future fixture stems**, to be created by the final packets
-under the planned `src/tests/native/gui/controls/` directory. They do not claim
+under the planned `tests/native/gui/controls/` directory. They do not claim
 these files exist on main. Every fixture runs through both compiler frontends
 and the provider's real native input/probe boundary, not mock controls.
 

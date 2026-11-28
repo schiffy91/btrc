@@ -92,7 +92,7 @@ libsodium itself is not used, and nothing else is linked in its place.
 
 | Module | What it computes |
 | --- | --- |
-| `Primitives.SHA512` | Incremental SHA-512 and SHA-384 (FIPS 180-4). SHA-256 is `Library.Digest.SHA256`. |
+| `Primitives.SHA512` | Incremental SHA-512 and SHA-384 (FIPS 180-4). SHA-256 is `Library.Crypto.Hash.SHA256`. |
 | `Primitives.HKDF` | HMAC and HKDF with SHA-256 or SHA-384 (RFCs 2104 and 5869). |
 | `Primitives.BLAKE2b` | BLAKE2b (RFC 7693), unkeyed, 1 to 64 bytes. |
 | `Primitives.X25519` | X25519 (RFC 7748). A result of all zeros, which a small-order point gives, is reported as unusable. |
@@ -144,21 +144,21 @@ bytes the call throws: nothing weaker is ever substituted.
 `Sodium`, `SigningKey`, `Base64` and the primitives build on every target.
 `TrustedKeys` has rows where a file can be kept private with a POSIX mode:
 Linux, macOS, iOS and Android. `SecureChannel`, and so the `Crypto` facade
-that imports it, has rows where `Library.Network`'s `TCPStream` does: Linux,
+that imports it, has rows where `Library.Net.Sockets`'s `TCPStream` does: Linux,
 macOS and iOS.
 
 ## Tests
 
-- `src/tests/stdlib/Base64Codec.btrc`: the corpus, on every target.
-- `src/tests/stdlib/CryptoPrimitives.btrc`: the corpus, on every target.
+- `tests/corpus/stdlib/Base64Codec.btrc`: the corpus, on every target.
+- `tests/corpus/stdlib/CryptoPrimitives.btrc`: the corpus, on every target.
   SHA-512, BLAKE2b, X25519, Ed25519, ChaCha20, Poly1305 and HChaCha20 against
   their published vectors; secretstream frames and states captured from
   libsodium 1.0.22, across a rekey and a counter wrap; and what must be
   refused: small-order points, non-canonical keys and scalars, three
   signatures that satisfy the verification equation through a small-order
   point, and altered, repeated, shortened or reordered frames.
-- `src/tests/python/test_crypto_runtime.py` builds
-  `src/tests/native/crypto/CryptoConformance.btrc` with both frontends, gcc,
+- `tests/unit/python/test_crypto_runtime.py` builds
+  `tests/native/crypto/CryptoConformance.btrc` with both frontends, gcc,
   clang and the sanitizers: RFC 8032 signatures, a key line and fingerprint
   from `ssh-keygen`, the trusted-key file, and the channel between two
   processes over a socket pair and over TCP, including a tampered frame, an
@@ -170,7 +170,7 @@ macOS and iOS.
   system's generator. The driver asserts that every link plan names no
   package, library or framework, that the executables import only system and compiler runtime libraries, that Android builds the seam and the keys, and that Windows
   builds them into an executable linked with bcrypt alone.
-- `src/tests/python/test_stdlib_ios_programs.py` runs the conformance program
+- `tests/unit/python/test_stdlib_ios_programs.py` runs the conformance program
   as a process of the iPhone and iPad simulators, through both frontends,
   plain and sanitized. No physical device has run it.
 

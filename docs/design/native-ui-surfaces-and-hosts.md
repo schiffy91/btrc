@@ -36,9 +36,9 @@ laid out, clipped, hidden, reparented and closed by the same contract.
 ### `IWebView`
 
 A small contract. Message passing only; no synchronous calls into the page.
-It is `src/stdlib/GUI/IWebView.btrc`, as built on Linux first:
+It is `src/stdlib/UI/Native/IWebView.btrc`, as built on Linux first:
 
-- `WebView.create()` returns an `IWebView` (`import Library.GUI.WebView;`).
+- `WebView.create()` returns an `IWebView` (`import Library.UI.Native.WebView;`).
   It is not `GUI.createWebView()`: a facade of its own means a program that
   shows no web view does not link the platform's web engine, the way
   `SystemImageDecoder` is imported on its own for the native codecs.
@@ -61,7 +61,7 @@ It is `src/stdlib/GUI/IWebView.btrc`, as built on Linux first:
 | Platform | Engine | Notes |
 | --- | --- | --- |
 | macOS, iOS | `WKWebView` | Part of the OS |
-| Windows | WebView2 through `Library.COM` | Runtime ships with Windows 11; the loader is a dependency to pin |
+| Windows | WebView2 through `Library.Interop.COM` | Runtime ships with Windows 11; the loader is a dependency to pin |
 | Linux | WebKitGTK 6.0 | GTK4 only, which is half the reason for section 3 |
 | Android | `android.webkit.WebView` through JNI | Part of the OS |
 
@@ -140,7 +140,7 @@ and resume at any of them:
 
 1. **A copy that is still drawn.** `GUI/Linux` is copied to `GUI/Linux/Gtk`
    with its classes renamed (**done**), and tests select it through an alternate data root whose
-   GUI manifest names it for Linux (as `src/tests/gui_provider_root.py` does
+   GUI manifest names it for Linux (as `tests/harness/gui_provider_root.py` does
    for white-box fixtures). The SDL provider stays the shipped one. The suite
    passes on the copy before anything changes.
 2. **A GTK window under it.** The copy's window becomes a `GtkWindow`. Its
@@ -164,7 +164,7 @@ and resume at any of them:
    queues events in the shim. It sends input through the display server:
    XTEST on X11, and on Wayland a wlroots compositor's virtual pointer and
    keyboard, with its foreign-toplevel list for raising and closing a
-   window. Weston offers none of those, so `tools/ui/headless-session.sh`
+   window. Weston offers none of those, so `.github/ci/headless-session.sh`
    has a third session, `--wlroots` (headless labwc), and this provider's
    Wayland rows run there. All 35 cases pass that way on X11 and on labwc.
    Found on the way: GTK presents nothing for a window whose picture is
@@ -272,7 +272,7 @@ on X11, XTest; on Wayland, the `wlr-virtual-pointer` and `virtual-keyboard`
 protocols of labwc's headless backend, which Weston does not offer. Both are
 real input delivered by the display server, so the probe runs only in a
 private session (`BTRC_UI_PRIVATE_SESSION=1`, set by
-`tools/ui/headless-session.sh`) or on a dedicated test host.
+`.github/ci/headless-session.sh`) or on a dedicated test host.
 
 The layout the provider computes (stacks, grids, explicit frames) is the same
 arithmetic Windows and Android need, where child windows and views are placed
@@ -287,15 +287,15 @@ issues (#140 to #145).
 
 | Platform | Inner loop | Recorded evidence | Not covered |
 | --- | --- | --- | --- |
-| Linux | This desktop: headless labwc and Xvfb through `tools/ui/headless-session.sh` | The same through `ci-local`; hosted `ubuntu-24.04` | Orca journeys |
+| Linux | This desktop: headless labwc and Xvfb through `.github/ci/headless-session.sh` | The same through `ci-local`; hosted `ubuntu-24.04` | Orca journeys |
 | Linux, Gamescope | The Steam Deck over SSH (`steam-deck-oled.local`): programs built here, their Nix closure copied over, run on Game Mode's X server (`DISPLAY=:1`) | The same | Touch input until a fixture uses it |
-| Windows x64 | The Windows 11 guest on this desktop (`tools/target_hosts/windows/vm.py`); Wine for a crash-only smoke | Hosted `windows-latest`, and the guest | Physical hardware |
+| Windows x64 | The Windows 11 guest on this desktop (`tests/targets/windows/vm.py`); Wine for a crash-only smoke | Hosted `windows-latest`, and the guest | Physical hardware |
 | Windows ARM64 | Cross-build only | Hosted `windows-11-arm` | Physical hardware |
 | Android x86_64 | Emulator on this desktop under KVM (`.#platforms`) | Hosted emulator (`host-android.yml`), and the local one | Physical devices |
 | macOS, iOS, Android arm64 | Deferred with the Mac | Deferred | Everything |
 
 How the shared suite drives a platform
-(`src/tests/native/gui/conformance`): it is one portable BTRC program over
+(`tests/native/gui/conformance`): it is one portable BTRC program over
 the public facade only. A fresh application runs each case, driven one
 bounded turn at a time through the host attachment. Geometry is read back
 through `GUI.capture`, as the bounding box of a flat colour, because views
@@ -450,7 +450,7 @@ Each step ends with something that runs.
    catalog's 231 operations on the SDL provider, through both compilers,
    plain and sanitized, on X11 and Wayland; the four not yet exercised are
    the alert and the directory picker (modal) and `IApplication.pollClose`
-   (the facade never calls it). Writing it found that `Library.GUI` did not
+   (the facade never calls it). Writing it found that `Library.UI.Native` did not
    export the control event types. **Windows:** `Platform.programName` was
    empty there (two corpus programs failed), fixed; issue #126 was the test's
    own UI Automation client, and the census now runs without it.
@@ -459,7 +459,7 @@ Each step ends with something that runs.
 4. **`IWebView` and the mixing rules** on Linux first, as the reference.
    **Linux done 2026-11-18:** a `WebKitWebView` among the provider's other
    GTK controls (`GUI/Linux/Gtk/GtkWeb.c`, linked only by programs that
-   import `Library.GUI.WebView`). Its own web context serves the bundle on
+   import `Library.UI.Native.WebView`). Its own web context serves the bundle on
    the `app` scheme with a content security policy that names the bundle
    and the allowed origins; its network session keeps nothing. Four cases
    join the suite: messages both ways and in order, a directory bundle's

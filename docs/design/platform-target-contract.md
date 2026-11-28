@@ -45,8 +45,8 @@ This document is Stage 24's serial **Spec** step: the design that the fan-out im
 ## Principles
 
 - **One row per artifact identity.** A target row is the unit that every consumer selects, keys and reports. It joins OS, architecture, environment, deployment minimum, triple, data model and sysroot rule. iOS device and simulator are two rows, and so are Windows GNU and MSVC (platform-parity.md §1).
-- **The spec is the only source.** `targets.toml` holds every row and value. Generated catalogs are data only. Parsing, selection, host inference and validation belong to the existing owners in each compiler (AGENTS.md rule 9). No hand-written list of OS names, architectures or triples survives anywhere: not in `packages.py`, `Packages.btrc`, `native_imports.py`, `NativeImports.btrc`, `tools/native_plan.py` or `artifacts/archive.py`.
-- **The compilers never discover a toolchain.** A compiler process does not run `xcrun`, scan for an NDK or guess a sysroot. It reads the selected row and the sysroot it is given, and it validates that sysroot by reading files. Discovery belongs to the tools that start builds (the test harness, `tools/native_plan.py`, `tools/bench/scripts/bsm_env.sh`).
+- **The spec is the only source.** `targets.toml` holds every row and value. Generated catalogs are data only. Parsing, selection, host inference and validation belong to the existing owners in each compiler (AGENTS.md rule 9). No hand-written list of OS names, architectures or triples survives anywhere: not in `packages.py`, `Packages.btrc`, `native_imports.py`, `NativeImports.btrc`, `src/runtime/link_plan/native_plan.py` or `artifacts/archive.py`.
+- **The compilers never discover a toolchain.** A compiler process does not run `xcrun`, scan for an NDK or guess a sysroot. It reads the selected row and the sysroot it is given, and it validates that sysroot by reading files. Discovery belongs to the tools that start builds (the test harness, `src/runtime/link_plan/native_plan.py`, `tests/benchmarks/scripts/bsm_env.sh`).
 - **Never the host by accident.** A plan or a compile for a non-host row carries its target arguments explicitly. A row whose target arguments are empty, which is the native Linux and Windows-GNU behaviour of today, builds only on a host of that same row.
 - **Parity by construction.** Both compilers parse the same labels, give the same diagnostics, infer the same host and write byte-identical link plans. One parity test covers each of these.
 - **Build mode stays out of the row.** platform-parity P1 lists build mode in target identity. Debug/release and DCE are already compile options in every cache key (`--debug`, `--no-dce`; `application/compiler.py:205-222`, `Compiler.btrc:30-41`), and artifact kind is Stage 28's. A row is the target, not the build.
@@ -58,13 +58,13 @@ This document is Stage 24's serial **Spec** step: the design that the fan-out im
 |------|----------|
 | Targets exist only as `(operating_system, architecture)` ∈ {linux, macos, windows} × {x86_64, aarch64}, hand-written in each compiler. Aliases `x64` and `arm64` are accepted. The error messages differ between the compilers. | `src/compiler/python/frontend/packages.py:55-56`, `:160-201`; `src/compiler/btrc/frontend/Packages.btrc:25-66` |
 | On a host it cannot map, Python raises before resolving. btrcc keeps an empty target, so only target-dependent inputs fail. | `packages.py:168-180`; `Packages.btrc:38-49`, `:2905-2910`, `:1975` |
-| btrcc's host comes from `__btrc_target_platform()`/`__btrc_target_architecture()`, which test `__APPLE__`, `__linux__`, `_WIN32`, `__x86_64__`/`_M_X64` and `__aarch64__`/`_M_ARM64`. An iOS build would report `macos`, and an Android build `linux`. | `src/runtime/c/core.c:168-195` |
+| btrcc's host comes from `__btrc_target_platform()`/`__btrc_target_architecture()`, which test `__APPLE__`, `__linux__`, `_WIN32`, `__x86_64__`/`_M_X64` and `__aarch64__`/`_M_ARM64`. An iOS build would report `macos`, and an Android build `linux`. | `src/runtime/core/core.c:168-195` |
 | A third target table, for release bundles, spells `linux-x64` and `macos-arm64`. Its host map lacks Windows ARM64. | `src/compiler/python/artifacts/archive.py:1306-1400` |
-| The link plan writes `"target": {"arch", "os"}` and schema 1, 2 or 4. The builder reads 1, 2 and 4, compiles with the host `cc`/`c++` and never passes `--target`. Frameworks require macOS. | `packages.py:43`, `:564-620`; `Packages.btrc:2370-2403`; `tools/native_plan.py:33-48`, `:312-334`, `:891-966`; `src/language/package-manifest.md:1789-1831` |
+| The link plan writes `"target": {"arch", "os"}` and schema 1, 2 or 4. The builder reads 1, 2 and 4, compiles with the host `cc`/`c++` and never passes `--target`. Frameworks require macOS. | `packages.py:43`, `:564-620`; `Packages.btrc:2370-2403`; `src/runtime/link_plan/native_plan.py:33-48`, `:312-334`, `:891-966`; `src/language/package-manifest.md:1789-1831` |
 | The native reader takes its triple and sysroot only from `BTRC_NATIVE_TARGET` and `BTRC_NATIVE_SYSROOT`. It accepts `{arm64,x86_64}-apple-macosxN.N.N` or `<arch>-(unknown-)linux-gnu` and refuses everything else, Windows included. Objective-C requires macOS. | `src/compiler/python/frontend/native_imports.py:790-806`, `:1018-1075`; `src/compiler/btrc/frontend/NativeImports.btrc:2530-2547`, `:3146-3149` |
 | The native read cache keys on the reader argv, which includes `--target=` and `-isysroot <path>`. The reader's own cache re-verifies every recorded input file (inode, size, mtime, digest) before reuse. | `native_imports.py:951-1017`; `src/compiler/btrc/frontend/NativeHeaderProcess.btrc:58-77` |
 | Both analyzers take integer widths from the compiler's own process: Python `CIntegerWidths.native()` uses `struct.calcsize`, and btrcc uses its C `LONG_MAX`. | `src/compiler/python/analyzer/types.py:105-125`; `src/compiler/btrc/analyzer/validation/Constants.btrc:316-330` |
-| `hosted_abi.toml` `[platform]` is one target-independent union of automatic-header names (about 3,300 functions, macros, objects and types; it includes Windows seams such as `GetFileAttributesA`). Nothing selects it by target. | `src/language/hosted_abi.toml:8108-11400`; `tools/compiler_codegen/hosted_abi.py:128-146`, `:396-433`; `src/tests/python/test_hosted_abi_platform_names.py` |
+| `hosted_abi.toml` `[platform]` is one target-independent union of automatic-header names (about 3,300 functions, macros, objects and types; it includes Windows seams such as `GetFileAttributesA`). Nothing selects it by target. | `src/language/hosted_abi.toml:8108-11400`; `src/compiler/codegen/hosted_abi.py:128-146`, `:396-433`; `tests/unit/python/test_hosted_abi_platform_names.py` |
 | Package predicates are `os` and `arch` string arrays over the closed sets. An empty array matches every value. | `src/language/package-manifest.md:64-90`, `:113-116` |
 | Cache keys spell the target as the raw option string in btrcc (`options.target`, empty when inferred) and in Python's module units. The prebuilt stdlib archive keys only on the composed stdlib text. | `src/compiler/btrc/Compiler.btrc:30-41`; `src/compiler/btrc/pipeline/ModuleUnits.btrc:1817`, `:2705`; `src/compiler/python/application/modules.py:863`; `src/compiler/python/artifacts/stdlib.py:119-170`, `:276-300` |
 | The VS Code extension has no target setting, and the LSP reads no client configuration. | `src/devex/vscode/package.json:146-180`; `src/devex/lsp/` |
@@ -229,7 +229,7 @@ Every value below is clang 21.1.8 `-std=c11 -dM -E` for the row's triple.
 - `undefined_macro_names` loses `__ANDROID__` and keeps `__cplusplus`.
 - `foreign_macro_names` loses the 16 names of C4's list that became rows (15 `TARGET_OS_*` names, all but `BRIDGE`, plus `TARGET_IPHONE_SIMULATOR`). `TARGET_OS_NANO`, `TARGET_OS_UEFI` and `TARGET_OS_UIKITFORMAC` were never listed and are new rows. It keeps `TARGET_CPU_*` and `TARGET_RT_*`, which upstream clang does not predefine, and gains `__BIONIC__` (bionic's `<sys/cdefs.h>`). The Apple-only names `TARGET_OS_{ARROW, BRIDGE, FIRMWARE, IOSMAC, KERNELKIT, XR}` are foreign: none is predefined by upstream clang, so they are not portable facts for the same target triple. Both compilers reject evaluating them (I3) and defining or undefining them (M4).
 
-**C4's test 3** (`src/tests/python/test_target_macro_table.py`) takes its triples from `TARGET_ROWS[*].triple` instead of a list in the test. It covers all eleven rows on Linux, because clang needs no sysroot for `-dM`. It runs the **unwrapped** clang binary (the wrapper's `-fPIC` makes `*-pc-windows-msvc` fail with "unsupported option '-fPIC'", and it warns on every foreign target); the test reads its store path from the wrapper's `nix-support/orig-cc` and runs `<orig-cc>/bin/clang`. clang dumps `#define __ANDROID_API__ __ANDROID_MIN_SDK_VERSION__`, so the test resolves an object-like alias to its target's value before comparing, as C4 already does for `__BYTE_ORDER__`. Two checks stay Mac-bound:
+**C4's test 3** (`tests/unit/python/test_target_macro_table.py`) takes its triples from `TARGET_ROWS[*].triple` instead of a list in the test. It covers all eleven rows on Linux, because clang needs no sysroot for `-dM`. It runs the **unwrapped** clang binary (the wrapper's `-fPIC` makes `*-pc-windows-msvc` fail with "unsupported option '-fPIC'", and it warns on every foreign target); the test reads its store path from the wrapper's `nix-support/orig-cc` and runs `<orig-cc>/bin/clang`. clang dumps `#define __ANDROID_API__ __ANDROID_MIN_SDK_VERSION__`, so the test resolves an object-like alias to its target's value before comparing, as C4 already does for `__BYTE_ORDER__`. Two checks stay Mac-bound:
 - `/usr/bin/xcrun clang` (Apple clang from the pinned Xcode: 27B52 since 2026-11-20, 27A266a before) agrees with every portable `TARGET_OS_*` row for the four Apple targets. Every additional Apple name must be explicitly classified as foreign in the shared spec; an unclassified extra fails the check.
 - `<TargetConditionals.h>` from the pinned Xcode's iOS SDK (27.2; 27.0 before) accepts the predefined values.
 
@@ -270,12 +270,12 @@ off the acceptance Mac.
 **btrc.** `frontend/Packages.btrc::FePackageTarget` gets the same fields (`operatingSystem`, `architecture`, `environment`), the `row()` and `label()` accessors, and `parse(raw)`, `host()` and `hostFrom(…)` (§1.7). They read `GeneratedHostedAbiData` rows. `validOperatingSystem` and `validArchitecture` are deleted. The btrc frontend imports only generated data, which C4 introduces; today `Resolver.btrc:3-15` imports none.
 
 **Ripple, both compilers.**
-- `--target`'s metavar and help become `OS-ARCH[-ENV]`: `cli/compiler.py:79-83`, `cli/Driver.btrc:202`, `:237-245`, and `tools/FrontendMain.btrc:29`, `:49-52`. The help text lists the labels.
+- `--target`'s metavar and help become `OS-ARCH[-ENV]`: `cli/compiler.py:79-83`, `cli/Driver.btrc:202`, `:237-245`, and `src/compiler/btrc/tools/FrontendMain.btrc:29`, `:49-52`. The help text lists the labels.
 - Every message that spells a target uses the label, so `windows-aarch64` and `windows-aarch64-msvc` stay distinguishable:
   - "no provider for target" (`packages.py:1012`, `Packages.btrc:1865`);
   - "native header bindings require --target OS-ARCH" (`Packages.btrc:1975`, which becomes unreachable once §1.7 removes the empty target);
-  - `tools/native_plan.py:320`, `:966`.
-- No test pins the old target messages. A grep of `src/tests` and `tools` for `unsupported package target`, `cannot infer a supported package target` and `requires OS-ARCH` finds nothing.
+  - `src/runtime/link_plan/native_plan.py:320`, `:966`.
+- No test pins the old target messages. A grep of `tests` and `tools` for `unsupported package target`, `cannot infer a supported package target` and `requires OS-ARCH` finds nothing.
 
 ### 1.5 One accepted set, one message
 
@@ -311,7 +311,7 @@ The list is the sorted canonical labels. Today's messages differ: compare `packa
 
   - It no longer selects the triple; the row does.
   - The Stage 22 matrix proposes zig spellings (`x86_64-windows-gnu`) as triples. Those are `zig_target` values. clang maps them to a different vendor (`x86_64-unknown-windows-gnu`), so they are not aliases. The matrix's slice table is updated to the row triples when it merges.
-  - Today's macOS regex accepts any `N.N.N` version, so a value other than 14.0 now refuses. Every in-repo user spells 14.0.0 (`tools/bench/scripts/bsm_env.sh:29`, `src/tests/python/native_import_fixtures.py`).
+  - Today's macOS regex accepts any `N.N.N` version, so a value other than 14.0 now refuses. Every in-repo user spells 14.0.0 (`tests/benchmarks/scripts/bsm_env.sh:29`, `tests/unit/python/native_import_fixtures.py`).
 
 ### 1.7 Host inference
 
@@ -328,7 +328,7 @@ Both compilers infer the host only when `--target` is absent. Both reduce the ho
   error: cannot infer a supported target from this host; pass --target
   ```
 
-  - **No host details.** The message names no host, because btrcc's only facts are code 0 and 0, and it has no `uname` binding (`src/stdlib/Platform.btrc` has none, and `uname` is not in `hosted_abi.toml`).
+  - **No host details.** The message names no host, because btrcc's only facts are code 0 and 0, and it has no `uname` binding (`src/stdlib/System/Platform/Platform.btrc` has none, and `uname` is not in `hosted_abi.toml`).
   - **What it replaces.** It replaces btrcc's empty target (`Packages.btrc:38-49`). From Stage 24 every compile needs a row, because the analyzer widths come from it (§1.8).
   - **The LSP keeps C4's lazy D13.** On an unrecognized host with no `btrc.target`, the workspace shows this message once as a workspace diagnostic. It then analyses with the named fallback row `LSP_FALLBACK_TARGET = "linux-x86_64"`, defined in `src/devex/lsp/workspace/workspace.py`, so hovers and widths work. It conditions lazily, as C4 designs, so D13 still appears at a file's first conditional. Compiles never use the fallback.
 - **Testing.** One table in `test_target_contract.py` holds rows of `(system, machine) | (platform code, architecture code) → tokens → expected label or message`. It drives the Python string seam and the btrc integer seam. Every row whose tokens are equal must give the same answer.
@@ -381,7 +381,7 @@ The LSP owner is `src/devex/lsp/workspace/workspace.py`:
 - It rebuilds the lazy `ConditionalEnvironment` (C4).
 - It invalidates the `UnitCache` entries, because the key already holds the target label (C4, §6).
 
-`FileUnit.parse` stops using the host directly. The VS Code test (`src/tests/vscode/`) and an LSP test (`src/tests/lsp/test_target_setting.py`) check:
+`FileUnit.parse` stops using the host directly. The VS Code test (`tests/unit/vscode/`) and an LSP test (`tests/unit/lsp/test_target_setting.py`) check:
 - a switch from `linux-x86_64` to `windows-x86_64` flips a `#if _WIN32` region;
 - an invalid label gives one diagnostic;
 - a reopened workspace keeps the setting.
@@ -390,12 +390,12 @@ The LSP owner is `src/devex/lsp/workspace/workspace.py`:
 
 | Test | What it proves |
 |------|----------------|
-| `src/tests/btrc/test_target_contract.py` (new; both compilers) | The accepted set: the 11 labels and their 19 aliases, and a rejection battery (`linux-x86`, `ios-x86_64-simulator`, `macos-arm64-gnu`, `windows-x86_64-msvc`, `android-arm64-29`, `ios-aarch64-device`, `macos-aarch64-`, `linux-x86_64-`, an explicit `--target ""`, `-`, `linux-`, and a repeated `--target`). Accepted labels give identical canonical labels and rejected ones identical messages and exit 1, through `btrcc --target X --emit-link-plan` and `btrcpy`, with an input path that does not exist (so no source is read). Host inference: the seam table in both compilers and the unknown-host message. Every spelling accepted today round-trips (§1.5). Slices map to rows (§1.2). Only `compiler_host` rows reach `TargetCatalog`. |
-| `src/tests/python/test_hosted_abi_contract.py` (extended) | Each generator rule in §1.1 has a failing fixture. The generated rows equal the spec. Derived macros come only from columns. The widths contract covers `__SIZEOF_LONG__`. |
-| `src/tests/python/test_target_macro_table.py` (C4's test 3, extended) | All 11 triples from the rows against clang 21. Mac-bound: Apple clang and `TargetConditionals.h`. |
-| `src/tests/btrc/test_target_data_model.py` (new; both compilers) | For each of `linux-x86_64`, `windows-x86_64` and `windows-aarch64-msvc`: `long` literal and cast-range refusals are the same in both compilers, and they follow the row, not the host. |
-| `src/tests/btrc/test_preprocessor_conditionals.py` (C4's, extended) | The per-target selection fixture runs over all 11 rows. `TARGET_OS_IPHONE` and `__ANDROID_API__ >= 29` select. `TARGET_CPU_ARM64` is I3. |
-| `src/tests/lsp/test_target_setting.py` (new) | §1.10. |
+| `tests/unit/btrc/test_target_contract.py` (new; both compilers) | The accepted set: the 11 labels and their 19 aliases, and a rejection battery (`linux-x86`, `ios-x86_64-simulator`, `macos-arm64-gnu`, `windows-x86_64-msvc`, `android-arm64-29`, `ios-aarch64-device`, `macos-aarch64-`, `linux-x86_64-`, an explicit `--target ""`, `-`, `linux-`, and a repeated `--target`). Accepted labels give identical canonical labels and rejected ones identical messages and exit 1, through `btrcc --target X --emit-link-plan` and `btrcpy`, with an input path that does not exist (so no source is read). Host inference: the seam table in both compilers and the unknown-host message. Every spelling accepted today round-trips (§1.5). Slices map to rows (§1.2). Only `compiler_host` rows reach `TargetCatalog`. |
+| `tests/unit/python/test_hosted_abi_contract.py` (extended) | Each generator rule in §1.1 has a failing fixture. The generated rows equal the spec. Derived macros come only from columns. The widths contract covers `__SIZEOF_LONG__`. |
+| `tests/unit/python/test_target_macro_table.py` (C4's test 3, extended) | All 11 triples from the rows against clang 21. Mac-bound: Apple clang and `TargetConditionals.h`. |
+| `tests/unit/btrc/test_target_data_model.py` (new; both compilers) | For each of `linux-x86_64`, `windows-x86_64` and `windows-aarch64-msvc`: `long` literal and cast-range refusals are the same in both compilers, and they follow the row, not the host. |
+| `tests/unit/btrc/test_preprocessor_conditionals.py` (C4's, extended) | The per-target selection fixture runs over all 11 rows. `TARGET_OS_IPHONE` and `__ANDROID_API__ >= 29` select. `TARGET_CPU_ARM64` is I3. |
+| `tests/unit/lsp/test_target_setting.py` (new) | §1.10. |
 
 **Exit evidence:**
 - the generated-source check;
@@ -422,7 +422,7 @@ unavailable_macros = ["..."]
 unavailable_objects = ["..."]
 unavailable_types = ["..."]
 unavailable_typedefs = ["..."]
-source = "ndk 29.0.14206865 sysroot, API 29, extracted <date> by tools/hosted_platform.py"
+source = "ndk 29.0.14206865 sysroot, API 29, extracted <date> by src/runtime/link_plan/hosted_platform.py"
 ```
 
 **Representation.** Each row lists the `[platform]` names **unavailable** on it, rather than the available ones. The lists stay short for the Unix-like rows. Each extraction is then one reviewable diff, and the union stays where it is.
@@ -441,12 +441,12 @@ source = "ndk 29.0.14206865 sysroot, API 29, extracted <date> by tools/hosted_pl
 
 ### 2.3 Extraction
 
-The extraction is a read-only `tools/hosted_platform.py`, owned by the class `HostedPlatformExtractor`. It sits beside `tools/native_plan.py`, outside `tools/compiler_codegen/`, whose file list is normative in `compiler-structure.md`; the generator never runs it. The Stage 24 fan-out runs it. For one row, it builds a probe translation unit from the C emitter prologue's defines and headers, `btrc_rt.h`'s hosted headers, and `PROBE_HEADERS`: about 100 platform header families that hosted btrc sources reach, including `sys/sysmacros.h`, `netinet/icmp6.h` and `values.h`, each behind `__has_include` so that a header the row lacks is simply absent. The emitter prologue alone declares only ISO C; a `[platform]` name reaches C through one of the platform headers. The row's real toolchain preprocesses the probe with exactly the flags the row's real C build uses, including `-I src/runtime/windows -include src/runtime/windows/btrc_win_compat.h` on windows-gnu rows (`WIN_COMPAT` in the `Makefile`). Macros are read from the preprocessor's `-E -dD` output, and `clang <target_arguments> -x cpp-output -Xclang -ast-dump=json` parses the preprocessed unit, so zig rows and clang rows go through the same parser. The native header reader has no names-only mode, so the AST dump is the only route. The rule is that availability equals what the row's C compile declares, so the check (§2.4) is never stricter than C on a toolchain that builds today. The probe uses the row's `target_arguments` and resolved sysroot and passes no `-D__ANDROID_API__`: the triple already sets `__ANDROID_MIN_SDK_VERSION__`, which current bionic gates on, and a `-D` would split the two macros. The output is `[platform] − declared`.
+The extraction is a read-only `src/runtime/link_plan/hosted_platform.py`, owned by the class `HostedPlatformExtractor`. It sits beside `src/runtime/link_plan/native_plan.py`, outside `src/compiler/codegen/`, whose file list is normative in `compiler-structure.md`; the generator never runs it. The Stage 24 fan-out runs it. For one row, it builds a probe translation unit from the C emitter prologue's defines and headers, `btrc_rt.h`'s hosted headers, and `PROBE_HEADERS`: about 100 platform header families that hosted btrc sources reach, including `sys/sysmacros.h`, `netinet/icmp6.h` and `values.h`, each behind `__has_include` so that a header the row lacks is simply absent. The emitter prologue alone declares only ISO C; a `[platform]` name reaches C through one of the platform headers. The row's real toolchain preprocesses the probe with exactly the flags the row's real C build uses, including `-I src/runtime/windows-posix -include src/runtime/windows-posix/btrc_win_compat.h` on windows-gnu rows (`WIN_COMPAT` in the `Makefile`). Macros are read from the preprocessor's `-E -dD` output, and `clang <target_arguments> -x cpp-output -Xclang -ast-dump=json` parses the preprocessed unit, so zig rows and clang rows go through the same parser. The native header reader has no names-only mode, so the AST dump is the only route. The rule is that availability equals what the row's C compile declares, so the check (§2.4) is never stricter than C on a toolchain that builds today. The probe uses the row's `target_arguments` and resolved sysroot and passes no `-D__ANDROID_API__`: the triple already sets `__ANDROID_MIN_SDK_VERSION__`, which current bionic gates on, and a `-D` would split the two macros. The output is `[platform] − declared`.
 
 | Row(s) | Sysroot | Where |
 |--------|---------|-------|
 | `linux-*` | zig 0.16.0's bundled glibc headers, through the unversioned `zig cc -target <zig_target>` that the release build uses, so the floor is zig's default, glibc 2.31. Each fragment records the floor in its `source` and a leading comment. The rows do not use the flake's glibc, and the aarch64 row has no host-dependent split. | Linux |
-| `windows-x86_64`, `windows-aarch64` | zig 0.16.0's `lib/libc/include/any-windows-any` (MinGW-w64 `38c8142f`) plus `src/runtime/windows/` | Linux |
+| `windows-x86_64`, `windows-aarch64` | zig 0.16.0's `lib/libc/include/any-windows-any` (MinGW-w64 `38c8142f`) plus `src/runtime/windows-posix/` | Linux |
 | `android-*` | the NDK r29 sysroot (`toolchains/llvm/prebuilt/linux-x86_64/sysroot`) at API 29 | Linux after Stage 23 puts the NDK in `nix develop` (NDK-bound) |
 | `macos-*`, `ios-*` | `xcrun --sdk macosx|iphoneos|iphonesimulator --show-sdk-path` | Mac-bound |
 | `windows-aarch64-msvc` | the Windows SDK and MSVC headers on `windows-11-arm` | runner-bound. Until extracted, its table is the conservative copy described below, so the row can only refuse too much, never too little. Its `source` says `"conservative copy pending runner extraction"`. A Stage 24 exit row tracks it as **awaiting runner**. |
@@ -480,8 +480,8 @@ The check runs in the **optimizer stage** (pipeline stage 5, not PLAN Stage 5), 
 
 | Test | What it proves |
 |------|----------------|
-| `src/tests/python/test_hosted_abi_platform_names.py` (extended) | Every row has a table. The lists are subsets. No ISO C or runtime name is listed. `source` is set. Spot names: `clock_settime` unavailable on both ios rows and declared on both macos rows; `GetFileAttributesA` unavailable on every non-windows row; `arc4random_uniform` available on macos, ios and android but not linux-gnu; `explicit_bzero` available on linux and unavailable on android (bionic in NDK r29 declares it at no API level); `environ` available on linux and unavailable on `windows-aarch64-msvc`; `PATH_MAX`, `STDIN_FILENO`, `S_ISDIR`, `O_ACCMODE`, `timerisset`, the type `timezone`, `daylight` and `tzname` unavailable on `windows-aarch64-msvc`. |
-| `src/tests/btrc/test_hosted_availability.py` (new; both compilers) | For `linux-x86_64`, `windows-x86_64`, `ios-aarch64` and `android-aarch64`: a reachable reference gives the identical message and exit 1; an unreachable one compiles; a C4-guarded one compiles. The `--no-dce` behaviour. |
+| `tests/unit/python/test_hosted_abi_platform_names.py` (extended) | Every row has a table. The lists are subsets. No ISO C or runtime name is listed. `source` is set. Spot names: `clock_settime` unavailable on both ios rows and declared on both macos rows; `GetFileAttributesA` unavailable on every non-windows row; `arc4random_uniform` available on macos, ios and android but not linux-gnu; `explicit_bzero` available on linux and unavailable on android (bionic in NDK r29 declares it at no API level); `environ` available on linux and unavailable on `windows-aarch64-msvc`; `PATH_MAX`, `STDIN_FILENO`, `S_ISDIR`, `O_ACCMODE`, `timerisset`, the type `timezone`, `daylight` and `tzname` unavailable on `windows-aarch64-msvc`. |
+| `tests/unit/btrc/test_hosted_availability.py` (new; both compilers) | For `linux-x86_64`, `windows-x86_64`, `ios-aarch64` and `android-aarch64`: a reachable reference gives the identical message and exit 1; an unreachable one compiles; a C4-guarded one compiles. The `--no-dce` behaviour. |
 | Corpus and BTRSmith | The full corpus through both compilers, and BTRSmith's `application-frontend-check`, stay green on linux-x86_64 and macos-aarch64. This proves the desktop lists are not too strict. |
 
 The Apple spot name is `clock_settime`, not `fork`: the pinned Xcode 27A266a
@@ -541,7 +541,7 @@ The Stage 24 exit's "five new triples" are:
 
 Windows has a row today, but no reader triple. `aarch64-w64-windows-gnu` comes along with x64 at no extra cost. MSVC extraction is W1 (platform-parity P1: "full Windows SDK extraction is W1").
 
-`src/tests/btrc/test_native_import_targets.py` (new; both compilers) imports one C fixture package per row. Its header, `src/tests/native/target_import/target_import.h`, declares:
+`tests/unit/btrc/test_native_import_targets.py` (new; both compilers) imports one C fixture package per row. Its header, `tests/native/target_import/target_import.h`, declares:
 - a record with `long`, `wchar_t`, `size_t`, `bool` and a nested array;
 - an enum;
 - a callback typedef;
@@ -607,7 +607,7 @@ Both compilers always write schema 5. Its JSON is the canonical form of today (s
 
 **Documentation.** `src/language/package-manifest.md` "Native link-plan schemas" gains a schema-5 paragraph. Its statement that "schema 1 is retained for plans without adapters" is replaced by "new compilers write schema 5; readers keep 1, 2 and 4 for host-native plans only". Its predicate section lists the new OS set and `env` (§5).
 
-### 4.2 Builder (`tools/native_plan.py`)
+### 4.2 Builder (`src/runtime/link_plan/native_plan.py`)
 
 - **`ROOT_FIELDS` gains `toolchain`.** The schema check accepts `(1, 2, 4, 5)`. Field sets are exact per schema: `toolchain` is required at 5 and refused below.
 - **Target validation.** `TARGET_OPERATING_SYSTEMS` and `TARGET_ARCHITECTURES` are deleted. The builder imports `TARGET_ROWS` from `src.compiler.python.abi.generated` (it already imports the Python compiler's `artifacts.publication`). At schema 5, `target` must equal the row for `label` exactly. At schemas 1, 2 and 4, `{os, arch}` must map to a `compiler_host` row equal to `PackageTarget.host()`, or the plan is refused: `legacy native link plan for <os>-<arch> cannot be built on host <label>; regenerate it as schema 5`.
@@ -618,7 +618,7 @@ Both compilers always write schema 5. Its JSON is the canonical form of today (s
     - `xcrun` rows: `xcrun --sdk <name> clang` with `target-arguments` and `-isysroot`.
     - `ndk` rows: `$NDK/toolchains/llvm/prebuilt/<host>/bin/clang` with `target-arguments` and `--sysroot=`.
     - `windows-sdk` rows: clang with `target-arguments` and the SDK include and library set (runner-bound).
-- **Discovery.** Sysroot resolution, which lives only here and in the test harness, is a new class `TargetToolchain` in `tools/native_plan.py`:
+- **Discovery.** Sysroot resolution, which lives only here and in the test harness, is a new class `TargetToolchain` in `src/runtime/link_plan/native_plan.py`:
   - `xcrun`: `xcrun --sdk <name> --show-sdk-path`;
   - `ndk`: `$ANDROID_NDK_HOME`, else `$ANDROID_HOME/ndk/29.0.14206865`;
   - `zig-mingw`: the `.lib_dir` field of `zig env` (ZON output in 0.16.0, not JSON) joined with `libc`.
@@ -634,14 +634,14 @@ The JSON in §4.1 is the **frozen** schema for the fan-out's native-plan owner a
 | Test | What it proves |
 |------|----------------|
 | `src/tests/btrc/test_link_plan_parity.py` (new; both compilers) | For each of the 11 rows, over three fixture packages (plain C units; a C++ unit with generated units; `--emit-units` split), both compilers' `--emit-link-plan` output is byte-identical. One golden per row lives under `src/tests/fixtures/link_plan_v5/`. No toolchain is needed, so this runs on Linux. |
-| `src/tests/python/test_native_plan_builder.py` (extended) | v5 field sets; legacy plans only on the host row; empty target arguments refused off-host; the frameworks and pkg-config row rules; sysroot identity mismatch; `NativeBuildReport.target` is the label. |
+| `tests/unit/python/test_native_plan_builder.py` (extended) | v5 field sets; legacy plans only on the host row; empty target arguments refused off-host; the frameworks and pkg-config row rules; sysroot identity mismatch; `NativeBuildReport.target` is the label. |
 | `src/tests/python/test_native_plan_cross.py` (new) | Builds a v5 plan for `windows-x86_64` with zig on Linux and checks the PE machine with `ExecutableFormatInspector`. Builds `android-aarch64` with the NDK (NDK-bound) and checks the ELF machine and 16 KiB alignment (`-z max-page-size=16384`, which clang 21 already passes). Builds `ios-aarch64-simulator` on the Mac (Mac-bound) and checks the Mach-O platform `IOSSIMULATOR`. |
 
 **Exit evidence:**
 - link-plan parity green for all 11 rows on Linux;
 - the cross builds: windows on Linux, android with the NDK, ios on the Mac;
 - `test_native_plan_builder.py` and every existing link-plan consumer test updated to schema 5, which flips the `"schema": 1` goldens;
-- BTRSmith's Makefiles read plans only through `tools/native_plan.py`, so the reader change is invisible to them. Host-row builds keep today's driver and flags (§4.2: no `--target` on the host row), so BTRSmith's macOS objects keep today's minimum OS, which comes from `MACOSX_DEPLOYMENT_TARGET` or the SDK default (`tools/perf.py:288` lists it as a build input). The builder records the effective deployment target in `NativeBuildReport` and, when it differs from the row's `minimum_version`, reports it as a warning, not a failure: Stage 28's "host builds byte-identical to before" stays true. Evidence: BTRSmith's Mac objects built before and after sub-batch 3 compare equal (`LC_BUILD_VERSION` included), plus its `application-frontend-check`. Owner question Q1 decides whether the row minimum later becomes binding on host builds.
+- BTRSmith's Makefiles read plans only through `src/runtime/link_plan/native_plan.py`, so the reader change is invisible to them. Host-row builds keep today's driver and flags (§4.2: no `--target` on the host row), so BTRSmith's macOS objects keep today's minimum OS, which comes from `MACOSX_DEPLOYMENT_TARGET` or the SDK default (`tests/benchmarks/perf.py:288` lists it as a build input). The builder records the effective deployment target in `NativeBuildReport` and, when it differs from the row's `minimum_version`, reports it as a warning, not a failure: Stage 28's "host builds byte-identical to before" stays true. Evidence: BTRSmith's Mac objects built before and after sub-batch 3 compare equal (`LC_BUILD_VERSION` included), plus its `application-frontend-check`. Owner question Q1 decides whether the row minimum later becomes binding on host builds.
 
 ## 5. `platforms-p1-provider-filters`
 
@@ -676,17 +676,17 @@ The selector must be exactly that one OS, never empty. Both manifest parsers enf
 
 ### 5.3 The provider matrix
 
-`src/tests/python/test_target_provider_matrix.py` (new) resolves, for each of the 11 rows:
+`tests/unit/python/test_target_provider_matrix.py` (new) resolves, for each of the 11 rows:
 - every stdlib group manifest;
 - `examples/` packages with a `btrc.toml`;
 - the native test packages.
 
-It resolves with every export imported, through the reference package resolver. A parity variant in `src/tests/btrc/` does the same through btrcc's `FrontendMain --target`. It then classifies every selected provider, binding, header, framework and pkg-config record:
+It resolves with every export imported, through the reference package resolver. A parity variant in `tests/unit/btrc/` does the same through btrcc's `FrontendMain --target`. It then classifies every selected provider, binding, header, framework and pkg-config record:
 - **foreign:** a platform segment or framework whose OS differs from the row's. Zero is required: this is the exit.
 - **missing:** a configured module with no provider for the row. It is reported, and is expected for `GUI`, `Audio`, `Tray` and `UI` on mobile until Stages 31–35. The test compares the missing set with `docs/design/platform-inventory.toml`'s `missing`/`os-restricted` cells and fails on any disagreement, so the two stay one denominator.
 - **portable:** the rest.
 
-**Audit, part of the item.** Every stdlib native declaration with an empty `os` array now also matches ios and android. The provider-filter writer lists them, about a dozen per the P0 inventory, and gives each an explicit `os` or a reason to stay portable. Today every platform-directory record in `src/stdlib/GUI/btrc.toml` already selects its own OS (`:27-44` binds `Linux/SDL.h` with `os = ["linux"]`), so the rule should hold there from the start. The matrix will show whether any other manifest breaks it.
+**Audit, part of the item.** Every stdlib native declaration with an empty `os` array now also matches ios and android. The provider-filter writer lists them, about a dozen per the P0 inventory, and gives each an explicit `os` or a reason to stay portable. Today every platform-directory record in `src/stdlib/UI/Native/btrc.toml` already selects its own OS (`:27-44` binds `Linux/SDL.h` with `os = ["linux"]`), so the rule should hold there from the start. The matrix will show whether any other manifest breaks it.
 
 **Exit evidence:** zero foreign records for every row through both frontends; the missing set equals the inventory; `make test` green. All of this runs on Linux, because it reads only manifests.
 
@@ -708,16 +708,16 @@ Every cache key that can depend on the target spells the **canonical label** fro
 | Module units (`modules.py:863`; `ModuleUnits.btrc:1817`) | raw `options.target` | Label. |
 | btrc `ValidationRecords` (`ModuleUnits.btrc:2705`) | `target=options.target` | `target=<label>`; context version `validation-record-v5`. |
 | Prebuilt stdlib archive (`artifacts/stdlib.py:75-170`, `:276-300`) | hash of the composed stdlib text | **Changed.** `StdlibArchiveManifest.SCHEMA` goes from 5 to 6, because `valid()` requires the exact field set. The manifest gains `target` (the label) and `target_spec` (`TARGET_SPEC_FINGERPRINT`). The archive holds emitted C, which depends on widths and hosted availability, not only on conditioned text. It is an artifact with one slot per stdlib directory, not a cache, so a mismatch is not a silent miss: `load` raises the existing `ArchiveVersionError` with `prebuilt stdlib archive was built for <label>; regenerate it for <label>`. The matrix (§6.3) asserts that refusal, which is the poisoning guard for this row. |
-| Native header reads (`native_imports.py:951-1017`; `NativeHeaderProcess.btrc:67-77`; the reader's own cache in `tools/NativeHeaderReader.cpp`) | the argv (`--target=`, `-isysroot <path>`); the reader re-checks every recorded file's inode, size, mtime and content digest before reuse (`NativeTraceVerifier`, `NativeFileTrace`, `:1306-1340`, `:1518+`, `:2465`) | **Unchanged.** An in-place Xcode or NDK update already misses there. The request stays `btrc.native-read.v1`: the reader accepts only that exact five-key request (`:2747`), so a v2 would break every pinned reader, including `bsm_env.sh`'s. The `--target=` in the argv separates rows. |
+| Native header reads (`native_imports.py:951-1017`; `NativeHeaderProcess.btrc:67-77`; the reader's own cache in `src/compiler/native_readers/NativeHeaderReader.cpp`) | the argv (`--target=`, `-isysroot <path>`); the reader re-checks every recorded file's inode, size, mtime and content digest before reuse (`NativeTraceVerifier`, `NativeFileTrace`, `:1306-1340`, `:1518+`, `:2465`) | **Unchanged.** An in-place Xcode or NDK update already misses there. The request stays `btrc.native-read.v1`: the reader accepts only that exact five-key request (`:2747`), so a v2 would break every pinned reader, including `bsm_env.sh`'s. The `--target=` in the argv separates rows. |
 | Native resolution fingerprint (`native_imports.py:782-788`; btrc twin) | `btrc-native-resolution-v3` | v4, with the label and the sysroot identity. |
 | Directive cache, stdlib AST cache | conditioned text (C4) | Unchanged. Conditioned text is a pure function of raw text and label. |
 | LSP `UnitCache` (C4) | target label plus environment identity | Unchanged in shape. The label is now the `btrc.target` setting's (§1.10). |
-| Builder object cache, `_DarwinLinkReceipt`, `_RetainedGenerations` (`tools/native_plan.py`) | target `os-arch`; Darwin receipts only on macOS | Label plus sysroot identity. Darwin receipts apply to macos and ios rows; any other row relinks (`:1182-1184`). |
+| Builder object cache, `_DarwinLinkReceipt`, `_RetainedGenerations` (`src/runtime/link_plan/native_plan.py`) | target `os-arch`; Darwin receipts only on macOS | Label plus sysroot identity. Darwin receipts apply to macos and ios rows; any other row relinks (`:1182-1184`). |
 | Test-harness btrcc cache (`build/test-btrcc/<fingerprint>`) | compiler sources and the C compiler | Unchanged. It is the host compiler, not a target artifact. |
 
 ### 6.3 The cache-poisoning matrix
 
-`src/tests/btrc/test_target_cache_identity.py` is new and covers both compilers. For each cache above that a compile can reach, and for each **axis pair** below, it runs four steps:
+`tests/unit/btrc/test_target_cache_identity.py` is new and covers both compilers. For each cache above that a compile can reach, and for each **axis pair** below, it runs four steps:
 1. A cold compile under A.
 2. A warm compile under B. It must miss, and its output must equal a cold compile under B.
 3. A warm compile under A. It must hit, and its output must equal step 1.
@@ -740,7 +740,7 @@ The program uses `#if defined(_WIN32)`, `long`, a hosted name unavailable on one
 
 **As landed (CL-P1-15).**
 - Each step compiles twice. A fresh output prefix, which every whole-program key covers, is answered by the module units and btrcc's validation records. One fixed prefix is answered by the whole-program artifacts. btrcc's counters come from `BTRC_TIMING` (`artifact-hit`, `module-units=lowered:N,reused:M`, `a-records-stored(replayed=R,journaled=J)`); the reference's from `CompilerResult` (`cache_hit`, `module_units_lowered`/`reused`).
-- The binding reads through the dev shell's real reader with a stub sysroot per row (`src/tests/native_targets.py`), so every row but `windows-aarch64-msvc` reads natively on any host, the iOS rows included. The msvc row's `windows-sdk` sysroot is validated only on its runner, so the binding's `env` leaves it out and an `#if` keeps its call out of that program. The iOS read against the real SDKs stays MAC-P1-07's row.
+- The binding reads through the dev shell's real reader with a stub sysroot per row (`tests/harness/native_targets.py`), so every row but `windows-aarch64-msvc` reads natively on any host, the iOS rows included. The msvc row's `windows-sdk` sysroot is validated only on its runner, so the binding's `env` leaves it out and an `#if` keeps its call out of that program. The iOS read against the real SDKs stays MAC-P1-07's row.
 - The sysroot row rewrites one directory's identity file in place, so only the identity changes. Every key that carries the native identity misses: the whole-program artifacts, through the native resolution fingerprint, in both compilers. Module units and validation records key the declarations a read returned, never the sysroot that served them, so identical reads reuse them, and the matrix asserts that reuse with output equal to a cold compile.
 - With no `--target`, the inferred host keys every cache as its label does: the reference's module units now spell the resolved row's label rather than the absent option.
 - The spec fingerprint row: the reference's toolchain fingerprint covers `abi/generated.py`; btrcc salts every stored key with its executable's content, so a byte-identical copy reuses units and a changed one lowers them again.
@@ -754,7 +754,7 @@ The program uses `#if defined(_WIN32)`, `long`, a hosted name unavailable on one
 The fixture is the Stage 25 "ABI fixture runs on every host" input. Stage 24 builds and statically checks it; Stage 25 runs it.
 
 **Files.** `native/` is a non-corpus directory (`corpus_files.NON_CORPUS_DIRECTORIES`) with a dedicated driver:
-- `src/tests/native/target_abi/TargetAbi.btrc` is the program. It imports `target_abi.h` through the package's `btrc.toml` binding, and it calls and receives the following:
+- `tests/native/target_abi/TargetAbi.btrc` is the program. It imports `target_abi.h` through the package's `btrc.toml` binding, and it calls and receives the following:
   - `long`, `unsigned long`, `size_t`, `ptrdiff_t`, `wchar_t`, `bool`, `char`, `signed char` and `long double` (passed through `double` helpers where btrc lacks a `long double` value type);
   - a record with mixed widths;
   - a packed record (`#pragma pack(1)`), passed and returned by value;
@@ -765,12 +765,12 @@ The fixture is the Stage 25 "ABI fixture runs on every host" input. Stage 24 bui
   - an enum.
 
   It prints one line per check.
-- `src/tests/native/target_abi/target_abi.c` and `target_abi.h` are the C side (one casing per pair, as `background_job_probe.c/.h`), declared by `src/tests/native/target_abi/btrc.toml` (`[[native.sources]]`, `[[native.headers]]`, `[[native.bindings]]`). They include `_Static_assert`s generated from the row (§7.1).
-- `src/tests/native/target_abi/target_abi.expected` holds the golden lines, in the native drivers' `<name>.expected` convention. They are the same on every row, because the program prints facts it checked, not raw sizes.
+- `tests/native/target_abi/target_abi.c` and `target_abi.h` are the C side (one casing per pair, as `background_job_probe.c/.h`), declared by `tests/native/target_abi/btrc.toml` (`[[native.sources]]`, `[[native.headers]]`, `[[native.bindings]]`). They include `_Static_assert`s generated from the row (§7.1).
+- `tests/native/target_abi/target_abi.expected` holds the golden lines, in the native drivers' `<name>.expected` convention. They are the same on every row, because the program prints facts it checked, not raw sizes.
 
 ### 7.1 Static half (Stage 24)
 
-`src/tests/btrc/test_target_abi_fixture.py` (new; both compilers) renders `target_abi_static.h` from the selected row:
+`tests/unit/btrc/test_target_abi_fixture.py` (new; both compilers) renders `target_abi_static.h` from the selected row:
 - `_Static_assert(sizeof(long) == <sizeof_long>, …)`, and likewise for `wchar_t`, `long double`, pointers and `size_t`;
 - the signedness of `char` and `wchar_t` (`(char)-1 < 0`);
 - `offsetof` for each record field, as the native reader reported it for that triple (§3.3).
@@ -810,12 +810,12 @@ The same files are run by each Stage 25 host lane, and the golden is compared. N
 
 PLAN.md Stage 24 fixes the order: spec; ABI names; importers plus native plan; filters plus cache. Each sub-batch is gated before the next merges (D5). Every behaviour commit changes Python first and then its btrc twin, in one commit. Where PLAN's fan-out names a pair ("2 consumer writers (Python, btrc)", "an importer pair"), the Python writer hands its finished, tested change to the btrc writer on one branch, and the btrc writer lands both as one commit; neither half merges alone.
 
-1. **Spec** (`platforms-p1-target-spec`). Serial: the spec owner is the only writer of `targets.toml` and of `tools/compiler_codegen/hosted_abi.py`'s `TargetManifest`.
+1. **Spec** (`platforms-p1-target-spec`). Serial: the spec owner is the only writer of `targets.toml` and of `src/compiler/codegen/hosted_abi.py`'s `TargetManifest`.
    - **Commit 1a:** the schema-2 spec, the generator, the generated modules, and the `test_hosted_abi_contract.py` and `test_target_macro_table.py` extensions. No behaviour change.
    - **Commit 1b:** `PackageTarget`/`FePackageTarget` reading the rows, the unified message, host inference, `TargetCatalog`, and `test_target_contract.py`.
    - **Commit 1c:** the data model in both analyzers, `test_target_data_model.py`, and the C4 test extension.
    - **Commit 1d:** the LSP setting.
-   - **Gate:** the generated-source check, lint, format-check, the btrcc fixture rebuild, `make test`, the bootstrap fixed point, zero analyzer warnings, `boundary-check`, and, for commit 1d, `make extension` and the VS Code tests (`src/tests/vscode/target_setting.test.js`, new).
+   - **Gate:** the generated-source check, lint, format-check, the btrcc fixture rebuild, `make test`, the bootstrap fixed point, zero analyzer warnings, `boundary-check`, and, for commit 1d, `make extension` and the VS Code tests (`tests/unit/vscode/target_setting.test.js`, new).
 2. **ABI names** (`platforms-p1-hosted-abi-targets`). Three read-only extractors (iOS SDK on the Mac, NDK bionic, MinGW) hand their lists to one integrator, the only writer of `hosted_abi.toml`.
    - **Commit 2a:** the schema-3 spec and generated tables.
    - **Commit 2b:** the optimizer check in both compilers.
@@ -853,7 +853,7 @@ PLAN.md Stage 24 fixes the order: spec; ABI names; importers plus native plan; f
 ## Hand-offs
 
 - **Stage 25 (`platforms-p2-runtime-semantics`).**
-  - `__btrc_target_platform()` returns 1 on iOS and 2 on Android today, so `Library.Platform`, `ApplicationDirectories` (`:201`) and `WorkerPoolProvider` (`:181`) would treat iOS as macOS and Android as Linux.
+  - `__btrc_target_platform()` returns 1 on iOS and 2 on Android today, so `Library.System.Platform`, `ApplicationDirectories` (`:201`) and `WorkerPoolProvider` (`:181`) would treat iOS as macOS and Android as Linux.
   - Stage 25 adds codes 4 (iOS) and 5 (Android). Their tests are `__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__` and `__ANDROID__`, both compiler-defined. That is a D14 runtime re-capture, which D14 already approves for the P2 probes.
   - Until then, the hosted availability check (§2) and the provider matrix (§5) keep mobile builds from silently using desktop paths that do not exist there.
 - **Stage 25 host lanes** run §7's dynamic half.
@@ -931,7 +931,7 @@ Every blocking finding is resolved below. Findings that two reviewers raised app
 | (T, R) `TARGET_OS_EMBEDDED` needs two value-0 rows, the count of names leaving the foreign list was wrong, and `""` must be a legal selector element. | Fixed in §1.3. |
 | (R) The slice mapping contradicted itself. | Now one-to-many, with the desktop rows exempt (§1.2). |
 | (R) The C4 amendment list was incomplete. | Expanded under [Hand-offs](#hand-offs). |
-| (R) The extractor sat in the normatively inventoried `tools/compiler_codegen/`. | Moved to `tools/hosted_platform.py` (§2.3). |
+| (R) The extractor sat in the normatively inventoried `src/compiler/codegen/`. | Moved to `src/runtime/link_plan/hosted_platform.py` (§2.3). |
 | (R) A copied MSVC availability list would be permissive. | It is a conservative copy instead (§2.3). |
 | (R) Apple availability is weaker than bionic's. | Recorded as a gap; `-Wunguarded-availability` covers it in Stage 24 (§2.4). |
 | (R) Fixture naming did not follow the native conventions. | `target_abi.c`/`.h`, a package `btrc.toml` and `target_abi.expected` (§7). |

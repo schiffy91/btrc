@@ -151,7 +151,7 @@ are distinct; IOS cannot alias MacOS. Shared policy and byte conversion live
 in portable HTTP files with no foreign SDK imports. Any new portable files need
 the CX-P2-09 owner/CL-P2-01 scope recorded before editing them.
 
-Every Linux facade consumer (including server-only `import Library.HTTP;`)
+Every Linux facade consumer (including server-only `import Library.Net.HTTP;`)
 therefore needs libcurl development/pkg-config inputs **and**
 BTRC_NATIVE_HEADER_READER, a matching explicit BTRC_NATIVE_TARGET triple and
 BTRC_NATIVE_SYSROOT. The pinned dev shell supplies these; the harness and
@@ -422,7 +422,7 @@ NSURLSession wait whose delegate uses that same thread is forbidden.
 
 Cancellation is an additive operation, not a claim about current HTTPClient.
 A pre-cancelled request starts no I/O. Reuse the existing
-`Library.BackgroundJobs.BackgroundJobExecutor` type `BackgroundJobCancellation`:
+`Library.System.Concurrency.BackgroundJobExecutor` type `BackgroundJobCancellation`:
 `request()` release-stores its Atomic<bool>, and `requested()` acquire-loads it
 (BackgroundJobExecutor.btrc:65–73). HTTPRequestOptions retains that object for
 the duration of perform; no new IO type or compiler-import edit is needed.
@@ -466,7 +466,7 @@ quiescent. Underlying platform DNS/cancel
 behavior must be measured before promising this as a universal latency SLA.
 For blocking JNI I/O, disconnect/close and finite read/connect timeouts need a
 retained R1 native owner; do not share a JNIEnv between threads. Obtain each
-thread's JNIEnv only from the src/stdlib/Java thread key, never direct attach or
+thread's JNIEnv only from the src/stdlib/Interop/Java thread key, never direct attach or
 detach. DNS that cannot be interrupted (InetAddress, synchronous libcurl or libcurl
 with the threaded resolver)
 runs on a provider-owned native worker. The caller's monotonic wait can expire,
@@ -894,7 +894,7 @@ error field or output channel. iOS server policy still awaits Q7 reconciliation.
 
 ## Curl-free endpoint and trust fixture plan
 
-CX-P2-09 owns src/tests/native/http/ and test_http_transports.py. Build and run
+CX-P2-09 owns tests/native/http/ and test_http_transports.py. Build and run
 through both frontends. A real BTRC HTTPServer loopback fixture serves text,
 exact Bytes echo, 404 bodies, redirects and controlled sizes. A small raw
 fixture supplements it for intentionally malformed responses, chunk splitting,
@@ -1046,10 +1046,10 @@ no automatic runtime fallback from a failed native request to curl.
 
 Until their real providers land, windows/ios/android HTTPTransport rows remain
 Stage-24 missing, not stub providers. Because the facade imports HTTPClient,
-`import Library.HTTP;` now fails with `module ... has no provider for target`,
+`import Library.Net.HTTP;` now fails with `module ... has no provider for target`,
 including server-only programs. The runtime row-10 unavailable diagnostic
 cannot fire on those imports. This is an explicit temporary facade regression:
-server-only users import Library.HTTP.HTTPServer and Library.HTTP.HTTPSocket
+server-only users import Library.Net.HTTP.HTTPServer and Library.Net.HTTP.HTTPSocket
 directly; codec users import the specific codec owner. The separate server
 hook's complete interim rows above keep those direct imports buildable.
 
@@ -1173,7 +1173,7 @@ Expected / actual: Add explicit CL-P1-10 and CL-P1-14/15 dependencies to CX-P2-1
 Blocks: Platform implementation acceptance. Workaround: none; this revision does not edit workflows or workstream assignments.
 
 REQUEST(CL-P2-01): Apply final integration fragments for HTTP/btrc.toml transport/socket/start-policy rows, fixture-only trust exports, target-applicability restrictions and inventory per-target reason/regression/aggregate/server cells.
-Expected / actual: Missing transports cause a documented Library.HTTP facade compile-time regression; add restricted Http/HttpFramingSafety/HttpClientLocal applicability citing HTTPClient, not nonexistent mobile expected-skip manifests. README gives direct server/codec imports and Linux native-tool inputs. Complete interim Unix start-policy rows preserve server imports with declared restrictions. Preserve MacOS legacy provider/common real corpus/separate shim fixture until atomic NSURLSession replacement, with process guards, unsupported additive calls and temporary capability rules; no early native/curl-free claim.
+Expected / actual: Missing transports cause a documented Library.Net.HTTP facade compile-time regression; add restricted Http/HttpFramingSafety/HttpClientLocal applicability citing HTTPClient, not nonexistent mobile expected-skip manifests. README gives direct server/codec imports and Linux native-tool inputs. Complete interim Unix start-policy rows preserve server imports with declared restrictions. Preserve MacOS legacy provider/common real corpus/separate shim fixture until atomic NSURLSession replacement, with process guards, unsupported additive calls and temporary capability rules; no early native/curl-free claim.
 Blocks: Green, accurately qualified platform landing.
 Workaround: None. Any macOS cleartext exception or exact-capacity Bytes requirement needs a separate concrete request rather than disabling ATS or changing compiler imports.
 ```

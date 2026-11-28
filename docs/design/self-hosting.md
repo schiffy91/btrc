@@ -28,7 +28,7 @@ btrcc1(btrcc source) -> btrcc2
 btrcc2(btrcc source) -> btrcc3.c
 ```
 
-`src/tests/btrc/test_bootstrap.py` requires `btrcc2.c == btrcc3.c` byte for
+`tests/unit/btrc/test_bootstrap.py` requires `btrcc2.c == btrcc3.c` byte for
 byte. This fixed point proves that the self-built compiler reproduces itself;
 the same suite also compiles and runs a representative program with the
 self-built binary.
@@ -102,13 +102,13 @@ same representation. Dispatch is explicit and lowering remains isolated in IR
 generation; the emitter only formats structured IR.
 
 `src/compiler/btrc/generated/ast/Node.btrc` is generated from
-`src/language/ast.asdl` by `tools/compiler_codegen/ast.py`.
+`src/language/ast.asdl` by `src/compiler/codegen/ast.py`.
 `make compiler-codegen-generate` regenerates and validates it. Never edit the generated
 node file directly.
 
 ## Shared runtime contract
 
-`src/runtime/c/manifest.toml` describes helper names, dependencies, headers,
+`src/runtime/core/manifest.toml` describes helper names, dependencies, headers,
 features, source markers, and deterministic order for the shared pre-authored
 runtime assets: `core.c`, `collections.c`, `cycles.c`, `mutex.c`, `process.c`,
 `strings.c`, `threads.c`, `trycatch.c`, `gpu.c`, and `btrc_rt.h`.
@@ -131,7 +131,7 @@ make bootstrap              # self-hosted fixed point
 make test-c11               # GCC/Clang optimization matrix, warnings as errors
 ```
 
-The unified runner is `src/tests/runner.py`; `--compilers=python,btrc` selects
+The unified runner is `tests/harness/runner.py`; `--compilers=python,btrc` selects
 both implementations. Compiler failure is always a failure—there is no legacy
 runner that converts unsupported self-host cases into skips.
 
@@ -141,5 +141,5 @@ The self-host parser records the first failed token expectation with its
 line/column and expected/actual token, then unwinds to `parseProgram()` without
 process termination in token helpers. Both parser-stage and production drivers
 report the diagnostic, return nonzero, and stop before analysis or IR
-generation. `src/tests/btrc/test_parser_diagnostics.py` exercises the built
+generation. `tests/unit/btrc/test_parser_diagnostics.py` exercises the built
 drivers on invalid and valid source.

@@ -1,16 +1,16 @@
 # Terminal processes
 
-`import Library.Terminal.PTYProcess;` provides `PTYProcess` on Linux and macOS.
+`import Library.System.Terminal.PTYProcess;` provides `PTYProcess` on Linux and macOS.
 It starts an executable with a controlling pseudo-terminal; arguments include
 `argv[0]`, and the supplied environment replaces the inherited environment.
 `start` returns null if setup fails. An executable that cannot be executed exits
 with status 127.
 
 ```btrc
-import Library.Bytes;
-import Library.Terminal.PTYProcess;
-import Library.Timer;
-import Library.Vector;
+import Library.Core.Bytes;
+import Library.System.Terminal.PTYProcess;
+import Library.Core.Time.Timer;
+import Library.Core.Collections.Vector;
 
 var child = PTYProcess.start("/bin/sh", ["sh", "-c", "printf ready; read answer"], []);
 if (child == null) { throw "Cannot start child"; }
