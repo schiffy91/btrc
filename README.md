@@ -35,7 +35,7 @@ Instead of forcing every application team to absorb those sins into its own code
 | Fast, tiny native binaries (KB/MB), no GC pauses | Yes | Yes | Yes | No | No (GC) | Yes | Yes |
 | Memory-safe by default, manual override when needed | Yes | Borrow checker | Yes | Yes (GC) | Yes (GC) | No | No |
 | Links existing native libraries (C, C++, ObjC, Java, COM) | Yes | FFI / `unsafe` | Interop layer | Native glue | `cgo` overhead | Partial | C native / partial |
-| Unified CPU + GPU shaders (Metal, Vulkan, CUDA; offline WGSL) | Yes | External crates | Metal only | No | No | No | No |
+| Unified CPU + GPU shaders (Metal, Vulkan, CUDA, WebGPU) | Yes | External crates | Metal only | No | No | No | No |
 | Native UI + batteries-included stdlib (all 7 platforms) | Yes | No | Apple-first | Webview only | Partial | No | No |
 | In-distribution syntax for agents & fast human review | Yes | Steep | Moderate | Yes | Yes | Rough | Moderate |
 | Built-in sandboxed plugins in the same language | Yes | No | No | Partial | No | No | No |
@@ -47,7 +47,7 @@ btrc is a self-hosted six-stage compiler (Lexer, Parser, Analyzer, IR Generator,
 
 - **Strict C11 and WebAssembly output.** For CPU code, btrc emits clean, warning-free C11 across parallel module units compiled by Clang, GCC, MSVC, or Emscripten (`wasm32-web`). You get decades of native codegen optimization, standard debuggers, and sanitizers (ASan, UBSan, TSan) with zero runtime VM overhead.
 - **Memory management without a GC.** Classes use automatic reference counting with a cycle collector, avoiding stop-the-world pauses. The optimizer eliminates most refcount traffic statically through borrowed parameter inference, retain/release elision, escape-analysis stack promotion, and non-atomic thread-local counts. Value `struct`s carry zero header overhead, `@realtime` verifies zero allocations at compile time, and raw pointers remain available when you opt in.
-- **First-class GPU shaders.** Mark functions `@gpu compute`, `@gpu vertex`, or `@gpu pixel` using plain value `struct`s and regular pure btrc helpers. The compiler verifies GPU legality and CPU/GPU struct byte layouts at compile time, then emits native **Metal (MSL)** on Apple, **Vulkan (SPIR-V)** on Linux, Windows, and Android, **CUDA (PTX + cuBLAS)** on NVIDIA, and **WGSL** for offline validation with `--gpu-target wgsl`.
+- **First-class GPU shaders.** Mark functions `@gpu compute`, `@gpu vertex`, or `@gpu pixel` using plain value `struct`s and regular pure btrc helpers. The compiler verifies GPU legality and CPU/GPU struct byte layouts at compile time, then emits native **Metal (MSL)** on Apple, **Vulkan (SPIR-V)** on Linux, Windows, and Android, **CUDA (PTX + cuBLAS)** on NVIDIA, and **WebGPU (WGSL)** on Web.
 - **Native OS integration and zero-copy interop.** The 11-domain standard library is written in btrc and binds directly to each OS (`UI.Native` maps to AppKit, UIKit, Wayland, Win32, Android Views, and real browser DOM; `UI.Canvas` renders directly to native GPU surfaces). Existing C, C++, Objective-C, Java, COM, and DBus libraries link through `btrc.toml`, and `Library.Scripting` embeds a virtualized bytecode VM with JSON-configured permissions for safe user plugins in the same language.
 
 ## There is no free lunch
