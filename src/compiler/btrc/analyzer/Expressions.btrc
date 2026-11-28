@@ -914,26 +914,17 @@ class ExpressionTypeResolver {
      * body, or "void" for a block body without annotation (mirrors lambdas.py's
      * return-type resolution + the analyzer storing the lambda type as __fn_ptr). */
 	private Node lambdaFnPtrType(Node node, Analyzed a, OperatorSemantics operators, Map<string, Node> varTypes) {
-		Node u = Node();
-		u.kind = NK_TYPE_EXPR;
-		u.base = "__fn_ptr";
-		Vector<Node> ga = [];
-		/* arg[0] is the explicit or structurally inferred return type. */
-		Node ret = self.inferredLambdaReturnType(node, a, operators, varTypes);
-		if ((a.isClass(ret.base) || a.isGenericClass(ret.base) || a.isInterface(ret.base)) && ret.pointerDepth == 0 && !ret.isArray) {
-			ret = SemanticTypeSystem.classReference(ret);
+		Node signature = SemanticTypeSystem.primitive("__fn_ptr");
+		Node result = self.inferredLambdaReturnType(node, a, operators, varTypes);
+		signature.genericArgsMut().push(TypeShape.copyTree(result));
+		for parameter in node.params() {
+			Node? written = parameter.type;
+			signature.genericArgsMut().push(written == null ? SemanticTypeSystem.primitive("int") : TypeShape.copyTree(written));
 		}
-		ga.push(ret);
-		/* arg[1..] = parameter types. */
-		int i = 0;
-		while (i < node.params().length) {
-			Node p = node.params().get(i);
-			if (p.type != null) { ga.push(p.type); }
-			else { ga.push(SemanticTypeSystem.primitive("int")); }
-			i = i + 1;
-		}
-		u.genericArgsStorage = ga;
-		return u;
+		/* Normalize the signature's own copies just as a declared function
+		 * pointer does. The lambda's source types keep their written shapes. */
+		SemanticTypeSystem.upgradeConcreteTypeGenericArgs(signature, a);
+		return signature;
 	}
 
 	/* Walk an AST subtree and collect all Identifier names into `names` (value
