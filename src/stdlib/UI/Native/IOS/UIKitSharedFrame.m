@@ -1,3 +1,4 @@
+#import "../SharedFrameIOSurface.h"
 #import "../Shim/SharedFrame.h"
 #import "SharedFrameXPC.h"
 #import "UIKitShimPrivate.h"
@@ -40,10 +41,7 @@ static NSMutableDictionary<NSString *, BTRCFrameSession *> *sessions(void) {
 		@synchronized (sessions()) {
 			BTRCFrameSession *session = [sessions() objectForKey:address];
 			if (session && session.producer == caller.processIdentifier) {
-				NSInteger w = surface.width, h = surface.height;
-				if (w > 0 && h > 0 && w <= 16384 && h <= 16384 && w * h <= 16777216 &&
-				    surface.pixelFormat == 0x42475241 && surface.planeCount == 0 &&
-				    surface.bytesPerElement == 4 && surface.bytesPerRow >= w * 4) {
+				if (btrcSharedFrameIOSurface((__bridge IOSurfaceRef)surface)) {
 					session.pending = surface;
 					accepted = YES;
 				}

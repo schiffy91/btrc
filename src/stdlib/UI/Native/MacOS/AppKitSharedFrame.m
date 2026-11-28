@@ -1,3 +1,4 @@
+#import "../SharedFrameIOSurface.h"
 #import "AppKitSharedFrame.h"
 #import <AVFoundation/AVFoundation.h>
 #import <IOSurface/IOSurface.h>
@@ -37,11 +38,7 @@ static IOSurfaceRef receiveFrame(mach_port_t port, pid_t producer) {
 }
 
 static CMSampleBufferRef createSample(IOSurfaceRef surface) {
-	size_t w = IOSurfaceGetWidth(surface), h = IOSurfaceGetHeight(surface);
-	if (!w || !h || w > 16384 || h > 16384 || w*h > 16777216 ||
-		IOSurfaceGetPixelFormat(surface) != kCVPixelFormatType_32BGRA ||
-		IOSurfaceGetPlaneCount(surface) != 0 || IOSurfaceGetBytesPerElement(surface) != 4 ||
-		IOSurfaceGetBytesPerRow(surface) < w*4) { return NULL; }
+	if (!btrcSharedFrameIOSurface(surface)) { return NULL; }
 	CVPixelBufferRef pixels = NULL;
 	CMVideoFormatDescriptionRef format = NULL;
 	CMSampleBufferRef sample = NULL;

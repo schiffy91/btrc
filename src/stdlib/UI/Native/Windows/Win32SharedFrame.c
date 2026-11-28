@@ -1,3 +1,4 @@
+#include "../SharedFrameLayout.h"
 #include "Win32ShimPrivate.h"
 #include "SharedFrameDXGI.h"
 #include "../Shim/SharedFrame.h"
@@ -175,8 +176,7 @@ static bool sizeBuffers(BtrcFrameView *view, UINT width, UINT height) {
 static bool presentTexture(BtrcFrameView *view, ID3D11Texture2D *texture) {
 	D3D11_TEXTURE2D_DESC desc;
 	ID3D11Texture2D_GetDesc(texture, &desc);
-	if (!desc.Width || !desc.Height || desc.Width > 16384 || desc.Height > 16384 ||
-	    (uint64_t)desc.Width * desc.Height > 16777216 || desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM ||
+	if (!btrcSharedFrameDimensions(desc.Width, desc.Height) || desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM ||
 	    desc.ArraySize != 1 || desc.MipLevels != 1 || desc.SampleDesc.Count != 1) { return false; }
 	IDXGIKeyedMutex *mutex = NULL;
 	if (FAILED(ID3D11Texture2D_QueryInterface(texture, &IID_IDXGIKeyedMutex, (void **)&mutex))) { return false; }

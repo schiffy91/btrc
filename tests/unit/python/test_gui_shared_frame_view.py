@@ -45,8 +45,9 @@ def read_output(process):
     return lines
 
 
-def send(process, lines, address, width, format_code):
-    process.stdin.write(f"{address} {width} {format_code}\n")
+def send(process, lines, address, width, format_code, *, height=None):
+    dimensions = "" if height is None else f" {height}"
+    process.stdin.write(f"{address} {width} {format_code}{dimensions}\n")
     process.stdin.flush()
     return lines.get(timeout=10)
 
@@ -88,7 +89,7 @@ def test_shared_frame_view_checks_sender_format_and_session(native_project, nati
         ],
         check=True,
     )
-    exercise_viewer(root, env, viewer, [sender], "42475241", "52474241")
+    exercise_viewer(root, env, viewer, [sender], "42475241", "52474241", check_8k=True)
 
 
 @pytest.mark.linux_gui
@@ -236,7 +237,7 @@ def launch(stack, argv, env):
     return proc
 
 
-def exercise_viewer(root, env, viewer, sender, valid, invalid, *, verify_dxgi=False, observe=None):
+def exercise_viewer(root, env, viewer, sender, valid, invalid, *, verify_dxgi=False, observe=None, check_8k=False):
     with contextlib.ExitStack() as stack:
         producer = launch(stack, sender, env)
         stranger = launch(stack, sender, env)
@@ -267,6 +268,10 @@ def exercise_viewer(root, env, viewer, sender, valid, invalid, *, verify_dxgi=Fa
                     subprocess.run([*sender, "--pixels", str(app.pid)], check=True, timeout=10, env=env)
             if step == 2 and observe:
                 observe()
+        if check_8k:
+            assert send(producer, outputs[producer], address, 7680, valid, height=4320) == "sent"
+            (root / "sent-5").touch()
+            wait_file(root / "done-5", app)
         (root / "finish").touch()
         assert app.wait(timeout=5) == 0, app.stderr.read()
         assert send(producer, outputs[producer], address, 320, valid) == "closed"

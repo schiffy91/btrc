@@ -4,11 +4,11 @@
 #include <servers/bootstrap.h>
 #include <stdio.h>
 
-static bool sendFrame(const char *service, unsigned width, unsigned format) {
+static bool sendFrame(const char *service, unsigned width, unsigned height, unsigned format) {
 	mach_port_t receiver;
 	if (bootstrap_look_up(bootstrap_port, service, &receiver) != KERN_SUCCESS) { return false; }
 	IOSurfaceRef frame = IOSurfaceCreate((CFDictionaryRef)@{
-		(id)kIOSurfaceWidth: @(width), (id)kIOSurfaceHeight: @(width / 2),
+		(id)kIOSurfaceWidth: @(width), (id)kIOSurfaceHeight: @(height),
 		(id)kIOSurfaceBytesPerElement: @4, (id)kIOSurfacePixelFormat: @(format)
 	});
 	if (!frame) { mach_port_deallocate(mach_task_self(), receiver); return false; }
@@ -34,10 +34,13 @@ static bool sendFrame(const char *service, unsigned width, unsigned format) {
 }
 
 int main(void) {
-	char service[128];
-	unsigned width, format;
-	while (scanf("%127s %u %x", service, &width, &format) == 3) {
-		@autoreleasepool { puts(sendFrame(service, width, format) ? "sent" : "closed"); }
+	char line[256], service[128];
+	unsigned width, height, format;
+	while (fgets(line, sizeof line, stdin)) {
+		int fields = sscanf(line, "%127s %u %x %u", service, &width, &format, &height);
+		if (fields < 3) { return 1; }
+		if (fields == 3) { height = width / 2; }
+		@autoreleasepool { puts(sendFrame(service, width, height, format) ? "sent" : "closed"); }
 		fflush(stdout);
 	}
 	return 0;

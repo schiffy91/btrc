@@ -31,6 +31,10 @@ class SharedFrameEndpoint {
 }
 
 /// Receives frames from a shared-frame transport and presents them through a native view.
+/// Apple, Android and Windows accept up to 35,389,440 pixels, with at most 16,384 pixels
+/// on either side. A 7680 by 4320 frame fits. Apple also requires a packed BGRA IOSurface
+/// with at most 256 MiB of backing storage. Wayland accepts DMA-BUF dimensions up to
+/// 32,768 on either side when the compositor supports the format and modifier.
 interface ISharedFrameView extends IView {
 	/// Begins receiving shared frames from the specified producer process and returns the endpoint to pass to it.
 	///
