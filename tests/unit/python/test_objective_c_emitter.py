@@ -17,7 +17,6 @@ from src.compiler.python.ir.nodes import (
     IRBlock,
     IRCall,
     IRCast,
-    IRCleanupSlot,
     IRExprStmt,
     IRFunctionDecl,
     IRFunctionDef,
@@ -162,17 +161,6 @@ def context_module(mode="class"):
         context.protocols = ["ContextValue", "ContextValue"]
     elif mode == "class-protocol-list":
         context.protocols = None
-    elif mode == "class-cleanup":
-        configure.body = IRBlock(
-            [
-                IRVarDecl(
-                    CType("void*"),
-                    "unregistered",
-                    is_volatile=True,
-                    cleanup_slot=IRCleanupSlot("unregistered", CType("void*"), "takeContext"),
-                )
-            ]
-        )
     return module
 
 
@@ -393,14 +381,6 @@ def test_native_method_roots_survive_selfhost_optimizer(emitter_probe):
     result = subprocess.run([str(emitter_probe), "class-roots"], capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stderr
     assert result.stdout == "roots-ok\n"
-
-
-def test_native_methods_validate_cleanup_metadata(emitter_probe):
-    with pytest.raises(ValueError, match="cleanup slot metadata has no registration"):
-        CEmitter().emit(context_module("class-cleanup"))
-    result = subprocess.run([str(emitter_probe), "class-cleanup"], capture_output=True, text=True, timeout=15)
-    assert result.returncode != 0
-    assert "cleanup slot metadata has no registration" in result.stderr
 
 
 @pytest.mark.parametrize("entrypoint", ["header", "implementation"])

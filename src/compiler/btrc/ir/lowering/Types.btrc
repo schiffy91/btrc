@@ -365,11 +365,9 @@ class CTypeLowerer {
 		result.isVolatile = parameter.isVolatile;
 		result.isRegister = parameter.isRegister;
 		result.effectiveIsVolatile = parameter.effectiveIsVolatile;
-		result.setjmpInferredVolatile = parameter.setjmpInferredVolatile;
 		return result;
 	}
 
-	/* A separate declaration must not share the definition's mutable setjmp qualifiers. */
 	public Vector<IRParam> copyParameters(Vector<IRParam> parameters) {
 		Vector<IRParam> result = [];
 		for parameter in parameters { result.push(self.copyParameter(parameter)); }

@@ -1,7 +1,5 @@
 #include "btrc_stdlib.h"
 
-#include <setjmp.h>
-
 typedef struct CrossChild {
     __btrc_arc_header arc;
     int id;
@@ -19,19 +17,9 @@ void archive_arc_clear_new_state(void);
 static int hook_trace[3];
 static int hook_trace_length;
 static int destroy_counts[4];
-static _Thread_local jmp_buf* jump_target;
-static char raised_error[128];
+int fail_owner_hook;
 
 static void noop_abandon_drain(void) {}
-
-static void copy_error(
-        char* error, size_t capacity, const char* message) {
-    if (!error || capacity == 0) return;
-    size_t length = strlen(message);
-    if (length >= capacity) length = capacity - 1;
-    memcpy(error, message, length);
-    error[length] = '\0';
-}
 
 void cross_record_hook(int id) {
     if (hook_trace_length >= 3) abort();
@@ -40,12 +28,6 @@ void cross_record_hook(int id) {
 
 void cross_record_destroy(int id) {
     if (id < 1 || id > 3 || destroy_counts[id]++) abort();
-}
-
-_Noreturn void cross_raise(const char* message) {
-    if (!jump_target) abort();
-    copy_error(raised_error, sizeof raised_error, message);
-    longjmp(*jump_target, 1);
 }
 
 static void child_visit(
@@ -60,18 +42,9 @@ static void child_hook(void* raw) {
     cross_record_hook(child->id);
 }
 
-static int child_hook_guard(
-        __btrc_hook_fn hook, void* object,
-        char* error, size_t error_capacity) {
-    hook(object);
-    copy_error(error, error_capacity, "program child hook failure");
-    return 1;
-}
-
 static void child_destroy(void* raw) {
     CrossChild* child = (CrossChild*)raw;
     cross_record_destroy(child->id);
-    __btrc_mark_destroyed(child);
     free(child);
 }
 
@@ -79,8 +52,8 @@ const __btrc_arc_type cross_program_child_type = {
     .visit = child_visit,
     .destroy = child_destroy,
     .hook = child_hook,
-    .guard = child_hook_guard,
-    .raise = cross_raise,
+    .guard = __btrc_arc_hook_guard,
+    .raise = __btrc_error_raise,
 };
 
 CrossChild* cross_program_child_new(int id) {
@@ -99,10 +72,10 @@ static void* program_arc_tls_address(int index) {
         case 1: return (void*)&__btrc_tls.arc_deferred_tail;
         case 2: return (void*)&__btrc_tls.arc_draining;
         case 3: return (void*)&__btrc_tls.arc_topology_depth;
-        case 4: return (void*)&__btrc_tls.tracking;
-        case 5: return (void*)&__btrc_tls.destroyed;
-        case 6: return (void*)&__btrc_tls.destroyed_count;
-        case 7: return (void*)&__btrc_tls.destroyed_cap;
+        case 4: return (void*)&__btrc_tls.error_pending;
+        case 5: return (void*)&__btrc_tls.foreign_wait;
+        case 6: return (void*)&__btrc_tls.native_entry_depth;
+        case 7: return (void*)&__btrc_tls.error_msg;
         case 8: return (void*)&__btrc_tls.abandon_queue;
         case 9: return (void*)&__btrc_tls.abandon_count;
         case 10: return (void*)&__btrc_tls.abandon_cap;
@@ -124,7 +97,8 @@ static void* program_arc_process_address(int index) {
     }
 }
 
-int main(void) {
+int main(int argc, char** argv) {
+    fail_owner_hook = argc == 2 && strcmp(argv[1], "fatal") == 0;
     for (int index = 0; index < 12; index++) {
         if (archive_arc_tls_address(index)
                 != program_arc_tls_address(index)) return 10 + index;
@@ -153,15 +127,7 @@ int main(void) {
                 memory_order_acquire) != 0) return 28;
 
     void* owner = archive_make_cross_owner();
-    jmp_buf jump;
-    jump_target = &jump;
-    if (setjmp(jump) == 0) {
-        __btrc_arc_release(owner, NULL);
-        return 30;
-    }
-    jump_target = NULL;
-
-    if (strcmp(raised_error, "archive owner hook failure") != 0) return 31;
+    __btrc_arc_release(owner, NULL);
     if (hook_trace_length != 3
             || hook_trace[0] != 1
             || hook_trace[1] != 2

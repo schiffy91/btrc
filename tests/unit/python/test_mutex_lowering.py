@@ -430,12 +430,11 @@ def test_new_mutex_constructor_is_single_evaluation_and_exception_safe(
     """)
     main = generated[generated.index("int main(void)") :]
     evaluation = main.index("= makeBox()")
-    payload_guard = main.index("__btrc_register_cleanup", evaluation)
-    constructor = main.index("__btrc_mutex_val_create(", payload_guard)
-    result_guard = main.index("__btrc_register_cleanup", constructor)
+    constructor = main.index("__btrc_mutex_val_create(", evaluation)
+    release = main.index("__btrc_arc_release", constructor)
 
     assert main.count("= makeBox()") == 1
-    assert evaluation < payload_guard < constructor < result_guard
+    assert evaluation < constructor < release
 
     _compile_and_run_strict_c11(generated, tmp_path, c_compiler, "new_mutex_exception_boundary")
 
@@ -477,11 +476,11 @@ def test_owned_temporary_mutex_receiver_is_protected_before_throwing_rhs_under_s
     """)
     main = generated[generated.index("int main(void)") :]
     receiver = main.index("= makeMutex()")
-    protection = main.index("__btrc_register_cleanup", receiver)
-    rhs = main.index("= failValue()", protection)
+    rhs = main.index("= failValue()", receiver)
+    guard = main.index("->error_pending", rhs)
 
-    assert receiver < protection < rhs
-    assert "__btrc_mutex_arc_destroy" in main[protection:rhs]
+    assert receiver < rhs < guard
+    assert "__btrc_arc_release" in main[guard:]
 
     _compile_and_run_strict_c11(generated, tmp_path, c_compiler, "mutex_exception_receiver_cleanup")
 

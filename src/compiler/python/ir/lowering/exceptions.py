@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import copy
 import dataclasses
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from src.compiler.python.abi.declarations import CONSUME, MUTATE, RETURN_ALIAS, RETURN_OPAQUE, UNKNOWN
 from src.compiler.python.abi.hosted import HOSTED_ABI
 from src.compiler.python.analyzer.flow import ControlFlowAnalyzer
 from src.compiler.python.ir.nodes import (
@@ -34,7 +33,6 @@ from src.compiler.python.ir.nodes import (
     IRFunctionDecl,
     IRFunctionDef,
     IRFunctionRef,
-    IRGlobalDecl,
     IRGoto,
     IRIf,
     IRIndex,
@@ -91,16 +89,6 @@ if TYPE_CHECKING:
     from .expressions import ExpressionLowerer
     from .ownership import CleanupScopeState, ManagedLifetimeLowerer, OwnershipLowerer, UnwindSlot
     from .session import LoweringSession, TryJumpFrame
-# Every field name per dataclass type, or None for a type that is not one; the
-# setjmp search reflects over each type once instead of once per node.
-_SETJMP_SEARCH_FIELDS: dict[type, tuple[str, ...] | None] = {}
-AliasState = dict["Storage", set["PointerOrigin"]]
-_ASSIGNMENT_OPS = frozenset({"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="})
-_TYPE_QUALIFIERS = frozenset({"const", "volatile"})
-_ARITHMETIC_TYPE_WORDS = frozenset(
-    {"_Bool", "bool", "char", "double", "float", "int", "long", "short", "signed", "unsigned"}
-)
-OPAQUE_POINTER_DEPTH = -1
 
 
 @dataclass(frozen=True)
@@ -143,7 +131,6 @@ class TryCatchPlan:
     finally_falls_through: bool = True
     return_slot_managed: bool = False
     return_slot_is_thread: bool = False
-    return_cleanup_exit: tuple[IRStmt, ...] = ()
     # Under error returns (section 2.7): the handler's entry label and the
     # label after it (``__btrc_catch``/``__btrc_try_end``, or for a
     # finally-only statement ``__btrc_finally_entry``/``__btrc_finally_body``),
@@ -151,1201 +138,6 @@ class TryCatchPlan:
     handler_label: str = ""
     resume_label: str = ""
     handler_jumps: tuple[IRGoto, ...] = ()
-
-
-@dataclass(frozen=True)
-class SetjmpCallEffects:
-    catalog: FunctionEffectCatalog
-    flow: PointerFlowResult
-
-
-@dataclass(frozen=True)
-class Storage:
-    """One lexically resolved C object with exact or opaque pointer depth."""
-
-    name: str
-    identity: int
-    kind: str
-    pointer_depth: int = 0
-    is_array: bool = False
-    compiler_owned: bool = False
-
-    @property
-    def is_pointer(self) -> bool:
-        return self.pointer_depth != 0
-
-    @property
-    def automatic(self) -> bool:
-        return self.kind in {"automatic", "parameter"}
-
-
-@dataclass(frozen=True)
-class PointerOrigin:
-    """A concrete object or relative pointee; negative depth is saturated."""
-
-    storage: Storage
-    depth: int = 0
-    source_exposed: bool = False
-
-    def deeper(self) -> PointerOrigin:
-        if self.depth < 0 or self.storage.pointer_depth < 0:
-            return self.saturated()
-        return PointerOrigin(self.storage, self.depth + 1, self.source_exposed)
-
-    def saturated(self) -> PointerOrigin:
-        return PointerOrigin(self.storage, OPAQUE_POINTER_DEPTH, self.source_exposed)
-
-
-@dataclass(frozen=True, order=True)
-class ParameterEffect:
-    index: int
-    depth: int = 1
-
-
-@dataclass(frozen=True)
-class FunctionEffect:
-    writes: frozenset[ParameterEffect] = frozenset()
-    captures: frozenset[ParameterEffect] = frozenset()
-    returns: frozenset[ParameterEffect] = frozenset()
-    unknown_return: bool = False
-
-
-class FunctionEffectCatalog:
-    """Own fixed-point call effects for one structured IR module."""
-
-    def __init__(
-        self,
-        function_names: set[str],
-        external_effects: dict[str, FunctionEffect],
-        tracked_external: set[str] | None = None,
-    ) -> None:
-        self._functions = {name: FunctionEffect() for name in function_names}
-        self._external = dict(external_effects)
-        # Externals whose summary another unit solves, and the ones consulted.
-        self._tracked_external = tracked_external or set()
-        self.consulted_external: set[str] | None = None
-        # Definitions whose summary the flow being analyzed consulted.
-        self.consulted: set[str] | None = None
-
-    def resolve(self, callee: object, argument_count: int) -> FunctionEffect:
-        """Resolve one call without exposing the catalog's mutable maps."""
-        if isinstance(callee, str) and callee in self._functions:
-            if self.consulted is not None:
-                self.consulted.add(callee)
-            return self._functions[callee]
-        if isinstance(callee, str) and callee in self._external:
-            if self.consulted_external is not None and callee in self._tracked_external:
-                self.consulted_external.add(callee)
-            return self._external[callee]
-        if isinstance(callee, str):
-            return self.hosted_effect(callee, argument_count) or self.unknown_effect(argument_count)
-        return self.unknown_effect(argument_count)
-
-    def summaries(self) -> dict[str, FunctionEffect]:
-        """The current summary of every function this catalog defines."""
-        return dict(self._functions)
-
-    def external(self, name: str) -> FunctionEffect | None:
-        """The summary this catalog assumes for a function defined elsewhere."""
-        return self._external.get(name)
-
-    def update_external(self, name: str, effect: FunctionEffect) -> None:
-        """Adopt another unit's newer summary for a function defined there."""
-        self._external[name] = effect
-
-    def merge(self, name: str, effect: FunctionEffect) -> bool:
-        """Join one inferred summary and report whether the fixed point moved."""
-        current = self._functions[name]
-        merged = FunctionEffect(
-            writes=current.writes | effect.writes,
-            captures=current.captures | effect.captures,
-            returns=current.returns | effect.returns,
-            unknown_return=current.unknown_return or effect.unknown_return,
-        )
-        if merged == current:
-            return False
-        self._functions[name] = merged
-        return True
-
-    @staticmethod
-    def unknown_effect(argument_count: int) -> FunctionEffect:
-        parameters = frozenset(ParameterEffect(index) for index in range(argument_count))
-        return FunctionEffect(
-            writes=parameters,
-            captures=parameters,
-            unknown_return=True,
-        )
-
-    @staticmethod
-    def hosted_effect(name: str, argument_count: int) -> FunctionEffect | None:
-        spec = HOSTED_ABI.function(name)
-        if spec is None:
-            return None
-        if spec.parameters is None:
-            return FunctionEffectCatalog.unknown_effect(argument_count)
-        writes = set()
-        captures = set()
-        for index in range(argument_count):
-            if index >= len(spec.parameters):
-                writes.add(ParameterEffect(index))
-                captures.add(ParameterEffect(index))
-                continue
-            parameter = spec.parameters[index]
-            if parameter.pointer_depth == 0:
-                continue
-            effect = spec.effects[index]
-            if effect in {MUTATE, CONSUME, UNKNOWN}:
-                writes.add(ParameterEffect(index))
-            if effect in {CONSUME, UNKNOWN}:
-                captures.add(ParameterEffect(index))
-        returns = set()
-        if spec.return_effect == RETURN_ALIAS and spec.return_alias_parameter is not None:
-            returns.add(ParameterEffect(spec.return_alias_parameter))
-        return FunctionEffect(
-            writes=frozenset(writes),
-            captures=frozenset(captures),
-            returns=frozenset(returns),
-            unknown_return=spec.return_effect == RETURN_OPAQUE,
-        )
-
-    @staticmethod
-    def external_effect(
-        declaration: IRFunctionDecl,
-        type_facts: PointerTypeFacts,
-    ) -> FunctionEffect:
-        hosted = FunctionEffectCatalog.hosted_effect(declaration.name, len(declaration.params))
-        if hosted is not None:
-            return hosted
-        pointers = frozenset(
-            ParameterEffect(index)
-            for index, parameter in enumerate(declaration.params)
-            if type_facts.is_pointer(parameter.c_type)
-        )
-        return FunctionEffect(
-            writes=pointers,
-            captures=pointers,
-            returns=pointers if type_facts.is_pointer(declaration.return_type) else frozenset(),
-            unknown_return=type_facts.is_pointer(declaration.return_type),
-        )
-
-
-@dataclass
-class PointerFlowResult:
-    writes: dict[int, set[PointerOrigin]] = field(default_factory=dict)
-    origins: dict[int, set[PointerOrigin]] = field(default_factory=dict)
-    storages: dict[int, Storage] = field(default_factory=dict)
-    captures: set[PointerOrigin] = field(default_factory=set)
-    returns: set[PointerOrigin] = field(default_factory=set)
-    unknown_pointer_values: set[Storage] = field(default_factory=set)
-
-    def record_origins(self, value: object, origins) -> set[PointerOrigin]:
-        result = set(origins)
-        if result:
-            self.origins.setdefault(id(value), set()).update(result)
-        return result
-
-    def record_write(self, value: object, origins) -> None:
-        self.writes.setdefault(id(value), set()).update(origins)
-
-
-class _MutationCollector:
-    def __init__(self, effects: SetjmpCallEffects) -> None:
-        self.flow = effects.flow
-        self.storages: set[Storage] = set()
-
-    def block(self, block: IRBlock | None, bound=None) -> None:
-        if block is None:
-            return
-        local = set(bound or ())
-        for statement in block.stmts:
-            self._statement(statement, local)
-
-    def _record(self, value, bound) -> None:
-        for origin in self.flow.writes.get(id(value), ()):
-            if origin.depth == 0 and origin.storage.identity not in bound:
-                self.storages.add(origin.storage)
-
-    def _expression(self, value, bound) -> None:
-        if value is None:
-            return
-        self._record(value, bound)
-        if isinstance(value, IRSizeof):
-            return
-        if isinstance(value, IRStmtExpr):
-            local = set(bound)
-            for statement in value.stmts:
-                self._statement(statement, local)
-            self._expression(value.result, local)
-            return
-        if dataclasses.is_dataclass(value):
-            for field in dataclasses.fields(value):
-                child = getattr(value, field.name)
-                items = child if isinstance(child, (list, tuple)) else (child,)
-                for item in items:
-                    # IRCompoundLiteral entries are (name, value) pairs.
-                    for element in item if isinstance(item, tuple) else (item,):
-                        self._expression(element, bound)
-
-    def _declaration(self, declaration, bound) -> None:
-        self._expression(declaration.array_size, bound)
-        storage = self.flow.storages.get(id(declaration))
-        if storage is not None:
-            bound.add(storage.identity)
-        self._expression(declaration.init, bound)
-
-    def _statement(self, statement, bound) -> None:
-        if isinstance(statement, (IRGoto, IRLabel)):
-            return
-        self._record(statement, bound)
-        if isinstance(statement, IRVarDecl):
-            self._declaration(statement, bound)
-        elif isinstance(statement, IRIf):
-            self._expression(statement.condition, bound)
-            self.block(statement.then_block, bound)
-            self.block(statement.else_block, bound)
-        elif isinstance(statement, (IRWhile, IRDoWhile)):
-            self._expression(statement.condition, bound)
-            self.block(statement.body, bound)
-        elif isinstance(statement, IRFor):
-            local = set(bound)
-            if isinstance(statement.init, IRVarDecl):
-                self._declaration(statement.init, local)
-            else:
-                self._expression(statement.init, local)
-            self._expression(statement.condition, local)
-            self._expression(statement.update, local)
-            self.block(statement.body, local)
-        elif isinstance(statement, IRSwitch):
-            self._expression(statement.value, bound)
-            for case in statement.cases:
-                local = set(bound)
-                self._expression(case.value, local)
-                for child in case.body:
-                    self._statement(child, local)
-        elif isinstance(statement, IRBlock):
-            self.block(statement, bound)
-        else:
-            self._expression(statement, bound)
-
-
-class JumpContinuation:
-    """Jump edges within one C statement list, excluding nested callables."""
-
-    def __init__(self, statements: Sequence[IRStmt]) -> None:
-        self.statements = statements
-
-    @classmethod
-    def _targets(cls, statement) -> set[str]:
-        if isinstance(statement, IRGoto):
-            return {statement.name}
-        children = ()
-        if isinstance(statement, IRBlock):
-            children = statement.stmts
-        elif isinstance(statement, IRIf):
-            children = (statement.then_block, statement.else_block)
-        elif isinstance(statement, (IRFor, IRWhile, IRDoWhile)):
-            children = (statement.body,)
-        elif isinstance(statement, IRSwitch):
-            children = tuple(child for case in statement.cases for child in case.body)
-        return set().union(*(cls._targets(child) for child in children))
-
-    def backward(self, position: int) -> bool:
-        name = self.statements[position].name
-        return any(name in self._targets(statement) for statement in self.statements[position + 1 :])
-
-    def start(self, position: int) -> int:
-        labels = {
-            statement.name: index
-            for index, statement in enumerate(self.statements[: position + 1])
-            if isinstance(statement, IRLabel)
-        }
-        if not labels:
-            return position + 1
-        start = position
-        while start > 0:
-            targets = set().union(*(self._targets(statement) for statement in self.statements[start:]))
-            earlier = min((index for name, index in labels.items() if name in targets), default=start)
-            if earlier >= start:
-                break
-            start = earlier
-        return start if start < position else position + 1
-
-
-class PointerFlow:
-    """Interpret pointer values while retaining structured storage identity."""
-
-    def __init__(
-        self,
-        function: IRFunctionDef,
-        globals_by_name: Mapping[str, Storage],
-        type_facts: PointerTypeFacts,
-        effect_catalog: FunctionEffectCatalog,
-    ) -> None:
-        self.function = function
-        self.type_facts = type_facts
-        self._effect_catalog = effect_catalog
-        self.result = PointerFlowResult()
-        self.bindings = dict(globals_by_name)
-        self.parameters: list[Storage] = []
-        self.state: AliasState = {}
-        self._pending_jumps: dict[str, AliasState] = {}
-        self._binding_scopes: list[Mapping[str, Storage]] = []
-        for parameter in function.params:
-            storage = Storage(
-                name=parameter.name,
-                identity=id(parameter),
-                kind="parameter",
-                pointer_depth=self.type_facts.pointer_depth(parameter.c_type),
-                compiler_owned=ExceptionLowerer.compiler_storage_name(parameter.name),
-            )
-            self.bindings[parameter.name] = storage
-            self.parameters.append(storage)
-            self.result.storages[id(parameter)] = storage
-            if storage.is_pointer:
-                self.state[storage] = {PointerOrigin(storage, depth=1)}
-
-    def run(self) -> PointerFlowResult:
-        self.state = self._block(self.function.body, self.state, scoped=False)
-        return self.result
-
-    def _resolve(self, name: str) -> Storage | None:
-        return self.bindings.get(name)
-
-    def _declare(self, declaration: IRVarDecl) -> Storage:
-        kind = "static" if declaration.is_static else "extern" if declaration.is_extern else "automatic"
-        storage = Storage(
-            name=declaration.name,
-            identity=id(declaration),
-            kind=kind,
-            pointer_depth=self.type_facts.pointer_depth(declaration.c_type),
-            is_array=declaration.array_size is not None or declaration.is_unsized_array,
-            compiler_owned=ExceptionLowerer.compiler_storage_name(declaration.name),
-        )
-        self.bindings[declaration.name] = storage
-        self.result.storages[id(declaration)] = storage
-        return storage
-
-    def _block(self, block: IRBlock | None, state: AliasState, *, scoped: bool = True) -> AliasState:
-        if block is None:
-            return state
-        saved_bindings = dict(self.bindings)
-        current = ExceptionLowerer._copy_state(state)
-        self._binding_scopes.append(saved_bindings)
-        try:
-            current = self._sequence(block.stmts, current)
-        finally:
-            self._binding_scopes.pop()
-        if not scoped:
-            return current
-        self.bindings = saved_bindings
-        visible = set(saved_bindings.values())
-        return {storage: origins for storage, origins in current.items() if storage in visible}
-
-    def _pending_at(self, name: str, bindings: Mapping[str, Storage]) -> AliasState:
-        bound = set(bindings.values()).union(*(scope.values() for scope in self._binding_scopes))
-        return {
-            storage: set(origins) for storage, origins in self._pending_jumps.get(name, {}).items() if storage in bound
-        }
-
-    def _sequence(self, statements: Sequence[IRStmt], state: AliasState, start: int = 0) -> AliasState:
-        current = state
-        for position in range(start, len(statements)):
-            statement = statements[position]
-            entry = ExceptionLowerer._copy_state(current) if isinstance(statement, IRLabel) else None
-            current = self._statement(statement, current)
-            if not isinstance(statement, IRLabel) or not JumpContinuation(statements).backward(position):
-                continue
-            bindings = dict(self.bindings)
-            header = ExceptionLowerer._copy_state(current)
-            for _ in range(16):
-                self.bindings = dict(bindings)
-                current = self._sequence(statements, ExceptionLowerer._copy_state(header), position + 1)
-                updated = ExceptionLowerer._join_states(entry, self._pending_at(statement.name, bindings))
-                if updated == header:
-                    return current
-                header = updated
-            self.bindings = dict(bindings)
-            return self._sequence(statements, self._widen(header), position + 1)
-        return current
-
-    def _statement(self, statement, state: AliasState) -> AliasState:
-        self.state = state
-        if isinstance(statement, IRGoto):
-            self._pending_jumps[statement.name] = ExceptionLowerer._join_states(
-                self._pending_jumps.get(statement.name, {}), state
-            )
-            return {}
-        if isinstance(statement, IRLabel):
-            return ExceptionLowerer._join_states(state, self._pending_at(statement.name, self.bindings))
-        if isinstance(statement, IRVarDecl):
-            current = self._expression(statement.array_size, state)[1]
-            storage = self._declare(statement)
-            origins, current = self._expression(statement.init, current)
-            if storage.is_pointer and (not storage.is_array):
-                current[storage] = set(origins)
-                if origins and (not storage.automatic):
-                    self.result.captures.update(origins)
-            elif origins:
-                self.result.captures.update(origins)
-            return current
-        if isinstance(statement, IRAssign):
-            return self._assignment(statement, statement.target, statement.value, state)
-        if isinstance(statement, IRReturn):
-            origins, current = self._expression(statement.value, state)
-            self.result.returns.update(origins)
-            return current
-        if isinstance(statement, IRExprStmt):
-            return self._expression(statement.expr, state)[1]
-        if isinstance(statement, IRIf):
-            _, current = self._expression(statement.condition, state)
-            left = self._block(statement.then_block, ExceptionLowerer._copy_state(current))
-            right = self._block(statement.else_block, ExceptionLowerer._copy_state(current))
-            return ExceptionLowerer._join_states(left, right)
-        if isinstance(statement, (IRWhile, IRDoWhile)):
-            return self._loop(statement, state)
-        if isinstance(statement, IRFor):
-            return self._for(statement, state)
-        if isinstance(statement, IRSwitch):
-            return self._switch(statement, state)
-        if isinstance(statement, IRBlock):
-            return self._block(statement, state)
-        return state
-
-    def _loop(self, statement, state: AliasState) -> AliasState:
-        entry = ExceptionLowerer._copy_state(state)
-        header = ExceptionLowerer._copy_state(state)
-        for _ in range(16):
-            _, conditioned = self._expression(statement.condition, ExceptionLowerer._copy_state(header))
-            body = self._block(statement.body, conditioned)
-            updated = ExceptionLowerer._join_states(entry, body)
-            if updated == header:
-                return updated
-            header = updated
-        return self._widen(header)
-
-    def _for(self, statement: IRFor, state: AliasState) -> AliasState:
-        saved_bindings = dict(self.bindings)
-        self._binding_scopes.append(saved_bindings)
-        current = (
-            self._statement(statement.init, state)
-            if statement.init is not None
-            else ExceptionLowerer._copy_state(state)
-        )
-        entry = ExceptionLowerer._copy_state(current)
-        header = ExceptionLowerer._copy_state(current)
-        for _ in range(16):
-            _, conditioned = self._expression(statement.condition, ExceptionLowerer._copy_state(header))
-            body = self._block(statement.body, conditioned)
-            _, back = self._expression(statement.update, body)
-            updated = ExceptionLowerer._join_states(entry, back)
-            if updated == header:
-                break
-            header = updated
-        else:
-            header = self._widen(header)
-        self.bindings = saved_bindings
-        self._binding_scopes.pop()
-        visible = set(saved_bindings.values())
-        return {storage: origins for storage, origins in header.items() if storage in visible}
-
-    def _switch(self, statement: IRSwitch, state: AliasState) -> AliasState:
-        _, entry = self._expression(statement.value, state)
-        exits = [ExceptionLowerer._copy_state(entry)]
-        fallthrough = None
-        for case in statement.cases:
-            start = ExceptionLowerer._join_states(entry, fallthrough or {})
-            _, start = self._expression(case.value, start)
-            output = self._block(IRBlock(case.body), start)
-            if case.falls_through:
-                fallthrough = output
-            else:
-                exits.append(output)
-                fallthrough = None
-        if fallthrough is not None:
-            exits.append(fallthrough)
-        return ExceptionLowerer._join_states(*exits)
-
-    @staticmethod
-    def _widen(state: AliasState) -> AliasState:
-        all_origins = set().union(*state.values()) if state else set()
-        return {storage: set(all_origins if storage.is_pointer else origins) for storage, origins in state.items()}
-
-    def _expression(self, value, state):
-        if value is None or isinstance(value, (IRLiteral, IRFunctionRef)):
-            return (set(), state)
-        if isinstance(value, IRVar):
-            storage = self._resolve(value.name)
-            if value.array_storage_known and value.array_storage_root:
-                storage = self._resolve(value.array_storage_root)
-                origins = {PointerOrigin(storage, source_exposed=True)} if storage else set()
-            elif storage is not None and storage.is_array:
-                origins = {PointerOrigin(storage, source_exposed=True)}
-            else:
-                origins = set(state.get(storage, ())) if storage is not None and storage.is_pointer else set()
-            return (self.result.record_origins(value, origins), state)
-        if isinstance(value, IRAddressOf):
-            _, current = self._expression(value.expr, state)
-            origins = {
-                PointerOrigin(origin.storage, origin.depth, origin.source_exposed or value.source_expression)
-                for origin in self._locations(value.expr, current)
-            }
-            return (self.result.record_origins(value, origins), current)
-        if isinstance(value, IRDeref):
-            child, current = self._expression(value.expr, state)
-            return (self.result.record_origins(value, self._load(child, current)), current)
-        if isinstance(value, IRCast):
-            origins, current = self._expression(value.expr, state)
-            target_depth = self.type_facts.pointer_depth(value.target_type)
-            if target_depth == 0:
-                if origins and (not self._is_void_cast(value.target_type)):
-                    self.result.captures.update(origins)
-                origins = set()
-            else:
-                origins = {
-                    origin.saturated() if self._cast_widens(origin, target_depth) else origin for origin in origins
-                }
-            return (self.result.record_origins(value, origins), current)
-        if isinstance(value, IRCommaExpr):
-            origins: set[PointerOrigin] = set()
-            current = state
-            for expression in value.expressions:
-                origins, current = self._expression(expression, current)
-            return (self.result.record_origins(value, origins), current)
-        if isinstance(value, IRStmtExpr):
-            current = state
-            for statement in value.stmts:
-                current = self._statement(statement, current)
-            origins, current = self._expression(value.result, current)
-            return (self.result.record_origins(value, origins), current)
-        if isinstance(value, IRTernary):
-            _, current = self._expression(value.condition, state)
-            left, left_state = self._expression(value.true_expr, self._copy(current))
-            right, right_state = self._expression(value.false_expr, self._copy(current))
-            return (self.result.record_origins(value, left | right), self._join(left_state, right_state))
-        if isinstance(value, IRCall):
-            return self._call(value, state)
-        if isinstance(value, IRBinOp):
-            if value.op in _ASSIGNMENT_OPS:
-                current = self._assignment(value, value.left, value.right, state, op=value.op)
-                origins = self.result.origins.get(id(value.right), set()) if value.op == "=" else set()
-                return (self.result.record_origins(value, origins), current)
-            if value.op in {"&&", "||", "??"}:
-                left, current = self._expression(value.left, state)
-                right, right_state = self._expression(value.right, self._copy(current))
-                origins = left | right if value.op == "??" else set()
-                return (self.result.record_origins(value, origins), self._join(current, right_state))
-            left, current = self._expression(value.left, state)
-            right, current = self._expression(value.right, current)
-            origins = left | right if value.op in {"+", "-"} else set()
-            return (self.result.record_origins(value, origins), current)
-        if isinstance(value, IRUnaryOp):
-            origins, current = self._expression(value.operand, state)
-            if value.op in {"++", "--"}:
-                self.result.record_write(value, self._locations(value.operand, current))
-            if value.op == "!":
-                origins = set()
-            return (self.result.record_origins(value, origins), current)
-        if isinstance(value, IRSizeof):
-            return (self.result.record_origins(value, ()), state)
-        if isinstance(value, IRFieldAccess):
-            _, current = self._expression(value.obj, state)
-            if value.array_storage_known and value.array_storage_root:
-                storage = self._resolve(value.array_storage_root)
-                origins = {PointerOrigin(storage, source_exposed=True)} if storage else set()
-            else:
-                origins = set()
-            return (self.result.record_origins(value, origins), current)
-        if isinstance(value, IRIndex):
-            _, current = self._expression(value.obj, state)
-            _, current = self._expression(value.index, current)
-            return (self.result.record_origins(value, ()), current)
-        if isinstance(value, IRDesignation):
-            # A designator's index is a folded literal; the value carries the origins.
-            _, current = self._expression(value.index, state)
-            origins, current = self._expression(value.value, current)
-            return (self.result.record_origins(value, origins), current)
-        if isinstance(value, (IRInitializerList, IRCompoundLiteral)):
-            origins: set[PointerOrigin] = set()
-            current = state
-            children = value.elements if isinstance(value, IRInitializerList) else [item for _, item in value.fields]
-            for child in children:
-                child_origins, current = self._expression(child, current)
-                origins.update(child_origins)
-            return (self.result.record_origins(value, origins), current)
-        current = state
-        if dataclasses.is_dataclass(value):
-            for field in dataclasses.fields(value):
-                child = getattr(value, field.name)
-                items = child if isinstance(child, (list, tuple)) else (child,)
-                for item in items:
-                    _, current = self._expression(item, current)
-        return (self.result.record_origins(value, ()), current)
-
-    def _assignment(self, node, target, value, state, *, op="="):
-        _, current = self._expression(target, state)
-        origins, current = self._expression(value, current)
-        locations = self._locations(target, current)
-        self.result.record_write(node, locations)
-        if op != "=":
-            return current
-        local_pointers = {
-            origin.storage
-            for origin in locations
-            if origin.depth == 0 and origin.storage.is_pointer and (not origin.storage.is_array)
-        }
-        exact_local = len(locations) == 1 and len(local_pointers) == 1
-        if exact_local:
-            destination = next(iter(local_pointers))
-            current[destination] = set(origins)
-            if not destination.automatic:
-                self.result.captures.update(origins)
-        elif local_pointers and len(local_pointers) == len(locations):
-            for storage in local_pointers:
-                current.setdefault(storage, set()).update(origins)
-        elif origins:
-            self.result.captures.update(origins)
-        return current
-
-    def _call(self, call: IRCall, state):
-        current = state
-        if not isinstance(call.callee, str):
-            _, current = self._expression(call.callee, current)
-        for argument in call.args:
-            _, current = self._expression(argument, current)
-        effect = self._effect_catalog.resolve(call.callee, len(call.args))
-        writes = set()
-        for item in effect.writes:
-            if item.index < len(call.args):
-                writes.update(self._argument_targets(call.args[item.index], item.depth, current))
-        self.result.record_write(call, writes)
-        for origin in writes:
-            storage = origin.storage
-            if origin.depth == 0 and storage.is_pointer and (not storage.is_array):
-                current[storage] = set()
-                if origin.source_exposed and (not storage.compiler_owned):
-                    self.result.unknown_pointer_values.add(storage)
-        for item in effect.captures:
-            if item.index < len(call.args):
-                self.result.captures.update(self._argument_targets(call.args[item.index], item.depth, current))
-        origins = set()
-        for item in effect.returns:
-            if item.index < len(call.args):
-                origins.update(self._argument_targets(call.args[item.index], item.depth, current))
-        if effect.unknown_return:
-            for argument in call.args:
-                origins.update(self.result.origins.get(id(argument), ()))
-        return (self.result.record_origins(call, origins), current)
-
-    def _argument_targets(self, argument, depth, state):
-        origins = set(self.result.origins.get(id(argument), ()))
-        if depth < 0:
-            saturated = set()
-            frontier = origins
-            while frontier:
-                expandable = set()
-                for origin in frontier:
-                    concrete = origin.saturated() if origin.depth > 0 else origin
-                    if concrete not in saturated:
-                        saturated.add(concrete)
-                        expandable.add(origin)
-                frontier = self._load(expandable, state)
-            return saturated
-        for _ in range(max(0, depth - 1)):
-            origins = self._load(origins, state)
-        return origins
-
-    def _locations(self, value, state):
-        if isinstance(value, IRVar):
-            storage = self._resolve(value.name)
-            return {PointerOrigin(storage)} if storage else set()
-        if isinstance(value, IRFieldAccess) and value.arrow:
-            return set(self.result.origins.get(id(value.obj), ()))
-        if isinstance(value, (IRIndex, IRDeref)):
-            if value.storage_root_known and value.storage_root:
-                storage = self._resolve(value.storage_root)
-                return {PointerOrigin(storage)} if storage else set()
-            if value.storage_root_known or isinstance(value, IRDeref):
-                child = value.obj if isinstance(value, IRIndex) else value.expr
-                return set(self.result.origins.get(id(child), ()))
-        root = value.direct_storage_root()
-        storage = self._resolve(root) if root else None
-        return {PointerOrigin(storage)} if storage else set()
-
-    @staticmethod
-    def _copy(state):
-        return {storage: set(origins) for storage, origins in state.items()}
-
-    @staticmethod
-    def _join(*states):
-        result = {}
-        for state in states:
-            for storage, origins in state.items():
-                result.setdefault(storage, set()).update(origins)
-        return result
-
-    @staticmethod
-    def _load(origins, state):
-        loaded = set()
-        for origin in origins:
-            if origin.depth < 0:
-                loaded.add(origin)
-            elif origin.depth > 0 and origin.storage.pointer_depth < 0:
-                loaded.add(origin.saturated())
-            elif 0 < origin.depth < origin.storage.pointer_depth:
-                loaded.add(origin.deeper())
-            elif origin.depth == 0 and origin.storage.is_pointer:
-                loaded.update(state.get(origin.storage, ()))
-        return loaded
-
-    @staticmethod
-    def _cast_widens(origin, target_depth):
-        """Whether a cast invents pointee levels beyond an abstract origin."""
-        if origin.depth <= 0:
-            return False
-        declared_depth = origin.storage.pointer_depth
-        if target_depth < 0 or declared_depth < 0:
-            return True
-        remaining_depth = max(0, declared_depth - origin.depth + 1)
-        return target_depth > remaining_depth
-
-    def _is_void_cast(self, target_type):
-        return self.type_facts.is_void(target_type)
-
-
-@dataclass(frozen=True)
-class PointerTypeFacts:
-    aliases: frozenset[str]
-    read_only_pointee_aliases: frozenset[str]
-    alias_depths: dict[str, int]
-    void_aliases: frozenset[str]
-
-    def is_pointer(self, c_type: object) -> bool:
-        return self.pointer_depth(c_type) != 0
-
-    def pointer_depth(self, c_type: object) -> int:
-        stars = ExceptionLowerer._pointer_stars(c_type)
-        alias = ExceptionLowerer._alias_name(c_type, self.aliases)
-        if stars == 0 and alias is not None and (alias in self.alias_depths):
-            return self.alias_depths[alias]
-        pointer_base = ExceptionLowerer._pointer_base_alias(c_type, self.aliases)
-        if pointer_base is not None and pointer_base in self.alias_depths:
-            stars += self.alias_depths[pointer_base]
-        if stars == 0 and alias is not None:
-            return OPAQUE_POINTER_DEPTH
-        return stars
-
-    def is_void(self, c_type: object) -> bool:
-        text = str(c_type).strip()
-        if "*" in text or any(character in text for character in "[]()"):
-            return False
-        words = [word for word in text.split() if word not in _TYPE_QUALIFIERS]
-        return words == ["void"] or (len(words) == 1 and words[0] in self.void_aliases)
-
-
-class _QualifierSafety:
-    def __init__(
-        self,
-        parameters: Sequence[IRParam],
-        inferred: set[int],
-        globals_by_name: Mapping[str, IRGlobalDecl],
-    ) -> None:
-        self._parameters = parameters
-        self._inferred = inferred
-        self._globals = globals_by_name
-
-    def block(self, block: IRBlock | None, inherited=()) -> None:
-        if block is None:
-            return
-        visible = list(inherited)
-        for statement in block.stmts:
-            self._statement(statement, visible)
-
-    def _resolve(self, name: str, visible):
-        for declaration in reversed(visible):
-            if declaration.name == name:
-                return declaration
-        for parameter in self._parameters:
-            if parameter.name == name:
-                return parameter
-        return self._globals.get(name)
-
-    def _reject(self, name: str, declaration) -> None:
-        if id(declaration) not in self._inferred:
-            return
-        raise CodegenError(
-            f"storage object '{name}' is modified across try/throw and requires volatile storage; its address or array decay requires unsupported layered pointer qualifiers"
-        )
-
-    def _expression(self, value: object, visible, *, parent=None, field_name="") -> None:
-        if value is None:
-            return
-        if isinstance(value, IRStmtExpr):
-            local = list(visible)
-            for statement in value.stmts:
-                self._statement(statement, local)
-            self._expression(value.result, local)
-            return
-        if isinstance(value, IRAddressOf) and value.source_expression and (not isinstance(parent, IRSizeof)):
-            root = value.expr.direct_storage_root()
-            declaration = self._resolve(root, visible) if root else None
-            if (
-                declaration is not None
-                and declaration.is_volatile
-                and (not ExceptionLowerer.compiler_storage_name(root))
-            ):
-                self._reject(root, declaration)
-        if isinstance(value, IRVar):
-            declaration = self._resolve(value.name, visible)
-            array_root = value.array_storage_root if value.array_storage_known else value.name
-            array_declaration = self._resolve(array_root, visible)
-            if (
-                isinstance(array_declaration, (IRVarDecl, IRGlobalDecl))
-                and array_declaration.is_volatile
-                and (not ExceptionLowerer.compiler_storage_name(value.name))
-                and (
-                    value.array_storage_known
-                    or array_declaration.array_size is not None
-                    or array_declaration.is_unsized_array
-                )
-                and (not isinstance(parent, IRSizeof))
-                and (not (isinstance(parent, IRIndex) and field_name == "obj"))
-            ):
-                self._reject(array_root, array_declaration)
-            return
-        if (
-            isinstance(value, IRFieldAccess)
-            and value.array_storage_known
-            and value.array_storage_root
-            and (not isinstance(parent, IRSizeof))
-            and (not (isinstance(parent, IRIndex) and field_name == "obj"))
-        ):
-            declaration = self._resolve(value.array_storage_root, visible)
-            if (
-                declaration is not None
-                and declaration.is_volatile
-                and (not ExceptionLowerer.compiler_storage_name(value.array_storage_root))
-            ):
-                self._reject(value.array_storage_root, declaration)
-        if dataclasses.is_dataclass(value):
-            for field in dataclasses.fields(value):
-                child = getattr(value, field.name)
-                if isinstance(child, (list, tuple)):
-                    for item in child:
-                        # IRCompoundLiteral entries are (name, value) pairs.
-                        for element in item if isinstance(item, tuple) else (item,):
-                            self._expression(element, visible, parent=value, field_name=field.name)
-                else:
-                    self._expression(child, visible, parent=value, field_name=field.name)
-
-    def _declaration(self, declaration: IRVarDecl, visible) -> None:
-        self._expression(declaration.array_size, visible)
-        visible.append(declaration)
-        self._expression(declaration.init, visible)
-
-    def _statement(self, statement, visible) -> None:
-        if isinstance(statement, (IRGoto, IRLabel)):
-            return
-        if isinstance(statement, IRVarDecl):
-            self._declaration(statement, visible)
-        elif isinstance(statement, IRIf):
-            self._expression(statement.condition, visible)
-            self.block(statement.then_block, visible)
-            self.block(statement.else_block, visible)
-        elif isinstance(statement, (IRWhile, IRDoWhile)):
-            self._expression(statement.condition, visible)
-            self.block(statement.body, visible)
-        elif isinstance(statement, IRFor):
-            local = list(visible)
-            if isinstance(statement.init, IRVarDecl):
-                self._declaration(statement.init, local)
-            else:
-                self._expression(statement.init, local)
-            self._expression(statement.condition, local)
-            self._expression(statement.update, local)
-            self.block(statement.body, local)
-        elif isinstance(statement, IRSwitch):
-            self._expression(statement.value, visible)
-            for case in statement.cases:
-                local = list(visible)
-                self._expression(case.value, local)
-                for child in case.body:
-                    self._statement(child, local)
-        elif isinstance(statement, IRBlock):
-            self.block(statement, visible)
-        else:
-            self._expression(statement, visible)
-
-
-class _LexicalVisibilityPass:
-    def __init__(
-        self,
-        parameters: Sequence[IRParam],
-        effects: SetjmpCallEffects,
-        *,
-        body: IRBlock | None = None,
-        scalar_aliases: frozenset[str] = frozenset(),
-    ) -> None:
-        self._parameters = parameters
-        self._effects = effects
-        self._scalar_aliases = scalar_aliases
-        # Register candidates are judged only in a function that calls setjmp.
-        self._addressed: set[str] | None = None
-        if body is not None:
-            self._addressed = set()
-            self._addressed_names(body, self._addressed)
-        self.inferred_volatile: set[int] = set()
-
-    def _register_candidate(self, declaration) -> bool:
-        """Whether GCC may hold this object in a register pseudo across setjmp.
-
-        GCC's -Wclobbered judges pseudos after inlining, out-of-SSA coalescing
-        and PHI copies, so a scalar initialized once (from a conditional, or a
-        call that inlines into branches) or a never-assigned parameter can be
-        reported when it shares a pseudo with another value. Every scalar or
-        pointer object visible at the setjmp is therefore kept in memory. An
-        addressed object already lives in memory and keeps its declared
-        pointee type for the API that receives the address; arrays are memory,
-        and aggregates keep the C11 modified-storage rule.
-        """
-        if self._addressed is None or declaration.name in self._addressed:
-            return False
-        storage = self._effects.flow.storages.get(id(declaration))
-        if storage is None or (not storage.automatic) or storage.is_array:
-            return False
-        if isinstance(declaration, IRVarDecl) and (
-            (not ExceptionLowerer._automatic(declaration))
-            or declaration.array_size is not None
-            or declaration.is_unsized_array
-        ):
-            return False
-        return storage.is_pointer or ExceptionLowerer.arithmetic_type(declaration.c_type, self._scalar_aliases)
-
-    def _qualify(self, declaration) -> None:
-        if not declaration.is_volatile:
-            self.inferred_volatile.add(id(declaration))
-        declaration.is_volatile = True
-        declaration.effective_is_volatile = True
-
-    def qualify_generated_locals(self, value: object) -> None:
-        """Qualify the generated temporaries GCC can report as clobbered.
-
-        GCC's -Wclobbered judges register pseudos after -O2 coalescing, which
-        may merge a generated temporary declared after a setjmp with a value
-        live across it; large functions then warn about storage that is never
-        live there. Qualify return temporaries of a setjmp function, generated
-        pointer storage inside a try or handler, and every generated local
-        inside a try that encloses another try. Volatile storage is never
-        coalesced. Arrays are memory already, and a local whose address is
-        taken lives in memory and keeps
-        its declared pointee type for the API that receives the address.
-        """
-        addressed: set[str] = set()
-        self._addressed_names(value, addressed)
-        self._qualify_generated(value, addressed, nested=False, protected=False)
-
-    def _addressed_names(self, value: object, addressed: set[str]) -> None:
-        if isinstance(value, IRAddressOf) and isinstance(value.expr, IRExpr):
-            root = value.expr.direct_storage_root()
-            if root:
-                addressed.add(root)
-        if dataclasses.is_dataclass(value):
-            for field in dataclasses.fields(value):
-                self._addressed_names(getattr(value, field.name), addressed)
-        elif isinstance(value, (list, tuple)):
-            for item in value:
-                self._addressed_names(item, addressed)
-
-    def _qualify_generated(self, value: object, addressed: set[str], *, nested: bool, protected: bool) -> None:
-        if isinstance(value, IRVarDecl):
-            storage = self._effects.flow.storages.get(id(value))
-            pointer_in_region = protected and storage is not None and storage.is_pointer
-            if (
-                ExceptionLowerer.compiler_storage_name(value.name)
-                and (nested or pointer_in_region or value.name.startswith("__btrc_ret_"))
-                and ExceptionLowerer._automatic(value)
-                and value.array_size is None
-                and not value.is_unsized_array
-                and value.name not in addressed
-            ):
-                self._qualify(value)
-        if (
-            isinstance(value, IRIf)
-            and ExceptionLowerer.contains_setjmp(value.condition)
-            and (
-                ExceptionLowerer.contains_setjmp(value.then_block) or ExceptionLowerer.contains_setjmp(value.else_block)
-            )
-        ):
-            # A try whose protected or handler region holds another try.
-            nested = True
-        if isinstance(value, IRIf) and ExceptionLowerer.contains_setjmp(value.condition):
-            protected = True
-        if dataclasses.is_dataclass(value):
-            for field in dataclasses.fields(value):
-                self._qualify_generated(getattr(value, field.name), addressed, nested=nested, protected=protected)
-        elif isinstance(value, (list, tuple)):
-            for item in value:
-                self._qualify_generated(item, addressed, nested=nested, protected=protected)
-
-    def block(self, block: IRBlock | None, inherited=()) -> None:
-        if block is None:
-            return
-        visible = list(inherited)
-        for index, statement in enumerate(block.stmts):
-            if ExceptionLowerer.contains_setjmp(statement):
-                continuation = IRBlock(stmts=block.stmts[JumpContinuation(block.stmts).start(index) :])
-                self._mark_visible(visible, ExceptionLowerer.mutated_names(continuation, effects=self._effects))
-            self._statement(statement, visible)
-
-    @staticmethod
-    def _append_visible(visible, declaration, hoist_sink=None) -> None:
-        if all(existing is not declaration for existing in visible):
-            visible.append(declaration)
-        if hoist_sink is not None and all(existing is not declaration for existing in hoist_sink):
-            hoist_sink.append(declaration)
-
-    def _mark_visible(self, visible, modified=None) -> None:
-        if modified is None:
-            remaining = {
-                *(id(parameter) for parameter in self._parameters),
-                *(id(declaration) for declaration in visible),
-            }
-        else:
-            remaining = {storage.identity for storage in modified}
-        remaining.update(
-            id(declaration) for declaration in visible if ExceptionLowerer.compiler_storage_name(declaration.name)
-        )
-        remaining.update(id(declaration) for declaration in visible if self._register_candidate(declaration))
-        remaining.update(id(parameter) for parameter in self._parameters if self._register_candidate(parameter))
-        for declaration in reversed(visible):
-            if id(declaration) in remaining:
-                if ExceptionLowerer._automatic(declaration):
-                    self._qualify(declaration)
-                remaining.remove(id(declaration))
-        for parameter in self._parameters:
-            if id(parameter) in remaining:
-                self._qualify(parameter)
-
-    def _prepare_hoists(self, value: object, visible, modified=None, hoist_sink=None) -> None:
-        """Model declarations emitted while the emitter pre-renders an expression."""
-        if isinstance(value, IRStmtExpr):
-            for statement in value.stmts:
-                if isinstance(statement, IRVarDecl):
-                    self._prepare_declaration(statement, visible, modified, hoist_sink)
-            self._prepare_hoists(value.result, visible, modified, hoist_sink)
-            return
-        if dataclasses.is_dataclass(value):
-            for field in dataclasses.fields(value):
-                self._prepare_hoists(getattr(value, field.name), visible, modified, hoist_sink)
-        elif isinstance(value, (list, tuple)):
-            for item in value:
-                self._prepare_hoists(item, visible, modified, hoist_sink)
-
-    def _scan_expression(self, value: object, visible, modified=None, *, parent=None, field_name="") -> None:
-        if isinstance(value, IRCall) and value.callee == "setjmp":
-            self._mark_visible(visible, modified)
-            return
-        if isinstance(value, IRStmtExpr):
-            self._scan_expression(value.result, visible, modified, parent=parent, field_name=field_name)
-            return
-        if dataclasses.is_dataclass(value):
-            for field in dataclasses.fields(value):
-                child = getattr(value, field.name)
-                if isinstance(child, (list, tuple)):
-                    for item in child:
-                        self._scan_expression(item, visible, modified, parent=value, field_name=field.name)
-                else:
-                    self._scan_expression(child, visible, modified, parent=value, field_name=field.name)
-        elif isinstance(value, (list, tuple)):
-            for item in value:
-                self._scan_expression(item, visible, modified, parent=parent, field_name=field_name)
-
-    def _prepare_declaration(self, declaration, visible, modified=None, hoist_sink=None) -> None:
-        self._prepare_hoists(declaration.array_size, visible, modified, hoist_sink)
-        self._prepare_hoists(declaration.init, visible, modified, hoist_sink)
-        self._scan_expression(declaration.array_size, visible, modified)
-        self._append_visible(visible, declaration, hoist_sink)
-        self._scan_expression(declaration.init, visible, modified)
-
-    def _process_expression(self, value, visible, modified=None, hoist_sink=None) -> None:
-        self._prepare_hoists(value, visible, modified, hoist_sink)
-        self._scan_expression(value, visible, modified)
-
-    def _simple(self, visible, *expressions) -> None:
-        for expression in expressions:
-            self._prepare_hoists(expression, visible)
-        for expression in expressions:
-            self._scan_expression(expression, visible)
-
-    def _statement(self, statement, visible) -> None:
-        if isinstance(statement, IRVarDecl):
-            self._prepare_declaration(statement, visible)
-        elif isinstance(statement, (IRGoto, IRLabel)):
-            return
-        elif isinstance(statement, IRAssign):
-            self._simple(visible, statement.target, statement.value)
-        elif isinstance(statement, IRReturn):
-            self._simple(visible, statement.value)
-        elif isinstance(statement, IRExprStmt):
-            self._simple(visible, statement.expr)
-        elif isinstance(statement, IRIf):
-            modified = (
-                ExceptionLowerer.mutated_names(statement.then_block, effects=self._effects)
-                | ExceptionLowerer.mutated_names(statement.else_block, effects=self._effects)
-                if ExceptionLowerer.contains_setjmp(statement.condition)
-                else None
-            )
-            self._process_expression(statement.condition, visible, modified)
-            self.block(statement.then_block, visible)
-            self.block(statement.else_block, visible)
-        elif isinstance(statement, IRWhile):
-            if ExceptionLowerer.contains_setjmp(statement):
-                self._mark_visible(visible, ExceptionLowerer.loop_mutated_names(statement, effects=self._effects))
-            self._simple(visible, statement.condition)
-            self.block(statement.body, visible)
-        elif isinstance(statement, IRDoWhile):
-            if ExceptionLowerer.contains_setjmp(statement):
-                self._mark_visible(visible, ExceptionLowerer.loop_mutated_names(statement, effects=self._effects))
-            self._process_expression(statement.condition, visible)
-            self.block(statement.body, visible)
-        elif isinstance(statement, IRFor):
-            self._for(statement, visible)
-        elif isinstance(statement, IRSwitch):
-            self._simple(visible, statement.value)
-            for index, case in enumerate(statement.cases):
-                case_visible = list(visible)
-                self._simple(case_visible, case.value)
-                case_block = IRBlock(stmts=case.body)
-                if ExceptionLowerer.contains_setjmp(case_block) and case.falls_through:
-                    self._mark_visible(
-                        case_visible,
-                        ExceptionLowerer.switch_fallthrough_mutated_names(statement, index, effects=self._effects),
-                    )
-                self.block(case_block, case_visible)
-        elif isinstance(statement, IRBlock):
-            self.block(statement, visible)
-
-    def _for(self, statement, visible) -> None:
-        if isinstance(statement.init, IRVarDecl):
-            self._prepare_hoists(statement.init.array_size, visible, hoist_sink=visible)
-            self._prepare_hoists(statement.init.init, visible, hoist_sink=visible)
-        else:
-            for expression in ExceptionLowerer._statement_expressions(statement.init):
-                self._prepare_hoists(expression, visible, hoist_sink=visible)
-        self._prepare_hoists(statement.condition, visible, hoist_sink=visible)
-        self._prepare_hoists(statement.update, visible, hoist_sink=visible)
-        loop_visible = list(visible)
-        if isinstance(statement.init, IRVarDecl):
-            self._scan_expression(statement.init.array_size, visible)
-            self._append_visible(loop_visible, statement.init)
-            self._scan_expression(statement.init.init, loop_visible)
-        else:
-            for expression in ExceptionLowerer._statement_expressions(statement.init):
-                self._scan_expression(expression, loop_visible)
-        if ExceptionLowerer.contains_setjmp(statement):
-            self._mark_visible(loop_visible, ExceptionLowerer.loop_mutated_names(statement, effects=self._effects))
-        self._scan_expression(statement.condition, loop_visible)
-        self._scan_expression(statement.update, loop_visible)
-        self.block(statement.body, loop_visible)
 
 
 class _PlacementRefused(Exception):
@@ -1401,7 +193,7 @@ class ErrorGuardPlacement:
         """Place ``statements[start:]``, lowered when ``first_slot`` of the
         innermost scope's slots were declared (by default all of them)."""
         scope = self._scope
-        if not scope.error_return or start >= len(statements):
+        if start >= len(statements):
             return
         tail = statements[start:]
         if not any(self._statement_holds(statement) for statement in tail):
@@ -2054,9 +846,6 @@ class ExceptionLowerer:
         slots while the scope is open and ends with ``close_generated``.
         Otherwise yields ``None``.
         """
-        if not self._cleanup_scope.error_return:
-            yield None
-            return
         with self._cleanup_scope.isolated():
             self._cleanup_scope.push()
             try:
@@ -2077,8 +866,6 @@ class ExceptionLowerer:
 
     def close_generated(self, statements: list[IRStmt]) -> None:
         """Guard a generated body's calls and close its scope's pad (section 2.5)."""
-        if not self._cleanup_scope.error_return:
-            return
         self.place(statements, 0, 0)
         statements.extend(self._lifetime.unwind_pad(IRStatementSequence(statements).may_fall_through()))
 
@@ -2090,8 +877,6 @@ class ExceptionLowerer:
         """Under error returns, open one scope for each runtime-sized array that
         ``statements``, just lowered at a block's top level, declare: each nests
         the rest of its block in a C block of its own (section 2.5)."""
-        if not self._cleanup_scope.error_return:
-            return 0
         arrays = sum(
             1
             for statement in statements
@@ -2142,6 +927,10 @@ class ExceptionLowerer:
         self._session.require_helper(self.UNHANDLED)
         return IRExprStmt(expr=IRCall(callee=self.UNHANDLED, args=[], helper_ref=self.UNHANDLED, never_returns=True))
 
+    ARITHMETIC_TYPE_WORDS = frozenset(
+        {"_Bool", "bool", "char", "double", "float", "int", "long", "short", "signed", "unsigned"}
+    )
+
     @classmethod
     def frame_zero(cls, return_type: CType) -> IRExpr | None:
         """What a function returns when an error leaves it (I2): nothing, NULL, 0 or ``(T){0}``."""
@@ -2150,7 +939,7 @@ class ExceptionLowerer:
             return None
         if text.endswith("*"):
             return IRLiteral(text="NULL")
-        if all(word in _ARITHMETIC_TYPE_WORDS for word in text.split()):
+        if all(word in cls.ARITHMETIC_TYPE_WORDS for word in text.split()):
             return IRLiteral(text="0")
         return IRCompoundLiteral(c_type=CType(text=text), fields=[])
 
@@ -2164,8 +953,6 @@ class ExceptionLowerer:
         entry's frame exit reports the error, and each of its normal returns
         is preceded by a check of the flag no guard observed.
         """
-        if not module.error_return:
-            return
         self._finish_native_frames(module)
         self._emit_foreign_entries(module, external or {})
         self._finish_guards(module)
@@ -2221,8 +1008,7 @@ class ExceptionLowerer:
 
     def native_value(self, expression: IRExpr, c_type: str) -> IRExpr:
         """Keep a native ABI result type until the generated function is placed."""
-        if self._cleanup_scope.error_return:
-            self._native_types[id(expression)] = expression, c_type
+        self._native_types[id(expression)] = expression, c_type
         return expression
 
     def native_slot(self, declaration: IRVarDecl, value_type: TypeExpr | None, release: str) -> IRBlock:
@@ -2297,7 +1083,7 @@ class ExceptionLowerer:
                 if release:
                     scope.declare_slot(declaration, release_function=release)
                 else:
-                    self._lifetime.cleanup_slot_expressions(declaration, value_type)
+                    self._lifetime.declare_managed_slot(declaration, value_type)
                 continue
             handler = self._native_handlers.get(id(statement))
             if handler is not None:
@@ -2654,534 +1440,6 @@ class ExceptionLowerer:
         return []
 
     @staticmethod
-    def _global_storages(module, type_facts) -> dict[str, Storage]:
-        return {
-            declaration.name: Storage(
-                name=declaration.name,
-                identity=id(declaration),
-                kind="global",
-                pointer_depth=type_facts.pointer_depth(declaration.c_type),
-                is_array=declaration.array_size is not None or declaration.is_unsized_array,
-                compiler_owned=ExceptionLowerer.compiler_storage_name(declaration.name),
-            )
-            for declaration in module.global_decls
-        }
-
-    @staticmethod
-    def _parameter_effects(origins, parameters) -> frozenset[ParameterEffect]:
-        indices = {storage.identity: index for index, storage in enumerate(parameters)}
-        effects = set()
-        for origin in origins:
-            if origin.depth == 0 or origin.storage.identity not in indices:
-                continue
-            depth = origin.depth
-            declared_depth = origin.storage.pointer_depth
-            if depth < 0 or declared_depth < 0 or depth > declared_depth:
-                depth = OPAQUE_POINTER_DEPTH
-            effects.add(ParameterEffect(indices[origin.storage.identity], depth))
-        return frozenset(effects)
-
-    @staticmethod
-    def _flow_effect(flow: PointerFlowResult, parameters) -> FunctionEffect:
-        writes = set()
-        for origins in flow.writes.values():
-            writes.update(origins)
-        return FunctionEffect(
-            writes=ExceptionLowerer._parameter_effects(writes, parameters),
-            captures=ExceptionLowerer._parameter_effects(flow.captures, parameters),
-            returns=ExceptionLowerer._parameter_effects(flow.returns, parameters),
-        )
-
-    @staticmethod
-    def build_setjmp_call_effects(
-        module: IRModule,
-        solved_effects: Mapping[str, FunctionEffect] | None = None,
-        consulted_solved: set[str] | None = None,
-        *,
-        roots: Collection[str] | None = None,
-    ) -> dict[str, SetjmpCallEffects]:
-        """Compute write, return-alias, and capture summaries to a fixed point.
-
-        `solved_effects` supplies the program's least fixed point for functions
-        another module unit defines. With those fixed, this unit's own least
-        fixed point is the program's restricted to its functions.
-
-        With `roots`, only those functions and the definitions their flows
-        consult, transitively, are solved and returned. A flow depends on no
-        summary it does not consult, so each returned flow is the one the
-        whole-module solve gives.
-        """
-        type_facts = ExceptionLowerer.pointer_type_facts(module)
-        definitions = {function.name: function for function in module.function_defs}
-        solved = solved_effects or {}
-        external = {
-            declaration.name: solved[declaration.name]
-            if declaration.name in solved
-            else FunctionEffectCatalog.external_effect(declaration, type_facts)
-            for declaration in module.function_decls
-            if declaration.name not in definitions
-        }
-        globals_by_name = ExceptionLowerer._global_storages(module, type_facts)
-        catalog = FunctionEffectCatalog(
-            set(definitions), external, set(solved) if consulted_solved is not None else None
-        )
-        catalog.consulted_external = consulted_solved
-        flows: dict[str, PointerFlowResult] = {}
-        consulted_by: dict[str, set[str]] = {}
-
-        # The summaries form a monotone join lattice, so the least fixed point
-        # is the same whichever functions each round revisits: after the first
-        # round only a function that consulted a summary that just moved can
-        # move. A flow computed once no consulted summary moves afterwards is
-        # the flow the final catalog would give, so it is kept as the result.
-        # A function first reached through a consulted summary is analyzed in
-        # the round that reaches it, as every function is in the first round.
-        active = set(definitions) if roots is None else {name for name in roots if name in definitions}
-        moved: set[str] = set()
-        while True:
-            moved_now: set[str] = set()
-            pending = False
-            for name, function in definitions.items():
-                if name not in active or (name in consulted_by and not (consulted_by[name] & moved)):
-                    continue
-                catalog.consulted = set()
-                flow = ExceptionLowerer.analyze_pointer_flow(function, globals_by_name, type_facts, catalog)
-                consulted_by[name] = catalog.consulted
-                catalog.consulted = None
-                parameters = [flow.storages[id(parameter)] for parameter in function.params]
-                flows[name] = flow
-                if catalog.merge(name, ExceptionLowerer._flow_effect(flow, parameters)):
-                    moved_now.add(name)
-                reached = consulted_by[name] - active
-                if reached:
-                    active |= reached
-                    pending = True
-            if not moved_now and not pending:
-                break
-            moved = moved_now
-        return {name: SetjmpCallEffects(catalog=catalog, flow=flows[name]) for name in definitions if name in flows}
-
-    @staticmethod
-    def reject_unmodelled_setjmp_captures(function, effects) -> None:
-        if not ExceptionLowerer.contains_setjmp(function.body):
-            return
-        for storage in effects.flow.unknown_pointer_values:
-            raise CodegenError(
-                f"pointer storage object '{storage.name}' receives an unmodelled pointer value in a function containing try/setjmp"
-            )
-        escaped = effects.flow.captures | {origin for origin in effects.flow.returns if origin.depth == 0}
-        for origin in escaped:
-            storage = origin.storage
-            if origin.depth == 0 and origin.source_exposed and storage.automatic and (not storage.compiler_owned):
-                raise CodegenError(
-                    f"automatic storage object '{storage.name}' escapes into unmodelled storage in a function containing try/setjmp"
-                )
-
-    @staticmethod
-    def contains_setjmp(value: object) -> bool:
-        """Whether `value` makes a `setjmp` call that is not another call's argument."""
-        pending = [value]
-        while pending:
-            value = pending.pop()
-            if isinstance(value, IRCall):
-                if value.callee == "setjmp":
-                    return True
-                continue
-            if isinstance(value, (list, tuple)):
-                pending.extend(value)
-                continue
-            value_type = type(value)
-            if value_type not in _SETJMP_SEARCH_FIELDS:
-                _SETJMP_SEARCH_FIELDS[value_type] = (
-                    tuple(node_field.name for node_field in dataclasses.fields(value))
-                    if dataclasses.is_dataclass(value)
-                    else None
-                )
-            names = _SETJMP_SEARCH_FIELDS[value_type]
-            if names:
-                pending.extend(getattr(value, name) for name in names)
-        return False
-
-    @staticmethod
-    def mentions_setjmp(value: object) -> bool:
-        """Whether `value` calls `setjmp` anywhere, including inside another call."""
-        pending = [value]
-        while pending:
-            value = pending.pop()
-            if isinstance(value, IRCall) and value.callee == "setjmp":
-                return True
-            if isinstance(value, (list, tuple)):
-                pending.extend(value)
-                continue
-            value_type = type(value)
-            if value_type not in _SETJMP_SEARCH_FIELDS:
-                _SETJMP_SEARCH_FIELDS[value_type] = (
-                    tuple(node_field.name for node_field in dataclasses.fields(value))
-                    if dataclasses.is_dataclass(value)
-                    else None
-                )
-            names = _SETJMP_SEARCH_FIELDS[value_type]
-            if names:
-                pending.extend(getattr(value, name) for name in names)
-        return False
-
-    @staticmethod
-    def mutated_names(block: IRBlock | None, *, effects, summarize: bool = False):
-        """Return exact storage identities modified outside ``block`` declarations."""
-        del summarize
-        collector = _MutationCollector(effects)
-        collector.block(block)
-        return collector.storages
-
-    @staticmethod
-    def loop_mutated_names(statement: IRFor | IRWhile | IRDoWhile, *, effects):
-        statements = []
-        if statement.condition is not None:
-            from ..nodes import IRExprStmt
-
-            statements.append(IRExprStmt(expr=statement.condition))
-        update = getattr(statement, "update", None)
-        if update is not None:
-            from ..nodes import IRExprStmt
-
-            statements.append(IRExprStmt(expr=update))
-        if statement.body is not None:
-            statements.append(statement.body)
-        return ExceptionLowerer.mutated_names(IRBlock(stmts=statements), effects=effects)
-
-    @staticmethod
-    def switch_fallthrough_mutated_names(statement: IRSwitch, index: int, *, effects):
-        modified = set()
-        while index + 1 < len(statement.cases) and statement.cases[index].falls_through:
-            index += 1
-            modified.update(ExceptionLowerer.mutated_names(IRBlock(stmts=statement.cases[index].body), effects=effects))
-        return modified
-
-    @staticmethod
-    def _copy_state(state: AliasState) -> AliasState:
-        return {storage: set(origins) for storage, origins in state.items()}
-
-    @staticmethod
-    def _join_states(*states: AliasState) -> AliasState:
-        joined: AliasState = {}
-        for state in states:
-            for storage, origins in state.items():
-                joined.setdefault(storage, set()).update(origins)
-        return joined
-
-    @staticmethod
-    def analyze_pointer_flow(
-        function: IRFunctionDef,
-        globals_by_name: Mapping[str, Storage],
-        type_facts: PointerTypeFacts,
-        effect_catalog: FunctionEffectCatalog,
-    ) -> PointerFlowResult:
-        return PointerFlow(function, globals_by_name, type_facts, effect_catalog).run()
-
-    @staticmethod
-    def _alias_name(c_type: object, aliases: set[str] | frozenset[str]) -> str | None:
-        """Return an unadorned typedef name from one rendered C type."""
-        text = str(c_type).strip()
-        if "*" in text or any(character in text for character in "[]()"):
-            return None
-        words = [word for word in text.split() if word not in _TYPE_QUALIFIERS]
-        return words[0] if len(words) == 1 and words[0] in aliases else None
-
-    @staticmethod
-    def _pointer_base_alias(c_type: object, aliases: set[str] | frozenset[str]) -> str | None:
-        text = str(c_type).replace("*", " ")
-        words = [word for word in text.split() if word not in _TYPE_QUALIFIERS]
-        return words[0] if len(words) == 1 and words[0] in aliases else None
-
-    @staticmethod
-    def _pointer_stars(c_type: object) -> int:
-        return str(c_type).count("*")
-
-    @staticmethod
-    def arithmetic_type(c_type: object, aliases: frozenset[str] | set[str]) -> bool:
-        """Whether a rendered C type names an arithmetic or enumeration object."""
-        words = [word for word in str(c_type).split() if word not in _TYPE_QUALIFIERS]
-        if not words or any(character in "".join(words) for character in "*[]()"):
-            return False
-        return all(word in _ARITHMETIC_TYPE_WORDS for word in words) or (len(words) == 1 and words[0] in aliases)
-
-    @staticmethod
-    def scalar_type_aliases(module) -> frozenset[str]:
-        """Resolve hosted arithmetic types, module enums and local typedef chains."""
-        targets = {definition.name: definition.target_type for definition in module.typedef_defs}
-        aliases = set(HOSTED_ABI.arithmetic_types) - targets.keys()
-        aliases.update(definition.name for definition in module.enum_defs if definition.name)
-        changed = True
-        while changed:
-            changed = False
-            for name, target in targets.items():
-                if name not in aliases and ExceptionLowerer.arithmetic_type(target, aliases):
-                    aliases.add(name)
-                    changed = True
-        return frozenset(aliases)
-
-    @staticmethod
-    def pointer_type_facts(module) -> PointerTypeFacts:
-        """Resolve pointer shape and pointee constness through typedef chains."""
-        definitions = {declaration.name: declaration for declaration in module.typedef_defs}
-        aliases: set[str] = set()
-        changed = True
-        while changed:
-            changed = False
-            for name, declaration in definitions.items():
-                target = str(declaration.target_type).strip()
-                inherited = ExceptionLowerer._alias_name(target, set(definitions))
-                is_pointer = "*" in target or inherited in aliases
-                if is_pointer and name not in aliases:
-                    aliases.add(name)
-                    changed = True
-        depths: dict[str, int] = {}
-        changed = True
-        while changed:
-            changed = False
-            for name, declaration in definitions.items():
-                target = str(declaration.target_type).strip()
-                stars = ExceptionLowerer._pointer_stars(target)
-                inherited = ExceptionLowerer._alias_name(target, set(definitions))
-                pointer_base = ExceptionLowerer._pointer_base_alias(target, set(definitions))
-                ready = stars > 0
-                depth = stars
-                if stars == 0 and inherited is not None and (inherited in depths):
-                    ready = True
-                    depth = depths[inherited]
-                elif stars > 0 and pointer_base in aliases:
-                    ready = pointer_base in depths
-                    if ready:
-                        depth += depths[pointer_base]
-                if ready and name not in depths:
-                    depths[name] = depth
-                    changed = True
-        read_only: set[str] = set()
-        changed = True
-        while changed:
-            changed = False
-            for name, declaration in definitions.items():
-                target = str(declaration.target_type).strip()
-                inherited = ExceptionLowerer._alias_name(target, set(definitions))
-                pointer_base = ExceptionLowerer._pointer_base_alias(target, set(definitions))
-                is_read_only = (
-                    inherited in read_only
-                    if "*" not in target
-                    else target.startswith("const ") and target.count("*") == 1 and (pointer_base not in aliases)
-                )
-                if is_read_only and name not in read_only:
-                    read_only.add(name)
-                    changed = True
-        void_aliases: set[str] = set()
-        changed = True
-        while changed:
-            changed = False
-            for name, declaration in definitions.items():
-                target = str(declaration.target_type).strip()
-                inherited = ExceptionLowerer._alias_name(target, set(definitions))
-                words = [word for word in target.split() if word not in _TYPE_QUALIFIERS]
-                if (words == ["void"] or inherited in void_aliases) and name not in void_aliases:
-                    void_aliases.add(name)
-                    changed = True
-        return PointerTypeFacts(
-            aliases=frozenset(aliases),
-            read_only_pointee_aliases=frozenset(read_only),
-            alias_depths=depths,
-            void_aliases=frozenset(void_aliases),
-        )
-
-    @staticmethod
-    def reject_inferred_volatile_aliases(function, inferred: set[int], globals_by_name) -> None:
-        """Fail before C emission when an implicit qualifier cannot be preserved."""
-        _QualifierSafety(function.params, inferred, globals_by_name).block(function.body)
-
-    @staticmethod
-    def reject_volatile_global_aliases(module) -> dict[str, IRGlobalDecl]:
-        """Validate global initializers and return their C-name lookup."""
-        globals_by_name = {declaration.name: declaration for declaration in module.global_decls}
-        safety = _QualifierSafety((), set(), globals_by_name)
-        for declaration in module.global_decls:
-            safety._expression(declaration.array_size, ())
-            safety._expression(declaration.init, ())
-        return globals_by_name
-
-    @staticmethod
-    def compiler_storage_name(name: str) -> bool:
-        """Whether a C binding is compiler-authored rather than source-renamed."""
-        return name.startswith("__btrc_") and (not name.startswith("__btrc_source_"))
-
-    @staticmethod
-    def _statement_expressions(statement):
-        if isinstance(statement, IRVarDecl):
-            return (statement.array_size, statement.init)
-        if isinstance(statement, IRAssign):
-            return (statement.target, statement.value)
-        if isinstance(statement, IRExprStmt):
-            return (statement.expr,)
-        return ()
-
-    @staticmethod
-    def _automatic(declaration: IRVarDecl) -> bool:
-        return not declaration.is_static and (not declaration.is_extern)
-
-    @staticmethod
-    def solve_program_setjmp_effects(
-        units: Sequence[IRModule],
-        *,
-        fixed: Mapping[str, FunctionEffect] | None = None,
-        force: bool = False,
-    ) -> tuple[dict[str, FunctionEffect], list[set[str]], list[dict[str, SetjmpCallEffects]]]:
-        """Solve setjmp call effects for the functions units export to each other.
-
-        Each unit defines its exported functions once and declares the others.
-        Starting every exported summary at bottom, a unit is re-solved against
-        the current summaries whenever one it consulted moves. The system is a
-        monotone join, so this chaotic iteration reaches the same least fixed
-        point as analyzing the whole program at once; unit-local functions
-        (which may share names across units) stay inside their unit's solve.
-        `fixed` supplies summaries of functions whose units are not being
-        solved. Returns the summaries and, per unit, the exported summaries it
-        consulted and its last call effects: a unit is solved again whenever a
-        summary it consulted moves, so its last effects are exact for the final
-        summaries. Unless `force`d, returns empty when no unit calls `setjmp`,
-        as whole-program lowering then skips the analysis.
-        """
-        consulted: list[set[str]] = [set() for _ in units]
-        unit_effects: list[dict[str, SetjmpCallEffects]] = [{} for _ in units]
-        if not force and not any(
-            ExceptionLowerer.contains_setjmp(function.body) for unit in units for function in unit.function_defs
-        ):
-            return {}, consulted, unit_effects
-        solved: dict[str, FunctionEffect] = dict(fixed or {})
-        for unit in units:
-            for function in unit.function_defs:
-                if not function.is_static:
-                    solved[function.name] = FunctionEffect()
-        # A unit is solved again only when a summary it consulted moved after
-        # its last solve; units arrive dependencies first, so re-solving is
-        # limited to the cross-group back edges.
-        moved_at: dict[str, int] = {}
-        solved_at = [-1] * len(units)
-        step = 0
-        changed = True
-        while changed:
-            changed = False
-            for position, unit in enumerate(units):
-                if solved_at[position] >= 0 and not any(
-                    moved_at.get(name, -1) > solved_at[position] for name in consulted[position]
-                ):
-                    continue
-                step += 1
-                solved_at[position] = step
-                external: set[str] = set()
-                effects = ExceptionLowerer.build_setjmp_call_effects(unit, solved, external)
-                consulted[position] = external
-                unit_effects[position] = effects
-                if not effects:
-                    continue
-                summaries = next(iter(effects.values())).catalog.summaries()
-                for function in unit.function_defs:
-                    if function.is_static:
-                        continue
-                    if summaries[function.name] != solved[function.name]:
-                        solved[function.name] = summaries[function.name]
-                        moved_at[function.name] = step
-                        changed = True
-        return solved, consulted, unit_effects
-
-    @staticmethod
-    def apply_setjmp_volatility(
-        module: IRModule,
-        solved_effects: Mapping[str, FunctionEffect] | None = None,
-        *,
-        call_effects: Mapping[str, SetjmpCallEffects] | None = None,
-        setjmp_functions: frozenset[str] | None = None,
-    ) -> None:
-        """Qualify automatics directly modified after a generated ``setjmp``.
-
-        Declarations created in a try/catch branch occur after its setjmp, while
-        declarations in completed sibling blocks are out of scope. Unmodified
-        visible aggregates also retain their pre-setjmp value under C11 and must
-        not be needlessly qualified: doing so can make an otherwise valid pointer
-        to an aggregate incompatible with its declared C API. Visible scalars and
-        pointers whose address is never taken are qualified regardless, because
-        strict GCC builds diagnose register pseudos that C11 itself would leave
-        determinate (see ``_LexicalVisibilityPass._register_candidate``). Source address/array
-        aliases visible across setjmp are treated conservatively and rejected by
-        the qualifier-safety pass because layered pointee qualifiers are not yet
-        representable in the source type model. A module unit passes the
-        effects and `setjmp`-containing functions its program solve found.
-        """
-        globals_by_name = ExceptionLowerer.reject_volatile_global_aliases(module)
-        # Only a function that calls setjmp somewhere can qualify storage: the
-        # visibility pass marks nothing elsewhere, and qualifier safety only
-        # rejects what was marked. Effects are solved for those roots alone.
-        mentions = {id(function): ExceptionLowerer.mentions_setjmp(function.body) for function in module.function_defs}
-        with_setjmp = {
-            id(function): function.name in setjmp_functions
-            if setjmp_functions is not None
-            else mentions[id(function)] and ExceptionLowerer.contains_setjmp(function.body)
-            for function in module.function_defs
-        }
-        if not any(with_setjmp.values()):
-            return
-        roots = {
-            function.name for function in module.function_defs if with_setjmp[id(function)] or mentions[id(function)]
-        }
-        if not call_effects:
-            call_effects = ExceptionLowerer.build_setjmp_call_effects(module, solved_effects, roots=roots)
-        scalar_aliases = ExceptionLowerer.scalar_type_aliases(module)
-        for function in module.function_defs:
-            if function.name not in roots:
-                continue
-            if with_setjmp[id(function)]:
-                ExceptionLowerer.reject_unmodelled_setjmp_captures(function, call_effects[function.name])
-            visibility = _LexicalVisibilityPass(
-                function.params,
-                call_effects[function.name],
-                body=function.body if with_setjmp[id(function)] else None,
-                scalar_aliases=scalar_aliases,
-            )
-            visibility.block(function.body)
-            if with_setjmp[id(function)]:
-                visibility.qualify_generated_locals(function.body)
-            ExceptionLowerer.reject_inferred_volatile_aliases(function, visibility.inferred_volatile, globals_by_name)
-            if with_setjmp[id(function)]:
-                ExceptionLowerer.materialize_setjmp_parameters(function, call_effects[function.name])
-
-    @staticmethod
-    def materialize_setjmp_parameters(function: IRFunctionDef, effects: SetjmpCallEffects) -> None:
-        """Give mutable volatile parameters local storage before entering setjmp.
-
-        GCC 15 IPA constant propagation can replace a volatile parameter's
-        post-longjmp value with its incoming constant. A volatile local keeps
-        the writes, including in static generic specializations. Use the
-        resolved mutation identities so writes to a shadowing local do not
-        change a parameter. Qualifier safety has already checked source aliases.
-        """
-        modified = {storage.identity for storage in ExceptionLowerer.mutated_names(function.body, effects=effects)}
-        declarations = []
-        for parameter in function.params:
-            if not parameter.is_volatile or id(parameter) not in modified:
-                continue
-            name = parameter.name
-            parameter.name = f"__btrc_setjmp_parameter_{name}"
-            declarations.append(
-                IRVarDecl(
-                    c_type=parameter.c_type,
-                    name=name,
-                    init=IRVar(parameter.name),
-                    is_volatile=True,
-                    effective_is_volatile=True,
-                )
-            )
-        function.body.stmts[:0] = declarations
-
-    def _require_setjmp(self):
-        """Register the header even for try/throw nested inside lifted bodies."""
-        self._session.require_runtime_header("setjmp.h")
-
-    @staticmethod
     def _escapes_return(node: object) -> bool:
         if node is None:
             return False
@@ -3303,22 +1561,12 @@ class ExceptionLowerer:
     def _create_try_catch_plan(self, node: TryCatchStmt, provenance: CallableProvenance) -> TryCatchPlan:
         from .session import TryJumpFrame
 
-        error_return = self._cleanup_scope.error_return
-        if not error_return:
-            self._require_setjmp()
-            self._session.require_helper("__btrc_trycatch_globals")
-            self._session.require_helper("__btrc_push_try")
-            self._session.require_helper("__btrc_throw")
         finally_only = node.catch_block is None and node.finally_block is not None
         targeted = self._session.jump_index.targeted_names if self._session.jump_index is not None else frozenset()
         try_terminates = finally_only and ControlFlowAnalyzer.block_must_terminate(node.try_block, targeted)
         # Under error returns the rethrow after a `finally` always reads the
         # pending flag, the shape Stage 5 recognizes (section 4.5).
-        pending_name = (
-            self._session.fresh_temp("__btrc_finally_pending")
-            if finally_only and (error_return or not try_terminates)
-            else None
-        )
+        pending_name = self._session.fresh_temp("__btrc_finally_pending") if (finally_only) else None
         error_name = self._session.fresh_temp("__btrc_finally_error") if finally_only else ""
         raw_return = self._escapes_return(node.try_block) or self._escapes_return(node.catch_block)
         raw_break = self._escapes_break(node.try_block) or self._escapes_break(node.catch_block)
@@ -3375,11 +1623,11 @@ class ExceptionLowerer:
                 return_decl = IRVarDecl(c_type=CType(text=return_c_type), name=return_name, init=return_init)
                 self._session.record_declaration(return_decl)
                 statements.append(return_decl)
-                if error_return and return_slot_managed:
+                if return_slot_managed:
                     # D13: the return slot holds its own reference, as a slot
                     # of the scope that holds the try statement (section 2.7).
-                    self._lifetime.cleanup_slot_expressions(return_decl, self._session.current_return_type)
-                elif error_return and return_slot_is_thread:
+                    self._lifetime.declare_managed_slot(return_decl, self._session.current_return_type)
+                elif return_slot_is_thread:
                     self._lifetime.declare_direct_slot(return_decl, "__btrc_thread_free")
             jump_frame = TryJumpFrame(
                 intercept_return=intercept_return,
@@ -3392,19 +1640,15 @@ class ExceptionLowerer:
                 try_exit_label=try_exit_label,
                 catch_exit_label=catch_exit_label,
                 managed_depth=self._ownership.managed_scope_depth,
-                cleanup_depth=self._ownership.cleanup_scope_depth,
                 control_depth=len(self._session.control_context),
                 callable_depth=provenance.scope_depth,
             )
         handler_label = resume_label = ""
-        if error_return:
-            prefixes = (
-                ("__btrc_finally_entry", "__btrc_finally_body") if finally_only else ("__btrc_catch", "__btrc_try_end")
-            )
-            handler_label = self._session.fresh_temp(prefixes[0])
-            resume_label = self._session.fresh_temp(prefixes[1])
-        else:
-            statements.append(IRExprStmt(expr=IRCall(callee="__btrc_push_try", args=[], helper_ref="__btrc_push_try")))
+        prefixes = (
+            ("__btrc_finally_entry", "__btrc_finally_body") if finally_only else ("__btrc_catch", "__btrc_try_end")
+        )
+        handler_label = self._session.fresh_temp(prefixes[0])
+        resume_label = self._session.fresh_temp(prefixes[1])
         return TryCatchPlan(
             source=node,
             incoming=provenance.snapshot(),
@@ -3427,23 +1671,20 @@ class ExceptionLowerer:
         Under error returns the body's outermost scope continues at the
         statement's handler (section 2.7), whose jumps the plan keeps.
         """
-        error_return = self._cleanup_scope.error_return
         self._session.in_try_depth += 1
         self._ownership.push_control_context("try")
         if plan.jump_frame is not None:
             plan.jump_frame.in_try_branch = True
             self._session.try_jump_stack.append(plan.jump_frame)
         plan.exceptional_capture = provenance.begin_exception_capture()
-        if error_return:
-            self._cleanup_scope.push_handler()
+        self._cleanup_scope.push_handler()
         try:
             with provenance.isolated_flow() as try_isolation:
                 yield
             assert try_isolation.outgoing is not None
             plan.try_flow = try_isolation.outgoing
         finally:
-            if error_return:
-                plan.handler_jumps = tuple(self._cleanup_scope.pop_handler())
+            plan.handler_jumps = tuple(self._cleanup_scope.pop_handler())
             if plan.jump_frame is not None:
                 self._session.try_jump_stack.pop()
             if plan.exceptional_capture is None:
@@ -3455,35 +1696,8 @@ class ExceptionLowerer:
         if plan.try_body is None or plan.try_flow is None:
             raise CodegenError("try branch was not materialized")
         plan.user_try_falls_through = IRStatementSequence(plan.try_body.stmts).may_fall_through()
-        if error_return:
-            self._finish_handled_body(plan, provenance, exceptional_flows)
-            return
-        try_tail: list[IRStmt] = []
-        if self._session.uses_any_helper({"__btrc_register_cleanup", "__btrc_register_direct_cleanup"}):
-            self._session.require_helper("__btrc_discard_cleanups")
-            try_tail.append(
-                IRExprStmt(
-                    expr=IRCall(
-                        callee="__btrc_discard_cleanups",
-                        args=[IRFieldAccess(obj=IRVar(name="__btrc_tls"), field="try_top")],
-                        helper_ref="__btrc_discard_cleanups",
-                    )
-                )
-            )
-        try_tail.extend(ExceptionLowerer.pop_try_frames(1))
-        if plan.jump_frame is not None and plan.jump_frame.try_exit_used:
-            plan.try_body = IRBlock(stmts=[plan.try_body, IRLabel(name=plan.jump_frame.try_exit_label), *try_tail])
-        else:
-            plan.try_body.stmts.extend(try_tail)
-        provenance.join_flows(*exceptional_flows, plan.try_flow)
-        plan.exceptional_entry = provenance.snapshot()
-        if plan.finally_only:
-            plan.statements.extend(ExceptionLowerer.finally_state_declarations(plan.error_name, plan.pending_name))
-            plan.catch_body = IRBlock(stmts=ExceptionLowerer.capture_finally_error(plan.error_name, plan.pending_name))
-            plan.catch_flow = plan.exceptional_entry
-            plan.user_catch_falls_through = True
-        else:
-            plan.catch_bindings = tuple(self._catch_bindings(plan.source))
+        self._finish_handled_body(plan, provenance, exceptional_flows)
+        return
 
     def _finish_handled_body(
         self, plan: TryCatchPlan, provenance: CallableProvenance, exceptional_flows: Sequence[CallableFlowSnapshot]
@@ -3514,7 +1728,7 @@ class ExceptionLowerer:
     def catch_prologue(self) -> list[IRStmt]:
         """What a catch body runs after its binding: under error returns the
         handler entry, before the source statements."""
-        return [self.caught()] if self._cleanup_scope.error_return else []
+        return [self.caught()]
 
     @contextmanager
     def catch_body_scope(self, plan: TryCatchPlan, provenance: CallableProvenance):
@@ -3539,21 +1753,12 @@ class ExceptionLowerer:
             plan.catch_body = IRBlock(stmts=[plan.catch_body, IRLabel(name=plan.jump_frame.catch_exit_label)])
 
     def prepare_finally(self, plan: TryCatchPlan, provenance: CallableProvenance) -> None:
-        """Join try/catch flows and emit the setjmp conditional before finally."""
+        """Join try and catch flows before lowering the finally body."""
         if plan.try_body is None or plan.try_flow is None:
             raise CodegenError("try branch was not completed")
         if plan.catch_body is None or plan.catch_flow is None:
             raise CodegenError("catch branch was not completed")
-        if self._cleanup_scope.error_return:
-            plan.statements.extend(self._handled_layout(plan))
-        else:
-            plan.statements.append(
-                IRIf(
-                    condition=ExceptionLowerer.setjmp_success_condition(),
-                    then_block=plan.try_body,
-                    else_block=plan.catch_body,
-                )
-            )
+        plan.statements.extend(self._handled_layout(plan))
         continuation_flows: list[CallableFlowSnapshot] = []
         if plan.user_try_falls_through:
             continuation_flows.append(plan.try_flow)
@@ -3623,77 +1828,7 @@ class ExceptionLowerer:
         """Materialize a completed try/catch/finally transaction."""
         if plan.try_body is None or plan.catch_body is None:
             raise CodegenError("try/catch branches were not materialized")
-        if self._cleanup_scope.error_return:
-            return self._materialize_handled(plan, provenance, dispatch_stmts)
-        frame = plan.jump_frame
-        any_escape = bool(frame is not None and (frame.return_flows or frame.break_flows or frame.continue_flows))
-        if plan.source.finally_block:
-            if plan.finally_body is None or plan.finally_result is None:
-                raise CodegenError("finally branch was not materialized")
-            if frame is not None and (not plan.finally_falls_through or not any_escape):
-                plan.statements.append(
-                    IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=frame.action_name)))
-                )
-                if frame.has_return_slot and not (plan.return_slot_managed or plan.return_slot_is_thread):
-                    plan.statements.append(
-                        IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=frame.return_name)))
-                    )
-            plan.statements.extend(plan.finally_body.stmts)
-            plan.statements.extend(plan.return_cleanup_exit)
-            if plan.finally_falls_through:
-                if plan.finally_only and plan.try_terminates:
-                    plan.statements.extend(dispatch_stmts)
-                    plan.statements.append(ExceptionLowerer.rethrow_finally_error(plan.error_name, plan.pending_name))
-                else:
-                    if plan.finally_only:
-                        plan.statements.append(
-                            ExceptionLowerer.rethrow_finally_error(plan.error_name, plan.pending_name)
-                        )
-                    plan.statements.extend(dispatch_stmts)
-                    if not plan.continuation_flows:
-                        plan.statements.append(IRExprStmt(expr=IRCall(callee="abort", args=[], never_returns=True)))
-            elif plan.finally_only and plan.pending_name is not None:
-                plan.statements.append(
-                    IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=plan.pending_name)))
-                )
-            if plan.continuation_flows and IRStatementSequence(plan.statements).may_fall_through():
-                continuation_entry = provenance.merge_flows(*plan.continuation_flows)
-                provenance.restore(
-                    provenance.project_mutations(
-                        all_result=plan.finally_result,
-                        continuation_entry=continuation_entry,
-                        mutated=plan.finally_mutations,
-                    )
-                )
-            else:
-                provenance.restore(plan.incoming)
-            return plan.statements
-        if frame is not None:
-            if not any_escape:
-                plan.statements.append(
-                    IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=frame.action_name)))
-                )
-                if frame.has_return_slot and not (plan.return_slot_managed or plan.return_slot_is_thread):
-                    plan.statements.append(
-                        IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=frame.return_name)))
-                    )
-            else:
-                plan.statements.extend(dispatch_stmts)
-        if not plan.continuation_flows:
-            # Both structured branches terminate, but GCC 15 with ASan can
-            # conservatively treat a setjmp-backed conditional containing a
-            # VLA as falling through. Keep the impossible edge explicit in C
-            # without changing the source-level control-flow contract.
-            plan.statements.append(
-                IRExprStmt(
-                    expr=IRCall(
-                        callee="abort",
-                        args=[],
-                        never_returns=True,
-                    )
-                )
-            )
-        return plan.statements
+        return self._materialize_handled(plan, provenance, dispatch_stmts)
 
     def _materialize_handled(
         self,
@@ -3813,9 +1948,6 @@ class ExceptionLowerer:
         """A throw raises its message. Under error returns it then jumps to the
         pad covering it, which releases an owned message after the runtime
         copied it (section 2.7)."""
-        if not self._cleanup_scope.error_return:
-            self._require_setjmp()
-            self._session.require_helper("__btrc_throw")
         prepared = self._expressions.prepare_value(
             node.expr,
             TypeExpr(base="string"),
@@ -3826,32 +1958,7 @@ class ExceptionLowerer:
             prepared.effective_type,
             owned=prepared.owned,
         )
-        if self._cleanup_scope.error_return:
-            return [*operand.statements, *self.raise_error(operand.value)]
-        return [
-            *operand.statements,
-            IRExprStmt(
-                expr=IRCall(
-                    callee="__btrc_throw",
-                    args=[operand.value],
-                    helper_ref="__btrc_throw",
-                    never_returns=True,
-                )
-            ),
-        ]
-
-    @staticmethod
-    def setjmp_success_condition():
-        """Build ``setjmp(current_frame.env) == 0`` without rendered C."""
-        frame = IRIndex(
-            obj=IRFieldAccess(obj=IRVar(name="__btrc_tls"), field="try_stack"),
-            index=IRFieldAccess(obj=IRVar(name="__btrc_tls"), field="try_top"),
-        )
-        return IRBinOp(
-            left=IRCall(callee="setjmp", args=[IRFieldAccess(obj=frame, field="env", arrow=True)]),
-            op="==",
-            right=IRLiteral(text="0"),
-        )
+        return [*operand.statements, *self.raise_error(operand.value)]
 
     def native_callback_boundary(self, body: IRBlock, failure: IRBlock | None = None) -> IRBlock:
         """Contain BTRC failures before they can unwind a foreign stack frame.
@@ -3863,18 +1970,9 @@ class ExceptionLowerer:
         """
         if failure is None:
             failure = self._abort_native_failure()
-        if self._cleanup_scope.error_return:
-            marker = IRBlock()
-            self._native_handlers[id(marker)] = marker, body, failure
-            return IRBlock([marker])
-        self._require_setjmp()
-        self._session.require_helper("__btrc_push_try")
-        return IRBlock(
-            [
-                IRExprStmt(IRCall("__btrc_push_try", [], helper_ref="__btrc_push_try")),
-                IRIf(self.setjmp_success_condition(), body, failure),
-            ]
-        )
+        marker = IRBlock()
+        self._native_handlers[id(marker)] = marker, body, failure
+        return IRBlock([marker])
 
     def _abort_native_failure(self) -> IRBlock:
         return IRBlock(
@@ -3899,24 +1997,7 @@ class ExceptionLowerer:
         )
 
     def native_failure_message(self):
-        if self._cleanup_scope.error_return:
-            return IRVar("__btrc_callback_failure")
-        return IRFieldAccess(IRVar("__btrc_tls"), "error_msg")
-
-    def leave_callback(self):
-        return [] if self._cleanup_scope.error_return else self.pop_try_frames(1)
-
-    @staticmethod
-    def pop_try_frames(depth: int) -> list[IRExprStmt]:
-        """Discard ``depth`` active generated try frames."""
-        if depth <= 0:
-            return []
-        top = IRFieldAccess(obj=IRVar(name="__btrc_tls"), field="try_top")
-        if depth == 1:
-            expression = IRUnaryOp(op="--", operand=top, prefix=False)
-        else:
-            expression = IRBinOp(left=top, op="-=", right=IRLiteral(text=str(depth)))
-        return [IRExprStmt(expr=expression)]
+        return IRVar("__btrc_callback_failure")
 
     @staticmethod
     def finally_state_declarations(error_name, pending_name=None):
@@ -3954,97 +2035,5 @@ class ExceptionLowerer:
 
     @staticmethod
     def finally_error_message(error_name):
-        """View volatile setjmp-preserved storage through a read-only C API."""
+        """View the saved message through the read-only runtime API."""
         return IRCast(target_type=CType(text="const char*"), expr=IRVar(name=error_name))
-
-    @staticmethod
-    def rethrow_finally_error(error_name, pending_name=None):
-        """Build the structured rethrow after a single shared finally body."""
-        rethrow = IRExprStmt(
-            expr=IRCall(
-                callee="__btrc_throw",
-                args=[ExceptionLowerer.finally_error_message(error_name)],
-                helper_ref="__btrc_throw",
-                never_returns=True,
-            )
-        )
-        if pending_name is None:
-            return rethrow
-        return IRIf(condition=IRVar(name=pending_name), then_block=IRBlock(stmts=[rethrow]))
-
-
-class SetjmpUnitSolver:
-    """One module unit's setjmp call effects, re-solved as other units' summaries move.
-
-    The first solve analyzes every function. A later one re-analyzes only the
-    functions whose flow consulted an external summary that moved, then any
-    function that consulted one of theirs that moved in turn. Summaries only
-    grow, so continuing from the previous fixed point reaches the least fixed
-    point for the new external summaries.
-    """
-
-    def __init__(self, module: IRModule, *, flow_roots: Collection[str] | None = None) -> None:
-        self._type_facts = ExceptionLowerer.pointer_type_facts(module)
-        self._definitions = {function.name: function for function in module.function_defs}
-        # Snapshot the safety consumers once. An empty set retains no flows;
-        # None keeps the full-flow API for callers that inspect every body.
-        self._flow_roots = frozenset(self._definitions if flow_roots is None else flow_roots)
-        self._globals = ExceptionLowerer._global_storages(module, self._type_facts)
-        self._declared = {
-            declaration.name: declaration
-            for declaration in module.function_decls
-            if declaration.name not in self._definitions
-        }
-        self._catalog: FunctionEffectCatalog | None = None
-        self._flows: dict[str, PointerFlowResult] = {}
-        self._consulted_by: dict[str, set[str]] = {}
-        self._externals_of: dict[str, set[str]] = {}
-        self._users: dict[str, set[str]] = {}
-
-    def solve(self, solved: Mapping[str, FunctionEffect]) -> tuple[dict[str, SetjmpCallEffects], set[str]]:
-        """Solve every summary; return root flows and all consulted summaries."""
-        if self._catalog is None:
-            external = {
-                name: solved[name]
-                if name in solved
-                else FunctionEffectCatalog.external_effect(declaration, self._type_facts)
-                for name, declaration in self._declared.items()
-            }
-            self._catalog = FunctionEffectCatalog(set(self._definitions), external, set(solved))
-            pending = set(self._definitions)
-        else:
-            pending = set()
-            for name in self._declared:
-                if name in solved and self._catalog.external(name) != solved[name]:
-                    self._catalog.update_external(name, solved[name])
-                    pending |= self._users.get(name, set())
-        catalog = self._catalog
-        while pending:
-            moved: set[str] = set()
-            for name, function in self._definitions.items():
-                if name not in pending:
-                    continue
-                catalog.consulted = set()
-                catalog.consulted_external = set()
-                flow = ExceptionLowerer.analyze_pointer_flow(function, self._globals, self._type_facts, catalog)
-                self._consulted_by[name] = catalog.consulted
-                for previous in self._externals_of.get(name, ()):
-                    self._users[previous].discard(name)
-                self._externals_of[name] = catalog.consulted_external
-                for external_name in catalog.consulted_external:
-                    self._users.setdefault(external_name, set()).add(name)
-                catalog.consulted = None
-                catalog.consulted_external = None
-                if name in self._flow_roots:
-                    self._flows[name] = flow
-                parameters = [flow.storages[id(parameter)] for parameter in function.params]
-                if catalog.merge(name, ExceptionLowerer._flow_effect(flow, parameters)):
-                    moved.add(name)
-            pending = {name for name, consulted in self._consulted_by.items() if consulted & moved}
-        consulted_external = set().union(*self._externals_of.values()) if self._externals_of else set()
-        effects = {name: SetjmpCallEffects(catalog=catalog, flow=flow) for name, flow in self._flows.items()}
-        return effects, consulted_external
-
-    def summaries(self) -> dict[str, FunctionEffect]:
-        """Every definition's summary, including functions with no retained flow."""
-        return self._catalog.summaries() if self._catalog is not None else {}

@@ -41,10 +41,20 @@ def test_shader_pack_layout(name: str) -> None:
         assert "const BtrcGpuShaderDescriptor paintStroke__gpu =" in source
         assert ".shaders = {(&paintStroke__gpu), NULL}" in calls[0]
         assert ".settings = settings" in calls[0]
-        assert ".texture = GPUTexture2D_driverTexture(prevMask)" in calls[0]
+        # A driver* method can raise, so its value reaches the pack through a guarded temporary.
+        texture = re.search(r"(__btrc_call_result_\d+) = GPUTexture2D_driverTexture\(prevMask\)", source)
+        assert texture is not None and f".texture = {texture.group(1)}" in calls[0]
         assert ".resourceCount = 2u" in calls[0]
         assert ".flip = ((uint32_t)true)" in calls[1]
-        assert "IGPUBuffer_elementSize(erased) == 4" in calls[1]
+        size = re.search(r"(__btrc_call_result_\d+) = IGPUBuffer_elementSize\(erased\)", source)
+        assert size is not None
+        check = re.search(
+            r"__btrc_gpu_require_element_size\("
+            + size.group(1)
+            + r", 4, \"GPU argument 'output' of 'scale' needs elements of 4 bytes\"\)\);\n\s*if \(\w+->error_pending\) \{",
+            source,
+        )
+        assert check is not None and check.start() < source.index(calls[1])
     elif name == "Specialization":
         assert "BTRC_GPU_SPECIALIZE_I32, BTRC_GPU_SPECIALIZE_BOOL, BTRC_GPU_SPECIALIZE_F32" in source
         assert ".offset = 2.0f" in calls[0] and ".scale = " not in calls[0]
@@ -52,14 +62,21 @@ def test_shader_pack_layout(name: str) -> None:
         assert ".specializationCount = {1u, 2u}" in calls[1]
         captured = re.findall(r"btrc_gpu_specialization_f32\((\w+)\)", calls[1])
         assert len(captured) == 2 and captured[0] == captured[1]
-        assert "((uint64_t)((bool)true)), ((uint64_t)btrc_gpu_specialization_f32(" + captured[0] + "))" in calls[1]
+        # drawScale() can raise, so the operands after it are evaluated into temporaries first (G3).
+        enabled = re.search(
+            r"\(\(uint64_t\)\(\(bool\)(\w+)\)\), \(\(uint64_t\)btrc_gpu_specialization_f32\(" + captured[0] + r"\)\)",
+            calls[1],
+        )
+        assert enabled is not None and f"{enabled.group(1)} = true" in source
     else:
         for call in calls:
             assert ".shaders = {(&placeCorner__gpu), (&colorPixel__gpu)}" in call
             assert call.count(".scale = ") == 2
-            assert re.search(
-                r"\.texture = GPUTexture2D_driverTexture\((\w+)\), \.sampler = GPUTexture2D_driverSampler\(\1\)", call
-            )
+            handles = re.search(r"\.texture = (\w+), \.sampler = (\w+)\}", call)
+            assert handles is not None
+            texture = re.search(rf"{handles.group(1)} = GPUTexture2D_driverTexture\((\w+)\)", source)
+            assert texture is not None
+            assert f"{handles.group(2)} = GPUTexture2D_driverSampler({texture.group(1)})" in source
             assert ".resourceCount = 2u" in call
 
 

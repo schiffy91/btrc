@@ -128,31 +128,21 @@ class CNativeLowerer:
         visible = [index for index in range(len(arguments) + len(contexts)) if index not in contexts]
         leases = {index for index, resource in enumerate(contract.resource_parameters) if resource}
         leases.update(visible.index(callback.parameter_index) for callback in contract.callbacks)
-        if (
-            (self._session.module.error_return and contract.resource_result)
-            or contract.record_output
-            or contract.record_snapshot
-            or contract.owned_output
-            or contract.copied_result
-            or leases
-            or any(field.managed for record in contract.record_types for field in record.fields)
-        ):
-            cleanup = self._boundary.native_cleanup_scope(parameters, statements)
-            for index in sorted(leases):
-                arguments[index] = self._boundary.native_lease(
-                    index,
-                    declaration.params[index].type,
-                    arguments[index],
-                    parameters,
-                    statements,
-                    releases,
-                    attachment=bool(contract.copied_input and index == contract.copied_input.owner_index),
-                )
-            flush = self._lifetime.flush_release_batch(
-                type_exprs=[declaration.params[index].type for index in sorted(leases)]
+        for index in sorted(leases):
+            arguments[index] = self._boundary.native_lease(
+                index,
+                declaration.params[index].type,
+                arguments[index],
+                parameters,
+                statements,
+                releases,
+                attachment=bool(contract.copied_input and index == contract.copied_input.owner_index),
             )
-            if flush is not None:
-                cleanup.insert(0, IRExprStmt(expr=flush))
+        flush = self._lifetime.flush_release_batch(
+            type_exprs=[declaration.params[index].type for index in sorted(leases)]
+        )
+        if flush is not None:
+            cleanup.append(IRExprStmt(expr=flush))
         locals = []
         for index, projection in enumerate(contract.record_inputs):
             if projection is not None:
@@ -233,7 +223,7 @@ class CNativeLowerer:
             statements.append(IRExprStmt(expr=call))
             statements.extend(releases)
             statements.extend(cleanup)
-        elif contract.nonnull_return or cleanup:
+        elif contract.nonnull_return or releases or contract.resource_result:
             result = "__btrc_native_result"
             while any(parameter.name == result for parameter in parameters):
                 result += "_"
@@ -245,7 +235,7 @@ class CNativeLowerer:
                 statements.append(
                     IRExprStmt(expr=self._lifetime.retain_value(IRVar(name=result), declaration.return_type))
                 )
-            if cleanup and contract.resource_result:
+            if contract.resource_result:
                 statements.append(self._boundary.protect_slot(result_slot, declaration.return_type))
             statements.extend(releases)
             if contract.nonnull_return:
@@ -1291,7 +1281,6 @@ class CNativeLowerer:
             arguments = [IRVar(param.name) for index, param in enumerate(params) if index != table.context_index]
             call = IRCall(f"{table.interface}_{method.name}", [receiver, *arguments])
             inner = [IRExprStmt(call)] if result.text == "void" else [IRVarDecl(result, "result", init=call)]
-            inner.extend(self._exceptions.leave_callback())
             inner.append(IRReturn(None if result.text == "void" else IRVar("result")))
             define(
                 f"{prefix}_{method.name}",
@@ -1358,7 +1347,6 @@ class CNativeLowerer:
                 IRExprStmt(self._lifetime.release_value(receiver, receiver_type)),
                 IRExprStmt(IRCall("free", [label])),
                 IRExprStmt(IRCall("free", [holder])),
-                *self._exceptions.leave_callback(),
             ]
             define(
                 f"{prefix}_release",
@@ -1478,7 +1466,6 @@ class CNativeLowerer:
         result_type = CType(self._types.render(target_type))
         parameters = [IRParam(CType(self._types.render(source_type)), "source")]
         statements, releases = [], []
-        cleanup = self._boundary.native_cleanup_scope(parameters, statements)
         source = self._boundary.native_lease(0, source_type, IRVar("source"), parameters, statements, releases)
         matches = IRBinOp(
             source,
@@ -1506,7 +1493,6 @@ class CNativeLowerer:
                 IRExprStmt(self._lifetime.retain_value(value, target_type)),
                 self._boundary.protect_slot(result, target_type),
                 *releases,
-                *cleanup,
                 IRReturn(value),
             ]
         )
@@ -1594,8 +1580,6 @@ class CNativeLowerer:
         while any(parameter.name == name for parameter in parameters):
             name += "_"
         result_type = CType(self._types.render(declaration.return_type))
-        if not cleanup:
-            cleanup.extend(self._boundary.native_cleanup_scope(parameters, statements))
         slot = IRVarDecl(result_type, name, init=IRCall(prefix + "_new", []))
         result = IRVar(name)
         value = IRFieldAccess(result, "value", arrow=True)
@@ -1714,7 +1698,6 @@ class CNativeLowerer:
         invoke, _values = self._boundary.stored_context_invoker(name, callback, context_type, context_symbol, True)
         parameters = [self._signatures.lower_source_param(parameter) for parameter in declaration.params]
         body = []
-        cleanup = self._boundary.native_cleanup_scope(parameters, body)
         arguments = [IRVar(parameter.name) for parameter in parameters]
         releases = []
         for index, parameter in enumerate(declaration.params):
@@ -1827,7 +1810,6 @@ class CNativeLowerer:
         body.extend(
             [
                 *releases,
-                *cleanup,
                 IRReturn(result),
             ]
         )
@@ -1979,7 +1961,6 @@ class CNativeLowerer:
         )
         # The registration adapter.
         body = []
-        cleanup = self._boundary.native_cleanup_scope(parameters, body)
         arguments = [IRVar(parameter.name) for parameter in parameters]
         releases = []
         for index, parameter in enumerate(declaration.params):
@@ -2076,7 +2057,6 @@ class CNativeLowerer:
                 *release_locals,
                 *[IRExprStmt(value) for value in token_release],
                 *releases,
-                *cleanup,
                 IRReturn(context),
             ]
         )

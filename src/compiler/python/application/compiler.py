@@ -245,7 +245,6 @@ class Compiler:
                     "generated_c_path": options.generated_c_path if options.debug else None,
                     "units_prefix": options.units_prefix,
                     "module_units": options.module_units,
-                    "error_return": options.error_return,
                     "gpu_unchecked": options.gpu_unchecked,
                     "gpu_target": options.gpu_target,
                     "gpu_metallib": options.gpu_metallib,
@@ -400,26 +399,20 @@ class Compiler:
             profile=profile,
         )
 
-    def build_stdlib_archive(
-        self, output_directory: str, target: str | None = None, *, error_return: bool = True
-    ) -> CompilerActionResult:
+    def build_stdlib_archive(self, output_directory: str, target: str | None = None) -> CompilerActionResult:
         """Build the canonical stdlib through the configured application pipeline."""
 
-        return self.pipeline.build_stdlib_archive(output_directory, target, error_return=error_return)
+        return self.pipeline.build_stdlib_archive(output_directory, target)
 
     def build_package_archive(
         self,
         package_directory: str,
         output_directory: str,
         target: str | None = None,
-        *,
-        error_return: bool = True,
     ) -> CompilerActionResult:
         """Build one user package into a linkable archive through the configured pipeline."""
 
-        return self.pipeline.build_package_archive(
-            package_directory, output_directory, target, error_return=error_return
-        )
+        return self.pipeline.build_package_archive(package_directory, output_directory, target)
 
     def build_selfhost_bundle(
         self,

@@ -26,7 +26,6 @@ from ..backend.c_emitter import CEmitter
 from ..frontend.native.models import NativeHeaderSource
 from ..frontend.packages import NativeLinkPlan
 from ..frontend.sources import CompilationGroups, ResolvedSource, SourceDependencyGraph
-from ..ir.lowering.exceptions import ExceptionLowerer, FunctionEffect, ParameterEffect, SetjmpUnitSolver
 from ..ir.lowering.session import ModuleLoweringFacts, ProgramLoweringFacts
 from ..ir.lowering.types import CodegenError
 from ..ir.nodes import CType, IRCall, IRFunctionRef, IRInclude, IRModule, IRNode, IRVar
@@ -43,9 +42,9 @@ from .results import CompilerOptions
 RUNTIME_UNIT_NAME = "unit-runtime"
 # The owner of the declarations-only session: a name no compilation group has.
 _DECLARATIONS = "\0declarations"
-# Words of a C type spelling that name nothing a binding header declares.
 # The worker operations a forked worker's timing report counts, in order.
-_TIMED_OPERATIONS = ("lower", "setjmp", "realtime", "finish")
+_TIMED_OPERATIONS = ("lower", "realtime", "finish")
+# Words of a C type spelling that name nothing a binding header declares.
 _C_TYPE_WORDS = frozenset(
     {"struct", "union", "enum", "const", "volatile", "restrict", "signed", "unsigned"}
     | {"char", "short", "int", "long", "float", "double", "void", "bool", "_Bool"}
@@ -169,10 +168,6 @@ class ModuleUnitRecord:
     text: str
     kept: bool
     exports: tuple[str, ...]
-    has_setjmp: bool
-    effects_solved: bool
-    exported_effects: Mapping[str, FunctionEffect]
-    consulted_effects: Mapping[str, FunctionEffect]
     releases_cyclable: bool
     defines_entry: bool
     program_release: bool
@@ -190,7 +185,6 @@ class ModuleUnitRecord:
     kept_instances: frozenset[str] = frozenset()
     declaration_roots: tuple[str, ...] = ()
     declaration_digest: str = ""
-    error_return: bool = False
     has_raise: bool = False
     effect_clauses: tuple[ErrorClause, ...] = ()
     effect_reads: Mapping[str, bool] = field(default_factory=dict)
@@ -210,51 +204,14 @@ class ModuleUnitRecord:
             raise ValueError("module record number overflow")
         return number
 
-    @classmethod
-    def _parameters(cls, text: str) -> frozenset[ParameterEffect]:
-        result = set()
-        for item in text.split(",") if text else ():
-            index, depth = item.split(":")
-            effect = ParameterEffect(cls._number(index), cls._number(depth))
-            if effect in result:
-                raise ValueError("duplicate parameter effect")
-            result.add(effect)
-        return frozenset(result)
-
-    @classmethod
-    def _effect_text(cls, effect: FunctionEffect) -> str:
-        fields = []
-        for values in (effect.writes, effect.captures, effect.returns):
-            fields.append(",".join(sorted(f"{value.index}:{value.depth}" for value in values)))
-        fields.append("1" if effect.unknown_return else "0")
-        return "|".join(fields)
-
-    @classmethod
-    def _effect_value(cls, text: str) -> FunctionEffect:
-        writes, captures, returns, unknown = text.split("|")
-        if unknown not in ("0", "1"):
-            raise ValueError("malformed effect flag")
-        return FunctionEffect(
-            cls._parameters(writes), cls._parameters(captures), cls._parameters(returns), unknown == "1"
-        )
-
     def to_text(self) -> str:
         """Encode the shared metadata; generated C travels separately."""
         try:
             lines = [
-                "btrc-module-unit-record\t" + ("7" if self.error_return else "6"),
+                "btrc-module-unit-record\t7",
                 "group\t" + self._name(self.group),
             ]
-            flags = (
-                self.kept,
-                self.has_setjmp,
-                self.effects_solved,
-                self.releases_cyclable,
-                self.defines_entry,
-                self.program_release,
-            )
-            if self.error_return:
-                flags = (self.kept, self.releases_cyclable, self.defines_entry, self.program_release, self.has_raise)
+            flags = (self.kept, self.releases_cyclable, self.defines_entry, self.program_release, self.has_raise)
             lines.append("flags\t" + "\t".join("1" if flag else "0" for flag in flags))
             for name, values in (
                 ("exports", self.exports),
@@ -266,27 +223,18 @@ class ModuleUnitRecord:
             ):
                 lines.append("\t".join((name, *(self._name(value) for value in values))))
             sections = (
-                (
-                    "exported-effects",
-                    {name: self._effect_text(effect) for name, effect in self.exported_effects.items()},
-                ),
-                (
-                    "consulted-effects",
-                    {name: self._effect_text(effect) for name, effect in self.consulted_effects.items()},
-                ),
                 ("realtime-proofs", self.realtime_proofs),
                 ("graph-edges", self.graph.edges),
                 ("consulted-sources", self.consulted_sources),
             )
-            if self.error_return:
-                rows = sorted({clause.row() for clause in self.effect_clauses})
-                for row in rows:
-                    ErrorClause.from_row(row)
-                lines.extend((f"@effect-clauses\t{len(rows)}", *rows))
-                reads = {atom: "1" if value else "0" for atom, value in self.effect_reads.items()}
-                if any(atom == "1" or not ErrorClause.valid_atom(atom) for atom in reads):
-                    return ""
-                sections = (("effect-reads", reads), *sections[2:])
+            rows = sorted({clause.row() for clause in self.effect_clauses})
+            for row in rows:
+                ErrorClause.from_row(row)
+            lines.extend((f"@effect-clauses\t{len(rows)}", *rows))
+            reads = {atom: "1" if value else "0" for atom, value in self.effect_reads.items()}
+            if any(atom == "1" or not ErrorClause.valid_atom(atom) for atom in reads):
+                return ""
+            sections = (("effect-reads", reads), *sections)
             for section, entries in sections:
                 lines.append(f"@{section}\t{len(entries)}")
                 for name, value in sorted(entries.items()):
@@ -313,19 +261,10 @@ class ModuleUnitRecord:
                 return None
             cls._name(group)
             lines = metadata.split("\n")
-            if (
-                len(lines) < 9
-                or lines[0] not in {"btrc-module-unit-record\t6", "btrc-module-unit-record\t7"}
-                or lines[1] != "group\t" + group
-            ):
+            if len(lines) < 9 or lines[0] != "btrc-module-unit-record\t7" or lines[1] != "group\t" + group:
                 return None
-            error_return = lines[0].endswith("\t7")
             flags = lines[2].split("\t")
-            if (
-                len(flags) != (6 if error_return else 7)
-                or flags[0] != "flags"
-                or any(flag not in ("0", "1") for flag in flags[1:])
-            ):
+            if len(flags) != 6 or flags[0] != "flags" or any(flag not in ("0", "1") for flag in flags[1:]):
                 return None
             lists = []
             for line, name in zip(
@@ -339,19 +278,17 @@ class ModuleUnitRecord:
                 lists.append(tuple(cls._name(value) for value in values))
             cursor = 9
             sections = []
-            clauses = ()
-            if error_return:
-                label, count_text = lines[cursor].split("\t")
-                count = cls._number(count_text)
-                cursor += 1
-                if label != "@effect-clauses" or count > len(lines) - cursor:
-                    return None
-                rows = lines[cursor : cursor + count]
-                if rows != sorted(set(rows)):
-                    return None
-                clauses = tuple(map(ErrorClause.from_row, rows))
-                cursor += count
-            effect_sections = ("effect-reads",) if error_return else ("exported-effects", "consulted-effects")
+            label, count_text = lines[cursor].split("\t")
+            count = cls._number(count_text)
+            cursor += 1
+            if label != "@effect-clauses" or count > len(lines) - cursor:
+                return None
+            rows = lines[cursor : cursor + count]
+            if rows != sorted(set(rows)):
+                return None
+            clauses = tuple(map(ErrorClause.from_row, rows))
+            cursor += count
+            effect_sections = ("effect-reads",)
             for name in (*effect_sections, "realtime-proofs", "graph-edges", "consulted-sources"):
                 label, count = lines[cursor].split("\t")
                 count = cls._number(count)
@@ -369,11 +306,11 @@ class ModuleUnitRecord:
                             return None
                         entries[key] = values == ["1"]
                         continue
-                    if name in ("exported-effects", "consulted-effects", "consulted-sources"):
+                    if name == "consulted-sources":
                         if len(values) != 1:
                             return None
                         value = cls._name(values[0])
-                        entries[key] = cls._effect_value(value) if name.endswith("effects") else value
+                        entries[key] = value
                     else:
                         entries[key] = tuple(cls._name(value) for value in values)
                 sections.append(entries)
@@ -392,12 +329,7 @@ class ModuleUnitRecord:
             ):
                 return None
             exports, helpers, roots, kept, graph_roots, instances = lists
-            reads = {}
-            if error_return:
-                reads, proofs, edges, sources = sections
-                exported, consulted = {}, {}
-            else:
-                exported, consulted, proofs, edges, sources = sections
+            reads, proofs, edges, sources = sections
             instance_set, kept_set = frozenset(instances), frozenset(kept)
             if (
                 len(instance_set) != len(instances)
@@ -411,15 +343,10 @@ class ModuleUnitRecord:
                 text=text,
                 kept=flags[1] == "1",
                 exports=exports,
-                has_setjmp=not error_return and flags[2] == "1",
-                effects_solved=not error_return and flags[3] == "1",
-                exported_effects=exported,
-                consulted_effects=consulted,
-                releases_cyclable=flags[2 if error_return else 4] == "1",
-                defines_entry=flags[3 if error_return else 5] == "1",
-                program_release=flags[4 if error_return else 6] == "1",
-                error_return=error_return,
-                has_raise=error_return and flags[5] == "1",
+                releases_cyclable=flags[2] == "1",
+                defines_entry=flags[3] == "1",
+                program_release=flags[4] == "1",
+                has_raise=flags[5] == "1",
                 effect_clauses=clauses,
                 effect_reads=reads,
                 helpers=helpers,
@@ -465,14 +392,10 @@ class _GroupState:
     stale: bool = False
     worker: int = -1
     exports: tuple[str, ...] = ()
-    has_setjmp: bool = False
     releases_cyclable: bool = False
     realtime_roots: tuple[str, ...] = ()
     realtime_safe: frozenset[str] = frozenset()
     realtime_reached: frozenset[str] = frozenset()
-    calls: frozenset[str] = frozenset()
-    analyzed_round: int = -1
-    consulted: set[str] = field(default_factory=set)
     realtime_proofs: dict[str, list[str]] = field(default_factory=dict)
     graph: ModuleUnitGraph = field(default_factory=ModuleUnitGraph)
     kept_instances: frozenset[str] = frozenset()
@@ -1020,7 +943,6 @@ class SharedDeclarations:
                 declaration for declaration in unit.preprocessor_decls if not self._native_include(declaration)
             ],
             freestanding=unit.freestanding,
-            error_return=unit.error_return,
             needs_runtime=unit.needs_runtime,
             helper_decls=list(unit.helper_decls),
         )
@@ -1108,9 +1030,8 @@ class ModuleUnitCompiler:
     Every stale group is lowered in its own session against the whole analyzed
     program, so a unit's text depends only on its group's inputs. Program facts
     that whole-program lowering reads from every body are combined across
-    units: setjmp call effects are solved over the stale units with the reused
-    units' published summaries fixed, and a reused unit whose consulted facts
-    moved, or that shares a summary cycle with a stale unit, is lowered again.
+    units. Error clauses from every unit contribute to a program-wide solve.
+    Reused units are lowered again if a consulted atom or thunk owner changes.
     """
 
     def __init__(
@@ -1125,8 +1046,6 @@ class ModuleUnitCompiler:
         self._runtime_catalog = runtime_catalog
         self._freestanding_runtime = freestanding_runtime
         self._workers: InlineModuleUnitWorkers | ForkedModuleUnitWorkers | None = None
-        self._solve_state: tuple[dict[str, int], dict[int, int]] = ({}, {})
-        self._solve_generation = 0
         # The compile's target row label, set before any worker forks.
         self._target = ""
 
@@ -1168,8 +1087,6 @@ class ModuleUnitCompiler:
             options.strict_imports,
             options.include_stdlib,
             options.stdlib_strict,
-            # The exception lowering, while there are two of them.
-            options.error_return,
             options.gpu_unchecked,
             options.gpu_metallib,
         ):
@@ -1211,7 +1128,6 @@ class ModuleUnitCompiler:
 
     _PROGRAM_FACT_SECTIONS = (
         "files",
-        "trycatch",
         "realtime",
         "class-views",
         "method-views",
@@ -1233,8 +1149,6 @@ class ModuleUnitCompiler:
     def program_facts_digest(cls, sections: dict[str, list[str]]) -> str:
         digest = hashlib.sha256(b"btrc-module-program-v1\n")
         for name in cls._PROGRAM_FACT_SECTIONS:
-            if name == "trycatch" and name not in sections:
-                continue
             values = sections[name]
             for value in (name, str(len(values)), *values):
                 cls._append_key_field(digest, value)
@@ -1248,9 +1162,7 @@ class ModuleUnitCompiler:
         return digest.hexdigest()
 
     @classmethod
-    def _program_facts_digest(
-        cls, analyzed, facts: ProgramLoweringFacts, source: ResolvedSource, *, error_return: bool = False
-    ) -> str:
+    def _program_facts_digest(cls, analyzed, facts: ProgramLoweringFacts, source: ResolvedSource) -> str:
         renderer = AstCanonicalRenderer.position_free_renderer()
 
         def arguments(values) -> list[str]:
@@ -1284,7 +1196,6 @@ class ModuleUnitCompiler:
         }
         sections = {
             "files": files,
-            "trycatch": ["1" if facts.uses_trycatch else "0"],
             "realtime": ["1" if analyzed.realtime_safe_callables else "0"],
             "class-views": [view.symbol for view in facts.class_views or ()],
             "method-views": [view.symbol for view in facts.method_views or ()],
@@ -1309,8 +1220,6 @@ class ModuleUnitCompiler:
                 and plan.reaches(declaration)
             ],
         }
-        if error_return:
-            del sections["trycatch"]
         return cls.program_facts_digest(sections)
 
     def compile(
@@ -1360,12 +1269,10 @@ class ModuleUnitCompiler:
         )
         shared.merge_into(program_unit)
         program_graph = ModuleUnitGraph.from_unit(program_unit, program_facts)
-        program_setjmp = frozenset() if options.error_return else self.setjmp_functions(program_unit)
         program_rules, program_raises, program_mentions = self.error_inputs(program_unit, "unit-program")
-        program_solution = None
         program_releases = IROptimizer.releases_cyclable_values(program_unit)
         dependencies = interfaces.dependencies(source, groups)
-        program_digest = self._program_facts_digest(analyzed, facts, source, error_return=options.error_return)
+        program_digest = self._program_facts_digest(analyzed, facts, source)
         group_sources, group_lines = self._group_sources(source, groups)
         context = self._cache_context(options, source.native_plan.target.label, self._native_defines)
         # Preserve both existing semantic authorities until their contents,
@@ -1382,8 +1289,7 @@ class ModuleUnitCompiler:
                 ModuleUnitRecord.from_text(payload.record, payload.text, name) if payload is not None else None
             )
             if state.record is not None and (
-                state.record.error_return != options.error_return
-                or payload.interface_header != interfaces.group_header(name)
+                payload.interface_header != interfaces.group_header(name)
                 or payload.link_plan_fragment
                 != NativeLinkPlan.module_fragment(self.unit_name(name), state.record.text, state.record.kept)
             ):
@@ -1417,53 +1323,25 @@ class ModuleUnitCompiler:
                     or any(state.releases_cyclable for state in stale)
                     or any(state.record.releases_cyclable for state in reused)
                 )
-                needs_solve = (
-                    bool(program_setjmp)
-                    or any(state.has_setjmp for state in stale)
-                    or any(state.record.has_setjmp for state in reused)
-                )
-                # The entry unit consults the program-wide cyclable-release fact; a
-                # reused record solved without effects cannot serve a solve.
                 relower = [
                     state
                     for state in reused
                     if (state.record.defines_entry and state.record.program_release != releases)
-                    or (needs_solve and not state.record.effects_solved)
                 ]
-                error_solution = None
-                if options.error_return:
-                    inputs = [(self.unit_name(state.name), state if state.stale else state.record) for state in states]
-                    rules = [("unit-program", program_rules), *((name, row.effect_clauses) for name, row in inputs)]
-                    error_solution, owned_entries = self._solve_errors(
-                        rules, program_raises or any(row.has_raise for _, row in inputs), facts
-                    )
-                    for state in reused:
-                        recorded = {name for name in state.record.exports if name.startswith("__btrc_entry_")}
-                        if recorded != owned_entries.get(self.unit_name(state.name), set()):
-                            relower.append(state)
-                    relower.extend(
-                        state
-                        for state in reused
-                        if any(error_solution.holds(atom) != old for atom, old in state.record.effect_reads.items())
-                    )
-                if relower:
-                    self._mark_stale(relower)
-                    continue
-                fixed: dict[str, FunctionEffect] = {}
+                inputs = [(self.unit_name(state.name), state if state.stale else state.record) for state in states]
+                rules = [("unit-program", program_rules), *((name, row.effect_clauses) for name, row in inputs)]
+                error_solution, owned_entries = self._solve_errors(
+                    rules, program_raises or any(row.has_raise for _, row in inputs), facts
+                )
                 for state in reused:
-                    fixed.update(state.record.exported_effects)
-                solved: dict[str, FunctionEffect] = {}
-                program_effects: dict = {}
-                if needs_solve:
-                    workers = self._pool(local, lowering, shared, options, len(stale))
-                    program_effects = self._solve_setjmp(workers, program_unit, stale, fixed, solved)
-                relower = [
+                    recorded = {name for name in state.record.exports if name.startswith("__btrc_entry_")}
+                    if recorded != owned_entries.get(self.unit_name(state.name), set()):
+                        relower.append(state)
+                relower.extend(
                     state
                     for state in reused
-                    if any(solved.get(name) != effect for name, effect in state.record.consulted_effects.items())
-                ]
-                if needs_solve:
-                    relower.extend(self._summary_cycles(states, self._exporters(states), relower))
+                    if any(error_solution.holds(atom) != old for atom, old in state.record.effect_reads.items())
+                )
                 if relower:
                     self._mark_stale(relower)
                     continue
@@ -1484,24 +1362,7 @@ class ModuleUnitCompiler:
 
             start = time.perf_counter()
             requests = []
-            # Each worker's first finish carries the summaries that moved since
-            # it last heard, so its volatility is applied with the final ones.
-            moved_at, synced = self._solve_state if needs_solve else ({}, {})
-            primed: set[int] = set()
             for state in stale:
-                delta: dict[str, FunctionEffect] = {}
-                reset = False
-                if needs_solve and state.worker not in primed:
-                    since = synced.get(state.worker)
-                    # A worker the last solve never reached holds an older
-                    # solve's summaries: replace them outright.
-                    reset = since is None
-                    delta = {
-                        name: effect
-                        for name, effect in solved.items()
-                        if since is None or moved_at.get(name, -1) > since
-                    }
-                    primed.add(state.worker)
                 requests.append(
                     (
                         state.worker,
@@ -1509,13 +1370,8 @@ class ModuleUnitCompiler:
                             "op": "finish",
                             "group": state.name,
                             "releases": releases,
-                            "solve": needs_solve,
-                            "entries": frozenset(owned_entries.get(self.unit_name(state.name), ()))
-                            if error_solution
-                            else frozenset(),
-                            "error_atoms": error_solution.project(state.mentions) if error_solution else frozenset(),
-                            "solved": delta,
-                            "reset": reset,
+                            "entries": frozenset(owned_entries.get(self.unit_name(state.name), ())),
+                            "error_atoms": error_solution.project(state.mentions),
                             "realtime_safe": state.realtime_reached,
                             "unneeded_instances": state.graph.instances - state.kept_instances,
                         },
@@ -1532,14 +1388,9 @@ class ModuleUnitCompiler:
                     text=reply["text"],
                     kept=reply["kept"],
                     exports=reply["exports"],
-                    error_return=options.error_return,
                     has_raise=state.has_raise,
                     effect_clauses=state.effect_clauses,
                     effect_reads=reply["effect_reads"],
-                    has_setjmp=state.has_setjmp,
-                    effects_solved=needs_solve,
-                    exported_effects={name: solved[name] for name in state.exports if name in solved},
-                    consulted_effects={name: solved[name] for name in sorted(state.consulted) if name in solved},
                     releases_cyclable=state.releases_cyclable,
                     defines_entry=reply["entry"],
                     program_release=releases,
@@ -1589,14 +1440,9 @@ class ModuleUnitCompiler:
         for state in states:
             helpers.update(state.record.helpers)
         program_unit.runtime_roots.update(helpers)
-        if error_solution is not None:
-            analysis = ErrorEffectAnalysis(program_unit, self._runtime_catalog, HOSTED_ABI)
-            program_solution = analysis.unit_solution("unit-program", error_solution.project(program_mentions))
-            program_solution.owned_entries = frozenset(owned_entries.get("unit-program", ()))
-        else:
-            ExceptionLowerer.apply_setjmp_volatility(
-                program_unit, solved, call_effects=program_effects, setjmp_functions=program_setjmp
-            )
+        analysis = ErrorEffectAnalysis(program_unit, self._runtime_catalog, HOSTED_ABI)
+        program_solution = analysis.unit_solution("unit-program", error_solution.project(program_mentions))
+        program_solution.owned_entries = frozenset(owned_entries.get("unit-program", ()))
         self.optimize_unit(program_unit, options, releases, error_solution=program_solution)
         # Only this owner refuses, over every unit's surviving references.
         hosted.extend(IROptimizer.unavailable_hosted_references(program_unit, self.unavailable_hosted()))
@@ -1692,13 +1538,9 @@ class ModuleUnitCompiler:
             state.exports = reply["exports"]
             state.graph = reply["graph"]
             state.effect_clauses, state.has_raise, state.mentions = reply["error_inputs"]
-            state.has_setjmp = reply["setjmp"]
             state.releases_cyclable = reply["releases"]
             state.realtime_roots = reply["realtime_roots"]
             state.realtime_safe = reply["realtime_safe"]
-            state.calls = reply["calls"]
-            state.analyzed_round = -1
-            state.consulted = set()
 
     @staticmethod
     def _demand_instances(states: Sequence[_GroupState], program: ModuleUnitGraph, *, dce: bool) -> None:
@@ -1722,171 +1564,6 @@ class ModuleUnitCompiler:
         for state in states:
             instances = graphs[state.name].instances
             state.kept_instances = instances & reached[state.name] if dce else instances
-
-    @staticmethod
-    def external_calls(unit: IRModule) -> frozenset[str]:
-        """Names a unit calls or references that it does not define."""
-        defined = {function.name for function in unit.function_defs}
-        names: set[str] = set()
-        for function in unit.function_defs:
-            for node in IRNode.walk_value(function.body):
-                if isinstance(node, IRCall) and isinstance(node.callee, str):
-                    names.add(node.callee)
-                elif isinstance(node, IRFunctionRef):
-                    names.add(node.name)
-        return frozenset(names - defined)
-
-    @staticmethod
-    def _setjmp_levels(calls: Mapping[str, Iterable[str]], owners: Mapping[str, str]) -> dict[str, int]:
-        """A unit's level is one more than every other unit it calls into; call cycles share one."""
-        edges = {
-            node: sorted({owners[name] for name in names if name in owners} - {node}) for node, names in calls.items()
-        }
-        index: dict[str, int] = {}
-        lowlink: dict[str, int] = {}
-        stack: list[str] = []
-        on_stack: set[str] = set()
-        component: dict[str, int] = {}
-        component_level: list[int] = []
-
-        def connect(node: str) -> None:
-            index[node] = lowlink[node] = len(index)
-            stack.append(node)
-            on_stack.add(node)
-            for successor in edges[node]:
-                if successor not in index:
-                    connect(successor)
-                    lowlink[node] = min(lowlink[node], lowlink[successor])
-                elif successor in on_stack:
-                    lowlink[node] = min(lowlink[node], index[successor])
-            if lowlink[node] == index[node]:
-                # Tarjan emits a component after every component it reaches.
-                members = []
-                while True:
-                    member = stack.pop()
-                    on_stack.discard(member)
-                    component[member] = len(component_level)
-                    members.append(member)
-                    if member == node:
-                        break
-                level = 0
-                for member in members:
-                    for successor in edges[member]:
-                        if component[successor] != component[member]:
-                            level = max(level, component_level[component[successor]] + 1)
-                component_level.append(level)
-
-        limit = sys.getrecursionlimit()
-        sys.setrecursionlimit(max(limit, 4 * len(edges) + 100))
-        try:
-            for node in sorted(edges):
-                if node not in index:
-                    connect(node)
-        finally:
-            sys.setrecursionlimit(limit)
-        return {node: component_level[component[node]] for node in edges}
-
-    def _solve_setjmp(
-        self,
-        workers,
-        program_unit: IRModule,
-        stale: Sequence[_GroupState],
-        fixed: Mapping[str, FunctionEffect],
-        solved: dict[str, FunctionEffect],
-    ) -> dict:
-        """Solve setjmp call effects across units into `solved`.
-
-        The program unit is analyzed here and each stale unit by its worker,
-        with reused units' published summaries fixed. Each round walks the
-        dependency levels in order, analyzing a level's units together, so a
-        unit already sees what its callees published in the same round; a
-        unit is analyzed again only when a summary it consulted moved in or
-        after the wave that last analyzed it. Summaries only grow, so any
-        order reaches the same least fixed point as analyzing the whole
-        program at once. Each worker receives the summaries that moved since
-        it last heard. Returns the program unit's call effects.
-        """
-        solved.update(fixed)
-        owners: dict[str, str] = {}
-        for function in program_unit.function_defs:
-            if not function.is_static:
-                solved[function.name] = FunctionEffect()
-                owners[function.name] = ""
-        for state in stale:
-            state.analyzed_round = -1
-            state.consulted = set()
-            for name in state.exports:
-                solved[name] = FunctionEffect()
-                owners.setdefault(name, state.name)
-        levels = self._setjmp_levels(
-            {"": self.external_calls(program_unit), **{state.name: state.calls for state in stale}}, owners
-        )
-        deepest = max(levels.values())
-        # Workers keep summaries between requests of one solve only.
-        self._solve_generation += 1
-        generation = self._solve_generation
-        moved_at: dict[str, int] = {}
-        synced: dict[int, int] = {}
-        program_effects: dict = {}
-        program_consulted: set[str] = set()
-        program_solver = SetjmpUnitSolver(program_unit, flow_roots=self.setjmp_flow_functions(program_unit))
-        program_wave = -1
-        wave = 0
-        changed = True
-
-        def moved_since(consulted: Iterable[str], since: int) -> bool:
-            return any(moved_at.get(name, -1) >= since for name in consulted)
-
-        while changed:
-            changed = False
-            for level in range(deepest + 1):
-                moves: dict[str, FunctionEffect] = {}
-                if levels[""] == level and (program_wave < 0 or moved_since(program_consulted, program_wave)):
-                    program_effects, program_consulted = program_solver.solve(solved)
-                    program_wave = wave
-                    summaries = program_solver.summaries()
-                    for function in program_unit.function_defs:
-                        if not function.is_static and summaries[function.name] != solved[function.name]:
-                            moves[function.name] = summaries[function.name]
-                requests = []
-                analyzed = []
-                primed: set[int] = set()
-                for state in stale:
-                    if levels[state.name] != level:
-                        continue
-                    if state.analyzed_round >= 0 and not moved_since(state.consulted, state.analyzed_round):
-                        continue
-                    delta: dict[str, FunctionEffect] = {}
-                    if state.worker not in primed:
-                        since = synced.get(state.worker)
-                        delta = {
-                            name: effect
-                            for name, effect in solved.items()
-                            if since is None or moved_at.get(name, -1) > since
-                        }
-                        primed.add(state.worker)
-                    requests.append(
-                        (
-                            state.worker,
-                            {"op": "setjmp", "group": state.name, "generation": generation, "solved": delta},
-                        )
-                    )
-                    analyzed.append(state)
-                for worker in primed:
-                    synced[worker] = wave - 1
-                for state, (_worker, reply) in zip(analyzed, self._exchange(workers, requests), strict=True):
-                    state.analyzed_round = wave
-                    state.consulted = set(reply["consulted"])
-                    for name, summary in reply["summaries"].items():
-                        if summary != solved[name]:
-                            moves[name] = summary
-                for name, summary in moves.items():
-                    solved[name] = summary
-                    moved_at[name] = wave
-                    changed = True
-                wave += 1
-        self._solve_state = (moved_at, synced)
-        return program_effects
 
     def _prove_realtime(self, workers, program_unit: IRModule, states: Sequence[_GroupState]) -> set[str]:
         """Realtime proofs across units; returns reused groups to lower again.
@@ -2046,19 +1723,6 @@ class ModuleUnitCompiler:
         return unit
 
     @staticmethod
-    def setjmp_functions(unit: IRModule) -> frozenset[str]:
-        return frozenset(
-            function.name for function in unit.function_defs if ExceptionLowerer.contains_setjmp(function.body)
-        )
-
-    @staticmethod
-    def setjmp_flow_functions(unit: IRModule) -> frozenset[str]:
-        """Bodies the safety pass may inspect, including setjmp inside a call."""
-        return frozenset(
-            function.name for function in unit.function_defs if ExceptionLowerer.mentions_setjmp(function.body)
-        )
-
-    @staticmethod
     def _mark_stale(states: Iterable[_GroupState]) -> None:
         for state in states:
             state.record = None
@@ -2082,8 +1746,6 @@ class ModuleUnitCompiler:
         return solution, entries
 
     def error_inputs(self, unit: IRModule, name: str) -> tuple[tuple[ErrorClause, ...], bool, frozenset[str]]:
-        if not unit.error_return:
-            return (), False, frozenset()
         return ErrorEffectAnalysis(unit, self._runtime_catalog, HOSTED_ABI).unit_inputs(name)
 
     def optimize_unit(
@@ -2122,66 +1784,12 @@ class ModuleUnitCompiler:
                 exporters.setdefault(name, state.name)
         return exporters
 
-    @staticmethod
-    def _summary_cycles(
-        states: Sequence[_GroupState], exporters: Mapping[str, str], pending: Sequence[_GroupState]
-    ) -> list[_GroupState]:
-        """Reused groups that share a summary-dependency cycle with a stale group.
-
-        Solving a cycle with some members fixed at an earlier fixed point can
-        keep a stale, larger solution; such a cycle is lowered and solved again
-        from bottom as a whole.
-        """
-        edges: dict[str, set[str]] = {}
-        for state in states:
-            consulted = state.consulted if state.stale else state.record.consulted_effects.keys()
-            edges[state.name] = {exporters[name] for name in consulted if name in exporters} - {state.name}
-        index: dict[str, int] = {}
-        lowlink: dict[str, int] = {}
-        stack: list[str] = []
-        on_stack: set[str] = set()
-        components: list[list[str]] = []
-
-        def connect(node: str) -> None:
-            index[node] = lowlink[node] = len(index)
-            stack.append(node)
-            on_stack.add(node)
-            for successor in sorted(edges.get(node, ())):
-                if successor not in index:
-                    connect(successor)
-                    lowlink[node] = min(lowlink[node], lowlink[successor])
-                elif successor in on_stack:
-                    lowlink[node] = min(lowlink[node], index[successor])
-            if lowlink[node] == index[node]:
-                component = []
-                while True:
-                    member = stack.pop()
-                    on_stack.discard(member)
-                    component.append(member)
-                    if member == node:
-                        break
-                components.append(component)
-
-        for name in sorted(edges):
-            if name not in index:
-                connect(name)
-        by_name = {state.name: state for state in states}
-        pending_names = {state.name for state in pending}
-        result = []
-        for component in components:
-            if len(component) < 2:
-                continue
-            members = [by_name[name] for name in component]
-            if any(member.stale for member in members):
-                result.extend(member for member in members if not member.stale and member.name not in pending_names)
-        return result
-
 
 class ModuleUnitWorker:
     """The worker side of a module-unit compile.
 
     It lowers the groups it is given, keeps their units, and answers the
-    owner's setjmp, realtime and finish requests about them. It runs in a
+    owner's realtime and finish requests about them. It runs in a
     forked copy of the owner, which shares the analyzed program and shared
     declarations, or in the owner itself.
     """
@@ -2192,15 +1800,8 @@ class ModuleUnitWorker:
         self._compiler = compiler
         self._lowering = lowering
         self._shared = shared
-        self._units: dict[str, tuple[IRModule, frozenset[str]]] = {}
+        self._units: dict[str, IRModule] = {}
         self._declaration_roots: dict[str, tuple[str, ...]] = {}
-        self._effects: dict[str, dict] = {}
-        self._solvers: dict[str, SetjmpUnitSolver] = {}
-        self._solved: dict[str, FunctionEffect] = {}
-        # The summaries this worker last reported for each export, within the
-        # owner's current solve; a new solve starts both maps again.
-        self._reported: dict[str, FunctionEffect] = {}
-        self._solve_generation = -1
         # A forked copy runs in another process and, when profiled, keeps its
         # own report for the owner to print.
         self._profiled = profiled
@@ -2244,18 +1845,11 @@ class ModuleUnitWorker:
         group = request["group"]
         if operation == "lower":
             return self._lower(group)
-        unit, setjmp_functions = self._units[group]
-        if operation == "setjmp":
-            if request["generation"] != self._solve_generation:
-                self._solve_generation = request["generation"]
-                self._solved = {}
-                self._reported = {}
-                self._solvers = {}
-            return self._analyze(group, unit, request["solved"])
+        unit = self._units[group]
         if operation == "realtime":
             return {"pending": IRVerifier.prove_realtime_within(unit, request["names"], request["paths"])}
         if operation == "finish":
-            return self._finish(group, unit, setjmp_functions, request)
+            return self._finish(group, unit, request)
         raise CodegenError(f"unknown module-unit request {operation!r}")
 
     def _lower(self, group: str) -> dict:
@@ -2271,58 +1865,23 @@ class ModuleUnitWorker:
                 f"native adapters belong to the program unit; group {group!r} lowered {sorted(unit.native_units)}"
             )
         self._declaration_roots[group] = self._shared.merge_into(unit)
-        setjmp_functions = frozenset() if unit.error_return else self._compiler.setjmp_functions(unit)
-        self._units[group] = (unit, setjmp_functions)
+        self._units[group] = unit
         return {
             "exports": tuple(function.name for function in unit.function_defs if not function.is_static),
             "graph": ModuleUnitGraph.from_unit(unit, unit_facts),
-            "setjmp": bool(setjmp_functions),
             "error_inputs": self._compiler.error_inputs(unit, self._compiler.unit_name(group)),
             "releases": IROptimizer.releases_cyclable_values(unit),
             "realtime_roots": tuple(function.name for function in unit.function_defs if function.is_realtime),
             "realtime_safe": frozenset(unit.realtime_safe_externals),
-            "calls": ModuleUnitCompiler.external_calls(unit),
         }
 
-    def _analyze(self, group: str, unit: IRModule, moved: Mapping[str, FunctionEffect]) -> dict:
-        """One setjmp analysis against the summaries solved so far."""
-        self._solved.update(moved)
-        solver = self._solvers.get(group)
-        if solver is None:
-            solver = self._solvers[group] = SetjmpUnitSolver(
-                unit, flow_roots=self._compiler.setjmp_flow_functions(unit)
-            )
-        effects, consulted = solver.solve(self._solved)
-        self._effects[group] = effects
-        summaries = solver.summaries()
-        changed = {}
-        for function in unit.function_defs:
-            summary = summaries.get(function.name)
-            if function.is_static or summary is None:
-                continue
-            if summary != self._reported.get(function.name, FunctionEffect()):
-                changed[function.name] = summary
-                self._reported[function.name] = summary
-        return {"summaries": changed, "consulted": frozenset(consulted)}
-
-    def _finish(self, group: str, unit: IRModule, setjmp_functions: frozenset[str], request: dict) -> dict:
+    def _finish(self, group: str, unit: IRModule, request: dict) -> dict:
         """Optimize and emit the unit with the program facts the owner settled."""
         _analyzed, _filename, options, _source_map, groups, _facts = self._lowering
         unit.realtime_safe_externals.update(request["realtime_safe"])
-        if request["reset"]:
-            self._solved = {}
-        self._solved.update(request["solved"])
-        solved = self._solved if request["solve"] else {}
-        effects = self._effects.get(group, {}) if request["solve"] else {}
-        error_solution = None
-        if unit.error_return:
-            analysis = ErrorEffectAnalysis(unit, self._compiler._runtime_catalog, HOSTED_ABI)
-            error_solution = analysis.unit_solution(self._compiler.unit_name(group), request["error_atoms"])
-            error_solution.owned_entries = request["entries"]
-        else:
-            ExceptionLowerer.apply_setjmp_volatility(
-                unit, solved, call_effects=effects, setjmp_functions=setjmp_functions
-            )
+        analysis = ErrorEffectAnalysis(unit, self._compiler._runtime_catalog, HOSTED_ABI)
+        error_solution = analysis.unit_solution(self._compiler.unit_name(group), request["error_atoms"])
+        error_solution.owned_entries = request["entries"]
         self._compiler.optimize_unit(
             unit,
             options,
@@ -2351,7 +1910,7 @@ class ModuleUnitWorker:
         consulted = {groups.group_of(source) for source in sources if isinstance(source, str) and source}
         return {
             "kept": kept,
-            "effect_reads": error_solution.reads if error_solution else {},
+            "effect_reads": error_solution.reads,
             "text": CEmitter().emit_module_unit(unit) if kept else "",
             "exports": tuple(sorted(function.name for function in unit.function_defs if not function.is_static)),
             "entry": any(function.name in {"main", "btrc_main"} for function in unit.function_defs),

@@ -197,7 +197,7 @@ CASES = [
 
 @pytest.mark.parametrize(("case", "message"), CASES, ids=[case for case, _ in CASES])
 def test_rule_two_rejects_each_malformed_adapter(case, message):
-    verifier = IRVerifier(IRModule(function_defs=[adapter(case)], error_return=case.startswith("guard-")))
+    verifier = IRVerifier(IRModule(function_defs=[adapter(case)]))
     if message is None:
         verifier.validate_java_adapters()
         return

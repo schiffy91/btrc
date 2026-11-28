@@ -83,7 +83,7 @@ def test_app_measurement_uses_native_plan_and_complete_stage_totals(tmp_path: Pa
                 (
                     "btrcc timing: a-decls=1000us a-bodies=2000us analyze=3000us "
                     "l-functions=4000us lower=3000us o-reachability=6000us optimize=5000us "
-                    "setjmp-analysis=7000us emit=8000us\n"
+                    "emit=8000us\n"
                 ),
             ), []
         return Timing(1, 1, AppScaleFixture.expected_stdout()), []
@@ -107,7 +107,7 @@ def test_app_measurement_uses_native_plan_and_complete_stage_totals(tmp_path: Pa
     } == {
         "btrcc.phase.CompileAppScale.analyze_ms": 6,
         "btrcc.phase.CompileAppScale.lower_ms": 7,
-        "btrcc.phase.CompileAppScale.optimize_ms": 18,
+        "btrcc.phase.CompileAppScale.optimize_ms": 11,
         "btrcc.phase.CompileAppScale.emit_ms": 8,
     }
     assert {key.rsplit(".", 1)[-1]: value for key, value in suite.metrics.items() if ".marks." in key} == {
@@ -118,7 +118,6 @@ def test_app_measurement_uses_native_plan_and_complete_stage_totals(tmp_path: Pa
         "lower_ms": 3,
         "o-reachability_ms": 6,
         "optimize_ms": 5,
-        "setjmp-analysis_ms": 7,
         "emit_ms": 8,
     }
 

@@ -33,13 +33,10 @@ class CompilerCommand:
         *,
         file_io: CompilerFileIO | None = None,
         diagnostics: CompilerDiagnostics | None = None,
-        error_return: str | None = None,
     ) -> None:
         self.compiler = compiler
         self._diagnostics = diagnostics or CompilerDiagnostics()
         self._file_io = file_io or CompilerFileIO()
-        # The value of BTRC_ERROR_RETURN as the process entry read it.
-        self._error_return = error_return
 
     def argument_parser(self) -> argparse.ArgumentParser:
         parser = argparse.ArgumentParser(description="btrc transpiler")
@@ -263,20 +260,6 @@ class CompilerCommand:
         if result.message:
             print(result.message)
 
-    def _selected_error_return(self) -> bool:
-        """Whether BTRC_ERROR_RETURN selects error-return exception lowering for this compile.
-
-        The switch exists while the compiler carries two lowerings
-        (docs/design/error-return-exceptions.md, sections 4.8 and 7.2); unset,
-        empty and 1 select error returns. A value of 0 selects setjmp.
-        """
-
-        setting = self._error_return or "1"
-        if setting not in ("0", "1"):
-            print("error: BTRC_ERROR_RETURN must be 0 or 1", file=self._diagnostics.stderr)
-            raise SystemExit(1)
-        return setting == "1"
-
     def _selected_target(self, requested: list[str] | None) -> str:
         """The canonical target label, checked after arguments and before any input is read."""
 
@@ -315,11 +298,7 @@ class CompilerCommand:
             if not self.compiler.stdlib_archive_available:
                 parser.error("--build-stdlib requires a configured stdlib archive repository")
             target = self._selected_target(args.target)
-            self._complete_action(
-                self.compiler.build_stdlib_archive(
-                    args.build_stdlib, target, error_return=self._selected_error_return()
-                )
-            )
+            self._complete_action(self.compiler.build_stdlib_archive(args.build_stdlib, target))
             return 0
         if args.build_package is not None:
             if not self.compiler.package_archive_available:
@@ -327,11 +306,7 @@ class CompilerCommand:
             if not args.output:
                 parser.error("--build-package requires -o/--output DIR")
             target = self._selected_target(args.target)
-            self._complete_action(
-                self.compiler.build_package_archive(
-                    args.build_package, args.output, target, error_return=self._selected_error_return()
-                )
-            )
+            self._complete_action(self.compiler.build_package_archive(args.build_package, args.output, target))
             return 0
         if not args.input:
             parser.error("the following arguments are required: input")
@@ -342,7 +317,6 @@ class CompilerCommand:
         if args.jobs is not None and not 1 <= args.jobs <= 64:
             parser.error("--jobs requires a worker count from 1 to 64")
         target = self._selected_target(args.target)
-        error_return = self._selected_error_return()
         gpu_target = self._selected_gpu_target(args.gpu_target, target, args.freestanding, args.gpu_metallib)
 
         output = self._requested_output(args)
@@ -368,7 +342,6 @@ class CompilerCommand:
             module_units=args.module_units,
             module_jobs=args.jobs or ForkedModuleUnitWorkers.suggested_count(),
             target=target,
-            error_return=error_return,
             gpu_unchecked=args.gpu_unchecked,
             gpu_target=gpu_target,
             gpu_metallib=args.gpu_metallib,

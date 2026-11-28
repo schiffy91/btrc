@@ -1,32 +1,11 @@
-"""Slots, pads, throws, guards, frame exits and program entries under BTRC_ERROR_RETURN.
-
-Steps 9 and 10 of docs/design/error-return-exceptions.md (sections 2.5, 2.6,
-2.7 and 3.3), through the reference compiler. A throw raises the pending error
-and jumps to the pad stage covering it; each scope's pad releases its slots in
-reverse declaration order and continues at the enclosing scope's stage or at
-the frame exit; a program entry reports an error at its frame exit and checks
-the flag before each normal return. Every call that can leave the flag set is
-put in statement position, in C evaluation order, and followed by a guard to
-the stage covering the slots declared before it (gate P1, one program per row
-of the placement table, and gate A2). Step 11 (section 2.7): the outermost
-scope of a `try` body continues at its handler, a `catch` binding copies the
-message before the handler entry clears the flag, a finally-only statement
-parks the error and raises it again after the `finally` body, a `return`
-through `finally` moves its branch local into a return slot that holds its
-own reference (D13), nested statements to depth 3 match a model of the
-language (gate E2), and a retain takes the try form only in a destructor
-hook, where it goes through a scratch temporary (gate A5). Step 12 (sections
-2.5, 2.7 and 3.2): a function value names a foreign-entry thunk (gates B2,
-B3, B4), a thread entry's error reaches its joiner (B7), a dispatcher keeps
-its guard while an implementation may throw (D11), and a runtime-sized
-array's block closes its own pad. tests/unit/btrc/test_error_return_switch.py compares the
-self-hosted compiler's C for the same shapes.
-"""
+"""The error-return ABI emits owned slots, cleanup pads, guarded calls and exception handlers."""
 
 from __future__ import annotations
 
+import functools
 import itertools
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -36,7 +15,9 @@ import pytest
 from src.compiler.python import Compiler, CompilerOptions
 from src.compiler.python.ir.lowering.exceptions import ExceptionLowerer
 from src.compiler.python.ir.nodes import CType, IRCompoundLiteral, IRLiteral
+from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from tests.harness.toolchains import HOST_C_COMPILERS
+from tests.unit.btrc.allocation_tracking_harness import ALLOCATION_REDIRECTS, ALLOCATION_TRACKER
 
 NO_C11 = not HOST_C_COMPILERS or sys.platform == "win32"
 FLAGS = ("-std=c11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-O2")
@@ -70,8 +51,7 @@ int main() {
 """
 )
 
-# An error that leaves a callee is not guarded yet: main goes on and its
-# epilogue reports the flag no guard observed, after the callee's pads ran.
+# The callee releases its local before the caller observes the pending error.
 CALLEE_THROW = (
     TOKEN
     + """
@@ -194,11 +174,11 @@ int main() {
 )
 
 
-def compile_c(source: str, *, error_return: bool = True) -> str:
+def compile_c(source: str, filename: str = "ErrorReturn.btrc") -> str:
     result = Compiler().compile(
         source,
-        "ErrorReturn.btrc",
-        CompilerOptions(map_stdlib_positions=True, use_cache=False, error_return=error_return),
+        filename,
+        CompilerOptions(map_stdlib_positions=True, use_cache=False),
     )
     assert result.failure is None and result.c_source is not None, result.failure
     return result.c_source
@@ -209,18 +189,34 @@ def function_text(c_source: str, signature: str) -> str:
     return c_source[start : c_source.index("\n}\n", start) + 3]
 
 
-def run(c_source: str, c_compiler: str, directory: Path) -> subprocess.CompletedProcess[str]:
+def run(
+    c_source: str,
+    c_compiler: str,
+    directory: Path,
+    *,
+    extra_args: tuple[str, ...] = (),
+    args: tuple[str, ...] = (),
+) -> subprocess.CompletedProcess[str]:
     path = directory / "program.c"
     path.write_text(c_source)
     binary = directory / f"program-{Path(c_compiler).name}"
     built = subprocess.run(
-        [c_compiler, *FLAGS, str(path), "-o", str(binary), "-lm", "-pthread"],
+        [
+            c_compiler,
+            *FLAGS,
+            str(path),
+            *extra_args,
+            "-o",
+            str(binary),
+            "-lm",
+            "-pthread",
+        ],
         capture_output=True,
         text=True,
         timeout=300,
     )
     assert built.returncode == 0, built.stderr
-    return subprocess.run([str(binary)], capture_output=True, text=True, timeout=60)
+    return subprocess.run([str(binary), *args], capture_output=True, text=True, timeout=60)
 
 
 def test_a_throw_raises_and_jumps_to_the_stage_covering_it() -> None:
@@ -244,7 +240,10 @@ def test_a_function_that_can_throw_returns_zero_at_its_frame_exit() -> None:
 
     # The design's own example (section 2.10): the pad releases the local and
     # the frame exit returns zero with the flag still set.
-    assert re.search(r"__btrc_error_raise\(\"too big\"\)\);\n        goto (__btrc_unwind_\d+);", risky)
+    assert re.search(
+        r"__btrc_error_raise\(\"too big\"\)\);\n        goto (__btrc_unwind_\d+);",
+        risky,
+    )
     assert re.search(r"return __btrc_ret_\d+;\n    __btrc_unwind_\d+: ;\n", risky)
     assert risky.endswith("    return 0;\n}\n")
 
@@ -265,13 +264,6 @@ def test_a_program_that_cannot_throw_has_no_error_structure() -> None:
     # Stage 5 deleted the epilogue checks and the error-state local: nothing can set the flag.
     assert "error_pending" not in main
     assert not re.search(r"__btrc_(unwind|scope_end|error_exit|error_state)_\d+", main)
-
-
-def test_the_default_lowering_is_unchanged() -> None:
-    c_source = compile_c(NESTED_THROW, error_return=False)
-
-    assert "__btrc_throw(" in c_source and "__btrc_error_raise(" not in c_source
-    assert "BTRC_ERROR_RETURN" not in c_source.splitlines()[0]
 
 
 def test_a_try_body_unwinds_to_its_handler() -> None:
@@ -402,7 +394,10 @@ def test_a_retain_in_a_destructor_takes_the_try_form() -> None:
     )
     # Clearing an edge is a release: the plain helper, and no guard (D10).
     assert "__btrc_arc_try_replace_edge" not in hook
-    assert re.search(r"__btrc_arc_replace_edge\([^;]*, NULL, [^;]*\);\n(?!\s+if \(__btrc_error_state)", hook)
+    assert re.search(
+        r"__btrc_arc_replace_edge\([^;]*, NULL, [^;]*\);\n(?!\s+if \(__btrc_error_state)",
+        hook,
+    )
     hold = function_text(compile_c(A5_PLAIN), "void hold(Node* n)")
     assert "__btrc_arc_retain(" in hold and "__btrc_arc_try_" not in hold
 
@@ -658,7 +653,16 @@ def run_with_harness(c_source: str, c_compiler: str, directory: Path) -> subproc
     harness.write_text(CALLBACK_HARNESS)
     binary = directory / f"program-{Path(c_compiler).name}"
     built = subprocess.run(
-        [c_compiler, *FLAGS, str(path), str(harness), "-o", str(binary), "-lm", "-pthread"],
+        [
+            c_compiler,
+            *FLAGS,
+            str(path),
+            str(harness),
+            "-o",
+            str(binary),
+            "-lm",
+            "-pthread",
+        ],
         capture_output=True,
         text=True,
         timeout=300,
@@ -678,7 +682,8 @@ def test_a_function_value_names_a_foreign_entry_thunk() -> None:
         thunk,
     )
     assert re.search(
-        r"if \(__btrc_error_state_\d+->foreign_wait == 0\) \{\n\s+\(void\)\(__btrc_error_unhandled\(\)\);", thunk
+        r"if \(__btrc_error_state_\d+->foreign_wait == 0\) \{\n\s+\(void\)\(__btrc_error_unhandled\(\)\);",
+        thunk,
     )
     main = function_text(c_source, "int main(void)")
     assert "apply(__btrc_entry_risky, 2)" in main and "apply(__btrc_entry_Util_twice, 4)" in main
@@ -692,7 +697,10 @@ def test_a_function_value_names_a_foreign_entry_thunk() -> None:
 def test_the_dispatcher_of_a_throwing_implementation_keeps_its_guard() -> None:
     dispatcher = function_text(compile_c(INTERFACE_DISPATCH), "static int IShape_area(IShape* self)")
 
-    assert re.search(r"if \(__btrc_error_state_\d+->error_pending\) \{\n\s+goto __btrc_error_exit_\d+;", dispatcher)
+    assert re.search(
+        r"if \(__btrc_error_state_\d+->error_pending\) \{\n\s+goto __btrc_error_exit_\d+;",
+        dispatcher,
+    )
 
 
 # A thread result and a Mutex value of a class type carry a raise callback.
@@ -724,12 +732,21 @@ def test_thread_and_mutex_records_raise_through_the_pending_error() -> None:
 @pytest.mark.parametrize(
     "name, expected",
     [
-        ("values", "2 3 4 8\ncaught risky 3\ncaught negative twice\n1\ncaught seven\ncaught seven\n"),
+        (
+            "values",
+            "2 3 4 8\ncaught risky 3\ncaught negative twice\n1\ncaught seven\ncaught seven\n",
+        ),
         # The catch runs; later comparator calls skip the body (A); the array is a permutation.
         ("qsort", "caught comparator failed after 3 calls\nsum 15\n"),
-        ("threads", "good 10\njoined caught worker 2 failed\nleaving scope\nunjoined caught worker 3 failed\n"),
+        (
+            "threads",
+            "good 10\njoined caught worker 2 failed\nleaving scope\nunjoined caught worker 3 failed\n",
+        ),
         ("interface", "9\ncaught broken area\n"),
-        ("array", "release 102\nrelease 2\nfill 105\nrelease 104\nrelease 4\ncaught risky 3\n"),
+        (
+            "array",
+            "release 102\nrelease 2\nfill 105\nrelease 104\nrelease 4\ncaught risky 3\n",
+        ),
     ],
 )
 def test_foreign_entries_threads_interfaces_and_arrays_run(
@@ -785,11 +802,18 @@ def e2_cases() -> list[tuple[tuple[str, ...], str, bool]]:
         cases.extend((kinds, action, False) for action in E2_ACTIONS)
         if "c" in kinds[1]:
             cases.append((kinds, "throw", True))
+    # Exercise the eight-deep lowering without generating 3**8 copies of each action.
+    for first in range(len(E2_KINDS)):
+        kinds = tuple(E2_KINDS[(first + level) % len(E2_KINDS)] for level in range(8))
+        cases.extend((kinds, action, False) for action in E2_ACTIONS)
     return cases
 
 
 def e2_source(cases: list[tuple[tuple[str, ...], str, bool]]) -> str:
-    lines = [*TOKEN.strip().replace('print(f"release {self.id}")', 'print(f"rel {self.id}")').splitlines(), ""]
+    lines = [
+        *TOKEN.strip().replace('print(f"release {self.id}")', 'print(f"rel {self.id}")').splitlines(),
+        "",
+    ]
     for number, (kinds, action, rethrow) in enumerate(cases):
         lines.append(f"void case{number}() {{")
         lines.extend(_e2_level(number, 0, kinds, action, rethrow, "    "))
@@ -803,7 +827,14 @@ def e2_source(cases: list[tuple[tuple[str, ...], str, bool]]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _e2_level(number: int, level: int, kinds: tuple[str, ...], action: str, rethrow: bool, pad: str) -> list[str]:
+def _e2_level(
+    number: int,
+    level: int,
+    kinds: tuple[str, ...],
+    action: str,
+    rethrow: bool,
+    pad: str,
+) -> list[str]:
     inner = pad + "        "
     lines = [
         f"{pad}for (int i{level} = 0; i{level} < 2; i{level}++) {{",
@@ -811,14 +842,24 @@ def _e2_level(number: int, level: int, kinds: tuple[str, ...], action: str, reth
         f"{pad}    try {{",
         f"{inner}Token t{level} = new Token({number * 10 + level});",
     ]
-    if level < 2:
+    if level + 1 < len(kinds):
         lines.extend(_e2_level(number, level + 1, kinds, action, rethrow, inner))
     elif action != "fall":
-        statement = {"throw": 'throw "x";', "return": "return;", "break": "break;", "continue": "continue;"}[action]
+        statement = {
+            "throw": 'throw "x";',
+            "return": "return;",
+            "break": "break;",
+            "continue": "continue;",
+        }[action]
         lines.append(f"{inner}if (i{level} == 0) {{ {statement} }}")
     lines.append(f'{inner}print(f"{number} t{level} {{t{level}.id}}");')
     if "c" in kinds[level]:
-        lines.extend([f"{pad}    }} catch (string e) {{", f'{inner}print(f"{number} c{level} {{e}}");'])
+        lines.extend(
+            [
+                f"{pad}    }} catch (string e) {{",
+                f'{inner}print(f"{number} c{level} {{e}}");',
+            ]
+        )
         if rethrow and level == 1:
             lines.append(f'{inner}throw "re1";')
     if "f" in kinds[level]:
@@ -841,11 +882,16 @@ def e2_expected(cases: list[tuple[tuple[str, ...], str, bool]]) -> str:
 
 
 def _e2_run(
-    number: int, level: int, kinds: tuple[str, ...], action: str, rethrow: bool, out: list[str]
+    number: int,
+    level: int,
+    kinds: tuple[str, ...],
+    action: str,
+    rethrow: bool,
+    out: list[str],
 ) -> tuple[str, ...]:
     for index in range(2):
         out.append(f"{number} a{level} {index}")
-        if level < 2:
+        if level + 1 < len(kinds):
             completion = _e2_run(number, level + 1, kinds, action, rethrow, out)
         elif index == 0 and action != "fall":
             completion = ("throw", "x") if action == "throw" else (action,)
@@ -873,7 +919,7 @@ def _e2_run(
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
 def test_nested_try_statements_match_the_model(tmp_path: Path) -> None:
-    """Gate E2 at depth 3: 153 functions in one program, each compiler's binary
+    """Three-level combinations and eight-level paths, each compiler's binary
     against the model's log."""
     cases = e2_cases()
     c_source = compile_c(e2_source(cases))
@@ -894,7 +940,10 @@ def test_nested_try_statements_match_the_model(tmp_path: Path) -> None:
         ("Token*", IRLiteral(text="NULL")),
         ("const char*", IRLiteral(text="NULL")),
         ("size_t", IRCompoundLiteral(c_type=CType(text="size_t"), fields=[])),
-        ("__btrc_tuple_int_int", IRCompoundLiteral(c_type=CType(text="__btrc_tuple_int_int"), fields=[])),
+        (
+            "__btrc_tuple_int_int",
+            IRCompoundLiteral(c_type=CType(text="__btrc_tuple_int_int"), fields=[]),
+        ),
     ],
 )
 def test_the_frame_exit_returns_zero_by_return_type(spelling: str, zero: object) -> None:
@@ -1198,3 +1247,100 @@ def test_each_placement_row_stops_where_its_call_throws(row: str, c_compiler: st
     for stop in range(calls + 1):
         result = run_with(c_source, c_compiler, tmp_path, stop)
         assert (result.stdout, result.stderr, result.returncode) == _expected_log(row, stop), (row, stop)
+
+
+def prune_differential(
+    source: str,
+    filename: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    args: tuple[str, ...] = (),
+) -> None:
+    optimized = compile_c(source, filename)
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            IROptimizer,
+            "__init__",
+            functools.partialmethod(IROptimizer.__init__, preserve_error_guards=True),
+        )
+        conservative = compile_c(source, filename)
+    link = (*ALLOCATION_REDIRECTS, str(ALLOCATION_TRACKER)) if "arc_test_allocation_checkpoint" in source else ()
+    outputs = []
+    for generated in (optimized, conservative):
+        completed = run(generated, HOST_C_COMPILERS[0], tmp_path, extra_args=link, args=args)
+        outputs.append((completed.returncode, completed.stdout, completed.stderr))
+    assert outputs[0] == outputs[1]
+
+
+def exception_fixture_paths() -> list[Path]:
+    tests = Path(__file__).resolve().parents[2]
+    corpus = tests / "corpus"
+    paths = {
+        path
+        for group in ("control_flow", "functions", "generics", "memory", "threads")
+        for path in (corpus / group).glob("*.btrc")
+        if re.search(r"\b(?:try\s*\{|throw\s+)", path.read_text())
+    }
+    fixtures = tests / "unit/btrc/fixtures"
+    paths.update(
+        path
+        for word in ("Throw", "Exception", "Cleanup", "ConstructorAbandon")
+        for path in fixtures.glob(f"*{word}*Runtime.btrc")
+    )
+    return sorted(paths)
+
+
+@pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
+@pytest.mark.parametrize("source", exception_fixture_paths(), ids=lambda path: path.stem)
+def test_guard_pruning_preserves_exception_and_lifetime_fixtures(
+    source: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    prune_differential(source.read_text(), str(source), monkeypatch, tmp_path)
+
+
+@pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
+@pytest.mark.parametrize(
+    ("source", "args"),
+    [
+        pytest.param(e2_source(e2_cases()), (), id="nested-control"),
+        pytest.param(NESTED_THROW, (), id="unhandled"),
+        pytest.param(RETURN_THROUGH_FINALLY, (), id="owned-return"),
+        pytest.param(A5_CAUGHT, (), id="caught-retain"),
+        pytest.param(A5_ESCAPES, (), id="escaping-retain"),
+        pytest.param(A5_PLAIN, (), id="indirect-retain"),
+        *(
+            pytest.param(
+                f'int main() {{ try {{ throw "{("x" * length)}"; }} catch (string e) {{ print(e); }} return 0; }}',
+                (),
+                id=f"message-{length}",
+            )
+            # 4095 is C11's minimum string-literal limit, which -pedantic enforces.
+            for length in (0, 1023, 1024, 4095)
+        ),
+        *(
+            pytest.param(
+                placement_program(PLACEMENT_ROWS[row][0]),
+                (str(stop),),
+                id=f"{row}-{stop}",
+            )
+            for row in ("owned", "do", "update")
+            for stop in range(PLACEMENT_ROWS[row][1] + 1)
+        ),
+    ],
+)
+def test_guard_pruning_preserves_throws_and_owned_temporaries(
+    source: str, args: tuple[str, ...], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    prune_differential(source, "ErrorReturn.btrc", monkeypatch, tmp_path, args)
+
+
+@pytest.mark.skipif(NO_C11 or not shutil.which("nm"), reason="requires a host C11 compiler and nm")
+def test_linked_exception_program_has_no_nonlocal_jump_dependency(
+    tmp_path: Path,
+) -> None:
+    compiler = HOST_C_COMPILERS[0]
+    assert run(compile_c(TRY), compiler, tmp_path).returncode == 0
+    binary = tmp_path / f"program-{Path(compiler).name}"
+    symbols = subprocess.check_output(["nm", "-u", str(binary)], text=True)
+    undefined = {line.split()[-1].lstrip("_").partition("@")[0] for line in symbols.splitlines() if line.split()}
+    assert undefined.isdisjoint({"setjmp", "longjmp", "sigsetjmp", "siglongjmp"})

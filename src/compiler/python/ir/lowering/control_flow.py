@@ -79,8 +79,6 @@ class LoweredLabel:
 class JumpLoweringFrame:
     source: object
     managed_position: int
-    marker_position: int
-    marker: str | None
     try_depth: int
     callable_depth: int
     statements: list[IRStmt]
@@ -126,7 +124,7 @@ class ControlFlowLowerer:
             self._jump_frames = previous
 
     @contextmanager
-    def jump_frame(self, source, statements: list[IRStmt], provenance: CallableProvenance, marker):
+    def jump_frame(self, source, statements: list[IRStmt], provenance: CallableProvenance):
         previous_index = self._session.jump_index
         previous_vlas = self._session.variable_length_declarations
         root = id(source) in self._analyzed.jump_body_ids
@@ -140,8 +138,6 @@ class ControlFlowLowerer:
         frame = JumpLoweringFrame(
             source,
             self._ownership.managed_scope_depth - 1,
-            self._cleanup_scope.depth - 1,
-            marker,
             self._session.in_trycatch_depth,
             provenance.scope_depth,
             statements,
@@ -203,13 +199,6 @@ class ControlFlowLowerer:
         statements = self._lifetime.release_scope(
             self._ownership.jump_owners(frame.managed_position, prefix), force=True
         )
-        marker = self._cleanup_scope.marker_from(frame.marker_position + (0 if backward else 1))
-        statements.extend(self._cleanup_scope.exit(marker))
-        if backward and marker is not None and marker == frame.marker:
-            for owner in self._ownership.managed_scope(frame.managed_position)[:prefix]:
-                if owner.cleanup_registration is None:
-                    raise CodegenError("backward goto preserves an owner without a cleanup registration")
-                statements.extend(self._lifetime.reissue_cleanup(owner.cleanup_registration))
         statements.append(IRGoto(name=provenance.source_binding_c_name(source.name)))
         return statements
 
@@ -374,30 +363,23 @@ class ControlFlowLowerer:
         falls_through = False
         with provenance.isolated_flow() as isolation:
             enclosing = provenance.begin_scope()
-            marker = self._cleanup_scope.push()
+            self._cleanup_scope.push()
             self._ownership.push_managed_scope()
             self._ownership.push_local_ownership_scope()
             self._session.c_array_scopes.append({})
             managed_scope_active = True
             try:
-                with self.jump_frame(source_case, case.statements, provenance, marker):
+                with self.jump_frame(source_case, case.statements, provenance):
                     yield case
                 sequence = IRStatementSequence(case.statements)
                 falls_through = sequence.may_fall_through()
                 managed = self._ownership.pop_managed_scope()
                 managed_scope_active = False
-                marker_active = self._cleanup_scope.is_active(marker)
-                marker_referenced = falls_through or sequence.references_variable(marker or "")
-                if marker_active and marker_referenced:
-                    case.statements[:0] = self._cleanup_scope.entry(marker)
                 if falls_through:
                     released = len(case.statements)
                     case.statements.extend(self._lifetime.release_scope(managed))
                     self._exceptions.place(case.statements, released)
-                    if marker_active and marker_referenced:
-                        case.statements.extend(self._cleanup_scope.exit(marker))
-                if self._cleanup_scope.error_return:
-                    case.statements.extend(self._lifetime.unwind_pad(falls_through))
+                case.statements.extend(self._lifetime.unwind_pad(falls_through))
                 if falls_through:
                     self.mark_tail_labels(case.statements)
                 lowered_case = IRCase(

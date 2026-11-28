@@ -6744,57 +6744,6 @@ HOSTED_TYPEDEF_NAMES: tuple[str, ...] = (
     'wint_t',
 )
 
-HOSTED_ARITHMETIC_TYPE_NAMES: tuple[str, ...] = (
-    'clock_t',
-    'double_t',
-    'float_t',
-    'gid_t',
-    'id_t',
-    'int16_t',
-    'int32_t',
-    'int64_t',
-    'int8_t',
-    'int_fast16_t',
-    'int_fast32_t',
-    'int_fast64_t',
-    'int_fast8_t',
-    'int_least16_t',
-    'int_least32_t',
-    'int_least64_t',
-    'int_least8_t',
-    'intmax_t',
-    'intptr_t',
-    'mode_t',
-    'nfds_t',
-    'off_t',
-    'pid_t',
-    'ptrdiff_t',
-    'sig_atomic_t',
-    'size_t',
-    'socklen_t',
-    'ssize_t',
-    'suseconds_t',
-    'time_t',
-    'uid_t',
-    'uint16_t',
-    'uint32_t',
-    'uint64_t',
-    'uint8_t',
-    'uint_fast16_t',
-    'uint_fast32_t',
-    'uint_fast64_t',
-    'uint_fast8_t',
-    'uint_least16_t',
-    'uint_least32_t',
-    'uint_least64_t',
-    'uint_least8_t',
-    'uintmax_t',
-    'uintptr_t',
-    'useconds_t',
-    'wchar_t',
-    'wint_t',
-)
-
 HOSTED_NATIVE_NAMES: tuple[str, ...] = (
 )
 
@@ -15674,7 +15623,7 @@ HOSTED_PLATFORM_TARGETS: MappingProxyType[str, GeneratedPlatformTargetRow] = Map
 HOSTED_STDLIB_SOURCE_MARKER = 'compiler:stdlib'
 HOSTED_USER_SOURCE_MARKER = 'compiler:user'
 HOSTED_GENERIC_ARGUMENT_NESTING_LIMIT = 32
-HOSTED_ABI_FINGERPRINT = 'd4b539e3951a47f11dc8d860b9399119dd2cca5739717823b40267ee96988fd5'
+HOSTED_ABI_FINGERPRINT = '7ffcfc10df5f42d2676c2cdd32a2c6152db3ce23ca42e54e993123626dc369c7'
 
 TARGET_ROWS: tuple[GeneratedTargetRow, ...] = (
     GeneratedTargetRow(

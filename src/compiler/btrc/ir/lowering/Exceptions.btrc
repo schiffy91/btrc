@@ -31,7 +31,6 @@ class TryJumpFrame {
 	public string tryExitLabel;
 	public string catchExitLabel;
 	public int managedDepth;
-	public int cleanupDepth;
 	public int controlDepth;
 	public int callableDepth;
 	public bool inTryBranch = true;
@@ -42,7 +41,7 @@ class TryJumpFrame {
 	public Vector<CallableFlowSnapshot> breakFlows = [];
 	public Vector<CallableFlowSnapshot> continueFlows = [];
 
-	public TryJumpFrame(bool interceptReturn, bool interceptBreak, bool interceptContinue, bool hasReturnSlot, string actionName, string returnName, IRNode? returnDecl, string tryExitLabel, string catchExitLabel, int managedDepth, int cleanupDepth, int controlDepth, int callableDepth) {
+	public TryJumpFrame(bool interceptReturn, bool interceptBreak, bool interceptContinue, bool hasReturnSlot, string actionName, string returnName, IRNode? returnDecl, string tryExitLabel, string catchExitLabel, int managedDepth, int controlDepth, int callableDepth) {
 		self.interceptReturn = interceptReturn;
 		self.interceptBreak = interceptBreak;
 		self.interceptContinue = interceptContinue;
@@ -53,7 +52,6 @@ class TryJumpFrame {
 		self.tryExitLabel = tryExitLabel;
 		self.catchExitLabel = catchExitLabel;
 		self.managedDepth = managedDepth;
-		self.cleanupDepth = cleanupDepth;
 		self.controlDepth = controlDepth;
 		self.callableDepth = callableDepth;
 	}
@@ -68,7 +66,6 @@ class TryJumpState {
 interface ITryBodyLowering {
 	IRNode lowerBlock(Node block, Map<string, Node> varTypes, CallableFlowState callableFlow);
 	IRNode lowerBlockWithBindings(Node block, Map<string, Node> varTypes, Vector<IRNode> declarations, Vector<string> sourceNames, Vector<Node> types, Vector<bool> owned, CallableFlowState callableFlow, Vector<bool>? retainOnBind, Vector<IRNode>? bodyPrologue);
-	void emitCleanupScopeExit(string marker, Vector<IRNode> out);
 	void lowerPreparedReturn(IRNode? value, Vector<IRNode> output, CallableFlowState callableFlow);
 	void lowerBreakInto(Vector<IRNode> out, CallableFlowState callableFlow);
 	void lowerContinueInto(Vector<IRNode> out, CallableFlowState callableFlow);
@@ -132,7 +129,7 @@ class ErrorGuardPlacement {
 	/* Place statements from start on, lowered when firstSlot of the innermost
 	 * scope's slots were declared (-1: all of them). */
 	public void place(Vector<IRNode> statements, int start, int firstSlot) {
-		if (!self.scope.errorReturn || start >= statements.length) { return; }
+		if (start >= statements.length) { return; }
 		Vector<IRNode> tail = [];
 		int index = start;
 		bool any = false;
@@ -945,7 +942,6 @@ class ExceptionLowerer {
 	 * A program entry's frame exit reports the error, and each of its normal
 	 * returns is preceded by a check of the flag no guard observed. */
 	public void finishErrorFrames(IRModule module, ITryBodyLowering statements) {
-		if (!self.managedLifetime.errorReturn) { return; }
 		self.finishNativeFrames(module, statements);
 		self.emitForeignEntries(module);
 		self.finishGuards(module);
@@ -995,7 +991,7 @@ class ExceptionLowerer {
 	}
 
 	public IRNode nativeValue(IRNode expression, string cType) {
-		if (self.managedLifetime.errorReturn) { self.nativeTypes.put(expression, cType); }
+		self.nativeTypes.put(expression, cType);
 		return expression;
 	}
 
@@ -1034,10 +1030,7 @@ class ExceptionLowerer {
 		return false;
 	}
 
-	public IRNode nativeFailureMessage() {
-		if (self.managedLifetime.errorReturn) { return IRNode.variable("__btrc_callback_failure"); }
-		return IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false);
-	}
+	public IRNode nativeFailureMessage() { return IRNode.variable("__btrc_callback_failure"); }
 
 	public IRNode abortNativeFailure() {
 		Vector<IRNode> empty = [];
@@ -1471,12 +1464,7 @@ class ExceptionLowerer {
 	}
 
 	public void lowerThrow(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow) {
-		/* throw expr -> __btrc_throw(expr). An owned message stays
-		 * registered for cleanup until the throw unwinds it, as Python's
-		 * materialize_terminal_operand keeps it. Under error returns the
-		 * throw raises the message and jumps to the pad covering it, which
-		 * releases an owned message after the runtime copied it (2.7). */
-		if (!self.managedLifetime.errorReturn) { self.context.referenceHelper("__btrc_throw"); }
+		/* Keep the evaluated message alive until the runtime has copied it. */
 		Node messageType = SemanticTypeSystem.primitive("string");
 		PreparedValue prepared = self.expressions.prepareTargetValue(node.expr, messageType, varTypes, callableFlow);
 		IRNode e = prepared.value;
@@ -1489,85 +1477,18 @@ class ExceptionLowerer {
 			Vector<IRNode> terminalDeclarations = [];
 			terminalDeclarations.push(terminal);
 			Vector<IRNode> registrations = [];
-			self.managedLifetime.protectTemporary(terminal, self.managedValues.runtimeType(concreteMessage), "__btrc_terminal_operand_cleanup", terminalDeclarations, registrations, true);
+			self.managedLifetime.declareSlot(terminal, self.managedValues.runtimeType(concreteMessage), "");
 			for declaration in terminalDeclarations { out.push(declaration); }
 			for registration in registrations { out.push(IRNode.expressionStatement(registration)); }
 			e = IRNode.variable(terminalName);
 		}
-		if (self.managedLifetime.errorReturn) {
-			self.raiseError(e, out);
-			return;
-		}
-		Vector<IRNode> targs = [];
-		targs.push(e);
-		IRNode throwCall = IRNode.call("__btrc_throw", targs);
-		((IRCallPayload)throwCall.payload).neverReturns = true;
-		out.push(IRNode.expressionStatement(throwCall));
+		self.raiseError(e, out);
+		return;
 	}
 
-	/* When a `return` is lexically inside one or more open try blocks, emit the
-     * try-level cleanup DISCARD + try-stack pop that the try's normal-exit tail
-     * would otherwise run — but which a `return` jumps over, leaving them as dead
-     * code after the `return`. Without this, the returned object's cleanup entry
-     * stays registered (pointing at memory the caller will later own/free) and the
-     * try level stays on the stack; a subsequent __btrc_throw then runs that stale
-     * cleanup -> use-after-free. We DISCARD (not release) the cleanups: the
-     * returned object escapes and must stay alive, and the non-returned managed
-     * locals were already released by emitReturnRelease just before this.
-     *
-     * The function's open try levels occupy [base+1 .. __btrc_tls.try_top] where
-     * base = __btrc_tls.try_top - inTryDepth; so discard every cleanup at
-     * try_level >= base+1 (= __btrc_tls.try_top - (inTryDepth - 1)) and pop inTryDepth
-     * levels. Mirrors arc._emit_return_try_pop. */
-	public void emitReturnTryPop(Vector<IRNode> out) { self.emitTryPopDepth(self.context.tryDepth, out); }
-
-	public void emitTryPopDepth(int depth, Vector<IRNode> out) {
-		/* Under error returns a try statement has no frame and no registrations. */
-		if (depth <= 0 || self.managedLifetime.errorReturn) { return; }
-		/* Only discard cleanups if any were registered (mirrors the gate the
-         * try's normal-exit tail uses); a try with no managed locals registers
-         * none. */
-		if (self.context.referencesHelper("__btrc_register_cleanup") || self.context.referencesHelper("__btrc_register_direct_cleanup")) {
-			self.context.referenceHelper("__btrc_discard_cleanups");
-			IRNode level = IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false);
-			if (depth != 1) {
-				level = IRNode.binary(level, "-", IRNode.literal(Strings.fromInt(depth - 1)));
-			}
-			Vector<IRNode> dargs = [];
-			dargs.push(level);
-			out.push(IRNode.expressionStatement(IRNode.call("__btrc_discard_cleanups", dargs)));
-		}
-		/* Pop this function's open try levels off the try stack. */
-		if (depth == 1) {
-			out.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
-		} else {
-			out.push(IRNode.expressionStatement(IRNode.binary(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), "-=", IRNode.literal(Strings.fromInt(depth)))));
-		}
-	}
-
-	/* Launder a class-pointer return value through __btrc_launder when the
-     * `return` is lowered inside a try/catch construct. gcc -O2 (notably nix's
-     * fortify hardening, which forces -O2) miscompiles the setjmp(...)==0 vs catch
-     * branches of a try/catch: for a freshly-built object that doesn't otherwise
-     * escape, its points-to / store-merging folds the two branches' field inits
-     * together and drops the catch object's initialization, so the returned
-     * object reads back the wrong field values. Routing the returned pointer
-     * through a volatile slot makes it escape, defeating that fold. Identity at
-     * runtime; only applied to managed class-pointer returns inside a try/catch.
-     * Mirrors arc._maybe_launder_return. */
-	public IRNode maybeLaunderReturn(IRNode value) {
-		/* Under error returns there is no setjmp to fold across. */
-		if (self.context.tryCatchDepth <= 0 || self.managedLifetime.errorReturn) { return value; }
-		if (self.context.currentReturnType == null) { return value; }
-		if (!self.managedValues.isManaged(self.cTypes.resolveBodyType(self.context.currentReturnType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
-			return value;
-		}
-		self.context.referenceHelper("__btrc_launder");
-		Vector<IRNode> largs = [];
-		largs.push(value);
-		return IRNode.cast(self.context.currentReturnCType, IRNode.call("__btrc_launder", largs));
-	}
-
+	/* Whether a `return` statement is lexically reachable inside `node`; a try
+	 * statement then routes its returns through the finally dispatch. Mirrors
+	 * ExceptionLowerer._escapes_return. */
 	private bool escapesReturn(Node? node) {
 		if (node == null) { return false; }
 		int kind = node.kind;
@@ -1664,27 +1585,15 @@ class ExceptionLowerer {
 		return false;
 	}
 
-	/* Lower try/catch to setjmp/longjmp boilerplate (mirrors
-     * control_flow._lower_try_catch, common catch-present subset). */
+	/* Lower protected bodies and their outward transfers to lexical handlers. */
 	public void lowerTryCatch(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow, ITryBodyLowering statements) {
-		/* Mark that everything lowered for this construct (try body, catch,
-         * finally) lives inside a try/catch, so class-pointer returns get
-         * laundered against the gcc -O2 setjmp cross-branch miscompile (see
-         * maybeLaunderReturn). Mirrors control_flow._lower_try_catch's
-         * in_trycatch_depth bracket. */
+		/* Source gotos may not cross the lexical exception boundary. */
 		self.context.tryCatchDepth = self.context.tryCatchDepth + 1;
 		self.lowerTryCatchInner(node, varTypes, out, callableFlow, statements);
 		self.context.tryCatchDepth = self.context.tryCatchDepth - 1;
 	}
 
 	private void lowerTryCatchInner(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow, ITryBodyLowering statements) {
-		bool errorReturn = self.managedLifetime.errorReturn;
-		if (!errorReturn) {
-			self.context.referenceHelper("__btrc_trycatch_globals");
-			self.context.referenceHelper("__btrc_push_try");
-			self.context.referenceHelper("__btrc_throw");
-			/* Its setjmp call makes helper materialization include <setjmp.h>. */
-		}
 
 		bool finallyOnly = node.catchBlock == null && node.finallyBlock != null;
 		bool tryTerminates = finallyOnly && ControlFlowValidator.blockTerminates(node.tryBlock, self.controlFlow.targetedNames());
@@ -1693,9 +1602,7 @@ class ExceptionLowerer {
 		if (finallyOnly) {
 			/* Under error returns the rethrow after a finally always reads the
 			 * pending flag, the shape Stage 5 recognizes (section 4.5). */
-			if (errorReturn || !tryTerminates) {
-				pendingName = self.context.freshTemporary("__btrc_finally_pending");
-			}
+			pendingName = self.context.freshTemporary("__btrc_finally_pending");
 			errorName = self.context.freshTemporary("__btrc_finally_error");
 		}
 		bool rawReturn = self.escapesReturn(node.tryBlock) || self.escapesReturn(node.catchBlock);
@@ -1746,15 +1653,15 @@ class ExceptionLowerer {
 				self.context.recordLocal(decl);
 				txStmts.push(decl);
 				returnDecl = decl;
-				if (errorReturn && returnSlotManaged && resolvedBodyReturn != null) {
+				if (returnSlotManaged && resolvedBodyReturn != null) {
 					/* D13: the return slot holds its own reference, as a slot of
 					 * the scope that holds the try statement (section 2.7). */
-					self.managedLifetime.cleanupSlotExpressions(decl, self.managedValues.runtimeType(resolvedBodyReturn));
-				} else if (errorReturn && returnSlotIsThread) {
+					self.managedLifetime.declareSlot(decl, self.managedValues.runtimeType(resolvedBodyReturn), "");
+				} else if (returnSlotIsThread) {
 					self.managedLifetime.declareDirectSlot(decl, "__btrc_thread_free");
 				}
 			}
-			jumpFrame = TryJumpFrame(interceptReturn, interceptBreak, interceptContinue, hasReturnSlot, actionName, returnName, returnDecl, tryExitLabel, catchExitLabel, self.managedLifetime.managedScopeDepth(), self.managedLifetime.cleanupDepth(), self.managedLifetime.controlDepth(), callableFlow.scopeDepth());
+			jumpFrame = TryJumpFrame(interceptReturn, interceptBreak, interceptContinue, hasReturnSlot, actionName, returnName, returnDecl, tryExitLabel, catchExitLabel, self.managedLifetime.managedScopeDepth(), self.managedLifetime.controlDepth(), callableFlow.scopeDepth());
 		}
 
 		CallableFlowSnapshot incoming = callableFlow.snapshot();
@@ -1763,13 +1670,8 @@ class ExceptionLowerer {
 		 * it (section 2.7). */
 		string handlerLabel = "";
 		string resumeLabel = "";
-		if (errorReturn) {
-			handlerLabel = self.context.freshTemporary(finallyOnly ? "__btrc_finally_entry" : "__btrc_catch");
-			resumeLabel = self.context.freshTemporary(finallyOnly ? "__btrc_finally_body" : "__btrc_try_end");
-		} else {
-			Vector<IRNode> pushTryArgs = [];
-			txStmts.push(IRNode.expressionStatement(IRNode.call("__btrc_push_try", pushTryArgs)));
-		}
+		handlerLabel = self.context.freshTemporary(finallyOnly ? "__btrc_finally_entry" : "__btrc_catch");
+		resumeLabel = self.context.freshTemporary(finallyOnly ? "__btrc_finally_body" : "__btrc_try_end");
 
 		/* try block. Under error returns its outermost scope continues at the
 		 * statement's handler. */
@@ -1781,10 +1683,10 @@ class ExceptionLowerer {
 			self.tryJumpStack.push(active);
 		}
 		CallableExceptionalCapture exceptionalCapture = callableFlow.beginExceptionalCapture(varTypes, self.analyzed.typedefTable);
-		if (errorReturn) { self.managedLifetime.pushHandler(); }
+		self.managedLifetime.pushHandler();
 		IRNode tryBody = statements.lowerBlock(node.tryBlock, varTypes, callableFlow);
 		Vector<IRNode> handlerJumps = [];
-		if (errorReturn) { handlerJumps = self.managedLifetime.popHandler(); }
+		handlerJumps = self.managedLifetime.popHandler();
 		CallableFlowSnapshot tryFlow = callableFlow.snapshot();
 		bool tryContinues = IRStatementSequence(tryBody.stmts()).mayFallThrough();
 		callableFlow.finishExceptionalCapture(exceptionalCapture);
@@ -1794,13 +1696,6 @@ class ExceptionLowerer {
 		self.context.tryDepth = self.context.tryDepth - 1;
 
 		Vector<IRNode> tryTail = [];
-		if (!errorReturn && (self.context.referencesHelper("__btrc_register_cleanup") || self.context.referencesHelper("__btrc_register_direct_cleanup"))) {
-			self.context.referenceHelper("__btrc_discard_cleanups");
-			Vector<IRNode> dargs = [];
-			dargs.push(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
-			tryTail.push(IRNode.expressionStatement(IRNode.call("__btrc_discard_cleanups", dargs)));
-		}
-		if (!errorReturn) { tryTail.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))); }
 		if (jumpFrame != null && jumpFrame.tryExitUsed) {
 			TryJumpFrame active = jumpFrame;
 			Vector<IRNode> wrappedTry = [tryBody, IRNode.labelStatement(active.tryExitLabel)];
@@ -1823,7 +1718,7 @@ class ExceptionLowerer {
 		/* Pending-exception flag + message buffer, declared before the if.
 		 * Under error returns a finally-only statement's error entry exists
 		 * only when an error reaches it. */
-		bool parked = finallyOnly && (!errorReturn || handlerJumps.length > 0);
+		bool parked = finallyOnly && (handlerJumps.length > 0);
 		if (parked) {
 			if (pendingName != "") {
 				txStmts.push(IRNode.variableDeclaration("bool", pendingName, IRNode.literal("false")));
@@ -1847,7 +1742,7 @@ class ExceptionLowerer {
 				copyArgs.push(IRNode.sizeofExpression(IRNode.variable(errorName)));
 				copyArgs.push(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false));
 				cstmts.push(IRNode.expressionStatement(IRNode.call("__btrc_copy_error_message", copyArgs)));
-				if (errorReturn) { cstmts.push(self.caught()); }
+				cstmts.push(self.caught());
 			}
 			catchBody = IRNode.block(cstmts);
 		} else if (node.catchBlock != null) {
@@ -1883,7 +1778,7 @@ class ExceptionLowerer {
 			/* Under error returns the catch body enters the handler after its
 			 * binding copied the message. */
 			Vector<IRNode>? catchPrologue = null;
-			if (errorReturn) { catchPrologue = [self.caught()]; }
+			catchPrologue = [self.caught()];
 			catchBody = statements.lowerBlockWithBindings(node.catchBlock, catchVarTypes, catchBindings, catchSourceNames, catchTypes, catchOwned, callableFlow, null, catchPrologue);
 			catchFlow = callableFlow.snapshot();
 			if (jumpFrame != null) { self.tryJumpStack.pop(); }
@@ -1897,15 +1792,7 @@ class ExceptionLowerer {
 			self.context.restoreSourceBindings(catchSourceBindings);
 		}
 
-		if (errorReturn) {
-			ExceptionLowerer.handledLayout(tryBody, catchBody, finallyOnly, handlerJumps, handlerLabel, resumeLabel, txStmts);
-		} else {
-			IRNode frame = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_stack", false), IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
-			Vector<IRNode> setjmpArgs = [];
-			setjmpArgs.push(IRNode.fieldAccess(frame, "env", true));
-			IRNode tcIf = self.controlFlow.materializeConditional(ConditionalPlan(IRNode.binary(IRNode.call("setjmp", setjmpArgs), "==", IRNode.literal("0")), tryBody, catchBody));
-			txStmts.push(tcIf);
-		}
+		ExceptionLowerer.handledLayout(tryBody, catchBody, finallyOnly, handlerJumps, handlerLabel, resumeLabel, txStmts);
 
 		Vector<CallableFlowSnapshot> continuationFlows = [];
 		if (tryContinues) { continuationFlows.push(tryFlow); }
@@ -1935,39 +1822,22 @@ class ExceptionLowerer {
 		CallableFlowSnapshot? finallyExit = null;
 		Vector<string> mutatedBindings = [];
 		IRNode? finBody = null;
-		Vector<IRNode> returnCleanupExit = [];
 		if (node.finallyBlock != null) {
 			bool guardReturn = jumpFrame != null && jumpFrame.hasReturnSlot && (returnSlotManaged || returnSlotIsThread);
-			string retCleanupMarker = "";
-			Vector<IRNode> regStmts = [];
 			if (guardReturn && jumpFrame != null) {
 				TryJumpFrame active = jumpFrame;
 				/* Under error returns the slot is already a slot of the scope
 				 * holding the try statement (D13); here it is only an owner a
 				 * return, break or continue in the finally body releases. */
-				if (!errorReturn) { retCleanupMarker = self.managedLifetime.pushCleanupScope(); }
 				self.managedLifetime.pushManagedScope();
 				if (returnSlotManaged && self.context.currentReturnType != null) {
 					Node? resolvedRet = self.cTypes.resolveBodyType(self.context.currentReturnType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
 					if (resolvedRet != null) {
 						string runtimeType = self.managedValues.runtimeType(resolvedRet);
 						self.managedLifetime.registerManaged(active.returnName, active.returnName, runtimeType, resolvedRet, self.context.currentReturnCType);
-						if (!errorReturn && self.context.exceptionsAreEnabled() && active.returnDecl != null) {
-							Vector<IRNode> scratch = [active.returnDecl];
-							self.managedLifetime.maybeRegisterCleanup(active.returnName, runtimeType, scratch);
-							int ri = 1;
-							while (ri < scratch.length) { regStmts.push(scratch.get(ri)); ri++; }
-						}
 					}
 				} else {
 					self.managedLifetime.registerThread(active.returnName, active.returnName);
-					if (!errorReturn && self.context.exceptionsAreEnabled() && active.returnDecl != null) {
-						self.context.referenceHelper("__btrc_thread_free");
-						Vector<IRNode> scratch = [active.returnDecl];
-						self.managedLifetime.maybeRegisterDirectCleanup(active.returnName, "__btrc_thread_free", scratch);
-						int ri = 1;
-						while (ri < scratch.length) { regStmts.push(scratch.get(ri)); ri++; }
-					}
 				}
 			}
 			CallableMutationCapture finallyMutations = callableFlow.beginMutationCapture(varTypes, self.analyzed.typedefTable);
@@ -1976,22 +1846,8 @@ class ExceptionLowerer {
 			mutatedBindings = callableFlow.finishMutationCapture(finallyMutations);
 			finBody = fin;
 			finallyFallsThrough = IRStatementSequence(fin.stmts()).mayFallThrough();
-			if (guardReturn && errorReturn) {
+			if (guardReturn) {
 				self.managedLifetime.popManagedScope();
-			} else if (guardReturn) {
-				self.managedLifetime.popManagedScope();
-				bool markerActive = self.managedLifetime.cleanupScopeIsActive(retCleanupMarker);
-				bool markerReferenced = finallyFallsThrough || IRStatementSequence(fin.stmts()).referencesVariable(retCleanupMarker);
-				if (markerActive && markerReferenced) {
-					self.context.referenceHelper("__btrc_cleanup_mark");
-					Vector<IRNode> markArgs = [];
-					txStmts.push(IRNode.variableDeclaration("int", retCleanupMarker, IRNode.call("__btrc_cleanup_mark", markArgs)));
-				}
-				for rs in regStmts { txStmts.push(rs); }
-				if (finallyFallsThrough && markerActive) {
-					statements.emitCleanupScopeExit(retCleanupMarker, returnCleanupExit);
-				}
-				self.managedLifetime.popCleanupScope();
 			}
 		}
 
@@ -2034,79 +1890,9 @@ class ExceptionLowerer {
 		}
 
 		bool anyEscape = jumpFrame != null && (jumpFrame.returnFlows.length > 0 || jumpFrame.breakFlows.length > 0 || jumpFrame.continueFlows.length > 0);
-		if (errorReturn) {
-			self.materializeHandled(node, jumpFrame, finBody, finallyFallsThrough, anyEscape, returnSlotManaged || returnSlotIsThread, finallyOnly && handlerJumps.length > 0, pendingName, errorName, dispatchStmts, continuationFlows, finallyExit, mutatedBindings, incoming, txStmts, callableFlow);
-			for ts in txStmts { out.push(ts); }
-			return;
-		}
-		if (node.finallyBlock != null && finBody != null) {
-			if (jumpFrame != null && (!finallyFallsThrough || !anyEscape)) {
-				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.actionName))));
-				if (jumpFrame.hasReturnSlot && !(returnSlotManaged || returnSlotIsThread)) {
-					txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.returnName))));
-				}
-			}
-			for fs in finBody.stmts() { txStmts.push(fs); }
-			for ce in returnCleanupExit { txStmts.push(ce); }
-			if (finallyFallsThrough) {
-				if (finallyOnly && tryTerminates) {
-					for ds in dispatchStmts { txStmts.push(ds); }
-					Vector<IRNode> targs = [IRNode.cast("const char*", IRNode.variable(errorName))];
-					IRNode rethrowCall = IRNode.call("__btrc_throw", targs);
-					((IRCallPayload)rethrowCall.payload).neverReturns = true;
-					txStmts.push(IRNode.expressionStatement(rethrowCall));
-				} else {
-					if (finallyOnly) {
-						Vector<IRNode> targs = [IRNode.cast("const char*", IRNode.variable(errorName))];
-						IRNode rethrowCall = IRNode.call("__btrc_throw", targs);
-						((IRCallPayload)rethrowCall.payload).neverReturns = true;
-						IRNode rethrow = IRNode.expressionStatement(rethrowCall);
-						if (pendingName == "") {
-							txStmts.push(rethrow);
-						} else {
-							Vector<IRNode> rethrowBody = [rethrow];
-							txStmts.push(self.controlFlow.materializeConditional(ConditionalPlan(IRNode.variable(pendingName), IRNode.block(rethrowBody), null)));
-						}
-					}
-					for ds in dispatchStmts { txStmts.push(ds); }
-					if (continuationFlows.length == 0) {
-						Vector<IRNode> abortArgs = [];
-						IRNode abortCall = IRNode.call("abort", abortArgs);
-						((IRCallPayload)abortCall.payload).neverReturns = true;
-						txStmts.push(IRNode.expressionStatement(abortCall));
-					}
-				}
-			} else if (finallyOnly && pendingName != "") {
-				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(pendingName))));
-			}
-			if (continuationFlows.length > 0 && IRStatementSequence(txStmts).mayFallThrough() && finallyExit != null) {
-				CallableFlowSnapshot continuationEntry = callableFlow.merged(continuationFlows);
-				CallableFlowSnapshot projected = callableFlow.projectMutations(finallyExit, continuationEntry, mutatedBindings);
-				callableFlow.restore(projected);
-			} else {
-				callableFlow.restore(incoming);
-			}
-			for ts in txStmts { out.push(ts); }
-			return;
-		}
-
-		if (jumpFrame != null) {
-			if (!anyEscape) {
-				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.actionName))));
-				if (jumpFrame.hasReturnSlot && !(returnSlotManaged || returnSlotIsThread)) {
-					txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.returnName))));
-				}
-			} else {
-				for ds in dispatchStmts { txStmts.push(ds); }
-			}
-		}
-		if (continuationFlows.length == 0) {
-			Vector<IRNode> abortArgs = [];
-			IRNode abortCall = IRNode.call("abort", abortArgs);
-			((IRCallPayload)abortCall.payload).neverReturns = true;
-			txStmts.push(IRNode.expressionStatement(abortCall));
-		}
+		self.materializeHandled(node, jumpFrame, finBody, finallyFallsThrough, anyEscape, returnSlotManaged || returnSlotIsThread, finallyOnly && handlerJumps.length > 0, pendingName, errorName, dispatchStmts, continuationFlows, finallyExit, mutatedBindings, incoming, txStmts, callableFlow);
 		for ts in txStmts { out.push(ts); }
+		return;
 	}
 
 	/* __btrc_error_caught(): a handler's entry, after it copied the message

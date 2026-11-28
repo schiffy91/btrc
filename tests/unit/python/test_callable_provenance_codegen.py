@@ -18,11 +18,11 @@ from src.compiler.python.ir.lowering.calls import (
 )
 from src.compiler.python.ir.lowering.ownership import (
     CleanupScopeState,
-    CleanupSlotRegistry,
     CycleMetadata,
     ManagedLifetimeLowerer,
     ManagedValueSemantics,
     OwnershipLowerer,
+    TypedSlotAdapters,
 )
 from src.compiler.python.ir.lowering.session import LoweringSession
 from src.compiler.python.ir.lowering.types import CodegenError, CTypeLowerer
@@ -876,14 +876,14 @@ def test_typedef_receiver_property_is_observable_for_sequencing():
     types = CTypeLowerer(session, analyzed, identity)
     values = ManagedValueSemantics(analyzed, identity, types)
     cycles = CycleMetadata(analyzed, values, identity)
-    cleanup_slots = CleanupSlotRegistry(session)
-    cleanup_scope = CleanupScopeState(session, cross_function_enabled=False)
+    slot_adapters = TypedSlotAdapters(session)
+    cleanup_scope = CleanupScopeState(session)
     lifetime = ManagedLifetimeLowerer(
         context=session,
         analyzed=analyzed,
         values=values,
         cycles=cycles,
-        cleanup_slots=cleanup_slots,
+        slot_adapters=slot_adapters,
         cleanup_scope=cleanup_scope,
         types=types,
     )
@@ -896,7 +896,6 @@ def test_typedef_receiver_property_is_observable_for_sequencing():
         cycles,
         lifetime,
         cleanup_scope,
-        program_has_exceptions=False,
     )
     expression = FieldAccessExpr(obj=receiver, field="next")
 

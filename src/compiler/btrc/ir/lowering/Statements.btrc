@@ -123,7 +123,7 @@ class StatementLowerer implements ITryBodyLowering {
 	}
 
 	/* Lower a lexical block with synthetic for-in bindings declared after the
-     * cleanup marker and managed-scope entry. Managed iterGet results are local
+     * managed-scope entry. Managed iterGet results are local
      * +1 owners for one iteration, so ordinary scope/control/return/throw paths
      * must see them before the source body is lowered. */
 	public IRNode lowerBlockWithBindings(Node block, Map<string, Node> varTypes, Vector<IRNode> declarations, Vector<string> sourceNames, Vector<Node> types, Vector<bool> owned, CallableFlowState callableFlow, Vector<bool>? retainOnBind = null, Vector<IRNode>? bodyPrologue = null) {
@@ -140,7 +140,7 @@ class StatementLowerer implements ITryBodyLowering {
 		Vector<string> borrowedBindings = self.context.snapshotBorrowedBindings();
 		Vector<string> sourceBindings = self.context.snapshotSourceBindings();
 		Vector<IRNode> stmts = [];
-		string cleanupMarker = self.managedLifetime.pushCleanupScope();
+		self.managedLifetime.pushCleanupScope();
 		self.managedLifetime.pushManagedScope();
 		if (declarations.length != sourceNames.length || declarations.length != types.length || declarations.length != owned.length) {
 			print("internal compiler error: incomplete synthetic binding metadata");
@@ -169,7 +169,7 @@ class StatementLowerer implements ITryBodyLowering {
 					self.context.borrowedLocalBindings.remove(sourceName);
 					string runtimeType = self.managedValues.runtimeType(resolvedBindingType);
 					self.managedLifetime.registerManaged(sourceName, self.context.sourceCName(sourceName), runtimeType, bindingType, ((IRDeclarationPayload)declaration.payload).cType);
-					self.managedLifetime.maybeRegisterCleanup(declaration.name, runtimeType, stmts);
+					self.managedLifetime.declareNamedSlot(declaration.name, runtimeType, stmts);
 				} else if (self.managedValues.isManaged(resolvedBindingType)) {
 					self.context.borrowedLocalBindings.put(sourceName, true);
 				}
@@ -188,7 +188,7 @@ class StatementLowerer implements ITryBodyLowering {
 		int arrays = self.openArrayScopes(stmts, 0);
 		if (block != null) {
 			bool jumpRoot = self.analyzed.jumpBodyKeys.length > 0 && self.analyzed.jumpBodyKeys.has(AstIdentity.key(block));
-			JumpLoweringFrame? frame = self.controlFlow.beginJumpFrame(block, jumpRoot, stmts, cleanupMarker, self.context.tryCatchDepth, self.managedLifetime, callableFlow);
+			JumpLoweringFrame? frame = self.controlFlow.beginJumpFrame(block, jumpRoot, stmts, self.context.tryCatchDepth, self.managedLifetime, callableFlow);
 			int i = 0;
 			while (i < block.statements().length) {
 				Node s = block.statements().get(i);
@@ -208,20 +208,13 @@ class StatementLowerer implements ITryBodyLowering {
 		IRStatementSequence sequence = IRStatementSequence(stmts);
 		bool fallsThrough = sequence.mayFallThrough();
 		Vector<Managed> managed = self.managedLifetime.popManagedScope();
-		bool markerReferenced = fallsThrough || sequence.referencesVariable(cleanupMarker);
-		if (self.managedLifetime.cleanupScopeIsActive(cleanupMarker) && markerReferenced) {
-			self.context.referenceHelper("__btrc_cleanup_mark");
-			Vector<IRNode> markArgs = [];
-			stmts.insert(0, IRNode.variableDeclaration("int", cleanupMarker, IRNode.call("__btrc_cleanup_mark", markArgs)));
-		}
 		if (fallsThrough) {
 			int released = stmts.length;
 			self.emitScopeRelease(managed, stmts);
 			self.exceptions.place(stmts, released, -1);
-			self.emitCleanupScopeExit(cleanupMarker, stmts);
 		}
 		Vector<Vector<IRNode>> arrayPads = [];
-		if (self.managedLifetime.errorReturn) { arrayPads = self.closeArrayScopes(stmts, fallsThrough, arrays); }
+		arrayPads = self.closeArrayScopes(stmts, fallsThrough, arrays);
 		self.managedLifetime.popCleanupScope();
 		callableFlow.finishScope(enclosingCallables);
 		self.context.restoreBorrowedBindings(borrowedBindings);
@@ -235,7 +228,6 @@ class StatementLowerer implements ITryBodyLowering {
 	 * declare: each nests the rest of its block in a C block of its own
 	 * (section 2.5). */
 	private int openArrayScopes(Vector<IRNode> statements, int start) {
-		if (!self.managedLifetime.errorReturn) { return 0; }
 		int arrays = 0;
 		int index = start;
 		while (index < statements.length) {
@@ -301,10 +293,6 @@ class StatementLowerer implements ITryBodyLowering {
 	 * returns its temporaries are slots, so the body is a scope of its own
 	 * with a pad, as a block body is. */
 	public void lowerExpressionBody(Node returnStatement, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow) {
-		if (!self.managedLifetime.errorReturn) {
-			self.lowerReturn(returnStatement, varTypes, out, callableFlow);
-			return;
-		}
 		self.managedLifetime.pushCleanupScope();
 		Vector<IRNode> statements = [];
 		self.lowerReturn(returnStatement, varTypes, statements, callableFlow);
@@ -316,7 +304,6 @@ class StatementLowerer implements ITryBodyLowering {
 
 	/* Guard a generated body's calls and close its scope's pad (section 2.5). */
 	public void closeGeneratedScope(Vector<IRNode> statements) {
-		if (!self.managedLifetime.errorReturn) { return; }
 		self.exceptions.place(statements, 0, 0);
 		self.unwindPad(IRStatementSequence(statements).mayFallThrough(), statements);
 	}
@@ -396,16 +383,6 @@ class StatementLowerer implements ITryBodyLowering {
 			out.push(IRNode.expressionStatement(IRNode.call(slot.releaseFunction, args)));
 		}
 	}
-
-	public void emitCleanupScopeExit(string marker, Vector<IRNode> out) {
-		if (!self.managedLifetime.cleanupScopeIsActive(marker)) { return; }
-		self.context.referenceHelper("__btrc_discard_cleanups_to");
-		Vector<IRNode> args = [];
-		args.push(IRNode.variable(marker));
-		out.push(IRNode.expressionStatement(IRNode.call("__btrc_discard_cleanups_to", args)));
-	}
-
-	public void emitControlCleanupExit(bool switchIsTarget, Vector<IRNode> out) { self.emitCleanupScopeExit(self.managedLifetime.controlCleanupMarker(switchIsTarget), out); }
 
 	/* Lower a loop body with a loop-scope marker so break/continue inside it
      * release exactly the vars declared in the body. Mirrors _lower_loop_body. */
@@ -582,8 +559,6 @@ class StatementLowerer implements ITryBodyLowering {
 		if (node.kind == NK_GOTO_STMT) {
 			LoweredJump jump = self.controlFlow.planGoto(node, self.lexicalBindingCName(node.name), self.context.tryCatchDepth, self.managedLifetime, callableFlow);
 			self.emitScopeRelease(jump.released, out);
-			self.emitCleanupScopeExit(jump.marker, out);
-			for registration in jump.registrations { self.managedLifetime.reissueCleanup(registration, out); }
 			out.push(jump.statement);
 			return;
 		}
@@ -723,7 +698,7 @@ class StatementLowerer implements ITryBodyLowering {
 					CallableLambdaPlan preparedLambda = self.callableLowering.prepareLambda(init0, varTypes, callableFlow.boundaryContext(varTypes, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
 					lambdaPlan = preparedLambda;
 					init = preparedLambda.value;
-					if (self.managedLifetime.errorReturn && !preparedLambda.hasEnvironment) { init = IRNode.functionReference(self.managedLifetime.foreignEntry(preparedLambda.functionName)); }
+					if (!preparedLambda.hasEnvironment) { init = IRNode.functionReference(self.managedLifetime.foreignEntry(preparedLambda.functionName)); }
 				} else if (node.type != null && node.type.isStatic) {
 					init = self.expressions.lowerStaticInitializer(node.initializer, declType, varTypes, callableFlow);
 					initializerEffectiveType = self.expressions.resolvedExpressionType(node.initializer, varTypes);
@@ -813,13 +788,13 @@ class StatementLowerer implements ITryBodyLowering {
 					out.push(IRNode.expressionStatement(self.managedLifetime.retainValue(IRNode.variable(bindingCName), managedSlotType)));
 				}
 				self.managedLifetime.registerManaged(node.name, bindingCName, runtimeType, managedSlotType, ((IRDeclarationPayload)vdecl.payload).cType);
-				self.managedLifetime.maybeRegisterCleanup(bindingCName, runtimeType, out);
+				self.managedLifetime.declareNamedSlot(bindingCName, runtimeType, out);
 			}
 			Node? resolvedDeclType = SemanticTypeSystem.resolveTypedefType(declType, self.analyzed.typedefTable);
 			if (resolvedDeclType != null && resolvedDeclType.base == "Thread" && node.initializer != null) {
 				self.managedLifetime.registerThread(node.name, self.context.sourceCName(node.name));
 				self.context.referenceHelper("__btrc_thread_free");
-				self.managedLifetime.maybeRegisterDirectCleanup(bindingCName, "__btrc_thread_free", out);
+				self.managedLifetime.declareNamedDirectSlot(bindingCName, "__btrc_thread_free", out);
 			}
 			return;
 		}
@@ -1014,8 +989,6 @@ class StatementLowerer implements ITryBodyLowering {
 		exit(1);
 	}
 
-	public void emitReturnCleanupExit(Vector<IRNode> out) { self.emitCleanupScopeExit(self.managedLifetime.returnCleanupMarker(), out); }
-
 	private TryJumpFrame? activeReturnFrame() {
 		if (self.exceptions.tryJumpStack.length == 0) { return null; }
 		TryJumpFrame frame = self.exceptions.tryJumpStack.get(self.exceptions.tryJumpStack.length - 1);
@@ -1054,15 +1027,12 @@ class StatementLowerer implements ITryBodyLowering {
 				active.catchExitUsed = true;
 			}
 			self.emitScopeRelease(self.managedLifetime.managedFromScope(active.managedDepth), out);
-			self.emitCleanupScopeExit(self.managedLifetime.cleanupMarkerFrom(active.cleanupDepth), out);
 			out.push(IRNode.assignment(IRNode.variable(active.actionName), IRNode.literal("2")));
 			out.push(IRNode.gotoStatement(label));
 			return;
 		}
 		callableFlow.recordControlExit(true, self.managedLifetime.controlKinds());
 		self.emitScopeRelease(self.managedLifetime.controlManaged(true), out);
-		self.emitControlCleanupExit(true, out);
-		self.exceptions.emitTryPopDepth(self.managedLifetime.exitedTryDepth(true), out);
 		out.push(IRNode.breakStatement());
 	}
 
@@ -1082,15 +1052,12 @@ class StatementLowerer implements ITryBodyLowering {
 				active.catchExitUsed = true;
 			}
 			self.emitScopeRelease(self.managedLifetime.managedFromScope(active.managedDepth), out);
-			self.emitCleanupScopeExit(self.managedLifetime.cleanupMarkerFrom(active.cleanupDepth), out);
 			out.push(IRNode.assignment(IRNode.variable(active.actionName), IRNode.literal("3")));
 			out.push(IRNode.gotoStatement(label));
 			return;
 		}
 		callableFlow.recordControlExit(false, self.managedLifetime.controlKinds());
 		self.emitScopeRelease(self.managedLifetime.controlManaged(false), out);
-		self.emitControlCleanupExit(false, out);
-		self.exceptions.emitTryPopDepth(self.managedLifetime.exitedTryDepth(false), out);
 		out.push(IRNode.continueStatement());
 	}
 
@@ -1116,8 +1083,6 @@ class StatementLowerer implements ITryBodyLowering {
 				return;
 			}
 			self.emitReturnRelease("", output);
-			self.exceptions.emitReturnTryPop(output);
-			self.emitReturnCleanupExit(output);
 			IRNode? value = null;
 			if (self.context.currentReturnCType == "int" && self.context.currentReturnType != null && self.context.currentReturnType.base == "void" && self.context.currentReturnType.pointerDepth == 0) {
 				value = IRNode.literal("0");
@@ -1170,9 +1135,9 @@ class StatementLowerer implements ITryBodyLowering {
 		bool promoteBorrowed = managedReturn && !ownedValue;
 		Vector<IRNode> releases = [];
 		self.emitReturnRelease(returnedLocal, releases);
-		bool needsTemporary = releases.length > 0 || (self.context.tryDepth > 0 && !self.managedLifetime.errorReturn) || self.managedLifetime.returnCleanupMarker() != "" || promoteBorrowed;
+		bool needsTemporary = releases.length > 0 || promoteBorrowed;
 		if (!needsTemporary) {
-			output.push(IRNode.returnStatement(self.exceptions.maybeLaunderReturn(value)));
+			output.push(IRNode.returnStatement(value));
 			return;
 		}
 
@@ -1184,21 +1149,12 @@ class StatementLowerer implements ITryBodyLowering {
 		if (promoteBorrowed) {
 			output.push(IRNode.expressionStatement(self.managedLifetime.retainValue(result, resolvedBodyReturn)));
 		}
-		/* The returned reference needs an unwind cleanup only while a local's
-		 * release, whose destructor may throw, runs before the return. */
-		if (managedReturn && returnedLocal == "" && releases.length > 0) {
-			string runtimeType = self.managedValues.runtimeType(resolvedBodyReturn);
-			IRNode? registration = self.managedLifetime.cleanupRegistration(declaration, runtimeType);
-			if (registration != null) { output.push(IRNode.expressionStatement(registration)); }
-		}
 		int releaseIndex = 0;
 		while (releaseIndex < releases.length) {
 			output.push(releases.get(releaseIndex));
 			releaseIndex = releaseIndex + 1;
 		}
-		self.exceptions.emitReturnTryPop(output);
-		self.emitReturnCleanupExit(output);
-		output.push(IRNode.returnStatement(self.exceptions.maybeLaunderReturn(result)));
+		output.push(IRNode.returnStatement(result));
 	}
 
 	private void lowerInterceptedReturn(TryJumpFrame frame, IRNode? value, Node? returnType, bool expressionOwned, bool converted, string returnedCName, Vector<IRNode> output) {
@@ -1210,10 +1166,8 @@ class StatementLowerer implements ITryBodyLowering {
 			frame.catchExitUsed = true;
 		}
 		Vector<Managed> branchManaged = self.managedLifetime.managedFromScope(frame.managedDepth);
-		string cleanupMarker = self.managedLifetime.cleanupMarkerFrom(frame.cleanupDepth);
 		if (value == null || !frame.hasReturnSlot) {
 			self.emitScopeRelease(branchManaged, output);
-			self.emitCleanupScopeExit(cleanupMarker, output);
 			output.push(IRNode.assignment(IRNode.variable(frame.actionName), IRNode.literal("1")));
 			output.push(IRNode.gotoStatement(label));
 			return;
@@ -1244,7 +1198,7 @@ class StatementLowerer implements ITryBodyLowering {
 		Vector<IRNode> releases = [];
 		self.emitScopeRelease(toRelease, releases);
 		output.push(IRNode.assignment(IRNode.variable(frame.returnName), value));
-		if (movedBranchCName != "" && self.managedLifetime.errorReturn) {
+		if (movedBranchCName != "") {
 			/* D13: the branch local moves into the return slot, which then
 			 * holds the only reference (section 2.7). */
 			output.push(IRNode.assignment(IRNode.variable(movedBranchCName), IRNode.literal("NULL")));
@@ -1255,28 +1209,7 @@ class StatementLowerer implements ITryBodyLowering {
 		if (promoteBorrowed && resolvedBodyReturn != null) {
 			output.push(IRNode.expressionStatement(self.managedLifetime.retainValue(IRNode.variable(frame.returnName), resolvedBodyReturn)));
 		}
-		IRNode? maybeRetDecl = frame.returnDecl;
-		if ((managedReturn || isThreadReturn) && movedBranchCName == "" && releases.length > 0 && maybeRetDecl != null && self.context.exceptionsAreEnabled()) {
-			IRNode retDecl = maybeRetDecl;
-			self.managedLifetime.markCleanupRegistration();
-			CleanupRegistration? recipe = null;
-			if (managedReturn && resolvedBodyReturn != null) {
-				string runtimeType = self.managedValues.runtimeType(resolvedBodyReturn);
-				string destroy = self.analyzed.isInterface(runtimeType) ? "" : self.managedLifetime.cleanupSymbol(runtimeType);
-				bool direct = runtimeType == self.managedValues.stringRuntimeType() || self.managedValues.isNativeName(runtimeType);
-				string visitor = (direct || self.analyzed.isInterface(runtimeType)) ? "" : self.cycles.visitorSymbol(runtimeType);
-				recipe = CleanupRegistration(retDecl, destroy, visitor, direct);
-			} else {
-				self.context.referenceHelper("__btrc_thread_free");
-				recipe = CleanupRegistration(retDecl, "__btrc_thread_free", "", true);
-			}
-			if (recipe != null) {
-				self.managedLifetime.reissueCleanup(recipe, output);
-			}
-			cleanupMarker = self.managedLifetime.cleanupMarkerFrom(frame.cleanupDepth);
-		}
 		for rel in releases { output.push(rel); }
-		self.emitCleanupScopeExit(cleanupMarker, output);
 		output.push(IRNode.assignment(IRNode.variable(frame.actionName), IRNode.literal("1")));
 		output.push(IRNode.gotoStatement(label));
 	}
@@ -1298,8 +1231,6 @@ class StatementLowerer implements ITryBodyLowering {
 		}
 		if (value == null) {
 			self.emitReturnRelease("", output);
-			self.exceptions.emitReturnTryPop(output);
-			self.emitReturnCleanupExit(output);
 			IRNode? voidRet = null;
 			if (self.context.currentReturnCType == "int" && self.context.currentReturnType != null && self.context.currentReturnType.base == "void" && self.context.currentReturnType.pointerDepth == 0) {
 				voidRet = IRNode.literal("0");
@@ -1311,9 +1242,9 @@ class StatementLowerer implements ITryBodyLowering {
 		bool managedReturn = self.managedValues.isManaged(resolvedBodyReturn) && self.context.currentReturnOwned;
 		Vector<IRNode> releases = [];
 		self.emitReturnRelease("", releases);
-		bool needsTemporary = releases.length > 0 || (self.context.tryDepth > 0 && !self.managedLifetime.errorReturn) || self.managedLifetime.returnCleanupMarker() != "";
+		bool needsTemporary = releases.length > 0;
 		if (!needsTemporary) {
-			output.push(IRNode.returnStatement(self.exceptions.maybeLaunderReturn(value)));
+			output.push(IRNode.returnStatement(value));
 			return;
 		}
 		string temporaryName = self.context.freshTemporary("__btrc_ret");
@@ -1321,15 +1252,8 @@ class StatementLowerer implements ITryBodyLowering {
 		self.context.recordLocal(declaration);
 		output.push(declaration);
 		IRNode result = IRNode.variable(temporaryName);
-		if (managedReturn && releases.length > 0 && resolvedBodyReturn != null) {
-			string runtimeType = self.managedValues.runtimeType(resolvedBodyReturn);
-			IRNode? registration = self.managedLifetime.cleanupRegistration(declaration, runtimeType);
-			if (registration != null) { output.push(IRNode.expressionStatement(registration)); }
-		}
 		for rel in releases { output.push(rel); }
-		self.exceptions.emitReturnTryPop(output);
-		self.emitReturnCleanupExit(output);
-		output.push(IRNode.returnStatement(self.exceptions.maybeLaunderReturn(result)));
+		output.push(IRNode.returnStatement(result));
 	}
 
 	/* Lower delete through the shared take-clear destruction boundary. */
@@ -1419,7 +1343,7 @@ class StatementLowerer implements ITryBodyLowering {
 			Map<string, Node> caseTypes = TypeValidator.cloneTypes(varTypes);
 			Vector<string> caseBorrowedBindings = self.context.snapshotBorrowedBindings();
 			Vector<string> caseSourceBindings = self.context.snapshotSourceBindings();
-			string cleanupMarker = self.managedLifetime.pushCleanupScope();
+			self.managedLifetime.pushCleanupScope();
 			IRNode? caseVal = null;
 			if (c.valueNode != null) {
 				caseVal = self.expressions.lowerExpr(c.valueNode, varTypes, callableFlow);
@@ -1428,7 +1352,7 @@ class StatementLowerer implements ITryBodyLowering {
 			}
 			Vector<IRNode> body = [];
 			self.managedLifetime.pushManagedScope();
-			JumpLoweringFrame? frame = self.controlFlow.beginJumpFrame(c, false, body, cleanupMarker, self.context.tryCatchDepth, self.managedLifetime, callableFlow);
+			JumpLoweringFrame? frame = self.controlFlow.beginJumpFrame(c, false, body, self.context.tryCatchDepth, self.managedLifetime, callableFlow);
 			int j = 0;
 			while (j < c.bodyNodeList().length) {
 				int first = body.length;
@@ -1441,19 +1365,12 @@ class StatementLowerer implements ITryBodyLowering {
 			IRStatementSequence sequence = IRStatementSequence(body);
 			bool fallsThrough = sequence.mayFallThrough();
 			Vector<Managed> managed = self.managedLifetime.popManagedScope();
-			bool markerReferenced = fallsThrough || sequence.referencesVariable(cleanupMarker);
-			if (self.managedLifetime.cleanupScopeIsActive(cleanupMarker) && markerReferenced) {
-				self.context.referenceHelper("__btrc_cleanup_mark");
-				Vector<IRNode> markArgs = [];
-				body.insert(0, IRNode.variableDeclaration("int", cleanupMarker, IRNode.call("__btrc_cleanup_mark", markArgs)));
-			}
 			if (fallsThrough) {
 				int released = body.length;
 				self.emitScopeRelease(managed, body);
 				self.exceptions.place(body, released, -1);
-				self.emitCleanupScopeExit(cleanupMarker, body);
 			}
-			if (self.managedLifetime.errorReturn) { self.unwindPad(fallsThrough, body); }
+			self.unwindPad(fallsThrough, body);
 			if (fallsThrough) { self.controlFlow.markTailLabels(body); }
 			self.managedLifetime.popCleanupScope();
 			self.context.restoreBorrowedBindings(caseBorrowedBindings);
@@ -1517,11 +1434,11 @@ class StatementLowerer implements ITryBodyLowering {
 		}
 		if (node.kind == NK_ELSE_IF) {
 			/* Keep the condition's temporaries and their unwind pad in the same C block. */
-			if (self.managedLifetime.errorReturn) { self.managedLifetime.pushCleanupScope(); }
+			self.managedLifetime.pushCleanupScope();
 			Vector<IRNode> stmts = [];
 			stmts.push(self.lowerIf(node.ifStmt, varTypes, callableFlow));
 			self.closeGeneratedScope(stmts);
-			if (self.managedLifetime.errorReturn) { self.managedLifetime.popCleanupScope(); }
+			self.managedLifetime.popCleanupScope();
 			return IRNode.block(stmts);
 		}
 		Vector<IRNode> empty = [];
@@ -1535,12 +1452,11 @@ class StatementLowerer implements ITryBodyLowering {
 		Map<string, Node> loopTypes = TypeValidator.cloneTypes(varTypes);
 		Vector<IRNode> prefix = [];
 		bool declarationScope = false;
-		string cleanupMarker = "";
 		IRNode? init = null;
 		if (node.init != null) {
 			if (node.init.kind == NK_FOR_INIT_VAR) {
 				declarationScope = true;
-				cleanupMarker = self.managedLifetime.pushCleanupScope();
+				self.managedLifetime.pushCleanupScope();
 				self.managedLifetime.pushManagedScope();
 				/* Retain/transfer, Thread registration, and exception cleanup
                  * are statement sequences, not valid C for-clause syntax.
@@ -1595,19 +1511,12 @@ class StatementLowerer implements ITryBodyLowering {
 			IRStatementSequence sequence = IRStatementSequence(scopedStatements);
 			bool fallsThrough = sequence.mayFallThrough();
 			Vector<Managed> managed = self.managedLifetime.popManagedScope();
-			bool markerReferenced = fallsThrough || sequence.referencesVariable(cleanupMarker);
-			if (self.managedLifetime.cleanupScopeIsActive(cleanupMarker) && markerReferenced) {
-				self.context.referenceHelper("__btrc_cleanup_mark");
-				Vector<IRNode> markArgs = [];
-				scopedStatements.insert(0, IRNode.variableDeclaration("int", cleanupMarker, IRNode.call("__btrc_cleanup_mark", markArgs)));
-			}
 			if (fallsThrough) {
 				int released = scopedStatements.length;
 				self.emitScopeRelease(managed, scopedStatements);
 				self.exceptions.place(scopedStatements, released, -1);
-				self.emitCleanupScopeExit(cleanupMarker, scopedStatements);
 			}
-			if (self.managedLifetime.errorReturn) { self.unwindPad(fallsThrough, scopedStatements); }
+			self.unwindPad(fallsThrough, scopedStatements);
 			self.managedLifetime.popCleanupScope();
 			lowered = IRNode.block(scopedStatements);
 		}
@@ -2083,89 +1992,5 @@ class StatementLowerer implements ITryBodyLowering {
 			self.expressions.endOwnedIteration(rootNames.get(cleanupIndex), runtimeTypes.get(cleanupIndex), output);
 			cleanupIndex = cleanupIndex - 1;
 		}
-	}
-
-	/* True if any declaration in the program uses try/catch or throw (mirrors
-     * feature_scan.program_uses_trycatch). */
-	public bool programUsesTrycatch(Node prog) {
-		int i = 0;
-		while (i < prog.declarations().length) {
-			if (self.nodeUsesTrycatch(prog.declarations().get(i))) {
-				return true;
-			}
-			i = i + 1;
-		}
-		return false;
-	}
-
-	private bool nodeVectorUsesTrycatch(Vector<Node> nodes) {
-		int i = 0;
-		while (i < nodes.length) {
-			if (self.nodeUsesTrycatch(nodes.get(i))) { return true; }
-			i = i + 1;
-		}
-		return false;
-	}
-
-	/* Recursively scan every AST-owned Node field for exception syntax. Lambda
-     * bodies are expression-owned: reaching body_node is insufficient unless the
-     * walk first reaches a VarDecl initializer, call argument, or other enclosing
-     * expression. The parser AST is an acyclic ownership tree. */
-	private bool nodeUsesTrycatch(Node? n) {
-		if (n == null) { return false; }
-		if (n.kind == NK_THROW_STMT || n.kind == NK_TRY_CATCH_STMT) { return true; }
-		if (n.declarationsStorage != null && self.nodeVectorUsesTrycatch(n.declarationsStorage)) { return true; }
-		if (n.membersStorage != null && self.nodeVectorUsesTrycatch(n.membersStorage)) { return true; }
-		if (n.methodsStorage != null && self.nodeVectorUsesTrycatch(n.methodsStorage)) { return true; }
-		if (n.fieldsStorage != null && self.nodeVectorUsesTrycatch(n.fieldsStorage)) { return true; }
-		if (n.valuesStorage != null && self.nodeVectorUsesTrycatch(n.valuesStorage)) { return true; }
-		if (n.variantsStorage != null && self.nodeVectorUsesTrycatch(n.variantsStorage)) { return true; }
-		if (n.genericArgsStorage != null && self.nodeVectorUsesTrycatch(n.genericArgsStorage)) { return true; }
-		if (n.paramsStorage != null && self.nodeVectorUsesTrycatch(n.paramsStorage)) { return true; }
-		if (n.statementsStorage != null && self.nodeVectorUsesTrycatch(n.statementsStorage)) { return true; }
-		if (n.casesStorage != null && self.nodeVectorUsesTrycatch(n.casesStorage)) { return true; }
-		if (n.bodyNodeListStorage != null && self.nodeVectorUsesTrycatch(n.bodyNodeListStorage)) { return true; }
-		if (n.argsStorage != null && self.nodeVectorUsesTrycatch(n.argsStorage)) { return true; }
-		if (n.elementsStorage != null && self.nodeVectorUsesTrycatch(n.elementsStorage)) { return true; }
-		if (n.entriesStorage != null && self.nodeVectorUsesTrycatch(n.entriesStorage)) { return true; }
-		if (n.partsStorage != null && self.nodeVectorUsesTrycatch(n.partsStorage)) { return true; }
-		if (n.capturesStorage != null && self.nodeVectorUsesTrycatch(n.capturesStorage)) { return true; }
-		if (n.spec != null && self.nodeUsesTrycatch(n.spec)) { return true; }
-		if (n.returnType != null && self.nodeUsesTrycatch(n.returnType)) { return true; }
-		if (n.bodyNode != null && self.nodeUsesTrycatch(n.bodyNode)) { return true; }
-		if (n.original != null && self.nodeUsesTrycatch(n.original)) { return true; }
-		if (n.arraySize != null && self.nodeUsesTrycatch(n.arraySize)) { return true; }
-		if (n.type != null && self.nodeUsesTrycatch(n.type)) { return true; }
-		if (n.default_ != null && self.nodeUsesTrycatch(n.default_)) { return true; }
-		if (n.initializer != null && self.nodeUsesTrycatch(n.initializer)) { return true; }
-		if (n.getterBody != null && self.nodeUsesTrycatch(n.getterBody)) { return true; }
-		if (n.setterBody != null && self.nodeUsesTrycatch(n.setterBody)) { return true; }
-		if (n.valueNode != null && self.nodeUsesTrycatch(n.valueNode)) { return true; }
-		if (n.condition != null && self.nodeUsesTrycatch(n.condition)) { return true; }
-		if (n.thenBlock != null && self.nodeUsesTrycatch(n.thenBlock)) { return true; }
-		if (n.elseBlock != null && self.nodeUsesTrycatch(n.elseBlock)) { return true; }
-		if (n.iterable != null && self.nodeUsesTrycatch(n.iterable)) { return true; }
-		if (n.init != null && self.nodeUsesTrycatch(n.init)) { return true; }
-		if (n.update != null && self.nodeUsesTrycatch(n.update)) { return true; }
-		if (n.expr != null && self.nodeUsesTrycatch(n.expr)) { return true; }
-		if (n.tryBlock != null && self.nodeUsesTrycatch(n.tryBlock)) { return true; }
-		if (n.catchType != null && self.nodeUsesTrycatch(n.catchType)) { return true; }
-		if (n.catchBlock != null && self.nodeUsesTrycatch(n.catchBlock)) { return true; }
-		if (n.finallyBlock != null && self.nodeUsesTrycatch(n.finallyBlock)) { return true; }
-		if (n.ifStmt != null && self.nodeUsesTrycatch(n.ifStmt)) { return true; }
-		if (n.expression != null && self.nodeUsesTrycatch(n.expression)) { return true; }
-		if (n.left != null && self.nodeUsesTrycatch(n.left)) { return true; }
-		if (n.right != null && self.nodeUsesTrycatch(n.right)) { return true; }
-		if (n.operand != null && self.nodeUsesTrycatch(n.operand)) { return true; }
-		if (n.callee != null && self.nodeUsesTrycatch(n.callee)) { return true; }
-		if (n.obj != null && self.nodeUsesTrycatch(n.obj)) { return true; }
-		if (n.index != null && self.nodeUsesTrycatch(n.index)) { return true; }
-		if (n.targetType != null && self.nodeUsesTrycatch(n.targetType)) { return true; }
-		if (n.trueExpr != null && self.nodeUsesTrycatch(n.trueExpr)) { return true; }
-		if (n.falseExpr != null && self.nodeUsesTrycatch(n.falseExpr)) { return true; }
-		if (n.target != null && self.nodeUsesTrycatch(n.target)) { return true; }
-		if (n.fn != null && self.nodeUsesTrycatch(n.fn)) { return true; }
-		if (n.key != null && self.nodeUsesTrycatch(n.key)) { return true; }
-		return false;
 	}
 }

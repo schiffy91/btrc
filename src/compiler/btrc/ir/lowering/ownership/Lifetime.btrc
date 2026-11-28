@@ -16,19 +16,6 @@ import ../Types.btrc;
  * exact retain/release/cleanup atoms.  It receives the shared data-only
  * LoweringContext, never the IR lowering composition root. */
 
-class CleanupRegistration {
-	public IRNode declaration;
-	public string destroy;
-	public string visitor;
-	public bool direct;
-
-	public CleanupRegistration(IRNode declaration, string destroy, string visitor, bool direct) {
-		self.declaration = declaration;
-		self.destroy = destroy;
-		self.visitor = visitor;
-		self.direct = direct;
-	}
-}
 
 class Managed {
 	public string name;
@@ -37,7 +24,6 @@ class Managed {
 	public Node? valueType;
 	public string storageCType;
 	public string cleanupKind;
-	public CleanupRegistration? cleanupRegistration = null;
 
 	public Managed(string name, string cName, string cls, Node? valueType, string storageCType) {
 		self.name = name;
@@ -88,9 +74,6 @@ class UnwindScope {
 
 /* The cleanup-scope state a hand-built function's lowering sets aside. */
 class UnwindIsolation {
-	public Vector<string> cleanupMarkers = [];
-	public Vector<string> activeCleanupMarkers = [];
-	public Vector<int> controlCleanupStarts = [];
 	public Vector<UnwindScope> unwindScopes = [];
 	public UnwindFrame frame = UnwindFrame();
 }
@@ -110,9 +93,6 @@ class ManagedLifetimeSnapshot {
 	public Vector<int> loopStarts;
 	public Vector<string> controls;
 	public Vector<int> controlManagedStarts;
-	public Vector<string> cleanupMarkers;
-	public Vector<string> activeCleanupMarkers;
-	public Vector<int> controlCleanupStarts;
 	public Vector<UnwindScope> unwindScopes = [];
 	public UnwindFrame frame = UnwindFrame();
 
@@ -122,36 +102,27 @@ class ManagedLifetimeSnapshot {
 		self.loopStarts = [];
 		self.controls = [];
 		self.controlManagedStarts = [];
-		self.cleanupMarkers = [];
-		self.activeCleanupMarkers = [];
-		self.controlCleanupStarts = [];
 	}
 }
 
 /* Per-run typed cleanup metadata and generated access adapters. */
-class CleanupSlotRegistry {
-	private Map<string, string> cleanupTakeAdapters;
+class TypedSlotAdapters {
 	private Map<string, string> arcSlotAdapters;
 	private Map<string, string> mutexValueAdapters;
 	private Vector<IRFunction> adapterDefinitions;
-	private int nextSite;
 	private bool finalized;
 
-	public CleanupSlotRegistry() {
-		self.cleanupTakeAdapters = {};
+	public TypedSlotAdapters() {
 		self.arcSlotAdapters = {};
 		self.mutexValueAdapters = {};
 		self.adapterDefinitions = [];
-		self.nextSite = 0;
 		self.finalized = false;
 	}
 
 	public void reset() {
-		self.cleanupTakeAdapters = {};
 		self.arcSlotAdapters = {};
 		self.mutexValueAdapters = {};
 		self.adapterDefinitions = [];
-		self.nextSite = 0;
 		self.finalized = false;
 	}
 
@@ -171,34 +142,6 @@ class CleanupSlotRegistry {
 		}
 		self.fail("cleanup registration has no preceding declaration: " + name);
 		return IRNode.variableDeclaration("void*", name, null);
-	}
-
-	private IRFunction takeAdapter(string name, string slotType) {
-		string pointerType = slotType + " volatile*";
-		IRFunction definition = IRFunction();
-		definition.name = name;
-		definition.returnType = "void*";
-		definition.isStatic = true;
-		definition.params.push(IRParam("void*", "raw_slot"));
-		Vector<IRNode> body = [];
-		body.push(IRNode.variableDeclaration(pointerType, "typed_slot", IRNode.cast(pointerType, IRNode.variable("raw_slot"))));
-		body.push(IRNode.variableDeclaration(slotType, "value", IRNode.dereference(IRNode.variable("typed_slot"))));
-		body.push(IRNode.assignment(IRNode.dereference(IRNode.variable("typed_slot")), IRNode.literal("NULL")));
-		body.push(IRNode.returnStatement(IRNode.cast("void*", IRNode.variable("value"))));
-		definition.body = IRNode.block(body);
-		return definition;
-	}
-
-	public string ensureTakeAdapter(string slotType) {
-		if (self.cleanupTakeAdapters.has(slotType)) {
-			return self.cleanupTakeAdapters.get(slotType);
-		}
-		/* Each adapter family numbers its own members, as Python's
-		 * CleanupSlotRegistry does. */
-		string name = "__btrc_cleanup_take_" + Strings.fromInt(self.cleanupTakeAdapters.length + 1);
-		self.cleanupTakeAdapters.put(slotType, name);
-		self.adapterDefinitions.push(self.takeAdapter(name, slotType));
-		return name;
 	}
 
 	private IRFunction arcSlotAccessAdapter(string name, string slotType) {
@@ -254,40 +197,6 @@ class CleanupSlotRegistry {
 		return name;
 	}
 
-	public IRNode registerSlot(LoweringContext context, IRNode declaration, IRNode cleanupFunction, IRNode? visitor, bool direct) {
-		if (declaration.kind != IRK_VAR_DECL || ((IRDeclarationPayload)declaration.payload).isStatic || ((IRDeclarationPayload)declaration.payload).isExtern || ((IRDeclarationPayload)declaration.payload).isArrayDecl) {
-			self.fail("cleanup registration requires an automatic pointer object");
-		}
-		string adapter = self.ensureTakeAdapter(((IRDeclarationPayload)declaration.payload).cType);
-		IRCleanupSlot metadata = ((IRDeclarationPayload)declaration.payload).cleanupSlot;
-		if (metadata == null) {
-			self.nextSite = self.nextSite + 1;
-			metadata = IRCleanupSlot(self.nextSite, declaration.name, ((IRDeclarationPayload)declaration.payload).cType, adapter);
-			((IRDeclarationPayload)declaration.payload).cleanupSlot = metadata;
-		} else if (metadata.name != declaration.name || metadata.cType != ((IRDeclarationPayload)declaration.payload).cType || metadata.takeFunction != adapter) {
-			self.fail("conflicting cleanup metadata for " + declaration.name);
-		}
-		((IRDeclarationPayload)declaration.payload).isVolatile = true;
-
-		string helper = "__btrc_register_cleanup";
-		if (direct) { helper = "__btrc_register_direct_cleanup"; }
-		context.referenceHelper(helper);
-		Vector<IRNode> arguments = [];
-		arguments.push(IRNode.cast("void*", IRNode.addressOf(IRNode.variable(declaration.name))));
-		arguments.push(IRNode.functionReference(adapter));
-		arguments.push(cleanupFunction);
-		if (!direct) {
-			if (visitor == null) {
-				self.fail("managed cleanup registration requires a visitor");
-			}
-			arguments.push(visitor);
-		}
-		IRNode call = IRNode.call(helper, arguments);
-		((IRCallPayload)call.payload).helperRef = helper;
-		((IRCallPayload)call.payload).cleanupSlot = metadata;
-		return call;
-	}
-
 	public void finalize(IRModule module) {
 		if (self.finalized) {
 			self.fail("cleanup adapters finalized more than once");
@@ -313,7 +222,7 @@ class ManagedLifetimeLowerer {
 	private Analyzed analyzed;
 	private ManagedValueSemantics managedValues;
 	private CycleSemantics cycles;
-	private CleanupSlotRegistry cleanupSlots;
+	private TypedSlotAdapters slotAdapters;
 	private LoweringContext context;
 	private CTypeLowerer cTypes;
 	private Vector<Managed> managedStack;
@@ -321,13 +230,9 @@ class ManagedLifetimeLowerer {
 	private Vector<int> loopStarts;
 	private Vector<string> controls;
 	private Vector<int> controlManagedStarts;
-	private Vector<string> cleanupMarkers;
-	private Map<string, bool> activeCleanupMarkers;
-	private Vector<int> controlCleanupStarts;
 	/* Under error returns each cleanup scope owns slots in place of a runtime
 	 * marker: a registration site declares a slot of the innermost scope,
 	 * and the scope's pad releases its slots when an error leaves it. */
-	public bool errorReturn = false;
 	private Vector<UnwindScope> unwindScopes = [];
 	private UnwindFrame frame = UnwindFrame();
 	/* Every frame that reached its exit or read the flag, in close order. */
@@ -359,11 +264,11 @@ class ManagedLifetimeLowerer {
 	/* How many isolated lowerings (a lifted body, a generated function) are open. */
 	private int isolationDepth = 0;
 
-	public ManagedLifetimeLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, CycleSemantics cycles, CleanupSlotRegistry cleanupSlots, LoweringContext context, CTypeLowerer cTypes) {
+	public ManagedLifetimeLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, CycleSemantics cycles, TypedSlotAdapters slotAdapters, LoweringContext context, CTypeLowerer cTypes) {
 		self.analyzed = analyzed;
 		self.managedValues = managedValues;
 		self.cycles = cycles;
-		self.cleanupSlots = cleanupSlots;
+		self.slotAdapters = slotAdapters;
 		self.context = context;
 		self.cTypes = cTypes;
 		self.managedStack = [];
@@ -371,19 +276,6 @@ class ManagedLifetimeLowerer {
 		self.loopStarts = [];
 		self.controls = [];
 		self.controlManagedStarts = [];
-		self.cleanupMarkers = [];
-		self.activeCleanupMarkers = {};
-		self.controlCleanupStarts = [];
-	}
-
-	public string cleanupSymbol(string runtimeType) {
-		if (runtimeType == self.managedValues.stringRuntimeType()) {
-			self.context.referenceHelper("__btrc_string_release_cleanup");
-		}
-		if (runtimeType == self.managedValues.mutexRuntimeType()) {
-			self.context.referenceHelper("__btrc_mutex_arc_type");
-		}
-		return self.managedValues.cleanupSymbol(runtimeType);
 	}
 
 	public IRNode noOp() { return IRNode.cast("void", IRNode.literal("0")); }
@@ -441,7 +333,7 @@ class ManagedLifetimeLowerer {
 	 * failure raises and is guarded; the plain form, fatal on a destroying
 	 * object, everywhere else. */
 	private string retainForm(string plain) {
-		if (self.errorReturn && self.destructorBody) { return plain.replace("__btrc_arc_", "__btrc_arc_try_"); }
+		if (self.destructorBody) { return plain.replace("__btrc_arc_", "__btrc_arc_try_"); }
 		return plain;
 	}
 
@@ -528,7 +420,7 @@ class ManagedLifetimeLowerer {
 			print("internal compiler error: transactional edge is not ARC-managed");
 			exit(1);
 		}
-		string access = self.cleanupSlots.ensureArcSlotAdapter(slotCType);
+		string access = self.slotAdapters.ensureArcSlotAdapter(slotCType);
 		/* Clearing the edge is a release, never a try retain (D10). */
 		bool releasing = replacement.kind == IRK_LITERAL && replacement.text == "NULL";
 		string helper = releasing ? "__btrc_arc_replace_edge" : self.retainForm("__btrc_arc_replace_edge");
@@ -551,7 +443,7 @@ class ManagedLifetimeLowerer {
 	public IRNode replaceTypedEdge(IRNode slot, IRNode replacement, Node resolvedType, string slotCType, IRNode owner, bool adopt) { return self.replaceEdgeWithSlotType(slot, replacement, resolvedType, slotCType, owner, adopt); }
 
 	public IRNode destroySlot(IRNode slot, Node resolvedType, IRNode owner, bool persistent) {
-		string access = self.cleanupSlots.ensureArcSlotAdapter(self.cTypes.lower(resolvedType));
+		string access = self.slotAdapters.ensureArcSlotAdapter(self.cTypes.lower(resolvedType));
 		string helper = persistent ? "__btrc_arc_destroy_edge" : "__btrc_arc_destroy_slot";
 		self.context.referenceHelper(helper);
 		Vector<IRNode> arguments = [];
@@ -604,113 +496,14 @@ class ManagedLifetimeLowerer {
 		return IRNode.statementExpression(declarations, IRNode.ternary(IRNode.binary(target, "!=", IRNode.literal("NULL")), IRNode.commaExpression(releaseBody), IRNode.cast("void", IRNode.literal("0"))));
 	}
 
-	public IRNode registerCleanupSlot(IRNode declaration, string runtimeType) {
-		self.markCleanupRegistration();
-		if (self.analyzed.isInterface(runtimeType)) { return self.cleanupSlots.registerSlot(self.context, declaration, IRNode.literal("NULL"), IRNode.literal("NULL"), false); }
-		string cleanup = self.cleanupSymbol(runtimeType);
-		if (runtimeType == self.managedValues.stringRuntimeType() || self.managedValues.isNativeName(runtimeType)) {
-			return self.cleanupSlots.registerSlot(self.context, declaration, IRNode.functionReference(cleanup), null, true);
-		}
-		/* Any type with a visitor passes it, as Python's visitor_for does. */
-		IRNode visitor = IRNode.literal("NULL");
-		string visitorSymbol = self.cycles.visitorSymbol(runtimeType);
-		if (visitorSymbol != "") {
-			visitor = IRNode.functionReference(visitorSymbol);
-		}
-		return self.cleanupSlots.registerSlot(self.context, declaration, IRNode.functionReference(cleanup), visitor, false);
+	public void declareNamedSlot(string variableName, string runtimeType, Vector<IRNode> statements) {
+		self.declareSlot(self.slotAdapters.requireDeclaration(statements, variableName), runtimeType, "");
+		return;
 	}
 
-	public IRNode? cleanupRegistration(IRNode declaration, string runtimeType) {
-		if (!self.context.exceptionsAreEnabled()) { return null; }
-		if (self.errorReturn) {
-			self.declareSlot(declaration, runtimeType, "");
-			return null;
-		}
-		return self.registerCleanupSlot(declaration, runtimeType);
-	}
-
-	/* Protect one initialized managed slot: its registration, or under error
-	 * returns nothing, the declaration being a slot of its scope. */
-	public Vector<IRNode> cleanupSlotExpressions(IRNode declaration, string runtimeType) {
-		Vector<IRNode> result = [];
-		if (self.errorReturn) {
-			self.declareSlot(declaration, runtimeType, "");
-			return result;
-		}
-		result.push(self.registerCleanupSlot(declaration, runtimeType));
-		return result;
-	}
-
-	/* Register one staged slot for exception cleanup at most once, behind a
-	 * local flag, as Python's OwnershipLowerer.protect_temporary does. Under
-	 * error returns the declaration becomes a slot instead. */
-	public void protectTemporary(IRNode declaration, string runtimeType, string flagPrefix, Vector<IRNode> declarations, Vector<IRNode> sequence, bool always = false) {
-		if (!always && !self.context.exceptionsAreEnabled()) { return; }
-		if (self.errorReturn) {
-			self.declareSlot(declaration, runtimeType, "");
-			return;
-		}
-		string flagName = self.context.freshTemporary(flagPrefix);
-		IRNode flagDeclaration = IRNode.variableDeclaration("bool", flagName, IRNode.literal("false"));
-		declarations.push(flagDeclaration);
-		self.context.recordLocal(flagDeclaration);
-		IRNode flag = IRNode.variable(flagName);
-		Vector<IRNode> registerOnce = [];
-		registerOnce.push(self.registerCleanupSlot(declaration, runtimeType));
-		registerOnce.push(IRNode.binary(flag, "=", IRNode.literal("true")));
-		registerOnce.push(IRNode.literal("0"));
-		sequence.push(IRNode.ternary(flag, IRNode.literal("0"), IRNode.commaExpression(registerOnce)));
-	}
-
-	public void maybeRegisterCleanup(string variableName, string runtimeType, Vector<IRNode> statements) {
-		if (!self.context.exceptionsAreEnabled()) { return; }
-		if (self.errorReturn) {
-			/* A slot needs no recipe: it is never registered again. */
-			self.declareSlot(self.cleanupSlots.requireDeclaration(statements, variableName), runtimeType, "");
-			return;
-		}
-		IRNode declaration = self.cleanupSlots.requireDeclaration(statements, variableName);
-		string destroy = self.analyzed.isInterface(runtimeType) ? "" : self.cleanupSymbol(runtimeType);
-		bool direct = runtimeType == self.managedValues.stringRuntimeType() || self.managedValues.isNativeName(runtimeType);
-		string visitor = direct || self.analyzed.isInterface(runtimeType) ? "" : self.cycles.visitorSymbol(runtimeType);
-		CleanupRegistration recipe = CleanupRegistration(declaration, destroy, visitor, direct);
-		self.attachCleanupRegistration(recipe);
-		self.markCleanupRegistration();
-		self.reissueCleanup(recipe, statements);
-	}
-
-	public void maybeRegisterDirectCleanup(string variableName, string cleanupFunction, Vector<IRNode> statements) {
-		if (!self.context.exceptionsAreEnabled()) { return; }
-		if (self.errorReturn) {
-			self.declareDirectSlot(self.cleanupSlots.requireDeclaration(statements, variableName), cleanupFunction);
-			return;
-		}
-		self.markCleanupRegistration();
-		IRNode declaration = self.cleanupSlots.requireDeclaration(statements, variableName);
-		self.context.referenceHelper(cleanupFunction);
-		CleanupRegistration recipe = CleanupRegistration(declaration, cleanupFunction, "", true);
-		self.attachCleanupRegistration(recipe);
-		self.reissueCleanup(recipe, statements);
-	}
-
-	private void attachCleanupRegistration(CleanupRegistration recipe) {
-		int start = self.scopeStarts.get(self.scopeStarts.length - 1);
-		int index = self.managedStack.length - 1;
-		while (index >= start) {
-			Managed owner = self.managedStack.get(index);
-			if (owner.cName == recipe.declaration.name) { owner.cleanupRegistration = recipe; return; }
-			index--;
-		}
-		print("internal compiler error: named cleanup registration has no local owner");
-		exit(1);
-	}
-
-	public void reissueCleanup(CleanupRegistration recipe, Vector<IRNode> statements) {
-		/* A slot is declared once and stays one: nothing to register again. */
-		if (self.errorReturn) { return; }
-		IRNode destroy = recipe.destroy == "" ? IRNode.literal("NULL") : IRNode.functionReference(recipe.destroy);
-		IRNode visitor = recipe.visitor == "" ? IRNode.literal("NULL") : IRNode.functionReference(recipe.visitor);
-		statements.push(IRNode.expressionStatement(self.cleanupSlots.registerSlot(self.context, recipe.declaration, destroy, visitor, recipe.direct)));
+	public void declareNamedDirectSlot(string variableName, string cleanupFunction, Vector<IRNode> statements) {
+		self.declareDirectSlot(self.slotAdapters.requireDeclaration(statements, variableName), cleanupFunction);
+		return;
 	}
 
 	public int managedCount() { return self.managedStack.length; }
@@ -727,21 +520,10 @@ class ManagedLifetimeLowerer {
 
 	public int managedScopeStart() { return self.scopeStarts.get(self.scopeStarts.length - 1); }
 
-	public int cleanupDepth() { return self.cleanupMarkers.length; }
-
 	public Vector<Managed> managedRange(int start, int end) {
 		Vector<Managed> result = [];
 		while (start < end) { result.push(self.managedStack.get(start)); start++; }
 		return result;
-	}
-
-	public string cleanupMarkerFrom(int start) {
-		while (start < self.cleanupMarkers.length) {
-			string marker = self.cleanupMarkers.get(start);
-			if (self.cleanupScopeIsActive(marker)) { return marker; }
-			start++;
-		}
-		return "";
 	}
 
 	public void pushManagedScope() { self.scopeStarts.push(self.managedStack.length); }
@@ -870,14 +652,12 @@ class ManagedLifetimeLowerer {
 	public void pushControl(string kind) {
 		self.controls.push(kind);
 		self.controlManagedStarts.push(self.managedStack.length);
-		self.controlCleanupStarts.push(self.cleanupMarkers.length);
 	}
 
 	public void popControl() {
 		if (self.controls.length == 0) { return; }
 		self.controls.pop();
 		self.controlManagedStarts.pop();
-		self.controlCleanupStarts.pop();
 	}
 
 	public Vector<string> controlKinds() { return self.controls; }
@@ -894,20 +674,6 @@ class ManagedLifetimeLowerer {
 			index = index - 1;
 		}
 		return -1;
-	}
-
-	public int exitedTryDepth(bool switchIsTarget) {
-		int depth = 0;
-		int index = self.controls.length - 1;
-		while (index >= 0) {
-			string kind = self.controls.get(index);
-			if (kind == "loop" || (switchIsTarget && kind == "switch")) {
-				return depth;
-			}
-			if (kind == "try") { depth = depth + 1; }
-			index = index - 1;
-		}
-		return 0;
 	}
 
 	public Vector<Managed> controlManaged(bool switchIsTarget) {
@@ -929,25 +695,14 @@ class ManagedLifetimeLowerer {
 		return result;
 	}
 
-	public string pushCleanupScope() {
-		string marker = "";
-		if (self.context.exceptionsAreEnabled() && !self.errorReturn) {
-			marker = self.context.freshTemporary("__btrc_cleanup_scope");
-		}
-		self.cleanupMarkers.push(marker);
-		if (self.errorReturn) {
-			int entry = 0;
-			if (self.unwindScopes.length > 0) { entry = self.unwindScopes.get(self.unwindScopes.length - 1).slots.length; }
-			self.unwindScopes.push(UnwindScope(entry));
-		}
-		return marker;
+	public void pushCleanupScope() {
+		int entry = 0;
+		if (self.unwindScopes.length > 0) { entry = self.unwindScopes.get(self.unwindScopes.length - 1).slots.length; }
+		self.unwindScopes.push(UnwindScope(entry));
 	}
 
 	public void popCleanupScope() {
-		if (self.cleanupMarkers.length == 0) { return; }
-		string marker = self.cleanupMarkers.pop();
-		if (marker != "") { self.activeCleanupMarkers.remove(marker); }
-		if (self.errorReturn && self.unwindScopes.length > 0) {
+		if (self.unwindScopes.length > 0) {
 			self.unwindScopes.pop();
 			if (self.unwindScopes.length == 0) { self.closeFrame(); }
 		}
@@ -1026,10 +781,7 @@ class ManagedLifetimeLowerer {
 	}
 
 	/* How many slots the innermost scope has declared so far. */
-	public int slotCount() {
-		if (!self.errorReturn) { return 0; }
-		return self.unwindScope().slots.length;
-	}
+	public int slotCount() { return self.unwindScope().slots.length; }
 
 	public Vector<string> slotNames() {
 		Vector<string> names = [];
@@ -1062,7 +814,6 @@ class ManagedLifetimeLowerer {
 	 * under error returns its target's foreign-entry thunk, which the frame
 	 * finish builds once the target's signature is lowered. */
 	public string foreignEntry(string target) {
-		if (!self.errorReturn) { return target; }
 		if (!self.foreignEntryNamed.has(target)) {
 			self.foreignEntryNamed.put(target, true);
 			self.foreignEntryTargets.push(target);
@@ -1097,7 +848,7 @@ class ManagedLifetimeLowerer {
 	 * external, or a call in a realtime function. An indirect call is
 	 * guarded unless it is typed realtime. A raise has its own jump. */
 	public bool guardsCall(IRNode call) {
-		if (!self.errorReturn || self.realtimeBody || call.kind != IRK_CALL) { return false; }
+		if (self.realtimeBody || call.kind != IRK_CALL) { return false; }
 		if (self.containedCalls.has(call)) { return false; }
 		IRCallPayload payload = (IRCallPayload)call.payload;
 		string callee = payload.callee;
@@ -1133,23 +884,21 @@ class ManagedLifetimeLowerer {
 	 * reported where the callback returns to it (section 3.2). */
 	public bool contained(IRNode call) { return self.containedCalls.has(call); }
 
-	public void contain(IRNode call) {
-		if (self.errorReturn) { self.containedCalls.put(call, true); }
-	}
+	public void contain(IRNode call) { self.containedCalls.put(call, true); }
 
 	/* A call to a compiler-generated release function, never guarded: a
 	 * release cannot raise (D2), and the hand-built function making it has
 	 * no scope. */
 	public IRNode releaseCall(string callee, Vector<IRNode> arguments) {
 		IRNode call = IRNode.call(callee, arguments);
-		if (self.errorReturn) { self.containedCalls.put(call, true); }
+		self.containedCalls.put(call, true);
 		return call;
 	}
 
 	/* Note the C type of a guarded call or a conditional, for a temporary
 	 * placement may need (G1, G2). */
 	public void recordValueType(IRNode value, string cType) {
-		if (self.errorReturn && cType != "" && cType != "void") { self.valueTypes.put(value, cType); }
+		if (cType != "" && cType != "void") { self.valueTypes.put(value, cType); }
 	}
 
 	public string valueType(IRNode value) {
@@ -1199,14 +948,8 @@ class ManagedLifetimeLowerer {
 	 * compiler builds by hand (Python's CleanupScopeState.isolated). */
 	public UnwindIsolation isolateUnwind() {
 		UnwindIsolation saved = UnwindIsolation();
-		for marker in self.cleanupMarkers { saved.cleanupMarkers.push(marker); }
-		for marker in self.activeCleanupMarkers.keys() { saved.activeCleanupMarkers.push(marker); }
-		for start in self.controlCleanupStarts { saved.controlCleanupStarts.push(start); }
 		for scope in self.unwindScopes { saved.unwindScopes.push(scope); }
 		saved.frame = self.frame;
-		while (self.cleanupMarkers.length > 0) { self.cleanupMarkers.pop(); }
-		self.activeCleanupMarkers.clear();
-		while (self.controlCleanupStarts.length > 0) { self.controlCleanupStarts.pop(); }
 		while (self.unwindScopes.length > 0) { self.unwindScopes.pop(); }
 		self.frame = UnwindFrame();
 		self.isolationDepth = self.isolationDepth + 1;
@@ -1215,55 +958,9 @@ class ManagedLifetimeLowerer {
 
 	public void restoreUnwind(UnwindIsolation saved) {
 		self.isolationDepth = self.isolationDepth - 1;
-		while (self.cleanupMarkers.length > 0) { self.cleanupMarkers.pop(); }
-		self.activeCleanupMarkers.clear();
-		while (self.controlCleanupStarts.length > 0) { self.controlCleanupStarts.pop(); }
 		while (self.unwindScopes.length > 0) { self.unwindScopes.pop(); }
-		for marker in saved.cleanupMarkers { self.cleanupMarkers.push(marker); }
-		for marker in saved.activeCleanupMarkers { self.activeCleanupMarkers.put(marker, true); }
-		for start in saved.controlCleanupStarts { self.controlCleanupStarts.push(start); }
 		for scope in saved.unwindScopes { self.unwindScopes.push(scope); }
 		self.frame = saved.frame;
-	}
-
-	public void markCleanupRegistration() {
-		if (self.cleanupMarkers.length == 0) { return; }
-		string marker = self.cleanupMarkers.get(self.cleanupMarkers.length - 1);
-		if (marker != "") {
-			self.activeCleanupMarkers.put(marker, true);
-		}
-	}
-
-	public bool cleanupScopeIsActive(string marker) { return marker != "" && self.activeCleanupMarkers.has(marker); }
-
-	public string controlCleanupMarker(bool switchIsTarget) {
-		int contextIndex = self.controls.length - 1;
-		while (contextIndex >= 0) {
-			string kind = self.controls.get(contextIndex);
-			if (kind == "loop" || (switchIsTarget && kind == "switch")) {
-				int scope = self.controlCleanupStarts.get(contextIndex);
-				while (scope < self.cleanupMarkers.length) {
-					string marker = self.cleanupMarkers.get(scope);
-					if (self.cleanupScopeIsActive(marker)) {
-						return marker;
-					}
-					scope = scope + 1;
-				}
-				return "";
-			}
-			contextIndex = contextIndex - 1;
-		}
-		return "";
-	}
-
-	public string returnCleanupMarker() {
-		int scope = 0;
-		while (scope < self.cleanupMarkers.length) {
-			string marker = self.cleanupMarkers.get(scope);
-			if (self.cleanupScopeIsActive(marker)) { return marker; }
-			scope = scope + 1;
-		}
-		return "";
 	}
 
 	public bool anyCyclable(Vector<Managed> managed) {
@@ -1285,10 +982,6 @@ class ManagedLifetimeLowerer {
 		self.copyInts(self.loopStarts, snapshot.loopStarts);
 		self.copyStrings(self.controls, snapshot.controls);
 		self.copyInts(self.controlManagedStarts, snapshot.controlManagedStarts);
-		self.copyStrings(self.cleanupMarkers, snapshot.cleanupMarkers);
-		Vector<string> active = self.activeCleanupMarkers.keys();
-		self.copyStrings(active, snapshot.activeCleanupMarkers);
-		self.copyInts(self.controlCleanupStarts, snapshot.controlCleanupStarts);
 		for scope in self.unwindScopes { snapshot.unwindScopes.push(scope); }
 		snapshot.frame = self.frame;
 		self.clearState();
@@ -1304,13 +997,6 @@ class ManagedLifetimeLowerer {
 		self.copyInts(snapshot.loopStarts, self.loopStarts);
 		self.copyStrings(snapshot.controls, self.controls);
 		self.copyInts(snapshot.controlManagedStarts, self.controlManagedStarts);
-		self.copyStrings(snapshot.cleanupMarkers, self.cleanupMarkers);
-		int activeIndex = 0;
-		while (activeIndex < snapshot.activeCleanupMarkers.length) {
-			self.activeCleanupMarkers.put(snapshot.activeCleanupMarkers.get(activeIndex), true);
-			activeIndex = activeIndex + 1;
-		}
-		self.copyInts(snapshot.controlCleanupStarts, self.controlCleanupStarts);
 		for scope in snapshot.unwindScopes { self.unwindScopes.push(scope); }
 		self.frame = snapshot.frame;
 		self.isolationDepth = self.isolationDepth - 1;
@@ -1324,18 +1010,6 @@ class ManagedLifetimeLowerer {
 		while (self.controlManagedStarts.length > 0) {
 			self.controlManagedStarts.pop();
 		}
-		while (self.cleanupMarkers.length > 0) {
-			self.cleanupMarkers.pop();
-		}
-		Vector<string> active = self.activeCleanupMarkers.keys();
-		int activeIndex = 0;
-		while (activeIndex < active.length) {
-			self.activeCleanupMarkers.remove(active.get(activeIndex));
-			activeIndex = activeIndex + 1;
-		}
-		while (self.controlCleanupStarts.length > 0) {
-			self.controlCleanupStarts.pop();
-		}
 		while (self.unwindScopes.length > 0) { self.unwindScopes.pop(); }
 	}
 
@@ -1345,7 +1019,6 @@ class ManagedLifetimeLowerer {
 			Managed value = source.get(index);
 			Managed copy = Managed(value.name, value.cName, value.cls, value.valueType, value.storageCType);
 			copy.cleanupKind = value.cleanupKind;
-			copy.cleanupRegistration = value.cleanupRegistration;
 			destination.push(copy);
 			index = index + 1;
 		}

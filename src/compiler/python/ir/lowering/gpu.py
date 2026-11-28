@@ -10,7 +10,7 @@ attaches that module to the C translation unit.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from src.compiler.python.analyzer.gpu import (
     GpuCallTypes,
@@ -29,7 +29,6 @@ from src.compiler.python.gpu.catalog import GpuCatalog, GpuType
 from src.compiler.python.ir.nodes import (
     CType,
     IRAddressOf,
-    IRBinOp,
     IRCall,
     IRCast,
     IRCommaExpr,
@@ -65,11 +64,13 @@ from src.compiler.python.ir.nodes import (
     IRStaticAssert,
     IRStructDef,
     IRStructField,
-    IRTernary,
     IRVar,
 )
 from src.compiler.python.ir.verifier import GpuModuleVerifier
 from src.compiler.python.syntax.ast.generated import FieldAccessExpr, Identifier
+
+if TYPE_CHECKING:
+    from .ownership import CleanupScopeState
 
 
 @dataclass
@@ -1181,11 +1182,15 @@ class GpuLowerer:
         "vertex": "BTRC_GPU_STAGE_VERTEX",
         "pixel": "BTRC_GPU_STAGE_PIXEL",
     }
+    # Raises the typed call's message when an IGPUBuffer's elements differ from the shader's.
+    ELEMENT_SIZE_CHECK: ClassVar[str] = "__btrc_gpu_require_element_size"
 
-    def __init__(self, session, analyzed, types, *, unchecked: bool = False) -> None:
+    def __init__(self, session, analyzed, types, cleanup_scope: CleanupScopeState, *, unchecked: bool = False) -> None:
         self._session = session
         self._analyzed = analyzed
         self._types = types
+        # Driver conversions are native leaves: no guard follows them (section 2.6).
+        self._cleanup_scope = cleanup_scope
         self._unchecked = unchecked
         self._catalog = GpuCatalog.shared()
         # Entries whose uniform block a pack of this unit fills, by C name.
@@ -1276,6 +1281,7 @@ class GpuLowerer:
                     scalar = parameter.type.scalar
                     if scalar == "f32":
                         stored = IRCall("btrc_gpu_specialization_f32", [value])
+                        self._cleanup_scope.contain(stored)
                     elif scalar in ("f16", "bf16"):
                         stored = IRFieldAccess(value, "bits")
                     elif scalar != "u64":
@@ -1357,25 +1363,20 @@ class GpuLowerer:
         return IRInitializerList(elements=elements)
 
     def _element_size_check(self, entry, parameter, binding, value, handle) -> IRExpr:
-        """``elementSize() == N ? (void)0 : throw``: an IGPUBuffer's elements must have the shader's size."""
-        self._session.require_helper("__btrc_throw")
+        """The guarded check that an IGPUBuffer's elements have the shader's size (section 2.10)."""
+        self._session.require_helper(self.ELEMENT_SIZE_CHECK)
         message = GpuTypedCalls.ELEMENT_SIZE.format(
             parameter=parameter.name, entry=entry.name, size=binding.element_size
         )
-        return IRTernary(
-            condition=IRBinOp(
-                left=handle(binding.parameter_type, "elementSize", value),
-                op="==",
-                right=IRLiteral(text=str(binding.element_size)),
-            ),
-            true_expr=IRCast(target_type=CType(text="void"), expr=IRLiteral(text="0")),
-            false_expr=IRCall(
-                callee="__btrc_throw",
+        return IRCall(
+            callee=self.ELEMENT_SIZE_CHECK,
+            args=[
+                handle(binding.parameter_type, "elementSize", value),
+                IRLiteral(text=str(binding.element_size)),
                 # Identifiers and digits only: the text needs no escape.
-                args=[IRLiteral(text=f'"{message}"')],
-                helper_ref="__btrc_throw",
-                never_returns=True,
-            ),
+                IRLiteral(text=f'"{message}"'),
+            ],
+            helper_ref=self.ELEMENT_SIZE_CHECK,
         )
 
     # ---- the C declarations of a unit -----------------------------------

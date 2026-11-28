@@ -1,4 +1,4 @@
-"""Adversarial pointer-effect parity for the self-hosted compiler."""
+"""Pointer writes and aggregate storage survive a caught BTRC exception in both compilers."""
 
 from pathlib import Path
 
@@ -14,15 +14,10 @@ def _compile_both(compiler: Path, tmp_path: Path, source: str):
     )
 
 
-def _assert_both_fail(
-    compiler: Path,
-    tmp_path: Path,
-    source: str,
-    diagnostic: str,
-) -> None:
-    for result, _ in _compile_both(compiler, tmp_path, source):
-        assert result.returncode == 1
-        assert diagnostic in result.stderr
+def _check_caught_values(compiler: Path, tmp_path: Path, source: str) -> None:
+    for index, (result, generated) in enumerate(_compile_both(compiler, tmp_path, source)):
+        assert result.returncode == 0, result.stderr
+        strict_build_and_run(generated, tmp_path / f"caught-{index}", optimization="-O2")
 
 
 @pytest.mark.parametrize(
@@ -33,14 +28,14 @@ def _assert_both_fail(
         ("int* p = identity(&x);", "*p = 7;"),
     ),
 )
-def test_unrepresentable_pointer_writes_fail_closed(
+def test_pointer_writes_survive_a_throw(
     semantic_btrcc: Path,
     tmp_path: Path,
     setup: str,
     mutation: str,
 ) -> None:
     identity = "int* identity(int* p) { return p; }" if "identity" in setup else ""
-    _assert_both_fail(
+    _check_caught_values(
         semantic_btrcc,
         tmp_path,
         f"""
@@ -50,14 +45,13 @@ def test_unrepresentable_pointer_writes_fail_closed(
             int x = 0; {setup}
             try {{ {mutation} throw "boom"; }}
             catch (string error) {{}}
-            return x;
+            return x == 7 ? 0 : 1;
         }}
         """,
-        "unsupported layered pointer qualifiers",
     )
 
 
-def test_parameter_effect_depth_is_not_clamped_at_eight(
+def test_writes_through_nine_pointers_survive_a_throw(
     semantic_btrcc: Path,
     tmp_path: Path,
 ) -> None:
@@ -71,14 +65,13 @@ def test_parameter_effect_depth_is_not_clamped_at_eight(
             int******** p8 = &p7;
             try { mutate9(&p8); throw "boom"; }
             catch (string error) {}
-            return x;
+            return x == 7 ? 0 : 1;
         }
     """
-    _assert_both_fail(
+    _check_caught_values(
         semantic_btrcc,
         tmp_path,
         source,
-        "unsupported layered pointer qualifiers",
     )
 
 
@@ -99,14 +92,14 @@ def test_parameter_effect_depth_is_not_clamped_at_eight(
         ),
     ),
 )
-def test_memory_carried_addresses_fail_at_setjmp_boundary(
+def test_stored_addresses_survive_a_throw(
     semantic_btrcc: Path,
     tmp_path: Path,
     declarations: str,
     setup: str,
     mutation: str,
 ) -> None:
-    _assert_both_fail(
+    _check_caught_values(
         semantic_btrcc,
         tmp_path,
         f"""
@@ -116,26 +109,25 @@ def test_memory_carried_addresses_fail_at_setjmp_boundary(
             int x = 0; {setup}
             try {{ {mutation} throw "boom"; }}
             catch (string error) {{}}
-            return x;
+            return x == 7 ? 0 : 1;
         }}
         """,
-        "escapes into unmodelled storage",
     )
 
 
 @pytest.mark.parametrize(
     "declaration",
     (
-        "intptr_t bits = (intptr_t)(&value);",
-        "struct Holder holder = {&value};",
+        "intptr_t bits = (intptr_t)(&value); *((int*)bits) = 7;",
+        "struct Holder holder = {&value}; *holder.pointer = 7;",
     ),
 )
-def test_declaration_initializers_cannot_hide_addresses(
+def test_declaration_initializers_preserve_addresses(
     semantic_btrcc: Path,
     tmp_path: Path,
     declaration: str,
 ) -> None:
-    _assert_both_fail(
+    _check_caught_values(
         semantic_btrcc,
         tmp_path,
         f"""
@@ -143,51 +135,49 @@ def test_declaration_initializers_cannot_hide_addresses(
         int main() {{
             int value = 0; {declaration}
             try {{ throw "boom"; }} catch (string error) {{}}
-            return value;
+            return value == 7 ? 0 : 1;
         }}
         """,
-        "escapes into unmodelled storage",
     )
 
 
-def test_custom_const_extern_is_a_write_and_capture_boundary(
+def test_a_const_pointer_argument_survives_a_throw(
     semantic_btrcc: Path,
     tmp_path: Path,
 ) -> None:
-    _assert_both_fail(
+    _check_caught_values(
         semantic_btrcc,
         tmp_path,
         """
-        void sneaky(const int* value);
+        int observed;
+        void observe(const int* value) { observed = *value; }
         int main() {
-            int value = 0;
-            try { sneaky(&value); throw "boom"; }
+            int value = 7;
+            try { observe(&value); throw "boom"; }
             catch (string error) {}
-            return value;
+            return value == 7 ? 0 : 1;
         }
         """,
-        "escapes into unmodelled storage",
     )
 
 
-def test_out_pointer_write_invalidates_known_alias_state(
+def test_out_pointer_survives_a_throw(
     semantic_btrcc: Path,
     tmp_path: Path,
 ) -> None:
-    _assert_both_fail(
+    _check_caught_values(
         semantic_btrcc,
         tmp_path,
         """
         long strtol(const char* text, char** end, int base);
         int main() {
-            char buffer[8]; char* end = null;
+            char buffer[8]; buffer[0] = '7'; buffer[1] = 'a'; buffer[2] = 0; char* end = null;
             strtol(buffer, &end, 10);
             try { *end = 'x'; throw "boom"; }
             catch (string error) {}
-            return buffer[0];
+            return buffer[0] == '7' && buffer[1] == 'x' ? 0 : 1;
         }
         """,
-        "unmodelled pointer value",
     )
 
 
@@ -265,16 +255,16 @@ def test_non_writing_alias_paths_remain_precise(
         assert "volatile int value" not in generated.read_text()
         strict_build_and_run(
             generated,
-            tmp_path / f"setjmp-precise-{index}",
-            optimization="-O3",
+            tmp_path / f"pointer-value-{index}",
+            optimization="-O2",
         )
 
 
-def test_short_circuit_rebind_joins_unexecuted_path(
+def test_short_circuit_keeps_the_unexecuted_path(
     semantic_btrcc: Path,
     tmp_path: Path,
 ) -> None:
-    _assert_both_fail(
+    _check_caught_values(
         semantic_btrcc,
         tmp_path,
         """
@@ -285,8 +275,38 @@ def test_short_circuit_rebind_joins_unexecuted_path(
             condition && ((pointer = &global_value) != null);
             try { mutate(pointer); throw "boom"; }
             catch (string error) {}
-            return value;
+            return value == 7 ? 0 : 1;
         }
         """,
-        "unsupported layered pointer qualifiers",
+    )
+
+
+@pytest.mark.parametrize(
+    "carrier",
+    [
+        "(intptr_t)(&value)",
+        "((((intptr_t)(&value)) ^ (intptr_t)7) ^ (intptr_t)7)",
+        "(((intptr_t)(&value)) & ~(intptr_t)0)",
+        "(true ? (intptr_t)(&value) : (intptr_t)0)",
+        "labs((intptr_t)(&value))",
+        "forward(encode(&value))",
+    ],
+)
+def test_address_round_trip_survives_a_throw(semantic_btrcc, tmp_path, carrier):
+    _check_caught_values(
+        semantic_btrcc,
+        tmp_path,
+        f"""
+        #include <stdint.h>
+        #include <stdlib.h>
+        intptr_t encode(int* value) {{ return (intptr_t)value; }}
+        intptr_t forward(intptr_t bits) {{ return bits; }}
+        void mutate(intptr_t bits) {{ *((int*)bits) = 7; }}
+        int main() {{
+            int value = 0;
+            try {{ mutate({carrier}); throw "boom"; }}
+            catch (string error) {{ }}
+            return value == 7 ? 0 : 1;
+        }}
+    """,
     )

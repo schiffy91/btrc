@@ -43,7 +43,6 @@
 #include <string.h>   /* mem*, str*                                   */
 #include <ctype.h>    /* isspace, isdigit, isalpha, tolower, toupper  */
 #include <math.h>     /* sqrt, sin, cos, pow, floor, ceil, round, ... */
-#include <setjmp.h>   /* setjmp, longjmp  (btrc try/catch)            */
 #ifdef BTRC_RT_NEEDS_PTHREAD
 #include <pthread.h>  /* Thread<T>, Mutex<T>, spawn                    */
 #endif
@@ -121,16 +120,6 @@ double ceil(double);
 double round(double);
 double fmod(double, double);
 double fabs(double);
-
-/* -- Non-local control flow (only if the program uses try/catch) --------- *
- *  jmp_buf is target-specific and cannot be guessed portably. Name a shim
- *  that owns its type plus setjmp/longjmp declarations and implementation.  */
-#ifdef BTRC_RT_NEEDS_SETJMP
-#ifndef BTRC_RT_SETJMP_HEADER
-#error "try/catch freestanding builds require BTRC_RT_SETJMP_HEADER"
-#endif
-#include BTRC_RT_SETJMP_HEADER
-#endif
 
 /* -- Threads (Thread<T>/Mutex<T>) ---------------------------------------- *
  *  Backed by pthreads. A freestanding program using threads must name a

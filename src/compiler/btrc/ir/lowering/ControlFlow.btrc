@@ -13,18 +13,6 @@ class IRStatementSequence {
 
 	public IRStatementSequence(Vector<IRNode> statements) { self.statements = statements; }
 
-	/* Detach trailing cleanup transfers without moving try-frame exits. */
-	public Vector<IRNode> takeCleanupExits() {
-		Vector<IRNode> exits = [];
-		while (self.statements.length > 0) {
-			IRNode statement = self.statements.get(self.statements.length - 1);
-			if (statement.kind != IRK_EXPR_STMT || statement.expr.kind != IRK_CALL || ((IRCallPayload)statement.expr.payload).callee != "__btrc_discard_cleanups_to") { break; }
-			exits.push(self.statements.pop());
-		}
-		exits.reverse();
-		return exits;
-	}
-
 	/* Runtime arrays live from their declaration through the original block's
      * cleanup. A separate lexical block prevents GCC 15 from attaching an
      * array to a preceding inlined call's already-restored stack save.
@@ -208,8 +196,6 @@ class LoweredLabel {
 class JumpLoweringFrame {
 	public Node source;
 	public int managedStart;
-	public int markerPosition;
-	public string marker;
 	public int tryDepth;
 	public int callableDepth;
 	public Vector<IRNode> statements;
@@ -220,11 +206,9 @@ class JumpLoweringFrame {
 	public Map<string, Vector<CallableFlowSnapshot>> pending = {};
 	public Vector<string> forwardNames = [];
 	public Vector<int> forwardStarts = [];
-	public JumpLoweringFrame(Node source, int managedStart, int markerPosition, string marker, int tryDepth, int callableDepth, Vector<IRNode> statements, bool root) {
+	public JumpLoweringFrame(Node source, int managedStart, int tryDepth, int callableDepth, Vector<IRNode> statements, bool root) {
 		self.source = source;
 		self.managedStart = managedStart;
-		self.markerPosition = markerPosition;
-		self.marker = marker;
 		self.tryDepth = tryDepth;
 		self.callableDepth = callableDepth;
 		self.statements = statements;
@@ -241,12 +225,9 @@ class JumpLoweringState {
 
 class LoweredJump {
 	public Vector<Managed> released;
-	public string marker;
-	public Vector<CleanupRegistration> registrations = [];
 	public IRNode statement;
-	public LoweredJump(Vector<Managed> released, string marker, IRNode statement) {
+	public LoweredJump(Vector<Managed> released, IRNode statement) {
 		self.released = released;
-		self.marker = marker;
 		self.statement = statement;
 	}
 }
@@ -282,12 +263,12 @@ class ControlFlowLowerer {
 		if (self.jumpState.index != null) { self.jumpState.variableLengthDeclarations.push(declaration); }
 	}
 
-	public JumpLoweringFrame? beginJumpFrame(Node? source, bool root, Vector<IRNode> statements, string marker, int tryDepth, ManagedLifetimeLowerer lifetime, CallableFlowState flow) {
+	public JumpLoweringFrame? beginJumpFrame(Node? source, bool root, Vector<IRNode> statements, int tryDepth, ManagedLifetimeLowerer lifetime, CallableFlowState flow) {
 		if (source == null) { return null; }
 		if (root) { self.jumpState.index = JumpScopeIndex.build(source); }
 		JumpScopeIndex? index = self.jumpState.index;
 		if (index == null || !index.lists.has(AstIdentity.key(source))) { return null; }
-		JumpLoweringFrame frame = JumpLoweringFrame(source, lifetime.managedScopeStart(), lifetime.cleanupDepth() - 1, marker, tryDepth, flow.scopeDepth(), statements, root);
+		JumpLoweringFrame frame = JumpLoweringFrame(source, lifetime.managedScopeStart(), tryDepth, flow.scopeDepth(), statements, root);
 		self.jumpState.frames.push(frame);
 		return frame;
 	}
@@ -349,14 +330,7 @@ class ControlFlowLowerer {
 			frame.forwardNames.push(source.name);
 			frame.forwardStarts.push(frame.statementIRStart);
 		}
-		string marker = lifetime.cleanupMarkerFrom(frame.markerPosition + (backward ? 0 : 1));
-		LoweredJump result = LoweredJump(lifetime.managedRange(prefix, lifetime.managedCount()), marker, IRNode.gotoStatement(cName));
-		if (backward && marker != "" && marker == frame.marker) {
-			for owner in lifetime.managedRange(frame.managedStart, prefix) {
-				if (owner.cleanupRegistration == null) { self.fail("backward goto preserves an owner without a cleanup registration"); }
-				result.registrations.push(owner.cleanupRegistration);
-			}
-		}
+		LoweredJump result = LoweredJump(lifetime.managedRange(prefix, lifetime.managedCount()), IRNode.gotoStatement(cName));
 		return result;
 	}
 

@@ -67,4 +67,4 @@ def test_generic_method_preserves_throw_statement():
         "return 1; }"
     )
     body = c[c.index("static int btrc_Result_int_unwrap(") :]
-    assert '__btrc_throw("not ok")' in body
+    assert '__btrc_error_raise("not ok")' in body

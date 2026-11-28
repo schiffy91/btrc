@@ -187,7 +187,7 @@ def test_raw_managed_slot_preserves_physical_type_and_typed_replacement() -> Non
     assert "__btrc_string_release(" in qualified
 
     unwind = _function_body(emit_c(RAW_MANAGED_SLOT_UNWIND_SOURCE), "void unwindRawSlot(void) {")
-    assert "__btrc_register_direct_cleanup(" in unwind
+    assert "__btrc_error_raise(" in unwind
     assert "__btrc_string_release(" in unwind
 
 

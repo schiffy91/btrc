@@ -338,8 +338,7 @@ def test_native_callback_rejects_unmapped_payload(callback_project, native_compi
     assert message in str(compiled.failure) + str(compiled.diagnostics)
 
 
-@pytest.mark.parametrize("error_return", [False, True])
-def test_native_callback_contains_failure(callback_project, native_compile, error_return):
+def test_native_callback_contains_failure(callback_project, native_compile):
     source, sdk, triple = callback_project
     source.write_text(
         """import ./Foundation.btrc;
@@ -359,7 +358,7 @@ int main() {
 """,
         encoding="utf-8",
     )
-    compiled = native_compile(source, error_return=error_return)
+    compiled = native_compile(source)
     assert compiled.successful, (compiled.failure, compiled.diagnostics)
     ran = run_native_executable(
         compiled.c_source,
@@ -408,7 +407,7 @@ int main() {
 """,
         encoding="utf-8",
     )
-    compiled = native_compile(source, error_return=True)
+    compiled = native_compile(source)
     assert compiled.successful, (compiled.failure, compiled.diagnostics)
     run_native_executable(compiled.c_source, root, sdk, triple, False, frameworks=())
 
@@ -579,7 +578,7 @@ int main() {
 """,
         encoding="utf-8",
     )
-    compiled = native_compile(source, error_return=True)
+    compiled = native_compile(source)
     assert compiled.successful, (compiled.failure, compiled.diagnostics)
     run_native_executable(compiled.c_source, root, sdk, triple, False, frameworks=())
 

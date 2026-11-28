@@ -1,3 +1,43 @@
+/* btrc-runtime-helper:begin __btrc_tls_state */
+/* One thread-local record for exceptions and managed values. */
+typedef struct {
+    /* Error-return exception state (docs/design/error-return-exceptions.md,
+     * section 2.2). error_pending is the record's first field: a function that
+     * can observe an error loads the record's address once and tests the flag
+     * through it. foreign_wait counts the frames of this thread that are
+     * inside a call whose callee may be foreign and that test the flag when it
+     * returns. native_entry_depth is non-zero while a thread entry owns this
+     * thread's managed state. */
+    int error_pending;
+    int foreign_wait;
+    int native_entry_depth;
+    char error_msg[1024];
+    int arc_topology_depth;
+    int arc_draining;
+    int arc_stripe;
+    void* arc_deferred_head;
+    void* arc_deferred_tail;
+    void (*abandon_drain_callback)(void);
+    void** abandon_queue;
+    int abandon_count;
+    int abandon_cap;
+} __btrc_tls_record;
+static _Thread_local __btrc_tls_record __btrc_tls;
+/* btrc-runtime-helper:end __btrc_tls_state */
+/* btrc-runtime-helper:begin __btrc_copy_error_message */
+static inline void __btrc_copy_error_message(
+        char* destination, size_t capacity, const char* source) {
+    if (!destination || capacity == 0) return;
+    if (!source) {
+        destination[0] = '\0';
+        return;
+    }
+    size_t length = 0;
+    while (length < capacity - 1 && source[length] != '\0') length++;
+    memmove(destination, source, length);
+    destination[length] = '\0';
+}
+/* btrc-runtime-helper:end __btrc_copy_error_message */
 /* btrc-runtime-helper:begin __btrc_error_raise */
 /* Error-return exceptions (docs/design/error-return-exceptions.md). A throw
  * sets the calling thread's pending flag and its message, both fields of the

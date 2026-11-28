@@ -28,21 +28,19 @@ class StdlibArchiveAdapter {
 
 	public StdlibArchiveAdapter(RuntimeHelperCatalog runtimeCatalog) { self.runtimeCatalog = runtimeCatalog; }
 
-	class Vector<string> helperGroupNames() { return ["try_stack", "cleanup_stack", "arc_runtime", "string_registry"]; }
+	class Vector<string> helperGroupNames() { return ["error_state", "arc_runtime", "string_registry"]; }
 
 	/* The mutable runtime state one archive must define exactly once. */
 	class Vector<string> helperGroup(string group) {
-		if (group == "try_stack") { return ["__btrc_tls_state", "__btrc_try_level", "__btrc_trycatch_globals", "__btrc_try_capacity", "__btrc_launder_state"]; }
-		if (group == "cleanup_stack") { return ["__btrc_cleanup_types", "__btrc_cleanup_capacity"]; }
+		if (group == "error_state") { return ["__btrc_tls_state"]; }
 		if (group == "arc_runtime") { return ["__btrc_arc_lock_state", "__btrc_arc_shutdown_state", "__btrc_arc_snapshot_state", "__btrc_arc_snapshot_gate_state", "__btrc_arc_topology_state", "__btrc_suspect_state", "__btrc_suspect_capacity", "__btrc_arc_reverse_state", "__btrc_cycle_collector_state"]; }
 		return ["__btrc_string_registry", "__btrc_string_registry_lock_state", "__btrc_string_registry_lock", "__btrc_string_registry_hash", "__btrc_string_registry_slot", "__btrc_string_registry_count", "__btrc_string_registry_resize", "__btrc_string_live_count"];
 	}
 
 	/* The entry points consumers reach that state through. */
 	class Vector<string> apiRoots(string group) {
-		if (group == "try_stack") { return ["__btrc_push_try", "__btrc_try_state_cleanup"]; }
-		if (group == "cleanup_stack") { return ["__btrc_register_cleanup", "__btrc_register_direct_cleanup", "__btrc_try_state_cleanup"]; }
-		if (group == "arc_runtime") { return ["__btrc_arc_retain", "__btrc_arc_retain_edge", "__btrc_arc_adopt_edge", "__btrc_arc_unlink_edge", "__btrc_arc_replace_edge", "__btrc_arc_release", "__btrc_arc_release_edge", "__btrc_arc_release_acyclic", "__btrc_arc_destroy_slot", "__btrc_arc_destroy_edge", "__btrc_arc_abandon", "__btrc_arc_invalidate", "__btrc_suspect", "__btrc_collect_cycles", "__btrc_poll_cycles", "__btrc_flush_cycles", "__btrc_arc_thread_state_cleanup", "__btrc_cycle_state_cleanup", "__btrc_mark_destroyed", "__btrc_is_destroyed", "__btrc_arc_topology_begin", "__btrc_arc_topology_complete", "__btrc_arc_topology_cleanup"]; }
+		if (group == "error_state") { return ["__btrc_error_raise", "__btrc_error_caught", "__btrc_error_unhandled", "__btrc_error_guard", "__btrc_arc_hook_guard", "__btrc_error_reraise"]; }
+		if (group == "arc_runtime") { return ["__btrc_arc_retain", "__btrc_arc_retain_edge", "__btrc_arc_adopt_edge", "__btrc_arc_unlink_edge", "__btrc_arc_replace_edge", "__btrc_arc_release", "__btrc_arc_release_edge", "__btrc_arc_release_acyclic", "__btrc_arc_destroy_slot", "__btrc_arc_destroy_edge", "__btrc_arc_abandon", "__btrc_arc_invalidate", "__btrc_suspect", "__btrc_collect_cycles", "__btrc_poll_cycles", "__btrc_flush_cycles", "__btrc_arc_thread_state_cleanup", "__btrc_cycle_state_cleanup", "__btrc_arc_topology_begin", "__btrc_arc_topology_complete", "__btrc_arc_topology_cleanup"]; }
 		return ["__btrc_string_retain", "__btrc_string_release", "__btrc_string_live_count"];
 	}
 
@@ -278,7 +276,7 @@ class StdlibArchiveAdapter {
 		result.set("helpers", StdlibArchiveAdapter.sortedNames(module.runtimeHelperNames));
 		result.set("global_decl_names", StdlibArchiveAdapter.sortedNames(globals));
 		result.set("shared_helpers", StdlibArchiveAdapter.sortedNames(sharedHelpers));
-		result.set("error_return", JSONValue.makeBool(module.errorReturn));
+		result.set("error_return", JSONValue.makeBool(true));
 		result.set("effect_clauses", StdlibArchiveAdapter.sortedNames(module.archiveErrorClauses));
 		return result;
 	}
@@ -290,7 +288,7 @@ class StdlibArchiveAdapter {
 	public int partition(IRModule module, JSONValue manifest, string headerInclude, int includeIndex) {
 		Map<string, bool> types = self.nameSet(manifest.get("types"));
 		Map<string, bool> functions = self.nameSet(manifest.get("functions"));
-		if (manifest.get("error_return").asBool() != module.errorReturn) { throw "precompiled archive uses a different exception ABI; rebuild it for this compilation"; }
+		if (!manifest.get("error_return").asBool()) { throw "precompiled archive uses a different exception ABI; rebuild it for this compilation"; }
 		Map<IRNode, string>? refs = module.archiveEntryRefs;
 		if (refs != null) {
 			for node in refs.keys() {
@@ -720,7 +718,7 @@ class CompilerPipeline {
 	/* Compile and publish one BTRC package into a linkable archive (mirrors
 	 * CompilationPipeline.build_package_archive). A successful result's output
 	 * is the completion message. */
-	public BtrccCompilationResult buildPackageArchive(string packageDir, string outDir, string target, bool errorReturn = true) {
+	public BtrccCompilationResult buildPackageArchive(string packageDir, string outDir, string target) {
 		FeCanonicalPath.reset();
 		string packageRoot = PathTools.absolute(packageDir);
 		string manifestPath = PathTools.join(packageRoot, "btrc.toml");
@@ -756,7 +754,6 @@ class CompilerPipeline {
 		options.strictImports = true;
 		options.useCache = false;
 		options.runDce = false;
-		options.errorReturn = errorReturn;
 		options.target = target;
 		var input = self.resolve(entrySource, entryPath, options);
 		self.pendingPackage = BtrccPackageBuild(outDir, manifest.name, packageRoot, manifestPath, exports);
@@ -1009,13 +1006,10 @@ class CompilerPipeline {
 		if (options.runDce && !usesArchive) { lowerer.setStdlibKeys(StdlibReachability.classify(program.declarations(), self.hostedAbi)); }
 		lowerer.setNativeDefines(packages.linkPlan.preprocessorDefinitions());
 		lowerer.setDebug(options.debug);
-		lowerer.setErrorReturn(options.errorReturn);
 		lowerer.setGpuUnchecked(options.gpuUnchecked);
 		lowerer.setGpuPayloads(gpuPayloads.targets, gpuPayloads.runtimeTargets, options.gpuMetallib);
 		IRModule module = lowerer.lower(program);
 		module.debug = options.debug;
-		module.errorReturn = options.errorReturn;
-		for name in module.nativeUnits.keys() { module.nativeUnits.get(name).errorReturn = options.errorReturn; }
 		if (options.debug && !options.outputPath.isEmpty()) { module.debugCfile = FeCanonicalPath.absolute(options.outputPath); }
 		BtrccPhaseTimer.mark("lower");
 		if (options.irDump == "ir") {
@@ -1053,7 +1047,6 @@ class CompilerPipeline {
 				runtimeSafeIndex = runtimeSafeIndex + 1;
 			}
 		}
-		SetjmpEffectAnalysis setjmpEffects = SetjmpEffectAnalysis(self.hostedAbi);
 		for imported in resolved.nativeDeclarations {
 			var contract = imported.callContract;
 			if (contract != null && contract.realtimeSafe) {
@@ -1061,12 +1054,9 @@ class CompilerPipeline {
 				if (contract.adapterSymbol(imported.declaration.name) != imported.declaration.name) { module.realtimeSafeExternals.put("__builtin_trap", true); }
 			}
 		}
-		BtrccPhaseTimer.mark("setjmp-analysis");
-		SetjmpSafetyPlanner setjmpSafety = SetjmpSafetyPlanner(setjmpEffects, self.hostedAbi);
-		IROptimizer optimizer = IROptimizer(setjmpSafety, runtimeHelpers, ErrorEffectAnalysis(self.hostedAbi, runtimeHelpers));
-		if (options.irDump == "error-effects") { optimizer.requestErrorEffects(); }
+		IROptimizer optimizer = IROptimizer(runtimeHelpers, ErrorEffectAnalysis(self.hostedAbi, runtimeHelpers));
 		optimizer.forArchive = packageBuild != null;
-		if (usesArchive && module.errorReturn) { Map<IRNode, string> refs = {}; module.archiveEntryRefs = refs; }
+		if (usesArchive) { Map<IRNode, string> refs = {}; module.archiveEntryRefs = refs; }
 		if (usesArchive) { optimizer.optimize(module, false); }
 		else { optimizer.optimize(module, options.runDce); }
 		/* The surviving code may name only hosted names its row declares. An

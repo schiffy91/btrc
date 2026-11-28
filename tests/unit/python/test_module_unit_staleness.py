@@ -892,7 +892,6 @@ def test_a_newly_visible_flexible_struct_refuses_an_unchanged_generic(compiler: 
 def test_module_error_effect_edits_rebuild_only_their_readers(
     compiler, request, tmp_path, monkeypatch, starts_throwing
 ):
-    monkeypatch.setenv("BTRC_ERROR_RETURN", "1")
     throwing = 'if (x > 0) { throw "leaf"; } '
     before, after = (throwing, "") if starts_throwing else ("return x;", throwing + "return x;")
     files = {
@@ -910,7 +909,6 @@ int main() { try { middle(1); } catch (string e) { print(e); } return independen
 
 
 def test_external_function_values_share_a_thunk_after_its_first_owner_changes(compiler, request, tmp_path, monkeypatch):
-    monkeypatch.setenv("BTRC_ERROR_RETURN", "1")
     files = {
         "Target.btrc": 'int target(int x) { if (x > 0) { throw "target"; } return x; }',
         "A.btrc": "import ./Target.btrc;\nCFunction<int, int> pickA() { return target; }",

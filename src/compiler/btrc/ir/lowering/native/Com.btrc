@@ -322,7 +322,7 @@ class ComNativeLowerer {
 		/* At zero the holder is dead before anything is released; it frees
 		 * itself once its registration has also let go of it. */
 		IRNode remaining = IRNode.variable("remaining");
-		Vector<IRNode> finalRelease = [IRNode.expressionStatement(self.managedLifetime.releaseValue(context, contextType)), self.boundary.leaveCallback()];
+		Vector<IRNode> finalRelease = [IRNode.expressionStatement(self.managedLifetime.releaseValue(context, contextType))];
 		self.boundary.nativeUniqueFunction(module, prefix + "_slot_Release", sink.countType, [IRParam(sink.countParameter, "This")], [
 			self.comSinkHolder(holderType),
 			self.boundary.nativeAbortIf(onThread, what + ".Release: foreign holder released on the wrong thread"),
@@ -352,7 +352,6 @@ class ComNativeLowerer {
 			IRNode eventReceiver = IRNode.variable("receiver");
 			IRNode result = IRNode.variable("result");
 			Vector<IRNode> inner = [];
-			IRNode eventCleanup = self.boundary.nativeCleanupScope(eventNames, inner);
 			IRNode receiverSlot = IRNode.variableDeclaration(self.cTypes.lower(receiverType), "receiver", IRNode.call(contextSymbol + "_enter", [context]));
 			inner.push(receiverSlot);
 			inner.push(self.boundary.protectSlot(receiverSlot, self.managedValues.runtimeType(receiverType)));
@@ -362,8 +361,6 @@ class ComNativeLowerer {
 				IRNode.expressionStatement(IRNode.call(contextSymbol + "_leave", [context]))
 			]), null));
 			self.boundary.releaseStoredLocal(eventReceiver, receiverType, inner);
-			inner.push(eventCleanup);
-			inner.push(self.boundary.leaveCallback());
 			inner.push(IRNode.expressionStatement(IRNode.call(prefix + "_slot_Release", [IRNode.variable("This")])));
 			inner.push(IRNode.returnStatement(result));
 			string slotName = prefix + "_slot_" + method.slot;
@@ -426,7 +423,6 @@ class ComNativeLowerer {
 		IRNode receiver = IRNode.variable(parameters.get(1).name);
 		IRNode scope = IRNode.variable(parameters.get(2).name);
 		Vector<IRNode> body = [];
-		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, body);
 		for parameter in parameters { body.push(self.boundary.nativeNullGuard(IRNode.variable(parameter.name), f"Native call {declaration.name}: null {parameter.name}")); }
 		body.push(self.comApartment());
 		self.context.referenceHelper("__btrc_safe_calloc");
@@ -483,7 +479,6 @@ class ComNativeLowerer {
 		body.push(IRNode.ifStatement(IRNode.binary(registrationStatus, "<", IRNode.literal("0")), IRNode.block(failed), null));
 		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_publish", [contextValue, token])));
 		self.boundary.releaseStoredLocal(token, tokenType, body);
-		body.push(cleanup);
 		body.push(IRNode.returnStatement(contextValue));
 		self.boundary.nativeUniqueFunction(module, contract.adapterSymbol(declaration.name), contextC, parameters, body);
 	}

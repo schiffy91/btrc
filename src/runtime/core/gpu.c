@@ -5031,3 +5031,10 @@ static inline bool __btrc_gpu_isInf_float(float a) {
     return fabsf(a) > FLT_MAX;
 }
 /* btrc-runtime-helper:end __btrc_gpu_isInf_float */
+/* btrc-runtime-helper:begin __btrc_gpu_require_element_size */
+/* A typed GPU call binds an erased IGPUBuffer only when its elements have the
+ * shader's size; on a mismatch the call raises its message. */
+static inline void __btrc_gpu_require_element_size(int actual, int expected, const char* message) {
+    if (actual != expected) __btrc_error_raise(message);
+}
+/* btrc-runtime-helper:end __btrc_gpu_require_element_size */

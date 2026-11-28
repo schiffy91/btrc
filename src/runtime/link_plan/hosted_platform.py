@@ -114,7 +114,6 @@ PROLOGUE_HEADERS = (
     "stddef.h",
     "stdatomic.h",
     "float.h",
-    "setjmp.h",
     "stdarg.h",
     "pthread.h",
 )
@@ -251,7 +250,6 @@ ISO_C_HEADERS = (
     "limits.h",
     "locale.h",
     "math.h",
-    "setjmp.h",
     "signal.h",
     "stdalign.h",
     "stdarg.h",

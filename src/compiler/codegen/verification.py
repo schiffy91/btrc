@@ -1307,7 +1307,8 @@ class _BoundaryCaptureSession:
                     asset = self.execution_repository / "src/runtime/c" / asset_name
                 channels[channel] = (
                     b""
-                    if channel in {"asset.collections_c", "asset.errors_c", "asset.windows_daemon_image_h"}
+                    if channel
+                    in {"asset.collections_c", "asset.errors_c", "asset.trycatch_c", "asset.windows_daemon_image_h"}
                     and not asset.exists()
                     else asset.read_bytes()
                 )
@@ -1390,13 +1391,14 @@ class _BoundaryCaptureSession:
             "process.c",
             "strings.c",
             "threads.c",
-            "trycatch.c",
             "gpu.c",
             "windows_os.h",
         )
         # Older frozen revisions predate this consumer-only declaration asset or still include collections.c.
         if (root / "collections.c").is_file():
             asset_names += ("collections.c",)
+        if (root / "trycatch.c").is_file():
+            asset_names += ("trycatch.c",)
         # The error-return runtime joined after the frozen baseline.
         if (root / "errors.c").is_file():
             asset_names += ("errors.c",)

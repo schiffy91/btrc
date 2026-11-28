@@ -22,7 +22,6 @@ from src.compiler.python.artifacts.cache import CompilerCache
 from src.compiler.python.frontend.packages import NativeLinkPlan, PackageTarget
 from src.compiler.python.frontend.sources import ResolvedSource, SourceDependencyGraph, SourceDependencyKind
 from src.compiler.python.frontend.stage import FrontendStage
-from src.compiler.python.ir.lowering.exceptions import FunctionEffect, ParameterEffect
 from src.compiler.python.ir.nodes import CType, IRFunctionDecl, IRModule
 from src.compiler.python.ir.optimization.exceptions.effects import ErrorClause
 from src.compiler.python.lexer.lexer import Lexer
@@ -39,17 +38,9 @@ def _record(group="/work/Module.btrc"):
         text="int marker;\n",
         kept=True,
         exports=("entry", "genericA"),
-        has_setjmp=True,
-        effects_solved=True,
-        exported_effects={
-            "entry": FunctionEffect(
-                frozenset({ParameterEffect(2, 1), ParameterEffect(10, 1), ParameterEffect(0, 2)}),
-                frozenset({ParameterEffect(1, 0)}),
-                frozenset({ParameterEffect(2147483647, 2147483647)}),
-                True,
-            )
-        },
-        consulted_effects={"external": FunctionEffect()},
+        has_raise=True,
+        effect_clauses=(ErrorClause("T:entry", "1"), ErrorClause("T:entry", "T:caller", f"L:{group}/handler#1")),
+        effect_reads={"E": True, "R": False},
         releases_cyclable=True,
         defines_entry=True,
         program_release=True,
@@ -77,27 +68,14 @@ def _driver(binary, mode, path, group):
 
 
 @pytest.mark.parametrize("group", ["/work/Module.btrc", "/work/space é/模块.btrc", '/work/colon:pipe|quote".btrc'])
-@pytest.mark.parametrize("error_return", [False, True])
-def test_module_records_exchange_without_conversion(tmp_path, module_record_driver, group, error_return):
+def test_module_records_exchange_without_conversion(tmp_path, module_record_driver, group):
     record = _record(group)
-    if error_return:
-        record = replace(
-            record,
-            error_return=True,
-            has_raise=True,
-            has_setjmp=False,
-            effects_solved=False,
-            consulted_effects={},
-            exported_effects={},
-            effect_clauses=(ErrorClause("T:entry", "1"), ErrorClause("T:entry", "T:caller", f"L:{group}/handler#1")),
-            effect_reads={"E": True, "R": False},
-        )
     path = tmp_path / "record.txt"
     path.write_text(record.to_text())
     read = _driver(module_record_driver, "read", path, group)
     assert read.returncode == 0, read.stderr
     assert read.stdout == record.to_text() + "\n"
-    made = _driver(module_record_driver, "make-error-return" if error_return else "make", path, group)
+    made = _driver(module_record_driver, "make", path, group)
     assert made.returncode == 0, made.stderr
     assert made.stdout == read.stdout
     assert ModuleUnitRecord.from_text(made.stdout[:-1], record.text, group) == record
@@ -108,7 +86,7 @@ def test_module_records_exchange_without_conversion(tmp_path, module_record_driv
     ["T:f\tL:#1\t1", "T:f\tL:f#0\t1", "T:f\tL:f#01\t1", "E\t1\t1", "T:f\t1", "bad\t1\t1", "T:f\t1\t1\nT:f\t1\t1"],
 )
 def test_invalid_module_error_clauses_are_rejected(tmp_path, module_record_driver, invalid):
-    record = replace(_record(), error_return=True, effect_clauses=(ErrorClause("T:f", "1"),))
+    record = replace(_record(), effect_clauses=(ErrorClause("T:f", "1"),))
     metadata = record.to_text().replace("T:f\t1\t1", invalid)
     if "\n" in invalid:
         metadata = metadata.replace("@effect-clauses\t1", "@effect-clauses\t2")
@@ -160,19 +138,15 @@ def test_reference_cache_replays_selfhost_reencoded_records(tmp_path, monkeypatc
 @pytest.mark.parametrize(
     ("before", "after"),
     [
-        ("record\t6", "record\t5"),
+        ("record\t7", "record\t6"),
         ("flags\t1", "flags\ttrue"),
-        ("@exported-effects\t1", "@exported-effects\t-1"),
-        ("@exported-effects\t1", "@exported-effects\t01"),
-        ("@exported-effects\t1", "@exported-effects\t1junk"),
-        ("@exported-effects\t1", "@exported-effects\t2147483647"),
-        ("@exported-effects\t1", "@exported-effects\t2147483648"),
-        ("@exported-effects\t1", "@exported-effects\t1\t0"),
-        ("0:2", "-1:2"),
-        ("0:2", "0:2,0:2"),
-        ("0:2", "0:02"),
-        ("0:2", "junk:2"),
-        ("0:2", "2147483648:2"),
+        ("@effect-clauses\t2", "@effect-clauses\t-1"),
+        ("@effect-clauses\t2", "@effect-clauses\t01"),
+        ("@effect-clauses\t2", "@effect-clauses\t1junk"),
+        ("@effect-clauses\t2", "@effect-clauses\t2147483647"),
+        ("@effect-clauses\t2", "@effect-clauses\t2147483648"),
+        ("@effect-clauses\t2", "@effect-clauses\t1\t0"),
+        ("R\t0", "R\t2"),
         ("genericA\texternal", "genericA\t"),
         ("graph-instances\tgenericA", "graph-instances\tgenericA\tgenericA"),
         ("graph-instances\tgenericA", "graph-instances\tgenericA\tmissing"),
@@ -182,7 +156,7 @@ def test_reference_cache_replays_selfhost_reencoded_records(tmp_path, monkeypatc
         ("@consulted-sources\t1", "@consulted-sources\t0"),
         ("declaration-roots\tAlias", "declaration-roots\tAlias\tAlias"),
         ("declaration-digest\t" + "a" * 64, "declaration-digest\tbad"),
-        ("@consulted-effects\t1\nexternal\t|||0", "@consulted-effects\t2\nexternal\t|||0\nexternal\t|||0"),
+        ("@effect-reads\t2\nE\t1", "@effect-reads\t3\nE\t1\nE\t1"),
     ],
 )
 def test_both_record_readers_reject_malformed_metadata(tmp_path, request, frontend, before, after):

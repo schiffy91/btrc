@@ -116,7 +116,7 @@ def caller(callee: str, name: str = "caller") -> IRFunctionDef:
 
 
 def module_of(*functions: IRFunctionDef) -> IRModule:
-    return IRModule(error_return=True, function_defs=list(functions))
+    return IRModule(function_defs=list(functions))
 
 
 def run(module: IRModule):
@@ -579,27 +579,28 @@ def test_the_solution_does_not_depend_on_clause_order() -> None:
     assert ErrorEffectAnalysis.solve_clauses((ErrorClause("T:a", "T:b"), ErrorClause("T:b", "T:a"))).lines() == ()
 
 
-def test_the_optimizer_runs_error_effects_only_under_the_switch_or_on_request() -> None:
-    """Inert by default: a module lowered without error returns is not analysed."""
+def test_the_optimizer_records_effects_and_prunes_clean_calls() -> None:
+    raising = IRModule(function_defs=[function("main", [call("__btrc_thread_join"), IRReturn(IRLiteral("0"))])])
+    assert IROptimizer(raising, dce=False).optimize().error_effects == ("E",)
 
-    default = IRModule(function_defs=[function("main", [call("__btrc_thread_join"), IRReturn(IRLiteral("0"))])])
-    assert IROptimizer(default, dce=False).optimize().error_effects is None
+    guarded = module_of(caller("quiet", "main"), clean())
+    assert IROptimizer(guarded, dce=False, preserve_error_guards=True).optimize().error_effects == ()
+    assert "error_pending" in text(guarded, "main")
 
-    requested = IRModule(function_defs=[function("main", [call("__btrc_thread_join"), IRReturn(IRLiteral("0"))])])
-    assert IROptimizer(requested, dce=False, error_effects=True).optimize().error_effects == ("E",)
-
-    switched = module_of(caller("quiet", "main"), clean())
-    assert IROptimizer(switched, dce=False).optimize().error_effects == ()
-    assert "error_pending" not in text(switched, "main")
+    pruned = module_of(caller("quiet", "main"), clean())
+    assert IROptimizer(pruned, dce=False).optimize().error_effects == ()
+    assert "error_pending" not in text(pruned, "main")
 
 
 def test_emit_error_effects_prints_the_solved_facts(capsys) -> None:
-    """The setjmp lowering places no guard, so the one fact is whether a helper that raises is called."""
+    """Print solved effect atoms in their canonical order."""
 
     corpus = Path(__file__).resolve().parents[2] / "corpus"
     for program, expected in (("classes/NewDelete.btrc", "E\n"), ("basics/BoolToString.btrc", "")):
         assert CompilerCommand(Compiler()).run([str(corpus / program), "--emit-error-effects", "--no-cache"]) == 0
-        assert capsys.readouterr().out == expected
+        facts = capsys.readouterr().out.splitlines()
+        assert ("E" in facts) == bool(expected)
+        assert facts == sorted(set(facts))
 
 
 SCENARIOS = {

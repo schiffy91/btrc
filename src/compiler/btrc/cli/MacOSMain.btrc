@@ -1,7 +1,6 @@
 /* Native macOS host composition; the portable Unix entry remains SDK-free. */
 import Library.Core.Bytes;
 import Library.System.Concurrency.HostWorkerPools;
-import Library.System.Platform;
 import Library.Crypto.Hash.NativeSHA256;
 import Library.System.FileSystem;
 import Library.System.Process;
@@ -55,5 +54,5 @@ class XcrunMetallibCompiler implements GpuMetallibCompiler {
 
 int main(Vector<string> arguments) {
 	if (!BtrccCompilerStack.prepare()) { return 1; }
-	return BtrccDriver(arguments, FeNativeHeaderProcess.read, NativeSHA256(), HostWorkerPools(), Environment.get("BTRC_ERROR_RETURN", ""), XcrunMetallibCompiler()).run();
+	return BtrccDriver(arguments, FeNativeHeaderProcess.read, NativeSHA256(), HostWorkerPools(), XcrunMetallibCompiler()).run();
 }
