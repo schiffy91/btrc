@@ -5,7 +5,7 @@ through `src/stdlib/btrc.symbols`, of the stdlib classes they name. Diagnostics:
 
     BTRC-MIG000  the file does not lex
     BTRC-MIG001  a removed stdlib module (a rewrite still needs a manifest change)
-    BTRC-MIG002  direct `.data` access
+    BTRC-MIG002  direct `.data` access to storage a stdlib class keeps private, or on an untyped receiver
     BTRC-MIG003  a legacy `*Outcome` bag type the codemod does not rename
     BTRC-MIG004  `exit(...)` / `abort(...)` in library code
     BTRC-MIG005  `.count()` / `.size()` whose receiver could not be typed
@@ -307,6 +307,8 @@ NEGATED_PREDICATES: dict[tuple[str, str], str] = {
 }
 # A receiver the file itself declares with the restructured type name was written
 # against the restructured stdlib, where `PrivateFileRead.ok()` meant data was read.
+# So was every receiver of that type in a project that already spells the new name
+# and none of the old API (DeclarationIndex.restructured_private_reads).
 RESTRUCTURED_OK_PREDICATES: dict[str, str] = {
     "PrivateFileRead": "isRead",
 }
@@ -996,13 +998,84 @@ class ImportMigrator:
         return 0
 
 
+class DeclarationScopes:
+    """The block of one file each declaration is visible in.
+
+    A declaration inside braces is visible to the end of the innermost pair;
+    a parameter, or a `for`/`catch` header variable, to the end of the block
+    that follows its parentheses; one outside any braces, to the end of the
+    file.
+    """
+
+    def __init__(self, spans: list[TokenSpan]) -> None:
+        self.spans = spans
+        self._enclosing: list[int] = []
+        self._close: dict[int, int] = {}
+        stack: list[int] = []
+        for position, span in enumerate(spans):
+            self._enclosing.append(stack[-1] if stack else -1)
+            kind = span.token.type
+            if kind in {TokenKind.LBRACE, TokenKind.LPAREN}:
+                stack.append(position)
+            elif kind in {TokenKind.RBRACE, TokenKind.RPAREN} and stack:
+                self._close[stack.pop()] = position
+        for unclosed in stack:
+            self._close[unclosed] = len(spans) - 1
+
+    def block_after(self, position: int) -> tuple[int, int] | None:
+        """The brace pair that starts at `position`, if one does."""
+        if position < len(self.spans) and self.spans[position].token.type is TokenKind.LBRACE:
+            return position, self._close[position]
+        return None
+
+    def scope(self, position: int) -> tuple[int, int]:
+        """The first and last token of the block a declaration at `position` is visible in."""
+        opener = self._enclosing[position] if position < len(self._enclosing) else -1
+        while opener >= 0 and self.spans[opener].token.type is TokenKind.LPAREN:
+            body = self.block_after(self._close[opener] + 1)
+            if body is not None:
+                return body
+            opener = self._enclosing[opener]
+        if opener < 0:
+            return 0, max(len(self.spans) - 1, 0)
+        return opener, self._close[opener]
+
+
+@dataclass(slots=True)
+class ScopedTypeHints:
+    """Variable types a file declares, each visible only inside its block.
+
+    A name looked up at a position takes the latest declaration of it whose
+    block holds that position, so two functions' `result`s never mix. A view
+    for an f-string interpolation looks every name up as of the f-string.
+    """
+
+    entries: dict[str, list[tuple[int, int, int, str | None]]] = field(default_factory=dict)
+    at: int | None = None
+
+    def declare(self, name: str, position: int, scope: tuple[int, int], type_text: str | None) -> None:
+        self.entries.setdefault(name, []).append((position, scope[0], scope[1], type_text))
+
+    def get(self, name: str, position: int) -> str | None:
+        where = position if self.at is None else self.at
+        found: str | None = None
+        for declared, first, last, type_text in self.entries.get(name, ()):
+            if declared < where and first <= where <= last:
+                found = type_text
+        return found
+
+    def nested(self, position: int) -> ScopedTypeHints:
+        return ScopedTypeHints(self.entries, position if self.at is None else self.at)
+
+
 class TypeHintCollector:
     """Collect lightweight intra-file variable/parameter/field type hints."""
 
     @classmethod
-    def collect(cls, spans: list[TokenSpan]) -> tuple[dict[str, str], dict[str, str]]:
-        var_types: dict[str, str] = {}
+    def collect(cls, spans: list[TokenSpan]) -> tuple[ScopedTypeHints, dict[str, str]]:
+        var_types = ScopedTypeHints()
         field_types: dict[str, str] = {}
+        scopes = DeclarationScopes(spans)
 
         brace_depth = 0
         index = 0
@@ -1029,16 +1102,16 @@ class TypeHintCollector:
                             TokenKind.COMMA,
                             TokenKind.RPAREN,
                         }:
-                            var_types.setdefault(name, type_name)
+                            var_types.declare(name, after_type, scopes.scope(after_type), type_name)
                             if brace_depth == 1:
                                 field_types.setdefault(name, type_name)
             elif kind is TokenKind.VAR and index + 2 < len(spans):
                 name_tok = spans[index + 1].token
                 eq_tok = spans[index + 2].token
                 if name_tok.type is TokenKind.IDENT and eq_tok.type is TokenKind.EQ:
+                    # Recorded even when untyped, so it hides an outer name it shadows.
                     inferred = cls._infer_initializer_type(spans, index + 3)
-                    if inferred is not None:
-                        var_types.setdefault(name_tok.value, inferred)
+                    var_types.declare(name_tok.value, index + 1, scopes.scope(index + 1), inferred)
             index += 1
 
         return var_types, field_types
@@ -1129,7 +1202,7 @@ class ExpressionMigrator:
         spans: list[TokenSpan],
         source: str,
         filename: str,
-        var_types: dict[str, str],
+        var_types: ScopedTypeHints,
         field_types: dict[str, str],
         *,
         offset: int = 0,
@@ -1157,7 +1230,7 @@ class ExpressionMigrator:
                         sub_spans,
                         sub_source,
                         filename,
-                        var_types,
+                        var_types.nested(index),
                         field_types,
                         offset=offset + interp_start,
                         collect_flags=collect_flags,
@@ -1180,7 +1253,7 @@ class ExpressionMigrator:
 
             # 1. Manual-review flags: .data, *Outcome, exit()/abort()/Console.fatal()
             if collect_flags:
-                cls._collect_manual_flags(spans, index, filename, flags)
+                cls._collect_manual_flags(spans, index, filename, flags, context)
 
             # 2. .len / .len() / .length() / .count() / .size() -> .length
             length_edit = cls._match_length_rewrite(
@@ -1268,11 +1341,28 @@ class ExpressionMigrator:
         return cls._filter_non_overlapping(edits), flags, added_filesystem_usage
 
     @staticmethod
+    def _is_open_data_member(spans: list[TokenSpan], index: int, context: MigrationContext) -> bool:
+        """Whether `.data` at `index` is a method call, or a field the receiver's class lets it reach.
+
+        A collection's storage is a field, and private now; a method named `data`,
+        or the project's own `data` field, is neither.
+        """
+        if index + 1 < len(spans) and spans[index + 1].token.type is TokenKind.LPAREN:
+            return True
+        resolver = context.resolver
+        if resolver is None or resolver.index is None:
+            return False
+        receiver = resolver.receiver_type(index - 1)
+        return receiver is not None and resolver.index.declares_open_field(receiver, "data")
+
+    @classmethod
     def _collect_manual_flags(
+        cls,
         spans: list[TokenSpan],
         index: int,
         filename: str,
         flags: list[MigrationDiagnostic],
+        context: MigrationContext,
     ) -> None:
         span = spans[index]
         tok = span.token
@@ -1282,6 +1372,8 @@ class ExpressionMigrator:
             and tok.type is TokenKind.IDENT
             and tok.value == "data"
         ):
+            if cls._is_open_data_member(spans, index, context):
+                return
             flags.append(
                 MigrationDiagnostic(
                     path=filename,
@@ -1351,7 +1443,7 @@ class ExpressionMigrator:
         cls,
         spans: list[TokenSpan],
         index: int,
-        var_types: dict[str, str],
+        var_types: ScopedTypeHints,
         field_types: dict[str, str],
         filename: str,
         flags: list[MigrationDiagnostic],
@@ -1460,7 +1552,7 @@ class ExpressionMigrator:
     def _classify_receiver(
         spans: list[TokenSpan],
         dot_index: int,
-        var_types: dict[str, str],
+        var_types: ScopedTypeHints,
         field_types: dict[str, str],
     ) -> str:
         if dot_index <= 0:
@@ -1503,7 +1595,7 @@ class ExpressionMigrator:
                 return "unknown"
             if name[:1].isupper():
                 return "non_collection"
-            vtype = var_types.get(name)
+            vtype = var_types.get(name, dot_index - 1)
             if vtype in COLLECTION_LENGTH_TYPES:
                 return "collection"
             if vtype in FILE_OBJECT_TYPES:
@@ -2008,6 +2100,7 @@ class ClassShape:
     fields: dict[str, str] = field(default_factory=dict)
     methods: dict[str, str] = field(default_factory=dict)
     zero_arg_methods: set[str] = field(default_factory=set)
+    private_members: set[str] = field(default_factory=set)
 
 
 class TypeText:
@@ -2067,6 +2160,10 @@ class DeclarationIndex:
         self._stdlib_scanned: set[Path] = set()
         self._stdlib_classes: dict[str, ClassShape] = {}
         self._stdlib_functions: dict[str, str] = {}
+        # Which PrivateFileRead the project's sources spell, before migration.
+        self._spells_private_read = False
+        self._spells_old_private_read = False
+        self._calls_found = False
 
     def add_source(self, source: str, filename: str) -> None:
         try:
@@ -2074,6 +2171,31 @@ class DeclarationIndex:
         except LexerError:
             return
         DeclarationScanner(spans, source).scan(self.classes, self.functions)
+        for position, span in enumerate(spans):
+            if span.token.type is not TokenKind.IDENT:
+                continue
+            self._spells_private_read = self._spells_private_read or span.token.value == "PrivateFileRead"
+            self._spells_old_private_read = (
+                self._spells_old_private_read or span.token.value == "PrivateFileReadOutcome"
+            )
+            self._calls_found = self._calls_found or (
+                span.token.value == "found"
+                and 0 < position < len(spans) - 2
+                and spans[position - 1].token.type in {TokenKind.DOT, TokenKind.QUESTION_DOT}
+                and spans[position + 1].token.type is TokenKind.LPAREN
+                and spans[position + 2].token.type is TokenKind.RPAREN
+            )
+
+    def restructured_private_reads(self) -> bool:
+        """Whether the project already reads private files through the restructured `PrivateFileRead`.
+
+        It spells `PrivateFileRead` and never the old `PrivateFileReadOutcome`, nor calls a
+        `found()` that only the old class declared. Its `ok()` on such a read was written when
+        `ok()` meant data was read, however the receiver is typed: a declaration, a project
+        method's return type, or `readRegularChild`.
+        """
+        old_found = self._calls_found and not self.project_declares_zero_arg("found")
+        return self._spells_private_read and not self._spells_old_private_read and not old_found
 
     def project_declares_zero_arg(self, method: str) -> bool:
         return any(method in shape.zero_arg_methods for shape in self.classes.values())
@@ -2115,6 +2237,27 @@ class DeclarationIndex:
                 return TypeText.substitute(found, shape.type_params, args)
             pending.extend((TypeText.split(parent)[0], ()) for parent in shape.bases)
         return None
+
+    def declares_open_field(self, type_text: str, name: str) -> bool:
+        """Whether a value of the type has a field `name` its user may reach.
+
+        A project class's own fields count whatever their access, since its code
+        reaches them; a stdlib class's count only when public.
+        """
+        pending = [TypeText.split(type_text)[0]]
+        seen: set[str] = set()
+        while pending:
+            class_name = pending.pop()
+            if class_name in seen:
+                continue
+            seen.add(class_name)
+            shape = self.class_shape(class_name)
+            if shape is None:
+                continue
+            if name in shape.fields:
+                return class_name in self.classes or name not in shape.private_members
+            pending.extend(TypeText.split(parent)[0] for parent in shape.bases)
+        return False
 
     def declares(self, type_text: str, member: str) -> bool:
         """Whether the type, or a base it names, declares a zero-argument method `member`."""
@@ -2177,7 +2320,7 @@ class DeclarationScanner:
                 continue
             member = self._member(index)
             if member is not None:
-                name, type_text, is_call, _, end = member
+                name, type_text, is_call, _, _, end = member
                 if is_call:
                     functions.setdefault(name, type_text)
                 index = end
@@ -2235,18 +2378,20 @@ class DeclarationScanner:
             if member is None:
                 member_index += 1
                 continue
-            member_name, type_text, is_call, zero_arg, end = member
+            member_name, type_text, is_call, zero_arg, private, end = member
             if is_call:
                 shape.methods.setdefault(member_name, type_text)
                 if zero_arg:
                     shape.zero_arg_methods.add(member_name)
             else:
+                if member_name not in shape.fields and private:
+                    shape.private_members.add(member_name)
                 shape.fields.setdefault(member_name, type_text)
             member_index = end
         return close + 1
 
-    def _member(self, index: int, limit: int | None = None) -> tuple[str, str, bool, bool, int] | None:
-        """`[modifiers] Type name (...)|=|;|{` at `index`: name, type, call, zero-arg, next index."""
+    def _member(self, index: int, limit: int | None = None) -> tuple[str, str, bool, bool, bool, int] | None:
+        """`[modifiers] Type name (...)|=|;|{` at `index`: name, type, call, zero-arg, private, next index."""
         spans = self.spans
         stop = len(spans) - 1 if limit is None else limit
         if (
@@ -2264,6 +2409,7 @@ class DeclarationScanner:
         cursor = index
         while cursor < stop and spans[cursor].token.type in _MEMBER_MODIFIERS:
             cursor += 1
+        private = any(spans[modifier].token.type is TokenKind.PRIVATE for modifier in range(index, cursor))
         type_start = cursor
         if cursor >= stop or (
             spans[cursor].token.type is not TokenKind.IDENT and spans[cursor].token.type not in _TYPE_KEYWORDS
@@ -2297,7 +2443,7 @@ class DeclarationScanner:
             if end < len(spans) and spans[end].token.type is TokenKind.LBRACE:
                 body = ExpressionMigrator._find_matching_close(spans, end, TokenKind.LBRACE, TokenKind.RBRACE)
                 end = len(spans) if body is None else body + 1
-            return name, type_text, True, zero_arg, end
+            return name, type_text, True, zero_arg, private, end
         if follower in {TokenKind.EQ, TokenKind.SEMICOLON}:
             end = after
             while end < len(spans) and spans[end].token.type not in {TokenKind.SEMICOLON, TokenKind.EOF}:
@@ -2311,10 +2457,10 @@ class DeclarationScanner:
                     matched = ExpressionMigrator._find_matching_close(spans, end, open_kind, close_kind)
                     end = len(spans) if matched is None else matched
                 end += 1
-            return name, type_text, False, False, end + 1
+            return name, type_text, False, False, private, end + 1
         if follower is TokenKind.LBRACE:
             body = ExpressionMigrator._find_matching_close(spans, after, TokenKind.LBRACE, TokenKind.RBRACE)
-            return name, type_text, False, False, len(spans) if body is None else body + 1
+            return name, type_text, False, False, private, len(spans) if body is None else body + 1
         return None
 
 
@@ -2337,6 +2483,8 @@ class TypeResolver:
         self.outer = outer
         # (token index, name, declared type or None, initializer start or None, element-of start or None)
         self._declarations: list[tuple[int, str, str | None, int | None, tuple[int, int] | None]] = []
+        # The block each declaration is visible in, by its token index.
+        self._visible: dict[int, tuple[int, int]] = {}
         self._classes: list[tuple[int, int, str]] = []
         self._resolving: set[int] = set()
         if index is not None:
@@ -2344,6 +2492,7 @@ class TypeResolver:
 
     def _collect(self) -> None:
         spans = self.spans
+        scopes = DeclarationScopes(spans)
         for position in range(len(spans) - 1):
             kind = spans[position].token.type
             if kind in {TokenKind.CLASS, TokenKind.INTERFACE} and position + 1 < len(spans):
@@ -2359,6 +2508,7 @@ class TypeResolver:
             if kind is TokenKind.VAR and position + 2 < len(spans):
                 if spans[position + 1].token.type is TokenKind.IDENT and spans[position + 2].token.type is TokenKind.EQ:
                     self._declarations.append((position + 1, spans[position + 1].token.value, None, position + 3, None))
+                    self._visible[position + 1] = scopes.scope(position + 1)
                 continue
             if kind is TokenKind.FOR and position + 3 < len(spans):
                 if spans[position + 1].token.type is TokenKind.IDENT and spans[position + 2].token.type is TokenKind.IN:
@@ -2368,12 +2518,14 @@ class TypeResolver:
                     self._declarations.append(
                         (position + 1, spans[position + 1].token.value, None, None, (position + 3, end))
                     )
+                    self._visible[position + 1] = scopes.block_after(end) or scopes.scope(position + 1)
                 continue
             if kind is TokenKind.IDENT or kind in _TYPE_KEYWORDS:
                 declared = self._typed_declaration(position)
                 if declared is not None:
                     name_index, type_text = declared
                     self._declarations.append((name_index, spans[name_index].token.value, type_text, None, None))
+                    self._visible[name_index] = scopes.scope(name_index)
 
     def _typed_declaration(self, position: int) -> tuple[int, str] | None:
         spans = self.spans
@@ -2417,11 +2569,13 @@ class TypeResolver:
         return latest[2]
 
     def _latest(self, name: str, before: int) -> tuple[int, str, str | None, int | None, tuple[int, int] | None] | None:
+        """The latest declaration of `name` before `before` whose block holds `before`."""
         found = None
         for declaration in self._declarations:
             if declaration[0] >= before:
                 break
-            if declaration[1] == name:
+            first, last = self._visible.get(declaration[0], (0, len(self.spans)))
+            if declaration[1] == name and first <= before <= last:
                 found = declaration
         return found
 
@@ -2600,7 +2754,7 @@ class ApiMigrator:
         spans: list[TokenSpan],
         index: int,
         source: str,
-        var_types: dict[str, str],
+        var_types: ScopedTypeHints,
         field_types: dict[str, str],
         filename: str,
         flags: list[MigrationDiagnostic],
@@ -2750,7 +2904,7 @@ class ApiMigrator:
         spans: list[TokenSpan],
         index: int,
         source: str,
-        var_types: dict[str, str],
+        var_types: ScopedTypeHints,
         field_types: dict[str, str],
         context: MigrationContext,
     ) -> TextEdit | None:
@@ -2783,7 +2937,7 @@ class ApiMigrator:
         spans: list[TokenSpan],
         index: int,
         source: str,
-        var_types: dict[str, str],
+        var_types: ScopedTypeHints,
         field_types: dict[str, str],
         filename: str,
         flags: list[MigrationDiagnostic],
@@ -2803,18 +2957,24 @@ class ApiMigrator:
         renamed = RENAMED_PREDICATES.get((receiver_type, tok.value))
         if renamed is not None:
             return TextEdit(spans[index].start, spans[index + 2].end, f"{renamed}()")
-        restructured = RESTRUCTURED_OK_PREDICATES.get(receiver_type)
+        # A receiver typed under the old name (by `readRegularChild`) is the new type in a
+        # project that only spells the new one.
+        current_type = RENAMED_IDENTIFIERS.get(receiver_type, receiver_type)
+        restructured = RESTRUCTURED_OK_PREDICATES.get(current_type)
         if (
             tok.value == "ok"
             and restructured is not None
-            and cls._declared_as(spans, index - 1, receiver_type, context)
+            and (
+                (current_type == receiver_type and cls._declared_as(spans, index - 1, receiver_type, context))
+                or (context.index is not None and context.index.restructured_private_reads())
+            )
         ):
             if collect_flags:
                 cls._flag(
                     flags,
                     filename,
                     tok,
-                    f"`{receiver_type}.ok()` was removed; on the restructured stdlib it meant `{restructured}()`, "
+                    f"`{current_type}.ok()` was removed; on the restructured stdlib it meant `{restructured}()`, "
                     "which replaces it here. Before the restructure it meant the read did not fail.",
                 )
             return TextEdit(spans[index].start, spans[index + 2].end, f"{restructured}()")
@@ -2902,7 +3062,7 @@ class ApiMigrator:
     def receiver_type(
         spans: list[TokenSpan],
         dot_index: int,
-        var_types: dict[str, str],
+        var_types: ScopedTypeHints,
         field_types: dict[str, str],
         context: MigrationContext | None = None,
     ) -> str | None:
@@ -2922,9 +3082,10 @@ class ApiMigrator:
             elif context is not None and context.resolver is not None and context.resolver.index is not None:
                 declared = context.resolver.declared_type(recv.value, dot_index - 1)
                 if declared is None:
-                    declared = var_types.get(recv.value) if var_types.get(recv.value) in RENAMED_IDENTIFIERS else None
+                    hinted = var_types.get(recv.value, dot_index - 1)
+                    declared = hinted if hinted in RENAMED_IDENTIFIERS else None
             else:
-                declared = var_types.get(recv.value)
+                declared = var_types.get(recv.value, dot_index - 1)
         elif recv.type is TokenKind.RPAREN:
             open_paren = ExpressionMigrator._find_matching_open(
                 spans, dot_index - 1, TokenKind.LPAREN, TokenKind.RPAREN
