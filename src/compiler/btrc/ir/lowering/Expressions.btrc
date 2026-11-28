@@ -1165,9 +1165,7 @@ class ExpressionLowerer {
 			return IRNode.commaExpression(operands);
 		}
 		if (node.kind == NK_TERNARY_EXPR) {
-			IRNode ternary = self.lowerTypedTernary(node, varTypes, callableFlow);
-			self.recordValueType(ternary, self.resolvedExpressionType(node, varTypes));
-			return ternary;
+			return self.lowerTypedTernary(node, varTypes, callableFlow);
 		}
 		if (node.kind == NK_INDEX_EXPR) {
 			return self.lowerOwnedIndex(node, varTypes, callableFlow);
@@ -1781,7 +1779,10 @@ class ExpressionLowerer {
 			trueValue = IRNode.cast(resultC, trueValue);
 			falseValue = IRNode.cast(resultC, falseValue);
 		}
-		return IRNode.ternary(condition, trueValue, falseValue);
+		// Contextually typed assignments and nested arms enter here directly.
+		IRNode ternary = IRNode.ternary(condition, trueValue, falseValue);
+		self.recordValueType(ternary, branchExpected != null ? branchExpected : conditionalType);
+		return ternary;
 	}
 
 	private bool optionalPresenceCondition(IRNode? condition) {

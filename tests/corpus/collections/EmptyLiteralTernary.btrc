@@ -11,6 +11,20 @@ class Holder {
 
 int count(Vector<string> values) { return values.length; }
 
+int mapCalls = 0;
+
+Map<string, int> guardedMap(bool fail) {
+	mapCalls++;
+	if (fail) { throw "selected map"; }
+	Map<string, int> values = {"k": 42};
+	return values;
+}
+
+int chooseMap(bool outer, bool inner, bool fail) {
+	Map<string, int> chosen = outer ? (inner ? {} : guardedMap(fail)) : {};
+	return chosen.length;
+}
+
 int main() {
 	Holder? holder = Holder();
 	Holder? missing = null;
@@ -29,6 +43,11 @@ int main() {
 	both.push("z");
 	Vector<string> nested = flag ? (missing != null ? missing.names() : []) : [];
 	print(f"{both.length} {both.get(0)} {nested.length}");
+	assert(chooseMap(false, false, true) == 0);
+	assert(chooseMap(true, true, true) == 0 && mapCalls == 0);
+	assert(chooseMap(true, false, false) == 1 && mapCalls == 1);
+	try { chooseMap(true, false, true); }
+	catch (string message) { assert(message == "selected map" && mapCalls == 2); print(message); }
 	print("PASS: empty literal ternary");
 	return 0;
 }
