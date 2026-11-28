@@ -1,22 +1,22 @@
 // Wide string->number conversions: toDouble() (atof) and toLong() (atol).
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	double d = "3.5".toDouble();
-	assert(d > 3.49 && d < 3.51);
+	Expect.isTrue(d > 3.49 && d < 3.51);
 
 	double neg = "-2.25".toDouble();
-	assert(neg > -2.26 && neg < -2.24);
+	Expect.isTrue(neg > -2.26 && neg < -2.24);
 
 	long n = "123".toLong();
-	assert(n == 123);
+	Expect.intEq(n, 123);
 
 	// Beyond 16 bits but inside every data model's long (long is 32 bits on Windows).
 	long big = "2000000000".toLong();
-	assert(big == 2000000000);
+	Expect.intEq(big, 2000000000);
 
 	long negl = "-77".toLong();
-	assert(negl == -77);
+	Expect.intEq(negl, -77);
 
 	print("PASS: test_string_to_numeric_wide");
 	return 0;

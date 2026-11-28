@@ -1,5 +1,5 @@
 // f-string interpolating a class instance auto-calls its toString().
-#include <assert.h>
+import Library.Testing;
 
 class Pt {
 	public int x;
@@ -14,11 +14,11 @@ class Pt {
 
 int main() {
 	Pt p = new Pt(1, 2);
-	assert(f"p={p}" == "p=(1,2)");
+	Expect.strEq(f"p={p}", "p=(1,2)");
 
 	// two instances in one f-string
 	Pt q = new Pt(3, 4);
-	assert(f"{p}-{q}" == "(1,2)-(3,4)");
+	Expect.strEq(f"{p}-{q}", "(1,2)-(3,4)");
 
 	delete p;
 	delete q;

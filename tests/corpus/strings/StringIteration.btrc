@@ -1,5 +1,5 @@
 // Test string iteration in for-in loops
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// ---- Basic string iteration ----
@@ -8,7 +8,7 @@ int main() {
 	for c in word {
 		count = count + 1;
 	}
-	assert(count == 5);
+	Expect.intEq(count, 5);
 
 	// ---- Count specific character ----
 	string text = "banana";
@@ -18,7 +18,7 @@ int main() {
 			aCount = aCount + 1;
 		}
 	}
-	assert(aCount == 3);
+	Expect.intEq(aCount, 3);
 
 	// ---- Empty string iteration ----
 	string empty = "";
@@ -26,7 +26,7 @@ int main() {
 	for c in empty {
 		emptyCount = emptyCount + 1;
 	}
-	assert(emptyCount == 0);
+	Expect.intEq(emptyCount, 0);
 
 	print("PASS: test_string_iteration");
 	return 0;

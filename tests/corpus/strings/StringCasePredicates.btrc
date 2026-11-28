@@ -1,21 +1,21 @@
 // Case / alphanumeric string predicates: isUpper, isLower, isAlnum.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// isUpper / isLower
-	assert("ABC".isUpper());
-	assert(!"Abc".isUpper());
-	assert("abc".isLower());
-	assert(!"abC".isLower());
+	Expect.isTrue("ABC".isUpper());
+	Expect.isFalse("Abc".isUpper());
+	Expect.isTrue("abc".isLower());
+	Expect.isFalse("abC".isLower());
 
 	// isAlnum
-	assert("abc123".isAlnum());
-	assert(!"abc 1".isAlnum());
+	Expect.isTrue("abc123".isAlnum());
+	Expect.isFalse("abc 1".isAlnum());
 
 	// Empty string is false for every predicate here.
-	assert("".isUpper() == false);
-	assert("".isLower() == false);
-	assert("".isAlnum() == false);
+	Expect.isFalse("".isUpper());
+	Expect.isFalse("".isLower());
+	Expect.isFalse("".isAlnum());
 
 	print("PASS: test_string_case_predicates");
 	return 0;

@@ -1,19 +1,19 @@
 // for-in over a string + char-in-f-string + concat: rebuild a string char by char.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string out = "";
 	for c in "abc" {
 		out = out + f"{c}";
 	}
-	assert(out == "abc");
+	Expect.strEq(out, "abc");
 
 	// reverse via prepend, exercising the same concat path
 	string rev = "";
 	for c in "xyz" {
 		rev = f"{c}" + rev;
 	}
-	assert(rev == "zyx");
+	Expect.strEq(rev, "zyx");
 
 	print("PASS: test_fstring_char_iter_rebuild");
 	return 0;

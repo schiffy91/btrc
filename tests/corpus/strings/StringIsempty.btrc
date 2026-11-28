@@ -1,27 +1,27 @@
 // string.isEmpty() on a string receiver (helper __btrc_isEmpty).
 // The corpus tests isEmpty only on List/Map/Set; isBlank is tested on strings
 // but isEmpty (which is true ONLY for "", unlike isBlank) is not.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// Empty string -> true.
-	assert("".isEmpty() == true);
+	Expect.isTrue("".isEmpty());
 
 	// Any non-empty content -> false.
-	assert("x".isEmpty() == false);
+	Expect.isFalse("x".isEmpty());
 
 	// A single space is NOT empty (this is what distinguishes isEmpty from isBlank).
 	string s = " ";
-	assert(s.isEmpty() == false);
+	Expect.isFalse(s.isEmpty());
 
 	// Whitespace-only string: empty? no. blank? yes.
 	string ws = "   ";
-	assert(ws.isEmpty() == false);
-	assert(ws.isBlank() == true);
+	Expect.isFalse(ws.isEmpty());
+	Expect.isTrue(ws.isBlank());
 
 	// Empty variable.
 	string e = "";
-	assert(e.isEmpty() == true);
+	Expect.isTrue(e.isEmpty());
 
 	print("PASS: test_string_isempty");
 	return 0;

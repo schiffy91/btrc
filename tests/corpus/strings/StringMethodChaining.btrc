@@ -1,15 +1,15 @@
 // Deep chaining of tracked-heap string methods feeding into one another.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// trim -> toLower -> substring -> equals
-	assert("  Hello  ".trim().toLower().substring(0, 3) == "hel");
+	Expect.strEq("  Hello  ".trim().toLower().substring(0, 3), "hel");
 
 	// reverse -> toUpper -> replace
-	assert("abc".reverse().toUpper().replace("C", "X") == "XBA");
+	Expect.strEq("abc".reverse().toUpper().replace("C", "X"), "XBA");
 
 	// chained queries feeding an int comparison
-	assert("  Hi There  ".trim().toLower().indexOf("there") == 3);
+	Expect.intEq("  Hi There  ".trim().toLower().indexOf("there"), 3);
 
 	print("PASS: test_string_method_chaining");
 	return 0;

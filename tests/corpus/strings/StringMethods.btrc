@@ -1,29 +1,29 @@
-#include <assert.h>
+import Library.Testing;
 int main() {
 	string s = "hello world";
-	assert(s.length == 11);
-	assert(s.contains("world"));
-	assert(!s.contains("xyz"));
-	assert(s.startsWith("hello"));
-	assert(s.endsWith("world"));
-	assert(!s.startsWith("world"));
+	Expect.intEq(s.length, 11);
+	Expect.isTrue(s.contains("world"));
+	Expect.isFalse(s.contains("xyz"));
+	Expect.isTrue(s.startsWith("hello"));
+	Expect.isTrue(s.endsWith("world"));
+	Expect.isFalse(s.startsWith("world"));
 	string sub = s.substring(6, 5);
-	assert(sub == "world");
-	assert(s.indexOf("world") == 6);
-	assert(s.indexOf("xyz") == -1);
-	assert(s.charAt(0) == 'h');
+	Expect.strEq(sub, "world");
+	Expect.intEq(s.indexOf("world"), 6);
+	Expect.intEq(s.indexOf("xyz"), -1);
+	Expect.isTrue(s.charAt(0) == 'h');
 	string up = "hello";
-	assert(up.toUpper() == "HELLO");
-	assert(up.toLower() == "hello");
+	Expect.strEq(up.toUpper(), "HELLO");
+	Expect.strEq(up.toLower(), "hello");
 	string padded = "  hi  ";
 	string trimmed = padded.trim();
-	assert(trimmed == "hi");
-	assert(trimmed.length == 2);
+	Expect.strEq(trimmed, "hi");
+	Expect.intEq(trimmed.length, 2);
 	string a = "hello";
 	string b = "hello";
 	string c = "world";
-	assert(a == b);
-	assert(a != c);
+	Expect.strEq(a, b);
+	Expect.strNe(a, c);
 	print("PASS: test_string_methods");
 	return 0;
 }

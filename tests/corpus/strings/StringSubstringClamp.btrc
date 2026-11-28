@@ -1,17 +1,17 @@
 // substring clamping for out-of-range arguments: negative start clamps to 0,
 // and a length exceeding the remaining characters clamps to the end.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string s = "abc";
 
 	// Negative start clamps to 0
-	assert(s.substring(-5, 2) == "ab");
+	Expect.strEq(s.substring(-5, 2), "ab");
 
 	// Overlong length clamps to the end
-	assert(s.substring(1, 100) == "bc");
-	assert(s.substring(0, 100) == "abc");
-	assert(s.substring(2, 50) == "c");
+	Expect.strEq(s.substring(1, 100), "bc");
+	Expect.strEq(s.substring(0, 100), "abc");
+	Expect.strEq(s.substring(2, 50), "c");
 
 	print("PASS: test_string_substring_clamp");
 	return 0;

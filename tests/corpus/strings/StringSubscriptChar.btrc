@@ -1,14 +1,14 @@
 // String subscript s[i] yields a char that is directly comparable and matches charAt.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string s = "hello";
-	assert(s[0] == 'h');
-	assert(s[4] == 'o');
-	assert((int)s[1] == 101);
+	Expect.isTrue(s[0] == 'h');
+	Expect.isTrue(s[4] == 'o');
+	Expect.intEq((int)s[1], 101);
 
 	// subscript and charAt agree
-	assert(s[2] == s.charAt(2));
+	Expect.isTrue(s[2] == s.charAt(2));
 
 	// iterate by index and compare
 	int count = 0;
@@ -17,7 +17,7 @@ int main() {
 			count = count + 1;
 		}
 	}
-	assert(count == 2);
+	Expect.intEq(count, 2);
 
 	print("PASS: test_string_subscript_char");
 	return 0;

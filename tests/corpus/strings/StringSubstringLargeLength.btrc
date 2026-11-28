@@ -1,11 +1,11 @@
 /* A very large requested length clamps to the remaining suffix without signed
  * overflow in start + length. */
-#include <assert.h>
+import Library.Testing;
 
 int main() {
-	assert("abc".substring(1, 2147483647) == "bc");
-	assert("abc".substring(2, 2147483647) == "c");
-	assert("abc".substring(3, 2147483647) == "");
+	Expect.strEq("abc".substring(1, 2147483647), "bc");
+	Expect.strEq("abc".substring(2, 2147483647), "c");
+	Expect.strEq("abc".substring(3, 2147483647), "");
 
 	print("PASS: test_string_substring_large_length");
 	return 0;

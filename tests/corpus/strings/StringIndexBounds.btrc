@@ -1,21 +1,21 @@
 // substring / charAt boundary behavior.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string s = "abc";
 
 	// zero-length substring at the start
-	assert(s.substring(0, 0) == "");
+	Expect.strEq(s.substring(0, 0), "");
 
 	// substring at exactly len with zero length is empty
-	assert(s.substring(3, 1) == "");
+	Expect.strEq(s.substring(3, 1), "");
 
 	// whole string
-	assert(s.substring(0, 3) == "abc");
+	Expect.strEq(s.substring(0, 3), "abc");
 
 	// single char at the last valid index
-	assert(s.charAt(s.length - 1) == 'c');
-	assert(s.substring(2, 1) == "c");
+	Expect.isTrue(s.charAt(s.length - 1) == 'c');
+	Expect.strEq(s.substring(2, 1), "c");
 
 	print("PASS: test_string_index_bounds");
 	return 0;
