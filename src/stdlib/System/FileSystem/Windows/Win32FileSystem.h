@@ -109,18 +109,11 @@ static inline int btrcWinRemoveRecursiveAt(void *parentHandle, const char *name)
 		for (;;) {
 			char *entryName = NULL;
 			int nextStatus = btrcWinDirectoryNext(cursor, &entryName);
-			if (nextStatus != 0) {
-				if (nextStatus != ERROR_NO_MORE_FILES) { result = -1; }
-				break;
-			}
-			if (strcmp(entryName, ".") != 0 && strcmp(entryName, "..") != 0) {
-				if (btrcWinRemoveRecursiveAt(child, entryName) != 0) {
-					btrcWinFree(entryName);
-					result = -1;
-					break;
-				}
-			}
+			if (nextStatus != 0) { result = -1; break; }
+			if (entryName == NULL) { break; }
+			result = btrcWinRemoveRecursiveAt(child, entryName);
 			btrcWinFree(entryName);
+			if (result != 0) { break; }
 		}
 		btrcWinDirectoryClose(cursor);
 	}

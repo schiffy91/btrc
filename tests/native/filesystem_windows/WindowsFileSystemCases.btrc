@@ -556,8 +556,13 @@ void caseTextFiles(string root) {
 void caseHandleCount(string root) {
 	string directoryPath = join(root, "handles");
 	check(FileSystem.mkdir(directoryPath, 0o700) == 0, "create the handle directory");
+	var empty = Directory(directoryPath).stream();
+	check(empty.ok() && empty.name() == "" && !empty.next() && !empty.failed() && empty.close(), "empty directory reaches EOF");
 	string filePath = join(directoryPath, "file.txt");
 	writeFile(filePath, "handles");
+	var single = Directory(directoryPath).stream();
+	check(single.name() == "" && single.next() && single.name() == "file.txt", "stream includes the first entry");
+	check(!single.next() && !single.next() && single.ok() && single.close(), "normal EOF is repeatable");
 	int before = btrcTestHandleCount();
 	for (int cycle = 0; cycle < 200; cycle++) {
 		check(FileSystem.openFileExact(filePath).value().close().ok(), "file cycle");

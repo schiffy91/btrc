@@ -899,11 +899,7 @@ class DirectoryHandle {
 	///
 	/// @returns the entry, `isDone()` after the last one, or the error; on Unix an
 	/// entry removed between the listing and its snapshot is `FS_CHANGED`
-	/// @platform windows partial The provider expects the cursor to end with
-	/// `ERROR_NO_MORE_FILES`, but the cursor ends with status 0 and no name, so the
-	/// step after the last entry is an `FS_IO` failure with native code 0 instead of
-	/// `isDone()`; treat that failure as the end. An entry removed before its
-	/// snapshot is skipped instead of reported.
+	/// @platform windows partial Entries that disappear before the snapshot are skipped.
 	public DirectoryStep next() {
 		if (!self.isOpen()) {
 			return DirectoryStep.Err(FileSystemError.closed("read directory entry", self._path));
@@ -1102,11 +1098,6 @@ class TemporaryDirectory {
 	/// else removed it; `FS_CHANGED` when the path now names another object, which
 	/// is left alone; `FS_IO` when removing fails; `FS_ALREADY_CLOSED` on a later
 	/// call
-	/// @platform windows partial The provider's recursive delete expects the
-	/// directory cursor to end with `ERROR_NO_MORE_FILES`; the cursor ends with a
-	/// null name instead, which the delete passes to `strcmp`, so closing a
-	/// directory crashes the program. This package has no other way to remove a
-	/// directory tree on Windows.
 	public FileSystemCloseResult close() {
 		if (!self._open) {
 			return FileSystemCloseResult.AlreadyClosed();

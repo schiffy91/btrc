@@ -173,11 +173,6 @@ class FileStatus {
 /// it closes itself. A name is only a name and can change before it is used; use
 /// `DirectoryHandle` when that matters.
 ///
-/// @platform windows partial The Windows cursor reads the first entry as it
-/// opens, so the first `next()` moves past that name: read `name()` once before
-/// calling `next()` to get it. An empty directory gives `ok()` false, and
-/// reaching the end sets `failed()`.
-///
 /// @example
 /// ```btrc
 /// import Library.System.FileSystem;
@@ -257,8 +252,6 @@ class Directory {
 	///
 	/// @returns the names; empty, with `failed()` true, when the directory cannot be
 	/// opened; the names before the failure when reading fails
-	/// @platform windows partial The first name is missing and an empty directory
-	/// sets `failed()`; see `DirectoryStream`.
 	public Vector<string> entries() {
 		Vector<string> result = [];
 		self.ioFailed = false;
@@ -763,10 +756,6 @@ class FileSystem {
 	///
 	/// @returns 0 when nothing is at the path afterwards, including when nothing was
 	/// there; -1 on failure, which can leave part of a tree removed
-	/// @platform windows partial The provider's recursive delete expects the
-	/// directory cursor to end with `ERROR_NO_MORE_FILES`; the cursor ends with a
-	/// null name instead, which the delete passes to `strcmp`, so removing a
-	/// directory crashes the program. Removing a file or a link works.
 	class int removeRecursive(string path) {
 		if (path == null || path.isEmpty()) { return -1; }
 		FileStatus status = FileStatus(path);
@@ -832,7 +821,6 @@ class FileSystem {
 	///
 	/// @returns the names except "." and "..", in the order the system returns them;
 	/// empty when the directory cannot be opened
-	/// @platform windows partial The first name is missing; see `DirectoryStream`.
 	/// @see Directory.entries
 	class Vector<string> listDir(string path) {
 		Directory dir = Directory(path);

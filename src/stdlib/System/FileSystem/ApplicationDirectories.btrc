@@ -20,10 +20,8 @@
 //! a missing or relative `HOME`, and `FS_UNSUPPORTED` on a platform without
 //! roots.
 //!
-//! @platform windows partial The state and configuration roots are both
-//! `FOLDERID_LocalAppData` and the cache root is `FOLDERID_RoamingAppData`, so a
-//! cache kept there roams with the user's profile. For a local cache, join the
-//! state root with "Cache".
+//! @platform windows full State uses LocalAppData, cache uses its Cache directory,
+//! and configuration uses RoamingAppData.
 //! @platform android unsupported Resolution always fails with `FS_UNSUPPORTED`:
 //! Android's per-app directories come from the Java `Context`, which no provider
 //! reaches.
@@ -272,7 +270,7 @@ class ApplicationDirectoryResolver {
 		if (!resolved.ok()) {
 			return ApplicationDirectoryResolve.Err(resolved.error());
 		}
-		return ApplicationDirectoryResolve.Ok(ApplicationDirectoryRoots(resolved.localData(), resolved.roamingData(), resolved.cacheRoot()));
+		return ApplicationDirectoryResolve.Ok(ApplicationDirectoryRoots(resolved.localData(), resolved.cacheRoot(), resolved.roamingData()));
 	}
 
 	/// Resolves the three roots within a length budget.
