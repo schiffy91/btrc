@@ -43,6 +43,24 @@ import Library.UI.Native.Shim.DialogPump;
 
 /* The public attachment retains the work result. Its scope registration owns
  * physical detach, so a drained work failure does not strand the owning scope. */
+class ShimMenuPresentation implements IApplicationWork {
+	private ShimWindow window;
+	private ShimMenuSession session;
+	private int viewId;
+	private double x;
+	private double y;
+
+	public ShimMenuPresentation(ShimWindow window, ShimMenuSession session, int viewId, double x, double y) {
+		self.window = window; self.session = session; self.viewId = viewId; self.x = x; self.y = y;
+	}
+
+	public void run() {
+		if (!self.session.isOpen()) { return; }
+		try { self.window.presentMenu(self.session, self.viewId, self.x, self.y); }
+		catch (string error) { self.session.cancel(); throw error; }
+	}
+}
+
 class ShimHostOwnerRegistration implements ICallbackRegistration {
 	private ShimHostAttachment _attachment;
 	public ShimHostOwnerRegistration(ShimHostAttachment attachment) { self._attachment = attachment; }
@@ -373,7 +391,11 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 		var window = self.windowOwning(native);
 		if (window == null) { throw "Attach the view to a window before showing its context menu"; }
 		var session = self.menuSession(false, handler, owner);
-		try { session.append(menu, 0); window.showMenu(session, native, x, y); }
+		try {
+			session.append(menu, 0);
+			window.trackMenu(session);
+			session.defer(self, ShimMenuPresentation(window, session, native.node().id, x, y));
+		}
 		catch (string error) { session.cancel(); throw error; }
 		return session;
 	}

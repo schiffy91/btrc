@@ -135,27 +135,27 @@ platform's). `Library.UI.Native.KeyChords` makes shortcuts configurable:
 targets and Ctrl elsewhere), and a `KeyChordMap` binds the caller's action
 numbers to chords, rebinds and unbinds them, and as an `IWindowKeyHandler`
 calls its `IKeyChordHandler` for the first chord a key press matches.
-`AppKeyCode` covers every letter and digit, `- = , . /` and the page keys
-(the page keys only on macOS for now).
+`AppKeyCode` covers every letter and digit, `- = , . /` and the page keys on keyboards that provide them.
 
-`IView.onTouch` delivers raw touch frames (`AppTouchEvent`): every touch on
-the surface with a stable id, its phase (began, moved, stationary, ended,
-cancelled), its normalized position and the same position in points of the
-surface, and a monotonic timestamp. A stream belongs to the view whose
-handler consumed its first frame. `GUI.touchCapability()` says which streams
-the target delivers and why the others are missing:
+`IView.onTouch` delivers contact frames with stable IDs, phases, positions
+and a monotonic timestamp. The view that consumes the first frame keeps
+the stream until it ends or the system cancels it. Direct positions are
+view-local points. Indirect positions are normalized over the reporting
+surface. `GUI.touchCapability()` describes the raw streams.
 
-| Target | Touches |
+| Target | Touch input and system gestures |
 | --- | --- |
-| macOS | indirect (trackpad) through `NSTouch`, with the view's `allowedTouchTypes` set to indirect |
-| iOS | direct (screen), every finger of each `UIEvent` |
-| Linux (Wayland) | none: Wayland gives clients no raw touchpad contacts, and `wl_touch` is not bound yet |
-| Windows | none: precision-touchpad contacts come only as Raw Input HID reports, which the provider does not parse |
-| Android | none: the view bridge forwards only the first pointer of a `MotionEvent`, as the mouse |
+| macOS | AppKit delivers individual trackpad fingers through `NSTouch`. A system shortcut such as switching Spaces can cancel the stream. |
+| iOS and iPadOS | UIKit delivers the contacts of each `UIEvent`. Indirect and indirect-pointer touches carry the position UIKit supplies. UIKit does not expose the individual fingers on a trackpad. System edge gestures and interruptions can cancel touches. |
+| Windows | `WM_POINTER` provides touchscreens and supported precision touchpads. The foreground Raw Input digitizer collection supplies other precision touchpad reports. Windows can reserve navigation gestures. |
+| Android | A `MotionEvent` supplies every pointer and its ID. Touchscreen coordinates are direct. A touchpad supplies indirect contacts when Android reports them to the view. System navigation or a parent taking a gesture can send `ACTION_CANCEL`. |
+| Wayland | `wl_touch` delivers touchscreen frames. Compositors with `zwp_pointer_gestures_v1` can deliver pinch, swipe and hold gestures. They may consume or cancel their own shortcuts. The protocol exposes no individual trackpad contacts. |
 
-On the other targets `onTouch` subscriptions are accepted and never called.
-Scroll (with phase and momentum phase) and magnify events keep arriving for
-mice and for the same fingers.
+A Wayland gesture carries its finger count, pointer position at begin and
+measured changes in translation, scale and rotation. A raw-only handler
+receives contact frames. A handler that also implements
+`IViewTouchGestureHandler` receives compositor gestures in
+`AppTouchEvent.gesture` with an empty contact list.
 
 `Library.UI.Native.TouchGestures` recognizes gestures from those frames: a
 `TouchGestureSet` hands each frame to every recognizer it holds, so they run
@@ -173,22 +173,31 @@ another path to anything such a gesture does.
 `Library.UI.Native.TouchRecording` replays a recorded stream headless.
 `TouchRecording.parse` reads a small text form (`surface`, `frame` and
 `touch` lines) and `replay` runs it through the `TouchFrameAssembler` the shim
-provider builds frames with; [TouchGestures.btrc](../../../../tests/corpus/stdlib/TouchGestures.btrc)
-is the example.
+provider uses. The corpus includes [TouchGestures.btrc](../../../../tests/corpus/stdlib/TouchGestures.btrc).
 
 `Library.UI.Native.Menu` describes native menus: a `Menu` of action items
 (the caller's positive ids, a title, enabled, checked and an optional
 `KeyChord` key equivalent), separators and submenus. `GUI.showContextMenu(view,
 x, y, menu, handler, owner)` pops one up over a view at view-local points on
 the executor turn after the call, never inside the input handler that asks,
-and `GUI.setMenuBar(bar, handler, owner)` installs a `MenuBar` in the system
-menu bar until the registration is cancelled (macOS adds the application menu
-with Settings, Hide and Quit, and the Window menu). The chosen id reaches
-`IMenuHandler.menuItemChosen` on the UI executor after the menu closes. Only
-macOS has both today: the shim provider's C contract has no menus, so on
-Linux, Windows, Android and iOS `GUI.hasSystemMenuBar()` and
-`GUI.hasNativeContextMenus()` are false and the two calls throw; draw menus in
-a window there.
+and `GUI.setMenuBar(bar, handler, owner)` installs a `MenuBar` until the registration is cancelled. Query `GUI.hasSystemMenuBar()` and
+`GUI.hasNativeContextMenus()` for the current provider. Each platform maps
+the same menu tree and key equivalents to its presentation.
+
+| Target | Menu bar | Context menu |
+| --- | --- | --- |
+| macOS | AppKit adds the application and Window menus to the system bar | `NSMenu` |
+| Windows | Each window installs an `HMENU` and accelerator table | `TrackPopupMenuEx` |
+| Wayland | Each window draws its bar above the content | Grabbed `xdg_popup` surfaces, including nested menus |
+| Android | The activity's options menu and action bar | An anchored `PopupMenu` |
+| iPadOS | `UIMenuBuilder` and hardware-keyboard equivalents | UIKit context menu, with the edit-menu presentation on earlier supported versions |
+| iPhone | UIKit reserves the system menu bar for iPad | UIKit context menu |
+
+A chosen action reaches `IMenuHandler.menuItemChosen` on the UI executor.
+`MenuRecording` replays action IDs and dismissal without a display. It uses
+the same snapshot of enabled actions as the shim, including disabled
+submenus. A popup delivers one choice. A replay with `bar = true` accepts
+additional choices before dismissal.
 
 `GUI.chooseDirectory(request)` runs the provider's modal directory picker
 (see `IDirectoryPicker.btrc`). `GUI.chooseFile(request)` runs the provider's
