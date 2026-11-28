@@ -1,0 +1,69 @@
+import Library.Core.Time.Timer;
+import Library.Media.Audio;
+import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+
+#include <assert.h>
+
+struct NativeAudioProbe {
+	Atomic<uint>* calls;
+	Atomic<uint>* failed;
+	int inputs;
+	int maximum;
+};
+
+@realtime void inspectNativePeriod(void* pointer, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) {
+	struct NativeAudioProbe* state = (struct NativeAudioProbe*)pointer;
+	uint first = state->calls->fetchAdd(1u, MemoryOrder.RELAXED);
+	if (block.inputChannelCount != state->inputs || block.outputChannelCount != 1 || block.frameCount < 1 || block.frameCount > state->maximum || block.streamEpoch == 0ULL || block.hostTimeNanoseconds == 0ULL || inputs.length != (size_t)(state->inputs * block.frameCount) || outputs.length != (size_t)block.frameCount || (first == 0u && (block.flags & (uint)AUDIO_BLOCK_OUTPUT_DISCONTINUITY) == 0u)) { state->failed->store(1u, MemoryOrder.RELEASE); }
+	RealtimeAudioSamples.silence(outputs);
+}
+
+int main(int argc, char** argv) {
+	bool duplex = argc > 1 && strcmp(argv[1], "duplex") == 0;
+	var opened = Audio.createDevice();
+	if (!opened.succeeded()) { print(opened.message()); return 1; }
+	var provider = opened.provider();
+	var listed = provider.inventory();
+	assert(listed.succeeded());
+	var inventory = listed.inventory();
+	AudioDeviceDescriptor? output = inventory.defaultOutput();
+	AudioDeviceDescriptor? input = inventory.defaultInput();
+	for (int i = 0; i < inventory.length; i++) {
+		var row = inventory.at(i);
+		assert(!row.name().isEmpty() && !row.id().isEmpty());
+		if (i > 0) { assert(inventory.at(i - 1).id() < row.id()); }
+		if (output == null && row.hasOutput()) { output = row; }
+		if (input == null && row.hasInput()) { input = row; }
+	}
+	if (output == null || (duplex && input == null)) { print("No audio endpoint for the requested direction"); return 77; }
+	var capability = output.streamCapability();
+	int rate = capability.isKnown() ? capability.currentSampleRate() : 48000;
+	int frames = capability.isKnown() ? capability.currentBufferFrames() : 128;
+	if (frames < 16 || frames > 8192) { frames = 128; }
+	var stream = AudioStreamRequest(rate, frames);
+	var channels = AudioChannelSelection([output.outputChannels() - 1]);
+	var request = DuplexAudioOpenRequest.outputOnly(inventory.generation(), output.id(), channels, stream);
+	if (duplex && input != null) { request = DuplexAudioOpenRequest.duplex(inventory.generation(), input.id(), AudioChannelSelection([input.inputChannels() - 1]), output.id(), channels, stream); }
+	Atomic<uint> calls;
+	Atomic<uint> failed;
+	calls.init(0u);
+	failed.init(0u);
+	struct NativeAudioProbe context = {&calls, &failed, duplex ? 1 : 0, frames};
+	var program = RealtimeAudioProgram(inspectNativePeriod, &context);
+	var stale = DuplexAudioOpenRequest.outputOnly(inventory.generation() + 1ULL, output.id(), channels, stream);
+	assert(provider.openDuplex(stale, program).status() == AUDIO_DEVICE_STALE_INVENTORY);
+	var result = provider.openDuplex(request, program);
+	if (!result.succeeded()) { print(result.message()); return 1; }
+	var session = result.session();
+	assert(provider.close() == AUDIO_DEVICE_BUSY);
+	assert(session.start() == AUDIO_DEVICE_OK && session.streamEpoch() != 0ULL);
+	for (int i = 0; i < 200 && calls.load(MemoryOrder.ACQUIRE) < 3u; i++) { Timer.sleepMillis(10); }
+	assert(session.suspend() == AUDIO_DEVICE_OK && session.drain() == AUDIO_DEVICE_OK);
+	uint drained = calls.load(MemoryOrder.ACQUIRE);
+	Timer.sleepMillis(20);
+	assert(drained >= 3u && calls.load(MemoryOrder.ACQUIRE) == drained && failed.load(MemoryOrder.ACQUIRE) == 0u);
+	assert(session.close() == AUDIO_DEVICE_OK && provider.close() == AUDIO_DEVICE_OK);
+	print("PASS native audio callbacks and drain");
+	return 0;
+}

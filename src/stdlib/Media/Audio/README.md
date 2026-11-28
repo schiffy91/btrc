@@ -15,7 +15,7 @@ portable types and never name a platform module. Each platform's native
 bindings, include directories and frameworks are declared in the same
 `btrc.toml`.
 
-Both providers share one provider shell in `AudioDevice.btrc`:
+The providers share one provider shell in `AudioDevice.btrc`:
 `PlatformAudioDeviceProvider` owns the session lease, the retained failed
 setup and the `openDuplex` sequence, and each platform supplies only an
 `IAudioDevicePlatform` (hardware inventory plus `prepare`) and a stream that
@@ -24,6 +24,16 @@ implements `IAudioSessionBackend`. `MacOSAudioDevice.open()`,
 validated `AudioDeviceProviderOpenOutcome`. Interleaved channel selection and silence go through
 `RealtimeAudioSamples` in `RealtimeAudio.btrc`, which composing programs can
 use too.
+
+On iOS, AVAudioSession supplies route UIDs and RemoteIO supplies interleaved
+float PCM. The provider exposes the current output route and available input
+ports. A known capability reports the current route's observed sample rate and
+the range of client block sizes. Open configures the app's shared audio session,
+prefers the requested input, rate and IO duration, and rejects a route change
+that prevents the requested connection. The app must grant microphone access
+before opening input. A removed route or interrupted session reports its fault
+at drain. Close releases RemoteIO and restores the app's category, mode and
+preferred settings.
 
 ## Device loss and stalled devices
 

@@ -669,22 +669,28 @@ class AudioChannelSelection {
 class AudioStreamRequest {
 	private int _sampleRate;
 	private int _bufferFrames;
+	private bool _exclusive;
 
 	/// Asks for a rate and a buffer size.
 	///
 	/// @param sampleRate hertz, 8000 to 768000
 	/// @param bufferFrames frames per callback, 16 to 8192
+	/// @param exclusive require exclusive access to the native stream when true
 	/// @throws "invalid audio stream request" when either is out of range
-	public AudioStreamRequest(int sampleRate, int bufferFrames) {
+	public AudioStreamRequest(int sampleRate, int bufferFrames, bool exclusive = false) {
 		if (sampleRate < 8000 || sampleRate > 768000 || bufferFrames < 16 || bufferFrames > 8192) { throw "invalid audio stream request"; }
 		self._sampleRate = sampleRate;
 		self._bufferFrames = bufferFrames;
+		self._exclusive = exclusive;
 	}
 
 	/// The usual request: 48000 Hz in blocks of 128 frames.
 	///
 	/// @returns a new request
 	class AudioStreamRequest defaults() { return AudioStreamRequest(48000, 128); }
+
+	/// Whether shared access is unacceptable for this request.
+	public bool exclusive() { return self._exclusive; }
 
 	/// The requested sample rate.
 	///
