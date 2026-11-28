@@ -968,9 +968,29 @@ class SemanticTypeSystem {
 		return pointerDepth + (typeExpr.isArray ? 1 : 0);
 	}
 
-	class bool typeVolatileAtDepthInner(Node? typeExpr, Map<string, Node> typedefs, int depth, Map<string, bool> visiting) {
+	/* The pointer layers spelled between an explicit `volatile` and the
+	 * declared object. btrc's `volatile` qualifies the type spelled before the
+	 * `*`s, as C's does: `volatile T* p` points to a volatile T. A reference
+	 * base (string, a class or interface, a pointer typedef) is that reference
+	 * itself, as C qualifies a typedef'd pointer, and `?` on it adds no layer;
+	 * a class reference's own pointer is never spelled. The reference
+	 * compiler's TypeSystem.volatile_pointer_layers. */
+	class int volatilePointerLayers(Node typeExpr, Analyzed analyzed) {
+		string base = typeExpr.base;
+		if (analyzed.isClass(base) || analyzed.isGenericClass(base) || analyzed.isInterface(base)) { return 0; }
+		bool reference = base == "string" || base == "Thread" || base == "Mutex" || base == "__fn_ptr" || base == "__realtime_fn_ptr";
+		if (!reference && typeExpr.genericArgs().length == 0 && analyzed.typedefTable.has(base)) {
+			reference = TypeComposition.resolvedReferenceShape(analyzed.typedefTable.get(base));
+		}
+		int depth = typeExpr.pointerDepth;
+		if (TypeComposition.nullableCollapsesReferenceLayer(typeExpr, reference)) { depth = depth - 1; }
+		return depth;
+	}
+
+	class bool typeVolatileAtDepthInner(Node? typeExpr, Analyzed analyzed, int depth, Map<string, bool> visiting) {
 		if (typeExpr == null || depth < 0) { return false; }
-		int directDepth = typeExpr.isArray ? 1 : 0;
+		Map<string, Node> typedefs = analyzed.typedefTable;
+		int directDepth = SemanticTypeSystem.volatilePointerLayers(typeExpr, analyzed) + (typeExpr.isArray ? 1 : 0);
 		if (typeExpr.isVolatile && depth == directDepth) { return true; }
 		if (typeExpr.genericArgs().length > 0 || !typedefs.has(typeExpr.base) || visiting.has(typeExpr.base)) {
 			return false;
@@ -978,14 +998,14 @@ class SemanticTypeSystem {
 		visiting.put(typeExpr.base, true);
 		Node target = typedefs.get(typeExpr.base);
 		int shift = SemanticTypeSystem.qualifierAppliedStorageLayers(typeExpr, target);
-		bool result = SemanticTypeSystem.typeVolatileAtDepthInner(target, typedefs, depth - shift, visiting);
+		bool result = SemanticTypeSystem.typeVolatileAtDepthInner(target, analyzed, depth - shift, visiting);
 		visiting.remove(typeExpr.base);
 		return result;
 	}
 
-	class bool typeVolatileAtDepth(Node? typeExpr, Map<string, Node> typedefs, int depth) {
+	class bool typeVolatileAtDepth(Node? typeExpr, Analyzed analyzed, int depth) {
 		Map<string, bool> visiting = {};
-		return SemanticTypeSystem.typeVolatileAtDepthInner(typeExpr, typedefs, depth, visiting);
+		return SemanticTypeSystem.typeVolatileAtDepthInner(typeExpr, analyzed, depth, visiting);
 	}
 
 	class bool typeConstAtDepthInner(Node? typeExpr, Map<string, Node> typedefs, int depth, Map<string, bool> visiting) {
@@ -1014,9 +1034,17 @@ class SemanticTypeSystem {
 		return SemanticTypeSystem.typeConstAtDepthInner(typeExpr, typedefs, depth, visiting);
 	}
 
-	class bool typeEffectiveOuterVolatile(Node? typeExpr, Map<string, Node> typedefs) {
+	/* Whether a source `volatile` qualifies the declared object (or array
+	 * element) itself; behind spelled pointer layers it qualifies the pointee,
+	 * which CTypeLowerer.lower spells in the type. */
+	class bool typeVolatileQualifiesObject(Node? typeExpr, Analyzed analyzed) { return typeExpr != null && typeExpr.isVolatile && SemanticTypeSystem.volatilePointerLayers(typeExpr, analyzed) == 0; }
+
+	/* Whether the declared object is volatile, explicitly or through a
+	 * typedef: `volatile int* p` and `V*` (V aliasing volatile int) are not. */
+	class bool typeEffectiveOuterVolatile(Node? typeExpr, Analyzed analyzed) {
 		if (typeExpr == null) { return false; }
-		if (typeExpr.isVolatile) { return true; }
+		if (typeExpr.isVolatile && SemanticTypeSystem.volatilePointerLayers(typeExpr, analyzed) == 0) { return true; }
+		Map<string, Node> typedefs = analyzed.typedefTable;
 		if (typeExpr.genericArgs().length > 0 || !typedefs.has(typeExpr.base)) {
 			return false;
 		}
@@ -1028,12 +1056,13 @@ class SemanticTypeSystem {
 		}
 		if (pointerDepth > 0) { return false; }
 		Map<string, bool> visiting = {};
-		return SemanticTypeSystem.typeEffectiveOuterVolatileInner(target, typedefs, visiting);
+		return SemanticTypeSystem.typeEffectiveOuterVolatileInner(target, analyzed, visiting);
 	}
 
-	class bool typeEffectiveOuterVolatileInner(Node? typeExpr, Map<string, Node> typedefs, Map<string, bool> visiting) {
+	class bool typeEffectiveOuterVolatileInner(Node? typeExpr, Analyzed analyzed, Map<string, bool> visiting) {
 		if (typeExpr == null) { return false; }
-		if (typeExpr.isVolatile) { return true; }
+		if (typeExpr.isVolatile && SemanticTypeSystem.volatilePointerLayers(typeExpr, analyzed) == 0) { return true; }
+		Map<string, Node> typedefs = analyzed.typedefTable;
 		if (typeExpr.genericArgs().length > 0 || !typedefs.has(typeExpr.base) || visiting.has(typeExpr.base)) {
 			return false;
 		}
@@ -1046,7 +1075,7 @@ class SemanticTypeSystem {
 		}
 		bool result = false;
 		if (pointerDepth == 0) {
-			result = SemanticTypeSystem.typeEffectiveOuterVolatileInner(target, typedefs, visiting);
+			result = SemanticTypeSystem.typeEffectiveOuterVolatileInner(target, analyzed, visiting);
 		}
 		visiting.remove(typeExpr.base);
 		return result;
@@ -1054,18 +1083,19 @@ class SemanticTypeSystem {
 
 	class bool typeEffectiveOuterConst(Node? typeExpr, Map<string, Node> typedefs) { return SemanticTypeSystem.typeConstAtDepth(typeExpr, typedefs, 0); }
 
-	class int typeVolatileMaxDepthInner(Node? typeExpr, Map<string, Node> typedefs, Map<string, bool> visiting) {
+	class int typeVolatileMaxDepthInner(Node? typeExpr, Analyzed analyzed, Map<string, bool> visiting) {
 		if (typeExpr == null) { return -1; }
 		int result = -1;
 		if (typeExpr.isVolatile) {
-			result = typeExpr.isArray ? 1 : 0;
+			result = SemanticTypeSystem.volatilePointerLayers(typeExpr, analyzed) + (typeExpr.isArray ? 1 : 0);
 		}
+		Map<string, Node> typedefs = analyzed.typedefTable;
 		if (typeExpr.genericArgs().length > 0 || !typedefs.has(typeExpr.base) || visiting.has(typeExpr.base)) {
 			return result;
 		}
 		visiting.put(typeExpr.base, true);
 		Node target = typedefs.get(typeExpr.base);
-		int nested = SemanticTypeSystem.typeVolatileMaxDepthInner(target, typedefs, visiting);
+		int nested = SemanticTypeSystem.typeVolatileMaxDepthInner(target, analyzed, visiting);
 		visiting.remove(typeExpr.base);
 		if (nested < 0) { return result; }
 		int inherited = SemanticTypeSystem.qualifierAppliedStorageLayers(typeExpr, target) + nested;
@@ -1073,9 +1103,9 @@ class SemanticTypeSystem {
 		return result;
 	}
 
-	class int typeVolatileMaxDepth(Node? typeExpr, Map<string, Node> typedefs) {
+	class int typeVolatileMaxDepth(Node? typeExpr, Analyzed analyzed) {
 		Map<string, bool> visiting = {};
-		return SemanticTypeSystem.typeVolatileMaxDepthInner(typeExpr, typedefs, visiting);
+		return SemanticTypeSystem.typeVolatileMaxDepthInner(typeExpr, analyzed, visiting);
 	}
 
 

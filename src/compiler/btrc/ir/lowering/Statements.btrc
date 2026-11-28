@@ -606,9 +606,9 @@ class StatementLowerer implements ITryBodyLowering {
 				IRNode arrayDecl = IRNode.arrayDeclaration(baseC, node.name, localArraySize, ainit);
 				((IRDeclarationPayload)arrayDecl.payload).isStatic = node.type.isStatic;
 				((IRDeclarationPayload)arrayDecl.payload).isExtern = node.type.isExtern;
-				((IRDeclarationPayload)arrayDecl.payload).isVolatile = node.type.isVolatile;
+				((IRDeclarationPayload)arrayDecl.payload).isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(node.type, self.analyzed);
 				Node arrayStorageType = self.cTypes.resolveBodyType(node.type, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
-				((IRDeclarationPayload)arrayDecl.payload).effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(arrayStorageType, self.analyzed.typedefTable);
+				((IRDeclarationPayload)arrayDecl.payload).effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(arrayStorageType, self.analyzed);
 				if (aggregatePlan != null) {
 					AggregateDeclarationPlan concretePlan = aggregatePlan;
 					concretePlan.emitBefore(out);
@@ -710,8 +710,8 @@ class StatementLowerer implements ITryBodyLowering {
 				((IRDeclarationPayload)vdecl.payload).isStatic = node.type.isStatic;
 				((IRDeclarationPayload)vdecl.payload).isExtern = node.type.isExtern;
 				((IRDeclarationPayload)vdecl.payload).isRegister = node.type.isRegister;
-				((IRDeclarationPayload)vdecl.payload).isVolatile = node.type.isVolatile;
-				((IRDeclarationPayload)vdecl.payload).effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(declType, self.analyzed.typedefTable);
+				((IRDeclarationPayload)vdecl.payload).isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(node.type, self.analyzed);
+				((IRDeclarationPayload)vdecl.payload).effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(declType, self.analyzed);
 			}
 			self.context.recordLocal(vdecl);
 			out.push(vdecl);

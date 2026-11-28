@@ -15,7 +15,6 @@ from src.compiler.python.abi.declarations import DEALLOC_FREE, RETURN_ALIAS, RET
 from src.compiler.python.abi.hosted import HOSTED_ABI
 from src.compiler.python.analyzer.ownership import OwnershipAnalyzer
 from src.compiler.python.analyzer.program import AnalyzedProgram
-from src.compiler.python.analyzer.storage import StorageModel
 from src.compiler.python.analyzer.types import (
     STRING_CONVERSIONS,
     STRING_METHODS,
@@ -945,12 +944,9 @@ class CallableSignatureLowerer:
         return IRParam(
             c_type=c_type if isinstance(c_type, CType) else CType(text=c_type),
             name=self.source_binding_c_name(name),
-            is_volatile=bool(represented_type and represented_type.is_volatile),
+            is_volatile=self._types.volatile_qualifies_object(represented_type),
             is_register=bool(type_expr and type_expr.is_register),
-            effective_is_volatile=StorageModel.effective_outer_volatile(
-                represented_type,
-                self._analyzed.typedef_table,
-            ),
+            effective_is_volatile=self._types.effective_outer_volatile(represented_type),
         )
 
 

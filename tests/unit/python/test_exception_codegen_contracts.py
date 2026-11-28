@@ -300,13 +300,6 @@ def test_unmodified_aggregate_parameter_is_not_volatile():
         int main() { return run(0); }
         """,
         """
-        int main() {
-            volatile int value = 0;
-            volatile int* alias = &value;
-            return alias[0];
-        }
-        """,
-        """
         void mutate(int* value) { *value = 1; }
         void forwardMutation(int* value) { mutate(value); }
         int main() {
@@ -410,14 +403,28 @@ def test_effectful_index_keeps_source_storage_provenance_across_try_throw(
         emit_c(source)
 
 
-def test_outer_volatile_pointer_global_uses_cross_front_declarator_semantics():
+def test_spelled_volatile_pointer_qualifies_its_pointee_in_both_fronts():
     emitted = emit_c("""
         int value = 7;
         volatile int* pointer = &value;
         int main() { return *pointer == 7 ? 0 : 1; }
     """)
 
-    assert "int* volatile pointer = (&value);" in emitted
+    assert "volatile int* pointer = (&value);" in emitted
+
+
+def test_address_of_a_volatile_object_keeps_its_qualifier():
+    source = """
+        int main() {
+            volatile int value = 0;
+            volatile int* alias = &value;
+            return alias[0];
+        }
+    """
+    assert not analyze_source(source).errors
+    emitted = emit_c(source)
+    assert "volatile int value = 0;" in emitted
+    assert "volatile int* alias = (&value);" in emitted
 
 
 def test_unaliased_and_shadowed_setjmp_storage_remains_supported():

@@ -251,7 +251,7 @@ class DeclarationLowerer {
              * A module emits its own aliases before shared declarations merge. */
 			if (self.context.declarationsElsewhere && !SemanticTypeSystem.isIdentityTypedef(d, self.analyzed)) {
 				IRTypedefDef definition = IRTypedefDef(self.cTypes.lower(d.original), d.alias);
-				definition.isVolatile = d.original.isVolatile;
+				definition.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(d.original, self.analyzed);
 				m.typedefDefs.push(definition);
 			}
 		} else if (d.kind == NK_VAR_DECL_STMT) {
@@ -428,8 +428,8 @@ class DeclarationLowerer {
 			while (p < v.params().length) {
 				Node par = v.params().get(p);
 				IRStructField variantField = IRStructField(self.cTypes.lower(par.type), self.hostedAbi.lexicalBindingCName(par.name, false));
-				variantField.isVolatile = par.type != null && par.type.isVolatile;
-				variantField.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(par.type, self.analyzed.typedefTable);
+				variantField.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(par.type, self.analyzed);
+				variantField.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(par.type, self.analyzed);
 				variant.fields.push(variantField);
 				p = p + 1;
 			}
@@ -535,13 +535,13 @@ class DeclarationLowerer {
 				} else {
 					field.arraySize = self.expressions.lowerExpr(f.type.arraySize, empty, callableFlow);
 				}
-				field.isVolatile = f.type.isVolatile;
-				field.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(f.type, self.analyzed.typedefTable);
+				field.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(f.type, self.analyzed);
+				field.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(f.type, self.analyzed);
 				fields.push(field);
 			} else {
 				IRStructField field = IRStructField(self.cTypes.lower(f.type), f.name);
-				field.isVolatile = f.type != null && f.type.isVolatile;
-				field.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(f.type, self.analyzed.typedefTable);
+				field.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(f.type, self.analyzed);
+				field.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(f.type, self.analyzed);
 				fields.push(field);
 			}
 			i = i + 1;
@@ -569,8 +569,8 @@ class DeclarationLowerer {
 			IRGlobalDecl global = IRGlobalDecl(self.cTypes.lower(elementType), d.name);
 			global.isExtern = d.type.isExtern && !forceExternal;
 			global.isStatic = !(global.isExtern || forceExternal);
-			global.isVolatile = d.type.isVolatile;
-			global.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(d.type, self.analyzed.typedefTable);
+			global.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(d.type, self.analyzed);
+			global.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(d.type, self.analyzed);
 			Map<string, Node> empty = {};
 			if (d.type.arraySize != null) {
 				global.arraySize = self.expressions.lowerExpr(d.type.arraySize, empty, callableFlow);
@@ -601,8 +601,8 @@ class DeclarationLowerer {
 		global.isExtern = d.type != null && d.type.isExtern && !forceExternal;
 		global.isStatic = !(global.isExtern || forceExternal);
 		if (d.type != null) {
-			global.isVolatile = d.type.isVolatile;
-			global.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(d.type, self.analyzed.typedefTable);
+			global.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(d.type, self.analyzed);
+			global.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(d.type, self.analyzed);
 		}
 		if (d.initializer != null && !global.isExtern) {
 			Map<string, Node> empty = {};
@@ -1806,8 +1806,8 @@ class DeclarationLowerer {
 			while (f < tt.genericArgs().length) {
 				Node argument = tt.genericArgs().get(f);
 				IRStructField tupleField = IRStructField(self.cTypes.lower(argument), f"_{f}");
-				tupleField.isVolatile = argument.isVolatile;
-				tupleField.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(argument, self.analyzed.typedefTable);
+				tupleField.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(argument, self.analyzed);
+				tupleField.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(argument, self.analyzed);
 				sd.fields.push(tupleField);
 				f = f + 1;
 			}
@@ -2652,8 +2652,8 @@ class DeclarationLowerer {
 				}
 				global = IRGlobalDecl(self.cTypes.lower(storageType), declaration.name + "_" + field.name);
 				global.isStatic = true;
-				global.isVolatile = field.type.isVolatile;
-				global.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(field.type, self.analyzed.typedefTable);
+				global.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(field.type, self.analyzed);
+				global.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(field.type, self.analyzed);
 				Map<string, Node> empty = {};
 				if (field.type.isArray) {
 					if (field.type.arraySize != null) {
@@ -2691,8 +2691,8 @@ class DeclarationLowerer {
 		/* CTypeLowerer registers nested callback typedefs. Render only the resolved
          * field shape so a generic placeholder cannot escape into C. */
 		IRStructField field = IRStructField(self.cTypes.lower(fieldType), storage);
-		field.isVolatile = fieldType.isVolatile;
-		field.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(fieldType, self.analyzed.typedefTable);
+		field.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(fieldType, self.analyzed);
+		field.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(fieldType, self.analyzed);
 		if (fieldType.isArray && fieldType.arraySize != null) {
 			Node elementType = TypeShape.withoutOuterArray(fieldType);
 			field.cType = self.cTypes.lower(elementType);

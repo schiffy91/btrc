@@ -1538,7 +1538,7 @@ class ExpressionAnalyzer:
                 # represent. Keep volatile scalar aliases too: taking their
                 # address must move that qualifier below the new pointer.
                 if value_type is not sym.type and (
-                    self.storage.volatile_qualifier_depths(sym.type, self.index.typedef_table)
+                    self.storage.volatile_depths(sym.type)
                     or (
                         self.storage.is_raw_pointer_value(value_type)
                         and self.storage.const_qualifier_depths(sym.type, self.index.typedef_table)

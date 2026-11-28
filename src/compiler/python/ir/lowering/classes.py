@@ -1069,10 +1069,8 @@ class ClassLowerer:
                     init=init,
                     array_size=array_size,
                     is_static=True,
-                    is_volatile=bool(field.type.is_volatile),
-                    effective_is_volatile=StorageModel.effective_outer_volatile(
-                        field.type, self._analyzed.typedef_table
-                    ),
+                    is_volatile=self._types.volatile_qualifies_object(field.type),
+                    effective_is_volatile=self._types.effective_outer_volatile(field.type),
                 )
             )
 
@@ -1113,14 +1111,14 @@ class ClassLowerer:
                     field_type.array_size,
                     provenance,
                 ),
-                is_volatile=bool(field_type.is_volatile),
-                effective_is_volatile=StorageModel.effective_outer_volatile(field_type, self._analyzed.typedef_table),
+                is_volatile=self._types.volatile_qualifies_object(field_type),
+                effective_is_volatile=self._types.effective_outer_volatile(field_type),
             )
         return IRStructField(
             c_type=CType(text=self._types.render(field_type)),
             name=name,
-            is_volatile=bool(field_type and field_type.is_volatile),
-            effective_is_volatile=StorageModel.effective_outer_volatile(field_type, self._analyzed.typedef_table),
+            is_volatile=self._types.volatile_qualifies_object(field_type),
+            effective_is_volatile=self._types.effective_outer_volatile(field_type),
         )
 
     def emit_class_visitor(
@@ -1227,10 +1225,8 @@ class ClassLowerer:
                         name=f.name,
                         array_size=(None if flexible else self._expressions.lower_expr(f.type.array_size, provenance)),
                         is_unsized_array=flexible,
-                        is_volatile=bool(f.type.is_volatile),
-                        effective_is_volatile=StorageModel.effective_outer_volatile(
-                            f.type, self._analyzed.typedef_table
-                        ),
+                        is_volatile=self._types.volatile_qualifies_object(f.type),
+                        effective_is_volatile=self._types.effective_outer_volatile(f.type),
                     )
                 )
             else:
@@ -1238,10 +1234,8 @@ class ClassLowerer:
                     IRStructField(
                         c_type=CType(text=self._types.render(f.type)),
                         name=f.name,
-                        is_volatile=bool(f.type and f.type.is_volatile),
-                        effective_is_volatile=StorageModel.effective_outer_volatile(
-                            f.type, self._analyzed.typedef_table
-                        ),
+                        is_volatile=self._types.volatile_qualifies_object(f.type),
+                        effective_is_volatile=self._types.effective_outer_volatile(f.type),
                     )
                 )
         return fields

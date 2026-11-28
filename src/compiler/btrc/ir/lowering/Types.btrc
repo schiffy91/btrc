@@ -123,6 +123,10 @@ class CTypeLowerer {
 		if (!self.analyzed.nativeClassLanguage(base).isEmpty()) { rendered = "struct __btrc_native_" + base; }
 		int depth = concrete.pointerDepth;
 		bool baseIsReference = rendered.endsWith("*") || base == "__fn_ptr" || base == "__realtime_fn_ptr" || self.aliasBaseIsReference(base);
+		if (concrete.isVolatile && !SemanticTypeSystem.typeVolatileQualifiesObject(concrete, self.analyzed)) {
+			/* `volatile T* p` qualifies the pointee, as C does; an object qualifier is the declarator's. */
+			rendered = rendered.endsWith("*") ? rendered + " volatile" : "volatile " + rendered;
+		}
 		if (TypeComposition.nullableCollapsesReferenceLayer(concrete, baseIsReference)) {
 			depth = depth - 1;
 		}
@@ -147,9 +151,9 @@ class CTypeLowerer {
 
 	public IRParam lowerResolvedParameter(Node parameter, Node? resolvedType, string rendered) {
 		IRParam result = IRParam(rendered, self.lexicalBindingCName(parameter.name));
-		result.isVolatile = resolvedType != null && resolvedType.isVolatile;
+		result.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(resolvedType, self.analyzed);
 		result.isRegister = parameter.type != null && parameter.type.isRegister;
-		result.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(resolvedType, self.analyzed.typedefTable);
+		result.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(resolvedType, self.analyzed);
 		return result;
 	}
 
@@ -182,8 +186,8 @@ class CTypeLowerer {
 
 	public IRParam lowerNamedParameter(Node? typeExpr, string rendered, string name) {
 		IRParam result = IRParam(rendered, name);
-		result.isVolatile = typeExpr != null && typeExpr.isVolatile;
-		result.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(typeExpr, self.analyzed.typedefTable);
+		result.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(typeExpr, self.analyzed);
+		result.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(typeExpr, self.analyzed);
 		return result;
 	}
 
@@ -238,7 +242,7 @@ class CTypeLowerer {
 		while (index < ordered.length) {
 			Node declaration = ordered.get(index);
 			IRTypedefDef definition = IRTypedefDef(self.lower(declaration.original), declaration.alias);
-			definition.isVolatile = declaration.original.isVolatile;
+			definition.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(declaration.original, self.analyzed);
 			module.typedefDefs.push(definition);
 			index = index + 1;
 		}

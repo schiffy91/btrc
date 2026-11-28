@@ -37,11 +37,30 @@ def test_effective_storage_and_decay_provenance_are_distinct():
     pointer = TypeExpr(base="V", pointer_depth=1)
     array = TypeExpr(base="V", is_array=True)
 
-    assert StorageModel.effective_outer_volatile(scalar, typedefs)
-    assert not StorageModel.effective_outer_volatile(pointer, typedefs)
-    assert StorageModel.effective_outer_volatile(array, typedefs)
-    assert StorageModel.volatile_qualifier_depths(pointer, typedefs) == frozenset({1})
-    assert StorageModel.volatile_qualifier_depths(array, typedefs) == frozenset({1})
+    assert StorageModel.effective_outer_volatile(scalar, typedefs, ())
+    assert not StorageModel.effective_outer_volatile(pointer, typedefs, ())
+    assert StorageModel.effective_outer_volatile(array, typedefs, ())
+    assert StorageModel.volatile_qualifier_depths(pointer, typedefs, ()) == frozenset({1})
+    assert StorageModel.volatile_qualifier_depths(array, typedefs, ()) == frozenset({1})
+
+
+def test_spelled_volatile_qualifies_the_type_before_its_pointers():
+    """`volatile T* p` points to a volatile T, as in C; a reference base is the qualified reference."""
+    pointer = TypeExpr(base="int", pointer_depth=1, is_volatile=True)
+    double = TypeExpr(base="int", pointer_depth=2, is_volatile=True)
+    elements = TypeExpr(base="int", pointer_depth=1, is_array=True, is_volatile=True)
+    string_pointer = TypeExpr(base="string", pointer_depth=1, is_volatile=True)
+    nullable_string = TypeExpr(base="string", pointer_depth=1, is_nullable=True, is_volatile=True)
+    class_reference = TypeExpr(base="Box", pointer_depth=1, is_volatile=True)
+
+    assert StorageModel.volatile_qualifier_depths(pointer, {}, ()) == frozenset({1})
+    assert not StorageModel.effective_outer_volatile(pointer, {}, ())
+    assert StorageModel.volatile_qualifier_depths(double, {}, ()) == frozenset({2})
+    assert StorageModel.volatile_qualifier_depths(elements, {}, ()) == frozenset({2})
+    assert StorageModel.volatile_qualifier_depths(string_pointer, {}, ()) == frozenset({1})
+    assert StorageModel.volatile_qualifier_depths(nullable_string, {}, ()) == frozenset({0})
+    assert StorageModel.volatile_qualifier_depths(class_reference, {}, {"Box"}) == frozenset({0})
+    assert StorageModel.effective_outer_volatile(class_reference, {}, {"Box"})
 
 
 def test_typedef_qualifier_depths_preserve_hidden_declarator_layers():
@@ -56,8 +75,10 @@ def test_typedef_qualifier_depths_preserve_hidden_declarator_layers():
     assert StorageModel.const_qualifier_depths(TypeExpr(base="C", pointer_depth=1), typedefs) == frozenset({1})
     assert StorageModel.const_qualifier_depths(TypeExpr(base="CP"), typedefs) == frozenset({1})
     assert StorageModel.const_qualifier_depths(TypeExpr(base="CP", is_const=True), typedefs) == frozenset({0, 1})
-    assert StorageModel.volatile_qualifier_depths(TypeExpr(base="VP"), typedefs) == frozenset({1})
-    assert StorageModel.volatile_qualifier_depths(TypeExpr(base="VP", is_volatile=True), typedefs) == frozenset({0, 1})
+    assert StorageModel.volatile_qualifier_depths(TypeExpr(base="VP"), typedefs, ()) == frozenset({1})
+    assert StorageModel.volatile_qualifier_depths(TypeExpr(base="VP", is_volatile=True), typedefs, ()) == frozenset(
+        {0, 1}
+    )
 
 
 @pytest.mark.parametrize(
@@ -160,7 +181,7 @@ def test_nested_volatile_loss_is_rejected_before_ir(source):
     [
         ("const int f(){ return 1; } int main(){ return 0; }", "function 'f'"),
         (
-            "class C { public volatile int* f(){ return null; } } int main(){ return 0; }",
+            "class C { public volatile int f(){ return 0; } } int main(){ return 0; }",
             "method 'C.f'",
         ),
         ("__fn_ptr<const int> callback; int main(){ return 0; }", "Global 'callback'"),
@@ -183,6 +204,8 @@ def test_callable_outer_cv_results_are_rejected(source, subject):
         "typedef const int* CP; CP f(){ return null; } int main(){ return 0; }",
         "typedef volatile int V; V* f(){ return null; } int main(){ return 0; }",
         "typedef volatile int V; typedef V* VP; VP f(){ return null; } int main(){ return 0; }",
+        "class C { public volatile int* f(){ return null; } } int main(){ return 0; }",
+        "typedef volatile int* VP; VP f(){ return null; } int main(){ return 0; }",
     ],
 )
 def test_callable_pointee_cv_results_are_accepted(source):
@@ -195,7 +218,7 @@ def test_callable_pointee_cv_results_are_accepted(source):
         "typedef const int C; C f(){ return 1; } int main(){ return 0; }",
         "typedef int* P; const P f(){ return null; } int main(){ return 0; }",
         "typedef int* P; volatile P f(){ return null; } int main(){ return 0; }",
-        "typedef volatile int* VP; VP f(){ return null; } int main(){ return 0; }",
+        "typedef volatile string VS; VS f(){ return null; } int main(){ return 0; }",
     ],
 )
 def test_callable_outer_cv_results_hidden_by_typedef_are_rejected(source):

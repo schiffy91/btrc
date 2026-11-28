@@ -307,7 +307,7 @@ class ExpressionTypeResolver {
 		if (resolved == null || resolved == declared) { return declared; }
 		/* A volatile scalar alias must survive address-taking, which moves its
 		 * qualifier below the new pointer. Flattened types lose that layer. */
-		if (SemanticTypeSystem.typeVolatileMaxDepth(declared, analyzed.typedefTable) >= 0) { return declared; }
+		if (SemanticTypeSystem.typeVolatileMaxDepth(declared, analyzed) >= 0) { return declared; }
 		bool nominalReference = analyzed.isClass(resolved.base) || analyzed.isGenericClass(resolved.base) || analyzed.isInterface(resolved.base);
 		bool rawPointer = resolved.isArray || (resolved.pointerDepth > 0 && (!nominalReference || resolved.pointerDepth > 1));
 		if (rawPointer) {

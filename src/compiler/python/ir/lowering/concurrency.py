@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from src.compiler.python.analyzer.program import AnalyzedProgram
-from src.compiler.python.analyzer.storage import StorageModel
 from src.compiler.python.analyzer.types import TypeIdentity
 from src.compiler.python.ir.nodes import (
     CType,
@@ -614,10 +613,8 @@ class ConcurrencyLowerer:
                     IRStructField(
                         c_type=CType(text=c_type),
                         name=self._ownership.source_binding_c_name(cap.name, provenance),
-                        is_volatile=bool(cap.type and cap.type.is_volatile),
-                        effective_is_volatile=StorageModel.effective_outer_volatile(
-                            cap.type, self._analyzed.typedef_table
-                        ),
+                        is_volatile=self._types.volatile_qualifies_object(cap.type),
+                        effective_is_volatile=self._types.effective_outer_volatile(cap.type),
                     )
                 )
             self._session.module.struct_forwards.append(IRStructForward(name=env_name))
@@ -727,10 +724,8 @@ class ConcurrencyLowerer:
                     IRVarDecl(
                         c_type=CType(text=c_type),
                         name=self._ownership.source_binding_c_name(cap.name, provenance),
-                        is_volatile=bool(cap.type and cap.type.is_volatile),
-                        effective_is_volatile=StorageModel.effective_outer_volatile(
-                            cap.type, self._analyzed.typedef_table
-                        ),
+                        is_volatile=self._types.volatile_qualifies_object(cap.type),
+                        effective_is_volatile=self._types.effective_outer_volatile(cap.type),
                         init=IRFieldAccess(
                             obj=IRVar(name="__env"),
                             field=self._ownership.source_binding_c_name(cap.name, provenance),

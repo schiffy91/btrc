@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections import ChainMap
+from collections.abc import Container, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
+from src.compiler.python.analyzer.storage import StorageModel
 from src.compiler.python.analyzer.types import (
     GENERIC_COMPARISON_INTRINSICS,
     GENERIC_INTRINSICS,
@@ -154,6 +156,23 @@ class CTypeLowerer:
         )
         self._function_pointers = FunctionPointerTypedefRegistry(self._identity)
         self._atomic_types: dict[str, TypeExpr] = {}
+        self._reference_classes: Container[str] = ChainMap(analyzed.class_table, analyzed.interface_table)
+
+    def volatile_qualifies_object(self, type_expr: TypeExpr | None) -> bool:
+        """Whether a source ``volatile`` qualifies the declared object (or array element) itself.
+
+        Spelled behind pointer layers it qualifies the pointee instead, and
+        ``render`` spells it in the type.
+        """
+        return bool(
+            type_expr is not None
+            and type_expr.is_volatile
+            and TypeSystem.volatile_pointer_layers(type_expr, self._typedefs, self._reference_classes) == 0
+        )
+
+    def effective_outer_volatile(self, type_expr: TypeExpr | None) -> bool:
+        """Whether the declared object is volatile, explicitly or through a typedef."""
+        return StorageModel.effective_outer_volatile(type_expr, self._typedefs, self._reference_classes)
 
     def substitute_concrete_type(
         self, type_expr: TypeExpr | None, substitutions: dict[str, TypeExpr]
@@ -212,6 +231,9 @@ class CTypeLowerer:
         base_is_reference = (
             c_type.endswith("*") or base in {"__fn_ptr", "__realtime_fn_ptr"} or self._typedef_base_is_reference(base)
         )
+        if type_expr.is_volatile and not self.volatile_qualifies_object(type_expr):
+            # `volatile T* p` qualifies the pointee, as C does; an object qualifier is the declarator's.
+            c_type = CType.qualify_volatile_object(c_type, True)
         if TypeSystem.nullable_collapses_reference_layer(type_expr, base_is_reference=base_is_reference):
             depth -= 1
         c_type += "*" * depth

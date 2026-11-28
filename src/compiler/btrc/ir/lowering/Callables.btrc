@@ -916,8 +916,8 @@ class CallableValueLowerer {
 				string capture = plan.captures.get(captureIndex);
 				Node captureType = self.concreteType(variableTypes.get(capture));
 				IRStructField field = IRStructField(self.concreteCType(variableTypes.get(capture)), self.hostedAbi.lexicalBindingCName(capture, false));
-				field.isVolatile = captureType.isVolatile;
-				field.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(captureType, self.analyzed.typedefTable);
+				field.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(captureType, self.analyzed);
+				field.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(captureType, self.analyzed);
 				plan.environmentDefinition.fields.push(field);
 				captureIndex = captureIndex + 1;
 			}
@@ -930,8 +930,8 @@ class CallableValueLowerer {
 				Node captureType = self.concreteType(variableTypes.get(capture));
 				IRNode field = IRNode.fieldAccess(IRNode.variable("__env"), self.hostedAbi.lexicalBindingCName(capture, false), true);
 				IRNode declaration = IRNode.variableDeclaration(self.concreteCType(variableTypes.get(capture)), self.lexicalBindingCName(capture), field);
-				((IRDeclarationPayload)declaration.payload).isVolatile = captureType.isVolatile;
-				((IRDeclarationPayload)declaration.payload).effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(captureType, self.analyzed.typedefTable);
+				((IRDeclarationPayload)declaration.payload).isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(captureType, self.analyzed);
+				((IRDeclarationPayload)declaration.payload).effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(captureType, self.analyzed);
 				plan.bodyPrefix.push(declaration);
 				captureIndex = captureIndex + 1;
 			}
@@ -1029,8 +1029,8 @@ class CallableValueLowerer {
 				string capture = plan.captures.get(captureIndex);
 				Node captureType = self.concreteType(variableTypes.get(capture));
 				IRStructField field = IRStructField(self.concreteCType(variableTypes.get(capture)), self.hostedAbi.lexicalBindingCName(capture, false));
-				field.isVolatile = captureType.isVolatile;
-				field.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(captureType, self.analyzed.typedefTable);
+				field.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(captureType, self.analyzed);
+				field.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(captureType, self.analyzed);
 				plan.environmentDefinition.fields.push(field);
 				captureIndex = captureIndex + 1;
 			}
@@ -1042,8 +1042,8 @@ class CallableValueLowerer {
 				Node captureType = self.concreteType(variableTypes.get(capture));
 				IRNode field = IRNode.fieldAccess(IRNode.variable("__env"), self.hostedAbi.lexicalBindingCName(capture, false), true);
 				IRNode declaration = IRNode.variableDeclaration(self.concreteCType(variableTypes.get(capture)), self.lexicalBindingCName(capture), field);
-				((IRDeclarationPayload)declaration.payload).isVolatile = captureType.isVolatile;
-				((IRDeclarationPayload)declaration.payload).effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(captureType, self.analyzed.typedefTable);
+				((IRDeclarationPayload)declaration.payload).isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(captureType, self.analyzed);
+				((IRDeclarationPayload)declaration.payload).effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(captureType, self.analyzed);
 				plan.bodyPrefix.push(declaration);
 				captureIndex = captureIndex + 1;
 			}
