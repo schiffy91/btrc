@@ -1003,9 +1003,10 @@ class ApplicabilityManifest:
 
 
 class ComputeRuntime:
-    """Where a host build finds the @gpu compute runtime, exactly as the corpus runner looks."""
+    """Where a host build finds the GPU driver, exactly as the corpus runner looks."""
 
-    HEADER = "btrc_gpu_compute_internal.h"
+    # Every unit that declares @gpu entries or makes a typed GPU call includes it.
+    HEADER = "btrc_gpu_driver.h"
     FACILITY = "compute-runtime"
     COMPILE_PREFIXES = ("-I", "-D", "-isystem")
 

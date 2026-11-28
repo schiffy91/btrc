@@ -33,6 +33,7 @@ in
     COPY --chown=${uid}:${uid} src/language/ /tmp/flake/src/language/
     COPY --chown=${uid}:${uid} src/stdlib/ /tmp/flake/src/stdlib/
     COPY --chown=${uid}:${uid} src/runtime/gpu/ /tmp/flake/src/runtime/gpu/
+    COPY --chown=${uid}:${uid} src/stdlib/GPU/ /tmp/flake/src/stdlib/GPU/
     COPY --chown=${uid}:${uid} src/runtime/core/ /tmp/flake/src/runtime/core/
     COPY --chown=${uid}:${uid} src/runtime/windows-win32/ /tmp/flake/src/runtime/windows-win32/
     COPY --chown=${uid}:${uid} src/runtime/windows-posix/ /tmp/flake/src/runtime/windows-posix/

@@ -27,9 +27,10 @@ executors = []
 reason = "no target executor without its own probe has proven an IPv4 loopback listener inside its sandbox yet (the local and windows-native executors probe their host)"
 cites = "tests/harness/runner_capabilities.py#loopback_listener_error"
 
-# The @gpu compute runtime: emitted C that includes btrc_gpu_compute_internal.h
-# links libbtrc_gpu over wgpu-native. The host links build/stdlib/GPU when
-# `make gpu` built it. The iOS simulator row links the one
+# The GPU driver: emitted C that includes btrc_gpu_driver.h (a unit that
+# declares @gpu entries or makes typed GPU calls) links the driver front and
+# the platform's backends in libbtrc_gpu. The host links build/stdlib/GPU
+# when `make gpu` built it. The iOS simulator row links the one
 # tests/targets/ios/compute.py builds over wgpu-native's pinned static
 # library (Metal), when a run is given its flags in
 # BTRC_TARGET_COMPUTE_CFLAGS and BTRC_TARGET_COMPUTE_LDFLAGS; without them,
@@ -37,7 +38,7 @@ cites = "tests/harness/runner_capabilities.py#loopback_listener_error"
 # dispatching programs are missing.
 [[facilities]]
 name = "compute-runtime"
-header = "btrc_gpu_compute_internal.h"
+header = "btrc_gpu_driver.h"
 targets = ["ios-aarch64-simulator"]
 status = "missing"
 reason = "dispatching @gpu programs need libbtrc_gpu over wgpu-native, which is not built for this row (Stage 28, tooling-cross-gpu-deps)"

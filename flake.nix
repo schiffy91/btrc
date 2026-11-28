@@ -259,10 +259,13 @@
         # with btrcpy has this source among its inputs, so nothing the compiler
         # does not import belongs here: with the language server in it, an
         # editor-only commit rebuilt every program of every consumer.
+        # src/runtime/gpu: the driver header that GPU bindings and generated
+        # GPU C include, which stdlib headers reach relative to the runtime.
         compilerPrefixes = [
           "src/compiler/python/"
           "src/language/"
           "src/runtime/core/"
+          "src/runtime/gpu/"
           "src/runtime/windows-win32/"
           "src/stdlib/"
         ];
@@ -313,15 +316,22 @@
           prefixes = [
             "src/language/"
             "src/runtime/core/"
+            "src/runtime/gpu/"
             "src/runtime/windows-win32/"
             "src/stdlib/"
           ];
           files = [ "LICENSE" ];
           excludedPrefixes = [ ];
         };
+        # The driver front and the backend sources libbtrc_gpu is built from:
+        # the front includes the default-backend table generated into
+        # src/runtime/core, and each backend is one translation unit under
+        # src/stdlib/GPU (docs/design/gpu-native.md, section 5.1).
         gpuRuntimeSource = sourceSubset {
           prefixes = [
+            "src/runtime/core/"
             "src/runtime/gpu/"
+            "src/stdlib/GPU/"
           ];
           excludedPrefixes = [ ];
         };
@@ -335,7 +345,9 @@
           # into every windows-gnu unit it cross-builds, and RuntimeObjects
           # reads the runtime manifest's separately compiled objects and
           # builds their C sources.
-          prefixes = [ "src/runtime/core/" "src/runtime/windows-win32/" "src/runtime/windows-posix/" ];
+          # It also ships src/runtime/gpu, so generated GPU C built through the
+          # packaged plan finds btrc_gpu_driver.h.
+          prefixes = [ "src/runtime/core/" "src/runtime/gpu/" "src/runtime/windows-win32/" "src/runtime/windows-posix/" ];
           files = [
             "src/runtime/link_plan/native_plan.py"
             "src/runtime/link_plan/daemon_supervisor.py"
@@ -438,6 +450,7 @@
             cp -R src/stdlib "$out/share/btrc/stdlib"
             mkdir -p "$out/share/btrc/runtime"
             cp -R src/runtime/core "$out/share/btrc/runtime/core"
+            cp -R src/runtime/gpu "$out/share/btrc/runtime/gpu"
             cp -R src/runtime/windows-win32 "$out/share/btrc/runtime/windows-win32"
             wrapProgram "$out/bin/btrcc" \
               --set-default BTRC_HOME "$out/share/btrc" \
@@ -447,16 +460,17 @@
             runHook postInstall
           '';
         };
-        gpuFrameworks = lib.optionalString isDarwin
-          " -framework Metal -framework QuartzCore -framework Foundation";
-        gpuCompileFlags = "-DBTRC_GPU_WGPU_NATIVE -I${pkgs.wgpu-native.dev}/include/webgpu";
+        gpuFrameworks = if isDarwin
+          then " -framework Metal -framework MetalPerformanceShaders -framework QuartzCore -framework CoreGraphics -framework Foundation"
+          else " -ldl";
+        gpuCompileFlags = "-I${pkgs.wgpu-native.dev}/include/webgpu";
         gpuPkgConfig = pkgs.writeText "btrc-gpu.pc.in" ''
           prefix=@out@
           libdir=''${prefix}/lib
           includedir=''${prefix}/include
 
           Name: btrc-gpu
-          Description: BTRC compiler-only WebGPU compute runtime
+          Description: BTRC GPU driver front and the platform's backends
           Version: 0
           Cflags: -I''${includedir}
           Libs: -L''${libdir} -lbtrc_gpu -L${wgpuNativeLibrary}/lib -Wl,-rpath,${wgpuNativeLibrary}/lib -lwgpu_native -pthread${gpuFrameworks}
@@ -467,17 +481,33 @@
           src = gpuRuntimeSource;
           strictDeps = true;
           propagatedBuildInputs = [ pkgs.wgpu-native ];
+          # The front and every backend source of this platform that exists in
+          # the tree (src/runtime/gpu/btrc_gpu_backends.h registers them): wgpu
+          # everywhere until slice 3F-b, Metal on Darwin, Vulkan and CUDA
+          # elsewhere. Each is one translation unit.
           buildPhase = ''
             runHook preBuild
-            for source in \
-              btrc_gpu.c \
-              btrc_gpu_async.c; do
-              $CC -std=c11 -pedantic-errors -Wall -Wextra -Werror -O2 \
-                -pthread ${gpuCompileFlags} \
-                -Isrc/runtime/gpu \
-                -c "src/runtime/gpu/$source" -o "''${source%.c}.o"
-            done
-            $AR rcs libbtrc_gpu.a btrc_gpu.o btrc_gpu_async.o
+            strict="-std=c11 -pedantic-errors -Wall -Wextra -Werror -O2 -pthread -Isrc/runtime/gpu -Isrc/runtime/core"
+            $CC $strict -c src/runtime/gpu/btrc_gpu.c -o btrc_gpu.o
+            objects="btrc_gpu.o"
+            $CC $strict ${gpuCompileFlags} -c src/stdlib/GPU/Wgpu/WgpuDriver.c -o wgpu_driver.o
+            objects="$objects wgpu_driver.o"
+            ${if isDarwin then ''
+              if [ -f src/stdlib/GPU/Metal/MetalDriver.m ]; then
+                $CC $strict -x objective-c -c src/stdlib/GPU/Metal/MetalDriver.m -o metal_driver.o
+                objects="$objects metal_driver.o"
+              fi
+            '' else ''
+              if [ -f src/stdlib/GPU/Vulkan/VulkanDriver.c ]; then
+                $CC $strict -c src/stdlib/GPU/Vulkan/VulkanDriver.c -o vulkan_driver.o
+                objects="$objects vulkan_driver.o"
+              fi
+              if [ -f src/stdlib/GPU/Cuda/CudaDriver.c ]; then
+                $CC $strict -c src/stdlib/GPU/Cuda/CudaDriver.c -o cuda_driver.o
+                objects="$objects cuda_driver.o"
+              fi
+            ''}
+            $AR rcs libbtrc_gpu.a $objects
             runHook postBuild
           '';
           installPhase = ''
@@ -488,7 +518,7 @@
               "$out/lib/pkgconfig" \
               "$licenseRoot/third-party/wgpu-native" \
               "$licenseRoot/third-party/webgpu-headers"
-            install -m 0644 src/runtime/gpu/btrc_gpu_compute_internal.h "$out/include/"
+            install -m 0644 src/runtime/gpu/btrc_gpu_driver.h "$out/include/"
             install -m 0644 libbtrc_gpu.a "$out/lib/"
             install -m 0644 ${./LICENSE} "$licenseRoot/LICENSE"
             install -m 0644 ${pkgs.wgpu-native.src}/LICENSE.APACHE \
@@ -731,16 +761,16 @@
             "$gpuLicenseRoot/third-party/wgpu-native/LICENSE.MIT"
           cmp ${pkgs.wgpu-native.src}/ffi/webgpu-headers/LICENSE \
             "$gpuLicenseRoot/third-party/webgpu-headers/LICENSE"
+          # Links the front and its backends; needs no device.
           printf '%s\n' \
-            '#include <btrc_gpu_compute_internal.h>' \
+            '#include <btrc_gpu_driver.h>' \
             'int main(void) {' \
-            '  btrc_gpu_destroy(0);' \
-            '  return btrc_gpu_available() ? 1 : 0;' \
+            '  return btrc_gpu_format_texel_size(BTRC_GPU_FORMAT_RGBA8_UNORM) == 4u ? 0 : 1;' \
             '}' > smoke.c
           cc -std=c11 -pedantic-errors -Wall -Wextra -Werror \
             $(pkg-config --cflags btrc-gpu) smoke.c \
             $(pkg-config --libs btrc-gpu) -lm -pthread -o smoke
-          BTRC_NO_GPU=1 ./smoke
+          ./smoke
           mkdir -p "$out"
           cp smoke "$out/"
         '';

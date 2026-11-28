@@ -37,6 +37,8 @@
 !src/runtime/windows-win32/**
 !src/stdlib/
 !src/stdlib/**
+!src/stdlib/GPU/
+!src/stdlib/GPU/**
 !tests/
 !tests/fixtures/
 !tests/fixtures/native-package/
