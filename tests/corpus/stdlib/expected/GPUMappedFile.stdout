@@ -1,0 +1,9 @@
+mapped: 16384 bytes, 4096 floats of 4 bytes, open true
+zero copy where the device shares host memory: true
+kernel read the file: 0 wrong of 4096
+copy read the file: 0 wrong
+unaligned: zero copy false, 0 wrong, storage device true
+GPU mapped buffer of 6 bytes does not hold whole elements of 4 bytes
+missing file: rejected
+past the end: rejected
+PASS: test_gpu_mapped_file

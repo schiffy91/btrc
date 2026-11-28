@@ -1,0 +1,62 @@
+/* Bounded waits through Library.GPU against the recording fake driver
+ * (docs/design/gpu-native.md, 5.5, 6.2 and 9.2). Driven by test_gpu_waits.py. */
+import Library.Core.Time.Timer;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUFence;
+
+import ./Fake.btrc;
+
+GPUCommandBatch copyBatch(GPUDevice device, GPUBuffer<float> source, GPUBuffer<float> destination) {
+	var batch = GPUCommandBatch.begin(device);
+	batch.copyBufferToBuffer(source, 0, destination, 0, 16);
+	return batch;
+}
+
+int main() {
+	fakeGpuInstall();
+	var device = GPUDevice.open();
+	var source = new GPUBuffer<float>(device, 4);
+	var destination = new GPUBuffer<float>(device, 4);
+
+	fakeGpuSetFenceMode(1u);
+	var fence = copyBatch(device, source, destination).submit();
+	var timer = Timer();
+	timer.start();
+	var reached = fence.wait(50);
+	float waited = timer.elapsedMillis();
+	print(f"wait: {reached == GPU_FENCE_PENDING} after at least 50 ms: {waited >= 50.0f}");
+	print(f"state while pending: {fence.state() == GPU_FENCE_PENDING}");
+	var blocked = copyBatch(device, source, destination);
+	timer.start();
+	string timedOut = "";
+	try { blocked.submitAndWait(50); } catch (string error) { timedOut = error; }
+	print(f"submitAndWait: {timedOut} after at least 50 ms: {timer.elapsedMillis() >= 50.0f}");
+	var later = copyBatch(device, source, destination).submit();
+	fakeGpuReleaseFences();
+	fakeGpuSetFenceMode(0u);
+	print(f"after the signal: {fence.wait(50) == GPU_FENCE_SIGNALED} {later.wait(50) == GPU_FENCE_SIGNALED} {fence.state() == GPU_FENCE_SIGNALED}");
+	copyBatch(device, source, destination).submitAndWait(50);
+	print("submitAndWait after the signal: returned");
+
+	fakeGpuSetFenceMode(2u);
+	var failing = copyBatch(device, source, destination).submit();
+	print(f"failed fence: {failing.wait() == GPU_FENCE_FAILED} {failing.error()}");
+	string failed = "";
+	try { copyBatch(device, source, destination).submitAndWait(); } catch (string error) { failed = error; }
+	print(f"failed submitAndWait: {failed}");
+
+	fakeGpuSetFenceMode(1u);
+	var idle = copyBatch(device, source, destination).submit();
+	string idleTimeout = "";
+	try { device.waitIdle(50); } catch (string error) { idleTimeout = error; }
+	print(f"waitIdle: {idleTimeout}");
+	fakeGpuReleaseFences();
+	fakeGpuSetFenceMode(0u);
+	device.waitIdle(50);
+	print(f"waitIdle after the signal: returned {idle.state() == GPU_FENCE_SIGNALED}");
+	device.close();
+	print("PASS: waits");
+	return 0;
+}

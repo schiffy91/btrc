@@ -1,0 +1,22 @@
+/* The granted limits of a real device: the adapter's maxima, not WebGPU's
+ * defaults (docs/design/gpu-native.md, 5.2 and 6.5). Driven by
+ * test_gpu_device_limits.py; exits 77 without a GPU. */
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUTexture;
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.open();
+	int limit = device.maxTextureDimension2D();
+	print(f"maxTextureDimension2D: {limit}");
+	print(f"maxBufferSize: {device.maxBufferSize()}");
+	var wide = GPUTexture2D.create(device, limit, 1, GPU_FORMAT_RGBA8_UNORM);
+	print(f"texture at the limit: {wide.width()}");
+	wide.close();
+	device.close();
+	print("PASS: real limits");
+	return 0;
+}

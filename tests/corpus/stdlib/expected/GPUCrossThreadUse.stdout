@@ -1,0 +1,6 @@
+copied on a worker: 189
+read on main: 30 60
+texture on a worker: 42
+fence from a worker waited on main: true
+device opened on a worker, used on main: true 1.500000
+PASS: test_gpu_cross_thread_use

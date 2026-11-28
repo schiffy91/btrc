@@ -1,0 +1,81 @@
+/* GPUMappedBuffer (docs/design/gpu-native.md, 6.3 and 9.2): a byte range of
+ * a file becomes a read-only GPU buffer, shared without a copy where the
+ * device has GPU_FEATURE_HOST_NO_COPY (Apple silicon) and uploaded once
+ * otherwise. A kernel reads the file's floats through a ReadBuffer<float>
+ * and a copy reads them back; an offset off the page grid takes the upload
+ * path. Runs on whichever GPU backend the host has; with none it exits 77
+ * with the skip reason of section 9.7. */
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.System.FileSystem;
+
+@gpu compute void doubleMapped(ElementIndex element, ReadBuffer<float> source, ReadWriteBuffer<float> result) {
+	result[element.index] = source[element.index] * 2.0f;
+}
+
+const int COUNT = 20480;
+
+int mismatches(Array<float> values, int first, float scale) {
+	int wrong = 0;
+	for (int index = 0; index < values.length; index++) {
+		if (values.get(index) != (float)(first + index) * scale) { wrong++; }
+	}
+	return wrong;
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.open();
+	string directory = FileSystem.tempDir("btrc_gpu_mapped");
+	string path = f"{directory}/weights.bin";
+	/* 80 KiB of floats 0, 1, 2, ...: written through a buffer, so no float is
+	 * encoded by hand. */
+	var staging = new GPUBuffer<float>(device, COUNT);
+	var values = new Array<float>(COUNT);
+	for (int index = 0; index < COUNT; index++) { values.set(index, (float)index); }
+	staging.write(values);
+	if (!FileSystem.writeBytes(path, staging.toBytes())) { print("cannot write the weights file"); return 1; }
+
+	/* 64 KiB is a whole number of pages for 4 KiB and 16 KiB pages alike. */
+	unsigned long long pageAligned = 65536ULL;
+	var mapped = GPUMappedBuffer.open(device, path, pageAligned, 16384ULL, 4);
+	print(f"mapped: {mapped.byteCount()} bytes, {mapped.elementCount()} floats of {mapped.elementSize()} bytes, open {mapped.isOpen()}");
+	print(f"zero copy where the device shares host memory: {mapped.isZeroCopy() == device.supports(GPU_FEATURE_HOST_NO_COPY)}");
+
+	var result = new GPUBuffer<float>(device, mapped.elementCount());
+	IGPUBuffer erased = mapped;
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch(doubleMapped, mapped.elementCount(), erased, result);
+	batch.submitAndWait();
+	print(f"kernel read the file: {mismatches(result.toArray(), 16384, 2.0f)} wrong of {result.length}");
+
+	var copied = new GPUBuffer<float>(device, mapped.elementCount());
+	var copy = GPUCommandBatch.begin(device);
+	copy.copyBufferToBuffer(mapped, 0, copied, 0, (long)mapped.byteCount());
+	copy.submitAndWait();
+	print(f"copy read the file: {mismatches(copied.toArray(), 16384, 1.0f)} wrong");
+
+	var unaligned = GPUMappedBuffer.open(device, path, 4ULL, 40ULL, 4);
+	var small = new GPUBuffer<float>(device, 10);
+	var smallCopy = GPUCommandBatch.begin(device);
+	smallCopy.copyBufferToBuffer(unaligned, 0, small, 0, 40);
+	smallCopy.submitAndWait();
+	print(f"unaligned: zero copy {unaligned.isZeroCopy()}, {mismatches(small.toArray(), 1, 1.0f)} wrong, storage device {unaligned.storage() == GPU_BUFFER_DEVICE}");
+
+	try { GPUMappedBuffer.open(device, path, 0ULL, 6ULL, 4); } catch (string error) { print(error); }
+	try { GPUMappedBuffer.open(device, f"{directory}/missing.bin", 0ULL, 16ULL, 4); } catch (string error) { print(error.contains("missing.bin") ? "missing file: rejected" : error); }
+	try { GPUMappedBuffer.open(device, path, 81920ULL, 16ULL, 4); } catch (string error) { print(error.contains("weights.bin") ? "past the end: rejected" : error); }
+	mapped.close();
+	mapped.close();
+	unaligned.close();
+	FileSystem.removeRecursive(directory);
+	device.close();
+	print("PASS: test_gpu_mapped_file");
+	return 0;
+}

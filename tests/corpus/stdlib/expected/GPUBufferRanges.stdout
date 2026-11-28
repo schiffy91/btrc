@@ -1,0 +1,36 @@
+shared: length 8 bytes 32 element 4 count 8
+shared: whole 0.000000 0.000000 1.500000 2.500000 3.500000 4.500000 0.000000 0.000000
+shared: middle 2.500000 3.500000
+shared: read -1.000000 1.500000 2.500000 3.500000 -1.000000
+shared: tail write 4.500000 5.500000
+shared: bytes 000000000000803f last 1.000000
+shared: GPU buffer write writes elements [5, 9) of a destination of 8
+shared: GPU buffer write starts at element 7 of a source of 6
+shared: GPU buffer toArray reads elements [6, 9) of a source of 8
+shared: GPU buffer read writes elements [3, 6) of a destination of 5
+shared: GPU buffer toBytes reads 4 bytes at byte 30 of a source of 32
+shared: GPU buffer writeBytes writes 8 bytes at byte 30 of a destination of 32
+shared: cleared 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000
+shared: open after close false
+device: length 8 bytes 32 element 4 count 8
+device: whole 0.000000 0.000000 1.500000 2.500000 3.500000 4.500000 0.000000 0.000000
+device: middle 2.500000 3.500000
+device: read -1.000000 1.500000 2.500000 3.500000 -1.000000
+device: tail write 4.500000 5.500000
+device: bytes 000000000000803f last 1.000000
+device: GPU buffer write writes elements [5, 9) of a destination of 8
+device: GPU buffer write starts at element 7 of a source of 6
+device: GPU buffer toArray reads elements [6, 9) of a source of 8
+device: GPU buffer read writes elements [3, 6) of a destination of 5
+device: GPU buffer toBytes reads 4 bytes at byte 30 of a source of 32
+device: GPU buffer writeBytes writes 8 bytes at byte 30 of a destination of 32
+device: cleared 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000
+device: open after close false
+elements 41 42 true
+GPU buffer elements are reachable only in SHARED, UPLOAD or READBACK storage
+GPU buffer index out of bounds: 4 (length=4)
+structs 16 101 4.000000 0.250000
+copied 1.000000 4.000000 9.000000
+A GPU readback buffer is written only by GPU copies
+GPU buffer length must be positive
+PASS: test_gpu_buffer_ranges

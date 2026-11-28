@@ -1,0 +1,25 @@
+stride: 6 bytes: 10 11 12 15 16 17
+region: 10 11 12 15 99 99
+GPU texture upload rows of 2 bytes are shorter than the 3 bytes of 3 texels
+GPU texture upload region (2, 1) 2 x 1 lies outside the 3 x 2 texture
+image rgba: 64 80 96 112
+image bgra: 64 80 96 112 stored 96 80 64 112
+image region: 1 2 3 4
+from image: 2x2 true
+GPU texture was not created with GPU_TEXTURE_USE_COPY_SOURCE
+GPU texture upload needs an image of the texture's size
+Uploading an Image needs an RGBA8 or BGRA8 GPU texture
+rgba32: -0.500000 -0.250000 0.000000 0.250000 0.500000 0.750000 1.000000 1.250000
+rgba16: -0.500000 -0.250000 0.000000 0.250000 0.500000 0.750000 1.000000 1.250000
+rg32: -0.500000 -0.250000 0.000000 0.250000 0.500000 0.750000 1.000000 1.250000
+half bits: 15360 0.333252 31744
+uploadFloats needs a float GPU texture format
+uploadFloats needs 8 floats; the array holds 3
+layers: 3 1 1 1 1 | 21 21 21 21
+GPU texture slices [3, 4) lie outside its 3
+volume: 2 0.000000 3.000000 6.000000 9.000000
+copy: 9 10 13 14
+layer copy: 12 13 14 15
+mipmaps: 3
+too large: rejected
+PASS: test_gpu_texture_uploads
