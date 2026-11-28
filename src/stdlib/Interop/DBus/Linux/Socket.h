@@ -17,6 +17,30 @@
 
 typedef struct sockaddr_un DBusSocketAddress;
 
+/* Attach rights to the first payload byte. A positive short write transfers all
+ * rights, so the caller writes the remaining bytes without a control record. */
+static inline ssize_t btrcDBusSendDescriptors(int socketFd, const unsigned char* data,
+                                              size_t size, const int* descriptors, int count) {
+    if (count < 1 || count > 16 || size == 0) { errno = EINVAL; return -1; }
+    union {
+        struct cmsghdr alignment;
+        unsigned char bytes[CMSG_SPACE(16 * sizeof(int))];
+    } control = {0};
+    struct iovec part = {(void*)data, size};
+    struct msghdr message = {0};
+    size_t bytes = (size_t)count * sizeof(int);
+    message.msg_iov = &part;
+    message.msg_iovlen = 1;
+    message.msg_control = control.bytes;
+    message.msg_controllen = CMSG_SPACE(bytes);
+    struct cmsghdr* field = CMSG_FIRSTHDR(&message);
+    field->cmsg_level = SOL_SOCKET;
+    field->cmsg_type = SCM_RIGHTS;
+    field->cmsg_len = CMSG_LEN(bytes);
+    memcpy(CMSG_DATA(field), descriptors, bytes);
+    return sendmsg(socketFd, &message, MSG_NOSIGNAL);
+}
+
 /* Receive one part of a single frame. SCM_RIGHTS uses the CMSG macros and
  * an aligned variable-length control record. Return all installed handles
  * close-on-exec, including those delivered before a truncation error. Linux
