@@ -552,7 +552,7 @@ class Tensor {
 		return values;
 	}
 
-	/// Copies the integer view into a host array in logical index order.
+	/// Copies a contiguous integer view into a host array. Throws when the view has noncontiguous strides.
 	public Array<int> toInts(long timeoutMilliseconds = 30000) {
 		self.requireType(TENSOR_INT, "Tensor.toInts");
 		if (!self.isContiguous()) { throw "Tensor.toInts: the view is not contiguous"; }

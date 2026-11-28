@@ -18,7 +18,7 @@ import Library.Core.Collections.Vector;
 /// if (TensorShape.elementCount(shape) != 8) { return 1; }
 /// ```
 class TensorShape {
-	/// Multiplies the extents and checks for invalid dimensions or overflow.
+	/// Multiplies the axis extents. The empty shape represents one scalar.
 	class long elementCount(Vector<int> shape) {
 		long count = 1;
 		for extent in shape { count = count * (long)extent; }

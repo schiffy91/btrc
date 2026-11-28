@@ -392,7 +392,7 @@ class Tape {
 	/// A view: no copy.
 	public Tensor reshape(Tensor a, Vector<int> shape) { return self.record(self.node(TAPE_RESHAPE, [a]), self.floatOf(a).reshape(shape)); }
 
-	/// Records a view with two axes exchanged. Its reverse rule exchanges the same axes.
+	/// Exchanges two axes, records a contiguous result and saves the axis pair for backpropagation.
 	public Tensor transpose(Tensor a, int axisA, int axisB) {
 		TapeNode node = self.node(TAPE_TRANSPOSE, [a]);
 		node.axis = axisA;
