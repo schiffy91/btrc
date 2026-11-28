@@ -347,34 +347,36 @@ def test_adapter_drives_a_stand_in_bluez_over_the_bus(
     assert list(log[14][4][2]) == list(options)
 
 
-def test_windows_builds_bluetooth_values_but_no_channels(
-    compiler: str, tmp_path: Path, request: pytest.FixtureRequest
+@pytest.mark.parametrize("target", ["windows-x86_64", "android-aarch64", "ios-aarch64-simulator"])
+def test_native_radio_and_classic_channel_selection(
+    compiler: str, target: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
-    """Addresses, HIDP and the pairing window are portable; channels and the adapter need a provider."""
-    environment = {**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache"), "BTRC_HOME": str(ROOT / "src")}
+    from src.runtime.link_plan.native_plan import TargetToolchain
+    from tests.harness.target_runner import TargetEnvironment, TargetRows
 
-    def transpile(source: Path) -> subprocess.CompletedProcess[str]:
-        if compiler == "python":
-            command = [sys.executable, "-m", "src.compiler.python.main", str(source), "--strict-imports"]
-            command += ["--target", "windows-x86_64", "--no-cache", "-o", str(source.with_suffix(".c"))]
-        else:
-            btrcc = request.getfixturevalue("immutable_btrcc")
-            command = [str(btrcc), "--strict-imports", "--target", "windows-x86_64", str(source)]
-        return subprocess.run(
-            command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=COMPILE_TIMEOUT
-        )
-
-    values = tmp_path / "Values.btrc"
-    values.write_text(
-        "import Library.Hardware.Bluetooth.BluetoothAddress;\nimport Library.Hardware.Bluetooth.BluetoothPairing;\n"
-        "import Library.Hardware.Bluetooth.HIDP;\n\n"
-        "int main() { return BluetoothAddress.any().isAny() && !BluetoothPairingWindow().isOpen() ? 0 : 1; }\n"
+    source = tmp_path / "Radio.btrc"
+    source.write_text(
+        "import Library.Hardware.Bluetooth;\n"
+        "int main() { return L2CAP.supported() ? 1 : (BluetoothAdapter.supported() ? 0 : 0); }\n"
     )
-    portable = transpile(values)
-    assert portable.returncode == 0, portable.stderr
-    for module in ("L2CAP", "BluetoothAdapter", "BluetoothHID", "Bluetooth"):
-        source = tmp_path / f"{module}.btrc"
-        source.write_text(f"import Library.Hardware.Bluetooth.{module};\n\nint main() {{ return 0; }}\n")
-        refused = transpile(source)
-        assert refused.returncode != 0
-        assert "provider" in refused.stderr
+    plan = source.with_suffix(".json")
+    row = TargetRows.row(target)
+    with TargetEnvironment(row, TargetToolchain(row), tmp_path / "env").applied():
+        if compiler == "python":
+            command = [
+                sys.executable,
+                "-m",
+                "src.compiler.python.main",
+                "--no-cache",
+                "-o",
+                str(source.with_suffix(".c")),
+            ]
+        else:
+            command = [str(request.getfixturevalue("immutable_btrcc"))]
+        command += ["--target", target, "--strict-imports", "--emit-link-plan", str(plan), str(source)]
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=COMPILE_TIMEOUT)
+        assert result.returncode == 0, result.stderr
+        platform = {"windows": "Windows/Radio.c", "ios": "Apple/Radio.m", "android": "Android/Radio.c"}[
+            row.operating_system
+        ]
+        assert platform in plan.read_text()

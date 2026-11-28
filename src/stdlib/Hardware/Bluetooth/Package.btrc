@@ -3,10 +3,7 @@
 //!
 //! `BluetoothAddress`, `HIDP` and `BluetoothPairing` hold values and protocol
 //! logic only, so they build and behave the same on every target. `L2CAP`
-//! opens the kernel's Bluetooth sockets and `BluetoothAdapter` talks to
-//! BlueZ's daemon over the system bus; both have a Linux provider, and their
-//! macOS provider is a placeholder that reports `supported()` false and fails
-//! every operation. `BluetoothHID` is built on both, so it works where they
-//! do.
-//!
-//! Low Energy and GATT are not covered.
+//! opens the kernel's Classic Bluetooth sockets on Linux. BluetoothAdapter
+//! uses BlueZ, IOBluetooth, Core Bluetooth, Windows Bluetooth radio handles
+//! or Android BluetoothAdapter for the system's available radio operations.
+//! BluetoothHID requires Classic L2CAP and service-record publication.

@@ -20,15 +20,10 @@
 //! listening on the HID PSMs needs root, and the system's own HID host
 //! (BlueZ's input plugin) holds both PSMs unless the daemon runs without it.
 //!
-//! @platform macos unsupported `BluetoothHIDDevice.open` throws: it listens
-//! on L2CAP PSMs 0x11 and 0x13, and the macOS L2CAP provider is a
-//! placeholder.
-//! @platform windows unsupported Built on `L2CAP` and `BluetoothAdapter`,
-//! which have no Windows provider, so the module does not build there.
-//! @platform android unsupported Built on `L2CAP` and `BluetoothAdapter`,
-//! which have no Android provider, so the module does not build there.
-//! @platform ios unsupported Built on `L2CAP` and `BluetoothAdapter`, which
-//! have no iOS provider, so the module does not build there.
+//! @platform macos unsupported The adapter cannot register a BlueZ HID service record.
+//! @platform windows unsupported Windows user-mode apps cannot open Classic HID L2CAP channels.
+//! @platform android unsupported Android reserves the HID profile's fixed Classic PSMs for its system stack.
+//! @platform ios unsupported Core Bluetooth does not expose Classic HID L2CAP channels.
 //!
 //! @example Serving a button pad to paired hosts
 //! ```btrc no-run

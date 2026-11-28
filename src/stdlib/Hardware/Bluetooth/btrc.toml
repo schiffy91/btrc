@@ -27,8 +27,8 @@ os = ["linux"]
 
 [[package.providers]]
 module = "BluetoothAdapter"
-implementation = "MacOS.BluetoothAdapterProvider"
-os = ["macos"]
+implementation = "Native.BluetoothAdapterProvider"
+os = ["macos", "ios", "android", "windows"]
 
 [[native.bindings]]
 module = "L2CAP"
@@ -43,7 +43,7 @@ symbols = [
     "btrcBluetoothErrorText",
     "btrcBluetoothTimedOutCode",
 ]
-os = ["linux", "macos"]
+os = ["linux", "macos", "ios", "android", "windows"]
 
 [[native.bindings]]
 module = "BluetoothAdapter"
@@ -51,7 +51,7 @@ header = "Poll.h"
 language = "c"
 standard = "c11"
 symbols = ["pollfd"]
-os = ["linux", "macos"]
+os = ["linux", "macos", "ios", "android", "windows"]
 
 [[native.bindings]]
 module = "BluetoothHID"
@@ -59,7 +59,7 @@ header = "Poll.h"
 language = "c"
 standard = "c11"
 symbols = ["pollfd", "btrcBluetoothSetPollFd"]
-os = ["linux", "macos"]
+os = ["linux", "macos", "ios", "android", "windows"]
 
 [[native.bindings]]
 module = "Linux.BluetoothAdapterProvider"
@@ -70,12 +70,12 @@ symbols = ["pollfd", "btrcBluetoothSetPollFd"]
 os = ["linux"]
 
 [[native.bindings]]
-module = "MacOS.BluetoothAdapterProvider"
+module = "Native.BluetoothAdapterProvider"
 header = "Poll.h"
 language = "c"
 standard = "c11"
 symbols = ["pollfd"]
-os = ["macos"]
+os = ["macos", "ios", "android", "windows"]
 
 [[native.bindings]]
 module = "MacOS.L2CAPProvider"
@@ -114,3 +114,71 @@ name = "_GNU_SOURCE"
 value = "1"
 modules = ["Linux.L2CAPProvider"]
 os = ["linux"]
+
+[[package.providers]]
+module = "L2CAP"
+implementation = "Unsupported.L2CAPProvider"
+os = ["ios", "android", "windows"]
+
+[[native.bindings]]
+module = "Unsupported.L2CAPProvider"
+header = "Poll.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcBluetoothUnsupportedCode"]
+os = ["ios", "android", "windows"]
+
+[[native.bindings]]
+module = "Native.BluetoothAdapterProvider"
+header = "Radio.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcBluetoothRadioOpen", "btrcBluetoothRadioClose", "btrcBluetoothRadioAvailable", "btrcBluetoothRadioText", "btrcBluetoothRadioFlag", "btrcBluetoothRadioSetText", "btrcBluetoothRadioSetFlag", "btrcBluetoothRadioDeviceFlag", "btrcBluetoothRadioForget"]
+read-only-borrows = ["btrcBluetoothRadioOpen.name", "btrcBluetoothRadioText.property", "btrcBluetoothRadioFlag.property", "btrcBluetoothRadioSetText.property", "btrcBluetoothRadioSetText.value", "btrcBluetoothRadioSetFlag.property", "btrcBluetoothRadioDeviceFlag.address", "btrcBluetoothRadioDeviceFlag.property", "btrcBluetoothRadioForget.address"]
+os = ["macos", "ios", "android", "windows"]
+
+[[native.sources]]
+path = "Apple/Radio.m"
+language = "objective-c"
+standard = "c11"
+modules = ["Native.BluetoothAdapterProvider"]
+os = ["macos", "ios"]
+
+[[native.sources]]
+path = "Windows/Radio.c"
+language = "c"
+standard = "c11"
+modules = ["Native.BluetoothAdapterProvider"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Android/Radio.c"
+language = "c"
+standard = "c11"
+modules = ["Native.BluetoothAdapterProvider"]
+os = ["android"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["Native.BluetoothAdapterProvider"]
+os = ["macos", "ios"]
+
+[[native.frameworks]]
+name = "CoreBluetooth"
+modules = ["Native.BluetoothAdapterProvider"]
+os = ["macos", "ios"]
+
+[[native.frameworks]]
+name = "IOBluetooth"
+modules = ["Native.BluetoothAdapterProvider"]
+os = ["macos"]
+
+[[native.libraries]]
+name = "bthprops"
+modules = ["Native.BluetoothAdapterProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "ws2_32"
+modules = ["L2CAP"]
+os = ["windows"]

@@ -1,0 +1,30 @@
+/* These platforms do not expose app-level Classic L2CAP sockets. */
+
+class L2CAPProvider {
+	class bool supported() { return false; }
+
+	class int bound(unsigned char* local, int psm, int* errOut) {
+		errOut[0] = btrcBluetoothUnsupportedCode();
+		return -1;
+	}
+
+	class bool listen(int descriptor) { return false; }
+
+	class int accept(int descriptor, unsigned char* peer) { return -2; }
+
+	class int connect(int descriptor, unsigned char* peer, int psm, int* errOut) {
+		errOut[0] = btrcBluetoothUnsupportedCode();
+		return -1;
+	}
+
+	class int failure(int descriptor) { return 0; }
+
+	class bool secure(int descriptor, int level, int* errOut) {
+		errOut[0] = btrcBluetoothUnsupportedCode();
+		return false;
+	}
+
+	class bool prioritize(int descriptor, int priority) { return false; }
+
+	class int unsent(int descriptor) { return 0; }
+}
