@@ -480,7 +480,23 @@ class NativeHeaderReader {
 		if (clang::index::generateUSRForDecl(declaration->getCanonicalDecl(), identity)) {
 			errors.push_back("Cannot identify native declaration: " + declaration->getQualifiedNameAsString());
 		}
-		return identity.str().str();
+		std::string text = identity.str().str();
+		// Clang's USR gives every anonymous struct or union of one parent the same text
+		// (`c:@S@rusage@Ua`), so each takes its position among the parent's anonymous members.
+		if (const auto* record = llvm::dyn_cast<clang::RecordDecl>(declaration->getCanonicalDecl())) {
+			if (record->isAnonymousStructOrUnion()) {
+				if (const auto* parent = llvm::dyn_cast<clang::RecordDecl>(record->getDeclContext())) {
+					unsigned position = 0;
+					for (const auto* member : parent->decls()) {
+						if (member == record) { break; }
+						const auto* sibling = llvm::dyn_cast<clang::RecordDecl>(member);
+						if (sibling && sibling->isAnonymousStructOrUnion()) { position += 1; }
+					}
+					text += "@anon" + std::to_string(position);
+				}
+			}
+		}
+		return text;
 	}
 
 	std::string objectiveCReceiver(const std::string& name) const {
