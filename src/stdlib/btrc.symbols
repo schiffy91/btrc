@@ -1,4 +1,4 @@
-btrc-symbols 1 b90bf170-1755186-227
+btrc-symbols 1 1c3e4a8c-1757899-227
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -1171,6 +1171,7 @@ TrayItem	UI/Native/Tray/TrayModel.btrc
 TraySignal	UI/Native/Tray/TrayModel.btrc
 TrustedKey	Crypto/Keys/TrustedKeys.btrc
 TrustedKeys	Crypto/Keys/TrustedKeys.btrc
+TrustedKeysLine	Crypto/Keys/TrustedKeys.btrc
 UIBuildContext	UI/Canvas/Render.btrc
 UIColor	UI/Canvas/Element.btrc
 UICrossAlignment	UI/Canvas/Typography.btrc

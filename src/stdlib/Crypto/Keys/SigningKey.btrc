@@ -83,10 +83,12 @@ class PublicKey {
 		return out;
 	}
 
-	/* The `authorized_keys` line: "ssh-ed25519 <base64>" and the comment. */
-	public string toOpenSSH(string comment = "") {
+	/* The `authorized_keys` line: "ssh-ed25519 <base64>" and the comment,
+	 * if there is one (a null comment is none). */
+	public string toOpenSSH(string? comment = "") {
 		string line = f"{SSHWire.keyType()} {Base64.encode(self.blob())}";
-		return comment.isEmpty() ? line : f"{line} {comment}";
+		if (comment == null || comment.isEmpty()) { return line; }
+		return f"{line} {comment}";
 	}
 
 	/* The fingerprint `ssh-keygen -l` prints: "SHA256:" and the unpadded

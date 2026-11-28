@@ -18,17 +18,53 @@ class TrustedKey {
 	}
 }
 
+/* One line of a trusted-key file: a trusted key, or text the list does not
+ * read (a comment, a blank line, another kind of key), which saving writes
+ * back as it was. */
+class TrustedKeysLine {
+	public TrustedKey? entry;
+	public string text;
+
+	public TrustedKeysLine(TrustedKey? entry, string text) {
+		self.entry = entry;
+		self.text = text;
+	}
+}
+
 class TrustedKeys {
 	private string path;
-	private Vector<TrustedKey> entries = [];
+	/* The file's lines in order; new keys go at the end. */
+	private Vector<TrustedKeysLine> lines = [];
 
 	/* The keys in a file; an empty path keeps them in memory only. A missing
-	 * file is an empty list. */
+	 * file is an empty list. A file that is there but cannot be read throws,
+	 * so a later save never replaces keys the list could not see. */
 	public TrustedKeys(string path) {
 		self.path = path == null ? "" : path;
-		if (!self.path.isEmpty() && FileSystem.exists(self.path)) {
-			for line in Strings.split(Path.readAll(self.path), "\n") { self.include(line); }
+		if (self.path.isEmpty()) { return; }
+		var file = File(self.path, "rb");
+		if (!file.ok()) {
+			if (FileSystem.stat(self.path).isMissing()) { return; }
+			throw f"Cannot read the trusted keys in {self.path}";
 		}
+		string text = file.read();
+		bool closed = file.close();
+		if (file.failed() || !closed) { throw f"Cannot read the trusted keys in {self.path}"; }
+		Vector<string> read = Strings.split(text, "\n");
+		int count = read.length;
+		if (count > 0 && read.get(count - 1).isEmpty()) { count--; }
+		for (int index = 0; index < count; index++) {
+			string line = read.get(index);
+			if (!self.include(line)) { self.lines.push(TrustedKeysLine(null, line)); }
+		}
+	}
+
+	/* A label is the rest of one line, so its line breaks become spaces: a
+	 * break would start a line of its own, and a key written there would be
+	 * trusted the next time the file is read. */
+	private string cleanLabel(string? label) {
+		if (label == null) { return ""; }
+		return label.replace("\r\n", " ").replace("\n", " ").replace("\r", " ");
 	}
 
 	/* Take one key line into the list without saving. The label is the
@@ -49,46 +85,74 @@ class TrustedKeys {
 		return true;
 	}
 
-	private void put(PublicKey key, string label) {
-		for entry in self.entries {
-			if (entry.key == key) {
-				entry.label = label;
-				return;
-			}
+	private TrustedKey? find(PublicKey? key) {
+		for line in self.lines {
+			TrustedKey? entry = line.entry;
+			if (entry != null && entry.key == key) { return entry; }
 		}
-		self.entries.push(TrustedKey(key, label));
+		return null;
 	}
 
+	private void put(PublicKey key, string label) {
+		TrustedKey? known = self.find(key);
+		if (known != null) {
+			known.label = self.cleanLabel(label);
+			return;
+		}
+		self.lines.push(TrustedKeysLine(TrustedKey(key, self.cleanLabel(label)), ""));
+	}
+
+	/* Write every line back: keys as OpenSSH lines, everything else as it
+	 * was. The file is created private (0o600) before anything is written to
+	 * it, then renamed over the old one. */
 	private void save() {
 		if (self.path.isEmpty()) { return; }
-		string text = "";
-		for entry in self.entries { text = text + entry.key.toOpenSSH(entry.label) + "\n"; }
-		if (!Path.writeAll(self.path, text) || FileSystem.chmod(self.path, 0o600) != 0) { throw f"Cannot save the trusted keys to {self.path}"; }
-	}
-
-	public int length { get { return self.entries.length; } }
-
-	public Vector<TrustedKey> list() { return self.entries; }
-
-	public bool contains(PublicKey key) {
-		for entry in self.entries {
-			if (entry.key == key) { return true; }
+		Vector<string> text = [];
+		for line in self.lines {
+			TrustedKey? entry = line.entry;
+			if (entry == null) {
+				text.push(line.text);
+			} else {
+				text.push(entry.key.toOpenSSH(self.cleanLabel(entry.label)));
+			}
 		}
-		return false;
+		string content = text.isEmpty() ? "" : text.join("\n") + "\n";
+		if (!FileSystem.writeAtomic(self.path, content, 0o600)) { throw f"Cannot save the trusted keys to {self.path}"; }
 	}
+
+	public int length {
+		get {
+			int count = 0;
+			for line in self.lines {
+				if (line.entry != null) { count++; }
+			}
+			return count;
+		}
+	}
+
+	/* The trusted keys, in the file's order. */
+	public Vector<TrustedKey> list() {
+		Vector<TrustedKey> keys = [];
+		for line in self.lines {
+			TrustedKey? entry = line.entry;
+			if (entry != null) { keys.push(entry); }
+		}
+		return keys;
+	}
+
+	public bool contains(PublicKey key) { return self.find(key) != null; }
 
 	/* The label a trusted key was given; empty when it is not trusted. */
 	public string labelOf(PublicKey key) {
-		for entry in self.entries {
-			if (entry.key == key) { return entry.label; }
-		}
-		return "";
+		TrustedKey? entry = self.find(key);
+		if (entry == null) { return ""; }
+		return entry.label;
 	}
 
 	/* Trust a key, or rename one already trusted, and save. */
 	public void add(PublicKey key, string label) {
 		if (key == null) { throw "No key to trust"; }
-		self.put(key, label == null ? "" : label.replace("\n", " "));
+		self.put(key, label == null ? "" : label);
 		self.save();
 	}
 
@@ -102,12 +166,13 @@ class TrustedKeys {
 
 	/* Stop trusting a key and save. False when it was not trusted. */
 	public bool remove(PublicKey key) {
-		Vector<TrustedKey> kept = [];
-		for entry in self.entries {
-			if (entry.key != key) { kept.push(entry); }
+		if (self.find(key) == null) { return false; }
+		Vector<TrustedKeysLine> kept = [];
+		for line in self.lines {
+			TrustedKey? entry = line.entry;
+			if (entry == null || entry.key != key) { kept.push(line); }
 		}
-		if (kept.length == self.entries.length) { return false; }
-		self.entries = kept;
+		self.lines = kept;
 		self.save();
 		return true;
 	}

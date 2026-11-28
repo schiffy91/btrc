@@ -140,48 +140,46 @@ class ChaCha20Poly1305 {
 		return verified;
 	}
 
+	/* Seal a whole message: the ciphertext followed by the 16-byte tag.
+	 * Null for a nonce that is not 12 bytes, a key that is not 32 bytes, or
+	 * a message too long for one Bytes once the tag is added. The message
+	 * and associated data are read in place, so neither has a length cap of
+	 * its own. */
 	class Bytes? sealBytes(Bytes plaintext, Bytes associated, Bytes nonce, Bytes key) {
 		if (plaintext == null || associated == null || nonce == null || key == null || nonce.length != 12 || key.length != 32) { return null; }
 		int length = plaintext.length;
-		int aadLen = associated.length;
-		if (length > 16624 || aadLen > 256) { return null; }
-		unsigned char plainBuf[16624];
-		unsigned char cipherBuf[16640];
-		unsigned char aadBuf[256];
+		if (length > 2147483646 - 16) { return null; }
 		unsigned char nonceBuf[12];
 		unsigned char keyBuf[32];
-		for (int i = 0; i < length; i++) { plainBuf[i] = (unsigned char)plaintext.get(i); }
-		for (int i = 0; i < aadLen; i++) { aadBuf[i] = (unsigned char)associated.get(i); }
 		for (int i = 0; i < 12; i++) { nonceBuf[i] = (unsigned char)nonce.get(i); }
 		for (int i = 0; i < 32; i++) { keyBuf[i] = (unsigned char)key.get(i); }
-		bool ok = ChaCha20Poly1305.seal(cipherBuf, cipherBuf + length, plainBuf, length, aadBuf, aadLen, nonceBuf, keyBuf);
-		ConstantTime.wipe(plainBuf, length);
+		Bytes sealed = Bytes.zeros(length + 16);
+		unsigned char* out = (unsigned char*)sealed.rawPointer();
+		bool ok = ChaCha20Poly1305.seal(out, out + length, (unsigned char*)plaintext.rawPointer(), length, (unsigned char*)associated.rawPointer(), associated.length, nonceBuf, keyBuf);
 		ConstantTime.wipe(nonceBuf, 12);
 		ConstantTime.wipe(keyBuf, 32);
 		if (!ok) { return null; }
-		return Bytes.fromRaw((char*)cipherBuf, length + 16);
+		return sealed;
 	}
 
+	/* Open what sealBytes made. Null when the tag does not match (nothing
+	 * of the plaintext is released then), or for the inputs sealBytes
+	 * refuses. */
 	class Bytes? openBytes(Bytes ciphertextAndTag, Bytes associated, Bytes nonce, Bytes key) {
 		if (ciphertextAndTag == null || associated == null || nonce == null || key == null || nonce.length != 12 || key.length != 32) { return null; }
 		int total = ciphertextAndTag.length;
-		int aadLen = associated.length;
-		if (total < 16 || total > 16640 || aadLen > 256) { return null; }
+		if (total < 16) { return null; }
 		int length = total - 16;
-		unsigned char cipherBuf[16640];
-		unsigned char plainBuf[16624];
-		unsigned char aadBuf[256];
 		unsigned char nonceBuf[12];
 		unsigned char keyBuf[32];
-		for (int i = 0; i < total; i++) { cipherBuf[i] = (unsigned char)ciphertextAndTag.get(i); }
-		for (int i = 0; i < aadLen; i++) { aadBuf[i] = (unsigned char)associated.get(i); }
 		for (int i = 0; i < 12; i++) { nonceBuf[i] = (unsigned char)nonce.get(i); }
 		for (int i = 0; i < 32; i++) { keyBuf[i] = (unsigned char)key.get(i); }
-		bool ok = ChaCha20Poly1305.open(plainBuf, cipherBuf, length, cipherBuf + length, aadBuf, aadLen, nonceBuf, keyBuf);
+		Bytes opened = Bytes.zeros(length);
+		unsigned char* cipher = (unsigned char*)ciphertextAndTag.rawPointer();
+		bool ok = ChaCha20Poly1305.open((unsigned char*)opened.rawPointer(), cipher, length, cipher + length, (unsigned char*)associated.rawPointer(), associated.length, nonceBuf, keyBuf);
 		ConstantTime.wipe(nonceBuf, 12);
 		ConstantTime.wipe(keyBuf, 32);
-		Bytes? result = ok ? Bytes.fromRaw((char*)plainBuf, length) : null;
-		ConstantTime.wipe(plainBuf, length);
-		return result;
+		if (!ok) { return null; }
+		return opened;
 	}
 }

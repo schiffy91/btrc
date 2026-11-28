@@ -12,10 +12,11 @@ class ConstantTime {
 		for (int index = 0; index < length; index++) { data[index] = (unsigned char)0; }
 	}
 
-	/* Zero every byte of a Bytes buffer without reading internal pointers. */
+	/* Zero a Bytes buffer's whole allocation, past its length too, through
+	 * the same volatile stores as wipe (Bytes.wipe). */
 	class void wipeBytes(Bytes data) {
 		if (data == null) { return; }
-		for (int index = 0; index < data.length; index++) { data.set(index, 0); }
+		data.wipe();
 	}
 
 	/* Zero `count` 64-bit limbs. */

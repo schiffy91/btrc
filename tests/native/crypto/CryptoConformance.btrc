@@ -103,6 +103,7 @@ class CryptoConformance {
 		assert(fixture.bytes() == CryptoConformance.hex("6a85a93031a8ca8e112e1d84d4174548e657c795bbfacded7303fbf5fdf1b071"));
 		assert(fixture.toOpenSSH("btrc test fixture, not a real key") == line);
 		assert(fixture.toOpenSSH() == "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGqFqTAxqMqOES4dhNQXRUjmV8eVu/rN7XMD+/X98bBx");
+		assert(fixture.toOpenSSH(null) == fixture.toOpenSSH());
 		PublicKey? known = PublicKey.fromOpenSSH("deck.local,192.168.50.23 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGqFqTAxqMqOES4dhNQXRUjmV8eVu/rN7XMD+/X98bBx");
 		if (known == null) { throw "a known_hosts line did not parse"; }
 		assert(known == fixture);
@@ -145,6 +146,40 @@ class CryptoConformance {
 		TrustedKeys reloaded = TrustedKeys(path);
 		assert(reloaded.length == 1 && reloaded.contains(named) && !reloaded.contains(smuggled));
 		assert(reloaded.labelOf(named).startsWith("the desk "));
+
+		/* A line added as it is gets the same treatment, carriage returns too. */
+		assert(reloaded.addLine(smuggled.toOpenSSH("pasted\n" + named.toOpenSSH("over")) + "\r" + named.toOpenSSH("again")));
+		assert(!reloaded.labelOf(smuggled).contains("\n") && !reloaded.labelOf(smuggled).contains("\r"));
+		TrustedKeys pasted = TrustedKeys(path);
+		assert(pasted.length == 2 && pasted.labelOf(named).startsWith("the desk ") && pasted.labelOf(smuggled).startsWith("pasted "));
+		FileSystem.removeRecursive(directory);
+	}
+
+	/* A file that is there but cannot be read is an error, never an empty
+	 * list a save would then replace; what the list does not read survives
+	 * a save in its place; and the file is private however it was before. */
+	class void keptLines() {
+		string directory = FileSystem.tempDir("btrc-trusted-kept");
+		string unreadable = directory + "/a-directory";
+		assert(FileSystem.mkdir(unreadable, 0o700) == 0);
+		bool refused = false;
+		try { TrustedKeys(unreadable); } catch (string error) { refused = error.contains(unreadable); }
+		assert(refused && FileSystem.isDir(unreadable));
+
+		string path = directory + "/authorized_keys";
+		PublicKey first = SigningKey.fromSeed(CryptoConformance.hex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")).publicKey();
+		PublicKey second = SigningKey.fromSeed(CryptoConformance.hex("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb")).publicKey();
+		string original = "# the desk and the deck\n" + first.toOpenSSH("desk") + "\n\nssh-rsa AAAAB3NzaC1yc2E= someone else\ncommand=\"true\" garbage\n";
+		assert(Path.writeAll(path, original) && FileSystem.chmod(path, 0o644) == 0);
+		TrustedKeys keys = TrustedKeys(path);
+		assert(keys.length == 1 && keys.labelOf(first) == "desk");
+		keys.add(second, "deck");
+		assert(Path.readAll(path) == original + second.toOpenSSH("deck") + "\n");
+		assert(FileSystem.stat(path).permissions() == 0o600);
+		assert(keys.remove(first));
+		assert(Path.readAll(path) == "# the desk and the deck\n\nssh-rsa AAAAB3NzaC1yc2E= someone else\ncommand=\"true\" garbage\n" + second.toOpenSSH("deck") + "\n");
+		TrustedKeys reread = TrustedKeys(path);
+		assert(reread.length == 1 && reread.list().get(0).label == "deck" && !reread.contains(first));
 		FileSystem.removeRecursive(directory);
 	}
 
@@ -359,6 +394,7 @@ int main() {
 	CryptoConformance.openSSH();
 	CryptoConformance.trusted();
 	CryptoConformance.labels();
+	CryptoConformance.keptLines();
 	CryptoConformance.channel();
 	CryptoConformance.overTCP();
 	CryptoConformance.handOver();

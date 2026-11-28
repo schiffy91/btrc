@@ -144,9 +144,10 @@ class SodiumVectors {
 		assert(sending.sealBytes(text) == frame2);
 
 		/* Out of turn, altered and short frames are refused; in turn they open once. */
+		assert(receiving.lastTag() == -1);
 		assert(receiving.openBytes(frame2) == null);
 		Bytes? opened1 = receiving.openBytes(frame1);
-		assert(opened1 != null && opened1 == Bytes());
+		assert(opened1 != null && opened1 == Bytes() && receiving.lastTag() == SECRET_STREAM_MESSAGE);
 		assert(receiving.openBytes(frame1) == null);
 		Bytes altered = frame2.slice(0, 28);
 		altered.set(5, altered.get(5) ^ 1);
@@ -155,6 +156,24 @@ class SodiumVectors {
 		Bytes? opened2 = receiving.openBytes(frame2);
 		assert(opened2 != null && opened2 == text);
 		assert(receiving.openBytes(frame2) == null);
+
+		/* The receiver sees the tag each frame was sealed with: libsodium's
+		 * third and fourth frames, the fourth a rekey, then the end. */
+		Bytes rekey = Bytes.fromString("rekey after this");
+		Bytes? frame3 = sending.sealBytes(SodiumVectors.counting(0, 64));
+		Bytes? frame4 = sending.sealBytes(rekey, SECRET_STREAM_REKEY);
+		assert(frame4 != null && frame4 == SodiumVectors.hex("58d89f0e4326d1f8b89104f1f2dfde6d15c30bfb84b04336483158186456d7b5f7"));
+		if (frame3 == null || frame4 == null) { return; }
+		assert(receiving.openBytes(frame3) != null && receiving.lastTag() == SECRET_STREAM_MESSAGE);
+		Bytes? opened4 = receiving.openBytes(frame4);
+		assert(opened4 != null && opened4 == rekey && receiving.lastTag() == SECRET_STREAM_REKEY);
+		assert(receiving.openBytes(frame4) == null && receiving.lastTag() == SECRET_STREAM_REKEY);
+		Bytes? last = sending.sealBytes(text, SECRET_STREAM_FINAL);
+		if (last == null) { return; }
+		Bytes? openedLast = receiving.openBytes(last);
+		assert(openedLast != null && openedLast == text && receiving.lastTag() == SECRET_STREAM_FINAL);
+		receiving.wipe();
+		assert(receiving.lastTag() == -1);
 
 		/* A sender picks a fresh header each time; its receiver follows it. */
 		Bytes firstHeader = sending.beginPush(key);
