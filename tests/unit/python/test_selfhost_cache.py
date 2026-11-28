@@ -24,6 +24,18 @@ from tests.harness.selfhost_cache import (
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="the stand-in compilers are shell scripts")
 
 
+@pytest.fixture(autouse=True)
+def _no_shared_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A cache made without a root is its stand-in checkout's own, as `configured_root` reads it.
+
+    A gate that shares one root between checkouts sets ``BTRC_TEST_COMPILER_CACHE``
+    for the whole session. Left in place, it would point these caches at that
+    real root and fill it with stand-in compilers and drivers.
+    """
+
+    monkeypatch.delenv(SelfhostCompilerCache.ROOT_VARIABLE, raising=False)
+
+
 def _script(path: Path, body: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("#!/bin/sh\n" + body)
@@ -122,7 +134,6 @@ def test_fingerprint_follows_the_exception_lowering_switch(tmp_path: Path, monke
 
 
 def test_cache_root_is_the_checkouts_unless_one_is_named(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(SelfhostCompilerCache.ROOT_VARIABLE, raising=False)
     assert SelfhostCompilerCache.configured_root(tmp_path) == tmp_path / "build" / "test-btrcc"
     monkeypatch.setenv(SelfhostCompilerCache.ROOT_VARIABLE, str(tmp_path / "shared"))
     assert SelfhostCompilerCache.configured_root(tmp_path) == tmp_path / "shared"
