@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 import src.compiler.python.artifacts.stdlib as archive
+from src.compiler.python import CompilerOptions
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.pipeline import CompilationPipeline
 from src.compiler.python.backend.c_emitter import CEmitter
@@ -22,7 +23,7 @@ from src.compiler.python.ir.nodes import (
 )
 from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from tests.harness.c_toolchains import HOST_C_COMPILERS
-from tests.harness.process_limits import C_COMPILE_TIMEOUT
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 
 
 def test_parameter_discards_run_after_function_dce_and_are_idempotent():
@@ -111,3 +112,50 @@ def test_stdlib_archive_is_warning_clean_under_strict_c11(tmp_path: Path, c_comp
         text=True,
         timeout=C_COMPILE_TIMEOUT,
     )
+
+
+# One call each, so the C compiler inlines the runtime search into main and
+# sees the constant start: gcc reported a false -Warray-bounds for the built-in
+# form from -O1 and for Strings.find from -O2.
+_FIND_PAST_END_PROGRAMS = {
+    "builtin": 'int main() {\n    if ("abc".find("c", 9) != -1) { return 1; }\n    return 0;\n}\n',
+    "strings": (
+        "import Library.Core.Text.Strings;\n\n"
+        'int main() {\n    if (Strings.find("abc", "c", 9) != -1) { return 1; }\n    return 0;\n}\n'
+    ),
+}
+
+
+@pytest.mark.skipif(not HOST_C_COMPILERS or sys.platform == "win32", reason="requires a hosted C11 compiler")
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
+@pytest.mark.parametrize("form", sorted(_FIND_PAST_END_PROGRAMS))
+def test_find_with_a_constant_start_past_the_end_is_warning_clean(tmp_path: Path, c_compiler: str, form: str):
+    source = _FIND_PAST_END_PROGRAMS[form]
+    program = tmp_path / "FindPastEnd.btrc"
+    program.write_text(source)
+    result = Compiler().compile(source, str(program), CompilerOptions(use_cache=False))
+    assert result.successful, result.failure or result.diagnostics
+    generated = tmp_path / "FindPastEnd.c"
+    generated.write_text(result.c_source)
+    for level in ("-O1", "-O2", "-O3"):
+        executable = tmp_path / f"find{level}"
+        build = subprocess.run(
+            [
+                c_compiler,
+                "-std=c11",
+                "-pedantic-errors",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                level,
+                str(generated),
+                "-o",
+                str(executable),
+                "-lm",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=C_COMPILE_TIMEOUT,
+        )
+        assert build.returncode == 0, f"{level}: {build.stderr}"
+        assert subprocess.run([str(executable)], timeout=RUN_TIMEOUT).returncode == 0, level

@@ -11,6 +11,13 @@ int main() {
 	assert(s.find("abc", 1) == 3);
 	assert(s.find("abc", 4) == -1);
 
+	// the search starts at the offset, wherever it falls
+	assert(s.find("bc", -5) == 1);
+	assert(s.find("", 6) == 6);
+	assert(s.find("", 7) == -1);
+	assert(s.find("c", 9) == -1);
+	assert(s.find("c", 5) == 5);
+
 	print("PASS: test_string_find_instance");
 	return 0;
 }
