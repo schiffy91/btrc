@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 enum class Payload {
 	Number(int value),
@@ -15,8 +15,8 @@ class Holder {
 int main() {
 	Payload payload = identity(Payload.Number(42));
 	Holder holder = new Holder(payload);
-	assert(holder.value.tag == Payload.Number);
-	assert(holder.value.data.Number.value == 42);
+	Expect.isTrue(holder.value.tag == Payload.Number);
+	Expect.isTrue(holder.value.data.Number.value == 42);
 	print("PASS: test_rich_enum_signatures");
 	return 0;
 }

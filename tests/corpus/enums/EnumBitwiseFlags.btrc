@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // Enum constants used as bit flags: power-of-two explicit values combined
 // with the bitwise OR / AND operators. Exercises enum constants flowing
@@ -7,18 +7,18 @@ enum Perm { READ = 1, WRITE = 2, EXEC = 4 };
 
 int main() {
 	int mask = READ | WRITE;
-	assert((mask & READ) != 0);
-	assert((mask & WRITE) != 0);
-	assert((mask & EXEC) == 0);
+	Expect.isTrue((mask & READ) != 0);
+	Expect.isTrue((mask & WRITE) != 0);
+	Expect.isTrue((mask & EXEC) == 0);
 
 	mask = mask | EXEC;
-	assert((mask & EXEC) != 0);
-	assert(mask == 7);
+	Expect.isTrue((mask & EXEC) != 0);
+	Expect.isTrue(mask == 7);
 
 	// clearing a flag
 	mask = mask & (~WRITE);
-	assert((mask & WRITE) == 0);
-	assert(mask == 5);
+	Expect.isTrue((mask & WRITE) == 0);
+	Expect.isTrue(mask == 5);
 
 	print("PASS: test_enum_bitwise_flags");
 	return 0;

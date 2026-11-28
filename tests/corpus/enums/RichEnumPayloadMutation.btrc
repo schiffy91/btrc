@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // Writing to a rich enum payload field in place (mutating the union member
 // after construction), exercising IRFieldAccess as an lvalue through the union.
@@ -8,13 +8,13 @@ enum class Counter {
 
 int main() {
 	Counter c = Counter.Count(5);
-	assert(c.data.Count.n == 5);
+	Expect.isTrue(c.data.Count.n == 5);
 
 	c.data.Count.n = 10;
-	assert(c.data.Count.n == 10);
+	Expect.isTrue(c.data.Count.n == 10);
 
 	c.data.Count.n = c.data.Count.n + 1;
-	assert(c.data.Count.n == 11);
+	Expect.isTrue(c.data.Count.n == 11);
 
 	print("PASS: test_rich_enum_payload_mutation");
 	return 0;

@@ -1,4 +1,5 @@
-#include <assert.h>
+import Library.Testing;
+
 #include <string.h>
 
 enum Color { RED, GREEN, BLUE };
@@ -11,16 +12,16 @@ int main() {
 	// Basic toString
 	Color c = GREEN;
 	string s = c.toString();
-	assert(strcmp(s, "GREEN") == 0);
+	Expect.isTrue(strcmp(s, "GREEN") == 0);
 
 	// toString with explicit values
 	Level lv = HIGH;
-	assert(strcmp(lv.toString(), "HIGH") == 0);
+	Expect.isTrue(strcmp(lv.toString(), "HIGH") == 0);
 
 	// toString in fstring
 	Fruit f = BANANA;
 	string msg = f"fruit: {f.toString()}";
-	assert(strcmp(msg, "fruit: BANANA") == 0);
+	Expect.isTrue(strcmp(msg, "fruit: BANANA") == 0);
 
 	print("PASS: test_enum_tostring");
 	return 0;

@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // A fixed-size C array of a rich enum, with element assignment and
 // per-element tag/payload read-back (a stack array, not Vector<RichEnum>).
@@ -12,9 +12,9 @@ int main() {
 	arr[0] = Shape.Circle(5.0);
 	arr[1] = Shape.Point();
 
-	assert(arr[0].tag == Shape.Circle);
-	assert(arr[0].data.Circle.r == 5.0);
-	assert(arr[1].tag == Shape.Point);
+	Expect.isTrue(arr[0].tag == Shape.Circle);
+	Expect.isTrue(arr[0].data.Circle.r == 5.0);
+	Expect.isTrue(arr[1].tag == Shape.Point);
 
 	print("PASS: test_rich_enum_c_array");
 	return 0;

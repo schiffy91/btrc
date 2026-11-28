@@ -1,12 +1,12 @@
-#include <assert.h>
+import Library.Testing;
 
 // Trailing comma in a simple enum body parses fine (grammar [ ',' ]).
 enum Color { RED, GREEN, BLUE, };
 
 int main() {
-	assert(RED == 0);
-	assert(GREEN == 1);
-	assert(BLUE == 2);
+	Expect.isTrue(RED == 0);
+	Expect.isTrue(GREEN == 1);
+	Expect.isTrue(BLUE == 2);
 	print("PASS: test_enum_trailing_comma");
 	return 0;
 }

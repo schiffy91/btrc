@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // Trailing comma after the last rich variant (grammar [ ',' ]).
 enum class Shape {
@@ -9,8 +9,8 @@ enum class Shape {
 int main() {
 	Shape p = Shape.Point();
 	Shape c = Shape.Circle(2.0);
-	assert(p.tag == Shape.Point);
-	assert(c.tag == Shape.Circle);
+	Expect.isTrue(p.tag == Shape.Point);
+	Expect.isTrue(c.tag == Shape.Circle);
 	print("PASS: test_rich_enum_trailing_comma");
 	return 0;
 }

@@ -1,4 +1,5 @@
-#include <assert.h>
+import Library.Testing;
+
 #include <string.h>
 
 // Rich enum toString returns ONLY the variant name (not the payload form),
@@ -12,8 +13,8 @@ enum class Shape {
 int main() {
 	Shape c = Shape.Circle(5.0);
 	Shape p = Shape.Point();
-	assert(strcmp(c.toString(), "Circle") == 0);
-	assert(strcmp(p.toString(), "Point") == 0);
+	Expect.isTrue(strcmp(c.toString(), "Circle") == 0);
+	Expect.isTrue(strcmp(p.toString(), "Point") == 0);
 	print("PASS: test_rich_enum_tostring_method");
 	return 0;
 }

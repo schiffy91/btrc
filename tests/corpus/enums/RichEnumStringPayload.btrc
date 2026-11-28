@@ -1,4 +1,5 @@
-#include <assert.h>
+import Library.Testing;
+
 #include <string.h>
 
 // Rich enum variant carrying a STRING payload, read back through the union.
@@ -9,8 +10,8 @@ enum class Color {
 
 int main() {
 	Color c = Color.Named("crimson");
-	assert(c.tag == Color.Named);
-	assert(strcmp(c.data.Named.name, "crimson") == 0);
+	Expect.isTrue(c.tag == Color.Named);
+	Expect.isTrue(strcmp(c.data.Named.name, "crimson") == 0);
 	print("PASS: test_rich_enum_string_payload");
 	return 0;
 }

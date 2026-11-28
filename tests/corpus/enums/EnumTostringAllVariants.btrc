@@ -1,4 +1,5 @@
-#include <assert.h>
+import Library.Testing;
+
 #include <string.h>
 
 // toString over every variant of a simple enum, including explicit-value
@@ -12,13 +13,13 @@ int main() {
 	HttpCode c = NOT_FOUND;
 	HttpCode d = SERVER_ERROR;
 
-	assert(strcmp(a.toString(), "OK") == 0);
-	assert(strcmp(b.toString(), "REDIRECT") == 0);
-	assert(strcmp(c.toString(), "NOT_FOUND") == 0);
-	assert(strcmp(d.toString(), "SERVER_ERROR") == 0);
+	Expect.isTrue(strcmp(a.toString(), "OK") == 0);
+	Expect.isTrue(strcmp(b.toString(), "REDIRECT") == 0);
+	Expect.isTrue(strcmp(c.toString(), "NOT_FOUND") == 0);
+	Expect.isTrue(strcmp(d.toString(), "SERVER_ERROR") == 0);
 
 	// value preserved alongside the name
-	assert(c == 404);
+	Expect.isTrue(c == 404);
 
 	print("PASS: test_enum_tostring_all_variants");
 	return 0;

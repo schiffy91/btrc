@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // switch on a rich enum's .tag using Enum.Variant tag constants as labels,
 // reading the payload inside the matching case.
@@ -19,7 +19,7 @@ int main() {
 		default: area = 0.0;
 		break;
 	}
-	assert(area == 12.0);
+	Expect.isTrue(area == 12.0);
 
 	Shape c = Shape.Circle(2.0);
 	switch (c.tag) {
@@ -28,7 +28,7 @@ int main() {
 		default: area = -1.0;
 		break;
 	}
-	assert(area == 2.0);
+	Expect.isTrue(area == 2.0);
 	print("PASS: test_rich_enum_switch_on_tag");
 	return 0;
 }
