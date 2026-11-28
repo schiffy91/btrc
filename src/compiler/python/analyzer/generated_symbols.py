@@ -498,7 +498,7 @@ class GeneratedSymbolRegistry:
         claims: dict[str, str] = {}
         generic_declarations = {}
         for declaration in self.session.declarations(program):
-            if isinstance(declaration, FunctionDecl) and declaration.is_gpu:
+            if isinstance(declaration, FunctionDecl) and (declaration.gpu is not None):
                 self.claim_gpu_symbols(declaration, claims)
             elif isinstance(declaration, ClassDecl):
                 if declaration.generic_params:

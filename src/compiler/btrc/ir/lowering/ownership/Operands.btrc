@@ -1,7 +1,6 @@
 
 import ../../../analyzer/Declarations.btrc;
 import ../../../analyzer/Expressions.btrc;
-import ../../../analyzer/GPU.btrc;
 import ../../../analyzer/Models.btrc;
 import ../../../analyzer/Operators.btrc;
 import ../../../analyzer/Types.btrc;
@@ -22,15 +21,13 @@ class OwnershipOperandEnvironment {
 	private Map<string, Node> typeParameters;
 	private bool resolvesTypeParameters;
 	private bool defaultsWithoutMemo;
-	private bool gpuCpu;
 	private string propertyBacking;
 
-	public OwnershipOperandEnvironment(Map<string, Node> variableTypes, Map<string, Node> typeParameters, bool resolvesTypeParameters, bool defaultsWithoutMemo, bool gpuCpu, string propertyBacking) {
+	public OwnershipOperandEnvironment(Map<string, Node> variableTypes, Map<string, Node> typeParameters, bool resolvesTypeParameters, bool defaultsWithoutMemo, string propertyBacking) {
 		self.variableTypes = variableTypes;
 		self.typeParameters = typeParameters;
 		self.resolvesTypeParameters = resolvesTypeParameters;
 		self.defaultsWithoutMemo = defaultsWithoutMemo;
-		self.gpuCpu = gpuCpu;
 		self.propertyBacking = propertyBacking;
 	}
 
@@ -57,22 +54,18 @@ class OwnershipOperandEnvironment {
 
 	public bool usesDefaultInference() { return self.defaultsWithoutMemo; }
 
-	public bool usesGpuInference() { return self.gpuCpu; }
-
 	public string currentPropertyBacking() { return self.propertyBacking; }
 }
 
 class OwnershipOperandPlanner {
 	private Analyzed analyzed;
 	private OperatorSemantics operators;
-	private GpuSemantics gpu;
 	private ExpressionTypeResolver expressionTypes;
 	private CTypeLowerer cTypes;
 
-	public OwnershipOperandPlanner(Analyzed analyzed, OperatorSemantics operators, GpuSemantics gpu, ExpressionTypeResolver expressionTypes, CTypeLowerer cTypes) {
+	public OwnershipOperandPlanner(Analyzed analyzed, OperatorSemantics operators, ExpressionTypeResolver expressionTypes, CTypeLowerer cTypes) {
 		self.analyzed = analyzed;
 		self.operators = operators;
-		self.gpu = gpu;
 		self.expressionTypes = expressionTypes;
 		self.cTypes = cTypes;
 	}
@@ -80,9 +73,6 @@ class OwnershipOperandPlanner {
 	public Node resolveType(Node? typeExpr, OwnershipOperandEnvironment environment) { return environment.resolveType(typeExpr, self.analyzed); }
 
 	public Node? expressionType(Node? expression, OwnershipOperandEnvironment environment) {
-		if (environment.usesGpuInference()) {
-			return self.gpu.contextualExprType(expression, environment.variables());
-		}
 		Node? result = null;
 		if (environment.usesDefaultInference()) {
 			result = self.expressionTypes.inferSpecializationWithoutMemo(expression, environment.variables());
@@ -108,7 +98,7 @@ class OwnershipOperandPlanner {
 	}
 
 	public Node? expressionStorageType(Node? expression, OwnershipOperandEnvironment environment) {
-		Node? result = environment.usesGpuInference() ? self.gpu.contextualExprType(expression, environment.variables()) : self.expressionTypes.inferRaw(expression, environment.variables());
+		Node? result = self.expressionTypes.inferRaw(expression, environment.variables());
 		if (result != null && environment.resolvesTypes()) {
 			result = environment.resolveType(result, self.analyzed);
 		}

@@ -67,7 +67,7 @@ class FunctionDecl:
     name: str = ""
     params: list[Param] = _dc_field(default_factory=list)
     body: Optional[Block] = None
-    is_gpu: bool = False
+    gpu: Optional[GpuStage] = None
     is_realtime: bool = False
     keep_return: bool = False
     name_line: int = _dc_field(default=0, compare=False)
@@ -124,6 +124,14 @@ class TypedefDecl:
 
 
 @dataclass(kw_only=True)
+class GpuStage:
+    kind: str = ""
+    workgroup: list[expr] = _dc_field(default_factory=list)
+    line: int = _dc_field(default=0, compare=False)
+    col: int = _dc_field(default=0, compare=False)
+
+
+@dataclass(kw_only=True)
 class LibraryGlob:
     recursive: bool = False
 
@@ -175,6 +183,7 @@ class Param:
     name: str = ""
     default: Optional[expr] = None
     keep: bool = False
+    vertex_input: str = ""
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
     line: int = _dc_field(default=0, compare=False)
@@ -204,7 +213,7 @@ class MethodDecl:
     generic_params: list[str] = _dc_field(default_factory=list)
     params: list[Param] = _dc_field(default_factory=list)
     body: Optional[Block] = None
-    is_gpu: bool = False
+    gpu: Optional[GpuStage] = None
     is_realtime: bool = False
     is_abstract: bool = False
     is_override: bool = False
@@ -264,6 +273,8 @@ class FieldDef:
     type: TypeExpr
     name: str = ""
     value: Optional[expr] = None
+    is_position: bool = False
+    is_flat: bool = False
     line: int = _dc_field(default=0, compare=False)
     col: int = _dc_field(default=0, compare=False)
 
@@ -780,6 +791,7 @@ designator = Union[FieldDesignator, IndexDesignator]
 # These alias lowercase ASDL names to the PascalCase class names
 
 program = Program
+gpu_stage = GpuStage
 type_expr = TypeExpr
 param = Param
 method_sig = MethodSig

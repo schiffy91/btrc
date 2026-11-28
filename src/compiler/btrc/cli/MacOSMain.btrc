@@ -1,9 +1,56 @@
 /* Native macOS host composition; the portable Unix entry remains SDK-free. */
+import Library.Core.Bytes;
 import Library.System.Concurrency.HostWorkerPools;
 import Library.System.Platform;
 import Library.Crypto.Hash.NativeSHA256;
+import Library.System.FileSystem;
+import Library.System.Process;
 
 import ./Driver.btrc;
 import ../frontend/NativeHeaderProcess.btrc;
+import ../ir/gpu/Msl.btrc;
+import ../ir/gpu/Shaders.btrc;
 
-int main(int argc, char** argv) { return BtrccCompilerStack.run((int count, char** values) => BtrccDriver(count, values, FeNativeHeaderProcess.read, NativeSHA256(), HostWorkerPools(), Environment.get("BTRC_ERROR_RETURN", "")).run(), argc, argv); }
+/* --gpu-metallib on the macOS host: Xcode's offline tools compile each MSL
+ * payload in a temporary directory (mirrors MslEmitter.metallib in
+ * backend/msl_emitter.py). A tool that is missing or refuses the payload
+ * throws the reference compiler's message. */
+class XcrunMetallibCompiler implements GpuMetallibCompiler {
+	public XcrunMetallibCompiler() {}
+
+	public Bytes compile(string source, string languageVersion) {
+		var opened = FileSystem.createTemporaryDirectory("btrc-metallib-");
+		if (!opened.ok()) { throw "--gpu-metallib: cannot create a temporary directory: " + opened.error().message(); }
+		var directory = opened.value();
+		string sourcePath = PathTools.join(directory.path(), "payload.metal");
+		string airPath = PathTools.join(directory.path(), "payload.air");
+		string libraryPath = PathTools.join(directory.path(), "payload.metallib");
+		if (!FileSystem.writeText(sourcePath, source)) { throw "--gpu-metallib: cannot write " + sourcePath; }
+		XcrunMetallibCompiler.run("metal", GpuMslEmitter.metalArguments(languageVersion, sourcePath, airPath));
+		XcrunMetallibCompiler.run("metallib", GpuMslEmitter.metallibArguments(airPath, libraryPath));
+		Bytes library = FileSystem.readBytes(libraryPath);
+		if (library.isEmpty()) { throw "--gpu-metallib: cannot read " + libraryPath; }
+		directory.close();
+		return library;
+	}
+
+	/* One `xcrun -sdk macosx <tool>` run; five minutes bound each. */
+	class void run(string tool, Vector<string> toolArguments) {
+		Vector<string> arguments = ["-sdk", "macosx", tool];
+		arguments.extend(toolArguments);
+		string command = "xcrun -sdk macosx " + tool;
+		var result = ChildProcess.failure(command, "");
+		try {
+			result = ChildProcess.run("xcrun", arguments, timeoutMilliseconds = 300000);
+		} catch (string error) {
+			throw f"--gpu-metallib: cannot run '{command}': {error}";
+		}
+		if (result.timedOut) { throw f"--gpu-metallib: cannot run '{command}': timed out after 300 seconds"; }
+		string detail = (result.err.isEmpty() ? result.out : result.err).trim();
+		/* The child reports a failed exec on its stderr and exits 127. */
+		if (result.code == 127 && detail == "failed to execute child process") { throw f"--gpu-metallib: cannot run '{command}': {detail}"; }
+		if (result.code != 0) { throw f"--gpu-metallib: '{command}' failed: {detail}"; }
+	}
+}
+
+int main(int argc, char** argv) { return BtrccCompilerStack.run((int count, char** values) => BtrccDriver(count, values, FeNativeHeaderProcess.read, NativeSHA256(), HostWorkerPools(), Environment.get("BTRC_ERROR_RETURN", ""), XcrunMetallibCompiler()).run(), argc, argv); }

@@ -1,7 +1,7 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu void copyArray(float[] dst, float[] src) {
-	int i = gpu_id();
+@gpu compute void copyArray(ElementIndex element, ReadWriteBuffer<float> dst, ReadBuffer<float> src) {
+	int i = element.index;
 	dst[i] = src[i];
 }
 
@@ -11,8 +11,8 @@ int main() {
 	int temp = a;
 	a = b;
 	b = temp;
-	assert(a == 2);
-	assert(b == 1);
+	Expect.isTrue(a == 2);
+	Expect.isTrue(b == 1);
 	print("PASS: test_gpu_void_swap");
 	return 0;
 }

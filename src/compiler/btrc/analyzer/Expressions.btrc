@@ -5,7 +5,9 @@ import ../generated/ast/Node.btrc;
 import ../syntax/Identity.btrc;
 import ../syntax/Literals.btrc;
 import ../syntax/Types.btrc;
+import ../ir/gpu/Catalog.btrc;
 import ./Declarations.btrc;
+import ./GPU.btrc;
 import ./HostedAbi.btrc;
 import ./Models.btrc;
 import ./Operators.btrc;
@@ -17,6 +19,9 @@ class ExpressionTypeResolver {
 	private OperatorSemantics operators;
 	private SemanticTypeSystem types;
 	private DeclarationRegistry declarations;
+	public GpuValueSemantics gpuValues;
+	/* Entry names as shader values and refined pipeline results (gpu-native.md 2.10). */
+	private GpuTypedCalls gpuCalls;
 	private bool memoEnabled;
 	/* Keyed by node identity: a key retains its node, so no later node can
 	 * reuse its address while the memo lives. */
@@ -25,12 +30,14 @@ class ExpressionTypeResolver {
 	private Map<Node, bool> rawKnown;
 	private Map<Node, Node> rawValues;
 
-	public ExpressionTypeResolver(Analyzed analyzed, HostedAbiRepository hostedAbi, OperatorSemantics operators, SemanticTypeSystem types, DeclarationRegistry declarations) {
+	public ExpressionTypeResolver(Analyzed analyzed, HostedAbiRepository hostedAbi, OperatorSemantics operators, SemanticTypeSystem types, DeclarationRegistry declarations, GpuTypedCalls gpuCalls) {
 		self.analyzed = analyzed;
 		self.hostedAbi = hostedAbi;
 		self.operators = operators;
 		self.types = types;
 		self.declarations = declarations;
+		self.gpuValues = GpuValueSemantics(analyzed.typedefTable);
+		self.gpuCalls = gpuCalls;
 		self.memoEnabled = false;
 		self.memoKnown = {};
 		self.memoValues = {};
@@ -107,9 +114,33 @@ class ExpressionTypeResolver {
 		if (owned) { self.disableExpressionInferenceMemo(); }
 	}
 
+	/* The argument types of a call, with "unknown" for an argument no type is inferred for. */
+	public Vector<Node> argumentTypes(Node call, Map<string, Node> variables) {
+		Vector<Node> types = [];
+		for argument in call.args() {
+			Node? inferred = self.inferSpecializationType(argument, self.analyzed, self.operators, variables);
+			types.push(inferred == null ? SemanticTypeSystem.primitive("unknown") : inferred);
+		}
+		return types;
+	}
+
+	/* What a bare call is under section 2.4's resolution rule (GpuValueSemantics.callForm). */
+	public string gpuCallForm(Node call, Map<string, Node> variables) {
+		if (call.callee == null || call.callee.kind != NK_IDENTIFIER) { return ""; }
+		string name = call.callee.name;
+		bool declared = variables.has(name) || self.analyzed.funcTable.has(name);
+		if (!self.gpuValues.mayBeValueCall(name, declared)) { return ""; }
+		return self.gpuValues.callForm(name, self.argumentTypes(call, variables), declared, self.hostedAbi.exactFunction(name));
+	}
+
+	/* The constructor or built-in function a GPU value call resolves to, or null. */
+	public GpuCpuOperation? gpuCallOperation(Node call, Map<string, Node> variables) { return self.gpuValues.call(call.callee.name, self.argumentTypes(call, variables), call.args()); }
+
 	public Node? genericArgumentType(Node argument, Map<string, Node> variables) {
 		if (argument.kind == NK_IDENTIFIER && self.analyzed.funcTable.has(argument.name) && !variables.has(argument.name)) {
 			Node declaration = self.analyzed.funcTable.get(argument.name);
+			/* An entry point's name is a shader value (gpu-native.md 2.10). */
+			if (declaration.gpu != null) { return self.gpuCalls.entryValueType(argument, variables); }
 			Node signature = CallableSignature.sourceFunctionPointer(declaration);
 			SemanticTypeSystem.upgradeTypeGenericArgs(signature, self.analyzed, SemanticTypeSystem.genericParameterSet(declaration.genericParams()));
 			return signature;
@@ -204,7 +235,13 @@ class ExpressionTypeResolver {
 		return resolved != null && resolved.base == "bool" && NumericSemantics.isScalar(resolved);
 	}
 
-	private Node? binaryTypeFromOperands(Node expression, Node? leftType, Node? rightType, Analyzed analyzed, OperatorSemantics operators) {
+	private Node? binaryTypeFromOperands(Node expression, Node? leftOperandType, Node? rightOperandType, Analyzed analyzed, OperatorSemantics operators) {
+		if (self.gpuValues.involvesValue(leftOperandType, rightOperandType)) {
+			GpuCpuOperation? operation = self.gpuValues.binary(expression.op, leftOperandType, rightOperandType, expression.left, expression.right);
+			return operation == null ? null : self.gpuValues.typeExpr(operation.returns);
+		}
+		Node? leftType = self.gpuValues.readType(leftOperandType);
+		Node? rightType = self.gpuValues.readType(rightOperandType);
 		Node? overloaded = operators.overloadReturnType(leftType, expression.op, false);
 		if (overloaded != null) { return overloaded; }
 		if (SemanticTypeSystem.isComparisonOperator(expression.op)) {
@@ -320,7 +357,18 @@ class ExpressionTypeResolver {
 		return resolved;
 	}
 
+	/* A call returning plain GPURenderPipeline that names a vertex and a
+	 * pixel shader, GPURenderPipeline.create(vertexShader, pixelShader, ...),
+	 * has the refined type (gpu-native.md 2.10). */
 	private Node? inferTypeRaw(Node? node, Analyzed a, OperatorSemantics operators, Map<string, Node> varTypes) {
+		Node? result = self.inferUnrefinedTypeRaw(node, a, operators, varTypes);
+		if (node == null || node.kind != NK_CALL_EXPR || result == null || result.base != GpuCallTypes.renderPipeline() || result.genericArgs().length > 0) { return result; }
+		Vector<GpuCallArgument> arguments = [];
+		for argument in node.args() { arguments.push(GpuCallArgument(argument, self.inferSpecializationType(argument, a, operators, varTypes))); }
+		return self.gpuCalls.refinedResult(node, result, arguments, varTypes);
+	}
+
+	private Node? inferUnrefinedTypeRaw(Node? node, Analyzed a, OperatorSemantics operators, Map<string, Node> varTypes) {
 		if (node == null) { return null; }
 		if (node.kind == NK_INT_LITERAL) { return NumericSemantics.integerLiteralType(node.raw, a.longBits); }
 		if (node.kind == NK_FLOAT_LITERAL) { return NumericSemantics.floatLiteralType(node.raw); }
@@ -402,9 +450,14 @@ class ExpressionTypeResolver {
 					return TypeShape.withoutOuterPointers(operandType, 1);
 				}
 			}
-			Node? overloaded = operators.overloadReturnType(operandType, node.op, true);
+			if (self.gpuValues.valueType(operandType) != null) {
+				GpuCpuOperation? operation = self.gpuValues.unary(node.op, operandType);
+				return operation == null ? null : self.gpuValues.typeExpr(operation.returns);
+			}
+			Node? readOperandType = node.op == "++" || node.op == "--" ? operandType : self.gpuValues.readType(operandType);
+			Node? overloaded = operators.overloadReturnType(readOperandType, node.op, true);
 			if (overloaded != null) { return overloaded; }
-			return operandType;
+			return readOperandType;
 		}
 		if (node.kind == NK_SELF_EXPR) {
 			if (varTypes.has("self")) { return varTypes.get("self"); }
@@ -443,7 +496,12 @@ class ExpressionTypeResolver {
 			if (node.obj != null && node.obj.kind == NK_IDENTIFIER && a.isEnum(node.obj.name) && a.enumContains(node.obj.name, node.field)) {
 				return SemanticTypeSystem.primitive(node.obj.name);
 			}
+			/* `Class.method` naming a static entry point is a shader value (gpu-native.md 2.10). */
+			Node? shader = self.gpuCalls.entryValueType(node, varTypes);
+			if (shader != null) { return shader; }
 			Node? ot = self.inferSpecializationType(node.obj, a, operators, varTypes);
+			Node? gpuMember = self.gpuValues.memberType(ot, node.field);
+			if (gpuMember != null) { return gpuMember; }
 			if (ot != null && ot.base == "Tuple") {
 				int tupleIndex = SemanticTypeSystem.tupleIndex(node.field);
 				if (tupleIndex >= 0 && tupleIndex < ot.genericArgs().length) {
@@ -528,6 +586,12 @@ class ExpressionTypeResolver {
 			}
 			if (callee != null && callee.kind == NK_IDENTIFIER) {
 				if (varTypes.has(callee.name)) { return null; }
+				string gpuForm = self.gpuCallForm(node, varTypes);
+				if (gpuForm == "gpu-only") { return SemanticTypeSystem.primitive("void"); }
+				if (!gpuForm.isEmpty()) {
+					GpuCpuOperation? operation = self.gpuCallOperation(node, varTypes);
+					return operation == null ? null : self.gpuValues.typeExpr(operation.returns);
+				}
 				string constructorKey = AstIdentity.key(node);
 				if (a.genericConstructorTypes.has(constructorKey)) {
 					return a.genericConstructorTypes.get(constructorKey);
@@ -687,6 +751,8 @@ class ExpressionTypeResolver {
 		if (node.kind == NK_INDEX_EXPR) {
 			Node? declaredObjectType = self.inferTypeRaw(node.obj, a, operators, varTypes);
 			Node? ot = SemanticTypeSystem.resolveOuterTypedefType(declaredObjectType, a.typedefTable);
+			Node? gpuIndex = self.gpuValues.indexType(ot);
+			if (gpuIndex != null) { return gpuIndex; }
 			if (ot != null && (ot.isArray || SemanticTypeSystem.rawIndexedPointer(ot, a))) {
 				Node? preserved = SemanticTypeSystem.typeWithoutOuterStorageThroughTypedef(declaredObjectType, a.typedefTable);
 				if (preserved != null) { return preserved; }
@@ -699,6 +765,10 @@ class ExpressionTypeResolver {
 			Node? falseType = self.inferTypeRawMemoized(node.falseExpr, a, operators, varTypes);
 			/* C promotes two _Bool arms to int; a btrc conditional over two bools stays bool. */
 			if (self.boolScalar(trueType, a) && self.boolScalar(falseType, a)) { return SemanticTypeSystem.primitive("bool"); }
+			if (self.gpuValues.isStorage(trueType) != self.gpuValues.isStorage(falseType)) {
+				trueType = self.gpuValues.readType(trueType);
+				falseType = self.gpuValues.readType(falseType);
+			}
 			Node? numericType = NumericSemantics.resultType(SemanticTypeSystem.resolveOuterTypedefType(trueType, a.typedefTable), SemanticTypeSystem.resolveOuterTypedefType(falseType, a.typedefTable), a);
 			if (numericType != null) { return numericType; }
 			if (operators.isNullType(trueType) && falseType != null) {
@@ -964,8 +1034,7 @@ class ExpressionTypeResolver {
 		self.memoEnabled = true;
 	}
 
-	/* Module prepasses (notably WGSL registration) use their own contextual type
-     * domains. Start every generate() call with no persistent inference context;
+	/* Module prepasses use their own contextual type domains. Start every generate() call with no persistent inference context;
      * individual lowered bodies opt in through beginExpressionInferenceMemo. */
 	private void disableExpressionInferenceMemo() {
 		self.memoKnown = {};

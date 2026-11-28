@@ -7,7 +7,6 @@ import ../../syntax/Identity.btrc;
 import ../../syntax/Literals.btrc;
 import ../../syntax/Types.btrc;
 import ../Declarations.btrc;
-import ../GPU.btrc;
 import ../HostedAbi.btrc;
 import ../Models.btrc;
 import ../Operators.btrc;
@@ -31,9 +30,8 @@ class DeclarationValidator {
 	private OwnershipValidator ownership;
 	private ExpressionValidator expressions;
 	private ControlFlowValidator controlFlow;
-	private GpuKernelValidator kernels;
 
-	public DeclarationValidator(SemanticValidationState state, HostedAbiRepository hostedAbi, OperatorSemantics operators, TypeValidator types, ConstantValidator constants, NameValidator names, StorageValidator storage, OwnershipValidator ownership, ExpressionValidator expressions, ControlFlowValidator controlFlow, GpuKernelValidator kernels) {
+	public DeclarationValidator(SemanticValidationState state, HostedAbiRepository hostedAbi, OperatorSemantics operators, TypeValidator types, ConstantValidator constants, NameValidator names, StorageValidator storage, OwnershipValidator ownership, ExpressionValidator expressions, ControlFlowValidator controlFlow) {
 		self.state = state;
 		self.hostedAbi = hostedAbi;
 		self.operators = operators;
@@ -44,7 +42,6 @@ class DeclarationValidator {
 		self.ownership = ownership;
 		self.expressions = expressions;
 		self.controlFlow = controlFlow;
-		self.kernels = kernels;
 	}
 
 	public string hostedNormalizedBase(string base) {
@@ -105,7 +102,7 @@ class DeclarationValidator {
 	}
 
 	public bool hostedDeclarationModifiersValid(Node declaration) {
-		if (declaration.returnType.isStatic || declaration.returnType.isVolatile || declaration.isGpu || declaration.keepReturn) {
+		if (declaration.returnType.isStatic || declaration.returnType.isVolatile || declaration.gpu != null || declaration.keepReturn) {
 			return false;
 		}
 		int index = 0;
@@ -208,7 +205,7 @@ class DeclarationValidator {
 	}
 
 	public void validateArrayReturn(Node callable, string label) {
-		if (callable.returnType != null && callable.returnType.isArray && !callable.isGpu) {
+		if (callable.returnType != null && callable.returnType.isArray && callable.gpu == null) {
 			TypeValidator.fail(label + " cannot return an array outside @gpu", callable);
 		}
 	}
@@ -230,7 +227,7 @@ class DeclarationValidator {
 			if (argv != null && argv.isArray) { argvDepth = argvDepth + 1; }
 			paramsValid = argc != null && argv != null && argc.base == "int" && argc.pointerDepth == 0 && !argc.isArray && argc.genericArgs().length == 0 && argv.base == "char" && argvDepth == 2 && argv.genericArgs().length == 0;
 		}
-		if (!resultValid || !paramsValid || functionDecl.isGpu) {
+		if (!resultValid || !paramsValid || functionDecl.gpu != null) {
 			TypeValidator.fail("main must be 'int main()', 'int main(int, char**)', 'int main(Vector<string>)', 'void main()', or 'void main(Vector<string>)'", functionDecl);
 		}
 	}
@@ -246,7 +243,7 @@ class DeclarationValidator {
 		if (method.isAbstract) {
 			TypeValidator.fail(label + " cannot be abstract", method);
 		}
-		if (method.isGpu) {
+		if (method.gpu != null) {
 			TypeValidator.fail(label + " cannot be @gpu", method);
 		}
 		if (method.keepReturn) {
@@ -733,22 +730,6 @@ class DeclarationValidator {
 
 	public Map<string, Node> globalTypes(Analyzed analyzed) { return TypeValidator.cloneTypes(analyzed.globalVarTypes); }
 
-	public bool gpuDefaultInheritsArrayCapacity(Node expression, Vector<Node> params, int paramIndex) {
-		if (expression == null || expression.kind != NK_IDENTIFIER) {
-			return false;
-		}
-		int index = 0;
-		while (index < paramIndex) {
-			Node prior = params.get(index);
-			Node? priorType = self.types.resolveAliases(prior.type);
-			if (prior.name == expression.name && priorType != null && priorType.isArray) {
-				return true;
-			}
-			index = index + 1;
-		}
-		return false;
-	}
-
 	public void validateParameterDefaults(Vector<Node> params, Map<string, Node> vars, Node owner) {
 		bool sawDefault = false;
 		int index = 0;
@@ -769,10 +750,6 @@ class DeclarationValidator {
 				self.state.inParameterDefault = previousDefault;
 				self.expressions.validateTypedInitializer(parameterValueType, parameter.default_, "Default for parameter '" + parameter.name + "'", vars);
 				Node? actual = self.types.inferType(parameter.default_, vars);
-				Node? gpuParameterType = self.types.resolveAliases(parameter.type);
-				if (self.state.gpuCallable && gpuParameterType != null && gpuParameterType.isArray && actual != null && !self.gpuDefaultInheritsArrayCapacity(parameter.default_, params, index) && !self.storage.arrayTargetHasCapacity(parameter.default_, actual, vars)) {
-					TypeValidator.fail("Default for parameter '" + parameter.name + "' has no provable readable GPU " + "buffer capacity", parameter.default_);
-				}
 				if (actual != null && !self.expressions.contextualAggregateInitializer(parameter.default_) && !self.types.assignmentCompatible(parameterValueType, actual)) {
 					TypeValidator.fail("Default for parameter '" + parameter.name + "' expects '" + self.types.formatType(parameter.type) + "' but got '" + self.types.formatType(actual) + "'", parameter);
 				}
@@ -814,11 +791,11 @@ class DeclarationValidator {
 	}
 
 	public void validateCallableBody(Node callable, Node? classDeclaration) {
-		if (classDeclaration == null) {
-			self.validateHostedBodylessDeclaration(callable);
-		} else if (callable.isGpu && !callable.isConstructor) {
-			TypeValidator.fail("@gpu is only supported on top-level functions; methods have no WGSL dispatch lowering", callable);
-		}
+		/* An entry point's signature and body are GPU code: GpuAnalyzer
+		 * validates and types them after ordinary analysis, and the body is
+		 * never compiled to C. */
+		if (callable.gpu != null) { return; }
+		if (classDeclaration == null) { self.validateHostedBodylessDeclaration(callable); }
 		Map<string, bool> signaturePreviousParams = self.types.cloneFlags(self.state.typeParams);
 		Vector<string> signatureClassParams = [];
 		if (classDeclaration != null) {
@@ -863,7 +840,6 @@ class DeclarationValidator {
 		Map<string, bool> previousParams = self.types.cloneFlags(self.state.typeParams);
 		int previousLoop = self.state.loopDepth;
 		int previousBreak = self.state.breakDepth;
-		bool previousGpu = self.state.gpuCallable;
 		Node? previousCallable = self.state.callable;
 		Map<string, bool> previousParameterNames = self.types.cloneFlags(self.state.parameterNames);
 		Map<string, bool> previousBorrowedBindings = self.types.cloneFlags(self.state.borrowedBindings);
@@ -901,7 +877,6 @@ class DeclarationValidator {
 		self.controlFlow.flow.returnTarget = self.state.returnType;
 		self.state.loopDepth = 0;
 		self.state.breakDepth = 0;
-		self.state.gpuCallable = callable.isGpu;
 		Map<string, bool> parameterNames = self.names.parameterNames(callable.params(), "callable '" + self.state.owner + "'", callable);
 		self.state.callable = callable;
 		self.state.parameterNames = self.types.cloneFlags(parameterNames);
@@ -918,14 +893,10 @@ class DeclarationValidator {
 			self.names.validateDirectLocalNames(callable.bodyNode, parameterNames);
 		}
 		self.validateParameterDefaults(callable.params(), vars, callable);
-		Map<string, Node> kernelVars = TypeValidator.cloneTypes(vars);
 		if (callable.bodyNode != null && self.state.analyzed.bodyReached(callable.bodyNode)) {
 			bool ownsMemo = self.expressions.beginBodyMemo();
 			self.controlFlow.validateCallableBlock(callable.bodyNode, vars);
 			self.expressions.endBodyMemo(ownsMemo);
-		}
-		if (callable.isGpu && classDeclaration == null && self.state.analyzed.bodyReached(callable.bodyNode)) {
-			self.kernels.validate(callable, kernelVars);
 		}
 		bool nonVoid = self.state.returnType != null && !TypeValidator.scalarVoid(self.state.returnType);
 		if (callable.bodyNode != null && self.state.analyzed.bodyReached(callable.bodyNode) && nonVoid && !self.controlFlow.callableTerminates(callable.bodyNode)) {
@@ -936,7 +907,6 @@ class DeclarationValidator {
 		self.state.typeParams = previousParams;
 		self.state.loopDepth = previousLoop;
 		self.state.breakDepth = previousBreak;
-		self.state.gpuCallable = previousGpu;
 		self.state.callable = previousCallable;
 		self.state.parameterNames = previousParameterNames;
 		self.state.borrowedBindings = previousBorrowedBindings;

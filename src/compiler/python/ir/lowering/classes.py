@@ -518,6 +518,7 @@ class ClassLowerer:
                 and (not member.is_constructor)
                 and (member.name != "__del__")
                 and (not member.generic_params)
+                and member.gpu is None
                 and (selected_callables is None or ("method", member.name) in selected_callables)
             ):
                 params = []
@@ -1343,6 +1344,8 @@ class ClassLowerer:
                     not member.generic_params
                     and (not member.is_abstract)
                     and (member.body is not None)
+                    # An entry point's body is never compiled to C (section 2.9).
+                    and member.gpu is None
                     and (selected_callables is None or ("method", member.name) in selected_callables)
                 ):
                     self.emit_method(

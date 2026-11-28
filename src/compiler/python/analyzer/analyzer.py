@@ -54,6 +54,7 @@ class SemanticAnalyzer:
         callable_values = CallableValueSemantics(session, index, types)
         ownership = OwnershipAnalyzer(session, index, types, storage, callable_values)
         gpu = GpuAnalyzer(session, index, types, aggregates)
+        types.gpu_typed_calls = gpu.typed_calls
         macros = SourceMacroAnalyzer(session, index, types)
         generics = GenericAnalyzer(session, index, types)
         generated_symbols = GeneratedSymbolRegistry(session, index, types, storage, macros, runtime_helpers)
@@ -164,8 +165,10 @@ class SemanticAnalyzer:
         self.ownership.validate_generic_type_facts()
         self.generated_symbols.validate_program_symbols(program)
         self.ownership.settle_raw_borrow_obligations()
+        gpu_program = self.gpu.analyze_program(program)
         return AnalyzedProgram(
             program=program,
+            gpu_program=gpu_program,
             unreached_stdlib_bodies=state.unreached_stdlib_bodies,
             generic_instances=state.generic_instances,
             class_table=self.index.class_table,
@@ -209,6 +212,7 @@ class SemanticAnalyzer:
                 )
             ),
             hosted_call_ids=set(state.hosted_call_ids),
+            gpu_value_call_ids=set(state.gpu_value_call_ids),
             realtime_safe_callables=realtime_safe_callables,
             realtime_bounded_loop_ids=set(state.realtime_bounded_loop_ids),
             typedef_table=self.index.typedef_table,

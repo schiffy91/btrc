@@ -1,13 +1,14 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu int[] indexSquared(int[] a) {
-	int i = gpu_id();
-	return i * i;
+@gpu compute void indexSquared(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
+	int i = element.index;
+	result[element.index] = i * i;
+	return;
 }
 
 int main() {
-	assert(3 * 3 == 9);
-	assert(4 * 4 == 16);
+	Expect.isTrue(3 * 3 == 9);
+	Expect.isTrue(4 * 4 == 16);
 	print("PASS: test_gpu_gpu_id_arithmetic");
 	return 0;
 }

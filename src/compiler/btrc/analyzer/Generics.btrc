@@ -9,6 +9,7 @@ import ../syntax/Identity.btrc;
 import ../syntax/Types.btrc;
 import ./Declarations.btrc;
 import ./Expressions.btrc;
+import ./GPU.btrc;
 import ./HostedAbi.btrc;
 import ./Models.btrc;
 import ./Operators.btrc;
@@ -1665,6 +1666,8 @@ class GenericSpecializer {
 	private void registerGenericInstanceWithUnresolved(Node? t, Analyzed a, Map<string, bool> unresolved) {
 		if (t == null) { return; }
 		if (t.genericArgs().length == 0) { return; }
+		/* A shader refinement names entry points and has no specialization (gpu-native.md 2.10). */
+		if (GpuCallTypes.isRefinement(t, a.classTable)) { return; }
 		string base = t.base;
 		bool generic = a.genericClassTable.has(base);
 		/* One key serves both the validation de-duplication and the instance
@@ -2034,6 +2037,34 @@ class GenericSpecializer {
 		}
 	}
 
+	/* A typed GPU call invokes the driver handle methods of its binding
+	 * arguments (gpu-native.md 2.10); a call that passes a GPUArguments value
+	 * on invokes none. */
+	private void demandGpuHandles(Node call, Map<string, Node> substitutions, Map<string, bool> unresolved, Map<string, Node> variables) {
+		Node? callee = call.callee;
+		if (callee == null) { return; }
+		Node? declaration = null;
+		if (callee.kind == NK_IDENTIFIER && !variables.has(callee.name) && self.analyzed.funcTable.has(callee.name)) {
+			declaration = self.analyzed.funcTable.get(callee.name);
+		} else if (callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null && callee.obj.kind == NK_IDENTIFIER && !variables.has(callee.obj.name) && self.analyzed.isClass(callee.obj.name)) {
+			declaration = self.analyzed.classMethod(callee.obj.name, callee.field);
+		} else if (callee.kind == NK_FIELD_ACCESS_EXPR) {
+			Node? receiver = self.genericClosureExpressionType(callee.obj, substitutions, self.analyzed, self.operators, variables);
+			if (receiver != null && self.analyzed.isGenericClass(receiver.base)) { declaration = self.analyzed.genericClassMethod(receiver.base, callee.field); }
+			else if (receiver != null && self.analyzed.isClass(receiver.base)) { declaration = self.analyzed.classMethod(receiver.base, callee.field); }
+		}
+		if (declaration == null || (declaration.kind != NK_FUNCTION_DECL && declaration.kind != NK_METHOD_DECL)) { return; }
+		Vector<Node> params = declaration.params();
+		if (!GpuTypedCalls.isTypedCallee(params) || call.args().length < params.length - 1) { return; }
+		Vector<GpuCallArgument> arguments = [];
+		for argument in call.args() { arguments.push(GpuCallArgument(argument, self.genericClosureExpressionType(argument, substitutions, self.analyzed, self.operators, variables))); }
+		if (GpuTypedCalls.isForwarding(params, arguments)) { return; }
+		for (int index = params.length - 1; index < arguments.length; index++) {
+			Node? receiver = SemanticTypeSystem.resolveTypedefType(arguments.get(index).type, self.analyzed.typedefTable);
+			for method in GpuTypedCalls.handleMethods() { self.demandCallable(receiver, "method", method, unresolved); }
+		}
+	}
+
 	private void demandExpressionCallable(Node node, Map<string, Node> substitutions, Map<string, bool> unresolved, Map<string, Node> variables, bool write, bool read) {
 		Node? receiver = self.genericClosureExpressionType(node.obj, substitutions, self.analyzed, self.operators, variables);
 		if (node.kind == NK_FIELD_ACCESS_EXPR) {
@@ -2057,7 +2088,7 @@ class GenericSpecializer {
 	}
 
 	private void genericClosureRegisterType(Node? typeExpr, Map<string, Node> substitutions, Map<string, bool> unresolved, Analyzed analyzed) {
-		if (typeExpr == null) { return; }
+		if (typeExpr == null || GpuCallTypes.isRefinement(typeExpr, analyzed.classTable)) { return; }
 		Node resolved = SemanticTypeSystem.resolveGenericType(typeExpr, substitutions, analyzed);
 		if (resolved.genericArgs().length > 0) {
 			self.validateSpecializedContracts(resolved, analyzed);
@@ -2144,6 +2175,7 @@ class GenericSpecializer {
 		}
 		if (self.validated) {
 			if (node.kind == NK_CALL_EXPR || node.kind == NK_NEW_EXPR) { self.demandCallConversions(node, substitutions, unresolved, variables); }
+			if (node.kind == NK_CALL_EXPR) { self.demandGpuHandles(node, substitutions, unresolved, variables); }
 			if (node.kind == NK_RETURN_STMT) { self.demandConversion(self.callableReturnType, node.valueNode, substitutions, unresolved, variables); }
 			if (node.kind == NK_FIELD_ACCESS_EXPR || node.kind == NK_INDEX_EXPR) { self.demandExpressionCallable(node, substitutions, unresolved, variables, false, true); }
 			if (node.kind == NK_BINARY_EXPR || node.kind == NK_UNARY_EXPR) {

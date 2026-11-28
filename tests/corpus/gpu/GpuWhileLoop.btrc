@@ -1,18 +1,19 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu int[] countDown(int[] a) {
-	int i = gpu_id();
+@gpu compute void countDown(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
+	int i = element.index;
 	int val = a[i];
 	int count = 0;
 	while (val > 0) {
 		val = val - 1;
 		count = count + 1;
 	}
-	return count;
+	result[element.index] = count;
+	return;
 }
 
 int main() {
-	assert(7 - 3 == 4);
+	Expect.isTrue(7 - 3 == 4);
 	print("PASS: test_gpu_while_loop");
 	return 0;
 }

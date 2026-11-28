@@ -87,6 +87,7 @@ extend-exclude = [
     "**/abi/native_generated.py",
     "**/syntax/ast/generated.py",
     "**/runtime/generated.py",
+    "**/gpu/generated.py",
     "**/compiler/btrc/generated/runtime/Catalog.btrc",
     "**/devex/lsp/catalog/generated.py",
 ]

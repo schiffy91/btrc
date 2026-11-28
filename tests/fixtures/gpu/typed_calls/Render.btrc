@@ -1,0 +1,39 @@
+import ./Bindings.btrc;
+struct Corner {
+	Float2 position;
+	Float4 color;
+}
+
+struct Varyings {
+	@position Float4 clip;
+	Float4 color;
+	@flat int layer;
+}
+
+@gpu vertex Varyings placeCorner(VertexContext context, @vertex_input Corner corner, float scale, ReadBuffer<float> offsets) {
+	Varyings out;
+	out.clip = Float4(corner.position * scale, 0.0f, 1.0f);
+	out.color = corner.color;
+	out.layer = context.instanceIndex;
+	return out;
+}
+
+@gpu pixel Float4 colorPixel(Varyings input, float scale, Float4 tint, SampledTexture2D image) { return input.color * tint * scale + image.sample(Float2(0.5f, 0.5f)); }
+
+class Renderer {
+	public GPURenderPipeline<placeCorner, colorPixel> pipeline;
+	public Renderer() { self.pipeline = GPURenderPipeline.create(placeCorner, colorPixel); }
+}
+
+int main() {
+	var pipeline = GPURenderPipeline.create(placeCorner, colorPixel);
+	GPURenderPipeline plain = pipeline;
+	var renderer = Renderer();
+	var pass = GPURenderPass();
+	var offsets = new GPUBuffer<float>(4);
+	var image = GPUTexture2D();
+	pass.draw(pipeline, 3, 1, 2.0f, offsets, Float4(1.0f), image);
+	pass.draw(renderer.pipeline, 3, 2, 1.0f, offsets, Float4(0.5f), image);
+	print(f"{pass.drawn}");
+	return 0;
+}

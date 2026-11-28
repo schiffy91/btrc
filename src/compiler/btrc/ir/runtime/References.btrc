@@ -8,10 +8,8 @@ class RuntimeReferenceCollector {
 	private RuntimeHelperCatalog catalog;
 	/* Hosted headers live structured IR needs directly, as Python's
 	 * IROptimizer._structured_runtime_headers derives them: <setjmp.h> for a
-	 * setjmp call, <stdatomic.h> for atomic types, calls and constants, and
-	 * the compute runtime header for a call into it. */
+	 * setjmp call, and <stdatomic.h> for atomic types, calls and constants. */
 	private Map<string, bool> structuredHeaders = {};
-	private Map<string, bool> definedFunctions = {};
 
 	public RuntimeReferenceCollector(RuntimeHelperCatalog catalog) { self.catalog = catalog; }
 
@@ -22,8 +20,6 @@ class RuntimeReferenceCollector {
 		Vector<string> canonicalOrder = self.catalog.order();
 		Map<string, bool> used = {};
 		self.structuredHeaders = {};
-		self.definedFunctions = {};
-		for definition in module.functions { self.definedFunctions.put(definition.name, true); }
 
 		int functionIndex = 0;
 		while (functionIndex < module.functions.length) {
@@ -118,9 +114,6 @@ class RuntimeReferenceCollector {
 		if (node.kind == IRK_CALL) {
 			if (((IRCallPayload)node.payload).callee == "setjmp") { self.structuredHeaders.put("setjmp.h", true); }
 			if (((IRCallPayload)node.payload).callee.startsWith("atomic_")) { self.structuredHeaders.put("stdatomic.h", true); }
-			if (((IRCallPayload)node.payload).callee.startsWith("btrc_gpu_") && !self.definedFunctions.has(((IRCallPayload)node.payload).callee)) {
-				self.structuredHeaders.put("btrc_gpu_compute_internal.h", true);
-			}
 		}
 		if (node.kind == IRK_VAR && (node.name.startsWith("memory_order_") || node.name.startsWith("ATOMIC_"))) {
 			self.structuredHeaders.put("stdatomic.h", true);

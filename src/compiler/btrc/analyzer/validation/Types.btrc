@@ -4,6 +4,7 @@ import Library.Core.Text.Strings;
 
 import ../../generated/ast/Node.btrc;
 import ../../frontend/Models.btrc;
+import ../../ir/gpu/Catalog.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Types.btrc;
 import ../Declarations.btrc;
@@ -24,11 +25,9 @@ class SemanticValidationState {
 	public Map<string, Node> interfaces;
 	public int loopDepth;
 	public int breakDepth;
-	public bool gpuCallable;
 	public Node? callable;
 	public Node? previousStatement;
 	public Node? standaloneExpression;
-	public Node? gpuArrayResultBoundary;
 	public Map<string, bool> parameterNames;
 	public Map<string, bool> borrowedBindings;
 	/* Lexical binding identity reduced to the property needed by capture
@@ -55,20 +54,24 @@ class SemanticValidationState {
 	/* Lambda literals spawned directly, keyed by AstIdentity.key: their
 	 * results are Thread<T> results. */
 	public Map<string, bool> spawnedLambdas;
+	/* The built-in GPU value types and functions on the CPU (gpu-native.md 2.3, 2.4). */
+	public GpuValueSemantics gpuValues;
+	/* Typed GPU calls and shader refinements, checked after GPU analysis (gpu-native.md 2.10). */
+	public GpuTypedCalls gpuCalls;
 
-	public SemanticValidationState(Analyzed analyzed) {
+	public SemanticValidationState(Analyzed analyzed, GpuTypedCalls gpuCalls) {
 		self.analyzed = analyzed;
+		self.gpuValues = GpuValueSemantics(analyzed.typedefTable);
+		self.gpuCalls = gpuCalls;
 		self.returnType = null;
 		self.owner = "";
 		self.typeParams = {};
 		self.interfaces = {};
 		self.loopDepth = 0;
 		self.breakDepth = 0;
-		self.gpuCallable = false;
 		self.callable = null;
 		self.previousStatement = null;
 		self.standaloneExpression = null;
-		self.gpuArrayResultBoundary = null;
 		self.parameterNames = {};
 		self.borrowedBindings = {};
 		self.localBindings = {};
@@ -84,19 +87,17 @@ class SemanticValidationState {
 	}
 }
 
-class TypeValidator {
+class TypeValidator implements IGpuArgumentRules {
 	private SemanticValidationState state;
 	private OperatorSemantics operators;
-	private GpuSemantics gpu;
 	private SemanticTypeSystem semanticTypes;
 	private HostedAbiRepository hostedAbi;
 	private DeclarationRegistry declarationRegistry;
 	private ExpressionTypeResolver expressionTypes;
 
-	public TypeValidator(SemanticValidationState state, OperatorSemantics operators, GpuSemantics gpu, SemanticTypeSystem semanticTypes, DeclarationRegistry declarationRegistry, ExpressionTypeResolver expressionTypes, HostedAbiRepository hostedAbi) {
+	public TypeValidator(SemanticValidationState state, OperatorSemantics operators, SemanticTypeSystem semanticTypes, DeclarationRegistry declarationRegistry, ExpressionTypeResolver expressionTypes, HostedAbiRepository hostedAbi) {
 		self.state = state;
 		self.operators = operators;
-		self.gpu = gpu;
 		self.semanticTypes = semanticTypes;
 		self.hostedAbi = hostedAbi;
 		self.declarationRegistry = declarationRegistry;
@@ -255,6 +256,18 @@ class TypeValidator {
 		return result;
 	}
 
+	/* A type as source spells it: a class or interface without its implicit
+	 * pointer (the reference's format_source_type). */
+	public string sourceText(Node typeExpr) {
+		if (typeExpr.pointerDepth == 0 || (!self.state.analyzed.isClass(typeExpr.base) && !self.state.analyzed.isGenericClass(typeExpr.base) && !self.state.analyzed.isInterface(typeExpr.base))) { return self.formatType(typeExpr); }
+		Node spelled = TypeShape.copy(typeExpr);
+		spelled.pointerDepth = typeExpr.pointerDepth - 1;
+		return self.formatType(spelled);
+	}
+
+	/* The binding arguments of a typed GPU call convert as assignments do. */
+	public bool compatible(Node target, Node source) { return self.assignmentCompatible(target, source); }
+
 	public bool typeContainsParams(Node? typeExpr, Map<string, bool> typeParams) {
 		if (typeExpr == null) { return false; }
 		if (typeParams.has(typeExpr.base)) { return true; }
@@ -299,16 +312,27 @@ class TypeValidator {
 			Node? objectType = self.inferType(expression.obj,  vars);
 			return self.resolveAliases(self.indexResultType(objectType));
 		}
-		if (self.state.gpuCallable) {
-			return self.resolveAliases(self.gpu.contextualExprType(expression, vars));
-		}
 		return self.resolveAliases(self.expressionTypes.infer(expression, vars));
 	}
 
 	public Node? inferRaw(Node? expression, Map<string, Node> vars) { return self.expressionTypes.inferRaw(expression, vars); }
 
+	/* What a bare call is under section 2.4's resolution rule (GpuValueSemantics.callForm). */
+	public string gpuCallForm(Node call, Map<string, Node> vars) { return self.expressionTypes.gpuCallForm(call, vars); }
+
+	public GpuCpuOperation? gpuCallOperation(Node call, Map<string, Node> vars) { return self.expressionTypes.gpuCallOperation(call, vars); }
+
+	/* The argument types of a call as diagnostics list them: `'T1', 'T2'`. */
+	public string gpuArgumentList(Node call, Map<string, Node> vars) {
+		Vector<string> spelled = [];
+		for argumentType in self.expressionTypes.argumentTypes(call, vars) { spelled.push("'" + self.formatType(argumentType) + "'"); }
+		return Strings.join(spelled, ", ");
+	}
+
 	public Node? indexResultType(Node? objectType) {
 		if (objectType == null || (objectType.base == "Tuple" && !objectType.isArray && objectType.pointerDepth == 0)) { return null; }
+		Node? gpuIndex = self.state.gpuValues.indexType(objectType);
+		if (gpuIndex != null) { return gpuIndex; }
 		if (SemanticTypeSystem.isString(objectType)) {
 			Node character = SemanticTypeSystem.primitive("char");
 			character.isConst = objectType.isConst;
@@ -643,7 +667,7 @@ class TypeValidator {
 	}
 
 	public void validateArrayReturn(Node callable, string label) {
-		if (callable.returnType != null && callable.returnType.isArray && !callable.isGpu) {
+		if (callable.returnType != null && callable.returnType.isArray && callable.gpu == null) {
 			TypeValidator.fail(label + " cannot return an array outside @gpu", callable);
 		}
 	}
@@ -659,20 +683,6 @@ class TypeValidator {
 	public Node arrayElementType(Node arrayType) { return TypeShape.valueType(TypeShape.withoutOuterArray(arrayType)); }
 
 	public bool contextualAggregateInitializer(Node? initializer) { return initializer != null && (initializer.kind == NK_BRACE_INITIALIZER || initializer.kind == NK_LIST_LITERAL || initializer.kind == NK_MAP_LITERAL); }
-
-	public bool gpuArrayResultCall(Node? expression, Map<string, Node> variables) {
-		if (expression == null || expression.kind != NK_CALL_EXPR || expression.callee == null || expression.callee.kind != NK_IDENTIFIER) {
-			return false;
-		}
-		string name = expression.callee.name;
-		if (variables.has(name) || !self.state.analyzed.funcTable.has(name)) {
-			return false;
-		}
-		Node declaration = self.state.analyzed.funcTable.get(name);
-		return declaration.kind == NK_FUNCTION_DECL && declaration.isGpu && declaration.returnType != null && declaration.returnType.isArray;
-	}
-
-	public bool gpuOutputCollectionType(Node? typeExpr) { return self.gpu.outputCollectionType(typeExpr); }
 
 	public Node? binaryOverloadMethod(Node? leftType, string op) {
 		string magic = self.operators.binaryMethodName(op);
@@ -897,6 +907,17 @@ class TypeValidator {
 		return self.callableConstLayersMatch(expected, self.inferRaw(argument, vars));
 	}
 
+	/* Float16 and BFloat16 read as float and store from any arithmetic scalar (gpu-native.md 2.3). */
+	private bool storageConversionCompatible(Node target, Node source) {
+		if (!GpuCatalog.isStorageName(target.base) && !GpuCatalog.isStorageName(source.base)) { return false; }
+		Vector<Node> sides = [target, source];
+		for side in sides {
+			if (side.pointerDepth != 0 || side.isArray || side.isNullable || side.genericArgs().length != 0) { return false; }
+			if (!GpuCatalog.isStorageName(side.base) && !(NumericSemantics.isType(side, self.state.analyzed) && side.base != "bool")) { return false; }
+		}
+		return true;
+	}
+
 	public bool assignmentCompatible(Node? target, Node? source) {
 		Node? valueTarget = self.arrayValueType(target);
 		Node? valueSource = self.arrayValueType(source);
@@ -904,6 +925,12 @@ class TypeValidator {
 		Node? resolvedSource = self.resolveAliases(valueSource);
 		if (resolvedTarget == null || resolvedSource == null) { return false; }
 		if (resolvedTarget.base == "null") { return self.operators.isNullType(resolvedSource); }
+		/* GPURenderPipeline<V, P> converts to the plain class and to the same
+		 * refinement only; shader values and packs convert to the driver's
+		 * records (gpu-native.md 2.10). */
+		int refinement = GpuCallTypes.refinementCompatible(resolvedTarget, resolvedSource, self.state.analyzed.classTable);
+		if (refinement >= 0) { return refinement == 1; }
+		if (GpuCallTypes.cRecordCompatible(resolvedTarget, resolvedSource)) { return true; }
 		/* A direct handle -- a CFunction or RealtimeFunction word, a Thread or
 		 * a Mutex -- accepts neither null nor void*, as the reference
 		 * compiler's types_compatible decides: `CFunction<...>?` is the
@@ -931,6 +958,7 @@ class TypeValidator {
 			return self.operators.genericArgsEqual(resolvedTarget.genericArgs(), resolvedSource.genericArgs());
 		}
 		if (self.sameTypeShape(resolvedTarget, resolvedSource, self.operators)) { return true; }
+		if (self.storageConversionCompatible(resolvedTarget, resolvedSource)) { return true; }
 		if (self.callableAssignmentCompatible(resolvedTarget, resolvedSource, self.operators)) { return true; }
 		/* C array-to-pointer decay is directional.  Do not collapse both shapes to
          * one effective depth: a pointer cannot initialize an array declaration. */
@@ -1199,7 +1227,7 @@ class TypeValidator {
 			return true;
 		}
 		string base = typeExpr.base;
-		return self.state.typeParams.has(base) || NumericSemantics.isIntegralBase(base) || NumericSemantics.isStandardTypedef(base) || base == "float" || base == "double" || base == "long double" || base == "bool" || base == "string" || base == "void" || self.runtimeTypeBase(base) || self.hostedAbi.typeName(base) || self.state.analyzed.isClass(base) || self.state.analyzed.isGenericClass(base) || self.state.interfaces.has(base) || self.state.analyzed.isEnum(base) || self.state.analyzed.isRichEnum(base) || self.state.analyzed.structTable.has(base) || self.state.analyzed.typedefTable.has(base) || base.endsWith("_t") || self.explicitCTag(base);
+		return self.state.typeParams.has(base) || NumericSemantics.isIntegralBase(base) || NumericSemantics.isStandardTypedef(base) || base == "float" || base == "double" || base == "long double" || base == "bool" || base == "string" || base == "void" || GpuCatalog.shared().isCpuValueName(base) || GpuCatalog.shared().callType(base) != null || self.runtimeTypeBase(base) || self.hostedAbi.typeName(base) || self.state.analyzed.isClass(base) || self.state.analyzed.isGenericClass(base) || self.state.interfaces.has(base) || self.state.analyzed.isEnum(base) || self.state.analyzed.isRichEnum(base) || self.state.analyzed.structTable.has(base) || self.state.analyzed.typedefTable.has(base) || base.endsWith("_t") || self.explicitCTag(base);
 	}
 
 	private int declaredGenericArity(string base) {
@@ -1306,7 +1334,9 @@ class TypeValidator {
 	public void validateDeclaredType(Node? typeExpr, string subject, string role, Node site) {
 		if (typeExpr == null) { return; }
 		self.validateTagKeyword(typeExpr, site);
-		int expectedArguments = self.declaredGenericArity(typeExpr.base);
+		/* GPURenderPipeline<V, P> names two entry points (gpu-native.md 2.10). */
+		bool refinement = GpuCallTypes.isRefinement(typeExpr, self.state.analyzed.classTable);
+		int expectedArguments = refinement ? -1 : self.declaredGenericArity(typeExpr.base);
 		if (expectedArguments >= 0 && !self.state.typeParams.has(typeExpr.base) && typeExpr.genericArgs().length != expectedArguments) {
 			TypeValidator.fail("Type '" + typeExpr.base + "' expects " + Strings.fromInt(expectedArguments) + " generic argument(s) but got " + Strings.fromInt(typeExpr.genericArgs().length), site);
 		}
@@ -1414,6 +1444,10 @@ class TypeValidator {
 		}
 		if (!self.knownDeclarationType(typeExpr)) {
 			TypeValidator.fail(subject + " uses unknown by-value type '" + self.formatType(typeExpr) + "'", site);
+		}
+		if (refinement) {
+			self.state.gpuCalls.recordRefinement(typeExpr);
+			return;
 		}
 		int index = 0;
 		while (index < typeExpr.genericArgs().length) {

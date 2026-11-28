@@ -174,7 +174,19 @@
     "annotations": {
       "patterns": [
         {
-          "match": "@(?:realtime|gpu)\\b",
+          "comment": "@gpu and the words the grammar lets follow it",
+          "match": "(@gpu)\\s+(compute|vertex|pixel)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
+          "match": "@(?:vertex_input|position|realtime|flat|gpu)\\b",
           "name": "storage.modifier.annotation.btrc"
         }
       ]
@@ -333,6 +345,28 @@
           "match": "\\b(get|set)\\b(?=\\s*(?:;|\\{))",
           "captures": {
             "1": {
+              "name": "keyword.other.contextual.btrc"
+            }
+          }
+        },
+        {
+          "match": "(\\()\\s*\\b(instance)\\b(?=\\s*(?:\\)))",
+          "captures": {
+            "1": {
+              "name": "punctuation.section.paren.begin.btrc"
+            },
+            "2": {
+              "name": "keyword.other.contextual.btrc"
+            }
+          }
+        },
+        {
+          "match": "(\\()\\s*\\b(workgroup)\\b(?=\\s*(?:=))",
+          "captures": {
+            "1": {
+              "name": "punctuation.section.paren.begin.btrc"
+            },
+            "2": {
               "name": "keyword.other.contextual.btrc"
             }
           }

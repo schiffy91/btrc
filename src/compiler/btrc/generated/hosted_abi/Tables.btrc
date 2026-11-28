@@ -239,7 +239,7 @@ class GeneratedHostedAbiData {
 		self.stdlibSourceMarker = "compiler:stdlib";
 		self.userSourceMarker = "compiler:user";
 		self.genericArgumentNestingLimit = 32;
-		self.fingerprint = "36a3a376b1606800fb17ce0aa0d59b816966688678feb67f824244559a281709";
+		self.fingerprint = "d4b539e3951a47f11dc8d860b9399119dd2cca5739717823b40267ee96988fd5";
 		self.targetSpecFingerprint = "e904db76e8ac1560728455a2796235537f2f71cb88d74f8be7a1bb47f3ee67b8";
 	}
 
@@ -1309,172 +1309,6 @@ class GeneratedHostedAbiData {
 			return row;
 		}
 		if (index == 92) {
-			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow("btrc_gpu_acquire_compute", "native_gpu", GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), self.emptyParameters());
-			row.returnEffect = "independent";
-			return row;
-		}
-		if (index == 93) {
-			return GeneratedHostedFunctionRow("btrc_gpu_available", "native_gpu", GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes()), self.emptyParameters());
-		}
-		if (index == 94) {
-			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
-				"btrc_gpu_bind_group_destroy",
-				"native_gpu",
-				GeneratedAbiTypeRow("void", 0, false, self.emptyTypes()),
-				[
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "consume", ""),
-			]);
-			row.rawLifetime = true;
-			row.consumeDeallocator = "btrc_gpu_bind_group_destroy";
-			return row;
-		}
-		if (index == 95) {
-			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
-				"btrc_gpu_buffer_destroy",
-				"native_gpu",
-				GeneratedAbiTypeRow("void", 0, false, self.emptyTypes()),
-				[
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "consume", ""),
-			]);
-			row.rawLifetime = true;
-			row.consumeDeallocator = "btrc_gpu_buffer_destroy";
-			return row;
-		}
-		if (index == 96) {
-			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
-				"btrc_gpu_compute_pipeline_destroy",
-				"native_gpu",
-				GeneratedAbiTypeRow("void", 0, false, self.emptyTypes()),
-				[
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "consume", ""),
-			]);
-			row.rawLifetime = true;
-			row.consumeDeallocator = "btrc_gpu_compute_pipeline_destroy";
-			return row;
-		}
-		if (index == 97) {
-			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
-				"btrc_gpu_create_bind_group",
-				"native_gpu",
-				GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()),
-				[
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "mutate", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "read", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 2, false, self.emptyTypes()), "unknown", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
-			]);
-			row.returnEffect = "independent";
-			row.returnDeallocator = "btrc_gpu_bind_group_destroy";
-			return row;
-		}
-		if (index == 98) {
-			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
-				"btrc_gpu_create_buffer",
-				"native_gpu",
-				GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()),
-				[
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "mutate", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
-			]);
-			row.returnEffect = "independent";
-			row.returnDeallocator = "btrc_gpu_buffer_destroy";
-			return row;
-		}
-		if (index == 99) {
-			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
-				"btrc_gpu_create_compute_pipeline",
-				"native_gpu",
-				GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()),
-				[
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "mutate", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "read", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, false, self.emptyTypes()), "read", ""),
-			]);
-			row.returnEffect = "independent";
-			row.returnDeallocator = "btrc_gpu_compute_pipeline_destroy";
-			return row;
-		}
-		if (index == 100) {
-			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
-				"btrc_gpu_create_shader",
-				"native_gpu",
-				GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()),
-				[
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "mutate", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, false, self.emptyTypes()), "read", ""),
-			]);
-			row.returnEffect = "independent";
-			row.returnDeallocator = "btrc_gpu_shader_destroy";
-			return row;
-		}
-		if (index == 101) {
-			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
-				"btrc_gpu_destroy",
-				"native_gpu",
-				GeneratedAbiTypeRow("void", 0, false, self.emptyTypes()),
-				[
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "consume", ""),
-			]);
-			row.rawLifetime = true;
-			row.consumeDeallocator = "btrc_gpu_destroy";
-			return row;
-		}
-		if (index == 102) {
-			return GeneratedHostedFunctionRow(
-				"btrc_gpu_dispatch",
-				"native_gpu",
-				GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes()),
-				[
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "mutate", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "read", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "mutate", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
-			]);
-		}
-		if (index == 103) {
-			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow("btrc_gpu_init_compute", "native_gpu", GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), self.emptyParameters());
-			row.returnEffect = "independent";
-			row.returnDeallocator = "btrc_gpu_destroy";
-			return row;
-		}
-		if (index == 104) {
-			return GeneratedHostedFunctionRow(
-				"btrc_gpu_read_buffer_checked",
-				"native_gpu",
-				GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes()),
-				[
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "mutate", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "read", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "mutate", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
-			]);
-		}
-		if (index == 105) {
-			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
-				"btrc_gpu_shader_destroy",
-				"native_gpu",
-				GeneratedAbiTypeRow("void", 0, false, self.emptyTypes()),
-				[
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "consume", ""),
-			]);
-			row.rawLifetime = true;
-			row.consumeDeallocator = "btrc_gpu_shader_destroy";
-			return row;
-		}
-		if (index == 106) {
-			return GeneratedHostedFunctionRow(
-				"btrc_gpu_write_buffer",
-				"native_gpu",
-				GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes()),
-				[
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "mutate", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "mutate", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 1, false, self.emptyTypes()), "read", ""),
-				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
-			]);
-		}
-		if (index == 107) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"calloc",
 				"stdlib",
@@ -1487,7 +1321,7 @@ class GeneratedHostedAbiData {
 			row.returnDeallocator = "free";
 			return row;
 		}
-		if (index == 108) {
+		if (index == 93) {
 			return GeneratedHostedFunctionRow(
 				"cbrt",
 				"math",
@@ -1496,7 +1330,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 109) {
+		if (index == 94) {
 			return GeneratedHostedFunctionRow(
 				"cbrtf",
 				"math",
@@ -1505,7 +1339,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 110) {
+		if (index == 95) {
 			return GeneratedHostedFunctionRow(
 				"cbrtl",
 				"math",
@@ -1514,7 +1348,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 111) {
+		if (index == 96) {
 			return GeneratedHostedFunctionRow(
 				"ceil",
 				"math",
@@ -1523,7 +1357,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 112) {
+		if (index == 97) {
 			return GeneratedHostedFunctionRow(
 				"ceilf",
 				"math",
@@ -1532,7 +1366,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 113) {
+		if (index == 98) {
 			return GeneratedHostedFunctionRow(
 				"ceill",
 				"math",
@@ -1541,7 +1375,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 114) {
+		if (index == 99) {
 			return GeneratedHostedFunctionRow(
 				"chdir",
 				"posix",
@@ -1550,7 +1384,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 115) {
+		if (index == 100) {
 			return GeneratedHostedFunctionRow(
 				"chmod",
 				"posix",
@@ -1560,7 +1394,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("mode_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 116) {
+		if (index == 101) {
 			return GeneratedHostedFunctionRow(
 				"clearerr",
 				"stdio",
@@ -1569,10 +1403,10 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 117) {
+		if (index == 102) {
 			return GeneratedHostedFunctionRow("clock", "posix_process", GeneratedAbiTypeRow("clock_t", 0, false, self.emptyTypes()), self.emptyParameters());
 		}
-		if (index == 118) {
+		if (index == 103) {
 			return GeneratedHostedFunctionRow(
 				"clock_gettime",
 				"posix_process",
@@ -1582,7 +1416,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("struct timespec", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 119) {
+		if (index == 104) {
 			return GeneratedHostedFunctionRow(
 				"close",
 				"posix",
@@ -1591,11 +1425,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		throw "hosted ABI function row index out of range";
-	}
-
-	private GeneratedHostedFunctionRow functionRow3(int index) {
-		if (index == 120) {
+		if (index == 105) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"closedir",
 				"posix",
@@ -1607,7 +1437,7 @@ class GeneratedHostedAbiData {
 			row.consumeDeallocator = "closedir";
 			return row;
 		}
-		if (index == 121) {
+		if (index == 106) {
 			return GeneratedHostedFunctionRow(
 				"copysign",
 				"math",
@@ -1617,7 +1447,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 122) {
+		if (index == 107) {
 			return GeneratedHostedFunctionRow(
 				"copysignf",
 				"math",
@@ -1627,7 +1457,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 123) {
+		if (index == 108) {
 			return GeneratedHostedFunctionRow(
 				"copysignl",
 				"math",
@@ -1637,7 +1467,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 124) {
+		if (index == 109) {
 			return GeneratedHostedFunctionRow(
 				"cos",
 				"math",
@@ -1646,7 +1476,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 125) {
+		if (index == 110) {
 			return GeneratedHostedFunctionRow(
 				"cosf",
 				"math",
@@ -1655,7 +1485,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 126) {
+		if (index == 111) {
 			return GeneratedHostedFunctionRow(
 				"cosh",
 				"math",
@@ -1664,7 +1494,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 127) {
+		if (index == 112) {
 			return GeneratedHostedFunctionRow(
 				"coshf",
 				"math",
@@ -1673,7 +1503,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 128) {
+		if (index == 113) {
 			return GeneratedHostedFunctionRow(
 				"coshl",
 				"math",
@@ -1682,7 +1512,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 129) {
+		if (index == 114) {
 			return GeneratedHostedFunctionRow(
 				"cosl",
 				"math",
@@ -1691,7 +1521,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 130) {
+		if (index == 115) {
 			return GeneratedHostedFunctionRow(
 				"dirfd",
 				"posix",
@@ -1700,7 +1530,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("DIR", 1, false, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 131) {
+		if (index == 116) {
 			return GeneratedHostedFunctionRow(
 				"dup2",
 				"posix",
@@ -1710,7 +1540,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 132) {
+		if (index == 117) {
 			return GeneratedHostedFunctionRow(
 				"erf",
 				"math",
@@ -1719,7 +1549,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 133) {
+		if (index == 118) {
 			return GeneratedHostedFunctionRow(
 				"erfc",
 				"math",
@@ -1728,7 +1558,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 134) {
+		if (index == 119) {
 			return GeneratedHostedFunctionRow(
 				"erfcf",
 				"math",
@@ -1737,7 +1567,11 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 135) {
+		throw "hosted ABI function row index out of range";
+	}
+
+	private GeneratedHostedFunctionRow functionRow3(int index) {
+		if (index == 120) {
 			return GeneratedHostedFunctionRow(
 				"erfcl",
 				"math",
@@ -1746,7 +1580,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 136) {
+		if (index == 121) {
 			return GeneratedHostedFunctionRow(
 				"erff",
 				"math",
@@ -1755,7 +1589,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 137) {
+		if (index == 122) {
 			return GeneratedHostedFunctionRow(
 				"erfl",
 				"math",
@@ -1764,7 +1598,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 138) {
+		if (index == 123) {
 			return GeneratedHostedFunctionRow(
 				"execve",
 				"posix_process",
@@ -1775,7 +1609,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 2, false, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 139) {
+		if (index == 124) {
 			return GeneratedHostedFunctionRow(
 				"exit",
 				"stdlib",
@@ -1784,7 +1618,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 140) {
+		if (index == 125) {
 			return GeneratedHostedFunctionRow(
 				"exp",
 				"math",
@@ -1793,7 +1627,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 141) {
+		if (index == 126) {
 			return GeneratedHostedFunctionRow(
 				"exp2",
 				"math",
@@ -1802,7 +1636,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 142) {
+		if (index == 127) {
 			return GeneratedHostedFunctionRow(
 				"exp2f",
 				"math",
@@ -1811,7 +1645,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 143) {
+		if (index == 128) {
 			return GeneratedHostedFunctionRow(
 				"exp2l",
 				"math",
@@ -1820,7 +1654,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 144) {
+		if (index == 129) {
 			return GeneratedHostedFunctionRow(
 				"expf",
 				"math",
@@ -1829,7 +1663,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 145) {
+		if (index == 130) {
 			return GeneratedHostedFunctionRow(
 				"expl",
 				"math",
@@ -1838,7 +1672,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 146) {
+		if (index == 131) {
 			return GeneratedHostedFunctionRow(
 				"expm1",
 				"math",
@@ -1847,7 +1681,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 147) {
+		if (index == 132) {
 			return GeneratedHostedFunctionRow(
 				"expm1f",
 				"math",
@@ -1856,7 +1690,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 148) {
+		if (index == 133) {
 			return GeneratedHostedFunctionRow(
 				"expm1l",
 				"math",
@@ -1865,7 +1699,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 149) {
+		if (index == 134) {
 			return GeneratedHostedFunctionRow(
 				"fabs",
 				"math",
@@ -1874,7 +1708,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 150) {
+		if (index == 135) {
 			return GeneratedHostedFunctionRow(
 				"fabsf",
 				"math",
@@ -1883,7 +1717,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 151) {
+		if (index == 136) {
 			return GeneratedHostedFunctionRow(
 				"fabsl",
 				"math",
@@ -1892,7 +1726,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 152) {
+		if (index == 137) {
 			return GeneratedHostedFunctionRow(
 				"fchmod",
 				"posix",
@@ -1902,7 +1736,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("mode_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 153) {
+		if (index == 138) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"fclose",
 				"stdio",
@@ -1914,7 +1748,7 @@ class GeneratedHostedAbiData {
 			row.consumeDeallocator = "fclose";
 			return row;
 		}
-		if (index == 154) {
+		if (index == 139) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"fcntl",
 				"posix",
@@ -1926,7 +1760,7 @@ class GeneratedHostedAbiData {
 			row.variadic = true;
 			return row;
 		}
-		if (index == 155) {
+		if (index == 140) {
 			return GeneratedHostedFunctionRow(
 				"fdim",
 				"math",
@@ -1936,7 +1770,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 156) {
+		if (index == 141) {
 			return GeneratedHostedFunctionRow(
 				"fdimf",
 				"math",
@@ -1946,7 +1780,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 157) {
+		if (index == 142) {
 			return GeneratedHostedFunctionRow(
 				"fdiml",
 				"math",
@@ -1956,7 +1790,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 158) {
+		if (index == 143) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"fdopendir",
 				"posix",
@@ -1968,7 +1802,7 @@ class GeneratedHostedAbiData {
 			row.returnDeallocator = "closedir";
 			return row;
 		}
-		if (index == 159) {
+		if (index == 144) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"feof",
 				"stdio",
@@ -1980,11 +1814,7 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		throw "hosted ABI function row index out of range";
-	}
-
-	private GeneratedHostedFunctionRow functionRow4(int index) {
-		if (index == 160) {
+		if (index == 145) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"ferror",
 				"stdio",
@@ -1996,7 +1826,7 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		if (index == 161) {
+		if (index == 146) {
 			return GeneratedHostedFunctionRow(
 				"fflush",
 				"stdio",
@@ -2005,7 +1835,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 162) {
+		if (index == 147) {
 			return GeneratedHostedFunctionRow(
 				"fgetc",
 				"stdio",
@@ -2014,7 +1844,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 163) {
+		if (index == 148) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"fgets",
 				"stdio",
@@ -2029,7 +1859,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "exact";
 			return row;
 		}
-		if (index == 164) {
+		if (index == 149) {
 			return GeneratedHostedFunctionRow(
 				"fileno",
 				"stdio",
@@ -2038,7 +1868,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 165) {
+		if (index == 150) {
 			return GeneratedHostedFunctionRow(
 				"flock",
 				"posix",
@@ -2048,7 +1878,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 166) {
+		if (index == 151) {
 			return GeneratedHostedFunctionRow(
 				"flockfile",
 				"stdio",
@@ -2057,7 +1887,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 167) {
+		if (index == 152) {
 			return GeneratedHostedFunctionRow(
 				"floor",
 				"math",
@@ -2066,7 +1896,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 168) {
+		if (index == 153) {
 			return GeneratedHostedFunctionRow(
 				"floorf",
 				"math",
@@ -2075,7 +1905,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 169) {
+		if (index == 154) {
 			return GeneratedHostedFunctionRow(
 				"floorl",
 				"math",
@@ -2084,7 +1914,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 170) {
+		if (index == 155) {
 			return GeneratedHostedFunctionRow(
 				"fma",
 				"math",
@@ -2095,7 +1925,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 171) {
+		if (index == 156) {
 			return GeneratedHostedFunctionRow(
 				"fmaf",
 				"math",
@@ -2106,7 +1936,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 172) {
+		if (index == 157) {
 			return GeneratedHostedFunctionRow(
 				"fmal",
 				"math",
@@ -2117,7 +1947,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 173) {
+		if (index == 158) {
 			return GeneratedHostedFunctionRow(
 				"fmax",
 				"math",
@@ -2127,7 +1957,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 174) {
+		if (index == 159) {
 			return GeneratedHostedFunctionRow(
 				"fmaxf",
 				"math",
@@ -2137,7 +1967,11 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 175) {
+		throw "hosted ABI function row index out of range";
+	}
+
+	private GeneratedHostedFunctionRow functionRow4(int index) {
+		if (index == 160) {
 			return GeneratedHostedFunctionRow(
 				"fmaxl",
 				"math",
@@ -2147,7 +1981,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 176) {
+		if (index == 161) {
 			return GeneratedHostedFunctionRow(
 				"fmin",
 				"math",
@@ -2157,7 +1991,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 177) {
+		if (index == 162) {
 			return GeneratedHostedFunctionRow(
 				"fminf",
 				"math",
@@ -2167,7 +2001,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 178) {
+		if (index == 163) {
 			return GeneratedHostedFunctionRow(
 				"fminl",
 				"math",
@@ -2177,7 +2011,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 179) {
+		if (index == 164) {
 			return GeneratedHostedFunctionRow(
 				"fmod",
 				"math",
@@ -2187,7 +2021,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 180) {
+		if (index == 165) {
 			return GeneratedHostedFunctionRow(
 				"fmodf",
 				"math",
@@ -2197,7 +2031,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 181) {
+		if (index == 166) {
 			return GeneratedHostedFunctionRow(
 				"fmodl",
 				"math",
@@ -2207,7 +2041,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 182) {
+		if (index == 167) {
 			return GeneratedHostedFunctionRow(
 				"fnmatch",
 				"posix",
@@ -2218,7 +2052,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 183) {
+		if (index == 168) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"fopen",
 				"stdio",
@@ -2231,12 +2065,12 @@ class GeneratedHostedAbiData {
 			row.returnDeallocator = "fclose";
 			return row;
 		}
-		if (index == 184) {
+		if (index == 169) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow("fork", "posix_process", GeneratedAbiTypeRow("pid_t", 0, false, self.emptyTypes()), self.emptyParameters());
 			row.callbackCapable = true;
 			return row;
 		}
-		if (index == 185) {
+		if (index == 170) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"forkpty",
 				"posix_process",
@@ -2250,7 +2084,7 @@ class GeneratedHostedAbiData {
 			row.callbackCapable = true;
 			return row;
 		}
-		if (index == 186) {
+		if (index == 171) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"fprintf",
 				"stdio",
@@ -2262,7 +2096,7 @@ class GeneratedHostedAbiData {
 			row.variadic = true;
 			return row;
 		}
-		if (index == 187) {
+		if (index == 172) {
 			return GeneratedHostedFunctionRow(
 				"fputc",
 				"stdio",
@@ -2272,7 +2106,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 188) {
+		if (index == 173) {
 			return GeneratedHostedFunctionRow(
 				"fputs",
 				"stdio",
@@ -2282,7 +2116,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 189) {
+		if (index == 174) {
 			return GeneratedHostedFunctionRow(
 				"fread",
 				"stdio",
@@ -2294,7 +2128,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 190) {
+		if (index == 175) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"free",
 				"stdlib",
@@ -2306,7 +2140,7 @@ class GeneratedHostedAbiData {
 			row.consumeDeallocator = "free";
 			return row;
 		}
-		if (index == 191) {
+		if (index == 176) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"freopen",
 				"stdio",
@@ -2321,7 +2155,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "exact";
 			return row;
 		}
-		if (index == 192) {
+		if (index == 177) {
 			return GeneratedHostedFunctionRow(
 				"fseek",
 				"stdio",
@@ -2332,7 +2166,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 193) {
+		if (index == 178) {
 			return GeneratedHostedFunctionRow(
 				"fstat",
 				"posix",
@@ -2342,7 +2176,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("struct stat", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 194) {
+		if (index == 179) {
 			return GeneratedHostedFunctionRow(
 				"fstatat",
 				"posix",
@@ -2354,7 +2188,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 195) {
+		if (index == 180) {
 			return GeneratedHostedFunctionRow(
 				"fsync",
 				"posix",
@@ -2363,7 +2197,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 196) {
+		if (index == 181) {
 			return GeneratedHostedFunctionRow(
 				"ftell",
 				"stdio",
@@ -2372,7 +2206,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 197) {
+		if (index == 182) {
 			return GeneratedHostedFunctionRow(
 				"funlockfile",
 				"stdio",
@@ -2381,7 +2215,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 198) {
+		if (index == 183) {
 			return GeneratedHostedFunctionRow(
 				"fwrite",
 				"stdio",
@@ -2393,7 +2227,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 199) {
+		if (index == 184) {
 			return GeneratedHostedFunctionRow(
 				"getc",
 				"stdio",
@@ -2402,14 +2236,10 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		throw "hosted ABI function row index out of range";
-	}
-
-	private GeneratedHostedFunctionRow functionRow5(int index) {
-		if (index == 200) {
+		if (index == 185) {
 			return GeneratedHostedFunctionRow("getchar", "stdio", GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), self.emptyParameters());
 		}
-		if (index == 201) {
+		if (index == 186) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"getcwd",
 				"posix",
@@ -2425,7 +2255,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasNullDeallocator = "free";
 			return row;
 		}
-		if (index == 202) {
+		if (index == 187) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"getenv",
 				"stdlib",
@@ -2436,13 +2266,13 @@ class GeneratedHostedAbiData {
 			row.returnEffect = "independent";
 			return row;
 		}
-		if (index == 203) {
+		if (index == 188) {
 			return GeneratedHostedFunctionRow("geteuid", "posix_process", GeneratedAbiTypeRow("uid_t", 0, false, self.emptyTypes()), self.emptyParameters());
 		}
-		if (index == 204) {
+		if (index == 189) {
 			return GeneratedHostedFunctionRow("getpid", "posix_process", GeneratedAbiTypeRow("pid_t", 0, false, self.emptyTypes()), self.emptyParameters());
 		}
-		if (index == 205) {
+		if (index == 190) {
 			return GeneratedHostedFunctionRow(
 				"getpwnam_r",
 				"posix_process",
@@ -2455,7 +2285,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("struct passwd", 2, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 206) {
+		if (index == 191) {
 			return GeneratedHostedFunctionRow(
 				"getrlimit",
 				"posix_process",
@@ -2465,7 +2295,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("struct rlimit", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 207) {
+		if (index == 192) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"glob",
 				"posix",
@@ -2479,7 +2309,7 @@ class GeneratedHostedAbiData {
 			row.callbackCapable = true;
 			return row;
 		}
-		if (index == 208) {
+		if (index == 193) {
 			return GeneratedHostedFunctionRow(
 				"globfree",
 				"posix",
@@ -2488,7 +2318,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("glob_t", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 209) {
+		if (index == 194) {
 			return GeneratedHostedFunctionRow(
 				"hypot",
 				"math",
@@ -2498,7 +2328,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 210) {
+		if (index == 195) {
 			return GeneratedHostedFunctionRow(
 				"hypotf",
 				"math",
@@ -2508,7 +2338,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 211) {
+		if (index == 196) {
 			return GeneratedHostedFunctionRow(
 				"hypotl",
 				"math",
@@ -2518,7 +2348,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 212) {
+		if (index == 197) {
 			return GeneratedHostedFunctionRow(
 				"initgroups",
 				"posix_process",
@@ -2528,7 +2358,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("gid_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 213) {
+		if (index == 198) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"isalnum",
 				"ctype",
@@ -2540,7 +2370,7 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		if (index == 214) {
+		if (index == 199) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"isalpha",
 				"ctype",
@@ -2552,7 +2382,11 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		if (index == 215) {
+		throw "hosted ABI function row index out of range";
+	}
+
+	private GeneratedHostedFunctionRow functionRow5(int index) {
+		if (index == 200) {
 			return GeneratedHostedFunctionRow(
 				"isatty",
 				"posix_process",
@@ -2561,7 +2395,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 216) {
+		if (index == 201) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"isblank",
 				"ctype",
@@ -2573,7 +2407,7 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		if (index == 217) {
+		if (index == 202) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"iscntrl",
 				"ctype",
@@ -2585,7 +2419,7 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		if (index == 218) {
+		if (index == 203) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"isdigit",
 				"ctype",
@@ -2597,7 +2431,7 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		if (index == 219) {
+		if (index == 204) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"isgraph",
 				"ctype",
@@ -2609,7 +2443,7 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		if (index == 220) {
+		if (index == 205) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"islower",
 				"ctype",
@@ -2621,7 +2455,7 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		if (index == 221) {
+		if (index == 206) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"isprint",
 				"ctype",
@@ -2633,7 +2467,7 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		if (index == 222) {
+		if (index == 207) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"ispunct",
 				"ctype",
@@ -2645,7 +2479,7 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		if (index == 223) {
+		if (index == 208) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"isspace",
 				"ctype",
@@ -2657,7 +2491,7 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		if (index == 224) {
+		if (index == 209) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"isupper",
 				"ctype",
@@ -2669,7 +2503,7 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		if (index == 225) {
+		if (index == 210) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"isxdigit",
 				"ctype",
@@ -2681,7 +2515,7 @@ class GeneratedHostedAbiData {
 			row.semanticResult = GeneratedAbiTypeRow("bool", 0, false, self.emptyTypes());
 			return row;
 		}
-		if (index == 226) {
+		if (index == 211) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"kill",
 				"posix_process",
@@ -2693,7 +2527,7 @@ class GeneratedHostedAbiData {
 			row.callbackCapable = true;
 			return row;
 		}
-		if (index == 227) {
+		if (index == 212) {
 			return GeneratedHostedFunctionRow(
 				"labs",
 				"stdlib",
@@ -2702,7 +2536,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 228) {
+		if (index == 213) {
 			return GeneratedHostedFunctionRow(
 				"lgamma",
 				"math",
@@ -2711,7 +2545,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 229) {
+		if (index == 214) {
 			return GeneratedHostedFunctionRow(
 				"lgammaf",
 				"math",
@@ -2720,7 +2554,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 230) {
+		if (index == 215) {
 			return GeneratedHostedFunctionRow(
 				"lgammal",
 				"math",
@@ -2729,7 +2563,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 231) {
+		if (index == 216) {
 			return GeneratedHostedFunctionRow(
 				"listen",
 				"posix",
@@ -2739,7 +2573,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 232) {
+		if (index == 217) {
 			return GeneratedHostedFunctionRow(
 				"llabs",
 				"stdlib",
@@ -2748,7 +2582,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long long", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 233) {
+		if (index == 218) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"localtime_r",
 				"posix",
@@ -2762,7 +2596,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "exact";
 			return row;
 		}
-		if (index == 234) {
+		if (index == 219) {
 			return GeneratedHostedFunctionRow(
 				"log",
 				"math",
@@ -2771,7 +2605,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 235) {
+		if (index == 220) {
 			return GeneratedHostedFunctionRow(
 				"log10",
 				"math",
@@ -2780,7 +2614,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 236) {
+		if (index == 221) {
 			return GeneratedHostedFunctionRow(
 				"log10f",
 				"math",
@@ -2789,7 +2623,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 237) {
+		if (index == 222) {
 			return GeneratedHostedFunctionRow(
 				"log10l",
 				"math",
@@ -2798,7 +2632,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 238) {
+		if (index == 223) {
 			return GeneratedHostedFunctionRow(
 				"log1p",
 				"math",
@@ -2807,7 +2641,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 239) {
+		if (index == 224) {
 			return GeneratedHostedFunctionRow(
 				"log1pf",
 				"math",
@@ -2816,11 +2650,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		throw "hosted ABI function row index out of range";
-	}
-
-	private GeneratedHostedFunctionRow functionRow6(int index) {
-		if (index == 240) {
+		if (index == 225) {
 			return GeneratedHostedFunctionRow(
 				"log1pl",
 				"math",
@@ -2829,7 +2659,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 241) {
+		if (index == 226) {
 			return GeneratedHostedFunctionRow(
 				"log2",
 				"math",
@@ -2838,7 +2668,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 242) {
+		if (index == 227) {
 			return GeneratedHostedFunctionRow(
 				"log2f",
 				"math",
@@ -2847,7 +2677,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 243) {
+		if (index == 228) {
 			return GeneratedHostedFunctionRow(
 				"log2l",
 				"math",
@@ -2856,7 +2686,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 244) {
+		if (index == 229) {
 			return GeneratedHostedFunctionRow(
 				"logb",
 				"math",
@@ -2865,7 +2695,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 245) {
+		if (index == 230) {
 			return GeneratedHostedFunctionRow(
 				"logbf",
 				"math",
@@ -2874,7 +2704,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 246) {
+		if (index == 231) {
 			return GeneratedHostedFunctionRow(
 				"logbl",
 				"math",
@@ -2883,7 +2713,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 247) {
+		if (index == 232) {
 			return GeneratedHostedFunctionRow(
 				"logf",
 				"math",
@@ -2892,7 +2722,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 248) {
+		if (index == 233) {
 			return GeneratedHostedFunctionRow(
 				"logl",
 				"math",
@@ -2901,7 +2731,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 249) {
+		if (index == 234) {
 			return GeneratedHostedFunctionRow(
 				"lseek",
 				"posix",
@@ -2912,7 +2742,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 250) {
+		if (index == 235) {
 			return GeneratedHostedFunctionRow(
 				"lstat",
 				"posix",
@@ -2922,7 +2752,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("struct stat", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 251) {
+		if (index == 236) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"malloc",
 				"stdlib",
@@ -2934,7 +2764,7 @@ class GeneratedHostedAbiData {
 			row.returnDeallocator = "free";
 			return row;
 		}
-		if (index == 252) {
+		if (index == 237) {
 			return GeneratedHostedFunctionRow(
 				"mblen",
 				"stdlib",
@@ -2944,7 +2774,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("size_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 253) {
+		if (index == 238) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"memchr",
 				"string",
@@ -2959,7 +2789,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "interior";
 			return row;
 		}
-		if (index == 254) {
+		if (index == 239) {
 			return GeneratedHostedFunctionRow(
 				"memcmp",
 				"string",
@@ -2970,7 +2800,11 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("size_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 255) {
+		throw "hosted ABI function row index out of range";
+	}
+
+	private GeneratedHostedFunctionRow functionRow6(int index) {
+		if (index == 240) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"memcpy",
 				"string",
@@ -2985,7 +2819,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "exact";
 			return row;
 		}
-		if (index == 256) {
+		if (index == 241) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"memmove",
 				"string",
@@ -3000,7 +2834,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "exact";
 			return row;
 		}
-		if (index == 257) {
+		if (index == 242) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"memset",
 				"string",
@@ -3015,7 +2849,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "exact";
 			return row;
 		}
-		if (index == 258) {
+		if (index == 243) {
 			return GeneratedHostedFunctionRow(
 				"mkdir",
 				"posix",
@@ -3025,7 +2859,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("mode_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 259) {
+		if (index == 244) {
 			return GeneratedHostedFunctionRow(
 				"mkdirat",
 				"posix",
@@ -3036,7 +2870,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("mode_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 260) {
+		if (index == 245) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"mkdtemp",
 				"stdlib",
@@ -3049,7 +2883,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "exact";
 			return row;
 		}
-		if (index == 261) {
+		if (index == 246) {
 			return GeneratedHostedFunctionRow(
 				"nanosleep",
 				"posix_process",
@@ -3059,7 +2893,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("struct timespec", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 262) {
+		if (index == 247) {
 			return GeneratedHostedFunctionRow(
 				"nearbyint",
 				"math",
@@ -3068,7 +2902,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 263) {
+		if (index == 248) {
 			return GeneratedHostedFunctionRow(
 				"nearbyintf",
 				"math",
@@ -3077,7 +2911,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 264) {
+		if (index == 249) {
 			return GeneratedHostedFunctionRow(
 				"nearbyintl",
 				"math",
@@ -3086,7 +2920,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 265) {
+		if (index == 250) {
 			return GeneratedHostedFunctionRow(
 				"nextafter",
 				"math",
@@ -3096,7 +2930,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 266) {
+		if (index == 251) {
 			return GeneratedHostedFunctionRow(
 				"nextafterf",
 				"math",
@@ -3106,7 +2940,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 267) {
+		if (index == 252) {
 			return GeneratedHostedFunctionRow(
 				"nextafterl",
 				"math",
@@ -3116,7 +2950,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 268) {
+		if (index == 253) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"open",
 				"posix",
@@ -3128,7 +2962,7 @@ class GeneratedHostedAbiData {
 			row.variadic = true;
 			return row;
 		}
-		if (index == 269) {
+		if (index == 254) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"openat",
 				"posix",
@@ -3141,7 +2975,7 @@ class GeneratedHostedAbiData {
 			row.variadic = true;
 			return row;
 		}
-		if (index == 270) {
+		if (index == 255) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"opendir",
 				"posix",
@@ -3153,7 +2987,7 @@ class GeneratedHostedAbiData {
 			row.returnDeallocator = "closedir";
 			return row;
 		}
-		if (index == 271) {
+		if (index == 256) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"pclose",
 				"stdio",
@@ -3165,7 +2999,7 @@ class GeneratedHostedAbiData {
 			row.consumeDeallocator = "pclose";
 			return row;
 		}
-		if (index == 272) {
+		if (index == 257) {
 			return GeneratedHostedFunctionRow(
 				"perror",
 				"stdio",
@@ -3174,7 +3008,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 273) {
+		if (index == 258) {
 			return GeneratedHostedFunctionRow(
 				"pipe",
 				"posix_process",
@@ -3183,7 +3017,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 274) {
+		if (index == 259) {
 			return GeneratedHostedFunctionRow(
 				"poll",
 				"posix_process",
@@ -3194,7 +3028,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 275) {
+		if (index == 260) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"popen",
 				"stdio",
@@ -3207,7 +3041,7 @@ class GeneratedHostedAbiData {
 			row.returnDeallocator = "pclose";
 			return row;
 		}
-		if (index == 276) {
+		if (index == 261) {
 			return GeneratedHostedFunctionRow(
 				"pow",
 				"math",
@@ -3217,7 +3051,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 277) {
+		if (index == 262) {
 			return GeneratedHostedFunctionRow(
 				"powf",
 				"math",
@@ -3227,7 +3061,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 278) {
+		if (index == 263) {
 			return GeneratedHostedFunctionRow(
 				"powl",
 				"math",
@@ -3237,7 +3071,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 279) {
+		if (index == 264) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"printf",
 				"stdio",
@@ -3248,11 +3082,7 @@ class GeneratedHostedAbiData {
 			row.variadic = true;
 			return row;
 		}
-		throw "hosted ABI function row index out of range";
-	}
-
-	private GeneratedHostedFunctionRow functionRow7(int index) {
-		if (index == 280) {
+		if (index == 265) {
 			return GeneratedHostedFunctionRow(
 				"pthread_join",
 				"concurrency",
@@ -3262,7 +3092,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("void", 2, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 281) {
+		if (index == 266) {
 			return GeneratedHostedFunctionRow(
 				"pthread_mutex_destroy",
 				"concurrency",
@@ -3271,7 +3101,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("pthread_mutex_t", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 282) {
+		if (index == 267) {
 			return GeneratedHostedFunctionRow(
 				"pthread_mutex_init",
 				"concurrency",
@@ -3281,7 +3111,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("pthread_mutexattr_t", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 283) {
+		if (index == 268) {
 			return GeneratedHostedFunctionRow(
 				"pthread_mutex_lock",
 				"concurrency",
@@ -3290,7 +3120,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("pthread_mutex_t", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 284) {
+		if (index == 269) {
 			return GeneratedHostedFunctionRow(
 				"pthread_mutex_unlock",
 				"concurrency",
@@ -3299,7 +3129,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("pthread_mutex_t", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 285) {
+		if (index == 270) {
 			return GeneratedHostedFunctionRow(
 				"putc",
 				"stdio",
@@ -3309,7 +3139,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 286) {
+		if (index == 271) {
 			return GeneratedHostedFunctionRow(
 				"putchar",
 				"stdio",
@@ -3318,7 +3148,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 287) {
+		if (index == 272) {
 			return GeneratedHostedFunctionRow(
 				"puts",
 				"stdio",
@@ -3327,7 +3157,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 288) {
+		if (index == 273) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"qsort",
 				"stdlib",
@@ -3341,7 +3171,7 @@ class GeneratedHostedAbiData {
 			row.callbackCapable = true;
 			return row;
 		}
-		if (index == 289) {
+		if (index == 274) {
 			return GeneratedHostedFunctionRow(
 				"quick_exit",
 				"stdlib",
@@ -3350,7 +3180,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 290) {
+		if (index == 275) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"raise",
 				"posix_process",
@@ -3361,10 +3191,10 @@ class GeneratedHostedAbiData {
 			row.callbackCapable = true;
 			return row;
 		}
-		if (index == 291) {
+		if (index == 276) {
 			return GeneratedHostedFunctionRow("rand", "stdlib", GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), self.emptyParameters());
 		}
-		if (index == 292) {
+		if (index == 277) {
 			return GeneratedHostedFunctionRow(
 				"read",
 				"posix",
@@ -3375,7 +3205,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("size_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 293) {
+		if (index == 278) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"readdir",
 				"posix",
@@ -3388,7 +3218,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "dependent";
 			return row;
 		}
-		if (index == 294) {
+		if (index == 279) {
 			return GeneratedHostedFunctionRow(
 				"readlink",
 				"posix",
@@ -3399,7 +3229,11 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("size_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 295) {
+		throw "hosted ABI function row index out of range";
+	}
+
+	private GeneratedHostedFunctionRow functionRow7(int index) {
+		if (index == 280) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"realloc",
 				"stdlib",
@@ -3414,7 +3248,7 @@ class GeneratedHostedAbiData {
 			row.consumeDeallocator = "free";
 			return row;
 		}
-		if (index == 296) {
+		if (index == 281) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"reallocarray",
 				"stdlib",
@@ -3430,7 +3264,7 @@ class GeneratedHostedAbiData {
 			row.consumeDeallocator = "free";
 			return row;
 		}
-		if (index == 297) {
+		if (index == 282) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"realpath",
 				"posix",
@@ -3446,7 +3280,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasNullDeallocator = "free";
 			return row;
 		}
-		if (index == 298) {
+		if (index == 283) {
 			return GeneratedHostedFunctionRow(
 				"recv",
 				"posix",
@@ -3458,7 +3292,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 299) {
+		if (index == 284) {
 			return GeneratedHostedFunctionRow(
 				"regcomp",
 				"posix",
@@ -3469,7 +3303,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 300) {
+		if (index == 285) {
 			return GeneratedHostedFunctionRow(
 				"regexec",
 				"posix",
@@ -3482,7 +3316,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 301) {
+		if (index == 286) {
 			return GeneratedHostedFunctionRow(
 				"regfree",
 				"posix",
@@ -3491,7 +3325,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("regex_t", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 302) {
+		if (index == 287) {
 			return GeneratedHostedFunctionRow(
 				"remainder",
 				"math",
@@ -3501,7 +3335,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 303) {
+		if (index == 288) {
 			return GeneratedHostedFunctionRow(
 				"remainderf",
 				"math",
@@ -3511,7 +3345,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 304) {
+		if (index == 289) {
 			return GeneratedHostedFunctionRow(
 				"remainderl",
 				"math",
@@ -3521,7 +3355,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 305) {
+		if (index == 290) {
 			return GeneratedHostedFunctionRow(
 				"remove",
 				"stdio",
@@ -3530,7 +3364,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 306) {
+		if (index == 291) {
 			return GeneratedHostedFunctionRow(
 				"rename",
 				"stdio",
@@ -3540,7 +3374,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 307) {
+		if (index == 292) {
 			return GeneratedHostedFunctionRow(
 				"renameat",
 				"posix",
@@ -3552,7 +3386,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 308) {
+		if (index == 293) {
 			return GeneratedHostedFunctionRow(
 				"rewind",
 				"stdio",
@@ -3561,7 +3395,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 309) {
+		if (index == 294) {
 			return GeneratedHostedFunctionRow(
 				"rint",
 				"math",
@@ -3570,7 +3404,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 310) {
+		if (index == 295) {
 			return GeneratedHostedFunctionRow(
 				"rintf",
 				"math",
@@ -3579,7 +3413,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 311) {
+		if (index == 296) {
 			return GeneratedHostedFunctionRow(
 				"rintl",
 				"math",
@@ -3588,7 +3422,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 312) {
+		if (index == 297) {
 			return GeneratedHostedFunctionRow(
 				"rmdir",
 				"posix",
@@ -3597,7 +3431,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 313) {
+		if (index == 298) {
 			return GeneratedHostedFunctionRow(
 				"round",
 				"math",
@@ -3606,7 +3440,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 314) {
+		if (index == 299) {
 			return GeneratedHostedFunctionRow(
 				"roundf",
 				"math",
@@ -3615,7 +3449,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 315) {
+		if (index == 300) {
 			return GeneratedHostedFunctionRow(
 				"roundl",
 				"math",
@@ -3624,7 +3458,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 316) {
+		if (index == 301) {
 			return GeneratedHostedFunctionRow(
 				"send",
 				"posix",
@@ -3636,7 +3470,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 317) {
+		if (index == 302) {
 			return GeneratedHostedFunctionRow(
 				"setenv",
 				"posix_process",
@@ -3647,7 +3481,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 318) {
+		if (index == 303) {
 			return GeneratedHostedFunctionRow(
 				"setgid",
 				"posix_process",
@@ -3656,7 +3490,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("gid_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 319) {
+		if (index == 304) {
 			return GeneratedHostedFunctionRow(
 				"setpgid",
 				"posix_process",
@@ -3666,11 +3500,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("pid_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		throw "hosted ABI function row index out of range";
-	}
-
-	private GeneratedHostedFunctionRow functionRow8(int index) {
-		if (index == 320) {
+		if (index == 305) {
 			return GeneratedHostedFunctionRow(
 				"setrlimit",
 				"posix_process",
@@ -3680,7 +3510,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("struct rlimit", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 321) {
+		if (index == 306) {
 			return GeneratedHostedFunctionRow(
 				"setsockopt",
 				"posix",
@@ -3693,7 +3523,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("socklen_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 322) {
+		if (index == 307) {
 			return GeneratedHostedFunctionRow(
 				"setuid",
 				"posix_process",
@@ -3702,7 +3532,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("uid_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 323) {
+		if (index == 308) {
 			return GeneratedHostedFunctionRow(
 				"shutdown",
 				"posix",
@@ -3712,7 +3542,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 324) {
+		if (index == 309) {
 			return GeneratedHostedFunctionRow(
 				"sigaction",
 				"posix_process",
@@ -3723,7 +3553,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("struct sigaction", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 325) {
+		if (index == 310) {
 			return GeneratedHostedFunctionRow(
 				"sigaddset",
 				"posix_process",
@@ -3733,7 +3563,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 326) {
+		if (index == 311) {
 			return GeneratedHostedFunctionRow(
 				"sigemptyset",
 				"posix_process",
@@ -3742,7 +3572,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("sigset_t", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 327) {
+		if (index == 312) {
 			return GeneratedHostedFunctionRow(
 				"sin",
 				"math",
@@ -3751,7 +3581,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 328) {
+		if (index == 313) {
 			return GeneratedHostedFunctionRow(
 				"sinf",
 				"math",
@@ -3760,7 +3590,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 329) {
+		if (index == 314) {
 			return GeneratedHostedFunctionRow(
 				"sinh",
 				"math",
@@ -3769,7 +3599,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 330) {
+		if (index == 315) {
 			return GeneratedHostedFunctionRow(
 				"sinhf",
 				"math",
@@ -3778,7 +3608,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 331) {
+		if (index == 316) {
 			return GeneratedHostedFunctionRow(
 				"sinhl",
 				"math",
@@ -3787,7 +3617,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 332) {
+		if (index == 317) {
 			return GeneratedHostedFunctionRow(
 				"sinl",
 				"math",
@@ -3796,7 +3626,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 333) {
+		if (index == 318) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"snprintf",
 				"stdio",
@@ -3809,7 +3639,7 @@ class GeneratedHostedAbiData {
 			row.variadic = true;
 			return row;
 		}
-		if (index == 334) {
+		if (index == 319) {
 			return GeneratedHostedFunctionRow(
 				"socket",
 				"posix",
@@ -3820,7 +3650,11 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 335) {
+		throw "hosted ABI function row index out of range";
+	}
+
+	private GeneratedHostedFunctionRow functionRow8(int index) {
+		if (index == 320) {
 			return GeneratedHostedFunctionRow(
 				"socketpair",
 				"posix",
@@ -3832,7 +3666,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 336) {
+		if (index == 321) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"sprintf",
 				"stdio",
@@ -3844,7 +3678,7 @@ class GeneratedHostedAbiData {
 			row.variadic = true;
 			return row;
 		}
-		if (index == 337) {
+		if (index == 322) {
 			return GeneratedHostedFunctionRow(
 				"sqrt",
 				"math",
@@ -3853,7 +3687,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 338) {
+		if (index == 323) {
 			return GeneratedHostedFunctionRow(
 				"sqrtf",
 				"math",
@@ -3862,7 +3696,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 339) {
+		if (index == 324) {
 			return GeneratedHostedFunctionRow(
 				"sqrtl",
 				"math",
@@ -3871,7 +3705,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 340) {
+		if (index == 325) {
 			return GeneratedHostedFunctionRow(
 				"srand",
 				"stdlib",
@@ -3880,7 +3714,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("unsigned int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 341) {
+		if (index == 326) {
 			return GeneratedHostedFunctionRow(
 				"stat",
 				"posix",
@@ -3890,7 +3724,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("struct stat", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 342) {
+		if (index == 327) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"strcat",
 				"string",
@@ -3904,7 +3738,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "exact";
 			return row;
 		}
-		if (index == 343) {
+		if (index == 328) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"strchr",
 				"string",
@@ -3918,7 +3752,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "interior";
 			return row;
 		}
-		if (index == 344) {
+		if (index == 329) {
 			return GeneratedHostedFunctionRow(
 				"strcmp",
 				"string",
@@ -3928,7 +3762,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 345) {
+		if (index == 330) {
 			return GeneratedHostedFunctionRow(
 				"strcoll",
 				"string",
@@ -3938,7 +3772,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 346) {
+		if (index == 331) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"strcpy",
 				"string",
@@ -3952,7 +3786,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "exact";
 			return row;
 		}
-		if (index == 347) {
+		if (index == 332) {
 			return GeneratedHostedFunctionRow(
 				"strcspn",
 				"string",
@@ -3962,7 +3796,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 348) {
+		if (index == 333) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"strdup",
 				"string",
@@ -3974,7 +3808,7 @@ class GeneratedHostedAbiData {
 			row.returnDeallocator = "free";
 			return row;
 		}
-		if (index == 349) {
+		if (index == 334) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"strerror",
 				"string",
@@ -3985,7 +3819,7 @@ class GeneratedHostedAbiData {
 			row.returnEffect = "independent";
 			return row;
 		}
-		if (index == 350) {
+		if (index == 335) {
 			return GeneratedHostedFunctionRow(
 				"strlen",
 				"string",
@@ -3994,7 +3828,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 351) {
+		if (index == 336) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"strncat",
 				"string",
@@ -4009,7 +3843,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "exact";
 			return row;
 		}
-		if (index == 352) {
+		if (index == 337) {
 			return GeneratedHostedFunctionRow(
 				"strncmp",
 				"string",
@@ -4020,7 +3854,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("size_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 353) {
+		if (index == 338) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"strncpy",
 				"string",
@@ -4035,7 +3869,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "exact";
 			return row;
 		}
-		if (index == 354) {
+		if (index == 339) {
 			return GeneratedHostedFunctionRow(
 				"strnlen",
 				"string",
@@ -4045,7 +3879,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("size_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 355) {
+		if (index == 340) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"strpbrk",
 				"string",
@@ -4059,7 +3893,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "interior";
 			return row;
 		}
-		if (index == 356) {
+		if (index == 341) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"strrchr",
 				"string",
@@ -4073,7 +3907,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "interior";
 			return row;
 		}
-		if (index == 357) {
+		if (index == 342) {
 			return GeneratedHostedFunctionRow(
 				"strspn",
 				"string",
@@ -4083,7 +3917,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 358) {
+		if (index == 343) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"strstr",
 				"string",
@@ -4097,7 +3931,7 @@ class GeneratedHostedAbiData {
 			row.returnAliasShape = "interior";
 			return row;
 		}
-		if (index == 359) {
+		if (index == 344) {
 			return GeneratedHostedFunctionRow(
 				"strtod",
 				"stdlib",
@@ -4107,11 +3941,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 2, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		throw "hosted ABI function row index out of range";
-	}
-
-	private GeneratedHostedFunctionRow functionRow9(int index) {
-		if (index == 360) {
+		if (index == 345) {
 			return GeneratedHostedFunctionRow(
 				"strtof",
 				"stdlib",
@@ -4121,7 +3951,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 2, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 361) {
+		if (index == 346) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow(
 				"strtok",
 				"string",
@@ -4133,7 +3963,7 @@ class GeneratedHostedAbiData {
 			row.returnEffect = "opaque";
 			return row;
 		}
-		if (index == 362) {
+		if (index == 347) {
 			return GeneratedHostedFunctionRow(
 				"strtol",
 				"stdlib",
@@ -4144,7 +3974,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 363) {
+		if (index == 348) {
 			return GeneratedHostedFunctionRow(
 				"strtold",
 				"stdlib",
@@ -4154,7 +3984,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 2, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 364) {
+		if (index == 349) {
 			return GeneratedHostedFunctionRow(
 				"strtoll",
 				"stdlib",
@@ -4165,7 +3995,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 365) {
+		if (index == 350) {
 			return GeneratedHostedFunctionRow(
 				"strtoul",
 				"stdlib",
@@ -4176,7 +4006,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 366) {
+		if (index == 351) {
 			return GeneratedHostedFunctionRow(
 				"strtoull",
 				"stdlib",
@@ -4187,7 +4017,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 367) {
+		if (index == 352) {
 			return GeneratedHostedFunctionRow(
 				"strxfrm",
 				"string",
@@ -4198,7 +4028,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("size_t", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 368) {
+		if (index == 353) {
 			return GeneratedHostedFunctionRow(
 				"symlink",
 				"posix",
@@ -4208,7 +4038,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 369) {
+		if (index == 354) {
 			return GeneratedHostedFunctionRow(
 				"sysconf",
 				"posix_process",
@@ -4217,7 +4047,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 370) {
+		if (index == 355) {
 			return GeneratedHostedFunctionRow(
 				"system",
 				"stdlib",
@@ -4226,7 +4056,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 371) {
+		if (index == 356) {
 			return GeneratedHostedFunctionRow(
 				"tan",
 				"math",
@@ -4235,7 +4065,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 372) {
+		if (index == 357) {
 			return GeneratedHostedFunctionRow(
 				"tanf",
 				"math",
@@ -4244,7 +4074,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 373) {
+		if (index == 358) {
 			return GeneratedHostedFunctionRow(
 				"tanh",
 				"math",
@@ -4253,7 +4083,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 374) {
+		if (index == 359) {
 			return GeneratedHostedFunctionRow(
 				"tanhf",
 				"math",
@@ -4262,7 +4092,11 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 375) {
+		throw "hosted ABI function row index out of range";
+	}
+
+	private GeneratedHostedFunctionRow functionRow9(int index) {
+		if (index == 360) {
 			return GeneratedHostedFunctionRow(
 				"tanhl",
 				"math",
@@ -4271,7 +4105,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 376) {
+		if (index == 361) {
 			return GeneratedHostedFunctionRow(
 				"tanl",
 				"math",
@@ -4280,7 +4114,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 377) {
+		if (index == 362) {
 			return GeneratedHostedFunctionRow(
 				"tcgetattr",
 				"posix_process",
@@ -4290,7 +4124,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("struct termios", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 378) {
+		if (index == 363) {
 			return GeneratedHostedFunctionRow(
 				"tcsetattr",
 				"posix_process",
@@ -4301,7 +4135,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("struct termios", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 379) {
+		if (index == 364) {
 			return GeneratedHostedFunctionRow(
 				"tgamma",
 				"math",
@@ -4310,7 +4144,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 380) {
+		if (index == 365) {
 			return GeneratedHostedFunctionRow(
 				"tgammaf",
 				"math",
@@ -4319,7 +4153,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 381) {
+		if (index == 366) {
 			return GeneratedHostedFunctionRow(
 				"tgammal",
 				"math",
@@ -4328,7 +4162,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 382) {
+		if (index == 367) {
 			return GeneratedHostedFunctionRow(
 				"time",
 				"posix_process",
@@ -4337,13 +4171,13 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("time_t", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 383) {
+		if (index == 368) {
 			GeneratedHostedFunctionRow row = GeneratedHostedFunctionRow("tmpfile", "stdio", GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), self.emptyParameters());
 			row.returnEffect = "independent";
 			row.returnDeallocator = "fclose";
 			return row;
 		}
-		if (index == 384) {
+		if (index == 369) {
 			return GeneratedHostedFunctionRow(
 				"tolower",
 				"ctype",
@@ -4352,7 +4186,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 385) {
+		if (index == 370) {
 			return GeneratedHostedFunctionRow(
 				"toupper",
 				"ctype",
@@ -4361,7 +4195,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 386) {
+		if (index == 371) {
 			return GeneratedHostedFunctionRow(
 				"trunc",
 				"math",
@@ -4370,7 +4204,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 387) {
+		if (index == 372) {
 			return GeneratedHostedFunctionRow(
 				"truncf",
 				"math",
@@ -4379,7 +4213,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("float", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 388) {
+		if (index == 373) {
 			return GeneratedHostedFunctionRow(
 				"truncl",
 				"math",
@@ -4388,7 +4222,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("long double", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 389) {
+		if (index == 374) {
 			return GeneratedHostedFunctionRow(
 				"ungetc",
 				"stdio",
@@ -4398,7 +4232,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("FILE", 1, false, self.emptyTypes()), "mutate", ""),
 			]);
 		}
-		if (index == 390) {
+		if (index == 375) {
 			return GeneratedHostedFunctionRow(
 				"unlink",
 				"posix",
@@ -4407,7 +4241,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 391) {
+		if (index == 376) {
 			return GeneratedHostedFunctionRow(
 				"unlinkat",
 				"posix",
@@ -4418,7 +4252,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 392) {
+		if (index == 377) {
 			return GeneratedHostedFunctionRow(
 				"unsetenv",
 				"posix_process",
@@ -4427,7 +4261,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("char", 1, true, self.emptyTypes()), "read", ""),
 			]);
 		}
-		if (index == 393) {
+		if (index == 378) {
 			return GeneratedHostedFunctionRow(
 				"waitpid",
 				"posix_process",
@@ -4438,7 +4272,7 @@ class GeneratedHostedAbiData {
 				GeneratedHostedParameterRow(GeneratedAbiTypeRow("int", 0, false, self.emptyTypes()), "value", ""),
 			]);
 		}
-		if (index == 394) {
+		if (index == 379) {
 			return GeneratedHostedFunctionRow(
 				"write",
 				"posix",
@@ -4550,312 +4384,297 @@ class GeneratedHostedAbiData {
 		slots.put("atoll", 89);
 		slots.put("bind", 90);
 		slots.put("bsearch", 91);
-		slots.put("btrc_gpu_acquire_compute", 92);
-		slots.put("btrc_gpu_available", 93);
-		slots.put("btrc_gpu_bind_group_destroy", 94);
-		slots.put("btrc_gpu_buffer_destroy", 95);
-		slots.put("btrc_gpu_compute_pipeline_destroy", 96);
-		slots.put("btrc_gpu_create_bind_group", 97);
-		slots.put("btrc_gpu_create_buffer", 98);
-		slots.put("btrc_gpu_create_compute_pipeline", 99);
-		slots.put("btrc_gpu_create_shader", 100);
-		slots.put("btrc_gpu_destroy", 101);
-		slots.put("btrc_gpu_dispatch", 102);
-		slots.put("btrc_gpu_init_compute", 103);
-		slots.put("btrc_gpu_read_buffer_checked", 104);
-		slots.put("btrc_gpu_shader_destroy", 105);
-		slots.put("btrc_gpu_write_buffer", 106);
-		slots.put("calloc", 107);
-		slots.put("cbrt", 108);
-		slots.put("cbrtf", 109);
-		slots.put("cbrtl", 110);
-		slots.put("ceil", 111);
-		slots.put("ceilf", 112);
-		slots.put("ceill", 113);
-		slots.put("chdir", 114);
-		slots.put("chmod", 115);
-		slots.put("clearerr", 116);
-		slots.put("clock", 117);
-		slots.put("clock_gettime", 118);
-		slots.put("close", 119);
-		slots.put("closedir", 120);
-		slots.put("copysign", 121);
-		slots.put("copysignf", 122);
-		slots.put("copysignl", 123);
-		slots.put("cos", 124);
-		slots.put("cosf", 125);
-		slots.put("cosh", 126);
-		slots.put("coshf", 127);
-		slots.put("coshl", 128);
-		slots.put("cosl", 129);
-		slots.put("dirfd", 130);
-		slots.put("dup2", 131);
-		slots.put("erf", 132);
-		slots.put("erfc", 133);
-		slots.put("erfcf", 134);
-		slots.put("erfcl", 135);
-		slots.put("erff", 136);
-		slots.put("erfl", 137);
-		slots.put("execve", 138);
-		slots.put("exit", 139);
-		slots.put("exp", 140);
-		slots.put("exp2", 141);
-		slots.put("exp2f", 142);
-		slots.put("exp2l", 143);
-		slots.put("expf", 144);
-		slots.put("expl", 145);
-		slots.put("expm1", 146);
-		slots.put("expm1f", 147);
-		slots.put("expm1l", 148);
-		slots.put("fabs", 149);
-		slots.put("fabsf", 150);
-		slots.put("fabsl", 151);
-		slots.put("fchmod", 152);
-		slots.put("fclose", 153);
-		slots.put("fcntl", 154);
-		slots.put("fdim", 155);
-		slots.put("fdimf", 156);
-		slots.put("fdiml", 157);
-		slots.put("fdopendir", 158);
-		slots.put("feof", 159);
-		slots.put("ferror", 160);
-		slots.put("fflush", 161);
-		slots.put("fgetc", 162);
-		slots.put("fgets", 163);
-		slots.put("fileno", 164);
-		slots.put("flock", 165);
-		slots.put("flockfile", 166);
-		slots.put("floor", 167);
-		slots.put("floorf", 168);
-		slots.put("floorl", 169);
-		slots.put("fma", 170);
-		slots.put("fmaf", 171);
-		slots.put("fmal", 172);
-		slots.put("fmax", 173);
-		slots.put("fmaxf", 174);
-		slots.put("fmaxl", 175);
-		slots.put("fmin", 176);
-		slots.put("fminf", 177);
-		slots.put("fminl", 178);
-		slots.put("fmod", 179);
-		slots.put("fmodf", 180);
-		slots.put("fmodl", 181);
-		slots.put("fnmatch", 182);
-		slots.put("fopen", 183);
-		slots.put("fork", 184);
-		slots.put("forkpty", 185);
-		slots.put("fprintf", 186);
-		slots.put("fputc", 187);
-		slots.put("fputs", 188);
-		slots.put("fread", 189);
-		slots.put("free", 190);
-		slots.put("freopen", 191);
-		slots.put("fseek", 192);
-		slots.put("fstat", 193);
-		slots.put("fstatat", 194);
-		slots.put("fsync", 195);
-		slots.put("ftell", 196);
-		slots.put("funlockfile", 197);
-		slots.put("fwrite", 198);
-		slots.put("getc", 199);
-		slots.put("getchar", 200);
-		slots.put("getcwd", 201);
-		slots.put("getenv", 202);
-		slots.put("geteuid", 203);
-		slots.put("getpid", 204);
-		slots.put("getpwnam_r", 205);
-		slots.put("getrlimit", 206);
-		slots.put("glob", 207);
-		slots.put("globfree", 208);
-		slots.put("hypot", 209);
-		slots.put("hypotf", 210);
-		slots.put("hypotl", 211);
-		slots.put("initgroups", 212);
-		slots.put("isalnum", 213);
-		slots.put("isalpha", 214);
-		slots.put("isatty", 215);
-		slots.put("isblank", 216);
-		slots.put("iscntrl", 217);
-		slots.put("isdigit", 218);
-		slots.put("isgraph", 219);
-		slots.put("islower", 220);
-		slots.put("isprint", 221);
-		slots.put("ispunct", 222);
-		slots.put("isspace", 223);
-		slots.put("isupper", 224);
-		slots.put("isxdigit", 225);
-		slots.put("kill", 226);
-		slots.put("labs", 227);
-		slots.put("lgamma", 228);
-		slots.put("lgammaf", 229);
-		slots.put("lgammal", 230);
-		slots.put("listen", 231);
-		slots.put("llabs", 232);
-		slots.put("localtime_r", 233);
-		slots.put("log", 234);
-		slots.put("log10", 235);
-		slots.put("log10f", 236);
-		slots.put("log10l", 237);
-		slots.put("log1p", 238);
-		slots.put("log1pf", 239);
-		slots.put("log1pl", 240);
-		slots.put("log2", 241);
-		slots.put("log2f", 242);
-		slots.put("log2l", 243);
-		slots.put("logb", 244);
-		slots.put("logbf", 245);
-		slots.put("logbl", 246);
-		slots.put("logf", 247);
-		slots.put("logl", 248);
-		slots.put("lseek", 249);
+		slots.put("calloc", 92);
+		slots.put("cbrt", 93);
+		slots.put("cbrtf", 94);
+		slots.put("cbrtl", 95);
+		slots.put("ceil", 96);
+		slots.put("ceilf", 97);
+		slots.put("ceill", 98);
+		slots.put("chdir", 99);
+		slots.put("chmod", 100);
+		slots.put("clearerr", 101);
+		slots.put("clock", 102);
+		slots.put("clock_gettime", 103);
+		slots.put("close", 104);
+		slots.put("closedir", 105);
+		slots.put("copysign", 106);
+		slots.put("copysignf", 107);
+		slots.put("copysignl", 108);
+		slots.put("cos", 109);
+		slots.put("cosf", 110);
+		slots.put("cosh", 111);
+		slots.put("coshf", 112);
+		slots.put("coshl", 113);
+		slots.put("cosl", 114);
+		slots.put("dirfd", 115);
+		slots.put("dup2", 116);
+		slots.put("erf", 117);
+		slots.put("erfc", 118);
+		slots.put("erfcf", 119);
+		slots.put("erfcl", 120);
+		slots.put("erff", 121);
+		slots.put("erfl", 122);
+		slots.put("execve", 123);
+		slots.put("exit", 124);
+		slots.put("exp", 125);
+		slots.put("exp2", 126);
+		slots.put("exp2f", 127);
+		slots.put("exp2l", 128);
+		slots.put("expf", 129);
+		slots.put("expl", 130);
+		slots.put("expm1", 131);
+		slots.put("expm1f", 132);
+		slots.put("expm1l", 133);
+		slots.put("fabs", 134);
+		slots.put("fabsf", 135);
+		slots.put("fabsl", 136);
+		slots.put("fchmod", 137);
+		slots.put("fclose", 138);
+		slots.put("fcntl", 139);
+		slots.put("fdim", 140);
+		slots.put("fdimf", 141);
+		slots.put("fdiml", 142);
+		slots.put("fdopendir", 143);
+		slots.put("feof", 144);
+		slots.put("ferror", 145);
+		slots.put("fflush", 146);
+		slots.put("fgetc", 147);
+		slots.put("fgets", 148);
+		slots.put("fileno", 149);
+		slots.put("flock", 150);
+		slots.put("flockfile", 151);
+		slots.put("floor", 152);
+		slots.put("floorf", 153);
+		slots.put("floorl", 154);
+		slots.put("fma", 155);
+		slots.put("fmaf", 156);
+		slots.put("fmal", 157);
+		slots.put("fmax", 158);
+		slots.put("fmaxf", 159);
+		slots.put("fmaxl", 160);
+		slots.put("fmin", 161);
+		slots.put("fminf", 162);
+		slots.put("fminl", 163);
+		slots.put("fmod", 164);
+		slots.put("fmodf", 165);
+		slots.put("fmodl", 166);
+		slots.put("fnmatch", 167);
+		slots.put("fopen", 168);
+		slots.put("fork", 169);
+		slots.put("forkpty", 170);
+		slots.put("fprintf", 171);
+		slots.put("fputc", 172);
+		slots.put("fputs", 173);
+		slots.put("fread", 174);
+		slots.put("free", 175);
+		slots.put("freopen", 176);
+		slots.put("fseek", 177);
+		slots.put("fstat", 178);
+		slots.put("fstatat", 179);
+		slots.put("fsync", 180);
+		slots.put("ftell", 181);
+		slots.put("funlockfile", 182);
+		slots.put("fwrite", 183);
+		slots.put("getc", 184);
+		slots.put("getchar", 185);
+		slots.put("getcwd", 186);
+		slots.put("getenv", 187);
+		slots.put("geteuid", 188);
+		slots.put("getpid", 189);
+		slots.put("getpwnam_r", 190);
+		slots.put("getrlimit", 191);
+		slots.put("glob", 192);
+		slots.put("globfree", 193);
+		slots.put("hypot", 194);
+		slots.put("hypotf", 195);
+		slots.put("hypotl", 196);
+		slots.put("initgroups", 197);
+		slots.put("isalnum", 198);
+		slots.put("isalpha", 199);
+		slots.put("isatty", 200);
+		slots.put("isblank", 201);
+		slots.put("iscntrl", 202);
+		slots.put("isdigit", 203);
+		slots.put("isgraph", 204);
+		slots.put("islower", 205);
+		slots.put("isprint", 206);
+		slots.put("ispunct", 207);
+		slots.put("isspace", 208);
+		slots.put("isupper", 209);
+		slots.put("isxdigit", 210);
+		slots.put("kill", 211);
+		slots.put("labs", 212);
+		slots.put("lgamma", 213);
+		slots.put("lgammaf", 214);
+		slots.put("lgammal", 215);
+		slots.put("listen", 216);
+		slots.put("llabs", 217);
+		slots.put("localtime_r", 218);
+		slots.put("log", 219);
+		slots.put("log10", 220);
+		slots.put("log10f", 221);
+		slots.put("log10l", 222);
+		slots.put("log1p", 223);
+		slots.put("log1pf", 224);
+		slots.put("log1pl", 225);
+		slots.put("log2", 226);
+		slots.put("log2f", 227);
+		slots.put("log2l", 228);
+		slots.put("logb", 229);
+		slots.put("logbf", 230);
+		slots.put("logbl", 231);
+		slots.put("logf", 232);
+		slots.put("logl", 233);
+		slots.put("lseek", 234);
+		slots.put("lstat", 235);
+		slots.put("malloc", 236);
+		slots.put("mblen", 237);
+		slots.put("memchr", 238);
+		slots.put("memcmp", 239);
+		slots.put("memcpy", 240);
+		slots.put("memmove", 241);
+		slots.put("memset", 242);
+		slots.put("mkdir", 243);
+		slots.put("mkdirat", 244);
+		slots.put("mkdtemp", 245);
+		slots.put("nanosleep", 246);
+		slots.put("nearbyint", 247);
+		slots.put("nearbyintf", 248);
+		slots.put("nearbyintl", 249);
 	}
 
 	private void indexFunctions1(Map<string, int> slots) {
-		slots.put("lstat", 250);
-		slots.put("malloc", 251);
-		slots.put("mblen", 252);
-		slots.put("memchr", 253);
-		slots.put("memcmp", 254);
-		slots.put("memcpy", 255);
-		slots.put("memmove", 256);
-		slots.put("memset", 257);
-		slots.put("mkdir", 258);
-		slots.put("mkdirat", 259);
-		slots.put("mkdtemp", 260);
-		slots.put("nanosleep", 261);
-		slots.put("nearbyint", 262);
-		slots.put("nearbyintf", 263);
-		slots.put("nearbyintl", 264);
-		slots.put("nextafter", 265);
-		slots.put("nextafterf", 266);
-		slots.put("nextafterl", 267);
-		slots.put("open", 268);
-		slots.put("openat", 269);
-		slots.put("opendir", 270);
-		slots.put("pclose", 271);
-		slots.put("perror", 272);
-		slots.put("pipe", 273);
-		slots.put("poll", 274);
-		slots.put("popen", 275);
-		slots.put("pow", 276);
-		slots.put("powf", 277);
-		slots.put("powl", 278);
-		slots.put("printf", 279);
-		slots.put("pthread_join", 280);
-		slots.put("pthread_mutex_destroy", 281);
-		slots.put("pthread_mutex_init", 282);
-		slots.put("pthread_mutex_lock", 283);
-		slots.put("pthread_mutex_unlock", 284);
-		slots.put("putc", 285);
-		slots.put("putchar", 286);
-		slots.put("puts", 287);
-		slots.put("qsort", 288);
-		slots.put("quick_exit", 289);
-		slots.put("raise", 290);
-		slots.put("rand", 291);
-		slots.put("read", 292);
-		slots.put("readdir", 293);
-		slots.put("readlink", 294);
-		slots.put("realloc", 295);
-		slots.put("reallocarray", 296);
-		slots.put("realpath", 297);
-		slots.put("recv", 298);
-		slots.put("regcomp", 299);
-		slots.put("regexec", 300);
-		slots.put("regfree", 301);
-		slots.put("remainder", 302);
-		slots.put("remainderf", 303);
-		slots.put("remainderl", 304);
-		slots.put("remove", 305);
-		slots.put("rename", 306);
-		slots.put("renameat", 307);
-		slots.put("rewind", 308);
-		slots.put("rint", 309);
-		slots.put("rintf", 310);
-		slots.put("rintl", 311);
-		slots.put("rmdir", 312);
-		slots.put("round", 313);
-		slots.put("roundf", 314);
-		slots.put("roundl", 315);
-		slots.put("send", 316);
-		slots.put("setenv", 317);
-		slots.put("setgid", 318);
-		slots.put("setpgid", 319);
-		slots.put("setrlimit", 320);
-		slots.put("setsockopt", 321);
-		slots.put("setuid", 322);
-		slots.put("shutdown", 323);
-		slots.put("sigaction", 324);
-		slots.put("sigaddset", 325);
-		slots.put("sigemptyset", 326);
-		slots.put("sin", 327);
-		slots.put("sinf", 328);
-		slots.put("sinh", 329);
-		slots.put("sinhf", 330);
-		slots.put("sinhl", 331);
-		slots.put("sinl", 332);
-		slots.put("snprintf", 333);
-		slots.put("socket", 334);
-		slots.put("socketpair", 335);
-		slots.put("sprintf", 336);
-		slots.put("sqrt", 337);
-		slots.put("sqrtf", 338);
-		slots.put("sqrtl", 339);
-		slots.put("srand", 340);
-		slots.put("stat", 341);
-		slots.put("strcat", 342);
-		slots.put("strchr", 343);
-		slots.put("strcmp", 344);
-		slots.put("strcoll", 345);
-		slots.put("strcpy", 346);
-		slots.put("strcspn", 347);
-		slots.put("strdup", 348);
-		slots.put("strerror", 349);
-		slots.put("strlen", 350);
-		slots.put("strncat", 351);
-		slots.put("strncmp", 352);
-		slots.put("strncpy", 353);
-		slots.put("strnlen", 354);
-		slots.put("strpbrk", 355);
-		slots.put("strrchr", 356);
-		slots.put("strspn", 357);
-		slots.put("strstr", 358);
-		slots.put("strtod", 359);
-		slots.put("strtof", 360);
-		slots.put("strtok", 361);
-		slots.put("strtol", 362);
-		slots.put("strtold", 363);
-		slots.put("strtoll", 364);
-		slots.put("strtoul", 365);
-		slots.put("strtoull", 366);
-		slots.put("strxfrm", 367);
-		slots.put("symlink", 368);
-		slots.put("sysconf", 369);
-		slots.put("system", 370);
-		slots.put("tan", 371);
-		slots.put("tanf", 372);
-		slots.put("tanh", 373);
-		slots.put("tanhf", 374);
-		slots.put("tanhl", 375);
-		slots.put("tanl", 376);
-		slots.put("tcgetattr", 377);
-		slots.put("tcsetattr", 378);
-		slots.put("tgamma", 379);
-		slots.put("tgammaf", 380);
-		slots.put("tgammal", 381);
-		slots.put("time", 382);
-		slots.put("tmpfile", 383);
-		slots.put("tolower", 384);
-		slots.put("toupper", 385);
-		slots.put("trunc", 386);
-		slots.put("truncf", 387);
-		slots.put("truncl", 388);
-		slots.put("ungetc", 389);
-		slots.put("unlink", 390);
-		slots.put("unlinkat", 391);
-		slots.put("unsetenv", 392);
-		slots.put("waitpid", 393);
-		slots.put("write", 394);
+		slots.put("nextafter", 250);
+		slots.put("nextafterf", 251);
+		slots.put("nextafterl", 252);
+		slots.put("open", 253);
+		slots.put("openat", 254);
+		slots.put("opendir", 255);
+		slots.put("pclose", 256);
+		slots.put("perror", 257);
+		slots.put("pipe", 258);
+		slots.put("poll", 259);
+		slots.put("popen", 260);
+		slots.put("pow", 261);
+		slots.put("powf", 262);
+		slots.put("powl", 263);
+		slots.put("printf", 264);
+		slots.put("pthread_join", 265);
+		slots.put("pthread_mutex_destroy", 266);
+		slots.put("pthread_mutex_init", 267);
+		slots.put("pthread_mutex_lock", 268);
+		slots.put("pthread_mutex_unlock", 269);
+		slots.put("putc", 270);
+		slots.put("putchar", 271);
+		slots.put("puts", 272);
+		slots.put("qsort", 273);
+		slots.put("quick_exit", 274);
+		slots.put("raise", 275);
+		slots.put("rand", 276);
+		slots.put("read", 277);
+		slots.put("readdir", 278);
+		slots.put("readlink", 279);
+		slots.put("realloc", 280);
+		slots.put("reallocarray", 281);
+		slots.put("realpath", 282);
+		slots.put("recv", 283);
+		slots.put("regcomp", 284);
+		slots.put("regexec", 285);
+		slots.put("regfree", 286);
+		slots.put("remainder", 287);
+		slots.put("remainderf", 288);
+		slots.put("remainderl", 289);
+		slots.put("remove", 290);
+		slots.put("rename", 291);
+		slots.put("renameat", 292);
+		slots.put("rewind", 293);
+		slots.put("rint", 294);
+		slots.put("rintf", 295);
+		slots.put("rintl", 296);
+		slots.put("rmdir", 297);
+		slots.put("round", 298);
+		slots.put("roundf", 299);
+		slots.put("roundl", 300);
+		slots.put("send", 301);
+		slots.put("setenv", 302);
+		slots.put("setgid", 303);
+		slots.put("setpgid", 304);
+		slots.put("setrlimit", 305);
+		slots.put("setsockopt", 306);
+		slots.put("setuid", 307);
+		slots.put("shutdown", 308);
+		slots.put("sigaction", 309);
+		slots.put("sigaddset", 310);
+		slots.put("sigemptyset", 311);
+		slots.put("sin", 312);
+		slots.put("sinf", 313);
+		slots.put("sinh", 314);
+		slots.put("sinhf", 315);
+		slots.put("sinhl", 316);
+		slots.put("sinl", 317);
+		slots.put("snprintf", 318);
+		slots.put("socket", 319);
+		slots.put("socketpair", 320);
+		slots.put("sprintf", 321);
+		slots.put("sqrt", 322);
+		slots.put("sqrtf", 323);
+		slots.put("sqrtl", 324);
+		slots.put("srand", 325);
+		slots.put("stat", 326);
+		slots.put("strcat", 327);
+		slots.put("strchr", 328);
+		slots.put("strcmp", 329);
+		slots.put("strcoll", 330);
+		slots.put("strcpy", 331);
+		slots.put("strcspn", 332);
+		slots.put("strdup", 333);
+		slots.put("strerror", 334);
+		slots.put("strlen", 335);
+		slots.put("strncat", 336);
+		slots.put("strncmp", 337);
+		slots.put("strncpy", 338);
+		slots.put("strnlen", 339);
+		slots.put("strpbrk", 340);
+		slots.put("strrchr", 341);
+		slots.put("strspn", 342);
+		slots.put("strstr", 343);
+		slots.put("strtod", 344);
+		slots.put("strtof", 345);
+		slots.put("strtok", 346);
+		slots.put("strtol", 347);
+		slots.put("strtold", 348);
+		slots.put("strtoll", 349);
+		slots.put("strtoul", 350);
+		slots.put("strtoull", 351);
+		slots.put("strxfrm", 352);
+		slots.put("symlink", 353);
+		slots.put("sysconf", 354);
+		slots.put("system", 355);
+		slots.put("tan", 356);
+		slots.put("tanf", 357);
+		slots.put("tanh", 358);
+		slots.put("tanhf", 359);
+		slots.put("tanhl", 360);
+		slots.put("tanl", 361);
+		slots.put("tcgetattr", 362);
+		slots.put("tcsetattr", 363);
+		slots.put("tgamma", 364);
+		slots.put("tgammaf", 365);
+		slots.put("tgammal", 366);
+		slots.put("time", 367);
+		slots.put("tmpfile", 368);
+		slots.put("tolower", 369);
+		slots.put("toupper", 370);
+		slots.put("trunc", 371);
+		slots.put("truncf", 372);
+		slots.put("truncl", 373);
+		slots.put("ungetc", 374);
+		slots.put("unlink", 375);
+		slots.put("unlinkat", 376);
+		slots.put("unsetenv", 377);
+		slots.put("waitpid", 378);
+		slots.put("write", 379);
 	}
 
 	public Vector<string> functionNames() {
@@ -4993,26 +4812,6 @@ class GeneratedHostedAbiData {
 		values.push("bsd_signal");
 		values.push("bsearch");
 		values.push("bsearch_b");
-		values.push("btrc_gpu_acquire_compute");
-		values.push("btrc_gpu_async_complete");
-		values.push("btrc_gpu_async_create");
-		values.push("btrc_gpu_async_release");
-		values.push("btrc_gpu_async_wait");
-		values.push("btrc_gpu_available");
-		values.push("btrc_gpu_bind_group_destroy");
-		values.push("btrc_gpu_buffer_destroy");
-		values.push("btrc_gpu_compute_pipeline_destroy");
-		values.push("btrc_gpu_create_bind_group");
-		values.push("btrc_gpu_create_buffer");
-		values.push("btrc_gpu_create_compute_pipeline");
-		values.push("btrc_gpu_create_shader");
-		values.push("btrc_gpu_destroy");
-		values.push("btrc_gpu_dispatch");
-		values.push("btrc_gpu_init_compute");
-		values.push("btrc_gpu_publish_compute_candidate");
-		values.push("btrc_gpu_read_buffer_checked");
-		values.push("btrc_gpu_shader_destroy");
-		values.push("btrc_gpu_write_buffer");
 		values.push("calloc");
 		values.push("cbrt");
 		values.push("cbrtf");
@@ -5122,9 +4921,6 @@ class GeneratedHostedAbiData {
 		values.push("fabsf");
 		values.push("fabsl");
 		values.push("faccessat");
-	}
-
-	private void pushFunctionNames1(Vector<string> values) {
 		values.push("fchdir");
 		values.push("fchflags");
 		values.push("fchmod");
@@ -5145,6 +4941,9 @@ class GeneratedHostedAbiData {
 		values.push("fdscandir");
 		values.push("fdscandir_b");
 		values.push("feof");
+	}
+
+	private void pushFunctionNames1(Vector<string> values) {
 		values.push("ferror");
 		values.push("fexecve");
 		values.push("fflagstostr");
@@ -5375,9 +5174,6 @@ class GeneratedHostedAbiData {
 		values.push("jnf");
 		values.push("jnl");
 		values.push("jrand48");
-	}
-
-	private void pushFunctionNames2(Vector<string> values) {
 		values.push("jrand48_r");
 		values.push("kill");
 		values.push("killpg");
@@ -5398,6 +5194,9 @@ class GeneratedHostedAbiData {
 		values.push("lgammaf_r");
 		values.push("lgammal");
 		values.push("lgammal_r");
+	}
+
+	private void pushFunctionNames2(Vector<string> values) {
 		values.push("link");
 		values.push("linkat");
 		values.push("listen");
@@ -5628,9 +5427,6 @@ class GeneratedHostedAbiData {
 		values.push("pthread_rwlock_init");
 		values.push("pthread_rwlock_rdlock");
 		values.push("pthread_rwlock_timedrdlock");
-	}
-
-	private void pushFunctionNames3(Vector<string> values) {
 		values.push("pthread_rwlock_timedwrlock");
 		values.push("pthread_rwlock_tryrdlock");
 		values.push("pthread_rwlock_trywrlock");
@@ -5651,6 +5447,9 @@ class GeneratedHostedAbiData {
 		values.push("pthread_sigmask");
 		values.push("pthread_spin_destroy");
 		values.push("pthread_spin_init");
+	}
+
+	private void pushFunctionNames3(Vector<string> values) {
 		values.push("pthread_spin_lock");
 		values.push("pthread_spin_trylock");
 		values.push("pthread_spin_unlock");
@@ -5881,9 +5680,6 @@ class GeneratedHostedAbiData {
 		values.push("strsep");
 		values.push("strsignal");
 		values.push("strsignal_r");
-	}
-
-	private void pushFunctionNames4(Vector<string> values) {
 		values.push("strspn");
 		values.push("strstr");
 		values.push("strtod");
@@ -5904,6 +5700,9 @@ class GeneratedHostedAbiData {
 		values.push("swab");
 		values.push("swapon");
 		values.push("symlink");
+	}
+
+	private void pushFunctionNames4(Vector<string> values) {
 		values.push("symlinkat");
 		values.push("sync");
 		values.push("sync_volume_np");
@@ -6186,19 +5985,6 @@ class GeneratedHostedAbiData {
 		values.push("BS0");
 		values.push("BS1");
 		values.push("BSDLY");
-		values.push("BTRC_GPU_ASYNC_CALLBACK_MODE");
-		values.push("BTRC_GPU_ASYNC_COMPLETED");
-		values.push("BTRC_GPU_ASYNC_H");
-		values.push("BTRC_GPU_ASYNC_TIMED_OUT");
-		values.push("BTRC_GPU_ASYNC_WAIT_ERROR");
-		values.push("BTRC_GPU_COMPUTE_SINGLETON_H");
-		values.push("BTRC_GPU_COPY_DST");
-		values.push("BTRC_GPU_COPY_SRC");
-		values.push("BTRC_GPU_H");
-		values.push("BTRC_GPU_STORAGE");
-		values.push("BTRC_GPU_SURFACE_H");
-		values.push("BTRC_GPU_UNIFORM");
-		values.push("BTRC_GPU_WGPU_NATIVE");
 		values.push("BTRC_GUI_FONT_H");
 		values.push("BTRC_GUI_H");
 		values.push("BTRC_GUI_WINDOW_H");
@@ -6277,9 +6063,6 @@ class GeneratedHostedAbiData {
 		values.push("CPF_MASK");
 		values.push("CPF_OVERWRITE");
 		values.push("CPUMON_MAKE_FATAL");
-	}
-
-	private void pushMacroNames1(Vector<string> values) {
 		values.push("CQUIT");
 		values.push("CR0");
 		values.push("CR1");
@@ -6293,6 +6076,9 @@ class GeneratedHostedAbiData {
 		values.push("CRTS_IFLOW");
 		values.push("CS5");
 		values.push("CS6");
+	}
+
+	private void pushMacroNames1(Vector<string> values) {
 		values.push("CS7");
 		values.push("CS8");
 		values.push("CSIZE");
@@ -6530,9 +6316,6 @@ class GeneratedHostedAbiData {
 		values.push("FF0");
 		values.push("FF1");
 		values.push("FFDLY");
-	}
-
-	private void pushMacroNames2(Vector<string> values) {
 		values.push("FFDSYNC");
 		values.push("FFSYNC");
 		values.push("FILENAME_MAX");
@@ -6546,6 +6329,9 @@ class GeneratedHostedAbiData {
 		values.push("FLT_EPSILON");
 		values.push("FLT_EVAL_METHOD");
 		values.push("FLT_HAS_SUBNORM");
+	}
+
+	private void pushMacroNames2(Vector<string> values) {
 		values.push("FLT_MANT_DIG");
 		values.push("FLT_MAX");
 		values.push("FLT_MAX_10_EXP");
@@ -6783,9 +6569,6 @@ class GeneratedHostedAbiData {
 		values.push("INT8_C");
 		values.push("INT8_MAX");
 		values.push("INT8_MIN");
-	}
-
-	private void pushMacroNames3(Vector<string> values) {
 		values.push("INTMAX_C");
 		values.push("INTMAX_MAX");
 		values.push("INTMAX_MIN");
@@ -6799,6 +6582,9 @@ class GeneratedHostedAbiData {
 		values.push("INT_FAST64_MIN");
 		values.push("INT_FAST8_MAX");
 		values.push("INT_FAST8_MIN");
+	}
+
+	private void pushMacroNames3(Vector<string> values) {
 		values.push("INT_LEAST16_MAX");
 		values.push("INT_LEAST16_MIN");
 		values.push("INT_LEAST32_MAX");
@@ -7036,9 +6822,6 @@ class GeneratedHostedAbiData {
 		values.push("IPPROTO_WBEXPAK");
 		values.push("IPPROTO_WBMON");
 		values.push("IPPROTO_WSN");
-	}
-
-	private void pushMacroNames4(Vector<string> values) {
 		values.push("IPPROTO_XNET");
 		values.push("IPPROTO_XTP");
 		values.push("IPV6CTL_ACCEPT_RTADV");
@@ -7052,6 +6835,9 @@ class GeneratedHostedAbiData {
 		values.push("IPV6CTL_FORWSRCRT");
 		values.push("IPV6CTL_GIF_HLIM");
 		values.push("IPV6CTL_HDRNESTLIMIT");
+	}
+
+	private void pushMacroNames4(Vector<string> values) {
 		values.push("IPV6CTL_KAME_VERSION");
 		values.push("IPV6CTL_KEEPFAITH");
 		values.push("IPV6CTL_LOG_INTERVAL");
@@ -7289,9 +7075,6 @@ class GeneratedHostedAbiData {
 		values.push("KEV_DL_IFDELEGATE_CHANGED");
 		values.push("KEV_DL_IF_ATTACHED");
 		values.push("KEV_DL_IF_DETACHED");
-	}
-
-	private void pushMacroNames5(Vector<string> values) {
 		values.push("KEV_DL_IF_DETACHING");
 		values.push("KEV_DL_IF_IDLE_ROUTE_REFCNT");
 		values.push("KEV_DL_ISSUES");
@@ -7305,6 +7088,9 @@ class GeneratedHostedAbiData {
 		values.push("KEV_DL_NODE_PRESENCE");
 		values.push("KEV_DL_PRIMARY_ELECTED");
 		values.push("KEV_DL_PROTO_ATTACHED");
+	}
+
+	private void pushMacroNames5(Vector<string> values) {
 		values.push("KEV_DL_PROTO_DETACHED");
 		values.push("KEV_DL_QOS_MODE_CHANGED");
 		values.push("KEV_DL_RRC_STATE_CHANGED");
@@ -7542,9 +7328,6 @@ class GeneratedHostedAbiData {
 		values.push("NFDBITS");
 		values.push("NGREG");
 		values.push("NGROUPS_MAX");
-	}
-
-	private void pushMacroNames6(Vector<string> values) {
 		values.push("NL0");
 		values.push("NL1");
 		values.push("NL2");
@@ -7558,6 +7341,9 @@ class GeneratedHostedAbiData {
 		values.push("NL_TEXTMAX");
 		values.push("NOFLSH");
 		values.push("NOKERNINFO");
+	}
+
+	private void pushMacroNames6(Vector<string> values) {
 		values.push("NSIG");
 		values.push("NSS_BUFLEN_PASSWD");
 		values.push("NTOHL");
@@ -7795,9 +7581,6 @@ class GeneratedHostedAbiData {
 		values.push("REG_TRACE");
 		values.push("REG_UNGREEDY");
 		values.push("RE_DUP_MAX");
-	}
-
-	private void pushMacroNames7(Vector<string> values) {
 		values.push("RLIMIT_AS");
 		values.push("RLIMIT_CORE");
 		values.push("RLIMIT_CPU");
@@ -7811,6 +7594,9 @@ class GeneratedHostedAbiData {
 		values.push("RLIMIT_NICE");
 		values.push("RLIMIT_NLIMITS");
 		values.push("RLIMIT_NOFILE");
+	}
+
+	private void pushMacroNames7(Vector<string> values) {
 		values.push("RLIMIT_NPROC");
 		values.push("RLIMIT_OFILE");
 		values.push("RLIMIT_RSS");
@@ -8048,9 +7834,6 @@ class GeneratedHostedAbiData {
 		values.push("SO_DONTTRUNC");
 		values.push("SO_ERROR");
 		values.push("SO_GET_FILTER");
-	}
-
-	private void pushMacroNames8(Vector<string> values) {
 		values.push("SO_INCOMING_CPU");
 		values.push("SO_INCOMING_NAPI_ID");
 		values.push("SO_INQ");
@@ -8064,6 +7847,9 @@ class GeneratedHostedAbiData {
 		values.push("SO_MEMINFO");
 		values.push("SO_NETNS_COOKIE");
 		values.push("SO_NETSVC_MARKING_LEVEL");
+	}
+
+	private void pushMacroNames8(Vector<string> values) {
 		values.push("SO_NET_SERVICE_TYPE");
 		values.push("SO_NKE");
 		values.push("SO_NOADDRERR");
@@ -8301,9 +8087,6 @@ class GeneratedHostedAbiData {
 		values.push("UF_OPAQUE");
 		values.push("UF_SETTABLE");
 		values.push("UF_TRACKED");
-	}
-
-	private void pushMacroNames9(Vector<string> values) {
 		values.push("UID_MAX");
 		values.push("UINT16_C");
 		values.push("UINT16_MAX");
@@ -8317,6 +8100,9 @@ class GeneratedHostedAbiData {
 		values.push("UINTMAX_MAX");
 		values.push("UINTPTR_MAX");
 		values.push("UINT_FAST16_MAX");
+	}
+
+	private void pushMacroNames9(Vector<string> values) {
 		values.push("UINT_FAST32_MAX");
 		values.push("UINT_FAST64_MAX");
 		values.push("UINT_FAST8_MAX");
@@ -8554,9 +8340,6 @@ class GeneratedHostedAbiData {
 		values.push("strlcpy");
 		values.push("strncat");
 		values.push("strncpy");
-	}
-
-	private void pushMacroNames10(Vector<string> values) {
 		values.push("sv_onstack");
 		values.push("timeradd");
 		values.push("timerclear");
@@ -8570,6 +8353,9 @@ class GeneratedHostedAbiData {
 		values.push("unsetenv");
 		values.push("va_arg");
 		values.push("va_copy");
+	}
+
+	private void pushMacroNames10(Vector<string> values) {
 		values.push("va_end");
 		values.push("va_start");
 		values.push("w_coredump");
@@ -8663,9 +8449,6 @@ class GeneratedHostedAbiData {
 	}
 
 	private void pushTypeNames0(Vector<string> values) {
-		values.push("BtrcGPUAsync");
-		values.push("BtrcGPUAsyncResultRelease");
-		values.push("BtrcGPUAsyncWaitOutcome");
 		values.push("DIR");
 		values.push("FILE");
 		values.push("__btrc_windows_daemon_directory_entry");
@@ -8720,7 +8503,6 @@ class GeneratedHostedAbiData {
 		values.push("atomic_wchar_t");
 		values.push("blkcnt_t");
 		values.push("blksize_t");
-		values.push("btrc_gpu_destroy_compute_candidate_fn");
 		values.push("caddr_t");
 		values.push("cc_t");
 		values.push("clock_t");
@@ -8913,13 +8695,13 @@ class GeneratedHostedAbiData {
 		values.push("suseconds_t");
 		values.push("swblk_t");
 		values.push("syscall_arg_t");
-	}
-
-	private void pushTypeNames1(Vector<string> values) {
 		values.push("tcflag_t");
 		values.push("termios");
 		values.push("time_t");
 		values.push("timer_t");
+	}
+
+	private void pushTypeNames1(Vector<string> values) {
 		values.push("timespec");
 		values.push("timeval");
 		values.push("timeval64");
@@ -8979,9 +8761,6 @@ class GeneratedHostedAbiData {
 	}
 
 	private void pushTypedefNames0(Vector<string> values) {
-		values.push("BtrcGPUAsync");
-		values.push("BtrcGPUAsyncResultRelease");
-		values.push("BtrcGPUAsyncWaitOutcome");
 		values.push("DIR");
 		values.push("FILE");
 		values.push("__btrc_windows_daemon_directory_entry");
@@ -9035,7 +8814,6 @@ class GeneratedHostedAbiData {
 		values.push("atomic_wchar_t");
 		values.push("blkcnt_t");
 		values.push("blksize_t");
-		values.push("btrc_gpu_destroy_compute_candidate_fn");
 		values.push("caddr_t");
 		values.push("cc_t");
 		values.push("clock_t");

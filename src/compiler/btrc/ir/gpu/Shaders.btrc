@@ -1,0 +1,293 @@
+/* Stage 6: the registry of the GPU shader emitters (docs/design/gpu-native.md,
+ * section 4.2). GpuShaderEmitters is the only caller of the four emitters.
+ * CEmitter asks it for an entry's payloads and formats what it returns.
+ * Which payloads an entry gets follows from the selected targets and the
+ * entry alone, in the order msl (or metallib), spirv, ptx, wgsl.
+ *
+ * GpuShaderEmitters in src/compiler/python/backend/gpu_shaders.py is the same
+ * registry; the two select the same payloads and report the same errors. */
+import Library.Core.Text.Strings;
+
+import ../../generated/gpu/Tables.btrc;
+import ../Model.btrc;
+import ./Catalog.btrc;
+import ./Msl.btrc;
+import ./Ptx.btrc;
+import ./Spirv.btrc;
+import ./Wgsl.btrc;
+
+/* One payload of one entry, as the C emitter embeds it. Exactly one of text,
+ * words and data carries it. */
+class GpuShaderPayload {
+	public int format;
+	public string suffix;
+	public string text;
+	public Vector<unsigned int> words;
+	public Bytes data;
+
+	public GpuShaderPayload(int format, string suffix) {
+		self.format = format;
+		self.suffix = suffix;
+		self.text = "";
+		self.words = [];
+		self.data = Bytes();
+	}
+
+	/* SPIR-V travels as 32-bit words, a compiled metallib as bytes, every
+	 * other payload as text. */
+	public bool carriesWords() { return self.suffix == "spirv"; }
+
+	public bool carriesData() { return self.suffix == "metallib"; }
+}
+
+/* What one --gpu-target value selects (section 4.2): the targets the entries
+ * must carry and the ones `auto` adds for run-time backend choice. */
+class GpuTargetSelection {
+	public Vector<string> targets;
+	public Vector<string> runtimeTargets;
+
+	public GpuTargetSelection(Vector<string> targets, Vector<string> runtimeTargets) {
+		self.targets = targets;
+		self.runtimeTargets = runtimeTargets;
+	}
+}
+
+/* Compiles an MSL payload to a .metallib for --gpu-metallib. The IR stage
+ * cannot run a process, so the host entry that can (cli/MacOSMain.btrc)
+ * composes one. A tool that is missing or refuses the payload throws the
+ * diagnostic, which the registry reports as a target error. */
+interface GpuMetallibCompiler {
+	Bytes compile(string source, string languageVersion);
+}
+
+class GpuShaderEmitters {
+	/* The features WGSL cannot express (section 4.2), in the order D33 names them. */
+	private Vector<string> wgslUnsupported;
+	private GpuCatalog catalog;
+	private Vector<string> targets;
+	private Map<string, bool> explicitTargets;
+	private bool metallib;
+	private GpuMetallibCompiler? metallibCompiler;
+
+	/* `targets` are the names --gpu-target selected, already resolved from
+	 * `auto` by the driver. */
+	public GpuShaderEmitters(Vector<string> targets, bool metallib) {
+		self.catalog = GpuCatalog.shared();
+		self.wgslUnsupported = ["FORMATLESS_STORAGE", "STORAGE_8BIT", "INT64", "FLOAT16", "BFLOAT16", "STORAGE_16BIT"];
+		self.explicitTargets = {};
+		for target in targets {
+			if (self.catalog.target(target) == null) { GpuShaderEmitters.targetError(f"--gpu-target: unknown target '{target}'"); }
+			self.explicitTargets.put(target, true);
+		}
+		self.targets = [];
+		self.metallib = metallib;
+		self.metallibCompiler = null;
+		self.selectInOrder();
+	}
+
+	/* The targets `auto` adds so another backend can be chosen at run time;
+	 * an entry whose emitter for one of them is not part of this build
+	 * simply has no such payload. */
+	public void addRuntimeTargets(Vector<string> runtimeTargets) {
+		for target in runtimeTargets {
+			if (self.catalog.target(target) == null) { GpuShaderEmitters.targetError(f"--gpu-target: unknown target '{target}'"); }
+		}
+		Map<string, bool> selected = {};
+		for target in self.targets { selected.put(target, true); }
+		for target in runtimeTargets { selected.put(target, true); }
+		self.targets = [];
+		for name in self.catalog.targetNames() {
+			if (selected.has(name)) { self.targets.push(name); }
+		}
+	}
+
+	public void useMetallibCompiler(GpuMetallibCompiler compiler) { self.metallibCompiler = compiler; }
+
+	/* The --gpu-target value that selects from the compile target's platform. */
+	class string automatic() { return "auto"; }
+
+	/* The targets one --gpu-target value selects (section 4.2). `requested`
+	 * is `auto` or a comma-separated list of target names. `auto` is the
+	 * default backend's target of the compile target's platform plus that
+	 * row's runtime targets, and nothing for a platform without a row or ""
+	 * (a freestanding compile). Throws the diagnostic for an unknown name, and
+	 * for --gpu-metallib without the msl target. */
+	class GpuTargetSelection selection(string requested, string platform, bool metallib) {
+		GpuCatalog catalog = GpuCatalog.shared();
+		Vector<string> targets = [];
+		Vector<string> runtimeTargets = [];
+		if (requested == GpuShaderEmitters.automatic()) {
+			GeneratedGpuPlatformBackendRow? row = platform.isEmpty() ? null : catalog.platformBackend(platform);
+			if (row != null) {
+				targets.push(row.target);
+				for target in row.runtimeTargets { runtimeTargets.push(target); }
+			}
+		} else {
+			for name in Strings.split(requested, ",") {
+				if (!targets.contains(name)) { targets.push(name); }
+			}
+			for name in targets {
+				if (catalog.target(name) == null) { throw f"--gpu-target: unknown target '{name}'"; }
+			}
+		}
+		if (metallib && !targets.contains("msl")) { throw "--gpu-metallib requires the msl target"; }
+		return GpuTargetSelection(targets, runtimeTargets);
+	}
+
+	public Vector<string> selectedTargets() { return self.targets; }
+
+	/* An emitter met an IRGpuModule that breaks an invariant of section 3.3:
+	 * an internal compiler error, never a diagnostic about the program. */
+	class void internalError(string message) {
+		fprintf(stderr, "error: internal GPU emitter error: %s\n", message);
+		exit(1);
+	}
+
+	/* A selected target cannot carry an entry: diagnostics D33 and D34. */
+	class void targetError(string message) {
+		fprintf(stderr, "error: %s\n", message);
+		exit(1);
+	}
+
+	/* The entry's payloads, in embedding order. A placeholder emitter (the
+	 * file a backend slice replaces) throws "not implemented": a runtime
+	 * target whose emitter is not in this build has no payload. */
+	public Vector<GpuShaderPayload> payloads(IRGpuModule module, IRGpuEntry entry) {
+		Vector<GpuShaderPayload> payloads = [];
+		for target in self.targets {
+			if (!self.accepts(target, module, entry)) { continue; }
+			bool missing = false;
+			try {
+				payloads.push(self.payload(target, module, entry));
+			} catch (string error) {
+				if (error != "not implemented") { throw error; }
+				missing = true;
+			}
+			if (missing && self.explicitTargets.has(target)) { GpuShaderEmitters.targetError(f"--gpu-target {target}: the emitter is not part of this compiler"); }
+		}
+		return payloads;
+	}
+
+	private void selectInOrder() {
+		for name in self.catalog.targetNames() {
+			if (self.explicitTargets.has(name)) { self.targets.push(name); }
+		}
+	}
+
+	/* Whether the entry gets a payload for one target; reports D33 or D34 when it must. */
+	private bool accepts(string target, IRGpuModule module, IRGpuEntry entry) {
+		if (target == "ptx") {
+			bool textured = false;
+			for resource in entry.resources {
+				if (resource.kind != IRGPU_RESOURCE_UNIFORM_BLOCK && resource.kind != IRGPU_RESOURCE_BUFFER) { textured = true; }
+			}
+			if (entry.stage == IRGPU_STAGE_COMPUTE && !textured) { return true; }
+			if (self.explicitTargets.length == 1 && self.explicitTargets.has("ptx")) {
+				GpuShaderEmitters.targetError(f"--gpu-target ptx: '{entry.name}' is a vertex or pixel stage and CUDA runs compute only");
+			}
+			return false;
+		}
+		if (target == "wgsl") {
+			string reason = self.wgslRejection(module, entry);
+			if (reason.isEmpty()) { return true; }
+			if (self.explicitTargets.has(target)) { GpuShaderEmitters.targetError("--gpu-target wgsl: " + reason); }
+			return false;
+		}
+		return true;
+	}
+
+	/* Why WGSL cannot carry an entry (the reason of D33), or "". */
+	public string wgslRejection(IRGpuModule module, IRGpuEntry entry) {
+		int features = entry.requiredFeatures;
+		for name in self.wgslUnsupported {
+			if ((features & self.catalog.featureBit(name)) == 0) { continue; }
+			if (name == "FORMATLESS_STORAGE") {
+				for resource in entry.resources {
+					if (resource.kind == IRGPU_RESOURCE_STORAGE_TEXTURE && resource.format == 0) {
+						return f"WriteTexture2D parameter '{resource.name}' of '{entry.name}' must name its format";
+					}
+				}
+			}
+			if (name == "STORAGE_8BIT") { return f"'{entry.name}' stores the 1-byte type '{self.firstScalar(module, entry, IRGPU_SCALAR_BOOL, IRGPU_SCALAR_UINT8)}' in a buffer or struct"; }
+			if (name == "INT64") { return f"'{entry.name}' uses the 64-bit type '{self.firstScalar(module, entry, IRGPU_SCALAR_INT64, IRGPU_SCALAR_UINT64)}'"; }
+			return f"'{entry.name}' uses '{self.firstScalar(module, entry, IRGPU_SCALAR_FLOAT16, IRGPU_SCALAR_BFLOAT16)}'";
+		}
+		return "";
+	}
+
+	/* The source spelling of a scalar a D33 reason names. */
+	private string sourceScalar(int scalar) {
+		if (scalar == IRGPU_SCALAR_BOOL) { return "bool"; }
+		if (scalar == IRGPU_SCALAR_UINT8) { return "unsigned char"; }
+		if (scalar == IRGPU_SCALAR_INT64) { return "int64_t"; }
+		if (scalar == IRGPU_SCALAR_UINT64) { return "uint64_t"; }
+		if (scalar == IRGPU_SCALAR_FLOAT16) { return "Float16"; }
+		return "BFloat16";
+	}
+
+	/* The first of two scalars the entry uses: in its structs, then its
+	 * resources, then the slots and results of its functions, in module order. */
+	private string firstScalar(IRGpuModule module, IRGpuEntry entry, int first, int second) {
+		Vector<IRGpuType> types = [];
+		for index in entry.structs {
+			for member in module.structs.get(index).fields { types.push(member.type); }
+		}
+		for resource in entry.resources {
+			IRGpuType? element = resource.element;
+			if (element != null) { types.push(element); }
+		}
+		Vector<int> reached = [];
+		for index in entry.functions { reached.push(index); }
+		reached.push(entry.functionIndex);
+		for index in reached {
+			IRGpuFunction gpuFunction = module.functions.get(index);
+			for slot in gpuFunction.params { types.push(slot.type); }
+			for slot in gpuFunction.locals { types.push(slot.type); }
+			for instruction in gpuFunction.instructions {
+				IRGpuType? result = instruction.type;
+				if (result != null) { types.push(result); }
+			}
+		}
+		for gpuType in types {
+			IRGpuType current = gpuType;
+			while (current.element != null) { current = current.element; }
+			if (current.kind != IRGPU_TYPE_VOID && current.kind != IRGPU_TYPE_STRUCT && current.kind != IRGPU_TYPE_ARRAY && (current.scalar == first || current.scalar == second)) {
+				return self.sourceScalar(current.scalar);
+			}
+		}
+		return self.sourceScalar(first);
+	}
+
+	private GpuShaderPayload payload(string target, IRGpuModule module, IRGpuEntry entry) {
+		GeneratedGpuTargetRow? row = self.catalog.target(target);
+		GpuShaderPayload payload = GpuShaderPayload(row.format, target);
+		if (target == "msl") {
+			string text = GpuMslEmitter().emit(module, entry);
+			if (self.metallib) {
+				GpuMetallibCompiler? compiler = self.metallibCompiler;
+				if (compiler == null) { GpuShaderEmitters.targetError("--gpu-metallib: this compiler cannot run xcrun"); }
+				string version = GpuMslEmitter.languageVersion(entry);
+				GpuShaderPayload library = GpuShaderPayload(2, "metallib");
+				try {
+					library.data = compiler.compile(text, version);
+				} catch (string error) {
+					/* Xcode's tools are missing or refused the payload. */
+					GpuShaderEmitters.targetError(error);
+				}
+				return library;
+			}
+			payload.text = text;
+			return payload;
+		}
+		if (target == "spirv") {
+			payload.words = GpuSpirvEmitter().emit(module, entry);
+			return payload;
+		}
+		if (target == "ptx") {
+			payload.text = GpuPtxEmitter().emit(module, entry);
+			return payload;
+		}
+		payload.text = GpuWgslEmitter().emit(module, entry);
+		return payload;
+	}
+}

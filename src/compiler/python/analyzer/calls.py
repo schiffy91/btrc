@@ -16,7 +16,7 @@ from src.compiler.python.analyzer.aggregates import (
     InitializerValueCheck,
 )
 from src.compiler.python.analyzer.generics import GenericMethodInferencePlan
-from src.compiler.python.analyzer.gpu import WGSL_SAME_TYPE_BUILTINS
+from src.compiler.python.analyzer.gpu import GpuCallTypes, GpuTypedCalls
 from src.compiler.python.analyzer.ownership import ConsumptionArgumentPlan
 from src.compiler.python.analyzer.program import DeclarationIndex
 from src.compiler.python.analyzer.types import (
@@ -521,7 +521,6 @@ class CallAnalyzer:
         col,
         substitutions=None,
         unresolved=(),
-        gpu_dispatch=False,
         declaration=None,
         bodyless_ffi=False,
     ):
@@ -544,11 +543,6 @@ class CallAnalyzer:
                 expected = self.types.substitute_type(expected, substitutions)
             if expected.base in unresolved:
                 continue
-            gpu_array_parameter = bool(
-                gpu_dispatch
-                and (canonical_expected := self.types.canonical_type(expected))
-                and canonical_expected.is_array
-            )
             argument = args[arg_index]
             if isinstance(argument, (BraceInitializer, ListLiteral)):
                 self.aggregates.validate_array_object_initializer(
@@ -557,10 +551,8 @@ class CallAnalyzer:
                     f"Argument '{params[param_index].name}' to '{name}()'",
                     getattr(argument, "line", line),
                     getattr(argument, "col", col),
-                    is_gpu_array_result=self.gpu.is_array_result(argument),
                 )
-            if not gpu_array_parameter:
-                expected = self.aggregates.array_parameter_initializer_type(expected, argument)
+            expected = self.aggregates.array_parameter_initializer_type(expected, argument)
             self.ownership.validate_opaque_call_argument(
                 declaration, param_index, expected, argument, name, bodyless_ffi=bodyless_ffi
             )
@@ -607,20 +599,6 @@ class CallAnalyzer:
             ):
                 continue
             actual = self.type_of(argument)
-            if actual and gpu_array_parameter:
-                if not self.aggregates.array_target_has_capacity(argument, actual):
-                    self.session.error(
-                        f"Argument '{params[param_index].name}' to '{name}()' has no provable readable GPU buffer capacity",
-                        argument_line,
-                        argument_col,
-                    )
-                elif not self.gpu.input_has_compatible_storage(expected, actual):
-                    self.session.error(
-                        f"Argument '{params[param_index].name}' to '{name}()' does not have an ABI-compatible GPU buffer element type",
-                        argument_line,
-                        argument_col,
-                    )
-                continue
             compatible = actual and (
                 self.types.types_compatible(expected, actual)
                 or (native_c_declaration and self._c_callback_accepts_null(expected, actual))
@@ -754,6 +732,13 @@ class CallAnalyzer:
         return cls.name if method is not None and method.is_abstract else None
 
     def infer_call_type(self, expr):
+        result = self._infer_unrefined_call_type(expr)
+        if result is not None and result.base == GpuCallTypes.render_pipeline() and not result.generic_args:
+            # GPURenderPipeline.create(device, vertexShader, pixelShader, ...) is refined (gpu-native.md 2.10).
+            return self.gpu.typed_calls.refined_result(expr, result, [self.type_of(argument) for argument in expr.args])
+        return result
+
+    def _infer_unrefined_call_type(self, expr):
         if isinstance(expr.callee, LambdaExpr):
             callable_type = self.type_of(expr.callee)
             if callable_type and callable_type.generic_args:
@@ -766,10 +751,12 @@ class CallAnalyzer:
                 return signature[0]
             if symbol is not None and symbol.kind != "function":
                 return None
-            if self.gpu.call_uses_intrinsic(expr):
-                if name in WGSL_SAME_TYPE_BUILTINS and expr.args:
-                    return self.type_of(expr.args[0])
-                return TypeExpr(base="float")
+            gpu_form = self.gpu_call_form(expr)
+            if gpu_form == "gpu-only":
+                return TypeExpr(base="void")
+            if gpu_form:
+                operation = self.gpu_value_operation(expr, gpu_form)
+                return self.gpu.values.type_expr(operation.returns) if operation is not None else None
             if self.ownership.hosted_call_uses_owned_symbol(expr):
                 result = HOSTED_ABI.semantic_result(name)
                 if result is not None:
@@ -810,8 +797,6 @@ class CallAnalyzer:
                 return TypeExpr(base="bool")
             if name == "__btrc_hash":
                 return TypeExpr(base="uint")
-            if name == "gpu_id":
-                return TypeExpr(base="int")
         if isinstance(expr.callee, FieldAccessExpr):
             result = self._infer_method_call_type(expr)
             if (
@@ -950,7 +935,6 @@ class CallAnalyzer:
                 )
 
     def analyze_call(self, expr):
-        self.gpu.validate_result_context(expr)
         raw_lifetime = self.ownership.is_raw_lifetime_call(expr)
         for index, arg in enumerate(expr.args):
             if not raw_lifetime or index != 0:
@@ -963,18 +947,6 @@ class CallAnalyzer:
         ):
             for arg in expr.args:
                 self.types.validate_formatted_value(self.type_of(arg), arg.line, arg.col)
-        if (
-            isinstance(expr.callee, Identifier)
-            and expr.callee.name == "gpu_id"
-            and (expr.callee.name not in self.index.function_table)
-            and ((symbol := self.session.scope.lookup(expr.callee.name)) is None or symbol.kind == "function")
-        ):
-            if not self.session.in_gpu_function:
-                self.session.error("gpu_id() can only be called inside @gpu functions", expr.line, expr.col)
-            if any(expr.arg_names or []):
-                self.session.error("WGSL built-ins do not accept named arguments", expr.line, expr.col)
-            elif expr.args:
-                self.session.error("gpu_id() takes no arguments", expr.line, expr.col)
         if isinstance(expr.callee, Identifier):
             self._validate_source_macro_call(expr)
             self._validate_identifier_call(expr)
@@ -1021,8 +993,120 @@ class CallAnalyzer:
             value_type = self.index.typedef_table[value_type.base]
         return value_type
 
+    def gpu_call_form(self, expr) -> str:
+        """What a bare call is under section 2.4's resolution rule (GpuValueSemantics.call_form)."""
+        name = expr.callee.name
+        declared = self.session.scope.lookup(name) is not None or name in self.index.function_table
+        if not self.gpu.values.may_be_value_call(name, declared=declared):
+            return ""
+        return self.gpu.values.call_form(
+            name,
+            [self.type_of(argument) for argument in expr.args],
+            declared=declared,
+            hosted=HOSTED_ABI.function(name) is not None,
+        )
+
+    def gpu_value_operation(self, expr, form: str):
+        """The constructor or built-in function a GPU value call resolves to, or None."""
+        argument_types = [self.type_of(argument) for argument in expr.args]
+        if form == "construct":
+            return self.gpu.values.construct(expr.callee.name, argument_types, expr.args)
+        return self.gpu.values.builtin(expr.callee.name, argument_types, expr.args)
+
+    # The methods a typed GPU call invokes on its binding arguments (gpu-native.md 2.10).
+    GPU_HANDLE_METHODS = ("driverBuffer", "driverTexture", "driverSampler", "elementSize")
+
+    def _validate_typed_gpu_call(
+        self, expr, name: str, params, substitutions=None, unresolved=(), declaration=None
+    ) -> bool:
+        """A typed GPU call: the declared arguments are checked here, the binding ones after GPU analysis.
+
+        The arguments after the declared ones bind the named entry's
+        parameters; GpuTypedCalls checks them once every entry is classified.
+        A call that passes a GPUArguments value on is an ordinary call.
+        """
+        if not GpuTypedCalls.is_typed_callee(params):
+            return False
+        argument_types = [self.type_of(argument) for argument in expr.args]
+        if len(expr.args) == len(params) and GpuCallTypes.is_arguments(argument_types[-1]):
+            return False
+        declared = list(params[:-1])
+        position, _ = self.gpu.typed_calls.shader_parameter(params)
+        if 0 <= position < len(expr.args) and GpuCallTypes.shader_stage(argument_types[position]):
+            # Which entry a shader argument must name is D25's to say.
+            declared[position] = replace(declared[position], type=argument_types[position])
+        names = list(expr.arg_names or [])[: len(declared)] or None
+        self._validate_call_signature(
+            name,
+            declared,
+            expr.args[: len(declared)],
+            names,
+            expr.line,
+            expr.col,
+            substitutions,
+            unresolved,
+            declaration=declaration,
+        )
+        if len(expr.args) < len(declared):
+            return True
+        self.gpu.typed_calls.record_call(expr, name, params, argument_types)
+        for argument_type in argument_types[len(declared) :]:
+            canonical = self.types.canonical_type(argument_type)
+            cls = self.index.class_table.get(canonical.base) if canonical is not None else None
+            for method in self.GPU_HANDLE_METHODS if cls is not None else ():
+                if method in cls.methods:
+                    self.generics.record_class_method_use(canonical, method)
+        return True
+
+    def _validate_gpu_entry_call(self, expr, name: str, declaration) -> bool:
+        """D07: an entry point is named in a typed GPU call and never called."""
+        if declaration is None or declaration.gpu is None:
+            return False
+        self.session.error(
+            f"@gpu function '{name}' cannot be called; dispatch it through GPUCommandBatch or draw it through "
+            "GPURenderPass",
+            expr.line,
+            expr.col,
+        )
+        return True
+
+    def _validate_gpu_value_call(self, expr, form: str) -> None:
+        name = expr.callee.name
+        if any(expr.arg_names or []):
+            self.session.error(f"'{name}()' does not accept named arguments", expr.line, expr.col)
+            return
+        if form == "gpu-only":
+            self.session.error(f"'{name}' is only available in GPU code", expr.line, expr.col)
+            return
+        argument_types = [self.type_of(argument) for argument in expr.args]
+        if self.gpu_value_operation(expr, form) is not None:
+            self.session.record_gpu_value_call(expr)
+            return
+        if form == "builtin" and not any(
+            self.gpu.values.value_type(argument) is not None or self.gpu.values.is_storage(argument)
+            for argument in argument_types
+        ):
+            # No row matches scalar arguments: the call keeps its C meaning.
+            return
+        kind = "constructor" if form == "construct" else "built-in"
+        self.session.error(
+            f"No {kind} '{name}' takes ({self.gpu.values.type_list(argument_types)})", expr.line, expr.col
+        )
+
     def _validate_identifier_call(self, expr):
         name = expr.callee.name
+        symbol = self.session.scope.lookup(name)
+        if symbol is None and name == GpuCallTypes.ARGUMENTS and name not in self.index.function_table:
+            self.session.error(GpuTypedCalls.CONSTRUCTION, expr.line, expr.col)
+            return
+        if (symbol is None or symbol.kind == "function") and self._validate_gpu_entry_call(
+            expr, name, self.index.function_table.get(name)
+        ):
+            return
+        gpu_form = self.gpu_call_form(expr)
+        if gpu_form:
+            self._validate_gpu_value_call(expr, gpu_form)
+            return
         if name in self.index.native_unmanaged_releases:
             self._validate_unmanaged_release_call(expr)
             return
@@ -1033,10 +1117,6 @@ class CallAnalyzer:
             return
         if self.ownership.is_raw_lifetime_call(expr):
             self.ownership.validate_raw_lifetime_call(expr)
-        if self.gpu.call_uses_intrinsic(expr):
-            if name in self.index.function_table:
-                self.session.record_hosted_call(expr)
-            return
         hosted_call_validated = self._validate_hosted_abi_call(expr)
         if self.ownership.hosted_call_bypasses_source_definition(expr):
             return
@@ -1050,6 +1130,8 @@ class CallAnalyzer:
             return
         if name in self.index.function_table:
             function = self.index.function_table[name]
+            if self._validate_typed_gpu_call(expr, function.name, function.params, declaration=function):
+                return
             self._validate_call_signature(
                 function.name,
                 function.params,
@@ -1057,7 +1139,6 @@ class CallAnalyzer:
                 expr.arg_names,
                 expr.line,
                 expr.col,
-                gpu_dispatch=function.is_gpu,
                 declaration=function,
                 bodyless_ffi=function.body is None,
             )
@@ -1178,7 +1259,19 @@ class CallAnalyzer:
             if method is None:
                 self.session.error(f"Class '{cls.name}' has no class method '{callee.field}'", expr.line, expr.col)
                 return
+            if self._validate_gpu_entry_call(expr, callee.field, method):
+                return
             substitutions = self._method_substitutions(expr, cls, method, receiver_type=None)
+            if self._validate_typed_gpu_call(
+                expr,
+                f"{cls.name}.{callee.field}",
+                method.params,
+                substitutions,
+                (*cls.generic_params, *method.generic_params),
+                declaration=method,
+            ):
+                self._collect_method_instance(expr, cls, method, None, substitutions)
+                return
             self._validate_call_signature(
                 f"{cls.name}.{callee.field}",
                 method.params,
@@ -1236,6 +1329,16 @@ class CallAnalyzer:
             )
             return
         substitutions = self._method_substitutions(expr, cls, method, receiver_type)
+        if self._validate_typed_gpu_call(
+            expr,
+            f"{cls.name}.{callee.field}",
+            method.params,
+            substitutions,
+            (*cls.generic_params, *method.generic_params),
+            declaration=method,
+        ):
+            self._collect_method_instance(expr, cls, method, receiver_type, substitutions)
+            return
         self._validate_call_signature(
             f"{cls.name}.{callee.field}",
             method.params,

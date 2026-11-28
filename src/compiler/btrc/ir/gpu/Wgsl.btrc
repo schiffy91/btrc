@@ -1,631 +1,1205 @@
-/* Stateful WGSL emission for one GPU kernel. */
+/* Stage 6: WGSL text for one entry point of an IRGpuModule.
+ *
+ * The emitter formats and decides nothing (docs/design/gpu-native.md, section
+ * 4). Every value of the IR becomes one `let` declaration named after its
+ * value number, every reference becomes the reference expression it denotes,
+ * and every structured region becomes the WGSL statement of the same shape.
+ *
+ * WGSL declares resources at module scope, resolves its address spaces,
+ * access modes and texel formats by name, and forbids identifiers that start
+ * with `__`. So every name the emitter prints, a source name or one of its
+ * own, comes from one allocator that appends `_` until the name is free in its
+ * scope; the entry symbol is claimed first and never changes.
+ *
+ * WgslEmitter in src/compiler/python/backend/wgsl_emitter.py is the same
+ * emitter, function for function; the two must print identical text. */
 
 import Library.Core.Text.Strings;
 
-import ../../analyzer/GPU.btrc;
-import ../../generated/ast/Node.btrc;
-import ../../syntax/Literals.btrc;
 import ../Model.btrc;
-
-
-
-class GpuScopeBinding {
-	public string source;
-	public string previousName;
-	public Node? previousType;
-	public bool hadName;
-	public bool hadType;
-
-	public GpuScopeBinding(string source) {
-		self.source = source;
-		self.previousName = "";
-		self.previousType = null;
-		self.hadName = false;
-		self.hadType = false;
-	}
-}
-
-
+import ./Catalog.btrc;
+import ./Shaders.btrc;
 
 class GpuWgslEmitter {
-	private GpuSemantics semantics;
-	private IRGpuKernel kernel;
+	private IRGpuModule module;
+	private IRGpuEntry entry;
+	private GpuCatalog catalog;
 	private Vector<string> lines;
-	private int indent;
-	private int nextLocal;
-	private int nextValue;
-	private Map<string, string> names;
-	private Map<string, Node> varTypes;
-	private Map<string, bool> uniforms;
-	private Map<string, bool> boolUniforms;
-	private Map<string, string> arrayLengths;
-	private Vector<GpuScopeBinding> bindings;
-	private Vector<int> scopeStarts;
-	private bool hasOutput;
+	private int depth;
+	/* Names WGSL resolves by scope where this emitter writes them: the
+	 * address spaces and access modes of `var<...>` and the texel formats. A
+	 * module-scope declaration of one would shadow it. */
+	private Map<string, bool> avoided;
+	/* Module scope: every name taken there, and the WGSL name of each struct,
+	 * helper, resource slot, sampler slot and workgroup array. */
+	private Map<string, bool> moduleTaken;
+	private Map<string, string> structNames;
+	private Map<int, string> functionNames;
+	private Map<int, string> resourceNames;
+	private Map<string, string> samplerNames;
+	private Vector<string> sharedNames;
+	private string stageIn;
+	private string stageOut;
+	/* Per function: the names taken in it, the text and the type of each
+	 * value and reference (a value that has no type yet holds `untyped`), and
+	 * the open regions, innermost last: "if", "loop", "switch" or "case". */
+	private IRGpuFunction body;
+	private bool isEntry;
+	private Map<string, bool> taken;
+	private Vector<string> params;
+	private Vector<string> locals;
+	private Map<string, string> inputs;
+	private string stageValue;
+	private Vector<string> names;
+	private Vector<IRGpuType> types;
+	private IRGpuType untyped;
+	private Vector<string> regions;
 
-	public GpuWgslEmitter(GpuSemantics semantics, IRGpuKernel kernel) {
-		self.semantics = semantics;
-		self.kernel = kernel;
+	public GpuWgslEmitter() {
+		self.untyped = IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE);
+		self.module = IRGpuModule();
+		self.entry = IRGpuEntry("", IRGPU_STAGE_COMPUTE);
+		self.catalog = GpuCatalog.shared();
 		self.lines = [];
-		self.indent = 1;
-		self.nextLocal = 0;
-		self.nextValue = 0;
-		self.names = {};
-		self.varTypes = {};
-		self.uniforms = {};
-		self.boolUniforms = {};
-		self.arrayLengths = {};
-		self.bindings = [];
-		self.scopeStarts = [];
-		self.hasOutput = kernel.outputBuffer != null;
+		self.depth = 0;
+		self.avoided = {};
+		self.moduleTaken = {};
+		self.structNames = {};
+		self.functionNames = {};
+		self.resourceNames = {};
+		self.samplerNames = {};
+		self.sharedNames = [];
+		self.stageIn = "";
+		self.stageOut = "";
+		self.body = IRGpuFunction("", self.untyped);
+		self.isEntry = false;
+		self.taken = {};
+		self.params = [];
+		self.locals = [];
+		self.inputs = {};
+		self.stageValue = "";
+		self.names = [];
+		self.types = [];
+		self.regions = [];
 	}
 
-	private void line(string value) {
-		string prefix = "";
-		int index = 0;
-		while (index < self.indent) {
-			prefix = prefix + "    ";
-			index = index + 1;
+	public string emit(IRGpuModule module, IRGpuEntry entry) {
+		self.module = module;
+		self.entry = entry;
+		self.lines = [];
+		self.depth = 0;
+		self.avoided = {};
+		Vector<string> predeclared = ["function", "private", "workgroup", "uniform", "storage", "read", "write", "read_write"];
+		for name in predeclared { self.avoided.put(name, true); }
+		for name in self.catalog.builtinTypeNames().keys() {
+			GeneratedGpuFormatRow? row = self.catalog.format(name);
+			if (row != null && !row.wgsl.isEmpty()) { self.avoided.put(row.wgsl, true); }
 		}
-		self.lines.push(prefix + value);
+		self.moduleTaken = {};
+		self.structNames = {};
+		self.functionNames = {};
+		self.resourceNames = {};
+		self.samplerNames = {};
+		self.sharedNames = [];
+		self.stageIn = "";
+		self.stageOut = "";
+		return self.emitEntry();
 	}
 
-	private string freshValue() {
-		string value = "btrc_e_" + Strings.fromInt(self.nextValue);
-		self.nextValue = self.nextValue + 1;
-		return value;
-	}
+	/* ---------------------------------------------------------------- */
+	/* Module                                                            */
+	/* ---------------------------------------------------------------- */
 
-	private string declareName(string source) {
-		GpuScopeBinding binding = GpuScopeBinding(source);
-		if (self.names.has(source)) {
-			binding.hadName = true;
-			binding.previousName = self.names.get(source);
+	private string emitEntry() {
+		self.moduleNames();
+		for index in self.entry.structs {
+			self.block();
+			self.structDeclaration(self.module.structs.get(index));
 		}
-		if (self.varTypes.has(source)) {
-			binding.hadType = true;
-			binding.previousType = self.varTypes.get(source);
+		self.stageStructs();
+		if (self.entry.resources.length > 0) {
+			self.block();
+			for resource in self.entry.resources { self.resourceDeclaration(resource); }
 		}
-		self.bindings.push(binding);
-		string value = "btrc_v_" + Strings.fromInt(self.nextLocal);
-		self.nextLocal = self.nextLocal + 1;
-		self.names.put(source, value);
-		return value;
-	}
-
-	private void pushScope() { self.scopeStarts.push(self.bindings.length); }
-
-	private void popScope() {
-		if (self.scopeStarts.length == 0) { return; }
-		int start = self.scopeStarts.pop();
-		while (self.bindings.length > start) {
-			GpuScopeBinding binding = self.bindings.pop();
-			if (binding.hadName) {
-				self.names.put(binding.source, binding.previousName);
-			} else {
-				self.names.remove(binding.source);
+		if (self.entry.shared.length > 0) {
+			self.block();
+			for number in range(self.entry.shared.length) {
+				IRGpuSharedMemory shared = self.entry.shared.get(number);
+				string declared = "array<" + self.typeName(shared.element) + ", " + f"{shared.length}" + ">";
+				self.line("var<workgroup> " + self.sharedNames.get(number) + ": " + declared + ";");
 			}
-			Node? previousType = binding.previousType;
-			if (binding.hadType && previousType != null) {
-				self.varTypes.put(binding.source, previousType);
-			} else {
-				self.varTypes.remove(binding.source);
+		}
+		for index in self.entry.functions {
+			if (index != self.entry.functionIndex) {
+				self.block();
+				self.functionDefinition(index, false);
+			}
+		}
+		self.block();
+		self.functionDefinition(self.entry.functionIndex, true);
+		return Strings.join(self.lines, "\n") + "\n";
+	}
+
+	private void line(string text) { self.lines.push(Strings.repeat("    ", self.depth) + text); }
+
+	/* Separates one module-scope declaration from the one before. */
+	private void block() {
+		if (self.lines.length > 0) { self.lines.push(""); }
+	}
+
+	private void fail(string message) { GpuShaderEmitters.internalError("WGSL emitter: " + self.entry.name + ": " + message); }
+
+	/* `name`, or the first of `name_`, `name__`, ... that is free in `taken`. */
+	private string claim(Map<string, bool> taken, string name) {
+		string candidate = name;
+		while (taken.has(candidate) || self.avoided.has(candidate) || self.catalog.isReserved(candidate)) { candidate = candidate + "_"; }
+		taken.put(candidate, true);
+		return candidate;
+	}
+
+	private void moduleNames() {
+		IRGpuEntry entry = self.entry;
+		if (self.claim(self.moduleTaken, entry.symbol) != entry.symbol) { self.fail("the entry symbol '" + entry.symbol + "' is not a free WGSL name"); }
+		for index in entry.structs {
+			IRGpuStruct record = self.module.structs.get(index);
+			self.structNames.put(record.name, self.claim(self.moduleTaken, record.name));
+		}
+		for index in entry.functions {
+			if (index != entry.functionIndex) { self.functionNames.put(index, self.claim(self.moduleTaken, self.module.functions.get(index).name)); }
+		}
+		for resource in entry.resources {
+			string name = self.claim(self.moduleTaken, resource.name);
+			self.resourceNames.put(resource.slot, name);
+			if (resource.kind == IRGPU_RESOURCE_SAMPLER) {
+				self.samplerNames.put(f"{resource.slot}", name);
+			} else if (resource.kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) {
+				self.samplerNames.put(f"{resource.slot + 1}", self.claim(self.moduleTaken, resource.name + "_sampler"));
+			}
+		}
+		for shared in entry.shared { self.sharedNames.push(self.claim(self.moduleTaken, shared.name)); }
+		if (entry.stage != IRGPU_STAGE_COMPUTE) {
+			if (entry.inputs.length > 0) { self.stageIn = self.claim(self.moduleTaken, "StageIn"); }
+			self.stageOut = self.claim(self.moduleTaken, "StageOut");
+		}
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Types and layout                                                  */
+	/* ---------------------------------------------------------------- */
+
+	private string scalarName(int scalar) {
+		if (scalar == IRGPU_SCALAR_NONE) {
+			self.fail("a type has no scalar");
+			return "";
+		}
+		string spelling = self.catalog.scalarRow(IRGpuModuleRenderer.scalarText(scalar)).wgsl;
+		if (spelling.isEmpty()) { self.fail("WGSL has no type for '" + IRGpuModuleRenderer.scalarText(scalar) + "'"); }
+		return spelling;
+	}
+
+	private IRGpuType orUntyped(IRGpuType? type) {
+		if (type == null) { return self.untyped; }
+		return type;
+	}
+
+	private string typeName(IRGpuType type) {
+		if (type.kind == IRGPU_TYPE_VOID) {
+			self.fail("a value has no type");
+			return "";
+		}
+		if (type.kind == IRGPU_TYPE_SCALAR) { return self.scalarName(type.scalar); }
+		if (type.kind == IRGPU_TYPE_VECTOR) { return f"vec{type.rows}<" + self.scalarName(type.scalar) + ">"; }
+		if (type.kind == IRGPU_TYPE_MATRIX) { return f"mat{type.columns}x{type.rows}<" + self.scalarName(type.scalar) + ">"; }
+		if (type.kind == IRGPU_TYPE_ARRAY) { return "array<" + self.typeName(self.orUntyped(type.element)) + ", " + f"{type.length}" + ">"; }
+		if (type.kind == IRGPU_TYPE_STRUCT) {
+			if (!self.structNames.has(type.structName)) {
+				self.fail("struct '" + type.structName + "' is not among the entry's structs");
+				return "";
+			}
+			return self.structNames.get(type.structName);
+		}
+		return "atomic<" + self.scalarName(type.scalar) + ">";
+	}
+
+	private IRGpuStruct structNamed(string name) {
+		for record in self.module.structs {
+			if (record.name == name) { return record; }
+		}
+		self.fail("no struct named '" + name + "'");
+		return self.module.structs.get(0);
+	}
+
+	private bool isThreeVector(IRGpuType type) { return type.kind == IRGPU_TYPE_VECTOR && type.rows == 3; }
+
+	private int roundUp(int value, int align) { return (value + align - 1) / align * align; }
+
+	/* The size of a host-shareable type in WGSL's own layout rules. */
+	private int layoutSize(IRGpuType type) {
+		if (type.kind == IRGPU_TYPE_SCALAR || type.kind == IRGPU_TYPE_ATOMIC) {
+			self.checkStorable(type);
+			return 4;
+		}
+		if (type.kind == IRGPU_TYPE_VECTOR) {
+			if (type.rows == 2) { return 8; }
+			return type.rows == 3 ? 12 : 16;
+		}
+		if (type.kind == IRGPU_TYPE_MATRIX) { return 16 * type.columns; }
+		if (type.kind == IRGPU_TYPE_ARRAY) {
+			IRGpuType element = self.orUntyped(type.element);
+			return self.roundUp(self.layoutSize(element), self.layoutAlign(element)) * type.length;
+		}
+		if (type.kind == IRGPU_TYPE_STRUCT) { return self.structSize(self.structNamed(type.structName)); }
+		self.fail("WGSL cannot store a value of no type");
+		return 0;
+	}
+
+	/* The alignment of a host-shareable type in WGSL's own layout rules. */
+	private int layoutAlign(IRGpuType type) {
+		if (type.kind == IRGPU_TYPE_SCALAR || type.kind == IRGPU_TYPE_ATOMIC) {
+			self.checkStorable(type);
+			return 4;
+		}
+		if (type.kind == IRGPU_TYPE_VECTOR) { return type.rows == 2 ? 8 : 16; }
+		if (type.kind == IRGPU_TYPE_MATRIX) { return 16; }
+		if (type.kind == IRGPU_TYPE_ARRAY) { return self.layoutAlign(self.orUntyped(type.element)); }
+		if (type.kind == IRGPU_TYPE_STRUCT) { return self.structAlign(self.structNamed(type.structName)); }
+		self.fail("WGSL cannot store a value of no type");
+		return 1;
+	}
+
+	private void checkStorable(IRGpuType type) {
+		if (type.scalar != IRGPU_SCALAR_INT && type.scalar != IRGPU_SCALAR_UINT && type.scalar != IRGPU_SCALAR_FLOAT) {
+			self.fail("WGSL cannot store '" + IRGpuModuleRenderer.scalarText(type.scalar) + "'");
+		}
+	}
+
+	/* The WGSL size of a struct as declared, checking each member's offset. */
+	private int structSize(IRGpuStruct record) {
+		int offset = 0;
+		int align = 1;
+		for field in record.fields {
+			int size = self.layoutSize(field.type);
+			int fieldAlign = self.layoutAlign(field.type);
+			if (self.isThreeVector(field.type)) { size = 16; }
+			offset = self.roundUp(offset, fieldAlign);
+			if (offset != field.offset) {
+				self.fail("member '" + record.name + "." + field.name + "' lies at offset " + f"{offset}" + " in WGSL but at " + f"{field.offset}" + " in the IR");
+			}
+			offset = offset + size;
+			if (fieldAlign > align) { align = fieldAlign; }
+		}
+		return self.roundUp(offset, align);
+	}
+
+	private int structAlign(IRGpuStruct record) {
+		int align = 1;
+		for field in record.fields {
+			int fieldAlign = self.layoutAlign(field.type);
+			if (fieldAlign > align) { align = fieldAlign; }
+		}
+		return align;
+	}
+
+	private void structDeclaration(IRGpuStruct record) {
+		if (record.fields.length == 0) { self.fail("struct '" + record.name + "' has no members, which WGSL cannot declare"); }
+		int size = self.structSize(record);
+		/* A uniform block's size is its layout rounded up to 16 (section 2.8). */
+		if (record.name == self.entry.uniformStruct) { size = self.roundUp(size, 16); }
+		if (size != record.size) { self.fail("struct '" + record.name + "' has size " + f"{size}" + " in WGSL but " + f"{record.size}" + " in the IR"); }
+		self.line("struct " + self.structNames.get(record.name) + " {");
+		self.depth += 1;
+		for field in record.fields {
+			string prefix = self.isThreeVector(field.type) ? "@size(16) " : "";
+			self.line(prefix + field.name + ": " + self.typeName(field.type) + ",");
+		}
+		self.depth -= 1;
+		self.line("}");
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Stage interface and resources                                     */
+	/* ---------------------------------------------------------------- */
+
+	private string interfaceName(IRGpuInterfaceField field) {
+		if (field.role == IRGPU_ROLE_POSITION) { return "position"; }
+		if (field.role == IRGPU_ROLE_ATTRIBUTE) { return f"a{field.location}"; }
+		if (field.role == IRGPU_ROLE_COLOR) { return f"c{field.location}"; }
+		return f"v{field.location}";
+	}
+
+	private string interfaceMember(IRGpuInterfaceField field) {
+		string name = self.interfaceName(field) + ": " + self.typeName(field.type) + ",";
+		if (field.role == IRGPU_ROLE_POSITION) { return "@builtin(position) " + name; }
+		string location = f"@location({field.location}) ";
+		if (field.role == IRGPU_ROLE_FLAT) { return location + "@interpolate(flat) " + name; }
+		return location + name;
+	}
+
+	/* The structs a vertex or pixel entry receives and returns, with their IO attributes. */
+	private void stageStructs() {
+		if (self.entry.stage == IRGPU_STAGE_COMPUTE) { return; }
+		if (self.entry.inputs.length > 0) {
+			self.block();
+			self.line("struct " + self.stageIn + " {");
+			self.depth += 1;
+			for field in self.entry.inputs { self.line(self.interfaceMember(field)); }
+			self.depth -= 1;
+			self.line("}");
+		}
+		if (self.entry.outputs.length == 0) { self.fail("a " + IRGpuModuleRenderer.stageText(self.entry.stage) + " entry has no outputs"); }
+		self.block();
+		self.line("struct " + self.stageOut + " {");
+		self.depth += 1;
+		for field in self.entry.outputs { self.line(self.interfaceMember(field)); }
+		self.depth -= 1;
+		self.line("}");
+	}
+
+	private string binding(int slot) {
+		string group = self.entry.stage == IRGPU_STAGE_PIXEL ? "1" : "0";
+		return "@group(" + group + ") @binding(" + f"{slot}" + ") ";
+	}
+
+	private void resourceDeclaration(IRGpuResource resource) {
+		string name = self.resourceNames.get(resource.slot);
+		int kind = resource.kind;
+		if (kind == IRGPU_RESOURCE_UNIFORM_BLOCK) {
+			IRGpuType element = self.orUntyped(resource.element);
+			if (element.kind != IRGPU_TYPE_STRUCT) { self.fail("the uniform block '" + resource.name + "' is not a struct"); }
+			self.line(self.binding(resource.slot) + "var<storage, read> " + name + ": " + self.typeName(element) + ";");
+		} else if (kind == IRGPU_RESOURCE_BUFFER) {
+			if (resource.element == null) { self.fail("buffer '" + resource.name + "' has no element type"); }
+			string access = resource.access == IRGPU_ACCESS_READ ? "read" : "read_write";
+			string element = "array<" + self.typeName(self.orUntyped(resource.element)) + ">";
+			self.line(self.binding(resource.slot) + "var<storage, " + access + "> " + name + ": " + element + ";");
+		} else if (kind == IRGPU_RESOURCE_SAMPLER) {
+			self.line(self.binding(resource.slot) + "var " + name + ": sampler;");
+		} else {
+			self.line(self.binding(resource.slot) + "var " + name + ": " + self.textureType(resource) + ";");
+			if (kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) {
+				string sampler = self.samplerNames.get(f"{resource.slot + 1}");
+				self.line(self.binding(resource.slot + 1) + "var " + sampler + ": sampler;");
 			}
 		}
 	}
 
-	private string lookupName(Node at, string source) {
-		if (!self.names.has(source)) {
-			self.gpuLoweringFail(at, "identifier '" + source + "' is not available in WGSL scope");
+	private int texelScalar(IRGpuResource resource) { return resource.sampleType == IRGPU_SCALAR_NONE ? IRGPU_SCALAR_FLOAT : resource.sampleType; }
+
+	private string textureType(IRGpuResource resource) {
+		string shape = "";
+		if (resource.dimension == 1) {
+			shape = "2d";
+		} else if (resource.dimension == 2) {
+			shape = "2d_array";
+		} else if (resource.dimension == 3) {
+			shape = "3d";
+		} else {
+			self.fail("texture '" + resource.name + "' has dimension " + f"{resource.dimension}");
 		}
-		return self.names.get(source);
-	}
-
-	private Node? typeOf(Node expression) { return self.semantics.contextualExprType(expression, self.varTypes); }
-
-	private string expr(Node expression) { return self.gpuWgslExpr(expression); }
-
-	private void stmt(Node statement) { self.gpuWgslStmt(statement); }
-
-	private string finish() {
-		string result = "";
-		int index = 0;
-		while (index < self.lines.length) {
-			if (index > 0) { result = result + "\n"; }
-			result = result + self.lines.get(index);
-			index = index + 1;
+		if (resource.kind != IRGPU_RESOURCE_STORAGE_TEXTURE) { return "texture_" + shape + "<" + self.scalarName(self.texelScalar(resource)) + ">"; }
+		string access = "read";
+		if (resource.access == IRGPU_ACCESS_WRITE) {
+			access = "write";
+		} else if (resource.access == IRGPU_ACCESS_READ_WRITE) {
+			access = "read_write";
 		}
-		return result;
+		return "texture_storage_" + shape + "<" + self.formatName(resource) + ", " + access + ">";
 	}
 
-	/* The analyzer's GpuKernelValidator has already proven the kernel; a
-	 * failure here is a compiler invariant, never a user diagnostic. */
-	private void gpuLoweringFail(Node? at, string message) {
-		int line = 0;
-		int col = 0;
-		if (at != null) { line = at.line; col = at.col; }
-		fprintf(stderr, "error: @gpu lowering at %d:%d: %s\n", line, col, message);
-		exit(1);
-	}
-
-	private string gpuWgslScalarType(Node? type) {
-		if (type != null && type.base == "int") { return "i32"; }
-		if (type != null && type.base == "float") { return "f32"; }
-		if (type != null && type.base == "bool") { return "bool"; }
-		string name = type == null ? "void" : type.base;
-		self.gpuLoweringFail(type, "type '" + name + "' has no WGSL scalar representation");
-		return "i32";
-	}
-
-	private string gpuWgslElementType(Node? type) { return self.gpuWgslScalarType(type); }
-
-	private string gpuWgslFloatLiteral(Node expression) {
-		string raw = expression.raw;
-		if (raw == "") { raw = Strings.fromFloat((float)expression.valueDouble); }
-		if (raw.endsWith("f") || raw.endsWith("F")) {
-			raw = raw.substring(0, raw.length - 1);
+	/* The WGSL texel format of a storage texture, from the catalog's format rows. */
+	private string formatName(IRGpuResource resource) {
+		for name in self.catalog.builtinTypeNames().keys() {
+			GeneratedGpuFormatRow? row = self.catalog.format(name);
+			if (row != null && row.value == resource.format) {
+				if (row.wgsl.isEmpty()) { self.fail("WGSL has no texel format '" + row.name + "'"); }
+				return row.wgsl;
+			}
 		}
-		if (raw.indexOf(".") < 0 && raw.indexOf("e") < 0 && raw.indexOf("E") < 0) {
-			raw = raw + ".0";
-		}
-		return raw;
-	}
-
-	private string gpuExprBase(Node? expression) {
-		if (expression == null) { return ""; }
-		Node? type = self.typeOf(expression);
-		if (type != null) { return type.base; }
+		self.fail("storage texture '" + resource.name + "' has no format WGSL can name");
 		return "";
 	}
 
-	private string gpuCoerceText(string value, string source, string target) {
-		if (source == "" || target == "" || source == target) { return value; }
-		if (source == "bool" && target == "int") {
-			return "select(0, 1, " + value + ")";
+	private IRGpuResource resourceAt(int slot) {
+		for resource in self.entry.resources {
+			if (resource.slot == slot) { return resource; }
 		}
-		if (source == "bool" && target == "float") {
-			return "select(0.0, 1.0, " + value + ")";
-		}
-		if (target == "bool" && source == "int") {
-			return "(" + value + " != 0)";
-		}
-		if (target == "bool" && source == "float") {
-			return "(" + value + " != 0.0)";
-		}
-		if (source == "int" && target == "float") { return "f32(" + value + ")"; }
-		if (source == "float" && target == "int") { return "i32(" + value + ")"; }
-		return value;
+		self.fail("no resource at slot " + f"{slot}");
+		return self.entry.resources.get(0);
 	}
 
-	private string gpuCoercedExpr(Node expression, string target) { return self.gpuCoerceText(self.expr(expression), self.gpuExprBase(expression), target); }
-
-	private void gpuSignalStatus(int code) { self.line("_ = atomicMax(&btrc_status.code, " + Strings.fromInt(code) + "u);"); }
-
-	private string gpuCheckedDivmod(string op, string left, string right, string resultBase) {
-		string wgslType = resultBase == "float" ? "f32" : "i32";
-		string zero = resultBase == "float" ? "0.0" : "0";
-		string leftName = self.freshValue();
-		string rightName = self.freshValue();
-		string result = self.freshValue();
-		self.line("let " + leftName + ": " + wgslType + " = " + left + ";");
-		self.line("let " + rightName + ": " + wgslType + " = " + right + ";");
-		self.line("var " + result + ": " + wgslType + " = " + zero + ";");
-		self.line("if (" + rightName + " == " + zero + ") {");
-		self.indent = self.indent + 1;
-		self.gpuSignalStatus(op == "/" ? 2 : 3);
-		self.indent = self.indent - 1;
-		if (resultBase == "int") {
-			self.line("} else if (" + leftName + " == -2147483648 && " + rightName + " == -1) {");
-			self.indent = self.indent + 1;
-			if (op == "/") {
-				self.gpuSignalStatus(4);
-			} else {
-				self.line(result + " = 0;");
-			}
-			self.indent = self.indent - 1;
+	private string uniformName() {
+		for resource in self.entry.resources {
+			if (resource.kind == IRGPU_RESOURCE_UNIFORM_BLOCK) { return self.resourceNames.get(resource.slot); }
 		}
-		self.line("} else {");
-		self.indent = self.indent + 1;
-		self.line(result + " = " + leftName + " " + op + " " + rightName + ";");
-		self.indent = self.indent - 1;
+		self.fail("a uniform is read but the entry has no uniform block");
+		return "";
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Functions                                                         */
+	/* ---------------------------------------------------------------- */
+
+	private void functionDefinition(int index, bool isEntry) {
+		IRGpuFunction body = self.module.functions.get(index);
+		self.body = body;
+		self.isEntry = isEntry;
+		self.taken = {};
+		for name in self.moduleTaken.keys() { self.taken.put(name, true); }
+		self.names = [];
+		self.types = [];
+		for number in range(body.valueCount + 1) {
+			self.names.push("");
+			self.types.push(self.untyped);
+		}
+		self.regions = [];
+		self.params = [];
+		self.inputs = {};
+		self.stageValue = "";
+		if (!isEntry) {
+			for slot in body.params { self.params.push(self.claim(self.taken, slot.name)); }
+		}
+		self.locals = [];
+		for slot in body.locals { self.locals.push(self.claim(self.taken, slot.name)); }
+		if (isEntry) {
+			self.entrySignature();
+		} else {
+			Vector<string> parameters = [];
+			for number in range(body.params.length) { parameters.push(self.params.get(number) + ": " + self.typeName(body.params.get(number).type)); }
+			string head = "fn " + self.functionNames.get(index) + "(" + Strings.join(parameters, ", ") + ")";
+			if (body.returnType.kind != IRGPU_TYPE_VOID) { head = head + " -> " + self.typeName(body.returnType); }
+			self.line(head + " {");
+		}
+		self.depth += 1;
+		for number in range(body.locals.length) { self.line("var " + self.locals.get(number) + ": " + self.typeName(body.locals.get(number).type) + ";"); }
+		for instruction in body.instructions { self.instruction(instruction); }
+		if (self.regions.length > 0) { self.fail("a region is still open at the end of '" + body.name + "'"); }
+		self.depth -= 1;
 		self.line("}");
-		return result;
 	}
 
-	private string gpuCheckedArrayAccess(Node at, string source, string index) {
-		if (!self.arrayLengths.has(source)) {
-			self.gpuLoweringFail(at, "WGSL array '" + source + "' has no length metadata");
+	private void entrySignature() {
+		IRGpuEntry entry = self.entry;
+		if (entry.stage == IRGPU_STAGE_COMPUTE) {
+			self.line(f"@compute @workgroup_size({entry.workgroupX}, {entry.workgroupY}, {entry.workgroupZ})");
+		} else if (entry.stage == IRGPU_STAGE_VERTEX) {
+			self.line("@vertex");
+		} else {
+			self.line("@fragment");
 		}
-		string array = self.gpuIdentifier(at, source);
-		string indexName = self.freshValue();
-		string validName = self.freshValue();
-		string safeName = self.freshValue();
-		string length = "uniforms." + self.arrayLengths.get(source);
-		self.line("let " + indexName + ": i32 = " + index + ";");
-		self.line("let " + validName + ": bool = (" + indexName + " >= 0 && " + indexName + " < " + length + ");");
-		self.line("if (!" + validName + ") {");
-		self.indent = self.indent + 1;
-		self.gpuSignalStatus(1);
-		self.indent = self.indent - 1;
-		self.line("}");
-		self.line("let " + safeName + ": i32 = select(0, " + indexName + ", " + validName + ");");
-		return array + "[" + safeName + "]";
-	}
-
-	private string gpuCheckedIndex(Node expression) {
-		if (expression.obj == null || expression.obj.kind != NK_IDENTIFIER) {
-			self.gpuLoweringFail(expression, "WGSL checked indexing requires an array parameter");
+		Vector<string> parameters = [];
+		if (!self.stageIn.isEmpty()) {
+			self.stageValue = self.claim(self.taken, "stage_in");
+			parameters.push(self.stageValue + ": " + self.stageIn);
 		}
-		return self.gpuCheckedArrayAccess(expression, expression.obj.name, self.expr(expression.index));
+		/* The stage inputs an `input` instruction names, in the order the
+		 * entry function declares them: the WGSL built-in value and the stage
+		 * that has it. */
+		self.inputParameter(parameters, "global_id", "global_invocation_id", IRGPU_STAGE_COMPUTE);
+		self.inputParameter(parameters, "local_id", "local_invocation_id", IRGPU_STAGE_COMPUTE);
+		self.inputParameter(parameters, "group_id", "workgroup_id", IRGPU_STAGE_COMPUTE);
+		self.inputParameter(parameters, "vertex_index", "vertex_index", IRGPU_STAGE_VERTEX);
+		self.inputParameter(parameters, "instance_index", "instance_index", IRGPU_STAGE_VERTEX);
+		string head = "fn " + entry.symbol + "(" + Strings.join(parameters, ", ") + ")";
+		if (!self.stageOut.isEmpty()) { head = head + " -> " + self.stageOut; }
+		self.line(head + " {");
 	}
 
-	private string gpuIdentifier(Node at, string source) {
-		string mapped = self.lookupName(at, source);
-		if (self.uniforms.has(source)) {
-			if (self.boolUniforms.has(source)) {
-				return "(uniforms." + mapped + " != 0u)";
+	private void inputParameter(Vector<string> parameters, string name, string builtin, int stage) {
+		for instruction in self.body.instructions {
+			if (instruction.op == IRGPU_OP_INPUT && instruction.text == name) {
+				if (stage != self.entry.stage) { self.fail("input '" + name + "' is not available in a " + IRGpuModuleRenderer.stageText(self.entry.stage) + " entry"); }
+				string parameter = self.claim(self.taken, name);
+				self.inputs.put(name, parameter);
+				parameters.push("@builtin(" + builtin + ") " + parameter + ": " + self.typeName(self.orUntyped(instruction.type)));
+				return;
 			}
-			return "uniforms." + mapped;
 		}
-		return mapped;
 	}
 
-	private string gpuWgslBinary(Node expression) {
-		string op = expression.op;
-		if (op == "&&" || op == "||") {
-			string left = self.expr(expression.left);
-			string result = self.freshValue();
-			self.line("var " + result + ": bool = " + left + ";");
-			string condition = op == "&&" ? result : "!" + result;
-			self.line("if (" + condition + ") {");
-			self.indent = self.indent + 1;
-			string right = self.expr(expression.right);
-			self.line(result + " = " + right + ";");
-			self.indent = self.indent - 1;
-			self.line("}");
-			return result;
-		}
-		bool direct = op == "+" || op == "-" || op == "*" || op == "/" || op == "%" || op == "==" || op == "!=" || op == "<" || op == ">" || op == "<=" || op == ">=" || op == "&" || op == "|" || op == "^" || op == "<<" || op == ">>";
-		if (!direct) { self.gpuLoweringFail(expression, "unsupported WGSL binary expression"); }
-		string leftType = self.gpuExprBase(expression.left);
-		string rightType = self.gpuExprBase(expression.right);
-		string left = self.expr(expression.left);
-		string right = self.expr(expression.right);
-		if (op == "^" && leftType == "bool") {
-			return "(" + left + " != " + right + ")";
-		}
-		if ((leftType == "int" && rightType == "float") || (leftType == "float" && rightType == "int")) {
-			left = self.gpuCoerceText(left, leftType, "float");
-			right = self.gpuCoerceText(right, rightType, "float");
-		}
-		if (op == "/" || op == "%") {
-			string resultBase = leftType == "float" || rightType == "float" ? "float" : "int";
-			return self.gpuCheckedDivmod(op, left, right, resultBase);
-		}
-		if (op == "<<" || op == ">>") {
-			right = "u32(" + right + ")";
-		}
-		return "(" + left + " " + op + " " + right + ")";
-	}
+	/* ---------------------------------------------------------------- */
+	/* Values and references                                             */
+	/* ---------------------------------------------------------------- */
 
-	private string gpuWgslCall(Node expression) {
-		if (expression.callee == null || expression.callee.kind != NK_IDENTIFIER) {
-			self.gpuLoweringFail(expression, "unsupported WGSL call expression");
-		}
-		string name = expression.callee.name;
-		if (name == "gpu_id") { return "btrc_gid"; }
-		if (!self.semantics.builtin(name)) {
-			self.gpuLoweringFail(expression, "unsupported WGSL call expression");
-		}
-		if (name == "round") {
-			string value = self.expr(expression.args().get(0));
-			string temporary = self.freshValue();
-			self.line("let " + temporary + ": f32 = " + value + ";");
-			string away = "select(ceil(" + temporary + " - 0.5), floor(" + temporary + " + 0.5), " + temporary + " >= 0.0)";
-			return "select(" + away + ", " + temporary + ", " + temporary + " == 0.0)";
-		}
-		string arguments = "";
-		int index = 0;
-		while (index < expression.args().length) {
-			if (index > 0) { arguments = arguments + ", "; }
-			arguments = arguments + self.expr(expression.args().get(index));
-			index = index + 1;
-		}
-		return name + "(" + arguments + ")";
-	}
-
-	private string gpuWgslAssignment(Node assignment) {
-		string target = self.expr(assignment.target);
-		string targetBase = self.gpuExprBase(assignment.target);
-		string value = self.gpuCoercedExpr(assignment.valueNode, targetBase);
-		string op = assignment.op;
-		if (op == "/=" || op == "%=") {
-			string checked = self.gpuCheckedDivmod(op.substring(0, 1), target, value, targetBase == "" ? "int" : targetBase);
-			return target + " = " + checked;
-		}
-		if (op == "^=" && targetBase == "bool") {
-			return target + " = (" + target + " != " + value + ")";
-		}
-		if (op == "<<=" || op == ">>=") {
-			return target + " " + op + " u32(" + value + ")";
-		}
-		return target + " " + op + " " + value;
-	}
-
-	private string gpuWgslTernary(Node expression) {
-		string target = self.gpuExprBase(expression);
-		string temporary = self.freshValue();
-		string condition = self.expr(expression.condition);
-		self.line("var " + temporary + ": " + self.gpuWgslScalarType(self.typeOf(expression)) + ";");
-		self.line("if (" + condition + ") {");
-		self.indent = self.indent + 1;
-		string yes = self.gpuCoercedExpr(expression.trueExpr, target);
-		self.line(temporary + " = " + yes + ";");
-		self.indent = self.indent - 1;
-		self.line("} else {");
-		self.indent = self.indent + 1;
-		string no = self.gpuCoercedExpr(expression.falseExpr, target);
-		self.line(temporary + " = " + no + ";");
-		self.indent = self.indent - 1;
-		self.line("}");
-		return temporary;
-	}
-
-	private string gpuWgslExpr(Node expression) {
-		if (expression == null) { self.gpuLoweringFail(expression, "missing WGSL expression"); }
-		if (expression.kind == NK_INT_LITERAL) {
-			/* Only `-2147483648` reaches WGSL with a literal outside int. */
-			if (IntegerLiteral(expression.raw).details().magnitude == 2147483648ULL) { return "2147483648"; }
-			return Strings.fromInt(expression.valueInt);
-		}
-		if (expression.kind == NK_FLOAT_LITERAL) { return self.gpuWgslFloatLiteral(expression); }
-		if (expression.kind == NK_BOOL_LITERAL) { return expression.valueBool ? "true" : "false"; }
-		if (expression.kind == NK_IDENTIFIER) { return self.gpuIdentifier(expression, expression.name); }
-		if (expression.kind == NK_BINARY_EXPR) { return self.gpuWgslBinary(expression); }
-		if (expression.kind == NK_UNARY_EXPR) {
-			string operand = self.expr(expression.operand);
-			if (expression.op == "++" || expression.op == "--") {
-				if (self.gpuExprBase(expression.operand) == "float") {
-					return operand + (expression.op == "++" ? " += 1.0" : " -= 1.0");
-				}
-				return operand + expression.op;
-			}
-			if (expression.op == "+") { return operand; }
-			if (expression.op == "!" || expression.op == "~" || expression.op == "-") {
-				return "(" + expression.op + operand + ")";
-			}
-			self.gpuLoweringFail(expression, "unsupported WGSL unary expression");
-		}
-		if (expression.kind == NK_CALL_EXPR) { return self.gpuWgslCall(expression); }
-		if (expression.kind == NK_INDEX_EXPR) { return self.gpuCheckedIndex(expression); }
-		if (expression.kind == NK_ASSIGN_EXPR) { return self.gpuWgslAssignment(expression); }
-		if (expression.kind == NK_TERNARY_EXPR) { return self.gpuWgslTernary(expression); }
-		if (expression.kind == NK_CAST_EXPR) {
-			string inner = self.expr(expression.expr);
-			return self.gpuCoerceText(inner, self.gpuExprBase(expression.expr), expression.targetType.base);
-		}
-		self.gpuLoweringFail(expression, "unsupported WGSL expression");
-		return "0";
-	}
-
-	private void gpuEmitScoped(Node? block) {
-		if (block == null) { return; }
-		self.pushScope();
-		for statement in block.statements() {
-			self.stmt(statement);
-		}
-		self.popScope();
-	}
-
-	private void gpuEmitExpressionStatement(Node expression) {
-		if (expression.kind == NK_COMMA_EXPR) {
-			/* WGSL has no comma operator: a for-header comma list becomes one
-			 * statement per operand, in order. */
-			for element in expression.elements() { self.gpuEmitExpressionStatement(element); }
+	private void bind(int result, string text, IRGpuType type) {
+		if (result <= 0 || result >= self.names.length) {
+			self.fail("value %" + f"{result}" + " is outside the function's value count");
 			return;
 		}
-		bool update = expression.kind == NK_ASSIGN_EXPR || (expression.kind == NK_UNARY_EXPR && (expression.op == "++" || expression.op == "--"));
-		if (!update && expression.kind != NK_CALL_EXPR) {
-			self.gpuLoweringFail(expression, "unsupported WGSL expression statement");
+		if (self.names.get(result) != "") { self.fail("value %" + f"{result}" + " is defined twice"); }
+		self.names.set(result, text);
+		self.types.set(result, type);
+	}
+
+	private string value(int number) {
+		if (number <= 0 || number >= self.names.length || self.names.get(number) == "") {
+			self.fail("value %" + f"{number}" + " is used before it is defined");
+			return "";
 		}
-		string rendered = self.expr(expression);
-		if (expression.kind == NK_CALL_EXPR) {
-			self.line("_ = " + rendered + ";");
+		return self.names.get(number);
+	}
+
+	private IRGpuType typeOf(int number) {
+		if (self.value(number) == "") { return self.untyped; }
+		return self.types.get(number);
+	}
+
+	private string operand(IRGpuInstruction instruction, int position) {
+		if (position >= instruction.operands.length) {
+			self.fail(IRGpuModuleRenderer.opText(instruction.op) + " has no operand " + f"{position}");
+			return "";
+		}
+		return self.value(instruction.operands.get(position));
+	}
+
+	private IRGpuType operandType(IRGpuInstruction instruction, int position) {
+		if (self.operand(instruction, position) == "") { return self.untyped; }
+		return self.types.get(instruction.operands.get(position));
+	}
+
+	private Vector<string> arguments(IRGpuInstruction instruction) {
+		Vector<string> values = [];
+		for operand in instruction.operands { values.push(self.value(operand)); }
+		return values;
+	}
+
+	private void define(IRGpuInstruction instruction, string expression) {
+		string name = self.claim(self.taken, f"v{instruction.result}");
+		IRGpuType type = self.orUntyped(instruction.type);
+		self.line("let " + name + ": " + self.typeName(type) + " = " + expression + ";");
+		self.bind(instruction.result, name, type);
+	}
+
+	private void defineOrRun(IRGpuInstruction instruction, string expression) {
+		if (instruction.result == 0) {
+			self.line(expression + ";");
 		} else {
-			self.line(rendered + ";");
+			self.define(instruction, expression);
 		}
 	}
 
-	private void gpuEmitVarDecl(Node statement) {
-		Node? type = statement.type;
-		if (type == null && statement.initializer != null) {
-			type = self.typeOf(statement.initializer);
+	private string literal(IRGpuInstruction instruction) {
+		IRGpuType type = self.orUntyped(instruction.type);
+		if (type.kind != IRGPU_TYPE_SCALAR) {
+			self.fail("a constant is not a scalar");
+			return "";
 		}
-		string targetBase = type == null ? "" : type.base;
-		string initial = "";
-		if (statement.initializer != null) {
-			initial = " = " + self.gpuCoercedExpr(statement.initializer, targetBase);
+		string text = instruction.text;
+		if (type.scalar == IRGPU_SCALAR_FLOAT) {
+			/* The bit patterns of the floats WGSL has no literal for. */
+			if (text == "inf") { return "bitcast<f32>(0x7f800000u)"; }
+			if (text == "-inf") { return "bitcast<f32>(0xff800000u)"; }
+			if (text == "nan") { return "bitcast<f32>(0x7fc00000u)"; }
+			return text + "f";
 		}
-		string name = self.declareName(statement.name);
-		if (type != null) { self.varTypes.put(statement.name, type); }
-		self.line("var " + name + ": " + self.gpuWgslScalarType(type) + initial + ";");
+		if (type.scalar == IRGPU_SCALAR_BOOL || type.scalar == IRGPU_SCALAR_INT || type.scalar == IRGPU_SCALAR_UINT) { return text; }
+		self.fail("WGSL has no literal of type '" + self.scalarName(type.scalar) + "'");
+		return "";
 	}
 
-	private void gpuEmitReturn(Node statement) {
-		if (statement.valueNode != null && self.hasOutput) {
-			Node value = statement.valueNode;
-			Node? valueType = self.typeOf(value);
-			string valueBase = valueType == null ? "" : valueType.base;
-			string rendered = "";
-			if (valueType != null && valueType.isArray) {
-				if (value.kind != NK_IDENTIFIER) {
-					self.gpuLoweringFail(value, "unsupported WGSL array return");
-				}
-				rendered = self.gpuCheckedArrayAccess(value, value.name, "btrc_gid");
-			} else {
-				rendered = self.expr(value);
+	private void param(IRGpuInstruction instruction) {
+		if (instruction.index < 0 || instruction.index >= self.body.params.length) {
+			self.fail("param #" + f"{instruction.index}" + " is not a parameter");
+			return;
+		}
+		IRGpuSlot slot = self.body.params.get(instruction.index);
+		if (!self.isEntry) {
+			self.bind(instruction.result, self.params.get(instruction.index), slot.type);
+			return;
+		}
+		/* A stage input struct, rebuilt from the attributed members of the stage input. */
+		if (slot.type.kind != IRGPU_TYPE_STRUCT || self.stageValue.isEmpty()) {
+			self.fail("stage input " + f"{instruction.index}" + " is not an interface struct");
+			return;
+		}
+		IRGpuStruct record = self.structNamed(slot.type.structName);
+		Vector<string> members = [];
+		for index in range(record.fields.length) { members.push(self.stageValue + "." + self.interfaceName(self.stageInput(instruction.index, index))); }
+		self.define(instruction, self.typeName(slot.type) + "(" + Strings.join(members, ", ") + ")");
+	}
+
+	private IRGpuInterfaceField stageInput(int parameter, int fieldIndex) {
+		for field in self.entry.inputs {
+			if (field.fieldIndex != fieldIndex) { continue; }
+			if (field.role != IRGPU_ROLE_ATTRIBUTE || field.buffer == parameter) { return field; }
+		}
+		self.fail("field " + f"{fieldIndex}" + " of stage input " + f"{parameter}" + " has no interface entry");
+		return self.entry.inputs.get(0);
+	}
+
+	/* The type one index into an array, a matrix or a vector denotes. */
+	private IRGpuType elementType(IRGpuType type) {
+		if (type.kind == IRGPU_TYPE_VOID) { return self.untyped; }
+		if (type.kind == IRGPU_TYPE_ARRAY) { return self.orUntyped(type.element); }
+		if (type.kind == IRGPU_TYPE_MATRIX) {
+			IRGpuType column = IRGpuType(IRGPU_TYPE_VECTOR, type.scalar);
+			column.rows = type.rows;
+			return column;
+		}
+		return IRGpuType(IRGPU_TYPE_SCALAR, type.scalar);
+	}
+
+	private string component(int index) { return "xyzw".substring(index, 1); }
+
+	private void reference(IRGpuInstruction instruction) {
+		int op = instruction.op;
+		if (op == IRGPU_OP_REF_LOCAL) {
+			if (instruction.index < 0 || instruction.index >= self.locals.length) {
+				self.fail("ref.local #" + f"{instruction.index}" + " is not a local");
+				return;
 			}
-			string target = self.kernel.declaration.returnType.base;
-			self.line("_output[btrc_gid] = " + self.gpuCoerceText(rendered, valueBase, target) + ";");
+			IRGpuSlot slot = self.body.locals.get(instruction.index);
+			self.bind(instruction.result, self.locals.get(instruction.index), slot.type);
+		} else if (op == IRGPU_OP_REF_UNIFORM) {
+			Vector<IRGpuField> fields = self.structNamed(self.entry.uniformStruct).fields;
+			if (instruction.index < 0 || instruction.index >= fields.length) {
+				self.fail("ref.uniform #" + f"{instruction.index}" + " is not a uniform field");
+				return;
+			}
+			IRGpuField field = fields.get(instruction.index);
+			self.bind(instruction.result, self.uniformName() + "." + field.name, field.type);
+		} else if (op == IRGPU_OP_REF_BUFFER) {
+			IRGpuResource resource = self.resourceAt(instruction.index);
+			if (resource.kind != IRGPU_RESOURCE_BUFFER) { self.fail("ref.buffer #" + f"{instruction.index}" + " is not a buffer"); }
+			string text = self.resourceNames.get(resource.slot) + "[" + self.operand(instruction, 0) + "]";
+			self.bind(instruction.result, text, self.orUntyped(resource.element));
+		} else if (op == IRGPU_OP_REF_SHARED) {
+			if (instruction.index < 0 || instruction.index >= self.entry.shared.length) {
+				self.fail("ref.shared #" + f"{instruction.index}" + " is not a workgroup array");
+				return;
+			}
+			IRGpuSharedMemory shared = self.entry.shared.get(instruction.index);
+			string text = self.sharedNames.get(instruction.index) + "[" + self.operand(instruction, 0) + "]";
+			self.bind(instruction.result, text, shared.element);
+		} else if (op == IRGPU_OP_REF_FIELD) {
+			IRGpuType base = self.operandType(instruction, 0);
+			if (base.kind != IRGPU_TYPE_STRUCT) {
+				self.fail("ref.field needs a struct reference");
+				return;
+			}
+			IRGpuField field = self.structNamed(base.structName).fields.get(instruction.index);
+			self.bind(instruction.result, self.operand(instruction, 0) + "." + field.name, field.type);
+		} else if (op == IRGPU_OP_REF_INDEX) {
+			string text = self.operand(instruction, 0) + "[" + self.operand(instruction, 1) + "]";
+			self.bind(instruction.result, text, self.elementType(self.operandType(instruction, 0)));
+		} else {
+			IRGpuType base = self.operandType(instruction, 0);
+			string text = self.operand(instruction, 0) + "." + self.component(instruction.index);
+			self.bind(instruction.result, text, IRGpuType(IRGPU_TYPE_SCALAR, base.scalar));
 		}
-		self.line("return;");
 	}
 
-	private void gpuEmitIf(Node statement) {
-		string condition = self.expr(statement.condition);
+	private void load(IRGpuInstruction instruction) {
+		if (self.operandType(instruction, 0).kind == IRGPU_TYPE_ATOMIC) { self.fail("an atomic is read without atomic.load"); }
+		self.define(instruction, self.operand(instruction, 0));
+	}
+
+	private void store(IRGpuInstruction instruction) {
+		if (self.operandType(instruction, 0).kind == IRGPU_TYPE_ATOMIC) { self.fail("an atomic is written without atomic.store"); }
+		self.line(self.operand(instruction, 0) + " = " + self.operand(instruction, 1) + ";");
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Operators                                                         */
+	/* ---------------------------------------------------------------- */
+
+	private bool isSigned(IRGpuType type) {
+		if (type.kind != IRGPU_TYPE_SCALAR && type.kind != IRGPU_TYPE_VECTOR) { return false; }
+		return type.scalar == IRGPU_SCALAR_INT;
+	}
+
+	/* The unsigned type of the same shape as a signed integer type. */
+	private string unsignedName(IRGpuType type) {
+		if (type.kind == IRGPU_TYPE_VECTOR) { return f"vec{type.rows}<u32>"; }
+		return "u32";
+	}
+
+	/* `left symbol right` for a signed `add`, `sub`, `mul` or `neg` (whose
+	 * left is ""). Where the catalog says WGSL's own signed arithmetic does
+	 * not wrap, it runs on the unsigned twin of the same shape. */
+	private string wrapping(string op, IRGpuType type, string left, string symbol, string right) {
+		if (!self.isSigned(type) || self.catalog.signedWrapsNatively("wgsl", op)) {
+			string space = left.isEmpty() ? "" : " ";
+			return left + space + symbol + space + right;
+		}
+		string twin = self.unsignedName(type);
+		string unsignedLeft = left.isEmpty() ? twin + "()" : "bitcast<" + twin + ">(" + left + ")";
+		string text = unsignedLeft + " " + symbol + " bitcast<" + twin + ">(" + right + ")";
+		return "bitcast<" + self.typeName(type) + ">(" + text + ")";
+	}
+
+	private void unary(IRGpuInstruction instruction) {
+		string operand = self.operand(instruction, 0);
+		if (instruction.op == IRGPU_OP_NOT) {
+			self.define(instruction, "!" + operand);
+		} else if (instruction.op == IRGPU_OP_BIT_NOT) {
+			self.define(instruction, "~" + operand);
+		} else {
+			self.define(instruction, self.wrapping("neg", self.operandType(instruction, 0), "", "-", operand));
+		}
+	}
+
+	/* The WGSL spelling of a two-operand opcode, or "" when it is not one. */
+	private string binarySymbol(int op) {
+		if (op == IRGPU_OP_ADD) { return "+"; }
+		if (op == IRGPU_OP_SUB) { return "-"; }
+		if (op == IRGPU_OP_MUL) { return "*"; }
+		if (op == IRGPU_OP_DIV) { return "/"; }
+		if (op == IRGPU_OP_REM) { return "%"; }
+		if (op == IRGPU_OP_BIT_AND) { return "&"; }
+		if (op == IRGPU_OP_BIT_OR) { return "|"; }
+		if (op == IRGPU_OP_BIT_XOR) { return "^"; }
+		if (op == IRGPU_OP_SHL) { return "<<"; }
+		if (op == IRGPU_OP_SHR) { return ">>"; }
+		if (op == IRGPU_OP_LOGICAL_AND) { return "&&"; }
+		if (op == IRGPU_OP_LOGICAL_OR) { return "||"; }
+		if (op == IRGPU_OP_EQ) { return "=="; }
+		if (op == IRGPU_OP_NE) { return "!="; }
+		if (op == IRGPU_OP_LT) { return "<"; }
+		if (op == IRGPU_OP_LE) { return "<="; }
+		if (op == IRGPU_OP_GT) { return ">"; }
+		if (op == IRGPU_OP_GE) { return ">="; }
+		if (op == IRGPU_OP_MAT_MUL) { return "*"; }
+		return "";
+	}
+
+	private void binary(IRGpuInstruction instruction) {
+		int op = instruction.op;
+		string left = self.operand(instruction, 0);
+		string right = self.operand(instruction, 1);
+		IRGpuType type = self.operandType(instruction, 0);
+		string symbol = self.binarySymbol(op);
+		bool vector = type.kind == IRGPU_TYPE_VECTOR;
+		if (op == IRGPU_OP_EQ && vector) {
+			self.define(instruction, "all(" + left + " == " + right + ")");
+		} else if (op == IRGPU_OP_NE && vector) {
+			self.define(instruction, "any(" + left + " != " + right + ")");
+		} else if (op == IRGPU_OP_SHL || op == IRGPU_OP_SHR) {
+			/* WGSL takes the shift count as an unsigned value of the same shape. */
+			IRGpuType count = self.operandType(instruction, 1);
+			string amount = right;
+			if (self.isSigned(count)) { amount = "bitcast<" + self.unsignedName(count) + ">(" + right + ")"; }
+			self.define(instruction, left + " " + symbol + " " + amount);
+		} else if (op == IRGPU_OP_ADD || op == IRGPU_OP_SUB || op == IRGPU_OP_MUL) {
+			self.define(instruction, self.wrapping(IRGpuModuleRenderer.opText(op), type, left, symbol, right));
+		} else {
+			self.define(instruction, left + " " + symbol + " " + right);
+		}
+	}
+
+	private void select(IRGpuInstruction instruction) {
+		string condition = self.operand(instruction, 0);
+		string chosen = self.operand(instruction, 1);
+		string otherwise = self.operand(instruction, 2);
+		IRGpuType type = self.orUntyped(instruction.type);
+		if (type.kind == IRGPU_TYPE_SCALAR || type.kind == IRGPU_TYPE_VECTOR) {
+			self.define(instruction, "select(" + otherwise + ", " + chosen + ", " + condition + ")");
+			return;
+		}
+		/* WGSL's select takes scalars and vectors only. */
+		string name = self.claim(self.taken, f"v{instruction.result}");
+		self.line("var " + name + ": " + self.typeName(type) + " = " + otherwise + ";");
 		self.line("if (" + condition + ") {");
-		self.indent = self.indent + 1;
-		self.gpuEmitScoped(statement.thenBlock);
-		self.indent = self.indent - 1;
-		if (statement.elseBlock != null && statement.elseBlock.kind == NK_ELSE_BLOCK) {
-			self.line("} else {");
-			self.indent = self.indent + 1;
-			self.gpuEmitScoped(statement.elseBlock.bodyNode);
-			self.indent = self.indent - 1;
-			self.line("}");
-		} else if (statement.elseBlock != null && statement.elseBlock.kind == NK_ELSE_IF) {
-			self.line("} else {");
-			self.indent = self.indent + 1;
-			self.pushScope();
-			self.gpuEmitIf(statement.elseBlock.ifStmt);
-			self.popScope();
-			self.indent = self.indent - 1;
-			self.line("}");
-		} else {
-			self.line("}");
-		}
-	}
-
-	private void gpuEmitWhile(Node statement) {
-		self.line("loop {");
-		self.indent = self.indent + 1;
-		self.pushScope();
-		string condition = self.expr(statement.condition);
-		self.line("if (!(" + condition + ")) { break; }");
-		self.gpuEmitScoped(statement.bodyNode);
-		self.popScope();
-		self.indent = self.indent - 1;
+		self.line("    " + name + " = " + chosen + ";");
 		self.line("}");
+		self.bind(instruction.result, name, type);
 	}
 
-	private void gpuEmitFor(Node statement) {
-		self.line("{");
-		self.indent = self.indent + 1;
-		self.pushScope();
-		if (statement.init != null && statement.init.kind == NK_FOR_INIT_VAR) {
-			for declaration in statement.init.declarations() { self.gpuEmitVarDecl(declaration); }
-		} else if (statement.init != null && statement.init.kind == NK_FOR_INIT_EXPR) {
-			self.gpuEmitExpressionStatement(statement.init.expression);
+	private void convert(IRGpuInstruction instruction) {
+		string operand = self.operand(instruction, 0);
+		IRGpuType source = self.operandType(instruction, 0);
+		IRGpuType target = self.orUntyped(instruction.type);
+		bool resized = source.kind == IRGPU_TYPE_MATRIX && target.kind == IRGPU_TYPE_MATRIX && (source.columns != target.columns || source.rows != target.rows);
+		if (!resized) {
+			self.define(instruction, self.typeName(target) + "(" + operand + ")");
+			return;
 		}
-		self.line("loop {");
-		self.indent = self.indent + 1;
-		self.pushScope();
-		if (statement.condition != null) {
-			string condition = self.expr(statement.condition);
-			self.line("if (!(" + condition + ")) { break; }");
+		/* A smaller matrix is the upper-left block, column by column. */
+		Vector<string> columns = [];
+		for column in range(target.columns) {
+			string text = operand + "[" + f"{column}" + "]";
+			if (source.rows != target.rows) { text = text + "." + "xyzw".substring(0, target.rows); }
+			columns.push(text);
 		}
-		self.gpuEmitScoped(statement.bodyNode);
-		if (statement.update != null) {
-			self.line("continuing {");
-			self.indent = self.indent + 1;
-			self.gpuEmitExpressionStatement(statement.update);
-			self.indent = self.indent - 1;
-			self.line("}");
-		}
-		self.popScope();
-		self.indent = self.indent - 1;
-		self.line("}");
-		self.popScope();
-		self.indent = self.indent - 1;
-		self.line("}");
+		self.define(instruction, self.typeName(target) + "(" + Strings.join(columns, ", ") + ")");
 	}
 
-	private void gpuWgslStmt(Node statement) {
-		if (statement.kind == NK_VAR_DECL_STMT) { self.gpuEmitVarDecl(statement); return; }
-		if (statement.kind == NK_RETURN_STMT) { self.gpuEmitReturn(statement); return; }
-		if (statement.kind == NK_IF_STMT) { self.gpuEmitIf(statement); return; }
-		if (statement.kind == NK_WHILE_STMT) { self.gpuEmitWhile(statement); return; }
-		if (statement.kind == NK_C_FOR_STMT) { self.gpuEmitFor(statement); return; }
-		if (statement.kind == NK_EXPR_STMT) { self.gpuEmitExpressionStatement(statement.expr); return; }
-		if (statement.kind == NK_BREAK_STMT) { self.line("break;"); return; }
-		if (statement.kind == NK_CONTINUE_STMT) { self.line("continue;"); return; }
-		self.gpuLoweringFail(statement, "unsupported WGSL statement");
+	private void extract(IRGpuInstruction instruction) {
+		string operand = self.operand(instruction, 0);
+		IRGpuType source = self.operandType(instruction, 0);
+		if (source.kind == IRGPU_TYPE_VOID) {
+			self.fail("extract needs a typed aggregate");
+			return;
+		}
+		string text = operand + "[" + f"{instruction.index}" + "]";
+		if (source.kind == IRGPU_TYPE_STRUCT) {
+			text = operand + "." + self.structNamed(source.structName).fields.get(instruction.index).name;
+		} else if (source.kind == IRGPU_TYPE_VECTOR) {
+			text = operand + "." + self.component(instruction.index);
+		}
+		self.define(instruction, text);
 	}
 
-	public string emit() {
-		Node declaration = self.kernel.declaration;
-		/* Shader names number the buffers first and the uniforms after them,
-		 * each group in parameter order, exactly as the Python emitter does. */
-		int arrayCount = 0;
-		for counted in declaration.params() {
-			if (counted.type.isArray) { arrayCount = arrayCount + 1; }
+	private string kindName(int kind) {
+		if (kind == IRGPU_TYPE_SCALAR) { return "scalar"; }
+		if (kind == IRGPU_TYPE_VECTOR) { return "vector"; }
+		if (kind == IRGPU_TYPE_MATRIX) { return "matrix"; }
+		if (kind == IRGPU_TYPE_ARRAY) { return "array"; }
+		if (kind == IRGPU_TYPE_STRUCT) { return "struct"; }
+		if (kind == IRGPU_TYPE_ATOMIC) { return "atomic"; }
+		return "void";
+	}
+
+	/* The catalog's view of an operand type, which keys a spelling table. */
+	private GpuType gpuType(IRGpuType type) {
+		string scalar = type.scalar == IRGPU_SCALAR_NONE ? "" : IRGpuModuleRenderer.scalarText(type.scalar);
+		return GpuType(self.kindName(type.kind), scalar, type.rows, type.columns);
+	}
+
+	private void builtin(IRGpuInstruction instruction) {
+		GeneratedGpuFunctionRow? row = self.catalog.builtinFunction(instruction.text);
+		if (row == null || row.op != "builtin") {
+			self.fail("unknown built-in '" + instruction.text + "'");
+			return;
 		}
-		int arrayOrdinal = 0;
-		int uniformOrdinal = 0;
-		int binding = 0;
-		for parameter in declaration.params() {
-			self.varTypes.put(parameter.name, parameter.type);
-			if (parameter.type.isArray) {
-				string shaderName = "btrc_p_" + Strings.fromInt(arrayOrdinal);
-				self.names.put(parameter.name, shaderName);
-				IRGpuBuffer buffer = IRGpuBuffer(parameter.name, self.gpuWgslElementType(parameter.type), binding);
-				self.kernel.paramBuffers.push(buffer);
-				self.arrayLengths.put(parameter.name, "btrc_len_" + Strings.fromInt(arrayOrdinal));
-				self.lines.push("@group(0) @binding(" + Strings.fromInt(binding) + ") var<storage, read_write> " + shaderName + ": array<" + buffer.elemType + ">;");
-				binding = binding + 1;
-				arrayOrdinal = arrayOrdinal + 1;
-			} else {
-				self.names.put(parameter.name, "btrc_p_" + Strings.fromInt(arrayCount + uniformOrdinal));
-				string storageType = self.gpuWgslScalarType(parameter.type);
-				if (storageType == "bool") {
-					storageType = "u32";
-					self.boolUniforms.put(parameter.name, true);
+		GpuType? first = null;
+		if (instruction.operands.length > 0) { first = self.gpuType(self.operandType(instruction, 0)); }
+		string spelling = self.catalog.spelling(row, "wgsl", first);
+		if (spelling.isEmpty()) { self.fail("WGSL has no spelling of '" + instruction.text + "'"); }
+		Vector<string> arguments = self.arguments(instruction);
+		if (self.isIdentifier(spelling)) {
+			self.defineOrRun(instruction, spelling + "(" + Strings.join(arguments, ", ") + ")");
+			return;
+		}
+		/* A template: $0, $1, ... are the arguments in order. */
+		Vector<string> parts = [];
+		int position = 0;
+		while (position < spelling.length) {
+			char character = spelling[position];
+			if (character == '$' && position + 1 < spelling.length && Strings.isDigit(spelling[position + 1])) {
+				int argument = (int)(spelling[position + 1] - '0');
+				if (argument >= arguments.length) {
+					self.fail("the spelling of '" + instruction.text + "' needs argument " + f"{argument}");
+					return;
 				}
-				self.kernel.uniformParams.push(IRGpuUniform(parameter.name, storageType));
-				self.uniforms.put(parameter.name, true);
-				uniformOrdinal = uniformOrdinal + 1;
+				parts.push(arguments.get(argument));
+				position = position + 2;
+			} else {
+				parts.push(spelling.substring(position, 1));
+				position = position + 1;
 			}
 		}
-		Node returnType = declaration.returnType;
-		if (returnType != null && returnType.base != "void") {
-			if (!returnType.isArray) {
-				self.gpuLoweringFail(returnType, "unsupported WGSL return type");
+		self.defineOrRun(instruction, Strings.join(parts, ""));
+	}
+
+	private bool isIdentifier(string text) {
+		for (int position = 0; position < text.length; position++) {
+			char character = text[position];
+			if (!Strings.isAlnum(character) && character != '_') { return false; }
+		}
+		return true;
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Resources                                                         */
+	/* ---------------------------------------------------------------- */
+
+	/* `count` integer operands as one coordinate vector of their scalar type. */
+	private string coordinates(IRGpuInstruction instruction, int count) {
+		IRGpuType scalar = self.operandType(instruction, 0);
+		Vector<string> parts = [];
+		for position in range(count) { parts.push(self.operand(instruction, position)); }
+		return f"vec{count}<" + self.scalarName(scalar.scalar) + ">(" + Strings.join(parts, ", ") + ")";
+	}
+
+	private void texture(IRGpuInstruction instruction) {
+		int op = instruction.op;
+		IRGpuResource resource = self.resourceAt(instruction.index);
+		string name = self.resourceNames.get(resource.slot);
+		if (resource.kind != IRGPU_RESOURCE_TEXTURE && resource.kind != IRGPU_RESOURCE_STORAGE_TEXTURE && resource.kind != IRGPU_RESOURCE_SAMPLED_TEXTURE) {
+			self.fail(IRGpuModuleRenderer.opText(op) + " #" + f"{instruction.index}" + " is not a texture");
+			return;
+		}
+		bool storage = resource.kind == IRGPU_RESOURCE_STORAGE_TEXTURE;
+		bool layered = resource.dimension == 2;
+		if (op == IRGPU_OP_TEXTURE_SIZE) {
+			string size = "textureDimensions(" + name + ")";
+			if (layered) {
+				string scalar = self.scalarName(self.orUntyped(instruction.type).scalar);
+				size = "vec2<" + scalar + ">(" + size + "), " + scalar + "(textureNumLayers(" + name + "))";
 			}
-			IRGpuBuffer outputBuffer = IRGpuBuffer("_output", self.gpuWgslElementType(returnType), binding);
-			self.kernel.outputBuffer = outputBuffer;
-			self.lines.push("@group(0) @binding(" + Strings.fromInt(binding) + ") var<storage, read_write> _output: array<" + outputBuffer.elemType + ">;");
-			binding = binding + 1;
-			self.hasOutput = true;
+			self.define(instruction, self.typeName(self.orUntyped(instruction.type)) + "(" + size + ")");
+		} else if (op == IRGPU_OP_TEXTURE_LOAD) {
+			self.checkTexel(resource, self.orUntyped(instruction.type));
+			Vector<string> arguments = [name];
+			if (resource.dimension == 3) {
+				arguments.push(self.coordinates(instruction, 3));
+			} else {
+				arguments.push(self.coordinates(instruction, 2));
+				if (layered) { arguments.push(self.operand(instruction, 2)); }
+			}
+			if (!storage) { arguments.push("0"); }
+			self.define(instruction, "textureLoad(" + Strings.join(arguments, ", ") + ")");
+		} else if (op == IRGPU_OP_TEXTURE_STORE) {
+			if (!storage || resource.dimension != 1) { self.fail("texture.store #" + f"{instruction.index}" + " is not a 2D storage texture"); }
+			self.checkTexel(resource, self.operandType(instruction, 2));
+			string coordinates = self.coordinates(instruction, 2);
+			self.line("textureStore(" + name + ", " + coordinates + ", " + self.operand(instruction, 2) + ");");
+		} else {
+			if (storage) { self.fail(IRGpuModuleRenderer.opText(op) + " #" + f"{instruction.index}" + " samples a storage texture"); }
+			if (!self.samplerNames.has(instruction.text)) {
+				self.fail("no sampler at slot " + instruction.text);
+				return;
+			}
+			Vector<string> arguments = [name, self.samplerNames.get(instruction.text), self.operand(instruction, 0)];
+			int following = 1;
+			if (layered) {
+				arguments.push(self.operand(instruction, 1));
+				following = 2;
+			}
+			if (op == IRGPU_OP_TEXTURE_SAMPLE_LEVEL) {
+				arguments.push(self.operand(instruction, following));
+				self.define(instruction, "textureSampleLevel(" + Strings.join(arguments, ", ") + ")");
+			} else {
+				self.define(instruction, "textureSample(" + Strings.join(arguments, ", ") + ")");
+			}
 		}
-		self.lines.push("");
-		self.lines.push("struct Uniforms {");
-		int uniformIndex = 0;
-		while (uniformIndex < self.kernel.uniformParams.length) {
-			IRGpuUniform uniform = self.kernel.uniformParams.get(uniformIndex);
-			self.lines.push("    " + self.names.get(uniform.name) + ": " + uniform.storageType + ",");
-			uniformIndex = uniformIndex + 1;
+	}
+
+	/* A texel read or written has the component type of the texture's format. */
+	private void checkTexel(IRGpuResource resource, IRGpuType type) {
+		if (type.kind != IRGPU_TYPE_VECTOR || type.rows != 4) {
+			self.fail("a texel of '" + resource.name + "' is not a four-component vector");
+			return;
 		}
-		int arrayIndex = 0;
-		while (arrayIndex < self.kernel.paramBuffers.length) {
-			IRGpuBuffer buffer = self.kernel.paramBuffers.get(arrayIndex);
-			self.lines.push("    " + self.arrayLengths.get(buffer.name) + ": i32,");
-			arrayIndex = arrayIndex + 1;
+		if (type.scalar != self.texelScalar(resource)) {
+			string moved = type.scalar == IRGPU_SCALAR_NONE ? "-" : IRGpuModuleRenderer.scalarText(type.scalar);
+			self.fail("texture '" + resource.name + "' holds " + IRGpuModuleRenderer.scalarText(self.texelScalar(resource)) + " texels but the IR moves " + moved);
 		}
-		self.lines.push("    btrc_off: i32,");
-		self.lines.push("    btrc_n: i32,");
-		self.lines.push("}");
-		self.lines.push("@group(0) @binding(" + Strings.fromInt(binding) + ") var<uniform> uniforms: Uniforms;");
-		binding = binding + 1;
-		self.lines.push("");
-		self.lines.push("struct BtrcStatus { code: atomic<u32>, }");
-		self.lines.push("@group(0) @binding(" + Strings.fromInt(binding) + ") var<storage, read_write> btrc_status: BtrcStatus;");
-		self.lines.push("");
-		self.lines.push("@compute @workgroup_size(64)");
-		self.lines.push("fn main(@builtin(global_invocation_id) gid: vec3<u32>) {");
-		self.line("let btrc_gid: i32 = i32(gid.x) + uniforms.btrc_off;");
-		self.line("if (btrc_gid >= uniforms.btrc_n) { return; }");
-		self.gpuEmitScoped(declaration.bodyNode);
-		self.lines.push("}");
-		return self.finish();
+	}
+
+	/* The WGSL function of an `atomic.update`, or "" for an unknown one. */
+	private string atomicUpdateName(string update) {
+		if (update == "add") { return "atomicAdd"; }
+		if (update == "sub") { return "atomicSub"; }
+		if (update == "and") { return "atomicAnd"; }
+		if (update == "or") { return "atomicOr"; }
+		if (update == "xor") { return "atomicXor"; }
+		if (update == "min") { return "atomicMin"; }
+		if (update == "max") { return "atomicMax"; }
+		if (update == "exchange") { return "atomicExchange"; }
+		return "";
+	}
+
+	private void atomic(IRGpuInstruction instruction) {
+		if (self.operandType(instruction, 0).kind != IRGPU_TYPE_ATOMIC) { self.fail(IRGpuModuleRenderer.opText(instruction.op) + " needs an atomic reference"); }
+		string target = "&" + self.operand(instruction, 0);
+		if (instruction.op == IRGPU_OP_ATOMIC_LOAD) {
+			self.define(instruction, "atomicLoad(" + target + ")");
+			return;
+		}
+		string value = self.operand(instruction, 1);
+		if (instruction.op == IRGPU_OP_ATOMIC_STORE) {
+			self.line("atomicStore(" + target + ", " + value + ");");
+			return;
+		}
+		string update = self.atomicUpdateName(instruction.text);
+		if (update.isEmpty()) {
+			self.fail("unknown atomic update '" + instruction.text + "'");
+			return;
+		}
+		self.defineOrRun(instruction, update + "(" + target + ", " + value + ")");
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Control flow                                                      */
+	/* ---------------------------------------------------------------- */
+
+	private void open(string region, string text) {
+		self.line(text);
+		self.regions.push(region);
+		self.depth += 1;
+	}
+
+	private void close(string region) {
+		if (self.regions.length == 0 || self.regions.last() != region) {
+			self.fail("a region closes that is not the innermost open one");
+			return;
+		}
+		self.regions.pop();
+		self.depth -= 1;
+		self.line("}");
+	}
+
+	/* Ends the open case of the innermost switch; WGSL cases never fall through. */
+	private void closeCase() {
+		if (self.regions.length > 0 && self.regions.last() == "case") { self.close("case"); }
+	}
+
+	/* Whether a WGSL `break` here leaves a region of that kind. */
+	private bool breaksFrom(string region) {
+		int index = self.regions.length - 1;
+		while (index >= 0) {
+			if (self.regions.get(index) == "loop" || self.regions.get(index) == "switch") { return self.regions.get(index) == region; }
+			index -= 1;
+		}
+		return false;
+	}
+
+	private void control(IRGpuInstruction instruction) {
+		int op = instruction.op;
+		if (op == IRGPU_OP_IF) {
+			self.open("if", "if (" + self.operand(instruction, 0) + ") {");
+		} else if (op == IRGPU_OP_ELSE) {
+			if (self.regions.length == 0 || self.regions.last() != "if") {
+				self.fail("an else has no open if");
+				return;
+			}
+			self.depth -= 1;
+			self.line("} else {");
+			self.depth += 1;
+		} else if (op == IRGPU_OP_END_IF) {
+			self.close("if");
+		} else if (op == IRGPU_OP_LOOP) {
+			self.open("loop", "loop {");
+		} else if (op == IRGPU_OP_END_LOOP) {
+			self.close("loop");
+		} else if (op == IRGPU_OP_BREAK) {
+			if (!self.breaksFrom("loop")) {
+				self.fail("a break does not leave its loop directly");
+				return;
+			}
+			self.line("break;");
+		} else if (op == IRGPU_OP_CONTINUE) {
+			if (!self.regions.contains("loop")) {
+				self.fail("a continue lies outside every loop");
+				return;
+			}
+			self.line("continue;");
+		} else if (op == IRGPU_OP_SWITCH) {
+			self.open("switch", "switch (" + self.operand(instruction, 0) + ") {");
+		} else if (op == IRGPU_OP_CASE || op == IRGPU_OP_DEFAULT) {
+			self.closeCase();
+			if (self.regions.length == 0 || self.regions.last() != "switch") {
+				self.fail("a case has no open switch");
+				return;
+			}
+			if (op == IRGPU_OP_DEFAULT) {
+				self.open("case", "default: {");
+			} else {
+				Vector<string> labels = [];
+				for label in Strings.split(instruction.text, ",") { labels.push(label.trim()); }
+				self.open("case", "case " + Strings.join(labels, ", ") + ": {");
+			}
+		} else if (op == IRGPU_OP_END_SWITCH) {
+			self.closeCase();
+			self.close("switch");
+		} else if (op == IRGPU_OP_SWITCH_BREAK) {
+			if (!self.breaksFrom("switch")) {
+				self.fail("a switchbreak lies inside a loop nested in its switch");
+				return;
+			}
+			self.line("break;");
+		} else if (op == IRGPU_OP_RETURN) {
+			self.returnValue(instruction);
+		} else {
+			/* WGSL demotes the invocation and runs on; the region ends here. */
+			self.line("discard;");
+			self.line(self.emptyReturn());
+		}
+	}
+
+	/* The `return` that ends a region after `discard`: of a zero value when one is due. */
+	private string emptyReturn() {
+		if (self.isEntry) {
+			if (self.entry.stage == IRGPU_STAGE_COMPUTE) { return "return;"; }
+			return "return " + self.stageOut + "();";
+		}
+		if (self.body.returnType.kind == IRGPU_TYPE_VOID) { return "return;"; }
+		return "return " + self.typeName(self.body.returnType) + "();";
+	}
+
+	private void returnValue(IRGpuInstruction instruction) {
+		if (instruction.operands.length == 0) {
+			self.line("return;");
+			return;
+		}
+		string value = self.operand(instruction, 0);
+		if (!self.isEntry) {
+			self.line("return " + value + ";");
+			return;
+		}
+		if (self.stageOut.isEmpty()) {
+			self.fail("a compute entry returns a value");
+			return;
+		}
+		/* A stage result, spread over the attributed members of the stage output. */
+		IRGpuType type = self.operandType(instruction, 0);
+		if (type.kind != IRGPU_TYPE_STRUCT) {
+			self.line("return " + self.stageOut + "(" + value + ");");
+			return;
+		}
+		IRGpuStruct record = self.structNamed(type.structName);
+		Vector<string> members = [];
+		for field in self.entry.outputs { members.push(value + "." + record.fields.get(field.fieldIndex).name); }
+		self.line("return " + self.stageOut + "(" + Strings.join(members, ", ") + ");");
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Instructions                                                      */
+	/* ---------------------------------------------------------------- */
+
+	private void instruction(IRGpuInstruction instruction) {
+		int op = instruction.op;
+		if (op == IRGPU_OP_CONST) {
+			self.define(instruction, self.literal(instruction));
+		} else if (op == IRGPU_OP_PARAM) {
+			self.param(instruction);
+		} else if (op == IRGPU_OP_INPUT) {
+			if (!self.isEntry || !self.inputs.has(instruction.text)) {
+				self.fail("input '" + instruction.text + "' is read outside the entry function");
+				return;
+			}
+			self.bind(instruction.result, self.inputs.get(instruction.text), self.orUntyped(instruction.type));
+		} else if (op >= IRGPU_OP_REF_LOCAL && op <= IRGPU_OP_REF_COMPONENT) {
+			self.reference(instruction);
+		} else if (op == IRGPU_OP_LOAD) {
+			self.load(instruction);
+		} else if (op == IRGPU_OP_STORE) {
+			self.store(instruction);
+		} else if (op == IRGPU_OP_NEG || op == IRGPU_OP_NOT || op == IRGPU_OP_BIT_NOT) {
+			self.unary(instruction);
+		} else if (self.binarySymbol(op) != "") {
+			self.binary(instruction);
+		} else if (op == IRGPU_OP_SELECT) {
+			self.select(instruction);
+		} else if (op == IRGPU_OP_CONVERT) {
+			self.convert(instruction);
+		} else if (op == IRGPU_OP_BITCAST) {
+			string operand = self.operand(instruction, 0);
+			self.define(instruction, "bitcast<" + self.typeName(self.orUntyped(instruction.type)) + ">(" + operand + ")");
+		} else if (op == IRGPU_OP_SPLAT || op == IRGPU_OP_CONSTRUCT) {
+			self.define(instruction, self.typeName(self.orUntyped(instruction.type)) + "(" + Strings.join(self.arguments(instruction), ", ") + ")");
+		} else if (op == IRGPU_OP_EXTRACT) {
+			self.extract(instruction);
+		} else if (op == IRGPU_OP_SWIZZLE) {
+			self.define(instruction, self.operand(instruction, 0) + "." + instruction.text);
+		} else if (op == IRGPU_OP_CALL) {
+			if (!self.functionNames.has(instruction.index)) {
+				self.fail("call #" + f"{instruction.index}" + " is not one of the entry's helpers");
+				return;
+			}
+			string callee = self.functionNames.get(instruction.index);
+			self.defineOrRun(instruction, callee + "(" + Strings.join(self.arguments(instruction), ", ") + ")");
+		} else if (op == IRGPU_OP_BUILTIN) {
+			self.builtin(instruction);
+		} else if (op >= IRGPU_OP_TEXTURE_SIZE && op <= IRGPU_OP_TEXTURE_SAMPLE_LEVEL) {
+			self.texture(instruction);
+		} else if (op == IRGPU_OP_ATOMIC_LOAD || op == IRGPU_OP_ATOMIC_STORE || op == IRGPU_OP_ATOMIC_UPDATE) {
+			self.atomic(instruction);
+		} else if (op == IRGPU_OP_BARRIER) {
+			self.line("workgroupBarrier();");
+		} else {
+			self.control(instruction);
+		}
 	}
 }

@@ -947,3 +947,296 @@ def test_changed_runs_keep_a_joined_block_whole() -> None:
     after = "f(a, b);\n"
 
     assert BtrcFormatter.changed_runs(before, after) == [(0, 3, ["f(a, b);\n"])]
+
+
+# The GPU language surface of docs/design/gpu-native.md sections 2.1 and 2.2.
+
+
+@pytest.mark.parametrize("stage", ["compute", "vertex", "pixel"])
+def test_gpu_stage_annotation_takes_one_space_and_joins_its_signature(stage: str) -> None:
+    source = (
+        f"@gpu   {stage}\nFloat4 shade(Corner corner) {{\n    Float4 color = corner.position;\n    return color;\n}}\n"
+    )
+    expected = f"@gpu {stage} Float4 shade(Corner corner) {{\n\tFloat4 color = corner.position;\n\treturn color;\n}}\n"
+    result = formatted(source)
+    assert result == expected
+    assert formatted(result) == result
+
+
+@pytest.mark.parametrize("stage", ["compute", "vertex", "pixel"])
+def test_gpu_stage_annotation_keeps_its_own_line_when_signatures_are_not_collapsed(stage: str) -> None:
+    source = (
+        f"@gpu   {stage}\nFloat4 shade(Corner corner) {{\n    Float4 color = corner.position;\n    return color;\n}}\n"
+    )
+    expected = f"@gpu {stage}\nFloat4 shade(Corner corner) {{\n\tFloat4 color = corner.position;\n\treturn color;\n}}\n"
+    result = formatted(source, single_line_signatures=False)
+    assert result == expected
+    assert formatted(result, single_line_signatures=False) == result
+
+
+def test_gpu_workgroup_clause_has_one_canonical_spacing() -> None:
+    source = (
+        "@gpu  compute ( workgroup=[8,8 , 1] )\n"
+        "void tiled(WorkgroupPosition position, ReadBuffer<float> input) {\n"
+        "    position.local;\n"
+        "    input[0];\n"
+        "}\n"
+        "@gpu compute(workgroup = [ 16 ])   void line(WorkgroupPosition position) {\n"
+        "}\n"
+    )
+    result = formatted(source)
+    # The clause's "=" does not stop the declaration from being a signature:
+    # it collapses, compacts and is spaced from its neighbour like any other.
+    assert result == (
+        "@gpu compute(workgroup = [8, 8, 1]) void tiled(WorkgroupPosition position, ReadBuffer<float> input) {\n"
+        "\tposition.local;\n"
+        "\tinput[0];\n"
+        "}\n"
+        "\n"
+        "@gpu compute(workgroup = [16]) void line(WorkgroupPosition position) {}\n"
+    )
+    assert formatted(result) == result
+
+
+def test_gpu_workgroup_clause_keeps_the_spacing_inside_an_extent() -> None:
+    source = "@gpu compute(workgroup=[TILE*2,TILE]) void tiled(WorkgroupPosition position) {}\n"
+    result = formatted(source)
+    assert result == "@gpu compute(workgroup = [TILE*2, TILE]) void tiled(WorkgroupPosition position) {}\n"
+    assert formatted(result) == result
+
+
+def test_gpu_workgroup_clause_stays_in_the_header_of_a_wrapped_signature() -> None:
+    source = (
+        "@gpu compute(workgroup = [8, 8, 1]) void tiled(WorkgroupPosition position, ReadBuffer<float> input) {\n"
+        "\tposition.local;\n"
+        "\tinput[0];\n"
+        "}\n"
+    )
+    result = formatted(source, line_width=60)
+    assert result == (
+        "@gpu compute(workgroup = [8, 8, 1]) void tiled(\n"
+        "\tWorkgroupPosition position,\n"
+        "\tReadBuffer<float> input\n"
+        ") {\n"
+        "\tposition.local;\n"
+        "\tinput[0];\n"
+        "}\n"
+    )
+    assert formatted(result, line_width=60) == result
+
+
+def test_gpu_annotations_on_a_static_method() -> None:
+    source = (
+        "class Kernels {\n"
+        "    class @gpu   compute( workgroup = [4,4] )\n"
+        "    void member(WorkgroupPosition position) {\n"
+        "        position.local;\n"
+        "        position.global;\n"
+        "    }\n"
+        "    public @gpu   pixel Float4 shade(Corner corner) { return corner.position; }\n"
+        "}\n"
+    )
+    result = formatted(source)
+    assert result == (
+        "class Kernels {\n"
+        "\tclass @gpu compute(workgroup = [4, 4]) void member(WorkgroupPosition position) {\n"
+        "\t\tposition.local;\n"
+        "\t\tposition.global;\n"
+        "\t}\n"
+        "\n"
+        "\tpublic @gpu pixel Float4 shade(Corner corner) { return corner.position; }\n"
+        "}\n"
+    )
+    assert formatted(result) == result
+
+
+def test_vertex_input_annotation_takes_one_space_before_the_parameter_type() -> None:
+    source = (
+        "@gpu vertex Corner place(VertexContext context,@vertex_input   Corner vertex,"
+        "@vertex_input (instance)Corner each,@vertex_input( instance )  keep Corner kept) {\n"
+        "    Corner result = vertex;\n"
+        "    return result;\n"
+        "}\n"
+    )
+    result = formatted(source)
+    assert result == (
+        "@gpu vertex Corner place(VertexContext context, @vertex_input Corner vertex, "
+        "@vertex_input(instance) Corner each, @vertex_input(instance) keep Corner kept) {\n"
+        "\tCorner result = vertex;\n"
+        "\treturn result;\n"
+        "}\n"
+    )
+    assert formatted(result) == result
+
+
+def test_vertex_input_annotation_stays_with_its_parameter_in_a_wrapped_signature() -> None:
+    source = (
+        "@gpu vertex Corner place(VertexContext context, @vertex_input Corner vertex, "
+        "@vertex_input(instance) Corner each) {\n"
+        "\tCorner result = vertex;\n"
+        "\treturn result;\n"
+        "}\n"
+    )
+    result = formatted(source, line_width=60)
+    assert result == (
+        "@gpu vertex Corner place(\n"
+        "\tVertexContext context,\n"
+        "\t@vertex_input Corner vertex,\n"
+        "\t@vertex_input(instance) Corner each\n"
+        ") {\n"
+        "\tCorner result = vertex;\n"
+        "\treturn result;\n"
+        "}\n"
+    )
+    assert formatted(result, line_width=60) == result
+
+
+def test_field_annotations_take_one_space_and_stay_on_the_field_line() -> None:
+    source = (
+        "struct Corner {\n"
+        "    @position    Float4 position;\n"
+        "    @flat\n"
+        "    int index;\n"
+        "    @position@flat Float4 both;\n"
+        "    @flat\t@position\n"
+        "    Float4 other;\n"
+        "    Float2 uv;\n"
+        "};\n"
+    )
+    result = formatted(source)
+    assert result == (
+        "struct Corner {\n"
+        "\t@position Float4 position;\n"
+        "\t@flat int index;\n"
+        "\t@position @flat Float4 both;\n"
+        "\t@flat @position Float4 other;\n"
+        "\tFloat2 uv;\n"
+        "};\n"
+    )
+    assert formatted(result) == result
+
+
+def test_struct_body_keeps_or_omits_its_semicolon_as_written() -> None:
+    source = (
+        "struct Settings {\n"
+        "\tfloat radius;\n"
+        "}\n"
+        "\n"
+        "struct Corner {\n"
+        "\tFloat2 uv;\n"
+        "};\n"
+        "\n"
+        "struct Pair { int a; int b; } pairValue;\n"
+        "\n"
+        "union Bits {\n"
+        "\tint whole;\n"
+        "\tfloat real;\n"
+        "}\n"
+        "\n"
+        "int main() { return 0; }\n"
+    )
+    assert formatted(source) == source
+
+
+def test_struct_without_a_semicolon_is_reindented_without_gaining_one() -> None:
+    source = "struct Settings {\n    float radius;\n}\nstruct Corner {\n    Float2 uv;\n};\nint main() { return 0; }\n"
+    result = formatted(source)
+    assert (
+        result == "struct Settings {\n\tfloat radius;\n}\nstruct Corner {\n\tFloat2 uv;\n};\nint main() { return 0; }\n"
+    )
+    assert formatted(result) == result
+
+
+def test_integer_generic_argument_is_spaced_like_a_type_argument() -> None:
+    source = (
+        "@gpu compute(workgroup = [8, 8]) void blur(WorkgroupPosition position, SharedMemory<float,64> scratch) {\n"
+        "    scratch[0];\n"
+        "    position.local;\n"
+        "}\n"
+    )
+    result = formatted(source)
+    assert result == (
+        "@gpu compute(workgroup = [8, 8]) void blur(WorkgroupPosition position, SharedMemory<float, 64> scratch) {\n"
+        "\tscratch[0];\n"
+        "\tposition.local;\n"
+        "}\n"
+    )
+    assert formatted(result) == result
+
+
+def test_a_comment_inside_or_after_an_annotation_keeps_its_layout() -> None:
+    source = (
+        "@gpu /* stage */ compute void f(ElementIndex element) {}\n"
+        "\n"
+        "@gpu compute // why\n"
+        "void g(ElementIndex element) {}\n"
+        "\n"
+        "struct Corner {\n"
+        "\t@position /* clip */ Float4 position;\n"
+        "}\n"
+    )
+    assert formatted(source) == source
+
+
+_GPU_SURFACE = (
+    "struct Settings {\n"
+    "\tfloat radius;\n"
+    "}\n"
+    "\n"
+    "struct Corner {\n"
+    "\t@position Float4 position;\n"
+    "\t@flat int index;\n"
+    "\tFloat2 uv;\n"
+    "};\n"
+    "\n"
+    "@gpu compute(workgroup = [8, 8, 1]) void paint(PixelCoordinate pixel, Settings settings, "
+    "SharedMemory<float, 64> scratch) {\n"
+    "\tsettings.radius;\n"
+    "\tscratch[0];\n"
+    "}\n"
+    "\n"
+    "@gpu compute void scale(ElementIndex element, ReadWriteBuffer<float> values, float factor) {\n"
+    "\tvalues[element.index] = values[element.index] * factor;\n"
+    "\treturn;\n"
+    "}\n"
+    "\n"
+    "@gpu vertex Corner place(VertexContext context, @vertex_input Corner vertex, "
+    "@vertex_input(instance) Corner each) {\n"
+    "\tCorner result = vertex;\n"
+    "\treturn result;\n"
+    "}\n"
+    "\n"
+    "@gpu pixel Float4 shade(Corner corner) { return corner.position; }\n"
+    "\n"
+    "int compute(int vertex, int pixel) { return vertex + pixel; }\n"
+)
+
+
+def test_canonical_gpu_surface_is_a_fixed_point_of_the_default_style() -> None:
+    assert formatted(_GPU_SURFACE) == _GPU_SURFACE
+
+
+@pytest.mark.parametrize(
+    "style",
+    [
+        {},
+        {"single_line_signatures": False},
+        {"single_line_statements": False},
+        {"line_width": 60},
+        {"line_width": 60, "multiline_closing_paren": "same-line"},
+        {"opening_paren": "next-line"},
+        {"indent_style": "spaces", "indent_width": 2},
+    ],
+)
+def test_gpu_surface_formatting_is_idempotent_in_every_style(style: dict[str, object]) -> None:
+    messy = (
+        _GPU_SURFACE.replace("@gpu compute(workgroup = [8, 8, 1]) ", "@gpu  compute ( workgroup=[8,8,1] )\n")
+        .replace("@vertex_input(instance) Corner", "@vertex_input (instance)Corner")
+        .replace("\t@flat int index;", "\t@flat\n\tint index;")
+        .replace("@gpu pixel ", "@gpu\tpixel\n")
+    )
+    assert messy != _GPU_SURFACE
+    result = formatted(messy, **style)
+    assert formatted(result, **style) == result
+    if not style:
+        assert result == _GPU_SURFACE

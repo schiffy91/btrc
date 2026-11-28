@@ -95,7 +95,6 @@ class FunctionLowerer:
         self._calls = calls
         self._control_flow = control_flow
         self._collections = collections
-        self._emitted_gpu_functions: set[str] = set()
         self._last_lambda_id = 0
         self._normalizing_void_main = False
 
@@ -300,27 +299,9 @@ class FunctionLowerer:
     def emit_function_decl(self, decl: FunctionDecl):
         """Lower a top-level FunctionDecl to an IRFunctionDef or forward decl."""
         provenance = CallableProvenance(self._analyzed, self._session, self._types, self._signatures, self._expressions)
-        if decl.is_gpu:
-            if decl.name in self._emitted_gpu_functions:
-                return
-            self._gpu.emit_gpu_kernel(decl)
-            fallback = self._gpu.plan_gpu_cpu_fallback(decl, provenance)
-            if fallback is not None:
-                with (
-                    self.isolated_function_context(
-                        fallback.item_return_c_type,
-                        fallback.item_return_type,
-                    ),
-                    self._gpu.gpu_cpu_item_scope(fallback),
-                ):
-                    body = self._statements.lower_block(
-                        fallback.source,
-                        provenance,
-                        local_bindings=fallback.local_bindings,
-                        callable_bindings=fallback.callable_bindings,
-                    )
-                self._gpu.materialize_gpu_cpu_fallback(fallback, body)
-            self._emitted_gpu_functions.add(decl.name)
+        if decl.gpu is not None:
+            # An entry point's body is never compiled to C (section 2.9);
+            # GpuLowerer builds it into the unit's IRGpuModule.
             return
         ret_type = self._types.render(decl.return_type) if decl.return_type else "void"
         if decl.name == "main" and ret_type == "void":

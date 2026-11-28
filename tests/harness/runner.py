@@ -44,16 +44,14 @@ from tests.harness.native_build import NativeCorpusBuild
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.harness.runner_capabilities import (
     TARGET_CAPABILITIES,
-    darwin_gpu_flags,
     declared_capabilities,
     loopback_listener_error,
+    program_skip_reason,
     target_capability_error,
 )
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
 BTRC_TEST_DIR = os.path.join(_REPO_ROOT, "tests", "corpus")
-_GPU_DIR = os.path.join(_REPO_ROOT, "src", "runtime", "gpu")
-_GPU_BUILD = os.path.join(_REPO_ROOT, "build", "stdlib", "GPU")
 
 # Compiler and flags configurable via environment; the compiler defaults to
 # default_c_compiler() from tests/harness/c_toolchains.py.
@@ -254,12 +252,15 @@ def _transpile_btrc_module_units(btrcc, btrc_path, directory):
 
 
 def _gcc_flags(c_source, c_path, bin_path, *, native=False):
-    """Build the emitted-C command, including the compiler-only compute runtime
-    and any separately compiled runtime object the emitted C retains."""
+    """Build the emitted-C command, including any separately compiled runtime
+    object the emitted C retains. A native build takes only the C flags: its
+    link plan supplies the rest."""
     runtime_objects = RuntimeObjects.selected([c_source])
     host = {"Windows": "windows", "Darwin": "macos"}.get(platform.system(), "linux")
     # Counting lines takes an unoptimised, instrumented build, whatever the gate's own flags ask for.
     c_flags = [*BTRC_CFLAGS, *(LineCoverage.FLAGS if LINE_COVERAGE is not None else ())]
+    if native:
+        return [*c_flags], [*c_flags]
     gcc_flags = [
         *BTRC_CC,
         *c_flags,
@@ -272,30 +273,6 @@ def _gcc_flags(c_source, c_path, bin_path, *, native=False):
     ]
     if "pthread.h" in c_source:
         gcc_flags.append("-lpthread")
-    dependency_start = len(gcc_flags)
-    if "btrc_gpu_compute_internal.h" in c_source:
-        if not os.path.isfile(os.path.join(_GPU_BUILD, "libbtrc_gpu.a")):
-            pytest.skip("Compute runtime not built (run make gpu)")
-        gcc_flags.extend([f"-I{_GPU_DIR}", f"-L{_GPU_BUILD}", "-lbtrc_gpu"])
-        dependency_cflags = os.environ.get("GPU_CFLAGS")
-        dependency_ldflags = os.environ.get("GPU_LDFLAGS")
-        if bool(dependency_cflags) != bool(dependency_ldflags):
-            pytest.skip("WebGPU toolchain is unavailable: GPU_CFLAGS and GPU_LDFLAGS must be set together")
-        if dependency_cflags and dependency_ldflags:
-            gcc_flags.extend(shlex.split(dependency_cflags))
-            gcc_flags.extend(shlex.split(dependency_ldflags))
-        elif platform.system() == "Darwin":
-            platform_flags, error = darwin_gpu_flags()
-            if error:
-                pytest.skip(error)
-            gcc_flags.extend(platform_flags)
-        elif platform.system() == "Linux":
-            gcc_flags.extend(["-lwgpu_native", "-lpthread"])
-        else:
-            pytest.skip(f"WebGPU toolchain is unavailable on {platform.system()}: set GPU_CFLAGS and GPU_LDFLAGS")
-    if native:
-        compile_flags, link_flags = NativeCorpusBuild.split_dependency_flags(gcc_flags[dependency_start:])
-        return [*c_flags, *compile_flags], [*c_flags, *link_flags]
     return gcc_flags
 
 
@@ -349,6 +326,8 @@ def _compile_run_check(c_source, btrc_path, btrc_file):
             Path(bin_path), *((native_lines,) if native_lines else ())
         ):
             LINE_COVERAGE.unrecorded(btrc_file)  # it ended without exiting, so gcov wrote nothing
+        if reason := program_skip_reason(run_result.returncode, run_result.stdout, run_result.stderr):
+            pytest.skip(reason)
         assert run_result.returncode == 0, (
             f"Program exited with {run_result.returncode}:\nstdout: {run_result.stdout}\nstderr: {run_result.stderr}"
         )

@@ -1,17 +1,29 @@
-#include <assert.h>
-#include <btrc_gpu_compute_internal.h>
+import Library.Testing.Expect;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
 
-@gpu int[] copy(int[] values) {
-	int i = gpu_id();
-	return values[i];
+@gpu compute void copy(ElementIndex element, ReadBuffer<int> values, ReadWriteBuffer<int> result) {
+	int i = element.index;
+	result[element.index] = values[i];
+	return;
 }
 
 int main() {
-	int[] values = {3, 5};
-	var output = copy(values);
-	output = copy(output);
-	assert(output[0] == 3);
-	assert(output[1] == 5);
+	Array<int> values = Array(2);
+	values.set(0, 3);
+	values.set(1, 5);
+	var device = GPUDevice.openForCompute();
+	var input = new GPUBuffer<int>(device, values.length);
+	input.write(values);
+	var output = new GPUBuffer<int>(device, values.length);
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch(copy, values.length, input, output);
+	batch.dispatch(copy, values.length, output, input);
+	batch.submitAndWait();
+	var result = input.toArray();
+	Expect.isTrue(result.get(0) == 3);
+	Expect.isTrue(result.get(1) == 5);
 	print("PASS: test_gpu_inferred_array_result");
 	return 0;
 }

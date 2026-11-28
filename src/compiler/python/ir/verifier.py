@@ -8,7 +8,6 @@ from typing import ClassVar
 
 from .nodes import (
     CType,
-    GpuDispatchNames,
     IRAddressOf,
     IRAssign,
     IRBinOp,
@@ -35,7 +34,7 @@ from .nodes import (
     IRFunctionRef,
     IRGlobalDecl,
     IRGoto,
-    IRGpuKernel,
+    IRGpuDescriptor,
     IRHelperDecl,
     IRIf,
     IRInclude,
@@ -56,6 +55,7 @@ from .nodes import (
     IRObjectiveCSelector,
     IRParam,
     IRReturn,
+    IRStaticAssert,
     IRStmtExpr,
     IRStructDef,
     IRStructField,
@@ -171,9 +171,6 @@ class IRVerifier:
         if not self._jump_nodes:
             return
         visited: set[int] = set()
-        for kernel in self.module.gpu_kernels:
-            if any(isinstance(node, (IRGoto, IRLabel)) for node in kernel.walk()):
-                raise ValueError("IR goto and label are not allowed in GPU kernels")
         for function in self.module.function_defs:
             self._validate_jump_body(function.body, visited)
         for declaration in self.module.objective_c_classes:
@@ -246,10 +243,6 @@ class IRVerifier:
                 self._collect_jump_sites(child, path, region, in_expression, labels, jumps, visited)
             return
         if not isinstance(value, IRNode):
-            return
-        if isinstance(value, IRGpuKernel):
-            if any(isinstance(node, (IRGoto, IRLabel)) for node in value.walk()):
-                raise ValueError("IR goto and label are not allowed in GPU kernels")
             return
         if isinstance(value, IRObjectiveCBlock):
             self._validate_jump_body(value.body, visited)
@@ -641,10 +634,11 @@ class IRVerifier:
             ("typedef_defs", IRTypedefDef),
             ("tagged_union_defs", IRTaggedUnionDef),
             ("struct_defs", IRStructDef),
+            ("static_asserts", IRStaticAssert),
+            ("gpu_descriptors", IRGpuDescriptor),
             ("global_decls", IRGlobalDecl),
             ("objective_c_classes", IRObjectiveCClass),
             ("function_defs", IRFunctionDef),
-            ("gpu_kernels", IRGpuKernel),
         )
         for field_name, expected_type in declaration_fields:
             declarations = getattr(self.module, field_name)
@@ -742,11 +736,7 @@ class IRVerifier:
                 raise TypeError("IRStructDef.is_union requires bool")
             if not struct.name:
                 raise ValueError("an untagged record is legal only as an anonymous member")
-            self._validate_record(
-                struct.fields,
-                fam_allowed=not struct.is_union,
-                plain=GpuDispatchNames.is_uniforms_record(struct.name),
-            )
+            self._validate_record(struct.fields, fam_allowed=not struct.is_union, plain=False)
         for tagged in self.module.tagged_union_defs:
             for variant in tagged.variants:
                 for value in variant.fields:

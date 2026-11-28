@@ -217,7 +217,7 @@ class RealtimeAnalyzer:
             self._effect(callable_, "ARC", f"managed property {kind}", declaration)
         if isinstance(declaration, ast.MethodDecl) and declaration.is_constructor:
             self._effect(callable_, "allocation", "constructor entry", declaration)
-        if getattr(declaration, "is_gpu", False):
+        if getattr(declaration, "gpu", None) is not None:
             self._effect(callable_, "runtime", "GPU dispatch", declaration)
         if not isinstance(declaration, ast.PropertyDecl) and callable_.body is None:
             source = getattr(declaration, "source_file", None)
@@ -491,6 +491,9 @@ class RealtimeAnalyzer:
             name = callee.name
             if name in callable_.local_names or name in self.index.global_declarations:
                 self._effect(callable_, "unknown", f"indirect call through '{name}'", call)
+                return
+            if id(call) in self.session.gpu_value_call_ids:
+                # Built-in value constructors and functions are pure runtime helpers.
                 return
             declaration = self.index.function_table.get(name)
             if declaration is not None and id(call) not in self.session.hosted_call_ids:

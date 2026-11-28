@@ -157,8 +157,8 @@ class AggregateValueLowerer {
 
 	private bool collectionClass(string name) { return name == "Array" || name == "List" || name == "Map" || name == "Set" || name == "Vector"; }
 
-	public void rejectVariableArrayInitializer(Node? typeExpr, Node? initializer, bool gpuResult, string subject) {
-		if (typeExpr == null || initializer == null || gpuResult) {
+	public void rejectVariableArrayInitializer(Node? typeExpr, Node? initializer, string subject) {
+		if (typeExpr == null || initializer == null) {
 			return;
 		}
 		Node arrayType = typeExpr;

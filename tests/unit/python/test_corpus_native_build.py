@@ -70,9 +70,7 @@ def test_target_corpus_retains_native_plan(frontend, native_program, tmp_path, r
     bundle.mkdir()
     compiler = request.getfixturevalue("immutable_btrcc") if frontend == "selfhost" else None
     flags = ("-std=c11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-DCORPUS_NATIVE_VALUE=42", "-O1")
-    configuration = target_runner.BuildConfiguration(
-        row.label, tmp_path / "work", bundle, compiler, flags, "unused", None
-    )
+    configuration = target_runner.BuildConfiguration(row.label, tmp_path / "work", bundle, compiler, flags)
     builder = target_runner.ProgramBuilder(configuration, target_runner.TargetRows.toolchain(row))
     result = builder.build(target_runner.CorpusProgram("Main.btrc"), frontend)
     assert result.status == "built", result.reason

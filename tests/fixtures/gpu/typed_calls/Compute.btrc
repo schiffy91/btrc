@@ -1,0 +1,29 @@
+import ./Bindings.btrc;
+struct StrokeSettings {
+	float radius;
+	Float2 startPoint;
+	int erase;
+}
+
+@gpu compute void paintStroke(PixelCoordinate pixel, StrokeSettings settings, ReadTexture2D prevMask, WriteTexture2D<R8Unorm> nextMask) {
+	Float4 value = prevMask.load(pixel.column, pixel.row);
+	nextMask.store(pixel.column, pixel.row, value * settings.radius);
+}
+
+@gpu compute void scale(ElementIndex element, float factor, bool flip, ReadBuffer<float> input, ReadWriteBuffer<float> output) { output[element.index] = input[element.index] * factor; }
+
+int main() {
+	var batch = GPUCommandBatch();
+	StrokeSettings settings;
+	settings.radius = 2.0f;
+	var prevMask = GPUTexture2D();
+	var nextMask = GPUTexture2D();
+	batch.dispatch2D(paintStroke, 4, 4, settings, prevMask, nextMask);
+	var input = new GPUBuffer<float>(8);
+	IGPUBuffer erased = new GPUBuffer<float>(8);
+	batch.dispatch(scale, 8, 2.0f, true, input, erased);
+	GPUComputeShader kernel = scale;
+	if (kernel == scale) { print("same"); }
+	print(f"{batch.dispatched}");
+	return 0;
+}

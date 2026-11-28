@@ -1,12 +1,13 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] vectorSub(float[] a, float[] b) {
-	int i = gpu_id();
-	return a[i] - b[i];
+@gpu compute void vectorSub(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] - b[i];
+	return;
 }
 
 int main() {
-	assert(100 - 1 == 99);
+	Expect.isTrue(100 - 1 == 99);
 	print("PASS: test_gpu_subtract");
 	return 0;
 }

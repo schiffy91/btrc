@@ -49,6 +49,12 @@ from tests.unit.btrc.production_readiness_harness import compile_diagnostic_pair
             "compiler-reserved 'btrc_' prefix",
         ),
         (
+            # Only a bound native header may declare a GPU driver function.
+            "extern bool btrc_gpu_available(); int main() { return 0; }",
+            "btrc_gpu_available",
+            "compiler-reserved 'btrc_' prefix",
+        ),
+        (
             "#define _Hidden 1\nint main() { return 0; }",
             "_Hidden",
             "reserved by C11",
@@ -216,7 +222,6 @@ def test_magic_methods_and_nonprefix_btrc_names_run_strictly(
         #define IDENTITY(Number___add__) Number___add__
         #define FREE_IDENTITY(free) free
         #define LENGTH(value) strlen(value)
-        extern bool btrc_gpu_available();
         int btrcTestValue() { return 22; }
         class Number {
             public int value;
@@ -380,3 +385,30 @@ def test_hosted_macro_parameter_names_cover_generated_c_boundaries(
         assert wrapper is not None
         assert len(re.findall(r"^\s*return\b", wrapper.group(1), re.MULTILINE)) == 1
         strict_c11_matrix(artifact, tmp_path)
+
+
+def test_a_gpu_specialization_stays_out_of_the_gpu_driver_namespace(
+    semantic_btrcc: Path,
+    tmp_path: Path,
+) -> None:
+    """btrc_gpu_ is the GPU driver ABI's, so gpu<int> takes the encoded spelling in both compilers."""
+
+    source = """
+        class gpu<T> {
+            public T value;
+            public gpu(T value) { self.value = value; }
+            public T get() { return self.value; }
+            public U pick<U>(U other) { return other; }
+        }
+        int main() {
+            gpu<int> box = new gpu<int>(4);
+            return box.get() + box.pick(2) == 6 ? 0 : 1;
+        }
+    """
+    spellings = []
+    for artifact in compile_snippet_pair(semantic_btrcc, tmp_path, source, "gpu-specialization"):
+        generated = artifact[1].read_text()
+        assert re.search(r"\bbtrc_gpu", generated) is None
+        spellings.append(sorted(set(re.findall(r"\bbtrc_ZQ[gm]\w+", generated))))
+        strict_c11_matrix(artifact, tmp_path)
+    assert spellings[0] and spellings[0] == spellings[1]

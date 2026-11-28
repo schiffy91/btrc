@@ -340,53 +340,6 @@ class StatementLowerer:
             node,
             provenance,
         )
-        if (
-            isinstance(plan.initializer, CallExpr)
-            and self._gpu.output_gpu_call_name(plan.initializer, provenance) is not None
-        ):
-            size_setup: list[IRStmt] = []
-            explicit_size = None
-            if plan.array_size is not None:
-                size_declaration = IRVarDecl(
-                    c_type=CType(text="int"),
-                    name=self._session.fresh_temp("__gpu_output_size"),
-                    init=self._expressions.lower_expr(
-                        plan.array_size,
-                        provenance,
-                    ),
-                )
-                self._session.record_declaration(size_declaration)
-                size_setup.append(size_declaration)
-                explicit_size = IRVar(name=size_declaration.name)
-            output = self._gpu.lower_gpu_output_declaration(
-                plan.initializer,
-                IRVar(name=plan.c_name),
-                self._expressions.lower_gpu_arguments(plan.initializer, provenance),
-                provenance,
-            )
-            # A declared bound is the writable capacity; the dispatch length is
-            # how much of it the kernel actually fills, and that is what
-            # iteration and chained dispatch must see.
-            dispatch_bound = self._storage.materialize_dispatch_length(output.array_length or IRLiteral(text="0"))
-            array_size = (
-                self._storage.materialize_array_size(plan, explicit_size)
-                if explicit_size is not None
-                else dispatch_bound.physical
-            )
-            declaration = self._storage.materialize_declaration(
-                plan,
-                provenance,
-                initializer=None,
-                array_size=array_size,
-                logical_length=dispatch_bound.logical,
-            )
-            return [
-                *size_setup,
-                *output.setup,
-                *dispatch_bound.setup,
-                *declaration,
-                IRExprStmt(expr=output.call),
-            ]
         self._storage.validate_declaration_initializer(plan)
         if plan.initializer is not None:
             self._callable_boundaries.reject_local_declaration(
@@ -540,16 +493,6 @@ class StatementLowerer:
         if isinstance(node, LabelStmt):
             return self._control_flow.lower_label(node, provenance)
         if isinstance(node, ReturnStmt):
-            if self._gpu.gpu_cpu_item_return_active():
-                value = (
-                    self._expressions.lower_expr(
-                        node.value,
-                        provenance,
-                    )
-                    if node.value is not None
-                    else None
-                )
-                return self._gpu.materialize_gpu_cpu_item_return(node, value)
             return self.lower_return(
                 node,
                 provenance,

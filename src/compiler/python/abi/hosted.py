@@ -24,7 +24,6 @@ from .generated import (
     HOSTED_FUNCTION_NAMES,
     HOSTED_FUNCTION_ROWS,
     HOSTED_MACRO_NAMES,
-    HOSTED_NATIVE_INTERNAL_NAMES,
     HOSTED_NATIVE_NAMES,
     HOSTED_NORETURN_FUNCTIONS,
     HOSTED_OBJECT_NAMES,
@@ -67,7 +66,6 @@ class HostedAbiRepository:
         # The spec spells the four namespaces and not their union (hosted-abi-families.md).
         self._owned = self._function_names | self._macros | self._objects | self._types
         self._native = frozenset(HOSTED_NATIVE_NAMES)
-        self._native_internal = frozenset(HOSTED_NATIVE_INTERNAL_NAMES)
         self._runtime_adopting = frozenset(HOSTED_RUNTIME_ADOPTING_HELPERS)
         self._noreturn = frozenset(HOSTED_NORETURN_FUNCTIONS)
         self._platform_functions = frozenset(HOSTED_PLATFORM_FUNCTION_NAMES)
@@ -114,10 +112,6 @@ class HostedAbiRepository:
     @property
     def native_names(self) -> frozenset[str]:
         return self._native
-
-    @property
-    def native_internal_names(self) -> frozenset[str]:
-        return self._native_internal
 
     @property
     def noreturn_function_names(self) -> frozenset[str]:

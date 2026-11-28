@@ -1,0 +1,992 @@
+/* Generated shared GPU language data. Do not edit by hand. */
+
+import Library.Core.Collections.Vector;
+
+class GeneratedGpuTargetRow {
+	public string name;
+	public int format;
+	public string backend;
+	public int backendValue;
+
+	public GeneratedGpuTargetRow(string name, int format, string backend, int backendValue) {
+		self.name = name;
+		self.format = format;
+		self.backend = backend;
+		self.backendValue = backendValue;
+	}
+}
+
+class GeneratedGpuPlatformBackendRow {
+	public string platform;
+	public string backend;
+	public string target;
+	public Vector<string> runtimeTargets;
+
+	public GeneratedGpuPlatformBackendRow(string platform, string backend, string target, Vector<string> runtimeTargets) {
+		self.platform = platform;
+		self.backend = backend;
+		self.target = target;
+		self.runtimeTargets = runtimeTargets;
+	}
+}
+
+class GeneratedGpuScalarRow {
+	public string ir;
+	public Vector<string> names;
+	public string c;
+	public int size;
+	public int align;
+	public int features;
+	public int storageFeatures;
+	public string wgsl;
+	public string msl;
+	public string spirv;
+	public string ptx;
+
+	public GeneratedGpuScalarRow(string ir, Vector<string> names, string c, int size, int align, int features, int storageFeatures, string wgsl, string msl, string spirv, string ptx) {
+		self.ir = ir;
+		self.names = names;
+		self.c = c;
+		self.size = size;
+		self.align = align;
+		self.features = features;
+		self.storageFeatures = storageFeatures;
+		self.wgsl = wgsl;
+		self.msl = msl;
+		self.spirv = spirv;
+		self.ptx = ptx;
+	}
+}
+
+class GeneratedGpuValueTypeRow {
+	public string name;
+	public string c;
+	public string scalar;
+	public int rows;
+	public int columns;
+	public int size;
+	public int align;
+	public string wgsl;
+	public string msl;
+
+	public GeneratedGpuValueTypeRow(string name, string c, string scalar, int rows, int columns, int size, int align, string wgsl, string msl) {
+		self.name = name;
+		self.c = c;
+		self.scalar = scalar;
+		self.rows = rows;
+		self.columns = columns;
+		self.size = size;
+		self.align = align;
+		self.wgsl = wgsl;
+		self.msl = msl;
+	}
+}
+
+class GeneratedGpuContextRow {
+	public string name;
+	public string stage;
+	public string shape;
+	public Vector<int> workgroup;
+	public Vector<string> memberNames;
+	public Vector<string> memberTypes;
+
+	public GeneratedGpuContextRow(string name, string stage, string shape, Vector<int> workgroup, Vector<string> memberNames, Vector<string> memberTypes) {
+		self.name = name;
+		self.stage = stage;
+		self.shape = shape;
+		self.workgroup = workgroup;
+		self.memberNames = memberNames;
+		self.memberTypes = memberTypes;
+	}
+}
+
+class GeneratedGpuMethodRow {
+	public string name;
+	public Vector<string> params;
+	public string returns;
+	public Vector<string> stages;
+
+	public GeneratedGpuMethodRow(string name, Vector<string> params, string returns, Vector<string> stages) {
+		self.name = name;
+		self.params = params;
+		self.returns = returns;
+		self.stages = stages;
+	}
+}
+
+class GeneratedGpuResourceRow {
+	public string name;
+	public string kind;
+	public string access;
+	public Vector<string> stages;
+	public int slots;
+	public int dimension;
+	public string argument;
+	public string binds;
+	public string handle;
+	public Vector<string> memberNames;
+	public Vector<string> memberTypes;
+	public Vector<GeneratedGpuMethodRow> methods;
+
+	public GeneratedGpuResourceRow(string name, string kind, string access, Vector<string> stages, int slots, int dimension, string argument, string binds, string handle, Vector<string> memberNames, Vector<string> memberTypes, Vector<GeneratedGpuMethodRow> methods) {
+		self.name = name;
+		self.kind = kind;
+		self.access = access;
+		self.stages = stages;
+		self.slots = slots;
+		self.dimension = dimension;
+		self.argument = argument;
+		self.binds = binds;
+		self.handle = handle;
+		self.memberNames = memberNames;
+		self.memberTypes = memberTypes;
+		self.methods = methods;
+	}
+}
+
+class GeneratedGpuCallTypeRow {
+	public string name;
+	public string stage;
+	public string c;
+
+	public GeneratedGpuCallTypeRow(string name, string stage, string c) {
+		self.name = name;
+		self.stage = stage;
+		self.c = c;
+	}
+}
+
+class GeneratedGpuFormatRow {
+	public string name;
+	public int value;
+	public string sample;
+	public string wgsl;
+	public string msl;
+	public string spirv;
+
+	public GeneratedGpuFormatRow(string name, int value, string sample, string wgsl, string msl, string spirv) {
+		self.name = name;
+		self.value = value;
+		self.sample = sample;
+		self.wgsl = wgsl;
+		self.msl = msl;
+		self.spirv = spirv;
+	}
+}
+
+class GeneratedGpuSignatureRow {
+	public string returns;
+	public Vector<string> params;
+
+	public GeneratedGpuSignatureRow(string returns, Vector<string> params) {
+		self.returns = returns;
+		self.params = params;
+	}
+}
+
+/* Each backend column alternates an operand class and its spelling,
+ * starting with "default". */
+class GeneratedGpuFunctionRow {
+	public string name;
+	public Vector<GeneratedGpuSignatureRow> signatures;
+	public string stage;
+	public string op;
+	public Vector<string> wgsl;
+	public Vector<string> msl;
+	public Vector<string> spirv;
+	public Vector<string> ptx;
+
+	public GeneratedGpuFunctionRow(string name, Vector<GeneratedGpuSignatureRow> signatures, string stage, string op, Vector<string> wgsl, Vector<string> msl, Vector<string> spirv, Vector<string> ptx) {
+		self.name = name;
+		self.signatures = signatures;
+		self.stage = stage;
+		self.op = op;
+		self.wgsl = wgsl;
+		self.msl = msl;
+		self.spirv = spirv;
+		self.ptx = ptx;
+	}
+}
+
+class GeneratedGpuData {
+	public Vector<string> limitNames;
+	public Vector<int> limitValues;
+	public Vector<string> featureNames;
+	public Vector<GeneratedGpuTargetRow> targets;
+	public Vector<GeneratedGpuPlatformBackendRow> platformBackends;
+	/* The operations of [signed_wrapping], then alternating backend and rule. */
+	public Vector<string> signedWrappingOps;
+	public Vector<string> signedWrapping;
+	public Vector<GeneratedGpuScalarRow> scalars;
+	public Vector<GeneratedGpuValueTypeRow> valueTypes;
+	public Vector<GeneratedGpuContextRow> contextTypes;
+	public Vector<GeneratedGpuResourceRow> resourceTypes;
+	public Vector<GeneratedGpuCallTypeRow> callTypes;
+	public string renderPipeline;
+	public string erasedBuffer;
+	public string erasedBufferHandle;
+	public Vector<GeneratedGpuFormatRow> formats;
+	public Vector<GeneratedGpuFunctionRow> functions;
+	public Vector<string> bfloat16ToFloat;
+	public Vector<string> bfloat16FromFloat;
+	public Vector<string> reservedWords;
+
+	public GeneratedGpuData() {
+		self.limitNames = ["binding_slots", "color_targets", "vertex_buffers", "vertex_attributes", "workgroup_extents", "uniform_block_alignment"];
+		self.limitValues = [16, 8, 8, 16, 3, 16];
+		self.featureNames = ["FLOAT16", "BFLOAT16", "INT64", "STORAGE_8BIT", "STORAGE_16BIT", "FORMATLESS_STORAGE"];
+		self.targets = [];
+		self.targets.push(GeneratedGpuTargetRow("msl", 1, "metal", 1));
+		self.targets.push(GeneratedGpuTargetRow("spirv", 3, "vulkan", 2));
+		self.targets.push(GeneratedGpuTargetRow("ptx", 4, "cuda", 3));
+		self.targets.push(GeneratedGpuTargetRow("wgsl", 5, "wgpu", 4));
+		self.platformBackends = [];
+		self.platformBackends.push(GeneratedGpuPlatformBackendRow("macos", "metal", "msl", []));
+		self.platformBackends.push(GeneratedGpuPlatformBackendRow("ios", "metal", "msl", []));
+		self.platformBackends.push(GeneratedGpuPlatformBackendRow("linux", "wgpu", "wgsl", ["spirv"]));
+		self.platformBackends.push(GeneratedGpuPlatformBackendRow("windows", "wgpu", "wgsl", ["spirv"]));
+		self.platformBackends.push(GeneratedGpuPlatformBackendRow("android", "wgpu", "wgsl", ["spirv"]));
+		self.signedWrappingOps = ["add", "sub", "mul", "neg"];
+		self.signedWrapping = ["wgsl", "native", "msl", "unsigned", "spirv", "native", "ptx", "native"];
+		self.scalars = [];
+		self.scalars.push(GeneratedGpuScalarRow("bool", ["bool"], "bool", 1, 1, 0, 8, "bool", "bool", "OpTypeBool", "u8"));
+		self.scalars.push(GeneratedGpuScalarRow("u8", ["unsigned char", "byte"], "unsigned char", 1, 1, 8, 8, "", "uchar", "OpTypeInt 8 0", "u8"));
+		self.scalars.push(GeneratedGpuScalarRow("i32", ["int"], "int", 4, 4, 0, 0, "i32", "int", "OpTypeInt 32 1", "s32"));
+		self.scalars.push(GeneratedGpuScalarRow("u32", ["uint", "unsigned int"], "unsigned int", 4, 4, 0, 0, "u32", "uint", "OpTypeInt 32 0", "u32"));
+		self.scalars.push(GeneratedGpuScalarRow("i64", ["int64_t"], "int64_t", 8, 8, 4, 4, "", "long", "OpTypeInt 64 1", "s64"));
+		self.scalars.push(GeneratedGpuScalarRow("u64", ["uint64_t"], "uint64_t", 8, 8, 4, 4, "", "ulong", "OpTypeInt 64 0", "u64"));
+		self.scalars.push(GeneratedGpuScalarRow("f32", ["float"], "float", 4, 4, 0, 0, "f32", "float", "OpTypeFloat 32", "f32"));
+		self.scalars.push(GeneratedGpuScalarRow("f16", ["Float16"], "btrc_Float16", 2, 2, 17, 17, "", "half", "OpTypeFloat 16", "b16"));
+		self.scalars.push(GeneratedGpuScalarRow("bf16", ["BFloat16"], "btrc_BFloat16", 2, 2, 18, 18, "", "bfloat", "OpTypeInt 16 0", "b16"));
+		self.valueTypes = [];
+		self.valueTypes.push(GeneratedGpuValueTypeRow("Float2", "btrc_Float2", "f32", 2, 0, 8, 8, "vec2<f32>", "float2"));
+		self.valueTypes.push(GeneratedGpuValueTypeRow("Float3", "btrc_Float3", "f32", 3, 0, 16, 16, "vec3<f32>", "float3"));
+		self.valueTypes.push(GeneratedGpuValueTypeRow("Float4", "btrc_Float4", "f32", 4, 0, 16, 16, "vec4<f32>", "float4"));
+		self.valueTypes.push(GeneratedGpuValueTypeRow("Int2", "btrc_Int2", "i32", 2, 0, 8, 8, "vec2<i32>", "int2"));
+		self.valueTypes.push(GeneratedGpuValueTypeRow("Int3", "btrc_Int3", "i32", 3, 0, 16, 16, "vec3<i32>", "int3"));
+		self.valueTypes.push(GeneratedGpuValueTypeRow("Int4", "btrc_Int4", "i32", 4, 0, 16, 16, "vec4<i32>", "int4"));
+		self.valueTypes.push(GeneratedGpuValueTypeRow("UInt2", "btrc_UInt2", "u32", 2, 0, 8, 8, "vec2<u32>", "uint2"));
+		self.valueTypes.push(GeneratedGpuValueTypeRow("UInt3", "btrc_UInt3", "u32", 3, 0, 16, 16, "vec3<u32>", "uint3"));
+		self.valueTypes.push(GeneratedGpuValueTypeRow("UInt4", "btrc_UInt4", "u32", 4, 0, 16, 16, "vec4<u32>", "uint4"));
+		self.valueTypes.push(GeneratedGpuValueTypeRow("Matrix3x3", "btrc_Matrix3x3", "f32", 3, 3, 48, 16, "mat3x3<f32>", "float3x3"));
+		self.valueTypes.push(GeneratedGpuValueTypeRow("Matrix4x4", "btrc_Matrix4x4", "f32", 4, 4, 64, 16, "mat4x4<f32>", "float4x4"));
+		self.contextTypes = [];
+		self.contextTypes.push(GeneratedGpuContextRow("ElementIndex", "compute", "elements", [64, 1, 1], ["index", "count"], ["int", "int"]));
+		self.contextTypes.push(GeneratedGpuContextRow("PixelCoordinate", "compute", "pixels", [8, 8, 1], ["column", "row", "width", "height", "normalizedX", "normalizedY"], ["int", "int", "int", "int", "float", "float"]));
+		self.contextTypes.push(GeneratedGpuContextRow("WorkgroupPosition", "compute", "groups", [], ["globalIndex", "localIndex", "groupIndex", "groupSize", "groupCount"], ["Int3", "Int3", "Int3", "Int3", "Int3"]));
+		self.contextTypes.push(GeneratedGpuContextRow("VertexContext", "vertex", "", [], ["vertexIndex", "instanceIndex"], ["int", "int"]));
+		self.resourceTypes = [];
+		self.pushResources();
+		self.callTypes = [];
+		self.callTypes.push(GeneratedGpuCallTypeRow("GPUComputeShader", "compute", "const BtrcGpuShaderDescriptor*"));
+		self.callTypes.push(GeneratedGpuCallTypeRow("GPUVertexShader", "vertex", "const BtrcGpuShaderDescriptor*"));
+		self.callTypes.push(GeneratedGpuCallTypeRow("GPUPixelShader", "pixel", "const BtrcGpuShaderDescriptor*"));
+		self.callTypes.push(GeneratedGpuCallTypeRow("GPUArguments", "", "BtrcGpuArguments"));
+		self.renderPipeline = "GPURenderPipeline";
+		self.erasedBuffer = "IGPUBuffer";
+		self.erasedBufferHandle = "driverBuffer";
+		self.formats = [];
+		self.formats.push(GeneratedGpuFormatRow("R8Unorm", 1, "f32", "r8unorm", "MTLPixelFormatR8Unorm", "R8"));
+		self.formats.push(GeneratedGpuFormatRow("Rg8Unorm", 2, "f32", "rg8unorm", "MTLPixelFormatRG8Unorm", "Rg8"));
+		self.formats.push(GeneratedGpuFormatRow("Rgba8Unorm", 3, "f32", "rgba8unorm", "MTLPixelFormatRGBA8Unorm", "Rgba8"));
+		self.formats.push(GeneratedGpuFormatRow("Bgra8Unorm", 5, "f32", "bgra8unorm", "MTLPixelFormatBGRA8Unorm", "Unknown"));
+		self.formats.push(GeneratedGpuFormatRow("Rgb10a2Unorm", 7, "f32", "rgb10a2unorm", "MTLPixelFormatRGB10A2Unorm", "Rgb10A2"));
+		self.formats.push(GeneratedGpuFormatRow("R16UInt", 8, "u32", "r16uint", "MTLPixelFormatR16Uint", "R16ui"));
+		self.formats.push(GeneratedGpuFormatRow("R16Float", 9, "f32", "r16float", "MTLPixelFormatR16Float", "R16f"));
+		self.formats.push(GeneratedGpuFormatRow("Rg16Float", 10, "f32", "rg16float", "MTLPixelFormatRG16Float", "Rg16f"));
+		self.formats.push(GeneratedGpuFormatRow("Rgba16Float", 11, "f32", "rgba16float", "MTLPixelFormatRGBA16Float", "Rgba16f"));
+		self.formats.push(GeneratedGpuFormatRow("R32UInt", 12, "u32", "r32uint", "MTLPixelFormatR32Uint", "R32ui"));
+		self.formats.push(GeneratedGpuFormatRow("R32SInt", 13, "i32", "r32sint", "MTLPixelFormatR32Sint", "R32i"));
+		self.formats.push(GeneratedGpuFormatRow("R32Float", 14, "f32", "r32float", "MTLPixelFormatR32Float", "R32f"));
+		self.formats.push(GeneratedGpuFormatRow("Rg32Float", 15, "f32", "rg32float", "MTLPixelFormatRG32Float", "Rg32f"));
+		self.formats.push(GeneratedGpuFormatRow("Rgba32Float", 16, "f32", "rgba32float", "MTLPixelFormatRGBA32Float", "Rgba32f"));
+		self.functions = [];
+		self.pushFunctions0();
+		self.pushFunctions1();
+		self.pushFunctions2();
+		self.pushFunctions3();
+		self.pushFunctions4();
+		self.pushFunctions5();
+		self.bfloat16ToFloat = ["wide = zero_extend value", "bits = shift_left wide 16", "result = bitcast_float bits"];
+		self.bfloat16FromFloat = ["bits = bitcast_uint value", "high = shift_right bits 16", "tie = and high 1", "bias = add tie 32767", "rounded = add bits bias", "nearest = shift_right rounded 16", "quiet = or high 64", "is_nan = is_nan value", "result = select is_nan quiet nearest"];
+		self.reservedWords = [];
+		self.pushReservedWords();
+	}
+
+	private void pushResources() {
+		{
+			Vector<GeneratedGpuMethodRow> methods = [];
+			self.resourceTypes.push(GeneratedGpuResourceRow("ReadBuffer", "buffer", "read", ["compute", "vertex", "pixel"], 1, 0, "element", "GPUBuffer", "driverBuffer", ["length"], ["int"], methods));
+		}
+		{
+			Vector<GeneratedGpuMethodRow> methods = [];
+			self.resourceTypes.push(GeneratedGpuResourceRow("ReadWriteBuffer", "buffer", "readwrite", ["compute"], 1, 0, "element", "GPUBuffer", "driverBuffer", ["length"], ["int"], methods));
+		}
+		{
+			Vector<GeneratedGpuMethodRow> methods = [];
+			methods.push(GeneratedGpuMethodRow("load", ["int", "int"], "C", []));
+			methods.push(GeneratedGpuMethodRow("sample", ["Sampler", "Float2"], "Float4", ["pixel"]));
+			methods.push(GeneratedGpuMethodRow("sampleLevel", ["Sampler", "Float2", "float"], "Float4", []));
+			self.resourceTypes.push(GeneratedGpuResourceRow("ReadTexture2D", "texture", "read", ["compute", "vertex", "pixel"], 1, 1, "texel", "GPUTexture2D", "driverTexture", ["width", "height"], ["int", "int"], methods));
+		}
+		{
+			Vector<GeneratedGpuMethodRow> methods = [];
+			methods.push(GeneratedGpuMethodRow("store", ["int", "int", "Float4"], "void", []));
+			self.resourceTypes.push(GeneratedGpuResourceRow("WriteTexture2D", "storage", "write", ["compute"], 1, 1, "format", "GPUTexture2D", "driverTexture", ["width", "height"], ["int", "int"], methods));
+		}
+		{
+			Vector<GeneratedGpuMethodRow> methods = [];
+			methods.push(GeneratedGpuMethodRow("sample", ["Float2"], "Float4", ["pixel"]));
+			methods.push(GeneratedGpuMethodRow("sampleLevel", ["Float2", "float"], "Float4", []));
+			methods.push(GeneratedGpuMethodRow("load", ["int", "int"], "Float4", []));
+			self.resourceTypes.push(GeneratedGpuResourceRow("SampledTexture2D", "sampled", "read", ["compute", "vertex", "pixel"], 2, 1, "", "GPUTexture2D", "driverTexture", ["width", "height"], ["int", "int"], methods));
+		}
+		{
+			Vector<GeneratedGpuMethodRow> methods = [];
+			methods.push(GeneratedGpuMethodRow("sample", ["Float2", "int"], "Float4", ["pixel"]));
+			methods.push(GeneratedGpuMethodRow("sampleLevel", ["Float2", "int", "float"], "Float4", []));
+			methods.push(GeneratedGpuMethodRow("load", ["int", "int", "int"], "Float4", []));
+			self.resourceTypes.push(GeneratedGpuResourceRow("Texture2DArray", "sampled", "read", ["compute", "vertex", "pixel"], 2, 2, "", "GPUTexture2DArray", "driverTexture", ["width", "height", "layers"], ["int", "int", "int"], methods));
+		}
+		{
+			Vector<GeneratedGpuMethodRow> methods = [];
+			methods.push(GeneratedGpuMethodRow("sample", ["Float3"], "Float4", ["pixel"]));
+			methods.push(GeneratedGpuMethodRow("sampleLevel", ["Float3", "float"], "Float4", []));
+			methods.push(GeneratedGpuMethodRow("load", ["int", "int", "int"], "Float4", []));
+			self.resourceTypes.push(GeneratedGpuResourceRow("Texture3D", "sampled", "read", ["compute", "vertex", "pixel"], 2, 3, "", "GPUTexture3D", "driverTexture", ["width", "height", "depth"], ["int", "int", "int"], methods));
+		}
+		{
+			Vector<GeneratedGpuMethodRow> methods = [];
+			self.resourceTypes.push(GeneratedGpuResourceRow("Sampler", "sampler", "read", ["compute", "vertex", "pixel"], 1, 0, "", "GPUSampler", "driverSampler", [], [], methods));
+		}
+		{
+			Vector<GeneratedGpuMethodRow> methods = [];
+			self.resourceTypes.push(GeneratedGpuResourceRow("SharedMemory", "shared", "readwrite", ["compute"], 0, 0, "element_length", "", "", ["length"], ["int"], methods));
+		}
+	}
+
+	private void pushFunctions0() {
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("N", ["N"]));
+			self.functions.push(GeneratedGpuFunctionRow("abs", signatures, "", "builtin", ["default", "abs"], ["default", "abs", "f", "fabs", "fv", "fabs", "u", "$0", "uv", "$0"], ["default", "GLSL.SAbs", "f", "GLSL.FAbs", "fv", "GLSL.FAbs", "u", "$0", "uv", "$0"], ["default", "inst:abs", "u", "copy", "uv", "copy"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("N", ["N", "N"]));
+			self.functions.push(GeneratedGpuFunctionRow("min", signatures, "", "builtin", ["default", "min"], ["default", "min", "f", "fmin", "fv", "fmin"], ["default", "GLSL.SMin", "f", "GLSL.FMin", "fv", "GLSL.FMin", "u", "GLSL.UMin", "uv", "GLSL.UMin"], ["default", "inst:min"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("N", ["N", "N"]));
+			self.functions.push(GeneratedGpuFunctionRow("max", signatures, "", "builtin", ["default", "max"], ["default", "max", "f", "fmax", "fv", "fmax"], ["default", "GLSL.SMax", "f", "GLSL.FMax", "fv", "GLSL.FMax", "u", "GLSL.UMax", "uv", "GLSL.UMax"], ["default", "inst:max"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("N", ["N", "N", "N"]));
+			self.functions.push(GeneratedGpuFunctionRow("clamp", signatures, "", "builtin", ["default", "clamp"], ["default", "clamp"], ["default", "GLSL.SClamp", "f", "GLSL.FClamp", "fv", "GLSL.FClamp", "u", "GLSL.UClamp", "uv", "GLSL.UClamp"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("G", ["G"]));
+			self.functions.push(GeneratedGpuFunctionRow("sign", signatures, "", "builtin", ["default", "sign"], ["default", "sign", "i", "clamp($0, -1, 1)", "iv", "clamp($0, -1, 1)"], ["default", "GLSL.FSign", "i", "GLSL.SSign", "iv", "GLSL.SSign"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("floor", signatures, "", "builtin", ["default", "floor"], ["default", "floor"], ["default", "GLSL.Floor"], ["default", "inst:cvt.rmi"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("ceil", signatures, "", "builtin", ["default", "ceil"], ["default", "ceil"], ["default", "GLSL.Ceil"], ["default", "inst:cvt.rpi"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("round", signatures, "", "builtin", ["default", "(sign($0) * floor(abs($0) + 0.5))"], ["default", "round"], ["default", "OpFMul(GLSL.FSign($0), GLSL.Floor(OpFAdd(GLSL.FAbs($0), 0.5)))"], ["default", "soft"]));
+		}
+	}
+
+	private void pushFunctions1() {
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("trunc", signatures, "", "builtin", ["default", "trunc"], ["default", "trunc"], ["default", "GLSL.Trunc"], ["default", "inst:cvt.rzi"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("fract", signatures, "", "builtin", ["default", "fract"], ["default", "fract"], ["default", "GLSL.Fract"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("sqrt", signatures, "", "builtin", ["default", "sqrt"], ["default", "sqrt"], ["default", "GLSL.Sqrt"], ["default", "inst:sqrt.rn"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("inverseSqrt", signatures, "", "builtin", ["default", "inverseSqrt"], ["default", "rsqrt"], ["default", "GLSL.InverseSqrt"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("exp", signatures, "", "builtin", ["default", "exp"], ["default", "exp"], ["default", "GLSL.Exp"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("exp2", signatures, "", "builtin", ["default", "exp2"], ["default", "exp2"], ["default", "GLSL.Exp2"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("log", signatures, "", "builtin", ["default", "log"], ["default", "log"], ["default", "GLSL.Log"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("log2", signatures, "", "builtin", ["default", "log2"], ["default", "log2"], ["default", "GLSL.Log2"], ["default", "soft"]));
+		}
+	}
+
+	private void pushFunctions2() {
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F", "F"]));
+			self.functions.push(GeneratedGpuFunctionRow("pow", signatures, "", "builtin", ["default", "pow"], ["default", "pow"], ["default", "GLSL.Pow"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("sin", signatures, "", "builtin", ["default", "sin"], ["default", "sin"], ["default", "GLSL.Sin"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("cos", signatures, "", "builtin", ["default", "cos"], ["default", "cos"], ["default", "GLSL.Cos"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("tan", signatures, "", "builtin", ["default", "tan"], ["default", "tan"], ["default", "GLSL.Tan"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("asin", signatures, "", "builtin", ["default", "asin"], ["default", "asin"], ["default", "GLSL.Asin"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("acos", signatures, "", "builtin", ["default", "acos"], ["default", "acos"], ["default", "GLSL.Acos"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("atan", signatures, "", "builtin", ["default", "atan"], ["default", "atan"], ["default", "GLSL.Atan"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F", "F"]));
+			self.functions.push(GeneratedGpuFunctionRow("atan2", signatures, "", "builtin", ["default", "atan2"], ["default", "atan2"], ["default", "GLSL.Atan2"], ["default", "soft"]));
+		}
+	}
+
+	private void pushFunctions3() {
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("sinh", signatures, "", "builtin", ["default", "sinh"], ["default", "sinh"], ["default", "GLSL.Sinh"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("cosh", signatures, "", "builtin", ["default", "cosh"], ["default", "cosh"], ["default", "GLSL.Cosh"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("tanh", signatures, "", "builtin", ["default", "tanh"], ["default", "tanh"], ["default", "GLSL.Tanh"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("saturate", signatures, "", "builtin", ["default", "saturate"], ["default", "saturate"], ["default", "GLSL.FClamp($0, 0.0, 1.0)"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F", "F", "F"]));
+			signatures.push(GeneratedGpuSignatureRow("F", ["F", "F", "float"]));
+			self.functions.push(GeneratedGpuFunctionRow("mix", signatures, "", "builtin", ["default", "($0 + ($1 - $0) * $2)"], ["default", "($0 + ($1 - $0) * $2)"], ["default", "OpFAdd($0, OpFMul(OpFSub($1, $0), $2))"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F", "F"]));
+			self.functions.push(GeneratedGpuFunctionRow("step", signatures, "", "builtin", ["default", "step"], ["default", "step"], ["default", "GLSL.Step"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F", "F", "F"]));
+			self.functions.push(GeneratedGpuFunctionRow("smoothstep", signatures, "", "builtin", ["default", "smoothstep"], ["default", "smoothstep"], ["default", "GLSL.SmoothStep"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F", "F", "F"]));
+			self.functions.push(GeneratedGpuFunctionRow("fma", signatures, "", "builtin", ["default", "fma"], ["default", "fma"], ["default", "GLSL.Fma"], ["default", "inst:fma.rn"]));
+		}
+	}
+
+	private void pushFunctions4() {
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("float", ["F", "F"]));
+			self.functions.push(GeneratedGpuFunctionRow("dot", signatures, "", "builtin", ["default", "dot", "f", "($0 * $1)"], ["default", "dot", "f", "($0 * $1)"], ["default", "OpDot", "f", "OpFMul($0, $1)"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("Float3", ["Float3", "Float3"]));
+			self.functions.push(GeneratedGpuFunctionRow("cross", signatures, "", "builtin", ["default", "cross"], ["default", "cross"], ["default", "GLSL.Cross"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("float", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("length", signatures, "", "builtin", ["default", "length", "f", "abs"], ["default", "length", "f", "fabs"], ["default", "GLSL.Length", "f", "GLSL.FAbs"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("float", ["F", "F"]));
+			self.functions.push(GeneratedGpuFunctionRow("distance", signatures, "", "builtin", ["default", "distance", "f", "abs($0 - $1)"], ["default", "distance", "f", "fabs($0 - $1)"], ["default", "GLSL.Distance", "f", "GLSL.FAbs(OpFSub($0, $1))"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F"]));
+			self.functions.push(GeneratedGpuFunctionRow("normalize", signatures, "", "builtin", ["default", "normalize", "f", "sign"], ["default", "normalize", "f", "sign"], ["default", "GLSL.Normalize", "f", "GLSL.FSign"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("F", ["F", "F"]));
+			self.functions.push(GeneratedGpuFunctionRow("reflect", signatures, "", "builtin", ["default", "reflect", "f", "($0 - 2.0 * $1 * $1 * $0)"], ["default", "reflect", "f", "($0 - 2.0 * $1 * $1 * $0)"], ["default", "GLSL.Reflect", "f", "OpFSub($0, OpFMul(OpFMul(OpFMul(2.0, $1), $1), $0))"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("bool", ["float"]));
+			self.functions.push(GeneratedGpuFunctionRow("isNan", signatures, "", "builtin", ["default", "($0 != $0)"], ["default", "isnan"], ["default", "OpIsNan"], ["default", "inst:testp.notanumber"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("bool", ["float"]));
+			self.functions.push(GeneratedGpuFunctionRow("isInf", signatures, "", "builtin", ["default", "(abs($0) > 3.40282347e+38)"], ["default", "isinf"], ["default", "OpIsInf"], ["default", "inst:testp.infinite"]));
+		}
+	}
+
+	private void pushFunctions5() {
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("I", ["I"]));
+			self.functions.push(GeneratedGpuFunctionRow("countOneBits", signatures, "", "builtin", ["default", "countOneBits"], ["default", "popcount"], ["default", "OpBitCount"], ["default", "inst:popc"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("I", ["I"]));
+			self.functions.push(GeneratedGpuFunctionRow("reverseBits", signatures, "", "builtin", ["default", "reverseBits"], ["default", "reverse_bits"], ["default", "OpBitReverse"], ["default", "inst:brev"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("M", ["M"]));
+			self.functions.push(GeneratedGpuFunctionRow("transpose", signatures, "", "builtin", ["default", "transpose"], ["default", "transpose"], ["default", "OpTranspose"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("float", ["M"]));
+			self.functions.push(GeneratedGpuFunctionRow("determinant", signatures, "", "builtin", ["default", "determinant"], ["default", "determinant"], ["default", "GLSL.Determinant"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("void", []));
+			self.functions.push(GeneratedGpuFunctionRow("workgroupBarrier", signatures, "compute", "barrier", ["default", "workgroupBarrier"], ["default", "threadgroup_barrier(mem_flags::mem_threadgroup)"], ["default", "OpControlBarrier"], ["default", "inst:bar.sync"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("void", []));
+			self.functions.push(GeneratedGpuFunctionRow("discardPixel", signatures, "pixel", "discard", ["default", "discard"], ["default", "discard_fragment"], ["default", "OpKill"], ["default", ""]));
+		}
+	}
+
+	private void pushReservedWords() {
+		self.reservedWords.push("NULL");
+		self.reservedWords.push("Self");
+		self.reservedWords.push("abs");
+		self.reservedWords.push("abstract");
+		self.reservedWords.push("access");
+		self.reservedWords.push("acos");
+		self.reservedWords.push("active");
+		self.reservedWords.push("alias");
+		self.reservedWords.push("alignas");
+		self.reservedWords.push("alignof");
+		self.reservedWords.push("all");
+		self.reservedWords.push("and");
+		self.reservedWords.push("and_eq");
+		self.reservedWords.push("any");
+		self.reservedWords.push("array");
+		self.reservedWords.push("arrayLength");
+		self.reservedWords.push("as");
+		self.reservedWords.push("asin");
+		self.reservedWords.push("asm");
+		self.reservedWords.push("asm_fragment");
+		self.reservedWords.push("async");
+		self.reservedWords.push("atan");
+		self.reservedWords.push("atan2");
+		self.reservedWords.push("atomic");
+		self.reservedWords.push("atomicAdd");
+		self.reservedWords.push("atomicAnd");
+		self.reservedWords.push("atomicExchange");
+		self.reservedWords.push("atomicLoad");
+		self.reservedWords.push("atomicMax");
+		self.reservedWords.push("atomicMin");
+		self.reservedWords.push("atomicOr");
+		self.reservedWords.push("atomicStore");
+		self.reservedWords.push("atomicSub");
+		self.reservedWords.push("atomicXor");
+		self.reservedWords.push("atomic_int");
+		self.reservedWords.push("atomic_uint");
+		self.reservedWords.push("attribute");
+		self.reservedWords.push("auto");
+		self.reservedWords.push("await");
+		self.reservedWords.push("become");
+		self.reservedWords.push("bfloat");
+		self.reservedWords.push("bgra8unorm");
+		self.reservedWords.push("binding_array");
+		self.reservedWords.push("bitand");
+		self.reservedWords.push("bitcast");
+		self.reservedWords.push("bitor");
+		self.reservedWords.push("bool");
+		self.reservedWords.push("break");
+		self.reservedWords.push("case");
+		self.reservedWords.push("cast");
+		self.reservedWords.push("catch");
+		self.reservedWords.push("ceil");
+		self.reservedWords.push("char");
+		self.reservedWords.push("char16_t");
+		self.reservedWords.push("char32_t");
+		self.reservedWords.push("clamp");
+		self.reservedWords.push("class");
+		self.reservedWords.push("co_await");
+		self.reservedWords.push("co_return");
+		self.reservedWords.push("co_yield");
+		self.reservedWords.push("coherent");
+		self.reservedWords.push("column_major");
+		self.reservedWords.push("common");
+		self.reservedWords.push("compile");
+		self.reservedWords.push("compile_fragment");
+		self.reservedWords.push("compl");
+		self.reservedWords.push("concept");
+		self.reservedWords.push("config");
+		self.reservedWords.push("const");
+		self.reservedWords.push("const_assert");
+		self.reservedWords.push("const_cast");
+		self.reservedWords.push("constant");
+		self.reservedWords.push("consteval");
+		self.reservedWords.push("constexpr");
+		self.reservedWords.push("constinit");
+		self.reservedWords.push("continue");
+		self.reservedWords.push("continuing");
+		self.reservedWords.push("cos");
+		self.reservedWords.push("cosh");
+		self.reservedWords.push("countOneBits");
+		self.reservedWords.push("crate");
+		self.reservedWords.push("cross");
+		self.reservedWords.push("debugger");
+		self.reservedWords.push("decltype");
+		self.reservedWords.push("default");
+		self.reservedWords.push("delete");
+		self.reservedWords.push("demote");
+		self.reservedWords.push("demote_to_helper");
+		self.reservedWords.push("determinant");
+		self.reservedWords.push("device");
+		self.reservedWords.push("diagnostic");
+		self.reservedWords.push("discard");
+		self.reservedWords.push("discard_fragment");
+		self.reservedWords.push("distance");
+		self.reservedWords.push("do");
+		self.reservedWords.push("dot");
+		self.reservedWords.push("double");
+		self.reservedWords.push("dynamic_cast");
+		self.reservedWords.push("e");
+		self.reservedWords.push("else");
+		self.reservedWords.push("enable");
+		self.reservedWords.push("enum");
+		self.reservedWords.push("exp");
+		self.reservedWords.push("exp2");
+		self.reservedWords.push("explicit");
+		self.reservedWords.push("export");
+		self.reservedWords.push("extends");
+		self.reservedWords.push("extern");
+		self.reservedWords.push("external");
+		self.reservedWords.push("f16");
+		self.reservedWords.push("f32");
+		self.reservedWords.push("fabs");
+		self.reservedWords.push("fallthrough");
+		self.reservedWords.push("false");
+		self.reservedWords.push("filter");
+		self.reservedWords.push("final");
+		self.reservedWords.push("finally");
+		self.reservedWords.push("float");
+		self.reservedWords.push("float2");
+		self.reservedWords.push("float2x2");
+		self.reservedWords.push("float3");
+		self.reservedWords.push("float3x3");
+		self.reservedWords.push("float4");
+		self.reservedWords.push("float4x4");
+		self.reservedWords.push("floor");
+		self.reservedWords.push("fma");
+		self.reservedWords.push("fmax");
+		self.reservedWords.push("fmin");
+		self.reservedWords.push("fn");
+		self.reservedWords.push("for");
+		self.reservedWords.push("fract");
+		self.reservedWords.push("fragment");
+		self.reservedWords.push("friend");
+		self.reservedWords.push("from");
+		self.reservedWords.push("function");
+		self.reservedWords.push("fxgroup");
+		self.reservedWords.push("get");
+		self.reservedWords.push("goto");
+		self.reservedWords.push("groupshared");
+		self.reservedWords.push("half");
+		self.reservedWords.push("half2");
+		self.reservedWords.push("half3");
+		self.reservedWords.push("half4");
+		self.reservedWords.push("handle");
+		self.reservedWords.push("highp");
+		self.reservedWords.push("i32");
+		self.reservedWords.push("if");
+		self.reservedWords.push("impl");
+		self.reservedWords.push("implements");
+		self.reservedWords.push("import");
+		self.reservedWords.push("in");
+		self.reservedWords.push("inline");
+		self.reservedWords.push("inout");
+		self.reservedWords.push("instanceof");
+		self.reservedWords.push("int");
+		self.reservedWords.push("int16_t");
+		self.reservedWords.push("int2");
+		self.reservedWords.push("int3");
+		self.reservedWords.push("int32_t");
+		self.reservedWords.push("int4");
+		self.reservedWords.push("int64_t");
+		self.reservedWords.push("int8_t");
+		self.reservedWords.push("interface");
+		self.reservedWords.push("invariant");
+		self.reservedWords.push("inverseSqrt");
+		self.reservedWords.push("isinf");
+		self.reservedWords.push("isnan");
+		self.reservedWords.push("kernel");
+		self.reservedWords.push("layout");
+		self.reservedWords.push("length");
+		self.reservedWords.push("let");
+		self.reservedWords.push("log");
+		self.reservedWords.push("log2");
+		self.reservedWords.push("long");
+		self.reservedWords.push("loop");
+		self.reservedWords.push("lowp");
+		self.reservedWords.push("macro");
+		self.reservedWords.push("macro_rules");
+		self.reservedWords.push("main");
+		self.reservedWords.push("main0");
+		self.reservedWords.push("mat2x2");
+		self.reservedWords.push("mat2x3");
+		self.reservedWords.push("mat2x4");
+		self.reservedWords.push("mat3x2");
+		self.reservedWords.push("mat3x3");
+		self.reservedWords.push("mat3x4");
+		self.reservedWords.push("mat4x2");
+		self.reservedWords.push("mat4x3");
+		self.reservedWords.push("mat4x4");
+		self.reservedWords.push("match");
+		self.reservedWords.push("max");
+		self.reservedWords.push("mediump");
+		self.reservedWords.push("mem_flags");
+		self.reservedWords.push("mem_threadgroup");
+		self.reservedWords.push("meta");
+		self.reservedWords.push("metal");
+		self.reservedWords.push("min");
+		self.reservedWords.push("mod");
+		self.reservedWords.push("module");
+		self.reservedWords.push("move");
+		self.reservedWords.push("mut");
+		self.reservedWords.push("mutable");
+		self.reservedWords.push("namespace");
+		self.reservedWords.push("new");
+		self.reservedWords.push("nil");
+		self.reservedWords.push("noexcept");
+		self.reservedWords.push("noinline");
+		self.reservedWords.push("nointerpolation");
+		self.reservedWords.push("noperspective");
+		self.reservedWords.push("normalize");
+		self.reservedWords.push("not");
+		self.reservedWords.push("not_eq");
+		self.reservedWords.push("null");
+		self.reservedWords.push("nullptr");
+		self.reservedWords.push("of");
+		self.reservedWords.push("operator");
+		self.reservedWords.push("or");
+		self.reservedWords.push("or_eq");
+		self.reservedWords.push("out");
+		self.reservedWords.push("override");
+		self.reservedWords.push("package");
+		self.reservedWords.push("packoffset");
+		self.reservedWords.push("partition");
+		self.reservedWords.push("pass");
+		self.reservedWords.push("patch");
+		self.reservedWords.push("pixelfragment");
+		self.reservedWords.push("popcount");
+		self.reservedWords.push("pow");
+		self.reservedWords.push("precise");
+		self.reservedWords.push("precision");
+		self.reservedWords.push("premerge");
+		self.reservedWords.push("priv");
+		self.reservedWords.push("private");
+		self.reservedWords.push("protected");
+		self.reservedWords.push("ptr");
+		self.reservedWords.push("ptrdiff_t");
+		self.reservedWords.push("pub");
+		self.reservedWords.push("public");
+		self.reservedWords.push("r16float");
+		self.reservedWords.push("r16uint");
+		self.reservedWords.push("r32float");
+		self.reservedWords.push("r32sint");
+		self.reservedWords.push("r32uint");
+		self.reservedWords.push("r8unorm");
+		self.reservedWords.push("readonly");
+		self.reservedWords.push("ref");
+		self.reservedWords.push("reflect");
+		self.reservedWords.push("regardless");
+		self.reservedWords.push("register");
+		self.reservedWords.push("reinterpret_cast");
+		self.reservedWords.push("require");
+		self.reservedWords.push("requires");
+		self.reservedWords.push("resource");
+		self.reservedWords.push("restrict");
+		self.reservedWords.push("return");
+		self.reservedWords.push("reverseBits");
+		self.reservedWords.push("reverse_bits");
+		self.reservedWords.push("rg16float");
+		self.reservedWords.push("rg32float");
+		self.reservedWords.push("rg8unorm");
+		self.reservedWords.push("rgb10a2unorm");
+		self.reservedWords.push("rgba16float");
+		self.reservedWords.push("rgba32float");
+		self.reservedWords.push("rgba8unorm");
+		self.reservedWords.push("round");
+		self.reservedWords.push("rsqrt");
+		self.reservedWords.push("sampler");
+		self.reservedWords.push("sampler_comparison");
+		self.reservedWords.push("saturate");
+		self.reservedWords.push("select");
+		self.reservedWords.push("self");
+		self.reservedWords.push("set");
+		self.reservedWords.push("shared");
+		self.reservedWords.push("short");
+		self.reservedWords.push("sign");
+		self.reservedWords.push("signed");
+		self.reservedWords.push("sin");
+		self.reservedWords.push("sinh");
+		self.reservedWords.push("size_t");
+		self.reservedWords.push("sizeof");
+		self.reservedWords.push("smooth");
+		self.reservedWords.push("smoothstep");
+		self.reservedWords.push("snorm");
+		self.reservedWords.push("sqrt");
+		self.reservedWords.push("static");
+		self.reservedWords.push("static_assert");
+		self.reservedWords.push("static_cast");
+		self.reservedWords.push("std");
+		self.reservedWords.push("step");
+		self.reservedWords.push("struct");
+		self.reservedWords.push("subroutine");
+		self.reservedWords.push("super");
+		self.reservedWords.push("switch");
+		self.reservedWords.push("tan");
+		self.reservedWords.push("tanh");
+		self.reservedWords.push("target");
+		self.reservedWords.push("template");
+		self.reservedWords.push("texture2d");
+		self.reservedWords.push("texture2d_array");
+		self.reservedWords.push("texture3d");
+		self.reservedWords.push("textureDimensions");
+		self.reservedWords.push("textureLoad");
+		self.reservedWords.push("textureNumLayers");
+		self.reservedWords.push("textureSample");
+		self.reservedWords.push("textureSampleLevel");
+		self.reservedWords.push("textureStore");
+		self.reservedWords.push("texture_2d");
+		self.reservedWords.push("texture_2d_array");
+		self.reservedWords.push("texture_3d");
+		self.reservedWords.push("texture_storage_2d");
+		self.reservedWords.push("this");
+		self.reservedWords.push("thread_local");
+		self.reservedWords.push("threadgroup");
+		self.reservedWords.push("threadgroup_barrier");
+		self.reservedWords.push("throw");
+		self.reservedWords.push("trait");
+		self.reservedWords.push("transpose");
+		self.reservedWords.push("true");
+		self.reservedWords.push("trunc");
+		self.reservedWords.push("try");
+		self.reservedWords.push("type");
+		self.reservedWords.push("typedef");
+		self.reservedWords.push("typeid");
+		self.reservedWords.push("typename");
+		self.reservedWords.push("typeof");
+		self.reservedWords.push("u32");
+		self.reservedWords.push("uchar");
+		self.reservedWords.push("uint");
+		self.reservedWords.push("uint16_t");
+		self.reservedWords.push("uint2");
+		self.reservedWords.push("uint3");
+		self.reservedWords.push("uint32_t");
+		self.reservedWords.push("uint4");
+		self.reservedWords.push("uint64_t");
+		self.reservedWords.push("uint8_t");
+		self.reservedWords.push("ulong");
+		self.reservedWords.push("union");
+		self.reservedWords.push("unless");
+		self.reservedWords.push("unorm");
+		self.reservedWords.push("unsafe");
+		self.reservedWords.push("unsigned");
+		self.reservedWords.push("unsized");
+		self.reservedWords.push("use");
+		self.reservedWords.push("ushort");
+		self.reservedWords.push("using");
+		self.reservedWords.push("var");
+		self.reservedWords.push("varying");
+		self.reservedWords.push("vec2");
+		self.reservedWords.push("vec2f");
+		self.reservedWords.push("vec2i");
+		self.reservedWords.push("vec2u");
+		self.reservedWords.push("vec3");
+		self.reservedWords.push("vec3f");
+		self.reservedWords.push("vec3i");
+		self.reservedWords.push("vec3u");
+		self.reservedWords.push("vec4");
+		self.reservedWords.push("vec4f");
+		self.reservedWords.push("vec4i");
+		self.reservedWords.push("vec4u");
+		self.reservedWords.push("vertex");
+		self.reservedWords.push("virtual");
+		self.reservedWords.push("void");
+		self.reservedWords.push("volatile");
+		self.reservedWords.push("wchar_t");
+		self.reservedWords.push("wgsl");
+		self.reservedWords.push("where");
+		self.reservedWords.push("while");
+		self.reservedWords.push("with");
+		self.reservedWords.push("workgroupBarrier");
+		self.reservedWords.push("writeonly");
+		self.reservedWords.push("xor");
+		self.reservedWords.push("xor_eq");
+		self.reservedWords.push("yield");
+	}
+}

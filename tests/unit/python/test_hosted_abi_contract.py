@@ -29,7 +29,6 @@ from src.compiler.python.abi.declarations import (
     READ,
     RETURN_ALIAS,
     RETURN_FRESH,
-    UNKNOWN,
     VALUE,
     AbiType,
     HostedFunction,
@@ -45,6 +44,7 @@ from src.compiler.python.frontend.sources import (
     CompilerStdlibSource,
     ConditionalEnvironment,
     SourceConditionals,
+    SourceMacroRules,
     StdlibRepository,
 )
 from src.compiler.python.frontend.stage import FrontendStage
@@ -63,7 +63,6 @@ HOSTED_FUNCTIONS = HOSTED_ABI.functions
 HOSTED_TYPE_NAMES = HOSTED_ABI.types
 HOSTED_TYPEDEF_NAMES = HOSTED_ABI.typedefs
 HOSTED_NATIVE_FUNCTIONS = {name: HOSTED_ABI.functions[name] for name in HOSTED_ABI.native_names}
-HOSTED_NATIVE_INTERNAL_NAMES = HOSTED_ABI.native_internal_names
 SOURCE_RUNTIME_HELPERS = RuntimeHelperCatalog().source_visible_names
 hosted_function = HOSTED_ABI.function
 hosted_macro_reference_requires_semantic_call = HOSTED_ABI.macro_reference_requires_semantic_call
@@ -407,7 +406,7 @@ def test_self_hosted_function_rows_equal_the_reference_rows(selfhost_driver) -> 
             f"({row.return_alias_shape or ''}) ({row.consume_deallocator or ''}) "
             f"({row.return_alias_null_deallocator or ''}) {row.realtime_effect} {int(row.callback_capable)}"
         )
-    assert len(expected) == 395
+    assert len(expected) == 380
     assert sorted(result.stdout.splitlines()) == sorted(expected)
 
 
@@ -547,7 +546,12 @@ def test_every_shipped_native_source_prototype_has_an_exact_spec() -> None:
             assert not spec.raw_lifetime
 
 
-def test_native_headers_are_exact_or_an_explicit_internal_seam() -> None:
+def test_native_headers_are_exact_or_the_gpu_driver_abi() -> None:
+    """A shipped header's btrc_/std_ function has an exact hosted spec, or is the GPU driver's.
+
+    The driver ABI's btrc_gpu_ functions belong to the header a package binds,
+    not to the hosted ABI, which lists none of them.
+    """
     names = set()
     pattern = re.compile(r"\b((?:btrc|std)_[A-Za-z0-9_]+)\s*\(")
     stdlib = SOURCE_ROOT / "stdlib"
@@ -555,7 +559,10 @@ def test_native_headers_are_exact_or_an_explicit_internal_seam() -> None:
     headers += sorted((SOURCE_ROOT / "runtime" / "gpu").glob("*.h"))
     for path in headers:
         names.update(pattern.findall(path.read_text()))
-    assert names == set(HOSTED_NATIVE_FUNCTIONS) | set(HOSTED_NATIVE_INTERNAL_NAMES)
+    driver = {name for name in names if SourceMacroRules.gpu_driver_name(name)}
+    assert "btrc_gpu_available" in driver
+    assert names - driver == set(HOSTED_NATIVE_FUNCTIONS)
+    assert not driver & HOSTED_ABI.owned_names
 
 
 def test_native_thread_boundary_is_exact() -> None:
@@ -576,16 +583,25 @@ def test_local_application_channel_effects_are_exact() -> None:
     assert close is None
 
 
-def test_gpu_compute_abi_is_private() -> None:
-    assert hosted_function("btrc_gpu_init") is None
-    assert "btrc_gpu_acquire_compute" not in HOSTED_NATIVE_FUNCTIONS
-    assert "btrc_gpu_acquire_compute" in HOSTED_NATIVE_INTERNAL_NAMES
+def test_hosted_abi_lists_no_gpu_compute_runtime() -> None:
+    """The old compute runtime's names and rows are gone; the GPU driver ABI is bound, not hosted."""
 
-
-def test_gpu_bind_group_retained_buffer_handles_fail_closed() -> None:
-    create_bind_group = hosted_function("btrc_gpu_create_bind_group")
-    assert create_bind_group is not None
-    assert create_bind_group.effects == (MUTATE, READ, UNKNOWN, VALUE)
+    names = tomllib.loads((SOURCE_ROOT / "language/hosted_abi.toml").read_text())
+    assert "native_internal" not in names["names"]
+    assert not hasattr(generated_abi, "HOSTED_NATIVE_INTERNAL_NAMES")
+    assert not any(row.origin == "native_gpu" for row in generated_abi.HOSTED_FUNCTION_ROWS)
+    gpu_prefixes = ("btrc_gpu_", "BTRC_GPU_", "BtrcGPU", "BtrcGpu")
+    for namespace in (
+        HOSTED_ABI.owned_names,
+        HOSTED_ABI.typedefs,
+        HOSTED_ABI.platform_function_names,
+        HOSTED_ABI.platform_macro_names,
+        HOSTED_ABI.platform_type_names,
+        HOSTED_ABI.platform_typedef_names,
+    ):
+        assert not [name for name in namespace if name.startswith(gpu_prefixes)]
+    for name in ("btrc_gpu_acquire_compute", "btrc_gpu_available", "btrc_gpu_create_bind_group"):
+        assert hosted_function(name) is None
 
 
 def test_source_string_adopters_are_derived_from_the_canonical_registry() -> None:
@@ -696,14 +712,6 @@ def test_resolved_stdlib_import_receives_authenticated_provenance(tmp_path: Path
     parsed = pipeline.parse(resolved, root.name, options)
     declaration = next(item for item in parsed.program.declarations if getattr(item, "name", "") == "Process")
     assert CompilerStdlibSource.authenticated(declaration.source_file)
-
-
-def test_exact_public_native_abi_has_one_authoritative_diagnostic() -> None:
-    errors = _analyze("extern int btrc_gpu_available(); int main() { return 0; }").errors
-    matching = [error for error in errors if "btrc_gpu_available" in error]
-    assert len(matching) == 1
-    assert "does not match compiler-owned C ABI" in matching[0]
-    assert not _analyze("extern bool btrc_gpu_available(); int main() { return 0; }").errors
 
 
 def test_hosted_function_definitions_are_mangled_source_shadows() -> None:

@@ -588,6 +588,15 @@ class SourceMacroRules {
 		return "";
 	}
 
+	/* Whether `name` is in the GPU driver ABI's btrc_gpu_ namespace
+	 * (src/runtime/gpu/btrc_gpu_driver.h). It stays compiler-reserved: no
+	 * source may declare a name in it. A native binding's header may declare
+	 * a function in it, which is how Library.GPU and a test's fake driver
+	 * bind the driver front (NameValidator.trustedNativeBinding). Mangling
+	 * keeps every generated symbol out of it (TypeIdentity.safeBase).
+	 * SourceMacroRules.gpu_driver_name is the reference twin. */
+	class bool gpuDriverName(string name) { return name.startsWith("btrc_gpu_"); }
+
 	/* A macro name may not take BTRC_ either: the emitted C defines
 	 * BTRC_INCLUDE_*, BTRC_RT_* and BTRC_FREESTANDING. */
 	class string macroReservedPrefix(string name) {
@@ -596,9 +605,9 @@ class SourceMacroRules {
 		return name.startsWith("BTRC_") ? "BTRC_" : "";
 	}
 
-	/* The runtime's embedder hooks: btrc_rt.h defines each only under
+	/* The runtime's embedder hook: btrc_rt.h defines it only under
 	 * #ifndef, so a program may #define it first. */
-	class bool runtimeOverride(string name) { return name == "BTRC_RT_ARENA_BYTES" || name == "BTRC_RT_GPU_HEADER"; }
+	class bool runtimeOverride(string name) { return name == "BTRC_RT_ARENA_BYTES"; }
 
 	public bool keyword(string name) { return !self.vocabulary.keywordToken(name).isEmpty(); }
 

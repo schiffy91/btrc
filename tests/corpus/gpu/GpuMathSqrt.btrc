@@ -1,12 +1,13 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] sqrtArray(float[] a) {
-	int i = gpu_id();
-	return sqrt(a[i]);
+@gpu compute void sqrtArray(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = sqrt(a[i]);
+	return;
 }
 
 int main() {
-	assert(4 * 4 == 16);
+	Expect.isTrue(4 * 4 == 16);
 	print("PASS: test_gpu_math_sqrt");
 	return 0;
 }

@@ -1,12 +1,13 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] complexMath(float[] a, float[] b, float[] c, float scale) {
-	int i = gpu_id();
+@gpu compute void complexMath(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadBuffer<float> c, float scale, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	float sum = a[i] + b[i];
 	float diff = a[i] - b[i];
 	float prod = sum * diff;
-	float result = (prod + c[i]) / scale;
-	return result;
+	float value = (prod + c[i]) / scale;
+	result[element.index] = value;
+	return;
 }
 
 int main() {
@@ -16,10 +17,10 @@ int main() {
 	int diff = a - b;
 	int prod = sum * diff;
 	int result = prod / 2;
-	assert(sum == 13);
-	assert(diff == 7);
-	assert(prod == 91);
-	assert(result == 45);
+	Expect.isTrue(sum == 13);
+	Expect.isTrue(diff == 7);
+	Expect.isTrue(prod == 91);
+	Expect.isTrue(result == 45);
 	print("PASS: test_gpu_complex_arithmetic");
 	return 0;
 }

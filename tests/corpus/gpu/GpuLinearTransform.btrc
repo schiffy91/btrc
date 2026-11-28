@@ -1,8 +1,9 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] linearTransform(float[] x, float a, float b) {
-	int i = gpu_id();
-	return a * x[i] + b;
+@gpu compute void linearTransform(ElementIndex element, ReadBuffer<float> x, float a, float b, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a * x[i] + b;
+	return;
 }
 
 int main() {
@@ -10,7 +11,7 @@ int main() {
 	float a = 2.0;
 	float b = 3.0;
 	float result = a * x + b;
-	assert(result == 13.0);
+	Expect.isTrue(result == 13.0);
 	print("PASS: test_gpu_linear_transform");
 	return 0;
 }

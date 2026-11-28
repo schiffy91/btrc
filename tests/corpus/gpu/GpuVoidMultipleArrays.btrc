@@ -1,7 +1,7 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu void addAndStore(float[] a, float[] b, float[] result) {
-	int i = gpu_id();
+@gpu compute void addAndStore(ElementIndex element, ReadWriteBuffer<float> a, ReadWriteBuffer<float> b, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	result[i] = a[i] + b[i];
 	a[i] = 0.0;
 	b[i] = 0.0;
@@ -11,11 +11,11 @@ int main() {
 	int a = 5;
 	int b = 10;
 	int result = a + b;
-	assert(result == 15);
+	Expect.isTrue(result == 15);
 	a = 0;
 	b = 0;
-	assert(a == 0);
-	assert(b == 0);
+	Expect.isTrue(a == 0);
+	Expect.isTrue(b == 0);
 	print("PASS: test_gpu_void_multiple_arrays");
 	return 0;
 }

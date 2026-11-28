@@ -1,16 +1,16 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu void accumulate(float[] a, float[] b) {
-	int i = gpu_id();
+@gpu compute void accumulate(ElementIndex element, ReadWriteBuffer<float> a, ReadBuffer<float> b) {
+	int i = element.index;
 	a[i] += b[i];
 }
 
 int main() {
 	int x = 10;
 	x += 5;
-	assert(x == 15);
+	Expect.isTrue(x == 15);
 	x -= 3;
-	assert(x == 12);
+	Expect.isTrue(x == 12);
 	print("PASS: test_gpu_compound_assign");
 	return 0;
 }

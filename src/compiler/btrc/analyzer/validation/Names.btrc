@@ -3,6 +3,7 @@
 import Library.Core.Text.Strings;
 
 import ../../generated/ast/Node.btrc;
+import ../../ir/gpu/Catalog.btrc;
 import ../../parser/SourceMacros.btrc;
 import ../../syntax/Types.btrc;
 import ../Declarations.btrc;
@@ -211,6 +212,7 @@ class NameValidator {
 				TypeValidator.fail("anonymous " + SemanticTypeSystem.recordKeyword(declaration) + " at top level must be named", declaration);
 			}
 			if (self.namedTopLevel(declaration)) {
+				self.rejectBuiltinGpuTypeName(declaration);
 				self.validateHostedTopLevelName(declaration);
 				string topLevelName = self.topLevelName(declaration);
 				self.validateDeclaredName(topLevelName, "Top-level declaration", declaration);
@@ -297,9 +299,18 @@ class NameValidator {
 		}
 	}
 
-	public bool publicNativeBinding(string name) { return name == "btrc_gpu_available"; }
-
-	public bool trustedNativeBinding(string name, Node site) { return self.publicNativeBinding(name) || self.hostedAbi.compilerStdlibNode(site) || (self.state.analyzed.isNativeDeclaration(site) && self.hostedAbi.functionOwnedName(name)); }
+	/* Whether a bodyless prototype may take a compiler-reserved name. A
+	 * compiler stdlib source may. A native binding's header may declare a
+	 * hosted function, or a function of the GPU driver ABI: the btrc_gpu_
+	 * namespace is reserved for that ABI, which is declared only by the
+	 * header a package binds (SourceMacroRules.gpuDriverName). Every other
+	 * source declaration of a btrc_ name is refused, and so is any btrc_gpu_
+	 * definition, global or type. DeclarationRegistry.trusted_native_binding
+	 * is the reference twin. */
+	public bool trustedNativeBinding(string name, Node site) {
+		if (self.hostedAbi.compilerStdlibNode(site)) { return true; }
+		return self.state.analyzed.isNativeDeclaration(site) && (self.hostedAbi.functionOwnedName(name) || SourceMacroRules.gpuDriverName(name));
+	}
 
 	public bool hostedGeneratedNameSite(Node site) { return (site.kind == NK_FUNCTION_DECL && site.bodyNode != null) || site.kind == NK_METHOD_DECL || site.kind == NK_METHOD_SIG || site.kind == NK_PROPERTY_DECL || site.kind == NK_RICH_ENUM_VARIANT; }
 
@@ -319,6 +330,15 @@ class NameValidator {
 	}
 
 	public bool hostedTrustedWinsize(Node declaration) { return self.hostedAbi.compilerStdlibNode(declaration) && declaration.kind == NK_STRUCT_DECL && declaration.name == "winsize" && declaration.isForward; }
+
+	/* D35: no type declaration takes the name of a built-in GPU type. */
+	private void rejectBuiltinGpuTypeName(Node declaration) {
+		if (self.nativeDeclaration || declaration.kind == NK_FUNCTION_DECL || declaration.kind == NK_VAR_DECL_STMT) { return; }
+		string name = self.topLevelName(declaration);
+		if (GpuCatalog.shared().isBuiltinTypeName(name)) {
+			TypeValidator.failAtName("'" + name + "' is a built-in GPU type and cannot be redeclared", declaration);
+		}
+	}
 
 	public void validateHostedTopLevelName(Node declaration) {
 		if (!self.namedTopLevel(declaration)) { return; }
@@ -402,7 +422,7 @@ class NameValidator {
 		Node rightReturn = TypeShape.copy(right.returnType);
 		leftReturn.isExtern = false;
 		rightReturn.isExtern = false;
-		if (!self.types.aliasTypesSame(leftReturn, rightReturn) || left.params().length != right.params().length || left.keepReturn != right.keepReturn || left.isGpu != right.isGpu || left.isRealtime != right.isRealtime) {
+		if (!self.types.aliasTypesSame(leftReturn, rightReturn) || left.params().length != right.params().length || left.keepReturn != right.keepReturn || (left.gpu != null) != (right.gpu != null) || left.isRealtime != right.isRealtime) {
 			return false;
 		}
 		int index = 0;
@@ -582,7 +602,7 @@ class NameValidator {
 	 * generic parameters. Parameter names and defaults belong to each statically
 	 * selected declaration, unlike two declarations of the same free function. */
 	private bool overrideSignatureSame(Node implementation, Node inherited) {
-		if (implementation.returnType == null || inherited.returnType == null || implementation.genericParams().length != inherited.genericParams().length || implementation.params().length != inherited.params().length || implementation.keepReturn != inherited.keepReturn || implementation.isGpu != inherited.isGpu || implementation.isRealtime != inherited.isRealtime || (implementation.access == "class") != (inherited.access == "class")) {
+		if (implementation.returnType == null || inherited.returnType == null || implementation.genericParams().length != inherited.genericParams().length || implementation.params().length != inherited.params().length || implementation.keepReturn != inherited.keepReturn || (implementation.gpu != null) != (inherited.gpu != null) || implementation.isRealtime != inherited.isRealtime || (implementation.access == "class") != (inherited.access == "class")) {
 			return false;
 		}
 		Map<string, Node> substitutions = {};
@@ -866,7 +886,7 @@ class NameValidator {
 		index = 0;
 		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
-			if (declaration.kind == NK_FUNCTION_DECL && declaration.isGpu) {
+			if (declaration.kind == NK_FUNCTION_DECL && declaration.gpu != null) {
 				self.claimGpuSymbols(symbols, declaration);
 			} else if (declaration.kind == NK_CLASS_DECL && declaration.genericParams().length == 0) {
 				self.claimClassSymbols(declaration,  symbols);

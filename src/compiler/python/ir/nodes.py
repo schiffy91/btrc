@@ -657,6 +657,67 @@ class IRTypedefDef(IRNode):
 
 
 @dataclass
+class IRStaticAssert(IRNode):
+    """A C11 ``_Static_assert`` on the layout of one record (gpu-native.md 2.6).
+
+    ``measure`` is ``size`` (``sizeof``), ``align`` (``_Alignof``) or
+    ``offset`` (``offsetof`` of ``member``); the assertion is that the
+    measure equals ``value``. ``record`` is the C type spelled in the
+    assertion, ``Name`` for a source struct and ``struct Name`` for a
+    compiler-made uniform block. The C emitter writes the assertions of a
+    record directly after its definition.
+    """
+
+    record: CType
+    measure: str
+    value: int
+    message: str
+    member: str = ""
+
+    MEASURES: ClassVar[frozenset[str]] = frozenset({"size", "align", "offset"})
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.record, CType):
+            raise TypeError("IRStaticAssert.record must be a CType")
+        if self.measure not in self.MEASURES:
+            raise ValueError(f"IRStaticAssert.measure must be size, align or offset, got {self.measure!r}")
+        if (self.measure == "offset") != bool(self.member):
+            raise ValueError("IRStaticAssert.member is set exactly for an offset assertion")
+        if not isinstance(self.value, int) or isinstance(self.value, bool) or self.value < 0:
+            raise ValueError("IRStaticAssert.value must be a non-negative int")
+        if not isinstance(self.message, str) or any(character in self.message for character in '"\\\0\r\n'):
+            raise ValueError("IRStaticAssert.message must be plain one-line text")
+
+    @property
+    def record_name(self) -> str:
+        """The struct tag the assertion measures."""
+        return self.record.text.removeprefix("struct ")
+
+
+@dataclass
+class IRGpuDescriptor(IRNode):
+    """The C facts of one entry point's ``BtrcGpuShaderDescriptor`` beyond its IRGpuEntry (gpu-native.md 4.3).
+
+    Stage 4 makes one for each entry the unit defines. ``entry`` is the
+    IRGpuEntry's ``c_name``. The three lists run parallel to the entry's
+    ``resources``: the source parameter name of each binding (``uniforms``
+    for the uniform block), the byte offset in the uniform block of the
+    buffer's length word or -1, and the element stride of a buffer or the
+    byte size of the uniform block (0 for a texture or sampler).
+    ``attribute_names`` are the source names of a vertex entry's attribute
+    fields, parallel to its inputs. The C emitter formats this record and
+    the entry, and asks GpuShaderEmitters for the payloads.
+    """
+
+    entry: str
+    binding_names: list[str] = field(default_factory=list)
+    length_offsets: list[int] = field(default_factory=list)
+    element_sizes: list[int] = field(default_factory=list)
+    uniform_size: int = 0
+    attribute_names: list[str] = field(default_factory=list)
+
+
+@dataclass
 class IRTaggedUnionVariant(IRNode):
     """One payload variant in a tagged-union definition."""
 
@@ -955,136 +1016,505 @@ class IRContinue(IRStmt):
     pass
 
 
-@dataclass
-class IRGpuBuffer(IRNode):
-    """Metadata for a GPU buffer parameter."""
-
-    name: str = ""
-    elem_type: object = None
-    access: str = "read"  # "read", "read_write"
-    binding: int = 0
-
-
-@dataclass
-class IRGpuShaderModule(IRNode):
-    """Backend-neutral, analyzed shader body retained until emission."""
-
-    body: object = None
-    node_types: dict[int, object] = field(default_factory=dict)
-    output_type: object = None
-    bool_uniform_params: list[str] = field(default_factory=list)
+# ----------------------------------------------------------------------
+# IRGpuModule: the backend-neutral GPU IR (docs/design/gpu-native.md).
+#
+# Stage 4 builds one IRGpuModule per translation unit and Stage 6 formats it:
+# an emitter reads these records and decides nothing. A function body is a
+# flat instruction list. Every instruction result is a single-assignment
+# value, source locals are explicit slots read and written through
+# references, and control flow is structured regions whose labels are
+# assigned here, so no emitter numbers a block or builds a graph.
+#
+# The string enum values are the spellings of the canonical dump, which both
+# compilers print byte for byte.
+# ----------------------------------------------------------------------
 
 
-@dataclass
-class IRGpuKernel(IRStmt):
-    """A structured GPU compute kernel plus host-dispatch metadata."""
+class IRGpuStage(Enum):
+    COMPUTE = "compute"
+    VERTEX = "vertex"
+    PIXEL = "pixel"
 
-    name: str = ""
-    shader_module: IRGpuShaderModule = None
-    workgroup_size: int = 64
-    param_buffers: list[IRGpuBuffer] = field(default_factory=list)
-    output_buffer: IRGpuBuffer = None  # None for void-returning kernels
-    uniform_params: list[tuple] = field(default_factory=list)  # (name, wgsl_type) pairs
-    status_binding: int = -1
+
+class IRGpuScalar(Enum):
+    BOOL = "bool"
+    UINT8 = "u8"
+    INT = "i32"
+    UINT = "u32"
+    INT64 = "i64"
+    UINT64 = "u64"
+    FLOAT = "f32"
+    FLOAT16 = "f16"
+    BFLOAT16 = "bf16"
+
+
+class IRGpuTypeKind(Enum):
+    VOID = "void"
+    SCALAR = "scalar"
+    VECTOR = "vector"
+    MATRIX = "matrix"
+    ARRAY = "array"
+    STRUCT = "struct"
+    ATOMIC = "atomic"
+
+
+class IRGpuResourceKind(Enum):
+    """Numbered as BtrcGpuBindingKind in btrc_gpu_driver.h."""
+
+    UNIFORM_BLOCK = 1
+    BUFFER = 2
+    TEXTURE = 3
+    STORAGE_TEXTURE = 4
+    SAMPLED_TEXTURE = 5
+    SAMPLER = 6
+
+
+class IRGpuAccess(Enum):
+    """Numbered as BtrcGpuAccess in btrc_gpu_driver.h."""
+
+    READ = 1
+    WRITE = 2
+    READ_WRITE = 3
+
+
+class IRGpuDispatchShape(Enum):
+    """Numbered as BtrcGpuDispatchShape in btrc_gpu_driver.h."""
+
+    ELEMENTS = 1
+    PIXELS = 2
+    GROUPS = 3
+
+
+class IRGpuInterfaceRole(Enum):
+    POSITION = "position"
+    VARYING = "varying"
+    FLAT = "flat"
+    ATTRIBUTE = "attribute"
+    COLOR = "color"
+
+
+class IRGpuOp(Enum):
+    # Values and references.
+    CONST = "const"
+    PARAM = "param"
+    INPUT = "input"
+    REF_LOCAL = "ref.local"
+    REF_UNIFORM = "ref.uniform"
+    REF_BUFFER = "ref.buffer"
+    REF_SHARED = "ref.shared"
+    REF_FIELD = "ref.field"
+    REF_INDEX = "ref.index"
+    REF_COMPONENT = "ref.component"
+    LOAD = "load"
+    STORE = "store"
+    # Operators. Both operands of a binary operator have the same type:
+    # Stage 4 inserted every conversion and splat.
+    NEG = "neg"
+    NOT = "not"
+    BIT_NOT = "bitnot"
+    ADD = "add"
+    SUB = "sub"
+    MUL = "mul"
+    DIV = "div"
+    REM = "rem"
+    BIT_AND = "bitand"
+    BIT_OR = "bitor"
+    BIT_XOR = "bitxor"
+    SHL = "shl"
+    SHR = "shr"
+    LOGICAL_AND = "and"
+    LOGICAL_OR = "or"
+    EQ = "eq"
+    NE = "ne"
+    LT = "lt"
+    LE = "le"
+    GT = "gt"
+    GE = "ge"
+    MAT_MUL = "matmul"
+    SELECT = "select"
+    CONVERT = "convert"
+    BITCAST = "bitcast"
+    SPLAT = "splat"
+    CONSTRUCT = "construct"
+    EXTRACT = "extract"
+    SWIZZLE = "swizzle"
+    CALL = "call"
+    BUILTIN = "builtin"
+    # Resources.
+    TEXTURE_SIZE = "texture.size"
+    TEXTURE_LOAD = "texture.load"
+    TEXTURE_STORE = "texture.store"
+    TEXTURE_SAMPLE = "texture.sample"
+    TEXTURE_SAMPLE_LEVEL = "texture.samplelevel"
+    ATOMIC_LOAD = "atomic.load"
+    ATOMIC_STORE = "atomic.store"
+    ATOMIC_UPDATE = "atomic.update"
+    BARRIER = "barrier"
+    # Structured control flow.
+    IF = "if"
+    ELSE = "else"
+    END_IF = "endif"
+    LOOP = "loop"
+    END_LOOP = "endloop"
+    BREAK = "break"
+    CONTINUE = "continue"
+    SWITCH = "switch"
+    CASE = "case"
+    DEFAULT = "default"
+    END_SWITCH = "endswitch"
+    SWITCH_BREAK = "switchbreak"
+    RETURN = "return"
+    DISCARD = "discard"
 
 
 @dataclass(frozen=True)
-class GpuDispatchNames(IRNode):
-    """Names derived from the IR-assigned dispatch-site prefix."""
+class IRGpuType(IRNode):
+    """One GPU value type. Equal types compare equal.
 
-    # The fresh-temporary stem of every dispatch-site prefix, and the role of
-    # the uniforms record each site declares.
-    STEM: ClassVar[str] = "__gpu_dispatch"
-    UNIFORMS_ROLE: ClassVar[str] = "uniforms_type"
+    ``rows`` is a vector's width or a matrix's row count, ``columns`` a
+    matrix's column count, ``element`` and ``length`` an array's, ``struct_name``
+    the name of an IRGpuStruct of the same module.
+    """
 
-    prefix: str
+    kind: IRGpuTypeKind = IRGpuTypeKind.VOID
+    scalar: IRGpuScalar | None = None
+    rows: int = 0
+    columns: int = 0
+    element: IRGpuType | None = None
+    length: int = 0
+    struct_name: str = ""
+
+
+@dataclass
+class IRGpuField(IRNode):
+    name: str = ""
+    type: IRGpuType = None
+    offset: int = 0
+    size: int = 0
+    align: int = 0
+
+
+@dataclass
+class IRGpuStruct(IRNode):
+    """A value struct with its canonical layout: the layout of its C11 twin."""
+
+    name: str = ""
+    fields: list[IRGpuField] = field(default_factory=list)
+    size: int = 0
+    align: int = 0
+    # The C struct this layout must equal, or "" for a compiler-made block.
+    c_name: str = ""
+
+
+@dataclass
+class IRGpuResource(IRNode):
+    """One binding slot of one entry point."""
+
+    name: str = ""
+    slot: int = 0
+    kind: IRGpuResourceKind = IRGpuResourceKind.BUFFER
+    access: IRGpuAccess = IRGpuAccess.READ
+    # Buffer element type, or the uniform block's struct type.
+    element: IRGpuType | None = None
+    # Textures: 1 = 2D, 2 = 2D array, 3 = 3D; the component type a load or
+    # sample yields; the BtrcGpuFormat of a storage texture, 0 when unstated.
+    dimension: int = 0
+    sample_type: IRGpuScalar | None = None
+    format: int = 0
+    # Every index into the buffer is ElementIndex.index, so no guard was
+    # lowered and the dispatch checks the buffer's length instead.
+    element_indexed: bool = False
+
+
+@dataclass
+class IRGpuSharedMemory(IRNode):
+    """A ``SharedMemory<T, N>`` parameter: one array per workgroup."""
+
+    name: str = ""
+    element: IRGpuType = None
+    length: int = 0
+
+
+@dataclass
+class IRGpuInterfaceField(IRNode):
+    """One field of a stage's input or output struct and where it travels."""
+
+    name: str = ""
+    type: IRGpuType = None
+    role: IRGpuInterfaceRole = IRGpuInterfaceRole.VARYING
+    # Varying, attribute or color-target number; 0 for the position.
+    location: int = 0
+    # Index of the field in its struct.
+    field_index: int = 0
+    # Attributes only: the vertex buffer and the byte offset inside its element.
+    buffer: int = 0
+    offset: int = 0
+
+
+@dataclass
+class IRGpuVertexBuffer(IRNode):
+    struct_name: str = ""
+    stride: int = 0
+    per_instance: bool = False
+
+
+@dataclass
+class IRGpuSlot(IRNode):
+    """A named, typed parameter or local of a GPU function."""
+
+    name: str = ""
+    type: IRGpuType = None
+
+
+@dataclass
+class IRGpuInstruction(IRNode):
+    """One instruction. Which fields an opcode reads is fixed by its row in
+    the opcode table of docs/design/gpu-native.md; the rest keep defaults."""
+
+    op: IRGpuOp = IRGpuOp.CONST
+    # The value this instruction defines, numbered from 1 per function; 0
+    # when it defines none.
+    result: int = 0
+    type: IRGpuType | None = None
+    operands: list[int] = field(default_factory=list)
+    # A slot, field, component, resource, function or reachability number.
+    index: int = -1
+    # A literal, built-in name, swizzle, input name or case list.
+    text: str = ""
+    # Block labels this region owns, numbered from 1 per function.
+    labels: list[int] = field(default_factory=list)
+    # Source line, for diagnostics a backend reports; 0 when synthesized.
+    line: int = 0
+
+
+@dataclass
+class IRGpuFunction(IRNode):
+    name: str = ""
+    return_type: IRGpuType = None
+    params: list[IRGpuSlot] = field(default_factory=list)
+    locals: list[IRGpuSlot] = field(default_factory=list)
+    instructions: list[IRGpuInstruction] = field(default_factory=list)
+    # The largest value and label numbers the body uses.
+    value_count: int = 0
+    label_count: int = 0
+
+
+@dataclass
+class IRGpuEntry(IRNode):
+    """One ``@gpu`` entry point and everything an emitter needs to format it."""
+
+    name: str = ""
+    # The C identifier of its BtrcGpuShaderDescriptor and the entry symbol
+    # every payload exports.
+    c_name: str = ""
+    symbol: str = ""
+    stage: IRGpuStage = IRGpuStage.COMPUTE
+    # Index of the entry's function, then the helpers it reaches (callees
+    # first) and the structs it uses (members first), as module indices.
+    function_index: int = 0
+    functions: list[int] = field(default_factory=list)
+    structs: list[int] = field(default_factory=list)
+    # Name of the uniform block's IRGpuStruct, or "" when the entry has none.
+    uniform_struct: str = ""
+    resources: list[IRGpuResource] = field(default_factory=list)
+    shared: list[IRGpuSharedMemory] = field(default_factory=list)
+    # Compute.
+    dispatch_shape: IRGpuDispatchShape | None = None
+    workgroup_size: tuple[int, int, int] = (1, 1, 1)
+    # Vertex and pixel.
+    inputs: list[IRGpuInterfaceField] = field(default_factory=list)
+    outputs: list[IRGpuInterfaceField] = field(default_factory=list)
+    vertex_buffers: list[IRGpuVertexBuffer] = field(default_factory=list)
+    interface_hash: int = 0
+    # BtrcGpuFeature mask.
+    required_features: int = 0
+
+
+@dataclass
+class IRGpuModule(IRNode):
+    structs: list[IRGpuStruct] = field(default_factory=list)
+    functions: list[IRGpuFunction] = field(default_factory=list)
+    entries: list[IRGpuEntry] = field(default_factory=list)
+
+
+class IRGpuModuleRenderer:
+    """Print an IRGpuModule in the canonical form both compilers share.
+
+    The text is the whole of ``--emit-gpu-ir``, is embedded in the two C IR
+    dumps, and is what an entry's interface hash is computed over.
+    """
+
+    _RESOURCE_KINDS: ClassVar[dict[IRGpuResourceKind, str]] = {
+        IRGpuResourceKind.UNIFORM_BLOCK: "uniform",
+        IRGpuResourceKind.BUFFER: "buffer",
+        IRGpuResourceKind.TEXTURE: "texture",
+        IRGpuResourceKind.STORAGE_TEXTURE: "storage",
+        IRGpuResourceKind.SAMPLED_TEXTURE: "sampled",
+        IRGpuResourceKind.SAMPLER: "sampler",
+    }
+    _ACCESSES: ClassVar[dict[IRGpuAccess, str]] = {
+        IRGpuAccess.READ: "read",
+        IRGpuAccess.WRITE: "write",
+        IRGpuAccess.READ_WRITE: "readwrite",
+    }
+    _SHAPES: ClassVar[dict[IRGpuDispatchShape, str]] = {
+        IRGpuDispatchShape.ELEMENTS: "elements",
+        IRGpuDispatchShape.PIXELS: "pixels",
+        IRGpuDispatchShape.GROUPS: "groups",
+    }
+    _OPENERS: ClassVar[frozenset[IRGpuOp]] = frozenset({IRGpuOp.IF, IRGpuOp.LOOP, IRGpuOp.SWITCH})
+    _CLOSERS: ClassVar[frozenset[IRGpuOp]] = frozenset({IRGpuOp.END_IF, IRGpuOp.END_LOOP, IRGpuOp.END_SWITCH})
+    _DIVIDERS: ClassVar[frozenset[IRGpuOp]] = frozenset({IRGpuOp.ELSE, IRGpuOp.CASE, IRGpuOp.DEFAULT})
 
     @classmethod
-    def is_uniforms_record(cls, name: str) -> bool:
-        """Whether a struct name is a dispatch site's GPU uniforms record."""
-        return name.startswith(f"{cls.STEM}_") and name.endswith(f"_{cls.UNIFORMS_ROLE}")
+    def type_text(cls, gpu_type: IRGpuType | None) -> str:
+        if gpu_type is None:
+            return "-"
+        kind = gpu_type.kind
+        if kind == IRGpuTypeKind.VOID:
+            return "void"
+        if kind == IRGpuTypeKind.SCALAR:
+            return gpu_type.scalar.value
+        if kind == IRGpuTypeKind.VECTOR:
+            return f"{gpu_type.scalar.value}x{gpu_type.rows}"
+        if kind == IRGpuTypeKind.MATRIX:
+            return f"{gpu_type.scalar.value}x{gpu_type.columns}x{gpu_type.rows}"
+        if kind == IRGpuTypeKind.ARRAY:
+            return f"[{cls.type_text(gpu_type.element)};{gpu_type.length}]"
+        if kind == IRGpuTypeKind.STRUCT:
+            return f"struct.{gpu_type.struct_name}"
+        return f"atomic.{gpu_type.scalar.value}"
 
-    def __post_init__(self) -> None:
-        if not self.prefix:
-            raise ValueError("GPU dispatch is missing its local prefix")
+    @classmethod
+    def struct_lines(cls, struct: IRGpuStruct) -> list[str]:
+        head = f"struct {struct.name} size={struct.size} align={struct.align}"
+        if struct.c_name:
+            head += f" c={struct.c_name}"
+        lines = [head]
+        lines.extend(
+            f"  field {member.name} {cls.type_text(member.type)} offset={member.offset} size={member.size} "
+            f"align={member.align}"
+            for member in struct.fields
+        )
+        return lines
 
-    def local(self, role: str) -> str:
-        return f"{self.prefix}_{role}"
+    @classmethod
+    def instruction_text(cls, instruction: IRGpuInstruction) -> str:
+        text = f"%{instruction.result} = " if instruction.result else ""
+        text += instruction.op.value
+        if instruction.type is not None:
+            text += " " + cls.type_text(instruction.type)
+        text += "".join(f" %{operand}" for operand in instruction.operands)
+        if instruction.index != -1:
+            text += f" #{instruction.index}"
+        if instruction.text:
+            text += f' "{instruction.text}"'
+        if instruction.labels:
+            text += " ^" + ",".join(str(label) for label in instruction.labels)
+        if instruction.line:
+            text += f" @{instruction.line}"
+        return text
 
-    def buffer(self, parameter: str) -> str:
-        return self.local(f"buf_{parameter}")
+    @classmethod
+    def function_lines(cls, index: int, function: IRGpuFunction) -> list[str]:
+        params = ", ".join(f"{cls.type_text(slot.type)} {slot.name}" for slot in function.params)
+        lines = [
+            f"function {index} {function.name}({params}) -> {cls.type_text(function.return_type)} "
+            f"values={function.value_count} labels={function.label_count}"
+        ]
+        lines.extend(
+            f"  local {number} {slot.name} {cls.type_text(slot.type)}" for number, slot in enumerate(function.locals)
+        )
+        depth = 0
+        for instruction in function.instructions:
+            if instruction.op in cls._CLOSERS:
+                depth -= 1
+            shift = depth - 1 if instruction.op in cls._DIVIDERS else depth
+            lines.append("  " + "  " * shift + cls.instruction_text(instruction))
+            if instruction.op in cls._OPENERS:
+                depth += 1
+        return lines
 
-    @property
-    def gpu(self) -> str:
-        return self.local("gpu")
+    @classmethod
+    def interface_line(cls, direction: str, interface: IRGpuInterfaceField) -> str:
+        line = (
+            f"  {direction} {interface.name} {cls.type_text(interface.type)} {interface.role.value} "
+            f"location={interface.location} field={interface.field_index}"
+        )
+        if direction == "input":
+            line += f" buffer={interface.buffer} offset={interface.offset}"
+        return line
 
-    @property
-    def length(self) -> str:
-        return self.local("len")
+    @classmethod
+    def entry_lines(cls, index: int, entry: IRGpuEntry) -> list[str]:
+        head = f"entry {index} {entry.stage.value} {entry.name}"
+        if entry.c_name:
+            head += f" c={entry.c_name}"
+        head += f" symbol={entry.symbol} function={entry.function_index} features=0x{entry.required_features:x}"
+        lines = [head]
+        if entry.functions:
+            lines.append("  functions " + " ".join(str(number) for number in entry.functions))
+        if entry.structs:
+            lines.append("  structs " + " ".join(str(number) for number in entry.structs))
+        if entry.uniform_struct:
+            lines.append(f"  uniform {entry.uniform_struct}")
+        if entry.dispatch_shape is not None:
+            x, y, z = entry.workgroup_size
+            lines.append(f"  workgroup {x} {y} {z} shape={cls._SHAPES[entry.dispatch_shape]}")
+        lines.extend(
+            f"  resource {resource.slot} {resource.name} {cls._RESOURCE_KINDS[resource.kind]} "
+            f"{cls._ACCESSES[resource.access]} element={cls.type_text(resource.element)} "
+            f"dimension={resource.dimension} "
+            f"sample={resource.sample_type.value if resource.sample_type is not None else '-'} "
+            f"format={resource.format} indexed={1 if resource.element_indexed else 0}"
+            for resource in entry.resources
+        )
+        lines.extend(
+            f"  shared {number} {shared.name} {cls.type_text(shared.element)} length={shared.length}"
+            for number, shared in enumerate(entry.shared)
+        )
+        lines.extend(
+            f"  vertexbuffer {number} {buffer.struct_name} stride={buffer.stride} "
+            f"step={'instance' if buffer.per_instance else 'vertex'}"
+            for number, buffer in enumerate(entry.vertex_buffers)
+        )
+        lines.extend(cls.interface_line("input", interface) for interface in entry.inputs)
+        lines.extend(cls.interface_line("output", interface) for interface in entry.outputs)
+        if entry.stage != IRGpuStage.COMPUTE:
+            lines.append(f"  hash=0x{entry.interface_hash:x}")
+        return lines
 
-    @property
-    def ok(self) -> str:
-        return self.local("ok")
+    @classmethod
+    def lines(cls, module: IRGpuModule) -> list[str]:
+        lines = ["gpu-module"]
+        for struct in module.structs:
+            lines.extend(cls.struct_lines(struct))
+        for index, function in enumerate(module.functions):
+            lines.extend(cls.function_lines(index, function))
+        for index, entry in enumerate(module.entries):
+            lines.extend(cls.entry_lines(index, entry))
+        return lines
 
-    @property
-    def uniforms(self) -> str:
-        return self.local("uniforms")
+    @classmethod
+    def render(cls, module: IRGpuModule) -> str:
+        return "\n".join(cls.lines(module)) + "\n"
 
-    @property
-    def uniform_buffer(self) -> str:
-        return self.local("buf_uniforms")
+    @classmethod
+    def interface_hash(cls, struct: IRGpuStruct, fields: list[IRGpuInterfaceField]) -> int:
+        """64-bit FNV-1a over the interface struct's lines and the stage's interface lines.
 
-    @property
-    def output_buffer(self) -> str:
-        return self.local("buf_output")
-
-    @property
-    def status_buffer(self) -> str:
-        return self.local("buf_status")
-
-    @property
-    def status_code(self) -> str:
-        return self.local("status")
-
-    @property
-    def dispatch_started(self) -> str:
-        return self.local("dispatch_started")
-
-    @property
-    def shader(self) -> str:
-        return self.local("shader")
-
-    @property
-    def pipeline(self) -> str:
-        return self.local("pipeline")
-
-    @property
-    def bindings(self) -> str:
-        return self.local("bindings")
-
-    @property
-    def bind_group(self) -> str:
-        return self.local("bind_group")
-
-    @property
-    def chunk(self) -> str:
-        return self.local("chunk")
-
-    @property
-    def result(self) -> str:
-        return self.local("result")
-
-    @property
-    def offset(self) -> str:
-        return self.local("offset")
-
-    @property
-    def work_items(self) -> str:
-        return self.local("work_items")
-
-    @property
-    def workgroups(self) -> str:
-        return self.local("workgroups")
+        ``fields`` are a vertex entry's outputs or a pixel entry's inputs.
+        Each is hashed in the output form with the word ``input``, so the two
+        stages hash the same text; an input line's ``buffer`` and ``offset``
+        do not exist on the vertex side and take no part.
+        """
+        lines = cls.struct_lines(struct)
+        lines.extend("  input" + cls.interface_line("output", interface)[len("  output") :] for interface in fields)
+        value = 0xCBF29CE484222325
+        for byte in "".join(line + "\n" for line in lines).encode("utf-8"):
+            value = ((value ^ byte) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+        return value
 
 
 class IRStatementSequence:
@@ -1209,6 +1639,30 @@ class IRModule(IRNode):
     error_effects: tuple[str, ...] | None = field(
         default=None, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
     )
+    # Descriptor names of GPU entry points a consumed package archive
+    # defines: this unit declares them extern instead of defining them.
+    # Bookkeeping only.
+    external_gpu_entries: set[str] = field(
+        default_factory=set, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
+    # The shader payloads Stage 6 embeds per entry (--gpu-target and
+    # --gpu-metallib, gpu-native.md 4.2): the selected targets, the targets
+    # `auto` adds for run-time backend choice, and whether MSL is embedded as
+    # a compiled library. Bookkeeping only: they never change the IR.
+    gpu_targets: tuple[str, ...] = field(
+        default=(), repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
+    gpu_runtime_targets: tuple[str, ...] = field(
+        default=(), repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
+    gpu_metallib: bool = field(
+        default=False, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
+    # The includes Stage 4 added for GPU declarations; Stage 5 removes them
+    # with the last entry, descriptor and driver type. Bookkeeping only.
+    gpu_includes: list[IRInclude] = field(
+        default_factory=list, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
     preprocessor_decls: list[IRInclude | IRMacroDef | IRMacroUndef] = field(default_factory=list)
     freestanding: bool = False
     # Transitional: lowered with error returns in place of setjmp. The emitter
@@ -1229,6 +1683,9 @@ class IRModule(IRNode):
     typedef_defs: list[IRTypedefDef] = field(default_factory=list)
     tagged_union_defs: list[IRTaggedUnionDef] = field(default_factory=list)
     struct_defs: list[IRStructDef] = field(default_factory=list)
+    # Layout checks of the structs that cross the GPU boundary and of the
+    # uniform blocks (gpu-native.md 2.6); empty in a unit without GPU code.
+    static_asserts: list[IRStaticAssert] = field(default_factory=list)
     ordered_type_declarations: list[
         IREnumDef | IRFunctionPointerTypedef | IRTypedefDef | IRTaggedUnionDef | IRStructDef
     ] = field(default_factory=list, init=False, repr=False, compare=False)
@@ -1249,7 +1706,10 @@ class IRModule(IRNode):
     global_decls: list[IRGlobalDecl] = field(default_factory=list)
     objective_c_classes: list[IRObjectiveCClass] = field(default_factory=list)
     function_defs: list[IRFunctionDef] = field(default_factory=list)
-    gpu_kernels: list[IRGpuKernel] = field(default_factory=list)
+    # The unit's GPU entry points, helpers and structs; None when it has none.
+    gpu_module: IRGpuModule | None = None
+    # The C side of each entry point the unit defines; empty without GPU code.
+    gpu_descriptors: list[IRGpuDescriptor] = field(default_factory=list)
     _generated_runtime_preprocessor: list[IRInclude | IRMacroDef] = field(
         default_factory=list,
         repr=False,
@@ -1430,8 +1890,15 @@ class IRCanonicalRenderer:
                 field_path = f"{path}.{node_field.name}"
                 if isinstance(value, IRModule) and node_field.name == "ordered_type_declarations":
                     encoded[node_field.name] = self._ordered_type_references(value, field_value, field_path)
-                elif isinstance(value, IRGpuShaderModule) and node_field.name == "node_types":
-                    encoded[node_field.name] = self._shader_node_types(value, field_value, field_path)
+                elif isinstance(value, IRModule) and node_field.name == "gpu_module":
+                    # Absent from the dump of a unit without GPU code, so the
+                    # frozen dumps of every other program keep their bytes.
+                    if field_value is not None:
+                        encoded[node_field.name] = {"$gpu": IRGpuModuleRenderer.lines(field_value)}
+                elif isinstance(value, IRModule) and node_field.name in ("static_asserts", "gpu_descriptors"):
+                    # Omitted when empty, for the same reason as gpu_module.
+                    if field_value:
+                        encoded[node_field.name] = self._encode(field_value, field_path)
                 else:
                     encoded[node_field.name] = self._encode(field_value, field_path)
             return encoded
@@ -1456,58 +1923,6 @@ class IRCanonicalRenderer:
             encoded.append({"$ref": {"field": reference[0], "index": reference[1]}})
         return encoded
 
-    def _shader_node_types(self, shader: IRGpuShaderModule, node_types: object, path: str) -> object:
-        if not isinstance(node_types, dict):
-            raise TypeError(f"shader node types must be a dict at {path}")
-        if any(isinstance(key, bool) or not isinstance(key, int) for key in node_types):
-            raise TypeError(f"shader node type keys must be integer identities at {path}")
-        nodes = self._dataclass_preorder(shader.body)
-        entries = [
-            {
-                "node": ordinal,
-                "type": self._encode(node_types[id(node)], f"{path}[node={ordinal}].type"),
-            }
-            for ordinal, node in enumerate(nodes)
-            if id(node) in node_types
-        ]
-        return {
-            "$scope": "shader-body-dataclass-preorder",
-            "entries": entries,
-        }
-
-    def _dataclass_preorder(self, root: object) -> list[object]:
-        ordered: list[object] = []
-        seen: set[int] = set()
-
-        def visit(value: object) -> None:
-            if dataclasses.is_dataclass(value) and not isinstance(value, type):
-                identity = id(value)
-                if identity in seen:
-                    return
-                seen.add(identity)
-                ordered.append(value)
-                for node_field in dataclasses.fields(value):
-                    visit(getattr(value, node_field.name))
-                return
-            if isinstance(value, Mapping):
-                ordered_items = sorted(
-                    value.items(), key=lambda item: self._sort_token(self._encode(item[0], "$gpu-key"))
-                )
-                for key, item in ordered_items:
-                    visit(key)
-                    visit(item)
-                return
-            if isinstance(value, (list, tuple)):
-                for item in value:
-                    visit(item)
-                return
-            if isinstance(value, (set, frozenset)):
-                for item in sorted(value, key=lambda item: self._sort_token(self._encode(item, "$gpu-set"))):
-                    visit(item)
-
-        visit(root)
-        return ordered
-
     @staticmethod
     def _sort_token(value: object) -> str:
         return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -1530,7 +1945,6 @@ class IRCanonicalRenderer:
 
 __all__ = (
     "CType",
-    "GpuDispatchNames",
     "IRAddressOf",
     "IRAssign",
     "IRBinOp",
@@ -1557,9 +1971,28 @@ __all__ = (
     "IRFunctionPointerTypedef",
     "IRFunctionRef",
     "IRGlobalDecl",
-    "IRGpuBuffer",
-    "IRGpuKernel",
-    "IRGpuShaderModule",
+    "IRGpuAccess",
+    "IRGpuDescriptor",
+    "IRGpuDispatchShape",
+    "IRGpuEntry",
+    "IRGpuField",
+    "IRGpuFunction",
+    "IRGpuInstruction",
+    "IRGpuInterfaceField",
+    "IRGpuInterfaceRole",
+    "IRGpuModule",
+    "IRGpuModuleRenderer",
+    "IRGpuOp",
+    "IRGpuResource",
+    "IRGpuResourceKind",
+    "IRGpuScalar",
+    "IRGpuSharedMemory",
+    "IRGpuSlot",
+    "IRGpuStage",
+    "IRGpuStruct",
+    "IRGpuType",
+    "IRGpuTypeKind",
+    "IRGpuVertexBuffer",
     "IRHelperDecl",
     "IRIf",
     "IRInclude",
@@ -1581,6 +2014,7 @@ __all__ = (
     "IRReturn",
     "IRSizeof",
     "IRStatementSequence",
+    "IRStaticAssert",
     "IRStmt",
     "IRStmtExpr",
     "IRStructDef",

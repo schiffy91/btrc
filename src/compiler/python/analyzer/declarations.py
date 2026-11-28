@@ -20,6 +20,7 @@ from src.compiler.python.analyzer.program import (
 )
 from src.compiler.python.analyzer.types import TypeIdentity, TypeShapeError, TypeSystem
 from src.compiler.python.frontend.sources import CompilerStdlibSource, SourceMacroRules
+from src.compiler.python.gpu.catalog import GpuCatalog
 from src.compiler.python.syntax.ast.generated import (
     ClassDecl,
     EnumDecl,
@@ -316,6 +317,9 @@ class SourceMacroDeclarations:
 
 
 class TopLevelRegistrar:
+    # Declarations of a type name; one may not take a built-in GPU type's name (D35).
+    TYPE_KINDS = frozenset({"class", "struct", "union", "enum", "typedef", "interface"})
+
     def __init__(
         self,
         registry: DeclarationRegistry,
@@ -481,6 +485,8 @@ class TopLevelRegistrar:
         c_name_generated=False,
     ) -> None:
         registry = self.registry
+        if kind in self.TYPE_KINDS and not trusted_hosted and GpuCatalog.shared().is_builtin_type_name(name):
+            self.session.error(f"'{name}' is a built-in GPU type and cannot be redeclared", line, col)
         if kind != "function" and (not trusted_hosted) and HOSTED_ABI.owned_name(name):
             self.session.error(
                 f"{kind.capitalize()} name '{name}' collides with a compiler-owned hosted C symbol", line, col
@@ -690,7 +696,7 @@ class HierarchyValidator:
             self.context.error(
                 f"Override '{name}' in '{class_name}' changes consuming-parameter ownership from {source}", line, col
             )
-        if bool(getattr(implementation, "is_gpu", False)) != bool(getattr(expected, "is_gpu", False)):
+        if bool(getattr(implementation, "gpu", None) is not None) != bool(getattr(expected, "gpu", None) is not None):
             self.context.error(f"Override '{name}' in '{class_name}' changes @gpu execution from {source}", line, col)
         if isinstance(expected, MethodDecl) and implementation.is_realtime != expected.is_realtime:
             self.context.error(
@@ -787,7 +793,6 @@ C11_RESERVED_NAMES = frozenset(
 )
 # Generated AST nodes, the only values the record-tag walk descends into.
 _AST_MODULE = TypeExpr.__module__
-_PUBLIC_NATIVE_BINDINGS = frozenset({"btrc_gpu_available"})
 MAGIC_METHOD_SIGNATURES = {
     "__add__": (1, None),
     "__sub__": (1, None),
@@ -853,10 +858,19 @@ class DeclarationRegistry:
 
     @staticmethod
     def trusted_native_binding(name: str, source_file: str | None) -> bool:
-        return (
-            name in _PUBLIC_NATIVE_BINDINGS
-            or CompilerStdlibSource.authenticated(source_file)
-            or (isinstance(source_file, NativeHeaderSource) and name in HOSTED_ABI.function_names)
+        """Whether a bodyless prototype may take a compiler-reserved name.
+
+        A compiler stdlib source may. A native binding's header may declare a
+        hosted function, or a function of the GPU driver ABI: the btrc_gpu_
+        namespace is reserved for that ABI, which is declared only by the
+        header a package binds (SourceMacroRules.gpu_driver_name). Every other
+        source declaration of a btrc_ name is refused, and so is any btrc_gpu_
+        definition, global or type. NameValidator.trustedNativeBinding is the
+        self-hosted twin.
+        """
+        return CompilerStdlibSource.authenticated(source_file) or (
+            isinstance(source_file, NativeHeaderSource)
+            and (name in HOSTED_ABI.function_names or SourceMacroRules.gpu_driver_name(name))
         )
 
     @staticmethod
@@ -984,7 +998,7 @@ class DeclarationRegistry:
 
     def validate_array_return(self, declaration, owner=None) -> None:
         return_type = declaration.return_type
-        if not return_type or not return_type.is_array or getattr(declaration, "is_gpu", False):
+        if not return_type or not return_type.is_array or (getattr(declaration, "gpu", None) is not None):
             return
         subject = f"Method '{owner}.{declaration.name}'" if owner else f"Function '{declaration.name}'"
         self.session.error(f"{subject} cannot return an array outside @gpu", declaration.line, declaration.col)
@@ -1054,7 +1068,7 @@ class DeclarationRegistry:
         if (
             self._function_linkage(left) != self._function_linkage(right)
             or self._function_type_key(left.return_type) != self._function_type_key(right.return_type)
-            or left.is_gpu != right.is_gpu
+            or (left.gpu is not None) != (right.gpu is not None)
             or left.is_realtime != right.is_realtime
             or (left.keep_return != right.keep_return)
             or (len(left.params) != len(right.params))
@@ -1128,7 +1142,7 @@ class DeclarationRegistry:
                 and (argv.base == "char")
                 and (argv_depth == 2)
             )
-        if not valid_result or not valid_params or function.is_gpu:
+        if not valid_result or not valid_params or (function.gpu is not None):
             self.session.error(
                 "main must be 'int main()', 'int main(int, char**)', 'int main(Vector<string>)', 'void main()', or 'void main(Vector<string>)'",
                 function.line,
@@ -1140,7 +1154,7 @@ class DeclarationRegistry:
         checks = (
             (method.access == "class", f"{owner} cannot be class/static"),
             (method.is_abstract, f"{owner} cannot be abstract"),
-            (method.is_gpu, f"{owner} cannot be @gpu"),
+            ((method.gpu is not None), f"{owner} cannot be @gpu"),
             (method.keep_return, f"{owner} cannot use keep-return"),
             (method.body is None, f"{owner} requires a concrete body"),
             (bool(method.generic_params), f"{owner} cannot be generic"),
@@ -1224,7 +1238,7 @@ class DeclarationRegistry:
         modifiers_valid = bool(
             not declaration.return_type.is_static
             and (not declaration.return_type.is_volatile)
-            and (not declaration.is_gpu)
+            and (not (declaration.gpu is not None))
             and (not declaration.keep_return)
             and all(
                 not parameter.keep

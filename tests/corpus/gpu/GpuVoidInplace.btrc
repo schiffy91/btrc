@@ -1,12 +1,12 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu void doubleInPlace(float[] a) {
-	int i = gpu_id();
+@gpu compute void doubleInPlace(ElementIndex element, ReadWriteBuffer<float> a) {
+	int i = element.index;
 	a[i] = a[i] * 2.0;
 }
 
 int main() {
-	assert(6 * 2 == 12);
+	Expect.isTrue(6 * 2 == 12);
 	print("PASS: test_gpu_void_inplace");
 	return 0;
 }

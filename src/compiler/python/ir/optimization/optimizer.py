@@ -29,6 +29,9 @@ from ..nodes import (
     IRFunctionRef,
     IRGlobalDecl,
     IRGoto,
+    IRGpuEntry,
+    IRGpuModule,
+    IRGpuOp,
     IRHelperDecl,
     IRIf,
     IRInclude,
@@ -70,8 +73,6 @@ _MUTATING_CALL_SLOT = {
     "qsort": 0,
     "realloc": 0,
 }
-_GPU_RUNTIME_FEATURE = "BTRC_RT_NEEDS_GPU"
-_GPU_RUNTIME_HEADER = "btrc_gpu_compute_internal.h"
 _SETJMP_RUNTIME_HEADER = "setjmp.h"
 # Generated file-scope adapter families, each numbered from 1 by its owner.
 _ADAPTER_FAMILIES = (
@@ -167,7 +168,8 @@ class IROptimizer:
                 # its own definitions never reference before any full walk.
                 # Step 4 prunes again once the bodies are final.
                 self._prune_externs(self._module.helper_decls)
-            self._prune_reachability()
+            self._prune_program_reachability()
+            self._prune_gpu_entries()
         self._apply_error_effects()
         self._delete_unneeded_program_boundaries()
         if self._dce:
@@ -204,7 +206,7 @@ class IROptimizer:
 
     def prune_post_archive(self) -> None:
         """Drop unreachable definitions left behind after archive partitioning."""
-        self._prune_reachability()
+        self._prune_program_reachability()
         helpers = self._live_helpers(self._module.helper_decls)
         self._prune_declarations(helpers)
         self._renumber_adapters()
@@ -617,6 +619,84 @@ class IROptimizer:
                 declaration for declaration in self._module.function_decls if declaration.name not in removed_functions
             ]
 
+    def _prune_gpu_entries(self) -> None:
+        """Drop the entry points no live code names, with what only they reach (gpu-native.md 1).
+
+        An entry is named by the address of its descriptor. A module unit
+        keeps every entry, because another unit may name it; so does a run
+        without DCE, which includes package-archive builds.
+        """
+        module = self._module
+        gpu = module.gpu_module
+        if self._module_unit or gpu is None:
+            return
+        names = {entry.c_name for entry in gpu.entries}
+        named: set[str] = set()
+        for root in (*module.function_defs, *module.global_decls):
+            for node in IRNode.walk_value(root):
+                if isinstance(node, IRVar) and node.name in names:
+                    named.add(node.name)
+        if named != names:
+            kept = [entry for entry in gpu.entries if entry.c_name in named]
+            module.gpu_module = self.renumbered_gpu_module(gpu, kept) if kept else None
+            module.gpu_descriptors = [descriptor for descriptor in module.gpu_descriptors if descriptor.entry in named]
+            dropped_blocks = {f"{name}__GpuUniforms" for name in names - named}
+            reached = {struct.c_name for struct in module.gpu_module.structs} if module.gpu_module else set()
+            module.static_asserts = [
+                check
+                for check in module.static_asserts
+                if check.record_name not in dropped_blocks
+                and (check.record.text.startswith("struct ") or check.record_name in reached)
+            ]
+        if module.gpu_module is None and not module.gpu_descriptors and not module.external_gpu_entries:
+            if not self._names_gpu_driver_records():
+                removed = module.gpu_includes
+                module.preprocessor_decls = [
+                    declaration
+                    for declaration in module.preprocessor_decls
+                    if not any(declaration is include for include in removed)
+                ]
+                module.gpu_includes = []
+
+    def _names_gpu_driver_records(self) -> bool:
+        """Whether surviving code still spells a type or record of btrc_gpu_driver.h."""
+        module = self._module
+        for root in (
+            *module.function_defs,
+            *module.global_decls,
+            *module.function_decls,
+            *module.struct_defs,
+            *module.typedef_defs,
+            *module.function_pointer_typedefs,
+            *module.static_asserts,
+        ):
+            for node in IRNode.walk_value(root):
+                if isinstance(node, CType) and ("BtrcGpu" in node.text or "BTRC_GPU_" in node.text):
+                    return True
+                if isinstance(node, IRLiteral) and "BTRC_GPU_" in node.text:
+                    return True
+        return any("BtrcGpu" in helper.c_source for helper in module.helper_decls)
+
+    @staticmethod
+    def renumbered_gpu_module(gpu: IRGpuModule, entries: list[IRGpuEntry]) -> IRGpuModule:
+        """The module of ``entries`` alone: the functions and structs they reach, in module order."""
+        functions = sorted({index for entry in entries for index in (entry.function_index, *entry.functions)})
+        structs = sorted({index for entry in entries for index in entry.structs})
+        function_map = {old: new for new, old in enumerate(functions)}
+        struct_map = {old: new for new, old in enumerate(structs)}
+        kept_functions = [gpu.functions[index] for index in functions]
+        for function in kept_functions:
+            for instruction in function.instructions:
+                if instruction.op == IRGpuOp.CALL:
+                    instruction.index = function_map[instruction.index]
+        for entry in entries:
+            entry.function_index = function_map[entry.function_index]
+            entry.functions = [function_map[index] for index in entry.functions]
+            entry.structs = [struct_map[index] for index in entry.structs]
+        return IRGpuModule(
+            structs=[gpu.structs[index] for index in structs], functions=kept_functions, entries=list(entries)
+        )
+
     def _collect_program_references(
         self,
         value: object,
@@ -664,11 +744,6 @@ class IROptimizer:
             live.add(reference)
             worklist.append((kind, reference))
 
-    def _prune_reachability(self) -> None:
-        """Step 2: unreachable functions, globals and GPU kernels."""
-        self._prune_program_reachability()
-        self._prune_gpu_kernels()
-
     def _materialize_runtime_support(self, candidates: list[IRHelperDecl] | None) -> None:
         """Step 6: the catalog helpers the surviving module references, and no others.
 
@@ -682,20 +757,6 @@ class IROptimizer:
             self._module.helper_decls = self._rematerialized_helpers()
         else:
             self._module.helper_decls = self._live_helpers(candidates)
-
-    def _prune_gpu_kernels(self) -> None:
-        if not self._module.gpu_kernels:
-            return
-        kernels_by_symbol = {f"{kernel.name}_wgsl": kernel for kernel in self._module.gpu_kernels}
-        live_symbols = {
-            node.name
-            for root in (*self._module.function_defs, *self._module.objective_c_classes)
-            for node in IRNode.walk_value(root)
-            if isinstance(node, IRVar) and node.name in kernels_by_symbol
-        }
-        self._module.gpu_kernels = [
-            kernel for kernel in self._module.gpu_kernels if f"{kernel.name}_wgsl" in live_symbols
-        ]
 
     def _live_helpers(self, helpers: list[IRHelperDecl]) -> list[IRHelperDecl]:
         """The members of ``helpers`` the module references, closed over their dependencies."""
@@ -811,6 +872,7 @@ class IROptimizer:
             *self._module.global_decls,
             *self._module.function_decls,
             *self._module.objective_c_classes,
+            *self._module.static_asserts,
         ):
             self._collect_c_type_references(root, type_pattern, referenced_types)
             self._collect_value_references(root, value_names, referenced_values)
@@ -1145,8 +1207,6 @@ class IROptimizer:
     def _structured_runtime_headers(self) -> set[str]:
         """Return hosted headers required directly by live structured IR."""
         headers = set()
-        if _GPU_RUNTIME_FEATURE in self._structured_runtime_features():
-            headers.add(_GPU_RUNTIME_HEADER)
         if any(isinstance(node, IRCall) and node.callee == "setjmp" for node in IRNode.walk_value(self._module)):
             headers.add(_SETJMP_RUNTIME_HEADER)
         if any(

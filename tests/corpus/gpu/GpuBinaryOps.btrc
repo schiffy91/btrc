@@ -1,16 +1,17 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] mathOps(float[] a, float[] b) {
-	int i = gpu_id();
+@gpu compute void mathOps(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	float sum = a[i] + b[i];
 	float diff = a[i] - b[i];
 	float prod = a[i] * b[i];
 	float quot = a[i] / b[i];
-	return sum + diff + prod + quot;
+	result[element.index] = sum + diff + prod + quot;
+	return;
 }
 
 int main() {
-	assert(10 % 3 == 1);
+	Expect.isTrue(10 % 3 == 1);
 	print("PASS: test_gpu_binary_ops");
 	return 0;
 }

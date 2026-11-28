@@ -23,6 +23,7 @@ enum NodeKind {
 	NK_ENUM_DECL,
 	NK_RICH_ENUM_DECL,
 	NK_TYPEDEF_DECL,
+	NK_GPU_STAGE,
 	NK_LIBRARY_GLOB,
 	NK_LIBRARY_MODULES,
 	NK_PACKAGE_PATH,
@@ -148,7 +149,7 @@ class Node {
      * through params(), write it through paramsMut(). */
 	public Vector<Node>? paramsStorage;
 	public Node bodyNode;
-	public bool isGpu;
+	public Node gpu;
 	public bool isRealtime;
 	public bool keepReturn;
 	/* Null until written: a node pays neither a list allocation nor a
@@ -167,6 +168,11 @@ class Node {
 	public Vector<Node>? variantsStorage;
 	public Node original;
 	public string alias;
+	public string kind_;
+	/* Null until written: a node pays neither a list allocation nor a
+     * managed edge for a `workgroup` it never fills. Read it
+     * through workgroup(), write it through workgroupMut(). */
+	public Vector<Node>? workgroupStorage;
 	public bool recursive;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `names` it never fills. Read it
@@ -201,6 +207,7 @@ class Node {
 	public Node type;
 	public Node default_;
 	public bool keep_;
+	public string vertexInput;
 	public string access;
 	public bool isPrivateStatic;
 	public Node initializer;
@@ -211,6 +218,8 @@ class Node {
 	public Node getterBody;
 	public Node setterBody;
 	public Node valueNode;
+	public bool isPosition;
+	public bool isFlat;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `statements` it never fills. Read it
      * through statements(), write it through statementsMut(). */
@@ -312,12 +321,12 @@ class Node {
 		self.isAbstract = false;
 		self.nameLine = 0;
 		self.nameCol = 0;
-		self.isGpu = false;
 		self.isRealtime = false;
 		self.keepReturn = false;
 		self.isForward = false;
 		self.isUnion = false;
 		self.alias = "";
+		self.kind_ = "";
 		self.recursive = false;
 		self.path = "";
 		self.base = "";
@@ -333,12 +342,15 @@ class Node {
 		self.isVolatile = false;
 		self.arrayPointerDepth = 0;
 		self.keep_ = false;
+		self.vertexInput = "";
 		self.access = "";
 		self.isPrivateStatic = false;
 		self.isConstructor = false;
 		self.isOverride = false;
 		self.hasGetter = false;
 		self.hasSetter = false;
+		self.isPosition = false;
+		self.isFlat = false;
 		self.varName = "";
 		self.catchVar = "";
 		self.valueInt = 0;
@@ -505,6 +517,22 @@ class Node {
 		if (self.variantsStorage != null) { return self.variantsStorage; }
 		Vector<Node> fresh = [];
 		self.variantsStorage = fresh;
+		return fresh;
+	}
+
+	/* `workgroup` for reading: the shared empty while unwritten. */
+	public Vector<Node> workgroup() {
+		if (self.workgroupStorage != null) { return self.workgroupStorage; }
+		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		return Node.sharedEmptyNodes;
+	}
+
+	/* `workgroup` for mutation: allocated on first write. */
+	public Vector<Node> workgroupMut() {
+		if (self.workgroupStorage != null) { return self.workgroupStorage; }
+		Vector<Node> fresh = [];
+		self.workgroupStorage = fresh;
 		return fresh;
 	}
 

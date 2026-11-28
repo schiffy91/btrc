@@ -1,19 +1,20 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] polynomial(float[] x) {
-	int i = gpu_id();
+@gpu compute void polynomial(ElementIndex element, ReadBuffer<float> x, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	float val = x[i];
 	float x2 = val * val;
 	float x3 = x2 * val;
-	float result = 3.0 * x3 - 2.0 * x2 + val - 1.0;
-	return result;
+	float value = 3.0 * x3 - 2.0 * x2 + val - 1.0;
+	result[element.index] = value;
+	return;
 }
 
 int main() {
 	int x = 2;
 	int x2 = x * x;
 	int x3 = x2 * x;
-	assert(x3 == 8);
+	Expect.isTrue(x3 == 8);
 	print("PASS: test_gpu_multiple_vars");
 	return 0;
 }

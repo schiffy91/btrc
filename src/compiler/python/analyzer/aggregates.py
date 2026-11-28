@@ -12,6 +12,7 @@ from src.compiler.python.analyzer.program import (
 )
 from src.compiler.python.analyzer.types import TypeSystem
 from src.compiler.python.frontend.sources import CompilerStdlibSource
+from src.compiler.python.gpu.catalog import GpuCatalog
 from src.compiler.python.syntax.ast.generated import (
     AnonymousMember,
     BraceInitializer,
@@ -229,6 +230,19 @@ class InitializerAnalyzer:
             capacity = len(canonical.generic_args)
             excess = max(len(initializer.elements) - capacity, 0)
             aggregate_name = f"tuple '{self.types.format(canonical)}'"
+        elif GpuCatalog.shared().is_cpu_value_name(canonical.base) and not canonical.generic_args:
+            # A built-in value type initializes as the C struct it is (gpu-native.md 2.3).
+            value = GpuCatalog.shared().value_type(canonical.base)
+            if not value.is_vector:
+                return self._plan_matrix_initializer(value, expected, initializer, line, col)
+            component = "float" if value.scalar == "f32" else ("int" if value.scalar == "i32" else "uint")
+            slots = [
+                (element, letter, TypeExpr(base=component))
+                for element, letter in zip(initializer.elements, "xyzw"[: value.rows], strict=False)
+            ]
+            capacity = value.rows
+            excess = max(len(initializer.elements) - capacity, 0)
+            aggregate_name = f"struct '{canonical.base}'"
         else:
             return InitializerPlan(False)
         if excess:
@@ -251,6 +265,21 @@ class InitializerAnalyzer:
             )
             nested = self.plan_typed(field_type, element, f"Field '{field_name}'", element_line, element_col)
             steps.extend(nested.steps)
+        steps.append(InitializerTypeContext(initializer, expected))
+        return InitializerPlan(True, tuple(steps))
+
+    def _plan_matrix_initializer(self, matrix, expected, initializer, line, col) -> InitializerPlan:
+        """``{{c0, c1, ...}}``: a matrix is the C struct of one ``columns`` array of vectors."""
+        steps: list[InitializerStep] = []
+        if len(initializer.elements) == 1 and isinstance(initializer.elements[0], BraceInitializer):
+            columns = initializer.elements[0]
+            column = TypeExpr(base=GpuCatalog.shared().type_name(matrix.column))
+            for element in columns.elements:
+                element_line = getattr(element, "line", line)
+                element_col = getattr(element, "col", col)
+                steps.extend(self.plan_typed(column, element, "Field 'columns'", element_line, element_col).steps)
+            extent = IntLiteral(value=matrix.columns, raw=str(matrix.columns))
+            steps.append(InitializerTypeContext(columns, TypeExpr(base=column.base, is_array=True, array_size=extent)))
         steps.append(InitializerTypeContext(initializer, expected))
         return InitializerPlan(True, tuple(steps))
 
@@ -928,26 +957,18 @@ class AggregateAnalyzer:
         if count > bound.value:
             self.session.error(f"{subject} has {count} elements but fixed array bound is {bound.value}", line, col)
 
-    def validate_array_object_initializer(
-        self, expected, initializer, subject, line, col, *, is_gpu_array_result: bool
-    ) -> None:
-        """Validate array representation using an outward GPU-result fact."""
+    def validate_array_object_initializer(self, expected, initializer, subject, line, col) -> None:
+        """Validate array representation."""
         canonical = self.types.canonical_type(expected)
         represented = self.types.canonical_type(self.array_value_type(expected))
         aggregate = isinstance(initializer, (BraceInitializer, ListLiteral))
         if canonical is not None and canonical.is_array and represented is not None and not represented.is_array:
-            if is_gpu_array_result:
-                self.session.error(
-                    f"{subject} cannot materialize an array-returning @gpu result through a pointer-valued array alias",
-                    line,
-                    col,
-                )
-            elif aggregate:
+            if aggregate:
                 self.session.error(
                     f"{subject} cannot use an array initializer for a pointer-valued array alias", line, col
                 )
             return
-        if canonical is not None and canonical.is_array and not aggregate and not is_gpu_array_result:
+        if canonical is not None and canonical.is_array and not aggregate:
             if self.char_array_string_initializer(expected, initializer):
                 return
             self.session.error(f"{subject} requires an array initializer", line, col)

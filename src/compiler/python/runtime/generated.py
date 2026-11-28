@@ -6340,6 +6340,7095 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         source_visible=False,
         realtime_effect='unknown',
     ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_value_types',
+        c_source=(
+            'typedef struct btrc_Float2 { _Alignas(8) float x; float y; } btrc_Float2'
+            ';\ntypedef struct btrc_Float3 { _Alignas(16) float x; float y; float z; }'
+            ' btrc_Float3;\ntypedef struct btrc_Float4 { _Alignas(16) float x; float y'
+            '; float z; float w; } btrc_Float4;\ntypedef struct btrc_Int2 { _Alignas(8'
+            ') int32_t x; int32_t y; } btrc_Int2;\ntypedef struct btrc_Int3 { _Alignas'
+            '(16) int32_t x; int32_t y; int32_t z; } btrc_Int3;\ntypedef struct btrc_I'
+            'nt4 { _Alignas(16) int32_t x; int32_t y; int32_t z; int32_t w; } btrc_In'
+            't4;\ntypedef struct btrc_UInt2 { _Alignas(8) uint32_t x; uint32_t y; } bt'
+            'rc_UInt2;\ntypedef struct btrc_UInt3 { _Alignas(16) uint32_t x; uint32_t '
+            'y; uint32_t z; } btrc_UInt3;\ntypedef struct btrc_UInt4 { _Alignas(16) ui'
+            'nt32_t x; uint32_t y; uint32_t z; uint32_t w; } btrc_UInt4;\ntypedef stru'
+            'ct btrc_Matrix3x3 { btrc_Float3 columns[3]; } btrc_Matrix3x3;\ntypedef st'
+            'ruct btrc_Matrix4x4 { btrc_Float4 columns[4]; } btrc_Matrix4x4;\ntypedef '
+            'struct btrc_Float16 { uint16_t bits; } btrc_Float16;\ntypedef struct btrc'
+            '_BFloat16 { uint16_t bits; } btrc_BFloat16;'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=('btrc_Float2', 'btrc_Float3', 'btrc_Float4', 'btrc_Int2', 'btrc_Int3', 'btrc_Int4', 'btrc_UInt2', 'btrc_UInt3', 'btrc_UInt4', 'btrc_Matrix3x3', 'btrc_Matrix4x4', 'btrc_Float16', 'btrc_BFloat16'),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_to_float_Float16',
+        c_source=(
+            'static inline float __btrc_gpu_to_float_Float16(btrc_Float16 value) {\n  '
+            '  union { uint32_t bits; float value; } pun;\n    uint32_t sign = ((uint3'
+            '2_t)value.bits & 0x8000u) << 16;\n    uint32_t exponent = ((uint32_t)valu'
+            'e.bits >> 10) & 0x1Fu;\n    uint32_t mantissa = (uint32_t)value.bits & 0x'
+            '3FFu;\n    if (exponent == 0u) {\n        if (mantissa == 0u) {\n          '
+            '  pun.bits = sign;\n        } else {\n            uint32_t shift = 0u;\n   '
+            '         while ((mantissa & 0x400u) == 0u) {\n                mantissa <<'
+            '= 1;\n                shift += 1u;\n            }\n            pun.bits = s'
+            'ign | ((113u - shift) << 23) | ((mantissa & 0x3FFu) << 13);\n        }\n  '
+            '  } else if (exponent == 0x1Fu) {\n        pun.bits = sign | 0x7F800000u '
+            '| (mantissa << 13);\n    } else {\n        pun.bits = sign | ((exponent + '
+            '112u) << 23) | (mantissa << 13);\n    }\n    return pun.value;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_from_float_Float16',
+        c_source=(
+            '/* Round to nearest, ties to even; NaN stays a quiet NaN, overflow becom'
+            'es infinity. */\nstatic inline btrc_Float16 __btrc_gpu_from_float_Float16'
+            '(float value) {\n    union { float value; uint32_t bits; } pun;\n    btrc_'
+            'Float16 result;\n    pun.value = value;\n    uint32_t sign = (pun.bits >> '
+            '16) & 0x8000u;\n    uint32_t exponent = (pun.bits >> 23) & 0xFFu;\n    uin'
+            't32_t mantissa = pun.bits & 0x7FFFFFu;\n    if (exponent == 0xFFu) {\n    '
+            '    result.bits = (uint16_t)(sign | 0x7C00u | (mantissa != 0u ? 0x200u |'
+            ' (mantissa >> 13) : 0u));\n        return result;\n    }\n    int32_t biase'
+            'd = (int32_t)exponent - 112;\n    if (biased >= 31) {\n        result.bits'
+            ' = (uint16_t)(sign | 0x7C00u);\n        return result;\n    }\n    if (bias'
+            'ed <= 0) {\n        if (biased < -10) {\n            result.bits = (uint16'
+            '_t)sign;\n            return result;\n        }\n        uint32_t full = ma'
+            'ntissa | 0x800000u;\n        uint32_t shift = (uint32_t)(14 - biased);\n  '
+            '      uint32_t kept = full >> shift;\n        uint32_t dropped = full & ('
+            '(1u << shift) - 1u);\n        uint32_t halfway = 1u << (shift - 1u);\n    '
+            '    if (dropped > halfway || (dropped == halfway && (kept & 1u) != 0u)) '
+            '{\n            kept += 1u;\n        }\n        result.bits = (uint16_t)(sig'
+            'n | kept);\n        return result;\n    }\n    uint32_t bits = sign | ((uin'
+            't32_t)biased << 10) | (mantissa >> 13);\n    uint32_t dropped = mantissa '
+            '& 0x1FFFu;\n    if (dropped > 0x1000u || (dropped == 0x1000u && (bits & 1'
+            'u) != 0u)) {\n        bits += 1u;\n    }\n    result.bits = (uint16_t)bits;'
+            '\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_to_float_BFloat16',
+        c_source=(
+            'static inline float __btrc_gpu_to_float_BFloat16(btrc_BFloat16 value) {\n'
+            '    union { uint32_t bits; float value; } pun;\n    pun.bits = (uint32_t)'
+            'value.bits << 16;\n    return pun.value;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_from_float_BFloat16',
+        c_source=(
+            '/* The steps of [bfloat16].from_float in src/language/gpu.toml. */\nstati'
+            'c inline btrc_BFloat16 __btrc_gpu_from_float_BFloat16(float value) {\n   '
+            ' union { float value; uint32_t bits; } pun;\n    btrc_BFloat16 result;\n  '
+            '  pun.value = value;\n    uint32_t high = pun.bits >> 16;\n    uint32_t bi'
+            'as = (high & 1u) + 32767u;\n    uint32_t nearest = (pun.bits + bias) >> 1'
+            '6;\n    result.bits = (uint16_t)(value != value ? (high | 64u) : nearest)'
+            ';\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_make_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_make_Float2(float x, float y) {\n   '
+            ' btrc_Float2 result;\n    result.x = x;\n    result.y = y;\n    return resu'
+            'lt;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_splat_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_splat_Float2(float value) {\n    btr'
+            'c_Float2 result;\n    result.x = value;\n    result.y = value;\n    return '
+            'result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_add_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_add_Float2(btrc_Float2 a, btrc_Floa'
+            't2 b) {\n    btrc_Float2 result;\n    result.x = a.x + b.x;\n    result.y ='
+            ' a.y + b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sub_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_sub_Float2(btrc_Float2 a, btrc_Floa'
+            't2 b) {\n    btrc_Float2 result;\n    result.x = a.x - b.x;\n    result.y ='
+            ' a.y - b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mul_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_mul_Float2(btrc_Float2 a, btrc_Floa'
+            't2 b) {\n    btrc_Float2 result;\n    result.x = a.x * b.x;\n    result.y ='
+            ' a.y * b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_div_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_div_Float2(btrc_Float2 a, btrc_Floa'
+            't2 b) {\n    btrc_Float2 result;\n    result.x = a.x / b.x;\n    result.y ='
+            ' a.y / b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_neg_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_neg_Float2(btrc_Float2 a) {\n    btr'
+            'c_Float2 result;\n    result.x = -a.x;\n    result.y = -a.y;\n    return re'
+            'sult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_eq_Float2',
+        c_source=(
+            'static inline bool __btrc_gpu_eq_Float2(btrc_Float2 a, btrc_Float2 b) {\n'
+            '    return a.x == b.x && a.y == b.y;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_get_Float2',
+        c_source=(
+            '/* Component i; zero outside the vector (docs/design/gpu-native.md 2.9).'
+            ' */\nstatic inline float __btrc_gpu_get_Float2(btrc_Float2 v, int64_t i) '
+            '{\n    switch (i) {\n    case 0: return v.x;\n    case 1: return v.y;\n    d'
+            'efault: return 0.0f;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_at_Float2',
+        c_source=(
+            '/* Component i as storage; outside the vector a write is discarded and a'
+            ' read is zero. */\nstatic inline float* __btrc_gpu_at_Float2(btrc_Float2*'
+            ' v, int64_t i) {\n    static _Thread_local float discarded;\n    switch (i'
+            ') {\n    case 0: return &v->x;\n    case 1: return &v->y;\n    default:\n   '
+            '     discarded = 0.0f;\n        return &discarded;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle2_Float2',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Float2 __btrc_gpu_swizzle2_Float2(btrc_Float2 v, int a, int b)'
+            ' {\n    btrc_Float2 result;\n    result.x = __btrc_gpu_get_Float2(v, a);\n '
+            '   result.y = __btrc_gpu_get_Float2(v, b);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Float2'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle3_Float2',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Float3 __btrc_gpu_swizzle3_Float2(btrc_Float2 v, int a, int b,'
+            ' int c) {\n    btrc_Float3 result;\n    result.x = __btrc_gpu_get_Float2(v'
+            ', a);\n    result.y = __btrc_gpu_get_Float2(v, b);\n    result.z = __btrc_'
+            'gpu_get_Float2(v, c);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Float2'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle4_Float2',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Float4 __btrc_gpu_swizzle4_Float2(btrc_Float2 v, int a, int b,'
+            ' int c, int d) {\n    btrc_Float4 result;\n    result.x = __btrc_gpu_get_F'
+            'loat2(v, a);\n    result.y = __btrc_gpu_get_Float2(v, b);\n    result.z = '
+            '__btrc_gpu_get_Float2(v, c);\n    result.w = __btrc_gpu_get_Float2(v, d);'
+            '\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Float2'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_make_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_make_Float3(float x, float y, float'
+            ' z) {\n    btrc_Float3 result;\n    result.x = x;\n    result.y = y;\n    re'
+            'sult.z = z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_splat_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_splat_Float3(float value) {\n    btr'
+            'c_Float3 result;\n    result.x = value;\n    result.y = value;\n    result.'
+            'z = value;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_add_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_add_Float3(btrc_Float3 a, btrc_Floa'
+            't3 b) {\n    btrc_Float3 result;\n    result.x = a.x + b.x;\n    result.y ='
+            ' a.y + b.y;\n    result.z = a.z + b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sub_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_sub_Float3(btrc_Float3 a, btrc_Floa'
+            't3 b) {\n    btrc_Float3 result;\n    result.x = a.x - b.x;\n    result.y ='
+            ' a.y - b.y;\n    result.z = a.z - b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mul_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_mul_Float3(btrc_Float3 a, btrc_Floa'
+            't3 b) {\n    btrc_Float3 result;\n    result.x = a.x * b.x;\n    result.y ='
+            ' a.y * b.y;\n    result.z = a.z * b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_div_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_div_Float3(btrc_Float3 a, btrc_Floa'
+            't3 b) {\n    btrc_Float3 result;\n    result.x = a.x / b.x;\n    result.y ='
+            ' a.y / b.y;\n    result.z = a.z / b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_neg_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_neg_Float3(btrc_Float3 a) {\n    btr'
+            'c_Float3 result;\n    result.x = -a.x;\n    result.y = -a.y;\n    result.z '
+            '= -a.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_eq_Float3',
+        c_source=(
+            'static inline bool __btrc_gpu_eq_Float3(btrc_Float3 a, btrc_Float3 b) {\n'
+            '    return a.x == b.x && a.y == b.y && a.z == b.z;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_get_Float3',
+        c_source=(
+            '/* Component i; zero outside the vector (docs/design/gpu-native.md 2.9).'
+            ' */\nstatic inline float __btrc_gpu_get_Float3(btrc_Float3 v, int64_t i) '
+            '{\n    switch (i) {\n    case 0: return v.x;\n    case 1: return v.y;\n    c'
+            'ase 2: return v.z;\n    default: return 0.0f;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_at_Float3',
+        c_source=(
+            '/* Component i as storage; outside the vector a write is discarded and a'
+            ' read is zero. */\nstatic inline float* __btrc_gpu_at_Float3(btrc_Float3*'
+            ' v, int64_t i) {\n    static _Thread_local float discarded;\n    switch (i'
+            ') {\n    case 0: return &v->x;\n    case 1: return &v->y;\n    case 2: retu'
+            'rn &v->z;\n    default:\n        discarded = 0.0f;\n        return &discard'
+            'ed;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle2_Float3',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Float2 __btrc_gpu_swizzle2_Float3(btrc_Float3 v, int a, int b)'
+            ' {\n    btrc_Float2 result;\n    result.x = __btrc_gpu_get_Float3(v, a);\n '
+            '   result.y = __btrc_gpu_get_Float3(v, b);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Float3'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle3_Float3',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Float3 __btrc_gpu_swizzle3_Float3(btrc_Float3 v, int a, int b,'
+            ' int c) {\n    btrc_Float3 result;\n    result.x = __btrc_gpu_get_Float3(v'
+            ', a);\n    result.y = __btrc_gpu_get_Float3(v, b);\n    result.z = __btrc_'
+            'gpu_get_Float3(v, c);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Float3'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle4_Float3',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Float4 __btrc_gpu_swizzle4_Float3(btrc_Float3 v, int a, int b,'
+            ' int c, int d) {\n    btrc_Float4 result;\n    result.x = __btrc_gpu_get_F'
+            'loat3(v, a);\n    result.y = __btrc_gpu_get_Float3(v, b);\n    result.z = '
+            '__btrc_gpu_get_Float3(v, c);\n    result.w = __btrc_gpu_get_Float3(v, d);'
+            '\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Float3'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_make_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_make_Float4(float x, float y, float'
+            ' z, float w) {\n    btrc_Float4 result;\n    result.x = x;\n    result.y = '
+            'y;\n    result.z = z;\n    result.w = w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_splat_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_splat_Float4(float value) {\n    btr'
+            'c_Float4 result;\n    result.x = value;\n    result.y = value;\n    result.'
+            'z = value;\n    result.w = value;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_add_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_add_Float4(btrc_Float4 a, btrc_Floa'
+            't4 b) {\n    btrc_Float4 result;\n    result.x = a.x + b.x;\n    result.y ='
+            ' a.y + b.y;\n    result.z = a.z + b.z;\n    result.w = a.w + b.w;\n    retu'
+            'rn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sub_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_sub_Float4(btrc_Float4 a, btrc_Floa'
+            't4 b) {\n    btrc_Float4 result;\n    result.x = a.x - b.x;\n    result.y ='
+            ' a.y - b.y;\n    result.z = a.z - b.z;\n    result.w = a.w - b.w;\n    retu'
+            'rn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mul_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_mul_Float4(btrc_Float4 a, btrc_Floa'
+            't4 b) {\n    btrc_Float4 result;\n    result.x = a.x * b.x;\n    result.y ='
+            ' a.y * b.y;\n    result.z = a.z * b.z;\n    result.w = a.w * b.w;\n    retu'
+            'rn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_div_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_div_Float4(btrc_Float4 a, btrc_Floa'
+            't4 b) {\n    btrc_Float4 result;\n    result.x = a.x / b.x;\n    result.y ='
+            ' a.y / b.y;\n    result.z = a.z / b.z;\n    result.w = a.w / b.w;\n    retu'
+            'rn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_neg_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_neg_Float4(btrc_Float4 a) {\n    btr'
+            'c_Float4 result;\n    result.x = -a.x;\n    result.y = -a.y;\n    result.z '
+            '= -a.z;\n    result.w = -a.w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_eq_Float4',
+        c_source=(
+            'static inline bool __btrc_gpu_eq_Float4(btrc_Float4 a, btrc_Float4 b) {\n'
+            '    return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_get_Float4',
+        c_source=(
+            '/* Component i; zero outside the vector (docs/design/gpu-native.md 2.9).'
+            ' */\nstatic inline float __btrc_gpu_get_Float4(btrc_Float4 v, int64_t i) '
+            '{\n    switch (i) {\n    case 0: return v.x;\n    case 1: return v.y;\n    c'
+            'ase 2: return v.z;\n    case 3: return v.w;\n    default: return 0.0f;\n   '
+            ' }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_at_Float4',
+        c_source=(
+            '/* Component i as storage; outside the vector a write is discarded and a'
+            ' read is zero. */\nstatic inline float* __btrc_gpu_at_Float4(btrc_Float4*'
+            ' v, int64_t i) {\n    static _Thread_local float discarded;\n    switch (i'
+            ') {\n    case 0: return &v->x;\n    case 1: return &v->y;\n    case 2: retu'
+            'rn &v->z;\n    case 3: return &v->w;\n    default:\n        discarded = 0.0'
+            'f;\n        return &discarded;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle2_Float4',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Float2 __btrc_gpu_swizzle2_Float4(btrc_Float4 v, int a, int b)'
+            ' {\n    btrc_Float2 result;\n    result.x = __btrc_gpu_get_Float4(v, a);\n '
+            '   result.y = __btrc_gpu_get_Float4(v, b);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Float4'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle3_Float4',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Float3 __btrc_gpu_swizzle3_Float4(btrc_Float4 v, int a, int b,'
+            ' int c) {\n    btrc_Float3 result;\n    result.x = __btrc_gpu_get_Float4(v'
+            ', a);\n    result.y = __btrc_gpu_get_Float4(v, b);\n    result.z = __btrc_'
+            'gpu_get_Float4(v, c);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Float4'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle4_Float4',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Float4 __btrc_gpu_swizzle4_Float4(btrc_Float4 v, int a, int b,'
+            ' int c, int d) {\n    btrc_Float4 result;\n    result.x = __btrc_gpu_get_F'
+            'loat4(v, a);\n    result.y = __btrc_gpu_get_Float4(v, b);\n    result.z = '
+            '__btrc_gpu_get_Float4(v, c);\n    result.w = __btrc_gpu_get_Float4(v, d);'
+            '\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Float4'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_concat21_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_concat21_Float3(btrc_Float2 xy, flo'
+            'at z) {\n    btrc_Float3 result;\n    result.x = xy.x;\n    result.y = xy.y'
+            ';\n    result.z = z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_concat31_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_concat31_Float4(btrc_Float3 xyz, fl'
+            'oat w) {\n    btrc_Float4 result;\n    result.x = xyz.x;\n    result.y = xy'
+            'z.y;\n    result.z = xyz.z;\n    result.w = w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_concat22_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_concat22_Float4(btrc_Float2 xy, btr'
+            'c_Float2 zw) {\n    btrc_Float4 result;\n    result.x = xy.x;\n    result.y'
+            ' = xy.y;\n    result.z = zw.x;\n    result.w = zw.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_concat211_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_concat211_Float4(btrc_Float2 xy, fl'
+            'oat z, float w) {\n    btrc_Float4 result;\n    result.x = xy.x;\n    resul'
+            't.y = xy.y;\n    result.z = z;\n    result.w = w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_make_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_make_Int2(int32_t x, int32_t y) {\n   '
+            ' btrc_Int2 result;\n    result.x = x;\n    result.y = y;\n    return result'
+            ';\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_splat_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_splat_Int2(int32_t value) {\n    btrc_'
+            'Int2 result;\n    result.x = value;\n    result.y = value;\n    return resu'
+            'lt;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_add_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_add_Int2(btrc_Int2 a, btrc_Int2 b) {\n'
+            '    btrc_Int2 result;\n    result.x = (int32_t)((uint32_t)a.x + (uint32_t'
+            ')b.x);\n    result.y = (int32_t)((uint32_t)a.y + (uint32_t)b.y);\n    retu'
+            'rn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sub_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_sub_Int2(btrc_Int2 a, btrc_Int2 b) {\n'
+            '    btrc_Int2 result;\n    result.x = (int32_t)((uint32_t)a.x - (uint32_t'
+            ')b.x);\n    result.y = (int32_t)((uint32_t)a.y - (uint32_t)b.y);\n    retu'
+            'rn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mul_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_mul_Int2(btrc_Int2 a, btrc_Int2 b) {\n'
+            '    btrc_Int2 result;\n    result.x = (int32_t)((uint32_t)a.x * (uint32_t'
+            ')b.x);\n    result.y = (int32_t)((uint32_t)a.y * (uint32_t)b.y);\n    retu'
+            'rn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_div_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_div_Int2(btrc_Int2 a, btrc_Int2 b) {\n'
+            '    btrc_Int2 result;\n    result.x = b.x == 0 ? 0 : (a.x == INT32_MIN &&'
+            ' b.x == -1 ? INT32_MIN : a.x / b.x);\n    result.y = b.y == 0 ? 0 : (a.y '
+            '== INT32_MIN && b.y == -1 ? INT32_MIN : a.y / b.y);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_rem_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_rem_Int2(btrc_Int2 a, btrc_Int2 b) {\n'
+            '    btrc_Int2 result;\n    result.x = b.x == 0 || (a.x == INT32_MIN && b.'
+            'x == -1) ? 0 : a.x % b.x;\n    result.y = b.y == 0 || (a.y == INT32_MIN &'
+            '& b.y == -1) ? 0 : a.y % b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_and_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_and_Int2(btrc_Int2 a, btrc_Int2 b) {\n'
+            '    btrc_Int2 result;\n    result.x = a.x & b.x;\n    result.y = a.y & b.y'
+            ';\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_or_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_or_Int2(btrc_Int2 a, btrc_Int2 b) {\n '
+            '   btrc_Int2 result;\n    result.x = a.x | b.x;\n    result.y = a.y | b.y;'
+            '\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_xor_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_xor_Int2(btrc_Int2 a, btrc_Int2 b) {\n'
+            '    btrc_Int2 result;\n    result.x = a.x ^ b.x;\n    result.y = a.y ^ b.y'
+            ';\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_shl_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_shl_Int2(btrc_Int2 a, btrc_Int2 b) {\n'
+            '    btrc_Int2 result;\n    result.x = (int32_t)((uint32_t)a.x << ((uint32'
+            '_t)b.x & 31u));\n    result.y = (int32_t)((uint32_t)a.y << ((uint32_t)b.y'
+            ' & 31u));\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_shr_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_shr_Int2(btrc_Int2 a, btrc_Int2 b) {\n'
+            '    btrc_Int2 result;\n    result.x = a.x >> ((uint32_t)b.x & 31u);\n    r'
+            'esult.y = a.y >> ((uint32_t)b.y & 31u);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_neg_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_neg_Int2(btrc_Int2 a) {\n    btrc_Int2'
+            ' result;\n    result.x = (int32_t)(0u - (uint32_t)a.x);\n    result.y = (i'
+            'nt32_t)(0u - (uint32_t)a.y);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_not_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_not_Int2(btrc_Int2 a) {\n    btrc_Int2'
+            ' result;\n    result.x = ~a.x;\n    result.y = ~a.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_eq_Int2',
+        c_source=(
+            'static inline bool __btrc_gpu_eq_Int2(btrc_Int2 a, btrc_Int2 b) {\n    re'
+            'turn a.x == b.x && a.y == b.y;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_get_Int2',
+        c_source=(
+            '/* Component i; zero outside the vector (docs/design/gpu-native.md 2.9).'
+            ' */\nstatic inline int32_t __btrc_gpu_get_Int2(btrc_Int2 v, int64_t i) {\n'
+            '    switch (i) {\n    case 0: return v.x;\n    case 1: return v.y;\n    def'
+            'ault: return 0;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_at_Int2',
+        c_source=(
+            '/* Component i as storage; outside the vector a write is discarded and a'
+            ' read is zero. */\nstatic inline int32_t* __btrc_gpu_at_Int2(btrc_Int2* v'
+            ', int64_t i) {\n    static _Thread_local int32_t discarded;\n    switch (i'
+            ') {\n    case 0: return &v->x;\n    case 1: return &v->y;\n    default:\n   '
+            '     discarded = 0;\n        return &discarded;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle2_Int2',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Int2 __btrc_gpu_swizzle2_Int2(btrc_Int2 v, int a, int b) {\n   '
+            ' btrc_Int2 result;\n    result.x = __btrc_gpu_get_Int2(v, a);\n    result.'
+            'y = __btrc_gpu_get_Int2(v, b);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Int2'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle3_Int2',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Int3 __btrc_gpu_swizzle3_Int2(btrc_Int2 v, int a, int b, int c'
+            ') {\n    btrc_Int3 result;\n    result.x = __btrc_gpu_get_Int2(v, a);\n    '
+            'result.y = __btrc_gpu_get_Int2(v, b);\n    result.z = __btrc_gpu_get_Int2'
+            '(v, c);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Int2'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle4_Int2',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Int4 __btrc_gpu_swizzle4_Int2(btrc_Int2 v, int a, int b, int c'
+            ', int d) {\n    btrc_Int4 result;\n    result.x = __btrc_gpu_get_Int2(v, a'
+            ');\n    result.y = __btrc_gpu_get_Int2(v, b);\n    result.z = __btrc_gpu_g'
+            'et_Int2(v, c);\n    result.w = __btrc_gpu_get_Int2(v, d);\n    return resu'
+            'lt;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Int2'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_make_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_make_Int3(int32_t x, int32_t y, int32'
+            '_t z) {\n    btrc_Int3 result;\n    result.x = x;\n    result.y = y;\n    re'
+            'sult.z = z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_splat_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_splat_Int3(int32_t value) {\n    btrc_'
+            'Int3 result;\n    result.x = value;\n    result.y = value;\n    result.z = '
+            'value;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_add_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_add_Int3(btrc_Int3 a, btrc_Int3 b) {\n'
+            '    btrc_Int3 result;\n    result.x = (int32_t)((uint32_t)a.x + (uint32_t'
+            ')b.x);\n    result.y = (int32_t)((uint32_t)a.y + (uint32_t)b.y);\n    resu'
+            'lt.z = (int32_t)((uint32_t)a.z + (uint32_t)b.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sub_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_sub_Int3(btrc_Int3 a, btrc_Int3 b) {\n'
+            '    btrc_Int3 result;\n    result.x = (int32_t)((uint32_t)a.x - (uint32_t'
+            ')b.x);\n    result.y = (int32_t)((uint32_t)a.y - (uint32_t)b.y);\n    resu'
+            'lt.z = (int32_t)((uint32_t)a.z - (uint32_t)b.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mul_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_mul_Int3(btrc_Int3 a, btrc_Int3 b) {\n'
+            '    btrc_Int3 result;\n    result.x = (int32_t)((uint32_t)a.x * (uint32_t'
+            ')b.x);\n    result.y = (int32_t)((uint32_t)a.y * (uint32_t)b.y);\n    resu'
+            'lt.z = (int32_t)((uint32_t)a.z * (uint32_t)b.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_div_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_div_Int3(btrc_Int3 a, btrc_Int3 b) {\n'
+            '    btrc_Int3 result;\n    result.x = b.x == 0 ? 0 : (a.x == INT32_MIN &&'
+            ' b.x == -1 ? INT32_MIN : a.x / b.x);\n    result.y = b.y == 0 ? 0 : (a.y '
+            '== INT32_MIN && b.y == -1 ? INT32_MIN : a.y / b.y);\n    result.z = b.z ='
+            '= 0 ? 0 : (a.z == INT32_MIN && b.z == -1 ? INT32_MIN : a.z / b.z);\n    r'
+            'eturn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_rem_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_rem_Int3(btrc_Int3 a, btrc_Int3 b) {\n'
+            '    btrc_Int3 result;\n    result.x = b.x == 0 || (a.x == INT32_MIN && b.'
+            'x == -1) ? 0 : a.x % b.x;\n    result.y = b.y == 0 || (a.y == INT32_MIN &'
+            '& b.y == -1) ? 0 : a.y % b.y;\n    result.z = b.z == 0 || (a.z == INT32_M'
+            'IN && b.z == -1) ? 0 : a.z % b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_and_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_and_Int3(btrc_Int3 a, btrc_Int3 b) {\n'
+            '    btrc_Int3 result;\n    result.x = a.x & b.x;\n    result.y = a.y & b.y'
+            ';\n    result.z = a.z & b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_or_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_or_Int3(btrc_Int3 a, btrc_Int3 b) {\n '
+            '   btrc_Int3 result;\n    result.x = a.x | b.x;\n    result.y = a.y | b.y;'
+            '\n    result.z = a.z | b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_xor_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_xor_Int3(btrc_Int3 a, btrc_Int3 b) {\n'
+            '    btrc_Int3 result;\n    result.x = a.x ^ b.x;\n    result.y = a.y ^ b.y'
+            ';\n    result.z = a.z ^ b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_shl_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_shl_Int3(btrc_Int3 a, btrc_Int3 b) {\n'
+            '    btrc_Int3 result;\n    result.x = (int32_t)((uint32_t)a.x << ((uint32'
+            '_t)b.x & 31u));\n    result.y = (int32_t)((uint32_t)a.y << ((uint32_t)b.y'
+            ' & 31u));\n    result.z = (int32_t)((uint32_t)a.z << ((uint32_t)b.z & 31u'
+            '));\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_shr_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_shr_Int3(btrc_Int3 a, btrc_Int3 b) {\n'
+            '    btrc_Int3 result;\n    result.x = a.x >> ((uint32_t)b.x & 31u);\n    r'
+            'esult.y = a.y >> ((uint32_t)b.y & 31u);\n    result.z = a.z >> ((uint32_t'
+            ')b.z & 31u);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_neg_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_neg_Int3(btrc_Int3 a) {\n    btrc_Int3'
+            ' result;\n    result.x = (int32_t)(0u - (uint32_t)a.x);\n    result.y = (i'
+            'nt32_t)(0u - (uint32_t)a.y);\n    result.z = (int32_t)(0u - (uint32_t)a.z'
+            ');\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_not_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_not_Int3(btrc_Int3 a) {\n    btrc_Int3'
+            ' result;\n    result.x = ~a.x;\n    result.y = ~a.y;\n    result.z = ~a.z;\n'
+            '    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_eq_Int3',
+        c_source=(
+            'static inline bool __btrc_gpu_eq_Int3(btrc_Int3 a, btrc_Int3 b) {\n    re'
+            'turn a.x == b.x && a.y == b.y && a.z == b.z;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_get_Int3',
+        c_source=(
+            '/* Component i; zero outside the vector (docs/design/gpu-native.md 2.9).'
+            ' */\nstatic inline int32_t __btrc_gpu_get_Int3(btrc_Int3 v, int64_t i) {\n'
+            '    switch (i) {\n    case 0: return v.x;\n    case 1: return v.y;\n    cas'
+            'e 2: return v.z;\n    default: return 0;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_at_Int3',
+        c_source=(
+            '/* Component i as storage; outside the vector a write is discarded and a'
+            ' read is zero. */\nstatic inline int32_t* __btrc_gpu_at_Int3(btrc_Int3* v'
+            ', int64_t i) {\n    static _Thread_local int32_t discarded;\n    switch (i'
+            ') {\n    case 0: return &v->x;\n    case 1: return &v->y;\n    case 2: retu'
+            'rn &v->z;\n    default:\n        discarded = 0;\n        return &discarded;'
+            '\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle2_Int3',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Int2 __btrc_gpu_swizzle2_Int3(btrc_Int3 v, int a, int b) {\n   '
+            ' btrc_Int2 result;\n    result.x = __btrc_gpu_get_Int3(v, a);\n    result.'
+            'y = __btrc_gpu_get_Int3(v, b);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Int3'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle3_Int3',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Int3 __btrc_gpu_swizzle3_Int3(btrc_Int3 v, int a, int b, int c'
+            ') {\n    btrc_Int3 result;\n    result.x = __btrc_gpu_get_Int3(v, a);\n    '
+            'result.y = __btrc_gpu_get_Int3(v, b);\n    result.z = __btrc_gpu_get_Int3'
+            '(v, c);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Int3'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle4_Int3',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Int4 __btrc_gpu_swizzle4_Int3(btrc_Int3 v, int a, int b, int c'
+            ', int d) {\n    btrc_Int4 result;\n    result.x = __btrc_gpu_get_Int3(v, a'
+            ');\n    result.y = __btrc_gpu_get_Int3(v, b);\n    result.z = __btrc_gpu_g'
+            'et_Int3(v, c);\n    result.w = __btrc_gpu_get_Int3(v, d);\n    return resu'
+            'lt;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Int3'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_make_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_make_Int4(int32_t x, int32_t y, int32'
+            '_t z, int32_t w) {\n    btrc_Int4 result;\n    result.x = x;\n    result.y '
+            '= y;\n    result.z = z;\n    result.w = w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_splat_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_splat_Int4(int32_t value) {\n    btrc_'
+            'Int4 result;\n    result.x = value;\n    result.y = value;\n    result.z = '
+            'value;\n    result.w = value;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_add_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_add_Int4(btrc_Int4 a, btrc_Int4 b) {\n'
+            '    btrc_Int4 result;\n    result.x = (int32_t)((uint32_t)a.x + (uint32_t'
+            ')b.x);\n    result.y = (int32_t)((uint32_t)a.y + (uint32_t)b.y);\n    resu'
+            'lt.z = (int32_t)((uint32_t)a.z + (uint32_t)b.z);\n    result.w = (int32_t'
+            ')((uint32_t)a.w + (uint32_t)b.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sub_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_sub_Int4(btrc_Int4 a, btrc_Int4 b) {\n'
+            '    btrc_Int4 result;\n    result.x = (int32_t)((uint32_t)a.x - (uint32_t'
+            ')b.x);\n    result.y = (int32_t)((uint32_t)a.y - (uint32_t)b.y);\n    resu'
+            'lt.z = (int32_t)((uint32_t)a.z - (uint32_t)b.z);\n    result.w = (int32_t'
+            ')((uint32_t)a.w - (uint32_t)b.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mul_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_mul_Int4(btrc_Int4 a, btrc_Int4 b) {\n'
+            '    btrc_Int4 result;\n    result.x = (int32_t)((uint32_t)a.x * (uint32_t'
+            ')b.x);\n    result.y = (int32_t)((uint32_t)a.y * (uint32_t)b.y);\n    resu'
+            'lt.z = (int32_t)((uint32_t)a.z * (uint32_t)b.z);\n    result.w = (int32_t'
+            ')((uint32_t)a.w * (uint32_t)b.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_div_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_div_Int4(btrc_Int4 a, btrc_Int4 b) {\n'
+            '    btrc_Int4 result;\n    result.x = b.x == 0 ? 0 : (a.x == INT32_MIN &&'
+            ' b.x == -1 ? INT32_MIN : a.x / b.x);\n    result.y = b.y == 0 ? 0 : (a.y '
+            '== INT32_MIN && b.y == -1 ? INT32_MIN : a.y / b.y);\n    result.z = b.z ='
+            '= 0 ? 0 : (a.z == INT32_MIN && b.z == -1 ? INT32_MIN : a.z / b.z);\n    r'
+            'esult.w = b.w == 0 ? 0 : (a.w == INT32_MIN && b.w == -1 ? INT32_MIN : a.'
+            'w / b.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_rem_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_rem_Int4(btrc_Int4 a, btrc_Int4 b) {\n'
+            '    btrc_Int4 result;\n    result.x = b.x == 0 || (a.x == INT32_MIN && b.'
+            'x == -1) ? 0 : a.x % b.x;\n    result.y = b.y == 0 || (a.y == INT32_MIN &'
+            '& b.y == -1) ? 0 : a.y % b.y;\n    result.z = b.z == 0 || (a.z == INT32_M'
+            'IN && b.z == -1) ? 0 : a.z % b.z;\n    result.w = b.w == 0 || (a.w == INT'
+            '32_MIN && b.w == -1) ? 0 : a.w % b.w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_and_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_and_Int4(btrc_Int4 a, btrc_Int4 b) {\n'
+            '    btrc_Int4 result;\n    result.x = a.x & b.x;\n    result.y = a.y & b.y'
+            ';\n    result.z = a.z & b.z;\n    result.w = a.w & b.w;\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_or_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_or_Int4(btrc_Int4 a, btrc_Int4 b) {\n '
+            '   btrc_Int4 result;\n    result.x = a.x | b.x;\n    result.y = a.y | b.y;'
+            '\n    result.z = a.z | b.z;\n    result.w = a.w | b.w;\n    return result;\n'
+            '}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_xor_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_xor_Int4(btrc_Int4 a, btrc_Int4 b) {\n'
+            '    btrc_Int4 result;\n    result.x = a.x ^ b.x;\n    result.y = a.y ^ b.y'
+            ';\n    result.z = a.z ^ b.z;\n    result.w = a.w ^ b.w;\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_shl_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_shl_Int4(btrc_Int4 a, btrc_Int4 b) {\n'
+            '    btrc_Int4 result;\n    result.x = (int32_t)((uint32_t)a.x << ((uint32'
+            '_t)b.x & 31u));\n    result.y = (int32_t)((uint32_t)a.y << ((uint32_t)b.y'
+            ' & 31u));\n    result.z = (int32_t)((uint32_t)a.z << ((uint32_t)b.z & 31u'
+            '));\n    result.w = (int32_t)((uint32_t)a.w << ((uint32_t)b.w & 31u));\n  '
+            '  return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_shr_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_shr_Int4(btrc_Int4 a, btrc_Int4 b) {\n'
+            '    btrc_Int4 result;\n    result.x = a.x >> ((uint32_t)b.x & 31u);\n    r'
+            'esult.y = a.y >> ((uint32_t)b.y & 31u);\n    result.z = a.z >> ((uint32_t'
+            ')b.z & 31u);\n    result.w = a.w >> ((uint32_t)b.w & 31u);\n    return res'
+            'ult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_neg_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_neg_Int4(btrc_Int4 a) {\n    btrc_Int4'
+            ' result;\n    result.x = (int32_t)(0u - (uint32_t)a.x);\n    result.y = (i'
+            'nt32_t)(0u - (uint32_t)a.y);\n    result.z = (int32_t)(0u - (uint32_t)a.z'
+            ');\n    result.w = (int32_t)(0u - (uint32_t)a.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_not_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_not_Int4(btrc_Int4 a) {\n    btrc_Int4'
+            ' result;\n    result.x = ~a.x;\n    result.y = ~a.y;\n    result.z = ~a.z;\n'
+            '    result.w = ~a.w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_eq_Int4',
+        c_source=(
+            'static inline bool __btrc_gpu_eq_Int4(btrc_Int4 a, btrc_Int4 b) {\n    re'
+            'turn a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_get_Int4',
+        c_source=(
+            '/* Component i; zero outside the vector (docs/design/gpu-native.md 2.9).'
+            ' */\nstatic inline int32_t __btrc_gpu_get_Int4(btrc_Int4 v, int64_t i) {\n'
+            '    switch (i) {\n    case 0: return v.x;\n    case 1: return v.y;\n    cas'
+            'e 2: return v.z;\n    case 3: return v.w;\n    default: return 0;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_at_Int4',
+        c_source=(
+            '/* Component i as storage; outside the vector a write is discarded and a'
+            ' read is zero. */\nstatic inline int32_t* __btrc_gpu_at_Int4(btrc_Int4* v'
+            ', int64_t i) {\n    static _Thread_local int32_t discarded;\n    switch (i'
+            ') {\n    case 0: return &v->x;\n    case 1: return &v->y;\n    case 2: retu'
+            'rn &v->z;\n    case 3: return &v->w;\n    default:\n        discarded = 0;\n'
+            '        return &discarded;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle2_Int4',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Int2 __btrc_gpu_swizzle2_Int4(btrc_Int4 v, int a, int b) {\n   '
+            ' btrc_Int2 result;\n    result.x = __btrc_gpu_get_Int4(v, a);\n    result.'
+            'y = __btrc_gpu_get_Int4(v, b);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Int4'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle3_Int4',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Int3 __btrc_gpu_swizzle3_Int4(btrc_Int4 v, int a, int b, int c'
+            ') {\n    btrc_Int3 result;\n    result.x = __btrc_gpu_get_Int4(v, a);\n    '
+            'result.y = __btrc_gpu_get_Int4(v, b);\n    result.z = __btrc_gpu_get_Int4'
+            '(v, c);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Int4'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle4_Int4',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_Int4 __btrc_gpu_swizzle4_Int4(btrc_Int4 v, int a, int b, int c'
+            ', int d) {\n    btrc_Int4 result;\n    result.x = __btrc_gpu_get_Int4(v, a'
+            ');\n    result.y = __btrc_gpu_get_Int4(v, b);\n    result.z = __btrc_gpu_g'
+            'et_Int4(v, c);\n    result.w = __btrc_gpu_get_Int4(v, d);\n    return resu'
+            'lt;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_Int4'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_concat21_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_concat21_Int3(btrc_Int2 xy, int32_t z'
+            ') {\n    btrc_Int3 result;\n    result.x = xy.x;\n    result.y = xy.y;\n    '
+            'result.z = z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_concat31_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_concat31_Int4(btrc_Int3 xyz, int32_t '
+            'w) {\n    btrc_Int4 result;\n    result.x = xyz.x;\n    result.y = xyz.y;\n '
+            '   result.z = xyz.z;\n    result.w = w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_concat22_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_concat22_Int4(btrc_Int2 xy, btrc_Int2'
+            ' zw) {\n    btrc_Int4 result;\n    result.x = xy.x;\n    result.y = xy.y;\n '
+            '   result.z = zw.x;\n    result.w = zw.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_concat211_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_concat211_Int4(btrc_Int2 xy, int32_t '
+            'z, int32_t w) {\n    btrc_Int4 result;\n    result.x = xy.x;\n    result.y '
+            '= xy.y;\n    result.z = z;\n    result.w = w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_make_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_make_UInt2(uint32_t x, uint32_t y) {'
+            '\n    btrc_UInt2 result;\n    result.x = x;\n    result.y = y;\n    return r'
+            'esult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_splat_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_splat_UInt2(uint32_t value) {\n    bt'
+            'rc_UInt2 result;\n    result.x = value;\n    result.y = value;\n    return '
+            'result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_add_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_add_UInt2(btrc_UInt2 a, btrc_UInt2 b'
+            ') {\n    btrc_UInt2 result;\n    result.x = a.x + b.x;\n    result.y = a.y '
+            '+ b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sub_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_sub_UInt2(btrc_UInt2 a, btrc_UInt2 b'
+            ') {\n    btrc_UInt2 result;\n    result.x = a.x - b.x;\n    result.y = a.y '
+            '- b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mul_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_mul_UInt2(btrc_UInt2 a, btrc_UInt2 b'
+            ') {\n    btrc_UInt2 result;\n    result.x = a.x * b.x;\n    result.y = a.y '
+            '* b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_div_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_div_UInt2(btrc_UInt2 a, btrc_UInt2 b'
+            ') {\n    btrc_UInt2 result;\n    result.x = b.x == 0u ? 0u : a.x / b.x;\n  '
+            '  result.y = b.y == 0u ? 0u : a.y / b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_rem_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_rem_UInt2(btrc_UInt2 a, btrc_UInt2 b'
+            ') {\n    btrc_UInt2 result;\n    result.x = b.x == 0u ? 0u : a.x % b.x;\n  '
+            '  result.y = b.y == 0u ? 0u : a.y % b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_and_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_and_UInt2(btrc_UInt2 a, btrc_UInt2 b'
+            ') {\n    btrc_UInt2 result;\n    result.x = a.x & b.x;\n    result.y = a.y '
+            '& b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_or_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_or_UInt2(btrc_UInt2 a, btrc_UInt2 b)'
+            ' {\n    btrc_UInt2 result;\n    result.x = a.x | b.x;\n    result.y = a.y |'
+            ' b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_xor_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_xor_UInt2(btrc_UInt2 a, btrc_UInt2 b'
+            ') {\n    btrc_UInt2 result;\n    result.x = a.x ^ b.x;\n    result.y = a.y '
+            '^ b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_shl_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_shl_UInt2(btrc_UInt2 a, btrc_UInt2 b'
+            ') {\n    btrc_UInt2 result;\n    result.x = a.x << (b.x & 31u);\n    result'
+            '.y = a.y << (b.y & 31u);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_shr_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_shr_UInt2(btrc_UInt2 a, btrc_UInt2 b'
+            ') {\n    btrc_UInt2 result;\n    result.x = a.x >> (b.x & 31u);\n    result'
+            '.y = a.y >> (b.y & 31u);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_neg_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_neg_UInt2(btrc_UInt2 a) {\n    btrc_U'
+            'Int2 result;\n    result.x = 0u - a.x;\n    result.y = 0u - a.y;\n    retur'
+            'n result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_not_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_not_UInt2(btrc_UInt2 a) {\n    btrc_U'
+            'Int2 result;\n    result.x = ~a.x;\n    result.y = ~a.y;\n    return result'
+            ';\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_eq_UInt2',
+        c_source=(
+            'static inline bool __btrc_gpu_eq_UInt2(btrc_UInt2 a, btrc_UInt2 b) {\n   '
+            ' return a.x == b.x && a.y == b.y;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_get_UInt2',
+        c_source=(
+            '/* Component i; zero outside the vector (docs/design/gpu-native.md 2.9).'
+            ' */\nstatic inline uint32_t __btrc_gpu_get_UInt2(btrc_UInt2 v, int64_t i)'
+            ' {\n    switch (i) {\n    case 0: return v.x;\n    case 1: return v.y;\n    '
+            'default: return 0u;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_at_UInt2',
+        c_source=(
+            '/* Component i as storage; outside the vector a write is discarded and a'
+            ' read is zero. */\nstatic inline uint32_t* __btrc_gpu_at_UInt2(btrc_UInt2'
+            '* v, int64_t i) {\n    static _Thread_local uint32_t discarded;\n    switc'
+            'h (i) {\n    case 0: return &v->x;\n    case 1: return &v->y;\n    default:'
+            '\n        discarded = 0u;\n        return &discarded;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle2_UInt2',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_UInt2 __btrc_gpu_swizzle2_UInt2(btrc_UInt2 v, int a, int b) {\n'
+            '    btrc_UInt2 result;\n    result.x = __btrc_gpu_get_UInt2(v, a);\n    re'
+            'sult.y = __btrc_gpu_get_UInt2(v, b);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_UInt2'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle3_UInt2',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_UInt3 __btrc_gpu_swizzle3_UInt2(btrc_UInt2 v, int a, int b, in'
+            't c) {\n    btrc_UInt3 result;\n    result.x = __btrc_gpu_get_UInt2(v, a);'
+            '\n    result.y = __btrc_gpu_get_UInt2(v, b);\n    result.z = __btrc_gpu_ge'
+            't_UInt2(v, c);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_UInt2'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle4_UInt2',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_UInt4 __btrc_gpu_swizzle4_UInt2(btrc_UInt2 v, int a, int b, in'
+            't c, int d) {\n    btrc_UInt4 result;\n    result.x = __btrc_gpu_get_UInt2'
+            '(v, a);\n    result.y = __btrc_gpu_get_UInt2(v, b);\n    result.z = __btrc'
+            '_gpu_get_UInt2(v, c);\n    result.w = __btrc_gpu_get_UInt2(v, d);\n    ret'
+            'urn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_UInt2'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_make_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_make_UInt3(uint32_t x, uint32_t y, u'
+            'int32_t z) {\n    btrc_UInt3 result;\n    result.x = x;\n    result.y = y;\n'
+            '    result.z = z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_splat_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_splat_UInt3(uint32_t value) {\n    bt'
+            'rc_UInt3 result;\n    result.x = value;\n    result.y = value;\n    result.'
+            'z = value;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_add_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_add_UInt3(btrc_UInt3 a, btrc_UInt3 b'
+            ') {\n    btrc_UInt3 result;\n    result.x = a.x + b.x;\n    result.y = a.y '
+            '+ b.y;\n    result.z = a.z + b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sub_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_sub_UInt3(btrc_UInt3 a, btrc_UInt3 b'
+            ') {\n    btrc_UInt3 result;\n    result.x = a.x - b.x;\n    result.y = a.y '
+            '- b.y;\n    result.z = a.z - b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mul_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_mul_UInt3(btrc_UInt3 a, btrc_UInt3 b'
+            ') {\n    btrc_UInt3 result;\n    result.x = a.x * b.x;\n    result.y = a.y '
+            '* b.y;\n    result.z = a.z * b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_div_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_div_UInt3(btrc_UInt3 a, btrc_UInt3 b'
+            ') {\n    btrc_UInt3 result;\n    result.x = b.x == 0u ? 0u : a.x / b.x;\n  '
+            '  result.y = b.y == 0u ? 0u : a.y / b.y;\n    result.z = b.z == 0u ? 0u :'
+            ' a.z / b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_rem_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_rem_UInt3(btrc_UInt3 a, btrc_UInt3 b'
+            ') {\n    btrc_UInt3 result;\n    result.x = b.x == 0u ? 0u : a.x % b.x;\n  '
+            '  result.y = b.y == 0u ? 0u : a.y % b.y;\n    result.z = b.z == 0u ? 0u :'
+            ' a.z % b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_and_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_and_UInt3(btrc_UInt3 a, btrc_UInt3 b'
+            ') {\n    btrc_UInt3 result;\n    result.x = a.x & b.x;\n    result.y = a.y '
+            '& b.y;\n    result.z = a.z & b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_or_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_or_UInt3(btrc_UInt3 a, btrc_UInt3 b)'
+            ' {\n    btrc_UInt3 result;\n    result.x = a.x | b.x;\n    result.y = a.y |'
+            ' b.y;\n    result.z = a.z | b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_xor_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_xor_UInt3(btrc_UInt3 a, btrc_UInt3 b'
+            ') {\n    btrc_UInt3 result;\n    result.x = a.x ^ b.x;\n    result.y = a.y '
+            '^ b.y;\n    result.z = a.z ^ b.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_shl_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_shl_UInt3(btrc_UInt3 a, btrc_UInt3 b'
+            ') {\n    btrc_UInt3 result;\n    result.x = a.x << (b.x & 31u);\n    result'
+            '.y = a.y << (b.y & 31u);\n    result.z = a.z << (b.z & 31u);\n    return r'
+            'esult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_shr_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_shr_UInt3(btrc_UInt3 a, btrc_UInt3 b'
+            ') {\n    btrc_UInt3 result;\n    result.x = a.x >> (b.x & 31u);\n    result'
+            '.y = a.y >> (b.y & 31u);\n    result.z = a.z >> (b.z & 31u);\n    return r'
+            'esult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_neg_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_neg_UInt3(btrc_UInt3 a) {\n    btrc_U'
+            'Int3 result;\n    result.x = 0u - a.x;\n    result.y = 0u - a.y;\n    resul'
+            't.z = 0u - a.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_not_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_not_UInt3(btrc_UInt3 a) {\n    btrc_U'
+            'Int3 result;\n    result.x = ~a.x;\n    result.y = ~a.y;\n    result.z = ~a'
+            '.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_eq_UInt3',
+        c_source=(
+            'static inline bool __btrc_gpu_eq_UInt3(btrc_UInt3 a, btrc_UInt3 b) {\n   '
+            ' return a.x == b.x && a.y == b.y && a.z == b.z;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_get_UInt3',
+        c_source=(
+            '/* Component i; zero outside the vector (docs/design/gpu-native.md 2.9).'
+            ' */\nstatic inline uint32_t __btrc_gpu_get_UInt3(btrc_UInt3 v, int64_t i)'
+            ' {\n    switch (i) {\n    case 0: return v.x;\n    case 1: return v.y;\n    '
+            'case 2: return v.z;\n    default: return 0u;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_at_UInt3',
+        c_source=(
+            '/* Component i as storage; outside the vector a write is discarded and a'
+            ' read is zero. */\nstatic inline uint32_t* __btrc_gpu_at_UInt3(btrc_UInt3'
+            '* v, int64_t i) {\n    static _Thread_local uint32_t discarded;\n    switc'
+            'h (i) {\n    case 0: return &v->x;\n    case 1: return &v->y;\n    case 2: '
+            'return &v->z;\n    default:\n        discarded = 0u;\n        return &disca'
+            'rded;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle2_UInt3',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_UInt2 __btrc_gpu_swizzle2_UInt3(btrc_UInt3 v, int a, int b) {\n'
+            '    btrc_UInt2 result;\n    result.x = __btrc_gpu_get_UInt3(v, a);\n    re'
+            'sult.y = __btrc_gpu_get_UInt3(v, b);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_UInt3'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle3_UInt3',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_UInt3 __btrc_gpu_swizzle3_UInt3(btrc_UInt3 v, int a, int b, in'
+            't c) {\n    btrc_UInt3 result;\n    result.x = __btrc_gpu_get_UInt3(v, a);'
+            '\n    result.y = __btrc_gpu_get_UInt3(v, b);\n    result.z = __btrc_gpu_ge'
+            't_UInt3(v, c);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_UInt3'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle4_UInt3',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_UInt4 __btrc_gpu_swizzle4_UInt3(btrc_UInt3 v, int a, int b, in'
+            't c, int d) {\n    btrc_UInt4 result;\n    result.x = __btrc_gpu_get_UInt3'
+            '(v, a);\n    result.y = __btrc_gpu_get_UInt3(v, b);\n    result.z = __btrc'
+            '_gpu_get_UInt3(v, c);\n    result.w = __btrc_gpu_get_UInt3(v, d);\n    ret'
+            'urn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_UInt3'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_make_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_make_UInt4(uint32_t x, uint32_t y, u'
+            'int32_t z, uint32_t w) {\n    btrc_UInt4 result;\n    result.x = x;\n    re'
+            'sult.y = y;\n    result.z = z;\n    result.w = w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_splat_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_splat_UInt4(uint32_t value) {\n    bt'
+            'rc_UInt4 result;\n    result.x = value;\n    result.y = value;\n    result.'
+            'z = value;\n    result.w = value;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_add_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_add_UInt4(btrc_UInt4 a, btrc_UInt4 b'
+            ') {\n    btrc_UInt4 result;\n    result.x = a.x + b.x;\n    result.y = a.y '
+            '+ b.y;\n    result.z = a.z + b.z;\n    result.w = a.w + b.w;\n    return re'
+            'sult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sub_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_sub_UInt4(btrc_UInt4 a, btrc_UInt4 b'
+            ') {\n    btrc_UInt4 result;\n    result.x = a.x - b.x;\n    result.y = a.y '
+            '- b.y;\n    result.z = a.z - b.z;\n    result.w = a.w - b.w;\n    return re'
+            'sult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mul_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_mul_UInt4(btrc_UInt4 a, btrc_UInt4 b'
+            ') {\n    btrc_UInt4 result;\n    result.x = a.x * b.x;\n    result.y = a.y '
+            '* b.y;\n    result.z = a.z * b.z;\n    result.w = a.w * b.w;\n    return re'
+            'sult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_div_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_div_UInt4(btrc_UInt4 a, btrc_UInt4 b'
+            ') {\n    btrc_UInt4 result;\n    result.x = b.x == 0u ? 0u : a.x / b.x;\n  '
+            '  result.y = b.y == 0u ? 0u : a.y / b.y;\n    result.z = b.z == 0u ? 0u :'
+            ' a.z / b.z;\n    result.w = b.w == 0u ? 0u : a.w / b.w;\n    return result'
+            ';\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_rem_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_rem_UInt4(btrc_UInt4 a, btrc_UInt4 b'
+            ') {\n    btrc_UInt4 result;\n    result.x = b.x == 0u ? 0u : a.x % b.x;\n  '
+            '  result.y = b.y == 0u ? 0u : a.y % b.y;\n    result.z = b.z == 0u ? 0u :'
+            ' a.z % b.z;\n    result.w = b.w == 0u ? 0u : a.w % b.w;\n    return result'
+            ';\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_and_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_and_UInt4(btrc_UInt4 a, btrc_UInt4 b'
+            ') {\n    btrc_UInt4 result;\n    result.x = a.x & b.x;\n    result.y = a.y '
+            '& b.y;\n    result.z = a.z & b.z;\n    result.w = a.w & b.w;\n    return re'
+            'sult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_or_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_or_UInt4(btrc_UInt4 a, btrc_UInt4 b)'
+            ' {\n    btrc_UInt4 result;\n    result.x = a.x | b.x;\n    result.y = a.y |'
+            ' b.y;\n    result.z = a.z | b.z;\n    result.w = a.w | b.w;\n    return res'
+            'ult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_xor_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_xor_UInt4(btrc_UInt4 a, btrc_UInt4 b'
+            ') {\n    btrc_UInt4 result;\n    result.x = a.x ^ b.x;\n    result.y = a.y '
+            '^ b.y;\n    result.z = a.z ^ b.z;\n    result.w = a.w ^ b.w;\n    return re'
+            'sult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_shl_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_shl_UInt4(btrc_UInt4 a, btrc_UInt4 b'
+            ') {\n    btrc_UInt4 result;\n    result.x = a.x << (b.x & 31u);\n    result'
+            '.y = a.y << (b.y & 31u);\n    result.z = a.z << (b.z & 31u);\n    result.w'
+            ' = a.w << (b.w & 31u);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_shr_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_shr_UInt4(btrc_UInt4 a, btrc_UInt4 b'
+            ') {\n    btrc_UInt4 result;\n    result.x = a.x >> (b.x & 31u);\n    result'
+            '.y = a.y >> (b.y & 31u);\n    result.z = a.z >> (b.z & 31u);\n    result.w'
+            ' = a.w >> (b.w & 31u);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_neg_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_neg_UInt4(btrc_UInt4 a) {\n    btrc_U'
+            'Int4 result;\n    result.x = 0u - a.x;\n    result.y = 0u - a.y;\n    resul'
+            't.z = 0u - a.z;\n    result.w = 0u - a.w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_not_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_not_UInt4(btrc_UInt4 a) {\n    btrc_U'
+            'Int4 result;\n    result.x = ~a.x;\n    result.y = ~a.y;\n    result.z = ~a'
+            '.z;\n    result.w = ~a.w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_eq_UInt4',
+        c_source=(
+            'static inline bool __btrc_gpu_eq_UInt4(btrc_UInt4 a, btrc_UInt4 b) {\n   '
+            ' return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_get_UInt4',
+        c_source=(
+            '/* Component i; zero outside the vector (docs/design/gpu-native.md 2.9).'
+            ' */\nstatic inline uint32_t __btrc_gpu_get_UInt4(btrc_UInt4 v, int64_t i)'
+            ' {\n    switch (i) {\n    case 0: return v.x;\n    case 1: return v.y;\n    '
+            'case 2: return v.z;\n    case 3: return v.w;\n    default: return 0u;\n    '
+            '}\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_at_UInt4',
+        c_source=(
+            '/* Component i as storage; outside the vector a write is discarded and a'
+            ' read is zero. */\nstatic inline uint32_t* __btrc_gpu_at_UInt4(btrc_UInt4'
+            '* v, int64_t i) {\n    static _Thread_local uint32_t discarded;\n    switc'
+            'h (i) {\n    case 0: return &v->x;\n    case 1: return &v->y;\n    case 2: '
+            'return &v->z;\n    case 3: return &v->w;\n    default:\n        discarded ='
+            ' 0u;\n        return &discarded;\n    }\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle2_UInt4',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_UInt2 __btrc_gpu_swizzle2_UInt4(btrc_UInt4 v, int a, int b) {\n'
+            '    btrc_UInt2 result;\n    result.x = __btrc_gpu_get_UInt4(v, a);\n    re'
+            'sult.y = __btrc_gpu_get_UInt4(v, b);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_UInt4'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle3_UInt4',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_UInt3 __btrc_gpu_swizzle3_UInt4(btrc_UInt4 v, int a, int b, in'
+            't c) {\n    btrc_UInt3 result;\n    result.x = __btrc_gpu_get_UInt4(v, a);'
+            '\n    result.y = __btrc_gpu_get_UInt4(v, b);\n    result.z = __btrc_gpu_ge'
+            't_UInt4(v, c);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_UInt4'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_swizzle4_UInt4',
+        c_source=(
+            '/* The components named by a swizzle, as component indexes. */\nstatic in'
+            'line btrc_UInt4 __btrc_gpu_swizzle4_UInt4(btrc_UInt4 v, int a, int b, in'
+            't c, int d) {\n    btrc_UInt4 result;\n    result.x = __btrc_gpu_get_UInt4'
+            '(v, a);\n    result.y = __btrc_gpu_get_UInt4(v, b);\n    result.z = __btrc'
+            '_gpu_get_UInt4(v, c);\n    result.w = __btrc_gpu_get_UInt4(v, d);\n    ret'
+            'urn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types', '__btrc_gpu_get_UInt4'),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_concat21_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_concat21_UInt3(btrc_UInt2 xy, uint32'
+            '_t z) {\n    btrc_UInt3 result;\n    result.x = xy.x;\n    result.y = xy.y;'
+            '\n    result.z = z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_concat31_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_concat31_UInt4(btrc_UInt3 xyz, uint3'
+            '2_t w) {\n    btrc_UInt4 result;\n    result.x = xyz.x;\n    result.y = xyz'
+            '.y;\n    result.z = xyz.z;\n    result.w = w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_concat22_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_concat22_UInt4(btrc_UInt2 xy, btrc_U'
+            'Int2 zw) {\n    btrc_UInt4 result;\n    result.x = xy.x;\n    result.y = xy'
+            '.y;\n    result.z = zw.x;\n    result.w = zw.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_concat211_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_concat211_UInt4(btrc_UInt2 xy, uint3'
+            '2_t z, uint32_t w) {\n    btrc_UInt4 result;\n    result.x = xy.x;\n    res'
+            'ult.y = xy.y;\n    result.z = z;\n    result.w = w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_Float2_Int2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_convert_Float2_Int2(btrc_Int2 v) {\n'
+            '    btrc_Float2 result;\n    result.x = (float)v.x;\n    result.y = (float'
+            ')v.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_Float2_UInt2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_convert_Float2_UInt2(btrc_UInt2 v) '
+            '{\n    btrc_Float2 result;\n    result.x = (float)v.x;\n    result.y = (flo'
+            'at)v.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_Int2_Float2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_convert_Int2_Float2(btrc_Float2 v) {\n'
+            '    btrc_Int2 result;\n    result.x = (int32_t)v.x;\n    result.y = (int32'
+            '_t)v.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_Int2_UInt2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_convert_Int2_UInt2(btrc_UInt2 v) {\n  '
+            '  btrc_Int2 result;\n    result.x = (int32_t)v.x;\n    result.y = (int32_t'
+            ')v.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_UInt2_Float2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_convert_UInt2_Float2(btrc_Float2 v) '
+            '{\n    btrc_UInt2 result;\n    result.x = (uint32_t)v.x;\n    result.y = (u'
+            'int32_t)v.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_UInt2_Int2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_convert_UInt2_Int2(btrc_Int2 v) {\n  '
+            '  btrc_UInt2 result;\n    result.x = (uint32_t)v.x;\n    result.y = (uint3'
+            '2_t)v.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_Float3_Int3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_convert_Float3_Int3(btrc_Int3 v) {\n'
+            '    btrc_Float3 result;\n    result.x = (float)v.x;\n    result.y = (float'
+            ')v.y;\n    result.z = (float)v.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_Float3_UInt3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_convert_Float3_UInt3(btrc_UInt3 v) '
+            '{\n    btrc_Float3 result;\n    result.x = (float)v.x;\n    result.y = (flo'
+            'at)v.y;\n    result.z = (float)v.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_Int3_Float3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_convert_Int3_Float3(btrc_Float3 v) {\n'
+            '    btrc_Int3 result;\n    result.x = (int32_t)v.x;\n    result.y = (int32'
+            '_t)v.y;\n    result.z = (int32_t)v.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_Int3_UInt3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_convert_Int3_UInt3(btrc_UInt3 v) {\n  '
+            '  btrc_Int3 result;\n    result.x = (int32_t)v.x;\n    result.y = (int32_t'
+            ')v.y;\n    result.z = (int32_t)v.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_UInt3_Float3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_convert_UInt3_Float3(btrc_Float3 v) '
+            '{\n    btrc_UInt3 result;\n    result.x = (uint32_t)v.x;\n    result.y = (u'
+            'int32_t)v.y;\n    result.z = (uint32_t)v.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_UInt3_Int3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_convert_UInt3_Int3(btrc_Int3 v) {\n  '
+            '  btrc_UInt3 result;\n    result.x = (uint32_t)v.x;\n    result.y = (uint3'
+            '2_t)v.y;\n    result.z = (uint32_t)v.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_Float4_Int4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_convert_Float4_Int4(btrc_Int4 v) {\n'
+            '    btrc_Float4 result;\n    result.x = (float)v.x;\n    result.y = (float'
+            ')v.y;\n    result.z = (float)v.z;\n    result.w = (float)v.w;\n    return r'
+            'esult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_Float4_UInt4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_convert_Float4_UInt4(btrc_UInt4 v) '
+            '{\n    btrc_Float4 result;\n    result.x = (float)v.x;\n    result.y = (flo'
+            'at)v.y;\n    result.z = (float)v.z;\n    result.w = (float)v.w;\n    return'
+            ' result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_Int4_Float4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_convert_Int4_Float4(btrc_Float4 v) {\n'
+            '    btrc_Int4 result;\n    result.x = (int32_t)v.x;\n    result.y = (int32'
+            '_t)v.y;\n    result.z = (int32_t)v.z;\n    result.w = (int32_t)v.w;\n    re'
+            'turn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_Int4_UInt4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_convert_Int4_UInt4(btrc_UInt4 v) {\n  '
+            '  btrc_Int4 result;\n    result.x = (int32_t)v.x;\n    result.y = (int32_t'
+            ')v.y;\n    result.z = (int32_t)v.z;\n    result.w = (int32_t)v.w;\n    retu'
+            'rn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_UInt4_Float4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_convert_UInt4_Float4(btrc_Float4 v) '
+            '{\n    btrc_UInt4 result;\n    result.x = (uint32_t)v.x;\n    result.y = (u'
+            'int32_t)v.y;\n    result.z = (uint32_t)v.z;\n    result.w = (uint32_t)v.w;'
+            '\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_convert_UInt4_Int4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_convert_UInt4_Int4(btrc_Int4 v) {\n  '
+            '  btrc_UInt4 result;\n    result.x = (uint32_t)v.x;\n    result.y = (uint3'
+            '2_t)v.y;\n    result.z = (uint32_t)v.z;\n    result.w = (uint32_t)v.w;\n   '
+            ' return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_add_Matrix3x3',
+        c_source=(
+            'static inline btrc_Matrix3x3 __btrc_gpu_add_Matrix3x3(btrc_Matrix3x3 a, '
+            'btrc_Matrix3x3 b) {\n    btrc_Matrix3x3 result;\n    result.columns[0].x ='
+            ' a.columns[0].x + b.columns[0].x;\n    result.columns[0].y = a.columns[0]'
+            '.y + b.columns[0].y;\n    result.columns[0].z = a.columns[0].z + b.column'
+            's[0].z;\n    result.columns[1].x = a.columns[1].x + b.columns[1].x;\n    r'
+            'esult.columns[1].y = a.columns[1].y + b.columns[1].y;\n    result.columns'
+            '[1].z = a.columns[1].z + b.columns[1].z;\n    result.columns[2].x = a.col'
+            'umns[2].x + b.columns[2].x;\n    result.columns[2].y = a.columns[2].y + b'
+            '.columns[2].y;\n    result.columns[2].z = a.columns[2].z + b.columns[2].z'
+            ';\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sub_Matrix3x3',
+        c_source=(
+            'static inline btrc_Matrix3x3 __btrc_gpu_sub_Matrix3x3(btrc_Matrix3x3 a, '
+            'btrc_Matrix3x3 b) {\n    btrc_Matrix3x3 result;\n    result.columns[0].x ='
+            ' a.columns[0].x - b.columns[0].x;\n    result.columns[0].y = a.columns[0]'
+            '.y - b.columns[0].y;\n    result.columns[0].z = a.columns[0].z - b.column'
+            's[0].z;\n    result.columns[1].x = a.columns[1].x - b.columns[1].x;\n    r'
+            'esult.columns[1].y = a.columns[1].y - b.columns[1].y;\n    result.columns'
+            '[1].z = a.columns[1].z - b.columns[1].z;\n    result.columns[2].x = a.col'
+            'umns[2].x - b.columns[2].x;\n    result.columns[2].y = a.columns[2].y - b'
+            '.columns[2].y;\n    result.columns[2].z = a.columns[2].z - b.columns[2].z'
+            ';\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mul_Matrix3x3',
+        c_source=(
+            '/* The linear-algebra product; each element sums its products in column '
+            'order. */\nstatic inline btrc_Matrix3x3 __btrc_gpu_mul_Matrix3x3(btrc_Mat'
+            'rix3x3 a, btrc_Matrix3x3 b) {\n    btrc_Matrix3x3 result;\n    {\n        f'
+            'loat sum = a.columns[0].x * b.columns[0].x;\n        float product1 = a.c'
+            'olumns[1].x * b.columns[0].y;\n        sum = sum + product1;\n        floa'
+            't product2 = a.columns[2].x * b.columns[0].z;\n        sum = sum + produc'
+            't2;\n        result.columns[0].x = sum;\n    }\n    {\n        float sum = a'
+            '.columns[0].y * b.columns[0].x;\n        float product1 = a.columns[1].y '
+            '* b.columns[0].y;\n        sum = sum + product1;\n        float product2 ='
+            ' a.columns[2].y * b.columns[0].z;\n        sum = sum + product2;\n        '
+            'result.columns[0].y = sum;\n    }\n    {\n        float sum = a.columns[0].'
+            'z * b.columns[0].x;\n        float product1 = a.columns[1].z * b.columns['
+            '0].y;\n        sum = sum + product1;\n        float product2 = a.columns[2'
+            '].z * b.columns[0].z;\n        sum = sum + product2;\n        result.colum'
+            'ns[0].z = sum;\n    }\n    {\n        float sum = a.columns[0].x * b.column'
+            's[1].x;\n        float product1 = a.columns[1].x * b.columns[1].y;\n      '
+            '  sum = sum + product1;\n        float product2 = a.columns[2].x * b.colu'
+            'mns[1].z;\n        sum = sum + product2;\n        result.columns[1].x = su'
+            'm;\n    }\n    {\n        float sum = a.columns[0].y * b.columns[1].x;\n    '
+            '    float product1 = a.columns[1].y * b.columns[1].y;\n        sum = sum '
+            '+ product1;\n        float product2 = a.columns[2].y * b.columns[1].z;\n  '
+            '      sum = sum + product2;\n        result.columns[1].y = sum;\n    }\n   '
+            ' {\n        float sum = a.columns[0].z * b.columns[1].x;\n        float pr'
+            'oduct1 = a.columns[1].z * b.columns[1].y;\n        sum = sum + product1;\n'
+            '        float product2 = a.columns[2].z * b.columns[1].z;\n        sum = '
+            'sum + product2;\n        result.columns[1].z = sum;\n    }\n    {\n        f'
+            'loat sum = a.columns[0].x * b.columns[2].x;\n        float product1 = a.c'
+            'olumns[1].x * b.columns[2].y;\n        sum = sum + product1;\n        floa'
+            't product2 = a.columns[2].x * b.columns[2].z;\n        sum = sum + produc'
+            't2;\n        result.columns[2].x = sum;\n    }\n    {\n        float sum = a'
+            '.columns[0].y * b.columns[2].x;\n        float product1 = a.columns[1].y '
+            '* b.columns[2].y;\n        sum = sum + product1;\n        float product2 ='
+            ' a.columns[2].y * b.columns[2].z;\n        sum = sum + product2;\n        '
+            'result.columns[2].y = sum;\n    }\n    {\n        float sum = a.columns[0].'
+            'z * b.columns[2].x;\n        float product1 = a.columns[1].z * b.columns['
+            '2].y;\n        sum = sum + product1;\n        float product2 = a.columns[2'
+            '].z * b.columns[2].z;\n        sum = sum + product2;\n        result.colum'
+            'ns[2].z = sum;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mulvec_Matrix3x3',
+        c_source=(
+            '/* Matrix times column vector. */\nstatic inline btrc_Float3 __btrc_gpu_m'
+            'ulvec_Matrix3x3(btrc_Matrix3x3 m, btrc_Float3 v) {\n    btrc_Float3 resul'
+            't;\n    {\n        float sum = m.columns[0].x * v.x;\n        float product'
+            '1 = m.columns[1].x * v.y;\n        sum = sum + product1;\n        float pr'
+            'oduct2 = m.columns[2].x * v.z;\n        sum = sum + product2;\n        res'
+            'ult.x = sum;\n    }\n    {\n        float sum = m.columns[0].y * v.x;\n     '
+            '   float product1 = m.columns[1].y * v.y;\n        sum = sum + product1;\n'
+            '        float product2 = m.columns[2].y * v.z;\n        sum = sum + produ'
+            'ct2;\n        result.y = sum;\n    }\n    {\n        float sum = m.columns[0'
+            '].z * v.x;\n        float product1 = m.columns[1].z * v.y;\n        sum = '
+            'sum + product1;\n        float product2 = m.columns[2].z * v.z;\n        s'
+            'um = sum + product2;\n        result.z = sum;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_vecmul_Matrix3x3',
+        c_source=(
+            '/* Row vector times matrix. */\nstatic inline btrc_Float3 __btrc_gpu_vecm'
+            'ul_Matrix3x3(btrc_Float3 v, btrc_Matrix3x3 m) {\n    btrc_Float3 result;\n'
+            '    {\n        float sum = v.x * m.columns[0].x;\n        float product1 ='
+            ' v.y * m.columns[0].y;\n        sum = sum + product1;\n        float produ'
+            'ct2 = v.z * m.columns[0].z;\n        sum = sum + product2;\n        result'
+            '.x = sum;\n    }\n    {\n        float sum = v.x * m.columns[1].x;\n        '
+            'float product1 = v.y * m.columns[1].y;\n        sum = sum + product1;\n   '
+            '     float product2 = v.z * m.columns[1].z;\n        sum = sum + product2'
+            ';\n        result.y = sum;\n    }\n    {\n        float sum = v.x * m.column'
+            's[2].x;\n        float product1 = v.y * m.columns[2].y;\n        sum = sum'
+            ' + product1;\n        float product2 = v.z * m.columns[2].z;\n        sum '
+            '= sum + product2;\n        result.z = sum;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_scale_Matrix3x3',
+        c_source=(
+            'static inline btrc_Matrix3x3 __btrc_gpu_scale_Matrix3x3(btrc_Matrix3x3 m'
+            ', float s) {\n    btrc_Matrix3x3 result;\n    result.columns[0].x = m.colu'
+            'mns[0].x * s;\n    result.columns[0].y = m.columns[0].y * s;\n    result.c'
+            'olumns[0].z = m.columns[0].z * s;\n    result.columns[1].x = m.columns[1]'
+            '.x * s;\n    result.columns[1].y = m.columns[1].y * s;\n    result.columns'
+            '[1].z = m.columns[1].z * s;\n    result.columns[2].x = m.columns[2].x * s'
+            ';\n    result.columns[2].y = m.columns[2].y * s;\n    result.columns[2].z '
+            '= m.columns[2].z * s;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_make_Matrix3x3',
+        c_source=(
+            'static inline btrc_Matrix3x3 __btrc_gpu_make_Matrix3x3(btrc_Float3 c0, b'
+            'trc_Float3 c1, btrc_Float3 c2) {\n    btrc_Matrix3x3 result;\n    result.c'
+            'olumns[0] = c0;\n    result.columns[1] = c1;\n    result.columns[2] = c2;\n'
+            '    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_splat_Matrix3x3',
+        c_source=(
+            '/* s on the diagonal, zero elsewhere. */\nstatic inline btrc_Matrix3x3 __'
+            'btrc_gpu_splat_Matrix3x3(float s) {\n    btrc_Matrix3x3 result;\n    resul'
+            't.columns[0].x = s;\n    result.columns[0].y = 0.0f;\n    result.columns[0'
+            '].z = 0.0f;\n    result.columns[1].x = 0.0f;\n    result.columns[1].y = s;'
+            '\n    result.columns[1].z = 0.0f;\n    result.columns[2].x = 0.0f;\n    res'
+            'ult.columns[2].y = 0.0f;\n    result.columns[2].z = s;\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_get_Matrix3x3',
+        c_source=(
+            '/* Column c; zero outside the matrix. */\nstatic inline btrc_Float3 __btr'
+            'c_gpu_get_Matrix3x3(btrc_Matrix3x3 m, int64_t c) {\n    btrc_Float3 zero;'
+            '\n    if (c >= 0 && c < 3) {\n        return m.columns[c];\n    }\n    zero.'
+            'x = 0.0f;\n    zero.y = 0.0f;\n    zero.z = 0.0f;\n    return zero;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_at_Matrix3x3',
+        c_source=(
+            '/* Column c as storage; outside the matrix a write is discarded and a re'
+            'ad is zero. */\nstatic inline btrc_Float3* __btrc_gpu_at_Matrix3x3(btrc_M'
+            'atrix3x3* m, int64_t c) {\n    static _Thread_local btrc_Float3 discarded'
+            ';\n    if (c >= 0 && c < 3) {\n        return &m->columns[c];\n    }\n    di'
+            'scarded.x = 0.0f;\n    discarded.y = 0.0f;\n    discarded.z = 0.0f;\n    re'
+            'turn &discarded;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_transpose_Matrix3x3',
+        c_source=(
+            'static inline btrc_Matrix3x3 __btrc_gpu_transpose_Matrix3x3(btrc_Matrix3'
+            'x3 m) {\n    btrc_Matrix3x3 result;\n    result.columns[0].x = m.columns[0'
+            '].x;\n    result.columns[0].y = m.columns[1].x;\n    result.columns[0].z ='
+            ' m.columns[2].x;\n    result.columns[1].x = m.columns[0].y;\n    result.co'
+            'lumns[1].y = m.columns[1].y;\n    result.columns[1].z = m.columns[2].y;\n '
+            '   result.columns[2].x = m.columns[0].z;\n    result.columns[2].y = m.col'
+            'umns[1].z;\n    result.columns[2].z = m.columns[2].z;\n    return result;\n'
+            '}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_add_Matrix4x4',
+        c_source=(
+            'static inline btrc_Matrix4x4 __btrc_gpu_add_Matrix4x4(btrc_Matrix4x4 a, '
+            'btrc_Matrix4x4 b) {\n    btrc_Matrix4x4 result;\n    result.columns[0].x ='
+            ' a.columns[0].x + b.columns[0].x;\n    result.columns[0].y = a.columns[0]'
+            '.y + b.columns[0].y;\n    result.columns[0].z = a.columns[0].z + b.column'
+            's[0].z;\n    result.columns[0].w = a.columns[0].w + b.columns[0].w;\n    r'
+            'esult.columns[1].x = a.columns[1].x + b.columns[1].x;\n    result.columns'
+            '[1].y = a.columns[1].y + b.columns[1].y;\n    result.columns[1].z = a.col'
+            'umns[1].z + b.columns[1].z;\n    result.columns[1].w = a.columns[1].w + b'
+            '.columns[1].w;\n    result.columns[2].x = a.columns[2].x + b.columns[2].x'
+            ';\n    result.columns[2].y = a.columns[2].y + b.columns[2].y;\n    result.'
+            'columns[2].z = a.columns[2].z + b.columns[2].z;\n    result.columns[2].w '
+            '= a.columns[2].w + b.columns[2].w;\n    result.columns[3].x = a.columns[3'
+            '].x + b.columns[3].x;\n    result.columns[3].y = a.columns[3].y + b.colum'
+            'ns[3].y;\n    result.columns[3].z = a.columns[3].z + b.columns[3].z;\n    '
+            'result.columns[3].w = a.columns[3].w + b.columns[3].w;\n    return result'
+            ';\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sub_Matrix4x4',
+        c_source=(
+            'static inline btrc_Matrix4x4 __btrc_gpu_sub_Matrix4x4(btrc_Matrix4x4 a, '
+            'btrc_Matrix4x4 b) {\n    btrc_Matrix4x4 result;\n    result.columns[0].x ='
+            ' a.columns[0].x - b.columns[0].x;\n    result.columns[0].y = a.columns[0]'
+            '.y - b.columns[0].y;\n    result.columns[0].z = a.columns[0].z - b.column'
+            's[0].z;\n    result.columns[0].w = a.columns[0].w - b.columns[0].w;\n    r'
+            'esult.columns[1].x = a.columns[1].x - b.columns[1].x;\n    result.columns'
+            '[1].y = a.columns[1].y - b.columns[1].y;\n    result.columns[1].z = a.col'
+            'umns[1].z - b.columns[1].z;\n    result.columns[1].w = a.columns[1].w - b'
+            '.columns[1].w;\n    result.columns[2].x = a.columns[2].x - b.columns[2].x'
+            ';\n    result.columns[2].y = a.columns[2].y - b.columns[2].y;\n    result.'
+            'columns[2].z = a.columns[2].z - b.columns[2].z;\n    result.columns[2].w '
+            '= a.columns[2].w - b.columns[2].w;\n    result.columns[3].x = a.columns[3'
+            '].x - b.columns[3].x;\n    result.columns[3].y = a.columns[3].y - b.colum'
+            'ns[3].y;\n    result.columns[3].z = a.columns[3].z - b.columns[3].z;\n    '
+            'result.columns[3].w = a.columns[3].w - b.columns[3].w;\n    return result'
+            ';\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mul_Matrix4x4',
+        c_source=(
+            '/* The linear-algebra product; each element sums its products in column '
+            'order. */\nstatic inline btrc_Matrix4x4 __btrc_gpu_mul_Matrix4x4(btrc_Mat'
+            'rix4x4 a, btrc_Matrix4x4 b) {\n    btrc_Matrix4x4 result;\n    {\n        f'
+            'loat sum = a.columns[0].x * b.columns[0].x;\n        float product1 = a.c'
+            'olumns[1].x * b.columns[0].y;\n        sum = sum + product1;\n        floa'
+            't product2 = a.columns[2].x * b.columns[0].z;\n        sum = sum + produc'
+            't2;\n        float product3 = a.columns[3].x * b.columns[0].w;\n        su'
+            'm = sum + product3;\n        result.columns[0].x = sum;\n    }\n    {\n     '
+            '   float sum = a.columns[0].y * b.columns[0].x;\n        float product1 ='
+            ' a.columns[1].y * b.columns[0].y;\n        sum = sum + product1;\n        '
+            'float product2 = a.columns[2].y * b.columns[0].z;\n        sum = sum + pr'
+            'oduct2;\n        float product3 = a.columns[3].y * b.columns[0].w;\n      '
+            '  sum = sum + product3;\n        result.columns[0].y = sum;\n    }\n    {\n '
+            '       float sum = a.columns[0].z * b.columns[0].x;\n        float produc'
+            't1 = a.columns[1].z * b.columns[0].y;\n        sum = sum + product1;\n    '
+            '    float product2 = a.columns[2].z * b.columns[0].z;\n        sum = sum '
+            '+ product2;\n        float product3 = a.columns[3].z * b.columns[0].w;\n  '
+            '      sum = sum + product3;\n        result.columns[0].z = sum;\n    }\n   '
+            ' {\n        float sum = a.columns[0].w * b.columns[0].x;\n        float pr'
+            'oduct1 = a.columns[1].w * b.columns[0].y;\n        sum = sum + product1;\n'
+            '        float product2 = a.columns[2].w * b.columns[0].z;\n        sum = '
+            'sum + product2;\n        float product3 = a.columns[3].w * b.columns[0].w'
+            ';\n        sum = sum + product3;\n        result.columns[0].w = sum;\n    }'
+            '\n    {\n        float sum = a.columns[0].x * b.columns[1].x;\n        floa'
+            't product1 = a.columns[1].x * b.columns[1].y;\n        sum = sum + produc'
+            't1;\n        float product2 = a.columns[2].x * b.columns[1].z;\n        su'
+            'm = sum + product2;\n        float product3 = a.columns[3].x * b.columns['
+            '1].w;\n        sum = sum + product3;\n        result.columns[1].x = sum;\n '
+            '   }\n    {\n        float sum = a.columns[0].y * b.columns[1].x;\n        '
+            'float product1 = a.columns[1].y * b.columns[1].y;\n        sum = sum + pr'
+            'oduct1;\n        float product2 = a.columns[2].y * b.columns[1].z;\n      '
+            '  sum = sum + product2;\n        float product3 = a.columns[3].y * b.colu'
+            'mns[1].w;\n        sum = sum + product3;\n        result.columns[1].y = su'
+            'm;\n    }\n    {\n        float sum = a.columns[0].z * b.columns[1].x;\n    '
+            '    float product1 = a.columns[1].z * b.columns[1].y;\n        sum = sum '
+            '+ product1;\n        float product2 = a.columns[2].z * b.columns[1].z;\n  '
+            '      sum = sum + product2;\n        float product3 = a.columns[3].z * b.'
+            'columns[1].w;\n        sum = sum + product3;\n        result.columns[1].z '
+            '= sum;\n    }\n    {\n        float sum = a.columns[0].w * b.columns[1].x;\n'
+            '        float product1 = a.columns[1].w * b.columns[1].y;\n        sum = '
+            'sum + product1;\n        float product2 = a.columns[2].w * b.columns[1].z'
+            ';\n        sum = sum + product2;\n        float product3 = a.columns[3].w '
+            '* b.columns[1].w;\n        sum = sum + product3;\n        result.columns[1'
+            '].w = sum;\n    }\n    {\n        float sum = a.columns[0].x * b.columns[2]'
+            '.x;\n        float product1 = a.columns[1].x * b.columns[2].y;\n        su'
+            'm = sum + product1;\n        float product2 = a.columns[2].x * b.columns['
+            '2].z;\n        sum = sum + product2;\n        float product3 = a.columns[3'
+            '].x * b.columns[2].w;\n        sum = sum + product3;\n        result.colum'
+            'ns[2].x = sum;\n    }\n    {\n        float sum = a.columns[0].y * b.column'
+            's[2].x;\n        float product1 = a.columns[1].y * b.columns[2].y;\n      '
+            '  sum = sum + product1;\n        float product2 = a.columns[2].y * b.colu'
+            'mns[2].z;\n        sum = sum + product2;\n        float product3 = a.colum'
+            'ns[3].y * b.columns[2].w;\n        sum = sum + product3;\n        result.c'
+            'olumns[2].y = sum;\n    }\n    {\n        float sum = a.columns[0].z * b.co'
+            'lumns[2].x;\n        float product1 = a.columns[1].z * b.columns[2].y;\n  '
+            '      sum = sum + product1;\n        float product2 = a.columns[2].z * b.'
+            'columns[2].z;\n        sum = sum + product2;\n        float product3 = a.c'
+            'olumns[3].z * b.columns[2].w;\n        sum = sum + product3;\n        resu'
+            'lt.columns[2].z = sum;\n    }\n    {\n        float sum = a.columns[0].w * '
+            'b.columns[2].x;\n        float product1 = a.columns[1].w * b.columns[2].y'
+            ';\n        sum = sum + product1;\n        float product2 = a.columns[2].w '
+            '* b.columns[2].z;\n        sum = sum + product2;\n        float product3 ='
+            ' a.columns[3].w * b.columns[2].w;\n        sum = sum + product3;\n        '
+            'result.columns[2].w = sum;\n    }\n    {\n        float sum = a.columns[0].'
+            'x * b.columns[3].x;\n        float product1 = a.columns[1].x * b.columns['
+            '3].y;\n        sum = sum + product1;\n        float product2 = a.columns[2'
+            '].x * b.columns[3].z;\n        sum = sum + product2;\n        float produc'
+            't3 = a.columns[3].x * b.columns[3].w;\n        sum = sum + product3;\n    '
+            '    result.columns[3].x = sum;\n    }\n    {\n        float sum = a.columns'
+            '[0].y * b.columns[3].x;\n        float product1 = a.columns[1].y * b.colu'
+            'mns[3].y;\n        sum = sum + product1;\n        float product2 = a.colum'
+            'ns[2].y * b.columns[3].z;\n        sum = sum + product2;\n        float pr'
+            'oduct3 = a.columns[3].y * b.columns[3].w;\n        sum = sum + product3;\n'
+            '        result.columns[3].y = sum;\n    }\n    {\n        float sum = a.col'
+            'umns[0].z * b.columns[3].x;\n        float product1 = a.columns[1].z * b.'
+            'columns[3].y;\n        sum = sum + product1;\n        float product2 = a.c'
+            'olumns[2].z * b.columns[3].z;\n        sum = sum + product2;\n        floa'
+            't product3 = a.columns[3].z * b.columns[3].w;\n        sum = sum + produc'
+            't3;\n        result.columns[3].z = sum;\n    }\n    {\n        float sum = a'
+            '.columns[0].w * b.columns[3].x;\n        float product1 = a.columns[1].w '
+            '* b.columns[3].y;\n        sum = sum + product1;\n        float product2 ='
+            ' a.columns[2].w * b.columns[3].z;\n        sum = sum + product2;\n        '
+            'float product3 = a.columns[3].w * b.columns[3].w;\n        sum = sum + pr'
+            'oduct3;\n        result.columns[3].w = sum;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mulvec_Matrix4x4',
+        c_source=(
+            '/* Matrix times column vector. */\nstatic inline btrc_Float4 __btrc_gpu_m'
+            'ulvec_Matrix4x4(btrc_Matrix4x4 m, btrc_Float4 v) {\n    btrc_Float4 resul'
+            't;\n    {\n        float sum = m.columns[0].x * v.x;\n        float product'
+            '1 = m.columns[1].x * v.y;\n        sum = sum + product1;\n        float pr'
+            'oduct2 = m.columns[2].x * v.z;\n        sum = sum + product2;\n        flo'
+            'at product3 = m.columns[3].x * v.w;\n        sum = sum + product3;\n      '
+            '  result.x = sum;\n    }\n    {\n        float sum = m.columns[0].y * v.x;\n'
+            '        float product1 = m.columns[1].y * v.y;\n        sum = sum + produ'
+            'ct1;\n        float product2 = m.columns[2].y * v.z;\n        sum = sum + '
+            'product2;\n        float product3 = m.columns[3].y * v.w;\n        sum = s'
+            'um + product3;\n        result.y = sum;\n    }\n    {\n        float sum = m'
+            '.columns[0].z * v.x;\n        float product1 = m.columns[1].z * v.y;\n    '
+            '    sum = sum + product1;\n        float product2 = m.columns[2].z * v.z;'
+            '\n        sum = sum + product2;\n        float product3 = m.columns[3].z *'
+            ' v.w;\n        sum = sum + product3;\n        result.z = sum;\n    }\n    {\n'
+            '        float sum = m.columns[0].w * v.x;\n        float product1 = m.col'
+            'umns[1].w * v.y;\n        sum = sum + product1;\n        float product2 = '
+            'm.columns[2].w * v.z;\n        sum = sum + product2;\n        float produc'
+            't3 = m.columns[3].w * v.w;\n        sum = sum + product3;\n        result.'
+            'w = sum;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_vecmul_Matrix4x4',
+        c_source=(
+            '/* Row vector times matrix. */\nstatic inline btrc_Float4 __btrc_gpu_vecm'
+            'ul_Matrix4x4(btrc_Float4 v, btrc_Matrix4x4 m) {\n    btrc_Float4 result;\n'
+            '    {\n        float sum = v.x * m.columns[0].x;\n        float product1 ='
+            ' v.y * m.columns[0].y;\n        sum = sum + product1;\n        float produ'
+            'ct2 = v.z * m.columns[0].z;\n        sum = sum + product2;\n        float '
+            'product3 = v.w * m.columns[0].w;\n        sum = sum + product3;\n        r'
+            'esult.x = sum;\n    }\n    {\n        float sum = v.x * m.columns[1].x;\n   '
+            '     float product1 = v.y * m.columns[1].y;\n        sum = sum + product1'
+            ';\n        float product2 = v.z * m.columns[1].z;\n        sum = sum + pro'
+            'duct2;\n        float product3 = v.w * m.columns[1].w;\n        sum = sum '
+            '+ product3;\n        result.y = sum;\n    }\n    {\n        float sum = v.x '
+            '* m.columns[2].x;\n        float product1 = v.y * m.columns[2].y;\n       '
+            ' sum = sum + product1;\n        float product2 = v.z * m.columns[2].z;\n  '
+            '      sum = sum + product2;\n        float product3 = v.w * m.columns[2].'
+            'w;\n        sum = sum + product3;\n        result.z = sum;\n    }\n    {\n   '
+            '     float sum = v.x * m.columns[3].x;\n        float product1 = v.y * m.'
+            'columns[3].y;\n        sum = sum + product1;\n        float product2 = v.z'
+            ' * m.columns[3].z;\n        sum = sum + product2;\n        float product3 '
+            '= v.w * m.columns[3].w;\n        sum = sum + product3;\n        result.w ='
+            ' sum;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_scale_Matrix4x4',
+        c_source=(
+            'static inline btrc_Matrix4x4 __btrc_gpu_scale_Matrix4x4(btrc_Matrix4x4 m'
+            ', float s) {\n    btrc_Matrix4x4 result;\n    result.columns[0].x = m.colu'
+            'mns[0].x * s;\n    result.columns[0].y = m.columns[0].y * s;\n    result.c'
+            'olumns[0].z = m.columns[0].z * s;\n    result.columns[0].w = m.columns[0]'
+            '.w * s;\n    result.columns[1].x = m.columns[1].x * s;\n    result.columns'
+            '[1].y = m.columns[1].y * s;\n    result.columns[1].z = m.columns[1].z * s'
+            ';\n    result.columns[1].w = m.columns[1].w * s;\n    result.columns[2].x '
+            '= m.columns[2].x * s;\n    result.columns[2].y = m.columns[2].y * s;\n    '
+            'result.columns[2].z = m.columns[2].z * s;\n    result.columns[2].w = m.co'
+            'lumns[2].w * s;\n    result.columns[3].x = m.columns[3].x * s;\n    result'
+            '.columns[3].y = m.columns[3].y * s;\n    result.columns[3].z = m.columns['
+            '3].z * s;\n    result.columns[3].w = m.columns[3].w * s;\n    return resul'
+            't;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_make_Matrix4x4',
+        c_source=(
+            'static inline btrc_Matrix4x4 __btrc_gpu_make_Matrix4x4(btrc_Float4 c0, b'
+            'trc_Float4 c1, btrc_Float4 c2, btrc_Float4 c3) {\n    btrc_Matrix4x4 resu'
+            'lt;\n    result.columns[0] = c0;\n    result.columns[1] = c1;\n    result.c'
+            'olumns[2] = c2;\n    result.columns[3] = c3;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_splat_Matrix4x4',
+        c_source=(
+            '/* s on the diagonal, zero elsewhere. */\nstatic inline btrc_Matrix4x4 __'
+            'btrc_gpu_splat_Matrix4x4(float s) {\n    btrc_Matrix4x4 result;\n    resul'
+            't.columns[0].x = s;\n    result.columns[0].y = 0.0f;\n    result.columns[0'
+            '].z = 0.0f;\n    result.columns[0].w = 0.0f;\n    result.columns[1].x = 0.'
+            '0f;\n    result.columns[1].y = s;\n    result.columns[1].z = 0.0f;\n    res'
+            'ult.columns[1].w = 0.0f;\n    result.columns[2].x = 0.0f;\n    result.colu'
+            'mns[2].y = 0.0f;\n    result.columns[2].z = s;\n    result.columns[2].w = '
+            '0.0f;\n    result.columns[3].x = 0.0f;\n    result.columns[3].y = 0.0f;\n  '
+            '  result.columns[3].z = 0.0f;\n    result.columns[3].w = s;\n    return re'
+            'sult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_get_Matrix4x4',
+        c_source=(
+            '/* Column c; zero outside the matrix. */\nstatic inline btrc_Float4 __btr'
+            'c_gpu_get_Matrix4x4(btrc_Matrix4x4 m, int64_t c) {\n    btrc_Float4 zero;'
+            '\n    if (c >= 0 && c < 4) {\n        return m.columns[c];\n    }\n    zero.'
+            'x = 0.0f;\n    zero.y = 0.0f;\n    zero.z = 0.0f;\n    zero.w = 0.0f;\n    r'
+            'eturn zero;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_at_Matrix4x4',
+        c_source=(
+            '/* Column c as storage; outside the matrix a write is discarded and a re'
+            'ad is zero. */\nstatic inline btrc_Float4* __btrc_gpu_at_Matrix4x4(btrc_M'
+            'atrix4x4* m, int64_t c) {\n    static _Thread_local btrc_Float4 discarded'
+            ';\n    if (c >= 0 && c < 4) {\n        return &m->columns[c];\n    }\n    di'
+            'scarded.x = 0.0f;\n    discarded.y = 0.0f;\n    discarded.z = 0.0f;\n    di'
+            'scarded.w = 0.0f;\n    return &discarded;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_transpose_Matrix4x4',
+        c_source=(
+            'static inline btrc_Matrix4x4 __btrc_gpu_transpose_Matrix4x4(btrc_Matrix4'
+            'x4 m) {\n    btrc_Matrix4x4 result;\n    result.columns[0].x = m.columns[0'
+            '].x;\n    result.columns[0].y = m.columns[1].x;\n    result.columns[0].z ='
+            ' m.columns[2].x;\n    result.columns[0].w = m.columns[3].x;\n    result.co'
+            'lumns[1].x = m.columns[0].y;\n    result.columns[1].y = m.columns[1].y;\n '
+            '   result.columns[1].z = m.columns[2].y;\n    result.columns[1].w = m.col'
+            'umns[3].y;\n    result.columns[2].x = m.columns[0].z;\n    result.columns['
+            '2].y = m.columns[1].z;\n    result.columns[2].z = m.columns[2].z;\n    res'
+            'ult.columns[2].w = m.columns[3].z;\n    result.columns[3].x = m.columns[0'
+            '].w;\n    result.columns[3].y = m.columns[1].w;\n    result.columns[3].z ='
+            ' m.columns[2].w;\n    result.columns[3].w = m.columns[3].w;\n    return re'
+            'sult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_resize_Matrix3x3',
+        c_source=(
+            '/* The upper-left 3x3 of a 4x4 matrix. */\nstatic inline btrc_Matrix3x3 _'
+            '_btrc_gpu_resize_Matrix3x3(btrc_Matrix4x4 m) {\n    btrc_Matrix3x3 result'
+            ';\n    result.columns[0].x = m.columns[0].x;\n    result.columns[0].y = m.'
+            'columns[0].y;\n    result.columns[0].z = m.columns[0].z;\n    result.colum'
+            'ns[1].x = m.columns[1].x;\n    result.columns[1].y = m.columns[1].y;\n    '
+            'result.columns[1].z = m.columns[1].z;\n    result.columns[2].x = m.column'
+            's[2].x;\n    result.columns[2].y = m.columns[2].y;\n    result.columns[2].'
+            'z = m.columns[2].z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_determinant_Matrix3x3',
+        c_source=(
+            '/* Laplace expansion along row 0, element m[c][r] = m.columns[c] compone'
+            'nt r. */\nstatic inline float __btrc_gpu_determinant_Matrix3x3(btrc_Matri'
+            'x3x3 m) {\n    float t1 = m.columns[1].y * m.columns[2].z;\n    float t2 ='
+            ' m.columns[2].y * m.columns[1].z;\n    float t3 = t1 - t2;\n    float t4 ='
+            ' m.columns[0].x * t3;\n    float t5 = m.columns[0].y * m.columns[2].z;\n  '
+            '  float t6 = m.columns[2].y * m.columns[0].z;\n    float t7 = t5 - t6;\n  '
+            '  float t8 = m.columns[1].x * t7;\n    float t9 = t4 - t8;\n    float t10 '
+            '= m.columns[0].y * m.columns[1].z;\n    float t11 = m.columns[1].y * m.co'
+            'lumns[0].z;\n    float t12 = t10 - t11;\n    float t13 = m.columns[2].x * '
+            't12;\n    float t14 = t9 + t13;\n    return t14;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_determinant_Matrix4x4',
+        c_source=(
+            '/* Laplace expansion along row 0, element m[c][r] = m.columns[c] compone'
+            'nt r. */\nstatic inline float __btrc_gpu_determinant_Matrix4x4(btrc_Matri'
+            'x4x4 m) {\n    float t1 = m.columns[2].z * m.columns[3].w;\n    float t2 ='
+            ' m.columns[3].z * m.columns[2].w;\n    float t3 = t1 - t2;\n    float t4 ='
+            ' m.columns[1].y * t3;\n    float t5 = m.columns[1].z * m.columns[3].w;\n  '
+            '  float t6 = m.columns[3].z * m.columns[1].w;\n    float t7 = t5 - t6;\n  '
+            '  float t8 = m.columns[2].y * t7;\n    float t9 = t4 - t8;\n    float t10 '
+            '= m.columns[1].z * m.columns[2].w;\n    float t11 = m.columns[2].z * m.co'
+            'lumns[1].w;\n    float t12 = t10 - t11;\n    float t13 = m.columns[3].y * '
+            't12;\n    float t14 = t9 + t13;\n    float t15 = m.columns[0].x * t14;\n   '
+            ' float t16 = m.columns[2].z * m.columns[3].w;\n    float t17 = m.columns['
+            '3].z * m.columns[2].w;\n    float t18 = t16 - t17;\n    float t19 = m.colu'
+            'mns[0].y * t18;\n    float t20 = m.columns[0].z * m.columns[3].w;\n    flo'
+            'at t21 = m.columns[3].z * m.columns[0].w;\n    float t22 = t20 - t21;\n   '
+            ' float t23 = m.columns[2].y * t22;\n    float t24 = t19 - t23;\n    float '
+            't25 = m.columns[0].z * m.columns[2].w;\n    float t26 = m.columns[2].z * '
+            'm.columns[0].w;\n    float t27 = t25 - t26;\n    float t28 = m.columns[3].'
+            'y * t27;\n    float t29 = t24 + t28;\n    float t30 = m.columns[1].x * t29'
+            ';\n    float t31 = t15 - t30;\n    float t32 = m.columns[1].z * m.columns['
+            '3].w;\n    float t33 = m.columns[3].z * m.columns[1].w;\n    float t34 = t'
+            '32 - t33;\n    float t35 = m.columns[0].y * t34;\n    float t36 = m.column'
+            's[0].z * m.columns[3].w;\n    float t37 = m.columns[3].z * m.columns[0].w'
+            ';\n    float t38 = t36 - t37;\n    float t39 = m.columns[1].y * t38;\n    f'
+            'loat t40 = t35 - t39;\n    float t41 = m.columns[0].z * m.columns[1].w;\n '
+            '   float t42 = m.columns[1].z * m.columns[0].w;\n    float t43 = t41 - t4'
+            '2;\n    float t44 = m.columns[3].y * t43;\n    float t45 = t40 + t44;\n    '
+            'float t46 = m.columns[2].x * t45;\n    float t47 = t31 + t46;\n    float t'
+            '48 = m.columns[1].z * m.columns[2].w;\n    float t49 = m.columns[2].z * m'
+            '.columns[1].w;\n    float t50 = t48 - t49;\n    float t51 = m.columns[0].y'
+            ' * t50;\n    float t52 = m.columns[0].z * m.columns[2].w;\n    float t53 ='
+            ' m.columns[2].z * m.columns[0].w;\n    float t54 = t52 - t53;\n    float t'
+            '55 = m.columns[1].y * t54;\n    float t56 = t51 - t55;\n    float t57 = m.'
+            'columns[0].z * m.columns[1].w;\n    float t58 = m.columns[1].z * m.column'
+            's[0].w;\n    float t59 = t57 - t58;\n    float t60 = m.columns[2].y * t59;'
+            '\n    float t61 = t56 + t60;\n    float t62 = m.columns[3].x * t61;\n    fl'
+            'oat t63 = t47 - t62;\n    return t63;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_abs_float',
+        c_source=(
+            'static inline float __btrc_gpu_abs_float(float a) {\n    float result;\n  '
+            '  result = fabsf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_abs_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_abs_Float2(btrc_Float2 a) {\n    btr'
+            'c_Float2 result;\n    result.x = fabsf(a.x);\n    result.y = fabsf(a.y);\n '
+            '   return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_abs_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_abs_Float3(btrc_Float3 a) {\n    btr'
+            'c_Float3 result;\n    result.x = fabsf(a.x);\n    result.y = fabsf(a.y);\n '
+            '   result.z = fabsf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_abs_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_abs_Float4(btrc_Float4 a) {\n    btr'
+            'c_Float4 result;\n    result.x = fabsf(a.x);\n    result.y = fabsf(a.y);\n '
+            '   result.z = fabsf(a.z);\n    result.w = fabsf(a.w);\n    return result;\n'
+            '}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_abs_int',
+        c_source=(
+            'static inline int32_t __btrc_gpu_abs_int(int32_t a) {\n    int32_t result'
+            ';\n    result = a < 0 ? (int32_t)(0u - (uint32_t)a) : a;\n    return resul'
+            't;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_abs_uint',
+        c_source=(
+            'static inline uint32_t __btrc_gpu_abs_uint(uint32_t a) {\n    uint32_t re'
+            'sult;\n    result = a;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_abs_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_abs_Int2(btrc_Int2 a) {\n    btrc_Int2'
+            ' result;\n    result.x = a.x < 0 ? (int32_t)(0u - (uint32_t)a.x) : a.x;\n '
+            '   result.y = a.y < 0 ? (int32_t)(0u - (uint32_t)a.y) : a.y;\n    return '
+            'result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_abs_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_abs_Int3(btrc_Int3 a) {\n    btrc_Int3'
+            ' result;\n    result.x = a.x < 0 ? (int32_t)(0u - (uint32_t)a.x) : a.x;\n '
+            '   result.y = a.y < 0 ? (int32_t)(0u - (uint32_t)a.y) : a.y;\n    result.'
+            'z = a.z < 0 ? (int32_t)(0u - (uint32_t)a.z) : a.z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_abs_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_abs_Int4(btrc_Int4 a) {\n    btrc_Int4'
+            ' result;\n    result.x = a.x < 0 ? (int32_t)(0u - (uint32_t)a.x) : a.x;\n '
+            '   result.y = a.y < 0 ? (int32_t)(0u - (uint32_t)a.y) : a.y;\n    result.'
+            'z = a.z < 0 ? (int32_t)(0u - (uint32_t)a.z) : a.z;\n    result.w = a.w < '
+            '0 ? (int32_t)(0u - (uint32_t)a.w) : a.w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_abs_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_abs_UInt2(btrc_UInt2 a) {\n    btrc_U'
+            'Int2 result;\n    result.x = a.x;\n    result.y = a.y;\n    return result;\n'
+            '}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_abs_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_abs_UInt3(btrc_UInt3 a) {\n    btrc_U'
+            'Int3 result;\n    result.x = a.x;\n    result.y = a.y;\n    result.z = a.z;'
+            '\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_abs_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_abs_UInt4(btrc_UInt4 a) {\n    btrc_U'
+            'Int4 result;\n    result.x = a.x;\n    result.y = a.y;\n    result.z = a.z;'
+            '\n    result.w = a.w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_min_float',
+        c_source=(
+            'static inline float __btrc_gpu_min_float(float a, float b) {\n    float r'
+            'esult;\n    result = fminf(a, b);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_min_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_min_Float2(btrc_Float2 a, btrc_Floa'
+            't2 b) {\n    btrc_Float2 result;\n    result.x = fminf(a.x, b.x);\n    resu'
+            'lt.y = fminf(a.y, b.y);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_min_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_min_Float3(btrc_Float3 a, btrc_Floa'
+            't3 b) {\n    btrc_Float3 result;\n    result.x = fminf(a.x, b.x);\n    resu'
+            'lt.y = fminf(a.y, b.y);\n    result.z = fminf(a.z, b.z);\n    return resul'
+            't;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_min_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_min_Float4(btrc_Float4 a, btrc_Floa'
+            't4 b) {\n    btrc_Float4 result;\n    result.x = fminf(a.x, b.x);\n    resu'
+            'lt.y = fminf(a.y, b.y);\n    result.z = fminf(a.z, b.z);\n    result.w = f'
+            'minf(a.w, b.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_min_int',
+        c_source=(
+            'static inline int32_t __btrc_gpu_min_int(int32_t a, int32_t b) {\n    int'
+            '32_t result;\n    result = a < b ? a : b;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_min_uint',
+        c_source=(
+            'static inline uint32_t __btrc_gpu_min_uint(uint32_t a, uint32_t b) {\n   '
+            ' uint32_t result;\n    result = a < b ? a : b;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_min_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_min_Int2(btrc_Int2 a, btrc_Int2 b) {\n'
+            '    btrc_Int2 result;\n    result.x = a.x < b.x ? a.x : b.x;\n    result.y'
+            ' = a.y < b.y ? a.y : b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_min_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_min_Int3(btrc_Int3 a, btrc_Int3 b) {\n'
+            '    btrc_Int3 result;\n    result.x = a.x < b.x ? a.x : b.x;\n    result.y'
+            ' = a.y < b.y ? a.y : b.y;\n    result.z = a.z < b.z ? a.z : b.z;\n    retu'
+            'rn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_min_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_min_Int4(btrc_Int4 a, btrc_Int4 b) {\n'
+            '    btrc_Int4 result;\n    result.x = a.x < b.x ? a.x : b.x;\n    result.y'
+            ' = a.y < b.y ? a.y : b.y;\n    result.z = a.z < b.z ? a.z : b.z;\n    resu'
+            'lt.w = a.w < b.w ? a.w : b.w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_min_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_min_UInt2(btrc_UInt2 a, btrc_UInt2 b'
+            ') {\n    btrc_UInt2 result;\n    result.x = a.x < b.x ? a.x : b.x;\n    res'
+            'ult.y = a.y < b.y ? a.y : b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_min_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_min_UInt3(btrc_UInt3 a, btrc_UInt3 b'
+            ') {\n    btrc_UInt3 result;\n    result.x = a.x < b.x ? a.x : b.x;\n    res'
+            'ult.y = a.y < b.y ? a.y : b.y;\n    result.z = a.z < b.z ? a.z : b.z;\n   '
+            ' return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_min_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_min_UInt4(btrc_UInt4 a, btrc_UInt4 b'
+            ') {\n    btrc_UInt4 result;\n    result.x = a.x < b.x ? a.x : b.x;\n    res'
+            'ult.y = a.y < b.y ? a.y : b.y;\n    result.z = a.z < b.z ? a.z : b.z;\n   '
+            ' result.w = a.w < b.w ? a.w : b.w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_max_float',
+        c_source=(
+            'static inline float __btrc_gpu_max_float(float a, float b) {\n    float r'
+            'esult;\n    result = fmaxf(a, b);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_max_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_max_Float2(btrc_Float2 a, btrc_Floa'
+            't2 b) {\n    btrc_Float2 result;\n    result.x = fmaxf(a.x, b.x);\n    resu'
+            'lt.y = fmaxf(a.y, b.y);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_max_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_max_Float3(btrc_Float3 a, btrc_Floa'
+            't3 b) {\n    btrc_Float3 result;\n    result.x = fmaxf(a.x, b.x);\n    resu'
+            'lt.y = fmaxf(a.y, b.y);\n    result.z = fmaxf(a.z, b.z);\n    return resul'
+            't;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_max_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_max_Float4(btrc_Float4 a, btrc_Floa'
+            't4 b) {\n    btrc_Float4 result;\n    result.x = fmaxf(a.x, b.x);\n    resu'
+            'lt.y = fmaxf(a.y, b.y);\n    result.z = fmaxf(a.z, b.z);\n    result.w = f'
+            'maxf(a.w, b.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_max_int',
+        c_source=(
+            'static inline int32_t __btrc_gpu_max_int(int32_t a, int32_t b) {\n    int'
+            '32_t result;\n    result = a > b ? a : b;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_max_uint',
+        c_source=(
+            'static inline uint32_t __btrc_gpu_max_uint(uint32_t a, uint32_t b) {\n   '
+            ' uint32_t result;\n    result = a > b ? a : b;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_max_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_max_Int2(btrc_Int2 a, btrc_Int2 b) {\n'
+            '    btrc_Int2 result;\n    result.x = a.x > b.x ? a.x : b.x;\n    result.y'
+            ' = a.y > b.y ? a.y : b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_max_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_max_Int3(btrc_Int3 a, btrc_Int3 b) {\n'
+            '    btrc_Int3 result;\n    result.x = a.x > b.x ? a.x : b.x;\n    result.y'
+            ' = a.y > b.y ? a.y : b.y;\n    result.z = a.z > b.z ? a.z : b.z;\n    retu'
+            'rn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_max_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_max_Int4(btrc_Int4 a, btrc_Int4 b) {\n'
+            '    btrc_Int4 result;\n    result.x = a.x > b.x ? a.x : b.x;\n    result.y'
+            ' = a.y > b.y ? a.y : b.y;\n    result.z = a.z > b.z ? a.z : b.z;\n    resu'
+            'lt.w = a.w > b.w ? a.w : b.w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_max_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_max_UInt2(btrc_UInt2 a, btrc_UInt2 b'
+            ') {\n    btrc_UInt2 result;\n    result.x = a.x > b.x ? a.x : b.x;\n    res'
+            'ult.y = a.y > b.y ? a.y : b.y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_max_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_max_UInt3(btrc_UInt3 a, btrc_UInt3 b'
+            ') {\n    btrc_UInt3 result;\n    result.x = a.x > b.x ? a.x : b.x;\n    res'
+            'ult.y = a.y > b.y ? a.y : b.y;\n    result.z = a.z > b.z ? a.z : b.z;\n   '
+            ' return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_max_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_max_UInt4(btrc_UInt4 a, btrc_UInt4 b'
+            ') {\n    btrc_UInt4 result;\n    result.x = a.x > b.x ? a.x : b.x;\n    res'
+            'ult.y = a.y > b.y ? a.y : b.y;\n    result.z = a.z > b.z ? a.z : b.z;\n   '
+            ' result.w = a.w > b.w ? a.w : b.w;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_clamp_float',
+        c_source=(
+            'static inline float __btrc_gpu_clamp_float(float a, float b, float c) {\n'
+            '    float result;\n    result = fminf(fmaxf(a, b), c);\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_clamp_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_clamp_Float2(btrc_Float2 a, btrc_Fl'
+            'oat2 b, btrc_Float2 c) {\n    btrc_Float2 result;\n    result.x = fminf(fm'
+            'axf(a.x, b.x), c.x);\n    result.y = fminf(fmaxf(a.y, b.y), c.y);\n    ret'
+            'urn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_clamp_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_clamp_Float3(btrc_Float3 a, btrc_Fl'
+            'oat3 b, btrc_Float3 c) {\n    btrc_Float3 result;\n    result.x = fminf(fm'
+            'axf(a.x, b.x), c.x);\n    result.y = fminf(fmaxf(a.y, b.y), c.y);\n    res'
+            'ult.z = fminf(fmaxf(a.z, b.z), c.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_clamp_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_clamp_Float4(btrc_Float4 a, btrc_Fl'
+            'oat4 b, btrc_Float4 c) {\n    btrc_Float4 result;\n    result.x = fminf(fm'
+            'axf(a.x, b.x), c.x);\n    result.y = fminf(fmaxf(a.y, b.y), c.y);\n    res'
+            'ult.z = fminf(fmaxf(a.z, b.z), c.z);\n    result.w = fminf(fmaxf(a.w, b.w'
+            '), c.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_clamp_int',
+        c_source=(
+            'static inline int32_t __btrc_gpu_clamp_int(int32_t a, int32_t b, int32_t'
+            ' c) {\n    int32_t result;\n    {\n        int32_t raised = a > b ? a : b;\n'
+            '        result = raised < c ? raised : c;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_clamp_uint',
+        c_source=(
+            'static inline uint32_t __btrc_gpu_clamp_uint(uint32_t a, uint32_t b, uin'
+            't32_t c) {\n    uint32_t result;\n    {\n        uint32_t raised = a > b ? '
+            'a : b;\n        result = raised < c ? raised : c;\n    }\n    return result'
+            ';\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_clamp_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_clamp_Int2(btrc_Int2 a, btrc_Int2 b, '
+            'btrc_Int2 c) {\n    btrc_Int2 result;\n    {\n        int32_t raised = a.x '
+            '> b.x ? a.x : b.x;\n        result.x = raised < c.x ? raised : c.x;\n    }'
+            '\n    {\n        int32_t raised = a.y > b.y ? a.y : b.y;\n        result.y '
+            '= raised < c.y ? raised : c.y;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_clamp_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_clamp_Int3(btrc_Int3 a, btrc_Int3 b, '
+            'btrc_Int3 c) {\n    btrc_Int3 result;\n    {\n        int32_t raised = a.x '
+            '> b.x ? a.x : b.x;\n        result.x = raised < c.x ? raised : c.x;\n    }'
+            '\n    {\n        int32_t raised = a.y > b.y ? a.y : b.y;\n        result.y '
+            '= raised < c.y ? raised : c.y;\n    }\n    {\n        int32_t raised = a.z '
+            '> b.z ? a.z : b.z;\n        result.z = raised < c.z ? raised : c.z;\n    }'
+            '\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_clamp_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_clamp_Int4(btrc_Int4 a, btrc_Int4 b, '
+            'btrc_Int4 c) {\n    btrc_Int4 result;\n    {\n        int32_t raised = a.x '
+            '> b.x ? a.x : b.x;\n        result.x = raised < c.x ? raised : c.x;\n    }'
+            '\n    {\n        int32_t raised = a.y > b.y ? a.y : b.y;\n        result.y '
+            '= raised < c.y ? raised : c.y;\n    }\n    {\n        int32_t raised = a.z '
+            '> b.z ? a.z : b.z;\n        result.z = raised < c.z ? raised : c.z;\n    }'
+            '\n    {\n        int32_t raised = a.w > b.w ? a.w : b.w;\n        result.w '
+            '= raised < c.w ? raised : c.w;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_clamp_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_clamp_UInt2(btrc_UInt2 a, btrc_UInt2'
+            ' b, btrc_UInt2 c) {\n    btrc_UInt2 result;\n    {\n        uint32_t raised'
+            ' = a.x > b.x ? a.x : b.x;\n        result.x = raised < c.x ? raised : c.x'
+            ';\n    }\n    {\n        uint32_t raised = a.y > b.y ? a.y : b.y;\n        r'
+            'esult.y = raised < c.y ? raised : c.y;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_clamp_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_clamp_UInt3(btrc_UInt3 a, btrc_UInt3'
+            ' b, btrc_UInt3 c) {\n    btrc_UInt3 result;\n    {\n        uint32_t raised'
+            ' = a.x > b.x ? a.x : b.x;\n        result.x = raised < c.x ? raised : c.x'
+            ';\n    }\n    {\n        uint32_t raised = a.y > b.y ? a.y : b.y;\n        r'
+            'esult.y = raised < c.y ? raised : c.y;\n    }\n    {\n        uint32_t rais'
+            'ed = a.z > b.z ? a.z : b.z;\n        result.z = raised < c.z ? raised : c'
+            '.z;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_clamp_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_clamp_UInt4(btrc_UInt4 a, btrc_UInt4'
+            ' b, btrc_UInt4 c) {\n    btrc_UInt4 result;\n    {\n        uint32_t raised'
+            ' = a.x > b.x ? a.x : b.x;\n        result.x = raised < c.x ? raised : c.x'
+            ';\n    }\n    {\n        uint32_t raised = a.y > b.y ? a.y : b.y;\n        r'
+            'esult.y = raised < c.y ? raised : c.y;\n    }\n    {\n        uint32_t rais'
+            'ed = a.z > b.z ? a.z : b.z;\n        result.z = raised < c.z ? raised : c'
+            '.z;\n    }\n    {\n        uint32_t raised = a.w > b.w ? a.w : b.w;\n       '
+            ' result.w = raised < c.w ? raised : c.w;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sign_float',
+        c_source=(
+            'static inline float __btrc_gpu_sign_float(float a) {\n    float result;\n '
+            '   result = a > 0.0f ? 1.0f : (a < 0.0f ? -1.0f : 0.0f);\n    return resu'
+            'lt;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sign_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_sign_Float2(btrc_Float2 a) {\n    bt'
+            'rc_Float2 result;\n    result.x = a.x > 0.0f ? 1.0f : (a.x < 0.0f ? -1.0f'
+            ' : 0.0f);\n    result.y = a.y > 0.0f ? 1.0f : (a.y < 0.0f ? -1.0f : 0.0f)'
+            ';\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sign_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_sign_Float3(btrc_Float3 a) {\n    bt'
+            'rc_Float3 result;\n    result.x = a.x > 0.0f ? 1.0f : (a.x < 0.0f ? -1.0f'
+            ' : 0.0f);\n    result.y = a.y > 0.0f ? 1.0f : (a.y < 0.0f ? -1.0f : 0.0f)'
+            ';\n    result.z = a.z > 0.0f ? 1.0f : (a.z < 0.0f ? -1.0f : 0.0f);\n    re'
+            'turn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sign_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_sign_Float4(btrc_Float4 a) {\n    bt'
+            'rc_Float4 result;\n    result.x = a.x > 0.0f ? 1.0f : (a.x < 0.0f ? -1.0f'
+            ' : 0.0f);\n    result.y = a.y > 0.0f ? 1.0f : (a.y < 0.0f ? -1.0f : 0.0f)'
+            ';\n    result.z = a.z > 0.0f ? 1.0f : (a.z < 0.0f ? -1.0f : 0.0f);\n    re'
+            'sult.w = a.w > 0.0f ? 1.0f : (a.w < 0.0f ? -1.0f : 0.0f);\n    return res'
+            'ult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sign_int',
+        c_source=(
+            'static inline int32_t __btrc_gpu_sign_int(int32_t a) {\n    int32_t resul'
+            't;\n    result = a > 0 ? 1 : (a < 0 ? -1 : 0);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sign_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_sign_Int2(btrc_Int2 a) {\n    btrc_Int'
+            '2 result;\n    result.x = a.x > 0 ? 1 : (a.x < 0 ? -1 : 0);\n    result.y '
+            '= a.y > 0 ? 1 : (a.y < 0 ? -1 : 0);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sign_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_sign_Int3(btrc_Int3 a) {\n    btrc_Int'
+            '3 result;\n    result.x = a.x > 0 ? 1 : (a.x < 0 ? -1 : 0);\n    result.y '
+            '= a.y > 0 ? 1 : (a.y < 0 ? -1 : 0);\n    result.z = a.z > 0 ? 1 : (a.z < '
+            '0 ? -1 : 0);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sign_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_sign_Int4(btrc_Int4 a) {\n    btrc_Int'
+            '4 result;\n    result.x = a.x > 0 ? 1 : (a.x < 0 ? -1 : 0);\n    result.y '
+            '= a.y > 0 ? 1 : (a.y < 0 ? -1 : 0);\n    result.z = a.z > 0 ? 1 : (a.z < '
+            '0 ? -1 : 0);\n    result.w = a.w > 0 ? 1 : (a.w < 0 ? -1 : 0);\n    return'
+            ' result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_floor_float',
+        c_source=(
+            'static inline float __btrc_gpu_floor_float(float a) {\n    float result;\n'
+            '    result = floorf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_floor_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_floor_Float2(btrc_Float2 a) {\n    b'
+            'trc_Float2 result;\n    result.x = floorf(a.x);\n    result.y = floorf(a.y'
+            ');\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_floor_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_floor_Float3(btrc_Float3 a) {\n    b'
+            'trc_Float3 result;\n    result.x = floorf(a.x);\n    result.y = floorf(a.y'
+            ');\n    result.z = floorf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_floor_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_floor_Float4(btrc_Float4 a) {\n    b'
+            'trc_Float4 result;\n    result.x = floorf(a.x);\n    result.y = floorf(a.y'
+            ');\n    result.z = floorf(a.z);\n    result.w = floorf(a.w);\n    return re'
+            'sult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_ceil_float',
+        c_source=(
+            'static inline float __btrc_gpu_ceil_float(float a) {\n    float result;\n '
+            '   result = ceilf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_ceil_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_ceil_Float2(btrc_Float2 a) {\n    bt'
+            'rc_Float2 result;\n    result.x = ceilf(a.x);\n    result.y = ceilf(a.y);\n'
+            '    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_ceil_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_ceil_Float3(btrc_Float3 a) {\n    bt'
+            'rc_Float3 result;\n    result.x = ceilf(a.x);\n    result.y = ceilf(a.y);\n'
+            '    result.z = ceilf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_ceil_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_ceil_Float4(btrc_Float4 a) {\n    bt'
+            'rc_Float4 result;\n    result.x = ceilf(a.x);\n    result.y = ceilf(a.y);\n'
+            '    result.z = ceilf(a.z);\n    result.w = ceilf(a.w);\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_round_float',
+        c_source=(
+            'static inline float __btrc_gpu_round_float(float a) {\n    float result;\n'
+            '    result = roundf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_round_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_round_Float2(btrc_Float2 a) {\n    b'
+            'trc_Float2 result;\n    result.x = roundf(a.x);\n    result.y = roundf(a.y'
+            ');\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_round_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_round_Float3(btrc_Float3 a) {\n    b'
+            'trc_Float3 result;\n    result.x = roundf(a.x);\n    result.y = roundf(a.y'
+            ');\n    result.z = roundf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_round_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_round_Float4(btrc_Float4 a) {\n    b'
+            'trc_Float4 result;\n    result.x = roundf(a.x);\n    result.y = roundf(a.y'
+            ');\n    result.z = roundf(a.z);\n    result.w = roundf(a.w);\n    return re'
+            'sult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_trunc_float',
+        c_source=(
+            'static inline float __btrc_gpu_trunc_float(float a) {\n    float result;\n'
+            '    result = truncf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_trunc_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_trunc_Float2(btrc_Float2 a) {\n    b'
+            'trc_Float2 result;\n    result.x = truncf(a.x);\n    result.y = truncf(a.y'
+            ');\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_trunc_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_trunc_Float3(btrc_Float3 a) {\n    b'
+            'trc_Float3 result;\n    result.x = truncf(a.x);\n    result.y = truncf(a.y'
+            ');\n    result.z = truncf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_trunc_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_trunc_Float4(btrc_Float4 a) {\n    b'
+            'trc_Float4 result;\n    result.x = truncf(a.x);\n    result.y = truncf(a.y'
+            ');\n    result.z = truncf(a.z);\n    result.w = truncf(a.w);\n    return re'
+            'sult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_fract_float',
+        c_source=(
+            'static inline float __btrc_gpu_fract_float(float a) {\n    float result;\n'
+            '    {\n        float whole = floorf(a);\n        result = a - whole;\n    }'
+            '\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_fract_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_fract_Float2(btrc_Float2 a) {\n    b'
+            'trc_Float2 result;\n    {\n        float whole = floorf(a.x);\n        resu'
+            'lt.x = a.x - whole;\n    }\n    {\n        float whole = floorf(a.y);\n     '
+            '   result.y = a.y - whole;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_fract_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_fract_Float3(btrc_Float3 a) {\n    b'
+            'trc_Float3 result;\n    {\n        float whole = floorf(a.x);\n        resu'
+            'lt.x = a.x - whole;\n    }\n    {\n        float whole = floorf(a.y);\n     '
+            '   result.y = a.y - whole;\n    }\n    {\n        float whole = floorf(a.z)'
+            ';\n        result.z = a.z - whole;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_fract_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_fract_Float4(btrc_Float4 a) {\n    b'
+            'trc_Float4 result;\n    {\n        float whole = floorf(a.x);\n        resu'
+            'lt.x = a.x - whole;\n    }\n    {\n        float whole = floorf(a.y);\n     '
+            '   result.y = a.y - whole;\n    }\n    {\n        float whole = floorf(a.z)'
+            ';\n        result.z = a.z - whole;\n    }\n    {\n        float whole = floo'
+            'rf(a.w);\n        result.w = a.w - whole;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sqrt_float',
+        c_source=(
+            'static inline float __btrc_gpu_sqrt_float(float a) {\n    float result;\n '
+            '   result = sqrtf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sqrt_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_sqrt_Float2(btrc_Float2 a) {\n    bt'
+            'rc_Float2 result;\n    result.x = sqrtf(a.x);\n    result.y = sqrtf(a.y);\n'
+            '    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sqrt_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_sqrt_Float3(btrc_Float3 a) {\n    bt'
+            'rc_Float3 result;\n    result.x = sqrtf(a.x);\n    result.y = sqrtf(a.y);\n'
+            '    result.z = sqrtf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sqrt_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_sqrt_Float4(btrc_Float4 a) {\n    bt'
+            'rc_Float4 result;\n    result.x = sqrtf(a.x);\n    result.y = sqrtf(a.y);\n'
+            '    result.z = sqrtf(a.z);\n    result.w = sqrtf(a.w);\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_inverseSqrt_float',
+        c_source=(
+            'static inline float __btrc_gpu_inverseSqrt_float(float a) {\n    float re'
+            'sult;\n    {\n        float root = sqrtf(a);\n        result = 1.0f / root;'
+            '\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_inverseSqrt_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_inverseSqrt_Float2(btrc_Float2 a) {'
+            '\n    btrc_Float2 result;\n    {\n        float root = sqrtf(a.x);\n        '
+            'result.x = 1.0f / root;\n    }\n    {\n        float root = sqrtf(a.y);\n   '
+            '     result.y = 1.0f / root;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_inverseSqrt_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_inverseSqrt_Float3(btrc_Float3 a) {'
+            '\n    btrc_Float3 result;\n    {\n        float root = sqrtf(a.x);\n        '
+            'result.x = 1.0f / root;\n    }\n    {\n        float root = sqrtf(a.y);\n   '
+            '     result.y = 1.0f / root;\n    }\n    {\n        float root = sqrtf(a.z)'
+            ';\n        result.z = 1.0f / root;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_inverseSqrt_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_inverseSqrt_Float4(btrc_Float4 a) {'
+            '\n    btrc_Float4 result;\n    {\n        float root = sqrtf(a.x);\n        '
+            'result.x = 1.0f / root;\n    }\n    {\n        float root = sqrtf(a.y);\n   '
+            '     result.y = 1.0f / root;\n    }\n    {\n        float root = sqrtf(a.z)'
+            ';\n        result.z = 1.0f / root;\n    }\n    {\n        float root = sqrtf'
+            '(a.w);\n        result.w = 1.0f / root;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_exp_float',
+        c_source=(
+            'static inline float __btrc_gpu_exp_float(float a) {\n    float result;\n  '
+            '  result = expf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_exp_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_exp_Float2(btrc_Float2 a) {\n    btr'
+            'c_Float2 result;\n    result.x = expf(a.x);\n    result.y = expf(a.y);\n   '
+            ' return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_exp_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_exp_Float3(btrc_Float3 a) {\n    btr'
+            'c_Float3 result;\n    result.x = expf(a.x);\n    result.y = expf(a.y);\n   '
+            ' result.z = expf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_exp_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_exp_Float4(btrc_Float4 a) {\n    btr'
+            'c_Float4 result;\n    result.x = expf(a.x);\n    result.y = expf(a.y);\n   '
+            ' result.z = expf(a.z);\n    result.w = expf(a.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_exp2_float',
+        c_source=(
+            'static inline float __btrc_gpu_exp2_float(float a) {\n    float result;\n '
+            '   result = exp2f(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_exp2_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_exp2_Float2(btrc_Float2 a) {\n    bt'
+            'rc_Float2 result;\n    result.x = exp2f(a.x);\n    result.y = exp2f(a.y);\n'
+            '    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_exp2_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_exp2_Float3(btrc_Float3 a) {\n    bt'
+            'rc_Float3 result;\n    result.x = exp2f(a.x);\n    result.y = exp2f(a.y);\n'
+            '    result.z = exp2f(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_exp2_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_exp2_Float4(btrc_Float4 a) {\n    bt'
+            'rc_Float4 result;\n    result.x = exp2f(a.x);\n    result.y = exp2f(a.y);\n'
+            '    result.z = exp2f(a.z);\n    result.w = exp2f(a.w);\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_log_float',
+        c_source=(
+            'static inline float __btrc_gpu_log_float(float a) {\n    float result;\n  '
+            '  result = logf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_log_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_log_Float2(btrc_Float2 a) {\n    btr'
+            'c_Float2 result;\n    result.x = logf(a.x);\n    result.y = logf(a.y);\n   '
+            ' return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_log_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_log_Float3(btrc_Float3 a) {\n    btr'
+            'c_Float3 result;\n    result.x = logf(a.x);\n    result.y = logf(a.y);\n   '
+            ' result.z = logf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_log_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_log_Float4(btrc_Float4 a) {\n    btr'
+            'c_Float4 result;\n    result.x = logf(a.x);\n    result.y = logf(a.y);\n   '
+            ' result.z = logf(a.z);\n    result.w = logf(a.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_log2_float',
+        c_source=(
+            'static inline float __btrc_gpu_log2_float(float a) {\n    float result;\n '
+            '   result = log2f(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_log2_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_log2_Float2(btrc_Float2 a) {\n    bt'
+            'rc_Float2 result;\n    result.x = log2f(a.x);\n    result.y = log2f(a.y);\n'
+            '    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_log2_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_log2_Float3(btrc_Float3 a) {\n    bt'
+            'rc_Float3 result;\n    result.x = log2f(a.x);\n    result.y = log2f(a.y);\n'
+            '    result.z = log2f(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_log2_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_log2_Float4(btrc_Float4 a) {\n    bt'
+            'rc_Float4 result;\n    result.x = log2f(a.x);\n    result.y = log2f(a.y);\n'
+            '    result.z = log2f(a.z);\n    result.w = log2f(a.w);\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_pow_float',
+        c_source=(
+            'static inline float __btrc_gpu_pow_float(float a, float b) {\n    float r'
+            'esult;\n    result = powf(a, b);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_pow_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_pow_Float2(btrc_Float2 a, btrc_Floa'
+            't2 b) {\n    btrc_Float2 result;\n    result.x = powf(a.x, b.x);\n    resul'
+            't.y = powf(a.y, b.y);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_pow_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_pow_Float3(btrc_Float3 a, btrc_Floa'
+            't3 b) {\n    btrc_Float3 result;\n    result.x = powf(a.x, b.x);\n    resul'
+            't.y = powf(a.y, b.y);\n    result.z = powf(a.z, b.z);\n    return result;\n'
+            '}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_pow_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_pow_Float4(btrc_Float4 a, btrc_Floa'
+            't4 b) {\n    btrc_Float4 result;\n    result.x = powf(a.x, b.x);\n    resul'
+            't.y = powf(a.y, b.y);\n    result.z = powf(a.z, b.z);\n    result.w = powf'
+            '(a.w, b.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sin_float',
+        c_source=(
+            'static inline float __btrc_gpu_sin_float(float a) {\n    float result;\n  '
+            '  result = sinf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sin_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_sin_Float2(btrc_Float2 a) {\n    btr'
+            'c_Float2 result;\n    result.x = sinf(a.x);\n    result.y = sinf(a.y);\n   '
+            ' return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sin_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_sin_Float3(btrc_Float3 a) {\n    btr'
+            'c_Float3 result;\n    result.x = sinf(a.x);\n    result.y = sinf(a.y);\n   '
+            ' result.z = sinf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sin_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_sin_Float4(btrc_Float4 a) {\n    btr'
+            'c_Float4 result;\n    result.x = sinf(a.x);\n    result.y = sinf(a.y);\n   '
+            ' result.z = sinf(a.z);\n    result.w = sinf(a.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_cos_float',
+        c_source=(
+            'static inline float __btrc_gpu_cos_float(float a) {\n    float result;\n  '
+            '  result = cosf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_cos_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_cos_Float2(btrc_Float2 a) {\n    btr'
+            'c_Float2 result;\n    result.x = cosf(a.x);\n    result.y = cosf(a.y);\n   '
+            ' return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_cos_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_cos_Float3(btrc_Float3 a) {\n    btr'
+            'c_Float3 result;\n    result.x = cosf(a.x);\n    result.y = cosf(a.y);\n   '
+            ' result.z = cosf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_cos_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_cos_Float4(btrc_Float4 a) {\n    btr'
+            'c_Float4 result;\n    result.x = cosf(a.x);\n    result.y = cosf(a.y);\n   '
+            ' result.z = cosf(a.z);\n    result.w = cosf(a.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_tan_float',
+        c_source=(
+            'static inline float __btrc_gpu_tan_float(float a) {\n    float result;\n  '
+            '  result = tanf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_tan_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_tan_Float2(btrc_Float2 a) {\n    btr'
+            'c_Float2 result;\n    result.x = tanf(a.x);\n    result.y = tanf(a.y);\n   '
+            ' return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_tan_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_tan_Float3(btrc_Float3 a) {\n    btr'
+            'c_Float3 result;\n    result.x = tanf(a.x);\n    result.y = tanf(a.y);\n   '
+            ' result.z = tanf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_tan_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_tan_Float4(btrc_Float4 a) {\n    btr'
+            'c_Float4 result;\n    result.x = tanf(a.x);\n    result.y = tanf(a.y);\n   '
+            ' result.z = tanf(a.z);\n    result.w = tanf(a.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_asin_float',
+        c_source=(
+            'static inline float __btrc_gpu_asin_float(float a) {\n    float result;\n '
+            '   result = asinf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_asin_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_asin_Float2(btrc_Float2 a) {\n    bt'
+            'rc_Float2 result;\n    result.x = asinf(a.x);\n    result.y = asinf(a.y);\n'
+            '    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_asin_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_asin_Float3(btrc_Float3 a) {\n    bt'
+            'rc_Float3 result;\n    result.x = asinf(a.x);\n    result.y = asinf(a.y);\n'
+            '    result.z = asinf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_asin_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_asin_Float4(btrc_Float4 a) {\n    bt'
+            'rc_Float4 result;\n    result.x = asinf(a.x);\n    result.y = asinf(a.y);\n'
+            '    result.z = asinf(a.z);\n    result.w = asinf(a.w);\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_acos_float',
+        c_source=(
+            'static inline float __btrc_gpu_acos_float(float a) {\n    float result;\n '
+            '   result = acosf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_acos_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_acos_Float2(btrc_Float2 a) {\n    bt'
+            'rc_Float2 result;\n    result.x = acosf(a.x);\n    result.y = acosf(a.y);\n'
+            '    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_acos_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_acos_Float3(btrc_Float3 a) {\n    bt'
+            'rc_Float3 result;\n    result.x = acosf(a.x);\n    result.y = acosf(a.y);\n'
+            '    result.z = acosf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_acos_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_acos_Float4(btrc_Float4 a) {\n    bt'
+            'rc_Float4 result;\n    result.x = acosf(a.x);\n    result.y = acosf(a.y);\n'
+            '    result.z = acosf(a.z);\n    result.w = acosf(a.w);\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_atan_float',
+        c_source=(
+            'static inline float __btrc_gpu_atan_float(float a) {\n    float result;\n '
+            '   result = atanf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_atan_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_atan_Float2(btrc_Float2 a) {\n    bt'
+            'rc_Float2 result;\n    result.x = atanf(a.x);\n    result.y = atanf(a.y);\n'
+            '    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_atan_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_atan_Float3(btrc_Float3 a) {\n    bt'
+            'rc_Float3 result;\n    result.x = atanf(a.x);\n    result.y = atanf(a.y);\n'
+            '    result.z = atanf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_atan_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_atan_Float4(btrc_Float4 a) {\n    bt'
+            'rc_Float4 result;\n    result.x = atanf(a.x);\n    result.y = atanf(a.y);\n'
+            '    result.z = atanf(a.z);\n    result.w = atanf(a.w);\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_atan2_float',
+        c_source=(
+            'static inline float __btrc_gpu_atan2_float(float a, float b) {\n    float'
+            ' result;\n    result = atan2f(a, b);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_atan2_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_atan2_Float2(btrc_Float2 a, btrc_Fl'
+            'oat2 b) {\n    btrc_Float2 result;\n    result.x = atan2f(a.x, b.x);\n    r'
+            'esult.y = atan2f(a.y, b.y);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_atan2_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_atan2_Float3(btrc_Float3 a, btrc_Fl'
+            'oat3 b) {\n    btrc_Float3 result;\n    result.x = atan2f(a.x, b.x);\n    r'
+            'esult.y = atan2f(a.y, b.y);\n    result.z = atan2f(a.z, b.z);\n    return '
+            'result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_atan2_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_atan2_Float4(btrc_Float4 a, btrc_Fl'
+            'oat4 b) {\n    btrc_Float4 result;\n    result.x = atan2f(a.x, b.x);\n    r'
+            'esult.y = atan2f(a.y, b.y);\n    result.z = atan2f(a.z, b.z);\n    result.'
+            'w = atan2f(a.w, b.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sinh_float',
+        c_source=(
+            'static inline float __btrc_gpu_sinh_float(float a) {\n    float result;\n '
+            '   result = sinhf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sinh_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_sinh_Float2(btrc_Float2 a) {\n    bt'
+            'rc_Float2 result;\n    result.x = sinhf(a.x);\n    result.y = sinhf(a.y);\n'
+            '    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sinh_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_sinh_Float3(btrc_Float3 a) {\n    bt'
+            'rc_Float3 result;\n    result.x = sinhf(a.x);\n    result.y = sinhf(a.y);\n'
+            '    result.z = sinhf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_sinh_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_sinh_Float4(btrc_Float4 a) {\n    bt'
+            'rc_Float4 result;\n    result.x = sinhf(a.x);\n    result.y = sinhf(a.y);\n'
+            '    result.z = sinhf(a.z);\n    result.w = sinhf(a.w);\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_cosh_float',
+        c_source=(
+            'static inline float __btrc_gpu_cosh_float(float a) {\n    float result;\n '
+            '   result = coshf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_cosh_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_cosh_Float2(btrc_Float2 a) {\n    bt'
+            'rc_Float2 result;\n    result.x = coshf(a.x);\n    result.y = coshf(a.y);\n'
+            '    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_cosh_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_cosh_Float3(btrc_Float3 a) {\n    bt'
+            'rc_Float3 result;\n    result.x = coshf(a.x);\n    result.y = coshf(a.y);\n'
+            '    result.z = coshf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_cosh_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_cosh_Float4(btrc_Float4 a) {\n    bt'
+            'rc_Float4 result;\n    result.x = coshf(a.x);\n    result.y = coshf(a.y);\n'
+            '    result.z = coshf(a.z);\n    result.w = coshf(a.w);\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_tanh_float',
+        c_source=(
+            'static inline float __btrc_gpu_tanh_float(float a) {\n    float result;\n '
+            '   result = tanhf(a);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_tanh_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_tanh_Float2(btrc_Float2 a) {\n    bt'
+            'rc_Float2 result;\n    result.x = tanhf(a.x);\n    result.y = tanhf(a.y);\n'
+            '    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_tanh_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_tanh_Float3(btrc_Float3 a) {\n    bt'
+            'rc_Float3 result;\n    result.x = tanhf(a.x);\n    result.y = tanhf(a.y);\n'
+            '    result.z = tanhf(a.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_tanh_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_tanh_Float4(btrc_Float4 a) {\n    bt'
+            'rc_Float4 result;\n    result.x = tanhf(a.x);\n    result.y = tanhf(a.y);\n'
+            '    result.z = tanhf(a.z);\n    result.w = tanhf(a.w);\n    return result;'
+            '\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_saturate_float',
+        c_source=(
+            'static inline float __btrc_gpu_saturate_float(float a) {\n    float resul'
+            't;\n    result = fminf(fmaxf(a, 0.0f), 1.0f);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_saturate_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_saturate_Float2(btrc_Float2 a) {\n  '
+            '  btrc_Float2 result;\n    result.x = fminf(fmaxf(a.x, 0.0f), 1.0f);\n    '
+            'result.y = fminf(fmaxf(a.y, 0.0f), 1.0f);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_saturate_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_saturate_Float3(btrc_Float3 a) {\n  '
+            '  btrc_Float3 result;\n    result.x = fminf(fmaxf(a.x, 0.0f), 1.0f);\n    '
+            'result.y = fminf(fmaxf(a.y, 0.0f), 1.0f);\n    result.z = fminf(fmaxf(a.z'
+            ', 0.0f), 1.0f);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_saturate_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_saturate_Float4(btrc_Float4 a) {\n  '
+            '  btrc_Float4 result;\n    result.x = fminf(fmaxf(a.x, 0.0f), 1.0f);\n    '
+            'result.y = fminf(fmaxf(a.y, 0.0f), 1.0f);\n    result.z = fminf(fmaxf(a.z'
+            ', 0.0f), 1.0f);\n    result.w = fminf(fmaxf(a.w, 0.0f), 1.0f);\n    return'
+            ' result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mix_float',
+        c_source=(
+            'static inline float __btrc_gpu_mix_float(float a, float b, float c) {\n  '
+            '  float result;\n    {\n        float span = b - a;\n        float scaled ='
+            ' span * c;\n        result = a + scaled;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mix_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_mix_Float2(btrc_Float2 a, btrc_Floa'
+            't2 b, btrc_Float2 c) {\n    btrc_Float2 result;\n    {\n        float span '
+            '= b.x - a.x;\n        float scaled = span * c.x;\n        result.x = a.x +'
+            ' scaled;\n    }\n    {\n        float span = b.y - a.y;\n        float scale'
+            'd = span * c.y;\n        result.y = a.y + scaled;\n    }\n    return result'
+            ';\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mix_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_mix_Float3(btrc_Float3 a, btrc_Floa'
+            't3 b, btrc_Float3 c) {\n    btrc_Float3 result;\n    {\n        float span '
+            '= b.x - a.x;\n        float scaled = span * c.x;\n        result.x = a.x +'
+            ' scaled;\n    }\n    {\n        float span = b.y - a.y;\n        float scale'
+            'd = span * c.y;\n        result.y = a.y + scaled;\n    }\n    {\n        flo'
+            'at span = b.z - a.z;\n        float scaled = span * c.z;\n        result.z'
+            ' = a.z + scaled;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_mix_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_mix_Float4(btrc_Float4 a, btrc_Floa'
+            't4 b, btrc_Float4 c) {\n    btrc_Float4 result;\n    {\n        float span '
+            '= b.x - a.x;\n        float scaled = span * c.x;\n        result.x = a.x +'
+            ' scaled;\n    }\n    {\n        float span = b.y - a.y;\n        float scale'
+            'd = span * c.y;\n        result.y = a.y + scaled;\n    }\n    {\n        flo'
+            'at span = b.z - a.z;\n        float scaled = span * c.z;\n        result.z'
+            ' = a.z + scaled;\n    }\n    {\n        float span = b.w - a.w;\n        flo'
+            'at scaled = span * c.w;\n        result.w = a.w + scaled;\n    }\n    retur'
+            'n result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_step_float',
+        c_source=(
+            'static inline float __btrc_gpu_step_float(float a, float b) {\n    float '
+            'result;\n    result = b < a ? 0.0f : 1.0f;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_step_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_step_Float2(btrc_Float2 a, btrc_Flo'
+            'at2 b) {\n    btrc_Float2 result;\n    result.x = b.x < a.x ? 0.0f : 1.0f;'
+            '\n    result.y = b.y < a.y ? 0.0f : 1.0f;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_step_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_step_Float3(btrc_Float3 a, btrc_Flo'
+            'at3 b) {\n    btrc_Float3 result;\n    result.x = b.x < a.x ? 0.0f : 1.0f;'
+            '\n    result.y = b.y < a.y ? 0.0f : 1.0f;\n    result.z = b.z < a.z ? 0.0f'
+            ' : 1.0f;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_step_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_step_Float4(btrc_Float4 a, btrc_Flo'
+            'at4 b) {\n    btrc_Float4 result;\n    result.x = b.x < a.x ? 0.0f : 1.0f;'
+            '\n    result.y = b.y < a.y ? 0.0f : 1.0f;\n    result.z = b.z < a.z ? 0.0f'
+            ' : 1.0f;\n    result.w = b.w < a.w ? 0.0f : 1.0f;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_smoothstep_float',
+        c_source=(
+            'static inline float __btrc_gpu_smoothstep_float(float a, float b, float '
+            'c) {\n    float result;\n    {\n        float offset = c - a;\n        float'
+            ' width = b - a;\n        float ratio = offset / width;\n        float t = '
+            'fminf(fmaxf(ratio, 0.0f), 1.0f);\n        float twice = 2.0f * t;\n       '
+            ' float rest = 3.0f - twice;\n        float square = t * t;\n        result'
+            ' = square * rest;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_smoothstep_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_smoothstep_Float2(btrc_Float2 a, bt'
+            'rc_Float2 b, btrc_Float2 c) {\n    btrc_Float2 result;\n    {\n        floa'
+            't offset = c.x - a.x;\n        float width = b.x - a.x;\n        float rat'
+            'io = offset / width;\n        float t = fminf(fmaxf(ratio, 0.0f), 1.0f);\n'
+            '        float twice = 2.0f * t;\n        float rest = 3.0f - twice;\n     '
+            '   float square = t * t;\n        result.x = square * rest;\n    }\n    {\n '
+            '       float offset = c.y - a.y;\n        float width = b.y - a.y;\n      '
+            '  float ratio = offset / width;\n        float t = fminf(fmaxf(ratio, 0.0'
+            'f), 1.0f);\n        float twice = 2.0f * t;\n        float rest = 3.0f - t'
+            'wice;\n        float square = t * t;\n        result.y = square * rest;\n  '
+            '  }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_smoothstep_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_smoothstep_Float3(btrc_Float3 a, bt'
+            'rc_Float3 b, btrc_Float3 c) {\n    btrc_Float3 result;\n    {\n        floa'
+            't offset = c.x - a.x;\n        float width = b.x - a.x;\n        float rat'
+            'io = offset / width;\n        float t = fminf(fmaxf(ratio, 0.0f), 1.0f);\n'
+            '        float twice = 2.0f * t;\n        float rest = 3.0f - twice;\n     '
+            '   float square = t * t;\n        result.x = square * rest;\n    }\n    {\n '
+            '       float offset = c.y - a.y;\n        float width = b.y - a.y;\n      '
+            '  float ratio = offset / width;\n        float t = fminf(fmaxf(ratio, 0.0'
+            'f), 1.0f);\n        float twice = 2.0f * t;\n        float rest = 3.0f - t'
+            'wice;\n        float square = t * t;\n        result.y = square * rest;\n  '
+            '  }\n    {\n        float offset = c.z - a.z;\n        float width = b.z - '
+            'a.z;\n        float ratio = offset / width;\n        float t = fminf(fmaxf'
+            '(ratio, 0.0f), 1.0f);\n        float twice = 2.0f * t;\n        float rest'
+            ' = 3.0f - twice;\n        float square = t * t;\n        result.z = square'
+            ' * rest;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_smoothstep_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_smoothstep_Float4(btrc_Float4 a, bt'
+            'rc_Float4 b, btrc_Float4 c) {\n    btrc_Float4 result;\n    {\n        floa'
+            't offset = c.x - a.x;\n        float width = b.x - a.x;\n        float rat'
+            'io = offset / width;\n        float t = fminf(fmaxf(ratio, 0.0f), 1.0f);\n'
+            '        float twice = 2.0f * t;\n        float rest = 3.0f - twice;\n     '
+            '   float square = t * t;\n        result.x = square * rest;\n    }\n    {\n '
+            '       float offset = c.y - a.y;\n        float width = b.y - a.y;\n      '
+            '  float ratio = offset / width;\n        float t = fminf(fmaxf(ratio, 0.0'
+            'f), 1.0f);\n        float twice = 2.0f * t;\n        float rest = 3.0f - t'
+            'wice;\n        float square = t * t;\n        result.y = square * rest;\n  '
+            '  }\n    {\n        float offset = c.z - a.z;\n        float width = b.z - '
+            'a.z;\n        float ratio = offset / width;\n        float t = fminf(fmaxf'
+            '(ratio, 0.0f), 1.0f);\n        float twice = 2.0f * t;\n        float rest'
+            ' = 3.0f - twice;\n        float square = t * t;\n        result.z = square'
+            ' * rest;\n    }\n    {\n        float offset = c.w - a.w;\n        float wid'
+            'th = b.w - a.w;\n        float ratio = offset / width;\n        float t = '
+            'fminf(fmaxf(ratio, 0.0f), 1.0f);\n        float twice = 2.0f * t;\n       '
+            ' float rest = 3.0f - twice;\n        float square = t * t;\n        result'
+            '.w = square * rest;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_fma_float',
+        c_source=(
+            'static inline float __btrc_gpu_fma_float(float a, float b, float c) {\n  '
+            '  float result;\n    result = fmaf(a, b, c);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_fma_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_fma_Float2(btrc_Float2 a, btrc_Floa'
+            't2 b, btrc_Float2 c) {\n    btrc_Float2 result;\n    result.x = fmaf(a.x, '
+            'b.x, c.x);\n    result.y = fmaf(a.y, b.y, c.y);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_fma_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_fma_Float3(btrc_Float3 a, btrc_Floa'
+            't3 b, btrc_Float3 c) {\n    btrc_Float3 result;\n    result.x = fmaf(a.x, '
+            'b.x, c.x);\n    result.y = fmaf(a.y, b.y, c.y);\n    result.z = fmaf(a.z, '
+            'b.z, c.z);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_fma_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_fma_Float4(btrc_Float4 a, btrc_Floa'
+            't4 b, btrc_Float4 c) {\n    btrc_Float4 result;\n    result.x = fmaf(a.x, '
+            'b.x, c.x);\n    result.y = fmaf(a.y, b.y, c.y);\n    result.z = fmaf(a.z, '
+            'b.z, c.z);\n    result.w = fmaf(a.w, b.w, c.w);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_countOneBits_int',
+        c_source=(
+            'static inline int32_t __btrc_gpu_countOneBits_int(int32_t a) {\n    int32'
+            '_t result;\n    {\n        uint32_t bits = (uint32_t)a;\n        uint32_t c'
+            'ount = 0u;\n        while (bits != 0u) {\n            count += bits & 1u;\n'
+            '            bits >>= 1;\n        }\n        result = (int32_t)count;\n    }'
+            '\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_countOneBits_uint',
+        c_source=(
+            'static inline uint32_t __btrc_gpu_countOneBits_uint(uint32_t a) {\n    ui'
+            'nt32_t result;\n    {\n        uint32_t bits = (uint32_t)a;\n        uint32'
+            '_t count = 0u;\n        while (bits != 0u) {\n            count += bits & '
+            '1u;\n            bits >>= 1;\n        }\n        result = (uint32_t)count;\n'
+            '    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_countOneBits_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_countOneBits_Int2(btrc_Int2 a) {\n    '
+            'btrc_Int2 result;\n    {\n        uint32_t bits = (uint32_t)a.x;\n        u'
+            'int32_t count = 0u;\n        while (bits != 0u) {\n            count += bi'
+            'ts & 1u;\n            bits >>= 1;\n        }\n        result.x = (int32_t)c'
+            'ount;\n    }\n    {\n        uint32_t bits = (uint32_t)a.y;\n        uint32_'
+            't count = 0u;\n        while (bits != 0u) {\n            count += bits & 1'
+            'u;\n            bits >>= 1;\n        }\n        result.y = (int32_t)count;\n'
+            '    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_countOneBits_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_countOneBits_Int3(btrc_Int3 a) {\n    '
+            'btrc_Int3 result;\n    {\n        uint32_t bits = (uint32_t)a.x;\n        u'
+            'int32_t count = 0u;\n        while (bits != 0u) {\n            count += bi'
+            'ts & 1u;\n            bits >>= 1;\n        }\n        result.x = (int32_t)c'
+            'ount;\n    }\n    {\n        uint32_t bits = (uint32_t)a.y;\n        uint32_'
+            't count = 0u;\n        while (bits != 0u) {\n            count += bits & 1'
+            'u;\n            bits >>= 1;\n        }\n        result.y = (int32_t)count;\n'
+            '    }\n    {\n        uint32_t bits = (uint32_t)a.z;\n        uint32_t coun'
+            't = 0u;\n        while (bits != 0u) {\n            count += bits & 1u;\n   '
+            '         bits >>= 1;\n        }\n        result.z = (int32_t)count;\n    }\n'
+            '    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_countOneBits_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_countOneBits_Int4(btrc_Int4 a) {\n    '
+            'btrc_Int4 result;\n    {\n        uint32_t bits = (uint32_t)a.x;\n        u'
+            'int32_t count = 0u;\n        while (bits != 0u) {\n            count += bi'
+            'ts & 1u;\n            bits >>= 1;\n        }\n        result.x = (int32_t)c'
+            'ount;\n    }\n    {\n        uint32_t bits = (uint32_t)a.y;\n        uint32_'
+            't count = 0u;\n        while (bits != 0u) {\n            count += bits & 1'
+            'u;\n            bits >>= 1;\n        }\n        result.y = (int32_t)count;\n'
+            '    }\n    {\n        uint32_t bits = (uint32_t)a.z;\n        uint32_t coun'
+            't = 0u;\n        while (bits != 0u) {\n            count += bits & 1u;\n   '
+            '         bits >>= 1;\n        }\n        result.z = (int32_t)count;\n    }\n'
+            '    {\n        uint32_t bits = (uint32_t)a.w;\n        uint32_t count = 0u'
+            ';\n        while (bits != 0u) {\n            count += bits & 1u;\n         '
+            '   bits >>= 1;\n        }\n        result.w = (int32_t)count;\n    }\n    re'
+            'turn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_countOneBits_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_countOneBits_UInt2(btrc_UInt2 a) {\n '
+            '   btrc_UInt2 result;\n    {\n        uint32_t bits = (uint32_t)a.x;\n     '
+            '   uint32_t count = 0u;\n        while (bits != 0u) {\n            count +'
+            '= bits & 1u;\n            bits >>= 1;\n        }\n        result.x = (uint3'
+            '2_t)count;\n    }\n    {\n        uint32_t bits = (uint32_t)a.y;\n        ui'
+            'nt32_t count = 0u;\n        while (bits != 0u) {\n            count += bit'
+            's & 1u;\n            bits >>= 1;\n        }\n        result.y = (uint32_t)c'
+            'ount;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_countOneBits_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_countOneBits_UInt3(btrc_UInt3 a) {\n '
+            '   btrc_UInt3 result;\n    {\n        uint32_t bits = (uint32_t)a.x;\n     '
+            '   uint32_t count = 0u;\n        while (bits != 0u) {\n            count +'
+            '= bits & 1u;\n            bits >>= 1;\n        }\n        result.x = (uint3'
+            '2_t)count;\n    }\n    {\n        uint32_t bits = (uint32_t)a.y;\n        ui'
+            'nt32_t count = 0u;\n        while (bits != 0u) {\n            count += bit'
+            's & 1u;\n            bits >>= 1;\n        }\n        result.y = (uint32_t)c'
+            'ount;\n    }\n    {\n        uint32_t bits = (uint32_t)a.z;\n        uint32_'
+            't count = 0u;\n        while (bits != 0u) {\n            count += bits & 1'
+            'u;\n            bits >>= 1;\n        }\n        result.z = (uint32_t)count;'
+            '\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_countOneBits_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_countOneBits_UInt4(btrc_UInt4 a) {\n '
+            '   btrc_UInt4 result;\n    {\n        uint32_t bits = (uint32_t)a.x;\n     '
+            '   uint32_t count = 0u;\n        while (bits != 0u) {\n            count +'
+            '= bits & 1u;\n            bits >>= 1;\n        }\n        result.x = (uint3'
+            '2_t)count;\n    }\n    {\n        uint32_t bits = (uint32_t)a.y;\n        ui'
+            'nt32_t count = 0u;\n        while (bits != 0u) {\n            count += bit'
+            's & 1u;\n            bits >>= 1;\n        }\n        result.y = (uint32_t)c'
+            'ount;\n    }\n    {\n        uint32_t bits = (uint32_t)a.z;\n        uint32_'
+            't count = 0u;\n        while (bits != 0u) {\n            count += bits & 1'
+            'u;\n            bits >>= 1;\n        }\n        result.z = (uint32_t)count;'
+            '\n    }\n    {\n        uint32_t bits = (uint32_t)a.w;\n        uint32_t cou'
+            'nt = 0u;\n        while (bits != 0u) {\n            count += bits & 1u;\n  '
+            '          bits >>= 1;\n        }\n        result.w = (uint32_t)count;\n    '
+            '}\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_reverseBits_int',
+        c_source=(
+            'static inline int32_t __btrc_gpu_reverseBits_int(int32_t a) {\n    int32_'
+            't result;\n    {\n        uint32_t bits = (uint32_t)a;\n        uint32_t re'
+            'versed = 0u;\n        for (int bit = 0; bit < 32; bit++) {\n            re'
+            'versed = (reversed << 1) | (bits & 1u);\n            bits >>= 1;\n        '
+            '}\n        result = (int32_t)reversed;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_reverseBits_uint',
+        c_source=(
+            'static inline uint32_t __btrc_gpu_reverseBits_uint(uint32_t a) {\n    uin'
+            't32_t result;\n    {\n        uint32_t bits = (uint32_t)a;\n        uint32_'
+            't reversed = 0u;\n        for (int bit = 0; bit < 32; bit++) {\n          '
+            '  reversed = (reversed << 1) | (bits & 1u);\n            bits >>= 1;\n    '
+            '    }\n        result = (uint32_t)reversed;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_reverseBits_Int2',
+        c_source=(
+            'static inline btrc_Int2 __btrc_gpu_reverseBits_Int2(btrc_Int2 a) {\n    b'
+            'trc_Int2 result;\n    {\n        uint32_t bits = (uint32_t)a.x;\n        ui'
+            'nt32_t reversed = 0u;\n        for (int bit = 0; bit < 32; bit++) {\n     '
+            '       reversed = (reversed << 1) | (bits & 1u);\n            bits >>= 1;'
+            '\n        }\n        result.x = (int32_t)reversed;\n    }\n    {\n        uin'
+            't32_t bits = (uint32_t)a.y;\n        uint32_t reversed = 0u;\n        for '
+            '(int bit = 0; bit < 32; bit++) {\n            reversed = (reversed << 1) '
+            '| (bits & 1u);\n            bits >>= 1;\n        }\n        result.y = (int'
+            '32_t)reversed;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_reverseBits_Int3',
+        c_source=(
+            'static inline btrc_Int3 __btrc_gpu_reverseBits_Int3(btrc_Int3 a) {\n    b'
+            'trc_Int3 result;\n    {\n        uint32_t bits = (uint32_t)a.x;\n        ui'
+            'nt32_t reversed = 0u;\n        for (int bit = 0; bit < 32; bit++) {\n     '
+            '       reversed = (reversed << 1) | (bits & 1u);\n            bits >>= 1;'
+            '\n        }\n        result.x = (int32_t)reversed;\n    }\n    {\n        uin'
+            't32_t bits = (uint32_t)a.y;\n        uint32_t reversed = 0u;\n        for '
+            '(int bit = 0; bit < 32; bit++) {\n            reversed = (reversed << 1) '
+            '| (bits & 1u);\n            bits >>= 1;\n        }\n        result.y = (int'
+            '32_t)reversed;\n    }\n    {\n        uint32_t bits = (uint32_t)a.z;\n      '
+            '  uint32_t reversed = 0u;\n        for (int bit = 0; bit < 32; bit++) {\n '
+            '           reversed = (reversed << 1) | (bits & 1u);\n            bits >>'
+            '= 1;\n        }\n        result.z = (int32_t)reversed;\n    }\n    return re'
+            'sult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_reverseBits_Int4',
+        c_source=(
+            'static inline btrc_Int4 __btrc_gpu_reverseBits_Int4(btrc_Int4 a) {\n    b'
+            'trc_Int4 result;\n    {\n        uint32_t bits = (uint32_t)a.x;\n        ui'
+            'nt32_t reversed = 0u;\n        for (int bit = 0; bit < 32; bit++) {\n     '
+            '       reversed = (reversed << 1) | (bits & 1u);\n            bits >>= 1;'
+            '\n        }\n        result.x = (int32_t)reversed;\n    }\n    {\n        uin'
+            't32_t bits = (uint32_t)a.y;\n        uint32_t reversed = 0u;\n        for '
+            '(int bit = 0; bit < 32; bit++) {\n            reversed = (reversed << 1) '
+            '| (bits & 1u);\n            bits >>= 1;\n        }\n        result.y = (int'
+            '32_t)reversed;\n    }\n    {\n        uint32_t bits = (uint32_t)a.z;\n      '
+            '  uint32_t reversed = 0u;\n        for (int bit = 0; bit < 32; bit++) {\n '
+            '           reversed = (reversed << 1) | (bits & 1u);\n            bits >>'
+            '= 1;\n        }\n        result.z = (int32_t)reversed;\n    }\n    {\n       '
+            ' uint32_t bits = (uint32_t)a.w;\n        uint32_t reversed = 0u;\n        '
+            'for (int bit = 0; bit < 32; bit++) {\n            reversed = (reversed <<'
+            ' 1) | (bits & 1u);\n            bits >>= 1;\n        }\n        result.w = '
+            '(int32_t)reversed;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_reverseBits_UInt2',
+        c_source=(
+            'static inline btrc_UInt2 __btrc_gpu_reverseBits_UInt2(btrc_UInt2 a) {\n  '
+            '  btrc_UInt2 result;\n    {\n        uint32_t bits = (uint32_t)a.x;\n      '
+            '  uint32_t reversed = 0u;\n        for (int bit = 0; bit < 32; bit++) {\n '
+            '           reversed = (reversed << 1) | (bits & 1u);\n            bits >>'
+            '= 1;\n        }\n        result.x = (uint32_t)reversed;\n    }\n    {\n      '
+            '  uint32_t bits = (uint32_t)a.y;\n        uint32_t reversed = 0u;\n       '
+            ' for (int bit = 0; bit < 32; bit++) {\n            reversed = (reversed <'
+            '< 1) | (bits & 1u);\n            bits >>= 1;\n        }\n        result.y ='
+            ' (uint32_t)reversed;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_reverseBits_UInt3',
+        c_source=(
+            'static inline btrc_UInt3 __btrc_gpu_reverseBits_UInt3(btrc_UInt3 a) {\n  '
+            '  btrc_UInt3 result;\n    {\n        uint32_t bits = (uint32_t)a.x;\n      '
+            '  uint32_t reversed = 0u;\n        for (int bit = 0; bit < 32; bit++) {\n '
+            '           reversed = (reversed << 1) | (bits & 1u);\n            bits >>'
+            '= 1;\n        }\n        result.x = (uint32_t)reversed;\n    }\n    {\n      '
+            '  uint32_t bits = (uint32_t)a.y;\n        uint32_t reversed = 0u;\n       '
+            ' for (int bit = 0; bit < 32; bit++) {\n            reversed = (reversed <'
+            '< 1) | (bits & 1u);\n            bits >>= 1;\n        }\n        result.y ='
+            ' (uint32_t)reversed;\n    }\n    {\n        uint32_t bits = (uint32_t)a.z;\n'
+            '        uint32_t reversed = 0u;\n        for (int bit = 0; bit < 32; bit+'
+            '+) {\n            reversed = (reversed << 1) | (bits & 1u);\n            b'
+            'its >>= 1;\n        }\n        result.z = (uint32_t)reversed;\n    }\n    re'
+            'turn result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_reverseBits_UInt4',
+        c_source=(
+            'static inline btrc_UInt4 __btrc_gpu_reverseBits_UInt4(btrc_UInt4 a) {\n  '
+            '  btrc_UInt4 result;\n    {\n        uint32_t bits = (uint32_t)a.x;\n      '
+            '  uint32_t reversed = 0u;\n        for (int bit = 0; bit < 32; bit++) {\n '
+            '           reversed = (reversed << 1) | (bits & 1u);\n            bits >>'
+            '= 1;\n        }\n        result.x = (uint32_t)reversed;\n    }\n    {\n      '
+            '  uint32_t bits = (uint32_t)a.y;\n        uint32_t reversed = 0u;\n       '
+            ' for (int bit = 0; bit < 32; bit++) {\n            reversed = (reversed <'
+            '< 1) | (bits & 1u);\n            bits >>= 1;\n        }\n        result.y ='
+            ' (uint32_t)reversed;\n    }\n    {\n        uint32_t bits = (uint32_t)a.z;\n'
+            '        uint32_t reversed = 0u;\n        for (int bit = 0; bit < 32; bit+'
+            '+) {\n            reversed = (reversed << 1) | (bits & 1u);\n            b'
+            'its >>= 1;\n        }\n        result.z = (uint32_t)reversed;\n    }\n    {\n'
+            '        uint32_t bits = (uint32_t)a.w;\n        uint32_t reversed = 0u;\n '
+            '       for (int bit = 0; bit < 32; bit++) {\n            reversed = (reve'
+            'rsed << 1) | (bits & 1u);\n            bits >>= 1;\n        }\n        resu'
+            'lt.w = (uint32_t)reversed;\n    }\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_dot_float',
+        c_source=(
+            'static inline float __btrc_gpu_dot_float(float a, float b) {\n    float r'
+            'esult;\n    result = a * b;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_length_float',
+        c_source=(
+            'static inline float __btrc_gpu_length_float(float a) {\n    return fabsf('
+            'a);\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_distance_float',
+        c_source=(
+            'static inline float __btrc_gpu_distance_float(float a, float b) {\n    fl'
+            'oat difference = a - b;\n    return fabsf(difference);\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_normalize_float',
+        c_source=(
+            'static inline float __btrc_gpu_normalize_float(float a) {\n    return a >'
+            ' 0.0f ? 1.0f : (a < 0.0f ? -1.0f : 0.0f);\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_reflect_float',
+        c_source=(
+            '/* i - 2 * n * n * i, evaluated left to right as the shader spellings ar'
+            'e. */\nstatic inline float __btrc_gpu_reflect_float(float a, float b) {\n '
+            '   float twice = 2.0f * b;\n    float square = twice * b;\n    float scale'
+            'd = square * a;\n    return a - scaled;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_dot_Float2',
+        c_source=(
+            'static inline float __btrc_gpu_dot_Float2(btrc_Float2 a, btrc_Float2 b) '
+            '{\n    float result;\n    float sum = a.x * b.x;\n    float product_y = a.y'
+            ' * b.y;\n    sum = sum + product_y;\n    result = sum;\n    return result;\n'
+            '}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_length_Float2',
+        c_source=(
+            'static inline float __btrc_gpu_length_Float2(btrc_Float2 a) {\n    float '
+            'squared;\n    float sum = a.x * a.x;\n    float product_y = a.y * a.y;\n   '
+            ' sum = sum + product_y;\n    squared = sum;\n    return sqrtf(squared);\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_distance_Float2',
+        c_source=(
+            'static inline float __btrc_gpu_distance_Float2(btrc_Float2 a, btrc_Float'
+            '2 b) {\n    btrc_Float2 difference;\n    difference.x = a.x - b.x;\n    dif'
+            'ference.y = a.y - b.y;\n    float squared;\n    float sum = difference.x *'
+            ' difference.x;\n    float product_y = difference.y * difference.y;\n    su'
+            'm = sum + product_y;\n    squared = sum;\n    return sqrtf(squared);\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_normalize_Float2',
+        c_source=(
+            'static inline btrc_Float2 __btrc_gpu_normalize_Float2(btrc_Float2 a) {\n '
+            '   btrc_Float2 result;\n    float squared;\n    float sum = a.x * a.x;\n   '
+            ' float product_y = a.y * a.y;\n    sum = sum + product_y;\n    squared = s'
+            'um;\n    float length = sqrtf(squared);\n    result.x = a.x / length;\n    '
+            'result.y = a.y / length;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_reflect_Float2',
+        c_source=(
+            '/* incident - 2 * dot(normal, incident) * normal */\nstatic inline btrc_F'
+            'loat2 __btrc_gpu_reflect_Float2(btrc_Float2 a, btrc_Float2 b) {\n    btrc'
+            '_Float2 result;\n    float projection;\n    float sum = b.x * a.x;\n    flo'
+            'at product_y = b.y * a.y;\n    sum = sum + product_y;\n    projection = su'
+            'm;\n    float twice = 2.0f * projection;\n    float offset_x = twice * b.x'
+            ';\n    result.x = a.x - offset_x;\n    float offset_y = twice * b.y;\n    r'
+            'esult.y = a.y - offset_y;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_dot_Float3',
+        c_source=(
+            'static inline float __btrc_gpu_dot_Float3(btrc_Float3 a, btrc_Float3 b) '
+            '{\n    float result;\n    float sum = a.x * b.x;\n    float product_y = a.y'
+            ' * b.y;\n    sum = sum + product_y;\n    float product_z = a.z * b.z;\n    '
+            'sum = sum + product_z;\n    result = sum;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_length_Float3',
+        c_source=(
+            'static inline float __btrc_gpu_length_Float3(btrc_Float3 a) {\n    float '
+            'squared;\n    float sum = a.x * a.x;\n    float product_y = a.y * a.y;\n   '
+            ' sum = sum + product_y;\n    float product_z = a.z * a.z;\n    sum = sum +'
+            ' product_z;\n    squared = sum;\n    return sqrtf(squared);\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_distance_Float3',
+        c_source=(
+            'static inline float __btrc_gpu_distance_Float3(btrc_Float3 a, btrc_Float'
+            '3 b) {\n    btrc_Float3 difference;\n    difference.x = a.x - b.x;\n    dif'
+            'ference.y = a.y - b.y;\n    difference.z = a.z - b.z;\n    float squared;\n'
+            '    float sum = difference.x * difference.x;\n    float product_y = diffe'
+            'rence.y * difference.y;\n    sum = sum + product_y;\n    float product_z ='
+            ' difference.z * difference.z;\n    sum = sum + product_z;\n    squared = s'
+            'um;\n    return sqrtf(squared);\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_normalize_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_normalize_Float3(btrc_Float3 a) {\n '
+            '   btrc_Float3 result;\n    float squared;\n    float sum = a.x * a.x;\n   '
+            ' float product_y = a.y * a.y;\n    sum = sum + product_y;\n    float produ'
+            'ct_z = a.z * a.z;\n    sum = sum + product_z;\n    squared = sum;\n    floa'
+            't length = sqrtf(squared);\n    result.x = a.x / length;\n    result.y = a'
+            '.y / length;\n    result.z = a.z / length;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_reflect_Float3',
+        c_source=(
+            '/* incident - 2 * dot(normal, incident) * normal */\nstatic inline btrc_F'
+            'loat3 __btrc_gpu_reflect_Float3(btrc_Float3 a, btrc_Float3 b) {\n    btrc'
+            '_Float3 result;\n    float projection;\n    float sum = b.x * a.x;\n    flo'
+            'at product_y = b.y * a.y;\n    sum = sum + product_y;\n    float product_z'
+            ' = b.z * a.z;\n    sum = sum + product_z;\n    projection = sum;\n    float'
+            ' twice = 2.0f * projection;\n    float offset_x = twice * b.x;\n    result'
+            '.x = a.x - offset_x;\n    float offset_y = twice * b.y;\n    result.y = a.'
+            'y - offset_y;\n    float offset_z = twice * b.z;\n    result.z = a.z - off'
+            'set_z;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_dot_Float4',
+        c_source=(
+            'static inline float __btrc_gpu_dot_Float4(btrc_Float4 a, btrc_Float4 b) '
+            '{\n    float result;\n    float sum = a.x * b.x;\n    float product_y = a.y'
+            ' * b.y;\n    sum = sum + product_y;\n    float product_z = a.z * b.z;\n    '
+            'sum = sum + product_z;\n    float product_w = a.w * b.w;\n    sum = sum + '
+            'product_w;\n    result = sum;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_length_Float4',
+        c_source=(
+            'static inline float __btrc_gpu_length_Float4(btrc_Float4 a) {\n    float '
+            'squared;\n    float sum = a.x * a.x;\n    float product_y = a.y * a.y;\n   '
+            ' sum = sum + product_y;\n    float product_z = a.z * a.z;\n    sum = sum +'
+            ' product_z;\n    float product_w = a.w * a.w;\n    sum = sum + product_w;\n'
+            '    squared = sum;\n    return sqrtf(squared);\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_distance_Float4',
+        c_source=(
+            'static inline float __btrc_gpu_distance_Float4(btrc_Float4 a, btrc_Float'
+            '4 b) {\n    btrc_Float4 difference;\n    difference.x = a.x - b.x;\n    dif'
+            'ference.y = a.y - b.y;\n    difference.z = a.z - b.z;\n    difference.w = '
+            'a.w - b.w;\n    float squared;\n    float sum = difference.x * difference.'
+            'x;\n    float product_y = difference.y * difference.y;\n    sum = sum + pr'
+            'oduct_y;\n    float product_z = difference.z * difference.z;\n    sum = su'
+            'm + product_z;\n    float product_w = difference.w * difference.w;\n    su'
+            'm = sum + product_w;\n    squared = sum;\n    return sqrtf(squared);\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_normalize_Float4',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_normalize_Float4(btrc_Float4 a) {\n '
+            '   btrc_Float4 result;\n    float squared;\n    float sum = a.x * a.x;\n   '
+            ' float product_y = a.y * a.y;\n    sum = sum + product_y;\n    float produ'
+            'ct_z = a.z * a.z;\n    sum = sum + product_z;\n    float product_w = a.w *'
+            ' a.w;\n    sum = sum + product_w;\n    squared = sum;\n    float length = s'
+            'qrtf(squared);\n    result.x = a.x / length;\n    result.y = a.y / length;'
+            '\n    result.z = a.z / length;\n    result.w = a.w / length;\n    return re'
+            'sult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_reflect_Float4',
+        c_source=(
+            '/* incident - 2 * dot(normal, incident) * normal */\nstatic inline btrc_F'
+            'loat4 __btrc_gpu_reflect_Float4(btrc_Float4 a, btrc_Float4 b) {\n    btrc'
+            '_Float4 result;\n    float projection;\n    float sum = b.x * a.x;\n    flo'
+            'at product_y = b.y * a.y;\n    sum = sum + product_y;\n    float product_z'
+            ' = b.z * a.z;\n    sum = sum + product_z;\n    float product_w = b.w * a.w'
+            ';\n    sum = sum + product_w;\n    projection = sum;\n    float twice = 2.0'
+            'f * projection;\n    float offset_x = twice * b.x;\n    result.x = a.x - o'
+            'ffset_x;\n    float offset_y = twice * b.y;\n    result.y = a.y - offset_y'
+            ';\n    float offset_z = twice * b.z;\n    result.z = a.z - offset_z;\n    f'
+            'loat offset_w = twice * b.w;\n    result.w = a.w - offset_w;\n    return r'
+            'esult;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_cross_Float3',
+        c_source=(
+            'static inline btrc_Float3 __btrc_gpu_cross_Float3(btrc_Float3 a, btrc_Fl'
+            'oat3 b) {\n    btrc_Float3 result;\n    float yz = a.y * b.z;\n    float zy'
+            ' = a.z * b.y;\n    float zx = a.z * b.x;\n    float xz = a.x * b.z;\n    fl'
+            'oat xy = a.x * b.y;\n    float yx = a.y * b.x;\n    result.x = yz - zy;\n  '
+            '  result.y = zx - xz;\n    result.z = xy - yx;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_isNan_float',
+        c_source=(
+            'static inline bool __btrc_gpu_isNan_float(float a) {\n    return a != a;\n'
+            '}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_isInf_float',
+        c_source=(
+            'static inline bool __btrc_gpu_isInf_float(float a) {\n    return fabsf(a)'
+            ' > FLT_MAX;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
 )
 
 INTRINSIC_EFFECT_ROWS: tuple[GeneratedIntrinsicEffectRow, ...] = (
@@ -6454,7 +13543,6 @@ C_RUNTIME_LITERALS: tuple[str, ...] = (
 )
 
 RUNTIME_CALL_FEATURES: tuple[tuple[str, str], ...] = (
-    ('btrc_gpu_', 'BTRC_RT_NEEDS_GPU'),
     ('pthread_', 'BTRC_RT_NEEDS_PTHREAD'),
 )
 
@@ -6498,380 +13586,373 @@ RUNTIME_HEADER = (
     '    /* sqrt, sin, cos, pow, floor, ceil, round, ... */\n#include <setjmp.'
     'h>   /* setjmp, longjmp  (btrc try/catch)            */\n#ifdef BTRC_RT_N'
     'EEDS_PTHREAD\n#include <pthread.h>  /* Thread<T>, Mutex<T>, spawn        '
-    '            */\n#endif\n#ifdef BTRC_RT_NEEDS_GPU\n#ifndef BTRC_RT_GPU_HEADE'
-    'R\n#define BTRC_RT_GPU_HEADER <btrc_gpu_compute_internal.h>\n#endif\n#inclu'
-    'de BTRC_RT_GPU_HEADER\n#endif\n\n#else\n/* ================================='
-    '======================================== *\n *  FREESTANDING TARGET — you'
-    ' provide every symbol below.                    *\n *                    '
-    '                                                       *\n *  This is the'
-    ' core external surface of the btrc runtime. Optional stdlib    *\n *  mod'
-    'ules (filesystem, sockets, native UI, etc.) come through the platform *\n'
-    ' *  header hook below. Anything unreachable can remain unimplemented.   '
-    '     *\n * =============================================================='
-    '=========== */\n\n/* One target-owned umbrella header may provide POSIX/na'
-    'tive types, constants,\n * macros, and declarations used by the selected '
-    'stdlib modules. */\n#ifdef BTRC_RT_PLATFORM_HEADER\n#include BTRC_RT_PLATF'
-    'ORM_HEADER\n#endif\n\n/* -- Memory ----------------------------------------'
-    '---------------------- *\n *  malloc / calloc / realloc / free\n *  kernel'
-    ':  kmalloc(n, GFP_KERNEL) / kcalloc / krealloc / kfree\n *  Note: malloc '
-    'must provide max-align storage; calloc must zero it.         */\nvoid *ma'
-    'lloc(size_t);\nvoid *calloc(size_t, size_t);\nvoid *realloc(void *, size_t'
-    ');\nvoid  free(void *);\n\n/* -- Formatted output -------------------------'
-    '--------------------------- *\n *  print/println -> printf; f-strings & n'
-    'umber->string -> snprintf;\n *  uncaught-error & assert messages -> fprin'
-    'tf(stderr, ...).\n *  kernel:  printf->printk; fprintf(stderr,...)->pr_er'
-    'r(...);\n *           snprintf is provided by the kernel as-is.          '
-    '             */\nint printf(const char *, ...);\nint snprintf(char *, size'
-    '_t, const char *, ...);\nint fprintf(void *, const char *, ...);   /* str'
-    'eam arg is opaque here */\nextern void *stderr;                       /* '
-    'unused if you remap fprintf */\n\n/* -- Memory & string ops (kernel provid'
-    'es all of these by the same name) - */\nvoid  *memcpy(void *, const void '
-    '*, size_t);\nvoid  *memmove(void *, const void *, size_t);\nvoid  *memset('
-    'void *, int, size_t);\nint    memcmp(const void *, const void *, size_t);'
-    '\nsize_t strlen(const char *);\nint    strcmp(const char *, const char *);'
-    '\nint    strncmp(const char *, const char *, size_t);\nchar  *strcpy(char '
-    '*, const char *);\nchar  *strncpy(char *, const char *, size_t);\nchar  *s'
-    'trstr(const char *, const char *);\nchar  *strchr(const char *, int);\nflo'
-    'at  strtof(const char *, char **);\ndouble strtod(const char *, char **);'
-    '\n\n/* -- Character classification (kernel: linux/ctype.h) ---------------'
-    '----- */\nint isspace(int);\nint isdigit(int);\nint isalpha(int);\nint tolow'
-    'er(int);\nint toupper(int);\n\n/* -- Abnormal termination -----------------'
-    '------------------------------- *\n *  Uncaught btrc errors call exit()/a'
-    'bort().\n *  kernel:  route to BUG()/panic() or a controlled module-unloa'
-    'd path.      */\n_Noreturn void abort(void);\n_Noreturn void exit(int);\n\n/'
-    '* -- Floating-point math (only if the program uses the Math module) ----'
-    '-- *\n *  kernel: no libm — supply your own or avoid floating point in-ke'
-    'rnel.     */\ndouble sqrt(double);\ndouble pow(double, double);\ndouble sin'
-    '(double);\ndouble cos(double);\ndouble floor(double);\ndouble ceil(double);'
-    '\ndouble round(double);\ndouble fmod(double, double);\ndouble fabs(double);'
-    '\n\n/* -- Non-local control flow (only if the program uses try/catch) ----'
-    '----- *\n *  jmp_buf is target-specific and cannot be guessed portably. N'
-    'ame a shim\n *  that owns its type plus setjmp/longjmp declarations and i'
-    'mplementation.  */\n#ifdef BTRC_RT_NEEDS_SETJMP\n#ifndef BTRC_RT_SETJMP_HE'
-    'ADER\n#error "try/catch freestanding builds require BTRC_RT_SETJMP_HEADER'
-    '"\n#endif\n#include BTRC_RT_SETJMP_HEADER\n#endif\n\n/* -- Threads (Thread<T>'
-    '/Mutex<T>) ---------------------------------------- *\n *  Backed by pthr'
-    'eads. A freestanding program using threads must name a\n *  compatible sh'
-    'im header, for example:\n *    -DBTRC_RT_PTHREAD_HEADER=\'"my_pthread_shim'
-    '.h"\'\n *  The shim owns pthread_t/pthread_mutex_t and every pthread_* dec'
-    'laration.  */\n#ifdef BTRC_RT_NEEDS_PTHREAD\n#ifndef BTRC_RT_PTHREAD_HEADE'
-    'R\n#error "threaded freestanding builds require BTRC_RT_PTHREAD_HEADER"\n#'
-    'endif\n#include BTRC_RT_PTHREAD_HEADER\n#endif\n\n/* -- Optional native runt'
-    'imes -------------------------------------------- *\n *  Native compute A'
-    'PIs are target-owned. Name a shim header for each\n *  feature reached by'
-    ' the program; the shim declares the complete C ABI.    */\n#ifdef BTRC_RT'
-    '_NEEDS_GPU\n#ifndef BTRC_RT_GPU_HEADER\n#error "GPU freestanding builds re'
-    'quire BTRC_RT_GPU_HEADER"\n#endif\n#include BTRC_RT_GPU_HEADER\n#endif\n\n#if'
-    'def BTRC_FREESTANDING_IMPL\n/* =========================================='
-    '============== *\n * REFERENCE RUNTIME — a self-contained core implementa'
-    'tion with no libc.   *\n * Define BTRC_FREESTANDING_IMPL in exactly one t'
-    'ranslation unit.            *\n * Replace BTRC_RT_PUTS/BTRC_RT_TRAP and t'
-    'he bump allocator for real targets. *\n * Floating formatted-output preci'
-    'sion is intentionally bounded to 18 digits. *\n * Try/catch and threads i'
-    'ntentionally require target-provided shims.         *\n * ==============='
-    '========================================================== */\n#include <'
-    'stdarg.h>   /* freestanding-conforming per C11 7.16 */\n\nvoid *memset(voi'
-    'd *dest, int value, size_t count) {\n    unsigned char *out = dest;\n    w'
-    'hile (count-- > 0U) *out++ = (unsigned char)value;\n    return dest;\n}\n\nv'
-    'oid *memcpy(void *dest, const void *source, size_t count) {\n    unsigned'
-    ' char *out = dest;\n    const unsigned char *in = source;\n    while (coun'
-    't-- > 0U) *out++ = *in++;\n    return dest;\n}\n\nvoid *memmove(void *dest, '
-    'const void *source, size_t count) {\n    unsigned char *out = dest;\n    c'
-    'onst unsigned char *in = source;\n    uintptr_t out_address = (uintptr_t)'
-    'dest;\n    uintptr_t in_address = (uintptr_t)source;\n    if (out_address '
-    '<= in_address || out_address - in_address >= count) {\n        while (cou'
-    'nt-- > 0U) *out++ = *in++;\n    } else {\n        out += count;\n        in'
-    ' += count;\n        while (count-- > 0U) *--out = *--in;\n    }\n    return'
-    ' dest;\n}\n\nint memcmp(const void *left, const void *right, size_t count) '
-    '{\n    const unsigned char *a = left;\n    const unsigned char *b = right;'
-    '\n    while (count-- > 0U) {\n        if (*a != *b) return (int)*a - (int)'
-    '*b;\n        a++;\n        b++;\n    }\n    return 0;\n}\n\n#ifndef BTRC_RT_ARE'
-    'NA_BYTES\n#define BTRC_RT_ARENA_BYTES (1u << 22)\n#endif\n#define BTRC_RT_A'
-    'LIGNMENT ((size_t)_Alignof(max_align_t))\n#define BTRC_RT_HEADER_BYTES \\\n'
-    '    ((sizeof(size_t) + BTRC_RT_ALIGNMENT - 1U) / BTRC_RT_ALIGNMENT * BTR'
-    'C_RT_ALIGNMENT)\nstatic union {\n    max_align_t alignment;\n    unsigned c'
-    'har bytes[BTRC_RT_ARENA_BYTES];\n} __btrc_arena;\nstatic size_t __btrc_are'
-    'na_offset = 0U;\n\nvoid *malloc(size_t size) {\n    if (size > SIZE_MAX - ('
-    'BTRC_RT_ALIGNMENT - 1U)) return (void *)0;\n    size_t aligned = (size + '
-    'BTRC_RT_ALIGNMENT - 1U)\n        / BTRC_RT_ALIGNMENT * BTRC_RT_ALIGNMENT;'
-    '\n    if (aligned > SIZE_MAX - BTRC_RT_HEADER_BYTES) return (void *)0;\n  '
-    '  size_t total = BTRC_RT_HEADER_BYTES + aligned;\n    if (total > sizeof '
-    '__btrc_arena.bytes - __btrc_arena_offset) return (void *)0;\n    unsigned'
-    ' char *block = __btrc_arena.bytes + __btrc_arena_offset;\n    __btrc_aren'
-    'a_offset += total;\n    memcpy(block, &size, sizeof size);\n    return blo'
-    'ck + BTRC_RT_HEADER_BYTES;\n}\n\nvoid free(void *pointer) { (void)pointer; '
-    '}\n\nvoid *calloc(size_t count, size_t size) {\n    if (size != 0U && count'
-    ' > SIZE_MAX / size) return (void *)0;\n    size_t total = count * size;\n '
-    '   void *result = malloc(total);\n    if (result) memset(result, 0, total'
-    ');\n    return result;\n}\n\nvoid *realloc(void *pointer, size_t size) {\n   '
-    ' if (!pointer) return malloc(size);\n    size_t old_size = 0U;\n    memcpy'
-    '(&old_size, (unsigned char *)pointer - BTRC_RT_HEADER_BYTES, sizeof old_'
-    'size);\n    void *result = malloc(size);\n    if (result) memcpy(result, p'
-    'ointer, old_size < size ? old_size : size);\n    return result;\n}\n\nsize_t'
-    ' strlen(const char *value) {\n    const char *end = value;\n    while (*en'
-    'd) end++;\n    return (size_t)(end - value);\n}\n\nint strcmp(const char *le'
-    'ft, const char *right) {\n    while (*left && *left == *right) { left++; '
-    'right++; }\n    return (int)(unsigned char)*left - (int)(unsigned char)*r'
-    'ight;\n}\n\nint strncmp(const char *left, const char *right, size_t count) '
-    '{\n    while (count > 0U && *left && *left == *right) { left++; right++; '
-    'count--; }\n    return count ? (int)(unsigned char)*left - (int)(unsigned'
-    ' char)*right : 0;\n}\n\nchar *strcpy(char *dest, const char *source) {\n    '
-    "char *result = dest;\n    while ((*dest++ = *source++) != '\\0') {}\n    re"
-    'turn result;\n}\n\nchar *strncpy(char *dest, const char *source, size_t cou'
-    'nt) {\n    size_t index = 0U;\n    while (index < count && source[index] !'
-    "= '\\0') {\n        dest[index] = source[index];\n        index++;\n    }\n  "
-    "  while (index < count) dest[index++] = '\\0';\n    return dest;\n}\n\nchar *"
-    'strchr(const char *value, int needle) {\n    do {\n        if (*value == ('
-    "char)needle) return (char *)value;\n    } while (*value++ != '\\0');\n    r"
-    'eturn (char *)0;\n}\n\nchar *strstr(const char *haystack, const char *needl'
-    'e) {\n    if (!*needle) return (char *)haystack;\n    for (; *haystack; ha'
-    'ystack++) {\n        const char *left = haystack;\n        const char *rig'
-    'ht = needle;\n        while (*left && *right && *left == *right) { left++'
-    '; right++; }\n        if (!*right) return (char *)haystack;\n    }\n    ret'
-    "urn (char *)0;\n}\n\nint isspace(int value) {\n    return value == ' ' || va"
-    "lue == '\\t' || value == '\\n'\n        || value == '\\r' || value == '\\v' |"
-    "| value == '\\f';\n}\nint isdigit(int value) { return value >= '0' && value"
-    " <= '9'; }\nint isalpha(int value) {\n    return (value >= 'a' && value <="
-    " 'z') || (value >= 'A' && value <= 'Z');\n}\nint tolower(int value) { retu"
-    "rn value >= 'A' && value <= 'Z' ? value + 32 : value; }\nint toupper(int "
-    "value) { return value >= 'a' && value <= 'z' ? value - 32 : value; }\n\nst"
-    'atic long double __btrc_rt_parse_real(const char *text, char **end_point'
-    'er) {\n    const char *start = text;\n    while (isspace((unsigned char)*t'
-    "ext)) text++;\n    bool negative = false;\n    if (*text == '-' || *text ="
-    "= '+') { negative = *text == '-'; text++; }\n    long double value = 0.0L"
-    ';\n    bool any = false;\n    while (isdigit((unsigned char)*text)) {\n    '
-    "    unsigned int digit = (unsigned int)(*text++ - '0');\n        any = tr"
-    'ue;\n        value = value > (LDBL_MAX - (long double)digit) / 10.0L\n    '
-    '        ? LDBL_MAX : value * 10.0L + (long double)digit;\n    }\n    if (*'
-    "text == '.') {\n        const char *fraction_start = text++;\n        long"
-    ' double scale = 0.1L;\n        while (isdigit((unsigned char)*text)) {\n  '
-    "          unsigned int digit = (unsigned int)(*text++ - '0');\n          "
-    '  any = true;\n            if (value < LDBL_MAX) value += (long double)di'
-    'git * scale;\n            scale /= 10.0L;\n        }\n        if (!any) tex'
-    "t = fraction_start;\n    }\n    if (any && (*text == 'e' || *text == 'E'))"
-    ' {\n        const char *exponent_start = text++;\n        bool exponent_ne'
-    "gative = false;\n        if (*text == '-' || *text == '+') {\n            "
-    "exponent_negative = *text == '-';\n            text++;\n        }\n        "
-    'int exponent = 0;\n        bool exponent_any = false;\n        while (isdi'
-    'git((unsigned char)*text)) {\n            exponent_any = true;\n          '
-    "  if (exponent <= 999) exponent = exponent * 10 + (*text - '0');\n       "
-    '     else exponent = 10000;\n            text++;\n        }\n        if (!e'
-    'xponent_any) text = exponent_start;\n        else if (exponent_negative) '
-    'while (exponent-- > 0 && value != 0.0L) value /= 10.0L;\n        else whi'
-    'le (exponent-- > 0 && value < LDBL_MAX) {\n            value = value > LD'
-    'BL_MAX / 10.0L ? LDBL_MAX : value * 10.0L;\n        }\n    }\n    if (end_p'
-    'ointer) *end_pointer = (char *)(any ? text : start);\n    if (!any) retur'
-    'n 0.0L;\n    return negative ? -value : value;\n}\n\nfloat strtof(const char'
-    ' *text, char **end_pointer) {\n    return (float)__btrc_rt_parse_real(tex'
-    't, end_pointer);\n}\ndouble strtod(const char *text, char **end_pointer) {'
-    '\n    return (double)__btrc_rt_parse_real(text, end_pointer);\n}\n\n#ifndef '
-    'BTRC_RT_PUTS\nvoid __btrc_rt_puts(const char *text, size_t length) { (voi'
-    'd)text; (void)length; }\n#define BTRC_RT_PUTS __btrc_rt_puts\n#endif\n#ifnd'
-    'ef BTRC_RT_TRAP\n_Noreturn void __btrc_rt_trap(void) { for (;;) {} }\n#def'
-    'ine BTRC_RT_TRAP __btrc_rt_trap\n#endif\n_Noreturn void abort(void) { BTRC'
-    '_RT_TRAP(); for (;;) {} }\n_Noreturn void exit(int code) { (void)code; BT'
-    'RC_RT_TRAP(); for (;;) {} }\nvoid *stderr = (void *)0;\n\ntypedef struct {\n'
-    '    char *out;\n    size_t cap;\n    size_t pos;\n} __btrc_rt_sink;\n\nstatic'
-    ' void __btrc_rt_put(__btrc_rt_sink *sink, char value) {\n    if (sink->ou'
-    't && sink->pos + 1U < sink->cap) sink->out[sink->pos] = value;\n    sink-'
-    '>pos++;\n}\n\nstatic void __btrc_rt_pad(__btrc_rt_sink *sink, char value, i'
-    'nt count) {\n    while (count-- > 0) __btrc_rt_put(sink, value);\n}\n\nstati'
-    'c int __btrc_rt_digits(\n        char *reversed, uintmax_t value, unsigne'
-    'd int base, bool upper) {\n    const char *alphabet = upper\n        ? "01'
-    '23456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"\n        : "0123456789abcdefghijklmno'
-    'pqrstuvwxyz";\n    int length = 0;\n    do {\n        reversed[length++] = '
-    'alphabet[value % base];\n        value /= base;\n    } while (value != 0U)'
-    ';\n    return length;\n}\n\nstatic void __btrc_rt_emit_integer(\n        __bt'
-    'rc_rt_sink *sink, uintmax_t value, bool negative,\n        unsigned int b'
-    'ase, bool upper, bool alternate, int width,\n        int precision, bool '
-    'zero, bool left, bool plus, bool space) {\n    char reversed[sizeof(uintm'
-    'ax_t) * CHAR_BIT + 1U];\n    int digits = value == 0U && precision == 0\n '
-    '       ? 0 : __btrc_rt_digits(reversed, value, base, upper);\n    char si'
-    "gn = negative ? '-' : plus ? '+' : space ? ' ' : '\\0';\n    const char *p"
-    'refix = "";\n    int prefix_length = sign ? 1 : 0;\n    if (alternate && v'
-    'alue != 0U && base == 16U) {\n        prefix = upper ? "0X" : "0x";\n     '
-    '   prefix_length += 2;\n    } else if (alternate && base == 8U && (digits'
-    ' == 0 || reversed[digits - 1] != \'0\')) {\n        prefix = "0";\n        p'
-    'refix_length += 1;\n    }\n    int leading_zeroes = precision > digits ? p'
-    'recision - digits : 0;\n    int padding = width - prefix_length - leading'
-    '_zeroes - digits;\n    if (!left && (!zero || precision >= 0)) __btrc_rt_'
-    "pad(sink, ' ', padding);\n    if (sign) __btrc_rt_put(sink, sign);\n    wh"
-    'ile (*prefix) __btrc_rt_put(sink, *prefix++);\n    if (!left && zero && p'
-    "recision < 0) __btrc_rt_pad(sink, '0', padding);\n    __btrc_rt_pad(sink,"
-    " '0', leading_zeroes);\n    while (digits-- > 0) __btrc_rt_put(sink, reve"
-    "rsed[digits]);\n    if (left) __btrc_rt_pad(sink, ' ', padding);\n}\n\n\nstat"
-    'ic int __btrc_rt_normalize(long double *value) {\n    int exponent = 0;\n '
-    '   if (*value == 0.0L) return 0;\n    while (*value >= 10.0L) { *value /='
-    ' 10.0L; exponent++; }\n    while (*value < 1.0L) { *value *= 10.0L; expon'
-    'ent--; }\n    return exponent;\n}\n\nstatic int __btrc_rt_next_digit(long do'
-    'uble *value) {\n    int digit = (int)*value;\n    if (digit < 0) digit = 0'
-    ';\n    if (digit > 9) digit = 9;\n    *value = (*value - (long double)digi'
-    't) * 10.0L;\n    if (*value < 0.0L) *value = 0.0L;\n    return digit;\n}\n\ns'
-    'tatic void __btrc_rt_emit_exponent(\n        __btrc_rt_sink *sink, int ex'
-    'ponent, bool upper) {\n    char reversed[16];\n    int length;\n    __btrc_'
-    "rt_put(sink, upper ? 'E' : 'e');\n    if (exponent < 0) { __btrc_rt_put(s"
-    "ink, '-'); exponent = -exponent; }\n    else __btrc_rt_put(sink, '+');\n  "
-    '  length = __btrc_rt_digits(reversed, (uintmax_t)exponent, 10U, false);\n'
-    "    if (length < 2) __btrc_rt_put(sink, '0');\n    while (length-- > 0) _"
-    '_btrc_rt_put(sink, reversed[length]);\n}\n\nstatic void __btrc_rt_emit_fixe'
-    'd_body(\n        __btrc_rt_sink *sink, long double value, int precision) '
-    '{\n    long double rounding = 0.5L;\n    for (int i = 0; i < precision; ++'
-    'i) rounding /= 10.0L;\n    long double rounded = value + rounding;\n    if'
-    ' (rounded != 0.0L && rounded + rounded == rounded) rounded = value;\n    '
-    'value = rounded;\n    int exponent = __btrc_rt_normalize(&value);\n    if '
-    "(rounded == 0.0L || exponent < 0) {\n        __btrc_rt_put(sink, '0');\n  "
-    '  } else {\n        for (int place = exponent; place >= 0; --place)\n     '
-    "       __btrc_rt_put(sink, (char)('0' + __btrc_rt_next_digit(&value)));\n"
-    "    }\n    if (precision <= 0) return;\n    __btrc_rt_put(sink, '.');\n    "
-    'for (int place = -1; place >= -precision; --place) {\n        int digit ='
-    ' place > exponent || rounded == 0.0L\n            ? 0 : __btrc_rt_next_di'
-    "git(&value);\n        __btrc_rt_put(sink, (char)('0' + digit));\n    }\n}\n\n"
-    'static int __btrc_rt_significant_digits(\n        long double *value, int'
-    ' count, unsigned char *digits) {\n    if (*value == 0.0L) {\n        for ('
-    'int i = 0; i < count; ++i) digits[i] = 0U;\n        return 0;\n    }\n    i'
-    'nt exponent = __btrc_rt_normalize(value);\n    long double rounding = 0.5'
-    'L;\n    for (int i = 1; i < count; ++i) rounding /= 10.0L;\n    *value += '
-    'rounding;\n    if (*value >= 10.0L) { *value /= 10.0L; exponent++; }\n    '
-    'for (int i = 0; i < count; ++i)\n        digits[i] = (unsigned char)__btr'
-    'c_rt_next_digit(value);\n    return exponent;\n}\n\nstatic void __btrc_rt_em'
-    'it_scientific_body(\n        __btrc_rt_sink *sink, long double value, int'
-    ' precision, bool upper) {\n    unsigned char digits[20];\n    int count = '
-    'precision + 1;\n    int exponent = __btrc_rt_significant_digits(&value, c'
-    "ount, digits);\n    __btrc_rt_put(sink, (char)('0' + digits[0]));\n    if "
-    "(precision > 0) {\n        __btrc_rt_put(sink, '.');\n        for (int i ="
-    " 1; i < count; ++i)\n            __btrc_rt_put(sink, (char)('0' + digits["
-    'i]));\n    }\n    __btrc_rt_emit_exponent(sink, exponent, upper);\n}\n\nstati'
-    'c void __btrc_rt_emit_general_body(\n        __btrc_rt_sink *sink, long d'
-    'ouble value, int precision,\n        bool upper, bool alternate) {\n    un'
-    'signed char digits[18];\n    int exponent = __btrc_rt_significant_digits('
-    '&value, precision, digits);\n    int last = precision - 1;\n    if (!alter'
-    'nate) while (last >= 0 && digits[last] == 0) last--;\n    if (last < 0) {'
-    " __btrc_rt_put(sink, '0'); return; }\n    if (exponent < -4 || exponent >"
-    "= precision) {\n        __btrc_rt_put(sink, (char)('0' + digits[0]));\n   "
-    "     if (last > 0 || alternate) {\n            __btrc_rt_put(sink, '.');\n"
-    '            for (int i = 1; i <= last; ++i)\n                __btrc_rt_pu'
-    "t(sink, (char)('0' + digits[i]));\n        }\n        __btrc_rt_emit_expon"
-    'ent(sink, exponent, upper);\n        return;\n    }\n    if (exponent < 0) '
-    "{\n        __btrc_rt_put(sink, '0');\n        __btrc_rt_put(sink, '.');\n  "
-    '      for (int place = -1; place > exponent; --place) __btrc_rt_put(sink'
-    ", '0');\n        for (int i = 0; i <= last; ++i)\n            __btrc_rt_pu"
-    "t(sink, (char)('0' + digits[i]));\n        return;\n    }\n    for (int pla"
-    'ce = 0; place <= exponent; ++place) {\n        int digit = place < precis'
-    "ion ? digits[place] : 0;\n        __btrc_rt_put(sink, (char)('0' + digit)"
-    ');\n    }\n    if (last > exponent || alternate) {\n        __btrc_rt_put(s'
-    "ink, '.');\n        for (int i = exponent + 1; i <= last; ++i)\n          "
-    "  __btrc_rt_put(sink, (char)('0' + digits[i]));\n    }\n}\n\nstatic void __b"
-    'trc_rt_emit_real_body(\n        __btrc_rt_sink *sink, long double value, '
-    'char spec,\n        int precision, bool alternate) {\n    bool upper = spe'
-    "c == 'F' || spec == 'E' || spec == 'G';\n    char lower = upper ? (char)("
-    "spec + ('a' - 'A')) : spec;\n    if (value != value) {\n        const char"
-    ' *word = upper ? "NAN" : "nan";\n        while (*word) __btrc_rt_put(sink'
-    ', *word++);\n    } else if (value != 0.0L && value + value == value) {\n  '
-    '      const char *word = upper ? "INF" : "inf";\n        while (*word) __'
-    "btrc_rt_put(sink, *word++);\n    } else if (lower == 'f') {\n        __btr"
-    "c_rt_emit_fixed_body(sink, value, precision);\n    } else if (lower == 'e"
-    "') {\n        __btrc_rt_emit_scientific_body(sink, value, precision, uppe"
-    'r);\n    } else {\n        __btrc_rt_emit_general_body(sink, value, precis'
-    'ion, upper, alternate);\n    }\n}\n\nstatic void __btrc_rt_emit_real(\n      '
-    '  __btrc_rt_sink *sink, long double value, char spec, int width,\n       '
-    ' int precision, bool zero, bool left, bool plus, bool space,\n        boo'
-    'l alternate) {\n    bool negative = value < 0.0L;\n    if (negative) value'
-    " = -value;\n    char sign = negative ? '-' : plus ? '+' : space ? ' ' : '"
-    "\\0';\n    __btrc_rt_sink count = {0};\n    __btrc_rt_emit_real_body(&count"
-    ', value, spec, precision, alternate);\n    int padding = width - (int)cou'
-    "nt.pos - (sign ? 1 : 0);\n    if (!left && !zero) __btrc_rt_pad(sink, ' '"
-    ', padding);\n    if (sign) __btrc_rt_put(sink, sign);\n    if (!left && ze'
-    "ro) __btrc_rt_pad(sink, '0', padding);\n    __btrc_rt_emit_real_body(sink"
-    ', value, spec, precision, alternate);\n    if (left) __btrc_rt_pad(sink, '
-    "' ', padding);\n}\n\nstatic size_t __btrc_fmt(char *out, size_t cap, const "
-    'char *fmt, va_list ap) {\n    __btrc_rt_sink sink = {out, cap, 0U};\n    w'
-    "hile (*fmt) {\n        if (*fmt != '%') { __btrc_rt_put(&sink, *fmt++); c"
-    'ontinue; }\n        fmt++;\n        bool left = false, plus = false, space'
-    ' = false, alternate = false, zero = false;\n        bool flags = true;\n  '
-    "      while (flags) {\n            switch (*fmt) {\n            case '-': "
-    "left = true; fmt++; break;\n            case '+': plus = true; fmt++; bre"
-    "ak;\n            case ' ': space = true; fmt++; break;\n            case '"
-    "#': alternate = true; fmt++; break;\n            case '0': zero = true; f"
-    'mt++; break;\n            default: flags = false; break;\n            }\n  '
-    "      }\n        int width = 0;\n        if (*fmt == '*') {\n            wi"
-    'dth = va_arg(ap, int);\n            fmt++;\n            if (width < 0) {\n '
-    '               left = true;\n                width = width == INT_MIN ? I'
-    "NT_MAX : -width;\n            }\n        }\n        else while (*fmt >= '0'"
-    " && *fmt <= '9') {\n            if (width <= (INT_MAX - 9) / 10) width = "
-    "width * 10 + (*fmt - '0');\n            fmt++;\n        }\n        int prec"
-    "ision = -1;\n        if (*fmt == '.') {\n            fmt++; precision = 0;"
-    "\n            if (*fmt == '*') { precision = va_arg(ap, int); fmt++; }\n  "
-    "          else while (*fmt >= '0' && *fmt <= '9') {\n                if ("
-    "precision <= (INT_MAX - 9) / 10) precision = precision * 10 + (*fmt - '0"
-    "');\n                fmt++;\n            }\n            if (precision < 0) "
-    "precision = -1;\n        }\n        int length = 0;\n        if (*fmt == 'h"
-    "') { fmt++; length = *fmt == 'h' ? (fmt++, -2) : -1; }\n        else if ("
-    "*fmt == 'l') { fmt++; length = *fmt == 'l' ? (fmt++, 2) : 1; }\n        e"
-    "lse if (*fmt == 'j') { fmt++; length = 3; }\n        else if (*fmt == 'z'"
-    ") { fmt++; length = 4; }\n        else if (*fmt == 't') { fmt++; length ="
-    " 5; }\n        else if (*fmt == 'L') { fmt++; length = 6; }\n        char "
-    'spec = *fmt;\n        if (!spec) break;\n        fmt++;\n        if (spec ='
-    "= 'd' || spec == 'i') {\n            intmax_t signed_value = length == 1 "
-    '? (intmax_t)va_arg(ap, long)\n                : length == 2 ? (intmax_t)v'
-    'a_arg(ap, long long)\n                : length == 3 ? va_arg(ap, intmax_t'
-    ')\n                : length == 4 || length == 5 ? (intmax_t)va_arg(ap, pt'
-    'rdiff_t)\n                : (intmax_t)va_arg(ap, int);\n            bool n'
-    'egative = signed_value < 0;\n            uintmax_t magnitude = negative\n '
-    '               ? (uintmax_t)(-(signed_value + 1)) + 1U : (uintmax_t)sign'
-    'ed_value;\n            __btrc_rt_emit_integer(&sink, magnitude, negative,'
-    ' 10U, false,\n                false, width, precision, zero, left, plus, '
-    "space);\n        } else if (spec == 'u' || spec == 'o' || spec == 'x' || "
-    "spec == 'X') {\n            uintmax_t value = length == 1 ? (uintmax_t)va"
-    '_arg(ap, unsigned long)\n                : length == 2 ? (uintmax_t)va_ar'
-    'g(ap, unsigned long long)\n                : length == 3 ? va_arg(ap, uin'
-    'tmax_t)\n                : length == 4 ? (uintmax_t)va_arg(ap, size_t)\n  '
-    '              : length == 5 ? (uintmax_t)va_arg(ap, uintptr_t)\n         '
-    '       : (uintmax_t)va_arg(ap, unsigned int);\n            unsigned int b'
-    "ase = spec == 'o' ? 8U : (spec == 'x' || spec == 'X' ? 16U : 10U);\n     "
-    "       __btrc_rt_emit_integer(&sink, value, false, base, spec == 'X',\n  "
-    '              alternate, width, precision, zero, left, false, false);\n  '
-    "      } else if (spec == 'f' || spec == 'F' || spec == 'e' || spec == 'E"
-    "'\n                || spec == 'g' || spec == 'G') {\n            long doub"
-    'le value = length == 6 ? va_arg(ap, long double)\n                       '
-    '                     : (long double)va_arg(ap, double);\n            int '
-    'real_precision = precision < 0 ? 6 : precision;\n            if ((spec =='
-    " 'g' || spec == 'G') && real_precision == 0) real_precision = 1;\n       "
-    '     if (real_precision > 18) real_precision = 18;\n            __btrc_rt'
-    '_emit_real(&sink, value, spec, width, real_precision,\n                ze'
-    "ro, left, plus, space, alternate);\n        } else if (spec == 'c') {\n   "
-    '         int padding = width - 1;\n            if (!left) __btrc_rt_pad(&'
-    "sink, ' ', padding);\n            __btrc_rt_put(&sink, (char)va_arg(ap, i"
-    "nt));\n            if (left) __btrc_rt_pad(&sink, ' ', padding);\n        "
-    "} else if (spec == 's') {\n            const char *value = va_arg(ap, con"
-    'st char *);\n            if (!value) value = "(null)";\n            size_t'
-    ' length_value = strlen(value);\n            if (precision >= 0 && length_'
-    'value > (size_t)precision) length_value = (size_t)precision;\n           '
-    ' int padding = length_value < (size_t)width ? width - (int)length_value '
-    ": 0;\n            if (!left) __btrc_rt_pad(&sink, ' ', padding);\n        "
-    '    for (size_t i = 0; i < length_value; ++i) __btrc_rt_put(&sink, value'
-    "[i]);\n            if (left) __btrc_rt_pad(&sink, ' ', padding);\n        "
-    "} else if (spec == 'p') {\n            uintptr_t value = (uintptr_t)va_ar"
-    'g(ap, void *);\n            __btrc_rt_emit_integer(&sink, (uintmax_t)valu'
-    'e, false, 16U, false,\n                true, width, precision, zero, left'
-    ", false, false);\n        } else if (spec == '%') {\n            __btrc_rt"
-    "_put(&sink, '%');\n        } else {\n            __btrc_rt_put(&sink, '%')"
-    ';\n            __btrc_rt_put(&sink, spec);\n        }\n    }\n    if (out &&'
-    " cap) out[sink.pos < cap ? sink.pos : cap - 1U] = '\\0';\n    return sink."
-    'pos;\n}\n\nint snprintf(char *out, size_t cap, const char *format, ...) {\n '
-    '   va_list args;\n    va_start(args, format);\n    size_t length = __btrc_'
-    'fmt(out, cap, format, args);\n    va_end(args);\n    return length > (size'
-    '_t)INT_MAX ? -1 : (int)length;\n}\nstatic int __btrc_rt_vprint(const char '
-    '*format, va_list args) {\n    va_list count_args;\n    va_copy(count_args,'
-    ' args);\n    size_t length = __btrc_fmt((char *)0, 0U, format, count_args'
-    ');\n    va_end(count_args);\n    if (length > (size_t)INT_MAX || length =='
-    ' SIZE_MAX) return -1;\n    char *buffer = malloc(length + 1U);\n    if (!b'
-    'uffer) return -1;\n    (void)__btrc_fmt(buffer, length + 1U, format, args'
-    ');\n    BTRC_RT_PUTS(buffer, length);\n    free(buffer);\n    return (int)l'
-    'ength;\n}\nint printf(const char *format, ...) {\n    va_list args;\n    va_'
-    'start(args, format);\n    int result = __btrc_rt_vprint(format, args);\n  '
-    '  va_end(args);\n    return result;\n}\nint fprintf(void *stream, const cha'
-    'r *format, ...) {\n    (void)stream;\n    va_list args;\n    va_start(args,'
-    ' format);\n    int result = __btrc_rt_vprint(format, args);\n    va_end(ar'
-    'gs);\n    return result;\n}\n\n#endif /* BTRC_FREESTANDING_IMPL */\n\n#endif /'
-    '* BTRC_FREESTANDING */\n\n#endif /* BTRC_RT_H */\n'
+    '            */\n#endif\n\n#else\n/* ========================================'
+    '================================= *\n *  FREESTANDING TARGET — you provid'
+    'e every symbol below.                    *\n *                           '
+    '                                                *\n *  This is the core e'
+    'xternal surface of the btrc runtime. Optional stdlib    *\n *  modules (f'
+    'ilesystem, sockets, native UI, etc.) come through the platform *\n *  hea'
+    'der hook below. Anything unreachable can remain unimplemented.        *\n'
+    ' * ====================================================================='
+    '==== */\n\n/* One target-owned umbrella header may provide POSIX/native ty'
+    'pes, constants,\n * macros, and declarations used by the selected stdlib '
+    'modules. */\n#ifdef BTRC_RT_PLATFORM_HEADER\n#include BTRC_RT_PLATFORM_HEA'
+    'DER\n#endif\n\n/* -- Memory -----------------------------------------------'
+    '--------------- *\n *  malloc / calloc / realloc / free\n *  kernel:  kmal'
+    'loc(n, GFP_KERNEL) / kcalloc / krealloc / kfree\n *  Note: malloc must pr'
+    'ovide max-align storage; calloc must zero it.         */\nvoid *malloc(si'
+    'ze_t);\nvoid *calloc(size_t, size_t);\nvoid *realloc(void *, size_t);\nvoid'
+    '  free(void *);\n\n/* -- Formatted output --------------------------------'
+    '-------------------- *\n *  print/println -> printf; f-strings & number->'
+    'string -> snprintf;\n *  uncaught-error & assert messages -> fprintf(stde'
+    'rr, ...).\n *  kernel:  printf->printk; fprintf(stderr,...)->pr_err(...);'
+    '\n *           snprintf is provided by the kernel as-is.                 '
+    '      */\nint printf(const char *, ...);\nint snprintf(char *, size_t, con'
+    'st char *, ...);\nint fprintf(void *, const char *, ...);   /* stream arg'
+    ' is opaque here */\nextern void *stderr;                       /* unused '
+    'if you remap fprintf */\n\n/* -- Memory & string ops (kernel provides all '
+    'of these by the same name) - */\nvoid  *memcpy(void *, const void *, size'
+    '_t);\nvoid  *memmove(void *, const void *, size_t);\nvoid  *memset(void *,'
+    ' int, size_t);\nint    memcmp(const void *, const void *, size_t);\nsize_t'
+    ' strlen(const char *);\nint    strcmp(const char *, const char *);\nint   '
+    ' strncmp(const char *, const char *, size_t);\nchar  *strcpy(char *, cons'
+    't char *);\nchar  *strncpy(char *, const char *, size_t);\nchar  *strstr(c'
+    'onst char *, const char *);\nchar  *strchr(const char *, int);\nfloat  str'
+    'tof(const char *, char **);\ndouble strtod(const char *, char **);\n\n/* --'
+    ' Character classification (kernel: linux/ctype.h) -------------------- *'
+    '/\nint isspace(int);\nint isdigit(int);\nint isalpha(int);\nint tolower(int)'
+    ';\nint toupper(int);\n\n/* -- Abnormal termination ------------------------'
+    '------------------------ *\n *  Uncaught btrc errors call exit()/abort().'
+    '\n *  kernel:  route to BUG()/panic() or a controlled module-unload path.'
+    '      */\n_Noreturn void abort(void);\n_Noreturn void exit(int);\n\n/* -- Fl'
+    'oating-point math (only if the program uses the Math module) ------ *\n *'
+    '  kernel: no libm — supply your own or avoid floating point in-kernel.  '
+    '   */\ndouble sqrt(double);\ndouble pow(double, double);\ndouble sin(double'
+    ');\ndouble cos(double);\ndouble floor(double);\ndouble ceil(double);\ndouble'
+    ' round(double);\ndouble fmod(double, double);\ndouble fabs(double);\n\n/* --'
+    ' Non-local control flow (only if the program uses try/catch) --------- *'
+    '\n *  jmp_buf is target-specific and cannot be guessed portably. Name a s'
+    'him\n *  that owns its type plus setjmp/longjmp declarations and implemen'
+    'tation.  */\n#ifdef BTRC_RT_NEEDS_SETJMP\n#ifndef BTRC_RT_SETJMP_HEADER\n#e'
+    'rror "try/catch freestanding builds require BTRC_RT_SETJMP_HEADER"\n#endi'
+    'f\n#include BTRC_RT_SETJMP_HEADER\n#endif\n\n/* -- Threads (Thread<T>/Mutex<'
+    'T>) ---------------------------------------- *\n *  Backed by pthreads. A'
+    ' freestanding program using threads must name a\n *  compatible shim head'
+    'er, for example:\n *    -DBTRC_RT_PTHREAD_HEADER=\'"my_pthread_shim.h"\'\n *'
+    '  The shim owns pthread_t/pthread_mutex_t and every pthread_* declaratio'
+    'n.  */\n#ifdef BTRC_RT_NEEDS_PTHREAD\n#ifndef BTRC_RT_PTHREAD_HEADER\n#erro'
+    'r "threaded freestanding builds require BTRC_RT_PTHREAD_HEADER"\n#endif\n#'
+    'include BTRC_RT_PTHREAD_HEADER\n#endif\n\n#ifdef BTRC_FREESTANDING_IMPL\n/* '
+    '======================================================== *\n * REFERENCE '
+    'RUNTIME — a self-contained core implementation with no libc.   *\n * Defi'
+    'ne BTRC_FREESTANDING_IMPL in exactly one translation unit.            *\n'
+    ' * Replace BTRC_RT_PUTS/BTRC_RT_TRAP and the bump allocator for real tar'
+    'gets. *\n * Floating formatted-output precision is intentionally bounded '
+    'to 18 digits. *\n * Try/catch and threads intentionally require target-pr'
+    'ovided shims.         *\n * ============================================='
+    '============================ */\n#include <stdarg.h>   /* freestanding-co'
+    'nforming per C11 7.16 */\n\nvoid *memset(void *dest, int value, size_t cou'
+    'nt) {\n    unsigned char *out = dest;\n    while (count-- > 0U) *out++ = ('
+    'unsigned char)value;\n    return dest;\n}\n\nvoid *memcpy(void *dest, const '
+    'void *source, size_t count) {\n    unsigned char *out = dest;\n    const u'
+    'nsigned char *in = source;\n    while (count-- > 0U) *out++ = *in++;\n    '
+    'return dest;\n}\n\nvoid *memmove(void *dest, const void *source, size_t cou'
+    'nt) {\n    unsigned char *out = dest;\n    const unsigned char *in = sourc'
+    'e;\n    uintptr_t out_address = (uintptr_t)dest;\n    uintptr_t in_address'
+    ' = (uintptr_t)source;\n    if (out_address <= in_address || out_address -'
+    ' in_address >= count) {\n        while (count-- > 0U) *out++ = *in++;\n   '
+    ' } else {\n        out += count;\n        in += count;\n        while (coun'
+    't-- > 0U) *--out = *--in;\n    }\n    return dest;\n}\n\nint memcmp(const voi'
+    'd *left, const void *right, size_t count) {\n    const unsigned char *a ='
+    ' left;\n    const unsigned char *b = right;\n    while (count-- > 0U) {\n  '
+    '      if (*a != *b) return (int)*a - (int)*b;\n        a++;\n        b++;\n'
+    '    }\n    return 0;\n}\n\n#ifndef BTRC_RT_ARENA_BYTES\n#define BTRC_RT_ARENA'
+    '_BYTES (1u << 22)\n#endif\n#define BTRC_RT_ALIGNMENT ((size_t)_Alignof(max'
+    '_align_t))\n#define BTRC_RT_HEADER_BYTES \\\n    ((sizeof(size_t) + BTRC_RT'
+    '_ALIGNMENT - 1U) / BTRC_RT_ALIGNMENT * BTRC_RT_ALIGNMENT)\nstatic union {'
+    '\n    max_align_t alignment;\n    unsigned char bytes[BTRC_RT_ARENA_BYTES]'
+    ';\n} __btrc_arena;\nstatic size_t __btrc_arena_offset = 0U;\n\nvoid *malloc('
+    'size_t size) {\n    if (size > SIZE_MAX - (BTRC_RT_ALIGNMENT - 1U)) retur'
+    'n (void *)0;\n    size_t aligned = (size + BTRC_RT_ALIGNMENT - 1U)\n      '
+    '  / BTRC_RT_ALIGNMENT * BTRC_RT_ALIGNMENT;\n    if (aligned > SIZE_MAX - '
+    'BTRC_RT_HEADER_BYTES) return (void *)0;\n    size_t total = BTRC_RT_HEADE'
+    'R_BYTES + aligned;\n    if (total > sizeof __btrc_arena.bytes - __btrc_ar'
+    'ena_offset) return (void *)0;\n    unsigned char *block = __btrc_arena.by'
+    'tes + __btrc_arena_offset;\n    __btrc_arena_offset += total;\n    memcpy('
+    'block, &size, sizeof size);\n    return block + BTRC_RT_HEADER_BYTES;\n}\n\n'
+    'void free(void *pointer) { (void)pointer; }\n\nvoid *calloc(size_t count, '
+    'size_t size) {\n    if (size != 0U && count > SIZE_MAX / size) return (vo'
+    'id *)0;\n    size_t total = count * size;\n    void *result = malloc(total'
+    ');\n    if (result) memset(result, 0, total);\n    return result;\n}\n\nvoid '
+    '*realloc(void *pointer, size_t size) {\n    if (!pointer) return malloc(s'
+    'ize);\n    size_t old_size = 0U;\n    memcpy(&old_size, (unsigned char *)p'
+    'ointer - BTRC_RT_HEADER_BYTES, sizeof old_size);\n    void *result = mall'
+    'oc(size);\n    if (result) memcpy(result, pointer, old_size < size ? old_'
+    'size : size);\n    return result;\n}\n\nsize_t strlen(const char *value) {\n '
+    '   const char *end = value;\n    while (*end) end++;\n    return (size_t)('
+    'end - value);\n}\n\nint strcmp(const char *left, const char *right) {\n    w'
+    'hile (*left && *left == *right) { left++; right++; }\n    return (int)(un'
+    'signed char)*left - (int)(unsigned char)*right;\n}\n\nint strncmp(const cha'
+    'r *left, const char *right, size_t count) {\n    while (count > 0U && *le'
+    'ft && *left == *right) { left++; right++; count--; }\n    return count ? '
+    '(int)(unsigned char)*left - (int)(unsigned char)*right : 0;\n}\n\nchar *str'
+    'cpy(char *dest, const char *source) {\n    char *result = dest;\n    while'
+    " ((*dest++ = *source++) != '\\0') {}\n    return result;\n}\n\nchar *strncpy("
+    'char *dest, const char *source, size_t count) {\n    size_t index = 0U;\n '
+    "   while (index < count && source[index] != '\\0') {\n        dest[index] "
+    '= source[index];\n        index++;\n    }\n    while (index < count) dest[i'
+    "ndex++] = '\\0';\n    return dest;\n}\n\nchar *strchr(const char *value, int "
+    'needle) {\n    do {\n        if (*value == (char)needle) return (char *)va'
+    "lue;\n    } while (*value++ != '\\0');\n    return (char *)0;\n}\n\nchar *strs"
+    'tr(const char *haystack, const char *needle) {\n    if (!*needle) return '
+    '(char *)haystack;\n    for (; *haystack; haystack++) {\n        const char'
+    ' *left = haystack;\n        const char *right = needle;\n        while (*l'
+    'eft && *right && *left == *right) { left++; right++; }\n        if (!*rig'
+    'ht) return (char *)haystack;\n    }\n    return (char *)0;\n}\n\nint isspace('
+    "int value) {\n    return value == ' ' || value == '\\t' || value == '\\n'\n "
+    "       || value == '\\r' || value == '\\v' || value == '\\f';\n}\nint isdigit"
+    "(int value) { return value >= '0' && value <= '9'; }\nint isalpha(int val"
+    "ue) {\n    return (value >= 'a' && value <= 'z') || (value >= 'A' && valu"
+    "e <= 'Z');\n}\nint tolower(int value) { return value >= 'A' && value <= 'Z"
+    "' ? value + 32 : value; }\nint toupper(int value) { return value >= 'a' &"
+    "& value <= 'z' ? value - 32 : value; }\n\nstatic long double __btrc_rt_par"
+    'se_real(const char *text, char **end_pointer) {\n    const char *start = '
+    'text;\n    while (isspace((unsigned char)*text)) text++;\n    bool negativ'
+    "e = false;\n    if (*text == '-' || *text == '+') { negative = *text == '"
+    "-'; text++; }\n    long double value = 0.0L;\n    bool any = false;\n    wh"
+    'ile (isdigit((unsigned char)*text)) {\n        unsigned int digit = (unsi'
+    "gned int)(*text++ - '0');\n        any = true;\n        value = value > (L"
+    'DBL_MAX - (long double)digit) / 10.0L\n            ? LDBL_MAX : value * 1'
+    "0.0L + (long double)digit;\n    }\n    if (*text == '.') {\n        const c"
+    'har *fraction_start = text++;\n        long double scale = 0.1L;\n        '
+    'while (isdigit((unsigned char)*text)) {\n            unsigned int digit ='
+    " (unsigned int)(*text++ - '0');\n            any = true;\n            if ("
+    'value < LDBL_MAX) value += (long double)digit * scale;\n            scale'
+    ' /= 10.0L;\n        }\n        if (!any) text = fraction_start;\n    }\n    '
+    "if (any && (*text == 'e' || *text == 'E')) {\n        const char *exponen"
+    't_start = text++;\n        bool exponent_negative = false;\n        if (*t'
+    "ext == '-' || *text == '+') {\n            exponent_negative = *text == '"
+    "-';\n            text++;\n        }\n        int exponent = 0;\n        bool"
+    ' exponent_any = false;\n        while (isdigit((unsigned char)*text)) {\n '
+    '           exponent_any = true;\n            if (exponent <= 999) exponen'
+    "t = exponent * 10 + (*text - '0');\n            else exponent = 10000;\n  "
+    '          text++;\n        }\n        if (!exponent_any) text = exponent_s'
+    'tart;\n        else if (exponent_negative) while (exponent-- > 0 && value'
+    ' != 0.0L) value /= 10.0L;\n        else while (exponent-- > 0 && value < '
+    'LDBL_MAX) {\n            value = value > LDBL_MAX / 10.0L ? LDBL_MAX : va'
+    'lue * 10.0L;\n        }\n    }\n    if (end_pointer) *end_pointer = (char *'
+    ')(any ? text : start);\n    if (!any) return 0.0L;\n    return negative ? '
+    '-value : value;\n}\n\nfloat strtof(const char *text, char **end_pointer) {\n'
+    '    return (float)__btrc_rt_parse_real(text, end_pointer);\n}\ndouble strt'
+    'od(const char *text, char **end_pointer) {\n    return (double)__btrc_rt_'
+    'parse_real(text, end_pointer);\n}\n\n#ifndef BTRC_RT_PUTS\nvoid __btrc_rt_pu'
+    'ts(const char *text, size_t length) { (void)text; (void)length; }\n#defin'
+    'e BTRC_RT_PUTS __btrc_rt_puts\n#endif\n#ifndef BTRC_RT_TRAP\n_Noreturn void'
+    ' __btrc_rt_trap(void) { for (;;) {} }\n#define BTRC_RT_TRAP __btrc_rt_tra'
+    'p\n#endif\n_Noreturn void abort(void) { BTRC_RT_TRAP(); for (;;) {} }\n_Nor'
+    'eturn void exit(int code) { (void)code; BTRC_RT_TRAP(); for (;;) {} }\nvo'
+    'id *stderr = (void *)0;\n\ntypedef struct {\n    char *out;\n    size_t cap;'
+    '\n    size_t pos;\n} __btrc_rt_sink;\n\nstatic void __btrc_rt_put(__btrc_rt_'
+    'sink *sink, char value) {\n    if (sink->out && sink->pos + 1U < sink->ca'
+    'p) sink->out[sink->pos] = value;\n    sink->pos++;\n}\n\nstatic void __btrc_'
+    'rt_pad(__btrc_rt_sink *sink, char value, int count) {\n    while (count--'
+    ' > 0) __btrc_rt_put(sink, value);\n}\n\nstatic int __btrc_rt_digits(\n      '
+    '  char *reversed, uintmax_t value, unsigned int base, bool upper) {\n    '
+    'const char *alphabet = upper\n        ? "0123456789ABCDEFGHIJKLMNOPQRSTUV'
+    'WXYZ"\n        : "0123456789abcdefghijklmnopqrstuvwxyz";\n    int length ='
+    ' 0;\n    do {\n        reversed[length++] = alphabet[value % base];\n      '
+    '  value /= base;\n    } while (value != 0U);\n    return length;\n}\n\nstatic'
+    ' void __btrc_rt_emit_integer(\n        __btrc_rt_sink *sink, uintmax_t va'
+    'lue, bool negative,\n        unsigned int base, bool upper, bool alternat'
+    'e, int width,\n        int precision, bool zero, bool left, bool plus, bo'
+    'ol space) {\n    char reversed[sizeof(uintmax_t) * CHAR_BIT + 1U];\n    in'
+    't digits = value == 0U && precision == 0\n        ? 0 : __btrc_rt_digits('
+    "reversed, value, base, upper);\n    char sign = negative ? '-' : plus ? '"
+    '+\' : space ? \' \' : \'\\0\';\n    const char *prefix = "";\n    int prefix_len'
+    'gth = sign ? 1 : 0;\n    if (alternate && value != 0U && base == 16U) {\n '
+    '       prefix = upper ? "0X" : "0x";\n        prefix_length += 2;\n    } e'
+    'lse if (alternate && base == 8U && (digits == 0 || reversed[digits - 1] '
+    '!= \'0\')) {\n        prefix = "0";\n        prefix_length += 1;\n    }\n    i'
+    'nt leading_zeroes = precision > digits ? precision - digits : 0;\n    int'
+    ' padding = width - prefix_length - leading_zeroes - digits;\n    if (!lef'
+    "t && (!zero || precision >= 0)) __btrc_rt_pad(sink, ' ', padding);\n    i"
+    'f (sign) __btrc_rt_put(sink, sign);\n    while (*prefix) __btrc_rt_put(si'
+    'nk, *prefix++);\n    if (!left && zero && precision < 0) __btrc_rt_pad(si'
+    "nk, '0', padding);\n    __btrc_rt_pad(sink, '0', leading_zeroes);\n    whi"
+    'le (digits-- > 0) __btrc_rt_put(sink, reversed[digits]);\n    if (left) _'
+    "_btrc_rt_pad(sink, ' ', padding);\n}\n\n\nstatic int __btrc_rt_normalize(lon"
+    'g double *value) {\n    int exponent = 0;\n    if (*value == 0.0L) return '
+    '0;\n    while (*value >= 10.0L) { *value /= 10.0L; exponent++; }\n    whil'
+    'e (*value < 1.0L) { *value *= 10.0L; exponent--; }\n    return exponent;\n'
+    '}\n\nstatic int __btrc_rt_next_digit(long double *value) {\n    int digit ='
+    ' (int)*value;\n    if (digit < 0) digit = 0;\n    if (digit > 9) digit = 9'
+    ';\n    *value = (*value - (long double)digit) * 10.0L;\n    if (*value < 0'
+    '.0L) *value = 0.0L;\n    return digit;\n}\n\nstatic void __btrc_rt_emit_expo'
+    'nent(\n        __btrc_rt_sink *sink, int exponent, bool upper) {\n    char'
+    " reversed[16];\n    int length;\n    __btrc_rt_put(sink, upper ? 'E' : 'e'"
+    ");\n    if (exponent < 0) { __btrc_rt_put(sink, '-'); exponent = -exponen"
+    "t; }\n    else __btrc_rt_put(sink, '+');\n    length = __btrc_rt_digits(re"
+    'versed, (uintmax_t)exponent, 10U, false);\n    if (length < 2) __btrc_rt_'
+    "put(sink, '0');\n    while (length-- > 0) __btrc_rt_put(sink, reversed[le"
+    'ngth]);\n}\n\nstatic void __btrc_rt_emit_fixed_body(\n        __btrc_rt_sink'
+    ' *sink, long double value, int precision) {\n    long double rounding = 0'
+    '.5L;\n    for (int i = 0; i < precision; ++i) rounding /= 10.0L;\n    long'
+    ' double rounded = value + rounding;\n    if (rounded != 0.0L && rounded +'
+    ' rounded == rounded) rounded = value;\n    value = rounded;\n    int expon'
+    'ent = __btrc_rt_normalize(&value);\n    if (rounded == 0.0L || exponent <'
+    " 0) {\n        __btrc_rt_put(sink, '0');\n    } else {\n        for (int pl"
+    'ace = exponent; place >= 0; --place)\n            __btrc_rt_put(sink, (ch'
+    "ar)('0' + __btrc_rt_next_digit(&value)));\n    }\n    if (precision <= 0) "
+    "return;\n    __btrc_rt_put(sink, '.');\n    for (int place = -1; place >= "
+    '-precision; --place) {\n        int digit = place > exponent || rounded ='
+    '= 0.0L\n            ? 0 : __btrc_rt_next_digit(&value);\n        __btrc_rt'
+    "_put(sink, (char)('0' + digit));\n    }\n}\n\nstatic int __btrc_rt_significa"
+    'nt_digits(\n        long double *value, int count, unsigned char *digits)'
+    ' {\n    if (*value == 0.0L) {\n        for (int i = 0; i < count; ++i) dig'
+    'its[i] = 0U;\n        return 0;\n    }\n    int exponent = __btrc_rt_normal'
+    'ize(value);\n    long double rounding = 0.5L;\n    for (int i = 1; i < cou'
+    'nt; ++i) rounding /= 10.0L;\n    *value += rounding;\n    if (*value >= 10'
+    '.0L) { *value /= 10.0L; exponent++; }\n    for (int i = 0; i < count; ++i'
+    ')\n        digits[i] = (unsigned char)__btrc_rt_next_digit(value);\n    re'
+    'turn exponent;\n}\n\nstatic void __btrc_rt_emit_scientific_body(\n        __'
+    'btrc_rt_sink *sink, long double value, int precision, bool upper) {\n    '
+    'unsigned char digits[20];\n    int count = precision + 1;\n    int exponen'
+    't = __btrc_rt_significant_digits(&value, count, digits);\n    __btrc_rt_p'
+    "ut(sink, (char)('0' + digits[0]));\n    if (precision > 0) {\n        __bt"
+    "rc_rt_put(sink, '.');\n        for (int i = 1; i < count; ++i)\n          "
+    "  __btrc_rt_put(sink, (char)('0' + digits[i]));\n    }\n    __btrc_rt_emit"
+    '_exponent(sink, exponent, upper);\n}\n\nstatic void __btrc_rt_emit_general_'
+    'body(\n        __btrc_rt_sink *sink, long double value, int precision,\n  '
+    '      bool upper, bool alternate) {\n    unsigned char digits[18];\n    in'
+    't exponent = __btrc_rt_significant_digits(&value, precision, digits);\n  '
+    '  int last = precision - 1;\n    if (!alternate) while (last >= 0 && digi'
+    "ts[last] == 0) last--;\n    if (last < 0) { __btrc_rt_put(sink, '0'); ret"
+    'urn; }\n    if (exponent < -4 || exponent >= precision) {\n        __btrc_'
+    "rt_put(sink, (char)('0' + digits[0]));\n        if (last > 0 || alternate"
+    ") {\n            __btrc_rt_put(sink, '.');\n            for (int i = 1; i "
+    "<= last; ++i)\n                __btrc_rt_put(sink, (char)('0' + digits[i]"
+    '));\n        }\n        __btrc_rt_emit_exponent(sink, exponent, upper);\n  '
+    '      return;\n    }\n    if (exponent < 0) {\n        __btrc_rt_put(sink, '
+    "'0');\n        __btrc_rt_put(sink, '.');\n        for (int place = -1; pla"
+    "ce > exponent; --place) __btrc_rt_put(sink, '0');\n        for (int i = 0"
+    "; i <= last; ++i)\n            __btrc_rt_put(sink, (char)('0' + digits[i]"
+    '));\n        return;\n    }\n    for (int place = 0; place <= exponent; ++p'
+    'lace) {\n        int digit = place < precision ? digits[place] : 0;\n     '
+    "   __btrc_rt_put(sink, (char)('0' + digit));\n    }\n    if (last > expone"
+    "nt || alternate) {\n        __btrc_rt_put(sink, '.');\n        for (int i "
+    "= exponent + 1; i <= last; ++i)\n            __btrc_rt_put(sink, (char)('"
+    "0' + digits[i]));\n    }\n}\n\nstatic void __btrc_rt_emit_real_body(\n       "
+    ' __btrc_rt_sink *sink, long double value, char spec,\n        int precisi'
+    "on, bool alternate) {\n    bool upper = spec == 'F' || spec == 'E' || spe"
+    "c == 'G';\n    char lower = upper ? (char)(spec + ('a' - 'A')) : spec;\n  "
+    '  if (value != value) {\n        const char *word = upper ? "NAN" : "nan"'
+    ';\n        while (*word) __btrc_rt_put(sink, *word++);\n    } else if (val'
+    'ue != 0.0L && value + value == value) {\n        const char *word = upper'
+    ' ? "INF" : "inf";\n        while (*word) __btrc_rt_put(sink, *word++);\n  '
+    "  } else if (lower == 'f') {\n        __btrc_rt_emit_fixed_body(sink, val"
+    "ue, precision);\n    } else if (lower == 'e') {\n        __btrc_rt_emit_sc"
+    'ientific_body(sink, value, precision, upper);\n    } else {\n        __btr'
+    'c_rt_emit_general_body(sink, value, precision, upper, alternate);\n    }\n'
+    '}\n\nstatic void __btrc_rt_emit_real(\n        __btrc_rt_sink *sink, long d'
+    'ouble value, char spec, int width,\n        int precision, bool zero, boo'
+    'l left, bool plus, bool space,\n        bool alternate) {\n    bool negati'
+    've = value < 0.0L;\n    if (negative) value = -value;\n    char sign = neg'
+    "ative ? '-' : plus ? '+' : space ? ' ' : '\\0';\n    __btrc_rt_sink count "
+    '= {0};\n    __btrc_rt_emit_real_body(&count, value, spec, precision, alte'
+    'rnate);\n    int padding = width - (int)count.pos - (sign ? 1 : 0);\n    i'
+    "f (!left && !zero) __btrc_rt_pad(sink, ' ', padding);\n    if (sign) __bt"
+    "rc_rt_put(sink, sign);\n    if (!left && zero) __btrc_rt_pad(sink, '0', p"
+    'adding);\n    __btrc_rt_emit_real_body(sink, value, spec, precision, alte'
+    "rnate);\n    if (left) __btrc_rt_pad(sink, ' ', padding);\n}\n\nstatic size_"
+    't __btrc_fmt(char *out, size_t cap, const char *fmt, va_list ap) {\n    _'
+    '_btrc_rt_sink sink = {out, cap, 0U};\n    while (*fmt) {\n        if (*fmt'
+    " != '%') { __btrc_rt_put(&sink, *fmt++); continue; }\n        fmt++;\n    "
+    '    bool left = false, plus = false, space = false, alternate = false, z'
+    'ero = false;\n        bool flags = true;\n        while (flags) {\n        '
+    "    switch (*fmt) {\n            case '-': left = true; fmt++; break;\n   "
+    "         case '+': plus = true; fmt++; break;\n            case ' ': spac"
+    "e = true; fmt++; break;\n            case '#': alternate = true; fmt++; b"
+    "reak;\n            case '0': zero = true; fmt++; break;\n            defau"
+    'lt: flags = false; break;\n            }\n        }\n        int width = 0;'
+    "\n        if (*fmt == '*') {\n            width = va_arg(ap, int);\n       "
+    '     fmt++;\n            if (width < 0) {\n                left = true;\n  '
+    '              width = width == INT_MIN ? INT_MAX : -width;\n            }'
+    "\n        }\n        else while (*fmt >= '0' && *fmt <= '9') {\n           "
+    " if (width <= (INT_MAX - 9) / 10) width = width * 10 + (*fmt - '0');\n   "
+    '         fmt++;\n        }\n        int precision = -1;\n        if (*fmt ='
+    "= '.') {\n            fmt++; precision = 0;\n            if (*fmt == '*') "
+    '{ precision = va_arg(ap, int); fmt++; }\n            else while (*fmt >= '
+    "'0' && *fmt <= '9') {\n                if (precision <= (INT_MAX - 9) / 1"
+    "0) precision = precision * 10 + (*fmt - '0');\n                fmt++;\n   "
+    '         }\n            if (precision < 0) precision = -1;\n        }\n    '
+    "    int length = 0;\n        if (*fmt == 'h') { fmt++; length = *fmt == '"
+    "h' ? (fmt++, -2) : -1; }\n        else if (*fmt == 'l') { fmt++; length ="
+    " *fmt == 'l' ? (fmt++, 2) : 1; }\n        else if (*fmt == 'j') { fmt++; "
+    "length = 3; }\n        else if (*fmt == 'z') { fmt++; length = 4; }\n     "
+    "   else if (*fmt == 't') { fmt++; length = 5; }\n        else if (*fmt =="
+    " 'L') { fmt++; length = 6; }\n        char spec = *fmt;\n        if (!spec"
+    ") break;\n        fmt++;\n        if (spec == 'd' || spec == 'i') {\n      "
+    '      intmax_t signed_value = length == 1 ? (intmax_t)va_arg(ap, long)\n '
+    '               : length == 2 ? (intmax_t)va_arg(ap, long long)\n         '
+    '       : length == 3 ? va_arg(ap, intmax_t)\n                : length == '
+    '4 || length == 5 ? (intmax_t)va_arg(ap, ptrdiff_t)\n                : (in'
+    'tmax_t)va_arg(ap, int);\n            bool negative = signed_value < 0;\n  '
+    '          uintmax_t magnitude = negative\n                ? (uintmax_t)(-'
+    '(signed_value + 1)) + 1U : (uintmax_t)signed_value;\n            __btrc_r'
+    't_emit_integer(&sink, magnitude, negative, 10U, false,\n                f'
+    'alse, width, precision, zero, left, plus, space);\n        } else if (spe'
+    "c == 'u' || spec == 'o' || spec == 'x' || spec == 'X') {\n            uin"
+    'tmax_t value = length == 1 ? (uintmax_t)va_arg(ap, unsigned long)\n      '
+    '          : length == 2 ? (uintmax_t)va_arg(ap, unsigned long long)\n    '
+    '            : length == 3 ? va_arg(ap, uintmax_t)\n                : leng'
+    'th == 4 ? (uintmax_t)va_arg(ap, size_t)\n                : length == 5 ? '
+    '(uintmax_t)va_arg(ap, uintptr_t)\n                : (uintmax_t)va_arg(ap,'
+    " unsigned int);\n            unsigned int base = spec == 'o' ? 8U : (spec"
+    " == 'x' || spec == 'X' ? 16U : 10U);\n            __btrc_rt_emit_integer("
+    "&sink, value, false, base, spec == 'X',\n                alternate, width"
+    ", precision, zero, left, false, false);\n        } else if (spec == 'f' |"
+    "| spec == 'F' || spec == 'e' || spec == 'E'\n                || spec == '"
+    "g' || spec == 'G') {\n            long double value = length == 6 ? va_ar"
+    'g(ap, long double)\n                                            : (long d'
+    'ouble)va_arg(ap, double);\n            int real_precision = precision < 0'
+    " ? 6 : precision;\n            if ((spec == 'g' || spec == 'G') && real_p"
+    'recision == 0) real_precision = 1;\n            if (real_precision > 18) '
+    'real_precision = 18;\n            __btrc_rt_emit_real(&sink, value, spec,'
+    ' width, real_precision,\n                zero, left, plus, space, alterna'
+    "te);\n        } else if (spec == 'c') {\n            int padding = width -"
+    " 1;\n            if (!left) __btrc_rt_pad(&sink, ' ', padding);\n         "
+    '   __btrc_rt_put(&sink, (char)va_arg(ap, int));\n            if (left) __'
+    "btrc_rt_pad(&sink, ' ', padding);\n        } else if (spec == 's') {\n    "
+    '        const char *value = va_arg(ap, const char *);\n            if (!v'
+    'alue) value = "(null)";\n            size_t length_value = strlen(value);'
+    '\n            if (precision >= 0 && length_value > (size_t)precision) len'
+    'gth_value = (size_t)precision;\n            int padding = length_value < '
+    '(size_t)width ? width - (int)length_value : 0;\n            if (!left) __'
+    "btrc_rt_pad(&sink, ' ', padding);\n            for (size_t i = 0; i < len"
+    'gth_value; ++i) __btrc_rt_put(&sink, value[i]);\n            if (left) __'
+    "btrc_rt_pad(&sink, ' ', padding);\n        } else if (spec == 'p') {\n    "
+    '        uintptr_t value = (uintptr_t)va_arg(ap, void *);\n            __b'
+    'trc_rt_emit_integer(&sink, (uintmax_t)value, false, 16U, false,\n        '
+    '        true, width, precision, zero, left, false, false);\n        } els'
+    "e if (spec == '%') {\n            __btrc_rt_put(&sink, '%');\n        } el"
+    "se {\n            __btrc_rt_put(&sink, '%');\n            __btrc_rt_put(&s"
+    'ink, spec);\n        }\n    }\n    if (out && cap) out[sink.pos < cap ? sin'
+    "k.pos : cap - 1U] = '\\0';\n    return sink.pos;\n}\n\nint snprintf(char *out"
+    ', size_t cap, const char *format, ...) {\n    va_list args;\n    va_start('
+    'args, format);\n    size_t length = __btrc_fmt(out, cap, format, args);\n '
+    '   va_end(args);\n    return length > (size_t)INT_MAX ? -1 : (int)length;'
+    '\n}\nstatic int __btrc_rt_vprint(const char *format, va_list args) {\n    v'
+    'a_list count_args;\n    va_copy(count_args, args);\n    size_t length = __'
+    'btrc_fmt((char *)0, 0U, format, count_args);\n    va_end(count_args);\n   '
+    ' if (length > (size_t)INT_MAX || length == SIZE_MAX) return -1;\n    char'
+    ' *buffer = malloc(length + 1U);\n    if (!buffer) return -1;\n    (void)__'
+    'btrc_fmt(buffer, length + 1U, format, args);\n    BTRC_RT_PUTS(buffer, le'
+    'ngth);\n    free(buffer);\n    return (int)length;\n}\nint printf(const char'
+    ' *format, ...) {\n    va_list args;\n    va_start(args, format);\n    int r'
+    'esult = __btrc_rt_vprint(format, args);\n    va_end(args);\n    return res'
+    'ult;\n}\nint fprintf(void *stream, const char *format, ...) {\n    (void)st'
+    'ream;\n    va_list args;\n    va_start(args, format);\n    int result = __b'
+    'trc_rt_vprint(format, args);\n    va_end(args);\n    return result;\n}\n\n#en'
+    'dif /* BTRC_FREESTANDING_IMPL */\n\n#endif /* BTRC_FREESTANDING */\n\n#endif'
+    ' /* BTRC_RT_H */\n'
 )

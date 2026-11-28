@@ -115,6 +115,8 @@ class LoweringSession:
     hosted_result_conversion_requests: dict[int, tuple[str, object]] = field(default_factory=dict)
     runtime_helpers: RuntimeHelperSelection = field(default_factory=RuntimeHelperSelection)
     runtime_headers: set[str] = field(default_factory=set)
+    # A C type of the unit names a record of btrc_gpu_driver.h (gpu-native.md 2.10).
+    uses_gpu_driver: bool = False
     deferred_specializations: list[object] = field(default_factory=list)
     pending_lambdas: list[object] = field(default_factory=list)
     pending_thread_spawns: list[object] = field(default_factory=list)
@@ -123,7 +125,6 @@ class LoweringSession:
     enum_lowering_members: frozenset[str] = field(default_factory=frozenset)
     current_property_backing: str | None = None
     current_class: object | None = None
-    gpu_cpu_index: str | None = None
     current_class_name: str = ""
     current_return_c_type: str = "int"
     current_return_type: TypeExpr | None = field(default_factory=lambda: TypeExpr(base="int"))

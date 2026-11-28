@@ -1,21 +1,23 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] scaleArray(float[] a, float factor) {
-	int i = gpu_id();
-	return a[i] * factor;
+@gpu compute void scaleArray(ElementIndex element, ReadBuffer<float> a, float factor, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] * factor;
+	return;
 }
 
-@gpu float[] addArrays(float[] a, float[] b) {
-	int i = gpu_id();
-	return a[i] + b[i];
+@gpu compute void addArrays(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] + b[i];
+	return;
 }
 
 int main() {
 	int a = 5;
 	int scaled = a * 3;
 	int result = scaled + 10;
-	assert(scaled == 15);
-	assert(result == 25);
+	Expect.isTrue(scaled == 15);
+	Expect.isTrue(result == 25);
 	print("PASS: test_gpu_chain_two_kernels");
 	return 0;
 }

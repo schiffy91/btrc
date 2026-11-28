@@ -42,6 +42,9 @@ class Parser {
 	 * start has passed yet (docs/design/doc-comments.md). */
 	private Vector<Node> docNodes;
 	private int docCursor = 0;
+	/* Parameters annotated '@vertex_input' that no '@gpu vertex' declaration
+	 * has claimed yet. */
+	private Vector<Node> vertexInputParams;
 
 	public Parser(Vector<Token> tokens, GrammarInfo grammar) {
 		self.tokens = tokens;
@@ -49,6 +52,7 @@ class Parser {
 		self.grammar = grammar;
 		self.failed = false;
 		self.diagnostic = "";
+		self.vertexInputParams = [];
 		self.docNodes = [];
 	}
 
@@ -263,9 +267,22 @@ class Parser {
 			int first = declarations.length;
 			self.parseTopLevelItemInto(declarations);
 			self.document(doc, declarations, first);
+			self.refuseUnclaimedVertexInput();
 		}
 		if (self.docNodes.length > 0) { prog.docCommentsStorage = self.docNodes; }
 		return prog;
+	}
+
+	/* A '@vertex_input' parameter outside a function's or method's own list
+	 * (a lambda, an interface method, an enum variant) is refused once its
+	 * top-level item has parsed. As in the reference, this refusal is not
+	 * turned into B1 by a directive that follows the item. */
+	private void refuseUnclaimedVertexInput() {
+		if (self.failed || self.vertexInputParams.length == 0) { return; }
+		Node stray = self.vertexInputParams.get(0);
+		self.failed = true;
+		self.diagnostic = Parser.vertexInputPlacementMessage() + f" at {stray.line}:{stray.col}";
+		self.pos = self.tokens.length - 1;
 	}
 
 	/* One top-level item; a declaration contributes one node per declarator. */
@@ -282,14 +299,12 @@ class Parser {
 			return;
 		}
 
-		bool isGpu = false;
+		self.refuseFieldAnnotation();
 		bool isRealtime = false;
 		bool keepReturn = false;
-		if (tok.type == "AT_GPU") {
-			isGpu = true;
-			self.advance();
-			tok = self.peek();
-		}
+		Node? gpu = self.parseGpuStage();
+		bool isGpu = gpu != null;
+		tok = self.peek();
 		if (tok.type == "AT_REALTIME") {
 			isRealtime = true;
 			self.advance();
@@ -357,18 +372,13 @@ class Parser {
 		}
 
 		if (self.isTypeStartTok(tok)) {
-			self.parseFunctionOrVarDeclInto(declarations, isGpu, isRealtime, keepReturn);
+			self.parseFunctionOrVarDeclInto(declarations, gpu, isRealtime, keepReturn);
 			return;
 		}
 
-		// A stray file-scope `;` is not ISO C (C11 6.9).
-		if (tok.type == "SEMICOLON") {
-			self.failAt("Unexpected token ';' at top level", tok);
-			return;
-		}
-
-		// Fallback: treat as function/var.
-		self.parseFunctionOrVarDeclInto(declarations, isGpu, isRealtime, keepReturn);
+		// Nothing else starts an item: a stray file-scope `;` is not ISO C
+		// (C11 6.9), and an annotation has no declaration to mark here.
+		self.failAt(f"Unexpected token '{tok.value}' at top level", tok);
 	}
 
 	/* ---- Import declaration ---- */
@@ -551,11 +561,9 @@ class Parser {
 		}
 
 		bool isOverride = self.matchTok("OVERRIDE");
-		bool isGpu = false;
-		if (self.check("AT_GPU")) {
-			isGpu = true;
-			self.advance();
-		}
+		self.refuseFieldAnnotation();
+		Node? gpu = self.parseGpuStage();
+		bool isGpu = gpu != null;
 
 		bool isRealtime = false;
 		if (self.check("AT_REALTIME")) {
@@ -587,7 +595,7 @@ class Parser {
 		// Constructor: next is '(' -> the "type" is the name.
 		if (self.check("LPAREN")) {
 			if (isOverride) { self.failAt("override can only be applied to non-constructor methods", self.peek()); }
-			Node constructor = self.parseMethodRest(access, typeExpr, typeExpr.base, isGpu, isRealtime, tok.line, tok.col, typeExpr.line, typeExpr.col, isAbstractMethod, isOverride, keepReturn);
+			Node constructor = self.parseMethodRest(access, typeExpr, typeExpr.base, gpu, isRealtime, tok.line, tok.col, typeExpr.line, typeExpr.col, isAbstractMethod, isOverride, keepReturn);
 			constructor.isConstructor = true;
 			members.push(constructor);
 			return;
@@ -597,7 +605,7 @@ class Parser {
 		string name = nameTok.value;
 
 		if (self.check("LT") || self.check("LPAREN")) {
-			members.push(self.parseMethodRest(access, typeExpr, name, isGpu, isRealtime, tok.line, tok.col, nameTok.line, nameTok.col, isAbstractMethod, isOverride, keepReturn));
+			members.push(self.parseMethodRest(access, typeExpr, name, gpu, isRealtime, tok.line, tok.col, nameTok.line, nameTok.col, isAbstractMethod, isOverride, keepReturn));
 			return;
 		}
 		if (isOverride) { self.failAt("override can only be applied to non-constructor methods", nameTok); }
@@ -628,13 +636,14 @@ class Parser {
 		}
 	}
 
-	public Node parseMethodRest(string access, Node returnType, string name, bool isGpu, bool isRealtime, int line, int col, int nameLine, int nameCol, bool isAbstract, bool isOverride, bool keepReturn) {
+	public Node parseMethodRest(string access, Node returnType, string name, Node? gpu, bool isRealtime, int line, int col, int nameLine, int nameCol, bool isAbstract, bool isOverride, bool keepReturn) {
 		Node n = Node();
 		n.kind = NK_METHOD_DECL;
 		n.access = access;
 		n.returnType = returnType;
 		n.name = name;
-		n.isGpu = isGpu;
+		// Not a GPU entry point: a fresh Node leaves gpu null.
+		if (gpu != null) { n.gpu = gpu; }
 		n.isRealtime = isRealtime;
 		n.isAbstract = isAbstract;
 		n.isOverride = isOverride;
@@ -654,6 +663,7 @@ class Parser {
 		self.expect("LPAREN");
 		Vector<Node> params = self.parseParamList();
 		self.expect("RPAREN");
+		self.claimVertexInputs(params, gpu);
 		n.paramsStorage = params;
 		if (isAbstract) {
 			self.expect("SEMICOLON");
@@ -723,7 +733,8 @@ class Parser {
 
 	/* ---- Struct declaration ---- */
 
-	/* `struct S { ... };`, `union U { ... };` or a tag forward. */
+	/* `struct S { ... }`, `union U { ... }`, either with objects declared after
+	 * its body, or a tag forward. The `;` after a body is optional. */
 	public void parseStructDeclsInto(Vector<Node> declarations) {
 		Token tok = self.advance();
 		Node n = Node();
@@ -749,23 +760,41 @@ class Parser {
 			n.isForward = true;
 		}
 		declarations.push(n);
-		if (!n.isForward && !self.check("SEMICOLON")) {
-			Node specifier = Node();
-			specifier.kind = NK_TYPE_EXPR;
-			specifier.base = tok.value + " " + n.name;
-			specifier.line = tok.line;
-			specifier.col = tok.col;
-			Node firstType = Parser.copySpecifier(specifier);
-			while (self.matchTok("STAR")) { firstType.pointerDepth++; }
-			Node objectDecl = self.parseDeclaratorName(firstType);
-			Token objectTok = Parser.declaratorNameToken(objectDecl);
-			if (n.name == "") {
-				self.failAt(f"An untagged {tok.value} definition needs a tag to declare '{objectTok.value}'; write '{tok.value} Name {{ ... }} {objectTok.value};'", tok);
-				return;
-			}
-			self.parseDeclarators(declarations, objectDecl.type, objectTok, tok, specifier, true, true);
+		if (n.isForward) {
+			self.expect("SEMICOLON");
+			return;
 		}
+		if (!self.startsRecordDeclarators()) {
+			// The ";" after a record body is optional.
+			self.matchTok("SEMICOLON");
+			return;
+		}
+		Node specifier = Node();
+		specifier.kind = NK_TYPE_EXPR;
+		specifier.base = tok.value + " " + n.name;
+		specifier.line = tok.line;
+		specifier.col = tok.col;
+		Node firstType = Parser.copySpecifier(specifier);
+		while (self.matchTok("STAR")) { firstType.pointerDepth++; }
+		Node objectDecl = self.parseDeclaratorName(firstType);
+		Token objectTok = Parser.declaratorNameToken(objectDecl);
+		if (n.name == "") {
+			self.failAt(f"An untagged {tok.value} definition needs a tag to declare '{objectTok.value}'; write '{tok.value} Name {{ ... }} {objectTok.value};'", tok);
+			return;
+		}
+		self.parseDeclarators(declarations, objectDecl.type, objectTok, tok, specifier, true, true);
 		self.expect("SEMICOLON");
+	}
+
+	/* Whether a declarator list follows a record body's closing brace. */
+	public bool startsRecordDeclarators() {
+		int offset = 0;
+		while (self.peekAt(offset).type == "STAR") { offset++; }
+		if (self.peekAt(offset).type == "IDENT") {
+			string follower = self.peekAt(offset + 1).type;
+			return follower == "SEMICOLON" || follower == "COMMA" || follower == "EQ" || follower == "LBRACKET" || follower == "LPAREN";
+		}
+		return offset == 0 && self.check("LPAREN") && self.peekAt(1).type == "STAR";
 	}
 
 	public void deferRecordError(RecordParseContext context, string message, Token token) {
@@ -791,13 +820,25 @@ class Parser {
 		while (!self.check("RBRACE") && !self.atEnd()) {
 			int doc = self.docBefore();
 			int first = fields.length;
+			Token start = self.peek();
+			Token annotation = start;
+			bool isPosition = false;
+			bool isFlat = false;
+			while (self.check("AT_POSITION") || self.check("AT_FLAT")) {
+				annotation = self.advance();
+				if (annotation.type == "AT_POSITION") { isPosition = true; } else { isFlat = true; }
+			}
 			if (self.startsRecordBody()) {
+				if (isPosition || isFlat) {
+					self.failAt(Parser.fieldAnnotationPlacementMessage(annotation.value), annotation);
+					break;
+				}
 				Node anonymous = self.parseAnonymousMember(context);
 				fields.push(anonymous);
 				self.document(doc, fields, first);
 				continue;
 			}
-			Node? flexible = self.parseStructFieldsInto(fields, isUnion, context);
+			Node? flexible = self.parseStructFieldsInto(fields, isUnion, context, start, annotation, isPosition, isFlat);
 			self.document(doc, fields, first);
 			if (flexible != null) {
 				self.deferRecordError(context, "Union member '{record}." + flexible.name + "' cannot be a flexible array member", Token("IDENT", flexible.name, flexible.line, flexible.col));
@@ -835,9 +876,16 @@ class Parser {
 		return member;
 	}
 
-	public Node? parseStructFieldsInto(Vector<Node> fields, bool isUnion, RecordParseContext context) {
-		Token start = self.peek();
+	/* One member's declarators, after its `@position` and `@flat` marks.
+	 * `start` is the member's first token and `annotation` its last mark, which
+	 * is read only when a flag is set: the marks belong to named fields, so an
+	 * unnamed member or bit-field that carries one is refused at the mark. */
+	public Node? parseStructFieldsInto(Vector<Node> fields, bool isUnion, RecordParseContext context, Token start, Token annotation, bool isPosition, bool isFlat) {
 		Node ftype = self.parseType();
+		if ((isPosition || isFlat) && (self.check("SEMICOLON") || self.check("COLON"))) {
+			self.failAt(Parser.fieldAnnotationPlacementMessage(annotation.value), annotation);
+			return null;
+		}
 		if (self.matchTok("SEMICOLON")) {
 			self.deferRecordError(context, "{title} '{record}' declares an unnamed member that is neither a bit-field nor an anonymous struct or union", start);
 			return null;
@@ -858,6 +906,8 @@ class Parser {
 		while (index < fields.length) {
 			Node field = fields.get(index);
 			field.kind = NK_FIELD_DEF;
+			field.isPosition = isPosition;
+			field.isFlat = isFlat;
 			field.line = field.nameLine;
 			field.col = field.nameCol;
 			field.nameLine = 0;
@@ -1150,8 +1200,9 @@ class Parser {
 		return n;
 	}
 
-	public void parseFunctionOrVarDeclInto(Vector<Node> declarations, bool isGpu, bool isRealtime, bool keepReturn) {
+	public void parseFunctionOrVarDeclInto(Vector<Node> declarations, Node? gpu, bool isRealtime, bool keepReturn) {
 		Token start = self.peek();
+		bool isGpu = gpu != null;
 
 		if (self.check("VAR")) {
 			if (isGpu || isRealtime) {
@@ -1187,6 +1238,7 @@ class Parser {
 			self.expect("LPAREN");
 			Vector<Node> params = self.parseParamList(true);
 			self.expect("RPAREN");
+			self.claimVertexInputs(params, gpu);
 			if (self.check("COMMA")) {
 				self.failAt(Parser.functionBesideDeclaratorsMessage(name), nameTok);
 			}
@@ -1195,7 +1247,7 @@ class Parser {
 			fn.returnType = typeExpr;
 			fn.name = name;
 			fn.paramsStorage = params;
-			fn.isGpu = isGpu;
+			if (gpu != null) { fn.gpu = gpu; }
 			fn.isRealtime = isRealtime;
 			fn.keepReturn = keepReturn;
 			fn.line = start.line;
@@ -1213,7 +1265,8 @@ class Parser {
 			return;
 		}
 		if (isGpu || isRealtime) {
-			self.failAt((isGpu ? "@gpu" : "@realtime") + " cannot be applied to variables", start);
+			// As in the reference, reported where the declarator's name ends.
+			self.failAt((isGpu ? "@gpu" : "@realtime") + " cannot be applied to variables", self.peek());
 		}
 		self.parseDeclarators(declarations, typeExpr, nameTok, start, specifier, true, true);
 		self.expect("SEMICOLON");
@@ -1460,10 +1513,10 @@ class Parser {
 		// Generic arguments
 		if (self.check("LT") && self.isGenericStart()) {
 			self.advance();
-			Node g0 = self.parseType();
+			Node g0 = self.parseGenericArg();
 			ty.genericArgsMut().push(g0);
 			while (self.matchTok("COMMA")) {
-				Node gN = self.parseType();
+				Node gN = self.parseGenericArg();
 				ty.genericArgsMut().push(gN);
 			}
 			self.expectGt();
@@ -1489,6 +1542,24 @@ class Parser {
 		}
 		ty.pointerDepth = pd;
 		return ty;
+	}
+
+	/* A type, or an integer: a TypeExpr whose base is the literal's decimal
+	 * text, so `0x40` and `64` name the same argument. */
+	public Node parseGenericArg() {
+		if (!self.check("INT_LIT")) { return self.parseType(); }
+		Token tok = self.advance();
+		IntegerLiteral literal = IntegerLiteral(tok.value);
+		if (!literal.representable()) {
+			self.failAt("Invalid integer literal '" + tok.value + "'", tok);
+		}
+		unsigned long long value = literal.details().magnitude;
+		Node argument = Node();
+		argument.kind = NK_TYPE_EXPR;
+		argument.base = f"{value}";
+		argument.line = tok.line;
+		argument.col = tok.col;
+		return argument;
 	}
 
 	public bool isTupleTypeStart() { return self.scanTupleType(self.pos) >= 0; }
@@ -1920,8 +1991,109 @@ class Parser {
 		return params;
 	}
 
+	/* `@gpu compute`, `@gpu vertex` or `@gpu pixel`, when one starts here. The
+	 * stage words and `workgroup` are contextual: identifiers everywhere else.
+	 * After `compute`, `(` opens the workgroup clause only before
+	 * `workgroup =`; any other `(` starts the return type. */
+	public Node? parseGpuStage() {
+		if (!self.check("AT_GPU")) { return null; }
+		Token at = self.advance();
+		Token word = self.peek();
+		if (word.type != "IDENT" || (word.value != "compute" && word.value != "vertex" && word.value != "pixel")) {
+			self.failAt(Parser.gpuStageRequiredMessage(), at);
+			return null;
+		}
+		self.advance();
+		Node stage = Node();
+		stage.kind = NK_GPU_STAGE;
+		stage.kind_ = word.value;
+		stage.line = at.line;
+		stage.col = at.col;
+		if (word.value == "compute" && self.check("LPAREN") && self.peekAt(1).type == "IDENT" && self.peekAt(1).value == "workgroup" && self.peekAt(2).type == "EQ") {
+			self.advance();
+			self.advance();
+			self.advance();
+			self.expect("LBRACKET");
+			if (!self.check("RBRACKET")) {
+				Node first = self.parseExpression();
+				stage.workgroupMut().push(first);
+				while (self.matchTok("COMMA")) {
+					Node extent = self.parseExpression();
+					stage.workgroupMut().push(extent);
+				}
+			}
+			self.expect("RBRACKET");
+			self.expect("RPAREN");
+			if (stage.workgroup().length < 1 || stage.workgroup().length > 3) {
+				self.failAt(Parser.gpuWorkgroupExtentsMessage(), at);
+			}
+		}
+		return stage;
+	}
+
+	class string gpuStageRequiredMessage() { return "'@gpu' requires a stage: write '@gpu compute', '@gpu vertex' or '@gpu pixel'"; }
+
+	class string gpuWorkgroupExtentsMessage() { return "'@gpu compute' workgroup must have one to three positive integer constants"; }
+
+	class string fieldAnnotationPlacementMessage(string annotation) { return f"'{annotation}' is only allowed on a struct field"; }
+
+	class string vertexInputPlacementMessage() { return "'@vertex_input' is only allowed on a parameter of a '@gpu vertex' function"; }
+
+	/* `@position` and `@flat` outside a struct field. */
+	public void refuseFieldAnnotation() {
+		Token tok = self.peek();
+		if (tok.type == "AT_POSITION" || tok.type == "AT_FLAT") {
+			self.failAt(Parser.fieldAnnotationPlacementMessage(tok.value), tok);
+		}
+	}
+
+	/* `@vertex_input` belongs to a parameter of a `@gpu vertex` function or
+	 * method: its own list claims the parameters it annotates. */
+	public void claimVertexInputs(Vector<Node> params, Node? gpu) {
+		bool vertexStage = gpu != null && gpu.kind_ == "vertex";
+		for param in params {
+			if (param.vertexInput != "" && !vertexStage) {
+				self.failAt(Parser.vertexInputPlacementMessage(), Token("IDENT", "", param.line, param.col));
+				return;
+			}
+		}
+		if (self.vertexInputParams.length == 0) { return; }
+		Vector<Node> unclaimed = [];
+		for pending in self.vertexInputParams {
+			bool claimed = false;
+			for param in params {
+				if (param == pending) { claimed = true; }
+			}
+			if (!claimed) { unclaimed.push(pending); }
+		}
+		self.vertexInputParams = unclaimed;
+	}
+
+	/* `(instance)` after `@vertex_input`; `instance` is a contextual word. */
+	private void expectInstanceWord() {
+		Token word = self.peek();
+		if (word.type == "IDENT" || self.isReservedName(self.pos)) {
+			self.expect("IDENT");
+		} else {
+			self.failExpected("'instance'", word);
+		}
+		if (word.value != "instance") {
+			self.failAt(f"Expected 'instance', got '{word.value}'", word);
+		}
+	}
+
 	public Node parseParam(bool allowUnnamed = false) {
 		Token tok = self.peek();
+		self.refuseFieldAnnotation();
+		string vertexInput = "";
+		if (self.matchTok("AT_VERTEX_INPUT")) {
+			vertexInput = "vertex";
+			if (self.matchTok("LPAREN")) {
+				self.expectInstanceWord();
+				self.expect("RPAREN");
+				vertexInput = "instance";
+			}
+		}
 		bool hasKeep = false;
 		if (self.check("KEEP")) {
 			hasKeep = true;
@@ -1962,14 +2134,17 @@ class Parser {
 			}
 			if (!functionPointer) { self.parseDeclaratorArraySuffix(typeExpr); }
 			if (self.check("EQ")) { self.failAt("An unnamed parameter cannot have a default value", self.peek()); }
+			if (vertexInput != "") { self.failAt(Parser.vertexInputPlacementMessage(), tok); }
 			return p;
 		}
 		p.keep_ = hasKeep;
+		p.vertexInput = vertexInput;
 		if (!functionPointer) { self.parseDeclaratorArraySuffix(typeExpr); }
 		if (self.matchTok("EQ")) {
 			Node def = self.parseExpression();
 			p.default_ = def;
 		}
+		if (vertexInput != "") { self.vertexInputParams.push(p); }
 		return p;
 	}
 
@@ -2045,6 +2220,8 @@ class Parser {
 
 	public Node parseStatement() {
 		Token tok = self.peek();
+		self.refuseFieldAnnotation();
+		if (self.failed) { return Node(); }
 		if (self.peekAt(1).type == "COLON") {
 			if (tok.type != "CASE" && tok.type != "DEFAULT" && self.grammar.vocabulary.keywordToken(tok.value) == tok.type) {
 				self.failAt(f"'{tok.value}' is a reserved word and cannot be used as a name", tok);

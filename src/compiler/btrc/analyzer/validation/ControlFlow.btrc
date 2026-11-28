@@ -1077,15 +1077,10 @@ class ControlFlowValidator {
 		self.types.rejectRuntimeInterfaceType(declaration.type, declaration);
 		self.expressions.contextualizeGenericConstructor(declaration.type, declaration.initializer, vars);
 		self.prepareExpression(declaration.initializer, vars);
-		self.expressions.validateGpuArrayInitializer(declaration.initializer, declaration.type, vars);
+		self.expressions.validateExpr(declaration.initializer, vars);
 		bool previousOwnedOpaqueVariable = self.state.allowOwnedOpaqueVariable;
 		self.state.allowOwnedOpaqueVariable = self.ownership.expressionOwnsResult(declaration.initializer, vars);
 		Node? declared = self.types.arrayValueType(declaration.type);
-		Node? sourceDeclared = self.types.resolveAliases(declaration.type);
-		Node? representedDeclared = self.types.resolveAliases(declared);
-		if (self.expressions.gpuArrayResultCall(declaration.initializer, vars) && sourceDeclared != null && sourceDeclared.isArray && representedDeclared != null && !representedDeclared.isArray) {
-			TypeValidator.fail("Initializer for '" + declaration.name + "' cannot materialize an array-returning @gpu result through " + "a pointer-valued array alias", declaration);
-		}
 		self.expressions.validateTypedInitializer(declared, declaration.initializer, "Initializer for '" + declaration.name + "'", vars);
 		/* Typed initializer validation owns qualifier loss before its opaque
          * representation check.  Keep the preliminary-type check afterward for
@@ -1155,9 +1150,7 @@ class ControlFlowValidator {
 		Node expectedReturn = self.state.returnType;
 		self.borrows.validateOpaqueBorrowStorage(expectedReturn, statement.valueNode, "Return value", vars);
 		self.storage.validateReferenceQualifiers(expectedReturn, statement.valueNode, "Return value", vars);
-		if (!self.state.gpuCallable || !expectedReturn.isArray) {
-			self.expressions.validateTypedInitializer(expectedReturn, statement.valueNode, "Return value", vars);
-		}
+		self.expressions.validateTypedInitializer(expectedReturn, statement.valueNode, "Return value", vars);
 		bool returnsVoid = TypeValidator.scalarVoid(expectedReturn);
 		if (statement.valueNode == null) {
 			if (!returnsVoid) {
@@ -1170,10 +1163,6 @@ class ControlFlowValidator {
 		}
 		Node? actual = self.types.inferType(statement.valueNode,  vars);
 		bool compatible = self.expressions.contextualAggregateInitializer(statement.valueNode) || actual == null || self.types.assignmentCompatible(expectedReturn, actual);
-		if (!compatible && self.state.gpuCallable && expectedReturn.isArray) {
-			Node elementType = TypeShape.withoutOuterArray(expectedReturn);
-			compatible = self.types.assignmentCompatible(elementType, actual);
-		}
 		if (!compatible) {
 			TypeValidator.fail("Return type mismatch: expected '" + self.types.formatType(expectedReturn) + "' but got '" + self.types.formatType(actual) + "'" + self.types.functionObjectPointerHint(expectedReturn, actual), statement);
 		}
@@ -1325,7 +1314,7 @@ class ControlFlowValidator {
 			Node? previousStandalone = self.state.standaloneExpression;
 			self.state.standaloneExpression = statement.expr;
 			self.prepareExpression(statement.expr, vars);
-			self.expressions.validateGpuResultStatement(statement.expr, vars);
+			self.expressions.validateExpr(statement.expr, vars);
 			self.state.standaloneExpression = previousStandalone;
 			self.validateThreadExpressionDiscard(statement.expr, vars);
 			self.flow.expression(statement.expr, vars);

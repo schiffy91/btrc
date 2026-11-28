@@ -32,9 +32,7 @@ from tests.harness.target_runner import (
     STRICT_CFLAGS,
     ApplicabilityManifest,
     BoundedCapture,
-    BuildFailure,
     BuildResult,
-    ComputeRuntime,
     CorpusProgram,
     ExecutionRequest,
     ExecutionResult,
@@ -528,7 +526,6 @@ def test_the_applicability_manifest_loads_and_its_citations_hold():
         assert entry["targets"] <= mapped | {"windows-aarch64-msvc"}, f"{entry['paths']} cites another slice"
         topics = {path.split("/", 1)[0] for path in entry["paths"]}
         assert set(topics) == {match["topic"]}, f"{entry['paths']} cites another topic"
-    assert manifest.facility(ComputeRuntime.FACILITY) is not None
     assert "loopback-listener" in manifest.capabilities
 
 
@@ -603,46 +600,6 @@ def test_capability_verdicts_follow_the_executor(tmp_path):
     assert manifest.capability_verdict("loopback-listener", "windows-native", frozenset()) is not None
     assert manifest.capability_verdict("ios-simulator", "ios-simulator", None) is None
     assert manifest.capability_verdict("ios-simulator", "local", frozenset()).scope == "run"
-
-
-def test_a_row_without_a_compute_runtime_reports_dispatching_programs_missing():
-    facility = ApplicabilityManifest.load().facility(ComputeRuntime.FACILITY)
-    cross = next(row for row in TARGET_ROWS if row != HOST)
-    verdict = ComputeRuntime.verdict(cross, ((), ()), facility)
-    assert (verdict.status, verdict.scope, verdict.cites) == ("missing", "build", facility.cites)
-    if HOST is not None:
-        unbuilt = ComputeRuntime.verdict(HOST, "Compute runtime not built (run make gpu)", facility)
-        assert (unbuilt.status, unbuilt.reason) == ("missing", "Compute runtime not built (run make gpu)")
-        assert ComputeRuntime.verdict(HOST, (("-Ia",), ("-lb",)), facility) == (("-Ia",), ("-lb",))
-
-
-def test_a_cross_row_with_a_compute_runtime_takes_its_flags_from_the_run(monkeypatch):
-    facility = ApplicabilityManifest.load().facility(ComputeRuntime.FACILITY)
-    row = next(row for row in TARGET_ROWS if row.label == "ios-aarch64-simulator")
-    assert row.label in facility.targets
-    monkeypatch.delenv(ComputeRuntime.CROSS_CFLAGS, raising=False)
-    monkeypatch.delenv(ComputeRuntime.CROSS_LDFLAGS, raising=False)
-    unset = ComputeRuntime.verdict(row, "", facility)
-    assert (unset.status, unset.scope, unset.cites) == ("missing", "build", facility.cites)
-    assert ComputeRuntime.CROSS_CFLAGS in unset.reason and ComputeRuntime.CROSS_LDFLAGS in unset.reason
-    monkeypatch.setenv(ComputeRuntime.CROSS_CFLAGS, "-I/gpu -I'/a b/webgpu'")
-    with pytest.raises(BuildFailure, match="must be set together"):
-        ComputeRuntime.verdict(row, "", facility)
-    monkeypatch.setenv(ComputeRuntime.CROSS_LDFLAGS, "-L/out -lbtrc_gpu -framework Metal")
-    assert ComputeRuntime.verdict(row, "", facility) == (
-        ("-I/gpu", "-I/a b/webgpu"),
-        ("-L/out", "-lbtrc_gpu", "-framework", "Metal"),
-    )
-    other = next(row for row in TARGET_ROWS if row != HOST and row.label not in facility.targets)
-    assert ComputeRuntime.verdict(other, "", facility).status == "missing"
-
-
-def test_compute_flags_split_between_compile_and_link():
-    compile_flags, link_flags = ComputeRuntime.split(
-        ["-I/a", "-isystem", "/b", "-DX=1", "-L/c", "-lw", "-framework", "Metal"]
-    )
-    assert compile_flags == ["-I/a", "-isystem", "/b", "-DX=1"]
-    assert link_flags == ["-L/c", "-lw", "-framework", "Metal"]
 
 
 # The runner, end to end ---------------------------------------------------------

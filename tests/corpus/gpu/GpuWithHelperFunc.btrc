@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
 int factorial(int n) {
 	if (n <= 1) {
@@ -7,14 +7,15 @@ int factorial(int n) {
 	return n * factorial(n - 1);
 }
 
-@gpu float[] scale(float[] a, float factor) {
-	int i = gpu_id();
-	return a[i] * factor;
+@gpu compute void scale(ElementIndex element, ReadBuffer<float> a, float factor, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] * factor;
+	return;
 }
 
 int main() {
-	assert(factorial(5) == 120);
-	assert(factorial(0) == 1);
+	Expect.isTrue(factorial(5) == 120);
+	Expect.isTrue(factorial(0) == 1);
 	print("PASS: test_gpu_with_helper_func");
 	return 0;
 }

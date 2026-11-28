@@ -1,9 +1,10 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] clampMinMax(float[] a, float lo, float hi) {
-	int i = gpu_id();
+@gpu compute void clampMinMax(ElementIndex element, ReadBuffer<float> a, float lo, float hi, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	float val = max(a[i], lo);
-	return min(val, hi);
+	result[element.index] = min(val, hi);
+	return;
 }
 
 int main() {
@@ -13,7 +14,7 @@ int main() {
 	if (b < a) {
 		smaller = b;
 	}
-	assert(smaller == 3);
+	Expect.isTrue(smaller == 3);
 	print("PASS: test_gpu_math_min_max");
 	return 0;
 }

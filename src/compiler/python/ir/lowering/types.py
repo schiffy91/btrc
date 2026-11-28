@@ -20,8 +20,11 @@ from src.compiler.python.analyzer.types import (
     TypeSystem,
 )
 from src.compiler.python.frontend.native.models import NativeHeaderSource
+from src.compiler.python.analyzer.gpu import GpuCallTypes
+from src.compiler.python.gpu.catalog import GpuCatalog, GpuCpuOperation, GpuType
 from src.compiler.python.ir.nodes import (
     CType,
+    IRAddressOf,
     IRBinOp,
     IRCall,
     IRCast,
@@ -31,11 +34,14 @@ from src.compiler.python.ir.nodes import (
     IREnumDef,
     IREnumValue,
     IRExpr,
+    IRFieldAccess,
     IRFunctionPointerTypedef,
+    IRIndex,
     IRLiteral,
     IRSizeof,
     IRStmtExpr,
     IRTernary,
+    IRUnaryOp,
     IRVar,
     IRVarDecl,
 )
@@ -133,6 +139,167 @@ class FunctionPointerTypedefRegistry:
         return pending
 
 
+class GpuValueLowering:
+    """The built-in GPU value types and functions lowered for the CPU (gpu-native.md 2.3, 2.4).
+
+    Each operation calls one runtime helper of src/runtime/core/gpu.c. The
+    operation is recomputed from the analyzed operand types through
+    GpuCatalog, exactly as GpuValueSemantics computed it in Stage 3.
+    """
+
+    def __init__(self, types: CTypeLowerer) -> None:
+        self._types = types
+        self._catalog = GpuCatalog.shared()
+
+    def _plain_base(self, type_expr) -> str | None:
+        canonical = self._types.canonical_type(self._types.resolve_active_type(type_expr)) if type_expr else None
+        if (
+            canonical is None
+            or canonical.pointer_depth
+            or canonical.is_array
+            or canonical.is_nullable
+            or canonical.generic_args
+        ):
+            return None
+        return canonical.base
+
+    def value_type(self, type_expr) -> GpuType | None:
+        """The built-in vector or matrix type of a plain value, or None."""
+        base = self._plain_base(type_expr)
+        return self._catalog.value_type(base) if base and self._catalog.is_vector_or_matrix_name(base) else None
+
+    def is_storage(self, type_expr) -> bool:
+        return self._plain_base(type_expr) in GpuCatalog.STORAGE_NAMES
+
+    def involves_value(self, *type_exprs) -> bool:
+        return any(self.value_type(type_expr) is not None for type_expr in type_exprs)
+
+    def _operand(self, type_expr) -> GpuType | None:
+        base = self._plain_base(type_expr)
+        # Analysis admitted the operation; a double operand there is a literal.
+        return self._catalog.cpu_operand(base, converting=True) if base else None
+
+    def _call(self, helper: str, args: list[IRExpr]) -> IRCall:
+        self._types.require_runtime_helper(helper)
+        return IRCall(callee=helper, args=args, helper_ref=helper)
+
+    def read(self, value: IRExpr, type_expr) -> IRExpr:
+        """A Float16 or BFloat16 value read as float; any other value unchanged."""
+        base = self._plain_base(type_expr)
+        if base not in GpuCatalog.STORAGE_NAMES:
+            return value
+        return self._call(self._catalog.cpu_storage_helper(base, to_float=True), [value])
+
+    def convert(self, value: IRExpr, source_type, target_type) -> IRExpr | None:
+        """The implicit conversion of a value stored to, or read from, a 16-bit storage type."""
+        source = self._plain_base(source_type)
+        target = self._plain_base(target_type)
+        if source == target or (source not in GpuCatalog.STORAGE_NAMES and target not in GpuCatalog.STORAGE_NAMES):
+            return None
+        if target in GpuCatalog.STORAGE_NAMES:
+            if source not in GpuCatalog.STORAGE_NAMES and source not in TypeSystem.NUMERIC_TYPES:
+                return None
+            return self._call(self._catalog.cpu_storage_helper(target, to_float=False), [self.read(value, source_type)])
+        if target not in TypeSystem.NUMERIC_TYPES:
+            return None
+        return self.read(value, source_type)
+
+    def apply(self, operation: GpuCpuOperation, values: list[IRExpr], source_types) -> IRExpr:
+        """Call an operation's helper on lowered operands in source order."""
+        args = []
+        for value, source_type, argument in zip(values, source_types, operation.arguments, strict=True):
+            value = self.read(value, source_type)
+            if argument.splat:
+                value = self._call(argument.splat, [value])
+            args.append(value)
+        if not operation.helper:
+            return args[0]
+        result = self._call(operation.helper, list(reversed(args)) if operation.swap else args)
+        return IRUnaryOp(op="!", operand=result) if operation.negate else result
+
+    def binary(self, op: str, left: IRExpr, right: IRExpr, left_type, right_type) -> IRExpr | None:
+        if not self.involves_value(left_type, right_type):
+            return None
+        left_operand = self._operand(left_type)
+        right_operand = self._operand(right_type)
+        operation = (
+            self._catalog.cpu_binary(op, left_operand, right_operand)
+            if left_operand is not None and right_operand is not None
+            else None
+        )
+        if operation is None:
+            raise CodegenError(f"operator '{op}' has no built-in GPU value form for its operands")
+        return self.apply(operation, [left, right], [left_type, right_type])
+
+    def unary(self, op: str, operand: IRExpr, operand_type) -> IRExpr | None:
+        vector = self.value_type(operand_type)
+        if vector is not None:
+            operation = self._catalog.cpu_unary(op, vector)
+            if operation is None:
+                raise CodegenError(f"unary operator '{op}' has no built-in GPU value form")
+            return self.apply(operation, [operand], [operand_type])
+        if self.is_storage(operand_type):
+            return IRUnaryOp(op=op, operand=self.read(operand, operand_type))
+        return None
+
+    def call(self, name: str, values: list[IRExpr], source_types) -> IRExpr:
+        """A constructor or built-in function call Stage 3 recorded."""
+        operands = [self._operand(type_expr) for type_expr in source_types]
+        operation = None
+        if None not in operands:
+            if self._catalog.is_cpu_value_name(name):
+                operation = self._catalog.cpu_construct(name, operands)
+            else:
+                operation = self._catalog.cpu_builtin(name, operands)
+        if operation is None:
+            raise CodegenError(f"call to '{name}' has no built-in GPU value form for its arguments")
+        return self.apply(operation, values, source_types)
+
+    def parameter_types(self, source_types) -> list:
+        """The type each argument of a recorded call is prepared as: a storage value reads as float."""
+        return [TypeExpr(base="float") if self.is_storage(type_expr) else type_expr for type_expr in source_types]
+
+    def member(self, obj: IRExpr, obj_type, field: str) -> IRExpr | None:
+        """A component (``.x``, ``.r``) or a swizzle of a vector."""
+        vector = self.value_type(obj_type)
+        if vector is None or not vector.is_vector:
+            return None
+        found = self._catalog.swizzle(vector, field)
+        if found is None:
+            raise CodegenError(f"'{self._catalog.type_name(vector)}' has no member '{field}'")
+        letters = found[0]
+        if len(letters) == 1:
+            return IRFieldAccess(obj=obj, field=letters, arrow=False)
+        return self._call(
+            self._catalog.cpu_swizzle_helper(vector, len(letters)),
+            [obj, *(IRLiteral(text=str("xyzw".index(letter))) for letter in letters)],
+        )
+
+    def index(self, obj: IRExpr, index: IRExpr, receiver_type) -> IRExpr | None:
+        """``v[i]`` and ``m[c]``: storage through a pointer when the receiver is storage, else a value."""
+        value = self.value_type(receiver_type)
+        if value is None:
+            return None
+        if self.is_storage_ir(obj):
+            helper = self._catalog.cpu_component_helper(value, storage=True)
+            return IRDeref(expr=self._call(helper, [IRAddressOf(expr=obj), index]))
+        return self._call(self._catalog.cpu_component_helper(value, storage=False), [obj, index])
+
+    def component_storage(self, pointer: IRExpr, index: IRExpr, receiver_type) -> IRExpr:
+        """A component or column written through a pointer to its vector or matrix."""
+        value = self.value_type(receiver_type)
+        return IRDeref(expr=self._call(self._catalog.cpu_component_helper(value, storage=True), [pointer, index]))
+
+    @classmethod
+    def is_storage_ir(cls, expr: IRExpr) -> bool:
+        """Whether lowered C denotes an object whose address can be taken."""
+        if isinstance(expr, (IRVar, IRIndex, IRDeref)):
+            return True
+        if isinstance(expr, IRFieldAccess):
+            return expr.arrow or cls.is_storage_ir(expr.obj)
+        return False
+
+
 class CTypeLowerer:
     """Own types lowering for one run."""
 
@@ -156,6 +323,7 @@ class CTypeLowerer:
         )
         self._function_pointers = FunctionPointerTypedefRegistry(self._identity)
         self._atomic_types: dict[str, TypeExpr] = {}
+        self.gpu_values = GpuValueLowering(self)
         self._reference_classes: Container[str] = ChainMap(analyzed.class_table, analyzed.interface_table)
 
     def volatile_qualifies_object(self, type_expr: TypeExpr | None) -> bool:
@@ -173,6 +341,9 @@ class CTypeLowerer:
     def effective_outer_volatile(self, type_expr: TypeExpr | None) -> bool:
         """Whether the declared object is volatile, explicitly or through a typedef."""
         return StorageModel.effective_outer_volatile(type_expr, self._typedefs, self._reference_classes)
+
+    def require_runtime_helper(self, name: str) -> None:
+        self._session.require_helper(name)
 
     def substitute_concrete_type(
         self, type_expr: TypeExpr | None, substitutions: dict[str, TypeExpr]
@@ -209,6 +380,16 @@ class CTypeLowerer:
             self._session.require_helper(provider)
         elif base in _PRIMITIVE_MAP and (not type_expr.generic_args):
             c_type = _PRIMITIVE_MAP[base]
+        elif GpuCatalog.shared().is_cpu_value_name(base) and not type_expr.generic_args:
+            self._session.require_helper("__btrc_gpu_value_types")
+            c_type = GpuCatalog.shared().cpu_c_type(base)
+        elif GpuCatalog.shared().call_type(base) is not None and not type_expr.generic_args:
+            # GPUComputeShader and its siblings, and GPUArguments (gpu-native.md 2.10).
+            self._session.uses_gpu_driver = True
+            c_type = GpuCatalog.shared().call_type(base).c
+        elif GpuCallTypes.is_refinement(type_expr, self._analyzed.class_table):
+            # A shader refinement lowers to the one C type of its class.
+            return self.render(GpuCallTypes.erased(type_expr))
         elif base == "Tuple" or base.startswith("("):
             c_type = (
                 self._identity.generic_symbol("Tuple", type_expr.generic_args)
@@ -595,6 +776,13 @@ class CTypeLowerer:
         false_type: TypeExpr | None,
         conditional_type: TypeExpr | None = None,
     ) -> IRExpr:
+        if self.gpu_values.is_storage(true_type) != self.gpu_values.is_storage(false_type):
+            # A 16-bit storage arm meets another type: both arms read as float (gpu-native.md 2.3).
+            float_type = TypeExpr(base="float")
+            true_expr = self.gpu_values.read(true_expr, true_type)
+            false_expr = self.gpu_values.read(false_expr, false_type)
+            true_type = float_type if self.gpu_values.is_storage(true_type) else true_type
+            false_type = float_type if self.gpu_values.is_storage(false_type) else false_type
         # C has no common type for two different class pointers: an arm that
         # is a subclass or implementer of the conditional's type converts to it.
         true_expr = self.upcast_class_pointer(conditional_type, true_type, true_expr)
@@ -625,6 +813,26 @@ class CTypeLowerer:
         left_is_optional_value: bool = False,
     ) -> IRExpr | None:
         """Lower an operation owned by the shared portable type contract."""
+        gpu_value = self.gpu_values.binary(operator, left, right, left_type, right_type)
+        if gpu_value is not None:
+            return gpu_value
+        if self.gpu_values.is_storage(left_type) or self.gpu_values.is_storage(right_type):
+            # Float16 and BFloat16 operands are read as float (gpu-native.md 2.3).
+            float_type = TypeExpr(base="float")
+            left = self.gpu_values.read(left, left_type)
+            right = self.gpu_values.read(right, right_type)
+            left_type = float_type if self.gpu_values.is_storage(left_type) else left_type
+            right_type = float_type if self.gpu_values.is_storage(right_type) else right_type
+            lowered = self.lower_typed_binary(
+                operator,
+                left,
+                right,
+                left_type,
+                right_type,
+                allow_unresolved_c_operands=allow_unresolved_c_operands,
+                left_is_optional_value=left_is_optional_value,
+            )
+            return lowered if lowered is not None else IRBinOp(left=left, op=operator, right=right)
         left_type = self.canonical_type(left_type)
         right_type = self.canonical_type(right_type)
         if allow_unresolved_c_operands and operator != "??" and (left_type is None or right_type is None):

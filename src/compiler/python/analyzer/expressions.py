@@ -119,15 +119,6 @@ class ExpressionAnalyzer:
         """Reject array-object rebinding while preserving pointer-valued slots."""
         target = self.aggregates.array_target_value_type(expression.target, target)
         canonical = self.types.canonical_type(target)
-        if self.gpu.is_output_assignment(expression):
-            if self.aggregates.array_target_has_capacity(expression.target, target):
-                return False
-            self.session.error(
-                "Array-returning @gpu assignment target has no provable writable capacity",
-                expression.line,
-                expression.col,
-            )
-            return True
         if canonical is None or not canonical.is_array:
             return False
         if self.aggregates.is_pointer_backed_array_target(expression.target, canonical):
@@ -329,6 +320,8 @@ class ExpressionAnalyzer:
         if not isinstance(expression, FieldAccessExpr) or expression.optional:
             return False
         if self.storage.is_property_projection(expression) or self._is_computed_field_projection(expression):
+            return False
+        if self.gpu.values.is_swizzle(self.infer_type(expression.obj), expression.field):
             return False
         if isinstance(expression.obj, Identifier):
             class_info = self.index.class_table.get(expression.obj.name)
@@ -731,7 +724,7 @@ class ExpressionAnalyzer:
         self._validate_property_update(
             expression.target,
             require_getter=expression.op != "=",
-            allow_getter_storage=self.gpu.is_output_assignment(expression),
+            allow_getter_storage=False,
             line=expression.line,
             col=expression.col,
         )
@@ -816,17 +809,6 @@ class ExpressionAnalyzer:
                     expression.col,
                 )
                 return
-            if self.gpu.is_output_assignment(expression) and self.aggregates.array_target_has_capacity(
-                expression.target, target
-            ):
-                if self.gpu.output_element_compatible(target, source):
-                    return
-                self.session.error(
-                    "Array-returning @gpu output element type is not compatible with the target storage",
-                    expression.line,
-                    expression.col,
-                )
-                return
             if not self.types.types_compatible(target, source):
                 self.session.error(
                     f"Cannot assign '{self.types.format_source_type(source)}' to '{self.types.format_source_type(target)}'"
@@ -837,6 +819,20 @@ class ExpressionAnalyzer:
                 )
             return
         operator = expression.op[:-1]
+        if self.gpu.values.involves_value(target, source):
+            operation = self.gpu.values.binary(operator, target, source, expression.target, expression.value)
+            if (
+                operation is None
+                or self.gpu.values.type_expr(operation.returns).base != self.types.canonical_type(target).base
+            ):
+                self.session.error(
+                    f"Operator '{expression.op}' is not defined for '{self.types.format_type(target)}' and '{self.types.format_type(source)}'",
+                    expression.line,
+                    expression.col,
+                )
+            return
+        target = self.gpu.values.read_type(target)
+        source = self.gpu.values.read_type(source)
         if target.base == source.base and self.types.is_active_type_parameter(target):
             return
         overload = self.types.operator_method(target, operator)
@@ -883,7 +879,15 @@ class ExpressionAnalyzer:
         if self.types.operator_method(operand_type, expression.op, unary=True) is not None:
             self.validate_operator_access(operand_type, expression.op, expression, unary=True)
             return
-        value_type = self.types.canonical_type(operand_type) or operand_type
+        if self.gpu.values.value_type(operand_type) is not None and expression.op in ("-", "~", "+", "!"):
+            if self.gpu.values.unary(expression.op, operand_type) is None:
+                self.session.error(
+                    f"Unary operator '{expression.op}' is not defined for '{self.types.format_type(operand_type)}'",
+                    expression.line,
+                    expression.col,
+                )
+            return
+        value_type = self.types.canonical_type(self.gpu.values.read_type(operand_type)) or operand_type
         if expression.op == "*":
             valid = value_type.pointer_depth > 0 or value_type.is_array
         elif expression.op in ("++", "--"):
@@ -1338,6 +1342,9 @@ class ExpressionAnalyzer:
 
     def infer_index_type(self, expression):
         object_type = self._infer_type(expression.obj)
+        value_index = self.gpu.values.index_type(object_type)
+        if value_index is not None:
+            return value_index
         canonical = self.types.canonical_type(object_type)
         collection = canonical is not None and (not canonical.is_array)
         if collection and canonical.base in {"Vector", "List", "Array", "Set"} and (len(canonical.generic_args) == 1):
@@ -1406,6 +1413,11 @@ class ExpressionAnalyzer:
     def _infer_binary_type(self, expression):
         left = self._infer_type(expression.left)
         right = self._infer_type(expression.right)
+        if self.gpu.values.involves_value(left, right):
+            operation = self.gpu.values.binary(expression.op, left, right, expression.left, expression.right)
+            return self.gpu.values.type_expr(operation.returns) if operation is not None else None
+        left = self.gpu.values.read_type(left)
+        right = self.gpu.values.read_type(right)
         overloaded = self.types.operator_return_type(left, expression.op)
         if overloaded is not None:
             return overloaded
@@ -1477,6 +1489,9 @@ class ExpressionAnalyzer:
         false_type = self._infer_type(expression.false_expr)
         if true_type is None or false_type is None:
             return true_type or false_type
+        if self.gpu.values.is_storage(true_type) != self.gpu.values.is_storage(false_type):
+            true_type = self.gpu.values.read_type(true_type)
+            false_type = self.gpu.values.read_type(false_type)
         true_is_null = true_type.base == "null"
         false_is_null = false_type.base == "null"
         if true_is_null and self.types.is_pointer_value(false_type):
@@ -1552,6 +1567,9 @@ class ExpressionAnalyzer:
                     value_type = self.types.value_type(value_type)
                 return value_type
             function = self.index.function_table.get(expr.name)
+            if function and getattr(function, "gpu", None) is not None:
+                # An entry point's name is a shader value (gpu-native.md 2.10).
+                return self.gpu.typed_calls.entry_value_type(expr)
             if function:
                 return self.types.function_value_type(function)
             owners = self.index.enum_member_owners.get(expr.name, set())
@@ -1611,6 +1629,11 @@ class ExpressionAnalyzer:
                     return self.types.strip_outer_storage(canonical_operand, array=canonical_operand.is_array)
             if expr.op == "!":
                 return TypeExpr(base="bool")
+            if self.gpu.values.value_type(operand_type) is not None:
+                operation = self.gpu.values.unary(expr.op, operand_type)
+                return self.gpu.values.type_expr(operation.returns) if operation is not None else None
+            if expr.op not in ("++", "--"):
+                operand_type = self.gpu.values.read_type(operand_type)
             overloaded = self.types.operator_return_type(operand_type, expr.op, unary=True)
             if overloaded is not None:
                 return overloaded
@@ -1679,7 +1702,13 @@ class ExpressionAnalyzer:
             )
             if class_info and expr.field in class_info.static_fields:
                 return class_info.static_fields[expr.field].type
+            shader = self.gpu.typed_calls.entry_value_type(expr) if class_info else None
+            if shader is not None:
+                return shader
         obj_type = self._infer_type(expr.obj)
+        member = self.gpu.values.member(obj_type, expr.field)
+        if member is not None:
+            return member[1]
         canonical_obj = self.types.canonical_type(obj_type)
         if canonical_obj and self.types.is_scalar_string_value(canonical_obj) and expr.field == "length":
             return TypeExpr(base="int")
@@ -2010,6 +2039,16 @@ class ExpressionAnalyzer:
         self.aggregates.reject_thread_observation(expression.left)
         self.aggregates.reject_thread_observation(expression.right)
         operator = expression.op
+        if self.gpu.values.involves_value(left, right):
+            if self.gpu.values.binary(operator, left, right, expression.left, expression.right) is None:
+                self.session.error(
+                    f"Operator '{operator}' is not defined for '{self.types.format_type(left)}' and '{self.types.format_type(right)}'",
+                    expression.line,
+                    expression.col,
+                )
+            return
+        left = self.gpu.values.read_type(left)
+        right = self.gpu.values.read_type(right)
         if left.base == right.base and self.types.is_active_type_parameter(left):
             return
         overload = self.types.operator_method(left, operator)
@@ -2461,6 +2500,12 @@ class ExpressionAnalyzer:
                 "Tuple values are not dynamically indexable; use ._N fields", expression.line, expression.col
             )
             return
+        if self.gpu.values.index_type(object_type) is not None:
+            if index_type and not self.types.is_integral_value(index_type):
+                self.session.error(
+                    "Index expression must have an integral type", expression.index.line, expression.index.col
+                )
+            return
         expected_index = None
         # An array of collections indexes its storage, not a collection.
         collection = not object_type.is_array
@@ -2685,6 +2730,12 @@ class ExpressionAnalyzer:
                 self.session.error(f"Rich enum '{obj_type.base}' has no field '{expr.field}'", expr.line, expr.col)
             return
         canonical_obj = self.types.canonical_type(obj_type)
+        if obj_type and (self.gpu.values.value_type(obj_type) is not None or self.gpu.values.is_storage(obj_type)):
+            if call_target or self.gpu.values.member(obj_type, expr.field) is None:
+                self.session.error(
+                    f"'{self.types.format_type(obj_type)}' has no member '{expr.field}'", expr.line, expr.col
+                )
+            return
         if canonical_obj and self.types.is_scalar_string_value(canonical_obj):
             if not call_target and expr.field != "length":
                 self.session.error(

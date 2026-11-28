@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing.Expect;
 // @gpu kernel coexisting with a user generic class in the same module:
 // monomorphization and GPU kernel emission must not interfere.
 class Box<T> {
@@ -8,17 +8,18 @@ class Box<T> {
 	public T get() { return self.value; }
 }
 
-@gpu float[] scaleBy(float[] a, float factor) {
-	int i = gpu_id();
-	return a[i] * factor;
+@gpu compute void scaleBy(ElementIndex element, ReadBuffer<float> a, float factor, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] * factor;
+	return;
 }
 
 int main() {
 	Box<int> bi = Box(42);
-	assert(bi.get() == 42);
+	Expect.isTrue(bi.get() == 42);
 
 	Box<bool> bb = Box(true);
-	assert(bb.get() == true);
+	Expect.isTrue(bb.get() == true);
 
 	print("PASS: test_gpu_with_generics");
 	return 0;

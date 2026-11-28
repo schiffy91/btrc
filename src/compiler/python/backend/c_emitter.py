@@ -8,7 +8,9 @@ during IR generation. The emitter just formats.
 from __future__ import annotations
 
 import hashlib
+from typing import ClassVar
 
+from ..ir.lowering.types import CodegenError
 from ..ir.nodes import (
     CType,
     IRAddressOf,
@@ -38,7 +40,12 @@ from ..ir.nodes import (
     IRFunctionRef,
     IRGlobalDecl,
     IRGoto,
-    IRGpuKernel,
+    IRGpuDescriptor,
+    IRGpuEntry,
+    IRGpuInterfaceRole,
+    IRGpuModule,
+    IRGpuStage,
+    IRGpuTypeKind,
     IRIf,
     IRInclude,
     IRIndex,
@@ -58,6 +65,7 @@ from ..ir.nodes import (
     IRObjectiveCSelector,
     IRReturn,
     IRSizeof,
+    IRStaticAssert,
     IRStmt,
     IRStmtExpr,
     IRStructDef,
@@ -73,8 +81,8 @@ from ..ir.nodes import (
     IRWhile,
 )
 from ..ir.verifier import IRVerifier
+from .gpu_shaders import GpuEmissionError, GpuShaderEmitters, GpuShaderPayload, GpuTargetError
 from .runtime_state import RuntimeUnitState
-from .wgsl_emitter import WgslEmitter
 
 _INLINE_EXPRESSION_LIMIT = 1000
 
@@ -104,6 +112,8 @@ class CEmitter:
         # A module-unit program guards each native include so a precompiled
         # prelude that already included it leaves the unit's copy out.
         self._include_once = False
+        # The layout checks of each record, written after its definition.
+        self._static_asserts: dict[str, list[IRStaticAssert]] = {}
 
     @staticmethod
     def _prepare_module(module: IRModule) -> None:
@@ -263,13 +273,16 @@ class CEmitter:
         if module.struct_forwards:
             self._line("")
 
+        self._index_static_asserts(module)
         for declaration in module.ordered_type_declarations:
             self._emit_type_declaration(declaration)
+        self._emit_remaining_static_asserts()
 
         for declaration in module.function_decls:
             self._emit_function_decl(declaration)
         if module.function_decls:
             self._line("")
+        self._emit_gpu_descriptors(module, define=not self._declarations_only)
         if self._shared_linkage:
             # Functions defined in another unit need a prototype here; the
             # module only declares some of them itself.
@@ -288,10 +301,6 @@ class CEmitter:
             self._emit_objective_c_interface(declaration)
         for declaration in module.objective_c_classes:
             self._emit_objective_c_implementation(declaration)
-
-        # GPU kernel WGSL string constants
-        for kernel in module.gpu_kernels:
-            self._emit_gpu_kernel(kernel)
 
         # Function definitions
         for func in module.function_defs[first:end]:
@@ -379,8 +388,11 @@ class CEmitter:
         if module.struct_forwards:
             self._line("")
 
+        self._index_static_asserts(module)
         for declaration in module.ordered_type_declarations:
             self._emit_type_declaration(declaration)
+        self._emit_remaining_static_asserts()
+        self._emit_gpu_descriptors(module, define=False)
 
         declared_functions: set[str] = set()
         emitted_any_func = False
@@ -409,10 +421,6 @@ class CEmitter:
                 elif export_all_globals and not declaration.is_static:
                     self._declarations_only = True
                     self._emit_global_decl(declaration)
-            if export_all_globals and module.gpu_kernels:
-                self._declarations_only = True
-                for kernel in module.gpu_kernels:
-                    self._emit_gpu_kernel(kernel)
         finally:
             self._declarations_only = prev_decls_only
 
@@ -451,19 +459,12 @@ class CEmitter:
                 self._raw(helper.c_source)
                 self._line("")
 
+        self._emit_gpu_descriptors(module, define=True, declare_external=False)
+
         for declaration in module.global_decls:
             self._emit_global_decl(declaration)
         if module.global_decls:
             self._line("")
-
-        prev_shared = self._shared_linkage
-        if export_kernels:
-            self._shared_linkage = True
-        try:
-            for kernel in module.gpu_kernels:
-                self._emit_gpu_kernel(kernel)
-        finally:
-            self._shared_linkage = prev_shared
 
         for function in module.function_defs:
             self._emit_function(function)
@@ -1017,8 +1018,6 @@ class CEmitter:
             self._line("break;")
         elif isinstance(statement, IRContinue):
             self._line("continue;")
-        elif isinstance(statement, IRGpuKernel):
-            self._emit_gpu_kernel(statement)
         else:
             raise TypeError(f"unsupported IR statement: {type(statement).__name__}")
 
@@ -1066,8 +1065,198 @@ class CEmitter:
             self._emit_tagged_union(declaration)
         elif isinstance(declaration, IRStructDef):
             self._emit_struct(declaration)
+            self._emit_static_asserts(declaration.name)
         else:
             raise TypeError(f"unsupported typed declaration {type(declaration).__name__}")
+
+    # ---- the C side of GPU entry points (gpu-native.md 2.6 and 4.3) -------
+
+    def _index_static_asserts(self, module: IRModule) -> None:
+        self._static_asserts = {}
+        for check in module.static_asserts:
+            self._static_asserts.setdefault(check.record_name, []).append(check)
+
+    def _emit_static_asserts(self, record: str) -> None:
+        checks = self._static_asserts.pop(record, ())
+        for check in checks:
+            if check.measure == "size":
+                measured = f"sizeof({check.record})"
+            elif check.measure == "align":
+                measured = f"_Alignof({check.record})"
+            else:
+                measured = f"offsetof({check.record}, {check.member})"
+            self._line(f'_Static_assert({measured} == {check.value}, "{check.message}");')
+        if checks:
+            self._line("")
+
+    def _emit_remaining_static_asserts(self) -> None:
+        """Checks of a record this unit does not define here keep their order after the types."""
+        for record in list(self._static_asserts):
+            self._emit_static_asserts(record)
+
+    _PAYLOAD_FORMATS: ClassVar[dict[int, str]] = {
+        1: "BTRC_GPU_PAYLOAD_MSL_SOURCE",
+        2: "BTRC_GPU_PAYLOAD_METALLIB",
+        3: "BTRC_GPU_PAYLOAD_SPIRV",
+        4: "BTRC_GPU_PAYLOAD_PTX",
+        5: "BTRC_GPU_PAYLOAD_WGSL",
+    }
+    _DIMENSIONS: ClassVar[dict[int, str]] = {
+        1: "BTRC_GPU_TEXTURE_2D",
+        2: "BTRC_GPU_TEXTURE_2D_ARRAY",
+        3: "BTRC_GPU_TEXTURE_3D",
+    }
+    _SAMPLE_TYPES: ClassVar[dict[str, str]] = {
+        "f32": "BTRC_GPU_SAMPLE_FLOAT",
+        "i32": "BTRC_GPU_SAMPLE_INT",
+        "u32": "BTRC_GPU_SAMPLE_UINT",
+    }
+    _VERTEX_SCALARS: ClassVar[dict[str, str]] = {"f32": "FLOAT", "i32": "INT", "u32": "UINT"}
+    # Values per line of an embedded payload array.
+    _BYTES_PER_LINE: ClassVar[int] = 16
+    _WORDS_PER_LINE: ClassVar[int] = 8
+
+    def _emit_gpu_descriptors(self, module: IRModule, *, define: bool, declare_external: bool = True) -> None:
+        """Each entry's payloads, tables and descriptor; extern declarations of the others."""
+        names = sorted(module.external_gpu_entries) if declare_external else []
+        if not define:
+            names = sorted({*names, *(descriptor.entry for descriptor in module.gpu_descriptors)})
+        for name in names:
+            self._line(f"extern const BtrcGpuShaderDescriptor {name};")
+        if names:
+            self._line("")
+        if not define or not module.gpu_descriptors:
+            return
+        gpu = module.gpu_module
+        entries = {entry.c_name: entry for entry in gpu.entries}
+        registry = GpuShaderEmitters(
+            module.gpu_targets, module.gpu_metallib, runtime_targets=module.gpu_runtime_targets
+        )
+        for descriptor in module.gpu_descriptors:
+            if descriptor.entry in module.external_gpu_entries:
+                continue
+            entry = entries[descriptor.entry]
+            try:
+                payloads = registry.payloads(gpu, entry)
+            except (GpuTargetError, GpuEmissionError) as error:
+                raise CodegenError(str(error)) from error
+            self._emit_gpu_descriptor(gpu, entry, descriptor, payloads)
+
+    def _emit_payload_array(self, name: str, payload: GpuShaderPayload) -> None:
+        if payload.words is not None:
+            element = "uint32_t"
+            values = [f"0x{word:08x}u" for word in payload.words]
+            per_line = self._WORDS_PER_LINE
+        else:
+            text = payload.data if payload.data is not None else payload.text.encode("utf-8") + b"\0"
+            element = "unsigned char" if payload.data is not None else "char"
+            # A byte past 127 does not fit a signed char; its cast is explicit.
+            values = [str(byte) if byte < 128 or payload.data is not None else f"(char){byte}" for byte in text]
+            per_line = self._BYTES_PER_LINE
+        self._line(f"static const {element} {name}[] = {{")
+        self._indent += 1
+        for start in range(0, len(values), per_line):
+            self._line(", ".join(values[start : start + per_line]) + ",")
+        self._indent -= 1
+        self._line("};")
+
+    def _emit_gpu_descriptor(
+        self,
+        module: IRGpuModule,
+        entry: IRGpuEntry,
+        descriptor: IRGpuDescriptor,
+        payloads: tuple[GpuShaderPayload, ...],
+    ) -> None:
+        name = entry.c_name
+        for payload in payloads:
+            self._emit_payload_array(f"{name}__{payload.suffix}", payload)
+        if payloads:
+            self._line(f"static const BtrcGpuShaderPayload {name}__payloads[] = {{")
+            self._indent += 1
+            for payload in payloads:
+                array = f"{name}__{payload.suffix}"
+                self._line(
+                    f'{{{self._PAYLOAD_FORMATS[payload.format]}, 0u, {array}, sizeof {array}, "{entry.symbol}"}},'
+                )
+            self._indent -= 1
+            self._line("};")
+        if entry.resources:
+            self._line(f"static const BtrcGpuBindingDescriptor {name}__bindings[] = {{")
+            self._indent += 1
+            for index, resource in enumerate(entry.resources):
+                flags = []
+                if resource.element_indexed:
+                    flags.append("BTRC_GPU_BINDING_ELEMENT_INDEXED")
+                if resource.element is not None and resource.element.kind == IRGpuTypeKind.ATOMIC:
+                    flags.append("BTRC_GPU_BINDING_ATOMIC")
+                length = descriptor.length_offsets[index]
+                sample = resource.sample_type.value if resource.sample_type is not None else ""
+                fields = [
+                    f'"{descriptor.binding_names[index]}"',
+                    f"{resource.slot}u",
+                    f"BTRC_GPU_BINDING_{resource.kind.name}",
+                    f"BTRC_GPU_ACCESS_{resource.access.name}",
+                    " | ".join(flags) or "0u",
+                    self._DIMENSIONS.get(resource.dimension, "0u"),
+                    self._SAMPLE_TYPES.get(sample, "0u"),
+                    f"{resource.format}u",
+                    "BTRC_GPU_NO_LENGTH" if length < 0 else f"{length}u",
+                    f"{descriptor.element_sizes[index]}u",
+                ]
+                self._line("{" + ", ".join(fields) + "},")
+            self._indent -= 1
+            self._line("};")
+        attributes = [field for field in entry.inputs if field.role == IRGpuInterfaceRole.ATTRIBUTE]
+        if entry.stage == IRGpuStage.VERTEX and attributes:
+            self._line(f"static const BtrcGpuVertexAttribute {name}__attributes[] = {{")
+            self._indent += 1
+            for attribute, source_name in zip(attributes, descriptor.attribute_names, strict=True):
+                width = attribute.type.rows if attribute.type.kind == IRGpuTypeKind.VECTOR else 1
+                vertex_format = "BTRC_GPU_VERTEX_" + self._VERTEX_SCALARS[attribute.type.scalar.value]
+                vertex_format += str(width) if width > 1 else ""
+                self._line(
+                    f'{{"{source_name}", {attribute.location}u, {vertex_format}, {attribute.offset}u, {attribute.buffer}u}},'
+                )
+            self._indent -= 1
+            self._line("};")
+        if entry.vertex_buffers:
+            self._line(f"static const BtrcGpuVertexBufferLayout {name}__vertexBuffers[] = {{")
+            self._indent += 1
+            for buffer in entry.vertex_buffers:
+                step = "BTRC_GPU_STEP_INSTANCE" if buffer.per_instance else "BTRC_GPU_STEP_VERTEX"
+                self._line(f"{{{buffer.stride}u, {step}}},")
+            self._indent -= 1
+            self._line("};")
+        compute = entry.stage == IRGpuStage.COMPUTE
+        workgroup = entry.workgroup_size if compute else (0, 0, 0)
+        colors = sum(1 for field in entry.outputs if field.role == IRGpuInterfaceRole.COLOR)
+        members = [
+            ("abi", "BTRC_GPU_DRIVER_ABI"),
+            ("stage", f"BTRC_GPU_STAGE_{entry.stage.name}"),
+            ("name", f'"{entry.name}"'),
+            ("payloads", f"{name}__payloads" if payloads else "NULL"),
+            ("payloadCount", f"{len(payloads)}u"),
+            ("requiredFeatures", f"{entry.required_features}u"),
+            ("bindings", f"{name}__bindings" if entry.resources else "NULL"),
+            ("bindingCount", f"{len(entry.resources)}u"),
+            ("uniformSize", f"{descriptor.uniform_size}u"),
+            ("dispatchShape", f"BTRC_GPU_DISPATCH_{entry.dispatch_shape.name}" if compute else "0u"),
+            ("workgroupSize", "{" + ", ".join(f"{extent}u" for extent in workgroup) + "}"),
+            ("attributes", f"{name}__attributes" if attributes else "NULL"),
+            ("attributeCount", f"{len(attributes)}u"),
+            ("vertexBufferCount", f"{len(entry.vertex_buffers)}u"),
+            ("vertexBuffers", f"{name}__vertexBuffers" if entry.vertex_buffers else "NULL"),
+            ("interfaceHash", f"0x{entry.interface_hash:x}u" if not compute else "0u"),
+            ("colorTargetCount", f"{colors if entry.stage == IRGpuStage.PIXEL else 0}u"),
+            ("reserved", "0u"),
+        ]
+        self._line(f"const BtrcGpuShaderDescriptor {name} = {{")
+        self._indent += 1
+        for member, value in members:
+            self._line(f".{member} = {value},")
+        self._indent -= 1
+        self._line("};")
+        self._line("")
 
     def _emit_enum_def(self, enum: IREnumDef):
         self._line(f"typedef enum {enum.name} {{" if enum.name is not None else "enum {")
@@ -1228,14 +1417,3 @@ class CEmitter:
             self._line(self._preprocessor_text(declaration))
         if module.preprocessor_decls:
             self._line("")
-
-    def _emit_gpu_kernel(self, kernel: IRGpuKernel):
-        if self._declarations_only:
-            self._line(f"extern const char* {kernel.name}_wgsl;")
-            self._line("")
-            return
-        source = WgslEmitter.emit_ir_kernel(kernel)
-        escaped = source.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
-        storage = "" if self._shared_linkage else "static "
-        self._line(f'{storage}const char* {kernel.name}_wgsl = "{escaped}";')
-        self._line("")

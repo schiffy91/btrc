@@ -1,13 +1,14 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] matRowSum(float[] matrix, int cols) {
-	int row = gpu_id();
+@gpu compute void matRowSum(ElementIndex element, ReadBuffer<float> matrix, int cols, ReadWriteBuffer<float> result) {
+	int row = element.index;
 	float sum = 0.0;
 	for (int col = 0; col < cols; col++) {
 		int idx = row * cols + col;
 		sum = sum + matrix[idx];
 	}
-	return sum;
+	result[element.index] = sum;
+	return;
 }
 
 int main() {
@@ -17,7 +18,7 @@ int main() {
 			sum = sum + 1;
 		}
 	}
-	assert(sum == 9);
+	Expect.isTrue(sum == 9);
 	print("PASS: test_gpu_nested_for");
 	return 0;
 }

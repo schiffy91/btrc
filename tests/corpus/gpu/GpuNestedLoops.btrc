@@ -1,7 +1,7 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] matMul(float[] a, float[] b, int n) {
-	int row = gpu_id();
+@gpu compute void matMul(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, int n, ReadWriteBuffer<float> result) {
+	int row = element.index;
 	float sum = 0.0;
 	for (int k = 0; k < n; k++) {
 		float aVal = a[row * n + k];
@@ -10,7 +10,8 @@
 			sum = sum + aVal * bVal;
 		}
 	}
-	return sum;
+	result[element.index] = sum;
+	return;
 }
 
 int main() {
@@ -20,7 +21,7 @@ int main() {
 			total = total + (i * j);
 		}
 	}
-	assert(total == 36);
+	Expect.isTrue(total == 36);
 	print("PASS: test_gpu_nested_loops");
 	return 0;
 }

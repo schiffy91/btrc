@@ -70,8 +70,9 @@ def test_native_binding_resolves_package_compile_flags(native_project, native_co
 @pytest.mark.parametrize(
     "declaration, diagnostic",
     [
-        ("const int BTRC_GPU_ASYNC_COMPLETED = 0;", "compiler-owned hosted C symbol"),
-        ("int btrc_gpu_async_create() { return 0; }", "compiler-reserved"),
+        # A bound header may declare the GPU driver ABI; the importing source may not.
+        ("extern bool btrc_gpu_available();", "compiler-reserved"),
+        ("int btrc_gpu_device_open() { return 0; }", "compiler-reserved"),
     ],
 )
 def test_native_import_does_not_authorize_source_runtime_names(native_project, native_compile, declaration, diagnostic):

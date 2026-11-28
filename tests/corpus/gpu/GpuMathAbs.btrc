@@ -1,8 +1,9 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] absArray(float[] a) {
-	int i = gpu_id();
-	return abs(a[i]);
+@gpu compute void absArray(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = abs(a[i]);
+	return;
 }
 
 int main() {
@@ -10,7 +11,7 @@ int main() {
 	if (x < 0) {
 		x = -x;
 	}
-	assert(x == 5);
+	Expect.isTrue(x == 5);
 	print("PASS: test_gpu_math_abs");
 	return 0;
 }

@@ -1,22 +1,25 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] addScalar(float[] a, float val) {
-	int i = gpu_id();
-	return a[i] + val;
+@gpu compute void addScalar(ElementIndex element, ReadBuffer<float> a, float val, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] + val;
+	return;
 }
 
-@gpu float[] addArrays(float[] a, float[] b) {
-	int i = gpu_id();
-	return a[i] + b[i];
+@gpu compute void addArrays(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] + b[i];
+	return;
 }
 
-@gpu int[] addInts(int[] a, int[] b) {
-	int i = gpu_id();
-	return a[i] + b[i];
+@gpu compute void addInts(ElementIndex element, ReadBuffer<int> a, ReadBuffer<int> b, ReadWriteBuffer<int> result) {
+	int i = element.index;
+	result[element.index] = a[i] + b[i];
+	return;
 }
 
 int main() {
-	assert(4 + 4 == 8);
+	Expect.isTrue(4 + 4 == 8);
 	print("PASS: test_gpu_different_signatures");
 	return 0;
 }

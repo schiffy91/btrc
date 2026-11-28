@@ -1,0 +1,1271 @@
+# The GPU language surface shared by both compilers and all four shader
+# emitters (docs/design/gpu-native.md, sections 2.3, 2.4, 2.7 and 4.4).
+#
+# src/compiler/codegen/gpu.py validates this file and renders it into
+#   src/compiler/python/gpu/generated.py
+#   src/compiler/btrc/generated/gpu/Tables.btrc
+# GpuCatalog in each compiler owns lookup and overload resolution; the
+# generated modules are data only.
+#
+# Backend spellings. A spelling is one of
+#   - ""            the backend cannot express the row (WGSL: error D33);
+#   - an identifier the backend's function or type of that name, called with
+#                   the arguments in order;
+#   - a template    an expression over $0, $1, $2 (the arguments), numeric
+#                   literals and the backend's own functions and operators.
+# A function's spelling is a string, or a table keyed by the operand class of
+# its first class-typed argument:
+#   f   float            fv  Float2, Float3, Float4
+#   i   int              iv  Int2, Int3, Int4
+#   u   uint             uv  UInt2, UInt3, UInt4
+#   m   Matrix3x3, Matrix4x4
+# with `default` covering every class the table does not name.
+#
+# WGSL and MSL spellings are source text. A SPIR-V spelling names an
+# instruction: `GLSL.<Name>` is an extended instruction of GLSL.std.450,
+# `Op<Name>` a core instruction, and a template nests them. A PTX spelling is
+# `inst:<mnemonic>` for a native instruction, `copy` for the identity, or
+# `soft` for a routine the PTX emitter synthesizes from native instructions.
+
+schema_version = 1
+
+# Limits the compiler enforces; equal to the BTRC_GPU_MAX_* macros of
+# src/runtime/gpu/btrc_gpu_driver.h.
+[limits]
+binding_slots = 16
+color_targets = 8
+vertex_buffers = 8
+vertex_attributes = 16
+workgroup_extents = 3
+uniform_block_alignment = 16
+
+# Shader payload targets, in the order an entry's payloads are embedded.
+# `format` is the BtrcGpuPayloadFormat; `backend` the driver backend that
+# consumes the payload and `backend_value` its BtrcGpuBackend.
+[[targets]]
+name = "msl"
+format = 1
+backend = "metal"
+backend_value = 1
+
+[[targets]]
+name = "spirv"
+format = 3
+backend = "vulkan"
+backend_value = 2
+
+[[targets]]
+name = "ptx"
+format = 4
+backend = "cuda"
+backend_value = 3
+
+[[targets]]
+name = "wgsl"
+format = 5
+backend = "wgpu"
+backend_value = 4
+
+# The default backend of each platform: what the driver front opens when
+# neither the device descriptor nor BTRC_GPU_BACKEND names one, and what
+# `--gpu-target auto` embeds. `runtime_targets` are embedded as well once
+# their emitter exists, so BTRC_GPU_BACKEND can select that backend at run
+# time. A platform without a row (a freestanding target) embeds nothing.
+# src/compiler/codegen/gpu.py renders this table for both compilers and, for
+# the driver front, as src/runtime/core/btrc_gpu_backend_defaults.h.
+[[platform_backends]]
+platform = "macos"
+backend = "metal"
+runtime_targets = []
+
+[[platform_backends]]
+platform = "ios"
+backend = "metal"
+runtime_targets = []
+
+[[platform_backends]]
+platform = "linux"
+backend = "wgpu"
+runtime_targets = ["spirv"]
+
+[[platform_backends]]
+platform = "windows"
+backend = "wgpu"
+runtime_targets = ["spirv"]
+
+[[platform_backends]]
+platform = "android"
+backend = "wgpu"
+runtime_targets = ["spirv"]
+
+# Integer arithmetic wraps (section 2.9). `add`, `sub`, `mul` and `neg` on a
+# signed type are "native" where the backend defines signed overflow as
+# wrapping, and "unsigned" where it is undefined there: the emitter then
+# computes on the unsigned type of the same width and converts back.
+[signed_wrapping]
+ops = ["add", "sub", "mul", "neg"]
+wgsl = "native"
+msl = "unsigned"
+spirv = "native"
+ptx = "native"
+
+# BtrcGpuFeature bits an entry point can require, in bit order.
+[[features]]
+name = "FLOAT16"
+bit = 0
+
+[[features]]
+name = "BFLOAT16"
+bit = 1
+
+[[features]]
+name = "INT64"
+bit = 2
+
+[[features]]
+name = "STORAGE_8BIT"
+bit = 3
+
+[[features]]
+name = "STORAGE_16BIT"
+bit = 4
+
+[[features]]
+name = "FORMATLESS_STORAGE"
+bit = 5
+
+# GPU scalar types, in the order of IRGpuScalar. `names` are the btrc
+# spellings, `c` the C twin. `features` are needed wherever a value of the
+# type exists; `storage_features` only where one is stored in a buffer or a
+# struct.
+[[scalars]]
+ir = "bool"
+names = ["bool"]
+c = "bool"
+size = 1
+align = 1
+features = []
+storage_features = ["STORAGE_8BIT"]
+wgsl = "bool"
+msl = "bool"
+spirv = "OpTypeBool"
+ptx = "u8"
+
+[[scalars]]
+ir = "u8"
+names = ["unsigned char", "byte"]
+c = "unsigned char"
+size = 1
+align = 1
+features = ["STORAGE_8BIT"]
+storage_features = ["STORAGE_8BIT"]
+wgsl = ""
+msl = "uchar"
+spirv = "OpTypeInt 8 0"
+ptx = "u8"
+
+[[scalars]]
+ir = "i32"
+names = ["int"]
+c = "int"
+size = 4
+align = 4
+features = []
+storage_features = []
+wgsl = "i32"
+msl = "int"
+spirv = "OpTypeInt 32 1"
+ptx = "s32"
+
+[[scalars]]
+ir = "u32"
+names = ["uint", "unsigned int"]
+c = "unsigned int"
+size = 4
+align = 4
+features = []
+storage_features = []
+wgsl = "u32"
+msl = "uint"
+spirv = "OpTypeInt 32 0"
+ptx = "u32"
+
+[[scalars]]
+ir = "i64"
+names = ["int64_t"]
+c = "int64_t"
+size = 8
+align = 8
+features = ["INT64"]
+storage_features = ["INT64"]
+wgsl = ""
+msl = "long"
+spirv = "OpTypeInt 64 1"
+ptx = "s64"
+
+[[scalars]]
+ir = "u64"
+names = ["uint64_t"]
+c = "uint64_t"
+size = 8
+align = 8
+features = ["INT64"]
+storage_features = ["INT64"]
+wgsl = ""
+msl = "ulong"
+spirv = "OpTypeInt 64 0"
+ptx = "u64"
+
+[[scalars]]
+ir = "f32"
+names = ["float"]
+c = "float"
+size = 4
+align = 4
+features = []
+storage_features = []
+wgsl = "f32"
+msl = "float"
+spirv = "OpTypeFloat 32"
+ptx = "f32"
+
+[[scalars]]
+ir = "f16"
+names = ["Float16"]
+c = "btrc_Float16"
+size = 2
+align = 2
+features = ["FLOAT16", "STORAGE_16BIT"]
+storage_features = ["FLOAT16", "STORAGE_16BIT"]
+wgsl = ""
+msl = "half"
+spirv = "OpTypeFloat 16"
+ptx = "b16"
+
+[[scalars]]
+ir = "bf16"
+names = ["BFloat16"]
+c = "btrc_BFloat16"
+size = 2
+align = 2
+features = ["BFLOAT16", "STORAGE_16BIT"]
+storage_features = ["BFLOAT16", "STORAGE_16BIT"]
+wgsl = ""
+msl = "bfloat"
+spirv = "OpTypeInt 16 0"
+ptx = "b16"
+
+# Built-in vector and matrix types. `scalar` is the component's IR spelling;
+# `rows` a vector's width or a matrix's row count; `columns` a matrix's
+# column count, 0 for a vector. Size and alignment are those of the C
+# definition in src/runtime/core/btrc_rt.h.
+[[value_types]]
+name = "Float2"
+c = "btrc_Float2"
+scalar = "f32"
+rows = 2
+columns = 0
+size = 8
+align = 8
+wgsl = "vec2<f32>"
+msl = "float2"
+
+[[value_types]]
+name = "Float3"
+c = "btrc_Float3"
+scalar = "f32"
+rows = 3
+columns = 0
+size = 16
+align = 16
+wgsl = "vec3<f32>"
+msl = "float3"
+
+[[value_types]]
+name = "Float4"
+c = "btrc_Float4"
+scalar = "f32"
+rows = 4
+columns = 0
+size = 16
+align = 16
+wgsl = "vec4<f32>"
+msl = "float4"
+
+[[value_types]]
+name = "Int2"
+c = "btrc_Int2"
+scalar = "i32"
+rows = 2
+columns = 0
+size = 8
+align = 8
+wgsl = "vec2<i32>"
+msl = "int2"
+
+[[value_types]]
+name = "Int3"
+c = "btrc_Int3"
+scalar = "i32"
+rows = 3
+columns = 0
+size = 16
+align = 16
+wgsl = "vec3<i32>"
+msl = "int3"
+
+[[value_types]]
+name = "Int4"
+c = "btrc_Int4"
+scalar = "i32"
+rows = 4
+columns = 0
+size = 16
+align = 16
+wgsl = "vec4<i32>"
+msl = "int4"
+
+[[value_types]]
+name = "UInt2"
+c = "btrc_UInt2"
+scalar = "u32"
+rows = 2
+columns = 0
+size = 8
+align = 8
+wgsl = "vec2<u32>"
+msl = "uint2"
+
+[[value_types]]
+name = "UInt3"
+c = "btrc_UInt3"
+scalar = "u32"
+rows = 3
+columns = 0
+size = 16
+align = 16
+wgsl = "vec3<u32>"
+msl = "uint3"
+
+[[value_types]]
+name = "UInt4"
+c = "btrc_UInt4"
+scalar = "u32"
+rows = 4
+columns = 0
+size = 16
+align = 16
+wgsl = "vec4<u32>"
+msl = "uint4"
+
+[[value_types]]
+name = "Matrix3x3"
+c = "btrc_Matrix3x3"
+scalar = "f32"
+rows = 3
+columns = 3
+size = 48
+align = 16
+wgsl = "mat3x3<f32>"
+msl = "float3x3"
+
+[[value_types]]
+name = "Matrix4x4"
+c = "btrc_Matrix4x4"
+scalar = "f32"
+rows = 4
+columns = 4
+size = 64
+align = 16
+wgsl = "mat4x4<f32>"
+msl = "float4x4"
+
+# Context types: exactly one, as the first parameter of an entry point.
+# `shape` is the dispatch form of a compute context and `workgroup` its
+# default size; a context whose `workgroup` is empty requires the entry to
+# state one (D05). A member's `type` is a btrc type name.
+[[context_types]]
+name = "ElementIndex"
+stage = "compute"
+shape = "elements"
+workgroup = [64, 1, 1]
+members = [
+  { name = "index", type = "int" },
+  { name = "count", type = "int" },
+]
+
+[[context_types]]
+name = "PixelCoordinate"
+stage = "compute"
+shape = "pixels"
+workgroup = [8, 8, 1]
+members = [
+  { name = "column", type = "int" },
+  { name = "row", type = "int" },
+  { name = "width", type = "int" },
+  { name = "height", type = "int" },
+  { name = "normalizedX", type = "float" },
+  { name = "normalizedY", type = "float" },
+]
+
+[[context_types]]
+name = "WorkgroupPosition"
+stage = "compute"
+shape = "groups"
+workgroup = []
+members = [
+  { name = "globalIndex", type = "Int3" },
+  { name = "localIndex", type = "Int3" },
+  { name = "groupIndex", type = "Int3" },
+  { name = "groupSize", type = "Int3" },
+  { name = "groupCount", type = "Int3" },
+]
+
+[[context_types]]
+name = "VertexContext"
+stage = "vertex"
+shape = ""
+workgroup = []
+members = [
+  { name = "vertexIndex", type = "int" },
+  { name = "instanceIndex", type = "int" },
+]
+
+# Resource types: legal only as parameters of an entry point.
+#   kind       the IRGpuResourceKind spelling of the canonical dump, or
+#              "shared" for SharedMemory, which takes no binding slot
+#   access     "read", "write" or "readwrite"
+#   stages     the entry stages that may take the parameter (D16)
+#   slots      binding slots it takes
+#   dimension  BtrcGpuTextureDimension, 0 for a non-texture
+#   argument   what its type argument is: "" (none), "element" (a GPU value
+#              type), "texel" (Float4, Int4 or UInt4; Float4 when omitted),
+#              "format" (a format name; none means format-less) or
+#              "element_length" (an element type, then an integer)
+#   binds      the Library.GPU class a typed call's argument must have, and
+#   handle     the method of it that yields the driver handle (2.10)
+# A member's `type` and a method's `returns` and `params` are btrc type
+# names; "T" is the element type and "C" the texel type. A method's `stages`
+# narrows where it may be called (D17); empty means wherever the type is.
+[[resource_types]]
+name = "ReadBuffer"
+kind = "buffer"
+access = "read"
+stages = ["compute", "vertex", "pixel"]
+slots = 1
+dimension = 0
+argument = "element"
+binds = "GPUBuffer"
+handle = "driverBuffer"
+members = [{ name = "length", type = "int" }]
+methods = []
+
+[[resource_types]]
+name = "ReadWriteBuffer"
+kind = "buffer"
+access = "readwrite"
+stages = ["compute"]
+slots = 1
+dimension = 0
+argument = "element"
+binds = "GPUBuffer"
+handle = "driverBuffer"
+members = [{ name = "length", type = "int" }]
+methods = []
+
+[[resource_types]]
+name = "ReadTexture2D"
+kind = "texture"
+access = "read"
+stages = ["compute", "vertex", "pixel"]
+slots = 1
+dimension = 1
+argument = "texel"
+binds = "GPUTexture2D"
+handle = "driverTexture"
+members = [{ name = "width", type = "int" }, { name = "height", type = "int" }]
+methods = [
+  { name = "load", params = ["int", "int"], returns = "C", stages = [] },
+  { name = "sample", params = ["Sampler", "Float2"], returns = "Float4", stages = ["pixel"] },
+  { name = "sampleLevel", params = ["Sampler", "Float2", "float"], returns = "Float4", stages = [] },
+]
+
+[[resource_types]]
+name = "WriteTexture2D"
+kind = "storage"
+access = "write"
+stages = ["compute"]
+slots = 1
+dimension = 1
+argument = "format"
+binds = "GPUTexture2D"
+handle = "driverTexture"
+members = [{ name = "width", type = "int" }, { name = "height", type = "int" }]
+methods = [
+  { name = "store", params = ["int", "int", "Float4"], returns = "void", stages = [] },
+]
+
+[[resource_types]]
+name = "SampledTexture2D"
+kind = "sampled"
+access = "read"
+stages = ["compute", "vertex", "pixel"]
+slots = 2
+dimension = 1
+argument = ""
+binds = "GPUTexture2D"
+handle = "driverTexture"
+members = [{ name = "width", type = "int" }, { name = "height", type = "int" }]
+methods = [
+  { name = "sample", params = ["Float2"], returns = "Float4", stages = ["pixel"] },
+  { name = "sampleLevel", params = ["Float2", "float"], returns = "Float4", stages = [] },
+  { name = "load", params = ["int", "int"], returns = "Float4", stages = [] },
+]
+
+[[resource_types]]
+name = "Texture2DArray"
+kind = "sampled"
+access = "read"
+stages = ["compute", "vertex", "pixel"]
+slots = 2
+dimension = 2
+argument = ""
+binds = "GPUTexture2DArray"
+handle = "driverTexture"
+members = [
+  { name = "width", type = "int" },
+  { name = "height", type = "int" },
+  { name = "layers", type = "int" },
+]
+methods = [
+  { name = "sample", params = ["Float2", "int"], returns = "Float4", stages = ["pixel"] },
+  { name = "sampleLevel", params = ["Float2", "int", "float"], returns = "Float4", stages = [] },
+  { name = "load", params = ["int", "int", "int"], returns = "Float4", stages = [] },
+]
+
+[[resource_types]]
+name = "Texture3D"
+kind = "sampled"
+access = "read"
+stages = ["compute", "vertex", "pixel"]
+slots = 2
+dimension = 3
+argument = ""
+binds = "GPUTexture3D"
+handle = "driverTexture"
+members = [
+  { name = "width", type = "int" },
+  { name = "height", type = "int" },
+  { name = "depth", type = "int" },
+]
+methods = [
+  { name = "sample", params = ["Float3"], returns = "Float4", stages = ["pixel"] },
+  { name = "sampleLevel", params = ["Float3", "float"], returns = "Float4", stages = [] },
+  { name = "load", params = ["int", "int", "int"], returns = "Float4", stages = [] },
+]
+
+[[resource_types]]
+name = "Sampler"
+kind = "sampler"
+access = "read"
+stages = ["compute", "vertex", "pixel"]
+slots = 1
+dimension = 0
+argument = ""
+binds = "GPUSampler"
+handle = "driverSampler"
+members = []
+methods = []
+
+[[resource_types]]
+name = "SharedMemory"
+kind = "shared"
+access = "readwrite"
+stages = ["compute"]
+slots = 0
+dimension = 0
+argument = "element_length"
+binds = ""
+handle = ""
+members = [{ name = "length", type = "int" }]
+methods = []
+
+# The built-in types of typed GPU calls (2.10) and their C lowering. `stage`
+# is the entry stage a shader type names, "" for GPUArguments.
+[[call_types]]
+name = "GPUComputeShader"
+stage = "compute"
+c = "const BtrcGpuShaderDescriptor*"
+
+[[call_types]]
+name = "GPUVertexShader"
+stage = "vertex"
+c = "const BtrcGpuShaderDescriptor*"
+
+[[call_types]]
+name = "GPUPixelShader"
+stage = "pixel"
+c = "const BtrcGpuShaderDescriptor*"
+
+[[call_types]]
+name = "GPUArguments"
+stage = ""
+c = "BtrcGpuArguments"
+
+# The class a draw's shaders are read from (2.10), and the erased buffer
+# interface a buffer parameter also accepts.
+[typed_calls]
+render_pipeline = "GPURenderPipeline"
+erased_buffer = "IGPUBuffer"
+erased_buffer_handle = "driverBuffer"
+
+# Storage texture formats: the type argument of WriteTexture2D. `value` is
+# the BtrcGpuFormat; `sample` the scalar a load yields.
+[[formats]]
+name = "R8Unorm"
+value = 1
+sample = "f32"
+wgsl = "r8unorm"
+msl = "MTLPixelFormatR8Unorm"
+spirv = "R8"
+
+[[formats]]
+name = "Rg8Unorm"
+value = 2
+sample = "f32"
+wgsl = "rg8unorm"
+msl = "MTLPixelFormatRG8Unorm"
+spirv = "Rg8"
+
+[[formats]]
+name = "Rgba8Unorm"
+value = 3
+sample = "f32"
+wgsl = "rgba8unorm"
+msl = "MTLPixelFormatRGBA8Unorm"
+spirv = "Rgba8"
+
+[[formats]]
+name = "Bgra8Unorm"
+value = 5
+sample = "f32"
+wgsl = "bgra8unorm"
+msl = "MTLPixelFormatBGRA8Unorm"
+spirv = "Unknown"
+
+[[formats]]
+name = "Rgb10a2Unorm"
+value = 7
+sample = "f32"
+wgsl = "rgb10a2unorm"
+msl = "MTLPixelFormatRGB10A2Unorm"
+spirv = "Rgb10A2"
+
+[[formats]]
+name = "R16UInt"
+value = 8
+sample = "u32"
+wgsl = "r16uint"
+msl = "MTLPixelFormatR16Uint"
+spirv = "R16ui"
+
+[[formats]]
+name = "R16Float"
+value = 9
+sample = "f32"
+wgsl = "r16float"
+msl = "MTLPixelFormatR16Float"
+spirv = "R16f"
+
+[[formats]]
+name = "Rg16Float"
+value = 10
+sample = "f32"
+wgsl = "rg16float"
+msl = "MTLPixelFormatRG16Float"
+spirv = "Rg16f"
+
+[[formats]]
+name = "Rgba16Float"
+value = 11
+sample = "f32"
+wgsl = "rgba16float"
+msl = "MTLPixelFormatRGBA16Float"
+spirv = "Rgba16f"
+
+[[formats]]
+name = "R32UInt"
+value = 12
+sample = "u32"
+wgsl = "r32uint"
+msl = "MTLPixelFormatR32Uint"
+spirv = "R32ui"
+
+[[formats]]
+name = "R32SInt"
+value = 13
+sample = "i32"
+wgsl = "r32sint"
+msl = "MTLPixelFormatR32Sint"
+spirv = "R32i"
+
+[[formats]]
+name = "R32Float"
+value = 14
+sample = "f32"
+wgsl = "r32float"
+msl = "MTLPixelFormatR32Float"
+spirv = "R32f"
+
+[[formats]]
+name = "Rg32Float"
+value = 15
+sample = "f32"
+wgsl = "rg32float"
+msl = "MTLPixelFormatRG32Float"
+spirv = "Rg32f"
+
+[[formats]]
+name = "Rgba32Float"
+value = 16
+sample = "f32"
+wgsl = "rgba32float"
+msl = "MTLPixelFormatRGBA32Float"
+spirv = "Rgba32f"
+
+# Built-in functions (2.4). A signature is "RETURN(PARAMETER, ...)" over the
+# btrc type names and the classes
+#   F  float, Float2, Float3, Float4
+#   I  int, uint and the integer vectors
+#   N  F or I
+#   G  F, int and the signed integer vectors
+#   M  Matrix3x3, Matrix4x4
+# Every occurrence of a class in one signature is the same type. `stage`
+# narrows where the function may be called: "compute" (D30), "pixel" (D31) or
+# "" for anywhere. `op` is the IRGpuOp a call lowers to: "builtin" unless the
+# function is a statement of its own.
+[[functions]]
+name = "abs"
+signatures = ["N(N)"]
+stage = ""
+op = "builtin"
+wgsl = "abs"
+msl = { default = "abs", f = "fabs", fv = "fabs", u = "$0", uv = "$0" }
+spirv = { default = "GLSL.SAbs", f = "GLSL.FAbs", fv = "GLSL.FAbs", u = "$0", uv = "$0" }
+ptx = { default = "inst:abs", u = "copy", uv = "copy" }
+
+[[functions]]
+name = "min"
+signatures = ["N(N, N)"]
+stage = ""
+op = "builtin"
+wgsl = "min"
+msl = { default = "min", f = "fmin", fv = "fmin" }
+spirv = { default = "GLSL.SMin", f = "GLSL.FMin", fv = "GLSL.FMin", u = "GLSL.UMin", uv = "GLSL.UMin" }
+ptx = "inst:min"
+
+[[functions]]
+name = "max"
+signatures = ["N(N, N)"]
+stage = ""
+op = "builtin"
+wgsl = "max"
+msl = { default = "max", f = "fmax", fv = "fmax" }
+spirv = { default = "GLSL.SMax", f = "GLSL.FMax", fv = "GLSL.FMax", u = "GLSL.UMax", uv = "GLSL.UMax" }
+ptx = "inst:max"
+
+[[functions]]
+name = "clamp"
+signatures = ["N(N, N, N)"]
+stage = ""
+op = "builtin"
+wgsl = "clamp"
+msl = "clamp"
+spirv = { default = "GLSL.SClamp", f = "GLSL.FClamp", fv = "GLSL.FClamp", u = "GLSL.UClamp", uv = "GLSL.UClamp" }
+ptx = "soft"
+
+[[functions]]
+name = "sign"
+signatures = ["G(G)"]
+stage = ""
+op = "builtin"
+wgsl = "sign"
+msl = { default = "sign", i = "clamp($0, -1, 1)", iv = "clamp($0, -1, 1)" }
+spirv = { default = "GLSL.FSign", i = "GLSL.SSign", iv = "GLSL.SSign" }
+ptx = "soft"
+
+[[functions]]
+name = "floor"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "floor"
+msl = "floor"
+spirv = "GLSL.Floor"
+ptx = "inst:cvt.rmi"
+
+[[functions]]
+name = "ceil"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "ceil"
+msl = "ceil"
+spirv = "GLSL.Ceil"
+ptx = "inst:cvt.rpi"
+
+# Half away from zero, as C roundf: WGSL's round and GLSL.std.450 RoundEven
+# round half to even, so those two spell the C rule out.
+[[functions]]
+name = "round"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "(sign($0) * floor(abs($0) + 0.5))"
+msl = "round"
+spirv = "OpFMul(GLSL.FSign($0), GLSL.Floor(OpFAdd(GLSL.FAbs($0), 0.5)))"
+ptx = "soft"
+
+[[functions]]
+name = "trunc"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "trunc"
+msl = "trunc"
+spirv = "GLSL.Trunc"
+ptx = "inst:cvt.rzi"
+
+[[functions]]
+name = "fract"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "fract"
+msl = "fract"
+spirv = "GLSL.Fract"
+ptx = "soft"
+
+[[functions]]
+name = "sqrt"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "sqrt"
+msl = "sqrt"
+spirv = "GLSL.Sqrt"
+ptx = "inst:sqrt.rn"
+
+[[functions]]
+name = "inverseSqrt"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "inverseSqrt"
+msl = "rsqrt"
+spirv = "GLSL.InverseSqrt"
+ptx = "soft"
+
+[[functions]]
+name = "exp"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "exp"
+msl = "exp"
+spirv = "GLSL.Exp"
+ptx = "soft"
+
+[[functions]]
+name = "exp2"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "exp2"
+msl = "exp2"
+spirv = "GLSL.Exp2"
+ptx = "soft"
+
+[[functions]]
+name = "log"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "log"
+msl = "log"
+spirv = "GLSL.Log"
+ptx = "soft"
+
+[[functions]]
+name = "log2"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "log2"
+msl = "log2"
+spirv = "GLSL.Log2"
+ptx = "soft"
+
+[[functions]]
+name = "pow"
+signatures = ["F(F, F)"]
+stage = ""
+op = "builtin"
+wgsl = "pow"
+msl = "pow"
+spirv = "GLSL.Pow"
+ptx = "soft"
+
+[[functions]]
+name = "sin"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "sin"
+msl = "sin"
+spirv = "GLSL.Sin"
+ptx = "soft"
+
+[[functions]]
+name = "cos"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "cos"
+msl = "cos"
+spirv = "GLSL.Cos"
+ptx = "soft"
+
+[[functions]]
+name = "tan"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "tan"
+msl = "tan"
+spirv = "GLSL.Tan"
+ptx = "soft"
+
+[[functions]]
+name = "asin"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "asin"
+msl = "asin"
+spirv = "GLSL.Asin"
+ptx = "soft"
+
+[[functions]]
+name = "acos"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "acos"
+msl = "acos"
+spirv = "GLSL.Acos"
+ptx = "soft"
+
+[[functions]]
+name = "atan"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "atan"
+msl = "atan"
+spirv = "GLSL.Atan"
+ptx = "soft"
+
+[[functions]]
+name = "atan2"
+signatures = ["F(F, F)"]
+stage = ""
+op = "builtin"
+wgsl = "atan2"
+msl = "atan2"
+spirv = "GLSL.Atan2"
+ptx = "soft"
+
+[[functions]]
+name = "sinh"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "sinh"
+msl = "sinh"
+spirv = "GLSL.Sinh"
+ptx = "soft"
+
+[[functions]]
+name = "cosh"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "cosh"
+msl = "cosh"
+spirv = "GLSL.Cosh"
+ptx = "soft"
+
+[[functions]]
+name = "tanh"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "tanh"
+msl = "tanh"
+spirv = "GLSL.Tanh"
+ptx = "soft"
+
+[[functions]]
+name = "saturate"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = "saturate"
+msl = "saturate"
+spirv = "GLSL.FClamp($0, 0.0, 1.0)"
+ptx = "soft"
+
+# mix(a, b, t) is a + (b - a) * t. The second signature's scalar t is
+# splatted by Stage 4, so an emitter only ever formats the first.
+[[functions]]
+name = "mix"
+signatures = ["F(F, F, F)", "F(F, F, float)"]
+stage = ""
+op = "builtin"
+wgsl = "($0 + ($1 - $0) * $2)"
+msl = "($0 + ($1 - $0) * $2)"
+spirv = "OpFAdd($0, OpFMul(OpFSub($1, $0), $2))"
+ptx = "soft"
+
+[[functions]]
+name = "step"
+signatures = ["F(F, F)"]
+stage = ""
+op = "builtin"
+wgsl = "step"
+msl = "step"
+spirv = "GLSL.Step"
+ptx = "soft"
+
+[[functions]]
+name = "smoothstep"
+signatures = ["F(F, F, F)"]
+stage = ""
+op = "builtin"
+wgsl = "smoothstep"
+msl = "smoothstep"
+spirv = "GLSL.SmoothStep"
+ptx = "soft"
+
+[[functions]]
+name = "fma"
+signatures = ["F(F, F, F)"]
+stage = ""
+op = "builtin"
+wgsl = "fma"
+msl = "fma"
+spirv = "GLSL.Fma"
+ptx = "inst:fma.rn"
+
+[[functions]]
+name = "dot"
+signatures = ["float(F, F)"]
+stage = ""
+op = "builtin"
+wgsl = { default = "dot", f = "($0 * $1)" }
+msl = { default = "dot", f = "($0 * $1)" }
+spirv = { default = "OpDot", f = "OpFMul($0, $1)" }
+ptx = "soft"
+
+[[functions]]
+name = "cross"
+signatures = ["Float3(Float3, Float3)"]
+stage = ""
+op = "builtin"
+wgsl = "cross"
+msl = "cross"
+spirv = "GLSL.Cross"
+ptx = "soft"
+
+[[functions]]
+name = "length"
+signatures = ["float(F)"]
+stage = ""
+op = "builtin"
+wgsl = { default = "length", f = "abs" }
+msl = { default = "length", f = "fabs" }
+spirv = { default = "GLSL.Length", f = "GLSL.FAbs" }
+ptx = "soft"
+
+[[functions]]
+name = "distance"
+signatures = ["float(F, F)"]
+stage = ""
+op = "builtin"
+wgsl = { default = "distance", f = "abs($0 - $1)" }
+msl = { default = "distance", f = "fabs($0 - $1)" }
+spirv = { default = "GLSL.Distance", f = "GLSL.FAbs(OpFSub($0, $1))" }
+ptx = "soft"
+
+[[functions]]
+name = "normalize"
+signatures = ["F(F)"]
+stage = ""
+op = "builtin"
+wgsl = { default = "normalize", f = "sign" }
+msl = { default = "normalize", f = "sign" }
+spirv = { default = "GLSL.Normalize", f = "GLSL.FSign" }
+ptx = "soft"
+
+[[functions]]
+name = "reflect"
+signatures = ["F(F, F)"]
+stage = ""
+op = "builtin"
+wgsl = { default = "reflect", f = "($0 - 2.0 * $1 * $1 * $0)" }
+msl = { default = "reflect", f = "($0 - 2.0 * $1 * $1 * $0)" }
+spirv = { default = "GLSL.Reflect", f = "OpFSub($0, OpFMul(OpFMul(OpFMul(2.0, $1), $1), $0))" }
+ptx = "soft"
+
+[[functions]]
+name = "isNan"
+signatures = ["bool(float)"]
+stage = ""
+op = "builtin"
+wgsl = "($0 != $0)"
+msl = "isnan"
+spirv = "OpIsNan"
+ptx = "inst:testp.notanumber"
+
+[[functions]]
+name = "isInf"
+signatures = ["bool(float)"]
+stage = ""
+op = "builtin"
+wgsl = "(abs($0) > 3.40282347e+38)"
+msl = "isinf"
+spirv = "OpIsInf"
+ptx = "inst:testp.infinite"
+
+[[functions]]
+name = "countOneBits"
+signatures = ["I(I)"]
+stage = ""
+op = "builtin"
+wgsl = "countOneBits"
+msl = "popcount"
+spirv = "OpBitCount"
+ptx = "inst:popc"
+
+[[functions]]
+name = "reverseBits"
+signatures = ["I(I)"]
+stage = ""
+op = "builtin"
+wgsl = "reverseBits"
+msl = "reverse_bits"
+spirv = "OpBitReverse"
+ptx = "inst:brev"
+
+[[functions]]
+name = "transpose"
+signatures = ["M(M)"]
+stage = ""
+op = "builtin"
+wgsl = "transpose"
+msl = "transpose"
+spirv = "OpTranspose"
+ptx = "soft"
+
+[[functions]]
+name = "determinant"
+signatures = ["float(M)"]
+stage = ""
+op = "builtin"
+wgsl = "determinant"
+msl = "determinant"
+spirv = "GLSL.Determinant"
+ptx = "soft"
+
+[[functions]]
+name = "workgroupBarrier"
+signatures = ["void()"]
+stage = "compute"
+op = "barrier"
+wgsl = "workgroupBarrier"
+msl = "threadgroup_barrier(mem_flags::mem_threadgroup)"
+spirv = "OpControlBarrier"
+ptx = "inst:bar.sync"
+
+[[functions]]
+name = "discardPixel"
+signatures = ["void()"]
+stage = "pixel"
+op = "discard"
+wgsl = "discard"
+msl = "discard_fragment"
+spirv = "OpKill"
+ptx = ""
+
+# BFloat16 is the high 16 bits of a binary32 (decision 7). Both conversions
+# are fixed bit sequences every backend without a native bfloat reproduces,
+# and the CPU helpers in src/runtime/core/gpu.c compute the same. Each step
+# is "NAME = OPERATION OPERANDS"; `value` is the input and the last step is
+# the result. Integer operations are on 32-bit unsigned words.
+[bfloat16]
+to_float = [
+  "wide = zero_extend value",
+  "bits = shift_left wide 16",
+  "result = bitcast_float bits",
+]
+from_float = [
+  "bits = bitcast_uint value",
+  "high = shift_right bits 16",
+  "tie = and high 1",
+  "bias = add tie 32767",
+  "rounded = add bits bias",
+  "nearest = shift_right rounded 16",
+  "quiet = or high 64",
+  "is_nan = is_nan value",
+  "result = select is_nan quiet nearest",
+]
+
+# Names Stage 4 never emits unchanged: it appends "_" to a source name that
+# is a keyword or reserved word of WGSL, MSL (C++14 and the Metal types) or
+# C11. The generator adds every WGSL and MSL type and function spelling of
+# this file, so those are not repeated here.
+[reserved]
+words = [
+  "NULL", "Self", "abstract", "active", "alias", "alignas", "alignof", "and", "and_eq", "array", "as", "asm",
+  "asm_fragment", "async", "atomic", "attribute", "auto", "await", "become", "binding_array", "bitand", "bitor",
+  "bitcast", "bool", "break", "case", "cast", "catch", "char", "char16_t", "char32_t", "class", "co_await",
+  "co_return", "co_yield", "coherent", "column_major", "common", "compile", "compile_fragment", "compl", "concept",
+  "config", "const", "const_assert", "const_cast", "constant", "constexpr", "consteval", "constinit", "continue",
+  "continuing", "crate", "debugger", "decltype", "default", "delete", "demote", "demote_to_helper", "device",
+  "diagnostic", "discard", "do", "double", "dynamic_cast", "else", "enable", "enum", "explicit", "export", "extends",
+  "extern", "external", "fallthrough", "false", "filter", "final", "finally", "float", "fn", "for", "fragment",
+  "friend", "from", "function", "fxgroup", "get", "goto", "groupshared", "half", "handle", "highp", "if", "impl",
+  "implements", "import", "in", "inline", "inout", "instanceof", "int", "interface", "invariant", "kernel", "layout",
+  "let", "long", "loop", "lowp", "macro", "macro_rules", "main", "main0", "match", "mediump", "meta", "mod", "module",
+  "move", "mut", "mutable", "namespace", "new", "nil", "noexcept", "noinline", "nointerpolation", "noperspective",
+  "not", "not_eq", "null", "nullptr", "of", "operator", "or", "or_eq", "out", "override", "package", "packoffset",
+  "partition", "pass", "patch", "pixelfragment", "precise", "precision", "premerge", "priv", "private", "protected",
+  "ptr", "pub", "public", "readonly", "ref", "regardless", "register", "reinterpret_cast", "require", "requires",
+  "resource", "restrict", "return", "self", "set", "shared", "short", "signed", "sizeof", "smooth", "snorm", "static",
+  "static_assert", "static_cast", "std", "struct", "subroutine", "super", "switch", "target", "template", "this",
+  "thread_local", "threadgroup", "throw", "trait", "true", "try", "type", "typedef", "typeid", "typename", "typeof",
+  "uchar", "uint", "ulong", "union", "unless", "unorm", "unsafe", "unsigned", "unsized", "use", "ushort", "using",
+  "var", "varying", "vertex", "virtual", "void", "volatile", "wchar_t", "wgsl", "where", "while", "with",
+  "writeonly", "xor", "xor_eq", "yield",
+  "f16", "f32", "i32", "u32", "mat2x2", "mat2x3", "mat2x4", "mat3x2", "mat3x3", "mat3x4", "mat4x2", "mat4x3",
+  "mat4x4", "vec2", "vec3", "vec4", "vec2f", "vec3f", "vec4f", "vec2i", "vec3i", "vec4i", "vec2u", "vec3u", "vec4u",
+  "sampler", "sampler_comparison", "texture_2d", "texture_2d_array", "texture_3d", "texture_storage_2d",
+  "arrayLength", "select", "textureLoad", "textureStore", "textureSample", "textureSampleLevel", "textureDimensions",
+  "textureNumLayers", "atomicLoad", "atomicStore", "atomicAdd", "atomicSub", "atomicAnd", "atomicOr", "atomicXor",
+  "atomicMin", "atomicMax", "atomicExchange", "all", "any",
+  "float2", "float3", "float4", "int2", "int3", "int4", "uint2", "uint3", "uint4", "half2", "half3", "half4",
+  "float2x2", "float3x3", "float4x4", "bfloat", "texture2d", "texture2d_array", "texture3d", "access", "mem_flags",
+  "atomic_int", "atomic_uint", "metal", "size_t", "ptrdiff_t", "int8_t", "int16_t", "int32_t", "int64_t", "uint8_t",
+  "uint16_t", "uint32_t", "uint64_t",
+]

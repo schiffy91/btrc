@@ -12,7 +12,7 @@ from src.compiler.python.syntax.ast.generated import Program
 from ..analyzer.program import AnalyzedProgram
 from ..frontend.packages import NativeLinkPlan
 from ..frontend.sources import ResolvedSource, SourceDependencyGraph, SourceReadIdentity
-from ..ir.nodes import IRCanonicalRenderer, IRModule
+from ..ir.nodes import IRCanonicalRenderer, IRGpuModule, IRGpuModuleRenderer, IRModule
 from ..syntax.ast.codec import AstCanonicalRenderer
 from ..syntax.tokens import Token
 
@@ -26,6 +26,8 @@ class CompilerOutput(Enum):
     IR = "ir"
     OPTIMIZED_IR = "optimized-ir"
     ERROR_EFFECTS = "error-effects"
+    # The canonical dump of the optimized module's IRGpuModule alone.
+    GPU_IR = "gpu-ir"
 
 
 class CompilerFailureKind(Enum):
@@ -113,6 +115,11 @@ class CompilerOptions:
     # (docs/design/error-return-exceptions.md, section 7.2). The process entry
     # reads it from BTRC_ERROR_RETURN.
     error_return: bool = False
+    # --gpu-unchecked: Stage 4 lowers no bounds guards in GPU code (section 2.9).
+    gpu_unchecked: bool = False
+    # --gpu-target and --gpu-metallib: the shader payloads Stage 6 embeds (section 4.2).
+    gpu_target: str = "auto"
+    gpu_metallib: bool = False
 
     @property
     def parses_program(self) -> bool:
@@ -232,6 +239,13 @@ class CompilerResult:
         if module is None or module.error_effects is None:
             return ()
         return module.error_effects
+
+    def gpu_ir_dump_lines(self) -> tuple[str, ...]:
+        """The canonical dump of the module's GPU entry points: just the heading when it has none."""
+        module = self.ir_module
+        if module is None:
+            return ()
+        return tuple(IRGpuModuleRenderer.lines(module.gpu_module or IRGpuModule()))
 
     @classmethod
     def profile_snapshot(cls, profile: dict[str, float] | None) -> Mapping[str, float]:

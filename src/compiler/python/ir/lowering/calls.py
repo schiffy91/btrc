@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, NamedTuple, Protocol
 
 from src.compiler.python.abi.declarations import DEALLOC_FREE, RETURN_ALIAS, RETURN_FRESH, RETURN_INDEPENDENT
 from src.compiler.python.abi.hosted import HOSTED_ABI
+from src.compiler.python.analyzer.gpu import GpuTypedCallPlan
 from src.compiler.python.analyzer.ownership import OwnershipAnalyzer
 from src.compiler.python.analyzer.program import AnalyzedProgram
 from src.compiler.python.analyzer.types import (
@@ -74,6 +75,7 @@ from .types import CodegenError, CTypeLowerer, DefaultArgumentTypeState
 
 if TYPE_CHECKING:
     from src.compiler.python.frontend.sources import SourceMap
+    from src.compiler.python.ir.lowering.gpu import GpuLowerer
 
     from .ownership import (
         CleanupScopeState,
@@ -918,7 +920,7 @@ class CallableSignatureLowerer:
         origin = getattr(declaration, "source_file", None)
         if isinstance(origin, NativeHeaderSource) and origin.call_contract is not None:
             return origin.call_contract.adapter_symbol(name)
-        if declaration is None or declaration.body is None or declaration.is_gpu:
+        if declaration is None or declaration.body is None or (declaration.gpu is not None):
             return name
         if call is not None and id(call) in self._analyzed.hosted_call_ids:
             return name
@@ -1982,6 +1984,7 @@ class CallDispatch(StrEnum):
     SPAN_CONSTRUCTOR = "span_constructor"
     SPAN_METHOD = "span_method"
     IMMEDIATE_LAMBDA = "immediate_lambda"
+    GPU_VALUE = "gpu_value"
 
 
 @dataclass(frozen=True, slots=True)
@@ -1998,6 +2001,8 @@ class CallPlan:
     receiver_type: TypeExpr | None = None
     member_name: str = ""
     rich_enum_constructor: RichEnumConstructorPlan | None = None
+    # A typed GPU call: its binding arguments are packed into the last one.
+    gpu_call: GpuTypedCallPlan | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -2050,6 +2055,7 @@ class CallLowerer:
         values: ManagedValueSemantics,
         operand_order: OwnershipOperandOrder,
         mutex_constructor: MutexConstructorLowerer,
+        gpu: GpuLowerer | None = None,
     ) -> None:
         self._session = session
         self._analyzed = analyzed
@@ -2060,6 +2066,7 @@ class CallLowerer:
         self._values = values
         self._operand_order = operand_order
         self._mutex_constructor = mutex_constructor
+        self._gpu = gpu
         self._default_argument_helpers: set[str] = set()
         # Unique owners and COM interfaces publish their methods as generated adapters.
         self._native_unique_methods = {
@@ -2097,6 +2104,11 @@ class CallLowerer:
                 enum_name=enum_name,
                 variant_name=declaration.name,
             )
+        elif isinstance(node.callee, Identifier) and id(node) in self._analyzed.gpu_value_call_ids:
+            # A built-in value constructor or built-in function (gpu-native.md 2.3, 2.4).
+            dispatch = CallDispatch.GPU_VALUE
+            callee = None
+            declaration = None
         elif isinstance(node.callee, Identifier) and not self._session.local_is_declared(node.callee.name):
             class_info = self._analyzed.class_table.get(node.callee.name)
             constructor_instance = self._types.canonical_type(analyzed_result_type)
@@ -2176,6 +2188,18 @@ class CallLowerer:
             result_type=result_type,
             receiver_type=receiver_type,
         )
+        gpu_program = self._analyzed.gpu_program
+        gpu_call = gpu_program.typed_calls.get(id(node)) if gpu_program is not None else None
+        if gpu_call is not None:
+            # The binding arguments are evaluated as arguments of the types
+            # they bind, then packed (gpu-native.md 4.3).
+            parameters = (
+                *parameters[: len(declaration.params) - 1],
+                *(
+                    self._synthetic_parameter(binding.targets[0][1].name, binding.parameter_type)
+                    for binding in gpu_call.bindings
+                ),
+            )
         bindings = tuple(
             self.bind_arg_nodes_to_params(
                 list(parameters),
@@ -2197,6 +2221,7 @@ class CallLowerer:
             receiver_type=receiver_type,
             member_name=member_name,
             rich_enum_constructor=rich_enum_constructor,
+            gpu_call=gpu_call,
         )
 
     def _resolved_result_type(
@@ -2362,6 +2387,14 @@ class CallLowerer:
             )
         if dispatch is CallDispatch.BUILTIN_TO_STRING:
             return ()
+        if dispatch is CallDispatch.GPU_VALUE:
+            parameter_types = self._types.gpu_values.parameter_types(
+                [self._session.type_of(argument) for argument in node.args]
+            )
+            return tuple(
+                self._synthetic_parameter(str(index), parameter_type)
+                for index, parameter_type in enumerate(parameter_types)
+            )
         return None
 
     def _hosted_parameters(self, node) -> tuple[ResolvedCallParameter, ...] | None:
@@ -2677,18 +2710,66 @@ class CallLowerer:
             return arguments[0]
         if plan.dispatch is CallDispatch.SPAN_CONSTRUCTOR:
             return self._materialize_span_constructor(plan, arguments)
+        if plan.dispatch is CallDispatch.GPU_VALUE:
+            return self._types.gpu_values.call(
+                plan.source.callee.name, arguments, [parameter.type for parameter in plan.parameters]
+            )
         if plan.dispatch is CallDispatch.SPAN_METHOD:
             if lowered_receiver is None:
                 raise CodegenError("Span method requires a receiver")
             return self._materialize_span_method(plan, lowered_receiver, arguments)
         if lowered_callee is None:
             raise ValueError("direct or callable dispatch requires a lowered callee")
+        if plan.gpu_call is not None:
+            operands = self._gpu_packed_operands(plan.gpu_call, operands)
         call = IRCall(callee=lowered_callee, args=operands)
         if plan.dispatch is CallDispatch.CALLABLE and self._types.is_realtime_function_type(
             self._session.type_of(source_callee)
         ):
             call.realtime_provenance = "typed-realtime-function"
         return call
+
+    def _gpu_packed_operands(self, gpu_call: GpuTypedCallPlan, operands: list[IRExpr]) -> list[IRExpr]:
+        """Replace a typed GPU call's trailing binding values by its argument pack.
+
+        A value the pack reads more than once (a sampled texture, an
+        IGPUBuffer's size check, an argument both draw stages bind) is read
+        from a temporary unless it is a plain local or field.
+        """
+        count = len(gpu_call.bindings)
+        values = list(operands[len(operands) - count :])
+        prefix: list[IRExpr] = []
+        for index, binding in enumerate(gpu_call.bindings):
+            repeated = binding.form in ("sampled", "erased") or len(binding.targets) > 1
+            if repeated and not self._gpu_plain_value(values[index]):
+                temporary = self._temporary("__btrc_gpu_argument", self._types.render(binding.parameter_type))
+                prefix.append(IRBinOp(left=IRVar(name=temporary.name), op="=", right=values[index]))
+                values[index] = IRVar(name=temporary.name)
+        pack = self._gpu.pack(gpu_call, values, self.gpu_handle_call)
+        if prefix:
+            pack = IRCommaExpr(expressions=[*prefix, pack])
+        return [*operands[: len(operands) - count], pack]
+
+    @classmethod
+    def _gpu_plain_value(cls, value: IRExpr) -> bool:
+        if isinstance(value, (IRVar, IRLiteral)):
+            return True
+        if isinstance(value, IRFieldAccess):
+            return isinstance(value.obj, IRExpr) and cls._gpu_plain_value(value.obj)
+        if isinstance(value, IRCast):
+            return cls._gpu_plain_value(value.expr)
+        return False
+
+    def gpu_handle_call(self, receiver_type: TypeExpr, method: str, value: IRExpr) -> IRExpr:
+        """Call one driver* method (or elementSize) of a typed call's binding argument."""
+        receiver = self._types.resolve_active_type(self._types.canonical_type(receiver_type))
+        if receiver.base in self._analyzed.interface_table:
+            return IRCall(callee=f"{receiver.base}_{method}", args=[value])
+        class_info = self._analyzed.class_table[receiver.base]
+        prefix = receiver.base
+        if receiver.generic_args and class_info.generic_params:
+            prefix = self._type_identity.specialization_symbol(receiver.base, receiver.generic_args)
+        return IRCall(callee=self._method_symbol(receiver.base, method, prefix), args=[value])
 
     def _materialize_span_constructor(self, plan: CallPlan, arguments: list[IRExpr]) -> IRExpr:
         span_type = plan.receiver_type
@@ -3255,6 +3336,10 @@ class CallLowerer:
         converted: IRExpr | None = None,
     ) -> PreparedValue:
         """Materialize resolved value facts from explicitly lowered IR."""
+        stored = self._types.gpu_values.convert(lowered, plan.source_type, plan.target_type)
+        if stored is not None:
+            # Float16 and BFloat16 convert to and from float where stored or read.
+            return PreparedValue(value=stored, effective_type=plan.target_type, owned=False, converted=True)
         if plan.hosted_mode in {ADOPT, COPY}:
             # The conversion is applied to the call result inside its own
             # operand boundary, before any owned operand it points into is
@@ -3316,6 +3401,9 @@ class CallLowerer:
         """
         resolved_type = self._types.canonical_type(value_type) if value_type is not None else None
         format_spec = self._types.format_spec(resolved_type) if resolved_type is not None else format_spec
+        if self._types.gpu_values.is_storage(resolved_type):
+            # A Float16 or BFloat16 value prints as the float it reads as.
+            return PrintfArg(format_spec="%f", value=self._types.gpu_values.read(value, resolved_type))
         if (
             resolved_type is not None
             and resolved_type.base in {"__fn_ptr", "__realtime_fn_ptr"}
@@ -3409,6 +3497,8 @@ class CallLowerer:
         if value_type is None or value_type.pointer_depth > 0 or value_type.is_array:
             return False
         if value_type.base == "Tuple" or value_type.base.startswith("("):
+            return True
+        if self._types.gpu_values.value_type(value_type) is not None:
             return True
         struct_name = TypeSystem.record_tag_name(value_type.base)
         return struct_name in self._analyzed.struct_table

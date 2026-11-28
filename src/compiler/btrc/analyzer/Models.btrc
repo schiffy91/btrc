@@ -76,6 +76,7 @@ enum ValidationFactKind {
 	VALIDATION_ARRAY_BOUND_VALUE = 16,
 	VALIDATION_CLASS_CALLABLE = 17,
 	VALIDATION_JUMP_BODY = 18,
+	VALIDATION_GPU_TYPED_CALL = 19,
 };
 
 /* The per-declaration analysis passes a record covers, in program order:
@@ -102,7 +103,9 @@ enum ValidationPhase {
  * `detail` and its site in `node`. A "never returns" answer body validation
  * relied on carries its question in `detail` (the kind), `name` (the class)
  * and `member` (the callable), its answer in `parameter` (1 or 0), and the
- * call in `node`. */
+ * call in `node`. A typed GPU call or shader refinement has no node: GPU
+ * analysis checks it after validation, from what validation recorded, so
+ * no record can stand in for the declaration that holds it. */
 class ValidationFact {
 	public int kind;
 	public Node? node;
@@ -466,6 +469,8 @@ class Analyzed {
 	/* Canonical stdlib call sites that must bypass a user source definition
      * sharing a compiler-owned hosted spelling. */
 	public Map<string, bool> hostedCallKeys;
+	/* Built-in value constructor and built-in function calls, keyed by AstIdentity.key. */
+	public Map<string, bool> gpuValueCallKeys;
 	/* Generic constructor call identity -> exact context/inference result.
      * This is the self-hosted counterpart of reference node_types: no-arg and
      * nested constructors retain the concrete specialization selected by a
@@ -552,6 +557,7 @@ class Analyzed {
 		self.instanceMethodCallArgs = {};
 		self.activeInstance = "";
 		self.hostedCallKeys = {};
+		self.gpuValueCallKeys = {};
 		self.genericConstructorTypes = {};
 		self.globalVarTypes = {};
 		self.globalInitializers = {};
@@ -600,6 +606,15 @@ class Analyzed {
 
 	/* Validation's side-table writes. Each also journals when a record is
 	 * being built, and a replayed record installs its facts through them. */
+	/* Calls of a built-in value constructor or built-in function (gpu-native.md 2.3, 2.4). */
+	public void recordGpuValueCall(Node call) { self.gpuValueCallKeys.put(AstIdentity.key(call), true); }
+
+	/* A typed GPU call or shader refinement met while a record is built
+	 * (gpu-native.md 2.10). GpuTypedCalls holds it, which a replayed record
+	 * would not refill, so its fact names no node and the record is not
+	 * written. */
+	public void recordGpuTypedCall() { self.journalFact(VALIDATION_GPU_TYPED_CALL, null, null); }
+
 	public void recordHostedCall(Node call) {
 		self.hostedCallKeys.put(AstIdentity.key(call), true);
 		self.journalFact(VALIDATION_HOSTED_CALL, call, null);

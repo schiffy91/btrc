@@ -66,7 +66,6 @@ def test_platform_snapshot_covers_supported_header_families() -> None:
         "explicit_bzero",  # supported Linux and Darwin libc seam
         "forkpty",  # canonical stdlib prototype outside the baseline headers
         "GetFileAttributesA",  # narrow Windows compatibility seam
-        "btrc_gpu_dispatch",  # native runtime header
     } <= HOSTED_PLATFORM_FUNCTION_NAMES
     assert {
         "DIR",
@@ -74,7 +73,6 @@ def test_platform_snapshot_covers_supported_header_families() -> None:
         "pollfd",
         "regex_t",
         "sockaddr_storage",
-        "BtrcGPUAsyncWaitOutcome",
     } <= HOSTED_PLATFORM_TYPE_NAMES
     assert {
         "environ",
@@ -84,7 +82,6 @@ def test_platform_snapshot_covers_supported_header_families() -> None:
         "tzname",
     } <= HOSTED_PLATFORM_OBJECT_NAMES
     assert {
-        "BTRC_GPU_STORAGE",
         "EINVAL",
         "FILE_ATTRIBUTE_REPARSE_POINT",
         "O_CLOEXEC",
@@ -368,6 +365,18 @@ def _listed(table: dict, key: str, *names: str) -> None:
     table[key] = sorted({*table[key], *names})
 
 
+def _list_runtime_function(document: dict, table: dict) -> None:
+    """List a btrc runtime function in ``table``, after declaring it where the subset rule looks.
+
+    ``[platform]`` holds no btrc function, so the name joins ``[names]`` and
+    ``[platform]`` first; only the runtime rule can then refuse the listing.
+    """
+
+    for section in ("names", "platform"):
+        _listed(document[section], "functions", "btrc_probe_runtime")
+    _listed(table, "unavailable_functions", "btrc_probe_runtime")
+
+
 def _rename_family(document: dict, old: str, new: str) -> None:
     """Rename one family and every reference to it, so only the name itself can be at fault."""
 
@@ -411,8 +420,8 @@ PLATFORM_TARGET_VIOLATIONS = {
         r"\['malloc'\]",
     ),
     "runtime": (
-        lambda document: _listed(_first(document, "linux-x86_64"), "unavailable_functions", "btrc_gpu_dispatch"),
-        r"lists btrc runtime names, which are ported, not filtered: \['btrc_gpu_dispatch'\]",
+        lambda document: _list_runtime_function(document, _first(document, "linux-x86_64")),
+        r"lists btrc runtime names, which are ported, not filtered: \['btrc_probe_runtime'\]",
     ),
     "wrong-kind": (
         lambda document: _first(document, "linux-x86_64").update(unavailable_objects=["EINVAL"]),
@@ -484,9 +493,9 @@ PLATFORM_FAMILY_VIOLATIONS = {
         r"platform_families\['linux'\]\.unavailable_functions lists names outside platform.functions: \['malloc'\]",
     ),
     "runtime": (
-        lambda document: _listed(_family(document, "linux"), "unavailable_functions", "btrc_gpu_dispatch"),
+        lambda document: _list_runtime_function(document, _family(document, "linux")),
         r"platform_families\['linux'\]\.unavailable_functions lists btrc runtime names, which are ported, "
-        r"not filtered: \['btrc_gpu_dispatch'\]",
+        r"not filtered: \['btrc_probe_runtime'\]",
     ),
     "wrong-kind": (
         lambda document: _listed(_family(document, "linux"), "unavailable_objects", "EINVAL"),

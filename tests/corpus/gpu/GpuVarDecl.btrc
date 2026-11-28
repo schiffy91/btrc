@@ -1,15 +1,16 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] scaleAndOffset(float[] a, float scale, float offset) {
-	int i = gpu_id();
+@gpu compute void scaleAndOffset(ElementIndex element, ReadBuffer<float> a, float scale, float offset, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	float val = a[i];
 	float scaled = val * scale;
-	float result = scaled + offset;
-	return result;
+	float value = scaled + offset;
+	result[element.index] = value;
+	return;
 }
 
 int main() {
-	assert(2 + 2 == 4);
+	Expect.isTrue(2 + 2 == 4);
 	print("PASS: test_gpu_var_decl");
 	return 0;
 }

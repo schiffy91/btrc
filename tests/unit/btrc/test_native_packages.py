@@ -291,6 +291,91 @@ def _assert_strict_c_program(generated: Path, output: Path, compiler: str) -> No
     assert executed.returncode == 0, executed.stderr
 
 
+# A stand-in for the GPU driver ABI header a package binds (Library.GPU binds
+# btrc_gpu_driver.h the same way). It includes no SDK header, so the stub
+# sysroot of cross_target_environment is a complete one.
+_GPU_DRIVER_HEADER = """#ifndef GPU_DRIVER_PROBE_H
+#define GPU_DRIVER_PROBE_H
+typedef struct BtrcGpuProbe BtrcGpuProbe;
+typedef enum BtrcGpuProbeState { BTRC_GPU_PROBE_IDLE = 0, BTRC_GPU_PROBE_READY = 3 } BtrcGpuProbeState;
+static inline int btrc_gpu_probe_available(unsigned int backend) { return backend == 0u; }
+static inline BtrcGpuProbeState btrc_gpu_probe_state(const BtrcGpuProbe *probe) {
+    return probe == 0 ? BTRC_GPU_PROBE_READY : BTRC_GPU_PROBE_IDLE;
+}
+static inline int btrc_probe_other(void) { return 1; }
+#endif
+"""
+_GPU_DRIVER_BINDING = (
+    '\n[[native.bindings]]\nmodule = "Driver"\nheader = "Driver.h"\nlanguage = "c"\nstandard = "c11"\n'
+    'symbols = ["BtrcGpuProbe", "BtrcGpuProbeState", "BTRC_GPU_PROBE_READY", '
+    '"btrc_gpu_probe_available", "btrc_gpu_probe_state"]\n'
+)
+
+
+def _gpu_driver_source(root: Path, declaration: str = "", binding: str = _GPU_DRIVER_BINDING) -> Path:
+    _manifest(root, "gpuDriverProbe", native=binding)
+    (root / "Driver.h").write_text(_GPU_DRIVER_HEADER, encoding="utf-8")
+    (root / "src/Driver.btrc").write_text("// Native wrapper module.\n", encoding="utf-8")
+    source = root / "src/Main.btrc"
+    source.write_text(
+        "import ./Driver.btrc;\n" + declaration + "int main() {\n"
+        "\tBtrcGpuProbe* probe = null;\n"
+        "\tif (btrc_gpu_probe_available(0) == 0) { return 1; }\n"
+        "\treturn btrc_gpu_probe_state(probe) == BTRC_GPU_PROBE_READY ? 0 : 2;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    return source
+
+
+def test_gpu_driver_binding_has_frontend_parity(semantic_btrcc: Path, tmp_path: Path) -> None:
+    """A bound header may declare btrc_gpu_ functions: both compilers accept the calls alike, and the program runs."""
+
+    host = _host_target()
+    environment = cross_target_environment(tmp_path, host, _environment())
+    source = _gpu_driver_source(tmp_path / "project")
+    reference_plan = tmp_path / "reference.json"
+    selfhost_plan = tmp_path / "selfhost.json"
+    reference = _reference(source, tmp_path / "reference.c", reference_plan, target=host, environment=environment)
+    selfhost = _selfhost(semantic_btrcc, source, selfhost_plan, target=host, environment=environment)
+
+    assert reference.returncode == 0, reference.stderr
+    assert selfhost.returncode == 0, selfhost.stderr
+    assert selfhost_plan.read_bytes() == reference_plan.read_bytes()
+    selfhost_c = tmp_path / "selfhost.c"
+    selfhost_c.write_text(selfhost.stdout, encoding="utf-8")
+    executable = tmp_path / "gpu-driver-probe"
+    NativePlanBuilder().build(plan_path=selfhost_plan, generated_c=selfhost_c, output=executable)
+    completed = subprocess.run([str(executable)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
+    assert completed.returncode == 0, completed.stderr
+
+
+@pytest.mark.parametrize(
+    ("declaration", "extra_symbol", "name"),
+    [
+        ("extern int btrc_gpu_probe_extra();\n", "", "btrc_gpu_probe_extra"),
+        ("", "btrc_probe_other", "btrc_probe_other"),
+    ],
+    ids=["source-prototype", "binding-outside-driver-namespace"],
+)
+def test_gpu_driver_namespace_refusals_have_frontend_parity(
+    semantic_btrcc: Path, tmp_path: Path, declaration: str, extra_symbol: str, name: str
+) -> None:
+    """A source still declares no btrc_ name, and a bound header no btrc_ function outside btrc_gpu_."""
+
+    binding = _GPU_DRIVER_BINDING
+    if extra_symbol:
+        binding = binding.replace('"btrc_gpu_probe_state"]', f'"btrc_gpu_probe_state", "{extra_symbol}"]')
+    host = _host_target()
+    environment = cross_target_environment(tmp_path, host, _environment())
+    source = _gpu_driver_source(tmp_path / "project", declaration, binding)
+    reference = _reference(source, tmp_path / "reference.c", target=host, environment=environment)
+    selfhost = _selfhost(semantic_btrcc, source, target=host, environment=environment)
+    for result in (reference, selfhost):
+        assert result.returncode != 0
+        assert f"'{name}' uses the compiler-reserved 'btrc_' prefix" in result.stderr
+
+
 def test_native_binding_environments_select_rows_with_frontend_parity(semantic_btrcc: Path, tmp_path: Path):
     device = _BINDING + 'os = ["ios"]\nenv = [""]\n'
     simulator = _BINDING + 'os = ["ios"]\nenv = ["simulator"]\n'

@@ -60,8 +60,6 @@ def build_corpus_program(source: str, frontend: str, target: str, btrcc: Path | 
         bundle=bundle,
         btrcc=btrcc,
         cflags=STRICT_CFLAGS,
-        compute="no Windows program here dispatches @gpu work",
-        facility=None,
     )
     with TargetEnvironment(TargetRows.row(label), toolchain, work / "scratch").applied():
         result = ProgramBuilder(configuration, toolchain).build(CorpusProgram(source), frontend)

@@ -982,12 +982,15 @@ class ConditionedSource:
 # str.strip() would also take \x1c-\x1f and Unicode spaces.
 _C_WHITESPACE = " \t\n\v\f\r"
 _COMPILER_RESERVED_PREFIXES = ("__btrc_", "__BTRC_", "__gpu_", "btrc_")
+# The GPU driver ABI's functions (src/runtime/gpu/btrc_gpu_driver.h). The prefix
+# is inside the reserved btrc_, and no name the compiler generates takes it.
+_GPU_DRIVER_PREFIX = "btrc_gpu_"
 # A macro name may not take BTRC_ either: the emitted C defines BTRC_INCLUDE_*,
 # BTRC_RT_* and BTRC_FREESTANDING. Other declarations may (stdlib enum values do).
 _MACRO_RESERVED_PREFIXES = (*_COMPILER_RESERVED_PREFIXES, "BTRC_")
-# The runtime's embedder hooks: btrc_rt.h defines each only under #ifndef, so a
-# program may #define it first (test_runtime_dependencies.py pins the GPU one).
-_RUNTIME_OVERRIDE_MACROS = frozenset({"BTRC_RT_ARENA_BYTES", "BTRC_RT_GPU_HEADER"})
+# The runtime's embedder hook: btrc_rt.h defines it only under #ifndef, so a
+# program may #define it first.
+_RUNTIME_OVERRIDE_MACROS = frozenset({"BTRC_RT_ARENA_BYTES"})
 # M3 (C11 6.10.8p2): every predefined-macro row name and derived name, on any
 # row, like ``defined`` itself (platform-target-contract.md §1.3).
 _PREDEFINED_MACRO_NAMES = frozenset(TARGET_PREDEFINED_MACRO_NAMES)
@@ -1007,6 +1010,19 @@ class SourceMacroRules:
         """The compiler-reserved prefix of a declaration name, if any."""
 
         return next((prefix for prefix in _COMPILER_RESERVED_PREFIXES if name.startswith(prefix)), None)
+
+    @staticmethod
+    def gpu_driver_name(name: str) -> bool:
+        """Whether ``name`` is in the GPU driver ABI's ``btrc_gpu_`` namespace.
+
+        The namespace stays compiler-reserved: no source may declare a name in
+        it. A native binding's header may declare a function in it, which is
+        how ``Library.GPU`` and a test's fake driver bind the driver front
+        (``DeclarationRegistry.trusted_native_binding``). Mangling keeps every
+        generated symbol out of it (``TypeIdentity._safe_base``).
+        """
+
+        return name.startswith(_GPU_DRIVER_PREFIX)
 
     @staticmethod
     def macro_reserved_prefix(name: str) -> str | None:

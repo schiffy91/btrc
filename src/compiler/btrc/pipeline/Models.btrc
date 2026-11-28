@@ -100,13 +100,20 @@ class BtrccOptions {
 	/* -o: write the generated C here instead of stdout; --debug: #line directives. */
 	public string outputPath = "";
 	public bool debug = false;
-	/* --emit-ir / --emit-optimized-ir: print the IR dump before or after the
-	 * optimizer instead of C; empty for C. */
+	/* --emit-ir / --emit-optimized-ir / --emit-gpu-ir: print the IR dump
+	 * before or after the optimizer ("ir", "optimized-ir"), or the GPU module's
+	 * dump after it ("gpu-ir"), instead of C; empty for C. */
 	public string irDump = "";
 	/* Transitional: lower exceptions as error returns in place of setjmp
 	 * (docs/design/error-return-exceptions.md, section 7.2). The process
 	 * entry reads it from BTRC_ERROR_RETURN. */
 	public bool errorReturn = false;
+	/* --gpu-unchecked: Stage 4 lowers no GPU bounds guards. */
+	public bool gpuUnchecked = false;
+	/* --gpu-target and --gpu-metallib: the shader payloads Stage 6 embeds
+	 * (gpu-native.md 4.2); `auto` selects from the compile target's platform. */
+	public string gpuTarget = "auto";
+	public bool gpuMetallib = false;
 	public bool useCache = true;
 	/* --build-package PKG_DIR: compile that package into the archive -o names. */
 	public bool buildPackageGiven = false;

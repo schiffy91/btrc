@@ -1,14 +1,15 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] lerp(float[] a, float[] b, float t) {
-	int i = gpu_id();
-	return a[i] + (b[i] - a[i]) * t;
+@gpu compute void lerp(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, float t, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] + (b[i] - a[i]) * t;
+	return;
 }
 
 int main() {
 	float t = 0.5f;
-	assert(t > 0.0f);
-	assert(t < 1.0f);
+	Expect.isTrue(t > 0.0f);
+	Expect.isTrue(t < 1.0f);
 	print("PASS: test_gpu_before_main");
 	return 0;
 }

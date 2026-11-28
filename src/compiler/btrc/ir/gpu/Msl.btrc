@@ -1,0 +1,21 @@
+/* Stage 6: Metal Shading Language for one entry point of an IRGpuModule.
+ * Placeholder at the path and with the class, entry method and xcrun argument
+ * methods of docs/design/gpu-native.md section 4.1, so the registry's imports
+ * and the macOS host's metallib compiler resolve. Slice 3C's emitter replaces
+ * this file whole. */
+import ../Model.btrc;
+
+class GpuMslEmitter {
+	public GpuMslEmitter() {}
+
+	public string emit(IRGpuModule module, IRGpuEntry entry) { throw "not implemented"; }
+
+	/* The MSL version an entry needs: 3.1 for BFloat16, else 3.0. */
+	class string languageVersion(IRGpuEntry entry) { throw "not implemented"; }
+
+	/* The `xcrun metal` arguments that compile one payload to AIR. */
+	class Vector<string> metalArguments(string languageVersion, string source, string output) { return ["-std=metal" + languageVersion, "-fno-fast-math", "-c", source, "-o", output]; }
+
+	/* The `xcrun metallib` arguments that link one AIR file. */
+	class Vector<string> metallibArguments(string air, string output) { return [air, "-o", output]; }
+}

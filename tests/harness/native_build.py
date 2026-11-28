@@ -41,27 +41,6 @@ class NativeCorpusBuild:
             return cls.publish(result, directory)
         return result.c_source
 
-    @staticmethod
-    def split_dependency_flags(flags: Sequence[str]) -> tuple[list[str], list[str]]:
-        """Keep preprocessor arguments with compilation and libraries with linking."""
-        compile_flags: list[str] = []
-        link_flags: list[str] = []
-        prefixes = ("-I", "-D", "-isystem")
-        pending = None
-        for flag in flags:
-            if pending is not None:
-                pending.append(flag)
-                pending = None
-            elif flag.startswith(prefixes):
-                compile_flags.append(flag)
-                if flag in prefixes:
-                    pending = compile_flags
-            else:
-                link_flags.append(flag)
-                if flag == "-framework":
-                    pending = link_flags
-        return compile_flags, link_flags
-
     @classmethod
     def publish(cls, result, directory: Path) -> NativeCorpusBuild:
         directory.mkdir(parents=True, exist_ok=True)

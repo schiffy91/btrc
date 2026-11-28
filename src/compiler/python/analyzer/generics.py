@@ -6,6 +6,7 @@ from dataclasses import dataclass, fields, is_dataclass
 from typing import TYPE_CHECKING
 
 from src.compiler.python.abi.generated import HOSTED_GENERIC_ARGUMENT_NESTING_LIMIT
+from src.compiler.python.analyzer.gpu import GpuCallTypes
 from src.compiler.python.analyzer.program import (
     ClassCallableIdentity,
     ClassCallableKind,
@@ -1393,6 +1394,9 @@ class GenericAnalyzer:
 
     def collect_type_instances(self, type_expr, unresolved_names=()):
         if type_expr is None or self._expansion_refused:
+            return
+        if GpuCallTypes.is_refinement(type_expr, self.index.class_table):
+            # A shader refinement names entry points and has no specialization.
             return
         active = set(unresolved_names)
         if self.session.current_class is not None:

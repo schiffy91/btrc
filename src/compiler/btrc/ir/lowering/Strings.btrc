@@ -116,6 +116,7 @@ class StringLowerer {
 		if (typeExpr.base == "Tuple" || typeExpr.base.startsWith("(")) {
 			return true;
 		}
+		if (self.cTypes.gpuValues.valueType(typeExpr) != null) { return true; }
 		return SemanticTypeSystem.resolvedStructName(typeExpr, self.analyzed) != "";
 	}
 
@@ -141,6 +142,10 @@ class StringLowerer {
 			spec = self.printfFormatSpec(canonicalType);
 			Node canonical = canonicalType;
 			bool scalarValue = canonical.pointerDepth == 0 && !canonical.isArray;
+			if (self.cTypes.gpuValues.isStorage(canonical)) {
+				/* A Float16 or BFloat16 value prints as the float it reads as. */
+				return PrintfArg("%f", self.cTypes.gpuValues.read(value, canonical));
+			}
 			if ((canonical.base == "__fn_ptr" || canonical.base == "__realtime_fn_ptr") && scalarValue) {
 				Vector<IRNode> sequence = [];
 				sequence.push(IRNode.cast("void", value));

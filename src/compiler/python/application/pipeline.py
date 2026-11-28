@@ -11,6 +11,7 @@ from types import MappingProxyType
 from typing import Protocol
 
 from src.compiler.python.analyzer.types import NumericLiteralSemantics, TypeIdentity
+from src.compiler.python.backend.gpu_shaders import GpuShaderEmitters, GpuTargetError
 from src.compiler.python.backend.runtime_state import RuntimeUnitState
 from src.compiler.python.ir.lowering.lowerer import IRLowerer
 from src.compiler.python.ir.lowering.session import ModuleLoweringFacts
@@ -581,7 +582,7 @@ class PackageArchiveAdapter:
         metadata = {
             **self.stdlib_adapter.metadata(module, shared),
             "exports": sorted(exports),
-            "gpu_kernels": sorted(kernel.name for kernel in module.gpu_kernels),
+            "gpu_kernels": sorted(entry.c_name for entry in module.gpu_module.entries) if module.gpu_module else [],
             "native_units": sorted({os.path.realpath(unit["path"]) for unit in plan_dict["units"]}),
             "generated_units": sorted(unit.name for unit in native_plan.generated_units),
         }
@@ -625,9 +626,9 @@ class PackageArchiveAdapter:
             header_include=manifest["header_name"],
             include_index=include_index,
         )
-        gpu_kernels = set(manifest["gpu_kernels"])
-        if gpu_kernels:
-            module.gpu_kernels = [kernel for kernel in module.gpu_kernels if kernel.name not in gpu_kernels]
+        # The archive defines the descriptors of its own entry points; this
+        # unit declares them.
+        module.external_gpu_entries.update(manifest["gpu_kernels"])
         return next_index
 
     def reject_user_overrides(self, program, manifest: dict) -> None:
@@ -929,7 +930,19 @@ class CompilationPipeline:
             declarations_elsewhere=declarations_elsewhere,
             native_defines=native_defines,
             error_return=options.error_return,
+            gpu_unchecked=options.gpu_unchecked,
+            gpu_payloads=self.gpu_payloads(options),
         )
+
+    @staticmethod
+    def gpu_payloads(options: CompilerOptions) -> tuple[tuple[str, ...], tuple[str, ...], bool]:
+        """(targets, runtime targets, metallib) of --gpu-target and --gpu-metallib for this compile."""
+        platform = None if options.freestanding else PackageTarget.parse(options.target).operating_system
+        try:
+            targets, runtime = GpuShaderEmitters.selection(options.gpu_target, platform, options.gpu_metallib)
+        except GpuTargetError as error:
+            raise CodegenError(str(error)) from error
+        return targets, runtime, options.gpu_metallib
 
     @staticmethod
     def _add_native_realtime_externals(module, analyzed) -> None:
@@ -1181,7 +1194,7 @@ class CompilationPipeline:
             # takes its own, so its program is checked after the partition.
             label = source.native_plan.target.label
             module = self.optimize(module, options, profile, None if uses_archive else label)
-            if options.output in (CompilerOutput.OPTIMIZED_IR, CompilerOutput.ERROR_EFFECTS):
+            if options.output in (CompilerOutput.OPTIMIZED_IR, CompilerOutput.ERROR_EFFECTS, CompilerOutput.GPU_IR):
                 return self._result(source, options, profile, ir_module=module, **common)
             if uses_archive:
                 start = time.perf_counter()

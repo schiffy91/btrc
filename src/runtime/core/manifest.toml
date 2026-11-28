@@ -93,10 +93,6 @@ literals = [
 ]
 
 [[runtime_call_features]]
-prefix = "btrc_gpu_"
-macro = "BTRC_RT_NEEDS_GPU"
-
-[[runtime_call_features]]
 prefix = "pthread_"
 macro = "BTRC_RT_NEEDS_PTHREAD"
 
@@ -2814,3 +2810,4224 @@ dependencies = ["__btrc_flush_cycles"]
 headers = []
 source_visible = false
 order = { python = 254, btrc = 254 }
+
+[[helpers]]
+name = "__btrc_gpu_value_types"
+category = "gpu"
+asset = "gpu.c"
+dependencies = []
+headers = []
+provided_types = ["btrc_Float2", "btrc_Float3", "btrc_Float4", "btrc_Int2", "btrc_Int3", "btrc_Int4", "btrc_UInt2", "btrc_UInt3", "btrc_UInt4", "btrc_Matrix3x3", "btrc_Matrix4x4", "btrc_Float16", "btrc_BFloat16"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 255, btrc = 255 }
+
+[[helpers]]
+name = "__btrc_gpu_to_float_Float16"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 256, btrc = 256 }
+
+[[helpers]]
+name = "__btrc_gpu_from_float_Float16"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 257, btrc = 257 }
+
+[[helpers]]
+name = "__btrc_gpu_to_float_BFloat16"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 258, btrc = 258 }
+
+[[helpers]]
+name = "__btrc_gpu_from_float_BFloat16"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 259, btrc = 259 }
+
+[[helpers]]
+name = "__btrc_gpu_make_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 260, btrc = 260 }
+
+[[helpers]]
+name = "__btrc_gpu_splat_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 261, btrc = 261 }
+
+[[helpers]]
+name = "__btrc_gpu_add_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 262, btrc = 262 }
+
+[[helpers]]
+name = "__btrc_gpu_sub_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 263, btrc = 263 }
+
+[[helpers]]
+name = "__btrc_gpu_mul_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 264, btrc = 264 }
+
+[[helpers]]
+name = "__btrc_gpu_div_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 265, btrc = 265 }
+
+[[helpers]]
+name = "__btrc_gpu_neg_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 266, btrc = 266 }
+
+[[helpers]]
+name = "__btrc_gpu_eq_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 267, btrc = 267 }
+
+[[helpers]]
+name = "__btrc_gpu_get_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 268, btrc = 268 }
+
+[[helpers]]
+name = "__btrc_gpu_at_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 269, btrc = 269 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle2_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float2"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 270, btrc = 270 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle3_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float2"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 271, btrc = 271 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle4_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float2"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 272, btrc = 272 }
+
+[[helpers]]
+name = "__btrc_gpu_make_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 273, btrc = 273 }
+
+[[helpers]]
+name = "__btrc_gpu_splat_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 274, btrc = 274 }
+
+[[helpers]]
+name = "__btrc_gpu_add_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 275, btrc = 275 }
+
+[[helpers]]
+name = "__btrc_gpu_sub_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 276, btrc = 276 }
+
+[[helpers]]
+name = "__btrc_gpu_mul_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 277, btrc = 277 }
+
+[[helpers]]
+name = "__btrc_gpu_div_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 278, btrc = 278 }
+
+[[helpers]]
+name = "__btrc_gpu_neg_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 279, btrc = 279 }
+
+[[helpers]]
+name = "__btrc_gpu_eq_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 280, btrc = 280 }
+
+[[helpers]]
+name = "__btrc_gpu_get_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 281, btrc = 281 }
+
+[[helpers]]
+name = "__btrc_gpu_at_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 282, btrc = 282 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle2_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float3"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 283, btrc = 283 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle3_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float3"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 284, btrc = 284 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle4_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float3"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 285, btrc = 285 }
+
+[[helpers]]
+name = "__btrc_gpu_make_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 286, btrc = 286 }
+
+[[helpers]]
+name = "__btrc_gpu_splat_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 287, btrc = 287 }
+
+[[helpers]]
+name = "__btrc_gpu_add_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 288, btrc = 288 }
+
+[[helpers]]
+name = "__btrc_gpu_sub_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 289, btrc = 289 }
+
+[[helpers]]
+name = "__btrc_gpu_mul_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 290, btrc = 290 }
+
+[[helpers]]
+name = "__btrc_gpu_div_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 291, btrc = 291 }
+
+[[helpers]]
+name = "__btrc_gpu_neg_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 292, btrc = 292 }
+
+[[helpers]]
+name = "__btrc_gpu_eq_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 293, btrc = 293 }
+
+[[helpers]]
+name = "__btrc_gpu_get_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 294, btrc = 294 }
+
+[[helpers]]
+name = "__btrc_gpu_at_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 295, btrc = 295 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle2_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float4"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 296, btrc = 296 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle3_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float4"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 297, btrc = 297 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle4_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float4"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 298, btrc = 298 }
+
+[[helpers]]
+name = "__btrc_gpu_concat21_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 299, btrc = 299 }
+
+[[helpers]]
+name = "__btrc_gpu_concat31_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 300, btrc = 300 }
+
+[[helpers]]
+name = "__btrc_gpu_concat22_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 301, btrc = 301 }
+
+[[helpers]]
+name = "__btrc_gpu_concat211_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 302, btrc = 302 }
+
+[[helpers]]
+name = "__btrc_gpu_make_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 303, btrc = 303 }
+
+[[helpers]]
+name = "__btrc_gpu_splat_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 304, btrc = 304 }
+
+[[helpers]]
+name = "__btrc_gpu_add_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 305, btrc = 305 }
+
+[[helpers]]
+name = "__btrc_gpu_sub_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 306, btrc = 306 }
+
+[[helpers]]
+name = "__btrc_gpu_mul_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 307, btrc = 307 }
+
+[[helpers]]
+name = "__btrc_gpu_div_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 308, btrc = 308 }
+
+[[helpers]]
+name = "__btrc_gpu_rem_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 309, btrc = 309 }
+
+[[helpers]]
+name = "__btrc_gpu_and_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 310, btrc = 310 }
+
+[[helpers]]
+name = "__btrc_gpu_or_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 311, btrc = 311 }
+
+[[helpers]]
+name = "__btrc_gpu_xor_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 312, btrc = 312 }
+
+[[helpers]]
+name = "__btrc_gpu_shl_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 313, btrc = 313 }
+
+[[helpers]]
+name = "__btrc_gpu_shr_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 314, btrc = 314 }
+
+[[helpers]]
+name = "__btrc_gpu_neg_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 315, btrc = 315 }
+
+[[helpers]]
+name = "__btrc_gpu_not_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 316, btrc = 316 }
+
+[[helpers]]
+name = "__btrc_gpu_eq_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 317, btrc = 317 }
+
+[[helpers]]
+name = "__btrc_gpu_get_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 318, btrc = 318 }
+
+[[helpers]]
+name = "__btrc_gpu_at_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 319, btrc = 319 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle2_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int2"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 320, btrc = 320 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle3_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int2"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 321, btrc = 321 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle4_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int2"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 322, btrc = 322 }
+
+[[helpers]]
+name = "__btrc_gpu_make_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 323, btrc = 323 }
+
+[[helpers]]
+name = "__btrc_gpu_splat_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 324, btrc = 324 }
+
+[[helpers]]
+name = "__btrc_gpu_add_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 325, btrc = 325 }
+
+[[helpers]]
+name = "__btrc_gpu_sub_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 326, btrc = 326 }
+
+[[helpers]]
+name = "__btrc_gpu_mul_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 327, btrc = 327 }
+
+[[helpers]]
+name = "__btrc_gpu_div_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 328, btrc = 328 }
+
+[[helpers]]
+name = "__btrc_gpu_rem_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 329, btrc = 329 }
+
+[[helpers]]
+name = "__btrc_gpu_and_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 330, btrc = 330 }
+
+[[helpers]]
+name = "__btrc_gpu_or_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 331, btrc = 331 }
+
+[[helpers]]
+name = "__btrc_gpu_xor_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 332, btrc = 332 }
+
+[[helpers]]
+name = "__btrc_gpu_shl_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 333, btrc = 333 }
+
+[[helpers]]
+name = "__btrc_gpu_shr_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 334, btrc = 334 }
+
+[[helpers]]
+name = "__btrc_gpu_neg_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 335, btrc = 335 }
+
+[[helpers]]
+name = "__btrc_gpu_not_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 336, btrc = 336 }
+
+[[helpers]]
+name = "__btrc_gpu_eq_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 337, btrc = 337 }
+
+[[helpers]]
+name = "__btrc_gpu_get_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 338, btrc = 338 }
+
+[[helpers]]
+name = "__btrc_gpu_at_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 339, btrc = 339 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle2_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int3"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 340, btrc = 340 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle3_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int3"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 341, btrc = 341 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle4_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int3"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 342, btrc = 342 }
+
+[[helpers]]
+name = "__btrc_gpu_make_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 343, btrc = 343 }
+
+[[helpers]]
+name = "__btrc_gpu_splat_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 344, btrc = 344 }
+
+[[helpers]]
+name = "__btrc_gpu_add_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 345, btrc = 345 }
+
+[[helpers]]
+name = "__btrc_gpu_sub_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 346, btrc = 346 }
+
+[[helpers]]
+name = "__btrc_gpu_mul_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 347, btrc = 347 }
+
+[[helpers]]
+name = "__btrc_gpu_div_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 348, btrc = 348 }
+
+[[helpers]]
+name = "__btrc_gpu_rem_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 349, btrc = 349 }
+
+[[helpers]]
+name = "__btrc_gpu_and_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 350, btrc = 350 }
+
+[[helpers]]
+name = "__btrc_gpu_or_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 351, btrc = 351 }
+
+[[helpers]]
+name = "__btrc_gpu_xor_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 352, btrc = 352 }
+
+[[helpers]]
+name = "__btrc_gpu_shl_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 353, btrc = 353 }
+
+[[helpers]]
+name = "__btrc_gpu_shr_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 354, btrc = 354 }
+
+[[helpers]]
+name = "__btrc_gpu_neg_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 355, btrc = 355 }
+
+[[helpers]]
+name = "__btrc_gpu_not_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 356, btrc = 356 }
+
+[[helpers]]
+name = "__btrc_gpu_eq_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 357, btrc = 357 }
+
+[[helpers]]
+name = "__btrc_gpu_get_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 358, btrc = 358 }
+
+[[helpers]]
+name = "__btrc_gpu_at_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 359, btrc = 359 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle2_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int4"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 360, btrc = 360 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle3_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int4"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 361, btrc = 361 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle4_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int4"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 362, btrc = 362 }
+
+[[helpers]]
+name = "__btrc_gpu_concat21_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 363, btrc = 363 }
+
+[[helpers]]
+name = "__btrc_gpu_concat31_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 364, btrc = 364 }
+
+[[helpers]]
+name = "__btrc_gpu_concat22_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 365, btrc = 365 }
+
+[[helpers]]
+name = "__btrc_gpu_concat211_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 366, btrc = 366 }
+
+[[helpers]]
+name = "__btrc_gpu_make_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 367, btrc = 367 }
+
+[[helpers]]
+name = "__btrc_gpu_splat_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 368, btrc = 368 }
+
+[[helpers]]
+name = "__btrc_gpu_add_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 369, btrc = 369 }
+
+[[helpers]]
+name = "__btrc_gpu_sub_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 370, btrc = 370 }
+
+[[helpers]]
+name = "__btrc_gpu_mul_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 371, btrc = 371 }
+
+[[helpers]]
+name = "__btrc_gpu_div_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 372, btrc = 372 }
+
+[[helpers]]
+name = "__btrc_gpu_rem_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 373, btrc = 373 }
+
+[[helpers]]
+name = "__btrc_gpu_and_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 374, btrc = 374 }
+
+[[helpers]]
+name = "__btrc_gpu_or_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 375, btrc = 375 }
+
+[[helpers]]
+name = "__btrc_gpu_xor_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 376, btrc = 376 }
+
+[[helpers]]
+name = "__btrc_gpu_shl_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 377, btrc = 377 }
+
+[[helpers]]
+name = "__btrc_gpu_shr_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 378, btrc = 378 }
+
+[[helpers]]
+name = "__btrc_gpu_neg_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 379, btrc = 379 }
+
+[[helpers]]
+name = "__btrc_gpu_not_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 380, btrc = 380 }
+
+[[helpers]]
+name = "__btrc_gpu_eq_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 381, btrc = 381 }
+
+[[helpers]]
+name = "__btrc_gpu_get_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 382, btrc = 382 }
+
+[[helpers]]
+name = "__btrc_gpu_at_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 383, btrc = 383 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle2_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt2"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 384, btrc = 384 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle3_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt2"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 385, btrc = 385 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle4_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt2"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 386, btrc = 386 }
+
+[[helpers]]
+name = "__btrc_gpu_make_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 387, btrc = 387 }
+
+[[helpers]]
+name = "__btrc_gpu_splat_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 388, btrc = 388 }
+
+[[helpers]]
+name = "__btrc_gpu_add_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 389, btrc = 389 }
+
+[[helpers]]
+name = "__btrc_gpu_sub_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 390, btrc = 390 }
+
+[[helpers]]
+name = "__btrc_gpu_mul_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 391, btrc = 391 }
+
+[[helpers]]
+name = "__btrc_gpu_div_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 392, btrc = 392 }
+
+[[helpers]]
+name = "__btrc_gpu_rem_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 393, btrc = 393 }
+
+[[helpers]]
+name = "__btrc_gpu_and_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 394, btrc = 394 }
+
+[[helpers]]
+name = "__btrc_gpu_or_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 395, btrc = 395 }
+
+[[helpers]]
+name = "__btrc_gpu_xor_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 396, btrc = 396 }
+
+[[helpers]]
+name = "__btrc_gpu_shl_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 397, btrc = 397 }
+
+[[helpers]]
+name = "__btrc_gpu_shr_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 398, btrc = 398 }
+
+[[helpers]]
+name = "__btrc_gpu_neg_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 399, btrc = 399 }
+
+[[helpers]]
+name = "__btrc_gpu_not_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 400, btrc = 400 }
+
+[[helpers]]
+name = "__btrc_gpu_eq_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 401, btrc = 401 }
+
+[[helpers]]
+name = "__btrc_gpu_get_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 402, btrc = 402 }
+
+[[helpers]]
+name = "__btrc_gpu_at_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 403, btrc = 403 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle2_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt3"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 404, btrc = 404 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle3_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt3"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 405, btrc = 405 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle4_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt3"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 406, btrc = 406 }
+
+[[helpers]]
+name = "__btrc_gpu_make_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 407, btrc = 407 }
+
+[[helpers]]
+name = "__btrc_gpu_splat_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 408, btrc = 408 }
+
+[[helpers]]
+name = "__btrc_gpu_add_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 409, btrc = 409 }
+
+[[helpers]]
+name = "__btrc_gpu_sub_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 410, btrc = 410 }
+
+[[helpers]]
+name = "__btrc_gpu_mul_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 411, btrc = 411 }
+
+[[helpers]]
+name = "__btrc_gpu_div_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 412, btrc = 412 }
+
+[[helpers]]
+name = "__btrc_gpu_rem_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 413, btrc = 413 }
+
+[[helpers]]
+name = "__btrc_gpu_and_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 414, btrc = 414 }
+
+[[helpers]]
+name = "__btrc_gpu_or_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 415, btrc = 415 }
+
+[[helpers]]
+name = "__btrc_gpu_xor_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 416, btrc = 416 }
+
+[[helpers]]
+name = "__btrc_gpu_shl_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 417, btrc = 417 }
+
+[[helpers]]
+name = "__btrc_gpu_shr_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 418, btrc = 418 }
+
+[[helpers]]
+name = "__btrc_gpu_neg_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 419, btrc = 419 }
+
+[[helpers]]
+name = "__btrc_gpu_not_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 420, btrc = 420 }
+
+[[helpers]]
+name = "__btrc_gpu_eq_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 421, btrc = 421 }
+
+[[helpers]]
+name = "__btrc_gpu_get_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 422, btrc = 422 }
+
+[[helpers]]
+name = "__btrc_gpu_at_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 423, btrc = 423 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle2_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt4"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 424, btrc = 424 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle3_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt4"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 425, btrc = 425 }
+
+[[helpers]]
+name = "__btrc_gpu_swizzle4_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt4"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 426, btrc = 426 }
+
+[[helpers]]
+name = "__btrc_gpu_concat21_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 427, btrc = 427 }
+
+[[helpers]]
+name = "__btrc_gpu_concat31_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 428, btrc = 428 }
+
+[[helpers]]
+name = "__btrc_gpu_concat22_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 429, btrc = 429 }
+
+[[helpers]]
+name = "__btrc_gpu_concat211_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 430, btrc = 430 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_Float2_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 431, btrc = 431 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_Float2_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 432, btrc = 432 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_Int2_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 433, btrc = 433 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_Int2_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 434, btrc = 434 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_UInt2_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 435, btrc = 435 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_UInt2_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 436, btrc = 436 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_Float3_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 437, btrc = 437 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_Float3_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 438, btrc = 438 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_Int3_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 439, btrc = 439 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_Int3_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 440, btrc = 440 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_UInt3_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 441, btrc = 441 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_UInt3_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 442, btrc = 442 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_Float4_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 443, btrc = 443 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_Float4_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 444, btrc = 444 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_Int4_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 445, btrc = 445 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_Int4_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 446, btrc = 446 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_UInt4_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 447, btrc = 447 }
+
+[[helpers]]
+name = "__btrc_gpu_convert_UInt4_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 448, btrc = 448 }
+
+[[helpers]]
+name = "__btrc_gpu_add_Matrix3x3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 449, btrc = 449 }
+
+[[helpers]]
+name = "__btrc_gpu_sub_Matrix3x3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 450, btrc = 450 }
+
+[[helpers]]
+name = "__btrc_gpu_mul_Matrix3x3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 451, btrc = 451 }
+
+[[helpers]]
+name = "__btrc_gpu_mulvec_Matrix3x3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 452, btrc = 452 }
+
+[[helpers]]
+name = "__btrc_gpu_vecmul_Matrix3x3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 453, btrc = 453 }
+
+[[helpers]]
+name = "__btrc_gpu_scale_Matrix3x3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 454, btrc = 454 }
+
+[[helpers]]
+name = "__btrc_gpu_make_Matrix3x3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 455, btrc = 455 }
+
+[[helpers]]
+name = "__btrc_gpu_splat_Matrix3x3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 456, btrc = 456 }
+
+[[helpers]]
+name = "__btrc_gpu_get_Matrix3x3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 457, btrc = 457 }
+
+[[helpers]]
+name = "__btrc_gpu_at_Matrix3x3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 458, btrc = 458 }
+
+[[helpers]]
+name = "__btrc_gpu_transpose_Matrix3x3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 459, btrc = 459 }
+
+[[helpers]]
+name = "__btrc_gpu_add_Matrix4x4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 460, btrc = 460 }
+
+[[helpers]]
+name = "__btrc_gpu_sub_Matrix4x4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 461, btrc = 461 }
+
+[[helpers]]
+name = "__btrc_gpu_mul_Matrix4x4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 462, btrc = 462 }
+
+[[helpers]]
+name = "__btrc_gpu_mulvec_Matrix4x4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 463, btrc = 463 }
+
+[[helpers]]
+name = "__btrc_gpu_vecmul_Matrix4x4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 464, btrc = 464 }
+
+[[helpers]]
+name = "__btrc_gpu_scale_Matrix4x4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 465, btrc = 465 }
+
+[[helpers]]
+name = "__btrc_gpu_make_Matrix4x4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 466, btrc = 466 }
+
+[[helpers]]
+name = "__btrc_gpu_splat_Matrix4x4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 467, btrc = 467 }
+
+[[helpers]]
+name = "__btrc_gpu_get_Matrix4x4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 468, btrc = 468 }
+
+[[helpers]]
+name = "__btrc_gpu_at_Matrix4x4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 469, btrc = 469 }
+
+[[helpers]]
+name = "__btrc_gpu_transpose_Matrix4x4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 470, btrc = 470 }
+
+[[helpers]]
+name = "__btrc_gpu_resize_Matrix3x3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 471, btrc = 471 }
+
+[[helpers]]
+name = "__btrc_gpu_determinant_Matrix3x3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 472, btrc = 472 }
+
+[[helpers]]
+name = "__btrc_gpu_determinant_Matrix4x4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 473, btrc = 473 }
+
+[[helpers]]
+name = "__btrc_gpu_abs_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 474, btrc = 474 }
+
+[[helpers]]
+name = "__btrc_gpu_abs_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 475, btrc = 475 }
+
+[[helpers]]
+name = "__btrc_gpu_abs_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 476, btrc = 476 }
+
+[[helpers]]
+name = "__btrc_gpu_abs_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 477, btrc = 477 }
+
+[[helpers]]
+name = "__btrc_gpu_abs_int"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 478, btrc = 478 }
+
+[[helpers]]
+name = "__btrc_gpu_abs_uint"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 479, btrc = 479 }
+
+[[helpers]]
+name = "__btrc_gpu_abs_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 480, btrc = 480 }
+
+[[helpers]]
+name = "__btrc_gpu_abs_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 481, btrc = 481 }
+
+[[helpers]]
+name = "__btrc_gpu_abs_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 482, btrc = 482 }
+
+[[helpers]]
+name = "__btrc_gpu_abs_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 483, btrc = 483 }
+
+[[helpers]]
+name = "__btrc_gpu_abs_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 484, btrc = 484 }
+
+[[helpers]]
+name = "__btrc_gpu_abs_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 485, btrc = 485 }
+
+[[helpers]]
+name = "__btrc_gpu_min_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 486, btrc = 486 }
+
+[[helpers]]
+name = "__btrc_gpu_min_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 487, btrc = 487 }
+
+[[helpers]]
+name = "__btrc_gpu_min_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 488, btrc = 488 }
+
+[[helpers]]
+name = "__btrc_gpu_min_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 489, btrc = 489 }
+
+[[helpers]]
+name = "__btrc_gpu_min_int"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 490, btrc = 490 }
+
+[[helpers]]
+name = "__btrc_gpu_min_uint"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 491, btrc = 491 }
+
+[[helpers]]
+name = "__btrc_gpu_min_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 492, btrc = 492 }
+
+[[helpers]]
+name = "__btrc_gpu_min_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 493, btrc = 493 }
+
+[[helpers]]
+name = "__btrc_gpu_min_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 494, btrc = 494 }
+
+[[helpers]]
+name = "__btrc_gpu_min_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 495, btrc = 495 }
+
+[[helpers]]
+name = "__btrc_gpu_min_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 496, btrc = 496 }
+
+[[helpers]]
+name = "__btrc_gpu_min_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 497, btrc = 497 }
+
+[[helpers]]
+name = "__btrc_gpu_max_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 498, btrc = 498 }
+
+[[helpers]]
+name = "__btrc_gpu_max_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 499, btrc = 499 }
+
+[[helpers]]
+name = "__btrc_gpu_max_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 500, btrc = 500 }
+
+[[helpers]]
+name = "__btrc_gpu_max_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 501, btrc = 501 }
+
+[[helpers]]
+name = "__btrc_gpu_max_int"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 502, btrc = 502 }
+
+[[helpers]]
+name = "__btrc_gpu_max_uint"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 503, btrc = 503 }
+
+[[helpers]]
+name = "__btrc_gpu_max_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 504, btrc = 504 }
+
+[[helpers]]
+name = "__btrc_gpu_max_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 505, btrc = 505 }
+
+[[helpers]]
+name = "__btrc_gpu_max_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 506, btrc = 506 }
+
+[[helpers]]
+name = "__btrc_gpu_max_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 507, btrc = 507 }
+
+[[helpers]]
+name = "__btrc_gpu_max_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 508, btrc = 508 }
+
+[[helpers]]
+name = "__btrc_gpu_max_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 509, btrc = 509 }
+
+[[helpers]]
+name = "__btrc_gpu_clamp_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 510, btrc = 510 }
+
+[[helpers]]
+name = "__btrc_gpu_clamp_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 511, btrc = 511 }
+
+[[helpers]]
+name = "__btrc_gpu_clamp_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 512, btrc = 512 }
+
+[[helpers]]
+name = "__btrc_gpu_clamp_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 513, btrc = 513 }
+
+[[helpers]]
+name = "__btrc_gpu_clamp_int"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 514, btrc = 514 }
+
+[[helpers]]
+name = "__btrc_gpu_clamp_uint"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 515, btrc = 515 }
+
+[[helpers]]
+name = "__btrc_gpu_clamp_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 516, btrc = 516 }
+
+[[helpers]]
+name = "__btrc_gpu_clamp_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 517, btrc = 517 }
+
+[[helpers]]
+name = "__btrc_gpu_clamp_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 518, btrc = 518 }
+
+[[helpers]]
+name = "__btrc_gpu_clamp_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 519, btrc = 519 }
+
+[[helpers]]
+name = "__btrc_gpu_clamp_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 520, btrc = 520 }
+
+[[helpers]]
+name = "__btrc_gpu_clamp_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 521, btrc = 521 }
+
+[[helpers]]
+name = "__btrc_gpu_sign_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 522, btrc = 522 }
+
+[[helpers]]
+name = "__btrc_gpu_sign_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 523, btrc = 523 }
+
+[[helpers]]
+name = "__btrc_gpu_sign_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 524, btrc = 524 }
+
+[[helpers]]
+name = "__btrc_gpu_sign_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 525, btrc = 525 }
+
+[[helpers]]
+name = "__btrc_gpu_sign_int"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 526, btrc = 526 }
+
+[[helpers]]
+name = "__btrc_gpu_sign_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 527, btrc = 527 }
+
+[[helpers]]
+name = "__btrc_gpu_sign_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 528, btrc = 528 }
+
+[[helpers]]
+name = "__btrc_gpu_sign_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 529, btrc = 529 }
+
+[[helpers]]
+name = "__btrc_gpu_floor_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 530, btrc = 530 }
+
+[[helpers]]
+name = "__btrc_gpu_floor_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 531, btrc = 531 }
+
+[[helpers]]
+name = "__btrc_gpu_floor_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 532, btrc = 532 }
+
+[[helpers]]
+name = "__btrc_gpu_floor_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 533, btrc = 533 }
+
+[[helpers]]
+name = "__btrc_gpu_ceil_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 534, btrc = 534 }
+
+[[helpers]]
+name = "__btrc_gpu_ceil_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 535, btrc = 535 }
+
+[[helpers]]
+name = "__btrc_gpu_ceil_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 536, btrc = 536 }
+
+[[helpers]]
+name = "__btrc_gpu_ceil_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 537, btrc = 537 }
+
+[[helpers]]
+name = "__btrc_gpu_round_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 538, btrc = 538 }
+
+[[helpers]]
+name = "__btrc_gpu_round_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 539, btrc = 539 }
+
+[[helpers]]
+name = "__btrc_gpu_round_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 540, btrc = 540 }
+
+[[helpers]]
+name = "__btrc_gpu_round_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 541, btrc = 541 }
+
+[[helpers]]
+name = "__btrc_gpu_trunc_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 542, btrc = 542 }
+
+[[helpers]]
+name = "__btrc_gpu_trunc_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 543, btrc = 543 }
+
+[[helpers]]
+name = "__btrc_gpu_trunc_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 544, btrc = 544 }
+
+[[helpers]]
+name = "__btrc_gpu_trunc_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 545, btrc = 545 }
+
+[[helpers]]
+name = "__btrc_gpu_fract_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 546, btrc = 546 }
+
+[[helpers]]
+name = "__btrc_gpu_fract_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 547, btrc = 547 }
+
+[[helpers]]
+name = "__btrc_gpu_fract_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 548, btrc = 548 }
+
+[[helpers]]
+name = "__btrc_gpu_fract_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 549, btrc = 549 }
+
+[[helpers]]
+name = "__btrc_gpu_sqrt_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 550, btrc = 550 }
+
+[[helpers]]
+name = "__btrc_gpu_sqrt_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 551, btrc = 551 }
+
+[[helpers]]
+name = "__btrc_gpu_sqrt_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 552, btrc = 552 }
+
+[[helpers]]
+name = "__btrc_gpu_sqrt_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 553, btrc = 553 }
+
+[[helpers]]
+name = "__btrc_gpu_inverseSqrt_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 554, btrc = 554 }
+
+[[helpers]]
+name = "__btrc_gpu_inverseSqrt_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 555, btrc = 555 }
+
+[[helpers]]
+name = "__btrc_gpu_inverseSqrt_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 556, btrc = 556 }
+
+[[helpers]]
+name = "__btrc_gpu_inverseSqrt_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 557, btrc = 557 }
+
+[[helpers]]
+name = "__btrc_gpu_exp_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 558, btrc = 558 }
+
+[[helpers]]
+name = "__btrc_gpu_exp_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 559, btrc = 559 }
+
+[[helpers]]
+name = "__btrc_gpu_exp_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 560, btrc = 560 }
+
+[[helpers]]
+name = "__btrc_gpu_exp_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 561, btrc = 561 }
+
+[[helpers]]
+name = "__btrc_gpu_exp2_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 562, btrc = 562 }
+
+[[helpers]]
+name = "__btrc_gpu_exp2_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 563, btrc = 563 }
+
+[[helpers]]
+name = "__btrc_gpu_exp2_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 564, btrc = 564 }
+
+[[helpers]]
+name = "__btrc_gpu_exp2_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 565, btrc = 565 }
+
+[[helpers]]
+name = "__btrc_gpu_log_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 566, btrc = 566 }
+
+[[helpers]]
+name = "__btrc_gpu_log_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 567, btrc = 567 }
+
+[[helpers]]
+name = "__btrc_gpu_log_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 568, btrc = 568 }
+
+[[helpers]]
+name = "__btrc_gpu_log_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 569, btrc = 569 }
+
+[[helpers]]
+name = "__btrc_gpu_log2_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 570, btrc = 570 }
+
+[[helpers]]
+name = "__btrc_gpu_log2_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 571, btrc = 571 }
+
+[[helpers]]
+name = "__btrc_gpu_log2_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 572, btrc = 572 }
+
+[[helpers]]
+name = "__btrc_gpu_log2_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 573, btrc = 573 }
+
+[[helpers]]
+name = "__btrc_gpu_pow_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 574, btrc = 574 }
+
+[[helpers]]
+name = "__btrc_gpu_pow_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 575, btrc = 575 }
+
+[[helpers]]
+name = "__btrc_gpu_pow_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 576, btrc = 576 }
+
+[[helpers]]
+name = "__btrc_gpu_pow_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 577, btrc = 577 }
+
+[[helpers]]
+name = "__btrc_gpu_sin_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 578, btrc = 578 }
+
+[[helpers]]
+name = "__btrc_gpu_sin_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 579, btrc = 579 }
+
+[[helpers]]
+name = "__btrc_gpu_sin_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 580, btrc = 580 }
+
+[[helpers]]
+name = "__btrc_gpu_sin_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 581, btrc = 581 }
+
+[[helpers]]
+name = "__btrc_gpu_cos_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 582, btrc = 582 }
+
+[[helpers]]
+name = "__btrc_gpu_cos_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 583, btrc = 583 }
+
+[[helpers]]
+name = "__btrc_gpu_cos_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 584, btrc = 584 }
+
+[[helpers]]
+name = "__btrc_gpu_cos_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 585, btrc = 585 }
+
+[[helpers]]
+name = "__btrc_gpu_tan_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 586, btrc = 586 }
+
+[[helpers]]
+name = "__btrc_gpu_tan_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 587, btrc = 587 }
+
+[[helpers]]
+name = "__btrc_gpu_tan_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 588, btrc = 588 }
+
+[[helpers]]
+name = "__btrc_gpu_tan_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 589, btrc = 589 }
+
+[[helpers]]
+name = "__btrc_gpu_asin_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 590, btrc = 590 }
+
+[[helpers]]
+name = "__btrc_gpu_asin_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 591, btrc = 591 }
+
+[[helpers]]
+name = "__btrc_gpu_asin_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 592, btrc = 592 }
+
+[[helpers]]
+name = "__btrc_gpu_asin_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 593, btrc = 593 }
+
+[[helpers]]
+name = "__btrc_gpu_acos_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 594, btrc = 594 }
+
+[[helpers]]
+name = "__btrc_gpu_acos_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 595, btrc = 595 }
+
+[[helpers]]
+name = "__btrc_gpu_acos_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 596, btrc = 596 }
+
+[[helpers]]
+name = "__btrc_gpu_acos_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 597, btrc = 597 }
+
+[[helpers]]
+name = "__btrc_gpu_atan_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 598, btrc = 598 }
+
+[[helpers]]
+name = "__btrc_gpu_atan_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 599, btrc = 599 }
+
+[[helpers]]
+name = "__btrc_gpu_atan_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 600, btrc = 600 }
+
+[[helpers]]
+name = "__btrc_gpu_atan_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 601, btrc = 601 }
+
+[[helpers]]
+name = "__btrc_gpu_atan2_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 602, btrc = 602 }
+
+[[helpers]]
+name = "__btrc_gpu_atan2_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 603, btrc = 603 }
+
+[[helpers]]
+name = "__btrc_gpu_atan2_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 604, btrc = 604 }
+
+[[helpers]]
+name = "__btrc_gpu_atan2_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 605, btrc = 605 }
+
+[[helpers]]
+name = "__btrc_gpu_sinh_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 606, btrc = 606 }
+
+[[helpers]]
+name = "__btrc_gpu_sinh_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 607, btrc = 607 }
+
+[[helpers]]
+name = "__btrc_gpu_sinh_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 608, btrc = 608 }
+
+[[helpers]]
+name = "__btrc_gpu_sinh_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 609, btrc = 609 }
+
+[[helpers]]
+name = "__btrc_gpu_cosh_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 610, btrc = 610 }
+
+[[helpers]]
+name = "__btrc_gpu_cosh_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 611, btrc = 611 }
+
+[[helpers]]
+name = "__btrc_gpu_cosh_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 612, btrc = 612 }
+
+[[helpers]]
+name = "__btrc_gpu_cosh_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 613, btrc = 613 }
+
+[[helpers]]
+name = "__btrc_gpu_tanh_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 614, btrc = 614 }
+
+[[helpers]]
+name = "__btrc_gpu_tanh_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 615, btrc = 615 }
+
+[[helpers]]
+name = "__btrc_gpu_tanh_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 616, btrc = 616 }
+
+[[helpers]]
+name = "__btrc_gpu_tanh_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 617, btrc = 617 }
+
+[[helpers]]
+name = "__btrc_gpu_saturate_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 618, btrc = 618 }
+
+[[helpers]]
+name = "__btrc_gpu_saturate_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 619, btrc = 619 }
+
+[[helpers]]
+name = "__btrc_gpu_saturate_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 620, btrc = 620 }
+
+[[helpers]]
+name = "__btrc_gpu_saturate_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 621, btrc = 621 }
+
+[[helpers]]
+name = "__btrc_gpu_mix_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 622, btrc = 622 }
+
+[[helpers]]
+name = "__btrc_gpu_mix_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 623, btrc = 623 }
+
+[[helpers]]
+name = "__btrc_gpu_mix_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 624, btrc = 624 }
+
+[[helpers]]
+name = "__btrc_gpu_mix_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 625, btrc = 625 }
+
+[[helpers]]
+name = "__btrc_gpu_step_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 626, btrc = 626 }
+
+[[helpers]]
+name = "__btrc_gpu_step_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 627, btrc = 627 }
+
+[[helpers]]
+name = "__btrc_gpu_step_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 628, btrc = 628 }
+
+[[helpers]]
+name = "__btrc_gpu_step_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 629, btrc = 629 }
+
+[[helpers]]
+name = "__btrc_gpu_smoothstep_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 630, btrc = 630 }
+
+[[helpers]]
+name = "__btrc_gpu_smoothstep_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 631, btrc = 631 }
+
+[[helpers]]
+name = "__btrc_gpu_smoothstep_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 632, btrc = 632 }
+
+[[helpers]]
+name = "__btrc_gpu_smoothstep_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 633, btrc = 633 }
+
+[[helpers]]
+name = "__btrc_gpu_fma_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 634, btrc = 634 }
+
+[[helpers]]
+name = "__btrc_gpu_fma_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 635, btrc = 635 }
+
+[[helpers]]
+name = "__btrc_gpu_fma_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 636, btrc = 636 }
+
+[[helpers]]
+name = "__btrc_gpu_fma_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 637, btrc = 637 }
+
+[[helpers]]
+name = "__btrc_gpu_countOneBits_int"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 638, btrc = 638 }
+
+[[helpers]]
+name = "__btrc_gpu_countOneBits_uint"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 639, btrc = 639 }
+
+[[helpers]]
+name = "__btrc_gpu_countOneBits_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 640, btrc = 640 }
+
+[[helpers]]
+name = "__btrc_gpu_countOneBits_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 641, btrc = 641 }
+
+[[helpers]]
+name = "__btrc_gpu_countOneBits_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 642, btrc = 642 }
+
+[[helpers]]
+name = "__btrc_gpu_countOneBits_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 643, btrc = 643 }
+
+[[helpers]]
+name = "__btrc_gpu_countOneBits_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 644, btrc = 644 }
+
+[[helpers]]
+name = "__btrc_gpu_countOneBits_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 645, btrc = 645 }
+
+[[helpers]]
+name = "__btrc_gpu_reverseBits_int"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 646, btrc = 646 }
+
+[[helpers]]
+name = "__btrc_gpu_reverseBits_uint"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 647, btrc = 647 }
+
+[[helpers]]
+name = "__btrc_gpu_reverseBits_Int2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 648, btrc = 648 }
+
+[[helpers]]
+name = "__btrc_gpu_reverseBits_Int3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 649, btrc = 649 }
+
+[[helpers]]
+name = "__btrc_gpu_reverseBits_Int4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 650, btrc = 650 }
+
+[[helpers]]
+name = "__btrc_gpu_reverseBits_UInt2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 651, btrc = 651 }
+
+[[helpers]]
+name = "__btrc_gpu_reverseBits_UInt3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 652, btrc = 652 }
+
+[[helpers]]
+name = "__btrc_gpu_reverseBits_UInt4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 653, btrc = 653 }
+
+[[helpers]]
+name = "__btrc_gpu_dot_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 654, btrc = 654 }
+
+[[helpers]]
+name = "__btrc_gpu_length_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 655, btrc = 655 }
+
+[[helpers]]
+name = "__btrc_gpu_distance_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 656, btrc = 656 }
+
+[[helpers]]
+name = "__btrc_gpu_normalize_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 657, btrc = 657 }
+
+[[helpers]]
+name = "__btrc_gpu_reflect_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 658, btrc = 658 }
+
+[[helpers]]
+name = "__btrc_gpu_dot_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 659, btrc = 659 }
+
+[[helpers]]
+name = "__btrc_gpu_length_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 660, btrc = 660 }
+
+[[helpers]]
+name = "__btrc_gpu_distance_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 661, btrc = 661 }
+
+[[helpers]]
+name = "__btrc_gpu_normalize_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 662, btrc = 662 }
+
+[[helpers]]
+name = "__btrc_gpu_reflect_Float2"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 663, btrc = 663 }
+
+[[helpers]]
+name = "__btrc_gpu_dot_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 664, btrc = 664 }
+
+[[helpers]]
+name = "__btrc_gpu_length_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 665, btrc = 665 }
+
+[[helpers]]
+name = "__btrc_gpu_distance_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 666, btrc = 666 }
+
+[[helpers]]
+name = "__btrc_gpu_normalize_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 667, btrc = 667 }
+
+[[helpers]]
+name = "__btrc_gpu_reflect_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 668, btrc = 668 }
+
+[[helpers]]
+name = "__btrc_gpu_dot_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 669, btrc = 669 }
+
+[[helpers]]
+name = "__btrc_gpu_length_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 670, btrc = 670 }
+
+[[helpers]]
+name = "__btrc_gpu_distance_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 671, btrc = 671 }
+
+[[helpers]]
+name = "__btrc_gpu_normalize_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 672, btrc = 672 }
+
+[[helpers]]
+name = "__btrc_gpu_reflect_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 673, btrc = 673 }
+
+[[helpers]]
+name = "__btrc_gpu_cross_Float3"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 674, btrc = 674 }
+
+[[helpers]]
+name = "__btrc_gpu_isNan_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = []
+source_visible = false
+realtime_effect = "safe"
+order = { python = 675, btrc = 675 }
+
+[[helpers]]
+name = "__btrc_gpu_isInf_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 676, btrc = 676 }

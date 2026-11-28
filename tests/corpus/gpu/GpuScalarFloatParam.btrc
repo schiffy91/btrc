@@ -1,13 +1,14 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] scaleArray(float[] a, float factor) {
-	int i = gpu_id();
-	return a[i] * factor;
+@gpu compute void scaleArray(ElementIndex element, ReadBuffer<float> a, float factor, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] * factor;
+	return;
 }
 
 int main() {
 	float f = 3.14f;
-	assert(f > 3.0f);
+	Expect.isTrue(f > 3.0f);
 	print("PASS: test_gpu_scalar_float_param");
 	return 0;
 }

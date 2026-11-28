@@ -1,17 +1,19 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] absValue(float[] a) {
-	int i = gpu_id();
+@gpu compute void absValue(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	if (a[i] >= 0.0) {
-		return a[i];
+		result[element.index] = a[i];
+		return;
 	} else {
-		return -a[i];
+		result[element.index] = -a[i];
+		return;
 	}
 }
 
 int main() {
 	int x = 42;
-	assert(x == 42);
+	Expect.isTrue(x == 42);
 	print("PASS: test_gpu_if_else");
 	return 0;
 }

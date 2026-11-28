@@ -1,10 +1,9 @@
-#include <assert.h>
-// gpu_id() used directly as an array index (a[gpu_id()]) instead of binding it
-// to a temp first. Exercises the inline gpu_id->btrc_gid WGSL substitution.
-@gpu float[] doubleInline(float[] a) { return a[gpu_id()] * 2.0; }
+import Library.Testing.Expect;
+@gpu compute void doubleInline(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) { result[element.index] = a[element.index] * 2.0;
+	return; }
 
 int main() {
-	assert(2 * 2 == 4);
+	Expect.isTrue(2 * 2 == 4);
 	print("PASS: test_gpu_id_inline_index");
 	return 0;
 }

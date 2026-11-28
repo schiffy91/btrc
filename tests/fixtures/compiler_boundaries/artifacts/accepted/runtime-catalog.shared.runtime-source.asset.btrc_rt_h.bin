@@ -47,12 +47,6 @@
 #ifdef BTRC_RT_NEEDS_PTHREAD
 #include <pthread.h>  /* Thread<T>, Mutex<T>, spawn                    */
 #endif
-#ifdef BTRC_RT_NEEDS_GPU
-#ifndef BTRC_RT_GPU_HEADER
-#define BTRC_RT_GPU_HEADER <btrc_gpu_compute_internal.h>
-#endif
-#include BTRC_RT_GPU_HEADER
-#endif
 
 #else
 /* ========================================================================= *
@@ -148,16 +142,6 @@ double fabs(double);
 #error "threaded freestanding builds require BTRC_RT_PTHREAD_HEADER"
 #endif
 #include BTRC_RT_PTHREAD_HEADER
-#endif
-
-/* -- Optional native runtimes -------------------------------------------- *
- *  Native compute APIs are target-owned. Name a shim header for each
- *  feature reached by the program; the shim declares the complete C ABI.    */
-#ifdef BTRC_RT_NEEDS_GPU
-#ifndef BTRC_RT_GPU_HEADER
-#error "GPU freestanding builds require BTRC_RT_GPU_HEADER"
-#endif
-#include BTRC_RT_GPU_HEADER
 #endif
 
 #ifdef BTRC_FREESTANDING_IMPL

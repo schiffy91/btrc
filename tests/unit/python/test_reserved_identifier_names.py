@@ -1,10 +1,15 @@
 """C-reserved declaration and source-macro namespace boundaries."""
 
+import json
+from pathlib import Path
+
 import pytest
 
+from src.compiler.python import Compiler, CompilerOptions
 from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
+from tests.harness.native_targets import cross_target_environment
 
 
 def _errors(source: str) -> list[str]:
@@ -281,7 +286,88 @@ def test_magic_methods_and_nonprefix_btrc_names_remain_valid() -> None:
     assert _errors(source) == []
 
 
-def test_trusted_native_prototype_but_not_definition_is_allowed() -> None:
-    assert _errors("extern bool btrc_gpu_available(); int main() { return 0; }") == []
-    errors = _errors("bool btrc_gpu_available() { return true; } int main() { return 0; }")
-    assert any("compiler-reserved 'btrc_' prefix" in error for error in errors)
+@pytest.mark.parametrize(
+    "source",
+    (
+        "extern bool btrc_gpu_available(); int main() { return 0; }",
+        "bool btrc_gpu_available() { return true; } int main() { return 0; }",
+        "extern int btrc_runtime_probe(); int main() { return 0; }",
+    ),
+)
+def test_source_cannot_declare_a_btrc_name_even_of_the_gpu_driver(source: str) -> None:
+    errors = _errors(source)
+    assert any("compiler-reserved 'btrc_' prefix" in error for error in errors), errors
+
+
+# A stand-in for the GPU driver ABI header a package binds: no system include, so
+# the stub sysroot of tests/harness/native_targets.py is a complete one.
+_DRIVER_HEADER = """#ifndef GPU_DRIVER_PROBE_H
+#define GPU_DRIVER_PROBE_H
+typedef struct BtrcGpuProbe BtrcGpuProbe;
+typedef enum BtrcGpuProbeState { BTRC_GPU_PROBE_IDLE = 0, BTRC_GPU_PROBE_READY = 3 } BtrcGpuProbeState;
+static inline int btrc_gpu_probe_available(unsigned int backend) { return backend == 0u; }
+static inline BtrcGpuProbeState btrc_gpu_probe_state(const BtrcGpuProbe *probe) {
+    return probe == 0 ? BTRC_GPU_PROBE_READY : BTRC_GPU_PROBE_IDLE;
+}
+static inline int btrc_probe_other(void) { return 1; }
+#endif
+"""
+_DRIVER_SYMBOLS = [
+    "BtrcGpuProbe",
+    "BtrcGpuProbeState",
+    "BTRC_GPU_PROBE_READY",
+    "btrc_gpu_probe_available",
+    "btrc_gpu_probe_state",
+]
+_DRIVER_PROGRAM = """
+int main() {
+\tBtrcGpuProbe* probe = null;
+\tif (btrc_gpu_probe_available(0) == 0) { return 1; }
+\treturn btrc_gpu_probe_state(probe) == BTRC_GPU_PROBE_READY ? 0 : 2;
+}
+"""
+
+
+def _compile_driver_package(tmp_path: Path, monkeypatch, symbols=_DRIVER_SYMBOLS, declaration: str = ""):
+    root = tmp_path / "package"
+    (root / "src").mkdir(parents=True)
+    (root / "btrc.toml").write_text(
+        'manifest-version = 1\n\n[package]\nname = "gpuDriverProbe"\n\n[[native.bindings]]\nmodule = "Driver"\n'
+        f'header = "Driver.h"\nlanguage = "c"\nstandard = "c11"\nsymbols = {json.dumps(symbols)}\n',
+        encoding="utf-8",
+    )
+    (root / "Driver.h").write_text(_DRIVER_HEADER, encoding="utf-8")
+    (root / "src/Driver.btrc").write_text("// Native wrapper module.\n", encoding="utf-8")
+    source = root / "src/Main.btrc"
+    source.write_text(f"import ./Driver.btrc;\n{declaration}{_DRIVER_PROGRAM}", encoding="utf-8")
+    for name, value in cross_target_environment(tmp_path, "linux-x86_64", {}).items():
+        monkeypatch.setenv(name, value)
+    return Compiler().compile(
+        source.read_text(encoding="utf-8"),
+        str(source),
+        CompilerOptions(include_stdlib=False, use_cache=False, target="linux-x86_64"),
+    )
+
+
+def test_native_binding_header_declares_and_calls_gpu_driver_functions(tmp_path: Path, monkeypatch) -> None:
+    result = _compile_driver_package(tmp_path, monkeypatch)
+    assert result.successful, result.failure
+    for spelled in ("btrc_gpu_probe_available(0)", "btrc_gpu_probe_state(probe)", "BTRC_GPU_PROBE_READY"):
+        assert spelled in result.c_source
+
+
+@pytest.mark.parametrize(
+    ("symbols", "declaration", "name"),
+    (
+        (_DRIVER_SYMBOLS, "extern int btrc_gpu_probe_extra();\n", "btrc_gpu_probe_extra"),
+        ([*_DRIVER_SYMBOLS, "btrc_probe_other"], "", "btrc_probe_other"),
+    ),
+    ids=("source-prototype", "binding-outside-driver-namespace"),
+)
+def test_only_a_bound_header_admits_the_gpu_driver_namespace(
+    tmp_path: Path, monkeypatch, symbols, declaration, name
+) -> None:
+    result = _compile_driver_package(tmp_path, monkeypatch, symbols, declaration)
+    assert not result.successful
+    messages = [diagnostic.message for diagnostic in result.diagnostics]
+    assert f"Function name '{name}' uses the compiler-reserved 'btrc_' prefix" in messages, messages

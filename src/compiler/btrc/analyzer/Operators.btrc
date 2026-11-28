@@ -4,6 +4,7 @@ import ../generated/ast/Node.btrc;
 import ../syntax/Identity.btrc;
 import ../syntax/Literals.btrc;
 import ../syntax/Types.btrc;
+import ./GPU.btrc;
 import ./Models.btrc;
 import ./Types.btrc;
 
@@ -320,6 +321,12 @@ class OperatorSemantics {
 		}
 		if (NumericSemantics.isType(left, self.analyzed) && NumericSemantics.isType(right, self.analyzed)) {
 			return OP_DOMAIN_NUMERIC;
+		}
+		string leftShader = GpuCallTypes.shaderStage(left);
+		string rightShader = GpuCallTypes.shaderStage(right);
+		if ((!leftShader.isEmpty() || !rightShader.isEmpty()) && (op == "==" || op == "!=")) {
+			/* Shader values compare as the descriptor pointers they are (gpu-native.md 2.10). */
+			if ((!leftShader.isEmpty() && left.base == right.base) || self.isNullType(left) || self.isNullType(right)) { return OP_DOMAIN_REFERENCE; }
 		}
 		bool leftRef = self.isReferenceType(left);
 		bool rightRef = self.isReferenceType(right);

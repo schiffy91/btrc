@@ -9,7 +9,6 @@ import ../../analyzer/ownership/Values.btrc;
 import ../../analyzer/Types.btrc;
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
-import ../gpu/Pipeline.btrc;
 import ../Model.btrc;
 import ./CallableFlow.btrc;
 import ./Callables.btrc;
@@ -71,12 +70,11 @@ class FunctionLowerer {
 	private ManagedTypeLowerer managedTypes;
 	private CycleBoundaryLowerer cycleBoundaries;
 	private CycleReturnBoundaryLowerer cycleReturns;
-	private GpuPipeline gpuPipeline;
 	private CTypeLowerer cTypes;
 	private StatementLowerer statements;
 	private ControlFlowLowerer controlFlow;
 
-	public FunctionLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry declarations, ExpressionTypeResolver expressionTypes, ManagedValueSemantics managedValues, CycleSemantics cycles, CallableValueLowerer callableLowering, CallLowerer calls, LoweringContext context, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, CycleBoundaryLowerer cycleBoundaries, CycleReturnBoundaryLowerer cycleReturns, GpuPipeline gpuPipeline, CTypeLowerer cTypes, StatementLowerer statements, ControlFlowLowerer controlFlow) {
+	public FunctionLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry declarations, ExpressionTypeResolver expressionTypes, ManagedValueSemantics managedValues, CycleSemantics cycles, CallableValueLowerer callableLowering, CallLowerer calls, LoweringContext context, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, CycleBoundaryLowerer cycleBoundaries, CycleReturnBoundaryLowerer cycleReturns, CTypeLowerer cTypes, StatementLowerer statements, ControlFlowLowerer controlFlow) {
 		self.analyzed = analyzed;
 		self.hostedAbi = hostedAbi;
 		self.declarations = declarations;
@@ -89,7 +87,7 @@ class FunctionLowerer {
 		self.managedTypes = managedTypes;
 		self.cycleBoundaries = cycleBoundaries;
 		self.cycleReturns = cycleReturns;
-		self.gpuPipeline = gpuPipeline; self.cTypes = cTypes;
+		self.cTypes = cTypes;
 		self.statements = statements;
 		self.controlFlow = controlFlow;
 	}
@@ -583,30 +581,8 @@ class FunctionLowerer {
 		return lowered;
 	}
 
-	public void emitGpuCpuFallback(Node declaration, IRModule module) {
-		self.resetFuncVarDecls();
-		GpuCpuLoweringPlan plan = self.gpuPipeline.beginCpuFallback(declaration, module, self.seededVarTypes());
-		string previousReturnC = self.context.currentReturnCType;
-		Node? previousReturn = self.context.currentReturnType;
-		bool previousReturnOwned = self.context.currentReturnOwned;
-		self.context.currentReturnCType = plan.worker.returnType;
-		self.context.currentReturnOwned = true;
-		if (plan.returnsArray) {
-			self.context.currentReturnType = SemanticTypeSystem.primitive(declaration.returnType.base);
-		} else {
-			self.context.currentReturnType = declaration.returnType;
-		}
-		Vector<string> sourceBindings = self.replaceSourceLexicalParameters(declaration.params());
-		IRNode body = self.lowerBody(declaration.bodyNode, plan.variableTypes);
-		self.context.restoreSourceBindings(sourceBindings);
-		self.context.currentReturnCType = previousReturnC;
-		self.context.currentReturnType = previousReturn;
-		self.context.currentReturnOwned = previousReturnOwned;
-		self.gpuPipeline.finishCpuFallback(plan, body, module);
-	}
-
 	public IRFunction lowerFunction(Node d) {
-		self.gpuPipeline.resetHostCapacities();
+		self.statements.resetArrayCapacities();
 		IRFunction fn = IRFunction();
 		fn.name = self.declarations.sourceFunctionSymbol(d.name);
 		fn.isRealtime = d.isRealtime;
@@ -634,7 +610,7 @@ class FunctionLowerer {
 				Node p = d.params().get(i);
 				fn.params.push(self.cTypes.lowerParameter(p));
 				if (p.type != null && p.type.isArray) {
-					self.gpuPipeline.recordUnknownHostCapacity(p.name);
+					self.statements.forgetArrayCapacity(p.name);
 				}
 				i = i + 1;
 			}

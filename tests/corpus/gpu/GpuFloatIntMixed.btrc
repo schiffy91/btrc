@@ -1,16 +1,17 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] weightedIndex(float[] values, int[] weights) {
-	int i = gpu_id();
-	return values[i] * weights[i];
+@gpu compute void weightedIndex(ElementIndex element, ReadBuffer<float> values, ReadBuffer<int> weights, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = values[i] * weights[i];
+	return;
 }
 
 int main() {
 	float f = 2.5;
 	int n = 4;
 	float result = f * n;
-	assert(result > 9.9f);
-	assert(result < 10.1f);
+	Expect.isTrue(result > 9.9f);
+	Expect.isTrue(result < 10.1f);
 	print("PASS: test_gpu_float_int_mixed");
 	return 0;
 }

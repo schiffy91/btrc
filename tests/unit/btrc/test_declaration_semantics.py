@@ -409,12 +409,16 @@ def test_dynamic_static_storage_initializers_are_rejected_in_both_compilers(
         assert "requires a C constant/address initializer" in result.stderr
 
 
-def test_native_abi_allowlist_only_permits_bodyless_prototype(semantic_btrcc: Path, tmp_path: Path) -> None:
-    prototype = "bool btrc_gpu_available(); int main() { return 0; }"
-    accepted, _ = compile_source(semantic_btrcc, tmp_path, prototype)
-    assert accepted.returncode == 0, accepted.stderr
-
-    definition = "bool btrc_gpu_available() { return true; } int main() { return 0; }"
-    rejected, _ = compile_source(semantic_btrcc, tmp_path, definition)
+@pytest.mark.parametrize(
+    "source",
+    (
+        "bool btrc_gpu_available(); int main() { return 0; }",
+        "bool btrc_gpu_available() { return true; } int main() { return 0; }",
+    ),
+    ids=("prototype", "definition"),
+)
+def test_source_declares_no_gpu_driver_function(semantic_btrcc: Path, tmp_path: Path, source: str) -> None:
+    # Only a bound native header declares the GPU driver ABI (test_native_packages.py).
+    rejected, _ = compile_source(semantic_btrcc, tmp_path, source)
     assert rejected.returncode == 1
     assert "compiler-reserved 'btrc_' prefix" in rejected.stderr

@@ -1,19 +1,20 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
-@gpu float[] normalizeToFloat(int[] a, int maxVal) {
-	int i = gpu_id();
+@gpu compute void normalizeToFloat(ElementIndex element, ReadBuffer<int> a, int maxVal, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	float fVal = (float)a[i];
 	float fMax = (float)maxVal;
-	return fVal / fMax;
+	result[element.index] = fVal / fMax;
+	return;
 }
 
 int main() {
 	int x = 50;
 	float f = (float)x;
-	assert(f > 49.9f);
-	assert(f < 50.1f);
+	Expect.isTrue(f > 49.9f);
+	Expect.isTrue(f < 50.1f);
 	int back = (int)f;
-	assert(back == 50);
+	Expect.isTrue(back == 50);
 	print("PASS: test_gpu_cast_in_kernel");
 	return 0;
 }

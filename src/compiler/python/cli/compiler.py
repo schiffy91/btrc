@@ -20,6 +20,8 @@ from ..application.results import (
     CompilerOutput,
     CompilerResult,
 )
+from ..backend.gpu_shaders import GpuShaderEmitters, GpuTargetError
+from ..frontend.packages import PackageTarget
 
 
 class CompilerCommand:
@@ -113,6 +115,28 @@ class CompilerCommand:
             action="store_true",
             help="Print the solved error effects: may-throw functions (T:), interface atoms (I:), R and E",
         )
+        emit_group.add_argument(
+            "--emit-gpu-ir",
+            action="store_true",
+            help="Print the canonical GPU IR of the program's entry points and stop",
+        )
+        parser.add_argument(
+            "--gpu-unchecked",
+            action="store_true",
+            help="Lower no bounds guards in GPU code; out-of-range access is then undefined",
+        )
+        parser.add_argument(
+            "--gpu-target",
+            action="append",
+            metavar="LIST",
+            help="Shader payloads to embed: a comma-separated subset of msl, spirv, ptx and wgsl, "
+            "or auto (default: the target platform's backends)",
+        )
+        parser.add_argument(
+            "--gpu-metallib",
+            action="store_true",
+            help="With msl: embed each MSL payload compiled by xcrun metal and metallib",
+        )
         parser.add_argument(
             "--no-stdlib",
             action="store_true",
@@ -186,6 +210,8 @@ class CompilerCommand:
             return CompilerOutput.OPTIMIZED_IR
         if args.emit_error_effects:
             return CompilerOutput.ERROR_EFFECTS
+        if args.emit_gpu_ir:
+            return CompilerOutput.GPU_IR
         return CompilerOutput.C
 
     @staticmethod
@@ -271,6 +297,20 @@ class CompilerCommand:
             raise SystemExit(1)
         return selected
 
+    def _selected_gpu_target(self, requested: list[str] | None, target: str, freestanding: bool, metallib: bool) -> str:
+        """The --gpu-target value, checked against the payload targets before any input is read."""
+        if requested is not None and len(requested) > 1:
+            print("error: --gpu-target may be specified only once", file=self._diagnostics.stderr)
+            raise SystemExit(1)
+        selected = requested[0] if requested else GpuShaderEmitters.AUTO
+        platform = None if freestanding else PackageTarget.parse(target).operating_system
+        try:
+            GpuShaderEmitters.selection(selected, platform, metallib)
+        except GpuTargetError as error:
+            print(f"error: {error}", file=self._diagnostics.stderr)
+            raise SystemExit(1) from None
+        return selected
+
     def run(self, argv: Sequence[str] | None = None) -> int:
         self._configure_process()
         parser = self.argument_parser()
@@ -307,6 +347,7 @@ class CompilerCommand:
         error_return = self._selected_error_return(
             module_units=args.module_units, archives=args.stdlib is not None or bool(args.package_archive)
         )
+        gpu_target = self._selected_gpu_target(args.gpu_target, target, args.freestanding, args.gpu_metallib)
 
         output = self._requested_output(args)
         out_path = None if output is not CompilerOutput.C else self._file_io.output_path(args.input, args.output)
@@ -332,6 +373,9 @@ class CompilerCommand:
             module_jobs=args.jobs or ForkedModuleUnitWorkers.suggested_count(),
             target=target,
             error_return=error_return,
+            gpu_unchecked=args.gpu_unchecked,
+            gpu_target=gpu_target,
+            gpu_metallib=args.gpu_metallib,
         )
 
         result = self.compiler.compile(input_source, args.input, options)
@@ -375,6 +419,10 @@ class CompilerCommand:
             return 0
         if output is CompilerOutput.ERROR_EFFECTS:
             for line in result.error_effect_lines():
+                print(line, file=self._diagnostics.stdout)
+            return 0
+        if output is CompilerOutput.GPU_IR:
+            for line in result.gpu_ir_dump_lines():
                 print(line, file=self._diagnostics.stdout)
             return 0
 
