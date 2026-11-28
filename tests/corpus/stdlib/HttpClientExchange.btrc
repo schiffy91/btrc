@@ -23,6 +23,7 @@ void answer(HTTPServer server, int connection) {
 	if (path == "/echo") {
 		/* What the client sent, as the body: the request line's method, the
 		 * fields this client adds or the caller set, and the request body. */
+		Expect.isTrue(request.header("proxy-authorization").isEmpty());
 		string seen = request.method + "|" + request.header("host") + "|" + request.header("user-agent") + "|" + request.header("accept") + "|" + request.header("connection") + "|" + request.header("content-type") + "|" + request.header("content-length") + "|" + request.header("authorization") + "|" + request.header("x-test") + "|" + request.query + "|" + request.body;
 		HTTPSocket.sendAllUntil(connection, f"HTTP/1.1 200 OK\r\nContent-Length: {seen.length}\r\n\r\n" + seen, deadline);
 	} else if (path == "/chunked") {
@@ -92,7 +93,7 @@ int main() {
 	HTTPClientResponse plain = client.get(base + "/echo?a=1&b=2#fragment", none);
 	Expect.isTrue(plain.status == 200 && plain.error.isEmpty());
 	Expect.strEq(plain.body, f"GET|127.0.0.1:{port}|btrc|*/*|close|||||a=1&b=2|");
-	Vector<string> custom = ["X-Test: yes", "User-Agent: probe/1", "Accept: text/plain", "Host: example.test", "Content-Length: 999", "Transfer-Encoding: chunked", "Connection: keep-alive"];
+	Vector<string> custom = ["pRoXy-AuThOrIzAtIoN: proxy-only", "X-Test: yes", "User-Agent: probe/1", "Accept: text/plain", "Host: example.test", "Content-Length: 999", "Transfer-Encoding: chunked", "Connection: keep-alive"];
 	HTTPClientResponse posted = client.post(base + "/echo", custom, "the body");
 	Expect.intEq(posted.status, 200);
 	Expect.strEq(posted.body, "POST|example.test|probe/1|text/plain|close|application/x-www-form-urlencoded|8||yes||the body");

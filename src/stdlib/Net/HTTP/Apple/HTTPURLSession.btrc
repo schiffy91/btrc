@@ -11,7 +11,7 @@ class HTTPURLSession {
 		if (!address.userInfo.isEmpty() && !HTTPExchange.names(headers, "authorization")) { fields.append("Authorization: Basic " + HTTPExchange.base64(HTTPExchange.credentials(address.userInfo)) + "\r\n"); }
 		if (!body.isEmpty() && !HTTPExchange.names(headers, "content-type")) { fields.append("Content-Type: application/x-www-form-urlencoded\r\n"); }
 		for header in headers {
-			if (HTTPExchange.framingField(header)) { continue; }
+			if (HTTPExchange.framingField(header) || HTTPExchange.fieldName(header) == "proxy-authorization") { continue; }
 			fields.append(header + "\r\n");
 		}
 		char* received = NULL;

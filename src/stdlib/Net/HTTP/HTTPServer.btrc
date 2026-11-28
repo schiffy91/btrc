@@ -314,7 +314,7 @@ class HTTPServer {
 	/// not `HTTPResponseHeaders.reserved`, and fit in a 64 KiB head; others
 	/// are dropped without notice. A status outside 200 to 599 is sent as
 	/// 500, and a null response as 500 "Internal Server Error". 204, 205 and
-	/// 304 responses are sent without a body and with `Content-Length: 0`. A
+	/// 304 responses have no body. Only 205 carries a zero Content-Length. A
 	/// content type that is empty, longer than 1024 bytes or invalid is sent
 	/// as `application/octet-stream`. The server does not know the request's
 	/// method: answer HEAD with an empty body.
@@ -345,7 +345,8 @@ class HTTPServer {
 		}
 		long long bodyLength = bodyBytes != null ? (long long)bodyBytes.length : (long long)body.length;
 		string phrase = HTTPStatus.reason(status);
-		string head = f"HTTP/1.1 {status} {phrase}\r\nContent-Type: {contentType}\r\nContent-Length: {bodyLength}\r\nCache-Control: no-store\r\nConnection: close\r\n";
+		string lengthField = status == 204 || status == 304 ? "" : f"Content-Length: {bodyLength}\r\n";
+		string head = f"HTTP/1.1 {status} {phrase}\r\nContent-Type: {contentType}\r\n{lengthField}Cache-Control: no-store\r\nConnection: close\r\n";
 		if (response.extraHeaders != null) {
 			for h in response.extraHeaders {
 				if (!HTTPFraming.headerLine(h)) { continue; }

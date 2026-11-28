@@ -7,6 +7,7 @@ import Library.Core.Collections.Vector;
 import Library.Core.Time.Timer;
 import Library.Net.HTTP.HTTPExchange;
 import Library.Net.HTTP.HTTPSocket;
+import Library.Net.HTTP.Unix.HTTPConnect;
 import Library.Net.HTTP.Unix.HTTPSocks;
 import Library.Net.Sockets;
 
@@ -59,16 +60,13 @@ class HTTPPlainTransport {
 		long long deadline = MonotonicClock.deadlineAfter((long long)timeoutSecs * 1000LL);
 		HTTPClientAddress endpoint = address;
 		HTTPClientAddress requestAddress = address;
-		Vector<string> requestHeaders = headers;
-		if (proxy != null) {
-			endpoint = proxy;
-			if (socks.isEmpty()) {
-				requestAddress = HTTPPlainTransport.forwardAddress(address);
-				requestHeaders = HTTPPlainTransport.forwardHeaders(headers, proxy);
-			} else {
-				requestHeaders = [];
-				for header in headers { if (HTTPExchange.fieldName(header) != "proxy-authorization") { requestHeaders.push(header); } }
-			}
+		Vector<string> requestHeaders;
+		if (proxy != null) { endpoint = proxy; }
+		if (proxy != null && socks.isEmpty()) {
+			requestAddress = HTTPPlainTransport.forwardAddress(address);
+			requestHeaders = HTTPPlainTransport.forwardHeaders(headers, proxy);
+		} else {
+			requestHeaders = HTTPConnect.originHeaders(headers);
 		}
 		int descriptor = HTTPPlainTransport.connectTo(endpoint.resolvable(), endpoint.port, deadline);
 		if (descriptor == -2) { return HTTPExchangeResult.failed("could not resolve host"); }

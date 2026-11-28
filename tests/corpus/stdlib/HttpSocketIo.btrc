@@ -241,7 +241,7 @@ int main() {
 	Bytes emptyResponse = readToClose(emptyPair[1]);
 	string emptyText = emptyResponse.toStringLossy();
 	Expect.isTrue(emptyText.contains("HTTP/1.1 204 No Content\r\n"));
-	Expect.isTrue(emptyText.contains("Content-Length: 0\r\n"));
+	Expect.isFalse(emptyText.contains("Content-Length:"));
 	Expect.isFalse(emptyText.contains("must-not-send"));
 	server.closeConn(emptyPair[0]);
 	close(emptyPair[1]);
