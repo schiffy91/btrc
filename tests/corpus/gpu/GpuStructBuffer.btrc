@@ -1,0 +1,47 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUBuffer;
+import Library.Testing.Expect;
+
+struct Particle {
+	Float2 location;
+	int weight;
+	int tag;
+}
+
+@gpu compute void move(ElementIndex element, ReadWriteBuffer<Particle> particles) {
+	Particle particle = particles[element.index];
+	particle.location += Float2((float)particle.weight, 2.0f);
+	particle.tag += 1;
+	particles[element.index] = particle;
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openForCompute();
+	const int count = 9;
+	Array<Particle> items = Array(count);
+	for (int i = 0; i < count; i++) {
+		Particle item;
+		item.location = Float2((float)i, (float)-i);
+		item.weight = i * 2;
+		item.tag = 17;
+		items.set(i, item);
+	}
+	var buffer = new GPUBuffer<Particle>(device, count);
+	buffer.write(items);
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch(move, count, buffer);
+	batch.submitAndWait();
+	var result = buffer.toArray();
+	for (int i = 0; i < count; i++) {
+		Particle value = result.get(i);
+		Expect.isTrue(value.location.x == (float)(3 * i) && value.location.y == (float)(2 - i));
+		Expect.intEq(value.tag, 18);
+	}
+	print("PASS: GpuStructBuffer");
+	return 0;
+}

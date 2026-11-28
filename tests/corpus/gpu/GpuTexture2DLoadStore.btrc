@@ -1,0 +1,33 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUTexture;
+import Library.Testing.Expect;
+
+@gpu compute void transpose(PixelCoordinate pixel, ReadTexture2D source, WriteTexture2D<R32Float> destination) {
+	float value = source.load(pixel.row, pixel.column).x;
+	destination.store(pixel.column, pixel.row, Float4(value + 2.0f, 0.0f, 0.0f, 1.0f));
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openForCompute();
+	const int width = 5;
+	const int height = 3;
+	var source = GPUTexture2D.create(device, width, height, GPU_FORMAT_R32_FLOAT, GPU_TEXTURE_USE_SAMPLED, false);
+	var destination = GPUTexture2D.create(device, height, width, GPU_FORMAT_R32_FLOAT, GPU_TEXTURE_USE_STORAGE | GPU_TEXTURE_USE_COPY_SOURCE, false);
+	Array<float> pixels = Array(width * height);
+	for (int i = 0; i < pixels.length; i++) { pixels.set(i, (float)(i * 3)); }
+	source.uploadFloats(pixels);
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch2D(transpose, height, width, source, destination);
+	batch.submitAndWait();
+	var result = destination.readbackFloats();
+	for (int y = 0; y < width; y++) {
+		for (int x = 0; x < height; x++) { Expect.isTrue(result.get(y * height + x) == pixels.get(x * width + y) + 2.0f); }
+	}
+	print("PASS: GpuTexture2DLoadStore");
+	return 0;
+}

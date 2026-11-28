@@ -1,0 +1,35 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUTexture;
+import Library.Testing.Expect;
+
+@gpu compute void run(ElementIndex element, Texture2DArray layers, ReadWriteBuffer<float> out) {
+	int i = element.index;
+	out[i] = layers.load(i % 3, i / 3 % 2, i / 6).x;
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openForCompute();
+	const int count = 18;
+	var layers = GPUTexture2DArray.create(device, 3, 2, 3, GPU_FORMAT_R16_FLOAT, GPU_TEXTURE_USE_SAMPLED, false);
+	for (int layer = 0; layer < 3; layer++) {
+		Array<float> values = Array(6);
+		for (int i = 0; i < 6; i++) { values.set(i, (float)(layer * 20 + i)); }
+		layers.uploadFloats(values, layer);
+	}
+	var output = new GPUBuffer<float>(device, count);
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch(run, count, layers, output);
+	batch.submitAndWait();
+	var actual = output.toArray();
+	for (int i = 0; i < count; i++) {
+		Expect.isTrue(actual.get(i) == ((float)((i / 6) * 20 + i % 6)));
+	}
+	print("PASS: GpuTextureArray");
+	return 0;
+}

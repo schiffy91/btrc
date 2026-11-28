@@ -1,0 +1,29 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUBuffer;
+import Library.Testing.Expect;
+
+@gpu compute void run(ElementIndex element, Matrix4x4 transform, ReadWriteBuffer<float> out) {
+	Float4 value = transform * Float4((float)element.index, 2.0f, 3.0f, 1.0f);
+	out[element.index] = value.x + value.z;
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openForCompute();
+	const int count = 67;
+	Matrix4x4 transform = Matrix4x4(Float4(2.0f, 0.0f, 0.0f, 0.0f), Float4(0.0f, 3.0f, 0.0f, 0.0f), Float4(0.0f, 0.0f, 1.0f, 0.0f), Float4(7.0f, 0.0f, 0.0f, 1.0f));
+	var output = new GPUBuffer<float>(device, count);
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch(run, count, transform, output);
+	batch.submitAndWait();
+	var actual = output.toArray();
+	for (int i = 0; i < count; i++) {
+		Expect.isTrue(actual.get(i) == ((float)(2 * i + 10)));
+	}
+	print("PASS: GpuMatrixMath");
+	return 0;
+}

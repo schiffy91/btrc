@@ -1,0 +1,31 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUBuffer;
+import Library.Testing.Expect;
+
+@gpu compute void run(ElementIndex element, ReadBuffer<int> input, int divisor, ReadWriteBuffer<int> out) {
+	int i = element.index;
+	out[i] = input[i - 1] + input[i + 1] + i / divisor;
+	out[out.length + i] = -99;
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openForCompute();
+	const int count = 8;
+	var input = new GPUBuffer<int>(device, 3);
+	for (int i = 0; i < 3; i++) { input.set(i, (i + 1) * 7); }
+	var output = new GPUBuffer<int>(device, count);
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch(run, count, input, 0, output);
+	batch.submitAndWait();
+	var actual = output.toArray();
+	for (int i = 0; i < count; i++) {
+		Expect.isTrue(actual.get(i) == ((i > 0 && i <= 3 ? i * 7 : 0) + (i + 1 < 3 ? (i + 2) * 7 : 0)));
+	}
+	print("PASS: GpuBoundsAndDivision");
+	return 0;
+}

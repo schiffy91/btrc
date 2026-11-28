@@ -10,6 +10,10 @@ import Library.GPU.GPUDevice;
 }
 
 int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
 	Array<int> values = Array(2);
 	values.set(0, 3);
 	values.set(1, 5);

@@ -1,0 +1,29 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUBuffer;
+import Library.Testing.Expect;
+
+@gpu compute void histogram(ElementIndex element, ReadWriteBuffer<Atomic<uint>> bins) {
+	bins[element.index % 5].fetchAdd(1u);
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openForCompute();
+	const int count = 103;
+	var bins = new GPUBuffer<uint>(device, 5);
+	bins.clearZero();
+	IGPUBuffer storage = bins;
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch(histogram, count, storage);
+	batch.submitAndWait();
+	var actual = bins.toArray();
+	for (int i = 0; i < 5; i++) {
+		Expect.intEq((int)actual.get(i), count / 5 + (i < count % 5 ? 1 : 0));
+	}
+	print("PASS: GpuAtomicHistogram");
+	return 0;
+}

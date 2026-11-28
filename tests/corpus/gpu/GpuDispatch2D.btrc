@@ -1,0 +1,28 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUBuffer;
+import Library.Testing.Expect;
+
+@gpu compute void run(PixelCoordinate pixel, ReadWriteBuffer<int> out) {
+	out[pixel.row * pixel.width + pixel.column] = pixel.column * 3 - pixel.row * 7 + pixel.height;
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openForCompute();
+	const int count = 65;
+
+	var output = new GPUBuffer<int>(device, count);
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch2D(run, 13, 5, output);
+	batch.submitAndWait();
+	var actual = output.toArray();
+	for (int i = 0; i < count; i++) {
+		Expect.isTrue(actual.get(i) == ((i % 13) * 3 - (i / 13) * 7 + 5));
+	}
+	print("PASS: GpuDispatch2D");
+	return 0;
+}

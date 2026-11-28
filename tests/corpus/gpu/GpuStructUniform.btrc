@@ -1,0 +1,35 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUBuffer;
+import Library.Testing.Expect;
+
+struct Ramp {
+	int slope;
+	int offset;
+}
+
+@gpu compute void run(ElementIndex element, Ramp ramp, ReadWriteBuffer<int> out) {
+	out[element.index] = ramp.slope * element.index + ramp.offset;
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openForCompute();
+	const int count = 67;
+	Ramp ramp;
+	ramp.slope = -3;
+	ramp.offset = 19;
+	var output = new GPUBuffer<int>(device, count);
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch(run, count, ramp, output);
+	batch.submitAndWait();
+	var actual = output.toArray();
+	for (int i = 0; i < count; i++) {
+		Expect.isTrue(actual.get(i) == (i * -3 + 19));
+	}
+	print("PASS: GpuStructUniform");
+	return 0;
+}

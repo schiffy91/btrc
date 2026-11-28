@@ -1,0 +1,30 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUBuffer;
+import Library.Testing.Expect;
+
+int polynomial(int x) { return (x * 3 - 2) * x + 11; }
+
+@gpu compute void run(ElementIndex element, ReadWriteBuffer<int> out) {
+	out[element.index] = polynomial(element.index);
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openForCompute();
+	const int count = 67;
+
+	var output = new GPUBuffer<int>(device, count);
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch(run, count, output);
+	batch.submitAndWait();
+	var actual = output.toArray();
+	for (int i = 0; i < count; i++) {
+		Expect.isTrue(actual.get(i) == (polynomial(i)));
+	}
+	print("PASS: GpuSharedHelper");
+	return 0;
+}

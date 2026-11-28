@@ -1,0 +1,30 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUBuffer;
+import Library.Testing.Expect;
+
+@gpu compute void run(ElementIndex element, ReadWriteBuffer<float> out) {
+	Float16 halfValue = Float16((float)element.index * 0.25f);
+	BFloat16 shortValue = BFloat16((float)element.index * 0.5f);
+	out[element.index] = (float)halfValue + (float)shortValue;
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openForCompute();
+	const int count = 31;
+
+	var output = new GPUBuffer<float>(device, count);
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch(run, count, output);
+	batch.submitAndWait();
+	var actual = output.toArray();
+	for (int i = 0; i < count; i++) {
+		Expect.isTrue(actual.get(i) == ((float)i * 0.75f));
+	}
+	print("PASS: GpuHalfTypes");
+	return 0;
+}

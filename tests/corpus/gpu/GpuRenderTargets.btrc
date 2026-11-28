@@ -1,0 +1,63 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPURenderPipeline;
+import Library.GPU.GPURenderPass;
+import Library.GPU.GPUTexture;
+import Library.Testing.Expect;
+
+struct Varyings {
+	@position Float4 clip;
+	@flat int tag;
+}
+
+@gpu vertex Varyings place(VertexContext vertex, float depth) {
+	Varyings out;
+	Float2 xy = vertex.vertexIndex == 0 ? Float2(-1.0f, -1.0f) : vertex.vertexIndex == 1 ? Float2(3.0f, -1.0f) : Float2(-1.0f, 3.0f);
+	out.clip = Float4(xy, depth, 1.0f);
+	out.tag = 7;
+	return out;
+}
+
+struct Colors {
+	Float4 first;
+	Float4 second;
+}
+
+@gpu pixel Colors shade(Varyings input, float intensity) {
+	Colors colors;
+	colors.first = Float4(intensity, 0.0f, 0.0f, 1.0f);
+	colors.second = Float4(0.0f, 0.0f, intensity, 1.0f);
+	return colors;
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openHeadless();
+	const int usage = GPU_TEXTURE_USE_RENDER_TARGET | GPU_TEXTURE_USE_COPY_SOURCE;
+	var first = GPUTexture2D.create(device, 4, 3, GPU_FORMAT_RGBA8_UNORM, usage, false);
+	var second = GPUTexture2D.create(device, 4, 3, GPU_FORMAT_RGBA8_UNORM, usage, false);
+	var depth = GPUTexture2D.create(device, 4, 3, GPU_FORMAT_DEPTH32_FLOAT, GPU_TEXTURE_USE_RENDER_TARGET, false);
+	var state = GPURenderState().colorTarget(GPU_FORMAT_RGBA8_UNORM, GPU_BLEND_NONE).colorTarget(GPU_FORMAT_RGBA8_UNORM, GPU_BLEND_NONE).depth(GPU_FORMAT_DEPTH32_FLOAT, GPU_COMPARE_LESS, true);
+	var pipeline = GPURenderPipeline.create(device, place, shade, state);
+	var batch = GPUCommandBatch.begin(device);
+	var pass = batch.beginRenderPass(GPURenderTargets().color(first).color(second).depthStencil(depth));
+	pass.draw(pipeline, 3, 1, 0.25f, 1.0f);
+	pass.draw(pipeline, 3, 1, 0.75f, 0.0f);
+	pass.end();
+	batch.submitAndWait();
+	var reds = first.readbackImage();
+	var blues = second.readbackImage();
+	for (int y = 0; y < 3; y++) {
+		for (int x = 0; x < 4; x++) {
+			var red = reds.pixel(x, y);
+			var blue = blues.pixel(x, y);
+			Expect.isTrue(red.red == 255 && red.green == 0 && red.blue == 0);
+			Expect.isTrue(blue.red == 0 && blue.green == 0 && blue.blue == 255);
+		}
+	}
+	print("PASS: GpuRenderTargets");
+	return 0;
+}

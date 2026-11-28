@@ -1,0 +1,47 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPURenderPipeline;
+import Library.GPU.GPURenderPass;
+import Library.GPU.GPUTexture;
+import Library.Testing.Expect;
+
+struct Varyings {
+	@position Float4 clip;
+	@flat int tag;
+}
+
+@gpu vertex Varyings place(VertexContext vertex) {
+	Varyings out;
+	Float2 xy = vertex.vertexIndex == 0 ? Float2(-1.0f, -1.0f) : vertex.vertexIndex == 1 ? Float2(3.0f, -1.0f) : Float2(-1.0f, 3.0f);
+	out.clip = Float4(xy, 0.5f, 1.0f);
+	out.tag = 7;
+	return out;
+}
+
+@gpu pixel Float4 shade(Varyings input) {
+	return input.tag == 7 ? Float4(0.0f, 1.0f, 0.0f, 1.0f) : Float4(1.0f, 0.0f, 0.0f, 1.0f);
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openHeadless();
+	var target = GPUTexture2D.create(device, 5, 3, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_RENDER_TARGET | GPU_TEXTURE_USE_COPY_SOURCE, false);
+	var pipeline = GPURenderPipeline.create(device, place, shade, GPURenderState().colorTarget(GPU_FORMAT_RGBA8_UNORM, GPU_BLEND_NONE));
+	var batch = GPUCommandBatch.begin(device);
+	var pass = batch.beginRenderPass(GPURenderTargets().color(target));
+	pass.draw(pipeline, 3, 1);
+	pass.end();
+	batch.submitAndWait();
+	var image = target.readbackImage();
+	for (int y = 0; y < 3; y++) {
+		for (int x = 0; x < 5; x++) {
+			var color = image.pixel(x, y);
+			Expect.isTrue(color.green == 255 && color.red == 0 && color.blue == 0 && color.alpha == 255);
+		}
+	}
+	print("PASS: GpuOffscreenTriangle");
+	return 0;
+}

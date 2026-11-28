@@ -1,0 +1,33 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUBuffer;
+import Library.Testing.Expect;
+
+@gpu compute void run(ElementIndex element, ReadBuffer<int> input, ReadWriteBuffer<int> out) {
+	out[element.index] += input[element.index] * 3;
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openForCompute();
+	const int count = 67;
+	var input = new GPUBuffer<int>(device, count);
+	Array<int> values = Array(count);
+	for (int i = 0; i < count; i++) { values.set(i, i * 2 - 5); }
+	input.write(values);
+	var output = new GPUBuffer<int>(device, count);
+	var batch = GPUCommandBatch.begin(device);
+	output.clearZero();
+	batch.dispatch(run, count, input, output);
+	batch.dispatch(run, count, input, output);
+	batch.submitAndWait();
+	var actual = output.toArray();
+	for (int i = 0; i < count; i++) {
+		Expect.isTrue(actual.get(i) == ((i * 2 - 5) * 6));
+	}
+	print("PASS: GpuReadWriteBuffers");
+	return 0;
+}
