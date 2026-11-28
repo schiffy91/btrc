@@ -1,0 +1,69 @@
+import Library.Core.Math;
+import Library.Testing;
+import Library.UI.Native.App;
+import Library.UI.Native.MediaPagerInteraction;
+
+/* The viewer pager's zoom limit for paging, rubber-banded edges and
+ * post-lift momentum, on a 1000 by 800 stage with five photos. */
+
+double settle(MediaPagerInteraction pager, double now) {
+	double t = now;
+	for (int frame = 0; frame < 60 && pager.animating; frame++) {
+		t += 16.0;
+		pager.tick(t, 1000.0, 800.0);
+	}
+	return t;
+}
+
+AppScrollEvent momentum(AppScrollPhase phase, double deltaX) { return AppScrollEvent(deltaX, 0.0, 500.0, 400.0, true, APP_SCROLL_NONE, phase, null); }
+
+int main() {
+	var pager = MediaPagerInteraction();
+	pager.open(2, 5, 1.25);
+	Expect.isFalse(pager.pansWithoutPaging(), "fitted, a drag pages");
+
+	/* A double tap zooms to 2x at the tap, inside the photo's bounds. */
+	pager.animateToZoomAt(2.0, 700.0, 400.0, 1000.0, 800.0, 0.0);
+	double now = settle(pager, 0.0);
+	Expect.isTrue(Math.absDouble(pager.zoom - 2.0) < 0.001, "the zoom settles at 2x");
+	var geometry = pager.geometry(1000.0, 800.0);
+	Expect.isTrue(pager.x <= geometry.limitX + 0.001 && pager.x >= -geometry.limitX - 0.001, "the zoom stays inside the photo");
+	Expect.isTrue(pager.pansWithoutPaging(), "above pageZoomLimit a drag only pans");
+
+	/* Dragging far past the edge is resisted, never pages. */
+	pager.pointerDown(500.0, 400.0, 1000.0, 800.0, now);
+	double x = 500.0;
+	for (int step = 0; step < 40; step++) {
+		x -= 50.0;
+		now += 8.0;
+		pager.pointerMove(x, 400.0, 1000.0, 800.0, now);
+	}
+	double over = -geometry.limitX - pager.x;
+	Expect.isTrue(pager.page == 0.0, "a zoomed drag never pages");
+	Expect.isTrue(over > 0.0 && over < 500.0, "2000 points of drag past the edge stretch it less than 500");
+	pager.pointerUp(1000.0, 800.0, now + 200.0, false);
+	now = settle(pager, now + 200.0);
+	Expect.isTrue(Math.absDouble(pager.x + geometry.limitX) < 0.5, "released, it springs back to the edge");
+	Expect.intEq(pager.index, 2, "and stays on its photo");
+
+	/* Post-lift momentum glides a zoomed photo, then settles inside it. */
+	double before = pager.x;
+	pager.scroll(momentum(APP_SCROLL_BEGAN, 30.0), 1.0, 1000.0, 800.0, now);
+	pager.scroll(momentum(APP_SCROLL_CHANGED, 30.0), 1.0, 1000.0, 800.0, now + 16.0);
+	Expect.isTrue(pager.x > before + 50.0, "momentum moves the photo");
+	Expect.isTrue(pager.needsFrame(), "and keeps frames coming");
+	pager.scroll(momentum(APP_SCROLL_ENDED, 0.0), 1.0, 1000.0, 800.0, now + 32.0);
+	now = settle(pager, now + 32.0);
+	Expect.isFalse(pager.needsFrame(), "momentum ends with a settle");
+
+	/* At or below the limit, momentum is ignored so a flick turns one photo. */
+	pager.animateToFitted(now);
+	now = settle(pager, now);
+	double fitted = pager.x;
+	pager.scroll(momentum(APP_SCROLL_BEGAN, 40.0), 1.0, 1000.0, 800.0, now);
+	pager.scroll(momentum(APP_SCROLL_CHANGED, 40.0), 1.0, 1000.0, 800.0, now + 16.0);
+	Expect.isTrue(pager.x == fitted && !pager.needsFrame(), "fitted, momentum is ignored");
+
+	printf("PASS: media pager zoom %d stretch %d\n", (int)Math.roundDouble(pager.zoom * 10.0), over > 0.0 && over < 500.0 ? 1 : 0);
+	return 0;
+}

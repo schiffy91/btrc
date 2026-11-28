@@ -24,6 +24,7 @@ import Library.UI.Native.MediaPagerInteraction;
 import Library.UI.Native.ZoomGridInteraction;
 import Library.Media.Image.Pixels;
 import Library.Core.Collections.Map;
+import Library.Core.Math;
 import Library.Core.Time.Timer;
 import Library.Core.Collections.Vector;
 
@@ -61,6 +62,18 @@ interface IImageGalleryGridOverlayRenderer {
 /* Optional viewer pointer interceptor evaluated before pager drag (e.g. crop handles, mask painting). */
 interface IImageGalleryPointerInterceptor {
 	bool handleViewerPointer(ImageGallery gallery, AppPointerEvent event, float photoX, float photoY, float photoW, float photoH, float viewportW, float viewportH, double scale);
+}
+
+/* Optional grid hook, called before the gallery's own handling for every grid pointer event
+ * except hover moves. hitItemIndex is the tile under the pointer, or -1. Return true to consume
+ * the event (multi-select with Cmd or Shift, a context menu on a secondary click). */
+interface IImageGalleryGridPointerInterceptor {
+	bool handleGridPointer(ImageGallery gallery, AppPointerEvent event, int hitItemIndex);
+}
+
+/* Optional observer of the active viewer zoom (pinch, wheel or double-click). */
+interface IImageGalleryZoomHandler {
+	void onViewerZoomChanged(int itemIndex, double zoom);
 }
 
 class ImageGalleryPointerAdapter implements IViewPointerHandler {
@@ -109,6 +122,10 @@ class ImageGallery implements IApplicationWork {
 	private IImageGalleryOverlayRenderer? _overlayRenderer = null;
 	private IImageGalleryGridOverlayRenderer? _gridOverlayRenderer = null;
 	private IImageGalleryPointerInterceptor? _pointerInterceptor = null;
+	private IImageGalleryGridPointerInterceptor? _gridPointerInterceptor = null;
+	private IImageGalleryZoomHandler? _zoomHandler = null;
+	private double _lastNotifiedZoom = 1.0;
+	private int _lastNotifiedZoomItem = -1;
 	private int _viewerOverrideItem = -1;
 	private GPUTexture2D? _viewerOverrideTex = null;
 	private bool _enableStreaming = true;
@@ -169,10 +186,15 @@ class ImageGallery implements IApplicationWork {
 		}
 		self.rebuildVisiblePosIndex();
 
-		view.onPointer(ImageGalleryPointerAdapter(self), self._scope);
-		view.onScroll(ImageGalleryScrollAdapter(self), self._scope);
-		view.onMagnify(ImageGalleryMagnifyAdapter(self), self._scope);
-		window.onKey(ImageGalleryKeyAdapter(self), self._scope);
+		try {
+			view.onPointer(ImageGalleryPointerAdapter(self), self._scope);
+			view.onScroll(ImageGalleryScrollAdapter(self), self._scope);
+			view.onMagnify(ImageGalleryMagnifyAdapter(self), self._scope);
+			window.onKey(ImageGalleryKeyAdapter(self), self._scope);
+		} catch (string error) {
+			try { self._scope.cancel(); } catch (string ignored) {}
+			throw error;
+		}
 	}
 
 	public IGPUView view() { return self._view; }
@@ -204,6 +226,48 @@ class ImageGallery implements IApplicationWork {
 	public void setGridOverlayRenderer(IImageGalleryGridOverlayRenderer? renderer) { self._gridOverlayRenderer = renderer; }
 
 	public void setPointerInterceptor(IImageGalleryPointerInterceptor? interceptor) { self._pointerInterceptor = interceptor; }
+
+	public void setGridPointerInterceptor(IImageGalleryGridPointerInterceptor? interceptor) { self._gridPointerInterceptor = interceptor; }
+
+	public void setZoomHandler(IImageGalleryZoomHandler? handler) { self._zoomHandler = handler; }
+
+	public double viewerZoom() { return self._pager.zoom; }
+
+	/* True while the viewer is pinched, panned or swiped, or animates a settle or a zoom.
+	 * Heavy GPU work (a full-resolution swap) waits until this is false so motion never stutters. */
+	public bool isViewerInMotion() { return self.mode == GALLERY_MODE_VIEWER && self._pager.needsFrame(); }
+
+	/* The best tier the active viewer item can draw from now (an ImageTileTier), or -1. */
+	public int activeViewerTier() {
+		int index = self.activeItemIndex;
+		var previews = self._previewCache;
+		var thumbnails = self._thumbnailAtlas;
+		var micro = self._microAtlas;
+		if (self._viewerOverrideTex != null && self._viewerOverrideItem == index) { return (int)IMAGE_TILE_PREVIEW; }
+		if (previews != null && previews.has(index)) { return (int)IMAGE_TILE_PREVIEW; }
+		if (thumbnails != null && thumbnails.lookupSlot(index) >= 0) { return (int)IMAGE_TILE_THUMBNAIL; }
+		if (micro != null && micro.hasSlot(index)) { return (int)IMAGE_TILE_MICRO; }
+		return -1;
+	}
+
+	public int microUploadedCount() {
+		var streamer = self._streamer;
+		var micro = self._microAtlas;
+		if (streamer != null) { return streamer.microUploadedCount(); }
+		return micro != null ? micro.uploadedCount() : 0;
+	}
+
+	public int thumbUploadedCount() {
+		var streamer = self._streamer;
+		var thumbnails = self._thumbnailAtlas;
+		if (streamer != null) { return streamer.thumbUploadedCount(); }
+		return thumbnails != null ? thumbnails.allocator.usedCount : 0;
+	}
+
+	public int tilePendingCount() {
+		var streamer = self._streamer;
+		return streamer != null ? streamer.pendingCount() : 0;
+	}
 
 	public void setActiveViewerTextureOverride(int itemIndex, GPUTexture2D? texture) {
 		self._viewerOverrideItem = texture != null ? itemIndex : -1;
@@ -472,6 +536,19 @@ class ImageGallery implements IApplicationWork {
 		if (self._selectionHandler != null) {
 			self._selectionHandler.onActiveItemChanged(self, itemIndex);
 		}
+		self.notifyZoomIfChanged();
+	}
+
+	private void notifyZoomIfChanged() {
+		var handler = self._zoomHandler;
+		if (handler == null || self.mode != GALLERY_MODE_VIEWER || self._pager.closing) { return; }
+		double zoom = self._pager.zoom;
+		double change = Math.absDouble(zoom - self._lastNotifiedZoom);
+		if (self._lastNotifiedZoomItem != self.activeItemIndex || change > 0.005 || (!self._pager.animating && change > 0.0001)) {
+			self._lastNotifiedZoom = zoom;
+			self._lastNotifiedZoomItem = self.activeItemIndex;
+			handler.onViewerZoomChanged(self.activeItemIndex, zoom);
+		}
 	}
 
 	public void jumpToVisiblePosition(int pos) {
@@ -550,7 +627,7 @@ class ImageGallery implements IApplicationWork {
 		if (g != null) {
 			g.scrollItemIntoView(self.activeItemIndex, self._source, self._visibleOrder, self._lastVw, self._lastVh);
 			if (self._thumbnailAtlas != null) {
-				g.prepareVisibleGrid(self._source, self._visibleOrder, self._thumbnailAtlas, self._lastVw, self._lastVh);
+				g.prepareVisibleGrid(self._source, self._visibleOrder, self._thumbnailAtlas, self._lastVw, self._lastVh, self._microAtlas);
 			}
 		}
 		if (self._selectionHandler != null) {
@@ -575,6 +652,11 @@ class ImageGallery implements IApplicationWork {
 
 		if (self.mode == GALLERY_MODE_GRID) {
 			int hit = g.hitTest(px, py);
+			var gridHook = self._gridPointerInterceptor;
+			if (gridHook != null && ev.action != APP_POINTER_MOVED && gridHook.handleGridPointer(self, ev, hit)) {
+				self.markInteractive(200.0);
+				return true;
+			}
 			if (ev.action == APP_POINTER_MOVED) {
 				int prevHover = g.hoveredItemIndex;
 				g.hoveredItemIndex = hit;
@@ -662,10 +744,11 @@ class ImageGallery implements IApplicationWork {
 					bool isViewerDoubleTap = nearPrev && (now - self._lastViewerTapMs) <= 420.0;
 					if (isViewerDoubleTap) {
 						self._lastViewerTapMs = -10000.0;
-						if (self._pager.zoom > 1.01) {
+						/* Zoomed in, a double tap fits the photo; fitted, it zooms to 2x at the tap. */
+						if (self._pager.zoom > 1.05) {
 							self._pager.animateToFitted(now);
 						} else {
-							self.dismissViewer();
+							self._pager.animateToZoomAt(2.0, (double)px, (double)py, (double)self._lastVw, (double)self._lastVh, now);
 						}
 					} else {
 						self._lastViewerTapMs = now;
@@ -703,6 +786,7 @@ class ImageGallery implements IApplicationWork {
 				}
 				bool handled = self._pager.scroll(ev, scale, (double)self._lastVw, (double)self._lastVh, now);
 				if (self._pager.isDismissPending()) { self.dismissViewer(); }
+				self.notifyZoomIfChanged();
 				return handled;
 			}
 		}
@@ -756,6 +840,7 @@ class ImageGallery implements IApplicationWork {
 			self._viewerSawMagnify = true;
 			bool handled = self._pager.magnify(ev, scale, (double)self._lastVw, (double)self._lastVh, now);
 			if (self._pager.isDismissPending()) { self.dismissViewer(); }
+			self.notifyZoomIfChanged();
 			return handled;
 		}
 
@@ -846,7 +931,16 @@ class ImageGallery implements IApplicationWork {
 		return false;
 	}
 
-	public void run() {
+	/* Render one GPU frame now (right after resizing the view to open a side panel, say)
+	 * without scheduling a second steady-state frame. */
+	public void renderNow() {
+		if (self._closed || self._verifyCapture) { return; }
+		self.renderFrame(false);
+	}
+
+	public void run() { self.renderFrame(true); }
+
+	private void renderFrame(bool scheduleNext) {
 		Timer frameTimer = Timer();
 		frameTimer.start();
 
@@ -955,6 +1049,7 @@ class ImageGallery implements IApplicationWork {
 
 						if (self.mode == GALLERY_MODE_VIEWER) {
 							var pagerEvent = self._pager.tick(now, (double)vw, (double)vh);
+							self.notifyZoomIfChanged();
 							if (pagerEvent.tag == PagerEvent.Dismissed) {
 								self.closeViewer();
 							} else if (pagerEvent.tag == PagerEvent.IndexChanged && self._visibleOrder.length > 0) {
@@ -1041,6 +1136,7 @@ class ImageGallery implements IApplicationWork {
 			}
 		}
 
+		if (!scheduleNext) { return; }
 		double nowCheck = self.nowMs();
 		bool highRate = self._verifyCapture || self._pager.needsFrame() || self._zoomGrid.active || (self.mode == GALLERY_MODE_VIEWER && self._scrubber.needsFrame(nowCheck)) || hasStreamingWork || nowCheck < self._activeUntilMs;
 		double targetPeriod = highRate ? (1.0 / 120.0) : (1.0 / 60.0);
@@ -1051,22 +1147,28 @@ class ImageGallery implements IApplicationWork {
 	}
 
 	public void close() {
-		if (self._closed) { return; }
+		if (self._closed) {
+			try { self._scope.pollCompletion(); } catch (string ignored) {}
+			return;
+		}
 		self._closed = true;
-		self._scope.cancel();
+		try { self._scope.cancel(); } catch (string ignored) {}
 		self._customKeyHandler = null;
 		self._setupHook = null;
 		self._selectionHandler = null;
 		self._overlayRenderer = null;
 		self._gridOverlayRenderer = null;
 		self._pointerInterceptor = null;
+		self._gridPointerInterceptor = null;
+		self._zoomHandler = null;
 		self._viewerOverrideTex = null;
 		self._viewerOverrideItem = -1;
-		if (self._streamer != null) { self._streamer.close(); self._streamer = null; }
-		if (self._grid != null) { self._grid.close(); self._grid = null; }
-		if (self._previewCache != null) { self._previewCache.close(); self._previewCache = null; }
-		if (self._thumbnailAtlas != null) { self._thumbnailAtlas.close(); self._thumbnailAtlas = null; }
-		if (self._microAtlas != null) { self._microAtlas.close(); self._microAtlas = null; }
+		/* Each owner closes even when one before it fails, so none outlives the device. */
+		if (self._streamer != null) { try { self._streamer.close(); } catch (string ignored) {} self._streamer = null; }
+		if (self._grid != null) { try { self._grid.close(); } catch (string ignored) {} self._grid = null; }
+		if (self._previewCache != null) { try { self._previewCache.close(); } catch (string ignored) {} self._previewCache = null; }
+		if (self._thumbnailAtlas != null) { try { self._thumbnailAtlas.close(); } catch (string ignored) {} self._thumbnailAtlas = null; }
+		if (self._microAtlas != null) { try { self._microAtlas.close(); } catch (string ignored) {} self._microAtlas = null; }
 		self._readback = null;
 	}
 

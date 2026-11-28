@@ -31,6 +31,9 @@ enum ImageTileTier {
 interface IImageGridSource {
 	int itemCount();
 	float itemAspectRatio(int index);
+	/* True when the source already knows the item's real aspect ratio, so a
+	 * decoded tile's (possibly rotated or cropped) aspect never overrides it. */
+	bool itemHasKnownAspectRatio(int index);
 	bool itemDimmed(int index);
 	bool itemFlagged(int index);
 	Image decodeItem(int index, int maxEdge);
@@ -193,6 +196,8 @@ class ImageMicroAtlas {
 	public int layerCount;
 	public int totalSlots;
 	public GPUTexture2DArray texture;
+	private Array<bool> _uploaded;
+	private int _uploadedCount = 0;
 
 	public ImageMicroAtlas(GPUDevice device, int itemCapacity, int pageSize = 4096, int cellSize = 32) {
 		self.pageSize = pageSize;
@@ -203,7 +208,30 @@ class ImageMicroAtlas {
 		if (layers < 1) { layers = 1; }
 		self.layerCount = layers;
 		self.totalSlots = layers * self.cellsPerLayer;
+		Array<bool> flags = Array(self.totalSlots);
+		for (int i = 0; i < self.totalSlots; i++) { flags.set(i, false); }
+		self._uploaded = flags;
+		self._uploadedCount = 0;
 		self.texture = GPUTexture2DArray.create(device, pageSize, pageSize, layers, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_STORAGE + GPU_TEXTURE_USE_COPY_SOURCE, true);
+	}
+
+	/* Whether a cell has been uploaded, so the grid draws a placeholder and
+	 * not an empty atlas cell. */
+	public bool hasSlot(int slot) {
+		if (slot < 0 || slot >= self.totalSlots) { return false; }
+		return self._uploaded.get(slot);
+	}
+
+	public int uploadedCount() { return self._uploadedCount; }
+
+	public void markSlotUploaded(int slot) { self.markUploaded(slot); }
+
+	private void markUploaded(int slot) {
+		if (slot < 0 || slot >= self.totalSlots) { return; }
+		if (!self._uploaded.get(slot)) {
+			self._uploaded.set(slot, true);
+			self._uploadedCount++;
+		}
 	}
 
 	public int layerOf(int slot) { return slot / self.cellsPerLayer; }
@@ -224,14 +252,21 @@ class ImageMicroAtlas {
 			throw "ImageMicroAtlas.uploadCell expects tile matching cellSize";
 		}
 		self.texture.uploadImageRegion(tile, self.pixelXOf(slot), self.pixelYOf(slot), self.layerOf(slot));
+		self.markUploaded(slot);
 	}
 
-	public void uploadLayerBytes(int layer, Array<unsigned char> rgbaBytes) {
+	/* A whole layer whose first `validSlots` cells hold tiles. */
+	private void uploadLayerBytesRange(int layer, Array<unsigned char> rgbaBytes, int validSlots) {
 		if (layer < 0 || layer >= self.layerCount) { throw "ImageMicroAtlas layer out of bounds"; }
 		int expected = self.pageSize * self.pageSize * 4;
 		if (rgbaBytes.length != expected) { throw "ImageMicroAtlas layer byte count mismatch"; }
 		self.texture.uploadBytes(rgbaBytes, self.pageSize * 4, layer);
+		int startSlot = layer * self.cellsPerLayer;
+		int count = validSlots < self.cellsPerLayer ? validSlots : self.cellsPerLayer;
+		for (int i = 0; i < count; i++) { self.markUploaded(startSlot + i); }
 	}
+
+	public void uploadLayerBytes(int layer, Array<unsigned char> rgbaBytes) { self.uploadLayerBytesRange(layer, rgbaBytes, self.cellsPerLayer); }
 
 	/* Persist packed micro-atlas header and raw RGBA8 cell data for warm startup. */
 	class void saveCellPalette(string atlasPath, int count, int cellSize, Array<unsigned char> cellData) {
@@ -283,7 +318,7 @@ class ImageMicroAtlas {
 						}
 					}
 				}
-				self.uploadLayerBytes(layer, page);
+				self.uploadLayerBytesRange(layer, page, endSlot - startSlot);
 			}
 			return clamped;
 		} finally {
@@ -666,6 +701,7 @@ class ImageTileStreamer {
 
 	public void requestMicro(int itemIndex) {
 		if (itemIndex < 0 || itemIndex >= self._source.itemCount()) { return; }
+		if (self._microAtlas.hasSlot(itemIndex)) { return; }
 		long long key = ImageTileStreamer.requestKey(itemIndex, 3);
 		if (self._inFlightKeys.has(key) || self._queuedKeys.has(key)) { return; }
 		self._queuedKeys.put(key, true);
@@ -746,7 +782,9 @@ class ImageTileStreamer {
 				if (comp.kind == BACKGROUND_JOB_CANCELLED) { self.totalDroppedStale++; }
 				continue;
 			}
-			if (done.decodedAspect > 0.05f && done.itemIndex >= 0 && done.itemIndex < totalItems) {
+			/* Only the preview and thumbnail lanes decode at the photo's shape;
+			 * a micro cell is square. A known ratio is never overridden. */
+			if (done.lane <= 2 && done.decodedAspect > 0.05f && done.itemIndex >= 0 && done.itemIndex < totalItems && !self._source.itemHasKnownAspectRatio(done.itemIndex)) {
 				float curAr = self._source.itemAspectRatio(done.itemIndex);
 				if (Math.fabs(curAr - done.decodedAspect) > 0.005f) {
 					self._source.onAspectRatioResolved(done.itemIndex, done.decodedAspect);
@@ -825,6 +863,13 @@ class ImageTileStreamer {
 	public int outstanding() { return self._executor.outstanding(); }
 
 	public int pendingUploadCount() { return self._readyPreviewUploads.length + self._readyTileUploads.length; }
+
+	public int microUploadedCount() { return self._microAtlas.uploadedCount(); }
+
+	public int thumbUploadedCount() { return self._thumbnailAtlas.allocator.usedCount; }
+
+	/* Requests queued, decoding, or decoded and waiting to upload. */
+	public int pendingCount() { return self._lane0.length + self._lane1.length + self._lane2.length + self._lane3.length + self._executor.outstanding() + self._readyPreviewUploads.length + self._readyTileUploads.length; }
 
 	public void resetQueues() {
 		self._scrollGeneration++;

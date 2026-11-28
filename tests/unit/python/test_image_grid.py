@@ -26,7 +26,11 @@ def _run_btrc(native_project, native_compile, source_code: str) -> subprocess.Co
 
     binary = root / "probe"
     NativePlanBuilder(runner=runner).build(
-        plan_path=plan, generated_c=generated, output=binary, cc="/usr/bin/clang", cxx="/usr/bin/clang++"
+        plan_path=plan,
+        generated_c=generated,
+        output=binary,
+        cc="/usr/bin/clang",
+        cxx="/usr/bin/clang++",
     )
     return subprocess.run([str(binary)], capture_output=True, text=True, check=False, timeout=60)
 
@@ -52,6 +56,8 @@ class SyntheticSource implements IImageGridSource {
 \tpublic SyntheticSource(int count) { self.count = count; }
 
 \tpublic int itemCount() { return self.count; }
+
+\tpublic bool itemHasKnownAspectRatio(int index) { return false; }
 
 \tpublic float itemAspectRatio(int index) {
 \t\tif (index % 3 == 0) { return 0.6667f; }
@@ -440,6 +446,8 @@ import Library.Core.Collections.Vector;
  * cover and contain crops show; some dimmed, some flagged. */
 class ReferenceSource implements IImageGridSource {
 \tpublic int itemCount() { return 24; }
+
+\tpublic bool itemHasKnownAspectRatio(int index) { return true; }
 
 \tpublic float itemAspectRatio(int index) {
 \t\tif (index % 4 == 0) { return 0.6667f; }
