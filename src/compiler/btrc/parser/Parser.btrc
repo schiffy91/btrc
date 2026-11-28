@@ -2670,9 +2670,11 @@ class Parser {
 
 	public bool isAssignOp(string t) { return t == "EQ" || t == "PLUS_EQ" || t == "MINUS_EQ" || t == "STAR_EQ" || t == "SLASH_EQ" || t == "PERCENT_EQ" || t == "AMP_EQ" || t == "PIPE_EQ" || t == "CARET_EQ" || t == "LT_LT_EQ" || t == "GT_GT_EQ"; }
 
-	public Node parseAssignment() {
-		Node expression = self.parseTernary();
-		if (!self.isAssignOp(self.peek().type)) { return expression; }
+	public Node parseAssignment() { return self.finishAssignment(self.parseTernary()); }
+
+	private Node finishAssignment(Node first) {
+		if (!self.isAssignOp(self.peek().type)) { return first; }
+		Node expression = first;
 		Vector<Node> targets = [];
 		Vector<string> operators = [];
 		while (self.isAssignOp(self.peek().type)) {
@@ -2695,8 +2697,9 @@ class Parser {
 		return assignment;
 	}
 
-	public Node parseTernary() {
-		Node expr = self.parseNullCoalesce();
+	public Node parseTernary() { return self.finishTernary(self.parseBinary()); }
+
+	private Node finishTernary(Node expr) {
 		if (self.matchTok("QUESTION")) {
 			Node trueExpr = self.parseExpression();
 			self.expect("COLON");
@@ -2724,108 +2727,47 @@ class Parser {
 		return n;
 	}
 
-	public Node parseNullCoalesce() {
-		Node left = self.parseLogicalOr();
-		while (self.matchTok("QUESTION_QUESTION")) {
-			Node right = self.parseLogicalOr();
-			left = self.makeBinary(left, "??", right);
-		}
-		return left;
+	private bool plainExpressionGroup() {
+		if (!self.check("LPAREN") || self.isCast()) { return false; }
+		self.refuseMemberOfTypeName();
+		return !self.isArrowLambda() && !(self.isTypeStartTok(self.peek()) && self.isVerboseLambda());
 	}
 
-	public Node parseLogicalOr() {
-		Node left = self.parseLogicalAnd();
-		while (self.matchTok("PIPE_PIPE")) {
-			Node right = self.parseLogicalAnd();
-			left = self.makeBinary(left, "||", right);
-		}
-		return left;
-	}
-
-	public Node parseLogicalAnd() {
-		Node left = self.parseBitwiseOr();
-		while (self.matchTok("AMP_AMP")) {
-			Node right = self.parseBitwiseOr();
-			left = self.makeBinary(left, "&&", right);
-		}
-		return left;
-	}
-
-	public Node parseBitwiseOr() {
-		Node left = self.parseBitwiseXor();
-		while (self.matchTok("PIPE")) {
-			Node right = self.parseBitwiseXor();
-			left = self.makeBinary(left, "|", right);
-		}
-		return left;
-	}
-
-	public Node parseBitwiseXor() {
-		Node left = self.parseBitwiseAnd();
-		while (self.matchTok("CARET")) {
-			Node right = self.parseBitwiseAnd();
-			left = self.makeBinary(left, "^", right);
-		}
-		return left;
-	}
-
-	public Node parseBitwiseAnd() {
-		Node left = self.parseEquality();
-		while (self.matchTok("AMP")) {
-			Node right = self.parseEquality();
-			left = self.makeBinary(left, "&", right);
-		}
-		return left;
-	}
-
-	public Node parseEquality() {
-		Node left = self.parseRelational();
-		while (self.check("EQ_EQ") || self.check("BANG_EQ")) {
-			string op = self.advance().value;
-			Node right = self.parseRelational();
-			left = self.makeBinary(left, op, right);
-		}
-		return left;
-	}
-
-	public Node parseRelational() {
-		Node left = self.parseShift();
-		while (self.check("LT") || self.check("GT") || self.check("LT_EQ") || self.check("GT_EQ")) {
-			string op = self.advance().value;
-			Node right = self.parseShift();
-			left = self.makeBinary(left, op, right);
-		}
-		return left;
-	}
-
-	public Node parseShift() {
-		Node left = self.parseAdditive();
-		while (self.check("LT_LT") || self.check("GT_GT")) {
-			string op = self.advance().value;
-			Node right = self.parseAdditive();
-			left = self.makeBinary(left, op, right);
-		}
-		return left;
-	}
-
-	public Node parseAdditive() {
-		Node left = self.parseMultiplicative();
-		while (self.check("PLUS") || self.check("MINUS")) {
-			string op = self.advance().value;
-			Node right = self.parseMultiplicative();
-			left = self.makeBinary(left, op, right);
-		}
-		return left;
-	}
-
-	public Node parseMultiplicative() {
+	private Node parseBinary() {
+		if (self.plainExpressionGroup()) { return self.parseBinaryTail([self.advance()], []); }
 		Node left = self.parseUnary();
-		while (self.check("STAR") || self.check("SLASH") || self.check("PERCENT")) {
-			string op = self.advance().value;
-			Node right = self.parseUnary();
-			left = self.makeBinary(left, op, right);
+		if (!self.grammar.binaryPrecedence.has(self.peek().type)) { return left; }
+		return self.parseBinaryTail([self.advance()], [left]);
+	}
+
+	private Node parseGroupedOperand(Vector<Token> operators) {
+		while (self.plainExpressionGroup()) { operators.push(self.advance()); }
+		return self.parseUnary();
+	}
+
+	private Node parseBinaryTail(Vector<Token> operators, Vector<Node> leftOperands) {
+		/* A group marker keeps its inner operators from binding an outer operand. */
+		Node value = self.parseGroupedOperand(operators);
+		while (true) {
+			string next = self.peek().type;
+			int precedence = self.grammar.binaryPrecedence.has(next) ? self.grammar.binaryPrecedence.get(next) : 0;
+			while (operators.length > 0) {
+				Token last = operators.get(operators.length - 1);
+				if (last.type == "LPAREN" || self.grammar.binaryPrecedence.get(last.type) < precedence) { break; }
+				operators.pop();
+				value = self.makeBinary(leftOperands.pop(), last.value, value);
+			}
+			if (precedence > 0) {
+				leftOperands.push(value);
+				operators.push(self.advance());
+				value = self.parseGroupedOperand(operators);
+			} else if (operators.length > 0) {
+				Token opening = operators.pop();
+				value = self.finishAssignment(self.finishTernary(value));
+				value = self.parsePostfixTail(self.finishGroup(opening, value));
+			} else { break; }
 		}
-		return left;
+		return value;
 	}
 
 	private bool isPrefixOperator(string tt) {
@@ -2954,8 +2896,10 @@ class Parser {
 
 	/* ---- Postfix ---- */
 
-	public Node parsePostfix() {
-		Node expr = self.parsePrimary();
+	public Node parsePostfix() { return self.parsePostfixTail(self.parsePrimary()); }
+
+	private Node parsePostfixTail(Node primary) {
+		Node expr = primary;
 
 		bool more = true;
 		while (more) {
@@ -3256,24 +3200,7 @@ class Parser {
 				return self.parseArrowLambda();
 			}
 			self.advance();
-			Node expr = self.parseExpression();
-			if (self.matchTok("COMMA")) {
-				Node tl = Node();
-				tl.kind = NK_TUPLE_LITERAL;
-				tl.line = tok.line;
-				tl.col = tok.col;
-				tl.elementsMut().push(expr);
-				Node e2 = self.parseExpression();
-				tl.elementsMut().push(e2);
-				while (self.matchTok("COMMA")) {
-					Node eN = self.parseExpression();
-					tl.elementsMut().push(eN);
-				}
-				self.expect("RPAREN");
-				return tl;
-			}
-			self.expect("RPAREN");
-			return expr;
+			return self.finishGroup(tok, self.parseExpression());
 		}
 
 		if (tt == "LBRACKET") {
@@ -3525,6 +3452,19 @@ class Parser {
 		self.expect("COLON");
 		Node value = self.parseExpression();
 		return self.makeMapEntry(key, value);
+	}
+
+	private Node finishGroup(Token opening, Node expression) {
+		if (!self.matchTok("COMMA")) { self.expect("RPAREN"); return expression; }
+		Node tuple = Node();
+		tuple.kind = NK_TUPLE_LITERAL;
+		tuple.line = opening.line;
+		tuple.col = opening.col;
+		tuple.elementsMut().push(expression);
+		tuple.elementsMut().push(self.parseExpression());
+		while (self.matchTok("COMMA")) { tuple.elementsMut().push(self.parseExpression()); }
+		self.expect("RPAREN");
+		return tuple;
 	}
 
 	/* ---- Lambdas ---- */

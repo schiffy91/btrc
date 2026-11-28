@@ -1,0 +1,27 @@
+/* Binary operator precedence generated from src/language/grammar.ebnf. */
+
+class GeneratedInfixOperators {
+	class Map<string, int> precedence() {
+		return {
+			"QUESTION_QUESTION": 1,
+			"PIPE_PIPE": 2,
+			"AMP_AMP": 3,
+			"PIPE": 4,
+			"CARET": 5,
+			"AMP": 6,
+			"EQ_EQ": 7,
+			"BANG_EQ": 7,
+			"LT": 8,
+			"GT": 8,
+			"LT_EQ": 8,
+			"GT_EQ": 8,
+			"LT_LT": 9,
+			"GT_GT": 9,
+			"PLUS": 10,
+			"MINUS": 10,
+			"STAR": 11,
+			"SLASH": 11,
+			"PERCENT": 11
+		};
+	}
+}

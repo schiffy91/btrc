@@ -2,10 +2,12 @@
 
 import Library.Core.Text.Strings;
 
+import ../generated/syntax/Operators.btrc;
 import ./Tokens.btrc;
 
 class GrammarInfo {
 	public TokenVocabulary vocabulary;
+	public Map<string, int> binaryPrecedence = GeneratedInfixOperators.precedence();
 
 	public GrammarInfo(TokenVocabulary vocabulary) { self.vocabulary = vocabulary; }
 }

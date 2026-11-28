@@ -72,6 +72,7 @@ EXPECTED_BTRC_FILES = frozenset(
     frontend/Visibility.btrc
     generated/ast/Node.btrc
     generated/gpu/Tables.btrc
+    generated/syntax/Operators.btrc
     generated/hosted_abi/Tables.btrc
     generated/native_abi/Models.btrc
     generated/runtime/Catalog.btrc
@@ -554,7 +555,7 @@ def test_selfhost_tree_is_the_exact_ownership_namespace() -> None:
     actual = {path.relative_to(SELFHOST).as_posix() for path in SELFHOST.rglob("*.btrc")}
 
     assert actual == EXPECTED_BTRC_FILES
-    assert len(actual) == 124
+    assert len(actual) == 125
     assert {path.name for path in SELFHOST.glob("*.btrc")} == {"BtrccMain.btrc", "Compiler.btrc"}
 
 

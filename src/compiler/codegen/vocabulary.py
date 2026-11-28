@@ -15,10 +15,12 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 
 from src.compiler.python.syntax.grammar import EbnfGrammarParser, GrammarInfo
+
+from . import GeneratedArtifact
 
 
 class VocabularyError(ValueError):
@@ -557,3 +559,77 @@ class LanguageVocabulary:
                 continue
             entries[current].extend(re.findall(r"/((?:\\.|[^/\\\n])+)/", code))
         return {name: tuple(patterns) for name, patterns in entries.items() if patterns}
+
+
+class InfixOperatorGenerator:
+    """Render the precedence of the repeated binary productions in grammar.ebnf."""
+
+    def __init__(self, root: Path):
+        reader = EbnfGrammarParser()
+        grammar = (root / LanguageVocabulary.GRAMMAR_PATH).read_text(encoding="utf-8")
+        syntax = reader.extract_brace_block(grammar, "@syntax")
+        if syntax is None:
+            raise VocabularyError("grammar.ebnf has no @syntax section")
+        rules = SyntaxRules.parse(syntax)
+        self.levels: dict[str, int] = {}
+        production = "null_coalesce"
+        visited = set()
+        while production != "unary":
+            if production in visited:
+                raise VocabularyError(f"cycle in expression precedence at {production}")
+            visited.add(production)
+            match rules.productions.get(production):
+                case Sequence((Reference(child), Optional(Sequence((operator, Reference(tail))), True))) if (
+                    child == tail
+                ):
+                    choices = operator.alternatives if isinstance(operator, Choice) else (Sequence((operator,)),)
+                case _:
+                    raise VocabularyError(f"{production} must repeat an operator and its next operand")
+            for choice in choices:
+                match choice:
+                    case Sequence((Terminal(spelling),)):
+                        token = reader.operator_token_name(spelling)
+                    case _:
+                        raise VocabularyError(f"{production} has a nonterminal binary operator")
+                if token in self.levels:
+                    raise VocabularyError(f"{spelling} occurs at two binary precedence levels")
+                self.levels[token] = len(visited)
+            production = child
+
+    def artifacts(self) -> tuple[GeneratedArtifact, ...]:
+        rows = tuple(self.levels.items())
+        python = [
+            '"""Binary operator precedence generated from src/language/grammar.ebnf."""',
+            "",
+            "from types import MappingProxyType",
+            "",
+            "from .tokens import TokenKind",
+            "",
+            "BINARY_PRECEDENCE = MappingProxyType(",
+            "    {",
+            *(f"        TokenKind.{token}: {level}," for token, level in rows),
+            "    }",
+            ")",
+        ]
+        btrc = [
+            "/* Binary operator precedence generated from src/language/grammar.ebnf. */",
+            "",
+            "class GeneratedInfixOperators {",
+            "	class Map<string, int> precedence() {",
+            "		return {",
+            *(
+                f'			"{token}": {level}' + ("," if i + 1 < len(rows) else "")
+                for i, (token, level) in enumerate(rows)
+            ),
+            "		};",
+            "	}",
+            "}",
+        ]
+        return (
+            GeneratedArtifact(
+                PurePosixPath("src/compiler/python/syntax/operators.py"), ("\n".join(python) + "\n").encode()
+            ),
+            GeneratedArtifact(
+                PurePosixPath("src/compiler/btrc/generated/syntax/Operators.btrc"), ("\n".join(btrc) + "\n").encode()
+            ),
+        )

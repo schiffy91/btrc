@@ -420,6 +420,16 @@ class TestStatements:
 
 
 class TestExpressions:
+    def test_right_nested_groups_parse_without_consuming_python_stack(self):
+        depth = 2200
+        expr = parse_expr("a - (" * depth + "b * c + d" + ")" * depth)
+        for _ in range(depth):
+            assert isinstance(expr, BinaryExpr) and expr.op == "-"
+            assert expr.left.name == "a"
+            expr = expr.right
+        assert expr.op == "+" and expr.right.name == "d"
+        assert expr.left.op == "*" and expr.left.left.name == "b" and expr.left.right.name == "c"
+
     def test_deep_assignment_and_prefix_chains_keep_operand_order(self):
         depth = 1500
         source = "".join(f"v{i} += " for i in range(depth)) + "!~" * depth + "value"

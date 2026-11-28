@@ -17,6 +17,7 @@ from .intrinsic_effects import IntrinsicEffectManifest
 from .runtime import RuntimeCatalogGenerator, RuntimeManifest
 from .stdlib_symbols import StdlibSymbolIndexGenerator
 from .textmate import TextMateGrammarGenerator
+from .vocabulary import InfixOperatorGenerator
 from .verification import (
     BoundaryCheckReport,
     BoundaryManifest,
@@ -257,6 +258,7 @@ class CompilerCodegenCommand:
         return GeneratedSourceSet(
             (
                 *AstCatalogGenerator(self._repository_root).artifacts(),
+                *InfixOperatorGenerator(self._repository_root).artifacts(),
                 *NativeAbiCatalogGenerator(self._repository_root).artifacts(),
                 *RuntimeCatalogGenerator(runtime, intrinsic_effects).artifacts(),
                 *HostedAbiCatalogGenerator(hosted_abi, targets).artifacts(),

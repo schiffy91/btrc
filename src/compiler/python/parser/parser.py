@@ -102,6 +102,7 @@ from src.compiler.python.syntax.ast.generated import (
 )
 
 from ..lexer.lexer import Lexer, LiteralDecoder
+from ..syntax.operators import BINARY_PRECEDENCE
 from ..syntax.tokens import TYPE_KEYWORDS, Token, TokenKind, TokenVocabulary
 
 # C parameter-list refusals (docs/design/c-compatibility.md, item (a)).
@@ -2491,7 +2492,9 @@ class Parser:
     )
 
     def _parse_assignment(self):
-        expression = self._parse_ternary()
+        return self._finish_assignment(self._parse_ternary())
+
+    def _finish_assignment(self, expression):
         if self._peek().type not in self._ASSIGNMENT_OPERATORS:
             return expression
         targets = []
@@ -2503,7 +2506,9 @@ class Parser:
         return expression
 
     def _parse_ternary(self):
-        expr = self._parse_null_coalesce()
+        return self._finish_ternary(self._parse_binary())
+
+    def _finish_ternary(self, expr):
         if self._match(TokenKind.QUESTION):
             true_expr = self._parse_expr()
             self._expect(TokenKind.COLON)
@@ -2511,87 +2516,45 @@ class Parser:
             return TernaryExpr(condition=expr, true_expr=true_expr, false_expr=false_expr, line=expr.line, col=expr.col)
         return expr
 
-    def _parse_null_coalesce(self):
-        left = self._parse_logical_or()
-        while self._match(TokenKind.QUESTION_QUESTION):
-            right = self._parse_logical_or()
-            left = BinaryExpr(left=left, op="??", right=right, line=left.line, col=left.col)
-        return left
-
-    def _parse_logical_or(self):
-        left = self._parse_logical_and()
-        while self._match(TokenKind.PIPE_PIPE):
-            right = self._parse_logical_and()
-            left = BinaryExpr(left=left, op="||", right=right, line=left.line, col=left.col)
-        return left
-
-    def _parse_logical_and(self):
-        left = self._parse_bitwise_or()
-        while self._match(TokenKind.AMP_AMP):
-            right = self._parse_bitwise_or()
-            left = BinaryExpr(left=left, op="&&", right=right, line=left.line, col=left.col)
-        return left
-
-    def _parse_bitwise_or(self):
-        left = self._parse_bitwise_xor()
-        while self._match(TokenKind.PIPE):
-            right = self._parse_bitwise_xor()
-            left = BinaryExpr(left=left, op="|", right=right, line=left.line, col=left.col)
-        return left
-
-    def _parse_bitwise_xor(self):
-        left = self._parse_bitwise_and()
-        while self._match(TokenKind.CARET):
-            right = self._parse_bitwise_and()
-            left = BinaryExpr(left=left, op="^", right=right, line=left.line, col=left.col)
-        return left
-
-    def _parse_bitwise_and(self):
-        left = self._parse_equality()
-        while self._match(TokenKind.AMP):
-            right = self._parse_equality()
-            left = BinaryExpr(left=left, op="&", right=right, line=left.line, col=left.col)
-        return left
-
-    def _parse_equality(self):
-        left = self._parse_relational()
-        while self._check(TokenKind.EQ_EQ, TokenKind.BANG_EQ):
-            op = self._advance().value
-            right = self._parse_relational()
-            left = BinaryExpr(left=left, op=op, right=right, line=left.line, col=left.col)
-        return left
-
-    def _parse_relational(self):
-        left = self._parse_shift()
-        while self._check(TokenKind.LT, TokenKind.GT, TokenKind.LT_EQ, TokenKind.GT_EQ):
-            op = self._advance().value
-            right = self._parse_shift()
-            left = BinaryExpr(left=left, op=op, right=right, line=left.line, col=left.col)
-        return left
-
-    def _parse_shift(self):
-        left = self._parse_additive()
-        while self._check(TokenKind.LT_LT, TokenKind.GT_GT):
-            op = self._advance().value
-            right = self._parse_additive()
-            left = BinaryExpr(left=left, op=op, right=right, line=left.line, col=left.col)
-        return left
-
-    def _parse_additive(self):
-        left = self._parse_multiplicative()
-        while self._check(TokenKind.PLUS, TokenKind.MINUS):
-            op = self._advance().value
-            right = self._parse_multiplicative()
-            left = BinaryExpr(left=left, op=op, right=right, line=left.line, col=left.col)
-        return left
-
-    def _parse_multiplicative(self):
+    def _parse_binary(self):
+        if self._plain_expression_group():
+            return self._parse_binary_tail([self._advance()], [])
         left = self._parse_unary()
-        while self._check(TokenKind.STAR, TokenKind.SLASH, TokenKind.PERCENT):
-            op = self._advance().value
-            right = self._parse_unary()
-            left = BinaryExpr(left=left, op=op, right=right, line=left.line, col=left.col)
-        return left
+        if self._peek().type not in BINARY_PRECEDENCE:
+            return left
+        return self._parse_binary_tail([self._advance()], [left])
+
+    def _parse_binary_tail(self, operators, left_operands):
+        # A group marker keeps its inner operators from binding an outer operand.
+        while True:
+            while self._plain_expression_group():
+                operators.append(self._advance())
+            value = self._parse_unary()
+            while True:
+                precedence = BINARY_PRECEDENCE.get(self._peek().type, 0)
+                while (
+                    operators
+                    and operators[-1].type != TokenKind.LPAREN
+                    and BINARY_PRECEDENCE[operators[-1].type] >= precedence
+                ):
+                    operator = operators.pop()
+                    left = left_operands.pop()
+                    value = BinaryExpr(left=left, op=operator.value, right=value, line=left.line, col=left.col)
+                if precedence:
+                    left_operands.append(value)
+                    operators.append(self._advance())
+                    break
+                if not operators:
+                    return value
+                opening = operators.pop()
+                value = self._finish_assignment(self._finish_ternary(value))
+                value = self._parse_postfix_tail(self._finish_group(opening, value))
+
+    def _plain_expression_group(self) -> bool:
+        if not self._check(TokenKind.LPAREN) or self._is_cast():
+            return False
+        self._refuse_member_of_type_name()
+        return not self._is_arrow_lambda() and not (self._is_type_start(self._peek()) and self._is_verbose_lambda())
 
     _PREFIX_OPERATORS = frozenset(
         (
@@ -2726,7 +2689,9 @@ class Parser:
         return type_end is not None and type_end < len(self.tokens) and self.tokens[type_end].type == TokenKind.RPAREN
 
     def _parse_postfix(self):
-        expr = self._parse_primary()
+        return self._parse_postfix_tail(self._parse_primary())
+
+    def _parse_postfix_tail(self, expr):
 
         while True:
             tok = self._peek()
@@ -2856,16 +2821,7 @@ class Parser:
             if self._is_arrow_lambda():
                 return self._parse_arrow_lambda()
             self._advance()
-            expr = self._parse_expr()
-            if self._match(TokenKind.COMMA):
-                elements = [expr]
-                elements.append(self._parse_expr())
-                while self._match(TokenKind.COMMA):
-                    elements.append(self._parse_expr())
-                self._expect(TokenKind.RPAREN)
-                return TupleLiteral(elements=elements, line=tok.line, col=tok.col)
-            self._expect(TokenKind.RPAREN)
-            return expr
+            return self._finish_group(tok, self._parse_expr())
 
         if tok.type == TokenKind.LBRACKET:
             return self._parse_list_literal()
@@ -2882,6 +2838,15 @@ class Parser:
             return identifier
 
         raise self._error(f"Unexpected token '{tok.value}' in expression")
+
+    def _finish_group(self, opening, expression):
+        if self._match(TokenKind.COMMA):
+            elements = [expression, self._parse_expr()]
+            while self._match(TokenKind.COMMA):
+                elements.append(self._parse_expr())
+            expression = TupleLiteral(elements=elements, line=opening.line, col=opening.col)
+        self._expect(TokenKind.RPAREN)
+        return expression
 
     _ADJACENT_FSTRING = "An f-string cannot be concatenated with an adjacent string literal"
 
