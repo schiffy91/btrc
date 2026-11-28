@@ -1108,6 +1108,12 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("decode", "uint", "method", (("unsigned char*", "header"),), "Reads four big-endian bytes as a length."),
         BuiltinMemberSpec("decodeBytes", "uint", "method", (("Bytes", "header"),), "Reads the first four bytes of `header` as a big-endian length."),
     )),
+    ("LocalChannelReadResult", (
+        BuiltinMemberSpec("Data", "LocalChannelReadResult", "method", (("Bytes", "bytes"),), "Holds the bytes received from the socket."),
+        BuiltinMemberSpec("End", "LocalChannelReadResult", "method", (), "Reports a drained socket whose peer finished sending."),
+        BuiltinMemberSpec("TimedOut", "LocalChannelReadResult", "method", (), "Reports expiry of the caller's absolute deadline."),
+        BuiltinMemberSpec("Failed", "LocalChannelReadResult", "method", (("int", "nativeError"),), "Reports the error from validation, polling, or receiving."),
+    )),
     ("LocalPeerCredentials", (
         BuiltinMemberSpec("namedPipeClientSid", "string", "method", (("unsigned long long", "pipe"),), "Returns the full account SID from the last message read on a Windows named pipe."),
         BuiltinMemberSpec("peerUser", "int", "method", (("int", "descriptor"), ("unsigned long long*", "user"),), "Reads the user id of a connected Unix-domain socket's peer."),

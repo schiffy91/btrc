@@ -1,4 +1,4 @@
-btrc-symbols 1 4734314e-3334390-249
+btrc-symbols 1 8aad6971-3338326-249
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -1028,6 +1028,10 @@ LOCAL_CHANNEL_INTERNAL_ALREADY_RUNNING	Net/IPC/LocalApplicationChannel.btrc
 LOCAL_CHANNEL_INTERNAL_OPENED	Net/IPC/LocalApplicationChannel.btrc
 LOCAL_CHANNEL_INTERNAL_PATH_CONFLICT	Net/IPC/LocalApplicationChannel.btrc
 LOCAL_CHANNEL_READY	Net/IPC/LocalApplicationChannel.btrc
+LOCAL_CHANNEL_READ_DATA	Net/IPC/LocalApplicationChannel.btrc
+LOCAL_CHANNEL_READ_EOF	Net/IPC/LocalApplicationChannel.btrc
+LOCAL_CHANNEL_READ_FAILED	Net/IPC/LocalApplicationChannel.btrc
+LOCAL_CHANNEL_READ_TIMED_OUT	Net/IPC/LocalApplicationChannel.btrc
 LOCAL_CHANNEL_WRITING	Net/IPC/LocalApplicationChannel.btrc
 LSB_FIRST	Core/Bytes/BitReader.btrc
 LeasedAudioSessionBackend	Media/Audio/AudioDevice.btrc
@@ -1052,6 +1056,8 @@ LocalChannelFrame	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelIdentity	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelPeer	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelPeerState	Net/IPC/LocalApplicationChannel.btrc
+LocalChannelReadKind	Net/IPC/LocalApplicationChannel.btrc
+LocalChannelReadResult	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelSocket	Net/IPC/LocalApplicationChannel.btrc
 LocalPeerCredentials	Net/IPC/LocalPeerCredentials.btrc
 MENU_ITEM_ACTION	UI/Native/Menu.btrc

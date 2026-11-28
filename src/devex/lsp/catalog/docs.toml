@@ -4689,17 +4689,17 @@ doc = "Whether the decoded float pixels use linear Rec. 2020 primaries."
 [[members]]
 type = "DecodedPhoto"
 name = "orientation"
-doc = "The EXIF orientation the file declares, 1 to 8, already applied to `image` on macOS and iOS; the portable provider always reports 1."
+doc = "The EXIF orientation the file declares, 1 to 8, already applied to `image` on macOS and iOS and for portable TIFF. Other portable formats report 1."
 
 [[members]]
 type = "DecodedPhoto"
 name = "originalHeight"
-doc = "The height of the full-size image, before any scaling: upright on macOS and iOS, as stored elsewhere."
+doc = "The height of the full-size image, before any scaling: upright on macOS and iOS and for portable TIFF. Other portable formats report stored dimensions."
 
 [[members]]
 type = "DecodedPhoto"
 name = "originalWidth"
-doc = "The width of the full-size image, before any scaling: upright on macOS and iOS, as stored elsewhere."
+doc = "The width of the full-size image, before any scaling: upright on macOS and iOS and for portable TIFF. Other portable formats report stored dimensions."
 
 [[members]]
 type = "DefaultTextFont"
@@ -12877,6 +12877,41 @@ name = "ready"
 doc = "Whether a complete request waits to be delivered."
 
 [[members]]
+type = "LocalChannelReadResult"
+name = "Data"
+doc = "Holds the bytes received from the socket."
+
+[[members]]
+type = "LocalChannelReadResult"
+name = "End"
+doc = "Reports a drained socket whose peer finished sending."
+
+[[members]]
+type = "LocalChannelReadResult"
+name = "Failed"
+doc = "Reports the error from validation, polling, or receiving."
+
+[[members]]
+type = "LocalChannelReadResult"
+name = "TimedOut"
+doc = "Reports expiry of the caller's absolute deadline."
+
+[[members]]
+type = "LocalChannelReadResult"
+name = "bytes"
+doc = "The owned bytes for a data result. Other outcomes carry null."
+
+[[members]]
+type = "LocalChannelReadResult"
+name = "kind"
+doc = "The status of this read."
+
+[[members]]
+type = "LocalChannelReadResult"
+name = "nativeError"
+doc = "Zero for data and EOF, ETIMEDOUT for the deadline, or the system error."
+
+[[members]]
 type = "LocalChannelSocket"
 name = "acceptPeer"
 doc = "Accepts one waiting connection of the effective user, without waiting."
@@ -12920,6 +12955,11 @@ doc = "Tries once, without waiting, whether a server answers at `path`, then clo
 type = "LocalChannelSocket"
 name = "readAvailable"
 doc = "Reads what has arrived, without waiting."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "readChunk"
+doc = "Waits until at least one byte is readable, the peer finishes, or the absolute `MonotonicClock` deadline expires. Each call consumes at most min(maximumBytes, 16384) bytes in one receive. An expired deadline leaves queued data untouched. After a hangup, queued bytes are returned before EOF."
 
 [[members]]
 type = "LocalChannelSocket"
@@ -14849,12 +14889,12 @@ doc = "Adds `length` bytes to the message."
 [[members]]
 type = "PortableEncodedImageDecoder"
 name = "decode"
-doc = "Decodes PNG, JPEG, linear TIFF16 or DDS within the limits."
+doc = "Decodes PNG, JPEG, linear TIFF or DDS within the limits."
 
 [[members]]
 type = "PortableEncodedImageDecoder"
 name = "decodeFormat"
-doc = "Decodes a PNG, JPEG or linear TIFF16 image that `EncodedImageDispatch` admitted and recognized."
+doc = "Decodes a PNG, JPEG or linear TIFF image that `EncodedImageDispatch` admitted and recognized."
 
 [[members]]
 type = "PpmCursor"
