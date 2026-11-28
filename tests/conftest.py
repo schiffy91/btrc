@@ -415,11 +415,12 @@ def selfhost_driver(immutable_btrcc: Path):
     drivers, and they were the seven most expensive setups in the suite -- one
     module's fixture alone accounted for 472s.
 
-    The shared cache keys each driver on the compiler's fingerprint plus the
-    driver's own bytes and flags, so one build serves every module, every
-    worker, and every later run over unchanged sources. The session's
-    self-hosted compiler transpiles it; `frontend=REFERENCE` asks for the
-    reference compiler instead.
+    The shared cache keys each driver's C on the compiler's fingerprint plus
+    the driver's own bytes, and each binary on that C and its flags, so one
+    transpile serves every flag set, every module, every worker, and every
+    later run over unchanged sources. The session's self-hosted compiler
+    transpiles it; `frontend=REFERENCE` asks for the reference compiler
+    instead.
     """
 
     cache = SelfhostCompilerCache.configured()

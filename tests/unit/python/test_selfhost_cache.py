@@ -146,13 +146,45 @@ def test_checkouts_sharing_a_root_build_each_compiler_and_driver_once(tmp_path: 
     )
     assert again == built
     assert log.read_text().splitlines() == [str(first.repo / "tests/Driver.btrc")]
-    # Other flags, another frontend or an edited source are other drivers.
-    assert first.driver(first.repo / "tests/Driver.btrc", selfhost_compiler=btrcc) != built
+    # Other flags are another driver compiled from the same C: nothing is transpiled for them.
+    other = first.driver(first.repo / "tests/Driver.btrc", selfhost_compiler=btrcc)
+    assert other != built and other.read_text() == "built\n"
+    assert len(log.read_text().splitlines()) == 1
+    # An edited source is another driver.
     (second.repo / "tests/Driver.btrc").write_text("edited\n")
     edited = second.driver(
         second.repo / "tests/Driver.btrc", compile_flags=("-pedantic-errors",), selfhost_compiler=btrcc
     )
-    assert edited != built and len(log.read_text().splitlines()) == 3
+    assert edited != built and len(log.read_text().splitlines()) == 2
+
+
+def test_each_flag_set_compiles_the_one_transpiled_c(tmp_path: Path) -> None:
+    """A driver is transpiled once; every flag set it is asked for compiles that C."""
+
+    log, compiled = tmp_path / "transpiled", tmp_path / "compiled"
+    cc = _script(
+        tmp_path / "tools" / "cc",
+        'if [ "$1" = --version ]; then echo "stand-in cc 1.0"; exit 0; fi\n'
+        f'echo "$*" >> "{compiled}"\n'
+        'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then shift; echo built > "$1"; fi; shift; done\n',
+    )
+    btrcc = _transpiler(tmp_path / "tools", log)
+    cache = _cache(cc, _checkout(tmp_path / "checkout"), tmp_path / "cache")
+    source = cache.repo / "tests/Driver.btrc"
+
+    plain = cache.driver(source, selfhost_compiler=btrcc)
+    strict = cache.driver(source, compile_flags=("-pedantic-errors",), selfhost_compiler=btrcc)
+
+    assert plain != strict and len(log.read_text().splitlines()) == 1
+    generated = {line.split()[-5] for line in compiled.read_text().splitlines()}
+    assert len(generated) == 1 and Path(generated.pop()).read_text() == "c\n"
+    assert [line.split()[:-5] for line in compiled.read_text().splitlines()] == [
+        ["-std=c11"],
+        ["-std=c11", "-pedantic-errors"],
+    ]
+    # Each binary is built once.
+    assert cache.driver(source, compile_flags=("-pedantic-errors",), selfhost_compiler=btrcc) == strict
+    assert len(compiled.read_text().splitlines()) == 2
 
 
 def test_helper_drivers_are_transpiled_by_the_selfhost_compiler_unless_the_reference_is_asked_for(
@@ -202,7 +234,7 @@ def test_a_failed_driver_build_is_reported_to_the_whole_run_and_tried_again_by_t
     monkeypatch.setenv("PYTEST_XDIST_TESTRUNUID", "second-run")
     built = cache.driver(source, selfhost_compiler=_transpiler(tmp_path / "tools", log))
     assert built.read_text() == "built\n" and len(log.read_text().splitlines()) == 2
-    assert not list(built.parent.glob("failure-*"))
+    assert not list((cache.root / "drivers").glob("*/failure-*"))
 
 
 def test_ensure_points_the_checkout_at_the_compiler_it_resolved(tmp_path: Path) -> None:

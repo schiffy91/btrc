@@ -8,8 +8,9 @@ ensure`` first (``make btrcc-test``) and hand the result to pytest through
 and every shard of a tree, instead of one in ``bin/`` for the shards and a
 second under ``build/`` for the fixture.
 
-The cache is content-addressed. A compiler lives at ``<root>/<fingerprint>/btrcc``
-and a driver at ``<root>/drivers/<key>/driver``; an entry whose key does not
+The cache is content-addressed. A compiler lives at ``<root>/<fingerprint>/btrcc``,
+a driver's C at ``<root>/drivers/<key>/driver.c`` and each build of that C at
+``<root>/drivers/<key and flags>/driver``; an entry whose key does not
 match the tree is never used, so the root can be shared between checkouts:
 ``BTRC_TEST_COMPILER_CACHE`` names it, and the default is this checkout's
 ``build/test-btrcc``. The fingerprint includes the C compiler's resolved path
@@ -407,12 +408,17 @@ class SelfhostCompilerCache:
         `selfhost_compiler` is the compiler a `SELFHOST` build transpiles
         with; it defaults to this cache's own, and a session that was handed
         one through ``BTRC_TEST_BTRCC`` passes that.
+
+        A driver's C does not depend on the flags it is compiled with, so a
+        source is transpiled once and each flag set only compiles that C: the
+        transpile is minutes of work and the compile seconds.
         """
 
         if frontend not in (SELFHOST, REFERENCE):
             raise ValueError(f"unknown driver frontend: {frontend!r}")
         origin = Path(source).resolve()
         key = hashlib.sha256()
+        key.update(b"driver-source")
         key.update(self.fingerprint().encode())
         key.update(self.stdlib_digest())
         key.update(frontend.encode())
@@ -421,54 +427,87 @@ class SelfhostCompilerCache:
             (origin.relative_to(self.repo).as_posix() if origin.is_relative_to(self.repo) else str(origin)).encode()
         )
         key.update(origin.read_bytes())
+        source_key = key.hexdigest()[:32]
+        generated = self._published(
+            source_key,
+            "driver.c",
+            lambda output, product: self._transpile_driver(origin, output, product, frontend, selfhost_compiler),
+        )
+        return self._compiled(source_key, generated, compile_flags)
+
+    def _compiled(self, source_key: str, generated: Path, compile_flags: Sequence[str]) -> Path:
+        """`generated` compiled with `compile_flags`, once per source key and flags."""
+
+        key = hashlib.sha256()
+        key.update(b"driver-binary")
+        key.update(source_key.encode())
         key.update(b"\0".join(flag.encode() for flag in compile_flags))
-        digest = key.hexdigest()[:32]
+        return self._published(
+            key.hexdigest()[:32],
+            "driver",
+            lambda output, product: self._compile_driver(generated, output, product, compile_flags),
+        )
+
+    def _published(self, digest: str, name: str, build) -> Path:
+        """``<root>/drivers/<digest>/<name>``, which `build(output, product)` makes when it is absent."""
+
         output = self.root / "drivers" / digest
-        binary = output / "driver"
+        product = output / name
         # A build that failed in this run is reported to every worker that asks, not repeated by each:
         # the largest drivers are minutes of work. Another run tries again.
         failure = output / f"failure-{os.environ.get('PYTEST_XDIST_TESTRUNUID', os.getpid())}"
         with exclusive(output.parent / f"{digest}.lock"):
-            if binary.is_file():
-                return binary
+            if product.is_file():
+                return product
             assert not failure.is_file(), failure.read_text()
             output.mkdir(parents=True, exist_ok=True)
             for stale in output.glob("failure-*"):
                 stale.unlink()
             try:
                 with _host_native_env():
-                    self._build_driver(origin, output, binary, frontend, compile_flags, selfhost_compiler)
+                    build(output, product)
             except Exception as error:
                 failure.write_text(f"{type(error).__name__}: {error}")
                 raise
-        return binary
+        return product
 
-    def _build_driver(
+    def _transpile_driver(
         self,
         origin: Path,
         output: Path,
-        binary: Path,
+        generated: Path,
         frontend: str,
-        compile_flags: Sequence[str],
         selfhost_compiler: Path | None,
     ) -> None:
-        """Transpile and link one driver, publishing it atomically."""
+        """Transpile one driver, publishing its C atomically."""
 
-        generated = output / "driver.c"
-        staged = output / "driver.partial"
+        # The C is written under its final file name in a staging directory and
+        # moved into place only whole: a transpile killed by its timeout must
+        # not leave a partial C that the next worker trusts because it exists.
+        staging = output / "staging"
+        shutil.rmtree(staging, ignore_errors=True)
+        staging.mkdir()
+        staged = staging / generated.name
         if frontend == SELFHOST:
             transpiler = [str(selfhost_compiler if selfhost_compiler is not None else self.compiler_binary())]
         else:
             transpiler = [sys.executable, "-m", "src.compiler.python.main"]
         transpile = subprocess.run(
-            [*transpiler, str(origin), "--no-cache", "-o", str(generated)],
+            [*transpiler, str(origin), "--no-cache", "-o", str(staged)],
             cwd=self.repo,
             env=self._environment(output),
             capture_output=True,
             text=True,
             timeout=self.BUILD_TIMEOUT,
         )
-        assert transpile.returncode == 0 and generated.is_file(), transpile.stderr
+        assert transpile.returncode == 0 and staged.is_file(), transpile.stderr
+        staged.replace(generated)
+        shutil.rmtree(staging, ignore_errors=True)
+
+    def _compile_driver(self, generated: Path, output: Path, binary: Path, compile_flags: Sequence[str]) -> None:
+        """Compile and link one driver's C, publishing the binary atomically."""
+
+        staged = output / f"{binary.name}.partial"
         built = subprocess.run(
             [*self.compiler, "-std=c11", *compile_flags, str(generated), "-o", str(staged), "-lm", "-lpthread"],
             cwd=self.repo,
