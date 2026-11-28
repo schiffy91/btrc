@@ -1,5 +1,4 @@
-#include <assert.h>
-#include <stdio.h>
+import Library.Testing;
 #include <math.h>
 
 class Math {
@@ -23,18 +22,21 @@ class Math {
 	class float sqrt(float x) { return sqrtf(x); }
 }
 
-int main() {
-	assert(Math.abs(-5) == 5);
-	assert(Math.abs(3) == 3);
-	assert(Math.max(3, 7) == 7);
-	assert(Math.min(3, 7) == 3);
+void checkMath() {
+	Expect.isTrue(Math.abs(-5) == 5);
+	Expect.isTrue(Math.abs(3) == 3);
+	Expect.isTrue(Math.max(3, 7) == 7);
+	Expect.isTrue(Math.min(3, 7) == 3);
 
 	float pw = Math.pow(2.0, 10.0);
-	assert(pw > 1023.0 && pw < 1025.0);
+	Expect.isTrue(pw > 1023.0 && pw < 1025.0);
 
 	float sq = Math.sqrt(25.0);
-	assert(sq > 4.9 && sq < 5.1);
+	Expect.isTrue(sq > 4.9 && sq < 5.1);
+}
 
+int main() {
+	Test.section("project Math", checkMath);
 	print("PASS: test_stdlib_math_class");
 	return 0;
 }

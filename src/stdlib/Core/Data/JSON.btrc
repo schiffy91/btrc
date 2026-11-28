@@ -35,11 +35,11 @@
 
 import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
-import Library.Core.Math;
 import Library.Core.Text.StringBuilder;
 import Library.Core.Text.Strings;
 
 #include <locale.h>
+#include <math.h>
 
 /// The C library's `localeconv`, declared for the number helpers, which read
 /// the current locale's decimal point so that JSON numbers always use `.`.
@@ -196,7 +196,7 @@ class JSONValue {
 	/// @returns the number; the error sentinel when `d` is NaN or infinite,
 	/// which JSON cannot represent
 	class JSONValue makeFloat(double d) {
-		if (!Math.isFinite(d)) { return JSONValue.makeError(); }
+		if (!isfinite(d)) { return JSONValue.makeError(); }
 		var v = JSONValue();
 		v.tag = JSON_NUMBER;
 		v.numVal = d;
@@ -209,8 +209,8 @@ class JSONValue {
 	/// @returns the JSON error value for a nonfinite number
 	/// @throws for a fractional value
 	class JSONValue makeIntegral(double d) {
-		if (!Math.isFinite(d)) { return JSONValue.makeError(); }
-		if (Math.floorDouble(d) != d) { throw f"JSONValue.makeIntegral: {d} is not integral (makeFloat keeps a fraction)"; }
+		if (!isfinite(d)) { return JSONValue.makeError(); }
+		if (floor(d) != d) { throw f"JSONValue.makeIntegral: {d} is not integral (makeFloat keeps a fraction)"; }
 		var v = JSONValue();
 		v.tag = JSON_NUMBER;
 		v.numVal = d;
@@ -1046,7 +1046,7 @@ class JSONParser {
 		}
 		var token = self.text.substring(start, self.pos - start);
 		var d = JSONNum.toDouble(token);
-		if (!Math.isFinite(d)) {
+		if (!isfinite(d)) {
 			self.ok = false;
 			return JSONValue.makeError();
 		}
@@ -1090,7 +1090,7 @@ class JSONNum {
 	/// @param isInt whether to write it as an integer when it fits in 64 bits
 	/// @returns the text; `null` when `value` is NaN or infinite
 	class string format(double value, bool isInt) {
-		if (!Math.isFinite(value)) { return "null"; }
+		if (!isfinite(value)) { return "null"; }
 		if (isInt && value >= -9223372036854775808.0 && value < 9223372036854775808.0) {
 			char* buf = (char*)__btrc_safe_realloc(null, (size_t)32);
 			snprintf(buf, 32, "%lld", (long long)value);
