@@ -196,8 +196,8 @@ class GPUDevice {
 	/* For Library.GPU: the largest sample count a texture may have. */
 	public int driverMaxSampleCount() { self.requireReady(); return self._maxSampleCount; }
 
-	/* Compiles the kernel's pipeline now instead of at its first dispatch.
-	 * Blocks while the backend compiles. */
+	/// Compiles a compute pipeline immediately. A specialized kernel prepares the all-zero tuple.
+	/// Dispatch compiles any other tuple on its first use.
 	public void prepare(GPUComputeShader kernel) {
 		BtrcGpuError error = GPUDriver.noError();
 		if (!btrc_gpu_device_prepare(self.driverDevice(), kernel, &error)) { throw GPUDriver.describe(error); }

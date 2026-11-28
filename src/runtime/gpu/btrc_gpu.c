@@ -1339,7 +1339,12 @@ BtrcGpuPipeline* btrc_gpu_render_pipeline_create(BtrcGpuDevice* handle, const Bt
         memcpy(pipeline->label, descriptor->label, labelSize);
         pipeline->descriptor.label = pipeline->label;
     }
-    if (front_render_variant(pipeline, NULL, NULL, error) == NULL) { free(pipeline); return NULL; }
+    /* The first draw supplies a specialized pipeline's actual constants. */
+    if (descriptor->vertex->specializationCount == 0u && descriptor->pixel->specializationCount == 0u
+        && front_render_variant(pipeline, NULL, NULL, error) == NULL) {
+        free(pipeline);
+        return NULL;
+    }
     return (BtrcGpuPipeline*)(void*)pipeline;
 }
 
