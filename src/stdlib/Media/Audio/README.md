@@ -23,6 +23,11 @@ validated `AudioDeviceProviderOpenOutcome`. Interleaved channel selection and si
 `RealtimeAudioSamples` in `RealtimeAudio.btrc`, which composing programs can
 use too.
 
+On macOS, an exclusive request acquires CoreAudio hog mode on each physical
+device and releases it after restoring its settings. On Linux it requires
+kernel PCM endpoints with exclusive open semantics. iOS does not expose an
+exclusive hardware mode through AVAudioSession or RemoteIO.
+
 On Windows, the endpoint ID from MMDevice identifies a capture or render
 device. The provider reads format and period capabilities from WASAPI. A
 dedicated MTA thread opens the clients, joins the MMCSS Pro Audio task, queues

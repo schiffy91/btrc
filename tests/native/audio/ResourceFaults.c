@@ -1,8 +1,10 @@
 #include "ResourceFaults.h"
 #include <assert.h>
+#include <unistd.h>
 #include <string.h>
 
 static int scenario, writes, aggregates;
+static pid_t hog = -1;
 static Float64 rate = 48000.0;
 static UInt32 frames = 128;
 static Float64 pending_rate;
@@ -29,6 +31,7 @@ OSStatus resourceRead(AudioObjectID object, const AudioObjectPropertyAddress* ad
     if (scenario == 5) { return kAudioHardwareBadDeviceError; }
     if (scenario == 14) { return kAudioHardwareBadObjectError; }
     switch (address->mSelector) {
+        case kAudioDevicePropertyHogMode: return copy_value(&hog, (UInt32)sizeof(hog), size, output);
         case kAudioDevicePropertyDeviceUID: {
             CFStringRef value = CFStringCreateWithCString(NULL, scenario == 6 ? "replaced" : "device-a", kCFStringEncodingUTF8);
             assert(value);
@@ -48,6 +51,11 @@ OSStatus resourceWrite(AudioObjectID object, const AudioObjectPropertyAddress* a
     (void)qualifier_size; (void)qualifier;
     assert(object == 11 && address->mScope == kAudioObjectPropertyScopeGlobal);
     writes++;
+    if (address->mSelector == kAudioDevicePropertyHogMode) {
+        hog = hog == -1 ? getpid() : -1;
+        memcpy((void *)value, &hog, sizeof(hog));
+        return noErr;
+    }
     if (address->mSelector == kAudioDevicePropertyNominalSampleRate) {
         assert(size == sizeof(rate));
         if (scenario == 1) { return kAudioDevicePermissionsError; }

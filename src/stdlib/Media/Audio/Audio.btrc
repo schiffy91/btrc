@@ -30,13 +30,14 @@
 //! priority and keeps normal priority when the system refuses. Opening a
 //! session changes no setting another program sees.
 //!
-//! On Windows, WASAPI enumerates active MMDevice endpoints and delivers audio
+//! @platform windows full WASAPI enumerates active MMDevice endpoints and delivers audio
 //! on an event-driven MMCSS thread. Shared mode negotiates the endpoint's
 //! engine period through IAudioClient3 when available. An exclusive request
 //! opens both selected endpoints in exclusive mode.
-//! On iOS the provider uses AVAudioSession and a RemoteIO output unit. An
+//! @platform ios partial AVAudioSession and RemoteIO serve the active output
+//! route. iOS exposes no hardware-exclusive stream request. An
 //! input stream requires microphone permission. Ports on the current route
-//! supply output; available input ports can be selected by their UIDs.
+//! supply output. Available input ports can be selected by their UIDs.
 //! On Android 26 and later, AudioManager enumerates app-visible devices and
 //! AAudio runs low-latency streams. The activity supplies its application
 //! context. Opening a microphone requires the RECORD_AUDIO runtime permission.

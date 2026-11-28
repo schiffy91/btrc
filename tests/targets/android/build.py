@@ -128,27 +128,7 @@ class AndroidHostBuilder:
             (self.output / "load-segments.txt").write_text(segments)
         if app:
             package = "dev.btrc.testhost.fixture"
-            build_dir = self.output / "gradle-build"
-            self.gradle(
-                [
-                    str(ROOT / "app/gradlew"),
-                    "--project-dir",
-                    str(ROOT / "app"),
-                    "--no-daemon",
-                    "--console=plain",
-                    "assembleDebug",
-                    f"-PbtrcNdk={SDKVersions().ndk}",
-                    f"-PbtrcBuildTools={SDKVersions().build_tools[-1]}",
-                    f"-PbtrcPackage={package}",
-                    f"-PbtrcAbi={self.abi}",
-                    f"-PbtrcJniLibs={native.parent}",
-                    f"-PbtrcBuildDir={build_dir}",
-                ]
-            )
-            apks = list((build_dir / "outputs/apk/debug").glob("*.apk"))
-            if len(apks) != 1:
-                raise RuntimeError("Gradle did not produce exactly one debug APK")
-            shutil.copy2(apks[0], self.output / "host.apk")
+            self.package_app(native, package)
             programs["app"] = {"mode": "app", "apk": "host.apk", "package": package}
         listing = self.output / "programs.json"
         if programs:
@@ -157,6 +137,30 @@ class AndroidHostBuilder:
             listing.unlink(missing_ok=True)
         (self.output / "toolchain.json").write_text(json.dumps(self.toolchain(), indent=2) + "\n")
         return programs
+
+    def package_app(self, native, package):
+        """Package an ABI directory containing libbtrcprogram.so as a NativeActivity."""
+        build_dir = self.output / "gradle-build"
+        self.gradle(
+            [
+                str(ROOT / "app/gradlew"),
+                "--project-dir",
+                str(ROOT / "app"),
+                "--no-daemon",
+                "--console=plain",
+                "assembleDebug",
+                f"-PbtrcNdk={SDKVersions().ndk}",
+                f"-PbtrcBuildTools={SDKVersions().build_tools[-1]}",
+                f"-PbtrcPackage={package}",
+                f"-PbtrcAbi={self.abi}",
+                f"-PbtrcJniLibs={native.parent}",
+                f"-PbtrcBuildDir={build_dir}",
+            ]
+        )
+        apks = list((build_dir / "outputs/apk/debug").glob("*.apk"))
+        if len(apks) != 1:
+            raise RuntimeError("Gradle did not produce exactly one debug APK")
+        shutil.copy2(apks[0], self.output / "host.apk")
 
     def toolchain(self):
         return {"ndk": SDKVersions().ndk, "abi": self.abi, "target": self.triple}

@@ -58,6 +58,7 @@ def two_frame_tiff(directory: Path) -> tuple[str, ...]:
 
 
 PROGRAMS = {
+    "audio": Program(NATIVE / "audio/NativeAudioDeviceConformance.btrc", "PASS native audio callbacks and drain"),
     "background-jobs": Program(
         background_jobs.CONFORMANCE,
         "PASS: bounded background job ownership",

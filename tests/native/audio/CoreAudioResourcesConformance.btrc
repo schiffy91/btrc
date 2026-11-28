@@ -101,7 +101,18 @@ void asynchronousRestoration(int scenario) {
 	resourceScenario(0);
 }
 
+void exclusiveOwnership() {
+	var first = CoreAudioDeviceConfiguration(CoreAudioHardwareDevice(11u), "device-a");
+	var second = CoreAudioDeviceConfiguration(CoreAudioHardwareDevice(11u), "device-a");
+	int before = resourceWrites();
+	assert(first.configure(48000, 128, true) == AUDIO_DEVICE_OK);
+	assert(second.configure(48000, 128, true) == AUDIO_DEVICE_BUSY);
+	assert(second.close() == AUDIO_DEVICE_OK && resourceWrites() == before + 1);
+	assert(first.close() == AUDIO_DEVICE_OK && resourceWrites() == before + 2);
+}
+
 int main() {
+	exclusiveOwnership();
 	var description = CoreAudioAggregateDescription();
 	assert(!description.prepare("", "device-b"));
 	assert(description.prepare("device-a", "device-b"));
