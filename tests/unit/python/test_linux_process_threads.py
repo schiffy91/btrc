@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from tests.harness.native_bindings import NativeBindingPackage
+from tests.harness.native import NativeBindingPackage
 from tests.unit.python.test_background_jobs_runtime import COMPILE_TIMEOUT, FIXTURE, RUN_TIMEOUT, _transpile
 
 SYMBOLS = (

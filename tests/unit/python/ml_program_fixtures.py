@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.native_build import NativeCorpusBuild
+from tests.harness.native import NativeCorpusBuild
 
 REPO = Path(__file__).resolve().parents[3]
 CORPUS = REPO / "tests" / "corpus" / "ml"

@@ -9,7 +9,7 @@ from src.compiler.python import Compiler, CompilerOptions
 from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.native_targets import cross_target_environment
+from tests.harness.native import cross_target_environment
 
 
 def _errors(source: str) -> list[str]:
@@ -300,7 +300,7 @@ def test_source_cannot_declare_a_btrc_name_even_of_the_gpu_driver(source: str) -
 
 
 # A stand-in for the GPU driver ABI header a package binds: no system include, so
-# the stub sysroot of tests/harness/native_targets.py is a complete one.
+# the stub sysroot of tests/harness/native.py is a complete one.
 _DRIVER_HEADER = """#ifndef GPU_DRIVER_PROBE_H
 #define GPU_DRIVER_PROBE_H
 typedef struct BtrcGpuProbe BtrcGpuProbe;

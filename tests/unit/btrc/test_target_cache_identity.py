@@ -26,7 +26,7 @@ whole-program artifact cache answers. What is compared is the emitted C, every
 unit and the link plan, not only the counters.
 
 The program reads one native binding through the dev shell's header reader
-with a stub sysroot per row (``tests/harness/native_targets.py``), so every axis
+with a stub sysroot per row (``tests/harness/native.py``), so every axis
 runs on a host without any SDK. ``windows-aarch64-msvc`` reads its sysroot
 only on its own runner, so the binding does not select it, and an ``#if``
 keeps the call out of its program. The prebuilt stdlib archive is an artifact
@@ -56,7 +56,7 @@ from src.compiler.python.artifacts.cache import CompilerCache, ToolchainFingerpr
 from src.compiler.python.artifacts.publication import ArtifactPublisher, ArtifactStorage
 from src.compiler.python.artifacts.stdlib import StdlibArchivePublisher, StdlibArtifactRepository
 from src.compiler.python.frontend.packages import PackageTarget
-from tests.harness.native_targets import stub_sysroot
+from tests.harness.native import stub_sysroot
 from tests.harness.process_limits import TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]

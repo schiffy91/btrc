@@ -25,7 +25,7 @@ if _REPO_ROOT not in sys.path:
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.dependencies import DependencyAudit
 from tests.harness.gui_provider_root import GUIProviderRoot
-from tests.harness.native_bindings import NativeBindingPackage
+from tests.harness.native import NativeBindingPackage
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import require_linux_reader, transpile_provider_program
 from tests.unit.python.test_headless_session import ROOT, SESSION, _require_session_tools

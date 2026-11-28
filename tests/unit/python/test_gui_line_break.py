@@ -12,7 +12,7 @@ import pytest
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.dependencies import DependencyAudit
-from tests.harness.native_bindings import NativeBindingPackage
+from tests.harness.native import NativeBindingPackage
 from tests.unit.python.native_import_fixtures import apple_environment
 from tests.unit.python.test_network_runtime import _transpile
 

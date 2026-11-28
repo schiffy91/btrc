@@ -8,7 +8,7 @@ import pytest
 from src.compiler.python.abi.hosted import TargetRepository
 from src.runtime.link_plan.native_plan import NativePlanError
 from tests.harness import runner, target_runner
-from tests.harness.native_build import NativeCorpusBuild
+from tests.harness.native import NativeCorpusBuild
 from tests.harness.process_limits import RUN_TIMEOUT
 
 

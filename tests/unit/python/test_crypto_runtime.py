@@ -303,7 +303,7 @@ def test_android_builds_keys_but_no_channel(
 ) -> None:
     """The seam and signing keys need only the kernel's generator and link no third-party library."""
     from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
-    from tests.harness.native_targets import stub_sysroot
+    from tests.harness.native import stub_sysroot
 
     parsed = PackageTarget.parse(target)
     try:

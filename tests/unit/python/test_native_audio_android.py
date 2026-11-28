@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.native_bindings import NativeBindingPackage
+from tests.harness.native import NativeBindingPackage
 from tests.targets.android.app import NativeActivityExecutor
 from tests.targets.android.build import AndroidHostBuilder
 from tests.targets.android.executor import ExecutionRequest

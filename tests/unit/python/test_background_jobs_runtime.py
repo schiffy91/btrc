@@ -10,7 +10,7 @@ import pytest
 
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.native_bindings import NativeBindingPackage
+from tests.harness.native import NativeBindingPackage
 from tests.targets.windows.bundle import TARGETS
 from tests.targets.windows.executor import ExecutionRequest, WindowsNativeExecutor
 from tests.targets.windows_toolchain.process_runner import Result

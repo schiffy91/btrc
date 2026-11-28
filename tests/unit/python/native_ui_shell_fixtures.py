@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.native_bindings import NativeBindingPackage
+from tests.harness.native import NativeBindingPackage
 from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import provider_environment
 from tests.unit.python.native_import_fixtures import apple_environment

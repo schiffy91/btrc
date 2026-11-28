@@ -62,7 +62,7 @@ from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness import runner
 from tests.harness.c_toolchains import HOST_C_COMPILERS, HOST_CLANG, host_c_compiler
-from tests.harness.native_bindings import NativeBindingPackage
+from tests.harness.native import NativeBindingPackage
 from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.btrc.runtime_ownership_harness import require_sanitizers, sanitizer_environment
 from tests.unit.btrc.selfhost_snippet_harness import assert_runtime_exit

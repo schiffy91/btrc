@@ -33,7 +33,7 @@ import pytest
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.native_bindings import NativeBindingPackage
+from tests.harness.native import NativeBindingPackage
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.native_import_fixtures import zig_libc
 from tests.unit.python.native_ui_shell_fixtures import SHELL, SYMBOLS, transpile, write_evidence

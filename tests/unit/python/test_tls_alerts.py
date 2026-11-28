@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.native_build import NativeCorpusBuild
+from tests.harness.native import NativeCorpusBuild
 from tests.unit.python.test_linux_tls_http import client as client
 from tests.unit.python.test_linux_tls_http import compiled_clients as compiled_clients
 from tests.unit.python.test_linux_tls_http import local_server as local_server

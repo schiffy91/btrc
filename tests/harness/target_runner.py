@@ -182,7 +182,7 @@ from src.compiler.python.abi.hosted import TargetRepository
 from src.runtime.link_plan.native_plan import NativePlanError, RuntimeObjects, TargetToolchain
 from tests.harness.corpus_files import language_test_files
 from tests.harness.host_provenance import HostProvenance
-from tests.harness.native_build import NativeCorpusBuild
+from tests.harness.native import NativeCorpusBuild
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.harness.runner import _python_warnings, _selfhost_warnings, expected_warnings
 from tests.harness.runner_capabilities import (
