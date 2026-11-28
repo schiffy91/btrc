@@ -336,18 +336,28 @@ class IRNode {
 		return IRNode.sharedEmptyStrings;
 	}
 
-	/* Every child node, in one fixed order: the scalar operands, then the
-	 * control parts, then the arguments and the statements. */
-	/* Pop the next node in source field order and schedule its children. */
+	/* Pop the next node in field order. Reuse the worklist for child storage. */
 	class IRNode nextInPreorder(Vector<IRNode> pending) {
 		IRNode node = pending.pop();
-		Vector<IRNode> children = node.children();
-		for (int index = children.length - 1; index >= 0; index--) { pending.push(children.get(index)); }
+		int first = pending.length;
+		node.appendChildren(pending);
+		int last = pending.length - 1;
+		while (first < last) {
+			pending.swap(first, last);
+			first++;
+			last--;
+		}
 		return node;
 	}
 
 	public Vector<IRNode> children() {
 		Vector<IRNode> result = [];
+		self.appendChildren(result);
+		return result;
+	}
+
+	/* The scalar operands, then the control parts, arguments and statements. */
+	private void appendChildren(Vector<IRNode> result) {
 		int domain = self.payloadDomain();
 		IRNode? child = null;
 		child = self.left;
@@ -388,7 +398,6 @@ class IRNode {
 		if (child != null) { result.push(child); }
 		for argument in self.args() { result.push(argument); }
 		for statement in self.stmts() { result.push(statement); }
-		return result;
 	}
 
 	/* Native builders reuse cleanup and return templates across branches.
