@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 100 production Python compiler files and 107
+normative inventory is exactly 100 production Python compiler files and 108
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -257,7 +257,7 @@ same rewrite under the same class name.
 
 ## Exact self-hosted destination
 
-The self-hosted compiler contains exactly 107 `.btrc` files: 104
+The self-hosted compiler contains exactly 108 `.btrc` files: 105
 compiler/generated files and three stage-inspection tool files. Only the
 public compiler application object and thin process entry point remain at the
 package root:
@@ -405,6 +405,7 @@ src/compiler/btrc/
     optimization/
       Optimizer.btrc               # IROptimizer and reachability
       Cleanup.btrc                 # CleanupSlotValidator
+      JavaAdapters.btrc            # JavaAdapterValidator: JNI adapter rule 2
       Realtime.btrc                # structured-IR realtime backstop
       exceptions/
         Effects.btrc               # ErrorEffectAnalysis: clauses and their least solution
@@ -812,3 +813,9 @@ frames and their stack. `StatementLowerer` keeps statement recursion and the
 `return`, `break` and `continue` lowering a `finally` dispatches to; it hands
 itself to `lowerTryCatch` as the `ITryBodyLowering` the bodies are lowered
 through, which keeps the import graph acyclic. The move changes no emitted C.
+
+Step 13 moves `JavaFrameState` and `JavaAdapterValidator` from
+`ir/optimization/Cleanup.btrc` to `ir/optimization/JavaAdapters.btrc`, taking
+the self-hosted inventory to 108, so the JNI adapter checks outlive the
+cleanup registry `CleanupSlotValidator` checks; `Cleanup.btrc` goes with that
+registry at step 17. The move changes no emitted C.

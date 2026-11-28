@@ -103,6 +103,7 @@ EXPECTED_BTRC_FILES = frozenset(
     ir/optimization/Cleanup.btrc
     ir/optimization/exceptions/Effects.btrc
     ir/optimization/exceptions/Guards.btrc
+    ir/optimization/JavaAdapters.btrc
     ir/optimization/Optimizer.btrc
     ir/optimization/Realtime.btrc
     ir/optimization/setjmp/Analysis.btrc
@@ -237,6 +238,7 @@ REQUIRED_OWNER_BY_PATH = {
     "ir/optimization/Optimizer.btrc": "IROptimizer",
     "ir/optimization/Realtime.btrc": "RealtimeIRVerifier",
     "ir/optimization/Cleanup.btrc": "CleanupSlotValidator",
+    "ir/optimization/JavaAdapters.btrc": "JavaAdapterValidator",
     "ir/optimization/exceptions/Effects.btrc": "ErrorEffectAnalysis",
     "ir/optimization/exceptions/Guards.btrc": "ErrorGuardPruner",
     "ir/optimization/setjmp/Analysis.btrc": "SetjmpEffectAnalysis",
@@ -521,7 +523,7 @@ def test_selfhost_tree_is_the_exact_ownership_namespace() -> None:
     actual = {path.relative_to(SELFHOST).as_posix() for path in SELFHOST.rglob("*.btrc")}
 
     assert actual == EXPECTED_BTRC_FILES
-    assert len(actual) == 107
+    assert len(actual) == 108
     assert {path.name for path in SELFHOST.glob("*.btrc")} == {"BtrccMain.btrc", "Compiler.btrc"}
 
 

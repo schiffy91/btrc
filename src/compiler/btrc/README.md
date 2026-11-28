@@ -36,7 +36,7 @@ public stages.
 | Parser | `parser/Stage.btrc` |
 | Semantic analysis | `analyzer/Stage.btrc`, `analyzer/Analyzer.btrc` |
 | IR lowering | `ir/Stage.btrc`, `ir/lowering/Lowerer.btrc`, `ir/lowering/Context.btrc` |
-| IR optimization | `ir/optimization/Optimizer.btrc`, `ir/optimization/Cleanup.btrc` |
+| IR optimization | `ir/optimization/Optimizer.btrc`, `ir/optimization/Cleanup.btrc`, `ir/optimization/JavaAdapters.btrc` |
 | C and WGSL emission | `ir/Emitter.btrc`, `ir/gpu/Wgsl.btrc` |
 
 The exact owner packages are `cli/`, `pipeline/`, `syntax/`, `lexer/`,

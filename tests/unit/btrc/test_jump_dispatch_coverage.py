@@ -45,7 +45,7 @@ EXCEPTIONS = {
     "btrc/analyzer/validation/ControlFlow.btrc:ControlFlowValidator.containsLoopBreak": "Finds only break targeting this loop; goto exits belong to the callable jump index.",
     "btrc/ir/gpu/Pipeline.btrc:GpuPipeline.planStatement": "Plans only kernel calls and CPU fallback returns; other statements remain unhandled for StatementLowerer.",
     "btrc/ir/gpu/Wgsl.btrc:GpuWgslEmitter.gpuWgslStmt": "The default arm calls gpuLoweringFail for every unsupported statement.",
-    "btrc/ir/optimization/Cleanup.btrc:JavaAdapterValidator.kindName": "Formats an already rejected JNI-adapter statement; unknown kinds retain the generic diagnostic.",
+    "btrc/ir/optimization/JavaAdapters.btrc:JavaAdapterValidator.kindName": "Formats an already rejected JNI-adapter statement; unknown kinds retain the generic diagnostic.",
 }
 
 

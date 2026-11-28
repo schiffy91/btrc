@@ -9,6 +9,7 @@ import ../Model.btrc;
 import ../runtime/Catalog.btrc;
 import ../runtime/References.btrc;
 import ./Cleanup.btrc;
+import ./JavaAdapters.btrc;
 import ./exceptions/Effects.btrc;
 import ./exceptions/Guards.btrc;
 import ./Realtime.btrc;
