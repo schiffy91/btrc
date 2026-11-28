@@ -84,6 +84,12 @@ class NativeBoundaryLowerer:
             and declaration.source_file.resource is not None
         }
 
+    def thread_token(self) -> IRAddressOf:
+        """The address that names this thread to an adapter (section 2.2): a field
+        of the thread-local record, under error returns its pending flag."""
+        field = "error_pending" if self._session.module.error_return else "try_top"
+        return IRAddressOf(expr=IRFieldAccess(obj=IRVar(name="__btrc_tls"), field=field))
+
     def unique_resource(self, name):
         resource = self.native_resources.get(name)
         return resource if resource is not None and resource.ownership == "unique" else None
@@ -195,7 +201,7 @@ class NativeBoundaryLowerer:
                     c_type=context_type,
                     fields=[
                         ("receiver", receiver),
-                        ("thread", IRAddressOf(expr=IRFieldAccess(obj=IRVar(name="__btrc_tls"), field="try_top"))),
+                        ("thread", self.thread_token()),
                     ],
                 ),
             )
@@ -313,7 +319,7 @@ class NativeBoundaryLowerer:
                             condition=IRBinOp(
                                 left=IRFieldAccess(obj=context, field="thread", arrow=True),
                                 op="!=",
-                                right=IRAddressOf(expr=IRFieldAccess(obj=IRVar(name="__btrc_tls"), field="try_top")),
+                                right=self.thread_token(),
                             ),
                             then_block=IRBlock(
                                 stmts=[

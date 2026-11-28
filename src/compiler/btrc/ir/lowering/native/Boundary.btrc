@@ -42,6 +42,10 @@ class NativeBoundaryLowerer {
 		}
 	}
 
+	/* The address that names this thread to an adapter (section 2.2): a field
+	 * of the thread-local record, under error returns its pending flag. */
+	public IRNode threadToken() { return IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), self.managedLifetime.errorReturn ? "error_pending" : "try_top", false)); }
+
 	public bool uniqueResource(string name) { return self.nativeResources.has(name) && self.nativeResources.get(name).ownership == "unique"; }
 
 	public bool comResource(string name) { return self.nativeResources.has(name) && self.nativeResources.get(name).ownership == "com"; }
@@ -107,7 +111,7 @@ class NativeBoundaryLowerer {
 		string contextType = f"struct __btrc_native_callback_{functionName}_{callback.parameterIndex}_context";
 		string contextName = f"__btrc_callback_context_{callback.parameterIndex}";
 		while (parameterNames.has(contextName)) { contextName = contextName + "_"; }
-		statements.push(IRNode.variableDeclaration(contextType, contextName, IRNode.compoundLiteral(contextType, ["receiver", "thread"], [receiver, IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false))])));
+		statements.push(IRNode.variableDeclaration(contextType, contextName, IRNode.compoundLiteral(contextType, ["receiver", "thread"], [receiver, self.threadToken()])));
 		return [thunk, IRNode.addressOf(IRNode.variable(contextName))];
 	}
 
@@ -183,7 +187,7 @@ class NativeBoundaryLowerer {
 		Vector<IRNode> noArguments = [];
 		IRNode abortCall = IRNode.call("abort", noArguments);
 		((IRCallPayload)abortCall.payload).neverReturns = true;
-		IRNode wrongThread = IRNode.ifStatement(IRNode.binary(IRNode.fieldAccess(context, "thread", true), "!=", IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false))), IRNode.block([
+		IRNode wrongThread = IRNode.ifStatement(IRNode.binary(IRNode.fieldAccess(context, "thread", true), "!=", self.threadToken()), IRNode.block([
 			IRNode.expressionStatement(IRNode.call("fputs", [IRNode.literal("\"BTRC native callback delivered on the wrong thread\\n\""), IRNode.variable("stderr")])),
 			IRNode.expressionStatement(abortCall)
 		]), null);

@@ -677,7 +677,7 @@ class JavaNativeLowerer:
         state, pins = IRFieldAccess(holder, "state", arrow=True), IRFieldAccess(holder, "pins", arrow=True)
         registered = IRFieldAccess(holder, "registered", arrow=True)
         context = IRCast(context_c, IRFieldAccess(holder, "context", arrow=True))
-        on_thread = IRAddressOf(IRFieldAccess(IRVar("__btrc_tls"), "try_top"))
+        on_thread = self._boundary.thread_token()
 
         def define(name, result, params, body):
             module.function_decls.append(IRFunctionDecl(name, result, params, is_static=True))
