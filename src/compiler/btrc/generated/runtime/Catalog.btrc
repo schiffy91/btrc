@@ -131,6 +131,7 @@ class GeneratedRuntimeCatalogData {
 		self.pushRows78();
 		self.pushRows79();
 		self.pushRows80();
+		self.pushRows81();
 		self.intrinsicEffects = [];
 		self.intrinsicEffects.push(GeneratedIntrinsicEffectRow("Atomic", "compareExchangeStrong", "safe", "atomic_compare_exchange_strong_explicit", "Atomic.compareExchangeStrong"));
 		self.intrinsicEffects.push(GeneratedIntrinsicEffectRow("Atomic", "exchange", "safe", "atomic_exchange_explicit", "Atomic.exchange"));
@@ -8927,6 +8928,35 @@ class GeneratedRuntimeCatalogData {
 		],
 			["__btrc_gpu_value_types"],
 			["math.h"],
+			null,
+			null,
+			false,
+			"safe",
+			null));
+		self.rows.push(GeneratedRuntimeHelperRow(
+			"gpu",
+			"__btrc_gpu_uintBitsToFloat_uint",
+			[
+			"static inline float __btrc_gpu_uintBitsToFloat_uint(uint32_t value) {\n    float result;\n    _Static_assert(sizeof(result) == sizeof(value), \"bit reinterpretation requires a 32-bit float\");\n    memcpy(&result, &value, sizeof(result));\n    return result;\n}",
+		],
+			null,
+			["stdint.h", "string.h"],
+			null,
+			null,
+			false,
+			"safe",
+			null));
+	}
+
+	private void pushRows81() {
+		self.rows.push(GeneratedRuntimeHelperRow(
+			"gpu",
+			"__btrc_gpu_floatBitsToUint_float",
+			[
+			"static inline uint32_t __btrc_gpu_floatBitsToUint_float(float value) {\n    uint32_t result;\n    _Static_assert(sizeof(result) == sizeof(value), \"bit reinterpretation requires a 32-bit float\");\n    memcpy(&result, &value, sizeof(result));\n    return result;\n}",
+		],
+			null,
+			["stdint.h", "string.h"],
 			null,
 			null,
 			false,

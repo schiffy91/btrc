@@ -469,23 +469,28 @@ class DeclarationLowerer {
 		m.functions.push(self.enumToStringFn(name, d.variants(), true));
 	}
 
-	/* Build `<Name>_toString` as structured comparisons so aliases remain
-     * valid and the function still flows through reachability DCE. */
+	/* Build `<Name>_toString`. A plain enum compares its value, so aliases
+     * sharing an explicit value stay valid; a rich enum switches over its
+     * tag, whose labels are distinct. */
 	public IRFunction enumToStringFn(string name, Vector<Node> items, bool rich) {
-		IRNode switchExpr = IRNode.variable("val");
-		if (rich) { switchExpr = IRNode.fieldAccess(IRNode.variable("val"), "tag", false); }
 		Vector<IRNode> bodyStmts = [];
-		int i = 0;
-		while (i < items.length) {
-			Node it = items.get(i);
-			string caseLabel = name + "_" + it.name;
-			if (rich) { caseLabel = caseLabel + "_TAG"; }
-			Vector<IRNode> matchBody = [];
-			matchBody.push(IRNode.returnStatement(IRNode.literal("\"" + it.name + "\"")));
-			bodyStmts.push(IRNode.ifStatement(IRNode.binary(switchExpr, "==", IRNode.variable(caseLabel)), IRNode.block(matchBody), null));
-			i = i + 1;
+		if (rich) {
+			Vector<IRNode> cases = [];
+			for item in items {
+				Vector<IRNode> caseBody = [IRNode.returnStatement(IRNode.literal("\"" + item.name + "\""))];
+				cases.push(IRNode.caseClause(IRNode.variable(name + "_" + item.name + "_TAG"), caseBody, false));
+			}
+			Vector<IRNode> defaultBody = [IRNode.returnStatement(IRNode.literal("\"unknown\""))];
+			cases.push(IRNode.caseClause(null, defaultBody, false));
+			bodyStmts.push(IRNode.switchStatement(IRNode.fieldAccess(IRNode.variable("val"), "tag", false), cases));
+		} else {
+			IRNode switchExpr = IRNode.variable("val");
+			for item in items {
+				Vector<IRNode> matchBody = [IRNode.returnStatement(IRNode.literal("\"" + item.name + "\""))];
+				bodyStmts.push(IRNode.ifStatement(IRNode.binary(switchExpr, "==", IRNode.variable(name + "_" + item.name)), IRNode.block(matchBody), null));
+			}
+			bodyStmts.push(IRNode.returnStatement(IRNode.literal("\"unknown\"")));
 		}
-		bodyStmts.push(IRNode.returnStatement(IRNode.literal("\"unknown\"")));
 		IRFunction fn = IRFunction();
 		fn.name = name + "_toString";
 		fn.returnType = "const char*";

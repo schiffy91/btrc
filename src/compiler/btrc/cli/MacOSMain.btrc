@@ -52,7 +52,4 @@ class XcrunMetallibCompiler implements GpuMetallibCompiler {
 	}
 }
 
-int main(Vector<string> arguments) {
-	if (!BtrccCompilerStack.prepare()) { return 1; }
-	return BtrccDriver(arguments, FeNativeHeaderProcess.read, NativeSHA256(), HostWorkerPools(), XcrunMetallibCompiler()).run();
-}
+int main(Vector<string> arguments) { return BtrccDriver(arguments, FeNativeHeaderProcess.read, NativeSHA256(), HostWorkerPools(), XcrunMetallibCompiler()).run(); }

@@ -7903,26 +7903,6 @@ doc = "Returns the adapter name reported by the backend. Requires a ready device
 
 [[members]]
 type = "GPUDevice"
-name = "nativeAdapter"
-doc = "Returns the underlying WebGPU adapter. Throws on another backend or a closed device."
-
-[[members]]
-type = "GPUDevice"
-name = "nativeDevice"
-doc = "Returns the underlying WebGPU device. Throws on another backend or a closed device."
-
-[[members]]
-type = "GPUDevice"
-name = "nativeInstance"
-doc = "The webgpu.h objects behind a device of the wgpu backend. Each throws on a device of another backend."
-
-[[members]]
-type = "GPUDevice"
-name = "nativeQueue"
-doc = "Returns the underlying WebGPU submission queue. Throws on another backend or a closed device."
-
-[[members]]
-type = "GPUDevice"
 name = "open"
 doc = "Blocks while the backend opens the device; throws when there is no GPU."
 
@@ -11848,6 +11828,11 @@ doc = "Decodes a JPEG to an opaque RGBA image in its stored orientation."
 
 [[members]]
 type = "JPEG"
+name = "decodeDctBlocks"
+doc = "Decodes sequential, progressive or arithmetic 8-bit JPEG entropy streams into quantized zig-zag DCT blocks, without the CPU inverse transform or color conversion. A JPEG decoded to quantized DCT blocks, one `JPEGDctComponent` per color component."
+
+[[members]]
+type = "JPEG"
 name = "decodeLossless16"
 doc = "Decodes a lossless Huffman JPEG (`SOF3`) of 2 to 16 bits, as DNG and TIFF camera RAW tiles hold, to its raw samples."
 
@@ -11867,6 +11852,111 @@ name = "encodeLossless16"
 doc = "Encodes raw samples as a lossless Huffman JPEG (`SOF3`) with predictor 1 and no point transform."
 
 [[members]]
+type = "JPEGDctComponent"
+name = "blocksHigh"
+doc = "The number of block rows, padded to whole MCUs."
+
+[[members]]
+type = "JPEGDctComponent"
+name = "blocksWide"
+doc = "The number of 8x8 blocks in each row, padded to whole MCUs."
+
+[[members]]
+type = "JPEGDctComponent"
+name = "coefficientAt"
+doc = "Returns the quantized coefficient at a zig-zag index of one block. Throws when the block or index is out of range or the storage is too small."
+
+[[members]]
+type = "JPEGDctComponent"
+name = "hSample"
+doc = "The horizontal sampling factor."
+
+[[members]]
+type = "JPEGDctComponent"
+name = "id"
+doc = "The component identifier from the frame header."
+
+[[members]]
+type = "JPEGDctComponent"
+name = "packedCoefficients"
+doc = "The coefficients, 32 words per block. Each word packs two signed 16-bit zig-zag values: the low half is entry 2i and the high half entry 2i+1."
+
+[[members]]
+type = "JPEGDctComponent"
+name = "quantTable"
+doc = "The 64 quantization steps in zig-zag order, matching `packedCoefficients`."
+
+[[members]]
+type = "JPEGDctComponent"
+name = "slicePackedBlockRows"
+doc = "Returns the packed words of `blockRowCount` complete block rows from `startBlockRow`, for uploading a strip at a time. Throws when the rows lie outside the component."
+
+[[members]]
+type = "JPEGDctComponent"
+name = "vSample"
+doc = "The vertical sampling factor."
+
+[[members]]
+type = "JPEGDctComponent"
+name = "visibleHeight"
+doc = "The component height in samples that lie inside the image."
+
+[[members]]
+type = "JPEGDctComponent"
+name = "visibleWidth"
+doc = "The component width in samples that lie inside the image."
+
+[[members]]
+type = "JPEGDctImage"
+name = "adobeTransform"
+doc = "The Adobe APP14 transform: 0 for RGB or CMYK, 1 for YCbCr, 2 for YCCK, or -1 when there is no Adobe marker."
+
+[[members]]
+type = "JPEGDctImage"
+name = "components"
+doc = "The components in frame order."
+
+[[members]]
+type = "JPEGDctImage"
+name = "height"
+doc = "The image height in pixels."
+
+[[members]]
+type = "JPEGDctImage"
+name = "isRgb"
+doc = "True for a three-component image stored as RGB, matching `JPEGReader.raster()`."
+
+[[members]]
+type = "JPEGDctImage"
+name = "jfif"
+doc = "True when the file carries a JFIF marker."
+
+[[members]]
+type = "JPEGDctImage"
+name = "maxH"
+doc = "The largest horizontal sampling factor of any component."
+
+[[members]]
+type = "JPEGDctImage"
+name = "maxV"
+doc = "The largest vertical sampling factor of any component."
+
+[[members]]
+type = "JPEGDctImage"
+name = "mcuColumns"
+doc = "The number of MCUs in each row."
+
+[[members]]
+type = "JPEGDctImage"
+name = "mcuRows"
+doc = "The number of MCU rows."
+
+[[members]]
+type = "JPEGDctImage"
+name = "width"
+doc = "The image width in pixels."
+
+[[members]]
 type = "JPEGHeader"
 name = "colorProfile"
 doc = "The ICC profile's `APP2` segments in file order, each one's whole payload from \"ICC_PROFILE\" on; empty unless the frame has three components."
@@ -11879,7 +11969,7 @@ doc = "Reads the orientation tag from the payload of an `APP1` segment."
 [[members]]
 type = "JPEGHeader"
 name = "height"
-doc = "The height as displayed, after the orientation is applied."
+doc = "The height as displayed, after the orientation is applied. The image height in pixels."
 
 [[members]]
 type = "JPEGHeader"
@@ -11894,7 +11984,7 @@ doc = "The EXIF orientation, 1 to 8; 1 when the file has none."
 [[members]]
 type = "JPEGHeader"
 name = "width"
-doc = "The width as displayed, after the orientation is applied."
+doc = "The width as displayed, after the orientation is applied. The image width in pixels."
 
 [[members]]
 type = "JPEGPhoto"
@@ -14337,6 +14427,21 @@ name = "writeUntil"
 doc = "Writes all of the bytes to the child's terminal before the deadline."
 
 [[members]]
+type = "PackedSample"
+name = "binary16"
+doc = "Reads the low 16 bits of a word as an IEEE half-precision float."
+
+[[members]]
+type = "PackedSample"
+name = "unsigned16"
+doc = "Reads the low 16 bits of a word as an unsigned integer."
+
+[[members]]
+type = "PackedSample"
+name = "unsigned32"
+doc = "Returns the word unchanged, as an unsigned 32-bit integer."
+
+[[members]]
 type = "PagerGeometry"
 name = "height"
 doc = "Vertical extent in the object's coordinate system."
@@ -15288,6 +15393,11 @@ doc = "Replaces one sample."
 
 [[members]]
 type = "RawMosaic"
+name = "setXTransPattern"
+doc = "Sets the X-Trans pattern from 36 entries, each 0, 1 or 2. Throws otherwise."
+
+[[members]]
+type = "RawMosaic"
 name = "whiteLevel"
 doc = "The sample value at which the sensor saturates."
 
@@ -15295,6 +15405,16 @@ doc = "The sample value at which the sensor saturates."
 type = "RawMosaic"
 name = "width"
 doc = "The sensor's width in samples."
+
+[[members]]
+type = "RawMosaic"
+name = "xtransColorAt"
+doc = "Returns the filter color at a pixel of the X-Trans pattern, which repeats every six pixels in both directions."
+
+[[members]]
+type = "RawMosaic"
+name = "xtransPattern"
+doc = "The 6x6 X-Trans color filter pattern, row-major in 36 entries: 0 is red, 1 green and 2 blue."
 
 [[members]]
 type = "RealtimeAudioFormat"

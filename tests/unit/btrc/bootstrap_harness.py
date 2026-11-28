@@ -24,7 +24,7 @@ from src.compiler.python.frontend.packages import NativeLinkPlan
 from src.runtime.link_plan.native_plan import NativeBuildReport, NativePlanBuilder
 from tests.harness.cache import ENTRY, SelfhostCompilerCache, reference_compiler_flags
 from tests.harness.process_limits import TOOL_TIMEOUT
-from tests.harness.toolchains import configured_c_compiler, selfhost_link_flags
+from tests.harness.toolchains import configured_c_compiler
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 CC = configured_c_compiler()
@@ -184,12 +184,8 @@ def _split_cflags_for_native_builder(flags: Sequence[str]) -> tuple[int, tuple[s
     return optimization, tuple(extra)
 
 
-def _extra_link_flags(ldlibs: Sequence[str], *, compiler: bool) -> tuple[str, ...]:
-    flags = list(selfhost_link_flags()) if compiler else []
-    for flag in ldlibs:
-        if flag not in ("-lm", "-lpthread", "-pthread"):
-            flags.append(flag)
-    return tuple(flags)
+def _extra_link_flags(ldlibs: Sequence[str]) -> tuple[str, ...]:
+    return tuple(flag for flag in ldlibs if flag not in ("-lm", "-lpthread", "-pthread"))
 
 
 def _paired_cxx_compiler(cc: Sequence[str]) -> list[str]:
@@ -302,7 +298,7 @@ def reference_built_compiler(project_root: str, data_root: str, compiler_source:
     prefix = os.path.join(stage1_dir, "btrcc1")
     binary = os.path.join(stage1_dir, f"btrcc1{EXE_SUFFIX}")
     primary_c, link_plan = transpile_with_python_units(project_root, data_root, compiler_source, prefix)
-    compile_units(primary_c, link_plan, binary, compiler=True)
+    compile_units(primary_c, link_plan, binary)
     return binary
 
 
@@ -311,12 +307,11 @@ def compile_units(
     link_plan: str,
     out_bin: str,
     *,
-    compiler: bool = False,
     jobs: int | None = None,
 ) -> NativeBuildReport:
     """Compile a primary C file and its emitted unit C files in parallel."""
     optimization, extra_compile_flags = _split_cflags_for_native_builder(CFLAGS)
-    extra_link_flags = _extra_link_flags(LDLIBS, compiler=compiler)
+    extra_link_flags = _extra_link_flags(LDLIBS)
     output_path = Path(out_bin).parent.resolve() / Path(out_bin).name
     return NativePlanBuilder().build(
         plan_path=Path(link_plan),
@@ -331,9 +326,9 @@ def compile_units(
     )
 
 
-def compile_c(src_c: str, out_bin: str, *, workdir: str, compiler: bool = False) -> None:
+def compile_c(src_c: str, out_bin: str, *, workdir: str) -> None:
     r = run_stage(
-        [*CC, *CFLAGS, src_c, "-o", out_bin, *(selfhost_link_flags() if compiler else []), *LDLIBS],
+        [*CC, *CFLAGS, src_c, "-o", out_bin, *LDLIBS],
         cwd=workdir,
         timeout=BOOTSTRAP_TIMEOUT,
     )

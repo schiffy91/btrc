@@ -1,0 +1,15 @@
+uint roundTrip(uint word) { return floatBitsToUint(uintBitsToFloat(word)); }
+
+@gpu compute void copyBits(ElementIndex element, ReadWriteBuffer<uint> words) { words[element.index] = roundTrip(words[element.index]); }
+
+int main() {
+	GPUComputeShader shader = copyBits;
+	if (shader != copyBits) { return 6; }
+	if (uintBitsToFloat(0x3F800000u) != 1.0f) { return 1; }
+	if (floatBitsToUint(-2.0f) != 0xC0000000u) { return 2; }
+	if (roundTrip(0x80000000u) != 0x80000000u) { return 3; }
+	if (roundTrip(0x7FC12345u) != 0x7FC12345u) { return 4; }
+	if (roundTrip(1u) != 1u) { return 5; }
+	print("PASS GpuScalarBitcasts");
+	return 0;
+}

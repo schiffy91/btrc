@@ -187,14 +187,14 @@ def test_macos_classifies_only_the_linux_main_stack_limit_cases(runner):
     manifest = ExpectedSkipManifest.load(MANIFEST_ROOT / f"{runner}.json")
     test = "tests/unit/btrc/test_deep_expression_parity.py::test_compiler_stack_respects_process_hard_limit"
     reason = "Linux main-stack resource limit"
-    for hard_mib in (16, 64):
-        rule = manifest.classify(f"{test}[{hard_mib}]", reason)
+    for shape in ("left-chain", "right-nested"):
+        rule = manifest.classify(f"{test}[{shape}]", reason)
         assert rule is not None
         assert rule.category == "platform"
         assert rule.covered_by == ("linux-devcontainer",)
-    assert manifest.classify(f"{test}[64]", "compiler startup failed") is None
-    assert manifest.classify(f"{test}_unrelated[64]", reason) is None
-    assert manifest.classify("tests/unit/btrc/test_other.py::test_limit[64]", reason) is None
+    assert manifest.classify(f"{test}[left-chain]", "compiler startup failed") is None
+    assert manifest.classify(f"{test}_unrelated[left-chain]", reason) is None
+    assert manifest.classify("tests/unit/btrc/test_other.py::test_limit[left-chain]", reason) is None
 
 
 @pytest.mark.parametrize("runner", ["macos", "macos-hosted"])

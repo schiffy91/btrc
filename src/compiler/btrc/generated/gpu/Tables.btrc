@@ -584,6 +584,16 @@ class GeneratedGpuData {
 	private void pushFunctions5() {
 		{
 			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("float", ["uint"]));
+			self.functions.push(GeneratedGpuFunctionRow("uintBitsToFloat", signatures, "", "bitcast", ["default", "bitcast<f32>($0)"], ["default", "as_type<float>($0)"], ["default", "OpBitcast"], ["default", "inst:mov.b32"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("uint", ["float"]));
+			self.functions.push(GeneratedGpuFunctionRow("floatBitsToUint", signatures, "", "bitcast", ["default", "bitcast<u32>($0)"], ["default", "as_type<uint>($0)"], ["default", "OpBitcast"], ["default", "inst:mov.b32"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
 			signatures.push(GeneratedGpuSignatureRow("I", ["I"]));
 			self.functions.push(GeneratedGpuFunctionRow("countOneBits", signatures, "", "builtin", ["default", "countOneBits"], ["default", "popcount"], ["default", "OpBitCount"], ["default", "inst:popc"]));
 		}
@@ -632,6 +642,7 @@ class GeneratedGpuData {
 		self.reservedWords.push("array");
 		self.reservedWords.push("arrayLength");
 		self.reservedWords.push("as");
+		self.reservedWords.push("as_type");
 		self.reservedWords.push("asin");
 		self.reservedWords.push("asm");
 		self.reservedWords.push("asm_fragment");

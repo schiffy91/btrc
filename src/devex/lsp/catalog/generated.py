@@ -544,9 +544,9 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("byteSwap64", "unsigned long long", "method", (("unsigned long long", "value"),), "A 64-bit value with its eight bytes in reverse order."),
     )),
     ("PackedSample", (
-        BuiltinMemberSpec("unsigned16", "unsigned short", "method", (("uint", "word"),), "unsigned16"),
-        BuiltinMemberSpec("unsigned32", "uint", "method", (("uint", "word"),), "unsigned32"),
-        BuiltinMemberSpec("binary16", "float", "method", (("uint", "word"),), "binary16"),
+        BuiltinMemberSpec("unsigned16", "unsigned short", "method", (("uint", "word"),), "Reads the low 16 bits of a word as an unsigned integer."),
+        BuiltinMemberSpec("unsigned32", "uint", "method", (("uint", "word"),), "Returns the word unchanged, as an unsigned 32-bit integer."),
+        BuiltinMemberSpec("binary16", "float", "method", (("uint", "word"),), "Reads the low 16 bits of a word as an IEEE half-precision float."),
     )),
     ("Gzip", (
         BuiltinMemberSpec("decode", "Bytes", "method", (("Bytes", "input"), ("int", "maximum"),), "Decompresses a complete gzip file."),
@@ -985,7 +985,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("JPEG", (
         BuiltinMemberSpec("decode", "Image", "method", (("Bytes", "bytes"), ("int", "maxPixels"),), "Decodes a JPEG to an opaque RGBA image in its stored orientation."),
         BuiltinMemberSpec("decodeScaled", "Image", "method", (("Bytes", "bytes"), ("int", "maxEdge"), ("int", "maxPixels"),), "Decodes at full, quarter or eighth resolution, keeping the long edge at least maxEdge when possible."),
-        BuiltinMemberSpec("decodeDctBlocks", "JPEGDctImage", "method", (("Bytes", "bytes"), ("int", "maxPixels"),), "decodeDctBlocks"),
+        BuiltinMemberSpec("decodeDctBlocks", "JPEGDctImage", "method", (("Bytes", "bytes"), ("int", "maxPixels"),), "Decodes sequential, progressive or arithmetic 8-bit JPEG entropy streams into quantized zig-zag DCT blocks, without the CPU inverse transform or color conversion. A JPEG decoded to quantized DCT blocks, one `JPEGDctComponent` per color component."),
         BuiltinMemberSpec("decodeLossless16", "JPEGLosslessPlane", "method", (("Bytes", "bytes"), ("int", "maxPixels"),), "Decodes a lossless Huffman JPEG (`SOF3`) of 2 to 16 bits, as DNG and TIFF camera RAW tiles hold, to its raw samples."),
         BuiltinMemberSpec("encodeLossless16", "Bytes", "method", (("int", "width"), ("int", "height"), ("int", "components"), ("int", "precision"), ("Array<unsigned short>", "samples"),), "Encodes raw samples as a lossless Huffman JPEG (`SOF3`) with predictor 1 and no point transform."),
         BuiltinMemberSpec("encode", "Bytes", "method", (("Image", "image"), ("int", "quality"),), "Encodes an image as a baseline JPEG, dropping its alpha."),

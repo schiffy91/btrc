@@ -701,16 +701,24 @@ class CallTargetResolver {
 		return self.methodSymbol(receiver.base, method, prefix);
 	}
 
-	/* The declared result type of one driver* method (or elementSize) of a
-	 * typed call's binding argument; null when the type declares no such method. */
-	public Node? gpuHandleResultType(Node receiverType, string method) {
+	/* The declared return type of a driver* method (or elementSize) a typed GPU
+	 * call invokes on a binding argument of `receiverType`. */
+	public Node? gpuHandleReturn(Node receiverType, string method) {
 		Node? canonical = SemanticTypeSystem.resolveTypedefType(receiverType, self.analyzed.typedefTable);
 		Node receiver = self.bodyType(canonical != null ? canonical : receiverType);
-		Node? declared = null;
-		if (self.analyzed.isInterface(receiver.base)) { declared = self.analyzed.interfaceMethod(receiver.base, method); }
-		else if (self.analyzed.isGenericClass(receiver.base)) { declared = self.analyzed.genericClassMethod(receiver.base, method); }
-		else { declared = self.analyzed.classMethod(receiver.base, method); }
-		return declared != null ? declared.returnType : null;
+		if (self.analyzed.isInterface(receiver.base)) {
+			Node? signature = self.analyzed.interfaceMethod(receiver.base, method);
+			return signature == null ? null : signature.returnType;
+		}
+		string current = receiver.base;
+		while (current != "" && self.analyzed.classTable.has(current)) {
+			Node declaration = self.analyzed.classTable.get(current);
+			for member in declaration.members() {
+				if (member.kind == NK_METHOD_DECL && member.name == method) { return member.returnType; }
+			}
+			current = DeclarationRegistry.parentName(declaration);
+		}
+		return null;
 	}
 
 	private CallTarget resolveTarget(Node call, Map<string, Node> variableTypes, CallableBoundaryContext boundary) {
@@ -1056,15 +1064,11 @@ class CallLowerer implements IGpuArgumentHandles {
 	}
 
 	/* Call one driver* method (or elementSize) of a typed call's binding argument. */
-	/* Call one driver* method (or elementSize) of a typed call's binding
-	 * argument. The method can raise (a closed resource), so the call is
-	 * guarded and its value type is recorded for the temporary guard placement
-	 * holds it in (G1). */
 	public IRNode handle(Node receiverType, string method, IRNode value) {
 		IRNode call = IRNode.call(self.targets.gpuHandleSymbol(receiverType, method), [value]);
-		Node? result = self.targets.gpuHandleResultType(receiverType, method);
-		if (result == null) { self.fail(f"GPU argument type '{receiverType.base}' has no method '{method}'"); }
-		else { self.managedLifetime.recordValueType(call, self.cTypes.lower(self.cTypes.resolveBodyType(result, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))); }
+		/* The method can throw (`requireOpen`), so its guard places a temporary of this type. */
+		Node? returns = self.targets.gpuHandleReturn(receiverType, method);
+		if (returns != null) { self.managedLifetime.recordValueType(call, self.cTypes.lower(returns)); }
 		return call;
 	}
 

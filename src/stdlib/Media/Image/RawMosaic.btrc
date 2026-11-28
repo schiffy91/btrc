@@ -75,7 +75,7 @@ class RawMosaic {
 	public int calibrationIlluminant2;
 	/// The EXIF orientation of the image, 1 to 8.
 	public int orientation;
-	/* 6x6 X-Trans CFA pattern (row-major 36 ints: 0=R, 1=G, 2=B). */
+	/// The 6x6 X-Trans color filter pattern, row-major in 36 entries: 0 is red, 1 green and 2 blue.
 	public Array<int> xtransPattern;
 
 	/// Makes a mosaic of zero samples with neutral metadata.
@@ -154,12 +154,14 @@ class RawMosaic {
 		self.asShotNeutral.set(2, b);
 	}
 
+	/// Returns the filter color at a pixel of the X-Trans pattern, which repeats every six pixels in both directions.
 	public int xtransColorAt(int x, int y) {
 		int px = ((x % 6) + 6) % 6;
 		int py = ((y % 6) + 6) % 6;
 		return self.xtransPattern.get(py * 6 + px);
 	}
 
+	/// Sets the X-Trans pattern from 36 entries, each 0, 1 or 2. Throws otherwise.
 	public void setXTransPattern(Array<int> pattern36) {
 		if (pattern36 == null || pattern36.length != 36) {
 			throw "X-Trans pattern must contain exactly 36 entries";

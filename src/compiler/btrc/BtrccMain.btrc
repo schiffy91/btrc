@@ -5,7 +5,4 @@ import Library.System.Concurrency.HostWorkerPools;
 import ./cli/Driver.btrc;
 import ./frontend/NativeHeaderProcess.btrc;
 
-int main(Vector<string> arguments) {
-	if (!BtrccCompilerStack.prepare()) { return 1; }
-	return BtrccDriver(arguments, FeNativeHeaderProcess.read, null, HostWorkerPools()).run();
-}
+int main(Vector<string> arguments) { return BtrccDriver(arguments, FeNativeHeaderProcess.read, null, HostWorkerPools()).run(); }

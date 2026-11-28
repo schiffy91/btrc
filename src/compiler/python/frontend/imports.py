@@ -666,6 +666,15 @@ class ImportReferenceCollector:
         if isinstance(node, ast.Identifier):
             self.add(node.name, node.line, node.col)
             return
+        if isinstance(node, ast.SizeofType):
+            # `sizeof(x)` parses `x` as a type name; C11 reads it as the object
+            # when a binding `x` is in scope, and that binding hides any
+            # top-level symbol of the same name.
+            from src.compiler.python.analyzer.types import TypeIdentity
+
+            name = TypeIdentity.ordinary_identifier(node.type)
+            if name is not None and self._bound(name):
+                return
         if isinstance(node, ast.ClassDecl):
             outer = self.generic_params
             self.generic_params = outer | set(node.generic_params)

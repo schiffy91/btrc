@@ -810,6 +810,30 @@ GPU_FUNCTION_ROWS: tuple[GeneratedGpuFunctionRow, ...] = (
         (('default', 'inst:testp.infinite'),),
     ),
     GeneratedGpuFunctionRow(
+        'uintBitsToFloat',
+        (
+            GeneratedGpuSignatureRow('float', ('uint',)),
+        ),
+        '',
+        'bitcast',
+        (('default', 'bitcast<f32>($0)'),),
+        (('default', 'as_type<float>($0)'),),
+        (('default', 'OpBitcast'),),
+        (('default', 'inst:mov.b32'),),
+    ),
+    GeneratedGpuFunctionRow(
+        'floatBitsToUint',
+        (
+            GeneratedGpuSignatureRow('uint', ('float',)),
+        ),
+        '',
+        'bitcast',
+        (('default', 'bitcast<u32>($0)'),),
+        (('default', 'as_type<uint>($0)'),),
+        (('default', 'OpBitcast'),),
+        (('default', 'inst:mov.b32'),),
+    ),
+    GeneratedGpuFunctionRow(
         'countOneBits',
         (
             GeneratedGpuSignatureRow('I', ('I',)),
@@ -919,6 +943,7 @@ GPU_RESERVED_WORDS: tuple[str, ...] = (
     'array',
     'arrayLength',
     'as',
+    'as_type',
     'asin',
     'asm',
     'asm_fragment',

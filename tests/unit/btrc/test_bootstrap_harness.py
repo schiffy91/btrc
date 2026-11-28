@@ -186,7 +186,7 @@ def test_cflags_and_cxx_adaptation_preserves_windows_overlay_flags() -> None:
         "-target",
         "x86_64-windows-gnu",
     ]
-    assert bootstrap._extra_link_flags(["-lm", "-lpthread", "-lws2_32"], compiler=False) == ("-lws2_32",)
+    assert bootstrap._extra_link_flags(["-lm", "-lpthread", "-lws2_32"]) == ("-lws2_32",)
 
 
 @pytest.mark.parametrize("target", ["x86_64-windows-gnu", "aarch64-windows-gnu"])

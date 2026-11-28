@@ -216,11 +216,11 @@ class MacOSRunLoopSignal implements IApplicationNativeWake {
 
 	/// Registers an AppKit notification observer and optional failure receiver under the supplied scope.
 	public void subscribe(IAppKitNotificationObserver receiver, CallbackScope scope, IMacOSRunLoopFailure? failureSink = null) {
-		self.requireMainThread(); var name = self._name;
-		if (self._state == null || name == null || (self._gate->load(MemoryOrder.ACQUIRE) & 1u) != 0u) { throw "Native run-loop signal is closed"; }
+		self.requireMainThread(); var name = self._name; var state = self._state;
+		if (state == null || name == null || (self._gate->load(MemoryOrder.ACQUIRE) & 1u) != 0u) { throw "Native run-loop signal is closed"; }
 		if (self._subscribed) { throw "Native run-loop signal already has a subscriber"; }
 		NSNotificationCenter.defaultCenter().addObserverForName(name, null, null, receiver, scope);
-		if (failureSink != null) { self._state.setFailureSink(failureSink); }
+		if (failureSink != null) { state.setFailureSink(failureSink); }
 		self._subscribed = true;
 	}
 

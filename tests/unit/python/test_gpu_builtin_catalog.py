@@ -51,6 +51,8 @@ def test_gpu_builtin_catalog():
             "isInf",
             "countOneBits",
             "reverseBits",
+            "uintBitsToFloat",
+            "floatBitsToUint",
             "transpose",
             "determinant",
             "workgroupBarrier",

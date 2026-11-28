@@ -513,7 +513,8 @@ def shared_memory_module() -> GpuFixture:
     group_index = body.extract(U32, body.input("group_id"), 0)
     length = body.load(U32, body.ref_uniform(U32, 1))
     staged = body.local("staged", F32)
-    body.store_local(staged, body.f32(0.0))
+    # The padding value is a specialization constant; its default of zero keeps the result unchanged.
+    body.store_local(staged, body.value(IRGpuOp.SPECIALIZATION, F32, index=0))
     body.begin_if(body.op(IRGpuOp.LT, BOOL, global_index, length))
     body.store_local(staged, body.load(F32, body.ref_buffer(F32, 1, global_index)))
     body.end_if()
@@ -536,6 +537,7 @@ def shared_memory_module() -> GpuFixture:
         shape=IRGpuDispatchShape.GROUPS,
         workgroup=(16, 1, 1),
     )
+    entry.specializations = [IRGpuSlot(name="padding", type=F32)]
     return GpuFixture("shared_memory", IRGpuModule(structs=structs.structs, functions=[body.function], entries=[entry]))
 
 

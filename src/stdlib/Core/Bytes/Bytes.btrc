@@ -837,9 +837,12 @@ class Bytes {
 
 /// Scalar interpretations used by packed byte readers.
 class PackedSample {
+	/// Reads the low 16 bits of a word as an unsigned integer.
 	class unsigned short unsigned16(uint word) { return (unsigned short)word; }
 
+	/// Returns the word unchanged, as an unsigned 32-bit integer.
 	class uint unsigned32(uint word) { return word; }
 
+	/// Reads the low 16 bits of a word as an IEEE half-precision float.
 	class float binary16(uint word) { return Float.fromHalf((int)word); }
 }

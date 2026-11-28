@@ -12668,6 +12668,38 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
     ),
     GeneratedRuntimeHelperRow(
         category='gpu',
+        name='__btrc_gpu_uintBitsToFloat_uint',
+        c_source=(
+            'static inline float __btrc_gpu_uintBitsToFloat_uint(uint32_t value) {\n  '
+            '  float result;\n    _Static_assert(sizeof(result) == sizeof(value), "bit'
+            ' reinterpretation requires a 32-bit float");\n    memcpy(&result, &value,'
+            ' sizeof(result));\n    return result;\n}'
+        ),
+        depends_on=(),
+        required_headers=('stdint.h', 'string.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_floatBitsToUint_float',
+        c_source=(
+            'static inline uint32_t __btrc_gpu_floatBitsToUint_float(float value) {\n '
+            '   uint32_t result;\n    _Static_assert(sizeof(result) == sizeof(value), '
+            '"bit reinterpretation requires a 32-bit float");\n    memcpy(&result, &va'
+            'lue, sizeof(result));\n    return result;\n}'
+        ),
+        depends_on=(),
+        required_headers=('stdint.h', 'string.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
         name='__btrc_gpu_require_element_size',
         c_source=(
             '/* A typed GPU call binds an erased IGPUBuffer only when its elements ha'

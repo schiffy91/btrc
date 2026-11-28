@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Generator, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -1174,24 +1174,34 @@ class CallableProvenance:
             and not resolved.is_array
         )
 
+    @staticmethod
+    def _callable_sources(expression: object | None) -> Iterator[object | None]:
+        """Values a projection or conditional can select, in source order."""
+        pending = [expression]
+        while pending:
+            value = pending.pop()
+            if isinstance(value, CastExpr):
+                pending.append(value.expr)
+            elif isinstance(value, UnaryExpr) and value.op in {"&", "*"}:
+                pending.append(value.operand)
+            elif isinstance(value, AssignExpr):
+                pending.append(value.value)
+            elif isinstance(value, TernaryExpr):
+                pending.extend((value.false_expr, value.true_expr))
+            elif isinstance(value, BinaryExpr) and value.op == "??":
+                pending.extend((value.right, value.left))
+            else:
+                yield value
+
     def requires_environment(self, expression: object | None) -> bool:
         """Return whether a callable expression needs state beyond a bare pointer."""
-        if isinstance(expression, LambdaExpr):
-            return bool(expression.captures)
-        if isinstance(expression, Identifier):
-            return self.environment(expression.name) is not None
-        if isinstance(expression, FieldAccessExpr):
-            return self._is_bound_instance_method(expression)
-        if isinstance(expression, CastExpr):
-            return self.requires_environment(expression.expr)
-        if isinstance(expression, UnaryExpr) and expression.op in {"&", "*"}:
-            return self.requires_environment(expression.operand)
-        if isinstance(expression, AssignExpr):
-            return self.requires_environment(expression.value)
-        if isinstance(expression, TernaryExpr):
-            return self.requires_environment(expression.true_expr) or self.requires_environment(expression.false_expr)
-        if isinstance(expression, BinaryExpr) and expression.op == "??":
-            return self.requires_environment(expression.left) or self.requires_environment(expression.right)
+        for value in self._callable_sources(expression):
+            if isinstance(value, LambdaExpr) and value.captures:
+                return True
+            if isinstance(value, Identifier) and self.environment(value.name) is not None:
+                return True
+            if isinstance(value, FieldAccessExpr) and self._is_bound_instance_method(value):
+                return True
         return False
 
     def literal_slots(self, expected_type: object, value: object):
@@ -1283,6 +1293,14 @@ class CallableProvenance:
         )
 
     def return_abi(self, expression: object | None) -> CallableReturnABI:
+        sources = self._callable_sources(expression)
+        abi = self._source_return_abi(next(sources))
+        for source in sources:
+            if abi is not self._source_return_abi(source):
+                return CallableReturnABI.AMBIGUOUS
+        return abi
+
+    def _source_return_abi(self, expression: object | None) -> CallableReturnABI:
         if isinstance(expression, LambdaExpr):
             return CallableReturnABI.OWNED
         if isinstance(expression, Identifier):
@@ -1307,16 +1325,6 @@ class CallableProvenance:
             declaration = self._source_static_method(expression)
             if declaration is not None and declaration.body is not None:
                 return CallableReturnABI.OWNED
-        if isinstance(expression, CastExpr):
-            return self.return_abi(expression.expr)
-        if isinstance(expression, UnaryExpr) and expression.op in {"&", "*"}:
-            return self.return_abi(expression.operand)
-        if isinstance(expression, AssignExpr):
-            return self.return_abi(expression.value)
-        if isinstance(expression, TernaryExpr):
-            return CallableReturnABI.join(self.return_abi(expression.true_expr), self.return_abi(expression.false_expr))
-        if isinstance(expression, BinaryExpr) and expression.op == "??":
-            return CallableReturnABI.join(self.return_abi(expression.left), self.return_abi(expression.right))
         return CallableReturnABI.BORROWED
 
     def evaluated_return_abi(self, expression: object | None) -> CallableReturnABI:
@@ -1455,7 +1463,9 @@ class CallableProvenance:
             raise ValueError("callable call effect does not belong to this call")
         return effect.returns_owned
 
-    def _evaluate_binary(self, root: BinaryExpr, entries: dict[int, CallableFlowSnapshot] | None) -> CallableReturnABI:
+    def _binary_evaluation(
+        self, root: BinaryExpr, entries: dict[int, CallableFlowSnapshot] | None
+    ) -> Generator[object, CallableReturnABI, CallableReturnABI]:
         """Evaluate the two operands in order and join the skipped short-circuit path."""
         pending = [(root, 0)]
         skipped: list[tuple[CallableFlowSnapshot, CallableReturnABI]] = []
@@ -1483,22 +1493,44 @@ class CallableProvenance:
             if isinstance(child, BinaryExpr):
                 pending.append((child, 0))
             else:
-                abi = self._evaluate_expression(child, entries)
+                abi = yield child
         return abi
 
     def _evaluate_expression(
         self, expression: object | None, entries: dict[int, CallableFlowSnapshot] | None = None
     ) -> CallableReturnABI:
-        """Apply only callable-binding effects in language evaluation order."""
+        """Apply only callable-binding effects in language evaluation order.
+
+        Each expression kind is a coroutine that yields the operand it needs
+        next and receives that operand's ABI, so nesting depth costs heap, not
+        stack.
+        """
+        stack = [self._evaluation(expression, entries)]
+        result: CallableReturnABI | None = None
+        while True:
+            try:
+                operand = stack[-1].send(result)
+            except StopIteration as finished:
+                stack.pop()
+                result = finished.value
+                if not stack:
+                    return result
+                continue
+            stack.append(self._evaluation(operand, entries))
+            result = None
+
+    def _evaluation(
+        self, expression: object | None, entries: dict[int, CallableFlowSnapshot] | None
+    ) -> Generator[object, CallableReturnABI, CallableReturnABI]:
         if expression is None:
             return CallableReturnABI.BORROWED
         if isinstance(expression, BinaryExpr):
-            return self._evaluate_binary(expression, entries)
+            return (yield from self._binary_evaluation(expression, entries))
         if entries is not None:
             entries.setdefault(id(expression), self.snapshot())
         if isinstance(expression, AssignExpr):
-            self._evaluate_assignment_target(expression.target, entries)
-            value_abi = self._evaluate_expression(expression.value, entries)
+            yield from self._assignment_target_evaluation(expression.target, entries)
+            value_abi = yield expression.value
             if expression.op == "=" and isinstance(expression.target, Identifier):
                 binding = self._bindings.get(expression.target.name)
                 if binding is not None:
@@ -1512,71 +1544,71 @@ class CallableProvenance:
                     self.record_exceptional_flow()
             return value_abi
         if isinstance(expression, TernaryExpr):
-            self._evaluate_expression(expression.condition, entries)
+            (yield expression.condition)
             branch_entry = self.snapshot()
-            true_abi = self._evaluate_expression(expression.true_expr, entries)
+            true_abi = yield expression.true_expr
             true_flow = self.snapshot()
             self.restore(branch_entry)
-            false_abi = self._evaluate_expression(expression.false_expr, entries)
+            false_abi = yield expression.false_expr
             false_flow = self.snapshot()
             self.join_flows(true_flow, false_flow)
             return CallableReturnABI.join(true_abi, false_abi)
         if isinstance(expression, CastExpr):
-            return self._evaluate_expression(expression.expr, entries)
+            return (yield expression.expr)
         if isinstance(expression, UnaryExpr):
-            return self._evaluate_expression(expression.operand, entries)
+            return (yield expression.operand)
         if isinstance(expression, CallExpr):
-            self._evaluate_expression(expression.callee, entries)
+            (yield expression.callee)
             if isinstance(expression.callee, FieldAccessExpr) and expression.callee.optional:
                 skipped = self.snapshot()
                 for argument in expression.args:
-                    self._evaluate_expression(argument, entries)
+                    (yield argument)
                 executed = self.snapshot()
                 self.join_flows(skipped, executed)
                 return self.return_abi(expression)
             for argument in expression.args:
-                self._evaluate_expression(argument, entries)
+                (yield argument)
             return self.return_abi(expression)
         if isinstance(expression, NewExpr):
             for argument in expression.args:
-                self._evaluate_expression(argument, entries)
+                (yield argument)
             return self.return_abi(expression)
         if isinstance(expression, SpawnExpr):
-            self._evaluate_expression(expression.fn, entries)
+            (yield expression.fn)
             return CallableReturnABI.BORROWED
         if isinstance(expression, FieldAccessExpr):
-            self._evaluate_expression(expression.obj, entries)
+            (yield expression.obj)
             return self.return_abi(expression)
         if isinstance(expression, IndexExpr):
-            self._evaluate_expression(expression.obj, entries)
-            self._evaluate_expression(expression.index, entries)
+            (yield expression.obj)
+            (yield expression.index)
             return self.return_abi(expression)
         if isinstance(expression, (BraceInitializer, ListLiteral, TupleLiteral)):
-            for element in expression.elements:
-                self._evaluate_expression(element, entries)
+            for element in expression.elements:  # noqa: UP028 - the driver sends each operand's ABI back, which a plain iterator cannot take
+                (yield element)
             return CallableReturnABI.BORROWED
         if isinstance(expression, MapLiteral):
             for entry in expression.entries:
-                self._evaluate_expression(entry.key, entries)
-                self._evaluate_expression(entry.value, entries)
+                (yield entry.key)
+                (yield entry.value)
             return CallableReturnABI.BORROWED
         if isinstance(expression, FStringLiteral):
             for part in expression.parts:
                 if isinstance(part, FStringExpr):
-                    self._evaluate_expression(part.expression, entries)
+                    (yield part.expression)
             return CallableReturnABI.BORROWED
         return self.return_abi(expression)
 
-    def _evaluate_assignment_target(
-        self, target: object, entries: dict[int, CallableFlowSnapshot] | None = None
-    ) -> None:
+    def _assignment_target_evaluation(
+        self, target: object, entries: dict[int, CallableFlowSnapshot] | None
+    ) -> Generator[object, CallableReturnABI]:
         if isinstance(target, FieldAccessExpr):
-            self._evaluate_expression(target.obj, entries)
+            (yield target.obj)
         elif isinstance(target, IndexExpr):
-            self._evaluate_expression(target.obj, entries)
-            self._evaluate_expression(target.index, entries)
+            (yield target.obj)
+            (yield target.index)
         elif isinstance(target, UnaryExpr) and target.op == "*":
-            self._evaluate_expression(target.operand, entries)
+            (yield target.operand)
 
     def _call_returns_owned(
         self,
@@ -2765,25 +2797,21 @@ class CallLowerer:
         return False
 
     def gpu_handle_call(self, receiver_type: TypeExpr, method: str, value: IRExpr) -> IRExpr:
-        """Call one driver* method (or elementSize) of a typed call's binding argument.
-
-        The method can raise (a closed resource), so the call is guarded and
-        its value type is recorded for the temporary guard placement holds it in (G1).
-        """
+        """Call one driver* method (or elementSize) of a typed call's binding argument."""
         receiver = self._types.resolve_active_type(self._types.canonical_type(receiver_type))
-        if receiver.base in self._analyzed.interface_table:
+        interface = self._analyzed.interface_table.get(receiver.base)
+        if interface is not None:
             call = IRCall(callee=f"{receiver.base}_{method}", args=[value])
-            declared = self._analyzed.interface_table[receiver.base].methods.get(method)
+            declaration = interface.methods[method]
         else:
             class_info = self._analyzed.class_table[receiver.base]
             prefix = receiver.base
             if receiver.generic_args and class_info.generic_params:
                 prefix = self._type_identity.specialization_symbol(receiver.base, receiver.generic_args)
             call = IRCall(callee=self._method_symbol(receiver.base, method, prefix), args=[value])
-            declared = class_info.methods.get(method)
-        if declared is None:
-            raise CodegenError(f"GPU argument type '{receiver.base}' has no method '{method}'")
-        self._cleanup_scope.record_value_type(call, self._types.render(declared.return_type))
+            declaration = class_info.methods[method]
+        # The method can throw (`requireOpen`), so its guard places a temporary of this type.
+        self._cleanup_scope.record_value_type(call, self._types.render(declaration.return_type))
         return call
 
     def _materialize_span_constructor(self, plan: CallPlan, arguments: list[IRExpr]) -> IRExpr:

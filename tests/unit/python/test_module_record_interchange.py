@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import platform
 import subprocess
 from dataclasses import replace
 from pathlib import Path
@@ -58,8 +57,6 @@ def _record(group="/work/Module.btrc"):
 @pytest.fixture(scope="module")
 def module_record_driver(selfhost_driver):
     flags = ["-O0", "-pedantic-errors", "-Wall", "-Wextra", "-Werror"]
-    if platform.system() == "Darwin":
-        flags.append("-Wl,-stack_size,0x20000000")
     return selfhost_driver(ROOT / "tests/unit/btrc/fixtures/ModuleRecordDriver.btrc", compile_flags=flags)
 
 

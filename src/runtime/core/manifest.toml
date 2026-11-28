@@ -6688,6 +6688,26 @@ realtime_effect = "safe"
 order = { python = 646, btrc = 646 }
 
 [[helpers]]
+name = "__btrc_gpu_uintBitsToFloat_uint"
+category = "gpu"
+asset = "gpu.c"
+dependencies = []
+headers = ["stdint.h", "string.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 647, btrc = 647 }
+
+[[helpers]]
+name = "__btrc_gpu_floatBitsToUint_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = []
+headers = ["stdint.h", "string.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 648, btrc = 648 }
+
+[[helpers]]
 name = "__btrc_gpu_require_element_size"
 category = "gpu"
 asset = "gpu.c"
@@ -6695,4 +6715,4 @@ dependencies = ["__btrc_error_raise"]
 headers = []
 source_visible = false
 error_effect = ["raise"]
-order = { python = 647, btrc = 647 }
+order = { python = 649, btrc = 649 }

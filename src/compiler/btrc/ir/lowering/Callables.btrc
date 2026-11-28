@@ -171,7 +171,40 @@ class CallableValueSemantics {
 
 	public bool lexicalIdentifier(string name, CallableBoundaryContext context) { return context.declaresCallable(name) || self.resolvesLexically(name); }
 
+	/* Casts, pointer projections and assignments preserve the callable's
+	 * source. Either value branch of a conditional can supply the result. */
+	private bool pushCallableSources(Node? value, Vector<Node?> pending) {
+		if (value == null) { return false; }
+		if (value.kind == NK_CAST_EXPR) { pending.push(value.expr); }
+		else if (value.kind == NK_UNARY_EXPR && (value.op == "&" || value.op == "*")) { pending.push(value.operand); }
+		else if (value.kind == NK_ASSIGN_EXPR) { pending.push(value.valueNode); }
+		else if (value.kind == NK_TERNARY_EXPR) {
+			pending.push(value.falseExpr);
+			pending.push(value.trueExpr);
+		} else if (value.kind == NK_BINARY_EXPR && value.op == "??") {
+			pending.push(value.right);
+			pending.push(value.left);
+		} else { return false; }
+		return true;
+	}
+
 	public int expressionAbi(Node? expression, CallableBoundaryContext context) {
+		if (expression == null || expression.kind == NK_IDENTIFIER || expression.kind == NK_LAMBDA_EXPR || expression.kind == NK_FIELD_ACCESS_EXPR) {
+			return self.sourceAbi(expression, context);
+		}
+		Vector<Node?> pending = [expression];
+		int abi = -1;
+		while (pending.length > 0) {
+			Node? value = pending.pop();
+			if (self.pushCallableSources(value, pending)) { continue; }
+			int nextAbi = self.sourceAbi(value, context);
+			if (abi >= 0 && abi != nextAbi) { return 2; }
+			abi = nextAbi;
+		}
+		return abi;
+	}
+
+	private int sourceAbi(Node? expression, CallableBoundaryContext context) {
 		if (expression == null) { return 0; }
 		if (expression.kind == NK_LAMBDA_EXPR) { return 1; }
 		if (expression.kind == NK_IDENTIFIER) {
@@ -196,27 +229,7 @@ class CallableValueSemantics {
 			}
 			return 0;
 		}
-		if (expression.kind == NK_CAST_EXPR) {
-			return self.expressionAbi(expression.expr, context);
-		}
-		if (expression.kind == NK_UNARY_EXPR && expression.op == "&") {
-			return self.expressionAbi(expression.operand, context);
-		}
-		if (expression.kind == NK_ASSIGN_EXPR) {
-			return self.expressionAbi(expression.valueNode, context);
-		}
-		if (expression.kind == NK_TERNARY_EXPR) {
-			return self.joinAbi(self.expressionAbi(expression.trueExpr, context), self.expressionAbi(expression.falseExpr, context));
-		}
-		if (expression.kind == NK_BINARY_EXPR && expression.op == "??") {
-			return self.joinAbi(self.expressionAbi(expression.left, context), self.expressionAbi(expression.right, context));
-		}
 		return 0;
-	}
-
-	private int joinAbi(int left, int right) {
-		if (left == right) { return left; }
-		return 2;
 	}
 
 	public Vector<string> captureNames(Node lambda, CallableBoundaryContext context) {
@@ -245,24 +258,24 @@ class CallableValueSemantics {
 	}
 
 	public bool expressionRequiresEnvironment(Node? expression, CallableBoundaryContext context) {
+		if (expression == null || expression.kind == NK_IDENTIFIER || expression.kind == NK_LAMBDA_EXPR || expression.kind == NK_FIELD_ACCESS_EXPR) {
+			return self.sourceRequiresEnvironment(expression, context);
+		}
+		Vector<Node?> pending = [expression];
+		while (pending.length > 0) {
+			Node? value = pending.pop();
+			if (!self.pushCallableSources(value, pending) && self.sourceRequiresEnvironment(value, context)) { return true; }
+		}
+		return false;
+	}
+
+	private bool sourceRequiresEnvironment(Node? expression, CallableBoundaryContext context) {
 		if (expression == null) { return false; }
 		if (expression.kind == NK_LAMBDA_EXPR) {
 			return self.captureNames(expression, context).length > 0;
 		}
 		if (expression.kind == NK_IDENTIFIER) {
 			return context.hasEnvironment(expression.name);
-		}
-		if (expression.kind == NK_CAST_EXPR) {
-			return self.expressionRequiresEnvironment(expression.expr, context);
-		}
-		if (expression.kind == NK_ASSIGN_EXPR) {
-			return self.expressionRequiresEnvironment(expression.valueNode, context);
-		}
-		if (expression.kind == NK_TERNARY_EXPR) {
-			return self.expressionRequiresEnvironment(expression.trueExpr, context) || self.expressionRequiresEnvironment(expression.falseExpr, context);
-		}
-		if (expression.kind == NK_BINARY_EXPR && expression.op == "??") {
-			return self.expressionRequiresEnvironment(expression.left, context) || self.expressionRequiresEnvironment(expression.right, context);
 		}
 		if (expression.kind == NK_FIELD_ACCESS_EXPR) {
 			if (expression.obj != null) {

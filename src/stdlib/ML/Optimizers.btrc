@@ -69,8 +69,8 @@ class OptimizerWeights {
 /// var adam = AdamW(parameters, 0.001f);
 /// var batch = GPUCommandBatch.begin(device);
 /// adam.step(batch);
+/// adam.zeroGradients(batch);
 /// batch.submitAndWait();
-/// adam.zeroGradients();
 /// ```
 class AdamW implements IOptimizer {
 	private Vector<Parameter> _parameters;
