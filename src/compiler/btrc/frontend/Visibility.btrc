@@ -139,6 +139,15 @@ class FeImportReferenceCollector {
 
 	public void visit(Node? node) {
 		if (node == null) { return; }
+		Vector<Node> pending = [node];
+		while (pending.length > 0) { self.visitReferenceNode(pending.pop(), pending); }
+	}
+
+	private void pushReferenceList(Vector<Node> nodes, Vector<Node> pending) {
+		for (int i = nodes.length - 1; i >= 0; i--) { pending.push(nodes.get(i)); }
+	}
+
+	private void visitReferenceNode(Node node, Vector<Node> pending) {
 		if (node.kind == NK_TYPE_EXPR) {
 			// `struct X`, `union X` and `enum X` name the declaration `X`
 			// (its C tag alias), so they need X's import like `X` does.
@@ -276,58 +285,58 @@ class FeImportReferenceCollector {
 
 		/* Every node of the program passes here: skip unset fields and unwritten
 		 * lists without a call. */
-		if (node.spec != null) { self.visit(node.spec); }
-		if (node.returnType != null) { self.visit(node.returnType); }
-		if (node.bodyNode != null) { self.visit(node.bodyNode); }
-		if (node.original != null) { self.visit(node.original); }
-		if (node.arraySize != null) { self.visit(node.arraySize); }
-		if (node.type != null) { self.visit(node.type); }
-		if (node.default_ != null) { self.visit(node.default_); }
-		if (node.initializer != null) { self.visit(node.initializer); }
-		if (node.getterBody != null) { self.visit(node.getterBody); }
-		if (node.setterBody != null) { self.visit(node.setterBody); }
-		if (node.valueNode != null) { self.visit(node.valueNode); }
-		if (node.condition != null) { self.visit(node.condition); }
-		if (node.thenBlock != null) { self.visit(node.thenBlock); }
-		if (node.elseBlock != null) { self.visit(node.elseBlock); }
-		if (node.iterable != null) { self.visit(node.iterable); }
-		if (node.init != null) { self.visit(node.init); }
-		if (node.update != null) { self.visit(node.update); }
-		if (node.expr != null) { self.visit(node.expr); }
-		if (node.tryBlock != null) { self.visit(node.tryBlock); }
-		if (node.catchType != null) { self.visit(node.catchType); }
-		if (node.catchBlock != null) { self.visit(node.catchBlock); }
-		if (node.finallyBlock != null) { self.visit(node.finallyBlock); }
-		if (node.ifStmt != null) { self.visit(node.ifStmt); }
-		if (node.expression != null) { self.visit(node.expression); }
-		if (node.left != null) { self.visit(node.left); }
-		if (node.right != null) { self.visit(node.right); }
-		if (node.operand != null) { self.visit(node.operand); }
-		if (node.callee != null) { self.visit(node.callee); }
-		if (node.obj != null) { self.visit(node.obj); }
-		if (node.index != null) { self.visit(node.index); }
-		if (node.targetType != null) { self.visit(node.targetType); }
-		if (node.trueExpr != null) { self.visit(node.trueExpr); }
-		if (node.falseExpr != null) { self.visit(node.falseExpr); }
-		if (node.target != null) { self.visit(node.target); }
-		if (node.fn != null) { self.visit(node.fn); }
-		if (node.key != null) { self.visit(node.key); }
-		if (node.declarationsStorage != null) { self.visitList(node.declarationsStorage); }
-		if (node.membersStorage != null) { self.visitList(node.membersStorage); }
-		if (node.methodsStorage != null) { self.visitList(node.methodsStorage); }
-		if (node.paramsStorage != null) { self.visitList(node.paramsStorage); }
-		if (node.fieldsStorage != null) { self.visitList(node.fieldsStorage); }
-		if (node.valuesStorage != null) { self.visitList(node.valuesStorage); }
-		if (node.variantsStorage != null) { self.visitList(node.variantsStorage); }
-		if (node.genericArgsStorage != null) { self.visitList(node.genericArgsStorage); }
-		if (node.statementsStorage != null) { self.visitList(node.statementsStorage); }
-		if (node.casesStorage != null) { self.visitList(node.casesStorage); }
-		if (node.argsStorage != null) { self.visitList(node.argsStorage); }
-		if (node.elementsStorage != null) { self.visitList(node.elementsStorage); }
-		if (node.entriesStorage != null) { self.visitList(node.entriesStorage); }
-		if (node.partsStorage != null) { self.visitList(node.partsStorage); }
-		if (node.capturesStorage != null) { self.visitList(node.capturesStorage); }
-		if (node.bodyNodeListStorage != null) { self.visitList(node.bodyNodeListStorage); }
+		if (node.bodyNodeListStorage != null) { self.pushReferenceList(node.bodyNodeListStorage, pending); }
+		if (node.capturesStorage != null) { self.pushReferenceList(node.capturesStorage, pending); }
+		if (node.partsStorage != null) { self.pushReferenceList(node.partsStorage, pending); }
+		if (node.entriesStorage != null) { self.pushReferenceList(node.entriesStorage, pending); }
+		if (node.elementsStorage != null) { self.pushReferenceList(node.elementsStorage, pending); }
+		if (node.argsStorage != null) { self.pushReferenceList(node.argsStorage, pending); }
+		if (node.casesStorage != null) { self.pushReferenceList(node.casesStorage, pending); }
+		if (node.statementsStorage != null) { self.pushReferenceList(node.statementsStorage, pending); }
+		if (node.genericArgsStorage != null) { self.pushReferenceList(node.genericArgsStorage, pending); }
+		if (node.variantsStorage != null) { self.pushReferenceList(node.variantsStorage, pending); }
+		if (node.valuesStorage != null) { self.pushReferenceList(node.valuesStorage, pending); }
+		if (node.fieldsStorage != null) { self.pushReferenceList(node.fieldsStorage, pending); }
+		if (node.paramsStorage != null) { self.pushReferenceList(node.paramsStorage, pending); }
+		if (node.methodsStorage != null) { self.pushReferenceList(node.methodsStorage, pending); }
+		if (node.membersStorage != null) { self.pushReferenceList(node.membersStorage, pending); }
+		if (node.declarationsStorage != null) { self.pushReferenceList(node.declarationsStorage, pending); }
+		if (node.key != null) { pending.push(node.key); }
+		if (node.fn != null) { pending.push(node.fn); }
+		if (node.target != null) { pending.push(node.target); }
+		if (node.falseExpr != null) { pending.push(node.falseExpr); }
+		if (node.trueExpr != null) { pending.push(node.trueExpr); }
+		if (node.targetType != null) { pending.push(node.targetType); }
+		if (node.index != null) { pending.push(node.index); }
+		if (node.obj != null) { pending.push(node.obj); }
+		if (node.callee != null) { pending.push(node.callee); }
+		if (node.operand != null) { pending.push(node.operand); }
+		if (node.right != null) { pending.push(node.right); }
+		if (node.left != null) { pending.push(node.left); }
+		if (node.expression != null) { pending.push(node.expression); }
+		if (node.ifStmt != null) { pending.push(node.ifStmt); }
+		if (node.finallyBlock != null) { pending.push(node.finallyBlock); }
+		if (node.catchBlock != null) { pending.push(node.catchBlock); }
+		if (node.catchType != null) { pending.push(node.catchType); }
+		if (node.tryBlock != null) { pending.push(node.tryBlock); }
+		if (node.expr != null) { pending.push(node.expr); }
+		if (node.update != null) { pending.push(node.update); }
+		if (node.init != null) { pending.push(node.init); }
+		if (node.iterable != null) { pending.push(node.iterable); }
+		if (node.elseBlock != null) { pending.push(node.elseBlock); }
+		if (node.thenBlock != null) { pending.push(node.thenBlock); }
+		if (node.condition != null) { pending.push(node.condition); }
+		if (node.valueNode != null) { pending.push(node.valueNode); }
+		if (node.setterBody != null) { pending.push(node.setterBody); }
+		if (node.getterBody != null) { pending.push(node.getterBody); }
+		if (node.initializer != null) { pending.push(node.initializer); }
+		if (node.default_ != null) { pending.push(node.default_); }
+		if (node.type != null) { pending.push(node.type); }
+		if (node.arraySize != null) { pending.push(node.arraySize); }
+		if (node.original != null) { pending.push(node.original); }
+		if (node.bodyNode != null) { pending.push(node.bodyNode); }
+		if (node.returnType != null) { pending.push(node.returnType); }
+		if (node.spec != null) { pending.push(node.spec); }
 	}
 }
 

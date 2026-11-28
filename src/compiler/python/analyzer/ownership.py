@@ -1452,20 +1452,23 @@ class OwnershipAnalyzer:
                     and self._expression_carries_opaque_borrow(expression.operand)
                 )
             return self._expression_carries_opaque_borrow(expression.operand)
-        if isinstance(expression, BinaryExpr):
-            if expression.op in _NON_CARRYING_BINARY_OPS:
-                return False
-            if expression.op == "-" and all(
-                self.types.is_pointer_value(self.type_of(operand)) for operand in (expression.left, expression.right)
-            ):
-                return False
-            return self._expression_carries_opaque_borrow(expression.left) or self._expression_carries_opaque_borrow(
-                expression.right
-            )
-        if isinstance(expression, TernaryExpr):
-            return self._expression_carries_opaque_borrow(
-                expression.true_expr
-            ) or self._expression_carries_opaque_borrow(expression.false_expr)
+        if isinstance(expression, (BinaryExpr, TernaryExpr)):
+            pending = [expression]
+            while pending:
+                node = pending.pop()
+                if isinstance(node, BinaryExpr):
+                    if node.op in _NON_CARRYING_BINARY_OPS:
+                        continue
+                    if node.op == "-" and all(
+                        self.types.is_pointer_value(self.type_of(operand)) for operand in (node.left, node.right)
+                    ):
+                        continue
+                    pending.extend((node.right, node.left))
+                elif isinstance(node, TernaryExpr):
+                    pending.extend((node.false_expr, node.true_expr))
+                elif self._expression_carries_opaque_borrow(node):
+                    return True
+            return False
         if isinstance(expression, (IndexExpr, FieldAccessExpr)):
             embedded = self._opaque_projection_embeds_storage(expression)
             return bool(

@@ -665,27 +665,29 @@ class ControlFlowAnalyzer:
         return path is not None and path in self.session.nonnull_paths
 
     def nonnull_facts_for_outcome(self, expression, truth: bool) -> set[AccessPath]:
-        if isinstance(expression, UnaryExpr) and expression.op == "!":
-            return self.nonnull_facts_for_outcome(expression.operand, not truth)
-        if not isinstance(expression, BinaryExpr):
-            return set()
-        if expression.op in ("==", "!="):
-            path = self._null_comparison_path(expression)
-            proves_nonnull = (expression.op == "!=" and truth) or (expression.op == "==" and (not truth))
-            return {path} if path is not None and proves_nonnull else set()
-        if expression.op == "&&":
-            left = self.nonnull_facts_for_outcome(expression.left, truth)
-            right = self.nonnull_facts_for_outcome(expression.right, truth)
-            if truth:
-                return self._facts_surviving(left, expression.right) | right
-            return left & right
-        if expression.op == "||":
-            left = self.nonnull_facts_for_outcome(expression.left, truth)
-            right = self.nonnull_facts_for_outcome(expression.right, truth)
-            if not truth:
-                return self._facts_surviving(left, expression.right) | right
-            return left & right
-        return set()
+        pending = [(expression, truth, False)]
+        answers = []
+        while pending:
+            node, outcome, join = pending.pop()
+            if join:
+                right = answers.pop()
+                left = answers.pop()
+                if (node.op == "&&") == outcome:
+                    if left:
+                        left = self._facts_surviving(left, node.right)
+                    answers.append(left | right)
+                else:
+                    answers.append(left & right)
+            elif isinstance(node, UnaryExpr) and node.op == "!":
+                pending.append((node.operand, not outcome, False))
+            elif isinstance(node, BinaryExpr) and node.op in ("&&", "||"):
+                pending.extend(((node, outcome, True), (node.right, outcome, False), (node.left, outcome, False)))
+            elif isinstance(node, BinaryExpr) and node.op in ("==", "!=") and (node.op == "!=") == outcome:
+                path = self._null_comparison_path(node)
+                answers.append({path} if path is not None else set())
+            else:
+                answers.append(set())
+        return answers.pop()
 
     def _null_comparison_path(self, expression: BinaryExpr) -> AccessPath | None:
         if self.is_null_literal(expression.left):

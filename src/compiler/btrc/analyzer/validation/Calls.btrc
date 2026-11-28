@@ -510,7 +510,7 @@ class CallValidator {
 			Map<string, Node> staticSubstitutions = {};
 			self.addMethodSubstitutions(concreteMethod, call, staticSubstitutions);
 			if (self.validateTypedGpuCall(call, className + "." + methodName, concreteMethod.params(), staticSubstitutions, vars)) { return; }
-			self.validateSignature(className + "." + methodName, concreteMethod.params(), call, staticSubstitutions, false, vars);
+			self.validateSignature(className + "." + methodName, concreteMethod.params(), call, staticSubstitutions, vars);
 			self.borrows.validateOpaqueCallArguments(concreteMethod, concreteMethod.params(), call, className + "." + methodName, staticSubstitutions, false, vars);
 			self.ownership.validateTransferredArguments(concreteMethod, call, vars);
 			return;

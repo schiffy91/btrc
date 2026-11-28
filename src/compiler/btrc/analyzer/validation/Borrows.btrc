@@ -258,17 +258,25 @@ class BorrowValidator {
 			}
 			return self.expressionCarriesOpaqueBorrow(expression.operand, vars);
 		}
-		if (expression.kind == NK_BINARY_EXPR) {
-			if (self.opaqueNonCarryingBinary(expression.op)) { return false; }
-			Node? leftType = self.types.resolveAliases(self.types.inferType(expression.left, vars));
-			Node? rightType = self.types.resolveAliases(self.types.inferType(expression.right, vars));
-			if (expression.op == "-" && leftType != null && rightType != null && (leftType.pointerDepth > 0 || SemanticTypeSystem.isString(leftType)) && (rightType.pointerDepth > 0 || SemanticTypeSystem.isString(rightType))) {
-				return false;
+		if (expression.kind == NK_BINARY_EXPR || expression.kind == NK_TERNARY_EXPR) {
+			Vector<Node> pending = [expression];
+			while (pending.length > 0) {
+				Node node = pending.pop();
+				if (node.kind == NK_BINARY_EXPR) {
+					if (self.opaqueNonCarryingBinary(node.op)) { continue; }
+					if (node.op == "-") {
+						Node? left = self.types.resolveAliases(self.types.inferType(node.left, vars));
+						Node? right = self.types.resolveAliases(self.types.inferType(node.right, vars));
+						if (left != null && right != null && (left.pointerDepth > 0 || SemanticTypeSystem.isString(left)) && (right.pointerDepth > 0 || SemanticTypeSystem.isString(right))) { continue; }
+					}
+					if (node.right != null) { pending.push(node.right); }
+					if (node.left != null) { pending.push(node.left); }
+				} else if (node.kind == NK_TERNARY_EXPR) {
+					if (node.falseExpr != null) { pending.push(node.falseExpr); }
+					if (node.trueExpr != null) { pending.push(node.trueExpr); }
+				} else if (self.expressionCarriesOpaqueBorrow(node, vars)) { return true; }
 			}
-			return self.expressionCarriesOpaqueBorrow(expression.left, vars) || self.expressionCarriesOpaqueBorrow(expression.right, vars);
-		}
-		if (expression.kind == NK_TERNARY_EXPR) {
-			return self.expressionCarriesOpaqueBorrow(expression.trueExpr, vars) || self.expressionCarriesOpaqueBorrow(expression.falseExpr, vars);
+			return false;
 		}
 		if (expression.kind == NK_INDEX_EXPR || expression.kind == NK_FIELD_ACCESS_EXPR) {
 			bool embedded = self.storage.arrayProjectionEmbedsBacking(expression, vars);

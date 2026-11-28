@@ -646,8 +646,13 @@ class ImportReferenceCollector:
         self.generic_params = outer
 
     def visit(self, node: Any) -> None:
-        if node is None:
-            return
+        pending = [node]
+        while pending:
+            node = pending.pop()
+            if node is not None:
+                self._visit_node(node, pending)
+
+    def _visit_node(self, node: Any, pending: list) -> None:
         if isinstance(node, ast.TypeExpr):
             # `struct X`, `union X` and `enum X` name the declaration `X`
             # (its C tag alias), so they need X's import like `X` does.
@@ -735,13 +740,9 @@ class ImportReferenceCollector:
             self.visit(node.finally_block)
             return
         if isinstance(node, list):
-            for item in node:
-                self.visit(item)
-            return
-        if not is_dataclass(node):
-            return
-        for member in fields(node):
-            self.visit(getattr(node, member.name))
+            pending.extend(reversed(node))
+        elif is_dataclass(node):
+            pending.extend(getattr(node, member.name) for member in reversed(fields(node)))
 
 
 class ImportVisibilityChecker:

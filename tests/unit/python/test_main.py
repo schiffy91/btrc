@@ -19,8 +19,8 @@ from src.compiler.python.frontend.packages import IncludeResolutionError
 from src.compiler.python.frontend.sources import StdlibAstCache, StdlibRepository
 from src.compiler.python.frontend.stage import FrontendStage
 from src.compiler.python.main import main as compiler_main
-from tests.harness.toolchains import host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.harness.toolchains import host_c_compiler
 
 RESOLVER = FrontendStage().resolver
 STDLIB = StdlibRepository()
@@ -874,7 +874,7 @@ def test_moderate_nesting_compiles(tmp_path):
 def test_pathological_nesting_is_clean_error(tmp_path):
     # Absurd nesting still exceeds the lifted limit, but must be a clean
     # diagnostic with no Python traceback.
-    src = "int main() { int x = " + "(" * 8000 + "1" + ")" * 8000 + "; return 0; }\n"
+    src = "int f(int value) { return value; } int main() { return " + "f(" * 8000 + "1" + ")" * 8000 + "; }\n"
     r = _compile(tmp_path, src)
     assert r.returncode != 0
     assert "Traceback" not in r.stderr

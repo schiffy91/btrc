@@ -770,42 +770,62 @@ class StatementAnalyzer:
     _STORE_WARNING = "Possibly-null value stored in non-nullable {context} of type '{type}' — check for null first"
     _NULLABLE_CALL = "Nullable function pointer of type '{type}' may be null; compare it with null before calling it"
 
+    def _nullable_nodes(self, expression, facts, *, seed_branches=False):
+        # Resume a parent's child iterator only once the preceding operand has been visited.
+        pending = [iter(((expression, facts),))]
+        while pending:
+            item = next(pending[-1], None)
+            if item is None:
+                pending.pop()
+                continue
+            node, known = item
+            if not dataclasses.is_dataclass(node):
+                continue
+            yield node, known
+            if not isinstance(node, LambdaExpr):
+                pending.append(self._nullable_children(node, known, seed_branches))
+
+    def _nullable_children(self, node, facts, seed_branches):
+        if isinstance(node, BinaryExpr) and node.op in {"&&", "||"}:
+            yield node.left, facts
+            right = facts | self.flow.nonnull_facts_for_outcome(node.left, node.op == "&&")
+            if seed_branches:
+                self.session.expression_flow_seeds[id(node.right)] = right
+            yield node.right, right
+        elif isinstance(node, TernaryExpr):
+            yield node.condition, facts
+            on_true = facts | self.flow.nonnull_facts_for_outcome(node.condition, True)
+            on_false = facts | self.flow.nonnull_facts_for_outcome(node.condition, False)
+            if seed_branches:
+                self.session.expression_flow_seeds[id(node.true_expr)] = on_true
+                self.session.expression_flow_seeds[id(node.false_expr)] = on_false
+            yield node.true_expr, on_true
+            yield node.false_expr, on_false
+        else:
+            for field in dataclasses.fields(node):
+                child = getattr(node, field.name)
+                if isinstance(child, (list, tuple)):
+                    for item in child:
+                        yield item, facts
+                else:
+                    yield child, facts
+
     def _check_nullable_calls(self, expression, facts) -> None:
         """Refuse a call through a ``CFunction<...>?`` the flow has not proved non-null.
 
         Facts refine as they do for nullable accesses: the right operand of
         ``&&`` and ``||`` and the arms of ``?:`` see what their condition proves.
         """
-        if expression is None or not dataclasses.is_dataclass(expression) or isinstance(expression, LambdaExpr):
-            return
-        if isinstance(expression, CallExpr) and not self.session.flow_unreachable and self._calls_a_value(expression):
-            callee_type = self.expressions.infer_type(expression.callee)
-            path = self.flow.access_path(expression.callee)
-            if self.types.is_nullable_function_pointer(callee_type) and (path is None or path not in facts):
-                self.session.error(
-                    self._NULLABLE_CALL.format(type=self.types.format_type(callee_type)),
-                    expression.line,
-                    expression.col,
-                )
-        if isinstance(expression, BinaryExpr) and expression.op in {"&&", "||"}:
-            self._check_nullable_calls(expression.left, facts)
-            outcome = self.flow.nonnull_facts_for_outcome(expression.left, expression.op == "&&")
-            self._check_nullable_calls(expression.right, frozenset(set(facts) | outcome))
-            return
-        if isinstance(expression, TernaryExpr):
-            self._check_nullable_calls(expression.condition, facts)
-            true_facts = frozenset(set(facts) | self.flow.nonnull_facts_for_outcome(expression.condition, True))
-            false_facts = frozenset(set(facts) | self.flow.nonnull_facts_for_outcome(expression.condition, False))
-            self._check_nullable_calls(expression.true_expr, true_facts)
-            self._check_nullable_calls(expression.false_expr, false_facts)
-            return
-        for field in dataclasses.fields(expression):
-            child = getattr(expression, field.name, None)
-            if isinstance(child, (list, tuple)):
-                for item in child:
-                    self._check_nullable_calls(item, facts)
-            else:
-                self._check_nullable_calls(child, facts)
+        for node, known in self._nullable_nodes(expression, facts):
+            if isinstance(node, CallExpr) and not self.session.flow_unreachable and self._calls_a_value(node):
+                callee_type = self.expressions.infer_type(node.callee)
+                path = self.flow.access_path(node.callee)
+                if self.types.is_nullable_function_pointer(callee_type) and (path is None or path not in known):
+                    self.session.error(
+                        self._NULLABLE_CALL.format(type=self.types.format_type(callee_type)),
+                        node.line,
+                        node.col,
+                    )
 
     def _calls_a_value(self, call) -> bool:
         """Whether a call's callee may be a value: a function, constructor or builtin named directly is not."""
@@ -820,36 +840,16 @@ class StatementAnalyzer:
         Facts refine exactly as they do for nullable accesses: the right operand of
         ``&&`` and ``||`` and the arms of ``?:`` see what their condition proves.
         """
-        if expression is None or not dataclasses.is_dataclass(expression) or isinstance(expression, LambdaExpr):
-            return
-        if isinstance(expression, AssignExpr) and expression.op == "=":
-            self.check_nullable_store(
-                self.expressions.infer_type(expression.target), expression.value, "assignment target", facts
-            )
-        elif isinstance(expression, CallExpr):
-            for index, parameter_type, callee in self._store_parameters(expression):
+        for node, known in self._nullable_nodes(expression, facts):
+            if isinstance(node, AssignExpr) and node.op == "=":
                 self.check_nullable_store(
-                    parameter_type, expression.args[index], f"argument {index + 1} of '{callee}'", facts
+                    self.expressions.infer_type(node.target), node.value, "assignment target", known
                 )
-        if isinstance(expression, BinaryExpr) and expression.op in {"&&", "||"}:
-            self._check_nullable_stores(expression.left, facts)
-            outcome = self.flow.nonnull_facts_for_outcome(expression.left, expression.op == "&&")
-            self._check_nullable_stores(expression.right, frozenset(set(facts) | outcome))
-            return
-        if isinstance(expression, TernaryExpr):
-            self._check_nullable_stores(expression.condition, facts)
-            true_facts = frozenset(set(facts) | self.flow.nonnull_facts_for_outcome(expression.condition, True))
-            false_facts = frozenset(set(facts) | self.flow.nonnull_facts_for_outcome(expression.condition, False))
-            self._check_nullable_stores(expression.true_expr, true_facts)
-            self._check_nullable_stores(expression.false_expr, false_facts)
-            return
-        for field in dataclasses.fields(expression):
-            child = getattr(expression, field.name, None)
-            if isinstance(child, (list, tuple)):
-                for item in child:
-                    self._check_nullable_stores(item, facts)
-            else:
-                self._check_nullable_stores(child, facts)
+            elif isinstance(node, CallExpr):
+                for index, parameter_type, callee in self._store_parameters(node):
+                    self.check_nullable_store(
+                        parameter_type, node.args[index], f"argument {index + 1} of '{callee}'", known
+                    )
 
     def check_nullable_store(self, target_type, value, context: str, facts=None) -> None:
         """Warn when a value that may be null is stored into a non-nullable reference."""
@@ -968,41 +968,17 @@ class StatementAnalyzer:
         return stores
 
     def _prepare_expression(self, expression, facts) -> None:
-        if expression is None or not dataclasses.is_dataclass(expression):
-            return
-        if isinstance(expression, SpawnExpr) and isinstance(expression.fn, LambdaExpr):
-            self.session.spawned_lambda_ids.add(id(expression.fn))
-        if isinstance(expression, LambdaExpr):
-            if id(expression) not in self.session.lambda_body_facts:
-                self._analyze_lambda(expression)
-            return
-        if isinstance(expression, FieldAccessExpr):
-            path = self.flow.access_path(expression.obj)
-            if self.session.flow_unreachable or (path is not None and path in facts):
-                self.session.known_nonnull_expression_ids.add(id(expression.obj))
-        if isinstance(expression, BinaryExpr) and expression.op in {"&&", "||"}:
-            self._prepare_expression(expression.left, facts)
-            outcome = expression.op == "&&"
-            right_facts = frozenset(set(facts) | self.flow.nonnull_facts_for_outcome(expression.left, outcome))
-            self.session.expression_flow_seeds[id(expression.right)] = right_facts
-            self._prepare_expression(expression.right, right_facts)
-            return
-        if isinstance(expression, TernaryExpr):
-            self._prepare_expression(expression.condition, facts)
-            true_facts = frozenset(set(facts) | self.flow.nonnull_facts_for_outcome(expression.condition, True))
-            false_facts = frozenset(set(facts) | self.flow.nonnull_facts_for_outcome(expression.condition, False))
-            self.session.expression_flow_seeds[id(expression.true_expr)] = true_facts
-            self.session.expression_flow_seeds[id(expression.false_expr)] = false_facts
-            self._prepare_expression(expression.true_expr, true_facts)
-            self._prepare_expression(expression.false_expr, false_facts)
-            return
-        for field in dataclasses.fields(expression):
-            child = getattr(expression, field.name, None)
-            if isinstance(child, (list, tuple)):
-                for item in child:
-                    self._prepare_expression(item, facts)
-            else:
-                self._prepare_expression(child, facts)
+        for node, known in self._nullable_nodes(expression, facts, seed_branches=True):
+            if isinstance(node, SpawnExpr) and isinstance(node.fn, LambdaExpr):
+                self.session.spawned_lambda_ids.add(id(node.fn))
+            if isinstance(node, LambdaExpr):
+                if id(node) not in self.session.lambda_body_facts:
+                    self._analyze_lambda(node)
+                continue
+            if isinstance(node, FieldAccessExpr):
+                path = self.flow.access_path(node.obj)
+                if self.session.flow_unreachable or (path is not None and path in known):
+                    self.session.known_nonnull_expression_ids.add(id(node.obj))
 
     def _apply_expression_flow_effects(self, expression) -> None:
         if isinstance(expression, CommaExpr):

@@ -1947,6 +1947,15 @@ class DeclarationLowerer {
      * of this compiler doesn't maintain. */
 	public void collectTupleTypesBody(Node? n, TupleShapeScan scan) {
 		if (n == null) { return; }
+		Vector<Node> pending = [n];
+		while (pending.length > 0) { self.collectTupleNode(pending.pop(), pending, scan); }
+	}
+
+	private void pushTupleList(Vector<Node> nodes, Vector<Node> pending) {
+		for (int i = nodes.length - 1; i >= 0; i--) { pending.push(nodes.get(i)); }
+	}
+
+	private void collectTupleNode(Node n, Vector<Node> pending, TupleShapeScan scan) {
 		if (n.kind == NK_TYPE_EXPR) {
 			self.collectTupleTypes(n, scan);
 			self.collectTupleTypesBody(n.arraySize, scan);
@@ -1974,54 +1983,54 @@ class DeclarationLowerer {
 		/* Every other node: skip unset fields and unwritten lists. The order
 		 * follows the ASDL field order of each constructor, so shapes are
 		 * discovered in the order Python's scan walks the same fields. */
-		if (n.returnType != null) { self.collectTupleTypesBody(n.returnType, scan); }
-		if (n.original != null) { self.collectTupleTypesBody(n.original, scan); }
-		if (n.type != null) { self.collectTupleTypesBody(n.type, scan); }
-		if (n.targetType != null) { self.collectTupleTypesBody(n.targetType, scan); }
-		if (n.paramsStorage != null) { self.collectTupleTypesList(n.paramsStorage, scan); }
-		if (n.fieldsStorage != null) { self.collectTupleTypesList(n.fieldsStorage, scan); }
-		if (n.methodsStorage != null) { self.collectTupleTypesList(n.methodsStorage, scan); }
-		if (n.valuesStorage != null) { self.collectTupleTypesList(n.valuesStorage, scan); }
-		if (n.variantsStorage != null) { self.collectTupleTypesList(n.variantsStorage, scan); }
-		if (n.default_ != null) { self.collectTupleTypesBody(n.default_, scan); }
-		if (n.key != null) { self.collectTupleTypesBody(n.key, scan); }
-		if (n.target != null) { self.collectTupleTypesBody(n.target, scan); }
-		if (n.init != null) { self.collectTupleTypesBody(n.init, scan); }
-		if (n.declarationsStorage != null) { self.collectTupleTypesList(n.declarationsStorage, scan); }
-		if (n.expression != null) { self.collectTupleTypesBody(n.expression, scan); }
-		if (n.iterable != null) { self.collectTupleTypesBody(n.iterable, scan); }
-		if (n.condition != null) { self.collectTupleTypesBody(n.condition, scan); }
-		if (n.update != null) { self.collectTupleTypesBody(n.update, scan); }
-		if (n.valueNode != null) { self.collectTupleTypesBody(n.valueNode, scan); }
-		if (n.initializer != null) { self.collectTupleTypesBody(n.initializer, scan); }
-		if (n.expr != null) { self.collectTupleTypesBody(n.expr, scan); }
-		if (n.left != null) { self.collectTupleTypesBody(n.left, scan); }
-		if (n.right != null) { self.collectTupleTypesBody(n.right, scan); }
-		if (n.operand != null) { self.collectTupleTypesBody(n.operand, scan); }
-		if (n.callee != null) { self.collectTupleTypesBody(n.callee, scan); }
-		if (n.obj != null) { self.collectTupleTypesBody(n.obj, scan); }
-		if (n.index != null) { self.collectTupleTypesBody(n.index, scan); }
-		if (n.trueExpr != null) { self.collectTupleTypesBody(n.trueExpr, scan); }
-		if (n.falseExpr != null) { self.collectTupleTypesBody(n.falseExpr, scan); }
-		if (n.fn != null) { self.collectTupleTypesBody(n.fn, scan); }
-		if (n.argsStorage != null) { self.collectTupleTypesList(n.argsStorage, scan); }
-		if (n.elementsStorage != null) { self.collectTupleTypesList(n.elementsStorage, scan); }
-		if (n.entriesStorage != null) { self.collectTupleTypesList(n.entriesStorage, scan); }
-		if (n.partsStorage != null) { self.collectTupleTypesList(n.partsStorage, scan); }
-		if (n.statementsStorage != null) { self.collectTupleTypesList(n.statementsStorage, scan); }
-		if (n.casesStorage != null) { self.collectTupleTypesList(n.casesStorage, scan); }
-		if (n.bodyNodeListStorage != null) { self.collectTupleTypesList(n.bodyNodeListStorage, scan); }
-		if (n.thenBlock != null) { self.collectTupleTypesBody(n.thenBlock, scan); }
-		if (n.elseBlock != null) { self.collectTupleTypesBody(n.elseBlock, scan); }
-		if (n.ifStmt != null) { self.collectTupleTypesBody(n.ifStmt, scan); }
-		if (n.bodyNode != null) { self.collectTupleTypesBody(n.bodyNode, scan); }
-		if (n.tryBlock != null) { self.collectTupleTypesBody(n.tryBlock, scan); }
-		if (n.catchType != null) { self.collectTupleTypesBody(n.catchType, scan); }
-		if (n.catchBlock != null) { self.collectTupleTypesBody(n.catchBlock, scan); }
-		if (n.finallyBlock != null) { self.collectTupleTypesBody(n.finallyBlock, scan); }
-		if (n.getterBody != null) { self.collectTupleTypesBody(n.getterBody, scan); }
-		if (n.setterBody != null) { self.collectTupleTypesBody(n.setterBody, scan); }
-		if (n.capturesStorage != null) { self.collectTupleTypesList(n.capturesStorage, scan); }
+		if (n.capturesStorage != null) { self.pushTupleList(n.capturesStorage, pending); }
+		if (n.setterBody != null) { pending.push(n.setterBody); }
+		if (n.getterBody != null) { pending.push(n.getterBody); }
+		if (n.finallyBlock != null) { pending.push(n.finallyBlock); }
+		if (n.catchBlock != null) { pending.push(n.catchBlock); }
+		if (n.catchType != null) { pending.push(n.catchType); }
+		if (n.tryBlock != null) { pending.push(n.tryBlock); }
+		if (n.bodyNode != null) { pending.push(n.bodyNode); }
+		if (n.ifStmt != null) { pending.push(n.ifStmt); }
+		if (n.elseBlock != null) { pending.push(n.elseBlock); }
+		if (n.thenBlock != null) { pending.push(n.thenBlock); }
+		if (n.bodyNodeListStorage != null) { self.pushTupleList(n.bodyNodeListStorage, pending); }
+		if (n.casesStorage != null) { self.pushTupleList(n.casesStorage, pending); }
+		if (n.statementsStorage != null) { self.pushTupleList(n.statementsStorage, pending); }
+		if (n.partsStorage != null) { self.pushTupleList(n.partsStorage, pending); }
+		if (n.entriesStorage != null) { self.pushTupleList(n.entriesStorage, pending); }
+		if (n.elementsStorage != null) { self.pushTupleList(n.elementsStorage, pending); }
+		if (n.argsStorage != null) { self.pushTupleList(n.argsStorage, pending); }
+		if (n.fn != null) { pending.push(n.fn); }
+		if (n.falseExpr != null) { pending.push(n.falseExpr); }
+		if (n.trueExpr != null) { pending.push(n.trueExpr); }
+		if (n.index != null) { pending.push(n.index); }
+		if (n.obj != null) { pending.push(n.obj); }
+		if (n.callee != null) { pending.push(n.callee); }
+		if (n.operand != null) { pending.push(n.operand); }
+		if (n.right != null) { pending.push(n.right); }
+		if (n.left != null) { pending.push(n.left); }
+		if (n.expr != null) { pending.push(n.expr); }
+		if (n.initializer != null) { pending.push(n.initializer); }
+		if (n.valueNode != null) { pending.push(n.valueNode); }
+		if (n.update != null) { pending.push(n.update); }
+		if (n.condition != null) { pending.push(n.condition); }
+		if (n.iterable != null) { pending.push(n.iterable); }
+		if (n.expression != null) { pending.push(n.expression); }
+		if (n.declarationsStorage != null) { self.pushTupleList(n.declarationsStorage, pending); }
+		if (n.init != null) { pending.push(n.init); }
+		if (n.target != null) { pending.push(n.target); }
+		if (n.key != null) { pending.push(n.key); }
+		if (n.default_ != null) { pending.push(n.default_); }
+		if (n.variantsStorage != null) { self.pushTupleList(n.variantsStorage, pending); }
+		if (n.valuesStorage != null) { self.pushTupleList(n.valuesStorage, pending); }
+		if (n.methodsStorage != null) { self.pushTupleList(n.methodsStorage, pending); }
+		if (n.fieldsStorage != null) { self.pushTupleList(n.fieldsStorage, pending); }
+		if (n.paramsStorage != null) { self.pushTupleList(n.paramsStorage, pending); }
+		if (n.targetType != null) { pending.push(n.targetType); }
+		if (n.type != null) { pending.push(n.type); }
+		if (n.original != null) { pending.push(n.original); }
+		if (n.returnType != null) { pending.push(n.returnType); }
 	}
 
 	/* A function's or method's return and parameter types. */
