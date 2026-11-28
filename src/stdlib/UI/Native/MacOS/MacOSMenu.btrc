@@ -1,0 +1,271 @@
+import Library.Interop.Callback;
+import Library.Core.Collections.Vector;
+import Library.UI.Native.App;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.KeyChords;
+import Library.UI.Native.Menu;
+import Library.UI.Native.MacOS.AppKitText;
+
+/* An action item's native target. AppKit calls it inside menu tracking, so
+ * it only hands the id to its session, which delivers it later. */
+class MacOSMenuItemTarget implements IAppKitMenuItemAction {
+	private MacOSMenuSession _session;
+	private int _id;
+
+	public MacOSMenuItemTarget(MacOSMenuSession session, int id) { self._session = session; self._id = id; }
+
+	public void invoke() { self._session.chosen(self._id); }
+}
+
+/* One chosen id, delivered on the UI executor. */
+class MacOSMenuDelivery implements IApplicationWork {
+	private MacOSMenuSession _session;
+	private int _id;
+
+	public MacOSMenuDelivery(MacOSMenuSession session, int id) { self._session = session; self._id = id; }
+
+	public void run() { self._session.deliver(self._id); }
+}
+
+/* The native menus built from one Menu or MenuBar, with the item targets
+ * and pending deliveries they own. Cancelling stops delivery; it completes
+ * once AppKit has left every target and no delivery is queued. */
+class MacOSMenuSession implements ICallbackRegistration {
+	private IApplication _application;
+	private IMenuHandler? _handler;
+	private CallbackScope _targets = CallbackScope();
+	private CallbackScope _deliveries = CallbackScope();
+	private bool _open = true;
+
+	public MacOSMenuSession(IApplication application, IMenuHandler handler) {
+		if (handler == null) { throw "Native menus need a handler"; }
+		self._application = application;
+		self._handler = handler;
+	}
+
+	class void requireMainThread() { if (!NSThread.isMainThread()) { throw "Native menus require the main thread"; } }
+
+	public void chosen(int id) {
+		if (!self._open) { return; }
+		self._deliveries.track(self._application.postAfter(0.0, MacOSMenuDelivery(self, id)));
+	}
+
+	public void deliver(int id) {
+		var handler = self._handler;
+		if (self._open && handler != null) { handler.menuItemChosen(id); }
+	}
+
+	/* Queue work for the next executor turn under this session's cancellation. */
+	public void post(IApplicationWork work) { self._deliveries.track(self._application.postAfter(0.0, work)); }
+
+	public NSMenu build(Menu source) {
+		MacOSMenuSession.requireMainThread();
+		var menu = NSMenu.new();
+		if (menu == null) { throw "Cannot create native menu"; }
+		menu.setAutoenablesItems(false);
+		menu.setTitle(AppKitText.nativeValue(source.title == null ? "" : source.title));
+		for item in source.items { menu.addItem(self.buildItem(item)); }
+		return menu;
+	}
+
+	private NSMenuItem buildItem(MenuItem source) {
+		if (source.kind == MENU_ITEM_SEPARATOR) {
+			var separator = NSMenuItem.separatorItem();
+			if (separator == null) { throw "Cannot create native menu separator"; }
+			return separator;
+		}
+		var item = NSMenuItem.new();
+		if (item == null) { throw "Cannot create native menu item"; }
+		item.setTitle(AppKitText.nativeValue(source.title));
+		item.setEnabled(source.enabled);
+		var submenu = source.submenu;
+		if (source.kind == MENU_ITEM_SUBMENU && submenu != null) {
+			item.setSubmenu(self.build(submenu));
+			return item;
+		}
+		item.setState(source.checked ? NSControlStateValueOn : NSControlStateValueOff);
+		var chord = source.keyEquivalent;
+		if (chord != null) {
+			item.setKeyEquivalent(AppKitText.nativeValue(MacOSMenuSession.keyEquivalent(chord.key)));
+			item.setKeyEquivalentModifierMask(MacOSMenuSession.modifierMask(chord.modifiers));
+		}
+		item.setTarget(MacOSMenuItemTarget(self, source.id), self._targets);
+		return item;
+	}
+
+	/* What NSMenuItem shows and matches: a letter in lower case (Shift is
+	 * a modifier), or AppKit's function-key character. */
+	class string keyEquivalent(AppKeyCode key) {
+		if (key == APP_KEY_ESCAPE) { return "\x1b"; }
+		if (key == APP_KEY_ENTER) { return "\r"; }
+		if (key == APP_KEY_SPACE) { return " "; }
+		if (key == APP_KEY_TAB) { return "\t"; }
+		if (key == APP_KEY_BACKSPACE) { return "\x08"; }
+		if (key == APP_KEY_DELETE) { return "\xEF\x9C\xA8"; }
+		if (key == APP_KEY_UP) { return "\xEF\x9C\x80"; }
+		if (key == APP_KEY_DOWN) { return "\xEF\x9C\x81"; }
+		if (key == APP_KEY_LEFT) { return "\xEF\x9C\x82"; }
+		if (key == APP_KEY_RIGHT) { return "\xEF\x9C\x83"; }
+		if (key == APP_KEY_HOME) { return "\xEF\x9C\xA9"; }
+		if (key == APP_KEY_END) { return "\xEF\x9C\xAB"; }
+		if (key == APP_KEY_PAGE_UP) { return "\xEF\x9C\xAC"; }
+		if (key == APP_KEY_PAGE_DOWN) { return "\xEF\x9C\xAD"; }
+		string name = KeyChord.keyName(key);
+		if (name.length != 1) { throw f"A native menu cannot show the key '{name}'"; }
+		return name.toLower();
+	}
+
+	class unsigned long modifierMask(AppKeyModifiers modifiers) {
+		unsigned long mask = 0UL;
+		if (modifiers.shift) { mask |= (unsigned long)NSEventModifierFlagShift; }
+		if (modifiers.control) { mask |= (unsigned long)NSEventModifierFlagControl; }
+		if (modifiers.alt) { mask |= (unsigned long)NSEventModifierFlagOption; }
+		if (modifiers.command) { mask |= (unsigned long)NSEventModifierFlagCommand; }
+		return mask;
+	}
+
+	public bool isOpen() { MacOSMenuSession.requireMainThread(); return self._open; }
+
+	public CallbackCancellation cancel() {
+		MacOSMenuSession.requireMainThread();
+		self._open = false;
+		self._targets.cancel();
+		self._deliveries.cancel();
+		return self.pollCompletion();
+	}
+
+	public CallbackCancellation pollCompletion() {
+		MacOSMenuSession.requireMainThread();
+		if (self._open) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
+		var targets = self._targets.pollCompletion();
+		var deliveries = self._deliveries.pollCompletion();
+		if (targets == CALLBACK_CANCELLATION_FAILED || deliveries == CALLBACK_CANCELLATION_FAILED) { return CALLBACK_CANCELLATION_FAILED; }
+		if (targets != CALLBACK_CANCELLATION_COMPLETE || deliveries != CALLBACK_CANCELLATION_COMPLETE) { return CALLBACK_CANCELLATION_PENDING; }
+		self._handler = null;
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+}
+
+/* Pops a built menu up on the executor turn after the request, never inside
+ * the input handler that asked for it. AppKit tracks the menu in a nested
+ * loop; the chosen item is delivered after it closes. */
+class MacOSContextMenu implements IApplicationWork {
+	private MacOSMenuSession _session;
+	private NSMenu _menu;
+	private NSView _view;
+	private double _x;
+	private double _y;
+
+	public MacOSContextMenu(MacOSMenuSession session, NSMenu menu, NSView view, double x, double y) {
+		self._session = session; self._menu = menu; self._view = view; self._x = x; self._y = y;
+	}
+
+	public void run() {
+		if (!self._session.isOpen() || self._view.window() == null) { return; }
+		var bounds = self._view.bounds();
+		CGPoint location;
+		location.x = bounds.origin.x + self._x;
+		location.y = self._view.isFlipped() ? bounds.origin.y + self._y : bounds.origin.y + bounds.size.height - self._y;
+		self._menu.popUpMenuPositioningItem(null, location, self._view);
+	}
+
+	/* Build the menu now, so a bad menu throws to the caller, and pop it up
+	 * next turn. */
+	class MacOSMenuSession show(IApplication application, NSView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner) {
+		MacOSMenuSession.requireMainThread();
+		if (menu == null) { throw "Context menu is missing"; }
+		menu.validate();
+		if (view.window() == null) { throw "Attach the view to a window before showing its context menu"; }
+		var session = MacOSMenuSession(application, handler);
+		owner.track(session);
+		try {
+			session.post(MacOSContextMenu(session, session.build(menu), view, x, y));
+		} catch (string error) { session.cancel(); throw error; }
+		return session;
+	}
+}
+
+/* The application's menus in the system menu bar, framed by the macOS
+ * application and Window menus. Cancelling puts back the menu bar that was
+ * there before. */
+class MacOSMenuBar implements ICallbackRegistration {
+	private MacOSMenuSession _session;
+	private NSMenu? _previous;
+	private NSMenu? _installed;
+
+	public MacOSMenuBar(MacOSMenuSession session) { self._session = session; }
+
+	class MacOSMenuBar install(IApplication application, MenuBar bar, IMenuHandler handler, CallbackScope owner) {
+		MacOSMenuSession.requireMainThread();
+		if (bar == null) { throw "Menu bar is missing"; }
+		bar.validate();
+		var session = MacOSMenuSession(application, handler);
+		var installed = MacOSMenuBar(session);
+		owner.track(installed);
+		try { installed.build(bar); }
+		catch (string error) { installed.cancel(); throw error; }
+		return installed;
+	}
+
+	private void build(MenuBar bar) {
+		var app = NSApplication.sharedApplication();
+		var main = NSMenu.new();
+		if (main == null) { throw "Cannot create native menu bar"; }
+		string name = bar.applicationName == null || bar.applicationName.isEmpty() ? "Application" : bar.applicationName;
+		var appMenu = Menu(name);
+		if (bar.settingsId > 0) {
+			appMenu.add(bar.settingsId, "Settings…", true, false, KeyChord(APP_KEY_COMMA, AppKeyModifiers(false, false, false, true)));
+			appMenu.addSeparator();
+		}
+		var application = self._session.build(appMenu);
+		MacOSMenuBar.standard(application, f"Hide {name}", "hide:", "h", (unsigned long)NSEventModifierFlagCommand);
+		MacOSMenuBar.standard(application, "Hide Others", "hideOtherApplications:", "h", (unsigned long)NSEventModifierFlagCommand | (unsigned long)NSEventModifierFlagOption);
+		MacOSMenuBar.standard(application, "Show All", "unhideAllApplications:", "", 0UL);
+		var separator = NSMenuItem.separatorItem();
+		if (separator == null) { throw "Cannot create native menu separator"; }
+		application.addItem(separator);
+		MacOSMenuBar.standard(application, f"Quit {name}", "terminate:", "q", (unsigned long)NSEventModifierFlagCommand);
+		MacOSMenuBar.attach(main, application, name);
+		for menu in bar.menus { MacOSMenuBar.attach(main, self._session.build(menu), menu.title); }
+		var window = NSMenu.new();
+		if (window == null) { throw "Cannot create native Window menu"; }
+		window.setTitle(AppKitText.nativeValue("Window"));
+		MacOSMenuBar.standard(window, "Minimize", "performMiniaturize:", "m", (unsigned long)NSEventModifierFlagCommand);
+		MacOSMenuBar.standard(window, "Close Window", "performClose:", "w", (unsigned long)NSEventModifierFlagCommand);
+		MacOSMenuBar.attach(main, window, "Window");
+		self._previous = app.mainMenu();
+		app.setMainMenu(main);
+		app.setWindowsMenu(window);
+		self._installed = main;
+	}
+
+	/* An item AppKit's responder chain handles, with no BTRC target. */
+	class void standard(NSMenu menu, string title, string action, string key, unsigned long mask) {
+		var item = menu.addItemWithTitle(AppKitText.nativeValue(title), sel_registerName(action), AppKitText.nativeValue(key));
+		if (item == null) { throw f"Cannot create native menu item '{title}'"; }
+		if (!key.isEmpty()) { item.setKeyEquivalentModifierMask(mask); }
+	}
+
+	class void attach(NSMenu bar, NSMenu menu, string title) {
+		var item = NSMenuItem.new();
+		if (item == null) { throw "Cannot create native menu bar item"; }
+		item.setTitle(AppKitText.nativeValue(title));
+		item.setSubmenu(menu);
+		bar.addItem(item);
+	}
+
+	public bool isOpen() { return self._session.isOpen(); }
+
+	public CallbackCancellation cancel() {
+		MacOSMenuSession.requireMainThread();
+		if (self._installed != null) {
+			var app = NSApplication.sharedApplication();
+			if (app.mainMenu() == self._installed) { app.setMainMenu(self._previous); }
+			self._installed = null;
+			self._previous = null;
+		}
+		return self._session.cancel();
+	}
+
+	public CallbackCancellation pollCompletion() { return self._session.pollCompletion(); }
+}

@@ -1,3 +1,5 @@
+import Library.Core.Collections.Vector;
+
 /* Portable input-event and application-error values. Native application
  * lifecycle and windows are owned by Library.UI.Native. */
 
@@ -119,6 +121,104 @@ class AppScrollEvent {
 	}
 }
 
+/* One finger's state in a touch frame. MOVED, STATIONARY and the touch's
+ * last frame (ENDED or CANCELLED) all keep the id BEGAN gave it; ids are
+ * never reused within a frame stream. */
+enum AppTouchPhase {
+	APP_TOUCH_BEGAN = 0,
+	APP_TOUCH_MOVED = 1,
+	APP_TOUCH_STATIONARY = 2,
+	APP_TOUCH_ENDED = 3,
+	APP_TOUCH_CANCELLED = 4
+};
+
+/* Indirect touches lie on a surface apart from the screen, such as a
+ * trackpad, so their positions are the surface's and not the view's. Direct
+ * touches lie on the screen, over the view. */
+enum AppTouchKind {
+	APP_TOUCH_INDIRECT = 0,
+	APP_TOUCH_DIRECT = 1
+};
+
+/* Positions put the origin at the surface's top-left. The normalized pair
+ * runs from 0 to 1 across the surface; x and y are the same position in
+ * points of that surface (an indirect touch's digitizer, or the view for a
+ * direct touch). */
+class AppTouch {
+	public long long id;
+	public AppTouchPhase phase;
+	public AppTouchKind kind;
+	public double normalizedX;
+	public double normalizedY;
+	public double x;
+	public double y;
+
+	public AppTouch(long long id, AppTouchPhase phase, double normalizedX, double normalizedY, double x, double y, AppTouchKind kind = APP_TOUCH_INDIRECT) {
+		self.id = id;
+		self.phase = phase;
+		self.kind = kind;
+		self.normalizedX = normalizedX;
+		self.normalizedY = normalizedY;
+		self.x = x;
+		self.y = y;
+	}
+
+	/* Still on the surface after this frame. */
+	public bool isActive() { return self.phase != APP_TOUCH_ENDED && self.phase != APP_TOUCH_CANCELLED; }
+}
+
+/* Every touch on one view's surface at one instant, including those that
+ * end in this frame. The timestamp is monotonic seconds; the surface size is
+ * in points. */
+class AppTouchEvent {
+	public double timestamp;
+	public Vector<AppTouch> touches;
+	public double surfaceWidth;
+	public double surfaceHeight;
+	public AppKeyModifiers modifiers;
+
+	public AppTouchEvent(double timestamp, Vector<AppTouch> touches, double surfaceWidth, double surfaceHeight, AppKeyModifiers? modifiers = null) {
+		self.timestamp = timestamp;
+		self.touches = touches;
+		self.surfaceWidth = surfaceWidth;
+		self.surfaceHeight = surfaceHeight;
+		self.modifiers = modifiers == null ? AppKeyModifiers(false, false, false, false) : modifiers;
+	}
+
+	public int activeCount() {
+		int count = 0;
+		for touch in self.touches { if (touch.isActive()) { count++; } }
+		return count;
+	}
+
+	public AppTouch? find(long long id) {
+		for touch in self.touches { if (touch.id == id) { return touch; } }
+		return null;
+	}
+
+	/* True when a touch of this frame was cancelled: the system or the
+	 * provider took the sequence away rather than the fingers lifting. */
+	public bool isCancelled() {
+		for touch in self.touches { if (touch.phase == APP_TOUCH_CANCELLED) { return true; } }
+		return false;
+	}
+}
+
+/* Which touch streams the provider delivers through IView.onTouch. A
+ * provider that delivers none says why in `limitation`; its subscriptions
+ * are accepted and never called. */
+class AppTouchCapability {
+	public bool indirect;
+	public bool direct;
+	public string limitation;
+
+	public AppTouchCapability(bool indirect, bool direct, string limitation = "") {
+		self.indirect = indirect;
+		self.direct = direct;
+		self.limitation = limitation;
+	}
+}
+
 enum AppKeyAction {
 	APP_KEY_PRESSED = 0,
 	APP_KEY_REPEATED = 1,
@@ -153,7 +253,41 @@ enum AppKeyCode {
 	APP_KEY_Z = 24,
 	APP_KEY_Q = 25,
 	APP_KEY_LEFT_BRACKET = 26,
-	APP_KEY_RIGHT_BRACKET = 27
+	APP_KEY_RIGHT_BRACKET = 27,
+	APP_KEY_B = 28,
+	APP_KEY_E = 29,
+	APP_KEY_F = 30,
+	APP_KEY_G = 31,
+	APP_KEY_H = 32,
+	APP_KEY_I = 33,
+	APP_KEY_J = 34,
+	APP_KEY_K = 35,
+	APP_KEY_L = 36,
+	APP_KEY_M = 37,
+	APP_KEY_N = 38,
+	APP_KEY_O = 39,
+	APP_KEY_P = 40,
+	APP_KEY_R = 41,
+	APP_KEY_T = 42,
+	APP_KEY_U = 43,
+	APP_KEY_Y = 44,
+	APP_KEY_0 = 45,
+	APP_KEY_1 = 46,
+	APP_KEY_2 = 47,
+	APP_KEY_3 = 48,
+	APP_KEY_4 = 49,
+	APP_KEY_5 = 50,
+	APP_KEY_6 = 51,
+	APP_KEY_7 = 52,
+	APP_KEY_8 = 53,
+	APP_KEY_9 = 54,
+	APP_KEY_MINUS = 55,
+	APP_KEY_EQUAL = 56,
+	APP_KEY_COMMA = 57,
+	APP_KEY_PERIOD = 58,
+	APP_KEY_SLASH = 59,
+	APP_KEY_PAGE_UP = 60,
+	APP_KEY_PAGE_DOWN = 61
 };
 
 /* Physical key identity supplied by the host. XKB uses the hardware keycode

@@ -32,6 +32,13 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 	private IViewPointerHandler? _pointer;
 	private IViewScrollHandler? _scroll;
 	private IViewMagnifyHandler? _magnify;
+	private IViewTouchHandler? _touch;
+	private BTRCTouchTracker? _touches;
+	private Vector<AppTouch> _activeTouches = [];
+	private double _touchWidth = 0.0;
+	private double _touchHeight = 0.0;
+	private double _touchTime = 0.0;
+	private bool _terminalTouches = false;
 	private CallbackScope _native = CallbackScope();
 	private NSTrackingArea? _tracking;
 	private bool _open = true;
@@ -41,13 +48,14 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 	private double _y = 0.0;
 	private AppKeyModifiers _modifiers = AppKeyModifiers(false, false, false, false);
 
-	public MacOSViewInput(NSView view, IViewPointerHandler? pointer, IViewScrollHandler? scroll, IViewMagnifyHandler? magnify, MacOSViewState state) {
-		int count = (pointer != null ? 1 : 0) + (scroll != null ? 1 : 0) + (magnify != null ? 1 : 0);
+	public MacOSViewInput(NSView view, IViewPointerHandler? pointer, IViewScrollHandler? scroll, IViewMagnifyHandler? magnify, MacOSViewState state, IViewTouchHandler? touch = null) {
+		int count = (pointer != null ? 1 : 0) + (scroll != null ? 1 : 0) + (magnify != null ? 1 : 0) + (touch != null ? 1 : 0);
 		if (count != 1) { throw "View input requires exactly one handler"; }
 		self._view = view; self._state = state;
 		self._pointer = pointer;
 		self._scroll = scroll;
 		self._magnify = magnify;
+		self._touch = touch;
 		var context = state.context();
 		if (context == null) { throw "View input requires an application context"; }
 		self._context = context;
@@ -61,6 +69,15 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 		var window = view.window();
 		if (window == null) { throw "Attach the view to a window before subscribing to input"; }
 		unsigned long mask = self._magnify != null ? NSEventMaskMagnify : NSEventMaskScrollWheel;
+		if (self._touch != null) {
+			/* Trackpad touches reach a view that allows indirect touches as
+			 * gesture events; the tracker numbers them. */
+			mask = NSEventMaskGesture;
+			var touches = BTRCTouchTracker.tracker();
+			if (touches == null) { throw "Cannot create native touch tracker"; }
+			touches.attachToView(view);
+			self._touches = touches;
+		}
 		if (self._pointer != null) {
 			mask = NSEventMaskMouseMoved | NSEventMaskMouseEntered | NSEventMaskMouseExited | NSEventMaskLeftMouseDown | NSEventMaskLeftMouseUp | NSEventMaskLeftMouseDragged | NSEventMaskRightMouseDown | NSEventMaskRightMouseUp | NSEventMaskRightMouseDragged | NSEventMaskOtherMouseDown | NSEventMaskOtherMouseUp | NSEventMaskOtherMouseDragged;
 			window.setAcceptsMouseMovedEvents(true);
@@ -125,8 +142,45 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 		return consumed;
 	}
 
+	private bool touches(IViewTouchHandler handler, AppTouchEvent event) {
+		bool consumed = false; self._entered++;
+		try { consumed = handler.touches(event); } finally { self._entered--; }
+		self._context.checkNativeFailure();
+		return consumed;
+	}
+
+	private AppTouchPhase touchPhase(long phase) {
+		if (phase == 0L) { return APP_TOUCH_BEGAN; }
+		if (phase == 1L) { return APP_TOUCH_MOVED; }
+		if (phase == 2L) { return APP_TOUCH_STATIONARY; }
+		if (phase == 3L) { return APP_TOUCH_ENDED; }
+		return APP_TOUCH_CANCELLED;
+	}
+
+	private NSEvent? dispatchTouches(NSEvent native, NSView view) {
+		var handler = self._touch;
+		var tracker = self._touches;
+		if (handler == null || tracker == null) { return native; }
+		long count = tracker.captureEvent(native, view);
+		if (count <= 0L) { return native; }
+		double width = tracker.surfaceWidth();
+		double height = tracker.surfaceHeight();
+		Vector<AppTouch> frame = [];
+		Vector<AppTouch> active = [];
+		for (long index = 0L; index < count; index++) {
+			double x = tracker.normalizedXAt(index);
+			double y = tracker.normalizedYAt(index);
+			var touch = AppTouch(tracker.identityAt(index), self.touchPhase(tracker.phaseAt(index)), x, y, x * width, y * height);
+			frame.push(touch);
+			if (touch.isActive()) { active.push(touch); }
+		}
+		self._activeTouches = active; self._touchWidth = width; self._touchHeight = height; self._touchTime = tracker.timestamp();
+		return self.touches(handler, AppTouchEvent(self._touchTime, frame, width, height, self._modifiers)) ? null : native;
+	}
+
 	private void cancelCapture() {
-		if (self._captured == APP_POINTER_BUTTON_NONE && !self._inside) { return; }
+		if (!self._activeTouches.isEmpty()) { self._terminalTouches = true; }
+		if (self._captured == APP_POINTER_BUTTON_NONE && !self._inside && !self._terminalTouches) { return; }
 		self._terminalButton = self._captured; self._terminalInside = self._inside;
 		self._terminalX = self._x; self._terminalY = self._y; self._terminalModifiers = self._modifiers;
 		self._terminalPending = true;
@@ -135,6 +189,19 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 			// Failure seals new wake admission; close/poll still drains this retained terminal.
 			if (!self._context.nativeFailed()) { self._settlement.request(); }
 		} else { self.settleNative(); }
+	}
+
+	/* The cancelled frame ending a touch stream the view lost mid-gesture. */
+	private void settleTouches() {
+		var handler = self._touch;
+		var tracker = self._touches;
+		self._terminalTouches = false;
+		if (tracker != null) { tracker.forget(); }
+		if (handler == null || self._activeTouches.isEmpty()) { self._activeTouches = []; return; }
+		Vector<AppTouch> frame = [];
+		for touch in self._activeTouches { frame.push(AppTouch(touch.id, APP_TOUCH_CANCELLED, touch.normalizedX, touch.normalizedY, touch.x, touch.y)); }
+		self._activeTouches = [];
+		handler.touches(AppTouchEvent(self._touchTime, frame, self._touchWidth, self._touchHeight, self._terminalModifiers));
 	}
 
 	public void settleNative() {
@@ -152,6 +219,10 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 			}
 			if (handler != null && inside) {
 				try { handler.pointer(AppPointerEvent(APP_POINTER_EXITED, APP_POINTER_BUTTON_NONE, x, y, modifiers, 0)); }
+				catch (string error) { if (!failed) { failed = true; failure = error; } self._context.recordNativeFailure(error); }
+			}
+			if (self._terminalTouches) {
+				try { self.settleTouches(); }
 				catch (string error) { if (!failed) { failed = true; failure = error; } self._context.recordNativeFailure(error); }
 			}
 		} finally { self._entered--; }
@@ -204,6 +275,7 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 			self._modifiers = AppKeyModifiers((flags & NSEventModifierFlagShift) != 0UL, (flags & NSEventModifierFlagControl) != 0UL, (flags & NSEventModifierFlagOption) != 0UL, (flags & NSEventModifierFlagCommand) != 0UL);
 		}
 		var type = native.type();
+		if (type == NSEventTypeGesture) { return self.dispatchTouches(native, view); }
 		if (type == NSEventTypeScrollWheel) {
 			var handler = self._scroll;
 			if (!inside || handler == null) { return native; }
@@ -268,15 +340,15 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 		var state = self._native.pollCompletion();
 		if (state == CALLBACK_CANCELLATION_COMPLETE) {
 			if (self._settlementOwner.cancel() != CALLBACK_CANCELLATION_COMPLETE) { return CALLBACK_CANCELLATION_PENDING; }
-			self._view = null; self._pointer = null; self._scroll = null; self._magnify = null; self._interactionWindow = null;
+			self._view = null; self._pointer = null; self._scroll = null; self._magnify = null; self._touch = null; self._touches = null; self._interactionWindow = null;
 		}
 		return state;
 	}
 
-	class ICallbackRegistration subscribe(NSView view, IViewPointerHandler? pointer, IViewScrollHandler? scroll, CallbackScope viewOwner, CallbackScope owner, Vector<MacOSViewInput> inputs, MacOSViewState state, IViewMagnifyHandler? magnify = null) {
+	class ICallbackRegistration subscribe(NSView view, IViewPointerHandler? pointer, IViewScrollHandler? scroll, CallbackScope viewOwner, CallbackScope owner, Vector<MacOSViewInput> inputs, MacOSViewState state, IViewMagnifyHandler? magnify = null, IViewTouchHandler? touch = null) {
 		viewOwner.pollCompletion();
 		for (int index = inputs.length - 1; index >= 0; index--) { if (!inputs.get(index).isOpen()) { inputs.remove(index); } }
-		var registration = MacOSViewInput(view, pointer, scroll, magnify, state);
+		var registration = MacOSViewInput(view, pointer, scroll, magnify, state, touch);
 		try {
 			viewOwner.track(registration);
 			owner.track(registration);

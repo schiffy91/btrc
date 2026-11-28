@@ -34,6 +34,13 @@ class ViewInteractionState {
 interface IViewPointerHandler { bool pointer(AppPointerEvent event); }
 interface IViewScrollHandler { bool scroll(AppScrollEvent event); }
 interface IViewMagnifyHandler { bool magnify(AppMagnifyEvent event); }
+/* Raw touch frames (see AppTouchEvent and GUI.touchCapability()). A frame
+ * stream starts when the first finger touches the view's surface and ends
+ * when no touch is active; the view that consumed a stream's first frame
+ * keeps the rest of it. Recognizers in Library.UI.Native.TouchGestures turn
+ * frames into pinch, pan, rotate and swipe gestures. Scroll and magnify
+ * events still arrive for the same fingers. */
+interface IViewTouchHandler { bool touches(AppTouchEvent event); }
 
 /* Native view contract. Layout uses logical points from the parent's top-left.
  * Fitting sizes are native minima: an unconstrained dimension may be zero.
@@ -60,6 +67,7 @@ interface IView {
 	ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner);
 	ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner);
 	ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner);
+	ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner);
 	CallbackCancellation close();
 	CallbackCancellation pollClose();
 }

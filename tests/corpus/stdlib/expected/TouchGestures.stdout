@@ -1,0 +1,9 @@
+pinch began fingers=2 scale=1.05 centroid=50.00,40.00 velocity=5.00
+rotate began rotation=0.16 velocity=7.85
+pinch ended fingers=2 scale=2.00 centroid=50.00,40.00 velocity=5.00
+rotate ended rotation=1.57 velocity=7.85
+swipe direction=1 fingers=3 velocity=-500.00,0.00
+pan ended fingers=3 translation=-40.00,0.00 velocity=-500.00,0.00
+pan cancelled fingers=3 translation=-10.00,0.00 velocity=0.00,0.00
+pan ended fingers=2 translation=20.00,0.00 velocity=666.67,0.00
+PASS: touch gestures

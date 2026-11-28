@@ -121,6 +121,8 @@ class MacOSPanel implements IPanel, IMacOSView {
 
 	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self._container.onMagnify(handler, owner); }
 
+	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self._container.onTouch(handler, owner); }
+
 	public void cancelPointerCapture() { self._container.cancelPointerCapture(); }
 
 	public void setVisible(bool visible) { self._container.setVisible(visible); }

@@ -180,17 +180,19 @@ class ShimViewInput implements ICallbackRegistration {
 	private IViewPointerHandler? _pointer;
 	private IViewScrollHandler? _scroll;
 	private IViewMagnifyHandler? _magnify;
+	private IViewTouchHandler? _touch;
 	private CallbackContext<ShimViewInput, ShimViewInput>? _context;
 	private bool _open = true;
 	public bool inside = false;
 	public AppPointerButton captured = APP_POINTER_BUTTON_NONE;
 
-	public ShimViewInput(IViewPointerHandler? pointer, IViewScrollHandler? scroll, IViewMagnifyHandler? magnify = null) {
-		int count = (pointer != null ? 1 : 0) + (scroll != null ? 1 : 0) + (magnify != null ? 1 : 0);
+	public ShimViewInput(IViewPointerHandler? pointer, IViewScrollHandler? scroll, IViewMagnifyHandler? magnify = null, IViewTouchHandler? touch = null) {
+		int count = (pointer != null ? 1 : 0) + (scroll != null ? 1 : 0) + (magnify != null ? 1 : 0) + (touch != null ? 1 : 0);
 		if (count != 1) { throw "View input requires exactly one handler"; }
 		self._pointer = pointer;
 		self._scroll = scroll;
 		self._magnify = magnify;
+		self._touch = touch;
 	}
 
 	public bool handlesPointer() { return self._pointer != null; }
@@ -198,6 +200,8 @@ class ShimViewInput implements ICallbackRegistration {
 	public bool handlesScroll() { return self._scroll != null; }
 
 	public bool handlesMagnify() { return self._magnify != null; }
+
+	public bool handlesTouches() { return self._touch != null; }
 
 	public void activate(CallbackScope viewOwner, CallbackScope owner) {
 		var context = new CallbackContext<ShimViewInput, ShimViewInput>(self, ShimViewInput.unregister);
@@ -243,6 +247,15 @@ class ShimViewInput implements ICallbackRegistration {
 		if (handler == null || !self.admitted()) { return false; }
 		bool consumed = false;
 		try { consumed = handler.magnify(event); }
+		finally { self.leave(); }
+		return consumed;
+	}
+
+	public bool deliverTouches(AppTouchEvent event) {
+		var handler = self._touch;
+		if (handler == null || !self.admitted()) { return false; }
+		bool consumed = false;
+		try { consumed = handler.touches(event); }
 		finally { self.leave(); }
 		return consumed;
 	}
@@ -523,17 +536,19 @@ class ShimViewNode implements IControlEventTarget, IShimActionTarget {
 		 * affected forest before committing callback routes and generations. */
 	}
 
-	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { return self.subscribe(handler, null, null, owner); }
+	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { return self.subscribe(handler, null, null, null, owner); }
 
-	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { return self.subscribe(null, handler, null, owner); }
+	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { return self.subscribe(null, handler, null, null, owner); }
 
-	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self.subscribe(null, null, handler, owner); }
+	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self.subscribe(null, null, handler, null, owner); }
 
-	private ICallbackRegistration subscribe(IViewPointerHandler? pointer, IViewScrollHandler? scroll, IViewMagnifyHandler? magnify, CallbackScope owner) {
+	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self.subscribe(null, null, null, handler, owner); }
+
+	private ICallbackRegistration subscribe(IViewPointerHandler? pointer, IViewScrollHandler? scroll, IViewMagnifyHandler? magnify, IViewTouchHandler? touch, CallbackScope owner) {
 		self.requireOpen();
 		self._input.pollCompletion();
 		for (int index = self._inputs.length - 1; index >= 0; index--) { if (!self._inputs.get(index).isOpen()) { self._inputs.remove(index); } }
-		var registration = ShimViewInput(pointer, scroll, magnify);
+		var registration = ShimViewInput(pointer, scroll, magnify, touch);
 		registration.activate(self._input, owner);
 		self._inputs.push(registration);
 		return registration;
@@ -649,6 +664,8 @@ class ShimNodeView implements IShimView {
 	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { return self._node.onScroll(handler, owner); }
 
 	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self._node.onMagnify(handler, owner); }
+
+	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self._node.onTouch(handler, owner); }
 
 	public CallbackCancellation close() { return self._node.close(); }
 

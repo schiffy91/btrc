@@ -1,0 +1,178 @@
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.System.Platform;
+import Library.UI.Native.App;
+import Library.UI.Native.IWindow;
+
+/* One key with exactly these modifiers held. Text names a chord as
+ * modifiers and a key joined by '+', in any case: "Primary+Shift+Z",
+ * "Ctrl+Alt+Delete", "Cmd+,". Modifiers are Shift, Ctrl (Control), Alt
+ * (Option, Opt), Cmd (Command, Super, Meta) and Primary, which is Cmd on
+ * Apple targets and Ctrl elsewhere. Keys are the letters, the digits, Escape
+ * (Esc), Enter (Return), Space, Tab, Backspace, Delete, Home, End, PageUp,
+ * PageDown, Left, Right, Up, Down, and the characters [ ] - = , . / */
+class KeyChord {
+	public AppKeyCode key;
+	public AppKeyModifiers modifiers;
+
+	public KeyChord(AppKeyCode key, AppKeyModifiers? modifiers = null) {
+		if (key == APP_KEY_UNKNOWN) { throw "A key chord needs a key"; }
+		self.key = key;
+		self.modifiers = modifiers == null ? AppKeyModifiers(false, false, false, false) : modifiers;
+	}
+
+	/* The modifier menus and shortcuts lead with on this target. */
+	class bool primaryIsCommand() { return Platform.isApple(); }
+
+	/* A press or a repeat of the key with exactly the chord's modifiers. */
+	public bool matches(AppKeyboardEvent event) {
+		if (event.action == APP_KEY_RELEASED || event.key != self.key) { return false; }
+		var held = event.modifiers;
+		var wanted = self.modifiers;
+		return held.shift == wanted.shift && held.control == wanted.control && held.alt == wanted.alt && held.command == wanted.command;
+	}
+
+	public bool equals(KeyChord other) { return other != null && other.key == self.key && other.modifiers.shift == self.modifiers.shift && other.modifiers.control == self.modifiers.control && other.modifiers.alt == self.modifiers.alt && other.modifiers.command == self.modifiers.command; }
+
+	/* Canonical text: Ctrl, Alt, Shift, Cmd, then the key. */
+	public string toString() {
+		Vector<string> parts = [];
+		if (self.modifiers.control) { parts.push("Ctrl"); }
+		if (self.modifiers.alt) { parts.push("Alt"); }
+		if (self.modifiers.shift) { parts.push("Shift"); }
+		if (self.modifiers.command) { parts.push("Cmd"); }
+		parts.push(KeyChord.keyName(self.key));
+		return Strings.join(parts, "+");
+	}
+
+	class KeyChord parse(string text) {
+		if (text == null || text.trim().isEmpty()) { throw "Key chord text is empty"; }
+		string remaining = text.trim();
+		bool shift = false;
+		bool control = false;
+		bool alt = false;
+		bool command = false;
+		/* The key is whatever follows the last '+' that is not itself the key. */
+		while (true) {
+			int plus = remaining.indexOf("+");
+			if (plus <= 0 || plus == remaining.length - 1) { break; }
+			string modifier = remaining.substring(0, plus).trim().toLower();
+			remaining = remaining.substring(plus + 1, remaining.length - plus - 1).trim();
+			if (modifier == "shift") { shift = true; }
+			else if (modifier == "ctrl" || modifier == "control") { control = true; }
+			else if (modifier == "alt" || modifier == "option" || modifier == "opt") { alt = true; }
+			else if (modifier == "cmd" || modifier == "command" || modifier == "super" || modifier == "meta") { command = true; }
+			else if (modifier == "primary") { if (KeyChord.primaryIsCommand()) { command = true; } else { control = true; } }
+			else { throw f"Key chord '{text}': unknown modifier '{modifier}'"; }
+		}
+		var key = KeyChord.keyNamed(remaining);
+		if (key == APP_KEY_UNKNOWN) { throw f"Key chord '{text}': unknown key '{remaining}'"; }
+		return KeyChord(key, AppKeyModifiers(shift, control, alt, command));
+	}
+
+	class Vector<string> keyNames() { return ["", "Escape", "Enter", "Space", "Left", "Right", "Up", "Down", "Tab", "Backspace", "A", "D", "S", "W", "LeftShift", "RightShift", "LeftAlt", "RightAlt", "C", "V", "X", "Home", "End", "Delete", "Z", "Q", "[", "]", "B", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "R", "T", "U", "Y", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "=", ",", ".", "/", "PageUp", "PageDown"]; }
+
+	class string keyName(AppKeyCode key) {
+		var names = KeyChord.keyNames();
+		int index = (int)key;
+		return index > 0 && index < names.length ? names.get(index) : "";
+	}
+
+	class AppKeyCode keyNamed(string name) {
+		string wanted = name.toLower();
+		if (wanted == "esc") { return APP_KEY_ESCAPE; }
+		if (wanted == "return") { return APP_KEY_ENTER; }
+		var names = KeyChord.keyNames();
+		for (int index = 1; index < names.length; index++) {
+			string candidate = names.get(index);
+			/* Modifier keys are not chord keys. */
+			if (candidate.endsWith("Shift") || candidate.endsWith("Alt")) { continue; }
+			if (candidate.toLower() == wanted) { return (AppKeyCode)index; }
+		}
+		return APP_KEY_UNKNOWN;
+	}
+}
+
+/* A chord's action, for IKeyChordHandler. */
+interface IKeyChordHandler { void chord(int action, AppKeyboardEvent event); }
+
+/* Configurable shortcuts: actions (the caller's numbers) bound to chords.
+ * A chord belongs to one action at a time, so binding it again moves it;
+ * an action can have several chords. As a window's key handler it calls
+ * its IKeyChordHandler for the first chord a key press matches and
+ * consumes that press. Repeats count only for chords bound with
+ * `repeats`. */
+class KeyChordMap implements IWindowKeyHandler {
+	private Vector<KeyChord> _chords = [];
+	private Vector<int> _actions = [];
+	private Vector<bool> _repeats = [];
+	private IKeyChordHandler? _handler;
+
+	public KeyChordMap(IKeyChordHandler? handler = null) { self._handler = handler; }
+
+	public void setHandler(IKeyChordHandler? handler) { self._handler = handler; }
+
+	public int length() { return self._chords.length; }
+
+	private int indexOf(KeyChord chord) {
+		for (int index = 0; index < self._chords.length; index++) { if (self._chords.get(index).equals(chord)) { return index; } }
+		return -1;
+	}
+
+	public void bind(int action, KeyChord chord, bool repeats = false) {
+		if (chord == null) { throw "Key chord is missing"; }
+		int index = self.indexOf(chord);
+		if (index >= 0) {
+			self._actions.set(index, action);
+			self._repeats.set(index, repeats);
+			return;
+		}
+		self._chords.push(chord);
+		self._actions.push(action);
+		self._repeats.push(repeats);
+	}
+
+	/* KeyChord.parse(text), bound to `action`. */
+	public void bindText(int action, string text, bool repeats = false) { self.bind(action, KeyChord.parse(text), repeats); }
+
+	public void unbind(KeyChord chord) {
+		int index = self.indexOf(chord);
+		if (index < 0) { return; }
+		self._chords.remove(index);
+		self._actions.remove(index);
+		self._repeats.remove(index);
+	}
+
+	public void unbindAction(int action) {
+		for (int index = self._chords.length - 1; index >= 0; index--) {
+			if (self._actions.get(index) == action) { self._chords.remove(index); self._actions.remove(index); self._repeats.remove(index); }
+		}
+	}
+
+	public Vector<KeyChord> chordsFor(int action) {
+		Vector<KeyChord> found = [];
+		for (int index = 0; index < self._chords.length; index++) { if (self._actions.get(index) == action) { found.push(self._chords.get(index)); } }
+		return found;
+	}
+
+	/* The action a key event triggers, or -1. */
+	public int actionFor(AppKeyboardEvent event) {
+		for (int index = 0; index < self._chords.length; index++) {
+			if (event.action == APP_KEY_REPEATED && !self._repeats.get(index)) { continue; }
+			if (self._chords.get(index).matches(event)) { return self._actions.get(index); }
+		}
+		return -1;
+	}
+
+	public bool key(AppKeyboardEvent event) {
+		var handler = self._handler;
+		if (handler == null) { return false; }
+		for (int index = 0; index < self._chords.length; index++) {
+			if (event.action == APP_KEY_REPEATED && !self._repeats.get(index)) { continue; }
+			if (!self._chords.get(index).matches(event)) { continue; }
+			handler.chord(self._actions.get(index), event);
+			return true;
+		}
+		return false;
+	}
+}

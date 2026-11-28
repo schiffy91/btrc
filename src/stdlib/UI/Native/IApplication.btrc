@@ -1,5 +1,8 @@
 import Library.Interop.Callback;
 import Library.Media.Image;
+import Library.UI.Native.App;
+import Library.UI.Native.IView;
+import Library.UI.Native.Menu;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.IButton;
 import Library.UI.Native.ITextField;
@@ -83,6 +86,19 @@ interface IApplication {
 	ISelect createSelect();
 	IScrollView createScrollView();
 	IGrid createGrid(int columns, int rows, double columnSpacing, double rowSpacing);
+	/* The modifier keys held now, whatever event is being handled. */
+	AppKeyModifiers modifierState();
+	/* Native menus (Library.UI.Native.Menu). A chosen item reaches the
+	 * handler on the UI executor after its menu closes; cancelling the
+	 * registration drops what is still queued. A context menu pops up on the
+	 * executor turn after the request, at view-local (x, y), and tracks in a
+	 * nested native loop excluded from executor fairness. A provider without
+	 * the native menu throws, as hasSystemMenuBar and hasNativeContextMenus
+	 * say beforehand. */
+	bool hasSystemMenuBar();
+	bool hasNativeContextMenus();
+	ICallbackRegistration setMenuBar(MenuBar bar, IMenuHandler handler, CallbackScope owner);
+	ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner);
 	void post(IApplicationWork work);
 	/* UI-thread, never inline. Delayed work shares the application capacity,
 	 * may run later than its delay, and is canceled by application shutdown.

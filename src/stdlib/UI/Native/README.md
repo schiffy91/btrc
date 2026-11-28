@@ -128,6 +128,68 @@ return true to consume an event. A consumed press captures drag/release until
 release, focus loss, detach, cancellation or close. Coordinates are view-local,
 top-left logical points. `IWindow.onKey` routes keys before the focused control.
 
+`GUI.modifierState()` returns the `AppKeyModifiers` held right now, outside
+any event (macOS reads the session's state; the shim provider its
+platform's). `Library.UI.Native.KeyChords` makes shortcuts configurable:
+`KeyChord.parse("Primary+Shift+Z")` reads a chord (`Primary` is Cmd on Apple
+targets and Ctrl elsewhere), and a `KeyChordMap` binds the caller's action
+numbers to chords, rebinds and unbinds them, and as an `IWindowKeyHandler`
+calls its `IKeyChordHandler` for the first chord a key press matches.
+`AppKeyCode` covers every letter and digit, `- = , . /` and the page keys
+(the page keys only on macOS for now).
+
+`IView.onTouch` delivers raw touch frames (`AppTouchEvent`): every touch on
+the surface with a stable id, its phase (began, moved, stationary, ended,
+cancelled), its normalized position and the same position in points of the
+surface, and a monotonic timestamp. A stream belongs to the view whose
+handler consumed its first frame. `GUI.touchCapability()` says which streams
+the target delivers and why the others are missing:
+
+| Target | Touches |
+| --- | --- |
+| macOS | indirect (trackpad) through `NSTouch`, with the view's `allowedTouchTypes` set to indirect |
+| iOS | direct (screen), every finger of each `UIEvent` |
+| Linux (Wayland) | none: Wayland gives clients no raw touchpad contacts, and `wl_touch` is not bound yet |
+| Windows | none: precision-touchpad contacts come only as Raw Input HID reports, which the provider does not parse |
+| Android | none: the view bridge forwards only the first pointer of a `MotionEvent`, as the mouse |
+
+On the other targets `onTouch` subscriptions are accepted and never called.
+Scroll (with phase and momentum phase) and magnify events keep arriving for
+mice and for the same fingers.
+
+`Library.UI.Native.TouchGestures` recognizes gestures from those frames: a
+`TouchGestureSet` hands each frame to every recognizer it holds, so they run
+at the same time. `PinchGestureRecognizer` (scale and centroid),
+`PanGestureRecognizer` (centroid translation for a range of finger counts),
+`RotateGestureRecognizer` and `SwipeGestureRecognizer` each take a finger
+count and report a phase and a velocity, which an ended gesture can hand to
+momentum. A custom recognizer implements `ITouchGestureRecognizer` and can
+measure with `TouchCluster` and `TouchVelocity`. On macOS the system keeps
+the trackpad's three- and four-finger swipes when they are turned on in
+System Settings: the view sees those touches cancelled, so a recognizer with
+the same finger count reports `APP_GESTURE_CANCELLED` or nothing. Keep
+another path to anything such a gesture does.
+
+`Library.UI.Native.TouchRecording` replays a recorded stream headless.
+`TouchRecording.parse` reads a small text form (`surface`, `frame` and
+`touch` lines) and `replay` runs it through the `TouchFrameAssembler` the shim
+provider builds frames with; [TouchGestures.btrc](../../../../tests/corpus/stdlib/TouchGestures.btrc)
+is the example.
+
+`Library.UI.Native.Menu` describes native menus: a `Menu` of action items
+(the caller's positive ids, a title, enabled, checked and an optional
+`KeyChord` key equivalent), separators and submenus. `GUI.showContextMenu(view,
+x, y, menu, handler, owner)` pops one up over a view at view-local points on
+the executor turn after the call, never inside the input handler that asks,
+and `GUI.setMenuBar(bar, handler, owner)` installs a `MenuBar` in the system
+menu bar until the registration is cancelled (macOS adds the application menu
+with Settings, Hide and Quit, and the Window menu). The chosen id reaches
+`IMenuHandler.menuItemChosen` on the UI executor after the menu closes. Only
+macOS has both today: the shim provider's C contract has no menus, so on
+Linux, Windows, Android and iOS `GUI.hasSystemMenuBar()` and
+`GUI.hasNativeContextMenus()` are false and the two calls throw; draw menus in
+a window there.
+
 `GUI.chooseDirectory(request)` runs the provider's modal directory picker
 (see `IDirectoryPicker.btrc`). `GUI.chooseFile(request)` runs the provider's
 modal file and folder picker (see `IFilePicker.btrc`), supporting single/multiple
@@ -147,7 +209,7 @@ pipelines and readbacks created through it. Call `poll()` from scheduled UI
 work until it returns true, then `beginFrame(...)` refreshes backing-pixel
 dimensions after layout and skips hidden/empty views; take `frameRenderer()`
 after it, because an offscreen-backed view resizes by making a new renderer.
-`frameRenderer().pass()` is the frame's render pass. Create pipelines of
+`frameRenderer().pass()` is the frame's render pass. `setExtendedDynamicRange(true)` asks for an HDR swapchain on macOS; `currentEdrHeadroom()` and `potentialEdrHeadroom()` report how far above SDR white the view's display can go now and at most (1.0 on SDR displays and on the shim provider). Create pipelines of
 `@gpu vertex` and `@gpu pixel` functions with
 `view.createPipeline(vertexFunction, pixelFunction, state)` and captures with
 `view.readback(...)` so the view closes them before its device. On macOS a frame is

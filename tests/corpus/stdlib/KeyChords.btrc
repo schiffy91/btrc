@@ -1,0 +1,78 @@
+import Library.Core.Collections.Vector;
+import Library.Testing;
+import Library.UI.Native.App;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.KeyChords;
+
+enum EditorAction {
+	EDITOR_UNDO = 1,
+	EDITOR_REDO = 2,
+	EDITOR_ZOOM_IN = 3,
+	EDITOR_SETTINGS = 4,
+	EDITOR_NEXT = 5
+};
+
+class ActionLog implements IKeyChordHandler {
+	public Vector<int> actions = [];
+	public void chord(int action, AppKeyboardEvent event) { self.actions.push(action); }
+}
+
+AppKeyboardEvent press(AppKeyCode key, bool shift, bool control, bool alt, bool command) { return AppKeyboardEvent(APP_KEY_PRESSED, key, AppKeyModifiers(shift, control, alt, command)); }
+
+void parseInvalid() { KeyChord.parse("Hyper+Z"); }
+
+void parseUnknownKey() { KeyChord.parse("Ctrl+F13"); }
+
+/* '+' is Shift and '=' on most layouts, so it is no chord key. */
+void parsePlus() { KeyChord.parse("Cmd++"); }
+
+int main() {
+	var redo = KeyChord.parse("ctrl + shift + z");
+	Expect.strEq(redo.toString(), "Ctrl+Shift+Z");
+	Expect.strEq(KeyChord.parse("Option+Cmd+,").toString(), "Alt+Cmd+,", "a punctuation key after '+'");
+	Expect.throws(parsePlus, "unknown key '+'");
+	Expect.strEq(KeyChord.parse("esc").toString(), "Escape");
+	Expect.strEq(KeyChord.parse("PageDown").toString(), "PageDown");
+	Expect.strEq(KeyChord.parse("Shift+9").toString(), "Shift+9");
+	Expect.throws(parseInvalid, "unknown modifier 'hyper'");
+	Expect.throws(parseUnknownKey, "unknown key 'F13'");
+
+	var primary = KeyChord.parse("Primary+Z");
+	Expect.boolEq(primary.modifiers.command, KeyChord.primaryIsCommand(), "Primary is Cmd on Apple targets");
+	Expect.boolEq(primary.modifiers.control, !KeyChord.primaryIsCommand(), "and Ctrl elsewhere");
+
+	Expect.isTrue(redo.matches(press(APP_KEY_Z, true, true, false, false)));
+	Expect.isFalse(redo.matches(press(APP_KEY_Z, false, true, false, false)), "every modifier must match");
+	Expect.isFalse(redo.matches(press(APP_KEY_Z, true, true, true, false)), "an extra modifier does not match");
+	Expect.isFalse(redo.matches(AppKeyboardEvent(APP_KEY_RELEASED, APP_KEY_Z, AppKeyModifiers(true, true, false, false))), "a release is not a chord");
+
+	var log = ActionLog();
+	var map = KeyChordMap(log);
+	IWindowKeyHandler handler = map;
+	map.bindText((int)EDITOR_UNDO, "Ctrl+Z");
+	map.bind((int)EDITOR_REDO, redo);
+	map.bindText((int)EDITOR_REDO, "Ctrl+Y");
+	map.bindText((int)EDITOR_ZOOM_IN, "Ctrl+=", true);
+	map.bindText((int)EDITOR_SETTINGS, "Ctrl+,");
+	map.bindText((int)EDITOR_NEXT, "Ctrl+Y");
+	Expect.intEq(map.length(), 5, "rebinding a chord moves it");
+	Expect.intEq(map.chordsFor((int)EDITOR_REDO).length, 1);
+	Expect.intEq(map.actionFor(press(APP_KEY_Y, false, true, false, false)), (int)EDITOR_NEXT);
+
+	Expect.isTrue(handler.key(press(APP_KEY_Z, false, true, false, false)));
+	Expect.isTrue(handler.key(press(APP_KEY_Z, true, true, false, false)));
+	Expect.isFalse(handler.key(press(APP_KEY_Z, false, false, false, false)), "a plain key is left for the focused control");
+	Expect.isFalse(handler.key(AppKeyboardEvent(APP_KEY_REPEATED, APP_KEY_Z, AppKeyModifiers(false, true, false, false))), "undo does not repeat");
+	Expect.isTrue(handler.key(AppKeyboardEvent(APP_KEY_REPEATED, APP_KEY_EQUAL, AppKeyModifiers(false, true, false, false))), "zoom repeats while held");
+	Expect.isTrue(handler.key(press(APP_KEY_COMMA, false, true, false, false)));
+	map.unbindAction((int)EDITOR_UNDO);
+	Expect.isFalse(handler.key(press(APP_KEY_Z, false, true, false, false)), "an unbound action no longer fires");
+	map.unbind(KeyChord.parse("Ctrl+,"));
+	Expect.intEq(map.actionFor(press(APP_KEY_COMMA, false, true, false, false)), -1);
+
+	Vector<string> fired = [];
+	for action in log.actions { fired.push(f"{action}"); }
+	Expect.strEq(fired.join(" "), "1 2 3 4");
+	printf("PASS: key chords %s\n", fired.join(" "));
+	return 0;
+}

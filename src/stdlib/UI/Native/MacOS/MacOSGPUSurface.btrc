@@ -28,10 +28,13 @@ class MacOSGPUSurface {
 			if (view == null || layer == null) { throw "Cannot create native GPU view"; }
 			self._view = view;
 			self._layer = layer;
+			/* Layer hosting: assign the layer before setWantsLayer(true), so AppKit
+			 * makes no backing layer of its own to stretch on resize. */
+			view.setLayer(layer);
 			view.setWantsLayer(true);
 			// NSView defaults to unclipped on macOS 14+, unlike a rendering surface.
 			view.setClipsToBounds(true);
-			view.setLayer(layer);
+			layer.btrcConfigureLayerGeometry();
 		} catch (string error) {
 			self.close();
 			throw error;
@@ -79,6 +82,18 @@ class MacOSGPUSurface {
 		return layer.wantsExtendedDynamicRangeContent();
 	}
 
+	public double currentEdrHeadroom() {
+		var view = self.nativeView();
+		var layer = self._layer;
+		return layer == null ? 1.0 : layer.btrcCurrentEdrHeadroomForView(view);
+	}
+
+	public double potentialEdrHeadroom() {
+		var view = self.nativeView();
+		var layer = self._layer;
+		return layer == null ? 1.0 : layer.btrcPotentialEdrHeadroomForView(view);
+	}
+
 	public void refreshBackingSize() {
 		var view = self.nativeView();
 		var bounds = view.bounds();
@@ -93,10 +108,7 @@ class MacOSGPUSurface {
 		self._backingScale = nextScale;
 		var layer = self._layer;
 		if (layer == null) { throw "GPU surface is closed"; }
-		layer.setContentsScale(self._backingScale);
-		backing.size.width = (double)self._pixelWidth;
-		backing.size.height = (double)self._pixelHeight;
-		layer.setDrawableSize(backing.size);
+		layer.btrcSyncGeometryToView(view, self._backingScale, (double)self._pixelWidth, (double)self._pixelHeight);
 	}
 
 	public void close() {

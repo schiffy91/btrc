@@ -237,7 +237,21 @@ ImageAtlasCoordinate imageAtlasCoordinate(int slot, float pageSize, float cellSi
 	}
 
 	Float4 color = Float4(0.13f, 0.13f, 0.15f, 1.0f);
-	if (inBounds) {
+	if (tile.thumbnailSlot < 0 && tile.microSlot < 0) {
+		/* Nothing decoded yet: a lifted tile with a small loading ring. */
+		Float4 placeholder = sdf > -2.0f ? Float4(0.22f, 0.22f, 0.245f, 1.0f) : Float4(0.165f, 0.165f, 0.18f, 1.0f);
+		Float2 centered = (local - Float2(0.5f, 0.5f)) * tile.rect.zw;
+		float shortest = min(tile.rect.z, tile.rect.w);
+		if (shortest >= 18.0f) {
+			float ringRadius = clamp(shortest * 0.09f, 5.0f, 12.0f);
+			float distance = length(centered);
+			float ringOffset = distance - ringRadius;
+			float ring = (1.0f - smoothstep(0.5f, 1.7f, max(ringOffset, -ringOffset))) * 0.55f;
+			float centre = (1.0f - smoothstep(1.1f, 2.3f, distance)) * 0.45f;
+			placeholder = mix(placeholder, Float4(0.58f, 0.60f, 0.65f, 1.0f), max(ring, centre));
+		}
+		color = Float4(placeholder.rgb, 1.0f);
+	} else if (inBounds) {
 		if (tile.thumbnailSlot >= 0) {
 			ImageAtlasCoordinate cell = imageAtlasCoordinate(tile.thumbnailSlot, params.thumbnailPageSize, params.thumbnailCellSize, params.thumbnailCellsPerRow, params.thumbnailCellsPerLayer, uv);
 			color = thumbnailAtlas.sampleLevel(cell.uv, cell.layer, 0.0f);
@@ -683,7 +697,9 @@ class ImageGrid {
 	}
 
 	/* Compute visible tile instances from cached document layout; the next grid draw uploads them. */
-	public int prepareVisibleGrid(IImageGridSource source, Vector<int> visibleOrder, ImageThumbnailAtlas thumbnailAtlas, float viewportW, float viewportH) {
+	/* Without a micro atlas every tile names its micro cell; with one, only
+	 * uploaded cells do, and the others draw the loading placeholder. */
+	public int prepareVisibleGrid(IImageGridSource source, Vector<int> visibleOrder, ImageThumbnailAtlas thumbnailAtlas, float viewportW, float viewportH, ImageMicroAtlas? microAtlas = null) {
 		self.lastVisibleRects = [];
 		int total = visibleOrder.length;
 		if (total == 0 || viewportW <= 1.0f || viewportH <= 1.0f) { return 0; }
@@ -715,7 +731,7 @@ class ImageGrid {
 				float h = self._docH.get(pos);
 				if (docY + h < viewTop || docY > viewBot) { continue; }
 				int itemIdx = visibleOrder.get(pos);
-				self.pushInstance(instanceCount, source, itemIdx, thumbnailAtlas, self._docX.get(pos), docY - viewTop, self._docW.get(pos), h);
+				self.pushInstance(instanceCount, source, itemIdx, microAtlas, thumbnailAtlas, self._docX.get(pos), docY - viewTop, self._docW.get(pos), h);
 				instanceCount++;
 			}
 		} else {
@@ -734,7 +750,7 @@ class ImageGrid {
 				float h = self._docH.get(pos);
 				if (docY + h < viewTop) { continue; }
 				int itemIdx = visibleOrder.get(pos);
-				self.pushInstance(instanceCount, source, itemIdx, thumbnailAtlas, self._docX.get(pos), docY - viewTop, self._docW.get(pos), h);
+				self.pushInstance(instanceCount, source, itemIdx, microAtlas, thumbnailAtlas, self._docX.get(pos), docY - viewTop, self._docW.get(pos), h);
 				instanceCount++;
 			}
 		}
@@ -742,9 +758,9 @@ class ImageGrid {
 		return instanceCount;
 	}
 
-	private void pushInstance(int slotIdx, IImageGridSource source, int itemIdx, ImageThumbnailAtlas thumbnailAtlas, float x, float y, float w, float h) {
+	private void pushInstance(int slotIdx, IImageGridSource source, int itemIdx, ImageMicroAtlas? microAtlas, ImageThumbnailAtlas thumbnailAtlas, float x, float y, float w, float h) {
 		int state = source.itemDimmed(itemIdx) ? IMAGE_GRID_TILE_DIMMED : (source.itemFlagged(itemIdx) ? IMAGE_GRID_TILE_FLAGGED : IMAGE_GRID_TILE_NORMAL);
-		var tile = ImageGrid.tile(x, y, w, h, itemIdx, thumbnailAtlas.lookupSlot(itemIdx), source.itemAspectRatio(itemIdx));
+		var tile = ImageGrid.tile(x, y, w, h, ImageGrid.microSlotOf(microAtlas, itemIdx), thumbnailAtlas.lookupSlot(itemIdx), source.itemAspectRatio(itemIdx));
 		tile.selected = itemIdx == self.selectedItemIndex ? 1 : 0;
 		tile.state = state;
 		tile.hovered = itemIdx == self.hoveredItemIndex ? 1 : 0;
@@ -752,12 +768,15 @@ class ImageGrid {
 		self.lastVisibleRects.push(ImageGridTileRect(itemIdx, x, y, w, h));
 	}
 
-	/* A plain tile: not selected, flagged, dimmed or hovered. The micro atlas
-	 * holds one cell per item, at the item's index. */
-	class ImageGridTile tile(float x, float y, float w, float h, int itemIdx, int thumbnailSlot, float aspect) {
+	/* The micro atlas holds one cell per item, at the item's index: the
+	 * item's index when that cell is uploaded (or no atlas is given), else -1. */
+	class int microSlotOf(ImageMicroAtlas? microAtlas, int itemIdx) { return microAtlas == null || microAtlas.hasSlot(itemIdx) ? itemIdx : -1; }
+
+	/* A plain tile: not selected, flagged, dimmed or hovered. */
+	class ImageGridTile tile(float x, float y, float w, float h, int microSlot, int thumbnailSlot, float aspect) {
 		ImageGridTile tile;
 		tile.rect = Float4(x, y, w, h);
-		tile.microSlot = itemIdx;
+		tile.microSlot = microSlot;
 		tile.thumbnailSlot = thumbnailSlot;
 		tile.selected = 0;
 		tile.state = IMAGE_GRID_TILE_NORMAL;
@@ -833,7 +852,7 @@ class ImageGrid {
 		float w = (float)target.width();
 		float h = (float)target.height();
 		self.drawInto(target.format());
-		int count = self.prepareVisibleGrid(source, visibleOrder, thumbnailAtlas, w, h);
+		int count = self.prepareVisibleGrid(source, visibleOrder, thumbnailAtlas, w, h, microAtlas);
 		var params = self.gridParams(w, h, microAtlas, thumbnailAtlas, self.fit, self.shape, self.cornerRadiusPx);
 		GPUCommandBatch batch = GPUCommandBatch.begin(self._device);
 		var pass = batch.beginRenderPass(GPURenderTargets().color(target, GPU_LOAD_CLEAR, (double)self.bgRed, (double)self.bgGreen, (double)self.bgBlue, 1.0));
@@ -847,7 +866,7 @@ class ImageGrid {
 	}
 
 	public int renderGridToSurface(GPUSurfaceRenderer surface, IImageGridSource source, Vector<int> visibleOrder, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, float viewportW, float viewportH) {
-		int count = self.prepareVisibleGrid(source, visibleOrder, thumbnailAtlas, viewportW, viewportH);
+		int count = self.prepareVisibleGrid(source, visibleOrder, thumbnailAtlas, viewportW, viewportH, microAtlas);
 		if (count <= 0) { return 0; }
 		self.drawInto(surface.format());
 		var params = self.gridParams(viewportW, viewportH, microAtlas, thumbnailAtlas, self.fit, self.shape, self.cornerRadiusPx);
@@ -890,9 +909,11 @@ class ImageGrid {
 		return 1;
 	}
 
-	/* The fallback tile at `slot` samples the item's thumbnail when resident. */
-	private void useThumbnail(Array<ImageGridTile> tiles, int slot, ImageThumbnailAtlas thumbnailAtlas, int itemIdx) {
+	/* The fallback tile at `slot` samples the item's thumbnail when resident,
+	 * else its micro cell when uploaded, else draws the loading placeholder. */
+	private void useAtlases(Array<ImageGridTile> tiles, int slot, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, int itemIdx) {
 		var tile = tiles.get(slot);
+		tile.microSlot = ImageGrid.microSlotOf(microAtlas, itemIdx);
 		tile.thumbnailSlot = thumbnailAtlas.lookupSlot(itemIdx);
 		tiles.set(slot, tile);
 	}
@@ -933,7 +954,7 @@ class ImageGrid {
 			float py0 = (viewportH - ph) * 0.5f;
 			int added = self.drawViewerPanel(surface, source, prevItem, previewCache, px0, py0, pw, ph, viewportW, viewportH, fallbackTiles, fbCount, overrideItemIdx, overrideTex);
 			if (added > 0) {
-				self.useThumbnail(fallbackTiles, fbCount, thumbnailAtlas, prevItem);
+				self.useAtlases(fallbackTiles, fbCount, microAtlas, thumbnailAtlas, prevItem);
 				fbCount++;
 			}
 		}
@@ -948,7 +969,7 @@ class ImageGrid {
 			float ny0 = (viewportH - nh) * 0.5f;
 			int added = self.drawViewerPanel(surface, source, nextItem, previewCache, nx0, ny0, nw, nh, viewportW, viewportH, fallbackTiles, fbCount, overrideItemIdx, overrideTex);
 			if (added > 0) {
-				self.useThumbnail(fallbackTiles, fbCount, thumbnailAtlas, nextItem);
+				self.useAtlases(fallbackTiles, fbCount, microAtlas, thumbnailAtlas, nextItem);
 				fbCount++;
 			}
 		}
@@ -967,12 +988,17 @@ class ImageGrid {
 		self.lastViewerPhotoH = ch;
 		int curFb = self.drawViewerPanel(surface, source, curItem, previewCache, cx0, cy0, cw, ch, viewportW, viewportH, fallbackTiles, fbCount, overrideItemIdx, overrideTex);
 		if (curFb > 0) {
-			self.useThumbnail(fallbackTiles, fbCount, thumbnailAtlas, curItem);
+			self.useAtlases(fallbackTiles, fbCount, microAtlas, thumbnailAtlas, curItem);
 			fbCount++;
 		}
 
 		if (fbCount > 0) {
 			self.drawViewerTiles(surface, fallbackTiles, fbCount, microAtlas, thumbnailAtlas, viewportW, viewportH);
+		}
+		if (curFb > 0 && thumbnailAtlas.lookupSlot(curItem) < 0 && !microAtlas.hasSlot(curItem) && cw > 1.0f && ch > 1.0f) {
+			/* Not even a micro cell yet: a light wash marks the photo as loading. */
+			var wash = ImageGrid.previewParams(cx0, cy0, cw, ch, viewportW, viewportH, IMAGE_PREVIEW_GLASS, 0.22f);
+			surface.pass().draw(self._previewPipeline, 6, 1, wash, self._backdropTexture);
 		}
 		return curFb == 0 ? IMAGE_TILE_PREVIEW : (thumbnailAtlas.lookupSlot(curItem) >= 0 ? IMAGE_TILE_THUMBNAIL : IMAGE_TILE_MICRO);
 	}
@@ -1007,7 +1033,7 @@ class ImageGrid {
 		for (int i = 0; i < count; i++) {
 			var slot = slots.get(i);
 			int itemIdx = visibleOrder.get(slot.visiblePos);
-			var tile = ImageGrid.tile(slot.x, slot.y, slot.width, slot.height, itemIdx, thumbnailAtlas.lookupSlot(itemIdx), source.itemAspectRatio(itemIdx));
+			var tile = ImageGrid.tile(slot.x, slot.y, slot.width, slot.height, ImageGrid.microSlotOf(microAtlas, itemIdx), thumbnailAtlas.lookupSlot(itemIdx), source.itemAspectRatio(itemIdx));
 			tile.selected = slot.isActive ? 1 : 0;
 			tile.state = source.itemDimmed(itemIdx) ? IMAGE_GRID_TILE_DIMMED : (source.itemFlagged(itemIdx) ? IMAGE_GRID_TILE_FLAGGED : IMAGE_GRID_TILE_NORMAL);
 			tile.hovered = slot.isHovered && !slot.isActive ? 1 : 0;
@@ -1030,7 +1056,7 @@ class ImageGrid {
 		Array<ImageGridTile> fallbackTiles = Array(1);
 		int added = self.drawViewerPanel(surface, source, itemIdx, previewCache, x0, y0, drawW, drawH, viewportW, viewportH, fallbackTiles, 0);
 		if (added == 0) { return IMAGE_TILE_PREVIEW; }
-		self.useThumbnail(fallbackTiles, 0, thumbnailAtlas, itemIdx);
+		self.useAtlases(fallbackTiles, 0, microAtlas, thumbnailAtlas, itemIdx);
 		self.drawViewerTiles(surface, fallbackTiles, 1, microAtlas, thumbnailAtlas, viewportW, viewportH);
 		return thumbnailAtlas.lookupSlot(itemIdx) >= 0 ? IMAGE_TILE_THUMBNAIL : IMAGE_TILE_MICRO;
 	}
@@ -1064,7 +1090,7 @@ class ImageGrid {
 		float x0 = (viewportW - drawW) * 0.5f;
 		float y0 = (viewportH - drawH) * 0.5f;
 		Array<ImageGridTile> one = Array(1);
-		one.set(0, ImageGrid.tile(x0, y0, drawW, drawH, itemIdx, thumbnailAtlas.lookupSlot(itemIdx), aspect));
+		one.set(0, ImageGrid.tile(x0, y0, drawW, drawH, ImageGrid.microSlotOf(microAtlas, itemIdx), thumbnailAtlas.lookupSlot(itemIdx), aspect));
 		var buffer = self._viewerTiles.upload(one, 1);
 		var params = self.gridParams(viewportW, viewportH, microAtlas, thumbnailAtlas, IMAGE_FIT_COVER, IMAGE_SHAPE_RECT, 0.0f);
 		pass.draw(self._gridPipeline, 6, 1, params, buffer, microAtlas.texture, thumbnailAtlas.texture);

@@ -128,6 +128,8 @@ class FailingView implements IMacOSView {
 
 	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self._view.onMagnify(handler, owner); }
 
+	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self._view.onTouch(handler, owner); }
+
 	public bool isOpen() { return !self._closing && self._view.isOpen(); }
 
 	public double fittingWidth() { return self._view.fittingWidth(); }

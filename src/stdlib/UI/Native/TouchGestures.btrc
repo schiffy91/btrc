@@ -1,0 +1,531 @@
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.UI.Native.App;
+import Library.UI.Native.IView;
+
+/* Gesture recognizers over a view's raw touch frames (IView.onTouch).
+ *
+ * A TouchGestureSet receives the frames and hands every one to each of its
+ * recognizers, so a pinch, a pan and a rotation of the same two fingers are
+ * all reported. Each built-in recognizer takes the number of fingers it
+ * answers to; pan takes a range and follows the centroid as fingers join or
+ * lift inside it. Continuous gestures report BEGAN once past their
+ * threshold, CHANGED per frame, then ENDED when the fingers lift or their
+ * count leaves the recognizer's, or CANCELLED when the system takes the
+ * touches. Velocities are measured over the last `velocityWindow` seconds
+ * of movement and are zero when the fingers rested longer than that before
+ * lifting, so an ENDED gesture's velocity can seed momentum directly.
+ *
+ * Distances are points of the touch surface: for a trackpad the digitizer
+ * (AppTouchEvent.surfaceWidth by surfaceHeight), for a touchscreen the view.
+ * A recognizer that finished or failed waits until every finger has lifted
+ * before it can begin again.
+ *
+ * System gestures. On macOS the trackpad's three- and four-finger swipes
+ * (Mission Control, App Exposé, switching spaces and full-screen apps,
+ * swiping between pages) belong to the system when they are turned on in
+ * System Settings > Trackpad. The view still sees those fingers touch down,
+ * and their touches are cancelled when the system recognizes its gesture, so
+ * a recognizer with the same finger count reports CANCELLED, or nothing if it
+ * had not begun. A three- or four-finger recognizer therefore only works for
+ * people who turned the matching system gesture off (or set it to the other
+ * finger count); keep a keyboard or pointer path for anything it does. Two
+ * fingers stay with the application: pinch, rotation and two-finger scrolling
+ * arrive both as touches and as the magnify and scroll events. */
+
+/* A recognizer sees every frame of one touch stream. */
+interface ITouchGestureRecognizer {
+	void touches(AppTouchEvent event);
+	/* Forget a gesture in progress without reporting it. */
+	void reset();
+}
+
+/* The active touches of one frame, reduced to what gestures measure. */
+class TouchCluster {
+	public Vector<AppTouch> touches = [];
+	public double centroidX = 0.0;
+	public double centroidY = 0.0;
+	/* Mean distance of the touches from their centroid, in points. */
+	public double spread = 0.0;
+	public double timestamp = 0.0;
+
+	class TouchCluster of(AppTouchEvent event) {
+		var cluster = TouchCluster();
+		cluster.timestamp = event.timestamp;
+		for touch in event.touches { if (touch.isActive()) { cluster.touches.push(touch); } }
+		int count = cluster.touches.length;
+		if (count == 0) { return cluster; }
+		double sumX = 0.0;
+		double sumY = 0.0;
+		for touch in cluster.touches { sumX += touch.x; sumY += touch.y; }
+		cluster.centroidX = sumX / (double)count;
+		cluster.centroidY = sumY / (double)count;
+		double distance = 0.0;
+		for touch in cluster.touches { distance += TouchCluster.length(touch.x - cluster.centroidX, touch.y - cluster.centroidY); }
+		cluster.spread = distance / (double)count;
+		return cluster;
+	}
+
+	class double length(double x, double y) { return Math.sqrtDouble(x * x + y * y); }
+
+	public int count() { return self.touches.length; }
+
+	public AppTouch? find(long long id) {
+		for touch in self.touches { if (touch.id == id) { return touch; } }
+		return null;
+	}
+
+	/* The same fingers, whatever their order. */
+	public bool sameTouches(TouchCluster other) {
+		if (other.touches.length != self.touches.length) { return false; }
+		for touch in self.touches { if (other.find(touch.id) == null) { return false; } }
+		return true;
+	}
+
+	/* The mean turn of each touch around the centroid since `previous`, in
+	 * radians, counterclockwise on screen positive. Zero unless both frames
+	 * hold the same two or more touches. */
+	public double rotationSince(TouchCluster previous) {
+		if (self.touches.length < 2 || !self.sameTouches(previous)) { return 0.0; }
+		double total = 0.0;
+		int counted = 0;
+		for touch in self.touches {
+			var before = previous.find(touch.id);
+			if (before == null) { continue; }
+			double nowX = touch.x - self.centroidX;
+			double nowY = touch.y - self.centroidY;
+			double thenX = before.x - previous.centroidX;
+			double thenY = before.y - previous.centroidY;
+			if (TouchCluster.length(nowX, nowY) < 0.5 || TouchCluster.length(thenX, thenY) < 0.5) { continue; }
+			/* y grows downward, so screen-counterclockwise is a negative atan2 turn. */
+			double turn = Math.atan2Double(thenY, thenX) - Math.atan2Double(nowY, nowX);
+			total += TouchCluster.wrap(turn);
+			counted++;
+		}
+		return counted == 0 ? 0.0 : total / (double)counted;
+	}
+
+	class double wrap(double angle) {
+		double pi = Math.PIDouble();
+		while (angle > pi) { angle -= 2.0 * pi; }
+		while (angle <= -pi) { angle += 2.0 * pi; }
+		return angle;
+	}
+}
+
+/* Rate of change of one measurement over its most recent samples. */
+class TouchVelocity {
+	public double window = 0.1;
+	private Vector<double> _times = [];
+	private Vector<double> _values = [];
+
+	public TouchVelocity(double window = 0.1) { self.window = window; }
+
+	public void reset() { self._times.clear(); self._values.clear(); }
+
+	public void add(double timestamp, double value) {
+		self._times.push(timestamp);
+		self._values.push(value);
+		while (self._times.length > 2 && timestamp - self._times.get(1) >= self.window) {
+			self._times.remove(0);
+			self._values.remove(0);
+		}
+	}
+
+	/* Units per second as of `now`; zero once the newest sample is older
+	 * than the window, or with fewer than two samples. */
+	public double perSecond(double now) {
+		int count = self._times.length;
+		if (count < 2) { return 0.0; }
+		double newest = self._times.get(count - 1);
+		if (now - newest > self.window) { return 0.0; }
+		double elapsed = newest - self._times.get(0);
+		if (elapsed < 0.0001) { return 0.0; }
+		return (self._values.get(count - 1) - self._values.get(0)) / elapsed;
+	}
+}
+
+enum TouchGestureState {
+	TOUCH_GESTURE_IDLE,
+	TOUCH_GESTURE_POSSIBLE,
+	TOUCH_GESTURE_ACTIVE,
+	TOUCH_GESTURE_DONE
+};
+
+/* Delivers every frame to every recognizer, so they run at the same time. */
+class TouchGestureSet implements IViewTouchHandler {
+	private Vector<ITouchGestureRecognizer> _recognizers = [];
+
+	public TouchGestureSet add(ITouchGestureRecognizer recognizer) {
+		if (recognizer == null) { throw "Touch gesture recognizer is missing"; }
+		self._recognizers.push(recognizer);
+		return self;
+	}
+
+	public int recognizerCount() { return self._recognizers.length; }
+
+	/* Takes the whole stream, so the view keeps it from begin to end. */
+	public bool touches(AppTouchEvent event) {
+		for recognizer in self._recognizers { recognizer.touches(event); }
+		return true;
+	}
+
+	public void reset() { for recognizer in self._recognizers { recognizer.reset(); } }
+}
+
+class PinchGesture {
+	public AppGesturePhase phase;
+	public int fingers;
+	/* Spread relative to the spread when the fingers came down. */
+	public double scale;
+	public double centroidX;
+	public double centroidY;
+	/* Scale per second. */
+	public double velocity;
+	public double timestamp;
+
+	public PinchGesture(AppGesturePhase phase, int fingers, double scale, double centroidX, double centroidY, double velocity, double timestamp) {
+		self.phase = phase; self.fingers = fingers; self.scale = scale;
+		self.centroidX = centroidX; self.centroidY = centroidY; self.velocity = velocity; self.timestamp = timestamp;
+	}
+}
+
+interface IPinchGestureHandler { void pinch(PinchGesture gesture); }
+
+/* Fingers moving apart or together. Begins when the scale has changed by
+ * `minimumScaleChange` (a fraction of the starting spread). */
+class PinchGestureRecognizer implements ITouchGestureRecognizer {
+	public double minimumScaleChange = 0.05;
+	private IPinchGestureHandler _handler;
+	private int _fingers;
+	private TouchGestureState _state = TOUCH_GESTURE_IDLE;
+	private TouchCluster _previous = TouchCluster();
+	private double _scale = 1.0;
+	private TouchVelocity _velocity = TouchVelocity();
+
+	public PinchGestureRecognizer(IPinchGestureHandler handler, int fingers = 2) {
+		if (handler == null) { throw "Pinch recognizer requires a handler"; }
+		if (fingers < 2 || fingers > 10) { throw "A pinch takes between 2 and 10 fingers"; }
+		self._handler = handler; self._fingers = fingers;
+	}
+
+	public bool isActive() { return self._state == TOUCH_GESTURE_ACTIVE; }
+
+	public void reset() { self._state = TOUCH_GESTURE_IDLE; self._scale = 1.0; self._velocity.reset(); self._previous = TouchCluster(); }
+
+	private void report(AppGesturePhase phase, double timestamp) {
+		double velocity = phase == APP_GESTURE_CANCELLED ? 0.0 : self._velocity.perSecond(timestamp);
+		self._handler.pinch(PinchGesture(phase, self._fingers, self._scale, self._previous.centroidX, self._previous.centroidY, velocity, timestamp));
+	}
+
+	private void finish(AppGesturePhase phase, double timestamp, bool lifted) {
+		if (self._state == TOUCH_GESTURE_ACTIVE) { self.report(phase, timestamp); }
+		self._state = lifted ? TOUCH_GESTURE_IDLE : TOUCH_GESTURE_DONE;
+	}
+
+	public void touches(AppTouchEvent event) {
+		var cluster = TouchCluster.of(event);
+		int count = cluster.count();
+		if (event.isCancelled()) { self.finish(APP_GESTURE_CANCELLED, event.timestamp, count == 0); return; }
+		if (count == 0) { self.finish(APP_GESTURE_ENDED, event.timestamp, true); return; }
+		if (self._state == TOUCH_GESTURE_DONE) { return; }
+		if (count != self._fingers) {
+			if (self._state == TOUCH_GESTURE_ACTIVE || count > self._fingers) { self.finish(APP_GESTURE_ENDED, event.timestamp, false); }
+			else { self._state = TOUCH_GESTURE_IDLE; }
+			return;
+		}
+		if (self._state == TOUCH_GESTURE_IDLE) {
+			self._state = TOUCH_GESTURE_POSSIBLE; self._scale = 1.0; self._previous = cluster;
+			self._velocity.reset(); self._velocity.add(event.timestamp, 1.0);
+			return;
+		}
+		if (cluster.sameTouches(self._previous) && self._previous.spread > 0.5) { self._scale *= cluster.spread / self._previous.spread; }
+		self._previous = cluster;
+		self._velocity.add(event.timestamp, self._scale);
+		if (self._state == TOUCH_GESTURE_POSSIBLE) {
+			if (Math.absDouble(self._scale - 1.0) < self.minimumScaleChange) { return; }
+			self._state = TOUCH_GESTURE_ACTIVE;
+			self.report(APP_GESTURE_BEGAN, event.timestamp);
+			return;
+		}
+		self.report(APP_GESTURE_CHANGED, event.timestamp);
+	}
+}
+
+class PanGesture {
+	public AppGesturePhase phase;
+	public int fingers;
+	/* Centroid travel since the gesture's fingers came down, in points. */
+	public double translationX;
+	public double translationY;
+	public double centroidX;
+	public double centroidY;
+	/* Points per second. */
+	public double velocityX;
+	public double velocityY;
+	public double surfaceWidth;
+	public double surfaceHeight;
+	public double timestamp;
+
+	public PanGesture(AppGesturePhase phase, int fingers, double translationX, double translationY, double centroidX, double centroidY, double velocityX, double velocityY, double surfaceWidth, double surfaceHeight, double timestamp) {
+		self.phase = phase; self.fingers = fingers; self.translationX = translationX; self.translationY = translationY;
+		self.centroidX = centroidX; self.centroidY = centroidY; self.velocityX = velocityX; self.velocityY = velocityY;
+		self.surfaceWidth = surfaceWidth; self.surfaceHeight = surfaceHeight; self.timestamp = timestamp;
+	}
+}
+
+interface IPanGestureHandler { void pan(PanGesture gesture); }
+
+/* The centroid of `minimumFingers` to `maximumFingers` fingers moving
+ * together. A finger joining or lifting inside the range moves the
+ * reference, never the translation. Begins after `slop` points. */
+class PanGestureRecognizer implements ITouchGestureRecognizer {
+	public double slop = 6.0;
+	private IPanGestureHandler _handler;
+	private int _minimum;
+	private int _maximum;
+	private TouchGestureState _state = TOUCH_GESTURE_IDLE;
+	private TouchCluster _previous = TouchCluster();
+	private double _translationX = 0.0;
+	private double _translationY = 0.0;
+	private double _surfaceWidth = 0.0;
+	private double _surfaceHeight = 0.0;
+	private TouchVelocity _velocityX = TouchVelocity();
+	private TouchVelocity _velocityY = TouchVelocity();
+
+	public PanGestureRecognizer(IPanGestureHandler handler, int minimumFingers = 1, int maximumFingers = 0) {
+		if (handler == null) { throw "Pan recognizer requires a handler"; }
+		int maximum = maximumFingers == 0 ? minimumFingers : maximumFingers;
+		if (minimumFingers < 1 || maximum < minimumFingers || maximum > 10) { throw "A pan takes between 1 and 10 fingers, its minimum no more than its maximum"; }
+		self._handler = handler; self._minimum = minimumFingers; self._maximum = maximum;
+	}
+
+	public bool isActive() { return self._state == TOUCH_GESTURE_ACTIVE; }
+
+	public void reset() {
+		self._state = TOUCH_GESTURE_IDLE; self._translationX = 0.0; self._translationY = 0.0;
+		self._velocityX.reset(); self._velocityY.reset(); self._previous = TouchCluster();
+	}
+
+	private void report(AppGesturePhase phase, double timestamp) {
+		bool cancelled = phase == APP_GESTURE_CANCELLED;
+		double vx = cancelled ? 0.0 : self._velocityX.perSecond(timestamp);
+		double vy = cancelled ? 0.0 : self._velocityY.perSecond(timestamp);
+		self._handler.pan(PanGesture(phase, self._previous.count(), self._translationX, self._translationY, self._previous.centroidX, self._previous.centroidY, vx, vy, self._surfaceWidth, self._surfaceHeight, timestamp));
+	}
+
+	private void finish(AppGesturePhase phase, double timestamp, bool lifted) {
+		if (self._state == TOUCH_GESTURE_ACTIVE) { self.report(phase, timestamp); }
+		self._state = lifted ? TOUCH_GESTURE_IDLE : TOUCH_GESTURE_DONE;
+	}
+
+	public void touches(AppTouchEvent event) {
+		var cluster = TouchCluster.of(event);
+		int count = cluster.count();
+		if (event.isCancelled()) { self.finish(APP_GESTURE_CANCELLED, event.timestamp, count == 0); return; }
+		if (count == 0) { self.finish(APP_GESTURE_ENDED, event.timestamp, true); return; }
+		if (self._state == TOUCH_GESTURE_DONE) { return; }
+		if (count > self._maximum) { self.finish(APP_GESTURE_ENDED, event.timestamp, false); return; }
+		if (count < self._minimum) {
+			if (self._state == TOUCH_GESTURE_ACTIVE) { self.finish(APP_GESTURE_ENDED, event.timestamp, false); }
+			else { self._state = TOUCH_GESTURE_IDLE; }
+			return;
+		}
+		self._surfaceWidth = event.surfaceWidth; self._surfaceHeight = event.surfaceHeight;
+		if (self._state == TOUCH_GESTURE_IDLE) {
+			self._state = TOUCH_GESTURE_POSSIBLE; self._translationX = 0.0; self._translationY = 0.0; self._previous = cluster;
+			self._velocityX.reset(); self._velocityY.reset();
+			self._velocityX.add(event.timestamp, 0.0); self._velocityY.add(event.timestamp, 0.0);
+			return;
+		}
+		if (cluster.sameTouches(self._previous)) {
+			self._translationX += cluster.centroidX - self._previous.centroidX;
+			self._translationY += cluster.centroidY - self._previous.centroidY;
+		}
+		self._previous = cluster;
+		self._velocityX.add(event.timestamp, self._translationX);
+		self._velocityY.add(event.timestamp, self._translationY);
+		if (self._state == TOUCH_GESTURE_POSSIBLE) {
+			if (TouchCluster.length(self._translationX, self._translationY) < self.slop) { return; }
+			self._state = TOUCH_GESTURE_ACTIVE;
+			self.report(APP_GESTURE_BEGAN, event.timestamp);
+			return;
+		}
+		self.report(APP_GESTURE_CHANGED, event.timestamp);
+	}
+}
+
+class RotateGesture {
+	public AppGesturePhase phase;
+	public int fingers;
+	/* Radians since the fingers came down, counterclockwise on screen positive. */
+	public double rotation;
+	public double centroidX;
+	public double centroidY;
+	/* Radians per second. */
+	public double velocity;
+	public double timestamp;
+
+	public RotateGesture(AppGesturePhase phase, int fingers, double rotation, double centroidX, double centroidY, double velocity, double timestamp) {
+		self.phase = phase; self.fingers = fingers; self.rotation = rotation;
+		self.centroidX = centroidX; self.centroidY = centroidY; self.velocity = velocity; self.timestamp = timestamp;
+	}
+}
+
+interface IRotateGestureHandler { void rotate(RotateGesture gesture); }
+
+/* Fingers turning around their centroid. Begins after `minimumRotation`
+ * radians. */
+class RotateGestureRecognizer implements ITouchGestureRecognizer {
+	public double minimumRotation = 0.12;
+	private IRotateGestureHandler _handler;
+	private int _fingers;
+	private TouchGestureState _state = TOUCH_GESTURE_IDLE;
+	private TouchCluster _previous = TouchCluster();
+	private double _rotation = 0.0;
+	private TouchVelocity _velocity = TouchVelocity();
+
+	public RotateGestureRecognizer(IRotateGestureHandler handler, int fingers = 2) {
+		if (handler == null) { throw "Rotate recognizer requires a handler"; }
+		if (fingers < 2 || fingers > 10) { throw "A rotation takes between 2 and 10 fingers"; }
+		self._handler = handler; self._fingers = fingers;
+	}
+
+	public bool isActive() { return self._state == TOUCH_GESTURE_ACTIVE; }
+
+	public void reset() { self._state = TOUCH_GESTURE_IDLE; self._rotation = 0.0; self._velocity.reset(); self._previous = TouchCluster(); }
+
+	private void report(AppGesturePhase phase, double timestamp) {
+		double velocity = phase == APP_GESTURE_CANCELLED ? 0.0 : self._velocity.perSecond(timestamp);
+		self._handler.rotate(RotateGesture(phase, self._fingers, self._rotation, self._previous.centroidX, self._previous.centroidY, velocity, timestamp));
+	}
+
+	private void finish(AppGesturePhase phase, double timestamp, bool lifted) {
+		if (self._state == TOUCH_GESTURE_ACTIVE) { self.report(phase, timestamp); }
+		self._state = lifted ? TOUCH_GESTURE_IDLE : TOUCH_GESTURE_DONE;
+	}
+
+	public void touches(AppTouchEvent event) {
+		var cluster = TouchCluster.of(event);
+		int count = cluster.count();
+		if (event.isCancelled()) { self.finish(APP_GESTURE_CANCELLED, event.timestamp, count == 0); return; }
+		if (count == 0) { self.finish(APP_GESTURE_ENDED, event.timestamp, true); return; }
+		if (self._state == TOUCH_GESTURE_DONE) { return; }
+		if (count != self._fingers) {
+			if (self._state == TOUCH_GESTURE_ACTIVE || count > self._fingers) { self.finish(APP_GESTURE_ENDED, event.timestamp, false); }
+			else { self._state = TOUCH_GESTURE_IDLE; }
+			return;
+		}
+		if (self._state == TOUCH_GESTURE_IDLE) {
+			self._state = TOUCH_GESTURE_POSSIBLE; self._rotation = 0.0; self._previous = cluster;
+			self._velocity.reset(); self._velocity.add(event.timestamp, 0.0);
+			return;
+		}
+		self._rotation += cluster.rotationSince(self._previous);
+		self._previous = cluster;
+		self._velocity.add(event.timestamp, self._rotation);
+		if (self._state == TOUCH_GESTURE_POSSIBLE) {
+			if (Math.absDouble(self._rotation) < self.minimumRotation) { return; }
+			self._state = TOUCH_GESTURE_ACTIVE;
+			self.report(APP_GESTURE_BEGAN, event.timestamp);
+			return;
+		}
+		self.report(APP_GESTURE_CHANGED, event.timestamp);
+	}
+}
+
+/* Bits, so a recognizer can accept several directions. */
+enum SwipeDirection {
+	SWIPE_LEFT = 1,
+	SWIPE_RIGHT = 2,
+	SWIPE_UP = 4,
+	SWIPE_DOWN = 8
+};
+
+/* A discrete gesture: reported once, when recognized. */
+class SwipeGesture {
+	public SwipeDirection direction;
+	public int fingers;
+	/* Points per second at recognition. */
+	public double velocityX;
+	public double velocityY;
+	public double timestamp;
+
+	public SwipeGesture(SwipeDirection direction, int fingers, double velocityX, double velocityY, double timestamp) {
+		self.direction = direction; self.fingers = fingers; self.velocityX = velocityX; self.velocityY = velocityY; self.timestamp = timestamp;
+	}
+}
+
+interface ISwipeGestureHandler { void swipe(SwipeGesture gesture); }
+
+/* `fingers` fingers moving quickly along one axis. Recognized once the
+ * centroid has covered `minimumDistance` points along a direction in
+ * `directions` (a mask of SwipeDirection bits), at least `axisRatio` times
+ * its travel across that axis, at `minimumSpeed` points per second or more,
+ * within `maximumDuration` seconds of the fingers coming down. */
+class SwipeGestureRecognizer implements ITouchGestureRecognizer {
+	public double minimumDistance = 30.0;
+	public double minimumSpeed = 150.0;
+	public double maximumDuration = 0.5;
+	public double axisRatio = 2.0;
+	private ISwipeGestureHandler _handler;
+	private int _fingers;
+	private int _directions;
+	private TouchGestureState _state = TOUCH_GESTURE_IDLE;
+	private TouchCluster _previous = TouchCluster();
+	private double _startTime = 0.0;
+	private double _travelX = 0.0;
+	private double _travelY = 0.0;
+	private TouchVelocity _velocityX = TouchVelocity();
+	private TouchVelocity _velocityY = TouchVelocity();
+
+	public SwipeGestureRecognizer(ISwipeGestureHandler handler, int fingers, int directions = 15) {
+		if (handler == null) { throw "Swipe recognizer requires a handler"; }
+		if (fingers < 1 || fingers > 10) { throw "A swipe takes between 1 and 10 fingers"; }
+		if (directions <= 0 || directions > 15) { throw "A swipe needs at least one SwipeDirection"; }
+		self._handler = handler; self._fingers = fingers; self._directions = directions;
+	}
+
+	public void reset() { self._state = TOUCH_GESTURE_IDLE; self._travelX = 0.0; self._travelY = 0.0; self._velocityX.reset(); self._velocityY.reset(); self._previous = TouchCluster(); }
+
+	/* The SwipeDirection bit the travel so far makes, or 0. */
+	private int direction() {
+		double ax = Math.absDouble(self._travelX);
+		double ay = Math.absDouble(self._travelY);
+		if (ax >= self.minimumDistance && ax >= self.axisRatio * ay) { return self._travelX < 0.0 ? (int)SWIPE_LEFT : (int)SWIPE_RIGHT; }
+		if (ay >= self.minimumDistance && ay >= self.axisRatio * ax) { return self._travelY < 0.0 ? (int)SWIPE_UP : (int)SWIPE_DOWN; }
+		return 0;
+	}
+
+	public void touches(AppTouchEvent event) {
+		var cluster = TouchCluster.of(event);
+		int count = cluster.count();
+		if (event.isCancelled() || count == 0) { self._state = count == 0 ? TOUCH_GESTURE_IDLE : TOUCH_GESTURE_DONE; return; }
+		if (self._state == TOUCH_GESTURE_DONE) { return; }
+		if (count != self._fingers) {
+			self._state = (count > self._fingers || self._state == TOUCH_GESTURE_POSSIBLE) ? TOUCH_GESTURE_DONE : TOUCH_GESTURE_IDLE;
+			return;
+		}
+		if (self._state == TOUCH_GESTURE_IDLE) {
+			self._state = TOUCH_GESTURE_POSSIBLE; self._startTime = event.timestamp; self._travelX = 0.0; self._travelY = 0.0; self._previous = cluster;
+			self._velocityX.reset(); self._velocityY.reset();
+			self._velocityX.add(event.timestamp, 0.0); self._velocityY.add(event.timestamp, 0.0);
+			return;
+		}
+		if (!cluster.sameTouches(self._previous)) { self._state = TOUCH_GESTURE_DONE; return; }
+		self._travelX += cluster.centroidX - self._previous.centroidX;
+		self._travelY += cluster.centroidY - self._previous.centroidY;
+		self._previous = cluster;
+		self._velocityX.add(event.timestamp, self._travelX);
+		self._velocityY.add(event.timestamp, self._travelY);
+		double elapsed = event.timestamp - self._startTime;
+		if (elapsed > self.maximumDuration) { self._state = TOUCH_GESTURE_DONE; return; }
+		int direction = self.direction();
+		if (direction == 0) { return; }
+		double distance = TouchCluster.length(self._travelX, self._travelY);
+		if (elapsed <= 0.0 || distance / elapsed < self.minimumSpeed) { return; }
+		self._state = TOUCH_GESTURE_DONE;
+		if ((direction & self._directions) == 0) { return; }
+		self._handler.swipe(SwipeGesture((SwipeDirection)direction, self._fingers, self._velocityX.perSecond(event.timestamp), self._velocityY.perSecond(event.timestamp), event.timestamp));
+	}
+}

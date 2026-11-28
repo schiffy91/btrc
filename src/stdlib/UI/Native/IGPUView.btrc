@@ -41,4 +41,9 @@ interface IGPUView extends IView {
 	void setExtendedDynamicRange(bool enabled);
 	/* True once the active surface renderer is configured with an HDR format (RGBA16Float or RGB10A2Unorm). */
 	bool isHDR();
+	/* The display's linear EDR headroom: how far above 1.0 (SDR white) a
+	 * component can go now, and at most on this display. 1.0 on SDR displays
+	 * and on providers without EDR. */
+	double currentEdrHeadroom();
+	double potentialEdrHeadroom();
 }

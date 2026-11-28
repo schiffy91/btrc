@@ -67,6 +67,10 @@ class MediaPagerInteraction {
 	public double velocityProjectionMs = 160.0;
 	public double maxProjectionDtMs = 120.0;
 	public double deadzonePx = 5.0;
+	/* Swiping to the next photo only works at or below this zoom; above it a flick only pans. */
+	public double pageZoomLimit = 1.2;
+	/* Overscroll past a zoomed photo's edge: resistance grows with distance (fraction of the stage). */
+	public double rubberBandFraction = 0.18;
 
 	/* Live transform state (pixels relative to stage center). */
 	public double zoom = 1.0;
@@ -86,6 +90,8 @@ class MediaPagerInteraction {
 	private bool _pointerActive = false;
 	private bool _swipeActive = false;
 	private bool _pinchActive = false;
+	/* The OS's post-lift scroll momentum, followed while a zoomed photo glides. */
+	private bool _momentumActive = false;
 	private bool _isTap = false;
 	private PagerAxis _axis = PAGER_AXIS_NONE;
 	private double _startX = 0.0;
@@ -141,7 +147,7 @@ class MediaPagerInteraction {
 
 	public bool isDismissPending() { return self._dismissRequested; }
 
-	public bool needsFrame() { return self.animating || self.isGestureActive() || self.closing; }
+	public bool needsFrame() { return self.animating || self.isGestureActive() || self.closing || self._momentumActive; }
 
 	public void open(int itemIndex, int count, double aspectRatio) {
 		self.itemCount = count > 0 ? count : 0;
@@ -163,6 +169,7 @@ class MediaPagerInteraction {
 		self._pointerActive = false;
 		self._swipeActive = false;
 		self._pinchActive = false;
+		self._momentumActive = false;
 		self._pullDist = 0.0;
 		self._pullGrabX = 0.0;
 		self._pullGrabY = 0.0;
@@ -332,9 +339,39 @@ class MediaPagerInteraction {
 		return current;
 	}
 
+	/* Move one axis of a zoomed photo by delta. Inside the photo, and back toward it, movement is free;
+	 * past an edge each step is resisted more the further it has gone (released, it springs back). */
+	private double rubberStep(double pos, double delta, double limit, double dim) {
+		double over = 0.0;
+		if (pos > limit) { over = pos - limit; }
+		else if (pos < -limit) { over = -limit - pos; }
+		bool outward = (pos >= limit && delta > 0.0) || (pos <= -limit && delta < 0.0);
+		if (!outward) {
+			double next = pos + delta;
+			/* Crossing the edge in this step: only the part past the edge is resisted. */
+			if (next > limit && pos < limit) { return limit + (next - limit) * 0.5; }
+			if (next < -limit && pos > -limit) { return -limit + (next + limit) * 0.5; }
+			return next;
+		}
+		double d = dim > 1.0 ? dim : 1.0;
+		double f = 1.0 / (1.0 + over / (self.rubberBandFraction * d));
+		return pos + delta * f * f;
+	}
+
+	/* Zoomed past pageZoomLimit (or a single item), a drag pans and never pages or dismisses. */
+	public bool pansWithoutPaging() { return self.zoom > self.pageZoomLimit || self.itemCount <= 1; }
+
 	private void dragBy(double dx, double dy, double stageW, double stageH) {
 		PagerGeometry g = self.geometry(stageW, stageH);
 		bool horizontal = (self._axis == PAGER_AXIS_HORIZONTAL);
+		/* Zoomed past the paging limit: pan with rubber-banded edges, never page or dismiss. */
+		if (self.pansWithoutPaging() && self.zoom > 1.001) {
+			self.x = self.rubberStep(self.x, dx, g.limitX, g.stageW);
+			self.y = self.rubberStep(self.y, dy, g.limitY, g.stageH);
+			self.page = 0.0;
+			self.updateShade(stageH);
+			return;
+		}
 		/* Vertical downward swipe from fitted view shrinks into the mouse cursor position; release flies to the grid tile. */
 		if (!horizontal && (self._pullActive || (self.zoom <= 1.001 && (self._pullDist > 0.0 || dy > 0.0)))) {
 			double travel = self.dismissTravelFor(stageH);
@@ -498,8 +535,29 @@ class MediaPagerInteraction {
 	/* Two-finger trackpad swipe handler (horizontal swipe paginates, downward swipe minimizes). */
 	public bool scroll(AppScrollEvent ev, double scale, double stageW, double stageH, double nowMs) {
 		if (self.closing) { return true; }
-		/* Ignore OS post-lift momentum so a single flick never skips multiple photos. */
-		if (ev.momentumPhase != APP_SCROLL_NONE && ev.phase == APP_SCROLL_NONE) { return true; }
+		if (ev.momentumPhase != APP_SCROLL_NONE && ev.phase == APP_SCROLL_NONE) {
+			/* At or below the paging limit, ignore OS post-lift momentum so a single flick never skips
+			 * several photos. Zoomed in, follow it so a flicked photo glides, then settle inside it. */
+			if (!self.pansWithoutPaging() || self.zoom <= 1.001) { return true; }
+			if (ev.momentumPhase == APP_SCROLL_BEGAN) {
+				self.cancelAnimation();
+				self._momentumActive = true;
+			}
+			if (ev.momentumPhase == APP_SCROLL_ENDED || ev.momentumPhase == APP_SCROLL_CANCELLED) {
+				if (self._momentumActive) {
+					self._momentumActive = false;
+					self.settleAfterRelease(stageW, stageH, nowMs, false);
+				}
+				return true;
+			}
+			if (self._momentumActive) {
+				PagerGeometry mg = self.geometry(stageW, stageH);
+				self.x = self.rubberStep(self.x, ev.deltaX * scale, mg.limitX, mg.stageW);
+				self.y = self.rubberStep(self.y, ev.deltaY * scale, mg.limitY, mg.stageH);
+				self.updateShade(stageH);
+			}
+			return true;
+		}
 		if (!ev.precise) {
 			/* Discrete mouse wheel: smooth zoom around cursor. */
 			double ax = ev.logicalX * scale - stageW * 0.5;
@@ -515,6 +573,7 @@ class MediaPagerInteraction {
 		if (ev.phase == APP_SCROLL_MAY_BEGIN || ev.phase == APP_SCROLL_STATIONARY) { return true; }
 		if (ev.phase == APP_SCROLL_BEGAN || (!self._swipeActive && ev.phase == APP_SCROLL_CHANGED)) {
 			self.cancelAnimation();
+			self._momentumActive = false;
 			self._swipeActive = true;
 			self._axis = (self._pullActive && self._pullDist > 1.0) ? PAGER_AXIS_VERTICAL : PAGER_AXIS_NONE;
 			self._swipeAccumX = 0.0;
@@ -572,6 +631,24 @@ class MediaPagerInteraction {
 	public void animateToFitted(double nowMs) {
 		if (self.closing) { return; }
 		self.startSettle(1.0, 0.0, 0.0, 0.0, 0.0, 0.0, nowMs, 0);
+	}
+
+	/* Smooth animated zoom anchored at stage pixel (stageX, stageY), clamped within photo bounds. */
+	public void animateToZoomAt(double targetZoom, double stageX, double stageY, double stageW, double stageH, double nowMs) {
+		if (self.closing) { return; }
+		self._pullActive = false;
+		self._pullDist = 0.0;
+		double prevZoom = self.zoom > 0.01 ? self.zoom : 1.0;
+		double nextZoom = MediaPagerInteraction.clampDouble(targetZoom, self.minZoom, self.maxZoom);
+		double factor = nextZoom / prevZoom;
+		double anchorX = stageX - stageW * 0.5;
+		double anchorY = stageY - stageH * 0.5;
+		double targetX = anchorX - self.page - (anchorX - self.x - self.page) * factor;
+		double targetY = anchorY - self.pull - (anchorY - self.y - self.pull) * factor;
+		PagerGeometry g = self.geometry(stageW, stageH, nextZoom);
+		targetX = MediaPagerInteraction.clampDouble(targetX, -g.limitX, g.limitX);
+		targetY = MediaPagerInteraction.clampDouble(targetY, -g.limitY, g.limitY);
+		self.startSettle(nextZoom, targetX, targetY, 0.0, 0.0, 0.0, nowMs, 0);
 	}
 
 	/* Smooth animated pagination step (e.g. single click next/prev). */

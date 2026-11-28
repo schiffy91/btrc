@@ -1,6 +1,7 @@
 #pragma once
 #include <CoreFoundation/CoreFoundation.h>
 #include <QuartzCore/CABase.h>
+#include <CoreGraphics/CGEventSource.h>
 
 /* AppKit slides a sheet in and out, and animates a window's resize, inside a
  * run loop mode of its own that is not among the common modes, for about a
