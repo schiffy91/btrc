@@ -1,0 +1,41 @@
+import Library.Core.Bytes.Bytes;
+import Library.Core.Math.Float;
+import Library.Testing;
+
+int main() {
+	var bytes = Bytes.fromHex("ff00ff80000000803f01");
+	if (bytes == null) { throw "invalid fixture"; }
+	Array<unsigned short> halves = Array(4);
+	bytes.readU16Into(1, halves, 1, 2, BIG_ENDIAN_ORDER);
+	Expect.intEq(halves.get(0), 0);
+	Expect.intEq(halves.get(1), 255);
+	Expect.intEq(halves.get(2), 32768);
+	bytes.readU16Into(1, halves, 0, 1, LITTLE_ENDIAN_ORDER);
+	Expect.intEq(halves.get(0), 65280);
+	Array<uint> words = Array(1);
+	bytes.readU32Into(1, words, 0, 1, BIG_ENDIAN_ORDER);
+	Expect.intEq(words.get(0), 0xff8000);
+	bytes.readU32Into(1, words, 0, 1, LITTLE_ENDIAN_ORDER);
+	Expect.intEq(words.get(0), 0x80ff00);
+	Array<float> floats = Array(2);
+	bytes.readF16Into(3, floats, 0, 1, BIG_ENDIAN_ORDER);
+	Expect.isTrue(Float.toBits(floats.get(0)) == 0x80000000u);
+	bytes.readF16Into(3, floats, 0, 1, LITTLE_ENDIAN_ORDER);
+	Expect.isTrue(Float.toHalf(floats.get(0)) == 0x0080);
+	bytes.readF32Into(5, floats, 1, 1, LITTLE_ENDIAN_ORDER);
+	Expect.isTrue(floats.get(1) == 1.0f);
+	bytes.readF32Into(5, floats, 0, 1, BIG_ENDIAN_ORDER);
+	Expect.isTrue(Float.toBits(floats.get(0)) == 0x0000803fu);
+	bytes.readF32Into(bytes.length, floats, floats.length, 0, BIG_ENDIAN_ORDER);
+	int refused = 0;
+	try { bytes.readF32Into(5, floats, 0, 2, LITTLE_ENDIAN_ORDER); }
+	catch (string error) { refused++; }
+	try { bytes.readF32Into(0, floats, 1, 2, LITTLE_ENDIAN_ORDER); }
+	catch (string error) { refused++; }
+	try { bytes.readF32Into(0, floats, 0, 2147483647, LITTLE_ENDIAN_ORDER); }
+	catch (string error) { refused++; }
+	Expect.intEq(refused, 3);
+	Expect.isTrue(floats.get(1) == 1.0f);
+	print("PASS PackedSamples");
+	return 0;
+}
