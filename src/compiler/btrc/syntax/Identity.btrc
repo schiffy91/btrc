@@ -79,6 +79,19 @@ class AstStructure {
 		if (node.key != null) { out.push(node.key); }
 	}
 
+	/* Append siblings in reverse so a worklist visits them in source order. */
+	class void pushReversed(Vector<Node> pending, Vector<Node>? siblings) {
+		if (siblings == null) { return; }
+		for (int index = siblings.length - 1; index >= 0; index--) { pending.push(siblings.get(index)); }
+	}
+
+	class void pushChildrenInReverse(Node node, Vector<Node> pending) {
+		int first = pending.length;
+		AstStructure.children(node, pending);
+		int last = pending.length - 1;
+		while (first < last) { pending.swap(first, last); first++; last--; }
+	}
+
 	/* Every node reachable from `root` once, in pre-order: a node's index is
 	 * its position. A node reached again (a shared subtree) keeps its first
 	 * position. */
@@ -86,19 +99,12 @@ class AstStructure {
 		Vector<Node> result = [];
 		Map<Node, bool> seen = {};
 		Vector<Node> pending = [root];
-		Vector<Node> children = [];
 		while (pending.length > 0) {
 			Node node = pending.pop();
 			if (seen.has(node)) { continue; }
 			seen.put(node, true);
 			result.push(node);
-			children.clear();
-			AstStructure.children(node, children);
-			int index = children.length - 1;
-			while (index >= 0) {
-				pending.push(children.get(index));
-				index = index - 1;
-			}
+			AstStructure.pushChildrenInReverse(node, pending);
 		}
 		return result;
 	}
