@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -427,3 +429,31 @@ def test_selfhost_build_package_command_line(immutable_btrcc: Path, tmp_path: Pa
     assert exports == json.loads((reference / "discovered.manifest").read_text(encoding="utf-8"))["exports"]
     for payload in ("discovered.h", "discovered.c", "discovered.link.json"):
         assert (selfhost / payload).read_bytes() == (reference / payload).read_bytes(), payload
+
+
+def test_archive_helper_is_compiled_into_the_consumers_shader(immutable_btrcc: Path, tmp_path: Path) -> None:
+    fixture = REPO / "tests/corpus/gpu/package"
+    workspace = tmp_path / "workspace"
+    shutil.copytree(fixture, workspace)
+    library = workspace / "shaderhelpers"
+    main = workspace / "app/src/Main.btrc"
+    ref_archive, native_archive = tmp_path / "reference", tmp_path / "native"
+    assert _reference().run(["--build-package", str(library), "-o", str(ref_archive)]) == 0
+    build = _btrcc(immutable_btrcc, "--build-package", str(library), "-o", str(native_archive))
+    assert build.returncode == 0, build.stderr
+    ref_c = tmp_path / "app.c"
+    assert (
+        _reference().run(
+            [str(main), "--gpu-target", "wgsl", "--package-archive", str(native_archive), "-o", str(ref_c)]
+        )
+        == 0
+    )
+    consume = _btrcc(immutable_btrcc, str(main), "--gpu-target", "wgsl", "--package-archive", str(ref_archive))
+    assert consume.returncode == 0, consume.stderr
+    for text in [ref_c.read_text(), consume.stdout]:
+        assert "shaderhelpers.h" in text
+        payload = re.search(r"static const char scale__gpu__wgsl\[\] = \{(.*?)\};", text, re.S)
+        assert payload, text
+        wgsl = bytes(int(token, 0) for token in re.findall(r"0x[0-9a-fA-F]+|\d+", payload[1])).decode()
+        assert re.search(r"fn \w*scaleWeight\w*\(", wgsl)
+        assert wgsl.count("scaleWeight") >= 2  # Helper definition and call in the kernel.

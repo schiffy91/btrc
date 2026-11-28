@@ -1,0 +1,8 @@
+import shaderhelpers.Weights;
+
+@gpu compute void scale(ElementIndex element, ReadWriteBuffer<float> values, float factor) { values[element.index] = scaleWeight(values[element.index], factor); }
+
+int main() {
+	GPUComputeShader shader = scale;
+	return shader == scale ? 0 : 1;
+}

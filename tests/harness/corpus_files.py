@@ -67,6 +67,8 @@ def language_test_files(test_directory: str | Path) -> list[str]:
     """
     root = Path(test_directory)
     fixtures = include_fixtures(root)
+    # Package workspaces have their own manifest-driven build and archive tests.
+    package_roots = {manifest.parent for manifest in root.rglob("btrc.toml")}
     tests = []
     for path in root.rglob("*.btrc"):
         relative = path.relative_to(root)
@@ -75,7 +77,7 @@ def language_test_files(test_directory: str | Path) -> list[str]:
             continue
         if not path.name[0].isupper():
             continue
-        if relative_posix in fixtures:
+        if relative_posix in fixtures or any(parent in package_roots for parent in path.parents):
             continue
         tests.append(str(relative))
     return sorted(tests)
