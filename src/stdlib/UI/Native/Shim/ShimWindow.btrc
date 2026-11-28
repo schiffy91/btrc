@@ -219,6 +219,9 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	private AppPointerButton _captureButton = APP_POINTER_BUTTON_NONE;
 	private TouchFrameAssembler _touchFrames = TouchFrameAssembler();
 	private int _touchViewId = 0;
+	private int _gestureViewId = 0;
+	private int _gestureInputIndex = -1;
+	private AppTouchEvent? _gestureFrame;
 	private int _touchInputIndex = -1;
 	private double _touchTime = 0.0;
 	private Vector<int> _hoveredViews = [];
@@ -789,35 +792,58 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	 * indirect. It keeps the rest of the stream wherever the fingers go. */
 	private void routeTouches(AppTouchEvent frame) {
 		bool ending = frame.activeCount() == 0;
-		if (self._touchViewId != 0) {
-			var located = self.locate(self._touchViewId);
+		var gesture = frame.gesture;
+		int viewId = gesture != null ? self._gestureViewId : self._touchViewId;
+		int capturedInput = gesture != null ? self._gestureInputIndex : self._touchInputIndex;
+		if (viewId != 0) {
+			var located = self.locate(viewId);
 			if (located != null) {
 				var inputs = located.view.node().inputs();
-				if (self._touchInputIndex >= 0 && self._touchInputIndex < inputs.length) {
-					var input = inputs.get(self._touchInputIndex);
+				if (capturedInput >= 0 && capturedInput < inputs.length) {
+					var input = inputs.get(capturedInput);
 					if (input.isOpen()) { input.deliverTouches(self.localTouches(frame, located)); }
 				}
 			}
-			if (ending) { self._touchViewId = 0; self._touchInputIndex = -1; }
+			if (ending) {
+				if (gesture != null) { self._gestureViewId = 0; self._gestureInputIndex = -1; }
+				else { self._touchViewId = 0; self._touchInputIndex = -1; }
+			}
 			return;
 		}
-		if (ending || frame.touches.isEmpty()) { return; }
-		var first = frame.touches.get(0);
-		bool direct = first.kind == APP_TOUCH_DIRECT;
-		var path = self.hitPath(direct ? first.x : self._pointerX, direct ? first.y : self._pointerY);
+		if (ending) { return; }
+		double x = self._pointerX;
+		double y = self._pointerY;
+		if (gesture != null) {
+			if (gesture.phase != APP_GESTURE_BEGAN) { return; }
+			x = gesture.originX; y = gesture.originY;
+		} else {
+			if (frame.touches.isEmpty()) { return; }
+			var first = frame.touches.get(0);
+			if (first.kind == APP_TOUCH_DIRECT) { x = first.x; y = first.y; }
+		}
+		var path = self.hitPath(x, y);
 		for (int index = path.length - 1; index >= 0; index--) {
 			var hit = path.get(index);
 			var inputs = hit.view.node().inputs();
 			for (int inputIndex = 0; inputIndex < inputs.length; inputIndex++) {
 				var input = inputs.get(inputIndex);
 				if (!input.handlesTouches() || !input.isOpen()) { continue; }
-				if (input.deliverTouches(self.localTouches(frame, hit))) { self._touchViewId = hit.view.node().id; self._touchInputIndex = inputIndex; return; }
+				if (input.deliverTouches(self.localTouches(frame, hit))) {
+					if (gesture != null) { self._gestureViewId = hit.view.node().id; self._gestureInputIndex = inputIndex; }
+					else { self._touchViewId = hit.view.node().id; self._touchInputIndex = inputIndex; }
+					return;
+				}
 			}
 		}
 	}
 
 	/* Direct touches in the view's own points and size; indirect ones keep the surface's. */
 	private AppTouchEvent localTouches(AppTouchEvent frame, ShimHit hit) {
+		var gesture = frame.gesture;
+		if (gesture != null) {
+			var local = AppTouchGesture(gesture.kind, gesture.phase, gesture.fingers, gesture.originX - hit.originX, gesture.originY - hit.originY, gesture.translationX, gesture.translationY, gesture.scale, gesture.rotation);
+			return AppTouchEvent(frame.timestamp, frame.touches, hit.view.node().width, hit.view.node().height, frame.modifiers, local);
+		}
 		if (frame.touches.isEmpty() || frame.touches.get(0).kind != APP_TOUCH_DIRECT) { return frame; }
 		double width = hit.view.node().width;
 		double height = hit.view.node().height;
@@ -833,6 +859,15 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	/* End a stream the window lost (focus, eligibility, close) with every
 	 * active touch cancelled. */
 	private void cancelTouches() {
+		var last = self._gestureFrame;
+		self._gestureFrame = null;
+		if (last != null) {
+			var prior = last.gesture;
+			if (prior != null) {
+				var cancelled = AppTouchGesture(prior.kind, APP_GESTURE_CANCELLED, prior.fingers, prior.originX, prior.originY, prior.translationX, prior.translationY, prior.scale, prior.rotation);
+				self.routeTouches(AppTouchEvent(last.timestamp, last.touches, last.surfaceWidth, last.surfaceHeight, last.modifiers, cancelled));
+			}
+		}
 		var frame = self._touchFrames.cancelAll(self._touchTime, self._modifiers);
 		if (frame != null) { self.routeTouches(frame); }
 		self._touchViewId = 0;
@@ -993,6 +1028,15 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_SHOWN) { self._visible = true; self.refreshInteraction(); self.layoutRoot(); self._host.invalidation.mark(); return; }
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_HIDDEN) { self._visible = false; self.refreshInteraction(); return; }
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_MINIMIZED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_RESTORED) { self.refreshInteraction(); self._host.invalidation.mark(); return; }
+		if (type == (unsigned int)BTRC_SHIM_EVENT_TOUCH_GESTURE) {
+			if (!self._host.eligible) { self.cancelTouches(); return; }
+			var gesture = AppTouchGesture((AppTouchGestureKind)event->gestureKind, (AppGesturePhase)event->gesturePhase, (int)event->gestureFingers, (double)event->x, (double)event->y, event->gestureX, event->gestureY, event->gestureScale, event->gestureRotation);
+			Vector<AppTouch> contacts = [];
+			var frame = AppTouchEvent(event->touchTime, contacts, event->touchWidth, event->touchHeight, ShimKeys.modifiers(event->modifiers), gesture);
+			self._gestureFrame = frame.activeCount() == 0 ? null : frame;
+			self.routeTouches(frame);
+			return;
+		}
 		if (type == (unsigned int)BTRC_SHIM_EVENT_TOUCH) { self.deliverTouch(event); return; }
 		if (!self._host.eligible) { return; }
 		if (event->control != 0u) {

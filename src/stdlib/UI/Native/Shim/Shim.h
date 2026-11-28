@@ -59,6 +59,14 @@ typedef struct BtrcShimEvent {
 	double touchHeight;
 	double touchTime;
 	unsigned int touchRemaining;
+	/* A compositor gesture, relative to its beginning. Rotation is radians CCW. */
+	unsigned int gestureKind;
+	unsigned int gesturePhase;
+	unsigned int gestureFingers;
+	double gestureX;
+	double gestureY;
+	double gestureScale;
+	double gestureRotation;
 } BtrcShimEvent;
 
 enum BtrcShimEventType {
@@ -119,7 +127,8 @@ enum BtrcShimEventType {
 	 * stationary. */
 	BTRC_SHIM_EVENT_TOUCH,
 	BTRC_SHIM_EVENT_MENU_CHOSEN,
-	BTRC_SHIM_EVENT_MENU_DISMISSED
+	BTRC_SHIM_EVENT_MENU_DISMISSED,
+	BTRC_SHIM_EVENT_TOUCH_GESTURE
 };
 
 enum BtrcShimTouchPhase {

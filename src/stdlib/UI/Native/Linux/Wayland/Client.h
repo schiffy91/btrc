@@ -33,6 +33,7 @@ struct BtrcWaylandDisplay {
     uint32_t shm;
     uint32_t shell;
     uint32_t cursorManager;
+    uint32_t gestures, gesturesName, gestureVersion;
     uint32_t exporterName[2], exporter[2];
     uint32_t dataManager, dataVersion;
     BtrcClipboardTransfer *transfers;
@@ -104,6 +105,7 @@ int btrcWaylandRepeatTimeout(BtrcWaylandDisplay *display, int timeout);
 int btrcWaylandSendRepeats(BtrcWaylandDisplay *display);
 bool btrcWaylandSeatBind(BtrcWaylandDisplay *display, uint32_t name, uint32_t version);
 void btrcWaylandSeatRemove(BtrcWaylandDisplay *display, uint32_t name);
+bool btrcWaylandBindGestures(BtrcWaylandDisplay *display);
 bool btrcWaylandBindTextInputs(BtrcWaylandDisplay *display);
 void btrcWaylandUpdateTextInputs(BtrcWaylandWindow *window, bool reset);
 void btrcWaylandWindowCursor(BtrcWaylandWindow *window, int kind);

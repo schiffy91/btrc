@@ -215,12 +215,9 @@ void btrcWaylandQueueFilter(bool (*accept)(const BtrcShimEvent *event)) {
 
 int btrcShimAutomationDisplay(void) { return display ? BTRC_SHIM_DISPLAY_WAYLAND : BTRC_SHIM_DISPLAY_NONE; }
 
-/* Wayland hands clients no raw touchpad contacts, only the compositor's own
- * swipe, pinch and hold gestures (zwp_pointer_gestures_v1); touchscreens
- * would come through wl_touch, which the provider does not bind yet. */
-int btrcShimTouchCapability(void) { return 0; }
+int btrcShimTouchCapability(void) { return BTRC_SHIM_TOUCH_SUPPORTS_DIRECT; }
 const char* btrcShimTouchLimitation(void) {
-    return "Wayland gives clients no raw touchpad contacts, and the provider does not bind wl_touch for touchscreens yet";
+    return "Wayland exposes trackpad gestures but no raw trackpad contacts";
 }
 
 unsigned int btrcShimWindowNamed(const char *title) {
