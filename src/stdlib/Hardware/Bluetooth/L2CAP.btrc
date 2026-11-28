@@ -27,9 +27,11 @@ enum L2CAPSecurity {
 	L2CAP_SECURITY_AUTHENTICATED = 3
 };
 
-/* The largest packet a channel here sends or receives. */
+/* The largest packet a channel here sends, and the largest L2CAP carries,
+ * which receive takes whole. */
 enum L2CAPLimit {
-	L2CAP_PACKET = 4096
+	L2CAP_PACKET = 4096,
+	L2CAP_LARGEST_PACKET = 65535
 };
 
 class L2CAP {
@@ -115,14 +117,14 @@ class L2CAPChannel {
 	 * turn while this is high instead of queueing stale packets. */
 	public int unsent() { return self.descriptor >= 0 ? L2CAPProvider.unsent(self.descriptor) : 0; }
 
-	/* Append the next packet to `packet` and return its length, or an
-	 * L2CAPResult. A failed or closed channel is closed here too. */
+	/* Append the next packet to `packet`, whole, and return its length, or
+	 * an L2CAPResult. A failed or closed channel is closed here too. */
 	public int receive(Bytes? packet, int timeoutMilliseconds) {
-		unsigned char buffer[4096];
+		unsigned char buffer[65535];
 		if (self.descriptor < 0 || packet == null) { return L2CAP_FAILED; }
 		long long deadline = L2CAP.deadlineAfter(timeoutMilliseconds);
 		while (true) {
-			int count = btrcBluetoothReadPacket(self.descriptor, buffer, L2CAP_PACKET);
+			int count = btrcBluetoothReadPacket(self.descriptor, buffer, L2CAP_LARGEST_PACKET);
 			if (count > 0) {
 				packet.appendRaw((char*)buffer, count);
 				return count;

@@ -15,6 +15,15 @@ import Library.Hardware.USB.USBDescriptors;
 import Library.Hardware.USB.USBIP;
 import Library.Net.Sockets;
 
+/* What a USBHostDevice transfer returns without reaching the device, as
+ * the negative errno values the kernel uses: a closed handle is -EBADF, so
+ * it is not mistaken for a device's -EPERM (-1), and an argument the call
+ * cannot carry is -EINVAL. */
+enum USBHostStatus {
+	USB_HOST_CLOSED = -9,
+	USB_HOST_INVALID = -22
+};
+
 class USBHost {
 	/* Whether this target can open devices and attach USB/IP ones. */
 	class bool supported() { return USBHostProvider.supported(); }
@@ -55,10 +64,12 @@ class USBHostDevice {
 	public bool unclaim(int number) { return self.handle >= 0 && USBHostProvider.unclaim(self.handle, number); }
 
 	/* A device-to-host control transfer. The reply is appended to `reply`;
-	 * returns its length, or a negative errno. */
+	 * returns its length, or a negative errno (a USBHostStatus when the
+	 * call did not reach the device). */
 	public int controlIn(USBSetup setup, Bytes reply, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
-		if (self.handle < 0 || setup == null || reply == null || setup.length > 4096) { return -1; }
+		if (self.handle < 0) { return USB_HOST_CLOSED; }
+		if (setup == null || reply == null || setup.length > 4096) { return USB_HOST_INVALID; }
 		int count = USBHostProvider.control(self.handle, setup.requestType, setup.request, setup.value, setup.index, buffer, setup.length, timeoutMilliseconds);
 		if (count > 0) { reply.appendRaw((char*)buffer, count); }
 		return count;
@@ -68,7 +79,8 @@ class USBHostDevice {
 	 * sent, or a negative errno. */
 	public int controlOut(USBSetup setup, Bytes data, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
-		if (self.handle < 0 || setup == null || data == null || data.length > 4096) { return -1; }
+		if (self.handle < 0) { return USB_HOST_CLOSED; }
+		if (setup == null || data == null || data.length > 4096) { return USB_HOST_INVALID; }
 		for (int i = 0; i < data.length; i++) { buffer[i] = (unsigned char)data.get(i); }
 		return USBHostProvider.control(self.handle, setup.requestType, setup.request, setup.value, setup.index, buffer, data.length, timeoutMilliseconds);
 	}
@@ -77,7 +89,8 @@ class USBHostDevice {
 	 * endpoint number. Returns its length, or a negative errno. */
 	public int transferIn(int endpoint, int capacity, Bytes packet, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
-		if (self.handle < 0 || packet == null || capacity < 0 || capacity > 4096) { return -1; }
+		if (self.handle < 0) { return USB_HOST_CLOSED; }
+		if (packet == null || capacity < 0 || capacity > 4096) { return USB_HOST_INVALID; }
 		int count = USBHostProvider.transfer(self.handle, 0x80 | (endpoint & 0x0F), buffer, capacity, timeoutMilliseconds);
 		if (count > 0) { packet.appendRaw((char*)buffer, count); }
 		return count;
@@ -86,7 +99,8 @@ class USBHostDevice {
 	/* Write one packet to a bulk or interrupt OUT endpoint number. */
 	public int transferOut(int endpoint, Bytes packet, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
-		if (self.handle < 0 || packet == null || packet.length > 4096) { return -1; }
+		if (self.handle < 0) { return USB_HOST_CLOSED; }
+		if (packet == null || packet.length > 4096) { return USB_HOST_INVALID; }
 		for (int i = 0; i < packet.length; i++) { buffer[i] = (unsigned char)packet.get(i); }
 		return USBHostProvider.transfer(self.handle, endpoint & 0x0F, buffer, packet.length, timeoutMilliseconds);
 	}

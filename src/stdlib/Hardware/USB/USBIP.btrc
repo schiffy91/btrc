@@ -10,6 +10,7 @@
  * Linux, macOS, iOS and iPadOS. */
 
 import Library.Core.Bytes;
+import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.Hardware.USB.USBDescriptors;
@@ -381,12 +382,19 @@ class USBIPDevice {
 }
 
 /* A USB host in user space: imports a device from an export and runs its
- * transfers one at a time. Each call waits at most the host's timeout. */
+ * transfers one at a time. Each call waits at most the host's timeout. A
+ * transfer that times out is still owed a reply; when it comes late, the
+ * next call reads it and drops it. */
 class USBIPHost {
 	private TCPStream stream;
 	private int timeoutMilliseconds;
 	private long long sequence = 0LL;
 	private long long deviceId = 0LL;
+	/* What the stream delivered that no call has taken yet. A read that runs
+	 * out of time keeps what did arrive, so the stream never loses its place. */
+	private Bytes inbox = Bytes();
+	/* Transfers whose caller stopped waiting, and whether each was IN. */
+	private Map<long long, bool> abandoned = {};
 
 	public USBIPHost(TCPStream? stream, int timeoutMilliseconds) {
 		if (stream == null) { throw "A USB/IP host needs a stream"; }
@@ -397,24 +405,51 @@ class USBIPHost {
 	/* The stream, for handing an imported device on to the kernel. */
 	public TCPStream connection() { return self.stream; }
 
-	/* The devices the export offers. A kernel export closes the stream after
-	 * listing, so import over a new one unless the export is a USBIPExport. */
+	/* Read until the inbox holds `count` bytes; false when the deadline
+	 * passed or the stream ended first. It never reads past `count`. */
+	private bool fill(int count, long long deadline) {
+		while (self.inbox.length < count) {
+			long long remaining = MonotonicClock.remaining(deadline);
+			if (self.stream.readInto(self.inbox, count - self.inbox.length, remaining > 0LL ? (int)remaining : 0) <= 0) { return false; }
+		}
+		return true;
+	}
+
+	private void drop(int count) { self.inbox = self.inbox.slice(count, self.inbox.length); }
+
+	/* Move the first `count` bytes of the inbox to `out`. */
+	private void take(unsigned char* out, int count) {
+		unsigned char* front = (unsigned char*)self.inbox.rawPointer();
+		for (int index = 0; index < count; index++) { out[index] = front[index]; }
+		self.drop(count);
+	}
+
+	private bool receive(unsigned char* out, int count, long long deadline) {
+		if (!self.fill(count, deadline)) { return false; }
+		self.take(out, count);
+		return true;
+	}
+
+	/* The devices the export offers, every one it lists. A kernel export
+	 * closes the stream after listing, so import over a new one unless the
+	 * export is a USBIPExport. */
 	public Vector<USBIPDevice> devices() {
 		Vector<USBIPDevice> found = [];
 		unsigned char request[8];
 		unsigned char header[12];
 		unsigned char entry[USBIP_DEVICE];
 		unsigned char skipped[4];
+		long long deadline = TCPStream.deadlineAfter(self.timeoutMilliseconds);
 		USBIPWire.operation(request, USBIP_REQUEST_DEVICES, 0);
-		if (!self.stream.write(request, 8, self.timeoutMilliseconds) || !self.stream.readExactly(header, 12, self.timeoutMilliseconds) || USBIPWire.u16(header, 2) != USBIP_REPLY_DEVICES || USBIPWire.u32(header, 4) != 0LL) {
+		if (!self.stream.write(request, 8, self.timeoutMilliseconds) || !self.receive(header, 12, deadline) || USBIPWire.u16(header, 2) != USBIP_REPLY_DEVICES || USBIPWire.u32(header, 4) != 0LL) {
 			throw "The USB/IP export did not list its devices";
 		}
 		long long count = USBIPWire.u32(header, 8);
-		for (long long index = 0LL; index < count && index < 16LL; index++) {
-			if (!self.stream.readExactly(entry, USBIP_DEVICE, self.timeoutMilliseconds)) { throw "The USB/IP device list was cut short"; }
+		for (long long index = 0LL; index < count; index++) {
+			if (!self.receive(entry, USBIP_DEVICE, deadline)) { throw "The USB/IP device list was cut short"; }
 			USBIPDevice device = USBIPDevice.decode(entry);
 			for (int skip = 0; skip < device.interfaces; skip++) {
-				if (!self.stream.readExactly(skipped, 4, self.timeoutMilliseconds)) { throw "The USB/IP device list was cut short"; }
+				if (!self.receive(skipped, 4, deadline)) { throw "The USB/IP device list was cut short"; }
 			}
 			found.push(device);
 		}
@@ -428,12 +463,13 @@ class USBIPHost {
 		unsigned char entry[USBIP_DEVICE];
 		USBIPWire.zero(request, 40);
 		if (busId == null || busId.isEmpty() || busId.length > 31) { throw "A USB/IP bus id is 1 to 31 characters"; }
+		long long deadline = TCPStream.deadlineAfter(self.timeoutMilliseconds);
 		USBIPWire.operation(request, USBIP_REQUEST_IMPORT, 0);
 		for (int index = 0; index < busId.length; index++) { request[8 + index] = (unsigned char)busId[index]; }
-		if (!self.stream.write(request, 40, self.timeoutMilliseconds) || !self.stream.readExactly(reply, 8, self.timeoutMilliseconds) || USBIPWire.u16(reply, 2) != USBIP_REPLY_IMPORT) {
+		if (!self.stream.write(request, 40, self.timeoutMilliseconds) || !self.receive(reply, 8, deadline) || USBIPWire.u16(reply, 2) != USBIP_REPLY_IMPORT) {
 			throw "The USB/IP export did not answer the import";
 		}
-		if (USBIPWire.u32(reply, 4) != 0LL || !self.stream.readExactly(entry, USBIP_DEVICE, self.timeoutMilliseconds)) {
+		if (USBIPWire.u32(reply, 4) != 0LL || !self.receive(entry, USBIP_DEVICE, deadline)) {
 			throw f"The USB/IP export refused to share {busId}";
 		}
 		USBIPDevice device = USBIPDevice.decode(entry);
@@ -463,26 +499,53 @@ class USBIPHost {
 		return self.stream.write(request, USBIP_HEADER + extra, self.timeoutMilliseconds) ? self.sequence : -1LL;
 	}
 
-	/* The next reply header; false on a timeout or a broken stream. */
-	private bool header(unsigned char* out) { return self.stream.readExactly(out, USBIP_HEADER, self.timeoutMilliseconds); }
+	/* Wait for the next reply that is not owed to an abandoned transfer and
+	 * hold it whole in the inbox: the header, then the IN data it carries.
+	 * `incoming` is the direction of the transfer `sequence`. Late replies
+	 * met on the way are dropped. Returns the length of the data, -1 when
+	 * time ran out or the stream ended, and -2 for a reply that claims more
+	 * data than a transfer carries. */
+	private int nextReply(long long sequence, bool incoming, long long deadline) {
+		while (true) {
+			if (!self.fill(USBIP_HEADER, deadline)) { return -1; }
+			unsigned char* front = (unsigned char*)self.inbox.rawPointer();
+			long long replied = USBIPWire.u32(front, 4);
+			bool late = replied != sequence && self.abandoned.has(replied);
+			bool fromDevice = incoming;
+			if (late) { fromDevice = self.abandoned.get(replied); }
+			bool carriesData = fromDevice && USBIPWire.u32(front, 0) == (long long)USBIP_SUBMIT_REPLY && USBIPWire.status(front, 20) == 0;
+			long long length = carriesData ? USBIPWire.u32(front, 24) : 0LL;
+			if (length > (long long)USBIP_PAYLOAD_LIMIT) { return -2; }
+			if (!self.fill(USBIP_HEADER + (int)length, deadline)) { return -1; }
+			if (!late) { return (int)length; }
+			self.abandoned.remove(replied);
+			self.drop(USBIP_HEADER + (int)length);
+		}
+		return -1;
+	}
 
 	/* The reply to one submitted transfer: its length, or a USBIPStatus. */
 	private int answer(long long sequence, bool incoming, Bytes reply) {
 		unsigned char head[USBIP_HEADER];
-		unsigned char payload[USBIP_PAYLOAD_LIMIT];
 		if (sequence < 0LL) { return USBIP_FAILED; }
-		if (!self.header(head)) { return USBIP_TIMED_OUT; }
-		if (USBIPWire.u32(head, 0) != (long long)USBIP_SUBMIT_REPLY || USBIPWire.u32(head, 4) != sequence) { return USBIP_FAILED; }
-		int status = USBIPWire.status(head, 20);
-		long long length = USBIPWire.u32(head, 24);
-		if (status != 0) { return status; }
-		if (!incoming) { return (int)length; }
-		if (length > (long long)USBIP_PAYLOAD_LIMIT) { return USBIP_FAILED; }
-		if (length > 0LL) {
-			if (!self.stream.readExactly(payload, (int)length, self.timeoutMilliseconds)) { return USBIP_TIMED_OUT; }
-			reply.appendRaw((char*)payload, (int)length);
+		int length = self.nextReply(sequence, incoming, TCPStream.deadlineAfter(self.timeoutMilliseconds));
+		if (length == -1) {
+			self.abandoned.put(sequence, incoming);
+			return USBIP_TIMED_OUT;
 		}
-		return (int)length;
+		self.take(head, USBIP_HEADER);
+		if (length < 0 || USBIPWire.u32(head, 0) != (long long)USBIP_SUBMIT_REPLY || USBIPWire.u32(head, 4) != sequence) {
+			if (length > 0) { self.drop(length); }
+			return USBIP_FAILED;
+		}
+		int status = USBIPWire.status(head, 20);
+		if (status != 0) { return status; }
+		if (!incoming) { return (int)USBIPWire.u32(head, 24); }
+		if (length > 0) {
+			reply.appendRaw(self.inbox.rawPointer(), length);
+			self.drop(length);
+		}
+		return length;
 	}
 
 	/* A device-to-host control transfer. The reply is appended to `reply`;
@@ -512,17 +575,23 @@ class USBIPHost {
 	 * waiting; false when its packet had already been sent. */
 	public bool cancelIn(int endpoint, int capacity) {
 		unsigned char head[USBIP_HEADER];
-		unsigned char payload[USBIP_PAYLOAD_LIMIT];
 		Bytes none = Bytes();
 		long long waiting = self.issue(USBIP_SUBMIT, true, endpoint, (long long)capacity, NULL, none);
 		long long cancel = self.issue(USBIP_UNLINK, false, 0, waiting, NULL, none);
-		if (waiting < 0LL || cancel < 0LL || !self.header(head)) { throw "The USB/IP export stopped answering"; }
-		if (USBIPWire.u32(head, 0) == (long long)USBIP_SUBMIT_REPLY) {
-			long long length = USBIPWire.u32(head, 24);
-			if (length > (long long)USBIP_PAYLOAD_LIMIT || (length > 0LL && !self.stream.readExactly(payload, (int)length, self.timeoutMilliseconds)) || !self.header(head)) {
-				throw "The USB/IP export stopped answering";
-			}
+		if (waiting < 0LL || cancel < 0LL) { throw "The USB/IP export stopped answering"; }
+		long long deadline = TCPStream.deadlineAfter(self.timeoutMilliseconds);
+		int length = self.nextReply(waiting, true, deadline);
+		if (length >= 0 && USBIPWire.u32((unsigned char*)self.inbox.rawPointer(), 0) == (long long)USBIP_SUBMIT_REPLY && USBIPWire.u32((unsigned char*)self.inbox.rawPointer(), 4) == waiting) {
+			self.drop(USBIP_HEADER + length);
+			length = self.nextReply(cancel, false, deadline);
 		}
+		if (length < 0) {
+			self.abandoned.put(waiting, true);
+			self.abandoned.put(cancel, false);
+			throw "The USB/IP export stopped answering";
+		}
+		self.take(head, USBIP_HEADER);
+		if (length > 0) { self.drop(length); }
 		if (USBIPWire.u32(head, 0) != (long long)USBIP_UNLINK_REPLY || USBIPWire.u32(head, 4) != cancel) { throw "The USB/IP export answered out of turn"; }
 		return USBIPWire.status(head, 20) == USBIP_UNLINKED;
 	}

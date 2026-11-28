@@ -7,6 +7,8 @@ import Library.Hardware.Bluetooth;
 
 import ./CounterPad.btrc;
 #include <assert.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
 class BluetoothConformance {
 	class bool refusesAdapter() {
@@ -41,6 +43,25 @@ class BluetoothConformance {
 		try { L2CAPListener.listen(BluetoothAddress.any(), 0); } catch (string error) { return true; }
 		return false;
 	}
+
+	/* A channel receives a packet whole, up to the 65535 bytes L2CAP
+	 * carries: a socket pair that keeps packet boundaries stands in. */
+	class void largePackets(BluetoothAddress peer) {
+		int pair[2];
+		assert(socketpair((int)AF_UNIX, (int)SOCK_SEQPACKET, 0, pair) == 0);
+		L2CAPChannel channel = L2CAPChannel.adopt(pair[0], peer);
+		unsigned char sent[65535];
+		for (int index = 0; index < 65535; index++) { sent[index] = (unsigned char)(index * 7); }
+		int sizes[3] = {4097, 10000, 65535};
+		for (int turn = 0; turn < 3; turn++) {
+			assert(write(pair[1], sent, (size_t)sizes[turn]) == (ssize_t)sizes[turn]);
+			Bytes packet = Bytes();
+			assert(channel.receive(packet, 1000) == sizes[turn] && packet.length == sizes[turn]);
+			assert(packet.get(4096) == 4096 * 7 % 256 && packet.get(sizes[turn] - 1) == (sizes[turn] - 1) * 7 % 256);
+		}
+		channel.close();
+		close(pair[1]);
+	}
 }
 
 int main() {
@@ -56,6 +77,8 @@ int main() {
 	assert(!window.isOpen() && !window.accept(peer));
 	window.open(0);
 	assert(!window.accept(peer));
+
+	BluetoothConformance.largePackets(peer);
 
 	/* No adapter has this name, with or without a daemon to ask. */
 	assert(BluetoothConformance.refusesAdapter() && BluetoothConformance.refusesNoName() && BluetoothConformance.refusesBadPSM());

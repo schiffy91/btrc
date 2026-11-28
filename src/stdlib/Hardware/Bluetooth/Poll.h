@@ -50,4 +50,8 @@ static inline int btrcBluetoothTimedOutCode(void) {
     return ETIMEDOUT;
 }
 
+static inline int btrcBluetoothUnsupportedCode(void) {
+    return ENOTSUP;
+}
+
 #endif

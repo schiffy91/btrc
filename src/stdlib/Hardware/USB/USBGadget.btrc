@@ -39,14 +39,32 @@ class USBGadget {
 	 * ports are hosts only, or whose port is not in device mode. */
 	class Vector<string> controllers() { return USBGadgetProvider.controllers(); }
 
-	/* Take apart a gadget of this name that a crashed process left behind. */
-	class void remove(string name) { USBGadgetProvider.remove(name); }
+	/* Whether `name` can name a gadget: one entry name, not empty, "." or
+	 * containing "..", "/" or a control character. It names configfs
+	 * directories and a mount point, and opening needs root, so nothing else
+	 * reaches the file system. */
+	class bool validName(string? name) {
+		if (name == null || name.isEmpty() || name == "." || name.contains("/") || name.contains("..")) { return false; }
+		for (int index = 0; index < name.length; index++) {
+			int code = (int)(unsigned char)name[index];
+			if (code < 32 || code == 127) { return false; }
+		}
+		return true;
+	}
+
+	/* Take apart a gadget of this name that a crashed process left behind,
+	 * or throw for a name validName refuses. */
+	class void remove(string name) {
+		if (!USBGadget.validName(name)) { throw f"Invalid USB gadget name '{name}'"; }
+		USBGadgetProvider.remove(name);
+	}
 
 	/* Present `device` on a controller (the first one when `controller` is
 	 * empty) as the gadget `name`, or throw why not. A gadget of that name
 	 * left behind earlier is replaced. */
 	class USBGadget open(USBVirtualDevice device, string name, string controller = "") {
 		if (device == null || name == null || name.isEmpty()) { throw "A gadget needs a device and a name"; }
+		if (!USBGadget.validName(name)) { throw f"Invalid USB gadget name '{name}'"; }
 		string chosen = controller;
 		if (chosen.isEmpty()) {
 			Vector<string> found = USBGadgetProvider.controllers();

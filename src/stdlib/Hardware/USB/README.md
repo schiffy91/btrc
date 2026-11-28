@@ -69,7 +69,8 @@ replaces one of the same name that a crashed process left behind, and
 ## Targets
 
 `USBDescriptors`, `USBVirtualDevice` and `USBHID` build on every target. `USBIP` runs
-over `Library.Network`'s `TCPStream`, so it has rows for Linux, macOS, iOS and iPadOS.
+over `Library.Net.Sockets`' `TCPStream`, so it has rows wherever that does: Linux,
+macOS, iOS and iPadOS, Android and Windows.
 `USBHost` has a Linux provider: usbfs for devices (`Linux/USBFS.h` holds one
 adapter per request, because the typed importer cannot evaluate ioctl numbers
 built with `sizeof`) and sysfs for `vhci_hcd`. Opening a device needs access
@@ -79,30 +80,34 @@ program has claimed. `USBGadget` has a Linux provider too. The
 Apple providers (`Apple/`, on macOS, iOS and iPadOS) report
 `USBHost.supported()` and `USBGadget.supported()` false and fail every
 operation: an iOS or iPadOS app cannot open arbitrary USB devices or define
-what its port presents. Windows has no rows.
+what its port presents. Windows and Android have no `USBHost` or `USBGadget`
+provider, so importing either fails to build there; USB/IP over a stream is
+what those systems have.
 
 Only single-configuration devices, control, bulk and interrupt transfers, and
 ASCII strings are covered.
 
 ## Tests
 
-- `src/tests/stdlib/USBVirtualDevice.btrc`: descriptors, setup packets and
+- `tests/corpus/stdlib/USBVirtualDevice.btrc`: descriptors, setup packets and
   the standard requests, on every target.
-- `src/tests/stdlib/USBHIDFunction.btrc`: a HID device behind a
+- `tests/corpus/stdlib/USBHIDFunction.btrc`: a HID device behind a
   `USBHIDFunction`, on every target.
-- `src/tests/python/test_usb_runtime.py` with
-  `src/tests/native/usb/USBEmulatedDevice.btrc`: an emulated HID device in a
+- `tests/unit/python/test_usb_runtime.py` with
+  `tests/native/usb/USBEmulatedDevice.btrc`: an emulated HID device in a
   child process, enumerated and driven by a `USBIPHost` through a socket pair,
-  on both frontends with gcc, clang and the sanitizers.
+  on both frontends with gcc, clang and the sanitizers. The same program
+  answers a host itself to cover late replies to timed-out transfers, a
+  device list longer than sixteen entries, and refused gadget names.
 - The flake's `usb-kernel-host` check with
-  `src/tests/native/usb/USBKernelHost.btrc`: a NixOS VM where `vhci_hcd`
+  `tests/native/usb/USBKernelHost.btrc`: a NixOS VM where `vhci_hcd`
   attaches the same emulated device, the kernel enumerates it, and
   `USBHostDevice` reads its descriptors, takes its interface from the HID
   driver and exchanges reports, and a second handle cannot take the
   interface meanwhile. The test runners have neither `vhci_hcd` nor
   root, so they only build this program.
 - The flake's `usb-gadget-loopback` check with
-  `src/tests/native/usb/USBGadgetLoopback.btrc`: NixOS VMs where `USBGadget`
+  `tests/native/usb/USBGadgetLoopback.btrc`: NixOS VMs where `USBGadget`
   puts the emulated device on `dummy_hcd`, a device controller wired to a host
   controller in the same kernel. The kernel enumerates it at high speed on one
   machine and at SuperSpeed on another, binds its HID driver, and

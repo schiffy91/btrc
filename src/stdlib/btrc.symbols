@@ -1,4 +1,4 @@
-btrc-symbols 1 1c3e4a8c-1757899-227
+btrc-symbols 1 cc6ca565-1762147-227
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -805,6 +805,7 @@ L2CAPResult	Hardware/Bluetooth/L2CAP.btrc
 L2CAPSecurity	Hardware/Bluetooth/L2CAP.btrc
 L2CAP_CLOSED	Hardware/Bluetooth/L2CAP.btrc
 L2CAP_FAILED	Hardware/Bluetooth/L2CAP.btrc
+L2CAP_LARGEST_PACKET	Hardware/Bluetooth/L2CAP.btrc
 L2CAP_PACKET	Hardware/Bluetooth/L2CAP.btrc
 L2CAP_SECURITY_AUTHENTICATED	Hardware/Bluetooth/L2CAP.btrc
 L2CAP_SECURITY_ENCRYPTED	Hardware/Bluetooth/L2CAP.btrc
@@ -1338,6 +1339,7 @@ USBHIDFunction	Hardware/USB/USBHID.btrc
 USBHIDRequest	Hardware/USB/USBHID.btrc
 USBHost	Hardware/USB/USBHost.btrc
 USBHostDevice	Hardware/USB/USBHost.btrc
+USBHostStatus	Hardware/USB/USBHost.btrc
 USBIPAttachment	Hardware/USB/USBHost.btrc
 USBIPBuffer	Hardware/USB/USBIP.btrc
 USBIPCode	Hardware/USB/USBIP.btrc
@@ -1385,6 +1387,8 @@ USB_HID_GET_REPORT	Hardware/USB/USBHID.btrc
 USB_HID_SET_IDLE	Hardware/USB/USBHID.btrc
 USB_HID_SET_PROTOCOL	Hardware/USB/USBHID.btrc
 USB_HID_SET_REPORT	Hardware/USB/USBHID.btrc
+USB_HOST_CLOSED	Hardware/USB/USBHost.btrc
+USB_HOST_INVALID	Hardware/USB/USBHost.btrc
 USB_RECIPIENT_DEVICE	Hardware/USB/USBDescriptors.btrc
 USB_RECIPIENT_ENDPOINT	Hardware/USB/USBDescriptors.btrc
 USB_RECIPIENT_INTERFACE	Hardware/USB/USBDescriptors.btrc
