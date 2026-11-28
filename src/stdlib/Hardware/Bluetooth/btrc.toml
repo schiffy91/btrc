@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_hardware_bluetooth"
-exports = ["Bluetooth", "BluetoothAdapter", "BluetoothAddress", "BluetoothHID", "BluetoothPairing", "HIDP", "L2CAP"]
+exports = ["Bluetooth", "BluetoothAdapter", "BluetoothAddress", "BluetoothHID", "BluetoothPairing", "HIDP", "L2CAP", "LowEnergy", "WindowsRFCOMM"]
 
 [dependencies]
 Core = { path = "../../Core" }
@@ -112,7 +112,7 @@ os = ["linux"]
 [[native.defines]]
 name = "_GNU_SOURCE"
 value = "1"
-modules = ["Linux.L2CAPProvider"]
+modules = ["Linux.L2CAPProvider", "LowEnergy"]
 os = ["linux"]
 
 [[package.providers]]
@@ -160,17 +160,17 @@ os = ["android"]
 
 [[native.frameworks]]
 name = "Foundation"
-modules = ["Native.BluetoothAdapterProvider"]
+modules = ["Native.BluetoothAdapterProvider", "LowEnergy"]
 os = ["macos", "ios"]
 
 [[native.frameworks]]
 name = "CoreBluetooth"
-modules = ["Native.BluetoothAdapterProvider"]
+modules = ["Native.BluetoothAdapterProvider", "LowEnergy"]
 os = ["macos", "ios"]
 
 [[native.frameworks]]
 name = "IOBluetooth"
-modules = ["Native.BluetoothAdapterProvider"]
+modules = ["Native.BluetoothAdapterProvider", "MacOS.L2CAPProvider"]
 os = ["macos"]
 
 [[native.libraries]]
@@ -180,7 +180,7 @@ os = ["windows"]
 
 [[native.libraries]]
 name = "ws2_32"
-modules = ["L2CAP"]
+modules = ["L2CAP", "WindowsRFCOMM"]
 os = ["windows"]
 
 [[native.sources]]
@@ -190,12 +190,74 @@ standard = "c11"
 modules = ["MacOS.L2CAPProvider"]
 os = ["macos"]
 
-[[native.frameworks]]
-name = "IOBluetooth"
-modules = ["MacOS.L2CAPProvider"]
-os = ["macos"]
 
 [[native.frameworks]]
 name = "Foundation"
 modules = ["MacOS.L2CAPProvider"]
 os = ["macos"]
+
+[[native.bindings]]
+module = "LowEnergy"
+header = "LE.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcLEAvailable", "btrcLEConnect", "btrcLEListen", "btrcLEAccept", "btrcLEPeer", "btrcLERead", "btrcLEWrite", "btrcLEClose"]
+read-only-borrows = ["btrcLEConnect.peer"]
+
+[[native.sources]]
+path = "Apple/RunLoop.m"
+language = "objective-c"
+standard = "c11"
+modules = ["MacOS.L2CAPProvider", "LowEnergy"]
+os = ["macos"]
+
+[[native.sources]]
+path = "Apple/RunLoop.m"
+language = "objective-c"
+standard = "c11"
+modules = ["LowEnergy"]
+os = ["ios"]
+
+
+[[native.sources]]
+path = "Apple/LowEnergy.m"
+language = "objective-c"
+standard = "c11"
+modules = ["LowEnergy"]
+os = ["macos", "ios"]
+
+[[native.sources]]
+path = "Windows/LowEnergy.c"
+language = "c"
+standard = "c11"
+modules = ["LowEnergy"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Android/LowEnergy.c"
+language = "c"
+standard = "c11"
+modules = ["LowEnergy"]
+os = ["android"]
+
+[[native.sources]]
+path = "Linux/LowEnergy.c"
+language = "c"
+standard = "c11"
+modules = ["LowEnergy"]
+os = ["linux"]
+
+[[native.bindings]]
+module = "WindowsRFCOMM"
+header = "Windows/RFCOMM.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcRFCOMMAvailable", "btrcRFCOMMConnect", "btrcRFCOMMListen", "btrcRFCOMMAccept", "btrcRFCOMMRead", "btrcRFCOMMWrite", "btrcRFCOMMClose"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Windows/RFCOMM.c"
+language = "c"
+standard = "c11"
+modules = ["WindowsRFCOMM"]
+os = ["windows"]

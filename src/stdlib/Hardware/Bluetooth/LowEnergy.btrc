@@ -1,0 +1,125 @@
+//! Bluetooth LE credit-based L2CAP channels. Reads and writes expose bytes.
+//! The server receives a dynamic PSM to convey to the peer out of band.
+//! @platform macos partial Core Bluetooth identifies peer peripherals by UUID.
+//! @platform ios partial Core Bluetooth identifies peer peripherals by UUID.
+//! @platform android partial BluetoothSocket LE CoC requires Android 10 or later.
+//! @platform linux partial Linux uses LE L2CAP sockets with public or random addresses.
+//! @platform windows unsupported WinRT GATT exposes characteristics, not arbitrary L2CAP CoC streams.
+
+import Library.Core.Bytes;
+
+/// An LE socket. A published endpoint accepts channels, and a connected
+/// endpoint reads and writes up to 4096 bytes per call.
+///
+/// @example Publishing an encrypted LE channel
+/// ```btrc no-run
+/// import Library.Hardware.Bluetooth.LowEnergy;
+///
+/// BluetoothLEEndpoint listener = BluetoothLEEndpoint.listen(true, 5000);
+/// print(f"Share PSM {listener.psm()} with the peer");
+/// BluetoothLEEndpoint? incoming = listener.accept(10000);
+/// if (incoming == null) { return 1; }
+/// listener.close();
+/// ```
+class BluetoothLEEndpoint {
+	private long long native = -1;
+	private int number;
+	private bool listening;
+
+	private BluetoothLEEndpoint(long long native, int number, bool listening) {
+		self.native = native;
+		self.number = number;
+		self.listening = listening;
+	}
+
+	/// Whether this platform can open application LE credit-based channels.
+	/// @returns whether the provider can create an endpoint
+	class bool supported() { return btrcLEAvailable() != 0; }
+
+	/// Connects to a PSM published by the peer. Apple uses the Core Bluetooth
+	/// peripheral UUID previously discovered by the app. Android uses the remote
+	/// Bluetooth address. Linux accepts "public/AA:BB:CC:DD:EE:FF" or
+	/// "random/AA:BB:CC:DD:EE:FF". On Apple the publisher chooses encryption,
+	/// so a client that requires an independent guarantee is refused.
+	/// @param peer the platform peer identifier
+	/// @param psm the LE PSM, 1 through 255
+	/// @param encryption whether the client requires the OS to secure the channel
+	/// @param timeoutMilliseconds maximum wait, from zero through one day
+	/// @returns the connected channel
+	/// @throws when the peer cannot be reached or the platform rejects the request
+	class BluetoothLEEndpoint connect(string peer, int psm, bool encryption, int timeoutMilliseconds) {
+		if (peer == null || peer.isEmpty() || psm < 1 || psm > 255 || timeoutMilliseconds < 0 || timeoutMilliseconds > 86400000) { throw "Invalid LE channel connection"; }
+		long long handle = btrcLEConnect(peer, psm, encryption ? 1 : 0, timeoutMilliseconds);
+		if (handle < 0) { throw "Cannot connect to the LE L2CAP channel"; }
+		return BluetoothLEEndpoint(handle, psm, false);
+	}
+
+	/// Identifies the remote device.
+	/// @returns the platform peer identifier, or an empty string for listeners and closed endpoints
+	public string peer() {
+		if (self.native < 0 || self.listening) { return ""; }
+		char* text = btrcLEPeer(self.native);
+		return text == null ? "" : __btrc_string_adopt(text);
+	}
+
+	/// Reads available bytes. A timeout returns -1, EOF returns zero and a
+	/// failed or invalid request returns -2.
+	/// @param output receives the bytes after its current contents
+	/// @param capacity maximum bytes to append, from 1 to 4096
+	/// @param timeoutMilliseconds maximum wait, from zero through one day
+	/// @returns bytes read, zero at EOF, -1 on timeout, or -2 on failure
+	public int read(Bytes output, int capacity, int timeoutMilliseconds) {
+		if (self.native < 0 || self.listening || output == null || capacity < 1 || capacity > 4096 || timeoutMilliseconds < 0 || timeoutMilliseconds > 86400000) { return -2; }
+		unsigned char data[4096];
+		int count = btrcLERead(self.native, data, capacity, timeoutMilliseconds);
+		if (count > capacity) { return -2; }
+		if (count > 0) { output.appendRaw((char*)data, count); }
+		return count;
+	}
+
+	/// Writes up to one buffer. A short write reports the count consumed.
+	/// @param bytes the data to send, at most 4096 bytes
+	/// @param timeoutMilliseconds maximum wait, from zero through one day
+	/// @returns bytes consumed, -1 on timeout, or -2 on failure
+	public int write(Bytes bytes, int timeoutMilliseconds) {
+		if (self.native < 0 || self.listening || bytes == null || bytes.length > 4096 || timeoutMilliseconds < 0 || timeoutMilliseconds > 86400000) { return -2; }
+		if (bytes.length == 0) { return 0; }
+		unsigned char data[4096];
+		for (int n = 0; n < bytes.length; n++) { data[n] = (unsigned char)bytes.get(n); }
+		return btrcLEWrite(self.native, data, bytes.length, timeoutMilliseconds);
+	}
+
+	/// Publishes a dynamic PSM.
+	/// @param encrypted whether clients must establish an encrypted link
+	/// @param timeoutMilliseconds maximum time to publish, from zero through one day
+	/// @returns a listening endpoint with its assigned PSM
+	/// @throws when the OS refuses publication or the deadline expires
+	class BluetoothLEEndpoint listen(bool encrypted, int timeoutMilliseconds) {
+		if (timeoutMilliseconds < 0 || timeoutMilliseconds > 86400000) { throw "Invalid LE listener timeout"; }
+		int assigned = 0;
+		long long handle = btrcLEListen(encrypted ? 1 : 0, timeoutMilliseconds, &assigned);
+		if (handle < 0) { throw "Cannot publish an LE L2CAP channel"; }
+		return BluetoothLEEndpoint(handle, assigned, true);
+	}
+
+	/// Names this service.
+	/// @returns the published or connected PSM
+	public int psm() { return self.number; }
+
+	/// Takes the next incoming stream.
+	/// @param timeoutMilliseconds maximum wait, from zero through one day
+	/// @returns a connected endpoint, or null after the deadline or disconnect
+	public BluetoothLEEndpoint? accept(int timeoutMilliseconds) {
+		if (self.native < 0 || !self.listening || timeoutMilliseconds < 0 || timeoutMilliseconds > 86400000) { return null; }
+		long long handle = btrcLEAccept(self.native, timeoutMilliseconds);
+		return handle < 0 ? null : BluetoothLEEndpoint(handle, self.number, false);
+	}
+
+	/// Closes the connection, or withdraws the listener and its queued channels.
+	public void close() {
+		if (self.native >= 0) { btrcLEClose(self.native); }
+		self.native = -1;
+	}
+
+	public void __del__() { self.close(); }
+}

@@ -7,58 +7,13 @@
 #include <unistd.h>
 #include "Classic.h"
 
-#if __has_feature(objc_arc)
-#define AUTORELEASE(x) (x)
-#define DROP(x) ((void)(x))
-#else
-#define AUTORELEASE(x) [(x) autorelease]
-#define DROP(x) [(x) release]
-#endif
+#import "../Apple/RunLoop.h"
 
 /* IOBluetooth delivers delegate messages on a run loop. The app-facing socket
  * preserves each incoming SDU as one datagram and is readable by PollSet. */
 @class BTRCClassicEndpoint;
 static NSMutableDictionary<NSNumber *, BTRCClassicEndpoint *> *endpoints;
-static CFRunLoopRef events;
 static atomic_bool started;
-
-@interface BTRCClassicThread : NSObject
-+ (void)run:(dispatch_semaphore_t)ready;
-@end
-
-@implementation BTRCClassicThread
-+ (void)run:(dispatch_semaphore_t)ready {
-    @autoreleasepool {
-        events = CFRunLoopGetCurrent();
-        [[NSRunLoop currentRunLoop] addPort:[NSPort port] forMode:NSDefaultRunLoopMode];
-        endpoints = [[NSMutableDictionary alloc] init];
-        dispatch_semaphore_signal(ready);
-    }
-    for (;;) @autoreleasepool {
-        [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate distantFuture]];
-    }
-}
-@end
-
-static void onRadio(void (^work)(void)) {
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        dispatch_semaphore_t ready = dispatch_semaphore_create(0);
-        [NSThread detachNewThreadSelector:@selector(run:) toTarget:[BTRCClassicThread class] withObject:ready];
-        dispatch_semaphore_wait(ready, DISPATCH_TIME_FOREVER);
-        atomic_store(&started, true);
-        DROP(ready);
-    });
-    if (events == CFRunLoopGetCurrent()) { work(); return; }
-    dispatch_semaphore_t done = dispatch_semaphore_create(0);
-    CFRunLoopPerformBlock(events, kCFRunLoopDefaultMode, ^{
-        @autoreleasepool { work(); }
-        dispatch_semaphore_signal(done);
-    });
-    CFRunLoopWakeUp(events);
-    dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
-    DROP(done);
-}
 
 @interface BTRCClassicEndpoint : NSObject <IOBluetoothL2CAPChannelDelegate>
 @property(nonatomic) int fd, writer, psm, security, error, queued;
@@ -72,6 +27,7 @@ static void onRadio(void (^work)(void)) {
 @end
 
 static BTRCClassicEndpoint *endpoint(int psm) {
+    if (!endpoints) { endpoints = [[NSMutableDictionary alloc] init]; atomic_store(&started, true); }
     int pair[2];
     if (socketpair(AF_UNIX, SOCK_DGRAM, 0, pair) < 0) return nil;
     int size = 256 * 1024;
@@ -82,7 +38,7 @@ static BTRCClassicEndpoint *endpoint(int psm) {
         setsockopt(pair[n], SOL_SOCKET, SO_SNDBUF, &size, sizeof(size));
         setsockopt(pair[n], SOL_SOCKET, SO_RCVBUF, &size, sizeof(size));
     }
-    BTRCClassicEndpoint *entry = AUTORELEASE([[BTRCClassicEndpoint alloc] init]);
+    BTRCClassicEndpoint *entry = BTRC_BT_AUTORELEASE([[BTRCClassicEndpoint alloc] init]);
     entry.fd = pair[0];
     entry.writer = pair[1];
     entry.security = 1;
@@ -91,7 +47,7 @@ static BTRCClassicEndpoint *endpoint(int psm) {
     dispatch_semaphore_t opened = dispatch_semaphore_create(0), room = dispatch_semaphore_create(0);
     dispatch_queue_t writes = dispatch_queue_create("dev.btrc.bluetooth.l2cap.write", DISPATCH_QUEUE_SERIAL);
     entry.opened = opened; entry.room = room; entry.writes = writes;
-    DROP(opened); DROP(room); DROP(writes);
+    BTRC_BT_DROP(opened); BTRC_BT_DROP(room); BTRC_BT_DROP(writes);
     endpoints[@(entry.fd)] = entry;
     return entry;
 }
@@ -171,7 +127,7 @@ int btrcMacClassicAvailable(void) {
 
 int btrcMacClassicBound(unsigned char *local, int psm, int *error) {
     __block int fd = -1;
-    onRadio(^{
+    btrcBluetoothOnRunLoop(^{
         IOBluetoothHostController *controller = [IOBluetoothHostController defaultController];
         if (!controller) { *error = ENODEV; return; }
         BluetoothDeviceAddress addr;
@@ -191,7 +147,7 @@ int btrcMacClassicBound(unsigned char *local, int psm, int *error) {
 
 int btrcMacClassicListen(int fd) {
     __block BOOL ok = NO;
-    onRadio(^{
+    btrcBluetoothOnRunLoop(^{
         BTRCClassicEndpoint *entry = endpoints[@(fd)];
         if (!entry) return;
         uuid_t bytes;
@@ -212,7 +168,7 @@ int btrcMacClassicListen(int fd) {
 
 int btrcMacClassicAccept(int fd, unsigned char *remote) {
     __block int accepted = -1;
-    onRadio(^{
+    btrcBluetoothOnRunLoop(^{
         BTRCClassicEndpoint *entry = endpoints[@(fd)];
         if (!entry || entry.error) { accepted = -2; return; }
         NSNumber *number = entry.pending.firstObject;
@@ -231,7 +187,7 @@ int btrcMacClassicAccept(int fd, unsigned char *remote) {
 
 int btrcMacClassicConnect(int fd, unsigned char *remote, int psm, int timeout, int *error) {
     __block dispatch_semaphore_t opened = NULL;
-    onRadio(^{
+    btrcBluetoothOnRunLoop(^{
         BTRCClassicEndpoint *entry = endpoints[@(fd)];
         if (!entry) { *error = EBADF; return; }
         BluetoothDeviceAddress address;
@@ -248,14 +204,14 @@ int btrcMacClassicConnect(int fd, unsigned char *remote, int psm, int timeout, i
     if (!opened) return -1;
     dispatch_time_t end = dispatch_time(DISPATCH_TIME_NOW, (int64_t)MAX(0, MIN(timeout, 86400000)) * NSEC_PER_MSEC);
     if (dispatch_semaphore_wait(opened, end)) { *error = ETIMEDOUT; return -1; }
-    onRadio(^{ BTRCClassicEndpoint *entry = endpoints[@(fd)]; *error = entry ? entry.error : EBADF; });
+    btrcBluetoothOnRunLoop(^{ BTRCClassicEndpoint *entry = endpoints[@(fd)]; *error = entry ? entry.error : EBADF; });
     return *error ? -1 : 0;
 }
 
 int btrcMacClassicSecure(int fd, int level, int *error) {
     if (level != 1 && level != 2) { *error = ENOTSUP; return 0; }
     __block BOOL ok = NO;
-    onRadio(^{ BTRCClassicEndpoint *entry = endpoints[@(fd)]; if (entry) { entry.security = level; ok = YES; } });
+    btrcBluetoothOnRunLoop(^{ BTRCClassicEndpoint *entry = endpoints[@(fd)]; if (entry) { entry.security = level; ok = YES; } });
     if (!ok) *error = EBADF;
     return ok;
 }
@@ -263,14 +219,14 @@ int btrcMacClassicSecure(int fd, int level, int *error) {
 int btrcMacClassicUnsent(int fd) {
     if (!atomic_load(&started)) return 0;
     __block int bytes = 0;
-    onRadio(^{ bytes = endpoints[@(fd)].queued; });
+    btrcBluetoothOnRunLoop(^{ bytes = endpoints[@(fd)].queued; });
     return bytes;
 }
 
 int btrcMacClassicWrite(int fd, const unsigned char *data, int length) {
     if (!atomic_load(&started)) return -3;
     __block int result = -3;
-    onRadio(^{
+    btrcBluetoothOnRunLoop(^{
         BTRCClassicEndpoint *entry = endpoints[@(fd)];
         if (!entry) return;
         IOBluetoothL2CAPChannel *channel = entry.channel;
@@ -281,7 +237,7 @@ int btrcMacClassicWrite(int fd, const unsigned char *data, int length) {
         dispatch_async(entry.writes, ^{
             @autoreleasepool {
                 IOReturn status = [channel writeSync:(void *)packet.bytes length:(UInt16)packet.length];
-                onRadio(^{
+                btrcBluetoothOnRunLoop(^{
                     entry.queued -= length;
                     if (status) [entry lost:EIO];
                     dispatch_semaphore_signal(entry.room);
@@ -299,7 +255,7 @@ int btrcMacClassicWriteReady(int fd, int timeout) {
     for (;;) {
         __block int ready = -3;
         __block dispatch_semaphore_t room = NULL;
-        onRadio(^{
+        btrcBluetoothOnRunLoop(^{
             BTRCClassicEndpoint *entry = endpoints[@(fd)];
             if (!entry) return;
             ready = entry.error || entry.queued < 8192;
@@ -313,6 +269,6 @@ int btrcMacClassicWriteReady(int fd, int timeout) {
 int btrcMacClassicClose(int fd) {
     if (!atomic_load(&started)) return 0;
     __block BOOL owned = NO;
-    onRadio(^{ BTRCClassicEndpoint *entry = endpoints[@(fd)]; if (entry) { owned = YES; [entry close]; } });
+    btrcBluetoothOnRunLoop(^{ BTRCClassicEndpoint *entry = endpoints[@(fd)]; if (entry) { owned = YES; [entry close]; } });
     return owned;
 }

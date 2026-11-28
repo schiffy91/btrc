@@ -12,14 +12,14 @@ int main() {
 	int pair[2];
 	assert(socketpair((int)AF_UNIX, (int)SOCK_DGRAM, 0, pair) == 0);
 	L2CAPChannel channel = L2CAPChannel.adopt(pair[0], BluetoothAddress.any());
-	assert(write(pair[1], "one", 3) == 3 && write(pair[1], "two", 3) == 3);
+	assert(write(pair[1], "one", 3) == (ssize_t)3 && write(pair[1], "two", 3) == (ssize_t)3);
 	Bytes packet = Bytes();
 	assert(channel.receive(packet, 1000) == 3 && packet.get(0) == 111);
 	packet.clear();
 	assert(channel.receive(packet, 1000) == 3 && packet.get(0) == 116);
 	assert(channel.send(Bytes.fromString("yes"), 1000));
 	char result[3];
-	assert(read(pair[1], result, 3) == 3 && result[0] == 'y');
+	assert(read(pair[1], result, 3) == (ssize_t)3 && result[0] == 'y');
 	channel.close();
 	assert(!channel.isOpen());
 	close(pair[1]);

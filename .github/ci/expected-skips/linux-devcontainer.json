@@ -115,19 +115,28 @@
       "note": "ImageIO exists only on macOS; Linux image decoding runs in test_native_linux_providers.py."
     },
     {
-      "id": "usb-apple-refusals",
+      "id": "classic-bluetooth-macos",
+      "files": ["tests/unit/python/test_bluetooth_runtime.py"],
+      "nodes": ["*::test_macos_classic_provider_preserves_adopted_packets*", "*::test_macos_packet_delegate_delivers_each_sdu*"],
+      "reason": "^requires macOS: (links the IOBluetooth Classic provider|IOBluetooth delivers channel delegate messages)$",
+      "category": "platform",
+      "covered_by": ["macos"],
+      "note": "These programs exercise IOBluetooth packet delivery and ownership on macOS."
+    },
+    {
+      "id": "usb-apple-capabilities",
       "files": [
         "tests/unit/python/test_usb_runtime.py"
       ],
       "nodes": [
-        "*::test_apple_providers_refuse_the_host_and_the_gadget*"
+        "*::test_macos_usb_host_and_gadget_capabilities*"
       ],
       "reason": "^requires macOS: the Apple USB providers are selected there$",
       "category": "platform",
       "covered_by": [
         "macos-hosted"
       ],
-      "note": "The Apple USB providers refuse the host and the gadget; test_a_machine_without_a_device_controller_refuses_a_gadget runs here against the Linux providers."
+      "note": "IOUSBHost and gadget availability are checked on macOS; test_a_machine_without_a_device_controller_refuses_a_gadget runs here against the Linux providers."
     },
     {
       "id": "sdk-compiler-qualification",

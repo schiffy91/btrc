@@ -74,8 +74,8 @@ class BluetoothAdapter {
 
 	/// Whether this target can control an adapter at all.
 	///
-	/// @returns true on Linux, false on macOS; it does not check that a daemon
-	/// or an adapter is present
+	/// @returns whether a provider is available. Linux checks the daemon when
+	/// the adapter opens. Apple and Android may require an app permission.
 	class bool supported() { return BluetoothAdapterProvider.supported(); }
 
 	/// Opens an adapter by its system name.
