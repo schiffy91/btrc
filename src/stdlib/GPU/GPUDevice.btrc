@@ -212,9 +212,11 @@ class GPUDevice {
 	}
 
 	/* For Library.GPU: an object created from this device holds it open
-	 * until that object closes. */
+	 * until that object closes. Allowed after close() while the driver
+	 * device is still held, so the fence of a batch begun before close()
+	 * keeps it too; new objects are refused by driverDevice(). */
 	public void driverRetain() {
-		self.requireReady();
+		if (self._driver == null) { throw "GPU device is closed"; }
 		self._dependents++;
 	}
 

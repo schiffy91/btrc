@@ -122,9 +122,14 @@ class GPUCommandBatch {
 		self._submitted = true;
 		BtrcGpuError error = GPUDriver.noError();
 		BtrcGpuFence* fence = btrc_gpu_batch_submit(batch, &error);
-		self._device.driverRelease();
-		if (fence == null) { throw GPUDriver.describe(error); }
+		if (fence == null) {
+			self._device.driverRelease();
+			throw GPUDriver.describe(error);
+		}
+		/* The fence takes over the batch's hold on the device first, so a
+		 * close() requested meanwhile cannot close it under the fence. */
 		var result = GPUFence(self._device, fence);
+		self._device.driverRelease();
 		self._fence = result;
 		return result;
 	}
