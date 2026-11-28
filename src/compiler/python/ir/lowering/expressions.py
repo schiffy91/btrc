@@ -91,11 +91,11 @@ if TYPE_CHECKING:
     from .gpu import GpuLowerer
     from .ownership import (
         CleanupScopeState,
-        CleanupSlotRegistry,
         ManagedLifetimeLowerer,
         ManagedValueSemantics,
         OwnershipLowerer,
         OwnershipOperandOrder,
+        TypedSlotAdapters,
     )
     from .session import LoweringSession
     from .storage import StorageLowerer
@@ -252,7 +252,7 @@ class ExpressionLowerer:
         ownership: OwnershipLowerer,
         values: ManagedValueSemantics,
         lifetime: ManagedLifetimeLowerer,
-        cleanup_slots: CleanupSlotRegistry,
+        slot_adapters: TypedSlotAdapters,
         cleanup_scope: CleanupScopeState,
         operand_order: OwnershipOperandOrder,
         call_boundary: CallBoundaryLowerer,
@@ -263,7 +263,6 @@ class ExpressionLowerer:
         concurrency: ConcurrencyLowerer,
         gpu: GpuLowerer,
         *,
-        program_has_exceptions: bool,
         source_visible_helpers: frozenset[str] | set[str],
     ) -> None:
         self._session = session
@@ -296,7 +295,7 @@ class ExpressionLowerer:
         self._ownership = ownership
         self._values = values
         self._lifetime = lifetime
-        self._cleanup_slots = cleanup_slots
+        self._slot_adapters = slot_adapters
         self._cleanup_scope = cleanup_scope
         self._operand_order = operand_order
         self._call_boundary = call_boundary
@@ -306,7 +305,6 @@ class ExpressionLowerer:
         self._collections = collections
         self._concurrency = concurrency
         self._gpu = gpu
-        self._program_has_exceptions = bool(program_has_exceptions)
         self._source_visible_helpers = frozenset(source_visible_helpers)
 
     def lower_expression(self, node, provenance: CallableProvenance):
@@ -742,7 +740,7 @@ class ExpressionLowerer:
                     break
             rendered = self._types.render(declared)
             if rendered:
-                adapter = self._cleanup_slots.ensure_store_adapter(CType(text=rendered))
+                adapter = self._slot_adapters.ensure_store_adapter(CType(text=rendered))
                 return IRCall(
                     callee=adapter,
                     args=[IRAddressOf(expr=expression.left), expression.right],
@@ -1885,38 +1883,7 @@ class ExpressionLowerer:
         allocating function instead, released by the pad of the guard after
         the init call, so nothing is registered.
         """
-        if not self.program_uses_exceptions() or self._cleanup_scope.error_return:
-            return ([], [])
-        self._session.require_helper("__btrc_cleanup_mark")
-        self._session.require_helper("__btrc_discard_cleanups_to")
-        self._session.require_helper("__btrc_arc_abandon")
-        mark = self._session.fresh_temp("__btrc_constructor_cleanup")
-        before = [
-            IRVarDecl(
-                c_type=CType(text="int"),
-                name=mark,
-                init=IRCall(callee="__btrc_cleanup_mark", args=[], helper_ref="__btrc_cleanup_mark"),
-            ),
-            IRExprStmt(
-                expr=self._cleanup_slots.register(
-                    self_declaration, IRFunctionRef(name="__btrc_arc_abandon"), direct=True
-                )
-            ),
-        ]
-        after = [
-            IRExprStmt(
-                expr=IRCall(
-                    callee="__btrc_discard_cleanups_to",
-                    args=[IRVar(name=mark)],
-                    helper_ref="__btrc_discard_cleanups_to",
-                )
-            )
-        ]
-        return (before, after)
-
-    def program_uses_exceptions(self) -> bool:
-        """Return the module-wide ownership contract for throwing constructors."""
-        return self._program_has_exceptions
+        return ([], [])
 
     @staticmethod
     def unsupported_node(phase: str, node) -> CodegenError:
@@ -3144,7 +3111,7 @@ class ExpressionLowerer:
         The note lands on the value itself, or on the last value of a sequence
         or statement expression around it.
         """
-        if type_expr is None or not self._cleanup_scope.error_return:
+        if type_expr is None:
             return
         value = lowered
         while isinstance(value, (IRStmtExpr, IRCommaExpr)):
@@ -3584,11 +3551,7 @@ class ExpressionLowerer:
         return declaration
 
     def _register_cleanup(self, declaration, type_expr, declarations, sequence, prefix):
-        cleanup_declarations, cleanup_expressions = self._lifetime.cleanup_registration(
-            declaration, type_expr, prefix, active=self._cleanup_scope.exception_cleanup_active()
-        )
-        declarations.extend(cleanup_declarations)
-        sequence.extend(cleanup_expressions)
+        self._lifetime.declare_managed_slot(declaration, type_expr)
 
     def _evaluate_leaf(
         self,

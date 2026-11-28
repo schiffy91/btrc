@@ -8,21 +8,15 @@ import ../lowering/ownership/CycleBoundaries.btrc;
 import ../Model.btrc;
 import ../runtime/Catalog.btrc;
 import ../runtime/References.btrc;
-import ./Cleanup.btrc;
 import ./JavaAdapters.btrc;
 import ./exceptions/Effects.btrc;
 import ./exceptions/Guards.btrc;
 import ./Realtime.btrc;
-import ./setjmp/Analysis.btrc;
-import ./setjmp/Safety.btrc;
 
 class IROptimizer {
-	private SetjmpSafetyPlanner setjmpSafety;
 	private RuntimeHelperCatalog runtimeHelpers;
-	/* The error-effect owner; null for a caller that lowers without it. */
-	private ErrorEffectAnalysis? errorEffects;
-	/* --emit-error-effects asks for the effects of a module lowered either way. */
-	private bool errorEffectsRequested = false;
+	private ErrorEffectAnalysis errorEffects;
+	private bool preserveErrorGuards;
 	/* A module unit's externally linked definitions are reachable from other units. */
 	private bool moduleUnit = false;
 	/* Module unit: exported functions DCE dropped because they contain a
@@ -67,32 +61,25 @@ class IROptimizer {
 		return "";
 	}
 
-	public IROptimizer(SetjmpSafetyPlanner setjmpSafety, RuntimeHelperCatalog runtimeHelpers, ErrorEffectAnalysis? errorEffects = null) {
-		self.setjmpSafety = setjmpSafety;
+	public IROptimizer(RuntimeHelperCatalog runtimeHelpers, ErrorEffectAnalysis errorEffects, bool preserveErrorGuards = false) {
 		self.runtimeHelpers = runtimeHelpers;
 		self.errorEffects = errorEffects;
+		self.preserveErrorGuards = preserveErrorGuards;
 	}
 
 	public ErrorEffectSolution? unitErrorSolution = null;
 	public bool forArchive = false;
 
-	public void requestErrorEffects() { self.errorEffectsRequested = true; }
-
-	/* Step 3: solve the module's error effects and delete what they prove
-	 * dead. Inert for a module lowered without error returns: nothing is read
-	 * unless --emit-error-effects asked for the facts, and nothing is ever
-	 * deleted. Under error returns Stage 4 guarded every call it could not
-	 * prove clean, and ErrorGuardPruner removes the guards, pads, handlers
-	 * and frame exits no error reaches
-	 * (docs/design/error-return-exceptions.md, sections 4.4 and 4.5). */
+	/* Solve error effects and remove the guards no error can reach. */
 	private void applyErrorEffects(IRModule module) {
 		module.errorEffects = null;
-		ErrorEffectAnalysis? analysis = self.errorEffects;
-		if (analysis == null || !(module.errorReturn || self.errorEffectsRequested)) { return; }
+		ErrorEffectAnalysis analysis = self.errorEffects;
 		Vector<ErrorFunctionFlow> flows = analysis.flows(module);
 		ErrorEffectSolution? supplied = self.unitErrorSolution;
 		ErrorEffectSolution solution = supplied != null ? supplied : (self.forArchive ? analysis.solveArchive(module, flows) : analysis.solve(flows));
-		if (module.errorReturn) { ErrorGuardPruner(module, analysis, solution).prune(flows); }
+		var guards = ErrorGuardPruner(module, analysis, solution);
+		if (self.preserveErrorGuards) { guards.recordEffects(); }
+		else { guards.prune(flows); }
 		module.errorEffects = solution.lines();
 	}
 
@@ -102,7 +89,7 @@ class IROptimizer {
      * The order is normative and the reference IROptimizer.optimize runs the
      * same one (error-return-exceptions.md section 4.6):
      *
-     *  1. realtime verification, then the setjmp plan and its validators;
+     *  1. realtime and foreign-adapter verification;
      *  2. function and global reachability, including GPU kernels;
      *  3. error effects (build clauses, solve, delete, verify), then the
      *     other program fact that deletes statements from surviving bodies,
@@ -129,9 +116,6 @@ class IROptimizer {
 		}
 		RealtimeIRVerifier(module).validate(module);
 		BtrccPhaseTimer.mark("o-realtime");
-		self.setjmpSafety.apply(module);
-		BtrccPhaseTimer.mark("o-setjmp");
-		CleanupSlotValidator(module).validate();
 		JavaAdapterValidator(module).validate();
 		BtrccPhaseTimer.mark("o-cleanup");
 		if (eliminateDeadCode) {
@@ -154,7 +138,7 @@ class IROptimizer {
 		BtrccPhaseTimer.mark("o-helpers");
 	}
 
-	/* One module unit: realtime and setjmp facts were solved across the
+	/* One module unit: realtime and error facts were solved across the
 	 * program's units, and whether any unit releases cyclable values is a
 	 * program fact. */
 	/* Generic-instance members of a module unit are export roots only when
@@ -162,7 +146,7 @@ class IROptimizer {
 	 * DCE. */
 	private Map<string, bool> unneededInstances = {};
 
-	public void optimizeModuleUnit(IRModule module, bool eliminateDeadCode, Map<string, SetjmpCallEffects> setjmpEffects, bool programCyclableRelease, Map<string, bool> unneededInstances) {
+	public void optimizeModuleUnit(IRModule module, bool eliminateDeadCode, bool programCyclableRelease, Map<string, bool> unneededInstances) {
 		self.moduleUnit = true;
 		self.unneededInstances = unneededInstances;
 		self.droppedInvalid = {};
@@ -187,8 +171,6 @@ class IROptimizer {
 			module.functions = remaining;
 		}
 		RealtimeIRVerifier(module).validate(module);
-		self.setjmpSafety.applySolved(module, setjmpEffects);
-		CleanupSlotValidator(module).validate();
 		JavaAdapterValidator(module).validate();
 		if (eliminateDeadCode) {
 			self.eliminateUnreachable(module);
@@ -322,8 +304,6 @@ class IROptimizer {
 		if (parameters != null) {
 			for parameter in parameters { self.hostedTypeNames(parameter.cType, unavailable, clean, referenced); }
 		}
-		var cleanup = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
-		if (cleanup != null) { self.hostedTypeNames(cleanup.cType, unavailable, clean, referenced); }
 		self.collectHostedNames(node.left, unavailable, clean, named, referenced, declared);
 		self.collectHostedNames(node.right, unavailable, clean, named, referenced, declared);
 		self.collectHostedNames((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), unavailable, clean, named, referenced, declared);
@@ -400,7 +380,7 @@ class IROptimizer {
 	/* Whether `name` is a unit-numbered private helper that must keep internal
 	 * linkage in an archive (mirrors IROptimizer.is_unit_local_adapter). */
 	class bool isUnitLocalAdapter(string name) {
-		Vector<string> prefixes = ["__btrc_arc_slot_access_", "__btrc_mutex_value_access_", "__btrc_store_", "__btrc_cleanup_take_", "__btrc_lambda_", "__btrc_spawn_wrapper_"];
+		Vector<string> prefixes = ["__btrc_arc_slot_access_", "__btrc_mutex_value_access_", "__btrc_store_", "__btrc_lambda_", "__btrc_spawn_wrapper_"];
 		for prefix in prefixes {
 			if (!name.startsWith(prefix)) { continue; }
 			int index = prefix.length;
@@ -1252,8 +1232,6 @@ class IROptimizer {
 		if (node.kind == IRK_FUNCTION_REF && renamed.has(node.name)) { node.name = renamed.get(node.name); }
 		if ((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") != "" && renamed.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""))) { ((IRCallPayload)node.payload).callee = renamed.get((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "")); }
 		if ((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).helperRef : "") != "" && renamed.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).helperRef : ""))) { ((IRCallPayload)node.payload).helperRef = renamed.get((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).helperRef : "")); }
-		IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
-		if (slot != null && renamed.has(slot.takeFunction)) { slot.takeFunction = renamed.get(slot.takeFunction); }
 		self.renameSymbols(node.left, renamed);
 		self.renameSymbols(node.right, renamed);
 		self.renameSymbols((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), renamed);
@@ -1298,7 +1276,7 @@ class IROptimizer {
 	 * removes creation-order ties within one surviving function. Mirrors
 	 * IROptimizer._renumber_adapters in the Python owner. */
 	private void renumberAdapters(IRModule module) {
-		Vector<string> families = ["__btrc_arc_slot_access_", "__btrc_mutex_value_access_", "__btrc_store_", "__btrc_cleanup_take_"];
+		Vector<string> families = ["__btrc_arc_slot_access_", "__btrc_mutex_value_access_", "__btrc_store_"];
 		Map<string, bool> members = {};
 		for definition in module.functions {
 			for prefix in families {
@@ -1367,8 +1345,6 @@ class IROptimizer {
 		int domain = node.payloadDomain();
 		if (node.kind == IRK_FUNCTION_REF && members.has(node.name) && !firstUse.has(node.name)) { firstUse.put(node.name, firstUse.length); }
 		if ((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") != "" && members.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "")) && !firstUse.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""))) { firstUse.put((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""), firstUse.length); }
-		IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
-		if (slot != null && members.has(slot.takeFunction) && !firstUse.has(slot.takeFunction)) { firstUse.put(slot.takeFunction, firstUse.length); }
 		/* Match the Python IR's field order where the tagged payload's generic
 		 * walk would visit children in a different sequence. */
 		if (node.kind == IRK_VAR_DECL) {
@@ -1485,8 +1461,6 @@ class IROptimizer {
 		if (self.renumberedName(node) && renamed.has(node.name)) { node.name = renamed.get(node.name); }
 		if (renamed.has(node.storageRoot)) { node.storageRoot = renamed.get(node.storageRoot); }
 		if (renamed.has(node.arrayStorageRoot)) { node.arrayStorageRoot = renamed.get(node.arrayStorageRoot); }
-		IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
-		if (slot != null && renamed.has(slot.name)) { slot.name = renamed.get(slot.name); }
 		/* A call's unwind names a label and follows it. */
 		if (domain == IR_PAYLOAD_CALL && renamed.has(((IRCallPayload)node.payload).unwind)) { ((IRCallPayload)node.payload).unwind = renamed.get(((IRCallPayload)node.payload).unwind); }
 		self.renameTemporaries(node.left, renamed);
@@ -1811,8 +1785,6 @@ class IRTypeDeclarationPlanner {
 		if (!(domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : "").isEmpty()) { out.push((domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : "")); }
 		var parameters = (domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).params : null);
 		if (parameters != null) { for parameter in parameters { out.push(parameter.cType); } }
-		var cleanup = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
-		if (cleanup != null) { out.push(cleanup.cType); }
 		IRTypeDeclarationPlanner.expressionTypes(node.left, out);
 		IRTypeDeclarationPlanner.expressionTypes(node.right, out);
 		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), out);

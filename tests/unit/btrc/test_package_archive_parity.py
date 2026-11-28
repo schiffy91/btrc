@@ -430,7 +430,6 @@ def test_selfhost_build_package_command_line(immutable_btrcc: Path, tmp_path: Pa
 
 
 def test_archive_keeps_guard_for_consumer_callback(immutable_btrcc: Path, tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("BTRC_ERROR_RETURN", "1")
     monkeypatch.setitem(
         WORKSPACES,
         "callback",
@@ -443,9 +442,7 @@ int main() { try { apply(risky, 1); } catch (string e) { print(e); return 0; } r
         ),
     )
     name, library, main = _write_workspace(tmp_path, "callback")
-    command = CompilerCommand(
-        Compiler(CompilationPipeline(package_archive_repository=PackageArtifactRepository())), error_return="1"
-    )
+    command = CompilerCommand(Compiler(CompilationPipeline(package_archive_repository=PackageArtifactRepository())))
     for compiler in ("reference", "selfhost"):
         archive = tmp_path / compiler
         source = tmp_path / (compiler + ".c")

@@ -81,7 +81,7 @@ def _metadata(variant: str) -> dict:
     elif variant == "empty":
         for field in metadata:
             metadata[field] = []
-    metadata["error_return"] = variant != "empty"
+    metadata["error_return"] = True
     metadata["effect_clauses"] = ["E\t1\t1", "T:Point_new\tR\t1"] if variant != "empty" else []
     return metadata
 
@@ -205,6 +205,9 @@ def _damage(archive: Path, root: Path, damage: str) -> tuple[str, str]:
     elif damage == "schema":
         payload["schema"] += 1
         rewrite()
+    elif damage == "legacy-exceptions":
+        payload["error_return"] = False
+        rewrite()
     elif damage == "extra-field":
         payload["extra"] = []
         rewrite()
@@ -256,6 +259,7 @@ def _damage(archive: Path, root: Path, damage: str) -> tuple[str, str]:
         "not-json",
         "schema",
         "extra-field",
+        "legacy-exceptions",
         "macro-newline",
         "duplicate-parameter",
         "artifact-digest",

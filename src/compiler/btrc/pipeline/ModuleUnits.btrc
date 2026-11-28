@@ -131,28 +131,11 @@ class ModuleUnitGraph {
 	}
 }
 
-/* Setjmp summaries between the owner and its workers, as text: one line per
- * function, its name, a tab, then writes, captures and returns (each a comma
- * list of index:depth) and whether its return is unknown, separated by '|'. */
-class ModuleUnitSummaries {
-	class string parameters(Vector<SetjmpParameterEffect> effects) {
-		Vector<string> items = [];
-		for effect in effects { items.push(Strings.fromInt(effect.index) + ":" + Strings.fromInt(effect.depth)); }
-		items.sort();
-		return Strings.join(items, ",");
-	}
-
-	class string encode(Map<string, SetjmpFunctionEffect> effects) {
-		Vector<string> names = effects.keys();
-		names.sort();
-		Vector<string> lines = [];
-		for name in names {
-			SetjmpFunctionEffect effect = effects.get(name);
-			lines.push(name + "\t" + ModuleUnitSummaries.parameters(effect.writes) + "|" + ModuleUnitSummaries.parameters(effect.captures) + "|" + ModuleUnitSummaries.parameters(effect.returns) + "|" + (effect.unknownReturn ? "1" : "0"));
-		}
-		return Strings.join(lines, "\n");
-	}
-
+/* Everything later builds need from one group's finished unit. The emitted
+ * text is final; the remaining fields are the program facts the unit
+ * published or consulted, so a later build can decide whether reusing the
+ * text is still exact without lowering the group again. */
+class ModuleUnitRecord {
 	/* Canonical nonnegative int, or -1. Check before multiplying so malformed
 	 * cache data cannot overflow the count or parameter representation. */
 	class int decimal(string text) {
@@ -166,60 +149,13 @@ class ModuleUnitSummaries {
 		return value;
 	}
 
-	class bool parametersFrom(string text, Vector<SetjmpParameterEffect> out) {
-		if (text.isEmpty()) { return true; }
-		for item in Strings.split(text, ",") {
-			int separator = item.indexOf(":");
-			if (separator <= 0 || separator >= item.length - 1) { return false; }
-			int index = ModuleUnitSummaries.decimal(item.substring(0, separator));
-			int depth = ModuleUnitSummaries.decimal(item.substring(separator + 1, item.length - separator - 1));
-			if (index < 0 || depth < 0) { return false; }
-			for existing in out { if (existing.index == index && existing.depth == depth) { return false; } }
-			out.push(SetjmpParameterEffect(index, depth));
-		}
-		return true;
-	}
-
-	/* Decodes what encode wrote into `out`; false for anything malformed. */
-	class bool decode(string text, Map<string, SetjmpFunctionEffect> out) {
-		if (text.isEmpty()) { return true; }
-		for line in Strings.split(text, "\n") {
-			if (!ModuleUnitSummaries.decodeLine(line, out)) { return false; }
-		}
-		return true;
-	}
-
-	class bool decodeLine(string line, Map<string, SetjmpFunctionEffect> out) {
-		int tab = line.indexOf("\t");
-		if (tab <= 0) { return false; }
-		if (out.has(line.substring(0, tab))) { return false; }
-		Vector<string> fields = Strings.split(line.substring(tab + 1, line.length - tab - 1), "|");
-		if (fields.length != 4 || !(fields.get(3) == "0" || fields.get(3) == "1")) { return false; }
-		SetjmpFunctionEffect effect = SetjmpFunctionEffect();
-		if (!ModuleUnitSummaries.parametersFrom(fields.get(0), effect.writes) || !ModuleUnitSummaries.parametersFrom(fields.get(1), effect.captures) || !ModuleUnitSummaries.parametersFrom(fields.get(2), effect.returns)) { return false; }
-		effect.unknownReturn = fields.get(3) == "1";
-		out.put(line.substring(0, tab), effect);
-		return true;
-	}
-}
-
-/* Everything later builds need from one group's finished unit. The emitted
- * text is final; the remaining fields are the program facts the unit
- * published or consulted, so a later build can decide whether reusing the
- * text is still exact without lowering the group again. */
-class ModuleUnitRecord {
 	public string group = "";
 	public string text = "";
 	public bool kept = false;
 	public Vector<string> exports = [];
-	public bool hasSetjmp = false;
-	public bool effectsSolved = false;
-	public bool errorReturn = false;
 	public bool hasRaise = false;
 	public Vector<ErrorClause> effectClauses = [];
 	public Map<string, bool> effectReads = {};
-	public Map<string, SetjmpFunctionEffect> exportedEffects = {};
-	public Map<string, SetjmpFunctionEffect> consultedEffects = {};
 	public bool releasesCyclable = false;
 	public bool definesEntry = false;
 	public bool programRelease = false;
@@ -280,10 +216,9 @@ class ModuleUnitRecord {
 	 * Empty when a value cannot be carried in the format, and then nothing
 	 * is stored. */
 	public string toText() {
-		Vector<string> lines = [self.errorReturn ? "btrc-module-unit-record\t7" : "btrc-module-unit-record\t6", "group\t" + self.group];
+		Vector<string> lines = ["btrc-module-unit-record\t7", "group\t" + self.group];
 		Vector<string> flags = ["flags"];
-		Vector<bool> values = [self.kept, self.hasSetjmp, self.effectsSolved, self.releasesCyclable, self.definesEntry, self.programRelease];
-		if (self.errorReturn) { values = [self.kept, self.releasesCyclable, self.definesEntry, self.programRelease, self.hasRaise]; }
+		Vector<bool> values = [self.kept, self.releasesCyclable, self.definesEntry, self.programRelease, self.hasRaise];
 		for flag in values { flags.push(flag ? "1" : "0"); }
 		lines.push(Strings.join(flags, "\t"));
 		lines.push(ModuleUnitRecord.listLine("exports", self.exports));
@@ -294,24 +229,19 @@ class ModuleUnitRecord {
 		Vector<string> instances = self.graph.instances.keys();
 		instances.sort();
 		lines.push(ModuleUnitRecord.listLine("graph-instances", instances));
-		if (self.errorReturn) {
-			Map<string, bool> rows = {};
-			for clause in self.effectClauses {
-				string row = clause.row();
-				if (ErrorClause.fromRow(row) == null) { return ""; }
-				rows.put(row, true);
-			}
-			ModuleUnitRecord.section(lines, "effect-clauses", Strings.join(rows.keys().sorted(), "\n"));
-			Vector<string> reads = [];
-			for atom in self.effectReads.keys().sorted() {
-				if (atom == "1" || !ErrorClause.validAtom(atom)) { return ""; }
-				reads.push(atom + (self.effectReads.get(atom) ? "\t1" : "\t0"));
-			}
-			ModuleUnitRecord.section(lines, "effect-reads", Strings.join(reads, "\n"));
-		} else {
-			ModuleUnitRecord.section(lines, "exported-effects", ModuleUnitSummaries.encode(self.exportedEffects));
-			ModuleUnitRecord.section(lines, "consulted-effects", ModuleUnitSummaries.encode(self.consultedEffects));
+		Map<string, bool> rows = {};
+		for clause in self.effectClauses {
+			string row = clause.row();
+			if (ErrorClause.fromRow(row) == null) { return ""; }
+			rows.put(row, true);
 		}
+		ModuleUnitRecord.section(lines, "effect-clauses", Strings.join(rows.keys().sorted(), "\n"));
+		Vector<string> reads = [];
+		for atom in self.effectReads.keys().sorted() {
+			if (atom == "1" || !ErrorClause.validAtom(atom)) { return ""; }
+			reads.push(atom + (self.effectReads.get(atom) ? "\t1" : "\t0"));
+		}
+		ModuleUnitRecord.section(lines, "effect-reads", Strings.join(reads, "\n"));
 		ModuleUnitRecord.section(lines, "realtime-proofs", ModuleUnitRecord.encodeProofs(self.realtimeProofs));
 		Vector<string> edges = [];
 		Vector<string> sources = self.graph.edges.keys();
@@ -364,7 +294,7 @@ class ModuleUnitRecord {
 	class int sectionRows(Vector<string> lines, string name, Vector<int> cursor) {
 		int at = cursor.get(0);
 		if (at >= lines.length || !lines.get(at).startsWith("@" + name + "\t")) { return -1; }
-		int count = ModuleUnitSummaries.decimal(lines.get(at).substring(name.length + 2, lines.get(at).length - name.length - 2));
+		int count = ModuleUnitRecord.decimal(lines.get(at).substring(name.length + 2, lines.get(at).length - name.length - 2));
 		if (count < 0 || count > lines.length - at - 1) { return -1; }
 		cursor.set(0, at + 1);
 		return count;
@@ -384,10 +314,9 @@ class ModuleUnitRecord {
 		if (payload == null) { return null; }
 		Vector<string> lines = Strings.split(payload.record, "\n");
 		if (lines.length < 9 || lines.get(1) != "group\t" + group) { return null; }
-		bool errorReturn = lines.get(0) == "btrc-module-unit-record\t7";
-		if (!errorReturn && lines.get(0) != "btrc-module-unit-record\t6") { return null; }
+		if (lines.get(0) != "btrc-module-unit-record\t7") { return null; }
 		Vector<string> flags = Strings.split(lines.get(2), "\t");
-		if (flags.length != (errorReturn ? 6 : 7) || flags.get(0) != "flags") { return null; }
+		if (flags.length != (6) || flags.get(0) != "flags") { return null; }
 		for (int index = 1; index < flags.length; index++) {
 			if (flags.get(index) != "0" && flags.get(index) != "1") { return null; }
 		}
@@ -395,13 +324,10 @@ class ModuleUnitRecord {
 		record.group = group;
 		record.text = payload.text;
 		record.kept = flags.get(1) == "1";
-		record.errorReturn = errorReturn;
-		record.hasRaise = errorReturn && flags.get(5) == "1";
-		record.hasSetjmp = !errorReturn && flags.get(2) == "1";
-		record.effectsSolved = !errorReturn && flags.get(3) == "1";
-		record.releasesCyclable = flags.get(errorReturn ? 2 : 4) == "1";
-		record.definesEntry = flags.get(errorReturn ? 3 : 5) == "1";
-		record.programRelease = flags.get(errorReturn ? 4 : 6) == "1";
+		record.hasRaise = flags.get(5) == "1";
+		record.releasesCyclable = flags.get(2) == "1";
+		record.definesEntry = flags.get(3) == "1";
+		record.programRelease = flags.get(4) == "1";
 		Vector<string> instances = [];
 		if (!ModuleUnitRecord.listFrom(lines.get(3), "exports", record.exports) || !ModuleUnitRecord.listFrom(lines.get(4), "helpers", record.helpers) || !ModuleUnitRecord.listFrom(lines.get(5), "realtime-roots", record.realtimeRoots) || !ModuleUnitRecord.listFrom(lines.get(6), "kept-instances", record.keptInstances) || !ModuleUnitRecord.listFrom(lines.get(7), "graph-roots", record.graph.roots) || !ModuleUnitRecord.listFrom(lines.get(8), "graph-instances", instances)) { return null; }
 		for name in instances {
@@ -415,38 +341,27 @@ class ModuleUnitRecord {
 		}
 		Vector<int> cursor = [9];
 		int count = 0;
-		if (errorReturn) {
-			count = ModuleUnitRecord.sectionRows(lines, "effect-clauses", cursor);
-			if (count < 0) { return null; }
-			string previous = "";
-			for (int index = 0; index < count; index++) {
-				string row = lines.get(cursor.get(0) + index);
-				var clause = ErrorClause.fromRow(row);
-				if (clause == null || !Strings.lessThan(previous, row)) { return null; }
-				record.effectClauses.push(clause);
-				previous = row;
-			}
-			cursor.set(0, cursor.get(0) + count);
-			count = ModuleUnitRecord.sectionRows(lines, "effect-reads", cursor);
-			if (count < 0) { return null; }
-			for (int index = 0; index < count; index++) {
-				Vector<string> fields = Strings.split(lines.get(cursor.get(0) + index), "\t");
-				if (fields.length != 2 || (fields.get(1) != "0" && fields.get(1) != "1")) { return null; }
-				string atom = fields.get(0);
-				if (atom == "1" || !ErrorClause.validAtom(atom) || record.effectReads.has(atom)) { return null; }
-				record.effectReads.put(atom, fields.get(1) == "1");
-			}
-			cursor.set(0, cursor.get(0) + count);
-		} else {
-			count = ModuleUnitRecord.sectionRows(lines, "exported-effects", cursor);
-			if (count < 0) { return null; }
-			for (int index = 0; index < count; index++) { if (!ModuleUnitSummaries.decodeLine(lines.get(cursor.get(0) + index), record.exportedEffects)) { return null; } }
-			cursor.set(0, cursor.get(0) + count);
-			count = ModuleUnitRecord.sectionRows(lines, "consulted-effects", cursor);
-			if (count < 0) { return null; }
-			for (int index = 0; index < count; index++) { if (!ModuleUnitSummaries.decodeLine(lines.get(cursor.get(0) + index), record.consultedEffects)) { return null; } }
-			cursor.set(0, cursor.get(0) + count);
+		count = ModuleUnitRecord.sectionRows(lines, "effect-clauses", cursor);
+		if (count < 0) { return null; }
+		string previous = "";
+		for (int index = 0; index < count; index++) {
+			string row = lines.get(cursor.get(0) + index);
+			var clause = ErrorClause.fromRow(row);
+			if (clause == null || !Strings.lessThan(previous, row)) { return null; }
+			record.effectClauses.push(clause);
+			previous = row;
 		}
+		cursor.set(0, cursor.get(0) + count);
+		count = ModuleUnitRecord.sectionRows(lines, "effect-reads", cursor);
+		if (count < 0) { return null; }
+		for (int index = 0; index < count; index++) {
+			Vector<string> fields = Strings.split(lines.get(cursor.get(0) + index), "\t");
+			if (fields.length != 2 || (fields.get(1) != "0" && fields.get(1) != "1")) { return null; }
+			string atom = fields.get(0);
+			if (atom == "1" || !ErrorClause.validAtom(atom) || record.effectReads.has(atom)) { return null; }
+			record.effectReads.put(atom, fields.get(1) == "1");
+		}
+		cursor.set(0, cursor.get(0) + count);
 		count = ModuleUnitRecord.sectionRows(lines, "realtime-proofs", cursor);
 		if (count < 0) { return null; }
 		for (int index = 0; index < count; index++) { if (!ModuleUnitRecord.decodeProofLine(lines.get(cursor.get(0) + index), record.realtimeProofs)) { return null; } }
@@ -714,7 +629,6 @@ class ModuleUnitDeclarations {
 	 * the native binding headers no helper reads. */
 	public IRModule runtimeModule(IRModule unit) {
 		IRModule runtime = IRModule();
-		runtime.errorReturn = unit.errorReturn;
 		for declaration in unit.preprocessorDecls { if (!self.nativeInclude(declaration)) { runtime.preprocessorDecls.push(declaration); } }
 		for helper in unit.helpers { runtime.helpers.push(helper); }
 		return runtime;
@@ -892,10 +806,8 @@ class ModuleUnitGroupState {
 	public Vector<string> realtimeRoots = [];
 	public Vector<string> realtimeSafe = [];
 	public Vector<string> realtimeReached = [];
-	public int analyzedRound = -1;
 	public Map<string, bool> consulted = {};
 	public Map<string, Vector<string>> realtimeProofs = {};
-	public bool hasSetjmp = false;
 	public Vector<string> helpers = [];
 	public ModuleUnitGraph graph = ModuleUnitGraph();
 	public Map<string, bool> keptInstances = {};
@@ -971,10 +883,8 @@ class ModuleUnitProgram {
  * Every stale group is lowered on its own against the whole analyzed program,
  * so a unit's text depends only on its group's inputs. Program facts that
  * whole-program lowering reads from every body are combined across units:
- * setjmp call effects are solved over the stale units with reused units'
- * published summaries fixed, and a reused unit whose consulted facts moved, or
- * that shares a summary cycle or realtime proof with a stale group, is lowered
- * again. */
+ * error effects are solved from every group's clauses. A reused unit whose
+ * consulted effects or realtime proof changed is lowered again. */
 class ModuleUnitCompiler {
 	private ModuleUnitProgram input;
 	private BtrccOptions options;
@@ -1057,7 +967,7 @@ class ModuleUnitCompiler {
 		SHA256 digest = SHA256();
 		digest.appendText("btrc-module-context-v1\n");
 		/* The last flag is the exception lowering, while there are two of them. */
-		for flag in [options.debug, options.runDce, options.strictImports, options.includeStdlib, options.stdlibStrict, options.errorReturn] {
+		for flag in [options.debug, options.runDce, options.strictImports, options.includeStdlib, options.stdlibStrict] {
 			ModuleUnitCompiler.appendKeyField(digest, flag ? "1" : "0");
 		}
 		ModuleUnitCompiler.appendKeyField(digest, target);
@@ -1088,7 +998,6 @@ class ModuleUnitCompiler {
 		if (self.options.runDce) { lowerer.setStdlibKeys(input.stdlibKeys); }
 		lowerer.setNativeDefines(input.nativeDefines);
 		lowerer.setDebug(self.options.debug);
-		lowerer.setErrorReturn(self.options.errorReturn);
 		lowerer.configureModuleUnit(ownedGroup, self.groupOfFile, declarationsElsewhere);
 		return lowerer;
 	}
@@ -1225,29 +1134,8 @@ class ModuleUnitCompiler {
 		for name in self.input.runtimeHelpers.realtimeSafeFunctions().keys() { unit.realtimeSafeExternals.put(name, true); }
 	}
 
-	private bool containsSetjmp(IRNode? node) {
-		if (node == null) { return false; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_CALL && (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") == "setjmp") { return true; }
-		if (self.containsSetjmp(node.left) || self.containsSetjmp(node.right) || self.containsSetjmp((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null)) || self.containsSetjmp(node.expr) || self.containsSetjmp((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null)) || self.containsSetjmp((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null)) || self.containsSetjmp((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null)) || self.containsSetjmp((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null)) || self.containsSetjmp((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null))) { return true; }
-		for argument in node.args() { if (self.containsSetjmp(argument)) { return true; } }
-		for statement in node.stmts() { if (self.containsSetjmp(statement)) { return true; } }
-		return false;
-	}
-
-	public bool unitHasSetjmp(IRModule unit) {
-		for definition in unit.functions { if (self.containsSetjmp(definition.body)) { return true; } }
-		return false;
-	}
-
 	/* Match every body that the final safety pass can inspect, including a
 	 * nested call or array bound. Other functions still export full summaries. */
-	public Map<string, bool> setjmpFlowFunctions(IRModule unit) {
-		Map<string, bool> roots = {};
-		for definition in unit.functions { if (self.containsSetjmp(definition.body)) { roots.put(definition.name, true); } }
-		return roots;
-	}
-
 	/* The context, the group's resolved lines with their original positions,
 	 * and the program interface and facts digests. */
 	class string factRow(Vector<string> values) {
@@ -1293,7 +1181,6 @@ class ModuleUnitCompiler {
 			if (files.length == 0 || files.get(files.length - 1) != line.sourceFile) { files.push(line.sourceFile); }
 		}
 		sections.put("files", files);
-		if (!self.options.errorReturn) { sections.put("trycatch", [self.facts.usesTrycatch ? "1" : "0"]); }
 		sections.put("realtime", [input.analyzed.hasRealtimeSafeCallable ? "1" : "0"]);
 		var generics = GenericLowerer(input.analyzed);
 		Vector<string> classViews = [];
@@ -1409,86 +1296,6 @@ class ModuleUnitCompiler {
 	/* Reused groups that share a summary-dependency cycle with a stale group:
 	 * solving a cycle with some members fixed at an earlier fixed point can
 	 * keep a stale, larger solution, so the whole cycle is lowered again. */
-	private Vector<ModuleUnitGroupState> summaryCycles(Vector<ModuleUnitGroupState> states, Map<string, string> exporters) {
-		Map<string, Vector<string>> edges = {};
-		for state in states {
-			Vector<string> targets = [];
-			Vector<string> consulted = [];
-			ModuleUnitRecord? record = state.record;
-			if (state.stale) { consulted = state.consulted.keys(); }
-			else if (record != null) { consulted = record.consultedEffects.keys(); }
-			for name in consulted {
-				if (exporters.has(name) && exporters.get(name) != state.name && !targets.contains(exporters.get(name))) { targets.push(exporters.get(name)); }
-			}
-			targets.sort();
-			edges.put(state.name, targets);
-		}
-		Vector<string> nodes = edges.keys();
-		nodes.sort();
-		Map<string, int> index = {};
-		Map<string, int> lowlink = {};
-		Map<string, bool> onStack = {};
-		Vector<string> stack = [];
-		Vector<string> workNodes = [];
-		Vector<int> workNext = [];
-		Vector<ModuleUnitGroupState> result = [];
-		for start in nodes {
-			if (index.has(start)) { continue; }
-			index.put(start, index.length);
-			lowlink.put(start, index.get(start));
-			stack.push(start);
-			onStack.put(start, true);
-			workNodes.push(start);
-			workNext.push(0);
-			while (workNodes.length > 0) {
-				int top = workNodes.length - 1;
-				string node = workNodes.get(top);
-				Vector<string> successors = edges.get(node);
-				int next = workNext.get(top);
-				if (next < successors.length) {
-					workNext.set(top, next + 1);
-					string successor = successors.get(next);
-					if (!edges.has(successor)) { continue; }
-					if (!index.has(successor)) {
-						index.put(successor, index.length);
-						lowlink.put(successor, index.get(successor));
-						stack.push(successor);
-						onStack.put(successor, true);
-						workNodes.push(successor);
-						workNext.push(0);
-					} else if (onStack.has(successor) && onStack.get(successor)) {
-						if (index.get(successor) < lowlink.get(node)) { lowlink.put(node, index.get(successor)); }
-					}
-					continue;
-				}
-				workNodes.pop();
-				workNext.pop();
-				if (workNodes.length > 0) {
-					string parent = workNodes.get(workNodes.length - 1);
-					if (lowlink.get(node) < lowlink.get(parent)) { lowlink.put(parent, lowlink.get(node)); }
-				}
-				if (lowlink.get(node) == index.get(node)) {
-					Vector<string> members = [];
-					while (true) {
-						string member = stack.pop();
-						onStack.put(member, false);
-						members.push(member);
-						if (member == node) { break; }
-					}
-					if (members.length < 2) { continue; }
-					bool anyStale = false;
-					for member in members { if (self.stateNamed(states, member).stale) { anyStale = true; } }
-					if (!anyStale) { continue; }
-					for member in members {
-						ModuleUnitGroupState state = self.stateNamed(states, member);
-						if (!state.stale) { result.push(state); }
-					}
-				}
-			}
-		}
-		return result;
-	}
-
 	/* Workers are started on first need and live for the rest of the compile:
 	 * a group lowered again later goes to the same pool. */
 	private IWorkerPool? workerPool = null;
@@ -1582,7 +1389,6 @@ class ModuleUnitCompiler {
 		return f"{report} usage=user:{used.userMicros}us,sys:{used.systemMicros}us,maxrss:{used.maxResidentKibibytes}KiB";
 	}
 
-	private int solveGeneration = 0;
 
 	/* Why reused records were lowered again, for BTRC_TIMING. */
 	private Map<string, int> relowerReasons = {};
@@ -1651,261 +1457,25 @@ class ModuleUnitCompiler {
 			state.realtimeRoots = [];
 			state.realtimeSafe = [];
 			state.graph = ModuleUnitGraph();
-			if (!ModuleUnitRecord.stringsFrom(reply.get("exports"), state.exports) || !ModuleUnitRecord.stringsFrom(reply.get("realtime-roots"), state.realtimeRoots) || !ModuleUnitRecord.stringsFrom(reply.get("realtime-safe"), state.realtimeSafe) || !reply.get("setjmp").isBool() || !reply.get("releases").isBool() || !ModuleUnitGraph.readFrom(reply, state.graph)) {
+			if (!ModuleUnitRecord.stringsFrom(reply.get("exports"), state.exports) || !ModuleUnitRecord.stringsFrom(reply.get("realtime-roots"), state.realtimeRoots) || !ModuleUnitRecord.stringsFrom(reply.get("realtime-safe"), state.realtimeSafe) || !reply.get("releases").isBool() || !ModuleUnitGraph.readFrom(reply, state.graph)) {
 				fprintf(stderr, "internal compiler error: malformed lowering reply for group '%s'\n", state.name);
 				exit(1);
 			}
-			if (self.options.errorReturn) {
-				ErrorUnitInputs inputs = ErrorUnitInputs();
-				Vector<string> rows = [];
-				Vector<string> mentions = [];
-				if (!reply.get("raise").isBool() || !ModuleUnitRecord.stringsFrom(reply.get("clauses"), rows) || !ModuleUnitRecord.stringsFrom(reply.get("mentions"), mentions)) { throw "module unit lacks error rules"; }
-				inputs.hasRaise = reply.get("raise").asBool();
-				for row in rows {
-					ErrorClause? rule = ErrorClause.fromRow(row);
-					if (rule == null) { throw "invalid module error rule"; }
-					inputs.clauses.push(rule);
-				}
-				for atom in mentions { inputs.mentions.put(atom, true); }
-				state.errorInputs = inputs;
+			ErrorUnitInputs inputs = ErrorUnitInputs();
+			Vector<string> rows = [];
+			Vector<string> mentions = [];
+			if (!reply.get("raise").isBool() || !ModuleUnitRecord.stringsFrom(reply.get("clauses"), rows) || !ModuleUnitRecord.stringsFrom(reply.get("mentions"), mentions)) { throw "module unit lacks error rules"; }
+			inputs.hasRaise = reply.get("raise").asBool();
+			for row in rows {
+				ErrorClause? rule = ErrorClause.fromRow(row);
+				if (rule == null) { throw "invalid module error rule"; }
+				inputs.clauses.push(rule);
 			}
-			state.hasSetjmp = reply.get("setjmp").asBool();
+			for atom in mentions { inputs.mentions.put(atom, true); }
+			state.errorInputs = inputs;
 			state.releasesCyclable = reply.get("releases").asBool();
-			state.analyzedRound = -1;
 			lowered.put(state.name, true);
 		}
-	}
-
-	private bool movedSince(Map<string, bool> consulted, Map<string, int> movedAt, int round) {
-		for name in consulted.keys() { if (movedAt.has(name) && movedAt.get(name) >= round) { return true; } }
-		return false;
-	}
-
-	/* Setjmp dependency levels of the units being solved: a unit's level is
-	 * one more than that of every other unit it calls into, and units whose
-	 * calls form a cycle share a level. The program unit is named "". */
-	private Map<string, int> setjmpLevels(Vector<ModuleUnitGroupState> stale, ModuleUnitGraph programGraph, Map<string, string> owners) {
-		Map<string, ModuleUnitGraph> graphs = {};
-		graphs.put("", programGraph);
-		for state in stale { graphs.put(state.name, state.graph); }
-		Map<string, Vector<string>> edges = {};
-		for node in graphs.keys() {
-			Map<string, bool> targets = {};
-			ModuleUnitGraph graph = graphs.get(node);
-			for source in graph.edges.keys() {
-				for name in graph.edges.get(source) {
-					if (owners.has(name) && owners.get(name) != node) { targets.put(owners.get(name), true); }
-				}
-			}
-			Vector<string> sorted = targets.keys();
-			sorted.sort();
-			edges.put(node, sorted);
-		}
-		Vector<string> nodes = edges.keys();
-		nodes.sort();
-		Map<string, int> index = {};
-		Map<string, int> lowlink = {};
-		Map<string, bool> onStack = {};
-		Map<string, int> component = {};
-		Vector<int> componentLevel = [];
-		Vector<string> stack = [];
-		Vector<string> workNodes = [];
-		Vector<int> workNext = [];
-		for start in nodes {
-			if (index.has(start)) { continue; }
-			index.put(start, index.length);
-			lowlink.put(start, index.get(start));
-			stack.push(start);
-			onStack.put(start, true);
-			workNodes.push(start);
-			workNext.push(0);
-			while (workNodes.length > 0) {
-				string node = workNodes.get(workNodes.length - 1);
-				Vector<string> successors = edges.get(node);
-				int next = workNext.get(workNext.length - 1);
-				if (next < successors.length) {
-					workNext.set(workNext.length - 1, next + 1);
-					string successor = successors.get(next);
-					if (!index.has(successor)) {
-						index.put(successor, index.length);
-						lowlink.put(successor, index.get(successor));
-						stack.push(successor);
-						onStack.put(successor, true);
-						workNodes.push(successor);
-						workNext.push(0);
-					} else if (onStack.has(successor) && onStack.get(successor) && index.get(successor) < lowlink.get(node)) {
-						lowlink.put(node, index.get(successor));
-					}
-					continue;
-				}
-				workNodes.pop();
-				workNext.pop();
-				if (workNodes.length > 0) {
-					string parent = workNodes.get(workNodes.length - 1);
-					if (lowlink.get(node) < lowlink.get(parent)) { lowlink.put(parent, lowlink.get(node)); }
-				}
-				if (lowlink.get(node) == index.get(node)) {
-					/* Tarjan emits a component after every component it reaches,
-					 * so its callees' levels are already known. */
-					int id = componentLevel.length;
-					Vector<string> members = [];
-					while (true) {
-						string member = stack.pop();
-						onStack.put(member, false);
-						component.put(member, id);
-						members.push(member);
-						if (member == node) { break; }
-					}
-					int level = 0;
-					for member in members {
-						for successor in edges.get(member) {
-							int other = component.get(successor);
-							if (other != id && componentLevel.get(other) + 1 > level) { level = componentLevel.get(other) + 1; }
-						}
-					}
-					componentLevel.push(level);
-				}
-			}
-		}
-		Map<string, int> levels = {};
-		for node in nodes { levels.put(node, componentLevel.get(component.get(node))); }
-		return levels;
-	}
-
-	/* The setjmp least fixed point across units: the program unit is analyzed
-	 * here and each stale unit by the worker holding it, with reused units'
-	 * published summaries fixed. Each round walks the dependency levels in
-	 * order, analyzing a level's units together, so a unit already sees what
-	 * its callees published in the same round; a unit is analyzed again only
-	 * when a summary it consulted moved in or after the wave that last
-	 * analyzed it (a call back into a lower level). Summaries only grow, so
-	 * any order reaches the same least fixed point. Each worker receives the
-	 * summaries that moved since it last heard. Returns the program unit's
-	 * call effects; `solved` holds the summaries. */
-	private Map<string, SetjmpCallEffects> solveSetjmp(IWorkerPool workers, ModuleUnitWorker local, IRModule programUnit, ModuleUnitGraph programGraph, Vector<ModuleUnitGroupState> stale, Map<string, SetjmpFunctionEffect> fixed, Map<string, SetjmpFunctionEffect> solved) {
-		for name in fixed.keys() { solved.put(name, fixed.get(name)); }
-		Map<string, string> owners = {};
-		for definition in programUnit.functions {
-			if (!definition.isStatic && definition.body != null) {
-				solved.put(definition.name, SetjmpFunctionEffect());
-				owners.put(definition.name, "");
-			}
-		}
-		for state in stale {
-			state.analyzedRound = -1;
-			state.consulted = {};
-			for name in state.exports {
-				solved.put(name, SetjmpFunctionEffect());
-				if (!owners.has(name)) { owners.put(name, state.name); }
-			}
-		}
-		Map<string, int> levels = self.setjmpLevels(stale, programGraph, owners);
-		/* Workers keep summaries between requests of one solve only. */
-		self.solveGeneration = self.solveGeneration + 1;
-		int deepest = 0;
-		for name in levels.keys() { if (levels.get(name) > deepest) { deepest = levels.get(name); } }
-		Map<string, int> movedAt = {};
-		Vector<string> movedLog = [];
-		Vector<int> movedLogWave = [];
-		Vector<int> synced = [];
-		for (int worker = 0; worker < workers.size(); worker++) { synced.push(-2); }
-		Map<string, SetjmpCallEffects> programEffects = {};
-		Map<string, bool> programConsulted = {};
-		SetjmpEffectAnalysis programAnalysis = SetjmpEffectAnalysis(self.input.hostedAbi, self.setjmpFlowFunctions(programUnit));
-		keep programAnalysis;
-		int programWave = -1;
-		int analyses = 0;
-		int wave = 0;
-		int rounds = 0;
-		bool changed = true;
-		while (changed) {
-			changed = false;
-			rounds = rounds + 1;
-			for (int level = 0; level <= deepest; level++) {
-				Map<string, SetjmpFunctionEffect> moves = {};
-				if (levels.get("") == level && (programWave < 0 || self.movedSince(programConsulted, movedAt, programWave))) {
-					SetjmpEffectAnalysis analysis = programAnalysis;
-					programEffects = analysis.analyzeIncrementally(programUnit, solved);
-					programConsulted = analysis.consultedSolvedNames();
-					programWave = wave;
-					analyses = analyses + 1;
-					Map<string, SetjmpFunctionEffect> summaries = analysis.definitionSummaries();
-					for definition in programUnit.functions {
-						if (definition.isStatic || definition.body == null) { continue; }
-						SetjmpFunctionEffect summary = summaries.get(definition.name);
-						if (!summary.same(solved.get(definition.name))) { moves.put(definition.name, summary.snapshot()); }
-					}
-					keep analysis;
-				}
-				Vector<string> requests = [];
-				Vector<int> affinity = [];
-				Vector<ModuleUnitGroupState> analyzed = [];
-				Map<int, bool> primed = {};
-				for state in stale {
-					if (levels.get(state.name) != level) { continue; }
-					if (state.analyzedRound >= 0 && !self.movedSince(state.consulted, movedAt, state.analyzedRound)) { continue; }
-					JSONValue message = self.request("setjmp", state.name);
-					message.set("generation", JSONValue.makeInt(self.solveGeneration));
-					Map<string, SetjmpFunctionEffect> delta = {};
-					if (!primed.has(state.worker)) {
-						int since = synced.get(state.worker);
-						if (since == -2) {
-							for name in solved.keys() { delta.put(name, solved.get(name)); }
-						} else {
-							/* The move log is in wave order: read back to `since`. */
-							int entry = movedLog.length - 1;
-							while (entry >= 0 && movedLogWave.get(entry) > since) {
-								string name = movedLog.get(entry);
-								delta.put(name, solved.get(name));
-								entry = entry - 1;
-							}
-						}
-						primed.put(state.worker, true);
-					}
-					/* An inline worker takes the summaries as values: encoding every
-					 * export's summary to cross a call was most of a small solve. */
-					if (self.inlinePool) {
-						local.acceptSolved(self.solveGeneration, delta);
-						message.set("solved", JSONValue.makeString(""));
-					} else {
-						message.set("solved", JSONValue.makeString(ModuleUnitSummaries.encode(delta)));
-					}
-					requests.push(message.stringify());
-					affinity.push(state.worker);
-					analyzed.push(state);
-				}
-				for worker in primed.keys() { synced.set(worker, wave - 1); }
-				Vector<int> assigned = [];
-				Vector<string> replies = self.exchange(workers, requests, affinity, assigned);
-				for (int index = 0; index < analyzed.length; index++) {
-					ModuleUnitGroupState state = analyzed.get(index);
-					JSONValue reply = self.parseReply(replies.get(index), state.name);
-					Map<string, SetjmpFunctionEffect> summaries = {};
-					Vector<string> consulted = [];
-					if (!reply.get("summaries").isString() || !ModuleUnitSummaries.decode(reply.get("summaries").asString(), summaries) || !ModuleUnitRecord.stringsFrom(reply.get("consulted"), consulted)) {
-						fprintf(stderr, "internal compiler error: malformed setjmp reply for group '%s'\n", state.name);
-						exit(1);
-					}
-					state.analyzedRound = wave;
-					state.consulted = {};
-					for name in consulted { state.consulted.put(name, true); }
-					for name in summaries.keys() {
-						if (!summaries.get(name).same(solved.get(name))) { moves.put(name, summaries.get(name)); }
-					}
-					analyses = analyses + 1;
-				}
-				for name in moves.keys() {
-					solved.put(name, moves.get(name));
-					movedAt.put(name, wave);
-					movedLog.push(name);
-					movedLogWave.push(wave);
-					changed = true;
-				}
-				wave = wave + 1;
-			}
-		}
-		BtrccPhaseTimer.note(f"setjmp-analyses={analyses}/{stale.length + 1},rounds={rounds},levels={deepest + 1}");
-		return programEffects;
 	}
 
 	/* Realtime proofs across units. Each unit proves functions through its own
@@ -2149,7 +1719,6 @@ class ModuleUnitCompiler {
 		IRModule programUnit = self.lowerGroup("", shared);
 		ModuleUnitGraph programGraph = ModuleUnitGraph.fromUnit(programUnit, self.lastInstances);
 		self.addHostedRealtimeExternals(programUnit);
-		bool programSetjmp = !programUnit.errorReturn && self.unitHasSetjmp(programUnit);
 		ErrorEffectAnalysis analysis = ErrorEffectAnalysis(input.hostedAbi, input.runtimeHelpers);
 		ErrorUnitInputs programInputs = analysis.unitInputs(programUnit, "unit-program");
 		Map<string, bool> noAtoms = {};
@@ -2178,7 +1747,7 @@ class ModuleUnitCompiler {
 				BtrccPhaseTimer.mark("u-record-load");
 				state.record = ModuleUnitRecord.fromPayload(payload, name);
 				ModuleUnitRecord? cached = state.record;
-				if (cached != null && payload != null && (cached.errorReturn != self.options.errorReturn || payload.interfaceHeader != self.interfaceHeader(name) || payload.linkPlanFragment != FeNativeLinkPlan.moduleFragment(ModuleUnitCompiler.unitName(name), cached.text, cached.kept))) {
+				if (cached != null && payload != null && (payload.interfaceHeader != self.interfaceHeader(name) || payload.linkPlanFragment != FeNativeLinkPlan.moduleFragment(ModuleUnitCompiler.unitName(name), cached.text, cached.kept))) {
 					state.record = null;
 				}
 				state.stored = state.record != null;
@@ -2207,11 +1776,8 @@ class ModuleUnitCompiler {
 
 		ModuleUnitWorker local = ModuleUnitWorker(self, shared);
 		Map<string, bool> lowered = {};
-		Map<string, SetjmpFunctionEffect> solved = {};
-		Map<string, SetjmpCallEffects> programEffects = {};
 		Vector<ModuleUnitGroupState> stale = [];
 		bool releases = false;
-		bool needsSolve = false;
 		while (true) {
 			Vector<ModuleUnitGroupState> toLower = [];
 			for state in states { if (state.record == null && !state.stale) { toLower.push(state); } }
@@ -2219,110 +1785,69 @@ class ModuleUnitCompiler {
 			BtrccPhaseTimer.mark("u-lowered");
 			stale = [];
 			releases = programReleases;
-			needsSolve = programSetjmp;
 			for state in states {
 				ModuleUnitRecord? record = state.record;
 				if (state.stale) {
 					stale.push(state);
 					if (state.releasesCyclable) { releases = true; }
-					if (state.hasSetjmp) { needsSolve = true; }
 				} else if (record != null) {
 					if (record.releasesCyclable) { releases = true; }
-					if (record.hasSetjmp) { needsSolve = true; }
 				}
 			}
-			/* The entry unit consults the program-wide cyclable-release fact; a
-			 * reused record solved without effects cannot serve a solve. */
+			/* Relower an entry if its program-wide release fact changed. */
 			bool again = false;
-			if (self.options.errorReturn) {
-				Vector<ErrorClause> clauses = [];
-				Map<string, string> owners = {};
-				bool raises = programInputs.hasRaise;
-				self.appendErrorRules("unit-program", programInputs.clauses, clauses, owners);
-				for state in states {
-					ModuleUnitRecord? record = state.record;
-					if (state.stale) {
-						self.appendErrorRules(ModuleUnitCompiler.unitName(state.name), state.errorInputs.clauses, clauses, owners);
-						raises = raises || state.errorInputs.hasRaise;
-					} else if (record != null) {
-						self.appendErrorRules(ModuleUnitCompiler.unitName(state.name), record.effectClauses, clauses, owners);
-						raises = raises || record.hasRaise;
-					}
-				}
-				if (raises) { clauses.push(ErrorClause("E", "1")); }
-				globalEffects = ErrorEffectAnalysis.solveUnits(clauses);
-				ownedEntries = {};
-				for target in owners.keys().sorted() {
-					string entry = "__btrc_entry_" + target;
-					if (!globalEffects.mayThrow(target) && !globalEffects.holds(ErrorEffectAnalysis.entryHandler(entry))) { continue; }
-					string owner = owners.get(target);
-					if (!ownedEntries.has(owner)) { Vector<string> fresh = []; ownedEntries.put(owner, fresh); }
-					ownedEntries.get(owner).push(entry);
-				}
-				for state in states {
-					ModuleUnitRecord? record = state.record;
-					if (state.stale || record == null) { continue; }
-					string owner = ModuleUnitCompiler.unitName(state.name);
-					bool changed = false;
-					Vector<string> expected = [];
-					if (ownedEntries.has(owner)) { expected = ownedEntries.get(owner); }
-					for name in expected { if (!record.exports.contains(name)) { changed = true; } }
-					for name in record.exports { if (name.startsWith("__btrc_entry_") && !expected.contains(name)) { changed = true; } }
-					for atom in record.effectReads.keys() { if (globalEffects.holds(atom) != record.effectReads.get(atom)) { changed = true; } }
-					if (changed) {
-						state.record = null;
-						state.stored = false;
-						again = true;
-						self.relowered("error-effects");
-					}
-				}
-			}
+			Vector<ErrorClause> clauses = [];
+			Map<string, string> owners = {};
+			bool raises = programInputs.hasRaise;
+			self.appendErrorRules("unit-program", programInputs.clauses, clauses, owners);
 			for state in states {
 				ModuleUnitRecord? record = state.record;
-				if (!state.stale && record != null && ((record.definesEntry && record.programRelease != releases) || (needsSolve && !record.effectsSolved))) {
-					state.record = null;
-					state.stored = false;
-					again = true;
-					self.relowered("entry-or-unsolved");
+				if (state.stale) {
+					self.appendErrorRules(ModuleUnitCompiler.unitName(state.name), state.errorInputs.clauses, clauses, owners);
+					raises = raises || state.errorInputs.hasRaise;
+				} else if (record != null) {
+					self.appendErrorRules(ModuleUnitCompiler.unitName(state.name), record.effectClauses, clauses, owners);
+					raises = raises || record.hasRaise;
 				}
 			}
-			if (again) { continue; }
-			Map<string, SetjmpFunctionEffect> fixed = {};
-			for state in states {
-				ModuleUnitRecord? record = state.record;
-				if (!state.stale && record != null) {
-					for name in record.exportedEffects.keys() { fixed.put(name, record.exportedEffects.get(name)); }
-				}
+			if (raises) { clauses.push(ErrorClause("E", "1")); }
+			globalEffects = ErrorEffectAnalysis.solveUnits(clauses);
+			ownedEntries = {};
+			for target in owners.keys().sorted() {
+				string entry = "__btrc_entry_" + target;
+				if (!globalEffects.mayThrow(target) && !globalEffects.holds(ErrorEffectAnalysis.entryHandler(entry))) { continue; }
+				string owner = owners.get(target);
+				if (!ownedEntries.has(owner)) { Vector<string> fresh = []; ownedEntries.put(owner, fresh); }
+				ownedEntries.get(owner).push(entry);
 			}
-			solved = {};
-			programEffects = {};
-			if (needsSolve) {
-				IWorkerPool workers = self.pool(local, shared, stale.length);
-				programEffects = self.solveSetjmp(workers, local, programUnit, programGraph, stale, fixed, solved);
-			}
-			Map<string, string> exporters = self.exporters(states);
 			for state in states {
 				ModuleUnitRecord? record = state.record;
 				if (state.stale || record == null) { continue; }
-				for name in record.consultedEffects.keys() {
-					if (!solved.has(name) || !solved.get(name).same(record.consultedEffects.get(name))) {
-						if (state.record != null) { self.relowered("consulted-summary"); }
-						state.record = null;
-						state.stored = false;
-						again = true;
-					}
-				}
-			}
-			if (needsSolve) {
-				for state in self.summaryCycles(states, exporters) {
+				string owner = ModuleUnitCompiler.unitName(state.name);
+				bool changed = false;
+				Vector<string> expected = [];
+				if (ownedEntries.has(owner)) { expected = ownedEntries.get(owner); }
+				for name in expected { if (!record.exports.contains(name)) { changed = true; } }
+				for name in record.exports { if (name.startsWith("__btrc_entry_") && !expected.contains(name)) { changed = true; } }
+				for atom in record.effectReads.keys() { if (globalEffects.holds(atom) != record.effectReads.get(atom)) { changed = true; } }
+				if (changed) {
 					state.record = null;
 					state.stored = false;
 					again = true;
-					self.relowered("summary-cycle");
+					self.relowered("error-effects");
 				}
 			}
-			BtrccPhaseTimer.mark("u-solve");
+			for state in states {
+				ModuleUnitRecord? record = state.record;
+				if (!state.stale && record != null && (record.definesEntry && record.programRelease != releases)) {
+					state.record = null;
+					state.stored = false;
+					again = true;
+					self.relowered("entry-release");
+				}
+			}
 			if (again) { continue; }
+			BtrccPhaseTimer.mark("u-error-effects");
 			Map<string, bool> needed = self.proveRealtime(self.pool(local, shared, stale.length), programUnit, states);
 			BtrccPhaseTimer.mark("u-realtime");
 			for state in states {
@@ -2360,13 +1885,11 @@ class ModuleUnitCompiler {
 		for state in stale {
 			JSONValue message = self.request("finish", state.name);
 			message.set("releases", JSONValue.makeBool(releases));
-			if (self.options.errorReturn) {
-				string owner = ModuleUnitCompiler.unitName(state.name);
-				Vector<string> entries = [];
-				if (ownedEntries.has(owner)) { entries = ownedEntries.get(owner); }
-				message.set("entries", ModuleUnitRecord.stringsJson(entries));
-				message.set("error-atoms", ModuleUnitRecord.stringsJson(globalEffects.project(state.errorInputs.mentions)));
-			}
+			string owner = ModuleUnitCompiler.unitName(state.name);
+			Vector<string> entries = [];
+			if (ownedEntries.has(owner)) { entries = ownedEntries.get(owner); }
+			message.set("entries", ModuleUnitRecord.stringsJson(entries));
+			message.set("error-atoms", ModuleUnitRecord.stringsJson(globalEffects.project(state.errorInputs.mentions)));
 			Vector<string> unneeded = [];
 			for name in state.graph.instances.keys() { if (!state.keptInstances.has(name)) { unneeded.push(name); } }
 			unneeded.sort();
@@ -2404,27 +1927,17 @@ class ModuleUnitCompiler {
 				exit(1);
 			}
 			record.kept = header.get("kept").asBool();
-			record.errorReturn = self.options.errorReturn;
-			if (record.errorReturn) {
-				record.hasRaise = state.errorInputs.hasRaise;
-				record.effectClauses = state.errorInputs.clauses;
-				JSONValue reads = header.get("effect-reads");
-				if (!reads.isObject()) { throw "module unit lacks error reads"; }
-				for atom in reads.keys() {
-					if (!reads.get(atom).isBool()) { throw "invalid module effect read"; }
-					record.effectReads.put(atom, reads.get(atom).asBool());
-				}
+			record.hasRaise = state.errorInputs.hasRaise;
+			record.effectClauses = state.errorInputs.clauses;
+			JSONValue reads = header.get("effect-reads");
+			if (!reads.isObject()) { throw "module unit lacks error reads"; }
+			for atom in reads.keys() {
+				if (!reads.get(atom).isBool()) { throw "invalid module effect read"; }
+				record.effectReads.put(atom, reads.get(atom).asBool());
 			}
 			if (!ModuleUnitRecord.stringsFrom(header.get("declarationRoots"), record.declarationRoots)) { throw "module unit lacks declaration roots"; }
 			record.declarationDigest = shared.dependencyDigest(record.declarationRoots);
 			record.text = reply.substring(newline + 1 + headerLength, reply.length - newline - 1 - headerLength);
-			record.hasSetjmp = state.hasSetjmp;
-			record.effectsSolved = needsSolve;
-			/* Other units solved against every lowered export, including generic
-			 * members whose code demand pruning removed. Keep those summaries
-			 * so an unchanged build can reproduce the same solve. */
-			for name in state.exports { if (solved.has(name)) { record.exportedEffects.put(name, solved.get(name)); } }
-			for name in state.consulted.keys() { if (solved.has(name)) { record.consultedEffects.put(name, solved.get(name)); } }
 			record.releasesCyclable = header.get("releases").asBool();
 			record.definesEntry = header.get("entry").asBool();
 			record.programRelease = releases;
@@ -2476,14 +1989,12 @@ class ModuleUnitCompiler {
 			ModuleUnitRecord? record = state.record;
 			if (!state.stale && record != null) { for helper in record.helpers { helperNames.put(helper, true); } }
 		}
-		IROptimizer optimizer = IROptimizer(SetjmpSafetyPlanner(SetjmpEffectAnalysis(input.hostedAbi), input.hostedAbi), input.runtimeHelpers, analysis);
-		if (self.options.errorReturn) {
-			ErrorEffectSolution scope = analysis.unitSolution(programUnit, "unit-program", globalEffects.project(programInputs.mentions));
-			if (ownedEntries.has("unit-program")) { for entry in ownedEntries.get("unit-program") { scope.ownedEntries.put(entry, true); } }
-			optimizer.unitErrorSolution = scope;
-		}
+		IROptimizer optimizer = IROptimizer(input.runtimeHelpers, analysis);
+		ErrorEffectSolution scope = analysis.unitSolution(programUnit, "unit-program", globalEffects.project(programInputs.mentions));
+		if (ownedEntries.has("unit-program")) { for entry in ownedEntries.get("unit-program") { scope.ownedEntries.put(entry, true); } }
+		optimizer.unitErrorSolution = scope;
 		Map<string, bool> programUnneeded = {};
-		optimizer.optimizeModuleUnit(programUnit, self.options.runDce, programEffects, releases, programUnneeded);
+		optimizer.optimizeModuleUnit(programUnit, self.options.runDce, releases, programUnneeded);
 		/* Only this owner refuses, over every unit's surviving references. */
 		hostedReferences.extend(optimizer.unavailableHostedReferences(programUnit, self.unavailableHosted()));
 		build.failure = IROptimizer.unavailableHostedDiagnostic(hostedReferences, input.target);
@@ -2523,7 +2034,7 @@ class ModuleUnitCompiler {
 }
 
 /* The worker side of a module-unit compile. It lowers the groups it is given
- * and keeps their units, then answers the owner's setjmp, realtime and finish
+ * and keeps their units, then answers the owner's realtime and finish
  * requests about them. It runs in a forked copy of the owner, which shares the
  * analyzed program and shared declarations, or in the owner itself. */
 class ModuleUnitWorker implements IWorkerRequestHandler {
@@ -2533,14 +2044,6 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 	private Map<string, Vector<string>> declarationRoots = {};
 	/* Per group, the files whose bodies or positions its lowering copied. */
 	private Map<string, Map<string, bool>> consulted = {};
-	private Map<string, Map<string, SetjmpCallEffects>> effects = {};
-	private Map<string, SetjmpFunctionEffect> solved = {};
-	/* Each group's setjmp analysis, continued across one solve's rounds. */
-	private Map<string, SetjmpEffectAnalysis> analyses = {};
-	/* The summaries this worker last reported for each export, within the
-	 * owner's current solve; a new solve starts both maps again. */
-	private Map<string, SetjmpFunctionEffect> reported = {};
-	private int solveGeneration = -1;
 	/* The process that made this worker. A forked copy runs elsewhere and,
 	 * under BTRC_TIMING, keeps its own report for the owner to print. */
 	private int ownerProcess;
@@ -2554,19 +2057,7 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 		self.ownerProcess = Platform.pid();
 	}
 
-	class Vector<string> timedOperations() { return ["lower", "setjmp", "realtime", "finish"]; }
-
-	/* Summaries handed over directly by an owner in the same process, as
-	 * copies, exactly as a request's decoded text would be. */
-	public void acceptSolved(int generation, Map<string, SetjmpFunctionEffect> delta) {
-		if (generation != self.solveGeneration) {
-			self.solveGeneration = generation;
-			self.solved = {};
-			self.reported = {};
-			self.analyses = {};
-		}
-		for name in delta.keys() { self.solved.put(name, delta.get(name).snapshot()); }
-	}
+	class Vector<string> timedOperations() { return ["lower", "realtime", "finish"]; }
 
 	/* A forked worker under BTRC_TIMING starts its report at its first
 	 * request, marks the idle time before each request (`w-wait`) and the
@@ -2617,16 +2108,6 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 			fprintf(stderr, "internal compiler error: module-unit worker does not hold group '%s'\n", group);
 			exit(1);
 		}
-		if (operation == "setjmp") {
-			int generation = message.get("generation").asInt();
-			if (generation != self.solveGeneration) {
-				self.solveGeneration = generation;
-				self.solved = {};
-				self.reported = {};
-				self.analyses = {};
-			}
-			return self.analyze(group, message.get("solved").asString());
-		}
 		if (operation == "realtime") { return self.prove(group, message); }
 		if (operation == "finish") { return self.finish(group, message); }
 		fprintf(stderr, "internal compiler error: unknown module-unit request '%s'\n", operation);
@@ -2658,53 +2139,16 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 		reply.set("exports", ModuleUnitRecord.stringsJson(exports));
 		reply.set("realtime-roots", ModuleUnitRecord.stringsJson(roots));
 		reply.set("realtime-safe", ModuleUnitRecord.stringsJson(safe));
-		reply.set("setjmp", JSONValue.makeBool(!unit.errorReturn && self.compiler.unitHasSetjmp(unit)));
-		if (unit.errorReturn) {
-			ErrorEffectAnalysis analysis = ErrorEffectAnalysis(self.compiler.hostedAbi(), self.compiler.runtimeHelpers());
-			ErrorUnitInputs inputs = analysis.unitInputs(unit, ModuleUnitCompiler.unitName(group));
-			Vector<string> rows = [];
-			for rule in inputs.clauses { rows.push(rule.row()); }
-			rows.sort();
-			reply.set("clauses", ModuleUnitRecord.stringsJson(rows));
-			reply.set("mentions", ModuleUnitRecord.stringsJson(inputs.mentions.keys().sorted()));
-			reply.set("raise", JSONValue.makeBool(inputs.hasRaise));
-		}
+		ErrorEffectAnalysis analysis = ErrorEffectAnalysis(self.compiler.hostedAbi(), self.compiler.runtimeHelpers());
+		ErrorUnitInputs inputs = analysis.unitInputs(unit, ModuleUnitCompiler.unitName(group));
+		Vector<string> rows = [];
+		for rule in inputs.clauses { rows.push(rule.row()); }
+		rows.sort();
+		reply.set("clauses", ModuleUnitRecord.stringsJson(rows));
+		reply.set("mentions", ModuleUnitRecord.stringsJson(inputs.mentions.keys().sorted()));
+		reply.set("raise", JSONValue.makeBool(inputs.hasRaise));
 		reply.set("releases", JSONValue.makeBool(boundaries.releasesCyclableValues(unit)));
 		graph.writeTo(reply);
-		return reply.stringify();
-	}
-
-	/* One setjmp analysis of a unit against the summaries solved so far; the
-	 * request carries the summaries that moved since this worker last heard,
-	 * and the reply the unit's summaries that moved since it last reported. */
-	private string analyze(string group, string moved) {
-		Map<string, SetjmpFunctionEffect> updates = {};
-		if (!ModuleUnitSummaries.decode(moved, updates)) {
-			fprintf(stderr, "internal compiler error: malformed setjmp summaries for group '%s'\n", group);
-			exit(1);
-		}
-		for name in updates.keys() { self.solved.put(name, updates.get(name)); }
-		IRModule unit = self.units.get(group);
-		if (!self.analyses.has(group)) { self.analyses.put(group, SetjmpEffectAnalysis(self.compiler.hostedAbi(), self.compiler.setjmpFlowFunctions(unit))); }
-		SetjmpEffectAnalysis analysis = self.analyses.get(group);
-		self.effects.put(group, analysis.analyzeIncrementally(unit, self.solved));
-		Map<string, SetjmpFunctionEffect> summaries = analysis.definitionSummaries();
-		Map<string, SetjmpFunctionEffect> changed = {};
-		for definition in unit.functions {
-			if (definition.isStatic || definition.body == null) { continue; }
-			SetjmpFunctionEffect summary = summaries.get(definition.name);
-			SetjmpFunctionEffect previous = self.reported.has(definition.name) ? self.reported.get(definition.name) : SetjmpFunctionEffect();
-			if (!summary.same(previous)) {
-				changed.put(definition.name, summary);
-				self.reported.put(definition.name, summary.snapshot());
-			}
-		}
-		JSONValue reply = JSONValue.makeObject();
-		reply.set("summaries", JSONValue.makeString(ModuleUnitSummaries.encode(changed)));
-		Vector<string> consulted = analysis.consultedSolvedNames().keys();
-		consulted.sort();
-		reply.set("consulted", ModuleUnitRecord.stringsJson(consulted));
-		keep analysis;
 		return reply.stringify();
 	}
 
@@ -2738,21 +2182,17 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 		Map<string, bool> unneeded = {};
 		for name in unneededNames { unneeded.put(name, true); }
 		for name in reached { unit.realtimeSafeExternals.put(name, true); }
-		Map<string, SetjmpCallEffects> unitEffects = {};
-		if (self.effects.has(group)) { unitEffects = self.effects.get(group); }
 		ErrorEffectAnalysis analysis = ErrorEffectAnalysis(self.compiler.hostedAbi(), self.compiler.runtimeHelpers());
-		IROptimizer optimizer = IROptimizer(SetjmpSafetyPlanner(SetjmpEffectAnalysis(self.compiler.hostedAbi()), self.compiler.hostedAbi()), self.compiler.runtimeHelpers(), analysis);
+		IROptimizer optimizer = IROptimizer(self.compiler.runtimeHelpers(), analysis);
 		Map<string, bool> effectReads = {};
-		if (unit.errorReturn) {
-			Vector<string> values = [];
-			Vector<string> entries = [];
-			if (!ModuleUnitRecord.stringsFrom(message.get("error-atoms"), values) || !ModuleUnitRecord.stringsFrom(message.get("entries"), entries)) { throw "module unit lacks solved error facts"; }
-			ErrorEffectSolution scope = analysis.unitSolution(unit, ModuleUnitCompiler.unitName(group), values);
-			for entry in entries { scope.ownedEntries.put(entry, true); }
-			effectReads = scope.reads;
-			optimizer.unitErrorSolution = scope;
-		}
-		optimizer.optimizeModuleUnit(unit, self.compiler.runsDce(), unitEffects, message.get("releases").asBool(), unneeded);
+		Vector<string> values = [];
+		Vector<string> entries = [];
+		if (!ModuleUnitRecord.stringsFrom(message.get("error-atoms"), values) || !ModuleUnitRecord.stringsFrom(message.get("entries"), entries)) { throw "module unit lacks solved error facts"; }
+		ErrorEffectSolution scope = analysis.unitSolution(unit, ModuleUnitCompiler.unitName(group), values);
+		for entry in entries { scope.ownedEntries.put(entry, true); }
+		effectReads = scope.reads;
+		optimizer.unitErrorSolution = scope;
+		optimizer.optimizeModuleUnit(unit, self.compiler.runsDce(), message.get("releases").asBool(), unneeded);
 		/* The owner refuses these over the whole program; a worker only reports. */
 		Vector<string> hosted = optimizer.unavailableHostedReferences(unit, self.compiler.unavailableHosted());
 		Map<string, string> dropped = optimizer.droppedInvalidExports();
@@ -2784,11 +2224,9 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 		CycleReturnBoundaryLowerer boundaries = CycleReturnBoundaryLowerer();
 		JSONValue header = JSONValue.makeObject();
 		header.set("kept", JSONValue.makeBool(kept));
-		if (unit.errorReturn) {
-			JSONValue reads = JSONValue.makeObject();
-			for atom in effectReads.keys() { reads.set(atom, JSONValue.makeBool(effectReads.get(atom))); }
-			header.set("effect-reads", reads);
-		}
+		JSONValue reads = JSONValue.makeObject();
+		for atom in effectReads.keys() { reads.set(atom, JSONValue.makeBool(effectReads.get(atom))); }
+		header.set("effect-reads", reads);
 		header.set("exports", ModuleUnitRecord.stringsJson(exports));
 		header.set("releases", JSONValue.makeBool(boundaries.releasesCyclableValues(unit)));
 		header.set("entry", JSONValue.makeBool(definesEntry));
@@ -3275,7 +2713,7 @@ class ModuleUnitInterfaces {
 			int colon = offset;
 			while (colon < header.length && header[colon] != ':') { colon++; }
 			if (colon == header.length) { return ""; }
-			int size = ModuleUnitSummaries.decimal(header.substring(offset, colon - offset));
+			int size = ModuleUnitRecord.decimal(header.substring(offset, colon - offset));
 			offset = colon + 1;
 			if (size <= 0 || size > header.length - offset) { return ""; }
 			string declaration = header.substring(offset, size);

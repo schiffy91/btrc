@@ -30,7 +30,7 @@ def test_phase_times_reads_annotated_marks_and_skips_counters():
     stderr = (
         "btrcc timing: lex=10us a-records-stored(replayed=3,journaled=1)=20us "
         "a-instances(replayed=4)=5us module-unit-workers=2 module-units=lowered:3,reused:2 "
-        "setjmp-analyses=2/3,rounds=1,levels=2 relowered-stale=4 "
+        "relowered-stale=4 "
         "instance-closure=class:3+2r,method:4+1r a-records-stored(replayed=0,journaled=7)=30us\n"
     )
     assert perf.phase_times(stderr) == pytest.approx(
@@ -68,10 +68,10 @@ def test_worker_phase_times_reads_worker_lines_and_owner_sums_skip_them():
     stderr = "\n".join(
         (
             owner,
-            "btrcc worker timing: worker=0 pid=11 requests=lower:2,setjmp:0,realtime:0,finish:2 "
-            "busy=lower:3000us,setjmp:0us,realtime:0us,finish:500us w-wait=10us l-setup=100us l-setup=50us",
-            "btrcpy worker timing: worker=1 pid=12 requests=lower:1,setjmp:1,realtime:0,finish:1 "
-            "busy=lower:2000us,setjmp:5us,realtime:0us,finish:7us w-wait=20us",
+            "btrcc worker timing: worker=0 pid=11 requests=lower:2,realtime:0,finish:2 "
+            "busy=lower:3000us,realtime:0us,finish:500us w-wait=10us l-setup=100us l-setup=50us",
+            "btrcpy worker timing: worker=1 pid=12 requests=lower:1,realtime:0,finish:1 "
+            "busy=lower:2000us,realtime:0us,finish:7us w-wait=20us",
         )
     )
     assert perf.phase_times(stderr) == perf.phase_times(owner) == {"lex": 0.001, "u-lowered": 0.004}
@@ -90,11 +90,11 @@ def test_worker_usage_reads_reaped_usage_and_phase_sums_skip_it():
     stderr = "\n".join(
         (
             owner,
-            "btrcc worker timing: worker=0 pid=11 requests=lower:1,setjmp:0,realtime:0,finish:1 "
-            "busy=lower:3000us,setjmp:0us,realtime:0us,finish:500us w-wait=10us "
+            "btrcc worker timing: worker=0 pid=11 requests=lower:1,realtime:0,finish:1 "
+            "busy=lower:3000us,realtime:0us,finish:500us w-wait=10us "
             "usage=user:2500000us,sys:125000us,maxrss:204800KiB",
-            "btrcpy worker timing: worker=1 pid=12 requests=lower:1,setjmp:0,realtime:0,finish:1 "
-            "busy=lower:2000us,setjmp:0us,realtime:0us,finish:7us w-wait=20us",
+            "btrcpy worker timing: worker=1 pid=12 requests=lower:1,realtime:0,finish:1 "
+            "busy=lower:2000us,realtime:0us,finish:7us w-wait=20us",
         )
     )
     assert perf.worker_usage(stderr) == {0: {"user": 2.5, "sys": 0.125, "maxrss_kib": 204800.0}}
@@ -127,8 +127,7 @@ def test_selfhost_sequential_marks_belong_to_their_stage():
             "analyze": 0.1,
             "l-setup": 4.0,
             "lower": 0.2,
-            "setjmp-analysis": 0.3,
-            "o-setjmp": 5.0,
+            "o-reachability": 5.0,
             "optimize": 0.4,
             "emit": 6.0,
             "new-phase": 0.5,
@@ -141,10 +140,10 @@ def test_selfhost_sequential_marks_belong_to_their_stage():
             "frontend": 3.0,
             "analyze": 3.1,
             "lower": 4.2,
-            "optimize": 5.7,
+            "optimize": 5.4,
             "emit": 6.0,
             "other": 0.5,
-            "unattributed": 7.5,
+            "unattributed": 7.8,
         }
     )
 
@@ -549,14 +548,13 @@ def test_reference_attribution_groups_phases_and_their_remainder():
         "lex": 0.25,
         "analyze": 1.0,
         "lower": 2.0,
-        "setjmp-analysis": 0.5,
         "optimize": 0.25,
         "emit": 0.125,
         "artifact-hit": 0.0625,
     }
     groups = perf.ReferenceAttribution.grouped_phases(phases, 6.0)
     assert groups == pytest.approx(
-        {"frontend": 0.75, "analyze": 1.0, "lower": 2.0, "optimize": 0.75, "emit": 0.125, "outside": 1.375}
+        {"frontend": 0.75, "analyze": 1.0, "lower": 2.0, "optimize": 0.25, "emit": 0.125, "outside": 1.875}
     )
     assert sum(groups.values()) == pytest.approx(6.0)
 

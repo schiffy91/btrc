@@ -250,7 +250,6 @@ class ErrorEffectAnalysis {
 
 	public ErrorUnitInputs unitInputs(IRModule module, string group) {
 		ErrorUnitInputs result = ErrorUnitInputs();
-		if (!module.errorReturn) { return result; }
 		Vector<string> empty = [];
 		ErrorEffectSolution scope = self.unitSolution(module, group, empty);
 		Vector<ErrorFunctionFlow> flows = self.flows(module);

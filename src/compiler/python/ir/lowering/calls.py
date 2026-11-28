@@ -77,7 +77,6 @@ if TYPE_CHECKING:
     from src.compiler.python.frontend.sources import SourceMap
 
     from .ownership import (
-        CleanupScopeState,
         ManagedLifetimeLowerer,
         ManagedValueSemantics,
         OwnershipLowerer,
@@ -245,12 +244,10 @@ class CallBoundaryLowerer:
         self,
         context: LoweringSession,
         lifetime: ManagedLifetimeLowerer,
-        cleanup_scope: CleanupScopeState,
         values: ManagedValueSemantics,
     ) -> None:
         self._session = context
         self._lifetime = lifetime
-        self._cleanup_scope = cleanup_scope
         self._values = values
 
     def materialize(
@@ -309,9 +306,7 @@ class CallBoundaryLowerer:
         value.record_array_stabilization(lowered, operand.type_expr)
         prefix.append(IRBinOp(left=value, op="=", right=lowered))
         if operand.owned:
-            self._lifetime.protect_temporary(
-                declaration, operand.type_expr, declarations, prefix, "__btrc_call_operand_cleanup"
-            )
+            self._lifetime.declare_managed_slot(declaration, operand.type_expr)
         if operand.keep or operand.pin:
             retained_decl = self._temporary("__btrc_kept_operand", operand.c_type)
             declarations.append(retained_decl)
@@ -319,9 +314,7 @@ class CallBoundaryLowerer:
             prefix.extend(
                 [self._lifetime.retain_value(value, operand.type_expr), IRBinOp(left=retained, op="=", right=value)]
             )
-            self._lifetime.protect_temporary(
-                retained_decl, operand.type_expr, declarations, prefix, "__btrc_kept_operand_cleanup"
-            )
+            self._lifetime.declare_managed_slot(retained_decl, operand.type_expr)
             suffix.extend(self._lifetime.release_and_clear(retained, operand.type_expr, declarations, operand.c_type))
         call_value = value
         if operand.owned:
@@ -353,14 +346,6 @@ class CallBoundaryLowerer:
     def _append_typed_result(self, sequence, suffix, declarations, call, plan: CallResultPlan) -> None:
         assert plan.c_type is not None
         result_decl = self._temporary("__btrc_call_result", plan.c_type)
-        # Without suffix cleanup the stored value is consumed immediately;
-        # operand evaluation precedes the assignment. Managed result protection
-        # below registers its own volatile slot, and the setjmp planner handles
-        # storage crossing an actual capture in this function. Under error
-        # returns nothing jumps back across a call, so no slot is volatile.
-        result_decl.is_volatile = (
-            bool(suffix) and self._cleanup_scope.exception_cleanup_active() and not self._cleanup_scope.error_return
-        )
         declarations.append(result_decl)
         result = IRVar(name=result_decl.name)
         sequence.append(IRBinOp(left=result, op="=", right=call))
@@ -369,15 +354,10 @@ class CallBoundaryLowerer:
                 raise ValueError("managed result promotion requires its semantic type")
             sequence.append(self._lifetime.retain_value(result, plan.type_expr))
         protect_result = bool(
-            self._cleanup_scope.exception_cleanup_active()
-            and plan.type_expr is not None
-            and (plan.owned or plan.promote)
-            and self._values.is_managed(plan.type_expr)
+            (plan.type_expr is not None) and (plan.owned or plan.promote) and (self._values.is_managed(plan.type_expr))
         )
         if protect_result:
-            self._lifetime.protect_temporary(
-                result_decl, plan.type_expr, declarations, sequence, "__btrc_call_result_cleanup"
-            )
+            self._lifetime.declare_managed_slot(result_decl, plan.type_expr)
             handoff_decl = self._temporary("__btrc_call_result_handoff", plan.c_type)
             declarations.append(handoff_decl)
             handoff = IRVar(name=handoff_decl.name)

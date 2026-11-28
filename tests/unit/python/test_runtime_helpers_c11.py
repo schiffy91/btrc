@@ -16,28 +16,15 @@ CYCLES = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_categ
 DIVMOD = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("divmod")}
 HASH = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("hash")}
 THREADS = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("threads")}
-TRYCATCH = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("trycatch")}
+ERRORS = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("errors")}
 
 
 HELPER_ORDER = (
+    *((ERRORS, name) for name in ERRORS),
     *((ALLOC, name) for name in ALLOC),
     *((DIVMOD, name) for name in DIVMOD),
     *((HASH, name) for name in HASH),
-    (TRYCATCH, "__btrc_try_level"),
-    (TRYCATCH, "__btrc_trycatch_globals"),
-    (TRYCATCH, "__btrc_try_capacity"),
-    (TRYCATCH, "__btrc_launder_state"),
-    (TRYCATCH, "__btrc_launder"),
-    (TRYCATCH, "__btrc_push_try"),
     *((CYCLES, name) for name in CYCLES),
-    (TRYCATCH, "__btrc_cleanup_types"),
-    (TRYCATCH, "__btrc_cleanup_capacity"),
-    (TRYCATCH, "__btrc_register_cleanup"),
-    (TRYCATCH, "__btrc_register_direct_cleanup"),
-    (TRYCATCH, "__btrc_discard_cleanups"),
-    (TRYCATCH, "__btrc_run_cleanups"),
-    (TRYCATCH, "__btrc_throw"),
-    (TRYCATCH, "__btrc_try_state_cleanup"),
     *(
         (THREADS, name)
         for name in THREADS
@@ -55,17 +42,16 @@ CLANG = HOST_CLANG
 NO_C11_RUNTIME = not HOST_C_COMPILERS or sys.platform == "win32"
 
 
-def _source(main: str, *, error_return=False) -> str:
+def _source(main: str) -> str:
     roots = {name for _registry, name in HELPER_ORDER}
     helpers = "\n\n".join(helper.c_source for helper in RUNTIME_CATALOG.definitions_for(roots))
-    define = "#define BTRC_ERROR_RETURN 1\n" if error_return else ""
-    return f"{define}{RUNTIME_HELPER_HEADERS}\n{helpers}\n\n{main}\n"
+    return f"{RUNTIME_HELPER_HEADERS}\n{helpers}\n\n{main}\n"
 
 
-def _compile(tmp_path: Path, compiler: str, main: str, *, ubsan=False, error_return=False) -> Path:
+def _compile(tmp_path: Path, compiler: str, main: str, *, ubsan=False) -> Path:
     source = tmp_path / "runtime_helpers.c"
     binary = tmp_path / ("runtime_helpers_ubsan" if ubsan else "runtime_helpers")
-    source.write_text(_source(main, error_return=error_return))
+    source.write_text(_source(main))
     command = [
         compiler,
         "-std=c11",
@@ -133,54 +119,9 @@ int main(void) {
     return 0;
 }
 """
-    binary = _compile(tmp_path, c_compiler, main, error_return=True)
+    binary = _compile(tmp_path, c_compiler, main)
     result = subprocess.run([binary], capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, (result.returncode, result.stderr)
-
-
-@pytest.mark.skipif(not CLANG or sys.platform == "win32", reason="requires Clang")
-def test_direct_cleanup_helper_is_warning_clean_without_indirect_wrapper(tmp_path: Path):
-    helpers = RUNTIME_CATALOG.definitions_for({"__btrc_register_direct_cleanup"})
-    names = [helper.name for helper in helpers]
-    assert "__btrc_register_cleanup_kind" in names
-    assert "__btrc_register_direct_cleanup" in names
-    assert "__btrc_register_cleanup" not in names
-
-    runtime = "\n\n".join(helper.c_source for helper in helpers)
-    source = tmp_path / "direct_cleanup.c"
-    binary = tmp_path / "direct_cleanup"
-    source.write_text(
-        f"{RUNTIME_HELPER_HEADERS}\n{runtime}\n"
-        "static void cleanup(void* value) { (void)value; }\n"
-        "static void* take(void* raw) {\n"
-        "    void* volatile* slot = (void* volatile*)raw;\n"
-        "    void* value = *slot; *slot = NULL; return value;\n"
-        "}\n"
-        "int main(void) {\n"
-        "    void* volatile value = NULL;\n"
-        "    __btrc_register_direct_cleanup((void*)&value, take, cleanup);\n"
-        "    return __btrc_tls.cleanup_top == 0 ? 0 : 1;\n"
-        "}\n"
-    )
-    compiled = subprocess.run(
-        [
-            CLANG,
-            "-std=c11",
-            "-pedantic-errors",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            str(source),
-            "-o",
-            str(binary),
-        ],
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert compiled.returncode == 0, compiled.stderr
-    executed = subprocess.run([str(binary)], capture_output=True, text=True, timeout=15)
-    assert executed.returncode == 0, executed.stderr
 
 
 @pytest.mark.skipif(not CLANG or sys.platform == "win32", reason="requires Clang")
@@ -250,13 +191,6 @@ static const __btrc_arc_type test_type = {
     .guard = NULL,
     .raise = NULL,
 };
-static void test_cleanup(void* raw) { (void)raw; }
-static void* test_take(void* raw) {
-    void* volatile* slot = (void* volatile*)raw;
-    void* value = *slot;
-    *slot = NULL;
-    return value;
-}
 static void* return_arg(void* arg) { return arg; }
 
 int main(void) {
@@ -287,21 +221,6 @@ int main(void) {
             || node->arc.edge_rc != 2
             || node->arc.live_witness != node) return 11;
     free(node);
-
-    for (int i = 0; i < 80; i++) __btrc_push_try();
-    if (__btrc_tls.try_top != 79 || __btrc_tls.try_cap < 80) return 12;
-    __btrc_tls.try_top = -1;
-    void* volatile cleanup_ptrs[80];
-    for (int i = 0; i < 80; i++) {
-        cleanup_ptrs[i] = (void*)(intptr_t)(i + 1);
-        __btrc_register_cleanup(
-            (void*)&cleanup_ptrs[i], test_take, test_cleanup, NULL);
-    }
-    if (__btrc_tls.cleanup_top != 79 || __btrc_tls.cleanup_cap < 80) return 13;
-    __btrc_register_cleanup(
-        (void*)&cleanup_ptrs[79], test_take, test_cleanup, NULL);
-    if (__btrc_tls.cleanup_top != 79) return 24;
-    __btrc_try_state_cleanup();
 
     void* token = (void*)(intptr_t)41;
     __btrc_thread_t* thread = __btrc_thread_spawn(

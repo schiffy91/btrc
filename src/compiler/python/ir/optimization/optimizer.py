@@ -5,7 +5,6 @@ from __future__ import annotations
 import functools
 import re
 from collections.abc import Iterable
-from dataclasses import replace
 
 from ...abi.freestanding import FreestandingRuntime
 from ...abi.hosted import HOSTED_ABI
@@ -17,7 +16,6 @@ from ..nodes import (
     IRBlock,
     IRCall,
     IRCast,
-    IRCleanupSlot,
     IRCxxNew,
     IRDoWhile,
     IREnumDef,
@@ -72,13 +70,11 @@ _MUTATING_CALL_SLOT = {
 }
 _GPU_RUNTIME_FEATURE = "BTRC_RT_NEEDS_GPU"
 _GPU_RUNTIME_HEADER = "btrc_gpu_compute_internal.h"
-_SETJMP_RUNTIME_HEADER = "setjmp.h"
 # Generated file-scope adapter families, each numbered from 1 by its owner.
 _ADAPTER_FAMILIES = (
     "__btrc_arc_slot_access_",
     "__btrc_mutex_value_access_",
     "__btrc_store_",
-    "__btrc_cleanup_take_",
 )
 _DECLARATION_GROUPS = (
     ("enum", "enum_defs"),
@@ -121,14 +117,13 @@ class IROptimizer:
         module_unit: bool = False,
         program_cyclable_release: bool | None = None,
         unneeded_instances: frozenset[str] = frozenset(),
-        error_effects: bool = False,
+        preserve_error_guards: bool = False,
         error_solution: ErrorEffectSolution | None = None,
         for_archive: bool = False,
     ) -> None:
         self._module = module
         self._dce = dce
-        # --emit-error-effects asks for the effects of a module lowered either way.
-        self._error_effects = error_effects
+        self._preserve_error_guards = preserve_error_guards
         self._error_solution = error_solution
         self._for_archive = for_archive
         # A module unit's external definitions are reachable from other units,
@@ -943,14 +938,10 @@ class IROptimizer:
             names.append(node.name)
         elif isinstance(node, IRCall) and isinstance(node.callee, str):
             names.append(node.callee)
-        slot = getattr(node, "cleanup_slot", None)
-        if isinstance(slot, IRCleanupSlot):
-            names.append(slot.take_function)
         return tuple(names)
 
     @staticmethod
     def _rename_symbols(nodes: tuple[object, ...], renamed: dict[str, str]) -> None:
-        renamed_slots: dict[int, IRCleanupSlot] = {}
         for node in nodes:
             if isinstance(node, (IRFunctionDef, IRFunctionDecl, IRFunctionRef)) and node.name in renamed:
                 node.name = renamed[node.name]
@@ -958,11 +949,6 @@ class IROptimizer:
                 node.callee = renamed[node.callee]
                 if node.helper_ref in renamed:
                     node.helper_ref = renamed[node.helper_ref]
-            slot = getattr(node, "cleanup_slot", None)
-            if isinstance(slot, IRCleanupSlot) and slot.take_function in renamed:
-                if id(slot) not in renamed_slots:
-                    renamed_slots[id(slot)] = replace(slot, take_function=renamed[slot.take_function])
-                node.cleanup_slot = renamed_slots[id(slot)]
 
     def _renumber_temporaries(self) -> None:
         """Number each function's compiler temporaries and labels from 1, in allocation order.
@@ -1018,7 +1004,6 @@ class IROptimizer:
 
     @staticmethod
     def _rename_temporaries(nodes: tuple[object, ...], renamed: dict[str, str]) -> None:
-        renamed_slots: dict[int, IRCleanupSlot] = {}
         for node in nodes:
             if isinstance(node, (IRVar, IRVarDecl, IRLabel, IRGoto)) and node.name in renamed:
                 node.name = renamed[node.name]
@@ -1031,12 +1016,6 @@ class IROptimizer:
                     node.error_exit = renamed[node.error_exit]
                 if node.error_state in renamed:
                     node.error_state = renamed[node.error_state]
-            slot = getattr(node, "cleanup_slot", None)
-            if isinstance(slot, IRCleanupSlot) and slot.name in renamed:
-                # A declaration and its registration share one slot record.
-                if id(slot) not in renamed_slots:
-                    renamed_slots[id(slot)] = replace(slot, name=renamed[slot.name])
-                node.cleanup_slot = renamed_slots[id(slot)]
             for root_field in ("storage_root", "array_storage_root"):
                 root = getattr(node, root_field, None)
                 if isinstance(root, str) and root in renamed:
@@ -1151,8 +1130,6 @@ class IROptimizer:
         headers = set()
         if _GPU_RUNTIME_FEATURE in self._structured_runtime_features():
             headers.add(_GPU_RUNTIME_HEADER)
-        if any(isinstance(node, IRCall) and node.callee == "setjmp" for node in IRNode.walk_value(self._module)):
-            headers.add(_SETJMP_RUNTIME_HEADER)
         if any(
             (isinstance(node, CType) and ("_Atomic(" in node.text or node.text == "memory_order"))
             or (isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee.startswith("atomic_"))
@@ -1239,27 +1216,20 @@ class IROptimizer:
         return any(cls._contains_cyclable_release(function.body) for function in module.function_defs)
 
     def _apply_error_effects(self) -> None:
-        """Step 3: solve the module's error effects and delete what they prove dead.
-
-        Inert for a module lowered without error returns: nothing is read
-        unless --emit-error-effects asked for the facts, and nothing is ever
-        deleted. Under error returns Stage 4 guarded every call it could not
-        prove clean, and ErrorGuardPruner removes the guards, pads, handlers
-        and frame exits no error reaches
-        (docs/design/error-return-exceptions.md, sections 4.4 and 4.5).
-        """
+        """Solve error effects and remove the guards no error can reach."""
 
         module = self._module
         module.error_effects = None
-        if not (module.error_return or self._error_effects):
-            return
         analysis = ErrorEffectAnalysis(module, self._runtime_catalog, HOSTED_ABI)
         flows = analysis.flows()
         solution = self._error_solution or (
             analysis.solve_archive(flows) if self._for_archive else analysis.solve(flows)
         )
-        if module.error_return:
-            ErrorGuardPruner(module, analysis, solution).prune(flows)
+        guards = ErrorGuardPruner(module, analysis, solution)
+        if self._preserve_error_guards:
+            guards.record_effects()
+        else:
+            guards.prune(flows)
         module.error_effects = solution.lines()
 
     def _delete_unneeded_program_boundaries(self) -> None:

@@ -158,8 +158,6 @@ class CompilerRun:
                 # BtrccPhaseTimer.mark restarts its stopwatch. These marks
                 # partition the stage; the final stage mark is the remainder.
                 totals[{"a": "analyze", "l": "lower", "o": "optimize"}[name[0]]] += seconds
-            elif name == "setjmp-analysis":
-                totals["optimize"] += seconds
             elif name in FRONTEND_PHASES or (self.frontend == "btrcc" and name.startswith("r-")):
                 totals["frontend"] += seconds
             else:
@@ -251,7 +249,7 @@ class TimingReport:
         Times are in seconds, or in `per_second` parts of one (``1000`` gives
         milliseconds), and only `compilers`' owner lines are read. Tokens that are not a phase
         mark -- counters such as `module-units=lowered:3,reused:2` or
-        `setjmp-analyses=2/3,rounds=1` -- are skipped rather than parsed.
+        `module-units=lowered:2,reused:1` -- are skipped rather than parsed.
         """
 
         prefixes = tuple(f"{compiler} timing: " for compiler in compilers)
@@ -1287,7 +1285,7 @@ class ReferenceAttribution:
             return "frontend"
         if name in PHASES:
             return name
-        return "optimize" if name == "setjmp-analysis" else "outside"
+        return "outside"
 
     @classmethod
     def grouped_phases(cls, phases: Mapping[str, float], wall: float) -> dict[str, float]:

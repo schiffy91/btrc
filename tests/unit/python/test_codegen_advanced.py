@@ -1,7 +1,4 @@
-"""Advanced codegen paths: try/catch nesting detection (drives setjmp/longjmp
-plumbing), ARC cleanup for generic-typed fields, interface subtyping, thread
-lambdas with expression bodies, and C-for headers built from varied expressions
-(the structured expression emitter)."""
+"""Advanced control flow, generic cleanup and C emission."""
 
 import re
 import subprocess
@@ -15,8 +12,6 @@ from tests.unit.python.reference_pipeline import emit_c
 
 
 def test_trycatch_nested_in_every_control_structure():
-    # TranslationUnitLowerer.uses_trycatch walks every nested control-flow shape;
-    # a try nested in each forces the setjmp/longjmp volatile machinery on.
     src = """
     int main() {
         int s = 0;
@@ -32,10 +27,10 @@ def test_trycatch_nested_in_every_control_structure():
     }
     """
     c = emit_c(src)
-    assert "setjmp" in c or "longjmp" in c or "__btrc_try" in c
+    assert "__btrc_error_caught()" in c and "__btrc_error_raise(" in c
 
 
-def test_throw_in_class_method_adds_setjmp_include():
+def test_throw_in_class_method_uses_thread_error_state():
     src = """
     class Failer {
         public void fail() { throw "x"; }
@@ -47,7 +42,7 @@ def test_throw_in_class_method_adds_setjmp_include():
     }
     """
     c = emit_c(src)
-    assert "#include <setjmp.h>" in c
+    assert "error_pending" in c and "setjmp" not in c
 
 
 def test_arc_cleanup_for_generic_typed_field():

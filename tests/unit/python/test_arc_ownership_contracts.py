@@ -658,7 +658,7 @@ def test_ownership_lowering_stays_structured():
     emitted = emit_ownership_c(OWNERSHIP_SOURCE)
     assert "__auto_type" not in emitted
     assert "({" not in emitted
-    assert "__btrc_register_cleanup" in emitted
+    assert "__btrc_arc_release" in emitted and "__btrc_error_raise" in emitted
 
 
 def test_borrowed_managed_local_initializers_acquire_scope_ownership():

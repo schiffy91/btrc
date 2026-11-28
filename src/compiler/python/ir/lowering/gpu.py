@@ -596,14 +596,7 @@ class GpuLowerer:
         """Protect an owned or pinned collection through dispatch."""
         declarations = []
         prefix = [self._lifetime.retain_value(stable, type_expr)] if pin else []
-        self._lifetime.protect_temporary(
-            declaration,
-            type_expr,
-            declarations,
-            prefix,
-            "__btrc_gpu_arg_cleanup",
-            active=self._cleanup_scope.exception_cleanup_active(),
-        )
+        self._lifetime.declare_managed_slot(declaration, type_expr)
         suffix = self._lifetime.release_and_clear(stable, type_expr, declarations, c_type)
         return (declarations, prefix, suffix)
 
@@ -1988,14 +1981,7 @@ class GpuLowerer:
         assignments = [IRBinOp(left=stable, op="=", right=ir_target)]
         if not owned:
             assignments.append(self._lifetime.retain_value(stable, target_type))
-        self._lifetime.protect_temporary(
-            declaration,
-            target_type,
-            declarations,
-            assignments,
-            "__btrc_gpu_output_cleanup",
-            active=self._cleanup_scope.exception_cleanup_active(),
-        )
+        self._lifetime.declare_managed_slot(declaration, target_type)
         result_name = self._session.fresh_temp("__gpu_output_result")
         result_declaration = IRVarDecl(c_type=CType(text=self._types.render(target_type)), name=result_name)
         declarations.append(result_declaration)

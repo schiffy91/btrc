@@ -147,7 +147,7 @@ class ExpressionLowerer {
 		}
 		string runtimeType = self.managedValues.runtimeType(resolvedType);
 		self.managedLifetime.registerManaged(name, self.context.sourceCName(name), runtimeType, resolvedType, self.cTypes.lower(resolvedType));
-		self.managedLifetime.maybeRegisterCleanup(name, runtimeType, prefix);
+		self.managedLifetime.declareNamedSlot(name, runtimeType, prefix);
 		return runtimeType;
 	}
 
@@ -737,10 +737,6 @@ class ExpressionLowerer {
 
 	public IRNode finishOwnedConstruction(IRNode declaration, string runtimeType, Vector<IRNode> declarations, Vector<IRNode> construction) {
 		IRNode value = IRNode.variable(declaration.name);
-		if (!self.context.exceptionsAreEnabled()) {
-			construction.push(value);
-			return IRNode.statementExpression(declarations, IRNode.commaExpression(construction));
-		}
 		OwnershipBoundary cleanup = self.callOwnership.boundary();
 		cleanup.registerCleanup(declaration, declaration.name, runtimeType);
 		Vector<IRNode> sequence = [];
@@ -887,7 +883,7 @@ class ExpressionLowerer {
 		self.context.recordLocal(resultDeclaration);
 		declarations.push(resultDeclaration);
 		trueSequence.push(IRNode.binary(IRNode.variable(resultName), "=", lowered));
-		bool protectResult = self.context.exceptionsAreEnabled() && resultType != null && self.managedValues.isManaged(self.cTypes.resolveBodyType(resultType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && plan.resultOwned;
+		bool protectResult = resultType != null && self.managedValues.isManaged(self.cTypes.resolveBodyType(resultType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && plan.resultOwned;
 		if (protectResult) {
 			string runtimeType = self.managedValues.runtimeType(self.cTypes.resolveBodyType(resultType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
 			OwnershipBoundary resultCleanup = self.callOwnership.boundary();
@@ -1153,7 +1149,7 @@ class ExpressionLowerer {
 			CallableLambdaPlan lambda = self.callableLowering.prepareLambda(node, varTypes, self.callableContext(varTypes, callableFlow));
 			/* A capturing lambda has an environment and is no bare function
 			 * pointer; only one without captures can reach foreign code. */
-			if (self.managedLifetime.errorReturn && !lambda.hasEnvironment) { return IRNode.functionReference(self.managedLifetime.foreignEntry(lambda.functionName)); }
+			if (!lambda.hasEnvironment) { return IRNode.functionReference(self.managedLifetime.foreignEntry(lambda.functionName)); }
 			return lambda.value;
 		}
 		if (node.kind == NK_TUPLE_LITERAL) {
@@ -1958,7 +1954,7 @@ class ExpressionLowerer {
 	}
 
 	public void recordValueType(IRNode lowered, Node? type) {
-		if (type == null || !self.managedLifetime.errorReturn) { return; }
+		if (type == null) { return; }
 		IRNode value = lowered;
 		while (value.kind == IRK_STMT_EXPR || value.kind == IRK_COMMA_EXPR) {
 			if (value.kind == IRK_STMT_EXPR) { value = ((IRControlPayload)value.payload).result; }
@@ -1973,7 +1969,6 @@ class ExpressionLowerer {
 	 * resolved (G1); a call with no resolved type is a foreign call left
 	 * unguarded. */
 	private IRNode recordCallValue(IRNode lowered, Node? resultType) {
-		if (!self.managedLifetime.errorReturn) { return lowered; }
 		if (resultType == null) {
 			self.managedLifetime.contain(lowered);
 			return lowered;
@@ -2188,7 +2183,7 @@ class ExpressionLowerer {
 		 * it, so it is declared without an initializer, as Python's
 		 * CollectionLowerer._collection_storage declares it. */
 		IRNode declaration = IRNode.variableDeclaration(mangled + "*", tmp, null);
-		if (self.context.exceptionsAreEnabled()) { ((IRDeclarationPayload)declaration.payload).init = IRNode.literal("NULL"); }
+		((IRDeclarationPayload)declaration.payload).init = IRNode.literal("NULL");
 		declarations.push(declaration);
 		self.context.recordLocal(declaration);
 		Vector<IRNode> sequence = [];
@@ -2380,7 +2375,7 @@ class ExpressionLowerer {
 		 * it, so it is declared without an initializer, as Python's
 		 * CollectionLowerer._collection_storage declares it. */
 		IRNode declaration = IRNode.variableDeclaration(mangled + "*", tmp, null);
-		if (self.context.exceptionsAreEnabled()) { ((IRDeclarationPayload)declaration.payload).init = IRNode.literal("NULL"); }
+		((IRDeclarationPayload)declaration.payload).init = IRNode.literal("NULL");
 		declarations.push(declaration);
 		self.context.recordLocal(declaration);
 		Vector<IRNode> sequence = [];

@@ -439,9 +439,8 @@ class FunctionLowerer:
             # releases a cyclable value is known only after reachability, so
             # the optimizer deletes these calls when it does not.
             CycleReturnBoundaryLowerer.install_program_boundary(function)
-            if self._session.module.error_return:
-                # An error that reaches it is reported there (section 3.3).
-                function.role = "program_entry"
+            # An error that reaches it is reported there (section 3.3).
+            function.role = "program_entry"
         self._session.module.function_defs.append(function)
 
     @contextmanager

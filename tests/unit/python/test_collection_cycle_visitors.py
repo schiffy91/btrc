@@ -251,8 +251,8 @@ def test_collection_mutations_publish_owned_edges_inside_topology_transactions()
             for node in IRNode.walk_value(function.body)
             if isinstance(node, IRVarDecl) and node.name.startswith("__btrc_topology_scope")
         ]
-        assert token.is_volatile
-        assert token.cleanup_slot is not None
+        assert not token.is_volatile
+        assert token.init.helper_ref == "__btrc_arc_topology_begin"
 
     vector_store_calls = [node for node in IRNode.walk_value(functions[f"{vector}_store"]) if isinstance(node, IRCall)]
     assert len([call for call in vector_store_calls if call.helper_ref == "__btrc_arc_topology_complete"]) == 2

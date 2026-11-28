@@ -9,7 +9,10 @@ static int archive_results_disposed;
 
 static void* archive_worker_entry(void* raw) {
     archive_thread_arg* arg = (archive_thread_arg*)raw;
-    if (arg->mode == 1) __btrc_throw("archive worker body failure");
+    if (arg->mode != 0) {
+        __btrc_error_raise("archive worker body failure");
+        return NULL;
+    }
     int* result = (int*)__btrc_safe_realloc(NULL, sizeof *result);
     *result = 73;
     return result;
@@ -17,10 +20,8 @@ static void* archive_worker_entry(void* raw) {
 
 static void archive_worker_arg_dispose(void* raw) {
     archive_thread_arg* arg = (archive_thread_arg*)raw;
-    int mode = arg->mode;
     free(arg);
     archive_args_disposed++;
-    if (mode == 2) __btrc_throw("archive worker arg failure");
 }
 
 static void archive_worker_result_dispose(void* raw, void* context) {

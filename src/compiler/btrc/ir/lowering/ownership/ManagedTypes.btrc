@@ -363,7 +363,7 @@ class ManagedTypeLowerer {
 		/* A string's release runs no destructor and cannot throw, so nothing
 		 * can unwind while the new reference waits to be stored. */
 		if (!self.managedValues.isString(valueType)) {
-			self.lifetime.protectTemporary(replacementDeclaration, self.managedValues.runtimeType(valueType), "__btrc_slot_cleanup", declarations, sequence);
+			self.lifetime.declareSlot(replacementDeclaration, self.managedValues.runtimeType(valueType), "");
 		}
 		sequence.push(IRNode.binary(old, "=", slot));
 		sequence.push(IRNode.binary(slot, "=", replacement));
@@ -479,7 +479,7 @@ class ManagedTypeLowerer {
 		Vector<IRNode> sequence = [IRNode.binary(value, "=", loweredValue)];
 		if (managed && !valueOwned) { sequence.push(self.lifetime.retainValue(value, concreteType)); }
 		if (managed) {
-			self.lifetime.protectTemporary(declaration, self.managedValues.runtimeType(concreteType), "__btrc_store_value_cleanup", declarations, sequence);
+			self.lifetime.declareSlot(declaration, self.managedValues.runtimeType(concreteType), "");
 		}
 		Vector<IRNode> arguments = [];
 		arguments.extend(receiverArguments);
@@ -528,7 +528,7 @@ class ManagedTypeLowerer {
 			if (!valueOwned) {
 				store.push(self.lifetime.retainValue(value, plan.fieldType));
 			}
-			self.lifetime.protectTemporary(valueDeclaration, self.managedValues.runtimeType(plan.fieldType), "__btrc_store_value_cleanup", declarations, store);
+			self.lifetime.declareSlot(valueDeclaration, self.managedValues.runtimeType(plan.fieldType), "");
 			self.appendProtectedArcFieldPublication(declarations, store, slot, value, plan.fieldType, plan.storageCType, receiver);
 		}
 		store.push(slot);
@@ -614,13 +614,13 @@ class ManagedTypeLowerer {
 
 		update.sequence.push(IRNode.binary(update.oldValue, "=", update.slot));
 		update.sequence.push(self.lifetime.retainValue(update.oldValue, plan.valueType));
-		self.lifetime.protectTemporary(oldDeclaration, self.managedValues.runtimeType(plan.valueType), "__btrc_update_old_cleanup", update.declarations, update.sequence);
+		self.lifetime.declareSlot(oldDeclaration, self.managedValues.runtimeType(plan.valueType), "");
 		update.sequence.push(IRNode.binary(update.rightValue, "=", loweredRight));
 		if (update.rightKeep && !update.rightOwned) {
 			update.sequence.push(self.lifetime.retainValue(update.rightValue, concreteRightType));
 		}
 		if (update.rightOwned || update.rightKeep) {
-			self.lifetime.protectTemporary(rightDeclaration, self.managedValues.runtimeType(concreteRightType), "__btrc_update_rhs_cleanup", update.declarations, update.sequence);
+			self.lifetime.declareSlot(rightDeclaration, self.managedValues.runtimeType(concreteRightType), "");
 		}
 		return update;
 	}
@@ -641,7 +641,7 @@ class ManagedTypeLowerer {
 		if (!computedOwned) {
 			update.sequence.push(self.lifetime.retainValue(update.replacement, valueType));
 		}
-		self.lifetime.protectTemporary(concreteReplacementDeclaration, self.managedValues.runtimeType(valueType), "__btrc_update_new_cleanup", update.declarations, update.sequence);
+		self.lifetime.declareSlot(concreteReplacementDeclaration, self.managedValues.runtimeType(valueType), "");
 		if (update.plan.kind == MANAGED_COMPOUND_INSTANCE_FIELD && self.managedValues.isArc(valueType)) {
 			self.appendProtectedArcFieldPublication(update.declarations, update.sequence, update.slot, update.replacement, valueType, storageCType, update.owner);
 		} else {
@@ -712,10 +712,10 @@ class ManagedTypeLowerer {
 		values.push(IRNode.functionReference(emittedName + "_destroy"));
 		/* Under error returns a descriptor raises by setting the pending error,
 		 * and an error that leaves a destructor hook is fatal at its guard (D2). */
-		string raiseName = self.lifetime.errorReturn ? "__btrc_error_raise" : "__btrc_throw";
+		string raiseName = "__btrc_error_raise";
 		if (hasHook) {
 			string hookName = GenericSpecializer.destructorHookName(emittedName);
-			string guardName = self.lifetime.errorReturn ? "__btrc_arc_hook_guard" : "__btrc_arc_guard_hook";
+			string guardName = "__btrc_arc_hook_guard";
 			self.context.referenceHelper(guardName);
 			self.context.referenceHelper(raiseName);
 			values.push(IRNode.functionReference(hookName));
@@ -727,12 +727,8 @@ class ManagedTypeLowerer {
 		} else {
 			values.push(IRNode.literal("NULL"));
 			values.push(IRNode.literal("NULL"));
-			if (self.context.exceptionsAreEnabled()) {
-				self.context.referenceHelper(raiseName);
-				values.push(IRNode.functionReference(raiseName));
-			} else {
-				values.push(IRNode.literal("NULL"));
-			}
+			self.context.referenceHelper(raiseName);
+			values.push(IRNode.functionReference(raiseName));
 		}
 		values.push(interfaceCount > 0 ? IRNode.variable("__btrc_interfaces_" + emittedName) : IRNode.literal("NULL"));
 		values.push(IRNode.literal(Strings.fromInt(interfaceCount)));

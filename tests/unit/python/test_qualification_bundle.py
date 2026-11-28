@@ -414,7 +414,7 @@ LANE_WINDOWS = {
         # ... except the headless session every Linux test shard runs inside.
         ([".github/ci/headless-session.sh"], LANE_LINUX_GUI, LANE_MACOS),
         # A btrc-shard contract imports this unit test module.
-        (["tests/unit/python/test_exception_codegen_contracts.py"], LANE_LINUX, []),
+        (["tests/unit/python/test_error_return_codegen_contracts.py"], LANE_LINUX, []),
         (["tests/unit/python/test_native_gui_target.py"], LANE_LIGHT_GUI, LANE_MACOS),
         (["src/stdlib/GUI/MacOS/Window.btrc"], LANE_LINUX, LANE_MACOS),
         (["tests/native/gui/shell/probes/macos/ShellProbe.m"], LANE_LINUX, LANE_MACOS),

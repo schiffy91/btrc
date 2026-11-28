@@ -157,11 +157,11 @@ def test_user_header_override_precedes_generated_feature_and_seam():
     assert emitted.index(override) < emitted.index(feature) < emitted.index(seam)
 
 
-def test_try_runtime_selects_target_owned_setjmp_type():
+def test_throw_runtime_uses_the_thread_error_record():
     module = _generate('int main() { try { throw "boom"; } catch (string error) { return 0; } }')
 
     emitted = _emit(module)
-    assert "#define BTRC_RT_NEEDS_SETJMP 1" in emitted
+    assert "__btrc_tls_record" in emitted and "setjmp" not in emitted
 
 
 @requires_host_c_compiler
@@ -251,8 +251,8 @@ _DERIVED_HOSTED_HEADERS = frozenset({"pthread.h", "setjmp.h", "stdatomic.h"})
     ("source", "expected"),
     (
         (
-            "int main() { try { return 0; } catch (string error) { return 1; } }",
-            frozenset({"setjmp.h", "stdatomic.h"}),
+            'int main() { try { throw "message"; } catch (string error) { return 1; } }',
+            frozenset({"stdatomic.h"}),
         ),
         (
             "int dead() { try { return 1; } catch (string error) { return 2; } } int main() { return 0; }",
@@ -260,14 +260,14 @@ _DERIVED_HOSTED_HEADERS = frozenset({"pthread.h", "setjmp.h", "stdatomic.h"})
         ),
         (
             "int main() { var thread = spawn(() => 7); return thread.join(); }",
-            _DERIVED_HOSTED_HEADERS,
+            frozenset({"pthread.h", "stdatomic.h"}),
         ),
         (
             "int dead() { var thread = spawn(() => 7); return thread.join(); } int main() { return 0; }",
             frozenset(),
         ),
     ),
-    ids=("live-setjmp", "dead-setjmp", "live-thread", "dead-thread"),
+    ids=("live-throw", "dead-throw", "live-thread", "dead-thread"),
 )
 def test_generated_hosted_headers_follow_surviving_typed_dependencies(
     source: str,

@@ -84,22 +84,16 @@ class CNativeLowerer {
 			if (!contract.resourceParameters.get(index).isEmpty()) { leases.put(index, true); }
 		}
 		for callback in contract.callbacks { leases.put(visible.get(callback.parameterIndex), true); }
-		bool recordLeases = false;
-		for name in contract.recordTypes.keys() { for field in contract.recordTypes.get(name).fields { if (field.managed()) { recordLeases = true; } } }
-		if ((self.managedLifetime.errorReturn && !contract.resourceResult.isEmpty()) || leases.length > 0 || recordLeases || contract.recordOutput != null || contract.ownedOutput != null || contract.copiedResult != null || contract.recordSnapshot != null) {
-			IRNode discard = self.boundary.nativeCleanupScope(parameterNames, statements);
-			/* Releasing the leases can enqueue a cycle candidate only when one
-			 * leased type may cycle, as Python's flush_release_batch decides. */
-			bool leasesMayCycle = false;
-			for index in leases.keys() {
-				Node leasedType = declaration.params().get(index).type;
-				if (self.managedValues.isArc(leasedType) && self.cycles.runtimeTypeMayCycle(self.managedValues.runtimeType(leasedType))) { leasesMayCycle = true; }
-			}
-			if (leasesMayCycle) { cleanup.push(IRNode.expressionStatement(self.managedLifetime.flushCycles())); }
-			cleanup.push(discard);
-			for index in range(arguments.length) {
-				if (leases.has(index)) { arguments.set(index, self.boundary.emitNativeLease(index, declaration.params().get(index).type, arguments.get(index), parameterNames, statements, releases, false, null, contract.copiedInput != null && index == contract.copiedInput.ownerIndex)); }
-			}
+		/* Releasing the leases can enqueue a cycle candidate only when one
+		 * leased type may cycle, as Python's flush_release_batch decides. */
+		bool leasesMayCycle = false;
+		for index in leases.keys() {
+			Node leasedType = declaration.params().get(index).type;
+			if (self.managedValues.isArc(leasedType) && self.cycles.runtimeTypeMayCycle(self.managedValues.runtimeType(leasedType))) { leasesMayCycle = true; }
+		}
+		if (leasesMayCycle) { cleanup.push(IRNode.expressionStatement(self.managedLifetime.flushCycles())); }
+		for index in range(arguments.length) {
+			if (leases.has(index)) { arguments.set(index, self.boundary.emitNativeLease(index, declaration.params().get(index).type, arguments.get(index), parameterNames, statements, releases, false, null, contract.copiedInput != null && index == contract.copiedInput.ownerIndex)); }
 		}
 		Vector<IRNode> locals = [];
 		for index in range(contract.recordInputs.length) {
@@ -158,14 +152,14 @@ class CNativeLowerer {
 			statements.push(IRNode.expressionStatement(call));
 			for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 			statements.extend(cleanup);
-		} else if (contract.nonnullReturn || cleanup.length > 0) {
+		} else if (contract.nonnullReturn || releases.length > 0 || !contract.resourceResult.isEmpty()) {
 			string result = "__btrc_native_result";
 			while (parameterNames.has(result)) { result = result + "_"; }
 			IRNode resultSlot = IRNode.variableDeclaration(adapter.returnType, result, call);
 			statements.push(resultSlot);
 			/* Retain the promised result before ending any native argument lease. */
 			if (contract.borrowedResultOwner >= 0) { statements.push(IRNode.expressionStatement(self.managedLifetime.retainValue(IRNode.variable(result), declaration.returnType))); }
-			if (cleanup.length > 0 && !contract.resourceResult.isEmpty()) { statements.push(self.boundary.protectSlot(resultSlot, self.managedValues.runtimeType(declaration.returnType))); }
+			if (!contract.resourceResult.isEmpty()) { statements.push(self.boundary.protectSlot(resultSlot, self.managedValues.runtimeType(declaration.returnType))); }
 			for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 			if (contract.nonnullReturn) { statements.push(self.boundary.nativeNullGuard(IRNode.variable(result), f"Native call {declaration.name}: null result", contract.realtimeSafe)); }
 			statements.extend(cleanup);
@@ -263,7 +257,6 @@ class CNativeLowerer {
 		Vector<IRParam> parameters = [IRParam(self.cTypes.lower(sourceType), "source")];
 		Map<string, bool> parameterNames = {"source": true};
 		Vector<IRNode> statements = []; Vector<Vector<IRNode>> releases = [];
-		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, statements);
 		IRNode source = self.boundary.emitNativeLease(0, sourceType, IRNode.variable("source"), parameterNames, statements, releases);
 		Vector<IRNode> noArguments = [];
 		IRNode matches = IRNode.binary(source, "&&", IRNode.binary(self.boundary.nativeValue(IRNode.call(resource.typeQuery, [IRNode.cast(imported.resourceQueryType, source)]), imported.resourceDiscriminatorType), "==", self.boundary.nativeValue(IRNode.call(resource.typeTag, noArguments), imported.resourceDiscriminatorType)));
@@ -273,7 +266,7 @@ class CNativeLowerer {
 		statements.push(IRNode.expressionStatement(self.managedLifetime.retainValue(result, targetType)));
 		statements.push(self.boundary.protectSlot(slot, self.managedValues.runtimeType(targetType)));
 		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
-		statements.push(cleanup); statements.push(IRNode.returnStatement(result));
+		statements.push(IRNode.returnStatement(result));
 		self.boundary.nativeUniqueFunction(module, "__btrc_native_" + resource.name + "_try_cast", self.cTypes.lower(targetType), parameters, statements);
 	}
 
@@ -390,7 +383,6 @@ class CNativeLowerer {
 			IRNode call = IRNode.call(table.interfaceName + "_" + method.name, arguments);
 			Vector<IRNode> inner = [];
 			if (method.nativeReturn == "void") { inner.push(IRNode.expressionStatement(call)); } else { inner.push(IRNode.variableDeclaration(method.nativeReturn, "result", call)); }
-			inner.push(self.boundary.leaveCallback());
 			if (method.nativeReturn == "void") { inner.push(IRNode.returnStatement(null)); } else { inner.push(IRNode.returnStatement(IRNode.variable("result"))); }
 			self.boundary.nativeUniqueFunction(module, prefix + "_" + method.name, method.nativeReturn, parameters, [self.tableHolder(holderType, IRNode.variable(parameters.get(table.contextIndex).name)), self.tableThreadGuard(holder), self.boundary.nativeCallbackBoundary(inner, module)]);
 			assignedFields.push(method.field); assignedFunctions.push(prefix + "_" + method.name);
@@ -424,8 +416,7 @@ class CNativeLowerer {
 			Vector<IRNode> finalRelease = [
 				IRNode.expressionStatement(self.managedLifetime.releaseValue(receiver, receiverType)),
 				IRNode.expressionStatement(IRNode.call("free", [label])),
-				IRNode.expressionStatement(IRNode.call("free", [holder])),
-				self.boundary.leaveCallback()
+				IRNode.expressionStatement(IRNode.call("free", [holder]))
 			];
 			self.boundary.nativeUniqueFunction(module, prefix + "_release", "void", [IRParam(tableType, "argument0")], [
 				IRNode.ifStatement(IRNode.binary(argument, "==", IRNode.literal("NULL")), IRNode.block([IRNode.returnStatement(null)]), null),
@@ -862,7 +853,6 @@ class CNativeLowerer {
 		string prefix = "__btrc_unique_" + declaration.returnType.base;
 		string name = "__btrc_unique_result";
 		while (parameterNames.has(name)) { name = name + "_"; }
-		if (cleanup.length == 0) { cleanup.push(self.boundary.nativeCleanupScope(parameterNames, statements)); }
 		Vector<IRNode> noArguments = [];
 		IRNode slot = IRNode.variableDeclaration(self.cTypes.lower(declaration.returnType), name, IRNode.call(prefix + "_new", noArguments));
 		IRNode result = IRNode.variable(name);
@@ -915,7 +905,6 @@ class CNativeLowerer {
 		Vector<IRNode> arguments = [];
 		for parameter in declaration.params() { adapter.params.push(self.cTypes.lowerParameter(parameter)); parameterNames.put(parameter.name, true); arguments.push(IRNode.variable(parameter.name)); }
 		Vector<IRNode> body = [];
-		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, body);
 		Vector<Vector<IRNode>> releases = [];
 		for index in range(declaration.params().length) {
 			Node parameter = declaration.params().get(index);
@@ -977,7 +966,6 @@ class CNativeLowerer {
 		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_publish", [context])));
 		if (returnsValue) { self.boundary.releaseStoredLocal(context, contextType, body); }
 		for (int index = releases.length - 1; index >= 0; index--) { body.extend(releases.get(index)); }
-		body.push(cleanup);
 		body.push(IRNode.returnStatement(result));
 		adapter.body = IRNode.block(body);
 		self.cTypes.appendFunction(adapter, module);
@@ -1094,7 +1082,6 @@ class CNativeLowerer {
 		adapter.isStatic = true;
 		adapter.params = parameters;
 		Vector<IRNode> body = [];
-		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, body);
 		Vector<IRNode> arguments = [];
 		for parameter in parameters { arguments.push(IRNode.variable(parameter.name)); }
 		Vector<Vector<IRNode>> releases = [];
@@ -1135,7 +1122,6 @@ class CNativeLowerer {
 		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_publish", [context, token])));
 		self.boundary.releaseStoredLocal(token, tokenType, body);
 		for (int index = releases.length - 1; index >= 0; index--) { body.extend(releases.get(index)); }
-		body.push(cleanup);
 		body.push(IRNode.returnStatement(context));
 		adapter.body = IRNode.block(body);
 		self.cTypes.appendFunction(adapter, module);

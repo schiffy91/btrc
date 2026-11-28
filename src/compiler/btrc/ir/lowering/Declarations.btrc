@@ -83,7 +83,7 @@ class DeclarationLowerer {
 	private DeclarationRegistry semanticDeclarations;
 	private ManagedValueSemantics managedValues;
 	private CycleSemantics cycles;
-	private CleanupSlotRegistry cleanupSlots;
+	private TypedSlotAdapters slotAdapters;
 	private CallableValueSemantics callableValues;
 	private CallableBoundaryPolicy callableBoundaries;
 	private LoweringContext context;
@@ -99,12 +99,12 @@ class DeclarationLowerer {
 	private JavaNativeLowerer nativeJava;
 	private ObjcNativeLowerer nativeObjc;
 
-	public DeclarationLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry semanticDeclarations, ManagedValueSemantics managedValues, CycleSemantics cycles, CleanupSlotRegistry cleanupSlots, CallableValueSemantics callableValues, CallableBoundaryPolicy callableBoundaries, LoweringContext context, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, CycleBoundaryLowerer cycleBoundaries, CycleReturnBoundaryLowerer cycleReturns, CTypeLowerer cTypes, FunctionLowerer functions, ExpressionLowerer expressions, CNativeLowerer nativeC, CppNativeLowerer nativeCpp, JavaNativeLowerer nativeJava, ObjcNativeLowerer nativeObjc) {
+	public DeclarationLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry semanticDeclarations, ManagedValueSemantics managedValues, CycleSemantics cycles, TypedSlotAdapters slotAdapters, CallableValueSemantics callableValues, CallableBoundaryPolicy callableBoundaries, LoweringContext context, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, CycleBoundaryLowerer cycleBoundaries, CycleReturnBoundaryLowerer cycleReturns, CTypeLowerer cTypes, FunctionLowerer functions, ExpressionLowerer expressions, CNativeLowerer nativeC, CppNativeLowerer nativeCpp, JavaNativeLowerer nativeJava, ObjcNativeLowerer nativeObjc) {
 		self.analyzed = analyzed;
 		self.hostedAbi = hostedAbi;
 		self.semanticDeclarations = semanticDeclarations;
 		self.managedValues = managedValues; self.cycles = cycles;
-		self.cleanupSlots = cleanupSlots;
+		self.slotAdapters = slotAdapters;
 		self.callableValues = callableValues;
 		self.callableBoundaries = callableBoundaries;
 		self.context = context; self.managedLifetime = managedLifetime;
@@ -313,9 +313,7 @@ class DeclarationLowerer {
 			DeclarationOwnershipScope nativeScope = self.context.beginOwnership(m, "");
 			int firstAdapter = m.functions.length;
 			self.emitNativeDeclaration(imported, m, nativeAdapters, nativeConstants);
-			if (self.managedLifetime.errorReturn) {
-				for (int index = firstAdapter; index < m.functions.length; index++) { m.functions.get(index).role = "native_adapter"; }
-			}
+			for (int index = firstAdapter; index < m.functions.length; index++) { m.functions.get(index).role = "native_adapter"; }
 			self.context.endOwnership(m, nativeScope);
 		}
 		Map<string, bool> externallyDefinedGlobals = {};
@@ -794,13 +792,11 @@ class DeclarationLowerer {
 			nbody.push(selfDeclaration);
 			/* A partially constructed object is a slot its pad abandons (section 2.5). */
 			if (newFrame != null) { self.managedLifetime.declareDirectSlot(selfDeclaration, "__btrc_arc_abandon"); }
-			string cleanupMark = self.beginConstructorCleanup("self", nbody);
 			Vector<IRNode> initArgs = [];
 			initArgs.push(IRNode.variable("self"));
 			int ia = 0;
 			while (ia < ctorParams.length) { initArgs.push(IRNode.variable(ctorParams.get(ia).name)); ia = ia + 1; }
 			nbody.push(IRNode.expressionStatement(IRNode.call(mangled + "_init", initArgs)));
-			self.endConstructorCleanup(cleanupMark, nbody);
 			nbody.push(IRNode.returnStatement(IRNode.variable("self")));
 			self.functions.closeGeneratedBody(nbody, newFrame);
 		}
@@ -844,16 +840,10 @@ class DeclarationLowerer {
 		dbody.push(IRNode.variableDeclaration(mangled + "*", "self", IRNode.cast(mangled + "*", IRNode.variable("object"))));
 		/* A destroy function's retains would take the try form too (section
 		 * 2.8); its field releases make none (D10). */
-		if (self.managedLifetime.errorReturn) { dFn.role = "destroy"; }
+		dFn.role = "destroy";
 		self.managedLifetime.destructorBody = true;
-		bool hasGenericFieldReleases = !foreign && self.functions.emitGenericFieldReleases(decl, typeMap, dbody);
+		if (!foreign) { self.functions.emitGenericFieldReleases(decl, typeMap, dbody); }
 		self.managedLifetime.destructorBody = false;
-		if (hasGenericFieldReleases) {
-			self.context.referenceHelper("__btrc_mark_destroyed");
-			Vector<IRNode> markArgs = [];
-			markArgs.push(IRNode.variable("self"));
-			dbody.push(IRNode.expressionStatement(IRNode.call("__btrc_mark_destroyed", markArgs)));
-		}
 		Vector<IRNode> freeArgs = [];
 		freeArgs.push(IRNode.variable("self"));
 		dbody.push(IRNode.expressionStatement(IRNode.call("free", freeArgs)));
@@ -1014,7 +1004,7 @@ class DeclarationLowerer {
 			IRNode call = IRNode.indirectCall(IRNode.fieldAccess(IRNode.variable("__btrc_methods"), method.name, true), arguments);
 			dispatch.body = IRNode.block(self.functions.forwardingBody(call, dispatch.returnType, [methods]));
 			/* D11: its guard reads one effect atom per interface method. */
-			if (self.managedLifetime.errorReturn) { dispatch.role = "interface_dispatch"; }
+			dispatch.role = "interface_dispatch";
 			self.cTypes.appendFunction(dispatch, module);
 		}
 		if (table.fields.length > 0) { module.structDefs.push(table); }
@@ -1044,7 +1034,7 @@ class DeclarationLowerer {
 				Vector<IRNode> noPrefix = [];
 				thunk.body = IRNode.block(self.functions.forwardingBody(call, thunk.returnType, noPrefix));
 				/* D11: every implementation feeds its dispatcher's atom. */
-				if (self.managedLifetime.errorReturn) { thunk.implementsDispatcher = name + "_" + requirement.name; }
+				thunk.implementsDispatcher = name + "_" + requirement.name;
 				self.cTypes.appendFunction(thunk, module);
 				methods.push(IRNode.functionReference(thunk.name));
 			}
@@ -1331,7 +1321,6 @@ class DeclarationLowerer {
 		nbody.push(selfDeclaration);
 		/* A partially constructed object is a slot its pad abandons (section 2.5). */
 		if (newFrame != null) { self.managedLifetime.declareDirectSlot(selfDeclaration, "__btrc_arc_abandon"); }
-		string cleanupMark = self.beginConstructorCleanup("self", nbody);
 		Vector<IRNode> initArgs = [];
 		initArgs.push(IRNode.variable("self"));
 		if (ctor != null) {
@@ -1343,7 +1332,6 @@ class DeclarationLowerer {
 			}
 		}
 		nbody.push(IRNode.expressionStatement(IRNode.call(name + "_init", initArgs)));
-		self.endConstructorCleanup(cleanupMark, nbody);
 		nbody.push(IRNode.returnStatement(IRNode.variable("self")));
 		self.functions.closeGeneratedBody(nbody, newFrame);
 		newFn.body = IRNode.block(nbody);
@@ -1401,17 +1389,10 @@ class DeclarationLowerer {
 		}
 		/* Release class-instance fields (own + inherited), in source order;
 		 * a class another group defines shares only the signature. */
-		if (self.managedLifetime.errorReturn) { fn.role = "destroy"; }
+		fn.role = "destroy";
 		self.managedLifetime.destructorBody = true;
-		bool hasFieldReleases = !self.context.foreignBody && self.emitFieldReleases(name, body);
+		if (!self.context.foreignBody) { self.emitFieldReleases(name, body); }
 		self.managedLifetime.destructorBody = false;
-		/* Mark cascade destruction before freeing. The helper itself checks
-         * the process-wide unwind scope under the ARC mutation lock. */
-		if (hasFieldReleases) {
-			Vector<IRNode> mdArgs = [];
-			mdArgs.push(IRNode.variable("self"));
-			body.push(IRNode.expressionStatement(IRNode.call("__btrc_mark_destroyed", mdArgs)));
-		}
 		/* free(self) */
 		Vector<IRNode> fargs = [];
 		fargs.push(IRNode.variable("self"));
@@ -1447,7 +1428,7 @@ class DeclarationLowerer {
 		fn.archiveExport = true;
 		/* Its traversal callback is the runtime's own visitor, which cannot
 		 * raise: never guarded (D12). */
-		if (self.managedLifetime.errorReturn) { fn.role = "visit"; }
+		fn.role = "visit";
 		fn.params.push(IRParam("void*", "object"));
 		fn.params.push(IRParam("__btrc_field_visit_fn", "fn"));
 		fn.params.push(IRParam("void*", "context"));
@@ -2237,38 +2218,6 @@ class DeclarationLowerer {
 		self.context.currentPropertyBacking = savedPropertyBacking;
 	}
 
-	/* Exception guards for heap objects whose constructor is still running.
-     *
-     * The cleanup stack stores the address of `self`, so a longjmp through init
-     * releases the partially initialized object through its concrete destructor.
-     * memset makes untouched managed fields null; initialized fields are therefore
-     * reclaimed by the same destructor used after a successful construction. */
-
-	/* Under error returns the partially constructed object is a slot of the
-	 * allocating function instead, released by the pad of the guard after the
-	 * init call, so nothing is registered. */
-	private string beginConstructorCleanup(string selfName, Vector<IRNode> output) {
-		if (!self.context.exceptionsAreEnabled() || self.managedLifetime.errorReturn) { return ""; }
-
-		self.context.referenceHelper("__btrc_cleanup_mark");
-		string marker = self.context.freshTemporary("__btrc_constructor_cleanup");
-		Vector<IRNode> markArguments = [];
-		output.push(IRNode.variableDeclaration("int", marker, IRNode.call("__btrc_cleanup_mark", markArguments)));
-
-		IRNode declaration = self.cleanupSlots.requireDeclaration(output, selfName);
-		self.context.referenceHelper("__btrc_arc_abandon");
-		output.push(IRNode.expressionStatement(self.cleanupSlots.registerSlot(self.context, declaration, IRNode.functionReference("__btrc_arc_abandon"), IRNode.literal("NULL"), true)));
-		return marker;
-	}
-
-	private void endConstructorCleanup(string marker, Vector<IRNode> output) {
-		if (marker == "") { return; }
-		self.context.referenceHelper("__btrc_discard_cleanups_to");
-		Vector<IRNode> arguments = [];
-		arguments.push(IRNode.variable(marker));
-		output.push(IRNode.expressionStatement(IRNode.call("__btrc_discard_cleanups_to", arguments)));
-	}
-
 	/* Hidden source-destructor hook construction shared by ordinary and generic
      * class lowering. A source return exits this function, never the terminal
      * compiler-owned destructor that detaches fields and frees the object. */
@@ -2289,7 +2238,7 @@ class DeclarationLowerer {
 		hook.body = IRNode.block(hookBody);
 		hook.isStatic = true;
 		hook.archiveExport = true;
-		if (self.managedLifetime.errorReturn) { hook.role = "destructor_hook"; }
+		hook.role = "destructor_hook";
 		return hook;
 	}
 

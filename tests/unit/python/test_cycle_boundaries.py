@@ -60,8 +60,6 @@ def test_return_value_is_evaluated_before_its_forced_cycle_flush() -> None:
                 ),
                 _call_statement("__btrc_arc_release"),
                 _call_statement("__btrc_flush_cycles"),
-                _call_statement("__btrc_discard_cleanups"),
-                _call_statement("__btrc_discard_cleanups_to"),
                 IRReturn(value=IRCall(callee="finish", args=[])),
             ]
         ),
@@ -83,9 +81,6 @@ def test_return_value_is_evaluated_before_its_forced_cycle_flush() -> None:
 
     assert len(flush_indexes) == 2
     assert flush_indexes[0] < result_index < flush_indexes[1] < return_index
-    calls = [_called_name(statement) for statement in statements]
-    assert calls.index("__btrc_discard_cleanups") < result_index
-    assert flush_indexes[1] < calls.index("__btrc_discard_cleanups_to") < return_index
     assert result.name != collision
     assert statements[return_index].value == IRVar(name=result.name)
 
@@ -142,9 +137,7 @@ def test_protected_return_slot_is_reused_across_completion_and_final_flush() -> 
         body=IRBlock(
             stmts=[
                 owner,
-                _call_statement("__btrc_register_cleanup"),
                 _call_statement("__btrc_arc_topology_complete"),
-                _call_statement("__btrc_discard_cleanups_to"),
                 IRReturn(value=IRVar(name=owner.name)),
             ]
         ),
@@ -153,10 +146,8 @@ def test_protected_return_slot_is_reused_across_completion_and_final_flush() -> 
     assert [node for node in function.body.stmts if isinstance(node, IRVarDecl)] == [owner]
     assert [_called_name(node) for node in function.body.stmts] == [
         None,
-        "__btrc_register_cleanup",
         "__btrc_arc_topology_complete",
         "__btrc_flush_cycles",
-        "__btrc_discard_cleanups_to",
         None,
     ]
     first_rewrite = deepcopy(function.body.stmts)

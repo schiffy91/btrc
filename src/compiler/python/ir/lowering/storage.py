@@ -467,13 +467,7 @@ class StorageLowerer:
         sequence = [IRBinOp(left=value, op="=", right=lowered_value)]
         if not value_owned:
             sequence.append(self._lifetime.retain_value(value, value_type))
-        self._lifetime.protect_temporary(
-            value_decl,
-            value_type,
-            target.declarations,
-            sequence,
-            "__btrc_store_value_cleanup",
-        )
+        self._lifetime.declare_managed_slot(value_decl, value_type)
         sequence.extend(self._publish_protected_arc_field(target, value, value_type))
         sequence.append(target.target)
         return IRCommaExpr(expressions=sequence)
@@ -534,25 +528,13 @@ class StorageLowerer:
 
         if managed:
             sequence.append(self._lifetime.retain_value(old, value_type))
-            self._lifetime.protect_temporary(
-                old_decl,
-                value_type,
-                target.declarations,
-                sequence,
-                "__btrc_update_old_cleanup",
-            )
+            self._lifetime.declare_managed_slot(old_decl, value_type)
         sequence.append(IRBinOp(left=right, op="=", right=lowered_right))
         if right_keep and not right_owned:
             sequence.append(self._lifetime.retain_value(right, right_type))
         if right_owned or right_keep:
             # A kept right operand holds its own +1 until the update releases it.
-            self._lifetime.protect_temporary(
-                right_decl,
-                right_type,
-                target.declarations,
-                sequence,
-                "__btrc_update_rhs_cleanup",
-            )
+            self._lifetime.declare_managed_slot(right_decl, right_type)
         return MaterializedStorageUpdate(
             target=target,
             right_type=right_type,
@@ -585,13 +567,7 @@ class StorageLowerer:
         if update.managed:
             if not computed_owned:
                 sequence.append(self._lifetime.retain_value(update.replacement, value_type))
-            self._lifetime.protect_temporary(
-                update.replacement_decl,
-                value_type,
-                target.declarations,
-                sequence,
-                "__btrc_update_new_cleanup",
-            )
+            self._lifetime.declare_managed_slot(update.replacement_decl, value_type)
             sequence.extend(self._commit_managed_update(target, update.replacement))
         else:
             sequence.extend(self._store_operations(target, update.replacement))
@@ -728,13 +704,7 @@ class StorageLowerer:
             # the store owns its own reference and hands it back +1.
             sequence.append(self._lifetime.retain_value(value, plan.target_type))
         if managed:
-            self._lifetime.protect_temporary(
-                value_decl,
-                plan.target_type,
-                target.declarations,
-                sequence,
-                "__btrc_store_value_cleanup",
-            )
+            self._lifetime.declare_managed_slot(value_decl, plan.target_type)
         sequence.extend(self._store_operations(target, value))
         if managed:
             handoff_decl = self._temporary(plan.target_type, "__btrc_store_result", managed=True)
@@ -925,9 +895,7 @@ class StorageLowerer:
                 cycle_seed=bool(owns_initializer and not self._values.is_string(managed_type)),
             )
             self._ownership.declare_local_ownership(source.name, provenance, runtime_type, c_name=plan.c_name)
-            self._ownership.record_cleanup_registration(
-                self._lifetime.register_named_cleanup(plan.c_name, runtime_type, result)
-            )
+            self._lifetime.declare_named_slot(plan.c_name, runtime_type, result)
         canonical = self._types.canonical_type(source.type)
         if (
             source.initializer is not None
@@ -937,9 +905,7 @@ class StorageLowerer:
         ):
             self._ownership.register_thread_var(source.name, provenance)
             self._session.require_helper("__btrc_thread_free")
-            self._ownership.record_cleanup_registration(
-                self._lifetime.register_direct_cleanup(plan.c_name, "__btrc_thread_free", result)
-            )
+            self._lifetime.declare_named_direct_slot(plan.c_name, "__btrc_thread_free", result)
         return result
 
     def _empty_managed_slot(

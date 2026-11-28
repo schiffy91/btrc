@@ -13,7 +13,6 @@ import subprocess
 import sys
 import threading
 import time
-import weakref
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -32,19 +31,12 @@ from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.artifacts.cache import CompilerCache
 from src.compiler.python.frontend.native_imports import NativeGeneratedSource, NativeHeaderSource
 from src.compiler.python.frontend.sources import CompilationGroups, SourceDependencyGraph
-from src.compiler.python.ir.lowering.exceptions import (
-    ExceptionLowerer,
-    FunctionEffect,
-    ParameterEffect,
-    SetjmpUnitSolver,
-)
 from src.compiler.python.ir.lowering.session import ModuleLoweringFacts
 from src.compiler.python.ir.nodes import (
     CType,
     IRBlock,
     IRCall,
     IRExprStmt,
-    IRFunctionDecl,
     IRFunctionDef,
     IRFunctionRef,
     IRGlobalDecl,
@@ -53,10 +45,9 @@ from src.compiler.python.ir.nodes import (
     IRModule,
     IRObjectiveCClass,
     IRObjectiveCMethod,
-    IRParam,
     IRVar,
-    IRVarDecl,
 )
+from src.compiler.python.ir.optimization.exceptions.effects import ErrorClause
 from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
 from src.runtime.link_plan.native_plan import NativePlanBuilder
@@ -123,20 +114,14 @@ def test_native_declarations_belong_to_the_program_unit(tmp_path):
 
 
 def test_record_round_trips_and_rejects_malformed_payloads():
-    effect = FunctionEffect(
-        writes=frozenset({ParameterEffect(0), ParameterEffect(1, 2)}),
-        captures=frozenset({ParameterEffect(1)}),
-        unknown_return=True,
-    )
     record = ModuleUnitRecord(
         group="/g",
         text="int x;\n",
         kept=True,
         exports=("f", "g"),
-        has_setjmp=True,
-        effects_solved=True,
-        exported_effects={"f": effect},
-        consulted_effects={"h": FunctionEffect()},
+        has_raise=True,
+        effect_clauses=(ErrorClause("T:f", "T:h"),),
+        effect_reads={"T:h": True},
         releases_cyclable=False,
         defines_entry=True,
         program_release=True,
@@ -1220,7 +1205,7 @@ def test_forked_workers_report_timing_through_the_owner(compiler: str, tmp_path,
     pids = {int(field["pid"]) for field in fields}
     assert len(pids) == count and build.pid not in pids
     requests = [dict(entry.split(":") for entry in field["requests"].split(",")) for field in fields]
-    assert all(set(entry) == {"lower", "setjmp", "realtime", "finish"} for entry in requests)
+    assert all(set(entry) == {"lower", "realtime", "finish"} for entry in requests)
     assert sum(int(entry["lower"]) for entry in requests) == lowered
     for line in build.workers:
         assert "w-wait=" in line
@@ -1459,12 +1444,12 @@ def test_runtime_helpers_are_compiled_once_in_the_runtime_unit(compiler: str, tm
     defined = _runtime_definitions(runtime.read_text())
     # The ARC release path and the try stack are always in a program with
     # cycles and exceptions; each is defined here and declared elsewhere.
-    assert {"__btrc_arc_release", "__btrc_arc_release_locked_obj", "__btrc_push_try"} <= defined.keys()
+    assert {"__btrc_arc_release", "__btrc_arc_release_locked_obj", "__btrc_error_raise"} <= defined.keys()
     assert not any("static" in storage or "inline" in storage for storage in defined.values())
     for path in others:
         text = path.read_text()
         assert not _runtime_definitions(text).keys() & defined.keys(), path.name
-    assert any("__btrc_push_try(void);" in path.read_text() for path in others)
+    assert any("__btrc_error_raise(const char* message);" in path.read_text() for path in others)
     if C_COMPILER is None:
         pytest.skip("module-unit execution needs a C compiler")
     executable = output / "program"
@@ -1938,7 +1923,7 @@ def test_suggested_worker_count_matches_the_self_hosted_pools():
 _EFFECTS_PROGRAM = {
     "Lib.btrc": """import Library.Core.Collections.Vector;
 
-void fill(Vector<int> values) { values.push(1); }
+void fill(Vector<int> values) { (void)values; }
 
 void grow(Vector<int> values) {
 	values.push(2);
@@ -1990,16 +1975,9 @@ int main() {
 }
 
 
-def test_an_effect_changing_edit_matches_a_clean_build(compiler: str, tmp_path, request):
-    """Editing a callee's setjmp effect re-solves with unchanged summaries intact.
-
-    `fill` stops writing through its argument, so the reused `UseFill` unit
-    consulted a summary that moved and is lowered again, which solves the
-    program a second time. The unchanged summary of `grow`, consulted by the
-    reused `UseGrow`, must survive that second solve: `UseGrow` stays reused
-    and the incremental build matches a clean one, whose functions are in turn
-    the ones a whole-program build emits.
-    """
+@pytest.mark.parametrize("starts_throwing", [False, True])
+def test_an_effect_changing_edit_matches_a_clean_build(compiler: str, tmp_path, request, starts_throwing):
+    """Only consumers of a changed callee effect need a new guard plan."""
     source = (tmp_path / "program").resolve()
     source.mkdir()
     for name, text in _EFFECTS_PROGRAM.items():
@@ -2045,16 +2023,14 @@ def test_an_effect_changing_edit_matches_a_clean_build(compiler: str, tmp_path, 
 
     monkeypatch = request.getfixturevalue("monkeypatch")
     cache = tmp_path.resolve() / "cache"
-    build(tmp_path / "cold", cache, monkeypatch)
     lib = source / "Lib.btrc"
-    lib.write_text(
-        lib.read_text().replace(
-            "void fill(Vector<int> values) { values.push(1); }",
-            # No longer writing through its argument, and reaching nothing new:
-            # the program facts every key digests stay the same.
-            "void fill(Vector<int> values) { mayThrow(values.length); }",
-        )
-    )
+    clean_body = "void fill(Vector<int> values) { (void)values; }"
+    throwing_body = 'void fill(Vector<int> values) { if (values.length > 2) { throw "too many"; } }'
+    original = lib.read_text()
+    if starts_throwing:
+        lib.write_text(original.replace(clean_body, throwing_body))
+    build(tmp_path / "cold", cache, monkeypatch)
+    lib.write_text(original if starts_throwing else original.replace(clean_body, throwing_body))
     incremental, lowered = build(tmp_path / "incremental", cache, monkeypatch)
     if compiler == "python":
         assert lowered == {"Lib.btrc", "UseFill.btrc"}
@@ -2225,77 +2201,6 @@ def test_module_unit_corpus_regressions_build_and_run(compiler: str, program: st
     assert len(units) > 1
     assert warnings == runner.expected_warnings(path)
     runner._compile_run_check(units, path, program)
-
-
-@pytest.mark.parametrize("flow_roots", [None, {"entry"}, set()], ids=["all", "safety-root", "no-safety-roots"])
-def test_unit_flow_roots_release_unused_facts_without_losing_recursive_summaries(flow_roots, monkeypatch):
-    """A retained caller must observe changed effects through unretained recursion.
-
-    Weak references prove that non-root per-node results become collectible;
-    checking just the returned contexts would miss an internal retained cache.
-    """
-    module = IRModule()
-    for name, callees in {
-        "entry": ["middle"],
-        "middle": ["recursive"],
-        "recursive": ["middle", "foreignWrite"],
-    }.items():
-        module.function_defs.append(
-            IRFunctionDef(
-                name,
-                CType("void"),
-                [IRParam(CType("int*"), "value")],
-                IRBlock([IRExprStmt(IRCall(callee, [IRVar("value")])) for callee in callees]),
-            )
-        )
-    module.function_decls.append(IRFunctionDecl("foreignWrite", CType("void"), [IRParam(CType("int*"), "value")]))
-    expected_roots = {"entry", "middle", "recursive"} if flow_roots is None else set(flow_roots)
-    reference = SetjmpUnitSolver(module)
-    candidate = SetjmpUnitSolver(module, flow_roots=flow_roots)
-    if flow_roots is not None:
-        flow_roots.clear()  # The caller cannot change an existing solver's policy.
-    original = ExceptionLowerer.analyze_pointer_flow
-    observations = {}
-
-    def observe(function, globals_by_name, type_facts, catalog):
-        flow = original(function, globals_by_name, type_facts, catalog)
-        observations.setdefault(function.name, []).append(weakref.ref(flow))
-        return flow
-
-    for external in [FunctionEffect(), FunctionEffect(writes=frozenset({ParameterEffect(0)}))]:
-        solved = {"foreignWrite": external}
-        reference_effects, reference_consulted = reference.solve(solved)
-        observations.clear()
-        with monkeypatch.context() as context:
-            context.setattr(ExceptionLowerer, "analyze_pointer_flow", staticmethod(observe))
-            effects, consulted = candidate.solve(solved)
-        assert set(effects) == expected_roots
-        assert consulted == reference_consulted == {"foreignWrite"}
-        assert candidate.summaries() == reference.summaries()
-        assert all(summary.writes == external.writes for summary in candidate.summaries().values())
-        for name, observed in observations.items():
-            assert bool(observed[-1]()) == (name in expected_roots)
-            if name not in expected_roots:
-                assert all(result() is None for result in observed)
-        for name, effects_for_name in effects.items():
-            assert effects_for_name.flow.writes == reference_effects[name].flow.writes
-
-
-@pytest.mark.parametrize("location", ["direct", "call-argument", "array-bound"])
-def test_unit_flow_roots_cover_every_setjmp_safety_location(location):
-    call = IRCall("setjmp", [IRVar("environment")])
-    if location == "direct":
-        statement = IRExprStmt(call)
-    elif location == "call-argument":
-        statement = IRExprStmt(IRCall("consume", [call]))
-    else:
-        statement = IRVarDecl(CType("int"), "values", array_size=call)
-    module = IRModule()
-    module.function_defs = [
-        IRFunctionDef("protected", CType("void"), body=IRBlock([statement])),
-        IRFunctionDef("ordinary", CType("void"), body=IRBlock([])),
-    ]
-    assert ModuleUnitCompiler.setjmp_flow_functions(module) == {"protected"}
 
 
 def test_strict_stdlib_validation_has_separate_module_units(tmp_path, monkeypatch):
@@ -3786,10 +3691,6 @@ def _instance_graph_record(graph, kept=frozenset()):
         text="int marker;\n",
         kept=True,
         exports=tuple(graph.edges),
-        has_setjmp=False,
-        effects_solved=False,
-        exported_effects={},
-        consulted_effects={},
         releases_cyclable=False,
         defines_entry=False,
         program_release=False,
@@ -4005,7 +3906,7 @@ def test_runtime_headers_follow_live_unit_dependencies(compiler: str, tmp_path, 
     for header in ("setjmp.h", "stdatomic.h"):
         include = f"#include <{header}>"
         assert (include in leaf) == explicit_headers, (compiler, header, leaf)
-        assert include in work
+        assert (include in work) == (explicit_headers or header != "setjmp.h")
         if explicit_headers:
             assert all(include in text for text in units.values())
 
@@ -5199,7 +5100,7 @@ def test_record_pointer_array_operands_keep_source_order(tmp_path, immutable_btr
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-def test_hosted_scalar_storage_builds_under_optimized_setjmp(tmp_path, immutable_btrcc, module_units):
+def test_hosted_scalar_storage_builds_across_a_caught_error(tmp_path, immutable_btrcc, module_units):
     source = tmp_path / "src"
     source.mkdir()
     program = """

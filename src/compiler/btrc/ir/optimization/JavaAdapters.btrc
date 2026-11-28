@@ -1,7 +1,4 @@
-/* The JNI adapter validator: verifier rule 2 of native-interop-ownership.md
- * (section 4) on every generated JNI adapter. It moved here from
- * Cleanup.btrc, which goes with the cleanup registry it validates once
- * exceptions are error returns (error-return-exceptions.md, step 13). */
+/* Verify local-frame ownership on generated JNI adapter paths. */
 
 import Library.Core.Text.Strings;
 
@@ -216,7 +213,7 @@ class JavaAdapterValidator {
 	/* Only the wait decrement and the guard of this JNI call may precede its ExceptionCheck. */
 	private int afterCall(Vector<IRNode> statements, int index, IRNode call) {
 		string unwind = ((IRCallPayload)call.payload).unwind;
-		if (!self.module.errorReturn || unwind.isEmpty()) { return index + 1; }
+		if (unwind.isEmpty()) { return index + 1; }
 		int after = index + 1;
 		if (after < statements.length && statements.get(after).kind == IRK_EXPR_STMT) {
 			IRNode? step = statements.get(after).expr;
@@ -236,7 +233,7 @@ class JavaAdapterValidator {
 		bool live = true;
 		for index in range(statements.length) {
 			IRNode statement = statements.get(index);
-			if (self.module.errorReturn && statement.kind == IRK_LABEL) {
+			if (statement.kind == IRK_LABEL) {
 				self.labels.put(statement.name, true);
 				if (self.jumps.has(statement.name)) {
 					var reached = self.join(live ? state : null, self.jumps.get(statement.name));
@@ -246,7 +243,7 @@ class JavaAdapterValidator {
 				continue;
 			}
 			if (!live) { continue; }
-			if (self.module.errorReturn && statement.kind == IRK_GOTO) {
+			if (statement.kind == IRK_GOTO) {
 				if (self.labels.has(statement.name)) { throw f"Java adapter {self.name}: backward jump to {statement.name}"; }
 				var incoming = self.jumps.has(statement.name) ? self.join(self.jumps.get(statement.name), state) : state;
 				if (incoming != null) { self.jumps.put(statement.name, incoming.copy()); }
@@ -303,11 +300,6 @@ class JavaAdapterValidator {
 					}
 					continue;
 				}
-				IRCleanupSlot? registered = ((IRCallPayload)call.payload).cleanupSlot;
-				if ((callee == "__btrc_register_cleanup" || callee == "__btrc_register_direct_cleanup") && registered != null) {
-					state.registered.put(registered.name, true);
-					if (state.pending.has(registered.name)) { state.pending.remove(registered.name); }
-				}
 				if (callee == "btrcJavaDiscardLocalFrame") {
 					if (call.args().length != 1 || call.args().get(0).kind != IRK_VAR || !state.frameHandles.has(call.args().get(0).name)) {
 						throw f"Java adapter {self.name}: local frame cleanup does not own its frame";
@@ -343,7 +335,6 @@ class JavaAdapterValidator {
 				continue;
 			}
 			if (statement.kind == IRK_EXPR_STMT && statement.expr != null && statement.expr.kind == IRK_CALL && ((IRCallPayload)statement.expr.payload).neverReturns) {
-				if (((IRCallPayload)statement.expr.payload).callee == "__btrc_throw" && state.pushed) { throw f"Java adapter {self.name} throws with its local frame pushed"; }
 				live = false;
 				continue;
 			}

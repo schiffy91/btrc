@@ -4037,7 +4037,7 @@ class FeNativeDeclarationImporter {
 			NativeNode layout = self.layouts.get(record.identity);
 			NativeNode? selected = null;
 			for field in layout.fields { if (field.name == name) { if (selected != null) { self.fail("ambiguous record snapshot field"); } selected = field; } }
-			if ((layout.recordKind != "struct" && !(guarded && layout.recordKind == "union")) || selected == null || selected.isAnonymous || selected.isBitfield) { self.fail("record snapshot path names an unavailable SDK field"); }
+			if ((layout.recordKind != "struct") || selected == null || selected.isAnonymous || selected.isBitfield) { self.fail("record snapshot path names an unavailable SDK field"); }
 			projected.fields.push(name); projected.pointers.push(pointer);
 			native = selected.fieldType;
 		}

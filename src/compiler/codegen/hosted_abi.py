@@ -112,7 +112,6 @@ class HostedAbiNameSets:
     objects: tuple[str, ...]
     types: tuple[str, ...]
     typedefs: tuple[str, ...]
-    arithmetic_types: tuple[str, ...]
     native: tuple[str, ...]
     native_internal: tuple[str, ...]
     runtime_adopting_helpers: tuple[str, ...]
@@ -135,7 +134,6 @@ class HostedAbiNameSets:
             "objects": list(self.objects),
             "types": list(self.types),
             "typedefs": list(self.typedefs),
-            "arithmetic_types": list(self.arithmetic_types),
             "native": list(self.native),
             "native_internal": list(self.native_internal),
             "runtime_adopting_helpers": list(self.runtime_adopting_helpers),
@@ -455,7 +453,6 @@ class HostedAbiManifest:
             "objects",
             "types",
             "typedefs",
-            "arithmetic_types",
             "native",
             "native_internal",
             "runtime_adopting_helpers",
@@ -562,7 +559,6 @@ class HostedAbiManifest:
             objects=cls._name_tuple(names_table, "objects", "names"),
             types=cls._name_tuple(names_table, "types", "names"),
             typedefs=cls._name_tuple(names_table, "typedefs", "names"),
-            arithmetic_types=cls._name_tuple(names_table, "arithmetic_types", "names"),
             native=cls._name_tuple(names_table, "native", "names"),
             native_internal=cls._name_tuple(names_table, "native_internal", "names"),
             runtime_adopting_helpers=cls._name_tuple(names_table, "runtime_adopting_helpers", "names"),
@@ -820,8 +816,6 @@ class HostedAbiManifest:
             raise HostedAbiManifestError(f"exact hosted functions missing from owned function names: {missing!r}")
         if not set(self.names.typedefs) <= set(self.names.types):
             raise HostedAbiManifestError("hosted typedef names must be included in type names")
-        if not set(self.names.arithmetic_types) <= set(self.names.typedefs):
-            raise HostedAbiManifestError("hosted arithmetic types must be hosted typedef names")
         if not set(self.names.native) <= exact:
             raise HostedAbiManifestError("hosted native names must have exact function specs")
         if not set(self.names.noreturn) <= declared_functions:
@@ -2055,9 +2049,6 @@ class HostedAbiCatalogGenerator:
         GeneratedSourceStyle.append_python_tuple(lines, "HOSTED_OBJECT_NAMES", self._manifest.names.objects)
         GeneratedSourceStyle.append_python_tuple(lines, "HOSTED_TYPE_NAMES", self._manifest.names.types)
         GeneratedSourceStyle.append_python_tuple(lines, "HOSTED_TYPEDEF_NAMES", self._manifest.names.typedefs)
-        GeneratedSourceStyle.append_python_tuple(
-            lines, "HOSTED_ARITHMETIC_TYPE_NAMES", self._manifest.names.arithmetic_types
-        )
         GeneratedSourceStyle.append_python_tuple(lines, "HOSTED_NATIVE_NAMES", self._manifest.names.native)
         GeneratedSourceStyle.append_python_tuple(
             lines, "HOSTED_NATIVE_INTERNAL_NAMES", self._manifest.names.native_internal
@@ -2782,7 +2773,6 @@ class HostedAbiCatalogGenerator:
             ("objectNames", self._manifest.names.objects),
             ("typeNames", self._manifest.names.types),
             ("typedefNames", self._manifest.names.typedefs),
-            ("arithmeticTypeNames", self._manifest.names.arithmetic_types),
             ("runtimeAdoptingHelpers", self._manifest.names.runtime_adopting_helpers),
             ("noreturnFunctions", self._manifest.names.noreturn),
             (

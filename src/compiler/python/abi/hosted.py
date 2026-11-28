@@ -20,7 +20,6 @@ from .declarations import (
 )
 from .generated import (
     HOSTED_ABI_FINGERPRINT,
-    HOSTED_ARITHMETIC_TYPE_NAMES,
     HOSTED_FUNCTION_NAMES,
     HOSTED_FUNCTION_ROWS,
     HOSTED_MACRO_NAMES,
@@ -63,7 +62,6 @@ class HostedAbiRepository:
         self._objects = frozenset(HOSTED_OBJECT_NAMES)
         self._types = frozenset(HOSTED_TYPE_NAMES)
         self._typedefs = frozenset(HOSTED_TYPEDEF_NAMES)
-        self._arithmetic_types = frozenset(HOSTED_ARITHMETIC_TYPE_NAMES)
         # The spec spells the four namespaces and not their union (hosted-abi-families.md).
         self._owned = self._function_names | self._macros | self._objects | self._types
         self._native = frozenset(HOSTED_NATIVE_NAMES)
@@ -101,11 +99,6 @@ class HostedAbiRepository:
     @property
     def typedefs(self) -> frozenset[str]:
         return self._typedefs
-
-    @property
-    def arithmetic_types(self) -> frozenset[str]:
-        """Hosted typedefs with arithmetic representation on every supported target."""
-        return self._arithmetic_types
 
     @property
     def owned_names(self) -> frozenset[str]:

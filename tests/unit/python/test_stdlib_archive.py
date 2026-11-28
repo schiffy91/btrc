@@ -333,8 +333,8 @@ def test_build_stdlib_writes_archive(tmp_path, monkeypatch, capsys):
         "_DARWIN_C_SOURCE",
     }
     assert "__btrc_tls_state" in manifest["shared_helpers"]
-    assert "__btrc_cleanup_types" in manifest["shared_helpers"]
-    assert "__btrc_cleanup_capacity" in manifest["shared_helpers"]
+    assert "__btrc_error_raise" in manifest["shared_helpers"]
+    assert "__btrc_error_caught" in manifest["shared_helpers"]
     assert "__btrc_suspect_state" in manifest["shared_helpers"]
     # The header guards itself and declares (not defines) the shared state.
     header = (out / sa.HEADER_NAME).read_text()
@@ -342,10 +342,10 @@ def test_build_stdlib_writes_archive(tmp_path, monkeypatch, capsys):
     assert "#ifndef BTRC_STDLIB_H" in header
     assert "extern _Thread_local __btrc_tls_record __btrc_tls;" in header
     # The record's fields are declared once, in the typedef the header carries.
-    assert "    void** destroyed;" in header
-    assert "    int tracking;" in header
-    assert "    struct __btrc_cleanup_entry* cleanup_stack;" in header
-    assert "    int cleanup_cap;" in header
+    assert "    char error_msg[1024];" in header
+    assert "    int error_pending;" in header
+    assert "    int native_entry_depth;" in header
+    assert "    int foreign_wait;" in header
     assert "extern void** __btrc_suspects;" in header
     assert "extern int __btrc_suspect_cap;" in header
     assert "void __btrc_cycle_state_cleanup(void);" in header
@@ -354,8 +354,7 @@ def test_build_stdlib_writes_archive(tmp_path, monkeypatch, capsys):
     assert "static void __btrc_cycle_state_cleanup(void)" not in header
     assert "static _Thread_local __btrc_tls_record __btrc_tls" not in header
     assert "_Thread_local void** __btrc_suspects" not in header
-    assert "_Thread_local __btrc_tls_record __btrc_tls = {" in impl
-    assert ".try_top = -1, .try_cap = 16, .cleanup_top = -1, .cleanup_cap = 64};" in impl
+    assert "_Thread_local __btrc_tls_record __btrc_tls;" in impl
     assert "void** __btrc_suspects = NULL;" in impl
     assert "int __btrc_suspect_cap = 0;" in impl
     assert "const char* JSONKind_toString(JSONKind val) {" in impl

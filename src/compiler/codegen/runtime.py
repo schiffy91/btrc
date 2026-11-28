@@ -228,8 +228,6 @@ class RuntimeManifest:
     _ARC_DRAIN = "__btrc_arc_drain"
     # The macro one runtime tests while it serves both exception lowerings, and
     # the row whose section gives it its default.
-    _ERROR_SWITCH = "BTRC_ERROR_RETURN"
-    _THREAD_RECORD = "__btrc_tls_state"
     _REALTIME_EFFECTS = frozenset(
         {
             "safe",
@@ -254,7 +252,6 @@ class RuntimeManifest:
         "process.c",
         "strings.c",
         "threads.c",
-        "trycatch.c",
         "errors.c",
         "gpu.c",
         "windows_os.h",
@@ -641,16 +638,6 @@ class RuntimeManifest:
             if helper.error_effect is not None and not reaches:
                 raise RuntimeManifestError(
                     f"helper {helper.name} declares an error_effect and does not reach {cls._ERROR_RAISE}"
-                )
-            # The record's row defines the lowering switch's default, so a helper
-            # that tests the switch is materialized after it.
-            if (
-                cls._ERROR_SWITCH in cls._C_IDENTIFIER.findall(cls._C_NON_CODE.sub(" ", helper.source))
-                and helper.name != cls._THREAD_RECORD
-                and cls._THREAD_RECORD not in closure(helper.name)
-            ):
-                raise RuntimeManifestError(
-                    f"helper {helper.name} tests {cls._ERROR_SWITCH} and does not depend on {cls._THREAD_RECORD}"
                 )
 
     @classmethod

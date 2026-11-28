@@ -16,7 +16,6 @@ from .nodes import (
     IRCall,
     IRCase,
     IRCast,
-    IRCleanupSlot,
     IRCompoundLiteral,
     IRCxxDelete,
     IRCxxExceptionBoundary,
@@ -86,18 +85,13 @@ class JavaFrameState:
     null_handles: frozenset[str] = frozenset()
 
     def stored(self, name, value, *, acquired=False):
-        is_null = (
-            isinstance(value, IRLiteral)
-            and value.text == "NULL"
-            or isinstance(value, IRVar)
-            and value.name in self.null_handles
+        is_null = (isinstance(value, IRLiteral) and value.text == "NULL") or (
+            isinstance(value, IRVar) and value.name in self.null_handles
         )
         valid = (
             acquired
-            or isinstance(value, IRVar)
-            and value.name in self.frame_handles
-            or self.pushed is False
-            and is_null
+            or (isinstance(value, IRVar) and value.name in self.frame_handles)
+            or (self.pushed is False and is_null)
         )
         return replace(
             self,
@@ -143,10 +137,6 @@ class IRVerifier:
         }
     )
 
-    _REGISTER_ARITY: ClassVar[dict[str, int]] = {
-        "__btrc_register_cleanup": 4,
-        "__btrc_register_direct_cleanup": 3,
-    }
     # C types strict C11 accepts for a bit-field under -pedantic-errors (C2/r12).
     _BIT_FIELD_TYPES: ClassVar[frozenset[str]] = frozenset(
         {"_Bool", "bool", "int", "signed", "signed int", "unsigned", "unsigned int"}
@@ -155,7 +145,6 @@ class IRVerifier:
     def __init__(self, module: IRModule) -> None:
         self.module = module
         self._functions: dict[str, IRFunctionDef] = {}
-        self._attached_cleanup_sites: dict[int, str] = {}
         # Module units: a unit proof collects the calls it cannot resolve.
         self._pending: list[tuple[str, str, tuple[str, ...]]] | None = None
         self._pending_start = ""
@@ -188,7 +177,6 @@ class IRVerifier:
         self._validate_register_storage()
         self._validate_jumps()
         self._validate_error_return()
-        self._validate_cleanup_slots()
         self.validate_java_adapters()
         self.validate_type_declarations()
         for unit in self.module.native_units.values():
@@ -218,15 +206,6 @@ class IRVerifier:
         (docs/design/error-return-exceptions.md, section 2.3).
         """
 
-        if not self.module.error_return:
-            if self._has_unwind:
-                raise ValueError("IRCall.unwind requires a module lowered with error returns")
-            for function in self.module.function_defs:
-                if function.error_exit or function.error_state:
-                    raise ValueError(
-                        f"IR function '{function.name}' has an error exit in a module lowered without error returns"
-                    )
-            return
         for function in self.module.function_defs:
             if not (self._has_unwind or function.error_exit or function.error_state):
                 continue
@@ -296,11 +275,7 @@ class IRVerifier:
                 labels[value.name] = (path, region)
             return
         boundary_fields = set()
-        if isinstance(value, IRIf) and any(
-            isinstance(node, IRCall) and node.callee == "setjmp" for node in IRNode.walk_value(value.condition)
-        ):
-            boundary_fields = {"then_block", "else_block"}
-        elif isinstance(value, (IRObjectiveCAutoreleasePool, IRObjectiveCExceptionBoundary, IRCxxExceptionBoundary)):
+        if isinstance(value, (IRObjectiveCAutoreleasePool, IRObjectiveCExceptionBoundary, IRCxxExceptionBoundary)):
             boundary_fields = {"body", "failure", "allocation_failure"}
         for field in fields(value):
             if not field.metadata.get("ir_traverse", True):
@@ -334,13 +309,9 @@ class IRVerifier:
         if isinstance(value, IRVarDecl):
             bindings[value.name] = value.is_register
             if value.is_register and (
-                value.is_static
-                or value.is_extern
-                or value.array_size is not None
-                or value.is_unsized_array
-                or value.cleanup_slot is not None
+                value.is_static or value.is_extern or value.array_size is not None or value.is_unsized_array
             ):
-                raise ValueError(f"register object '{value.name}' has incompatible storage or cleanup metadata")
+                raise ValueError(f"register object '{value.name}' has incompatible storage")
         if isinstance(value, IRAddressOf):
             root = value.expr
             while isinstance(root, IRFieldAccess) and not root.arrow:
@@ -444,7 +415,7 @@ class IRVerifier:
 
     def _java_after_call(self, statements, index, throwing):
         """Skip only the bookkeeping paired with this foreign call's unwind label."""
-        if not self.module.error_return or not throwing.unwind:
+        if not throwing.unwind:
             return index + 1
         after = index + 1
         if after < len(statements) and isinstance(statements[after], IRExprStmt):
@@ -477,13 +448,13 @@ class IRVerifier:
     def _java_block(self, name, environment, statements, state):
         """Walk one statement list; the state where it falls through, or None when it never does."""
         for index, statement in enumerate(statements):
-            if self.module.error_return and isinstance(statement, IRLabel):
+            if isinstance(statement, IRLabel):
                 self._java_labels.add(statement.name)
                 state = self._java_join(state, self._java_jumps.pop(statement.name, None))
                 continue
             if state is None:
                 continue
-            if self.module.error_return and isinstance(statement, IRGoto):
+            if isinstance(statement, IRGoto):
                 if statement.name in self._java_labels:
                     raise ValueError(f"Java adapter {name}: backward jump to {statement.name}")
                 self._java_jumps[statement.name] = self._java_join(self._java_jumps.get(statement.name), state)
@@ -535,11 +506,6 @@ class IRVerifier:
                             raise ValueError(f"Java adapter {name}: PopLocalFrame pops a frame it did not push")
                         state = state.popped()
                     continue
-                if node.callee in self._REGISTER_ARITY and node.cleanup_slot is not None:
-                    slot_name = node.cleanup_slot.name
-                    state = replace(
-                        state, registered=state.registered | {slot_name}, pending=state.pending - {slot_name}
-                    )
                 if node.callee == "btrcJavaDiscardLocalFrame":
                     if not (
                         len(node.args) == 1
@@ -601,8 +567,6 @@ class IRVerifier:
                 and isinstance(statement.expr, IRCall)
                 and statement.expr.never_returns
             ):
-                if statement.expr.callee == "__btrc_throw" and state.pushed:
-                    raise ValueError(f"Java adapter {name} throws with its local frame pushed")
                 state = None
                 continue
             if isinstance(statement, IRBlock):
@@ -784,8 +748,6 @@ class IRVerifier:
         for declaration in self.module.function_decls:
             if isinstance(declaration, IRFunctionDecl) and not isinstance(declaration.may_throw, bool):
                 raise TypeError("IRFunctionDecl.may_throw requires bool")
-        if not isinstance(self.module.error_return, bool):
-            raise TypeError("IRModule.error_return requires bool")
 
         if any(function.is_realtime for function in self.module.function_defs):
             self._functions = {function.name: function for function in self.module.function_defs}
@@ -920,37 +882,6 @@ class IRVerifier:
             "type declarations"
         )
 
-    def _validate_cleanup_slots(self) -> None:
-        self._attached_cleanup_sites.clear()
-        bodies = [(function.name, function.body) for function in self.module.function_defs]
-        bodies.extend(
-            (f"{declaration.name}::{method.selector}", method.body)
-            for declaration in self.module.objective_c_classes
-            for method in declaration.methods
-        )
-        for name, body in bodies:
-            declarations: dict[int, IRCleanupSlot] = {}
-            registrations: list[IRCall] = []
-            for node in IRNode.walk_value(body):
-                if isinstance(node, IRVarDecl) and node.cleanup_slot is not None:
-                    metadata = node.cleanup_slot
-                    self._validate_cleanup_declaration(node, metadata)
-                    site = id(metadata)
-                    if site in self._attached_cleanup_sites:
-                        raise ValueError(f"cleanup metadata for {metadata.name!r} is attached more than once")
-                    self._attached_cleanup_sites[site] = name
-                    declarations[site] = metadata
-                if isinstance(node, IRCall):
-                    if isinstance(node.callee, str) and node.callee in self._REGISTER_ARITY:
-                        registrations.append(node)
-                    elif node.cleanup_slot is not None:
-                        raise ValueError("cleanup metadata is attached to a non-registration call")
-            self._validate_function_registrations(
-                name,
-                declarations,
-                registrations,
-            )
-
     def _validate_realtime_functions(self) -> None:
         """Backstop semantic realtime proofs against compiler-introduced IR."""
 
@@ -1021,61 +952,6 @@ class IRVerifier:
                     f"IR realtime backstop rejected external/runtime call {node.callee!r} via {' -> '.join(path)}"
                 )
             self._validate_realtime_function(target, path, visiting)
-
-    @staticmethod
-    def _validate_cleanup_declaration(
-        declaration: IRVarDecl,
-        metadata: IRCleanupSlot,
-    ) -> None:
-        if metadata.name != declaration.name or metadata.c_type != declaration.c_type:
-            raise ValueError(f"cleanup metadata does not describe slot {declaration.name!r}")
-        if not declaration.is_volatile:
-            raise ValueError(f"cleanup slot {declaration.name!r} is not volatile")
-
-    def _validate_function_registrations(
-        self,
-        function_name: str,
-        declarations: dict[int, IRCleanupSlot],
-        registrations: list[IRCall],
-    ) -> None:
-        used_slots: set[int] = set()
-        for call in registrations:
-            metadata = self._validate_registration(call)
-            if id(metadata) not in declarations:
-                raise ValueError(
-                    f"cleanup registration for {metadata.name!r} has no typed declaration in function {function_name!r}"
-                )
-            adapter = self._functions.get(metadata.take_function)
-            if adapter is None or not adapter.is_static:
-                raise ValueError(f"cleanup take adapter {metadata.take_function!r} is missing or non-static")
-            used_slots.add(id(metadata))
-
-        unused = declarations.keys() - used_slots
-        if unused:
-            names = ", ".join(sorted(declarations[site].name for site in unused))
-            raise ValueError(f"cleanup slot metadata has no registration: {names}")
-
-    def _validate_registration(self, call: IRCall) -> IRCleanupSlot:
-        expected_arity = self._REGISTER_ARITY[call.callee]
-        if call.helper_ref != call.callee or len(call.args) != expected_arity:
-            raise ValueError(f"malformed {call.callee} call")
-        metadata = call.cleanup_slot
-        if metadata is None:
-            raise ValueError(f"legacy untyped {call.callee} call")
-
-        address = call.args[0]
-        if (
-            not isinstance(address, IRCast)
-            or address.target_type.text != "void*"
-            or not isinstance(address.expr, IRAddressOf)
-            or not isinstance(address.expr.expr, IRVar)
-            or address.expr.expr.name != metadata.name
-        ):
-            raise ValueError(f"cleanup slot {metadata.name!r} must use an opaque void* address")
-        take = call.args[1]
-        if not isinstance(take, IRFunctionRef) or take.name != metadata.take_function:
-            raise ValueError(f"cleanup slot {metadata.name!r} has the wrong take adapter")
-        return metadata
 
 
 __all__ = ("IRVerifier",)

@@ -199,8 +199,8 @@ def test_owned_fixed_array_output_receiver_is_cleanup_protected_before_throwing_
     producer = re.search(r"\(([A-Za-z_][A-Za-z0-9_]*) = makeHolder\(\)\)", body)
     assert producer is not None
     receiver = producer.group(1)
-    registration = body.index("__btrc_register_cleanup", producer.start())
-    projection = body.index(f"{receiver}->values", registration)
+    initialized = body.index(f"{receiver} = NULL;")
+    projection = body.index(f"{receiver}->values", producer.start())
     throwing_rhs = body.index("explode()", projection)
     dispatch = body.index("_run(", throwing_rhs)
     clear = body.index(f"{receiver} = NULL", dispatch)
@@ -208,7 +208,7 @@ def test_owned_fixed_array_output_receiver_is_cleanup_protected_before_throwing_
 
     assert body.count("makeHolder()") == 1
     assert body.count("explode()") == 1
-    assert producer.start() < registration < projection < throwing_rhs < dispatch < clear < release
+    assert initialized < producer.start() < projection < throwing_rhs < dispatch < clear < release
 
 
 @pytest.mark.skipif(not HOST_C_COMPILERS, reason="requires a strict C11 compiler")

@@ -12,8 +12,8 @@ from src.compiler.python.ir.nodes import (
     IRBinOp,
     IRBlock,
     IRCall,
-    IRCommaExpr,
     IRCast,
+    IRCommaExpr,
     IRDeref,
     IRExprStmt,
     IRFieldAccess,
@@ -93,8 +93,6 @@ class JavaNativeLowerer:
         """A call through the current thread's JNI function table."""
         environment = IRVar(self._JAVA_ENVIRONMENT)
         call = IRCall(IRFieldAccess(IRDeref(environment), slot, arrow=True), [environment, *arguments])
-        if not self._session.module.error_return:
-            return call
         # These three JNI operations inspect the environment or manage local
         # handles. They never execute Java code or invoke a native user hook.
         if slot in {"ExceptionCheck", "PushLocalFrame", "PopLocalFrame"}:
@@ -104,8 +102,6 @@ class JavaNativeLowerer:
         return call
 
     def _java_frame_slot(self):
-        if not self._session.module.error_return:
-            return []
         frame = IRVarDecl(CType("JNIEnv*"), "__btrc_java_frame", init=IRVar(self._JAVA_ENVIRONMENT))
         return [frame, self._exceptions.native_slot(frame, None, "btrcJavaDiscardLocalFrame")]
 
@@ -115,11 +111,7 @@ class JavaNativeLowerer:
         return IRBlock(
             [
                 *before,
-                *(
-                    [IRAssign(IRVar("__btrc_java_frame"), IRLiteral("NULL"))]
-                    if pop and self._session.module.error_return
-                    else []
-                ),
+                *([IRAssign(IRVar("__btrc_java_frame"), IRLiteral("NULL"))] if (pop) else []),
                 IRVarDecl(CType("char"), message.name, array_size=IRLiteral("1024")),
                 IRExprStmt(
                     IRCall(
@@ -192,7 +184,6 @@ class JavaNativeLowerer:
         if instance:
             c_parameters.insert(0, IRParam(CType(f"struct __btrc_native_{symbol}*"), "self"))
             statements.append(self._boundary.native_null_guard(IRVar("self"), f"{what}: null receiver"))
-        cleanup = self._boundary.native_cleanup_scope(c_parameters, statements)
         receiver = (
             self._boundary.native_lease(
                 0,
@@ -262,13 +253,10 @@ class JavaNativeLowerer:
             value = IRVar(parameter.name)
             if kind == "string":
                 call = IRCall("btrcJavaNewString", [environment, value])
-                if self._session.module.error_return:
-                    text = IRVar(f"__btrc_java_argument_{index}")
-                    statements.extend(
-                        [IRVarDecl(CType("jstring"), text.name, init=call), self._java_check(), IRAssign(slot, text)]
-                    )
-                else:
-                    statements.extend([IRAssign(slot, call), self._java_check()])
+                text = IRVar(f"__btrc_java_argument_{index}")
+                statements.extend(
+                    [IRVarDecl(CType("jstring"), text.name, init=call), self._java_check(), IRAssign(slot, text)]
+                )
             elif kind == "object":
                 lease = leases[index]
                 statements.append(
@@ -320,7 +308,7 @@ class JavaNativeLowerer:
         elif java.result != "V":
             returned = IRCast(result_type, outcome)
         statements.append(IRExprStmt(self._java_env_call("PopLocalFrame", IRLiteral("NULL"))))
-        statements.extend([*releases, *cleanup])
+        statements.extend(releases)
         if java.kind == "constructor":
             statements.append(self._boundary.native_null_guard(returned, f"{what}: null result"))
         if returned is not None:
@@ -486,7 +474,6 @@ class JavaNativeLowerer:
         if instance:
             c_parameters.insert(0, IRParam(CType(f"struct __btrc_native_{symbol}*"), "self"))
             statements.append(self._boundary.native_null_guard(IRVar("self"), f"{what}: null receiver"))
-        cleanup = self._boundary.native_cleanup_scope(c_parameters, statements)
         receiver = (
             self._boundary.native_lease(
                 0,
@@ -625,7 +612,7 @@ class JavaNativeLowerer:
                 )
             )
         statements.append(IRExprStmt(self._java_env_call("PopLocalFrame", IRLiteral("NULL"))))
-        statements.extend([*releases, *cleanup])
+        statements.extend(releases)
         if java.kind in ("weak-create", "array-create"):
             statements.append(self._boundary.native_null_guard(returned, f"{what}: null result"))
         if returned is not None:
@@ -785,7 +772,6 @@ class JavaNativeLowerer:
                                 IRBlock(
                                     [
                                         IRExprStmt(self._lifetime.release_value(context, context_type)),
-                                        *self._exceptions.leave_callback(),
                                     ]
                                 )
                             ),
@@ -876,7 +862,6 @@ class JavaNativeLowerer:
         parameters = [self._signatures.lower_source_param(parameter) for parameter in declaration.params]
         receiver, scope = (IRVar(parameter.name) for parameter in parameters)
         body = [IRVarDecl(CType("jclass"), "__btrc_java_class", init=IRLiteral("NULL"), is_static=True)]
-        cleanup = self._boundary.native_cleanup_scope(parameters, body)
         body.extend(
             self._boundary.native_null_guard(
                 IRVar(parameter.name), f"Native call {declaration.name}: null {parameter.name}"
@@ -1015,9 +1000,7 @@ class JavaNativeLowerer:
         token_release = self._lifetime.release_and_clear(
             IRVar(token_slot.name), token_type, release_locals, token_c.text
         )
-        body.extend(
-            [*release_locals, *(IRExprStmt(value) for value in token_release), *cleanup, IRReturn(context_value)]
-        )
+        body.extend([*release_locals, *(IRExprStmt(value) for value in token_release), IRReturn(context_value)])
         define(name, context_c, parameters, body)
 
     def _java_native_thunk(self, natives, method, signature, prefix, holder_type, context_type, define):
@@ -1213,7 +1196,6 @@ class JavaNativeLowerer:
         admitted = IRVar("__btrc_java_admitted")
         if natives.failure == "throw":
             body.append(IRVarDecl(CType("int"), admitted.name, init=IRLiteral("0"), is_volatile=True))
-        cleanup = self._boundary.native_cleanup_scope(params, body)
         # Inside the boundary: owners and strings protected first, then the receiver.
         inner = []
         arguments = []
@@ -1326,7 +1308,7 @@ class JavaNativeLowerer:
             if returns_managed
             else []
         )
-        leaving = [*cleanup, *self._exceptions.leave_callback()]
+        leaving = []
         out = IRVar("__btrc_java_out")
         if method.result == "string":
             inner.extend(
@@ -1425,7 +1407,6 @@ class JavaNativeLowerer:
                                     IRBlock(
                                         [
                                             IRExprStmt(IRCall(f"{context_symbol}_leave", [context])),
-                                            *self._exceptions.leave_callback(),
                                         ]
                                     )
                                 )

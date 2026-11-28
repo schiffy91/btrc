@@ -68,12 +68,11 @@ class OwnershipBoundary {
 	}
 
 	public void registerCleanup(IRNode declaration, string name, string runtimeType) {
-		if (!self.context.exceptionsAreEnabled()) { return; }
 		if (declaration.name != name) {
 			fprintf(stderr, "internal compiler error: cleanup declaration/name mismatch: %s\n", name);
 			exit(1);
 		}
-		for expression in self.lifetime.cleanupSlotExpressions(declaration, runtimeType) { self.prefix.push(expression); }
+		self.lifetime.declareSlot(declaration, runtimeType, "");
 	}
 
 	public void addLoweredOperand(Node expression, Node resolvedType, IRNode lowered, bool owned, bool keepValue) { self.addLoweredCallOperand(expression, resolvedType, lowered, owned, keepValue, false); }
@@ -97,7 +96,7 @@ class OwnershipBoundary {
 		IRNode callValue = value;
 
 		if (owned && runtimeType != "") {
-			self.lifetime.protectTemporary(declaration, runtimeType, "__btrc_call_operand_cleanup", self.declarations, self.prefix);
+			self.lifetime.declareSlot(declaration, runtimeType, "");
 		}
 		if (keepValue && runtimeType != "") {
 			string keptName = self.context.freshTemporary("__btrc_kept_operand");
@@ -107,7 +106,7 @@ class OwnershipBoundary {
 			IRNode kept = IRNode.variable(keptName);
 			self.prefix.push(self.lifetime.retainValue(value, resolvedType));
 			self.prefix.push(IRNode.binary(kept, "=", value));
-			self.lifetime.protectTemporary(keptDeclaration, runtimeType, "__btrc_kept_operand_cleanup", self.declarations, self.prefix);
+			self.lifetime.declareSlot(keptDeclaration, runtimeType, "");
 			self.appendReleaseAndClear(kept, resolvedType);
 		}
 		if (owned && runtimeType != "") {
@@ -173,12 +172,6 @@ class OwnershipBoundary {
 		string resultC = self.cTypes.lower(resultType);
 		string resultName = self.context.freshTemporary("__btrc_call_result");
 		IRNode resultDeclaration = IRNode.variableDeclaration(resultC, resultName, null);
-		/* Without suffix cleanup the stored value is consumed immediately;
-         * operands run before the assignment. Managed protection below owns
-         * its volatile slot; the setjmp planner handles actual captures.
-		 * Under error returns nothing jumps back across a call, so no slot
-		 * is volatile. */
-		((IRDeclarationPayload)resultDeclaration.payload).isVolatile = self.context.exceptionsAreEnabled() && self.suffix.length > 0 && !self.lifetime.errorReturn;
 		self.declarations.push(resultDeclaration);
 		self.context.recordLocal(resultDeclaration);
 		IRNode result = IRNode.variable(resultName);
@@ -186,9 +179,9 @@ class OwnershipBoundary {
 		if (promoteResult && self.managedValues.isManaged(resultType)) {
 			sequence.push(self.lifetime.retainValue(result, resultType));
 		}
-		bool protectResult = self.context.exceptionsAreEnabled() && self.managedValues.isManaged(resultType) && (self.resultOwned || promoteResult);
+		bool protectResult = self.managedValues.isManaged(resultType) && (self.resultOwned || promoteResult);
 		if (protectResult) {
-			self.lifetime.protectTemporary(resultDeclaration, self.managedValues.runtimeType(resultType), "__btrc_call_result_cleanup", self.declarations, sequence);
+			self.lifetime.declareSlot(resultDeclaration, self.managedValues.runtimeType(resultType), "");
 		}
 		self.appendSuffix(sequence);
 		if (protectResult) {

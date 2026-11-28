@@ -531,7 +531,7 @@ def test_runtime_snapshot_reader_preserves_pinned_v1_rows(tmp_path: Path) -> Non
         "process.c",
         "strings.c",
         "threads.c",
-        "trycatch.c",
+        "errors.c",
         "gpu.c",
         "windows_os.h",
     ):

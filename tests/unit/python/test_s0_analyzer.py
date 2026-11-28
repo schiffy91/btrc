@@ -9,8 +9,6 @@ linear-time, recursion-safe analysis of long binary chains (S0-14).
 import sys
 
 from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
-from src.compiler.python.ir.lowering.lowerer import IRLowerer
-from src.compiler.python.ir.nodes import IRInclude
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
 
@@ -174,47 +172,6 @@ class TestLambdaCaptureTryCatch:
 
 
 # --- S0-10b: setjmp.h registered from the try/catch lowering site ---
-
-
-class TestSetjmpInclude:
-    def _includes_for(self, src):
-        program = parse(src)
-        analyzed = SemanticAnalyzer().analyze(program)
-        return [
-            declaration.header
-            for declaration in IRLowerer(analyzed).lower().preprocessor_decls
-            if isinstance(declaration, IRInclude)
-        ]
-
-    def test_try_inside_lambda_includes_setjmp(self):
-        src = """
-            void f() {
-                var fn = () => {
-                    try { print(1); } catch (e) { }
-                    return 0;
-                };
-            }
-        """
-        assert "setjmp.h" in self._includes_for(src)
-
-    def test_throw_inside_lambda_includes_setjmp(self):
-        src = """
-            void f() {
-                var fn = () => {
-                    throw "bad";
-                    return 0;
-                };
-            }
-        """
-        assert "setjmp.h" in self._includes_for(src)
-
-    def test_top_level_try_includes_setjmp_once(self):
-        src = "void f() { try { print(1); } catch (e) { } }"
-        includes = self._includes_for(src)
-        assert includes.count("setjmp.h") == 1
-
-    def test_no_trycatch_no_setjmp(self):
-        assert "setjmp.h" not in self._includes_for("void f() { print(1); }")
 
 
 # --- S0-1b: unknown single-IDENT cast targets are diagnosed ---

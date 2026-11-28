@@ -31,10 +31,9 @@ TLS_FIELDS = (
     "abandon_count",
     "abandon_cap",
     "abandon_drain_callback",
-    "tracking",
-    "destroyed",
-    "destroyed_count",
-    "destroyed_cap",
+    "error_pending",
+    "foreign_wait",
+    "native_entry_depth",
 )
 PROCESS_SYMBOLS = (
     "__btrc_arc_lock_word",
@@ -122,7 +121,7 @@ def test_arc_mutable_state_is_extern_once(
         assert len(re.findall(rf"(?m)^    [^;\n]*\b{field}(?:\)\(void\))?;$", record.group(1))) == 1, field
     assert header.count("extern _Thread_local __btrc_tls_record __btrc_tls;") == 1
     assert not re.search(r"(?m)^static [^;(\n]*\b__btrc_tls\b", header)
-    assert len(re.findall(r"(?m)^_Thread_local __btrc_tls_record __btrc_tls = \{$", implementation)) == 1
+    assert len(re.findall(r"(?m)^_Thread_local __btrc_tls_record __btrc_tls;$", implementation)) == 1
     assert not re.search(r"(?m)^static [^;(\n]*\b__btrc_tls\b", implementation)
     for symbol in PROCESS_SYMBOLS:
         assert re.search(rf"(?m)^extern [^;]*\b{symbol}\b[^;]*;", header)
@@ -140,7 +139,7 @@ def test_arc_mutable_state_is_extern_once(
 
 
 @pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
-def test_cross_tu_hooks_share_fifo_and_first_error(
+def test_cross_tu_hooks_share_fifo_and_report_fatal_errors(
     stdlib_output: Path,
     tmp_path: Path,
     c_compiler: str,
@@ -192,6 +191,11 @@ def test_cross_tu_hooks_share_fifo_and_first_error(
         executed.stdout,
         executed.stderr,
     )
+
+    fatal = subprocess.run(
+        [str(binary), "fatal"], env=_compiler_environment(c_compiler), capture_output=True, text=True, timeout=60
+    )
+    assert (fatal.returncode, fatal.stderr) == (1, "Unhandled exception: archive owner hook failure\n")
 
 
 @pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)

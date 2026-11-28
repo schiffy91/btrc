@@ -7,8 +7,7 @@ import ./Catalog.btrc;
 class RuntimeReferenceCollector {
 	private RuntimeHelperCatalog catalog;
 	/* Hosted headers live structured IR needs directly, as Python's
-	 * IROptimizer._structured_runtime_headers derives them: <setjmp.h> for a
-	 * setjmp call, <stdatomic.h> for atomic types, calls and constants, and
+	 * IROptimizer._structured_runtime_headers derives them: <stdatomic.h> for atomic types, calls and constants, and
 	 * the compute runtime header for a call into it. */
 	private Map<string, bool> structuredHeaders = {};
 	private Map<string, bool> definedFunctions = {};
@@ -116,7 +115,6 @@ class RuntimeReferenceCollector {
 
 	private void collectStructuredHeaders(IRNode node) {
 		if (node.kind == IRK_CALL) {
-			if (((IRCallPayload)node.payload).callee == "setjmp") { self.structuredHeaders.put("setjmp.h", true); }
 			if (((IRCallPayload)node.payload).callee.startsWith("atomic_")) { self.structuredHeaders.put("stdatomic.h", true); }
 			if (((IRCallPayload)node.payload).callee.startsWith("btrc_gpu_") && !self.definedFunctions.has(((IRCallPayload)node.payload).callee)) {
 				self.structuredHeaders.put("btrc_gpu_compute_internal.h", true);
@@ -183,12 +181,6 @@ class RuntimeReferenceCollector {
 			if (((IRNativePayload)node.payload).params != null) {
 				for (int index = 0; index < ((IRNativePayload)node.payload).params.length; index++) { self.collectTypeProviderReferences(((IRNativePayload)node.payload).params.get(index).cType, used); }
 			}
-		}
-		if (domain == IR_PAYLOAD_CALL && ((IRCallPayload)node.payload).cleanupSlot != null) {
-			self.collectTypeProviderReferences(((IRCallPayload)node.payload).cleanupSlot.cType, used);
-		}
-		if (domain == IR_PAYLOAD_DECLARATION && ((IRDeclarationPayload)node.payload).cleanupSlot != null) {
-			self.collectTypeProviderReferences(((IRDeclarationPayload)node.payload).cleanupSlot.cType, used);
 		}
 		if (node.kind == IRK_VAR) {
 			self.collectObjectProviderReference(node.name, used);

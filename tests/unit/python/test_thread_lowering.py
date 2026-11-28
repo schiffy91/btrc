@@ -12,7 +12,6 @@ from src.compiler.python.ir.lowering.lowerer import IRLowerer
 from src.compiler.python.ir.nodes import (
     IRCall,
     IRCast,
-    IRFunctionRef,
     IRLiteral,
     IRNode,
     IRTernary,
@@ -41,7 +40,7 @@ def _spawn_calls(module):
     ]
 
 
-def test_thread_only_program_includes_transitive_try_state_header():
+def test_thread_only_program_includes_transitive_error_state():
     source = """
         int main() {
             Thread<int> thread = spawn(() => { return 7; });
@@ -53,8 +52,8 @@ def test_thread_only_program_includes_transitive_try_state_header():
 
     assert "try" not in source
     assert "#include <pthread.h>" in generated
-    assert "#include <setjmp.h>" in generated
-    assert "jmp_buf" in generated
+    assert "#include <setjmp.h>" not in generated
+    assert "__btrc_tls_record" in generated
 
 
 def test_spawn_is_an_ordinary_call_with_structured_dynamic_entry():
@@ -112,13 +111,11 @@ def test_spawn_call_drives_helper_and_wrapper_reachability():
     assert [parameter.c_type.text for parameter in declaration.params] == ["void*"]
     helpers = {helper.name for helper in module.helper_decls}
     assert "__btrc_thread_spawn" in helpers
-    assert "__btrc_launder_state" in helpers
-    # Every worker has a final ARC drain, even when this particular lambda
-    # captures no managed value. Cleanup failures are guarded in the worker
-    # and transferred through the generic caller-thread raise callback.
+    assert "__btrc_tls_state" in helpers
+    # The worker drains ARC and transfers its entry error through the join.
     assert "__btrc_arc_thread_state_cleanup" in helpers
-    assert "__btrc_arc_guard_hook" in helpers
-    assert "__btrc_throw" in helpers
+    assert "__btrc_error_guard" in helpers
+    assert "__btrc_error_raise" in helpers
     assert "__btrc_suspect_state" in helpers
     assert "__btrc_launder" not in helpers
 
@@ -145,7 +142,7 @@ def test_spawn_wrapper_default_helpers_reach_a_deferred_fixed_point():
     assert declarations <= definitions
 
 
-def test_managed_capture_disposer_retains_structured_raise_callback():
+def test_managed_capture_disposer_releases_without_raising():
     pipeline = CompilationPipeline()
     module = pipeline.optimize(
         _generate_ir("""
@@ -162,15 +159,9 @@ def test_managed_capture_disposer_retains_structured_raise_callback():
     disposer = next(
         function for function in module.function_defs if function.name.startswith("__btrc_spawn_env_dispose_")
     )
-    raise_call = next(
-        node
-        for node in IRNode.walk_value(disposer.body)
-        if isinstance(node, IRCall) and node.callee == "__btrc_raise_captured"
-    )
-    assert isinstance(raise_call.args[0], IRFunctionRef)
-    assert raise_call.args[0].name == "__btrc_throw"
-    assert "__btrc_throw" in {helper.name for helper in module.helper_decls}
-    assert "static _Noreturn void __btrc_throw(const char* msg)" in pipeline.emit(module)
+    releases = [node.callee for node in IRNode.walk_value(disposer.body) if isinstance(node, IRCall)]
+    assert any(name.startswith("__btrc_arc_release") for name in releases)
+    assert "__btrc_error_raise" not in releases
 
 
 @pytest.mark.parametrize(

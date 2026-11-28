@@ -200,7 +200,6 @@ def test_phase_timing_names_each_role_from_real_forked_output():
     assert owner.phases_s["a-records-stored(replayed=0,journaled=12)"] == pytest.approx(0.010937)
     assert "module-unit-workers=2" in owner.facts
     assert "module-units=lowered:6,reused:0" in owner.facts
-    assert "setjmp-analyses=7/7,rounds=2,levels=4" in owner.facts
     # A worker's identity and busy totals are facts; only its own marks are phases.
     assert first.facts[:2] == ("worker=0", "pid=5179")
     assert any(fact.startswith("requests=lower:1,") for fact in first.facts)

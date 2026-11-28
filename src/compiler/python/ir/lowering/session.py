@@ -44,7 +44,6 @@ class ProgramLoweringFacts:
     """
 
     error_definitions: dict[str, IRFunctionDef] = field(default_factory=dict)
-    uses_trycatch: bool | None = None
     stdlib_reachability: StdlibReachabilityPlan | None = None
     stdlib_reachability_computed: bool = False
     tuple_types: dict[str, list[TypeExpr]] | None = None
@@ -75,7 +74,6 @@ class TryJumpFrame:
     try_exit_label: str
     catch_exit_label: str
     managed_depth: int
-    cleanup_depth: int
     control_depth: int
     callable_depth: int
     in_try_branch: bool = True

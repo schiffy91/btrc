@@ -56,10 +56,10 @@ from .types import CodegenError, CTypeLowerer
 if TYPE_CHECKING:
     from .calls import CallableProvenance, CallableReturnABI
     from .ownership import (
-        CleanupSlotRegistry,
         ManagedLifetimeLowerer,
         ManagedValueSemantics,
         OwnershipLowerer,
+        TypedSlotAdapters,
     )
     from .session import LoweringSession
     from .storage import StorageLowerer
@@ -105,7 +105,7 @@ class ConcurrencyLowerer:
         ownership: OwnershipLowerer,
         values: ManagedValueSemantics,
         lifetime: ManagedLifetimeLowerer,
-        cleanup_slots: CleanupSlotRegistry,
+        slot_adapters: TypedSlotAdapters,
         storage: StorageLowerer,
         runtime_catalog: RuntimeHelperCatalog,
     ) -> None:
@@ -116,7 +116,7 @@ class ConcurrencyLowerer:
         self._ownership = ownership
         self._values = values
         self._lifetime = lifetime
-        self._cleanup_slots = cleanup_slots
+        self._slot_adapters = slot_adapters
         self._storage = storage
         self._runtime_catalog = runtime_catalog
 
@@ -213,11 +213,11 @@ class ConcurrencyLowerer:
         return (null, null, null, IRLiteral(text="0"), null, null, null, null)
 
     def _value_access(self, value_type: TypeExpr):
-        name = self._cleanup_slots.ensure_mutex_value_adapter(CType(text=self._types.value_storage_c_type(value_type)))
+        name = self._slot_adapters.ensure_mutex_value_adapter(CType(text=self._types.value_storage_c_type(value_type)))
         return IRFunctionRef(name=name)
 
     def _slot_access(self, value_type: TypeExpr):
-        name = self._cleanup_slots.ensure_arc_slot_adapter(CType(text=self._types.value_storage_c_type(value_type)))
+        name = self._slot_adapters.ensure_arc_slot_adapter(CType(text=self._types.value_storage_c_type(value_type)))
         return IRFunctionRef(name=name)
 
     def _callback(self, name: str):
@@ -227,7 +227,7 @@ class ConcurrencyLowerer:
     def _raise_callback(self) -> str:
         """The ``raise`` a runtime record carries: under error returns the
         pending-error raise, as in every descriptor (section 2.2)."""
-        return "__btrc_error_raise" if self._session.module.error_return else "__btrc_throw"
+        return "__btrc_error_raise"
 
     def lower_thread_method(self, obj, method_name, obj_type):
         if method_name != "join":
@@ -400,9 +400,6 @@ class ConcurrencyLowerer:
 
     def _capture_disposer(self, name: str, env_name: str, adapters: list[str]) -> IRFunctionDef:
         env = IRVar(name="__env")
-        has_error = IRVar(name="__has_error")
-        first_error = IRVar(name="__first_error")
-        error = IRVar(name="__error")
         body = [
             IRVarDecl(
                 c_type=CType(text=f"{env_name}*"),
@@ -410,72 +407,14 @@ class ConcurrencyLowerer:
                 init=IRCast(target_type=CType(text=f"{env_name}*"), expr=IRVar(name="__raw")),
             )
         ]
-        # Under error returns a capture release cannot raise (D2): each
-        # adapter is a plain release, with no guard and no first error (2.7).
-        guarded = bool(adapters) and not self._session.module.error_return
-        if not guarded:
-            body.extend(IRExprStmt(expr=self._lifetime.release_call(adapter, [env])) for adapter in adapters)
-        if guarded:
-            self._session.require_helper("__btrc_arc_guard_hook")
-            self._session.require_helper("__btrc_raise_captured")
-            self._session.require_helper("__btrc_throw")
-            body.extend(
-                [
-                    IRVarDecl(c_type=CType(text="int"), name=has_error.name, init=IRLiteral(text="0")),
-                    ConcurrencyLowerer._error_buffer(first_error.name),
-                    ConcurrencyLowerer._error_buffer(error.name),
-                ]
-            )
-            body.extend(
-                ConcurrencyLowerer._guard_capture(adapter, env, has_error, first_error, error) for adapter in adapters
-            )
+        body.extend(IRExprStmt(expr=self._lifetime.release_call(adapter, [env])) for adapter in adapters)
         body.append(IRExprStmt(expr=IRCall(callee="free", args=[env])))
-        if guarded:
-            body.append(
-                IRIf(
-                    condition=has_error,
-                    then_block=IRBlock(
-                        stmts=[
-                            IRExprStmt(
-                                expr=IRCall(
-                                    callee="__btrc_raise_captured",
-                                    args=[IRFunctionRef(name="__btrc_throw"), first_error],
-                                    helper_ref="__btrc_raise_captured",
-                                )
-                            )
-                        ]
-                    ),
-                )
-            )
         return IRFunctionDef(
             name=name,
             return_type=CType(text="void"),
             params=[IRParam(c_type=CType(text="void*"), name="__raw")],
             body=IRBlock(stmts=body),
             is_static=True,
-        )
-
-    @staticmethod
-    def _error_buffer(name: str) -> IRVarDecl:
-        return IRVarDecl(
-            c_type=CType(text="char"), name=name, array_size=IRLiteral(text="1024"), init=IRLiteral(text='""')
-        )
-
-    @staticmethod
-    def _guard_capture(adapter, env, has_error, first_error, error):
-        guarded = IRCall(
-            callee="__btrc_arc_guard_hook",
-            args=[IRFunctionRef(name=adapter), env, error, IRSizeof(operand=error)],
-            helper_ref="__btrc_arc_guard_hook",
-        )
-        return IRIf(
-            condition=IRBinOp(left=guarded, op="&&", right=IRUnaryOp(op="!", operand=has_error)),
-            then_block=IRBlock(
-                stmts=[
-                    IRExprStmt(expr=IRCall(callee="memcpy", args=[first_error, error, IRSizeof(operand=first_error)])),
-                    IRAssign(target=has_error, value=IRLiteral(text="1")),
-                ]
-            ),
         )
 
     def rewrite_thread_returns(self, block: IRBlock, return_type: TypeExpr | None) -> IRBlock:

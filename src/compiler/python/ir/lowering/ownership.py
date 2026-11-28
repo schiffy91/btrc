@@ -18,7 +18,6 @@ from src.compiler.python.ir.nodes import (
     IRBlock,
     IRCall,
     IRCast,
-    IRCleanupSlot,
     IRCommaExpr,
     IRCompoundLiteral,
     IRDeref,
@@ -44,8 +43,6 @@ from src.compiler.python.ir.nodes import (
     IRStmtExpr,
     IRStructField,
     IRSwitch,
-    IRTernary,
-    IRUnaryOp,
     IRVar,
     IRVarDecl,
     IRWhile,
@@ -90,8 +87,6 @@ if TYPE_CHECKING:
     from .session import LoweringSession, TryJumpFrame
 
 ARC_HEADER_FIELD = "__arc"
-_MANAGED_REGISTER = "__btrc_register_cleanup"
-_DIRECT_REGISTER = "__btrc_register_direct_cleanup"
 BUILTIN_COLLECTION_LAYOUTS = {
     "Vector": (1, frozenset({"data", "len"})),
     "Array": (1, frozenset({"data", "len"})),
@@ -154,60 +149,31 @@ class TerminalOperand:
     value: IRExpr
 
 
-class CleanupSlotRegistry:
-    """Own typed cleanup/access adapters for one generated translation unit."""
+class TypedSlotAdapters:
+    """Own typed ARC, mutex and assignment adapters for one generated translation unit."""
 
     def __init__(self, session: LoweringSession) -> None:
         self.module = session.module
         self._session = session
-        self._take_adapters: dict[str, str] = {}
         self._arc_slot_adapters: dict[str, str] = {}
         self._mutex_value_adapters: dict[str, str] = {}
         self._store_adapters: dict[str, str] = {}
         self._definitions: list[IRFunctionDef] = []
         self._finalized = False
 
-    def register(self, declaration, cleanup_fn, *, visitor=None, direct: bool = False) -> IRCall:
-        """Build a registration that clears a slot through its exact type."""
-        if not isinstance(declaration, IRVarDecl):
-            raise TypeError("cleanup registration requires its IRVarDecl")
-        if declaration.is_static or declaration.is_extern or declaration.array_size is not None:
-            raise ValueError(f"cleanup slot {declaration.name!r} must be an automatic pointer object")
-        take_function = self._ensure_take_adapter(declaration.c_type)
-        proposed = IRCleanupSlot(name=declaration.name, c_type=declaration.c_type, take_function=take_function)
-        metadata = declaration.cleanup_slot
-        if metadata is not None and metadata != proposed:
-            raise ValueError(f"cleanup slot {declaration.name!r} has conflicting typed metadata")
-        if metadata is None:
-            metadata = proposed
-            declaration.cleanup_slot = metadata
-        declaration.is_volatile = True
-        helper = _DIRECT_REGISTER if direct else _MANAGED_REGISTER
-        self._session.require_helper(helper)
-        args = [
-            IRCast(target_type=CType(text="void*"), expr=IRAddressOf(expr=IRVar(name=declaration.name))),
-            IRFunctionRef(name=take_function),
-            cleanup_fn,
-        ]
-        if not direct:
-            if visitor is None:
-                raise ValueError("managed cleanup registration requires a visitor expression")
-            args.append(visitor)
-        return IRCall(callee=helper, args=args, helper_ref=helper, cleanup_slot=metadata)
-
     def require_declaration(self, statements, name: str) -> IRVarDecl:
-        """Resolve the innermost declaration preceding a registration."""
+        """Resolve the declaration introducing this lexical slot."""
         for statement in reversed(statements):
             if isinstance(statement, IRVarDecl) and statement.name == name:
                 return statement
-        raise ValueError(f"cleanup registration for {name!r} has no preceding IRVarDecl")
+        raise ValueError(f"managed slot {name!r} has no preceding IRVarDecl")
 
     def finalize(self) -> None:
         """Place typed adapters before every function that references them."""
         if not self._definitions:
             return
         if self._finalized:
-            raise ValueError("cleanup take adapters were finalized more than once")
+            raise ValueError("typed slot adapters were finalized more than once")
         self.module.function_defs[0:0] = self._definitions
         self._finalized = True
 
@@ -264,37 +230,6 @@ class CleanupSlotRegistry:
                 stmts=[
                     IRAssign(target=IRDeref(expr=slot), value=value),
                     IRReturn(value=value),
-                ]
-            ),
-            is_static=True,
-        )
-
-    def _ensure_take_adapter(self, slot_type: CType) -> str:
-        existing = self._take_adapters.get(slot_type.text)
-        if existing is not None:
-            return existing
-        name = f"__btrc_cleanup_take_{len(self._take_adapters) + 1}"
-        self._take_adapters[slot_type.text] = name
-        self._definitions.append(self._take_adapter(name, slot_type))
-        return name
-
-    def _take_adapter(self, name: str, slot_type: CType) -> IRFunctionDef:
-        typed_slot_type = CType(text=f"{slot_type} volatile*")
-        typed_slot = IRVar(name="typed_slot")
-        return IRFunctionDef(
-            name=name,
-            return_type=CType(text="void*"),
-            params=[IRParam(c_type=CType(text="void*"), name="raw_slot")],
-            body=IRBlock(
-                stmts=[
-                    IRVarDecl(
-                        c_type=typed_slot_type,
-                        name="typed_slot",
-                        init=IRCast(target_type=typed_slot_type, expr=IRVar(name="raw_slot")),
-                    ),
-                    IRVarDecl(c_type=slot_type, name="value", init=IRDeref(expr=typed_slot)),
-                    IRAssign(target=IRDeref(expr=typed_slot), value=IRLiteral(text="NULL")),
-                    IRReturn(value=IRCast(target_type=CType(text="void*"), expr=IRVar(name="value"))),
                 ]
             ),
             is_static=True,
@@ -692,16 +627,6 @@ class CycleMetadata:
         return type_expr.base
 
 
-@dataclass(frozen=True, slots=True)
-class CleanupRegistration:
-    """Inputs for rebuilding a registration against the same typed slot."""
-
-    declaration: IRVarDecl
-    destroy: str | None
-    visitor: str | None = None
-    direct: bool = False
-
-
 @dataclass
 class ManagedLocal:
     """A local owner and whether releasing it may expose an unreachable cycle."""
@@ -712,7 +637,6 @@ class ManagedLocal:
     value_type: TypeExpr | None = None
     c_name: str | None = None
     cleanup_kind: str = "arc"
-    cleanup_registration: CleanupRegistration | None = None
 
     def mark_cycle_seed(self) -> None:
         """Conservatively dirty this live ARC alias after graph mutation."""
@@ -809,15 +733,6 @@ class ManagedValueSemantics:
             return self._type_identity.specialization_symbol(canonical.base, canonical.generic_args)
         return canonical.base
 
-    def cleanup_destroy_symbol(self, emitted_name: str) -> str:
-        if self.is_native_name(emitted_name):
-            return self.native_lifetime_symbol(emitted_name, "release")
-        if emitted_name == STRING_RUNTIME_NAME:
-            return "__btrc_string_release_cleanup"
-        if emitted_name == MUTEX_RUNTIME_NAME:
-            return "__btrc_mutex_arc_destroy"
-        return f"{emitted_name}_destroy"
-
     def destroy_symbol(self, type_expr: TypeExpr) -> str:
         """Return the terminal destroy callback for one managed value type."""
         if self.is_string(type_expr):
@@ -835,14 +750,6 @@ class ManagedValueSemantics:
         if emitted_name == MUTEX_RUNTIME_NAME:
             return "__btrc_mutex_val_t*"
         return f"struct {emitted_name}*"
-
-
-class CleanupScope(Protocol):
-    """The lexical cleanup contract used by one retained domain owner."""
-
-    def exception_cleanup_active(self) -> bool: ...
-
-    def mark_cleanup_registration(self) -> None: ...
 
 
 class CallableBodyFacts(Protocol):
@@ -905,13 +812,7 @@ class UnwindFrame:
 
 
 class CleanupScopeState:
-    """Own lexical exception-cleanup markers for one lowering session.
-
-    Under error returns the same scopes own slots in place of runtime
-    markers: each registration site declares a slot of the innermost scope,
-    and a scope's pad releases its slots when an error leaves it
-    (docs/design/error-return-exceptions.md, section 2.5).
-    """
+    """Track the slots released when an error leaves a lexical scope."""
 
     # The mark a placed call carries until its guard's label is named; the
     # frame finish replaces it with that label (IRCall.unwind, section 2.3).
@@ -922,13 +823,9 @@ class CleanupScopeState:
         self,
         session: LoweringSession,
         *,
-        cross_function_enabled: bool,
-        error_return: bool = False,
         runtime_catalog: RuntimeHelperCatalog | None = None,
     ) -> None:
         self._session = session
-        self._cross_function_enabled = cross_function_enabled
-        self.error_return = error_return
         self._runtime_catalog = runtime_catalog
         # The C type of a guarded call's value, recorded by the typed lowerer
         # that made the call, for placement to hold it in a temporary when the
@@ -941,9 +838,6 @@ class CleanupScopeState:
         self._contained: dict[int, IRExpr] = {}
         # How many isolated lowerings (a lifted body, a generated function) are open.
         self._isolation_depth = 0
-        self._markers: list[str | None] = []
-        self._active_markers: set[str] = set()
-        self._control_depths: list[int] = []
         self._unwind: list[UnwindScope] = []
         self._frame = UnwindFrame([])
         # Every frame that reached its exit or read the flag, in close order.
@@ -957,10 +851,7 @@ class CleanupScopeState:
     @contextmanager
     def isolated(self):
         """Isolate marker state while lowering a lifted function body."""
-        previous = (self._markers, self._active_markers, self._control_depths, self._unwind, self._frame)
-        self._markers = []
-        self._active_markers = set()
-        self._control_depths = []
+        previous = (self._unwind, self._frame)
         self._unwind = []
         self._frame = UnwindFrame([])
         self._isolation_depth += 1
@@ -968,30 +859,13 @@ class CleanupScopeState:
             yield
         finally:
             self._isolation_depth -= 1
-            self._markers, self._active_markers, self._control_depths, self._unwind, self._frame = previous
+            self._unwind, self._frame = previous
 
-    def push_control_context(self) -> None:
-        self._control_depths.append(len(self._markers))
-
-    def pop_control_context(self) -> None:
-        if self._control_depths:
-            self._control_depths.pop()
-
-    def push(self) -> str | None:
-        active = self.exception_cleanup_active() and not self.error_return
-        marker = self._session.fresh_temp("__btrc_cleanup_scope") if active else None
-        self._markers.append(marker)
-        if self.error_return:
-            self._unwind.append(UnwindScope(len(self._unwind[-1].slots) if self._unwind else 0, [], {}))
-        return marker
+    def push(self) -> None:
+        self._unwind.append(UnwindScope(len(self._unwind[-1].slots) if self._unwind else 0, [], {}))
 
     def pop(self) -> None:
-        if not self._markers:
-            return
-        marker = self._markers.pop()
-        if marker is not None:
-            self._active_markers.discard(marker)
-        if self.error_return and self._unwind:
+        if self._unwind:
             self._unwind.pop()
             if not self._unwind:
                 self._close_frame()
@@ -1050,7 +924,7 @@ class CleanupScopeState:
 
     def slot_count(self) -> int:
         """How many slots the innermost scope has declared so far."""
-        return len(self.unwind_scope.slots) if self.error_return else 0
+        return len(self.unwind_scope.slots)
 
     def slot_names(self) -> list[str]:
         return [slot.name for slot in self.unwind_scope.slots]
@@ -1064,7 +938,7 @@ class CleanupScopeState:
         callback-capable, a realtime-safe external, or a call in a realtime
         function. An indirect call is guarded unless it is typed realtime.
         """
-        if not self.error_return or self._session.realtime_body or not isinstance(call, IRCall):
+        if (self._session.realtime_body) or (not isinstance(call, IRCall)):
             return False
         if self._contained.get(id(call)) is call:
             return False
@@ -1094,8 +968,6 @@ class CleanupScopeState:
         """The name a function value the source wrote refers to (section 3.2):
         under error returns its target's foreign-entry thunk, which the frame
         finish builds once the target's signature is lowered."""
-        if not self.error_return:
-            return target
         return self.foreign_entries.setdefault(target, f"{self.ENTRY_PREFIX}{target}")
 
     # The try retains that count a borrowed value (section 2.8). An adopt
@@ -1133,18 +1005,16 @@ class CleanupScopeState:
         """Leave a call with no typed value unguarded: only a foreign function
         has one, and an error a callback raises under it, with no frame waiting,
         is reported where the callback returns to it (section 3.2)."""
-        if self.error_return:
-            self._contained[id(call)] = call
+        self._contained[id(call)] = call
 
     def mark_release(self, call: IRExpr) -> None:
         """Leave a call to a compiler-generated release unguarded: a release
         cannot raise (D2), and the hand-built function making it has no scope."""
-        if self.error_return:
-            self._contained[id(call)] = call
+        self._contained[id(call)] = call
 
     def record_value_type(self, value: IRExpr, c_type: str) -> None:
         """Note the C type of a guarded call or a conditional, for a temporary placement may need (G1, G2)."""
-        if self.error_return and c_type and c_type != "void":
+        if (c_type) and (c_type != "void"):
             self._value_types[id(value)] = (value, c_type)
 
     def value_type(self, value: IRExpr) -> str:
@@ -1194,72 +1064,9 @@ class CleanupScopeState:
             # The contained calls stay: the frame finish verifies against them.
             self._value_types.clear()
 
-    def mark_cleanup_registration(self) -> None:
-        if not self._markers:
-            return
-        marker = self._markers[-1]
-        if marker is not None:
-            self._active_markers.add(marker)
-
-    def is_active(self, marker: str | None) -> bool:
-        return marker is not None and marker in self._active_markers
-
-    def exception_cleanup_active(self) -> bool:
-        return self._session.in_try_depth > 0 or self._cross_function_enabled or self.error_return
-
-    def control_marker(self, targets: set[str]) -> str | None:
-        for index in range(len(self._session.control_context) - 1, -1, -1):
-            if self._session.control_context[index] not in targets:
-                continue
-            depth = self._control_depths[index]
-            return next(
-                (marker for marker in self._markers[depth:] if self.is_active(marker)),
-                None,
-            )
-        return None
-
-    def return_marker(self) -> str | None:
-        return next(
-            (marker for marker in self._markers if self.is_active(marker)),
-            None,
-        )
-
     @property
     def depth(self) -> int:
-        return len(self._markers)
-
-    def marker_from(self, position: int) -> str | None:
-        return next((marker for marker in self._markers[position:] if self.is_active(marker)), None)
-
-    def entry(self, marker: str | None) -> list[IRStmt]:
-        if marker is None:
-            return []
-        self._session.require_helper("__btrc_cleanup_mark")
-        return [
-            IRVarDecl(
-                c_type=CType(text="int"),
-                name=marker,
-                init=IRCall(
-                    callee="__btrc_cleanup_mark",
-                    args=[],
-                    helper_ref="__btrc_cleanup_mark",
-                ),
-            )
-        ]
-
-    def exit(self, marker: str | None) -> list[IRStmt]:
-        if marker is None:
-            return []
-        self._session.require_helper("__btrc_discard_cleanups_to")
-        return [
-            IRExprStmt(
-                expr=IRCall(
-                    callee="__btrc_discard_cleanups_to",
-                    args=[IRVar(name=marker)],
-                    helper_ref="__btrc_discard_cleanups_to",
-                )
-            )
-        ]
+        return len(self._unwind)
 
 
 class CycleReturnBoundaryLowerer:
@@ -1328,7 +1135,6 @@ class CycleReturnBoundaryLowerer:
         for statement in block.stmts:
             self._rewrite_nested(statement)
             if isinstance(statement, IRReturn):
-                cleanup_exits = IRStatementSequence(rewritten).take_cleanup_exits()
                 if statement.value is not None and not self._is_materialized_return(rewritten, statement):
                     result = self._next_return_name()
                     rewritten.append(
@@ -1342,7 +1148,6 @@ class CycleReturnBoundaryLowerer:
                     statement.value = IRVar(name=result)
                 if not self._ends_with_drain(rewritten):
                     rewritten.append(self._drain_statement())
-                rewritten.extend(cleanup_exits)
             rewritten.append(statement)
         block.stmts = rewritten
 
@@ -1405,15 +1210,15 @@ class ManagedLifetimeLowerer:
         analyzed: AnalyzedProgram,
         values: ManagedValueSemantics,
         cycles: CycleMetadata,
-        cleanup_slots: CleanupSlotRegistry,
-        cleanup_scope: CleanupScope,
+        slot_adapters: TypedSlotAdapters,
+        cleanup_scope: CleanupScopeState,
         types: CTypeLowerer,
     ) -> None:
         self._session = context
         self._analyzed = analyzed
         self._values = values
         self._cycles = cycles
-        self._cleanup_slots = cleanup_slots
+        self._slot_adapters = slot_adapters
         self._cleanup_scope = cleanup_scope
         self._types = types
 
@@ -1425,7 +1230,7 @@ class ManagedLifetimeLowerer:
         the try form in the body of a destructor hook or a destroy function,
         whose failure raises and is guarded; the plain form, fatal on a
         destroying object, everywhere else."""
-        if self._cleanup_scope.error_return and self._session.destructor_body:
+        if self._session.destructor_body:
             return plain.replace("__btrc_arc_", "__btrc_arc_try_", 1)
         return plain
 
@@ -1465,7 +1270,7 @@ class ManagedLifetimeLowerer:
         """Replace one persistent class edge as one topology transaction."""
         if not self._values.is_arc(type_expr):
             raise ValueError("transactional edge replacement requires an ARC type")
-        access = self._cleanup_slots.ensure_arc_slot_adapter(CType(text=self._types.render(type_expr)))
+        access = self._slot_adapters.ensure_arc_slot_adapter(CType(text=self._types.render(type_expr)))
         # Clearing the edge is a release, never a try retain (D10).
         releasing = isinstance(replacement, IRLiteral) and replacement.text == "NULL"
         helper = "__btrc_arc_replace_edge" if releasing else self._retain_form("__btrc_arc_replace_edge")
@@ -1485,7 +1290,7 @@ class ManagedLifetimeLowerer:
 
     def destroy_slot(self, slot, type_expr, *, edge_owner=None):
         """Exclusively destroy the value still held by one exact-typed slot."""
-        access = self._cleanup_slots.ensure_arc_slot_adapter(CType(text=self._types.render(type_expr)))
+        access = self._slot_adapters.ensure_arc_slot_adapter(CType(text=self._types.render(type_expr)))
         helper = "__btrc_arc_destroy_edge" if edge_owner is not None else "__btrc_arc_destroy_slot"
         self._session.require_helper(helper)
         args = [
@@ -1528,13 +1333,7 @@ class ManagedLifetimeLowerer:
         # A string's release runs no destructor and cannot throw, so nothing
         # can unwind while the new reference waits to be stored.
         if not self._values.is_string(target_type):
-            self.protect_temporary(
-                replacement_decl,
-                target_type,
-                declarations,
-                sequence,
-                "__btrc_slot_cleanup",
-            )
+            self.declare_managed_slot(replacement_decl, target_type)
         sequence.extend(
             [
                 IRBinOp(left=old, op="=", right=target),
@@ -1726,55 +1525,8 @@ class ManagedLifetimeLowerer:
             return True
         return self._cycles.emitted_may_cycle(emitted_name)
 
-    def cleanup_registration(self, declaration, type_expr, prefix, *, active: bool | None = None):
-        """Build one exception cleanup registration guarded by a local flag.
-
-        Under error returns the declaration becomes a slot of the innermost
-        scope instead, and nothing is emitted.
-        """
-        if active is None:
-            active = self._cleanup_scope.exception_cleanup_active()
-        if not active:
-            return ([], [])
-        if self._cleanup_scope.error_return:
-            self._cleanup_scope.declare_slot(declaration, emitted_name=self._values.runtime_name(type_expr))
-            return ([], [])
-        flag_decl = IRVarDecl(
-            c_type=CType(text="bool"), name=self._session.fresh_temp(prefix), init=IRLiteral(text="false")
-        )
-        self._session.record_declaration(flag_decl)
-        flag = IRVar(name=flag_decl.name)
-        register = self.register_cleanup_slot(declaration, type_expr)
-        register_once = IRTernary(
-            condition=flag,
-            true_expr=IRLiteral(text="0"),
-            false_expr=IRCommaExpr(
-                expressions=[register, IRBinOp(left=flag, op="=", right=IRLiteral(text="true")), IRLiteral(text="0")]
-            ),
-        )
-        return ([flag_decl], [register_once])
-
-    def register_cleanup_slot(self, declaration, type_expr):
-        """Protect one initialized managed slot using ordinary exception cleanup."""
-        self._cleanup_scope.mark_cleanup_registration()
-        emitted_name = self._values.runtime_name(type_expr)
-        destroy = self._values.cleanup_destroy_symbol(emitted_name)
-        direct_cleanup = emitted_name == STRING_RUNTIME_NAME or self._values.is_native_name(emitted_name)
-        if emitted_name == STRING_RUNTIME_NAME:
-            self._session.require_helper(destroy)
-        visitor = None if direct_cleanup else self._visitor_expression(type_expr)
-        destroy_callback = (
-            IRLiteral(text="NULL") if emitted_name in self._analyzed.interface_table else IRFunctionRef(name=destroy)
-        )
-        return self._cleanup_slots.register(declaration, destroy_callback, visitor=visitor, direct=direct_cleanup)
-
-    def cleanup_slot_expressions(self, declaration, type_expr) -> list[IRExpr]:
-        """Protect one initialized managed slot: its registration, or under
-        error returns nothing, the declaration being a slot of its scope."""
-        if self._cleanup_scope.error_return:
-            self._cleanup_scope.declare_slot(declaration, emitted_name=self._values.runtime_name(type_expr))
-            return []
-        return [self.register_cleanup_slot(declaration, type_expr)]
+    def declare_managed_slot(self, declaration: IRVarDecl, type_expr: TypeExpr) -> None:
+        self._cleanup_scope.declare_slot(declaration, emitted_name=self._values.runtime_name(type_expr))
 
     def release_call(self, callee: str, args: list[IRExpr]) -> IRCall:
         """A call to a compiler-generated release function, never guarded (D2)."""
@@ -1856,71 +1608,14 @@ class ManagedLifetimeLowerer:
             IRExprStmt(expr=release),
         ]
 
-    def register_named_cleanup(
-        self, var_name: str, emitted_name: str, statements: list[IRStmt]
-    ) -> CleanupRegistration | None:
-        """Register one named managed local with the active cleanup scope.
+    def declare_named_slot(self, var_name: str, emitted_name: str, statements: list[IRStmt]) -> None:
+        declaration = self._slot_adapters.require_declaration(statements, var_name)
+        self._cleanup_scope.declare_slot(declaration, emitted_name=emitted_name)
+        return None
 
-        Under error returns the local becomes a slot of its scope, and there
-        is no recipe: a slot never needs registering again.
-        """
-        if not self._cleanup_scope.exception_cleanup_active():
-            return
-        if self._cleanup_scope.error_return:
-            declaration = self._cleanup_slots.require_declaration(statements, var_name)
-            self._cleanup_scope.declare_slot(declaration, emitted_name=emitted_name)
-            return None
-        self._cleanup_scope.mark_cleanup_registration()
-        declaration = self._cleanup_slots.require_declaration(statements, var_name)
-        destroy = self._values.cleanup_destroy_symbol(emitted_name)
-        if emitted_name == STRING_RUNTIME_NAME or self._values.is_native_name(emitted_name):
-            if emitted_name == STRING_RUNTIME_NAME:
-                self._session.require_helper(destroy)
-            recipe = CleanupRegistration(declaration, destroy, direct=True)
-            statements.extend(self.reissue_cleanup(recipe))
-            return recipe
-        visitor_name = self._cycles.emitted_visitor_symbol(emitted_name)
-        if emitted_name == MUTEX_RUNTIME_NAME:
-            self._session.require_helper("__btrc_mutex_arc_type")
-        recipe = CleanupRegistration(
-            declaration, None if emitted_name in self._analyzed.interface_table else destroy, visitor_name
-        )
-        statements.extend(self.reissue_cleanup(recipe))
-        return recipe
-
-    def register_direct_cleanup(
-        self, var_name: str, cleanup_fn: str, statements: list[IRStmt]
-    ) -> CleanupRegistration | None:
-        if not self._cleanup_scope.exception_cleanup_active():
-            return
-        if self._cleanup_scope.error_return:
-            self.declare_direct_slot(self._cleanup_slots.require_declaration(statements, var_name), cleanup_fn)
-            return None
-        self._cleanup_scope.mark_cleanup_registration()
-        declaration = self._cleanup_slots.require_declaration(statements, var_name)
-        self._session.require_helper(cleanup_fn)
-        recipe = CleanupRegistration(declaration, cleanup_fn, direct=True)
-        statements.extend(self.reissue_cleanup(recipe))
-        return recipe
-
-    def reissue_cleanup(self, recipe: CleanupRegistration) -> list[IRStmt]:
-        if self._cleanup_scope.error_return:
-            # A slot is declared once and stays one: nothing to register again.
-            return []
-        destroy = IRFunctionRef(name=recipe.destroy) if recipe.destroy else IRLiteral(text="NULL")
-        visitor = IRFunctionRef(name=recipe.visitor) if recipe.visitor else IRLiteral(text="NULL")
-        return [
-            IRExprStmt(
-                expr=self._cleanup_slots.register(recipe.declaration, destroy, visitor=visitor, direct=recipe.direct)
-            )
-        ]
-
-    def protect_temporary(
-        self, declaration, type_expr, declarations, prefix, flag_prefix, *, active: bool | None = None
-    ) -> None:
-        cleanup_decls, cleanup_exprs = self.cleanup_registration(declaration, type_expr, flag_prefix, active=active)
-        declarations.extend(cleanup_decls)
-        prefix.extend(cleanup_exprs)
+    def declare_named_direct_slot(self, var_name: str, cleanup_fn: str, statements: list[IRStmt]) -> None:
+        self.declare_direct_slot(self._slot_adapters.require_declaration(statements, var_name), cleanup_fn)
+        return None
 
     def release_and_clear(self, value, type_expr, declarations, c_type) -> list:
         saved_decl = IRVarDecl(c_type=CType(text=c_type), name=self._session.fresh_temp("__btrc_released_operand"))
@@ -2060,8 +1755,6 @@ class OwnershipLowerer:
         cycles: CycleMetadata,
         lifetime: ManagedLifetimeLowerer,
         cleanup_scope: CleanupScopeState,
-        *,
-        program_has_exceptions: bool,
     ) -> None:
         self._session = session
         self._analyzed = analyzed
@@ -2071,7 +1764,6 @@ class OwnershipLowerer:
         self._cycles = cycles
         self._lifetime = lifetime
         self._cleanup_scope = cleanup_scope
-        self.program_has_exceptions = bool(program_has_exceptions)
         self._normalizing_void_main = False
         self._init_ownership_state()
 
@@ -2599,23 +2291,11 @@ class OwnershipLowerer:
     def push_control_context(self, kind: str) -> None:
         self._session.control_context.append(kind)
         self._control_managed_depths.append(len(self._managed_vars_stack))
-        self._cleanup_scope.push_control_context()
 
     def pop_control_context(self) -> None:
         if self._session.control_context:
             self._session.control_context.pop()
             self._control_managed_depths.pop()
-            self._cleanup_scope.pop_control_context()
-
-    def exited_try_depth(self, targets: set[str]) -> int:
-        """Return try frames crossed before the nearest control target."""
-        depth = 0
-        for kind in reversed(self._session.control_context):
-            if kind in targets:
-                return depth
-            if kind == "try":
-                depth += 1
-        return 0
 
     def get_control_managed_vars(self, targets: set[str]) -> list[ManagedLocal]:
         """Return managed locals exited by the nearest control target."""
@@ -2681,10 +2361,6 @@ class OwnershipLowerer:
     def managed_scope_depth(self) -> int:
         return len(self._managed_vars_stack)
 
-    @property
-    def cleanup_scope_depth(self) -> int:
-        return self._cleanup_scope.depth
-
     def is_managed_type(self, type_expr: TypeExpr | None) -> bool:
         return self._values.is_managed(type_expr)
 
@@ -2701,78 +2377,26 @@ class OwnershipLowerer:
             and plan.jump_frame.has_return_slot
             and (plan.return_slot_managed or plan.return_slot_is_thread)
         )
-        if self._cleanup_scope.error_return:
-            if guard_return:
-                self.push_managed_scope()
-                if plan.return_slot_managed and self._session.current_return_type is not None:
-                    return_type = self._session.current_return_type
-                    self.register_synthetic_managed_slot(
-                        plan.jump_frame.return_name,
-                        self._values.runtime_name(return_type),
-                        return_type,
-                        cycle_seed=self._cycles.type_may_cycle(return_type),
-                    )
-                else:
-                    self.register_synthetic_thread_slot(plan.jump_frame.return_name)
-            try:
-                yield
-            finally:
-                if guard_return:
-                    self.pop_managed_scope()
-                if plan.finally_body is not None:
-                    plan.finally_falls_through = IRStatementSequence(plan.finally_body.stmts).may_fall_through()
-            return
-        marker: str | None = None
-        reg_stmts: list[IRStmt] = []
-        if guard_return and plan.jump_frame is not None:
-            marker = self._cleanup_scope.push()
+        if guard_return:
             self.push_managed_scope()
             if plan.return_slot_managed and self._session.current_return_type is not None:
                 return_type = self._session.current_return_type
-                runtime_type = self._values.runtime_name(return_type)
                 self.register_synthetic_managed_slot(
                     plan.jump_frame.return_name,
-                    runtime_type,
+                    self._values.runtime_name(return_type),
                     return_type,
                     cycle_seed=self._cycles.type_may_cycle(return_type),
                 )
-                if self._cleanup_scope.exception_cleanup_active():
-                    scratch = [*plan.statements]
-                    reg_start = len(scratch)
-                    recipe = self._lifetime.register_named_cleanup(plan.jump_frame.return_name, runtime_type, scratch)
-                    self.record_cleanup_registration(recipe)
-                    reg_stmts = scratch[reg_start:]
             else:
                 self.register_synthetic_thread_slot(plan.jump_frame.return_name)
-                if self._cleanup_scope.exception_cleanup_active():
-                    self._session.require_helper("__btrc_thread_free")
-                    scratch = [*plan.statements]
-                    reg_start = len(scratch)
-                    recipe = self._lifetime.register_direct_cleanup(
-                        plan.jump_frame.return_name, "__btrc_thread_free", scratch
-                    )
-                    self.record_cleanup_registration(recipe)
-                    reg_stmts = scratch[reg_start:]
         try:
             yield
         finally:
             if guard_return:
                 self.pop_managed_scope()
-                if plan.finally_body is not None:
-                    falls_through = IRStatementSequence(plan.finally_body.stmts).may_fall_through()
-                    plan.finally_falls_through = falls_through
-                    marker_active = self._cleanup_scope.is_active(marker)
-                    marker_referenced = falls_through or IRStatementSequence(
-                        plan.finally_body.stmts
-                    ).references_variable(marker or "")
-                    if marker_active and marker_referenced:
-                        plan.statements.extend(self._cleanup_scope.entry(marker))
-                    plan.statements.extend(reg_stmts)
-                    if falls_through and marker_active:
-                        plan.return_cleanup_exit = tuple(self._cleanup_scope.exit(marker))
-                self._cleanup_scope.pop()
-            elif plan.finally_body is not None:
+            if plan.finally_body is not None:
                 plan.finally_falls_through = IRStatementSequence(plan.finally_body.stmts).may_fall_through()
+        return
 
     def managed_scope(self, position: int) -> list[ManagedLocal]:
         return self._managed_vars_stack[position]
@@ -2782,15 +2406,6 @@ class OwnershipLowerer:
             *self._managed_vars_stack[position][prefix:],
             *(owner for scope in self._managed_vars_stack[position + 1 :] for owner in scope),
         ]
-
-    def record_cleanup_registration(self, recipe: CleanupRegistration | None) -> None:
-        if recipe is None:
-            return
-        for owner in reversed(self._managed_vars_stack[-1]):
-            if (owner.c_name or owner.name) == recipe.declaration.name:
-                owner.cleanup_registration = recipe
-                return
-        raise CodegenError("named cleanup registration has no local owner")
 
     def pop_managed_scope(self) -> list[ManagedLocal]:
         if self._managed_vars_stack:
@@ -3004,10 +2619,9 @@ class OwnershipLowerer:
         guard_name = None
         # Under error returns a descriptor raises by setting the pending error,
         # and an error that leaves a destructor hook is fatal at its guard (D2).
-        error_return = self._cleanup_scope.error_return
         if hook_name is not None:
-            guard_name = "__btrc_arc_hook_guard" if error_return else "__btrc_arc_guard_hook"
-            raise_name = "__btrc_error_raise" if error_return else "__btrc_throw"
+            guard_name = "__btrc_arc_hook_guard"
+            raise_name = "__btrc_error_raise"
             self._session.require_helper(guard_name)
             self._session.require_helper(raise_name)
             declaration = IRFunctionDecl(
@@ -3017,8 +2631,8 @@ class OwnershipLowerer:
                 is_static=True,
             )
             self._session.declare_function_once(declaration)
-        elif self.program_has_exceptions:
-            raise_name = "__btrc_error_raise" if error_return else "__btrc_throw"
+        else:
+            raise_name = "__btrc_error_raise"
             self._session.require_helper(raise_name)
         self._session.module.global_decls.append(
             IRGlobalDecl(
@@ -3059,14 +2673,7 @@ class OwnershipLowerer:
         self._session.record_declaration(declaration)
         declarations = [declaration]
         registrations: list[IRExpr] = []
-        self._lifetime.protect_temporary(
-            declaration,
-            resolved,
-            declarations,
-            registrations,
-            "__btrc_terminal_operand_cleanup",
-            active=True,
-        )
+        self._lifetime.declare_managed_slot(declaration, resolved)
         return TerminalOperand(
             statements=tuple([*declarations, *(IRExprStmt(expr=item) for item in registrations)]),
             value=IRVar(name=declaration.name),
@@ -3116,8 +2723,6 @@ class OwnershipLowerer:
             )
             return [
                 *self._lifetime.release_scope(self.get_all_managed_vars()),
-                *self._emit_return_try_pop(),
-                *self._emit_return_cleanup_discard(),
                 IRReturn(value=void_return_value),
             ]
         if value is None:
@@ -3136,10 +2741,8 @@ class OwnershipLowerer:
             [local for local in self.get_all_managed_vars() if (local.c_name or local.name) != returned_c_name]
         )
         promote_borrowed = managed_return and (not owned_value)
-        try_pop = self._emit_return_try_pop()
-        cleanup_discard = self._emit_return_cleanup_discard()
-        if not release_stmts and (not try_pop) and (not cleanup_discard) and (not promote_borrowed):
-            return [IRReturn(value=self._maybe_launder_return(value))]
+        if not release_stmts and (not promote_borrowed):
+            return [IRReturn(value=value)]
         temporary = IRVarDecl(
             c_type=CType(text=plan.return_c_type), name=self._session.fresh_temp("__btrc_ret"), init=value
         )
@@ -3148,13 +2751,7 @@ class OwnershipLowerer:
         if promote_borrowed:
             promote.append(IRExprStmt(expr=self._lifetime.retain_value(result, plan.return_type)))
         prefix = [temporary, *promote]
-        # The returned reference needs an unwind cleanup only while a local's
-        # release, whose destructor may throw, runs before the return.
-        if managed_return and returned_local is None and release_stmts:
-            runtime_type = self._values.runtime_name(plan.return_type)
-            self._lifetime.register_named_cleanup(temporary.name, runtime_type, prefix)
-            cleanup_discard = self._emit_return_cleanup_discard()
-        return [*prefix, *release_stmts, *try_pop, *cleanup_discard, IRReturn(value=self._maybe_launder_return(result))]
+        return [*prefix, *release_stmts, IRReturn(value=result)]
 
     def materialize_intercepted_return(
         self,
@@ -3175,11 +2772,9 @@ class OwnershipLowerer:
             frame.catch_exit_used = True
             label = frame.catch_exit_label
         branch_managed = self.managed_from(frame.managed_depth)
-        cleanup_exit = self._cleanup_scope.exit(self._cleanup_scope.marker_from(frame.cleanup_depth))
         if plan.source is None or not frame.has_return_slot:
             return [
                 *self._lifetime.release_scope(branch_managed, force=True),
-                *cleanup_exit,
                 IRAssign(target=IRVar(name=frame.action_name), value=IRLiteral(text="1")),
                 IRGoto(name=label),
             ]
@@ -3221,7 +2816,7 @@ class OwnershipLowerer:
             force=True,
         )
         prefix: list[IRStmt] = [IRAssign(target=IRVar(name=frame.return_name), value=value)]
-        if moved_branch_c_name is not None and self._cleanup_scope.error_return:
+        if moved_branch_c_name is not None:
             # D13: the branch local moves into the return slot, which then
             # holds the only reference (section 2.7).
             prefix.append(IRAssign(target=IRVar(name=moved_branch_c_name), value=IRLiteral(text="NULL")))
@@ -3229,38 +2824,9 @@ class OwnershipLowerer:
             prefix.append(IRAssign(target=IRVar(name=moved_outer_thread_c_name), value=IRLiteral(text="NULL")))
         if promote_borrowed and plan.return_type is not None:
             prefix.append(IRExprStmt(expr=self._lifetime.retain_value(IRVar(name=frame.return_name), plan.return_type)))
-        if (
-            (managed_return or is_thread_return)
-            and moved_branch_c_name is None
-            and release_stmts
-            and frame.return_decl is not None
-            and self._cleanup_scope.exception_cleanup_active()
-        ):
-            self._cleanup_scope.mark_cleanup_registration()
-            if managed_return and plan.return_type is not None:
-                runtime_type = self._values.runtime_name(plan.return_type)
-                destroy = self._values.cleanup_destroy_symbol(runtime_type)
-                if runtime_type == STRING_RUNTIME_NAME:
-                    self._session.require_helper(destroy)
-                if runtime_type == MUTEX_RUNTIME_NAME:
-                    self._session.require_helper("__btrc_mutex_arc_type")
-                direct = runtime_type == STRING_RUNTIME_NAME or self._values.is_native_name(runtime_type)
-                visitor = None if direct else self._cycles.emitted_visitor_symbol(runtime_type)
-                recipe = CleanupRegistration(
-                    frame.return_decl,
-                    None if runtime_type in self._analyzed.interface_table else destroy,
-                    visitor,
-                    direct=direct,
-                )
-            else:
-                self._session.require_helper("__btrc_thread_free")
-                recipe = CleanupRegistration(frame.return_decl, "__btrc_thread_free", direct=True)
-            prefix.extend(self._lifetime.reissue_cleanup(recipe))
-            cleanup_exit = self._cleanup_scope.exit(self._cleanup_scope.marker_from(frame.cleanup_depth))
         return [
             *prefix,
             *release_stmts,
-            *cleanup_exit,
             IRAssign(target=IRVar(name=frame.action_name), value=IRLiteral(text="1")),
             IRGoto(name=label),
         ]
@@ -3302,20 +2868,14 @@ class OwnershipLowerer:
             return (
                 [
                     *self._lifetime.release_scope(self.get_all_managed_vars()),
-                    *self._emit_return_try_pop(),
-                    *self._emit_return_cleanup_discard(),
                     IRReturn(value=void_return_value),
                 ],
                 None,
             )
-        return_type = self._session.current_return_type
         return_c_type = self._session.current_return_c_type
-        managed_return = self._values.is_managed(return_type) and self._session.current_return_owned
         release_stmts = self._lifetime.release_scope(self.get_all_managed_vars())
-        try_pop = self._emit_return_try_pop()
-        cleanup_discard = self._emit_return_cleanup_discard()
-        if not release_stmts and (not try_pop) and (not cleanup_discard):
-            return ([IRReturn(value=self._maybe_launder_return(value))], None)
+        if not release_stmts:
+            return ([IRReturn(value=value)], None)
         temporary = IRVarDecl(
             c_type=CType(text=return_c_type),
             name=self._session.fresh_temp("__btrc_ret"),
@@ -3324,69 +2884,10 @@ class OwnershipLowerer:
         self._session.record_declaration(temporary)
         result = IRVar(name=temporary.name)
         prefix: list[IRStmt] = [temporary]
-        if managed_return and release_stmts and return_type is not None:
-            runtime_type = self._values.runtime_name(return_type)
-            self._lifetime.register_named_cleanup(temporary.name, runtime_type, prefix)
-            cleanup_discard = self._emit_return_cleanup_discard()
         return (
-            [*prefix, *release_stmts, *try_pop, *cleanup_discard, IRReturn(value=self._maybe_launder_return(result))],
+            [*prefix, *release_stmts, IRReturn(value=result)],
             None,
         )
-
-    def _emit_return_try_pop(self) -> list[IRStmt]:
-        """Discard cleanups and pop try levels bypassed by a return."""
-        return self._emit_try_pop(self._session.in_try_depth)
-
-    def _emit_return_cleanup_discard(self) -> list[IRStmt]:
-        """Forget this function's registered slots after ordinary ARC release."""
-        return self._cleanup_scope.exit(self._cleanup_scope.return_marker())
-
-    def _emit_try_pop(self, depth: int) -> list[IRStmt]:
-        """Discard cleanup registrations and pop ``depth`` active try frames.
-        Under error returns a try statement has neither."""
-        if depth <= 0 or self._cleanup_scope.error_return:
-            return []
-        stmts: list[IRStmt] = []
-        if self._session.uses_any_helper({"__btrc_register_cleanup", "__btrc_register_direct_cleanup"}):
-            self._session.require_helper("__btrc_discard_cleanups")
-            level = IRFieldAccess(obj=IRVar(name="__btrc_tls"), field="try_top")
-            if depth > 1:
-                level = IRBinOp(left=level, op="-", right=IRLiteral(text=str(depth - 1)))
-            stmts.append(
-                IRExprStmt(
-                    expr=IRCall(callee="__btrc_discard_cleanups", args=[level], helper_ref="__btrc_discard_cleanups")
-                )
-            )
-        stmts.extend(OwnershipLowerer._pop_try_frames(depth))
-        return stmts
-
-    def materialize_try_exit(self, depth: int) -> list[IRStmt]:
-        """Materialize cleanup and try-frame exit for an outward jump."""
-        return self._emit_try_pop(depth)
-
-    @staticmethod
-    def _pop_try_frames(depth: int) -> list[IRStmt]:
-        if depth <= 0:
-            return []
-        top = IRFieldAccess(obj=IRVar(name="__btrc_tls"), field="try_top")
-        expression = (
-            IRUnaryOp(op="--", operand=top, prefix=False)
-            if depth == 1
-            else IRBinOp(left=top, op="-=", right=IRLiteral(text=str(depth)))
-        )
-        return [IRExprStmt(expr=expression)]
-
-    def _maybe_launder_return(self, value):
-        """Prevent setjmp branch folding for managed returns inside try/catch.
-        Under error returns there is no setjmp to fold across."""
-        if self._session.in_trycatch_depth <= 0 or self._cleanup_scope.error_return:
-            return value
-        return_type = self._session.current_return_type
-        if not self._values.is_managed(return_type):
-            return value
-        self._session.require_helper("__btrc_launder")
-        laundered = IRCall(callee="__btrc_launder", args=[value], helper_ref="__btrc_launder")
-        return IRCast(target_type=CType(text=self._session.current_return_c_type), expr=laundered)
 
     def assignment_target_operands(self, target, provenance: CallableBodyFacts) -> list:
         """Collect target dependencies in source evaluation order.

@@ -45,8 +45,6 @@ from src.compiler.python.syntax.ast.generated import (
     StringConcat,
     StringLiteral,
     StructDecl,
-    ThrowStmt,
-    TryCatchStmt,
     TypedefDecl,
     TypeExpr,
     VarDeclStmt,
@@ -71,7 +69,7 @@ if TYPE_CHECKING:
     from .native.cpp import CppNativeLowerer
     from .native.java import JavaNativeLowerer
     from .native.objc import ObjcNativeLowerer
-    from .ownership import CleanupSlotRegistry
+    from .ownership import TypedSlotAdapters
     from .session import LoweringSession, ProgramLoweringFacts
 _STANDARD_FEATURE_MACROS = ("_DEFAULT_SOURCE", "_DARWIN_C_SOURCE")
 _STANDARD_INCLUDES = [
@@ -118,7 +116,7 @@ class TranslationUnitLowerer:
         gpu: GpuLowerer,
         exceptions: ExceptionLowerer,
         callable_boundaries: CallableStorageBoundary,
-        cleanup_slots: CleanupSlotRegistry,
+        slot_adapters: TypedSlotAdapters,
         prune_stdlib: bool = False,
         groups: CompilationGroups | None = None,
         program_facts: ProgramLoweringFacts | None = None,
@@ -146,7 +144,7 @@ class TranslationUnitLowerer:
         self._gpu = gpu
         self._exceptions = exceptions
         self._callable_boundaries = callable_boundaries
-        self._cleanup_slots = cleanup_slots
+        self._slot_adapters = slot_adapters
         self._preprocessor_prefix_end = 0
         self._span_types: dict[str, TypeExpr] = {}
 
@@ -216,18 +214,15 @@ class TranslationUnitLowerer:
             self._emit_referenced_interfaces()
         self._emit_fn_ptr_typedefs()
         self._session.module.enum_defs = self._types.atomic_lock_free_proofs() + self._session.module.enum_defs
-        self._cleanup_slots.finalize()
-        if self._session.module.error_return and self._session.owned_group is not None:
+        self._slot_adapters.finalize()
+        if self._session.owned_group is not None:
             if not self._session.declarations_elsewhere:
                 self._facts.error_definitions = {
                     f.name: f for f in self._session.module.function_defs if f.name in self._session.definition_owners
                 }
             self._session.module.error_definitions = frozenset(self._facts.error_definitions)
         self._exceptions.finish_error_frames(self._session.module, self._facts.error_definitions)
-        if self._session.owned_group is None:
-            self._exceptions.apply_setjmp_volatility(self._session.module)
-        else:
-            # The pipeline solves setjmp effects once every group is lowered.
+        if self._session.owned_group is not None:
             self._partition_module_unit()
         self._emit_helpers()
         self._materialize_runtime_headers()
@@ -542,9 +537,8 @@ class TranslationUnitLowerer:
                         self._session.module.native_external_names.add(decl.name)
                         self._native_c.emit_native_adapter(decl)
                         native_adapters.add(decl.name)
-                    if self._session.module.error_return:
-                        for adapter in self._session.module.function_defs[before:]:
-                            adapter.role = "native_adapter"
+                    for adapter in self._session.module.function_defs[before:]:
+                        adapter.role = "native_adapter"
                     continue
                 if isinstance(decl, ImportDecl):
                     continue
@@ -774,56 +768,6 @@ class TranslationUnitLowerer:
                 skip_generic_methods=skip_generic_methods,
                 unbound=unbound,
             )
-
-    @staticmethod
-    def uses_trycatch(decl) -> bool:
-        """Return whether an AST declaration contains exception syntax.
-
-        Exception capability is a module-wide ownership contract: a try frame in a
-        lambda may catch a throw from an allocating constructor several calls away.
-        Walk every generated AST field instead of maintaining a second, incomplete
-        list of statement shapes.  The identity set keeps the conservative walk
-        safe if an analyzer ever introduces shared or cyclic annotations.
-        """
-        return TranslationUnitLowerer._value_uses_trycatch(decl, set())
-
-    @staticmethod
-    def program_uses_trycatch(program) -> bool:
-        """Return whether any declaration establishes an exception contract.
-
-        This deliberately runs before dead-code elimination.  A reachable bundled
-        stdlib try frame can catch a throw that crosses user or stdlib callees, so
-        source provenance is not a safe substitute for a whole-program call graph.
-        """
-        return any(
-            TranslationUnitLowerer.uses_trycatch(declaration) for declaration in getattr(program, "declarations", ())
-        )
-
-    @staticmethod
-    def _value_uses_trycatch(value, seen: set[int]) -> bool:
-        if value is None:
-            return False
-        if isinstance(value, (ThrowStmt, TryCatchStmt)):
-            return True
-        if not (is_dataclass(value) or isinstance(value, (dict, list, tuple, set, frozenset))):
-            return False
-        identity = id(value)
-        if identity in seen:
-            return False
-        seen.add(identity)
-        if isinstance(value, dict):
-            return any(
-                TranslationUnitLowerer._value_uses_trycatch(item, seen) for pair in value.items() for item in pair
-            )
-        if isinstance(value, (list, tuple, set, frozenset)):
-            return any(TranslationUnitLowerer._value_uses_trycatch(item, seen) for item in value)
-        return any(
-            TranslationUnitLowerer._value_uses_trycatch(
-                getattr(value, field.name),
-                seen,
-            )
-            for field in fields(value)
-        )
 
     @staticmethod
     def _enum_to_string_decl(name: str) -> IRFunctionDecl:

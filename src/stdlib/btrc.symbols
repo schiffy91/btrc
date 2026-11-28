@@ -1,4 +1,4 @@
-btrc-symbols 1 7e64b3f7-1744964-227
+btrc-symbols 1 a34761b7-1746403-227
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -697,6 +697,7 @@ IMAGE_SHAPE_SQUIRCLE	UI/Native/ImageGrid.btrc
 IMAGE_TILE_MICRO	UI/Native/ImageTileCache.btrc
 IMAGE_TILE_PREVIEW	UI/Native/ImageTileCache.btrc
 IMAGE_TILE_THUMBNAIL	UI/Native/ImageTileCache.btrc
+IMacOSRunLoopFailure	UI/Native/MacOS/MacOSRunLoop.btrc
 INSTALLED_ALL_FILES	UI/Fonts/Linux/Fonts/InstalledFontCatalog.btrc
 INSTALLED_DESKTOP_FILES	UI/Fonts/Linux/Fonts/InstalledFontCatalog.btrc
 INSTALLED_WEB_FILES	UI/Fonts/Linux/Fonts/InstalledFontCatalog.btrc

@@ -1,9 +1,4 @@
-"""The error-return runtime, driven by a hand-written C fixture built with BTRC_ERROR_RETURN.
-
-Step 5 of docs/design/error-return-exceptions.md adds this runtime beside the
-setjmp one: lowering does not use it yet, so the fixture calls the helpers the
-way generated code will.
-"""
+"""Error transfer, retain guards and fatal destructor boundaries in the C11 runtime."""
 
 from __future__ import annotations
 

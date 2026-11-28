@@ -213,7 +213,7 @@ def _function_body(generated: str, signature: str) -> str:
 
 def test_borrowed_gpu_projection_pins_and_snapshots_before_later_effect() -> None:
     body = _function_body(emit_c(BORROWED_SOURCE), "int Holder_run(Holder* self) {")
-    root_match = re.search(r"Owner\* (__btrc_call_operand_\d+);", body)
+    root_match = re.search(r"Owner\* (__btrc_call_operand_\d+)(?: = NULL)?;", body)
     kept_match = re.search(r"Owner\* (__btrc_kept_operand_\d+);", body)
     assert root_match is not None and kept_match is not None
     root = root_match.group(1)
@@ -235,7 +235,7 @@ def test_borrowed_gpu_projection_pins_and_snapshots_before_later_effect() -> Non
 
 def test_owned_gpu_projection_is_evaluated_once_and_released_after_dispatch() -> None:
     body = _function_body(emit_c(OWNED_SOURCE), "int main(void) {")
-    root_match = re.search(r"Owner\* (__btrc_call_operand_\d+);", body)
+    root_match = re.search(r"Owner\* (__btrc_call_operand_\d+)(?: = NULL)?;", body)
     assert root_match is not None
     root = root_match.group(1)
 
@@ -253,15 +253,14 @@ def test_owned_gpu_projection_is_evaluated_once_and_released_after_dispatch() ->
     assert make < projection < capacity < later_effect < dispatch < clear < release
 
 
-def test_owned_gpu_projection_is_registered_for_exception_cleanup() -> None:
+def test_owned_gpu_projection_is_live_before_the_throwing_argument() -> None:
     body = _function_body(emit_c(EXCEPTION_SOURCE), "int main(void) {")
-    root_match = re.search(r"Owner\* volatile (__btrc_call_operand_\d+);", body)
+    root_match = re.search(r"Owner\* (__btrc_call_operand_\d+) = NULL;", body)
     assert root_match is not None
     root = root_match.group(1)
 
     make = body.index(f"{root} = makeOwner()")
-    registration = body.index("__btrc_register_cleanup", make)
-    projection = body.index(f"{root}->values", registration)
+    projection = body.index(f"{root}->values", make)
     capacity = body.index(f"sizeof({root}->values)", projection)
     later_effect = body.index("explode()", capacity)
     dispatch = body.index("__gpu_dispatch_", later_effect)
@@ -270,12 +269,12 @@ def test_owned_gpu_projection_is_registered_for_exception_cleanup() -> None:
 
     assert body.count("makeOwner()") == 1
     assert body.count("explode()") == 1
-    assert make < registration < projection < capacity < later_effect < dispatch < clear < release
+    assert root_match.start() < make < projection < capacity < later_effect < dispatch < clear < release
 
 
 def test_gpu_projection_ownership_uses_source_ordered_callable_flow() -> None:
     body = _function_body(emit_c(CALLABLE_FLOW_SOURCE), "int main(void) {")
-    root_match = re.search(r"Owner\* (__btrc_call_operand_\d+);", body)
+    root_match = re.search(r"Owner\* (__btrc_call_operand_\d+)(?: = NULL)?;", body)
     assert root_match is not None
     root = root_match.group(1)
 

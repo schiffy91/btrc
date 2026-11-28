@@ -34,12 +34,12 @@ from .native.java import JavaNativeLowerer
 from .native.objc import ObjcNativeLowerer
 from .ownership import (
     CleanupScopeState,
-    CleanupSlotRegistry,
     CycleMetadata,
     ManagedLifetimeLowerer,
     ManagedValueSemantics,
     OwnershipLowerer,
     OwnershipOperandOrder,
+    TypedSlotAdapters,
 )
 from .session import LoweringSession, ModuleLoweringFacts, ProgramLoweringFacts
 from .statements import StatementLowerer
@@ -69,7 +69,6 @@ class IRLowerer:
         unit_facts: ModuleLoweringFacts | None = None,
         declarations_elsewhere: bool = False,
         native_defines: tuple[tuple[str, str], ...] = (),
-        error_return: bool = True,
     ) -> None:
         if (groups is None) != (owned_group is None):
             raise ValueError("module-unit lowering needs both the groups and the owned group")
@@ -77,7 +76,6 @@ class IRLowerer:
         catalog = runtime_catalog or RuntimeHelperCatalog()
         module = IRModule(
             freestanding=freestanding,
-            error_return=error_return,
             debug=debug,
             realtime_safe_externals=set(realtime_safe_externals),
             realtime_intrinsic_targets=catalog.realtime_intrinsic_targets,
@@ -95,11 +93,6 @@ class IRLowerer:
             declarations_elsewhere=declarations_elsewhere,
         )
         facts = program_facts if program_facts is not None else ProgramLoweringFacts()
-        if facts.uses_trycatch is None:
-            facts.uses_trycatch = TranslationUnitLowerer.program_uses_trycatch(analyzed.program)
-        # Under error returns the exception bit's readers take their "on" branch
-        # unconditionally (docs/design/error-return-exceptions.md, section 2.5).
-        program_has_exceptions = facts.uses_trycatch or error_return
 
         default_context = DefaultArgumentLoweringContext(identity)
         types = CTypeLowerer(
@@ -112,11 +105,9 @@ class IRLowerer:
         index_protocols = IndexedProtocolResolver(identity, analyzed.class_table)
         values = ManagedValueSemantics(analyzed, identity, types)
         cycles = CycleMetadata(analyzed, values, identity)
-        cleanup_slots = CleanupSlotRegistry(session)
+        slot_adapters = TypedSlotAdapters(session)
         cleanup_scope = CleanupScopeState(
             session,
-            cross_function_enabled=program_has_exceptions,
-            error_return=error_return,
             runtime_catalog=catalog,
         )
         lifetime = ManagedLifetimeLowerer(
@@ -124,7 +115,7 @@ class IRLowerer:
             analyzed=analyzed,
             values=values,
             cycles=cycles,
-            cleanup_slots=cleanup_slots,
+            slot_adapters=slot_adapters,
             cleanup_scope=cleanup_scope,
             types=types,
         )
@@ -137,7 +128,6 @@ class IRLowerer:
             cycles,
             lifetime,
             cleanup_scope,
-            program_has_exceptions=program_has_exceptions,
         )
         operand_order = OwnershipOperandOrder(
             session,
@@ -149,7 +139,6 @@ class IRLowerer:
         call_boundary = CallBoundaryLowerer(
             session,
             lifetime,
-            cleanup_scope,
             values,
         )
         callable_boundaries = CallableStorageBoundary(analyzed, values, identity)
@@ -162,7 +151,7 @@ class IRLowerer:
             values,
             lifetime,
             cycles,
-            cleanup_slots,
+            slot_adapters,
             cleanup_scope,
         )
         storage = StorageLowerer(
@@ -181,7 +170,7 @@ class IRLowerer:
             ownership,
             values,
             lifetime,
-            cleanup_slots,
+            slot_adapters,
             storage,
             catalog,
         )
@@ -218,7 +207,7 @@ class IRLowerer:
             ownership,
             values,
             lifetime,
-            cleanup_slots,
+            slot_adapters,
             cleanup_scope,
             operand_order,
             call_boundary,
@@ -228,7 +217,6 @@ class IRLowerer:
             collections,
             concurrency,
             gpu,
-            program_has_exceptions=program_has_exceptions,
             source_visible_helpers=catalog.source_visible_names,
         )
         exceptions = ExceptionLowerer(
@@ -348,7 +336,7 @@ class IRLowerer:
             gpu,
             exceptions,
             callable_boundaries,
-            cleanup_slots,
+            slot_adapters,
             prune_stdlib=prune_stdlib,
             groups=groups,
             program_facts=facts,
