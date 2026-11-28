@@ -27,9 +27,12 @@ static bool btrcCompileFile(id<MTLDevice> device, const char* path, MTLLanguageV
     }
     MTLCompileOptions* options = [[MTLCompileOptions alloc] init];
     options.languageVersion = version;
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 150000 || __IPHONE_OS_VERSION_MAX_ALLOWED >= 180000
     if (@available(macOS 15.0, iOS 18.0, *)) {
         options.mathMode = MTLMathModeSafe;
-    } else {
+    } else
+#endif
+    {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
         options.fastMathEnabled = NO;

@@ -659,9 +659,12 @@ NS_RETURNS_RETAINED static id<MTLFunction> btrcMetalFunction(BtrcGpuDevice* devi
 		}
 		/* No contraction and no fast math: `a * b + c` is two rounded
 		 * operations, as on every other backend. */
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 150000 || __IPHONE_OS_VERSION_MAX_ALLOWED >= 180000
 		if (@available(macOS 15.0, iOS 18.0, *)) {
 			options.mathMode = MTLMathModeSafe;
-		} else {
+		} else
+#endif
+		{
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 			options.fastMathEnabled = NO;
