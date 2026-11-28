@@ -184,9 +184,16 @@ def _configured_test_btrcc() -> Path | None:
 
 
 def pytest_generate_tests(metafunc):
-    """Parametrize any test taking a `compiler` arg from --compilers."""
-    if "compiler" in metafunc.fixturenames:
-        metafunc.parametrize("compiler", _parse_compilers(metafunc.config.getoption("--compilers")))
+    """Select the BTRC frontend unless a test supplies its own compiler matrix."""
+    if "compiler" not in metafunc.fixturenames:
+        return
+    for marker in metafunc.definition.iter_markers("parametrize"):
+        names = marker.args[0] if marker.args else marker.kwargs["argnames"]
+        if isinstance(names, str):
+            names = [name.strip() for name in names.split(",")]
+        if "compiler" in names:
+            return
+    metafunc.parametrize("compiler", _parse_compilers(metafunc.config.getoption("--compilers")))
 
 
 @pytest.fixture(scope="session", autouse=True)
