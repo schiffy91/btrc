@@ -3,71 +3,71 @@
  * search permission is still removed, a symlink entry is unlinked rather than
  * followed, and a substituted temporary directory is refused. */
 import Library.System.FileSystem;
+import Library.Testing;
 
-#include <assert.h>
 #include <stdio.h>
 #include <unistd.h>
 
 int main() {
 	string root = FileSystem.tempDir("btrc_fs_remove_recursive");
 	string outside = FileSystem.tempDir("btrc_fs_remove_outside");
-	assert(!root.isEmpty() && !outside.isEmpty());
-	assert(FileSystem.realPath(root) == root);
-	assert(FileSystem.tempDir("bad/prefix").isEmpty());
+	Expect.isTrue(!root.isEmpty() && !outside.isEmpty());
+	Expect.strEq(FileSystem.realPath(root), root);
+	Expect.isTrue(FileSystem.tempDir("bad/prefix").isEmpty());
 
 	/* r-x directories: owner write is missing. */
 	string readOnly = PathTools.join(root, "read-only");
 	string readOnlyDirectory = PathTools.join(readOnly, "nested");
 	string readOnlyFile = PathTools.join(readOnlyDirectory, "child.txt");
-	assert(FileSystem.mkdirp(readOnlyDirectory) == 0);
-	assert(FileSystem.writeText(readOnlyFile, "remove me"));
-	assert(FileSystem.chmod(readOnlyFile, 292) == 0);
-	assert(FileSystem.chmod(readOnlyDirectory, 365) == 0);
-	assert(FileSystem.chmod(readOnly, 365) == 0);
-	assert(FileSystem.removeRecursive(readOnly) == 0);
-	assert(!FileSystem.exists(readOnly));
+	Expect.intEq(FileSystem.mkdirp(readOnlyDirectory), 0);
+	Expect.isTrue(FileSystem.writeText(readOnlyFile, "remove me"));
+	Expect.intEq(FileSystem.chmod(readOnlyFile, 292), 0);
+	Expect.intEq(FileSystem.chmod(readOnlyDirectory, 365), 0);
+	Expect.intEq(FileSystem.chmod(readOnly, 365), 0);
+	Expect.intEq(FileSystem.removeRecursive(readOnly), 0);
+	Expect.isFalse(FileSystem.exists(readOnly));
 
 	/* rw- directories: owner search is missing, so their entries cannot be
 	 * unlinked until the delete grants it. */
 	string unsearchable = PathTools.join(root, "unsearchable");
 	string unsearchableDirectory = PathTools.join(unsearchable, "nested");
-	assert(FileSystem.mkdirp(unsearchableDirectory) == 0);
-	assert(FileSystem.writeText(PathTools.join(unsearchableDirectory, "child.txt"), "remove me"));
-	assert(FileSystem.chmod(unsearchableDirectory, 0o600) == 0);
-	assert(FileSystem.chmod(unsearchable, 0o600) == 0);
-	assert(FileSystem.removeRecursive(unsearchable) == 0);
-	assert(!FileSystem.exists(unsearchable));
+	Expect.intEq(FileSystem.mkdirp(unsearchableDirectory), 0);
+	Expect.isTrue(FileSystem.writeText(PathTools.join(unsearchableDirectory, "child.txt"), "remove me"));
+	Expect.intEq(FileSystem.chmod(unsearchableDirectory, 0o600), 0);
+	Expect.intEq(FileSystem.chmod(unsearchable, 0o600), 0);
+	Expect.intEq(FileSystem.removeRecursive(unsearchable), 0);
+	Expect.isFalse(FileSystem.exists(unsearchable));
 
 	/* A symlink inside the tree is unlinked; its target survives. */
 	string linked = PathTools.join(root, "linked");
-	assert(FileSystem.mkdirp(linked) == 0);
+	Expect.intEq(FileSystem.mkdirp(linked), 0);
 	string outsideMarker = PathTools.join(outside, "must-survive");
-	assert(FileSystem.writeText(outsideMarker, "safe"));
-	assert(FileSystem.symlink(outside, PathTools.join(linked, "escape")) == 0);
-	assert(FileSystem.removeRecursive(linked) == 0);
-	assert(!FileSystem.exists(linked));
-	assert(FileSystem.readText(outsideMarker) == "safe");
+	Expect.isTrue(FileSystem.writeText(outsideMarker, "safe"));
+	Expect.intEq(FileSystem.symlink(outside, PathTools.join(linked, "escape")), 0);
+	Expect.intEq(FileSystem.removeRecursive(linked), 0);
+	Expect.isFalse(FileSystem.exists(linked));
+	Expect.strEq(FileSystem.readText(outsideMarker), "safe");
 
 	/* A temporary directory swapped for another directory is not removed. */
 	TemporaryDirectoryOpen created = FileSystem.createTemporaryDirectory("btrc_fs_remove_swapped");
-	assert(created.ok());
+	Expect.isTrue(created.ok());
 	TemporaryDirectory temporary = created.value();
 	string temporaryPath = temporary.path();
 	string moved = PathTools.join(root, "moved-original");
-	assert(rename(temporaryPath, moved) == 0);
-	assert(FileSystem.mkdirp(temporaryPath) == 0);
+	Expect.intEq(rename(temporaryPath, moved), 0);
+	Expect.intEq(FileSystem.mkdirp(temporaryPath), 0);
 	string replacementMarker = PathTools.join(temporaryPath, "replacement");
-	assert(FileSystem.writeText(replacementMarker, "preserved"));
+	Expect.isTrue(FileSystem.writeText(replacementMarker, "preserved"));
 	FileSystemCloseResult closed = temporary.close();
-	assert(!closed.ok());
-	assert(closed.error().kind() == FS_CHANGED);
-	assert(FileSystem.readText(replacementMarker) == "preserved");
-	assert(FileSystem.removeRecursive(temporaryPath) == 0);
+	Expect.isFalse(closed.ok());
+	Expect.isTrue(closed.error().kind() == FS_CHANGED);
+	Expect.strEq(FileSystem.readText(replacementMarker), "preserved");
+	Expect.intEq(FileSystem.removeRecursive(temporaryPath), 0);
 
-	assert(FileSystem.removeRecursive("/") != 0);
-	assert(FileSystem.removeRecursive(root) == 0);
-	assert(FileSystem.removeRecursive(outside) == 0);
-	assert(!FileSystem.exists(root));
+	Expect.intNe(FileSystem.removeRecursive("/"), 0);
+	Expect.intEq(FileSystem.removeRecursive(root), 0);
+	Expect.intEq(FileSystem.removeRecursive(outside), 0);
+	Expect.isFalse(FileSystem.exists(root));
 
 	print("PASS: test_stdlib_fs_remove_recursive");
 	return 0;

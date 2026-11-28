@@ -1,7 +1,7 @@
 import Library.System.FileSystem.ApplicationDirectories;
 import Library.System.FileSystem.FileSystemHandles;
+import Library.Testing;
 
-#include <assert.h>
 #include <errno.h>
 
 class ApplicationDirectoryTest {
@@ -16,10 +16,10 @@ class ApplicationDirectoryTest {
 
 int main() {
 	ApplicationDirectoryResolve invalid = ApplicationDirectories.resolve(ApplicationDirectoryLimits(0));
-	assert(!invalid.ok());
-	assert(invalid.error().kind() == FS_INVALID_ARGUMENT);
-	assert(invalid.error().nativeCode() == 0);
-	assert(!invalid.error().message().isEmpty());
+	Expect.isFalse(invalid.ok());
+	Expect.isTrue(invalid.error().kind() == FS_INVALID_ARGUMENT);
+	Expect.intEq(invalid.error().nativeCode(), 0);
+	Expect.isFalse(invalid.error().message().isEmpty());
 
 	ApplicationDirectoryResolve limited = ApplicationDirectories.resolve(ApplicationDirectoryLimits(1));
 	int platform = __btrc_target_platform();
@@ -28,24 +28,24 @@ int main() {
 	 * and FOLDERID_RoamingAppData for configuration. */
 	if (platform == 3) {
 		ApplicationDirectoryResolve windows = ApplicationDirectories.resolveStandard();
-		assert(windows.ok());
-		assert(windows.value().cacheRoot() == windows.value().stateRoot() + "\\Cache");
-		assert(windows.value().configRoot() != windows.value().stateRoot());
+		Expect.isTrue(windows.ok());
+		Expect.isTrue(windows.value().cacheRoot() == windows.value().stateRoot() + "\\Cache");
+		Expect.isTrue(windows.value().configRoot() != windows.value().stateRoot());
 	}
 #endif
 	if (platform == 1 || platform == 2 || platform == 3 || platform == 4) {
-		assert(!limited.ok());
-		assert(limited.error().kind() == FS_INVALID_ARGUMENT);
-		assert(limited.error().nativeCode() == ENAMETOOLONG);
+		Expect.isFalse(limited.ok());
+		Expect.isTrue(limited.error().kind() == FS_INVALID_ARGUMENT);
+		Expect.isTrue(limited.error().nativeCode() == ENAMETOOLONG);
 
 		ApplicationDirectoryResolve resolved = ApplicationDirectories.resolveStandard();
-		assert(resolved.ok());
-		assert(ApplicationDirectoryTest.normalized(resolved.value().stateRoot()));
-		assert(ApplicationDirectoryTest.normalized(resolved.value().cacheRoot()));
-		assert(ApplicationDirectoryTest.normalized(resolved.value().configRoot()));
+		Expect.isTrue(resolved.ok());
+		Expect.isTrue(ApplicationDirectoryTest.normalized(resolved.value().stateRoot()));
+		Expect.isTrue(ApplicationDirectoryTest.normalized(resolved.value().cacheRoot()));
+		Expect.isTrue(ApplicationDirectoryTest.normalized(resolved.value().configRoot()));
 	} else {
-		assert(!limited.ok());
-		assert(limited.error().kind() == FS_UNSUPPORTED);
+		Expect.isFalse(limited.ok());
+		Expect.isTrue(limited.error().kind() == FS_UNSUPPORTED);
 	}
 
 	print("PASS: bounded platform application directory roots");

@@ -3,8 +3,8 @@ import Library.System.CLI;
 import Library.System.FileSystem;
 import Library.System.Graph;
 import Library.System.FileSystem.IO;
+import Library.Testing;
 
-#include <assert.h>
 #include <string.h>
 
 GraphNode graphNode(string id, string specPath) {
@@ -32,28 +32,28 @@ int main() {
 	Path.writeAll(graphPath, "{" + "\"name\":\"demo\"," + "\"workspaceRoot\":\"..\"," + "\"default\":[\"final\"]," + "\"required\":[\"seed\",\"final\"]," + "\"nodes\":[" + "{\"id\":\"seed\",\"spec\":\"seed.json\"}," + "{\"id\":\"build\",\"spec\":\"build.json\",\"after\":[\"seed\"],\"args\":{\"arch\":\"x86_64\"}}," + "{\"id\":\"final\",\"spec\":\"final.json\",\"after\":[\"build\"]}" + "]" + "}");
 
 	ExecutionGraph graph = GraphParser.readFile(graphPath);
-	assert(graph.valid());
-	assert(graph.validationError().isEmpty());
-	assert(graph.name == "demo");
-	assert(graph.nodes.length == 3);
-	assert(graph.defaultTargets().length == 1);
-	assert(graph.defaultTargets().get(0) == "final");
-	assert(graph.required.length == 2);
-	assert(graph.required.get(0) == "seed");
-	assert(graph.required.get(1) == "final");
-	assert(graph.node("build").after.get(0) == "seed");
-	assert(graph.node("build").args.get("arch") == "x86_64");
-	assert(graph.resolvedSpecPath(graph.node("seed")).endsWith("seed.json"));
+	Expect.isTrue(graph.valid());
+	Expect.isTrue(graph.validationError().isEmpty());
+	Expect.strEq(graph.name, "demo");
+	Expect.intEq(graph.nodes.length, 3);
+	Expect.intEq(graph.defaultTargets().length, 1);
+	Expect.strEq(graph.defaultTargets().get(0), "final");
+	Expect.intEq(graph.required.length, 2);
+	Expect.strEq(graph.required.get(0), "seed");
+	Expect.strEq(graph.required.get(1), "final");
+	Expect.strEq(graph.node("build").after.get(0), "seed");
+	Expect.strEq(graph.node("build").args.get("arch"), "x86_64");
+	Expect.isTrue(graph.resolvedSpecPath(graph.node("seed")).endsWith("seed.json"));
 
 	CLIArgs cli = CLIArgs.from(["final", "--arg", "force=true", "--arg=arch=aarch64", "ignored"]);
 
 	Map<string, string> parsedArgs = GraphCLI.args(cli, 0);
 	Vector<string> targets = GraphCLI.targets(cli, 0);
-	assert(parsedArgs.get("force") == "true");
-	assert(parsedArgs.get("arch") == "aarch64");
-	assert(targets.length == 2);
-	assert(targets.get(0) == "final");
-	assert(targets.get(1) == "ignored");
+	Expect.strEq(parsedArgs.get("force"), "true");
+	Expect.strEq(parsedArgs.get("arch"), "aarch64");
+	Expect.intEq(targets.length, 2);
+	Expect.strEq(targets.get(0), "final");
+	Expect.strEq(targets.get(1), "ignored");
 
 	CLIArgs badArg = CLIArgs.from(["--arg", "=novalue"]);
 	bool badArgRejected = false;
@@ -62,7 +62,7 @@ int main() {
 	} catch (string error) {
 		badArgRejected = error.contains("Expected --arg key=value");
 	}
-	assert(badArgRejected);
+	Expect.isTrue(badArgRejected);
 
 	// An unreadable file is an I/O error, not an empty graph.
 	bool missingFileRejected = false;
@@ -71,16 +71,16 @@ int main() {
 	} catch (string error) {
 		missingFileRejected = error.contains("Cannot open graph file");
 	}
-	assert(missingFileRejected);
+	Expect.isTrue(missingFileRejected);
 
 	// Field types are checked through the JSON tree, and nested keys that
 	// merely share a name are not mistaken for top-level fields.
 	string nestedPath = PathTools.join(dir, "nested.json");
 	Path.writeAll(nestedPath, "{\"meta\":{\"name\":\"inner\"},\"nodes\":[{\"id\":\"a\",\"spec\":\"a.json\",\"args\":{\"n\":3,\"s\":\"x\\\"y\"}}]}");
 	ExecutionGraph nested = GraphParser.readFile(nestedPath);
-	assert(nested.name == "graph");
-	assert(nested.node("a").args.get("n") == "3");
-	assert(nested.node("a").args.get("s") == "x\"y");
+	Expect.strEq(nested.name, "graph");
+	Expect.strEq(nested.node("a").args.get("n"), "3");
+	Expect.strEq(nested.node("a").args.get("s"), "x\"y");
 	string wrongTypePath = PathTools.join(dir, "wrong-type.json");
 	Path.writeAll(wrongTypePath, "{\"nodes\":[{\"id\":7,\"spec\":\"a.json\"}]}");
 	bool wrongTypeRejected = false;
@@ -89,60 +89,60 @@ int main() {
 	} catch (string error) {
 		wrongTypeRejected = error.contains("Graph field id must be a string");
 	}
-	assert(wrongTypeRejected);
+	Expect.isTrue(wrongTypeRejected);
 
 	GraphTraversal traversal = GraphTraversal(graph);
 	Vector<string> order = traversal.order(["final"]);
-	assert(traversal.ok());
-	assert(order.length == 3);
-	assert(order.get(0) == "seed");
-	assert(order.get(1) == "build");
-	assert(order.get(2) == "final");
-	assert(traversal.done.contains("seed"));
-	assert(traversal.done.contains("build"));
-	assert(traversal.done.contains("final"));
+	Expect.isTrue(traversal.ok());
+	Expect.intEq(order.length, 3);
+	Expect.strEq(order.get(0), "seed");
+	Expect.strEq(order.get(1), "build");
+	Expect.strEq(order.get(2), "final");
+	Expect.isTrue(traversal.done.contains("seed"));
+	Expect.isTrue(traversal.done.contains("build"));
+	Expect.isTrue(traversal.done.contains("final"));
 	Vector<string> secondOrder = traversal.order(["build"]);
-	assert(secondOrder.length == 2);
-	assert(secondOrder.get(0) == "seed");
-	assert(secondOrder.get(1) == "build");
+	Expect.intEq(secondOrder.length, 2);
+	Expect.strEq(secondOrder.get(0), "seed");
+	Expect.strEq(secondOrder.get(1), "build");
 
 	// visit() on a fresh traversal indexes the graph itself; it does not
 	// depend on an earlier order() call.
 	GraphTraversal visited = GraphTraversal(graph);
-	assert(visited.visit("build") == 0);
-	assert(visited.ok());
-	assert(visited.ordered.length == 2);
-	assert(visited.ordered.get(0) == "seed");
-	assert(visited.ordered.get(1) == "build");
-	assert(visited.visit("final") == 0);
-	assert(visited.ordered.length == 3 && visited.ordered.get(2) == "final");
-	assert(visited.visit("missing") == 1);
-	assert(visited.error.contains("Unknown graph node: missing"));
+	Expect.intEq(visited.visit("build"), 0);
+	Expect.isTrue(visited.ok());
+	Expect.intEq(visited.ordered.length, 2);
+	Expect.strEq(visited.ordered.get(0), "seed");
+	Expect.strEq(visited.ordered.get(1), "build");
+	Expect.intEq(visited.visit("final"), 0);
+	Expect.isTrue(visited.ordered.length == 3 && visited.ordered.get(2) == "final");
+	Expect.intEq(visited.visit("missing"), 1);
+	Expect.isTrue(visited.error.contains("Unknown graph node: missing"));
 
 	var duplicate = graphWith([graphNode("a", "a.json"), graphNode("a", "other.json")]);
-	assert(!duplicate.valid());
-	assert(duplicate.validationError().contains("Duplicate graph node id: a"));
+	Expect.isFalse(duplicate.valid());
+	Expect.isTrue(duplicate.validationError().contains("Duplicate graph node id: a"));
 
 	var missingParent = graphWith([graphNodeAfter("a", "a.json", ["missing"])]);
-	assert(missingParent.validationError().contains("depends on missing node: missing"));
+	Expect.isTrue(missingParent.validationError().contains("depends on missing node: missing"));
 
 	// A node is switched off by giving the reason. It stays in the graph and in
 	// `required`, and nothing that still runs may depend on it.
 	string offPath = PathTools.join(dir, "off.json");
 	Path.writeAll(offPath, "{" + "\"required\":[\"seed\",\"old\",\"older\"]," + "\"nodes\":[" + "{\"id\":\"seed\",\"spec\":\"seed.json\"}," + "{\"id\":\"old\",\"spec\":\"old.json\",\"after\":[\"seed\"],\"disabled\":\" the host no longer does this \"}," + "{\"id\":\"older\",\"spec\":\"older.json\",\"after\":[\"old\"],\"disabled\":\"it follows a disabled node\"}" + "]" + "}");
 	ExecutionGraph off = GraphParser.readFile(offPath);
-	assert(off.node("seed").enabled());
-	assert(!off.node("old").enabled());
-	assert(off.node("old").disabled == "the host no longer does this");
-	assert(off.required.length == 3);
+	Expect.isTrue(off.node("seed").enabled());
+	Expect.isFalse(off.node("old").enabled());
+	Expect.strEq(off.node("old").disabled, "the host no longer does this");
+	Expect.intEq(off.required.length, 3);
 	Vector<string> stillRun = off.enabledTargets(off.required);
-	assert(stillRun.length == 1 && stillRun.get(0) == "seed");
+	Expect.isTrue(stillRun.length == 1 && stillRun.get(0) == "seed");
 
 	var dependsOnDisabled = graphWith([graphNode("a", "a.json"), graphNodeAfter("b", "b.json", ["a"])]);
 	dependsOnDisabled.nodes.get(0).disabled = "switched off";
-	assert(dependsOnDisabled.validationError().contains("Graph node b depends on disabled node: a"));
+	Expect.isTrue(dependsOnDisabled.validationError().contains("Graph node b depends on disabled node: a"));
 	dependsOnDisabled.nodes.get(1).disabled = "switched off with it";
-	assert(dependsOnDisabled.valid());
+	Expect.isTrue(dependsOnDisabled.valid());
 
 	Path.writeAll(offPath, "{\"nodes\":[{\"id\":\"a\",\"spec\":\"a.json\",\"disabled\":\"  \"}]}");
 	bool refused = false;
@@ -151,33 +151,33 @@ int main() {
 	} catch (string error) {
 		refused = error.contains("Graph node a is disabled without a reason");
 	}
-	assert(refused);
+	Expect.isTrue(refused);
 
 	var missingDefault = graphWith([graphNode("a", "a.json")]);
 	missingDefault.defaults.push("missing");
-	assert(missingDefault.validationError().contains("Graph default target is missing: missing"));
+	Expect.isTrue(missingDefault.validationError().contains("Graph default target is missing: missing"));
 
 	var missingRequired = graphWith([graphNode("a", "a.json")]);
 	missingRequired.required.push("missing");
-	assert(missingRequired.validationError().contains("Graph required target is missing: missing"));
+	Expect.isTrue(missingRequired.validationError().contains("Graph required target is missing: missing"));
 
 	var missingSpec = graphWith([graphNode("a", "")]);
-	assert(missingSpec.validationError().contains("Graph node a is missing spec"));
+	Expect.isTrue(missingSpec.validationError().contains("Graph node a is missing spec"));
 
 	var cyclic = graphWith([
 		graphNodeAfter("a", "a.json", ["b"]),
 		graphNodeAfter("b", "b.json", ["a"])
 	]);
-	assert(cyclic.validationError().contains("Cycle in graph"));
+	Expect.isTrue(cyclic.validationError().contains("Cycle in graph"));
 	GraphTraversal cycle = GraphTraversal(cyclic);
 	cycle.order(["a"]);
-	assert(!cycle.ok());
-	assert(cycle.error.contains("Cycle in graph"));
+	Expect.isFalse(cycle.ok());
+	Expect.isTrue(cycle.error.contains("Cycle in graph"));
 
 	GraphTraversal unknown = GraphTraversal(graph);
 	unknown.order(["missing"]);
-	assert(!unknown.ok());
-	assert(unknown.error.contains("Unknown graph node: missing"));
+	Expect.isFalse(unknown.ok());
+	Expect.isTrue(unknown.error.contains("Unknown graph node: missing"));
 
 	// Traversal uses explicit frames, so deep graphs do not consume the C
 	// call stack. Keep the fixture large enough to catch recursive lowering
@@ -192,10 +192,10 @@ int main() {
 	var deepGraph = graphWith(deepNodes);
 	GraphTraversal deep = GraphTraversal(deepGraph);
 	Vector<string> deepOrder = deep.order(["node-1499"]);
-	assert(deep.ok());
-	assert(deepOrder.length == 1500);
-	assert(deepOrder.first() == "node-0");
-	assert(deepOrder.last() == "node-1499");
+	Expect.isTrue(deep.ok());
+	Expect.intEq(deepOrder.length, 1500);
+	Expect.strEq(deepOrder.first(), "node-0");
+	Expect.strEq(deepOrder.last(), "node-1499");
 
 	print("PASS: test_stdlib_graph");
 	return 0;

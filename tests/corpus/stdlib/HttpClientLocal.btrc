@@ -3,15 +3,15 @@
 import Library.System.FileSystem;
 import Library.Net.HTTP.HTTPClient;
 import Library.System.Platform;
+import Library.Testing;
 
-#include <assert.h>
 #include <sys/stat.h>
 
 int main() {
 	string oldPath = Environment.get("PATH", "");
 	string oldTemp = Environment.get("TMPDIR", "/tmp");
 	string fixture = FileSystem.tempDir("btrc-http-client-test");
-	assert(!fixture.isEmpty());
+	Expect.isTrue(!fixture.isEmpty());
 	string curlPath = PathTools.join(fixture, "curl");
 	string argumentLog = PathTools.join(fixture, "argv.log");
 #if defined(__ANDROID__)
@@ -19,11 +19,11 @@ int main() {
 #else
 	string script = "#!/bin/sh\n" + "body=''\n" + ": > \"$BTRC_CURL_LOG\"\n" + "for item in \"$@\"; do printf '%s\\n' \"$item\" >> \"$BTRC_CURL_LOG\"; done\n" + "while [ \"$#\" -gt 0 ]; do\n" + "  case \"$1\" in\n" + "    --data-binary) [ \"$2\" = '@-' ] || exit 70; body=$(cat); shift 2 ;;\n" + "    --proto|--proto-redir|--max-time|--max-filesize|--request|--write-out|--header) shift 2 ;;\n" + "    --) shift; break ;;\n" + "    *) shift ;;\n" + "  esac\n" + "done\n" + "if [ -n \"$body\" ]; then printf '%s' \"$body\"; " + "else printf 'local-response'; fi\n" + "printf '\\n__BTRC_HTTP_STATUS__:201'\n";
 #endif
-	assert(FileSystem.writeText(curlPath, script));
-	assert(chmod(curlPath, 0o700) == 0);
-	assert(setenv("PATH", fixture + ":" + oldPath, 1) == 0);
-	assert(setenv("TMPDIR", fixture, 1) == 0);
-	assert(setenv("BTRC_CURL_LOG", argumentLog, 1) == 0);
+	Expect.isTrue(FileSystem.writeText(curlPath, script));
+	Expect.isTrue(chmod(curlPath, 0o700) == 0);
+	Expect.isTrue(setenv("PATH", fixture + ":" + oldPath, 1) == 0);
+	Expect.isTrue(setenv("TMPDIR", fixture, 1) == 0);
+	Expect.isTrue(setenv("BTRC_CURL_LOG", argumentLog, 1) == 0);
 
 	string injectionMarker = PathTools.join(fixture, "shell-injection");
 	Vector<string> headers = [
@@ -35,62 +35,62 @@ int main() {
 	/* Apple targets use native URLSession/Network.framework and never run curl,
 	 * even when a curl executable sits first on PATH. */
 	HTTPClientResponse get = client.get("https://unused.invalid", headers);
-	assert(get.status == 0);
-	assert(!get.error.isEmpty());
-	assert(!FileSystem.exists(argumentLog));
-	assert(!FileSystem.exists(injectionMarker));
+	Expect.isTrue(get.status == 0);
+	Expect.isTrue(!get.error.isEmpty());
+	Expect.isTrue(!FileSystem.exists(argumentLog));
+	Expect.isTrue(!FileSystem.exists(injectionMarker));
 
 	HTTPClientResponse getWithBody = client.request("GET", "https://unused.invalid", headers, "body");
-	assert(getWithBody.status == 0);
-	assert(!FileSystem.exists(argumentLog));
+	Expect.isTrue(getWithBody.status == 0);
+	Expect.isTrue(!FileSystem.exists(argumentLog));
 
 	HTTPClientResponse unsupported = client.get("file:///etc/passwd", headers);
-	assert(unsupported.status == 0);
-	assert(unsupported.error.contains("unsupported URL scheme"));
-	assert(!FileSystem.exists(argumentLog));
+	Expect.isTrue(unsupported.status == 0);
+	Expect.isTrue(unsupported.error.contains("unsupported URL scheme"));
+	Expect.isTrue(!FileSystem.exists(argumentLog));
 
 	Vector<string> remaining = FileSystem.listDir(fixture);
-	assert(remaining.length == 1);
+	Expect.isTrue(remaining.length == 1);
 #elif defined(__ANDROID__)
 	HTTPClientResponse get = client.get("https://unused.invalid", headers);
-	assert(get.status == 0);
-	assert(get.body.isEmpty());
-	assert(get.error == "HTTPS on Android requires an Android application VM");
-	assert(!FileSystem.exists(argumentLog));
-	assert(!FileSystem.exists(injectionMarker));
+	Expect.isTrue(get.status == 0);
+	Expect.isTrue(get.body.isEmpty());
+	Expect.isTrue(get.error == "HTTPS on Android requires an Android application VM");
+	Expect.isTrue(!FileSystem.exists(argumentLog));
+	Expect.isTrue(!FileSystem.exists(injectionMarker));
 
 	HTTPClientResponse post = client.post("https://unused.invalid", headers, "request-body");
-	assert(post.status == 0);
-	assert(post.body.isEmpty());
-	assert(post.error == "HTTPS on Android requires an Android application VM");
-	assert(!FileSystem.exists(argumentLog));
+	Expect.isTrue(post.status == 0);
+	Expect.isTrue(post.body.isEmpty());
+	Expect.isTrue(post.error == "HTTPS on Android requires an Android application VM");
+	Expect.isTrue(!FileSystem.exists(argumentLog));
 
 	HTTPClientResponse unsupported = client.get("file:///etc/passwd", headers);
-	assert(unsupported.status == 0);
-	assert(unsupported.error.contains("unsupported URL scheme"));
+	Expect.isTrue(unsupported.status == 0);
+	Expect.isTrue(unsupported.error.contains("unsupported URL scheme"));
 
 	/* Standalone Android never invokes curl and leaves no capture files behind. */
 	Vector<string> remaining = FileSystem.listDir(fixture);
-	assert(remaining.length == 1);
+	Expect.isTrue(remaining.length == 1);
 #else
 	/* Linux uses first-party TLS and must never invoke curl on PATH even when
 	 * SSL_CERT_DIR is configured. */
 	bool hadCertDir = Environment.has("SSL_CERT_DIR");
 	string oldCertDir = Environment.get("SSL_CERT_DIR", "");
-	assert(setenv("no_proxy", "*", 1) == 0);
-	assert(setenv("SSL_CERT_DIR", fixture, 1) == 0);
+	Expect.isTrue(setenv("no_proxy", "*", 1) == 0);
+	Expect.isTrue(setenv("SSL_CERT_DIR", fixture, 1) == 0);
 	HTTPClientResponse get = client.get("https://unused.invalid", headers);
-	assert(get.status == 0);
-	assert(!get.error.isEmpty());
-	assert(!FileSystem.exists(argumentLog));
-	assert(!FileSystem.exists(injectionMarker));
+	Expect.isTrue(get.status == 0);
+	Expect.isTrue(!get.error.isEmpty());
+	Expect.isTrue(!FileSystem.exists(argumentLog));
+	Expect.isTrue(!FileSystem.exists(injectionMarker));
 
 	HTTPClientResponse unsupported = client.get("file:///etc/passwd", headers);
-	assert(unsupported.status == 0);
-	assert(unsupported.error.contains("unsupported URL scheme"));
+	Expect.isTrue(unsupported.status == 0);
+	Expect.isTrue(unsupported.error.contains("unsupported URL scheme"));
 
 	Vector<string> remaining = FileSystem.listDir(fixture);
-	assert(remaining.length == 1);
+	Expect.isTrue(remaining.length == 1);
 	if (hadCertDir) {
 		setenv("SSL_CERT_DIR", oldCertDir, 1);
 	} else {
@@ -101,7 +101,7 @@ int main() {
 	setenv("PATH", oldPath, 1);
 	setenv("TMPDIR", oldTemp, 1);
 	unsetenv("BTRC_CURL_LOG");
-	assert(FileSystem.removeRecursive(fixture) == 0);
+	Expect.isTrue(FileSystem.removeRecursive(fixture) == 0);
 	print("PASS: test_stdlib_http_client_local");
 	return 0;
 }

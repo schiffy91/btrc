@@ -3,30 +3,29 @@
  * in-memory strings. Hermetic: a fresh temp dir, removed at the end. */
 import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_jsonf");
-	assert(FileSystem.isDir(dir));
+	Expect.isTrue(FileSystem.isDir(dir));
 	string path = PathTools.join(dir, "o.json");
 
 	/* Build an object and write it to disk. */
 	JSONValue o = JSONValue.makeObject();
 	o.set("n", JSONValue.makeInt(42));
 	o.set("s", JSONValue.makeString("hi"));
-	assert(Path.writeAll(path, o.document()));
-	assert(FileSystem.isFile(path));
-	assert(Path.readAll(path) == "{\n  \"n\": 42,\n  \"s\": \"hi\"\n}\n");
+	Expect.isTrue(Path.writeAll(path, o.document()));
+	Expect.isTrue(FileSystem.isFile(path));
+	Expect.strEq(Path.readAll(path), "{\n  \"n\": 42,\n  \"s\": \"hi\"\n}\n");
 
 	/* Read it back through the recursive JSONValue parser. */
-	JSONValue r = JSONValue.parse(Path.readAll(path));
-	assert(r.isObject());
-	assert(r.get("n").asInt() == 42);
-	assert(r.get("s").asString() == "hi");
+	JSONValue r = Path.readJSON(path);
+	Expect.isTrue(r.isObject());
+	Expect.intEq(r.get("n").asInt(), 42);
+	Expect.strEq(r.get("s").asString(), "hi");
 
 	FileSystem.removeRecursive(dir);
-	assert(!FileSystem.exists(dir));
+	Expect.isFalse(FileSystem.exists(dir));
 
 	print("PASS: test_stdlib_json_file_roundtrip");
 	return 0;

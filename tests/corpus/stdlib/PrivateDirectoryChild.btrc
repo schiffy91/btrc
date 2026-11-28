@@ -3,8 +3,8 @@
  * the cost of the parent's descriptor. POSIX calls are test setup only. */
 import Library.System.FileSystem;
 import Library.System.FileSystem.FileSystemHandles;
+import Library.Testing;
 
-#include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -14,7 +14,7 @@ import Library.System.FileSystem.FileSystemHandles;
 
 /* Windows grants access through access lists, not mode bits; the support file
  * reads and rewrites DACLs without the provider's code. */
-import ../native/filesystem_windows/WindowsFileSystemSupport.c
+import ../../native/filesystem_windows/WindowsFileSystemSupport.c
 
 extern int btrcTestOwnerOnly(string path);
 extern int btrcTestWidenAccess(string path);
@@ -48,64 +48,64 @@ int exactMode(string path) {
 
 int main() {
 	TemporaryDirectoryOpen temporaryOpen = FileSystem.createTemporaryDirectory("btrc_private_directory_child");
-	assert(temporaryOpen.ok());
+	Expect.isTrue(temporaryOpen.ok());
 	TemporaryDirectory temporary = temporaryOpen.value();
 	string rootPath = PathTools.join(temporary.path(), "root");
 	PrivateDirectoryOpen rootOpen = FileSystem.openPrivateDirectory(rootPath);
-	assert(rootOpen.ok());
+	Expect.isTrue(rootOpen.ok());
 	PrivateDirectory root = rootOpen.value();
 	int baseline = descriptorCount();
 
 	PrivateDirectoryOpen created = root.openChildDirectory("entry");
-	assert(created.ok());
+	Expect.isTrue(created.ok());
 	PrivateDirectory entry = created.value();
-	assert(entry.path() == PathTools.join(rootPath, "entry"));
-	assert(exactMode(entry.path()) == 448);
-	assert(entry.validatePath().ok());
+	Expect.strEq(entry.path(), PathTools.join(rootPath, "entry"));
+	Expect.intEq(exactMode(entry.path()), 448);
+	Expect.isTrue(entry.validatePath().ok());
 	ExclusiveLeaseOpen leaseOpen = entry.acquireExclusiveLease(".lock", true);
-	assert(leaseOpen.ok());
+	Expect.isTrue(leaseOpen.ok());
 	ExclusiveFileLease lease = leaseOpen.value();
-	assert(lease.replaceRegularChildDurably("data.bin", Bytes.fromString("kept")).ok());
-	assert(lease.close().ok());
-	assert(entry.close().ok());
-	assert(descriptorCount() == baseline);
+	Expect.isTrue(lease.replaceRegularChildDurably("data.bin", Bytes.fromString("kept")).ok());
+	Expect.isTrue(lease.close().ok());
+	Expect.isTrue(entry.close().ok());
+	Expect.intEq(descriptorCount(), baseline);
 
 	PrivateDirectoryOpen reopened = root.openChildDirectory("entry");
-	assert(reopened.ok());
+	Expect.isTrue(reopened.ok());
 	PrivateDirectory again = reopened.value();
 	ExclusiveLeaseOpen againLease = again.acquireExclusiveLease(".lock", true);
-	assert(againLease.ok());
+	Expect.isTrue(againLease.ok());
 	PrivateFileRead read = againLease.value().readRegularChild("data.bin", 64);
-	assert(read.isRead() && read.bytes().toString() == "kept");
-	assert(againLease.value().close().ok());
-	assert(again.close().ok());
+	Expect.isTrue(read.isRead() && read.bytes().toString() == "kept");
+	Expect.isTrue(againLease.value().close().ok());
+	Expect.isTrue(again.close().ok());
 
-	assert(root.openChildDirectory("").error().kind() == FS_INVALID_ARGUMENT);
-	assert(root.openChildDirectory(".").error().kind() == FS_INVALID_ARGUMENT);
-	assert(root.openChildDirectory("..").error().kind() == FS_INVALID_ARGUMENT);
-	assert(root.openChildDirectory("a/b").error().kind() == FS_INVALID_ARGUMENT);
+	Expect.isTrue(root.openChildDirectory("").error().kind() == FS_INVALID_ARGUMENT);
+	Expect.isTrue(root.openChildDirectory(".").error().kind() == FS_INVALID_ARGUMENT);
+	Expect.isTrue(root.openChildDirectory("..").error().kind() == FS_INVALID_ARGUMENT);
+	Expect.isTrue(root.openChildDirectory("a/b").error().kind() == FS_INVALID_ARGUMENT);
 
 	string target = PathTools.join(temporary.path(), "elsewhere");
-	assert(mkdir(target, (mode_t)0o700) == 0);
+	Expect.intEq(mkdir(target, (mode_t)0o700), 0);
 #if defined(_WIN32)
-	assert(FileSystem.symlink(target, PathTools.join(rootPath, "linked")) == 0);
+	Expect.isTrue(FileSystem.symlink(target, PathTools.join(rootPath, "linked")) == 0);
 #else
-	assert(symlink(target, PathTools.join(rootPath, "linked")) == 0);
+	Expect.intEq(symlink(target, PathTools.join(rootPath, "linked")), 0);
 #endif
-	assert(!root.openChildDirectory("linked").ok());
+	Expect.isFalse(root.openChildDirectory("linked").ok());
 
-	assert(mkdir(PathTools.join(rootPath, "shared"), (mode_t)0o755) == 0);
+	Expect.intEq(mkdir(PathTools.join(rootPath, "shared"), (mode_t)0o755), 0);
 #if defined(_WIN32)
-	assert(btrcTestWidenAccess(PathTools.join(rootPath, "shared")) == 0);
+	Expect.isTrue(btrcTestWidenAccess(PathTools.join(rootPath, "shared")) == 0);
 #else
-	assert(chmod(PathTools.join(rootPath, "shared"), (mode_t)0o755) == 0);
+	Expect.intEq(chmod(PathTools.join(rootPath, "shared"), (mode_t)0o755), 0);
 #endif
-	assert(root.openChildDirectory("shared").error().kind() == FS_ACCESS_DENIED);
-	assert(descriptorCount() == baseline);
+	Expect.isTrue(root.openChildDirectory("shared").error().kind() == FS_ACCESS_DENIED);
+	Expect.intEq(descriptorCount(), baseline);
 
-	assert(root.validatePath().ok());
-	assert(root.close().ok());
-	assert(!root.openChildDirectory("entry").ok());
+	Expect.isTrue(root.validatePath().ok());
+	Expect.isTrue(root.close().ok());
+	Expect.isFalse(root.openChildDirectory("entry").ok());
 	printf("PASS: private child directories\n");
 	return 0;
 }

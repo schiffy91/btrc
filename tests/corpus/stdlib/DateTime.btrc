@@ -1,53 +1,51 @@
 /* Test stdlib DateTime and Timer */
-import Library.Core.Time.DateTime;
-import Library.Core.Time.Timer;
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// DateTime construction
 	DateTime dt = DateTime(2025, 6, 15, 10, 30, 45);
-	assert(dt.year == 2025);
-	assert(dt.month == 6);
-	assert(dt.day == 15);
-	assert(dt.hour == 10);
-	assert(dt.minute == 30);
-	assert(dt.second == 45);
+	Expect.intEq(dt.year, 2025);
+	Expect.intEq(dt.month, 6);
+	Expect.intEq(dt.day, 15);
+	Expect.intEq(dt.hour, 10);
+	Expect.intEq(dt.minute, 30);
+	Expect.intEq(dt.second, 45);
 
 	// Default params (hour, minute, second default to 0)
 	DateTime dt2 = DateTime(2024, 1, 1);
-	assert(dt2.hour == 0);
-	assert(dt2.minute == 0);
-	assert(dt2.second == 0);
+	Expect.intEq(dt2.hour, 0);
+	Expect.intEq(dt2.minute, 0);
+	Expect.intEq(dt2.second, 0);
 
 	// format()
 	string formatted = dt.format();
-	assert(formatted == "2025-06-15 10:30:45");
+	Expect.strEq(formatted, "2025-06-15 10:30:45");
 
 	// dateString()
 	string ds = dt.dateString();
-	assert(ds == "2025-06-15");
+	Expect.strEq(ds, "2025-06-15");
 
 	// timeString()
 	string ts = dt.timeString();
-	assert(ts == "10:30:45");
+	Expect.strEq(ts, "10:30:45");
 
 	// DateTime.now() returns sane values
 	DateTime now = DateTime.now();
-	assert(now.year >= 2025);
-	assert(now.month >= 1 && now.month <= 12);
-	assert(now.day >= 1 && now.day <= 31);
+	Expect.isTrue(now.year >= 2025);
+	Expect.isTrue(now.month >= 1 && now.month <= 12);
+	Expect.isTrue(now.day >= 1 && now.day <= 31);
 
 	// Timer
 	Timer timer = Timer();
 	timer.start();
 	float e1 = timer.elapsed();
-	assert(e1 >= 0.0f);
+	Expect.isTrue(e1 >= 0.0f);
 	timer.stop();
 	float e2 = timer.elapsed();
-	assert(e2 >= 0.0f);
+	Expect.isTrue(e2 >= 0.0f);
 	timer.reset();
-	assert(timer.elapsed() >= 0.0f);
+	Expect.isTrue(timer.elapsed() >= 0.0f);
 
 	print("PASS: test_stdlib_datetime");
 	return 0;

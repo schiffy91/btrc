@@ -3,16 +3,15 @@ import Library.System.FileSystem;
 import Library.System.FileSystem.FileSystemHandles;
 import Library.System.FileSystem.FileTree;
 import Library.System.FileSystem.IO;
-
-#include <assert.h>
+import Library.Testing;
 
 FileRevision snapshotTree(string path, FileTreeLimits limits) {
 	FileTreeSnapshotOpen opened = FileSystem.openFileTreeSnapshot(path, limits);
-	assert(opened.ok());
+	Expect.isTrue(opened.ok());
 	FileTreeSnapshot snapshot = opened.value();
 	for (int stepCount = 0; stepCount < 256; stepCount++) {
 		FileTreeSnapshotStep step = snapshot.advance();
-		assert(step.kind() != FILE_TREE_SNAPSHOT_FAILED);
+		Expect.isTrue(step.kind() != FILE_TREE_SNAPSHOT_FAILED);
 		if (step.kind() == FILE_TREE_SNAPSHOT_COMPLETE) {
 			return step.revision();
 		}
@@ -22,76 +21,76 @@ FileRevision snapshotTree(string path, FileTreeLimits limits) {
 
 FileSystemError boundedFailure(string path, FileTreeLimits limits) {
 	FileTreeSnapshotOpen opened = FileSystem.openFileTreeSnapshot(path, limits);
-	assert(opened.ok());
+	Expect.isTrue(opened.ok());
 	FileTreeSnapshot snapshot = opened.value();
 	for (int stepCount = 0; stepCount < 256; stepCount++) {
 		FileTreeSnapshotStep step = snapshot.advance();
 		if (step.kind() == FILE_TREE_SNAPSHOT_FAILED) {
 			return step.error();
 		}
-		assert(step.kind() != FILE_TREE_SNAPSHOT_COMPLETE);
+		Expect.isTrue(step.kind() != FILE_TREE_SNAPSHOT_COMPLETE);
 	}
 	throw "bounded file tree snapshot did not fail";
 }
 
 int main() {
 	TemporaryDirectoryOpen temporaryOpen = FileSystem.createTemporaryDirectory("btrc_file_tree_real");
-	assert(temporaryOpen.ok());
+	Expect.isTrue(temporaryOpen.ok());
 	TemporaryDirectory temporary = temporaryOpen.value();
 	string root = temporary.path();
 	string child = PathTools.join(root, "child");
-	assert(FileSystem.mkdir(child, 0o700) == 0);
-	assert(FileSystem.writeText(PathTools.join(root, "b.txt"), "bravo"));
-	assert(FileSystem.writeText(PathTools.join(root, "a.txt"), "alpha"));
+	Expect.intEq(FileSystem.mkdir(child, 0o700), 0);
+	Expect.isTrue(FileSystem.writeText(PathTools.join(root, "b.txt"), "bravo"));
+	Expect.isTrue(FileSystem.writeText(PathTools.join(root, "a.txt"), "alpha"));
 	string nested = PathTools.join(child, "nested.txt");
-	assert(FileSystem.writeText(nested, "nested"));
+	Expect.isTrue(FileSystem.writeText(nested, "nested"));
 
 	FileTreeLimits limits = FileTreeLimits(8, 32, 128, 16384);
 	int baseline = FileSystem.ownedHandleInventory().openCount();
 	FileRevision first = snapshotTree(root, limits);
-	assert(FileSystem.ownedHandleInventory().openCount() == baseline);
+	Expect.intEq(FileSystem.ownedHandleInventory().openCount(), baseline);
 	FileRevision same = snapshotTree(root, limits);
-	assert(first == same);
-	assert(FileSystem.ownedHandleInventory().openCount() == baseline);
+	Expect.isTrue(first == same);
+	Expect.intEq(FileSystem.ownedHandleInventory().openCount(), baseline);
 
-	assert(FileSystem.writeText(nested, "nested replacement"));
+	Expect.isTrue(FileSystem.writeText(nested, "nested replacement"));
 	FileRevision changed = snapshotTree(root, limits);
-	assert(first != changed);
-	assert(FileSystem.ownedHandleInventory().openCount() == baseline);
+	Expect.isTrue(first != changed);
+	Expect.intEq(FileSystem.ownedHandleInventory().openCount(), baseline);
 
 	FileSystemError entryLimit = boundedFailure(root, FileTreeLimits(8, 2, 128, 16384));
-	assert(entryLimit.kind() == FS_RESOURCE_EXHAUSTED);
-	assert(FileSystem.ownedHandleInventory().openCount() == baseline);
+	Expect.isTrue(entryLimit.kind() == FS_RESOURCE_EXHAUSTED);
+	Expect.intEq(FileSystem.ownedHandleInventory().openCount(), baseline);
 	FileSystemError depthLimit = boundedFailure(root, FileTreeLimits(0, 32, 128, 16384));
-	assert(depthLimit.kind() == FS_RESOURCE_EXHAUSTED);
-	assert(FileSystem.ownedHandleInventory().openCount() == baseline);
+	Expect.isTrue(depthLimit.kind() == FS_RESOURCE_EXHAUSTED);
+	Expect.intEq(FileSystem.ownedHandleInventory().openCount(), baseline);
 	FileSystemError nameLimit = boundedFailure(root, FileTreeLimits(8, 32, 2, 16384));
-	assert(nameLimit.kind() == FS_RESOURCE_EXHAUSTED);
-	assert(FileSystem.ownedHandleInventory().openCount() == baseline);
+	Expect.isTrue(nameLimit.kind() == FS_RESOURCE_EXHAUSTED);
+	Expect.intEq(FileSystem.ownedHandleInventory().openCount(), baseline);
 
 	string link = PathTools.join(root, "link");
-	assert(FileSystem.symlink(nested, link) == 0);
+	Expect.intEq(FileSystem.symlink(nested, link), 0);
 	FileSystemError unsupported = boundedFailure(root, limits);
-	assert(unsupported.kind() == FS_UNSUPPORTED);
-	assert(FileSystem.ownedHandleInventory().openCount() == baseline);
-	assert(FileSystem.removeRecursive(link) == 0);
+	Expect.isTrue(unsupported.kind() == FS_UNSUPPORTED);
+	Expect.intEq(FileSystem.ownedHandleInventory().openCount(), baseline);
+	Expect.intEq(FileSystem.removeRecursive(link), 0);
 
 	FileTreeSnapshotOpen cancelledOpen = FileSystem.openFileTreeSnapshot(root, limits);
-	assert(cancelledOpen.ok());
+	Expect.isTrue(cancelledOpen.ok());
 	FileTreeSnapshot cancelled = cancelledOpen.value();
-	assert(cancelled.advance().kind() == FILE_TREE_SNAPSHOT_ADVANCED);
-	assert(cancelled.close().kind() == FS_CLOSED_NOW);
-	assert(cancelled.close().kind() == FS_ALREADY_CLOSED);
-	assert(FileSystem.ownedHandleInventory().openCount() == baseline);
+	Expect.isTrue(cancelled.advance().kind() == FILE_TREE_SNAPSHOT_ADVANCED);
+	Expect.isTrue(cancelled.close().kind() == FS_CLOSED_NOW);
+	Expect.isTrue(cancelled.close().kind() == FS_ALREADY_CLOSED);
+	Expect.intEq(FileSystem.ownedHandleInventory().openCount(), baseline);
 
 	FileSnapshotResult nestedSnapshot = FileSystem.inspectExact(nested);
-	assert(nestedSnapshot.ok());
+	Expect.isTrue(nestedSnapshot.ok());
 	FileRevision direct = FileSystem.revision(nestedSnapshot.value());
 	FileRevisionBuilder builder = FileRevisionBuilder();
 	builder.appendSnapshot(nestedSnapshot.value());
-	assert(direct == builder.revision());
+	Expect.isTrue(direct == builder.revision());
 
-	assert(temporary.close().kind() == FS_CLOSED_NOW);
+	Expect.isTrue(temporary.close().kind() == FS_CLOSED_NOW);
 	print("PASS: deterministic bounded file tree snapshots");
 	return 0;
 }

@@ -1,8 +1,7 @@
 /* Random instances own their streams, and randint handles the full signed-int
  * domain without overflowing its inclusive span calculation. */
 import Library.Core.Math.Random;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	Random left = new Random();
@@ -13,8 +12,8 @@ int main() {
 	/* Equal seeds stay equal even when calls are interleaved.  A process-global
      * rand() stream would make each object consume a different position. */
 	for i in range(64) {
-		assert(left.randint(-1000000000, 1000000000) == right.randint(-1000000000, 1000000000));
-		assert(left.random() == right.random());
+		Expect.intEq(left.randint(-1000000000, 1000000000), right.randint(-1000000000, 1000000000));
+		Expect.isTrue(left.random() == right.random());
 	}
 
 	/* Random operations must not reseed or consume the C library's unrelated
@@ -23,11 +22,11 @@ int main() {
 	int expectedFirst = rand();
 	int expectedSecond = rand();
 	srand(98765);
-	assert(rand() == expectedFirst);
+	Expect.intEq(rand(), expectedFirst);
 	left.seed(9);
 	left.randint(0, 100);
 	left.random();
-	assert(rand() == expectedSecond);
+	Expect.intEq(rand(), expectedSecond);
 
 	int minInt = -2147483647 - 1;
 	int maxInt = 2147483647;
@@ -41,11 +40,11 @@ int main() {
 			sawNonNegative = true;
 		}
 	}
-	assert(sawNegative && sawNonNegative);
+	Expect.isTrue(sawNegative && sawNonNegative);
 
 	/* Swapping the extreme endpoints uses the same overflow-safe path. */
 	int swapped = left.randint(maxInt, minInt);
-	assert(swapped >= minInt && swapped <= maxInt);
+	Expect.isTrue(swapped >= minInt && swapped <= maxInt);
 
 	delete right;
 	delete left;

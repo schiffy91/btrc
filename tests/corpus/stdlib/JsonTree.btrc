@@ -2,149 +2,148 @@
  * \uXXXX unescape, malformed-input safety, deep nesting. Output is fully
  * deterministic (no raw float formatting in the printed lines). */
 
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 int main() {
 	/* ---- Parse + navigate a nested document --------------------------- */
 	var doc = JSONValue.parse("{\"a\":{\"b\":[1,2.5,true,null,\"x\\\"y\"]},\"c\":-3e2}");
-	assert(!doc.isError());
-	assert(doc.isObject());
-	assert(doc.length == 2);
+	Expect.isFalse(doc.isError());
+	Expect.isTrue(doc.isObject());
+	Expect.intEq(doc.length, 2);
 
 	var a = doc.get("a");
-	assert(a.isObject());
+	Expect.isTrue(a.isObject());
 	var b = a.get("b");
-	assert(b.isArray());
-	assert(b.length == 5);
+	Expect.isTrue(b.isArray());
+	Expect.intEq(b.length, 5);
 
-	assert(b.at(0).isNumber());
-	assert(b.at(0).isInt());
-	assert(b.at(0).asInt() == 1);
+	Expect.isTrue(b.at(0).isNumber());
+	Expect.isTrue(b.at(0).isInt());
+	Expect.intEq(b.at(0).asInt(), 1);
 
-	assert(b.at(1).isNumber());
-	assert(!b.at(1).isInt());
-	assert(b.at(1).asFloat() == 2.5);
+	Expect.isTrue(b.at(1).isNumber());
+	Expect.isFalse(b.at(1).isInt());
+	Expect.isTrue(b.at(1).asFloat() == 2.5);
 
-	assert(b.at(2).isBool());
-	assert(b.at(2).asBool() == true);
+	Expect.isTrue(b.at(2).isBool());
+	Expect.isTrue(b.at(2).asBool());
 
-	assert(b.at(3).isNull());
+	Expect.isTrue(b.at(3).isNull());
 
-	assert(b.at(4).isString());
-	assert(strcmp(b.at(4).asString(), "x\"y") == 0);
+	Expect.isTrue(b.at(4).isString());
+	Expect.strEq(b.at(4).asString(), "x\"y");
 
 	var c = doc.get("c");
-	assert(c.isNumber());
-	assert(!c.isInt());          /* had an exponent → float */
-	assert(c.asFloat() == -300.0);
+	Expect.isTrue(c.isNumber());
+	Expect.isFalse(c.isInt());          /* had an exponent → float */
+	Expect.isTrue(c.asFloat() == -300.0);
 	print("PASS: navigate");
 
 	/* ---- Safe defaults on type mismatch / missing ------------------- */
-	assert(doc.get("nope").isNull());            /* missing key */
-	assert(doc.at(99).isNull());                 /* not an array */
-	assert(a.asInt() == 0);                       /* object as int */
-	assert(b.asString() == "");              /* array as string */
-	assert(c.asBool() == false);                  /* number as bool */
-	assert(doc.length == 2 && b.length == 5);
+	Expect.isTrue(doc.get("nope").isNull());            /* missing key */
+	Expect.isTrue(doc.at(99).isNull());                 /* not an array */
+	Expect.intEq(a.asInt(), 0);                       /* object as int */
+	Expect.strEq(b.asString(), "");              /* array as string */
+	Expect.isFalse(c.asBool());                  /* number as bool */
+	Expect.isTrue(doc.length == 2 && b.length == 5);
 	print("PASS: safe-defaults");
 
 	/* ---- keys() in insertion order ---------------------------------- */
 	var ks = doc.keys();
-	assert(ks.length == 2);
-	assert(ks.get(0) == "a");
-	assert(ks.get(1) == "c");
-	assert(doc.has("a") && doc.has("c") && !doc.has("z"));
+	Expect.intEq(ks.length, 2);
+	Expect.strEq(ks.get(0), "a");
+	Expect.strEq(ks.get(1), "c");
+	Expect.isTrue(doc.has("a") && doc.has("c") && !doc.has("z"));
 	print("PASS: keys");
 
 	/* ---- Round-trip: parse(stringify(v)) is structurally equal ------ */
 	var s = doc.stringify();
 	var doc2 = JSONValue.parse(s);
-	assert(!doc2.isError());
-	assert(doc2.get("a").get("b").at(0).asInt() == 1);
-	assert(doc2.get("a").get("b").at(1).asFloat() == 2.5);
-	assert(doc2.get("a").get("b").at(2).asBool() == true);
-	assert(doc2.get("a").get("b").at(3).isNull());
-	assert(strcmp(doc2.get("a").get("b").at(4).asString(), "x\"y") == 0);
-	assert(doc2.get("c").asFloat() == -300.0);
+	Expect.isFalse(doc2.isError());
+	Expect.intEq(doc2.get("a").get("b").at(0).asInt(), 1);
+	Expect.isTrue(doc2.get("a").get("b").at(1).asFloat() == 2.5);
+	Expect.isTrue(doc2.get("a").get("b").at(2).asBool());
+	Expect.isTrue(doc2.get("a").get("b").at(3).isNull());
+	Expect.strEq(doc2.get("a").get("b").at(4).asString(), "x\"y");
+	Expect.isTrue(doc2.get("c").asFloat() == -300.0);
 	/* stringify is idempotent: re-stringifying the re-parsed tree matches. */
-	assert(doc2.stringify() == s);
+	Expect.strEq(doc2.stringify(), s);
 	print("PASS: round-trip");
 
 	/* ---- \uXXXX unescape: U+00E9 → é (UTF-8 0xC3 0xA9) -------------- */
 	var acc = JSONValue.parse("\"caf\\u00e9\"");
-	assert(acc.isString());
-	assert(strcmp(acc.asString(), "caf\xc3\xa9") == 0);
+	Expect.isTrue(acc.isString());
+	Expect.strEq(acc.asString(), "caf\xc3\xa9");
 	/* astral plane via surrogate pair: U+1F600 → F0 9F 98 80 */
 	var emoji = JSONValue.parse("\"\\ud83d\\ude00\"");
-	assert(emoji.isString());
-	assert(strcmp(emoji.asString(), "\xf0\x9f\x98\x80") == 0);
+	Expect.isTrue(emoji.isString());
+	Expect.strEq(emoji.asString(), "\xf0\x9f\x98\x80");
 	/* the decoded unicode survives a stringify round-trip (kept as raw UTF-8) */
 	var accRound = JSONValue.parse(acc.stringify());
-	assert(strcmp(accRound.asString(), "caf\xc3\xa9") == 0);
+	Expect.strEq(accRound.asString(), "caf\xc3\xa9");
 	print("PASS: unicode");
 
 	/* ---- Control-char escaping on output ---------------------------- */
 	var ctrl = JSONValue.makeString("tab\there\x01top");
 	var cs = ctrl.stringify();
-	assert(cs.contains("\\t"));
-	assert(cs.contains("\\u0001"));
+	Expect.isTrue(cs.contains("\\t"));
+	Expect.isTrue(cs.contains("\\u0001"));
 	var ctrlRound = JSONValue.parse(cs);
-	assert(strcmp(ctrlRound.asString(), "tab\there\x01top") == 0);
+	Expect.strEq(ctrlRound.asString(), "tab\there\x01top");
 	print("PASS: control-escape");
 
 	/* ---- All escape forms decode correctly -------------------------- */
 	var esc = JSONValue.parse("\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"");
-	assert(esc.isString());
-	assert(strcmp(esc.asString(), "\"\\/\b\f\n\r\t") == 0);
+	Expect.isTrue(esc.isString());
+	Expect.strEq(esc.asString(), "\"\\/\b\f\n\r\t");
 	print("PASS: escapes");
 
 	/* ---- Numbers: int, negative, float, exponent -------------------- */
-	assert(JSONValue.parse("42").asInt() == 42);
-	assert(JSONValue.parse("-7").asInt() == -7);
-	assert(JSONValue.parse("0").isInt());
-	assert(JSONValue.parse("3.14").asFloat() == 3.14);
-	assert(JSONValue.parse("1e3").asFloat() == 1000.0);
-	assert(JSONValue.parse("-2.5E-1").asFloat() == -0.25);
-	assert(JSONValue.parse("42").isInt());
-	assert(!JSONValue.parse("42.0").isInt());
+	Expect.intEq(JSONValue.parse("42").asInt(), 42);
+	Expect.intEq(JSONValue.parse("-7").asInt(), -7);
+	Expect.isTrue(JSONValue.parse("0").isInt());
+	Expect.isTrue(JSONValue.parse("3.14").asFloat() == 3.14);
+	Expect.isTrue(JSONValue.parse("1e3").asFloat() == 1000.0);
+	Expect.isTrue(JSONValue.parse("-2.5E-1").asFloat() == -0.25);
+	Expect.isTrue(JSONValue.parse("42").isInt());
+	Expect.isFalse(JSONValue.parse("42.0").isInt());
 	print("PASS: numbers");
 
 	/* ---- Top-level scalars and empty containers --------------------- */
-	assert(JSONValue.parse("true").asBool() == true);
-	assert(JSONValue.parse("null").isNull());
-	assert(JSONValue.parse("\"hi\"").asString() == "hi");
-	assert(JSONValue.parse("[]").isArray() && JSONValue.parse("[]").length == 0);
-	assert(JSONValue.parse("{}").isObject() && JSONValue.parse("{}").length == 0);
-	assert(JSONValue.parse("  [ 1 , 2 ]  ").length == 2);   /* whitespace */
+	Expect.isTrue(JSONValue.parse("true").asBool());
+	Expect.isTrue(JSONValue.parse("null").isNull());
+	Expect.strEq(JSONValue.parse("\"hi\"").asString(), "hi");
+	Expect.isTrue(JSONValue.parse("[]").isArray() && JSONValue.parse("[]").length == 0);
+	Expect.isTrue(JSONValue.parse("{}").isObject() && JSONValue.parse("{}").length == 0);
+	Expect.intEq(JSONValue.parse("  [ 1 , 2 ]  ").length, 2);   /* whitespace */
 	print("PASS: scalars");
 
 	/* ---- Malformed input returns an error sentinel, never crashes --- */
-	assert(JSONValue.parse("{\"a\":}").isError());
-	assert(JSONValue.parse("[1,2").isError());
-	assert(JSONValue.parse("{\"a\" 1}").isError());
-	assert(JSONValue.parse("nul").isError());
-	assert(JSONValue.parse("01").isError());           /* leading zero */
-	assert(JSONValue.parse("1.").isError());           /* dangling dot */
-	assert(JSONValue.parse("\"unterminated").isError());
-	assert(JSONValue.parse("{} junk").isError());      /* trailing garbage */
-	assert(JSONValue.parse("").isError());             /* empty */
-	assert(JSONValue.parse("{\"a\":1,\"a\":2}").isError());
-	assert(JSONValue.parse("{\"outer\":{\"a\":1,\"a\":2}}").isError());
+	Expect.isTrue(JSONValue.parse("{\"a\":}").isError());
+	Expect.isTrue(JSONValue.parse("[1,2").isError());
+	Expect.isTrue(JSONValue.parse("{\"a\" 1}").isError());
+	Expect.isTrue(JSONValue.parse("nul").isError());
+	Expect.isTrue(JSONValue.parse("01").isError());           /* leading zero */
+	Expect.isTrue(JSONValue.parse("1.").isError());           /* dangling dot */
+	Expect.isTrue(JSONValue.parse("\"unterminated").isError());
+	Expect.isTrue(JSONValue.parse("{} junk").isError());      /* trailing garbage */
+	Expect.isTrue(JSONValue.parse("").isError());             /* empty */
+	Expect.isTrue(JSONValue.parse("{\"a\":1,\"a\":2}").isError());
+	Expect.isTrue(JSONValue.parse("{\"outer\":{\"a\":1,\"a\":2}}").isError());
 	/* error sentinel is also "null" for isNull-only callers */
-	assert(JSONValue.parse("[1,2").isNull());
+	Expect.isTrue(JSONValue.parse("[1,2").isNull());
 	print("PASS: malformed");
 
 	/* ---- Deep nesting stays balanced and releases cleanly ----------- */
 	var deep = JSONValue.parse("[[[[[[[[[[42]]]]]]]]]]");
-	assert(!deep.isError());
-	assert(deep.isArray());
+	Expect.isFalse(deep.isError());
+	Expect.isTrue(deep.isArray());
 	var cur = deep.at(0);          /* read via accessor — no managed-local alias */
 	for i in range(9) {
-		assert(cur.isArray());
+		Expect.isTrue(cur.isArray());
 		cur = cur.at(0);
 	}
-	assert(cur.asInt() == 42);
+	Expect.intEq(cur.asInt(), 42);
 	print("PASS: deep");
 
 	/* ---- Build a tree in code, then stringify ----------------------- */
@@ -157,21 +156,21 @@ int main() {
 	list.push(JSONValue.makeFloat(2.5));
 	built.set("scores", list);
 	var builtRound = JSONValue.parse(built.stringify());
-	assert(strcmp(builtRound.get("name").asString(), "Ada") == 0);
-	assert(builtRound.get("age").asInt() == 36);
-	assert(builtRound.get("admin").asBool() == true);
-	assert(builtRound.get("scores").at(1).asFloat() == 2.5);
+	Expect.strEq(builtRound.get("name").asString(), "Ada");
+	Expect.intEq(builtRound.get("age").asInt(), 36);
+	Expect.isTrue(builtRound.get("admin").asBool());
+	Expect.isTrue(builtRound.get("scores").at(1).asFloat() == 2.5);
 	print("PASS: build");
 
 	/* ---- Parse-heavy loop (ARC stress; ASan-checked separately) ----- */
 	var sum = 0;
 	for i in range(500) {
 		var t = JSONValue.parse("{\"k\":[1,{\"n\":2},[3,4],\"s\"],\"m\":-1.5e1}");
-		assert(!t.isError());
+		Expect.isFalse(t.isError());
 		sum += t.get("k").at(1).get("n").asInt();
 		delete t;
 	}
-	assert(sum == 1000);
+	Expect.intEq(sum, 1000);
 	print("PASS: loop");
 
 	print("PASS: test_json_tree");

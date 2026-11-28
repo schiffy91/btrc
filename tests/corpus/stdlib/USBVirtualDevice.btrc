@@ -2,8 +2,7 @@
  * values and logic only, so every target runs it. */
 import Library.Hardware.USB.USBDescriptors;
 import Library.Hardware.USB.USBVirtualDevice;
-
-#include <assert.h>
+import Library.Testing;
 
 /* A function that answers one vendor request and counts what it is given. */
 class CountingFunction implements IUSBFunction {
@@ -33,41 +32,38 @@ class USBVirtualDeviceTests {
 	class void setup() {
 		unsigned char raw[8] = {0x81, 0x06, 0x00, 0x22, 0x02, 0x00, 0x34, 0x12};
 		USBSetup decoded = USBSetup.decode(raw);
-		assert(decoded.requestType == 0x81 && decoded.request == USB_REQUEST_GET_DESCRIPTOR && decoded.value == 0x2200 && decoded.index == 2 && decoded.length == 0x1234);
-		assert(decoded.deviceToHost() && decoded.scope() == USB_REQUEST_STANDARD && decoded.recipient() == USB_RECIPIENT_INTERFACE);
+		Expect.isTrue(decoded.requestType == 0x81 && decoded.request == USB_REQUEST_GET_DESCRIPTOR && decoded.value == 0x2200 && decoded.index == 2 && decoded.length == 0x1234);
+		Expect.isTrue(decoded.deviceToHost() && decoded.scope() == USB_REQUEST_STANDARD && decoded.recipient() == USB_RECIPIENT_INTERFACE);
 		unsigned char back[8];
 		decoded.encode(back);
-		for (int index = 0; index < 8; index++) { assert(back[index] == raw[index]); }
+		for (int index = 0; index < 8; index++) { Expect.isTrue(back[index] == raw[index]); }
 		USBSetup vendor = USBSetup(0x40, 0x07, 0x12345, 0, 3);
-		assert(!vendor.deviceToHost() && vendor.scope() == USB_REQUEST_VENDOR && vendor.recipient() == USB_RECIPIENT_DEVICE && vendor.value == 0x2345);
+		Expect.isTrue(!vendor.deviceToHost() && vendor.scope() == USB_REQUEST_VENDOR && vendor.recipient() == USB_RECIPIENT_DEVICE && vendor.value == 0x2345);
 	}
 
 	class void descriptors() {
 		USBDeviceDescription description = USBVirtualDeviceTests.sample();
 		Bytes device = description.deviceDescriptor();
-		assert(device.length == 18 && device.get(0) == 18 && device.get(1) == USB_DESCRIPTOR_DEVICE && device.get(7) == 64);
-		assert(device.get(8) == 0x09 && device.get(9) == 0x12 && device.get(10) == 0x01 && device.get(12) == 0x02 && device.get(13) == 0x01);
-		assert(device.get(14) == 1 && device.get(15) == 2 && device.get(16) == 3 && device.get(17) == 1);
-
+		Expect.isTrue(device.length == 18 && device.get(0) == 18 && device.get(1) == USB_DESCRIPTOR_DEVICE && device.get(7) == 64);
+		Expect.isTrue(device.get(8) == 0x09 && device.get(9) == 0x12 && device.get(10) == 0x01 && device.get(12) == 0x02 && device.get(13) == 0x01);
+		Expect.isTrue(device.get(14) == 1 && device.get(15) == 2 && device.get(16) == 3 && device.get(17) == 1);
 		Bytes configuration = description.configurationDescriptor();
-		assert(configuration.length == 41 && configuration.get(2) == 41 && configuration.get(3) == 0 && configuration.get(4) == 1 && configuration.get(8) == 250);
-		assert(configuration.get(10) == USB_DESCRIPTOR_INTERFACE && configuration.get(13) == 2 && configuration.get(14) == 3);
-		assert(configuration.get(19) == USB_DESCRIPTOR_HID && configuration.get(24) == USB_DESCRIPTOR_HID_REPORT && configuration.get(25) == 52 && configuration.get(26) == 0);
-		assert(configuration.get(29) == 0x81 && configuration.get(30) == USB_TRANSFER_INTERRUPT && configuration.get(31) == 64 && configuration.get(36) == 0x01);
+		Expect.isTrue(configuration.length == 41 && configuration.get(2) == 41 && configuration.get(3) == 0 && configuration.get(4) == 1 && configuration.get(8) == 250);
+		Expect.isTrue(configuration.get(10) == USB_DESCRIPTOR_INTERFACE && configuration.get(13) == 2 && configuration.get(14) == 3);
+		Expect.isTrue(configuration.get(19) == USB_DESCRIPTOR_HID && configuration.get(24) == USB_DESCRIPTOR_HID_REPORT && configuration.get(25) == 52 && configuration.get(26) == 0);
+		Expect.isTrue(configuration.get(29) == 0x81 && configuration.get(30) == USB_TRANSFER_INTERRUPT && configuration.get(31) == 64 && configuration.get(36) == 0x01);
 		/* A host reads the endpoints back out of the configuration. */
 		Vector<USBEndpoint> listed = USBEndpoint.listed(configuration);
-		assert(listed.length == 2 && listed.get(0).address == 0x81 && listed.get(0).isIn() && listed.get(0).maxPacket == 64 && listed.get(0).interval == 1 && listed.get(1).address == 0x01);
-		assert(USBEndpoint.listed(configuration.slice(0, 30)).length == 0 && USBEndpoint.listed(Bytes()).length == 0);
-
+		Expect.isTrue(listed.length == 2 && listed.get(0).address == 0x81 && listed.get(0).isIn() && listed.get(0).maxPacket == 64 && listed.get(0).interval == 1 && listed.get(1).address == 0x01);
+		Expect.isTrue(USBEndpoint.listed(configuration.slice(0, 30)).length == 0 && USBEndpoint.listed(Bytes()).length == 0);
 		Bytes languages = description.stringDescriptor(0);
-		assert(languages.length == 4 && languages.get(2) == 0x09 && languages.get(3) == 0x04);
+		Expect.isTrue(languages.length == 4 && languages.get(2) == 0x09 && languages.get(3) == 0x04);
 		Bytes name = description.stringDescriptor(2);
-		assert(name.length == 18 && name.get(0) == 18 && name.get(1) == USB_DESCRIPTOR_STRING && name.get(2) == 'T' && name.get(3) == 0 && name.get(16) == 'd');
-		assert(description.stringDescriptor(4).isEmpty());
-		assert(USBDeviceDescription(1, 2, 3).deviceDescriptor().get(14) == 0 && USBDeviceDescription(1, 2, 3).stringDescriptor(1).isEmpty());
-
+		Expect.isTrue(name.length == 18 && name.get(0) == 18 && name.get(1) == USB_DESCRIPTOR_STRING && name.get(2) == 'T' && name.get(3) == 0 && name.get(16) == 'd');
+		Expect.isTrue(description.stringDescriptor(4).isEmpty());
+		Expect.isTrue(USBDeviceDescription(1, 2, 3).deviceDescriptor().get(14) == 0 && USBDeviceDescription(1, 2, 3).stringDescriptor(1).isEmpty());
 		USBEndpoint endpoint = USBEndpoint(0x83, USB_TRANSFER_BULK, 512, 0);
-		assert(endpoint.isIn() && endpoint.number() == 3 && !USBEndpoint(0x02, USB_TRANSFER_BULK, 512, 0).isIn());
+		Expect.isTrue(endpoint.isIn() && endpoint.number() == 3 && !USBEndpoint(0x02, USB_TRANSFER_BULK, 512, 0).isIn());
 	}
 
 	class int ask(USBVirtualDevice device, int requestType, int request, int value, int length, Bytes data) { return device.control(USBSetup(requestType, request, value, 0, length), data); }
@@ -76,44 +72,42 @@ class USBVirtualDeviceTests {
 		CountingFunction counting = CountingFunction();
 		USBVirtualDevice device = USBVirtualDevice(USBVirtualDeviceTests.sample(), counting);
 		Bytes data = Bytes();
-		assert(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0100, 18, data) == 18 && data.get(1) == USB_DESCRIPTOR_DEVICE);
+		Expect.isTrue(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0100, 18, data) == 18 && data.get(1) == USB_DESCRIPTOR_DEVICE);
 		data = Bytes();
-		assert(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0100, 8, data) == 8);
+		Expect.intEq(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0100, 8, data), 8);
 		data = Bytes();
-		assert(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0200, 255, data) == 41);
+		Expect.intEq(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0200, 255, data), 41);
 		data = Bytes();
-		assert(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0303, 255, data) == 6 && data.get(2) == 'A');
+		Expect.isTrue(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0303, 255, data) == 6 && data.get(2) == 'A');
 		data = Bytes();
-		assert(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0309, 255, data) == USB_CONTROL_STALL);
-		assert(counting.asked == 0);
-		assert(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0600, 10, data) == USB_CONTROL_STALL && counting.asked == 1);
-		assert(USBVirtualDeviceTests.ask(device, 0x81, USB_REQUEST_GET_DESCRIPTOR, 0x2200, 64, data) == USB_CONTROL_STALL && counting.asked == 2);
-
-		assert(!device.configured());
+		Expect.isTrue(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0309, 255, data) == USB_CONTROL_STALL);
+		Expect.intEq(counting.asked, 0);
+		Expect.isTrue(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0600, 10, data) == USB_CONTROL_STALL && counting.asked == 1);
+		Expect.isTrue(USBVirtualDeviceTests.ask(device, 0x81, USB_REQUEST_GET_DESCRIPTOR, 0x2200, 64, data) == USB_CONTROL_STALL && counting.asked == 2);
+		Expect.isFalse(device.configured());
 		data = Bytes();
-		assert(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_CONFIGURATION, 0, 1, data) == 1 && data.get(0) == 0);
-		assert(USBVirtualDeviceTests.ask(device, 0x00, USB_REQUEST_SET_CONFIGURATION, 2, 0, Bytes()) == USB_CONTROL_STALL);
-		assert(USBVirtualDeviceTests.ask(device, 0x00, USB_REQUEST_SET_CONFIGURATION, 1, 0, Bytes()) == 0 && device.configured());
+		Expect.isTrue(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_CONFIGURATION, 0, 1, data) == 1 && data.get(0) == 0);
+		Expect.isTrue(USBVirtualDeviceTests.ask(device, 0x00, USB_REQUEST_SET_CONFIGURATION, 2, 0, Bytes()) == USB_CONTROL_STALL);
+		Expect.isTrue(USBVirtualDeviceTests.ask(device, 0x00, USB_REQUEST_SET_CONFIGURATION, 1, 0, Bytes()) == 0 && device.configured());
 		data = Bytes();
-		assert(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_CONFIGURATION, 0, 1, data) == 1 && data.get(0) == 1);
+		Expect.isTrue(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_CONFIGURATION, 0, 1, data) == 1 && data.get(0) == 1);
 		data = Bytes();
-		assert(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_STATUS, 0, 2, data) == 2 && data.length == 2);
-		assert(USBVirtualDeviceTests.ask(device, 0x01, USB_REQUEST_SET_INTERFACE, 0, 0, Bytes()) == 0);
+		Expect.isTrue(USBVirtualDeviceTests.ask(device, 0x80, USB_REQUEST_GET_STATUS, 0, 2, data) == 2 && data.length == 2);
+		Expect.intEq(USBVirtualDeviceTests.ask(device, 0x01, USB_REQUEST_SET_INTERFACE, 0, 0, Bytes()), 0);
 		device.reset();
-		assert(!device.configured());
+		Expect.isFalse(device.configured());
 
 		/* Class and vendor requests are the function's; long replies are cut. */
 		data = Bytes();
-		assert(USBVirtualDeviceTests.ask(device, 0xC0, 0x07, 0, 16, data) == 16 && data.length == 100);
+		Expect.isTrue(USBVirtualDeviceTests.ask(device, 0xC0, 0x07, 0, 16, data) == 16 && data.length == 100);
 		data = Bytes();
-		assert(USBVirtualDeviceTests.ask(device, 0xC0, 0x07, 0, 500, data) == 100);
-		assert(USBVirtualDeviceTests.ask(device, 0x40, 0x07, 0, 3, Bytes.fromString("abc")) == 3);
-		assert(USBVirtualDeviceTests.ask(device, 0xA1, 0x01, 0x0301, 64, Bytes()) == USB_CONTROL_STALL);
-
+		Expect.intEq(USBVirtualDeviceTests.ask(device, 0xC0, 0x07, 0, 500, data), 100);
+		Expect.intEq(USBVirtualDeviceTests.ask(device, 0x40, 0x07, 0, 3, Bytes.fromString("abc")), 3);
+		Expect.isTrue(USBVirtualDeviceTests.ask(device, 0xA1, 0x01, 0x0301, 64, Bytes()) == USB_CONTROL_STALL);
 		Bytes packet = Bytes();
-		assert(!device.produce(0x82, packet) && packet.isEmpty());
+		Expect.isTrue(!device.produce(0x82, packet) && packet.isEmpty());
 		device.consume(0x01, Bytes.fromString("four"));
-		assert(device.produce(0x81, packet) && packet.length == 1 && packet.get(0) == 4);
+		Expect.isTrue(device.produce(0x81, packet) && packet.length == 1 && packet.get(0) == 4);
 	}
 }
 

@@ -1,9 +1,9 @@
 import Library.System.FileSystem;
 import Library.System.Process;
 import Library.System.FileSystem.IO;
-import Library.Core.Text.Strings;
+import Library.System.CLI;
+import Library.Testing;
 
-#include <assert.h>
 #include <dirent.h>
 
 bool readExactDescriptor(int descriptor, string expected) {
@@ -42,12 +42,12 @@ bool onlyExpectedDescriptors(int mappedDescriptor, int unrelatedDescriptor) {
 	return valid;
 }
 
-int childProbe(int argc, char** argv) {
-	if (argc >= 2 && Strings.copy(argv[1]) == "--mapped-probe") {
-		if (argc != 5) { return 64; }
-		int mappedDescriptor = atoi(argv[2]);
-		int unrelatedDescriptor = atoi(argv[3]);
-		string expected = Strings.copy(argv[4]);
+int childProbe(CLIArgs cli) {
+	if (cli.command() == "--mapped-probe") {
+		if (cli.length != 4) { return 64; }
+		int mappedDescriptor = cli.get(1).toInt();
+		int unrelatedDescriptor = cli.get(2).toInt();
+		string expected = cli.get(3);
 		if (!readExactDescriptor(mappedDescriptor, expected) || !onlyExpectedDescriptors(mappedDescriptor, unrelatedDescriptor)) {
 			return 9;
 		}
@@ -55,30 +55,30 @@ int childProbe(int argc, char** argv) {
 		fputs(expected, stdout);
 		return 0;
 	}
-	if (argc >= 2 && Strings.copy(argv[1]) == "--cwd-probe") {
-		if (argc != 3) { return 64; }
+	if (cli.command() == "--cwd-probe") {
+		if (cli.length != 2) { return 64; }
 		string marker = FileSystem.readText("identity.txt");
-		if (marker != Strings.copy(argv[2])) { return 10; }
+		if (marker != cli.get(1)) { return 10; }
 		fputs(marker, stdout);
 		return 0;
 	}
-	if (argc >= 2 && Strings.copy(argv[1]) == "--stream-probe") {
-		if (argc != 4) { return 64; }
-		int mappedDescriptor = atoi(argv[2]);
-		if (!readExactDescriptor(mappedDescriptor, Strings.copy(argv[3]))) {
+	if (cli.command() == "--stream-probe") {
+		if (cli.length != 3) { return 64; }
+		int mappedDescriptor = cli.get(1).toInt();
+		if (!readExactDescriptor(mappedDescriptor, cli.get(2))) {
 			return 11;
 		}
 		fputs("descriptor stream evidence\n", stderr);
 		return 0;
 	}
-	if (argc >= 2 && Strings.copy(argv[1]) == "--plain-stream-probe") {
-		if (argc != 2) { return 64; }
+	if (cli.command() == "--plain-stream-probe") {
+		if (cli.length != 1) { return 64; }
 		fputs("descriptor stream evidence\n", stderr);
 		return 0;
 	}
-	if (argc >= 2 && Strings.copy(argv[1]) == "--timeout-probe") {
-		if (argc != 3) { return 64; }
-		int reportDescriptor = atoi(argv[2]);
+	if (cli.command() == "--timeout-probe") {
+		if (cli.length != 2) { return 64; }
+		int reportDescriptor = cli.get(1).toInt();
 		char buffer[64];
 		int length = snprintf(buffer, sizeof(buffer), "%d", (int)getpid());
 		if (length <= 0 || length >= (int)sizeof(buffer) || write(reportDescriptor, buffer, (size_t)length) != (ssize_t)length) {
@@ -105,37 +105,38 @@ void assertRejected(string executable, Vector<ChildDescriptorMapping> mappings, 
 	} catch (string error) {
 		rejected = error.contains(expected);
 	}
-	assert(rejected);
+	Expect.isTrue(rejected);
 }
 
-int main(int argc, char** argv) {
-	if (argc > 1) { return childProbe(argc, argv); }
+int main(Vector<string> args) {
+	CLIArgs cli = CLIArgs.from(args);
+	if (cli.length > 0) { return childProbe(cli); }
 
-	string executable = PathTools.absolute(argv[0]);
+	string executable = PathTools.absolute(cli.program);
 	string root = FileSystem.tempDir("btrc child descriptor map");
-	assert(!root.isEmpty());
+	Expect.isFalse(root.isEmpty());
 
 	string sourcePath = PathTools.join(root, "source");
 	string leasedPath = PathTools.join(root, "leased-source");
 	string expected = "leased descriptor content";
-	assert(FileSystem.writeText(sourcePath, expected));
+	Expect.isTrue(FileSystem.writeText(sourcePath, expected));
 	int sourceDescriptor = open(sourcePath, (int)O_RDONLY | (int)O_CLOEXEC);
-	assert(sourceDescriptor >= 3);
-	assert(rename(sourcePath, leasedPath) == 0);
-	assert(FileSystem.writeText(sourcePath, "replacement content"));
+	Expect.isTrue(sourceDescriptor >= 3);
+	Expect.intEq(rename(sourcePath, leasedPath), 0);
+	Expect.isTrue(FileSystem.writeText(sourcePath, "replacement content"));
 
 	int replacementDescriptor = open(sourcePath, (int)O_RDONLY | (int)O_CLOEXEC);
-	assert(replacementDescriptor >= 3);
+	Expect.isTrue(replacementDescriptor >= 3);
 	int executableDescriptor = open(executable, (int)O_RDONLY | (int)O_CLOEXEC);
-	assert(executableDescriptor >= 3);
+	Expect.isTrue(executableDescriptor >= 3);
 
 	FILE* unrelatedStream = tmpfile();
-	assert(unrelatedStream != NULL);
+	Expect.isTrue(unrelatedStream != NULL);
 	int unrelatedDescriptor = fcntl(fileno(unrelatedStream), F_DUPFD, 200);
-	assert(unrelatedDescriptor >= 200);
+	Expect.isTrue(unrelatedDescriptor >= 200);
 	int unrelatedFlags = fcntl(unrelatedDescriptor, F_GETFD, 0);
-	assert(unrelatedFlags >= 0);
-	assert(fcntl(unrelatedDescriptor, F_SETFD, unrelatedFlags & ~FD_CLOEXEC) == 0);
+	Expect.isTrue(unrelatedFlags >= 0);
+	Expect.intEq(fcntl(unrelatedDescriptor, F_SETFD, unrelatedFlags & ~FD_CLOEXEC), 0);
 
 	if (!FileSystem.exists("/proc/self/exe")) {
 		Vector<ChildDescriptorMapping> mappings = [
@@ -143,20 +144,20 @@ int main(int argc, char** argv) {
 		];
 		Vector<string> noArguments = [];
 		ExecResult mapped = ChildProcess.run(executable, noArguments, descriptorMappings=mappings);
-		assert(mapped.code == 127);
-		assert(mapped.stderr().contains("require native Linux"));
+		Expect.intEq(mapped.code, 127);
+		Expect.isTrue(mapped.stderr().contains("require native Linux"));
 
 		int directoryDescriptor = open(root, (int)O_RDONLY | (int)O_CLOEXEC);
-		assert(directoryDescriptor >= 3);
+		Expect.isTrue(directoryDescriptor >= 3);
 		ExecResult working = ChildProcess.run(executable, noArguments, workingDirectoryDescriptor=directoryDescriptor);
-		assert(working.code == 127);
-		assert(working.stderr().contains("require native Linux"));
-		assert(close(directoryDescriptor) == 0);
+		Expect.intEq(working.code, 127);
+		Expect.isTrue(working.stderr().contains("require native Linux"));
+		Expect.intEq(close(directoryDescriptor), 0);
 
 		ExecResult streamed = ChildProcess.run(executable, ["--plain-stream-probe"], stdout=COMMAND_OUTPUT_SUPPRESS, stderr=COMMAND_OUTPUT_STREAM);
-		assert(streamed.ok());
-		assert(streamed.stdout().isEmpty());
-		assert(streamed.stderr().isEmpty());
+		Expect.isTrue(streamed.ok());
+		Expect.isTrue(streamed.stdout().isEmpty());
+		Expect.isTrue(streamed.stderr().isEmpty());
 	} else {
 		ExecResult exact = mappedRun(
 			executable,
@@ -165,27 +166,27 @@ int main(int argc, char** argv) {
 			41,
 			["--mapped-probe", "41",
 			Strings.fromInt(unrelatedDescriptor), expected]);
-		assert(exact.ok());
-		assert(exact.stdout() == expected);
-		assert(exact.stderr() == "mapped-stderr");
-		assert(fcntl(sourceDescriptor, F_GETFD, 0) >= 0);
-		assert(lseek(sourceDescriptor, (off_t)0, SEEK_SET) == (off_t)0);
-		assert(readExactDescriptor(sourceDescriptor, expected));
+		Expect.isTrue(exact.ok());
+		Expect.strEq(exact.stdout(), expected);
+		Expect.strEq(exact.stderr(), "mapped-stderr");
+		Expect.isTrue(fcntl(sourceDescriptor, F_GETFD, 0) >= 0);
+		Expect.isTrue(lseek(sourceDescriptor, (off_t)0, SEEK_SET) == (off_t)0);
+		Expect.isTrue(readExactDescriptor(sourceDescriptor, expected));
 
 		string cwdPath = PathTools.join(root, "cwd");
 		string leasedCwdPath = PathTools.join(root, "leased-cwd");
-		assert(FileSystem.mkdir(cwdPath, 0o700) == 0);
-		assert(FileSystem.writeText(PathTools.join(cwdPath, "identity.txt"), "leased cwd"));
+		Expect.intEq(FileSystem.mkdir(cwdPath, 0o700), 0);
+		Expect.isTrue(FileSystem.writeText(PathTools.join(cwdPath, "identity.txt"), "leased cwd"));
 		int cwdDescriptor = open(cwdPath, (int)O_RDONLY | (int)O_CLOEXEC);
-		assert(cwdDescriptor >= 3);
-		assert(rename(cwdPath, leasedCwdPath) == 0);
-		assert(FileSystem.mkdir(cwdPath, 0o700) == 0);
-		assert(FileSystem.writeText(PathTools.join(cwdPath, "identity.txt"), "replacement cwd"));
+		Expect.isTrue(cwdDescriptor >= 3);
+		Expect.intEq(rename(cwdPath, leasedCwdPath), 0);
+		Expect.intEq(FileSystem.mkdir(cwdPath, 0o700), 0);
+		Expect.isTrue(FileSystem.writeText(PathTools.join(cwdPath, "identity.txt"), "replacement cwd"));
 
 		ExecResult cwdIdentity = ChildProcess.run(executable, ["--cwd-probe", "leased cwd"], executableDescriptor=executableDescriptor, workingDirectoryDescriptor=cwdDescriptor, timeoutMilliseconds=2000);
-		assert(cwdIdentity.ok());
-		assert(cwdIdentity.stdout() == "leased cwd");
-		assert(fcntl(cwdDescriptor, F_GETFD, 0) >= 0);
+		Expect.isTrue(cwdIdentity.ok());
+		Expect.strEq(cwdIdentity.stdout(), "leased cwd");
+		Expect.isTrue(fcntl(cwdDescriptor, F_GETFD, 0) >= 0);
 
 		Vector<ChildDescriptorMapping> negativeSource = [
 			ChildDescriptorMapping(-1, 40)
@@ -217,41 +218,41 @@ int main(int argc, char** argv) {
 		} catch (string error) {
 			conflictingCwdRejected = error.contains("cannot both be set");
 		}
-		assert(conflictingCwdRejected);
+		Expect.isTrue(conflictingCwdRejected);
 		ExecResult invalidCwd = ChildProcess.run(executable, noArguments, workingDirectoryDescriptor=sourceDescriptor);
-		assert(invalidCwd.code == 127);
-		assert(invalidCwd.stderr().contains("working directory descriptor is invalid"));
+		Expect.intEq(invalidCwd.code, 127);
+		Expect.isTrue(invalidCwd.stderr().contains("working directory descriptor is invalid"));
 
-		assert(lseek(sourceDescriptor, (off_t)0, SEEK_SET) == (off_t)0);
+		Expect.isTrue(lseek(sourceDescriptor, (off_t)0, SEEK_SET) == (off_t)0);
 		ExecResult streamed = mappedRun(executable, executableDescriptor, sourceDescriptor, 42, ["--stream-probe", "42", expected], stdout=COMMAND_OUTPUT_SUPPRESS, stderr=COMMAND_OUTPUT_STREAM);
-		assert(streamed.ok());
-		assert(streamed.stdout().isEmpty());
-		assert(streamed.stderr().isEmpty());
+		Expect.isTrue(streamed.ok());
+		Expect.isTrue(streamed.stdout().isEmpty());
+		Expect.isTrue(streamed.stderr().isEmpty());
 
 		int timeoutPipe[2];
-		assert(pipe(timeoutPipe) == 0);
+		Expect.intEq(pipe(timeoutPipe), 0);
 		ExecResult timeout = mappedRun(executable, executableDescriptor, timeoutPipe[1], 43, ["--timeout-probe", "43"], timeoutMilliseconds=100);
-		assert(timeout.code == 124);
-		assert(timeout.wasTimedOut());
-		assert(fcntl(timeoutPipe[1], F_GETFD, 0) >= 0);
-		assert(close(timeoutPipe[1]) == 0);
+		Expect.intEq(timeout.code, 124);
+		Expect.isTrue(timeout.wasTimedOut());
+		Expect.isTrue(fcntl(timeoutPipe[1], F_GETFD, 0) >= 0);
+		Expect.intEq(close(timeoutPipe[1]), 0);
 		char pidText[64];
 		ssize_t pidLength = read(timeoutPipe[0], pidText, sizeof(pidText) - (size_t)1);
-		assert(pidLength > (ssize_t)0 && pidLength < (ssize_t)sizeof(pidText));
+		Expect.isTrue(pidLength > (ssize_t)0 && pidLength < (ssize_t)sizeof(pidText));
 		pidText[pidLength] = '\0';
 		pid_t timedOutChild = (pid_t)atoi(pidText);
 		errno = 0;
-		assert(kill(timedOutChild, 0) != 0 && errno == ESRCH);
-		assert(close(timeoutPipe[0]) == 0);
-		assert(close(cwdDescriptor) == 0);
+		Expect.isTrue(kill(timedOutChild, 0) != 0 && errno == ESRCH);
+		Expect.intEq(close(timeoutPipe[0]), 0);
+		Expect.intEq(close(cwdDescriptor), 0);
 	}
 
-	assert(close(unrelatedDescriptor) == 0);
-	assert(fclose(unrelatedStream) == 0);
-	assert(close(executableDescriptor) == 0);
-	assert(close(replacementDescriptor) == 0);
-	assert(close(sourceDescriptor) == 0);
-	assert(FileSystem.removeRecursive(root) == 0);
+	Expect.intEq(close(unrelatedDescriptor), 0);
+	Expect.intEq(fclose(unrelatedStream), 0);
+	Expect.intEq(close(executableDescriptor), 0);
+	Expect.intEq(close(replacementDescriptor), 0);
+	Expect.intEq(close(sourceDescriptor), 0);
+	Expect.intEq(FileSystem.removeRecursive(root), 0);
 	print("PASS: test_stdlib_child_process_descriptor_mapping");
 	return 0;
 }

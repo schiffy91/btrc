@@ -6,37 +6,35 @@
 import Library.System.FileSystem;
 import Library.System.Graph;
 import Library.System.FileSystem.IO;
-import Library.Core.Text.Strings;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc-hygiene-test");
-	assert(!dir.isEmpty());
+	Expect.isFalse(dir.isEmpty());
 
 	/* --- Item 1: Path.writeAll surfaces failure instead of silent data loss. */
 	string good = PathTools.join(dir, "ok.txt");
-	assert(Path.writeAll(good, "hello"));
-	assert(Path.readAll(good) == "hello");
+	Expect.isTrue(Path.writeAll(good, "hello"));
+	Expect.strEq(Path.readAll(good), "hello");
 	/* Writing under a path whose parent dir does not exist must fail (false).
      * Keep the spelling stable because the failure diagnostic is a golden: a
      * literal '/' (which Windows accepts too), not PathTools.join's '\' there. */
 	string missingParent = "__btrc_corpus_missing_hygiene_parent__";
-	assert(!Path.exists(missingParent));
+	Expect.isFalse(Path.exists(missingParent));
 	string unwritable = missingParent + "/child.txt";
-	assert(!Path.writeAll(unwritable, "data"));
+	Expect.isFalse(Path.writeAll(unwritable, "data"));
 	/* FileSystem.writeText propagates the same bool. */
-	assert(FileSystem.writeText(good, "again"));
-	assert(!FileSystem.writeText(unwritable, "data"));
+	Expect.isTrue(FileSystem.writeText(good, "again"));
+	Expect.isFalse(FileSystem.writeText(unwritable, "data"));
 
 	/* --- Item 2: Path.exists agrees with FileSystem.exists (stat-based). */
 	string missing = PathTools.join(dir, "definitely-missing.txt");
-	assert(Path.exists(good) == FileSystem.exists(good));
-	assert(Path.exists(good));
-	assert(Path.exists(dir) == FileSystem.exists(dir));
-	assert(Path.exists(dir));
-	assert(Path.exists(missing) == FileSystem.exists(missing));
-	assert(!Path.exists(missing));
+	Expect.boolEq(Path.exists(good), FileSystem.exists(good));
+	Expect.isTrue(Path.exists(good));
+	Expect.boolEq(Path.exists(dir), FileSystem.exists(dir));
+	Expect.isTrue(Path.exists(dir));
+	Expect.boolEq(Path.exists(missing), FileSystem.exists(missing));
+	Expect.isFalse(Path.exists(missing));
 
 	/* --- Item 3: graph unknown-node lookup is recoverable (throws, not exit). */
 	var graph = ExecutionGraph();
@@ -44,20 +42,20 @@ int main() {
 	n.id = "only";
 	n.specPath = "only.json";
 	graph.nodes.push(n);
-	assert(graph.node("only").id == "only");
+	Expect.strEq(graph.node("only").id, "only");
 	bool caught = false;
 	try {
 		graph.node("ghost");
 	} catch (string e) {
 		caught = true;
-		assert(e.contains("Unknown graph node"));
+		Expect.isTrue(e.contains("Unknown graph node"));
 	}
-	assert(caught);
+	Expect.isTrue(caught);
 
 	/* --- Item 4: Strings.repeat is safe for count <= 0. */
-	assert(Strings.repeat("x", 0) == "");
-	assert(Strings.repeat("x", -1) == "");
-	assert(Strings.repeat("ab", 3) == "ababab");
+	Expect.strEq(Strings.repeat("x", 0), "");
+	Expect.strEq(Strings.repeat("x", -1), "");
+	Expect.strEq(Strings.repeat("ab", 3), "ababab");
 
 	FileSystem.removeRecursive(dir);
 	print("PASS: test_stdlib_hygiene");

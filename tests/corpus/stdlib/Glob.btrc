@@ -5,9 +5,8 @@
  * every platform. */
 import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
-import Library.Core.Text.Strings;
+import Library.Testing;
 
-#include <assert.h>
 #include <glob.h>
 #include <stdio.h>
 
@@ -35,22 +34,22 @@ string expand(string pattern, int flags) {
 	glob_t found;
 	int status = glob(root + pattern, flags, countGlobError, &found);
 	if (status == GLOB_NOMATCH) { return "(no match)"; }
-	assert(status == 0);
+	Expect.intEq(status, 0);
 	string text = joined(&found);
 	globfree(&found);
 	return text;
 }
 
-void touch(string name) { assert(Path.writeAll(PathTools.join(root, name), name)); }
+void touch(string name) { Expect.isTrue(Path.writeAll(PathTools.join(root, name), name)); }
 
 int main() {
 	/* A glob pattern separates components with '/' on every platform; a
 	 * backslash escapes the next character. */
 	string directory = FileSystem.tempDir("btrc_glob");
-	assert(!directory.isEmpty());
+	Expect.isFalse(directory.isEmpty());
 	root = directory.replace("\\", "/") + "/";
-	assert(FileSystem.mkdir(root + "sub", 0o700) == 0);
-	assert(FileSystem.mkdir(root + "other", 0o700) == 0);
+	Expect.intEq(FileSystem.mkdir(root + "sub", 0o700), 0);
+	Expect.intEq(FileSystem.mkdir(root + "other", 0o700), 0);
 	Vector<string> files = ["a.txt", "b.txt", "c.md", ".hidden.txt", "[x].txt", "sub/x.txt", "sub/y.md", "other/x.txt"];
 	for name in files { touch(name); }
 
@@ -67,16 +66,16 @@ int main() {
 	print(f"checked: {expand("*.none", GLOB_NOCHECK)}");
 
 	glob_t found;
-	assert(glob(root + "*.txt", 0, countGlobError, &found) == 0);
-	assert(glob(root + "*.md", GLOB_APPEND, countGlobError, &found) == 0);
+	Expect.intEq(glob(root + "*.txt", 0, countGlobError, &found), 0);
+	Expect.intEq(glob(root + "*.md", GLOB_APPEND, countGlobError, &found), 0);
 	print(f"appended: {joined(&found)}");
 	globfree(&found);
-	assert(globErrors == 0);
+	Expect.intEq(globErrors, 0);
 
-	for name in files { assert(remove(PathTools.join(root, name)) == 0); }
-	assert(rmdir(root + "sub") == 0);
-	assert(rmdir(root + "other") == 0);
-	assert(rmdir(directory) == 0);
+	for name in files { Expect.intEq(remove(PathTools.join(root, name)), 0); }
+	Expect.intEq(rmdir(root + "sub"), 0);
+	Expect.intEq(rmdir(root + "other"), 0);
+	Expect.intEq(rmdir(directory), 0);
 	print("PASS: test_stdlib_glob");
 	return 0;
 }

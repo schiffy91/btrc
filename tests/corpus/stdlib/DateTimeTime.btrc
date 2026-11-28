@@ -2,10 +2,8 @@
  * sleep. All asserts are deterministic — epoch round-trips are exact, and the
  * timing checks only assert non-negative / >= a small lower bound (CI clocks
  * are noisy, so no upper bounds). */
-import Library.Core.Time.DateTime;
-import Library.Core.Time.Timer;
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// --- Unix epoch conversion (UTC, fully deterministic) ---
@@ -13,22 +11,22 @@ int main() {
 	// Fixed date: 2025-06-15 10:30:45 UTC == 1749983445.
 	DateTime dt = DateTime(2025, 6, 15, 10, 30, 45);
 	int u = dt.toUnix();
-	assert(u == 1749983445);
+	Expect.intEq(u, 1749983445);
 
 	// Round-trip toUnix -> fromUnix recovers every field exactly.
 	DateTime back = DateTime.fromUnix(u);
-	assert(back.year == 2025);
-	assert(back.month == 6);
-	assert(back.day == 15);
-	assert(back.hour == 10);
-	assert(back.minute == 30);
-	assert(back.second == 45);
+	Expect.intEq(back.year, 2025);
+	Expect.intEq(back.month, 6);
+	Expect.intEq(back.day, 15);
+	Expect.intEq(back.hour, 10);
+	Expect.intEq(back.minute, 30);
+	Expect.intEq(back.second, 45);
 
 	// The epoch itself: 0 <-> 1970-01-01 00:00:00 UTC.
 	DateTime e0 = DateTime.fromUnix(0);
-	assert(e0.year == 1970 && e0.month == 1 && e0.day == 1);
-	assert(e0.hour == 0 && e0.minute == 0 && e0.second == 0);
-	assert(DateTime(1970, 1, 1, 0, 0, 0).toUnix() == 0);
+	Expect.isTrue(e0.year == 1970 && e0.month == 1 && e0.day == 1);
+	Expect.isTrue(e0.hour == 0 && e0.minute == 0 && e0.second == 0);
+	Expect.intEq(DateTime(1970, 1, 1, 0, 0, 0).toUnix(), 0);
 
 	print("PASS: epoch round-trip");
 
@@ -41,12 +39,12 @@ int main() {
 		acc = acc + i;
 	}
 	busy.stop();
-	assert(acc >= 0);
+	Expect.isTrue(acc >= 0);
 	// A monotonic (wall-clock) timer measures real elapsed time, so a busy loop
 	// reports >= 0. (clock() would also be positive here, but the point of the
 	// fix is wall time — verified by the sleep case below.)
-	assert(busy.elapsed() >= 0.0f);
-	assert(busy.elapsedMillis() >= 0.0f);
+	Expect.isTrue(busy.elapsed() >= 0.0f);
+	Expect.isTrue(busy.elapsedMillis() >= 0.0f);
 
 	print("PASS: timer busy loop");
 
@@ -58,7 +56,7 @@ int main() {
 	slept.stop();
 	// Lenient lower bound only (>= 1ms): CPU-time clock() would report ~0 here,
 	// so this is the real regression guard for the monotonic fix.
-	assert(slept.elapsedMillis() >= 1.0f);
+	Expect.isTrue(slept.elapsedMillis() >= 1.0f);
 
 	print("PASS: timer sleep wall time");
 

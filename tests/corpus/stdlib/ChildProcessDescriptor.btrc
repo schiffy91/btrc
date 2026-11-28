@@ -1,15 +1,14 @@
 import Library.System.FileSystem;
 import Library.System.Process;
 import Library.System.FileSystem.IO;
-import Library.Core.Text.Strings;
+import Library.System.CLI;
+import Library.Testing;
 
-#include <assert.h>
-
-int childProbe(int argc, char** argv) {
-	if (argc != 3 || Strings.copy(argv[1]) != "--leased-child") {
+int childProbe(CLIArgs cli) {
+	if (cli.length != 2 || cli.get(0) != "--leased-child") {
 		return 64;
 	}
-	int unrelatedDescriptor = atoi(argv[2]);
+	int unrelatedDescriptor = cli.get(1).toInt();
 	errno = 0;
 	if (fcntl(unrelatedDescriptor, F_GETFD, 0) >= 0 || errno != EBADF) {
 		fputs("leaked", stdout);
@@ -19,49 +18,50 @@ int childProbe(int argc, char** argv) {
 	return 0;
 }
 
-int main(int argc, char** argv) {
-	if (argc > 1) { return childProbe(argc, argv); }
+int main(Vector<string> args) {
+	CLIArgs cli = CLIArgs.from(args);
+	if (cli.length > 0) { return childProbe(cli); }
 
 	string root = FileSystem.tempDir("btrc descriptor executable");
-	assert(!root.isEmpty());
+	Expect.isFalse(root.isEmpty());
 	string replacement = PathTools.join(root, "replacement executable");
-	assert(FileSystem.writeText(replacement, "#!/bin/sh\nprintf replacement\n"));
-	assert(FileSystem.chmod(replacement, 0o700) == 0);
+	Expect.isTrue(FileSystem.writeText(replacement, "#!/bin/sh\nprintf replacement\n"));
+	Expect.intEq(FileSystem.chmod(replacement, 0o700), 0);
 
-	int leasedDescriptor = open(argv[0], (int)O_RDONLY | (int)O_CLOEXEC);
-	assert(leasedDescriptor >= 3);
+	int leasedDescriptor = open(cli.program, (int)O_RDONLY | (int)O_CLOEXEC);
+	Expect.isTrue(leasedDescriptor >= 3);
 	int scriptDescriptor = open(replacement, (int)O_RDONLY | (int)O_CLOEXEC);
-	assert(scriptDescriptor >= 3);
+	Expect.isTrue(scriptDescriptor >= 3);
 
 	FILE* unrelated = tmpfile();
-	assert(unrelated != NULL);
+	Expect.isTrue(unrelated != NULL);
 	int unrelatedDescriptor = fcntl(fileno(unrelated), F_DUPFD, 200);
-	assert(unrelatedDescriptor >= 200);
+	Expect.isTrue(unrelatedDescriptor >= 200);
 	int unrelatedFlags = fcntl(unrelatedDescriptor, F_GETFD, 0);
-	assert(unrelatedFlags >= 0);
-	assert(fcntl(unrelatedDescriptor, F_SETFD, unrelatedFlags & ~FD_CLOEXEC) == 0);
+	Expect.isTrue(unrelatedFlags >= 0);
+	Expect.intEq(fcntl(unrelatedDescriptor, F_SETFD, unrelatedFlags & ~FD_CLOEXEC), 0);
 
 	ExecResult result = ChildProcess.run(replacement, ["--leased-child", Strings.fromInt(unrelatedDescriptor)], executableDescriptor=leasedDescriptor, timeoutMilliseconds=2000);
 
 	if (FileSystem.exists("/proc/self/exe")) {
-		assert(result.ok());
-		assert(result.stdout() == "leased");
-		assert(!result.stdout().contains("replacement"));
+		Expect.isTrue(result.ok());
+		Expect.strEq(result.stdout(), "leased");
+		Expect.isFalse(result.stdout().contains("replacement"));
 
 		Vector<string> noArguments = [];
 		ExecResult script = ChildProcess.run(replacement, noArguments, executableDescriptor=scriptDescriptor, timeoutMilliseconds=2000);
-		assert(!script.ok());
-		assert(!script.stdout().contains("replacement"));
+		Expect.isFalse(script.ok());
+		Expect.isFalse(script.stdout().contains("replacement"));
 	} else {
-		assert(!result.ok());
-		assert(result.stderr().contains("executable descriptor is invalid or unsupported"));
+		Expect.isFalse(result.ok());
+		Expect.isTrue(result.stderr().contains("executable descriptor is invalid or unsupported"));
 	}
 
-	assert(close(unrelatedDescriptor) == 0);
-	assert(fclose(unrelated) == 0);
-	assert(close(scriptDescriptor) == 0);
-	assert(close(leasedDescriptor) == 0);
-	assert(FileSystem.removeRecursive(root) == 0);
+	Expect.intEq(close(unrelatedDescriptor), 0);
+	Expect.intEq(fclose(unrelated), 0);
+	Expect.intEq(close(scriptDescriptor), 0);
+	Expect.intEq(close(leasedDescriptor), 0);
+	Expect.intEq(FileSystem.removeRecursive(root), 0);
 	print("PASS: test_stdlib_child_process_descriptor");
 	return 0;
 }

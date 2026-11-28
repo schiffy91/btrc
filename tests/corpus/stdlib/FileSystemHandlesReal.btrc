@@ -4,16 +4,15 @@
 import Library.System.FileSystem;
 import Library.System.FileSystem.FileSystemHandles;
 import Library.System.FileSystem.IO;
+import Library.Testing;
 
-#include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
 
 DirectoryEntry requireEntry(DirectoryEntry? entry, string name) {
 	if (entry == null) {
-		fprintf(stderr, "FAIL: missing directory entry '%s'\n", name);
-		exit(1);
+		Expect.fail(f"missing directory entry '{name}'");
 	}
 	return entry;
 }
@@ -36,14 +35,14 @@ int openDescriptorCount() {
 }
 
 int main() {
-	assert(!FileSystem.inspectExact("/definitely/missing/btrc-entry").ok());
-	assert(FileSystem.inspectExact("/definitely/missing/btrc-entry").error().kind() == FS_NOT_FOUND);
+	Expect.isFalse(FileSystem.inspectExact("/definitely/missing/btrc-entry").ok());
+	Expect.isTrue(FileSystem.inspectExact("/definitely/missing/btrc-entry").error().kind() == FS_NOT_FOUND);
 
 	TemporaryDirectoryOpen temporaryOpen = FileSystem.createTemporaryDirectory("btrc_fs_handles_real");
-	assert(temporaryOpen.ok());
+	Expect.isTrue(temporaryOpen.ok());
 	TemporaryDirectory temporary = temporaryOpen.value();
 	string rootPath = temporary.path();
-	assert(FileSystem.isDir(rootPath));
+	Expect.isTrue(FileSystem.isDir(rootPath));
 
 	string filePath = PathTools.join(rootPath, "blob.bin");
 	Bytes payload = Bytes();
@@ -52,67 +51,67 @@ int main() {
 	payload.append(66);
 	payload.append(67);
 	File writer = File(filePath, "wb");
-	assert(writer.ok());
-	assert(writer.writeBytes(payload));
-	assert(writer.close());
+	Expect.isTrue(writer.ok());
+	Expect.isTrue(writer.writeBytes(payload));
+	Expect.isTrue(writer.close());
 
 	/* Stream metadata is tied to the open descriptor, even after its name
 	 * points to a replacement. Inspecting the pathname here would be wrong. */
 	string streamPath = PathTools.join(rootPath, "stream-source");
 	string savedStream = PathTools.join(rootPath, "stream-original");
-	assert(FileSystem.writeText(streamPath, "original stream"));
+	Expect.isTrue(FileSystem.writeText(streamPath, "original stream"));
 	File stream = File(streamPath, "rb");
 	var streamBefore = stream.snapshot();
-	assert(streamBefore.ok());
+	Expect.isTrue(streamBefore.ok());
 #if defined(_WIN32)
 	/* A CRT stream does not share delete access, so Windows refuses to rename
 	 * its file while it is open: tell it apart from a second file instead. */
-	assert(FileSystem.writeText(savedStream, "replacement stream"));
+	Expect.isTrue(FileSystem.writeText(savedStream, "replacement stream"));
 	var streamAfter = stream.snapshot();
-	assert(streamAfter.ok());
-	assert(streamAfter.snapshot().sameObject(streamBefore.snapshot()));
-	assert(streamAfter.snapshot().sameObject(FileSystem.inspectExact(streamPath).value()));
-	assert(!streamAfter.snapshot().sameObject(FileSystem.inspectExact(savedStream).value()));
+	Expect.isTrue(streamAfter.ok());
+	Expect.isTrue(streamAfter.snapshot().sameObject(streamBefore.snapshot()));
+	Expect.isTrue(streamAfter.snapshot().sameObject(FileSystem.inspectExact(streamPath).value()));
+	Expect.isTrue(!streamAfter.snapshot().sameObject(FileSystem.inspectExact(savedStream).value()));
 #else
-	assert(rename(streamPath, savedStream) == 0);
-	assert(FileSystem.writeText(streamPath, "replacement stream"));
+	Expect.intEq(rename(streamPath, savedStream), 0);
+	Expect.isTrue(FileSystem.writeText(streamPath, "replacement stream"));
 	var streamAfter = stream.snapshot();
-	assert(streamAfter.ok());
-	assert(streamAfter.snapshot().sameObject(streamBefore.snapshot()));
-	assert(!streamAfter.snapshot().sameObject(FileSystem.inspectExact(streamPath).value()));
+	Expect.isTrue(streamAfter.ok());
+	Expect.isTrue(streamAfter.snapshot().sameObject(streamBefore.snapshot()));
+	Expect.isFalse(streamAfter.snapshot().sameObject(FileSystem.inspectExact(streamPath).value()));
 #endif
-	assert(stream.read() == "original stream");
-	assert(stream.close());
-	assert(!stream.snapshot().ok());
-	assert(stream.snapshot().kind() == FILE_SNAPSHOT_CLOSED);
-	assert(unlink(streamPath) == 0);
-	assert(unlink(savedStream) == 0);
+	Expect.strEq(stream.read(), "original stream");
+	Expect.isTrue(stream.close());
+	Expect.isFalse(stream.snapshot().ok());
+	Expect.isTrue(stream.snapshot().kind() == FILE_SNAPSHOT_CLOSED);
+	Expect.intEq(unlink(streamPath), 0);
+	Expect.intEq(unlink(savedStream), 0);
 
 	string childPath = PathTools.join(rootPath, "child");
-	assert(FileSystem.mkdir(childPath, 0o700) == 0);
-	assert(FileSystem.writeText(PathTools.join(childPath, "nested.txt"), "nested"));
+	Expect.intEq(FileSystem.mkdir(childPath, 0o700), 0);
+	Expect.isTrue(FileSystem.writeText(PathTools.join(childPath, "nested.txt"), "nested"));
 	string linkPath = PathTools.join(rootPath, "blob-link");
-	assert(FileSystem.symlink(filePath, linkPath) == 0);
+	Expect.intEq(FileSystem.symlink(filePath, linkPath), 0);
 	string racePath = PathTools.join(rootPath, "race.txt");
-	assert(FileSystem.writeText(racePath, "old race value"));
+	Expect.isTrue(FileSystem.writeText(racePath, "old race value"));
 
 	FileSnapshotResult fileStatus = FileSystem.inspectExact(filePath);
-	assert(fileStatus.ok());
-	assert(fileStatus.value().kind() == FILE_REGULAR);
+	Expect.isTrue(fileStatus.ok());
+	Expect.isTrue(fileStatus.value().kind() == FILE_REGULAR);
 	FileSnapshotResult linkStatus = FileSystem.inspectExact(linkPath);
-	assert(linkStatus.ok());
-	assert(linkStatus.value().kind() == FILE_SYMLINK);
-	assert(!FileSystem.openFileExact(linkPath).ok());
-	assert(FileSystem.openFileExact(linkPath).error().kind() == FS_SYMLINK);
-	assert(!FileSystem.openDirectoryExact(filePath).ok());
-	assert(FileSystem.openDirectoryExact(filePath).error().kind() == FS_WRONG_TYPE);
+	Expect.isTrue(linkStatus.ok());
+	Expect.isTrue(linkStatus.value().kind() == FILE_SYMLINK);
+	Expect.isFalse(FileSystem.openFileExact(linkPath).ok());
+	Expect.isTrue(FileSystem.openFileExact(linkPath).error().kind() == FS_SYMLINK);
+	Expect.isFalse(FileSystem.openDirectoryExact(filePath).ok());
+	Expect.isTrue(FileSystem.openDirectoryExact(filePath).error().kind() == FS_WRONG_TYPE);
 
 	DirectoryHandleOpen rootOpen = FileSystem.openDirectoryExact(rootPath);
-	assert(rootOpen.ok());
+	Expect.isTrue(rootOpen.ok());
 	DirectoryHandle root = rootOpen.value();
-	assert(root.isOpen());
-	assert(root.snapshot().ok());
-	assert(root.snapshot().value().sameObject(root.openedSnapshot()));
+	Expect.isTrue(root.isOpen());
+	Expect.isTrue(root.snapshot().ok());
+	Expect.isTrue(root.snapshot().value().sameObject(root.openedSnapshot()));
 
 	DirectoryEntry? fileEntry = null;
 	DirectoryEntry? childEntry = null;
@@ -121,142 +120,142 @@ int main() {
 	int entries = 0;
 	while (true) {
 		DirectoryStep step = root.next();
-		assert(!step.isFailed());
+		Expect.isFalse(step.isFailed());
 		if (step.kind() == DIRECTORY_STEP_DONE) { break; }
-		assert(step.kind() == DIRECTORY_STEP_ENTRY);
+		Expect.isTrue(step.kind() == DIRECTORY_STEP_ENTRY);
 		DirectoryEntry entry = step.entry();
-		assert(entry.belongsTo(root));
-		assert(entry.name() != ".");
-		assert(entry.name() != "..");
+		Expect.isTrue(entry.belongsTo(root));
+		Expect.strNe(entry.name(), ".");
+		Expect.strNe(entry.name(), "..");
 		if (entry.name() == "blob.bin") { fileEntry = entry; }
 		if (entry.name() == "child") { childEntry = entry; }
 		if (entry.name() == "blob-link") { linkEntry = entry; }
 		if (entry.name() == "race.txt") { raceEntry = entry; }
 		entries++;
 	}
-	assert(entries == 4);
-	assert(fileEntry != null);
-	assert(childEntry != null);
-	assert(linkEntry != null);
-	assert(raceEntry != null);
-	assert(root.next().kind() == DIRECTORY_STEP_DONE);
+	Expect.intEq(entries, 4);
+	Expect.isTrue(fileEntry != null);
+	Expect.isTrue(childEntry != null);
+	Expect.isTrue(linkEntry != null);
+	Expect.isTrue(raceEntry != null);
+	Expect.isTrue(root.next().kind() == DIRECTORY_STEP_DONE);
 
 	DirectoryEntry regular = requireEntry(fileEntry, "blob.bin");
 	FileHandleOpen heldOpen = root.openFile(regular);
-	assert(heldOpen.ok());
+	Expect.isTrue(heldOpen.ok());
 	FileHandle held = heldOpen.value();
-	assert(held.isOpen());
-	assert(held.snapshot().ok());
-	assert(held.snapshot().value().sameVersion(held.openedSnapshot()));
+	Expect.isTrue(held.isOpen());
+	Expect.isTrue(held.snapshot().ok());
+	Expect.isTrue(held.snapshot().value().sameVersion(held.openedSnapshot()));
 	FileReadResult first = held.readAt(0LL, 2);
-	assert(first.kind() == FS_READ_DATA);
-	assert(first.bytes().length == 2);
-	assert(first.bytes().get(0) == 65);
-	assert(first.bytes().get(1) == 0);
+	Expect.isTrue(first.kind() == FS_READ_DATA);
+	Expect.intEq(first.bytes().length, 2);
+	Expect.intEq(first.bytes().get(0), 65);
+	Expect.intEq(first.bytes().get(1), 0);
 	FileReadResult second = held.readAt(2LL, 64);
-	assert(second.kind() == FS_READ_DATA);
-	assert(second.bytes().length == 2);
-	assert(second.bytes().get(0) == 66);
-	assert(second.bytes().get(1) == 67);
-	assert(held.readAt(4LL, 1).kind() == FS_READ_END);
-	assert(held.readAt(-1LL, 1).isFailed());
-	assert(held.readAt(-1LL, 1).error().kind() == FS_INVALID_ARGUMENT);
+	Expect.isTrue(second.kind() == FS_READ_DATA);
+	Expect.intEq(second.bytes().length, 2);
+	Expect.intEq(second.bytes().get(0), 66);
+	Expect.intEq(second.bytes().get(1), 67);
+	Expect.isTrue(held.readAt(4LL, 1).kind() == FS_READ_END);
+	Expect.isTrue(held.readAt(-1LL, 1).isFailed());
+	Expect.isTrue(held.readAt(-1LL, 1).error().kind() == FS_INVALID_ARGUMENT);
 
 	DirectoryEntry child = requireEntry(childEntry, "child");
 	DirectoryHandleOpen childOpen = root.openDirectory(child);
-	assert(childOpen.ok());
+	Expect.isTrue(childOpen.ok());
 	DirectoryHandle childDirectory = childOpen.value();
 	DirectoryStep nestedStep = childDirectory.next();
-	assert(nestedStep.kind() == DIRECTORY_STEP_ENTRY);
-	assert(nestedStep.entry().name() == "nested.txt");
-	assert(childDirectory.next().kind() == DIRECTORY_STEP_DONE);
-	assert(childDirectory.close().kind() == FS_CLOSED_NOW);
-	assert(childDirectory.close().kind() == FS_ALREADY_CLOSED);
+	Expect.isTrue(nestedStep.kind() == DIRECTORY_STEP_ENTRY);
+	Expect.strEq(nestedStep.entry().name(), "nested.txt");
+	Expect.isTrue(childDirectory.next().kind() == DIRECTORY_STEP_DONE);
+	Expect.isTrue(childDirectory.close().kind() == FS_CLOSED_NOW);
+	Expect.isTrue(childDirectory.close().kind() == FS_ALREADY_CLOSED);
 
 	DirectoryEntry symbolic = requireEntry(linkEntry, "link");
-	assert(!root.openFile(symbolic).ok());
-	assert(root.openFile(symbolic).error().kind() == FS_SYMLINK);
+	Expect.isFalse(root.openFile(symbolic).ok());
+	Expect.isTrue(root.openFile(symbolic).error().kind() == FS_SYMLINK);
 
 	string racedOriginal = PathTools.join(rootPath, "race-original.txt");
-	assert(rename(racePath, racedOriginal) == 0);
-	assert(FileSystem.symlink(filePath, racePath) == 0);
+	Expect.intEq(rename(racePath, racedOriginal), 0);
+	Expect.intEq(FileSystem.symlink(filePath, racePath), 0);
 	DirectoryEntry raced = requireEntry(raceEntry, "race.txt");
 	FileHandleOpen racedOpen = root.openFile(raced);
-	assert(!racedOpen.ok());
-	assert(racedOpen.error().kind() == FS_CHANGED);
-	assert(!root.inspect(raced).ok());
-	assert(root.inspect(raced).error().kind() == FS_CHANGED);
+	Expect.isFalse(racedOpen.ok());
+	Expect.isTrue(racedOpen.error().kind() == FS_CHANGED);
+	Expect.isFalse(root.inspect(raced).ok());
+	Expect.isTrue(root.inspect(raced).error().kind() == FS_CHANGED);
 
 	string originalFile = PathTools.join(rootPath, "blob-original.bin");
-	assert(rename(filePath, originalFile) == 0);
-	assert(FileSystem.writeText(filePath, "replacement"));
-	assert(!root.inspect(regular).ok());
-	assert(root.inspect(regular).error().kind() == FS_CHANGED);
+	Expect.intEq(rename(filePath, originalFile), 0);
+	Expect.isTrue(FileSystem.writeText(filePath, "replacement"));
+	Expect.isFalse(root.inspect(regular).ok());
+	Expect.isTrue(root.inspect(regular).error().kind() == FS_CHANGED);
 	FileReadResult pinned = held.readAt(0LL, 4);
-	assert(pinned.kind() == FS_READ_DATA);
-	assert(pinned.bytes().length == 4);
-	assert(pinned.bytes().get(0) == 65);
-	assert(pinned.bytes().get(1) == 0);
-	assert(pinned.bytes().get(2) == 66);
-	assert(pinned.bytes().get(3) == 67);
+	Expect.isTrue(pinned.kind() == FS_READ_DATA);
+	Expect.intEq(pinned.bytes().length, 4);
+	Expect.intEq(pinned.bytes().get(0), 65);
+	Expect.intEq(pinned.bytes().get(1), 0);
+	Expect.intEq(pinned.bytes().get(2), 66);
+	Expect.intEq(pinned.bytes().get(3), 67);
 
 	DirectoryEntry forged = DirectoryEntry(root, "../escape", "/definitely/not/authoritative", regular.snapshot());
-	assert(!root.openFile(forged).ok());
-	assert(root.openFile(forged).error().kind() == FS_INVALID_ARGUMENT);
+	Expect.isFalse(root.openFile(forged).ok());
+	Expect.isTrue(root.openFile(forged).error().kind() == FS_INVALID_ARGUMENT);
 
 	int descriptorBaseline = openDescriptorCount();
 	for i in range(32) {
 		FileHandleOpen repeatFile = FileSystem.openFileExact(originalFile);
-		assert(repeatFile.ok());
-		assert(repeatFile.value().close().kind() == FS_CLOSED_NOW);
+		Expect.isTrue(repeatFile.ok());
+		Expect.isTrue(repeatFile.value().close().kind() == FS_CLOSED_NOW);
 		DirectoryHandleOpen repeatDirectory = FileSystem.openDirectoryExact(rootPath);
-		assert(repeatDirectory.ok());
-		assert(repeatDirectory.value().close().kind() == FS_CLOSED_NOW);
+		Expect.isTrue(repeatDirectory.ok());
+		Expect.isTrue(repeatDirectory.value().close().kind() == FS_CLOSED_NOW);
 	}
-	assert(openDescriptorCount() == descriptorBaseline);
+	Expect.intEq(openDescriptorCount(), descriptorBaseline);
 
 	DirectoryHandleOpen cancelledOpen = FileSystem.openDirectoryExact(rootPath);
-	assert(cancelledOpen.ok());
+	Expect.isTrue(cancelledOpen.ok());
 	DirectoryHandle cancelled = cancelledOpen.value();
 	DirectoryStep oneStep = cancelled.next();
-	assert(oneStep.kind() == DIRECTORY_STEP_ENTRY);
-	assert(cancelled.close().kind() == FS_CLOSED_NOW);
-	assert(openDescriptorCount() == descriptorBaseline);
+	Expect.isTrue(oneStep.kind() == DIRECTORY_STEP_ENTRY);
+	Expect.isTrue(cancelled.close().kind() == FS_CLOSED_NOW);
+	Expect.intEq(openDescriptorCount(), descriptorBaseline);
 
-	assert(held.close().kind() == FS_CLOSED_NOW);
-	assert(held.close().kind() == FS_ALREADY_CLOSED);
-	assert(!held.snapshot().ok());
-	assert(held.snapshot().error().kind() == FS_CLOSED);
-	assert(held.readAt(0LL, 1).isFailed());
-	assert(held.readAt(0LL, 1).error().kind() == FS_CLOSED);
-	assert(root.close().kind() == FS_CLOSED_NOW);
-	assert(root.close().kind() == FS_ALREADY_CLOSED);
-	assert(root.next().kind() == DIRECTORY_STEP_ERR);
-	assert(root.next().error().kind() == FS_CLOSED);
+	Expect.isTrue(held.close().kind() == FS_CLOSED_NOW);
+	Expect.isTrue(held.close().kind() == FS_ALREADY_CLOSED);
+	Expect.isFalse(held.snapshot().ok());
+	Expect.isTrue(held.snapshot().error().kind() == FS_CLOSED);
+	Expect.isTrue(held.readAt(0LL, 1).isFailed());
+	Expect.isTrue(held.readAt(0LL, 1).error().kind() == FS_CLOSED);
+	Expect.isTrue(root.close().kind() == FS_CLOSED_NOW);
+	Expect.isTrue(root.close().kind() == FS_ALREADY_CLOSED);
+	Expect.isTrue(root.next().kind() == DIRECTORY_STEP_ERR);
+	Expect.isTrue(root.next().error().kind() == FS_CLOSED);
 
-	assert(temporary.close().kind() == FS_CLOSED_NOW);
-	assert(!FileSystem.exists(rootPath));
-	assert(temporary.close().kind() == FS_ALREADY_CLOSED);
+	Expect.isTrue(temporary.close().kind() == FS_CLOSED_NOW);
+	Expect.isFalse(FileSystem.exists(rootPath));
+	Expect.isTrue(temporary.close().kind() == FS_ALREADY_CLOSED);
 
 	TemporaryDirectoryOpen replacedOpen = FileSystem.createTemporaryDirectory("btrc_fs_handles_replaced");
-	assert(replacedOpen.ok());
+	Expect.isTrue(replacedOpen.ok());
 	TemporaryDirectory replaced = replacedOpen.value();
 	string replacedPath = replaced.path();
 	string movedPath = replacedPath + ".moved";
 	string outside = FileSystem.tempDir("btrc_fs_handles_outside");
 	string outsideMarker = PathTools.join(outside, "must-survive.txt");
-	assert(FileSystem.writeText(outsideMarker, "safe"));
-	assert(rename(replacedPath, movedPath) == 0);
-	assert(FileSystem.symlink(outside, replacedPath) == 0);
+	Expect.isTrue(FileSystem.writeText(outsideMarker, "safe"));
+	Expect.intEq(rename(replacedPath, movedPath), 0);
+	Expect.intEq(FileSystem.symlink(outside, replacedPath), 0);
 	FileSystemCloseResult replacedClose = replaced.close();
-	assert(replacedClose.kind() == FS_CLOSE_FAILED);
-	assert(replacedClose.error().kind() == FS_CHANGED);
-	assert(FileSystem.isSymlink(replacedPath));
-	assert(FileSystem.readText(outsideMarker) == "safe");
-	assert(replaced.close().kind() == FS_ALREADY_CLOSED);
-	assert(FileSystem.removeRecursive(replacedPath) == 0);
-	assert(FileSystem.removeRecursive(movedPath) == 0);
-	assert(FileSystem.removeRecursive(outside) == 0);
+	Expect.isTrue(replacedClose.kind() == FS_CLOSE_FAILED);
+	Expect.isTrue(replacedClose.error().kind() == FS_CHANGED);
+	Expect.isTrue(FileSystem.isSymlink(replacedPath));
+	Expect.strEq(FileSystem.readText(outsideMarker), "safe");
+	Expect.isTrue(replaced.close().kind() == FS_ALREADY_CLOSED);
+	Expect.intEq(FileSystem.removeRecursive(replacedPath), 0);
+	Expect.intEq(FileSystem.removeRecursive(movedPath), 0);
+	Expect.intEq(FileSystem.removeRecursive(outside), 0);
 
 	print("PASS: real filesystem handle lifecycle and races");
 	return 0;

@@ -1,21 +1,20 @@
 /* Assignment delimiters inside quoted TOML keys are data, not the key/value
  * separator. Basic-string escapes are decoded consistently with JSON escapes. */
 import Library.Core.Data.TOML;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string doc = "\"a=b\" = \"value\"\n" + "'literal=key' = 'literal'\n" + "\"unicode\\u003dkey\" = \"decoded\\u0021\"\n" + "plain = \"x=y#z\" # comment\n";
 
 	var root = TOML.rootMap(doc);
-	assert(root.getOrDefault("a=b", "") == "value");
-	assert(root.getOrDefault("literal=key", "") == "literal");
-	assert(root.getOrDefault("unicode=key", "") == "decoded!");
-	assert(root.getOrDefault("plain", "") == "x=y#z");
+	Expect.strEq(root.getOrDefault("a=b", ""), "value");
+	Expect.strEq(root.getOrDefault("literal=key", ""), "literal");
+	Expect.strEq(root.getOrDefault("unicode=key", ""), "decoded!");
+	Expect.strEq(root.getOrDefault("plain", ""), "x=y#z");
 
-	assert(TOML.key("\"a=b\" = 1") == "a=b");
-	assert(TOML.value("\"a=b\" = 1") == "1");
-	assert(TOML.key("\"a=b\"") == "");
+	Expect.strEq(TOML.key("\"a=b\" = 1"), "a=b");
+	Expect.strEq(TOML.value("\"a=b\" = 1"), "1");
+	Expect.strEq(TOML.key("\"a=b\""), "");
 
 	print("PASS: test_stdlib_toml_quoted_keys");
 	return 0;

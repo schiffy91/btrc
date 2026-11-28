@@ -3,9 +3,8 @@
  * Content-Length taken from the buffer rather than a string scan. */
 import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPResponse;
-import Library.Core.Text.Strings;
+import Library.Testing;
 
-#include <assert.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #include <errno.h>
@@ -30,28 +29,28 @@ int main() {
 	payload.append(0);
 	payload.append(71);
 	HTTPResponse response = HTTPResponse.bytes(200, "image/png", payload);
-	assert(response.isBinary());
-	assert(response.bodyLength() == 5LL);
-	assert(response.body.isEmpty());
+	Expect.isTrue(response.isBinary());
+	Expect.intEq(response.bodyLength(), 5LL);
+	Expect.isTrue(response.body.isEmpty());
 	HTTPResponse plain = HTTPResponse.text("hello");
-	assert(!plain.isBinary());
-	assert(plain.bodyLength() == 5LL);
+	Expect.isFalse(plain.isBinary());
+	Expect.intEq(plain.bodyLength(), 5LL);
 
 	int pair[2];
-	assert(socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0);
+	Expect.intEq(socketpair(AF_UNIX, SOCK_STREAM, 0, pair), 0);
 	HTTPServer server = HTTPServer(0);
 	server.respond(pair[0], response);
 	close(pair[0]);
 	Bytes wire = readToClose(pair[1]);
 	close(pair[1]);
 	string head = wire.toString();
-	assert(head.startsWith("HTTP/1.1 200 OK\r\n"));
-	assert(head.contains("Content-Type: image/png\r\n"));
-	assert(head.contains("Content-Length: 5\r\n"));
+	Expect.isTrue(head.startsWith("HTTP/1.1 200 OK\r\n"));
+	Expect.isTrue(head.contains("Content-Type: image/png\r\n"));
+	Expect.isTrue(head.contains("Content-Length: 5\r\n"));
 	int headerEnd = Strings.find(head, "\r\n\r\n", 0);
-	assert(headerEnd > 0);
+	Expect.isTrue(headerEnd > 0);
 	Bytes body = wire.slice(headerEnd + 4, wire.length);
-	assert(body == payload);
+	Expect.isTrue(body == payload);
 	print("PASS: test_stdlib_http_bytes_response");
 	return 0;
 }

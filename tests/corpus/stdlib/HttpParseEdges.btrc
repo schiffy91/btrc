@@ -5,8 +5,7 @@
  *                  header name lower-cased for lookup. */
 import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPRequest;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	HTTPServer srv = HTTPServer(0);
@@ -14,28 +13,28 @@ int main() {
 	// --- queryParams duplicate key + '+' decoding ---
 	HTTPRequest q = srv.parse("GET /s?a=1&a=2&b=x+y&flag HTTP/1.1\r\nHost: h\r\n\r\n");
 	Map<string, string> params = q.queryParams();
-	assert(params.get("a") == "2");     // later duplicate wins
-	assert(params.get("b") == "x y");   // '+' decodes to space
-	assert(params.get("flag") == "");   // bare key -> ""
+	Expect.strEq(params.get("a"), "2");     // later duplicate wins
+	Expect.strEq(params.get("b"), "x y");   // '+' decodes to space
+	Expect.strEq(params.get("flag"), "");   // bare key -> ""
 
 	// --- header value containing ':' (split on first colon only) ---
 	string raw = "GET / HTTP/1.1\r\n" + "Host: example.com\r\n" + "Date: Mon, 01 Jan 2024 00:00:00 GMT\r\n" + "X-Empty:\r\n" + "X-Dup: first\r\n" + "X-Dup: second\r\n" + "\r\n";
 	HTTPRequest req = srv.parse(raw);
 
 	// The value past the first colon is kept intact, including its own colons.
-	assert(req.header("date") == "Mon, 01 Jan 2024 00:00:00 GMT");
+	Expect.strEq(req.header("date"), "Mon, 01 Jan 2024 00:00:00 GMT");
 	// Header lookup is case-insensitive (names lower-cased on store).
-	assert(req.header("DATE").contains("GMT"));
-	assert(req.header("Host") == "example.com");
+	Expect.isTrue(req.header("DATE").contains("GMT"));
+	Expect.strEq(req.header("Host"), "example.com");
 
 	// An empty header value maps to "".
-	assert(req.header("x-empty") == "");
+	Expect.strEq(req.header("x-empty"), "");
 
 	// Duplicate header: the later value wins in the map.
-	assert(req.header("x-dup") == "second");
+	Expect.strEq(req.header("x-dup"), "second");
 
 	// A header that was never sent returns "".
-	assert(req.header("authorization") == "");
+	Expect.strEq(req.header("authorization"), "");
 
 	print("PASS: test_stdlib_http_parse_edges");
 	return 0;

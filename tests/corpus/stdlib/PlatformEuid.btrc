@@ -2,24 +2,23 @@
  * isRoot() is exactly euid()==0. Pid is also non-negative.
  * Deterministic relationships only — never asserts a specific uid. */
 import Library.System.Platform;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	int euid = Platform.euid();
-	assert(euid >= 0);
+	Expect.isTrue(euid >= 0);
 
 	// isRoot() is precisely euid()==0.
-	assert(Platform.isRoot() == (euid == 0));
+	Expect.boolEq(Platform.isRoot(), (euid == 0));
 
 	// pid is a positive process id.
 	int pid = Platform.pid();
-	assert(pid > 0);
+	Expect.isTrue(pid > 0);
 
 	// Static platform facts.
-	assert(Platform.isUnix());
-	assert(!Platform.isWindows());
-	assert(Platform.pathSeparator() == "/");
+	Expect.isTrue(Platform.isUnix());
+	Expect.isFalse(Platform.isWindows());
+	Expect.strEq(Platform.pathSeparator(), "/");
 
 	print("PASS: test_stdlib_platform_euid");
 	return 0;

@@ -6,8 +6,7 @@
 
 import Library.Crypto.Keys;
 import Library.Crypto.Primitives.SystemRandom;
-
-#include <assert.h>
+import Library.Testing;
 
 Bytes vector(string text) {
 	Bytes? value = Bytes.fromHex(text);
@@ -18,33 +17,33 @@ Bytes vector(string text) {
 int main() {
 	/* RFC 8032 section 7.1, test 2. */
 	SigningKey known = SigningKey.fromSeed(vector("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb"));
-	assert(known.publicKey().bytes() == vector("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"));
+	Expect.isTrue(known.publicKey().bytes() == vector("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"));
 	Bytes message = vector("72");
 	Bytes signature = known.sign(message);
-	assert(signature == vector("92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00"));
-	assert(known.publicKey().verify(message, signature) && !known.publicKey().verify(vector("73"), signature));
+	Expect.isTrue(signature == vector("92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00"));
+	Expect.isTrue(known.publicKey().verify(message, signature) && !known.publicKey().verify(vector("73"), signature));
 
 	/* A public key line and the fingerprint ssh-keygen prints for it. */
 	string line = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGqFqTAxqMqOES4dhNQXRUjmV8eVu/rN7XMD+/X98bBx";
 	PublicKey? parsed = PublicKey.fromOpenSSH(line);
 	if (parsed == null) { return 2; }
-	assert(parsed.fingerprint() == "SHA256:lYvZO5GbLeyscYFmwqAsLv6/GZzd/KpQJuoo0qIGqBo" && parsed.toOpenSSH() == line);
+	Expect.isTrue(parsed.fingerprint() == "SHA256:lYvZO5GbLeyscYFmwqAsLv6/GZzd/KpQJuoo0qIGqBo" && parsed.toOpenSSH() == line);
 
 	/* Fresh identities come from the system's generator: they differ, each
 	 * signs for itself alone, and each survives its OpenSSH file. */
 	SigningKey first = SigningKey.generate();
 	SigningKey second = SigningKey.generate();
-	assert(first.publicKey() != second.publicKey() && first.seed() != second.seed());
-	assert(first.publicKey().verify(message, first.sign(message)) && !second.publicKey().verify(message, first.sign(message)));
+	Expect.isTrue(first.publicKey() != second.publicKey() && first.seed() != second.seed());
+	Expect.isTrue(first.publicKey().verify(message, first.sign(message)) && !second.publicKey().verify(message, first.sign(message)));
 	SigningKey? reread = SigningKey.fromOpenSSH(first.toOpenSSH("a comment"));
 	if (reread == null) { return 3; }
-	assert(reread.seed() == first.seed() && reread.publicKey() == first.publicKey());
+	Expect.isTrue(reread.seed() == first.seed() && reread.publicKey() == first.publicKey());
 
 	/* Random bytes: the length asked for, never the same twice. */
-	assert(SystemRandom.bytes(0).length == 0 && SystemRandom.bytes(1).length == 1 && SystemRandom.bytes(1000).length == 1000);
+	Expect.isTrue(SystemRandom.bytes(0).length == 0 && SystemRandom.bytes(1).length == 1 && SystemRandom.bytes(1000).length == 1000);
 	Bytes one = SystemRandom.bytes(64);
 	Bytes other = SystemRandom.bytes(64);
-	assert(one != other && one != Bytes.zeros(64) && one.slice(0, 32) != one.slice(32, 64));
+	Expect.isTrue(one != other && one != Bytes.zeros(64) && one.slice(0, 32) != one.slice(32, 64));
 
 	print("PASS: test_stdlib_crypto_keys");
 	return 0;

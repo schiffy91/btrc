@@ -2,7 +2,7 @@
  * replaced ones; free() releases every element. Tracked's constructor and
  * destructor prints prove objects stay alive while the Array holds them. */
 
-#include <assert.h>
+import Library.Testing;
 
 class Tracked {
 	public int id;
@@ -34,19 +34,19 @@ int main() {
 	fillArray(arr);
 	print("after fill");
 	for (int i = 0; i < 3; i++) {
-		assert(arr.get(i).id == i);
+		Expect.intEq(arr.get(i).id, i);
 		print(arr.get(i).id);
 	}
 
 	replaceMiddle(arr);
 	print("after replace");
-	assert(arr.get(0).id == 0);
-	assert(arr.get(1).id == 9);
-	assert(arr.get(2).id == 2);
+	Expect.intEq(arr.get(0).id, 0);
+	Expect.intEq(arr.get(1).id, 9);
+	Expect.intEq(arr.get(2).id, 2);
 
 	/* free() releases all elements — destroys 0, 9, 2 in order. */
 	arr.free();
-	assert(arr.isEmpty());
+	Expect.isTrue(arr.isEmpty());
 
 	print("PASS: test_stdlib_array_arc");
 	return 0;

@@ -2,53 +2,52 @@
  * recursion limits, numeric overflow, defined int conversion, and full escape
  * decoding through the shared JSON string parser. */
 
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 int main() {
-	assert(JSONValue.parse("\"line\nbreak\"").isError());
-	assert(JSONValue.parse("1e9999").isError());
+	Expect.isTrue(JSONValue.parse("\"line\nbreak\"").isError());
+	Expect.isTrue(JSONValue.parse("1e9999").isError());
 
 	JSONValue huge = JSONValue.parse("99999999999999999999999999999999999999");
-	assert(huge.isNumber());
+	Expect.isTrue(huge.isNumber());
 	string hugeText = huge.stringify();
-	assert(hugeText != "inf");
-	assert(!JSONValue.parse(hugeText).isError());
+	Expect.strNe(hugeText, "inf");
+	Expect.isFalse(JSONValue.parse(hugeText).isError());
 
-	assert(JSONValue.parse("2147483647").asInt() == 2147483647);
-	assert(JSONValue.parse("-2147483648").asInt() == -2147483648);
-	assert(JSONValue.parse("2147483648").asInt() == 0);
-	assert(JSONValue.parse("-2147483649").asInt() == 0);
+	Expect.intEq(JSONValue.parse("2147483647").asInt(), 2147483647);
+	Expect.intEq(JSONValue.parse("-2147483648").asInt(), -2147483648);
+	Expect.intEq(JSONValue.parse("2147483648").asInt(), 0);
+	Expect.intEq(JSONValue.parse("-2147483649").asInt(), 0);
 
 	JSONValue escaped = JSONValue.parse("{\"u\":\"\\u00e9\",\"controls\":\"\\b\\f\"}");
-	assert(strcmp(escaped.get("u").asString(), "\xc3\xa9") == 0);
-	assert(strcmp(escaped.get("controls").asString(), "\b\f") == 0);
+	Expect.strEq(escaped.get("u").asString(), "\xc3\xa9");
+	Expect.strEq(escaped.get("controls").asString(), "\b\f");
 
 	JSONValue controlKey = JSONValue.makeObject();
 	controlKey.set("b\b", JSONValue.makeString("value"));
 	string controlKeyText = controlKey.stringify();
-	assert(controlKeyText.contains("\"b\\b\""));
-	assert(!JSONValue.parse(controlKeyText).isError());
+	Expect.isTrue(controlKeyText.contains("\"b\\b\""));
+	Expect.isFalse(JSONValue.parse(controlKeyText).isError());
 
 	JSONValue unpaired = JSONValue.parse("\"\\ud800\\ud800\"");
-	assert(unpaired.isString());
-	assert(strcmp(unpaired.asString(), "\xef\xbf\xbd\xef\xbf\xbd") == 0);
-	assert(strcmp(JSONNum.utf8(0x110000), "\xef\xbf\xbd") == 0);
+	Expect.isTrue(unpaired.isString());
+	Expect.strEq(unpaired.asString(), "\xef\xbf\xbd\xef\xbf\xbd");
+	Expect.strEq(JSONNum.utf8(0x110000), "\xef\xbf\xbd");
 	// A lone high surrogate before a valid pair: U+FFFD, then the pair.
 	JSONValue repaired = JSONValue.parse("\"\\ud800\\ud83d\\ude00\"");
-	assert(repaired.isString());
-	assert(strcmp(repaired.asString(), "\xef\xbf\xbd\xf0\x9f\x98\x80") == 0);
+	Expect.isTrue(repaired.isString());
+	Expect.strEq(repaired.asString(), "\xef\xbf\xbd\xf0\x9f\x98\x80");
 
 	// kind() is a JSONKind whose values stay the documented integers.
-	assert(JSONValue.parse("[]").kind() == JSON_ARRAY);
-	assert(JSONValue.parse("{}").kind() == 5);
-	assert(JSONValue.parse("nope").kind() == JSON_ERROR);
+	Expect.isTrue(JSONValue.parse("[]").kind() == JSON_ARRAY);
+	Expect.isTrue(JSONValue.parse("{}").kind() == 5);
+	Expect.isTrue(JSONValue.parse("nope").kind() == JSON_ERROR);
 	JSONValue list = JSONValue.parse("[1,\"two\",3]");
 	Vector<JSONValue> elements = list.elements();
-	assert(elements.length == 3 && elements.get(1).asString() == "two");
+	Expect.isTrue(elements.length == 3 && elements.get(1).asString() == "two");
 	elements.pop();
-	assert(list.length == 3);
-	assert(JSONValue.makeObject().elements().length == 0);
+	Expect.intEq(list.length, 3);
+	Expect.intEq(JSONValue.makeObject().elements().length, 0);
 
 	// Wide objects: duplicate detection, lookup and replacement stay
 	// consistent past the point where an object switches to its key index.
@@ -60,20 +59,20 @@ int main() {
 	}
 	wide.appendChar('}');
 	JSONValue wideObject = JSONValue.parse(wide.toString());
-	assert(wideObject.isObject());
-	assert(wideObject.length == 20000);
-	assert(wideObject.get("k0").asInt() == 0);
-	assert(wideObject.get("k19999").asInt() == 19999);
-	assert(!wideObject.has("k20000"));
+	Expect.isTrue(wideObject.isObject());
+	Expect.intEq(wideObject.length, 20000);
+	Expect.intEq(wideObject.get("k0").asInt(), 0);
+	Expect.intEq(wideObject.get("k19999").asInt(), 19999);
+	Expect.isFalse(wideObject.has("k20000"));
 	wideObject.set("k7", JSONValue.makeString("seven"));
-	assert(wideObject.length == 20000);
-	assert(wideObject.get("k7").asString() == "seven");
-	assert(wideObject.keys().get(7) == "k7");
-	assert(JSONValue.parse("{\"a\":1,\"b\":2,\"c\":3,\"d\":4,\"e\":5,\"f\":6,\"g\":7,\"h\":8,\"i\":9,\"j\":10,\"a\":11}").isError());
+	Expect.intEq(wideObject.length, 20000);
+	Expect.strEq(wideObject.get("k7").asString(), "seven");
+	Expect.strEq(wideObject.keys().get(7), "k7");
+	Expect.isTrue(JSONValue.parse("{\"a\":1,\"b\":2,\"c\":3,\"d\":4,\"e\":5,\"f\":6,\"g\":7,\"h\":8,\"i\":9,\"j\":10,\"a\":11}").isError());
 
 	string deep = "0";
 	for i in range(520) { deep = "[" + deep + "]"; }
-	assert(JSONValue.parse(deep).isError());
+	Expect.isTrue(JSONValue.parse(deep).isError());
 
 	JSONValue builtDeep = JSONValue.makeInt(1);
 	for i in range(520) {
@@ -88,19 +87,19 @@ int main() {
 	} catch (string error) {
 		deepRejected = error.contains("512");
 	}
-	assert(deepRejected);
+	Expect.isTrue(deepRejected);
 	JSONValue shallowEnough = JSONValue.makeInt(1);
 	for i in range(500) {
 		JSONValue parent = JSONValue.makeArray();
 		parent.push(shallowEnough);
 		shallowEnough = parent;
 	}
-	assert(!JSONValue.parse(shallowEnough.stringify()).isError());
+	Expect.isFalse(JSONValue.parse(shallowEnough.stringify()).isError());
 
 	double infinity = strtod("1e9999", NULL);
 	JSONValue invalidFloat = JSONValue.makeFloat(infinity);
-	assert(invalidFloat.isError());
-	assert(invalidFloat.stringify() == "null");
+	Expect.isTrue(invalidFloat.isError());
+	Expect.strEq(invalidFloat.stringify(), "null");
 
 	print("PASS: test_stdlib_json_safety");
 	return 0;

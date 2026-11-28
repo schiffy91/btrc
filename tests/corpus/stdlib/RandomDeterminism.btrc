@@ -2,8 +2,7 @@
  * Each Random owns an independent PCG stream, and seed() sets the seeded gate
  * so the first generated value skips seedTime(). */
 import Library.Core.Math.Random;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	Random rng = new Random();
@@ -15,8 +14,8 @@ int main() {
 	rng.seed(7);
 	for i in range(20) {
 		int v = rng.randint(0, 1000);
-		assert(v == run1.get(i));
-		assert(v >= 0 && v <= 1000);
+		Expect.intEq(v, run1.get(i));
+		Expect.isTrue(v >= 0 && v <= 1000);
 	}
 
 	// These distinct seeds produce distinct first values in the fixed PCG
@@ -25,7 +24,7 @@ int main() {
 	int firstAt7 = rng.randint(0, 1000000);
 	rng.seed(8);
 	int firstAt8 = rng.randint(0, 1000000);
-	assert(firstAt7 != firstAt8);
+	Expect.intNe(firstAt7, firstAt8);
 
 	// random(): same seed reproduces the float sequence exactly.
 	rng.seed(123);
@@ -34,8 +33,8 @@ int main() {
 	rng.seed(123);
 	for i in range(10) {
 		float r = rng.random();
-		assert(r == floats.get(i));
-		assert(r >= 0.0f && r < 1.0f);
+		Expect.isTrue(r == floats.get(i));
+		Expect.isTrue(r >= 0.0f && r < 1.0f);
 	}
 
 	// uniform(): same seed reproduces, and stays in range.
@@ -45,8 +44,8 @@ int main() {
 	rng.seed(55);
 	for i in range(10) {
 		float u = rng.uniform(5.0f, 10.0f);
-		assert(u == uni.get(i));
-		assert(u >= 5.0f && u <= 10.0f);
+		Expect.isTrue(u == uni.get(i));
+		Expect.isTrue(u >= 5.0f && u <= 10.0f);
 	}
 
 	delete rng;

@@ -7,47 +7,46 @@
 import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
 import Library.System.Platform;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_file_append");
-	assert(FileSystem.isDir(dir));
+	Expect.isTrue(FileSystem.isDir(dir));
 
 	// --- Append preserves existing content ---
 	string path = PathTools.join(dir, "log.txt");
-	assert(Path.writeAll(path, "line1\n"));
+	Expect.isTrue(Path.writeAll(path, "line1\n"));
 
 	File f = File(path, "a");
-	assert(f.ok());
-	assert(f.write("line2\n"));     // raw write, no extra newline
-	assert(f.writeLine("line3"));   // adds the trailing newline
+	Expect.isTrue(f.ok());
+	Expect.isTrue(f.write("line2\n"));     // raw write, no extra newline
+	Expect.isTrue(f.writeLine("line3"));   // adds the trailing newline
 	f.close();
 
 	// line1 must still be there: append did not truncate it.
 	string back = Path.readAll(path);
 	string newline = Platform.isWindows() ? "\r\n" : "\n";
-	assert(back == f"line1\nline2{newline}line3{newline}");
+	Expect.strEq(back, f"line1\nline2{newline}line3{newline}");
 
 	// --- Append to a NON-existent path creates it ---
 	string fresh = PathTools.join(dir, "fresh.txt");
-	assert(!FileSystem.exists(fresh));
+	Expect.isFalse(FileSystem.exists(fresh));
 	File g = File(fresh, "a");
-	assert(g.ok());                 // "a" creates the file
-	assert(g.write("created"));
+	Expect.isTrue(g.ok());                 // "a" creates the file
+	Expect.isTrue(g.write("created"));
 	g.close();
-	assert(FileSystem.exists(fresh));
-	assert(Path.readAll(fresh) == "created");
+	Expect.isTrue(FileSystem.exists(fresh));
+	Expect.strEq(Path.readAll(fresh), "created");
 
 	// Binary append preserves the supplied newline bytes on every platform.
 	File h = File(fresh, "ab");
-	assert(h.ok());
-	assert(h.write(" then more\n"));
+	Expect.isTrue(h.ok());
+	Expect.isTrue(h.write(" then more\n"));
 	h.close();
-	assert(Path.readAll(fresh) == "created then more\n");
+	Expect.strEq(Path.readAll(fresh), "created then more\n");
 
 	FileSystem.removeRecursive(dir);
-	assert(!FileSystem.exists(dir));
+	Expect.isFalse(FileSystem.exists(dir));
 
 	print("PASS: test_stdlib_file_append");
 	return 0;

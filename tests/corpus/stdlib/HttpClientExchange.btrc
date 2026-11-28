@@ -7,8 +7,8 @@ import Library.Net.HTTP.HTTPExchange;
 import Library.Net.HTTP.HTTPRequest;
 import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPSocket;
+import Library.Testing;
 
-#include <assert.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -68,11 +68,11 @@ void answer(HTTPServer server, int connection) {
 int main() {
 	HTTPServer server = HTTPServer(0);
 	server.timeoutSecs = 30;
-	assert(server.start());
+	Expect.isTrue(server.start());
 	int port = server.boundPort();
-	assert(port > 0);
+	Expect.isTrue(port > 0);
 	pid_t peer = fork();
-	assert(peer >= (pid_t)0);
+	Expect.isTrue(peer >= (pid_t)0);
 	if (peer == (pid_t)0) {
 		while (true) {
 			int connection = server.acceptConn();
@@ -82,100 +82,100 @@ int main() {
 	}
 	/* Reach the loopback peer directly even on a host with a configured proxy.
 	 * The empty search path makes a curl dependency observable. */
-	assert(setenv("no_proxy", "*", 1) == 0);
-	assert(setenv("PATH", "/nonexistent-btrc-http", 1) == 0);
+	Expect.intEq(setenv("no_proxy", "*", 1), 0);
+	Expect.intEq(setenv("PATH", "/nonexistent-btrc-http", 1), 0);
 	string base = f"http://127.0.0.1:{port}";
 	Vector<string> none = [];
 	HTTPClient client = HTTPClient().timeout(10);
 
 	/* The request this client writes. */
 	HTTPClientResponse plain = client.get(base + "/echo?a=1&b=2#fragment", none);
-	assert(plain.status == 200 && plain.error.isEmpty());
-	assert(plain.body == f"GET|127.0.0.1:{port}|btrc|*/*|close|||||a=1&b=2|");
+	Expect.isTrue(plain.status == 200 && plain.error.isEmpty());
+	Expect.strEq(plain.body, f"GET|127.0.0.1:{port}|btrc|*/*|close|||||a=1&b=2|");
 	Vector<string> custom = ["X-Test: yes", "User-Agent: probe/1", "Accept: text/plain", "Host: example.test", "Content-Length: 999", "Transfer-Encoding: chunked", "Connection: keep-alive"];
 	HTTPClientResponse posted = client.post(base + "/echo", custom, "the body");
-	assert(posted.status == 200);
-	assert(posted.body == "POST|example.test|probe/1|text/plain|close|application/x-www-form-urlencoded|8||yes||the body");
+	Expect.intEq(posted.status, 200);
+	Expect.strEq(posted.body, "POST|example.test|probe/1|text/plain|close|application/x-www-form-urlencoded|8||yes||the body");
 	Vector<string> typed = ["Content-Type: application/json"];
 	HTTPClientResponse json = client.request("PUT", base + "/echo", typed, "{}");
-	assert(json.body == f"PUT|127.0.0.1:{port}|btrc|*/*|close|application/json|2||||" + "{}");
+	Expect.strEq(json.body, f"PUT|127.0.0.1:{port}|btrc|*/*|close|application/json|2||||" + "{}");
 	HTTPClientResponse emptyPost = client.post(base + "/echo", none, "");
-	assert(emptyPost.body == f"POST|127.0.0.1:{port}|btrc|*/*|close||0||||");
+	Expect.strEq(emptyPost.body, f"POST|127.0.0.1:{port}|btrc|*/*|close||0||||");
 	HTTPClientResponse credentialed = client.get(f"http://user:p%40ss@127.0.0.1:{port}/echo", none);
-	assert(credentialed.body.contains("|Basic dXNlcjpwQHNz|"));
+	Expect.isTrue(credentialed.body.contains("|Basic dXNlcjpwQHNz|"));
 	HTTPClientResponse localhost = client.get(f"http://localhost:{port}/echo", none);
-	assert(localhost.status == 200 && localhost.body.startsWith(f"GET|localhost:{port}|"));
+	Expect.isTrue(localhost.status == 200 && localhost.body.startsWith(f"GET|localhost:{port}|"));
 
 	/* Every response framing, across split writes. */
 	HTTPClientResponse chunked = client.get(base + "/chunked", none);
-	assert(chunked.status == 200 && chunked.body == "hello, world");
+	Expect.isTrue(chunked.status == 200 && chunked.body == "hello, world");
 	HTTPClientResponse closed = client.get(base + "/close", none);
-	assert(closed.status == 200 && closed.body == "until the end");
+	Expect.isTrue(closed.status == 200 && closed.body == "until the end");
 	HTTPClientResponse interim = client.get(base + "/interim", none);
-	assert(interim.status == 201 && interim.body == "done");
+	Expect.isTrue(interim.status == 201 && interim.body == "done");
 	HTTPClientResponse missing = client.get(base + "/missing", none);
-	assert(missing.status == 404 && missing.body == "not here." && missing.error.isEmpty() && !missing.ok());
+	Expect.isTrue(missing.status == 404 && missing.body == "not here." && missing.error.isEmpty() && !missing.ok());
 	HTTPClientResponse empty = client.get(base + "/empty", none);
-	assert(empty.status == 204 && empty.body.isEmpty() && empty.ok());
+	Expect.isTrue(empty.status == 204 && empty.body.isEmpty() && empty.ok());
 	HTTPClientResponse head = client.request("HEAD", base + "/head", none, "");
-	assert(head.status == 200 && head.body.isEmpty());
+	Expect.isTrue(head.status == 200 && head.body.isEmpty());
 
 	/* The response limit, however the body is framed. */
 	client.maxResponseBytes = 63;
 	Vector<string> oversized = ["/large-length", "/large-chunked", "/large-close"];
 	for path in oversized {
 		HTTPClientResponse refused = client.get(base + path, none);
-		assert(refused.status == 0 && refused.body.isEmpty() && refused.error == "response body is too large");
+		Expect.isTrue(refused.status == 0 && refused.body.isEmpty() && refused.error == "response body is too large");
 	}
 	client.maxResponseBytes = 64;
 	for path in oversized {
 		HTTPClientResponse admitted = client.get(base + path, none);
-		assert(admitted.status == 200 && admitted.body.length == 64);
+		Expect.isTrue(admitted.status == 200 && admitted.body.length == 64);
 	}
 
 	/* What is not a complete HTTP response is an error, never a partial body. */
 	HTTPClientResponse truncated = client.get(base + "/short", none);
-	assert(truncated.status == 0 && truncated.error == "connection closed before the response ended");
+	Expect.isTrue(truncated.status == 0 && truncated.error == "connection closed before the response ended");
 	HTTPClientResponse garbage = client.get(base + "/garbage", none);
-	assert(garbage.status == 0 && garbage.error == "invalid HTTP response");
+	Expect.isTrue(garbage.status == 0 && garbage.error == "invalid HTTP response");
 	HTTPClientResponse conflict = client.get(base + "/conflict", none);
-	assert(conflict.status == 0 && conflict.error == "invalid HTTP response");
+	Expect.isTrue(conflict.status == 0 && conflict.error == "invalid HTTP response");
 	HTTPClientResponse coded = client.get(base + "/gzip", none);
-	assert(coded.status == 0 && coded.error == "unsupported transfer encoding");
+	Expect.isTrue(coded.status == 0 && coded.error == "unsupported transfer encoding");
 	HTTPClientResponse nothing = client.get(base + "/nothing", none);
-	assert(nothing.status == 0 && nothing.error == "connection closed before a response");
+	Expect.isTrue(nothing.status == 0 && nothing.error == "connection closed before a response");
 
 	/* One deadline for the whole request. */
 	HTTPClient hurried = HTTPClient().timeout(1);
 	HTTPClientResponse late = hurried.get(base + "/silent", none);
-	assert(late.status == 0 && late.error == "request timed out");
+	Expect.isTrue(late.status == 0 && late.error == "request timed out");
 
 	/* Addresses. */
 	HTTPClientAddress? parsed = HTTPClientAddress.parse("HTTPS://User@[2001:db8::1]:8443?q=1");
-	assert(parsed != null);
+	Expect.isTrue(parsed != null);
 	if (parsed != null) {
-		assert(parsed.secure && parsed.host == "[2001:db8::1]" && parsed.port == 8443 && parsed.target == "/?q=1" && parsed.userInfo == "User");
-		assert(parsed.resolvable() == "2001:db8::1" && parsed.authority() == "[2001:db8::1]:8443");
+		Expect.isTrue(parsed.secure && parsed.host == "[2001:db8::1]" && parsed.port == 8443 && parsed.target == "/?q=1" && parsed.userInfo == "User");
+		Expect.isTrue(parsed.resolvable() == "2001:db8::1" && parsed.authority() == "[2001:db8::1]:8443");
 	}
 	HTTPClientAddress? standard = HTTPClientAddress.parse("http://example.test:80/a/b");
-	assert(standard != null);
-	if (standard != null) { assert(standard.authority() == "example.test" && standard.target == "/a/b"); }
-	assert(HTTPClientAddress.parse("http://") == null);
-	assert(HTTPClientAddress.parse("http://host:0/") == null);
-	assert(HTTPClientAddress.parse("http://host:65536/") == null);
-	assert(HTTPClientAddress.parse("http://host:8a/") == null);
-	assert(HTTPClientAddress.parse("http://[::1/") == null);
-	assert(HTTPClientAddress.parse("http://ho st/") == null);
-	assert(HTTPClientAddress.parse("ftp://host/") == null);
+	Expect.isTrue(standard != null);
+	if (standard != null) { Expect.isTrue(standard.authority() == "example.test" && standard.target == "/a/b"); }
+	Expect.isTrue(HTTPClientAddress.parse("http://") == null);
+	Expect.isTrue(HTTPClientAddress.parse("http://host:0/") == null);
+	Expect.isTrue(HTTPClientAddress.parse("http://host:65536/") == null);
+	Expect.isTrue(HTTPClientAddress.parse("http://host:8a/") == null);
+	Expect.isTrue(HTTPClientAddress.parse("http://[::1/") == null);
+	Expect.isTrue(HTTPClientAddress.parse("http://ho st/") == null);
+	Expect.isTrue(HTTPClientAddress.parse("ftp://host/") == null);
 	HTTPClientResponse malformed = client.get("http://:80/", none);
-	assert(malformed.status == 0 && malformed.error == "invalid URL");
+	Expect.isTrue(malformed.status == 0 && malformed.error == "invalid URL");
 
 	kill(peer, (int)SIGKILL);
 	waitpid(peer, NULL, 0);
 	server.stop();
 	/* Nothing listens on the port now. */
 	HTTPClientResponse refusedConnection = client.get(base + "/echo", none);
-	assert(refusedConnection.status == 0 && refusedConnection.error == "could not connect");
+	Expect.isTrue(refusedConnection.status == 0 && refusedConnection.error == "could not connect");
 	print("PASS: HTTPClient exchanges http:// first-party");
 	return 0;
 }

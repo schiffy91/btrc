@@ -2,35 +2,34 @@
  * write/writeLine/read/readLine methods all return their not-open sentinels
  * (false / "") rather than crashing. */
 import Library.System.FileSystem.IO;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// A path under a nonexistent directory cannot be opened for writing.
 	File bad = File("/nonexistent_dir_btrc/x.txt", "w");
-	assert(!bad.ok());
-	assert(bad.snapshot().kind() == FILE_SNAPSHOT_CLOSED);
-	assert(bad.snapshot().nativeCode() == 0);
-	assert(!bad.write("x"));
-	assert(!bad.writeLine("x"));
-	assert(!bad.flush());
-	assert(bad.failed());
-	assert(bad.close()); // safe and idempotent on an unopened handle
+	Expect.isFalse(bad.ok());
+	Expect.isTrue(bad.snapshot().kind() == FILE_SNAPSHOT_CLOSED);
+	Expect.intEq(bad.snapshot().nativeCode(), 0);
+	Expect.isFalse(bad.write("x"));
+	Expect.isFalse(bad.writeLine("x"));
+	Expect.isFalse(bad.flush());
+	Expect.isTrue(bad.failed());
+	Expect.isTrue(bad.close()); // safe and idempotent on an unopened handle
 
 	// Opening a missing file for reading: ok()==false and reads are empty.
 	File missing = File("/nonexistent_dir_btrc/y.txt", "r");
-	assert(!missing.ok());
-	assert(missing.read() == "");
-	assert(missing.readLine() == "");
+	Expect.isFalse(missing.ok());
+	Expect.strEq(missing.read(), "");
+	Expect.strEq(missing.readLine(), "");
 	Vector<string> none = missing.readLines();
-	assert(none.length == 0);
-	assert(missing.eof());      // eof() reports true on a closed/unopened handle
-	assert(missing.failed());
-	assert(missing.close());
+	Expect.intEq(none.length, 0);
+	Expect.isTrue(missing.eof());      // eof() reports true on a closed/unopened handle
+	Expect.isTrue(missing.failed());
+	Expect.isTrue(missing.close());
 
 	File nullHandle = File("/nonexistent_dir_btrc/z.txt", "r");
 	nullHandle.setHandle(NULL);
-	assert(!nullHandle.ok() && nullHandle.failed());
+	Expect.isTrue(!nullHandle.ok() && nullHandle.failed());
 
 	print("PASS: test_stdlib_file_failure_paths");
 	return 0;

@@ -5,30 +5,30 @@
 import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
 import Library.System.Terminal;
+import Library.Testing;
 
-#include <assert.h>
 #include <stdio.h>
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_terminal_limit");
-	assert(!dir.isEmpty());
+	Expect.isFalse(dir.isEmpty());
 	string path = PathTools.join(dir, "input.txt");
 	Path.writeAll(path, "dropped whole\nalso dropped\nabc\nlast\n");
 	FILE* input = freopen(path, "r", stdin);
-	assert(input != NULL);
+	Expect.isTrue(input != NULL);
 
 	/* Nothing may be kept: the line is still read to its end. */
-	assert(Terminal.readLine(0).isEmpty());
-	assert(Terminal.readLine(-7).isEmpty());
+	Expect.isTrue(Terminal.readLine(0).isEmpty());
+	Expect.isTrue(Terminal.readLine(-7).isEmpty());
 	/* A line as long as the limit is whole, and one shorter than it too. */
-	assert(Terminal.readLine(3) == "abc");
-	assert(Terminal.readLine(100) == "last");
-	assert(Terminal.readLine().isEmpty());
+	Expect.strEq(Terminal.readLine(3), "abc");
+	Expect.strEq(Terminal.readLine(100), "last");
+	Expect.isTrue(Terminal.readLine().isEmpty());
 
 	/* Windows cannot remove a file that is still open. */
 	fclose(stdin);
-	assert(remove(path) == 0);
-	assert(rmdir(dir) == 0);
+	Expect.intEq(remove(path), 0);
+	Expect.intEq(rmdir(dir), 0);
 
 	print("PASS: terminal line limit");
 	return 0;

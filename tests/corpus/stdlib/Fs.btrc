@@ -2,98 +2,98 @@
  * round-trip through the FileSystem facade. */
 import Library.System.FileSystem;
 import Library.System.Platform;
+import Library.Testing;
 
-#include <assert.h>
 #include <string.h>
 
 int main() {
 	/* PathTools — pure path manipulation */
-	assert(PathTools.basename("/a/b/c.txt") == "c.txt");
-	assert(PathTools.dirname("/a/b/c.txt") == "/a/b");
+	Expect.strEq(PathTools.basename("/a/b/c.txt"), "c.txt");
+	Expect.strEq(PathTools.dirname("/a/b/c.txt"), "/a/b");
 #if defined(_WIN32)
 	/* Windows joins with a backslash, and its current directory is drive- or
 	 * UNC-absolute and may spell short (8.3) names the canonical path expands. */
-	assert(PathTools.join("/a", "b") == "/a\\b");
-	assert(PathTools.join("/a/", "b") == "/a/b");   /* no double slash */
-	assert(PathTools.isAbsolute(Platform.currentDirectory()));
+	Expect.isTrue(PathTools.join("/a", "b") == "/a\\b");
+	Expect.isTrue(PathTools.join("/a/", "b") == "/a/b");   /* no double slash */
+	Expect.isTrue(PathTools.isAbsolute(Platform.currentDirectory()));
 	if (PathTools.absolute(".") != FileSystem.realPath(Platform.currentDirectory())) {
 		fprintf(stderr, "current directory: [%s]; real path: [%s]; dot real path: [%s]; dot absolute: [%s]\n", Platform.currentDirectory(), FileSystem.realPath(Platform.currentDirectory()), FileSystem.realPath("."), PathTools.absolute("."));
 	}
-	assert(PathTools.absolute(".") == FileSystem.realPath(Platform.currentDirectory()));
-	assert(FileSystem.absolutePath(".") == FileSystem.realPath(Platform.currentDirectory()));
+	Expect.isTrue(PathTools.absolute(".") == FileSystem.realPath(Platform.currentDirectory()));
+	Expect.isTrue(FileSystem.absolutePath(".") == FileSystem.realPath(Platform.currentDirectory()));
 #else
-	assert(PathTools.join("/a", "b") == "/a/b");
-	assert(PathTools.join("/a/", "b") == "/a/b");   /* no double slash */
-	assert(Platform.currentDirectory().startsWith("/"));
-	assert(PathTools.absolute(".") == Platform.currentDirectory());
-	assert(FileSystem.absolutePath(".") == Platform.currentDirectory());
+	Expect.strEq(PathTools.join("/a", "b"), "/a/b");
+	Expect.strEq(PathTools.join("/a/", "b"), "/a/b");   /* no double slash */
+	Expect.isTrue(Platform.currentDirectory().startsWith("/"));
+	Expect.strEq(PathTools.absolute("."), Platform.currentDirectory());
+	Expect.strEq(FileSystem.absolutePath("."), Platform.currentDirectory());
 #endif
 
 	/* status of well-known paths */
-	assert(FileSystem.exists("/"));
-	assert(FileSystem.isDir("/"));
-	assert(!FileSystem.isFile("/"));
-	assert(!FileSystem.exists("/no_such_path_btrc_xyz_123"));
+	Expect.isTrue(FileSystem.exists("/"));
+	Expect.isTrue(FileSystem.isDir("/"));
+	Expect.isFalse(FileSystem.isFile("/"));
+	Expect.isFalse(FileSystem.exists("/no_such_path_btrc_xyz_123"));
 
 	/* round-trip in a fresh temp dir, then clean it up */
 	string dir = FileSystem.tempDir("btrc_fs_test");
-	assert(FileSystem.isDir(dir));
-	assert(FileSystem.tempDir("../btrc_escape").isEmpty());
-	assert(FileSystem.tempDir("nested/btrc_escape").isEmpty());
-	assert(FileSystem.tempDir("nested\\btrc_escape").isEmpty());
-	assert(FileSystem.tempDir("drive:btrc_escape").isEmpty());
+	Expect.isTrue(FileSystem.isDir(dir));
+	Expect.isTrue(FileSystem.tempDir("../btrc_escape").isEmpty());
+	Expect.isTrue(FileSystem.tempDir("nested/btrc_escape").isEmpty());
+	Expect.isTrue(FileSystem.tempDir("nested\\btrc_escape").isEmpty());
+	Expect.isTrue(FileSystem.tempDir("drive:btrc_escape").isEmpty());
 	string f = PathTools.join(dir, "data.txt");
 	FileSystem.writeText(f, "hello fs");
-	assert(FileSystem.exists(f) && FileSystem.isFile(f));
-	assert(FileSystem.readText(f) == "hello fs");
+	Expect.isTrue(FileSystem.exists(f) && FileSystem.isFile(f));
+	Expect.strEq(FileSystem.readText(f), "hello fs");
 
 	string nested = PathTools.join(dir, "nested dir/child");
-	assert(FileSystem.mkdirp(nested) == 0);
-	assert(FileSystem.isDir(nested));
+	Expect.intEq(FileSystem.mkdirp(nested), 0);
+	Expect.isTrue(FileSystem.isDir(nested));
 	var parent = PathTools.absolute(PathTools.join(nested, ".."));
 	var expectedParent = PathTools.absolute(PathTools.join(dir, "nested dir"));
-	assert(parent == expectedParent);
+	Expect.strEq(parent, expectedParent);
 	string leadingDash = PathTools.join(nested, "-literal");
 	FileSystem.writeText(leadingDash, "dash");
-	assert(FileSystem.readText(leadingDash) == "dash");
+	Expect.strEq(FileSystem.readText(leadingDash), "dash");
 	string outside = FileSystem.tempDir("btrc_fs_outside");
-	assert(!outside.isEmpty());
+	Expect.isFalse(outside.isEmpty());
 	string outsideMarker = PathTools.join(outside, "must-survive");
 	FileSystem.writeText(outsideMarker, "safe");
 	string outsideLink = PathTools.join(dir, "outside-link");
-	assert(FileSystem.symlink(outside, outsideLink) == 0);
+	Expect.intEq(FileSystem.symlink(outside, outsideLink), 0);
 	string rootLink = PathTools.join(dir, "root-link");
-	assert(FileSystem.symlink("/", rootLink) == 0);
+	Expect.intEq(FileSystem.symlink("/", rootLink), 0);
 
 	string parentLink = PathTools.join(dir, "parent-link");
-	assert(FileSystem.symlink(outside, parentLink) == 0);
-	assert(FileSystem.removeRecursive(PathTools.join(parentLink, "must-survive")) != 0);
-	assert(FileSystem.exists(outsideMarker));
+	Expect.intEq(FileSystem.symlink(outside, parentLink), 0);
+	Expect.intNe(FileSystem.removeRecursive(PathTools.join(parentLink, "must-survive")), 0);
+	Expect.isTrue(FileSystem.exists(outsideMarker));
 	string outsideNested = PathTools.join(outside, "nested");
-	assert(FileSystem.mkdirp(outsideNested) == 0);
+	Expect.intEq(FileSystem.mkdirp(outsideNested), 0);
 	string nestedMarker = PathTools.join(outsideNested, "also-survives");
 	FileSystem.writeText(nestedMarker, "safe");
-	assert(FileSystem.removeRecursive(PathTools.join(PathTools.join(parentLink, "nested"), "also-survives")) != 0);
-	assert(FileSystem.exists(nestedMarker));
+	Expect.intNe(FileSystem.removeRecursive(PathTools.join(PathTools.join(parentLink, "nested"), "also-survives")), 0);
+	Expect.isTrue(FileSystem.exists(nestedMarker));
 
-	assert(FileSystem.removeRecursive("/") != 0);
-	assert(FileSystem.removeRecursive("//") != 0);
-	assert(FileSystem.removeRecursive("/./") != 0);
+	Expect.intNe(FileSystem.removeRecursive("/"), 0);
+	Expect.intNe(FileSystem.removeRecursive("//"), 0);
+	Expect.intNe(FileSystem.removeRecursive("/./"), 0);
 	/* Step through an existing top-level directory back to its root. The
 	 * temporary path supplies it on Android and on Windows drive/UNC roots. */
 	bool windows = Platform.isWindows();
 	int rootLength = PathTools.rootLengthFor(dir, windows);
-	assert(rootLength > 0);
+	Expect.isTrue(rootLength > 0);
 	int topEnd = rootLength;
 	while (topEnd < dir.length && !PathTools.isSeparatorFor(dir[topEnd], windows)) { topEnd++; }
-	assert(topEnd > rootLength);
+	Expect.isTrue(topEnd > rootLength);
 	string topLevel = dir.substring(0, topEnd);
-	assert(FileSystem.isDir(topLevel));
-	assert(FileSystem.removeRecursive(PathTools.join(topLevel, "..")) != 0);
-	assert(FileSystem.removeRecursive(dir) == 0);
-	assert(!FileSystem.exists(dir));
-	assert(FileSystem.readText(outsideMarker) == "safe");
-	assert(FileSystem.removeRecursive(outside) == 0);
+	Expect.isTrue(FileSystem.isDir(topLevel));
+	Expect.intNe(FileSystem.removeRecursive(PathTools.join(topLevel, "..")), 0);
+	Expect.intEq(FileSystem.removeRecursive(dir), 0);
+	Expect.isFalse(FileSystem.exists(dir));
+	Expect.strEq(FileSystem.readText(outsideMarker), "safe");
+	Expect.intEq(FileSystem.removeRecursive(outside), 0);
 
 	print("PASS: test_stdlib_fs");
 	return 0;

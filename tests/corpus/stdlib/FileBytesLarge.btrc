@@ -4,12 +4,11 @@
  * realloc growth path. Hermetic: one temp file, removed at the end. */
 import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_file_bytes_large");
-	assert(FileSystem.isDir(dir));
+	Expect.isTrue(FileSystem.isDir(dir));
 	string path = PathTools.join(dir, "blob.bin");
 
 	// Build a 20000-byte buffer with NUL bytes at indices 100 and 15000.
@@ -21,32 +20,32 @@ int main() {
 			w.append((i % 251) + 1);   // 1..251, never 0 except the two NULs
 		}
 	}
-	assert(w.length == 20000);
-	assert(w.get(100) == 0);
-	assert(w.get(15000) == 0);
+	Expect.intEq(w.length, 20000);
+	Expect.intEq(w.get(100), 0);
+	Expect.intEq(w.get(15000), 0);
 
 	File fw = File(path, "wb");
-	assert(fw.ok());
-	assert(fw.writeBytes(w));
+	Expect.isTrue(fw.ok());
+	Expect.isTrue(fw.writeBytes(w));
 	fw.close();
 
 	// Read it all back; spans multiple 8192-byte fread chunks.
 	File fr = File(path, "rb");
-	assert(fr.ok());
+	Expect.isTrue(fr.ok());
 	Bytes r = fr.readBytes();
 	fr.close();
 
-	assert(r.length == 20000);
-	assert(r.get(0) == w.get(0));
-	assert(r.get(100) == 0);        // NUL survived the chunked read
-	assert(r.get(8191) == w.get(8191));   // last byte of chunk 1
-	assert(r.get(8192) == w.get(8192));   // first byte of chunk 2
-	assert(r.get(15000) == 0);      // NUL in chunk 2
-	assert(r.get(19999) == w.get(19999));
-	assert(r == w);            // byte-exact across the whole buffer
+	Expect.intEq(r.length, 20000);
+	Expect.intEq(r.get(0), w.get(0));
+	Expect.intEq(r.get(100), 0);        // NUL survived the chunked read
+	Expect.intEq(r.get(8191), w.get(8191));   // last byte of chunk 1
+	Expect.intEq(r.get(8192), w.get(8192));   // first byte of chunk 2
+	Expect.intEq(r.get(15000), 0);      // NUL in chunk 2
+	Expect.intEq(r.get(19999), w.get(19999));
+	Expect.isTrue(r == w);            // byte-exact across the whole buffer
 
 	FileSystem.removeRecursive(dir);
-	assert(!FileSystem.exists(dir));
+	Expect.isFalse(FileSystem.exists(dir));
 
 	print("PASS: test_stdlib_file_bytes_large");
 	return 0;
