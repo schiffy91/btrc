@@ -5,6 +5,9 @@
  *
  * GPUDriver holds what every class needs around a driver call: turning a
  * failure record into the thrown message, and the bounded waits. */
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.Core.Math.Float;
 import Library.Core.Text.Strings;
 
 class GPUDriver {
@@ -144,6 +147,23 @@ class GPUStagingBuffer {
 	class GPUStagingBuffer readback(BtrcGpuDevice* device, unsigned long long byteCount) { return GPUStagingBuffer(device, byteCount, (uint32_t)BTRC_GPU_STORAGE_READBACK); }
 
 	public unsigned char* bytes() { return self._bytes; }
+
+	private const unsigned char* wordBytes() {
+		if (self._bytes == null || self._byteCount % 4ULL != 0ULL || self._byteCount / 4ULL > 2147483647ULL) { throw "GPU readback requires an addressable number of 32-bit words"; }
+		return (const unsigned char*)self._bytes;
+	}
+
+	public void copyUints(Array<uint> target, int offset) {
+		if (target == null) { throw "Missing GPU readback destination"; }
+		Span<const unsigned char> words = Span(self.wordBytes(), (size_t)self._byteCount);
+		target.copyPackedWords(offset, words, 4, false, PackedSample.unsigned32);
+	}
+
+	public void copyFloats(Array<float> target, int offset) {
+		if (target == null) { throw "Missing GPU readback destination"; }
+		Span<const unsigned char> words = Span(self.wordBytes(), (size_t)self._byteCount);
+		target.copyPackedWords(offset, words, 4, false, Float.fromBits);
+	}
 
 	public unsigned long long byteCount() { return self._byteCount; }
 

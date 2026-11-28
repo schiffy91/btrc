@@ -1,4 +1,5 @@
 import Library.Core.Bytes;
+import Library.Core.Collections.Array;
 import Library.GPU.Driver;
 import Library.GPU.GPUBuffer;
 import Library.GPU.GPUCommandBatch;
@@ -236,6 +237,19 @@ class GPUReadback implements ICallbackRegistration {
 		}
 	}
 
+	/// Copies a completed readback into unsigned 32-bit array elements and closes it.
+	/// An invalid destination leaves the completed result available for another call.
+	public void copyUints(Array<uint> target, int offset = 0) {
+		self.readyBytes().copyUints(target, offset);
+		self.close();
+	}
+
+	/// Copies a completed readback into binary32 array elements and closes it.
+	public void copyFloats(Array<float> target, int offset = 0) {
+		self.readyBytes().copyFloats(target, offset);
+		self.close();
+	}
+
 	public CallbackCancellation cancel() { return self.close(); }
 
 	public CallbackCancellation pollCompletion() {
@@ -266,6 +280,155 @@ class GPUReadback implements ICallbackRegistration {
 		self.dropResources();
 		self._state = GPU_READBACK_CLOSED;
 		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	public void __del__() { self.close(); }
+}
+
+/// One staging allocation and the fence for its most recent copy.
+class GPUStorageReadbackPage {
+	public GPUStagingBuffer staging;
+	private GPUFence? fence = null;
+	private bool unread = false;
+
+	public GPUStorageReadbackPage(GPUDevice device, unsigned long long size) {
+		self.staging = GPUStagingBuffer.readback(device.driverDevice(), size);
+	}
+
+	public bool available() {
+		var fence = self.fence;
+		if (fence == null) { return true; }
+		var state = fence.state();
+		if (state == GPU_FENCE_PENDING) { return false; }
+		fence.close();
+		self.fence = null;
+		if (state == GPU_FENCE_FAILED) {
+			self.unread = false;
+			throw GPUDriver.failureMessage(fence.error());
+		}
+		return true;
+	}
+
+	public bool ready() { return self.unread && self.available(); }
+
+	public void discardResult() { self.unread = false; }
+
+	private void recordCopy(GPUCommandBatch batch, IGPUBuffer source) {
+		BtrcGpuError error = GPUDriver.noError();
+		if (!btrc_gpu_batch_copy_buffer(batch.driverBatch(), source.driverBuffer(), 0ULL, self.staging.driverBuffer(), 0ULL, self.staging.byteCount(), &error)) { throw GPUDriver.describe(error); }
+	}
+
+	public void capture(IGPUBuffer source) {
+		var batch = GPUCommandBatch.begin(source.device());
+		try {
+			self.recordCopy(batch, source);
+			self.fence = batch.submit();
+			self.unread = true;
+		} finally { batch.close(); }
+	}
+
+	public void close() {
+		var fence = self.fence;
+		self.fence = null;
+		if (fence != null) { fence.close(); }
+		if (self.staging != null) { self.staging.close(); }
+		self.unread = false;
+	}
+}
+
+/// Two reusable staging buffers for sampling a storage buffer without waiting for the GPU.
+/// Submit the work that writes the source before calling beginMapAsync.
+class GPUStorageReadbackSlot {
+	private IGPUBuffer source;
+	private GPUDevice? device = null;
+	private GPUStorageReadbackPage? latest = null;
+	private GPUStorageReadbackPage? previous = null;
+	private int words;
+
+	/// Allocates two staging buffers sized to the entire source. Each word occupies four bytes.
+	public GPUStorageReadbackSlot(IGPUBuffer source) {
+		if (source == null || !source.isOpen()) { throw "GPU storage buffer is closed"; }
+		unsigned long long size = source.byteCount();
+		if (size == 0ULL || size % 4ULL != 0ULL || size / 4ULL > 2147483647ULL) { throw "GPU storage readback requires whole 32-bit words"; }
+		var device = source.device();
+		device.driverRetain();
+		self.device = device;
+		self.source = source;
+		self.words = (int)(size / 4ULL);
+		try {
+			self.latest = GPUStorageReadbackPage(device, size);
+			self.previous = GPUStorageReadbackPage(device, size);
+		} catch (string error) {
+			self.close();
+			throw error;
+		}
+	}
+
+	/// Queues a copy in device submission order. Returns false while both buffers are in use.
+	public bool beginMapAsync() {
+		var latest = self.latest;
+		var previous = self.previous;
+		if (latest == null || previous == null || !self.source.isOpen()) { return false; }
+		if (previous.available()) {
+			previous.capture(self.source);
+			self.previous = latest;
+			self.latest = previous;
+			return true;
+		}
+		if (!latest.available()) { return false; }
+		latest.capture(self.source);
+		return true;
+	}
+
+	private GPUStorageReadbackPage? newestReady() {
+		var latest = self.latest;
+		if (latest != null && latest.ready()) { return latest; }
+		var previous = self.previous;
+		if (previous != null && previous.ready()) { return previous; }
+		return null;
+	}
+
+	/// Whether a completed snapshot can be copied immediately.
+	public bool isReady() { return self.newestReady() != null; }
+
+	private void consumed(GPUStorageReadbackPage page) {
+		page.discardResult();
+		if (page == self.latest && self.previous != null) { self.previous.discardResult(); }
+	}
+
+	/// Copies the newest finished snapshot into an existing unsigned word array.
+	public bool tryCopyUints(Array<uint> target, int offset = 0) {
+		var page = self.newestReady();
+		if (page == null) { return false; }
+		page.staging.copyUints(target, offset);
+		self.consumed(page);
+		return true;
+	}
+
+	/// Copies the newest finished snapshot into an existing binary32 array.
+	public bool tryCopyFloats(Array<float> target, int offset = 0) {
+		var page = self.newestReady();
+		if (page == null) { return false; }
+		page.staging.copyFloats(target, offset);
+		self.consumed(page);
+		return true;
+	}
+
+	/// Returns the newest finished snapshot as unsigned words, or null while waiting.
+	public Array<uint>? tryTakeUints() {
+		var page = self.newestReady();
+		if (page == null) { return null; }
+		Array<uint> result = Array(self.words);
+		page.staging.copyUints(result, 0);
+		self.consumed(page);
+		return result;
+	}
+
+	/// Releases the staging buffers and fences. Submitted copies can finish after close.
+	public void close() {
+		if (self.latest != null) { self.latest.close(); self.latest = null; }
+		if (self.previous != null) { self.previous.close(); self.previous = null; }
+		if (self.device != null) { self.device.driverRelease(); self.device = null; }
 	}
 
 	public void __del__() { self.close(); }

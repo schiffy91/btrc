@@ -1,0 +1,44 @@
+// BTRC_TEST_REQUIRES: gpu
+import Library.Core.Collections.Array;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUReadback;
+import Library.Testing.Expect;
+
+int main() {
+	if (!GPUDevice.isAvailable()) { print("SKIP: requires a GPU device"); return 77; }
+	var device = GPUDevice.openForCompute();
+	var buffer = new GPUBuffer<uint>(device, 2);
+	var slot = GPUStorageReadbackSlot(buffer);
+	Expect.isTrue(!slot.isReady(), "new slot");
+	buffer.set(0, 11u);
+	buffer.set(1, 22u);
+	Expect.isTrue(slot.beginMapAsync(), "first copy");
+	device.waitIdle();
+	buffer.set(0, 33u);
+	buffer.set(1, 44u);
+	Expect.isTrue(slot.beginMapAsync(), "second copy");
+	device.waitIdle();
+	Array<uint> values = Array(3);
+	bool refused = false;
+	try { slot.tryCopyUints(values, 2); } catch (string error) { refused = true; }
+	Expect.isTrue(refused && slot.tryCopyUints(values, 1), "retry completed copy");
+	Expect.isTrue(values[0] == 0u && values[1] == 33u && values[2] == 44u, "newest snapshot");
+	Expect.isTrue(!slot.isReady(), "old snapshot discarded");
+	Expect.isTrue(slot.beginMapAsync(), "reuse staging");
+	device.waitIdle();
+	var last = slot.tryTakeUints();
+	Expect.isTrue(last != null && last[1] == 44u, "take words");
+	slot.close();
+	Expect.isTrue(!slot.beginMapAsync(), "closed slot");
+
+	var batch = GPUCommandBatch.begin(device);
+	var capture = GPUReadback.ofBuffer(batch, buffer, 0L, 8L);
+	batch.submitAndWait();
+	Expect.isTrue(capture.poll() == GPU_READBACK_READY, "one-shot complete");
+	capture.copyUints(values);
+	Expect.isTrue(values[0] == 33u && values[1] == 44u, "typed one-shot");
+	print("PASS: GpuStorageSnapshots");
+	return 0;
+}
