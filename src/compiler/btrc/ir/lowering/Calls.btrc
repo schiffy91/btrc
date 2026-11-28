@@ -31,6 +31,7 @@ enum CallTargetKind {
 	CALL_TARGET_IMMEDIATE_LAMBDA,
 	CALL_TARGET_HOSTED,
 	CALL_TARGET_BUILTIN,
+	CALL_TARGET_GPU_VALUE,
 };
 
 class CallSignature {
@@ -545,8 +546,26 @@ class CallTargetResolver {
 		return self.builtinTarget(call, instance.base + "_new", null, instance, variableTypes);
 	}
 
+	/* A built-in value constructor or built-in function (gpu-native.md 2.3, 2.4):
+	 * each argument is prepared as the type it is read as. */
+	private CallTarget gpuValueTarget(Node call, Map<string, Node> variableTypes) {
+		CallTarget target = CallTarget(call);
+		target.kind = CALL_TARGET_GPU_VALUE;
+		target.symbol = call.callee.name;
+		target.signature.returnType = self.expressionType(call, variableTypes);
+		Vector<Node> sourceTypes = [];
+		for argument in call.args() {
+			Node? argumentType = self.expressionType(argument, variableTypes);
+			sourceTypes.push(argumentType == null ? SemanticTypeSystem.primitive("unknown") : argumentType);
+		}
+		Vector<Node> parameterTypes = self.cTypes.gpuValues.parameterTypes(sourceTypes);
+		for (int index = 0; index < parameterTypes.length; index++) { target.signature.parameters.push(self.syntheticParameter(Strings.fromInt(index), parameterTypes.get(index))); }
+		return target;
+	}
+
 	private CallTarget resolveIdentifier(Node call, Node callee, Map<string, Node> variableTypes, CallableBoundaryContext boundary) {
 		string name = callee.name;
+		if (self.analyzed.gpuValueCallKeys.has(AstIdentity.key(call))) { return self.gpuValueTarget(call, variableTypes); }
 		if (variableTypes.has(name) || boundary.hasEnvironment(name)) {
 			Node? callableType = SemanticTypeSystem.callableSpecialization(self.expressionType(callee, variableTypes), self.analyzed);
 			if (callableType != null) {

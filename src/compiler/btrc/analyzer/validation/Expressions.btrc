@@ -3,6 +3,7 @@
 import Library.Core.Text.Strings;
 
 import ../../generated/ast/Node.btrc;
+import ../../ir/gpu/Catalog.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Literals.btrc;
 import ../../syntax/Types.btrc;
@@ -350,6 +351,28 @@ class ExpressionValidator {
 		}
 	}
 
+	/* A built-in value type initializes as the C struct it is (gpu-native.md
+	 * 2.3): a vector's components in order; a matrix's one `columns` array. */
+	private bool validateGpuValueInitializer(Node canonical, Node value, string subject, Map<string, Node> vars) {
+		GpuType? gpuValue = self.state.gpuValues.valueType(canonical);
+		if (gpuValue == null) { return self.state.gpuValues.isStorage(canonical); }
+		if (gpuValue.isMatrix()) {
+			if (value.elements().length == 1 && value.elements().get(0).kind == NK_BRACE_INITIALIZER) {
+				Node column = self.state.gpuValues.typeExpr(gpuValue.column());
+				for element in value.elements().get(0).elements() { self.validateInitializerValue(column, element, subject + " field 'columns'", vars); }
+			}
+			return true;
+		}
+		if (value.elements().length > gpuValue.rows) {
+			TypeValidator.fail(subject + " has " + Strings.fromInt(value.elements().length) + " initializer elements but struct '" + canonical.base + "' has " + Strings.fromInt(gpuValue.rows) + " fields", value);
+		}
+		Node component = self.state.gpuValues.typeExpr(gpuValue.component());
+		for (int index = 0; index < value.elements().length; index++) {
+			self.validateInitializerValue(component, value.elements().get(index), subject + " field '" + "xyzw".substring(index, 1) + "'", vars);
+		}
+		return true;
+	}
+
 	public void validateMapInitializer(Node expected, Node initializer, string subject, Map<string, Node> vars) {
 		if (expected.base != "Map" || expected.genericArgs().length != 2) {
 			TypeValidator.fail(subject + " uses a map literal for a non-Map type", initializer);
@@ -428,6 +451,9 @@ class ExpressionValidator {
 				self.validateInitializerValue(canonical.genericArgs().get(tupleIndex), value.elements().get(tupleIndex), subject + " field '_" + Strings.fromInt(tupleIndex) + "'", vars);
 				tupleIndex = tupleIndex + 1;
 			}
+			return;
+		}
+		if (value.kind == NK_BRACE_INITIALIZER && self.validateGpuValueInitializer(canonical, value, subject, vars)) {
 			return;
 		}
 		if (value.kind == NK_BRACE_INITIALIZER || value.kind == NK_LIST_LITERAL) {
@@ -569,6 +595,7 @@ class ExpressionValidator {
 		}
 		Node? receiver = self.types.inferType(expression.obj,  vars);
 		if (receiver == null) { return; }
+		if (self.gpuValueMemberFailure(expression, receiver, false)) { return; }
 		if (self.state.analyzed.isInterface(receiver.base)) {
 			if (self.state.analyzed.interfaceMethod(receiver.base, expression.field) == null) { TypeValidator.fail("Interface '" + receiver.base + "' has no method '" + expression.field + "'", expression); }
 			TypeValidator.fail("Interface methods require a receiver-bound call; capture the receiver in a closure", expression);
@@ -619,6 +646,15 @@ class ExpressionValidator {
 		}
 	}
 
+	/* A member of a built-in value type: a component or swizzle of a vector, and nothing else (gpu-native.md 2.3). */
+	private bool gpuValueMemberFailure(Node expression, Node receiver, bool callTarget) {
+		if (self.state.gpuValues.valueType(receiver) == null && !self.state.gpuValues.isStorage(receiver)) { return false; }
+		if (callTarget || self.state.gpuValues.member(receiver, expression.field) == null) {
+			TypeValidator.fail("'" + self.types.formatType(receiver) + "' has no member '" + expression.field + "'", expression);
+		}
+		return true;
+	}
+
 	public bool rawPointer(Node? typeExpr, Analyzed analyzed) { return typeExpr != null && (typeExpr.pointerDepth > 0 || typeExpr.isArray) && !analyzed.isClass(typeExpr.base) && !analyzed.isGenericClass(typeExpr.base); }
 
 	public bool hasBinaryOverload(Node leftType, string op) {
@@ -655,11 +691,17 @@ class ExpressionValidator {
 	public void validateBinary(Node expression, Map<string, Node> vars) {
 		self.rejectThreadObservation(expression.left,  vars);
 		self.rejectThreadObservation(expression.right,  vars);
-		Node? left = self.types.inferType(expression.left,  vars);
-		Node? right = self.types.inferType(expression.right,  vars);
-		if (left == null || right == null || self.types.typeContainsParams(left, self.state.typeParams) || self.types.typeContainsParams(right, self.state.typeParams)) {
+		Node? inferredLeft = self.types.inferType(expression.left,  vars);
+		Node? inferredRight = self.types.inferType(expression.right,  vars);
+		if (inferredLeft == null || inferredRight == null || self.types.typeContainsParams(inferredLeft, self.state.typeParams) || self.types.typeContainsParams(inferredRight, self.state.typeParams)) {
 			return;
 		}
+		if (self.state.gpuValues.involvesValue(inferredLeft, inferredRight)) {
+			if (self.state.gpuValues.binary(expression.op, inferredLeft, inferredRight, expression.left, expression.right) == null) { self.operatorFailure(expression, inferredLeft, inferredRight); }
+			return;
+		}
+		Node left = self.state.gpuValues.readValue(inferredLeft);
+		Node right = self.state.gpuValues.readValue(inferredRight);
 		if (self.hasBinaryOverload(left, expression.op)) { return; }
 		self.validatePortableNumericMix(expression, left, right, "Operator '" + expression.op + "'");
 		string op = expression.op;
@@ -718,10 +760,17 @@ class ExpressionValidator {
 			}
 			return;
 		}
-		Node? operand = self.types.inferType(expression.operand,  vars);
-		if (operand == null || self.types.typeContainsParams(operand, self.state.typeParams)) {
+		Node? inferredOperand = self.types.inferType(expression.operand,  vars);
+		if (inferredOperand == null || self.types.typeContainsParams(inferredOperand, self.state.typeParams)) {
 			return;
 		}
+		if (self.state.gpuValues.valueType(inferredOperand) != null && (expression.op == "-" || expression.op == "~" || expression.op == "+" || expression.op == "!")) {
+			if (self.state.gpuValues.unary(expression.op, inferredOperand) == null) {
+				TypeValidator.fail("Unary operator '" + expression.op + "' is not defined for '" + self.types.formatType(inferredOperand) + "'", expression);
+			}
+			return;
+		}
+		Node operand = self.state.gpuValues.readValue(inferredOperand);
 		if (self.hasUnaryOverload(operand, expression.op)) {
 			return;
 		}
@@ -744,7 +793,7 @@ class ExpressionValidator {
 			valid = self.types.scalarConditionType(operand);
 		}
 		if (!valid) {
-			TypeValidator.fail("Unary operator '" + expression.op + "' is not defined for '" + self.types.formatType(operand) + "'", expression);
+			TypeValidator.fail("Unary operator '" + expression.op + "' is not defined for '" + self.types.formatType(inferredOperand) + "'", expression);
 		}
 	}
 
@@ -935,6 +984,7 @@ class ExpressionValidator {
 		Node? receiver = self.types.inferType(obj, vars);
 		if (receiver == null) { return; }
 		string member = callee.field;
+		if (self.gpuValueMemberFailure(callee, receiver, true)) { return; }
 		if (receiver.base == "Thread") {
 			if (member != "join") { TypeValidator.fail("Thread<T> has no method '" + member + "'", callee); }
 			return;

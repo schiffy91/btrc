@@ -184,11 +184,10 @@ from tests.harness.corpus_files import language_test_files
 from tests.harness.host_provenance import HostProvenance
 from tests.harness.native_build import NativeCorpusBuild
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
-from tests.harness.runner import _GPU_BUILD, _GPU_DIR, _python_warnings, _selfhost_warnings, expected_warnings
+from tests.harness.runner import _python_warnings, _selfhost_warnings, expected_warnings
 from tests.harness.runner_capabilities import (
     HOST_CAPABILITIES,
     TARGET_CAPABILITIES,
-    darwin_gpu_flags,
     declared_capabilities,
     loopback_listener_error,
 )
@@ -1002,89 +1001,6 @@ class ApplicabilityManifest:
         return next((facility for facility in self.facilities if facility.name == name), None)
 
 
-class ComputeRuntime:
-    """Where a host build finds the @gpu compute runtime, exactly as the corpus runner looks."""
-
-    HEADER = "btrc_gpu_compute_internal.h"
-    FACILITY = "compute-runtime"
-    COMPILE_PREFIXES = ("-I", "-D", "-isystem")
-
-    @classmethod
-    def split(cls, flags: Sequence[str]) -> tuple[list[str], list[str]]:
-        """Separate preprocessor flags (for the compile) from library flags (for the link)."""
-
-        return NativeCorpusBuild.split_dependency_flags(flags)
-
-    @classmethod
-    def host_flags(cls) -> tuple[tuple[str, ...], tuple[str, ...]] | str:
-        """(compile flags, link flags) for the host row, or why the runtime is unavailable."""
-
-        if not os.path.isfile(os.path.join(_GPU_BUILD, "libbtrc_gpu.a")):
-            return "Compute runtime not built (run make gpu)"
-        compile_flags, link_flags = [f"-I{_GPU_DIR}"], [f"-L{_GPU_BUILD}", "-lbtrc_gpu"]
-        dependency_cflags, dependency_ldflags = os.environ.get("GPU_CFLAGS"), os.environ.get("GPU_LDFLAGS")
-        if bool(dependency_cflags) != bool(dependency_ldflags):
-            return "WebGPU toolchain is unavailable: GPU_CFLAGS and GPU_LDFLAGS must be set together"
-        if dependency_cflags and dependency_ldflags:
-            compile_flags += shlex.split(dependency_cflags)
-            link_flags += shlex.split(dependency_ldflags)
-        elif platform.system() == "Darwin":
-            flags, error = darwin_gpu_flags()
-            if error:
-                return error
-            extra_compile, extra_link = cls.split(flags)
-            compile_flags += extra_compile
-            link_flags += extra_link
-        elif platform.system() == "Linux":
-            link_flags += ["-lwgpu_native", "-lpthread"]
-        else:
-            return f"WebGPU toolchain is unavailable on {platform.system()}: set GPU_CFLAGS and GPU_LDFLAGS"
-        return tuple(compile_flags), tuple(link_flags)
-
-    @classmethod
-    def verdict(
-        cls, row: GeneratedTargetRow, host: tuple[tuple[str, ...], tuple[str, ...]] | str, facility: Facility | None
-    ) -> Verdict | tuple[tuple[str, ...], tuple[str, ...]]:
-        """The flags a dispatching program links the runtime with on `row`, or why it cannot.
-
-        `host` is `host_flags()` for the host row (ignored for any other row).
-        """
-
-        cites = facility.cites if facility else "tests/harness/runner.py#_gcc_flags"
-        if TargetRows.is_host(row):
-            return Verdict("missing", "build", host, cites) if isinstance(host, str) else host
-        if facility is None or row.label not in facility.targets:
-            reason = facility.reason if facility else "no compute runtime is built for this row"
-            return Verdict(facility.status if facility else "missing", "build", reason, cites)
-        return cls.cross_flags(row, facility)
-
-    CROSS_CFLAGS = "BTRC_TARGET_COMPUTE_CFLAGS"
-    CROSS_LDFLAGS = "BTRC_TARGET_COMPUTE_LDFLAGS"
-
-    @classmethod
-    def cross_flags(
-        cls, row: GeneratedTargetRow, facility: Facility
-    ) -> Verdict | tuple[tuple[str, ...], tuple[str, ...]]:
-        """A cross row whose runtime can be built takes it from whoever built it for this run.
-
-        The two variables carry what `GPU_CFLAGS` and `GPU_LDFLAGS` carry for
-        the host: the runtime's and wgpu-native's headers, and the libraries a
-        dispatching program links. Without them the row's dispatching programs
-        are as missing as on a row with no runtime at all.
-        """
-
-        compile_flags, link_flags = os.environ.get(cls.CROSS_CFLAGS), os.environ.get(cls.CROSS_LDFLAGS)
-        if bool(compile_flags) != bool(link_flags):
-            raise BuildFailure("facility", f"{cls.CROSS_CFLAGS} and {cls.CROSS_LDFLAGS} must be set together")
-        if not compile_flags or not link_flags:
-            reason = (
-                f"{row.label}'s compute runtime is built on request: set {cls.CROSS_CFLAGS} and {cls.CROSS_LDFLAGS} "
-                "to the flags its build prints"
-            )
-            return Verdict("missing", "build", reason, facility.cites)
-        return tuple(shlex.split(compile_flags)), tuple(shlex.split(link_flags))
-
-
 class BuildFailure(Exception):
     """One phase of a program's build failed."""
 
@@ -1154,8 +1070,6 @@ class BuildConfiguration:
     bundle: Path
     btrcc: Path | None
     cflags: tuple[str, ...]
-    compute: tuple[tuple[str, ...], tuple[str, ...]] | str
-    facility: Facility | None
 
 
 class ProgramBuilder:
@@ -1192,15 +1106,6 @@ class ProgramBuilder:
             raise BuildFailure(
                 "warnings", f"{frontend} warnings differ from the warning golden: expected {golden}, got {warnings}"
             )
-        compile_flags: tuple[str, ...] = ()
-        link_flags: tuple[str, ...] = ()
-        if ComputeRuntime.HEADER in c_source:
-            verdict = ComputeRuntime.verdict(self.row, self.configuration.compute, self.configuration.facility)
-            if isinstance(verdict, Verdict):
-                return BuildResult(
-                    program.source, frontend, program_id, verdict.status, "facility", verdict.reason, verdict.cites
-                )
-            compile_flags, link_flags = verdict
         work = self.configuration.work / frontend
         work.mkdir(parents=True, exist_ok=True)
         c_path = work / f"{program_id}.c"
@@ -1212,8 +1117,8 @@ class ProgramBuilder:
                 report = native.build(
                     artifact,
                     cc=self.toolchain.drivers["cc"],
-                    compile_flags=[*self.configuration.cflags, *compile_flags],
-                    link_flags=[*self.configuration.cflags, *link_flags],
+                    compile_flags=[*self.configuration.cflags],
+                    link_flags=[*self.configuration.cflags],
                     report=work / f"{program_id}.native-build.json",
                 )
             except (NativePlanError, OSError, subprocess.TimeoutExpired) as error:
@@ -1231,9 +1136,7 @@ class ProgramBuilder:
                 else None,
             )
         self.run_tool(
-            self.toolchain.compile_command(
-                c_path, object_path, generated=True, flags=[*self.configuration.cflags, *compile_flags]
-            ),
+            self.toolchain.compile_command(c_path, object_path, generated=True, flags=[*self.configuration.cflags]),
             "compile",
         )
         # A separately compiled runtime object the program retains is its own
@@ -1253,7 +1156,6 @@ class ProgramBuilder:
                 *self.toolchain.arguments,
                 str(object_path),
                 *(str(path) for path in runtime_paths),
-                *link_flags,
                 *RuntimeObjects.library_flags(runtime_objects, self.row.operating_system),
                 *self.toolchain.runtime_libraries(),
                 "-o",
@@ -1620,8 +1522,6 @@ class TargetCorpusRunner:
                     bundle=self.bundle_dir,
                     btrcc=self.btrcc,
                     cflags=self.cflags,
-                    compute=ComputeRuntime.host_flags() if TargetRows.is_host(self.row) else "",
-                    facility=self.manifest.facility(ComputeRuntime.FACILITY),
                 )
                 results = self.build_programs(ProgramBuilder(configuration, toolchain))
                 described = TargetRows.describe(toolchain, self.cflags)

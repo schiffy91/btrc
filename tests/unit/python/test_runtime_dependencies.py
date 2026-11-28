@@ -1,6 +1,5 @@
 """Structured freestanding-runtime dependency contracts."""
 
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -14,7 +13,6 @@ from src.compiler.python.ir.nodes import IRInclude, IRModule
 from src.compiler.python.ir.verifier import IRVerifier
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 
 STDLIB = Path(__file__).resolve().parents[3] / "src" / "stdlib"
 
@@ -114,7 +112,7 @@ def test_explicit_string_adoption_is_owned_and_materializes_its_helpers():
 
 @pytest.mark.parametrize(
     ("declaration", "call", "feature"),
-    (("extern bool btrc_gpu_available();", "btrc_gpu_available()", "BTRC_RT_NEEDS_GPU"),),
+    (("", "pthread_self()", "BTRC_RT_NEEDS_PTHREAD"),),
 )
 def test_native_runtime_calls_select_explicit_header_features(declaration, call, feature):
     module = _generate(f"{declaration} int main() {{ {call}; return 0; }}")
@@ -124,10 +122,10 @@ def test_native_runtime_calls_select_explicit_header_features(declaration, call,
     assert emitted.index(f"#define {feature} 1") < emitted.index('#include "btrc_rt.h"')
 
 
-def test_user_function_with_gpu_word_does_not_select_feature():
-    module = _generate("int user_gpu_local() { return 0; } int main() { return user_gpu_local(); }")
+def test_user_function_with_runtime_word_does_not_select_feature():
+    module = _generate("int user_pthread_local() { return 0; } int main() { return user_pthread_local(); }")
 
-    assert "BTRC_RT_NEEDS_GPU" not in _emit(module)
+    assert "BTRC_RT_NEEDS_PTHREAD" not in _emit(module)
 
 
 def test_user_function_cannot_claim_reserved_native_prefix():
@@ -144,17 +142,22 @@ def test_user_function_cannot_claim_reserved_native_prefix():
 
 
 def test_user_header_override_precedes_generated_feature_and_seam():
-    module = _generate(
-        '#define BTRC_RT_GPU_HEADER "target_gpu.h"\n'
-        "extern bool btrc_gpu_available(); "
-        "int main() { return btrc_gpu_available() ? 0 : 1; }"
-    )
+    module = _generate("#define BTRC_RT_ARENA_BYTES 4096\nint main() { pthread_self(); return 0; }")
     emitted = _emit(module)
 
-    override = '#define BTRC_RT_GPU_HEADER "target_gpu.h"'
-    feature = "#define BTRC_RT_NEEDS_GPU 1"
+    override = "#define BTRC_RT_ARENA_BYTES 4096"
+    feature = "#define BTRC_RT_NEEDS_PTHREAD 1"
     seam = '#include "btrc_rt.h"'
     assert emitted.index(override) < emitted.index(feature) < emitted.index(seam)
+
+
+def test_the_retired_gpu_runtime_header_hook_is_reserved():
+    program = Parser(Lexer('#define BTRC_RT_GPU_HEADER "gpu.h"\nint main() { return 0; }', "<hook>").tokenize()).parse()
+    errors = SemanticAnalyzer().analyze(program).errors
+
+    assert any("compiler-reserved 'BTRC_' prefix" in error for error in errors), errors
+    assert "BTRC_RT_NEEDS_GPU" not in FreestandingRuntime().header
+    assert "BTRC_RT_GPU_HEADER" not in FreestandingRuntime().header
 
 
 def test_try_runtime_selects_target_owned_setjmp_type():
@@ -162,60 +165,6 @@ def test_try_runtime_selects_target_owned_setjmp_type():
 
     emitted = _emit(module)
     assert "#define BTRC_RT_NEEDS_SETJMP 1" in emitted
-
-
-@requires_host_c_compiler
-@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
-@pytest.mark.parametrize(
-    ("source", "header_macro", "include_dir"),
-    (
-        (
-            "extern bool btrc_gpu_available(); int main() { return btrc_gpu_available() ? 0 : 1; }",
-            "BTRC_RT_GPU_HEADER=<btrc_gpu_compute_internal.h>",
-            Path(__file__).resolve().parents[3] / "src" / "runtime" / "gpu",
-        ),
-    ),
-    ids=("compute",),
-)
-def test_native_target_header_hooks_compile_strict_c11(
-    tmp_path,
-    c_compiler,
-    source,
-    header_macro,
-    include_dir,
-):
-    module = _generate(source)
-    pipeline = CompilationPipeline()
-    module = pipeline.optimize(module, CompilerOptions(freestanding=True))
-    c_path = tmp_path / "native_seam.c"
-    object_path = tmp_path / "native_seam.o"
-    c_path.write_text(pipeline.emit(module))
-    (tmp_path / "btrc_rt.h").write_text(FreestandingRuntime().header)
-
-    compiled = subprocess.run(
-        [
-            c_compiler,
-            "-std=c11",
-            "-pedantic-errors",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            "-ffreestanding",
-            "-fno-builtin",
-            "-DBTRC_FREESTANDING",
-            f"-D{header_macro}",
-            f"-I{tmp_path}",
-            f"-I{include_dir}",
-            "-c",
-            str(c_path),
-            "-o",
-            str(object_path),
-        ],
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
-    assert compiled.returncode == 0, compiled.stderr
 
 
 def test_user_function_named_like_libc_is_not_a_runtime_dependency():

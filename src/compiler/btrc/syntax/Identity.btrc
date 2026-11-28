@@ -941,10 +941,16 @@ class TypeIdentity {
 
 	class bool asciiDigit(char value) { return value >= '0' && value <= '9'; }
 
+	/* A readable specialization is spelled btrc_<base>_<arguments>, so the
+	 * base "gpu" would enter the GPU driver ABI's btrc_gpu_ namespace, which
+	 * native bindings declare (SourceMacroRules.gpuDriverName). It takes the
+	 * encoded spelling instead; a base has no underscore, so no other base
+	 * can enter it. Mirrors TypeIdentity._safe_base. */
 	class bool safeBase(string base) {
 		int length = base.length;
 		if (length == 0 || !TypeIdentity.asciiLetter(base[0])) { return false; }
 		if (length >= 2 && base[0] == 'Z' && base[1] == 'Q') { return false; }
+		if (base == "gpu") { return false; }
 		int index = 1;
 		while (index < length) {
 			char value = base[index];

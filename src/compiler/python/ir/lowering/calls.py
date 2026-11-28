@@ -1983,6 +1983,7 @@ class CallDispatch(StrEnum):
     SPAN_CONSTRUCTOR = "span_constructor"
     SPAN_METHOD = "span_method"
     IMMEDIATE_LAMBDA = "immediate_lambda"
+    GPU_VALUE = "gpu_value"
 
 
 @dataclass(frozen=True, slots=True)
@@ -2098,6 +2099,11 @@ class CallLowerer:
                 enum_name=enum_name,
                 variant_name=declaration.name,
             )
+        elif isinstance(node.callee, Identifier) and id(node) in self._analyzed.gpu_value_call_ids:
+            # A built-in value constructor or built-in function (gpu-native.md 2.3, 2.4).
+            dispatch = CallDispatch.GPU_VALUE
+            callee = None
+            declaration = None
         elif isinstance(node.callee, Identifier) and not self._session.local_is_declared(node.callee.name):
             class_info = self._analyzed.class_table.get(node.callee.name)
             constructor_instance = self._types.canonical_type(analyzed_result_type)
@@ -2363,6 +2369,14 @@ class CallLowerer:
             )
         if dispatch is CallDispatch.BUILTIN_TO_STRING:
             return ()
+        if dispatch is CallDispatch.GPU_VALUE:
+            parameter_types = self._types.gpu_values.parameter_types(
+                [self._session.type_of(argument) for argument in node.args]
+            )
+            return tuple(
+                self._synthetic_parameter(str(index), parameter_type)
+                for index, parameter_type in enumerate(parameter_types)
+            )
         return None
 
     def _hosted_parameters(self, node) -> tuple[ResolvedCallParameter, ...] | None:
@@ -2656,6 +2670,10 @@ class CallLowerer:
             return arguments[0]
         if plan.dispatch is CallDispatch.SPAN_CONSTRUCTOR:
             return self._materialize_span_constructor(plan, arguments)
+        if plan.dispatch is CallDispatch.GPU_VALUE:
+            return self._types.gpu_values.call(
+                plan.source.callee.name, arguments, [parameter.type for parameter in plan.parameters]
+            )
         if plan.dispatch is CallDispatch.SPAN_METHOD:
             if lowered_receiver is None:
                 raise CodegenError("Span method requires a receiver")
@@ -3234,6 +3252,10 @@ class CallLowerer:
         converted: IRExpr | None = None,
     ) -> PreparedValue:
         """Materialize resolved value facts from explicitly lowered IR."""
+        stored = self._types.gpu_values.convert(lowered, plan.source_type, plan.target_type)
+        if stored is not None:
+            # Float16 and BFloat16 convert to and from float where stored or read.
+            return PreparedValue(value=stored, effective_type=plan.target_type, owned=False, converted=True)
         if plan.hosted_mode in {ADOPT, COPY}:
             # The conversion is applied to the call result inside its own
             # operand boundary, before any owned operand it points into is
@@ -3295,6 +3317,9 @@ class CallLowerer:
         """
         resolved_type = self._types.canonical_type(value_type) if value_type is not None else None
         format_spec = self._types.format_spec(resolved_type) if resolved_type is not None else format_spec
+        if self._types.gpu_values.is_storage(resolved_type):
+            # A Float16 or BFloat16 value prints as the float it reads as.
+            return PrintfArg(format_spec="%f", value=self._types.gpu_values.read(value, resolved_type))
         if (
             resolved_type is not None
             and resolved_type.base in {"__fn_ptr", "__realtime_fn_ptr"}
@@ -3388,6 +3413,8 @@ class CallLowerer:
         if value_type is None or value_type.pointer_depth > 0 or value_type.is_array:
             return False
         if value_type.base == "Tuple" or value_type.base.startswith("("):
+            return True
+        if self._types.gpu_values.value_type(value_type) is not None:
             return True
         struct_name = TypeSystem.record_tag_name(value_type.base)
         return struct_name in self._analyzed.struct_table

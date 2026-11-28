@@ -164,6 +164,32 @@ class GpuFunctionMatch:
         return self.row.name
 
 
+@dataclass(frozen=True)
+class GpuCpuArgument:
+    """How one operand reaches a CPU helper: converted to ``type``, then splatted by ``splat`` when set."""
+
+    type: GpuType
+    splat: str = ""
+
+
+@dataclass(frozen=True)
+class GpuCpuOperation:
+    """A built-in value operation on the CPU (sections 2.3 and 2.4).
+
+    ``helper`` is the runtime helper the operation calls, or "" when the
+    operation is its only argument unchanged (``Float3(v)`` of a ``Float3``).
+    ``negate`` wraps the call in ``!`` (``!=`` is the negated ``==``);
+    ``swap`` passes the two operands to the helper in reverse order (``s * m``).
+    ``arguments`` are always in source order.
+    """
+
+    helper: str
+    arguments: tuple[GpuCpuArgument, ...]
+    returns: GpuType
+    negate: bool = False
+    swap: bool = False
+
+
 class GpuCatalog:
     """The one reader of the generated GPU tables.
 
@@ -180,6 +206,56 @@ class GpuCatalog:
     }
     _SWIZZLE_SETS: ClassVar[tuple[str, str]] = ("xyzw", "rgba")
     STAGES: ClassVar[tuple[str, ...]] = ("compute", "vertex", "pixel")
+    STORAGE_NAMES: ClassVar[tuple[str, str]] = ("Float16", "BFloat16")
+    _CLASSES: ClassVar[frozenset[str]] = frozenset({"F", "I", "N", "G", "M"})
+    _CPU_BINARY: ClassVar[dict[str, str]] = {
+        "+": "add",
+        "-": "sub",
+        "*": "mul",
+        "/": "div",
+        "%": "rem",
+        "&": "and",
+        "|": "or",
+        "^": "xor",
+        "<<": "shl",
+        ">>": "shr",
+        "==": "eq",
+        "!=": "ne",
+        "<": "lt",
+        "<=": "le",
+        ">": "gt",
+        ">=": "ge",
+        "&&": "land",
+        "||": "lor",
+    }
+    _CPU_ORDERED: ClassVar[frozenset[str]] = frozenset({"lt", "le", "gt", "ge", "land", "lor"})
+    _CPU_INTEGER_ONLY: ClassVar[frozenset[str]] = frozenset({"rem", "and", "or", "xor", "shl", "shr"})
+    # C scalar spellings a built-in operation reads as float, int or uint
+    # (an integer narrower than int promotes to int, as in C).
+    _CPU_FLOATING: ClassVar[frozenset[str]] = frozenset({"double", "long double"})
+    _CPU_SIGNED: ClassVar[frozenset[str]] = frozenset(
+        {
+            "int",
+            "signed",
+            "signed int",
+            "int32_t",
+            "short",
+            "short int",
+            "signed short",
+            "signed short int",
+            "unsigned short",
+            "unsigned short int",
+            "char",
+            "signed char",
+            "unsigned char",
+            "byte",
+            "int8_t",
+            "int16_t",
+            "uint8_t",
+            "uint16_t",
+        }
+    )
+    _CPU_UNSIGNED: ClassVar[frozenset[str]] = frozenset({"uint", "unsigned", "unsigned int", "uint32_t"})
 
     _shared: ClassVar[GpuCatalog | None] = None
 
@@ -446,3 +522,207 @@ class GpuCatalog:
 
     def bfloat16_steps(self, *, to_float: bool) -> tuple[str, ...]:
         return GPU_BFLOAT16_TO_FLOAT if to_float else GPU_BFLOAT16_FROM_FLOAT
+
+    # ---- CPU values (sections 2.3 and 2.4 compiled to C) -----------------
+
+    def is_cpu_value_name(self, name: str) -> bool:
+        """A built-in vector, matrix or 16-bit storage type: a C struct of the runtime."""
+        return name in self._value_rows or name in self.STORAGE_NAMES
+
+    def cpu_c_type(self, name: str) -> str:
+        """The C twin of a built-in value type name (``btrc_Float3``)."""
+        return self.c_type(self._value_types[name])
+
+    def cpu_helper(self, operation: str, gpu_type: GpuType) -> str:
+        """The runtime helper ``__btrc_gpu_<operation>_<type>``."""
+        return f"__btrc_gpu_{operation}_{self.cpu_type_name(gpu_type)}"
+
+    def cpu_type_name(self, gpu_type: GpuType) -> str:
+        """A type as a helper name spells it: ``float``, ``int``, ``uint`` or the value type's name."""
+        if gpu_type.kind == "scalar":
+            return {"f32": "float", "i32": "int", "u32": "uint", "f16": "Float16", "bf16": "BFloat16"}.get(
+                gpu_type.scalar, self.type_name(gpu_type)
+            )
+        return self.type_name(gpu_type)
+
+    def cpu_operand(self, base: str, *, converting: bool, float_literal: bool = False) -> GpuType | None:
+        """The GPU type a plain CPU value of C type ``base`` takes part in a built-in operation as.
+
+        Float16 and BFloat16 read as float. An integer narrower than ``int``
+        promotes to ``int``. ``converting`` admits every floating type as
+        float, as a C call converts it (constructors and built-in functions);
+        otherwise only ``float`` and an unsuffixed floating literal do
+        (operators, whose scalar must have the component type).
+        """
+        value = self._value_types.get(base)
+        if value is not None and base in self._value_rows:
+            return value
+        if base in self.STORAGE_NAMES or base == "float" or float_literal:
+            return GpuType.FLOAT
+        if converting and base in self._CPU_FLOATING:
+            return GpuType.FLOAT
+        if base in self._CPU_SIGNED:
+            return GpuType.INT
+        if base in self._CPU_UNSIGNED:
+            return GpuType.UINT
+        return None
+
+    def cpu_binary(self, op: str, left: GpuType, right: GpuType) -> GpuCpuOperation | None:
+        """An operator of the 2.3 table applied to a vector or a matrix, or None when it does not apply."""
+        mnemonic = self._CPU_BINARY.get(op)
+        if mnemonic is None:
+            return None
+        if left.is_matrix or right.is_matrix:
+            return self._cpu_matrix_binary(mnemonic, left, right)
+        vector = left if left.is_vector else right
+        if not vector.is_vector:
+            return None
+        arguments = []
+        for operand in (left, right):
+            if operand.is_scalar:
+                if operand != vector.component:
+                    return None
+                arguments.append(GpuCpuArgument(operand, self.cpu_helper("splat", vector)))
+            elif operand != vector:
+                return None
+            else:
+                arguments.append(GpuCpuArgument(vector))
+        if mnemonic in ("eq", "ne"):
+            return GpuCpuOperation(
+                self.cpu_helper("eq", vector), tuple(arguments), GpuType.BOOL, negate=mnemonic == "ne"
+            )
+        if mnemonic in self._CPU_ORDERED or (mnemonic in self._CPU_INTEGER_ONLY and not vector.is_integer):
+            return None
+        return GpuCpuOperation(self.cpu_helper(mnemonic, vector), tuple(arguments), vector)
+
+    def _cpu_matrix_binary(self, mnemonic: str, left: GpuType, right: GpuType) -> GpuCpuOperation | None:
+        both = left.is_matrix and right.is_matrix
+        if mnemonic in ("add", "sub") and both and left == right:
+            return GpuCpuOperation(self.cpu_helper(mnemonic, left), (GpuCpuArgument(left), GpuCpuArgument(right)), left)
+        if mnemonic != "mul":
+            return None
+        if both and left == right:
+            return GpuCpuOperation(self.cpu_helper("mul", left), (GpuCpuArgument(left), GpuCpuArgument(right)), left)
+        if left.is_matrix and right == left.column:
+            return GpuCpuOperation(
+                self.cpu_helper("mulvec", left), (GpuCpuArgument(left), GpuCpuArgument(right)), right
+            )
+        if right.is_matrix and left == right.column:
+            return GpuCpuOperation(
+                self.cpu_helper("vecmul", right), (GpuCpuArgument(left), GpuCpuArgument(right)), left
+            )
+        if left.is_matrix and right == GpuType.FLOAT:
+            return GpuCpuOperation(self.cpu_helper("scale", left), (GpuCpuArgument(left), GpuCpuArgument(right)), left)
+        if right.is_matrix and left == GpuType.FLOAT:
+            return GpuCpuOperation(
+                self.cpu_helper("scale", right), (GpuCpuArgument(left), GpuCpuArgument(right)), right, swap=True
+            )
+        return None
+
+    def cpu_unary(self, op: str, operand: GpuType) -> GpuCpuOperation | None:
+        """Unary ``-`` on a vector and ``~`` on an integer vector."""
+        if not operand.is_vector:
+            return None
+        if op == "-":
+            return GpuCpuOperation(self.cpu_helper("neg", operand), (GpuCpuArgument(operand),), operand)
+        if op == "~" and operand.is_integer:
+            return GpuCpuOperation(self.cpu_helper("not", operand), (GpuCpuArgument(operand),), operand)
+        return None
+
+    def cpu_construct(self, name: str, arguments: list[GpuType]) -> GpuCpuOperation | None:
+        """A constructor of section 2.3; the forms are those GpuBodyTyper.construct accepts."""
+        if name in self.STORAGE_NAMES:
+            target = self._value_types[name]
+            if len(arguments) != 1 or not arguments[0].is_numeric_scalar:
+                return None
+            return GpuCpuOperation(self.cpu_helper("from_float", target), (GpuCpuArgument(GpuType.FLOAT),), target)
+        target = self._value_types.get(name) if name in self._value_rows else None
+        if target is None:
+            return None
+        if target.is_vector:
+            return self._cpu_vector_construct(target, arguments)
+        column = target.column
+        if len(arguments) == 1 and arguments[0].is_numeric_scalar:
+            return GpuCpuOperation(self.cpu_helper("splat", target), (GpuCpuArgument(GpuType.FLOAT),), target)
+        if len(arguments) == 1 and arguments[0].is_matrix and arguments[0].columns > target.columns:
+            return GpuCpuOperation(self.cpu_helper("resize", target), (GpuCpuArgument(arguments[0]),), target)
+        if len(arguments) == target.columns and all(argument == column for argument in arguments):
+            return GpuCpuOperation(
+                self.cpu_helper("make", target), tuple(GpuCpuArgument(column) for _ in arguments), target
+            )
+        return None
+
+    def _cpu_vector_construct(self, target: GpuType, arguments: list[GpuType]) -> GpuCpuOperation | None:
+        component = target.component
+        if len(arguments) == 1 and arguments[0].is_numeric_scalar:
+            return GpuCpuOperation(self.cpu_helper("splat", target), (GpuCpuArgument(component),), target)
+        if len(arguments) == 1 and arguments[0].is_vector and arguments[0].rows == target.rows:
+            if arguments[0] == target:
+                return GpuCpuOperation("", (GpuCpuArgument(target),), target)
+            source = self.cpu_type_name(arguments[0])
+            return GpuCpuOperation(
+                f"__btrc_gpu_convert_{self.cpu_type_name(target)}_{source}",
+                (GpuCpuArgument(arguments[0]),),
+                target,
+            )
+        if len(arguments) == target.rows and all(argument.is_numeric_scalar for argument in arguments):
+            return GpuCpuOperation(
+                self.cpu_helper("make", target), tuple(GpuCpuArgument(component) for _ in arguments), target
+            )
+        pieces = [argument.rows if argument.is_vector else 1 for argument in arguments]
+        concatenation = (
+            len(arguments) > 1
+            and arguments[0].is_vector
+            and arguments[0].scalar == target.scalar
+            and sum(pieces) == target.rows
+            and pieces in ([2, 1], [3, 1], [2, 2], [2, 1, 1])
+            and all(
+                argument.is_numeric_scalar or (argument.is_vector and argument.scalar == target.scalar)
+                for argument in arguments
+            )
+        )
+        if not concatenation:
+            return None
+        return GpuCpuOperation(
+            self.cpu_helper("concat" + "".join(str(piece) for piece in pieces), target),
+            tuple(GpuCpuArgument(argument if argument.is_vector else component) for argument in arguments),
+            target,
+        )
+
+    def cpu_builtin(self, name: str, arguments: list[GpuType]) -> GpuCpuOperation | None:
+        """A built-in function of section 2.4 called from CPU code, or None when no row matches.
+
+        The helper is named for the type the row's first class binds (or its
+        first parameter's type); a scalar blend factor of ``mix`` is splatted.
+        """
+        match = self.resolve(name, arguments)
+        if match is None or match.row.op != "builtin":
+            return None
+        signature = match.row.signatures[match.signature]
+        named = next(
+            (bound for param, bound in zip(signature.params, match.params, strict=True) if param in self._CLASSES),
+            match.params[0] if match.params else match.returns,
+        )
+        converted = []
+        for index, parameter in enumerate(match.params):
+            splat = ""
+            if named.is_vector and parameter == named.component and signature.params[index] == "float":
+                splat = self.cpu_helper("splat", named)
+            converted.append(GpuCpuArgument(parameter, splat))
+        return GpuCpuOperation(self.cpu_helper(name, named), tuple(converted), match.returns)
+
+    def is_gpu_only_function(self, name: str) -> bool:
+        """``workgroupBarrier`` and ``discardPixel``: statements of a GPU stage with no CPU meaning."""
+        row = self._functions.get(name)
+        return row is not None and row.op != "builtin"
+
+    def cpu_storage_helper(self, name: str, *, to_float: bool) -> str:
+        """The conversion of a Float16 or BFloat16 value to or from float."""
+        return self.cpu_helper("to_float" if to_float else "from_float", self._value_types[name])
+
+    def cpu_component_helper(self, gpu_type: GpuType, *, storage: bool) -> str:
+        """The helper reading component (or matrix column) ``i``: by value, or as storage to write."""
+        return self.cpu_helper("at" if storage else "get", gpu_type)
+
+    def cpu_swizzle_helper(self, gpu_type: GpuType, width: int) -> str:
+        return self.cpu_helper(f"swizzle{width}", gpu_type)

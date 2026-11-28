@@ -18,6 +18,7 @@ import ../generated/gpu/Tables.btrc;
 import ../ir/gpu/Catalog.btrc;
 import ../syntax/Literals.btrc;
 import ./Models.btrc;
+import ./Types.btrc;
 
 /* One node of a GPU function's typed tree. `op` names the node; which of
  * `children`, `index`, `text`, `flag` and `extra` it uses is stated beside
@@ -516,6 +517,146 @@ class GpuLiterals {
 			index++;
 		}
 		return negative ? (long long)(0ULL - magnitude) : (long long)magnitude;
+	}
+}
+
+/* The built-in value types and functions as ordinary CPU features (sections
+ * 2.3 and 2.4; mirrors GpuValueSemantics in analyzer/gpu.py). Ordinary
+ * analysis asks this owner what a member, an index, an operator, a
+ * constructor or a built-in call means when a vector, a matrix or a 16-bit
+ * storage type takes part. A GpuCpuOperation is the whole meaning of an
+ * operation; Stage 4 recomputes it from the same operand types through the
+ * same catalog, so both stages agree by construction. */
+class GpuValueSemantics {
+	private Map<string, Node> typedefs;
+	public GpuCatalog catalog;
+
+	public GpuValueSemantics(Map<string, Node> typedefs) {
+		self.typedefs = typedefs;
+		self.catalog = GpuCatalog.shared();
+	}
+
+	/* ---- types ---- */
+
+	/* The resolved type when it is one plain value (no pointer, array, nullable or generic shape). */
+	public Node? plain(Node? typeExpr) {
+		if (typeExpr == null) { return null; }
+		Node? resolved = SemanticTypeSystem.resolveTypedefType(typeExpr, self.typedefs);
+		if (resolved == null || resolved.pointerDepth != 0 || resolved.isArray || resolved.isNullable || resolved.genericArgs().length != 0) { return null; }
+		return resolved;
+	}
+
+	/* The built-in vector or matrix type a CPU type is, or null. */
+	public GpuType? valueType(Node? typeExpr) {
+		Node? resolved = self.plain(typeExpr);
+		if (resolved == null || !self.catalog.isVectorOrMatrixName(resolved.base)) { return null; }
+		return self.catalog.valueType(resolved.base);
+	}
+
+	/* Float16 or BFloat16: read as float, stored from float. */
+	public bool isStorage(Node? typeExpr) {
+		Node? resolved = self.plain(typeExpr);
+		return resolved != null && GpuCatalog.isStorageName(resolved.base);
+	}
+
+	/* The type a value has where an expression reads it: float for a 16-bit storage type. */
+	public Node? readType(Node? typeExpr) { return self.isStorage(typeExpr) ? SemanticTypeSystem.primitive("float") : typeExpr; }
+
+	public Node readValue(Node typeExpr) { return self.isStorage(typeExpr) ? SemanticTypeSystem.primitive("float") : typeExpr; }
+
+	/* The GPU type one CPU operand takes part in a built-in operation as. */
+	public GpuType? operand(Node? typeExpr, Node? node, bool converting) {
+		Node? resolved = self.plain(typeExpr);
+		if (resolved == null) { return null; }
+		return self.catalog.cpuOperand(resolved.base, converting, GpuValueSemantics.isFloatLiteral(node));
+	}
+
+	/* An unsuffixed floating constant, possibly signed: C would convert it exactly as a float initializer. */
+	class bool isFloatLiteral(Node? node) {
+		Node? current = node;
+		while (current != null && current.kind == NK_UNARY_EXPR && (current.op == "-" || current.op == "+")) { current = current.operand; }
+		return current != null && current.kind == NK_FLOAT_LITERAL;
+	}
+
+	/* A GPU value type as the CPU names it. */
+	public Node typeExpr(GpuType gpuType) { return SemanticTypeSystem.primitive(self.catalog.cpuTypeName(gpuType)); }
+
+	/* ---- members and indexing ---- */
+
+	/* A component or swizzle of a vector: its `xyzw` letters and its type. */
+	public GpuSwizzle? member(Node? receiverType, string field) {
+		GpuType? vector = self.valueType(receiverType);
+		if (vector == null || !vector.isVector()) { return null; }
+		return self.catalog.swizzle(vector, field);
+	}
+
+	public Node? memberType(Node? receiverType, string field) {
+		GpuSwizzle? found = self.member(receiverType, field);
+		return found == null ? null : self.typeExpr(found.type);
+	}
+
+	/* A member of two to four letters: a value, never storage. */
+	public bool isSwizzle(Node? receiverType, string field) {
+		GpuSwizzle? found = self.member(receiverType, field);
+		return found != null && found.letters.length > 1;
+	}
+
+	/* `v[i]` is a component; `m[c]` a column. */
+	public Node? indexType(Node? receiverType) {
+		GpuType? value = self.valueType(receiverType);
+		if (value == null) { return null; }
+		return self.typeExpr(value.isVector() ? value.component() : value.column());
+	}
+
+	/* ---- operations ---- */
+
+	public bool involvesValue(Node? left, Node? right) { return self.valueType(left) != null || self.valueType(right) != null; }
+
+	public GpuCpuOperation? binary(string op, Node? leftType, Node? rightType, Node? leftNode, Node? rightNode) {
+		GpuType? left = self.operand(leftType, leftNode, false);
+		GpuType? right = self.operand(rightType, rightNode, false);
+		if (left == null || right == null) { return null; }
+		return self.catalog.cpuBinary(op, left, right);
+	}
+
+	public GpuCpuOperation? unary(string op, Node? operandType) {
+		GpuType? operand = self.valueType(operandType);
+		if (operand == null) { return null; }
+		return self.catalog.cpuUnary(op, operand);
+	}
+
+	/* A constructor or built-in function over operands; `argumentTypes` has one entry per argument node. */
+	public GpuCpuOperation? call(string name, Vector<Node> argumentTypes, Vector<Node> argumentNodes) {
+		Vector<GpuType> operands = [];
+		for (int index = 0; index < argumentTypes.length; index++) {
+			GpuType? operand = self.operand(argumentTypes.get(index), argumentNodes.get(index), true);
+			if (operand == null) { return null; }
+			operands.push(operand);
+		}
+		if (self.catalog.isCpuValueName(name)) { return self.catalog.cpuConstruct(name, operands); }
+		return self.catalog.cpuBuiltin(name, operands);
+	}
+
+	/* Whether a bare call to `name` can be a constructor or a built-in at all, before typing its arguments. */
+	public bool mayBeValueCall(string name, bool declared) { return self.catalog.isCpuValueName(name) || (!declared && self.catalog.builtinFunction(name) != null); }
+
+	/* What a bare call to `name` is on the CPU (section 2.4, "Resolution"):
+	 * "construct" for a built-in value type; "builtin" for a built-in
+	 * function no visible declaration takes; "gpu-only" for workgroupBarrier
+	 * and discardPixel; "" otherwise. A visible source declaration always
+	 * wins. A hosted C declaration wins unless an argument is a vector or a
+	 * matrix, which no C function accepts. */
+	public string callForm(string name, Vector<Node> argumentTypes, bool declared, bool hosted) {
+		if (self.catalog.isCpuValueName(name)) { return "construct"; }
+		if (declared || self.catalog.builtinFunction(name) == null) { return ""; }
+		if (hosted) {
+			bool vectors = false;
+			for argumentType in argumentTypes {
+				if (self.valueType(argumentType) != null) { vectors = true; }
+			}
+			if (!vectors) { return ""; }
+		}
+		return self.catalog.isGpuOnlyFunction(name) ? "gpu-only" : "builtin";
 	}
 }
 

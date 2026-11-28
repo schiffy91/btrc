@@ -117,7 +117,6 @@ def _foreign_names() -> frozenset[str]:
         | abi.typedefs
         | abi.owned_names
         | abi.native_names
-        | abi.native_internal_names
         | abi.platform_function_names
         | abi.platform_macro_names
         | abi.platform_object_names

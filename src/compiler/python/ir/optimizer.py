@@ -66,8 +66,6 @@ _MUTATING_CALL_SLOT = {
     "qsort": 0,
     "realloc": 0,
 }
-_GPU_RUNTIME_FEATURE = "BTRC_RT_NEEDS_GPU"
-_GPU_RUNTIME_HEADER = "btrc_gpu_compute_internal.h"
 _SETJMP_RUNTIME_HEADER = "setjmp.h"
 # Generated file-scope adapter families, each numbered from 1 by its owner.
 _ADAPTER_FAMILIES = (
@@ -1071,8 +1069,6 @@ class IROptimizer:
     def _structured_runtime_headers(self) -> set[str]:
         """Return hosted headers required directly by live structured IR."""
         headers = set()
-        if _GPU_RUNTIME_FEATURE in self._structured_runtime_features():
-            headers.add(_GPU_RUNTIME_HEADER)
         if any(isinstance(node, IRCall) and node.callee == "setjmp" for node in IRNode.walk_value(self._module)):
             headers.add(_SETJMP_RUNTIME_HEADER)
         if any(

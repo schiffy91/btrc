@@ -211,6 +211,7 @@ class SemanticAnalyzer:
                 )
             ),
             hosted_call_ids=set(state.hosted_call_ids),
+            gpu_value_call_ids=set(state.gpu_value_call_ids),
             realtime_safe_callables=realtime_safe_callables,
             realtime_bounded_loop_ids=set(state.realtime_bounded_loop_ids),
             typedef_table=self.index.typedef_table,

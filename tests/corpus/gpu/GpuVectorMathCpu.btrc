@@ -1,0 +1,193 @@
+// The built-in GPU value types and functions as ordinary CPU features
+// (docs/design/gpu-native.md 2.3 and 2.4): constructors, brace initializers,
+// components and swizzles, indexing, every operator family, compound
+// assignment, Float16/BFloat16 storage, and the built-in functions. Every
+// value printed is exact in float32, so the output is deterministic.
+
+struct Particle {
+	Float3 position;
+	Float16 weight;
+	BFloat16 heat;
+	Float2 corners[2];
+}
+
+class Body {
+	public Float4 color;
+
+	public Body() { self.color = Float4(0.0f); }
+}
+
+Float3 origin = {1.0f, 2.0f, 3.0f};
+
+Float3 scaled(Float3 v, float factor) { return v * factor; }
+
+Float16 halved(Float16 h) { return h * 0.5f; }
+
+void show(string label, Float3 v) { print(f"{label}: {v.x} {v.y} {v.z}"); }
+
+void show4(string label, Float4 v) { print(f"{label}: {v.x} {v.y} {v.z} {v.w}"); }
+
+void constructors() {
+	Float3 a = Float3(1.0f, 2.0f, 3.0f);
+	show("make", a);
+	show("splat", Float3(0.5f));
+	show("ints convert", Float3(1, 2, 3));
+	show4("concat31", Float4(a, 4.0f));
+	show4("concat22", Float4(Float2(1.0f, 2.0f), Float2(3.0f, 4.0f)));
+	show4("concat211", Float4(Float2(5.0f, 6.0f), 7.0f, 8.0f));
+	show("concat21", Float3(Float2(9.0f, 8.0f), 7.0f));
+	Int3 truncated = Int3(Float3(1.75f, -1.75f, 2.5f));
+	print(f"truncate: {truncated.x} {truncated.y} {truncated.z}");
+	UInt3 widened = UInt3(Int3(1, 2, 3));
+	print(f"uint: {widened.x} {widened.y} {widened.z}");
+	Float3 braced = {4.0f, 5.0f, 6.0f};
+	show("brace", braced);
+	Float3 rows[2] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}};
+	show("array", rows[1]);
+}
+
+void members() {
+	Float4 c = Float4(1.0f, 2.0f, 3.0f, 4.0f);
+	Float2 zy = c.zy;
+	print(f"swizzle zy: {zy.x} {zy.y}");
+	Float3 bgr = c.bgr;
+	show("swizzle bgr", bgr);
+	Float4 xxzz = c.xxzz;
+	show4("swizzle xxzz", xxzz);
+	c.r = 10.0f;
+	c.w = 40.0f;
+	c[1] = 20.0f;
+	show4("assigned", c);
+	print(f"index: {c[2]} {scaled(origin, 2.0f)[1]} {scaled(origin, 2.0f).y}");
+	Particle particles[2];
+	particles[0].position = origin;
+	particles[0].position.x = 5.0f;
+	particles[0].position[2] = 6.0f;
+	particles[1].corners[1] = Float2(1.0f, 2.0f);
+	particles[1].corners[1].y = 3.0f;
+	show("nested", particles[0].position);
+	print(f"nested array: {particles[1].corners[1].x} {particles[1].corners[1].y}");
+	Body body = Body();
+	body.color.g = 0.5f;
+	body.color[3] = 0.25f;
+	show4("class field", body.color);
+	Vector<Float3> points = [];
+	points.push(origin);
+	points.push(Float3(7.0f));
+	show("vector element", points[1]);
+}
+
+void operators() {
+	Float3 a = Float3(1.0f, 2.0f, 3.0f);
+	Float3 b = Float3(4.0f, 5.0f, 6.0f);
+	show("add", a + b);
+	show("sub", b - a);
+	show("mul", a * b);
+	show("div", b / Float3(2.0f));
+	show("scalar right", a * 2.0f);
+	show("scalar left", 3.0f * a);
+	show("double literal", a * 0.5);
+	show("negate", -a);
+	print(f"equal: {a == Float3(1.0f, 2.0f, 3.0f)} {a != b}");
+	Int3 i = Int3(7, -9, 12);
+	Int3 j = Int3(3, 4, 5);
+	print(f"int ops: {(i % j).x} {(i % j).y} {(i & j).z} {(i | j).x} {(i ^ j).z} {(i << 2).x} {(i >> 1).y} {(~i).x}");
+	print(f"int division by zero: {(i / Int3(0)).x}");
+	UInt2 u = UInt2(5u, 6u);
+	print(f"uint ops: {(u * 3u).y} {(u - UInt2(1u)).x}");
+	Float3 c = a;
+	c += b;
+	c *= 2.0f;
+	c -= Float3(1.0f);
+	c /= Float3(2.0f);
+	show("compound", c);
+	Int3 k = Int3(1, 2, 3);
+	k <<= 1;
+	k |= Int3(1);
+	print(f"int compound: {k.x} {k.y} {k.z}");
+}
+
+void matrices() {
+	Matrix3x3 identity = Matrix3x3(1.0f);
+	Matrix3x3 m = Matrix3x3(Float3(1.0f, 2.0f, 3.0f), Float3(4.0f, 5.0f, 6.0f), Float3(7.0f, 8.0f, 10.0f));
+	Float3 v = Float3(1.0f, 1.0f, 1.0f);
+	show("matrix times vector", m * v);
+	show("vector times matrix", v * m);
+	Matrix3x3 product = m * identity;
+	show("product column 2", product[2]);
+	Matrix3x3 sum = m + m;
+	print(f"sum element: {sum[1][2]}");
+	Matrix3x3 scaledLeft = 2.0f * m;
+	Matrix3x3 scaledRight = m * 0.5f;
+	print(f"scaled: {scaledLeft[0][0]} {scaledRight[2][2]}");
+	print(f"determinant: {determinant(m)}");
+	Matrix3x3 t = transpose(m);
+	show("transpose column 0", t[0]);
+	Matrix4x4 big = Matrix4x4(Float4(1.0f, 0.0f, 0.0f, 0.0f), Float4(0.0f, 2.0f, 0.0f, 0.0f), Float4(0.0f, 0.0f, 3.0f, 0.0f), Float4(1.0f, 2.0f, 3.0f, 1.0f));
+	print(f"determinant 4x4: {determinant(big)}");
+	Matrix3x3 upper = Matrix3x3(big);
+	show("resize column 1", upper[1]);
+	m[1][1] = 50.0f;
+	m[2] = Float3(0.0f);
+	print(f"matrix stores: {m[1][1]} {m[2][0]}");
+	Matrix3x3 braced = {{{1.0f, 0.0f, 0.0f}, {0.0f, 2.0f, 0.0f}, {0.0f, 0.0f, 4.0f}}};
+	print(f"matrix brace: {braced[2][2]}");
+}
+
+void storage() {
+	Float16 h = 1.5f;
+	float read = h + 1.0f;
+	h += 2.0f;
+	h++;
+	Particle p;
+	p.weight = halved(3.0f);
+	p.heat = 1.0f;
+	float ternary = h > 1.0f ? h : 0.0f;
+	BFloat16 b = 3.0f;
+	print(f"float16: {h} {read} {p.weight} {ternary} {(int)h} {(float)p.heat}");
+	print(f"bfloat16: {b} {b * 2.0f}");
+	// 1 + 2^-11 and 1 + 3 * 2^-11 lie halfway between Float16 values; both round to the even one.
+	Float16 down = Float16(1.00048828125f);
+	Float16 up = Float16(1.00146484375f);
+	print(f"round to even: {down} {up}");
+}
+
+void functions() {
+	Float3 a = Float3(1.0f, 2.0f, 2.0f);
+	Float3 b = Float3(3.0f, -4.0f, 0.5f);
+	print(f"dot: {dot(a, b)} length: {length(a)} distance: {distance(a, a)}");
+	show("cross", cross(Float3(1.0f, 0.0f, 0.0f), Float3(0.0f, 1.0f, 0.0f)));
+	show("normalize", normalize(Float3(0.0f, 3.0f, 4.0f)));
+	show("abs", abs(b));
+	show("min", min(a, b));
+	show("max", max(a, b));
+	show("clamp", clamp(b, Float3(0.0f), Float3(1.0f)));
+	show("floor", floor(Float3(1.5f, -1.5f, 2.0f)));
+	show("ceil", ceil(Float3(1.5f, -1.5f, 2.0f)));
+	show("round", round(Float3(0.5f, -2.5f, 1.25f)));
+	show("fract", fract(Float3(1.25f, -0.75f, 3.0f)));
+	show("sqrt", sqrt(Float3(4.0f, 9.0f, 16.0f)));
+	show("mix", mix(a, b, 0.5f));
+	show("step", step(Float3(1.5f), a));
+	show("saturate", saturate(Float3(-1.0f, 0.25f, 2.0f)));
+	show("sign", sign(b));
+	show("reflect", reflect(Float3(1.0f, -1.0f, 0.0f), Float3(0.0f, 1.0f, 0.0f)));
+	print(f"scalars: {clamp(2.5f, 0.0f, 1.0f)} {mix(2.0f, 4.0f, 0.25f)} {saturate(1.5f)} {smoothstep(0.0f, 1.0f, 0.5f)}");
+	print(f"integers: {min(3, 2)} {max(7u, 9u)} {countOneBits(255u)} {reverseBits(1u)} {sign(-5)}");
+	Int2 ia = abs(Int2(-3, 4));
+	print(f"int vector: {ia.x} {ia.y}");
+	print(f"tests: {isNan(0.0f)} {isInf(1.0f)}");
+	// A hosted C declaration still wins for scalar arguments.
+	double hosted = sqrt(2.0);
+	print(f"hosted: {hosted > 1.41}");
+}
+
+int main() {
+	constructors();
+	members();
+	operators();
+	matrices();
+	storage();
+	functions();
+	return 0;
+}

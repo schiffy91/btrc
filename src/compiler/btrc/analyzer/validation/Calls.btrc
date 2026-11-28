@@ -231,6 +231,36 @@ class CallValidator {
 		return current;
 	}
 
+	/* D07: an entry point is named in a typed GPU call and never called. */
+	private void rejectGpuEntryCall(Node declaration, string name, Node call) {
+		if (declaration.gpu == null) { return; }
+		TypeValidator.fail("@gpu function '" + name + "' cannot be called; dispatch it through GPUCommandBatch or draw it through GPURenderPass", call);
+	}
+
+	/* A built-in value constructor or built-in function (gpu-native.md 2.3, 2.4). */
+	private void validateGpuValueCall(Node call, string form, Map<string, Node> vars) {
+		string name = call.callee.name;
+		for argumentName in call.argNames() {
+			if (argumentName != "") { TypeValidator.fail("'" + name + "()' does not accept named arguments", call); }
+		}
+		if (form == "gpu-only") { TypeValidator.fail("'" + name + "' is only available in GPU code", call); }
+		if (self.types.gpuCallOperation(call, vars) != null) {
+			self.state.analyzed.recordGpuValueCall(call);
+			return;
+		}
+		if (form == "builtin") {
+			bool values = false;
+			for argument in call.args() {
+				Node? argumentType = self.types.inferType(argument, vars);
+				if (self.state.gpuValues.valueType(argumentType) != null || self.state.gpuValues.isStorage(argumentType)) { values = true; }
+			}
+			/* No row matches scalar arguments: the call keeps its C meaning. */
+			if (!values) { return; }
+		}
+		string kind = form == "construct" ? "constructor" : "built-in";
+		TypeValidator.fail("No " + kind + " '" + name + "' takes (" + self.types.gpuArgumentList(call, vars) + ")", call);
+	}
+
 	public void validateCall(Node call, Map<string, Node> vars) {
 		self.borrows.validateConditionalRawProjectionCall(call,  vars);
 		self.validateSourceMacroCall(call,  vars);
@@ -251,6 +281,12 @@ class CallValidator {
 		if (callee == null) { return; }
 		if (callee.kind == NK_IDENTIFIER) {
 			string name = callee.name;
+			if (!vars.has(name) && self.state.analyzed.funcTable.has(name)) { self.rejectGpuEntryCall(self.state.analyzed.funcTable.get(name), name, call); }
+			string gpuForm = self.types.gpuCallForm(call, vars);
+			if (!gpuForm.isEmpty()) {
+				self.validateGpuValueCall(call, gpuForm, vars);
+				return;
+			}
 			if (self.state.analyzed.nativeUnmanagedReleases.has(name)) {
 				self.validateUnmanagedReleaseCall(call, name, vars);
 				return;
@@ -429,6 +465,7 @@ class CallValidator {
 				TypeValidator.fail("Class '" + className + "' has no class method '" + methodName + "'", call);
 			}
 			Node concreteMethod = method;
+			self.rejectGpuEntryCall(concreteMethod, methodName, call);
 			if (concreteMethod.access != "class") {
 				TypeValidator.fail("Method '" + className + "." + methodName + "' is not a class method", call);
 			}

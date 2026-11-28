@@ -37,7 +37,13 @@ TARGET_CAPABILITIES = frozenset(
         "x11",
     }
 )
-KNOWN_CAPABILITIES = HOST_CAPABILITIES | TARGET_CAPABILITIES
+# A program that declares one of these checks the facility itself when it
+# runs: without it, it exits PROGRAM_SKIP_STATUS and prints "SKIP: <reason>"
+# (docs/design/gpu-native.md, section 9.7), which the runner reports as a skip.
+RUNTIME_CAPABILITIES = frozenset({"gpu"})
+KNOWN_CAPABILITIES = HOST_CAPABILITIES | TARGET_CAPABILITIES | RUNTIME_CAPABILITIES
+PROGRAM_SKIP_STATUS = 77
+PROGRAM_SKIP_PREFIX = "SKIP: "
 GRANTED_CAPABILITIES_VARIABLE = "BTRC_TEST_CAPABILITIES"
 
 
@@ -120,6 +126,21 @@ class TargetCapabilities:
         if capability == "x11" and not self.environ.get("DISPLAY"):
             return "DISPLAY is unset"
         return None
+
+
+def program_skip_reason(returncode: int, stdout: str, stderr: str) -> str | None:
+    """The reason a corpus program gave for skipping itself, or None when it did not.
+
+    A program skips by exiting PROGRAM_SKIP_STATUS after printing one line
+    ``SKIP: <reason>`` on stdout or stderr; a GPU program does so when no
+    GPU device is present ("SKIP: requires a GPU device").
+    """
+    if returncode != PROGRAM_SKIP_STATUS:
+        return None
+    for line in (*stdout.splitlines(), *stderr.splitlines()):
+        if line.startswith(PROGRAM_SKIP_PREFIX) and line[len(PROGRAM_SKIP_PREFIX) :].strip():
+            return line[len(PROGRAM_SKIP_PREFIX) :].strip()
+    return None
 
 
 def target_capability_error(capability: str) -> str | None:

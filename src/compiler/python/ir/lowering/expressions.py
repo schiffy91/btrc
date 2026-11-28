@@ -1946,12 +1946,17 @@ class ExpressionLowerer:
                 return self._lower_native_checked_cast(node, provenance, checked)
             if self._is_interface_query(node):
                 return self._lower_interface_query(node, provenance)
+            operand = self.lower_expr(
+                node.expr,
+                provenance,
+            )
+            source_type = self._session.type_of(node.expr)
+            if self._types.gpu_values.is_storage(node.target_type):
+                stored = self._types.gpu_values.convert(operand, source_type, node.target_type)
+                return stored if stored is not None else operand
             return IRCast(
                 target_type=CType(text=self._cast_target_type(node.target_type)),
-                expr=self.lower_expr(
-                    node.expr,
-                    provenance,
-                ),
+                expr=self._types.gpu_values.read(operand, source_type),
             )
         if isinstance(node, SizeofExpr):
             return self._lower_sizeof(
@@ -2282,6 +2287,9 @@ class ExpressionLowerer:
                 f"which cannot be stored in compound target '{self._types.render(operation_type)}'"
             )
         rhs_target_type = self.resolved_operator_param_type(operation_type, method) or plan.target_type
+        if node.op != "=" and self._types.gpu_values.is_storage(operation_type):
+            # A compound update computes in float; only its result is rounded.
+            rhs_target_type = TypeExpr(base="float")
         target = self._materialize_storage_target(plan, provenance)
         prepared = self.prepare_value(node.value, rhs_target_type, provenance)
         if node.op == "=":
@@ -2407,6 +2415,9 @@ class ExpressionLowerer:
         )
         if lowered is None:
             lowered = IRBinOp(left=left, op=operator, right=right)
+        if self._types.gpu_values.is_storage(left_type):
+            # The float result is stored back, rounded to the 16-bit type.
+            lowered = self._types.gpu_values.convert(lowered, TypeExpr(base="float"), left_type)
         return lowered, bool(operator == "+" and self._values.is_string(left_type))
 
     def _lower_field_access_plain(self, node: FieldAccessExpr, provenance: CallableProvenance) -> IRExpr:
@@ -2429,6 +2440,9 @@ class ExpressionLowerer:
             provenance,
         )
         obj_type = self._session.type_of(node.obj)
+        gpu_member = self._types.gpu_values.member(obj, obj_type, node.field)
+        if gpu_member is not None:
+            return gpu_member
         field_name = provenance.source_field_c_name(node.obj, node.field)
         if isinstance(node.obj, SelfExpr) and self._session.current_property_backing == node.field:
             return IRFieldAccess(obj=obj, field=f"_prop_{node.field}", arrow=True)
@@ -3119,7 +3133,11 @@ class ExpressionLowerer:
         if op in {"++", "--"}:
             plan = self._storage.plan_store(node.operand, operator=op, provenance=provenance)
             target = self._materialize_storage_target(plan, provenance)
-            if plan.kind in {StorageKind.DIRECT, StorageKind.STATIC_FIELD} and plan.managed_value_type is None:
+            if (
+                plan.kind in {StorageKind.DIRECT, StorageKind.STATIC_FIELD}
+                and plan.managed_value_type is None
+                and not self._types.gpu_values.is_storage(plan.target_type)
+            ):
                 # Physical unmanaged storage increments in place once its
                 # receiver and index are stabilized, exactly as C spells it;
                 # btrcc lowers the same operand the same way.
@@ -3157,6 +3175,10 @@ class ExpressionLowerer:
             node.operand,
             provenance,
         )
+        if op in ("-", "+", "~", "!"):
+            gpu_value = self._types.gpu_values.unary(op, operand, self._session.type_of(node.operand))
+            if gpu_value is not None:
+                return gpu_value
         if op == "&":
             return IRAddressOf(expr=operand, source_expression=True)
         if op == "*":

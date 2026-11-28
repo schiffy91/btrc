@@ -109,7 +109,6 @@ class HostedAbiNameSets:
     typedefs: tuple[str, ...]
     arithmetic_types: tuple[str, ...]
     native: tuple[str, ...]
-    native_internal: tuple[str, ...]
     runtime_adopting_helpers: tuple[str, ...]
     noreturn: tuple[str, ...]
 
@@ -132,7 +131,6 @@ class HostedAbiNameSets:
             "typedefs": list(self.typedefs),
             "arithmetic_types": list(self.arithmetic_types),
             "native": list(self.native),
-            "native_internal": list(self.native_internal),
             "runtime_adopting_helpers": list(self.runtime_adopting_helpers),
             "noreturn": list(self.noreturn),
         }
@@ -452,7 +450,6 @@ class HostedAbiManifest:
             "typedefs",
             "arithmetic_types",
             "native",
-            "native_internal",
             "runtime_adopting_helpers",
             "noreturn",
         }
@@ -557,7 +554,6 @@ class HostedAbiManifest:
             typedefs=cls._name_tuple(names_table, "typedefs", "names"),
             arithmetic_types=cls._name_tuple(names_table, "arithmetic_types", "names"),
             native=cls._name_tuple(names_table, "native", "names"),
-            native_internal=cls._name_tuple(names_table, "native_internal", "names"),
             runtime_adopting_helpers=cls._name_tuple(names_table, "runtime_adopting_helpers", "names"),
             noreturn=cls._name_tuple(names_table, "noreturn", "names"),
         )
@@ -893,9 +889,9 @@ class HostedAbiManifest:
                     raise HostedAbiManifestError(
                         f"{context}.unavailable_{kind} lists names outside platform.{kind}: {outside[:5]!r}"
                     )
-                # [platform] carries the GPU runtime's btrc_/BTRC_/Btrc names, so the
-                # prefixes do the work; runtime_names guards a future [platform] overlap.
-                # The extractor, not this rule, excludes unprefixed src/runtime/gpu names.
+                # [platform] can carry btrc's own BTRC_ header guards, so the prefixes
+                # do the work; runtime_names guards a future [platform] overlap. The
+                # extractor, not this rule, excludes unprefixed src/runtime/gpu names.
                 runtime = sorted(
                     name for name in listed if name in runtime_names or name.startswith(self.RUNTIME_PREFIXES)
                 )
@@ -2045,9 +2041,6 @@ class HostedAbiCatalogGenerator:
             lines, "HOSTED_ARITHMETIC_TYPE_NAMES", self._manifest.names.arithmetic_types
         )
         GeneratedSourceStyle.append_python_tuple(lines, "HOSTED_NATIVE_NAMES", self._manifest.names.native)
-        GeneratedSourceStyle.append_python_tuple(
-            lines, "HOSTED_NATIVE_INTERNAL_NAMES", self._manifest.names.native_internal
-        )
         GeneratedSourceStyle.append_python_tuple(
             lines,
             "HOSTED_RUNTIME_ADOPTING_HELPERS",

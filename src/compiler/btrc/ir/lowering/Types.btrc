@@ -1,11 +1,14 @@
 
+import ../../analyzer/GPU.btrc;
 import ../../analyzer/HostedAbi.btrc;
 import ../../analyzer/Models.btrc;
+import ../../analyzer/Operators.btrc;
 import ../../analyzer/Types.btrc;
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Types.btrc;
 import ../Model.btrc;
+import ../gpu/Catalog.btrc;
 import ../../analyzer/Reachability.btrc;
 
 /* Semantic TypeExpr -> C type lowering for one analyzed module.
@@ -14,6 +17,186 @@ import ../../analyzer/Reachability.btrc;
  * source types.  Callers inject this retained owner so nested callback types,
  * aliases, generic substitutions, and source-parameter qualifiers share one
  * deterministic registry and one rendering policy. */
+
+/* The built-in GPU value types and functions lowered for the CPU (mirrors
+ * GpuValueLowering in ir/lowering/types.py). Each operation calls one runtime
+ * helper of src/runtime/core/gpu.c. The operation is recomputed from the
+ * analyzed operand types through GpuCatalog, exactly as GpuValueSemantics
+ * computed it in Stage 3. */
+class GpuValueLowering {
+	private Analyzed analyzed;
+	public GpuValueSemantics values;
+	private GpuCatalog catalog;
+
+	public GpuValueLowering(Analyzed analyzed) {
+		self.analyzed = analyzed;
+		self.values = GpuValueSemantics(analyzed.typedefTable);
+		self.catalog = GpuCatalog.shared();
+	}
+
+	/* The built-in vector or matrix type of a plain value, or null. */
+	public GpuType? valueType(Node? typeExpr) { return self.values.valueType(typeExpr); }
+
+	public bool isStorage(Node? typeExpr) { return self.values.isStorage(typeExpr); }
+
+	public bool involvesValue(Node? left, Node? right) { return self.values.involvesValue(left, right); }
+
+	/* Analysis admitted the operation; a double operand there is a literal. */
+	private GpuType? operand(Node? typeExpr) {
+		Node? plain = self.values.plain(typeExpr);
+		if (plain == null) { return null; }
+		return self.catalog.cpuOperand(plain.base, true);
+	}
+
+	private IRNode helperCall(string helper, Vector<IRNode> args) { return IRNode.call(helper, args); }
+
+	private IRNode helperCall1(string helper, IRNode argument) {
+		Vector<IRNode> args = [argument];
+		return IRNode.call(helper, args);
+	}
+
+	/* A Float16 or BFloat16 value read as float; any other value unchanged. */
+	public IRNode read(IRNode value, Node? typeExpr) {
+		Node? plain = self.values.plain(typeExpr);
+		if (plain == null || !GpuCatalog.isStorageName(plain.base)) { return value; }
+		return self.helperCall1(self.catalog.cpuStorageHelper(plain.base, true), value);
+	}
+
+	private bool numericBase(Node? plain) { return plain != null && NumericSemantics.isType(plain, self.analyzed) && plain.base != "bool"; }
+
+	/* The implicit conversion of a value stored to, or read from, a 16-bit storage type. */
+	public IRNode? convert(IRNode value, Node? sourceType, Node? targetType) {
+		Node? source = self.values.plain(sourceType);
+		Node? target = self.values.plain(targetType);
+		string sourceBase = source == null ? "" : source.base;
+		string targetBase = target == null ? "" : target.base;
+		bool sourceStorage = GpuCatalog.isStorageName(sourceBase);
+		bool targetStorage = GpuCatalog.isStorageName(targetBase);
+		if (sourceBase == targetBase || (!sourceStorage && !targetStorage)) { return null; }
+		if (targetStorage) {
+			if (!sourceStorage && !self.numericBase(source)) { return null; }
+			return self.helperCall1(self.catalog.cpuStorageHelper(targetBase, false), self.read(value, sourceType));
+		}
+		if (!self.numericBase(target)) { return null; }
+		return self.read(value, sourceType);
+	}
+
+	/* Call an operation's helper on lowered operands in source order. */
+	public IRNode apply(GpuCpuOperation operation, Vector<IRNode> values, Vector<Node> sourceTypes) {
+		Vector<IRNode> args = [];
+		for (int index = 0; index < values.length; index++) {
+			IRNode value = self.read(values.get(index), sourceTypes.get(index));
+			GpuCpuArgument argument = operation.arguments.get(index);
+			if (!argument.splat.isEmpty()) { value = self.helperCall1(argument.splat, value); }
+			args.push(value);
+		}
+		if (operation.helper.isEmpty()) { return args.get(0); }
+		if (operation.swap) {
+			Vector<IRNode> swapped = [args.get(1), args.get(0)];
+			args = swapped;
+		}
+		IRNode result = self.helperCall(operation.helper, args);
+		return operation.negate ? IRNode.unary("!", result, true) : result;
+	}
+
+	public IRNode? binary(string op, IRNode left, IRNode right, Node? leftType, Node? rightType) {
+		if (!self.involvesValue(leftType, rightType)) { return null; }
+		GpuType? leftOperand = self.operand(leftType);
+		GpuType? rightOperand = self.operand(rightType);
+		GpuCpuOperation? operation = null;
+		if (leftOperand != null && rightOperand != null) { operation = self.catalog.cpuBinary(op, leftOperand, rightOperand); }
+		if (operation == null) { return IRNode.invalidExpression("operator '" + op + "' has no built-in GPU value form for its operands"); }
+		Vector<IRNode> values = [left, right];
+		Vector<Node> types = [];
+		types.push(leftType != null ? leftType : SemanticTypeSystem.primitive("unknown"));
+		types.push(rightType != null ? rightType : SemanticTypeSystem.primitive("unknown"));
+		return self.apply(operation, values, types);
+	}
+
+	public IRNode? unary(string op, IRNode operand, Node? operandType) {
+		GpuType? vector = self.valueType(operandType);
+		if (vector != null) {
+			GpuCpuOperation? operation = self.catalog.cpuUnary(op, vector);
+			if (operation == null) { return IRNode.invalidExpression("unary operator '" + op + "' has no built-in GPU value form"); }
+			Vector<IRNode> values = [operand];
+			Vector<Node> types = [];
+			types.push(operandType != null ? operandType : SemanticTypeSystem.primitive("unknown"));
+			return self.apply(operation, values, types);
+		}
+		if (self.isStorage(operandType)) { return IRNode.unary(op, self.read(operand, operandType), true); }
+		return null;
+	}
+
+	/* A constructor or built-in function call Stage 3 recorded. */
+	public IRNode call(string name, Vector<IRNode> values, Vector<Node> sourceTypes) {
+		Vector<GpuType> operands = [];
+		bool complete = true;
+		for sourceType in sourceTypes {
+			GpuType? operand = self.operand(sourceType);
+			if (operand == null) { complete = false; }
+			else { operands.push(operand); }
+		}
+		GpuCpuOperation? operation = null;
+		if (complete) {
+			if (self.catalog.isCpuValueName(name)) { operation = self.catalog.cpuConstruct(name, operands); }
+			else { operation = self.catalog.cpuBuiltin(name, operands); }
+		}
+		if (operation == null) { return IRNode.invalidExpression("call to '" + name + "' has no built-in GPU value form for its arguments"); }
+		return self.apply(operation, values, sourceTypes);
+	}
+
+	/* The type each argument of a recorded call is prepared as: a storage value reads as float. */
+	public Vector<Node> parameterTypes(Vector<Node> sourceTypes) {
+		Vector<Node> result = [];
+		for sourceType in sourceTypes { result.push(self.isStorage(sourceType) ? SemanticTypeSystem.primitive("float") : sourceType); }
+		return result;
+	}
+
+	/* A component (`.x`, `.r`) or a swizzle of a vector. */
+	public IRNode? member(IRNode obj, Node? objType, string field) {
+		GpuType? vector = self.valueType(objType);
+		if (vector == null || !vector.isVector()) { return null; }
+		GpuSwizzle? found = self.catalog.swizzle(vector, field);
+		if (found == null) { return IRNode.invalidExpression("'" + self.catalog.typeName(vector) + "' has no member '" + field + "'"); }
+		if (found.letters.length == 1) { return IRNode.fieldAccess(obj, found.letters, false); }
+		Vector<IRNode> args = [obj];
+		for (int index = 0; index < found.letters.length; index++) {
+			int component = "xyzw".indexOf(found.letters.substring(index, 1));
+			args.push(IRNode.literal(f"{component}"));
+		}
+		return self.helperCall(self.catalog.cpuSwizzleHelper(vector, found.letters.length), args);
+	}
+
+	/* `v[i]` and `m[c]`: storage through a pointer when the receiver is storage, else a value. */
+	public IRNode? index(IRNode obj, IRNode position, Node? receiverType) {
+		GpuType? value = self.valueType(receiverType);
+		if (value == null) { return null; }
+		Vector<IRNode> args = [];
+		if (GpuValueLowering.isStorageIR(obj)) {
+			args.push(IRNode.addressOf(obj));
+			args.push(position);
+			return IRNode.dereference(self.helperCall(self.catalog.cpuComponentHelper(value, true), args));
+		}
+		args.push(obj);
+		args.push(position);
+		return self.helperCall(self.catalog.cpuComponentHelper(value, false), args);
+	}
+
+	/* A component or column written through a pointer to its vector or matrix. */
+	public IRNode componentStorage(IRNode pointer, IRNode position, Node? receiverType) {
+		GpuType? value = self.valueType(receiverType);
+		if (value == null) { return IRNode.invalidExpression("indexed storage of a non-vector value"); }
+		Vector<IRNode> args = [pointer, position];
+		return IRNode.dereference(self.helperCall(self.catalog.cpuComponentHelper(value, true), args));
+	}
+
+	/* Whether lowered C denotes an object whose address can be taken. */
+	class bool isStorageIR(IRNode expr) {
+		if (expr.kind == IRK_VAR || expr.kind == IRK_INDEX || expr.kind == IRK_DEREF) { return true; }
+		if (expr.kind == IRK_FIELD_ACCESS) { return ((IRProjectionPayload)expr.payload).arrow || GpuValueLowering.isStorageIR(((IRProjectionPayload)expr.payload).obj); }
+		return false;
+	}
+}
 
 class CTypeLowerer {
 	private Analyzed analyzed;
@@ -24,10 +207,12 @@ class CTypeLowerer {
 	private Vector<string> spanTypeOrder;
 	private Map<string, Node> atomicTypes;
 	private Vector<string> atomicTypeOrder;
+	public GpuValueLowering gpuValues;
 
 	public CTypeLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi) {
 		self.analyzed = analyzed;
 		self.hostedAbi = hostedAbi;
+		self.gpuValues = GpuValueLowering(analyzed);
 		self.functionPointerTypes = {};
 		self.functionPointerOrder = [];
 		self.spanTypes = {};
@@ -116,6 +301,7 @@ class CTypeLowerer {
 		else if (base == "bool") { rendered = "bool"; }
 		else if (base == "byte") { rendered = "unsigned char"; }
 		else if (base == "uint") { rendered = "unsigned int"; }
+		else if (GpuCatalog.shared().isCpuValueName(base)) { rendered = GpuCatalog.shared().cpuCType(base); }
 
 		string nativeSpelling = self.analyzed.nativeTypeSpelling(base);
 		if (!nativeSpelling.isEmpty()) { rendered = nativeSpelling; }

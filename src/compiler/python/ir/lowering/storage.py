@@ -351,6 +351,15 @@ class StorageLowerer:
                     lowered_receiver,
                     plan.receiver_type,
                 )
+            elif isinstance(plan.target, IndexExpr) and self._types.gpu_values.value_type(plan.receiver_type):
+                # A vector component or matrix column is written through the
+                # address of its receiver, which is evaluated once.
+                receiver_decl = self._temporary(
+                    TypeSystem.add_outer_pointer(plan.receiver_type), "__btrc_storage_receiver"
+                )
+                declarations.append(receiver_decl)
+                receiver = IRVar(name=receiver_decl.name)
+                setup.append(IRBinOp(left=receiver, op="=", right=IRAddressOf(expr=lowered_receiver)))
             else:
                 receiver_decl = self._temporary(plan.receiver_type, "__btrc_storage_receiver")
                 declarations.append(receiver_decl)
@@ -374,7 +383,10 @@ class StorageLowerer:
                 declarations.append(index_decl)
                 index = IRVar(name=index_decl.name)
                 setup.append(IRBinOp(left=index, op="=", right=lowered_index))
-            if plan.kind is StorageKind.DIRECT:
+            if plan.kind is StorageKind.DIRECT and self._types.gpu_values.value_type(plan.receiver_type):
+                assert receiver is not None
+                target = self._types.gpu_values.component_storage(receiver, index, plan.receiver_type)
+            elif plan.kind is StorageKind.DIRECT:
                 assert receiver is not None
                 target = self.materialize_index_target(receiver, index, plan.receiver_type)
         elif plan.kind is StorageKind.INSTANCE_FIELD:
@@ -766,13 +778,16 @@ class StorageLowerer:
             return result
         return IRStmtExpr(stmts=target.declarations, result=result)
 
-    @staticmethod
     def materialize_index_target(
+        self,
         receiver: IRExpr,
         index: IRExpr,
         receiver_type,
-    ) -> IRIndex:
+    ) -> IRExpr:
         """Build a physical indexed storage target from stabilized operands."""
+        gpu_value = self._types.gpu_values.index(receiver, index, receiver_type)
+        if gpu_value is not None:
+            return gpu_value
         return IRIndex(obj=receiver, index=index).record_index_storage(receiver_type)
 
     def _owned_identifier_slot(

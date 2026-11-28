@@ -4,11 +4,13 @@ import Library.Core.Text.Strings;
 
 import ../../generated/ast/Node.btrc;
 import ../../frontend/Models.btrc;
+import ../../ir/gpu/Catalog.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Types.btrc;
 import ../Declarations.btrc;
 import ../Expressions.btrc;
 import ../Generics.btrc;
+import ../GPU.btrc;
 import ../HostedAbi.btrc;
 import ../Models.btrc;
 import ../Operators.btrc;
@@ -52,9 +54,12 @@ class SemanticValidationState {
 	/* Lambda literals spawned directly, keyed by AstIdentity.key: their
 	 * results are Thread<T> results. */
 	public Map<string, bool> spawnedLambdas;
+	/* The built-in GPU value types and functions on the CPU (gpu-native.md 2.3, 2.4). */
+	public GpuValueSemantics gpuValues;
 
 	public SemanticValidationState(Analyzed analyzed) {
 		self.analyzed = analyzed;
+		self.gpuValues = GpuValueSemantics(analyzed.typedefTable);
 		self.returnType = null;
 		self.owner = "";
 		self.typeParams = {};
@@ -297,8 +302,22 @@ class TypeValidator {
 
 	public Node? inferRaw(Node? expression, Map<string, Node> vars) { return self.expressionTypes.inferRaw(expression, vars); }
 
+	/* What a bare call is under section 2.4's resolution rule (GpuValueSemantics.callForm). */
+	public string gpuCallForm(Node call, Map<string, Node> vars) { return self.expressionTypes.gpuCallForm(call, vars); }
+
+	public GpuCpuOperation? gpuCallOperation(Node call, Map<string, Node> vars) { return self.expressionTypes.gpuCallOperation(call, vars); }
+
+	/* The argument types of a call as diagnostics list them: `'T1', 'T2'`. */
+	public string gpuArgumentList(Node call, Map<string, Node> vars) {
+		Vector<string> spelled = [];
+		for argumentType in self.expressionTypes.argumentTypes(call, vars) { spelled.push("'" + self.formatType(argumentType) + "'"); }
+		return Strings.join(spelled, ", ");
+	}
+
 	public Node? indexResultType(Node? objectType) {
 		if (objectType == null || (objectType.base == "Tuple" && !objectType.isArray && objectType.pointerDepth == 0)) { return null; }
+		Node? gpuIndex = self.state.gpuValues.indexType(objectType);
+		if (gpuIndex != null) { return gpuIndex; }
 		if (SemanticTypeSystem.isString(objectType)) {
 			Node character = SemanticTypeSystem.primitive("char");
 			character.isConst = objectType.isConst;
@@ -873,6 +892,17 @@ class TypeValidator {
 		return self.callableConstLayersMatch(expected, self.inferRaw(argument, vars));
 	}
 
+	/* Float16 and BFloat16 read as float and store from any arithmetic scalar (gpu-native.md 2.3). */
+	private bool storageConversionCompatible(Node target, Node source) {
+		if (!GpuCatalog.isStorageName(target.base) && !GpuCatalog.isStorageName(source.base)) { return false; }
+		Vector<Node> sides = [target, source];
+		for side in sides {
+			if (side.pointerDepth != 0 || side.isArray || side.isNullable || side.genericArgs().length != 0) { return false; }
+			if (!GpuCatalog.isStorageName(side.base) && !(NumericSemantics.isType(side, self.state.analyzed) && side.base != "bool")) { return false; }
+		}
+		return true;
+	}
+
 	public bool assignmentCompatible(Node? target, Node? source) {
 		Node? valueTarget = self.arrayValueType(target);
 		Node? valueSource = self.arrayValueType(source);
@@ -907,6 +937,7 @@ class TypeValidator {
 			return self.operators.genericArgsEqual(resolvedTarget.genericArgs(), resolvedSource.genericArgs());
 		}
 		if (self.sameTypeShape(resolvedTarget, resolvedSource, self.operators)) { return true; }
+		if (self.storageConversionCompatible(resolvedTarget, resolvedSource)) { return true; }
 		if (self.callableAssignmentCompatible(resolvedTarget, resolvedSource, self.operators)) { return true; }
 		/* C array-to-pointer decay is directional.  Do not collapse both shapes to
          * one effective depth: a pointer cannot initialize an array declaration. */
@@ -1175,7 +1206,7 @@ class TypeValidator {
 			return true;
 		}
 		string base = typeExpr.base;
-		return self.state.typeParams.has(base) || NumericSemantics.isIntegralBase(base) || NumericSemantics.isStandardTypedef(base) || base == "float" || base == "double" || base == "long double" || base == "bool" || base == "string" || base == "void" || self.runtimeTypeBase(base) || self.hostedAbi.typeName(base) || self.state.analyzed.isClass(base) || self.state.analyzed.isGenericClass(base) || self.state.interfaces.has(base) || self.state.analyzed.isEnum(base) || self.state.analyzed.isRichEnum(base) || self.state.analyzed.structTable.has(base) || self.state.analyzed.typedefTable.has(base) || base.endsWith("_t") || self.explicitCTag(base);
+		return self.state.typeParams.has(base) || NumericSemantics.isIntegralBase(base) || NumericSemantics.isStandardTypedef(base) || base == "float" || base == "double" || base == "long double" || base == "bool" || base == "string" || base == "void" || GpuCatalog.shared().isCpuValueName(base) || self.runtimeTypeBase(base) || self.hostedAbi.typeName(base) || self.state.analyzed.isClass(base) || self.state.analyzed.isGenericClass(base) || self.state.interfaces.has(base) || self.state.analyzed.isEnum(base) || self.state.analyzed.isRichEnum(base) || self.state.analyzed.structTable.has(base) || self.state.analyzed.typedefTable.has(base) || base.endsWith("_t") || self.explicitCTag(base);
 	}
 
 	private int declaredGenericArity(string base) {

@@ -195,26 +195,6 @@ functions = [
   "bsd_signal",
   "bsearch",
   "bsearch_b",
-  "btrc_gpu_acquire_compute",
-  "btrc_gpu_async_complete",
-  "btrc_gpu_async_create",
-  "btrc_gpu_async_release",
-  "btrc_gpu_async_wait",
-  "btrc_gpu_available",
-  "btrc_gpu_bind_group_destroy",
-  "btrc_gpu_buffer_destroy",
-  "btrc_gpu_compute_pipeline_destroy",
-  "btrc_gpu_create_bind_group",
-  "btrc_gpu_create_buffer",
-  "btrc_gpu_create_compute_pipeline",
-  "btrc_gpu_create_shader",
-  "btrc_gpu_destroy",
-  "btrc_gpu_dispatch",
-  "btrc_gpu_init_compute",
-  "btrc_gpu_publish_compute_candidate",
-  "btrc_gpu_read_buffer_checked",
-  "btrc_gpu_shader_destroy",
-  "btrc_gpu_write_buffer",
   "calloc",
   "cbrt",
   "cbrtf",
@@ -1356,19 +1336,6 @@ macros = [
   "BS0",
   "BS1",
   "BSDLY",
-  "BTRC_GPU_ASYNC_CALLBACK_MODE",
-  "BTRC_GPU_ASYNC_COMPLETED",
-  "BTRC_GPU_ASYNC_H",
-  "BTRC_GPU_ASYNC_TIMED_OUT",
-  "BTRC_GPU_ASYNC_WAIT_ERROR",
-  "BTRC_GPU_COMPUTE_SINGLETON_H",
-  "BTRC_GPU_COPY_DST",
-  "BTRC_GPU_COPY_SRC",
-  "BTRC_GPU_H",
-  "BTRC_GPU_STORAGE",
-  "BTRC_GPU_SURFACE_H",
-  "BTRC_GPU_UNIFORM",
-  "BTRC_GPU_WGPU_NATIVE",
   "BTRC_GUI_FONT_H",
   "BTRC_GUI_H",
   "BTRC_GUI_WINDOW_H",
@@ -3782,9 +3749,6 @@ objects = [
   "tzname",
 ]
 types = [
-  "BtrcGPUAsync",
-  "BtrcGPUAsyncResultRelease",
-  "BtrcGPUAsyncWaitOutcome",
   "DIR",
   "FILE",
   "__btrc_windows_daemon_directory_entry",
@@ -3839,7 +3803,6 @@ types = [
   "atomic_wchar_t",
   "blkcnt_t",
   "blksize_t",
-  "btrc_gpu_destroy_compute_candidate_fn",
   "caddr_t",
   "cc_t",
   "clock_t",
@@ -4085,9 +4048,6 @@ types = [
   "wint_t",
 ]
 typedefs = [
-  "BtrcGPUAsync",
-  "BtrcGPUAsyncResultRelease",
-  "BtrcGPUAsyncWaitOutcome",
   "DIR",
   "FILE",
   "__btrc_windows_daemon_directory_entry",
@@ -4141,7 +4101,6 @@ typedefs = [
   "atomic_wchar_t",
   "blkcnt_t",
   "blksize_t",
-  "btrc_gpu_destroy_compute_candidate_fn",
   "caddr_t",
   "cc_t",
   "clock_t",
@@ -4305,35 +4264,6 @@ typedefs = [
 ]
 native = [
 ]
-native_internal = [
-  "btrc_gpu_acquire_compute",
-  "btrc_gpu_async_complete",
-  "btrc_gpu_async_create",
-  "btrc_gpu_async_release",
-  "btrc_gpu_async_wait",
-  "btrc_gpu_available",
-  "btrc_gpu_bind_group_destroy",
-  "btrc_gpu_buffer_destroy",
-  "btrc_gpu_compute_pipeline_destroy",
-  "btrc_gpu_create_bind_group",
-  "btrc_gpu_create_buffer",
-  "btrc_gpu_create_compute_pipeline",
-  "btrc_gpu_create_shader",
-  "btrc_gpu_destroy",
-  "btrc_gpu_dispatch",
-  "btrc_gpu_init_compute",
-  "btrc_gpu_pending_list_destroy",
-  "btrc_gpu_pending_list_init",
-  "btrc_gpu_pending_list_lock",
-  "btrc_gpu_pending_list_merge",
-  "btrc_gpu_pending_list_prepend",
-  "btrc_gpu_pending_list_take_all",
-  "btrc_gpu_pending_list_unlock",
-  "btrc_gpu_publish_compute_candidate",
-  "btrc_gpu_read_buffer_checked",
-  "btrc_gpu_shader_destroy",
-  "btrc_gpu_write_buffer",
-]
 runtime_adopting_helpers = [
   "__btrc_string_adopt",
 ]
@@ -4379,26 +4309,6 @@ functions = [
   "brk",
   "bsd_signal",
   "bsearch_b",
-  "btrc_gpu_acquire_compute",
-  "btrc_gpu_async_complete",
-  "btrc_gpu_async_create",
-  "btrc_gpu_async_release",
-  "btrc_gpu_async_wait",
-  "btrc_gpu_available",
-  "btrc_gpu_bind_group_destroy",
-  "btrc_gpu_buffer_destroy",
-  "btrc_gpu_compute_pipeline_destroy",
-  "btrc_gpu_create_bind_group",
-  "btrc_gpu_create_buffer",
-  "btrc_gpu_create_compute_pipeline",
-  "btrc_gpu_create_shader",
-  "btrc_gpu_destroy",
-  "btrc_gpu_dispatch",
-  "btrc_gpu_init_compute",
-  "btrc_gpu_publish_compute_candidate",
-  "btrc_gpu_read_buffer_checked",
-  "btrc_gpu_shader_destroy",
-  "btrc_gpu_write_buffer",
   "cfgetispeed",
   "cfgetospeed",
   "cfmakeraw",
@@ -5147,19 +5057,6 @@ macros = [
   "BS0",
   "BS1",
   "BSDLY",
-  "BTRC_GPU_ASYNC_CALLBACK_MODE",
-  "BTRC_GPU_ASYNC_COMPLETED",
-  "BTRC_GPU_ASYNC_H",
-  "BTRC_GPU_ASYNC_TIMED_OUT",
-  "BTRC_GPU_ASYNC_WAIT_ERROR",
-  "BTRC_GPU_COMPUTE_SINGLETON_H",
-  "BTRC_GPU_COPY_DST",
-  "BTRC_GPU_COPY_SRC",
-  "BTRC_GPU_H",
-  "BTRC_GPU_STORAGE",
-  "BTRC_GPU_SURFACE_H",
-  "BTRC_GPU_UNIFORM",
-  "BTRC_GPU_WGPU_NATIVE",
   "BTRC_GUI_FONT_H",
   "BTRC_GUI_H",
   "BTRC_GUI_WINDOW_H",
@@ -7342,15 +7239,11 @@ objects = [
   "tzname",
 ]
 types = [
-  "BtrcGPUAsync",
-  "BtrcGPUAsyncResultRelease",
-  "BtrcGPUAsyncWaitOutcome",
   "DIR",
   "accessx_descriptor",
   "active_reg_t",
   "blkcnt_t",
   "blksize_t",
-  "btrc_gpu_destroy_compute_candidate_fn",
   "caddr_t",
   "cc_t",
   "clock_t",
@@ -7542,14 +7435,10 @@ types = [
   "winsize",
 ]
 typedefs = [
-  "BtrcGPUAsync",
-  "BtrcGPUAsyncResultRelease",
-  "BtrcGPUAsyncWaitOutcome",
   "DIR",
   "active_reg_t",
   "blkcnt_t",
   "blksize_t",
-  "btrc_gpu_destroy_compute_candidate_fn",
   "caddr_t",
   "cc_t",
   "clock_t",
@@ -8572,158 +8461,6 @@ parameters = [
 return_effect = "alias"
 return_alias_parameter = 1
 return_alias_shape = "interior"
-
-[[functions]]
-name = "btrc_gpu_acquire_compute"
-origin = "native_gpu"
-result = { base = "void", pointer_depth = 1, is_const = false }
-parameters = []
-return_effect = "independent"
-
-[[functions]]
-name = "btrc_gpu_available"
-origin = "native_gpu"
-result = { base = "bool", pointer_depth = 0, is_const = false }
-parameters = []
-
-[[functions]]
-name = "btrc_gpu_bind_group_destroy"
-origin = "native_gpu"
-result = { base = "void", pointer_depth = 0, is_const = false }
-parameters = [
-  { base = "void", pointer_depth = 1, is_const = false, effect = "consume" },
-]
-raw_lifetime = true
-consume_deallocator = "btrc_gpu_bind_group_destroy"
-
-[[functions]]
-name = "btrc_gpu_buffer_destroy"
-origin = "native_gpu"
-result = { base = "void", pointer_depth = 0, is_const = false }
-parameters = [
-  { base = "void", pointer_depth = 1, is_const = false, effect = "consume" },
-]
-raw_lifetime = true
-consume_deallocator = "btrc_gpu_buffer_destroy"
-
-[[functions]]
-name = "btrc_gpu_compute_pipeline_destroy"
-origin = "native_gpu"
-result = { base = "void", pointer_depth = 0, is_const = false }
-parameters = [
-  { base = "void", pointer_depth = 1, is_const = false, effect = "consume" },
-]
-raw_lifetime = true
-consume_deallocator = "btrc_gpu_compute_pipeline_destroy"
-
-[[functions]]
-name = "btrc_gpu_create_bind_group"
-origin = "native_gpu"
-result = { base = "void", pointer_depth = 1, is_const = false }
-parameters = [
-  { base = "void", pointer_depth = 1, is_const = false, effect = "mutate" },
-  { base = "void", pointer_depth = 1, is_const = false, effect = "read" },
-  { base = "void", pointer_depth = 2, is_const = false, effect = "unknown" },
-  { base = "int", pointer_depth = 0, is_const = false, effect = "value" },
-]
-return_effect = "independent"
-return_deallocator = "btrc_gpu_bind_group_destroy"
-
-[[functions]]
-name = "btrc_gpu_create_buffer"
-origin = "native_gpu"
-result = { base = "void", pointer_depth = 1, is_const = false }
-parameters = [
-  { base = "void", pointer_depth = 1, is_const = false, effect = "mutate" },
-  { base = "int", pointer_depth = 0, is_const = false, effect = "value" },
-  { base = "int", pointer_depth = 0, is_const = false, effect = "value" },
-]
-return_effect = "independent"
-return_deallocator = "btrc_gpu_buffer_destroy"
-
-[[functions]]
-name = "btrc_gpu_create_compute_pipeline"
-origin = "native_gpu"
-result = { base = "void", pointer_depth = 1, is_const = false }
-parameters = [
-  { base = "void", pointer_depth = 1, is_const = false, effect = "mutate" },
-  { base = "void", pointer_depth = 1, is_const = false, effect = "read" },
-  { base = "char", pointer_depth = 1, is_const = false, effect = "read" },
-]
-return_effect = "independent"
-return_deallocator = "btrc_gpu_compute_pipeline_destroy"
-
-[[functions]]
-name = "btrc_gpu_create_shader"
-origin = "native_gpu"
-result = { base = "void", pointer_depth = 1, is_const = false }
-parameters = [
-  { base = "void", pointer_depth = 1, is_const = false, effect = "mutate" },
-  { base = "char", pointer_depth = 1, is_const = false, effect = "read" },
-]
-return_effect = "independent"
-return_deallocator = "btrc_gpu_shader_destroy"
-
-[[functions]]
-name = "btrc_gpu_destroy"
-origin = "native_gpu"
-result = { base = "void", pointer_depth = 0, is_const = false }
-parameters = [
-  { base = "void", pointer_depth = 1, is_const = false, effect = "consume" },
-]
-raw_lifetime = true
-consume_deallocator = "btrc_gpu_destroy"
-
-[[functions]]
-name = "btrc_gpu_dispatch"
-origin = "native_gpu"
-result = { base = "bool", pointer_depth = 0, is_const = false }
-parameters = [
-  { base = "void", pointer_depth = 1, is_const = false, effect = "mutate" },
-  { base = "void", pointer_depth = 1, is_const = false, effect = "read" },
-  { base = "void", pointer_depth = 1, is_const = false, effect = "mutate" },
-  { base = "int", pointer_depth = 0, is_const = false, effect = "value" },
-]
-
-[[functions]]
-name = "btrc_gpu_init_compute"
-origin = "native_gpu"
-result = { base = "void", pointer_depth = 1, is_const = false }
-parameters = []
-return_effect = "independent"
-return_deallocator = "btrc_gpu_destroy"
-
-[[functions]]
-name = "btrc_gpu_read_buffer_checked"
-origin = "native_gpu"
-result = { base = "bool", pointer_depth = 0, is_const = false }
-parameters = [
-  { base = "void", pointer_depth = 1, is_const = false, effect = "mutate" },
-  { base = "void", pointer_depth = 1, is_const = false, effect = "read" },
-  { base = "void", pointer_depth = 1, is_const = false, effect = "mutate" },
-  { base = "int", pointer_depth = 0, is_const = false, effect = "value" },
-]
-
-[[functions]]
-name = "btrc_gpu_shader_destroy"
-origin = "native_gpu"
-result = { base = "void", pointer_depth = 0, is_const = false }
-parameters = [
-  { base = "void", pointer_depth = 1, is_const = false, effect = "consume" },
-]
-raw_lifetime = true
-consume_deallocator = "btrc_gpu_shader_destroy"
-
-[[functions]]
-name = "btrc_gpu_write_buffer"
-origin = "native_gpu"
-result = { base = "bool", pointer_depth = 0, is_const = false }
-parameters = [
-  { base = "void", pointer_depth = 1, is_const = false, effect = "mutate" },
-  { base = "void", pointer_depth = 1, is_const = false, effect = "mutate" },
-  { base = "void", pointer_depth = 1, is_const = false, effect = "read" },
-  { base = "int", pointer_depth = 0, is_const = false, effect = "value" },
-]
 
 [[functions]]
 name = "calloc"

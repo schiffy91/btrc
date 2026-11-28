@@ -14,7 +14,7 @@ import struct
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, ClassVar
 
-from src.compiler.python.gpu.catalog import GpuCatalog, GpuType
+from src.compiler.python.gpu.catalog import GpuCatalog, GpuCpuOperation, GpuType
 from src.compiler.python.syntax.ast.generated import (
     AnonymousMember,
     AssignExpr,
@@ -339,6 +339,155 @@ class GpuLiterals:
         return int(text.rstrip("u"))
 
 
+class GpuValueSemantics:
+    """The built-in value types and functions as ordinary CPU features (sections 2.3 and 2.4).
+
+    Ordinary analysis asks this owner what a member, an index, an operator, a
+    constructor or a built-in call means when a vector, a matrix or a 16-bit
+    storage type takes part. A ``GpuCpuOperation`` is the whole meaning of an
+    operation; Stage 4 recomputes it from the same operand types through the
+    same catalog, so both stages agree by construction.
+    """
+
+    FLOAT: ClassVar[TypeExpr] = TypeExpr(base="float")
+
+    def __init__(self, types) -> None:
+        self.types = types
+        self.catalog = GpuCatalog.shared()
+
+    # ---- types ---------------------------------------------------------
+
+    def plain(self, type_expr) -> TypeExpr | None:
+        """The canonical type when it is one plain value (no pointer, array, nullable or generic shape)."""
+        canonical = self.types.canonical_type(type_expr) if type_expr is not None else None
+        if (
+            canonical is None
+            or canonical.pointer_depth
+            or canonical.is_array
+            or canonical.is_nullable
+            or canonical.generic_args
+        ):
+            return None
+        return canonical
+
+    def value_type(self, type_expr) -> GpuType | None:
+        """The built-in vector or matrix type a CPU type is, or None."""
+        plain = self.plain(type_expr)
+        if plain is None or not self.catalog.is_vector_or_matrix_name(plain.base):
+            return None
+        return self.catalog.value_type(plain.base)
+
+    def is_storage(self, type_expr) -> bool:
+        """Float16 or BFloat16: read as float, stored from float."""
+        plain = self.plain(type_expr)
+        return plain is not None and plain.base in GpuCatalog.STORAGE_NAMES
+
+    def read_type(self, type_expr):
+        """The type a value has where an expression reads it: float for a 16-bit storage type."""
+        return self.FLOAT if self.is_storage(type_expr) else type_expr
+
+    def operand(self, type_expr, node, *, converting: bool) -> GpuType | None:
+        """The GPU type one CPU operand takes part in a built-in operation as."""
+        plain = self.plain(type_expr)
+        if plain is None:
+            return None
+        return self.catalog.cpu_operand(plain.base, converting=converting, float_literal=self.is_float_literal(node))
+
+    @staticmethod
+    def is_float_literal(node) -> bool:
+        """An unsuffixed floating constant, possibly signed: C would convert it exactly as a float initializer."""
+        while isinstance(node, UnaryExpr) and node.op in ("-", "+"):
+            node = node.operand
+        return isinstance(node, FloatLiteral)
+
+    def type_expr(self, gpu_type: GpuType) -> TypeExpr:
+        """A GPU value type as the CPU names it."""
+        return TypeExpr(base=self.catalog.cpu_type_name(gpu_type))
+
+    # ---- members and indexing ------------------------------------------
+
+    def member(self, receiver_type, field: str) -> tuple[str, TypeExpr] | None:
+        """A component or swizzle of a vector: its ``xyzw`` letters and its type."""
+        vector = self.value_type(receiver_type)
+        if vector is None or not vector.is_vector:
+            return None
+        found = self.catalog.swizzle(vector, field)
+        if found is None:
+            return None
+        return found[0], self.type_expr(found[1])
+
+    def is_swizzle(self, receiver_type, field: str) -> bool:
+        """A member of two to four letters: a value, never storage."""
+        found = self.member(receiver_type, field)
+        return found is not None and len(found[0]) > 1
+
+    def index_type(self, receiver_type) -> TypeExpr | None:
+        """``v[i]`` is a component; ``m[c]`` a column."""
+        value = self.value_type(receiver_type)
+        if value is None:
+            return None
+        return self.type_expr(value.component if value.is_vector else value.column)
+
+    # ---- operations ----------------------------------------------------
+
+    def involves_value(self, *type_exprs) -> bool:
+        return any(self.value_type(type_expr) is not None for type_expr in type_exprs)
+
+    def binary(self, op: str, left_type, right_type, left_node, right_node) -> GpuCpuOperation | None:
+        left = self.operand(left_type, left_node, converting=False)
+        right = self.operand(right_type, right_node, converting=False)
+        if left is None or right is None:
+            return None
+        return self.catalog.cpu_binary(op, left, right)
+
+    def unary(self, op: str, operand_type) -> GpuCpuOperation | None:
+        operand = self.value_type(operand_type)
+        return None if operand is None else self.catalog.cpu_unary(op, operand)
+
+    def arguments(self, argument_types, argument_nodes) -> list[GpuType] | None:
+        operands = [
+            self.operand(type_expr, node, converting=True)
+            for type_expr, node in zip(argument_types, argument_nodes, strict=True)
+        ]
+        return None if any(operand is None for operand in operands) else operands
+
+    def construct(self, name: str, argument_types, argument_nodes) -> GpuCpuOperation | None:
+        operands = self.arguments(argument_types, argument_nodes)
+        return None if operands is None else self.catalog.cpu_construct(name, operands)
+
+    def builtin(self, name: str, argument_types, argument_nodes) -> GpuCpuOperation | None:
+        operands = self.arguments(argument_types, argument_nodes)
+        return None if operands is None else self.catalog.cpu_builtin(name, operands)
+
+    def may_be_value_call(self, name: str, *, declared: bool) -> bool:
+        """Whether a bare call to ``name`` can be a constructor or a built-in at all, before typing its arguments."""
+        return self.catalog.is_cpu_value_name(name) or (not declared and self.catalog.function(name) is not None)
+
+    def call_form(self, name: str, argument_types, *, declared: bool, hosted: bool) -> str:
+        """What a bare call to ``name`` is on the CPU (section 2.4, "Resolution").
+
+        "construct" for a built-in value type; "builtin" for a built-in
+        function no visible declaration takes; "gpu-only" for
+        workgroupBarrier and discardPixel; "" otherwise. A visible source
+        declaration always wins. A hosted C declaration wins unless an
+        argument is a vector or a matrix, which no C function accepts.
+        """
+        if self.catalog.is_cpu_value_name(name):
+            return "construct"
+        if declared or self.catalog.function(name) is None:
+            return ""
+        if hosted and not self.involves_value(*argument_types):
+            return ""
+        return "gpu-only" if self.catalog.is_gpu_only_function(name) else "builtin"
+
+    def type_list(self, argument_types) -> str:
+        """The argument types of a call as diagnostics list them: ``'T1', 'T2'`` ("unknown" when none is inferred)."""
+        return ", ".join(
+            f"'{self.types.format_type(type_expr) if type_expr is not None else 'unknown'}'"
+            for type_expr in argument_types
+        )
+
+
 class GpuAnalyzer:
     """Find the entry points, walk their call graphs and type every body."""
 
@@ -385,6 +534,7 @@ class GpuAnalyzer:
         self.session = session
         self.index = index
         self.catalog = GpuCatalog.shared()
+        self.values = GpuValueSemantics(types)
         self.program = GpuProgram()
         self.layout = GpuStructLayout(self.catalog, self.program.structs)
         self._struct_states: dict[str, bool] = {}

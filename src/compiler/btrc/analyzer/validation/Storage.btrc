@@ -3,6 +3,7 @@
 import Library.Core.Text.Strings;
 
 import ../../generated/ast/Node.btrc;
+import ../../ir/gpu/Catalog.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Literals.btrc;
 import ../../syntax/Types.btrc;
@@ -1133,6 +1134,10 @@ class StorageValidator {
 		if (expression.kind != NK_FIELD_ACCESS_EXPR || expression.optional || self.isPropertyProjection(expression, vars)) {
 			return false;
 		}
+		/* A swizzle is a value, never storage (gpu-native.md 2.3). */
+		if (self.state.gpuValues.isSwizzle(self.types.inferType(expression.obj, vars), expression.field)) {
+			return false;
+		}
 		if (self.staticFieldProjection(expression, vars)) {
 			return true;
 		}
@@ -1247,7 +1252,7 @@ class StorageValidator {
 		if (concreteObject.base == "Tuple" && !concreteObject.isArray && concreteObject.pointerDepth == 0) {
 			TypeValidator.fail("Tuple values are not dynamically indexable; use ._N fields", expression);
 		}
-		bool rawIntegral = SemanticTypeSystem.isString(concreteObject) || concreteObject.isArray || self.rawIndexedPointerInState(concreteObject);
+		bool rawIntegral = SemanticTypeSystem.isString(concreteObject) || concreteObject.isArray || self.rawIndexedPointerInState(concreteObject) || self.state.gpuValues.indexType(concreteObject) != null;
 		if (rawIntegral) {
 			if (indexType != null && !self.types.integralType(indexType, self.state.analyzed)) {
 				TypeValidator.fail("Index expression must have an integral type", expression.index);
@@ -1578,35 +1583,43 @@ class StorageValidator {
 			}
 			return;
 		}
-		self.types.validatePortableNumericMix(expression, target, source, "Compound assignment '" + expression.op + "'");
-		if (target.base == source.base && self.state.typeParams.has(target.base)) {
+		string op = expression.op.substring(0, expression.op.length - 1);
+		if (self.state.gpuValues.involvesValue(target, source)) {
+			GpuCpuOperation? operation = self.state.gpuValues.binary(op, target, source, expression.target, expression.valueNode);
+			Node? resolvedTarget = self.types.resolveAliases(target);
+			if (operation == null || resolvedTarget == null || self.state.gpuValues.typeExpr(operation.returns).base != resolvedTarget.base) { self.types.operatorFailure(expression, target, source); }
 			return;
 		}
-		string op = expression.op.substring(0, expression.op.length - 1);
-		Node? overload = self.types.binaryOverloadMethod(target, op);
+		Node valueTarget = self.state.gpuValues.readValue(target);
+		Node valueSource = self.state.gpuValues.readValue(source);
+		self.types.validatePortableNumericMix(expression, valueTarget, valueSource, "Compound assignment '" + expression.op + "'");
+		if (valueTarget.base == valueSource.base && self.state.typeParams.has(valueTarget.base)) {
+			return;
+		}
+		Node? overload = self.types.binaryOverloadMethod(valueTarget, op);
 		if (overload != null) {
 			Node concreteOverload = overload;
 			if (concreteOverload.params().length > 0) {
-				Node expected = self.types.resolvedBinaryOverloadType(concreteOverload.params().get(0).type, target);
-				if (!self.types.assignmentCompatible(expected, source)) {
-					TypeValidator.fail("Operator '" + op + "' expects '" + self.types.formatType(expected) + "' but got '" + self.types.formatType(source) + "'", expression);
+				Node expected = self.types.resolvedBinaryOverloadType(concreteOverload.params().get(0).type, valueTarget);
+				if (!self.types.assignmentCompatible(expected, valueSource)) {
+					TypeValidator.fail("Operator '" + op + "' expects '" + self.types.formatType(expected) + "' but got '" + self.types.formatType(valueSource) + "'", expression);
 				}
 			}
-			Node result = self.types.resolvedBinaryOverloadType(concreteOverload.returnType, target);
-			if (!self.types.assignmentCompatible(target, result)) {
-				TypeValidator.fail("Operator '" + op + "' returns '" + self.types.formatType(result) + "', which cannot be stored in compound target '" + self.types.formatType(target) + "'", expression);
+			Node result = self.types.resolvedBinaryOverloadType(concreteOverload.returnType, valueTarget);
+			if (!self.types.assignmentCompatible(valueTarget, result)) {
+				TypeValidator.fail("Operator '" + op + "' returns '" + self.types.formatType(result) + "', which cannot be stored in compound target '" + self.types.formatType(valueTarget) + "'", expression);
 			}
 			return;
 		}
 		bool valid = false;
-		if (op == "+" && TypeComposition.isSemanticScalarString(target) && (TypeComposition.isSemanticScalarString(source) || self.operators.isCStringPointer(source))) {
+		if (op == "+" && TypeComposition.isSemanticScalarString(valueTarget) && (TypeComposition.isSemanticScalarString(valueSource) || self.operators.isCStringPointer(valueSource))) {
 			valid = true;
 		} else if (op == "&" || op == "|" || op == "^" || op == "<<" || op == ">>") {
-			valid = self.types.integralType(target, self.state.analyzed) && self.types.integralType(source, self.state.analyzed);
+			valid = self.types.integralType(valueTarget, self.state.analyzed) && self.types.integralType(valueSource, self.state.analyzed);
 		} else {
-			valid = NumericSemantics.isType(target, self.state.analyzed) && NumericSemantics.isType(source, self.state.analyzed) && target.base != "bool" && source.base != "bool";
+			valid = NumericSemantics.isType(valueTarget, self.state.analyzed) && NumericSemantics.isType(valueSource, self.state.analyzed) && valueTarget.base != "bool" && valueSource.base != "bool";
 		}
-		if (!valid) { self.types.operatorFailure(expression, target, source); }
+		if (!valid) { self.types.operatorFailure(expression, valueTarget, valueSource); }
 	}
 
 	public bool borrowedSelfProjection(Node? source, string targetName, Map<string, Node> vars) {

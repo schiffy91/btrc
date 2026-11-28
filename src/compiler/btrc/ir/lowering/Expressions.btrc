@@ -1099,7 +1099,12 @@ class ExpressionLowerer {
 			if (self.context.genericBody || self.context.callDefaultTypeDepth > 0) {
 				targetC = self.cTypes.lowerGeneric(node.targetType, self.context.activeTypeMap);
 			}
-			return IRNode.cast(targetC, self.lowerExpr(node.expr, varTypes, callableFlow));
+			IRNode castOperand = self.lowerExpr(node.expr, varTypes, callableFlow);
+			if (self.cTypes.gpuValues.isStorage(target)) {
+				IRNode? stored = self.cTypes.gpuValues.convert(castOperand, source, target);
+				return stored != null ? stored : castOperand;
+			}
+			return IRNode.cast(targetC, self.cTypes.gpuValues.read(castOperand, source));
 		}
 		if (node.kind == NK_COMMA_EXPR) {
 			/* C's comma operator in a for header: each operand in order,
@@ -1258,6 +1263,20 @@ class ExpressionLowerer {
 		Node? receiverType = self.resolvedExpressionType(target.obj, varTypes);
 		Node? indexType = self.resolvedExpressionType(target.index, varTypes);
 		bool receiverIsArray = receiverType != null && receiverType.isArray;
+		if (receiverType != null && self.cTypes.gpuValues.valueType(receiverType) != null) {
+			/* A vector component or matrix column is written through the
+			 * address of its receiver, which is evaluated once. */
+			Node valueReceiverType = receiverType;
+			IRNode pointer = self.storageTemporary(storage, TypeShape.withOuterPointer(valueReceiverType), "__btrc_storage_receiver");
+			storage.setup.push(IRNode.binary(pointer, "=", IRNode.addressOf(receiver)));
+			IRNode position = index;
+			if (indexType != null) {
+				position = self.storageTemporary(storage, indexType, "__btrc_storage_index");
+				storage.setup.push(IRNode.binary(position, "=", index));
+			}
+			storage.target = self.cTypes.gpuValues.componentStorage(pointer, position, receiverType);
+			return storage;
+		}
 		IRNode stableReceiver = receiver;
 		bool directArrayBinding = receiver.kind == IRK_VAR && receiverIsArray && receiver.arrayStorageKnown && receiver.arrayStorageRoot == receiver.name;
 		/* An opaque C receiver or key (a member of a record a C header
@@ -1303,6 +1322,11 @@ class ExpressionLowerer {
 		}
 		if (computed == null) {
 			computed = IRNode.binary(oldValue, baseOp, rightValue);
+		}
+		if (self.cTypes.gpuValues.isStorage(targetType)) {
+			/* The float result is stored back, rounded to the 16-bit type. */
+			IRNode? rounded = self.cTypes.gpuValues.convert(computed, SemanticTypeSystem.primitive("float"), targetType);
+			if (rounded != null) { computed = rounded; }
 		}
 		sequence.push(IRNode.binary(replacement, "=", computed));
 		sequence.push(self.assignments.store(storage, replacement));
@@ -1573,6 +1597,17 @@ class ExpressionLowerer {
 	}
 
 	public IRNode? lowerTypedBinaryValues(string op, IRNode left, IRNode right, Node? leftType, Node? rightType) {
+		IRNode? gpuValue = self.cTypes.gpuValues.binary(op, left, right, leftType, rightType);
+		if (gpuValue != null) { return gpuValue; }
+		if (self.cTypes.gpuValues.isStorage(leftType) || self.cTypes.gpuValues.isStorage(rightType)) {
+			/* Float16 and BFloat16 operands are read as float (gpu-native.md 2.3). */
+			IRNode readLeft = self.cTypes.gpuValues.read(left, leftType);
+			IRNode readRight = self.cTypes.gpuValues.read(right, rightType);
+			Node? readLeftType = self.cTypes.gpuValues.isStorage(leftType) ? SemanticTypeSystem.primitive("float") : leftType;
+			Node? readRightType = self.cTypes.gpuValues.isStorage(rightType) ? SemanticTypeSystem.primitive("float") : rightType;
+			IRNode? lowered = self.lowerTypedBinaryValues(op, readLeft, readRight, readLeftType, readRightType);
+			return lowered != null ? lowered : IRNode.binary(readLeft, op, readRight);
+		}
 		/* Unresolved operands from an opaque C context remain C-authoritative.
          * Preserve the operator as structured IR instead of applying source-
          * language numeric validation to a type the analyzer cannot see. */
@@ -1675,6 +1710,13 @@ class ExpressionLowerer {
 			if (falseType != null && node.falseExpr.kind != NK_NULL_LITERAL && self.managedValues.isManaged(self.cTypes.resolveBodyType(falseType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && !falseOwned) {
 				falseValue = self.promoteBorrowedValue(falseValue, falseType);
 			}
+		}
+		if (self.cTypes.gpuValues.isStorage(trueType) != self.cTypes.gpuValues.isStorage(falseType)) {
+			/* A 16-bit storage arm meets another type: both arms read as float (gpu-native.md 2.3). */
+			trueValue = self.cTypes.gpuValues.read(trueValue, trueType);
+			falseValue = self.cTypes.gpuValues.read(falseValue, falseType);
+			if (self.cTypes.gpuValues.isStorage(trueType)) { trueType = SemanticTypeSystem.primitive("float"); }
+			if (self.cTypes.gpuValues.isStorage(falseType)) { falseType = SemanticTypeSystem.primitive("float"); }
 		}
 		Node? resultType = NumericSemantics.resultType(trueType, falseType, self.analyzed);
 		if (resultType != null && trueType != null && falseType != null && NumericSemantics.operandsNeedCast(trueType, falseType, self.analyzed)) {
@@ -1947,6 +1989,11 @@ class ExpressionLowerer {
 			/* Physical storage increments in place once its receiver and
 			 * index are stabilized, as Python's _lower_unary_plain does. */
 			MaterializedStorageTarget storage = self.materializePhysicalTarget(node.operand, varTypes, callableFlow);
+			Node? operandType = self.resolvedExpressionType(node.operand, varTypes);
+			if (self.cTypes.gpuValues.isStorage(operandType)) {
+				string arithmeticOp = node.op == "++" ? "+=" : "-=";
+				return self.materializeStorageUpdate(storage, arithmeticOp, IRNode.literal("1"), operandType, SemanticTypeSystem.primitive("int"), !node.prefix);
+			}
 			return self.assignments.wrapStorage(storage, IRNode.unary(node.op, storage.target, node.prefix));
 		}
 		if (node.op == "&") {
@@ -1954,6 +2001,10 @@ class ExpressionLowerer {
 		}
 		IRNode operand = node.op == "&" ? self.lowerStorageTarget(node.operand, varTypes, callableFlow) : self.lowerExpr(node.operand, varTypes, callableFlow);
 		string op = node.op;
+		if (op == "-" || op == "+" || op == "~" || op == "!") {
+			IRNode? gpuValue = self.cTypes.gpuValues.unary(op, operand, self.resolvedExpressionType(node.operand, varTypes));
+			if (gpuValue != null) { return gpuValue; }
+		}
 		if (op == "&") {
 			IRNode address = IRNode.addressOf(operand);
 			address.sourceAddress = true;
@@ -2601,6 +2652,11 @@ class ExpressionLowerer {
 				IRNode? callableCall = self.calls.materializeDispatch(target, callable, null, args);
 				if (callableCall != null) { return callableCall; }
 			}
+			if (target.kind == CALL_TARGET_GPU_VALUE) {
+				Vector<Node> parameterTypes = [];
+				for parameter in target.signature.parameters { parameterTypes.push(parameter.type); }
+				return self.cTypes.gpuValues.call(name, args, parameterTypes);
+			}
 			if (self.context.sourceHelperVisible(name)) {
 				self.context.referenceHelper(name);
 				return IRNode.call(name, args);
@@ -2898,6 +2954,8 @@ class ExpressionLowerer {
 		}
 		IRNode obj = self.lowerExpr(node.obj, varTypes, callableFlow);
 		Node? ot = self.resolvedExpressionType(node.obj, varTypes);
+		IRNode? gpuMember = self.cTypes.gpuValues.member(obj, ot, node.field);
+		if (gpuMember != null) { return gpuMember; }
 		Node? resolvedOt = self.cTypes.resolveBodyType(ot, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
 		resolvedOt = SemanticTypeSystem.resolveTypedefType(resolvedOt, self.analyzed.typedefTable);
 		if (resolvedOt != null && self.managedValues.isString(resolvedOt) && node.field == "length") {
@@ -2992,6 +3050,8 @@ class ExpressionLowerer {
 			arguments.push(index);
 			return IRNode.call(prefix + "_get", arguments);
 		}
+		IRNode? gpuValue = self.cTypes.gpuValues.index(object, index, objectType);
+		if (gpuValue != null) { return gpuValue; }
 		IRNode result = IRNode.indexAccess(object, index);
 		result.storageRootKnown = true;
 		if (objectType != null && objectType.isArray) {
@@ -3602,6 +3662,8 @@ class ExpressionLowerer {
 			return PreparedValue(converted, self.strings.preparedCanonicalType(targetType), true, true);
 		}
 		IRNode lowered = self.lowerAssignedValueRaw(expression, targetType, varTypes, callableFlow);
+		IRNode? stored = self.cTypes.gpuValues.convert(lowered, sourceType, targetType);
+		if (stored != null) { return PreparedValue(stored, targetType, false, true); }
 		bool owned = self.ownershipSemantics.contextualExpressionOwnsResult(expression, targetType, self.context.ownershipEnvironment(varTypes), callableFlow);
 		return self.strings.prepareLoweredTargetValue(expression, targetType, sourceType, lowered, owned, varTypes);
 	}
@@ -3629,6 +3691,8 @@ class ExpressionLowerer {
 			return PreparedValue(converted, self.strings.preparedCanonicalType(targetType), true, true);
 		}
 		IRNode lowered = self.lowerAssignedValueRaw(expression, targetType, varTypes, callableFlow);
+		IRNode? stored = self.cTypes.gpuValues.convert(lowered, sourceType, targetType);
+		if (stored != null) { return PreparedValue(stored, targetType, false, true); }
 		bool owned = self.ownershipSemantics.contextualUnconsumedOwnedResult(expression, targetType, self.context.ownershipEnvironment(varTypes), callableFlow);
 		return self.strings.prepareLoweredTargetValue(expression, targetType, sourceType, lowered, owned, varTypes);
 	}

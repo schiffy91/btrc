@@ -477,6 +477,8 @@ class AnalyzedProgram:
     native_owned_globals: frozenset[str] = frozenset()
     native_type_spellings: dict[str, str] = field(default_factory=dict)
     hosted_call_ids: set[int] = field(default_factory=set)
+    # Calls of a built-in value constructor or built-in function (gpu-native.md 2.3, 2.4).
+    gpu_value_call_ids: set[int] = field(default_factory=set)
     realtime_safe_callables: frozenset[str] = frozenset()
     realtime_bounded_loop_ids: set[int] = field(default_factory=set)
     typedef_table: dict[str, TypeExpr] = field(default_factory=dict)
@@ -546,6 +548,7 @@ class AnalysisSession(AnalysisContext):
         self.generic_method_call_args: dict[int, tuple] = {}
         self.generic_resolved_type_facts: list[tuple[TypeExpr, int, int]] = []
         self._hosted_call_ids: set[int] = set()
+        self._gpu_value_call_ids: set[int] = set()
         self.scope: Scope = Scope()
         self.global_scope: Scope = self.scope
         self.current_class: ClassInfo | None = None
@@ -604,6 +607,7 @@ class AnalysisSession(AnalysisContext):
         self.unreached_stdlib_declarations = frozenset()
         self.callable_owner_demands = set()
         self._hosted_call_ids = set()
+        self._gpu_value_call_ids = set()
         self._unresolved_direct_callee_ids = set()
         self._unresolved_c_symbol_reference_ids = set()
         self.array_iteration_capacity_ids = set()
@@ -789,6 +793,13 @@ class AnalysisSession(AnalysisContext):
     @property
     def hosted_call_ids(self) -> frozenset[int]:
         return frozenset(self._hosted_call_ids)
+
+    def record_gpu_value_call(self, call) -> None:
+        self._gpu_value_call_ids.add(id(call))
+
+    @property
+    def gpu_value_call_ids(self) -> frozenset[int]:
+        return frozenset(self._gpu_value_call_ids)
 
     def record_unresolved_symbol(self, expression, *, direct_callee: bool = False) -> None:
         self._unresolved_c_symbol_reference_ids.add(id(expression))

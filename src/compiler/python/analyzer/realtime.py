@@ -492,6 +492,9 @@ class RealtimeAnalyzer:
             if name in callable_.local_names or name in self.index.global_declarations:
                 self._effect(callable_, "unknown", f"indirect call through '{name}'", call)
                 return
+            if id(call) in self.session.gpu_value_call_ids:
+                # Built-in value constructors and functions are pure runtime helpers.
+                return
             declaration = self.index.function_table.get(name)
             if declaration is not None and id(call) not in self.session.hosted_call_ids:
                 self._source_call(callable_, declaration, call)

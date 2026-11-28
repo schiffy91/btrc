@@ -20,6 +20,7 @@ from src.compiler.python.analyzer.program import (
 )
 from src.compiler.python.analyzer.types import TypeIdentity, TypeShapeError, TypeSystem
 from src.compiler.python.frontend.sources import CompilerStdlibSource, SourceMacroRules
+from src.compiler.python.gpu.catalog import GpuCatalog
 from src.compiler.python.syntax.ast.generated import (
     ClassDecl,
     EnumDecl,
@@ -316,6 +317,9 @@ class SourceMacroDeclarations:
 
 
 class TopLevelRegistrar:
+    # Declarations of a type name; one may not take a built-in GPU type's name (D35).
+    TYPE_KINDS = frozenset({"class", "struct", "union", "enum", "typedef", "interface"})
+
     def __init__(
         self,
         registry: DeclarationRegistry,
@@ -481,6 +485,8 @@ class TopLevelRegistrar:
         c_name_generated=False,
     ) -> None:
         registry = self.registry
+        if kind in self.TYPE_KINDS and not trusted_hosted and GpuCatalog.shared().is_builtin_type_name(name):
+            self.session.error(f"'{name}' is a built-in GPU type and cannot be redeclared", line, col)
         if kind != "function" and (not trusted_hosted) and HOSTED_ABI.owned_name(name):
             self.session.error(
                 f"{kind.capitalize()} name '{name}' collides with a compiler-owned hosted C symbol", line, col
@@ -775,7 +781,6 @@ C11_RESERVED_NAMES = frozenset(
 )
 # Generated AST nodes, the only values the record-tag walk descends into.
 _AST_MODULE = TypeExpr.__module__
-_PUBLIC_NATIVE_BINDINGS = frozenset({"btrc_gpu_available"})
 MAGIC_METHOD_SIGNATURES = {
     "__add__": (1, None),
     "__sub__": (1, None),
@@ -841,10 +846,19 @@ class DeclarationRegistry:
 
     @staticmethod
     def trusted_native_binding(name: str, source_file: str | None) -> bool:
-        return (
-            name in _PUBLIC_NATIVE_BINDINGS
-            or CompilerStdlibSource.authenticated(source_file)
-            or (isinstance(source_file, NativeHeaderSource) and name in HOSTED_ABI.function_names)
+        """Whether a bodyless prototype may take a compiler-reserved name.
+
+        A compiler stdlib source may. A native binding's header may declare a
+        hosted function, or a function of the GPU driver ABI: the btrc_gpu_
+        namespace is reserved for that ABI, which is declared only by the
+        header a package binds (SourceMacroRules.gpu_driver_name). Every other
+        source declaration of a btrc_ name is refused, and so is any btrc_gpu_
+        definition, global or type. NameValidator.trustedNativeBinding is the
+        self-hosted twin.
+        """
+        return CompilerStdlibSource.authenticated(source_file) or (
+            isinstance(source_file, NativeHeaderSource)
+            and (name in HOSTED_ABI.function_names or SourceMacroRules.gpu_driver_name(name))
         )
 
     @staticmethod

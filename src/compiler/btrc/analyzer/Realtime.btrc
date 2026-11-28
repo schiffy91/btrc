@@ -865,6 +865,8 @@ class RealtimeAnalyzer {
 				self.effect(callable, "unknown", "indirect call through '" + name + "'", call);
 				return;
 			}
+			/* Built-in value constructors and functions are pure runtime helpers. */
+			if (self.analyzed.gpuValueCallKeys.has(AstIdentity.key(call))) { return; }
 			if (self.analyzed.funcTable.has(name) && !self.analyzed.hostedCallKeys.has(AstIdentity.key(call))) {
 				self.sourceCall(self.analyzed.funcTable.get(name), call, callable);
 				return;

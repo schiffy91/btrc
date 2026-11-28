@@ -31,57 +31,6 @@ def test_corpus_command_preserves_configured_cflags_once(
         assert command.count(flag) == 1
 
 
-def _mock_built_gpu_runtime(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
-    monkeypatch.delenv("GPU_CFLAGS", raising=False)
-    monkeypatch.delenv("GPU_LDFLAGS", raising=False)
-    gpu_build = tmp_path / "gpu-build"
-    gpu_build.mkdir()
-    (gpu_build / "libbtrc_gpu.a").write_bytes(b"")
-    gpu_source = tmp_path / "gpu-source"
-    gpu_source.mkdir()
-    monkeypatch.setattr(runner, "_GPU_BUILD", str(gpu_build))
-    monkeypatch.setattr(runner, "_GPU_DIR", str(gpu_source))
-
-
-def test_compute_runtime_links_without_application_or_glfw(
-    tmp_path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _mock_built_gpu_runtime(monkeypatch, tmp_path)
-    monkeypatch.setenv("GPU_CFLAGS", "-I/toolchain/include")
-    monkeypatch.setenv("GPU_LDFLAGS", "-lwgpu_native")
-
-    command = runner._gcc_flags("/* btrc_gpu_compute_internal.h */", "/tmp/program.c", "/tmp/program")
-
-    assert command.count("-lbtrc_gpu") == 1
-    assert command.count("-lwgpu_native") == 1
-    assert "-lbtrc_app" not in command
-    assert "-lglfw" not in command
-
-
-def test_darwin_gpu_without_homebrew_is_a_precise_skip(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _mock_built_gpu_runtime(monkeypatch, tmp_path)
-    monkeypatch.setattr(platform, "system", lambda: "Darwin")
-    monkeypatch.setattr(capabilities.shutil, "which", lambda _command: None)
-
-    with pytest.raises(pytest.skip.Exception, match="Homebrew is not on PATH"):
-        runner._gcc_flags("/* btrc_gpu_compute_internal.h */", "/tmp/program.c", "/tmp/program")
-
-
-def test_darwin_gpu_missing_formula_is_a_precise_skip(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _mock_built_gpu_runtime(monkeypatch, tmp_path)
-    monkeypatch.setattr(platform, "system", lambda: "Darwin")
-    monkeypatch.setattr(capabilities.shutil, "which", lambda _command: "/opt/homebrew/bin/brew")
-    monkeypatch.setattr(
-        capabilities.subprocess,
-        "run",
-        lambda *_args, **_kwargs: SimpleNamespace(returncode=1, stdout="", stderr="not installed"),
-    )
-
-    with pytest.raises(pytest.skip.Exception, match="Homebrew wgpu-native: not installed"):
-        runner._gcc_flags("/* btrc_gpu_compute_internal.h */", "/tmp/program.c", "/tmp/program")
-
-
 def test_darwin_gpu_resolves_only_webgpu(monkeypatch: pytest.MonkeyPatch) -> None:
     commands = []
     monkeypatch.setattr(capabilities.shutil, "which", lambda _command: "/opt/homebrew/bin/brew")
@@ -100,14 +49,6 @@ def test_darwin_gpu_resolves_only_webgpu(monkeypatch: pytest.MonkeyPatch) -> Non
     assert "-lwgpu_native" in flags
     assert "Metal" in flags
     assert "QuartzCore" in flags
-
-
-def test_gpu_environment_flags_must_be_configured_as_a_pair(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _mock_built_gpu_runtime(monkeypatch, tmp_path)
-    monkeypatch.setenv("GPU_CFLAGS", "-I/toolchain/include")
-
-    with pytest.raises(pytest.skip.Exception, match="GPU_CFLAGS and GPU_LDFLAGS must be set together"):
-        runner._gcc_flags("/* btrc_gpu_compute_internal.h */", "/tmp/program.c", "/tmp/program")
 
 
 def test_loopback_listener_probe_reports_permission_denial(monkeypatch: pytest.MonkeyPatch) -> None:

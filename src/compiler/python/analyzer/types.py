@@ -19,6 +19,7 @@ from src.compiler.python.analyzer.program import (
     InitializerSlotPlan,
 )
 from src.compiler.python.frontend.native_imports import NativeHeaderSource
+from src.compiler.python.gpu.catalog import GpuCatalog
 from src.compiler.python.lexer.lexer import LiteralDecoder
 from src.compiler.python.syntax.ast.generated import (
     AnonymousMember,
@@ -856,7 +857,11 @@ class TypeIdentity:
         return False
 
     def _safe_base(self, base: str) -> bool:
-        return self._is_ascii_identifier(base) and (not base.startswith(self._reserved_prefix))
+        # A readable specialization is spelled btrc_<base>_<arguments>, so the base
+        # "gpu" would enter the GPU driver ABI's btrc_gpu_ namespace, which native
+        # bindings declare (SourceMacroRules.gpu_driver_name). It takes the encoded
+        # spelling instead; a base has no underscore, so no other base can enter it.
+        return self._is_ascii_identifier(base) and (not base.startswith(self._reserved_prefix)) and base != "gpu"
 
     @staticmethod
     def _is_ascii_identifier(value: str) -> bool:
@@ -2656,6 +2661,8 @@ class TypeSystem:
             return True
         if base in self.NUMERIC_TYPES or base in {"bool", "string", "void"}:
             return True
+        if GpuCatalog.shared().is_cpu_value_name(base):
+            return True
         if base in _RUNTIME_TYPE_BASES or base in HOSTED_ABI.types:
             return True
         if base in self.index.class_table or base in self.index.interface_table:
@@ -3273,6 +3280,8 @@ class TypeSystem:
             if target.is_array != source.is_array:
                 return False
             return const_allowed and self.generic_args_equal(target, source)
+        if self._storage_conversion_compatible(target, source):
+            return True
         if (
             target.base in self.NUMERIC_TYPES
             and source.base in self.NUMERIC_TYPES
@@ -3330,6 +3339,21 @@ class TypeSystem:
                 source.base, target.base
             )
         return False
+
+    def _storage_conversion_compatible(self, target, source) -> bool:
+        """Float16 and BFloat16 read as float and store from any arithmetic scalar (gpu-native.md 2.3)."""
+        storage = GpuCatalog.STORAGE_NAMES
+
+        def plain(type_expr) -> bool:
+            return not (
+                type_expr.pointer_depth or type_expr.is_array or type_expr.generic_args or type_expr.is_nullable
+            )
+
+        if not (plain(target) and plain(source)) or (target.base not in storage and source.base not in storage):
+            return False
+        return all(
+            base in storage or (base in self.NUMERIC_TYPES and base != "bool") for base in (target.base, source.base)
+        )
 
     @staticmethod
     def _decayed_pointer_depth(target) -> int:
