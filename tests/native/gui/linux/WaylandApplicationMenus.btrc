@@ -1,0 +1,45 @@
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.Testing;
+import Library.UI.Native;
+import Library.UI.Native.App;
+import Library.UI.Native.IView;
+import Library.UI.Native.KeyChords;
+import Library.UI.Native.Menu;
+
+class MenuExercise implements IViewPointerHandler, IMenuHandler {
+	private CallbackScope scope;
+	private IView view;
+	private int choices = 0;
+
+	public MenuExercise(CallbackScope scope, IView view) { self.scope = scope; self.view = view; }
+
+	public bool pointer(AppPointerEvent event) {
+		if (event.action != APP_POINTER_PRESSED) { return false; }
+		var nested = Menu("Inspect").add(90002, "Metadata", true, true);
+		GUI.showContextMenu(self.view, event.logicalX, event.logicalY, Menu().add(1, "Unavailable", false).addSeparator().addSubmenu(nested), self, self.scope);
+		return true;
+	}
+
+	public void menuItemChosen(int id) {
+		self.choices++;
+		Expect.intEq(id, self.choices == 1 ? 90001 : 90002);
+		if (self.choices == 2) { GUI.requestQuit(); }
+	}
+}
+
+int main() {
+	GUI.initialize();
+	var scope = CallbackScope();
+	try {
+		var w = GUI.createWindow("btrc input and pixels", 250.0, 145.0);
+		var panel = GUI.createPanel(RGBA(37, 179, 125));
+		w.attachRoot(panel);
+		var run = MenuExercise(scope, panel);
+		panel.onPointer(run, scope);
+		GUI.setMenuBar(MenuBar("Probe").add(Menu("File").add(90001, "Save", true, true, KeyChord.parse("Ctrl+S"))), run, scope);
+		w.show();
+		GUI.run();
+	} finally { scope.cancel(); GUI.close(); }
+	return 0;
+}

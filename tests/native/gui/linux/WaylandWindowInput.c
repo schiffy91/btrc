@@ -36,6 +36,7 @@ int main(int argc, char **argv) {
             else if (command == 'w') { assert(input->wheel(0, 1)); }
             else if (command == 'v') { assert(input->wheel(0, -1)); }
             else if (command == 'j') { assert(input->key(CONFORMANCE_KEY_DOWN)); }
+            else if (command == 'k') { assert(input->key(CONFORMANCE_KEY_RETURN)); }
             else if (command == 'e') { assert(input->key(CONFORMANCE_KEY_ESCAPE)); }
             else if (command == 'l') { assert(input->key(CONFORMANCE_KEY_LEFT)); }
             else if (command == 'r') { assert(input->key(CONFORMANCE_KEY_RIGHT)); }
