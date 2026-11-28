@@ -1,8 +1,7 @@
 /* Same concrete type for multiple distinct type params: Pair<int,int> and
  * Pair<string,string>. The degenerate equal-args case can collapse mangling or
  * dedup, so this verifies both fields remain independently usable. */
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Pair<A, B> {
 	public A first;
@@ -16,13 +15,13 @@ class Pair<A, B> {
 
 int main() {
 	Pair<int, int> pi = new Pair<int, int>(3, 4);
-	assert(pi.getFirst() == 3);
-	assert(pi.getSecond() == 4);
-	assert(pi.getFirst() + pi.getSecond() == 7);
+	Expect.intEq(pi.getFirst(), 3);
+	Expect.intEq(pi.getSecond(), 4);
+	Expect.intEq(pi.getFirst() + pi.getSecond(), 7);
 
 	Pair<string, string> ps = new Pair<string, string>("foo", "bar");
-	assert(strcmp(ps.getFirst(), "foo") == 0);
-	assert(strcmp(ps.getSecond(), "bar") == 0);
+	Expect.strEq(ps.getFirst(), "foo");
+	Expect.strEq(ps.getSecond(), "bar");
 
 	print("PASS: test_generic_same_type_params");
 	return 0;

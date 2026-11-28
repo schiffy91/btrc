@@ -1,8 +1,7 @@
 /* Generic class parameterized by a tuple type: Box<(int, string)>. Verifies a
  * tuple stored as T survives a value-copy through the field and the elements
  * are accessible after get(). */
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Box<T> {
 	public T v;
@@ -14,8 +13,8 @@ class Box<T> {
 int main() {
 	Box<(int, string)> b = new Box<(int, string)>((1, "a"));
 	(int, string) t = b.get();
-	assert(t._0 == 1);
-	assert(strcmp(t._1, "a") == 0);
+	Expect.intEq(t._0, 1);
+	Expect.strEq(t._1, "a");
 
 	print("PASS: test_generic_of_tuple");
 	return 0;

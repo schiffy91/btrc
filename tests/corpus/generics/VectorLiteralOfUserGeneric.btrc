@@ -5,7 +5,7 @@
  * path for user-generic elements (each element a `new Box<int>(...)` evaluated
  * into the literal). */
 
-#include <assert.h>
+import Library.Testing;
 
 class Box<T> {
 	public T v;
@@ -16,8 +16,8 @@ class Box<T> {
 
 int main() {
 	Vector<Box<int>> v = [new Box<int>(1), new Box<int>(2), new Box<int>(3)];
-	assert(v.length == 3);
-	assert(v.get(0).get() + v.get(1).get() + v.get(2).get() == 6);
+	Expect.intEq(v.length, 3);
+	Expect.intEq(v.get(0).get() + v.get(1).get() + v.get(2).get(), 6);
 
 	print("PASS: test_vector_literal_of_user_generic");
 	return 0;

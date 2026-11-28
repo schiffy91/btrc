@@ -2,7 +2,7 @@
  * lowering contract as ordinary methods. In particular, throw statements must
  * never disappear during monomorphization. */
 
-#include <assert.h>
+import Library.Testing;
 
 int throwingReturnValue() { throw "return-value"; }
 
@@ -91,15 +91,15 @@ class Guard<T> {
 
 int main() {
 	Guard<int> guard = new Guard<int>(42);
-	assert(guard.classify(0) == 11);
-	assert(guard.classify(2) == 3);
-	assert(guard.early() == 7);
-	assert(guard.parallelSum([1, 2, 3]) == 6);
-	assert(guard.describe("ready") == "42:ready");
-	assert(guard.escapeFrame() == 11);
-	assert(guard.caughtReturnExpression() == 23);
-	assert(guard.steppedRange() == 8);
-	assert(guard.countChars("abc") == 3);
+	Expect.intEq(guard.classify(0), 11);
+	Expect.intEq(guard.classify(2), 3);
+	Expect.intEq(guard.early(), 7);
+	Expect.intEq(guard.parallelSum([1, 2, 3]), 6);
+	Expect.strEq(guard.describe("ready"), "42:ready");
+	Expect.intEq(guard.escapeFrame(), 11);
+	Expect.intEq(guard.caughtReturnExpression(), 23);
+	Expect.intEq(guard.steppedRange(), 8);
+	Expect.intEq(guard.countChars("abc"), 3);
 	print("PASS: test_generic_method_exceptions");
 	return 0;
 }

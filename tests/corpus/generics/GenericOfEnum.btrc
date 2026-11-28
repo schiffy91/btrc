@@ -1,7 +1,7 @@
 /* Generic class parameterized by a simple enum type: Box<Color>. Verifies an
  * enum value stored as T round-trips through the field and compares correctly
  * after get(). */
-#include <assert.h>
+import Library.Testing;
 
 enum Color { RED, GREEN, BLUE };
 
@@ -16,10 +16,10 @@ class Box<T> {
 
 int main() {
 	Box<Color> b = new Box<Color>(GREEN);
-	assert(b.get() == GREEN);
-	assert(b.get() != RED);
+	Expect.isTrue(b.get() == GREEN);
+	Expect.isTrue(b.get() != RED);
 	b.set(BLUE);
-	assert(b.get() == BLUE);
+	Expect.isTrue(b.get() == BLUE);
 
 	print("PASS: test_generic_of_enum");
 	return 0;

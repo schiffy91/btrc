@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 class NestedReceiver<ValueT> {
 	private ValueT _value;
@@ -19,7 +19,7 @@ class GenericCaller<ReceiverT> {
 int main() {
 	NestedReceiver<int> receiver = new NestedReceiver<int>(7);
 	GenericCaller<NestedReceiver<int>> caller = new GenericCaller<NestedReceiver<int>>(receiver);
-	assert(caller.call() == 7);
+	Expect.intEq(caller.call(), 7);
 	print("PASS: nested generic method reachability");
 	return 0;
 }

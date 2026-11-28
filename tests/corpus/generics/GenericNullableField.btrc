@@ -2,8 +2,7 @@
  * reference type parameter (string). Verifies null-init in the constructor, a
  * null-coalescing read while empty, then assignment via a setter and read-back.
  * Two independent instantiations confirm per-instance state. */
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Box<T> {
 	public T? value;
@@ -16,18 +15,18 @@ class Box<T> {
 
 int main() {
 	Box<string> a = new Box<string>();
-	assert(a.get() == null);
+	Expect.isTrue(a.get() == null);
 	string fallback = a.get() ?? "empty";
-	assert(strcmp(fallback, "empty") == 0);
+	Expect.strEq(fallback, "empty");
 	a.set("hi");
-	assert(strcmp(a.get(), "hi") == 0);
+	Expect.isTrue(a.get() == "hi");
 
 	Box<string> b = new Box<string>();
-	assert(b.get() == null);
+	Expect.isTrue(b.get() == null);
 	b.set("world");
-	assert(strcmp(b.get(), "world") == 0);
+	Expect.isTrue(b.get() == "world");
 	/* a is unaffected by b */
-	assert(strcmp(a.get(), "hi") == 0);
+	Expect.isTrue(a.get() == "hi");
 
 	print("PASS: test_generic_nullable_field");
 	return 0;

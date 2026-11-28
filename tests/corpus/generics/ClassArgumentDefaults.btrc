@@ -1,6 +1,8 @@
 // Field defaults and parameter defaults that construct collections of class
 // references use the same pointer representation as their declared types.
 
+import Library.Testing;
+
 class Slot {
 	public int key = 0;
 
@@ -21,9 +23,9 @@ int main() {
 	holder.slots.push(new Slot(4));
 	holder.named.put("four", holder.slots.get(0));
 	Vector<Slot> extra = [new Slot(5), new Slot(6)];
-	assert(count() == 0 && count(extra) == 2);
-	assert(holder.measure() == 1 && holder.measure(extra) == 3);
-	assert(holder.named.get("four").key == 4);
+	Expect.isTrue(count() == 0 && count(extra) == 2);
+	Expect.isTrue(holder.measure() == 1 && holder.measure(extra) == 3);
+	Expect.intEq(holder.named.get("four").key, 4);
 	print("PASS");
 	return 0;
 }

@@ -3,7 +3,8 @@
  * collections with a method-level type param producing a different element
  * type. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <string.h>
 
 double scaleInt(int x) { return (double)x + 0.5; }
@@ -26,9 +27,9 @@ int main() {
 	b.add(2);
 	b.add(3);
 	Vector<double> mapped = b.mapAll(scaleInt);
-	assert(mapped.length == 3);
-	assert(mapped.get(0) == 1.5);
-	assert(mapped.get(2) == 3.5);
+	Expect.intEq(mapped.length, 3);
+	Expect.isTrue(mapped.get(0) == 1.5);
+	Expect.isTrue(mapped.get(2) == 3.5);
 
 	print("PASS: test_generic_field_collection_transform");
 	return 0;

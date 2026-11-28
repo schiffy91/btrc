@@ -1,7 +1,7 @@
 /* Method-level generic invoked with an INLINE lambda argument (rather than a
  * named function). Exercises lambda-lifting + __fn_ptr<U,T> binding for a
  * monomorphized method instance. */
-#include <assert.h>
+import Library.Testing;
 
 class Holder<T> {
 	public T value;
@@ -12,10 +12,10 @@ class Holder<T> {
 int main() {
 	Holder<int> h = new Holder<int>(21);
 	int doubled = h.transform((int x) => x * 2);
-	assert(doubled == 42);
+	Expect.intEq(doubled, 42);
 
 	double shifted = h.transform((int x) => (double)x + 1.5);
-	assert(shifted == 22.5);
+	Expect.isTrue(shifted == 22.5);
 
 	print("PASS: test_method_generic_inline_lambda");
 	return 0;
