@@ -77,6 +77,7 @@ EXPECTED_BTRC_FILES = frozenset(
     ir/lowering/Context.btrc
     ir/lowering/ControlFlow.btrc
     ir/lowering/Declarations.btrc
+    ir/lowering/Exceptions.btrc
     ir/lowering/Expressions.btrc
     ir/lowering/Functions.btrc
     ir/lowering/Generics.btrc
@@ -209,6 +210,7 @@ REQUIRED_OWNER_BY_PATH = {
     "ir/lowering/Generics.btrc": "GenericLowerer",
     "ir/lowering/Functions.btrc": "FunctionLowerer",
     "ir/lowering/Statements.btrc": "StatementLowerer",
+    "ir/lowering/Exceptions.btrc": "ExceptionLowerer",
     "ir/lowering/ControlFlow.btrc": "ControlFlowLowerer",
     "ir/lowering/Expressions.btrc": "ExpressionLowerer",
     "ir/lowering/Calls.btrc": "CallLowerer",
@@ -519,7 +521,7 @@ def test_selfhost_tree_is_the_exact_ownership_namespace() -> None:
     actual = {path.relative_to(SELFHOST).as_posix() for path in SELFHOST.rglob("*.btrc")}
 
     assert actual == EXPECTED_BTRC_FILES
-    assert len(actual) == 106
+    assert len(actual) == 107
     assert {path.name for path in SELFHOST.glob("*.btrc")} == {"BtrccMain.btrc", "Compiler.btrc"}
 
 

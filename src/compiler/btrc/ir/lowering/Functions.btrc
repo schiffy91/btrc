@@ -16,6 +16,7 @@ import ./Callables.btrc;
 import ./Calls.btrc;
 import ./Context.btrc;
 import ./ControlFlow.btrc;
+import ./Exceptions.btrc;
 import ./Statements.btrc;
 import ./ownership/CycleBoundaries.btrc;
 import ./ownership/Lifetime.btrc;

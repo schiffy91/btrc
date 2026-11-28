@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 100 production Python compiler files and 106
+normative inventory is exactly 100 production Python compiler files and 107
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -257,7 +257,7 @@ same rewrite under the same class name.
 
 ## Exact self-hosted destination
 
-The self-hosted compiler contains exactly 106 `.btrc` files: 103
+The self-hosted compiler contains exactly 107 `.btrc` files: 104
 compiler/generated files and three stage-inspection tool files. Only the
 public compiler application object and thin process entry point remain at the
 package root:
@@ -371,6 +371,7 @@ src/compiler/btrc/
       Generics.btrc               # specialization planning only
       Functions.btrc              # FunctionLowerer
       Statements.btrc             # StatementLowerer
+      Exceptions.btrc             # ExceptionLowerer: try, catch, finally, throw
       ControlFlow.btrc            # IRStatementSequence, ControlFlowLowerer
       Expressions.btrc             # ExpressionLowerer
       Calls.btrc                   # CallLowerer, CallTargetResolver
@@ -802,3 +803,12 @@ after reachability and before the program entries' cycle drains are deleted.
 It is inert for a module lowered without error returns: nothing is read
 unless `--emit-error-effects` asks for the facts, which both compilers print
 as the true atoms other than `L`, one per line and sorted bytewise.
+
+Step 8 extracts `ir/lowering/Exceptions.btrc` from `Statements.btrc`, taking
+the self-hosted inventory to 107, so that it mirrors `ir/lowering/exceptions.py`.
+`ExceptionLowerer` owns `throw`, `try`, `catch` and `finally` lowering, the
+try-level pops and the return laundering, the escape scans, the try jump
+frames and their stack. `StatementLowerer` keeps statement recursion and the
+`return`, `break` and `continue` lowering a `finally` dispatches to; it hands
+itself to `lowerTryCatch` as the `ITryBodyLowering` the bodies are lowered
+through, which keeps the import graph acyclic. The move changes no emitted C.
