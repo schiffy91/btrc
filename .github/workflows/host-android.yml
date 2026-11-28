@@ -37,6 +37,9 @@ on:
       - src/stdlib/Media/Audio/**
       - tests/native/audio/**
       - tests/unit/python/test_native_audio_android.py
+      - src/stdlib/System/FUSE/**
+      - tests/native/userspace/**
+      - tests/unit/python/test_native_userspace_android.py
       - tests/unit/python/jni_adoption_fixtures.py
       - tests/unit/python/test_native_jni_android.py
       - src/stdlib/UI/Native/**
@@ -66,6 +69,9 @@ on:
       - src/stdlib/Media/Audio/**
       - tests/native/audio/**
       - tests/unit/python/test_native_audio_android.py
+      - src/stdlib/System/FUSE/**
+      - tests/native/userspace/**
+      - tests/unit/python/test_native_userspace_android.py
       - tests/unit/python/jni_adoption_fixtures.py
       - tests/unit/python/test_native_jni_android.py
       - src/stdlib/UI/Native/**
@@ -227,7 +233,7 @@ jobs:
         if: ${{ !cancelled() && steps.sdk.outcome == 'success' }}
         run: |
           python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rA -p no:cacheprovider --compilers python \
-            tests/unit/python/test_native_jni_android.py --skip-report=build/skip-report-android-jni-python.json
+            tests/unit/python/test_native_jni_android.py tests/unit/python/test_native_userspace_android.py --skip-report=build/skip-report-android-jni-python.json
           python3 -m tests.harness.skips skip-gate build/skip-report-android-jni-python.json
       - name: Build the self-hosted compiler
         if: ${{ !cancelled() && steps.sdk.outcome == 'success' }}
@@ -236,7 +242,7 @@ jobs:
         if: ${{ !cancelled() && steps.sdk.outcome == 'success' }}
         run: |
           BTRC_TEST_BTRCC="$PWD/build/btrcc/bin/btrcc" python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rA -p no:cacheprovider --compilers btrc \
-            tests/unit/python/test_native_jni_android.py --skip-report=build/skip-report-android-jni-btrc.json
+            tests/unit/python/test_native_jni_android.py tests/unit/python/test_native_userspace_android.py --skip-report=build/skip-report-android-jni-btrc.json
           python3 -m tests.harness.skips skip-gate build/skip-report-android-jni-btrc.json
       - name: Run AAudio playback and capture on the emulator
         if: ${{ !cancelled() && steps.sdk.outcome == 'success' }}

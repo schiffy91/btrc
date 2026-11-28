@@ -96,6 +96,7 @@ PROGRAMS = {
         warns=True,
         environment=(("TMPDIR", "/tmp"),),
     ),
+    "mount-capability": Program(NATIVE / "userspace/MobileMount.btrc", "PASS mobile filesystem capability"),
     "network": Program(
         NATIVE / "network/NetworkConformance.btrc",
         "PASS: network listener, streams, deadlines, resolver and bulk transfer",

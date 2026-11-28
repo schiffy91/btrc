@@ -1,0 +1,17 @@
+import Library.System.FUSE;
+import Library.System.FUSE.UserspaceMemory;
+
+int main() {
+	if (Userspace.supported()) { return 1; }
+	try { Userspace.mount(UserspaceMemory(), "mount", UserspaceOptions()); }
+	catch (string error) {
+#if defined(TARGET_OS_IOS) && TARGET_OS_IOS
+		if (!error.contains("iOS")) { return 1; }
+#else
+		if (!error.contains("CAP_SYS_ADMIN")) { return 1; }
+#endif
+		print("PASS mobile filesystem capability");
+		return 0;
+	}
+	return 1;
+}
