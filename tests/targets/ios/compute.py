@@ -1,10 +1,12 @@
-"""The @gpu compute runtime for the iOS simulator row, built with Xcode's own tools.
+"""The GPU driver for the iOS simulator row, built with Xcode's own tools.
 
-`src/runtime/gpu` is compiled for the row's triple against wgpu-native's
-pinned archive and archived as libbtrc_gpu.a. A dispatching corpus program
-then links it, wgpu-native's static library and the frameworks Metal draws
-through; the target runner takes those flags from the two variables this
-prints (tests/harness/target_runner.py, ComputeRuntime.cross_flags):
+The driver front (`src/runtime/gpu/btrc_gpu.c`) and the wgpu backend
+(`src/stdlib/GPU/Wgpu/WgpuDriver.c`) are compiled for the row's triple
+against wgpu-native's pinned archive and archived as libbtrc_gpu.a. A
+dispatching corpus program then links it, wgpu-native's static library and
+the frameworks Metal draws through; the target runner takes those flags
+from the two variables this prints (tests/harness/target_runner.py,
+ComputeRuntime.cross_flags):
 
     eval "$(python3 -m tests.targets.ios.compute --wgpu-native DIR --output DIR)"
 
@@ -27,7 +29,7 @@ from tests.targets.ios.simhost import AppleEnvironment
 
 ROOT = Path(__file__).resolve().parents[3]
 RUNTIME = ROOT / "src/runtime/gpu"
-SOURCES = ("btrc_gpu.c", "btrc_gpu_async.c")
+SOURCES = (RUNTIME / "btrc_gpu.c", ROOT / "src/stdlib/GPU/Wgpu/WgpuDriver.c")
 TARGET = "ios-aarch64-simulator"
 FRAMEWORKS = ("Metal", "QuartzCore", "CoreGraphics", "Foundation")
 STRICT = ("-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic", "-O2")
@@ -62,18 +64,17 @@ class ComputeRuntimeBuild:
         self.output.mkdir(parents=True, exist_ok=True)
         objects = []
         for source in SOURCES:
-            compiled = self.output / f"{Path(source).stem}.o"
+            compiled = self.output / f"{source.stem}.o"
             self.xcrun(
                 "clang",
                 *row.target_arguments,
                 "-isysroot",
                 sysroot,
                 *STRICT,
-                "-DBTRC_GPU_WGPU_NATIVE",
                 f"-I{self.include}",
                 f"-I{RUNTIME}",
                 "-c",
-                str(RUNTIME / source),
+                str(source),
                 "-o",
                 str(compiled),
             )

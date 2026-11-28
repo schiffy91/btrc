@@ -610,6 +610,18 @@ def test_runtime_object_rows_match_the_validated_manifest():
         assert RuntimeObjects.source_path(row.source).is_file()
 
 
+def test_gpu_driver_header_directory_joins_only_units_that_include_it():
+    """Generated C names the GPU driver ABI by its bare name (gpu-native.md, 4.3); other units build as before."""
+    header = RuntimeObjects.GPU_DIRECTORY / RuntimeObjects.GPU_HEADER
+    assert header.is_file()
+    unit = '#include "btrc_gpu_driver.h"\nconst int value = 1;\n'
+    assert RuntimeObjects.gpu_include_directories(["int main(void) { return 0; }", unit]) == (
+        RuntimeObjects.GPU_DIRECTORY,
+    )
+    assert RuntimeObjects.gpu_include_directories(["int main(void) { return 0; }"]) == ()
+    assert RuntimeObjects.gpu_include_directories(["/* btrc_gpu_driver.h */"]) == ()
+
+
 def test_runtime_object_dependencies_link_once_and_track_cached_sources(tmp_path, monkeypatch):
     """The consumer mentions only the root; two hidden dependencies must link.
 

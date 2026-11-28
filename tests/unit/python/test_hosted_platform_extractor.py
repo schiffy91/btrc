@@ -394,7 +394,7 @@ def test_runtime_names_come_only_from_the_gpu_runtime_and_are_best_effort(
     gpu = REPO / "src" / "runtime" / "gpu"
     names = ProbeNames(
         {
-            "btrc_gpu_dispatch": frozenset({str(gpu / "btrc_gpu_compute_internal.h")}),
+            "btrc_gpu_device_open": frozenset({str(gpu / "btrc_gpu_driver.h")}),
             "WGPUDevice": frozenset({"/nix/store/wgpu/include/webgpu.h"}),
         },
         {},
@@ -402,7 +402,7 @@ def test_runtime_names_come_only_from_the_gpu_runtime_and_are_best_effort(
     )
     extractor = fixture_extractor(tmp_path, runtime_declared=None)
     monkeypatch.setattr(extractor, "read_probe", lambda plan, scratch, source: names)
-    assert extractor.runtime_declared() == {"btrc_gpu_dispatch"}
+    assert extractor.runtime_declared() == {"btrc_gpu_device_open"}
     assert extractor._runtime_note == "GPU runtime names read from src/runtime/gpu: 1."
 
     def failing(plan: ProbePlan, scratch: Path, source: str) -> ProbeNames:

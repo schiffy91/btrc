@@ -231,11 +231,12 @@ PROBE_HEADERS = (
     "process.h",
 )
 
-# The btrc GPU runtime headers (btrc_rt.h's BTRC_RT_GPU_HEADER and its
-# siblings). The runtime is ported, never filtered (§2.2): the names declared
-# under src/runtime/gpu are read once on the host, best effort, and count as
+# The btrc GPU runtime header: the driver ABI that generated C includes for
+# its descriptor and argument records (docs/design/gpu-native.md, section 5).
+# The runtime is ported, never filtered (§2.2): the names declared under
+# src/runtime/gpu are read once on the host, best effort, and count as
 # declared on every row.
-GPU_RUNTIME_HEADERS = ("btrc_gpu_compute_internal.h", "btrc_gpu_compute_singleton.h", "btrc_gpu_async.h")
+GPU_RUNTIME_HEADERS = ("btrc_gpu_driver.h",)
 
 # The ISO C11 library headers, minus <threads.h>, which UCRT gained late. Every name a
 # strict C11 compile declares through them is in the MSVC row's C library.
@@ -745,9 +746,10 @@ class HostedPlatformExtractor:
     def runtime_declared(self) -> frozenset[str]:
         """Names declared under ``src/runtime/gpu`` by the GPU runtime headers, best effort.
 
-        They are read once with the host clang (``webgpu.h`` from the dev shell
-        or ``GPU_CFLAGS``); when that fails the set is empty, which loses
-        nothing that ``RUNTIME_PREFIXES`` does not already exclude."""
+        They are read once with the host clang (the driver header includes
+        only ISO C headers; ``GPU_CFLAGS`` is still passed for a header that
+        needs more); when that fails the set is empty, which loses nothing
+        that ``RUNTIME_PREFIXES`` does not already exclude."""
         if self._runtime is None:
             gpu = self.repo / "src" / "runtime" / "gpu"
             include = ["-I", str(gpu), *shlex.split(os.environ.get("GPU_CFLAGS", ""))]
