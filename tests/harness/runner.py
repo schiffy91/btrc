@@ -1,7 +1,7 @@
 """Unified pytest runner: every .btrc language test runs through BOTH compilers.
 
 For each PascalCase .btrc program under tests/corpus/ (the shared language corpus —
-excluding the subtrees in corpus_files.NON_CORPUS_DIRECTORIES), and for each selected compiler
+excluding the subtrees in corpus.NON_CORPUS_DIRECTORIES), and for each selected compiler
 (--compilers, default "python,btrc"):
 
 1. Transpile to C -- via the Python reference compiler's API, or by running the
@@ -25,7 +25,6 @@ one each.
 import json
 import os
 import platform
-import re
 import shlex
 import subprocess
 import tempfile
@@ -35,10 +34,14 @@ import pytest
 
 from src.compiler.python import Compiler, CompilerOptions
 from src.runtime.link_plan.native_plan import RuntimeObjects
-from tests.harness.toolchains import configured_c_compiler
-from tests.harness.toolchains import default_c_compiler as default_c_compiler  # re-exported for CI steps
 from tests.harness.cache import CorpusCCache
-from tests.harness.corpus_files import language_test_files
+from tests.harness.corpus import (
+    GoldenExpectation,
+    expected_warnings,
+    language_test_files,
+    python_warnings,
+    selfhost_warnings,
+)
 from tests.harness.line_coverage import LineCoverage
 from tests.harness.native import NativeCorpusBuild
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
@@ -49,6 +52,8 @@ from tests.harness.runner_capabilities import (
     program_skip_reason,
     target_capability_error,
 )
+from tests.harness.toolchains import configured_c_compiler
+from tests.harness.toolchains import default_c_compiler as default_c_compiler  # re-exported for CI steps
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
 BTRC_TEST_DIR = os.path.join(_REPO_ROOT, "tests", "corpus")
@@ -101,47 +106,6 @@ def _require_test_capabilities(btrc_path):
             pytest.skip(error)
 
 
-# One rendered warning: the message, then the location line the reference
-# CLI and btrcc both print.
-_RENDERED_WARNING = re.compile(r"^warning: (.*)\n\s*--> (.*?):(\d+):(\d+)$", re.MULTILINE)
-
-
-def _warning_line(path, line, col, message):
-    """A warning as a golden line, `<repository-relative file>:<line>:<col>: <message>`."""
-    relative = os.path.relpath(os.path.join(_REPO_ROOT, path), _REPO_ROOT).replace(os.sep, "/")
-    return f"{relative}:{line}:{col}: {message}"
-
-
-def _python_warnings(result, btrc_path):
-    """The reference compiler's warnings, located exactly as its CLI renders them."""
-    lines = []
-    for diagnostic in result.diagnostics:
-        if diagnostic.severity != "warning":
-            continue
-        location = result.map_diagnostic(diagnostic)
-        path, line = location if location is not None else (btrc_path, diagnostic.line)
-        lines.append(_warning_line(path, line, diagnostic.col, diagnostic.message))
-    return sorted(lines)
-
-
-def _selfhost_warnings(stderr):
-    """btrcc's warnings, parsed from the rendering it shares with the reference CLI."""
-    return sorted(
-        _warning_line(match.group(2), int(match.group(3)), int(match.group(4)), match.group(1))
-        for match in _RENDERED_WARNING.finditer(stderr)
-    )
-
-
-def expected_warnings(btrc_path):
-    """The program's warning golden, or none when it has no `.warnings` file."""
-    stem = os.path.basename(btrc_path).removesuffix(".btrc")
-    golden = os.path.join(os.path.dirname(btrc_path), "expected", stem + ".warnings")
-    if not os.path.isfile(golden):
-        return []
-    with open(golden) as handle:
-        return [line for line in handle.read().splitlines() if line]
-
-
 def _transpile_python(btrc_path, btrc_file):
     """Transpile a .btrc file to C through the reference compiler's public API."""
     return _transpile_python_with_warnings(btrc_path, btrc_file)[0]
@@ -158,7 +122,7 @@ def _transpile_python_with_warnings(btrc_path, btrc_file, native_directory=None)
     source = (
         result.c_source if native_directory is None else NativeCorpusBuild.from_result(result, Path(native_directory))
     )
-    return source, _python_warnings(result, btrc_path)
+    return source, python_warnings(result, btrc_path)
 
 
 def _transpile_python_module_units(btrc_path, directory):
@@ -177,7 +141,7 @@ def _transpile_python_module_units(btrc_path, directory):
     artifact = NativeCorpusBuild.from_result(result, Path(directory))
     return (
         artifact if isinstance(artifact, NativeCorpusBuild) else (result.c_source, *result.c_units)
-    ), _python_warnings(result, btrc_path)
+    ), python_warnings(result, btrc_path)
 
 
 def _transpile_btrc(btrcc, btrc_path):
@@ -212,7 +176,7 @@ def _transpile_btrc_with_warnings(btrcc, btrc_path, native_directory=None):
         else (artifact.primary.read_text(encoding="utf-8") if artifact is not None else r.stdout)
     )
     assert source, "btrcc emitted no C"
-    return source, _selfhost_warnings(r.stderr)
+    return source, selfhost_warnings(r.stderr)
 
 
 def _transpile_btrc_module_units(btrcc, btrc_path, directory):
@@ -248,7 +212,7 @@ def _transpile_btrc_module_units(btrcc, btrc_path, directory):
         with open(path) as unit_file:
             texts.append(unit_file.read())
     artifact = NativeCorpusBuild(Path(primary), Path(plan), (str(btrcc),))
-    return (artifact if artifact.required() else tuple(texts)), _selfhost_warnings(r.stderr)
+    return (artifact if artifact.required() else tuple(texts)), selfhost_warnings(r.stderr)
 
 
 def _gcc_flags(c_source, c_path, bin_path, *, native=False):
@@ -331,28 +295,11 @@ def _compile_run_check(c_source, btrc_path, btrc_file):
         assert run_result.returncode == 0, (
             f"Program exited with {run_result.returncode}:\nstdout: {run_result.stdout}\nstderr: {run_result.stderr}"
         )
-        assert "PASS" in run_result.stdout, f"No PASS in output:\n{run_result.stdout}"
-        test_dir = os.path.dirname(btrc_path)
-        test_name = os.path.basename(btrc_file).replace(".btrc", ".stdout")
-        expected_dir = os.path.join(test_dir, "expected")
-        expected_stdout_path = os.path.join(expected_dir, test_name)
-        assert os.path.isfile(expected_stdout_path), (
-            f"Runnable corpus case is missing its stdout golden: {expected_stdout_path}"
-        )
-        with open(expected_stdout_path) as expected_file:
-            expected_stdout = expected_file.read()
-        assert run_result.stdout == expected_stdout, (
-            f"Stdout mismatch vs golden file:\nExpected:\n{expected_stdout}\nGot:\n{run_result.stdout}"
-        )
-
-        expected_stderr_path = expected_stdout_path.removesuffix(".stdout") + ".stderr"
-        expected_stderr = ""
-        if os.path.isfile(expected_stderr_path):
-            with open(expected_stderr_path) as expected_file:
-                expected_stderr = expected_file.read()
-        assert run_result.stderr == expected_stderr, (
-            f"Stderr mismatch vs golden file:\nExpected:\n{expected_stderr}\nGot:\n{run_result.stderr}"
-        )
+        golden_path = GoldenExpectation.path(btrc_path, ".stdout")
+        assert golden_path.is_file(), f"Runnable corpus case is missing its stdout golden: {golden_path}"
+        golden = GoldenExpectation.for_source(btrc_path)
+        reason = golden.output_mismatch(run_result.stdout, run_result.stderr)
+        assert reason is None, f"{btrc_file}: {reason}\nstdout: {run_result.stdout}\nstderr: {run_result.stderr}"
     finally:
         for p in [c_path, bin_path, *unit_paths]:
             if os.path.exists(p):

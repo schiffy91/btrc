@@ -28,7 +28,7 @@ from src.compiler.python.ir.nodes import (
     IRGpuStage,
     IRGpuTypeKind,
 )
-from tests.harness.corpus_files import language_test_files
+from tests.harness.corpus import language_test_files
 from tests.harness.process_limits import TRANSPILE_TIMEOUT
 from tests.unit.python.gpu_backend_parity import (
     BackendComparison,

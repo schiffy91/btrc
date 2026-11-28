@@ -1,6 +1,6 @@
 """Build and run the shared language corpus for one compilation target (Stage 25, CL-P1-17).
 
-For each corpus program (``corpus_files.language_test_files``) and frontend
+For each corpus program (``corpus.language_test_files``) and frontend
 (``reference``: the Python compiler's API; ``selfhost``: the ``btrcc`` named by
 ``--btrcc`` or ``BTRC_TEST_BTRCC``), the runner transpiles with ``--target
 <label>``, compiles the C through ``src.runtime.link_plan.native_plan.TargetToolchain`` with
@@ -180,11 +180,16 @@ from src.compiler.python import Compiler, CompilerOptions
 from src.compiler.python.abi.generated import TARGET_ROWS, GeneratedTargetRow
 from src.compiler.python.abi.hosted import TargetRepository
 from src.runtime.link_plan.native_plan import NativePlanError, RuntimeObjects, TargetToolchain
-from tests.harness.corpus_files import language_test_files
+from tests.harness.corpus import (
+    GoldenExpectation,
+    expected_warnings,
+    language_test_files,
+    python_warnings,
+    selfhost_warnings,
+)
 from tests.harness.host_provenance import HostProvenance
 from tests.harness.native import NativeCorpusBuild
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
-from tests.harness.runner import _python_warnings, _selfhost_warnings, expected_warnings
 from tests.harness.runner_capabilities import (
     HOST_CAPABILITIES,
     TARGET_CAPABILITIES,
@@ -215,8 +220,6 @@ SHA256 = re.compile(r"[0-9a-f]{64}")
 CWD_POLICIES = frozenset({"isolated", "bundle"})
 LAUNCH_MODES = frozenset({"process", "app"})
 APP_ROOTS = frozenset({"files", "cache"})
-# Every corpus program prints this when it passes (runner.py asserts it too).
-PASS_MARKER = "PASS"
 
 
 class ExecutorProtocolError(RuntimeError):
@@ -731,11 +734,11 @@ class CorpusProgram:
 
     @property
     def stdout_golden(self) -> Path:
-        return self.path.parent / "expected" / f"{self.stem}.stdout"
+        return GoldenExpectation.path(self.path, ".stdout")
 
     @property
     def stderr_golden(self) -> Path:
-        return self.path.parent / "expected" / f"{self.stem}.stderr"
+        return GoldenExpectation.path(self.path, ".stderr")
 
     def requires(self) -> frozenset[str]:
         return declared_capabilities(self.path)
@@ -751,68 +754,6 @@ class CorpusProgram:
         if not chosen:
             raise ValueError(f"no corpus program matches {list(patterns)}")
         return chosen
-
-
-@dataclass(frozen=True)
-class GoldenExpectation:
-    """What a passing run prints, read from the program's goldens as runner.py reads them."""
-
-    stdout: bytes
-    stderr: bytes
-
-    @classmethod
-    def of(cls, program: CorpusProgram) -> GoldenExpectation:
-        stderr = program.stderr_golden.read_bytes() if program.stderr_golden.is_file() else b""
-        return cls(program.stdout_golden.read_bytes(), stderr)
-
-    def pins(self) -> dict[str, Any]:
-        return {
-            "exit_status": 0,
-            "signal": None,
-            "timed_out": False,
-            "stdout_sha256": hashlib.sha256(self.stdout).hexdigest(),
-            "stderr_sha256": hashlib.sha256(self.stderr).hexdigest(),
-            "stdout_contains": PASS_MARKER,
-            "newlines": "universal",
-        }
-
-    @staticmethod
-    def text(data: bytes) -> str:
-        """Bytes as runner.py sees them: UTF-8 text with universal newlines."""
-
-        return io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", newline=None).read()
-
-    @staticmethod
-    def first_difference(expected: str, actual: str) -> str:
-        expected_lines, actual_lines = expected.splitlines(), actual.splitlines()
-        for number, (want, got) in enumerate(zip(expected_lines, actual_lines), start=1):
-            if want != got:
-                return f"line {number}: expected {want!r}, got {got!r}"
-        number = min(len(expected_lines), len(actual_lines)) + 1
-        return f"line {number}: expected {len(expected_lines)} lines, got {len(actual_lines)}"
-
-    def mismatch(self, result: ExecutionResult) -> str | None:
-        """Why `result` is not a pass, in runner.py's order, or None."""
-
-        if result.timed_out:
-            return f"timed out after {result.duration_s:.1f}s"
-        if result.signal is not None:
-            return f"terminated by signal {result.signal}"
-        if result.exit_status != 0:
-            return f"exited with status {result.exit_status}"
-        try:
-            stdout, stderr = self.text(result.stdout), self.text(result.stderr)
-        except UnicodeDecodeError as error:
-            return f"the program's output is not UTF-8: {error}"
-        if PASS_MARKER not in stdout:
-            return f"no {PASS_MARKER} in stdout"
-        golden = self.text(self.stdout)
-        if stdout != golden:
-            return f"stdout differs from the golden at {self.first_difference(golden, stdout)}"
-        golden = self.text(self.stderr)
-        if stderr != golden:
-            return f"stderr differs from the golden at {self.first_difference(golden, stderr)}"
-        return None
 
 
 @dataclass(frozen=True)
@@ -1190,7 +1131,7 @@ class ProgramBuilder:
         source = NativeCorpusBuild.from_result(
             result, self.configuration.work / "reference" / program.program_id("reference")
         )
-        return source, _python_warnings(result, path)
+        return source, python_warnings(result, path)
 
     def transpile_selfhost(self, program: CorpusProgram) -> tuple[str | NativeCorpusBuild, list[str]]:
         btrcc = self.configuration.btrcc
@@ -1222,7 +1163,7 @@ class ProgramBuilder:
             raise BuildFailure("transpile", f"btrcc did not finish: {error}") from error
         if completed.returncode != 0 or not artifact.primary.is_file():
             raise BuildFailure("transpile", f"btrcc exited {completed.returncode}: {completed.stderr[:4000]}")
-        return (artifact if artifact.required() else artifact.primary.read_text(encoding="utf-8")), _selfhost_warnings(
+        return (artifact if artifact.required() else artifact.primary.read_text(encoding="utf-8")), selfhost_warnings(
             completed.stderr
         )
 

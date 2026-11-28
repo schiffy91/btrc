@@ -18,7 +18,7 @@ import pytest
 from src.compiler.python.backend.gpu_shaders import GpuEmissionError
 from src.compiler.python.backend.msl_emitter import MslEmitter
 from src.compiler.python.ir.nodes import IRGpuInstruction, IRGpuOp
-from tests.harness.corpus_files import language_test_files
+from tests.harness.corpus import language_test_files
 from tests.unit.python.metal_native_fixtures import CLANG, NO_DEVICE, REQUIRES_METAL, STRICT, MetalNativeBuild
 from tests.unit.python.msl_module_fixtures import GpuFunctionBuilder, GpuTypes, MslFixtures
 

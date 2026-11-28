@@ -58,7 +58,7 @@ from src.compiler.python.ir.nodes import (
 )
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.corpus_files import language_test_files
+from tests.harness.corpus import language_test_files
 
 ROOT = Path(__file__).resolve().parents[3]
 REQUIRES_NAGA = "requires naga"

@@ -85,7 +85,7 @@ class COutputParitySurvey:
 
     @staticmethod
     def corpus_programs() -> list[str]:
-        from tests.harness.corpus_files import language_test_files
+        from tests.harness.corpus import language_test_files
 
         return [Path(program).as_posix() for program in language_test_files(TEST_DIRECTORY)]
 

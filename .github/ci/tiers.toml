@@ -31,7 +31,7 @@ hardware = "Self-hosted runners and devices: never scheduled here; the ledger bu
 # change under tests/corpus/<directory>/, where that directory has expected/
 # goldens, selects that directory as well. "*" selects the whole corpus.
 [[corpus]]
-paths = ["tests/harness/runner.py", "tests/harness/corpus_files.py", "tests/harness/runner_capabilities.py", "tests/conftest.py", "tests/fixtures/**"]
+paths = ["tests/harness/runner.py", "tests/harness/corpus.py", "tests/harness/runner_capabilities.py", "tests/conftest.py", "tests/fixtures/**"]
 directories = ["*"]
 
 [[corpus]]
