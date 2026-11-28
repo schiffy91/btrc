@@ -207,7 +207,7 @@ class Blas {
 
 	/// Builds a driver operand with byte offsets and strides calculated from the matrix view.
 	class BtrcGpuBlasOperand operand(BlasMatrix matrix, long batchStride, long elementSize) {
-		BtrcGpuBlasOperand operand = {0};
+		BtrcGpuBlasOperand operand = {NULL};
 		operand.buffer = matrix.buffer.driverBuffer();
 		operand.offset = (uint64_t)(matrix.elementOffset * elementSize);
 		operand.batchStride = (uint64_t)(batchStride * elementSize);

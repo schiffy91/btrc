@@ -3084,7 +3084,14 @@ class GpuTypedCalls:
             canonical = self.types.canonical_type(argument_type) if argument_type is not None else None
             if canonical is not None and canonical.base == row.binds and len(canonical.generic_args) == 1:
                 element = self.analyzer.value_type(canonical.generic_args[0], allow_atomic=True)
-                if element == parameter.type and not canonical.is_nullable and not canonical.is_array:
+                # An Atomic<T> buffer element has the layout of T, so a GPUBuffer<T> binds it.
+                atomic_base = GpuType.scalar_of(parameter.type.scalar) if parameter.type.kind == "atomic" else None
+                if (
+                    element is not None
+                    and element in (parameter.type, atomic_base)
+                    and not canonical.is_nullable
+                    and not canonical.is_array
+                ):
                     return GpuBoundArgument(number - 1 + pending.declared, "buffer", argument_type, targets)
             erased = TypeExpr(base=self.catalog.typed_call_name("erased_buffer"), pointer_depth=1)
             if (

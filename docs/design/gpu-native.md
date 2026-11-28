@@ -363,7 +363,7 @@ buffer or shared-memory element they offer `load()`, `store(v)`,
 `exchange(v)`, `fetchAdd(v)`, `fetchSub(v)`, `fetchAnd(v)`, `fetchOr(v)`,
 `fetchXor(v)`, `fetchMin(v)` and `fetchMax(v)`; each `fetch*` returns the
 previous value. `compareExchangeStrong` is not available on the GPU (D32). The
-element's layout is that of its `int` or `uint`.
+element's layout is that of its `int` or `uint`, so a `GPUBuffer<uint>` binds a `ReadWriteBuffer<Atomic<uint>>` parameter.
 
 **Textures.** Coordinates are `int` texels with the origin at the top-left
 texel; `uv` coordinates are normalized with `(0, 0)` at the top-left corner of
