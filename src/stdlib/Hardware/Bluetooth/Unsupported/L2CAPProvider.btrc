@@ -12,7 +12,7 @@ class L2CAPProvider {
 
 	class int accept(int descriptor, unsigned char* peer) { return -2; }
 
-	class int connect(int descriptor, unsigned char* peer, int psm, int* errOut) {
+	class int connect(int descriptor, unsigned char* peer, int psm, int timeout, int* errOut) {
 		errOut[0] = btrcBluetoothUnsupportedCode();
 		return -1;
 	}

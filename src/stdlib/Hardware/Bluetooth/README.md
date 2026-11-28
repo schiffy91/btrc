@@ -74,6 +74,12 @@ exported headers leave out). `BluetoothAdapter` has a Linux provider: BlueZ's
 daemon over the system bus, through `Library.Interop.DBus`, the stdlib's own D-Bus
 client (no D-Bus library is linked). Listening on the HID channels needs root, and BlueZ's own
 HID host (its `input` plugin) must be off, since it holds the same channels.
+On macOS, Classic L2CAP uses IOBluetoothL2CAPChannel. A listener registers a
+transient SDP record with its requested PSM. A channel's descriptor can be
+polled for incoming SDUs. Each write stays within the remote MTU. Encrypted
+channels require an encrypted link. The public API cannot verify the Classic
+link key's MITM property, so the authenticated security level is refused.
+
 The other radio providers take `"default"` as the adapter name.
 
 | Target | Adapter operations |

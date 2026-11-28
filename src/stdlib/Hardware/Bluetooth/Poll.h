@@ -4,6 +4,12 @@
 #include <errno.h>
 #include <limits.h>
 #include <string.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#if TARGET_OS_OSX
+#include "MacOS/Classic.h"
+#endif
+#endif
 #ifdef _WIN32
 #include <winsock2.h>
 #include <stdint.h>
@@ -19,6 +25,12 @@ static inline void btrcBluetoothSetPollFd(struct pollfd *descriptors, int index,
 }
 
 static inline int btrcBluetoothPollOne(int fd, int writing, int waitMillis) {
+#if defined(__APPLE__) && TARGET_OS_OSX
+    if (writing) {
+        int result = btrcMacClassicWriteReady(fd, waitMillis);
+        if (result != -3) return result;
+    }
+#endif
     struct pollfd pending;
     pending.fd = fd;
     pending.events = writing ? POLLOUT : POLLIN;
@@ -47,6 +59,10 @@ static inline int btrcBluetoothReadPacket(int fd, unsigned char *buffer, int cap
 }
 
 static inline int btrcBluetoothWritePacket(int fd, const unsigned char *buffer, int length) {
+#if defined(__APPLE__) && TARGET_OS_OSX
+    int result = btrcMacClassicWrite(fd, buffer, length);
+    if (result != -3) return result;
+#endif
 #ifdef _WIN32
     int count = send((SOCKET)(uintptr_t)(unsigned)fd, (const char *)buffer, length, 0);
     if (count < 0) return WSAGetLastError() == WSAEWOULDBLOCK ? 0 : -1;
@@ -59,6 +75,9 @@ static inline int btrcBluetoothWritePacket(int fd, const unsigned char *buffer, 
 }
 
 static inline void btrcBluetoothCloseFd(int fd) {
+#if defined(__APPLE__) && TARGET_OS_OSX
+    if (btrcMacClassicClose(fd)) return;
+#endif
 #ifdef _WIN32
     if (fd >= 0) closesocket((SOCKET)(uintptr_t)(unsigned)fd);
 #else

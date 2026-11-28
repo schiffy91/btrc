@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanReader
+from tests.unit.python.native_import_fixtures import apple_environment
 from tests.unit.python.test_dbus_runtime import assert_links_no_dbus_library, private_bus
 from tests.unit.python.test_network_runtime import _transpile
 
@@ -70,20 +71,52 @@ def test_bluetooth_values_and_refusals_on_both_frontends(
     assert ran.stderr == ""
 
 
-def test_macos_placeholder_refuses_channels_with_a_reason(
+def test_macos_classic_provider_preserves_adopted_packets(
     compiler: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
-    """The macOS L2CAP placeholder sets an error code, so a refused listener names ENOTSUP."""
+    """The IOBluetooth provider keeps existing caller-owned socket adoption working."""
     if sys.platform != "darwin":
-        pytest.skip("requires macOS: the placeholder L2CAP provider is selected there")
+        pytest.skip("requires macOS: links the IOBluetooth Classic provider")
     generated = tmp_path / f"macos-refusals-{compiler}.c"
     executable = tmp_path / f"macos-refusals-{compiler}"
-    plan = _transpile(compiler, FIXTURE / "BluetoothMacOSRefusals.btrc", generated, request)
-    _build("clang", plan, generated, executable)
+    plan = _transpile(compiler, FIXTURE / "BluetoothMacOSChannels.btrc", generated, request)
+    assert any(unit.path.name == "Classic.m" for unit in NativePlanReader().read(plan).units)
+
+    def apple_run(command, **options):
+        return subprocess.run(command, env=apple_environment(), **options)
+
+    NativePlanBuilder(runner=apple_run).build(
+        plan_path=plan, generated_c=generated, output=executable, cc="/usr/bin/clang"
+    )
     ran = subprocess.run([str(executable)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
     assert ran.returncode == 0, ran.stderr
-    assert ran.stdout == "PASS: no L2CAP channels here, and the refusal says why\n"
+    assert ran.stdout == "PASS: macOS L2CAP keeps adopted packets and closes its descriptor\n"
     assert ran.stderr == ""
+
+
+def test_macos_packet_delegate_delivers_each_sdu(tmp_path: Path) -> None:
+    if sys.platform != "darwin":
+        pytest.skip("requires macOS: IOBluetooth delivers channel delegate messages")
+    executable = tmp_path / "packet-delegate"
+    subprocess.run(
+        [
+            "/usr/bin/clang",
+            *STRICT,
+            str(FIXTURE / "MacOSPacketDelegate.m"),
+            "-framework",
+            "Foundation",
+            "-framework",
+            "IOBluetooth",
+            "-o",
+            str(executable),
+        ],
+        env=apple_environment(),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=COMPILE_TIMEOUT,
+    )
+    subprocess.run([str(executable)], check=True, timeout=RUN_TIMEOUT)
 
 
 def test_loopback_program_builds_and_plans_alike(compiler: str, tmp_path: Path, request: pytest.FixtureRequest) -> None:
