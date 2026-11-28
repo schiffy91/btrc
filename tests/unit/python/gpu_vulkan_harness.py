@@ -86,9 +86,10 @@ class ShaderHeader:
     """C definitions of the shader descriptors a probe uses.
 
     Each entry becomes the static ``BtrcGpuShaderDescriptor`` named by its
-    ``c_name``, with one SPIR-V payload, one binding row per first slot in
-    slot order, and the vertex layout of a vertex entry. The uniform block
-    size is the size of the entry's uniform struct.
+    ``c_name``, with a SPIR-V payload (after an MSL one when ``add`` is given
+    the entry's MSL text), one binding row per first slot in slot order, and
+    the vertex layout of a vertex entry. The uniform block size is the size
+    of the entry's uniform struct.
     """
 
     def __init__(self) -> None:
@@ -98,10 +99,10 @@ class ShaderHeader:
         # probe writes uniform images and buffer elements by the IR layout.
         self._layouts: dict[str, int] = {}
 
-    def add(self, module: IRGpuModule, entry: IRGpuEntry) -> ShaderHeader:
+    def add(self, module: IRGpuModule, entry: IRGpuEntry, msl: str | None = None) -> ShaderHeader:
         assert entry.c_name not in self._names, f"two probe shaders are named {entry.c_name}"
         self._names.add(entry.c_name)
-        self._parts.append(self._entry(module, entry))
+        self._parts.append(self._entry(module, entry, msl))
         for index in entry.structs:
             struct = module.structs[index]
             values = {f"STRUCT_{struct.name}_{field.name}": field.offset for field in struct.fields}
@@ -191,17 +192,27 @@ class ShaderHeader:
         return f'    {{"{field_name}", {location}u, {format}, {offset}u, {buffer}u}},'
 
     @classmethod
-    def _entry(cls, module: IRGpuModule, entry: IRGpuEntry) -> str:
+    def _entry(cls, module: IRGpuModule, entry: IRGpuEntry, msl: str | None) -> str:
         name = entry.c_name
         words = SpirvEmitter.emit(module, entry)
-        lines = [f"static const uint32_t {name}__spirv[] = {{"]
+        lines: list[str] = []
+        payloads: list[str] = []
+        if msl is not None:
+            # Text is a byte array with a final 0, as section 4.3 has it.
+            data = [*msl.encode(), 0]
+            lines.append(f"static const char {name}__msl[] = {{")
+            lines.extend(
+                "    " + ", ".join(str(byte) for byte in data[start : start + 16]) + ","
+                for start in range(0, len(data), 16)
+            )
+            lines.append("};")
+            payloads.append(f'{{BTRC_GPU_PAYLOAD_MSL_SOURCE, 0u, {name}__msl, sizeof {name}__msl, "{entry.symbol}"}}')
+        lines.append(f"static const uint32_t {name}__spirv[] = {{")
         for start in range(0, len(words), 8):
             lines.append("    " + ", ".join(f"0x{word:08x}u" for word in words[start : start + 8]) + ",")
         lines.append("};")
-        lines.append(
-            f"static const BtrcGpuShaderPayload {name}__payloads[] = {{"
-            f'{{BTRC_GPU_PAYLOAD_SPIRV, 0u, {name}__spirv, sizeof {name}__spirv, "{entry.symbol}"}}}};'
-        )
+        payloads.append(f'{{BTRC_GPU_PAYLOAD_SPIRV, 0u, {name}__spirv, sizeof {name}__spirv, "{entry.symbol}"}}')
+        lines.append(f"static const BtrcGpuShaderPayload {name}__payloads[] = {{{', '.join(payloads)}}};")
         resources = sorted(entry.resources, key=lambda resource: resource.slot)
         if resources:
             lines.append(f"static const BtrcGpuBindingDescriptor {name}__bindings[] = {{")
@@ -236,7 +247,7 @@ class ShaderHeader:
                 f"    .stage = {_STAGES[entry.stage]},",
                 f'    .name = "{entry.name}",',
                 f"    .payloads = {name}__payloads,",
-                "    .payloadCount = 1u,",
+                f"    .payloadCount = {len(payloads)}u,",
                 f"    .requiredFeatures = {entry.required_features}u,",
                 f"    .bindings = {name + '__bindings' if resources else 'NULL'},",
                 f"    .bindingCount = {len(resources)}u,",
