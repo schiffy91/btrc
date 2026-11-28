@@ -22,6 +22,7 @@ from src.devex.lsp.analysis.resolution import SemanticResolver
 from src.devex.lsp.catalog.builtins import BuiltinCatalog
 from src.devex.lsp.features.code_actions import CodeActionProvider
 from src.devex.lsp.features.completion import CompletionProvider
+from src.devex.lsp.features.formatting import FormattingProvider
 from src.devex.lsp.features.hover import HoverProvider
 from src.devex.lsp.features.navigation import NavigationProvider
 from src.devex.lsp.features.semantic_tokens import LEGEND, SemanticTokenProvider
@@ -58,6 +59,7 @@ class BtrcLanguageServer(LanguageServer):
         self.hover_provider = HoverProvider(self.catalog, self.resolver, self.navigation)
         self.semantic_tokens_provider = SemanticTokenProvider(self.resolver, self.navigation)
         self.symbols = SymbolProvider(self.resolver)
+        self.formatting = FormattingProvider()
         self.code_actions = CodeActionProvider(
             self.catalog,
             self.resolver,
@@ -137,6 +139,8 @@ class BtrcLanguageServer(LanguageServer):
             lsp.TEXT_DOCUMENT_CODE_ACTION,
             lsp.CodeActionOptions(code_action_kinds=[lsp.CodeActionKind.QuickFix]),
         )(self._protocol_handler(self.code_action))
+        self.feature(lsp.TEXT_DOCUMENT_FORMATTING)(self.thread()(self._protocol_handler(self.format_document)))
+        self.feature(lsp.TEXT_DOCUMENT_RANGE_FORMATTING)(self.thread()(self._protocol_handler(self.format_range)))
 
     @staticmethod
     def _protocol_handler(method):
@@ -357,6 +361,39 @@ class BtrcLanguageServer(LanguageServer):
     def code_action(self, params: lsp.CodeActionParams):
         result = self._cached_current_result(params)
         return self.code_actions.get_code_actions(result, params) if result else []
+
+    def format_document(self, params: lsp.DocumentFormattingParams) -> list[lsp.TextEdit] | None:
+        source = self._document_source(params.text_document.uri)
+        if source is None:
+            return None
+        edits, refusal = self.formatting.format_document(
+            self.analyzer.path_from_uri(params.text_document.uri), source, params.options
+        )
+        return self._formatting_result(edits, refusal)
+
+    def format_range(self, params: lsp.DocumentRangeFormattingParams) -> list[lsp.TextEdit] | None:
+        source = self._document_source(params.text_document.uri)
+        if source is None:
+            return None
+        edits, refusal = self.formatting.format_range(
+            self.analyzer.path_from_uri(params.text_document.uri), source, params.range, params.options
+        )
+        return self._formatting_result(edits, refusal)
+
+    def _document_source(self, uri: str) -> str | None:
+        try:
+            return self.workspace.get_text_document(uri).source
+        except Exception:
+            with self._state_lock:
+                return self._document_sources.get(uri)
+
+    def _formatting_result(self, edits: list[lsp.TextEdit], refusal: str | None) -> list[lsp.TextEdit] | None:
+        """Edits for the client, or none with the refusal logged where the client shows server messages."""
+
+        if refusal is None:
+            return edits
+        self.window_log_message(lsp.LogMessageParams(type=lsp.MessageType.Warning, message=refusal))
+        return None
 
     def initialize(self, params: lsp.InitializeParams) -> None:
         """Take ``btrc.target`` from ``initializationOptions.target`` (§1.10)."""

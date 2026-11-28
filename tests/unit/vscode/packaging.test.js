@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 
-const extensionSource = path.resolve(__dirname, '..', '..', 'devex', 'vscode');
+const extensionSource = path.resolve(__dirname, '..', '..', '..', 'src', 'devex', 'vscode');
 
 test('packaging entry point delegates one transaction to ExtensionBundler', () => {
     const source = fs.readFileSync(

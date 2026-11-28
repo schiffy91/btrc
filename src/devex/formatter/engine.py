@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from itertools import pairwise, zip_longest
 from typing import ClassVar
 
@@ -562,11 +563,91 @@ class BtrcFormatter:
         self.style = style or StyleConfig()
 
     def format(self, source: str, filename: str = "<memory>") -> str:
+        formatted, _accepted = self._format_validated(source, filename)
+        return formatted
+
+    def format_lines(self, source: str, first_line: int, last_line: int, filename: str = "<memory>") -> str:
+        """Reformat only the changes that touch lines ``first_line`` to ``last_line`` (1-based, inclusive).
+
+        Indentation and layout depend on the whole file, so the whole file is
+        formatted and the changed line runs that overlap the range are kept;
+        every other line stays as written. The result is checked like a full
+        format: a range whose edit alone would change the token stream or the
+        comments, such as half of a regrouped import block, is refused.
+        """
+        if first_line < 1 or last_line < first_line:
+            raise ValueError("a line range starts at 1 and does not end before it starts")
+        formatted, accepted = self._format_validated(source, filename)
+        if formatted == source:
+            return source
+        before = self.physical_lines(source)
+        first, last = first_line - 1, last_line - 1
+        pieces: list[str] = []
+        kept = 0
+        for start, end, replacement in self.changed_runs(source, formatted):
+            touches = start <= last and (end - 1 >= first if end > start else start >= first)
+            if touches:
+                pieces.extend(before[kept:start])
+                pieces.extend(replacement)
+                kept = end
+        pieces.extend(before[kept:])
+        partial = "".join(pieces)
+        if partial in (source, formatted):
+            return partial
+        line = self.first_changed_line(source, partial)
+        if self._validated_tokens(partial, filename) not in accepted:
+            raise FormatError("formatting only this range would change the compiler token stream", line, 1)
+        if SourceView(partial).comments() != SourceView(source).comments():
+            raise FormatError("formatting only this range would change comment contents or order", line, 1)
+        return partial
+
+    @classmethod
+    def changed_runs(cls, before: str, after: str) -> list[tuple[int, int, list[str]]]:
+        """The runs of physical lines that differ: ``(start, end, replacement lines)``, 0-based, end exclusive.
+
+        A run that replaces as many lines as it removes and keeps each line's
+        text apart from whitespace is split into one run per line, so a
+        re-indented block is a series of independent line edits.
+        """
+        old = cls.physical_lines(before)
+        new = cls.physical_lines(after)
+        runs: list[tuple[int, int, list[str]]] = []
+        for tag, start, end, new_start, new_end in SequenceMatcher(a=old, b=new, autojunk=False).get_opcodes():
+            if tag == "equal":
+                continue
+            replacement = new[new_start:new_end]
+            removed = old[start:end]
+            if len(removed) == len(replacement) and all(
+                "".join(left.split()) == "".join(right.split()) for left, right in zip(removed, replacement)
+            ):
+                runs.extend(
+                    (start + offset, start + offset + 1, [right])
+                    for offset, (left, right) in enumerate(zip(removed, replacement))
+                    if left != right
+                )
+            else:
+                runs.append((start, end, replacement))
+        return runs
+
+    @staticmethod
+    def physical_lines(source: str) -> list[str]:
+        """The source split after each LF, keeping the terminators: the lines an editor counts."""
+
+        lines = source.split("\n")
+        result = [line + "\n" for line in lines[:-1]]
+        if lines[-1]:
+            result.append(lines[-1])
+        return result
+
+    def _format_validated(self, source: str, filename: str) -> tuple[str, set]:
+        """The formatted source and the token signatures a valid result may have."""
+
         original_tokens = self._validated_tokens(source, filename)
         grouped_source = self._normalize_import_groups(source)
         grouped_tokens = (
             original_tokens if grouped_source == source else self._validated_tokens(grouped_source, filename)
         )
+        accepted = {original_tokens, grouped_tokens}
         original_comments = SourceView(source).comments()
         formatted = source
         for _ in range(6):
@@ -584,9 +665,8 @@ class BtrcFormatter:
             raise FormatError("formatter did not converge")
 
         if formatted == source:
-            return source
+            return source, accepted
         formatted_tokens = self._validated_tokens(formatted, filename)
-        accepted = {original_tokens, grouped_tokens}
         if formatted_tokens not in accepted:
             line = self.first_changed_line(source, formatted)
             if formatted_tokens[0] in {tokens for tokens, _ in accepted}:
@@ -595,7 +675,7 @@ class BtrcFormatter:
         if SourceView(formatted).comments() != original_comments:
             line = self.first_changed_line(source, formatted)
             raise FormatError("formatting would change comment contents or order", line, 1)
-        return formatted
+        return formatted, accepted
 
     def _format_labels(self, source: str) -> str:
         view = SourceView(source)

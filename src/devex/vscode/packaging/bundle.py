@@ -82,6 +82,8 @@ class ExtensionBundler:
         self._copy_tree(source / "runtime" / "windows-win32", target / "src" / "runtime" / "windows-win32")
         self._copy_tree(source / "language", target / "src" / "language")
         self._copy_tree(source / "devex" / "lsp", target / "src" / "devex" / "lsp")
+        # The language server formats documents with btrc-format's engine.
+        self._copy_tree(source / "devex" / "formatter", target / "src" / "devex" / "formatter")
         self._copy_tree(
             source / "devex" / "debug",
             target / "src" / "devex" / "debug",

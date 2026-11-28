@@ -112,6 +112,7 @@ def test_extension_packaging_stages_lsp_payload(tmp_path):
     bundle_root = extension_root / "server"
 
     assert (bundle_root / "src" / "devex" / "lsp" / "__main__.py").exists()
+    assert (bundle_root / "src" / "devex" / "formatter" / "engine.py").exists()
     compiler_root = bundle_root / "src" / "compiler" / "python"
     assert (compiler_root / "application" / "compiler.py").exists()
     assert (compiler_root / "application" / "pipeline.py").exists()

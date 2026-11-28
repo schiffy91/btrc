@@ -50,9 +50,28 @@
         "path": "./config/grammar.json"
       }
     ],
+    "commands": [
+      {
+        "command": "btrc.formatDocument",
+        "title": "Format Document",
+        "category": "btrc"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "btrc.formatDocument",
+          "when": "editorLangId == btrc"
+        }
+      ]
+    },
     "configurationDefaults": {
       "[btrc]": {
-        "editor.semanticHighlighting.enabled": true
+        "editor.semanticHighlighting.enabled": true,
+        "editor.defaultFormatter": "btrc-dev.btrc",
+        "editor.formatOnSave": true,
+        "editor.insertSpaces": false,
+        "editor.tabSize": 4
       }
     },
     "breakpoints": [
@@ -215,7 +234,7 @@
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "esbuild-base": "esbuild ./src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node",
-    "esbuild-test-modules": "esbuild ./src/language_server/launcher.ts ./src/language_server/session.ts ./src/language_server/target.ts ./src/debugger/launcher.ts ./src/runtime/process.ts ./src/runtime/python.ts --bundle --outbase=src --outdir=out --external:vscode --format=cjs --platform=node",
+    "esbuild-test-modules": "esbuild ./src/language_server/launcher.ts ./src/language_server/session.ts ./src/language_server/target.ts ./src/language_server/formatting.ts ./src/debugger/launcher.ts ./src/runtime/process.ts ./src/runtime/python.ts --bundle --outbase=src --outdir=out --external:vscode --format=cjs --platform=node",
     "compile": "node -e \"require('node:fs').rmSync('out',{recursive:true,force:true})\" && npm run esbuild-base",
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck && npm run compile && npm run esbuild-test-modules && node --test ../../../tests/unit/vscode/*.test.js",
