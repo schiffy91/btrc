@@ -104,6 +104,8 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 
 	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { self.nativeControl(); return self._view.onMagnify(handler, owner); }
 
+	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { self.nativeControl(); return self._view.onTouch(handler, owner); }
+
 	public void cancelPointerCapture() { self._view.cancelPointerCapture(); }
 
 	public void setVisible(bool visible) { self.nativeControl(); self._view.setVisible(visible); }

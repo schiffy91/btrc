@@ -1093,6 +1093,14 @@ void btrcShimFileDialogRelease(BtrcShimFileDialog* dialog) {
 
 int btrcShimAutomationDisplay(void) { return BTRC_SHIM_DISPLAY_WIN32; }
 
+/* A precision touchpad's contacts reach an application only as Raw Input HID
+ * reports, which the provider does not parse; touchscreen WM_POINTER input
+ * arrives as the mouse. */
+int btrcShimTouchCapability(void) { return 0; }
+const char* btrcShimTouchLimitation(void) {
+	return "Windows delivers precision touchpad contacts only as Raw Input HID reports, which the provider does not parse, and touchscreens arrive as the mouse";
+}
+
 unsigned int btrcShimWindowNamed(const char* title) {
 	wchar_t* wanted = btrcWinWide(title);
 	unsigned int found = 0u;

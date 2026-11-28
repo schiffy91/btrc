@@ -1,0 +1,229 @@
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Testing;
+import Library.UI.Native.App;
+import Library.UI.Native.TouchGestures;
+import Library.UI.Native.TouchRecording;
+
+/* Recorded trackpad sequences replayed headless through the shim's frame
+ * assembly into the stdlib recognizers. A 100 by 80 point surface, frames
+ * 10 ms apart. */
+
+class Log {
+	public Vector<string> lines = [];
+
+	class string fixed(double value) {
+		long long hundredths = (long long)Math.roundDouble(value * 100.0);
+		string sign = hundredths < 0LL ? "-" : "";
+		long long magnitude = hundredths < 0LL ? -hundredths : hundredths;
+		long long fraction = magnitude % 100LL;
+		return f"{sign}{magnitude / 100LL}.{fraction < 10LL ? "0" : ""}{fraction}";
+	}
+
+	class string phase(AppGesturePhase phase) {
+		if (phase == APP_GESTURE_BEGAN) { return "began"; }
+		if (phase == APP_GESTURE_CHANGED) { return "changed"; }
+		if (phase == APP_GESTURE_ENDED) { return "ended"; }
+		if (phase == APP_GESTURE_CANCELLED) { return "cancelled"; }
+		return "none";
+	}
+
+	public void add(string line) { self.lines.push(line); }
+
+	public int count(string prefix) {
+		int found = 0;
+		for line in self.lines { if (line.startsWith(prefix)) { found++; } }
+		return found;
+	}
+
+	public string last(string prefix) {
+		string found = "";
+		for line in self.lines { if (line.startsWith(prefix)) { found = line; } }
+		return found;
+	}
+}
+
+class PinchLog implements IPinchGestureHandler {
+	private Log _log;
+	public PinchLog(Log log) { self._log = log; }
+
+	public void pinch(PinchGesture gesture) { self._log.add(f"pinch {Log.phase(gesture.phase)} fingers={gesture.fingers} scale={Log.fixed(gesture.scale)} centroid={Log.fixed(gesture.centroidX)},{Log.fixed(gesture.centroidY)} velocity={Log.fixed(gesture.velocity)}"); }
+}
+
+class PanLog implements IPanGestureHandler {
+	private Log _log;
+	public PanLog(Log log) { self._log = log; }
+
+	public void pan(PanGesture gesture) { self._log.add(f"pan {Log.phase(gesture.phase)} fingers={gesture.fingers} translation={Log.fixed(gesture.translationX)},{Log.fixed(gesture.translationY)} velocity={Log.fixed(gesture.velocityX)},{Log.fixed(gesture.velocityY)}"); }
+}
+
+class RotateLog implements IRotateGestureHandler {
+	private Log _log;
+	public RotateLog(Log log) { self._log = log; }
+
+	public void rotate(RotateGesture gesture) { self._log.add(f"rotate {Log.phase(gesture.phase)} rotation={Log.fixed(gesture.rotation)} velocity={Log.fixed(gesture.velocity)}"); }
+}
+
+class SwipeLog implements ISwipeGestureHandler {
+	private Log _log;
+	public SwipeLog(Log log) { self._log = log; }
+
+	public void swipe(SwipeGesture gesture) { self._log.add(f"swipe direction={(int)gesture.direction} fingers={gesture.fingers} velocity={Log.fixed(gesture.velocityX)},{Log.fixed(gesture.velocityY)}"); }
+}
+
+/* A custom recognizer: three fingers travelling a quarter of the surface
+ * sideways turn one page, once per stream. */
+class ThreeFingerPager implements ITouchGestureRecognizer {
+	public int page = 0;
+	private bool _armed = false;
+	private bool _turned = false;
+	private double _startX = 0.0;
+	private double _surfaceWidth = 0.0;
+
+	public void touches(AppTouchEvent event) {
+		var cluster = TouchCluster.of(event);
+		if (cluster.count() == 0 || event.isCancelled()) { self._armed = false; self._turned = false; return; }
+		if (cluster.count() != 3) { self._armed = false; return; }
+		if (!self._armed) { self._armed = true; self._startX = cluster.centroidX; self._surfaceWidth = event.surfaceWidth; return; }
+		if (self._turned) { return; }
+		double travel = cluster.centroidX - self._startX;
+		if (Math.absDouble(travel) < self._surfaceWidth * 0.25) { return; }
+		self.page += travel < 0.0 ? 1 : -1;
+		self._turned = true;
+	}
+
+	public void reset() { self._armed = false; self._turned = false; }
+}
+
+class Sequences {
+	/* Two fingers starting `spread` apart around (cx, cy), opening to
+	 * `scale` times that and turning `turn` radians over `steps` frames, then
+	 * resting `rest` seconds before lifting. */
+	class TouchRecording twoFingers(double spread, double scale, double turn, int steps, double rest) {
+		var recording = TouchRecording(100.0, 80.0);
+		double cx = 50.0;
+		double cy = 40.0;
+		for (int step = 0; step <= steps; step++) {
+			double progress = (double)step / (double)steps;
+			double half = spread * (1.0 + (scale - 1.0) * progress) * 0.5;
+			double angle = -turn * progress;
+			double dx = half * Math.cosDouble(angle);
+			double dy = half * Math.sinDouble(angle);
+			var phase = step == 0 ? APP_TOUCH_BEGAN : APP_TOUCH_MOVED;
+			recording.frame((double)step * 0.01).touch(1LL, phase, (cx - dx) / 100.0, (cy - dy) / 80.0).touch(2LL, phase, (cx + dx) / 100.0, (cy + dy) / 80.0);
+		}
+		double angle = -turn;
+		double half = spread * scale * 0.5;
+		double dx = half * Math.cosDouble(angle);
+		double dy = half * Math.sinDouble(angle);
+		recording.frame((double)steps * 0.01 + rest).touch(1LL, APP_TOUCH_ENDED, (cx - dx) / 100.0, (cy - dy) / 80.0).touch(2LL, APP_TOUCH_ENDED, (cx + dx) / 100.0, (cy + dy) / 80.0);
+		return recording;
+	}
+
+	/* Three fingers in a row moving `distance` points along x over `steps`
+	 * frames; the last frame ends them, or cancels them when `cancel`. */
+	class TouchRecording threeFingers(double distance, int steps, bool cancel) {
+		var recording = TouchRecording(100.0, 80.0);
+		for (int step = 0; step <= steps + 1; step++) {
+			double x = 50.0 + distance * (double)(step > steps ? steps : step) / (double)steps;
+			var phase = step == 0 ? APP_TOUCH_BEGAN : (step > steps ? (cancel ? APP_TOUCH_CANCELLED : APP_TOUCH_ENDED) : APP_TOUCH_MOVED);
+			recording.frame((double)step * 0.01);
+			for (long long id = 1LL; id <= 3LL; id++) { recording.touch(id, phase, (x + (double)(id - 2LL) * 10.0) / 100.0, 0.5); }
+		}
+		return recording;
+	}
+}
+
+void pinchAndRotate() {
+	var log = Log();
+	var gestures = TouchGestureSet().add(PinchGestureRecognizer(PinchLog(log))).add(RotateGestureRecognizer(RotateLog(log))).add(PanGestureRecognizer(PanLog(log), 2));
+	var recording = Sequences.twoFingers(20.0, 2.0, Math.PIDouble() / 2.0, 20, 0.0);
+	Expect.intEq(recording.replay(gestures), 22, "every frame reaches the set");
+	Expect.intEq(log.count("pinch began"), 1, "the pinch begins once");
+	Expect.intEq(log.count("pinch ended"), 1, "the pinch ends once");
+	Expect.intEq(log.count("rotate began"), 1, "the rotation runs at the same time");
+	Expect.intEq(log.count("pan "), 0, "fingers turning about a still centroid do not pan");
+	Expect.contains(log.last("pinch ended"), "scale=2.00", "the pinch doubles the spread");
+	Expect.contains(log.last("pinch ended"), "centroid=50.00,40.00");
+	Expect.contains(log.last("rotate ended"), "rotation=1.57", "a quarter turn counterclockwise");
+	Expect.isFalse(log.last("pinch ended").contains("velocity=0.00"), "a pinch lifted while moving keeps its velocity");
+	for line in log.lines { if (line.startsWith("pinch began") || line.startsWith("pinch ended") || line.startsWith("rotate began") || line.startsWith("rotate ended")) { printf("%s\n", line); } }
+
+	var rested = Log();
+	var still = TouchGestureSet().add(PinchGestureRecognizer(PinchLog(rested)));
+	Sequences.twoFingers(20.0, 1.5, 0.0, 10, 0.3).replay(still);
+	Expect.contains(rested.last("pinch ended"), "velocity=0.00", "fingers that rested before lifting have no momentum");
+}
+
+void swipeAndPager() {
+	var log = Log();
+	var pager = ThreeFingerPager();
+	var gestures = TouchGestureSet().add(SwipeGestureRecognizer(SwipeLog(log), 3)).add(PanGestureRecognizer(PanLog(log), 3)).add(pager).add(SwipeGestureRecognizer(SwipeLog(log), 2));
+	Sequences.threeFingers(-40.0, 8, false).replay(gestures);
+	Expect.intEq(log.count("swipe "), 1, "one three-finger swipe, and no two-finger one");
+	Expect.contains(log.last("swipe "), "direction=1 fingers=3", "the swipe goes left");
+	Expect.intEq(pager.page, 1, "the custom recognizer turns one page");
+	Expect.contains(log.last("pan ended"), "fingers=3 translation=-40.00,0.00");
+	printf("%s\n%s\n", log.last("swipe "), log.last("pan ended"));
+
+	var system = Log();
+	var cancelled = ThreeFingerPager();
+	var claimed = TouchGestureSet().add(PanGestureRecognizer(PanLog(system), 3)).add(cancelled);
+	Sequences.threeFingers(-10.0, 4, true).replay(claimed);
+	Expect.strEq(system.last("pan "), "pan cancelled fingers=3 translation=-10.00,0.00 velocity=0.00,0.00", "a system gesture cancels the stream");
+	Expect.intEq(cancelled.page, 0, "a cancelled stream turns no page");
+	printf("%s\n", system.last("pan "));
+}
+
+void panAcrossFingerCounts() {
+	var log = Log();
+	var gestures = TouchGestureSet().add(PanGestureRecognizer(PanLog(log), 1, 2));
+	var recording = TouchRecording(100.0, 80.0);
+	recording.frame(0.00).touch(7LL, APP_TOUCH_BEGAN, 0.10, 0.50);
+	recording.frame(0.01).touch(7LL, APP_TOUCH_MOVED, 0.20, 0.50);
+	/* A second finger lands far away: the centroid jumps, the translation must not. */
+	recording.frame(0.02).touch(8LL, APP_TOUCH_BEGAN, 0.80, 0.50);
+	recording.frame(0.03).touch(7LL, APP_TOUCH_MOVED, 0.30, 0.50).touch(8LL, APP_TOUCH_MOVED, 0.90, 0.50);
+	recording.frame(0.04).touch(7LL, APP_TOUCH_ENDED, 0.30, 0.50).touch(8LL, APP_TOUCH_ENDED, 0.90, 0.50);
+	recording.replay(gestures);
+	Expect.contains(log.last("pan ended"), "translation=20.00,0.00", "joining fingers rebase the centroid");
+	Expect.intEq(log.count("pan began"), 1);
+	printf("%s\n", log.last("pan ended"));
+}
+
+void parseWithoutSurface() { TouchRecording.parse("frame 0\n"); }
+
+void recordingText() {
+	string text = "# two fingers, the second resting\nsurface 100 80\nframe 0\ntouch 1 began 0.25 0.5\ntouch 2 began 0.75 0.5\nframe 0.01\ntouch 1 moved 0.3 0.5\nframe 0.02\ntouch 1 ended 0.3 0.5\ntouch 2 ended 0.75 0.5\n";
+	var recording = TouchRecording.parse(text);
+	Expect.intEq(recording.frameCount(), 3);
+	var again = TouchRecording.parse(recording.toText());
+	Expect.strEq(again.toText(), recording.toText(), "the text form round-trips");
+	var check = Expect();
+	var assembled = TouchFrameAssembler();
+	var modifiers = AppKeyModifiers(false, false, false, false);
+	check.isNull(assembled.add(AppTouch(1LL, APP_TOUCH_BEGAN, 0.25, 0.5, 25.0, 40.0), 0.0, 100.0, 80.0, modifiers, false));
+	check.notNull(assembled.add(AppTouch(2LL, APP_TOUCH_BEGAN, 0.75, 0.5, 75.0, 40.0), 0.0, 100.0, 80.0, modifiers, true));
+	var moved = assembled.add(AppTouch(1LL, APP_TOUCH_MOVED, 0.3, 0.5, 30.0, 40.0), 0.01, 100.0, 80.0, modifiers, true);
+	if (moved == null) { Expect.fail("a closed frame is returned"); return; }
+	Expect.intEq(moved.touches.length, 2, "an unreported active touch is carried");
+	var carried = moved.find(2LL);
+	if (carried == null) { Expect.fail("the resting touch keeps its id"); return; }
+	Expect.isTrue(carried.phase == APP_TOUCH_STATIONARY, "the resting touch is stationary");
+	var cancelled = assembled.cancelAll(0.02);
+	if (cancelled == null) { Expect.fail("active touches are cancelled"); return; }
+	Expect.intEq(cancelled.activeCount(), 0);
+	Expect.isTrue(cancelled.isCancelled());
+	Expect.isFalse(assembled.isActive());
+	check.isNull(assembled.cancelAll(0.03), "nothing is left to cancel");
+	Expect.throws(parseWithoutSurface, "surface comes first");
+}
+
+int main() {
+	pinchAndRotate();
+	swipeAndPager();
+	panAcrossFingerCounts();
+	recordingText();
+	printf("PASS: touch gestures\n");
+	return 0;
+}

@@ -335,6 +335,9 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 	NSMutableSet<NSNumber*>* held;
 	/* The keys the controls took, whose release is theirs too. */
 	NSMutableSet<NSNumber*>* taken;
+	/* Each finger's touch number, by the UITouch it is while it lasts. */
+	NSMutableDictionary<NSValue*, NSNumber*>* touchNumbers;
+	long long nextTouch;
 	unsigned long hoverGeneration;
 	/* How far the wheel's gesture under way has turned, of which every report is the whole. */
 	CGPoint turned;
@@ -357,6 +360,8 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 	window->owner = self;
 	window->held = [[NSMutableSet alloc] init];
 	window->taken = [[NSMutableSet alloc] init];
+	window->touchNumbers = [[NSMutableDictionary alloc] init];
+	window->nextTouch = 1;
 	native = window;
 	BtrcUIKitRootController* root = [[BtrcUIKitRootController alloc] init];
 	root->owner = self;
@@ -461,7 +466,46 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 - (void)dealloc {
 	[held release];
 	[taken release];
+	[touchNumbers release];
 	[super dealloc];
+}
+
+/* Every finger of the event as one direct-touch frame, in content points. */
+- (void)pushTouchFrame:(UIEvent*)event {
+	NSArray<UITouch*>* touches = event.allTouches.allObjects;
+	NSUInteger count = touches.count;
+	NSUInteger index = 0;
+	for (UITouch* touch in touches) {
+		NSValue* key = [NSValue valueWithNonretainedObject:touch];
+		NSNumber* number = touchNumbers[key];
+		if (number == nil) {
+			number = @(nextTouch++);
+			touchNumbers[key] = number;
+		}
+		unsigned int phase = BTRC_SHIM_TOUCH_STATIONARY;
+		switch (touch.phase) {
+		case UITouchPhaseBegan: phase = BTRC_SHIM_TOUCH_BEGAN; break;
+		case UITouchPhaseMoved: phase = BTRC_SHIM_TOUCH_MOVED; break;
+		case UITouchPhaseEnded: phase = BTRC_SHIM_TOUCH_ENDED; break;
+		case UITouchPhaseCancelled: phase = BTRC_SHIM_TOUCH_CANCELLED; break;
+		default: break;
+		}
+		if (phase == BTRC_SHIM_TOUCH_ENDED || phase == BTRC_SHIM_TOUCH_CANCELLED) { [touchNumbers removeObjectForKey:key]; }
+		CGPoint at = [touch locationInView:owner->content];
+		BtrcShimEvent frame;
+		memset(&frame, 0, sizeof frame);
+		frame.type = BTRC_SHIM_EVENT_TOUCH;
+		frame.window = owner->identifier;
+		frame.x = (float)at.x;
+		frame.y = (float)at.y;
+		frame.modifiers = btrcUIKitModifierBits(event.modifierFlags);
+		frame.touchId = number.longLongValue;
+		frame.touchPhase = phase;
+		frame.touchKind = BTRC_SHIM_TOUCH_DIRECT;
+		frame.touchTime = touch.timestamp;
+		frame.touchRemaining = (unsigned int)(count - ++index);
+		btrcUIKitPush(&frame, NULL);
+	}
 }
 
 - (void)leave {
@@ -488,6 +532,7 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 
 - (void)observeTouches:(UIEvent*)event {
 	unsigned int modifiers = btrcUIKitModifierBits(event.modifierFlags);
+	[self pushTouchFrame:event];
 	for (UITouch* touch in event.allTouches) {
 		if (touch.phase == UITouchPhaseBegan && primary == nil) { primary = touch; }
 		if (touch != primary) { continue; }
@@ -1323,6 +1368,10 @@ void btrcShimFileDialogRelease(BtrcShimFileDialog* dialog) {
 /* Automation. */
 
 int btrcShimAutomationDisplay(void) { return BTRC_SHIM_DISPLAY_IOS; }
+
+/* Every finger on the screen, as direct touches (UIKitShim's observeTouches). */
+int btrcShimTouchCapability(void) { return BTRC_SHIM_TOUCH_SUPPORTS_DIRECT; }
+const char* btrcShimTouchLimitation(void) { return "iOS has no indirect touch surface"; }
 
 static BtrcUIKitWindow* btrcUIKitWindowWith(unsigned int identifier) {
 	for (BtrcUIKitWindow* window in btrcUIKitWindows) {

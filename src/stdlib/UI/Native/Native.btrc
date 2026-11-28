@@ -123,6 +123,10 @@ class GUI {
 		return attachment;
 	}
 
+	/* Which raw touch streams IView.onTouch delivers on this target, and
+	 * why the others are missing. Needs no initialized application. */
+	class AppTouchCapability touchCapability() { return GUIProvider.touchCapability(); }
+
 	class void requestQuit() { GUIProvider.requireUIThread(); GUIApplicationSlot.require().requestQuit(); }
 
 	class void run() {

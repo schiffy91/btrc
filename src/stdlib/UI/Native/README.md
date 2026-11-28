@@ -128,6 +128,44 @@ return true to consume an event. A consumed press captures drag/release until
 release, focus loss, detach, cancellation or close. Coordinates are view-local,
 top-left logical points. `IWindow.onKey` routes keys before the focused control.
 
+`IView.onTouch` delivers raw touch frames (`AppTouchEvent`): every touch on
+the surface with a stable id, its phase (began, moved, stationary, ended,
+cancelled), its normalized position and the same position in points of the
+surface, and a monotonic timestamp. A stream belongs to the view whose
+handler consumed its first frame. `GUI.touchCapability()` says which streams
+the target delivers and why the others are missing:
+
+| Target | Touches |
+| --- | --- |
+| macOS | indirect (trackpad) through `NSTouch`, with the view's `allowedTouchTypes` set to indirect |
+| iOS | direct (screen), every finger of each `UIEvent` |
+| Linux (Wayland) | none: Wayland gives clients no raw touchpad contacts, and `wl_touch` is not bound yet |
+| Windows | none: precision-touchpad contacts come only as Raw Input HID reports, which the provider does not parse |
+| Android | none: the view bridge forwards only the first pointer of a `MotionEvent`, as the mouse |
+
+On the other targets `onTouch` subscriptions are accepted and never called.
+Scroll (with phase and momentum phase) and magnify events keep arriving for
+mice and for the same fingers.
+
+`Library.UI.Native.TouchGestures` recognizes gestures from those frames: a
+`TouchGestureSet` hands each frame to every recognizer it holds, so they run
+at the same time. `PinchGestureRecognizer` (scale and centroid),
+`PanGestureRecognizer` (centroid translation for a range of finger counts),
+`RotateGestureRecognizer` and `SwipeGestureRecognizer` each take a finger
+count and report a phase and a velocity, which an ended gesture can hand to
+momentum. A custom recognizer implements `ITouchGestureRecognizer` and can
+measure with `TouchCluster` and `TouchVelocity`. On macOS the system keeps
+the trackpad's three- and four-finger swipes when they are turned on in
+System Settings: the view sees those touches cancelled, so a recognizer with
+the same finger count reports `APP_GESTURE_CANCELLED` or nothing. Keep
+another path to anything such a gesture does.
+
+`Library.UI.Native.TouchRecording` replays a recorded stream headless.
+`TouchRecording.parse` reads a small text form (`surface`, `frame` and
+`touch` lines) and `replay` runs it through the `TouchFrameAssembler` the shim
+provider builds frames with; [TouchGestures.btrc](../../../../tests/corpus/stdlib/TouchGestures.btrc)
+is the example.
+
 `GUI.chooseDirectory(request)` runs the provider's modal directory picker
 (see `IDirectoryPicker.btrc`). `GUI.chooseFile(request)` runs the provider's
 modal file and folder picker (see `IFilePicker.btrc`), supporting single/multiple

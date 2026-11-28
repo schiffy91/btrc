@@ -36,6 +36,11 @@ class GUIProvider {
 		return ShimApplication(workCapacity);
 	}
 
+	class AppTouchCapability touchCapability() {
+		int bits = btrcShimTouchCapability();
+		return AppTouchCapability((bits & (int)BTRC_SHIM_TOUCH_SUPPORTS_INDIRECT) != 0, (bits & (int)BTRC_SHIM_TOUCH_SUPPORTS_DIRECT) != 0, Strings.copy((char*)btrcShimTouchLimitation()));
+	}
+
 	class IShimApplication shimApplication(IApplication? application) {
 		var shim = (IShimApplication?)application;
 		if (shim == null) { throw "GUI application belongs to another provider"; }

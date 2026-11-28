@@ -151,6 +151,8 @@ class StuckView implements IMacOSView {
 
 	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self._view.onMagnify(handler, owner); }
 
+	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self._view.onTouch(handler, owner); }
+
 	public CallbackCancellation close() { self._closing = true; return self.pollClose(); }
 
 	public CallbackCancellation pollClose() {

@@ -43,6 +43,22 @@ typedef struct BtrcShimEvent {
 	 * value asked for. */
 	double value;
 	const char* text;
+	/* For BTRC_SHIM_EVENT_TOUCH, one touch of a frame: its id, stable while
+	 * the touch lasts; a BtrcShimTouchPhase and a BtrcShimTouchKind; where it
+	 * is (a direct touch in x and y, in content points; an indirect one in
+	 * touchX and touchY, from 0 to 1 across a surface touchWidth by
+	 * touchHeight points with its origin at the top-left); the frame's
+	 * monotonic time in seconds; and how many touches of the same frame
+	 * follow it, 0 for its last. */
+	long long touchId;
+	unsigned int touchPhase;
+	unsigned int touchKind;
+	double touchX;
+	double touchY;
+	double touchWidth;
+	double touchHeight;
+	double touchTime;
+	unsigned int touchRemaining;
 } BtrcShimEvent;
 
 enum BtrcShimEventType {
@@ -97,7 +113,30 @@ enum BtrcShimEventType {
 	/* A web view's page posted the JSON in `text`; a web view decided the
 	 * navigation to the address in `text` as data1 says (GtkWeb.h). */
 	BTRC_SHIM_EVENT_CONTROL_WEB_MESSAGE,
-	BTRC_SHIM_EVENT_CONTROL_WEB_NAVIGATION
+	BTRC_SHIM_EVENT_CONTROL_WEB_NAVIGATION,
+	/* One touch of a frame (the touch fields above). A frame lists every
+	 * touch whose state changed; the provider carries the others as
+	 * stationary. */
+	BTRC_SHIM_EVENT_TOUCH
+};
+
+enum BtrcShimTouchPhase {
+	BTRC_SHIM_TOUCH_BEGAN = 0,
+	BTRC_SHIM_TOUCH_MOVED,
+	BTRC_SHIM_TOUCH_STATIONARY,
+	BTRC_SHIM_TOUCH_ENDED,
+	BTRC_SHIM_TOUCH_CANCELLED
+};
+
+enum BtrcShimTouchKind {
+	BTRC_SHIM_TOUCH_INDIRECT = 0,
+	BTRC_SHIM_TOUCH_DIRECT = 1
+};
+
+/* Bits of btrcShimTouchCapability. */
+enum BtrcShimTouchSupport {
+	BTRC_SHIM_TOUCH_SUPPORTS_INDIRECT = 1,
+	BTRC_SHIM_TOUCH_SUPPORTS_DIRECT = 2
 };
 
 /* A BTRC_SHIM_EVENT_CONTROL_SLIDER_CHANGED event's data1: how the person
@@ -217,6 +256,11 @@ void btrcShimWindowClearComposition(BtrcShimWindow* window);
 void btrcShimWindowSetTextInputArea(BtrcShimWindow* window, int x, int y, int width, int height);
 
 unsigned int btrcShimModState(void);
+/* Which touch streams this platform delivers as BTRC_SHIM_EVENT_TOUCH, as
+ * BtrcShimTouchSupport bits, and when one is missing, why: a static string.
+ * Both hold before btrcShimInit. */
+int btrcShimTouchCapability(void);
+const char* btrcShimTouchLimitation(void);
 bool btrcShimSetClipboardText(const char* text);
 bool btrcShimHasClipboardText(void);
 /* One line of text in the system's font, `pixelSize` pixels high and bold

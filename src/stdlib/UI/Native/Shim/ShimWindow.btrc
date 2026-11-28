@@ -8,6 +8,7 @@ import Library.UI.Native.App;
 import Library.Media.Image;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.IView;
+import Library.UI.Native.TouchRecording;
 import Library.UI.Native.ControlEventQueue;
 import Library.UI.Native.Shim;
 import Library.UI.Native.Shim.ShimControls;
@@ -100,6 +101,14 @@ class ShimKeys {
 		return APP_KEY_UNKNOWN;
 	}
 
+	class AppTouchPhase touchPhase(unsigned int phase) {
+		if (phase == (unsigned int)BTRC_SHIM_TOUCH_BEGAN) { return APP_TOUCH_BEGAN; }
+		if (phase == (unsigned int)BTRC_SHIM_TOUCH_MOVED) { return APP_TOUCH_MOVED; }
+		if (phase == (unsigned int)BTRC_SHIM_TOUCH_STATIONARY) { return APP_TOUCH_STATIONARY; }
+		if (phase == (unsigned int)BTRC_SHIM_TOUCH_ENDED) { return APP_TOUCH_ENDED; }
+		return APP_TOUCH_CANCELLED;
+	}
+
 	class AppKeyModifiers modifiers(unsigned int mod) { return AppKeyModifiers((mod & (unsigned int)BTRC_SHIM_MOD_SHIFT) != 0u, (mod & (unsigned int)BTRC_SHIM_MOD_CTRL) != 0u, (mod & (unsigned int)BTRC_SHIM_MOD_ALT) != 0u, (mod & (unsigned int)BTRC_SHIM_MOD_GUI) != 0u); }
 
 	class AppPointerButton button(unsigned int button) {
@@ -172,6 +181,10 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	private int _captureInputViewId = 0;
 	private int _captureInputIndex = -1;
 	private AppPointerButton _captureButton = APP_POINTER_BUTTON_NONE;
+	private TouchFrameAssembler _touchFrames = TouchFrameAssembler();
+	private int _touchViewId = 0;
+	private int _touchInputIndex = -1;
+	private double _touchTime = 0.0;
 	private Vector<int> _hoveredViews = [];
 	private bool _pointerInside = false;
 	private bool _dark = true;
@@ -708,7 +721,81 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		self._captureButton = APP_POINTER_BUTTON_NONE;
 	}
 
+	/* One touch of a frame. Direct touches arrive in content points and are
+	 * normalized over the content until routing moves them into a view. */
+	private void deliverTouch(BtrcShimEvent* event) {
+		if (!self._host.eligible) { self.cancelTouches(); return; }
+		bool direct = event->touchKind == (unsigned int)BTRC_SHIM_TOUCH_DIRECT;
+		double width = direct ? self._host.width : event->touchWidth;
+		double height = direct ? self._host.height : event->touchHeight;
+		double x = direct ? (double)event->x : event->touchX * width;
+		double y = direct ? (double)event->y : event->touchY * height;
+		double normalizedX = direct ? (width > 0.0 ? x / width : 0.0) : event->touchX;
+		double normalizedY = direct ? (height > 0.0 ? y / height : 0.0) : event->touchY;
+		var touch = AppTouch(event->touchId, ShimKeys.touchPhase(event->touchPhase), normalizedX, normalizedY, x, y, direct ? APP_TOUCH_DIRECT : APP_TOUCH_INDIRECT);
+		self._modifiers = ShimKeys.modifiers(event->modifiers);
+		self._touchTime = event->touchTime;
+		var frame = self._touchFrames.add(touch, event->touchTime, width, height, self._modifiers, event->touchRemaining == 0u);
+		if (frame != null) { self.routeTouches(frame); }
+	}
+
+	/* A stream belongs to the input that consumes its first frame: the
+	 * deepest view under the first touch when direct, under the pointer when
+	 * indirect. It keeps the rest of the stream wherever the fingers go. */
+	private void routeTouches(AppTouchEvent frame) {
+		bool ending = frame.activeCount() == 0;
+		if (self._touchViewId != 0) {
+			var located = self.locate(self._touchViewId);
+			if (located != null) {
+				var inputs = located.view.node().inputs();
+				if (self._touchInputIndex >= 0 && self._touchInputIndex < inputs.length) {
+					var input = inputs.get(self._touchInputIndex);
+					if (input.isOpen()) { input.deliverTouches(self.localTouches(frame, located)); }
+				}
+			}
+			if (ending) { self._touchViewId = 0; self._touchInputIndex = -1; }
+			return;
+		}
+		if (ending || frame.touches.isEmpty()) { return; }
+		var first = frame.touches.get(0);
+		bool direct = first.kind == APP_TOUCH_DIRECT;
+		var path = self.hitPath(direct ? first.x : self._pointerX, direct ? first.y : self._pointerY);
+		for (int index = path.length - 1; index >= 0; index--) {
+			var hit = path.get(index);
+			var inputs = hit.view.node().inputs();
+			for (int inputIndex = 0; inputIndex < inputs.length; inputIndex++) {
+				var input = inputs.get(inputIndex);
+				if (!input.handlesTouches() || !input.isOpen()) { continue; }
+				if (input.deliverTouches(self.localTouches(frame, hit))) { self._touchViewId = hit.view.node().id; self._touchInputIndex = inputIndex; return; }
+			}
+		}
+	}
+
+	/* Direct touches in the view's own points and size; indirect ones keep the surface's. */
+	private AppTouchEvent localTouches(AppTouchEvent frame, ShimHit hit) {
+		if (frame.touches.isEmpty() || frame.touches.get(0).kind != APP_TOUCH_DIRECT) { return frame; }
+		double width = hit.view.node().width;
+		double height = hit.view.node().height;
+		Vector<AppTouch> touches = [];
+		for touch in frame.touches {
+			double x = touch.x - hit.originX;
+			double y = touch.y - hit.originY;
+			touches.push(AppTouch(touch.id, touch.phase, width > 0.0 ? x / width : 0.0, height > 0.0 ? y / height : 0.0, x, y, APP_TOUCH_DIRECT));
+		}
+		return AppTouchEvent(frame.timestamp, touches, width, height, frame.modifiers);
+	}
+
+	/* End a stream the window lost (focus, eligibility, close) with every
+	 * active touch cancelled. */
+	private void cancelTouches() {
+		var frame = self._touchFrames.cancelAll(self._touchTime, self._modifiers);
+		if (frame != null) { self.routeTouches(frame); }
+		self._touchViewId = 0;
+		self._touchInputIndex = -1;
+	}
+
 	private void cancelCapture() {
+		self.cancelTouches();
 		if (self._captureInputViewId != 0) {
 			var located = self.locate(self._captureInputViewId);
 			if (located != null) {
@@ -861,6 +948,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_SHOWN) { self._visible = true; self.refreshInteraction(); self.layoutRoot(); self._host.invalidation.mark(); return; }
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_HIDDEN) { self._visible = false; self.refreshInteraction(); return; }
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_MINIMIZED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_RESTORED) { self.refreshInteraction(); self._host.invalidation.mark(); return; }
+		if (type == (unsigned int)BTRC_SHIM_EVENT_TOUCH) { self.deliverTouch(event); return; }
 		if (!self._host.eligible) { return; }
 		if (event->control != 0u) {
 			int id = (int)event->control;

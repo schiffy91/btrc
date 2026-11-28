@@ -681,6 +681,12 @@ void btrcShimFileDialogRelease(BtrcShimFileDialog* dialog) {
 
 int btrcShimAutomationDisplay(void) { return BTRC_SHIM_DISPLAY_ANDROID; }
 
+/* Shim.java forwards the first pointer of each MotionEvent, as the mouse. */
+int btrcShimTouchCapability(void) { return 0; }
+const char* btrcShimTouchLimitation(void) {
+	return "The Android view bridge forwards only the first pointer of each MotionEvent, as the mouse";
+}
+
 unsigned int btrcShimWindowNamed(const char* title) {
 	for (BtrcShimWindow* window = btrcAndroidWindows; window != NULL; window = window->next) {
 		if (strcmp(window->title, title) == 0) { return window->id; }
