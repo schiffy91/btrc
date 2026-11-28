@@ -1440,7 +1440,10 @@ class GpuLowerer {
 			self.context.consultSource(self.context.sourceFileForLine(entry.sourceLine));
 			if (!self.packed.has(entry.cName)) { self.packedOrder.push(entry.cName); }
 			self.packed.put(entry.cName, entry);
-			uniforms.push(IRNode.addressOf(IRNode.compoundLiteral(GpuLowerer.uniformCType(entry), uniformNames.get(stage), uniformValues.get(stage))));
+			Vector<string> literalNames = uniformNames.get(stage);
+			Vector<IRNode> literalValues = uniformValues.get(stage);
+			if (literalValues.length == 0) { GpuLowerer.zeroUniform(entry, literalNames, literalValues); }
+			uniforms.push(IRNode.addressOf(IRNode.compoundLiteral(GpuLowerer.uniformCType(entry), literalNames, literalValues)));
 		}
 		while (uniforms.length < 2) { uniforms.push(IRNode.literal("NULL")); }
 		Vector<string> fields = ["shaders", "uniforms", "resources", "resourceCount"];
@@ -1502,6 +1505,26 @@ class GpuLowerer {
 	}
 
 	/* ---- the C declarations of a unit ---- */
+
+	/* The zero initializer of a uniform block that takes no values. A block whose
+	 * first member is an array or aggregate cannot be `{0}`: gcc's -Wmissing-braces
+	 * rejects it, and positional braces trip -Wmissing-field-initializers.
+	 * Designating the first member, `.btrc_dispatch = {0}`, satisfies gcc and clang. */
+	class void zeroUniform(GpuEntryInfo entry, Vector<string> names, Vector<IRNode> values) {
+		GpuStructInfo? block = entry.uniformStruct;
+		if (block == null || block.fields.length == 0) { return; }
+		GpuType member = block.fields.get(0).type;
+		if (member.kind == "scalar" || member.kind == "atomic" || member.kind == "vector") { return; }
+		IRNode zero = IRNode.initializerList([IRNode.literal("0")]);
+		GpuType? inner = member.element;
+		while (member.kind == "array" && inner != null && (inner.kind == "array" || inner.kind == "struct" || inner.kind == "matrix")) {
+			zero = IRNode.initializerList([zero]);
+			member = inner;
+			inner = member.element;
+		}
+		names.push(block.fields.get(0).name);
+		values.push(zero);
+	}
 
 	class string uniformCType(GpuEntryInfo entry) {
 		GpuStructInfo? block = entry.uniformStruct;

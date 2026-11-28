@@ -711,8 +711,8 @@ class CallTargetResolver {
 			return signature == null ? null : signature.returnType;
 		}
 		string current = receiver.base;
-		while (current != "" && self.analyzed.classTable.has(current)) {
-			Node declaration = self.analyzed.classTable.get(current);
+		while (current != "" && (self.analyzed.classTable.has(current) || self.analyzed.genericClassTable.has(current))) {
+			Node declaration = self.analyzed.classTable.has(current) ? self.analyzed.classTable.get(current) : self.analyzed.genericClassTable.get(current);
 			for member in declaration.members() {
 				if (member.kind == NK_METHOD_DECL && member.name == method) { return member.returnType; }
 			}

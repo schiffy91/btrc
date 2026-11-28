@@ -1302,7 +1302,11 @@ class GpuLowerer:
             self._session.consult_source(entry.source_file)
             self._packed[entry.c_name] = entry
             literal_uniforms.append(
-                IRAddressOf(expr=IRCompoundLiteral(c_type=CType(text=self.uniform_c_type(entry)), fields=fields))
+                IRAddressOf(
+                    expr=IRCompoundLiteral(
+                        c_type=CType(text=self.uniform_c_type(entry)), fields=fields or self._zero_fields(entry)
+                    )
+                )
             )
         literal_uniforms += [IRLiteral(text="NULL")] * (2 - len(literal_uniforms))
         fields: list[tuple[str, IRExpr]] = [
@@ -1380,6 +1384,24 @@ class GpuLowerer:
         )
 
     # ---- the C declarations of a unit -----------------------------------
+
+    @staticmethod
+    def _zero_fields(entry: GpuEntryInfo) -> list[tuple[str, IRExpr]]:
+        """The zero initializer of a uniform block that takes no values.
+
+        A block whose first member is an array or aggregate cannot be ``{0}``: gcc's ``-Wmissing-braces``
+        rejects it, and positional braces would trip ``-Wmissing-field-initializers``. Designating the first
+        member, ``.btrc_dispatch = {0}``, satisfies both gcc and clang.
+        """
+        members = entry.uniform_struct.fields
+        if not members or members[0].type.kind in ("scalar", "atomic", "vector"):
+            return []
+        zero: IRExpr = IRInitializerList(elements=[IRLiteral(text="0")])
+        member = members[0].type
+        while member.kind == "array" and member.element.kind in ("array", "struct", "matrix"):
+            zero = IRInitializerList(elements=[zero])
+            member = member.element
+        return [(members[0].name, zero)]
 
     @staticmethod
     def uniform_c_type(entry: GpuEntryInfo) -> str:
