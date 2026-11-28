@@ -33,30 +33,13 @@ class CycleReturnBoundaryLowerer {
 
 	public CycleReturnBoundaryLowerer() {}
 
-	private void collectDeclaredNames(IRNode? node) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_VAR_DECL) { self.localNames.put(node.name, true); }
-		self.collectDeclaredNames(node.left);
-		self.collectDeclaredNames(node.right);
-		self.collectDeclaredNames((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null));
-		self.collectDeclaredNames(node.expr);
-		self.collectDeclaredNames((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null));
-		self.collectDeclaredNames((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null));
-		self.collectDeclaredNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null));
-		self.collectDeclaredNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null));
-		self.collectDeclaredNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null));
-		self.collectDeclaredNames((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null));
-		self.collectDeclaredNames((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null));
-		self.collectDeclaredNames((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null));
-		self.collectDeclaredNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null));
-		self.collectDeclaredNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null));
-		self.collectDeclaredNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null));
-		self.collectDeclaredNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null));
-		self.collectDeclaredNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null));
-		self.collectDeclaredNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null));
-		for argument in node.args() { self.collectDeclaredNames(argument); }
-		for statement in node.stmts() { self.collectDeclaredNames(statement); }
+	private void collectDeclaredNames(IRNode? root) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_VAR_DECL) { self.localNames.put(node.name, true); }
+		}
 	}
 
 	private string nextReturnName() {
@@ -71,28 +54,15 @@ class CycleReturnBoundaryLowerer {
 		return "";
 	}
 
-	private bool containsCyclableRelease(IRNode? node) {
-		if (node == null) { return false; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_CALL && ((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") == "__btrc_arc_release" || (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") == "__btrc_arc_release_edge" || (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") == "__btrc_arc_replace_edge" || (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") == "__btrc_arc_try_replace_edge")) {
-			return true;
-		}
-		if (self.containsCyclableRelease(node.left) || self.containsCyclableRelease(node.right) || self.containsCyclableRelease((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null)) || self.containsCyclableRelease(node.expr) || self.containsCyclableRelease((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null)) || self.containsCyclableRelease((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null)) || self.containsCyclableRelease((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null)) || self.containsCyclableRelease((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null)) || self.containsCyclableRelease((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null)) || self.containsCyclableRelease((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null)) || self.containsCyclableRelease((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null)) || self.containsCyclableRelease((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null)) || self.containsCyclableRelease((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null)) || self.containsCyclableRelease((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null)) || self.containsCyclableRelease((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null)) || self.containsCyclableRelease((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null)) || self.containsCyclableRelease((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null)) || self.containsCyclableRelease((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null))) {
-			return true;
-		}
-		int index = 0;
-		while (index < node.args().length) {
-			if (self.containsCyclableRelease(node.args().get(index))) {
+	private bool containsCyclableRelease(IRNode? root) {
+		if (root == null) { return false; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			int domain = node.payloadDomain();
+			if (node.kind == IRK_CALL && ((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") == "__btrc_arc_release" || (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") == "__btrc_arc_release_edge" || (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") == "__btrc_arc_replace_edge" || (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") == "__btrc_arc_try_replace_edge")) {
 				return true;
 			}
-			index = index + 1;
-		}
-		index = 0;
-		while (index < node.stmts().length) {
-			if (self.containsCyclableRelease(node.stmts().get(index))) {
-				return true;
-			}
-			index = index + 1;
 		}
 		return false;
 	}
@@ -442,90 +412,25 @@ class CycleBoundaryLowerer {
 		return true;
 	}
 
-	private bool collectTopologyAliases(IRNode? node, Map<string, bool> aliases) {
-		if (node == null) { return false; }
-		int domain = node.payloadDomain();
+	private bool collectTopologyAliases(IRNode? root, Map<string, bool> aliases) {
+		if (root == null) { return false; }
 		bool changed = false;
-		if (node.kind == IRK_VAR_DECL && ((IRDeclarationPayload)node.payload).init != null) {
-			if (self.addTopologyAlias(node.name, ((IRDeclarationPayload)node.payload).init, aliases)) {
-				changed = true;
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending, true);
+			if (node.kind == IRK_VAR_DECL && ((IRDeclarationPayload)node.payload).init != null) {
+				if (self.addTopologyAlias(node.name, ((IRDeclarationPayload)node.payload).init, aliases)) {
+					changed = true;
+				}
+			} else if (node.kind == IRK_ASSIGN && ((IRValuePayload)node.payload).target != null && ((IRValuePayload)node.payload).target.kind == IRK_VAR) {
+				if (self.addTopologyAlias(((IRValuePayload)node.payload).target.name, ((IRValuePayload)node.payload).value, aliases)) {
+					changed = true;
+				}
+			} else if (node.kind == IRK_BINOP && node.op == "=" && node.left != null && node.left.kind == IRK_VAR) {
+				if (self.addTopologyAlias(node.left.name, node.right, aliases)) {
+					changed = true;
+				}
 			}
-		} else if (node.kind == IRK_ASSIGN && ((IRValuePayload)node.payload).target != null && ((IRValuePayload)node.payload).target.kind == IRK_VAR) {
-			if (self.addTopologyAlias(((IRValuePayload)node.payload).target.name, ((IRValuePayload)node.payload).value, aliases)) {
-				changed = true;
-			}
-		} else if (node.kind == IRK_BINOP && node.op == "=" && node.left != null && node.left.kind == IRK_VAR) {
-			if (self.addTopologyAlias(node.left.name, node.right, aliases)) {
-				changed = true;
-			}
-		}
-		if (self.collectTopologyAliases(node.left, aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases(node.right, aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases(node.expr, aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), aliases)) {
-			changed = true;
-		}
-		if (self.collectTopologyAliases((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), aliases)) {
-			changed = true;
-		}
-		int index = 0;
-		while (index < node.args().length) {
-			if (self.collectTopologyAliases(node.args().get(index), aliases)) {
-				changed = true;
-			}
-			index = index + 1;
-		}
-		index = 0;
-		while (index < node.stmts().length) {
-			if (self.collectTopologyAliases(node.stmts().get(index), aliases)) {
-				changed = true;
-			}
-			index = index + 1;
 		}
 		return changed;
 	}
@@ -537,40 +442,26 @@ class CycleBoundaryLowerer {
 		return -1;
 	}
 
-	private bool containsTopologyMutation(IRNode? node, Map<string, bool> aliases) {
-		if (node == null) { return false; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_ASSIGN && self.selfTopologyStorage(((IRValuePayload)node.payload).target, aliases)) {
-			return true;
-		}
-		if (node.kind == IRK_BINOP && self.topologyAssignmentOperator(node.op) && self.selfTopologyStorage(node.left, aliases)) {
-			return true;
-		}
-		if (node.kind == IRK_UNARYOP && (node.op == "++" || node.op == "--") && self.selfTopologyStorage(((IRUnaryPayload)node.payload).operand, aliases)) {
-			return true;
-		}
-		if (node.kind == IRK_CALL) {
-			int slot = self.topologyMutatingCallSlot(((IRCallPayload)node.payload).callee);
-			if (slot >= 0 && slot < node.args().length && self.topologyRootedInSelf(node.args().get(slot), aliases)) {
+	private bool containsTopologyMutation(IRNode? root, Map<string, bool> aliases) {
+		if (root == null) { return false; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_ASSIGN && self.selfTopologyStorage(((IRValuePayload)node.payload).target, aliases)) {
 				return true;
 			}
-		}
-		if (self.containsTopologyMutation(node.left, aliases) || self.containsTopologyMutation(node.right, aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), aliases) || self.containsTopologyMutation(node.expr, aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), aliases) || self.containsTopologyMutation((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), aliases)) {
-			return true;
-		}
-		int index = 0;
-		while (index < node.args().length) {
-			if (self.containsTopologyMutation(node.args().get(index), aliases)) {
+			if (node.kind == IRK_BINOP && self.topologyAssignmentOperator(node.op) && self.selfTopologyStorage(node.left, aliases)) {
 				return true;
 			}
-			index = index + 1;
-		}
-		index = 0;
-		while (index < node.stmts().length) {
-			if (self.containsTopologyMutation(node.stmts().get(index), aliases)) {
+			if (node.kind == IRK_UNARYOP && (node.op == "++" || node.op == "--") && self.selfTopologyStorage(((IRUnaryPayload)node.payload).operand, aliases)) {
 				return true;
 			}
-			index = index + 1;
+			if (node.kind == IRK_CALL) {
+				int slot = self.topologyMutatingCallSlot(((IRCallPayload)node.payload).callee);
+				if (slot >= 0 && slot < node.args().length && self.topologyRootedInSelf(node.args().get(slot), aliases)) {
+					return true;
+				}
+			}
 		}
 		return false;
 	}
