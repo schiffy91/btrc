@@ -61,13 +61,13 @@ btrcc-release-c-macos: $(BTRCC_RELEASE_C_ROOT)/macos-aarch64.ok
 btrcc-macos-arm64: btrcc-release-c-macos $(BTRCC_MACOS_PORTABLE_C).compiler-build
 	@mkdir -p $(BTRCC_BUILD_ROOT)/macos-arm64 dist
 	@if [ -e dist/btrcc-macos-arm64 ] && [ ! -d dist/btrcc-macos-arm64 ]; then rm -f dist/btrcc-macos-arm64; fi
-	$(BTRCC_BUILDER) compile --input $(BTRCC_MACOS_PORTABLE_C) --output $(BTRCC_BUILD_ROOT)/macos-arm64/btrcc -- $(ZIG) cc -target aarch64-macos $(NATIVE_CFLAGS) -O2 {input} -o {output} $(BTRCC_MACOS_LDFLAGS) -lm
+	$(BTRCC_BUILDER) compile --input $(BTRCC_MACOS_PORTABLE_C) --output $(BTRCC_BUILD_ROOT)/macos-arm64/btrcc -- $(ZIG) cc -target aarch64-macos $(NATIVE_CFLAGS) -O2 {input} -o {output} -lm
 	$(BTRCC_BUNDLER) --binary $(BTRCC_BUILD_ROOT)/macos-arm64/btrcc --target macos-arm64 --output-dir dist --source-root .
 
 btrcc-macos-x64: btrcc-release-c-macos $(BTRCC_MACOS_PORTABLE_C).compiler-build
 	@mkdir -p $(BTRCC_BUILD_ROOT)/macos-x64 dist
 	@if [ -e dist/btrcc-macos-x64 ] && [ ! -d dist/btrcc-macos-x64 ]; then rm -f dist/btrcc-macos-x64; fi
-	$(BTRCC_BUILDER) compile --input $(BTRCC_MACOS_PORTABLE_C) --output $(BTRCC_BUILD_ROOT)/macos-x64/btrcc -- $(ZIG) cc -target x86_64-macos $(NATIVE_CFLAGS) -O2 {input} -o {output} $(BTRCC_MACOS_LDFLAGS) -lm
+	$(BTRCC_BUILDER) compile --input $(BTRCC_MACOS_PORTABLE_C) --output $(BTRCC_BUILD_ROOT)/macos-x64/btrcc -- $(ZIG) cc -target x86_64-macos $(NATIVE_CFLAGS) -O2 {input} -o {output} -lm
 	$(BTRCC_BUNDLER) --binary $(BTRCC_BUILD_ROOT)/macos-x64/btrcc --target macos-x64 --output-dir dist --source-root .
 
 btrcc-linux-x64: btrcc-release-c-linux $(BTRCC_C).compiler-build

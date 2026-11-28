@@ -62,6 +62,7 @@ class ExpressionLowerer {
 	private StringLowerer strings;
 	private ConcurrencyLowerer concurrency;
 	private GpuLowerer gpu;
+	private Map<string, IRNode> preloweredCalls;
 
 	public ExpressionLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry declarations, OperatorSemantics operators, ExpressionTypeResolver expressionTypes, ManagedValueSemantics managedValues, CycleSemantics cycles, CallableValueSemantics callableValues, CallableBoundaryPolicy callableBoundaries, CallableValueLowerer callableLowering, AssignmentLowerer assignments, LoweringContext context, OwnershipOperandPlanner operandPlanner, OwnershipSemantics ownershipSemantics, CallOwnershipLowerer callOwnership, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, AggregateValueLowerer aggregateValues, CTypeLowerer cTypes, CallTargetResolver callTargets, CallLowerer calls, StringLowerer strings, ConcurrencyLowerer concurrency, GpuLowerer gpu) {
 		self.analyzed = analyzed; self.operators = operators;
@@ -81,6 +82,7 @@ class ExpressionLowerer {
 		self.calls = calls; self.strings = strings;
 		self.concurrency = concurrency;
 		self.gpu = gpu;
+		self.preloweredCalls = {};
 	}
 
 	private Node? classStaticField(Node? projection) {
@@ -649,6 +651,68 @@ class ExpressionLowerer {
 		return boundary.finish(lowered, resultType, promoteResult, resultType == null, call);
 	}
 
+	/* The first operand is the only one whose lowering precedes every
+	 * temporary its consumer allocates, so lowering it ahead of time keeps
+	 * the temporaries' numbering. Later operands still lower in place. */
+	private Node? firstOperandCall(Node call, Map<string, Node> varTypes, CallableFlowState callableFlow) {
+		Node? callee = call.callee;
+		if (callee == null) { return null; }
+		if (callee.kind == NK_FIELD_ACCESS_EXPR) {
+			if (callee.optional || callee.obj == null || callee.obj.kind != NK_CALL_EXPR) { return null; }
+			Node? receiverType = self.resolvedExpressionType(callee.obj, varTypes);
+			if (receiverType == null || receiverType.base == "Mutex" || receiverType.base == "Atomic" || receiverType.base == "Thread") { return null; }
+		} else if (callee.kind == NK_IDENTIFIER) {
+			if (varTypes.has(callee.name) || !self.analyzed.funcTable.has(callee.name) || call.args().length == 0 || call.args().get(0).kind != NK_CALL_EXPR) { return null; }
+		} else { return null; }
+		OwnershipCallPlan plan = self.callOwnership.plan(call, self.context.ownershipEnvironment(varTypes), callableFlow);
+		self.completeCallPlan(plan, varTypes);
+		Node? first = plan.receiver;
+		if (first == null) {
+			if (plan.operands.length == 0 || plan.operands.get(0).defaultArgument) { return null; }
+			first = plan.operands.get(0).expression;
+		}
+		return first.kind == NK_CALL_EXPR ? first : null;
+	}
+
+	/* The calls below root along first operands, deepest first, when the
+	 * nesting is deep enough that recursive descent would cost real stack. */
+	private Vector<Node> deepCallOperands(Node root, Map<string, Node> varTypes, CallableFlowState callableFlow) {
+		Vector<Node> chain = [];
+		if (self.context.unevaluatedDepth > 0) { return chain; }
+		Node? current = self.firstOperandCall(root, varTypes, callableFlow);
+		while (current != null && !self.preloweredCalls.has(AstIdentity.key(current))) {
+			chain.push(current);
+			current = self.firstOperandCall(current, varTypes, callableFlow);
+		}
+		Vector<Node> deepestFirst = [];
+		if (chain.length <= 128) { return deepestFirst; }
+		int index = chain.length;
+		while (index > 0) {
+			index = index - 1;
+			deepestFirst.push(chain.get(index));
+		}
+		return deepestFirst;
+	}
+
+	/* A deeply nested call lowers its operand calls first, deepest first and
+	 * one level at a time, and parks each for its consumer. The consumer then
+	 * runs its ordinary path, so the C matches the recursive path's while the
+	 * stack stays flat. */
+	private IRNode lowerCallWithDepthGuard(Node call, Map<string, Node> varTypes, CallableFlowState callableFlow) {
+		string key = AstIdentity.key(call);
+		if (self.preloweredCalls.has(key)) {
+			IRNode parked = self.preloweredCalls.get(key);
+			self.preloweredCalls.remove(key);
+			return parked;
+		}
+		Vector<Node> nested = self.deepCallOperands(call, varTypes, callableFlow);
+		if (nested.length == 0) { return self.lowerCallWithOwnership(call, varTypes, callableFlow); }
+		for operand in nested { self.preloweredCalls.put(AstIdentity.key(operand), self.lowerExpr(operand, varTypes, callableFlow)); }
+		IRNode lowered = self.lowerCallWithOwnership(call, varTypes, callableFlow);
+		for operand in nested { self.preloweredCalls.remove(AstIdentity.key(operand)); }
+		return lowered;
+	}
+
 	public IRNode lowerCallWithOwnership(Node call, Map<string, Node> varTypes, CallableFlowState callableFlow) {
 		if (self.context.unevaluatedDepth > 0) {
 			return self.lowerCallCore(call, varTypes, callableFlow);
@@ -1108,7 +1172,7 @@ class ExpressionLowerer {
 		}
 		if (node.kind == NK_UNARY_EXPR) { return self.lowerUnary(node, varTypes, callableFlow); }
 		if (node.kind == NK_CALL_EXPR) {
-			return self.lowerCallWithOwnership(node, varTypes, callableFlow);
+			return self.lowerCallWithDepthGuard(node, varTypes, callableFlow);
 		}
 		if (node.kind == NK_CAST_EXPR) {
 			self.callableBoundaries.rejectNonportableCallableCast(node, self.resolvedExpressionType(node.expr, varTypes), callableFlow.boundaryContext(varTypes, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));

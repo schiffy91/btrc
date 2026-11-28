@@ -9,7 +9,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.compiler.python.analyzer.program import AnalyzedProgram, ClassInfo, InterfaceInfo
+from src.compiler.python.analyzer.program import (
+    AnalyzedProgram,
+    ClassInfo,
+    InterfaceInfo,
+)
 from src.compiler.python.analyzer.types import IndexedProtocolResolver, TypeIdentity
 from src.compiler.python.ir.lowering.calls import (
     CallableProvenance,
@@ -26,17 +30,25 @@ from src.compiler.python.ir.lowering.ownership import (
 )
 from src.compiler.python.ir.lowering.session import LoweringSession
 from src.compiler.python.ir.lowering.types import CodegenError, CTypeLowerer
-from src.compiler.python.ir.nodes import IRCall, IRExprStmt, IRModule, IRStatementSequence, IRSwitch
+from src.compiler.python.ir.nodes import (
+    IRCall,
+    IRExprStmt,
+    IRModule,
+    IRStatementSequence,
+    IRSwitch,
+)
 from src.compiler.python.syntax.ast.generated import (
     AssignExpr,
     BinaryExpr,
     Block,
     CallExpr,
+    CastExpr,
     FieldAccessExpr,
     FunctionDecl,
     Identifier,
     IntLiteral,
     Program,
+    TernaryExpr,
     TypeExpr,
     UnaryExpr,
 )
@@ -450,6 +462,37 @@ def test_nested_coalescing_records_callable_entries_and_joins_return_ownership()
     assert plan.incoming == plan.outgoing
 
 
+def test_nested_call_evaluation_and_callable_sources_do_not_recurse_with_depth():
+    owner = _callable_owner(
+        function_table={"owned": FunctionDecl(name="owned", return_type=TypeExpr(base="string"), body=Block())}
+    )
+    nested = Identifier(name="foreign")
+    for _ in range(2000):
+        nested = CallExpr(callee=Identifier(name="owned"), args=[nested])
+    projected = Identifier(name="owned")
+    for _ in range(2000):
+        cast = CastExpr(
+            expr=UnaryExpr(op="&", operand=projected),
+            target_type=TypeExpr(base="string"),
+        )
+        projected = TernaryExpr(
+            condition=Identifier(name="flag"),
+            true_expr=cast,
+            false_expr=Identifier(name="owned"),
+        )
+
+    limit = sys.getrecursionlimit()
+    try:
+        sys.setrecursionlimit(500)
+        plan = owner.plan_evaluation([nested])
+        assert owner.return_abi(projected) is CallableReturnABI.OWNED
+        assert not owner.requires_environment(projected)
+    finally:
+        sys.setrecursionlimit(limit)
+
+    assert len(plan.entries) == 4001
+
+
 def test_local_shadow_blocks_static_method_callable_provenance():
     owner = _callable_owner(
         class_table={
@@ -728,7 +771,9 @@ def test_long_concat_classifies_each_leaf_at_its_source_flow_entry(
 
 
 @pytest.mark.parametrize("generic", (False, True), ids=("ordinary", "generic"))
-def test_shallow_aggregate_rejection_uses_each_element_source_flow_entry(generic: bool) -> None:
+def test_shallow_aggregate_rejection_uses_each_element_source_flow_entry(
+    generic: bool,
+) -> None:
     body = """
         __fn_ptr<string> callback = foreignString;
         (bool, string) pair = (
@@ -763,7 +808,9 @@ def test_shallow_aggregate_rejection_uses_each_element_source_flow_entry(generic
 
 
 @pytest.mark.parametrize("generic", (False, True), ids=("ordinary", "generic"))
-def test_conditional_normalizes_branches_with_their_pre_argument_callable_abi(generic: bool) -> None:
+def test_conditional_normalizes_branches_with_their_pre_argument_callable_abi(
+    generic: bool,
+) -> None:
     body = """
         __fn_ptr<string, bool> callback = make;
         string value = choose
