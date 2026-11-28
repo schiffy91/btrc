@@ -53,7 +53,8 @@ libraries = ["c", "m", "pthread", "dl", "objc", "System", "util", "bsm"]
 frameworks = [
 	"AppKit", "AudioToolbox", "AVFoundation", "Carbon", "CFNetwork", "CoreAudio", "CoreBluetooth",
 	"CoreFoundation", "CoreGraphics", "CoreImage", "CoreMedia", "CoreServices", "CoreText", "CoreVideo",
-	"Foundation", "ImageIO", "IOBluetooth", "IOKit", "IOSurface", "Metal", "MetalKit", "Network",
+	"Foundation", "ImageIO", "IOBluetooth", "IOKit", "IOSurface", "Metal", "MetalKit",
+	"MetalPerformanceShaders", "Network",
 	"QuartzCore", "Security", "SystemConfiguration", "UniformTypeIdentifiers", "Vision", "WebKit",
 ]
 headers = [
@@ -61,7 +62,8 @@ headers = [
 	"TargetConditionals.h", "dispatch/dispatch.h",
 	"AppKit/*", "AudioToolbox/*", "AVFoundation/*", "Carbon/*", "CFNetwork/*", "CommonCrypto/*",
 	"CoreAudio/*", "CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreServices/*",
-	"CoreText/*", "CoreVideo/*", "Foundation/*", "ImageIO/*", "IOBluetooth/*", "IOKit/*", "Metal/*", "Network/*",
+	"CoreText/*", "CoreVideo/*", "Foundation/*", "ImageIO/*", "IOBluetooth/*", "IOKit/*", "Metal/*",
+	"MetalPerformanceShaders/*", "Network/*",
 	"QuartzCore/*", "Security/*", "UniformTypeIdentifiers/*", "Vision/*", "WebKit/*",
 	"arpa/*", "dirent.h", "dlfcn.h", "fcntl.h", "fnmatch.h", "glob.h", "grp.h", "libproc.h", "mach-o/*",
 	"mach/*", "net/*", "netdb.h", "netinet/*", "objc/*", "poll.h", "pthread.h", "pwd.h", "regex.h",
@@ -75,7 +77,8 @@ libraries = ["c", "m", "pthread", "dl", "objc", "System"]
 frameworks = [
 	"AudioToolbox", "AVFoundation", "CFNetwork", "CoreAudio", "CoreBluetooth", "CoreFoundation",
 	"CoreGraphics", "CoreImage", "CoreMedia", "CoreText", "CoreVideo", "Foundation", "ImageIO",
-	"IOSurface", "Metal", "MetalKit", "Network", "QuartzCore", "Security", "SystemConfiguration",
+	"IOSurface", "Metal", "MetalKit", "MetalPerformanceShaders", "Network", "QuartzCore", "Security",
+	"SystemConfiguration",
 	"UIKit", "UniformTypeIdentifiers", "Vision", "WebKit",
 ]
 headers = [
@@ -83,7 +86,7 @@ headers = [
 	"AudioToolbox/*", "AVFoundation/*", "CFNetwork/*", "CommonCrypto/*", "CoreAudio/*",
 	"CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreText/*", "CoreVideo/*", "Foundation/*", "ImageIO/*",
 	"CoreImage/CoreImage.h", "IOSurface/IOSurfaceObjC.h",
-	"Metal/*", "Network/*", "QuartzCore/*", "Security/*", "UIKit/*", "UniformTypeIdentifiers/*", "Vision/*", "WebKit/*",
+	"Metal/*", "MetalPerformanceShaders/*", "Network/*", "QuartzCore/*", "Security/*", "UIKit/*", "UniformTypeIdentifiers/*", "Vision/*", "WebKit/*",
 	"arpa/*", "dirent.h", "dlfcn.h", "fcntl.h", "fnmatch.h", "glob.h", "grp.h", "mach-o/*", "mach/*",
 	"net/*", "netdb.h", "netinet/*", "objc/*", "poll.h", "pthread.h", "pwd.h", "regex.h", "sched.h",
 	"semaphore.h", "spawn.h", "sys/*", "termios.h", "unistd.h", "utime.h",
