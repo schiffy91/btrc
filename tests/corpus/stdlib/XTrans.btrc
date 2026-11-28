@@ -1,0 +1,21 @@
+import Library.Media.Image.RawMosaic;
+import Library.Testing;
+
+int main() {
+	var raw = RawMosaic(3, 2, 14, CFA_XTRANS_6X6);
+	Expect.intEq(raw.xtransColorAt(0, 0), 1);
+	Expect.intEq(raw.xtransColorAt(-1, -1), 1);
+	Array<int> colors = Array(36);
+	colors.set(0, 2);
+	raw.setXTransPattern(colors);
+	colors.set(0, 0);
+	Expect.intEq(raw.xtransColorAt(6, 6), 2);
+	colors.set(35, 3);
+	bool refused = false;
+	try { raw.setXTransPattern(colors); }
+	catch (string error) { refused = true; }
+	Expect.isTrue(refused);
+	Expect.intEq(raw.xtransColorAt(0, 0), 2);
+	print("PASS XTrans");
+	return 0;
+}

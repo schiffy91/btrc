@@ -7,7 +7,8 @@ enum BayerPattern {
 	BAYER_BGGR = 1,
 	BAYER_GRBG = 2,
 	BAYER_GBRG = 3,
-	BAYER_NONE = 4
+	BAYER_NONE = 4,
+	CFA_XTRANS_6X6 = 5
 };
 
 class RawMosaic {
@@ -28,9 +29,11 @@ class RawMosaic {
 	public int calibrationIlluminant1;
 	public int calibrationIlluminant2;
 	public int orientation;
+	/* 6x6 X-Trans CFA pattern (row-major 36 ints: 0=R, 1=G, 2=B). */
+	public Array<int> xtransPattern;
 
 	public RawMosaic(int width, int height, int bitDepth = 14, BayerPattern cfaPattern = BAYER_RGGB) {
-		if (width <= 0 || height <= 0 || bitDepth < 8 || bitDepth > 16) {
+		if (width <= 0 || height <= 0 || width > 2147483647 / height || bitDepth < 8 || bitDepth > 16) {
 			throw "Invalid RawMosaic dimensions or bit depth";
 		}
 		self.width = width;
@@ -56,6 +59,10 @@ class RawMosaic {
 		self.calibrationIlluminant1 = 21; /* D65 */
 		self.calibrationIlluminant2 = 17; /* StdA */
 		self.orientation = 1;
+		int colors[36] = {1,2,0,1,0,2, 0,1,1,2,1,1, 2,1,1,0,1,1, 1,0,2,1,2,0, 2,1,1,0,1,1, 0,1,1,2,1,1};
+		Array<int> xt = Array(36);
+		for (int i = 0; i < 36; i++) { xt.set(i, colors[i]); }
+		self.xtransPattern = xt;
 	}
 
 	public unsigned short sampleAt(int x, int y) {
@@ -79,5 +86,22 @@ class RawMosaic {
 		self.asShotNeutral.set(0, r);
 		self.asShotNeutral.set(1, g);
 		self.asShotNeutral.set(2, b);
+	}
+
+	public int xtransColorAt(int x, int y) {
+		int px = ((x % 6) + 6) % 6;
+		int py = ((y % 6) + 6) % 6;
+		return self.xtransPattern.get(py * 6 + px);
+	}
+
+	public void setXTransPattern(Array<int> pattern36) {
+		if (pattern36 == null || pattern36.length != 36) {
+			throw "X-Trans pattern must contain exactly 36 entries";
+		}
+		for (int i = 0; i < 36; i++) {
+			int c = pattern36.get(i);
+			if (c < 0 || c > 2) { throw "Invalid X-Trans CFA color index"; }
+		}
+		self.xtransPattern.copyFrom(0, pattern36, 0, 36);
 	}
 }

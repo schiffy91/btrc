@@ -21,6 +21,24 @@ bool rejects(Bytes bytes, int maxPixels = 64000000) {
 void progressiveJPEG() {
 	var encoded = Bytes.fromHex("ffd8ffe000104a46494600010100000100010000ffdb0043000403030403030404040405050405070b07070606070e0a0a080b100e1111100e100f12141a16121318130f10161f17181b1b1d1d1d111620221f1c221a1c1d1cffc2000b08000d001701011100ffc40017000100030000000000000000000000000006050708ffdd00040002ffda00080101000000010ae3ffd06b1dffd1b333d7ffc4001810000301010000000000000000000000000004050203ffda00080101000105025660acc3ffd05a60aa983fffd1e99c248d1b6ddbd7ffc400221000000503040300000000000000000000000103113102041210132132415161ffda0008010100063f028103ffd08d3fffd1b8b9c72d94ea5318762715928a1a76a67c214756fbee3c8fffc4001a100002030101000000000000000000000000110121314151ffda0008010100013f21cce67fffd0acd73fffd1f4df8d647cc2dab0ca1451eb497d62c3ffda00080101000000103fffd07fffd1ff00ffc4001e100100030001050100000000000000000001001121f131415161a1b1ffda0008010100013f10e3a71d3fffd0cfe9e276ff0093ffd1fce1de24eb174d5f463b273ba4d2024e802c82d3ffd9");
 	if (encoded == null) { throw "Bad progressive fixture"; }
+	var dct = JPEG.decodeDctBlocks(encoded);
+	Expect.intEq(dct.width, 23);
+	Expect.intEq(dct.height, 13);
+	var plane = dct.components.get(0);
+	Expect.intEq(plane.blocksWide, 3);
+	Expect.intEq(plane.blocksHigh, 2);
+	Expect.intEq(plane.quantTable.length, 64);
+	var row = plane.slicePackedBlockRows(1, 1);
+	int dc = plane.coefficientAt(0, 1, 0);
+	Expect.intEq(row.get(0) & 0xffffu, (uint)dc & 0xffffu);
+	var eighth = JPEG.decodeScaled(encoded, 2);
+	Expect.intEq(eighth.width, 3);
+	Expect.intEq(eighth.height, 2);
+	int flat = (dc * plane.quantTable.get(0) + 4) >> 3;
+	Expect.intEq(eighth.pixel(0, 1).red, Math.clamp(flat + 128, 0, 255));
+	var quarter = JPEG.decodeScaled(encoded, 5);
+	Expect.intEq(quarter.width, 6);
+	Expect.intEq(quarter.height, 4);
 	var image = JPEG.decode(encoded);
 	Expect.intEq(image.width, 23);
 	Expect.intEq(image.height, 13);

@@ -55,8 +55,9 @@ class JPEGComponent {
 	private JPEGPlane<unsigned short>? samples16 = null;
 	private bool lossless;
 	private bool wideLossless = false;
-	private int visibleWidth;
-	private int visibleHeight;
+	public int visibleWidth;
+	public int visibleHeight;
+	private int sampleBlockEdge = 8;
 	private int maxH;
 	private int maxV;
 
@@ -74,6 +75,7 @@ class JPEGComponent {
 		var sx = x * self.h / self.maxH;
 		var sy = y * self.v / self.maxV;
 		var center = self.sample(sx, sy);
+		if (self.sampleBlockEdge != 8) { return center; }
 		var horizontal = self.h * 2 == self.maxH && self.visibleWidth > 2;
 		var vertical = self.v * 2 == self.maxV;
 		if (!horizontal && !vertical) { return center; }
@@ -117,27 +119,43 @@ class JPEGComponent {
 		return store;
 	}
 
-	public void reconstruct(JPEGTransform transform) {
-		self.samples = JPEGComponent.sampleStore(self.columns * self.rows * 64);
+	public Array<unsigned int> packCoefficients() {
+		int count = self.columns * self.rows * 32;
+		Array<unsigned int> packed = Array(count);
+		var coeffs = self.coefficients;
+		for (int i = 0; i < count; i++) {
+			int low = coeffs.get(i * 2);
+			int high = coeffs.get(i * 2 + 1);
+			if (low < -32768 || low > 32767 || high < -32768 || high > 32767) { throw "JPEG DCT coefficient out of range"; }
+			packed.set(i, ((uint)low & 0xffffu) | ((uint)high << 16));
+		}
+		return packed;
+	}
+
+	public void reconstruct(JPEGTransform transform, int scaleDiv = 1) {
+		self.sampleBlockEdge = 8 / scaleDiv;
+		int samplesPerBlock = self.sampleBlockEdge * self.sampleBlockEdge;
+		self.samples = JPEGComponent.sampleStore(self.columns * self.rows * samplesPerBlock);
 		int qsteps[64];
 		for (int i = 0; i < 64; i++) { qsteps[i] = self.quant.get(i); }
 		int blockCoef[64];
 		unsigned char blockOut[64];
 		for (int block = 0; block < self.columns * self.rows; block++) {
 			var base = block * 64;
-			int last = 63;
+			int last = scaleDiv == 8 ? 0 : 63;
 			while (last > 0 && self.coefficients.get(base + last) == 0) { last--; }
 			if (last == 0) {
 				// Only the DC term: every sample is the value both passes of
 				// the transform would give it.
 				var flat = ((long long)self.coefficients.get(base) * qsteps[0] + 4LL) >> 3;
 				int clamped = flat < -128 ? 0 : flat > 127 ? 255 : (int)flat + 128;
-				for (int i = 0; i < 64; i++) { self.samples.set(base + i, (unsigned char)clamped); }
+				for (int i = 0; i < samplesPerBlock; i++) { self.samples.set(block * samplesPerBlock + i, (unsigned char)clamped); }
 				continue;
 			}
 			for (int i = 0; i < 64; i++) { blockCoef[i] = self.coefficients.get(base + i); }
-			transform.inverseBlock(blockOut, blockCoef, qsteps);
-			for (int i = 0; i < 64; i++) { self.samples.set(base + i, blockOut[i]); }
+			if (scaleDiv == 4) { transform.inverseBlock2x2(blockOut, 2, blockCoef, qsteps); }
+			else { transform.inverseBlock(blockOut, blockCoef, qsteps); }
+			for (int i = 0; i < samplesPerBlock; i++) { self.samples.set(block * samplesPerBlock + i, blockOut[i]); }
 		}
 		self.coefficients = JPEGComponent.coefficientStore(0);
 	}
@@ -159,7 +177,8 @@ class JPEGComponent {
 			return (int)s16.get(y * self.columns + x);
 		}
 		if (self.lossless) { return (int)self.samples.get(y * self.columns + x); }
-		var base = ((y / 8) * self.columns + x / 8) * 64;
-		return (int)self.samples.get(base + (y % 8) * 8 + x % 8);
+		int side = self.sampleBlockEdge;
+		var base = ((y / side) * self.columns + x / side) * side * side;
+		return (int)self.samples.get(base + (y % side) * side + x % side);
 	}
 }

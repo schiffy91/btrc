@@ -1,8 +1,130 @@
+import ./JPEG/Component.btrc;
 import ./JPEG/Reader.btrc;
 import ./JPEG/Writer.btrc;
 
+class JPEGDctComponent {
+	public int id;
+	public int hSample;
+	public int vSample;
+	public int blocksWide;
+	public int blocksHigh;
+	public int visibleWidth;
+	public int visibleHeight;
+	/* 64 quantization steps in zig-zag scan order matching packedCoefficients. */
+	public Array<int> quantTable;
+	/* blocksWide * blocksHigh * 32 uint32 words; each packs two signed i16
+	 * quantized zig-zag coefficients: low 16 bits = c[2*i], high 16 bits = c[2*i+1]. */
+	public Array<unsigned int> packedCoefficients;
+
+	public JPEGDctComponent(int id, int hSample, int vSample, int blocksWide, int blocksHigh, int visibleWidth, int visibleHeight, Array<int> quantTable, Array<unsigned int> packedCoefficients) {
+		self.id = id;
+		self.hSample = hSample;
+		self.vSample = vSample;
+		self.blocksWide = blocksWide;
+		self.blocksHigh = blocksHigh;
+		self.visibleWidth = visibleWidth;
+		self.visibleHeight = visibleHeight;
+		self.quantTable = quantTable;
+		self.packedCoefficients = packedCoefficients;
+	}
+
+	public int coefficientAt(int blockX, int blockY, int zigzagIndex) {
+		if (self.blocksWide <= 0 || self.blocksHigh <= 0 || blockX < 0 || blockX >= self.blocksWide || blockY < 0 || blockY >= self.blocksHigh || zigzagIndex < 0 || zigzagIndex >= 64) {
+			throw "JPEG DCT coefficient index out of bounds";
+		}
+		long long uintsPerRow = (long long)self.blocksWide * 32LL;
+		if (uintsPerRow > 2147483647LL || (long long)self.blocksHigh > 2147483647LL / uintsPerRow) {
+			throw "JPEG DCT coefficient storage exceeds limit";
+		}
+		long long requiredUints = uintsPerRow * (long long)self.blocksHigh;
+		if (self.packedCoefficients == null || (long long)self.packedCoefficients.length < requiredUints) {
+			throw "JPEG DCT coefficient storage out of bounds";
+		}
+		long long idx = ((long long)blockY * (long long)self.blocksWide + (long long)blockX) * 64LL + (long long)zigzagIndex;
+		long long wordIdx = idx >> 1;
+		if (wordIdx < 0LL || wordIdx >= (long long)self.packedCoefficients.length) {
+			throw "JPEG DCT coefficient index out of bounds";
+		}
+		unsigned int word = self.packedCoefficients.get((int)wordIdx);
+		unsigned int raw = ((idx & 1LL) == 0LL) ? (word & 0xffffu) : (word >> 16);
+		return raw >= 0x8000u ? (int)raw - 65536 : (int)raw;
+	}
+
+	/* Fast slice of complete block rows for strip-chunked GPU upload. */
+	public Array<unsigned int> slicePackedBlockRows(int startBlockRow, int blockRowCount) {
+		if (self.blocksWide < 0 || self.blocksHigh < 0 || startBlockRow < 0 || blockRowCount < 0) {
+			throw "JPEG DCT block row slice out of bounds";
+		}
+		long long endBlockRow = (long long)startBlockRow + (long long)blockRowCount;
+		if (endBlockRow > (long long)self.blocksHigh) {
+			throw "JPEG DCT block row slice out of bounds";
+		}
+		long long uintsPerRow = (long long)self.blocksWide * 32LL;
+		if (uintsPerRow > 2147483647LL) {
+			throw "JPEG DCT block row slice exceeds limit";
+		}
+		long long totalUints = uintsPerRow * (long long)blockRowCount;
+		if (totalUints > 2147483647LL) {
+			throw "JPEG DCT block row slice exceeds limit";
+		}
+		long long requiredUints = endBlockRow * uintsPerRow;
+		if (self.packedCoefficients == null || (long long)self.packedCoefficients.length < requiredUints) {
+			throw "JPEG DCT block row slice out of bounds";
+		}
+		int start = (int)((long long)startBlockRow * uintsPerRow);
+		return self.packedCoefficients.slice(start, (int)requiredUints);
+	}
+}
+
+class JPEGDctImage {
+	public int width;
+	public int height;
+	public int maxH;
+	public int maxV;
+	public int mcuColumns;
+	public int mcuRows;
+	public bool jfif;
+	/* -1 if no APP14 Adobe marker; else 0 (RGB/CMYK), 1 (YCbCr), or 2 (YCCK). */
+	public int adobeTransform;
+	/* True iff 3-component direct RGB (matches JPEGReader.raster() semantics). */
+	public bool isRgb;
+	public Vector<JPEGDctComponent> components;
+
+	public JPEGDctImage(int width, int height, int maxH, int maxV, int mcuColumns, int mcuRows, bool jfif, int adobeTransform, bool isRgb, Vector<JPEGDctComponent> components) {
+		self.width = width;
+		self.height = height;
+		self.maxH = maxH;
+		self.maxV = maxV;
+		self.mcuColumns = mcuColumns;
+		self.mcuRows = mcuRows;
+		self.jfif = jfif;
+		self.adobeTransform = adobeTransform;
+		self.isRgb = isRgb;
+		self.components = components;
+	}
+}
+
+/// Decodes JPEG in BTRC on every platform, including Apple hosts that also provide ImageIO.
 class JPEG {
 	class Image decode(Bytes bytes, int maxPixels = 64000000) { return JPEGReader(bytes, maxPixels).decode(); }
+
+	/// Decodes at full, quarter or eighth resolution, keeping the long edge at least maxEdge when possible.
+	class Image decodeScaled(Bytes bytes, int maxEdge, int maxPixels = 64000000) { return JPEGReader(bytes, maxPixels).decodeScaled(maxEdge); }
+
+	// Decode sequential, progressive, or arithmetic 8-bit JPEG entropy streams
+	// into quantized zig-zag DCT blocks without running CPU IDCT or color conversion.
+	class JPEGDctImage decodeDctBlocks(Bytes bytes, int maxPixels = 64000000) {
+		var reader = JPEGReader(bytes, maxPixels);
+		reader.prepareDct();
+		Vector<JPEGComponent> planes = reader.dctPlanes();
+		Vector<JPEGDctComponent> comps = [];
+		for plane in planes {
+			var packed = plane.packCoefficients();
+			var comp = JPEGDctComponent(plane.id, plane.h, plane.v, plane.columns, plane.rows, plane.visibleWidth, plane.visibleHeight, plane.quant.copy(), packed);
+			comps.push(comp);
+		}
+		return JPEGDctImage(reader.dctWidth(), reader.dctHeight(), reader.dctMaxH(), reader.dctMaxV(), reader.dctMcuColumns(), reader.dctMcuRows(), reader.dctJfif(), reader.dctAdobe(), reader.dctIsRgb(), comps);
+	}
 
 	// Unpack 2..16-bit lossless Huffman JPEG (SOF3) used by DNG/TIFF-RAW tiles.
 	class JPEGLosslessPlane decodeLossless16(Bytes bytes, int maxPixels = 100000000) { return JPEGReader(bytes, maxPixels).decodeLossless16(); }
