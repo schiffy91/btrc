@@ -40,6 +40,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.compiler.python.abi.generated import TARGET_ROWS
+from src.compiler.python.frontend.packages import PackageTarget
+from src.compiler.python.frontend.sources import (
+    ConditionalEnvironment,
+    PreprocessorConditionalError,
+    SourceConditionals,
+)
 
 REPO = Path(__file__).resolve().parents[2]
 STDLIB = REPO / "src/stdlib"
@@ -138,6 +144,9 @@ class DependencyPolicy:
         self.feature_loads = {
             (row["os"], row["source"], row["name"]): row["dependency"] for row in document.get("feature-loads", ())
         }
+        self.load_fixture_defines: dict[str, set[str]] = defaultdict(set)
+        for row in document.get("feature-loads", ()):
+            self.load_fixture_defines[row["source"]].update(row.get("test-only-defines", ()))
         self.dependencies = tuple(document.get("dependencies", ()))
         self.bundled = tuple(document.get("bundled", ()))
         self.os_interfaces = tuple(document.get("os-interfaces", ()))
@@ -385,6 +394,21 @@ class _StdlibGraph:
         return self._dependencies[key]
 
 
+class _NativeLoadEnvironment(ConditionalEnvironment):
+    """Evaluate target macros and explicitly disabled fixture switches in C guards."""
+
+    def __init__(self, target: str, fixture_defines: set[str] | frozenset[str]) -> None:
+        super().__init__(PackageTarget.parse(target))
+        self.fixture_defines = fixture_defines
+
+    def classify(self, name: str) -> str:
+        if name in self.fixture_defines:
+            return self.ABSENT
+        kind = super().classify(name)
+        # A C header or a build flag may supply any other non-target name.
+        return self.FOREIGN if kind == self.ABSENT else kind
+
+
 class DependencyAudit:
     """Every requirement of every stdlib module, classified by the policy."""
 
@@ -546,6 +570,57 @@ class DependencyAudit:
             return False
         return system not in explicit or self.policy.dependency(kind, name) == name
 
+    @staticmethod
+    def _target_loads(
+        text: str, path: Path, targets: tuple[str, ...], fixture_defines: set[str] | frozenset[str] = frozenset()
+    ) -> dict[str, set[str]]:
+        """Use the compiler's target macros for guarded literal native loads.
+
+        Only branches that contain a loader call participate. Native files
+        otherwise include SDK headers and use implementation-specific macros
+        outside the language's conditional grammar. If a guard cannot be
+        interpreted, keep every load visible for that target.
+        """
+        loads = set(RUNTIME_LOAD.findall(text))
+        if not loads:
+            return {}
+        if any("\n" in call.group() for call in RUNTIME_LOAD.finditer(text)):
+            return dict.fromkeys(targets, loads)
+        local_macros = set(re.findall(r"^\s*#\s*(?:define|undef)\s+(\w+)", text, re.MULTILINE))
+        blocks: list[list[str]] = [[]]
+        for line in text.splitlines():
+            directive = re.match(r"^[ \t]*#[ \t]*(if|ifdef|ifndef|elif|else|endif)\b", line)
+            if directive:
+                name = directive[1]
+                if name in {"if", "ifdef", "ifndef"}:
+                    blocks.append([line])
+                elif len(blocks) > 1:
+                    blocks[-1].append(line)
+                    if name == "endif":
+                        group = blocks.pop()
+                        if any(RUNTIME_LOAD.search(member) for member in group):
+                            blocks[-1].extend(group)
+            elif RUNTIME_LOAD.search(line):
+                blocks[-1].append(line)
+        if len(blocks) != 1:
+            return dict.fromkeys(targets, loads)
+
+        guarded = "\n".join(blocks[0])
+        if any(
+            local_macros.intersection(re.findall(r"\w+", line)) for line in blocks[0] if line.lstrip().startswith("#")
+        ):
+            return dict.fromkeys(targets, loads)
+        result = {}
+        for target in targets:
+            environment = _NativeLoadEnvironment(target, fixture_defines)
+            try:
+                source = SourceConditionals(environment).condition(guarded, str(path))
+            except PreprocessorConditionalError:
+                result[target] = loads
+            else:
+                result[target] = set(RUNTIME_LOAD.findall(source.text))
+        return result
+
     def _file(
         self, path: Path, modules: tuple[str, ...], targets: tuple[str, ...], explicit: frozenset[str], seen: set[Path]
     ) -> list[Requirement]:
@@ -566,6 +641,12 @@ class DependencyAudit:
         scans.append(("programs", BTRC_LAUNCH if path.suffix == ".btrc" else C_LAUNCH, "launches"))
         if path.suffix == ".java":
             scans = [("classes", JAVA_IMPORT, "imports")]
+        feature_names = {name for _, source, name in self.policy.feature_loads if source == where}
+        target_loads = (
+            self._target_loads(text, path, targets, self.policy.load_fixture_defines[where])
+            if feature_names and path.suffix in C_FAMILY
+            else {}
+        )
         for kind, pattern, verb in scans:
             for name in sorted(set(pattern.findall(text))):
                 if kind == "headers":
@@ -582,6 +663,8 @@ class DependencyAudit:
                         continue
                 for target in targets:
                     system = target.split("-", 1)[0]
+                    if kind == "loads" and name in feature_names and target_loads and name not in target_loads[target]:
+                        continue
                     if self._conditional(system, kind, name, explicit):
                         continue
                     found.extend(
