@@ -45,6 +45,8 @@
               mkdir -p "$out/bin"
               ln -s ${wgpu-utils}/bin/naga "$out/bin/naga"
             '')
+            # spirv-val validates every SPIR-V module the emitters produce.
+            spirv-tools
             # The HTTP TLS fixtures mint a per-run CA and leaf keys on the host
             # that serves them (docs/design/http-transport.md, Curl-free
             # endpoint and trust fixture plan). Pin an OpenSSL 3.x CLI ahead of
@@ -195,6 +197,16 @@
           GPU_LDFLAGS = "-L${self.packages.${system}.wgpu-native}/lib -lwgpu_native -pthread"
             + lib.optionalString isDarwin
               " -framework Metal -framework QuartzCore -framework Foundation";
+          # The Khronos validation layer the Vulkan driver tests enable
+          # (tests/unit/python/gpu_vulkan_harness.py); not loaded otherwise.
+          BTRC_VULKAN_LAYERS = "${pkgs.vulkan-validation-layers}/share/vulkan/explicit_layer.d";
+        } // lib.optionalAttrs isDarwin {
+          # The Vulkan backend's tests on a Mac: the loader the driver opens
+          # (BTRC_VULKAN_LOADER) and MoltenVK as its implementation, which the
+          # tests select through VK_DRIVER_FILES. Test tools only: Metal stays
+          # the macOS backend.
+          BTRC_VULKAN_LOADER = "${pkgs.vulkan-loader}/lib";
+          BTRC_MOLTENVK_ICD = "${pkgs.moltenvk}/share/vulkan/icd.d/MoltenVK_icd.json";
         } // lib.optionalAttrs (!isDarwin) {
           # Mesa's software Vulkan driver (lavapipe) and the loader wgpu-native
           # dlopens. Only .github/ci/virtual-display.sh selects them, so a developer's
