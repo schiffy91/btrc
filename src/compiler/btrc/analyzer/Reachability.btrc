@@ -66,6 +66,10 @@ class StdlibReachability {
 			built.put("current", true);
 			built.put("data", true);
 			built.put("depth", true);
+			built.put("driverBuffer", true);
+			built.put("driverSampler", true);
+			built.put("driverTexture", true);
+			built.put("elementSize", true);
 			built.put("empty", true);
 			built.put("enabled", true);
 			built.put("end", true);
