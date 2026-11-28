@@ -1,11 +1,27 @@
+//! Waits for GPU submissions and reports their completion or failure.
+
 import Library.GPU.Driver;
 import Library.GPU.GPUDevice;
 
+/// Progress of submitted GPU work, including failure and release of the fence.
 enum GPUFenceState { GPU_FENCE_PENDING, GPU_FENCE_SIGNALED, GPU_FENCE_FAILED };
 
-/* The completion of one submitted batch. Safe from any thread. A wait that
- * runs out of time returns GPU_FENCE_PENDING and cancels nothing: the work
- * keeps running and the fence can be waited on again. */
+/// The completion of one submitted batch. Safe from any thread. A wait that
+/// runs out of time returns GPU_FENCE_PENDING and cancels nothing: the work
+/// keeps running and the fence can be waited on again.
+///
+/// @example Wait for a submitted batch
+/// ```btrc no-run
+/// import Library.GPU.GPUDevice;
+/// import Library.GPU.GPUFence;
+/// import Library.GPU.GPUCommandBatch;
+///
+/// var device = GPUDevice.openForCompute();
+/// var batch = GPUCommandBatch.begin(device);
+/// var fence = batch.submit();
+/// fence.wait(1000);
+/// fence.close();
+/// ```
 class GPUFence {
 	private GPUDevice _device;
 	private BtrcGpuFence* _fence = null;
@@ -14,7 +30,7 @@ class GPUFence {
 	private int _holders = 0;
 	private bool _closeRequested = false;
 
-	/* For GPUCommandBatch: takes ownership of the driver fence. */
+	/// For GPUCommandBatch: takes ownership of the driver fence.
 	public GPUFence(GPUDevice device, BtrcGpuFence* fence) {
 		if (fence == null) { throw "GPU fence requires submitted work"; }
 		device.driverRetain();
@@ -33,25 +49,25 @@ class GPUFence {
 		return self._final;
 	}
 
-	/* Never blocks. */
+	/// Never blocks.
 	public GPUFenceState state() {
 		if (self._final != GPU_FENCE_PENDING || self._fence == null) { return self._final; }
 		BtrcGpuError error = GPUDriver.noError();
 		return self.settle(btrc_gpu_fence_wait(self._fence, 0ULL, &error), error);
 	}
 
-	/* Blocks for at most the limit. GPU_FENCE_PENDING means the time ran out. */
+	/// Blocks for at most the limit. GPU_FENCE_PENDING means the time ran out.
 	public GPUFenceState wait(long timeoutMilliseconds = 30000) {
 		if (self._final != GPU_FENCE_PENDING || self._fence == null) { return self._final; }
 		BtrcGpuError error = GPUDriver.noError();
 		return self.settle(btrc_gpu_fence_wait(self._fence, GPUDriver.nanoseconds(timeoutMilliseconds), &error), error);
 	}
 
-	/* The driver's message once the fence has failed; empty otherwise. */
+	/// The driver's message once the fence has failed; empty otherwise.
 	public string error() { return self._error; }
 
-	/* For the blocking methods of Library.GPU: wait, and throw the timeout or
-	 * failure message of the package. */
+	/// For the blocking methods of Library.GPU: wait, and throw the timeout or
+	/// failure message of the package.
 	public void driverAwait(long timeoutMilliseconds) {
 		var reached = self.wait(timeoutMilliseconds);
 		if (reached == GPU_FENCE_SIGNALED) { return; }
@@ -59,11 +75,12 @@ class GPUFence {
 		throw GPUDriver.failureMessage(self._error);
 	}
 
-	/* For Library.GPU objects that watch the same work (a readback of the
-	 * batch): the driver fence stays until the last holder lets go, so a
-	 * caller's close() cannot take the state away from them. */
+	/// For Library.GPU objects that watch the same work (a readback of the
+	/// batch): the driver fence stays until the last holder lets go, so a
+	/// caller's close() cannot take the state away from them.
 	public void driverRetain() { self._holders++; }
 
+	/// Releases one driver's hold on the fence.
 	public void driverRelease() {
 		if (self._holders > 0) { self._holders--; }
 		if (self._holders == 0 && self._closeRequested) { self.releaseDriverFence(); }
@@ -76,9 +93,9 @@ class GPUFence {
 		self._device.driverRelease();
 	}
 
-	/* Releases the fence. The work it stands for is not cancelled. A fence
-	 * closed before its work finished keeps reporting GPU_FENCE_PENDING:
-	 * read the state first when the outcome matters. Idempotent. */
+	/// Releases the fence. The work it stands for is not cancelled. A fence
+	/// closed before its work finished keeps reporting GPU_FENCE_PENDING:
+	/// read the state first when the outcome matters. Idempotent.
 	public void close() {
 		if (self._closeRequested) { return; }
 		self.state();

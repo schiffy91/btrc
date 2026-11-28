@@ -1,3 +1,5 @@
+//! Acquires, draws and presents frames on a native surface or an offscreen texture.
+
 import Library.Core.Math;
 import Library.GPU.Driver;
 import Library.GPU.GPUCommandBatch;
@@ -6,6 +8,7 @@ import Library.GPU.GPUFence;
 import Library.GPU.GPURenderPass;
 import Library.GPU.GPUTexture;
 
+/// Whether a renderer acquired a frame, must retry later or failed to acquire one.
 enum GPUFrameAvailability {
 	GPU_SURFACE_FRAME_READY,
 	GPU_SURFACE_FRAME_EMPTY,
@@ -13,13 +16,26 @@ enum GPUFrameAvailability {
 	GPU_SURFACE_FRAME_UNAVAILABLE
 };
 
-/* Frames on a window system surface, or on an offscreen texture that a
- * compositor samples instead of presenting. One frame at a time: beginFrame
- * acquires it and opens its batch and render pass, compute and copies may be
- * recorded into batch() once finishDrawing ends the pass, and present
- * submits the batch once while discardFrame submits nothing. A surface
- * renderer stays on the UI thread. Close it before the device and before the
- * window system object the surface came from. */
+/// Frames on a window system surface, or on an offscreen texture that a
+/// compositor samples instead of presenting. One frame at a time: beginFrame
+/// acquires it and opens its batch and render pass, compute and copies may be
+/// recorded into batch() once finishDrawing ends the pass, and present
+/// submits the batch once while discardFrame submits nothing. A surface
+/// renderer stays on the UI thread. Close it before the device and before the
+/// window system object the surface came from.
+///
+/// @example Render to a texture
+/// ```btrc no-run
+/// import Library.GPU.GPUSurfaceRenderer;
+/// import Library.GPU.GPUDevice;
+/// import Library.GPU.GPUTexture;
+///
+/// var device = GPUDevice.openForCompute();
+/// var texture = GPUTexture2D.create(device, 64, 32, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_RENDER_TARGET);
+/// var renderer = GPUSurfaceRenderer.offscreen(device, texture);
+/// if (renderer.width() != 64) { return 1; }
+/// renderer.close();
+/// ```
 class GPUSurfaceRenderer {
 	private GPUDevice _device;
 	private BtrcGpuSurface* _surface = null;
@@ -54,8 +70,8 @@ class GPUSurfaceRenderer {
 		self._format = preferHDR ? GPU_FORMAT_RGBA16_FLOAT : GPU_FORMAT_BGRA8_UNORM;
 	}
 
-	/* Presents to the window system surface `source` names. The device must
-	 * have been opened for it (GPUDevice.openForSurface). */
+	/// Presents to the window system surface `source` names. The device must
+	/// have been opened for it (GPUDevice.openForSurface).
 	class GPUSurfaceRenderer forSurface(GPUDevice device, BtrcGpuSurfaceSource source, bool capture = false, bool preferHDR = false) {
 		var renderer = GPUSurfaceRenderer(device, capture, preferHDR);
 		BtrcGpuError error = GPUDriver.noError();
@@ -67,9 +83,9 @@ class GPUSurfaceRenderer {
 		return renderer;
 	}
 
-	/* Frames render into `target`, a texture created with
-	 * GPU_TEXTURE_USE_RENDER_TARGET; present submits without a swapchain. The
-	 * frame has the target's size; make a new target to resize. */
+	/// Frames render into `target`, a texture created with
+	/// GPU_TEXTURE_USE_RENDER_TARGET; present submits without a swapchain. The
+	/// frame has the target's size; make a new target to resize.
 	class GPUSurfaceRenderer offscreen(GPUDevice device, GPUTexture2D target, bool capture = false) {
 		if ((target.driverUsage() & GPU_TEXTURE_USE_RENDER_TARGET) == 0) { throw "GPU offscreen target needs GPU_TEXTURE_USE_RENDER_TARGET"; }
 		if (capture && (target.driverUsage() & GPU_TEXTURE_USE_COPY_SOURCE) == 0) { throw "GPU offscreen capture needs a target with GPU_TEXTURE_USE_COPY_SOURCE"; }
@@ -86,25 +102,26 @@ class GPUSurfaceRenderer {
 
 	private bool frameOpen() { return self._batch != null; }
 
+	/// Reports whether the resource still has its native handle.
 	public bool isOpen() { return !self._closed && self._device.state() == GPU_DEVICE_READY; }
 
-	/* An extended-range swapchain or a 10-bit or float target. */
+	/// An extended-range swapchain or a 10-bit or float target.
 	public bool isHDR() {
 		self.requireOpen();
 		return self._extendedRange || self._format == GPU_FORMAT_RGBA16_FLOAT || self._format == GPU_FORMAT_RGB10A2_UNORM;
 	}
 
-	/* Whether the active frame can be read back; between frames, whether the
-	 * next one can. */
+	/// Whether the active frame can be read back; between frames, whether the
+	/// next one can.
 	public bool captureEnabled() {
 		self.requireOpen();
 		if (self.frameOpen()) { return self._frameCapturable; }
 		return self._capture || self._captureRequested;
 	}
 
-	/* Makes the next frame capturable; the frame after it is configured
-	 * without the copy usage again, so a window frame stays framebuffer-only
-	 * where the platform composites that without a copy. */
+	/// Makes the next frame capturable; the frame after it is configured
+	/// without the copy usage again, so a window frame stays framebuffer-only
+	/// where the platform composites that without a copy.
 	public void requestCapture() {
 		self.requireOpen();
 		if (self._capture || self._captureRequested) { return; }
@@ -114,24 +131,31 @@ class GPUSurfaceRenderer {
 		self._needsConfigure = true;
 	}
 
+	/// Returns the horizontal extent in pixels.
 	public int width() { self.requireOpen(); return self._width; }
 
+	/// Returns the vertical extent in pixels.
 	public int height() { self.requireOpen(); return self._height; }
 
-	/* The frame format: the target's, or the surface's: BGRA8_UNORM, or
-	 * RGBA16_FLOAT with an extended range when HDR was preferred, unless the
-	 * surface refused that, in which case the first frame reports the
-	 * backend's choice. */
+	/// The frame format: the target's, or the surface's: BGRA8_UNORM, or
+	/// RGBA16_FLOAT with an extended range when HDR was preferred, unless the
+	/// surface refused that, in which case the first frame reports the
+	/// backend's choice.
 	public GPUTextureFormat format() { self.requireOpen(); return self._format; }
 
+	/// Returns the last frame acquisition or presentation error recorded by the renderer.
 	public string error() { return self._error; }
 
+	/// Returns the GPU device that owns this resource.
 	public GPUDevice device() { self.requireOpen(); return self._device; }
 
+	/// Returns the renderer's current acquisition sequence number.
 	public unsigned long long frameNumber() { self.requireOpen(); return self._frameNumber; }
 
+	/// Reports whether the supplied frame number still identifies the acquired frame.
 	public bool frameActive(unsigned long long number) { return !self._closed && self.frameOpen() && self._frameNumber == number; }
 
+	/// Changes the drawable size in pixels. The next frame uses the updated extent.
 	public void resize(int width, int height) {
 		self.requireOpen();
 		if (self.frameOpen()) { throw "GPU frame is already active"; }
@@ -211,9 +235,9 @@ class GPUSurfaceRenderer {
 		return GPU_SURFACE_FRAME_READY;
 	}
 
-	/* Acquires the next frame and opens its render pass, cleared to the
-	 * colour. EMPTY: the size is zero. RETRY: try again on a later turn.
-	 * UNAVAILABLE: error() says why. */
+	/// Acquires the next frame and opens its render pass, cleared to the
+	/// colour. EMPTY: the size is zero. RETRY: try again on a later turn.
+	/// UNAVAILABLE: error() says why.
 	public GPUFrameAvailability beginFrame(double red, double green, double blue, double alpha = 1.0) {
 		self.requireOpen();
 		if (self.frameOpen()) { throw "GPU frame is already active"; }
@@ -245,7 +269,7 @@ class GPUSurfaceRenderer {
 		return batch;
 	}
 
-	/* The frame's open render pass. */
+	/// The frame's open render pass.
 	public GPURenderPass pass() {
 		self.activeBatch();
 		var pass = self._pass;
@@ -253,11 +277,11 @@ class GPUSurfaceRenderer {
 		return pass;
 	}
 
-	/* The frame's batch, for compute and copies once finishDrawing has ended
-	 * the pass. */
+	/// The frame's batch, for compute and copies once finishDrawing has ended
+	/// the pass.
 	public GPUCommandBatch batch() { return self.activeBatch(); }
 
-	/* Borrowed; valid until present or discardFrame. */
+	/// Borrowed; valid until present or discardFrame.
 	public GPUTexture2D frameTexture() {
 		self.activeBatch();
 		var frame = self._frame;
@@ -265,7 +289,7 @@ class GPUSurfaceRenderer {
 		return frame;
 	}
 
-	/* Ends the frame's render pass. */
+	/// Ends the frame's render pass.
 	public void finishDrawing() {
 		self.activeBatch();
 		var pass = self._pass;
@@ -277,8 +301,8 @@ class GPUSurfaceRenderer {
 		if (!btrc_gpu_batch_present(batch.driverBatch(), self._surface, &error)) { throw GPUDriver.describe(error); }
 	}
 
-	/* For GPUReadback: presents the frame and returns the fence of its
-	 * batch, or null with error() set. */
+	/// For GPUReadback: presents the frame and returns the fence of its
+	/// batch, or null with error() set.
 	public GPUFence? driverPresent() {
 		var batch = self.activeBatch();
 		self.finishDrawing();
@@ -295,8 +319,8 @@ class GPUSurfaceRenderer {
 		return fence;
 	}
 
-	/* Submits the frame once and presents it. False with error() set when
-	 * the frame could not be submitted. */
+	/// Submits the frame once and presents it. False with error() set when
+	/// the frame could not be submitted.
 	public bool present() {
 		var fence = self.driverPresent();
 		if (fence == null) { return false; }
@@ -304,8 +328,8 @@ class GPUSurfaceRenderer {
 		return true;
 	}
 
-	/* Frames submitted so far; a compositor samples an offscreen target only
-	 * after the count moves. */
+	/// Frames submitted so far; a compositor samples an offscreen target only
+	/// after the count moves.
 	public unsigned long long presentedCount() { return self._presented; }
 
 	private void consumeCaptureRequest() {
@@ -331,13 +355,14 @@ class GPUSurfaceRenderer {
 
 	private void releaseFrame() { self.retireFrame(true); }
 
-	/* Drops the active frame without submitting anything. */
+	/// Drops the active frame without submitting anything.
 	public void discardFrame() {
 		self.requireOpen();
 		self.releaseFrame();
 		self.consumeCaptureRequest();
 	}
 
+	/// Releases this resource and its device reference. Callers must finish using borrowed handles first.
 	public void close() {
 		if (self._closed) { return; }
 		self.releaseFrame();
