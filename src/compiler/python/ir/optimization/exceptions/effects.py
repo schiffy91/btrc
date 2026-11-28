@@ -173,7 +173,9 @@ class ErrorEffectAnalysis:
         self._module = module
         self._runtime_catalog = runtime_catalog
         self._hosted_abi = hosted_abi
-        self._defined = frozenset(function.name for function in self.functions())
+        # C++ and Objective-C adapter translation units execute foreign code.
+        # Their strict-C callers need the same bracket as an imported function.
+        self._defined = frozenset(function.name for function in module.function_defs if function.body is not None)
 
     def functions(self) -> tuple[IRFunctionDef, ...]:
         """Every definition of the module and of its native adapter units."""

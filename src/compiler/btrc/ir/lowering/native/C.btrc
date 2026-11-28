@@ -390,7 +390,7 @@ class CNativeLowerer {
 			IRNode call = IRNode.call(table.interfaceName + "_" + method.name, arguments);
 			Vector<IRNode> inner = [];
 			if (method.nativeReturn == "void") { inner.push(IRNode.expressionStatement(call)); } else { inner.push(IRNode.variableDeclaration(method.nativeReturn, "result", call)); }
-			inner.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+			inner.push(self.boundary.leaveCallback());
 			if (method.nativeReturn == "void") { inner.push(IRNode.returnStatement(null)); } else { inner.push(IRNode.returnStatement(IRNode.variable("result"))); }
 			self.boundary.nativeUniqueFunction(module, prefix + "_" + method.name, method.nativeReturn, parameters, [self.tableHolder(holderType, IRNode.variable(parameters.get(table.contextIndex).name)), self.tableThreadGuard(holder), self.boundary.nativeCallbackBoundary(inner, module)]);
 			assignedFields.push(method.field); assignedFunctions.push(prefix + "_" + method.name);
@@ -425,7 +425,7 @@ class CNativeLowerer {
 				IRNode.expressionStatement(self.managedLifetime.releaseValue(receiver, receiverType)),
 				IRNode.expressionStatement(IRNode.call("free", [label])),
 				IRNode.expressionStatement(IRNode.call("free", [holder])),
-				IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))
+				self.boundary.leaveCallback()
 			];
 			self.boundary.nativeUniqueFunction(module, prefix + "_release", "void", [IRParam(tableType, "argument0")], [
 				IRNode.ifStatement(IRNode.binary(argument, "==", IRNode.literal("NULL")), IRNode.block([IRNode.returnStatement(null)]), null),

@@ -199,7 +199,7 @@ class CppNativeLowerer {
 			body.push(IRNode.cxxExceptionBoundary(IRNode.block(attempt), IRNode.block([IRNode.returnStatement(IRNode.literal("1"))])));
 		}
 		self.cxxExtern(native, module, adapter, "int", cxxParameters, body);
-		self.context.referenceHelper("__btrc_throw");
+
 		Vector<IRParam> cParameters = [];
 		Vector<IRNode> statements = [];
 		Vector<IRNode> callArguments = [];
@@ -233,8 +233,7 @@ class CppNativeLowerer {
 		}
 		statements.push(IRNode.variableDeclaration("int", "status", IRNode.call(adapter, callArguments)));
 		if (!factory) { statements.push(IRNode.expressionStatement(IRNode.call("__btrc_unique_" + root + "_end_borrow", [owner]))); }
-		IRNode failure = IRNode.call("__btrc_throw", [IRNode.literal("\"C++ exception in " + sdkMethod.name + "\"")]);
-		((IRCallPayload)failure.payload).neverReturns = true;
+		IRNode failure = self.boundary.throwCall(IRNode.literal("\"C++ exception in " + sdkMethod.name + "\""));
 		statements.push(IRNode.ifStatement(IRNode.binary(IRNode.variable("status"), "!=", IRNode.literal("0")), IRNode.block([IRNode.expressionStatement(failure)]), null));
 		if (factory) {
 			Node statusFieldType = self.cxxTypeReference(record.name);

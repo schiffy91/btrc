@@ -4,6 +4,7 @@ import ../../../frontend/Models.btrc;
 import ../../../generated/ast/Node.btrc;
 import ../../Model.btrc;
 import ../Context.btrc;
+import ../Exceptions.btrc;
 import ../Types.btrc;
 import ../ownership/Lifetime.btrc;
 import ../ownership/ManagedTypes.btrc;
@@ -17,18 +18,20 @@ class NativeBoundaryLowerer {
 	private ManagedValueSemantics managedValues;
 	private LoweringContext context;
 	private ManagedLifetimeLowerer managedLifetime;
+	private ExceptionLowerer exceptions;
 	private ManagedTypeLowerer managedTypes;
 	private CTypeLowerer cTypes;
 	private Map<string, FeNativeResourceBinding> nativeResources;
 	public Map<string, string> nativeSpellings;
 
-	public NativeBoundaryLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, LoweringContext context, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, CTypeLowerer cTypes) {
+	public NativeBoundaryLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, LoweringContext context, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, CTypeLowerer cTypes, ExceptionLowerer exceptions) {
 		self.analyzed = analyzed;
 		self.managedValues = managedValues;
 		self.context = context;
 		self.managedLifetime = managedLifetime;
 		self.managedTypes = managedTypes;
 		self.cTypes = cTypes;
+		self.exceptions = exceptions;
 		self.nativeResources = {};
 		self.nativeSpellings = {};
 		for imported in analyzed.nativeDeclarations {
@@ -65,12 +68,32 @@ class NativeBoundaryLowerer {
 
 	/* Protect the claim the adapter owns from this point until it clears or transfers the slot. */
 	public IRNode protectSlot(IRNode declaration, string runtimeType, string releaseFunction = "") {
+		if (self.managedLifetime.errorReturn) { return self.exceptions.nativeSlot(declaration, runtimeType, releaseFunction); }
 		IRNode call = self.managedLifetime.registerCleanupSlot(declaration, runtimeType);
 		if (releaseFunction != "") { call.argsMut().set(2, IRNode.functionReference(releaseFunction)); }
 		return IRNode.expressionStatement(call);
 	}
 
+	public IRNode throwCall(IRNode message) {
+		string helper = self.managedLifetime.errorReturn ? "__btrc_error_raise" : "__btrc_throw";
+		self.context.referenceHelper(helper);
+		IRNode call = IRNode.call(helper, [message]);
+		((IRCallPayload)call.payload).neverReturns = !self.managedLifetime.errorReturn;
+		return call;
+	}
+
+	public IRNode nativeFailureMessage() {
+		if (self.managedLifetime.errorReturn) { return IRNode.variable("__btrc_callback_failure"); }
+		return IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false);
+	}
+
+	public IRNode leaveCallback() {
+		if (self.managedLifetime.errorReturn) { Vector<IRNode> empty = []; return IRNode.block(empty); }
+		return IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false));
+	}
+
 	public IRNode nativeCleanupScope(Map<string, bool> parameterNames, Vector<IRNode> statements) {
+		if (self.managedLifetime.errorReturn) { Vector<IRNode> empty = []; return IRNode.block(empty); }
 		string marker = "__btrc_native_cleanup_mark";
 		while (parameterNames.has(marker)) { marker = marker + "_"; }
 		Vector<IRNode> noArguments = [];
@@ -187,7 +210,7 @@ class NativeBoundaryLowerer {
 		else { body.push(IRNode.variableDeclaration(adapter.returnType, "__btrc_callback_result", call)); }
 		for (int index = releases.length - 1; index >= 0; index--) { body.extend(releases.get(index)); }
 		body.extend(cleanup);
-		body.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+		body.push(self.leaveCallback());
 		body.push(IRNode.returnStatement(adapter.returnType == "void" ? null : IRNode.variable("__btrc_callback_result")));
 		Vector<IRNode> noArguments = [];
 		IRNode abortCall = IRNode.call("abort", noArguments);
@@ -209,19 +232,20 @@ class NativeBoundaryLowerer {
 	 * (a Java natives thunk raising it in Java, failure = "throw"); the
 	 * exception's message is then in __btrc_tls.error_msg. */
 	public IRNode nativeCallbackBoundary(Vector<IRNode> body, IRModule module, Vector<IRNode>? handled = null) {
-		self.context.referenceHelper("__btrc_trycatch_globals");
-		self.context.referenceHelper("__btrc_push_try");
-		IRNode frame = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_stack", false), IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
-		IRNode condition = IRNode.binary(IRNode.call("setjmp", [IRNode.fieldAccess(frame, "env", true)]), "==", IRNode.literal("0"));
 		Vector<IRNode> noArguments = [];
 		IRNode abortCall = IRNode.call("abort", noArguments);
 		((IRCallPayload)abortCall.payload).neverReturns = true;
 		Vector<IRNode> failure = [
 			IRNode.expressionStatement(IRNode.call("fputs", [IRNode.literal("\"BTRC native callback failed: \""), IRNode.variable("stderr")])),
-			IRNode.expressionStatement(IRNode.call("fputs", [IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false), IRNode.variable("stderr")])),
+			IRNode.expressionStatement(IRNode.call("fputs", [self.nativeFailureMessage(), IRNode.variable("stderr")])),
 			IRNode.expressionStatement(abortCall)
 		];
 		if (handled != null) { failure = handled; }
+		if (self.managedLifetime.errorReturn) { return self.exceptions.nativeHandler(IRNode.block(body), IRNode.block(failure)); }
+		self.context.referenceHelper("__btrc_trycatch_globals");
+		self.context.referenceHelper("__btrc_push_try");
+		IRNode frame = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_stack", false), IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
+		IRNode condition = IRNode.binary(IRNode.call("setjmp", [IRNode.fieldAccess(frame, "env", true)]), "==", IRNode.literal("0"));
 		return IRNode.block([IRNode.expressionStatement(IRNode.call("__btrc_push_try", noArguments)), IRNode.ifStatement(condition, IRNode.block(body), IRNode.block(failure))]);
 	}
 
@@ -397,7 +421,7 @@ class NativeBoundaryLowerer {
 			thunk.body = self.nativeCallbackBoundary([
 				IRNode.expressionStatement(IRNode.call(contextSymbol + "_isOpen", [context])),
 				IRNode.expressionStatement(action),
-				IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))
+				self.leaveCallback()
 			], module);
 			self.cTypes.appendFunction(thunk, module);
 		}
@@ -496,7 +520,7 @@ class NativeBoundaryLowerer {
 		if (callback.oneShot) { body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_complete", [context]))); }
 		if (consumeNativeClaim) { body.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(context, contextType))); }
 		body.push(cleanup);
-		body.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+		body.push(self.leaveCallback());
 		if (returnsValue) { body.push(IRNode.returnStatement(IRNode.variable("result"))); }
 		thunk.body = self.nativeCallbackBoundary(body, module);
 		self.cTypes.appendFunction(thunk, module);
@@ -525,9 +549,7 @@ class NativeBoundaryLowerer {
 	}
 
 	public IRNode objectiveCNullGuard(IRNode value, string message) {
-		self.context.referenceHelper("__btrc_throw");
-		IRNode failure = IRNode.call("__btrc_throw", [IRNode.literal("\"" + message + "\"")]);
-		((IRCallPayload)failure.payload).neverReturns = true;
+		IRNode failure = self.throwCall(IRNode.literal("\"" + message + "\""));
 		return IRNode.ifStatement(IRNode.binary(value, "==", IRNode.literal("NULL")), IRNode.block([IRNode.expressionStatement(failure)]), null);
 	}
 }

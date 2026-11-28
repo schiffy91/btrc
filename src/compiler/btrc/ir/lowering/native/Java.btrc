@@ -40,14 +40,13 @@ class JavaNativeLowerer {
 
 	/* F1: clear the pending Java exception, pop the frame when `pop`, and throw its message. */
 	private IRNode javaTranslate(bool pop, Vector<IRNode> before) {
-		self.context.referenceHelper("__btrc_throw");
+
 		IRNode message = IRNode.variable("__btrc_java_message");
 		Vector<IRNode> statements = [];
 		statements.extend(before);
 		statements.push(IRNode.arrayDeclaration("char", "__btrc_java_message", IRNode.literal("1024"), null));
 		statements.push(IRNode.expressionStatement(IRNode.call("btrcJavaTakeException", [IRNode.variable("__btrc_java_env"), IRNode.literal(pop ? "1" : "0"), message, IRNode.sizeofExpression(IRNode.variable("__btrc_java_message"))])));
-		IRNode failure = IRNode.call("__btrc_throw", [message]);
-		((IRCallPayload)failure.payload).neverReturns = true;
+		IRNode failure = self.boundary.throwCall(message);
 		statements.push(IRNode.expressionStatement(failure));
 		return IRNode.block(statements);
 	}
@@ -104,9 +103,7 @@ class JavaNativeLowerer {
 
 	/* A Span longer than a Java array can be throws before any JNI call. */
 	private IRNode javaSpanBound(IRNode span, string what) {
-		self.context.referenceHelper("__btrc_throw");
-		IRNode failure = IRNode.call("__btrc_throw", [IRNode.literal("\"" + what + ": a Java array holds at most 2147483647 elements\"")]);
-		((IRCallPayload)failure.payload).neverReturns = true;
+		IRNode failure = self.boundary.throwCall(IRNode.literal("\"" + what + ": a Java array holds at most 2147483647 elements\""));
 		return IRNode.ifStatement(IRNode.binary(IRNode.fieldAccess(span, "length", false), ">", IRNode.literal("(size_t)2147483647")), IRNode.block([IRNode.expressionStatement(failure)]), null);
 	}
 
@@ -357,7 +354,7 @@ class JavaNativeLowerer {
 	 * null. U+0000 has no BTRC spelling, so such a string throws after the copy
 	 * is freed and the frame is popped. */
 	private IRNode javaStringResult(IRNode outcome, string resultType, Vector<IRNode> statements) {
-		for helper in ["__btrc_string_alloc", "__btrc_safe_calloc", "__btrc_throw"] { self.context.referenceHelper(helper); }
+		for helper in ["__btrc_string_alloc", "__btrc_safe_calloc"] { self.context.referenceHelper(helper); }
 		IRNode text = IRNode.variable("__btrc_java_text");
 		IRNode count = IRNode.variable("__btrc_java_count");
 		IRNode units = IRNode.variable("__btrc_java_units");
@@ -373,8 +370,7 @@ class JavaNativeLowerer {
 			IRNode.variableDeclaration("long long", "__btrc_java_length", IRNode.call("btrcJavaStringLength", [units, count]))
 		];
 		for limit in ["nul", "long"] {
-			IRNode failure = IRNode.call("__btrc_throw", [IRNode.literal(limit == "nul" ? "\"Java string contains U+0000, which a BTRC string cannot hold\"" : "\"Java string is too long for a BTRC string\"")]);
-			((IRCallPayload)failure.payload).neverReturns = true;
+			IRNode failure = self.boundary.throwCall(IRNode.literal(limit == "nul" ? "\"Java string contains U+0000, which a BTRC string cannot hold\"" : "\"Java string is too long for a BTRC string\""));
 			IRNode refuse = IRNode.block([
 				IRNode.expressionStatement(IRNode.call("free", [units])),
 				IRNode.expressionStatement(self.javaEnvCall("PopLocalFrame", [IRNode.literal("NULL")])),
@@ -468,7 +464,7 @@ class JavaNativeLowerer {
 		 * thread would release the claim there, which terminates (rule 4). */
 		IRNode remaining = IRNode.variable("remaining");
 		IRNode releasedElsewhere = self.boundary.nativeAbortIf(IRNode.binary(IRNode.fieldAccess(holder, "thread", true), "!=", onThread), "Java natives " + natives.className + ": foreign holder released on the wrong thread");
-		Vector<IRNode> finalRelease = [IRNode.expressionStatement(self.managedLifetime.releaseValue(context, contextType)), IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))];
+		Vector<IRNode> finalRelease = [IRNode.expressionStatement(self.managedLifetime.releaseValue(context, contextType)), self.boundary.leaveCallback()];
 		self.boundary.nativeUniqueFunction(module, prefix + "_unpin", "void", [IRParam(holderType, "holder")], [
 			self.boundary.nativeUniqueChecked("pthread_mutex_lock", [lockAddress]),
 			IRNode.assignment(pins, IRNode.binary(pins, "-", IRNode.literal("1u"))),
@@ -538,10 +534,9 @@ class JavaNativeLowerer {
 		Vector<IRNode> body = [classSlot];
 		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, body);
 		for parameter in parameters { body.push(self.boundary.nativeNullGuard(IRNode.variable(parameter.name), f"Native call {declaration.name}: null {parameter.name}")); }
-		self.context.referenceHelper("__btrc_throw");
+
 		string already = "Java natives " + natives.className + " are already registered";
-		IRNode alreadyThrown = IRNode.call("__btrc_throw", [IRNode.literal("\"" + already + "\"")]);
-		((IRCallPayload)alreadyThrown.payload).neverReturns = true;
+		IRNode alreadyThrown = self.boundary.throwCall(IRNode.literal("\"" + already + "\""));
 		body.push(self.boundary.nativeUniqueChecked("pthread_mutex_lock", [lockAddress]));
 		body.push(IRNode.variableDeclaration("bool", "taken", IRNode.binary(current, "!=", IRNode.literal("NULL"))));
 		body.push(self.boundary.nativeUniqueChecked("pthread_mutex_unlock", [lockAddress]));
@@ -800,7 +795,7 @@ class JavaNativeLowerer {
 			releaseExpressions.extend(self.managedLifetime.releaseAndClear(managedValues.get(index), valueType, self.cTypes.lower(valueType), inner));
 		}
 		for expression in releaseExpressions { inner.push(IRNode.expressionStatement(expression)); }
-		Vector<IRNode> leaving = [cleanup, IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))];
+		Vector<IRNode> leaving = [cleanup, self.boundary.leaveCallback()];
 		IRNode out = IRNode.variable("__btrc_java_out");
 		if (returnsManaged) {
 			Vector<IRNode> failed = [];
@@ -850,7 +845,7 @@ class JavaNativeLowerer {
 		if (throwing) {
 			Vector<IRNode> leave = [
 				IRNode.expressionStatement(IRNode.call(contextSymbol + "_leave", [context])),
-				IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))
+				self.boundary.leaveCallback()
 			];
 			IRNode message = IRNode.variable("__btrc_java_failure");
 			Vector<IRNode> handled = [
@@ -860,7 +855,7 @@ class JavaNativeLowerer {
 			handled.extend(self.javaReleaseSpans(spanArrays, spanElements, spanFamilies, spanWritable, admitted));
 			handled.extend([
 				IRNode.arrayDeclaration("char", "__btrc_java_failure", IRNode.literal("1024"), null),
-				IRNode.expressionStatement(IRNode.call("snprintf", [message, IRNode.sizeofExpression(message), IRNode.literal("\"%s\""), IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false)])),
+				IRNode.expressionStatement(IRNode.call("snprintf", [message, IRNode.sizeofExpression(message), IRNode.literal("\"%s\""), self.boundary.nativeFailureMessage()])),
 				popFrame,
 				unpin,
 				restore,

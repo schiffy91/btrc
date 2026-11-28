@@ -184,7 +184,7 @@ class ComNativeLowerer {
 		body.push(IRNode.expressionStatement(IRNode.call("__btrc_native_" + symbol + "_release", [owner])));
 		IRNode managedOutput = IRNode.cast("struct __btrc_native_" + method.outputResource + "*", output);
 		if (method.status == "throw") {
-			self.context.referenceHelper("__btrc_throw");
+
 			IRNode message = IRNode.variable("__btrc_message");
 			Vector<IRNode> failure = [];
 			/* A failing HRESULT first ends the output: an adopted interface's
@@ -193,8 +193,7 @@ class ComNativeLowerer {
 			else if (!method.outputFree.isEmpty()) { failure.push(IRNode.ifStatement(IRNode.binary(output, "!=", IRNode.literal("NULL")), IRNode.block([IRNode.expressionStatement(IRNode.call(method.outputFree, [output]))]), null)); }
 			failure.push(IRNode.arrayDeclaration("char", "__btrc_message", IRNode.literal("128"), null));
 			failure.push(IRNode.expressionStatement(IRNode.call("snprintf", [message, IRNode.sizeofExpression(message), IRNode.literal("\"COM " + symbol + "." + method.name + " failed with HRESULT 0x%08X\""), IRNode.cast("unsigned int", status)])));
-			IRNode thrown = IRNode.call("__btrc_throw", [message]);
-			((IRCallPayload)thrown.payload).neverReturns = true;
+			IRNode thrown = self.boundary.throwCall(message);
 			failure.push(IRNode.expressionStatement(thrown));
 			body.push(IRNode.ifStatement(IRNode.binary(status, "<", IRNode.literal("0")), IRNode.block(failure), null));
 			if (!method.outputFree.isEmpty()) {
@@ -223,7 +222,7 @@ class ComNativeLowerer {
 	 * string throws after it is freed; null stays null. */
 	private IRNode comCopiedText(string symbol, FeNativeDispatchMethod method, IRNode output, Vector<IRNode> body) {
 		self.context.referenceHelper("__btrc_string_alloc");
-		self.context.referenceHelper("__btrc_throw");
+
 		IRNode text = IRNode.variable("__btrc_text");
 		IRNode units = IRNode.variable("__btrc_units");
 		IRNode length = IRNode.variable("__btrc_length");
@@ -235,8 +234,7 @@ class ComNativeLowerer {
 			IRNode.variableDeclaration("long long", "__btrc_length", IRNode.call("btrcCOMTextLength", [output, units]))
 		];
 		for index in range(2) {
-			IRNode thrown = IRNode.call("__btrc_throw", [IRNode.literal("\"" + refusals.get(index) + "\"")]);
-			((IRCallPayload)thrown.payload).neverReturns = true;
+			IRNode thrown = self.boundary.throwCall(IRNode.literal("\"" + refusals.get(index) + "\""));
 			copy.push(IRNode.ifStatement(conditions.get(index), IRNode.block([IRNode.expressionStatement(IRNode.call(method.outputFree, [output])), IRNode.expressionStatement(thrown)]), null));
 		}
 		copy.push(IRNode.assignment(text, IRNode.call("__btrc_string_alloc", [IRNode.cast("int", length)])));
@@ -324,7 +322,7 @@ class ComNativeLowerer {
 		/* At zero the holder is dead before anything is released; it frees
 		 * itself once its registration has also let go of it. */
 		IRNode remaining = IRNode.variable("remaining");
-		Vector<IRNode> finalRelease = [IRNode.expressionStatement(self.managedLifetime.releaseValue(context, contextType)), IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))];
+		Vector<IRNode> finalRelease = [IRNode.expressionStatement(self.managedLifetime.releaseValue(context, contextType)), self.boundary.leaveCallback()];
 		self.boundary.nativeUniqueFunction(module, prefix + "_slot_Release", sink.countType, [IRParam(sink.countParameter, "This")], [
 			self.comSinkHolder(holderType),
 			self.boundary.nativeAbortIf(onThread, what + ".Release: foreign holder released on the wrong thread"),
@@ -365,7 +363,7 @@ class ComNativeLowerer {
 			]), null));
 			self.boundary.releaseStoredLocal(eventReceiver, receiverType, inner);
 			inner.push(eventCleanup);
-			inner.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+			inner.push(self.boundary.leaveCallback());
 			inner.push(IRNode.expressionStatement(IRNode.call(prefix + "_slot_Release", [IRNode.variable("This")])));
 			inner.push(IRNode.returnStatement(result));
 			string slotName = prefix + "_slot_" + method.slot;
@@ -474,13 +472,12 @@ class ComNativeLowerer {
 			failed.push(IRNode.expressionStatement(IRNode.call("fprintf", [IRNode.variable("stderr"), IRNode.literal("\"" + failure + "\\n\""), IRNode.cast("unsigned int", registrationStatus)])));
 			failed.push(IRNode.expressionStatement(abortCall));
 		} else {
-			self.context.referenceHelper("__btrc_throw");
+
 			IRNode message = IRNode.variable("__btrc_message");
 			failed.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_abortActivation", [contextValue])));
 			failed.push(IRNode.arrayDeclaration("char", "__btrc_message", IRNode.literal("160"), null));
 			failed.push(IRNode.expressionStatement(IRNode.call("snprintf", [message, IRNode.sizeofExpression(message), IRNode.literal("\"" + failure + "\""), IRNode.cast("unsigned int", registrationStatus)])));
-			IRNode thrown = IRNode.call("__btrc_throw", [message]);
-			((IRCallPayload)thrown.payload).neverReturns = true;
+			IRNode thrown = self.boundary.throwCall(message);
 			failed.push(IRNode.expressionStatement(thrown));
 		}
 		body.push(IRNode.ifStatement(IRNode.binary(registrationStatus, "<", IRNode.literal("0")), IRNode.block(failed), null));

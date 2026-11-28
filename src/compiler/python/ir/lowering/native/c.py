@@ -1274,7 +1274,7 @@ class CNativeLowerer:
             arguments = [IRVar(param.name) for index, param in enumerate(params) if index != table.context_index]
             call = IRCall(f"{table.interface}_{method.name}", [receiver, *arguments])
             inner = [IRExprStmt(call)] if result.text == "void" else [IRVarDecl(result, "result", init=call)]
-            inner.extend(self._exceptions.pop_try_frames(1))
+            inner.extend(self._exceptions.leave_callback())
             inner.append(IRReturn(None if result.text == "void" else IRVar("result")))
             define(
                 f"{prefix}_{method.name}",
@@ -1341,7 +1341,7 @@ class CNativeLowerer:
                 IRExprStmt(self._lifetime.release_value(receiver, receiver_type)),
                 IRExprStmt(IRCall("free", [label])),
                 IRExprStmt(IRCall("free", [holder])),
-                *self._exceptions.pop_try_frames(1),
+                *self._exceptions.leave_callback(),
             ]
             define(
                 f"{prefix}_release",

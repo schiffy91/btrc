@@ -132,9 +132,8 @@ class ObjcNativeLowerer {
 		var external = IRFunctionDecl(adapter.name, "int", false);
 		external.params = self.cTypes.copyParameters(adapter.params);
 		module.functionDecls.push(external);
-		self.context.referenceHelper("__btrc_throw");
-		IRNode failure = IRNode.call("__btrc_throw", [IRNode.literal("\"Objective-C exception reading " + declaration.name + "\"")]);
-		((IRCallPayload)failure.payload).neverReturns = true;
+
+		IRNode failure = self.boundary.throwCall(IRNode.literal("\"Objective-C exception reading " + declaration.name + "\""));
 		Vector<IRNode> statements = [
 			IRNode.variableDeclaration(wrapper.returnType, "nativeResult", IRNode.literal("0")),
 			IRNode.ifStatement(IRNode.call(adapter.name, [IRNode.addressOf(result)]), IRNode.block([IRNode.expressionStatement(failure)]), null)
@@ -288,7 +287,7 @@ class ObjcNativeLowerer {
 			}
 			IRNode errorMessage = IRNode.variable("nativeMessage");
 			if (contract.errorOutputs.length > 0) { statements.push(IRNode.arrayDeclaration("char", "nativeMessage", IRNode.literal("1024"), null)); }
-			self.context.referenceHelper("__btrc_throw");
+
 			if (!classFactory) { statements.push(self.boundary.objectiveCNullGuard(IRNode.variable("self"), "Objective-C call " + descriptor.name + ": null argument self")); }
 			for index in range(method.params().length) {
 				Node parameter = method.params().get(index);
@@ -319,8 +318,7 @@ class ObjcNativeLowerer {
 				else { expanded.push(callArguments.get(index)); }
 			}
 			if (returnsValue) { expanded.push(IRNode.addressOf(result)); }
-			IRNode failure = IRNode.call("__btrc_throw", [IRNode.literal("\"Objective-C exception in " + descriptor.name + "\"")]);
-			((IRCallPayload)failure.payload).neverReturns = true;
+			IRNode failure = self.boundary.throwCall(IRNode.literal("\"Objective-C exception in " + descriptor.name + "\""));
 			IRNode adapterCall = IRNode.call(adapter.name, expanded);
 			if (contract.errorOutputs.length > 0) {
 				/* A non-nil NSError is a BTRC exception, thrown after the
@@ -328,8 +326,7 @@ class ObjcNativeLowerer {
 				expanded.push(errorMessage);
 				adapterCall = IRNode.call(adapter.name, expanded);
 				statements.push(IRNode.variableDeclaration("int", "nativeStatus", adapterCall));
-				IRNode thrown = IRNode.call("__btrc_throw", [errorMessage]);
-				((IRCallPayload)thrown.payload).neverReturns = true;
+				IRNode thrown = self.boundary.throwCall(errorMessage);
 				statements.push(IRNode.ifStatement(IRNode.binary(IRNode.variable("nativeStatus"), "==", IRNode.literal("2")), IRNode.block([IRNode.expressionStatement(thrown)]), null));
 				adapterCall = IRNode.variable("nativeStatus");
 			}
@@ -1116,7 +1113,7 @@ class ObjcNativeLowerer {
 		releaseExpressions.extend(self.managedLifetime.releaseAndClear(factory, factoryType, self.cTypes.lower(factoryType), body));
 		for expression in releaseExpressions { body.push(IRNode.expressionStatement(expression)); }
 		body.push(cleanup);
-		body.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+		body.push(self.boundary.leaveCallback());
 		body.push(IRNode.returnStatement(IRNode.cast("void*", IRNode.variable("root"))));
 		thunk.body = self.boundary.nativeCallbackBoundary(body, module);
 		self.cTypes.appendFunction(thunk, module);
@@ -1130,9 +1127,9 @@ class ObjcNativeLowerer {
 		IRNode failed = IRNode.fieldAccess(entry, "failed", true);
 		IRNode error = IRNode.fieldAccess(entry, "error", true);
 		self.context.referenceHelper("__btrc_copy_error_message");
-		body.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+		body.push(self.boundary.leaveCallback());
 		return self.boundary.nativeCallbackBoundary(body, module, [IRNode.ifStatement(IRNode.unary("!", failed, true), IRNode.block([
-			IRNode.expressionStatement(IRNode.call("__btrc_copy_error_message", [error, IRNode.sizeofExpression(error), IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false)])),
+			IRNode.expressionStatement(IRNode.call("__btrc_copy_error_message", [error, IRNode.sizeofExpression(error), self.boundary.nativeFailureMessage()])),
 			IRNode.assignment(failed, IRNode.literal("true"))
 		]), null)]);
 	}
@@ -1198,7 +1195,7 @@ class ObjcNativeLowerer {
 		cancel.params = [IRParam("void*", "rawContext")];
 		cancel.body = IRNode.block([self.boundary.nativeCallbackBoundary([
 			IRNode.expressionStatement(IRNode.call(contextSymbol + "_cancel", [context])),
-			IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))
+			self.boundary.leaveCallback()
 		], module)]);
 		self.cTypes.appendFunction(cancel, module);
 		var failure = IRFunction(); failure.name = prefix + "_failed"; failure.returnType = "void"; failure.isStatic = true;
@@ -1389,8 +1386,8 @@ class ObjcNativeLowerer {
 		}
 		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_activate", [context, IRNode.variable("scope")])));
 		arguments.push(IRNode.addressOf(IRNode.variable("nativeResult")));
-		self.context.referenceHelper("__btrc_throw");
-		IRNode failed = IRNode.call("__btrc_throw", [IRNode.literal("\"super-admission initializer failed before publication\"")]); ((IRCallPayload)failed.payload).neverReturns = true;
+
+		IRNode failed = self.boundary.throwCall(IRNode.literal("\"super-admission initializer failed before publication\""));
 		body.extend([
 			IRNode.ifStatement(IRNode.call(prefix, arguments), IRNode.block([IRNode.expressionStatement(IRNode.call(contextSymbol + "_abortActivation", [context])), IRNode.expressionStatement(failed)]), null),
 			self.boundary.protectSlot(resultSlot, self.managedValues.runtimeType(method.returnType)),
@@ -1626,7 +1623,7 @@ class ObjcNativeLowerer {
 		wrapper.isStatic = true;
 		if (!subclass) { wrapper.params.push(receiverParameter); }
 		for parameter in sourceParameters { wrapper.params.push(parameter); }
-		self.context.referenceHelper("__btrc_throw");
+
 		Vector<IRNode> statements = [];
 		if (subclass) { statements.push(IRNode.variableDeclaration(resultType, "nativeResult", IRNode.literal("NULL"))); }
 		Vector<Node> argumentTypes = [];
@@ -1740,7 +1737,7 @@ class ObjcNativeLowerer {
 		releaseExpressions.extend(self.managedLifetime.releaseAndClear(factory, factoryType, self.cTypes.lower(factoryType), body));
 		for expression in releaseExpressions { body.push(IRNode.expressionStatement(expression)); }
 		body.push(cleanup);
-		body.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+		body.push(self.boundary.leaveCallback());
 		body.push(IRNode.returnStatement(IRNode.variable("type")));
 		thunk.body = self.boundary.nativeCallbackBoundary(body, module);
 		self.cTypes.appendFunction(thunk, module);

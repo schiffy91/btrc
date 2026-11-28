@@ -115,7 +115,7 @@ class IRLowerer {
 		self.statements = StatementLowerer(analyzed, hostedAbi, managedValues, cycles, callableValues, callableBoundaries, callableLowering, self.context, operandPlanner, ownershipSemantics, managedLifetime, managedTypes, aggregateValues, self.gpuPipeline, self.cTypes, self.expressions, concurrency, self.controlFlow, exceptions);
 		self.functions = FunctionLowerer(analyzed, hostedAbi, semanticDeclarations, expressionTypes, managedValues, cycles, callableLowering, calls, self.context, managedLifetime, managedTypes, cycleBoundaries, cycleReturns, self.gpuPipeline, self.cTypes, self.statements, self.controlFlow);
 		self.genericPlans = GenericLowerer(analyzed);
-		NativeBoundaryLowerer nativeBoundary = NativeBoundaryLowerer(analyzed, managedValues, self.context, managedLifetime, managedTypes, self.cTypes);
+		NativeBoundaryLowerer nativeBoundary = NativeBoundaryLowerer(analyzed, managedValues, self.context, managedLifetime, managedTypes, self.cTypes, exceptions);
 		ComNativeLowerer nativeCom = ComNativeLowerer(managedValues, self.context, managedLifetime, self.cTypes, nativeBoundary);
 		CppNativeLowerer nativeCpp = CppNativeLowerer(analyzed, self.context, managedLifetime, managedTypes, self.cTypes, nativeBoundary);
 		JavaNativeLowerer nativeJava = JavaNativeLowerer(analyzed, managedValues, self.context, managedLifetime, self.cTypes, nativeBoundary);

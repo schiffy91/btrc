@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -93,7 +94,7 @@ def zig_libc() -> Path:
     return Path(match.group(1)) / "libc"
 
 
-def compile_source(source, data_root=None, plan_path=None, *, use_cache=True):
+def compile_source(source, data_root=None, plan_path=None, *, use_cache=True, error_return=None):
     compiler = (
         Compiler()
         if data_root is None
@@ -101,9 +102,10 @@ def compile_source(source, data_root=None, plan_path=None, *, use_cache=True):
             CompilationPipeline(frontend=FrontendStage(StdlibRepository(directory=str(data_root / "stdlib"))))
         )
     )
-    result = compiler.compile(
-        source.read_text(), str(source), CompilerOptions(include_stdlib=False, use_cache=use_cache)
-    )
+    options = CompilerOptions(include_stdlib=False, use_cache=use_cache)
+    if error_return is not None:
+        options = replace(options, error_return=error_return)
+    result = compiler.compile(source.read_text(), str(source), options)
     if plan_path is not None and result.successful:
         plan_path.write_text(result.native_plan.canonical_json(), encoding="utf-8")
     return result
@@ -152,7 +154,7 @@ def native_compile(request):
     else:  # the Linux FreeType cases in test_native_font_runtime
         target = "linux-aarch64" if platform.machine() in ("aarch64", "arm64") else "linux-x86_64"
 
-    def compile_native(source, data_root=None, plan_path=None, *, use_cache=True):
+    def compile_native(source, data_root=None, plan_path=None, *, use_cache=True, error_return=None):
         result = subprocess.run(
             [
                 str(binary),
@@ -163,7 +165,11 @@ def native_compile(request):
                 *([] if plan_path is None else ["--emit-link-plan", str(plan_path)]),
                 str(source),
             ],
-            env={**os.environ, "BTRC_HOME": str(data_root or REPO / "src")},
+            env={
+                **os.environ,
+                "BTRC_HOME": str(data_root or REPO / "src"),
+                **({} if error_return is None else {"BTRC_ERROR_RETURN": str(int(error_return))}),
+            },
             capture_output=True,
             text=True,
             # A whole btrc compile, so the host's transpile budget: a loaded

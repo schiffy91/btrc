@@ -245,7 +245,6 @@ class ObjcNativeLowerer:
             )
         )
         module.function_decls.append(IRFunctionDecl(name=adapter, return_type=CType(text="int"), params=parameters))
-        self._session.require_helper("__btrc_throw")
         statements = [
             IRVarDecl(c_type=result_type, name="nativeResult", init=IRLiteral(text="0")),
             IRIf(
@@ -253,11 +252,8 @@ class ObjcNativeLowerer:
                 then_block=IRBlock(
                     stmts=[
                         IRExprStmt(
-                            expr=IRCall(
-                                callee="__btrc_throw",
-                                helper_ref="__btrc_throw",
-                                never_returns=True,
-                                args=[IRLiteral(text=json.dumps(f"Objective-C exception reading {declaration.name}"))],
+                            expr=self._boundary.throw_call(
+                                IRLiteral(text=json.dumps(f"Objective-C exception reading {declaration.name}"))
                             )
                         ),
                     ]
@@ -452,7 +448,6 @@ class ObjcNativeLowerer:
             module.function_decls.append(
                 IRFunctionDecl(name=adapter, return_type=CType(text="int"), params=adapter_parameters)
             )
-            self._session.require_helper("__btrc_throw")
             statements = (
                 [
                     IRVarDecl(
@@ -527,13 +522,7 @@ class ObjcNativeLowerer:
                         IRVarDecl(CType("int"), status.name, init=adapter_call),
                         IRIf(
                             IRBinOp(status, "==", IRLiteral("2")),
-                            IRBlock(
-                                [
-                                    IRExprStmt(
-                                        IRCall("__btrc_throw", [message], helper_ref="__btrc_throw", never_returns=True)
-                                    )
-                                ]
-                            ),
+                            IRBlock([IRExprStmt(self._boundary.throw_call(message))]),
                         ),
                     ]
                 )
@@ -544,11 +533,8 @@ class ObjcNativeLowerer:
                     then_block=IRBlock(
                         stmts=[
                             IRExprStmt(
-                                expr=IRCall(
-                                    callee="__btrc_throw",
-                                    helper_ref="__btrc_throw",
-                                    never_returns=True,
-                                    args=[IRLiteral(text=json.dumps(f"Objective-C exception in {descriptor.name}"))],
+                                expr=self._boundary.throw_call(
+                                    IRLiteral(text=json.dumps(f"Objective-C exception in {descriptor.name}"))
                                 )
                             )
                         ]
@@ -1661,7 +1647,7 @@ class ObjcNativeLowerer:
                 *release_locals,
                 *[IRExprStmt(value) for value in releases],
                 *cleanup,
-                *self._exceptions.pop_try_frames(1),
+                *self._exceptions.leave_callback(),
                 IRReturn(IRCast(CType("void*"), IRVar("root"))),
             ]
         )
@@ -1694,7 +1680,7 @@ class ObjcNativeLowerer:
 
         def boundary(body):
             return self._exceptions.native_callback_boundary(
-                IRBlock([*body, *self._exceptions.pop_try_frames(1)]),
+                IRBlock([*body, *self._exceptions.leave_callback()]),
                 IRBlock(
                     [
                         IRIf(
@@ -1704,7 +1690,7 @@ class ObjcNativeLowerer:
                                     IRExprStmt(
                                         IRCall(
                                             "__btrc_copy_error_message",
-                                            [error, IRSizeof(error), IRFieldAccess(IRVar("__btrc_tls"), "error_msg")],
+                                            [error, IRSizeof(error), self._exceptions.native_failure_message()],
                                             helper_ref="__btrc_copy_error_message",
                                         )
                                     ),
@@ -1837,7 +1823,7 @@ class ObjcNativeLowerer:
                     IRBlock(
                         [
                             IRExprStmt(IRCall(f"{context_symbol}_cancel", [context])),
-                            *self._exceptions.pop_try_frames(1),
+                            *self._exceptions.leave_callback(),
                         ]
                     )
                 )
@@ -2189,7 +2175,6 @@ class ObjcNativeLowerer:
             arguments.append(argument)
         body.append(IRExprStmt(IRCall(f"{context_symbol}_activate", [context, IRVar("scope")])))
         arguments.append(IRAddressOf(IRVar("nativeResult")))
-        self._session.require_helper("__btrc_throw")
         body.extend(
             [
                 IRIf(
@@ -2198,11 +2183,8 @@ class ObjcNativeLowerer:
                         [
                             IRExprStmt(IRCall(f"{context_symbol}_abortActivation", [context])),
                             IRExprStmt(
-                                IRCall(
-                                    "__btrc_throw",
-                                    [IRLiteral('"super-admission initializer failed before publication"')],
-                                    helper_ref="__btrc_throw",
-                                    never_returns=True,
+                                self._boundary.throw_call(
+                                    IRLiteral('"super-admission initializer failed before publication"')
                                 )
                             ),
                         ]
@@ -2532,7 +2514,6 @@ class ObjcNativeLowerer:
         )
         module.function_decls.append(IRFunctionDecl(prefix, CType("void"), adapter_parameters))
         parameters = source_parameters if subclass else [receiver_parameter, *source_parameters]
-        self._session.require_helper("__btrc_throw")
         statements = [IRVarDecl(result_type, "nativeResult", init=IRLiteral("NULL"))] if subclass else []
         argument_types = [item.type for item in method.params]
         if not subclass:
@@ -2696,7 +2677,7 @@ class ObjcNativeLowerer:
                 *release_locals,
                 *[IRExprStmt(item) for item in releases],
                 *cleanup,
-                *self._exceptions.pop_try_frames(1),
+                *self._exceptions.leave_callback(),
                 IRReturn(IRVar("type")),
             ]
         )

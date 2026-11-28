@@ -1845,9 +1845,8 @@ class ManagedLifetimeLowerer:
         if slot.emitted_name:
             release = self.release_emitted_value(value, slot.emitted_name)
         else:
-            # A direct release is a runtime helper: a thread handle, a
-            # partially constructed object, a topology token.
-            release = IRCall(callee=slot.release_function, args=[value], helper_ref=slot.release_function)
+            helper = slot.release_function if self._cleanup_scope.runtime_helper(slot.release_function) else ""
+            release = IRCall(callee=slot.release_function, args=[value], helper_ref=helper)
         return [
             value_decl,
             IRAssign(target=IRVar(name=slot.name), value=IRLiteral(text="NULL")),

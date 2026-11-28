@@ -311,7 +311,6 @@ class ComNativeLowerer:
             else []
         )
         if method.status == "throw":
-            self._session.require_helper("__btrc_throw")
             message = IRVar("__btrc_message")
             body.append(
                 IRIf(
@@ -331,9 +330,7 @@ class ComNativeLowerer:
                                     ],
                                 )
                             ),
-                            IRExprStmt(
-                                IRCall("__btrc_throw", [message], helper_ref="__btrc_throw", never_returns=True)
-                            ),
+                            IRExprStmt(self._boundary.throw_call(message)),
                         ]
                     ),
                 )
@@ -527,7 +524,7 @@ class ComNativeLowerer:
                                 IRBlock(
                                     [
                                         IRExprStmt(self._lifetime.release_value(context, context_type)),
-                                        *self._exceptions.pop_try_frames(1),
+                                        *self._exceptions.leave_callback(),
                                     ]
                                 )
                             ),
@@ -581,7 +578,7 @@ class ComNativeLowerer:
                     *release_locals,
                     *(IRExprStmt(value) for value in release),
                     *cleanup,
-                    *self._exceptions.pop_try_frames(1),
+                    *self._exceptions.leave_callback(),
                     IRExprStmt(IRCall(f"{prefix}_slot_Release", [IRVar("This")])),
                     IRReturn(result),
                 ]
@@ -806,7 +803,6 @@ class ComNativeLowerer:
                 ]
             )
         else:
-            self._session.require_helper("__btrc_throw")
             message = IRVar("__btrc_message")
             failed = IRBlock(
                 [
@@ -823,7 +819,7 @@ class ComNativeLowerer:
                             ],
                         )
                     ),
-                    IRExprStmt(IRCall("__btrc_throw", [message], helper_ref="__btrc_throw", never_returns=True)),
+                    IRExprStmt(self._boundary.throw_call(message)),
                 ]
             )
         body.append(IRIf(IRBinOp(registration_status, "<", IRLiteral("0")), failed))
@@ -844,8 +840,7 @@ class ComNativeLowerer:
         U+0000 inside a BSTR has no BTRC spelling, so such a string throws after
         it is freed; null stays null.
         """
-        for helper in ("__btrc_string_alloc", "__btrc_throw"):
-            self._session.require_helper(helper)
+        self._session.require_helper("__btrc_string_alloc")
         text, units, length = IRVar("__btrc_text"), IRVar("__btrc_units"), IRVar("__btrc_length")
         release = IRExprStmt(IRCall(method.output_free, [output]))
 
@@ -853,14 +848,7 @@ class ComNativeLowerer:
             return IRBlock(
                 [
                     release,
-                    IRExprStmt(
-                        IRCall(
-                            "__btrc_throw",
-                            [IRLiteral(json.dumps(message))],
-                            helper_ref="__btrc_throw",
-                            never_returns=True,
-                        )
-                    ),
+                    IRExprStmt(self._boundary.throw_call(IRLiteral(json.dumps(message)))),
                 ]
             )
 
