@@ -26,20 +26,14 @@
 //! the device can refuse only a request without data; its answer to a
 //! request with data is ignored.
 //!
-//! @platform macos partial The Apple provider is a stub: a Mac's ports are
-//! hosts and its kernel has no gadget stack. `USBGadget.supported()` is false,
-//! `USBGadget.controllers()` is empty and `USBGadget.open` throws.
-//! @platform ios partial The Apple provider is a stub: an iOS or iPadOS app
-//! cannot define what the device presents on its port.
-//! `USBGadget.supported()` is false, `USBGadget.controllers()` is empty and
-//! `USBGadget.open` throws.
-//! @platform windows unsupported No provider: gadgets are built on Linux's
-//! configfs and FunctionFS, and the package has no Windows implementation. To
-//! present an emulated device to a host, use `USBIPExport` over a stream.
-//! @platform android unsupported No provider: the Linux provider needs root
-//! to write configfs and mount FunctionFS, which an Android app does not
-//! have, so it is not selected for Android. Use `USBIPExport` over a stream
-//! instead.
+//! @platform macos unsupported macOS exposes USB host devices and interfaces.
+//! Apps cannot publish a USB gadget through a device controller.
+//! @platform ios unsupported Apps cannot set the descriptors or functions iOS
+//! and iPadOS present through the USB port.
+//! @platform windows unsupported USB function controllers require a function
+//! driver. Windows has no user-mode API to publish gadget descriptors.
+//! @platform android unsupported Android reserves gadget configuration for the
+//! system USB service. An app cannot publish its own USB function.
 //!
 //! @example Waiting for a host to configure the device
 //! ```btrc no-run

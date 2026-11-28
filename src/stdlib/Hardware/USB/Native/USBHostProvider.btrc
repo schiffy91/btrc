@@ -1,0 +1,29 @@
+class USBHostProvider {
+	class bool supported() { return btrcUSBHostAvailable() != 0; }
+
+	class string find(int vendor, int product) {
+		if (vendor < 0 || vendor > 65535 || product < 0 || product > 65535) { return ""; }
+		char* path = btrcUSBHostFind(vendor, product);
+		return path == null ? "" : __btrc_string_adopt(path);
+	}
+
+	class long long open(string location) { return btrcUSBHostOpen(location); }
+
+	class void close(long long handle) { btrcUSBHostClose(handle); }
+
+	class bool claim(long long handle, int number) { return number >= 0 && number <= 255 && btrcUSBHostClaim(handle, number) != 0; }
+
+	class bool unclaim(long long handle, int number) { return number >= 0 && number <= 255 && btrcUSBHostUnclaim(handle, number) != 0; }
+
+	class int control(long long handle, int type, int request, int value, int index, unsigned char* data, int length, int timeout) { return btrcUSBHostControl(handle, type, request, value, index, data, length, timeout); }
+
+	class int transfer(long long handle, int endpoint, unsigned char* data, int length, int timeout) { return btrcUSBHostTransfer(handle, endpoint, data, length, timeout); }
+
+	class int attach(int socket, long long deviceId, int speed) { throw "USB/IP kernel attachment requires Linux vhci_hcd"; }
+
+	class bool busy(int port) { return false; }
+
+	class bool detach(int port) { return false; }
+
+	class int detachDevice(long long deviceId) { return 0; }
+}

@@ -1,25 +1,21 @@
-/* USBHost on Apple systems. On macOS it is not written: device access there
- * is IOKit's. An iOS or iPadOS app cannot open arbitrary USB devices at all
- * (only ExternalAccessory and DriverKit entitlements reach USB). Neither
- * kernel has a USB/IP host controller. Every operation reports that the host
- * is unsupported, so a program can ask `USBHost.supported()` first. */
+/* iOS has no app-level USB host or USB/IP virtual controller. */
 
 class USBHostProvider {
 	class bool supported() { return false; }
 
 	class string find(int vendor, int product) { return ""; }
 
-	class int open(string name) { return -1; }
+	class long long open(string name) { return -1; }
 
-	class void close(int handle) {}
+	class void close(long long handle) {}
 
-	class bool claim(int handle, int number) { return false; }
+	class bool claim(long long handle, int number) { return false; }
 
-	class bool unclaim(int handle, int number) { return false; }
+	class bool unclaim(long long handle, int number) { return false; }
 
-	class int control(int handle, int requestType, int request, int value, int index, unsigned char* data, int length, int timeoutMilliseconds) { return -1; }
+	class int control(long long handle, int requestType, int request, int value, int index, unsigned char* data, int length, int timeoutMilliseconds) { return -1; }
 
-	class int transfer(int handle, int endpoint, unsigned char* data, int length, int timeoutMilliseconds) { return -1; }
+	class int transfer(long long handle, int endpoint, unsigned char* data, int length, int timeoutMilliseconds) { return -1; }
 
 	class int attach(int socket, long long deviceId, int speed) { throw "vhci_hcd is a Linux kernel driver; this target has no USB/IP host controller"; }
 

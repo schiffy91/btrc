@@ -71,18 +71,25 @@ replaces one of the same name that a crashed process left behind, and
 `USBDescriptors`, `USBVirtualDevice` and `USBHID` build on every target. `USBIP` runs
 over `Library.Net.Sockets`' `TCPStream`, so it has rows wherever that does: Linux,
 macOS, iOS and iPadOS, Android and Windows.
-`USBHost` has a Linux provider: usbfs for devices (`Linux/USBFS.h` holds one
-adapter per request, because the typed importer cannot evaluate ioctl numbers
-built with `sizeof`) and sysfs for `vhci_hcd`. Opening a device needs access
-to its node; attaching needs root. `claim` detaches a kernel driver and takes
-the interface in one request, and fails rather than take an interface another
-program has claimed. `USBGadget` has a Linux provider too. The
-Apple providers (`Apple/`, on macOS, iOS and iPadOS) report
-`USBHost.supported()` and `USBGadget.supported()` false and fail every
-operation: an iOS or iPadOS app cannot open arbitrary USB devices or define
-what its port presents. Windows and Android have no `USBHost` or `USBGadget`
-provider, so importing either fails to build there; USB/IP over a stream is
-what those systems have.
+The host and gadget APIs report the following capabilities.
+
+| System | Host device access | Gadget and USB/IP attachment |
+| --- | --- | --- |
+| Linux | usbfs opens the enumerated device node. Claiming an interface can detach its kernel driver. | configfs and FunctionFS publish gadgets. Kernel attachment requires root and `vhci_hcd`. |
+| macOS | IOUSBHost opens a registry device, claims its interfaces, and uses their pipes. The process needs access to the device. A sandboxed app also needs the USB device entitlement. | Apps cannot publish gadget functions or attach a USB/IP virtual host controller. |
+| Windows | SetupAPI finds registered WinUSB device interfaces. WinUSB opens the selected function and its associated interfaces. Windows must have assigned the WinUSB driver to that function. | User-mode apps cannot supply USB gadget descriptors. The system has no USB/IP host controller for this API. |
+| Android | UsbManager lists devices. UsbDeviceConnection requires user permission and USB host hardware. | The system USB service owns gadget configuration. Apps have no USB/IP host controller. |
+| iOS and iPadOS | Apps have no general USB host API. ExternalAccessory supports accessories in the MFi program. | Apps cannot configure peripheral functions or attach a USB/IP host controller. |
+
+An Android app packages `Android/USBHost.java` and calls
+`dev.btrc.hardware.USBHost.install(context)` after loading its native library.
+The bundled activity does this in `onCreate`. Declare the
+`android.hardware.usb.host` feature. Before opening a device, register a
+receiver for an app-specific permission action, create a package-scoped
+broadcast `PendingIntent` for it, then call
+`USBHost.requestPermission(vendor, product, pendingIntent)` from Java.
+In the receiver, check `UsbManager.EXTRA_PERMISSION_GRANTED` before calling
+the BTRC host API. Unplugging the device ends the grant.
 
 Only single-configuration devices, control, bulk and interrupt transfers, and
 ASCII strings are covered.
