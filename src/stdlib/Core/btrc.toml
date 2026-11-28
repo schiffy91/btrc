@@ -19,6 +19,7 @@ exports = [
 	"Compression.ZlibReader",
 	"Data.JSON",
 	"Data.TOML",
+	"Math.Float",
 	"Math.Math",
 	"Math.Random",
 	"Text.Glob",
