@@ -95,6 +95,8 @@ class SpirvEmitter:
     _OP_TYPE_FUNCTION: ClassVar[int] = 33
     _OP_CONSTANT_TRUE: ClassVar[int] = 41
     _OP_CONSTANT_FALSE: ClassVar[int] = 42
+    _OP_SPEC_CONSTANT_FALSE: ClassVar[int] = 49
+    _OP_SPEC_CONSTANT: ClassVar[int] = 50
     _OP_CONSTANT: ClassVar[int] = 43
     _OP_CONSTANT_COMPOSITE: ClassVar[int] = 44
     _OP_FUNCTION: ClassVar[int] = 54
@@ -209,6 +211,7 @@ class SpirvEmitter:
     _OP_COPY_LOGICAL: ClassVar[int] = 400
 
     # Decorations.
+    _DECORATION_SPEC_ID: ClassVar[int] = 1
     _DECORATION_BLOCK: ClassVar[int] = 2
     _DECORATION_COL_MAJOR: ClassVar[int] = 5
     _DECORATION_ARRAY_STRIDE: ClassVar[int] = 6
@@ -473,6 +476,7 @@ class SpirvEmitter:
         self._interface: list[int] = []
         # Every type, constant and pointer declared so far, by its key.
         self._ids: dict[str, int] = {}
+        self._specializations: list[int] = []
         self._structs: dict[str, IRGpuStruct] = {}
         self._uniform_variable = 0
         self._uniform_struct = ""
@@ -513,6 +517,17 @@ class SpirvEmitter:
             self._structs[struct.name] = struct
         self._require(self._CAPABILITY_SHADER)
         self._glsl = self._new_id()
+        for index, slot in enumerate(self._entry.specializations):
+            type_id = self._plain_type(slot.type)
+            result = self._new_id()
+            operands = [type_id, result]
+            opcode = self._OP_SPEC_CONSTANT_FALSE
+            if slot.type.scalar is not IRGpuScalar.BOOL:
+                opcode = self._OP_SPEC_CONSTANT
+                operands.extend([0, 0] if self._width(slot.type.scalar) == 64 else [0])
+            self._instruction(self._globals, opcode, operands)
+            self._decorate(result, self._DECORATION_SPEC_ID, [index])
+            self._specializations.append(result)
         self._declare_bindings()
         self._declare_shared()
         self._declare_stage_interface()
@@ -1398,6 +1413,8 @@ class SpirvEmitter:
         if op == IRGpuOp.CONST:
             type = self._result_type(instruction)
             self._define(instruction, self._constant(type, instruction.text), type, 0)
+        elif op == IRGpuOp.SPECIALIZATION:
+            self._define(instruction, self._specializations[instruction.index], self._result_type(instruction), 0)
         elif op == IRGpuOp.PARAM:
             self._emit_param(instruction)
         elif op == IRGpuOp.INPUT:

@@ -73,6 +73,10 @@ class GpuMslEmitter {
 		self.line("#include <metal_stdlib>");
 		self.line("");
 		self.line("using namespace metal;");
+		for (int index = 0; index < self.entry.specializations.length; index++) {
+			string typeName = self.typeName(self.entry.specializations.get(index).type);
+			self.line(f"constant {typeName} __btrc_spec_{index} [[function_constant({index})]];");
+		}
 		for index in self.entry.structs {
 			self.line("");
 			self.structDeclaration(self.module.structs.get(index));
@@ -878,6 +882,8 @@ class GpuMslEmitter {
 		int op = instruction.op;
 		if (op == IRGPU_OP_CONST) {
 			self.define(instruction, self.literal(instruction));
+		} else if (op == IRGPU_OP_SPECIALIZATION) {
+			self.bind(instruction.result, f"__btrc_spec_{instruction.index}", self.orUntyped(instruction.type));
 		} else if (op == IRGPU_OP_PARAM) {
 			self.param(instruction);
 		} else if (op == IRGPU_OP_INPUT) {

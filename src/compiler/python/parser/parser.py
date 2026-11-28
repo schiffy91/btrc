@@ -109,6 +109,7 @@ VOID_PARAMETER_LIST = "A 'void' parameter must be the only one, unnamed and unqu
 GPU_STAGE_REQUIRED = "'@gpu' requires a stage: write '@gpu compute', '@gpu vertex' or '@gpu pixel'"
 GPU_WORKGROUP_EXTENTS = "'@gpu compute' workgroup must have one to three positive integer constants"
 FIELD_ANNOTATION_PLACEMENT = "'{}' is only allowed on a struct field"
+SPECIALIZE_PLACEMENT = "'@specialize' is only allowed on a scalar or enum parameter of a GPU entry point"
 VERTEX_INPUT_PLACEMENT = "'@vertex_input' is only allowed on a parameter of a '@gpu vertex' function"
 UNNAMED_PARAMETER = "Parameter name required: only a function prototype without a body may omit it"
 UNNAMED_KEEP_PARAMETER = "A 'keep' parameter requires a name"
@@ -185,7 +186,7 @@ class Parser:
         self._doc_targets: dict[int, tuple[int, int]] = {}
         # Parameters annotated '@vertex_input' that no '@gpu vertex'
         # declaration has claimed yet.
-        self._vertex_input_params: list[Param] = []
+        self._annotated_gpu_params: list[Param] = []
 
     def parse(self):
         decls = []
@@ -202,9 +203,11 @@ class Parser:
                 if current.type == TokenKind.PREPROCESSOR and not isinstance(error, DirectivePlacementError):
                     raise DirectivePlacementError.at(current) from error
                 raise
-            if self._vertex_input_params:
-                stray = self._vertex_input_params[0]
-                raise ParseError(VERTEX_INPUT_PLACEMENT, stray.line, stray.col)
+            if self._annotated_gpu_params:
+                stray = self._annotated_gpu_params[0]
+                raise ParseError(
+                    SPECIALIZE_PLACEMENT if stray.specialize else VERTEX_INPUT_PLACEMENT, stray.line, stray.col
+                )
         return Program(declarations=decls, doc_comments=self._resolved_doc_comments())
 
     # ---- Documentation comments (docs/design/doc-comments.md) ----
@@ -1121,20 +1124,23 @@ class Parser:
         if tok.type in (TokenKind.AT_POSITION, TokenKind.AT_FLAT):
             raise ParseError(FIELD_ANNOTATION_PLACEMENT.format(tok.value), tok.line, tok.col)
 
-    def _claim_vertex_inputs(self, params: list[Param], gpu: GpuStage | None) -> None:
-        """``@vertex_input`` belongs to a parameter of a ``@gpu vertex`` function."""
+    def _claim_gpu_parameters(self, params: list[Param], gpu: GpuStage | None) -> None:
+        """Check parameter annotations against their owning GPU stage."""
         for param in params:
+            if param.specialize and gpu is None:
+                raise ParseError(SPECIALIZE_PLACEMENT, param.line, param.col)
             if param.vertex_input and (gpu is None or gpu.kind != "vertex"):
                 raise ParseError(VERTEX_INPUT_PLACEMENT, param.line, param.col)
-        self._vertex_input_params = [
-            param for param in self._vertex_input_params if not any(param is claimed for claimed in params)
+        self._annotated_gpu_params = [
+            param for param in self._annotated_gpu_params if not any(param is claimed for claimed in params)
         ]
 
     def _parse_param(self, allow_unnamed: bool = False) -> Param:
         tok = self._peek()
         self._refuse_field_annotation()
         vertex_input = ""
-        if self._match(TokenKind.AT_VERTEX_INPUT):
+        specialize = self._match(TokenKind.AT_SPECIALIZE)
+        if not specialize and self._match(TokenKind.AT_VERTEX_INPUT):
             vertex_input = "vertex"
             if self._check(TokenKind.LPAREN):
                 self._advance()
@@ -1165,6 +1171,8 @@ class Parser:
                 self._parse_declarator_array_suffix(type_expr)
             if self._check(TokenKind.EQ):
                 raise self._error(UNNAMED_DEFAULT_PARAMETER)
+            if specialize:
+                raise ParseError(SPECIALIZE_PLACEMENT, tok.line, tok.col)
             if vertex_input:
                 raise ParseError(VERTEX_INPUT_PLACEMENT, tok.line, tok.col)
             return Param(type=type_expr, name="", default=None, keep=False, line=tok.line, col=tok.col)
@@ -1180,13 +1188,14 @@ class Parser:
             default=default,
             keep=has_keep,
             vertex_input=vertex_input,
+            specialize=bool(specialize),
             line=tok.line,
             col=tok.col,
             name_line=name_tok.line,
             name_col=name_tok.col,
         )
-        if vertex_input:
-            self._vertex_input_params.append(param)
+        if vertex_input or specialize:
+            self._annotated_gpu_params.append(param)
         return param
 
     @staticmethod
@@ -1824,7 +1833,7 @@ class Parser:
         self._expect(TokenKind.LPAREN)
         params = self._parse_param_list()
         self._expect(TokenKind.RPAREN)
-        self._claim_vertex_inputs(params, gpu)
+        self._claim_gpu_parameters(params, gpu)
         if is_abstract:
             self._expect(TokenKind.SEMICOLON)
             body = None
@@ -2049,7 +2058,7 @@ class Parser:
             self._expect(TokenKind.LPAREN)
             params = self._parse_param_list(allow_unnamed=True)
             self._expect(TokenKind.RPAREN)
-            self._claim_vertex_inputs(params, gpu)
+            self._claim_gpu_parameters(params, gpu)
             if self._check(TokenKind.COMMA):
                 raise ParseError(FUNCTION_BESIDE_DECLARATORS.format(name), name_tok.line, name_tok.col)
             if self._match(TokenKind.SEMICOLON):

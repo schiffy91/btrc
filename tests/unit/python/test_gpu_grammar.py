@@ -32,6 +32,7 @@ VERTEX_INPUT_PLACEMENT = "'@vertex_input' is only allowed on a parameter of a '@
 
 # One program per production of section 2.1; every one parses.
 PROGRAMS = {
+    "specialization": "@gpu compute void selectMode(ElementIndex e, @specialize int mode) {}",
     "stages": (
         "@gpu compute\n"
         "void fill(ElementIndex element, ReadWriteBuffer<float> values) {}\n"
@@ -113,6 +114,13 @@ PROGRAMS = {
 
 # (id, source, message, line, col): the parse errors of section 2.12.
 REFUSALS = (
+    (
+        "specialization-outside-entry",
+        "void f(@specialize int mode) {}",
+        "'@specialize' is only allowed on a scalar or enum parameter of a GPU entry point",
+        1,
+        8,
+    ),
     ("D01-bare", "@gpu void kernel(float[] a) {}", GPU_STAGE_REQUIRED, 1, 1),
     ("D01-unknown-word", "int before;\n  @gpu fragment Float4 shade() {}", GPU_STAGE_REQUIRED, 2, 3),
     ("D01-capitalized", "@gpu Compute void kernel() {}", GPU_STAGE_REQUIRED, 1, 1),

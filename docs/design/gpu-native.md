@@ -463,6 +463,12 @@ y up, z in `[0, 1]`. Framebuffer and texture coordinates have their origin at
 the top-left. Counter-clockwise triangles in that clip space are front-facing
 by default. Section 4.4 assigns the work of making each backend agree.
 
+An entry parameter of scalar or plain enum type can be marked `@specialize`.
+The call keeps the same argument order. Each stage numbers these read-only
+parameters from zero in declaration order and carries their scalar types in
+the shader descriptor. Dispatch and draw pack their bits separately from
+uniforms. See [GPU IR and backends](../compiler/gpu-ir-and-backends.md).
+
 ### 2.9 GPU compilation of a function body
 
 The **GPU call graph** of an entry is the entry plus every function reachable
@@ -2192,7 +2198,7 @@ fixtures: they test the removed implicit dispatch.
 | --- | --- |
 | `tests/native/gpu/fake_driver.c`, `fake_driver.h` | a recording `BtrcGpuDriver` used by the tests below (replaces `fake_webgpu_runtime.*`) |
 | `tests/unit/python/test_gpu_driver_header.py` | `btrc_gpu_driver.h` compiles as C11 with `-pedantic-errors -Wall -Wextra -Werror` under clang and gcc and as C++17; enum values match `IRGpuResourceKind`, `IRGpuAccess`, `IRGpuDispatchShape` in both IR models and the `GPU*` enums of `Library.GPU` |
-| `tests/unit/python/test_gpu_driver_front.py` (drives `tests/native/gpu/front_*.c`) | every rule of 5.3 rejects with `BTRC_GPU_INVALID_ARGUMENT` before the fake driver is called; the dispatch header and length words are written; extents convert to workgroup counts; the pipeline cache creates one pipeline per descriptor; selection follows 5.2 including `BTRC_GPU_BACKEND` |
+| `tests/unit/python/test_gpu_driver_front.py` (drives `tests/native/gpu/front_*.c`) | every rule of 5.3 rejects with `BTRC_GPU_INVALID_ARGUMENT` before the fake driver is called; the dispatch header and length words are written; extents convert to workgroup counts; the pipeline cache creates one pipeline per descriptor and specialization tuple; selection follows 5.2 including `BTRC_GPU_BACKEND` |
 | `tests/unit/python/test_gpu_waits.py` | with a fake driver whose fence never signals, `GPUFence.wait(50)` returns `PENDING` after at least 50 ms of monotonic time, `submitAndWait(50)` throws the timeout message, and a later signal makes both succeed; a failing fence throws the failure message |
 | `tests/unit/python/test_gpu_device_limits.py` | `GPUDevice` reports the fake driver's limits unchanged; on a real device `maxTextureDimension2D()` is at least 16384 on Apple silicon and a texture of that width can be created |
 | `tests/unit/python/test_gpu_stdlib_api.py` | every declaration of 6.3 exists with that signature (checked from the analyzed stdlib); every `driver*` method the compiler calls exists |

@@ -289,7 +289,6 @@
         "may_throw": false
       }
     ],
-    "gpu_kernels": [],
     "_generated_runtime_preprocessor": [],
     "_freestanding_system_includes_lowered": false
   }

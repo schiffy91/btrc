@@ -33,6 +33,7 @@ class GpuWgslEmitter {
 	/* Module scope: every name taken there, and the WGSL name of each struct,
 	 * helper, resource slot, sampler slot and workgroup array. */
 	private Map<string, bool> moduleTaken;
+	private Vector<string> specializationNames;
 	private Map<string, string> structNames;
 	private Map<int, string> functionNames;
 	private Map<int, string> resourceNames;
@@ -112,6 +113,15 @@ class GpuWgslEmitter {
 
 	private string emitEntry() {
 		self.moduleNames();
+		self.specializationNames = [];
+		for (int index = 0; index < self.entry.specializations.length; index++) {
+			string name = self.claim(self.moduleTaken, f"btrc_spec_{index}");
+			IRGpuType type = self.entry.specializations.get(index).type;
+			bool floating = type.scalar == IRGPU_SCALAR_FLOAT;
+			self.specializationNames.push(floating ? f"bitcast<f32>({name})" : name);
+			string typeName = floating ? "u32" : self.typeName(type);
+			self.line(f"@id({index}) override {name}: {typeName} = {typeName}();");
+		}
 		for index in self.entry.structs {
 			self.block();
 			self.structDeclaration(self.module.structs.get(index));
@@ -1152,6 +1162,8 @@ class GpuWgslEmitter {
 		int op = instruction.op;
 		if (op == IRGPU_OP_CONST) {
 			self.define(instruction, self.literal(instruction));
+		} else if (op == IRGPU_OP_SPECIALIZATION) {
+			self.bind(instruction.result, self.specializationNames.get(instruction.index), self.orUntyped(instruction.type));
 		} else if (op == IRGPU_OP_PARAM) {
 			self.param(instruction);
 		} else if (op == IRGPU_OP_INPUT) {

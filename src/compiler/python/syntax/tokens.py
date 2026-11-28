@@ -95,6 +95,7 @@ class TokenKind(Enum):
     AT_POSITION = auto()
     AT_FLAT = auto()
     AT_VERTEX_INPUT = auto()
+    AT_SPECIALIZE = auto()
 
     # Operators
     PLUS = auto()  # +

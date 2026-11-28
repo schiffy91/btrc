@@ -73,6 +73,10 @@ class GpuModuleVerifier {
 			records.put(record.name, true);
 			if (module.structs.get(index).name == entry.uniformStruct) { uniformFound = true; }
 		}
+		for slot in entry.specializations {
+			GpuModuleVerifier.require(slot.type.kind == IRGPU_TYPE_SCALAR, "invalid specialization type");
+			mask = mask | GpuModuleVerifier.typeFeatures(slot.type, records, catalog, false);
+		}
 		for index in functions.keys() {
 			var body = module.functions.get(index);
 			mask = mask | GpuModuleVerifier.typeFeatures(body.returnType, records, catalog, false);
@@ -95,7 +99,8 @@ class GpuModuleVerifier {
 				if (instruction.type != null) { values.put(instruction.result, instruction.type); }
 				int op = instruction.op;
 				int slot = instruction.index;
-				if (op == IRGPU_OP_REF_UNIFORM) {
+				if (op == IRGPU_OP_SPECIALIZATION) { GpuModuleVerifier.require(instruction.operands.length == 0 && slot >= 0 && slot < entry.specializations.length && GpuModuleVerifier.same(instruction.type, entry.specializations.get(slot).type) && entry.specializations.get(slot).type.kind == IRGPU_TYPE_SCALAR, "invalid specialization constant"); }
+				else if (op == IRGPU_OP_REF_UNIFORM) {
 					GpuModuleVerifier.require(uniforms != null && slot >= 0 && slot < uniforms.fields.length && GpuModuleVerifier.same(instruction.type, uniforms.fields.get(slot).type), "invalid uniform reference");
 				} else if (op == IRGPU_OP_REF_SHARED) {
 					GpuModuleVerifier.require(slot >= 0 && slot < entry.shared.length && GpuModuleVerifier.same(instruction.type, entry.shared.get(slot).element), "invalid shared reference");
@@ -199,7 +204,7 @@ class GpuModuleVerifier {
 		for instruction in body.instructions {
 			sequence++;
 			int op = instruction.op;
-			GpuModuleVerifier.require(op >= IRGPU_OP_CONST && op <= IRGPU_OP_DISCARD, "invalid GPU instruction");
+			GpuModuleVerifier.require(op >= IRGPU_OP_CONST && op <= IRGPU_OP_SPECIALIZATION, "invalid GPU instruction");
 			GpuModuleVerifier.labels(instruction, body.labelCount, seen);
 			int depth = frames.length - 1;
 			var frame = frames.get(depth);
@@ -316,7 +321,7 @@ class GpuModuleVerifier {
 		IRGpuType? target = i.type;
 		bool hasValue = i.result != 0;
 		GpuModuleVerifier.require((target != null) == hasValue, "untyped result");
-		if (op >= IRGPU_OP_IF || op == IRGPU_OP_STORE || op == IRGPU_OP_ATOMIC_STORE || op == IRGPU_OP_TEXTURE_STORE || op == IRGPU_OP_BARRIER) {
+		if ((op >= IRGPU_OP_IF && op <= IRGPU_OP_DISCARD) || op == IRGPU_OP_STORE || op == IRGPU_OP_ATOMIC_STORE || op == IRGPU_OP_TEXTURE_STORE || op == IRGPU_OP_BARRIER) {
 			GpuModuleVerifier.require(!hasValue, "statement defines a value");
 		} else if (op != IRGPU_OP_CALL && op != IRGPU_OP_BUILTIN) {
 			GpuModuleVerifier.require(hasValue, "instruction has no result");

@@ -608,6 +608,7 @@ class GpuFunctionBuilder {
 	private int value(GpuNode node) {
 		string op = node.op;
 		int line = node.line;
+		if (op == "specialization") { return self.emit(IRGPU_OP_SPECIALIZATION, node.type, [], self.parameter(node.index).specializationIndex, "", line); }
 		if (op == "const") { return self.emit(IRGPU_OP_CONST, node.type, [], -1, node.text, line); }
 		if (op == "load") { return self.current.get(self.current.length - 1); }
 		if (GpuFunctionBuilder.storageOp(op) || GpuFunctionBuilder.pathOp(op)) { return self.access(node); }
@@ -1215,6 +1216,7 @@ class GpuModuleBuilder {
 		record.resources = resources;
 		record.shared = shared;
 		record.requiredFeatures = entry.requiredFeatures;
+		for parameter in entry.params { if (parameter.role == "specialization") { record.specializations.push(IRGpuSlot(parameter.safeName, self.irType(parameter.type))); } }
 		if (entry.stage == "compute") {
 			record.dispatchShape = GpuModuleBuilder.shape(entry.shape);
 			record.workgroupX = entry.workgroupX;
@@ -1384,13 +1386,18 @@ class GpuLowerer {
 		Vector<IRNode> shaders = [];
 		Vector<Vector<string>> uniformNames = [];
 		Vector<Vector<IRNode>> uniformValues = [];
+		Vector<Vector<IRNode>> constants = [];
 		for entry in plan.entries {
 			shaders.push(self.descriptor(entry));
 			Vector<string> names = [];
 			Vector<IRNode> stored = [];
 			uniformNames.push(names);
 			uniformValues.push(stored);
+			Vector<IRNode> stageConstants = [];
+			for parameter in entry.params { if (parameter.role == "specialization") { stageConstants.push(IRNode.literal("0")); } }
+			constants.push(stageConstants);
 		}
+		while (constants.length < 2) { Vector<IRNode> empty = []; constants.push(empty); }
 		Vector<IRNode> resources = [];
 		for (int index = 0; index < plan.bindings.length; index++) {
 			GpuBoundArgument binding = plan.bindings.get(index);
@@ -1398,6 +1405,16 @@ class GpuLowerer {
 			for (int target = 0; target < binding.targetStages.length; target++) {
 				int stage = binding.targetStages.get(target);
 				GpuParameter parameter = binding.targetParameters.get(target);
+				if (parameter.role == "specialization") {
+					var stored = value;
+					string scalar = parameter.type.scalar;
+					if (scalar == "f32") { stored = IRNode.call("btrc_gpu_specialization_f32", [value]); }
+					else if (scalar == "f16" || scalar == "bf16") { stored = IRNode.fieldAccess(value, "bits", false); }
+					else if (scalar == "i32") { stored = IRNode.cast("uint32_t", value); }
+					constants.get(stage).set(parameter.specializationIndex, IRNode.cast("uint64_t", stored));
+					self.context.consultSource(self.context.sourceFileForLine(plan.entries.get(stage).sourceLine));
+					continue;
+				}
 				if (binding.form == "uniform") {
 					IRNode stored = value;
 					if (parameter.type.equals(GpuType.boolType())) { stored = IRNode.cast("uint32_t", value); }
@@ -1432,6 +1449,18 @@ class GpuLowerer {
 			initializers.push(IRNode.literal("NULL"));
 		}
 		initializers.push(IRNode.literal(f"{resources.length}u"));
+		if (constants.get(0).length != 0 || constants.get(1).length != 0) {
+			Vector<IRNode> pointers = [];
+			Vector<IRNode> counts = [];
+			for items in constants {
+				Vector<string> positional = [];
+				for (int n = 0; n < items.length; n++) { positional.push(""); }
+				pointers.push(items.length == 0 ? IRNode.literal("NULL") : IRNode.compoundLiteral("const uint64_t[]", positional, items));
+				counts.push(IRNode.literal(f"{items.length}u"));
+			}
+			fields.push("specializationValues"); initializers.push(IRNode.initializerList(pointers));
+			fields.push("specializationCount"); initializers.push(IRNode.initializerList(counts));
+		}
 		return IRNode.compoundLiteral(GpuCallTypes.ARGUMENTS_RECORD, fields, initializers);
 	}
 

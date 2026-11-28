@@ -254,6 +254,11 @@ class GpuModuleVerifier:
             for member in record.fields:
                 mask |= self._type_features(member.type, structs, stored=True)
             structs.add(record.name)
+        for slot in entry.specializations:
+            self._require(
+                slot.type is not None and slot.type.kind is IRGpuTypeKind.SCALAR, "invalid specialization type"
+            )
+            mask |= self._type_features(slot.type, structs)
         for number in functions:
             function = self.module.functions[number]
             mask |= self._type_features(function.return_type, structs)
@@ -269,7 +274,15 @@ class GpuModuleVerifier:
             values = {i.result: i.type for i in self.module.functions[number].instructions if i.result}
             for i in self.module.functions[number].instructions:
                 op = i.op
-                if op is IRGpuOp.REF_UNIFORM:
+                if op is IRGpuOp.SPECIALIZATION:
+                    self._require(
+                        not i.operands
+                        and 0 <= i.index < len(entry.specializations)
+                        and i.type == entry.specializations[i.index].type
+                        and i.type.kind is IRGpuTypeKind.SCALAR,
+                        "invalid specialization constant",
+                    )
+                elif op is IRGpuOp.REF_UNIFORM:
                     self._require(
                         uniform is not None
                         and 0 <= i.index < len(uniform.fields)

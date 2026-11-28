@@ -184,6 +184,7 @@ class Param:
     default: Optional[expr] = None
     keep: bool = False
     vertex_input: str = ""
+    specialize: bool = False
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
     line: int = _dc_field(default=0, compare=False)

@@ -64,6 +64,37 @@ static void test_elements(BtrcGpuDevice* device) {
     printf("PASS elements\n");
 }
 
+static void test_specializations(BtrcGpuDevice* device) {
+    static BtrcGpuShaderDescriptor shader;
+    static const uint32_t types[] = {BTRC_GPU_SPECIALIZE_F32, BTRC_GPU_SPECIALIZE_U64};
+    const uint64_t floats[] = {0, 0x80000000u, 0x7fc00001u, 0x7fc00002u};
+    uint64_t tuple[2] = {0, 0};
+    uint32_t count = btrc_gpu_fake_call_count("compute_pipeline_create");
+    shader = front_shader(BTRC_GPU_STAGE_COMPUTE, "choose", NULL, 0u, 0u);
+    shader.specializationTypes = types;
+    shader.specializationCount = 2u;
+    BtrcGpuBatch* batch = front_new_batch(device);
+    BtrcGpuArguments args = front_arguments(&shader, NULL, NULL, NULL, NULL, 0u);
+    args.specializationCount[0] = 2u;
+    args.specializationValues[0] = tuple;
+    ACCEPTED(btrc_gpu_device_prepare(device, &shader, &error_));
+    for (uint32_t pass = 0u; pass < 2u; pass++) {
+        for (uint32_t i = 0u; i < 32u; i++) {
+            tuple[0] = floats[i % 4u];
+            tuple[1] = (uint64_t)(i / 4u) << 57u;
+            ACCEPTED(btrc_gpu_batch_dispatch_elements(batch, &args, 1u, &error_));
+        }
+        CHECK(btrc_gpu_fake_call_count("compute_pipeline_create") == count + 32u);
+    }
+    args.specializationCount[0] = 1u;
+    REJECTED(btrc_gpu_batch_dispatch_elements(batch, &args, 1u, &error_), "requires 2 specialization values");
+    args.specializationCount[0] = 2u;
+    tuple[0] = UINT64_MAX;
+    REJECTED(btrc_gpu_batch_dispatch_elements(batch, &args, 1u, &error_), "invalid specialization bits");
+    CHECK(btrc_gpu_fake_call_count("compute_pipeline_create") == count + 32u);
+    CHECK(front_run_batch(batch));
+}
+
 static void test_pixels_and_groups(BtrcGpuDevice* device) {
     static BtrcGpuShaderDescriptor paint;
     static BtrcGpuShaderDescriptor tiles;
@@ -163,6 +194,7 @@ int main(void) {
     test_elements(device);
     test_pixels_and_groups(device);
     test_indirect(device);
+    test_specializations(device);
     btrc_gpu_device_close(device);
     test_indirect_unsupported();
     /* Closing a device destroys the pipelines it cached. */

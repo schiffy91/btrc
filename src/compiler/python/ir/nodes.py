@@ -1168,6 +1168,7 @@ class IRGpuOp(Enum):
     SWITCH_BREAK = "switchbreak"
     RETURN = "return"
     DISCARD = "discard"
+    SPECIALIZATION = "specialization"
 
 
 @dataclass(frozen=True)
@@ -1331,6 +1332,7 @@ class IRGpuEntry(IRNode):
     interface_hash: int = 0
     # BtrcGpuFeature mask.
     required_features: int = 0
+    specializations: list[IRGpuSlot] = field(default_factory=list)
 
 
 @dataclass
@@ -1455,6 +1457,9 @@ class IRGpuModuleRenderer:
             head += f" c={entry.c_name}"
         head += f" symbol={entry.symbol} function={entry.function_index} features=0x{entry.required_features:x}"
         lines = [head]
+        lines.extend(
+            f"  specialize {n} {slot.name} {cls.type_text(slot.type)}" for n, slot in enumerate(entry.specializations)
+        )
         if entry.functions:
             lines.append("  functions " + " ".join(str(number) for number in entry.functions))
         if entry.structs:

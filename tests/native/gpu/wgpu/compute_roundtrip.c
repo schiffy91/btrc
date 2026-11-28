@@ -10,13 +10,14 @@
 
 static const char scale__gpu__wgsl[] =
     "struct Uniforms { btrc_dispatch: vec4u, btrc_length_source: u32, factor: f32 }\n"
+    "@id(0) override offsetBits: u32 = 0u;\n"
     "@group(0) @binding(0) var<storage, read> uniforms: Uniforms;\n"
     "@group(0) @binding(1) var<storage, read> source: array<f32>;\n"
     "@group(0) @binding(2) var<storage, read_write> result: array<f32>;\n"
     "@compute @workgroup_size(64) fn btrc_scale(@builtin(global_invocation_id) id: vec3u) {\n"
     "    let index = id.x;\n"
     "    if (index >= uniforms.btrc_dispatch.x) { return; }\n"
-    "    result[index] = source[index] * uniforms.factor + f32(uniforms.btrc_length_source);\n"
+    "    result[index] = source[index] * (uniforms.factor + bitcast<f32>(offsetBits)) + f32(uniforms.btrc_length_source);\n"
     "}\n";
 
 static const BtrcGpuShaderPayload scale__gpu__payloads[] = {
@@ -29,7 +30,11 @@ static const BtrcGpuBindingDescriptor scale__gpu__bindings[] = {
     {"result", 2u, BTRC_GPU_BINDING_BUFFER, BTRC_GPU_ACCESS_READ_WRITE, BTRC_GPU_BINDING_ELEMENT_INDEXED, 0u, 0u, 0u, BTRC_GPU_NO_LENGTH, 4u},
 };
 
+static const uint32_t scaleTypes[] = {BTRC_GPU_SPECIALIZE_F32};
+
 static const BtrcGpuShaderDescriptor scale__gpu = {
+    .specializationCount = 1u,
+    .specializationTypes = scaleTypes,
     .abi = BTRC_GPU_DRIVER_ABI,
     .stage = BTRC_GPU_STAGE_COMPUTE,
     .name = "scale",
@@ -58,7 +63,7 @@ struct scale__gpu__GpuUniforms {
 };
 _Static_assert(sizeof(struct scale__gpu__GpuUniforms) == 32, "btrc GPU layout: scale__gpu__GpuUniforms size");
 
-static void dispatch_scale(BtrcGpuBatch* batch, BtrcGpuBuffer* source, BtrcGpuBuffer* result, float factor, const char* name) {
+static void dispatch_scale(BtrcGpuBatch* batch, BtrcGpuBuffer* source, BtrcGpuBuffer* result, float factor, float offset, const char* name) {
     struct scale__gpu__GpuUniforms uniforms;
     memset(&uniforms, 0, sizeof(uniforms));
     uniforms.factor = factor;
@@ -72,6 +77,9 @@ static void dispatch_scale(BtrcGpuBatch* batch, BtrcGpuBuffer* source, BtrcGpuBu
     resources[1].buffer = result;
     BtrcGpuArguments arguments;
     memset(&arguments, 0, sizeof(arguments));
+    uint64_t offsetBits = btrc_gpu_specialization_f32(offset);
+    arguments.specializationCount[0] = 1u;
+    arguments.specializationValues[0] = &offsetBits;
     arguments.shaders[0] = &scale__gpu;
     arguments.uniforms[0] = &uniforms;
     arguments.resources = resources;
@@ -111,7 +119,7 @@ int main(void) {
     }
     btrc_gpu_buffer_did_modify(source, 0, bytes);
     BtrcGpuBatch* batch = wgpu_test_batch(device);
-    dispatch_scale(batch, source, result, 3.0f, "a dispatch over SHARED buffers is recorded");
+    dispatch_scale(batch, source, result, 2.5f, 0.5f, "a dispatch over SHARED buffers is recorded");
     wgpu_test_run(batch, "the SHARED batch completes");
     CHECK(resultBytes == (float*)btrc_gpu_buffer_contents(result), "a buffer's host address is stable");
     CHECK(results_match(resultBytes, 3.0f), "the kernel's writes reach the SHARED buffer's host bytes");
@@ -123,7 +131,7 @@ int main(void) {
     }
     btrc_gpu_buffer_did_modify(source, 0, bytes);
     batch = wgpu_test_batch(device);
-    dispatch_scale(batch, source, result, -2.0f, "a second dispatch reuses the pipeline");
+    dispatch_scale(batch, source, result, -2.5f, 0.5f, "a second dispatch reuses the pipeline");
     wgpu_test_run(batch, "the second SHARED batch completes");
     CHECK(results_match(resultBytes, -2.0f), "the second batch's writes replace the first's");
 
@@ -143,7 +151,7 @@ int main(void) {
     btrc_gpu_buffer_did_modify(upload, 0, bytes);
     batch = wgpu_test_batch(device);
     CHECK_OK(btrc_gpu_batch_copy_buffer(batch, upload, 0, deviceSource, 0, bytes, &error), error, "an UPLOAD buffer is copied to DEVICE storage");
-    dispatch_scale(batch, deviceSource, deviceResult, 0.25f, "a dispatch over DEVICE buffers is recorded");
+    dispatch_scale(batch, deviceSource, deviceResult, 1.25f, -1.0f, "a dispatch over DEVICE buffers is recorded");
     CHECK_OK(btrc_gpu_batch_copy_buffer(batch, deviceResult, 0, readback, 0, bytes, &error), error, "DEVICE storage is copied to a READBACK buffer");
     wgpu_test_run(batch, "the DEVICE batch completes");
     CHECK(results_match(readbackBytes, 0.25f), "the kernel's writes reach the READBACK buffer's host bytes");

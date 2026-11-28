@@ -14,7 +14,7 @@ from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCES = ROOT / "tests/fixtures/gpu/typed_calls"
-OUTPUT = {"Compute": "same\n24\n", "Render": "9\n"}
+OUTPUT = {"Compute": "same\n24\n", "Render": "9\n", "Specialization": "11\n1\n"}
 
 
 def reference_c(name: str) -> str:
@@ -29,9 +29,7 @@ def reference_c(name: str) -> str:
 
 
 def binding_lines(c_source: str) -> list[str]:
-    return [
-        line.strip() for line in c_source.splitlines() if "(BtrcGpuArguments){" in line
-    ]
+    return [line.strip() for line in c_source.splitlines() if "(BtrcGpuArguments){" in line]
 
 
 @pytest.mark.parametrize("name", OUTPUT)
@@ -47,11 +45,21 @@ def test_shader_pack_layout(name: str) -> None:
         assert ".resourceCount = 2u" in calls[0]
         assert ".flip = ((uint32_t)true)" in calls[1]
         assert "IGPUBuffer_elementSize(erased) == 4" in calls[1]
+    elif name == "Specialization":
+        assert "BTRC_GPU_SPECIALIZE_I32, BTRC_GPU_SPECIALIZE_BOOL, BTRC_GPU_SPECIALIZE_F32" in source
+        assert ".offset = 2.0f" in calls[0] and ".scale = " not in calls[0]
+        assert ".specializationCount = {3u, 0u}" in calls[0]
+        assert ".specializationCount = {1u, 2u}" in calls[1]
+        captured = re.findall(r"btrc_gpu_specialization_f32\((\w+)\)", calls[1])
+        assert len(captured) == 2 and captured[0] == captured[1]
+        assert "((uint64_t)true), ((uint64_t)btrc_gpu_specialization_f32(" + captured[0] + "))" in calls[1]
     else:
         for call in calls:
             assert ".shaders = {(&placeCorner__gpu), (&colorPixel__gpu)}" in call
             assert call.count(".scale = ") == 2
-            assert re.search(r"\.texture = GPUTexture2D_driverTexture\((\w+)\), \.sampler = GPUTexture2D_driverSampler\(\1\)", call)
+            assert re.search(
+                r"\.texture = GPUTexture2D_driverTexture\((\w+)\), \.sampler = GPUTexture2D_driverSampler\(\1\)", call
+            )
             assert ".resourceCount = 2u" in call
 
 
@@ -79,15 +87,11 @@ def run_c(c_source: str, c_compiler: list[str], tmp_path: Path) -> str:
         text=True,
         timeout=C_COMPILE_TIMEOUT,
     )
-    return subprocess.run(
-        [str(binary)], check=True, capture_output=True, text=True, timeout=RUN_TIMEOUT
-    ).stdout
+    return subprocess.run([str(binary)], check=True, capture_output=True, text=True, timeout=RUN_TIMEOUT).stdout
 
 
 @requires_host_c_compiler
 @pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
 @pytest.mark.parametrize("name", OUTPUT)
-def test_argument_packs_run_as_strict_c11(
-    c_compiler: str, name: str, tmp_path: Path
-) -> None:
+def test_argument_packs_run_as_strict_c11(c_compiler: str, name: str, tmp_path: Path) -> None:
     assert run_c(reference_c(name), [c_compiler], tmp_path) == OUTPUT[name]

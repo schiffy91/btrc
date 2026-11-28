@@ -36,6 +36,7 @@ from src.compiler.python.ir.nodes import (
     IRCompoundLiteral,
     IRDesignation,
     IRExpr,
+    IRFieldAccess,
     IRGpuAccess,
     IRGpuDescriptor,
     IRGpuDispatchShape,
@@ -537,6 +538,9 @@ class GpuFunctionBuilder:
         """Lower an expression; return its value, or 0 when it has none."""
         op = node.op
         line = node.line
+        if op == "specialization":
+            parameter = self.entry.params[node.index]
+            return self.emit(IRGpuOp.SPECIALIZATION, node.type, index=parameter.specialization_index, line=line)
         if op == "const":
             return self.emit(IRGpuOp.CONST, node.type, text=node.text, line=line)
         if op == "load":
@@ -1083,6 +1087,9 @@ class GpuModuleBuilder:
             resources=resources,
             shared=shared,
             required_features=entry.required_features,
+            specializations=[
+                IRGpuSlot(p.safe_name, self.ir_type(p.type)) for p in entry.params if p.role == "specialization"
+            ],
         )
         if entry.stage == "compute":
             record.dispatch_shape = self._SHAPES[entry.shape]
@@ -1257,10 +1264,25 @@ class GpuLowerer:
         """
         shaders: list[IRExpr] = [self.descriptor(entry) for entry in plan.entries]
         uniforms: list[list[tuple[str, IRExpr]]] = [[] for _ in plan.entries]
+        constants: list[list[IRExpr]] = [
+            [IRLiteral("0") for p in entry.params if p.role == "specialization"] for entry in plan.entries
+        ]
         resources: list[IRExpr] = []
         for binding, value in zip(plan.bindings, values, strict=True):
             for stage, parameter in binding.targets:
                 entry = plan.entries[stage]
+                if parameter.role == "specialization":
+                    stored = value
+                    scalar = parameter.type.scalar
+                    if scalar == "f32":
+                        stored = IRCall("btrc_gpu_specialization_f32", [value])
+                    elif scalar in ("f16", "bf16"):
+                        stored = IRFieldAccess(value, "bits")
+                    elif scalar == "i32":
+                        stored = IRCast(CType("uint32_t"), value)
+                    constants[stage][parameter.specialization_index] = IRCast(CType("uint64_t"), stored)
+                    self._session.consult_source(entry.source_file)
+                    continue
                 if binding.form == "uniform":
                     stored = value
                     if parameter.type == GpuType.BOOL:
@@ -1296,6 +1318,18 @@ class GpuLowerer:
         else:
             fields.append(("resources", IRLiteral(text="NULL")))
         fields.append(("resourceCount", IRLiteral(text=f"{len(resources)}u")))
+        if any(constants):
+            constants.extend([] for _ in range(2 - len(constants)))
+            pointers = [
+                IRCompoundLiteral(CType("const uint64_t[]"), [("", value) for value in items])
+                if items
+                else IRLiteral("NULL")
+                for items in constants
+            ]
+            fields.append(("specializationValues", IRInitializerList(pointers)))
+            fields.append(
+                ("specializationCount", IRInitializerList([IRLiteral(f"{len(items)}u") for items in constants]))
+            )
         return IRCompoundLiteral(c_type=CType(text=GpuCallTypes.ARGUMENTS_RECORD), fields=fields)
 
     def _bound_resource(self, entry: GpuEntryInfo, parameter: GpuParameter, binding, value, handle) -> IRExpr:

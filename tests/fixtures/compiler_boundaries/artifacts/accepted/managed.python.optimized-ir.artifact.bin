@@ -930,7 +930,6 @@
         "may_throw": false
       }
     ],
-    "gpu_kernels": [],
     "_generated_runtime_preprocessor": [
       {
         "$type": "IRInclude",

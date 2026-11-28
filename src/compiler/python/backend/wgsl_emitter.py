@@ -123,6 +123,7 @@ class WgslEmitter:
         self._resource_names: dict[int, str] = {}
         self._sampler_names: dict[str, str] = {}
         self._shared_names: list[str] = []
+        self._specialization_names: list[str] = []
         self._stage_in = ""
         self._stage_out = ""
         # Per function: the names taken in it, the text and the type of each
@@ -149,6 +150,14 @@ class WgslEmitter:
 
     def _emit_entry(self) -> str:
         self._module_names()
+        for index, slot in enumerate(self._entry.specializations):
+            name = self._claim(self._module_taken, f"btrc_spec_{index}")
+            # WebGPU transports overrides as doubles. A u32 override keeps
+            # every f32 NaN payload and the sign of zero through that API.
+            floating = slot.type.scalar is IRGpuScalar.FLOAT
+            self._specialization_names.append(f"bitcast<f32>({name})" if floating else name)
+            type_name = "u32" if floating else self._type_name(slot.type)
+            self._line(f"@id({index}) override {name}: {type_name} = {type_name}();")
         for index in self._entry.structs:
             self._block()
             self._struct_declaration(self._module.structs[index])
@@ -1037,6 +1046,8 @@ class WgslEmitter:
         op = instruction.op
         if op is IRGpuOp.CONST:
             self._define(instruction, self._literal(instruction))
+        elif op is IRGpuOp.SPECIALIZATION:
+            self._bind(instruction.result, self._specialization_names[instruction.index], instruction.type)
         elif op is IRGpuOp.PARAM:
             self._param(instruction)
         elif op is IRGpuOp.INPUT:

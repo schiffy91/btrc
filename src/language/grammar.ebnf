@@ -130,6 +130,7 @@
     position      -- struct field: clip-space position out of a vertex stage,
                   --   pixel-centre coordinate into a pixel stage
     flat          -- struct field: passed to the pixel stage without interpolation
+    specialize    -- scalar GPU pipeline specialization parameter
     vertex_input  -- vertex entry parameter: read from a vertex buffer
   }
 }
@@ -522,7 +523,7 @@
                   anywhere else -- named, qualified, kept, or beside another
                   parameter -- is refused. *) ;
 
-  param_annotation = "@vertex_input" [ "(" "instance" ")" ]
+  param_annotation = "@specialize" | "@vertex_input" [ "(" "instance" ")" ]
                 (* Prefix of one parameter in param_list, before "keep" and
                    the type. *) ;
 

@@ -99,7 +99,7 @@ module Btrc {
     -- empty params list with no Param. vertex_input is "" (not annotated),
     -- "vertex" or "instance".
     param = Param(type_expr type, identifier name, expr? default,
-                   bool keep, string vertex_input, int name_line, int name_col)
+                   bool keep, string vertex_input, bool specialize, int name_line, int name_col)
             attributes(int line, int col)
 
     -- Class members. access is "public", "private" or "class" (static:

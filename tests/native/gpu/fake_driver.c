@@ -621,10 +621,25 @@ static BtrcGpuFence* fake_batch_submit(BtrcGpuBatch* handle, BtrcGpuError* error
     return (BtrcGpuFence*)(void*)fence;
 }
 
+/* The backend consumes the pipeline's persistent copy after the caller's
+ * previous argument pack and its scalar array have left scope. */
+static bool fake_check_specializations(BtrcGpuPipeline* handle, const BtrcGpuArguments* args, BtrcGpuError* error) {
+    FakePipeline* pipeline = (FakePipeline*)(void*)handle;
+    const BtrcGpuShaderDescriptor* stages[2] = {pipeline->first, pipeline->second};
+    for (uint32_t stage = 0; stage < 2; stage++) {
+        const BtrcGpuShaderDescriptor* shader = stages[stage];
+        if (shader == NULL || shader->specializationCount == 0u) { continue; }
+        if (args->specializationCount[stage] != shader->specializationCount || shader->specializationValues == NULL || args->specializationValues[stage] == NULL ||
+            memcmp(shader->specializationValues, args->specializationValues[stage], (size_t)shader->specializationCount * sizeof(uint64_t)) != 0) {
+            return fake_fail(error, BTRC_GPU_INTERNAL, "pipeline carries different specialization values");
+        }
+    }
+    return true;
+}
+
 static bool fake_batch_dispatch(BtrcGpuBatch* batch, BtrcGpuPipeline* pipeline, const BtrcGpuArguments* arguments, uint32_t x, uint32_t y, uint32_t z, BtrcGpuError* error) {
     (void)batch;
-    (void)pipeline;
-    (void)error;
+    if (!fake_check_specializations(pipeline, arguments, error)) { return false; }
     fake_note(FAKE_batch_dispatch, "shader=%s groups=%u,%u,%u resources=%u", fake_shader(arguments->shaders[0]), (unsigned)x, (unsigned)y, (unsigned)z, (unsigned)arguments->resourceCount);
     pthread_mutex_lock(&fake_lock);
     fake_groups[0] = x;
@@ -636,9 +651,8 @@ static bool fake_batch_dispatch(BtrcGpuBatch* batch, BtrcGpuPipeline* pipeline, 
 
 static bool fake_batch_dispatch_indirect(BtrcGpuBatch* batch, BtrcGpuPipeline* pipeline, const BtrcGpuArguments* arguments, BtrcGpuBuffer* indirect, uint64_t offset, BtrcGpuError* error) {
     (void)batch;
-    (void)pipeline;
+    if (!fake_check_specializations(pipeline, arguments, error)) { return false; }
     (void)indirect;
-    (void)error;
     fake_note(FAKE_batch_dispatch_indirect, "shader=%s offset=%llu resources=%u", fake_shader(arguments->shaders[0]), (unsigned long long)offset, (unsigned)arguments->resourceCount);
     return true;
 }
@@ -762,25 +776,22 @@ static void fake_batch_set_index_buffer(BtrcGpuBatch* batch, BtrcGpuBuffer* buff
 
 static bool fake_batch_draw(BtrcGpuBatch* batch, BtrcGpuPipeline* pipeline, const BtrcGpuArguments* arguments, uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance, BtrcGpuError* error) {
     (void)batch;
-    (void)pipeline;
-    (void)error;
+    if (!fake_check_specializations(pipeline, arguments, error)) { return false; }
     fake_note(FAKE_batch_draw, "vertex=%s pixel=%s vertices=%u instances=%u first=%u,%u resources=%u", fake_shader(arguments->shaders[0]), fake_shader(arguments->shaders[1]), (unsigned)vertexCount, (unsigned)instanceCount, (unsigned)firstVertex, (unsigned)firstInstance, (unsigned)arguments->resourceCount);
     return true;
 }
 
 static bool fake_batch_draw_indexed(BtrcGpuBatch* batch, BtrcGpuPipeline* pipeline, const BtrcGpuArguments* arguments, uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t baseVertex, uint32_t firstInstance, BtrcGpuError* error) {
     (void)batch;
-    (void)pipeline;
-    (void)error;
+    if (!fake_check_specializations(pipeline, arguments, error)) { return false; }
     fake_note(FAKE_batch_draw_indexed, "vertex=%s pixel=%s indices=%u instances=%u first=%u base=%d firstInstance=%u resources=%u", fake_shader(arguments->shaders[0]), fake_shader(arguments->shaders[1]), (unsigned)indexCount, (unsigned)instanceCount, (unsigned)firstIndex, (int)baseVertex, (unsigned)firstInstance, (unsigned)arguments->resourceCount);
     return true;
 }
 
 static bool fake_batch_draw_indirect(BtrcGpuBatch* batch, BtrcGpuPipeline* pipeline, const BtrcGpuArguments* arguments, BtrcGpuBuffer* indirect, uint64_t offset, uint32_t drawCount, uint32_t stride, bool indexed, BtrcGpuError* error) {
     (void)batch;
-    (void)pipeline;
+    if (!fake_check_specializations(pipeline, arguments, error)) { return false; }
     (void)indirect;
-    (void)error;
     fake_note(FAKE_batch_draw_indirect, "vertex=%s pixel=%s offset=%llu draws=%u stride=%u indexed=%d", fake_shader(arguments->shaders[0]), fake_shader(arguments->shaders[1]), (unsigned long long)offset, (unsigned)drawCount, (unsigned)stride, (int)indexed);
     return true;
 }

@@ -36,6 +36,32 @@ def errors(source: str) -> list[str]:
 # (id, program, first error as "<message> at <line>:<col>")
 INVALID = (
     (
+        "specialization-resource",
+        "@gpu compute void f(ElementIndex e, @specialize ReadBuffer<int> values) {}\n" + MAIN,
+        "@gpu function 'f': '@specialize' parameter 'values' must have scalar or enum type at 1:37",
+    ),
+    (
+        "specialization-vector",
+        "@gpu compute void f(ElementIndex e, @specialize Float2 scale) {}\n" + MAIN,
+        "@gpu function 'f': '@specialize' parameter 'scale' must have scalar or enum type at 1:37",
+    ),
+    (
+        "specialization-context",
+        "@gpu compute void f(@specialize ElementIndex e) {}\n" + MAIN,
+        "@gpu function 'f': '@specialize' parameter 'e' must have scalar or enum type at 1:21",
+    ),
+    (
+        "specialization-assigned",
+        "@gpu compute void f(ElementIndex e, @specialize int mode) { mode += 2; }\n" + MAIN,
+        "@gpu function 'f': parameter 'mode' is a specialization constant and cannot be assigned at 1:61",
+    ),
+    (
+        "specialization-rich-enum",
+        "enum class Choice { One(int value), Two }\n@gpu compute void f(ElementIndex e, @specialize Choice mode) {}\n"
+        + MAIN,
+        "@gpu function 'f': '@specialize' parameter 'mode' must have scalar or enum type at 2:37",
+    ),
+    (
         "d35-struct",
         "struct Float3 { float x; }\n" + MAIN,
         "'Float3' is a built-in GPU type and cannot be redeclared at 1:8",

@@ -1449,6 +1449,30 @@ static void cudaBufferDidModify(BtrcGpuBuffer* buffer, uint64_t offset, uint64_t
 /* Pipelines                                                           */
 /* ------------------------------------------------------------------ */
 
+/* Patch the compiler's fixed-width PTX constant declarations before module JIT. */
+static char* cudaSpecialize(const BtrcGpuShaderDescriptor* shader, const BtrcGpuShaderPayload* payload, BtrcGpuError* error) {
+    char* text = payload->size < SIZE_MAX ? malloc((size_t)payload->size + 1u) : NULL;
+    if (text == NULL) { cudaFail(error, BTRC_GPU_OUT_OF_MEMORY, "out of host memory specializing shader '%s'", shader->name); return NULL; }
+    memcpy(text, payload->data, (size_t)payload->size);
+    text[payload->size] = '\0';
+    char* cursor = text;
+    for (uint32_t index = 0; index < shader->specializationCount; index++) {
+        char declaration[96];
+        int prefix = snprintf(declaration, sizeof declaration, "\n.const .align 8 .u64 __btrc_spec_%u = 0x", index);
+        char* start = strstr(cursor, declaration);
+        if (start == NULL || strncmp(start + prefix, "0000000000000000;", 17u) != 0) {
+            cudaFail(error, BTRC_GPU_SHADER_REJECTED, "shader '%s': PTX has no specialization constant at index %u", shader->name, index);
+            free(text);
+            return NULL;
+        }
+        uint64_t bits = shader->specializationValues == NULL ? 0u : shader->specializationValues[index];
+        cursor = start + prefix + 16;
+        static const char digits[] = "0123456789abcdef";
+        for (int digit = 1; digit <= 16; digit++, bits >>= 4) { cursor[-digit] = digits[bits & 15u]; }
+    }
+    return text;
+}
+
 static BtrcGpuPipeline* cudaComputePipelineCreate(BtrcGpuDevice* device, const BtrcGpuShaderDescriptor* shader, BtrcGpuError* error) {
     const BtrcGpuShaderPayload* payload = NULL;
     for (uint32_t index = 0u; index < shader->payloadCount; index++) {
@@ -1491,12 +1515,18 @@ static BtrcGpuPipeline* cudaComputePipelineCreate(BtrcGpuDevice* device, const B
         return NULL;
     }
     bool created = !cudaRefuseLost(device, error);
+    char* specialized = NULL;
+    if (created && shader->specializationCount != 0u) {
+        specialized = cudaSpecialize(shader, payload, error);
+        created = specialized != NULL;
+    }
     if (created) {
         char log[2048];
         log[0] = '\0';
         CUjit_option options[2] = {CU_JIT_ERROR_LOG_BUFFER, CU_JIT_ERROR_LOG_BUFFER_SIZE_BYTES};
         void* values[2] = {log, (void*)(uintptr_t)sizeof log};
-        CUresult result = cuda.cuModuleLoadDataEx(&pipeline->module, payload->data, 2u, options, values);
+        CUresult result = cuda.cuModuleLoadDataEx(&pipeline->module, specialized == NULL ? payload->data : (const void*)specialized, 2u, options, values);
+        free(specialized);
         if (result != CUDA_SUCCESS) {
             log[sizeof log - 1u] = '\0';
             for (char* cursor = log; *cursor != '\0'; cursor++) {

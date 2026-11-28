@@ -104,6 +104,13 @@ class TypeValidator implements IGpuArgumentRules {
 		self.expressionTypes = expressionTypes;
 	}
 
+	public string enumConstant(string owner, string name) {
+		string key = owner + "." + name;
+		if (!self.state.enumConstantValues.has(key)) { return ""; }
+		int value = self.state.enumConstantValues.get(key);
+		return f"{value}";
+	}
+
 	class bool scalarVoid(Node? typeExpr) { return typeExpr != null && typeExpr.base == "void" && typeExpr.pointerDepth == 0 && !typeExpr.isArray && typeExpr.genericArgs().length == 0; }
 
 	class void fail(string message, Node site) { FeDiagnosticSources.fail(message, site.line, site.col); }

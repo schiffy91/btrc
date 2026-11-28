@@ -855,6 +855,13 @@ class CEmitter {
 			f"{colorTargets}u",
 			"0u",
 		];
+		if (entry.specializations.length > 0) {
+			Vector<string> types = [];
+			for slot in entry.specializations { types.push("BTRC_GPU_SPECIALIZE_" + IRGpuModuleRenderer.scalarText(slot.type.scalar).toUpper()); }
+			self.line(f"static const uint32_t {name}__specializations[] = {{" + Strings.join(types, ", ") + "};");
+			members.push("specializationCount"); values.push(f"{entry.specializations.length}u");
+			members.push("specializationTypes"); values.push(name + "__specializations");
+		}
 		self.line(f"const BtrcGpuShaderDescriptor {name} = {{");
 		self.indent = self.indent + 1;
 		for (int index = 0; index < members.length; index++) { self.line("." + members.get(index) + " = " + values.get(index) + ","); }

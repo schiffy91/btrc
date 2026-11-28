@@ -75,6 +75,8 @@ enum SpirvOp {
 	SPIRV_OP_CONSTANT_TRUE = 41,
 	SPIRV_OP_CONSTANT_FALSE = 42,
 	SPIRV_OP_CONSTANT = 43,
+	SPIRV_OP_SPEC_CONSTANT_FALSE = 49,
+	SPIRV_OP_SPEC_CONSTANT = 50,
 	SPIRV_OP_CONSTANT_COMPOSITE = 44,
 	SPIRV_OP_FUNCTION = 54,
 	SPIRV_OP_FUNCTION_PARAMETER = 55,
@@ -189,6 +191,7 @@ enum SpirvOp {
 };
 
 enum SpirvDecoration {
+	SPIRV_DECORATION_SPEC_ID = 1,
 	SPIRV_DECORATION_BLOCK = 2,
 	SPIRV_DECORATION_COL_MAJOR = 5,
 	SPIRV_DECORATION_ARRAY_STRIDE = 6,
@@ -279,6 +282,7 @@ class GpuSpirvEmitter {
 	private Vector<unsigned int> interfaceVariables;
 	/* Every type, constant and pointer declared so far, by its key. */
 	private Map<string, unsigned int> ids;
+	private Vector<unsigned int> specializations;
 	private Map<string, IRGpuStruct> structs;
 	private unsigned int uniformVariable;
 	private string uniformStruct;
@@ -490,6 +494,22 @@ class GpuSpirvEmitter {
 		}
 		self.require(SPIRV_CAPABILITY_SHADER);
 		self.glsl = self.newId();
+		self.specializations = [];
+		for (int index = 0; index < entry.specializations.length; index++) {
+			IRGpuType type = entry.specializations.get(index).type;
+			unsigned int typeId = self.plainType(type);
+			unsigned int result = self.newId();
+			Vector<unsigned int> operands = [typeId, result];
+			int opcode = SPIRV_OP_SPEC_CONSTANT_FALSE;
+			if (type.scalar != IRGPU_SCALAR_BOOL) {
+				opcode = SPIRV_OP_SPEC_CONSTANT;
+				operands.push(0u);
+				if (self.width(type.scalar) == 64) { operands.push(0u); }
+			}
+			self.instruction(self.globals, opcode, operands);
+			self.decorate(result, SPIRV_DECORATION_SPEC_ID, [(unsigned int)index]);
+			self.specializations.push(result);
+		}
 		self.declareBindings();
 		self.declareShared();
 		self.declareStageInterface();
@@ -1496,6 +1516,8 @@ class GpuSpirvEmitter {
 		if (op == IRGPU_OP_CONST) {
 			IRGpuType type = self.resultType(instruction);
 			self.define(instruction, self.constant(type, instruction.text), type, 0);
+		} else if (op == IRGPU_OP_SPECIALIZATION) {
+			self.define(instruction, self.specializations.get(instruction.index), self.resultType(instruction), 0);
 		} else if (op == IRGPU_OP_PARAM) {
 			self.emitParam(instruction);
 		} else if (op == IRGPU_OP_INPUT) {
