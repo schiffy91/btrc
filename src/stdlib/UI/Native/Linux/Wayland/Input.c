@@ -82,6 +82,7 @@ static bool pointerEvent(void *owner, uint32_t object, unsigned opcode, BtrcWayl
         s->pointerFocus = btrcWaylandSurfaceWindow(s->display, s->pointerSurface);
         s->x = btrcWaylandInt(e) / 256.f;
         s->y = btrcWaylandInt(e) / 256.f;
+        if (s->pointerFocus && s->pointerSurface == s->pointerFocus->surface) s->y -= s->pointerFocus->barHeight;
         return pointerMessage(s, BTRC_SHIM_EVENT_WINDOW_MOUSE_ENTER, 0, 0, false);
     case 1:
         (void)btrcWaylandUint(e);
@@ -93,6 +94,7 @@ static bool pointerEvent(void *owner, uint32_t object, unsigned opcode, BtrcWayl
         (void)btrcWaylandUint(e);
         s->x = btrcWaylandInt(e) / 256.f;
         s->y = btrcWaylandInt(e) / 256.f;
+        if (s->pointerFocus && s->pointerSurface == s->pointerFocus->surface) s->y -= s->pointerFocus->barHeight;
         return pointerMessage(s, BTRC_SHIM_EVENT_MOUSE_MOTION, 0, 0, false);
     case 3: {
         uint32_t serial = btrcWaylandUint(e);
