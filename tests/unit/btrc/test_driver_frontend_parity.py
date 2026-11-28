@@ -337,7 +337,41 @@ def test_unimported_stdlib_symbol_diagnostics_are_exactly_equal(
     assert reference.returncode == 1
     assert "'Vector' is defined in Vector.btrc" in reference.stderr
     assert "program.btrc does not import it" in reference.stderr
+    # --no-stdlib turned the prelude off, and the diagnostic says so.
+    assert "the Core prelude supplies it, but --no-stdlib turns the prelude off" in reference.stderr
     assert selfhost.stderr == reference.stderr
+
+
+def test_core_prelude_names_need_no_import_without_no_stdlib(semantic_btrcc: Path, tmp_path: Path) -> None:
+    """--no-stdlib is the only switch that turns the strict-mode Core prelude off."""
+    program = tmp_path / "program.btrc"
+    program.write_text(
+        'int main() {\n    Vector<int> values = [1, 2];\n    return Strings.join(["a"], ",").length + values.length == 3 ? 0 : 1;\n}\n'
+    )
+
+    selfhost = _selfhost(semantic_btrcc, program, "--strict-imports", no_stdlib=False)
+    reference = _reference(program, tmp_path / "reference.c", "--strict-imports", no_stdlib=False)
+    assert selfhost.returncode == 0, selfhost.stderr
+    assert reference.returncode == 0, reference.stderr
+
+
+def test_missing_path_dependency_names_its_manifest(semantic_btrcc: Path, tmp_path: Path) -> None:
+    """A program that imports nothing from a dependency still needs it, and the diagnostic says why."""
+    package = tmp_path / "package"
+    (package / "tools").mkdir(parents=True)
+    (package / "btrc.toml").write_text(
+        'manifest-version = 1\n\n[package]\nname = "demo"\n\n[dependencies]\nSteam = { path = "build/steam-cli" }\n'
+    )
+    program = package / "tools" / "Hello.btrc"
+    program.write_text('int main() { print("hi"); return 0; }\n')
+
+    selfhost = _selfhost(semantic_btrcc, program, no_stdlib=False)
+    reference = _reference(program, tmp_path / "reference.c", no_stdlib=False)
+    assert selfhost.returncode != 0 and reference.returncode != 0
+    for stderr in (reference.stderr, selfhost.stderr):
+        # Each compiler spells the manifest's absolute path its own way (realpath or lexical).
+        assert "path dependency 'Steam' does not name a directory: 'build/steam-cli'; every program under " in stderr
+        assert "/package/btrc.toml resolves all the dependencies it declares, imported or not" in stderr
 
 
 def test_hosted_name_in_untrusted_lookalike_file_still_requires_import(

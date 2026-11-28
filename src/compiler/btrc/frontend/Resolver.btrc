@@ -2347,6 +2347,7 @@ class FeFrontendResolver {
 		int stdlibLineCount = stdlibSource.length > 0 ? FeSourceText(stdlibSource).lineCount() : 0;
 		FeResolvedSource resolved = FeResolvedSource(userSource, combined, stdlibSource, userLines, self.dependencies.build(), self.strictImports, stdlibLineCount, self.sourcePaths.absolute(sourcePath), self.stdlibSnapshot);
 		resolved.conditionalTests = self.conditionalTests;
+		resolved.preludeDisabled = self.strictImports && !self.includeStdlib;
 		return resolved;
 	}
 

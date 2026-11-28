@@ -391,6 +391,8 @@ class ResolvedSource:
     source_positions: tuple[tuple[str, int], ...] = ()
     graph: SourceDependencyGraph = field(default_factory=SourceDependencyGraph)
     strict_imports: bool = True
+    # --no-stdlib turned the strict-mode Core prelude off.
+    prelude_disabled: bool = False
     root_source_path: str = ""
     native_plan: NativeLinkPlan = field(default_factory=NativeLinkPlan.empty)
     native_declarations: tuple = ()
@@ -2875,6 +2877,7 @@ class SourceResolver:
             source_positions=stdlib_positions + tuple(source_positions),
             graph=graph,
             strict_imports=strict_imports,
+            prelude_disabled=strict_imports and not include_stdlib,
             root_source_path=os.path.realpath(source_path),
             native_plan=native_plan,
             native_declarations=native_declarations,
