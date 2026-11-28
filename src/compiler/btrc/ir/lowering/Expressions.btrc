@@ -1690,6 +1690,11 @@ class ExpressionLowerer {
 				falseValue = self.promoteBorrowedValue(falseValue, falseType);
 			}
 		}
+		/* C has no common type for two different class pointers: an arm that
+		 * is a subclass or implementer of the conditional's type converts to it. */
+		Node? conditionalType = self.resolvedExpressionType(node, varTypes);
+		trueValue = self.strings.upcastClassPointer(conditionalType, trueType, trueValue);
+		falseValue = self.strings.upcastClassPointer(conditionalType, falseType, falseValue);
 		Node? resultType = NumericSemantics.resultType(trueType, falseType, self.analyzed);
 		if (resultType != null && trueType != null && falseType != null && NumericSemantics.operandsNeedCast(trueType, falseType, self.analyzed)) {
 			string resultC = self.cTypes.lower(resultType);

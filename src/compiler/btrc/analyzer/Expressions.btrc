@@ -191,6 +191,14 @@ class ExpressionTypeResolver {
 	/* On-demand type inference for an expression node, given a map of in-scope
      * variable name -> declared TypeExpr node. Returns a TypeExpr Node, or null if
      * the type is unknown (mirrors Python's node_types.get returning None). */
+	/* Whether `source` is a different class or interface that converts to the class or interface `target`. */
+	private bool classUpcastTarget(Node source, Node target, Analyzed analyzed) {
+		if (source.base == target.base || source.genericArgs().length > 0 || target.genericArgs().length > 0) { return false; }
+		bool sourceReference = analyzed.isClass(source.base) || analyzed.isInterface(source.base);
+		bool targetReference = analyzed.isClass(target.base) || analyzed.isInterface(target.base);
+		return sourceReference && targetReference && analyzed.isSubclass(source.base, target.base);
+	}
+
 	private bool boolScalar(Node? typeExpr, Analyzed analyzed) {
 		Node? resolved = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, analyzed.typedefTable);
 		return resolved != null && resolved.base == "bool" && NumericSemantics.isScalar(resolved);
@@ -695,6 +703,11 @@ class ExpressionTypeResolver {
 			if (operators.isNullType(falseType) && trueType != null) {
 				return trueType;
 			}
+			/* A class arm and a parent class or interface it implements: the
+			 * conditional has the wider type, as the reference compiler's
+			 * assignment-compatibility choice gives it. */
+			if (trueType != null && falseType != null && self.classUpcastTarget(falseType, trueType, a)) { return trueType; }
+			if (trueType != null && falseType != null && self.classUpcastTarget(trueType, falseType, a)) { return falseType; }
 			if (trueType != null) { return trueType; }
 			return falseType;
 		}

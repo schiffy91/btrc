@@ -571,7 +571,12 @@ class CTypeLowerer:
         false_expr: IRExpr,
         true_type: TypeExpr | None,
         false_type: TypeExpr | None,
+        conditional_type: TypeExpr | None = None,
     ) -> IRExpr:
+        # C has no common type for two different class pointers: an arm that
+        # is a subclass or implementer of the conditional's type converts to it.
+        true_expr = self.upcast_class_pointer(conditional_type, true_type, true_expr)
+        false_expr = self.upcast_class_pointer(conditional_type, false_type, false_expr)
         true_type = self.canonical_type(true_type)
         false_type = self.canonical_type(false_type)
         result_type = TypeSystem.numeric_result_type(true_type, false_type, self._analyzed.enum_table)
