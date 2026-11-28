@@ -1,11 +1,13 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] elementMin(float[] a, float[] b) {
-	int i = gpu_id();
+@gpu compute void elementMin(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	if (a[i] < b[i]) {
-		return a[i];
+		result[element.index] = a[i];
+		return;
 	}
-	return b[i];
+	result[element.index] = b[i];
+	return;
 }
 
 int main() {
@@ -15,7 +17,7 @@ int main() {
 	if (b < a) {
 		smaller = b;
 	}
-	assert(smaller == 10);
+	Expect.isTrue(smaller == 10);
 	print("PASS: test_gpu_min_function");
 	return 0;
 }

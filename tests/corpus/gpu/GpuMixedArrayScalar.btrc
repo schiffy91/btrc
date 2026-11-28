@@ -1,15 +1,18 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] clampValues(float[] a, float minVal, float maxVal) {
-	int i = gpu_id();
+@gpu compute void clampValues(ElementIndex element, ReadBuffer<float> a, float minVal, float maxVal, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	float val = a[i];
 	if (val < minVal) {
-		return minVal;
+		result[element.index] = minVal;
+		return;
 	}
 	if (val > maxVal) {
-		return maxVal;
+		result[element.index] = maxVal;
+		return;
 	}
-	return val;
+	result[element.index] = val;
+	return;
 }
 
 int main() {
@@ -20,7 +23,7 @@ int main() {
 	if (x > 100) {
 		x = 100;
 	}
-	assert(x == 50);
+	Expect.isTrue(x == 50);
 	print("PASS: test_gpu_mixed_array_scalar");
 	return 0;
 }

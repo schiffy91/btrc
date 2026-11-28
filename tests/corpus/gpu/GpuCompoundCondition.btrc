@@ -1,22 +1,25 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu int[] filterRange(float[] a, float lo, float hi) {
-	int i = gpu_id();
+@gpu compute void filterRange(ElementIndex element, ReadBuffer<float> a, float lo, float hi, ReadWriteBuffer<int> result) {
+	int i = element.index;
 	if (a[i] >= lo && a[i] <= hi) {
-		return 1;
+		result[element.index] = 1;
+		return;
 	}
 	if (a[i] < lo || a[i] > hi) {
-		return 0;
+		result[element.index] = 0;
+		return;
 	}
-	return 0;
+	result[element.index] = 0;
+	return;
 }
 
 int main() {
 	int val = 50;
 	bool inRange = val >= 10 && val <= 100;
 	bool outOfRange = val < 10 || val > 100;
-	assert(inRange);
-	assert(!outOfRange);
+	Expect.isTrue(inRange);
+	Expect.isTrue(!outOfRange);
 	print("PASS: test_gpu_compound_condition");
 	return 0;
 }

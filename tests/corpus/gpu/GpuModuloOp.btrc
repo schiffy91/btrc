@@ -1,15 +1,16 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu int[] moduloFilter(int[] a, int divisor) {
-	int i = gpu_id();
-	return a[i] % divisor;
+@gpu compute void moduloFilter(ElementIndex element, ReadBuffer<int> a, int divisor, ReadWriteBuffer<int> result) {
+	int i = element.index;
+	result[element.index] = a[i] % divisor;
+	return;
 }
 
 int main() {
-	assert(10 % 3 == 1);
-	assert(15 % 4 == 3);
-	assert(20 % 5 == 0);
-	assert(7 % 2 == 1);
+	Expect.isTrue(10 % 3 == 1);
+	Expect.isTrue(15 % 4 == 3);
+	Expect.isTrue(20 % 5 == 0);
+	Expect.isTrue(7 % 2 == 1);
 	print("PASS: test_gpu_modulo_op");
 	return 0;
 }

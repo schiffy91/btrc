@@ -1,17 +1,17 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu void zeroInit(float[] a) {
-	int i = gpu_id();
+@gpu compute void zeroInit(ElementIndex element, ReadWriteBuffer<float> a) {
+	int i = element.index;
 	a[i] = 0.0;
 }
 
 int main() {
 	float x = 42.0;
 	x = 0.0;
-	assert(x == 0.0);
+	Expect.isTrue(x == 0.0);
 	float y = -7.5;
 	y = 0.0;
-	assert(y == 0.0);
+	Expect.isTrue(y == 0.0);
 	print("PASS: test_gpu_zero_init");
 	return 0;
 }

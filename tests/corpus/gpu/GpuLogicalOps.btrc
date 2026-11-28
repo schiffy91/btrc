@@ -1,20 +1,22 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu int[] inRange(float[] a, float lo, float hi) {
-	int i = gpu_id();
+@gpu compute void inRange(ElementIndex element, ReadBuffer<float> a, float lo, float hi, ReadWriteBuffer<int> result) {
+	int i = element.index;
 	if (a[i] >= lo && a[i] <= hi) {
-		return 1;
+		result[element.index] = 1;
+		return;
 	}
-	return 0;
+	result[element.index] = 0;
+	return;
 }
 
 int main() {
 	bool a = true && true;
 	bool b = true || false;
 	bool c = !false;
-	assert(a);
-	assert(b);
-	assert(c);
+	Expect.isTrue(a);
+	Expect.isTrue(b);
+	Expect.isTrue(c);
 	print("PASS: test_gpu_logical_ops");
 	return 0;
 }

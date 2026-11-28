@@ -1,12 +1,13 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu int[] addConstant(int[] a, int val) {
-	int i = gpu_id();
-	return a[i] + val;
+@gpu compute void addConstant(ElementIndex element, ReadBuffer<int> a, int val, ReadWriteBuffer<int> result) {
+	int i = element.index;
+	result[element.index] = a[i] + val;
+	return;
 }
 
 int main() {
-	assert(10 + 5 == 15);
+	Expect.isTrue(10 + 5 == 15);
 	print("PASS: test_gpu_scalar_int_param");
 	return 0;
 }

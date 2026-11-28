@@ -1,14 +1,15 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu int[] bitwiseAnd(int[] a, int[] b) {
-	int i = gpu_id();
-	return a[i] & b[i];
+@gpu compute void bitwiseAnd(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> b, ReadWriteBuffer<int> result) {
+	int i = element.index;
+	result[element.index] = a[i] & b[i];
+	return;
 }
 
 int main() {
-	assert((5 & 3) == 1);
-	assert((5 | 3) == 7);
-	assert((5 ^ 3) == 6);
+	Expect.isTrue((5 & 3) == 1);
+	Expect.isTrue((5 | 3) == 7);
+	Expect.isTrue((5 ^ 3) == 6);
 	print("PASS: test_gpu_bitwise_ops");
 	return 0;
 }

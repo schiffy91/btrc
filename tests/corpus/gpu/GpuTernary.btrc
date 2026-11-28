@@ -1,14 +1,15 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] selectMax(float[] a, float[] b) {
-	int i = gpu_id();
-	float result = a[i] > b[i] ? a[i] : b[i];
-	return result;
+@gpu compute void selectMax(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	float value = a[i] > b[i] ? a[i] : b[i];
+	result[element.index] = value;
+	return;
 }
 
 int main() {
 	int bigger = 10 > 5 ? 10 : 5;
-	assert(bigger == 10);
+	Expect.isTrue(bigger == 10);
 	print("PASS: test_gpu_ternary");
 	return 0;
 }

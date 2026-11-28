@@ -1,22 +1,24 @@
-#include <assert.h>
+import Library.Testing;
 
 int square(int x) { return x * x; }
 
-@gpu float[] gpuScale(float[] a, float factor) {
-	int i = gpu_id();
-	return a[i] * factor;
+@gpu compute void gpuScale(ElementIndex element, ReadBuffer<float> a, float factor, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] * factor;
+	return;
 }
 
 int cube(int x) { return x * x * x; }
 
-@gpu float[] gpuOffset(float[] a, float offset) {
-	int i = gpu_id();
-	return a[i] + offset;
+@gpu compute void gpuOffset(ElementIndex element, ReadBuffer<float> a, float offset, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] + offset;
+	return;
 }
 
 int main() {
-	assert(square(3) == 9);
-	assert(cube(2) == 8);
+	Expect.isTrue(square(3) == 9);
+	Expect.isTrue(cube(2) == 8);
 	print("PASS: test_gpu_multiple_mixed_order");
 	return 0;
 }

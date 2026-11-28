@@ -1,8 +1,6 @@
-#include <assert.h>
-// A @gpu kernel AND threads in the same program: the GPU includes/WGSL emission
-// must not collide with the pthread-based thread runtime.
-@gpu void doubleInPlace(float[] a) {
-	int i = gpu_id();
+import Library.Testing;
+@gpu compute void doubleInPlace(ElementIndex element, ReadWriteBuffer<float> a) {
+	int i = element.index;
 	a[i] = a[i] * 2.0;
 }
 
@@ -14,7 +12,7 @@ int main() {
 			return 21;
 		});
 	int sum = t1.join() + t2.join();
-	assert(sum == 42);
+	Expect.isTrue(sum == 42);
 
 	print("PASS: test_gpu_and_threads_same_module");
 	return 0;

@@ -1,7 +1,7 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] sumEvens(float[] a, int count) {
-	int i = gpu_id();
+@gpu compute void sumEvens(ElementIndex element, ReadBuffer<float> a, int count, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	float sum = 0.0;
 	for (int j = 0; j < count; j++) {
 		if (j % 2 != 0) {
@@ -9,7 +9,8 @@
 		}
 		sum = sum + a[j];
 	}
-	return sum;
+	result[element.index] = sum;
+	return;
 }
 
 int main() {
@@ -20,7 +21,7 @@ int main() {
 		}
 		sum = sum + i;
 	}
-	assert(sum == 20);
+	Expect.isTrue(sum == 20);
 	print("PASS: test_gpu_for_with_continue");
 	return 0;
 }

@@ -1,32 +1,36 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] kernel1(float[] a) {
-	int i = gpu_id();
-	return a[i] + 1.0;
+@gpu compute void kernel1(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] + 1.0;
+	return;
 }
 
-@gpu float[] kernel2(float[] a) {
-	int i = gpu_id();
-	return a[i] - 1.0;
+@gpu compute void kernel2(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] - 1.0;
+	return;
 }
 
-@gpu float[] kernel3(float[] a) {
-	int i = gpu_id();
-	return a[i] * 2.0;
+@gpu compute void kernel3(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] * 2.0;
+	return;
 }
 
-@gpu float[] kernel4(float[] a) {
-	int i = gpu_id();
-	return a[i] / 2.0;
+@gpu compute void kernel4(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] / 2.0;
+	return;
 }
 
-@gpu void kernel5(float[] a) {
-	int i = gpu_id();
+@gpu compute void kernel5(ElementIndex element, ReadWriteBuffer<float> a) {
+	int i = element.index;
 	a[i] = a[i] * a[i];
 }
 
 int main() {
-	assert(5 == 5);
+	Expect.isTrue(5 == 5);
 	print("PASS: test_gpu_five_kernels");
 	return 0;
 }

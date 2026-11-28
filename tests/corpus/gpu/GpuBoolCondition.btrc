@@ -1,24 +1,26 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] filterPositive(float[] a) {
-	int i = gpu_id();
+@gpu compute void filterPositive(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	bool isPositive = a[i] > 0.0;
 	if (isPositive) {
-		return a[i];
+		result[element.index] = a[i];
+		return;
 	} else {
-		return 0.0;
+		result[element.index] = 0.0;
+		return;
 	}
 }
 
 int main() {
 	bool t = true;
 	bool f = false;
-	assert(t == true);
-	assert(f == false);
-	assert(t != f);
+	Expect.isTrue(t == true);
+	Expect.isTrue(f == false);
+	Expect.isTrue(t != f);
 	int val = 5;
 	bool positive = val > 0;
-	assert(positive == true);
+	Expect.isTrue(positive == true);
 	print("PASS: test_gpu_bool_condition");
 	return 0;
 }

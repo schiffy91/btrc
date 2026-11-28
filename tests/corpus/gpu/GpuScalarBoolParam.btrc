@@ -1,16 +1,18 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] conditionalNegate(float[] a, bool negate) {
-	int i = gpu_id();
+@gpu compute void conditionalNegate(ElementIndex element, ReadBuffer<float> a, bool negate, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	if (negate) {
-		return -a[i];
+		result[element.index] = -a[i];
+		return;
 	}
-	return a[i];
+	result[element.index] = a[i];
+	return;
 }
 
 int main() {
 	bool b = true;
-	assert(b);
+	Expect.isTrue(b);
 	print("PASS: test_gpu_scalar_bool_param");
 	return 0;
 }

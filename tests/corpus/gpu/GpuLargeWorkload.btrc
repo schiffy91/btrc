@@ -1,8 +1,9 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] blendFour(float[] a, float[] b, float[] c, float[] d, float w1, float w2, float w3, float w4) {
-	int i = gpu_id();
-	return a[i] * w1 + b[i] * w2 + c[i] * w3 + d[i] * w4;
+@gpu compute void blendFour(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadBuffer<float> c, ReadBuffer<float> d, float w1, float w2, float w3, float w4, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] * w1 + b[i] * w2 + c[i] * w3 + d[i] * w4;
+	return;
 }
 
 int main() {
@@ -15,7 +16,7 @@ int main() {
 	int w3 = 3;
 	int w4 = 4;
 	int result = a * w1 + b * w2 + c * w3 + d * w4;
-	assert(result == 30);
+	Expect.isTrue(result == 30);
 	print("PASS: test_gpu_large_workload");
 	return 0;
 }

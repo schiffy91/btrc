@@ -1,12 +1,13 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] fusedMulAdd(float[] a, float[] b, float[] c) {
-	int i = gpu_id();
-	return a[i] * b[i] + c[i];
+@gpu compute void fusedMulAdd(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadBuffer<float> c, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] * b[i] + c[i];
+	return;
 }
 
 int main() {
-	assert(10 / 2 == 5);
+	Expect.isTrue(10 / 2 == 5);
 	print("PASS: test_gpu_three_params");
 	return 0;
 }

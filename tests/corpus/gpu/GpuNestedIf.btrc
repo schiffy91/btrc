@@ -1,19 +1,23 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu int[] categorize(float[] a) {
-	int i = gpu_id();
+@gpu compute void categorize(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<int> result) {
+	int i = element.index;
 	float val = a[i];
 	if (val >= 0.0) {
 		if (val > 100.0) {
-			return 2;
+			result[element.index] = 2;
+			return;
 		} else {
-			return 1;
+			result[element.index] = 1;
+			return;
 		}
 	} else {
 		if (val < -100.0) {
-			return -2;
+			result[element.index] = -2;
+			return;
 		} else {
-			return -1;
+			result[element.index] = -1;
+			return;
 		}
 	}
 }
@@ -28,7 +32,7 @@ int main() {
 			result = 1;
 		}
 	}
-	assert(result == 1);
+	Expect.isTrue(result == 1);
 	print("PASS: test_gpu_nested_if");
 	return 0;
 }

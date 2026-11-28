@@ -1,8 +1,9 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] weightedSum(float[] a, float[] b, float wA, float wB) {
-	int i = gpu_id();
-	return wA * a[i] + wB * b[i];
+@gpu compute void weightedSum(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, float wA, float wB, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = wA * a[i] + wB * b[i];
+	return;
 }
 
 int main() {
@@ -11,7 +12,7 @@ int main() {
 	float wA = 0.5;
 	float wB = 0.5;
 	float result = wA * a + wB * b;
-	assert(result == 5.0);
+	Expect.isTrue(result == 5.0);
 	print("PASS: test_gpu_weighted_sum");
 	return 0;
 }

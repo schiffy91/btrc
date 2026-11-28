@@ -1,11 +1,13 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] elementMax(float[] a, float[] b) {
-	int i = gpu_id();
+@gpu compute void elementMax(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	if (a[i] > b[i]) {
-		return a[i];
+		result[element.index] = a[i];
+		return;
 	}
-	return b[i];
+	result[element.index] = b[i];
+	return;
 }
 
 int main() {
@@ -15,7 +17,7 @@ int main() {
 	if (b > a) {
 		bigger = b;
 	}
-	assert(bigger == 20);
+	Expect.isTrue(bigger == 20);
 	print("PASS: test_gpu_max_function");
 	return 0;
 }

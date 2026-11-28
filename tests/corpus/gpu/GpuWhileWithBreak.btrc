@@ -1,7 +1,7 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu int[] firstGreater(float[] a, float threshold) {
-	int i = gpu_id();
+@gpu compute void firstGreater(ElementIndex element, ReadBuffer<float> a, float threshold, ReadWriteBuffer<int> result) {
+	int i = element.index;
 	int count = 0;
 	int j = 0;
 	while (j < 100) {
@@ -11,7 +11,8 @@
 		count = count + 1;
 		j = j + 1;
 	}
-	return count;
+	result[element.index] = count;
+	return;
 }
 
 int main() {
@@ -24,7 +25,7 @@ int main() {
 		count = count + 1;
 		j = j + 1;
 	}
-	assert(count == 5);
+	Expect.isTrue(count == 5);
 	print("PASS: test_gpu_while_with_break");
 	return 0;
 }

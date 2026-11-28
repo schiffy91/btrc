@@ -1,17 +1,19 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] floatOp(float[] a) {
-	int i = gpu_id();
-	return a[i] * 2.0;
+@gpu compute void floatOp(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] * 2.0;
+	return;
 }
 
-@gpu int[] intOp(int[] a) {
-	int i = gpu_id();
-	return a[i] + 10;
+@gpu compute void intOp(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
+	int i = element.index;
+	result[element.index] = a[i] + 10;
+	return;
 }
 
 int main() {
-	assert(3 * 3 == 9);
+	Expect.isTrue(3 * 3 == 9);
 	print("PASS: test_gpu_int_and_float");
 	return 0;
 }

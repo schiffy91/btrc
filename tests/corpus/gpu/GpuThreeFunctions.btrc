@@ -1,22 +1,25 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] addKernel(float[] a, float[] b) {
-	int i = gpu_id();
-	return a[i] + b[i];
+@gpu compute void addKernel(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] + b[i];
+	return;
 }
 
-@gpu float[] subKernel(float[] a, float[] b) {
-	int i = gpu_id();
-	return a[i] - b[i];
+@gpu compute void subKernel(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] - b[i];
+	return;
 }
 
-@gpu float[] mulKernel(float[] a, float[] b) {
-	int i = gpu_id();
-	return a[i] * b[i];
+@gpu compute void mulKernel(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] * b[i];
+	return;
 }
 
 int main() {
-	assert(2 * 2 == 4);
+	Expect.isTrue(2 * 2 == 4);
 	print("PASS: test_gpu_three_functions");
 	return 0;
 }

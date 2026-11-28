@@ -1,14 +1,15 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] intToFloat(int[] a) {
-	int i = gpu_id();
-	return (float)a[i];
+@gpu compute void intToFloat(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = (float)a[i];
+	return;
 }
 
 int main() {
 	float f = (float)42;
-	assert(f > 41.0f);
-	assert(f < 43.0f);
+	Expect.isTrue(f > 41.0f);
+	Expect.isTrue(f < 43.0f);
 	print("PASS: test_gpu_cast_expr");
 	return 0;
 }

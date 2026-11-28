@@ -1,7 +1,7 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu void clampInPlace(float[] a, float lo, float hi) {
-	int i = gpu_id();
+@gpu compute void clampInPlace(ElementIndex element, ReadWriteBuffer<float> a, float lo, float hi) {
+	int i = element.index;
 	if (a[i] < lo) {
 		a[i] = lo;
 	}
@@ -18,7 +18,7 @@ int main() {
 	if (val > 10) {
 		val = 10;
 	}
-	assert(val == 5);
+	Expect.isTrue(val == 5);
 	print("PASS: test_gpu_void_conditional");
 	return 0;
 }

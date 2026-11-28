@@ -1,15 +1,17 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] clampPositive(float[] a) {
-	int i = gpu_id();
+@gpu compute void clampPositive(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	if (a[i] < 0.0) {
-		return 0.0;
+		result[element.index] = 0.0;
+		return;
 	}
-	return a[i];
+	result[element.index] = a[i];
+	return;
 }
 
 int main() {
-	assert(true);
+	Expect.isTrue(true);
 	print("PASS: test_gpu_if_statement");
 	return 0;
 }

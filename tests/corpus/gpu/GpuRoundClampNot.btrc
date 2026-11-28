@@ -1,28 +1,24 @@
-#include <assert.h>
-// @gpu kernel bodies exercising WGSL builtins round() and clamp(), plus the
-// unary logical-not operator '!' in a kernel body. None of these appear in any
-// existing kernel body: round() is unused everywhere, clamp() only appears as a
-// kernel NAME, and unary '!' is never used inside a kernel. The WGSL emitter
-// maps round/clamp (wgsl_builtins) and '!' (_OP_MAP). Kernels are never
-// dispatched (hermetic, by design) — the WGSL string is an emitted constant
-// verified to transpile + build.
-@gpu float[] f(float[] a) {
-	int i = gpu_id();
+import Library.Testing;
+@gpu compute void f(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+	int i = element.index;
 	float v = round(a[i]);
-	return clamp(v, 0.0, 10.0);
+	result[element.index] = clamp(v, 0.0, 10.0);
+	return;
 }
 
-@gpu int[] g(int[] a) {
-	int i = gpu_id();
+@gpu compute void g(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
+	int i = element.index;
 	bool b = a[i] > 0;
 	if (!b) {
-		return 1;
+		result[element.index] = 1;
+		return;
 	}
-	return 0;
+	result[element.index] = 0;
+	return;
 }
 
 int main() {
-	assert(1 + 1 == 2);
+	Expect.isTrue(1 + 1 == 2);
 	print("PASS: test_gpu_round_clamp_not");
 	return 0;
 }

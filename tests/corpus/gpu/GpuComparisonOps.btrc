@@ -1,21 +1,24 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu int[] classify(float[] a) {
-	int i = gpu_id();
+@gpu compute void classify(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<int> result) {
+	int i = element.index;
 	if (a[i] > 0.0) {
-		return 1;
+		result[element.index] = 1;
+		return;
 	}
 	if (a[i] < 0.0) {
-		return -1;
+		result[element.index] = -1;
+		return;
 	}
-	return 0;
+	result[element.index] = 0;
+	return;
 }
 
 int main() {
-	assert(5 > 3);
-	assert(3 < 5);
-	assert(5 >= 5);
-	assert(5 <= 5);
+	Expect.isTrue(5 > 3);
+	Expect.isTrue(3 < 5);
+	Expect.isTrue(5 >= 5);
+	Expect.isTrue(5 <= 5);
 	print("PASS: test_gpu_comparison_ops");
 	return 0;
 }

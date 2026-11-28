@@ -1,12 +1,13 @@
-#include <assert.h>
+import Library.Testing;
 
-@gpu float[] vectorAdd(float[] a, float[] b) {
-	int i = gpu_id();
-	return a[i] + b[i];
+@gpu compute void vectorAdd(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+	int i = element.index;
+	result[element.index] = a[i] + b[i];
+	return;
 }
 
 int main() {
-	assert(1 + 1 == 2);
+	Expect.isTrue(1 + 1 == 2);
 	print("PASS: test_gpu_basic_float_array");
 	return 0;
 }
