@@ -1,21 +1,22 @@
-#include <assert.h>
+import Library.Testing;
+
 #include <string.h>
 
 int main() {
 	// negative int .toString() emits a leading '-'
 	int n = -42;
-	assert(strcmp(n.toString(), "-42") == 0);
+	Expect.isTrue(strcmp(n.toString(), "-42") == 0);
 
 	// negative long .toString() also signed (within 32 bits: long is 32 bits on Windows)
 	long l = -1999999999;
 	string ls = l.toString();
-	assert(ls[0] == '-');
-	assert(strcmp(ls, "-1999999999") == 0);
+	Expect.isTrue(ls[0] == '-');
+	Expect.isTrue(strcmp(ls, "-1999999999") == 0);
 
 	// negative double .toString() leads with '-'
 	double d = -3.5;
 	string ds = d.toString();
-	assert(ds[0] == '-');
+	Expect.isTrue(ds[0] == '-');
 
 	print("PASS: test_negative_tostring");
 	return 0;

@@ -1,5 +1,6 @@
+import Library.Testing;
+
 import ./cunion/num.c
-#include <assert.h>
 
 // `union IDENT` as a base_type (grammar.ebnf line 275). `union` is interop-only
 // in btrc — it has no declaration form (grammar line 30) — so `union Num` is
@@ -12,24 +13,24 @@ int asInt(union Num n) { return n.i; }
 int main() {
 	union Num a;
 	a.i = 42;
-	assert(a.i == 42);
+	Expect.isTrue(a.i == 42);
 
 	// Overlapping storage: writing the float member changes the int view.
 	a.f = 0.0;
-	assert(a.i == 0);
+	Expect.isTrue(a.i == 0);
 	a.i = 42;
 
 	union Num* p = &a;
-	assert(p->i == 42);
+	Expect.isTrue(p->i == 42);
 	p->i = 99;
-	assert(a.i == 99);
+	Expect.isTrue(a.i == 99);
 
-	assert(asInt(a) == 99);
+	Expect.isTrue(asInt(a) == 99);
 
 	union Num arr[2];
 	arr[0].i = 1;
 	arr[1].i = 2;
-	assert(arr[0].i + arr[1].i == 3);
+	Expect.isTrue(arr[0].i + arr[1].i == 3);
 
 	print("PASS: test_interop_union_base_type");
 	return 0;

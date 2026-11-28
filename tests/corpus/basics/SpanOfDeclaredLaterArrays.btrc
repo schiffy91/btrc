@@ -1,7 +1,7 @@
 /* Span(array) over a class field and a global declared after their use. Each
  * extent is the array's constant bound, including when the field is reached
  * through a retained receiver and passed on as a pointer temporary. */
-#include <assert.h>
+import Library.Testing;
 
 int sum(Span<int> values) {
 	int result = 0;
@@ -22,8 +22,8 @@ class Holder {
 
 int main() {
 	Holder holder = new Holder();
-	assert(fieldTotal(holder) == 6);
-	assert(globalTotal() == 6);
+	Expect.isTrue(fieldTotal(holder) == 6);
+	Expect.isTrue(globalTotal() == 6);
 	print("PASS: test_span_of_declared_later_arrays");
 	return 0;
 }

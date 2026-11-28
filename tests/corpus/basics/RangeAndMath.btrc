@@ -1,6 +1,7 @@
 // Test range() with negative step and Math.sum/fsum
 
-#include <assert.h>
+import Library.Testing;
+
 #include <math.h>
 
 int main() {
@@ -8,47 +9,47 @@ int main() {
 	// Count down from 5 to 1
 	int total = 0;
 	for i in range(5, 0, -1) { total = total + i; }
-	assert(total == 15);  // 5+4+3+2+1
+	Expect.isTrue(total == 15);  // 5+4+3+2+1
 
 	// range() with step -2
 	int count = 0;
 	for i in range(10, 0, -2) { count = count + 1; }
-	assert(count == 5);  // 10,8,6,4,2
+	Expect.isTrue(count == 5);  // 10,8,6,4,2
 
 	// range() with positive step (still works)
 	int sumPos = 0;
 	for i in range(0, 10, 3) { sumPos = sumPos + i; }
-	assert(sumPos == 18);  // 0+3+6+9
+	Expect.isTrue(sumPos == 18);  // 0+3+6+9
 
 	// ---- Map.getOrDefault ----
 	Map<string, int> scores = {};
 	scores.put("Alice", 95);
 	scores.put("Bob", 87);
 
-	assert(scores.getOrDefault("Alice", 0) == 95);
-	assert(scores.getOrDefault("Charlie", -1) == -1);
-	assert(scores.getOrDefault("Bob", 0) == 87);
-	assert(scores.getOrDefault("Dave", 42) == 42);
+	Expect.isTrue(scores.getOrDefault("Alice", 0) == 95);
+	Expect.isTrue(scores.getOrDefault("Charlie", -1) == -1);
+	Expect.isTrue(scores.getOrDefault("Bob", 0) == 87);
+	Expect.isTrue(scores.getOrDefault("Dave", 42) == 42);
 
 	// ---- Map.size() ----
-	assert(scores.length == 2);
+	Expect.isTrue(scores.length == 2);
 	scores.put("Charlie", 90);
-	assert(scores.length == 3);
+	Expect.isTrue(scores.length == 3);
 
 	// ---- List.size() ----
 	Vector<int> nums = [1, 2, 3, 4, 5];
-	assert(nums.length == 5);
+	Expect.isTrue(nums.length == 5);
 	nums.push(6);
-	assert(nums.length == 6);
+	Expect.isTrue(nums.length == 6);
 
 	// ---- Set.size() ----
 	Set<int> s = {};
 	s.add(10);
 	s.add(20);
 	s.add(30);
-	assert(s.length == 3);
+	Expect.isTrue(s.length == 3);
 	s.add(10);  // duplicate
-	assert(s.length == 3);
+	Expect.isTrue(s.length == 3);
 
 	print("PASS: test_range_and_math");
 	return 0;

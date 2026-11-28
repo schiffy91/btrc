@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 typedef const float* InputChannel;
 typedef const InputChannel* InputChannels;
@@ -28,15 +28,15 @@ void process(InputChannels inputs, int inputCount, OutputChannels outputs, int o
 int marker() { return 1; }
 
 void requireCallback(int value, Process callback) {
-	assert(value == 1);
-	assert(callback != null);
+	Expect.isTrue(value == 1);
+	Expect.isTrue(callback != null);
 }
 
 int main() {
 	Process callback = process;
 	ProcessHolder holder = ProcessHolder(callback);
 	callback = holder.value();
-	assert(callback != null);
+	Expect.isTrue(callback != null);
 	requireCallback(marker(), callback);
 	float outputValue = 0.0f;
 	OutputChannel output = &outputValue;

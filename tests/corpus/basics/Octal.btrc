@@ -1,13 +1,13 @@
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// Octal value
 	int x = 0o10;
-	assert(x == 8);
+	Expect.isTrue(x == 8);
 
 	// Octal permissions
 	int perms = 0o755;
-	assert(perms == 493);
+	Expect.isTrue(perms == 493);
 
 	print("PASS: test_octal");
 	return 0;

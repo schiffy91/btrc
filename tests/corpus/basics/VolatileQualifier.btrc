@@ -1,15 +1,15 @@
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// volatile type qualifier on a local
 	volatile int flag = 0;
-	assert(flag == 0);
+	Expect.isTrue(flag == 0);
 	flag = 1;
-	assert(flag == 1);
+	Expect.isTrue(flag == 1);
 
 	volatile int counter = 10;
 	counter = counter + 5;
-	assert(counter == 15);
+	Expect.isTrue(counter == 15);
 
 	print("PASS: test_volatile_qualifier");
 	return 0;

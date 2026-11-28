@@ -1,4 +1,5 @@
-#include <assert.h>
+import Library.Testing;
+
 #include <string.h>
 
 enum Mode { READY, DONE };
@@ -15,12 +16,12 @@ int main() {
 	Outcome value = Outcome.Value(pair._0 + pair._1);
 	Outcome empty = Outcome.Empty();
 
-	assert(globalAnswer == 9);
-	assert(sizeof(values[1]) == sizeof(int));
-	assert(value.data.Value.value == 7);
-	assert(strcmp(READY.toString(), "READY") == 0);
-	assert(strcmp(value.toString(), "Value") == 0);
-	assert(strcmp(empty.toString(), "Empty") == 0);
+	Expect.isTrue(globalAnswer == 9);
+	Expect.isTrue(sizeof(values[1]) == sizeof(int));
+	Expect.isTrue(value.data.Value.value == 7);
+	Expect.isTrue(strcmp(READY.toString(), "READY") == 0);
+	Expect.isTrue(strcmp(value.toString(), "Value") == 0);
+	Expect.isTrue(strcmp(empty.toString(), "Empty") == 0);
 
 	print("PASS: test_structured_ir_expressions");
 	return 0;

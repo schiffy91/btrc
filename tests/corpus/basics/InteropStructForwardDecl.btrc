@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // A self-referential struct: `struct Node*` is referenced inside the body
 // before the body is complete, exercising the forward-reference path.
@@ -19,9 +19,9 @@ int main() {
 		sum += p->v;
 		p = p->next;
 	}
-	assert(sum == 6);
-	assert(a.next->v == 2);
-	assert(a.next->next->v == 3);
+	Expect.isTrue(sum == 6);
+	Expect.isTrue(a.next->v == 2);
+	Expect.isTrue(a.next->next->v == 3);
 
 	print("PASS: test_interop_struct_forward_decl");
 	return 0;

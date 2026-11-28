@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // A file-scope definition...
 int sharedCounter = 5;
@@ -8,9 +8,9 @@ extern int sharedCounter;
 
 int main() {
 	// The extern-qualified declaration refers to the same object.
-	assert(sharedCounter == 5);
+	Expect.isTrue(sharedCounter == 5);
 	sharedCounter = sharedCounter + 10;
-	assert(sharedCounter == 15);
+	Expect.isTrue(sharedCounter == 15);
 
 	print("PASS: test_extern_qualifier");
 	return 0;

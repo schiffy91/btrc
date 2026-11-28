@@ -1,7 +1,7 @@
 // Array-of-pointers declaration: T* name[N] — a pointer base type with an
 // array-name suffix. Exercises sizeof (N * sizeof(T*)), indexing into the
 // array, dereferencing through it, and mutation of the pointee.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	int a = 1;
@@ -14,19 +14,19 @@ int main() {
 	arr[2] = &c;
 
 	// index + dereference through the array of pointers
-	assert(*arr[0] + *arr[1] + *arr[2] == 6);
+	Expect.isTrue(*arr[0] + *arr[1] + *arr[2] == 6);
 
 	// sizeof is N pointer-widths, not N int-widths
-	assert(sizeof(arr) == (size_t)3 * sizeof(int*));
+	Expect.isTrue(sizeof(arr) == (size_t)3 * sizeof(int*));
 
 	// mutate the pointee through the array element; the original changes
 	*arr[1] = 9;
-	assert(b == 9);
-	assert(*arr[1] == 9);
+	Expect.isTrue(b == 9);
+	Expect.isTrue(*arr[1] == 9);
 
 	// re-target an element to a different variable
 	arr[0] = &c;
-	assert(*arr[0] == 3);
+	Expect.isTrue(*arr[0] == 3);
 
 	print("PASS: test_array_of_pointers");
 	return 0;

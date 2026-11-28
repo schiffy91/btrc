@@ -1,20 +1,20 @@
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// a value beyond 32-bit int range needs long long: long is 32 bits on Windows (LLP64)
 	long long big = 9000000000;
-	assert(big > 8000000000);
+	Expect.isTrue(big > 8000000000);
 
 	// long long.toString()
 	string s = big.toString();
-	assert(s.length == 10);
-	assert(s[0] == '9');
+	Expect.isTrue(s.length == 10);
+	Expect.isTrue(s[0] == '9');
 
 	// a smaller long round-trips through toString
 	long mid = 1234567890;
 	string ms = mid.toString();
-	assert(ms.length == 10);
-	assert(ms[0] == '1');
+	Expect.isTrue(ms.length == 10);
+	Expect.isTrue(ms[0] == '1');
 
 	print("PASS: test_long_value_tostring");
 	return 0;

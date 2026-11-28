@@ -1,27 +1,27 @@
 // Unary plus is a no-op; bitwise NOT on nonzero/boundary values;
 // logical NOT chaining and double-negation.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// Unary plus is a no-op.
 	int a = +5;
-	assert(a == 5);
+	Expect.isTrue(a == 5);
 	int b = +(-3);
-	assert(b == -3);
+	Expect.isTrue(b == -3);
 	int c = -3;
-	assert(+c == -3);
+	Expect.isTrue(+c == -3);
 
 	// Bitwise NOT on nonzero / boundary values: ~x == -x - 1.
-	assert(~5 == -6);
-	assert(~(-1) == 0);
-	assert(~0xFF == -256);
-	assert(~0 == -1);
+	Expect.isTrue(~5 == -6);
+	Expect.isTrue(~(-1) == 0);
+	Expect.isTrue(~0xFF == -256);
+	Expect.isTrue(~0 == -1);
 
 	// Logical NOT chaining and double negation.
-	assert(!!true == true);
-	assert(!!false == false);
-	assert(!(1 == 1) == false);
-	assert(!(1 == 2) == true);
+	Expect.isTrue(!!true == true);
+	Expect.isTrue(!!false == false);
+	Expect.isTrue(!(1 == 1) == false);
+	Expect.isTrue(!(1 == 2) == true);
 
 	print("PASS: test_unary_plus_and_not");
 	return 0;
