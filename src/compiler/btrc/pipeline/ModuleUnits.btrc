@@ -316,7 +316,7 @@ class ModuleUnitRecord {
 		if (lines.length < 9 || lines.get(1) != "group\t" + group) { return null; }
 		if (lines.get(0) != "btrc-module-unit-record\t7") { return null; }
 		Vector<string> flags = Strings.split(lines.get(2), "\t");
-		if (flags.length != (6) || flags.get(0) != "flags") { return null; }
+		if (flags.length != 6 || flags.get(0) != "flags") { return null; }
 		for (int index = 1; index < flags.length; index++) {
 			if (flags.get(index) != "0" && flags.get(index) != "1") { return null; }
 		}
@@ -1153,8 +1153,7 @@ class ModuleUnitCompiler {
 	class string programFactsDigest(Map<string, Vector<string>> sections) {
 		var digest = SHA256();
 		digest.appendText("btrc-module-program-v1\n");
-		for name in ["files", "trycatch", "realtime", "class-views", "method-views", "classes", "methods", "callable-policy", "callables", "stdlib", "method-names", "unreached", "reached"] {
-			if (name == "trycatch" && !sections.has(name)) { continue; }
+		for name in ["files", "realtime", "class-views", "method-views", "classes", "methods", "callable-policy", "callables", "stdlib", "method-names", "unreached", "reached"] {
 			Vector<string> values = sections.get(name);
 			ModuleUnitCompiler.appendKeyField(digest, name);
 			ModuleUnitCompiler.appendKeyField(digest, Strings.fromInt(values.length));

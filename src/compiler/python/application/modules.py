@@ -264,7 +264,7 @@ class ModuleUnitRecord:
             if len(lines) < 9 or lines[0] != "btrc-module-unit-record\t7" or lines[1] != "group\t" + group:
                 return None
             flags = lines[2].split("\t")
-            if len(flags) != (6) or flags[0] != "flags" or any(flag not in ("0", "1") for flag in flags[1:]):
+            if len(flags) != 6 or flags[0] != "flags" or any(flag not in ("0", "1") for flag in flags[1:]):
                 return None
             lists = []
             for line, name in zip(
@@ -343,10 +343,10 @@ class ModuleUnitRecord:
                 text=text,
                 kept=flags[1] == "1",
                 exports=exports,
-                releases_cyclable=flags[(2)] == "1",
-                defines_entry=flags[(3)] == "1",
-                program_release=flags[(4)] == "1",
-                has_raise=(flags[5] == "1"),
+                releases_cyclable=flags[2] == "1",
+                defines_entry=flags[3] == "1",
+                program_release=flags[4] == "1",
+                has_raise=flags[5] == "1",
                 effect_clauses=clauses,
                 effect_reads=reads,
                 helpers=helpers,
@@ -1125,7 +1125,6 @@ class ModuleUnitCompiler:
 
     _PROGRAM_FACT_SECTIONS = (
         "files",
-        "trycatch",
         "realtime",
         "class-views",
         "method-views",
@@ -1147,8 +1146,6 @@ class ModuleUnitCompiler:
     def program_facts_digest(cls, sections: dict[str, list[str]]) -> str:
         digest = hashlib.sha256(b"btrc-module-program-v1\n")
         for name in cls._PROGRAM_FACT_SECTIONS:
-            if name == "trycatch" and name not in sections:
-                continue
             values = sections[name]
             for value in (name, str(len(values)), *values):
                 cls._append_key_field(digest, value)
