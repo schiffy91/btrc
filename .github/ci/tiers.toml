@@ -57,7 +57,7 @@ lane-linux = [
   "src/stdlib/**",
   "tests/**",
   "!tests/unit/python/test_*.py",
-  "tests/unit/python/test_exception_codegen_contracts.py",
+  "tests/unit/python/test_error_return_codegen_contracts.py",
   ".github/ci/**",
   "src/compiler/codegen/**",
   "src/compiler/build.py",

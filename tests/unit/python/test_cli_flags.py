@@ -301,16 +301,9 @@ def test_dce_prunes_unused_stdlib_structs(tmp_path, monkeypatch):
     ids=("collections", "numeric-conversions"),
 )
 def test_freestanding_stdlib_links_with_zero_libc(tmp_path, monkeypatch, program):
-    # Reached cleanup guards use a target-owned non-local-control-flow seam.
-    # Core programs then need no libc symbols; C11 TLS may use compiler support.
     generated, out = compile_btrc(tmp_path, monkeypatch, program, "--freestanding", name="fk")
-    setjmp_shim = tmp_path / "btrc_test_setjmp.h"
-    # This link-only test needs a target-owned seam, but never executes an
-    # exception.  A tiny conforming stub keeps the object independent of libc
-    # and works on targets where compiler setjmp builtins are unavailable.
-    setjmp_shim.write_text(ZERO_LIBC_SETJMP_SHIM)
+    assert "setjmp" not in generated
     obj = tmp_path / "fk.o"
-    setjmp_flags = ["-DBTRC_RT_SETJMP_HEADER=<btrc_test_setjmp.h>"] if "BTRC_RT_NEEDS_SETJMP" in generated else []
     r = subprocess.run(
         [
             HOST_GCC,
@@ -325,7 +318,6 @@ def test_freestanding_stdlib_links_with_zero_libc(tmp_path, monkeypatch, program
             "-nostdlib",
             "-DBTRC_FREESTANDING",
             "-DBTRC_FREESTANDING_IMPL",
-            *setjmp_flags,
             f"-I{tmp_path}",
             "-c",
             str(out),

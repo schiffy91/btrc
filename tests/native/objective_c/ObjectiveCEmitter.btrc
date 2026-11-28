@@ -8,9 +8,7 @@ import ../../../src/compiler/btrc/analyzer/HostedAbi.btrc;
 import ../../../src/compiler/btrc/generated/hosted_abi/Tables.btrc;
 import ../../../src/compiler/btrc/generated/runtime/Catalog.btrc;
 import ../../../src/compiler/btrc/ir/optimization/Optimizer.btrc;
-import ../../../src/compiler/btrc/ir/optimization/Cleanup.btrc;
-import ../../../src/compiler/btrc/ir/optimization/setjmp/Analysis.btrc;
-import ../../../src/compiler/btrc/ir/optimization/setjmp/Safety.btrc;
+import ../../../src/compiler/btrc/ir/optimization/exceptions/Effects.btrc;
 import ../../../src/compiler/btrc/ir/runtime/Catalog.btrc;
 
 void verifyContextRoots() {
@@ -57,8 +55,7 @@ void verifyContextRoots() {
 	var row = GeneratedRuntimeHelperRow("native", "nativeCleanup", ["static void nativeCleanup(void) {}"], empty, empty, empty, empty, false, "unknown", null);
 	var runtime = RuntimeHelperCatalog([row]);
 	var hostedAbi = HostedAbiRepository(GeneratedHostedAbiData());
-	var safety = SetjmpSafetyPlanner(SetjmpEffectAnalysis(hostedAbi), hostedAbi);
-	IROptimizer(safety, runtime).optimize(module, true);
+	IROptimizer(runtime, ErrorEffectAnalysis(hostedAbi, runtime)).optimize(module, true);
 	if (module.functions.length != 2 || module.functions.get(0).name != "releaseContext" || module.functions.get(1).name != "transitive") { throw "Objective-C method lost reachable functions"; }
 	if (module.globalDecls.length != 1 || module.globalDecls.get(0).name != "generation") { throw "Objective-C method lost reachable global"; }
 	if (module.structDefs.length != 1 || module.structDefs.get(0).name != "ContextState") { throw "Objective-C field lost reachable type"; }
@@ -128,12 +125,6 @@ IRModule contextModule(string mode) {
 	else if (mode == "class-protocol-name") { context.protocols = ["Invalid;Protocol"]; }
 	else if (mode == "class-protocol-duplicate") { context.protocols = ["ContextValue", "ContextValue"]; }
 	else if (mode == "class-protocol-list") { context.protocols = null; }
-	else if (mode == "class-cleanup") {
-		var slot = IRNode.variableDeclaration("void*", "unregistered", null);
-		((IRDeclarationPayload)slot.payload).isVolatile = true;
-		((IRDeclarationPayload)slot.payload).cleanupSlot = IRCleanupSlot(1, "unregistered", "void*", "takeContext");
-		configure.body = IRNode.block([slot]);
-	}
 	return module;
 }
 
@@ -150,7 +141,6 @@ int main(int argc, char** argv) {
 		return 0;
 	}
 	if (argc > 1 && (string)argv[1] == "class-roots") { verifyContextRoots(); return 0; }
-	if (argc > 1 && (string)argv[1] == "class-cleanup") { CleanupSlotValidator(contextModule("class-cleanup")).validate(); return 0; }
 	if (argc > 1 && ((string)argv[1]).startsWith("class")) {
 		printf("%s", CEmitter().emit(contextModule((string)argv[1])));
 		return 0;

@@ -112,16 +112,7 @@ class StdlibArchiveAdapter:
 
     HELPER_GROUPS = MappingProxyType(
         {
-            "try_stack": frozenset(
-                {
-                    "__btrc_tls_state",
-                    "__btrc_try_level",
-                    "__btrc_trycatch_globals",
-                    "__btrc_try_capacity",
-                    "__btrc_launder_state",
-                }
-            ),
-            "cleanup_stack": frozenset({"__btrc_cleanup_types", "__btrc_cleanup_capacity"}),
+            "error_state": frozenset({"__btrc_tls_state"}),
             "arc_runtime": frozenset(
                 {
                     "__btrc_arc_lock_state",
@@ -152,9 +143,15 @@ class StdlibArchiveAdapter:
     HELPER_NAMES = frozenset().union(*HELPER_GROUPS.values())
     API_ROOTS = MappingProxyType(
         {
-            "try_stack": frozenset({"__btrc_push_try", "__btrc_try_state_cleanup"}),
-            "cleanup_stack": frozenset(
-                {"__btrc_register_cleanup", "__btrc_register_direct_cleanup", "__btrc_try_state_cleanup"}
+            "error_state": frozenset(
+                {
+                    "__btrc_error_raise",
+                    "__btrc_error_caught",
+                    "__btrc_error_unhandled",
+                    "__btrc_error_guard",
+                    "__btrc_arc_hook_guard",
+                    "__btrc_error_reraise",
+                }
             ),
             "arc_runtime": frozenset(
                 {
@@ -176,8 +173,6 @@ class StdlibArchiveAdapter:
                     "__btrc_flush_cycles",
                     "__btrc_arc_thread_state_cleanup",
                     "__btrc_cycle_state_cleanup",
-                    "__btrc_mark_destroyed",
-                    "__btrc_is_destroyed",
                     "__btrc_arc_topology_begin",
                     "__btrc_arc_topology_complete",
                     "__btrc_arc_topology_cleanup",
@@ -289,7 +284,7 @@ class StdlibArchiveAdapter:
         *,
         include_index: int | None = None,
     ) -> int:
-        if manifest["error_return"] != module.error_return:
+        if manifest["error_return"] is not True:
             raise StdlibArchiveError(
                 "precompiled archive uses a different exception ABI; rebuild it for this compilation"
             )
@@ -349,7 +344,7 @@ class StdlibArchiveAdapter:
 
     def metadata(self, module, shared_helpers: list[str]) -> dict:
         return {
-            "error_return": module.error_return,
+            "error_return": True,
             "effect_clauses": list(module.archive_error_clauses),
             "types": sorted(
                 {entry.name for entry in module.enum_defs if entry.name is not None}
@@ -938,7 +933,6 @@ class CompilationPipeline:
             unit_facts=unit_facts,
             declarations_elsewhere=declarations_elsewhere,
             native_defines=native_defines,
-            error_return=options.error_return,
             gpu_unchecked=options.gpu_unchecked,
             gpu_payloads=self.gpu_payloads(options),
         )
@@ -975,7 +969,7 @@ class CompilationPipeline:
         """Stage five; with ``target``, the surviving code must use only names its row declares."""
         start = time.perf_counter()
         run_dce = options.dce and options.stdlib_archive is None and not options.package_archives
-        if module.error_return and (options.stdlib_archive is not None or options.package_archives):
+        if options.stdlib_archive is not None or options.package_archives:
             module.archive_entry_refs = []
         IRVerifier(module).validate_schema()
         optimizer = IROptimizer(
@@ -983,7 +977,6 @@ class CompilationPipeline:
             dce=run_dce,
             runtime_catalog=self.runtime_catalog,
             freestanding_runtime=self.freestanding_runtime,
-            error_effects=options.output is CompilerOutput.ERROR_EFFECTS,
             for_archive=for_archive,
         )
         optimized = optimizer.optimize()
@@ -1306,9 +1299,7 @@ class CompilationPipeline:
             graph=resolved.graph,
         )
 
-    def build_stdlib_archive(
-        self, out_dir: str, target: str | None = None, *, error_return: bool = True
-    ) -> CompilerActionResult:
+    def build_stdlib_archive(self, out_dir: str, target: str | None = None) -> CompilerActionResult:
         """Compile and publish the canonical standard library through owned stages.
 
         Each stdlib file is conditioned for ``target``, the host when unset.
@@ -1345,7 +1336,6 @@ class CompilationPipeline:
             root_source_path="<stdlib>",
         )
         options = CompilerOptions(
-            error_return=error_return,
             include_stdlib=False,
             strict_imports=False,
             use_ast_cache=False,
@@ -1398,8 +1388,6 @@ class CompilationPipeline:
         package_dir: str,
         out_dir: str,
         target: str | None = None,
-        *,
-        error_return: bool = True,
     ) -> CompilerActionResult:
         """Compile and publish one BTRC package into a linkable archive."""
 
@@ -1445,7 +1433,6 @@ class CompilationPipeline:
         # The Core prelude applies as it does to a program build, so a package
         # module names Vector or Strings without importing it.
         options = CompilerOptions(
-            error_return=error_return,
             include_stdlib=True,
             strict_imports=True,
             use_ast_cache=False,

@@ -1,5 +1,6 @@
 """Managed ownership across exception unwinds that cross C function frames."""
 
+import re
 from pathlib import Path
 
 from tests.unit.btrc.runtime_ownership_harness import (
@@ -18,11 +19,19 @@ def _compile_both(semantic_btrcc: Path, tmp_path: Path):
     reference, reference_source = compile_reference_source(tmp_path, source, "exception-cross-function-cleanup")
     assert selfhost.returncode == 0, selfhost.stderr
     assert reference.returncode == 0, reference.stderr
-    emitted = selfhost_source.read_text()
-    assert "typedef void* (*__btrc_cleanup_take_fn)(void*);" in emitted
-    assert "Token* volatile* typed_slot" in emitted
-    assert "__btrc_register_cleanup(((void*)(&" in emitted
-    assert "void** ptr_ref" not in emitted
+    for generated in (selfhost_source, reference_source):
+        emitted = generated.read_text()
+        start = emitted.index("directThrowLeaf(void) {")
+        leaf = emitted[start : emitted.index("\n}", start)]
+        raise_at = leaf.index('__btrc_error_raise("direct leaf")')
+        jump = re.search(r"goto (__btrc_unwind_\d+);", leaf[raise_at:])
+        assert jump is not None
+        inner = leaf[raise_at : raise_at + jump.start()]
+        outer = leaf[leaf.index(jump[1] + ":") :]
+        for cleanup, slot in ((inner, "nested"), (outer, "outer")):
+            release = re.search(rf"struct Token\* (\w+) = {slot};", cleanup)
+            assert release is not None
+            assert cleanup.index(f"{slot} = NULL;") < cleanup.index(f"__btrc_arc_release_acyclic({release[1]},")
     return selfhost_source, reference_source
 
 

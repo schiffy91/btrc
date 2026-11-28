@@ -30,6 +30,7 @@ from src.compiler.python.ir.nodes import (
     IRStatementSequence,
     IRStmtExpr,
     IRSwitch,
+    IRVar,
     IRVarDecl,
 )
 from src.compiler.python.ir.verifier import IRVerifier
@@ -135,10 +136,6 @@ def test_jump_sequence_fallthrough(statements, expected):
             [IRExprStmt(expr=IRStmtExpr(stmts=[IRGoto("out")], result=IRLiteral("0"))), IRLabel("out")],
             "statement expression",
         ),
-        (
-            [IRIf(condition=IRCall(callee="setjmp"), then_block=IRBlock(stmts=[IRGoto("out")])), IRLabel("out")],
-            "exception or autorelease",
-        ),
     ],
 )
 def test_malformed_jump_ir_is_rejected(statements, diagnostic):
@@ -160,9 +157,9 @@ def test_jump_cannot_leave_native_protected_region(boundary, language):
         IRVerifier(module).validate()
 
 
-def test_jump_within_setjmp_branch_and_out_of_plain_block_is_valid():
+def test_jump_within_conditional_branch_and_out_of_plain_block_is_valid():
     body = IRBlock(stmts=[IRBlock(stmts=[IRGoto("done")]), IRLabel("done"), IRReturn(IRLiteral("0"))])
-    IRVerifier(_module([IRIf(condition=IRCall(callee="setjmp"), then_block=body)])).validate()
+    IRVerifier(_module([IRIf(condition=IRVar("condition"), then_block=body)])).validate()
 
 
 def test_jump_validation_handles_a_deep_operand_in_the_same_function():

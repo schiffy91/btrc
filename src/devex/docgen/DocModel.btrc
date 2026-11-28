@@ -602,6 +602,8 @@ class DocModel {
 		for table in manifest.named("package.providers") {
 			if (table.value("module") != module.name) { continue; }
 			module.hasProviders = true;
+			/* An `Unsupported.` implementation only refuses; it selects nothing. */
+			if (table.value("implementation").startsWith("Unsupported.")) { continue; }
 			Vector<string> selected = table.list("os");
 			if (selected.isEmpty()) { selected = Platforms.names(); }
 			for platform in selected {

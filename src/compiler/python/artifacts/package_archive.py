@@ -178,7 +178,7 @@ class PackageArchiveManifest:
         if not (
             isinstance(manifest, dict)
             and set(manifest) == self._FIELDS
-            and isinstance(manifest.get("error_return"), bool)
+            and manifest.get("error_return") is True
             and manifest.get("schema") == self.SCHEMA
             and self._valid_c_identifier(manifest.get("package"))
             and isinstance(manifest.get("package_root"), str)

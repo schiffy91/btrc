@@ -3,8 +3,8 @@
 > Draft. This file replaces the root `AGENTS.md` when Checkpoint 4 closes. It
 > describes the tree as the plan leaves it. Before swapping it in, check the
 > statements that depend on work still in flight: the eleventh stdlib domain
-> (`ML`), the native GPU backends and the removal of `wgpu-native`, the
-> error-return exception lowering, and `src/devex/docgen/`.
+> (`ML`), the error-return exception lowering, and `src/devex/docgen/`. The
+> native GPU backends have landed and `wgpu-native` is gone.
 
 These rules apply to every contributor, human or agent. Read the whole file
 before changing code. The guides in `docs/compiler/` explain each area, and

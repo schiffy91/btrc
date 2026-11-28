@@ -44,8 +44,6 @@ class LoweringProgramFacts {
 	public Map<int, int> sourceLines = {};
 	public bool reachabilityComputed = false;
 	public StdlibReachability? reachability = null;
-	public bool trycatchComputed = false;
-	public bool usesTrycatch = false;
 	public bool alignmentsComputed = false;
 	public Map<string, int> packAlignments = {};
 
@@ -70,7 +68,6 @@ class LoweringContext {
 	private Vector<IRNode> localDeclarations;
 	private Map<string, ExpressionOverride> expressionOverrides;
 	private Map<string, string> hostedConversions;
-	private bool exceptionsEnabled;
 
 	/* Cross-domain state for one lowering transaction.  These values are data,
      * never services: retained lowerers share them when an expression, block,
@@ -148,7 +145,6 @@ class LoweringContext {
 		self.localDeclarations = [];
 		self.expressionOverrides = {};
 		self.hostedConversions = {};
-		self.exceptionsEnabled = false;
 		self.packAlignments = {};
 		self.borrowedLocalBindings = {};
 		self.sourceLexicalBindings = {};
@@ -401,8 +397,6 @@ class LoweringContext {
 
 	public bool sourceHelperVisible(string name) { return self.sourceVisibleHelpers.has(name); }
 
-	public bool referencesHelper(string name) { return self.helperReferences.has(name); }
-
 	public void beginFunction() {
 		while (self.localDeclarations.length > 0) {
 			self.localDeclarations.pop();
@@ -466,8 +460,4 @@ class LoweringContext {
 	public void setHostedConversion(Node call, string mode) { self.hostedConversions.put(AstIdentity.key(call), mode); }
 
 	public void removeHostedConversion(Node call) { self.hostedConversions.remove(AstIdentity.key(call)); }
-
-	public void setExceptionsEnabled(bool enabled) { self.exceptionsEnabled = enabled; }
-
-	public bool exceptionsAreEnabled() { return self.exceptionsEnabled; }
 }

@@ -5031,3 +5031,29 @@ static inline bool __btrc_gpu_isInf_float(float a) {
     return fabsf(a) > FLT_MAX;
 }
 /* btrc-runtime-helper:end __btrc_gpu_isInf_float */
+
+/* btrc-runtime-helper:begin __btrc_gpu_uintBitsToFloat_uint */
+static inline float __btrc_gpu_uintBitsToFloat_uint(uint32_t value) {
+    float result;
+    _Static_assert(sizeof(result) == sizeof(value), "bit reinterpretation requires a 32-bit float");
+    memcpy(&result, &value, sizeof(result));
+    return result;
+}
+/* btrc-runtime-helper:end __btrc_gpu_uintBitsToFloat_uint */
+
+/* btrc-runtime-helper:begin __btrc_gpu_floatBitsToUint_float */
+static inline uint32_t __btrc_gpu_floatBitsToUint_float(float value) {
+    uint32_t result;
+    _Static_assert(sizeof(result) == sizeof(value), "bit reinterpretation requires a 32-bit float");
+    memcpy(&result, &value, sizeof(result));
+    return result;
+}
+/* btrc-runtime-helper:end __btrc_gpu_floatBitsToUint_float */
+
+/* btrc-runtime-helper:begin __btrc_gpu_require_element_size */
+/* A typed GPU call binds an erased IGPUBuffer only when its elements have the
+ * shader's size; on a mismatch the call raises its message. */
+static inline void __btrc_gpu_require_element_size(int actual, int expected, const char* message) {
+    if (actual != expected) __btrc_error_raise(message);
+}
+/* btrc-runtime-helper:end __btrc_gpu_require_element_size */

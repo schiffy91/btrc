@@ -22,17 +22,17 @@ class ConcurrencyLowerer {
 	private OperatorSemantics operators;
 	private ExpressionTypeResolver expressionTypes;
 	private ManagedValueSemantics managedValues;
-	private CleanupSlotRegistry cleanupSlots;
+	private TypedSlotAdapters slotAdapters;
 	private LoweringContext context;
 	private ManagedLifetimeLowerer managedLifetime;
 	private CTypeLowerer cTypes;
 	private RuntimeHelperCatalog runtimeHelpers;
 
-	public ConcurrencyLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, OperatorSemantics operators, ExpressionTypeResolver expressionTypes, ManagedValueSemantics managedValues, CleanupSlotRegistry cleanupSlots, ManagedLifetimeLowerer managedLifetime, LoweringContext context, CTypeLowerer cTypes, RuntimeHelperCatalog runtimeHelpers) {
+	public ConcurrencyLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, OperatorSemantics operators, ExpressionTypeResolver expressionTypes, ManagedValueSemantics managedValues, TypedSlotAdapters slotAdapters, ManagedLifetimeLowerer managedLifetime, LoweringContext context, CTypeLowerer cTypes, RuntimeHelperCatalog runtimeHelpers) {
 		self.analyzed = analyzed; self.operators = operators;
 		self.hostedAbi = hostedAbi;
 		self.expressionTypes = expressionTypes; self.managedValues = managedValues;
-		self.cleanupSlots = cleanupSlots; self.managedLifetime = managedLifetime;
+		self.slotAdapters = slotAdapters; self.managedLifetime = managedLifetime;
 		self.context = context; self.cTypes = cTypes;
 		self.runtimeHelpers = runtimeHelpers;
 	}
@@ -58,28 +58,9 @@ class ConcurrencyLowerer {
 		return definition;
 	}
 
-	public IRNode spawnCaptureErrorBuffer(string name) { return IRNode.arrayDeclaration("char", name, IRNode.literal("1024"), IRNode.literal("\"\"")); }
-
-	public IRNode guardSpawnCapture(string adapter) {
-		Vector<IRNode> arguments = [];
-		arguments.push(IRNode.functionReference(adapter));
-		arguments.push(IRNode.variable("__env"));
-		arguments.push(IRNode.variable("__error"));
-		arguments.push(IRNode.sizeofExpression(IRNode.variable("__error")));
-		IRNode guarded = IRNode.call("__btrc_arc_guard_hook", arguments);
-		Vector<IRNode> first = [];
-		Vector<IRNode> copyArguments = [];
-		copyArguments.push(IRNode.variable("__first_error"));
-		copyArguments.push(IRNode.variable("__error"));
-		copyArguments.push(IRNode.sizeofExpression(IRNode.variable("__first_error")));
-		first.push(IRNode.expressionStatement(IRNode.call("memcpy", copyArguments)));
-		first.push(IRNode.assignment(IRNode.variable("__has_error"), IRNode.literal("1")));
-		return IRNode.ifStatement(IRNode.binary(guarded, "&&", IRNode.unary("!", IRNode.variable("__has_error"), true)), IRNode.block(first), null);
-	}
-
 	/* The raise a runtime record carries: under error returns the
 	 * pending-error raise, as in every descriptor (section 2.2). */
-	private string raiseCallback() { return self.managedLifetime.errorReturn ? "__btrc_error_raise" : "__btrc_throw"; }
+	private string raiseCallback() { return "__btrc_error_raise"; }
 
 	public string emitSpawnCaptureDisposer(Vector<string> capNames, Map<string, Node> varTypes, string envName, int spawnId) {
 		if (capNames.length == 0) { return ""; }
@@ -108,34 +89,10 @@ class ConcurrencyLowerer {
 		body.push(IRNode.variableDeclaration(envType, "__env", IRNode.cast(envType, IRNode.variable("__raw"))));
 		/* Under error returns a capture release cannot raise (D2): each
 		 * adapter is a plain release, with no guard and no first error (2.7). */
-		bool guarded = adapters.length > 0 && !self.managedLifetime.errorReturn;
-		if (!guarded) {
-			for adapter in adapters { body.push(IRNode.expressionStatement(self.managedLifetime.releaseCall(adapter, [IRNode.variable("__env")]))); }
-		}
-		if (guarded) {
-			self.context.referenceHelper("__btrc_arc_guard_hook");
-			self.context.referenceHelper("__btrc_raise_captured");
-			self.context.referenceHelper("__btrc_throw");
-			body.push(IRNode.variableDeclaration("int", "__has_error", IRNode.literal("0")));
-			body.push(self.spawnCaptureErrorBuffer("__first_error"));
-			body.push(self.spawnCaptureErrorBuffer("__error"));
-			index = 0;
-			while (index < adapters.length) {
-				body.push(self.guardSpawnCapture(adapters.get(index)));
-				index = index + 1;
-			}
-		}
+		for adapter in adapters { body.push(IRNode.expressionStatement(self.managedLifetime.releaseCall(adapter, [IRNode.variable("__env")]))); }
 		Vector<IRNode> freeArguments = [];
 		freeArguments.push(IRNode.variable("__env"));
 		body.push(IRNode.expressionStatement(IRNode.call("free", freeArguments)));
-		if (guarded) {
-			Vector<IRNode> raiseArguments = [];
-			raiseArguments.push(IRNode.functionReference("__btrc_throw"));
-			raiseArguments.push(IRNode.variable("__first_error"));
-			Vector<IRNode> raiseBody = [];
-			raiseBody.push(IRNode.expressionStatement(IRNode.call("__btrc_raise_captured", raiseArguments)));
-			body.push(IRNode.ifStatement(IRNode.variable("__has_error"), IRNode.block(raiseBody), null));
-		}
 		definition.body = IRNode.block(body);
 		module.functions.push(definition);
 		return name;
@@ -468,14 +425,14 @@ class ConcurrencyLowerer {
 		IRNode access = IRNode.literal("NULL");
 		IRNode slotAccess = IRNode.literal("NULL");
 		if (SemanticTypeSystem.isString(concreteType)) {
-			access = IRNode.functionReference(self.cleanupSlots.ensureMutexValueAdapter(valueC));
+			access = IRNode.functionReference(self.slotAdapters.ensureMutexValueAdapter(valueC));
 			self.context.referenceHelper("__btrc_mutex_string_retain");
 			self.context.referenceHelper("__btrc_mutex_string_release");
 			retain = IRNode.functionReference("__btrc_mutex_string_retain");
 			releaseCallback = IRNode.functionReference("__btrc_mutex_string_release");
 		} else if (self.managedValues.isManaged(self.cTypes.resolveBodyType(concreteType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
-			access = IRNode.functionReference(self.cleanupSlots.ensureMutexValueAdapter(valueC));
-			slotAccess = IRNode.functionReference(self.cleanupSlots.ensureArcSlotAdapter(valueC));
+			access = IRNode.functionReference(self.slotAdapters.ensureMutexValueAdapter(valueC));
+			slotAccess = IRNode.functionReference(self.slotAdapters.ensureArcSlotAdapter(valueC));
 			descriptor = self.managedLifetime.runtimeDescriptor(self.managedValues.runtimeType(self.cTypes.resolveBodyType(concreteType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)));
 			descriptorSize = self.managedLifetime.runtimeDescriptorSize(self.managedValues.runtimeType(self.cTypes.resolveBodyType(concreteType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)));
 			self.context.referenceHelper("__btrc_mutex_arc_retain");

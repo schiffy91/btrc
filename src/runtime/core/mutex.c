@@ -17,50 +17,6 @@ typedef struct {
     __btrc_raise_fn raise;
 } __btrc_mutex_val_t;
 /* btrc-runtime-helper:end __btrc_mutex_val_types */
-/* btrc-runtime-helper:begin __btrc_mutex_value_callback_guard */
-typedef struct {
-    __btrc_mutex_value_callback callback;
-    const void* storage;
-    __btrc_mutex_value_access access;
-    void* context;
-    void* owner;
-} __btrc_mutex_value_call;
-static void __btrc_mutex_value_callback_thunk(void* raw) {
-    __btrc_mutex_value_call* call = (__btrc_mutex_value_call*)raw;
-    call->callback(
-        call->storage, call->access, call->context, call->owner);
-}
-static int __btrc_mutex_value_callback_guard(
-        __btrc_mutex_value_callback callback,
-        const void* storage, __btrc_mutex_value_access access,
-        void* context, void* owner,
-        char* error, size_t error_capacity) {
-    __btrc_mutex_value_call call = {
-        callback, storage, access, context, owner};
-    return __btrc_arc_guard_hook(
-        __btrc_mutex_value_callback_thunk,
-        &call, error, error_capacity);
-}
-/* btrc-runtime-helper:end __btrc_mutex_value_callback_guard */
-/* btrc-runtime-helper:begin __btrc_mutex_finalize_callback_guard */
-typedef struct {
-    __btrc_mutex_finalize_callback callback;
-    void* context;
-} __btrc_mutex_finalize_call;
-static void __btrc_mutex_finalize_callback_thunk(void* raw) {
-    __btrc_mutex_finalize_call* call =
-        (__btrc_mutex_finalize_call*)raw;
-    call->callback(call->context);
-}
-static int __btrc_mutex_finalize_callback_guard(
-        __btrc_mutex_finalize_callback callback, void* context,
-        char* error, size_t error_capacity) {
-    __btrc_mutex_finalize_call call = {callback, context};
-    return __btrc_arc_guard_hook(
-        __btrc_mutex_finalize_callback_thunk,
-        &call, error, error_capacity);
-}
-/* btrc-runtime-helper:end __btrc_mutex_finalize_callback_guard */
 /* btrc-runtime-helper:begin __btrc_mutex_val_create */
 static __btrc_mutex_val_t* __btrc_mutex_val_create(
         void* initial, size_t size,
@@ -109,29 +65,13 @@ static __btrc_mutex_val_t* __btrc_mutex_val_create(
     m->arc.edge_rc = 0;
     m->arc.type = &__btrc_mutex_arc_descriptor;
     m->arc.state = __BTRC_ARC_LIVE;
-    if (BTRC_ERROR_RETURN) {
-        /* Under error returns the value callbacks are a plain retain, which
-         * does not return when it fails, and a release, which cannot raise.
-         * No Mutex helper raises. */
-        if (m->retain)
-            m->retain(m->value, m->access, m->context, m);
-        return m;
-    }
-    if (m->retain) {
-        char error[1024];
-        error[0] = '\0';
-        if (__btrc_mutex_value_callback_guard(
-                m->retain, m->value, m->access, m->context,
-                m, error, sizeof error)) {
-            __btrc_raise_fn saved_raise = m->raise;
-            (void)pthread_mutex_destroy(&m->lock);
-            free(m->context);
-            free(initial);
-            free(m);
-            __btrc_raise_captured(saved_raise, error);
-        }
-    }
+    /* Under error returns the value callbacks are a plain retain, which
+     * does not return when it fails, and a release, which cannot raise.
+     * No Mutex helper raises. */
+    if (m->retain)
+        m->retain(m->value, m->access, m->context, m);
     return m;
+
 }
 /* btrc-runtime-helper:end __btrc_mutex_val_create */
 /* btrc-runtime-helper:begin __btrc_mutex_arc_retain */
@@ -229,7 +169,6 @@ static void __btrc_mutex_arc_destroy(void* object) {
         m->release(old, m->access, m->context, m);
     if (topology)
         (void)__btrc_arc_topology_leave(topology);
-    __btrc_mark_destroyed(m);
     free(old);
     free(m->context);
     free(m);
@@ -237,7 +176,7 @@ static void __btrc_mutex_arc_destroy(void* object) {
 static const __btrc_arc_type __btrc_mutex_arc_descriptor = {
     __btrc_mutex_arc_visit,
     __btrc_mutex_arc_destroy,
-    NULL, NULL, __btrc_throw, NULL, 0
+    NULL, NULL, NULL, NULL, 0
 };
 /* btrc-runtime-helper:end __btrc_mutex_arc_type */
 /* btrc-runtime-helper:begin __btrc_mutex_val_get */
@@ -256,58 +195,18 @@ static void* __btrc_mutex_val_get(__btrc_mutex_val_t* m) {
         exit(1);
     }
     memcpy(copy, m->value, m->size);
-    if (BTRC_ERROR_RETURN) {
-        if (m->retain)
-            m->retain(copy, m->access, m->context, NULL);
-        err = pthread_mutex_unlock(&m->lock);
-        if (err != 0) {
-            fprintf(stderr, "btrc: mutex unlock failed (%d)\n", err);
-            free(copy);
-            exit(1);
-        }
-        if (topology && __btrc_arc_topology_leave(topology) && m->finalize)
-            m->finalize(m->context);
-        return copy;
-    }
-    char first_error[1024];
-    first_error[0] = '\0';
-    int retain_failed = m->retain
-        && __btrc_mutex_value_callback_guard(
-            m->retain, copy, m->access, m->context,
-            NULL, first_error, sizeof first_error);
-    int has_error = retain_failed;
-    __btrc_raise_fn saved_raise = m->raise;
+    if (m->retain)
+        m->retain(copy, m->access, m->context, NULL);
     err = pthread_mutex_unlock(&m->lock);
     if (err != 0) {
         fprintf(stderr, "btrc: mutex unlock failed (%d)\n", err);
         free(copy);
         exit(1);
     }
-    int should_flush = topology
-        && __btrc_arc_topology_leave(topology);
-    if (should_flush && m->finalize) {
-        char finalize_error[1024];
-        finalize_error[0] = '\0';
-        int finalize_failed = __btrc_mutex_finalize_callback_guard(
-            m->finalize, m->context,
-            finalize_error, sizeof finalize_error);
-        if (finalize_failed && !has_error) {
-            memcpy(first_error, finalize_error, sizeof first_error);
-            has_error = 1;
-        }
-    }
-    if (has_error) {
-        if (m->release && !retain_failed) {
-            char rollback_error[1024];
-            rollback_error[0] = '\0';
-            (void)__btrc_mutex_value_callback_guard(
-                m->release, copy, m->access, m->context,
-                NULL, rollback_error, sizeof rollback_error);
-        }
-        free(copy);
-        __btrc_raise_captured(saved_raise, first_error);
-    }
+    if (topology && __btrc_arc_topology_leave(topology) && m->finalize)
+        m->finalize(m->context);
     return copy;
+
 }
 /* btrc-runtime-helper:end __btrc_mutex_val_get */
 /* btrc-runtime-helper:begin __btrc_mutex_val_set */
@@ -326,59 +225,21 @@ static void __btrc_mutex_val_set(
         free(val);
         exit(1);
     }
-    if (BTRC_ERROR_RETURN) {
-        if (m->retain)
-            m->retain(val, m->access, m->context, m);
-        void* previous = m->value;
-        m->value = val;
-        err = pthread_mutex_unlock(&m->lock);
-        if (err != 0) {
-            fprintf(stderr, "btrc: mutex unlock failed (%d)\n", err);
-            exit(1);
-        }
-        if (m->release)
-            m->release(previous, m->access, m->context, m);
-        if (topology && __btrc_arc_topology_leave(topology) && m->finalize)
-            m->finalize(m->context);
-        free(previous);
-        return;
-    }
-    char first_error[1024];
-    first_error[0] = '\0';
-    int has_error = m->retain
-        && __btrc_mutex_value_callback_guard(
-            m->retain, val, m->access, m->context, m,
-            first_error, sizeof first_error);
-    void* old = NULL;
-    if (!has_error) {
-        old = m->value;
-        m->value = val;
-    }
+    if (m->retain)
+        m->retain(val, m->access, m->context, m);
+    void* previous = m->value;
+    m->value = val;
     err = pthread_mutex_unlock(&m->lock);
     if (err != 0) {
         fprintf(stderr, "btrc: mutex unlock failed (%d)\n", err);
         exit(1);
     }
-    if (!has_error && m->release)
-        has_error = __btrc_mutex_value_callback_guard(
-            m->release, old, m->access, m->context, m,
-            first_error, sizeof first_error);
-    int should_flush = topology
-        && __btrc_arc_topology_leave(topology);
-    if (should_flush && m->finalize) {
-        char finalize_error[1024];
-        finalize_error[0] = '\0';
-        int finalize_failed = __btrc_mutex_finalize_callback_guard(
-            m->finalize, m->context,
-            finalize_error, sizeof finalize_error);
-        if (finalize_failed && !has_error) {
-            memcpy(first_error, finalize_error, sizeof first_error);
-            has_error = 1;
-        }
-    }
-    __btrc_raise_fn saved_raise = m->raise;
-    free(old ? old : val);
-    if (has_error)
-        __btrc_raise_captured(saved_raise, first_error);
+    if (m->release)
+        m->release(previous, m->access, m->context, m);
+    if (topology && __btrc_arc_topology_leave(topology) && m->finalize)
+        m->finalize(m->context);
+    free(previous);
+    return;
+
 }
 /* btrc-runtime-helper:end __btrc_mutex_val_set */

@@ -311,16 +311,6 @@ def test_numeric_and_operator_behavior_has_domain_owners() -> None:
     assert "analyzer.operatorSemantics()," in pipeline
 
 
-def test_destroyed_query_has_its_own_helper_node() -> None:
-    catalog = RuntimeHelperCatalog()
-    state = catalog.definition("__btrc_destroyed_tracking")
-    query = catalog.definition("__btrc_is_destroyed")
-
-    assert "__btrc_is_destroyed(void* ptr)" not in state.c_source
-    assert "__btrc_is_destroyed(void* ptr)" in query.c_source
-    assert "__btrc_destroyed_tracking" in query.depends_on
-
-
 def test_cycle_suspect_callable_is_split_from_thread_state() -> None:
     catalog = RuntimeHelperCatalog()
     state = catalog.definition("__btrc_suspect_state")
@@ -332,16 +322,13 @@ def test_cycle_suspect_callable_is_split_from_thread_state() -> None:
     assert "__btrc_suspect_buf" not in state.c_source + suspect.c_source
 
 
-def test_optional_launder_callable_is_split_from_cleanup_state() -> None:
+def test_raise_and_handler_have_separate_runtime_dependencies() -> None:
     catalog = RuntimeHelperCatalog()
-    launder_state = catalog.definition("__btrc_launder_state")
-    launder = catalog.definition("__btrc_launder")
-    cleanup = catalog.definition("__btrc_try_state_cleanup")
+    raise_error = catalog.definition("__btrc_error_raise")
+    caught = catalog.definition("__btrc_error_caught")
 
-    assert launder_state.c_source
-    assert launder.c_source
-    assert "__btrc_launder_state" in cleanup.depends_on
-    assert "__btrc_launder" not in cleanup.depends_on
+    assert set(raise_error.depends_on) == {"__btrc_tls_state", "__btrc_copy_error_message"}
+    assert set(caught.depends_on) == {"__btrc_tls_state", "__btrc_flush_cycles"}
 
 
 def test_selfhost_runtime_helpers_mirror_portable_python_contracts() -> None:

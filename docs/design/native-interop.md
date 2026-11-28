@@ -307,7 +307,7 @@ exposes `NSThread.isMainThread()` through its ordinary BTRC module import. Scala
 class methods call generated ARC thunks; SDK headers never enter the main C11
 unit. Each thunk catches native exceptions inside its autorelease pool, returns
 failure to C, and only then raises a BTRC exception. Method exceptions are
-contained, and BTRC longjmp never crosses the native scope. Throwing foreign
+contained, and a BTRC error never unwinds across the native scope. Throwing foreign
 destructors during pool drainage remain unqualified. The scalar checkpoint below
 predates managed instance support. Protocol/generic objects and class objects, consumed
 arguments/receivers, interior pointers and aggregate values remain unsupported.

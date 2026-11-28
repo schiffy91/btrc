@@ -168,7 +168,9 @@ class Blas {
 		settings.cBatchStride = Blas.index(cBatchStride);
 		settings.alpha = alpha;
 		settings.beta = beta;
-		batch.dispatchGroups(gemmTiled, (settings.n + 7) / 8, (settings.m + 7) / 8, batchCount, settings, a.buffer, b.buffer, c.buffer);
+		int groupsX = (settings.n + 7) / 8;
+		int groupsY = (settings.m + 7) / 8;
+		batch.dispatchGroups(gemmTiled, groupsX, groupsY, batchCount, settings, a.buffer, b.buffer, c.buffer);
 	}
 
 	/// Rejects incompatible product dimensions, a transposed result or a buffer with the wrong element width.
@@ -207,7 +209,7 @@ class Blas {
 
 	/// Builds a driver operand with byte offsets and strides calculated from the matrix view.
 	class BtrcGpuBlasOperand operand(BlasMatrix matrix, long batchStride, long elementSize) {
-		BtrcGpuBlasOperand operand = {0};
+		BtrcGpuBlasOperand operand = {null};
 		operand.buffer = matrix.buffer.driverBuffer();
 		operand.offset = (uint64_t)(matrix.elementOffset * elementSize);
 		operand.batchStride = (uint64_t)(batchStride * elementSize);

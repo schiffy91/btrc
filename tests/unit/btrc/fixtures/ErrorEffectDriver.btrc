@@ -217,7 +217,7 @@ class ErrorEffectScenarios {
 	/* Stage 5, step 3 alone: solve, delete, verify; then print. */
 	private void report(string name, Vector<IRFunction> definitions) {
 		IRModule module = IRModule();
-		module.errorReturn = true;
+
 		module.functions = definitions;
 		Vector<ErrorFunctionFlow> flows = self.analysis.flows(module);
 		ErrorEffectSolution solution = self.analysis.solve(flows);

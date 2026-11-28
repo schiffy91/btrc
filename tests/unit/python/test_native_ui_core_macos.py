@@ -61,7 +61,7 @@ int main() {{
 }}
 """)
     plan = package / "Callback.link.json"
-    compiled = native_compile(source, data_root=data, plan_path=plan, error_return=True)
+    compiled = native_compile(source, data_root=data, plan_path=plan)
     assert compiled.successful, (compiled.failure, compiled.diagnostics)
     generated = package / "Callback.c"
     generated.write_text(compiled.c_source)

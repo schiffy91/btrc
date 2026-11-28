@@ -1,7 +1,5 @@
-#define BTRC_ERROR_RETURN 1
 #include <limits.h>
 #include <pthread.h>
-#include <setjmp.h>
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>

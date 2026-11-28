@@ -20,9 +20,10 @@ class JniAdapterCases {
 		statements.extend(before);
 		statements.push(IRNode.arrayDeclaration("char", "message", IRNode.literal("1024"), null));
 		statements.push(IRNode.expressionStatement(IRNode.call("btrcJavaTakeException", [self.environment(), IRNode.literal(pop), IRNode.variable("message"), IRNode.literal("1024")])));
-		IRNode failure = IRNode.call("__btrc_throw", [IRNode.variable("message")]);
-		((IRCallPayload)failure.payload).neverReturns = true;
+		IRNode failure = IRNode.call("__btrc_error_raise", [IRNode.variable("message")]);
+		((IRCallPayload)failure.payload).helperRef = "__btrc_error_raise";
 		statements.push(IRNode.expressionStatement(failure));
+		statements.push(IRNode.gotoStatement("error_exit"));
 		return IRNode.block(statements);
 	}
 
@@ -54,6 +55,8 @@ class JniAdapterCases {
 		if (mode != "guard-leak") { path.push(cleanup); }
 		if (mode == "guard-double-pop") { path.push(cleanup); }
 		path.push(IRNode.labelStatement("done"));
+		path.push(IRNode.returnStatement(null));
+		path.push(IRNode.labelStatement("error_exit"));
 		path.push(IRNode.returnStatement(null));
 		var definition = IRFunction();
 		definition.name = "adapter";
@@ -87,27 +90,21 @@ class JniAdapterCases {
 		}
 		/* A natives thunk's string copy leaves its Java exception pending, as a JNI call does. */
 		if (name == "unchecked-copy") { statements.push(IRNode.variableDeclaration("char*", "text", IRNode.call("btrcJavaCopyString", [self.environment(), IRNode.variable("result")]))); }
-		IRNode slot =IRNode.variableDeclaration("struct Owner*", "object", IRNode.literal("NULL"));
-		((IRDeclarationPayload)slot.payload).isVolatile = true;
-		var metadata = IRCleanupSlot(1, "object", "struct Owner*", "take");
-		((IRDeclarationPayload)slot.payload).cleanupSlot = metadata;
-		IRNode registration = IRNode.call("__btrc_register_direct_cleanup", [IRNode.cast("void*", IRNode.addressOf(IRNode.variable("object"))), IRNode.functionReference("take"), IRNode.functionReference("release")]);
-		((IRCallPayload)registration.payload).cleanupSlot = metadata;
-		((IRCallPayload)registration.payload).helperRef = "__btrc_register_direct_cleanup";
+		IRNode slot = IRNode.variableDeclaration("struct Owner*", "object", IRNode.literal("NULL"));
+		((IRDeclarationPayload)slot.payload).nativeSlot = name != "unregistered-owner";
 		IRNode created = IRNode.assignment(IRNode.variable("object"), IRNode.call("__btrc_unique_Owner_new", none));
 		IRNode globalReference = IRNode.variableDeclaration("jobject", "global", self.envCall("NewGlobalRef", [IRNode.variable("result")]));
-		if (name == "unregistered-owner") {
-			statements.extend([slot, created, globalReference, self.check(), IRNode.expressionStatement(registration)]);
-		} else {
-			statements.extend([slot, IRNode.expressionStatement(registration), created, globalReference, self.check()]);
-		}
-		if (name == "throw-pushed") {
-			IRNode failure = IRNode.call("__btrc_throw", [IRNode.literal("\"boom\"")]);
-			((IRCallPayload)failure.payload).neverReturns = true;
+		statements.extend([slot, created, globalReference, self.check()]);
+		if (name == "raise-pushed") {
+			IRNode failure = IRNode.call("__btrc_error_raise", [IRNode.literal("\"boom\"")]);
+			((IRCallPayload)failure.payload).helperRef = "__btrc_error_raise";
 			statements.push(IRNode.expressionStatement(failure));
+			statements.push(IRNode.gotoStatement("error_exit"));
 		}
 		if (name != "missing-pop") { statements.push(IRNode.expressionStatement(self.envCall("PopLocalFrame", [IRNode.literal("NULL")]))); }
 		statements.push(IRNode.returnStatement(IRNode.variable("object")));
+		statements.push(IRNode.labelStatement("error_exit"));
+		statements.push(IRNode.returnStatement(IRNode.literal("NULL")));
 		var definition = IRFunction();
 		definition.name = "adapter";
 		definition.returnType = "struct Owner*";
@@ -119,10 +116,9 @@ class JniAdapterCases {
 
 int main() {
 	var cases = JniAdapterCases();
-	Vector<string> names = ["valid", "guard-valid", "guard-leak", "guard-wrong-handle", "guard-double-pop", "guard-wrong-label", "unchecked-call", "unchecked-helper", "unchecked-copy", "outside-frame", "unchecked-push", "push-pops", "push-continues", "missing-pop", "throw-pushed", "unregistered-owner", "critical"];
+	Vector<string> names = ["valid", "guard-valid", "guard-leak", "guard-wrong-handle", "guard-double-pop", "guard-wrong-label", "unchecked-call", "unchecked-helper", "unchecked-copy", "outside-frame", "unchecked-push", "push-pops", "push-continues", "missing-pop", "raise-pushed", "unregistered-owner", "critical"];
 	for name in names {
 		var module = IRModule();
-		module.errorReturn = name.startsWith("guard-");
 		module.functions.push(cases.adapter(name));
 		printf("%s: %s\n", name, JavaAdapterValidator(module).check());
 	}

@@ -1,11 +1,9 @@
 /* Portable compiler host: SDK scanning awaits a real Windows process provider. */
 
-import Library.System.Platform;
-
 import ./Driver.btrc;
 import ../frontend/Models.btrc;
 
 int main(Vector<string> arguments) {
-	BtrccDriver driver = BtrccDriver(arguments, (FeNativeHeaderReader)null, null, null, Environment.get("BTRC_ERROR_RETURN", ""));
+	BtrccDriver driver = BtrccDriver(arguments, (FeNativeHeaderReader)null, null, null);
 	return driver.run();
 }

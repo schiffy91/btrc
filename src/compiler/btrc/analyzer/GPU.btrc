@@ -572,10 +572,10 @@ class GpuValueSemantics {
 	public Node readValue(Node typeExpr) { return self.isStorage(typeExpr) ? SemanticTypeSystem.primitive("float") : typeExpr; }
 
 	/* The GPU type one CPU operand takes part in a built-in operation as. */
-	public GpuType? operand(Node? typeExpr, Node? node, bool converting) {
+	public GpuType? operand(Node? typeExpr, Node? node, bool converting, string callName = "") {
 		Node? resolved = self.plain(typeExpr);
 		if (resolved == null) { return null; }
-		return self.catalog.cpuOperand(resolved.base, converting, GpuValueSemantics.isFloatLiteral(node));
+		return self.catalog.cpuOperand(resolved.base, converting, GpuValueSemantics.isFloatLiteral(node), callName);
 	}
 
 	/* An unsuffixed floating constant, possibly signed: C would convert it exactly as a float initializer. */
@@ -636,7 +636,7 @@ class GpuValueSemantics {
 	public GpuCpuOperation? call(string name, Vector<Node> argumentTypes, Vector<Node> argumentNodes) {
 		Vector<GpuType> operands = [];
 		for (int index = 0; index < argumentTypes.length; index++) {
-			GpuType? operand = self.operand(argumentTypes.get(index), argumentNodes.get(index), true);
+			GpuType? operand = self.operand(argumentTypes.get(index), argumentNodes.get(index), true, name);
 			if (operand == null) { return null; }
 			operands.push(operand);
 		}
@@ -2978,8 +2978,7 @@ class GpuBodyTyper {
 			int last = converted.length - 1;
 			converted.set(last, GpuNode.unary("splat", match.params.get(0), converted.get(last), call.line));
 		}
-		/* op "builtin": text is the function's name; children are the arguments. */
-		GpuNode node = GpuNode("builtin", match.returns, call.line);
+		GpuNode node = GpuNode(row.op, match.returns, call.line);
 		node.children.extend(converted);
 		node.text = name;
 		return node;
@@ -3307,6 +3306,12 @@ class GpuTypedCallPlan {
 		self.entries = entries;
 		self.declared = declared;
 		self.bindings = bindings;
+	}
+
+	/* Whether the pack calls a binding's driver* methods, which can raise. */
+	public bool bindsResources() {
+		for binding in self.bindings { if (binding.form != "uniform") { return true; } }
+		return false;
 	}
 }
 
@@ -3698,7 +3703,9 @@ class GpuTypedCalls {
 		if (parameter.kind == "buffer") {
 			if (canonical != null && canonical.base == row.binds && canonical.genericArgs().length == 1) {
 				GpuType? element = analyzer.valueType(canonical.genericArgs().get(0), true);
-				if (element != null && element == parameter.type && !canonical.isNullable && !canonical.isArray) { return GpuBoundArgument(position, "buffer", actual, slot.targetStages, slot.targetParameters, 0); }
+				/* An Atomic<T> buffer element has the layout of T, so a GPUBuffer<T> binds it. */
+				bool sameElement = element != null && (element == parameter.type || (parameter.type.kind == "atomic" && element == GpuType.scalarOf(parameter.type.scalar)));
+				if (sameElement && !canonical.isNullable && !canonical.isArray) { return GpuBoundArgument(position, "buffer", actual, slot.targetStages, slot.targetParameters, 0); }
 			}
 			Node erased = SemanticTypeSystem.primitive(self.catalog.typedCallName("erased_buffer"));
 			erased.pointerDepth = 1;

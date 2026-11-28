@@ -3360,14 +3360,18 @@ class FeNativeLinkPlan {
 	private JSONValue nameRecords(string kind) {
 		JSONValue result = JSONValue.makeArray();
 		Vector<FeNativeDeclaration> values = self.selected(kind);
+		Map<string, bool> named = {};  // a package may name a framework or library for several module sets
 		int index = 0;
 		while (index < values.length) {
 			FeNativeDeclaration declaration = values.get(index);
+			index++;
+			string identity = declaration.packageName + "\n" + declaration.value;
+			if (named.has(identity)) { continue; }
+			named.put(identity, true);
 			JSONValue record = JSONValue.makeObject();
 			record.set("name", JSONValue.makeString(declaration.value));
 			record.set("package", JSONValue.makeString(declaration.packageName));
 			result.push(record);
-			index++;
 		}
 		return result;
 	}

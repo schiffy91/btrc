@@ -18,7 +18,7 @@ from tests.unit.python.test_gpu_typed_calls import (
 )
 
 
-@pytest.mark.parametrize("name", OUTPUT)
+@pytest.mark.parametrize("name", [*OUTPUT, "ComputedCount"])
 def test_emit_and_run_typed_calls(name: str, semantic_btrcc: Path, tmp_path: Path) -> None:
     source = SOURCES / f"{name}.btrc"
     result = subprocess.run(
@@ -31,7 +31,7 @@ def test_emit_and_run_typed_calls(name: str, semantic_btrcc: Path, tmp_path: Pat
     assert result.returncode == 0, result.stderr
     reference = reference_c(name)
     assert binding_lines(result.stdout) == binding_lines(reference)
-    assert run_c(result.stdout, configured_c_compiler(), tmp_path) == OUTPUT[name]
+    assert run_c(result.stdout, configured_c_compiler(), tmp_path) == OUTPUT.get(name, "8\n")
 
 
 def test_specialization_payload_parity(semantic_btrcc: Path, tmp_path: Path) -> None:

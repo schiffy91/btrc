@@ -20,7 +20,7 @@ os = ["macos", "windows"]
 
 [[package.providers]]
 module = "Userspace"
-implementation = "Mobile.UserspaceProvider"
+implementation = "Unsupported.UserspaceProvider"
 os = ["ios", "android"]
 
 [[native.bindings]]

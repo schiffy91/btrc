@@ -8,6 +8,12 @@ materializes Git dependencies; the self-hosted compiler currently rejects that
 acquisition surface precisely. A build tool consumes the emitted plan; compilers never execute
 compiler flags or shell fragments from a manifest.
 
+Both compilers publish package archive schema 2 with the `error_return` ABI
+field set to `true` and the package's exported error-effect clauses. A
+consumer that cannot validate this manifest requires a rebuilt archive. The
+runtime and archive share the calling thread's pending error across compiled
+translation units. [Archive publication](../../docs/design/artifact-publication.md)
+
 ## Manifest version 1
 
 `btrc.toml` opts into this contract with the integer root field

@@ -18,17 +18,7 @@ class _Lifetime:
     def __init__(self) -> None:
         self.protected = []
 
-    def protect_temporary(
-        self,
-        declaration,
-        _type_expr,
-        _declarations,
-        _prefix,
-        _flag_prefix,
-        *,
-        active=None,
-    ) -> None:
-        del active
+    def declare_managed_slot(self, declaration, _type_expr) -> None:
         self.protected.append(declaration)
 
     @staticmethod
@@ -41,27 +31,13 @@ class _Lifetime:
         return []
 
 
-class _CleanupScope:
-    @staticmethod
-    def exception_cleanup_active() -> bool:
-        return False
-
-
-class _ActiveCleanupScope:
-    @staticmethod
-    def exception_cleanup_active() -> bool:
-        return True
-
-
 class _Values:
     @staticmethod
     def is_managed(_type_expr) -> bool:
         return False
 
 
-def _boundary(
-    cleanup_scope: object | None = None,
-) -> tuple[LoweringSession, _Lifetime, CallBoundaryLowerer]:
+def _boundary() -> tuple[LoweringSession, _Lifetime, CallBoundaryLowerer]:
     session = LoweringSession(module=IRModule(), node_types={})
     lifetime = _Lifetime()
     return (
@@ -70,36 +46,24 @@ def _boundary(
         CallBoundaryLowerer(
             session,
             lifetime,
-            cleanup_scope or _CleanupScope(),
             _Values(),
         ),
     )
 
 
 class TestCallBoundaryEvaluation:
-    @pytest.mark.parametrize(
-        ("cleanup_scope", "has_suffix", "expected_volatile"),
-        [
-            (_CleanupScope, False, False),
-            (_CleanupScope, True, False),
-            (_ActiveCleanupScope, False, False),
-            (_ActiveCleanupScope, True, True),
-        ],
-        ids=("ordinary-result", "ordinary-cleanup", "try-result", "try-cleanup"),
-    )
-    def test_typed_result_survives_suffix_cleanup_before_delivery(
-        self, cleanup_scope, has_suffix, expected_volatile
-    ) -> None:
+    @pytest.mark.parametrize("has_suffix", [False, True])
+    def test_typed_result_survives_suffix_cleanup_before_delivery(self, has_suffix) -> None:
         declarations = []
         sequence = []
         suffix = [IRCall(callee="release_operand", args=[])] if has_suffix else []
         call = IRCall(callee="probe", args=[])
-        _session, _lifetime, boundary = _boundary(cleanup_scope())
+        _session, _lifetime, boundary = _boundary()
         boundary._append_typed_result(sequence, suffix, declarations, call, CallResultPlan(c_type="Probe*"))
 
         assert len(declarations) == 1
         assert declarations[0].c_type.text == "Probe*"
-        assert declarations[0].is_volatile is expected_volatile
+        assert not declarations[0].is_volatile
         assert isinstance(sequence[0], IRBinOp)
         assert sequence[0].op == "=" and sequence[0].right is call
         assert sequence[0].left.name == declarations[0].name

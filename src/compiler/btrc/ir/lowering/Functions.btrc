@@ -655,7 +655,7 @@ class FunctionLowerer {
 		if (self.cycleReturns.isProgramEntry(fn.name)) {
 			self.cycleReturns.installProgramBoundary(fn);
 			/* An error that reaches it is reported there (section 3.3). */
-			if (self.managedLifetime.errorReturn) { fn.role = "program_entry"; }
+			fn.role = "program_entry";
 		}
 		return fn;
 	}
@@ -667,7 +667,6 @@ class FunctionLowerer {
 	 * the scope is open and ends with closeGeneratedBody. Returns null
 	 * without error returns. */
 	public UnwindIsolation? openGeneratedBody() {
-		if (!self.managedLifetime.errorReturn) { return null; }
 		UnwindIsolation saved = self.managedLifetime.isolateUnwind();
 		self.managedLifetime.pushCleanupScope();
 		return saved;

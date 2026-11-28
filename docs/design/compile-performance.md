@@ -7,6 +7,11 @@ owns what remains. "Measuring a compile" and "Performance changes already
 measured and rejected" are current: they hold the measurement rules and the
 rejected experiments, and moved here from `AGENTS.md` on 2026-10-03.
 
+The historical setjmp phase timings measure the retired exception planner.
+Current module-unit profiles report the owner’s error-effect solve as
+`u-error-effects`. Compare exception performance using the same compiler
+build, flags and benchmark programs on both revisions.
+
 ## Measuring a compile
 
 Name the C compiler that built the `btrcc` you measured. Nix's `cc` on macOS is

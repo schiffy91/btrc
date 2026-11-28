@@ -46,16 +46,14 @@ analysis needs persisted per-callable summaries for every item above.
 
 ### Lowering reads program-wide facts
 
-- setjmp volatility and capture rejection solve a least fixed point over the
-  lowered IR of every function (`FunctionEffectCatalog`), with conservative
-  effects for anything only declared;
-- `program_uses_trycatch` scans every declaration and changes cleanup
-  registration and ARC descriptors everywhere;
+- each lowered function contributes clauses describing its escaping errors,
+  interface calls, and foreign callbacks. The owner solves all groups' clauses
+  together before workers remove unreachable guards and cleanup paths;
 - cycle metadata closes over the whole class table;
 - stdlib reachability and generic instance tables are program-wide;
 - the realtime verifier follows callees transitively through defined
   functions;
-- lambda, cleanup-slot and GPU-dispatch names come from per-session counters,
+- lambda, cleanup-pad and GPU-dispatch names come from per-session counters,
   and helpers, descriptors and default-argument helpers are deduplicated per
   session;
 - `main` gets `__btrc_flush_cycles` only if its own module releases cyclable
@@ -67,9 +65,9 @@ analysis needs persisted per-callable summaries for every item above.
 existing whole-program analysis. Partition the program into compilation
 groups and lower each group in its own lowering session. A group's unit
 defines only what the group owns and declares everything else. Program facts
-(exception use, class hierarchy/cycle facts, generic demand, stdlib
+(class hierarchy/cycle facts, generic demand, stdlib
 reachability) are inputs to every group. Cross-group lowering summaries
-(setjmp `FunctionEffect`s, realtime-verified callees, cyclable releases) are
+(error-effect clauses, realtime-verified callees, cyclable releases) are
 published by the defining group. Validate on the full language corpus through
 both compilers, then add per-group artifacts and reuse.
 
@@ -174,12 +172,11 @@ six ways.
   recorded answer differs. A dependency's changed source alone does not
   make it stale. This replaces the program-wide interface digest in record
   keys (slice 4) and moves it earlier.
-- **Summaries with early cutoff.** Setjmp, realtime and raw-borrow
-  summaries are keyed by the group's own body and the summaries it
-  consulted, never by dependency sources (Leino and Wüstholz, CAV 2015;
-  Infer). The setjmp solve already works this way. Cross-unit fixed points
-  restart from clean groups' recorded summaries rather than retracting
-  facts.
+- **Summaries with early cutoff.** Realtime and raw-borrow summaries depend
+  on a group's own body and the answers it consulted (Leino and Wüstholz,
+  CAV 2015; Infer). The error-effect solver starts from an empty set on each
+  build. It uses cached clauses from unchanged groups and fresh clauses from
+  changed groups, so removing a throw can remove a caller's guard.
 - **A durable tier.** The standard library and native headers are durable
   inputs, as in Salsa. When their combined hash is unchanged, their groups
   replay without being revisited. Native header import (about 3 s) gets its
@@ -675,20 +672,17 @@ Clean and incremental builds are compared unit-for-unit in tests.
    gated off. After partition its function definitions become prototypes and
    its globals externs; this is the program's shared declaration IR
    (`SharedDeclarations`). It also computes the program lowering facts every
-   later session shares (`ProgramLoweringFacts`: exception use, stdlib
+   later session shares (`ProgramLoweringFacts`: stdlib
    reachability, tuple shapes).
 3. The **program unit** and every **stale group** are lowered in their own
    sessions with `declarations_elsewhere`: foreign declarations are skipped
    entirely, owned declarations and their bodies are lowered, and definitions
    created under a declaration are stamped with its group. Each unit then takes
    the shared declarations it references by name closure.
-4. Setjmp call effects are solved across units by chaotic iteration from
-   bottom, with reused units' published summaries fixed
-   (`ExceptionLowerer.solve_program_setjmp_effects`). Restricting the program
-   least fixed point to one unit and re-solving that unit with the others fixed
-   reproduces the same values (the program solution is a pre-fixed point of the
-   restricted system and the restricted least solution is below it), so each
-   unit's volatility and capture rejection match whole-program lowering.
+4. The owner solves the error-effect clauses from all groups from an empty
+   set. A record stores the true and false answers its guard pruning read.
+   A changed answer or changed foreign-entry thunk set sends that group back
+   to lowering. Workers receive the solved atoms they need when they finish.
 5. Realtime proofs follow calls into other units' IR
    (`IRVerifier.validate_program_realtime`); the program-wide cyclable-release
    fact is supplied to the unit defining `main`; the runtime unit defines
@@ -706,19 +700,17 @@ Clean and incremental builds are compared unit-for-unit in tests.
 
 A **`ModuleUnitRecord`** per group (in the compiler cache, checksummed and
 framed by the toolchain fingerprint) holds the unit text and the facts it
-published or consulted: exported setjmp summaries, the summaries it consulted,
-whether it contains `setjmp`, releases cyclable values or defines the entry,
-the cyclable-release fact it consulted, its helpers, the groups its
-realtime proofs traversed, and the source digest of every other group whose
+published or consulted. These include its error-effect clauses and atom
+reads, whether it can raise, releases cyclable values or defines the entry,
+the program release fact, its helpers, the realtime proofs it traversed,
+and the source digest of every other group whose
 declaration bodies or source positions the unit copied (CL-REQ-07): the
 kernels whose WGSL it embeds, the inherited `__del__` its destroy hooks carry,
 and the files its `#line` markers and `__LINE__`/`__FILE__` defaults name. A
-record is reused only when its key matches, every group it copied from has
-the source it had then, and,
-after the stale groups are solved, every consulted summary is unchanged, no
-summary-dependency cycle joins it to a stale group, and no realtime proof it
-made or needs crosses a stale group; otherwise the group is lowered again and
-the solve repeats.
+record is reusable while its key and copied source digests match, the new
+solve agrees with its effect reads and required entry thunks, and its entry
+release, generic demand and realtime proofs still hold. The owner relowers
+groups that fail these checks before assembling the build.
 
 The **key** includes compilation context, the group's resolved lines with their
 original positions, its transitive **interface digest** and the **program facts
@@ -728,7 +720,7 @@ callable bodies except in generic templates, retaining whether a body exists and
 which parameters its leading statements consume. An unrelated interface edit
 can therefore leave a group's key unchanged.
 
-Program facts cover exception use, generic class, method and callable instance
+Program facts cover generic class, method and callable instance
 tables, the presence of a realtime-safe callable, stdlib reachability, source
 traversal order and specialization emission order. Both compilers use the framed
 format in [artifact-publication.md](artifact-publication.md). Their generic
@@ -795,9 +787,9 @@ validates.
   lowers a native realtime callback adapter records its callee; the program
   realtime proof uses the union of every unit's safe externals, as a single
   whole-program module does.
-- The program setjmp solve re-analyzes a unit only when a summary it consulted
-  moved after its last analysis. Units arrive dependencies first, so on
-  BTRSmith 439 units take 458 analyses.
+- Error-effect clauses carry a unit-qualified name for each static symbol.
+  Interface-method facts cover every implementation, including implementations
+  in other compilation groups. Both compilers solve these clauses in the owner.
 - A unit emits the interface dispatchers its own IR calls, after its bodies
   are lowered; the dispatch tables arrive with the shared declarations.
 
@@ -883,22 +875,12 @@ whole graph and doubled the peak to 10 GB.
    forks.
 2. **Lower (workers).** Stale groups go to idle workers, largest first. A
    worker lowers the group, keeps the unit and returns its exports, reference
-   graph, realtime roots and whether it calls `setjmp` or releases cyclable
-   values.
-3. **Solve (owner schedules, workers analyze).** Setjmp summaries follow calls
-   between units, so the owner orders units by the SCCs of those calls and
-   analyzes each dependency level together, callees first; a unit is analyzed
-   again only when a summary it consulted moved in or after its wave (a call
-   back into a lower level). Summaries travel as compact text, a worker
-   receives only the summaries that moved since it last heard and replies
-   only with its own that moved, and every solve pass has a generation, so a
-   pass after a reuse check restarts both sides from bottom. Within a unit,
-   a re-analysis recomputes only the functions that consulted a moved
-   summary, and their unit-local callers. Summaries are snapshotted whenever
-   they are published or recorded, because the solver widens effects in
-   place. Without the snapshot, a recorded consulted summary silently
-   followed later widening. It then compared equal to the exporter's final
-   summary, which cost relowering, never output.
+   graph, realtime roots, error-effect clauses and whether it releases
+   cyclable values.
+3. **Solve (owner).** The owner solves the union of fresh and cached clauses
+   from an empty set. Changes to recorded effect reads or foreign-entry thunk
+   exports trigger relowering. The next pass starts with an empty set again.
+   The worker's finish request carries the true atoms mentioned by its unit.
 4. **Program checks (owner).** Instance demand runs on the reference graphs.
    Realtime proofs are composed: each unit proves functions through its own
    definitions and returns the calls it cannot resolve; the owner continues a

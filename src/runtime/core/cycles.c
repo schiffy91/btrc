@@ -161,98 +161,6 @@ static inline void __btrc_arc_validate_unlocked(void* object) {
     }
 }
 /* btrc-runtime-helper:end __btrc_arc_validate_unlocked */
-/* btrc-runtime-helper:begin __btrc_destroyed_tracking */
-/* ARC cascade-destroy tracking: avoid reading freed memory */
-/* __btrc_tls.tracking, __btrc_tls.destroyed and __btrc_tls.destroyed_count live in the thread-local record __btrc_tls. */
-/* btrc-runtime-helper:end __btrc_destroyed_tracking */
-/* btrc-runtime-helper:begin __btrc_destroyed_tracking_scope */
-static void __btrc_destroyed_tracking_begin(void) {
-    if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {
-        fprintf(stderr, "btrc: ARC operation after shutdown\n");
-        exit(1);
-    }
-    int active = __btrc_tls.tracking;
-    if (active == 0) {
-        __btrc_tls.destroyed_count = 0;
-        size_t stripe = __btrc_arc_my_stripe();
-        atomic_fetch_add_explicit(
-            &__btrc_arc_shared.stripes[stripe].unwinds, 1, memory_order_relaxed);
-    }
-    if (active == INT_MAX) {
-        fprintf(stderr, "btrc: destroyed tracking depth overflow\n");
-        exit(1);
-    }
-    __btrc_tls.tracking = active + 1;
-}
-static void __btrc_destroyed_tracking_end(void) {
-    if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {
-        fprintf(stderr, "btrc: ARC operation after shutdown\n");
-        exit(1);
-    }
-    int active = __btrc_tls.tracking;
-    if (active <= 0) {
-        fprintf(stderr, "btrc: unbalanced destroyed tracking scope\n");
-        exit(1);
-    }
-    active--;
-    __btrc_tls.tracking = active;
-    if (active == 0) {
-        __btrc_tls.destroyed_count = 0;
-        size_t stripe = __btrc_arc_my_stripe();
-        if (atomic_fetch_sub_explicit(
-                &__btrc_arc_shared.stripes[stripe].unwinds, 1, memory_order_relaxed) <= 0) {
-            fprintf(stderr, "btrc: invalid active unwind count\n");
-            exit(1);
-        }
-    }
-}
-/* btrc-runtime-helper:end __btrc_destroyed_tracking_scope */
-/* btrc-runtime-helper:begin __btrc_is_destroyed */
-static int __btrc_is_destroyed(void* ptr) {
-    if (!ptr) return 0;
-    if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {
-        fprintf(stderr, "btrc: ARC operation after shutdown\n");
-        exit(1);
-    }
-    for (int i = 0; i < __btrc_tls.destroyed_count; i++) {
-        if (__btrc_tls.destroyed[i] != ptr) continue;
-        return 1;
-    }
-    return 0;
-}
-/* btrc-runtime-helper:end __btrc_is_destroyed */
-/* btrc-runtime-helper:begin __btrc_destroyed_capacity */
-/* __btrc_tls.destroyed_cap lives in the thread-local record __btrc_tls. */
-/* btrc-runtime-helper:end __btrc_destroyed_capacity */
-/* btrc-runtime-helper:begin __btrc_mark_destroyed */
-static void __btrc_mark_destroyed(void* ptr) {
-    if (!ptr) return;
-    if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {
-        fprintf(stderr, "btrc: ARC operation after shutdown\n");
-        exit(1);
-    }
-    if (!__btrc_tls.tracking) return;
-    if (__btrc_tls.destroyed_count < 0 || __btrc_tls.destroyed_cap < 0
-            || __btrc_tls.destroyed_count > __btrc_tls.destroyed_cap) {
-        fprintf(stderr, "btrc: invalid destroyed tracking capacity\n");
-        exit(1);
-    }
-    for (int i = 0; i < __btrc_tls.destroyed_count; i++) {
-        if (__btrc_tls.destroyed[i] != ptr) continue;
-        return;
-    }
-    if (__btrc_tls.destroyed_count >= __btrc_tls.destroyed_cap) {
-        if (__btrc_tls.destroyed_cap > INT_MAX / 2) { fprintf(stderr, "btrc: destroyed tracking overflow\n"); exit(1); }
-        int new_cap = __btrc_tls.destroyed_cap ? __btrc_tls.destroyed_cap * 2 : 256;
-        if ((size_t)new_cap > SIZE_MAX / sizeof(void*)) { fprintf(stderr, "btrc: destroyed tracking size overflow\n"); exit(1); }
-        size_t bytes = sizeof(void*) * (size_t)new_cap;
-        __btrc_tls.destroyed = (void**)__btrc_safe_realloc(
-            __btrc_tls.destroyed, bytes);
-        __btrc_tls.destroyed_cap = new_cap;
-    }
-    __btrc_tls.destroyed[__btrc_tls.destroyed_count++] = ptr;
-}
-/* btrc-runtime-helper:end __btrc_mark_destroyed */
 /* btrc-runtime-helper:begin __btrc_suspect_state */
 /* ARC cycle detection: suspect buffer */
 static void** __btrc_suspects = NULL;
@@ -407,7 +315,6 @@ typedef struct __btrc_arc_stripe {
     _Atomic int topo_entering;
     _Atomic int topology;
     _Atomic int drains;
-    _Atomic int unwinds;
 } __btrc_arc_stripe;
 
 typedef struct __btrc_arc_pad_lock {
@@ -547,9 +454,6 @@ static _Atomic int __btrc_arc_shutdown = 0;
 /* btrc-runtime-helper:begin __btrc_arc_active_drains_state */
 /* Per-stripe drain counts live in __btrc_arc_shared.stripes[i].drains. */
 /* btrc-runtime-helper:end __btrc_arc_active_drains_state */
-/* btrc-runtime-helper:begin __btrc_arc_active_unwinds_state */
-/* Per-stripe unwind counts live in __btrc_arc_shared.stripes[i].unwinds. */
-/* btrc-runtime-helper:end __btrc_arc_active_unwinds_state */
 /* btrc-runtime-helper:begin __btrc_arc_snapshot_state */
 static _Atomic int __btrc_arc_snapshotting = 0;
 /* btrc-runtime-helper:end __btrc_arc_snapshot_state */
@@ -691,10 +595,7 @@ static void __btrc_arc_topology_complete(
 
 static _Noreturn void __btrc_arc_raise_unlocked(
         const __btrc_arc_type* type, const char* message) {
-    /* An error return needs a guard after the call that raised, and none
-     * follows a helper that reaches this: under that lowering the failure is
-     * fatal where it happens. */
-    if (!BTRC_ERROR_RETURN && type && type->raise) type->raise(message);
+    (void)type;
     fprintf(stderr, "Unhandled exception: %s\n", message);
     exit(1);
 }
@@ -1866,12 +1767,8 @@ static inline int __btrc_arc_destroy_slot(
         __btrc_arc_obj_unlock(object);
         __btrc_arc_slot_unlock(slot_s);
         __btrc_arc_mutator_leave(stripe);
-        if (BTRC_ERROR_RETURN) {
-            __btrc_error_raise("cannot delete shared managed object");
-            return 0;
-        }
-        __btrc_arc_raise_unlocked(
-            type, "cannot delete shared managed object");
+        __btrc_error_raise("cannot delete shared managed object");
+        return 0;
     }
     if (access(slot_storage, object, NULL, 1) != object) {
         __btrc_arc_obj_unlock(object);
@@ -1933,12 +1830,8 @@ static inline int __btrc_arc_destroy_edge(
         __btrc_arc_unlock_objs(locks, lock_count);
         __btrc_arc_slot_unlock(slot_s);
         __btrc_arc_mutator_leave(stripe);
-        if (BTRC_ERROR_RETURN) {
-            __btrc_error_raise("cannot delete shared managed object");
-            return 0;
-        }
-        __btrc_arc_raise_unlocked(
-            type, "cannot delete shared managed object");
+        __btrc_error_raise("cannot delete shared managed object");
+        return 0;
     }
     if (access(slot_storage, object, NULL, 1) != object) {
         __btrc_arc_unlock_objs(locks, lock_count);
@@ -2777,16 +2670,12 @@ static void __btrc_arc_drain_deferred(int force_cycles) {
 
     __btrc_tls.arc_draining = 1;
     int cascade = 0;
-    char first_error[1024];
-    first_error[0] = '\0';
-    __btrc_raise_fn first_raise = NULL;
-    int has_error = 0;
     /* Under error returns, hooks, destroy functions and the foreign releases
      * they make run with the flag clear: an error that is already propagating
      * waits here for the whole drain. No error leaves the drain, so a release
      * cannot raise. */
     char parked_error[sizeof __btrc_tls.error_msg];
-    int has_parked = BTRC_ERROR_RETURN && __btrc_tls.error_pending;
+    int has_parked = __btrc_tls.error_pending;
     parked_error[0] = '\0';
     if (has_parked) {
         memcpy(parked_error, __btrc_tls.error_msg, sizeof parked_error);
@@ -2812,27 +2701,13 @@ static void __btrc_arc_drain_deferred(int force_cycles) {
                 __btrc_arc_lock_relax();
 
             if (type->visit || type->hook) cascade = 1;
-            if (BTRC_ERROR_RETURN) {
-                /* A hook failure does not come back from the guard. An error
-                 * that leaves a destroy function is fatal in the same way. */
-                if (type->hook && !suppress_hook)
-                    (void)type->guard(type->hook, object, NULL, 0);
-                type->destroy(object);
-                if (__btrc_tls.error_pending)
-                    __btrc_arc_raise_unlocked(type, __btrc_tls.error_msg);
-                continue;
-            }
-            if (type->hook && !suppress_hook) {
-                char error[1024];
-                error[0] = '\0';
-                if (type->guard(type->hook, object, error, sizeof error)
-                        && !has_error) {
-                    memcpy(first_error, error, sizeof first_error);
-                    first_raise = type->raise;
-                    has_error = 1;
-                }
-            }
+            /* A hook failure does not come back from the guard. An error
+             * that leaves a destroy function is fatal in the same way. */
+            if (type->hook && !suppress_hook)
+                (void)type->guard(type->hook, object, NULL, 0);
             type->destroy(object);
+            if (__btrc_tls.error_pending)
+                __btrc_arc_raise_unlocked(type, __btrc_tls.error_msg);
             continue;
         }
         int pending = atomic_load_explicit(
@@ -2858,12 +2733,7 @@ static void __btrc_arc_drain_deferred(int force_cycles) {
         memcpy(__btrc_tls.error_msg, parked_error, sizeof parked_error);
         __btrc_tls.error_pending = 1;
     }
-    if (has_error) {
-        __btrc_arc_type transport = {
-            .visit = NULL, .destroy = NULL, .hook = NULL,
-            .guard = NULL, .raise = first_raise};
-        __btrc_arc_raise_unlocked(&transport, first_error);
-    }
+
 }
 /* btrc-runtime-helper:end __btrc_arc_drain */
 /* btrc-runtime-helper:begin __btrc_collect_cycles */
@@ -2894,8 +2764,7 @@ static void __btrc_arc_thread_state_finalize(void) {
         fprintf(stderr, "btrc: ARC operation after shutdown\n");
         exit(1);
     }
-    if (__btrc_tls.tracking != 0
-            || __btrc_tls.arc_topology_depth != 0
+    if (__btrc_tls.arc_topology_depth != 0
             || __btrc_tls.arc_draining
             || __btrc_tls.arc_deferred_head
             || __btrc_tls.arc_deferred_tail
@@ -2905,10 +2774,6 @@ static void __btrc_arc_thread_state_finalize(void) {
         fprintf(stderr, "btrc: ARC thread cleanup during active work\n");
         exit(1);
     }
-    free(__btrc_tls.destroyed);
-    __btrc_tls.destroyed = NULL;
-    __btrc_tls.destroyed_count = 0;
-    __btrc_tls.destroyed_cap = 0;
     free(__btrc_tls.abandon_queue);
     __btrc_tls.abandon_queue = NULL;
     __btrc_tls.abandon_count = 0;
@@ -2936,9 +2801,7 @@ static inline void __btrc_cycle_state_cleanup(void) {
     int active_work = 0;
     for (size_t i = 0; i < __BTRC_ARC_STRIPE_COUNT; i++) {
         if (atomic_load_explicit(
-                    &__btrc_arc_shared.stripes[i].drains, memory_order_acquire) != 0
-                || atomic_load_explicit(
-                    &__btrc_arc_shared.stripes[i].unwinds, memory_order_acquire) != 0) {
+                    &__btrc_arc_shared.stripes[i].drains, memory_order_acquire) != 0) {
             active_work = 1;
             break;
         }

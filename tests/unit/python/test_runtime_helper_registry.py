@@ -129,7 +129,6 @@ def test_runtime_assets_are_cohesive_domains_with_no_behavior_outside_markers() 
         "process.c",
         "strings.c",
         "threads.c",
-        "trycatch.c",
         "windows_os.h",
         "windows_daemon_image.h",
     }
@@ -283,16 +282,6 @@ def test_btrc_catalog_order_is_unique_and_dependency_topological() -> None:
 def test_required_runtime_dependency_edges_live_in_the_manifest() -> None:
     rows = {row.name: row for row in RUNTIME_HELPER_ROWS}
     required_edges = {
-        "__btrc_push_try": "__btrc_safe_realloc",
-        "__btrc_register_cleanup_kind": "__btrc_safe_realloc",
-        "__btrc_register_cleanup": "__btrc_register_cleanup_kind",
-        "__btrc_register_direct_cleanup": "__btrc_register_cleanup_kind",
-        "__btrc_arc_guard_hook": "__btrc_copy_error_message",
-        "__btrc_run_cleanup_guarded": "__btrc_arc_release",
-        "__btrc_flush_cycles_guarded": "__btrc_flush_cycles",
-        "__btrc_run_cleanups": "__btrc_is_destroyed",
-        "__btrc_throw": "__btrc_copy_error_message",
-        "__btrc_is_destroyed": "__btrc_destroyed_tracking",
         "__btrc_collect_cycles": "__btrc_arc_drain",
         "__btrc_collect_cycles_once": "__btrc_suspect_state",
         "__btrc_arc_header_of": "__btrc_arc_callback_types",
@@ -331,7 +320,7 @@ def test_required_runtime_dependency_edges_live_in_the_manifest() -> None:
         "__btrc_arc_release_acyclic": "__btrc_arc_validate",
         "__btrc_cycle_state_cleanup": "__btrc_flush_cycles",
         "__btrc_arc_thread_state_cleanup": "__btrc_arc_abandon_queue_drain",
-        "__btrc_thread_spawn": "__btrc_try_state_cleanup",
+        "__btrc_thread_spawn": "__btrc_error_guard",
         "__btrc_thread_finish": "__btrc_thread_spawn",
         "__btrc_thread_destroy_handle": "__btrc_thread_spawn",
         "__btrc_thread_box_dispose": "__btrc_thread_spawn",
@@ -362,6 +351,7 @@ RAISING_HELPERS = {
     "__btrc_arc_destroy_edge",
     "__btrc_thread_join",
     "__btrc_thread_free",
+    "__btrc_gpu_require_element_size",
 }
 CONTAINING_HELPERS = {
     "__btrc_error_guard",
@@ -372,7 +362,6 @@ CONTAINING_HELPERS = {
     "__btrc_thread_box_dispose",
     "__btrc_thread_arc_dispose",
     "__btrc_thread_string_dispose",
-    "__btrc_thread_dispose_guarded",
     "__btrc_native_thread_invoke",
 }
 
@@ -452,12 +441,6 @@ def test_generator_rejects_error_effects_that_disagree_with_the_dependencies() -
         match="helper __btrc_strdup declares an error_effect and does not reach __btrc_error_raise",
     ):
         _error_effects_with(__btrc_strdup={"error_effect": ()})
-    # The thread record's row gives the lowering switch its default.
-    with pytest.raises(
-        RuntimeManifestError,
-        match="helper __btrc_arc_deferred_state tests BTRC_ERROR_RETURN and does not depend on __btrc_tls_state",
-    ):
-        _error_effects_with(__btrc_arc_deferred_state={"dependencies": ()})
 
 
 def test_manifest_rejects_an_unknown_error_effect(tmp_path: Path) -> None:
@@ -476,36 +459,31 @@ def test_manifest_rejects_an_unknown_error_effect(tmp_path: Path) -> None:
 
 
 def test_error_return_helpers_never_jump() -> None:
-    """The new runtime transfers no control: only the retired setjmp helpers name setjmp or longjmp."""
-
     manifest = RuntimeManifest.load(MANIFEST_PATH)
-    jumping = {helper.name for helper in manifest.helpers if re.search(r"\b(setjmp|longjmp|jmp_buf)\b", helper.source)}
-    assert jumping <= {helper.name for helper in manifest.helpers if helper.category == "trycatch"}
-    assert not jumping & {helper.name for helper in manifest.helpers if helper.asset == "errors.c"}
+    assert not {helper.name for helper in manifest.helpers if re.search(r"\b(setjmp|longjmp|jmp_buf)\b", helper.source)}
 
 
 def test_python_selection_owns_dependency_closure() -> None:
     catalog = RuntimeHelperCatalog()
-    throw_helpers = {row.name for row in catalog.definitions_for({"__btrc_throw"})}
-    push_helpers = {row.name for row in catalog.definitions_for({"__btrc_push_try"})}
+    raised = {row.name for row in catalog.definitions_for({"__btrc_error_raise"})}
+    caught = {row.name for row in catalog.definitions_for({"__btrc_error_caught"})}
 
-    assert "__btrc_trycatch_globals" in throw_helpers
-    assert "__btrc_push_try" in throw_helpers
-    assert "__btrc_try_capacity" in throw_helpers
-    assert "__btrc_try_capacity" in push_helpers
+    assert {"__btrc_tls_state", "__btrc_copy_error_message"} <= raised
+    assert "__btrc_flush_cycles" in caught
+    assert "__btrc_flush_cycles" not in raised
 
 
 def test_runtime_helper_selection_is_isolated_validated_run_state() -> None:
     first = RuntimeHelperSelection()
     second = RuntimeHelperSelection()
 
-    first.use("__btrc_throw")
+    first.use("__btrc_error_raise")
 
-    assert first.roots == frozenset({"__btrc_throw"})
+    assert first.roots == frozenset({"__btrc_error_raise"})
     assert second.roots == frozenset()
-    assert "__btrc_trycatch_globals" in {row.name for row in first.definitions()}
-    assert first.uses_any({"__btrc_throw", "__btrc_push_try"})
-    assert not second.uses_any({"__btrc_throw"})
+    assert "__btrc_tls_state" in {row.name for row in first.definitions()}
+    assert first.uses_any({"__btrc_error_raise", "__btrc_error_caught"})
+    assert not second.uses_any({"__btrc_error_raise"})
 
 
 def test_topology_cleanup_closure_omits_unused_abandon_queue_storage() -> None:
@@ -514,23 +492,6 @@ def test_topology_cleanup_closure_omits_unused_abandon_queue_storage() -> None:
     assert "__btrc_arc_abandon_queue_drain" in helpers
     assert "__btrc_arc_abandon_callback_state" in helpers
     assert "__btrc_arc_abandon_queue_state" not in helpers
-
-
-def test_cleanup_setjmp_is_confined_to_non_inline_guards() -> None:
-    rows = {row.name: row for row in RUNTIME_HELPER_ROWS}
-    cleanup_guard = rows["__btrc_run_cleanup_guarded"]
-    flush_guard = rows["__btrc_flush_cycles_guarded"]
-    run_cleanups = rows["__btrc_run_cleanups"]
-
-    assert cleanup_guard.c_source.startswith("static void __btrc_run_cleanup_guarded(")
-    assert flush_guard.c_source.startswith("static void __btrc_flush_cycles_guarded(")
-    assert cleanup_guard.c_source.count("setjmp(") == 1
-    assert flush_guard.c_source.count("setjmp(") == 1
-    assert "setjmp(" not in run_cleanups.c_source
-    assert "__btrc_run_cleanup_guarded(entry, object);" in run_cleanups.c_source
-    assert "__btrc_flush_cycles_guarded();" in run_cleanups.c_source
-    assert "__btrc_run_cleanup_guarded" in run_cleanups.depends_on
-    assert "__btrc_flush_cycles_guarded" in run_cleanups.depends_on
 
 
 def test_generic_intrinsics_are_not_runtime_macro_helpers() -> None:

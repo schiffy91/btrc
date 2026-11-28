@@ -87,6 +87,14 @@ class RuntimeHelperCatalog {
 	 * a call runs no btrc code, so error returns never guard it. */
 	public bool intrinsicTarget(string name) { return self.intrinsicTargets.has(name); }
 
+	/* Whether a call to helper `name` may be evaluated after a later
+	 * operand's call: checked integer division and remainder read their
+	 * operands and either return or stop the process. */
+	public bool orderPure(string name) {
+		if (!self.indices.has(name)) { return false; }
+		return self.rows.get(self.indices.get(name)).category == "divmod";
+	}
+
 	/* Whether a call to helper `name` can return with the thread's error
 	 * pending. Lowering follows such a call with a guard; a helper that
 	 * reaches a raise and contains it, like every helper that reaches none,

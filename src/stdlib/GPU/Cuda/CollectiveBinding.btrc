@@ -4,6 +4,7 @@
  * holds the one native handle and turns each native function into a method.
  * Policy, messages and argument checks belong to Collective. */
 
+import Library.Core.Text.Strings;
 import Library.GPU.Driver;
 
 enum CudaCollectiveOutcome {
@@ -58,7 +59,9 @@ class CudaCollectiveSession {
 
 	public string error() {
 		if (self._collective == null) { return "the collective is closed"; }
-		return btrcCudaCollectiveError(self._collective) ?? "";
+		const char* reason = btrcCudaCollectiveError(self._collective);
+		if (reason == null) { return ""; }
+		return Strings.copy((string)reason);
 	}
 
 	public void close() { self._collective = null; }

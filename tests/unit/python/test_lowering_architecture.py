@@ -238,7 +238,7 @@ EXPECTED_PRIMARY_RETAINED = {
         "ManagedValueSemantics",
         "ManagedLifetimeLowerer",
         "CycleMetadata",
-        "CleanupSlotRegistry",
+        "TypedSlotAdapters",
         "CleanupScopeState",
     },
     "ConcurrencyLowerer": {
@@ -247,7 +247,7 @@ EXPECTED_PRIMARY_RETAINED = {
         "OwnershipLowerer",
         "ManagedValueSemantics",
         "ManagedLifetimeLowerer",
-        "CleanupSlotRegistry",
+        "TypedSlotAdapters",
         "StorageLowerer",
     },
     "ControlFlowLowerer": {
@@ -280,7 +280,7 @@ EXPECTED_PRIMARY_RETAINED = {
         "OwnershipLowerer",
         "ManagedValueSemantics",
         "ManagedLifetimeLowerer",
-        "CleanupSlotRegistry",
+        "TypedSlotAdapters",
         "CleanupScopeState",
         "OwnershipOperandOrder",
         "CallBoundaryLowerer",
@@ -426,7 +426,7 @@ EXPECTED_PRIMARY_RETAINED = {
         "ExceptionLowerer",
         "CallableSignatureLowerer",
         "CallableStorageBoundary",
-        "CleanupSlotRegistry",
+        "TypedSlotAdapters",
     },
     "CTypeLowerer": {"LoweringSession"},
 }

@@ -16,6 +16,7 @@ import ../Model.btrc;
 import ./CallableFlow.btrc;
 import ./Callables.btrc;
 import ./Context.btrc;
+import ./ownership/Lifetime.btrc;
 import ./Types.btrc;
 
 /* One call-target domain serves semantic signature queries, ownership
@@ -675,6 +676,13 @@ class CallTargetResolver {
 	 * types they bind, then packed (gpu-native.md 4.3): its signature keeps
 	 * the declared parameters and binds one synthetic parameter per binding
 	 * argument in place of the GPUArguments one. */
+	/* Whether `call` is a typed GPU call whose pack calls a binding's driver*
+	 * methods; those can raise, so its operands are evaluated before them (G3). */
+	public bool gpuCallBindsResources(Node call) {
+		string key = AstIdentity.key(call);
+		return self.gpuProgram.typedCalls.has(key) && self.gpuProgram.typedCalls.get(key).bindsResources();
+	}
+
 	public CallTarget resolve(Node call, Map<string, Node> variableTypes, CallableBoundaryContext boundary) {
 		CallTarget target = self.resolveTarget(call, variableTypes, boundary);
 		if (self.gpuProgram.typedCalls.length == 0) { return target; }
@@ -698,6 +706,31 @@ class CallTargetResolver {
 		string prefix = receiver.base;
 		if (receiver.genericArgs().length > 0 && self.analyzed.isGenericClass(receiver.base)) { prefix = TypeIdentity.mangleGenericType(receiver.base, receiver.genericArgs()); }
 		return self.methodSymbol(receiver.base, method, prefix);
+	}
+
+	/* The declared return type of a driver* method (or elementSize) a typed GPU
+	 * call invokes on a binding argument of `receiverType`. */
+	public Node? gpuHandleReturn(Node receiverType, string method) {
+		Node? canonical = SemanticTypeSystem.resolveTypedefType(receiverType, self.analyzed.typedefTable);
+		Node receiver = self.bodyType(canonical != null ? canonical : receiverType);
+		if (self.analyzed.isInterface(receiver.base)) {
+			Node? signature = self.analyzed.interfaceMethod(receiver.base, method);
+			return signature == null ? null : signature.returnType;
+		}
+		/* A generic class (GPUBuffer<T>) keeps its members out of the class table. */
+		if (self.analyzed.isGenericClass(receiver.base)) {
+			Node? member = self.analyzed.genericClassMethod(receiver.base, method);
+			return member == null ? null : member.returnType;
+		}
+		string current = receiver.base;
+		while (current != "" && self.analyzed.classTable.has(current)) {
+			Node declaration = self.analyzed.classTable.get(current);
+			for member in declaration.members() {
+				if (member.kind == NK_METHOD_DECL && member.name == method) { return member.returnType; }
+			}
+			current = DeclarationRegistry.parentName(declaration);
+		}
+		return null;
 	}
 
 	private CallTarget resolveTarget(Node call, Map<string, Node> variableTypes, CallableBoundaryContext boundary) {
@@ -760,13 +793,15 @@ class CallLowerer implements IGpuArgumentHandles {
 	private CTypeLowerer cTypes;
 	private LoweringContext context;
 	private GpuLowerer gpu;
+	private ManagedLifetimeLowerer managedLifetime;
 	private Vector<DefaultHelperPlan> pendingDefaultHelpers;
 
-	public CallLowerer(CallTargetResolver targets, CTypeLowerer cTypes, LoweringContext context, GpuLowerer gpu) {
+	public CallLowerer(CallTargetResolver targets, CTypeLowerer cTypes, LoweringContext context, GpuLowerer gpu, ManagedLifetimeLowerer managedLifetime) {
 		self.targets = targets;
 		self.cTypes = cTypes;
 		self.context = context;
 		self.gpu = gpu;
+		self.managedLifetime = managedLifetime;
 		self.pendingDefaultHelpers = [];
 	}
 
@@ -1041,7 +1076,14 @@ class CallLowerer implements IGpuArgumentHandles {
 	}
 
 	/* Call one driver* method (or elementSize) of a typed call's binding argument. */
-	public IRNode handle(Node receiverType, string method, IRNode value) { return IRNode.call(self.targets.gpuHandleSymbol(receiverType, method), [value]); }
+	public IRNode handle(Node receiverType, string method, IRNode value) {
+		IRNode call = IRNode.call(self.targets.gpuHandleSymbol(receiverType, method), [value]);
+		/* The method can throw (`requireOpen`), so its guard places a temporary of this type. */
+		Node? returns = self.targets.gpuHandleReturn(receiverType, method);
+		if (returns == null) { self.fail(f"GPU argument type '{receiverType.base}' has no method '{method}'"); }
+		else { self.managedLifetime.recordValueType(call, self.cTypes.lower(returns)); }
+		return call;
+	}
 
 	/* A value that a pack reads more than once without evaluating it again. */
 	class bool gpuPlainValue(IRNode value) {

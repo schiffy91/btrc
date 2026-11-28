@@ -1435,41 +1435,23 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         realtime_effect='unknown',
     ),
     GeneratedRuntimeHelperRow(
-        category='trycatch',
+        category='errors',
         name='__btrc_tls_state',
         c_source=(
-            '/* One runtime serves two exception lowerings until the setjmp one is de'
-            'leted\n * (docs/design/error-return-exceptions.md, section 2.2). A unit l'
-            'owered for\n * error returns defines BTRC_ERROR_RETURN as 1 on its first '
-            'line. Helpers\n * whose behaviour differs test it with an ordinary `if`, '
-            'so both branches are\n * compiled in both modes and a helper only one bra'
-            'nch calls is never unused. */\n#ifndef BTRC_ERROR_RETURN\n#define BTRC_ERR'
-            'OR_RETURN 0\n#endif\n/* Every per-thread runtime variable lives in one thr'
-            'ead-local record. A\n * separate _Thread_local object costs its own addre'
-            "ss lookup on targets that\n * resolve thread storage out of line (Darwin'"
-            's _tlv_get_addr): a cleanup\n * registration touched four of them, and th'
-            "ose lookups were a quarter of the\n * self-hosted compiler's time. The C "
-            'compiler folds every access to one record\n * into a single lookup per fu'
-            'nction. Runtime helpers, generated code and\n * cross-unit fixtures name '
-            "the record's fields directly. */\ntypedef struct {\n    /* Error-return ex"
-            'ception state (docs/design/error-return-exceptions.md,\n     * section 2.'
-            "2). error_pending is the record's first field: a function that\n     * ca"
-            "n observe an error loads the record's address once and tests the flag\n  "
-            '   * through it. foreign_wait counts the frames of this thread that are\n'
-            '     * inside a call whose callee may be foreign and that test the flag '
-            'when it\n     * returns. native_entry_depth is non-zero while a thread en'
-            "try owns this\n     * thread's managed state. */\n    int error_pending;\n "
-            '   int foreign_wait;\n    int native_entry_depth;\n    volatile int try_to'
-            'p;\n    struct __btrc_try_frame** try_stack;\n    char error_msg[1024];\n  '
-            '  int try_cap;\n    void* volatile launder_slot;\n    struct __btrc_cleanu'
-            'p_entry* cleanup_stack;\n    int cleanup_top;\n    int cleanup_cap;\n    in'
-            't tracking;\n    void** destroyed;\n    int destroyed_count;\n    int destr'
-            'oyed_cap;\n    int arc_topology_depth;\n    int arc_draining;\n    int arc_'
-            'stripe;\n    void* arc_deferred_head;\n    void* arc_deferred_tail;\n    vo'
-            'id (*abandon_drain_callback)(void);\n    void** abandon_queue;\n    int ab'
-            'andon_count;\n    int abandon_cap;\n} __btrc_tls_record;\nstatic _Thread_lo'
-            'cal __btrc_tls_record __btrc_tls = {\n    .try_top = -1, .try_cap = 16, .'
-            'cleanup_top = -1, .cleanup_cap = 64};'
+            '/* One thread-local record for exceptions and managed values. */\ntypedef'
+            ' struct {\n    /* Error-return exception state (docs/design/error-return-'
+            "exceptions.md,\n     * section 2.2). error_pending is the record's first "
+            "field: a function that\n     * can observe an error loads the record's ad"
+            'dress once and tests the flag\n     * through it. foreign_wait counts the'
+            ' frames of this thread that are\n     * inside a call whose callee may be'
+            ' foreign and that test the flag when it\n     * returns. native_entry_dep'
+            "th is non-zero while a thread entry owns this\n     * thread's managed st"
+            'ate. */\n    int error_pending;\n    int foreign_wait;\n    int native_entr'
+            'y_depth;\n    char error_msg[1024];\n    int arc_topology_depth;\n    int a'
+            'rc_draining;\n    int arc_stripe;\n    void* arc_deferred_head;\n    void* '
+            'arc_deferred_tail;\n    void (*abandon_drain_callback)(void);\n    void** '
+            'abandon_queue;\n    int abandon_count;\n    int abandon_cap;\n} __btrc_tls_'
+            'record;\nstatic _Thread_local __btrc_tls_record __btrc_tls;'
         ),
         depends_on=(),
         required_headers=(),
@@ -1479,41 +1461,7 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         realtime_effect='unknown',
     ),
     GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_try_level',
-        c_source=(
-            '/* __btrc_tls.try_top lives in the thread-local record __btrc_tls. */'
-        ),
-        depends_on=('__btrc_tls_state',),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_trycatch_globals',
-        c_source=(
-            '/* btrc try/catch runtime (dynamic) */\n#if defined(__APPLE__) && __STDC_'
-            "HOSTED__\n/* Darwin's setjmp saves the signal mask and the alternate-stac"
-            'k state, two\n * system calls on every try frame, cleanup guard and defer'
-            'red drain. A btrc\n * frame never changes either, so the BSD register-onl'
-            'y variants serve; on\n * glibc, setjmp already is the register-only form.'
-            ' */\n#undef setjmp\n#undef longjmp\n#define setjmp(env) _setjmp(env)\n#defin'
-            'e longjmp(env, value) _longjmp(env, value)\n#endif\ntypedef struct __btrc_'
-            'try_frame { jmp_buf env; } __btrc_try_frame;\n/* __btrc_tls.try_stack and'
-            ' __btrc_tls.error_msg live in the thread-local record __btrc_tls. */'
-        ),
-        depends_on=('__btrc_tls_state', '__btrc_try_level'),
-        required_headers=('setjmp.h',),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
+        category='errors',
         name='__btrc_copy_error_message',
         c_source=(
             'static inline void __btrc_copy_error_message(\n        char* destination,'
@@ -1525,89 +1473,6 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         ),
         depends_on=(),
         required_headers=('string.h',),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_try_capacity',
-        c_source=(
-            '/* __btrc_tls.try_cap lives in the thread-local record __btrc_tls. */'
-        ),
-        depends_on=('__btrc_tls_state',),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_launder_state',
-        c_source=(
-            '/* __btrc_tls.launder_slot lives in the thread-local record __btrc_tls. '
-            '*/'
-        ),
-        depends_on=('__btrc_tls_state',),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_launder',
-        c_source=(
-            '/* Opaque pointer launder used when returning a freshly-built object\n * '
-            "out of a try/catch. gcc -O2 (e.g. nix's fortify hardening) runs\n * point"
-            's-to / store-merging across the setjmp(...)==0 vs catch\n * branches and,'
-            ' for an object that does not otherwise escape, folds\n * the two branches'
-            "' field inits together -- dropping the catch\n * object's initialization "
-            "(its fields read back as the other\n * branch's values). Routing the poin"
-            'ter through a volatile slot\n * forces the object to escape, which defeat'
-            's that miscompilation.\n * Pure C11; the volatile access is the optimizat'
-            'ion barrier. */\nstatic inline void* __btrc_launder(void* p) {\n    __btrc'
-            '_tls.launder_slot = p;\n    return __btrc_tls.launder_slot;\n}'
-        ),
-        depends_on=('__btrc_launder_state',),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_push_try',
-        c_source=(
-            'static inline void __btrc_push_try(void) {\n    if (__btrc_tls.try_cap < '
-            '1) __btrc_tls.try_cap = 16;\n    if (__btrc_tls.try_top == INT_MAX) { fpr'
-            'intf(stderr, "btrc: try stack overflow\\n"); exit(1); }\n    if (!__btrc_t'
-            'ls.try_stack) {\n        if ((size_t)__btrc_tls.try_cap > SIZE_MAX / size'
-            'of(*__btrc_tls.try_stack)) { fprintf(stderr, "btrc: try stack size overf'
-            'low\\n"); exit(1); }\n        __btrc_tls.try_stack = (__btrc_try_frame**)_'
-            '_btrc_safe_realloc(\n            NULL, sizeof(*__btrc_tls.try_stack) * (s'
-            'ize_t)__btrc_tls.try_cap);\n        for (int i = 0; i < __btrc_tls.try_ca'
-            'p; i++) __btrc_tls.try_stack[i] = NULL;\n    }\n    if (__btrc_tls.try_top'
-            ' + 1 >= __btrc_tls.try_cap) {\n        if (__btrc_tls.try_cap > INT_MAX /'
-            ' 2) { fprintf(stderr, "btrc: try stack capacity overflow\\n"); exit(1); }'
-            '\n        int old_cap = __btrc_tls.try_cap;\n        int new_cap = __btrc_'
-            'tls.try_cap * 2;\n        if ((size_t)new_cap > SIZE_MAX / sizeof(*__btrc'
-            '_tls.try_stack)) { fprintf(stderr, "btrc: try stack size overflow\\n"); e'
-            'xit(1); }\n        __btrc_tls.try_stack = (__btrc_try_frame**)__btrc_safe'
-            '_realloc(\n            __btrc_tls.try_stack, sizeof(*__btrc_tls.try_stack'
-            ') * (size_t)new_cap);\n        for (int i = old_cap; i < new_cap; i++) __'
-            'btrc_tls.try_stack[i] = NULL;\n        __btrc_tls.try_cap = new_cap;\n    '
-            '}\n    __btrc_tls.try_top++;\n    if (!__btrc_tls.try_stack[__btrc_tls.try'
-            '_top]) {\n        __btrc_tls.try_stack[__btrc_tls.try_top] = (__btrc_try_'
-            'frame*)\n            __btrc_safe_realloc(NULL, sizeof(__btrc_try_frame));'
-            '\n    }\n}'
-        ),
-        depends_on=('__btrc_trycatch_globals', '__btrc_try_capacity', '__btrc_safe_realloc'),
-        required_headers=(),
         provided_types=(),
         provided_objects=(),
         source_visible=False,
@@ -1646,129 +1511,6 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         depends_on=(),
         required_headers=('stdatomic.h',),
         provided_types=('__btrc_arc_count', '__btrc_arc_type', '__btrc_interface_entry', '__btrc_arc_incoming', '__btrc_arc_state', '__btrc_arc_header', '__btrc_destroy_fn', '__btrc_arc_slot_access_fn', '__btrc_field_visit_fn', '__btrc_visit_fn', '__btrc_hook_fn', '__btrc_hook_guard_fn', '__btrc_raise_fn'),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_cleanup_types',
-        c_source=(
-            '/* Cleanup slots are opaque; generated adapters access their exact type.'
-            ' */\ntypedef __btrc_destroy_fn __btrc_cleanup_fn;\ntypedef void* (*__btrc_'
-            'cleanup_take_fn)(void*);\ntypedef struct __btrc_cleanup_entry { void* slo'
-            't; __btrc_cleanup_take_fn take; __btrc_cleanup_fn fn; __btrc_visit_fn vi'
-            'sit; int try_level; int direct; } __btrc_cleanup_entry;\n/* __btrc_tls.cl'
-            'eanup_stack and __btrc_tls.cleanup_top live in the thread-local record _'
-            '_btrc_tls. */'
-        ),
-        depends_on=('__btrc_tls_state', '__btrc_try_level', '__btrc_arc_callback_types'),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_cleanup_capacity',
-        c_source=(
-            '/* __btrc_tls.cleanup_cap lives in the thread-local record __btrc_tls. *'
-            '/'
-        ),
-        depends_on=('__btrc_tls_state',),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_register_cleanup_kind',
-        c_source=(
-            'static inline void __btrc_register_cleanup_kind(\n        void* slot, __b'
-            'trc_cleanup_take_fn take,\n        __btrc_cleanup_fn fn, __btrc_visit_fn '
-            'visit, int direct) {\n    if (!slot || !take || (direct && !fn)) return;\n'
-            '    /* Look for a superseded entry among the most recent registrations o'
-            'nly.\n     *\n     * Finding one is an optimization, not a correctness req'
-            'uirement:\n     * __btrc_run_cleanups takes every slot in the batch befor'
-            'e running any\n     * cleanup, and a take clears the slot it reads, so a '
-            'duplicate left behind\n     * reads back NULL and is skipped. What the se'
-            'arch prevents is a slot that\n     * is assigned repeatedly -- a loop bod'
-            'y, say -- pushing one entry per\n     * assignment, and the entry to reus'
-            'e in that case is the one this scope\n     * pushed most recently. Scanni'
-            'ng the whole stack to find it made every\n     * managed assignment linea'
-            'r in the number of live entries: over a single\n     * compile of a thirt'
-            'y-line input, the self-hosted compiler ran 1.54 billion\n     * iteration'
-            's of this loop to serve 41,267 matches, averaging 99.9 iterations\n     *'
-            ' per call for a 0.27% hit rate. Entries are never moved, so a window\n   '
-            '  * measured down from the top is stable. Four entries catch the loop-bo'
-            'dy\n     * case; a wider window only made the misses, which are the commo'
-            'n case,\n     * proportionally slower (the scan was a sixth of the self-h'
-            "osted\n     * compiler's time at sixteen). */\n    /* Each _Thread_local r"
-            'ead is an out-of-line call on some targets, so read\n     * the ones this'
-            ' path needs once. The reallocating branch below refreshes\n     * `stack`'
-            ', which is the only local a resize can invalidate. */\n    const int rece'
-            'nt = 4;\n    const int try_level = __btrc_tls.try_top;\n    int top = __bt'
-            'rc_tls.cleanup_top;\n    __btrc_cleanup_entry* stack = __btrc_tls.cleanup'
-            '_stack;\n    int oldest = top - (recent - 1);\n    if (oldest < 0) oldest '
-            '= 0;\n    for (int i = top; i >= oldest; i--) {\n        __btrc_cleanup_en'
-            'try* existing = &stack[i];\n        if (existing->try_level == try_level '
-            '&& existing->slot == slot) {\n            existing->take = take;\n        '
-            '    existing->fn = fn;\n            existing->visit = visit;\n            '
-            'existing->direct = direct;\n            return;\n        }\n    }\n    if (_'
-            '_btrc_tls.cleanup_cap < 1) __btrc_tls.cleanup_cap = 64;\n    if (!stack) '
-            '{\n        if ((size_t)__btrc_tls.cleanup_cap > SIZE_MAX / sizeof(__btrc_'
-            'cleanup_entry)) { fprintf(stderr, "btrc: cleanup stack size overflow\\n")'
-            '; exit(1); }\n        stack = (__btrc_cleanup_entry*)__btrc_safe_realloc('
-            '\n            NULL, sizeof(__btrc_cleanup_entry) * (size_t)__btrc_tls.cle'
-            'anup_cap);\n        __btrc_tls.cleanup_stack = stack;\n    }\n    if (top ='
-            '= INT_MAX) { fprintf(stderr, "btrc: cleanup stack overflow\\n"); exit(1);'
-            ' }\n    if (top + 1 >= __btrc_tls.cleanup_cap) {\n        if (__btrc_tls.c'
-            'leanup_cap > INT_MAX / 2) { fprintf(stderr, "btrc: cleanup stack capacit'
-            'y overflow\\n"); exit(1); }\n        int new_cap = __btrc_tls.cleanup_cap '
-            '* 2;\n        if ((size_t)new_cap > SIZE_MAX / sizeof(__btrc_cleanup_entr'
-            'y)) { fprintf(stderr, "btrc: cleanup stack size overflow\\n"); exit(1); }'
-            '\n        stack = (__btrc_cleanup_entry*)__btrc_safe_realloc(\n           '
-            ' stack, sizeof(__btrc_cleanup_entry) * (size_t)new_cap);\n        __btrc_'
-            'tls.cleanup_stack = stack;\n        __btrc_tls.cleanup_cap = new_cap;\n   '
-            ' }\n    top++;\n    __btrc_tls.cleanup_top = top;\n    stack[top] = (__btrc'
-            '_cleanup_entry){\n        slot, take, fn, visit, try_level, direct};\n}'
-        ),
-        depends_on=('__btrc_cleanup_types', '__btrc_cleanup_capacity', '__btrc_safe_realloc'),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_register_cleanup',
-        c_source=(
-            'static inline void __btrc_register_cleanup(\n        void* slot, __btrc_c'
-            'leanup_take_fn take,\n        __btrc_cleanup_fn fn, __btrc_visit_fn visit'
-            ') {\n    __btrc_register_cleanup_kind(slot, take, fn, visit, 0);\n}'
-        ),
-        depends_on=('__btrc_register_cleanup_kind',),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_register_direct_cleanup',
-        c_source=(
-            'static inline void __btrc_register_direct_cleanup(\n        void* slot, _'
-            '_btrc_cleanup_take_fn take, __btrc_cleanup_fn fn) {\n    __btrc_register_'
-            'cleanup_kind(slot, take, fn, NULL, 1);\n}'
-        ),
-        depends_on=('__btrc_register_cleanup_kind',),
-        required_headers=(),
-        provided_types=(),
         provided_objects=(),
         source_visible=False,
         realtime_effect='unknown',
@@ -2153,25 +1895,21 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             '/* Per-thread intrusive FIFO for terminal ARC work. */\n/* __btrc_tls.arc'
             '_deferred_head and __btrc_tls.arc_deferred_tail live in the thread-local'
             ' record __btrc_tls. */\n\nstatic _Noreturn void __btrc_arc_raise_unlocked('
-            '\n        const __btrc_arc_type* type, const char* message) {\n    /* An e'
-            'rror return needs a guard after the call that raised, and none\n     * fo'
-            'llows a helper that reaches this: under that lowering the failure is\n   '
-            '  * fatal where it happens. */\n    if (!BTRC_ERROR_RETURN && type && typ'
-            'e->raise) type->raise(message);\n    fprintf(stderr, "Unhandled exception'
-            ': %s\\n", message);\n    exit(1);\n}\n\nstatic void __btrc_arc_enqueue_locked'
-            '(void* object) {\n    __btrc_arc_header* header = __btrc_arc_header_of(ob'
-            'ject);\n    if (atomic_load_explicit(&header->state, memory_order_acquire'
-            ') != __BTRC_ARC_LIVE\n            || atomic_load_explicit(&header->rc, me'
-            'mory_order_acquire) != 0\n            || atomic_load_explicit(&header->ed'
-            'ge_rc, memory_order_acquire) != 0\n            || header->incoming != NUL'
-            'L || header->deferred_next != NULL) {\n        fprintf(stderr, "btrc: inv'
-            'alid ARC enqueue\\n");\n        exit(1);\n    }\n    atomic_store_explicit(&'
-            'header->live_witness, NULL, memory_order_relaxed);\n    atomic_store_expl'
-            'icit(&header->state, __BTRC_ARC_QUEUED, memory_order_release);\n    if (_'
-            '_btrc_tls.arc_deferred_tail) {\n        __btrc_arc_header_of(__btrc_tls.a'
-            'rc_deferred_tail)->deferred_next = object;\n    } else {\n        __btrc_t'
-            'ls.arc_deferred_head = object;\n    }\n    __btrc_tls.arc_deferred_tail = '
-            'object;\n}'
+            '\n        const __btrc_arc_type* type, const char* message) {\n    (void)t'
+            'ype;\n    fprintf(stderr, "Unhandled exception: %s\\n", message);\n    exit'
+            '(1);\n}\n\nstatic void __btrc_arc_enqueue_locked(void* object) {\n    __btrc'
+            '_arc_header* header = __btrc_arc_header_of(object);\n    if (atomic_load_'
+            'explicit(&header->state, memory_order_acquire) != __BTRC_ARC_LIVE\n      '
+            '      || atomic_load_explicit(&header->rc, memory_order_acquire) != 0\n  '
+            '          || atomic_load_explicit(&header->edge_rc, memory_order_acquire'
+            ') != 0\n            || header->incoming != NULL || header->deferred_next '
+            '!= NULL) {\n        fprintf(stderr, "btrc: invalid ARC enqueue\\n");\n     '
+            '   exit(1);\n    }\n    atomic_store_explicit(&header->live_witness, NULL,'
+            ' memory_order_relaxed);\n    atomic_store_explicit(&header->state, __BTRC'
+            '_ARC_QUEUED, memory_order_release);\n    if (__btrc_tls.arc_deferred_tail'
+            ') {\n        __btrc_arc_header_of(__btrc_tls.arc_deferred_tail)->deferred'
+            '_next = object;\n    } else {\n        __btrc_tls.arc_deferred_head = obje'
+            'ct;\n    }\n    __btrc_tls.arc_deferred_tail = object;\n}'
         ),
         depends_on=('__btrc_tls_state', '__btrc_arc_callback_types', '__btrc_arc_header_of'),
         required_headers=('stdio.h', 'stdlib.h'),
@@ -2195,77 +1933,77 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'CK_STRIPES 512\n#define __BTRC_ARC_OBJ_LOCK_BIT ((unsigned short)0x8000u)'
             '\n#define __BTRC_ARC_PIN_MASK ((unsigned short)0x7FFFu)\n\ntypedef struct _'
             '_btrc_arc_stripe {\n    _Alignas(128) _Atomic int active;\n    _Atomic int'
-            ' topo_entering;\n    _Atomic int topology;\n    _Atomic int drains;\n    _A'
-            'tomic int unwinds;\n} __btrc_arc_stripe;\n\ntypedef struct __btrc_arc_pad_l'
-            'ock {\n    _Alignas(128) _Atomic int word;\n} __btrc_arc_pad_lock;\n\ntypede'
-            'f struct __btrc_arc_shared_locks {\n    __btrc_arc_stripe stripes[__BTRC_'
-            'ARC_STRIPE_COUNT];\n    __btrc_arc_pad_lock slot_locks[__BTRC_ARC_SLOT_LO'
-            'CK_STRIPES];\n    _Alignas(128) _Atomic int suspect_lock;\n    _Atomic uns'
-            'igned int next_stripe;\n} __btrc_arc_shared_locks;\n\nstatic _Atomic int __'
-            'btrc_arc_lock_word = 0;\nstatic __btrc_arc_shared_locks __btrc_arc_shared'
-            ';\n\nstatic inline void __btrc_arc_lock_relax(void) {\n#if defined(__aarch6'
-            '4__) || defined(__arm__)\n    __asm__ __volatile__("yield" ::: "memory");'
-            '\n#elif (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) '
-            '|| defined(__clang__))\n    __asm__ __volatile__("pause" ::: "memory");\n#'
-            'endif\n}\n\nstatic inline void __btrc_arc_spin_lock(_Atomic int* word) {\n  '
-            '  for (;;) {\n        if (!atomic_exchange_explicit(word, 1, memory_order'
-            '_acquire))\n            return;\n        while (atomic_load_explicit(word,'
-            ' memory_order_relaxed))\n            __btrc_arc_lock_relax();\n    }\n}\n\nst'
-            'atic inline void __btrc_arc_spin_unlock(_Atomic int* word) {\n    atomic_'
-            'store_explicit(word, 0, memory_order_release);\n}\n\nstatic void __btrc_arc'
-            '_lock_raw(void) {\n    __btrc_arc_spin_lock(&__btrc_arc_lock_word);\n}\n\nst'
-            'atic void __btrc_arc_unlock_raw(void) {\n    __btrc_arc_spin_unlock(&__bt'
-            'rc_arc_lock_word);\n}\n\nstatic inline size_t __btrc_arc_my_stripe(void) {\n'
-            '    int stripe = __btrc_tls.arc_stripe;\n    if (stripe > 0) return (size'
-            '_t)(stripe - 1);\n    size_t assigned = (size_t)atomic_fetch_add_explicit'
-            '(\n        &__btrc_arc_shared.next_stripe, 1u, memory_order_relaxed)\n    '
-            '    & (__BTRC_ARC_STRIPE_COUNT - 1);\n    __btrc_tls.arc_stripe = (int)(a'
-            'ssigned + 1);\n    return assigned;\n}\n\nstatic inline void __btrc_arc_drai'
-            'n_all_mutators(void) {\n    for (size_t i = 0; i < __BTRC_ARC_STRIPE_COUN'
-            'T; i++) {\n        while (atomic_load_explicit(\n                &__btrc_a'
-            'rc_shared.stripes[i].active, memory_order_seq_cst) != 0)\n            __b'
-            'trc_arc_lock_relax();\n    }\n}\n\nstatic inline int __btrc_arc_any_topology'
-            '_active(void) {\n    for (size_t i = 0; i < __BTRC_ARC_STRIPE_COUNT; i++)'
-            ' {\n        while (atomic_load_explicit(\n                &__btrc_arc_shar'
-            'ed.stripes[i].topo_entering, memory_order_seq_cst) != 0)\n            __b'
-            'trc_arc_lock_relax();\n        if (atomic_load_explicit(\n                '
-            '&__btrc_arc_shared.stripes[i].topology, memory_order_seq_cst) != 0)\n    '
-            '        return 1;\n    }\n    return 0;\n}\n\n#define __btrc_arc_suspect_lock'
-            '() \\\n    __btrc_arc_spin_lock(&__btrc_arc_shared.suspect_lock)\n#define _'
-            '_btrc_arc_suspect_unlock() \\\n    __btrc_arc_spin_unlock(&__btrc_arc_shar'
-            'ed.suspect_lock)\n#define __btrc_arc_slot_stripe(ptr) \\\n    ((size_t)(((('
-            'uintptr_t)(ptr) >> 4) ^ ((uintptr_t)(ptr) >> 13) \\\n        ^ ((uintptr_t'
-            ')(ptr) >> 22)) & (__BTRC_ARC_SLOT_LOCK_STRIPES - 1)))\n#define __btrc_arc'
-            '_slot_lock(stripe) \\\n    __btrc_arc_spin_lock(&__btrc_arc_shared.slot_lo'
-            'cks[(stripe)].word)\n#define __btrc_arc_slot_unlock(stripe) \\\n    __btrc_'
-            'arc_spin_unlock(&__btrc_arc_shared.slot_locks[(stripe)].word)\n#define __'
-            'btrc_arc_obj_lock(object) do { \\\n    _Atomic unsigned short* __btrc_pl ='
-            ' &__btrc_arc_header_of(object)->pin_lock; \\\n    for (;;) { \\\n        if '
-            '(!(atomic_fetch_or_explicit( \\\n                __btrc_pl, __BTRC_ARC_OBJ'
-            '_LOCK_BIT, memory_order_acquire) \\\n                & __BTRC_ARC_OBJ_LOCK'
-            '_BIT)) \\\n            break; \\\n        while (atomic_load_explicit(__btrc'
-            '_pl, memory_order_relaxed) \\\n                & __BTRC_ARC_OBJ_LOCK_BIT) '
-            '\\\n            __btrc_arc_lock_relax(); \\\n    } \\\n} while (0)\n#define __b'
-            'trc_arc_obj_unlock(object) \\\n    ((void)atomic_fetch_and_explicit( \\\n   '
-            '     &__btrc_arc_header_of(object)->pin_lock, \\\n        __BTRC_ARC_PIN_M'
-            'ASK, memory_order_release))\n#define __btrc_arc_lock_objs(a, b, c, out, c'
-            'ount_out) do { \\\n    void* __btrc_raw[3]; \\\n    int __btrc_n = 0; \\\n    '
-            'if ((a)) __btrc_raw[__btrc_n++] = (a); \\\n    if ((b)) __btrc_raw[__btrc_'
-            'n++] = (b); \\\n    if ((c)) __btrc_raw[__btrc_n++] = (c); \\\n    for (int '
-            '__btrc_i = 1; __btrc_i < __btrc_n; __btrc_i++) { \\\n        void* __btrc_'
-            'key = __btrc_raw[__btrc_i]; \\\n        int __btrc_j = __btrc_i - 1; \\\n   '
-            '     while (__btrc_j >= 0 \\\n                && (uintptr_t)__btrc_raw[__b'
-            'trc_j] > (uintptr_t)__btrc_key) { \\\n            __btrc_raw[__btrc_j + 1]'
-            ' = __btrc_raw[__btrc_j]; \\\n            __btrc_j--; \\\n        } \\\n       '
-            ' __btrc_raw[__btrc_j + 1] = __btrc_key; \\\n    } \\\n    int __btrc_cnt = 0'
-            '; \\\n    for (int __btrc_i = 0; __btrc_i < __btrc_n; __btrc_i++) { \\\n    '
-            '    if (__btrc_cnt == 0 || __btrc_raw[__btrc_i] != (out)[__btrc_cnt - 1]'
-            ') { \\\n            (out)[__btrc_cnt] = __btrc_raw[__btrc_i]; \\\n          '
-            '  __btrc_arc_obj_lock((out)[__btrc_cnt]); \\\n            __btrc_cnt++; \\\n'
-            '        } \\\n    } \\\n    (count_out) = __btrc_cnt; \\\n} while (0)\n#define '
-            '__btrc_arc_unlock_objs(objs, count) do { \\\n    for (int __btrc_i = (coun'
-            't) - 1; __btrc_i >= 0; __btrc_i--) \\\n        __btrc_arc_obj_unlock((objs'
-            ')[__btrc_i]); \\\n} while (0)'
+            ' topo_entering;\n    _Atomic int topology;\n    _Atomic int drains;\n} __bt'
+            'rc_arc_stripe;\n\ntypedef struct __btrc_arc_pad_lock {\n    _Alignas(128) _'
+            'Atomic int word;\n} __btrc_arc_pad_lock;\n\ntypedef struct __btrc_arc_share'
+            'd_locks {\n    __btrc_arc_stripe stripes[__BTRC_ARC_STRIPE_COUNT];\n    __'
+            'btrc_arc_pad_lock slot_locks[__BTRC_ARC_SLOT_LOCK_STRIPES];\n    _Alignas'
+            '(128) _Atomic int suspect_lock;\n    _Atomic unsigned int next_stripe;\n} '
+            '__btrc_arc_shared_locks;\n\nstatic _Atomic int __btrc_arc_lock_word = 0;\ns'
+            'tatic __btrc_arc_shared_locks __btrc_arc_shared;\n\nstatic inline void __b'
+            'trc_arc_lock_relax(void) {\n#if defined(__aarch64__) || defined(__arm__)\n'
+            '    __asm__ __volatile__("yield" ::: "memory");\n#elif (defined(__x86_64_'
+            '_) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))\n  '
+            '  __asm__ __volatile__("pause" ::: "memory");\n#endif\n}\n\nstatic inline vo'
+            'id __btrc_arc_spin_lock(_Atomic int* word) {\n    for (;;) {\n        if ('
+            '!atomic_exchange_explicit(word, 1, memory_order_acquire))\n            re'
+            'turn;\n        while (atomic_load_explicit(word, memory_order_relaxed))\n '
+            '           __btrc_arc_lock_relax();\n    }\n}\n\nstatic inline void __btrc_a'
+            'rc_spin_unlock(_Atomic int* word) {\n    atomic_store_explicit(word, 0, m'
+            'emory_order_release);\n}\n\nstatic void __btrc_arc_lock_raw(void) {\n    __b'
+            'trc_arc_spin_lock(&__btrc_arc_lock_word);\n}\n\nstatic void __btrc_arc_unlo'
+            'ck_raw(void) {\n    __btrc_arc_spin_unlock(&__btrc_arc_lock_word);\n}\n\nsta'
+            'tic inline size_t __btrc_arc_my_stripe(void) {\n    int stripe = __btrc_t'
+            'ls.arc_stripe;\n    if (stripe > 0) return (size_t)(stripe - 1);\n    size'
+            '_t assigned = (size_t)atomic_fetch_add_explicit(\n        &__btrc_arc_sha'
+            'red.next_stripe, 1u, memory_order_relaxed)\n        & (__BTRC_ARC_STRIPE_'
+            'COUNT - 1);\n    __btrc_tls.arc_stripe = (int)(assigned + 1);\n    return '
+            'assigned;\n}\n\nstatic inline void __btrc_arc_drain_all_mutators(void) {\n  '
+            '  for (size_t i = 0; i < __BTRC_ARC_STRIPE_COUNT; i++) {\n        while ('
+            'atomic_load_explicit(\n                &__btrc_arc_shared.stripes[i].acti'
+            've, memory_order_seq_cst) != 0)\n            __btrc_arc_lock_relax();\n   '
+            ' }\n}\n\nstatic inline int __btrc_arc_any_topology_active(void) {\n    for ('
+            'size_t i = 0; i < __BTRC_ARC_STRIPE_COUNT; i++) {\n        while (atomic_'
+            'load_explicit(\n                &__btrc_arc_shared.stripes[i].topo_enteri'
+            'ng, memory_order_seq_cst) != 0)\n            __btrc_arc_lock_relax();\n   '
+            '     if (atomic_load_explicit(\n                &__btrc_arc_shared.stripe'
+            's[i].topology, memory_order_seq_cst) != 0)\n            return 1;\n    }\n '
+            '   return 0;\n}\n\n#define __btrc_arc_suspect_lock() \\\n    __btrc_arc_spin_'
+            'lock(&__btrc_arc_shared.suspect_lock)\n#define __btrc_arc_suspect_unlock('
+            ') \\\n    __btrc_arc_spin_unlock(&__btrc_arc_shared.suspect_lock)\n#define '
+            '__btrc_arc_slot_stripe(ptr) \\\n    ((size_t)((((uintptr_t)(ptr) >> 4) ^ ('
+            '(uintptr_t)(ptr) >> 13) \\\n        ^ ((uintptr_t)(ptr) >> 22)) & (__BTRC_'
+            'ARC_SLOT_LOCK_STRIPES - 1)))\n#define __btrc_arc_slot_lock(stripe) \\\n    '
+            '__btrc_arc_spin_lock(&__btrc_arc_shared.slot_locks[(stripe)].word)\n#defi'
+            'ne __btrc_arc_slot_unlock(stripe) \\\n    __btrc_arc_spin_unlock(&__btrc_a'
+            'rc_shared.slot_locks[(stripe)].word)\n#define __btrc_arc_obj_lock(object)'
+            ' do { \\\n    _Atomic unsigned short* __btrc_pl = &__btrc_arc_header_of(ob'
+            'ject)->pin_lock; \\\n    for (;;) { \\\n        if (!(atomic_fetch_or_explic'
+            'it( \\\n                __btrc_pl, __BTRC_ARC_OBJ_LOCK_BIT, memory_order_a'
+            'cquire) \\\n                & __BTRC_ARC_OBJ_LOCK_BIT)) \\\n            brea'
+            'k; \\\n        while (atomic_load_explicit(__btrc_pl, memory_order_relaxed'
+            ') \\\n                & __BTRC_ARC_OBJ_LOCK_BIT) \\\n            __btrc_arc_'
+            'lock_relax(); \\\n    } \\\n} while (0)\n#define __btrc_arc_obj_unlock(object'
+            ') \\\n    ((void)atomic_fetch_and_explicit( \\\n        &__btrc_arc_header_o'
+            'f(object)->pin_lock, \\\n        __BTRC_ARC_PIN_MASK, memory_order_release'
+            '))\n#define __btrc_arc_lock_objs(a, b, c, out, count_out) do { \\\n    void'
+            '* __btrc_raw[3]; \\\n    int __btrc_n = 0; \\\n    if ((a)) __btrc_raw[__btr'
+            'c_n++] = (a); \\\n    if ((b)) __btrc_raw[__btrc_n++] = (b); \\\n    if ((c)'
+            ') __btrc_raw[__btrc_n++] = (c); \\\n    for (int __btrc_i = 1; __btrc_i < '
+            '__btrc_n; __btrc_i++) { \\\n        void* __btrc_key = __btrc_raw[__btrc_i'
+            ']; \\\n        int __btrc_j = __btrc_i - 1; \\\n        while (__btrc_j >= 0'
+            ' \\\n                && (uintptr_t)__btrc_raw[__btrc_j] > (uintptr_t)__btr'
+            'c_key) { \\\n            __btrc_raw[__btrc_j + 1] = __btrc_raw[__btrc_j]; '
+            '\\\n            __btrc_j--; \\\n        } \\\n        __btrc_raw[__btrc_j + 1]'
+            ' = __btrc_key; \\\n    } \\\n    int __btrc_cnt = 0; \\\n    for (int __btrc_i'
+            ' = 0; __btrc_i < __btrc_n; __btrc_i++) { \\\n        if (__btrc_cnt == 0 |'
+            '| __btrc_raw[__btrc_i] != (out)[__btrc_cnt - 1]) { \\\n            (out)[_'
+            '_btrc_cnt] = __btrc_raw[__btrc_i]; \\\n            __btrc_arc_obj_lock((ou'
+            't)[__btrc_cnt]); \\\n            __btrc_cnt++; \\\n        } \\\n    } \\\n    ('
+            'count_out) = __btrc_cnt; \\\n} while (0)\n#define __btrc_arc_unlock_objs(ob'
+            'js, count) do { \\\n    for (int __btrc_i = (count) - 1; __btrc_i >= 0; __'
+            'btrc_i--) \\\n        __btrc_arc_obj_unlock((objs)[__btrc_i]); \\\n} while ('
+            '0)'
         ),
         depends_on=('__btrc_tls_state', '__btrc_arc_header_of'),
         required_headers=('stdatomic.h', 'stdint.h'),
@@ -2753,62 +2491,49 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             '&& !force_cycles) return;\n    size_t stripe = __btrc_arc_my_stripe();\n  '
             '  atomic_fetch_add_explicit(\n        &__btrc_arc_shared.stripes[stripe].'
             'drains, 1, memory_order_relaxed);\n\n    __btrc_tls.arc_draining = 1;\n    '
-            "int cascade = 0;\n    char first_error[1024];\n    first_error[0] = '\\0';\n"
-            '    __btrc_raise_fn first_raise = NULL;\n    int has_error = 0;\n    /* Un'
-            'der error returns, hooks, destroy functions and the foreign releases\n   '
-            '  * they make run with the flag clear: an error that is already propagat'
-            'ing\n     * waits here for the whole drain. No error leaves the drain, so'
-            ' a release\n     * cannot raise. */\n    char parked_error[sizeof __btrc_t'
-            'ls.error_msg];\n    int has_parked = BTRC_ERROR_RETURN && __btrc_tls.erro'
-            "r_pending;\n    parked_error[0] = '\\0';\n    if (has_parked) {\n        mem"
-            'cpy(parked_error, __btrc_tls.error_msg, sizeof parked_error);\n        __'
-            'btrc_tls.error_pending = 0;\n    }\n    for (;;) {\n        void* object = '
-            '__btrc_tls.arc_deferred_head;\n        if (object) {\n            __btrc_a'
-            'rc_header* header = __btrc_arc_header_of(object);\n            if (atomic'
-            '_load_explicit(&header->state, memory_order_acquire) != __BTRC_ARC_QUEUE'
-            'D) {\n                fprintf(stderr, "btrc: invalid deferred ARC state\\n'
-            '");\n                exit(1);\n            }\n            __btrc_tls.arc_de'
-            'ferred_head = header->deferred_next;\n            if (!__btrc_tls.arc_def'
-            'erred_head)\n                __btrc_tls.arc_deferred_tail = NULL;\n       '
-            '     header->deferred_next = NULL;\n            int suppress_hook = heade'
-            'r->suppress_hook;\n            header->suppress_hook = 0;\n            ato'
-            'mic_store_explicit(&header->state, __BTRC_ARC_DESTROYING, memory_order_r'
-            'elease);\n            const __btrc_arc_type* type = header->type;\n       '
-            '     while (atomic_load_explicit(&header->pin_lock, memory_order_acquire'
-            ') != 0u)\n                __btrc_arc_lock_relax();\n\n            if (type-'
-            '>visit || type->hook) cascade = 1;\n            if (BTRC_ERROR_RETURN) {\n'
-            '                /* A hook failure does not come back from the guard. An '
-            'error\n                 * that leaves a destroy function is fatal in the '
-            'same way. */\n                if (type->hook && !suppress_hook)\n         '
-            '           (void)type->guard(type->hook, object, NULL, 0);\n             '
-            '   type->destroy(object);\n                if (__btrc_tls.error_pending)\n'
-            '                    __btrc_arc_raise_unlocked(type, __btrc_tls.error_msg'
-            ');\n                continue;\n            }\n            if (type->hook &&'
-            ' !suppress_hook) {\n                char error[1024];\n                err'
-            "or[0] = '\\0';\n                if (type->guard(type->hook, object, error,"
-            ' sizeof error)\n                        && !has_error) {\n                '
-            '    memcpy(first_error, error, sizeof first_error);\n                    '
-            'first_raise = type->raise;\n                    has_error = 1;\n          '
-            '      }\n            }\n            type->destroy(object);\n            con'
-            'tinue;\n        }\n        int pending = atomic_load_explicit(\n           '
-            ' &__btrc_suspect_count_atomic, memory_order_relaxed) > 0;\n        int fl'
-            'ush_req = atomic_load_explicit(\n            &__btrc_arc_topology_flush_p'
-            'ending, memory_order_acquire) != 0;\n        if (!pending && flush_req\n  '
-            '              && !__btrc_arc_any_topology_active()\n                && at'
-            'omic_load_explicit(&__btrc_arc_topology_active, memory_order_relaxed) =='
-            ' 0)\n            atomic_store_explicit(&__btrc_arc_topology_flush_pending'
-            ', 0, memory_order_release);\n        if (!(pending && (force_cycles || ca'
-            'scade || flush_req))) break;\n        int collected = __btrc_collect_cycl'
-            'es_once();\n        if (collected == 1) continue;\n        break;\n    }\n  '
-            '  __btrc_tls.arc_draining = 0;\n    if (atomic_fetch_sub_explicit(\n      '
-            '      &__btrc_arc_shared.stripes[stripe].drains, 1, memory_order_release'
-            ') <= 0) {\n        fprintf(stderr, "btrc: invalid ARC drain count\\n");\n  '
-            '      exit(1);\n    }\n    if (has_parked) {\n        memcpy(__btrc_tls.err'
-            'or_msg, parked_error, sizeof parked_error);\n        __btrc_tls.error_pen'
-            'ding = 1;\n    }\n    if (has_error) {\n        __btrc_arc_type transport ='
-            ' {\n            .visit = NULL, .destroy = NULL, .hook = NULL,\n           '
-            ' .guard = NULL, .raise = first_raise};\n        __btrc_arc_raise_unlocked'
-            '(&transport, first_error);\n    }\n}'
+            'int cascade = 0;\n    /* Under error returns, hooks, destroy functions an'
+            'd the foreign releases\n     * they make run with the flag clear: an erro'
+            'r that is already propagating\n     * waits here for the whole drain. No '
+            'error leaves the drain, so a release\n     * cannot raise. */\n    char pa'
+            'rked_error[sizeof __btrc_tls.error_msg];\n    int has_parked = __btrc_tls'
+            ".error_pending;\n    parked_error[0] = '\\0';\n    if (has_parked) {\n      "
+            '  memcpy(parked_error, __btrc_tls.error_msg, sizeof parked_error);\n     '
+            '   __btrc_tls.error_pending = 0;\n    }\n    for (;;) {\n        void* obje'
+            'ct = __btrc_tls.arc_deferred_head;\n        if (object) {\n            __b'
+            'trc_arc_header* header = __btrc_arc_header_of(object);\n            if (a'
+            'tomic_load_explicit(&header->state, memory_order_acquire) != __BTRC_ARC_'
+            'QUEUED) {\n                fprintf(stderr, "btrc: invalid deferred ARC st'
+            'ate\\n");\n                exit(1);\n            }\n            __btrc_tls.a'
+            'rc_deferred_head = header->deferred_next;\n            if (!__btrc_tls.ar'
+            'c_deferred_head)\n                __btrc_tls.arc_deferred_tail = NULL;\n  '
+            '          header->deferred_next = NULL;\n            int suppress_hook = '
+            'header->suppress_hook;\n            header->suppress_hook = 0;\n          '
+            '  atomic_store_explicit(&header->state, __BTRC_ARC_DESTROYING, memory_or'
+            'der_release);\n            const __btrc_arc_type* type = header->type;\n  '
+            '          while (atomic_load_explicit(&header->pin_lock, memory_order_ac'
+            'quire) != 0u)\n                __btrc_arc_lock_relax();\n\n            if ('
+            'type->visit || type->hook) cascade = 1;\n            /* A hook failure do'
+            'es not come back from the guard. An error\n             * that leaves a d'
+            'estroy function is fatal in the same way. */\n            if (type->hook '
+            '&& !suppress_hook)\n                (void)type->guard(type->hook, object,'
+            ' NULL, 0);\n            type->destroy(object);\n            if (__btrc_tls'
+            '.error_pending)\n                __btrc_arc_raise_unlocked(type, __btrc_t'
+            'ls.error_msg);\n            continue;\n        }\n        int pending = ato'
+            'mic_load_explicit(\n            &__btrc_suspect_count_atomic, memory_orde'
+            'r_relaxed) > 0;\n        int flush_req = atomic_load_explicit(\n          '
+            '  &__btrc_arc_topology_flush_pending, memory_order_acquire) != 0;\n      '
+            '  if (!pending && flush_req\n                && !__btrc_arc_any_topology_'
+            'active()\n                && atomic_load_explicit(&__btrc_arc_topology_ac'
+            'tive, memory_order_relaxed) == 0)\n            atomic_store_explicit(&__b'
+            'trc_arc_topology_flush_pending, 0, memory_order_release);\n        if (!('
+            'pending && (force_cycles || cascade || flush_req))) break;\n        int c'
+            'ollected = __btrc_collect_cycles_once();\n        if (collected == 1) con'
+            'tinue;\n        break;\n    }\n    __btrc_tls.arc_draining = 0;\n    if (ato'
+            'mic_fetch_sub_explicit(\n            &__btrc_arc_shared.stripes[stripe].d'
+            'rains, 1, memory_order_release) <= 0) {\n        fprintf(stderr, "btrc: i'
+            'nvalid ARC drain count\\n");\n        exit(1);\n    }\n    if (has_parked) {'
+            '\n        memcpy(__btrc_tls.error_msg, parked_error, sizeof parked_error)'
+            ';\n        __btrc_tls.error_pending = 1;\n    }\n\n}'
         ),
         depends_on=('__btrc_arc_deferred_state', '__btrc_collect_cycles_once', '__btrc_arc_topology_state', '__btrc_arc_topology_depth_state', '__btrc_arc_shutdown_state', '__btrc_arc_active_drains_state'),
         required_headers=('limits.h', 'stdio.h', 'stdlib.h', 'string.h'),
@@ -2983,65 +2708,6 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         realtime_effect='unknown',
     ),
     GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_run_cleanup_guarded',
-        c_source=(
-            'static void __btrc_run_cleanup_guarded(\n        __btrc_cleanup_entry ent'
-            'ry, void* object) {\n    __btrc_push_try();\n    int guard_level = __btrc_'
-            'tls.try_top;\n    if (setjmp(__btrc_tls.try_stack[guard_level]->env) != 0'
-            ') return;\n    if (entry.direct) {\n        entry.fn(object);\n    } else {'
-            '\n        __btrc_arc_type type = {\n            .visit = entry.visit, .des'
-            'troy = entry.fn,\n            .hook = NULL, .guard = NULL, .raise = NULL}'
-            ';\n        /* The slot metadata is only a fallback. A base-typed slot\n   '
-            '      * may hold a cyclic subclass, so the concrete ARC header\n         '
-            '* must choose whether release discovers a cycle. */\n        __btrc_arc_r'
-            'elease(object, &type);\n    }\n    __btrc_tls.try_top--;\n}'
-        ),
-        depends_on=('__btrc_cleanup_types', '__btrc_push_try', '__btrc_arc_release'),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_arc_guard_hook',
-        c_source=(
-            'static int __btrc_arc_guard_hook(\n        __btrc_hook_fn hook, void* obj'
-            'ect,\n        char* error, size_t error_capacity) {\n    char ambient[size'
-            'of __btrc_tls.error_msg];\n    memcpy(ambient, __btrc_tls.error_msg, size'
-            "of ambient);\n    if (error && error_capacity) error[0] = '\\0';\n    __btr"
-            'c_push_try();\n    int guard_level = __btrc_tls.try_top;\n    if (setjmp(_'
-            '_btrc_tls.try_stack[guard_level]->env) != 0) {\n        __btrc_copy_error'
-            '_message(\n            error, error_capacity, __btrc_tls.error_msg);\n    '
-            '    memcpy(__btrc_tls.error_msg, ambient, sizeof ambient);\n        retur'
-            'n 1;\n    }\n    hook(object);\n    __btrc_tls.try_top--;\n    memcpy(__btrc'
-            '_tls.error_msg, ambient, sizeof ambient);\n    return 0;\n}'
-        ),
-        depends_on=('__btrc_arc_callback_types', '__btrc_push_try', '__btrc_copy_error_message'),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_raise_captured',
-        c_source=(
-            'static _Noreturn void __btrc_raise_captured(\n        __btrc_raise_fn rai'
-            'se, const char* message) {\n    if (raise) raise(message);\n    fprintf(st'
-            'derr, "Unhandled exception: %s\\n", message);\n    exit(1);\n}'
-        ),
-        depends_on=('__btrc_arc_callback_types',),
-        required_headers=('stdio.h', 'stdlib.h'),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
         category='cycles',
         name='__btrc_flush_cycles',
         c_source=(
@@ -3049,225 +2715,6 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             '\n    return 0;\n}'
         ),
         depends_on=('__btrc_arc_drain',),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_flush_cycles_guarded',
-        c_source=(
-            'static void __btrc_flush_cycles_guarded(void) {\n    __btrc_push_try();\n '
-            '   int guard_level = __btrc_tls.try_top;\n    if (setjmp(__btrc_tls.try_s'
-            'tack[guard_level]->env) != 0) return;\n    __btrc_flush_cycles();\n    __b'
-            'trc_tls.try_top--;\n}'
-        ),
-        depends_on=('__btrc_push_try', '__btrc_flush_cycles'),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='cycles',
-        name='__btrc_destroyed_tracking',
-        c_source=(
-            '/* ARC cascade-destroy tracking: avoid reading freed memory */\n/* __btrc'
-            '_tls.tracking, __btrc_tls.destroyed and __btrc_tls.destroyed_count live '
-            'in the thread-local record __btrc_tls. */'
-        ),
-        depends_on=('__btrc_tls_state',),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='cycles',
-        name='__btrc_arc_active_unwinds_state',
-        c_source=(
-            '/* Per-stripe unwind counts live in __btrc_arc_shared.stripes[i].unwinds'
-            '. */'
-        ),
-        depends_on=(),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='cycles',
-        name='__btrc_destroyed_tracking_scope',
-        c_source=(
-            'static void __btrc_destroyed_tracking_begin(void) {\n    if (atomic_load_'
-            'explicit(&__btrc_arc_shutdown, memory_order_acquire)) {\n        fprintf('
-            'stderr, "btrc: ARC operation after shutdown\\n");\n        exit(1);\n    }\n'
-            '    int active = __btrc_tls.tracking;\n    if (active == 0) {\n        __b'
-            'trc_tls.destroyed_count = 0;\n        size_t stripe = __btrc_arc_my_strip'
-            'e();\n        atomic_fetch_add_explicit(\n            &__btrc_arc_shared.s'
-            'tripes[stripe].unwinds, 1, memory_order_relaxed);\n    }\n    if (active ='
-            '= INT_MAX) {\n        fprintf(stderr, "btrc: destroyed tracking depth ove'
-            'rflow\\n");\n        exit(1);\n    }\n    __btrc_tls.tracking = active + 1;\n'
-            '}\nstatic void __btrc_destroyed_tracking_end(void) {\n    if (atomic_load_'
-            'explicit(&__btrc_arc_shutdown, memory_order_acquire)) {\n        fprintf('
-            'stderr, "btrc: ARC operation after shutdown\\n");\n        exit(1);\n    }\n'
-            '    int active = __btrc_tls.tracking;\n    if (active <= 0) {\n        fpr'
-            'intf(stderr, "btrc: unbalanced destroyed tracking scope\\n");\n        exi'
-            't(1);\n    }\n    active--;\n    __btrc_tls.tracking = active;\n    if (acti'
-            've == 0) {\n        __btrc_tls.destroyed_count = 0;\n        size_t stripe'
-            ' = __btrc_arc_my_stripe();\n        if (atomic_fetch_sub_explicit(\n      '
-            '          &__btrc_arc_shared.stripes[stripe].unwinds, 1, memory_order_re'
-            'laxed) <= 0) {\n            fprintf(stderr, "btrc: invalid active unwind '
-            'count\\n");\n            exit(1);\n        }\n    }\n}'
-        ),
-        depends_on=('__btrc_destroyed_tracking', '__btrc_arc_mutation_lock', '__btrc_arc_active_unwinds_state'),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='cycles',
-        name='__btrc_is_destroyed',
-        c_source=(
-            'static int __btrc_is_destroyed(void* ptr) {\n    if (!ptr) return 0;\n    '
-            'if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {\n'
-            '        fprintf(stderr, "btrc: ARC operation after shutdown\\n");\n       '
-            ' exit(1);\n    }\n    for (int i = 0; i < __btrc_tls.destroyed_count; i++)'
-            ' {\n        if (__btrc_tls.destroyed[i] != ptr) continue;\n        return '
-            '1;\n    }\n    return 0;\n}'
-        ),
-        depends_on=('__btrc_destroyed_tracking', '__btrc_arc_mutation_lock'),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_run_cleanups',
-        c_source=(
-            'static inline void __btrc_run_cleanups(int level) {\n    int base = __btr'
-            'c_tls.cleanup_top;\n    while (base >= 0 && __btrc_tls.cleanup_stack[base'
-            '].try_level >= level) base--;\n    base++;\n    if (base > __btrc_tls.clea'
-            'nup_top) return;\n    int count = __btrc_tls.cleanup_top - base + 1;\n    '
-            'if ((size_t)count > SIZE_MAX / sizeof(__btrc_cleanup_entry)) { fprintf(s'
-            'tderr, "btrc: cleanup batch size overflow\\n"); exit(1); }\n    __btrc_cle'
-            'anup_entry* entries = (__btrc_cleanup_entry*)__btrc_safe_realloc(\n      '
-            '  NULL, sizeof(__btrc_cleanup_entry) * (size_t)count);\n    memcpy(entrie'
-            's, &__btrc_tls.cleanup_stack[base],\n        sizeof(__btrc_cleanup_entry)'
-            ' * (size_t)count);\n    __btrc_tls.cleanup_top = base - 1;\n    if ((size_'
-            't)count > SIZE_MAX / sizeof(void*)) { fprintf(stderr, "btrc: cleanup obj'
-            'ect batch size overflow\\n"); exit(1); }\n    void** objects = (void**)__b'
-            'trc_safe_realloc(\n        NULL, sizeof(void*) * (size_t)count);\n    for '
-            '(int i = count - 1; i >= 0; i--) {\n        __btrc_cleanup_entry entry = '
-            'entries[i];\n        objects[i] = ((entry.direct && !entry.fn) || !entry.'
-            'slot || !entry.take)\n            ? NULL : entry.take(entry.slot);\n    }\n'
-            '    char primary_error[sizeof __btrc_tls.error_msg];\n    memcpy(primary_'
-            'error, __btrc_tls.error_msg, sizeof primary_error);\n    __btrc_destroyed'
-            '_tracking_begin();\n    for (int i = count - 1; i >= 0; i--) {\n        __'
-            'btrc_cleanup_entry entry = entries[i];\n        void* object = objects[i]'
-            ';\n        if (!object) continue;\n        if (!entry.direct && __btrc_is_'
-            'destroyed(object)) continue;\n        __btrc_run_cleanup_guarded(entry, o'
-            'bject);\n        memcpy(__btrc_tls.error_msg, primary_error, sizeof prima'
-            'ry_error);\n    }\n    __btrc_flush_cycles_guarded();\n    memcpy(__btrc_tl'
-            's.error_msg, primary_error, sizeof primary_error);\n    __btrc_destroyed_'
-            'tracking_end();\n    free(objects);\n    free(entries);\n}'
-        ),
-        depends_on=('__btrc_cleanup_types', '__btrc_safe_realloc', '__btrc_destroyed_tracking_scope', '__btrc_is_destroyed', '__btrc_run_cleanup_guarded', '__btrc_flush_cycles_guarded'),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_discard_cleanups',
-        c_source=(
-            'static inline void __btrc_discard_cleanups(int level) {\n    while (__btr'
-            'c_tls.cleanup_top >= 0 &&\n           __btrc_tls.cleanup_stack[__btrc_tls'
-            '.cleanup_top].try_level >= level) {\n        __btrc_tls.cleanup_top--;\n  '
-            '  }\n}'
-        ),
-        depends_on=('__btrc_cleanup_types',),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_cleanup_mark',
-        c_source=(
-            'static inline int __btrc_cleanup_mark(void) { return __btrc_tls.cleanup_'
-            'top; }'
-        ),
-        depends_on=('__btrc_cleanup_types',),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_discard_cleanups_to',
-        c_source=(
-            'static inline void __btrc_discard_cleanups_to(int mark) {\n    if (mark <'
-            ' -1 || mark > __btrc_tls.cleanup_top) {\n        fprintf(stderr, "btrc: i'
-            'nvalid cleanup scope marker\\n");\n        exit(1);\n    }\n    __btrc_tls.c'
-            'leanup_top = mark;\n}'
-        ),
-        depends_on=('__btrc_cleanup_types',),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_throw',
-        c_source=(
-            'static _Noreturn void __btrc_throw(const char* msg) {\n    const char* te'
-            'xt = msg ? msg : "Unknown exception";\n    __btrc_copy_error_message(\n   '
-            '     __btrc_tls.error_msg, sizeof __btrc_tls.error_msg, text);\n    if (_'
-            '_btrc_tls.try_top < 0) {\n        __btrc_run_cleanups(-1);\n        fprint'
-            'f(stderr, "Unhandled exception: %s\\n", __btrc_tls.error_msg);\n        ex'
-            'it(1);\n    }\n    __btrc_run_cleanups(__btrc_tls.try_top);\n    int level '
-            '= __btrc_tls.try_top;\n    __btrc_tls.try_top--;\n    longjmp(__btrc_tls.t'
-            'ry_stack[level]->env, 1);\n}'
-        ),
-        depends_on=('__btrc_trycatch_globals', '__btrc_copy_error_message', '__btrc_run_cleanups'),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='trycatch',
-        name='__btrc_try_state_cleanup',
-        c_source=(
-            'static void __btrc_try_state_cleanup(void) {\n    for (int i = 0; i < __b'
-            'trc_tls.try_cap; i++) {\n        free(__btrc_tls.try_stack ? __btrc_tls.t'
-            'ry_stack[i] : NULL);\n    }\n    free(__btrc_tls.try_stack);\n    free(__bt'
-            'rc_tls.cleanup_stack);\n    __btrc_tls.try_stack = NULL;\n    __btrc_tls.c'
-            'leanup_stack = NULL;\n    __btrc_tls.try_cap = 16;\n    __btrc_tls.cleanup'
-            '_cap = 64;\n    __btrc_tls.try_top = -1;\n    __btrc_tls.cleanup_top = -1;'
-            "\n    __btrc_tls.error_msg[0] = '\\0';\n    __btrc_tls.launder_slot = NULL;"
-            '\n}'
-        ),
-        depends_on=('__btrc_trycatch_globals', '__btrc_try_capacity', '__btrc_cleanup_types', '__btrc_cleanup_capacity', '__btrc_launder_state'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -3304,51 +2751,6 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             ' + (unsigned char)*s++; }\n    return h;\n}'
         ),
         depends_on=(),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='cycles',
-        name='__btrc_destroyed_capacity',
-        c_source=(
-            '/* __btrc_tls.destroyed_cap lives in the thread-local record __btrc_tls.'
-            ' */'
-        ),
-        depends_on=('__btrc_tls_state',),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='cycles',
-        name='__btrc_mark_destroyed',
-        c_source=(
-            'static void __btrc_mark_destroyed(void* ptr) {\n    if (!ptr) return;\n   '
-            ' if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {'
-            '\n        fprintf(stderr, "btrc: ARC operation after shutdown\\n");\n      '
-            '  exit(1);\n    }\n    if (!__btrc_tls.tracking) return;\n    if (__btrc_tl'
-            's.destroyed_count < 0 || __btrc_tls.destroyed_cap < 0\n            || __b'
-            'trc_tls.destroyed_count > __btrc_tls.destroyed_cap) {\n        fprintf(st'
-            'derr, "btrc: invalid destroyed tracking capacity\\n");\n        exit(1);\n '
-            '   }\n    for (int i = 0; i < __btrc_tls.destroyed_count; i++) {\n        '
-            'if (__btrc_tls.destroyed[i] != ptr) continue;\n        return;\n    }\n    '
-            'if (__btrc_tls.destroyed_count >= __btrc_tls.destroyed_cap) {\n        if'
-            ' (__btrc_tls.destroyed_cap > INT_MAX / 2) { fprintf(stderr, "btrc: destr'
-            'oyed tracking overflow\\n"); exit(1); }\n        int new_cap = __btrc_tls.'
-            'destroyed_cap ? __btrc_tls.destroyed_cap * 2 : 256;\n        if ((size_t)'
-            'new_cap > SIZE_MAX / sizeof(void*)) { fprintf(stderr, "btrc: destroyed t'
-            'racking size overflow\\n"); exit(1); }\n        size_t bytes = sizeof(void'
-            '*) * (size_t)new_cap;\n        __btrc_tls.destroyed = (void**)__btrc_safe'
-            '_realloc(\n            __btrc_tls.destroyed, bytes);\n        __btrc_tls.d'
-            'estroyed_cap = new_cap;\n    }\n    __btrc_tls.destroyed[__btrc_tls.destro'
-            'yed_count++] = ptr;\n}'
-        ),
-        depends_on=('__btrc_destroyed_tracking', '__btrc_destroyed_capacity', '__btrc_safe_realloc', '__btrc_arc_mutation_lock'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -4253,10 +3655,8 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             '_order_acquire) != 1\n            || atomic_load_explicit(&header->edge_r'
             'c, memory_order_acquire) != 0\n            || header->incoming != NULL) {'
             '\n        __btrc_arc_obj_unlock(object);\n        __btrc_arc_slot_unlock(s'
-            'lot_s);\n        __btrc_arc_mutator_leave(stripe);\n        if (BTRC_ERROR'
-            '_RETURN) {\n            __btrc_error_raise("cannot delete shared managed '
-            'object");\n            return 0;\n        }\n        __btrc_arc_raise_unloc'
-            'ked(\n            type, "cannot delete shared managed object");\n    }\n   '
+            'lot_s);\n        __btrc_arc_mutator_leave(stripe);\n        __btrc_error_r'
+            'aise("cannot delete shared managed object");\n        return 0;\n    }\n   '
             ' if (access(slot_storage, object, NULL, 1) != object) {\n        __btrc_a'
             'rc_obj_unlock(object);\n        __btrc_arc_slot_unlock(slot_s);\n        _'
             '_btrc_arc_mutator_leave(stripe);\n        fprintf(stderr, "btrc: managed '
@@ -4307,10 +3707,8 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'rc, memory_order_acquire) == 1\n        && incoming_unique;\n    if (!owne'
             'r_valid || !unique) {\n        __btrc_arc_unlock_objs(locks, lock_count);'
             '\n        __btrc_arc_slot_unlock(slot_s);\n        __btrc_arc_mutator_leav'
-            'e(stripe);\n        if (BTRC_ERROR_RETURN) {\n            __btrc_error_rai'
-            'se("cannot delete shared managed object");\n            return 0;\n       '
-            ' }\n        __btrc_arc_raise_unlocked(\n            type, "cannot delete s'
-            'hared managed object");\n    }\n    if (access(slot_storage, object, NULL,'
+            'e(stripe);\n        __btrc_error_raise("cannot delete shared managed obje'
+            'ct");\n        return 0;\n    }\n    if (access(slot_storage, object, NULL,'
             ' 1) != object) {\n        __btrc_arc_unlock_objs(locks, lock_count);\n    '
             '    __btrc_arc_slot_unlock(slot_s);\n        __btrc_arc_mutator_leave(str'
             'ipe);\n        fprintf(stderr, "btrc: managed delete slot changed during '
@@ -4571,21 +3969,19 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'static void __btrc_arc_thread_state_finalize(void) {\n    if (atomic_load'
             '_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {\n        fprintf'
             '(stderr, "btrc: ARC operation after shutdown\\n");\n        exit(1);\n    }'
-            '\n    if (__btrc_tls.tracking != 0\n            || __btrc_tls.arc_topology'
-            '_depth != 0\n            || __btrc_tls.arc_draining\n            || __btrc'
-            '_tls.arc_deferred_head\n            || __btrc_tls.arc_deferred_tail\n     '
-            '       || __btrc_tls.abandon_queue\n            || __btrc_tls.abandon_cou'
-            'nt != 0\n            || __btrc_tls.abandon_drain_callback) {\n        fpri'
-            'ntf(stderr, "btrc: ARC thread cleanup during active work\\n");\n        ex'
-            'it(1);\n    }\n    free(__btrc_tls.destroyed);\n    __btrc_tls.destroyed = '
-            'NULL;\n    __btrc_tls.destroyed_count = 0;\n    __btrc_tls.destroyed_cap ='
-            ' 0;\n    free(__btrc_tls.abandon_queue);\n    __btrc_tls.abandon_queue = N'
-            'ULL;\n    __btrc_tls.abandon_count = 0;\n    __btrc_tls.abandon_cap = 0;\n '
-            '   __btrc_tls.abandon_drain_callback = NULL;\n}\nstatic void __btrc_arc_th'
-            'read_state_cleanup(void) {\n    __btrc_arc_drain_pending_abandons();\n    '
-            '__btrc_arc_drain_deferred(1);\n    __btrc_arc_thread_state_finalize();\n}'
+            '\n    if (__btrc_tls.arc_topology_depth != 0\n            || __btrc_tls.ar'
+            'c_draining\n            || __btrc_tls.arc_deferred_head\n            || __'
+            'btrc_tls.arc_deferred_tail\n            || __btrc_tls.abandon_queue\n     '
+            '       || __btrc_tls.abandon_count != 0\n            || __btrc_tls.abando'
+            'n_drain_callback) {\n        fprintf(stderr, "btrc: ARC thread cleanup du'
+            'ring active work\\n");\n        exit(1);\n    }\n    free(__btrc_tls.abandon'
+            '_queue);\n    __btrc_tls.abandon_queue = NULL;\n    __btrc_tls.abandon_cou'
+            'nt = 0;\n    __btrc_tls.abandon_cap = 0;\n    __btrc_tls.abandon_drain_cal'
+            'lback = NULL;\n}\nstatic void __btrc_arc_thread_state_cleanup(void) {\n    '
+            '__btrc_arc_drain_pending_abandons();\n    __btrc_arc_drain_deferred(1);\n '
+            '   __btrc_arc_thread_state_finalize();\n}'
         ),
-        depends_on=('__btrc_arc_abandon_queue_state', '__btrc_arc_abandon_queue_drain', '__btrc_arc_drain', '__btrc_arc_lock_state', '__btrc_arc_snapshot_state', '__btrc_arc_shutdown_state', '__btrc_arc_topology_depth_state', '__btrc_arc_deferred_state', '__btrc_destroyed_tracking', '__btrc_destroyed_capacity'),
+        depends_on=('__btrc_arc_abandon_queue_state', '__btrc_arc_abandon_queue_drain', '__btrc_arc_drain', '__btrc_arc_lock_state', '__btrc_arc_snapshot_state', '__btrc_arc_shutdown_state', '__btrc_arc_topology_depth_state', '__btrc_arc_deferred_state', '__btrc_tls_state'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -4605,42 +4001,40 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'all_mutators();\n    int active_work = 0;\n    for (size_t i = 0; i < __BT'
             'RC_ARC_STRIPE_COUNT; i++) {\n        if (atomic_load_explicit(\n          '
             '          &__btrc_arc_shared.stripes[i].drains, memory_order_acquire) !='
-            ' 0\n                || atomic_load_explicit(\n                    &__btrc_'
-            'arc_shared.stripes[i].unwinds, memory_order_acquire) != 0) {\n           '
-            ' active_work = 1;\n            break;\n        }\n    }\n    if (active_work'
-            '\n            || atomic_load_explicit(\n                &__btrc_arc_snapsh'
-            'otting, memory_order_acquire) != 0\n            || atomic_load_explicit(\n'
-            '                &__btrc_arc_snapshot_pending, memory_order_acquire) != 0'
-            '\n            || __btrc_collecting != 0) {\n        fprintf(stderr, "btrc:'
-            ' ARC cleanup during active work\\n");\n        exit(1);\n    }\n    if (__bt'
-            'rc_arc_any_topology_active()\n            || atomic_load_explicit(&__btrc'
-            '_arc_topology_active, memory_order_acquire) != 0) {\n        fprintf(stde'
-            'rr, "btrc: ARC cleanup during topology mutation\\n");\n        exit(1);\n  '
-            '  }\n    free(__btrc_suspects);\n    free(__btrc_visit_table);\n    free(__'
-            'btrc_destroy_table);\n    free(__btrc_suspect_keys);\n    free(__btrc_susp'
-            'ect_slots);\n    free(__btrc_reverse_queue);\n    free(__btrc_reverse_keys'
-            ');\n    free(__btrc_reverse_marks);\n    free(__btrc_cycle_scratch.vertice'
-            's);\n    free(__btrc_cycle_scratch.edges);\n    free(__btrc_cycle_scratch.'
-            'queue);\n    free(__btrc_cycle_scratch.object_keys);\n    free(__btrc_cycl'
-            'e_scratch.object_values);\n    free(__btrc_cycle_scratch.object_marks);\n '
-            '   free(__btrc_cycle_scratch.slot_keys);\n    free(__btrc_cycle_scratch.s'
-            'lot_values);\n    free(__btrc_cycle_scratch.slot_marks);\n    memset(&__bt'
-            'rc_cycle_scratch, 0, sizeof(__btrc_cycle_scratch));\n    __btrc_suspects '
-            '= NULL;\n    __btrc_visit_table = NULL;\n    __btrc_destroy_table = NULL;\n'
-            '    __btrc_suspect_keys = NULL;\n    __btrc_suspect_slots = NULL;\n    __b'
-            'trc_reverse_queue = NULL;\n    __btrc_reverse_keys = NULL;\n    __btrc_rev'
-            'erse_marks = NULL;\n    __btrc_suspect_count = __btrc_suspect_cap = 0;\n  '
-            '  atomic_store_explicit(&__btrc_suspect_count_atomic, 0, memory_order_re'
-            'lease);\n    __btrc_suspect_key_cap = 0;\n    __btrc_reverse_queue_cap = _'
-            '_btrc_reverse_key_cap = 0;\n    atomic_store_explicit(&__btrc_reverse_cou'
-            'nt, 0, memory_order_release);\n    __btrc_reverse_epoch = 0;\n    if (__bt'
-            'rc_tls.arc_deferred_head || __btrc_tls.arc_deferred_tail\n            || '
-            '__btrc_tls.arc_draining) {\n        fprintf(stderr, "btrc: ARC cleanup du'
-            'ring active drain\\n");\n        exit(1);\n    }\n    atomic_store_explicit('
-            '&__btrc_arc_topology_flush_pending, 0, memory_order_release);\n    __btrc'
-            '_collecting = 0;\n    __btrc_arc_unlock_raw();\n}'
+            ' 0) {\n            active_work = 1;\n            break;\n        }\n    }\n  '
+            '  if (active_work\n            || atomic_load_explicit(\n                &'
+            '__btrc_arc_snapshotting, memory_order_acquire) != 0\n            || atomi'
+            'c_load_explicit(\n                &__btrc_arc_snapshot_pending, memory_or'
+            'der_acquire) != 0\n            || __btrc_collecting != 0) {\n        fprin'
+            'tf(stderr, "btrc: ARC cleanup during active work\\n");\n        exit(1);\n '
+            '   }\n    if (__btrc_arc_any_topology_active()\n            || atomic_load'
+            '_explicit(&__btrc_arc_topology_active, memory_order_acquire) != 0) {\n   '
+            '     fprintf(stderr, "btrc: ARC cleanup during topology mutation\\n");\n  '
+            '      exit(1);\n    }\n    free(__btrc_suspects);\n    free(__btrc_visit_ta'
+            'ble);\n    free(__btrc_destroy_table);\n    free(__btrc_suspect_keys);\n   '
+            ' free(__btrc_suspect_slots);\n    free(__btrc_reverse_queue);\n    free(__'
+            'btrc_reverse_keys);\n    free(__btrc_reverse_marks);\n    free(__btrc_cycl'
+            'e_scratch.vertices);\n    free(__btrc_cycle_scratch.edges);\n    free(__bt'
+            'rc_cycle_scratch.queue);\n    free(__btrc_cycle_scratch.object_keys);\n   '
+            ' free(__btrc_cycle_scratch.object_values);\n    free(__btrc_cycle_scratch'
+            '.object_marks);\n    free(__btrc_cycle_scratch.slot_keys);\n    free(__btr'
+            'c_cycle_scratch.slot_values);\n    free(__btrc_cycle_scratch.slot_marks);'
+            '\n    memset(&__btrc_cycle_scratch, 0, sizeof(__btrc_cycle_scratch));\n   '
+            ' __btrc_suspects = NULL;\n    __btrc_visit_table = NULL;\n    __btrc_destr'
+            'oy_table = NULL;\n    __btrc_suspect_keys = NULL;\n    __btrc_suspect_slot'
+            's = NULL;\n    __btrc_reverse_queue = NULL;\n    __btrc_reverse_keys = NUL'
+            'L;\n    __btrc_reverse_marks = NULL;\n    __btrc_suspect_count = __btrc_su'
+            'spect_cap = 0;\n    atomic_store_explicit(&__btrc_suspect_count_atomic, 0'
+            ', memory_order_release);\n    __btrc_suspect_key_cap = 0;\n    __btrc_reve'
+            'rse_queue_cap = __btrc_reverse_key_cap = 0;\n    atomic_store_explicit(&_'
+            '_btrc_reverse_count, 0, memory_order_release);\n    __btrc_reverse_epoch '
+            '= 0;\n    if (__btrc_tls.arc_deferred_head || __btrc_tls.arc_deferred_tai'
+            'l\n            || __btrc_tls.arc_draining) {\n        fprintf(stderr, "btr'
+            'c: ARC cleanup during active drain\\n");\n        exit(1);\n    }\n    atomi'
+            'c_store_explicit(&__btrc_arc_topology_flush_pending, 0, memory_order_rel'
+            'ease);\n    __btrc_collecting = 0;\n    __btrc_arc_unlock_raw();\n}'
         ),
-        depends_on=('__btrc_flush_cycles', '__btrc_arc_thread_state_cleanup', '__btrc_suspect_capacity', '__btrc_arc_reverse_state', '__btrc_arc_deferred_state', '__btrc_arc_drain', '__btrc_arc_lock_state', '__btrc_arc_snapshot_state', '__btrc_arc_snapshot_gate_state', '__btrc_arc_shutdown_state', '__btrc_arc_active_drains_state', '__btrc_arc_active_unwinds_state', '__btrc_arc_topology_state', '__btrc_cycle_collector_state'),
+        depends_on=('__btrc_flush_cycles', '__btrc_arc_thread_state_cleanup', '__btrc_suspect_capacity', '__btrc_arc_reverse_state', '__btrc_arc_deferred_state', '__btrc_arc_drain', '__btrc_arc_lock_state', '__btrc_arc_snapshot_state', '__btrc_arc_snapshot_gate_state', '__btrc_arc_shutdown_state', '__btrc_arc_active_drains_state', '__btrc_arc_topology_state', '__btrc_cycle_collector_state'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -4996,57 +4390,41 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         category='threads',
         name='__btrc_thread_spawn',
         c_source=(
-            'static int __btrc_thread_guard(\n        __btrc_thread_t* t, __btrc_hook_'
-            "fn hook, void* object) {\n    char error[1024];\n    error[0] = '\\0';\n    "
-            'int failed = __btrc_arc_guard_hook(\n        hook, object, error, sizeof '
-            'error);\n    if (failed && !t->has_worker_error) {\n        memcpy(t->work'
-            'er_error, error, sizeof t->worker_error);\n        t->has_worker_error = '
-            '1;\n    }\n    return failed;\n}\n\nstatic void __btrc_thread_entry_thunk(voi'
-            'd* raw) {\n    __btrc_thread_t* t = (__btrc_thread_t*)raw;\n    t->result '
-            '= t->fn(t->arg);\n}\n\nstatic void __btrc_thread_arc_cleanup_thunk(void* un'
-            'used) {\n    (void)unused;\n    __btrc_arc_thread_state_cleanup();\n}\n\nstat'
-            'ic void* __btrc_thread_wrapper(void* raw) {\n    __btrc_thread_t* t = (__'
-            'btrc_thread_t*)raw;\n    if (BTRC_ERROR_RETURN) {\n        /* Only the ent'
-            "ry can raise: the argument disposer and the thread's\n         * ARC clea"
-            "nup are releases. The depth stays at 1 for the thread's\n         * life,"
-            ' so __btrc_native_thread_invoke refuses a call from a thread\n         * '
-            'btrc owns. */\n        __btrc_tls.native_entry_depth = 1;\n        if (__b'
-            'trc_error_guard(\n                __btrc_thread_entry_thunk, t,\n         '
-            '       t->worker_error, sizeof t->worker_error))\n            t->has_work'
-            'er_error = 1;\n        if (t->dispose_arg) t->dispose_arg(t->arg);\n      '
-            '  t->arg = NULL;\n        t->dispose_arg = NULL;\n        __btrc_arc_threa'
-            'd_state_cleanup();\n        __btrc_try_state_cleanup();\n        return NU'
-            'LL;\n    }\n    (void)__btrc_thread_guard(\n        t, __btrc_thread_entry_'
-            'thunk, t);\n    if (t->dispose_arg)\n        (void)__btrc_thread_guard(t, '
-            't->dispose_arg, t->arg);\n    t->arg = NULL;\n    t->dispose_arg = NULL;\n '
-            '   int cleanup_failed = __btrc_thread_guard(\n        t, __btrc_thread_ar'
-            'c_cleanup_thunk, NULL);\n    if (cleanup_failed)\n        __btrc_arc_threa'
-            'd_state_finalize();\n    __btrc_try_state_cleanup();\n    return NULL;\n}\n\n'
-            'static __btrc_thread_t* __btrc_thread_spawn(\n        void* (*fn)(void*),'
-            ' void* arg,\n        __btrc_thread_arg_dispose dispose_arg,\n        const'
-            ' void* result_context, size_t context_size,\n        __btrc_thread_result'
-            '_dispose dispose_result,\n        __btrc_raise_fn raise_result) {\n    if '
-            '(!fn) { fprintf(stderr, "btrc: cannot spawn a null thread function\\n"); '
-            'exit(1); }\n    if (dispose_arg && !arg) { fprintf(stderr, "btrc: cannot '
-            'dispose a null thread argument\\n"); exit(1); }\n    if ((!result_context)'
-            ' != (context_size == 0) || (result_context && !dispose_result)) { fprint'
-            'f(stderr, "btrc: invalid thread result disposal context\\n"); exit(1); }\n'
-            '    if (raise_result && !dispose_result) { fprintf(stderr, "btrc: invali'
-            'd thread result raise callback\\n"); exit(1); }\n    __btrc_thread_t* t = '
-            '(__btrc_thread_t*)__btrc_safe_realloc(\n        NULL, sizeof(__btrc_threa'
-            'd_t));\n    t->fn = fn;\n    t->arg = arg;\n    t->dispose_arg = dispose_ar'
-            'g;\n    t->result = NULL;\n    t->result_context = NULL;\n    if (context_s'
-            'ize != 0) {\n        t->result_context = __btrc_safe_realloc(NULL, contex'
-            't_size);\n        memcpy(t->result_context, result_context, context_size)'
-            ';\n    }\n    t->dispose_result = dispose_result;\n    t->raise_result = ra'
-            'ise_result;\n    t->raise_worker = BTRC_ERROR_RETURN ? __btrc_error_raise'
-            " : __btrc_throw;\n    t->has_worker_error = 0;\n    t->worker_error[0] = '"
-            "\\0';\n    int err = pthread_create(&t->handle, NULL, __btrc_thread_wrappe"
-            'r, t);\n    if (err != 0) { fprintf(stderr, "btrc: pthread_create failed '
-            '(%d)\\n", err); free(t->result_context); free(t); exit(1); }\n    return t'
-            ';\n}'
+            'static void __btrc_thread_entry_thunk(void* raw) {\n    __btrc_thread_t* '
+            't = (__btrc_thread_t*)raw;\n    t->result = t->fn(t->arg);\n}\n\nstatic void'
+            '* __btrc_thread_wrapper(void* raw) {\n    __btrc_thread_t* t = (__btrc_th'
+            'read_t*)raw;\n    /* Only the entry can raise: the argument disposer and '
+            "the thread's\n     * ARC cleanup are releases. The depth stays at 1 for t"
+            "he thread's\n     * life, so __btrc_native_thread_invoke refuses a call f"
+            'rom a thread\n     * btrc owns. */\n    __btrc_tls.native_entry_depth = 1;'
+            '\n    if (__btrc_error_guard(\n            __btrc_thread_entry_thunk, t,\n '
+            '           t->worker_error, sizeof t->worker_error))\n        t->has_work'
+            'er_error = 1;\n    if (t->dispose_arg) t->dispose_arg(t->arg);\n    t->arg'
+            ' = NULL;\n    t->dispose_arg = NULL;\n    __btrc_arc_thread_state_cleanup('
+            ');\n    return NULL;\n}\n\nstatic __btrc_thread_t* __btrc_thread_spawn(\n    '
+            '    void* (*fn)(void*), void* arg,\n        __btrc_thread_arg_dispose dis'
+            'pose_arg,\n        const void* result_context, size_t context_size,\n     '
+            '   __btrc_thread_result_dispose dispose_result,\n        __btrc_raise_fn '
+            'raise_result) {\n    if (!fn) { fprintf(stderr, "btrc: cannot spawn a nul'
+            'l thread function\\n"); exit(1); }\n    if (dispose_arg && !arg) { fprintf'
+            '(stderr, "btrc: cannot dispose a null thread argument\\n"); exit(1); }\n  '
+            '  if ((!result_context) != (context_size == 0) || (result_context && !di'
+            'spose_result)) { fprintf(stderr, "btrc: invalid thread result disposal c'
+            'ontext\\n"); exit(1); }\n    if (raise_result && !dispose_result) { fprint'
+            'f(stderr, "btrc: invalid thread result raise callback\\n"); exit(1); }\n  '
+            '  __btrc_thread_t* t = (__btrc_thread_t*)__btrc_safe_realloc(\n        NU'
+            'LL, sizeof(__btrc_thread_t));\n    t->fn = fn;\n    t->arg = arg;\n    t->d'
+            'ispose_arg = dispose_arg;\n    t->result = NULL;\n    t->result_context = '
+            'NULL;\n    if (context_size != 0) {\n        t->result_context = __btrc_sa'
+            'fe_realloc(NULL, context_size);\n        memcpy(t->result_context, result'
+            '_context, context_size);\n    }\n    t->dispose_result = dispose_result;\n '
+            '   t->raise_result = raise_result;\n    t->raise_worker = __btrc_error_ra'
+            "ise;\n    t->has_worker_error = 0;\n    t->worker_error[0] = '\\0';\n    int"
+            ' err = pthread_create(&t->handle, NULL, __btrc_thread_wrapper, t);\n    i'
+            'f (err != 0) { fprintf(stderr, "btrc: pthread_create failed (%d)\\n", err'
+            '); free(t->result_context); free(t); exit(1); }\n    return t;\n}'
         ),
-        depends_on=('__btrc_thread_types', '__btrc_safe_realloc', '__btrc_try_state_cleanup', '__btrc_arc_thread_state_cleanup', '__btrc_arc_guard_hook', '__btrc_throw', '__btrc_error_guard', '__btrc_error_raise'),
+        depends_on=('__btrc_thread_types', '__btrc_safe_realloc', '__btrc_arc_thread_state_cleanup', '__btrc_error_guard', '__btrc_error_raise'),
         required_headers=('pthread.h', 'string.h'),
         provided_types=(),
         provided_objects=(),
@@ -5128,51 +4506,23 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
     ),
     GeneratedRuntimeHelperRow(
         category='threads',
-        name='__btrc_thread_dispose_guarded',
-        c_source=(
-            'typedef struct {\n    __btrc_thread_result_dispose callback;\n    void* re'
-            'sult;\n    void* context;\n} __btrc_thread_dispose_call;\nstatic void __btr'
-            'c_thread_dispose_thunk(void* raw) {\n    __btrc_thread_dispose_call* call'
-            ' =\n        (__btrc_thread_dispose_call*)raw;\n    call->callback(call->re'
-            'sult, call->context);\n}\nstatic int __btrc_thread_dispose_guarded(\n      '
-            '  __btrc_thread_result_dispose callback,\n        void* result, void* con'
-            'text,\n        char* error, size_t error_capacity) {\n    __btrc_thread_di'
-            'spose_call call = {callback, result, context};\n    return __btrc_arc_gua'
-            'rd_hook(\n        __btrc_thread_dispose_thunk, &call, error, error_capaci'
-            'ty);\n}'
-        ),
-        depends_on=('__btrc_thread_spawn', '__btrc_arc_guard_hook'),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='threads',
         name='__btrc_thread_join',
         c_source=(
             'static void* __btrc_thread_join(__btrc_thread_t* t) {\n    if (!t) { fpri'
             'ntf(stderr, "btrc: cannot join a consumed thread handle\\n"); exit(1); }\n'
             '    __btrc_thread_finish(t);\n    if (t->has_worker_error) {\n        char'
-            ' worker_error[1024];\n        char dispose_error[1024];\n        dispose_e'
-            "rror[0] = '\\0';\n        memcpy(worker_error, t->worker_error, sizeof wor"
-            'ker_error);\n        __btrc_raise_fn raise = t->raise_worker;\n        if '
-            "(BTRC_ERROR_RETURN) {\n            /* The worker's error is raised in the"
-            ' joining thread and the join\n             * returns no result; the state'
-            'ment after the call tests the flag.\n             * Disposing the result '
-            'is a release and cannot raise. */\n            if (t->dispose_result)\n   '
-            '             t->dispose_result(t->result, t->result_context);\n          '
-            '  __btrc_thread_destroy_handle(t);\n            __btrc_error_reraise(rais'
-            'e, worker_error);\n            return NULL;\n        }\n        if (t->disp'
-            'ose_result)\n            (void)__btrc_thread_dispose_guarded(\n           '
-            '     t->dispose_result, t->result, t->result_context,\n                di'
-            'spose_error, sizeof dispose_error);\n        __btrc_thread_destroy_handle'
-            '(t);\n        __btrc_raise_captured(raise, worker_error);\n    }\n    void*'
-            ' result = t->result;\n    __btrc_thread_destroy_handle(t);\n    return res'
-            'ult;\n}'
+            ' worker_error[1024];\n\n        memcpy(worker_error, t->worker_error, size'
+            'of worker_error);\n        __btrc_raise_fn raise = t->raise_worker;\n     '
+            "   /* The worker's error is raised in the joining thread and the join\n  "
+            '       * returns no result; the statement after the call tests the flag.'
+            '\n         * Disposing the result is a release and cannot raise. */\n     '
+            '   if (t->dispose_result)\n            t->dispose_result(t->result, t->re'
+            'sult_context);\n        __btrc_thread_destroy_handle(t);\n        __btrc_e'
+            'rror_reraise(raise, worker_error);\n        return NULL;\n    }\n    void* '
+            'result = t->result;\n    __btrc_thread_destroy_handle(t);\n    return resu'
+            'lt;\n}'
         ),
-        depends_on=('__btrc_thread_finish', '__btrc_thread_destroy_handle', '__btrc_thread_dispose_guarded', '__btrc_raise_captured', '__btrc_error_reraise'),
+        depends_on=('__btrc_thread_finish', '__btrc_thread_destroy_handle', '__btrc_error_reraise'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -5186,22 +4536,14 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         c_source=(
             'static void __btrc_thread_free(void* raw) {\n    __btrc_thread_t* t = (__'
             'btrc_thread_t*)raw;\n    if (!t) return;\n    __btrc_thread_finish(t);\n   '
-            " char error[1024];\n    error[0] = '\\0';\n    char dispose_error[1024];\n  "
-            "  dispose_error[0] = '\\0';\n    int has_error = t->has_worker_error;\n    "
-            '__btrc_raise_fn raise = t->raise_worker;\n    if (has_error)\n        memc'
-            'py(error, t->worker_error, sizeof error);\n    if (BTRC_ERROR_RETURN) {\n '
-            '       if (t->dispose_result)\n            t->dispose_result(t->result, t'
-            '->result_context);\n        __btrc_thread_destroy_handle(t);\n        if ('
-            'has_error) __btrc_error_reraise(raise, error);\n        return;\n    }\n   '
-            ' int has_dispose_error = t->dispose_result\n        && __btrc_thread_disp'
-            'ose_guarded(\n            t->dispose_result, t->result, t->result_context'
-            ',\n            dispose_error, sizeof dispose_error);\n    if (!has_error &'
-            '& has_dispose_error) {\n        memcpy(error, dispose_error, sizeof error'
-            ');\n        raise = t->raise_result;\n        has_error = 1;\n    }\n    __b'
-            'trc_thread_destroy_handle(t);\n    if (has_error) __btrc_raise_captured(r'
-            'aise, error);\n}'
+            " char error[1024];\n    error[0] = '\\0';\n\n    int has_error = t->has_work"
+            'er_error;\n    __btrc_raise_fn raise = t->raise_worker;\n    if (has_error'
+            ')\n        memcpy(error, t->worker_error, sizeof error);\n    if (t->dispo'
+            'se_result)\n        t->dispose_result(t->result, t->result_context);\n    '
+            '__btrc_thread_destroy_handle(t);\n    if (has_error) __btrc_error_reraise'
+            '(raise, error);\n}'
         ),
-        depends_on=('__btrc_thread_finish', '__btrc_thread_destroy_handle', '__btrc_thread_dispose_guarded', '__btrc_raise_captured', '__btrc_error_reraise'),
+        depends_on=('__btrc_thread_finish', '__btrc_thread_destroy_handle', '__btrc_error_reraise'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -5232,51 +4574,6 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
     ),
     GeneratedRuntimeHelperRow(
         category='threads',
-        name='__btrc_mutex_value_callback_guard',
-        c_source=(
-            'typedef struct {\n    __btrc_mutex_value_callback callback;\n    const voi'
-            'd* storage;\n    __btrc_mutex_value_access access;\n    void* context;\n   '
-            ' void* owner;\n} __btrc_mutex_value_call;\nstatic void __btrc_mutex_value_'
-            'callback_thunk(void* raw) {\n    __btrc_mutex_value_call* call = (__btrc_'
-            'mutex_value_call*)raw;\n    call->callback(\n        call->storage, call->'
-            'access, call->context, call->owner);\n}\nstatic int __btrc_mutex_value_cal'
-            'lback_guard(\n        __btrc_mutex_value_callback callback,\n        const'
-            ' void* storage, __btrc_mutex_value_access access,\n        void* context,'
-            ' void* owner,\n        char* error, size_t error_capacity) {\n    __btrc_m'
-            'utex_value_call call = {\n        callback, storage, access, context, own'
-            'er};\n    return __btrc_arc_guard_hook(\n        __btrc_mutex_value_callba'
-            'ck_thunk,\n        &call, error, error_capacity);\n}'
-        ),
-        depends_on=('__btrc_mutex_val_types', '__btrc_arc_guard_hook'),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='threads',
-        name='__btrc_mutex_finalize_callback_guard',
-        c_source=(
-            'typedef struct {\n    __btrc_mutex_finalize_callback callback;\n    void* '
-            'context;\n} __btrc_mutex_finalize_call;\nstatic void __btrc_mutex_finalize'
-            '_callback_thunk(void* raw) {\n    __btrc_mutex_finalize_call* call =\n    '
-            '    (__btrc_mutex_finalize_call*)raw;\n    call->callback(call->context);'
-            '\n}\nstatic int __btrc_mutex_finalize_callback_guard(\n        __btrc_mutex'
-            '_finalize_callback callback, void* context,\n        char* error, size_t '
-            'error_capacity) {\n    __btrc_mutex_finalize_call call = {callback, conte'
-            'xt};\n    return __btrc_arc_guard_hook(\n        __btrc_mutex_finalize_cal'
-            'lback_thunk,\n        &call, error, error_capacity);\n}'
-        ),
-        depends_on=('__btrc_mutex_val_types', '__btrc_arc_guard_hook'),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='threads',
         name='__btrc_mutex_arc_type',
         c_source=(
             'static void __btrc_mutex_arc_visit(\n        void* object, __btrc_field_v'
@@ -5299,13 +4596,12 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'troy(&m->lock);\n    if (err != 0) {\n        fprintf(stderr, "btrc: mutex'
             ' destroy failed (%d)\\n", err);\n        exit(1);\n    }\n    if (m->release'
             ' && old)\n        m->release(old, m->access, m->context, m);\n    if (topo'
-            'logy)\n        (void)__btrc_arc_topology_leave(topology);\n    __btrc_mark'
-            '_destroyed(m);\n    free(old);\n    free(m->context);\n    free(m);\n}\nstati'
-            'c const __btrc_arc_type __btrc_mutex_arc_descriptor = {\n    __btrc_mutex'
-            '_arc_visit,\n    __btrc_mutex_arc_destroy,\n    NULL, NULL, __btrc_throw, '
-            'NULL, 0\n};'
+            'logy)\n        (void)__btrc_arc_topology_leave(topology);\n    free(old);\n'
+            '    free(m->context);\n    free(m);\n}\nstatic const __btrc_arc_type __btrc'
+            '_mutex_arc_descriptor = {\n    __btrc_mutex_arc_visit,\n    __btrc_mutex_a'
+            'rc_destroy,\n    NULL, NULL, NULL, NULL, 0\n};'
         ),
-        depends_on=('__btrc_mutex_val_types', '__btrc_arc_topology_begin', '__btrc_arc_topology_leave', '__btrc_mark_destroyed', '__btrc_throw'),
+        depends_on=('__btrc_mutex_val_types', '__btrc_arc_topology_begin', '__btrc_arc_topology_leave'),
         required_headers=('stdio.h', 'stdlib.h'),
         provided_types=(),
         provided_objects=('__btrc_mutex_arc_descriptor',),
@@ -5339,20 +4635,12 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             '    m->retain = retain;\n    m->release = release;\n    m->finalize = fina'
             'lize;\n    m->raise = raise;\n    m->arc.rc = 1;\n    m->arc.edge_rc = 0;\n '
             '   m->arc.type = &__btrc_mutex_arc_descriptor;\n    m->arc.state = __BTRC'
-            '_ARC_LIVE;\n    if (BTRC_ERROR_RETURN) {\n        /* Under error returns t'
-            'he value callbacks are a plain retain, which\n         * does not return '
-            'when it fails, and a release, which cannot raise.\n         * No Mutex he'
-            'lper raises. */\n        if (m->retain)\n            m->retain(m->value, m'
-            '->access, m->context, m);\n        return m;\n    }\n    if (m->retain) {\n '
-            "       char error[1024];\n        error[0] = '\\0';\n        if (__btrc_mut"
-            'ex_value_callback_guard(\n                m->retain, m->value, m->access,'
-            ' m->context,\n                m, error, sizeof error)) {\n            __bt'
-            'rc_raise_fn saved_raise = m->raise;\n            (void)pthread_mutex_dest'
-            'roy(&m->lock);\n            free(m->context);\n            free(initial);\n'
-            '            free(m);\n            __btrc_raise_captured(saved_raise, erro'
-            'r);\n        }\n    }\n    return m;\n}'
+            '_ARC_LIVE;\n    /* Under error returns the value callbacks are a plain re'
+            'tain, which\n     * does not return when it fails, and a release, which c'
+            'annot raise.\n     * No Mutex helper raises. */\n    if (m->retain)\n      '
+            '  m->retain(m->value, m->access, m->context, m);\n    return m;\n\n}'
         ),
-        depends_on=('__btrc_mutex_arc_type', '__btrc_mutex_value_callback_guard', '__btrc_raise_captured', '__btrc_safe_realloc'),
+        depends_on=('__btrc_mutex_arc_type', '__btrc_safe_realloc'),
         required_headers=('string.h',),
         provided_types=(),
         provided_objects=(),
@@ -5452,34 +4740,14 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'L;\n    int err = pthread_mutex_lock(&m->lock);\n    if (err != 0) {\n     '
             '   fprintf(stderr, "btrc: mutex lock failed (%d)\\n", err);\n        free('
             'copy);\n        exit(1);\n    }\n    memcpy(copy, m->value, m->size);\n    i'
-            'f (BTRC_ERROR_RETURN) {\n        if (m->retain)\n            m->retain(cop'
-            'y, m->access, m->context, NULL);\n        err = pthread_mutex_unlock(&m->'
-            'lock);\n        if (err != 0) {\n            fprintf(stderr, "btrc: mutex '
-            'unlock failed (%d)\\n", err);\n            free(copy);\n            exit(1)'
-            ';\n        }\n        if (topology && __btrc_arc_topology_leave(topology) '
-            '&& m->finalize)\n            m->finalize(m->context);\n        return copy'
-            ";\n    }\n    char first_error[1024];\n    first_error[0] = '\\0';\n    int r"
-            'etain_failed = m->retain\n        && __btrc_mutex_value_callback_guard(\n '
-            '           m->retain, copy, m->access, m->context,\n            NULL, fir'
-            'st_error, sizeof first_error);\n    int has_error = retain_failed;\n    __'
-            'btrc_raise_fn saved_raise = m->raise;\n    err = pthread_mutex_unlock(&m-'
-            '>lock);\n    if (err != 0) {\n        fprintf(stderr, "btrc: mutex unlock '
-            'failed (%d)\\n", err);\n        free(copy);\n        exit(1);\n    }\n    int'
-            ' should_flush = topology\n        && __btrc_arc_topology_leave(topology);'
-            '\n    if (should_flush && m->finalize) {\n        char finalize_error[1024'
-            "];\n        finalize_error[0] = '\\0';\n        int finalize_failed = __btr"
-            'c_mutex_finalize_callback_guard(\n            m->finalize, m->context,\n  '
-            '          finalize_error, sizeof finalize_error);\n        if (finalize_f'
-            'ailed && !has_error) {\n            memcpy(first_error, finalize_error, s'
-            'izeof first_error);\n            has_error = 1;\n        }\n    }\n    if (h'
-            'as_error) {\n        if (m->release && !retain_failed) {\n            char'
-            " rollback_error[1024];\n            rollback_error[0] = '\\0';\n           "
-            ' (void)__btrc_mutex_value_callback_guard(\n                m->release, co'
-            'py, m->access, m->context,\n                NULL, rollback_error, sizeof '
-            'rollback_error);\n        }\n        free(copy);\n        __btrc_raise_capt'
-            'ured(saved_raise, first_error);\n    }\n    return copy;\n}'
+            'f (m->retain)\n        m->retain(copy, m->access, m->context, NULL);\n    '
+            'err = pthread_mutex_unlock(&m->lock);\n    if (err != 0) {\n        fprint'
+            'f(stderr, "btrc: mutex unlock failed (%d)\\n", err);\n        free(copy);\n'
+            '        exit(1);\n    }\n    if (topology && __btrc_arc_topology_leave(top'
+            'ology) && m->finalize)\n        m->finalize(m->context);\n    return copy;'
+            '\n\n}'
         ),
-        depends_on=('__btrc_mutex_value_callback_guard', '__btrc_mutex_finalize_callback_guard', '__btrc_arc_topology_begin', '__btrc_arc_topology_leave', '__btrc_raise_captured', '__btrc_safe_realloc'),
+        depends_on=('__btrc_arc_topology_begin', '__btrc_arc_topology_leave', '__btrc_safe_realloc', '__btrc_mutex_val_types'),
         required_headers=('string.h',),
         provided_types=(),
         provided_objects=(),
@@ -5496,35 +4764,16 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'logy = m->slot_access\n        ? __btrc_arc_topology_begin() : NULL;\n    '
             'int err = pthread_mutex_lock(&m->lock);\n    if (err != 0) {\n        fpri'
             'ntf(stderr, "btrc: mutex lock failed (%d)\\n", err);\n        free(val);\n '
-            '       exit(1);\n    }\n    if (BTRC_ERROR_RETURN) {\n        if (m->retain'
-            ')\n            m->retain(val, m->access, m->context, m);\n        void* pr'
-            'evious = m->value;\n        m->value = val;\n        err = pthread_mutex_u'
-            'nlock(&m->lock);\n        if (err != 0) {\n            fprintf(stderr, "bt'
-            'rc: mutex unlock failed (%d)\\n", err);\n            exit(1);\n        }\n  '
-            '      if (m->release)\n            m->release(previous, m->access, m->con'
-            'text, m);\n        if (topology && __btrc_arc_topology_leave(topology) &&'
-            ' m->finalize)\n            m->finalize(m->context);\n        free(previous'
-            ');\n        return;\n    }\n    char first_error[1024];\n    first_error[0] '
-            "= '\\0';\n    int has_error = m->retain\n        && __btrc_mutex_value_call"
-            'back_guard(\n            m->retain, val, m->access, m->context, m,\n      '
-            '      first_error, sizeof first_error);\n    void* old = NULL;\n    if (!h'
-            'as_error) {\n        old = m->value;\n        m->value = val;\n    }\n    er'
-            'r = pthread_mutex_unlock(&m->lock);\n    if (err != 0) {\n        fprintf('
-            'stderr, "btrc: mutex unlock failed (%d)\\n", err);\n        exit(1);\n    }'
-            '\n    if (!has_error && m->release)\n        has_error = __btrc_mutex_valu'
-            'e_callback_guard(\n            m->release, old, m->access, m->context, m,'
-            '\n            first_error, sizeof first_error);\n    int should_flush = to'
-            'pology\n        && __btrc_arc_topology_leave(topology);\n    if (should_fl'
-            'ush && m->finalize) {\n        char finalize_error[1024];\n        finaliz'
-            "e_error[0] = '\\0';\n        int finalize_failed = __btrc_mutex_finalize_c"
-            'allback_guard(\n            m->finalize, m->context,\n            finalize'
-            '_error, sizeof finalize_error);\n        if (finalize_failed && !has_erro'
-            'r) {\n            memcpy(first_error, finalize_error, sizeof first_error)'
-            ';\n            has_error = 1;\n        }\n    }\n    __btrc_raise_fn saved_r'
-            'aise = m->raise;\n    free(old ? old : val);\n    if (has_error)\n        _'
-            '_btrc_raise_captured(saved_raise, first_error);\n}'
+            '       exit(1);\n    }\n    if (m->retain)\n        m->retain(val, m->acces'
+            's, m->context, m);\n    void* previous = m->value;\n    m->value = val;\n  '
+            '  err = pthread_mutex_unlock(&m->lock);\n    if (err != 0) {\n        fpri'
+            'ntf(stderr, "btrc: mutex unlock failed (%d)\\n", err);\n        exit(1);\n '
+            '   }\n    if (m->release)\n        m->release(previous, m->access, m->cont'
+            'ext, m);\n    if (topology && __btrc_arc_topology_leave(topology) && m->f'
+            'inalize)\n        m->finalize(m->context);\n    free(previous);\n    return'
+            ';\n\n}'
         ),
-        depends_on=('__btrc_mutex_value_callback_guard', '__btrc_mutex_finalize_callback_guard', '__btrc_arc_topology_begin', '__btrc_arc_topology_leave', '__btrc_raise_captured'),
+        depends_on=('__btrc_arc_topology_begin', '__btrc_arc_topology_leave', '__btrc_mutex_val_types'),
         required_headers=('string.h',),
         provided_types=(),
         provided_objects=(),
@@ -5613,35 +4862,23 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'typedef struct {\n    int (*action)(void*);\n    void* context;\n    int va'
             'lue;\n} __btrc_native_thread_call;\n\nstatic void __btrc_native_thread_call'
             '_thunk(void* raw) {\n    __btrc_native_thread_call* call = (__btrc_native'
-            '_thread_call*)raw;\n    call->value = call->action(call->context);\n}\n\nsta'
-            'tic void __btrc_native_thread_cleanup_thunk(void* unused) {\n    (void)un'
-            'used;\n    __btrc_arc_thread_state_cleanup();\n}\n\n/* A call-only entry on '
-            "a foreign thread, never inside an active BTRC frame.\n * The callback's m"
-            'anaged scopes unwind before its thread-local state is freed.\n * Neither '
-            'a callback exception nor a cleanup exception crosses the C boundary. */\n'
-            'static int __btrc_native_thread_invoke(\n        int (*action)(void*), vo'
-            'id* context, int* result) {\n    if (BTRC_ERROR_RETURN) {\n        /* Refu'
-            'ses a nested entry and an entry from a thread btrc owns: this\n         *'
-            " call frees the thread's managed state when it finishes. The\n         * "
-            "action's message is discarded. */\n        if (!action || !result || __bt"
-            'rc_tls.native_entry_depth != 0\n                || __btrc_tls.error_pendi'
-            'ng) return 1;\n        *result = 0;\n        __btrc_native_thread_call ent'
-            'ry = {action, context, 0};\n        __btrc_tls.native_entry_depth++;\n    '
-            '    int entry_failed = __btrc_error_guard(\n            __btrc_native_thr'
-            'ead_call_thunk, &entry, NULL, 0);\n        __btrc_arc_thread_state_cleanu'
-            'p();\n        __btrc_tls.native_entry_depth--;\n        __btrc_try_state_c'
-            'leanup();\n        if (entry_failed) return 1;\n        *result = entry.va'
-            'lue;\n        return 0;\n    }\n    if (!action || !result || __btrc_tls.tr'
-            'y_top != -1\n            || __btrc_tls.cleanup_top != -1) return 1;\n    *'
-            'result = 0;\n    __btrc_native_thread_call call = {action, context, 0};\n '
-            '   int failed = __btrc_arc_guard_hook(\n        __btrc_native_thread_call'
-            '_thunk, &call, NULL, 0);\n    int cleanup_failed = __btrc_arc_guard_hook('
-            '\n        __btrc_native_thread_cleanup_thunk, NULL, NULL, 0);\n    if (cle'
-            'anup_failed) __btrc_arc_thread_state_finalize();\n    __btrc_try_state_cl'
-            'eanup();\n    if (failed || cleanup_failed) return 1;\n    *result = call.'
-            'value;\n    return 0;\n}'
+            '_thread_call*)raw;\n    call->value = call->action(call->context);\n}\n\n/* '
+            'A call-only entry on a foreign thread, never inside an active BTRC frame'
+            ".\n * The callback's managed scopes unwind before its thread-local state "
+            'is freed.\n * Neither a callback exception nor a cleanup exception crosse'
+            's the C boundary. */\nstatic int __btrc_native_thread_invoke(\n        int'
+            ' (*action)(void*), void* context, int* result) {\n    /* Refuses a nested'
+            ' entry and an entry from a thread btrc owns: this\n     * call frees the '
+            "thread's managed state when it finishes. The\n     * action's message is "
+            'discarded. */\n    if (!action || !result || __btrc_tls.native_entry_dept'
+            'h != 0\n            || __btrc_tls.error_pending) return 1;\n    *result = '
+            '0;\n    __btrc_native_thread_call entry = {action, context, 0};\n    __btr'
+            'c_tls.native_entry_depth++;\n    int entry_failed = __btrc_error_guard(\n '
+            '       __btrc_native_thread_call_thunk, &entry, NULL, 0);\n    __btrc_arc'
+            '_thread_state_cleanup();\n    __btrc_tls.native_entry_depth--;\n    if (en'
+            'try_failed) return 1;\n    *result = entry.value;\n    return 0;\n}'
         ),
-        depends_on=('__btrc_arc_guard_hook', '__btrc_arc_thread_state_cleanup', '__btrc_try_state_cleanup', '__btrc_error_guard'),
+        depends_on=('__btrc_arc_thread_state_cleanup', '__btrc_error_guard'),
         required_headers=(),
         provided_types=(),
         provided_objects=(),
@@ -13429,6 +12666,56 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         source_visible=False,
         realtime_effect='safe',
     ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_uintBitsToFloat_uint',
+        c_source=(
+            'static inline float __btrc_gpu_uintBitsToFloat_uint(uint32_t value) {\n  '
+            '  float result;\n    _Static_assert(sizeof(result) == sizeof(value), "bit'
+            ' reinterpretation requires a 32-bit float");\n    memcpy(&result, &value,'
+            ' sizeof(result));\n    return result;\n}'
+        ),
+        depends_on=(),
+        required_headers=('stdint.h', 'string.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_floatBitsToUint_float',
+        c_source=(
+            'static inline uint32_t __btrc_gpu_floatBitsToUint_float(float value) {\n '
+            '   uint32_t result;\n    _Static_assert(sizeof(result) == sizeof(value), '
+            '"bit reinterpretation requires a 32-bit float");\n    memcpy(&result, &va'
+            'lue, sizeof(result));\n    return result;\n}'
+        ),
+        depends_on=(),
+        required_headers=('stdint.h', 'string.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_require_element_size',
+        c_source=(
+            '/* A typed GPU call binds an erased IGPUBuffer only when its elements ha'
+            "ve the\n * shader's size; on a mismatch the call raises its message. */\ns"
+            'tatic inline void __btrc_gpu_require_element_size(int actual, int expect'
+            'ed, const char* message) {\n    if (actual != expected) __btrc_error_rais'
+            'e(message);\n}'
+        ),
+        depends_on=('__btrc_error_raise',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='unknown',
+        error_effect=('raise',),
+    ),
 )
 
 INTRINSIC_EFFECT_ROWS: tuple[GeneratedIntrinsicEffectRow, ...] = (
@@ -13464,7 +12751,6 @@ C_RUNTIME_CALLS: tuple[str, ...] = (
     'isalpha',
     'isdigit',
     'isspace',
-    'longjmp',
     'malloc',
     'memcmp',
     'memcpy',
@@ -13476,7 +12762,6 @@ C_RUNTIME_CALLS: tuple[str, ...] = (
     'qsort',
     'realloc',
     'round',
-    'setjmp',
     'sin',
     'snprintf',
     'sqrt',
@@ -13548,7 +12833,6 @@ RUNTIME_CALL_FEATURES: tuple[tuple[str, str], ...] = (
 
 HEADER_FEATURES: tuple[tuple[str, str], ...] = (
     ('pthread.h', 'BTRC_RT_NEEDS_PTHREAD'),
-    ('setjmp.h', 'BTRC_RT_NEEDS_SETJMP'),
 )
 
 RUNTIME_HEADER = (
@@ -13583,376 +12867,369 @@ RUNTIME_HEADER = (
     ' /* malloc, calloc, realloc, free, abort, exit   */\n#include <string.h> '
     '  /* mem*, str*                                   */\n#include <ctype.h> '
     '   /* isspace, isdigit, isalpha, tolower, toupper  */\n#include <math.h> '
-    '    /* sqrt, sin, cos, pow, floor, ceil, round, ... */\n#include <setjmp.'
-    'h>   /* setjmp, longjmp  (btrc try/catch)            */\n#ifdef BTRC_RT_N'
-    'EEDS_PTHREAD\n#include <pthread.h>  /* Thread<T>, Mutex<T>, spawn        '
-    '            */\n#endif\n\n#else\n/* ========================================'
-    '================================= *\n *  FREESTANDING TARGET — you provid'
-    'e every symbol below.                    *\n *                           '
-    '                                                *\n *  This is the core e'
-    'xternal surface of the btrc runtime. Optional stdlib    *\n *  modules (f'
-    'ilesystem, sockets, native UI, etc.) come through the platform *\n *  hea'
-    'der hook below. Anything unreachable can remain unimplemented.        *\n'
-    ' * ====================================================================='
-    '==== */\n\n/* One target-owned umbrella header may provide POSIX/native ty'
-    'pes, constants,\n * macros, and declarations used by the selected stdlib '
-    'modules. */\n#ifdef BTRC_RT_PLATFORM_HEADER\n#include BTRC_RT_PLATFORM_HEA'
-    'DER\n#endif\n\n/* -- Memory -----------------------------------------------'
-    '--------------- *\n *  malloc / calloc / realloc / free\n *  kernel:  kmal'
-    'loc(n, GFP_KERNEL) / kcalloc / krealloc / kfree\n *  Note: malloc must pr'
-    'ovide max-align storage; calloc must zero it.         */\nvoid *malloc(si'
-    'ze_t);\nvoid *calloc(size_t, size_t);\nvoid *realloc(void *, size_t);\nvoid'
-    '  free(void *);\n\n/* -- Formatted output --------------------------------'
-    '-------------------- *\n *  print/println -> printf; f-strings & number->'
-    'string -> snprintf;\n *  uncaught-error & assert messages -> fprintf(stde'
-    'rr, ...).\n *  kernel:  printf->printk; fprintf(stderr,...)->pr_err(...);'
-    '\n *           snprintf is provided by the kernel as-is.                 '
-    '      */\nint printf(const char *, ...);\nint snprintf(char *, size_t, con'
-    'st char *, ...);\nint fprintf(void *, const char *, ...);   /* stream arg'
-    ' is opaque here */\nextern void *stderr;                       /* unused '
-    'if you remap fprintf */\n\n/* -- Memory & string ops (kernel provides all '
-    'of these by the same name) - */\nvoid  *memcpy(void *, const void *, size'
-    '_t);\nvoid  *memmove(void *, const void *, size_t);\nvoid  *memset(void *,'
-    ' int, size_t);\nint    memcmp(const void *, const void *, size_t);\nsize_t'
-    ' strlen(const char *);\nint    strcmp(const char *, const char *);\nint   '
-    ' strncmp(const char *, const char *, size_t);\nchar  *strcpy(char *, cons'
-    't char *);\nchar  *strncpy(char *, const char *, size_t);\nchar  *strstr(c'
-    'onst char *, const char *);\nchar  *strchr(const char *, int);\nfloat  str'
-    'tof(const char *, char **);\ndouble strtod(const char *, char **);\n\n/* --'
-    ' Character classification (kernel: linux/ctype.h) -------------------- *'
-    '/\nint isspace(int);\nint isdigit(int);\nint isalpha(int);\nint tolower(int)'
-    ';\nint toupper(int);\n\n/* -- Abnormal termination ------------------------'
-    '------------------------ *\n *  Uncaught btrc errors call exit()/abort().'
-    '\n *  kernel:  route to BUG()/panic() or a controlled module-unload path.'
-    '      */\n_Noreturn void abort(void);\n_Noreturn void exit(int);\n\n/* -- Fl'
-    'oating-point math (only if the program uses the Math module) ------ *\n *'
-    '  kernel: no libm — supply your own or avoid floating point in-kernel.  '
-    '   */\ndouble sqrt(double);\ndouble pow(double, double);\ndouble sin(double'
-    ');\ndouble cos(double);\ndouble floor(double);\ndouble ceil(double);\ndouble'
-    ' round(double);\ndouble fmod(double, double);\ndouble fabs(double);\n\n/* --'
-    ' Non-local control flow (only if the program uses try/catch) --------- *'
-    '\n *  jmp_buf is target-specific and cannot be guessed portably. Name a s'
-    'him\n *  that owns its type plus setjmp/longjmp declarations and implemen'
-    'tation.  */\n#ifdef BTRC_RT_NEEDS_SETJMP\n#ifndef BTRC_RT_SETJMP_HEADER\n#e'
-    'rror "try/catch freestanding builds require BTRC_RT_SETJMP_HEADER"\n#endi'
-    'f\n#include BTRC_RT_SETJMP_HEADER\n#endif\n\n/* -- Threads (Thread<T>/Mutex<'
-    'T>) ---------------------------------------- *\n *  Backed by pthreads. A'
-    ' freestanding program using threads must name a\n *  compatible shim head'
-    'er, for example:\n *    -DBTRC_RT_PTHREAD_HEADER=\'"my_pthread_shim.h"\'\n *'
-    '  The shim owns pthread_t/pthread_mutex_t and every pthread_* declaratio'
-    'n.  */\n#ifdef BTRC_RT_NEEDS_PTHREAD\n#ifndef BTRC_RT_PTHREAD_HEADER\n#erro'
-    'r "threaded freestanding builds require BTRC_RT_PTHREAD_HEADER"\n#endif\n#'
-    'include BTRC_RT_PTHREAD_HEADER\n#endif\n\n#ifdef BTRC_FREESTANDING_IMPL\n/* '
-    '======================================================== *\n * REFERENCE '
-    'RUNTIME — a self-contained core implementation with no libc.   *\n * Defi'
-    'ne BTRC_FREESTANDING_IMPL in exactly one translation unit.            *\n'
-    ' * Replace BTRC_RT_PUTS/BTRC_RT_TRAP and the bump allocator for real tar'
-    'gets. *\n * Floating formatted-output precision is intentionally bounded '
-    'to 18 digits. *\n * Try/catch and threads intentionally require target-pr'
-    'ovided shims.         *\n * ============================================='
-    '============================ */\n#include <stdarg.h>   /* freestanding-co'
-    'nforming per C11 7.16 */\n\nvoid *memset(void *dest, int value, size_t cou'
-    'nt) {\n    unsigned char *out = dest;\n    while (count-- > 0U) *out++ = ('
-    'unsigned char)value;\n    return dest;\n}\n\nvoid *memcpy(void *dest, const '
-    'void *source, size_t count) {\n    unsigned char *out = dest;\n    const u'
-    'nsigned char *in = source;\n    while (count-- > 0U) *out++ = *in++;\n    '
-    'return dest;\n}\n\nvoid *memmove(void *dest, const void *source, size_t cou'
-    'nt) {\n    unsigned char *out = dest;\n    const unsigned char *in = sourc'
-    'e;\n    uintptr_t out_address = (uintptr_t)dest;\n    uintptr_t in_address'
-    ' = (uintptr_t)source;\n    if (out_address <= in_address || out_address -'
-    ' in_address >= count) {\n        while (count-- > 0U) *out++ = *in++;\n   '
-    ' } else {\n        out += count;\n        in += count;\n        while (coun'
-    't-- > 0U) *--out = *--in;\n    }\n    return dest;\n}\n\nint memcmp(const voi'
-    'd *left, const void *right, size_t count) {\n    const unsigned char *a ='
-    ' left;\n    const unsigned char *b = right;\n    while (count-- > 0U) {\n  '
-    '      if (*a != *b) return (int)*a - (int)*b;\n        a++;\n        b++;\n'
-    '    }\n    return 0;\n}\n\n#ifndef BTRC_RT_ARENA_BYTES\n#define BTRC_RT_ARENA'
-    '_BYTES (1u << 22)\n#endif\n#define BTRC_RT_ALIGNMENT ((size_t)_Alignof(max'
-    '_align_t))\n#define BTRC_RT_HEADER_BYTES \\\n    ((sizeof(size_t) + BTRC_RT'
-    '_ALIGNMENT - 1U) / BTRC_RT_ALIGNMENT * BTRC_RT_ALIGNMENT)\nstatic union {'
-    '\n    max_align_t alignment;\n    unsigned char bytes[BTRC_RT_ARENA_BYTES]'
-    ';\n} __btrc_arena;\nstatic size_t __btrc_arena_offset = 0U;\n\nvoid *malloc('
-    'size_t size) {\n    if (size > SIZE_MAX - (BTRC_RT_ALIGNMENT - 1U)) retur'
-    'n (void *)0;\n    size_t aligned = (size + BTRC_RT_ALIGNMENT - 1U)\n      '
-    '  / BTRC_RT_ALIGNMENT * BTRC_RT_ALIGNMENT;\n    if (aligned > SIZE_MAX - '
-    'BTRC_RT_HEADER_BYTES) return (void *)0;\n    size_t total = BTRC_RT_HEADE'
-    'R_BYTES + aligned;\n    if (total > sizeof __btrc_arena.bytes - __btrc_ar'
-    'ena_offset) return (void *)0;\n    unsigned char *block = __btrc_arena.by'
-    'tes + __btrc_arena_offset;\n    __btrc_arena_offset += total;\n    memcpy('
-    'block, &size, sizeof size);\n    return block + BTRC_RT_HEADER_BYTES;\n}\n\n'
-    'void free(void *pointer) { (void)pointer; }\n\nvoid *calloc(size_t count, '
-    'size_t size) {\n    if (size != 0U && count > SIZE_MAX / size) return (vo'
-    'id *)0;\n    size_t total = count * size;\n    void *result = malloc(total'
-    ');\n    if (result) memset(result, 0, total);\n    return result;\n}\n\nvoid '
-    '*realloc(void *pointer, size_t size) {\n    if (!pointer) return malloc(s'
-    'ize);\n    size_t old_size = 0U;\n    memcpy(&old_size, (unsigned char *)p'
-    'ointer - BTRC_RT_HEADER_BYTES, sizeof old_size);\n    void *result = mall'
-    'oc(size);\n    if (result) memcpy(result, pointer, old_size < size ? old_'
-    'size : size);\n    return result;\n}\n\nsize_t strlen(const char *value) {\n '
-    '   const char *end = value;\n    while (*end) end++;\n    return (size_t)('
-    'end - value);\n}\n\nint strcmp(const char *left, const char *right) {\n    w'
-    'hile (*left && *left == *right) { left++; right++; }\n    return (int)(un'
-    'signed char)*left - (int)(unsigned char)*right;\n}\n\nint strncmp(const cha'
-    'r *left, const char *right, size_t count) {\n    while (count > 0U && *le'
-    'ft && *left == *right) { left++; right++; count--; }\n    return count ? '
-    '(int)(unsigned char)*left - (int)(unsigned char)*right : 0;\n}\n\nchar *str'
-    'cpy(char *dest, const char *source) {\n    char *result = dest;\n    while'
-    " ((*dest++ = *source++) != '\\0') {}\n    return result;\n}\n\nchar *strncpy("
-    'char *dest, const char *source, size_t count) {\n    size_t index = 0U;\n '
-    "   while (index < count && source[index] != '\\0') {\n        dest[index] "
-    '= source[index];\n        index++;\n    }\n    while (index < count) dest[i'
-    "ndex++] = '\\0';\n    return dest;\n}\n\nchar *strchr(const char *value, int "
-    'needle) {\n    do {\n        if (*value == (char)needle) return (char *)va'
-    "lue;\n    } while (*value++ != '\\0');\n    return (char *)0;\n}\n\nchar *strs"
-    'tr(const char *haystack, const char *needle) {\n    if (!*needle) return '
-    '(char *)haystack;\n    for (; *haystack; haystack++) {\n        const char'
-    ' *left = haystack;\n        const char *right = needle;\n        while (*l'
-    'eft && *right && *left == *right) { left++; right++; }\n        if (!*rig'
-    'ht) return (char *)haystack;\n    }\n    return (char *)0;\n}\n\nint isspace('
-    "int value) {\n    return value == ' ' || value == '\\t' || value == '\\n'\n "
-    "       || value == '\\r' || value == '\\v' || value == '\\f';\n}\nint isdigit"
-    "(int value) { return value >= '0' && value <= '9'; }\nint isalpha(int val"
-    "ue) {\n    return (value >= 'a' && value <= 'z') || (value >= 'A' && valu"
-    "e <= 'Z');\n}\nint tolower(int value) { return value >= 'A' && value <= 'Z"
-    "' ? value + 32 : value; }\nint toupper(int value) { return value >= 'a' &"
-    "& value <= 'z' ? value - 32 : value; }\n\nstatic long double __btrc_rt_par"
-    'se_real(const char *text, char **end_pointer) {\n    const char *start = '
-    'text;\n    while (isspace((unsigned char)*text)) text++;\n    bool negativ'
-    "e = false;\n    if (*text == '-' || *text == '+') { negative = *text == '"
-    "-'; text++; }\n    long double value = 0.0L;\n    bool any = false;\n    wh"
-    'ile (isdigit((unsigned char)*text)) {\n        unsigned int digit = (unsi'
-    "gned int)(*text++ - '0');\n        any = true;\n        value = value > (L"
-    'DBL_MAX - (long double)digit) / 10.0L\n            ? LDBL_MAX : value * 1'
-    "0.0L + (long double)digit;\n    }\n    if (*text == '.') {\n        const c"
-    'har *fraction_start = text++;\n        long double scale = 0.1L;\n        '
-    'while (isdigit((unsigned char)*text)) {\n            unsigned int digit ='
-    " (unsigned int)(*text++ - '0');\n            any = true;\n            if ("
-    'value < LDBL_MAX) value += (long double)digit * scale;\n            scale'
-    ' /= 10.0L;\n        }\n        if (!any) text = fraction_start;\n    }\n    '
-    "if (any && (*text == 'e' || *text == 'E')) {\n        const char *exponen"
-    't_start = text++;\n        bool exponent_negative = false;\n        if (*t'
-    "ext == '-' || *text == '+') {\n            exponent_negative = *text == '"
-    "-';\n            text++;\n        }\n        int exponent = 0;\n        bool"
-    ' exponent_any = false;\n        while (isdigit((unsigned char)*text)) {\n '
-    '           exponent_any = true;\n            if (exponent <= 999) exponen'
-    "t = exponent * 10 + (*text - '0');\n            else exponent = 10000;\n  "
-    '          text++;\n        }\n        if (!exponent_any) text = exponent_s'
-    'tart;\n        else if (exponent_negative) while (exponent-- > 0 && value'
-    ' != 0.0L) value /= 10.0L;\n        else while (exponent-- > 0 && value < '
-    'LDBL_MAX) {\n            value = value > LDBL_MAX / 10.0L ? LDBL_MAX : va'
-    'lue * 10.0L;\n        }\n    }\n    if (end_pointer) *end_pointer = (char *'
-    ')(any ? text : start);\n    if (!any) return 0.0L;\n    return negative ? '
-    '-value : value;\n}\n\nfloat strtof(const char *text, char **end_pointer) {\n'
-    '    return (float)__btrc_rt_parse_real(text, end_pointer);\n}\ndouble strt'
-    'od(const char *text, char **end_pointer) {\n    return (double)__btrc_rt_'
-    'parse_real(text, end_pointer);\n}\n\n#ifndef BTRC_RT_PUTS\nvoid __btrc_rt_pu'
-    'ts(const char *text, size_t length) { (void)text; (void)length; }\n#defin'
-    'e BTRC_RT_PUTS __btrc_rt_puts\n#endif\n#ifndef BTRC_RT_TRAP\n_Noreturn void'
-    ' __btrc_rt_trap(void) { for (;;) {} }\n#define BTRC_RT_TRAP __btrc_rt_tra'
-    'p\n#endif\n_Noreturn void abort(void) { BTRC_RT_TRAP(); for (;;) {} }\n_Nor'
-    'eturn void exit(int code) { (void)code; BTRC_RT_TRAP(); for (;;) {} }\nvo'
-    'id *stderr = (void *)0;\n\ntypedef struct {\n    char *out;\n    size_t cap;'
-    '\n    size_t pos;\n} __btrc_rt_sink;\n\nstatic void __btrc_rt_put(__btrc_rt_'
-    'sink *sink, char value) {\n    if (sink->out && sink->pos + 1U < sink->ca'
-    'p) sink->out[sink->pos] = value;\n    sink->pos++;\n}\n\nstatic void __btrc_'
-    'rt_pad(__btrc_rt_sink *sink, char value, int count) {\n    while (count--'
-    ' > 0) __btrc_rt_put(sink, value);\n}\n\nstatic int __btrc_rt_digits(\n      '
-    '  char *reversed, uintmax_t value, unsigned int base, bool upper) {\n    '
-    'const char *alphabet = upper\n        ? "0123456789ABCDEFGHIJKLMNOPQRSTUV'
-    'WXYZ"\n        : "0123456789abcdefghijklmnopqrstuvwxyz";\n    int length ='
-    ' 0;\n    do {\n        reversed[length++] = alphabet[value % base];\n      '
-    '  value /= base;\n    } while (value != 0U);\n    return length;\n}\n\nstatic'
-    ' void __btrc_rt_emit_integer(\n        __btrc_rt_sink *sink, uintmax_t va'
-    'lue, bool negative,\n        unsigned int base, bool upper, bool alternat'
-    'e, int width,\n        int precision, bool zero, bool left, bool plus, bo'
-    'ol space) {\n    char reversed[sizeof(uintmax_t) * CHAR_BIT + 1U];\n    in'
-    't digits = value == 0U && precision == 0\n        ? 0 : __btrc_rt_digits('
-    "reversed, value, base, upper);\n    char sign = negative ? '-' : plus ? '"
-    '+\' : space ? \' \' : \'\\0\';\n    const char *prefix = "";\n    int prefix_len'
-    'gth = sign ? 1 : 0;\n    if (alternate && value != 0U && base == 16U) {\n '
-    '       prefix = upper ? "0X" : "0x";\n        prefix_length += 2;\n    } e'
-    'lse if (alternate && base == 8U && (digits == 0 || reversed[digits - 1] '
-    '!= \'0\')) {\n        prefix = "0";\n        prefix_length += 1;\n    }\n    i'
-    'nt leading_zeroes = precision > digits ? precision - digits : 0;\n    int'
-    ' padding = width - prefix_length - leading_zeroes - digits;\n    if (!lef'
-    "t && (!zero || precision >= 0)) __btrc_rt_pad(sink, ' ', padding);\n    i"
-    'f (sign) __btrc_rt_put(sink, sign);\n    while (*prefix) __btrc_rt_put(si'
-    'nk, *prefix++);\n    if (!left && zero && precision < 0) __btrc_rt_pad(si'
-    "nk, '0', padding);\n    __btrc_rt_pad(sink, '0', leading_zeroes);\n    whi"
-    'le (digits-- > 0) __btrc_rt_put(sink, reversed[digits]);\n    if (left) _'
-    "_btrc_rt_pad(sink, ' ', padding);\n}\n\n\nstatic int __btrc_rt_normalize(lon"
-    'g double *value) {\n    int exponent = 0;\n    if (*value == 0.0L) return '
-    '0;\n    while (*value >= 10.0L) { *value /= 10.0L; exponent++; }\n    whil'
-    'e (*value < 1.0L) { *value *= 10.0L; exponent--; }\n    return exponent;\n'
-    '}\n\nstatic int __btrc_rt_next_digit(long double *value) {\n    int digit ='
-    ' (int)*value;\n    if (digit < 0) digit = 0;\n    if (digit > 9) digit = 9'
-    ';\n    *value = (*value - (long double)digit) * 10.0L;\n    if (*value < 0'
-    '.0L) *value = 0.0L;\n    return digit;\n}\n\nstatic void __btrc_rt_emit_expo'
-    'nent(\n        __btrc_rt_sink *sink, int exponent, bool upper) {\n    char'
-    " reversed[16];\n    int length;\n    __btrc_rt_put(sink, upper ? 'E' : 'e'"
-    ");\n    if (exponent < 0) { __btrc_rt_put(sink, '-'); exponent = -exponen"
-    "t; }\n    else __btrc_rt_put(sink, '+');\n    length = __btrc_rt_digits(re"
-    'versed, (uintmax_t)exponent, 10U, false);\n    if (length < 2) __btrc_rt_'
-    "put(sink, '0');\n    while (length-- > 0) __btrc_rt_put(sink, reversed[le"
-    'ngth]);\n}\n\nstatic void __btrc_rt_emit_fixed_body(\n        __btrc_rt_sink'
-    ' *sink, long double value, int precision) {\n    long double rounding = 0'
-    '.5L;\n    for (int i = 0; i < precision; ++i) rounding /= 10.0L;\n    long'
-    ' double rounded = value + rounding;\n    if (rounded != 0.0L && rounded +'
-    ' rounded == rounded) rounded = value;\n    value = rounded;\n    int expon'
-    'ent = __btrc_rt_normalize(&value);\n    if (rounded == 0.0L || exponent <'
-    " 0) {\n        __btrc_rt_put(sink, '0');\n    } else {\n        for (int pl"
-    'ace = exponent; place >= 0; --place)\n            __btrc_rt_put(sink, (ch'
-    "ar)('0' + __btrc_rt_next_digit(&value)));\n    }\n    if (precision <= 0) "
-    "return;\n    __btrc_rt_put(sink, '.');\n    for (int place = -1; place >= "
-    '-precision; --place) {\n        int digit = place > exponent || rounded ='
-    '= 0.0L\n            ? 0 : __btrc_rt_next_digit(&value);\n        __btrc_rt'
-    "_put(sink, (char)('0' + digit));\n    }\n}\n\nstatic int __btrc_rt_significa"
-    'nt_digits(\n        long double *value, int count, unsigned char *digits)'
-    ' {\n    if (*value == 0.0L) {\n        for (int i = 0; i < count; ++i) dig'
-    'its[i] = 0U;\n        return 0;\n    }\n    int exponent = __btrc_rt_normal'
-    'ize(value);\n    long double rounding = 0.5L;\n    for (int i = 1; i < cou'
-    'nt; ++i) rounding /= 10.0L;\n    *value += rounding;\n    if (*value >= 10'
-    '.0L) { *value /= 10.0L; exponent++; }\n    for (int i = 0; i < count; ++i'
-    ')\n        digits[i] = (unsigned char)__btrc_rt_next_digit(value);\n    re'
-    'turn exponent;\n}\n\nstatic void __btrc_rt_emit_scientific_body(\n        __'
-    'btrc_rt_sink *sink, long double value, int precision, bool upper) {\n    '
-    'unsigned char digits[20];\n    int count = precision + 1;\n    int exponen'
-    't = __btrc_rt_significant_digits(&value, count, digits);\n    __btrc_rt_p'
-    "ut(sink, (char)('0' + digits[0]));\n    if (precision > 0) {\n        __bt"
-    "rc_rt_put(sink, '.');\n        for (int i = 1; i < count; ++i)\n          "
-    "  __btrc_rt_put(sink, (char)('0' + digits[i]));\n    }\n    __btrc_rt_emit"
-    '_exponent(sink, exponent, upper);\n}\n\nstatic void __btrc_rt_emit_general_'
-    'body(\n        __btrc_rt_sink *sink, long double value, int precision,\n  '
-    '      bool upper, bool alternate) {\n    unsigned char digits[18];\n    in'
-    't exponent = __btrc_rt_significant_digits(&value, precision, digits);\n  '
-    '  int last = precision - 1;\n    if (!alternate) while (last >= 0 && digi'
-    "ts[last] == 0) last--;\n    if (last < 0) { __btrc_rt_put(sink, '0'); ret"
-    'urn; }\n    if (exponent < -4 || exponent >= precision) {\n        __btrc_'
-    "rt_put(sink, (char)('0' + digits[0]));\n        if (last > 0 || alternate"
-    ") {\n            __btrc_rt_put(sink, '.');\n            for (int i = 1; i "
-    "<= last; ++i)\n                __btrc_rt_put(sink, (char)('0' + digits[i]"
-    '));\n        }\n        __btrc_rt_emit_exponent(sink, exponent, upper);\n  '
-    '      return;\n    }\n    if (exponent < 0) {\n        __btrc_rt_put(sink, '
-    "'0');\n        __btrc_rt_put(sink, '.');\n        for (int place = -1; pla"
-    "ce > exponent; --place) __btrc_rt_put(sink, '0');\n        for (int i = 0"
-    "; i <= last; ++i)\n            __btrc_rt_put(sink, (char)('0' + digits[i]"
-    '));\n        return;\n    }\n    for (int place = 0; place <= exponent; ++p'
-    'lace) {\n        int digit = place < precision ? digits[place] : 0;\n     '
-    "   __btrc_rt_put(sink, (char)('0' + digit));\n    }\n    if (last > expone"
-    "nt || alternate) {\n        __btrc_rt_put(sink, '.');\n        for (int i "
-    "= exponent + 1; i <= last; ++i)\n            __btrc_rt_put(sink, (char)('"
-    "0' + digits[i]));\n    }\n}\n\nstatic void __btrc_rt_emit_real_body(\n       "
-    ' __btrc_rt_sink *sink, long double value, char spec,\n        int precisi'
-    "on, bool alternate) {\n    bool upper = spec == 'F' || spec == 'E' || spe"
-    "c == 'G';\n    char lower = upper ? (char)(spec + ('a' - 'A')) : spec;\n  "
-    '  if (value != value) {\n        const char *word = upper ? "NAN" : "nan"'
-    ';\n        while (*word) __btrc_rt_put(sink, *word++);\n    } else if (val'
-    'ue != 0.0L && value + value == value) {\n        const char *word = upper'
-    ' ? "INF" : "inf";\n        while (*word) __btrc_rt_put(sink, *word++);\n  '
-    "  } else if (lower == 'f') {\n        __btrc_rt_emit_fixed_body(sink, val"
-    "ue, precision);\n    } else if (lower == 'e') {\n        __btrc_rt_emit_sc"
-    'ientific_body(sink, value, precision, upper);\n    } else {\n        __btr'
-    'c_rt_emit_general_body(sink, value, precision, upper, alternate);\n    }\n'
-    '}\n\nstatic void __btrc_rt_emit_real(\n        __btrc_rt_sink *sink, long d'
-    'ouble value, char spec, int width,\n        int precision, bool zero, boo'
-    'l left, bool plus, bool space,\n        bool alternate) {\n    bool negati'
-    've = value < 0.0L;\n    if (negative) value = -value;\n    char sign = neg'
-    "ative ? '-' : plus ? '+' : space ? ' ' : '\\0';\n    __btrc_rt_sink count "
-    '= {0};\n    __btrc_rt_emit_real_body(&count, value, spec, precision, alte'
-    'rnate);\n    int padding = width - (int)count.pos - (sign ? 1 : 0);\n    i'
-    "f (!left && !zero) __btrc_rt_pad(sink, ' ', padding);\n    if (sign) __bt"
-    "rc_rt_put(sink, sign);\n    if (!left && zero) __btrc_rt_pad(sink, '0', p"
-    'adding);\n    __btrc_rt_emit_real_body(sink, value, spec, precision, alte'
-    "rnate);\n    if (left) __btrc_rt_pad(sink, ' ', padding);\n}\n\nstatic size_"
-    't __btrc_fmt(char *out, size_t cap, const char *fmt, va_list ap) {\n    _'
-    '_btrc_rt_sink sink = {out, cap, 0U};\n    while (*fmt) {\n        if (*fmt'
-    " != '%') { __btrc_rt_put(&sink, *fmt++); continue; }\n        fmt++;\n    "
-    '    bool left = false, plus = false, space = false, alternate = false, z'
-    'ero = false;\n        bool flags = true;\n        while (flags) {\n        '
-    "    switch (*fmt) {\n            case '-': left = true; fmt++; break;\n   "
-    "         case '+': plus = true; fmt++; break;\n            case ' ': spac"
-    "e = true; fmt++; break;\n            case '#': alternate = true; fmt++; b"
-    "reak;\n            case '0': zero = true; fmt++; break;\n            defau"
-    'lt: flags = false; break;\n            }\n        }\n        int width = 0;'
-    "\n        if (*fmt == '*') {\n            width = va_arg(ap, int);\n       "
-    '     fmt++;\n            if (width < 0) {\n                left = true;\n  '
-    '              width = width == INT_MIN ? INT_MAX : -width;\n            }'
-    "\n        }\n        else while (*fmt >= '0' && *fmt <= '9') {\n           "
-    " if (width <= (INT_MAX - 9) / 10) width = width * 10 + (*fmt - '0');\n   "
-    '         fmt++;\n        }\n        int precision = -1;\n        if (*fmt ='
-    "= '.') {\n            fmt++; precision = 0;\n            if (*fmt == '*') "
-    '{ precision = va_arg(ap, int); fmt++; }\n            else while (*fmt >= '
-    "'0' && *fmt <= '9') {\n                if (precision <= (INT_MAX - 9) / 1"
-    "0) precision = precision * 10 + (*fmt - '0');\n                fmt++;\n   "
-    '         }\n            if (precision < 0) precision = -1;\n        }\n    '
-    "    int length = 0;\n        if (*fmt == 'h') { fmt++; length = *fmt == '"
-    "h' ? (fmt++, -2) : -1; }\n        else if (*fmt == 'l') { fmt++; length ="
-    " *fmt == 'l' ? (fmt++, 2) : 1; }\n        else if (*fmt == 'j') { fmt++; "
-    "length = 3; }\n        else if (*fmt == 'z') { fmt++; length = 4; }\n     "
-    "   else if (*fmt == 't') { fmt++; length = 5; }\n        else if (*fmt =="
-    " 'L') { fmt++; length = 6; }\n        char spec = *fmt;\n        if (!spec"
-    ") break;\n        fmt++;\n        if (spec == 'd' || spec == 'i') {\n      "
-    '      intmax_t signed_value = length == 1 ? (intmax_t)va_arg(ap, long)\n '
-    '               : length == 2 ? (intmax_t)va_arg(ap, long long)\n         '
-    '       : length == 3 ? va_arg(ap, intmax_t)\n                : length == '
-    '4 || length == 5 ? (intmax_t)va_arg(ap, ptrdiff_t)\n                : (in'
-    'tmax_t)va_arg(ap, int);\n            bool negative = signed_value < 0;\n  '
-    '          uintmax_t magnitude = negative\n                ? (uintmax_t)(-'
-    '(signed_value + 1)) + 1U : (uintmax_t)signed_value;\n            __btrc_r'
-    't_emit_integer(&sink, magnitude, negative, 10U, false,\n                f'
-    'alse, width, precision, zero, left, plus, space);\n        } else if (spe'
-    "c == 'u' || spec == 'o' || spec == 'x' || spec == 'X') {\n            uin"
-    'tmax_t value = length == 1 ? (uintmax_t)va_arg(ap, unsigned long)\n      '
-    '          : length == 2 ? (uintmax_t)va_arg(ap, unsigned long long)\n    '
-    '            : length == 3 ? va_arg(ap, uintmax_t)\n                : leng'
-    'th == 4 ? (uintmax_t)va_arg(ap, size_t)\n                : length == 5 ? '
-    '(uintmax_t)va_arg(ap, uintptr_t)\n                : (uintmax_t)va_arg(ap,'
-    " unsigned int);\n            unsigned int base = spec == 'o' ? 8U : (spec"
-    " == 'x' || spec == 'X' ? 16U : 10U);\n            __btrc_rt_emit_integer("
-    "&sink, value, false, base, spec == 'X',\n                alternate, width"
-    ", precision, zero, left, false, false);\n        } else if (spec == 'f' |"
-    "| spec == 'F' || spec == 'e' || spec == 'E'\n                || spec == '"
-    "g' || spec == 'G') {\n            long double value = length == 6 ? va_ar"
-    'g(ap, long double)\n                                            : (long d'
-    'ouble)va_arg(ap, double);\n            int real_precision = precision < 0'
-    " ? 6 : precision;\n            if ((spec == 'g' || spec == 'G') && real_p"
-    'recision == 0) real_precision = 1;\n            if (real_precision > 18) '
-    'real_precision = 18;\n            __btrc_rt_emit_real(&sink, value, spec,'
-    ' width, real_precision,\n                zero, left, plus, space, alterna'
-    "te);\n        } else if (spec == 'c') {\n            int padding = width -"
-    " 1;\n            if (!left) __btrc_rt_pad(&sink, ' ', padding);\n         "
-    '   __btrc_rt_put(&sink, (char)va_arg(ap, int));\n            if (left) __'
-    "btrc_rt_pad(&sink, ' ', padding);\n        } else if (spec == 's') {\n    "
-    '        const char *value = va_arg(ap, const char *);\n            if (!v'
-    'alue) value = "(null)";\n            size_t length_value = strlen(value);'
-    '\n            if (precision >= 0 && length_value > (size_t)precision) len'
-    'gth_value = (size_t)precision;\n            int padding = length_value < '
-    '(size_t)width ? width - (int)length_value : 0;\n            if (!left) __'
-    "btrc_rt_pad(&sink, ' ', padding);\n            for (size_t i = 0; i < len"
-    'gth_value; ++i) __btrc_rt_put(&sink, value[i]);\n            if (left) __'
-    "btrc_rt_pad(&sink, ' ', padding);\n        } else if (spec == 'p') {\n    "
-    '        uintptr_t value = (uintptr_t)va_arg(ap, void *);\n            __b'
-    'trc_rt_emit_integer(&sink, (uintmax_t)value, false, 16U, false,\n        '
-    '        true, width, precision, zero, left, false, false);\n        } els'
-    "e if (spec == '%') {\n            __btrc_rt_put(&sink, '%');\n        } el"
-    "se {\n            __btrc_rt_put(&sink, '%');\n            __btrc_rt_put(&s"
-    'ink, spec);\n        }\n    }\n    if (out && cap) out[sink.pos < cap ? sin'
-    "k.pos : cap - 1U] = '\\0';\n    return sink.pos;\n}\n\nint snprintf(char *out"
-    ', size_t cap, const char *format, ...) {\n    va_list args;\n    va_start('
-    'args, format);\n    size_t length = __btrc_fmt(out, cap, format, args);\n '
-    '   va_end(args);\n    return length > (size_t)INT_MAX ? -1 : (int)length;'
-    '\n}\nstatic int __btrc_rt_vprint(const char *format, va_list args) {\n    v'
-    'a_list count_args;\n    va_copy(count_args, args);\n    size_t length = __'
-    'btrc_fmt((char *)0, 0U, format, count_args);\n    va_end(count_args);\n   '
-    ' if (length > (size_t)INT_MAX || length == SIZE_MAX) return -1;\n    char'
-    ' *buffer = malloc(length + 1U);\n    if (!buffer) return -1;\n    (void)__'
-    'btrc_fmt(buffer, length + 1U, format, args);\n    BTRC_RT_PUTS(buffer, le'
-    'ngth);\n    free(buffer);\n    return (int)length;\n}\nint printf(const char'
-    ' *format, ...) {\n    va_list args;\n    va_start(args, format);\n    int r'
-    'esult = __btrc_rt_vprint(format, args);\n    va_end(args);\n    return res'
-    'ult;\n}\nint fprintf(void *stream, const char *format, ...) {\n    (void)st'
-    'ream;\n    va_list args;\n    va_start(args, format);\n    int result = __b'
-    'trc_rt_vprint(format, args);\n    va_end(args);\n    return result;\n}\n\n#en'
-    'dif /* BTRC_FREESTANDING_IMPL */\n\n#endif /* BTRC_FREESTANDING */\n\n#endif'
-    ' /* BTRC_RT_H */\n'
+    '    /* sqrt, sin, cos, pow, floor, ceil, round, ... */\n#ifdef BTRC_RT_NE'
+    'EDS_PTHREAD\n#include <pthread.h>  /* Thread<T>, Mutex<T>, spawn         '
+    '           */\n#endif\n\n#else\n/* ========================================='
+    '================================ *\n *  FREESTANDING TARGET — you provide'
+    ' every symbol below.                    *\n *                            '
+    '                                               *\n *  This is the core ex'
+    'ternal surface of the btrc runtime. Optional stdlib    *\n *  modules (fi'
+    'lesystem, sockets, native UI, etc.) come through the platform *\n *  head'
+    'er hook below. Anything unreachable can remain unimplemented.        *\n '
+    '* ======================================================================'
+    '=== */\n\n/* One target-owned umbrella header may provide POSIX/native typ'
+    'es, constants,\n * macros, and declarations used by the selected stdlib m'
+    'odules. */\n#ifdef BTRC_RT_PLATFORM_HEADER\n#include BTRC_RT_PLATFORM_HEAD'
+    'ER\n#endif\n\n/* -- Memory ------------------------------------------------'
+    '-------------- *\n *  malloc / calloc / realloc / free\n *  kernel:  kmall'
+    'oc(n, GFP_KERNEL) / kcalloc / krealloc / kfree\n *  Note: malloc must pro'
+    'vide max-align storage; calloc must zero it.         */\nvoid *malloc(siz'
+    'e_t);\nvoid *calloc(size_t, size_t);\nvoid *realloc(void *, size_t);\nvoid '
+    ' free(void *);\n\n/* -- Formatted output ---------------------------------'
+    '------------------- *\n *  print/println -> printf; f-strings & number->s'
+    'tring -> snprintf;\n *  uncaught-error & assert messages -> fprintf(stder'
+    'r, ...).\n *  kernel:  printf->printk; fprintf(stderr,...)->pr_err(...);\n'
+    ' *           snprintf is provided by the kernel as-is.                  '
+    '     */\nint printf(const char *, ...);\nint snprintf(char *, size_t, cons'
+    't char *, ...);\nint fprintf(void *, const char *, ...);   /* stream arg '
+    'is opaque here */\nextern void *stderr;                       /* unused i'
+    'f you remap fprintf */\n\n/* -- Memory & string ops (kernel provides all o'
+    'f these by the same name) - */\nvoid  *memcpy(void *, const void *, size_'
+    't);\nvoid  *memmove(void *, const void *, size_t);\nvoid  *memset(void *, '
+    'int, size_t);\nint    memcmp(const void *, const void *, size_t);\nsize_t '
+    'strlen(const char *);\nint    strcmp(const char *, const char *);\nint    '
+    'strncmp(const char *, const char *, size_t);\nchar  *strcpy(char *, const'
+    ' char *);\nchar  *strncpy(char *, const char *, size_t);\nchar  *strstr(co'
+    'nst char *, const char *);\nchar  *strchr(const char *, int);\nfloat  strt'
+    'of(const char *, char **);\ndouble strtod(const char *, char **);\n\n/* -- '
+    'Character classification (kernel: linux/ctype.h) -------------------- */'
+    '\nint isspace(int);\nint isdigit(int);\nint isalpha(int);\nint tolower(int);'
+    '\nint toupper(int);\n\n/* -- Abnormal termination -------------------------'
+    '----------------------- *\n *  Uncaught btrc errors call exit()/abort().\n'
+    ' *  kernel:  route to BUG()/panic() or a controlled module-unload path. '
+    '     */\n_Noreturn void abort(void);\n_Noreturn void exit(int);\n\n/* -- Flo'
+    'ating-point math (only if the program uses the Math module) ------ *\n * '
+    ' kernel: no libm — supply your own or avoid floating point in-kernel.   '
+    '  */\ndouble sqrt(double);\ndouble pow(double, double);\ndouble sin(double)'
+    ';\ndouble cos(double);\ndouble floor(double);\ndouble ceil(double);\ndouble '
+    'round(double);\ndouble fmod(double, double);\ndouble fabs(double);\n\n/* -- '
+    'Threads (Thread<T>/Mutex<T>) ---------------------------------------- *\n'
+    ' *  Backed by pthreads. A freestanding program using threads must name a'
+    '\n *  compatible shim header, for example:\n *    -DBTRC_RT_PTHREAD_HEADER'
+    '=\'"my_pthread_shim.h"\'\n *  The shim owns pthread_t/pthread_mutex_t and e'
+    'very pthread_* declaration.  */\n#ifdef BTRC_RT_NEEDS_PTHREAD\n#ifndef BTR'
+    'C_RT_PTHREAD_HEADER\n#error "threaded freestanding builds require BTRC_RT'
+    '_PTHREAD_HEADER"\n#endif\n#include BTRC_RT_PTHREAD_HEADER\n#endif\n\n#ifdef B'
+    'TRC_FREESTANDING_IMPL\n/* ==============================================='
+    '========= *\n * REFERENCE RUNTIME — a self-contained core implementation '
+    'with no libc.   *\n * Define BTRC_FREESTANDING_IMPL in exactly one transl'
+    'ation unit.            *\n * Replace BTRC_RT_PUTS/BTRC_RT_TRAP and the bu'
+    'mp allocator for real targets. *\n * Floating formatted-output precision '
+    'is intentionally bounded to 18 digits. *\n * Try/catch and threads intent'
+    'ionally require target-provided shims.         *\n * ===================='
+    '===================================================== */\n#include <stdar'
+    'g.h>   /* freestanding-conforming per C11 7.16 */\n\nvoid *memset(void *de'
+    'st, int value, size_t count) {\n    unsigned char *out = dest;\n    while '
+    '(count-- > 0U) *out++ = (unsigned char)value;\n    return dest;\n}\n\nvoid *'
+    'memcpy(void *dest, const void *source, size_t count) {\n    unsigned char'
+    ' *out = dest;\n    const unsigned char *in = source;\n    while (count-- >'
+    ' 0U) *out++ = *in++;\n    return dest;\n}\n\nvoid *memmove(void *dest, const'
+    ' void *source, size_t count) {\n    unsigned char *out = dest;\n    const '
+    'unsigned char *in = source;\n    uintptr_t out_address = (uintptr_t)dest;'
+    '\n    uintptr_t in_address = (uintptr_t)source;\n    if (out_address <= in'
+    '_address || out_address - in_address >= count) {\n        while (count-- '
+    '> 0U) *out++ = *in++;\n    } else {\n        out += count;\n        in += c'
+    'ount;\n        while (count-- > 0U) *--out = *--in;\n    }\n    return dest'
+    ';\n}\n\nint memcmp(const void *left, const void *right, size_t count) {\n   '
+    ' const unsigned char *a = left;\n    const unsigned char *b = right;\n    '
+    'while (count-- > 0U) {\n        if (*a != *b) return (int)*a - (int)*b;\n '
+    '       a++;\n        b++;\n    }\n    return 0;\n}\n\n#ifndef BTRC_RT_ARENA_BY'
+    'TES\n#define BTRC_RT_ARENA_BYTES (1u << 22)\n#endif\n#define BTRC_RT_ALIGNM'
+    'ENT ((size_t)_Alignof(max_align_t))\n#define BTRC_RT_HEADER_BYTES \\\n    ('
+    '(sizeof(size_t) + BTRC_RT_ALIGNMENT - 1U) / BTRC_RT_ALIGNMENT * BTRC_RT_'
+    'ALIGNMENT)\nstatic union {\n    max_align_t alignment;\n    unsigned char b'
+    'ytes[BTRC_RT_ARENA_BYTES];\n} __btrc_arena;\nstatic size_t __btrc_arena_of'
+    'fset = 0U;\n\nvoid *malloc(size_t size) {\n    if (size > SIZE_MAX - (BTRC_'
+    'RT_ALIGNMENT - 1U)) return (void *)0;\n    size_t aligned = (size + BTRC_'
+    'RT_ALIGNMENT - 1U)\n        / BTRC_RT_ALIGNMENT * BTRC_RT_ALIGNMENT;\n    '
+    'if (aligned > SIZE_MAX - BTRC_RT_HEADER_BYTES) return (void *)0;\n    siz'
+    'e_t total = BTRC_RT_HEADER_BYTES + aligned;\n    if (total > sizeof __btr'
+    'c_arena.bytes - __btrc_arena_offset) return (void *)0;\n    unsigned char'
+    ' *block = __btrc_arena.bytes + __btrc_arena_offset;\n    __btrc_arena_off'
+    'set += total;\n    memcpy(block, &size, sizeof size);\n    return block + '
+    'BTRC_RT_HEADER_BYTES;\n}\n\nvoid free(void *pointer) { (void)pointer; }\n\nvo'
+    'id *calloc(size_t count, size_t size) {\n    if (size != 0U && count > SI'
+    'ZE_MAX / size) return (void *)0;\n    size_t total = count * size;\n    vo'
+    'id *result = malloc(total);\n    if (result) memset(result, 0, total);\n  '
+    '  return result;\n}\n\nvoid *realloc(void *pointer, size_t size) {\n    if ('
+    '!pointer) return malloc(size);\n    size_t old_size = 0U;\n    memcpy(&old'
+    '_size, (unsigned char *)pointer - BTRC_RT_HEADER_BYTES, sizeof old_size)'
+    ';\n    void *result = malloc(size);\n    if (result) memcpy(result, pointe'
+    'r, old_size < size ? old_size : size);\n    return result;\n}\n\nsize_t strl'
+    'en(const char *value) {\n    const char *end = value;\n    while (*end) en'
+    'd++;\n    return (size_t)(end - value);\n}\n\nint strcmp(const char *left, c'
+    'onst char *right) {\n    while (*left && *left == *right) { left++; right'
+    '++; }\n    return (int)(unsigned char)*left - (int)(unsigned char)*right;'
+    '\n}\n\nint strncmp(const char *left, const char *right, size_t count) {\n   '
+    ' while (count > 0U && *left && *left == *right) { left++; right++; count'
+    '--; }\n    return count ? (int)(unsigned char)*left - (int)(unsigned char'
+    ')*right : 0;\n}\n\nchar *strcpy(char *dest, const char *source) {\n    char '
+    "*result = dest;\n    while ((*dest++ = *source++) != '\\0') {}\n    return "
+    'result;\n}\n\nchar *strncpy(char *dest, const char *source, size_t count) {'
+    "\n    size_t index = 0U;\n    while (index < count && source[index] != '\\0"
+    "') {\n        dest[index] = source[index];\n        index++;\n    }\n    whi"
+    "le (index < count) dest[index++] = '\\0';\n    return dest;\n}\n\nchar *strch"
+    'r(const char *value, int needle) {\n    do {\n        if (*value == (char)'
+    "needle) return (char *)value;\n    } while (*value++ != '\\0');\n    return"
+    ' (char *)0;\n}\n\nchar *strstr(const char *haystack, const char *needle) {\n'
+    '    if (!*needle) return (char *)haystack;\n    for (; *haystack; haystac'
+    'k++) {\n        const char *left = haystack;\n        const char *right = '
+    'needle;\n        while (*left && *right && *left == *right) { left++; rig'
+    'ht++; }\n        if (!*right) return (char *)haystack;\n    }\n    return ('
+    "char *)0;\n}\n\nint isspace(int value) {\n    return value == ' ' || value ="
+    "= '\\t' || value == '\\n'\n        || value == '\\r' || value == '\\v' || val"
+    "ue == '\\f';\n}\nint isdigit(int value) { return value >= '0' && value <= '"
+    "9'; }\nint isalpha(int value) {\n    return (value >= 'a' && value <= 'z')"
+    " || (value >= 'A' && value <= 'Z');\n}\nint tolower(int value) { return va"
+    "lue >= 'A' && value <= 'Z' ? value + 32 : value; }\nint toupper(int value"
+    ") { return value >= 'a' && value <= 'z' ? value - 32 : value; }\n\nstatic "
+    'long double __btrc_rt_parse_real(const char *text, char **end_pointer) {'
+    '\n    const char *start = text;\n    while (isspace((unsigned char)*text))'
+    " text++;\n    bool negative = false;\n    if (*text == '-' || *text == '+'"
+    ") { negative = *text == '-'; text++; }\n    long double value = 0.0L;\n   "
+    ' bool any = false;\n    while (isdigit((unsigned char)*text)) {\n        u'
+    "nsigned int digit = (unsigned int)(*text++ - '0');\n        any = true;\n "
+    '       value = value > (LDBL_MAX - (long double)digit) / 10.0L\n         '
+    '   ? LDBL_MAX : value * 10.0L + (long double)digit;\n    }\n    if (*text '
+    "== '.') {\n        const char *fraction_start = text++;\n        long doub"
+    'le scale = 0.1L;\n        while (isdigit((unsigned char)*text)) {\n       '
+    "     unsigned int digit = (unsigned int)(*text++ - '0');\n            any"
+    ' = true;\n            if (value < LDBL_MAX) value += (long double)digit *'
+    ' scale;\n            scale /= 10.0L;\n        }\n        if (!any) text = f'
+    "raction_start;\n    }\n    if (any && (*text == 'e' || *text == 'E')) {\n  "
+    '      const char *exponent_start = text++;\n        bool exponent_negativ'
+    "e = false;\n        if (*text == '-' || *text == '+') {\n            expon"
+    "ent_negative = *text == '-';\n            text++;\n        }\n        int e"
+    'xponent = 0;\n        bool exponent_any = false;\n        while (isdigit(('
+    'unsigned char)*text)) {\n            exponent_any = true;\n            if '
+    "(exponent <= 999) exponent = exponent * 10 + (*text - '0');\n            "
+    'else exponent = 10000;\n            text++;\n        }\n        if (!expone'
+    'nt_any) text = exponent_start;\n        else if (exponent_negative) while'
+    ' (exponent-- > 0 && value != 0.0L) value /= 10.0L;\n        else while (e'
+    'xponent-- > 0 && value < LDBL_MAX) {\n            value = value > LDBL_MA'
+    'X / 10.0L ? LDBL_MAX : value * 10.0L;\n        }\n    }\n    if (end_pointe'
+    'r) *end_pointer = (char *)(any ? text : start);\n    if (!any) return 0.0'
+    'L;\n    return negative ? -value : value;\n}\n\nfloat strtof(const char *tex'
+    't, char **end_pointer) {\n    return (float)__btrc_rt_parse_real(text, en'
+    'd_pointer);\n}\ndouble strtod(const char *text, char **end_pointer) {\n    '
+    'return (double)__btrc_rt_parse_real(text, end_pointer);\n}\n\n#ifndef BTRC_'
+    'RT_PUTS\nvoid __btrc_rt_puts(const char *text, size_t length) { (void)tex'
+    't; (void)length; }\n#define BTRC_RT_PUTS __btrc_rt_puts\n#endif\n#ifndef BT'
+    'RC_RT_TRAP\n_Noreturn void __btrc_rt_trap(void) { for (;;) {} }\n#define B'
+    'TRC_RT_TRAP __btrc_rt_trap\n#endif\n_Noreturn void abort(void) { BTRC_RT_T'
+    'RAP(); for (;;) {} }\n_Noreturn void exit(int code) { (void)code; BTRC_RT'
+    '_TRAP(); for (;;) {} }\nvoid *stderr = (void *)0;\n\ntypedef struct {\n    c'
+    'har *out;\n    size_t cap;\n    size_t pos;\n} __btrc_rt_sink;\n\nstatic void'
+    ' __btrc_rt_put(__btrc_rt_sink *sink, char value) {\n    if (sink->out && '
+    'sink->pos + 1U < sink->cap) sink->out[sink->pos] = value;\n    sink->pos+'
+    '+;\n}\n\nstatic void __btrc_rt_pad(__btrc_rt_sink *sink, char value, int co'
+    'unt) {\n    while (count-- > 0) __btrc_rt_put(sink, value);\n}\n\nstatic int'
+    ' __btrc_rt_digits(\n        char *reversed, uintmax_t value, unsigned int'
+    ' base, bool upper) {\n    const char *alphabet = upper\n        ? "0123456'
+    '789ABCDEFGHIJKLMNOPQRSTUVWXYZ"\n        : "0123456789abcdefghijklmnopqrst'
+    'uvwxyz";\n    int length = 0;\n    do {\n        reversed[length++] = alpha'
+    'bet[value % base];\n        value /= base;\n    } while (value != 0U);\n   '
+    ' return length;\n}\n\nstatic void __btrc_rt_emit_integer(\n        __btrc_rt'
+    '_sink *sink, uintmax_t value, bool negative,\n        unsigned int base, '
+    'bool upper, bool alternate, int width,\n        int precision, bool zero,'
+    ' bool left, bool plus, bool space) {\n    char reversed[sizeof(uintmax_t)'
+    ' * CHAR_BIT + 1U];\n    int digits = value == 0U && precision == 0\n      '
+    '  ? 0 : __btrc_rt_digits(reversed, value, base, upper);\n    char sign = '
+    "negative ? '-' : plus ? '+' : space ? ' ' : '\\0';\n    const char *prefix"
+    ' = "";\n    int prefix_length = sign ? 1 : 0;\n    if (alternate && value '
+    '!= 0U && base == 16U) {\n        prefix = upper ? "0X" : "0x";\n        pr'
+    'efix_length += 2;\n    } else if (alternate && base == 8U && (digits == 0'
+    ' || reversed[digits - 1] != \'0\')) {\n        prefix = "0";\n        prefix'
+    '_length += 1;\n    }\n    int leading_zeroes = precision > digits ? precis'
+    'ion - digits : 0;\n    int padding = width - prefix_length - leading_zero'
+    'es - digits;\n    if (!left && (!zero || precision >= 0)) __btrc_rt_pad(s'
+    "ink, ' ', padding);\n    if (sign) __btrc_rt_put(sink, sign);\n    while ("
+    '*prefix) __btrc_rt_put(sink, *prefix++);\n    if (!left && zero && precis'
+    "ion < 0) __btrc_rt_pad(sink, '0', padding);\n    __btrc_rt_pad(sink, '0',"
+    ' leading_zeroes);\n    while (digits-- > 0) __btrc_rt_put(sink, reversed['
+    "digits]);\n    if (left) __btrc_rt_pad(sink, ' ', padding);\n}\n\n\nstatic in"
+    't __btrc_rt_normalize(long double *value) {\n    int exponent = 0;\n    if'
+    ' (*value == 0.0L) return 0;\n    while (*value >= 10.0L) { *value /= 10.0'
+    'L; exponent++; }\n    while (*value < 1.0L) { *value *= 10.0L; exponent--'
+    '; }\n    return exponent;\n}\n\nstatic int __btrc_rt_next_digit(long double '
+    '*value) {\n    int digit = (int)*value;\n    if (digit < 0) digit = 0;\n   '
+    ' if (digit > 9) digit = 9;\n    *value = (*value - (long double)digit) * '
+    '10.0L;\n    if (*value < 0.0L) *value = 0.0L;\n    return digit;\n}\n\nstatic'
+    ' void __btrc_rt_emit_exponent(\n        __btrc_rt_sink *sink, int exponen'
+    't, bool upper) {\n    char reversed[16];\n    int length;\n    __btrc_rt_pu'
+    "t(sink, upper ? 'E' : 'e');\n    if (exponent < 0) { __btrc_rt_put(sink, "
+    "'-'); exponent = -exponent; }\n    else __btrc_rt_put(sink, '+');\n    len"
+    'gth = __btrc_rt_digits(reversed, (uintmax_t)exponent, 10U, false);\n    i'
+    "f (length < 2) __btrc_rt_put(sink, '0');\n    while (length-- > 0) __btrc"
+    '_rt_put(sink, reversed[length]);\n}\n\nstatic void __btrc_rt_emit_fixed_bod'
+    'y(\n        __btrc_rt_sink *sink, long double value, int precision) {\n   '
+    ' long double rounding = 0.5L;\n    for (int i = 0; i < precision; ++i) ro'
+    'unding /= 10.0L;\n    long double rounded = value + rounding;\n    if (rou'
+    'nded != 0.0L && rounded + rounded == rounded) rounded = value;\n    value'
+    ' = rounded;\n    int exponent = __btrc_rt_normalize(&value);\n    if (roun'
+    "ded == 0.0L || exponent < 0) {\n        __btrc_rt_put(sink, '0');\n    } e"
+    'lse {\n        for (int place = exponent; place >= 0; --place)\n          '
+    "  __btrc_rt_put(sink, (char)('0' + __btrc_rt_next_digit(&value)));\n    }"
+    "\n    if (precision <= 0) return;\n    __btrc_rt_put(sink, '.');\n    for ("
+    'int place = -1; place >= -precision; --place) {\n        int digit = plac'
+    'e > exponent || rounded == 0.0L\n            ? 0 : __btrc_rt_next_digit(&'
+    "value);\n        __btrc_rt_put(sink, (char)('0' + digit));\n    }\n}\n\nstati"
+    'c int __btrc_rt_significant_digits(\n        long double *value, int coun'
+    't, unsigned char *digits) {\n    if (*value == 0.0L) {\n        for (int i'
+    ' = 0; i < count; ++i) digits[i] = 0U;\n        return 0;\n    }\n    int ex'
+    'ponent = __btrc_rt_normalize(value);\n    long double rounding = 0.5L;\n  '
+    '  for (int i = 1; i < count; ++i) rounding /= 10.0L;\n    *value += round'
+    'ing;\n    if (*value >= 10.0L) { *value /= 10.0L; exponent++; }\n    for ('
+    'int i = 0; i < count; ++i)\n        digits[i] = (unsigned char)__btrc_rt_'
+    'next_digit(value);\n    return exponent;\n}\n\nstatic void __btrc_rt_emit_sc'
+    'ientific_body(\n        __btrc_rt_sink *sink, long double value, int prec'
+    'ision, bool upper) {\n    unsigned char digits[20];\n    int count = preci'
+    'sion + 1;\n    int exponent = __btrc_rt_significant_digits(&value, count,'
+    " digits);\n    __btrc_rt_put(sink, (char)('0' + digits[0]));\n    if (prec"
+    "ision > 0) {\n        __btrc_rt_put(sink, '.');\n        for (int i = 1; i"
+    " < count; ++i)\n            __btrc_rt_put(sink, (char)('0' + digits[i]));"
+    '\n    }\n    __btrc_rt_emit_exponent(sink, exponent, upper);\n}\n\nstatic voi'
+    'd __btrc_rt_emit_general_body(\n        __btrc_rt_sink *sink, long double'
+    ' value, int precision,\n        bool upper, bool alternate) {\n    unsigne'
+    'd char digits[18];\n    int exponent = __btrc_rt_significant_digits(&valu'
+    'e, precision, digits);\n    int last = precision - 1;\n    if (!alternate)'
+    ' while (last >= 0 && digits[last] == 0) last--;\n    if (last < 0) { __bt'
+    "rc_rt_put(sink, '0'); return; }\n    if (exponent < -4 || exponent >= pre"
+    "cision) {\n        __btrc_rt_put(sink, (char)('0' + digits[0]));\n        "
+    "if (last > 0 || alternate) {\n            __btrc_rt_put(sink, '.');\n     "
+    '       for (int i = 1; i <= last; ++i)\n                __btrc_rt_put(sin'
+    "k, (char)('0' + digits[i]));\n        }\n        __btrc_rt_emit_exponent(s"
+    'ink, exponent, upper);\n        return;\n    }\n    if (exponent < 0) {\n   '
+    "     __btrc_rt_put(sink, '0');\n        __btrc_rt_put(sink, '.');\n       "
+    " for (int place = -1; place > exponent; --place) __btrc_rt_put(sink, '0'"
+    ');\n        for (int i = 0; i <= last; ++i)\n            __btrc_rt_put(sin'
+    "k, (char)('0' + digits[i]));\n        return;\n    }\n    for (int place = "
+    '0; place <= exponent; ++place) {\n        int digit = place < precision ?'
+    " digits[place] : 0;\n        __btrc_rt_put(sink, (char)('0' + digit));\n  "
+    '  }\n    if (last > exponent || alternate) {\n        __btrc_rt_put(sink, '
+    "'.');\n        for (int i = exponent + 1; i <= last; ++i)\n            __b"
+    "trc_rt_put(sink, (char)('0' + digits[i]));\n    }\n}\n\nstatic void __btrc_r"
+    't_emit_real_body(\n        __btrc_rt_sink *sink, long double value, char '
+    'spec,\n        int precision, bool alternate) {\n    bool upper = spec == '
+    "'F' || spec == 'E' || spec == 'G';\n    char lower = upper ? (char)(spec "
+    "+ ('a' - 'A')) : spec;\n    if (value != value) {\n        const char *wor"
+    'd = upper ? "NAN" : "nan";\n        while (*word) __btrc_rt_put(sink, *wo'
+    'rd++);\n    } else if (value != 0.0L && value + value == value) {\n       '
+    ' const char *word = upper ? "INF" : "inf";\n        while (*word) __btrc_'
+    "rt_put(sink, *word++);\n    } else if (lower == 'f') {\n        __btrc_rt_"
+    "emit_fixed_body(sink, value, precision);\n    } else if (lower == 'e') {\n"
+    '        __btrc_rt_emit_scientific_body(sink, value, precision, upper);\n '
+    '   } else {\n        __btrc_rt_emit_general_body(sink, value, precision, '
+    'upper, alternate);\n    }\n}\n\nstatic void __btrc_rt_emit_real(\n        __b'
+    'trc_rt_sink *sink, long double value, char spec, int width,\n        int '
+    'precision, bool zero, bool left, bool plus, bool space,\n        bool alt'
+    'ernate) {\n    bool negative = value < 0.0L;\n    if (negative) value = -v'
+    "alue;\n    char sign = negative ? '-' : plus ? '+' : space ? ' ' : '\\0';\n"
+    '    __btrc_rt_sink count = {0};\n    __btrc_rt_emit_real_body(&count, val'
+    'ue, spec, precision, alternate);\n    int padding = width - (int)count.po'
+    "s - (sign ? 1 : 0);\n    if (!left && !zero) __btrc_rt_pad(sink, ' ', pad"
+    'ding);\n    if (sign) __btrc_rt_put(sink, sign);\n    if (!left && zero) _'
+    "_btrc_rt_pad(sink, '0', padding);\n    __btrc_rt_emit_real_body(sink, val"
+    "ue, spec, precision, alternate);\n    if (left) __btrc_rt_pad(sink, ' ', "
+    'padding);\n}\n\nstatic size_t __btrc_fmt(char *out, size_t cap, const char '
+    '*fmt, va_list ap) {\n    __btrc_rt_sink sink = {out, cap, 0U};\n    while '
+    "(*fmt) {\n        if (*fmt != '%') { __btrc_rt_put(&sink, *fmt++); contin"
+    'ue; }\n        fmt++;\n        bool left = false, plus = false, space = fa'
+    'lse, alternate = false, zero = false;\n        bool flags = true;\n       '
+    " while (flags) {\n            switch (*fmt) {\n            case '-': left "
+    "= true; fmt++; break;\n            case '+': plus = true; fmt++; break;\n "
+    "           case ' ': space = true; fmt++; break;\n            case '#': a"
+    "lternate = true; fmt++; break;\n            case '0': zero = true; fmt++;"
+    ' break;\n            default: flags = false; break;\n            }\n       '
+    " }\n        int width = 0;\n        if (*fmt == '*') {\n            width ="
+    ' va_arg(ap, int);\n            fmt++;\n            if (width < 0) {\n      '
+    '          left = true;\n                width = width == INT_MIN ? INT_MA'
+    "X : -width;\n            }\n        }\n        else while (*fmt >= '0' && *"
+    "fmt <= '9') {\n            if (width <= (INT_MAX - 9) / 10) width = width"
+    " * 10 + (*fmt - '0');\n            fmt++;\n        }\n        int precision"
+    " = -1;\n        if (*fmt == '.') {\n            fmt++; precision = 0;\n    "
+    "        if (*fmt == '*') { precision = va_arg(ap, int); fmt++; }\n       "
+    "     else while (*fmt >= '0' && *fmt <= '9') {\n                if (preci"
+    "sion <= (INT_MAX - 9) / 10) precision = precision * 10 + (*fmt - '0');\n "
+    '               fmt++;\n            }\n            if (precision < 0) preci'
+    "sion = -1;\n        }\n        int length = 0;\n        if (*fmt == 'h') { "
+    "fmt++; length = *fmt == 'h' ? (fmt++, -2) : -1; }\n        else if (*fmt "
+    "== 'l') { fmt++; length = *fmt == 'l' ? (fmt++, 2) : 1; }\n        else i"
+    "f (*fmt == 'j') { fmt++; length = 3; }\n        else if (*fmt == 'z') { f"
+    "mt++; length = 4; }\n        else if (*fmt == 't') { fmt++; length = 5; }"
+    "\n        else if (*fmt == 'L') { fmt++; length = 6; }\n        char spec "
+    "= *fmt;\n        if (!spec) break;\n        fmt++;\n        if (spec == 'd'"
+    " || spec == 'i') {\n            intmax_t signed_value = length == 1 ? (in"
+    'tmax_t)va_arg(ap, long)\n                : length == 2 ? (intmax_t)va_arg'
+    '(ap, long long)\n                : length == 3 ? va_arg(ap, intmax_t)\n   '
+    '             : length == 4 || length == 5 ? (intmax_t)va_arg(ap, ptrdiff'
+    '_t)\n                : (intmax_t)va_arg(ap, int);\n            bool negati'
+    've = signed_value < 0;\n            uintmax_t magnitude = negative\n      '
+    '          ? (uintmax_t)(-(signed_value + 1)) + 1U : (uintmax_t)signed_va'
+    'lue;\n            __btrc_rt_emit_integer(&sink, magnitude, negative, 10U,'
+    ' false,\n                false, width, precision, zero, left, plus, space'
+    ");\n        } else if (spec == 'u' || spec == 'o' || spec == 'x' || spec "
+    "== 'X') {\n            uintmax_t value = length == 1 ? (uintmax_t)va_arg("
+    'ap, unsigned long)\n                : length == 2 ? (uintmax_t)va_arg(ap,'
+    ' unsigned long long)\n                : length == 3 ? va_arg(ap, uintmax_'
+    't)\n                : length == 4 ? (uintmax_t)va_arg(ap, size_t)\n       '
+    '         : length == 5 ? (uintmax_t)va_arg(ap, uintptr_t)\n              '
+    '  : (uintmax_t)va_arg(ap, unsigned int);\n            unsigned int base ='
+    " spec == 'o' ? 8U : (spec == 'x' || spec == 'X' ? 16U : 10U);\n          "
+    "  __btrc_rt_emit_integer(&sink, value, false, base, spec == 'X',\n       "
+    '         alternate, width, precision, zero, left, false, false);\n       '
+    " } else if (spec == 'f' || spec == 'F' || spec == 'e' || spec == 'E'\n   "
+    "             || spec == 'g' || spec == 'G') {\n            long double va"
+    'lue = length == 6 ? va_arg(ap, long double)\n                            '
+    '                : (long double)va_arg(ap, double);\n            int real_'
+    "precision = precision < 0 ? 6 : precision;\n            if ((spec == 'g' "
+    "|| spec == 'G') && real_precision == 0) real_precision = 1;\n            "
+    'if (real_precision > 18) real_precision = 18;\n            __btrc_rt_emit'
+    '_real(&sink, value, spec, width, real_precision,\n                zero, l'
+    "eft, plus, space, alternate);\n        } else if (spec == 'c') {\n        "
+    '    int padding = width - 1;\n            if (!left) __btrc_rt_pad(&sink,'
+    " ' ', padding);\n            __btrc_rt_put(&sink, (char)va_arg(ap, int));"
+    "\n            if (left) __btrc_rt_pad(&sink, ' ', padding);\n        } els"
+    "e if (spec == 's') {\n            const char *value = va_arg(ap, const ch"
+    'ar *);\n            if (!value) value = "(null)";\n            size_t leng'
+    'th_value = strlen(value);\n            if (precision >= 0 && length_value'
+    ' > (size_t)precision) length_value = (size_t)precision;\n            int '
+    'padding = length_value < (size_t)width ? width - (int)length_value : 0;\n'
+    "            if (!left) __btrc_rt_pad(&sink, ' ', padding);\n            f"
+    'or (size_t i = 0; i < length_value; ++i) __btrc_rt_put(&sink, value[i]);'
+    "\n            if (left) __btrc_rt_pad(&sink, ' ', padding);\n        } els"
+    "e if (spec == 'p') {\n            uintptr_t value = (uintptr_t)va_arg(ap,"
+    ' void *);\n            __btrc_rt_emit_integer(&sink, (uintmax_t)value, fa'
+    'lse, 16U, false,\n                true, width, precision, zero, left, fal'
+    "se, false);\n        } else if (spec == '%') {\n            __btrc_rt_put("
+    "&sink, '%');\n        } else {\n            __btrc_rt_put(&sink, '%');\n   "
+    '         __btrc_rt_put(&sink, spec);\n        }\n    }\n    if (out && cap)'
+    " out[sink.pos < cap ? sink.pos : cap - 1U] = '\\0';\n    return sink.pos;\n"
+    '}\n\nint snprintf(char *out, size_t cap, const char *format, ...) {\n    va'
+    '_list args;\n    va_start(args, format);\n    size_t length = __btrc_fmt(o'
+    'ut, cap, format, args);\n    va_end(args);\n    return length > (size_t)IN'
+    'T_MAX ? -1 : (int)length;\n}\nstatic int __btrc_rt_vprint(const char *form'
+    'at, va_list args) {\n    va_list count_args;\n    va_copy(count_args, args'
+    ');\n    size_t length = __btrc_fmt((char *)0, 0U, format, count_args);\n  '
+    '  va_end(count_args);\n    if (length > (size_t)INT_MAX || length == SIZE'
+    '_MAX) return -1;\n    char *buffer = malloc(length + 1U);\n    if (!buffer'
+    ') return -1;\n    (void)__btrc_fmt(buffer, length + 1U, format, args);\n  '
+    '  BTRC_RT_PUTS(buffer, length);\n    free(buffer);\n    return (int)length'
+    ';\n}\nint printf(const char *format, ...) {\n    va_list args;\n    va_start'
+    '(args, format);\n    int result = __btrc_rt_vprint(format, args);\n    va_'
+    'end(args);\n    return result;\n}\nint fprintf(void *stream, const char *fo'
+    'rmat, ...) {\n    (void)stream;\n    va_list args;\n    va_start(args, form'
+    'at);\n    int result = __btrc_rt_vprint(format, args);\n    va_end(args);\n'
+    '    return result;\n}\n\n#endif /* BTRC_FREESTANDING_IMPL */\n\n#endif /* BTR'
+    'C_FREESTANDING */\n\n#endif /* BTRC_RT_H */\n'
 )

@@ -6,7 +6,6 @@ import ../../../../src/compiler/btrc/pipeline/ModuleUnits.btrc;
 import ../../../../src/compiler/btrc/cli/Driver.btrc;
 import ../../../../src/compiler/btrc/pipeline/Models.btrc;
 import ../../../../src/compiler/btrc/pipeline/Pipeline.btrc;
-import ../../../../src/compiler/btrc/ir/optimization/setjmp/Analysis.btrc;
 import ../../../../src/compiler/btrc/ir/optimization/exceptions/Effects.btrc;
 import ../../../../src/compiler/btrc/frontend/Models.btrc;
 import ../../../../src/compiler/btrc/frontend/SourceIo.btrc;
@@ -317,28 +316,16 @@ int main(int argc, char** argv) {
 		print(record.toText());
 		return 0;
 	}
-	if (mode != "make" && mode != "make-error-return") { return 3; }
+	if (mode != "make") { return 3; }
 	var record = ModuleUnitRecord();
 	record.group = group;
 	record.text = "int marker;\n";
 	record.kept = true;
 	record.exports = ["entry", "genericA"];
-	if (mode == "make-error-return") {
-		record.errorReturn = true;
-		record.hasRaise = true;
-		record.effectClauses = [ErrorClause("T:entry", "T:caller", "L:" + group + "/handler#1"), ErrorClause("T:entry", "1")];
-		record.effectReads.put("R", false);
-		record.effectReads.put("E", true);
-	}
-	record.hasSetjmp = true;
-	record.effectsSolved = true;
-	var effect = SetjmpFunctionEffect();
-	effect.writes = [SetjmpParameterEffect(2, 1), SetjmpParameterEffect(10, 1), SetjmpParameterEffect(0, 2)];
-	effect.captures = [SetjmpParameterEffect(1, 0)];
-	effect.returns = [SetjmpParameterEffect(2147483647, 2147483647)];
-	effect.unknownReturn = true;
-	record.exportedEffects.put("entry", effect);
-	record.consultedEffects.put("external", SetjmpFunctionEffect());
+	record.hasRaise = true;
+	record.effectClauses = [ErrorClause("T:entry", "T:caller", "L:" + group + "/handler#1"), ErrorClause("T:entry", "1")];
+	record.effectReads.put("R", false);
+	record.effectReads.put("E", true);
 	record.releasesCyclable = true;
 	record.definesEntry = true;
 	record.programRelease = true;

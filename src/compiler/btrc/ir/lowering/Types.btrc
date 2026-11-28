@@ -43,10 +43,10 @@ class GpuValueLowering {
 	public bool involvesValue(Node? left, Node? right) { return self.values.involvesValue(left, right); }
 
 	/* Analysis admitted the operation; a double operand there is a literal. */
-	private GpuType? operand(Node? typeExpr) {
+	private GpuType? operand(Node? typeExpr, string callName = "") {
 		Node? plain = self.values.plain(typeExpr);
 		if (plain == null) { return null; }
-		return self.catalog.cpuOperand(plain.base, true);
+		return self.catalog.cpuOperand(plain.base, true, false, callName);
 	}
 
 	private IRNode helperCall(string helper, Vector<IRNode> args) { return IRNode.call(helper, args); }
@@ -133,7 +133,7 @@ class GpuValueLowering {
 		Vector<GpuType> operands = [];
 		bool complete = true;
 		for sourceType in sourceTypes {
-			GpuType? operand = self.operand(sourceType);
+			GpuType? operand = self.operand(sourceType, name);
 			if (operand == null) { complete = false; }
 			else { operands.push(operand); }
 		}
@@ -365,11 +365,9 @@ class CTypeLowerer {
 		result.isVolatile = parameter.isVolatile;
 		result.isRegister = parameter.isRegister;
 		result.effectiveIsVolatile = parameter.effectiveIsVolatile;
-		result.setjmpInferredVolatile = parameter.setjmpInferredVolatile;
 		return result;
 	}
 
-	/* A separate declaration must not share the definition's mutable setjmp qualifiers. */
 	public Vector<IRParam> copyParameters(Vector<IRParam> parameters) {
 		Vector<IRParam> result = [];
 		for parameter in parameters { result.push(self.copyParameter(parameter)); }

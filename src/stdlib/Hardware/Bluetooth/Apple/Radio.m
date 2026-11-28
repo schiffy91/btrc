@@ -30,11 +30,13 @@
 #endif
 
 int btrcBluetoothRadioAvailable(void) {
+    /* Touching Bluetooth in a process without a purpose string terminates it,
+     * on macOS as on iOS, so a bare command-line program has no radio. */
+    if ([[NSBundle mainBundle] objectForInfoDictionaryKey:@"NSBluetoothAlwaysUsageDescription"] == nil) return 0;
 #if TARGET_OS_OSX
     @autoreleasepool { return [IOBluetoothHostController defaultController] != nil; }
 #else
-    /* Creating a manager in an app without a purpose string terminates it. */
-    return [[NSBundle mainBundle] objectForInfoDictionaryKey:@"NSBluetoothAlwaysUsageDescription"] != nil;
+    return 1;
 #endif
 }
 

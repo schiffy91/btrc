@@ -15,8 +15,8 @@ class GPUDriver {
 	 * stands in when one did not. */
 	class string describe(BtrcGpuError error) {
 		/* The record's text is borrowed from the caller's frame: copied. */
-		string message = error.message;
-		if (!message.isEmpty()) { return Strings.copy(message); }
+		string message = Strings.copy(error.message);
+		if (!message.isEmpty()) { return message; }
 		int status = (int)error.status;
 		return f"GPU driver call failed (status {status})";
 	}

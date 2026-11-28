@@ -1,7 +1,5 @@
 #include <limits.h>
 #include <pthread.h>
-#include <setjmp.h>
-#define BTRC_ERROR_RETURN 1
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -153,7 +151,6 @@ static void node_destroy(void* raw) {
     __btrc_arc_replace_edge(
         (volatile void*)&node->alternate, node_slot_access,
         NULL, node, &node_type, 0);
-    __btrc_mark_destroyed(node);
     if (recycle) {
         recycle_storage(node);
     } else {
@@ -318,40 +315,33 @@ typedef struct ReuseArgs {
 
 static void* first_unwind_worker(void* raw) {
     ReuseArgs* args = (ReuseArgs*)raw;
-    __btrc_destroyed_tracking_begin();
     barrier_wait(args->active);
     Node* node = new_recyclable_node(300);
     atomic_store_explicit(
         &first_recycled_address, (uintptr_t)node, memory_order_release);
     __btrc_arc_release(node, &node_type);
-    if (!__btrc_is_destroyed(node)) args->failed = 1;
     if (pthread_mutex_lock(&recycle_mutex)) abort();
     while (recycle_events < 2) {
         if (pthread_cond_wait(
                 &recycle_condition, &recycle_mutex)) abort();
     }
     if (pthread_mutex_unlock(&recycle_mutex)) abort();
-    __btrc_destroyed_tracking_end();
     __btrc_arc_thread_state_cleanup();
     return NULL;
 }
 
 static void* second_unwind_worker(void* raw) {
     ReuseArgs* args = (ReuseArgs*)raw;
-    __btrc_destroyed_tracking_begin();
     barrier_wait(args->active);
     Node* node = take_recycled_node(301);
     if ((uintptr_t)node != atomic_load_explicit(
             &first_recycled_address, memory_order_acquire)) args->failed = 1;
-    if (__btrc_is_destroyed(node)) args->failed = 1;
-    if (!__btrc_is_destroyed(node))
-        __btrc_arc_release(node, &node_type);
-    __btrc_destroyed_tracking_end();
+    __btrc_arc_release(node, &node_type);
     __btrc_arc_thread_state_cleanup();
     return NULL;
 }
 
-static void test_destroy_tracking_address_reuse(void) {
+static void test_cross_thread_address_reuse(void) {
     Barrier active;
     barrier_init(&active, 2);
     ReuseArgs args[2] = {
@@ -411,7 +401,6 @@ static void* transaction_delete_worker(void* raw) {
     __btrc_arc_destroy_slot(
             (volatile void*)args->slot, node_slot_access, &node_type);
     int failed = __btrc_tls.error_pending;
-    if (failed != __btrc_tls.error_pending) abort();
     if (failed) {
         if (strcmp(__btrc_tls.error_msg, "cannot delete shared managed object") != 0) abort();
         __btrc_tls.error_pending = 0;
@@ -501,7 +490,6 @@ static void* transaction_edge_delete_worker(void* raw) {
             (volatile void*)&args->owner->next, node_slot_access,
             args->owner, &node_type);
     int failed = __btrc_tls.error_pending;
-    if (failed != __btrc_tls.error_pending) abort();
     if (failed) {
         if (strcmp(__btrc_tls.error_msg, "cannot delete shared managed object") != 0) abort();
         __btrc_tls.error_pending = 0;
@@ -776,7 +764,7 @@ static void test_acyclic_leaf_edge_vs_root_release(void) {
 int main(void) {
     test_simultaneous_final_release();
     test_independent_fifo_cascades();
-    test_destroy_tracking_address_reuse();
+    test_cross_thread_address_reuse();
     test_retain_vs_delete_transaction();
     test_replace_vs_persistent_delete_transaction();
     test_collector_vs_final_release();
