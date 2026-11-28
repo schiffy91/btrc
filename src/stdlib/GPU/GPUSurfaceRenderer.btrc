@@ -1,6 +1,10 @@
 import Library.Core.Math;
+import Library.GPU.Driver;
+import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUDevice;
-import Library.GPU.GPUOffscreenTarget;
+import Library.GPU.GPUFence;
+import Library.GPU.GPURenderPass;
+import Library.GPU.GPUTexture;
 import Library.GPU.WebGPU;
 
 enum GPUFrameAvailability {
@@ -10,143 +14,130 @@ enum GPUFrameAvailability {
 	GPU_SURFACE_FRAME_UNAVAILABLE
 };
 
-/* Owns configuration and one in-flight frame on a borrowed native surface, or
- * on an offscreen target that a compositor samples instead of presenting.
- * Use on the device's owner thread; close before the device and surface.
- * Native rendering borrows the active pass. Capture may append commands after
- * finishDrawing; present submits once, while discardFrame submits nothing. */
+/* Frames on a window system surface, or on an offscreen texture that a
+ * compositor samples instead of presenting. One frame at a time: beginFrame
+ * acquires it and opens its batch and render pass, compute and copies may be
+ * recorded into batch() once finishDrawing ends the pass, and present
+ * submits the batch once while discardFrame submits nothing. A surface
+ * renderer stays on the UI thread. Close it before the device and before the
+ * window system object the surface came from. */
 class GPUSurfaceRenderer {
 	private GPUDevice _device;
-	private WGPUSurface? _surface;
-	private GPUOffscreenTarget? _target = null;
-	private WGPUTextureFormat _format;
-	private WGPUCompositeAlphaMode _alphaMode;
-	private WGPUPresentMode _presentMode = WGPUPresentMode_Fifo;
-	private uint32_t _maximumDimension;
-	/* Persistent capture keeps CopySrc on every frame (tests, tools). Requested
-	 * capture adds it for one frame only: on Metal a swapchain whose usage is
-	 * exactly RenderAttachment is framebuffer-only, and a framebuffer-only
-	 * drawable composites without an extra copy of the whole backing store. */
-	private bool _capture;
+	private BtrcGpuSurface* _surface = null;
+	private GPUTexture2D? _target = null;
+	private bool _capture = false;
 	private bool _preferHDR = false;
 	private bool _captureRequested = false;
-	private bool _capturable = false;
-	private bool _frameCapturable = false;
 	private bool _configured = false;
 	private bool _needsConfigure = false;
+	private bool _immediate = true;
+	private bool _backendChoosesFormat = false;
 	private bool _closed = false;
 	private int _width = 0;
 	private int _height = 0;
+	private GPUTextureFormat _format = GPU_FORMAT_BGRA8_UNORM;
+	private bool _extendedRange = false;
 	private unsigned long long _frameNumber = 0ULL;
 	private unsigned long long _presented = 0ULL;
 	private string _error = "";
-	private WGPUTexture _texture = null;
-	private WGPUTextureView _view = null;
-	private WGPUCommandEncoder _encoder = null;
-	private WGPURenderPassEncoder _pass = null;
+	private GPUCommandBatch? _batch = null;
+	private GPURenderPass? _pass = null;
+	private GPUTexture2D? _frame = null;
+	private bool _frameCapturable = false;
 
-	public GPUSurfaceRenderer(GPUDevice device, WGPUSurface? surface, bool capture = false, GPUOffscreenTarget? target = null, bool preferHDR = false) {
-		if ((surface == null) == (target == null) || device.state() != GPU_DEVICE_READY) { throw "GPU renderer requires a ready device and exactly one render target"; }
+	private GPUSurfaceRenderer(GPUDevice device, bool capture, bool preferHDR) {
+		device.driverRetain();
 		self._device = device;
-		self._surface = surface;
-		self._target = target;
 		self._capture = capture;
 		self._preferHDR = preferHDR;
-		if (target != null) {
-			if (target.device() != device) { throw "GPU offscreen target belongs to another device"; }
-			self._format = target.nativeFormat();
-			self._capturable = true;
-		} else { self.readCapabilities(); }
-		self.readLimits();
+		/* What a surface is configured with unless it refuses it, so the
+		 * format is known before the first frame. */
+		self._format = preferHDR ? GPU_FORMAT_RGBA16_FLOAT : GPU_FORMAT_BGRA8_UNORM;
 	}
 
-	/* Frames render into the target's texture; present submits without a swapchain. */
-	class GPUSurfaceRenderer offscreen(GPUDevice device, GPUOffscreenTarget target, bool capture = false) { return GPUSurfaceRenderer(device, null, capture, target, false); }
-
-	public bool isHDR() {
-		self.requireOpen();
-		return self._format == WGPUTextureFormat_RGBA16Float || self._format == WGPUTextureFormat_RGB10A2Unorm;
-	}
-
-	private WGPUSurface nativeSurface() {
-		var surface = self._surface;
-		if (surface == null) { throw "GPU renderer has no native surface"; }
-		return surface;
-	}
-
-	private void readCapabilities() {
-		WGPUSurfaceCapabilities capabilities = {null};
-		var status = wgpuSurfaceGetCapabilities(self.nativeSurface(), self._device.nativeAdapter(), &capabilities);
-		if (status != WGPUStatus_Success) { wgpuSurfaceCapabilitiesFreeMembers(capabilities); throw "Cannot read GPU surface capabilities"; }
-		bool formatFound = false;
-		if (self._preferHDR) {
-			for (size_t index = (size_t)0; index < capabilities.formatCount; index++) {
-				var format = capabilities.formats[index];
-				if (format == WGPUTextureFormat_RGBA16Float) { self._format = format; formatFound = true; break; }
-			}
-			if (!formatFound) {
-				for (size_t index = (size_t)0; index < capabilities.formatCount; index++) {
-					var format = capabilities.formats[index];
-					if (format == WGPUTextureFormat_RGB10A2Unorm) { self._format = format; formatFound = true; break; }
-				}
-			}
+	/* Presents to the window system surface `source` names. The device must
+	 * have been opened for it (GPUDevice.openForSurface). */
+	class GPUSurfaceRenderer forSurface(GPUDevice device, BtrcGpuSurfaceSource source, bool capture = false, bool preferHDR = false) {
+		var renderer = GPUSurfaceRenderer(device, capture, preferHDR);
+		BtrcGpuError error = GPUDriver.noError();
+		renderer._surface = btrc_gpu_surface_create(device.driverDevice(), &source, &error);
+		if (renderer._surface == null) {
+			renderer.close();
+			throw GPUDriver.describe(error);
 		}
-		if (!formatFound) {
-			for (size_t index = (size_t)0; index < capabilities.formatCount; index++) {
-				var format = capabilities.formats[index];
-				if (format == WGPUTextureFormat_BGRA8Unorm || format == WGPUTextureFormat_RGBA8Unorm) { self._format = format; formatFound = true; break; }
-			}
-		}
-		/* Immediate presentation never waits for the display, so the frame rate
-		 * is bounded by rendering cost rather than the panel's refresh (tearing
-		 * is accepted). WebGPU guarantees only Fifo, the fallback. */
-		for (size_t index = (size_t)0; index < capabilities.presentModeCount; index++) {
-			if (capabilities.presentModes[index] == WGPUPresentMode_Immediate) { self._presentMode = WGPUPresentMode_Immediate; break; }
-		}
-		bool alphaFound = capabilities.alphaModeCount > (size_t)0;
-		if (alphaFound) { self._alphaMode = capabilities.alphaModes[0]; }
-		bool renderable = (capabilities.usages & WGPUTextureUsage_RenderAttachment) != 0ULL;
-		bool capturable = (capabilities.usages & WGPUTextureUsage_CopySrc) != 0ULL;
-		wgpuSurfaceCapabilitiesFreeMembers(capabilities);
-		if (!formatFound || !alphaFound || !renderable) { throw "GPU surface has no supported RGBA rendering configuration"; }
-		self._capturable = capturable;
-		if (self._capture && !capturable) { throw "GPU surface does not support pixel capture"; }
+		return renderer;
 	}
 
-	private void readLimits() {
-		WGPULimits limits = {null};
-		if (wgpuDeviceGetLimits(self._device.nativeDevice(), &limits) != WGPUStatus_Success) { throw "Cannot read GPU device limits"; }
-		self._maximumDimension = limits.maxTextureDimension2D;
+	/* Frames render into `target`, a texture created with
+	 * GPU_TEXTURE_USE_RENDER_TARGET; present submits without a swapchain. The
+	 * frame has the target's size; make a new target to resize. */
+	class GPUSurfaceRenderer offscreen(GPUDevice device, GPUTexture2D target, bool capture = false) {
+		if ((target.driverUsage() & GPU_TEXTURE_USE_RENDER_TARGET) == 0) { throw "GPU offscreen target needs GPU_TEXTURE_USE_RENDER_TARGET"; }
+		if (capture && (target.driverUsage() & GPU_TEXTURE_USE_COPY_SOURCE) == 0) { throw "GPU offscreen capture needs a target with GPU_TEXTURE_USE_COPY_SOURCE"; }
+		var renderer = GPUSurfaceRenderer(device, capture, false);
+		renderer._target = target;
+		renderer._format = target.format();
+		renderer._width = target.width();
+		renderer._height = target.height();
+		renderer._configured = true;
+		return renderer;
+	}
+
+	/* LEGACY (removed with the WGSL-string classes, slice 3F-a): presents to
+	 * a WGPUSurface made from the instance of a device of the wgpu backend.
+	 * New code calls forSurface. */
+	class GPUSurfaceRenderer forWebGPUSurface(GPUDevice device, WGPUSurface surface, bool capture = false, bool preferHDR = false) {
+		var renderer = GPUSurfaceRenderer(device, capture, preferHDR);
+		BtrcGpuError error = GPUDriver.noError();
+		renderer._surface = btrc_gpu_wgpu_surface_adopt(device.driverDevice(), surface, &error);
+		if (renderer._surface == null) {
+			renderer.close();
+			throw GPUDriver.describe(error);
+		}
+		return renderer;
 	}
 
 	private void requireOpen() { if (self._closed) { throw "GPU renderer is closed"; } }
 
+	private bool frameOpen() { return self._batch != null; }
+
 	public bool isOpen() { return !self._closed && self._device.state() == GPU_DEVICE_READY; }
 
-	/* Whether the active frame's texture can be read back; between frames, whether the next one can. */
+	/* An extended-range swapchain or a 10-bit or float target. */
+	public bool isHDR() {
+		self.requireOpen();
+		return self._extendedRange || self._format == GPU_FORMAT_RGBA16_FLOAT || self._format == GPU_FORMAT_RGB10A2_UNORM;
+	}
+
+	/* Whether the active frame can be read back; between frames, whether the
+	 * next one can. */
 	public bool captureEnabled() {
 		self.requireOpen();
-		if (self._encoder != null) { return self._frameCapturable; }
+		if (self.frameOpen()) { return self._frameCapturable; }
 		return self._capture || self._captureRequested;
 	}
 
-	/* Make the next frame capturable: it is configured with CopySrc, and the
-	 * frame after it returns to the framebuffer-only configuration. */
+	/* Makes the next frame capturable; the frame after it is configured
+	 * without the copy usage again, so a window frame stays framebuffer-only
+	 * where the platform composites that without a copy. */
 	public void requestCapture() {
 		self.requireOpen();
 		if (self._capture || self._captureRequested) { return; }
-		if (!self._capturable) { throw "GPU surface does not support pixel capture"; }
+		var target = self._target;
+		if (target != null && (target.driverUsage() & GPU_TEXTURE_USE_COPY_SOURCE) == 0) { throw "GPU offscreen capture needs a target with GPU_TEXTURE_USE_COPY_SOURCE"; }
 		self._captureRequested = true;
 		self._needsConfigure = true;
 	}
-
-	private void requireIdle() { self.requireOpen(); if (self._encoder != null || self._texture != null) { throw "GPU frame is already active"; } }
 
 	public int width() { self.requireOpen(); return self._width; }
 
 	public int height() { self.requireOpen(); return self._height; }
 
-	public WGPUTextureFormat nativeFormat() { self.requireOpen(); return self._format; }
+	/* The frame format: the target's, or the surface's: BGRA8_UNORM, or
+	 * RGBA16_FLOAT with an extended range when HDR was preferred, unless the
+	 * surface refused that, in which case the first frame reports the
+	 * backend's choice. */
+	public GPUTextureFormat format() { self.requireOpen(); return self._format; }
 
 	public string error() { return self._error; }
 
@@ -154,145 +145,254 @@ class GPUSurfaceRenderer {
 
 	public unsigned long long frameNumber() { self.requireOpen(); return self._frameNumber; }
 
-	public bool frameActive(unsigned long long number) { return !self._closed && self._encoder != null && self._frameNumber == number; }
+	public bool frameActive(unsigned long long number) { return !self._closed && self.frameOpen() && self._frameNumber == number; }
 
 	public void resize(int width, int height) {
-		self.requireIdle();
-		if (width < 0 || height < 0 || (uint32_t)width > self._maximumDimension || (uint32_t)height > self._maximumDimension) { throw "GPU frame dimensions exceed device limits"; }
-		if (width == self._width && height == self._height) { return; }
-		if (self._configured && self._surface != null) { wgpuSurfaceUnconfigure(self.nativeSurface()); }
-		self._configured = false;
-		self._width = width;
-		self._height = height;
-	}
-
-	private void configure() {
+		self.requireOpen();
+		if (self.frameOpen()) { throw "GPU frame is already active"; }
 		var target = self._target;
 		if (target != null) {
-			target.resize(self._width, self._height);
-			self._configured = true;
-			self._needsConfigure = false;
+			if (width != self._width || height != self._height) { throw "A GPU offscreen renderer draws at its target's size; create a new target to resize"; }
 			return;
 		}
-		var configuration = WGPUSurfaceConfigurationInput();
-		configuration.device = self._device.nativeDevice();
-		configuration.format = self._format;
-		configuration.usage = WGPUTextureUsage_RenderAttachment;
-		if (self._capture || self._captureRequested) { configuration.usage |= WGPUTextureUsage_CopySrc; }
-		configuration.width = (uint32_t)self._width;
-		configuration.height = (uint32_t)self._height;
-		configuration.presentMode = self._presentMode;
-		configuration.alphaMode = self._alphaMode;
-		wgpuSurfaceConfigure(self.nativeSurface(), configuration);
-		self._configured = true;
-		self._needsConfigure = false;
+		int limit = self._device.maxTextureDimension2D();
+		if (width < 0 || height < 0 || width > limit || height > limit) { throw f"GPU frame of {width} x {height} pixels exceeds the device limit of {limit}"; }
+		if (width == self._width && height == self._height) { return; }
+		self._width = width;
+		self._height = height;
+		self._configured = false;
 	}
 
+	private bool configure() {
+		BtrcGpuSurfaceConfiguration configuration;
+		memset(&configuration, 0, sizeof(BtrcGpuSurfaceConfiguration));
+		configuration.width = (uint32_t)self._width;
+		configuration.height = (uint32_t)self._height;
+		configuration.format = self._backendChoosesFormat ? (uint32_t)BTRC_GPU_FORMAT_UNDEFINED : GPUTextureFormats.driverFormat(self._format);
+		configuration.extendedRange = self._preferHDR;
+		configuration.readable = self._capture || self._captureRequested;
+		/* Immediate presentation is bounded by rendering cost, not by the
+		 * display's refresh; vsync is the fallback every surface offers. */
+		configuration.presentMode = self._immediate ? (uint32_t)BTRC_GPU_PRESENT_IMMEDIATE : (uint32_t)BTRC_GPU_PRESENT_VSYNC;
+		BtrcGpuError error = GPUDriver.noError();
+		bool configured = btrc_gpu_surface_configure(self._surface, &configuration, &error);
+		if (!configured && self._immediate) {
+			self._immediate = false;
+			configuration.presentMode = (uint32_t)BTRC_GPU_PRESENT_VSYNC;
+			error = GPUDriver.noError();
+			configured = btrc_gpu_surface_configure(self._surface, &configuration, &error);
+		}
+		if (!configured && !self._backendChoosesFormat) {
+			/* The surface does not take the usual format; the first frame
+			 * reports the one the backend chose. */
+			self._backendChoosesFormat = true;
+			configuration.format = (uint32_t)BTRC_GPU_FORMAT_UNDEFINED;
+			error = GPUDriver.noError();
+			configured = btrc_gpu_surface_configure(self._surface, &configuration, &error);
+		}
+		if (!configured) {
+			self._error = GPUDriver.describe(error);
+			return false;
+		}
+		self._configured = true;
+		self._needsConfigure = false;
+		return true;
+	}
+
+	/* The texture of the next frame into self._frame: the target, or an
+	 * acquired swapchain frame. */
+	private GPUFrameAvailability acquire() {
+		var target = self._target;
+		if (target != null) {
+			self._frame = target;
+			return GPU_SURFACE_FRAME_READY;
+		}
+		if ((!self._configured || self._needsConfigure) && !self.configure()) { return GPU_SURFACE_FRAME_UNAVAILABLE; }
+		BtrcGpuSurfaceFrame acquired;
+		memset(&acquired, 0, sizeof(BtrcGpuSurfaceFrame));
+		BtrcGpuError error = GPUDriver.noError();
+		if (!btrc_gpu_surface_acquire(self._surface, &acquired, &error)) {
+			if (error.status == BTRC_GPU_TIMEOUT) { return GPU_SURFACE_FRAME_RETRY; }
+			if (error.status == BTRC_GPU_SURFACE_OUTDATED) {
+				self._needsConfigure = true;
+				return GPU_SURFACE_FRAME_RETRY;
+			}
+			self._error = GPUDriver.describe(error);
+			return GPU_SURFACE_FRAME_UNAVAILABLE;
+		}
+		self._format = GPUTextureFormats.fromDriverFormat(acquired.format);
+		self._extendedRange = acquired.extendedRange;
+		self._frame = GPUTexture2D.driverBorrow(self._device, acquired.texture);
+		return GPU_SURFACE_FRAME_READY;
+	}
+
+	/* Acquires the next frame and opens its render pass, cleared to the
+	 * colour. EMPTY: the size is zero. RETRY: try again on a later turn.
+	 * UNAVAILABLE: error() says why. */
 	public GPUFrameAvailability beginFrame(double red, double green, double blue, double alpha = 1.0) {
-		self.requireIdle();
+		self.requireOpen();
+		if (self.frameOpen()) { throw "GPU frame is already active"; }
 		if (self._frameNumber == ULLONG_MAX) { throw "GPU frame sequence exhausted"; }
 		if (!Math.isFinite(red) || !Math.isFinite(green) || !Math.isFinite(blue) || !Math.isFinite(alpha)) { throw "GPU clear color must be finite"; }
 		self._error = "";
 		if (self._width == 0 || self._height == 0) { return GPU_SURFACE_FRAME_EMPTY; }
-		var device = self._device.nativeDevice();
-		if (!self._configured || self._needsConfigure) { self.configure(); }
-		self._frameCapturable = self._capture || self._captureRequested || self._target != null;
-		var target = self._target;
-		if (target != null) {
-			self._texture = target.nativeTexture();
-		} else {
-			WGPUSurfaceTexture current = {null};
-			wgpuSurfaceGetCurrentTexture(self.nativeSurface(), &current);
-			self._texture = current.texture;
-			if (current.status != WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal && current.status != WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal) {
-				self.releaseFrame();
-				if (current.status == WGPUSurfaceGetCurrentTextureStatus_Timeout) { return GPU_SURFACE_FRAME_RETRY; }
-				if (current.status == WGPUSurfaceGetCurrentTextureStatus_Outdated) { self._needsConfigure = true; return GPU_SURFACE_FRAME_RETRY; }
-				int status = (int)current.status;
-				self._error = f"Cannot acquire GPU frame ({status})";
-				return GPU_SURFACE_FRAME_UNAVAILABLE;
-			}
-			if (self._texture == null) { self._error = "GPU surface returned no frame texture"; return GPU_SURFACE_FRAME_UNAVAILABLE; }
-			self._needsConfigure = current.status == WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal;
+		var availability = self.acquire();
+		var frame = self._frame;
+		if (availability != GPU_SURFACE_FRAME_READY || frame == null) { return availability; }
+		self._frameCapturable = self._capture || self._captureRequested;
+		try {
+			var batch = GPUCommandBatch.begin(self._device);
+			self._batch = batch;
+			self._pass = batch.beginRenderPass(GPURenderTargets().color(frame, GPU_LOAD_CLEAR, red, green, blue, alpha));
+		} catch (string failure) {
+			self.releaseFrame();
+			self._error = failure;
+			return GPU_SURFACE_FRAME_UNAVAILABLE;
 		}
-		self._view = wgpuTextureCreateView(self._texture, null);
-		self._encoder = wgpuDeviceCreateCommandEncoder(device, null);
-		if (self._view == null || self._encoder == null) { self.releaseFrame(); self._error = "Cannot allocate GPU frame"; return GPU_SURFACE_FRAME_UNAVAILABLE; }
-		WGPURenderPassColorAttachment color = {null};
-		color.view = self._view;
-		color.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
-		color.loadOp = WGPULoadOp_Clear;
-		color.storeOp = WGPUStoreOp_Store;
-		color.clearValue.r = red;
-		color.clearValue.g = green;
-		color.clearValue.b = blue;
-		color.clearValue.a = alpha;
-		WGPURenderPassDescriptor descriptor = {null};
-		descriptor.colorAttachmentCount = (size_t)1;
-		descriptor.colorAttachments = &color;
-		self._pass = wgpuCommandEncoderBeginRenderPass(self._encoder, &descriptor);
-		if (self._pass == null) { self.releaseFrame(); self._error = "Cannot begin GPU drawing"; return GPU_SURFACE_FRAME_UNAVAILABLE; }
 		self._frameNumber++;
 		return GPU_SURFACE_FRAME_READY;
 	}
 
-	public WGPURenderPassEncoder nativePass() { self.requireOpen(); if (self._pass == null) { throw "GPU drawing is not active"; } return self._pass; }
-
-	public void finishDrawing() {
+	private GPUCommandBatch activeBatch() {
 		self.requireOpen();
-		if (self._encoder == null) { throw "GPU frame is not active"; }
-		if (self._pass != null) { wgpuRenderPassEncoderEnd(self._pass); wgpuRenderPassEncoderRelease(self._pass); self._pass = null; }
+		var batch = self._batch;
+		if (batch == null) { throw "GPU frame is not active"; }
+		return batch;
 	}
 
-	public WGPUCommandEncoder nativeEncoder() { self.requireOpen(); if (self._encoder == null || self._pass != null) { throw "Finish GPU drawing before encoding additional commands"; } return self._encoder; }
+	/* The frame's open render pass. */
+	public GPURenderPass pass() {
+		self.activeBatch();
+		var pass = self._pass;
+		if (pass == null || !pass.isOpen()) { throw "GPU drawing is not active; finishDrawing ended it"; }
+		return pass;
+	}
 
-	public WGPUTexture nativeTexture() { self.requireOpen(); if (self._texture == null) { throw "GPU frame is not active"; } return self._texture; }
+	/* The frame's batch, for compute and copies once finishDrawing has ended
+	 * the pass. */
+	public GPUCommandBatch batch() { return self.activeBatch(); }
 
-	public bool present() {
-		self.requireOpen();
-		var queue = self._device.nativeQueue();
+	/* Borrowed; valid until present or discardFrame. */
+	public GPUTexture2D frameTexture() {
+		self.activeBatch();
+		var frame = self._frame;
+		if (frame == null) { throw "GPU frame is not active"; }
+		return frame;
+	}
+
+	/* Ends the frame's render pass. */
+	public void finishDrawing() {
+		self.activeBatch();
+		var pass = self._pass;
+		if (pass != null) { pass.end(); }
+	}
+
+	private void schedulePresent(GPUCommandBatch batch) {
+		BtrcGpuError error = GPUDriver.noError();
+		if (!btrc_gpu_batch_present(batch.driverBatch(), self._surface, &error)) { throw GPUDriver.describe(error); }
+	}
+
+	/* For GPUReadback: presents the frame and returns the fence of its
+	 * batch, or null with error() set. */
+	public GPUFence? driverPresent() {
+		var batch = self.activeBatch();
 		self.finishDrawing();
-		const WGPUCommandBuffer commands = wgpuCommandEncoderFinish(self._encoder, null);
-		if (commands == null) { self.releaseFrame(); self._error = "Cannot finish GPU frame"; return false; }
-		wgpuQueueSubmit(queue, (size_t)1, &commands);
-		var status = self._surface == null ? WGPUStatus_Success : wgpuSurfacePresent(self.nativeSurface());
-		wgpuCommandBufferRelease(commands);
-		self.releaseFrame();
+		GPUFence? fence = null;
+		try {
+			if (self._target == null) { self.schedulePresent(batch); }
+			fence = batch.submit();
+		} catch (string failure) {
+			self._error = failure;
+		}
+		self.retireFrame(fence == null);
 		self.consumeCaptureRequest();
-		if (status != WGPUStatus_Success) { self._error = "Cannot present GPU frame"; return false; }
-		self._presented++;
+		if (fence != null) { self._presented++; }
+		return fence;
+	}
+
+	/* Submits the frame once and presents it. False with error() set when
+	 * the frame could not be submitted. */
+	public bool present() {
+		var fence = self.driverPresent();
+		if (fence == null) { return false; }
+		fence.close();
 		return true;
 	}
 
-	/* Frames submitted so far; a compositor samples an offscreen target only after the count moves. */
+	/* Frames submitted so far; a compositor samples an offscreen target only
+	 * after the count moves. */
 	public unsigned long long presentedCount() { return self._presented; }
 
 	private void consumeCaptureRequest() {
 		if (!self._captureRequested) { return; }
 		self._captureRequested = false;
-		self._needsConfigure = true;
+		if (self._target == null) { self._needsConfigure = true; }
 	}
 
-	private void releaseFrame() {
-		if (self._pass != null) { wgpuRenderPassEncoderEnd(self._pass); wgpuRenderPassEncoderRelease(self._pass); self._pass = null; }
-		if (self._encoder != null) { wgpuCommandEncoderRelease(self._encoder); self._encoder = null; }
-		if (self._view != null) { wgpuTextureViewRelease(self._view); self._view = null; }
-		// An offscreen target keeps its texture claim; a swapchain frame is released per acquisition.
-		if (self._texture != null) { if (self._target == null) { wgpuTextureRelease(self._texture); } self._texture = null; }
+	/* Ends the frame's objects. A swapchain frame that was not presented is
+	 * handed back to the surface. */
+	private void retireFrame(bool discard) {
+		var batch = self._batch;
+		self._batch = null;
+		self._pass = null;
+		var frame = self._frame;
+		self._frame = null;
+		if (batch != null) { batch.close(); }
+		if (frame != null && self._target == null) {
+			frame.close();
+			if (discard) { btrc_gpu_surface_discard(self._surface); }
+		}
 	}
 
-	public void discardFrame() { self.requireOpen(); self.releaseFrame(); self.consumeCaptureRequest(); }
+	private void releaseFrame() { self.retireFrame(true); }
+
+	/* Drops the active frame without submitting anything. */
+	public void discardFrame() {
+		self.requireOpen();
+		self.releaseFrame();
+		self.consumeCaptureRequest();
+	}
 
 	public void close() {
 		if (self._closed) { return; }
 		self.releaseFrame();
-		if (self._configured && self._surface != null) { wgpuSurfaceUnconfigure(self.nativeSurface()); }
-		self._configured = false;
-		/* A closed renderer may remain reachable through a completed readback.
-		 * Its native surface claim must not outlive explicit shutdown. */
-		self._surface = null;
+		self._target = null;
+		if (self._surface != null) {
+			btrc_gpu_surface_destroy(self._surface);
+			self._surface = null;
+		}
 		self._closed = true;
+		self._device.driverRelease();
 	}
 
 	public void __del__() { self.close(); }
+
+	/* ---- LEGACY: removed with the WGSL-string classes (slice 3F-a) ----
+	 * The webgpu.h objects of the active frame on a device of the wgpu
+	 * backend, for GPUProgram and the UI painters that still draw with raw
+	 * WebGPU calls. */
+
+	public WGPURenderPassEncoder nativePass() {
+		var pass = self.pass();
+		WGPURenderPassEncoder encoder = btrc_gpu_wgpu_batch_render_pass(pass.driverBatch());
+		if (encoder == null) { throw "GPU frame does not run on the wgpu backend"; }
+		return encoder;
+	}
+
+	public WGPUCommandEncoder nativeEncoder() {
+		var batch = self.activeBatch();
+		var pass = self._pass;
+		if (pass != null && pass.isOpen()) { throw "Finish GPU drawing before encoding additional commands"; }
+		WGPUCommandEncoder encoder = btrc_gpu_wgpu_batch_encoder(batch.driverBatch());
+		if (encoder == null) { throw "GPU frame does not run on the wgpu backend"; }
+		return encoder;
+	}
+
+	public WGPUTexture nativeTexture() {
+		WGPUTexture texture = btrc_gpu_wgpu_texture(self.frameTexture().driverTexture());
+		if (texture == null) { throw "GPU frame does not run on the wgpu backend"; }
+		return texture;
+	}
+
+	public WGPUTextureFormat nativeFormat() { return btrc_gpu_wgpu_format_to_native(GPUTextureFormats.driverFormat(self.format())); }
 }

@@ -2,7 +2,15 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_gpu"
-exports = ["GPUCommandBatch", "GPUCompletionPump", "GPUComputeProgram", "GPUDevice", "GPUImageTexture", "GPUOffscreenTarget", "GPUProgram", "GPUReadback", "GPUStorageBuffer", "GPUSurfaceRenderer", "GPUTexture", "GPUUniformBuffer", "WebGPU"]
+# The public modules of section 6.1 of docs/design/gpu-native.md. "Driver" is the
+# internal binding of btrc_gpu_driver.h. Slice 3E adds "Blas" and "Collective"
+# to the first line when it adds those files. The second line is the legacy
+# WGSL-string surface, which runs on the wgpu backend and leaves with its last
+# in-tree user (slice 3F-a, coordinator amendment A3).
+exports = [
+	"GPUBuffer", "GPUCommandBatch", "GPUDevice", "GPUFence", "GPUReadback", "GPURenderPass", "GPURenderPipeline", "GPUSampler", "GPUSurfaceRenderer", "GPUTexture",
+	"GPUCompletionPump", "GPUComputeProgram", "GPUImageTexture", "GPUOffscreenTarget", "GPUProgram", "GPUStorageBuffer", "GPUUniformBuffer", "WebGPU"
+]
 
 [dependencies]
 core = { path = "../Core" }
@@ -12,7 +20,7 @@ interop_callback = { path = "../Interop/Callback" }
 
 [[native.pkg-config]]
 name = "wgpu-native"
-modules = ["WebGPU"]
+modules = ["WebGPU", "Driver"]
 os = ["macos", "linux"]
 
 # Windows links wgpu-native v27.0.4.0's pinned prebuilt release DLL
@@ -22,13 +30,13 @@ os = ["macos", "linux"]
 # MSVC build, whose DLL a MinGW program reaches through its import library.
 [[native.pkg-config]]
 name = "wgpu-native-windows-x86_64"
-modules = ["WebGPU"]
+modules = ["WebGPU", "Driver"]
 os = ["windows"]
 arch = ["x86_64"]
 
 [[native.pkg-config]]
 name = "wgpu-native-windows-aarch64"
-modules = ["WebGPU"]
+modules = ["WebGPU", "Driver"]
 os = ["windows"]
 arch = ["aarch64"]
 
@@ -37,42 +45,177 @@ arch = ["aarch64"]
 # (nix/wgpu-native-prebuilt.nix), and packs libwgpu_native.so into the app.
 [[native.libraries]]
 name = "wgpu_native"
-modules = ["WebGPU"]
+modules = ["WebGPU", "Driver"]
 os = ["android"]
 
 # An iOS app is in the same position, and wgpu-native's pinned archive there
 # is a static library: the app links it and the frameworks it draws through.
 [[native.libraries]]
 name = "wgpu_native"
-modules = ["WebGPU"]
+modules = ["WebGPU", "Driver"]
 os = ["ios"]
 
 [[native.frameworks]]
 name = "Metal"
-modules = ["WebGPU"]
+modules = ["WebGPU", "Driver"]
 os = ["ios"]
 
 [[native.frameworks]]
 name = "QuartzCore"
-modules = ["WebGPU"]
+modules = ["WebGPU", "Driver"]
 os = ["ios"]
 
 [[native.frameworks]]
 name = "CoreGraphics"
-modules = ["WebGPU"]
+modules = ["WebGPU", "Driver"]
 os = ["ios"]
 
 [[native.frameworks]]
 name = "Foundation"
-modules = ["WebGPU"]
+modules = ["WebGPU", "Driver"]
 os = ["ios"]
 
+# The driver front (src/runtime/gpu/btrc_gpu.c), for every OS. It selects among
+# the backends that src/runtime/gpu/btrc_gpu_backends.h switches on, so each
+# record below must stay in step with its switch there.
+[[native.sources]]
+path = "DriverFront.c"
+language = "c"
+standard = "c11"
+modules = ["Driver"]
+os = ["macos", "linux", "windows", "android", "ios"]
+
+# Backend: wgpu (BTRC_GPU_HAVE_WGPU). wgpu-native behind the driver table and
+# the legacy interop of Wgpu/WgpuInterop.h. Removed by slice 3F-b together
+# with the wgpu-native records above.
+[[native.sources]]
+path = "Wgpu/WgpuDriver.c"
+language = "c"
+standard = "c11"
+modules = ["Driver"]
+os = ["macos", "linux", "windows", "android", "ios"]
+
+# Backend: Metal (BTRC_GPU_HAVE_METAL). Slice 3C uncomments this block in the
+# commit that adds the file and sets the switch. CoreGraphics carries the
+# extended-range colour space of an HDR CAMetalLayer.
+# [[native.sources]]
+# path = "Metal/MetalDriver.m"
+# language = "objective-c"
+# standard = "c11"
+# modules = ["Driver"]
+# os = ["macos", "ios"]
+#
+# [[native.frameworks]]
+# name = "Metal"
+# modules = ["Driver"]
+# os = ["macos"]
+#
+# [[native.frameworks]]
+# name = "QuartzCore"
+# modules = ["Driver"]
+# os = ["macos"]
+#
+# [[native.frameworks]]
+# name = "Foundation"
+# modules = ["Driver"]
+# os = ["macos"]
+#
+# [[native.frameworks]]
+# name = "CoreGraphics"
+# modules = ["Driver"]
+# os = ["macos"]
+#
+# [[native.frameworks]]
+# name = "MetalPerformanceShaders"
+# modules = ["Driver"]
+# os = ["macos", "ios"]
+#
+# On iOS the Metal, QuartzCore, CoreGraphics and Foundation records above
+# already exist for the wgpu static archive; they cover both modules.
+
+# Backend: Vulkan (BTRC_GPU_HAVE_VULKAN). Slice 3D uncomments this block. The
+# loader is opened at run time, so there is no library record besides libdl.
+# [[native.sources]]
+# path = "Vulkan/VulkanDriver.c"
+# language = "c"
+# standard = "c11"
+# modules = ["Driver"]
+# os = ["linux", "android", "windows"]
+#
+# [[native.libraries]]
+# name = "dl"
+# modules = ["Driver"]
+# os = ["linux", "android"]
+
+# Backend: CUDA and the NCCL collectives (BTRC_GPU_HAVE_CUDA). Slice 3E
+# uncomments this block and adds its Collective binding (header
+# Cuda/CudaCollective.h, module "Cuda.CollectiveBinding") below it.
+# [[native.sources]]
+# path = "Cuda/CudaDriver.c"
+# language = "c"
+# standard = "c11"
+# modules = ["Driver"]
+# os = ["linux", "windows"]
+#
+# [[native.sources]]
+# path = "Cuda/CudaCollective.c"
+# language = "c"
+# standard = "c11"
+# modules = ["Collective"]
+# os = ["linux", "windows"]
+
+# Legacy: the QueueWorkDone adapter of the WebGPU binding the WGSL-string
+# classes use. Removed with them.
 [[native.sources]]
 path = "WebGPUCompat.c"
 language = "c"
 standard = "c11"
 modules = ["WebGPU"]
 os = ["macos", "linux", "windows", "android", "ios"]
+
+[[native.bindings]]
+module = "Driver"
+header = "DriverImports.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BtrcGpuDevice", "BtrcGpuBuffer", "BtrcGpuTexture", "BtrcGpuSampler", "BtrcGpuPipeline", "BtrcGpuBatch", "BtrcGpuFence", "BtrcGpuSurface",
+	"BtrcGpuError", "BtrcGpuStatus", "BtrcGpuFenceState", "BtrcGpuShaderDescriptor", "BtrcGpuArguments", "BtrcGpuSurfaceSource",
+	"BtrcGpuDeviceDescriptor", "BtrcGpuDeviceInfo", "BtrcGpuBufferDescriptor", "BtrcGpuTextureDescriptor", "BtrcGpuSamplerDescriptor",
+	"BtrcGpuStencilFace", "BtrcGpuRenderPipelineDescriptor", "BtrcGpuColorAttachment", "BtrcGpuDepthStencilAttachment", "BtrcGpuRenderPassDescriptor",
+	"BtrcGpuTextureRegion", "BtrcGpuTexelLayout", "BtrcGpuSurfaceConfiguration", "BtrcGpuSurfaceFrame", "BtrcGpuBlasOperand", "BtrcGpuBlasGemm",
+	"BTRC_GPU_TIMEOUT", "BTRC_GPU_UNSUPPORTED", "BTRC_GPU_SURFACE_OUTDATED", "BTRC_GPU_SURFACE_LOST", "BTRC_GPU_FENCE_PENDING", "BTRC_GPU_FENCE_SIGNALED", "BTRC_GPU_FENCE_FAILED",
+	"BTRC_GPU_BUFFER_STORAGE", "BTRC_GPU_BUFFER_COPY_SOURCE", "BTRC_GPU_BUFFER_COPY_DESTINATION",
+	"BTRC_GPU_STORAGE_DEVICE", "BTRC_GPU_STORAGE_SHARED", "BTRC_GPU_STORAGE_UPLOAD", "BTRC_GPU_STORAGE_READBACK",
+	"BTRC_GPU_TEXTURE_SAMPLED", "BTRC_GPU_TEXTURE_STORAGE", "BTRC_GPU_TEXTURE_RENDER_TARGET", "BTRC_GPU_TEXTURE_COPY_SOURCE", "BTRC_GPU_TEXTURE_COPY_DESTINATION",
+	"BTRC_GPU_TEXTURE_2D", "BTRC_GPU_TEXTURE_2D_ARRAY", "BTRC_GPU_TEXTURE_3D",
+	"BTRC_GPU_FORMAT_UNDEFINED", "BTRC_GPU_FORMAT_R8_UNORM", "BTRC_GPU_FORMAT_RG8_UNORM", "BTRC_GPU_FORMAT_RGBA8_UNORM", "BTRC_GPU_FORMAT_RGBA8_UNORM_SRGB",
+	"BTRC_GPU_FORMAT_BGRA8_UNORM", "BTRC_GPU_FORMAT_BGRA8_UNORM_SRGB", "BTRC_GPU_FORMAT_RGB10A2_UNORM", "BTRC_GPU_FORMAT_R16_UINT", "BTRC_GPU_FORMAT_R16_FLOAT",
+	"BTRC_GPU_FORMAT_RG16_FLOAT", "BTRC_GPU_FORMAT_RGBA16_FLOAT", "BTRC_GPU_FORMAT_R32_UINT", "BTRC_GPU_FORMAT_R32_SINT", "BTRC_GPU_FORMAT_R32_FLOAT",
+	"BTRC_GPU_FORMAT_RG32_FLOAT", "BTRC_GPU_FORMAT_RGBA32_FLOAT", "BTRC_GPU_FORMAT_DEPTH32_FLOAT", "BTRC_GPU_FORMAT_DEPTH32_FLOAT_STENCIL8",
+	"BTRC_GPU_FILTER_NEAREST", "BTRC_GPU_FILTER_LINEAR", "BTRC_GPU_ADDRESS_CLAMP_TO_EDGE", "BTRC_GPU_COMPARE_ALWAYS", "BTRC_GPU_TOPOLOGY_TRIANGLE_LIST",
+	"BTRC_GPU_CULL_NONE", "BTRC_GPU_FRONT_COUNTER_CLOCKWISE", "BTRC_GPU_FRONT_CLOCKWISE",
+	"BTRC_GPU_BLAS_FLOAT", "BTRC_GPU_BLAS_FLOAT16", "BTRC_GPU_BLAS_BFLOAT16",
+	"BTRC_GPU_LOAD_CLEAR", "BTRC_GPU_STORE_KEEP", "BTRC_GPU_STORE_DISCARD", "BTRC_GPU_PRESENT_VSYNC", "BTRC_GPU_PRESENT_IMMEDIATE",
+	"btrc_gpu_available", "btrc_gpu_device_open", "btrc_gpu_device_close", "btrc_gpu_device_info", "btrc_gpu_device_wait_idle", "btrc_gpu_device_prepare",
+	"btrc_gpu_buffer_create", "btrc_gpu_buffer_map_file", "btrc_gpu_buffer_destroy", "btrc_gpu_buffer_size", "btrc_gpu_buffer_storage", "btrc_gpu_buffer_contents", "btrc_gpu_buffer_did_modify",
+	"btrc_gpu_texture_create", "btrc_gpu_texture_destroy", "btrc_gpu_texture_describe", "btrc_gpu_sampler_create", "btrc_gpu_sampler_destroy", "btrc_gpu_format_texel_size",
+	"btrc_gpu_render_pipeline_create", "btrc_gpu_pipeline_destroy",
+	"btrc_gpu_batch_begin", "btrc_gpu_batch_discard", "btrc_gpu_batch_submit",
+	"btrc_gpu_batch_dispatch_elements", "btrc_gpu_batch_dispatch_pixels", "btrc_gpu_batch_dispatch_groups", "btrc_gpu_batch_dispatch_indirect",
+	"btrc_gpu_batch_copy_buffer", "btrc_gpu_batch_copy_texture", "btrc_gpu_batch_copy_buffer_to_texture", "btrc_gpu_batch_copy_texture_to_buffer", "btrc_gpu_batch_generate_mipmaps",
+	"btrc_gpu_batch_render_begin", "btrc_gpu_batch_render_end", "btrc_gpu_batch_set_viewport", "btrc_gpu_batch_set_scissor", "btrc_gpu_batch_set_stencil_reference",
+	"btrc_gpu_batch_set_vertex_buffer", "btrc_gpu_batch_set_index_buffer", "btrc_gpu_batch_draw", "btrc_gpu_batch_draw_indexed", "btrc_gpu_batch_draw_indirect", "btrc_gpu_batch_present",
+	"btrc_gpu_fence_state", "btrc_gpu_fence_wait", "btrc_gpu_fence_destroy",
+	"btrc_gpu_surface_create", "btrc_gpu_surface_configure", "btrc_gpu_surface_acquire", "btrc_gpu_surface_discard", "btrc_gpu_surface_destroy",
+	"btrc_gpu_blas_gemm"
+]
+read-only-borrows = ["btrc_gpu_buffer_map_file.path"]
+os = ["macos", "linux", "windows", "android", "ios"]
+
+# Legacy: the webgpu.h binding of the WGSL-string classes, with the interop
+# functions (Wgpu/WgpuInterop.h) through which they share the driver's wgpu
+# device. Removed with those classes (slice 3F-a).
 
 [[native.bindings]]
 module = "WebGPU"
@@ -121,15 +264,19 @@ symbols = [
 	"WGPUBufferUsage_MapRead", "WGPUTexelCopyBufferInfo", "WGPUExtent3D", "wgpuCommandEncoderCopyTextureToBuffer",
 	"wgpuBufferMapAsync", "WGPUMapMode_Read", "WGPUMapAsyncStatus_Success", "wgpuBufferGetConstMappedRange", "wgpuBufferUnmap",
 	"WGPUVertexBufferLayout", "WGPUVertexAttribute", "WGPUVertexFormat_Float32x2", "WGPUVertexFormat_Float32x4", "WGPUVertexStepMode_Vertex", "WGPUBufferUsage_Vertex",
-	"wgpuRenderPassEncoderSetVertexBuffer", "wgpuRenderPassEncoderSetScissorRect"
+	"wgpuRenderPassEncoderSetVertexBuffer", "wgpuRenderPassEncoderSetScissorRect",
+	"btrc_gpu_wgpu_device_open_on", "btrc_gpu_wgpu_device_instance", "btrc_gpu_wgpu_device_adapter", "btrc_gpu_wgpu_device_handle", "btrc_gpu_wgpu_device_queue",
+	"btrc_gpu_wgpu_surface_adopt", "btrc_gpu_wgpu_buffer", "btrc_gpu_wgpu_texture", "btrc_gpu_wgpu_texture_view", "btrc_gpu_wgpu_texture_layer_view", "btrc_gpu_wgpu_sampler",
+	"btrc_gpu_wgpu_batch_encoder", "btrc_gpu_wgpu_batch_render_pass", "btrc_gpu_wgpu_format_to_native", "btrc_gpu_wgpu_format_from_native"
 ]
-owned-results = ["wgpuCreateInstance", "wgpuDeviceGetQueue"]
+owned-results = ["wgpuCreateInstance", "wgpuDeviceGetQueue", "btrc_gpu_wgpu_device_instance", "btrc_gpu_wgpu_device_adapter", "btrc_gpu_wgpu_device_handle", "btrc_gpu_wgpu_device_queue"]
 borrowed-parameters = [
 	"wgpuInstanceRequestAdapter.instance", "wgpuInstanceProcessEvents.instance", "wgpuAdapterRequestDevice.adapter", "wgpuDeviceGetQueue.device",
 	"wgpuDeviceGetLimits.device", "wgpuSurfaceGetCapabilities.surface", "wgpuSurfaceGetCapabilities.adapter", "wgpuSurfaceConfigure.surface", "wgpuSurfaceUnconfigure.surface",
 	"wgpuSurfaceGetCurrentTexture.surface", "wgpuSurfacePresent.surface", "wgpuDeviceCreateCommandEncoder.device", "wgpuQueueSubmit.queue", "btrcWgpuQueueOnSubmittedWorkDone.queue",
 	"wgpuDeviceCreateBuffer.device", "wgpuQueueWriteBuffer.queue", "wgpuDeviceCreateTexture.device", "wgpuDeviceCreateSampler.device", "wgpuQueueWriteTexture.queue",
 	"wgpuDevicePushErrorScope.device", "wgpuDevicePopErrorScope.device", "wgpuDeviceCreateShaderModule.device", "wgpuDeviceCreateBindGroupLayout.device",
+	"btrc_gpu_wgpu_device_open_on.instance", "btrc_gpu_wgpu_device_open_on.compatibleSurface", "btrc_gpu_wgpu_surface_adopt.surface",
 	"wgpuDeviceCreatePipelineLayout.device", "wgpuDeviceCreateRenderPipeline.device", "wgpuDeviceCreateComputePipeline.device", "wgpuDeviceCreateBindGroup.device"
 ]
 owned-records = ["WGPURequestAdapterOptions", "WGPURequestAdapterCallbackInfo", "WGPURequestDeviceCallbackInfo", "WGPUSurfaceConfiguration", "WGPUPopErrorScopeCallbackInfo", "WGPUBufferMapCallbackInfo", "BtrcWGPUQueueWorkDoneCallbackInfo"]

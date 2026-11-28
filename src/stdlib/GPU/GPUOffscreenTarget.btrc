@@ -1,3 +1,7 @@
+/* LEGACY: the offscreen texture of the WGSL-string classes. New code renders
+ * into a GPUTexture2D with GPU_TEXTURE_USE_RENDER_TARGET. It runs on the
+ * wgpu backend only and is removed with its last in-tree user (slice 3F-a,
+ * coordinator amendment A3). */
 import Library.GPU.GPUDevice;
 import Library.GPU.WebGPU;
 

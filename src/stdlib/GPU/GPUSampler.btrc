@@ -1,0 +1,50 @@
+import Library.GPU.Driver;
+import Library.GPU.GPUDevice;
+
+enum GPUFilter { GPU_FILTER_NEAREST, GPU_FILTER_LINEAR };
+enum GPUAddressMode { GPU_ADDRESS_CLAMP_TO_EDGE, GPU_ADDRESS_REPEAT, GPU_ADDRESS_MIRROR_REPEAT };
+
+/* How a shader's Sampler parameter reads a texture. Textures bound to a
+ * SampledTexture2D, Texture2DArray or Texture3D parameter carry their own. */
+class GPUSampler {
+	private GPUDevice _device;
+	private BtrcGpuSampler* _sampler = null;
+
+	private GPUSampler(GPUDevice device, GPUFilter filter, GPUAddressMode address, GPUFilter mipFilter, int maxAnisotropy) {
+		if (maxAnisotropy < 1 || maxAnisotropy > 16) { throw "GPU sampler anisotropy must be between 1 and 16"; }
+		BtrcGpuSamplerDescriptor descriptor;
+		memset(&descriptor, 0, sizeof(BtrcGpuSamplerDescriptor));
+		descriptor.minFilter = (uint32_t)filter + 1u;
+		descriptor.magFilter = (uint32_t)filter + 1u;
+		descriptor.mipFilter = (uint32_t)mipFilter + 1u;
+		descriptor.addressU = (uint32_t)address + 1u;
+		descriptor.addressV = (uint32_t)address + 1u;
+		descriptor.addressW = (uint32_t)address + 1u;
+		descriptor.maxAnisotropy = (uint32_t)maxAnisotropy;
+		BtrcGpuError error = GPUDriver.noError();
+		self._sampler = btrc_gpu_sampler_create(device.driverDevice(), &descriptor, &error);
+		if (self._sampler == null) { throw GPUDriver.describe(error); }
+		device.driverRetain();
+		self._device = device;
+	}
+
+	class GPUSampler create(GPUDevice device, GPUFilter filter = GPU_FILTER_LINEAR, GPUAddressMode address = GPU_ADDRESS_CLAMP_TO_EDGE, GPUFilter mipFilter = GPU_FILTER_NEAREST, int maxAnisotropy = 1) { return GPUSampler(device, filter, address, mipFilter, maxAnisotropy); }
+
+	public GPUDevice device() { return self._device; }
+
+	public bool isOpen() { return self._sampler != null; }
+
+	public BtrcGpuSampler* driverSampler() {
+		if (self._sampler == null) { throw "GPU sampler is closed"; }
+		return self._sampler;
+	}
+
+	public void close() {
+		if (self._sampler == null) { return; }
+		btrc_gpu_sampler_destroy(self._sampler);
+		self._sampler = null;
+		self._device.driverRelease();
+	}
+
+	public void __del__() { self.close(); }
+}

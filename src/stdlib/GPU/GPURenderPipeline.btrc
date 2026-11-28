@@ -1,0 +1,116 @@
+import Library.GPU.Driver;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUTexture;
+
+enum GPUBlend { GPU_BLEND_NONE, GPU_BLEND_ALPHA, GPU_BLEND_PREMULTIPLIED, GPU_BLEND_ADDITIVE };
+enum GPUCompare { GPU_COMPARE_NEVER, GPU_COMPARE_LESS, GPU_COMPARE_EQUAL, GPU_COMPARE_LESS_EQUAL, GPU_COMPARE_GREATER, GPU_COMPARE_NOT_EQUAL, GPU_COMPARE_GREATER_EQUAL, GPU_COMPARE_ALWAYS };
+enum GPUTopology { GPU_TOPOLOGY_TRIANGLE_LIST, GPU_TOPOLOGY_TRIANGLE_STRIP, GPU_TOPOLOGY_LINE_LIST, GPU_TOPOLOGY_POINT_LIST };
+enum GPUCullMode { GPU_CULL_NONE, GPU_CULL_FRONT, GPU_CULL_BACK };
+
+/* The fixed-function state of a render pipeline: one colorTarget call per
+ * color target of the pixel shader, in order, and the depth, primitive and
+ * sample settings. Each call returns the state, so calls chain. */
+class GPURenderState {
+	private BtrcGpuRenderPipelineDescriptor _descriptor;
+
+	public GPURenderState() {
+		memset(&self._descriptor, 0, sizeof(BtrcGpuRenderPipelineDescriptor));
+		self._descriptor.depthCompare = (uint32_t)BTRC_GPU_COMPARE_ALWAYS;
+		self._descriptor.topology = (uint32_t)BTRC_GPU_TOPOLOGY_TRIANGLE_LIST;
+		self._descriptor.cullMode = (uint32_t)BTRC_GPU_CULL_NONE;
+		self._descriptor.frontFace = (uint32_t)BTRC_GPU_FRONT_COUNTER_CLOCKWISE;
+		self._descriptor.sampleCount = 1u;
+		self._descriptor.stencilReadMask = 0xFFu;
+		self._descriptor.stencilWriteMask = 0xFFu;
+	}
+
+	public GPURenderState colorTarget(GPUTextureFormat format, GPUBlend blend = GPU_BLEND_ALPHA) {
+		uint32_t index = self._descriptor.colorTargetCount;
+		if (index >= 8u) { throw "A GPU render pipeline has at most 8 color targets"; }
+		if (format == GPU_FORMAT_DEPTH32_FLOAT || format == GPU_FORMAT_DEPTH32_FLOAT_STENCIL8) { throw "A depth format is not a GPU color target; use depth()"; }
+		self._descriptor.colorFormats[index] = GPUTextureFormats.driverFormat(format);
+		self._descriptor.blend[index] = (uint32_t)blend + 1u;
+		self._descriptor.colorTargetCount = index + 1u;
+		return self;
+	}
+
+	public GPURenderState depth(GPUTextureFormat format, GPUCompare compare = GPU_COMPARE_LESS, bool write = true) {
+		if (format != GPU_FORMAT_DEPTH32_FLOAT && format != GPU_FORMAT_DEPTH32_FLOAT_STENCIL8) { throw "A GPU depth target needs a depth format"; }
+		self._descriptor.depthStencilFormat = GPUTextureFormats.driverFormat(format);
+		self._descriptor.depthCompare = (uint32_t)compare + 1u;
+		self._descriptor.depthWrite = write;
+		return self;
+	}
+
+	public GPURenderState topology(GPUTopology topology) {
+		self._descriptor.topology = (uint32_t)topology + 1u;
+		return self;
+	}
+
+	/* Winding is judged as the triangle appears on the target. */
+	public GPURenderState cull(GPUCullMode mode, bool frontCounterClockwise = true) {
+		self._descriptor.cullMode = (uint32_t)mode + 1u;
+		self._descriptor.frontFace = frontCounterClockwise ? (uint32_t)BTRC_GPU_FRONT_COUNTER_CLOCKWISE : (uint32_t)BTRC_GPU_FRONT_CLOCKWISE;
+		return self;
+	}
+
+	/* The sample count of every attachment the pipeline draws into. */
+	public GPURenderState samples(int sampleCount) {
+		if (sampleCount != 1 && sampleCount != 2 && sampleCount != 4 && sampleCount != 8) { throw f"GPU render pipelines take 1, 2, 4 or 8 samples, not {sampleCount}"; }
+		self._descriptor.sampleCount = (uint32_t)sampleCount;
+		return self;
+	}
+
+	/* For GPURenderPipeline: the driver record for two shaders. */
+	public BtrcGpuRenderPipelineDescriptor driverDescriptor(GPUVertexShader vertex, GPUPixelShader pixel) {
+		BtrcGpuRenderPipelineDescriptor descriptor = self._descriptor;
+		descriptor.vertex = vertex;
+		descriptor.pixel = pixel;
+		descriptor.label = "Library.GPU render pipeline";
+		return descriptor;
+	}
+}
+
+/* A vertex and a pixel shader with fixed-function state, compiled for one
+ * device. Written GPURenderPipeline<vertexFunction, pixelFunction> where a
+ * draw needs to know the shaders (gpu-native.md, 2.10); the compiler checks
+ * that refinement and erases it. */
+class GPURenderPipeline {
+	private GPUDevice _device;
+	private BtrcGpuPipeline* _pipeline = null;
+
+	private GPURenderPipeline(GPUDevice device, BtrcGpuPipeline* pipeline) {
+		device.driverRetain();
+		self._device = device;
+		self._pipeline = pipeline;
+	}
+
+	/* Blocks while the backend compiles. */
+	class GPURenderPipeline create(GPUDevice device, GPUVertexShader vertex, GPUPixelShader pixel, GPURenderState state) {
+		if (vertex == null || pixel == null) { throw "A GPU render pipeline needs a vertex and a pixel shader"; }
+		var descriptor = state.driverDescriptor(vertex, pixel);
+		BtrcGpuError error = GPUDriver.noError();
+		BtrcGpuPipeline* pipeline = btrc_gpu_render_pipeline_create(device.driverDevice(), &descriptor, &error);
+		if (pipeline == null) { throw GPUDriver.describe(error); }
+		return GPURenderPipeline(device, pipeline);
+	}
+
+	public GPUDevice device() { return self._device; }
+
+	public bool isOpen() { return self._pipeline != null; }
+
+	public BtrcGpuPipeline* driverPipeline() {
+		if (self._pipeline == null) { throw "GPU render pipeline is closed"; }
+		return self._pipeline;
+	}
+
+	/* Idempotent; safe while submitted draws still use the pipeline. */
+	public void close() {
+		if (self._pipeline == null) { return; }
+		btrc_gpu_pipeline_destroy(self._pipeline);
+		self._pipeline = null;
+		self._device.driverRelease();
+	}
+
+	public void __del__() { self.close(); }
+}

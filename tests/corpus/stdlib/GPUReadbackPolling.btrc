@@ -1,0 +1,84 @@
+/* GPUReadback without blocking (docs/design/gpu-native.md, 6.3 and 9.2): a
+ * buffer range and a texture are copied into a batch, submitted, and polled
+ * until READY against a monotonic deadline; the bytes and pixels match what
+ * was written. A readback whose batch its owner submits moves on by itself,
+ * a closed readback reports CLOSED, and misuse throws. Runs on whichever
+ * GPU backend the host has; with none it exits 77 with the skip reason of
+ * section 9.7. */
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.Core.Time.Timer;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUReadback;
+import Library.GPU.GPURenderPass;
+import Library.GPU.GPUTexture;
+import Library.Interop.Callback;
+import Library.Media.Image;
+
+/* Polls without blocking until the readback leaves MAPPING or 10 s pass. */
+GPUReadbackState settle(GPUReadback readback) {
+	var timer = Timer();
+	timer.start();
+	var state = readback.poll();
+	while (state == GPU_READBACK_MAPPING && timer.elapsedMillis() < 10000.0f) { state = readback.poll(); }
+	return state;
+}
+
+string stateName(GPUReadbackState state) {
+	switch (state) {
+		case GPU_READBACK_ENCODED: return "encoded";
+		case GPU_READBACK_MAPPING: return "mapping";
+		case GPU_READBACK_READY: return "ready";
+		case GPU_READBACK_FAILED: return "failed";
+		case GPU_READBACK_CLOSING: return "closing";
+		default: return "closed";
+	}
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.open();
+
+	var source = new GPUBuffer<int>(device, 16, GPU_BUFFER_DEVICE);
+	var values = new Array<int>(16);
+	for (int index = 0; index < 16; index++) { values.set(index, index * 7); }
+	source.write(values);
+	var batch = GPUCommandBatch.begin(device);
+	var buffer = GPUReadback.ofBuffer(batch, source, 8, 16);
+	print(f"buffer before submit: {stateName(buffer.state())} poll {stateName(buffer.poll())} open {buffer.isOpen()}");
+	print(f"buffer submit: {buffer.submit()} batch submitted {batch.isSubmitted()}");
+	print(f"buffer settled: {stateName(settle(buffer))}");
+	Bytes bytes = buffer.takeBytes();
+	print(f"buffer bytes: {bytes.length} first {bytes.get(0)} last {bytes.get(12)} then {stateName(buffer.state())} open {buffer.isOpen()}");
+	try { buffer.submit(); } catch (string error) { print(error); }
+	try { buffer.takeBytes(); } catch (string error) { print(error); }
+
+	var texture = GPUTexture2D.create(device, 3, 2, GPU_FORMAT_BGRA8_UNORM, GPU_TEXTURE_USE_RENDER_TARGET + GPU_TEXTURE_USE_COPY_SOURCE);
+	var drawn = GPUCommandBatch.begin(device);
+	var pass = drawn.beginRenderPass(GPURenderTargets().color(texture, GPU_LOAD_CLEAR, 1.0, 0.0, 0.0, 1.0));
+	pass.end();
+	var pixels = GPUReadback.ofTexture(drawn, texture);
+	/* The owner submits the batch; the readback moves on without submit(). */
+	var fence = drawn.submit();
+	print(f"texture settled: {stateName(settle(pixels))}");
+	Image image = pixels.takeImage();
+	print(f"texture image: {image.width}x{image.height} first {image.data[0]} {image.data[1]} {image.data[2]} {image.data[3]} last {image.data[20]} {image.data[23]}");
+	fence.close();
+
+	var abandoned = GPUReadback.ofBuffer(GPUCommandBatch.begin(device), source, 0, 4);
+	print(f"close: {abandoned.close() == CALLBACK_CANCELLATION_COMPLETE} {stateName(abandoned.state())} completion {abandoned.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE}");
+	var tracked = CallbackScope();
+	var owned = GPUReadback.ofBuffer(GPUCommandBatch.begin(device), source, 0, 4, tracked);
+	print(f"owned: {owned.cancel() == CALLBACK_CANCELLATION_COMPLETE} {owned.isOpen()}");
+	try { GPUReadback.ofBuffer(GPUCommandBatch.begin(device), source, 60, 8); } catch (string error) { print(error.contains("outside") || error.contains("bytes") ? "range: rejected" : error); }
+	var plain = GPUTexture2D.create(device, 2, 2, GPU_FORMAT_RGBA8_UNORM);
+	try { GPUReadback.ofTexture(GPUCommandBatch.begin(device), plain); } catch (string error) { print(error); }
+	device.close();
+	print("PASS: test_gpu_readback_polling");
+	return 0;
+}

@@ -1,10 +1,23 @@
+/* LEGACY: the untyped storage buffer of the WGSL-string classes. It runs on
+ * the wgpu backend only and is removed with its last in-tree user (slice
+ * 3F-a, coordinator amendment A3). New code uses GPUBuffer<T>. */
 import Library.Core.Collections.Array;
 import Library.GPU.GPUCompletionPump;
 import Library.GPU.GPUDevice;
-import Library.GPU.GPUReadback;
 import Library.GPU.WebGPU;
 import Library.Interop.Callback;
 import Library.Media.Realtime.OwnedBuffer;
+
+class GPUStorageReadbackCompletion implements IGPUReadbackCompletion {
+	public int status = 0;
+	public string message = "";
+	public bool delivered = false;
+	public void invoke(WGPUMapAsyncStatus status, string message) {
+		self.status = (int)status;
+		self.message = message;
+		self.delivered = true;
+	}
+}
 
 /* General-purpose GPU storage buffer (optionally copyable and uniform-bindable)
  * with typed host writes, zero-clear, and synchronous readbacks. */
@@ -122,7 +135,7 @@ class GPUStorageBuffer {
 		if (!self._copySrc) { throw "GPU storage buffer was not created with copySrc enabled"; }
 		WGPUBuffer staging = self.submitReadbackStaging();
 		var pump = GPUCompletionPump(self._device.nativeInstance());
-		var completion = GPUReadbackCompletion();
+		var completion = GPUStorageReadbackCompletion();
 		var cb = WGPUBufferMapCallbackInfoInput();
 		cb.mode = WGPUCallbackMode_AllowProcessEvents;
 		cb.callback = completion;

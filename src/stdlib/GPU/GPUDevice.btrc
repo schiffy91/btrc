@@ -1,7 +1,29 @@
-import Library.GPU.GPUCompletionPump;
+import Library.Core.Text.Strings;
+import Library.GPU.Driver;
 import Library.GPU.WebGPU;
 import Library.Interop.Callback;
 
+/* GPU_BACKEND_WGPU is wgpu-native behind the driver table: the backend of a
+ * platform until its native one lands, and the one the WGSL-string classes
+ * need. It is removed with that backend. */
+enum GPUBackend { GPU_BACKEND_METAL, GPU_BACKEND_VULKAN, GPU_BACKEND_CUDA, GPU_BACKEND_WGPU };
+
+enum GPUFeature {
+	GPU_FEATURE_FLOAT16,
+	GPU_FEATURE_BFLOAT16,
+	GPU_FEATURE_INT64,
+	GPU_FEATURE_STORAGE_8BIT,
+	GPU_FEATURE_STORAGE_16BIT,
+	GPU_FEATURE_FORMATLESS_STORAGE,
+	GPU_FEATURE_RENDER,
+	GPU_FEATURE_HOST_NO_COPY,
+	GPU_FEATURE_UNIFIED_MEMORY,
+	GPU_FEATURE_BLAS,
+	GPU_FEATURE_INDIRECT
+};
+
+/* Kept with all six values so existing switches compile. A device is READY
+ * from construction until close or loss. */
 enum GPUDeviceState {
 	GPU_DEVICE_REQUESTING_ADAPTER,
 	GPU_DEVICE_REQUESTING_DEVICE,
@@ -11,190 +33,256 @@ enum GPUDeviceState {
 	GPU_DEVICE_CLOSED
 };
 
-/* Native completions never retain the domain owner or perform another SDK call.
- * Generated bindings own the callback context and adopt its resource claim. */
-class GPUAdapterCompletion implements IGPUAdapterCompletion {
-	public WGPUAdapter? value;
-	public int status = 0;
-	public string message = "";
-	public bool delivered = false;
-	public void invoke(WGPURequestAdapterStatus status, WGPUAdapter? adapter, string message) {
-		self.status = (int)status;
-		self.message = message;
-		self.value = adapter;
-		self.delivered = true;
-	}
-}
-
-class GPUDeviceCompletion implements IGPUDeviceCompletion {
-	public WGPUDevice? value;
-	public int status = 0;
-	public string message = "";
-	public bool delivered = false;
-	public void invoke(WGPURequestDeviceStatus status, WGPUDevice? device, string message) {
-		self.status = (int)status;
-		self.message = message;
-		self.value = device;
-		self.delivered = true;
-	}
-}
-
-/* The creating thread owns setup and nonblocking shutdown. A pending close
- * keeps the instance alive: continue poll() until CLOSED before releasing this
- * owner or stopping its executor. Cancellation abandons delivery, not native work. */
+/* One GPU device of one backend. It may be used from any thread, by one
+ * thread at a time, and so may every object created from it. It always opens
+ * with the adapter's maximum limits; the limit methods report what was
+ * granted.
+ *
+ * close() is safe while buffers, textures, batches and fences of the device
+ * are still open: the driver device lives until the last of them closes. */
 class GPUDevice {
-	private WGPUAdapter? _adapter;
-	private WGPUDevice? _device;
-	private WGPUQueue? _queue;
-	private GPUCompletionPump _pump;
-	private GPUAdapterCompletion? _adapterCompletion;
-	private GPUDeviceCompletion? _deviceCompletion;
-	private GPUDeviceState _state = GPU_DEVICE_REQUESTING_ADAPTER;
+	private BtrcGpuDevice* _driver = null;
+	private GPUDeviceState _state = GPU_DEVICE_CLOSED;
 	private string _error = "";
-	public GPUDevice(WGPUInstance instance, WGPUSurface? surface = null) {
-		if (instance == null) { throw "GPU device requires an open instance"; }
-		self._pump = GPUCompletionPump(instance);
-		GPUAdapterCompletion adapterCompletion = GPUAdapterCompletion();
-		self._adapterCompletion = adapterCompletion;
-		var options = WGPURequestAdapterOptionsInput();
-		options.featureLevel = WGPUFeatureLevel_Core;
-		options.powerPreference = WGPUPowerPreference_HighPerformance;
-		if (surface != null) { options.compatibleSurface = surface; }
-		var callback = WGPURequestAdapterCallbackInfoInput();
-		callback.mode = WGPUCallbackMode_AllowProcessEvents;
-		callback.callback = adapterCompletion;
-		wgpuInstanceRequestAdapter(instance, options, callback, self._pump.scope());
-	}
+	private string _name = "";
+	private uint32_t _backend = 0u;
+	private uint32_t _features = 0u;
+	private int _maxTextureDimension2D = 0;
+	private int _maxTextureDimension3D = 0;
+	private int _maxTextureArrayLayers = 0;
+	private int _maxSampleCount = 1;
+	private unsigned long long _maxBufferSize = 0ULL;
+	private unsigned long long _maxBufferBindingSize = 0ULL;
+	private unsigned long long _totalMemory = 0ULL;
+	private int _dependents = 0;
+	private bool _closeRequested = false;
+	/* Legacy: the webgpu.h objects of a wgpu device, fetched on first use. */
+	private WGPUInstance? _legacyInstance;
+	private WGPUAdapter? _legacyAdapter;
+	private WGPUDevice? _legacyDevice;
+	private WGPUQueue? _legacyQueue;
 
-	/* Create a surface-less WebGPU device for headless compute and offscreen rendering. */
-	class GPUDevice headless() {
-		WGPUInstance? instance = wgpuCreateInstance(null);
-		if (instance == null) { throw "Cannot create headless WebGPU instance"; }
-		return GPUDevice(instance, null);
-	}
-
-	/* Create and poll a headless WebGPU device until ready, throwing on failure. */
-	class GPUDevice openHeadless() {
-		GPUDevice device = GPUDevice.headless();
-		for (int spin = 0; spin < 1000000; spin++) {
-			var state = device.poll();
-			if (state == GPU_DEVICE_READY) { return device; }
-			if (state == GPU_DEVICE_FAILED) {
-				string message = device.error();
-				device.close();
-				throw message;
-			}
-			if (state == GPU_DEVICE_CLOSED) { throw "Headless GPU device closed unexpectedly"; }
+	/* LEGACY (removed with the WGSL-string classes, slice 3F-a): opens a wgpu
+	 * device on an instance the caller made, compatible with its surface.
+	 * A failure is reported by state() and error(), as it was when this
+	 * constructor completed asynchronously. New code calls open(),
+	 * openForCompute(), openWithBackend() or openForSurface().
+	 *
+	 * Without an instance the result is a closed device: the factories below
+	 * build theirs from it. */
+	public GPUDevice(WGPUInstance? instance = null, WGPUSurface? surface = null) {
+		if (instance == null) { return; }
+		BtrcGpuError error = GPUDriver.noError();
+		BtrcGpuDevice* driver = btrc_gpu_wgpu_device_open_on(instance, surface, &error);
+		if (driver == null) {
+			self._error = GPUDriver.describe(error);
+			self._state = GPU_DEVICE_FAILED;
+			return;
 		}
-		device.close();
-		throw "Timed out waiting for headless GPU device";
+		self.attach(driver);
 	}
 
-	public void pumpEvents() { self._pump.pump(); }
-
-	public int maxTextureDimension2D() {
-		WGPULimits limits = {null};
-		if (wgpuDeviceGetLimits(self.nativeDevice(), &limits) != WGPUStatus_Success) { throw "Cannot read GPU device limits"; }
-		return (int)limits.maxTextureDimension2D;
+	private void attach(BtrcGpuDevice* driver) {
+		BtrcGpuDeviceInfo info;
+		memset(&info, 0, sizeof(BtrcGpuDeviceInfo));
+		btrc_gpu_device_info(driver, &info);
+		self._driver = driver;
+		self._backend = info.backend;
+		self._features = info.features;
+		self._name = Strings.copy(info.name);
+		self._maxTextureDimension2D = (int)info.maxTextureDimension2D;
+		self._maxTextureDimension3D = (int)info.maxTextureDimension3D;
+		self._maxTextureArrayLayers = (int)info.maxTextureArrayLayers;
+		self._maxSampleCount = (int)info.maxSampleCount;
+		self._maxBufferSize = (unsigned long long)info.maxBufferSize;
+		self._maxBufferBindingSize = (unsigned long long)info.maxBufferBindingSize;
+		self._totalMemory = (unsigned long long)info.totalMemory;
+		self._state = GPU_DEVICE_READY;
 	}
 
-	public int maxTextureArrayLayers() {
-		WGPULimits limits = {null};
-		if (wgpuDeviceGetLimits(self.nativeDevice(), &limits) != WGPUStatus_Success) { throw "Cannot read GPU device limits"; }
-		return (int)limits.maxTextureArrayLayers;
+	private void openDriver(uint32_t backend, bool preferLowPower, bool preferCompute, bool forSurface, BtrcGpuSurfaceSource source) {
+		BtrcGpuDeviceDescriptor descriptor;
+		memset(&descriptor, 0, sizeof(BtrcGpuDeviceDescriptor));
+		descriptor.backend = backend;
+		descriptor.preferLowPower = preferLowPower;
+		descriptor.preferCompute = preferCompute;
+		descriptor.deviceIndex = -1;
+		if (forSurface) { descriptor.compatibleSurface = &source; }
+		BtrcGpuError error = GPUDriver.noError();
+		BtrcGpuDevice* driver = btrc_gpu_device_open(&descriptor, &error);
+		if (driver == null) { throw GPUDriver.describe(error); }
+		self.attach(driver);
 	}
 
-	public unsigned long long maxBufferSize() {
-		WGPULimits limits = {null};
-		if (wgpuDeviceGetLimits(self.nativeDevice(), &limits) != WGPUStatus_Success) { throw "Cannot read GPU device limits"; }
-		return (unsigned long long)limits.maxBufferSize;
+	/* Whether any backend of this platform can open a device. Never throws. */
+	class bool isAvailable() { return btrc_gpu_available(0u); }
+
+	/* Blocks while the backend opens the device; throws when there is no GPU. */
+	class GPUDevice open(bool preferLowPower = false) {
+		var device = GPUDevice();
+		device.openDriver(0u, preferLowPower, false, false, GPUDriver.noSurface());
+		return device;
 	}
 
-	public unsigned long long maxStorageBufferBindingSize() {
-		WGPULimits limits = {null};
-		if (wgpuDeviceGetLimits(self.nativeDevice(), &limits) != WGPUStatus_Success) { throw "Cannot read GPU device limits"; }
-		return (unsigned long long)limits.maxStorageBufferBindingSize;
+	/* Kept: the same as open(). */
+	class GPUDevice openHeadless() { return GPUDevice.open(); }
+
+	/* Kept: the same as open(). Its result is READY, so a poll() loop written
+	 * for the asynchronous device exits on its first turn. */
+	class GPUDevice headless() { return GPUDevice.open(); }
+
+	/* A compute-only backend (CUDA) when the machine has one, else as open(). */
+	class GPUDevice openForCompute() {
+		var device = GPUDevice();
+		device.openDriver(0u, false, true, false, GPUDriver.noSurface());
+		return device;
 	}
 
-	private void requireExecutor() { self._pump.requireExecutor(); }
+	/* That backend or a thrown error: there is no fallback. */
+	class GPUDevice openWithBackend(GPUBackend backend) {
+		var device = GPUDevice();
+		device.openDriver((uint32_t)backend + 1u, false, false, false, GPUDriver.noSurface());
+		return device;
+	}
 
-	public GPUDeviceState state() { self.requireExecutor(); return self._state; }
+	/* A device that can present to the window system surface `source` names. */
+	class GPUDevice openForSurface(BtrcGpuSurfaceSource source, bool preferLowPower = false) {
+		var device = GPUDevice();
+		device.openDriver(0u, preferLowPower, false, true, source);
+		return device;
+	}
 
-	public string error() { self.requireExecutor(); return self._error; }
+	public GPUBackend backend() {
+		self.requireReady();
+		if (self._backend == 1u) { return GPU_BACKEND_METAL; }
+		if (self._backend == 2u) { return GPU_BACKEND_VULKAN; }
+		if (self._backend == 3u) { return GPU_BACKEND_CUDA; }
+		return GPU_BACKEND_WGPU;
+	}
 
-	private void requireReady() { self.requireExecutor(); if (self._state != GPU_DEVICE_READY) { throw "GPU device is not ready"; } }
+	public string name() { self.requireReady(); return self._name; }
 
-	public WGPUInstance nativeInstance() { self.requireReady(); return self._pump.nativeInstance(); }
+	public bool supports(GPUFeature feature) {
+		self.requireReady();
+		return (self._features & (1u << (uint32_t)feature)) != 0u;
+	}
+
+	public GPUDeviceState state() { return self._state; }
+
+	/* Kept: returns state(). */
+	public GPUDeviceState poll() { return self._state; }
+
+	/* Why the device is GPU_DEVICE_FAILED; empty otherwise. */
+	public string error() { return self._error; }
+
+	/* Kept: does nothing. No completion needs pumping. */
+	public void pumpEvents() {}
+
+	private void requireReady() { if (self._state != GPU_DEVICE_READY || self._driver == null) { throw "GPU device is not ready"; } }
+
+	public int maxTextureDimension2D() { self.requireReady(); return self._maxTextureDimension2D; }
+
+	public int maxTextureDimension3D() { self.requireReady(); return self._maxTextureDimension3D; }
+
+	public int maxTextureArrayLayers() { self.requireReady(); return self._maxTextureArrayLayers; }
+
+	public unsigned long long maxBufferSize() { self.requireReady(); return self._maxBufferSize; }
+
+	public unsigned long long maxStorageBufferBindingSize() { self.requireReady(); return self._maxBufferBindingSize; }
+
+	/* Device memory in bytes; zero when the backend cannot tell. */
+	public unsigned long long totalMemory() { self.requireReady(); return self._totalMemory; }
+
+	/* For Library.GPU: the largest sample count a texture may have. */
+	public int driverMaxSampleCount() { self.requireReady(); return self._maxSampleCount; }
+
+	/* Compiles the kernel's pipeline now instead of at its first dispatch.
+	 * Blocks while the backend compiles. */
+	public void prepare(GPUComputeShader kernel) {
+		BtrcGpuError error = GPUDriver.noError();
+		if (!btrc_gpu_device_prepare(self.driverDevice(), kernel, &error)) { throw GPUDriver.describe(error); }
+	}
+
+	/* Blocks until every submitted batch has completed. */
+	public void waitIdle(long timeoutMilliseconds = 30000) { GPUDriver.awaitIdle(self.driverDevice(), timeoutMilliseconds); }
+
+	public BtrcGpuDevice* driverDevice() {
+		self.requireReady();
+		return self._driver;
+	}
+
+	/* For Library.GPU: an object created from this device holds it open
+	 * until that object closes. Allowed after close() while the driver
+	 * device is still held, so the fence of a batch begun before close()
+	 * keeps it too; new objects are refused by driverDevice(). */
+	public void driverRetain() {
+		if (self._driver == null) { throw "GPU device is closed"; }
+		self._dependents++;
+	}
+
+	public void driverRelease() {
+		if (self._dependents > 0) { self._dependents--; }
+		if (self._dependents == 0 && self._closeRequested) { self.closeDriver(); }
+	}
+
+	private void closeDriver() {
+		if (self._driver == null) { return; }
+		btrc_gpu_device_close(self._driver);
+		self._driver = null;
+	}
+
+	/* Kept type; always CALLBACK_CANCELLATION_COMPLETE. Idempotent. Work
+	 * already submitted is not cancelled, and objects of the device may be
+	 * closed afterwards. */
+	public CallbackCancellation close() {
+		self._legacyQueue = null;
+		self._legacyDevice = null;
+		self._legacyAdapter = null;
+		self._legacyInstance = null;
+		if (self._state != GPU_DEVICE_FAILED) { self._state = GPU_DEVICE_CLOSED; }
+		self._closeRequested = true;
+		if (self._dependents == 0) { self.closeDriver(); }
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	public void __del__() {
+		self.close();
+		self.closeDriver();
+	}
+
+	/* ---- LEGACY: removed with the WGSL-string classes (slice 3F-a) ----
+	 * The webgpu.h objects behind a device of the wgpu backend. Each throws
+	 * on a device of another backend. */
+
+	public WGPUInstance nativeInstance() {
+		self.requireReady();
+		if (self._legacyInstance == null) { self._legacyInstance = btrc_gpu_wgpu_device_instance(self._driver); }
+		WGPUInstance? instance = self._legacyInstance;
+		if (instance == null) { throw "GPU device does not run on the wgpu backend"; }
+		return instance;
+	}
 
 	public WGPUDevice nativeDevice() {
 		self.requireReady();
-		WGPUDevice? device = self._device;
-		if (device == null) { throw "GPU device is not ready"; }
+		if (self._legacyDevice == null) { self._legacyDevice = btrc_gpu_wgpu_device_handle(self._driver); }
+		WGPUDevice? device = self._legacyDevice;
+		if (device == null) { throw "GPU device does not run on the wgpu backend"; }
 		return device;
 	}
 
 	public WGPUAdapter nativeAdapter() {
 		self.requireReady();
-		WGPUAdapter? adapter = self._adapter;
-		if (adapter == null) { throw "GPU device is not ready"; }
+		if (self._legacyAdapter == null) { self._legacyAdapter = btrc_gpu_wgpu_device_adapter(self._driver); }
+		WGPUAdapter? adapter = self._legacyAdapter;
+		if (adapter == null) { throw "GPU device does not run on the wgpu backend"; }
 		return adapter;
 	}
 
 	public WGPUQueue nativeQueue() {
 		self.requireReady();
-		WGPUQueue? queue = self._queue;
-		if (queue == null) { throw "GPU device is not ready"; }
+		if (self._legacyQueue == null) { self._legacyQueue = btrc_gpu_wgpu_device_queue(self._driver); }
+		WGPUQueue? queue = self._legacyQueue;
+		if (queue == null) { throw "GPU device does not run on the wgpu backend"; }
 		return queue;
 	}
-
-	private void fail(string error) { self.close(); self._error = error; self._state = GPU_DEVICE_FAILED; }
-
-	public GPUDeviceState poll() {
-		self.requireExecutor();
-		if (self._state == GPU_DEVICE_CLOSED || self._state == GPU_DEVICE_READY) { return self._state; }
-		self._pump.pump();
-		if (self._state == GPU_DEVICE_CLOSING || self._state == GPU_DEVICE_FAILED) {
-			if (self._pump.drained() && self._state == GPU_DEVICE_CLOSING) { self._state = GPU_DEVICE_CLOSED; }
-			return self._state;
-		}
-		if (self._state == GPU_DEVICE_REQUESTING_ADAPTER) {
-			var completion = self._adapterCompletion;
-			if (completion == null) { self.fail("Missing GPU adapter completion"); return self._state; }
-			if (!completion.delivered) { return self._state; }
-			self._adapter = completion.value;
-			self._adapterCompletion = null;
-			if (completion.status != (int)WGPURequestAdapterStatus_Success || self._adapter == null) { self.fail(f"GPU adapter request failed ({completion.status}): {completion.message}"); return self._state; }
-			self._state = GPU_DEVICE_REQUESTING_DEVICE;
-			GPUDeviceCompletion deviceCompletion = GPUDeviceCompletion();
-			self._deviceCompletion = deviceCompletion;
-			var callback = WGPURequestDeviceCallbackInfoInput();
-			callback.mode = WGPUCallbackMode_AllowProcessEvents;
-			callback.callback = deviceCompletion;
-			wgpuAdapterRequestDevice(self._adapter, null, callback, self._pump.scope());
-		} else {
-			var completion = self._deviceCompletion;
-			if (completion == null) { self.fail("Missing GPU device completion"); return self._state; }
-			if (!completion.delivered) { return self._state; }
-			self._device = completion.value;
-			self._deviceCompletion = null;
-			if (completion.status != (int)WGPURequestDeviceStatus_Success || self._device == null) { self.fail(f"GPU device request failed ({completion.status}): {completion.message}"); return self._state; }
-			self._queue = wgpuDeviceGetQueue(self._device);
-			if (self._queue == null) { self.fail("Cannot obtain GPU device queue"); return self._state; }
-			self._state = GPU_DEVICE_READY;
-		}
-		return self._state;
-	}
-
-	public CallbackCancellation close() {
-		var result = self._pump == null ? CALLBACK_CANCELLATION_COMPLETE : self._pump.cancel();
-		self._adapterCompletion = null;
-		self._deviceCompletion = null;
-		self._queue = null;
-		self._device = null;
-		self._adapter = null;
-		self._state = result == CALLBACK_CANCELLATION_COMPLETE ? GPU_DEVICE_CLOSED : GPU_DEVICE_CLOSING;
-		return result;
-	}
-
-	public void __del__() { self.close(); }
 }

@@ -1,7 +1,12 @@
+/* LEGACY: the WGSL-string render surface. It runs on the wgpu backend only
+ * and is removed with its last in-tree user (slice 3F-a, coordinator
+ * amendment A3). New code writes `@gpu vertex` and `@gpu pixel` functions and
+ * draws them through GPURenderPipeline. */
 import Library.GPU.GPUCompletionPump;
 import Library.GPU.GPUComputeProgram;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUImageTexture;
+import Library.GPU.GPURenderPass;
 import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.GPUUniformBuffer;
 import Library.GPU.WebGPU;
@@ -296,6 +301,22 @@ class GPUProgram implements ICallbackRegistration {
 		wgpuRenderPassEncoderSetPipeline(pass, self._pipeline);
 		wgpuRenderPassEncoderSetBindGroup(pass, 0u, group, (size_t)0, null);
 		wgpuRenderPassEncoderDraw(pass, (uint32_t)vertexCount, (uint32_t)instanceCount, 0u, 0u);
+		wgpuBindGroupRelease(group);
+	}
+
+	/* Instanced draw into an open render pass of a GPUCommandBatch, in order
+	 * with its driver commands (it replaces GPUCommandBatch.drawProgram). The
+	 * pass's target must have the program's format. */
+	public void drawIn(GPURenderPass pass, GPUBindResources resources, int vertexCount, int instanceCount = 1) {
+		self.requireExecutor();
+		if (self._state != GPU_PROGRAM_READY || self._pipeline == null || self._layout == null) { throw "GPU program is not ready"; }
+		if (vertexCount <= 0 || instanceCount <= 0 || pass.device() != self._device) { throw "GPU draw resources do not match the program"; }
+		WGPURenderPassEncoder encoder = btrc_gpu_wgpu_batch_render_pass(pass.driverBatch());
+		if (encoder == null) { throw "GPU program needs a render pass of the wgpu backend"; }
+		WGPUBindGroup group = resources.buildNative(self._device, self._layout);
+		wgpuRenderPassEncoderSetPipeline(encoder, self._pipeline);
+		wgpuRenderPassEncoderSetBindGroup(encoder, 0u, group, (size_t)0, null);
+		wgpuRenderPassEncoderDraw(encoder, (uint32_t)vertexCount, (uint32_t)instanceCount, 0u, 0u);
 		wgpuBindGroupRelease(group);
 	}
 

@@ -1,189 +1,175 @@
-import Library.GPU.GPUCompletionPump;
-import Library.GPU.GPUComputeProgram;
+import Library.GPU.Driver;
+import Library.GPU.GPUBuffer;
 import Library.GPU.GPUDevice;
-import Library.GPU.GPUProgram;
-import Library.GPU.GPUStorageBuffer;
+import Library.GPU.GPUFence;
+import Library.GPU.GPURenderPass;
 import Library.GPU.GPUTexture;
-import Library.GPU.WebGPU;
-import Library.Interop.Callback;
 
-class GPUQueueWorkDoneCompletion implements IGPUQueueWorkDoneCompletion {
-	public int status = 0;
-	public bool delivered = false;
-	public void invoke(WGPUQueueWorkDoneStatus status) {
-		self.status = (int)status;
-		self.delivered = true;
-	}
-}
-
-/* Single-encoder multi-pass command batch for compute dispatches, offscreen
- * render passes, texture/buffer copies, and optional queue synchronization. */
+/* An ordered list of GPU commands, executed in that order once submitted.
+ * Barriers, layouts and host synchronization follow from what each command
+ * reads and writes; no caller states them. A batch may be recorded on any
+ * thread, by one thread at a time. */
 class GPUCommandBatch {
 	private GPUDevice _device;
-	private WGPUCommandEncoder _encoder = null;
-	private WGPUComputePassEncoder _computePass = null;
-	private WGPURenderPassEncoder _renderPass = null;
+	private BtrcGpuBatch* _batch = null;
+	private GPURenderPass? _pass = null;
+	private GPUFence? _fence = null;
 	private bool _submitted = false;
 
 	private GPUCommandBatch(GPUDevice device) {
-		if (device.state() != GPU_DEVICE_READY) { throw "GPU command batch requires a ready device"; }
+		self._batch = GPUDriver.beginBatch(device.driverDevice());
+		device.driverRetain();
 		self._device = device;
-		self._encoder = wgpuDeviceCreateCommandEncoder(device.nativeDevice(), null);
-		if (self._encoder == null) { throw "Cannot create GPU command encoder"; }
 	}
 
 	class GPUCommandBatch begin(GPUDevice device) { return GPUCommandBatch(device); }
 
-	private void requireOpen() {
-		if (self._encoder == null || self._submitted) { throw "GPU command batch is closed or already submitted"; }
+	private void requireRecording() {
+		if (self._batch == null) { throw self._submitted ? "GPU command batch was already submitted" : "GPU command batch is closed"; }
 	}
 
-	public void endComputePass() {
-		if (self._computePass != null) {
-			wgpuComputePassEncoderEnd(self._computePass);
-			wgpuComputePassEncoderRelease(self._computePass);
-			self._computePass = null;
-		}
+	private void requireOutsidePass(string command) {
+		self.requireRecording();
+		var pass = self._pass;
+		if (pass != null && pass.isOpen()) { throw f"GPU {command} cannot be recorded while a render pass is open; end the pass first"; }
 	}
 
-	public void endRenderPass() {
-		if (self._renderPass != null) {
-			wgpuRenderPassEncoderEnd(self._renderPass);
-			wgpuRenderPassEncoderRelease(self._renderPass);
-			self._renderPass = null;
-		}
+	private void recorded(bool succeeded, BtrcGpuError error) { if (!succeeded) { throw GPUDriver.describe(error); } }
+
+	/* Typed GPU calls (gpu-native.md, 2.10): the arguments after the declared
+	 * ones bind the kernel's parameters, and the compiler packs `kernel` into
+	 * `arguments`, where the driver front checks it. `count` elements of an
+	 * ElementIndex kernel. */
+	public void dispatch(GPUComputeShader kernel, int count, GPUArguments arguments) {
+		self.requireOutsidePass("dispatch");
+		if (count <= 0) { throw f"GPU dispatch of {count} elements; at least one is required"; }
+		BtrcGpuError error = GPUDriver.noError();
+		self.recorded(btrc_gpu_batch_dispatch_elements(self._batch, &arguments, (unsigned long long)count, &error), error);
 	}
 
-	/* Record one WGSL compute dispatch. Adjacent dispatches share a compute pass
-	 * unless separated by endComputePass(), copy, or render commands. */
-	public void dispatchCompute(GPUComputeProgram program, GPUBindResources resources, int groupsX, int groupsY = 1, int groupsZ = 1) {
-		self.requireOpen();
-		if (program.device() != self._device) { throw "GPU compute program belongs to another device"; }
-		if (groupsX <= 0 || groupsY <= 0 || groupsZ <= 0) { throw "GPU dispatch workgroup counts must be positive"; }
-		self.endRenderPass();
-		if (self._computePass == null) {
-			WGPUComputePassDescriptor desc;
-			memset(&desc, 0, sizeof(WGPUComputePassDescriptor));
-			self._computePass = wgpuCommandEncoderBeginComputePass(self._encoder, &desc);
-			if (self._computePass == null) { throw "Cannot begin GPU compute pass"; }
-		}
-		WGPUBindGroup group = resources.buildNative(self._device, program.nativeBindGroupLayout());
-		wgpuComputePassEncoderSetPipeline(self._computePass, program.nativePipeline());
-		wgpuComputePassEncoderSetBindGroup(self._computePass, 0u, group, (size_t)0, null);
-		wgpuComputePassEncoderDispatchWorkgroups(self._computePass, (uint32_t)groupsX, (uint32_t)groupsY, (uint32_t)groupsZ);
-		wgpuBindGroupRelease(group);
+	/* `width` by `height` pixels of a PixelCoordinate kernel. */
+	public void dispatch2D(GPUComputeShader kernel, int width, int height, GPUArguments arguments) {
+		self.requireOutsidePass("dispatch2D");
+		if (width <= 0 || height <= 0) { throw f"GPU dispatch2D over {width} x {height} pixels; both must be at least 1"; }
+		BtrcGpuError error = GPUDriver.noError();
+		self.recorded(btrc_gpu_batch_dispatch_pixels(self._batch, &arguments, (uint32_t)width, (uint32_t)height, &error), error);
 	}
 
-	/* End any active compute pass so subsequent passes observe written storage textures/buffers. */
-	public void computeBarrier() {
-		self.requireOpen();
-		self.endComputePass();
+	/* Workgroup counts of a WorkgroupPosition kernel. */
+	public void dispatchGroups(GPUComputeShader kernel, int groupsX, int groupsY, int groupsZ, GPUArguments arguments) {
+		self.requireOutsidePass("dispatchGroups");
+		if (groupsX <= 0 || groupsY <= 0 || groupsZ <= 0) { throw f"GPU dispatchGroups of {groupsX} x {groupsY} x {groupsZ} workgroups; each must be at least 1"; }
+		BtrcGpuError error = GPUDriver.noError();
+		self.recorded(btrc_gpu_batch_dispatch_groups(self._batch, &arguments, (uint32_t)groupsX, (uint32_t)groupsY, (uint32_t)groupsZ, &error), error);
 	}
 
-	public void copyTextureToTexture(GPUTexture src, int srcX, int srcY, int srcLayer, GPUTexture dst, int dstX, int dstY, int dstLayer, int width, int height) {
-		self.requireOpen();
-		if (src.device() != self._device || dst.device() != self._device) { throw "GPU copy textures belong to another device"; }
-		if (width <= 0 || height <= 0) { throw "GPU texture copy dimensions must be positive"; }
-		self.endComputePass();
-		self.endRenderPass();
-		WGPUTexelCopyTextureInfo srcInfo = {null};
-		srcInfo.texture = src.nativeTexture();
-		srcInfo.aspect = WGPUTextureAspect_All;
-		srcInfo.origin.x = (uint32_t)srcX;
-		srcInfo.origin.y = (uint32_t)srcY;
-		srcInfo.origin.z = (uint32_t)srcLayer;
-		WGPUTexelCopyTextureInfo dstInfo = {null};
-		dstInfo.texture = dst.nativeTexture();
-		dstInfo.aspect = WGPUTextureAspect_All;
-		dstInfo.origin.x = (uint32_t)dstX;
-		dstInfo.origin.y = (uint32_t)dstY;
-		dstInfo.origin.z = (uint32_t)dstLayer;
-		WGPUExtent3D extent = {(uint32_t)width, (uint32_t)height, 1u};
-		wgpuCommandEncoderCopyTextureToTexture(self._encoder, &srcInfo, &dstInfo, &extent);
+	/* Workgroup counts read by the GPU from three uint words at `byteOffset`
+	 * of `groups`, a buffer created with GPU_BUFFER_USE_INDIRECT. */
+	public void dispatchIndirect(GPUComputeShader kernel, IGPUBuffer groups, long byteOffset, GPUArguments arguments) {
+		self.requireOutsidePass("dispatchIndirect");
+		if (byteOffset < 0L) { throw "GPU dispatchIndirect offset must not be negative"; }
+		BtrcGpuError error = GPUDriver.noError();
+		self.recorded(btrc_gpu_batch_dispatch_indirect(self._batch, &arguments, groups.driverBuffer(), (unsigned long long)byteOffset, &error), error);
 	}
 
-	public void copyBufferToBuffer(GPUStorageBuffer src, int srcOffset, GPUStorageBuffer dst, int dstOffset, int byteCount) {
-		self.requireOpen();
-		if (src.device() != self._device || dst.device() != self._device) { throw "GPU copy buffers belong to another device"; }
-		if (srcOffset < 0 || dstOffset < 0 || byteCount <= 0 || (byteCount % 4) != 0) { throw "GPU buffer copy parameters are invalid"; }
-		self.endComputePass();
-		self.endRenderPass();
-		wgpuCommandEncoderCopyBufferToBuffer(self._encoder, src.nativeBuffer(), (unsigned long long)srcOffset, dst.nativeBuffer(), (unsigned long long)dstOffset, (unsigned long long)byteCount);
+	public void copyBufferToBuffer(IGPUBuffer source, long sourceByteOffset, IGPUBuffer destination, long destinationByteOffset, long byteCount) {
+		self.requireOutsidePass("buffer copy");
+		if (sourceByteOffset < 0L || destinationByteOffset < 0L || byteCount <= 0L) { throw "GPU buffer copy needs non-negative offsets and a positive byte count"; }
+		BtrcGpuError error = GPUDriver.noError();
+		self.recorded(btrc_gpu_batch_copy_buffer(self._batch, source.driverBuffer(), (unsigned long long)sourceByteOffset, destination.driverBuffer(), (unsigned long long)destinationByteOffset, (unsigned long long)byteCount, &error), error);
 	}
 
-	public void beginRenderPass(GPUTexture target, double red = 0.0, double green = 0.0, double blue = 0.0, double alpha = 1.0, int layer = 0) {
-		self.requireOpen();
-		if (target.device() != self._device) { throw "GPU render target belongs to another device"; }
-		self.endComputePass();
-		self.endRenderPass();
-		WGPURenderPassColorAttachment color = {null};
-		color.view = target.nativeLayerView(layer);
-		color.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
-		color.loadOp = WGPULoadOp_Clear;
-		color.storeOp = WGPUStoreOp_Store;
-		color.clearValue.r = red;
-		color.clearValue.g = green;
-		color.clearValue.b = blue;
-		color.clearValue.a = alpha;
-		WGPURenderPassDescriptor desc = {null};
-		desc.colorAttachmentCount = (size_t)1;
-		desc.colorAttachments = &color;
-		self._renderPass = wgpuCommandEncoderBeginRenderPass(self._encoder, &desc);
-		if (self._renderPass == null) { throw "Cannot begin GPU offscreen render pass"; }
+	/* A `width` by `height` region of mip level 0. The source needs
+	 * GPU_TEXTURE_USE_COPY_SOURCE; the formats must agree. */
+	public void copyTextureToTexture(GPUTexture2D source, int sourceX, int sourceY, GPUTexture2D destination, int destinationX, int destinationY, int width, int height) {
+		self.requireOutsidePass("texture copy");
+		if (sourceX < 0 || sourceY < 0 || destinationX < 0 || destinationY < 0 || width <= 0 || height <= 0) { throw "GPU texture copy needs non-negative origins and a positive size"; }
+		var from = GPUDriver.region(source.driverTexture(), sourceX, sourceY, 0, width, height, 1);
+		var to = GPUDriver.region(destination.driverTexture(), destinationX, destinationY, 0, width, height, 1);
+		BtrcGpuError error = GPUDriver.noError();
+		self.recorded(btrc_gpu_batch_copy_texture(self._batch, &from, &to, &error), error);
 	}
 
-	public void drawProgram(GPUProgram program, GPUBindResources resources, int vertexCount, int instanceCount = 1) {
-		self.requireOpen();
-		if (self._renderPass == null) { throw "GPU render pass is not active in command batch"; }
-		if (vertexCount <= 0 || instanceCount <= 0) { throw "GPU draw vertex and instance counts must be positive"; }
-		WGPUBindGroup group = resources.buildNative(self._device, program.nativeBindGroupLayout());
-		wgpuRenderPassEncoderSetPipeline(self._renderPass, program.nativePipeline());
-		wgpuRenderPassEncoderSetBindGroup(self._renderPass, 0u, group, (size_t)0, null);
-		wgpuRenderPassEncoderDraw(self._renderPass, (uint32_t)vertexCount, (uint32_t)instanceCount, 0u, 0u);
-		wgpuBindGroupRelease(group);
+	/* One whole layer of one array into a layer of another (or the same). */
+	public void copyTextureLayer(GPUTexture2DArray source, int sourceLayer, GPUTexture2DArray destination, int destinationLayer) {
+		self.requireOutsidePass("texture layer copy");
+		if (sourceLayer < 0 || destinationLayer < 0) { throw "GPU texture layer copy needs non-negative layers"; }
+		if (source.width() != destination.width() || source.height() != destination.height()) { throw "GPU texture layer copy needs two arrays of one size"; }
+		var from = GPUDriver.region(source.driverTexture(), 0, 0, sourceLayer, source.width(), source.height(), 1);
+		var to = GPUDriver.region(destination.driverTexture(), 0, 0, destinationLayer, destination.width(), destination.height(), 1);
+		BtrcGpuError error = GPUDriver.noError();
+		self.recorded(btrc_gpu_batch_copy_texture(self._batch, &from, &to, &error), error);
 	}
 
-	public void submit() {
-		self.requireOpen();
-		self.endComputePass();
-		self.endRenderPass();
-		const WGPUCommandBuffer cmd = wgpuCommandEncoderFinish(self._encoder, null);
-		wgpuCommandEncoderRelease(self._encoder);
-		self._encoder = null;
+	/* Opens the batch's one render pass; end it before the next compute or
+	 * copy command. */
+	public GPURenderPass beginRenderPass(GPURenderTargets targets) {
+		self.requireOutsidePass("render pass");
+		var pass = GPURenderPass.driverBegin(self._device, self._batch, targets);
+		self._pass = pass;
+		return pass;
+	}
+
+	/* Hands the batch to the GPU. The batch is consumed either way; a
+	 * discarded result fence is legal. */
+	public GPUFence submit() {
+		self.requireRecording();
+		var pass = self._pass;
+		if (pass != null) { pass.end(); }
+		self._pass = null;
+		BtrcGpuBatch* batch = self._batch;
+		self._batch = null;
 		self._submitted = true;
-		if (cmd == null) { throw "Cannot finish GPU command batch"; }
-		wgpuQueueSubmit(self._device.nativeQueue(), (size_t)1, &cmd);
-		wgpuCommandBufferRelease(cmd);
-	}
-
-	public void submitAndWait() {
-		self.submit();
-		var pump = GPUCompletionPump(self._device.nativeInstance());
-		var completion = GPUQueueWorkDoneCompletion();
-		var cb = BtrcWGPUQueueWorkDoneCallbackInfoInput();
-		cb.mode = WGPUCallbackMode_AllowProcessEvents;
-		cb.callback = completion;
-		btrcWgpuQueueOnSubmittedWorkDone(self._device.nativeQueue(), cb, pump.scope());
-		try {
-			for (int spin = 0; spin < 2000000; spin++) {
-				pump.pump();
-				if (completion.delivered) { break; }
-			}
-			if (!completion.delivered || completion.status != (int)WGPUQueueWorkDoneStatus_Success) {
-				throw f"GPU queue synchronization failed ({completion.status})";
-			}
-		} finally {
-			pump.cancel();
-			while (!pump.drained()) { pump.pump(); }
+		BtrcGpuError error = GPUDriver.noError();
+		BtrcGpuFence* fence = btrc_gpu_batch_submit(batch, &error);
+		if (fence == null) {
+			self._device.driverRelease();
+			throw GPUDriver.describe(error);
 		}
+		/* The fence takes over the batch's hold on the device first, so a
+		 * close() requested meanwhile cannot close it under the fence. */
+		var result = GPUFence(self._device, fence);
+		self._device.driverRelease();
+		self._fence = result;
+		return result;
 	}
 
+	/* Submits and blocks until the work finished. Throws "GPU work did not
+	 * finish within <n> ms" when the time runs out (the work continues) and
+	 * "GPU work failed: <message>" when it failed. */
+	public void submitAndWait(long timeoutMilliseconds = 30000) {
+		var fence = self.submit();
+		fence.driverAwait(timeoutMilliseconds);
+	}
+
+	/* Discards an unsubmitted batch. Idempotent. */
 	public void close() {
-		self.endComputePass();
-		self.endRenderPass();
-		if (self._encoder != null) { wgpuCommandEncoderRelease(self._encoder); self._encoder = null; }
-		self._submitted = true;
+		if (self._batch == null) { return; }
+		var pass = self._pass;
+		if (pass != null) { pass.end(); }
+		self._pass = null;
+		btrc_gpu_batch_discard(self._batch);
+		self._batch = null;
+		self._device.driverRelease();
 	}
 
 	public void __del__() { self.close(); }
+
+	/* Kept; does nothing: barriers are automatic. */
+	public void computeBarrier() {}
+
+	/* Kept; does nothing: there is no compute pass to end. */
+	public void endComputePass() {}
+
+	public GPUDevice device() { return self._device; }
+
+	public bool isSubmitted() { return self._submitted; }
+
+	public BtrcGpuBatch* driverBatch() {
+		self.requireRecording();
+		return self._batch;
+	}
+
+	/* For GPUReadback: the fence of the submitted batch; null before. */
+	public GPUFence? driverFence() { return self._fence; }
 }

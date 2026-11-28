@@ -829,6 +829,21 @@ class RuntimeObjects:
 
     DIRECTORY = Path(__file__).resolve().parents[1] / "core"
     WIN32_DIRECTORY = Path(__file__).resolve().parents[1] / "windows-win32"
+    # Where the GPU driver ABI lives. A unit that declares a `@gpu` entry point
+    # or makes a typed GPU call includes it by this bare name for its
+    # descriptor and argument records (docs/design/gpu-native.md, section 4.3).
+    GPU_DIRECTORY = Path(__file__).resolve().parents[1] / "gpu"
+    GPU_HEADER = "btrc_gpu_driver.h"
+
+    @classmethod
+    def gpu_include_directories(cls, texts: Sequence[str]) -> tuple[Path, ...]:
+        """The include directory emitted units need to find the GPU driver
+        header: the runtime's ``gpu`` directory when a unit names the header,
+        nothing otherwise, so a program without GPU code builds with the
+        commands it always had."""
+        if cls.GPU_DIRECTORY.is_dir() and any(f'"{cls.GPU_HEADER}"' in text for text in texts):
+            return (cls.GPU_DIRECTORY,)
+        return ()
 
     @classmethod
     def source_path(cls, source: str) -> Path:
@@ -2036,9 +2051,9 @@ class NativePlanBuilder:
             if not output.is_absolute():
                 output = output.absolute()
             parent = PlanPaths.real_directory(str(output.parent), "native output directory")
-            runtime_objects = RuntimeObjects.selected(
-                [path.read_text(encoding="utf-8", errors="replace") for path in (generated, *emitted)]
-            )
+            emitted_texts = [path.read_text(encoding="utf-8", errors="replace") for path in (generated, *emitted)]
+            runtime_objects = RuntimeObjects.selected(emitted_texts)
+            gpu_include_dirs = RuntimeObjects.gpu_include_directories(emitted_texts)
             compile_runtime_objects = tuple(
                 row for row in runtime_objects if row.source not in excluded_runtime_sources
             )
@@ -2097,7 +2112,7 @@ class NativePlanBuilder:
                 generated_dir = generated.parent.resolve()
                 if generated_dir not in extra_includes:
                     extra_includes.insert(0, generated_dir)
-            all_includes = list(dict.fromkeys((*extra_includes, *plan.include_directories)))
+            all_includes = list(dict.fromkeys((*extra_includes, *plan.include_directories, *gpu_include_dirs)))
             includes = [f"-I{path}" for path in all_includes]
             all_defines = list(dict.fromkeys((*plan.defines, *archive_defines)))
             defines = [f"-D{name}={value}" if value else f"-D{name}" for name, value in all_defines]

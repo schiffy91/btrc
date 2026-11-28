@@ -1,0 +1,30 @@
+/* GPUDevice reports what the driver granted, unchanged
+ * (docs/design/gpu-native.md, 5.2, 6.2 and 9.2). Driven by
+ * test_gpu_device_limits.py against the recording fake driver. */
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUTexture;
+
+import ./Fake.btrc;
+
+int main() {
+	fakeGpuInstall();
+	fakeGpuSetLimits(20000u, 1500u, 700u, 5000000000ULL, 3000000000ULL, 34359738368ULL);
+	var device = GPUDevice.open();
+	print(f"maxTextureDimension2D: {device.maxTextureDimension2D()}");
+	print(f"maxTextureDimension3D: {device.maxTextureDimension3D()}");
+	print(f"maxTextureArrayLayers: {device.maxTextureArrayLayers()}");
+	print(f"maxBufferSize: {device.maxBufferSize()}");
+	print(f"maxStorageBufferBindingSize: {device.maxStorageBufferBindingSize()}");
+	print(f"totalMemory: {device.totalMemory()}");
+	var wide = GPUTexture2D.create(device, 20000, 1, GPU_FORMAT_R8_UNORM);
+	print(f"texture at the limit: {wide.width()}");
+	try { GPUTexture2D.create(device, 20001, 1, GPU_FORMAT_R8_UNORM); } catch (string error) { print(f"past the limit: {error}"); }
+	var buffer = new GPUBuffer<float>(device, 1024);
+	print(f"buffer bytes: {buffer.byteCount()}");
+	unsigned int created = fakeGpuCallCount("texture_create");
+	print(f"texture creations that reached the driver: {created}");
+	device.close();
+	print("PASS: limits");
+	return 0;
+}

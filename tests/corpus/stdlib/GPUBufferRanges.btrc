@@ -1,0 +1,105 @@
+/* GPUBuffer<T> range copies (docs/design/gpu-native.md, 6.3 and 9.2): bulk
+ * write, read, toArray, writeBytes and toBytes over sub-ranges of every
+ * storage mode, the bounds errors they throw, clearZero, single elements and
+ * a GPU-side buffer copy. Runs on whichever GPU backend the host has; with
+ * none it exits 77 with the skip reason of section 9.7. */
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+
+struct Particle {
+	float x;
+	float y;
+	int id;
+	float weight;
+};
+
+string join(Array<float> values) {
+	var text = "";
+	for (int index = 0; index < values.length; index++) { text = index == 0 ? f"{values.get(index)}" : f"{text} {values.get(index)}"; }
+	return text;
+}
+
+void ranges(GPUDevice device, GPUBufferStorage storage, string label) {
+	var buffer = new GPUBuffer<float>(device, 8, storage);
+	var source = new Array<float>(6);
+	for (int index = 0; index < 6; index++) { source.set(index, (float)index + 0.5f); }
+	buffer.clearZero();
+	buffer.write(source, 1, 2, 4);
+	print(f"{label}: length {buffer.length} bytes {buffer.byteCount()} element {buffer.elementSize()} count {buffer.elementCount()}");
+	print(f"{label}: whole {join(buffer.toArray())}");
+	print(f"{label}: middle {join(buffer.toArray(3, 2))}");
+	var destination = new Array<float>(5);
+	destination.fill(-1.0f);
+	buffer.read(destination, 2, 1, 3);
+	print(f"{label}: read {join(destination)}");
+	buffer.write(source, 4);
+	print(f"{label}: tail write {join(buffer.toArray(0, 2))}");
+	var bytes = Bytes.zeros(8);
+	bytes.set(0, 0);
+	bytes.set(1, 0);
+	bytes.set(2, 128);
+	bytes.set(3, 63);
+	buffer.writeBytes(bytes, 0, 28, 4);
+	print(f"{label}: bytes {buffer.toBytes(24, 8).toHex()} last {buffer.toArray(7).get(0)}");
+	try { buffer.write(source, 0, 5, 4); } catch (string error) { print(f"{label}: {error}"); }
+	try { buffer.write(source, 7); } catch (string error) { print(f"{label}: {error}"); }
+	try { buffer.toArray(6, 3); } catch (string error) { print(f"{label}: {error}"); }
+	try { buffer.read(destination, 0, 3, 3); } catch (string error) { print(f"{label}: {error}"); }
+	try { buffer.toBytes(30, 4); } catch (string error) { print(f"{label}: {error}"); }
+	try { buffer.writeBytes(bytes, 0, 30); } catch (string error) { print(f"{label}: {error}"); }
+	buffer.clearZero();
+	print(f"{label}: cleared {join(buffer.toArray())}");
+	buffer.close();
+	buffer.close();
+	print(f"{label}: open after close {buffer.isOpen()}");
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.open();
+	ranges(device, GPU_BUFFER_SHARED, "shared");
+	ranges(device, GPU_BUFFER_DEVICE, "device");
+
+	var shared = new GPUBuffer<int>(device, 4);
+	shared.set(1, 41);
+	shared.set(2, shared.get(1) + 1);
+	print(f"elements {shared.get(1)} {shared.get(2)} {shared.storage() == GPU_BUFFER_SHARED}");
+	var hidden = new GPUBuffer<int>(device, 4, GPU_BUFFER_DEVICE);
+	try { hidden.get(0); } catch (string error) { print(error); }
+	try { shared.get(4); } catch (string error) { print(error); }
+
+	var particles = new GPUBuffer<Particle>(device, 3);
+	var records = new Array<Particle>(3);
+	for (int index = 0; index < 3; index++) {
+		Particle particle;
+		particle.x = (float)index;
+		particle.y = (float)index * 2.0f;
+		particle.id = 100 + index;
+		particle.weight = 0.25f;
+		records.set(index, particle);
+	}
+	particles.write(records);
+	var copied = particles.toArray(1, 2);
+	print(f"structs {particles.elementSize()} {copied.get(0).id} {copied.get(1).y} {copied.get(1).weight}");
+
+	var upload = new GPUBuffer<float>(device, 4, GPU_BUFFER_UPLOAD);
+	var readback = new GPUBuffer<float>(device, 4, GPU_BUFFER_READBACK);
+	var values = new Array<float>(4);
+	for (int index = 0; index < 4; index++) { values.set(index, (float)(index * index)); }
+	upload.write(values);
+	var batch = GPUCommandBatch.begin(device);
+	batch.copyBufferToBuffer(upload, 4, readback, 0, 12);
+	batch.submitAndWait();
+	print(f"copied {join(readback.toArray(0, 3))}");
+	try { readback.write(values); } catch (string error) { print(error); }
+	try { new GPUBuffer<float>(device, 0); } catch (string error) { print(error); }
+	device.close();
+	print("PASS: test_gpu_buffer_ranges");
+	return 0;
+}

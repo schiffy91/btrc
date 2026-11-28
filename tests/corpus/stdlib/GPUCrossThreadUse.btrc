@@ -1,0 +1,66 @@
+/* A GPU device and its objects are not bound to the thread that created them
+ * (docs/design/gpu-native.md, 6.2, 6.5 and 9.2): a device opened on the main
+ * thread records, submits and waits on a spawned thread, a buffer written on
+ * one thread is read on another, and a device opened on a worker serves the
+ * main thread after the worker exits. One thread at a time uses each object.
+ * Runs on whichever GPU backend the host has; with none it exits 77 with the
+ * skip reason of section 9.7. */
+import Library.Core.Collections.Array;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUFence;
+import Library.GPU.GPUTexture;
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.open();
+	var source = new GPUBuffer<int>(device, 64, GPU_BUFFER_DEVICE);
+	var values = new Array<int>(64);
+	for (int index = 0; index < 64; index++) { values.set(index, index * 3); }
+	source.write(values);
+	var destination = new GPUBuffer<int>(device, 64);
+
+	Thread<int> copier = spawn(() => {
+			var batch = GPUCommandBatch.begin(device);
+			batch.copyBufferToBuffer(source, 0, destination, 0, 256);
+			batch.submitAndWait();
+			return destination.toArray().get(63);
+		});
+	print(f"copied on a worker: {copier.join()}");
+	print(f"read on main: {destination.get(10)} {destination.toArray(20, 1).get(0)}");
+
+	Thread<int> writer = spawn(() => {
+			var texture = GPUTexture2D.create(device, 4, 1, GPU_FORMAT_R8_UNORM, GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_COPY_SOURCE);
+			var bytes = new Array<unsigned char>(4);
+			bytes.fill((unsigned char)42);
+			texture.uploadBytes(bytes, 4);
+			return (int)texture.readbackBytes().get(3);
+		});
+	print(f"texture on a worker: {writer.join()}");
+
+	Thread<GPUFence> submitter = spawn(() => {
+			var batch = GPUCommandBatch.begin(device);
+			batch.copyBufferToBuffer(destination, 0, source, 0, 16);
+			return batch.submit();
+		});
+	var fence = submitter.join();
+	print(f"fence from a worker waited on main: {fence.wait() == GPU_FENCE_SIGNALED}");
+
+	Thread<GPUDevice> opener = spawn(() => { return GPUDevice.open(); });
+	var second = opener.join();
+	var later = new GPUBuffer<float>(second, 4);
+	var floats = new Array<float>(4);
+	floats.fill(1.5f);
+	later.write(floats);
+	var batch = GPUCommandBatch.begin(second);
+	batch.submitAndWait();
+	print(f"device opened on a worker, used on main: {second.state() == GPU_DEVICE_READY} {later.toArray().get(3)}");
+	second.close();
+	device.close();
+	print("PASS: test_gpu_cross_thread_use");
+	return 0;
+}

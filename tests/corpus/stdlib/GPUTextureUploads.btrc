@@ -1,0 +1,143 @@
+/* GPUTexture2D, GPUTexture2DArray and GPUTexture3D uploads and readbacks
+ * round-trip (docs/design/gpu-native.md, 6.3 and 9.2): bytes with a row
+ * stride, regions, images through RGBA and BGRA formats, floats through
+ * 32-bit and half formats, array layers and 3D slices, a GPU-side texture
+ * copy, and the errors of misuse. Runs on whichever GPU backend the host
+ * has; with none it exits 77 with the skip reason of section 9.7. */
+import Library.Core.Collections.Array;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUTexture;
+import Library.Media.Image;
+
+const int READABLE = GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_COPY_SOURCE;
+
+string bytesText(Array<unsigned char> values, int start, int count) {
+	var text = "";
+	for (int index = start; index < start + count; index++) { text = index == start ? f"{values.get(index)}" : f"{text} {values.get(index)}"; }
+	return text;
+}
+
+string floatsText(Array<float> values) {
+	var text = "";
+	for (int index = 0; index < values.length; index++) { text = index == 0 ? f"{values.get(index)}" : f"{text} {values.get(index)}"; }
+	return text;
+}
+
+void strideBytes(GPUDevice device) {
+	var texture = GPUTexture2D.create(device, 3, 2, GPU_FORMAT_R8_UNORM, READABLE);
+	/* Rows of 3 texels, 5 bytes apart; the 2 bytes of padding are skipped. */
+	var source = new Array<unsigned char>(10);
+	for (int index = 0; index < 10; index++) { source.set(index, (unsigned char)(10 + index)); }
+	texture.uploadBytes(source, 5);
+	var back = texture.readbackBytes();
+	print(f"stride: {back.length} bytes: {bytesText(back, 0, back.length)}");
+	var patch = new Array<unsigned char>(2);
+	patch.fill((unsigned char)99);
+	texture.uploadRegionBytes(patch, 1, 1, 2, 1, 2);
+	print(f"region: {bytesText(texture.readbackBytes(), 0, 6)}");
+	try { texture.uploadBytes(source, 2); } catch (string error) { print(error); }
+	try { texture.uploadRegionBytes(patch, 2, 1, 2, 1, 2); } catch (string error) { print(error); }
+}
+
+void images(GPUDevice device) {
+	var image = Image(2, 2);
+	for (int index = 0; index < 16; index++) { image.data[index] = (unsigned char)(index * 16); }
+	var rgba = GPUTexture2D.create(device, 2, 2, GPU_FORMAT_RGBA8_UNORM, READABLE);
+	rgba.uploadImage(image);
+	var bgra = GPUTexture2D.create(device, 2, 2, GPU_FORMAT_BGRA8_UNORM, READABLE);
+	bgra.uploadImage(image);
+	var rgbaBack = rgba.readbackImage();
+	var bgraBack = bgra.readbackImage();
+	var bgraBytes = bgra.readbackBytes();
+	print(f"image rgba: {rgbaBack.data[4]} {rgbaBack.data[5]} {rgbaBack.data[6]} {rgbaBack.data[7]}");
+	print(f"image bgra: {bgraBack.data[4]} {bgraBack.data[5]} {bgraBack.data[6]} {bgraBack.data[7]} stored {bytesText(bgraBytes, 4, 4)}");
+	var tile = Image(1, 1);
+	tile.data[0] = (unsigned char)1;
+	tile.data[1] = (unsigned char)2;
+	tile.data[2] = (unsigned char)3;
+	tile.data[3] = (unsigned char)4;
+	rgba.uploadImageRegion(tile, 1, 1);
+	print(f"image region: {bytesText(rgba.readbackBytes(), 12, 4)}");
+	var fromImage = GPUTexture2D.fromImage(device, image);
+	print(f"from image: {fromImage.width()}x{fromImage.height()} {fromImage.format() == GPU_FORMAT_RGBA8_UNORM}");
+	try { fromImage.readbackImage(); } catch (string error) { print(error); }
+	try { rgba.uploadImage(tile); } catch (string error) { print(error); }
+	var floats = GPUTexture2D.create(device, 2, 2, GPU_FORMAT_RGBA32_FLOAT, READABLE);
+	try { floats.uploadImage(image); } catch (string error) { print(error); }
+}
+
+void floatFormats(GPUDevice device) {
+	var values = new Array<float>(8);
+	for (int index = 0; index < 8; index++) { values.set(index, (float)index * 0.25f - 0.5f); }
+	var full = GPUTexture2D.create(device, 2, 1, GPU_FORMAT_RGBA32_FLOAT, READABLE);
+	full.uploadFloats(values);
+	print(f"rgba32: {floatsText(full.readbackFloats())}");
+	var half = GPUTexture2D.create(device, 2, 1, GPU_FORMAT_RGBA16_FLOAT, READABLE);
+	half.uploadFloats(values);
+	print(f"rgba16: {floatsText(half.readbackFloats())}");
+	var pair = GPUTexture2D.create(device, 2, 2, GPU_FORMAT_RG32_FLOAT, READABLE);
+	pair.uploadFloats(values);
+	print(f"rg32: {floatsText(pair.readbackFloats())}");
+	print(f"half bits: {GPUTextureFormats.floatToHalf(1.0f)} {GPUTextureFormats.halfToFloat((unsigned short)0x3555)} {GPUTextureFormats.floatToHalf(65520.0f)}");
+	var bytes = GPUTexture2D.create(device, 2, 1, GPU_FORMAT_RGBA8_UNORM, READABLE);
+	try { bytes.uploadFloats(values); } catch (string error) { print(error); }
+	try { full.uploadFloats(new Array<float>(3)); } catch (string error) { print(error); }
+}
+
+void layersAndSlices(GPUDevice device) {
+	var array = GPUTexture2DArray.create(device, 2, 1, 3, GPU_FORMAT_RG8_UNORM, READABLE);
+	for (int layer = 0; layer < 3; layer++) {
+		var bytes = new Array<unsigned char>(4);
+		bytes.fill((unsigned char)(layer * 10 + 1));
+		array.uploadBytes(bytes, 4, layer);
+	}
+	print(f"layers: {array.layers()} {bytesText(array.readbackBytes(30000, 0), 0, 4)} | {bytesText(array.readbackBytes(30000, 2), 0, 4)}");
+	try { array.readbackBytes(30000, 3); } catch (string error) { print(error); }
+	var volume = GPUTexture3D.create(device, 2, 1, 2, GPU_FORMAT_R32_FLOAT, READABLE);
+	var values = new Array<float>(4);
+	for (int index = 0; index < 4; index++) { values.set(index, (float)(index * 3)); }
+	volume.uploadFloats(values);
+	print(f"volume: {volume.depth()} {floatsText(volume.readbackFloats())}");
+}
+
+void copies(GPUDevice device) {
+	var source = GPUTexture2D.create(device, 4, 4, GPU_FORMAT_R8_UNORM, READABLE);
+	var bytes = new Array<unsigned char>(16);
+	for (int index = 0; index < 16; index++) { bytes.set(index, (unsigned char)index); }
+	source.uploadBytes(bytes, 4);
+	var destination = GPUTexture2D.create(device, 2, 2, GPU_FORMAT_R8_UNORM, READABLE);
+	var batch = GPUCommandBatch.begin(device);
+	batch.copyTextureToTexture(source, 1, 2, destination, 0, 0, 2, 2);
+	batch.submitAndWait();
+	print(f"copy: {bytesText(destination.readbackBytes(), 0, 4)}");
+	var layers = GPUTexture2DArray.create(device, 4, 4, 2, GPU_FORMAT_R8_UNORM, READABLE);
+	layers.uploadBytes(bytes, 4, 0);
+	var layerBatch = GPUCommandBatch.begin(device);
+	layerBatch.copyTextureLayer(layers, 0, layers, 1);
+	layerBatch.submitAndWait();
+	print(f"layer copy: {bytesText(layers.readbackBytes(30000, 1), 12, 4)}");
+	var mipmapped = GPUTexture2D.create(device, 4, 4, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_RENDER_TARGET, true, 3);
+	var mipBatch = GPUCommandBatch.begin(device);
+	mipmapped.generateMipmaps(mipBatch);
+	mipBatch.submitAndWait();
+	print(f"mipmaps: {mipmapped.mipLevels()}");
+	var tooBig = device.maxTextureDimension2D() + 1;
+	try { GPUTexture2D.create(device, tooBig, 1, GPU_FORMAT_R8_UNORM); } catch (string error) { print(error.contains("each edge must be between 1 and") ? "too large: rejected" : error); }
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.open();
+	strideBytes(device);
+	images(device);
+	floatFormats(device);
+	layersAndSlices(device);
+	copies(device);
+	device.close();
+	print("PASS: test_gpu_texture_uploads");
+	return 0;
+}

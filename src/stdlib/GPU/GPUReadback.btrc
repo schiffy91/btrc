@@ -1,7 +1,11 @@
-import Library.GPU.GPUCompletionPump;
+import Library.Core.Bytes;
+import Library.GPU.Driver;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUDevice;
+import Library.GPU.GPUFence;
 import Library.GPU.GPUSurfaceRenderer;
-import Library.GPU.WebGPU;
+import Library.GPU.GPUTexture;
 import Library.Interop.Callback;
 import Library.Media.Image;
 
@@ -14,174 +18,254 @@ enum GPUReadbackState {
 	GPU_READBACK_CLOSED
 };
 
-class GPUReadbackCompletion implements IGPUReadbackCompletion {
-	public int status = 0;
-	public string message = "";
-	public bool delivered = false;
-	public void invoke(WGPUMapAsyncStatus status, string message) {
-		self.status = (int)status;
-		self.message = message;
-		self.delivered = true;
-	}
-}
-
-/* Finish an active frame, append its pixel copy, then submit through this owner
- * instead of calling present separately. Poll never waits. takeImage returns
- * independently owned RGBA pixels and closes the native readback resources.
- * Use on the device-owner thread. Close abandons delivery and unmaps immediately,
- * but retains the buffer/instance until native completion. Poll a pending close
- * until CLOSED before releasing this owner or stopping the executor. */
+/* A non-blocking capture of a frame, a texture or a buffer range. The copy
+ * is recorded when the readback is created; submit() hands its batch to the
+ * GPU (for a frame: presents it), poll() reports progress without ever
+ * blocking, and takeImage or takeBytes returns the bytes once READY and
+ * closes the readback. A readback of a surface frame stays on the UI
+ * thread. Nothing calls back into it, so close() completes at once. */
 class GPUReadback implements ICallbackRegistration {
-	private GPUSurfaceRenderer _surface;
 	private GPUDevice _device;
-	private unsigned long long _frame;
-	private int _width;
-	private int _height;
-	private uint32_t _stride;
-	private unsigned long long _byteCount;
-	private bool _bgra;
-	private WGPUBuffer _buffer = null;
-	private GPUCompletionPump _pump;
-	private GPUReadbackCompletion? _completion;
-	private bool _mapping = false;
+	private GPUSurfaceRenderer? _surface = null;
+	private GPUCommandBatch? _batch = null;
+	private GPUStagingBuffer? _staging = null;
+	private GPUFence? _fence = null;
+	private unsigned long long _frame = 0ULL;
+	private int _width = 0;
+	private int _height = 0;
+	private GPUTextureFormat _format = GPU_FORMAT_RGBA8_UNORM;
+	private bool _texels = false;
+	private unsigned long long _byteCount = 0ULL;
 	private GPUReadbackState _state = GPU_READBACK_ENCODED;
 	private string _error = "";
 
-	private GPUReadback(GPUSurfaceRenderer surface, int maximumPixels) {
-		self._surface = surface;
-		self._device = surface.device();
-		self._pump = GPUCompletionPump(self._device.nativeInstance());
-		self._frame = surface.frameNumber();
-		self._width = surface.width();
-		self._height = surface.height();
-		if (!surface.captureEnabled() || !surface.frameActive(self._frame) || maximumPixels <= 0 || maximumPixels > 268435200 || (long long)self._width * (long long)self._height > (long long)maximumPixels) { throw "GPU frame exceeds readback limits or is not capturable"; }
-		self._stride = (((uint32_t)self._width * 4u + 255u) / 256u) * 256u;
-		self._byteCount = (unsigned long long)self._stride * (unsigned long long)self._height;
-		self._bgra = surface.nativeFormat() == WGPUTextureFormat_BGRA8Unorm;
+	private GPUReadback(GPUDevice device) { self._device = device; }
+
+	private void track(CallbackScope? owner) { if (owner != null) { owner.track(self); } }
+
+	/* Records the copy of `width` x `height` texels of `texture` into the
+	 * batch. */
+	private void recordTexels(GPUCommandBatch batch, BtrcGpuTexture* texture, int width, int height, GPUTextureFormat format) {
+		int texel = GPUTextureFormats.bytesPerPixel(format);
+		if (texel == 0 || format == GPU_FORMAT_DEPTH32_FLOAT_STENCIL8) { throw "GPU readback cannot copy a combined depth and stencil texture"; }
+		unsigned long long rowBytes = (unsigned long long)width * (unsigned long long)texel;
+		self._width = width;
+		self._height = height;
+		self._format = format;
+		self._texels = true;
+		self._byteCount = rowBytes * (unsigned long long)height;
+		var staging = GPUStagingBuffer.readback(self._device.driverDevice(), self._byteCount);
+		self._staging = staging;
+		var region = GPUDriver.region(texture, 0, 0, 0, width, height, 1);
+		BtrcGpuTexelLayout layout;
+		memset(&layout, 0, sizeof(BtrcGpuTexelLayout));
+		layout.bytesPerRow = (uint32_t)rowBytes;
+		layout.rowsPerImage = (uint32_t)height;
+		BtrcGpuError error = GPUDriver.noError();
+		if (!btrc_gpu_batch_copy_texture_to_buffer(batch.driverBatch(), &region, staging.driverBuffer(), &layout, &error)) { throw GPUDriver.describe(error); }
 	}
 
+	private void recordBytes(GPUCommandBatch batch, IGPUBuffer source, unsigned long long byteOffset) {
+		var staging = GPUStagingBuffer.readback(self._device.driverDevice(), self._byteCount);
+		self._staging = staging;
+		BtrcGpuError error = GPUDriver.noError();
+		if (!btrc_gpu_batch_copy_buffer(batch.driverBatch(), source.driverBuffer(), byteOffset, staging.driverBuffer(), 0ULL, self._byteCount, &error)) { throw GPUDriver.describe(error); }
+	}
+
+	/* Ends the frame's drawing and records the copy of its pixels into the
+	 * frame's batch; submit() then presents the frame. */
 	class GPUReadback create(GPUSurfaceRenderer surface, int maximumPixels = 16777216, CallbackScope? owner = null) {
-		var readback = GPUReadback(surface, maximumPixels);
-		if (owner != null) { owner.track(readback); }
-		try { readback.encode(); } catch (string error) { readback.close(); throw error; }
+		var readback = GPUReadback(surface.device());
+		readback.track(owner);
+		try {
+			unsigned long long frame = surface.frameNumber();
+			int width = surface.width();
+			int height = surface.height();
+			if (!surface.captureEnabled() || !surface.frameActive(frame)) { throw "GPU frame is not active or not capturable"; }
+			if (maximumPixels <= 0 || (long long)width * (long long)height > (long long)maximumPixels) { throw f"GPU frame of {width} x {height} pixels exceeds the readback limit of {maximumPixels}"; }
+			surface.finishDrawing();
+			readback._surface = surface;
+			readback._frame = frame;
+			readback.recordTexels(surface.batch(), surface.frameTexture().driverTexture(), width, height, surface.format());
+		} catch (string failure) {
+			readback.close();
+			throw failure;
+		}
 		return readback;
 	}
 
-	private void encode() {
-		var device = self._device.nativeDevice();
-		var texture = self._surface.nativeTexture();
-		WGPULimits limits = {null};
-		if (wgpuDeviceGetLimits(device, &limits) != WGPUStatus_Success || self._byteCount > limits.maxBufferSize) { throw "GPU readback exceeds buffer limits"; }
-		WGPUBufferDescriptor descriptor = {null};
-		descriptor.size = self._byteCount;
-		descriptor.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead;
-		self._buffer = wgpuDeviceCreateBuffer(device, &descriptor);
-		if (self._buffer == null) { throw "Cannot allocate GPU readback"; }
-		self._surface.finishDrawing();
-		WGPUTexelCopyTextureInfo source = {null};
-		source.texture = texture;
-		source.aspect = WGPUTextureAspect_All;
-		WGPUTexelCopyBufferInfo destination;
-		memset(&destination, 0, sizeof(WGPUTexelCopyBufferInfo));
-		destination.buffer = self._buffer;
-		destination.layout.bytesPerRow = self._stride;
-		destination.layout.rowsPerImage = (uint32_t)self._height;
-		WGPUExtent3D extent = {(uint32_t)self._width, (uint32_t)self._height, 1u};
-		wgpuCommandEncoderCopyTextureToBuffer(self._surface.nativeEncoder(), &source, &destination, &extent);
+	/* Records the copy of `byteCount` bytes at `byteOffset` of `source` into
+	 * the batch. submit() submits the batch unless its owner already has. */
+	class GPUReadback ofBuffer(GPUCommandBatch batch, IGPUBuffer source, long byteOffset, long byteCount, CallbackScope? owner = null) {
+		var readback = GPUReadback(batch.device());
+		readback.track(owner);
+		try {
+			if (byteOffset < 0L || byteCount <= 0L) { throw "GPU buffer readback needs a non-negative offset and a positive byte count"; }
+			readback._batch = batch;
+			readback._byteCount = (unsigned long long)byteCount;
+			readback.recordBytes(batch, source, (unsigned long long)byteOffset);
+		} catch (string failure) {
+			readback.close();
+			throw failure;
+		}
+		return readback;
 	}
 
-	private void requireExecutor() { self._pump.requireExecutor(); }
+	/* Records the copy of the whole texture (mip level 0) into the batch. The
+	 * texture needs GPU_TEXTURE_USE_COPY_SOURCE. */
+	class GPUReadback ofTexture(GPUCommandBatch batch, GPUTexture2D source, CallbackScope? owner = null) {
+		var readback = GPUReadback(batch.device());
+		readback.track(owner);
+		try {
+			if ((source.driverUsage() & GPU_TEXTURE_USE_COPY_SOURCE) == 0) { throw "GPU texture was not created with GPU_TEXTURE_USE_COPY_SOURCE"; }
+			readback._batch = batch;
+			readback.recordTexels(batch, source.driverTexture(), source.width(), source.height(), source.format());
+		} catch (string failure) {
+			readback.close();
+			throw failure;
+		}
+		return readback;
+	}
 
-	public bool submit() {
-		self.requireExecutor();
-		if (self._state != GPU_READBACK_ENCODED) { throw "GPU readback has already been submitted or closed"; }
-		if (!self._surface.frameActive(self._frame)) { self.fail("GPU readback frame was discarded or submitted elsewhere"); return false; }
-		if (!self._surface.present()) { self.fail(self._surface.error()); return false; }
-		GPUReadbackCompletion completion = GPUReadbackCompletion();
-		self._completion = completion;
-		var callback = WGPUBufferMapCallbackInfoInput();
-		callback.mode = WGPUCallbackMode_AllowProcessEvents;
-		callback.callback = completion;
-		wgpuBufferMapAsync(self._buffer, WGPUMapMode_Read, (size_t)0, (size_t)self._byteCount, callback, self._pump.scope());
-		self._mapping = true;
+	private void watch(GPUFence fence) {
+		fence.driverRetain();
+		self._fence = fence;
 		self._state = GPU_READBACK_MAPPING;
+	}
+
+	/* Hands the copy to the GPU: presents the frame, or submits the batch
+	 * unless that already happened. False with error() set on failure. */
+	public bool submit() {
+		if (self._state != GPU_READBACK_ENCODED) { throw "GPU readback has already been submitted or closed"; }
+		var surface = self._surface;
+		if (surface != null) {
+			if (!surface.frameActive(self._frame)) { self.fail("GPU readback frame was discarded or submitted elsewhere"); return false; }
+			var presented = surface.driverPresent();
+			if (presented == null) { self.fail(surface.error()); return false; }
+			self.watch(presented);
+			return true;
+		}
+		var batch = self._batch;
+		if (batch == null) { self.fail("GPU readback has no batch"); return false; }
+		try {
+			if (!batch.isSubmitted()) { batch.submit(); }
+		} catch (string failure) {
+			self.fail(failure);
+			return false;
+		}
+		var fence = batch.driverFence();
+		if (fence == null) { self.fail("GPU readback batch was closed without being submitted"); return false; }
+		self.watch(fence);
 		return true;
 	}
 
-	public GPUReadbackState state() { self.requireExecutor(); return self._state; }
+	public GPUReadbackState state() { return self._state; }
 
-	public bool isOpen() { return self._pump.isOpen(); }
+	public bool isOpen() { return self._state != GPU_READBACK_CLOSED; }
+
+	public string error() { return self._error; }
+
+	/* Never blocks. A batch readback whose batch its owner submitted moves on
+	 * without submit(). */
+	public GPUReadbackState poll() {
+		if (self._state == GPU_READBACK_ENCODED) {
+			var batch = self._batch;
+			if (batch == null || !batch.isSubmitted()) { return self._state; }
+			var submitted = batch.driverFence();
+			if (submitted == null) { self.fail("GPU readback batch was closed without being submitted"); return self._state; }
+			self.watch(submitted);
+		}
+		if (self._state != GPU_READBACK_MAPPING) { return self._state; }
+		var fence = self._fence;
+		if (fence == null) { self.fail("GPU readback lost its fence"); return self._state; }
+		var reached = fence.state();
+		if (reached == GPU_FENCE_SIGNALED) {
+			self._state = GPU_READBACK_READY;
+		} else if (reached == GPU_FENCE_FAILED) {
+			self.fail(GPUDriver.failureMessage(fence.error()));
+		}
+		return self._state;
+	}
+
+	private GPUStagingBuffer readyBytes() {
+		if (self._state != GPU_READBACK_READY) { throw "GPU readback is not ready"; }
+		var staging = self._staging;
+		if (staging == null) { throw "GPU readback has no bytes"; }
+		return staging;
+	}
+
+	/* RGBA pixels of an eight-bit color frame or texture; closes the
+	 * readback. */
+	public Image takeImage() {
+		var staging = self.readyBytes();
+		try {
+			if (!self._texels || !GPUTextureFormats.isEightBitColor(self._format)) { throw "GPU readback holds no eight-bit color pixels; use takeBytes"; }
+			Image? allocated = Image.tryCreate(self._width, self._height);
+			if (allocated == null) { throw f"Cannot allocate a {self._width} x {self._height} image for a GPU readback"; }
+			Image image = allocated;
+			unsigned char* bytes = staging.bytes();
+			size_t count = (size_t)self._width * (size_t)self._height;
+			if (!GPUTextureFormats.isBGRA(self._format)) {
+				memcpy(image.data, bytes, count * (size_t)4);
+			} else {
+				for (size_t pixel = (size_t)0; pixel < count; pixel++) {
+					size_t offset = pixel * (size_t)4;
+					image.data[offset] = bytes[offset + (size_t)2];
+					image.data[offset + (size_t)1] = bytes[offset + (size_t)1];
+					image.data[offset + (size_t)2] = bytes[offset];
+					image.data[offset + (size_t)3] = bytes[offset + (size_t)3];
+				}
+			}
+			return image;
+		} finally {
+			self.close();
+		}
+	}
+
+	/* The bytes as copied: a buffer range, or tightly packed texel rows;
+	 * closes the readback. */
+	public Bytes takeBytes() {
+		var staging = self.readyBytes();
+		try {
+			if (self._byteCount > 2147483646ULL) { throw "GPU readback exceeds the size of Bytes"; }
+			Bytes result = Bytes.zeros((int)self._byteCount);
+			memcpy(result.rawPointer(), staging.bytes(), (size_t)self._byteCount);
+			return result;
+		} finally {
+			self.close();
+		}
+	}
 
 	public CallbackCancellation cancel() { return self.close(); }
 
 	public CallbackCancellation pollCompletion() {
 		if (self.isOpen()) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
-		self.poll();
-		return self._pump.completion();
+		return CALLBACK_CANCELLATION_COMPLETE;
 	}
 
-	public string error() { self.requireExecutor(); return self._error; }
-
-	public GPUReadbackState poll() {
-		self.requireExecutor();
-		if (self._state == GPU_READBACK_CLOSED || self._state == GPU_READBACK_READY || self._state == GPU_READBACK_ENCODED) { return self._state; }
-		self._pump.pump();
-		if (self._state == GPU_READBACK_CLOSING || self._state == GPU_READBACK_FAILED) {
-			if (self._pump.drained()) {
-				self.releaseBuffer();
-				if (self._state == GPU_READBACK_CLOSING) { self._state = GPU_READBACK_CLOSED; }
-			}
-			return self._state;
-		}
-		if (self._device.state() != GPU_DEVICE_READY) { self.fail("GPU device closed during readback"); return self._state; }
-		var completion = self._completion;
-		if (completion == null) { self.fail("Missing GPU readback completion"); return self._state; }
-		if (!completion.delivered) { return self._state; }
-		self._completion = null;
-		if (completion.status != (int)WGPUMapAsyncStatus_Success) { self.fail(f"GPU readback mapping failed ({completion.status}): {completion.message}"); return self._state; }
-		self._state = GPU_READBACK_READY;
-		return self._state;
+	private void fail(string error) {
+		self.dropResources();
+		self._error = error;
+		self._state = GPU_READBACK_FAILED;
 	}
 
-	public Image takeImage() {
-		self.requireExecutor();
-		if (self._state != GPU_READBACK_READY) { throw "GPU readback pixels are not ready"; }
-		Image? image = null;
-		try { image = self.copyPixels(); } finally { self.close(); }
-		if (image == null) { throw "GPU readback returned no image"; }
-		return image;
+	private void dropResources() {
+		var staging = self._staging;
+		self._staging = null;
+		if (staging != null) { staging.close(); }
+		var fence = self._fence;
+		self._fence = null;
+		if (fence != null) { fence.driverRelease(); }
+		self._surface = null;
+		self._batch = null;
 	}
 
-	private Image copyPixels() {
-		const unsigned char* pixels = (const unsigned char*)wgpuBufferGetConstMappedRange(self._buffer, (size_t)0, (size_t)self._byteCount);
-		if (pixels == null) { self.fail("GPU readback returned no mapped pixels"); throw self._error; }
-		Image? allocated = Image.tryCreate(self._width, self._height);
-		if (allocated == null) { self.fail("Cannot allocate GPU readback pixels"); throw self._error; }
-		Image image = allocated;
-		for (int y = 0; y < self._height; y++) {
-			for (int x = 0; x < self._width; x++) {
-				size_t source = (size_t)y * (size_t)self._stride + (size_t)x * (size_t)4;
-				size_t destination = ((size_t)y * (size_t)self._width + (size_t)x) * (size_t)4;
-				image.data[destination] = pixels[source + (self._bgra ? 2 : 0)];
-				image.data[destination + 1] = pixels[source + 1];
-				image.data[destination + 2] = pixels[source + (self._bgra ? 0 : 2)];
-				image.data[destination + 3] = pixels[source + 3];
-			}
-		}
-		return image;
-	}
-
-	private void fail(string error) { self.close(); self._error = error; self._state = GPU_READBACK_FAILED; }
-
-	private void releaseBuffer() { if (self._buffer != null) { wgpuBufferRelease(self._buffer); self._buffer = null; } }
-
+	/* Idempotent. The copy keeps running when it was submitted; its bytes
+	 * are dropped. */
 	public CallbackCancellation close() {
-		var result = self._pump == null ? CALLBACK_CANCELLATION_COMPLETE : self._pump.cancel();
-		self._completion = null;
-		if (self._mapping && self._buffer != null) { wgpuBufferUnmap(self._buffer); self._mapping = false; }
-		self._state = result == CALLBACK_CANCELLATION_COMPLETE ? GPU_READBACK_CLOSED : GPU_READBACK_CLOSING;
-		if (result == CALLBACK_CANCELLATION_COMPLETE) { self.releaseBuffer(); }
-		return result;
+		self.dropResources();
+		self._state = GPU_READBACK_CLOSED;
+		return CALLBACK_CANCELLATION_COMPLETE;
 	}
 
 	public void __del__() { self.close(); }

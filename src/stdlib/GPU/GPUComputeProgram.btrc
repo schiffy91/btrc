@@ -1,3 +1,9 @@
+/* LEGACY: the WGSL-string compute surface. It runs on the wgpu backend only,
+ * through the driver's wgpu device, and is removed with its last in-tree user
+ * (slice 3F-a, coordinator amendment A3). New code writes a `@gpu compute`
+ * function and dispatches it with GPUCommandBatch.dispatch. */
+import Library.GPU.Driver;
+import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUCompletionPump;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUStorageBuffer;
@@ -151,7 +157,7 @@ class GPUBindLayout {
 				nativeEntries[i].texture.viewDimension = WGPUTextureViewDimension_3D;
 			} else if (e.kind == GPU_BIND_STORAGE_TEXTURE_WRITE) {
 				nativeEntries[i].storageTexture.access = WGPUStorageTextureAccess_WriteOnly;
-				nativeEntries[i].storageTexture.format = GPUTexture.toNativeFormat(e.storageFormat);
+				nativeEntries[i].storageTexture.format = btrc_gpu_wgpu_format_to_native(GPUTextureFormats.driverFormat(e.storageFormat));
 				nativeEntries[i].storageTexture.viewDimension = WGPUTextureViewDimension_2D;
 			} else if (e.kind == GPU_BIND_SAMPLER_FILTERING) {
 				nativeEntries[i].sampler.type = WGPUSamplerBindingType_Filtering;
@@ -168,11 +174,17 @@ class GPUBindLayout {
 
 class GPUBindResourceEntry {
 	public int binding;
-	public int resourceType; /* 0=uniform, 1=storage, 2=texture, 3=textureLayer, 4=sampler */
+	public int resourceType; /* 0=uniform, 1=storage, 2=texture view, 3=sampler */
 	public GPUUniformBuffer? uniformBuf = null;
 	public GPUStorageBuffer? storageBuf = null;
-	public GPUTexture? texture = null;
-	public int layer = 0;
+	/* The texture whose wgpu view or sampler is bound, held until the bind
+	 * group is built. */
+	public GPUTexture2D? texture2D = null;
+	public GPUTexture2DArray? textureArray = null;
+	public GPUTexture3D? texture3D = null;
+	public BtrcGpuTexture* texture = null;
+	public BtrcGpuSampler* sampler = null;
+	public int layer = -1;
 
 	public GPUBindResourceEntry(int binding, int resourceType) {
 		self.binding = binding;
@@ -200,25 +212,56 @@ class GPUBindResources {
 		return self;
 	}
 
-	public GPUBindResources bindTexture(int binding, GPUTexture texture) {
+	private GPUBindResourceEntry view(int binding, BtrcGpuTexture* texture, int layer) {
 		var e = GPUBindResourceEntry(binding, 2);
-		e.texture = texture;
-		self._entries.push(e);
-		return self;
-	}
-
-	public GPUBindResources bindTextureLayer(int binding, GPUTexture texture, int layer) {
-		var e = GPUBindResourceEntry(binding, 3);
 		e.texture = texture;
 		e.layer = layer;
 		self._entries.push(e);
+		return e;
+	}
+
+	private GPUBindResourceEntry sampling(int binding, BtrcGpuSampler* sampler) {
+		var e = GPUBindResourceEntry(binding, 3);
+		e.sampler = sampler;
+		self._entries.push(e);
+		return e;
+	}
+
+	public GPUBindResources bindTexture(int binding, GPUTexture2D texture) {
+		self.view(binding, texture.driverTexture(), -1).texture2D = texture;
 		return self;
 	}
 
-	public GPUBindResources bindSampler(int binding, GPUTexture texture) {
-		var e = GPUBindResourceEntry(binding, 4);
-		e.texture = texture;
-		self._entries.push(e);
+	public GPUBindResources bindTextureArray(int binding, GPUTexture2DArray texture) {
+		self.view(binding, texture.driverTexture(), -1).textureArray = texture;
+		return self;
+	}
+
+	public GPUBindResources bindTexture3D(int binding, GPUTexture3D texture) {
+		self.view(binding, texture.driverTexture(), -1).texture3D = texture;
+		return self;
+	}
+
+	/* A 2D view of one layer of an array. */
+	public GPUBindResources bindTextureLayer(int binding, GPUTexture2DArray texture, int layer) {
+		if (layer < 0 || layer >= texture.layers()) { throw "GPU texture layer index out of bounds"; }
+		self.view(binding, texture.driverTexture(), layer).textureArray = texture;
+		return self;
+	}
+
+	/* The texture's default sampler. */
+	public GPUBindResources bindSampler(int binding, GPUTexture2D texture) {
+		self.sampling(binding, texture.driverSampler()).texture2D = texture;
+		return self;
+	}
+
+	public GPUBindResources bindArraySampler(int binding, GPUTexture2DArray texture) {
+		self.sampling(binding, texture.driverSampler()).textureArray = texture;
+		return self;
+	}
+
+	public GPUBindResources bindSampler3D(int binding, GPUTexture3D texture) {
+		self.sampling(binding, texture.driverSampler()).texture3D = texture;
 		return self;
 	}
 
@@ -241,17 +284,13 @@ class GPUBindResources {
 				nativeEntries[i].buffer = sb.nativeBuffer();
 				nativeEntries[i].size = sb.byteCount();
 			} else if (e.resourceType == 2) {
-				var tex = e.texture;
-				if (tex == null || tex.device() != device) { throw "GPU texture binding is invalid"; }
-				nativeEntries[i].textureView = tex.nativeView();
-			} else if (e.resourceType == 3) {
-				var tex = e.texture;
-				if (tex == null || tex.device() != device) { throw "GPU texture layer binding is invalid"; }
-				nativeEntries[i].textureView = tex.nativeLayerView(e.layer);
+				WGPUTextureView textureView = e.layer < 0 ? btrc_gpu_wgpu_texture_view(e.texture) : btrc_gpu_wgpu_texture_layer_view(e.texture, (uint32_t)e.layer);
+				if (textureView == null) { throw "GPU texture binding is invalid or does not run on the wgpu backend"; }
+				nativeEntries[i].textureView = textureView;
 			} else {
-				var tex = e.texture;
-				if (tex == null || tex.device() != device) { throw "GPU sampler binding is invalid"; }
-				nativeEntries[i].sampler = tex.nativeSampler();
+				WGPUSampler nativeSampler = btrc_gpu_wgpu_sampler(e.sampler);
+				if (nativeSampler == null) { throw "GPU sampler binding is invalid or does not run on the wgpu backend"; }
+				nativeEntries[i].sampler = nativeSampler;
 			}
 		}
 		WGPUBindGroupDescriptor desc = {null};
@@ -408,6 +447,30 @@ class GPUComputeProgram implements ICallbackRegistration {
 		self.requireExecutor();
 		if (self._state != GPU_COMPUTE_READY || self._layout == null) { throw "GPU compute program is not ready"; }
 		return self._layout;
+	}
+
+	/* Records one dispatch of `groupsX` x `groupsY` x `groupsZ` workgroups
+	 * into the batch, in order with its driver commands (it replaces
+	 * GPUCommandBatch.dispatchCompute). */
+	public void dispatch(GPUCommandBatch batch, GPUBindResources resources, int groupsX, int groupsY = 1, int groupsZ = 1) {
+		if (batch.device() != self._device) { throw "GPU compute program belongs to another device"; }
+		if (groupsX <= 0 || groupsY <= 0 || groupsZ <= 0) { throw "GPU dispatch workgroup counts must be positive"; }
+		WGPUCommandEncoder encoder = btrc_gpu_wgpu_batch_encoder(batch.driverBatch());
+		if (encoder == null) { throw "GPU compute program needs a batch of the wgpu backend outside a render pass"; }
+		WGPUBindGroup group = resources.buildNative(self._device, self.nativeBindGroupLayout());
+		WGPUComputePassDescriptor desc;
+		memset(&desc, 0, sizeof(WGPUComputePassDescriptor));
+		WGPUComputePassEncoder pass = wgpuCommandEncoderBeginComputePass(encoder, &desc);
+		if (pass == null) {
+			wgpuBindGroupRelease(group);
+			throw "Cannot begin GPU compute pass";
+		}
+		wgpuComputePassEncoderSetPipeline(pass, self.nativePipeline());
+		wgpuComputePassEncoderSetBindGroup(pass, 0u, group, (size_t)0, null);
+		wgpuComputePassEncoderDispatchWorkgroups(pass, (uint32_t)groupsX, (uint32_t)groupsY, (uint32_t)groupsZ);
+		wgpuComputePassEncoderEnd(pass);
+		wgpuComputePassEncoderRelease(pass);
+		wgpuBindGroupRelease(group);
 	}
 
 	public GPUComputeProgramState poll() {

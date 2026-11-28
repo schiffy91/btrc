@@ -1,3 +1,6 @@
+/* LEGACY: the completion pump of the WGSL-string classes' asynchronous wgpu
+ * calls. It runs on the wgpu backend only and is removed with its last
+ * in-tree user (slice 3F-a, coordinator amendment A3). */
 import Library.GPU.WebGPU;
 import Library.Interop.Callback;
 

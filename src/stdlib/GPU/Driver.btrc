@@ -1,0 +1,194 @@
+/* The binding of btrc_gpu_driver.h: the records, the opaque handles and the
+ * btrc_gpu_* front functions (the package manifest selects them). Internal to
+ * Library.GPU. Applications see only the handle types, through the driver*
+ * methods of the public classes.
+ *
+ * GPUDriver holds what every class needs around a driver call: turning a
+ * failure record into the thrown message, and the bounded waits. */
+import Library.Core.Text.Strings;
+
+class GPUDriver {
+	/* The message of a failed call. A backend always fills it; the status
+	 * stands in when one did not. */
+	class string describe(BtrcGpuError error) {
+		/* The record's text is borrowed from the caller's frame: copied. */
+		string message = error.message;
+		if (!message.isEmpty()) { return Strings.copy(message); }
+		int status = (int)error.status;
+		return f"GPU driver call failed (status {status})";
+	}
+
+	class BtrcGpuSurfaceSource noSurface() {
+		BtrcGpuSurfaceSource source;
+		memset(&source, 0, sizeof(BtrcGpuSurfaceSource));
+		return source;
+	}
+
+	class BtrcGpuError noError() {
+		BtrcGpuError error;
+		memset(&error, 0, sizeof(BtrcGpuError));
+		return error;
+	}
+
+	/* A public time limit in driver units. A negative limit waits without
+	 * bound. */
+	class unsigned long long nanoseconds(long timeoutMilliseconds) {
+		if (timeoutMilliseconds < 0L) { return 0xFFFFFFFFFFFFFFFFULL; }
+		return (unsigned long long)timeoutMilliseconds * 1000000ULL;
+	}
+
+	class string timeoutMessage(long timeoutMilliseconds) { return f"GPU work did not finish within {timeoutMilliseconds} ms"; }
+
+	class string failureMessage(string cause) { return f"GPU work failed: {cause}"; }
+
+	/* Blocks until the fence signals. Throws the timeout message when the
+	 * time runs out, which cancels nothing, and the failure message when the
+	 * work failed. */
+	class void await(BtrcGpuFence* fence, long timeoutMilliseconds) {
+		BtrcGpuError error = GPUDriver.noError();
+		var state = btrc_gpu_fence_wait(fence, GPUDriver.nanoseconds(timeoutMilliseconds), &error);
+		if (state == BTRC_GPU_FENCE_SIGNALED) { return; }
+		if (state == BTRC_GPU_FENCE_PENDING) { throw GPUDriver.timeoutMessage(timeoutMilliseconds); }
+		throw GPUDriver.failureMessage(GPUDriver.describe(error));
+	}
+
+	/* Blocks until every batch submitted on the device has completed. */
+	class void awaitIdle(BtrcGpuDevice* device, long timeoutMilliseconds) {
+		BtrcGpuError error = GPUDriver.noError();
+		if (btrc_gpu_device_wait_idle(device, GPUDriver.nanoseconds(timeoutMilliseconds), &error)) { return; }
+		if (error.status == BTRC_GPU_TIMEOUT) { throw GPUDriver.timeoutMessage(timeoutMilliseconds); }
+		throw GPUDriver.failureMessage(GPUDriver.describe(error));
+	}
+
+	/* Submits a batch; the fence is the caller's. Throws the driver's
+	 * message. */
+	class BtrcGpuFence* submitBatch(BtrcGpuBatch* batch) {
+		BtrcGpuError error = GPUDriver.noError();
+		BtrcGpuFence* fence = btrc_gpu_batch_submit(batch, &error);
+		if (fence == null) { throw GPUDriver.describe(error); }
+		return fence;
+	}
+
+	/* Submits a batch of internal copies whose completion nobody waits for. */
+	class void submitDetached(BtrcGpuBatch* batch) { btrc_gpu_fence_destroy(GPUDriver.submitBatch(batch)); }
+
+	/* Submits a batch of internal copies and waits for it. */
+	class void submitAndAwait(BtrcGpuBatch* batch, long timeoutMilliseconds) {
+		BtrcGpuFence* fence = GPUDriver.submitBatch(batch);
+		try { GPUDriver.await(fence, timeoutMilliseconds); } finally { btrc_gpu_fence_destroy(fence); }
+	}
+
+	/* A batch of internal copies; throws the driver's message. */
+	class BtrcGpuBatch* beginBatch(BtrcGpuDevice* device) {
+		BtrcGpuError error = GPUDriver.noError();
+		BtrcGpuBatch* batch = btrc_gpu_batch_begin(device, &error);
+		if (batch == null) { throw GPUDriver.describe(error); }
+		return batch;
+	}
+
+	/* Discards the batch and throws when a command was refused. */
+	class void requireRecorded(BtrcGpuBatch* batch, bool recorded, BtrcGpuError error) {
+		if (recorded) { return; }
+		btrc_gpu_batch_discard(batch);
+		throw GPUDriver.describe(error);
+	}
+
+	class BtrcGpuTextureRegion region(BtrcGpuTexture* texture, int x, int y, int z, int width, int height, int depth) {
+		BtrcGpuTextureRegion region;
+		memset(&region, 0, sizeof(BtrcGpuTextureRegion));
+		region.texture = texture;
+		region.x = (uint32_t)x;
+		region.y = (uint32_t)y;
+		region.z = (uint32_t)z;
+		region.width = (uint32_t)width;
+		region.height = (uint32_t)height;
+		region.depth = (uint32_t)depth;
+		return region;
+	}
+}
+
+/* Host memory the GPU copies from or into: an UPLOAD or READBACK driver
+ * buffer of one transfer. Every bulk path of Library.GPU moves bytes through
+ * one of these with a block copy; only the Array<T> paths step element by
+ * element, because Core's Array exposes no storage address. */
+class GPUStagingBuffer {
+	private BtrcGpuDevice* _device = null;
+	private BtrcGpuBuffer* _buffer = null;
+	private unsigned char* _bytes = null;
+	private unsigned long long _byteCount = 0ULL;
+
+	private GPUStagingBuffer(BtrcGpuDevice* device, unsigned long long byteCount, uint32_t storage) {
+		if (byteCount == 0ULL) { throw "GPU staging buffer must hold at least one byte"; }
+		BtrcGpuBufferDescriptor descriptor;
+		memset(&descriptor, 0, sizeof(BtrcGpuBufferDescriptor));
+		descriptor.size = byteCount;
+		descriptor.usage = (uint32_t)BTRC_GPU_BUFFER_COPY_SOURCE | (uint32_t)BTRC_GPU_BUFFER_COPY_DESTINATION;
+		descriptor.storage = storage;
+		descriptor.label = "Library.GPU staging";
+		BtrcGpuError error = GPUDriver.noError();
+		self._buffer = btrc_gpu_buffer_create(device, &descriptor, &error);
+		if (self._buffer == null) { throw GPUDriver.describe(error); }
+		self._bytes = (unsigned char*)btrc_gpu_buffer_contents(self._buffer);
+		if (self._bytes == null) {
+			self.close();
+			throw "GPU staging buffer has no host address";
+		}
+		self._device = device;
+		self._byteCount = byteCount;
+	}
+
+	/* Host-written bytes for a copy to the GPU. */
+	class GPUStagingBuffer upload(BtrcGpuDevice* device, unsigned long long byteCount) { return GPUStagingBuffer(device, byteCount, (uint32_t)BTRC_GPU_STORAGE_UPLOAD); }
+
+	/* The destination of a copy the host reads after the fence. */
+	class GPUStagingBuffer readback(BtrcGpuDevice* device, unsigned long long byteCount) { return GPUStagingBuffer(device, byteCount, (uint32_t)BTRC_GPU_STORAGE_READBACK); }
+
+	public unsigned char* bytes() { return self._bytes; }
+
+	public unsigned long long byteCount() { return self._byteCount; }
+
+	public BtrcGpuBuffer* driverBuffer() { return self._buffer; }
+
+	private void recordToTexture(BtrcGpuTextureRegion region, unsigned int bytesPerRow, unsigned int rowsPerImage) {
+		btrc_gpu_buffer_did_modify(self._buffer, 0ULL, self._byteCount);
+		BtrcGpuTexelLayout layout;
+		memset(&layout, 0, sizeof(BtrcGpuTexelLayout));
+		layout.bytesPerRow = (uint32_t)bytesPerRow;
+		layout.rowsPerImage = (uint32_t)rowsPerImage;
+		BtrcGpuBatch* batch = GPUDriver.beginBatch(self._device);
+		BtrcGpuError error = GPUDriver.noError();
+		GPUDriver.requireRecorded(batch, btrc_gpu_batch_copy_buffer_to_texture(batch, self._buffer, &layout, &region, &error), error);
+		GPUDriver.submitDetached(batch);
+	}
+
+	/* Records the copy of the host bytes, laid out `bytesPerRow` by
+	 * `rowsPerImage`, into a texture region and submits it without waiting:
+	 * later batches on the device see the texels. Closes the buffer, which the
+	 * driver keeps until the copy has run. */
+	public void submitToTexture(BtrcGpuTextureRegion region, unsigned int bytesPerRow, unsigned int rowsPerImage) {
+		try { self.recordToTexture(region, bytesPerRow, rowsPerImage); } finally { self.close(); }
+	}
+
+	/* Copies a texture region into the host bytes, laid out `bytesPerRow` by
+	 * `rowsPerImage`, and blocks until they are there. */
+	public void receiveFromTexture(BtrcGpuTextureRegion region, unsigned int bytesPerRow, unsigned int rowsPerImage, long timeoutMilliseconds) {
+		BtrcGpuTexelLayout layout;
+		memset(&layout, 0, sizeof(BtrcGpuTexelLayout));
+		layout.bytesPerRow = (uint32_t)bytesPerRow;
+		layout.rowsPerImage = (uint32_t)rowsPerImage;
+		BtrcGpuBatch* batch = GPUDriver.beginBatch(self._device);
+		BtrcGpuError error = GPUDriver.noError();
+		GPUDriver.requireRecorded(batch, btrc_gpu_batch_copy_texture_to_buffer(batch, &region, self._buffer, &layout, &error), error);
+		GPUDriver.submitAndAwait(batch, timeoutMilliseconds);
+	}
+
+	/* Idempotent. Safe while a submitted copy still uses the buffer. */
+	public void close() {
+		self._bytes = null;
+		if (self._buffer == null) { return; }
+		btrc_gpu_buffer_destroy(self._buffer);
+		self._buffer = null;
+	}
+
+	public void __del__() { self.close(); }
+}

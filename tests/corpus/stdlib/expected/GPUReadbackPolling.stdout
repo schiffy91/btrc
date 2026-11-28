@@ -1,0 +1,13 @@
+buffer before submit: encoded poll encoded open true
+buffer submit: true batch submitted true
+buffer settled: ready
+buffer bytes: 16 first 14 last 35 then closed open false
+GPU readback has already been submitted or closed
+GPU readback is not ready
+texture settled: ready
+texture image: 3x2 first 255 0 0 255 last 255 255
+close: true closed completion true
+owned: true false
+range: rejected
+GPU texture was not created with GPU_TEXTURE_USE_COPY_SOURCE
+PASS: test_gpu_readback_polling

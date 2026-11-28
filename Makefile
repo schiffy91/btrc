@@ -18,9 +18,6 @@ HOST_CC     := $(if $(filter Darwin,$(shell uname -s)),clang,cc)
 # The C++ driver from the same toolchain, so a native build never links clang's
 # objects with GCC's runtime (src.compiler.build.HostCCompiler.default_cxx agrees).
 HOST_CXX    := $(if $(filter Darwin,$(shell uname -s)),clang++,c++)
-# The repository links wgpu-native, whose WaitAny entry point aborts. Override
-# this only when linking a conforming webgpu.h implementation such as Dawn.
-GPU_BACKEND_CFLAGS ?= -DBTRC_GPU_WGPU_NATIVE
 GPU_THREAD_FLAGS ?= $(if $(filter Windows_NT,$(OS)),,-pthread)
 NATIVE_CFLAGS := -std=c11 -Wall -Wextra -Werror -pedantic
 PYPROJECT   := src/compiler/python/pyproject.toml
@@ -169,30 +166,27 @@ $(BTRCC_NATIVE): $(BTRCC_NATIVE_C) $(BTRCC_NATIVE_C).compiler-build Makefile
 btrcc-dist: btrcc-macos-arm64 btrcc-macos-x64 btrcc-linux-x64 btrcc-linux-arm64 btrcc-windows-x64 ## Build all relocatable btrcc distributions -> dist/
 	@echo "Relocatable btrcc archives:"; find dist -maxdepth 1 -type f \( -name 'btrcc-*.tar.gz' -o -name 'btrcc-*.zip' -o -name 'btrcc-*.sha256' \) -print | LC_ALL=C sort
 
-gpu: ## Build the compiler's headless @gpu compute runtime (skips if WebGPU is missing)
+gpu: ## Build the GPU driver front and the platform's backends into libbtrc_gpu.a (skips if WebGPU is missing)
 	@$(NIX) bash -c '\
-		D=src/runtime/gpu && O=build/stdlib/GPU && mkdir -p "$$O" && \
+		D=src/runtime/gpu && W=src/stdlib/GPU/Wgpu && O=build/stdlib/GPU && mkdir -p "$$O" && \
 		archive="$$O/libbtrc_gpu.a" && rm -f "$$archive" && \
 		trap "rm -f \"$$archive\"" EXIT && \
-		for source in btrc_gpu.c btrc_gpu_async.c; do \
-			if ! $(CC) $$GPU_CFLAGS $(GPU_BACKEND_CFLAGS) -std=c11 -I"$$D" \
-				-E "$$D/$$source" -o /dev/null 2>/dev/null; then \
-				echo "Compute runtime skipped (missing WebGPU headers)"; exit 0; \
-			fi; \
-		done && \
-		$(CC) $$GPU_CFLAGS $(GPU_BACKEND_CFLAGS) $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -I"$$D" -O2 -c "$$D/btrc_gpu.c" -o "$$O/btrc_gpu.o" && \
-		$(CC) $$GPU_CFLAGS $(GPU_BACKEND_CFLAGS) $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -I"$$D" -O2 -c "$$D/btrc_gpu_async.c" -o "$$O/btrc_gpu_async.o" && \
-		$(HOST_AR) rcs "$$archive" "$$O/btrc_gpu.o" "$$O/btrc_gpu_async.o" && \
-		$(HOST_AR) t "$$archive" | grep -q "btrc_gpu_async\\.o$$" && \
+		if ! $(CC) $$GPU_CFLAGS -std=c11 -E "$$W/WgpuDriver.c" -o /dev/null 2>/dev/null; then \
+			echo "GPU driver skipped (missing WebGPU headers)"; exit 0; \
+		fi && \
+		$(CC) $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -O2 -c "$$D/btrc_gpu.c" -o "$$O/btrc_gpu.o" && \
+		$(CC) $$GPU_CFLAGS $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -O2 -c "$$W/WgpuDriver.c" -o "$$O/wgpu_driver.o" && \
+		$(HOST_AR) rcs "$$archive" "$$O/btrc_gpu.o" "$$O/wgpu_driver.o" && \
 		trap - EXIT && echo "Built: $$archive"'
 
 gpu-required: gpu
 	@$(NIX) bash -c 'archive=build/stdlib/GPU/libbtrc_gpu.a; \
 		test -f "$$archive" || { \
-			echo "Compute runtime is required; install WebGPU development dependencies." >&2; \
+			echo "The GPU driver is required; install WebGPU development dependencies." >&2; \
 			exit 1; \
 		}; \
-		$(HOST_AR) t "$$archive" | grep -q "btrc_gpu_async\\.o$$"'
+		$(HOST_AR) t "$$archive" | grep -q "^btrc_gpu\\.o$$" && \
+		$(HOST_AR) t "$$archive" | grep -q "^wgpu_driver\\.o$$"'
 
 # ─── The suite's self-hosted compiler ───────────────────────────────────────
 # One content-addressed cache serves every gate (tests/harness/selfhost_cache.py):
