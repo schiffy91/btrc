@@ -270,8 +270,7 @@ class NativeTypeImporter {
 			/* Register before walking fields: recursive pointers share this owner. */
 			declaration.isForward = false;
 			self.state.expandedRecords.put(key, true);
-			for field in layout.fields {
-				if (field.isAnonymous || field.isBitfield || field.name.isEmpty()) { self.state.fail("anonymous fields and bitfields require native-type lowering"); }
+			for field in self.memberFields(layout) {
 				if (self.managedCallbackSignature(field.fieldType)) { self.state.recordPrivateFields.put(native.identity + "\x1f" + field.name, true); }
 				if (self.state.recordPrivateFields.has(native.identity + "\x1f" + field.name)) {
 					for imported in self.state.declarations { if (imported.declaration == declaration) { imported.privateFields = true; } }
@@ -293,6 +292,21 @@ class NativeTypeImporter {
 		Node projected = self.node(NK_TYPE_EXPR);
 		projected.base = declaration.name;
 		return projected;
+	}
+
+	/* The named fields C code reaches through `layout`. An anonymous struct or
+	 * union member contributes its own fields to the enclosing record, as in
+	 * `rusage.ru_maxrss`. A bitfield has no projection yet and stays an error. */
+	private Vector<NativeNode> memberFields(NativeNode layout) {
+		Vector<NativeNode> named = [];
+		for field in layout.fields {
+			if (field.isBitfield) { self.state.fail("anonymous fields and bitfields require native-type lowering"); }
+			if (!field.name.isEmpty() && !field.isAnonymous) { named.push(field); continue; }
+			NativeNode inner = self.withoutSpellingWrappers(field.fieldType);
+			if (inner.kind != NNK_NATIVE_RECORD_TYPE || !self.state.layouts.has(inner.identity)) { self.state.fail("anonymous fields and bitfields require native-type lowering"); }
+			for nested in self.memberFields(self.state.layouts.get(inner.identity)) { named.push(nested); }
+		}
+		return named;
 	}
 
 	private Node fieldType(NativeNode input) {

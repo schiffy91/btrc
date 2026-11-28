@@ -468,9 +468,7 @@ class NativeTypeImporter:
             # share its identity without recursively copying its layout.
             declaration.is_forward = False
             self._state.expanded_records.add(key)
-            for field in layout.fields:
-                if field.is_anonymous or field.is_bitfield or not field.name:
-                    raise NativeImportError("anonymous fields and bitfields require native-type lowering")
+            for field in self._member_fields(layout):
                 if self._managed_callback_signature(field.field_type):
                     self._state.record_private_fields.setdefault(native.identity, set()).add(field.name)
                 if field.name in self._state.record_private_fields.get(native.identity, ()):
@@ -491,6 +489,24 @@ class NativeTypeImporter:
                         declaration.source_file.field_contracts[field.name] = contract
                 declaration.fields.append(ast.FieldDef(name=field.name, type=projected))
         return ast.TypeExpr(base=declaration.name)
+
+    def _member_fields(self, layout):
+        """The named fields C code reaches through ``layout``.
+
+        An anonymous struct or union member contributes its own fields to the
+        enclosing record, as in ``rusage.ru_maxrss``. A bitfield has no
+        projection yet and stays an error.
+        """
+        for field in layout.fields:
+            if field.is_bitfield:
+                raise NativeImportError("anonymous fields and bitfields require native-type lowering")
+            if field.name and not field.is_anonymous:
+                yield field
+                continue
+            inner = self.unqualified_native(field.field_type)
+            if not isinstance(inner, NativeRecordType) or inner.identity not in self._state.layouts:
+                raise NativeImportError("anonymous fields and bitfields require native-type lowering")
+            yield from self._member_fields(self._state.layouts[inner.identity])
 
     def _managed_callback_signature(self, native):
         pointer = self.unqualified_native(native)
