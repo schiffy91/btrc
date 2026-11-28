@@ -2,7 +2,7 @@
 // (iterLen + iterGet). All other for-in tests use built-in collections; the
 // custom-class iterable path is never exercised in the control-flow suite.
 
-#include <assert.h>
+import Library.Testing;
 
 class Squares<T> implements Iterable {
 	private Vector<T> data;
@@ -23,7 +23,7 @@ int main() {
 	for v in sq {
 		sum += v;
 	}
-	assert(sum == 14); // 0 + 1 + 4 + 9
+	Expect.intEq(sum, 14); // 0 + 1 + 4 + 9
 
 	// break works over a custom iterable
 	int count = 0;
@@ -33,7 +33,7 @@ int main() {
 		}
 		count++;
 	}
-	assert(count == 2); // 0 and 1 before 4
+	Expect.intEq(count, 2); // 0 and 1 before 4
 
 	// continue works over a custom iterable
 	int oddlike = 0;
@@ -43,7 +43,7 @@ int main() {
 		}
 		oddlike += v;
 	}
-	assert(oddlike == 10); // 1 + 9
+	Expect.intEq(oddlike, 10); // 1 + 9
 
 	print("PASS: test_forin_custom_iterable");
 	return 0;

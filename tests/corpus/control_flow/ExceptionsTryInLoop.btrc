@@ -3,7 +3,7 @@
  * pushed/popped per iteration without drift over many iterations and that the
  * accumulated counts are exact. No corpus test puts a complete try/catch (not just
  * a bare throw) inside a loop with per-iteration throws. */
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	int caught = 0;
@@ -14,13 +14,13 @@ int main() {
 			passed = passed + 1;
 		} catch (string e) {
 			caught = caught + 1;
-			assert(e.startsWith("div3:"));
+			Expect.isTrue(e.startsWith("div3:"));
 		}
 	}
 	// i % 3 == 0 for i in 0..99 -> 0,3,...,99 = 34 values thrown; rest pass.
-	assert(caught == 34);
-	assert(passed == 66);
-	assert(caught + passed == 100);
+	Expect.intEq(caught, 34);
+	Expect.intEq(passed, 66);
+	Expect.intEq(caught + passed, 100);
 
 	print("PASS: test_exceptions_try_in_loop");
 	return 0;

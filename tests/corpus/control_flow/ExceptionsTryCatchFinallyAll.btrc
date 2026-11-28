@@ -5,7 +5,7 @@
  * finally runs unconditionally after the if/else), so it deserves its own test.
  * Asserts both clauses run, catch-then-finally order, and the non-throwing
  * fall-through path still runs finally. */
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// Throwing path: catch runs, then finally runs.
@@ -17,14 +17,14 @@ int main() {
 	} catch (string e) {
 		caught = 1;
 		order = order * 10 + 1;   // catch records "1"
-		assert(e == "boom");
+		Expect.strEq(e, "boom");
 	} finally {
 		cleaned = 1;
 		order = order * 10 + 2;   // finally records "2"
 	}
-	assert(caught == 1);
-	assert(cleaned == 1);
-	assert(order == 12);          // catch BEFORE finally
+	Expect.intEq(caught, 1);
+	Expect.intEq(cleaned, 1);
+	Expect.intEq(order, 12);          // catch BEFORE finally
 
 	// Non-throwing path: catch is skipped, finally still runs.
 	int ran = 0;
@@ -37,9 +37,9 @@ int main() {
 	} finally {
 		cleaned2 = 1;
 	}
-	assert(ran == 1);
-	assert(caught2 == 0);
-	assert(cleaned2 == 1);        // finally runs even with no throw
+	Expect.intEq(ran, 1);
+	Expect.intEq(caught2, 0);
+	Expect.intEq(cleaned2, 1);        // finally runs even with no throw
 
 	print("PASS: test_exceptions_try_catch_finally_all");
 	return 0;

@@ -5,7 +5,7 @@
  *   (a) try/finally (no catch) whose try threw AND whose finally also throws ->
  *       the finally's value wins over the pending rethrow.
  *   (b) try completes normally but finally throws -> outer frame catches it. */
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// (a) finally-only: try throws "first", finally throws "from-finally";
@@ -20,7 +20,7 @@ int main() {
 	} catch (string e) {
 		got = e;
 	}
-	assert(got == "from-finally");
+	Expect.strEq(got, "from-finally");
 
 	// (b) try body completes normally, finally throws -> outer catches it.
 	int ran = 0;
@@ -34,8 +34,8 @@ int main() {
 	} catch (string e) {
 		got2 = e;
 	}
-	assert(ran == 1);
-	assert(got2 == "fin2");
+	Expect.intEq(ran, 1);
+	Expect.strEq(got2, "fin2");
 
 	print("PASS: test_exceptions_throw_from_finally");
 	return 0;

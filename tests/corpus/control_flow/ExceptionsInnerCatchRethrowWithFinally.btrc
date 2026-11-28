@@ -5,7 +5,7 @@
  * like return/break do). The outer frame still receives the re-thrown value.
  * Pinning the exact sequence keeps the reference and self-hosted compilers in sync. */
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	Vector<string> log = [];
@@ -13,20 +13,20 @@ int main() {
 		try {
 			throw "a";
 		} catch (string e) {
-			assert(e == "a");
+			Expect.strEq(e, "a");
 			log.push("inner-catch");
 			throw "b";                 // re-throw from within the catch
 		} finally {
 			log.push("inner-fin");     // SKIPPED: the in-catch throw escapes first
 		}
 	} catch (string o) {
-		assert(o == "b");         // outer catches the re-thrown value
+		Expect.strEq(o, "b");         // outer catches the re-thrown value
 		log.push("outer-catch");
 	}
 	// inner-fin does not run; the recorded order is inner-catch then outer-catch.
-	assert(log.length == 2);
-	assert(log[0] == "inner-catch");
-	assert(log[1] == "outer-catch");
+	Expect.intEq(log.length, 2);
+	Expect.strEq(log[0], "inner-catch");
+	Expect.strEq(log[1], "outer-catch");
 	log.free();
 
 	print("PASS: test_exceptions_inner_catch_rethrow_with_finally");

@@ -2,7 +2,7 @@
 // fall-through path that no existing else-if chain test covers (they all end in
 // a trailing `else`). Also confirms a chain whose LAST else-if matches still
 // binds correctly without a trailing else.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// ---- all conditions false, no else -> nothing executes ----
@@ -15,7 +15,7 @@ int main() {
 	} else if (x < 20) {
 		hits = 3;
 	}
-	assert(hits == 0);
+	Expect.intEq(hits, 0);
 
 	// ---- last else-if matches, no trailing else -> only it fires ----
 	int branch = 0;
@@ -27,7 +27,7 @@ int main() {
 	} else if (y < 20) {
 		branch = 7;   // only this one is true (10 <= 15 < 20)
 	}
-	assert(branch == 7);
+	Expect.intEq(branch, 7);
 
 	print("PASS: test_ifchain_no_else_fallthrough");
 	return 0;

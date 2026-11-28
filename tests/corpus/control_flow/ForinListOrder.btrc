@@ -2,7 +2,7 @@
 // membership. The List for-in path only appears in memory/bench tests; a
 // focused control-flow ordering assert is missing.
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// List<int> preserves insertion order under for-in
@@ -14,7 +14,7 @@ int main() {
 	for v in xs {
 		out += f"{v}";
 	}
-	assert(strcmp(out, "123") == 0);
+	Expect.strEq(out, "123");
 
 	// for-in over a List with break stops mid-list
 	int seen = 0;
@@ -24,7 +24,7 @@ int main() {
 		}
 		seen++;
 	}
-	assert(seen == 2);
+	Expect.intEq(seen, 2);
 
 	// for-in over a Set: dedups, every inserted-once element visited exactly once
 	Set<int> s = {};
@@ -38,8 +38,8 @@ int main() {
 		sum += v;
 		count++;
 	}
-	assert(count == 3);   // 7 (deduped), 11, 13
-	assert(sum == 31);    // 7 + 11 + 13 (order-independent)
+	Expect.intEq(count, 3);   // 7 (deduped), 11, 13
+	Expect.intEq(sum, 31);    // 7 + 11 + 13 (order-independent)
 
 	print("PASS: test_forin_list_order");
 	return 0;

@@ -1,7 +1,7 @@
 /* throw from inside a class METHOD and from inside a CONSTRUCTOR, caught by the
  * caller. The corpus only ever throws from free functions; this exercises the
  * method/constructor frames (self as an implicit pointer arg) on the throw path. */
-#include <assert.h>
+import Library.Testing;
 
 class Validator {
 	public int limit;
@@ -25,9 +25,9 @@ int main() {
 		v.check(20);
 	} catch (string e) {
 		methodCaught = 1;
-		assert(e == "over limit: 20");
+		Expect.strEq(e, "over limit: 20");
 	}
-	assert(methodCaught == 1);
+	Expect.intEq(methodCaught, 1);
 	delete v;
 
 	// Constructor throw caught by caller.
@@ -36,9 +36,9 @@ int main() {
 		Validator bad = new Validator(-1);
 	} catch (string e) {
 		ctorCaught = 1;
-		assert(e == "bad limit");
+		Expect.strEq(e, "bad limit");
 	}
-	assert(ctorCaught == 1);
+	Expect.intEq(ctorCaught, 1);
 
 	print("PASS: test_exceptions_throw_from_method");
 	return 0;

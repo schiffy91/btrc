@@ -4,7 +4,7 @@
  * try-stack pop discipline across multiple frames and the finally ordering:
  * innermost finally runs first, then the next, then the outer catch. */
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	Vector<string> log = [];
@@ -19,13 +19,13 @@ int main() {
 			log.push("f2");       // next finally
 		}
 	} catch (string e) {
-		assert(e == "deep"); // exact value survives 2 finally frames
+		Expect.strEq(e, "deep"); // exact value survives 2 finally frames
 		log.push("catch");        // outer catch runs last
 	}
-	assert(log.length == 3);
-	assert(log[0] == "f3");
-	assert(log[1] == "f2");
-	assert(log[2] == "catch");
+	Expect.intEq(log.length, 3);
+	Expect.strEq(log[0], "f3");
+	Expect.strEq(log[1], "f2");
+	Expect.strEq(log[2], "catch");
 	log.free();
 
 	print("PASS: test_exceptions_deep_propagation");

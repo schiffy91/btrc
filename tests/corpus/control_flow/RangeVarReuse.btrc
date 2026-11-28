@@ -2,7 +2,7 @@
 // scope. Each range-for declares its own loop variable, so two `for i in ...`
 // at the same scope must not collide or produce a redeclaration error.
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	int a = 0;
@@ -14,7 +14,7 @@ int main() {
 	for i in range(3) {
 		a += i; // another 3
 	}
-	assert(a == 6);
+	Expect.intEq(a, 6);
 
 	// reuse the same name once more, this time over a collection
 	Vector<int> v = [10, 20, 30];
@@ -25,14 +25,14 @@ int main() {
 	for i in v {
 		total += i; // 10 + 20 + 30
 	}
-	assert(total == 61); // 1 + 60
+	Expect.intEq(total, 61); // 1 + 60
 
 	// a third reuse in a c-for to confirm distinct declarations coexist
 	int prod = 1;
 	for (int i = 1; i <= 3; i++) {
 		prod *= i;
 	}
-	assert(prod == 6);
+	Expect.intEq(prod, 6);
 
 	v.free();
 

@@ -2,7 +2,7 @@
 // nest (range outer, Vector inner). The for-in lowering generates fresh index
 // temps; mixing range and collection iteration stresses temp-name uniqueness.
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	Vector<int> v = [1, 2, 3];
@@ -16,7 +16,7 @@ int main() {
 		}
 	}
 	// i=0: (0+1)+(0+2)=3 ; i=1: (1+1)+(1+2)=5 ; total 8
-	assert(s == 8);
+	Expect.intEq(s, 8);
 
 	// continue in the inner collection loop, distinct index temps from outer range
 	Vector<int> w = [10, 20, 30, 40];
@@ -31,8 +31,8 @@ int main() {
 			picked += x;           // adds 10 and 30 each outer iteration
 		}
 	}
-	assert(outerIters == 3);
-	assert(picked == 120); // (10+30) * 3
+	Expect.intEq(outerIters, 3);
+	Expect.intEq(picked, 120); // (10+30) * 3
 
 	v.free();
 	w.free();

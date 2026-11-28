@@ -1,6 +1,6 @@
 // for-in over a string (char iteration) with break and continue, comparing
 // against char literals. String iteration is tested only with plain counting.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// count comma-separated parts, stopping at the first 'c'
@@ -14,7 +14,7 @@ int main() {
 			break;
 		}
 	}
-	assert(parts == 3); // a | b | c -> 3 parts, break before d
+	Expect.intEq(parts, 3); // a | b | c -> 3 parts, break before d
 
 	// continue: count only the non-space characters
 	string t = "x y  z";
@@ -25,7 +25,7 @@ int main() {
 		}
 		letters++;
 	}
-	assert(letters == 3); // x, y, z
+	Expect.intEq(letters, 3); // x, y, z
 
 	print("PASS: test_string_forin_break");
 	return 0;

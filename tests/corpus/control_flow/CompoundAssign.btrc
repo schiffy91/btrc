@@ -1,39 +1,39 @@
 // Test all compound assignment operators: +=, -=, *=, /=, %=
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// ---- Integer compound assignments ----
 	int x = 10;
 
 	x += 5;
-	assert(x == 15);
+	Expect.intEq(x, 15);
 
 	x -= 3;
-	assert(x == 12);
+	Expect.intEq(x, 12);
 
 	x *= 4;
-	assert(x == 48);
+	Expect.intEq(x, 48);
 
 	x /= 6;
-	assert(x == 8);
+	Expect.intEq(x, 8);
 
 	x %= 3;
-	assert(x == 2);
+	Expect.intEq(x, 2);
 
 	// ---- Float compound assignments ----
 	float f = 10.0;
 
 	f += 2.5;
-	assert(f == 12.5);
+	Expect.isTrue(f == 12.5);
 
 	f -= 0.5;
-	assert(f == 12.0);
+	Expect.isTrue(f == 12.0);
 
 	f *= 3.0;
-	assert(f == 36.0);
+	Expect.isTrue(f == 36.0);
 
 	f /= 4.0;
-	assert(f == 9.0);
+	Expect.isTrue(f == 9.0);
 
 	// ---- Compound assign in loop ----
 	int sum = 0;
@@ -42,22 +42,22 @@ int main() {
 		sum += i;
 		product *= i;
 	}
-	assert(sum == 15);
-	assert(product == 120);
+	Expect.intEq(sum, 15);
+	Expect.intEq(product, 120);
 
 	// ---- Compound assign with expressions ----
 	int a = 100;
 	a -= (10 + 20);
-	assert(a == 70);
+	Expect.intEq(a, 70);
 
 	a += 5 * 2;
-	assert(a == 80);
+	Expect.intEq(a, 80);
 
 	a /= (2 + 2);
-	assert(a == 20);
+	Expect.intEq(a, 20);
 
 	a %= 7;
-	assert(a == 6);
+	Expect.intEq(a, 6);
 
 	print("PASS: test_compound_assign");
 	return 0;

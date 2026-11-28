@@ -2,7 +2,7 @@
 // builds a per-iteration `step>0 ? i<end : i>end` ternary and `i+=step`;
 // a literal step folds the ternary, but a variable step exercises the real
 // runtime branch (both positive and negative directions).
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// negative variable step: 10, 8, 6, 4, 2  -> 5 iterations
@@ -13,8 +13,8 @@ int main() {
 		count++;
 		last = i;
 	}
-	assert(count == 5);
-	assert(last == 2);
+	Expect.intEq(count, 5);
+	Expect.intEq(last, 2);
 
 	// reuse the same loop with a positive variable step: 0, 3, 6, 9 -> 4 iters
 	s = 3;
@@ -24,14 +24,14 @@ int main() {
 		count2++;
 		sum2 += i;
 	}
-	assert(count2 == 4);
-	assert(sum2 == 18); // 0 + 3 + 6 + 9
+	Expect.intEq(count2, 4);
+	Expect.intEq(sum2, 18); // 0 + 3 + 6 + 9
 
 	// step variable that makes the range empty (wrong direction): no iterations
 	int down = -1;
 	int count3 = 0;
 	for i in range(0, 5, down) { count3++; }
-	assert(count3 == 0);
+	Expect.intEq(count3, 0);
 
 	print("PASS: test_range_variable_step");
 	return 0;

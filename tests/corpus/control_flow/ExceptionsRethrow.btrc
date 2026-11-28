@@ -1,7 +1,7 @@
 /* Re-throw from within a catch block: catch one message, throw a wrapped message
  * that an OUTER try catches. Exercises throwing while already unwinding the inner
  * frame, and an f-string built from the caught value as the new thrown value. */
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	int innerSeen = 0;
@@ -11,16 +11,16 @@ int main() {
 			throw "orig";
 		} catch (string e) {
 			innerSeen = 1;
-			assert(e == "orig");
+			Expect.strEq(e, "orig");
 			throw f"wrapped: {e}";   // re-throw a derived message
 		}
 	} catch (string outer) {
 		outerSeen = 1;
-		assert(outer.startsWith("wrapped"));
-		assert(outer.contains("orig"));
+		Expect.isTrue(outer.startsWith("wrapped"));
+		Expect.isTrue(outer.contains("orig"));
 	}
-	assert(innerSeen == 1);
-	assert(outerSeen == 1);
+	Expect.intEq(innerSeen, 1);
+	Expect.intEq(outerSeen, 1);
 
 	print("PASS: test_exceptions_rethrow");
 	return 0;

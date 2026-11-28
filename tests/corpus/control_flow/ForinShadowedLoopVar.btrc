@@ -3,7 +3,7 @@
 // ends, the outer `i` must be restored (not clobbered by the inner declaration).
 // The for-in lowering emits index temps + a fresh loop-var per loop, so same-name
 // nesting stresses scope/temp-name uniqueness.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	int total = 0;
@@ -16,9 +16,9 @@ int main() {
 		outerSum += i;            // outer i must be restored: 0 + 1 + 2
 	}
 	// inner contributes (0+1) * 3 = 3, plus 100 * 3 = 300 -> total 303
-	assert(total == 303);
+	Expect.intEq(total, 303);
 	// outer i visible/correct after each inner loop -> 0+1+2 = 3
-	assert(outerSum == 3);
+	Expect.intEq(outerSum, 3);
 
 	print("PASS: test_forin_shadowed_loop_var");
 	return 0;

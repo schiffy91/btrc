@@ -1,6 +1,6 @@
 // btrc has no labeled break or goto statement, so `break` in nested loops only
 // exits the innermost loop; the outer loop continues. Canonical test of that.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// inner range loop breaks at j==1 on every outer iteration
@@ -13,7 +13,7 @@ int main() {
 			count++; // only j==0 counted, once per outer iteration
 		}
 	}
-	assert(count == 3);
+	Expect.intEq(count, 3);
 
 	// breaking out of more than one loop requires a flag (no labeled break)
 	int foundI = -1;
@@ -32,8 +32,8 @@ int main() {
 			break; // outer, driven by the flag
 		}
 	}
-	assert(foundI == 1);
-	assert(foundJ == 2);
+	Expect.intEq(foundI, 1);
+	Expect.intEq(foundJ, 2);
 
 	print("PASS: test_nested_break_inner_only");
 	return 0;

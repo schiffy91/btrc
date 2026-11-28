@@ -2,6 +2,8 @@
 // they stay in registers: an adjusted parameter read inside nested finally
 // regions, a loop result assigned before a single try, and a once-initialized
 // conditional window copied into a generated call operand.
+import Library.Testing;
+
 class Pump {
 	public int rounds = 0;
 	public bool active = false;
@@ -80,7 +82,7 @@ int verify(int workers, int capacity, bool fail) {
 int main() {
 	Pump pump = new Pump();
 	pump.pumpOnce(50);
-	assert(pump.rounds == 3 && !pump.active);
+	Expect.isTrue(pump.rounds == 3 && !pump.active);
 	pump.ready = 500;
 	bool rejected = false;
 	try {
@@ -88,9 +90,9 @@ int main() {
 	} catch (string error) {
 		rejected = error == "too long" && !pump.active;
 	}
-	assert(rejected);
-	assert(publish(4, 2, false) == 2 && publish(4, 2, true) == -2 && publish(2, 7, false) == -1);
-	assert(verify(2, 8, false) == 2 && verify(2, 8, true) == -2 && verify(4, 1, false) == 1);
+	Expect.isTrue(rejected);
+	Expect.isTrue(publish(4, 2, false) == 2 && publish(4, 2, true) == -2 && publish(2, 7, false) == -1);
+	Expect.isTrue(verify(2, 8, false) == 2 && verify(2, 8, true) == -2 && verify(4, 1, false) == 1);
 	print("PASS");
 	return 0;
 }
