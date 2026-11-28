@@ -87,6 +87,7 @@ BtrcShimWindow *btrcShimWindowCreate(const char *title, int width, int height) {
     if (!w) { return NULL; }
     w->native = btrcWaylandWindowCreate(display, title, width, height);
     if (!w->native) { free(w); return NULL; }
+    if (!btrcWaylandAttachMenuBar(w)) { btrcWaylandWindowDestroy(w->native); free(w); return NULL; }
     w->next = windows;
     windows = w;
     return w;

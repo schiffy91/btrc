@@ -73,7 +73,7 @@ bool btrcWaylandQueueEvent(BtrcWaylandDisplay *d, BtrcShimEvent event) {
         if (!d->modalFilter(d->modal, &event, &consumed)) { d->failed = true; return false; }
         if (consumed) { return true; }
     }
-    if (d->routeInput && event.window && event.type < BTRC_SHIM_EVENT_CONTROL_ACTIVATED) {
+    if (d->routeInput && event.window && (event.type < BTRC_SHIM_EVENT_CONTROL_ACTIVATED || event.type == BTRC_SHIM_EVENT_TOUCH)) {
         bool handled = false;
         if (!d->routeInput(d, &event, &handled)) { d->failed = true; return false; }
         if (handled) { return true; }
