@@ -209,12 +209,12 @@ def function_text(c_source: str, signature: str) -> str:
     return c_source[start : c_source.index("\n}\n", start) + 3]
 
 
-def run(c_source: str, compiler: str, directory: Path) -> subprocess.CompletedProcess[str]:
+def run(c_source: str, c_compiler: str, directory: Path) -> subprocess.CompletedProcess[str]:
     path = directory / "program.c"
     path.write_text(c_source)
-    binary = directory / f"program-{Path(compiler).name}"
+    binary = directory / f"program-{Path(c_compiler).name}"
     built = subprocess.run(
-        [compiler, *FLAGS, str(path), "-o", str(binary), "-lm", "-pthread"],
+        [c_compiler, *FLAGS, str(path), "-o", str(binary), "-lm", "-pthread"],
         capture_output=True,
         text=True,
         timeout=300,
@@ -318,9 +318,9 @@ def test_a_return_through_finally_moves_its_local_into_the_slot() -> None:
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
-def test_try_catch_and_finally_run_in_order(compiler: str, tmp_path: Path) -> None:
-    result = run(compile_c(TRY), compiler, tmp_path)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
+def test_try_catch_and_finally_run_in_order(c_compiler: str, tmp_path: Path) -> None:
+    result = run(compile_c(TRY), c_compiler, tmp_path)
 
     assert (result.returncode, result.stderr) == (0, "")
     assert result.stdout == (
@@ -330,9 +330,9 @@ def test_try_catch_and_finally_run_in_order(compiler: str, tmp_path: Path) -> No
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
-def test_a_return_through_finally_releases_each_reference_once(compiler: str, tmp_path: Path) -> None:
-    result = run(compile_c(RETURN_THROUGH_FINALLY), compiler, tmp_path)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
+def test_a_return_through_finally_releases_each_reference_once(c_compiler: str, tmp_path: Path) -> None:
+    result = run(compile_c(RETURN_THROUGH_FINALLY), c_compiler, tmp_path)
 
     assert (result.returncode, result.stderr) == (0, "")
     assert result.stdout == (
@@ -408,7 +408,7 @@ def test_a_retain_in_a_destructor_takes_the_try_form() -> None:
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
 @pytest.mark.parametrize(
     "name, expected",
     [
@@ -426,10 +426,10 @@ def test_a_retain_in_a_destructor_takes_the_try_form() -> None:
     ],
 )
 def test_a_retain_of_a_destroying_object_fails_by_its_form(
-    compiler: str, tmp_path: Path, name: str, expected: tuple[int, str, str]
+    c_compiler: str, tmp_path: Path, name: str, expected: tuple[int, str, str]
 ) -> None:
     source = {"caught": A5_CAUGHT, "escapes": A5_ESCAPES, "plain": A5_PLAIN}[name]
-    result = run(compile_c(source), compiler, tmp_path)
+    result = run(compile_c(source), c_compiler, tmp_path)
 
     assert (result.returncode, result.stdout, result.stderr) == expected
 
@@ -651,14 +651,14 @@ int main() {
 """
 
 
-def run_with_harness(c_source: str, compiler: str, directory: Path) -> subprocess.CompletedProcess[str]:
+def run_with_harness(c_source: str, c_compiler: str, directory: Path) -> subprocess.CompletedProcess[str]:
     path = directory / "program.c"
     path.write_text(c_source)
     harness = directory / "harness.c"
     harness.write_text(CALLBACK_HARNESS)
-    binary = directory / f"program-{Path(compiler).name}"
+    binary = directory / f"program-{Path(c_compiler).name}"
     built = subprocess.run(
-        [compiler, *FLAGS, str(path), str(harness), "-o", str(binary), "-lm", "-pthread"],
+        [c_compiler, *FLAGS, str(path), str(harness), "-o", str(binary), "-lm", "-pthread"],
         capture_output=True,
         text=True,
         timeout=300,
@@ -720,7 +720,7 @@ def test_thread_and_mutex_records_raise_through_the_pending_error() -> None:
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
 @pytest.mark.parametrize(
     "name, expected",
     [
@@ -733,7 +733,7 @@ def test_thread_and_mutex_records_raise_through_the_pending_error() -> None:
     ],
 )
 def test_foreign_entries_threads_interfaces_and_arrays_run(
-    compiler: str, tmp_path: Path, name: str, expected: str
+    c_compiler: str, tmp_path: Path, name: str, expected: str
 ) -> None:
     source = {
         "values": FUNCTION_VALUES,
@@ -742,26 +742,26 @@ def test_foreign_entries_threads_interfaces_and_arrays_run(
         "interface": INTERFACE_DISPATCH,
         "array": RUNTIME_ARRAY,
     }[name]
-    result = run(compile_c(source), compiler, tmp_path)
+    result = run(compile_c(source), c_compiler, tmp_path)
 
     assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
 
 
 @pytest.mark.skipif(NO_C11 or sys.platform == "win32", reason="requires a host C11 compiler and pthreads")
-@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
-def test_a_callback_entered_with_an_error_pending_does_not_run(compiler: str, tmp_path: Path) -> None:
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
+def test_a_callback_entered_with_an_error_pending_does_not_run(c_compiler: str, tmp_path: Path) -> None:
     """Gate B4: the second callback's body does not run and its catch does not see the first's error."""
-    result = run_with_harness(compile_c(TWO_CALLBACKS), compiler, tmp_path)
+    result = run_with_harness(compile_c(TWO_CALLBACKS), c_compiler, tmp_path)
 
     assert (result.returncode, result.stderr) == (0, "")
     assert result.stdout == "main caught first failed secondRan 0\nsecond body\nsecondRan 1\n"
 
 
 @pytest.mark.skipif(NO_C11 or sys.platform == "win32", reason="requires a host C11 compiler and pthreads")
-@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
-def test_a_foreign_thread_reports_its_callback_error(compiler: str, tmp_path: Path) -> None:
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
+def test_a_foreign_thread_reports_its_callback_error(c_compiler: str, tmp_path: Path) -> None:
     """Gate B3: no btrc frame waits on that thread, so the thunk reports the error."""
-    result = run_with_harness(compile_c(FOREIGN_THREAD), compiler, tmp_path)
+    result = run_with_harness(compile_c(FOREIGN_THREAD), c_compiler, tmp_path)
 
     assert (result.returncode, result.stdout, result.stderr) == (
         1,
@@ -878,10 +878,10 @@ def test_nested_try_statements_match_the_model(tmp_path: Path) -> None:
     cases = e2_cases()
     c_source = compile_c(e2_source(cases))
     expected = e2_expected(cases)
-    for compiler in HOST_C_COMPILERS:
-        result = run(c_source, compiler, tmp_path)
-        assert (result.returncode, result.stderr) == (0, ""), compiler
-        assert result.stdout == expected, compiler
+    for c_compiler in HOST_C_COMPILERS:
+        result = run(c_source, c_compiler, tmp_path)
+        assert (result.returncode, result.stderr) == (0, ""), c_compiler
+        assert result.stdout == expected, c_compiler
 
 
 @pytest.mark.parametrize(
@@ -902,9 +902,9 @@ def test_the_frame_exit_returns_zero_by_return_type(spelling: str, zero: object)
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
-def test_an_uncaught_throw_releases_every_scope_then_reports(compiler: str, tmp_path: Path) -> None:
-    result = run(compile_c(NESTED_THROW), compiler, tmp_path)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
+def test_an_uncaught_throw_releases_every_scope_then_reports(c_compiler: str, tmp_path: Path) -> None:
+    result = run(compile_c(NESTED_THROW), c_compiler, tmp_path)
 
     assert result.returncode == 1
     # The first iteration released its token normally.
@@ -913,9 +913,9 @@ def test_an_uncaught_throw_releases_every_scope_then_reports(compiler: str, tmp_
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
-def test_an_error_that_leaves_a_callee_unwinds_its_caller(compiler: str, tmp_path: Path) -> None:
-    result = run(compile_c(CALLEE_THROW), compiler, tmp_path)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
+def test_an_error_that_leaves_a_callee_unwinds_its_caller(c_compiler: str, tmp_path: Path) -> None:
+    result = run(compile_c(CALLEE_THROW), c_compiler, tmp_path)
 
     # The guard after risky(2) jumps to main's frame exit: nothing after the call runs.
     assert result.returncode == 1
@@ -924,9 +924,9 @@ def test_an_error_that_leaves_a_callee_unwinds_its_caller(compiler: str, tmp_pat
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
-def test_a_program_that_does_not_throw_runs_as_before(compiler: str, tmp_path: Path) -> None:
-    result = run(compile_c(NO_THROW), compiler, tmp_path)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
+def test_a_program_that_does_not_throw_runs_as_before(c_compiler: str, tmp_path: Path) -> None:
+    result = run(compile_c(NO_THROW), c_compiler, tmp_path)
 
     assert (result.returncode, result.stdout, result.stderr) == (
         0,
@@ -1014,13 +1014,13 @@ int main(int argc, char** argv) {{
     )
 
 
-def run_with(c_source: str, compiler: str, directory: Path, stop: int) -> subprocess.CompletedProcess[str]:
+def run_with(c_source: str, c_compiler: str, directory: Path, stop: int) -> subprocess.CompletedProcess[str]:
     path = directory / "program.c"
-    binary = directory / f"program-{Path(compiler).name}"
+    binary = directory / f"program-{Path(c_compiler).name}"
     if not binary.exists():
         path.write_text(c_source)
         built = subprocess.run(
-            [compiler, *FLAGS, str(path), "-o", str(binary), "-lm", "-pthread"],
+            [c_compiler, *FLAGS, str(path), "-o", str(binary), "-lm", "-pthread"],
             capture_output=True,
             text=True,
             timeout=300,
@@ -1169,11 +1169,11 @@ EXPECTED_LOGS = {
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
 @pytest.mark.parametrize("row", sorted(PLACEMENT_ROWS))
-def test_each_placement_row_stops_where_its_call_throws(row: str, compiler: str, tmp_path: Path) -> None:
+def test_each_placement_row_stops_where_its_call_throws(row: str, c_compiler: str, tmp_path: Path) -> None:
     body, calls = PLACEMENT_ROWS[row]
     c_source = compile_c(placement_program(body))
     for stop in range(calls + 1):
-        result = run_with(c_source, compiler, tmp_path, stop)
+        result = run_with(c_source, c_compiler, tmp_path, stop)
         assert (result.stdout, result.stderr, result.returncode) == _expected_log(row, stop), (row, stop)
