@@ -10,6 +10,8 @@
 import Library.Core.Text.Strings;
 
 class DBusWire {
+	class int maximumDescriptors() { return 16; }
+
 	/* The D-Bus specification limits a complete frame to 128 MiB. */
 	class int maximumMessageBytes() { return 134217728; }
 

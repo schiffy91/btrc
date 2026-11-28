@@ -35,6 +35,7 @@
 //!     if (text != "buy milk" || values.readUInt32() != 3u || values.next()) { return 1; }
 
 import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.Interop.DBus.DBusWire;
 import Library.Media.Realtime.OwnedBuffer;
@@ -117,21 +118,37 @@ interface IDBusDescriptors {
 ///     if (received.errorMessage() != "no such note" || !received.noReply()) { return 1; }
 class DBusMessage {
 	private IDBusDescriptors? handles = null;
+	private Vector<int>? outboundFiles = null;
+	private Vector<DBusReader>? descriptorOwners = null;
 
-	/// How many Unix file descriptors arrived with the message.
+	/// Records a borrowed outgoing descriptor. A copied value keeps its reader alive.
+	public int recordDescriptor(int fd, DBusReader? source) {
+		if (self.parsed || fd < 0 || self.descriptorCount() >= DBusWire.maximumDescriptors()) { throw "Invalid outgoing D-Bus descriptor"; }
+		if (self.outboundFiles == null) { Vector<int> files = []; self.outboundFiles = files; }
+		if (source != null) {
+			if (self.descriptorOwners == null) { Vector<DBusReader> owners = []; self.descriptorOwners = owners; }
+			self.descriptorOwners.push(source);
+		}
+		int index = self.outboundFiles.length;
+		self.outboundFiles.push(fd);
+		return index;
+	}
+
+	/// How many Unix file descriptors the message carries.
 	///
-	/// @returns the count; 0 for a built message
+	/// @returns the number of attached descriptors
 	public int descriptorCount() {
+		if (self.outboundFiles != null) { return self.outboundFiles.length; }
 		if (self.handles == null) { return 0; }
 		return self.handles.count();
 	}
 
-	/// One of the descriptors that arrived with the message, borrowed for the
-	/// message's lifetime.
+	/// One attached descriptor. The message owns received descriptors and borrows outgoing ones.
 	///
 	/// @param index from 0
 	/// @returns the descriptor, or -1 for an index out of range
 	public int descriptorAt(int index) {
+		if (self.outboundFiles != null) { return index >= 0 && index < self.outboundFiles.length ? self.outboundFiles.get(index) : -1; }
 		if (self.handles == null) { return -1; }
 		IDBusDescriptors descriptors = self.handles;
 		if (index < 0 || index >= descriptors.count()) { return -1; }
@@ -418,6 +435,15 @@ class DBusMessage {
 		wire.append(0);
 	}
 
+	private void unsignedField(Bytes wire, int code, unsigned int value) {
+		while (wire.length % 8 != 0) { wire.append(0); }
+		wire.append(code);
+		wire.append(1);
+		wire.append((int)'u');
+		wire.append(0);
+		wire.appendU32LE(value);
+	}
+
 	/// The message as it goes on the wire under a serial, little-endian.
 	///
 	/// On success the message takes `serial` as its own, so a reply can be
@@ -445,16 +471,10 @@ class DBusMessage {
 		if (!self.interfaceText.isEmpty()) { self.field(wire, 2, 's', self.interfaceText); }
 		if (!self.memberText.isEmpty()) { self.field(wire, 3, 's', self.memberText); }
 		if (!self.errorText.isEmpty()) { self.field(wire, 4, 's', self.errorText); }
-		if (self.answered != 0u) {
-			while (wire.length % 8 != 0) { wire.append(0); }
-			wire.append(5);
-			wire.append(1);
-			wire.append((int)'u');
-			wire.append(0);
-			wire.appendU32LE(self.answered);
-		}
+		if (self.answered != 0u) { self.unsignedField(wire, 5, self.answered); }
 		if (!self.destinationText.isEmpty()) { self.field(wire, 6, 's', self.destinationText); }
 		if (!self.bodySignature.isEmpty()) { self.field(wire, 8, 'g', self.bodySignature); }
+		if (self.descriptorCount() > 0) { self.unsignedField(wire, 9, (unsigned int)self.descriptorCount()); }
 		unsigned int fields = (unsigned int)(wire.length - 16);
 		wire.set(12, (int)(fields & 255u));
 		wire.set(13, (int)((fields >> 8) & 255u));
@@ -930,8 +950,7 @@ class DBusReader {
 /// variant was opened for, an empty struct, nesting past the protocol's
 /// limit. Using a writer while a container opened from it is still open
 /// throws "A D-Bus container opened here is not closed yet", and using one
-/// after `close` throws "This D-Bus container is closed". The writer cannot
-/// append Unix file descriptors.
+/// after `close` throws "This D-Bus container is closed". Unix descriptor values borrow their handles until the message is sent.
 ///
 /// @example Building a struct inside a variant
 ///     import Library.Interop.DBus.DBusMessage;
@@ -1063,6 +1082,19 @@ class DBusWriter {
 		self.pad(4);
 		self.body.appendU32LE(value);
 	}
+
+	private void unixDescriptor(int fd, DBusReader? source) {
+		self.ready();
+		if (fd < 0 || self.message.descriptorCount() >= DBusWire.maximumDescriptors()) { throw "Invalid outgoing D-Bus descriptor"; }
+		self.note("h");
+		int index = self.message.recordDescriptor(fd, source);
+		self.pad(4);
+		self.body.appendU32LE((unsigned int)index);
+	}
+
+	/// Appends a Unix file descriptor as an h value. Keep it open until each send returns.
+	/// @throws "Invalid outgoing D-Bus descriptor" for a negative handle or more than 16 attachments
+	public void appendUnixFD(int fd) { self.unixDescriptor(fd, null); }
 
 	/// Appends a signed 64-bit integer (`x`).
 	public void appendInt64(long long value) {
@@ -1337,8 +1369,8 @@ class DBusWriter {
 	/// The reader does not move.
 	///
 	/// @param source a reader over a received message
-	/// @throws "A D-Bus value of this type cannot be copied" for a Unix file
-	/// descriptor, or when the reader stands past the last value
+	/// A copied Unix descriptor keeps the received message alive.
+	/// @throws "A D-Bus value of this type cannot be copied" when the reader stands past the last value
 	public void appendValue(DBusReader source) {
 		DBusType type = source.type();
 		if (type == DBUS_TYPE_BYTE) { self.appendByte(source.readByte()); }
@@ -1347,6 +1379,7 @@ class DBusWriter {
 		else if (type == DBUS_TYPE_UINT16) { self.appendUInt16(source.readUInt16()); }
 		else if (type == DBUS_TYPE_INT32) { self.appendInt32(source.readInt32()); }
 		else if (type == DBUS_TYPE_UINT32) { self.appendUInt32(source.readUInt32()); }
+		else if (type == DBUS_TYPE_UNIX_FD) { self.unixDescriptor(source.readUnixFD(), source); }
 		else if (type == DBUS_TYPE_INT64) { self.appendInt64(source.readInt64()); }
 		else if (type == DBUS_TYPE_UINT64) { self.appendUInt64(source.readUInt64()); }
 		else if (type == DBUS_TYPE_DOUBLE) { self.appendDouble(source.readDouble()); }

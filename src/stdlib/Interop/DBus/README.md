@@ -133,6 +133,12 @@ connection; so does a failed or timed-out write, because a half-written
 message cannot be taken back. A closed connection stays closed. A message of
 a type the client does not know is dropped, as the specification asks.
 
+`DBusWriter.appendUnixFD(fd)` appends an open descriptor to a message. Keep the
+descriptor open until each call to `send` returns. The connection checks that
+the peer agreed to Unix descriptor passing before it writes the message.
+`appendValue` can forward a received descriptor and holds its source message
+until the outgoing message is released.
+
 A received value of type `h` names a descriptor installed by the kernel.
 `DBusReader.readUnixFD()` borrows it for the lifetime of the message. The
 reader validates the attached descriptor count and every referenced index.

@@ -121,7 +121,7 @@ class DBusConnection {
 	/// descriptors when they are received.
 	///
 	/// @returns 16
-	class int maximumMessageDescriptors() { return 16; }
+	class int maximumMessageDescriptors() { return DBusWire.maximumDescriptors(); }
 
 	/// The descriptors unpopped messages may hold before reading pauses.
 	///
@@ -253,11 +253,16 @@ class DBusConnection {
 	/// succeeded
 	public string lastError() { return self.failure; }
 
-	private bool write(const unsigned char* data, int length, long long deadline) {
+	private bool write(const unsigned char* data, int length, long long deadline, DBusMessage? attachments = null) {
 		int sent = 0;
 		while (sent < length) {
 			if (self.handle < 0) { return false; }
-			int count = DBusTransportProvider.transmit(self.handle, data + sent, length - sent);
+			int count = 0;
+			if (sent == 0 && attachments != null && attachments.descriptorCount() > 0) {
+				count = DBusTransportProvider.transmitDescriptors(self.handle, data, length, attachments);
+			} else {
+				count = DBusTransportProvider.transmit(self.handle, data + sent, length - sent);
+			}
 			if (count > 0) {
 				sent += count;
 				continue;
@@ -321,12 +326,12 @@ class DBusConnection {
 		return "DATA " + Bytes.fromString(random + " " + digest).toHex();
 	}
 
-	private bool writeBytes(Bytes data, long long deadline) {
+	private bool writeBytes(Bytes data, long long deadline, DBusMessage? attachments = null) {
 		if (data.length == 0) { return true; }
 		OwnedBuffer<unsigned char> raw = OwnedBuffer((size_t)data.length);
 		if (!raw.opened()) { return false; }
 		for (int i = 0; i < data.length; i++) { raw.set((size_t)i, (unsigned char)data.get(i)); }
-		return self.write((const unsigned char*)raw.borrow(), data.length, deadline);
+		return self.write((const unsigned char*)raw.borrow(), data.length, deadline, attachments);
 	}
 
 	/* The SASL exchange: a NUL, then EXTERNAL with this user's id in hex. */
@@ -473,17 +478,18 @@ class DBusConnection {
 	///
 	/// @param message a built message
 	/// @returns true when it was written; false when the connection is
-	/// closed, the write failed (which closes it), `message` is null, or
+	/// closed, the peer declined Unix descriptor passing for an attached handle,
+	/// the write failed (which closes it), `message` is null, or
 	/// `DBusMessage.marshal` refuses it
 	public bool send(DBusMessage message) {
-		if (self.handle < 0 || message == null) { return false; }
+		if (self.handle < 0 || message == null || (message.descriptorCount() > 0 && !self.unixFD)) { return false; }
 		unsigned int serial = self.lastSerial + 1u;
 		if (serial == 0u) { serial = 1u; }
 		Bytes? marshalled = message.marshal(serial);
 		if (marshalled == null) { return false; }
 		Bytes wire = marshalled;
 		self.lastSerial = serial;
-		return self.writeBytes(wire, MonotonicClock.deadlineAfter((long long)DBusConnection.defaultTimeout()));
+		return self.writeBytes(wire, MonotonicClock.deadlineAfter((long long)DBusConnection.defaultTimeout()), message);
 	}
 
 	/// Sends a call and waits for what answers it, the reply or the error

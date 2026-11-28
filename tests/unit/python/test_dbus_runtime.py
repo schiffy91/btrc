@@ -316,6 +316,28 @@ def test_dbus_client_serves_gdbus_in_both_byte_orders(
                 None,
             )
             assert result.unpack() == (ord("Q"),)
+            # Echo copies a received h, including its attachment, into a fresh reply.
+            echoed, outgoing = bus.call_with_unix_fd_list_sync(
+                *ECHO,
+                "Echo",
+                GLib.Variant("(h)", (index,)),
+                GLib.VariantType("(h)"),
+                Gio.DBusCallFlags.NONE,
+                5000,
+                descriptors,
+                None,
+            )
+            assert outgoing.get_length() == 1
+            (returned_index,) = echoed.unpack()
+            assert returned_index == 0
+            returned_fd = outgoing.get(returned_index)
+            try:
+                os.write(write_fd, b"R")
+                assert os.read(returned_fd, 1) == b"R"
+            finally:
+                os.close(returned_fd)
+                for fd in outgoing.steal_fds():
+                    os.close(fd)
             for fd in descriptors.steal_fds():
                 os.close(fd)
             # A second call advances the event loop past the descriptor-bearing message.
