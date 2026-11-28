@@ -1,4 +1,6 @@
 
+import Library.Testing;
+
 int calls = 0;
 
 int tick() {
@@ -13,13 +15,13 @@ string text() {
 
 int main() {
 	Vector<int> values = true ? [tick()] : [tick()];
-	assert(calls == 1);
-	assert(values.length == 1);
-	assert(values[0] == 1);
+	Expect.intEq(calls, 1);
+	Expect.intEq(values.length, 1);
+	Expect.intEq(values[0], 1);
 
 	string chosen = true ? "safe" : (text() ?? "fallback");
-	assert(chosen == "safe");
-	assert(calls == 1);
+	Expect.strEq(chosen, "safe");
+	Expect.intEq(calls, 1);
 
 	print("PASS");
 	return 0;

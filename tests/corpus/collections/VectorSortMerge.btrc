@@ -1,8 +1,8 @@
 /* sort and sortBy past one sixteen-element run: merged runs stay sorted and
  * stable across every width, for odd sizes, reversed and repeated input. */
-import Library.Core.Text.Strings;
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 class Item {
@@ -18,8 +18,8 @@ void checkInts(int count, int stride) {
 	Vector<int> values = [];
 	for (int i = 0; i < count; i++) { values.push((i * stride + 7) % 97 - 40); }
 	values.sort();
-	assert(values.length == count);
-	for (int i = 1; i < count; i++) { assert(values.get(i - 1) <= values.get(i)); }
+	Expect.intEq(values.length, count);
+	for (int i = 1; i < count; i++) { Expect.isTrue(values.get(i - 1) <= values.get(i)); }
 	values.free();
 }
 
@@ -31,9 +31,9 @@ void checkStable(int count) {
 	for (int i = 1; i < count; i++) {
 		Item previous = items.get(i - 1);
 		Item current = items.get(i);
-		assert(previous.key <= current.key);
-		if (previous.key == current.key) { assert(previous.order < current.order); }
-		assert(copy.get(i).order == current.order);
+		Expect.isTrue(previous.key <= current.key);
+		if (previous.key == current.key) { Expect.isTrue(previous.order < current.order); }
+		Expect.intEq(copy.get(i).order, current.order);
 	}
 	items.free();
 	copy.free();
@@ -51,13 +51,13 @@ int main() {
 	Vector<int> reversed = [];
 	for (int i = 0; i < 300; i++) { reversed.push(300 - i); }
 	reversed.sort();
-	for (int i = 0; i < 300; i++) { assert(reversed.get(i) == i + 1); }
+	for (int i = 0; i < 300; i++) { Expect.intEq(reversed.get(i), i + 1); }
 	reversed.free();
 
 	Vector<string> words = [];
 	for (int i = 0; i < 64; i++) { words.push(f"w{(i * 37) % 64}"); }
 	words.sort();
-	for (int i = 1; i < 64; i++) { assert(Strings.lessThan(words.get(i - 1), words.get(i))); }
+	for (int i = 1; i < 64; i++) { Expect.isTrue(Strings.lessThan(words.get(i - 1), words.get(i))); }
 	printf("%s %s %s\n", words.get(0), words.get(1), words.get(63));
 	words.free();
 

@@ -3,7 +3,8 @@
  * path). The needle is built at runtime ("hel" + "lo") so a match proves
  * strcmp rather than literal-pointer identity. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -12,8 +13,8 @@ int main() {
 	m.put("k2", "world");
 
 	string needle = "hel" + "lo";
-	assert(m.containsValue(needle));
-	assert(!m.containsValue("absent"));
+	Expect.isTrue(m.containsValue(needle));
+	Expect.isFalse(m.containsValue("absent"));
 
 	m.free();
 	printf("PASS: test_map_containsValue_string\n");

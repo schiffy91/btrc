@@ -2,7 +2,8 @@
  * usable with the full Vector API. Hash-map iteration order is unspecified,
  * so we sort the keys before asserting order. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -11,21 +12,21 @@ int main() {
 	/* keys() -> Vector that can be sorted */
 	Vector<int> ks = m.keys();
 	ks.sort();
-	assert(ks.length == 3);
-	assert(ks.get(0) == 1);
-	assert(ks.get(1) == 2);
-	assert(ks.get(2) == 3);
+	Expect.intEq(ks.length, 3);
+	Expect.intEq(ks.get(0), 1);
+	Expect.intEq(ks.get(1), 2);
+	Expect.intEq(ks.get(2), 3);
 
 	/* values() -> Vector usable with sum() (order-independent) */
 	Vector<int> vs = m.values();
-	assert(vs.length == 3);
-	assert(vs.sum() == 60);
+	Expect.intEq(vs.length, 3);
+	Expect.intEq(vs.sum(), 60);
 
 	/* keys() must contain exactly the inserted keys */
-	assert(ks.contains(1));
-	assert(ks.contains(2));
-	assert(ks.contains(3));
-	assert(!ks.contains(4));
+	Expect.isTrue(ks.contains(1));
+	Expect.isTrue(ks.contains(2));
+	Expect.isTrue(ks.contains(3));
+	Expect.isFalse(ks.contains(4));
 
 	ks.free();
 	vs.free();

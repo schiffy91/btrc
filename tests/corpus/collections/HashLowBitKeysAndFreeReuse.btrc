@@ -4,7 +4,7 @@
  * The longest run of occupied slots stays short once the probe start is mixed.
  * free() leaves an empty, usable table. */
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	Map<int, int> map = {};
@@ -13,37 +13,37 @@ int main() {
 		map.put(i * 64, i);
 		set.add(i * 64);
 	}
-	assert(map.length == 64);
-	assert(set.length == 64);
+	Expect.intEq(map.length, 64);
+	Expect.intEq(set.length, 64);
 	for (int i = 0; i < 64; i++) {
-		assert(map.get(i * 64) == i);
-		assert(set.contains(i * 64));
-		assert(!map.has(i * 64 + 1));
+		Expect.intEq(map.get(i * 64), i);
+		Expect.isTrue(set.contains(i * 64));
+		Expect.isFalse(map.has(i * 64 + 1));
 	}
-	assert(map.longestProbeRun() < 16);
-	assert(set.longestProbeRun() < 16);
+	Expect.isTrue(map.longestProbeRun() < 16);
+	Expect.isTrue(set.longestProbeRun() < 16);
 
 	for (int i = 0; i < 64; i = i + 2) {
 		map.remove(i * 64);
 		set.remove(i * 64);
 	}
 	for (int i = 0; i < 64; i++) {
-		assert(map.has(i * 64) == (i % 2 == 1));
-		assert(set.contains(i * 64) == (i % 2 == 1));
+		Expect.boolEq(map.has(i * 64), (i % 2 == 1));
+		Expect.boolEq(set.contains(i * 64), (i % 2 == 1));
 	}
 
 	map.free();
 	set.free();
-	assert(map.length == 0);
-	assert(!map.has(64));
-	assert(map.getOrDefault(64, -1) == -1);
+	Expect.intEq(map.length, 0);
+	Expect.isFalse(map.has(64));
+	Expect.intEq(map.getOrDefault(64, -1), -1);
 	map.remove(64);
 	map.put(7, 70);
-	assert(map.get(7) == 70);
-	assert(!set.contains(64));
+	Expect.intEq(map.get(7), 70);
+	Expect.isFalse(set.contains(64));
 	set.add(9);
-	assert(set.contains(9));
-	assert(set.length == 1);
+	Expect.isTrue(set.contains(9));
+	Expect.intEq(set.length, 1);
 
 	print("PASS: test_hash_low_bit_keys_and_free_reuse");
 	return 0;

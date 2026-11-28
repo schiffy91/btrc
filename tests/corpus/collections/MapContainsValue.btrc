@@ -1,12 +1,12 @@
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	Map<string, int> m = {};
 	m.put("x", 10);
 	m.put("y", 20);
-	assert(m.containsValue(10));
-	assert(!m.containsValue(99));
+	Expect.isTrue(m.containsValue(10));
+	Expect.isFalse(m.containsValue(99));
 	m.free();
 
 	print("PASS: test_map_containsValue");

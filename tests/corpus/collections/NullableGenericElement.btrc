@@ -1,5 +1,5 @@
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// Nullable applied to a generic type argument: Vector<int?>
@@ -10,19 +10,19 @@ int main() {
 	v.push(&a);
 	v.push(&b);
 
-	assert(v[0] == null);
-	assert(v[1] != null);
-	assert(*v[1] == 7);
-	assert(*v[2] == 9);
+	Expect.isTrue(v[0] == null);
+	Expect.isTrue(v[1] != null);
+	Expect.intEq(*v[1], 7);
+	Expect.intEq(*v[2], 9);
 
 	// Nullable as a Map value type: Map<string, int?>
 	Map<string, int?> m = {};
 	m["here"] = &a;
 	m["gone"] = null;
 
-	assert(m["here"] != null);
-	assert(*m["here"] == 7);
-	assert(m["gone"] == null);
+	Expect.isTrue(m["here"] != null);
+	Expect.intEq(*m["here"], 7);
+	Expect.isTrue(m["gone"] == null);
 
 	print("PASS: test_nullable_generic_element");
 	return 0;

@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// Stack-allocated fixed-size array
@@ -6,27 +6,27 @@ int main() {
 	for (int i = 0; i < 5; i++) {
 		arr[i] = i * 10;
 	}
-	assert(arr[0] == 0);
-	assert(arr[2] == 20);
-	assert(arr[4] == 40);
+	Expect.intEq(arr[0], 0);
+	Expect.intEq(arr[2], 20);
+	Expect.intEq(arr[4], 40);
 
 	// Array with initializer
 	int nums[] = {10, 20, 30, 40, 50};
-	assert(nums[0] == 10);
-	assert(nums[4] == 50);
+	Expect.intEq(nums[0], 10);
+	Expect.intEq(nums[4], 50);
 
 	// Array modification
 	nums[2] = 99;
-	assert(nums[2] == 99);
+	Expect.intEq(nums[2], 99);
 
 	// String array
 	string words[] = {"hello", "world", "btrc"};
-	assert(strcmp(words[0], "hello") == 0);
-	assert(strcmp(words[2], "btrc") == 0);
+	Expect.strEq(words[0], "hello");
+	Expect.strEq(words[2], "btrc");
 
 	// sizeof on array
 	int sizes[10];
-	assert(sizeof(sizes) == (size_t)10 * sizeof(int));
+	Expect.intEq(sizeof(sizes), (size_t)10 * sizeof(int));
 
 	printf("PASS: test_arrays\n");
 	return 0;

@@ -3,7 +3,8 @@
  * Vector<float> indexOf was tested elsewhere). Built via push() so the
  * element type is explicit. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 bool approx(double a, double b) {
@@ -19,12 +20,12 @@ int main() {
 	d.push(1.5);
 	d.push(2.5);
 	d.sort();
-	assert(approx(d.get(0), 1.5));
-	assert(approx(d.get(1), 2.5));
-	assert(approx(d.get(2), 3.5));
-	assert(approx(d.min(), 1.5));
-	assert(approx(d.max(), 3.5));
-	assert(approx(d.sum(), 7.5));
+	Expect.isTrue(approx(d.get(0), 1.5));
+	Expect.isTrue(approx(d.get(1), 2.5));
+	Expect.isTrue(approx(d.get(2), 3.5));
+	Expect.isTrue(approx(d.min(), 1.5));
+	Expect.isTrue(approx(d.max(), 3.5));
+	Expect.isTrue(approx(d.sum(), 7.5));
 
 	/* --- longs --- */
 	Vector<long> g = [];
@@ -32,12 +33,12 @@ int main() {
 	g.push(10L);
 	g.push(20L);
 	g.sort();
-	assert(g.get(0) == 10L);
-	assert(g.get(1) == 20L);
-	assert(g.get(2) == 30L);
-	assert(g.min() == 10L);
-	assert(g.max() == 30L);
-	assert(g.sum() == 60L);
+	Expect.intEq(g.get(0), 10L);
+	Expect.intEq(g.get(1), 20L);
+	Expect.intEq(g.get(2), 30L);
+	Expect.intEq(g.min(), 10L);
+	Expect.intEq(g.max(), 30L);
+	Expect.intEq(g.sum(), 60L);
 
 	d.free();
 	g.free();

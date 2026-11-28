@@ -3,7 +3,8 @@
  * corpus uses Set<int>; string elements exercise the strcmp/hash-of-bytes
  * comparison path that no test currently covers. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -18,36 +19,36 @@ int main() {
 
 	/* union: all distinct elements from both sets */
 	Set<string> u = a.unite(b);
-	assert(u.length == 4);
-	assert(u.contains("apple"));
-	assert(u.contains("date"));
+	Expect.intEq(u.length, 4);
+	Expect.isTrue(u.contains("apple"));
+	Expect.isTrue(u.contains("date"));
 
 	/* intersection: elements in both */
 	Set<string> i = a.intersect(b);
-	assert(i.length == 1);
-	assert(i.contains("banana"));
+	Expect.intEq(i.length, 1);
+	Expect.isTrue(i.contains("banana"));
 
 	/* difference: in a but not b */
 	Set<string> s = a.subtract(b);
-	assert(s.length == 2);
-	assert(s.contains("apple"));
-	assert(s.contains("cherry"));
-	assert(!s.contains("banana"));
+	Expect.intEq(s.length, 2);
+	Expect.isTrue(s.contains("apple"));
+	Expect.isTrue(s.contains("cherry"));
+	Expect.isFalse(s.contains("banana"));
 
 	/* symmetric difference: in exactly one */
 	Set<string> sym = a.symmetricDifference(b);
-	assert(sym.length == 3);
-	assert(sym.contains("apple"));
-	assert(sym.contains("cherry"));
-	assert(sym.contains("date"));
-	assert(!sym.contains("banana"));
+	Expect.intEq(sym.length, 3);
+	Expect.isTrue(sym.contains("apple"));
+	Expect.isTrue(sym.contains("cherry"));
+	Expect.isTrue(sym.contains("date"));
+	Expect.isFalse(sym.contains("banana"));
 
 	/* subset / superset on strings */
 	Set<string> sub = {};
 	sub.add("apple");
-	assert(sub.isSubsetOf(a));
-	assert(a.isSupersetOf(sub));
-	assert(!a.isSubsetOf(b));
+	Expect.isTrue(sub.isSubsetOf(a));
+	Expect.isTrue(a.isSupersetOf(sub));
+	Expect.isFalse(a.isSubsetOf(b));
 
 	a.free();
 	b.free();

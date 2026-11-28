@@ -1,6 +1,6 @@
 // Test List higher-order methods: forEach, filter, any, all
 
-#include <assert.h>
+import Library.Testing;
 
 int sumAcc = 0;
 
@@ -20,37 +20,37 @@ int main() {
 	// forEach with named function
 	sumAcc = 0;
 	nums.forEach(addToSum);
-	assert(sumAcc == 15);
+	Expect.intEq(sumAcc, 15);
 
 	// filter with named function
 	Vector<int> evens = nums.filter(isEven);
-	assert(evens.length == 2);
-	assert(evens.get(0) == 2);
-	assert(evens.get(1) == 4);
+	Expect.intEq(evens.length, 2);
+	Expect.intEq(evens.get(0), 2);
+	Expect.intEq(evens.get(1), 4);
 
 	// any
-	assert(nums.any(isEven) == true);
-	assert(nums.any(isNegative) == false);
+	Expect.isTrue(nums.any(isEven));
+	Expect.isFalse(nums.any(isNegative));
 
 	// all
-	assert(nums.all(isPositive) == true);
-	assert(nums.all(isEven) == false);
+	Expect.isTrue(nums.all(isPositive));
+	Expect.isFalse(nums.all(isEven));
 
 	// filter with named function
 	Vector<int> big = nums.filter(isGt3);
-	assert(big.length == 2);
-	assert(big.get(0) == 4);
-	assert(big.get(1) == 5);
+	Expect.intEq(big.length, 2);
+	Expect.intEq(big.get(0), 4);
+	Expect.intEq(big.get(1), 5);
 
 	// filter with lambda (no closure needed)
 	Vector<int> small = nums.filter(bool function(int x) { return x <= 2; });
-	assert(small.length == 2);
-	assert(small.get(0) == 1);
-	assert(small.get(1) == 2);
+	Expect.intEq(small.length, 2);
+	Expect.intEq(small.get(0), 1);
+	Expect.intEq(small.get(1), 2);
 
 	// any/all with lambda
-	assert(nums.any(bool function(int x) { return x == 3; }) == true);
-	assert(nums.all(bool function(int x) { return x < 10; }) == true);
+	Expect.isTrue(nums.any(bool function(int x) { return x == 3; }));
+	Expect.isTrue(nums.all(bool function(int x) { return x < 10; }));
 
 	delete evens;
 	delete big;

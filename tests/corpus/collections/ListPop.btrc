@@ -1,39 +1,39 @@
 // Test List.pop() and string List operations
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// pop on int list
 	Vector<int> nums = [10, 20, 30];
 	int last = nums.pop();
-	assert(last == 30);
-	assert(nums.length == 2);
+	Expect.intEq(last, 30);
+	Expect.intEq(nums.length, 2);
 	int second = nums.pop();
-	assert(second == 20);
-	assert(nums.length == 1);
+	Expect.intEq(second, 20);
+	Expect.intEq(nums.length, 1);
 
 	// String list contains with strcmp
 	Vector<string> words = ["hello", "world", "btrc"];
-	assert(words.contains("hello") == true);
-	assert(words.contains("btrc") == true);
-	assert(words.contains("missing") == false);
+	Expect.isTrue(words.contains("hello"));
+	Expect.isTrue(words.contains("btrc"));
+	Expect.isFalse(words.contains("missing"));
 
 	// String list indexOf
-	assert(words.indexOf("world") == 1);
-	assert(words.indexOf("btrc") == 2);
-	assert(words.indexOf("missing") == -1);
+	Expect.intEq(words.indexOf("world"), 1);
+	Expect.intEq(words.indexOf("btrc"), 2);
+	Expect.intEq(words.indexOf("missing"), -1);
 
 	// String list sort (alphabetical)
 	Vector<string> unsorted = ["banana", "apple", "cherry"];
 	unsorted.sort();
-	assert(strcmp(unsorted.get(0), "apple") == 0);
-	assert(strcmp(unsorted.get(1), "banana") == 0);
-	assert(strcmp(unsorted.get(2), "cherry") == 0);
+	Expect.strEq(unsorted.get(0), "apple");
+	Expect.strEq(unsorted.get(1), "banana");
+	Expect.strEq(unsorted.get(2), "cherry");
 
 	// Pop on string list
 	string popped = words.pop();
-	assert(strcmp(popped, "btrc") == 0);
-	assert(words.length == 2);
+	Expect.strEq(popped, "btrc");
+	Expect.intEq(words.length, 2);
 
 	delete nums;
 	delete words;

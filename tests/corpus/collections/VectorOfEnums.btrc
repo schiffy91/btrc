@@ -2,7 +2,8 @@
  * a Set. An enum compiles to an int, but __btrc_eq / __btrc_hash for an
  * enum-typed collection element is untested. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 enum Color { RED, GREEN, BLUE };
@@ -12,24 +13,24 @@ int main() {
 	v.push(RED);
 	v.push(BLUE);
 
-	assert(v.length == 2);
-	assert(v.contains(BLUE));
-	assert(v.contains(RED));
-	assert(!v.contains(GREEN));
-	assert(v.indexOf(RED) == 0);
-	assert(v.indexOf(BLUE) == 1);
-	assert(v.indexOf(GREEN) == -1);
-	assert(v.get(0) == RED);
+	Expect.intEq(v.length, 2);
+	Expect.isTrue(v.contains(BLUE));
+	Expect.isTrue(v.contains(RED));
+	Expect.isFalse(v.contains(GREEN));
+	Expect.intEq(v.indexOf(RED), 0);
+	Expect.intEq(v.indexOf(BLUE), 1);
+	Expect.intEq(v.indexOf(GREEN), -1);
+	Expect.isTrue(v.get(0) == RED);
 
 	/* Set dedups identical enum values */
 	Set<Color> s = {};
 	s.add(GREEN);
 	s.add(GREEN);
 	s.add(RED);
-	assert(s.length == 2);
-	assert(s.contains(GREEN));
-	assert(s.contains(RED));
-	assert(!s.contains(BLUE));
+	Expect.intEq(s.length, 2);
+	Expect.isTrue(s.contains(GREEN));
+	Expect.isTrue(s.contains(RED));
+	Expect.isFalse(s.contains(BLUE));
 
 	v.free();
 	s.free();

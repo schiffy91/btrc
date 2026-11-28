@@ -2,7 +2,8 @@
  * Existing Map tests only use .put / .get; the subscript lowering for Map
  * is a distinct code path. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -10,21 +11,21 @@ int main() {
 
 	/* subscript read of an existing key */
 	int x = m["a"];
-	assert(x == 1);
+	Expect.intEq(x, 1);
 
 	/* subscript write overwrites an existing key */
 	m["a"] = 5;
-	assert(m["a"] == 5);
-	assert(m.length == 1);
+	Expect.intEq(m["a"], 5);
+	Expect.intEq(m.length, 1);
 
 	/* subscript write inserts a new key */
 	m["b"] = 9;
-	assert(m["b"] == 9);
-	assert(m.length == 2);
+	Expect.intEq(m["b"], 9);
+	Expect.intEq(m.length, 2);
 
 	/* the original lookup API agrees with subscript */
-	assert(m.get("a") == 5);
-	assert(m.get("b") == 9);
+	Expect.intEq(m.get("a"), 5);
+	Expect.intEq(m.get("b"), 9);
 
 	m.free();
 	printf("PASS: test_map_subscript\n");

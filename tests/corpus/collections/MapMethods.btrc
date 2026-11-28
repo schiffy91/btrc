@@ -1,43 +1,43 @@
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// ---- Map.keys() with int keys ----
 
 	Map<int, int> squares = {1: 1, 2: 4, 3: 9, 4: 16};
 	Vector<int> k = squares.keys();
-	assert(k.length == 4);
+	Expect.intEq(k.length, 4);
 	k.sort();
-	assert(k[0] == 1);
-	assert(k[1] == 2);
-	assert(k[2] == 3);
-	assert(k[3] == 4);
+	Expect.intEq(k[0], 1);
+	Expect.intEq(k[1], 2);
+	Expect.intEq(k[2], 3);
+	Expect.intEq(k[3], 4);
 	k.free();
 
 	// ---- Map.values() with int values ----
 
 	Vector<int> v = squares.values();
-	assert(v.length == 4);
+	Expect.intEq(v.length, 4);
 	v.sort();
-	assert(v[0] == 1);
-	assert(v[1] == 4);
-	assert(v[2] == 9);
-	assert(v[3] == 16);
+	Expect.intEq(v[0], 1);
+	Expect.intEq(v[1], 4);
+	Expect.intEq(v[2], 9);
+	Expect.intEq(v[3], 16);
 	v.free();
 
 	// ---- Map.remove() ----
 
 	squares.remove(2);
-	assert(squares.length == 3);
-	assert(squares.has(1));
-	assert(!squares.has(2));
-	assert(squares.has(3));
-	assert(squares.has(4));
+	Expect.intEq(squares.length, 3);
+	Expect.isTrue(squares.has(1));
+	Expect.isFalse(squares.has(2));
+	Expect.isTrue(squares.has(3));
+	Expect.isTrue(squares.has(4));
 
 	// Remaining values should still be correct
-	assert(squares.get(1) == 1);
-	assert(squares.get(3) == 9);
-	assert(squares.get(4) == 16);
+	Expect.intEq(squares.get(1), 1);
+	Expect.intEq(squares.get(3), 9);
+	Expect.intEq(squares.get(4), 16);
 
 	squares.free();
 
@@ -45,35 +45,35 @@ int main() {
 
 	Map<string, int> ages = {"alice": 30, "bob": 25, "carol": 35};
 	Vector<string> names = ages.keys();
-	assert(names.length == 3);
+	Expect.intEq(names.length, 3);
 	names.free();
 
 	// ---- Map.values() with string keys ----
 
 	Vector<int> ageVals = ages.values();
-	assert(ageVals.length == 3);
+	Expect.intEq(ageVals.length, 3);
 	ageVals.sort();
-	assert(ageVals[0] == 25);
-	assert(ageVals[1] == 30);
-	assert(ageVals[2] == 35);
+	Expect.intEq(ageVals[0], 25);
+	Expect.intEq(ageVals[1], 30);
+	Expect.intEq(ageVals[2], 35);
 	ageVals.free();
 
 	// ---- Map.remove() with string keys ----
 
 	ages.remove("bob");
-	assert(ages.length == 2);
-	assert(!ages.has("bob"));
-	assert(ages.has("alice"));
-	assert(ages.has("carol"));
-	assert(ages.get("alice") == 30);
-	assert(ages.get("carol") == 35);
+	Expect.intEq(ages.length, 2);
+	Expect.isFalse(ages.has("bob"));
+	Expect.isTrue(ages.has("alice"));
+	Expect.isTrue(ages.has("carol"));
+	Expect.intEq(ages.get("alice"), 30);
+	Expect.intEq(ages.get("carol"), 35);
 
 	// ---- Remove and reinsert ----
 
 	ages.put("bob", 99);
-	assert(ages.length == 3);
-	assert(ages.has("bob"));
-	assert(ages.get("bob") == 99);
+	Expect.intEq(ages.length, 3);
+	Expect.isTrue(ages.has("bob"));
+	Expect.intEq(ages.get("bob"), 99);
 
 	ages.free();
 
@@ -81,8 +81,8 @@ int main() {
 
 	Map<int, int> m = {10: 100};
 	m.remove(999);
-	assert(m.length == 1);
-	assert(m.get(10) == 100);
+	Expect.intEq(m.length, 1);
+	Expect.intEq(m.get(10), 100);
 	m.free();
 
 	// ---- keys/values on empty map after removes ----
@@ -90,11 +90,11 @@ int main() {
 	Map<int, int> m2 = {1: 10, 2: 20};
 	m2.remove(1);
 	m2.remove(2);
-	assert(m2.length == 0);
+	Expect.intEq(m2.length, 0);
 	Vector<int> ek = m2.keys();
 	Vector<int> ev = m2.values();
-	assert(ek.length == 0);
-	assert(ev.length == 0);
+	Expect.intEq(ek.length, 0);
+	Expect.intEq(ev.length, 0);
 	ek.free();
 	ev.free();
 	m2.free();

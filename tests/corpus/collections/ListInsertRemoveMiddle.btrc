@@ -2,7 +2,8 @@
  * idx != len branch that rewires cur.prev.next and cur.next.prev.
  * Distinct from the pushFront/pushBack shortcuts at the ends. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -12,22 +13,22 @@ int main() {
 	}
 	/* insert 30 in the middle: 10, 20, 30, 40 */
 	l.insert(2, 30);
-	assert(l.length == 4);
-	assert(l.get(0) == 10);
-	assert(l.get(1) == 20);
-	assert(l.get(2) == 30);
-	assert(l.get(3) == 40);
+	Expect.intEq(l.length, 4);
+	Expect.intEq(l.get(0), 10);
+	Expect.intEq(l.get(1), 20);
+	Expect.intEq(l.get(2), 30);
+	Expect.intEq(l.get(3), 40);
 
 	/* remove the middle element at index 1 (20): 10, 30, 40 */
 	l.remove(1);
-	assert(l.length == 3);
-	assert(l.get(0) == 10);
-	assert(l.get(1) == 30);
-	assert(l.get(2) == 40);
+	Expect.intEq(l.length, 3);
+	Expect.intEq(l.get(0), 10);
+	Expect.intEq(l.get(1), 30);
+	Expect.intEq(l.get(2), 40);
 
 	/* the chain must still be walkable forward and the ends correct */
-	assert(l.front() == 10);
-	assert(l.back() == 40);
+	Expect.intEq(l.front(), 10);
+	Expect.intEq(l.back(), 40);
 
 	l.free();
 	printf("PASS: test_list_insert_remove_middle\n");
