@@ -1417,7 +1417,7 @@ class GpuLowerer:
                     c_type=CType(text="unsigned char"), name="btrc_padding", array_size=IRLiteral(text=str(padding))
                 )
             )
-        return IRStructDef(name=block.c_name, fields=fields)
+        return IRStructDef(name=block.c_name, fields=fields, is_gpu_uniform_block=True)
 
     @staticmethod
     def layout_checks(record: str, info: GpuStructInfo) -> list[IRStaticAssert]:
