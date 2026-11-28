@@ -47,7 +47,7 @@ import Library.Media.Image;
 
 /* Native quit captures a reversible group. Returning Cancel keeps AppKit
  * from exiting before the ordinary UI turn resolves it and runs shutdown. */
-class MacOSApplicationEvents implements IAppKitApplicationEvents, IAppKitNotificationObserver {
+class MacOSApplicationEvents implements IAppKitApplicationEvents, IAppKitNotificationObserver, IMacOSRunLoopFailure {
 	public bool quitRequested = false;
 	public bool loopActive = false;
 	private MacOSApplicationExecutor _executor;
@@ -359,16 +359,16 @@ class MacOSApplication implements IMacOSApplication {
 	public MacOSApplication(int workCapacity = 256) {
 		self.requireMainThread();
 		self._application = NSApplication.sharedApplication();
-		self._signal = MacOSRunLoopSignal();
+		var failure = MacOSNativeFailure();
+		self._signal = MacOSRunLoopSignal(failure);
 		self._actions = MacOSActionQueue(workCapacity, self._signal);
 		self._shutdown = CallbackScope();
-		var failure = MacOSNativeFailure();
 		self._executor = MacOSApplicationExecutor(workCapacity, self._signal, failure);
 		self._viewContext = MacOSViewContext(self._executor, workCapacity, failure, 16384);
 		self._events = MacOSApplicationEvents(self._executor, self._viewContext, self._actions, self._windows, self._views, self._shutdown);
 		self._callbacks = CallbackScope();
 		try {
-			self._signal.subscribe(self._events, self._callbacks);
+			self._signal.subscribe(self._events, self._callbacks, self._events);
 
 		} catch (string error) { self.close(); throw error; }
 	}
@@ -457,11 +457,7 @@ class MacOSApplication implements IMacOSApplication {
 				self._actions.wake();
 				if ((self._events.pendingWork() > 0 || self._viewContext.pending()) && !self._viewContext.wake.requestTurn()) { self._events.failWork("Application semantic wake failed"); }
 			}
-			try { self._application.run(); } catch (string error) {
-				self._running = false; self._events.loopActive = false;
-				self.close();
-				throw error;
-			}
+			self._application.run();
 			self._running = false; self._events.loopActive = false;
 			self._events.requestQuit(self._application);
 		}

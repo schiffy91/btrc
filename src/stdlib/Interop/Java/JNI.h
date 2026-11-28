@@ -39,6 +39,10 @@ int btrcJavaAdopt(JavaVM* machine);
 /* For generated adapters. The environment of the calling thread, attached as
  * a daemon on first use when the VM is running and the thread is not Java's. */
 JNIEnv* btrcJavaEnvironment(void);
+/* An error-return pad owns this frame until normal return or Java exception
+ * translation pops it. If a native callback also raised a Java exception,
+ * deliver the original pending BTRC error. */
+void btrcJavaDiscardLocalFrame(void* frame);
 /* One user global reference created or deleted by a class owner. */
 void btrcJavaClaim(void);
 void btrcJavaUnclaim(void);

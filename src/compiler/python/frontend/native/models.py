@@ -621,6 +621,7 @@ class NativeHeaderSource(str):
         value_only=False,
         unmanaged_release="",
         objective_c_protocol=False,
+        resource_discriminator_type="",
     ):
         value = super().__new__(cls, module)
         value.header = header
@@ -641,6 +642,7 @@ class NativeHeaderSource(str):
         value.unmanaged_release = unmanaged_release
         # An Objective-C protocol handle (id<P> in the generated unit), not a class.
         value.objective_c_protocol = objective_c_protocol
+        value.resource_discriminator_type = resource_discriminator_type
         return value
 
     def __getnewargs__(self):
@@ -663,4 +665,5 @@ class NativeHeaderSource(str):
             self.value_only,
             self.unmanaged_release,
             self.objective_c_protocol,
+            self.resource_discriminator_type,
         )

@@ -763,7 +763,7 @@ class NativeTypeImporter {
 			}
 			if (declaration.kind == NK_CLASS_DECL && imported.resource != null) {
 				for ancestor in imported.nativeAncestors { if (!previous.nativeAncestors.contains(ancestor)) { previous.nativeAncestors.push(ancestor); } }
-				if (!imported.resourceQueryType.isEmpty()) { previous.resourceQueryType = imported.resourceQueryType; }
+				if (!imported.resourceQueryType.isEmpty()) { previous.resourceQueryType = imported.resourceQueryType; previous.resourceDiscriminatorType = imported.resourceDiscriminatorType; }
 			}
 			/* Preserve visibility owners; selected SDK fields beat a record
 			 * first encountered only as a parameter type. */

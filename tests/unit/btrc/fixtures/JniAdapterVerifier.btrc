@@ -37,8 +37,35 @@ class JniAdapterCases {
 		return IRNode.ifStatement(IRNode.binary(self.envCall("PushLocalFrame", [IRNode.literal("2")]), "!=", IRNode.literal("0")), failure, null);
 	}
 
+	public IRFunction guardedAdapter(string mode) {
+		Vector<IRNode> none = [];
+		IRNode frame = IRNode.variableDeclaration("JNIEnv*", "frame", self.environment());
+		((IRDeclarationPayload)frame.payload).nativeSlot = true;
+		IRNode call = self.envCall("NewStringUTF", none);
+		((IRCallPayload)call.payload).unwind = mode == "guard-wrong-label" ? "other" : "pad";
+		IRNode guard = IRNode.ifStatement(IRNode.fieldAccess(IRNode.variable("state"), "error_pending", true), IRNode.block([IRNode.gotoStatement("pad")]), null);
+		Vector<IRNode> path = [
+			IRNode.variableDeclaration("JNIEnv*", "__btrc_java_env", IRNode.call("btrcJavaEnvironment", none)),
+			self.push(""), frame, IRNode.expressionStatement(call), guard, self.check(),
+			IRNode.expressionStatement(self.envCall("PopLocalFrame", [IRNode.literal("NULL")])),
+			IRNode.gotoStatement("done"), IRNode.labelStatement("pad"),
+		];
+		IRNode cleanup = IRNode.expressionStatement(IRNode.call("btrcJavaDiscardLocalFrame", [IRNode.variable(mode == "guard-wrong-handle" ? "wrong" : "frame")]));
+		if (mode != "guard-leak") { path.push(cleanup); }
+		if (mode == "guard-double-pop") { path.push(cleanup); }
+		path.push(IRNode.labelStatement("done"));
+		path.push(IRNode.returnStatement(null));
+		var definition = IRFunction();
+		definition.name = "adapter";
+		definition.returnType = "void";
+		definition.errorState = "state";
+		definition.body = IRNode.block(path);
+		return definition;
+	}
+
 	/* A well-formed object-returning adapter, with one clause broken per `name`. */
 	public IRFunction adapter(string name) {
+		if (name.startsWith("guard-")) { return self.guardedAdapter(name); }
 		Vector<IRNode> none = [];
 		Vector<IRNode> statements = [IRNode.variableDeclaration("JNIEnv*", "__btrc_java_env", IRNode.call("btrcJavaEnvironment", none))];
 		if (name == "outside-frame") {
@@ -92,9 +119,10 @@ class JniAdapterCases {
 
 int main() {
 	var cases = JniAdapterCases();
-	Vector<string> names = ["valid", "unchecked-call", "unchecked-helper", "unchecked-copy", "outside-frame", "unchecked-push", "push-pops", "push-continues", "missing-pop", "throw-pushed", "unregistered-owner", "critical"];
+	Vector<string> names = ["valid", "guard-valid", "guard-leak", "guard-wrong-handle", "guard-double-pop", "guard-wrong-label", "unchecked-call", "unchecked-helper", "unchecked-copy", "outside-frame", "unchecked-push", "push-pops", "push-continues", "missing-pop", "throw-pushed", "unregistered-owner", "critical"];
 	for name in names {
 		var module = IRModule();
+		module.errorReturn = name.startsWith("guard-");
 		module.functions.push(cases.adapter(name));
 		printf("%s: %s\n", name, JavaAdapterValidator(module).check());
 	}

@@ -7,9 +7,76 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
+from tests.harness.gui_provider_root import GUIProviderRoot
 from tests.unit.python.native_import_fixtures import apple_environment, run_native_executable
 from tests.unit.python.native_import_fixtures import native_compile as native_compile
 from tests.unit.python.native_import_fixtures import native_project as native_project
+
+
+@pytest.mark.macos_gui
+@pytest.mark.parametrize("fault", ["delivery", "deadline", "tray"])
+def test_callback_failure_returns_from_appkit_run(native_project, native_compile, fault):
+    """Inject only the failing operation into a private provider copy. AppKit runs the real callback."""
+    source, _, _ = native_project
+    package = source.parent.parent
+    data = GUIProviderRoot.create(package / "data")
+    providers = data / "stdlib/UI/Native"
+    if fault == "tray":
+        provider = providers / "Tray/MacOS/MacOSTray.btrc"
+        operations = {
+            "self._commands.ownLoop(true);": "self._commands.ownLoop(true); self._signal.wake();",
+            "NSNotificationCenter.defaultCenter().postNotificationName(state._name, null);": 'throw "tray wake failed";',
+        }
+        message = "tray wake failed"
+        setup = 'var app = SystemTray("callback");'
+        imports = "import Library.UI.Native.Tray;"
+        work = ""
+    else:
+        provider = providers / "MacOS/MacOSRunLoop.btrc"
+        if fault == "delivery":
+            operations = {
+                "NSNotificationCenter.defaultCenter().postNotificationName(self._name, null);": 'throw "delivery failed";'
+            }
+            message = "delivery failed"
+        else:
+            operations = {"!state._closed && !state.requestTurn()": "!state._closed"}
+            message = "Native run-loop deadline wake failed"
+        setup = "var app = MacOSApplication(); var timer = app.postAfter(Wake(), 0.1);"
+        imports = "import Library.UI.Native.IApplication; import Library.UI.Native.MacOS.MacOSApplication;"
+        work = 'class Wake implements IApplicationWork { public void run() { throw "missed callback"; } }'
+    code = provider.read_text()
+    for original, replacement in operations.items():
+        assert code.count(original) == 1
+        code = code.replace(original, replacement)
+    provider.write_text(code)
+    source.write_text(f"""{imports}
+{work}
+int main() {{
+    {setup}
+    try {{ app.run(); }} catch (string error) {{
+        app.close();
+        return error == "{message}" ? 0 : 1;
+    }}
+    return 2;
+}}
+""")
+    plan = package / "Callback.link.json"
+    compiled = native_compile(source, data_root=data, plan_path=plan, error_return=True)
+    assert compiled.successful, (compiled.failure, compiled.diagnostics)
+    generated = package / "Callback.c"
+    generated.write_text(compiled.c_source)
+    executable = package / "Callback"
+    NativePlanBuilder(
+        runner=lambda command, **kwargs: subprocess.run(command, env=apple_environment(), **kwargs)
+    ).build(plan_path=plan, generated_c=generated, output=executable, cc="/usr/bin/clang", cxx="/usr/bin/clang++")
+    result = subprocess.run(
+        [str(executable)],
+        env=apple_environment() | {"BTRC_GUI_BACKGROUND": "1"},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 @pytest.fixture

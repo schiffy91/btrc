@@ -155,6 +155,8 @@ class IRDeclarationPayload extends IRNodePayload {
 	public bool isExtern;
 	public bool isRegister;
 	public bool isCycleReturnTemp;
+	/* A native adapter owns this slot from its declaration onward. */
+	public bool nativeSlot;
 
 	public IRDeclarationPayload() {
 		self.domain = IR_PAYLOAD_DECLARATION;
@@ -379,6 +381,114 @@ class IRNode {
 		for argument in self.args() { result.push(argument); }
 		for statement in self.stmts() { result.push(statement); }
 		return result;
+	}
+
+	/* Native builders reuse cleanup and return templates across branches.
+	 * Each evaluation needs a fresh call before Stage 4 gives it a guard.
+	 * Record the origin so the builder's type and acquisition facts follow
+	 * the copies. Immutable declaration metadata stays shared. */
+	public IRNode copyForEvaluation(Map<IRNode, IRNode> origins) {
+		IRNode copy = IRNode(self.kind);
+		origins.put(copy, self);
+		copy.name = self.name;
+		copy.text = self.text;
+		copy.op = self.op;
+		copy.storageRoot = self.storageRoot;
+		copy.arrayStorageRoot = self.arrayStorageRoot;
+		copy.sourceAddress = self.sourceAddress;
+		copy.storageRootKnown = self.storageRootKnown;
+		copy.arrayStorageKnown = self.arrayStorageKnown;
+		copy.canFallThrough = self.canFallThrough;
+		if (self.left != null) { copy.left = self.left.copyForEvaluation(origins); }
+		if (self.right != null) { copy.right = self.right.copyForEvaluation(origins); }
+		if (self.expr != null) { copy.expr = self.expr.copyForEvaluation(origins); }
+		for argument in self.args() { copy.argsMut().push(argument.copyForEvaluation(origins)); }
+		int domain = self.payloadDomain();
+		if (domain == IR_PAYLOAD_UNARY) {
+			var sourcePayload = (IRUnaryPayload)self.payload;
+			var targetPayload = (IRUnaryPayload)copy.payload;
+			targetPayload.prefix = sourcePayload.prefix;
+			if (sourcePayload.operand != null) { targetPayload.operand = sourcePayload.operand.copyForEvaluation(origins); }
+		} else if (domain == IR_PAYLOAD_CONVERSION_AGGREGATE) {
+			var sourcePayload = (IRConversionPayload)self.payload;
+			var targetPayload = (IRConversionPayload)copy.payload;
+			targetPayload.targetType = sourcePayload.targetType;
+			targetPayload.bridge = sourcePayload.bridge;
+			if (sourcePayload.operand != null) { targetPayload.operand = sourcePayload.operand.copyForEvaluation(origins); }
+			if (sourcePayload.fieldNamesStorage != null) { targetPayload.fieldNamesStorage = sourcePayload.fieldNamesStorage; }
+		} else if (domain == IR_PAYLOAD_PROJECTION_DESIGNATION) {
+			var sourcePayload = (IRProjectionPayload)self.payload;
+			var targetPayload = (IRProjectionPayload)copy.payload;
+			targetPayload.field = sourcePayload.field;
+			targetPayload.arrow = sourcePayload.arrow;
+			targetPayload.bitField = sourcePayload.bitField;
+			if (sourcePayload.obj != null) { targetPayload.obj = sourcePayload.obj.copyForEvaluation(origins); }
+			if (sourcePayload.index != null) { targetPayload.index = sourcePayload.index.copyForEvaluation(origins); }
+			if (sourcePayload.value != null) { targetPayload.value = sourcePayload.value.copyForEvaluation(origins); }
+		} else if (domain == IR_PAYLOAD_CALL) {
+			var sourcePayload = (IRCallPayload)self.payload;
+			var targetPayload = (IRCallPayload)copy.payload;
+			targetPayload.callee = sourcePayload.callee;
+			targetPayload.helperRef = sourcePayload.helperRef;
+			targetPayload.realtimeProvenance = sourcePayload.realtimeProvenance;
+			targetPayload.neverReturns = sourcePayload.neverReturns;
+			targetPayload.unwind = sourcePayload.unwind;
+			if (sourcePayload.cleanupSlot != null) { targetPayload.cleanupSlot = sourcePayload.cleanupSlot; }
+		} else if (domain == IR_PAYLOAD_DECLARATION) {
+			var sourcePayload = (IRDeclarationPayload)self.payload;
+			var targetPayload = (IRDeclarationPayload)copy.payload;
+			targetPayload.cType = sourcePayload.cType;
+			targetPayload.isArrayDecl = sourcePayload.isArrayDecl;
+			targetPayload.isVolatile = sourcePayload.isVolatile;
+			targetPayload.effectiveIsVolatile = sourcePayload.effectiveIsVolatile;
+			targetPayload.setjmpInferredVolatile = sourcePayload.setjmpInferredVolatile;
+			targetPayload.isStatic = sourcePayload.isStatic;
+			targetPayload.isExtern = sourcePayload.isExtern;
+			targetPayload.isRegister = sourcePayload.isRegister;
+			targetPayload.isCycleReturnTemp = sourcePayload.isCycleReturnTemp;
+			targetPayload.nativeSlot = sourcePayload.nativeSlot;
+			if (sourcePayload.arraySize != null) { targetPayload.arraySize = sourcePayload.arraySize.copyForEvaluation(origins); }
+			if (sourcePayload.init != null) { targetPayload.init = sourcePayload.init.copyForEvaluation(origins); }
+			if (sourcePayload.cleanupSlot != null) { targetPayload.cleanupSlot = sourcePayload.cleanupSlot; }
+		} else if (domain == IR_PAYLOAD_CONTROL_SEQUENCE) {
+			var sourcePayload = (IRControlPayload)self.payload;
+			var targetPayload = (IRControlPayload)copy.payload;
+			targetPayload.fallsThrough = sourcePayload.fallsThrough;
+			targetPayload.realtimeBounded = sourcePayload.realtimeBounded;
+			if (sourcePayload.condition != null) { targetPayload.condition = sourcePayload.condition.copyForEvaluation(origins); }
+			if (sourcePayload.trueExpr != null) { targetPayload.trueExpr = sourcePayload.trueExpr.copyForEvaluation(origins); }
+			if (sourcePayload.falseExpr != null) { targetPayload.falseExpr = sourcePayload.falseExpr.copyForEvaluation(origins); }
+			if (sourcePayload.init != null) { targetPayload.init = sourcePayload.init.copyForEvaluation(origins); }
+			if (sourcePayload.value != null) { targetPayload.value = sourcePayload.value.copyForEvaluation(origins); }
+			if (sourcePayload.target != null) { targetPayload.target = sourcePayload.target.copyForEvaluation(origins); }
+			if (sourcePayload.thenBlock != null) { targetPayload.thenBlock = sourcePayload.thenBlock.copyForEvaluation(origins); }
+			if (sourcePayload.elseBlock != null) { targetPayload.elseBlock = sourcePayload.elseBlock.copyForEvaluation(origins); }
+			if (sourcePayload.body != null) { targetPayload.body = sourcePayload.body.copyForEvaluation(origins); }
+			if (sourcePayload.update != null) { targetPayload.update = sourcePayload.update.copyForEvaluation(origins); }
+			if (sourcePayload.result != null) { targetPayload.result = sourcePayload.result.copyForEvaluation(origins); }
+			for statement in self.stmts() { copy.stmtsMut().push(statement.copyForEvaluation(origins)); }
+		} else if (domain == IR_PAYLOAD_NATIVE) {
+			var sourcePayload = (IRNativePayload)self.payload;
+			var targetPayload = (IRNativePayload)copy.payload;
+			targetPayload.targetType = sourcePayload.targetType;
+			if (sourcePayload.obj != null) { targetPayload.obj = sourcePayload.obj.copyForEvaluation(origins); }
+			if (sourcePayload.body != null) { targetPayload.body = sourcePayload.body.copyForEvaluation(origins); }
+			if (sourcePayload.elseBlock != null) { targetPayload.elseBlock = sourcePayload.elseBlock.copyForEvaluation(origins); }
+			if (sourcePayload.thenBlock != null) { targetPayload.thenBlock = sourcePayload.thenBlock.copyForEvaluation(origins); }
+			if (sourcePayload.value != null) { targetPayload.value = sourcePayload.value.copyForEvaluation(origins); }
+			if (sourcePayload.params != null) { targetPayload.params = sourcePayload.params; }
+		} else if (domain == IR_PAYLOAD_SOURCE) {
+			var sourcePayload = (IRSourcePayload)self.payload;
+			var targetPayload = (IRSourcePayload)copy.payload;
+			targetPayload.sourceFile = sourcePayload.sourceFile;
+			targetPayload.sourceLine = sourcePayload.sourceLine;
+		} else if (domain == IR_PAYLOAD_VALUE_FLOW) {
+			var sourcePayload = (IRValuePayload)self.payload;
+			var targetPayload = (IRValuePayload)copy.payload;
+			if (sourcePayload.target != null) { targetPayload.target = sourcePayload.target.copyForEvaluation(origins); }
+			if (sourcePayload.value != null) { targetPayload.value = sourcePayload.value.copyForEvaluation(origins); }
+		}
+		return copy;
 	}
 
 	class string directStorageRoot(IRNode? node) {

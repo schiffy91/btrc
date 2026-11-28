@@ -1049,6 +1049,7 @@ class CNativeImporter:
             ):
                 raise NativeImportError("resource type-query requires a compatible borrowed reference-counted source")
             origin.resource_query_type = source
+            origin.resource_discriminator_type = result.name
 
     def _project_resource_position(self, key, native, *, result=False, consume=True):
         mappings = self._state.resource_results if result else self._state.resource_parameters

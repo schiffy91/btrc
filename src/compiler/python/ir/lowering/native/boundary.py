@@ -119,7 +119,23 @@ class NativeBoundaryLowerer:
             ),
         )
 
+    def throw_call(self, message) -> IRCall:
+        helper = "__btrc_error_raise" if self._session.module.error_return else "__btrc_throw"
+        self._session.require_helper(helper)
+        return IRCall(helper, [message], helper_ref=helper, never_returns=not self._session.module.error_return)
+
+    def protect_slot(self, declaration, value_type, release: str = "") -> IRBlock | IRExprStmt:
+        """Protect the claim the adapter owns from this point until it clears or transfers the slot."""
+        if self._session.module.error_return:
+            return self._exceptions.native_slot(declaration, value_type, release)
+        call = self._lifetime.register_cleanup_slot(declaration, value_type)
+        if release:
+            call.args[2] = IRFunctionRef(release)
+        return IRExprStmt(call)
+
     def native_cleanup_scope(self, parameters, statements):
+        if self._session.module.error_return:
+            return [IRBlock()]
         marker = "__btrc_native_cleanup_mark"
         while any(parameter.name == marker for parameter in parameters):
             marker += "_"
@@ -161,13 +177,11 @@ class NativeBoundaryLowerer:
             statements.append(IRAssign(value, argument))
         if not owned:
             statements.append(IRExprStmt(expr=self._lifetime.retain_value(value, value_type)))
-        registration = self._lifetime.register_cleanup_slot(slot, value_type)
         if self.unique_resource(value_type.base):
             prefix = f"__btrc_unique_{value_type.base}"
             operation = "attachment" if attachment else "borrow"
             statements.append(IRExprStmt(IRCall(prefix + "_begin_" + operation, [value])))
-            registration.args[2] = IRFunctionRef(prefix + "_end_" + operation)
-            statements.append(IRExprStmt(registration))
+            statements.append(self.protect_slot(slot, value_type, prefix + "_end_" + operation))
             released = f"__btrc_native_released_{index}"
             while any(parameter.name == released for parameter in parameters):
                 released += "_"
@@ -177,7 +191,7 @@ class NativeBoundaryLowerer:
                 IRExprStmt(IRCall(prefix + "_end_" + operation, [IRVar(released)])),
             ]
             return value
-        statements.append(IRExprStmt(expr=registration))
+        statements.append(self.protect_slot(slot, value_type))
         release_statements = []
         release_expressions = self._lifetime.release_and_clear(
             value, value_type, release_statements, self._types.render(value_type)
@@ -299,7 +313,7 @@ class NativeBoundaryLowerer:
         )
         body.extend(releases)
         body.extend(cleanup)
-        body.extend(self._exceptions.pop_try_frames(1))
+        body.extend(self._exceptions.leave_callback())
         body.append(IRReturn(value=None if result_type.text == "void" else IRVar(name="__btrc_callback_result")))
         self._session.module.function_decls.append(
             IRFunctionDecl(name=name, return_type=result_type, params=parameters, is_static=True)
@@ -351,7 +365,9 @@ class NativeBoundaryLowerer:
 
     def native_unique_checked(self, function, arguments):
         guard = self.native_null_guard(IRLiteral("NULL"), f"Native resource synchronization: {function} failed")
-        guard.condition = IRBinOp(IRCall(function, arguments), "!=", IRLiteral("0"))
+        guard.condition = IRBinOp(
+            self._exceptions.native_value(IRCall(function, arguments), "int"), "!=", IRLiteral("0")
+        )
         return guard
 
     def emit_unique_resource(self, declaration, symbol=None, release_symbol=None):
@@ -415,7 +431,13 @@ class NativeBoundaryLowerer:
         lock = self.native_unique_checked("pthread_mutex_lock", [mutex])
         unlock = self.native_unique_checked("pthread_mutex_unlock", [mutex])
         reentrant = self.native_null_guard(IRLiteral("NULL"), f"Native resource {resource.name}: reentrant close")
-        reentrant.condition = IRCall("pthread_equal", [closing_thread, IRCall("pthread_self", [])])
+        reentrant.condition = self._exceptions.native_value(
+            IRCall(
+                "pthread_equal",
+                [closing_thread, self._exceptions.native_value(IRCall("pthread_self", []), "pthread_t")],
+            ),
+            "int",
+        )
         wait = IRWhile(
             closing,
             IRBlock(
@@ -663,7 +685,7 @@ class NativeBoundaryLowerer:
                 [
                     IRExprStmt(IRCall(f"{context_symbol}_isOpen", [context])),
                     IRExprStmt(action),
-                    *self._exceptions.pop_try_frames(1),
+                    *self._exceptions.leave_callback(),
                 ]
             )
             self._session.module.function_defs.append(
@@ -764,7 +786,7 @@ class NativeBoundaryLowerer:
                 )
                 guard.condition = IRBinOp(IRVar(parameters[index].name), "!=", IRVar(parameters[context_index].name))
                 body.append(guard)
-        body.extend([receiver_slot, IRExprStmt(self._lifetime.register_cleanup_slot(receiver_slot, receiver_type))])
+        body.extend([receiver_slot, self.protect_slot(receiver_slot, receiver_type)])
         if returns_value:
             # A cancelled query has no valid default answer. Use the binding's
             # terminal failure boundary, rather than silently returning zero.
@@ -775,7 +797,7 @@ class NativeBoundaryLowerer:
             if info is not None and info.native_language:
                 # The callback returns one ordinary managed claim. Unwinding
                 # releases it; normal return transfers it to the native block.
-                body.append(IRExprStmt(self._lifetime.register_cleanup_slot(result_slot, result_value_type)))
+                body.append(self.protect_slot(result_slot, result_value_type))
         payload_indices = [index for index in range(len(value_types)) if not callback.is_context(index)]
         argument_types = [value_types[index] for index in payload_indices]
         arguments = [IRVar(parameters[index].name) for index in payload_indices]
@@ -836,7 +858,7 @@ class NativeBoundaryLowerer:
                 *([IRExprStmt(IRCall(f"{context_symbol}_complete", [context]))] if callback.one_shot else []),
                 *([IRExprStmt(self._lifetime.release_value(context, context_type))] if consume_native_claim else []),
                 *cleanup,
-                *self._exceptions.pop_try_frames(1),
+                *self._exceptions.leave_callback(),
             ]
         )
         if returns_value:
@@ -879,19 +901,7 @@ class NativeBoundaryLowerer:
         )
 
     def objective_c_null_guard(self, value, message):
-        self._session.require_helper("__btrc_throw")
         return IRIf(
             condition=IRBinOp(left=value, op="==", right=IRLiteral(text="NULL")),
-            then_block=IRBlock(
-                stmts=[
-                    IRExprStmt(
-                        expr=IRCall(
-                            callee="__btrc_throw",
-                            helper_ref="__btrc_throw",
-                            never_returns=True,
-                            args=[IRLiteral(text=json.dumps(message))],
-                        )
-                    )
-                ]
-            ),
+            then_block=IRBlock(stmts=[IRExprStmt(expr=self.throw_call(IRLiteral(text=json.dumps(message))))]),
         )

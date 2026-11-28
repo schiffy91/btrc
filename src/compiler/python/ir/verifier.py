@@ -74,6 +74,7 @@ from .nodes import (
     IRStructForward,
     IRTaggedUnionDef,
     IRTypedefDef,
+    IRUnaryOp,
     IRVar,
     IRVarDecl,
     IRWhile,
@@ -89,9 +90,35 @@ class JavaFrameState:
     frame that no cleanup slot protects yet.
     """
 
-    pushed: bool = False
+    pushed: bool | None = False
     registered: frozenset[str] = frozenset()
     pending: frozenset[str] = frozenset()
+    # A handle contains env on paths with a frame and NULL on all other paths.
+    frame_handles: frozenset[str] = frozenset()
+    null_handles: frozenset[str] = frozenset()
+
+    def stored(self, name, value, *, acquired=False):
+        is_null = (
+            isinstance(value, IRLiteral)
+            and value.text == "NULL"
+            or isinstance(value, IRVar)
+            and value.name in self.null_handles
+        )
+        valid = (
+            acquired
+            or isinstance(value, IRVar)
+            and value.name in self.frame_handles
+            or self.pushed is False
+            and is_null
+        )
+        return replace(
+            self,
+            frame_handles=(self.frame_handles - {name}) | ({name} if valid else set()),
+            null_handles=(self.null_handles - {name}) | ({name} if is_null else set()),
+        )
+
+    def popped(self):
+        return replace(self, pushed=False, frame_handles=self.null_handles)
 
 
 @dataclass
@@ -932,8 +959,13 @@ class IRVerifier:
             )
             if environment is None:
                 continue
+            self._java_jumps: dict[str, JavaFrameState] = {}
+            self._java_labels: set[str] = set()
+            self._java_error_state = function.error_state
             state = self._java_block(function.name, environment, function.body.stmts, JavaFrameState())
-            if state is not None and state.pushed:
+            if self._java_jumps:
+                raise ValueError(f"Java adapter {function.name}: jump target {next(iter(self._java_jumps))} is missing")
+            if state is not None and state.pushed is not False:
                 raise ValueError(f"Java adapter {function.name} returns with its local frame pushed")
 
     @staticmethod
@@ -980,9 +1012,66 @@ class IRVerifier:
             and statement.else_block is None
         )
 
+    @staticmethod
+    def _java_join(left, right):
+        if left is None or right is None:
+            return left or right
+        pushed = left.pushed if left.pushed == right.pushed else None
+        return JavaFrameState(
+            pushed,
+            left.registered & right.registered,
+            left.pending | right.pending,
+            left.frame_handles & right.frame_handles,
+            left.null_handles & right.null_handles,
+        )
+
+    def _java_after_call(self, statements, index, throwing):
+        """Skip only the bookkeeping paired with this foreign call's unwind label."""
+        if not self.module.error_return or not throwing.unwind:
+            return index + 1
+        after = index + 1
+        if after < len(statements) and isinstance(statements[after], IRExprStmt):
+            step = statements[after].expr
+            if (
+                isinstance(step, IRUnaryOp)
+                and step.op == "--"
+                and isinstance(step.operand, IRFieldAccess)
+                and step.operand.field == "foreign_wait"
+                and isinstance(step.operand.obj, IRVar)
+                and step.operand.obj.name == self._java_error_state
+            ):
+                after += 1
+        if after < len(statements) and isinstance((guard := statements[after]), IRIf):
+            flag = guard.condition
+            if (
+                isinstance(flag, IRFieldAccess)
+                and flag.field == "error_pending"
+                and flag.arrow
+                and isinstance(flag.obj, IRVar)
+                and flag.obj.name == self._java_error_state
+                and guard.else_block is None
+                and len(guard.then_block.stmts) == 1
+                and isinstance((jump := guard.then_block.stmts[0]), IRGoto)
+                and jump.name == throwing.unwind
+            ):
+                return after + 1
+        return index + 1
+
     def _java_block(self, name, environment, statements, state):
         """Walk one statement list; the state where it falls through, or None when it never does."""
         for index, statement in enumerate(statements):
+            if self.module.error_return and isinstance(statement, IRLabel):
+                self._java_labels.add(statement.name)
+                state = self._java_join(state, self._java_jumps.pop(statement.name, None))
+                continue
+            if state is None:
+                continue
+            if self.module.error_return and isinstance(statement, IRGoto):
+                if statement.name in self._java_labels:
+                    raise ValueError(f"Java adapter {name}: backward jump to {statement.name}")
+                self._java_jumps[statement.name] = self._java_join(self._java_jumps.get(statement.name), state)
+                state = None
+                continue
             nodes = [node for value in self._java_expressions(statement) for node in IRNode.walk_value(value)]
             throwing = [slot for node in nodes if (slot := self._java_throwing(node, environment))]
             slots = [slot for node in nodes if (slot := self._java_slot(node, environment))]
@@ -994,13 +1083,15 @@ class IRVerifier:
             if len(throwing) > 1:
                 raise ValueError(f"Java adapter {name}: {throwing[0]} and {throwing[1]} share one statement")
             if throwing:
-                if not state.pushed:
+                if state.pushed is not True:
                     raise ValueError(f"Java adapter {name}: {throwing[0]} runs outside its local frame")
                 if state.pending:
                     raise ValueError(
                         f"Java adapter {name}: owner {sorted(state.pending)[0]} is not registered before {throwing[0]}"
                     )
-                following = statements[index + 1] if index + 1 < len(statements) else None
+                call = next(node for node in nodes if self._java_throwing(node, environment))
+                after = self._java_after_call(statements, index, call)
+                following = statements[after] if after < len(statements) else None
                 if not self._java_exception_check(following, environment):
                     raise ValueError(f"Java adapter {name}: {throwing[0]} is not followed by its ExceptionCheck branch")
             if "PushLocalFrame" in slots:
@@ -1012,24 +1103,34 @@ class IRVerifier:
                     or statement.else_block is not None
                 ):
                     raise ValueError(f"Java adapter {name}: PushLocalFrame must be checked by its failure branch")
-                if state.pushed:
+                if state.pushed is not False:
                     raise ValueError(f"Java adapter {name}: PushLocalFrame runs inside a pushed frame")
                 if self._java_block(name, environment, statement.then_block.stmts, state) is not None:
                     raise ValueError(f"Java adapter {name}: a failed PushLocalFrame continues")
-                state = replace(state, pushed=True)
+                state = replace(state, pushed=True, frame_handles=frozenset())
                 continue
             for node in nodes:
+                if isinstance(node, IRBinOp) and node.op == "=" and isinstance(node.left, IRVar):
+                    state = state.stored(node.left.name, node.right)
                 if not isinstance(node, IRCall) or not isinstance(node.callee, str):
                     if self._java_slot(node, environment) == "PopLocalFrame":
-                        if not state.pushed:
+                        if state.pushed is not True:
                             raise ValueError(f"Java adapter {name}: PopLocalFrame pops a frame it did not push")
-                        state = replace(state, pushed=False)
+                        state = state.popped()
                     continue
                 if node.callee in self._REGISTER_ARITY and node.cleanup_slot is not None:
                     slot_name = node.cleanup_slot.name
                     state = replace(
                         state, registered=state.registered | {slot_name}, pending=state.pending - {slot_name}
                     )
+                if node.callee == "btrcJavaDiscardLocalFrame":
+                    if not (
+                        len(node.args) == 1
+                        and isinstance(node.args[0], IRVar)
+                        and node.args[0].name in state.frame_handles
+                    ):
+                        raise ValueError(f"Java adapter {name}: local frame cleanup does not own its frame")
+                    state = state.popped()
                 if node.callee == "btrcJavaTakeException":
                     popping = len(node.args) > 1 and isinstance(node.args[1], IRLiteral) and node.args[1].text != "0"
                     if popping != state.pushed:
@@ -1037,7 +1138,7 @@ class IRVerifier:
                             f"Java adapter {name}: an exception translation "
                             + ("pops a frame it did not push" if popping else "keeps its frame pushed")
                         )
-                    state = replace(state, pushed=False)
+                    state = state.popped()
             created = (
                 statement.name
                 if isinstance(statement, IRVarDecl)
@@ -1052,6 +1153,17 @@ class IRVerifier:
                 if isinstance(statement, IRAssign)
                 else None
             )
+            if isinstance(statement, IRVarDecl) and statement.native_slot:
+                state = replace(state, registered=state.registered | {created}, pending=state.pending - {created})
+            if created is not None:
+                acquired = (
+                    state.pushed is True
+                    and isinstance(value, IRVar)
+                    and value.name == environment
+                    and isinstance(statement, IRVarDecl)
+                    and statement.native_slot
+                )
+                state = state.stored(created, value, acquired=acquired)
             if (
                 created is not None
                 and state.pushed
@@ -1063,9 +1175,10 @@ class IRVerifier:
             ):
                 state = replace(state, pending=state.pending | {created})
             if isinstance(statement, IRReturn):
-                if state.pushed:
+                if state.pushed is not False:
                     raise ValueError(f"Java adapter {name} returns with its local frame pushed")
-                return None
+                state = None
+                continue
             if (
                 isinstance(statement, IRExprStmt)
                 and isinstance(statement.expr, IRCall)
@@ -1073,11 +1186,10 @@ class IRVerifier:
             ):
                 if statement.expr.callee == "__btrc_throw" and state.pushed:
                     raise ValueError(f"Java adapter {name} throws with its local frame pushed")
-                return None
+                state = None
+                continue
             if isinstance(statement, IRBlock):
                 state = self._java_block(name, environment, statement.stmts, state)
-                if state is None:
-                    return None
             elif isinstance(statement, IRIf):
                 then_state = self._java_block(name, environment, statement.then_block.stmts, state)
                 else_state = (
@@ -1085,18 +1197,9 @@ class IRVerifier:
                     if statement.else_block is None
                     else self._java_block(name, environment, statement.else_block.stmts, state)
                 )
-                if then_state is None or else_state is None:
-                    state = then_state or else_state
-                    if state is None:
-                        return None
-                elif then_state.pushed != else_state.pushed:
+                if then_state is not None and else_state is not None and then_state.pushed != else_state.pushed:
                     raise ValueError(f"Java adapter {name}: branches leave its local frame in different states")
-                else:
-                    state = JavaFrameState(
-                        then_state.pushed,
-                        then_state.registered & else_state.registered,
-                        then_state.pending | else_state.pending,
-                    )
+                state = self._java_join(then_state, else_state)
             elif not isinstance(statement, (IRVarDecl, IRAssign, IRExprStmt)):
                 raise ValueError(f"Java adapter {name}: unsupported {type(statement).__name__} in a JNI adapter")
         return state

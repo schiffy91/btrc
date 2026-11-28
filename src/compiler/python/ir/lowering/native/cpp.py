@@ -281,7 +281,6 @@ class CppNativeLowerer:
             attempt.append(IRReturn(IRLiteral("0")))
             body = [IRCxxExceptionBoundary(body=IRBlock(attempt), failure=IRBlock([IRReturn(IRLiteral("1"))]))]
         self._cxx_extern(native, adapter, CType("int"), cxx_parameters, body)
-        self._session.require_helper("__btrc_throw")
         c_parameters = list(parameters)
         statements = []
         call_arguments = [IRVar(parameter.name) for parameter in parameters]
@@ -326,12 +325,7 @@ class CppNativeLowerer:
                 IRBlock(
                     [
                         IRExprStmt(
-                            IRCall(
-                                "__btrc_throw",
-                                helper_ref="__btrc_throw",
-                                never_returns=True,
-                                args=[IRLiteral(json.dumps(f"C++ exception in {sdk_method.name}"))],
-                            )
+                            self._boundary.throw_call(IRLiteral(json.dumps(f"C++ exception in {sdk_method.name}")))
                         )
                     ]
                 ),

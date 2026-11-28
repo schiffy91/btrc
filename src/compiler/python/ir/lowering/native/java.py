@@ -12,6 +12,7 @@ from src.compiler.python.ir.nodes import (
     IRBinOp,
     IRBlock,
     IRCall,
+    IRCommaExpr,
     IRCast,
     IRDeref,
     IRExprStmt,
@@ -88,19 +89,37 @@ class JavaNativeLowerer:
 
     _JAVA_ENVIRONMENT = "__btrc_java_env"
 
-    @classmethod
-    def _java_env_call(cls, slot, *arguments):
-        """A call through the thread's JNI function table, by its JNI-spec slot name."""
-        environment = IRVar(cls._JAVA_ENVIRONMENT)
-        return IRCall(IRFieldAccess(IRDeref(environment), slot, arrow=True), [environment, *arguments])
+    def _java_env_call(self, slot, *arguments):
+        """A call through the current thread's JNI function table."""
+        environment = IRVar(self._JAVA_ENVIRONMENT)
+        call = IRCall(IRFieldAccess(IRDeref(environment), slot, arrow=True), [environment, *arguments])
+        if not self._session.module.error_return:
+            return call
+        # These three JNI operations inspect the environment or manage local
+        # handles. They never execute Java code or invoke a native user hook.
+        if slot in {"ExceptionCheck", "PushLocalFrame", "PopLocalFrame"}:
+            self._exceptions.native_leaf(call)
+        if slot == "PopLocalFrame":
+            return IRCommaExpr([IRBinOp(IRVar("__btrc_java_frame"), "=", IRLiteral("NULL")), call])
+        return call
+
+    def _java_frame_slot(self):
+        if not self._session.module.error_return:
+            return []
+        frame = IRVarDecl(CType("JNIEnv*"), "__btrc_java_frame", init=IRVar(self._JAVA_ENVIRONMENT))
+        return [frame, self._exceptions.native_slot(frame, None, "btrcJavaDiscardLocalFrame")]
 
     def _java_translate(self, pop, before=()):
         """F1: clear the pending Java exception, pop the frame when `pop`, and throw its message."""
-        self._session.require_helper("__btrc_throw")
         message = IRVar("__btrc_java_message")
         return IRBlock(
             [
                 *before,
+                *(
+                    [IRAssign(IRVar("__btrc_java_frame"), IRLiteral("NULL"))]
+                    if pop and self._session.module.error_return
+                    else []
+                ),
                 IRVarDecl(CType("char"), message.name, array_size=IRLiteral("1024")),
                 IRExprStmt(
                     IRCall(
@@ -108,7 +127,7 @@ class JavaNativeLowerer:
                         [IRVar(self._JAVA_ENVIRONMENT), IRLiteral("1" if pop else "0"), message, IRSizeof(message)],
                     )
                 ),
-                IRExprStmt(IRCall("__btrc_throw", [message], helper_ref="__btrc_throw", never_returns=True)),
+                IRExprStmt(self._boundary.throw_call(message)),
             ]
         )
 
@@ -203,6 +222,7 @@ class JavaNativeLowerer:
                     IRBinOp(self._java_env_call("PushLocalFrame", IRLiteral(str(capacity))), "!=", IRLiteral("0")),
                     self._java_translate(False),
                 ),
+                *self._java_frame_slot(),
                 IRVarDecl(
                     CType("jclass"),
                     "__btrc_java_owner",
@@ -241,9 +261,14 @@ class JavaNativeLowerer:
             slot = IRFieldAccess(IRIndex(arguments, IRLiteral(str(index))), self._JAVA_VALUES[kind][2])
             value = IRVar(parameter.name)
             if kind == "string":
-                statements.extend(
-                    [IRAssign(slot, IRCall("btrcJavaNewString", [environment, value])), self._java_check()]
-                )
+                call = IRCall("btrcJavaNewString", [environment, value])
+                if self._session.module.error_return:
+                    text = IRVar(f"__btrc_java_argument_{index}")
+                    statements.extend(
+                        [IRVarDecl(CType("jstring"), text.name, init=call), self._java_check(), IRAssign(slot, text)]
+                    )
+                else:
+                    statements.extend([IRAssign(slot, call), self._java_check()])
             elif kind == "object":
                 lease = leases[index]
                 statements.append(
@@ -320,7 +345,7 @@ class JavaNativeLowerer:
         statements.extend(
             [
                 slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(slot, value_type)),
+                self._boundary.protect_slot(slot, value_type),
                 IRIf(
                     IRBinOp(outcome, "!=", IRLiteral("NULL")),
                     IRBlock(
@@ -348,7 +373,7 @@ class JavaNativeLowerer:
         U+0000 has no BTRC spelling, so such a string throws after the copy is
         freed and the frame is popped.
         """
-        for helper in ("__btrc_string_alloc", "__btrc_safe_calloc", "__btrc_throw"):
+        for helper in ("__btrc_string_alloc", "__btrc_safe_calloc"):
             self._session.require_helper(helper)
         text, count, units, length = (
             IRVar("__btrc_java_text"),
@@ -363,14 +388,7 @@ class JavaNativeLowerer:
                 [
                     release_units,
                     IRExprStmt(self._java_env_call("PopLocalFrame", IRLiteral("NULL"))),
-                    IRExprStmt(
-                        IRCall(
-                            "__btrc_throw",
-                            [IRLiteral(json.dumps(message))],
-                            helper_ref="__btrc_throw",
-                            never_returns=True,
-                        )
-                    ),
+                    IRExprStmt(self._boundary.throw_call(IRLiteral(json.dumps(message)))),
                 ]
             )
 
@@ -433,17 +451,13 @@ class JavaNativeLowerer:
 
     def _java_span_bound(self, span, what):
         """A Span longer than a Java array can be throws before any JNI call."""
-        self._session.require_helper("__btrc_throw")
         return IRIf(
             IRBinOp(IRFieldAccess(span, "length"), ">", IRLiteral("(size_t)2147483647")),
             IRBlock(
                 [
                     IRExprStmt(
-                        IRCall(
-                            "__btrc_throw",
-                            [IRLiteral(json.dumps(f"{what}: a Java array holds at most 2147483647 elements"))],
-                            helper_ref="__btrc_throw",
-                            never_returns=True,
+                        self._boundary.throw_call(
+                            IRLiteral(json.dumps(f"{what}: a Java array holds at most 2147483647 elements"))
                         )
                     )
                 ]
@@ -503,6 +517,7 @@ class JavaNativeLowerer:
                     IRBinOp(self._java_env_call("PushLocalFrame", IRLiteral("2")), "!=", IRLiteral("0")),
                     self._java_translate(False),
                 ),
+                *self._java_frame_slot(),
             ]
         )
         returned = None
@@ -516,7 +531,7 @@ class JavaNativeLowerer:
             statements.extend(
                 [
                     slot,
-                    IRExprStmt(self._lifetime.register_cleanup_slot(slot, value_type)),
+                    self._boundary.protect_slot(slot, value_type),
                     IRAssign(result, IRCall(f"__btrc_unique_{symbol}_new", [])),
                     IRVarDecl(
                         CType("jweak"),
@@ -770,7 +785,7 @@ class JavaNativeLowerer:
                                 IRBlock(
                                     [
                                         IRExprStmt(self._lifetime.release_value(context, context_type)),
-                                        *self._exceptions.pop_try_frames(1),
+                                        *self._exceptions.leave_callback(),
                                     ]
                                 )
                             ),
@@ -868,7 +883,6 @@ class JavaNativeLowerer:
             )
             for parameter in parameters
         )
-        self._session.require_helper("__btrc_throw")
         taken = IRVar("taken")
         already = f"Java natives {natives.class_name} are already registered"
         body.extend(
@@ -878,18 +892,7 @@ class JavaNativeLowerer:
                 locked("pthread_mutex_unlock"),
                 IRIf(
                     taken,
-                    IRBlock(
-                        [
-                            IRExprStmt(
-                                IRCall(
-                                    "__btrc_throw",
-                                    [IRLiteral(json.dumps(already))],
-                                    helper_ref="__btrc_throw",
-                                    never_returns=True,
-                                )
-                            )
-                        ]
-                    ),
+                    IRBlock([IRExprStmt(self._boundary.throw_call(IRLiteral(json.dumps(already))))]),
                 ),
             ]
         )
@@ -903,6 +906,7 @@ class JavaNativeLowerer:
                     IRBinOp(self._java_env_call("PushLocalFrame", IRLiteral("2")), "!=", IRLiteral("0")),
                     self._java_translate(False),
                 ),
+                *self._java_frame_slot(),
                 IRVarDecl(
                     CType("jclass"),
                     "__btrc_java_owner",
@@ -979,9 +983,9 @@ class JavaNativeLowerer:
                     ),
                 ),
                 token_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(token_slot, token_type)),
+                self._boundary.protect_slot(token_slot, token_type),
                 context_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(context_slot, context_type)),
+                self._boundary.protect_slot(context_slot, context_type),
                 IRExprStmt(IRCall(f"{context_symbol}_activate", [context_value, scope])),
                 IRVarDecl(
                     holder_type,
@@ -1084,6 +1088,7 @@ class JavaNativeLowerer:
                     IRBinOp(self._java_env_call("PushLocalFrame", IRLiteral("2")), "!=", IRLiteral("0")),
                     IRBlock([unpin, restore, IRReturn(zero)]),
                 ),
+                *self._java_frame_slot(),
             ]
         )
         undo = []
@@ -1223,7 +1228,7 @@ class JavaNativeLowerer:
                 inner.extend(
                     [
                         slot,
-                        IRExprStmt(self._lifetime.register_cleanup_slot(slot, owner_type)),
+                        self._boundary.protect_slot(slot, owner_type),
                         IRIf(
                             IRBinOp(value, "!=", IRLiteral("NULL")),
                             IRBlock(
@@ -1239,7 +1244,7 @@ class JavaNativeLowerer:
                 arguments.append(owner)
                 managed.append((owner, owner_type))
             elif kind == "string":
-                inner.append(IRExprStmt(self._lifetime.register_cleanup_slot(strings[position], string_type)))
+                inner.append(self._boundary.protect_slot(strings[position], string_type))
                 arguments.append(value)
                 managed.append((value, string_type))
             elif kind.startswith("["):
@@ -1250,7 +1255,7 @@ class JavaNativeLowerer:
             CType(self._types.render(receiver_type)), "receiver", init=IRCall(f"{context_symbol}_enter", [context])
         )
         receiver = IRVar(receiver_slot.name)
-        inner.extend([receiver_slot, IRExprStmt(self._lifetime.register_cleanup_slot(receiver_slot, receiver_type))])
+        inner.extend([receiver_slot, self._boundary.protect_slot(receiver_slot, receiver_type)])
         result_type = signature.return_type
         result = IRVar("__btrc_java_value")
         returns_managed = method.result in ("string", "object")
@@ -1264,7 +1269,7 @@ class JavaNativeLowerer:
             )
             inner.append(result_slot)
             if returns_managed:
-                inner.append(IRExprStmt(self._lifetime.register_cleanup_slot(result_slot, result_type)))
+                inner.append(self._boundary.protect_slot(result_slot, result_type))
         entered = IRVar("__btrc_java_entered")
         inner.append(IRVarDecl(CType("bool"), entered.name, init=IRBinOp(receiver, "!=", IRLiteral("NULL"))))
         call = IRCall(f"{natives.interface}_{method.name}", [receiver, *arguments])
@@ -1321,7 +1326,7 @@ class JavaNativeLowerer:
             if returns_managed
             else []
         )
-        leaving = [*cleanup, *self._exceptions.pop_try_frames(1)]
+        leaving = [*cleanup, *self._exceptions.leave_callback()]
         out = IRVar("__btrc_java_out")
         if method.result == "string":
             inner.extend(
@@ -1420,7 +1425,7 @@ class JavaNativeLowerer:
                                     IRBlock(
                                         [
                                             IRExprStmt(IRCall(f"{context_symbol}_leave", [context])),
-                                            *self._exceptions.pop_try_frames(1),
+                                            *self._exceptions.leave_callback(),
                                         ]
                                     )
                                 )
@@ -1436,7 +1441,7 @@ class JavaNativeLowerer:
                                 message,
                                 IRSizeof(message),
                                 IRLiteral('"%s"'),
-                                IRFieldAccess(IRVar("__btrc_tls"), "error_msg"),
+                                self._exceptions.native_failure_message(),
                             ],
                         )
                     ),

@@ -297,6 +297,13 @@ static void javaDescribe(JNIEnv* env, jthrowable thrown, const char* prefix, cha
 	(*env)->PopLocalFrame(env, NULL);
 }
 
+void btrcJavaDiscardLocalFrame(void* frame) {
+	if (frame == NULL) { return; }
+	JNIEnv* env = (JNIEnv*)frame;
+	if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); }
+	(*env)->PopLocalFrame(env, NULL);
+}
+
 void btrcJavaTakeException(JNIEnv* env, int pop, char* message, size_t capacity) {
 	jthrowable thrown = (*env)->ExceptionOccurred(env);
 	if (thrown == NULL) { javaAbort("no Java exception is pending"); }

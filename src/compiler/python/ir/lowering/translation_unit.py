@@ -509,6 +509,7 @@ class TranslationUnitLowerer:
                 ):
                     continue
                 if isinstance(getattr(decl, "source_file", None), NativeHeaderSource):
+                    before = len(self._session.module.function_defs)
                     if (
                         isinstance(decl, VarDeclStmt)
                         and (
@@ -537,6 +538,9 @@ class TranslationUnitLowerer:
                         self._session.module.native_external_names.add(decl.name)
                         self._native_c.emit_native_adapter(decl)
                         native_adapters.add(decl.name)
+                    if self._session.module.error_return:
+                        for adapter in self._session.module.function_defs[before:]:
+                            adapter.role = "native_adapter"
                     continue
                 if isinstance(decl, ImportDecl):
                     continue

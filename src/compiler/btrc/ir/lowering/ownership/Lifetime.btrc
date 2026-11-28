@@ -1131,6 +1131,8 @@ class ManagedLifetimeLowerer {
 	/* Leave a call with no typed value unguarded: only a foreign function has
 	 * one, and an error a callback raises under it, with no frame waiting, is
 	 * reported where the callback returns to it (section 3.2). */
+	public bool contained(IRNode call) { return self.containedCalls.has(call); }
+
 	public void contain(IRNode call) {
 		if (self.errorReturn) { self.containedCalls.put(call, true); }
 	}

@@ -338,7 +338,8 @@ def test_native_callback_rejects_unmapped_payload(callback_project, native_compi
     assert message in str(compiled.failure) + str(compiled.diagnostics)
 
 
-def test_native_callback_contains_failure(callback_project, native_compile):
+@pytest.mark.parametrize("error_return", [False, True])
+def test_native_callback_contains_failure(callback_project, native_compile, error_return):
     source, sdk, triple = callback_project
     source.write_text(
         """import ./Foundation.btrc;
@@ -358,7 +359,7 @@ int main() {
 """,
         encoding="utf-8",
     )
-    compiled = native_compile(source)
+    compiled = native_compile(source, error_return=error_return)
     assert compiled.successful, (compiled.failure, compiled.diagnostics)
     ran = run_native_executable(
         compiled.c_source,
@@ -370,6 +371,46 @@ int main() {
         expected_failure="BTRC native callback failed: expected callback error",
     )
     assert "callback cleaned\n" in ran.stderr
+
+
+def test_native_callback_restores_error_after_reentry(callback_project, native_compile):
+    source, sdk, triple = callback_project
+    root = source.parent.parent
+    (root / "Foundation.h").write_text(
+        """#include <assert.h>
+static void (*raiseError)(void);
+static inline void installFailure(void (*callback)(void)) { raiseError = callback; }
+static inline int VisitNow(int value, int (*callback)(int, void*), void* context) {
+    raiseError();
+    assert(callback(value, context) == value + 1);
+    return 0;
+}
+""",
+        encoding="utf-8",
+    )
+    source.write_text(
+        """import ./Foundation.btrc;
+extern void installFailure(CFunction<void> callback);
+void fail() { throw "original"; }
+class Visitor implements IVisitor {
+    public int invoke(int value) {
+        try { throw "nested"; }
+        catch (string error) { assert(error == "nested"); }
+        return value + 1;
+    }
+}
+int main() {
+    installFailure(fail);
+    try { VisitNow(7, Visitor()); }
+    catch (string error) { assert(error == "original"); return 0; }
+    return 1;
+}
+""",
+        encoding="utf-8",
+    )
+    compiled = native_compile(source, error_return=True)
+    assert compiled.successful, (compiled.failure, compiled.diagnostics)
+    run_native_executable(compiled.c_source, root, sdk, triple, False, frameworks=())
 
 
 @pytest.mark.parametrize(
@@ -495,6 +536,52 @@ int main() {
     compiled = native_compile(source)
     assert compiled.successful, (compiled.failure, compiled.diagnostics)
     run_native_executable(compiled.c_source, root, sdk, triple, True, frameworks=())
+
+
+def test_native_resource_result_is_owned_before_the_foreign_guard(resource_project, native_compile):
+    source, sdk, triple = resource_project
+    root = source.parent.parent
+    header = root / "Foundation.h"
+    header.write_text(
+        header.read_text()
+        + """
+static void (*failCallback)(void);
+static inline void installFailure(void (*callback)(void)) { failCallback = callback; }
+static inline WidgetRef MakeWithHook(WidgetRef source) {
+    failCallback();
+    return WidgetCreate(WidgetRead(source) + 1);
+}
+""",
+        encoding="utf-8",
+    )
+    manifest = root / "btrc.toml"
+    manifest.write_text(
+        manifest.read_text()
+        .replace("symbols = [", 'symbols = ["MakeWithHook", ')
+        .replace("owned-results = [", 'owned-results = ["MakeWithHook", ')
+        .replace("borrowed-parameters = [", 'borrowed-parameters = ["MakeWithHook.source", '),
+        encoding="utf-8",
+    )
+    source.write_text(
+        """import ./Foundation.btrc;
+extern void installFailure(CFunction<void> callback);
+void fail() { throw "inside native"; }
+int main() {
+    installFailure(fail);
+    try { var input = WidgetCreate(4); MakeWithHook(input); }
+    catch (string error) {
+        assert(error == "inside native");
+        assert(WidgetLive() == 0 && WidgetDestroyed() == 2);
+        return 0;
+    }
+    return 1;
+}
+""",
+        encoding="utf-8",
+    )
+    compiled = native_compile(source, error_return=True)
+    assert compiled.successful, (compiled.failure, compiled.diagnostics)
+    run_native_executable(compiled.c_source, root, sdk, triple, False, frameworks=())
 
 
 @pytest.mark.parametrize("borrowed_source", [False, True])

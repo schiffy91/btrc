@@ -12,12 +12,36 @@ import ../Model.btrc;
  * names owners created inside the frame that no cleanup slot protects yet. */
 class JavaFrameState {
 	public bool pushed = false;
+	public bool maybePushed = false;
+	/* env while the frame is pushed and NULL on every path where it has popped. */
+	public Map<string, bool> frameHandles = {};
+	public Map<string, bool> nullHandles = {};
+
+	public void store(string name, IRNode? value, bool acquired) {
+		bool isNull = value != null && ((value.kind == IRK_LITERAL && value.text == "NULL") || (value.kind == IRK_VAR && self.nullHandles.has(value.name)));
+		bool valid = acquired || (value != null && value.kind == IRK_VAR && self.frameHandles.has(value.name)) || (!self.pushed && isNull);
+		if (valid) { self.frameHandles.put(name, true); }
+		else if (self.frameHandles.has(name)) { self.frameHandles.remove(name); }
+		if (isNull) { self.nullHandles.put(name, true); }
+		else if (self.nullHandles.has(name)) { self.nullHandles.remove(name); }
+	}
+
+	public void popped() {
+		self.pushed = false;
+		self.maybePushed = false;
+		self.frameHandles.clear();
+		for name in self.nullHandles.keys() { self.frameHandles.put(name, true); }
+	}
+
 	public Map<string, bool> registered = {};
 	public Map<string, bool> pending = {};
 
 	public JavaFrameState copy() {
 		var state = JavaFrameState();
 		state.pushed = self.pushed;
+		state.maybePushed = self.maybePushed;
+		for name in self.frameHandles.keys() { state.frameHandles.put(name, true); }
+		for name in self.nullHandles.keys() { state.nullHandles.put(name, true); }
 		for name in self.registered.keys() { state.registered.put(name, true); }
 		for name in self.pending.keys() { state.pending.put(name, true); }
 		return state;
@@ -38,6 +62,9 @@ class JavaAdapterValidator {
 	private IRModule module;
 	private string environment = "";
 	private string name = "";
+	private string errorState = "";
+	private Map<string, JavaFrameState> jumps = {};
+	private Map<string, bool> labels = {};
 
 	public JavaAdapterValidator(IRModule module) { self.module = module; }
 
@@ -56,8 +83,12 @@ class JavaAdapterValidator {
 			if (environment.isEmpty()) { continue; }
 			self.environment = environment;
 			self.name = definition.name;
+			self.errorState = definition.errorState;
+			self.jumps.clear();
+			self.labels.clear();
 			try {
 				JavaFrameState? state = self.walk(definition.body.stmts(), JavaFrameState());
+				if (self.jumps.length > 0) { return f"Java adapter {self.name}: jump target {self.jumps.keys().get(0)} is missing"; }
 				if (state != null && state.pushed) { return f"Java adapter {self.name} returns with its local frame pushed"; }
 			} catch (string problem) { return problem; }
 		}
@@ -125,10 +156,10 @@ class JavaAdapterValidator {
 		return values;
 	}
 
-	/* Every call inside one expression, outer before inner. */
+	/* Every call and assignment inside one expression, in traversal order. */
 	private void gather(IRNode? node, Vector<IRNode> calls) {
 		if (node == null) { return; }
-		if (node.kind == IRK_CALL) { calls.push(node); }
+		if (node.kind == IRK_CALL || (node.kind == IRK_BINOP && node.op == "=")) { calls.push(node); }
 		int domain = node.payloadDomain();
 		self.gather(node.left, calls);
 		self.gather(node.right, calls);
@@ -162,18 +193,74 @@ class JavaAdapterValidator {
 		return sorted.get(0);
 	}
 
+	private JavaFrameState? join(JavaFrameState? left, JavaFrameState? right) {
+		if (left == null) { return right; }
+		if (right == null) { return left; }
+		var merged = JavaFrameState();
+		merged.pushed = left.pushed || right.pushed;
+		merged.maybePushed = left.maybePushed || right.maybePushed || left.pushed != right.pushed;
+		for name in left.registered.keys() { if (right.registered.has(name)) { merged.registered.put(name, true); } }
+		for name in left.pending.keys() { merged.pending.put(name, true); }
+		for name in right.pending.keys() { merged.pending.put(name, true); }
+		for name in left.frameHandles.keys() { if (right.frameHandles.has(name)) { merged.frameHandles.put(name, true); } }
+		for name in left.nullHandles.keys() { if (right.nullHandles.has(name)) { merged.nullHandles.put(name, true); } }
+		return merged;
+	}
+
+	private bool stateField(IRNode? node, string field) {
+		if (node == null || node.kind != IRK_FIELD_ACCESS) { return false; }
+		var projection = (IRProjectionPayload)node.payload;
+		return projection.arrow && projection.field == field && projection.obj.kind == IRK_VAR && projection.obj.name == self.errorState;
+	}
+
+	/* Only the wait decrement and the guard of this JNI call may precede its ExceptionCheck. */
+	private int afterCall(Vector<IRNode> statements, int index, IRNode call) {
+		string unwind = ((IRCallPayload)call.payload).unwind;
+		if (!self.module.errorReturn || unwind.isEmpty()) { return index + 1; }
+		int after = index + 1;
+		if (after < statements.length && statements.get(after).kind == IRK_EXPR_STMT) {
+			IRNode? step = statements.get(after).expr;
+			if (step != null && step.kind == IRK_UNARYOP && step.op == "--" && self.stateField(((IRUnaryPayload)step.payload).operand, "foreign_wait")) { after++; }
+		}
+		if (after < statements.length && statements.get(after).kind == IRK_IF) {
+			var guard = (IRControlPayload)statements.get(after).payload;
+			var targets = guard.thenBlock.stmts();
+			if (self.stateField(guard.condition, "error_pending") && guard.elseBlock == null && targets.length == 1 && targets.get(0).kind == IRK_GOTO && targets.get(0).name == unwind) { return after + 1; }
+		}
+		return index + 1;
+	}
+
 	/* Walk one statement list: the state where it falls through, or null when it never does. */
 	private JavaFrameState? walk(Vector<IRNode> statements, JavaFrameState entry) {
 		JavaFrameState state = entry.copy();
+		bool live = true;
 		for index in range(statements.length) {
 			IRNode statement = statements.get(index);
+			if (self.module.errorReturn && statement.kind == IRK_LABEL) {
+				self.labels.put(statement.name, true);
+				if (self.jumps.has(statement.name)) {
+					var reached = self.join(live ? state : null, self.jumps.get(statement.name));
+					self.jumps.remove(statement.name);
+					if (reached != null) { state = reached.copy(); live = true; }
+				}
+				continue;
+			}
+			if (!live) { continue; }
+			if (self.module.errorReturn && statement.kind == IRK_GOTO) {
+				if (self.labels.has(statement.name)) { throw f"Java adapter {self.name}: backward jump to {statement.name}"; }
+				var incoming = self.jumps.has(statement.name) ? self.join(self.jumps.get(statement.name), state) : state;
+				if (incoming != null) { self.jumps.put(statement.name, incoming.copy()); }
+				live = false;
+				continue;
+			}
 			Vector<IRNode> calls = [];
 			for expression in self.expressions(statement) { self.gather(expression, calls); }
 			Vector<string> throwing = [];
 			bool pushes = false;
+			int afterThrowing = index + 1;
 			for call in calls {
 				string name = self.throwing(call);
-				if (!name.isEmpty()) { throwing.push(name); }
+				if (!name.isEmpty()) { throwing.push(name); afterThrowing = self.afterCall(statements, index, call); }
 				if (self.slot(call) == "PushLocalFrame") { pushes = true; }
 			}
 			/* Arrays copy through Get/Set<X>ArrayRegion or borrow through
@@ -185,9 +272,9 @@ class JavaAdapterValidator {
 			}
 			if (throwing.length > 1) { throw f"Java adapter {self.name}: {throwing.get(0)} and {throwing.get(1)} share one statement"; }
 			if (throwing.length == 1) {
-				if (!state.pushed) { throw f"Java adapter {self.name}: {throwing.get(0)} runs outside its local frame"; }
+				if (!state.pushed || state.maybePushed) { throw f"Java adapter {self.name}: {throwing.get(0)} runs outside its local frame"; }
 				if (state.pending.length > 0) { throw f"Java adapter {self.name}: owner {self.firstName(state.pending)} is not registered before {throwing.get(0)}"; }
-				IRNode? following = index + 1 < statements.length ? statements.get(index + 1) : null;
+				IRNode? following = afterThrowing < statements.length ? statements.get(afterThrowing) : null;
 				if (!self.exceptionCheck(following)) { throw f"Java adapter {self.name}: {throwing.get(0)} is not followed by its ExceptionCheck branch"; }
 			}
 			if (pushes) {
@@ -200,14 +287,19 @@ class JavaAdapterValidator {
 				if (state.pushed) { throw f"Java adapter {self.name}: PushLocalFrame runs inside a pushed frame"; }
 				if (self.walk(((IRControlPayload)statement.payload).thenBlock.stmts(), state) != null) { throw f"Java adapter {self.name}: a failed PushLocalFrame continues"; }
 				state.pushed = true;
+				state.frameHandles.clear();
 				continue;
 			}
 			for call in calls {
+				if (call.kind != IRK_CALL) {
+					if (call.left != null && call.left.kind == IRK_VAR) { state.store(call.left.name, call.right, false); }
+					continue;
+				}
 				string callee = ((IRCallPayload)call.payload).callee;
 				if (callee.isEmpty()) {
 					if (self.slot(call) == "PopLocalFrame") {
-						if (!state.pushed) { throw f"Java adapter {self.name}: PopLocalFrame pops a frame it did not push"; }
-						state.pushed = false;
+						if (!state.pushed || state.maybePushed) { throw f"Java adapter {self.name}: PopLocalFrame pops a frame it did not push"; }
+						state.popped();
 					}
 					continue;
 				}
@@ -216,10 +308,16 @@ class JavaAdapterValidator {
 					state.registered.put(registered.name, true);
 					if (state.pending.has(registered.name)) { state.pending.remove(registered.name); }
 				}
+				if (callee == "btrcJavaDiscardLocalFrame") {
+					if (call.args().length != 1 || call.args().get(0).kind != IRK_VAR || !state.frameHandles.has(call.args().get(0).name)) {
+						throw f"Java adapter {self.name}: local frame cleanup does not own its frame";
+					}
+					state.popped();
+				}
 				if (callee == "btrcJavaTakeException") {
 					bool popping = call.args().length > 1 && call.args().get(1).kind == IRK_LITERAL && call.args().get(1).text != "0";
-					if (popping != state.pushed) { throw f"Java adapter {self.name}: an exception translation " + (popping ? "pops a frame it did not push" : "keeps its frame pushed"); }
-					state.pushed = false;
+					if (state.maybePushed || popping != state.pushed) { throw f"Java adapter {self.name}: an exception translation " + (popping ? "pops a frame it did not push" : "keeps its frame pushed"); }
+					state.popped();
 				}
 			}
 			string created = "";
@@ -229,46 +327,45 @@ class JavaAdapterValidator {
 				IRNode? target = ((IRValuePayload)statement.payload).target;
 				if (target != null && target.kind == IRK_VAR) { created = target.name; value = ((IRValuePayload)statement.payload).value; }
 			}
+			bool nativeSlot = statement.kind == IRK_VAR_DECL && ((IRDeclarationPayload)statement.payload).nativeSlot;
+			if (nativeSlot) {
+				state.registered.put(created, true);
+				if (state.pending.has(created)) { state.pending.remove(created); }
+			}
+			if (!created.isEmpty()) { state.store(created, value, nativeSlot && state.pushed && !state.maybePushed && value != null && value.kind == IRK_VAR && value.name == self.environment); }
 			if (!created.isEmpty() && state.pushed && value != null && value.kind == IRK_CALL) {
 				string constructor = ((IRCallPayload)value.payload).callee;
 				if (constructor.startsWith("__btrc_unique_") && constructor.endsWith("_new") && !state.registered.has(created)) { state.pending.put(created, true); }
 			}
 			if (statement.kind == IRK_RETURN) {
 				if (state.pushed) { throw f"Java adapter {self.name} returns with its local frame pushed"; }
-				return null;
+				live = false;
+				continue;
 			}
 			if (statement.kind == IRK_EXPR_STMT && statement.expr != null && statement.expr.kind == IRK_CALL && ((IRCallPayload)statement.expr.payload).neverReturns) {
 				if (((IRCallPayload)statement.expr.payload).callee == "__btrc_throw" && state.pushed) { throw f"Java adapter {self.name} throws with its local frame pushed"; }
-				return null;
+				live = false;
+				continue;
 			}
 			if (statement.kind == IRK_BLOCK) {
 				JavaFrameState? inner = self.walk(statement.stmts(), state);
-				if (inner == null) { return null; }
+				if (inner == null) { live = false; continue; }
 				state = inner.copy();
 			} else if (statement.kind == IRK_IF) {
 				JavaFrameState? thenState = self.walk(((IRControlPayload)statement.payload).thenBlock.stmts(), state);
 				IRNode? elseBlock = ((IRControlPayload)statement.payload).elseBlock;
 				JavaFrameState? elseState = elseBlock == null ? state.copy() : self.walk(elseBlock.stmts(), state);
-				if (thenState == null) {
-					if (elseState == null) { return null; }
-					state = elseState.copy();
-				} else if (elseState == null) {
-					state = thenState.copy();
-				} else if (thenState.pushed != elseState.pushed) {
+				if (thenState != null && elseState != null && (thenState.pushed != elseState.pushed || thenState.maybePushed != elseState.maybePushed)) {
 					throw f"Java adapter {self.name}: branches leave its local frame in different states";
-				} else {
-					var merged = JavaFrameState();
-					merged.pushed = thenState.pushed;
-					for name in thenState.registered.keys() { if (elseState.registered.has(name)) { merged.registered.put(name, true); } }
-					for name in thenState.pending.keys() { merged.pending.put(name, true); }
-					for name in elseState.pending.keys() { merged.pending.put(name, true); }
-					state = merged;
 				}
+				var merged = self.join(thenState, elseState);
+				if (merged == null) { live = false; }
+				else { state = merged.copy(); }
 			} else if (statement.kind != IRK_VAR_DECL && statement.kind != IRK_ASSIGN && statement.kind != IRK_EXPR_STMT) {
 				throw f"Java adapter {self.name}: unsupported {self.kindName(statement.kind)} in a JNI adapter";
 			}
 		}
-		return state;
+		return live ? state : null;
 	}
 
 	private string kindName(int kind) {

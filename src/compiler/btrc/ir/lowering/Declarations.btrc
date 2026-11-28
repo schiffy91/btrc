@@ -311,7 +311,11 @@ class DeclarationLowerer {
 			/* Native declarations belong to the program unit. */
 			if (self.context.declarationsElsewhere && !self.context.ownedGroup.isEmpty()) { continue; }
 			DeclarationOwnershipScope nativeScope = self.context.beginOwnership(m, "");
+			int firstAdapter = m.functions.length;
 			self.emitNativeDeclaration(imported, m, nativeAdapters, nativeConstants);
+			if (self.managedLifetime.errorReturn) {
+				for (int index = firstAdapter; index < m.functions.length; index++) { m.functions.get(index).role = "native_adapter"; }
+			}
 			self.context.endOwnership(m, nativeScope);
 		}
 		Map<string, bool> externallyDefinedGlobals = {};
