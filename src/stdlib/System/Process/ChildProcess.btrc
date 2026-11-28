@@ -86,6 +86,37 @@ class ChildProcess {
 
 	class void validateEnvironment(Vector<string> environment, Vector<string> unsetEnvironment) { ProcessHostProvider.validateEnvironment(environment, unsetEnvironment); }
 
+	/* The file run() would execute for `executable` in a child started in
+	 * `cwd` with `environment`: a name holding a separator is taken relative
+	 * to `cwd`, any other is searched on the child's PATH. Null when no PATH
+	 * directory holds it. */
+	class string? findExecutable(string executable, string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) {
+		if (executable == null || executable.isEmpty()) {
+			throw "executable cannot be empty";
+		}
+		ProcessHostProvider.validateEnvironment(environment, unsetEnvironment);
+		string found = ProcessHostProvider.findExecutable(executable, cwd == null ? "" : cwd, environment, unsetEnvironment);
+		return found.isEmpty() ? null : found;
+	}
+
+	/* Whether `assignment` is a child environment entry `name=value` for
+	 * `name`, compared as the host compares variable names. */
+	class bool assignmentHasName(string assignment, string name) {
+		if (assignment == null || name == null || name.isEmpty()) { return false; }
+		return ProcessHostProvider.assignmentHasName(assignment, name);
+	}
+
+	/* The descriptor number from which a child must close everything it
+	 * inherited, as run() does after fork, for a native launcher that forks
+	 * on its own. Throws when the process's descriptor limit is unreadable. */
+	class int descriptorCloseBound() {
+		int bound = ProcessHostProvider.descriptorCloseBound();
+		if (bound < 0) {
+			throw "Cannot read the process's descriptor limit";
+		}
+		return bound;
+	}
+
 	class ExecResult failure(string command, string message) { return ExecResult(127, "", message, command); }
 
 	class bool validOutputs(CommandOutput stdout, CommandOutput stderr) {

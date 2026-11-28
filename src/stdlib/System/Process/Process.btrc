@@ -16,6 +16,8 @@ class Process {
 
 	class BackgroundProcess start(string executable, Vector<string> arguments = [], Vector<string> environment = [], Vector<string> unsetEnvironment = [], string cwd = "", CommandOutput stdout = COMMAND_OUTPUT_STREAM, CommandOutput stderr = COMMAND_OUTPUT_STREAM, ChildStdin stdinMode = CHILD_STDIN_INHERIT, bool killOnDrop = false) { return BackgroundProcess.start(executable, arguments, environment=environment, unsetEnvironment=unsetEnvironment, cwd=cwd, stdout=stdout, stderr=stderr, stdinMode=stdinMode, killOnDrop=killOnDrop); }
 
+	class string? findExecutable(string executable, string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) { return ChildProcess.findExecutable(executable, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment); }
+
 	class PipeProcess pipe(string executable, Vector<string> arguments = [], string errorLog = "", string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) { return PipeProcess(executable, arguments, errorLog=errorLog, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment); }
 
 	class void exec(Vector<string> command, string argv0 = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) {
