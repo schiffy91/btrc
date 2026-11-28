@@ -88,6 +88,22 @@ class CallableConditionalCapture {
 }
 
 
+class CallableEvaluationFrame {
+	public Node? node;
+	public int phase;
+	public CallableFlowSnapshot? entry;
+	public CallableFlowSnapshot? branch;
+	public int abi;
+
+	public CallableEvaluationFrame(Node? node, int phase) {
+		self.node = node;
+		self.phase = phase;
+		self.entry = null;
+		self.branch = null;
+		self.abi = 0;
+	}
+}
+
 class CallableFlowState {
 	private Map<string, bool> ownedBindings;
 	private Map<string, bool> ambiguousBindings;
@@ -576,163 +592,164 @@ class CallableFlowState {
 		return 2;
 	}
 
-	private void evaluateAssignmentTarget(Node? target, CallableValueSemantics values, CallableBoundaryContext context) {
-		if (target == null) { return; }
-		if (target.kind == NK_FIELD_ACCESS_EXPR) {
-			self.evaluateExpression(target.obj, values, context);
-		} else if (target.kind == NK_INDEX_EXPR) {
-			self.evaluateExpression(target.obj, values, context);
-			self.evaluateExpression(target.index, values, context);
-		} else if (target.kind == NK_UNARY_EXPR && target.op == "*") {
-			self.evaluateExpression(target.operand, values, context);
-		}
-	}
-
-	/* Evaluate each left operand before its right. A short-circuit RHS joins
-	 * the state in which it ran with the one in which it was skipped. */
-	private int evaluateBinary(Node root, CallableValueSemantics values, CallableBoundaryContext context) {
-		Vector<Node> nodes = [root];
-		Vector<int> phases = [0];
-		Vector<CallableFlowSnapshot> skipped = [];
-		Vector<int> leftAbis = [];
-		int abi = 0;
-		while (nodes.length > 0) {
-			Node node = nodes.get(nodes.length - 1);
-			int phase = phases.pop();
-			bool conditional = node.op == "??" || node.op == "&&" || node.op == "||";
-			if (phase == 2) {
-				nodes.pop();
-				if (conditional) {
-					CallableFlowSnapshot skippedRight = skipped.pop();
-					Vector<CallableFlowSnapshot> outcomes = [skippedRight, self.snapshot()];
-					self.join(outcomes);
-					int leftAbi = leftAbis.pop();
-					abi = node.op == "??" ? self.joinedAbi(leftAbi, abi) : 0;
-				} else { abi = 0; }
-				continue;
-			}
-			phases.push(phase + 1);
-			Node? child = node.left;
-			if (phase == 1) {
-				if (conditional) {
-					skipped.push(self.snapshot());
-					leftAbis.push(abi);
-				}
-				child = node.right;
-			}
-			if (child != null && child.kind == NK_BINARY_EXPR) {
-				nodes.push(child);
-				phases.push(0);
-			} else { abi = self.evaluateExpression(child, values, context); }
-		}
-		return abi;
-	}
-
-	private int evaluateExpression(Node? expression, CallableValueSemantics values, CallableBoundaryContext context) {
-		if (expression == null) { return 0; }
-		/* Context is a read-only view of this flow state's maps. Snapshot/restore
-		 * mutates those maps in place, so every recursive query observes the exact
-		 * current flow without rebuilding the complete environment. */
-		CallableBoundaryContext currentContext = context;
+	/* The operands an expression evaluates, in language order. */
+	private Vector<Node?> evaluationOperands(Node expression) {
+		Vector<Node?> operands = [];
 		if (expression.kind == NK_ASSIGN_EXPR) {
-			self.evaluateAssignmentTarget(expression.target, values, currentContext);
-			int valueAbi = self.evaluateExpression(expression.valueNode, values, currentContext);
-			CallableBoundaryContext assignmentContext = currentContext;
-			if (expression.op == "=" && expression.target != null && expression.target.kind == NK_IDENTIFIER && assignmentContext.hasVariable(expression.target.name) && values.callableType(assignmentContext.variableType(expression.target.name), assignmentContext) && values.lexicalIdentifier(expression.target.name, assignmentContext)) {
-				self.setBindingAbi(expression.target.name, valueAbi);
+			Node? target = expression.target;
+			if (target != null) {
+				if (target.kind == NK_FIELD_ACCESS_EXPR) {
+					operands.push(target.obj);
+				} else if (target.kind == NK_INDEX_EXPR) {
+					operands.push(target.obj);
+					operands.push(target.index);
+				} else if (target.kind == NK_UNARY_EXPR && target.op == "*") {
+					operands.push(target.operand);
+				}
+			}
+			operands.push(expression.valueNode);
+		} else if (expression.kind == NK_CALL_EXPR) {
+			operands.push(expression.callee);
+			for argument in expression.args() { operands.push(argument); }
+		} else if (expression.kind == NK_NEW_EXPR) {
+			for argument in expression.args() { operands.push(argument); }
+		} else if (expression.kind == NK_FIELD_ACCESS_EXPR) {
+			operands.push(expression.obj);
+		} else if (expression.kind == NK_INDEX_EXPR) {
+			operands.push(expression.obj);
+			operands.push(expression.index);
+		} else if (expression.kind == NK_COMMA_EXPR || expression.kind == NK_LIST_LITERAL || expression.kind == NK_BRACE_INITIALIZER || expression.kind == NK_TUPLE_LITERAL) {
+			for element in expression.elements() { operands.push(element); }
+		} else if (expression.kind == NK_MAP_LITERAL) {
+			for entry in expression.entries() {
+				operands.push(entry.key);
+				operands.push(entry.valueNode);
+			}
+		} else if (expression.kind == NK_F_STRING_LITERAL) {
+			for part in expression.parts() {
+				if (part.kind == NK_F_STRING_EXPR) { operands.push(part.expression); }
+			}
+		} else if (expression.kind == NK_SPAWN_EXPR) {
+			operands.push(expression.fn);
+		} else if (expression.kind == NK_CAST_EXPR) {
+			operands.push(expression.expr);
+		} else if (expression.kind == NK_UNARY_EXPR) {
+			operands.push(expression.operand);
+		}
+		return operands;
+	}
+
+	private void pushEvaluation(Vector<CallableEvaluationFrame> frames, Node? operand) {
+		frames.push(CallableEvaluationFrame(operand, 0));
+	}
+
+	/* Evaluate the operands left to right with an explicit frame stack, so
+	 * nesting depth costs heap rather than the host stack. A frame returns
+	 * to its own phase after the operands it pushed have run; the result
+	 * register carries the last operand's ABI. A short-circuit right operand
+	 * joins the state in which it ran with the one in which it was skipped. */
+	private int evaluateExpression(Node? expression, CallableValueSemantics values, CallableBoundaryContext context) {
+		Vector<CallableEvaluationFrame> frames = [];
+		self.pushEvaluation(frames, expression);
+		int result = 0;
+		while (frames.length > 0) {
+			CallableEvaluationFrame frame = frames.pop();
+			result = self.advanceEvaluation(frame, result, frames, values, context);
+		}
+		return result;
+	}
+
+	private int advanceEvaluation(CallableEvaluationFrame frame, int result, Vector<CallableEvaluationFrame> frames, CallableValueSemantics values, CallableBoundaryContext context) {
+		Node? current = frame.node;
+		if (current == null) { return 0; }
+		Node expression = current;
+		if (expression.kind == NK_TERNARY_EXPR) {
+			if (frame.phase == 0) {
+				frame.phase = 1;
+				frames.push(frame);
+				self.pushEvaluation(frames, expression.condition);
+			} else if (frame.phase == 1) {
+				frame.branch = self.snapshot();
+				frame.phase = 2;
+				frames.push(frame);
+				self.pushEvaluation(frames, expression.trueExpr);
+			} else if (frame.phase == 2) {
+				frame.abi = result;
+				frame.entry = self.snapshot();
+				CallableFlowSnapshot? branchEntry = frame.branch;
+				if (branchEntry != null) { self.restore(branchEntry); }
+				frame.phase = 3;
+				frames.push(frame);
+				self.pushEvaluation(frames, expression.falseExpr);
+			} else {
+				CallableFlowSnapshot falseFlow = self.snapshot();
+				CallableFlowSnapshot? trueFlow = frame.entry;
+				Vector<CallableFlowSnapshot> branches = [];
+				if (trueFlow != null) { branches.push(trueFlow); }
+				branches.push(falseFlow);
+				self.join(branches);
+				return self.joinedAbi(frame.abi, result);
+			}
+			return 0;
+		}
+		if (expression.kind == NK_BINARY_EXPR) {
+			bool conditional = expression.op == "??" || expression.op == "&&" || expression.op == "||";
+			if (frame.phase == 0) {
+				frame.phase = 1;
+				frames.push(frame);
+				self.pushEvaluation(frames, expression.left);
+			} else if (frame.phase == 1) {
+				if (conditional) {
+					frame.entry = self.snapshot();
+					frame.abi = result;
+				}
+				frame.phase = 2;
+				frames.push(frame);
+				self.pushEvaluation(frames, expression.right);
+			} else if (conditional) {
+				CallableFlowSnapshot? skippedRight = frame.entry;
+				Vector<CallableFlowSnapshot> outcomes = [];
+				if (skippedRight != null) { outcomes.push(skippedRight); }
+				outcomes.push(self.snapshot());
+				self.join(outcomes);
+				return expression.op == "??" ? self.joinedAbi(frame.abi, result) : 0;
+			} else { return 0; }
+			return 0;
+		}
+		if (expression.kind == NK_CAST_EXPR || expression.kind == NK_UNARY_EXPR) {
+			self.pushEvaluation(frames, expression.kind == NK_CAST_EXPR ? expression.expr : expression.operand);
+			return 0;
+		}
+		bool composite = expression.kind == NK_ASSIGN_EXPR || expression.kind == NK_COMMA_EXPR || expression.kind == NK_CALL_EXPR || expression.kind == NK_FIELD_ACCESS_EXPR || expression.kind == NK_INDEX_EXPR || expression.kind == NK_LIST_LITERAL || expression.kind == NK_BRACE_INITIALIZER || expression.kind == NK_TUPLE_LITERAL || expression.kind == NK_MAP_LITERAL || expression.kind == NK_F_STRING_LITERAL || expression.kind == NK_NEW_EXPR || expression.kind == NK_SPAWN_EXPR;
+		if (!composite) { return values.expressionAbi(expression, context); }
+		if (frame.phase == 0) {
+			frame.phase = 1;
+			frames.push(frame);
+			Vector<Node?> operands = self.evaluationOperands(expression);
+			int index = operands.length;
+			while (index > 0) {
+				index = index - 1;
+				self.pushEvaluation(frames, operands.get(index));
+			}
+			return 0;
+		}
+		if (expression.kind == NK_ASSIGN_EXPR) {
+			if (expression.op == "=" && expression.target != null && expression.target.kind == NK_IDENTIFIER && context.hasVariable(expression.target.name) && values.callableType(context.variableType(expression.target.name), context) && values.lexicalIdentifier(expression.target.name, context)) {
+				self.setBindingAbi(expression.target.name, result);
 				if (self.planningDepth == 0) {
 					self.recordExceptional();
 				}
 			}
-			return valueAbi;
+			return result;
 		}
 		if (expression.kind == NK_COMMA_EXPR) {
 			// C's comma operator: each operand in order; the last is the value.
-			int lastAbi = 0;
-			for element in expression.elements() { lastAbi = self.evaluateExpression(element, values, currentContext); }
-			return lastAbi;
+			return expression.elements().length == 0 ? 0 : result;
 		}
-		if (expression.kind == NK_TERNARY_EXPR) {
-			self.evaluateExpression(expression.condition, values, currentContext);
-			CallableFlowSnapshot branchEntry = self.snapshot();
-			int trueAbi = self.evaluateExpression(expression.trueExpr, values, currentContext);
-			CallableFlowSnapshot trueFlow = self.snapshot();
-			self.restore(branchEntry);
-			int falseAbi = self.evaluateExpression(expression.falseExpr, values, currentContext);
-			CallableFlowSnapshot falseFlow = self.snapshot();
-			Vector<CallableFlowSnapshot> branches = [];
-			branches.push(trueFlow);
-			branches.push(falseFlow);
-			self.join(branches);
-			return self.joinedAbi(trueAbi, falseAbi);
+		if (expression.kind == NK_CALL_EXPR || expression.kind == NK_FIELD_ACCESS_EXPR || expression.kind == NK_INDEX_EXPR) {
+			return values.expressionAbi(expression, context);
 		}
-		if (expression.kind == NK_BINARY_EXPR) { return self.evaluateBinary(expression, values, currentContext); }
-		if (expression.kind == NK_CAST_EXPR) {
-			return self.evaluateExpression(expression.expr, values, currentContext);
-		}
-		if (expression.kind == NK_UNARY_EXPR) {
-			return self.evaluateExpression(expression.operand, values, currentContext);
-		}
-		if (expression.kind == NK_CALL_EXPR) {
-			self.evaluateExpression(expression.callee, values, currentContext);
-			int argument = 0;
-			while (argument < expression.args().length) {
-				self.evaluateExpression(expression.args().get(argument), values, currentContext);
-				argument = argument + 1;
-			}
-			return values.expressionAbi(expression, currentContext);
-		}
-		if (expression.kind == NK_FIELD_ACCESS_EXPR) {
-			self.evaluateExpression(expression.obj, values, currentContext);
-			return values.expressionAbi(expression, currentContext);
-		}
-		if (expression.kind == NK_INDEX_EXPR) {
-			self.evaluateExpression(expression.obj, values, currentContext);
-			self.evaluateExpression(expression.index, values, currentContext);
-			return values.expressionAbi(expression, currentContext);
-		}
-		if (expression.kind == NK_LIST_LITERAL || expression.kind == NK_BRACE_INITIALIZER || expression.kind == NK_TUPLE_LITERAL) {
-			int element = 0;
-			while (element < expression.elements().length) {
-				self.evaluateExpression(expression.elements().get(element), values, currentContext);
-				element = element + 1;
-			}
-			return 0;
-		}
-		if (expression.kind == NK_MAP_LITERAL) {
-			int entryIndex = 0;
-			while (entryIndex < expression.entries().length) {
-				Node entry = expression.entries().get(entryIndex);
-				self.evaluateExpression(entry.key, values, currentContext);
-				self.evaluateExpression(entry.valueNode, values, currentContext);
-				entryIndex = entryIndex + 1;
-			}
-			return 0;
-		}
-		if (expression.kind == NK_F_STRING_LITERAL) {
-			int partIndex = 0;
-			while (partIndex < expression.parts().length) {
-				Node part = expression.parts().get(partIndex);
-				if (part.kind == NK_F_STRING_EXPR) {
-					self.evaluateExpression(part.expression, values, currentContext);
-				}
-				partIndex = partIndex + 1;
-			}
-			return 0;
-		}
-		if (expression.kind == NK_NEW_EXPR) {
-			int argument = 0;
-			while (argument < expression.args().length) {
-				self.evaluateExpression(expression.args().get(argument), values, currentContext);
-				argument = argument + 1;
-			}
-			return 0;
-		}
-		if (expression.kind == NK_SPAWN_EXPR) {
-			self.evaluateExpression(expression.fn, values, currentContext);
-			return 0;
-		}
-		return values.expressionAbi(expression, currentContext);
+		return 0;
 	}
 
 	/* Apply only provenance effects. The caller owns the surrounding

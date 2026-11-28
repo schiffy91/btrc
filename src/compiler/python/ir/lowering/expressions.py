@@ -288,6 +288,7 @@ class ExpressionLowerer:
                 and declaration.initializer is not None
             ):
                 self._folded_native_constants.setdefault(declaration.name, declaration)
+        self._prelowered_calls: dict[int, IRExpr] = {}
         self._types = types
         self._default_arguments = default_context
         self._type_identity = type_identity
@@ -1828,6 +1829,126 @@ class ExpressionLowerer:
     def unsupported_node(phase: str, node) -> CodegenError:
         return CodegenError(f"unsupported {phase} node: {type(node).__name__}")
 
+    CALL_NESTING_LIMIT = 128
+    # Nested call depth past which operands lower deepest first, one level at a time.
+
+    def _lower_call_with_depth_guard(self, node: CallExpr, provenance: CallableProvenance) -> IRExpr:
+        """Lower a call; a deeply nested one lowers its operand calls iteratively first.
+
+        Each operand call is lowered before the call that consumes it, in the
+        order the recursive descent would reach them, and parked for that
+        consumer to take. The consumer then runs its ordinary path, so the C is
+        the same as the recursive path's while stack use stays flat.
+        """
+        parked = self._prelowered_calls.pop(id(node), None)
+        if parked is not None:
+            return parked
+        nested = self._deep_call_operands(node)
+        if not nested:
+            return self._lower_call_expression(node, provenance)
+        try:
+            for operand in nested:
+                self._prelowered_calls[id(operand)] = self.lower_expr(operand, provenance)
+            return self._lower_call_expression(node, provenance)
+        finally:
+            for operand in nested:
+                self._prelowered_calls.pop(id(operand), None)
+
+    def _deep_call_operands(self, root: CallExpr) -> list[CallExpr]:
+        """The calls below ``root`` along first operands, deepest first, when nesting is deep.
+
+        The first operand is the only one whose lowering precedes every
+        temporary its consumer allocates, so lowering it ahead of time keeps
+        the temporaries' numbering. Later operands still lower in place.
+        """
+        chain: list[CallExpr] = []
+        current = self._first_operand_call(root)
+        while current is not None and id(current) not in self._prelowered_calls:
+            chain.append(current)
+            current = self._first_operand_call(current)
+        if len(chain) <= self.CALL_NESTING_LIMIT:
+            return []
+        chain.reverse()
+        return chain
+
+    def _first_operand_call(self, call: CallExpr) -> CallExpr | None:
+        callee = call.callee
+        if isinstance(callee, FieldAccessExpr):
+            if callee.optional or self._concurrency.plan_sync_method(self._session.type_of(callee.obj), callee.field):
+                return None
+            if not isinstance(callee.obj, CallExpr):
+                return None
+        elif not call.args or not isinstance(call.args[0], CallExpr):
+            return None
+        plan = self._calls.plan(call)
+        if plan.dispatch not in {CallDispatch.DIRECT, CallDispatch.STRING_HELPER}:
+            return None
+        if plan.receiver is not None:
+            first = plan.receiver
+        elif plan.bindings and not plan.bindings[0].is_default:
+            first = plan.bindings[0].source
+        else:
+            return None
+        return first if isinstance(first, CallExpr) else None
+
+    def _lower_call_expression(self, node: CallExpr, provenance: CallableProvenance) -> IRExpr:
+        if isinstance(node.callee, FieldAccessExpr):
+            receiver_type = self._session.type_of(node.callee.obj)
+            synchronization = self._concurrency.plan_sync_method(
+                receiver_type,
+                node.callee.field,
+            )
+            if synchronization is not None:
+                if synchronization.receiver_type.base == "Mutex" and synchronization.method_name in {"get", "set"}:
+                    sequenced = self._sequence_operands(
+                        [node.callee.obj, *node.args],
+                        provenance,
+                        materialization=SyncMethodMaterialization(
+                            plan=synchronization,
+                            receiver=node.callee.obj,
+                            arguments=tuple(node.args),
+                            argument_targets=tuple(
+                                synchronization.receiver_type.generic_args[0] if index == 0 else None
+                                for index, _argument in enumerate(node.args)
+                            )
+                            if synchronization.method_name == "set"
+                            else tuple(None for _argument in node.args),
+                        ),
+                        result_type=self._session.type_of(node),
+                        result_owned=self._ownership.owns_result(
+                            node,
+                            provenance=provenance,
+                        ),
+                        force=True,
+                    )
+                    if sequenced is not None:
+                        return sequenced
+                receiver = self.lower_expr(
+                    node.callee.obj,
+                    provenance,
+                )
+                arguments = [
+                    self.lower_expr(
+                        argument,
+                        provenance,
+                    )
+                    for argument in node.args
+                ]
+                return self._concurrency.materialize_sync_method(
+                    synchronization,
+                    receiver,
+                    arguments,
+                )
+        if isinstance(node.callee, FieldAccessExpr) and node.callee.optional:
+            return self.lower_optional_method_call(
+                node,
+                provenance,
+            )
+        return self.lower_call_plan(
+            self._calls.plan(node),
+            provenance,
+        )
+
     def lower_expr(self, node, provenance: CallableProvenance) -> IRExpr:
         """Lower an AST expression node to an IRExpr."""
         if node is None:
@@ -1878,62 +1999,7 @@ class ExpressionLowerer:
                 provenance,
             )
         if isinstance(node, CallExpr):
-            if isinstance(node.callee, FieldAccessExpr):
-                receiver_type = self._session.type_of(node.callee.obj)
-                synchronization = self._concurrency.plan_sync_method(
-                    receiver_type,
-                    node.callee.field,
-                )
-                if synchronization is not None:
-                    if synchronization.receiver_type.base == "Mutex" and synchronization.method_name in {"get", "set"}:
-                        sequenced = self._sequence_operands(
-                            [node.callee.obj, *node.args],
-                            provenance,
-                            materialization=SyncMethodMaterialization(
-                                plan=synchronization,
-                                receiver=node.callee.obj,
-                                arguments=tuple(node.args),
-                                argument_targets=tuple(
-                                    synchronization.receiver_type.generic_args[0] if index == 0 else None
-                                    for index, _argument in enumerate(node.args)
-                                )
-                                if synchronization.method_name == "set"
-                                else tuple(None for _argument in node.args),
-                            ),
-                            result_type=self._session.type_of(node),
-                            result_owned=self._ownership.owns_result(
-                                node,
-                                provenance=provenance,
-                            ),
-                            force=True,
-                        )
-                        if sequenced is not None:
-                            return sequenced
-                    receiver = self.lower_expr(
-                        node.callee.obj,
-                        provenance,
-                    )
-                    arguments = [
-                        self.lower_expr(
-                            argument,
-                            provenance,
-                        )
-                        for argument in node.args
-                    ]
-                    return self._concurrency.materialize_sync_method(
-                        synchronization,
-                        receiver,
-                        arguments,
-                    )
-            if isinstance(node.callee, FieldAccessExpr) and node.callee.optional:
-                return self.lower_optional_method_call(
-                    node,
-                    provenance,
-                )
-            return self.lower_call_plan(
-                self._calls.plan(node),
-                provenance,
-            )
+            return self._lower_call_with_depth_guard(node, provenance)
         if isinstance(node, FieldAccessExpr):
             return self._lower_field_access(
                 node,

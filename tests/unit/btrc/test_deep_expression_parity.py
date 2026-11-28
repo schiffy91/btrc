@@ -34,8 +34,16 @@ RUN_DEPTH = 200
 TOO_DEEP_DIAGNOSTIC = "error: expression or declaration nested too deeply to compile"
 
 
-def _program(expression: str) -> str:
-    return "int main() {\n\tint k = 1;\n\tint total = " + expression + ";\n\tprint(total);\n\treturn 0;\n}\n"
+def _program(expression: str, prelude: str = "") -> str:
+    setup = "\tLink link = new Link();\n" if "class Link" in prelude else ""
+    return (
+        prelude
+        + "int main() {\n\tint k = 1;\n"
+        + setup
+        + "\tint total = "
+        + expression
+        + ";\n\tprint(total);\n\treturn 0;\n}\n"
+    )
 
 
 def _left_chain(terms: int) -> str:
@@ -48,7 +56,16 @@ def _right_nested(terms: int) -> str:
 
 def _reference(source: Path, output: Path, tmp_path: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-m", "src.compiler.python.main", str(source), "--no-stdlib", "--no-cache", "-o", str(output)],
+        [
+            sys.executable,
+            "-m",
+            "src.compiler.python.main",
+            str(source),
+            "--no-stdlib",
+            "--no-cache",
+            "-o",
+            str(output),
+        ],
         cwd=REPO,
         env={**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "reference-cache")},
         capture_output=True,
@@ -67,7 +84,25 @@ def _selfhost(btrcc: Path, source: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-SHAPES = [("left-chain", _left_chain), ("right-nested", _right_nested)]
+def _nested_calls(terms: int) -> str:
+    return "identity(" * terms + "k" + ")" * terms
+
+
+def _call_chain(terms: int) -> str:
+    return "link" + ".next()" * terms + ".value()"
+
+
+IDENTITY = "int identity(int value) { return value; }\n"
+LINK = "class Link { public Link next() { return self; } public int value() { return 1; } }\n"
+CHAIN_PRELUDE = LINK
+
+# Each shape: name, source expression for a term count, prelude, value at run time.
+SHAPES = [
+    ("left-chain", _left_chain, "", lambda terms: terms),
+    ("right-nested", _right_nested, "", lambda terms: terms),
+    ("nested-calls", _nested_calls, IDENTITY, lambda terms: 1),
+    ("call-chain", _call_chain, CHAIN_PRELUDE, lambda terms: 1),
+]
 
 
 def _compile_both(btrcc: Path, tmp_path: Path, shape: str, source_text: str) -> str:
@@ -84,23 +119,95 @@ def _compile_both(btrcc: Path, tmp_path: Path, shape: str, source_text: str) -> 
     return selfhost.stdout
 
 
-@pytest.mark.parametrize(("shape", "expression"), SHAPES)
+@pytest.mark.parametrize(("shape", "expression", "prelude", "value"), SHAPES)
 def test_deep_expression_compiles_identically_in_both_compilers(
-    immutable_btrcc: Path, tmp_path: Path, shape: str, expression
+    immutable_btrcc: Path, tmp_path: Path, shape: str, expression, prelude: str, value
 ) -> None:
-    _compile_both(immutable_btrcc, tmp_path, shape, _program(expression(DEPTH)))
+    _compile_both(immutable_btrcc, tmp_path, shape, _program(expression(DEPTH), prelude))
 
 
-@pytest.mark.parametrize(("shape", "expression"), SHAPES)
-def test_nested_expression_runs_with_its_value(immutable_btrcc: Path, tmp_path: Path, shape: str, expression) -> None:
+@pytest.mark.parametrize(("shape", "expression", "prelude", "value"), SHAPES)
+def test_nested_expression_runs_with_its_value(
+    immutable_btrcc: Path, tmp_path: Path, shape: str, expression, prelude: str, value
+) -> None:
     generated = tmp_path / "selfhost.c"
-    generated.write_text(_compile_both(immutable_btrcc, tmp_path, shape, _program(expression(RUN_DEPTH))))
+    generated.write_text(_compile_both(immutable_btrcc, tmp_path, shape, _program(expression(RUN_DEPTH), prelude)))
     strict_build_and_run(generated, tmp_path / "nested")
     run = subprocess.run([str(tmp_path / "nested")], capture_output=True, text=True, timeout=30)
-    assert run.stdout == f"{RUN_DEPTH}\n"
+    assert run.stdout == f"{value(RUN_DEPTH)}\n"
 
 
-def test_reference_compiler_reports_exhausted_recursion_as_a_diagnostic(tmp_path: Path) -> None:
+# Compiles with the reference lowerer's recursion budget cut to a few hundred
+# frames above the call being lowered, so any descent proportional to the
+# nesting depth raises. "recursive" lifts the depth guard and keeps the
+# ordinary limit: the C it emits is what the guarded path must reproduce.
+_FLAT_LOWERING_DRIVER = """
+import sys
+from src.compiler.python.ir.lowering.expressions import ExpressionLowerer
+
+mode, source, output = sys.argv[1:4]
+if mode == "recursive":
+    ExpressionLowerer.CALL_NESTING_LIMIT = 10**9
+else:
+    guarded = ExpressionLowerer._lower_call_with_depth_guard
+
+    def flat(self, node, provenance):
+        frames, frame = 0, sys._getframe()
+        while frame is not None:
+            frames, frame = frames + 1, frame.f_back
+        limit = sys.getrecursionlimit()
+        sys.setrecursionlimit(frames + 400)
+        try:
+            return guarded(self, node, provenance)
+        finally:
+            sys.setrecursionlimit(limit)
+
+    ExpressionLowerer._lower_call_with_depth_guard = flat
+sys.argv = ["btrc", source, "--no-stdlib", "--no-cache", "-o", output]
+from src.compiler.python.main import main
+
+sys.exit(main())
+"""
+
+
+@pytest.mark.parametrize(
+    ("shape", "expression", "prelude"),
+    [
+        ("nested-calls", _nested_calls, IDENTITY),
+        ("call-chain", _call_chain, CHAIN_PRELUDE),
+    ],
+)
+def test_reference_call_lowering_is_iterative_and_matches_the_recursive_path(
+    tmp_path: Path, shape: str, expression, prelude: str
+) -> None:
+    source = tmp_path / "DeepCalls.btrc"
+    source.write_text(_program(expression(DEPTH), prelude))
+    emitted = {}
+    for mode in ("recursive", "guarded"):
+        output = tmp_path / f"{mode}.c"
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                _FLAT_LOWERING_DRIVER,
+                mode,
+                str(source),
+                str(output),
+            ],
+            cwd=REPO,
+            env={**os.environ, "BTRC_CACHE_DIR": str(tmp_path / f"{mode}-cache")},
+            capture_output=True,
+            text=True,
+            timeout=TRANSPILE_TIMEOUT,
+        )
+        assert result.returncode == 0, f"{shape} {mode}: {result.stderr[-2000:]}"
+        emitted[mode] = output.read_text()
+    assert emitted["guarded"] == emitted["recursive"], f"{shape}: the guarded path emitted different C"
+
+
+def test_reference_compiler_reports_exhausted_recursion_as_a_diagnostic(
+    tmp_path: Path,
+) -> None:
     source = tmp_path / "TooDeep.btrc"
     source.write_text("int identity(int value) { return value; }\n" + _program("identity(" * 20000 + "k" + ")" * 20000))
 
@@ -156,7 +263,9 @@ int main() {
     return selfhost_driver(source, compile_flags=selfhost_link_flags())
 
 
-def test_compiler_stack_startup_keeps_forked_workers_single_threaded(compiler_stack_probe: Path) -> None:
+def test_compiler_stack_startup_keeps_forked_workers_single_threaded(
+    compiler_stack_probe: Path,
+) -> None:
     result = subprocess.run([str(compiler_stack_probe)], capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
     assert result.stdout == "single-threaded compiler startup and separate workers passed\n"
