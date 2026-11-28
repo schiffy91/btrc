@@ -54,7 +54,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
-from tests.harness.toolchains import configured_c_compiler, selfhost_link_flags
+from tests.harness.toolchains import configured_c_compiler
 
 REPO = Path(__file__).resolve().parents[2]
 SELFHOST = "selfhost"
@@ -278,7 +278,6 @@ class SelfhostCompilerCache:
         if self._fingerprint is None:
             digest = hashlib.sha256()
             digest.update(b"btrcc-test-fixture-v3")
-            digest.update(b"\0".join(flag.encode() for flag in selfhost_link_flags()))
             digest.update(b"\0".join(flag.encode() for flag in reference_compiler_flags()))
             # Both compilers read the exception-lowering switch at their process
             # entry, and a build inherits this environment, so the switch
@@ -373,7 +372,6 @@ class SelfhostCompilerCache:
                 str(generated),
                 "-o",
                 str(staged),
-                *selfhost_link_flags(),
                 "-lm",
                 "-lpthread",
             ],

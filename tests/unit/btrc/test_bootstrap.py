@@ -52,7 +52,7 @@ class TestBootstrap(unittest.TestCase):
 
             # Stage 2: btrcc1 compiles its OWN source -> parallel C units -> btrcc2.
             c2, plan2 = run_btrcc_units(b1, compiler_source, prefix2, data_root=data_root, workdir=project_root)
-            compile_units(c2, plan2, b2, compiler=True)
+            compile_units(c2, plan2, b2)
 
             # Stage 3: btrcc2 compiles its OWN source again.
             run_btrcc_units(b2, compiler_source, prefix3, data_root=data_root, workdir=project_root)

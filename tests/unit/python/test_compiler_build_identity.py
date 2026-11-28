@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import platform
 import shutil
 import subprocess
 from pathlib import Path
@@ -129,8 +128,6 @@ def _transpile(command, **kwargs):
 @pytest.fixture(scope="module")
 def identity_driver(selfhost_driver):
     flags = ["-O0", "-pedantic-errors", "-Wall", "-Wextra", "-Werror"]
-    if platform.system() == "Darwin":
-        flags.append("-Wl,-stack_size,0x20000000")
     return selfhost_driver(ROOT / "tests/unit/btrc/fixtures/CompilerIdentityDriver.btrc", compile_flags=flags)
 
 

@@ -2069,44 +2069,6 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 	public void __del__() { self.close(); }
 }
 
-#if !defined(_WIN32)
-#include <sys/resource.h>
-
-/* Keep compilation and its forked workers on the original thread. macOS
- * compiler build recipes reserve 512 MiB in the executable's main-stack
- * command; Linux permits its main stack to grow to the process's soft limit.
- * Only touched pages become resident. No helper thread may coexist with a
- * forked worker's managed compilation. */
-class BtrccCompilerStack {
-	class bool prepare() {
-#if defined(__linux__)
-		struct rlimit limit;
-		if (getrlimit((int)RLIMIT_STACK, &limit) != 0) {
-			fprintf(stderr, "btrcc: error: cannot read compiler stack limit\n");
-			return false;
-		}
-		unsigned long long hardLimit = (unsigned long long)limit.rlim_max;
-		unsigned long long currentLimit = (unsigned long long)limit.rlim_cur;
-		unsigned long long reservation = 536870912ULL;
-		if (hardLimit != (unsigned long long)RLIM_INFINITY && hardLimit < reservation) { reservation = hardLimit; }
-		if (currentLimit < reservation) {
-			limit.rlim_cur = (rlim_t)reservation;
-			if (setrlimit((int)RLIMIT_STACK, &limit) != 0) {
-				fprintf(stderr, "btrcc: error: cannot reserve compiler stack\n");
-				return false;
-			}
-			currentLimit = reservation;
-		}
-		if (currentLimit < 67108864ULL) {
-			fprintf(stderr, "btrcc: error: compiler requires at least 64 MiB of stack\n");
-			return false;
-		}
-#endif
-		return true;
-	}
-}
-#endif
-
 /* Command-line application owner for the production self-hosted compiler. */
 class BtrccDriver {
 	private BtrccCommandLine commandLine;
