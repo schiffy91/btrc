@@ -237,9 +237,7 @@ class UserspaceError {
 	/// The error for a node the file system no longer knows: `ESTALE`.
 	///
 	/// @returns a `USERSPACE_STALE` error
-	/// @platform windows unsupported Does not build: the Windows hosted ABI has no
-	/// `ESTALE`.
-	class UserspaceError stale() { return UserspaceError(USERSPACE_STALE, ESTALE); }
+	class UserspaceError stale() { return UserspaceError(USERSPACE_STALE, BTRC_FS_STALE); }
 
 	/// The error for a failure no other kind describes: `EIO`.
 	///
@@ -255,8 +253,6 @@ class UserspaceError {
 	/// @param native the errno, such as `errno` after a failed call
 	/// @returns an error of the matching kind; an errno with no kind is
 	/// `USERSPACE_IO` with the errno kept, and 0 or a negative value becomes `EIO`
-	/// @platform windows unsupported Does not build: the Windows hosted ABI has no
-	/// `EDQUOT` or `ESTALE`.
 	class UserspaceError fromNative(int native) {
 		UserspaceErrorKind kind = USERSPACE_IO;
 		if (native == ENOENT) { kind = USERSPACE_NOT_FOUND; }
@@ -267,14 +263,14 @@ class UserspaceError {
 		else if (native == EISDIR) { kind = USERSPACE_IS_DIRECTORY; }
 		else if (native == ENOTEMPTY) { kind = USERSPACE_NOT_EMPTY; }
 		else if (native == EINVAL) { kind = USERSPACE_INVALID; }
-		else if (native == ENOSPC || native == EDQUOT) { kind = USERSPACE_NO_SPACE; }
+		else if (native == ENOSPC || native == BTRC_FS_QUOTA) { kind = USERSPACE_NO_SPACE; }
 		else if (native == ENAMETOOLONG) { kind = USERSPACE_NAME_TOO_LONG; }
 		else if (native == EXDEV) { kind = USERSPACE_OTHER_DEVICE; }
 		else if (native == ENODATA) { kind = USERSPACE_NO_ATTRIBUTE; }
 		else if (native == ERANGE) { kind = USERSPACE_TOO_SMALL; }
 		else if (native == EBUSY) { kind = USERSPACE_BUSY; }
 		else if (native == ENOSYS || native == ENOTSUP) { kind = USERSPACE_UNSUPPORTED; }
-		else if (native == ESTALE) { kind = USERSPACE_STALE; }
+		else if (native == BTRC_FS_STALE) { kind = USERSPACE_STALE; }
 		else if (native == EHOSTUNREACH || native == ENETDOWN || native == ENETUNREACH || native == ENOTCONN) { kind = USERSPACE_UNAVAILABLE; }
 		return UserspaceError(kind, native <= 0 ? EIO : native);
 	}

@@ -1,0 +1,73 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.System.FUSE;
+
+/* Four files. "quick" answers at once. A read of "slow" waits until "go" is
+ * read, which answers every waiting read. A read of "dropped" is never
+ * answered: its reply is let go, which must fail the read. */
+class HeldFiles implements IUserspaceFileSystem {
+	private Vector<UserspaceDataReply> waiting = [];
+	public int released = 0;
+	public bool announceWait = false;
+
+	private long node(string name) {
+		if (name == "quick") { return 2L; }
+		if (name == "slow") { return 3L; }
+		if (name == "go") { return 4L; }
+		if (name == "dropped") { return 5L; }
+		return 0L;
+	}
+
+	private UserspaceAttributes describe(long node) {
+		UserspaceAttributes attributes = UserspaceAttributes(node == 1L ? USERSPACE_DIRECTORY : USERSPACE_FILE, node == 1L ? 493 : 292);
+		attributes.number = node;
+		attributes.size = node == 1L ? 0L : 6L;
+		return attributes;
+	}
+
+	public void lookup(UserspaceEntryReply reply, long parent, string name) {
+		long found = parent == 1L ? self.node(name) : 0L;
+		if (found == 0L) { reply.missing(); }
+		else { reply.found(UserspaceEntry(found, self.describe(found))); }
+	}
+
+	public void forget(long node, long count) {}
+
+	public void attributes(UserspaceAttributesReply reply, long node, long handle) { reply.attributes(self.describe(node)); }
+
+	public void open(UserspaceOpenReply reply, long node, int flags) { reply.opened(node); }
+
+	public void read(UserspaceDataReply reply, long node, long handle, long offset, int size) {
+		if (offset > 0L) {
+			reply.data(Bytes());
+		} else if (node == 3L) {
+			self.waiting.push(reply);
+			if (self.announceWait) { printf("WAITING\n"); fflush(stdout); }
+		} else if (node == 4L) {
+			for held in self.waiting {
+				held.data(Bytes.fromString("later\n"));
+				self.released++;
+			}
+			self.waiting.clear();
+			reply.data(Bytes.fromString("going\n"));
+		} else if (node == 2L) {
+			reply.data(Bytes.fromString("quick\n"));
+		}
+	}
+
+	public void close(UserspaceDoneReply reply, long node, long handle) { reply.done(); }
+
+	public void openDirectory(UserspaceOpenReply reply, long node) { reply.opened(0L); }
+
+	public void list(UserspaceListReply reply, long node, long handle, long offset) {
+		Vector<string> names = ["quick", "slow", "go", "dropped"];
+		for (int index = (int)offset; index < names.length; index++) {
+			if (!reply.add(UserspaceListed(names.get(index), (long)index + 2L, USERSPACE_FILE, (long)index + 1L))) { break; }
+		}
+		reply.done();
+	}
+
+	public void closeDirectory(UserspaceDoneReply reply, long node, long handle) { reply.done(); }
+
+	public void statistics(UserspaceStatisticsReply reply, long node) { reply.statistics(UserspaceStatistics()); }
+}

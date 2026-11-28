@@ -1,0 +1,13 @@
+import Library.System.FUSE.IUserspaceFileSystem;
+
+class UserspaceProvider {
+	class bool supported() { return false; }
+
+	class IUserspaceMount mount(IUserspaceFileSystem files, string directory, UserspaceOptions options) {
+#if defined(TARGET_OS_IOS) && TARGET_OS_IOS
+		throw "iOS gives apps no API to mount a userspace filesystem";
+#else
+		throw "Android apps cannot mount a userspace filesystem: mount(2) requires CAP_SYS_ADMIN";
+#endif
+	}
+}

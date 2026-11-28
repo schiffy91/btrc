@@ -6,14 +6,9 @@
 //!
 //! @platform macos partial Imports `Userspace`, whose macOS provider is a
 //! placeholder: `Userspace.supported()` is false and `Userspace.mount` throws.
-//! @platform windows unsupported Imports `Userspace`, which has no Windows
-//! provider, so a program that imports this module does not build for
-//! Windows.
-//! @platform ios unsupported Imports `Userspace`, which has no iOS provider,
-//! so a program that imports this module does not build for iOS.
-//! @platform android unsupported Imports `Userspace`, which has no Android
-//! provider, so a program that imports this module does not build for
-//! Android.
+//! @platform windows partial ProjFS on NTFS projects directories and read-only files. The optional Windows Projected File System feature must be enabled.
+//! @platform ios unsupported iOS gives apps no userspace mount API.
+//! @platform android unsupported Android app processes lack the CAP_SYS_ADMIN capability needed by mount(2).
 //!
 //! @example
 //!     import Library.System.FUSE;

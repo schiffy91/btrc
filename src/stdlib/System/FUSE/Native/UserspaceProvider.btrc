@@ -1,0 +1,228 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.System.FUSE.IUserspaceFileSystem;
+import Library.System.FUSE.UserspaceRequest;
+
+class NativeUserspace implements IUserspaceMount, IUserspaceChannel {
+	private BtrcFSHost? _host;
+	private IUserspaceFileSystem _files;
+	private IUserspaceWriter? _writer;
+	private IUserspaceLinker? _linker;
+	private IUserspaceAttributeStore? _store;
+
+	public NativeUserspace(IUserspaceFileSystem files) {
+		self._files = files;
+		self._writer = (IUserspaceWriter?)files;
+		self._linker = (IUserspaceLinker?)files;
+		self._store = (IUserspaceAttributeStore?)files;
+	}
+
+	public void mount(string directory, UserspaceOptions options) {
+		if (directory.isEmpty() || !Bytes.fromString(directory).isNulFreeUtf8() || !Bytes.fromString(options.name).isNulFreeUtf8()) { throw "Invalid filesystem mount path or name"; }
+		int status = 0;
+		self._host = btrcFSCreate(&status);
+		if (self._host == null) { throw f"Cannot create filesystem request queue: {Strings.copy(strerror(status))}"; }
+		status = btrcFSOpen(self._host, directory, options.name, self._writer != null ? 1 : 0, self._linker != null ? 1 : 0, self._store != null ? 1 : 0, options.allowOthers ? 1 : 0, options.kernelPermissions ? 1 : 0, options.user, options.group);
+		if (status != 0) { self.close(); throw f"Cannot mount a filesystem at {directory}: {Strings.copy(strerror(status))}"; }
+	}
+
+	public bool isOpen() { return self._host != null; }
+
+	public bool passthrough() { return false; }
+
+	public int handle() { return self._host != null ? btrcFSHandle(self._host) : -1; }
+
+	public void forgetName(long parent, string name) {
+		if (self._host != null) {
+			int status = btrcFSForgetName(self._host, parent, name);
+			if (status != 0) { throw f"Cannot invalidate filesystem entry: {Strings.copy(strerror(status))}"; }
+		}
+	}
+
+	public void forgetContents(long node, long offset, long length) {
+		if (self._host != null) {
+			int status = btrcFSForgetContents(self._host, node, offset, length);
+			if (status != 0) { throw f"Cannot invalidate filesystem contents: {Strings.copy(strerror(status))}"; }
+		}
+	}
+
+	public void close() {
+		var host = self._host;
+		if (host == null) { return; }
+		int error = btrcFSUnmount(host);
+		if (error != 0) { throw f"Cannot unmount filesystem: {Strings.copy(strerror(error))}"; }
+		self._host = null;
+	}
+
+	public bool step() {
+		var host = self._host;
+		if (host == null) { return false; }
+		BtrcFSRequest request;
+		long id = btrcFSNext(host, &request);
+		if (id <= 0L) { return false; }
+		var answer = UserspaceAnswer(id, UserspaceCaller(request.user, request.group, request.process), self);
+		long node = request.node;
+		long handle = request.handle;
+		int op = request.operation;
+		string name = request.name != null ? Strings.copy((char*)request.name) : "";
+		string other = request.otherName != null ? Strings.copy((char*)request.otherName) : "";
+		if (op == (int)BTRC_FS_LOOKUP) { self._files.lookup(UserspaceEntryReply(answer), node, name); }
+		else if (op == (int)BTRC_FS_FORGET) { self._files.forget(node, request.count); UserspaceDoneReply(answer).done(); }
+		else if (op == (int)BTRC_FS_ATTRIBUTES) { self._files.attributes(UserspaceAttributesReply(answer), node, handle); }
+		else if (op == (int)BTRC_FS_OPEN) { self._files.open(UserspaceOpenReply(answer), node, request.flags); }
+		else if (op == (int)BTRC_FS_READ) { self._files.read(UserspaceDataReply(answer), node, handle, request.offset, request.amount); }
+		else if (op == (int)BTRC_FS_CLOSE) { self._files.close(UserspaceDoneReply(answer), node, handle); }
+		else if (op == (int)BTRC_FS_OPEN_DIR) { self._files.openDirectory(UserspaceOpenReply(answer), node); }
+		else if (op == (int)BTRC_FS_LIST) { self._files.list(UserspaceListReply(answer, 1048576, false), node, handle, request.offset); }
+		else if (op == (int)BTRC_FS_CLOSE_DIR) { self._files.closeDirectory(UserspaceDoneReply(answer), node, handle); }
+		else if (op == (int)BTRC_FS_STATISTICS) { self._files.statistics(UserspaceStatisticsReply(answer), node); }
+		else { self.extended(answer, &request, name, other); }
+		return true;
+	}
+
+	private void extended(UserspaceAnswer answer, BtrcFSRequest* request, string name, string other) {
+		var writer = self._writer;
+		var linker = self._linker;
+		var store = self._store;
+		long node = request->node;
+		int op = request->operation;
+		if (writer != null && op == (int)BTRC_FS_WRITE) { writer.write(UserspaceWriteReply(answer), node, request->handle, request->offset, Bytes.fromRaw((char*)request->bytes, request->amount)); }
+		else if (writer != null && op == (int)BTRC_FS_CREATE) { writer.create(UserspaceCreateReply(answer), node, name, request->mode, request->flags); }
+		else if (writer != null && op == (int)BTRC_FS_MKDIR) { writer.makeDirectory(UserspaceEntryReply(answer), node, name, request->mode); }
+		else if (writer != null && op == (int)BTRC_FS_REMOVE) { writer.remove(UserspaceDoneReply(answer), node, name); }
+		else if (writer != null && op == (int)BTRC_FS_RMDIR) { writer.removeDirectory(UserspaceDoneReply(answer), node, name); }
+		else if (writer != null && op == (int)BTRC_FS_RENAME) { writer.rename(UserspaceDoneReply(answer), node, name, request->otherNode, other, (request->flags & 1) != 0, (request->flags & 2) != 0); }
+		else if (writer != null && op == (int)BTRC_FS_CHANGE) {
+			var changes = UserspaceChanges();
+			changes.hasPermissions = (request->flags & 1) != 0;
+			changes.permissions = request->attributes.permissions;
+			changes.hasOwner = (request->flags & 2) != 0;
+			changes.user = request->attributes.user;
+			changes.group = request->attributes.group;
+			changes.hasSize = (request->flags & 4) != 0;
+			changes.size = request->attributes.size;
+			changes.hasAccessed = (request->flags & 8) != 0;
+			changes.accessed = request->attributes.accessed;
+			changes.accessedNanoseconds = request->attributes.accessedNanos;
+			changes.hasModified = (request->flags & 16) != 0;
+			changes.modified = request->attributes.modified;
+			changes.modifiedNanoseconds = request->attributes.modifiedNanos;
+			writer.change(UserspaceAttributesReply(answer), node, request->handle, changes);
+		}
+		else if (writer != null && op == (int)BTRC_FS_SYNC) { writer.synchronize(UserspaceDoneReply(answer), node, request->handle, request->flags != 0); }
+		else if (writer != null && op == (int)BTRC_FS_ALLOCATE) { writer.allocate(UserspaceDoneReply(answer), node, request->handle, request->flags, request->offset, request->count); }
+		else if (linker != null && op == (int)BTRC_FS_READLINK) { linker.readLink(UserspaceDataReply(answer), node); }
+		else if (linker != null && op == (int)BTRC_FS_SYMLINK) { linker.symbolicLink(UserspaceEntryReply(answer), node, name, other); }
+		else if (linker != null && op == (int)BTRC_FS_LINK) { linker.link(UserspaceEntryReply(answer), node, request->otherNode, name); }
+		else if (store != null && op == (int)BTRC_FS_GET_XATTR) { store.attribute(UserspaceDataReply(answer), UserspaceSizeReply(answer), node, name, request->amount); }
+		else if (store != null && op == (int)BTRC_FS_LIST_XATTR) { store.attributeNames(UserspaceDataReply(answer), UserspaceSizeReply(answer), node, request->amount); }
+		else if (store != null && op == (int)BTRC_FS_SET_XATTR) { store.setAttribute(UserspaceDoneReply(answer), node, name, Bytes.fromRaw((char*)request->bytes, request->amount), request->flags); }
+		else if (store != null && op == (int)BTRC_FS_REMOVE_XATTR) { store.removeAttribute(UserspaceDoneReply(answer), node, name); }
+		else { answer.fail(UserspaceError.unsupported()); }
+	}
+
+	private void pack(UserspaceAttributes a, BtrcFSAttributes* b) {
+		b->number = a.number;
+		b->size = a.size;
+		b->blocks = a.blocks;
+		b->kind = (int)a.kind;
+		b->permissions = a.permissions;
+		b->links = a.links;
+		b->user = a.user;
+		b->group = a.group;
+		b->blockSize = a.blockSize;
+		b->device = a.device;
+		b->accessed = a.accessed;
+		b->accessedNanos = a.accessedNanoseconds;
+		b->modified = a.modified;
+		b->modifiedNanos = a.modifiedNanoseconds;
+		b->changed = a.changed;
+		b->changedNanos = a.changedNanoseconds;
+	}
+
+	public void fail(long id, int error) { if (self._host != null) { btrcFSFinish(self._host, id, error, null, null, 0); } }
+
+	public void done(long id) { self.fail(id, 0); }
+
+	public void missing(long id, long remember) { self.fail(id, ENOENT); }
+
+	private void send(long id, BtrcFSReply* value) { if (self._host != null) { btrcFSFinish(self._host, id, 0, value, null, 0); } }
+
+	public void entry(long id, UserspaceEntry value) { self.created(id, value, 0L, -1); }
+
+	public void created(long id, UserspaceEntry value, long handle, int direct) {
+		if (direct >= 0) { self.fail(id, UserspaceError.unsupported().native()); return; }
+		BtrcFSReply reply = {0L};
+		reply.node = value.node;
+		reply.generation = value.generation;
+		reply.handle = handle;
+		self.pack(value.attributes, &reply.attributes);
+		self.send(id, &reply);
+	}
+
+	public void attributes(long id, UserspaceAttributes value, long remember) {
+		BtrcFSReply reply = {0L};
+		self.pack(value, &reply.attributes);
+		self.send(id, &reply);
+	}
+
+	public void opened(long id, long handle, bool cache, int direct) {
+		if (direct >= 0) { self.fail(id, UserspaceError.unsupported().native()); return; }
+		BtrcFSReply reply = {0L};
+		reply.handle = handle;
+		self.send(id, &reply);
+	}
+
+	public void data(long id, Bytes value) {
+		if (self._host == null) { return; }
+		int count = value.length;
+		if (count == 0) { self.done(id); return; }
+		if (count > 1048576) { self.fail(id, ERANGE); return; }
+		char* bytes = (char*)malloc((size_t)count);
+		if (bytes == null) { self.fail(id, ENOMEM); return; }
+		for (int i = 0; i < count; i++) { bytes[i] = (char)value.get(i); }
+		btrcFSFinish(self._host, id, 0, null, bytes, count);
+		free(bytes);
+	}
+
+	public void listing(long id, Vector<UserspaceListed> names, int capacity, bool withEntries) {
+		if (self._host == null) { return; }
+		for item in names {
+			if (btrcFSListItem(self._host, id, item.name, item.node, (int)item.kind, item.next) == 0) { break; }
+		}
+		self.done(id);
+	}
+
+	public void written(long id, long count) { self.size(id, count); }
+
+	public void size(long id, long count) {
+		BtrcFSReply reply = {0L};
+		reply.count = count;
+		self.send(id, &reply);
+	}
+
+	public void offset(long id, long value) { self.size(id, value); }
+
+	public void statistics(long id, UserspaceStatistics stats) {
+		BtrcFSReply reply = {0L};
+		reply.attributes.blockSize = (int)stats.blockSize;
+		reply.blocks = stats.blocks;
+		reply.blocksFree = stats.blocksFree;
+		reply.blocksAvailable = stats.blocksAvailable;
+		reply.nodes = stats.nodes;
+		reply.nodesFree = stats.nodesFree;
+		reply.longestName = stats.longestName;
+		self.send(id, &reply);
+	}
+}
+
+class UserspaceProvider {
+	class bool supported() { return btrcFSSupported() != 0; }
+
+	class IUserspaceMount mount(IUserspaceFileSystem files, string directory, UserspaceOptions options) {
+		var mount = NativeUserspace(files);
+		mount.mount(directory, options);
+		return mount;
+	}
+}

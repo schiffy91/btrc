@@ -5,6 +5,15 @@
   "description": "windows.yml's native pytest steps (artifact storage and reparse portability, the Windows compatibility seams, and the bootstrap harness), each writing its own build/skip-report-windows-*.json and gated on it. Classified from Windows run 36898564289 on cf28fe7 (2026-10-01), whose one recorded skip was the POSIX process-group case, and from each selected file's os.name skip conditions. Its macOS coverage names macos-hosted, the runner macos.yml reports as since Stage 38 (CL-R-36), so every claim is checked against hosted reports on each push; the acceptance Mac runs a superset.",
   "rules": [
     {
+      "id": "missing-projfs",
+      "files": ["tests/unit/python/test_native_projected_filesystem.py"],
+      "reason": "^Windows Projected File System is unavailable$",
+      "category": "platform",
+      "covered_by": [],
+      "gating": {"capabilities": ["Windows Projected File System"]},
+      "note": "The Windows optional feature supplies the native provider DLL. An installed provider must project and hydrate files."
+    },
+    {
       "id": "missing-wasapi-output",
       "files": ["tests/unit/python/test_native_audio_windows.py"],
       "reason": "^the Windows runner has no active WASAPI output endpoint$",
