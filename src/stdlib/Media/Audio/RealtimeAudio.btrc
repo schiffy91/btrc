@@ -1,53 +1,135 @@
-/* Platform-neutral, non-owning realtime audio callback contract.
- *
- * RealtimeAudioProgram is the managed object exchanged between a prepared
- * processor and an audio-device provider. The producer owns its context until
- * the session's drain() completes: suspend() only closes callback admission,
- * and drain() is the barrier after which no callback can touch the context.
- * Only native/provider seams extract the raw pair. AudioBlockView contains
- * clocks and dimensions by value; input and output samples arrive as
- * nonescaping interleaved Span<T> borrows whose storage cannot be retained in
- * BTRC fields, globals, returns, or aggregates.
- */
+//! The realtime audio callback contract: the block a device passes to a
+//! program, the program itself, and allocation-free helpers for interleaved
+//! samples.
+//!
+//! A `RealtimeAudioProgram` pairs a named `@realtime` function with a context
+//! pointer. A device session calls the function once per block with the
+//! context, an `AudioBlockView` holding the block's clocks and sizes, and two
+//! spans: the block's input samples and the output samples it must fill. The
+//! samples are interleaved 32-bit floats, so frame `f` of channel `c` is at
+//! `f * channels + c`. The spans are borrowed for the call only, and btrc
+//! refuses to keep them in a field, a global, a capture or a return value.
+//!
+//! The function runs on the device's thread. `@realtime` makes the compiler
+//! reject anything on its path that could allocate, lock or block, and the
+//! members of this package that may be called there are `@realtime` too.
+//!
+//! The program does not own its context. Whoever made the program keeps the
+//! context alive until the session's `drain` has completed: `suspend` only
+//! stops new calls, and `drain` is the barrier after which no call can touch
+//! it.
+//!
+//! @example Calling a program the way a device does
+//!     import Library.Media.Audio.RealtimeAudio;
+//!
+//!     @realtime void half(void* context, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) {
+//!     	size_t count = outputs.length;
+//!     	for (size_t index = 0u; index < count; index++) { outputs.trySet(index, 0.5f); }
+//!     }
+//!
+//!     int main() {
+//!     	var program = RealtimeAudioProgram(half, null);
+//!     	RealtimeAudioProcess process = program.invokePointer();
+//!     	struct AudioBlockView block = {0, 2, 2, 0ULL, 0ULL, 1ULL, 0ULL, (uint)AUDIO_BLOCK_CONTINUOUS};
+//!     	const float noInput[1] = {0.0f};
+//!     	float output[4];
+//!     	process(program.context(), block, Span(noInput, (size_t)0), Span(output));
+//!     	return output[3] == 0.5f ? 0 : 1;
+//!     }
 
 import Library.Interop.Callback;
 
+/// Bits in `AudioBlockView.flags` that mark a block that does not follow on
+/// from the one before.
 enum AudioBlockFlags {
+	/// No flag: the block continues the previous one.
 	AUDIO_BLOCK_CONTINUOUS = 0,
+	/// The input samples do not continue the previous block's: the first block
+	/// after start, a capture overrun or failed read, or a jump in input frames.
 	AUDIO_BLOCK_INPUT_DISCONTINUITY = 1,
+	/// The output timeline does not continue the previous block's: the first
+	/// block after start, a playback underrun, or a jump in output frames.
 	AUDIO_BLOCK_OUTPUT_DISCONTINUITY = 2
 };
 
+/// The clocks and sizes of one callback block, passed by value.
+///
+/// The input span holds `frameCount * inputChannelCount` samples and the
+/// output span `frameCount * outputChannelCount`.
+///
+/// @example
+///     import Library.Media.Audio.RealtimeAudio;
+///
+///     struct AudioBlockView block = {1, 2, 128, 4096ULL, 4096ULL, 1ULL, 0ULL, (uint)AUDIO_BLOCK_INPUT_DISCONTINUITY};
+///     bool inputBroke = (block.flags & (uint)AUDIO_BLOCK_INPUT_DISCONTINUITY) != 0u;
+///     size_t outputSamples = (size_t)block.frameCount * (size_t)block.outputChannelCount;
+///     if (!inputBroke || outputSamples != (size_t)256) { return 1; }
 struct AudioBlockView {
+	/// Input channels in the block; 0 for an output-only session.
 	int inputChannelCount;
+	/// Output channels in the block.
 	int outputChannelCount;
+	/// Frames in the block.
 	int frameCount;
 	/* Device frames identify the first input/output sample and remain monotonic
 	 * within streamEpoch. An epoch change invalidates prior frame mappings; the
 	 * corresponding discontinuity flag marks a non-contiguous first block. */
+	/// The device frame of the block's first input sample, increasing within one
+	/// `streamEpoch`.
 	unsigned long long inputDeviceFrame;
+	/// The device frame of the block's first output sample, increasing within one
+	/// `streamEpoch`.
 	unsigned long long outputDeviceFrame;
+	/// Identifies one run of the stream; frame numbers from different epochs do
+	/// not compare.
 	unsigned long long streamEpoch;
+	/// The host clock at the block in nanoseconds, or 0 when the device gave none.
 	unsigned long long hostTimeNanoseconds;
+	/// `AudioBlockFlags` bits.
 	uint flags;
 };
 
+/// The interleaved input samples of one block: read-only and borrowed for the
+/// call.
 typedef Span<const float> RealtimeAudioInputSamples;
+/// The interleaved output samples one block must fill, borrowed for the call.
 typedef Span<float> RealtimeAudioOutputSamples;
+/// The callback a device calls once per block: the program's context, the
+/// block, its input and its output.
+///
+/// Only a named `@realtime` function can be one.
 typedef RealtimeFunction< void, void*, struct AudioBlockView, RealtimeAudioInputSamples, RealtimeAudioOutputSamples > RealtimeAudioProcess;
 
+/// The sample rate and channel count of one side of a callback.
+///
+/// @example
+///     import Library.Media.Audio.RealtimeAudio;
+///
+///     var stereo = RealtimeAudioFormat(48000, 2);
+///     if (stereo != RealtimeAudioFormat(48000, 2) || stereo.channels() != 2 || stereo.sampleRate() != 48000) { return 1; }
 class RealtimeAudioFormat {
 	private int _sampleRate;
 	private int _channels;
 
+	/// Makes a format.
+	///
+	/// @param sampleRate hertz, 1 to 768000
+	/// @param channels 1 to 256
+	/// @throws "invalid realtime audio format" when either is out of range
 	public RealtimeAudioFormat(int sampleRate, int channels) {
 		if (sampleRate <= 0 || sampleRate > 768000 || channels <= 0 || channels > 256) { throw "invalid realtime audio format"; }
 		self._sampleRate = sampleRate;
 		self._channels = channels;
 	}
 
+	/// The sample rate.
+	///
+	/// @returns hertz
 	public int sampleRate() { return self._sampleRate; }
 
+	/// The number of interleaved channels.
+	///
+	/// @returns 1 to 256
 	public int channels() { return self._channels; }
 
 	public bool __eq__(RealtimeAudioFormat? other) {
@@ -59,10 +141,31 @@ class RealtimeAudioFormat {
 	public bool __ne__(RealtimeAudioFormat? other) { return !self.__eq__(other); }
 }
 
+/// A realtime callback and the context it is called with: what a device
+/// session runs.
+///
+/// The program holds the function and the context pointer and owns neither:
+/// its maker keeps the context alive until the session's `drain` completes.
+///
+/// @example
+///     import Library.Media.Audio.RealtimeAudio;
+///
+///     @realtime void silent(void* context, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) { RealtimeAudioSamples.silence(outputs); }
+///
+///     int main() {
+///     	var program = RealtimeAudioProgram(silent, null);
+///     	return program.context() == null ? 0 : 1;
+///     }
 class RealtimeAudioProgram {
 	private RealtimeAudioProcess _process;
 	private void* _context;
 
+	/// Pairs a callback with its context.
+	///
+	/// @param process a named `@realtime` function
+	/// @param context passed to every call as its first argument; may be null
+	/// @throws "realtime audio program requires a process callback" when `process`
+	/// is null
 	public RealtimeAudioProgram(RealtimeAudioProcess process, void* context) {
 		if (process == null) {
 			throw "realtime audio program requires a process callback";
@@ -71,8 +174,17 @@ class RealtimeAudioProgram {
 		self._context = context;
 	}
 
+	/// The callback.
+	///
+	/// Providers and composing programs call it; it is safe to call from
+	/// `@realtime` code.
+	///
+	/// @returns the function given to the constructor
 	public RealtimeAudioProcess invokePointer() { return self._process; }
 
+	/// The context passed to every call.
+	///
+	/// @returns the pointer given to the constructor, possibly null
 	public void* context() { return self._context; }
 }
 
@@ -80,7 +192,30 @@ class RealtimeAudioProgram {
  * Blocks are interleaved: frame f of channel c is at f * channels + c. Each
  * helper checks its extents through the spans and stops at the first sample
  * that would fall outside them. */
+/// Allocation-free helpers for interleaved sample blocks, safe to call from the
+/// realtime callback.
+///
+/// Frame `f` of channel `c` is at `f * channels + c`. Every helper checks its
+/// indices through the spans and stops at the first sample that would fall
+/// outside them, keeping what it wrote before.
+///
+/// @example Picking two of three channels
+///     import Library.Media.Audio.RealtimeAudio;
+///
+///     const float device[6] = {0.1f, 0.2f, 0.3f, 1.1f, 1.2f, 1.3f};
+///     const int chosen[2] = {0, 2};
+///     float selected[4];
+///     RealtimeAudioSamples.gather(Span(device), 3, Span(chosen), Span(selected), 2);
+///     if (selected[0] != 0.1f || selected[1] != 0.3f || selected[2] != 1.1f || selected[3] != 1.3f) { return 1; }
+///
+///     float physical[6] = {9.0f, 9.0f, 9.0f, 9.0f, 9.0f, 9.0f};
+///     const float pair[4] = {0.5f, 0.6f, 0.7f, 0.8f};
+///     RealtimeAudioSamples.scatter(Span(pair), Span(chosen), Span(physical), 3, 2);
+///     if (physical[0] != 0.5f || physical[1] != 9.0f || physical[2] != 0.6f || physical[5] != 0.8f) { return 1; }
+///     RealtimeAudioSamples.silence(Span(physical));
+///     if (physical[1] != 0.0f) { return 1; }
 class RealtimeAudioSamples {
+	/// Writes 0 to every sample of `samples`.
 	class @realtime void silence(Span<float> samples) {
 		size_t count = samples.length;
 		for (size_t index = 0u; index < count; index++) { samples.trySet(index, 0.0f); }
@@ -88,6 +223,17 @@ class RealtimeAudioSamples {
 
 	/* Copies the physical channels named by `channels` into a dense block of
 	 * channels.length channels, in that order. */
+	/// Copies the device channels listed in `channels` out of an interleaved
+	/// block into a dense block with `channels.length` channels, in that order.
+	///
+	/// Copies nothing when `physicalChannels` or `frames` is 0 or less. Stops at
+	/// the first index in `channels` outside 0 to `physicalChannels` - 1, or the
+	/// first sample outside a span.
+	///
+	/// @param physical the device's block, `frames * physicalChannels` samples
+	/// @param physicalChannels the device block's channel count
+	/// @param channels the device channels to copy, in the order to copy them
+	/// @param selected receives `frames * channels.length` samples
 	class @realtime void gather(Span<const float> physical, int physicalChannels, Span<const int> channels, Span<float> selected, int frames) {
 		size_t selectedChannels = channels.length;
 		if (physicalChannels <= 0 || frames <= 0) { return; }
@@ -104,6 +250,17 @@ class RealtimeAudioSamples {
 
 	/* Writes a dense block of channels.length channels into the physical
 	 * channels named by `channels`; other physical channels keep their samples. */
+	/// Writes a dense block with `channels.length` channels into the device
+	/// channels listed in `channels`; other device channels keep their samples.
+	///
+	/// Writes nothing when `physicalChannels` or `frames` is 0 or less. Stops at
+	/// the first index in `channels` outside 0 to `physicalChannels` - 1, or the
+	/// first sample outside a span.
+	///
+	/// @param selected the dense block, `frames * channels.length` samples
+	/// @param channels the device channel each dense channel goes to
+	/// @param physical the device's block, `frames * physicalChannels` samples
+	/// @param physicalChannels the device block's channel count
 	class @realtime void scatter(Span<const float> selected, Span<const int> channels, Span<float> physical, int physicalChannels, int frames) {
 		size_t selectedChannels = channels.length;
 		if (physicalChannels <= 0 || frames <= 0) { return; }

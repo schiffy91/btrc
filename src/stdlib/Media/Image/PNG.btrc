@@ -1,25 +1,126 @@
+//! PNG decoding and encoding written in btrc, with its own DEFLATE, CRC-32
+//! and Adler-32, the same on every platform.
+//!
+//! `PNG.decode` reads every colour type and bit depth of PNG 1.2: grayscale at
+//! 1, 2, 4, 8 and 16 bits, RGB at 8 and 16, palettes at 1, 2, 4 and 8, and
+//! grayscale or RGB with alpha at 8 and 16. It reads all five scanline
+//! filters, Adam7 interlacing, palette transparency and `tRNS` colour keys,
+//! and returns straight 8-bit RGBA; a 16-bit sample is rounded to the nearest
+//! 8-bit level, and a colour key is matched against the whole 16-bit sample
+//! first. An animated PNG decodes to its default image. No ICC profile is
+//! applied.
+//!
+//! Decoding is bounded for untrusted input. It checks the whole container
+//! first: the signature and `IHDR`, then every chunk's length, name and CRC-32
+//! through `IEND`. It refuses image data too short to inflate to the raster
+//! before allocating the raster, and then needs only the raster, two
+//! scanlines and the 32 KiB DEFLATE window. Malformed input throws;
+//! `PortableEncodedImageDecoder` turns the throw into a status.
+//!
+//! `PNG.encode` writes a non-interlaced 8-bit file. Each row takes the filter
+//! with the smallest sum of absolute differences, and the zlib stream is one
+//! block of fixed Huffman codes, which is quick and compact for flat or smooth
+//! images; a photograph compresses less well than with a tuned encoder.
+
 import ./PNG/Reader.btrc;
 import ./PNG/Writer.btrc;
 
+/// PNG decoding and encoding.
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Media.Image.PNG;
+///     import Library.Media.Image.Pixels;
+///
+///     Image image = Image(3, 2);
+///     image.fill(RGBA(255, 255, 255));
+///     image.setRGBA(1, 0, 0, 128, 255, 77);
+///     Bytes png = PNG.encode(image);
+///     if (!PNG.decode(png).diff(image).exact()) { return 1; }
+///     try {
+///         PNG.decode(png, 5);
+///         return 1;
+///     } catch (string error) {
+///         if (error != "PNG exceeds pixel limit") { return 1; }
+///     }
 class PNG {
+	/// Decodes a PNG to straight 8-bit RGBA, with colour samples as stored.
+	///
+	/// Gamma and colour chunks are not applied; `decodeForDisplay` applies `gAMA`
+	/// and `sRGB`. Some malformed files decode, as they do in libpng, because
+	/// nothing in them is ambiguous: a misplaced, repeated or wrong-length `tRNS`
+	/// is ignored, a palette index past the palette is opaque black, a `PLTE` in a
+	/// grayscale image is ignored, and data after a complete raster is not read.
+	///
+	/// @param maxPixels the most pixels to accept
+	/// @returns a new image
+	/// @throws "PNG exceeds pixel limit" when the image has more than `maxPixels`
+	/// pixels or more than an `Image` holds
+	/// @throws "PNG row exceeds limit" when one scanline would need more than
+	/// 1,073,740,800 bytes
+	/// @throws "Could not allocate PNG raster" or "Could not allocate PNG
+	/// scanlines" when memory runs out
+	/// @throws "Invalid PNG decode request" when `bytes` is null or `maxPixels` is
+	/// 0 or less
+	/// @throws another message, such as "Invalid PNG signature", "PNG chunk fails
+	/// its CRC" or "Unknown critical PNG chunk", when the file is malformed,
+	/// truncated or uses a critical chunk this reader does not know
 	class Image decode(Bytes bytes, int maxPixels = 64000000) { return PNGReader(bytes, maxPixels).decode(); }
 
-	// Read display RGB with the system decoder's pixel-only contract.
+	/// Decodes a PNG to 8-bit RGBA for display, as `SystemImageDecoder` does on
+	/// Linux, Windows and Android.
+	///
+	/// Colour samples are converted to the sRGB encoding with the file's `gAMA`
+	/// chunk, unless it has an `sRGB` chunk. Untagged 8-bit input is taken as sRGB
+	/// and untagged 16-bit input as linear. Alpha and transparency keys keep
+	/// their stored values, and no ICC profile is applied. Since only the pixels
+	/// matter, a damaged ancillary chunk is skipped, and decoding stops once the
+	/// consecutive, CRC-checked `IDAT` chunks have produced the whole raster, even
+	/// when the rest of the file is missing.
+	///
+	/// @param maxPixels the most pixels to accept
+	/// @returns a new image
+	/// @throws the same messages as `decode`
 	class Image decodeForDisplay(Bytes bytes, int maxPixels) { return PNGReader(bytes, maxPixels).decode(true); }
 
-	// Writes 8-bit RGB when every pixel is opaque, and RGBA otherwise.
+	/// Encodes an image as a non-interlaced 8-bit PNG.
+	///
+	/// The file is RGB when every pixel is opaque and RGBA otherwise, and it has
+	/// no `gAMA`, `sRGB` or other colour chunk. The writer holds the filtered
+	/// image in memory.
+	///
+	/// @returns the file's bytes
+	/// @throws "Cannot encode an empty image as PNG" when `image` is null or empty
+	/// @throws "Could not allocate PNG encode buffer" when memory runs out
 	class Bytes encode(Image image) { return PNGWriter().encode(image); }
 }
 
-// The IHDR fields, read and CRC-checked without touching any other chunk.
+/// The fields of a PNG's `IHDR` chunk, read and CRC-checked without reading
+/// any other chunk.
+///
+/// @example
+///     import Library.Media.Image.PNG;
+///     import Library.Media.Image.Pixels;
+///
+///     Image opaque = Image(7, 5);
+///     opaque.fill(RGBA(9, 9, 9));
+///     PNGHeader header = PNGHeader.inspect(PNG.encode(opaque));
+///     if (header.width != 7 || header.height != 5 || header.bitDepth != 8 || header.colorType != 2 || header.interlaced) { return 1; }
+///     if (PNGHeader.inspect(PNG.encode(Image(7, 5))).colorType != 6) { return 1; }
 class PNGHeader {
+	/// The width in pixels, 1 to 2,147,483,647.
 	public int width;
+	/// The height in pixels, 1 to 2,147,483,647.
 	public int height;
+	/// Bits per sample: 1, 2, 4, 8 or 16, as the colour type allows.
 	public int bitDepth;
-	// 0 grayscale, 2 RGB, 3 palette, 4 grayscale with alpha, 6 RGBA.
+	/// The colour type: 0 grayscale, 2 RGB, 3 palette, 4 grayscale with alpha, 6
+	/// RGBA.
 	public int colorType;
+	/// Whether the pixels are stored with Adam7 interlacing.
 	public bool interlaced;
 
+	/// Records the header fields; `inspect` reads them from a file.
 	public PNGHeader(int width, int height, int bitDepth, int colorType, bool interlaced) {
 		self.width = width;
 		self.height = height;
@@ -28,6 +129,18 @@ class PNGHeader {
 		self.interlaced = interlaced;
 	}
 
+	/// Reads a PNG's header.
+	///
+	/// @returns the header
+	/// @throws "Invalid PNG decode request" when `bytes` is null
+	/// @throws "Invalid PNG signature" when the bytes do not start with the PNG
+	/// signature
+	/// @throws "Missing PNG header" when the first chunk is not a 13-byte `IHDR`
+	/// with a correct CRC
+	/// @throws "Invalid PNG dimensions" or "Invalid PNG header" when a field of
+	/// the header is out of range
+	/// @throws "Truncated PNG chunk" or "Invalid PNG chunk type" when the first
+	/// chunk is cut short or misnamed
 	class PNGHeader inspect(Bytes bytes) {
 		var reader = PNGReader(bytes, 1);
 		reader.header();

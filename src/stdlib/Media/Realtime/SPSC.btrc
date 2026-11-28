@@ -1,23 +1,64 @@
-/* btrc standard library — bounded SPSC queues.
- *
- * SPSCQueues owns the raw allocation boundary used by stored realtime
- * callbacks. tryOpen returns a typed failure and one owning storage pointer;
- * tryPushBorrowed/tryPopBorrowed only borrow that pointer. close must run
- * after both participating threads have stopped; it consumes the owner and
- * nulls the caller's pointer.
- *
- * SPSCQueue<T> remains the managed, typed convenience wrapper for ordinary
- * code. Its constructor preserves the historical fail-fast contract.
- */
+//! Bounded single-producer, single-consumer queues that never lock or
+//! allocate after they are opened.
+//!
+//! One thread pushes and one other thread pops. Each value is copied into a
+//! fixed ring of slots, and the two threads meet only through an acquire and
+//! a release of two atomic cursors, so a realtime thread (an audio callback,
+//! say) can exchange values with a control thread without waiting on it. A
+//! push to a full queue and a pop from an empty one return false at once.
+//!
+//! `SPSCQueues` is the raw boundary that stored realtime callbacks use:
+//! `tryOpen` reports a typed failure and hands out one owning pointer, and
+//! `tryPushBorrowed` and `tryPopBorrowed` (both `@realtime`) only borrow it.
+//! `SPSCQueue<T>` is the managed, typed wrapper for ordinary code; its
+//! constructor throws when the queue cannot be opened. Either way, close a
+//! queue only after both threads have stopped using it.
+//!
+//! @example
+//!     import Library.Media.Realtime.SPSC;
+//!
+//!     SPSCQueue<int> queue = SPSCQueue(64u);
+//!     Thread<int> producer = spawn(() => {
+//!         for (int value = 1; value <= 1000; value++) {
+//!             while (!queue.tryPush(value)) {}
+//!         }
+//!         return 0;
+//!     });
+//!     int total = 0;
+//!     int received = 0;
+//!     while (received < 1000) {
+//!         int value = 0;
+//!         if (queue.tryPop(&value)) {
+//!             total += value;
+//!             received++;
+//!         }
+//!     }
+//!     if (producer.join() != 0 || total != 500500) { return 1; }
 
+/// The outcome of opening a queue.
+///
+/// @see SPSCQueues.tryOpen
 enum SPSCQueueOpenKind {
+	/// The queue is allocated and empty.
 	SPSC_QUEUE_OPENED = 0,
+	/// The output pointer was null or the value size was 0.
 	SPSC_QUEUE_INVALID_ARGUMENT = 1,
+	/// The capacity was 0 or `UINT_MAX`.
 	SPSC_QUEUE_CAPACITY_OUT_OF_RANGE = 2,
+	/// The slots' total size does not fit in a `size_t`.
 	SPSC_QUEUE_SIZE_OVERFLOW = 3,
+	/// An allocation failed.
 	SPSC_QUEUE_OUT_OF_MEMORY = 4
 };
 
+/// The owner token of one raw queue: its slots, the size of one value and
+/// the two cursors.
+///
+/// The ring has one slot more than the capacity, so a full queue and an
+/// empty one look different. Treat it as opaque and pass it to
+/// `SPSCQueues`.
+///
+/// @see SPSCQueues
 struct SPSCQueueStorage {
 	unsigned char* values;
 	size_t valueSize;
@@ -25,26 +66,72 @@ struct SPSCQueueStorage {
 	Atomic<uint>* cursors;
 };
 
+/// The indexes of a queue's two cursors in `SPSCQueueStorage.cursors`.
 enum SPSCQueueCursor {
+	/// The next slot the producer writes.
 	SPSC_QUEUE_WRITE_CURSOR = 0,
+	/// The next slot the consumer reads.
 	SPSC_QUEUE_READ_CURSOR = 1,
+	/// How many cursors a queue has.
 	SPSC_QUEUE_CURSOR_COUNT = 2
 };
 
+/// The raw queue boundary: open, push, pop and close an `SPSCQueueStorage`
+/// through a pointer.
+///
+/// A value is a block of `valueSize` bytes copied in and out. One thread may
+/// push and one other thread may pop at the same time; more than one of
+/// either is a data race.
+///
+/// @example A queue a realtime callback drains
+///     import Library.Media.Realtime.SPSC;
+///
+///     struct SPSCQueueStorage* events = null;
+///     if (SPSCQueues.tryOpen(2u, sizeof(int), &events) != SPSC_QUEUE_OPENED) { return 1; }
+///     int first = 10;
+///     int second = 20;
+///     int third = 30;
+///     bool ok = SPSCQueues.tryPushBorrowed(events, &first) && SPSCQueues.tryPushBorrowed(events, &second);
+///     ok = ok && !SPSCQueues.tryPushBorrowed(events, &third);
+///     int received = 0;
+///     ok = ok && SPSCQueues.tryPopBorrowed(events, &received) && received == 10;
+///     SPSCQueues.close(&events);
+///     if (!ok || events != null) { return 1; }
 class SPSCQueues {
-	/* The ring position after cursor, wrapping at slotCount. */
+	/// The ring position after `cursor`, wrapping to 0 at `slotCount`.
+	///
+	/// @param cursor a slot index below `slotCount`
+	/// @param slotCount the number of slots in the ring
+	/// @returns the next slot index
 	class @realtime uint nextCursor(uint cursor, uint slotCount) {
 		cursor++;
 		return cursor == slotCount ? 0u : cursor;
 	}
 
-	/* A bounded byte copy that never calls into libc from the realtime thread. */
+	/// Copies `count` bytes with a plain loop, so a realtime thread never
+	/// calls into the C library.
+	///
+	/// The two ranges must not overlap.
+	///
+	/// @param destination where the bytes go
+	/// @param source the bytes to copy
+	/// @param count how many bytes
 	class @realtime void copyBytes(unsigned char* destination, const unsigned char* source, size_t count) {
 		for (size_t index = 0; index < count; index++) {
 			destination[index] = source[index];
 		}
 	}
 
+	/// Allocates an empty queue that holds up to `capacity` values of
+	/// `valueSize` bytes.
+	///
+	/// Nothing is allocated unless every allocation succeeds.
+	///
+	/// @param capacity the most values the queue holds, from 1 to
+	/// `UINT_MAX - 1`
+	/// @param valueSize the size of one value, such as `sizeof(int)`
+	/// @param output receives the owner token, or null on any failure
+	/// @returns `SPSC_QUEUE_OPENED`, or the reason the queue was not opened
 	class SPSCQueueOpenKind tryOpen(uint capacity, size_t valueSize, struct SPSCQueueStorage** output) {
 		if (output == null) { return SPSC_QUEUE_INVALID_ARGUMENT; }
 		*output = null;
@@ -79,6 +166,13 @@ class SPSCQueues {
 		return SPSC_QUEUE_OPENED;
 	}
 
+	/// Copies one value into the queue, from the producer thread.
+	///
+	/// Never blocks, locks or allocates.
+	///
+	/// @param queue the owner token
+	/// @param value the `valueSize` bytes to copy
+	/// @returns false when the queue is full or either argument is null
 	class @realtime bool tryPushBorrowed(struct SPSCQueueStorage* queue, const void* value) {
 		if (queue == null || value == null) { return false; }
 		uint write = queue->cursors[SPSC_QUEUE_WRITE_CURSOR].load(MemoryOrder.RELAXED);
@@ -90,6 +184,14 @@ class SPSCQueues {
 		return true;
 	}
 
+	/// Copies the oldest value out of the queue, from the consumer thread.
+	///
+	/// Never blocks, locks or allocates.
+	///
+	/// @param queue the owner token
+	/// @param output where the `valueSize` bytes go; left unchanged when
+	/// nothing is popped
+	/// @returns false when the queue is empty or either argument is null
 	class @realtime bool tryPopBorrowed(struct SPSCQueueStorage* queue, void* output) {
 		if (queue == null || output == null) { return false; }
 		uint read = queue->cursors[SPSC_QUEUE_READ_CURSOR].load(MemoryOrder.RELAXED);
@@ -100,6 +202,13 @@ class SPSCQueues {
 		return true;
 	}
 
+	/// Frees a queue and sets the caller's token to null.
+	///
+	/// Call it only after both threads have stopped using the queue. A null
+	/// token, or a pointer to one, is ignored, so closing twice through the
+	/// same variable is safe.
+	///
+	/// @param owner the variable that holds the token
 	class void close(struct SPSCQueueStorage** owner) {
 		if (owner == null || *owner == null) { return; }
 		struct SPSCQueueStorage* queue = *owner;
@@ -114,9 +223,33 @@ class SPSCQueues {
 	}
 }
 
+/// A typed, bounded queue between one producer thread and one consumer
+/// thread.
+///
+/// `T` should be plain data: values are copied as bytes. The queue frees its
+/// storage on `close` or when it is released; after that every push and pop
+/// returns false.
+///
+/// @example
+///     import Library.Media.Realtime.SPSC;
+///
+///     SPSCQueue<int> queue = SPSCQueue(2u);
+///     if (queue.capacity() != 2u || !queue.tryPush(1) || !queue.tryPush(2) || queue.tryPush(3)) { return 1; }
+///     int value = 0;
+///     if (queue.length != 2u || !queue.tryPop(&value) || value != 1 || queue.length != 1u) { return 1; }
+///     bool threw = false;
+///     try { SPSCQueue<int> empty = SPSCQueue(0u); } catch (string message) { threw = message.startsWith("SPSCQueue construction failed"); }
+///     if (!threw) { return 1; }
 class SPSCQueue<T> {
 	private struct SPSCQueueStorage* queue;
 
+	/// Opens an empty queue that holds up to `capacity` values.
+	///
+	/// @param capacity the most values the queue holds, from 1 to
+	/// `UINT_MAX - 1`
+	/// @throws "SPSCQueue construction failed (<kind>)", with the
+	/// `SPSCQueueOpenKind`, when the capacity is out of range, the size
+	/// overflows or memory runs out
 	public SPSCQueue(uint capacity) {
 		struct SPSCQueueStorage* openedQueue = null;
 		SPSCQueueOpenKind opened = SPSCQueues.tryOpen(capacity, sizeof(T), &openedQueue);
@@ -124,6 +257,10 @@ class SPSCQueue<T> {
 		self.queue = openedQueue;
 	}
 
+	/// The number of values waiting.
+	///
+	/// While the other thread is working the count may already be out of
+	/// date when it is returned. It is 0 after `close`.
 	public uint length {
 		get {
 			if (self.queue == null || self.queue->slotCount <= 1u) { return 0u; }
@@ -134,15 +271,34 @@ class SPSCQueue<T> {
 		}
 	}
 
+	/// The most values the queue holds.
+	///
+	/// @returns the capacity it was opened with, or 0 after `close`
 	public uint capacity() {
 		if (self.queue == null || self.queue->slotCount <= 1u) { return 0u; }
 		return self.queue->slotCount - 1u;
 	}
 
+	/// Copies a value into the queue, from the producer thread.
+	///
+	/// Never blocks or allocates.
+	///
+	/// @param value the value to add
+	/// @returns false when the queue is full or closed
 	public bool tryPush(T value) { return SPSCQueues.tryPushBorrowed(self.queue, &value); }
 
+	/// Takes the oldest value out of the queue, from the consumer thread.
+	///
+	/// Never blocks or allocates.
+	///
+	/// @param output where the value goes; left unchanged when nothing is
+	/// popped
+	/// @returns false when the queue is empty or closed, or `output` is null
 	public bool tryPop(T* output) { return SPSCQueues.tryPopBorrowed(self.queue, output); }
 
+	/// Frees the queue; later calls do nothing.
+	///
+	/// Call it only after both threads have stopped using the queue.
 	public void close() {
 		struct SPSCQueueStorage* queue = self.queue;
 		self.queue = null;

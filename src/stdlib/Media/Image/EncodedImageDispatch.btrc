@@ -1,11 +1,43 @@
-/* The request policy every system image decoder shares: admission, content
- * sniffing, BTRC's own DDS decoder, and UNSUPPORTED for unknown content. A
- * platform codec only decodes the formats this hands it. */
+//! The request policy every system image decoder shares: admission, format
+//! sniffing, btrc's own DDS decoder, and `ENCODED_IMAGE_DECODE_UNSUPPORTED` for
+//! content nothing recognizes.
+//!
+//! A platform codec, an `IEncodedImageFormatDecoder`, decodes only the formats
+//! this hands it, so every platform answers a request the same way until the
+//! format itself is decoded.
 
 import Library.Media.Image.DDSEncodedImageDecoder;
 import Library.Media.Image.EncodedImage;
 
+/// The front of every system image decoder: it checks the request, recognizes
+/// the format and routes the content.
+///
+/// @see IEncodedImageFormatDecoder
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Media.Image.EncodedImage;
+///     import Library.Media.Image.EncodedImageDispatch;
+///     import Library.Media.Image.PNG;
+///     import Library.Media.Image.Pixels;
+///     import Library.Media.Image.PortableEncodedImageDecoder;
+///
+///     var codec = PortableEncodedImageDecoder();
+///     Bytes png = PNG.encode(Image(4, 4));
+///     var limits = EncodedImageDecodeLimits(png.length, 16, 16, 256LL);
+///     if (!EncodedImageDispatch.decode(png, limits, codec).succeeded()) { return 1; }
+///     if (EncodedImageDispatch.decode(Bytes(), limits, codec).status() != ENCODED_IMAGE_DECODE_INVALID_ARGUMENT) { return 1; }
+///     if (EncodedImageDispatch.decode(Bytes.fromString("text"), limits, codec).status() != ENCODED_IMAGE_DECODE_UNSUPPORTED) { return 1; }
 class EncodedImageDispatch {
+	/// Decodes one image, handing PNG, JPEG, GIF and TIFF content to a codec.
+	///
+	/// The steps, in order: the request must pass `EncodedImageSignature.admit`;
+	/// DDS goes to `DDSEncodedImageDecoder`; content with no known signature is
+	/// `ENCODED_IMAGE_DECODE_UNSUPPORTED`; any other format goes to `codec`.
+	///
+	/// @param codec the platform codec, called at most once and never for DDS or
+	/// unknown content
+	/// @returns the decoded image, or the failed result of the step that refused
+	/// the request
 	class EncodedImageDecodeResult decode(Bytes encoded, EncodedImageDecodeLimits limits, IEncodedImageFormatDecoder codec) {
 		var rejected = EncodedImageSignature.admit(encoded, limits);
 		if (rejected != null) { return rejected; }

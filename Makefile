@@ -665,7 +665,7 @@ perf-self: btrcc ## Profile the self-hosted compiler's own cold build through bo
 # names all of src/stdlib, give `check` the catalog (--catalog) instead of the cmp.
 BTRCDOC := build/docs/bin/btrcdoc
 BTRCDOC_SOURCES := $(shell find src/devex/docgen -type f -name '*.btrc' -print | LC_ALL=C sort)
-BTRCDOC_CHECKED := src/stdlib/Core src/stdlib/Crypto src/stdlib/Hardware src/stdlib/Testing src/stdlib/System src/stdlib/Net
+BTRCDOC_CHECKED := src/stdlib/Core src/stdlib/Crypto src/stdlib/Hardware src/stdlib/Testing src/stdlib/System src/stdlib/Net src/stdlib/Media
 BTRCDOC_STDLIB := --base src/stdlib --targets src/language/targets.toml
 BTRCDOC_CATALOG := src/devex/lsp/catalog/docs.toml
 BTRCDOC_COMPILER_ROOTS := src/compiler/btrc src/runtime src/devex

@@ -1,34 +1,86 @@
-/* Raw sensor CFA mosaic plane and colorimetry metadata ready for GPU upload. */
+//! A camera sensor's colour-filter-array samples and the colour metadata
+//! needed to develop them, laid out for GPU upload.
+//!
+//! The module holds data and decodes nothing. A program fills a `RawMosaic`
+//! from a RAW file, for example from tiles read with `JPEG.decodeLossless16`,
+//! and a demosaicing pass reads it.
 
 import Library.Core.Collections.Array;
 
+/// The colours of a sensor's top-left 2 x 2 filter tile, read left to right
+/// along the top row and then the second.
 enum BayerPattern {
+	/// Red, green; green, blue.
 	BAYER_RGGB = 0,
+	/// Blue, green; green, red.
 	BAYER_BGGR = 1,
+	/// Green, red; blue, green.
 	BAYER_GRBG = 2,
+	/// Green, blue; red, green.
 	BAYER_GBRG = 3,
+	/// No Bayer filter, as on a monochrome sensor.
 	BAYER_NONE = 4
 };
 
+/// One plane of raw sensor samples, with the black and white levels, white
+/// balance and colour matrices that developing it needs.
+///
+/// `samples` is laid out for a 16-bit unsigned integer texture (`R16Uint`),
+/// so a GPU pass can demosaic it directly. The constructor sets neutral
+/// defaults: black levels 0, a white level of `2^bitDepth - 1`, an as-shot
+/// neutral of 1, 1, 1, identity colour matrices, the illuminants D65 (21) and
+/// Standard A (17), and orientation 1. The fields are public and not
+/// validated; only `sampleAt` and `setSample` check coordinates.
+///
+/// @example
+///     import Library.Media.Image.RawMosaic;
+///
+///     RawMosaic mosaic = RawMosaic(4, 2, 12, BAYER_GRBG);
+///     mosaic.setSample(3, 1, (unsigned short)4095);
+///     mosaic.setBlackLevels(256.0f, 256.0f, 256.0f, 256.0f);
+///     if (mosaic.whiteLevel != 4095.0f || mosaic.sampleAt(3, 1) != 4095 || mosaic.samples.length != 8) { return 1; }
+///     if (mosaic.colorMatrix1.get(4) != 1.0f || mosaic.calibrationIlluminant1 != 21 || mosaic.blackLevel.get(2) != 256.0f) { return 1; }
 class RawMosaic {
+	/// The sensor's width in samples.
 	public int width;
+	/// The sensor's height in samples.
 	public int height;
+	/// The significant bits of each sample, 8 to 16.
 	public int bitDepth;
+	/// The colours of the top-left 2 x 2 filter tile.
 	public BayerPattern cfaPattern;
-	/* Tightly packed 16-bit unsigned CFA samples (width * height), ready for R16Uint upload. */
+	/// The samples, `width * height` 16-bit values, top row first.
 	public Array<unsigned short> samples;
-	/* Per-channel black levels (R, Gr, Gb, B) and saturation white level. */
+	/// The black level of each colour of the filter tile, in the order red, green
+	/// on red rows, green on blue rows, blue.
 	public Array<float> blackLevel;
+	/// The sample value at which the sensor saturates.
 	public float whiteLevel;
-	/* Camera as-shot neutral RGB multiplier vector (DNG AsShotNeutral). */
+	/// The camera's white balance at capture, as DNG's `AsShotNeutral`: one value
+	/// each for red, green and blue.
 	public Array<float> asShotNeutral;
-	/* Dual-illuminant 3x3 XYZ->Camera matrices (row-major 9 floats) and EXIF illuminant IDs. */
+	/// The XYZ-to-camera matrix for the first calibration illuminant, as DNG's
+	/// `ColorMatrix1`: 9 floats, row by row.
 	public Array<float> colorMatrix1;
+	/// The XYZ-to-camera matrix for the second calibration illuminant, as DNG's
+	/// `ColorMatrix2`: 9 floats, row by row.
 	public Array<float> colorMatrix2;
+	/// The EXIF light-source code of `colorMatrix1`'s illuminant; 21 (D65) by
+	/// default.
 	public int calibrationIlluminant1;
+	/// The EXIF light-source code of `colorMatrix2`'s illuminant; 17 (Standard
+	/// light A) by default.
 	public int calibrationIlluminant2;
+	/// The EXIF orientation of the image, 1 to 8.
 	public int orientation;
 
+	/// Makes a mosaic of zero samples with neutral metadata.
+	///
+	/// `width * height` must not exceed 2,147,483,647; that is not checked.
+	///
+	/// @param bitDepth the significant bits of each sample, 8 to 16
+	/// @throws "Invalid RawMosaic dimensions or bit depth" when a side is 0 or
+	/// less or `bitDepth` is outside 8..16
 	public RawMosaic(int width, int height, int bitDepth = 14, BayerPattern cfaPattern = BAYER_RGGB) {
 		if (width <= 0 || height <= 0 || bitDepth < 8 || bitDepth > 16) {
 			throw "Invalid RawMosaic dimensions or bit depth";
@@ -58,16 +110,27 @@ class RawMosaic {
 		self.orientation = 1;
 	}
 
+	/// One sample.
+	///
+	/// @returns the sample's value
+	/// @throws "RawMosaic sample out of bounds" when (x, y) is outside the mosaic
 	public unsigned short sampleAt(int x, int y) {
 		if (x < 0 || y < 0 || x >= self.width || y >= self.height) { throw "RawMosaic sample out of bounds"; }
 		return self.samples.get(y * self.width + x);
 	}
 
+	/// Replaces one sample.
+	///
+	/// @throws "RawMosaic sample out of bounds" when (x, y) is outside the mosaic
 	public void setSample(int x, int y, unsigned short value) {
 		if (x < 0 || y < 0 || x >= self.width || y >= self.height) { throw "RawMosaic sample out of bounds"; }
 		self.samples.set(y * self.width + x, value);
 	}
 
+	/// Sets the black level of each colour of the filter tile.
+	///
+	/// @param gr the level of green on red rows
+	/// @param gb the level of green on blue rows
 	public void setBlackLevels(float r, float gr, float gb, float b) {
 		self.blackLevel.set(0, r);
 		self.blackLevel.set(1, gr);
@@ -75,6 +138,8 @@ class RawMosaic {
 		self.blackLevel.set(3, b);
 	}
 
+	/// Sets the camera's white balance at capture, one value each for red, green
+	/// and blue.
 	public void setAsShotNeutral(float r, float g, float b) {
 		self.asShotNeutral.set(0, r);
 		self.asShotNeutral.set(1, g);

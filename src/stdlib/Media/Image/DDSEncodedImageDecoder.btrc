@@ -1,8 +1,31 @@
-/* Bounded, dependency-free DDS DXT1/DXT5 image decoding. */
+//! Bounded decoding of DirectDraw Surface (DDS) textures compressed as DXT1 or
+//! DXT5 (BC1 or BC3), written in btrc and the same on every platform.
+//!
+//! Only the top mipmap level of a plain 2D texture is decoded. Cube maps,
+//! volume textures and every other pixel format, DX10 headers included, are
+//! `ENCODED_IMAGE_DECODE_UNSUPPORTED`. Every system image decoder hands DDS
+//! content to this one. A DXT1 block in three-colour mode makes its fourth
+//! colour transparent black; a DXT5 block carries interpolated alpha.
 
 import Library.Media.Image.EncodedImage;
 import Library.Media.Image.Pixels;
 
+/// The parts of a DDS header the decoder needs, or the reason the header was
+/// refused.
+///
+/// A ready header has the status `ENCODED_IMAGE_DECODE_OK`, an encoding of 1
+/// (DXT1) or 5 (DXT5) and positive dimensions. A refused header has an error
+/// status, and every other field is 0.
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Media.Image.DDSEncodedImageDecoder;
+///     import Library.Media.Image.EncodedImage;
+///
+///     var ready = DDSEncodedImageHeader.ready(5, 64, 32);
+///     if (ready.status() != ENCODED_IMAGE_DECODE_OK || ready.encoding() != 5 || ready.width() != 64) { return 1; }
+///     var corrupt = DDSEncodedImageDecoder.header(Bytes.zeros(64));
+///     if (corrupt.status() != ENCODED_IMAGE_DECODE_CORRUPT || corrupt.width() != 0) { return 1; }
 class DDSEncodedImageHeader {
 	private EncodedImageDecodeStatus _status;
 	private int _encoding;
@@ -19,30 +42,116 @@ class DDSEncodedImageHeader {
 		self._height = height;
 	}
 
+	/// A header the decoder can decode.
+	///
+	/// @param encoding 1 for DXT1 or 5 for DXT5
+	/// @returns the header
+	/// @throws "invalid DDS image header" when `encoding` is not 1 or 5 or a
+	/// dimension is 0 or less
 	class DDSEncodedImageHeader ready(int encoding, int width, int height) { return DDSEncodedImageHeader(ENCODED_IMAGE_DECODE_OK, encoding, width, height); }
 
+	/// A refused header.
+	///
+	/// @returns the header, with encoding and dimensions 0
+	/// @throws "invalid DDS image header" when `status` is
+	/// `ENCODED_IMAGE_DECODE_OK`
 	class DDSEncodedImageHeader rejected(EncodedImageDecodeStatus status) { return DDSEncodedImageHeader(status, 0, 0, 0); }
 
+	/// Whether the header can be decoded.
+	///
+	/// @returns `ENCODED_IMAGE_DECODE_OK`, or the error status that refused it
 	public EncodedImageDecodeStatus status() { return self._status; }
 
+	/// The block compression.
+	///
+	/// @returns 1 for DXT1, 5 for DXT5, or 0 for a refused header
 	public int encoding() { return self._encoding; }
 
+	/// The texture's width.
+	///
+	/// @returns the width in pixels, or 0 for a refused header
 	public int width() { return self._width; }
 
+	/// The texture's height.
+	///
+	/// @returns the height in pixels, or 0 for a refused header
 	public int height() { return self._height; }
 }
 
+/// A decoder of DXT1 and DXT5 DDS textures into RGBA images.
+///
+/// The class methods are the decoder's steps (the header parser, the RGB565
+/// expansion and the block palettes), public so that tests can check each one.
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Media.Image.DDSEncodedImageDecoder;
+///     import Library.Media.Image.EncodedImage;
+///     import Library.Media.Image.Pixels;
+///
+///     // A 4 x 4 DXT1 texture: the 128-byte header, then one 8-byte block.
+///     Bytes dds = Bytes.fromString("DDS ");
+///     dds.appendU32LE(124u);
+///     dds.appendU32LE(0x1007u);
+///     dds.appendU32LE(4u);
+///     dds.appendU32LE(4u);
+///     while (dds.length < 76) { dds.append(0); }
+///     dds.appendU32LE(32u);
+///     dds.appendU32LE(4u);
+///     dds.appendBytes(Bytes.fromString("DXT1"));
+///     while (dds.length < 108) { dds.append(0); }
+///     dds.appendU32LE(0x1000u);
+///     while (dds.length < 128) { dds.append(0); }
+///     // Both block colours are red in RGB565, and every pixel selects the first.
+///     dds.appendU16LE(0xf800);
+///     dds.appendU16LE(0xf800);
+///     dds.appendU32LE(0u);
+///
+///     var result = DDSEncodedImageDecoder().decode(dds, EncodedImageDecodeLimits(dds.length, 4, 4, 16LL));
+///     if (!result.succeeded() || result.image().pixel(3, 3) != RGBA(255, 0, 0)) { return 1; }
+///     if (DDSEncodedImageDecoder.header(dds.slice(0, 100)).status() != ENCODED_IMAGE_DECODE_CORRUPT) { return 1; }
 class DDSEncodedImageDecoder implements IEncodedImageDecoder {
+	/// Makes a decoder. It holds no state, so one decoder can decode any number
+	/// of images.
 	public DDSEncodedImageDecoder() {}
 
+	/// Whether the content starts with the DDS signature, "DDS ".
+	///
+	/// @returns false for null or shorter input
 	class bool recognizes(Bytes encoded) { return EncodedImageSignature.sniff(encoded) == ENCODED_IMAGE_FORMAT_DDS; }
 
+	/// Whether the four bytes at an offset are the given values.
+	///
+	/// @returns false when `encoded` is null or the four bytes are not all inside
+	/// it
 	class bool match4(Bytes encoded, int offset, int first, int second, int third, int fourth) { return encoded != null && offset >= 0 && offset <= encoded.length - 4 && encoded.get(offset) == first && encoded.get(offset + 1) == second && encoded.get(offset + 2) == third && encoded.get(offset + 3) == fourth; }
 
+	/// Reads an unsigned 16-bit little-endian value.
+	///
+	/// @returns the value, 0 to 65,535
+	/// @throws "Bytes index out of bounds: <index> (length=<length>)" when the
+	/// bytes are not all inside `encoded`
 	class int littleU16(Bytes encoded, int offset) { return encoded.get(offset) + encoded.get(offset + 1) * 256; }
 
+	/// Reads an unsigned 32-bit little-endian value.
+	///
+	/// @returns the value, 0 to 4,294,967,295
+	/// @throws "Bytes index out of bounds: <index> (length=<length>)" when the
+	/// bytes are not all inside `encoded`
 	class unsigned long long littleU32(Bytes encoded, int offset) { return (unsigned long long)encoded.get(offset) + (unsigned long long)encoded.get(offset + 1) * 256ULL + (unsigned long long)encoded.get(offset + 2) * 65536ULL + (unsigned long long)encoded.get(offset + 3) * 16777216ULL; }
 
+	/// Parses and checks a DDS header.
+	///
+	/// It does not check the "DDS " signature; `decode` does.
+	///
+	/// @param encoded the whole file, not null, so that the length of the block
+	/// data can be checked
+	/// @returns a ready header, or a refused one: `ENCODED_IMAGE_DECODE_CORRUPT`
+	/// when the file is shorter than 128 bytes, a size field is wrong, a required
+	/// flag is missing, a dimension is 0 or above 2,147,483,647, the data is
+	/// shorter than the top level's blocks or the declared linear size differs
+	/// from it; `ENCODED_IMAGE_DECODE_UNSUPPORTED` for a cube map, a volume
+	/// texture or a format other than DXT1 and DXT5
 	class DDSEncodedImageHeader header(Bytes encoded) {
 		if (encoded.length < 128 || DDSEncodedImageDecoder.littleU32(encoded, 4) != 124ULL || DDSEncodedImageDecoder.littleU32(encoded, 76) != 32ULL) { return DDSEncodedImageHeader.rejected(ENCODED_IMAGE_DECODE_CORRUPT); }
 		unsigned long long flags = DDSEncodedImageDecoder.littleU32(encoded, 8);
@@ -73,14 +182,37 @@ class DDSEncodedImageDecoder implements IEncodedImageDecoder {
 		return DDSEncodedImageHeader.ready(encoding, (int)width, (int)height);
 	}
 
+	/// The red channel of an RGB565 colour, expanded to 0..255.
+	///
+	/// @returns the channel, 0 to 255
 	class int red(int color) { return ((color >> 11) & 31) * 255 / 31; }
 
+	/// The green channel of an RGB565 colour, expanded to 0..255.
+	///
+	/// @returns the channel, 0 to 255
 	class int green(int color) { return ((color >> 5) & 63) * 255 / 63; }
 
+	/// The blue channel of an RGB565 colour, expanded to 0..255.
+	///
+	/// @returns the channel, 0 to 255
 	class int blue(int color) { return (color & 31) * 255 / 31; }
 
-	/* A block colour packed as 0xAARRGGBB: no managed object per pixel, so a
-	 * decode worker never touches the process-wide reference-count lock. */
+	/// One of the four colours of a block, packed as 0xAARRGGBB.
+	///
+	/// Packing keeps a managed object out of the per-pixel loop, so a decode
+	/// worker never takes the process-wide reference-count lock. Selectors 0 and
+	/// 1 are the block's two colours. In four-colour mode, selectors 2 and 3 are
+	/// the colours one third and two thirds of the way from the first to the
+	/// second. In DXT1's three-colour mode, used when transparency is allowed and
+	/// the first colour is not greater than the second, selector 2 is their
+	/// midpoint and selector 3 is transparent black.
+	///
+	/// @param first the block's first RGB565 colour
+	/// @param second the block's second RGB565 colour
+	/// @param selector the pixel's 2-bit selector, 0 to 3
+	/// @param allowTransparent true for DXT1, whose blocks may use three-colour
+	/// mode
+	/// @returns the colour, or 0 for transparent black
 	class int packedColor(int first, int second, int selector, bool allowTransparent) {
 		int firstRed = DDSEncodedImageDecoder.red(first);
 		int firstGreen = DDSEncodedImageDecoder.green(first);
@@ -94,17 +226,46 @@ class DDSEncodedImageDecoder implements IEncodedImageDecoder {
 		return selector == 2 ? DDSEncodedImageDecoder.pack((firstRed * 2 + secondRed) / 3, (firstGreen * 2 + secondGreen) / 3, (firstBlue * 2 + secondBlue) / 3, 255) : DDSEncodedImageDecoder.pack((firstRed + secondRed * 2) / 3, (firstGreen + secondGreen * 2) / 3, (firstBlue + secondBlue * 2) / 3, 255);
 	}
 
-	/* Packed in unsigned arithmetic: shifting a byte by 24 in `int` is undefined. */
+	/// Packs four channels as 0xAARRGGBB.
+	///
+	/// It packs in unsigned arithmetic, since shifting a byte left by 24 in an
+	/// `int` is undefined.
+	///
+	/// @returns the packed colour; as an `int` it is negative when alpha is 128 or
+	/// more
 	class int pack(int red, int green, int blue, int alpha) { return (int)(((uint32_t)alpha << 24) | ((uint32_t)red << 16) | ((uint32_t)green << 8) | (uint32_t)blue); }
 
+	/// The red channel of a packed 0xAARRGGBB colour.
+	///
+	/// @returns the channel, 0 to 255
 	class int packedRed(int packed) { return (packed >> 16) & 255; }
 
+	/// The green channel of a packed 0xAARRGGBB colour.
+	///
+	/// @returns the channel, 0 to 255
 	class int packedGreen(int packed) { return (packed >> 8) & 255; }
 
+	/// The blue channel of a packed 0xAARRGGBB colour.
+	///
+	/// @returns the channel, 0 to 255
 	class int packedBlue(int packed) { return packed & 255; }
 
+	/// The alpha channel of a packed 0xAARRGGBB colour.
+	///
+	/// @returns the channel, 0 to 255
 	class int packedAlpha(int packed) { return (packed >> 24) & 255; }
 
+	/// One pixel's alpha in a DXT5 block.
+	///
+	/// When `first` is greater than `second`, the selector picks one of eight
+	/// values from `first` to `second`; otherwise one of six, or 0, or 255.
+	///
+	/// @param first the block's first alpha value
+	/// @param second the block's second alpha value
+	/// @param selectors the block's 48 bits of 3-bit selectors, the first pixel's
+	/// lowest
+	/// @param pixel the pixel's index in the block, 0 to 15, row by row
+	/// @returns the alpha, 0 to 255
 	class int alpha(int first, int second, unsigned long long selectors, int pixel) {
 		int selector = (int)((selectors >> (pixel * 3)) & 7ULL);
 		if (selector == 0) { return first; }
@@ -153,6 +314,13 @@ class DDSEncodedImageDecoder implements IEncodedImageDecoder {
 		return EncodedImageSignature.decoded(image, encoded.length);
 	}
 
+	/// Decodes a DDS texture within the limits.
+	///
+	/// @returns the image, or a failed result: a status from
+	/// `EncodedImageSignature.admit`, `ENCODED_IMAGE_DECODE_UNSUPPORTED` for
+	/// content that is not DDS, a status from `header`,
+	/// `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED` for dimensions beyond the limits, or
+	/// `ENCODED_IMAGE_DECODE_OUT_OF_MEMORY` when the raster cannot be allocated
 	public EncodedImageDecodeResult decode(Bytes encoded, EncodedImageDecodeLimits limits) {
 		var rejected = EncodedImageSignature.admit(encoded, limits);
 		if (rejected != null) { return rejected; }
@@ -160,7 +328,15 @@ class DDSEncodedImageDecoder implements IEncodedImageDecoder {
 		return self.decodeRecognized(encoded, limits);
 	}
 
-	/* An admitted request already sniffed as DDS (EncodedImageDispatch). */
+	/// Decodes content already admitted and recognized as DDS, as
+	/// `EncodedImageDispatch` does.
+	///
+	/// It skips the input checks of `decode`, so `encoded` and `limits` must not
+	/// be null.
+	///
+	/// @returns the image, or a failed result with a status from `header`,
+	/// `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED` or
+	/// `ENCODED_IMAGE_DECODE_OUT_OF_MEMORY`
 	public EncodedImageDecodeResult decodeRecognized(Bytes encoded, EncodedImageDecodeLimits limits) {
 		int inputBytes = encoded.length;
 		DDSEncodedImageHeader header = DDSEncodedImageDecoder.header(encoded);

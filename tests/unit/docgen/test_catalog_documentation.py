@@ -83,9 +83,9 @@ def test_the_placeholders_left_are_the_members_still_to_document() -> None:
     # 871 members echoed their own name before System/Platform was documented,
     # 847 before Core was, 577 before Crypto, 495 before Hardware and 475
     # before Testing. The stdlib fix pass's six new System members made it 479
-    # before the rest of System was documented, 301 before Net and 237 before
-    # Media.
-    assert len(placeholders) == 237
+    # before the rest of System was documented, 301 before Net, 237 before
+    # Media and 158 before Interop.
+    assert len(placeholders) == 158
 
 
 def test_a_member_neither_file_names_keeps_its_name() -> None:

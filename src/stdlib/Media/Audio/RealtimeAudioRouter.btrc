@@ -1,50 +1,105 @@
-/* Platform-neutral, fixed-capacity realtime audio program selector.
- *
- * One device session keeps providerProgram() for its entire lifetime. A single
- * control thread attaches prepared producers and publishes route commands; the
- * audio callback selects exactly one producer, so product-specific mixing stays
- * inside a statically proven RealtimeAudioProgram. detach() closes the selected
- * slot's callback gate and drains every admitted call before returning, making
- * success the hard barrier after which that producer context may be reclaimed.
- * closeAfterProviderDrain() is valid only after the owning AudioDevice session's
- * drain barrier has completed.
- */
+//! A fixed-capacity selector that lets one device session play any of several
+//! realtime programs, one at a time, switching between them without
+//! reopening the device.
+//!
+//! A device session runs the router's `providerProgram()` for its whole life.
+//! A control thread attaches prepared programs to slots and asks for one of
+//! them to play; on each block the callback calls exactly that program and
+//! gives the others nothing, so any mixing belongs inside a program. Switching
+//! fades the old program out and the new one in, `handoffFrames` frames each.
+//!
+//! Requests travel to the callback through a 64-entry queue and take effect at
+//! the start of the next block. `detach` closes the slot's gate and waits for a
+//! call already inside it, so once it succeeds the program's context may be
+//! released. `closeAfterProviderDrain` frees the router and is valid only
+//! after the session running `providerProgram()` has completed its `drain`.
+//!
+//! Every member except the callback belongs to one control thread.
+//!
+//! @see RealtimeAudioRouter
 
 import Library.Interop.Callback;
 import Library.Media.Audio.RealtimeAudio;
 import Library.Media.Realtime.OwnedBuffer;
 import Library.Media.Realtime.SPSC;
 
+/// The outcome of a router request.
 enum RealtimeAudioRouteStatus {
+	/// Done, or queued for the next block.
 	REALTIME_AUDIO_ROUTE_OK,
+	/// The attachment, activation or program was null.
 	REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT,
+	/// Every slot holds a program.
 	REALTIME_AUDIO_ROUTE_CAPACITY_EXHAUSTED,
+	/// The attachment no longer names an attached program: it was detached, or
+	/// it was never this router's.
 	REALTIME_AUDIO_ROUTE_STALE_ATTACHMENT,
+	/// The activation is not the latest one: another activation, a deactivation
+	/// or a detach has happened since.
 	REALTIME_AUDIO_ROUTE_STALE_ACTIVATION,
+	/// 64 requests are still waiting for the callback; try again after a block
+	/// has run.
 	REALTIME_AUDIO_ROUTE_BUSY,
+	/// The router has been closed.
 	REALTIME_AUDIO_ROUTE_CLOSED
 };
 
+/// A handle to one attached program: its slot and the generation that slot
+/// took when the program was attached.
+///
+/// Every attach takes a new generation, so an attachment kept after `detach`
+/// stays stale even when its slot is reused.
+///
+/// @example
+///     import Library.Media.Audio.RealtimeAudioRouter;
+///
+///     var router = RealtimeAudioRouter(1, 0);
+///     var madeUp = RealtimeAudioRouteAttachment(0, 99ULL);
+///     if (router.activate(madeUp).status() != REALTIME_AUDIO_ROUTE_STALE_ATTACHMENT) { return 1; }
+///     if (router.closeAfterProviderDrain() != REALTIME_AUDIO_ROUTE_OK) { return 1; }
 class RealtimeAudioRouteAttachment {
 	private int _slot;
 	private unsigned long long _generation;
 
+	/// Makes a handle; the router makes them in `attach`.
+	///
+	/// @throws "invalid realtime audio route attachment" when `slot` is negative
+	/// or `generation` is 0
 	public RealtimeAudioRouteAttachment(int slot, unsigned long long generation) {
 		if (slot < 0 || generation == 0ULL) { throw "invalid realtime audio route attachment"; }
 		self._slot = slot;
 		self._generation = generation;
 	}
 
+	/// The slot the program sits in.
+	///
+	/// @returns a zero-based slot index
 	public int slot() { return self._slot; }
 
+	/// The generation the slot took when the program was attached.
+	///
+	/// @returns a nonzero number
 	public unsigned long long generation() { return self._generation; }
 }
 
+/// A handle to one activation request, needed to deactivate it.
+///
+/// @example
+///     import Library.Media.Audio.RealtimeAudioRouter;
+///
+///     var router = RealtimeAudioRouter(1, 0);
+///     var never = RealtimeAudioRouteActivation(0, 1ULL, 1ULL);
+///     if (router.deactivate(never) != REALTIME_AUDIO_ROUTE_STALE_ACTIVATION) { return 1; }
+///     if (router.closeAfterProviderDrain() != REALTIME_AUDIO_ROUTE_OK) { return 1; }
 class RealtimeAudioRouteActivation {
 	private int _slot;
 	private unsigned long long _attachmentGeneration;
 	private unsigned long long _generation;
 
+	/// Makes a handle; the router makes them in `activate`.
+	///
+	/// @throws "invalid realtime audio route activation" when `slot` is negative
+	/// or a generation is 0
 	public RealtimeAudioRouteActivation(int slot, unsigned long long attachmentGeneration, unsigned long long generation) {
 		if (slot < 0 || attachmentGeneration == 0ULL || generation == 0ULL) { throw "invalid realtime audio route activation"; }
 		self._slot = slot;
@@ -52,13 +107,33 @@ class RealtimeAudioRouteActivation {
 		self._generation = generation;
 	}
 
+	/// The slot that was activated.
+	///
+	/// @returns a zero-based slot index
 	public int slot() { return self._slot; }
 
+	/// The generation of the attachment that was activated.
+	///
+	/// @returns a nonzero number
 	public unsigned long long attachmentGeneration() { return self._attachmentGeneration; }
 
+	/// The activation's own generation.
+	///
+	/// @returns a nonzero number, larger for a later request
 	public unsigned long long generation() { return self._generation; }
 }
 
+/// The outcome of `RealtimeAudioRouter.attach`: an attachment, or a status.
+///
+/// @example
+///     import Library.Media.Audio.RealtimeAudioRouter;
+///
+///     var router = RealtimeAudioRouter(1, 0);
+///     var attached = router.attach(null);
+///     if (attached.succeeded() || attached.status() != REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT) { return 1; }
+///     bool threw = false;
+///     try { attached.attachment(); } catch (string error) { threw = error == "realtime audio route attach failed"; }
+///     if (!threw || router.closeAfterProviderDrain() != REALTIME_AUDIO_ROUTE_OK) { return 1; }
 class RealtimeAudioRouteAttachResult {
 	private RealtimeAudioRouteStatus _status;
 	private RealtimeAudioRouteAttachment? _attachment;
@@ -68,14 +143,30 @@ class RealtimeAudioRouteAttachResult {
 		self._attachment = attachment;
 	}
 
+	/// A successful result.
+	///
+	/// @returns a result holding `attachment`
 	class RealtimeAudioRouteAttachResult Attached(RealtimeAudioRouteAttachment attachment) { return RealtimeAudioRouteAttachResult(REALTIME_AUDIO_ROUTE_OK, attachment); }
 
+	/// A failed result.
+	///
+	/// @returns a result with no attachment
 	class RealtimeAudioRouteAttachResult Failed(RealtimeAudioRouteStatus status) { return RealtimeAudioRouteAttachResult(status, null); }
 
+	/// Whether the program was attached.
+	///
+	/// @returns true when the status is `REALTIME_AUDIO_ROUTE_OK`
 	public bool succeeded() { return self._status == REALTIME_AUDIO_ROUTE_OK; }
 
+	/// The result's status.
+	///
+	/// @returns `REALTIME_AUDIO_ROUTE_OK` on success
 	public RealtimeAudioRouteStatus status() { return self._status; }
 
+	/// The attachment.
+	///
+	/// @returns the attachment of a successful result
+	/// @throws "realtime audio route attach failed" when the result failed
 	public RealtimeAudioRouteAttachment attachment() {
 		RealtimeAudioRouteAttachment? a = self._attachment;
 		if (a == null) { throw "realtime audio route attach failed"; }
@@ -83,6 +174,17 @@ class RealtimeAudioRouteAttachResult {
 	}
 }
 
+/// The outcome of `RealtimeAudioRouter.activate`: an activation, or a status.
+///
+/// @example
+///     import Library.Media.Audio.RealtimeAudioRouter;
+///
+///     var router = RealtimeAudioRouter(1, 0);
+///     var activated = router.activate(null);
+///     if (activated.succeeded() || activated.status() != REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT) { return 1; }
+///     bool threw = false;
+///     try { activated.activation(); } catch (string error) { threw = error == "realtime audio route activate failed"; }
+///     if (!threw || router.closeAfterProviderDrain() != REALTIME_AUDIO_ROUTE_OK) { return 1; }
 class RealtimeAudioRouteActivateResult {
 	private RealtimeAudioRouteStatus _status;
 	private RealtimeAudioRouteActivation? _activation;
@@ -92,14 +194,30 @@ class RealtimeAudioRouteActivateResult {
 		self._activation = activation;
 	}
 
+	/// A successful result.
+	///
+	/// @returns a result holding `activation`
 	class RealtimeAudioRouteActivateResult Activated(RealtimeAudioRouteActivation activation) { return RealtimeAudioRouteActivateResult(REALTIME_AUDIO_ROUTE_OK, activation); }
 
+	/// A failed result.
+	///
+	/// @returns a result with no activation
 	class RealtimeAudioRouteActivateResult Failed(RealtimeAudioRouteStatus status) { return RealtimeAudioRouteActivateResult(status, null); }
 
+	/// Whether the request was queued.
+	///
+	/// @returns true when the status is `REALTIME_AUDIO_ROUTE_OK`
 	public bool succeeded() { return self._status == REALTIME_AUDIO_ROUTE_OK; }
 
+	/// The result's status.
+	///
+	/// @returns `REALTIME_AUDIO_ROUTE_OK` on success
 	public RealtimeAudioRouteStatus status() { return self._status; }
 
+	/// The activation.
+	///
+	/// @returns the activation of a successful result
+	/// @throws "realtime audio route activate failed" when the result failed
 	public RealtimeAudioRouteActivation activation() {
 		RealtimeAudioRouteActivation? a = self._activation;
 		if (a == null) { throw "realtime audio route activate failed"; }
@@ -107,6 +225,8 @@ class RealtimeAudioRouteActivateResult {
 	}
 }
 
+/// Internal: one slot of the router's callback state. Only the router reads or
+/// writes it.
 struct BtrcRealtimeAudioRouteSlot {
 	RealtimeAudioProcess process;
 	void* context;
@@ -114,24 +234,29 @@ struct BtrcRealtimeAudioRouteSlot {
 	int occupied;
 };
 
+/// Internal: one request in the router's queue to the callback.
 struct BtrcRealtimeAudioRouteCommand {
 	int slot;
 	unsigned long long attachmentGeneration;
 	unsigned long long activationGeneration;
 };
 
+/// Internal: positions in the router's array of atomics.
 enum BtrcRealtimeAudioRouterAtomicIndex {
 	BTRC_REALTIME_AUDIO_ROUTER_LIFETIME_GATE,
 	BTRC_REALTIME_AUDIO_ROUTER_CALLBACK_ACTIVE,
 	BTRC_REALTIME_AUDIO_ROUTER_SLOT_GATE_START
 };
 
+/// Internal: the fade the callback is running.
 enum BtrcRealtimeAudioRouterTransitionDirection {
 	BTRC_REALTIME_AUDIO_ROUTER_STEADY,
 	BTRC_REALTIME_AUDIO_ROUTER_FADE_OUT = -1,
 	BTRC_REALTIME_AUDIO_ROUTER_FADE_IN = 1
 };
 
+/// Internal: the plain-data state the router's callback works on, allocated
+/// once by the constructor.
 struct BtrcRealtimeAudioRouterContext {
 	struct BtrcRealtimeAudioRouteSlot* slots;
 	Atomic<uint>* atomics;
@@ -148,10 +273,14 @@ struct BtrcRealtimeAudioRouterContext {
 	int routeDiscontinuity;
 };
 
+/// Internal: the gate atomic of one slot. Runs on the callback thread.
 @realtime static Atomic<uint>* btrcRealtimeAudioRouterSlotGate(struct BtrcRealtimeAudioRouterContext* context, int slot) { return &context->atomics[BTRC_REALTIME_AUDIO_ROUTER_SLOT_GATE_START + slot]; }
 
+/// Internal: whether two slot and generation pairs name the same program.
 @realtime static bool btrcRealtimeAudioRouterSameRoute(int leftSlot, unsigned long long leftGeneration, int rightSlot, unsigned long long rightGeneration) { return leftSlot == rightSlot && leftGeneration == rightGeneration; }
 
+/// Internal: applies one queued request on the callback thread, starting a
+/// fade or switching at once.
 @realtime static void btrcRealtimeAudioRouterSelect(struct BtrcRealtimeAudioRouterContext* context, int slot, unsigned long long attachmentGeneration) {
 	if (btrcRealtimeAudioRouterSameRoute(context->currentSlot, context->currentAttachmentGeneration, slot, attachmentGeneration)) {
 		context->pendingSlot = -1;
@@ -174,6 +303,7 @@ struct BtrcRealtimeAudioRouterContext {
 	context->transitionDirection = BTRC_REALTIME_AUDIO_ROUTER_FADE_OUT;
 }
 
+/// Internal: applies up to 64 queued requests at the start of a block.
 @realtime static void btrcRealtimeAudioRouterDrainCommands(struct BtrcRealtimeAudioRouterContext* context) {
 	for (uint attempt = 0u; attempt < 64u; attempt++) {
 		struct BtrcRealtimeAudioRouteCommand command;
@@ -182,6 +312,10 @@ struct BtrcRealtimeAudioRouterContext {
 	}
 }
 
+/// Internal: calls the selected program through its slot's gate.
+///
+/// @returns false when no program is selected, or its slot was detached or
+/// reused
 @realtime static bool btrcRealtimeAudioRouterInvokeCurrent(struct BtrcRealtimeAudioRouterContext* context, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) {
 	if (context->currentSlot < 0 || context->currentSlot >= context->capacity) { return false; }
 	int slotIndex = context->currentSlot;
@@ -201,6 +335,7 @@ struct BtrcRealtimeAudioRouterContext {
 	return valid;
 }
 
+/// Internal: applies the fade gain to a block the selected program wrote.
 @realtime static void btrcRealtimeAudioRouterApplyGain(struct BtrcRealtimeAudioRouterContext* context, struct AudioBlockView block, Span<float> outputs) {
 	float gain = context->gain;
 	float step = context->gainStep;
@@ -233,6 +368,12 @@ struct BtrcRealtimeAudioRouterContext {
 	}
 }
 
+/// Internal: the router's callback, the function `providerProgram()` carries.
+///
+/// It silences the output, applies queued requests and calls the selected
+/// program, all without allocating, locking or waiting. A block whose sizes
+/// do not match its spans is left untouched; one that arrives while another
+/// call is inside, or after the router started closing, is left silent.
 @realtime static void btrcRealtimeAudioRouterProcess(void* raw, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) {
 	struct BtrcRealtimeAudioRouterContext* context = (struct BtrcRealtimeAudioRouterContext*)raw;
 	if (context == null || !inputs.isValid() || !outputs.isValid() || block.frameCount < 0 || block.frameCount > 65536 || block.inputChannelCount < 0 || block.inputChannelCount > 256 || block.outputChannelCount < 0 || block.outputChannelCount > 256 || inputs.length != (size_t)block.frameCount * (size_t)block.inputChannelCount || outputs.length != (size_t)block.frameCount * (size_t)block.outputChannelCount) { return; }
@@ -262,6 +403,62 @@ struct BtrcRealtimeAudioRouterContext {
 	callbackGateLeave(lifetimeGate);
 }
 
+/// Lets one device session play any of up to 16 attached realtime programs,
+/// switching between them with a short fade.
+///
+/// Give `providerProgram()` to the device session once and keep it there. On
+/// each block the callback applies the requests that have arrived, then calls
+/// the selected program with the block (its first block after a switch carries
+/// both discontinuity flags) or leaves the output silent when none is
+/// selected. A switch fades the playing program out over `handoffFrames`
+/// frames, then fades the new one in over as many; activating the playing
+/// program again cancels a pending switch. With `handoffFrames` 0 the switch
+/// happens at the block boundary.
+///
+/// The constructor allocates the callback state; `attach`, `activate` and
+/// `deactivate` do not wait and may be called while the session runs, from one
+/// control thread. `detach` and `closeAfterProviderDrain` block. None of the
+/// members may be called from the callback. Destroying a router that is not
+/// closed throws "RealtimeAudioRouter destroyed before
+/// closeAfterProviderDrain".
+///
+/// @example Switching between two programs
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Audio.RealtimeAudioRouter;
+///
+///     @realtime void low(void* context, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) {
+///     	size_t count = outputs.length;
+///     	for (size_t index = 0u; index < count; index++) { outputs.trySet(index, 0.25f); }
+///     }
+///
+///     @realtime void high(void* context, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) {
+///     	size_t count = outputs.length;
+///     	for (size_t index = 0u; index < count; index++) { outputs.trySet(index, 0.75f); }
+///     }
+///
+///     int main() {
+///     	var router = RealtimeAudioRouter(2, 0);
+///     	RealtimeAudioProgram device = router.providerProgram();
+///     	RealtimeAudioProcess process = device.invokePointer();
+///     	struct AudioBlockView block = {0, 1, 2, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+///     	const float noInput[1] = {0.0f};
+///     	float output[2];
+///
+///     	var first = router.attach(RealtimeAudioProgram(low, null)).attachment();
+///     	var second = router.attach(RealtimeAudioProgram(high, null)).attachment();
+///     	router.activate(first);
+///     	process(device.context(), block, Span(noInput, (size_t)0), Span(output));
+///     	if (output[1] != 0.25f) { return 1; }
+///     	var switched = router.activate(second).activation();
+///     	process(device.context(), block, Span(noInput, (size_t)0), Span(output));
+///     	if (output[1] != 0.75f) { return 1; }
+///     	if (router.deactivate(switched) != REALTIME_AUDIO_ROUTE_OK) { return 1; }
+///     	process(device.context(), block, Span(noInput, (size_t)0), Span(output));
+///     	if (output[1] != 0.0f) { return 1; }
+///
+///     	if (router.detach(first) != REALTIME_AUDIO_ROUTE_OK || router.detach(second) != REALTIME_AUDIO_ROUTE_OK) { return 1; }
+///     	return router.closeAfterProviderDrain() == REALTIME_AUDIO_ROUTE_OK ? 0 : 1;
+///     }
 class RealtimeAudioRouter {
 	private OwnedBuffer<struct BtrcRealtimeAudioRouteSlot> _slotsOwner;
 	private AtomicBuffer<uint> _atomicsOwner;
@@ -278,6 +475,15 @@ class RealtimeAudioRouter {
 	private unsigned long long _latestActivationAttachmentGeneration;
 	private bool _closed;
 
+	/// Makes a router with every slot empty and no program selected.
+	///
+	/// @param capacity how many programs can be attached at once, 1 to 16
+	/// @param handoffFrames the length of each half of a switch's fade, in frames,
+	/// 0 to 48000; 0 switches without a fade
+	/// @throws "invalid realtime audio router capacity or handoff" when an
+	/// argument is out of range
+	/// @throws "realtime audio router allocation failed" or "realtime audio
+	/// router command queue allocation failed" when memory runs out
 	public RealtimeAudioRouter(int capacity = 4, int handoffFrames = 240) {
 		self._closed = true;
 		if (capacity < 1 || capacity > 16 || handoffFrames < 0 || handoffFrames > 48000) { throw "invalid realtime audio router capacity or handoff"; }
@@ -346,17 +552,39 @@ class RealtimeAudioRouter {
 		return slot->occupied != 0 && slot->generation == attachment.generation() ? slot : null;
 	}
 
+	/// How many programs can be attached at once.
+	///
+	/// @returns 1 to 16
 	public int capacity() { return self._capacity; }
 
+	/// The length of each half of a switch's fade.
+	///
+	/// @returns frames, 0 for an immediate switch
 	public int handoffFrames() { return self._handoffFrames; }
 
+	/// Whether `closeAfterProviderDrain` has run.
+	///
+	/// @returns true once the router is closed
 	public bool isClosed() { return self._closed; }
 
+	/// The program to give the device session: the same callback and context on
+	/// every call.
+	///
+	/// @returns the router's program
+	/// @throws "realtime audio router is closed" after `closeAfterProviderDrain`
 	public RealtimeAudioProgram providerProgram() {
 		if (self._closed) { throw "realtime audio router is closed"; }
 		return self._providerProgram;
 	}
 
+	/// Puts a program in a free slot without selecting it.
+	///
+	/// The program's context must stay alive until `detach` of this attachment
+	/// succeeds or the router closes.
+	///
+	/// @returns the attachment; `REALTIME_AUDIO_ROUTE_CLOSED`;
+	/// `REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT` for a null program;
+	/// `REALTIME_AUDIO_ROUTE_CAPACITY_EXHAUSTED` when every slot is taken
 	public RealtimeAudioRouteAttachResult attach(RealtimeAudioProgram? program) {
 		if (self._closed) { return RealtimeAudioRouteAttachResult.Failed(REALTIME_AUDIO_ROUTE_CLOSED); }
 		if (program == null) { return RealtimeAudioRouteAttachResult.Failed(REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT); }
@@ -375,6 +603,12 @@ class RealtimeAudioRouter {
 		return RealtimeAudioRouteAttachResult.Failed(REALTIME_AUDIO_ROUTE_CAPACITY_EXHAUSTED);
 	}
 
+	/// Asks the callback to switch to an attached program at its next block.
+	///
+	/// @returns the activation, which `deactivate` takes;
+	/// `REALTIME_AUDIO_ROUTE_CLOSED`; `REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT` for
+	/// null; `REALTIME_AUDIO_ROUTE_STALE_ATTACHMENT` when the program has been
+	/// detached; `REALTIME_AUDIO_ROUTE_BUSY` when 64 requests are still queued
 	public RealtimeAudioRouteActivateResult activate(RealtimeAudioRouteAttachment? attachment) {
 		if (self._closed) { return RealtimeAudioRouteActivateResult.Failed(REALTIME_AUDIO_ROUTE_CLOSED); }
 		if (attachment == null) { return RealtimeAudioRouteActivateResult.Failed(REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT); }
@@ -388,6 +622,13 @@ class RealtimeAudioRouter {
 		return RealtimeAudioRouteActivateResult.Activated(RealtimeAudioRouteActivation(attachment.slot(), attachment.generation(), generation));
 	}
 
+	/// Asks the callback to fade out the selected program and play silence.
+	///
+	/// @param activation the latest activation
+	/// @returns `REALTIME_AUDIO_ROUTE_OK` when queued; `REALTIME_AUDIO_ROUTE_CLOSED`;
+	/// `REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT` for null;
+	/// `REALTIME_AUDIO_ROUTE_STALE_ACTIVATION` when it is not the latest
+	/// activation; `REALTIME_AUDIO_ROUTE_BUSY` when 64 requests are still queued
 	public RealtimeAudioRouteStatus deactivate(RealtimeAudioRouteActivation? activation) {
 		if (self._closed) { return REALTIME_AUDIO_ROUTE_CLOSED; }
 		if (activation == null) { return REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT; }
@@ -401,6 +642,18 @@ class RealtimeAudioRouter {
 		return REALTIME_AUDIO_ROUTE_OK;
 	}
 
+	/// Empties a program's slot and waits until the callback can no longer call
+	/// it.
+	///
+	/// Blocks while a call of that program is in progress, with no time limit.
+	/// Once it returns `REALTIME_AUDIO_ROUTE_OK` the program's context may be
+	/// released. A detached program that was playing stops at the next block
+	/// without a fade, and the router moves to the switch that was pending, or to
+	/// silence.
+	///
+	/// @returns `REALTIME_AUDIO_ROUTE_OK`; `REALTIME_AUDIO_ROUTE_CLOSED`;
+	/// `REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT` for null;
+	/// `REALTIME_AUDIO_ROUTE_STALE_ATTACHMENT` when it was already detached
 	public RealtimeAudioRouteStatus detach(RealtimeAudioRouteAttachment? attachment) {
 		if (self._closed) { return REALTIME_AUDIO_ROUTE_CLOSED; }
 		if (attachment == null) { return REALTIME_AUDIO_ROUTE_INVALID_ARGUMENT; }
@@ -419,6 +672,15 @@ class RealtimeAudioRouter {
 		return REALTIME_AUDIO_ROUTE_OK;
 	}
 
+	/// Frees the router's callback state once the device session that runs
+	/// `providerProgram()` has drained.
+	///
+	/// Call it only after that session's `drain` has completed: it waits for a
+	/// call already inside the router, but a session that is still running would
+	/// call into freed memory. It detaches every program and blocks while a call
+	/// is in progress.
+	///
+	/// @returns `REALTIME_AUDIO_ROUTE_OK`, also when already closed
 	public RealtimeAudioRouteStatus closeAfterProviderDrain() {
 		if (self._closed) { return REALTIME_AUDIO_ROUTE_OK; }
 		Atomic<uint>* lifetimeGate = &self._context->atomics[BTRC_REALTIME_AUDIO_ROUTER_LIFETIME_GATE];

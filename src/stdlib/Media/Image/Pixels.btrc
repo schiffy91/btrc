@@ -1,24 +1,46 @@
-/* btrc standard library — deterministic RGBA images
- *
- * Dependency-free pixel storage and codecs for exact visual evidence. PPM P6
- * is the smallest useful interchange format; BMP adds conventional 24/32-bit
- * fixtures without bringing a platform image framework into the verifier.
- * Decoders return ImageLoad instead of terminating on untrusted input, and
- * that includes running out of memory for the decoded pixels.
- *
- * ImageIO is the fixture codec for verifier evidence (PPM/BMP that btrc wrote
- * itself). Untrusted, provider-decoded content goes through
- * IEncodedImageDecoder in Library.Image.EncodedImage instead.
- */
+//! RGBA8 images in memory, with drawing, compositing, resampling and
+//! comparison, and dependency-free PPM and BMP codecs.
+//!
+//! `Image` is the raster the whole package exchanges: `width * height`
+//! pixels, top row first, four bytes per pixel in the order red, green, blue,
+//! alpha, with straight (not premultiplied) alpha. The typed methods check
+//! coordinates and throw for a pixel outside the image; `data` exposes the
+//! bytes to codec and GPU code. An image owns its pixels and frees them when it
+//! is destroyed. Nothing here locks, so use an image from one thread at a time.
+//!
+//! `ImageIO` reads and writes binary PPM (P6) and 24- or 32-bit BMP, simple
+//! formats for fixtures and for exact visual evidence btrc wrote itself. Its
+//! decoders report bad input, including a raster they cannot allocate, in an
+//! `ImageLoad` and do not throw. Decode untrusted files through an
+//! `IEncodedImageDecoder` from `Library.Media.Image.EncodedImage` instead.
 
 import Library.System.FileSystem.IO;
 
+/// One colour with 8-bit channels and straight alpha.
+///
+/// The constructor clamps every channel to 0..255; assigning a field directly
+/// does not, but `Image.setPixel` clamps again. `==` compares all four
+/// channels.
+///
+/// @example
+///     import Library.Media.Image.Pixels;
+///
+///     RGBA clamped = RGBA(300, -5, 128);
+///     if (clamped.red != 255 || clamped.green != 0 || clamped.alpha != 255) { return 1; }
+///     if (clamped != RGBA(255, 0, 128, 255)) { return 1; }
 class RGBA {
+	/// The red channel, 0 to 255.
 	public int red;
+	/// The green channel, 0 to 255.
 	public int green;
+	/// The blue channel, 0 to 255.
 	public int blue;
+	/// The opacity, from 0 (transparent) to 255 (opaque).
 	public int alpha;
 
+	/// Makes a colour, clamping each channel to 0..255.
+	///
+	/// @param alpha the opacity; the default 255 is opaque
 	public RGBA(int red, int green, int blue, int alpha = 255) {
 		self.red = RGBA.channel(red);
 		self.green = RGBA.channel(green);
@@ -26,6 +48,9 @@ class RGBA {
 		self.alpha = RGBA.channel(alpha);
 	}
 
+	/// Clamps a channel value to 0..255.
+	///
+	/// @returns 0 for a negative value, 255 for one above 255, otherwise the value
 	class int channel(int value) {
 		if (value < 0) { return 0; }
 		if (value > 255) { return 255; }
@@ -41,15 +66,46 @@ class RGBA {
 	public bool __ne__(RGBA? other) { return !self.__eq__(other); }
 }
 
+/// The outcome of comparing two images channel by channel.
+///
+/// A pixel counts as changed when any of its four channels differs by more
+/// than `tolerance`. When `comparable` is false nothing was compared: every
+/// figure is 0 and `error` says why.
+///
+/// @see Image.diff
+/// @see Image.diffRegion
+/// @example
+///     import Library.Media.Image.Pixels;
+///
+///     Image expected = Image(4, 4);
+///     expected.fill(RGBA(100, 100, 100));
+///     Image actual = expected.crop(0, 0, 4, 4);
+///     actual.setRGBA(1, 1, 103, 100, 100);
+///     ImageDiff strict = actual.diff(expected);
+///     ImageDiff loose = actual.diff(expected, 3);
+///     if (strict.matches() || strict.changedPixels != 1 || strict.maxChannelDelta != 3) { return 1; }
+///     if (!loose.matches() || loose.exact()) { return 1; }
+///     if (actual.diff(Image(2, 2)).comparable) { return 1; }
 class ImageDiff {
+	/// Whether the images could be compared: false when one was null, their
+	/// sizes differed or a region did not fit.
 	public bool comparable;
+	/// Why the images could not be compared, or "" when they were.
 	public string error;
+	/// How many pixels were compared.
 	public int pixelCount;
+	/// How many pixels have a channel that differs by more than `tolerance`.
 	public int changedPixels;
+	/// The largest difference in any one channel, 0 to 255.
 	public int maxChannelDelta;
+	/// The mean absolute difference over every channel of every compared pixel,
+	/// 0 to 255.
 	public double meanAbsoluteError;
+	/// The difference each channel was allowed, 0 to 255.
 	public int tolerance;
 
+	/// Records the figures of a comparison; `Image.diff` and `Image.diffRegion`
+	/// make these.
 	public ImageDiff(bool comparable, string error, int pixelCount, int changedPixels, int maxChannelDelta, double meanAbsoluteError, int tolerance) {
 		self.comparable = comparable;
 		self.error = error;
@@ -60,19 +116,65 @@ class ImageDiff {
 		self.tolerance = tolerance;
 	}
 
+	/// A result for images that could not be compared.
+	///
+	/// @returns a result with `comparable` false, every figure 0 and the given
+	/// `error`
 	class ImageDiff incompatible(string error) { return ImageDiff(false, error, 0, 0, 0, 0.0, 0); }
 
+	/// Whether the images were compared and no pixel exceeded the tolerance.
+	///
+	/// @returns false when `comparable` is false or `changedPixels` is not 0
 	public bool matches() { return self.comparable && self.changedPixels == 0; }
 
+	/// Whether the images were compared and every channel is identical.
+	///
+	/// @returns true only when no channel differs at all, whatever the tolerance
 	public bool exact() { return self.matches() && self.maxChannelDelta == 0; }
 }
 
+/// An RGBA8 raster: `width * height` pixels, top row first, four bytes per
+/// pixel in the order red, green, blue, alpha, with straight alpha.
+///
+/// An image is either the empty image, 0 x 0 with no pixels, or 1 to
+/// 2,147,483,647 pixels on each side with at most 268,435,200 pixels in all,
+/// so its bytes stay under 1 GiB. A new image is transparent black. Single
+/// pixel methods throw "Image pixel out of bounds: (x, y) in W x H" for a
+/// pixel outside the image; methods that take a rectangle clip it or return
+/// false, as each says. A method that returns an `Image` returns a new image
+/// with its own pixels, except `oriented`, which can return this one.
+///
+/// Dirty tracking, off by default, records the box around the pixels that
+/// typed writes changed, optionally split into column bands, so that a
+/// consumer such as a GPU upload copies only what changed.
+///
+/// @example
+///     import Library.Media.Image.Pixels;
+///
+///     Image canvas = Image(8, 4);
+///     canvas.fill(RGBA(255, 255, 255));
+///     canvas.fillRect(2, 1, 3, 2, RGBA(255, 0, 0));
+///     canvas.compositePixel(0, 0, RGBA(0, 0, 255, 128));
+///     if (canvas.pixel(3, 1) != RGBA(255, 0, 0)) { return 1; }
+///     if (canvas.pixel(0, 0) != RGBA(127, 127, 255)) { return 1; }
+///     Image turned = canvas.oriented(6);
+///     if (turned.width != 4 || turned.height != 8 || turned.pixel(3, 0) != canvas.pixel(0, 0)) { return 1; }
 class Image {
+	/// The number of columns; 0 for the empty image.
+	///
+	/// Treat it as read-only: the pixel buffer was sized from it.
 	public int width;
+	/// The number of rows; 0 for the empty image.
+	///
+	/// Treat it as read-only: the pixel buffer was sized from it.
 	public int height;
-	/* Tightly packed, top-to-bottom row-major RGBA bytes. The typed pixel API
-     * is the normal interface; public data also permits zero-allocation codec,
-     * GPU, and verifier integrations, matching Bytes/Array's storage model. */
+	/// The pixels as `width * height * 4` bytes, or null for the empty image.
+	///
+	/// The typed methods are the normal interface; this pointer lets codec, GPU
+	/// and verifier code read and write the raster without copying. Writes through
+	/// it are not seen by dirty tracking, so report them with `markDirty`. The
+	/// image owns the buffer and frees it when it is destroyed: do not keep the
+	/// pointer longer than the image.
 	public unsigned char* data;
 	/* Optional dirty tracking for incremental consumers such as partial GPU
 	 * uploads. Off by default; every typed write widens the box while on. */
@@ -87,6 +189,15 @@ class Image {
 	private Vector<int> _bandTop = [];
 	private Vector<int> _bandBottom = [];
 
+	/// Makes a transparent black image of the given size.
+	///
+	/// @param width the columns; 0, with a height of 0, makes the empty image
+	/// @param height the rows
+	/// @throws "Image dimensions out of range: <width> x <height>" when the size is
+	/// not 0 x 0 and fails `validDimensions`
+	/// @throws "Image: cannot allocate <count> pixel bytes" when the pixels cannot
+	/// be allocated
+	/// @see tryCreate
 	public Image(int width, int height) {
 		if (width == 0 && height == 0) {
 			self.width = 0;
@@ -106,10 +217,18 @@ class Image {
 		}
 	}
 
+	/// The empty image: 0 x 0, with no pixels.
+	///
+	/// @returns a new empty image
 	class Image empty() { return Image(0, 0); }
 
-	/* Recoverable pixel allocation for untrusted decoders. No partially
-	 * initialized image escapes if dimensions or allocation fail. */
+	/// Makes a transparent black image, or reports failure without throwing.
+	///
+	/// Decoders of untrusted data use it so that a size the host cannot hold is a
+	/// result, not an exception. No partly made image escapes.
+	///
+	/// @returns the image, or null when the size fails `validDimensions` (0 x 0
+	/// included) or the pixels cannot be allocated
 	class Image? tryCreate(int width, int height) {
 		if (!Image.validDimensions(width, height)) { return null; }
 		var image = Image.empty();
@@ -120,8 +239,13 @@ class Image {
 		return image;
 	}
 
-	/* Leave headroom for a codec header while keeping every public size and
-     * Bytes length representable by BTRC's int-indexed collections. */
+	/// Whether an image of this size can exist.
+	///
+	/// Each side must be 1 to 2,147,483,647 pixels and the area at most
+	/// 268,435,200 pixels, (1 GiB - 1024) / 4, which leaves every encoded form of
+	/// the image room to fit a `Bytes`.
+	///
+	/// @returns false for any side below 1, so also for 0 x 0
 	class bool validDimensions(long long width, long long height) {
 		if (width <= 0 || height <= 0) { return false; }
 		if (width > 2147483647LL || height > 2147483647LL) { return false; }
@@ -132,12 +256,42 @@ class Image {
 		return width <= maxPixels / height;
 	}
 
+	/// The number of pixels.
+	///
+	/// @returns `width * height`; 0 for the empty image
 	public int area() { return self.width * self.height; }
 
+	/// Whether this is the 0 x 0 image.
+	///
+	/// @returns true when it has no pixels
 	public bool isEmpty() { return self.width == 0 && self.height == 0; }
 
-	/* Start or stop recording the box of typed writes; starting clears it.
-	 * Writes straight to `data` are not observed: report them with markDirty. */
+	/// Starts or stops recording which pixels typed writes change, and clears
+	/// the record.
+	///
+	/// While it is on, `setPixel`, `setRGBA`, `fillRect` and the other typed
+	/// writes widen the box that `dirtyLeft`, `dirtyTop`, `dirtyWidth` and
+	/// `dirtyHeight` report. Writes straight to `data` are not seen: report them
+	/// with `markDirty`. With several bands, the columns are split into that many
+	/// equal bands and each keeps its own row range, so writes far apart are
+	/// reported as several small boxes through `dirtyRegionCount` and
+	/// `dirtyRegionX`.
+	///
+	/// @param enabled true to record writes
+	/// @param bands the number of column bands, 1 to 64; tracking off, or more
+	/// bands than columns, keeps one
+	/// @throws "Image.trackDirty: bands out of range" when `bands` is below 1 or
+	/// above 64
+	/// @example
+	///     import Library.Media.Image.Pixels;
+	///
+	///     Image frame = Image(100, 10);
+	///     frame.trackDirty(true, 4);
+	///     frame.setRGBA(5, 2, 255, 0, 0);
+	///     frame.setRGBA(90, 7, 0, 255, 0);
+	///     if (frame.dirtyLeft() != 5 || frame.dirtyWidth() != 86 || frame.dirtyRegionCount() != 2) { return 1; }
+	///     if (frame.dirtyRegionX(0) != 5 || frame.dirtyRegionWidth(0) != 20) { return 1; }
+	///     if (frame.dirtyRegionX(1) != 75 || frame.dirtyRegionWidth(1) != 16 || frame.dirtyRegionY(1) != 7) { return 1; }
 	public void trackDirty(bool enabled, int bands = 1) {
 		if (bands < 1 || bands > 64) { throw "Image.trackDirty: bands out of range"; }
 		self._trackDirty = enabled;
@@ -145,6 +299,7 @@ class Image {
 		self.clearDirty();
 	}
 
+	/// Empties the record of changed pixels; tracking stays on or off as it was.
 	public void clearDirty() {
 		self._dirtyLeft = self.width;
 		self._dirtyTop = self.height;
@@ -162,7 +317,13 @@ class Image {
 		if (bottom > self._bandBottom.get(band)) { self._bandBottom.set(band, bottom); }
 	}
 
-	/* Column bands that hold writes; each is one box to upload or restore. */
+	/// How many column bands hold recorded changes.
+	///
+	/// Each one is a box to upload or restore, read with `dirtyRegionX`,
+	/// `dirtyRegionY`, `dirtyRegionWidth` and `dirtyRegionHeight`.
+	///
+	/// @returns 0 when nothing changed, otherwise 1 up to the band count given to
+	/// `trackDirty`
 	public int dirtyRegionCount() {
 		if (!self.hasDirty()) { return 0; }
 		int count = 0;
@@ -180,14 +341,37 @@ class Image {
 		throw f"Image dirty region index out of range: {index}";
 	}
 
+	/// The left column of one changed band's box.
+	///
+	/// @param index which changed band, from 0 (the leftmost) to
+	/// `dirtyRegionCount() - 1`
+	/// @returns the band's left edge, or the first changed column if that is
+	/// further right
+	/// @throws "Image dirty region index out of range: <index>" when `index` is
+	/// not below `dirtyRegionCount()`
 	public int dirtyRegionX(int index) {
 		int band = self.dirtyBandAt(index);
 		int left = self.bandLeft(band);
 		return left > self._dirtyLeft ? left : self._dirtyLeft;
 	}
 
+	/// The top changed row within one band.
+	///
+	/// @param index which changed band, from 0 (the leftmost) to
+	/// `dirtyRegionCount() - 1`
+	/// @returns the row
+	/// @throws "Image dirty region index out of range: <index>" when `index` is
+	/// not below `dirtyRegionCount()`
 	public int dirtyRegionY(int index) { return self._bandTop.get(self.dirtyBandAt(index)); }
 
+	/// The width of one changed band's box, clipped to the box around every
+	/// change.
+	///
+	/// @param index which changed band, from 0 (the leftmost) to
+	/// `dirtyRegionCount() - 1`
+	/// @returns the width in pixels
+	/// @throws "Image dirty region index out of range: <index>" when `index` is
+	/// not below `dirtyRegionCount()`
 	public int dirtyRegionWidth(int index) {
 		int band = self.dirtyBandAt(index);
 		int left = self.bandLeft(band);
@@ -197,22 +381,47 @@ class Image {
 		return right - left;
 	}
 
+	/// The number of rows from one band's top changed row to its bottom one.
+	///
+	/// @param index which changed band, from 0 (the leftmost) to
+	/// `dirtyRegionCount() - 1`
+	/// @returns the height in pixels
+	/// @throws "Image dirty region index out of range: <index>" when `index` is
+	/// not below `dirtyRegionCount()`
 	public int dirtyRegionHeight(int index) {
 		int band = self.dirtyBandAt(index);
 		return self._bandBottom.get(band) - self._bandTop.get(band);
 	}
 
+	/// Whether any change was recorded since tracking started or was cleared.
+	///
+	/// @returns false while tracking is off, since nothing is recorded
 	public bool hasDirty() { return self._dirtyRight > self._dirtyLeft && self._dirtyBottom > self._dirtyTop; }
 
+	/// The left column of the box around every recorded change.
+	///
+	/// @returns the column, or 0 when nothing changed
 	public int dirtyLeft() { return self.hasDirty() ? self._dirtyLeft : 0; }
 
+	/// The top row of the box around every recorded change.
+	///
+	/// @returns the row, or 0 when nothing changed
 	public int dirtyTop() { return self.hasDirty() ? self._dirtyTop : 0; }
 
+	/// The width of the box around every recorded change.
+	///
+	/// @returns the width in pixels, or 0 when nothing changed
 	public int dirtyWidth() { return self.hasDirty() ? self._dirtyRight - self._dirtyLeft : 0; }
 
+	/// The height of the box around every recorded change.
+	///
+	/// @returns the height in pixels, or 0 when nothing changed
 	public int dirtyHeight() { return self.hasDirty() ? self._dirtyBottom - self._dirtyTop : 0; }
 
-	/* Widen the box by a rectangle clipped to the image; no-op while off. */
+	/// Records a rectangle as changed, for writes made straight to `data`.
+	///
+	/// The rectangle is clipped to the image. It does nothing while tracking is
+	/// off or when the clipped rectangle is empty.
 	public void markDirty(int x, int y, int width, int height) {
 		if (!self._trackDirty || width <= 0 || height <= 0) { return; }
 		int left = x < 0 ? 0 : x;
@@ -240,9 +449,14 @@ class Image {
 		self.touchBand((int)((long long)x * (long long)self._dirtyBands / (long long)self.width), y, y + 1);
 	}
 
-	/* Copy a rectangle of same-sized `source` pixels over this image, the
-	 * way a retained working raster restores its background. Invalid
-	 * placement or mismatched dimensions change nothing and return false. */
+	/// Copies a rectangle from another image of the same size to the same place
+	/// in this one, as a working raster restores its saved background.
+	///
+	/// The rectangle is recorded as changed.
+	///
+	/// @param source an image with this image's width and height
+	/// @returns false, changing nothing, when `source` is null or another size or
+	/// the rectangle is empty or not inside the image
 	public bool copyRegionFrom(Image source, int x, int y, int width, int height) {
 		if (source == null || source.width != self.width || source.height != self.height || !self.containsRegion(x, y, width, height)) { return false; }
 		for (int row = y; row < y + height; row++) {
@@ -253,6 +467,10 @@ class Image {
 		return true;
 	}
 
+	/// Whether a rectangle is not empty and lies inside the image.
+	///
+	/// @returns false when the width or height is 0 or less, or a corner is
+	/// outside
 	public bool containsRegion(int x, int y, int width, int height) {
 		if (x < 0 || y < 0 || width <= 0 || height <= 0) { return false; }
 		if (x > self.width || y > self.height) { return false; }
@@ -266,11 +484,21 @@ class Image {
 		return (y * self.width + x) * 4;
 	}
 
+	/// The colour of one pixel.
+	///
+	/// @returns a new `RGBA`; changing it does not change the image
+	/// @throws "Image pixel out of bounds: (<x>, <y>) in <width> x <height>" when
+	/// the pixel is outside the image
 	public RGBA pixel(int x, int y) {
 		int offset = self.offset(x, y);
 		return RGBA((int)self.data[offset], (int)self.data[offset + 1], (int)self.data[offset + 2], (int)self.data[offset + 3]);
 	}
 
+	/// Replaces one pixel, alpha included.
+	///
+	/// @throws "Image.setPixel: color is null" when `color` is null
+	/// @throws "Image pixel out of bounds: (<x>, <y>) in <width> x <height>" when
+	/// the pixel is outside the image
 	public void setPixel(int x, int y, RGBA color) {
 		if (color == null) {
 			throw "Image.setPixel: color is null";
@@ -278,6 +506,11 @@ class Image {
 		self.setRGBA(x, y, color.red, color.green, color.blue, color.alpha);
 	}
 
+	/// Replaces one pixel with channel values, clamping each to 0..255.
+	///
+	/// @param alpha the opacity; the default 255 is opaque
+	/// @throws "Image pixel out of bounds: (<x>, <y>) in <width> x <height>" when
+	/// the pixel is outside the image
 	public void setRGBA(int x, int y, int red, int green, int blue, int alpha = 255) {
 		int offset = self.offset(x, y);
 		self.touch(x, y);
@@ -287,10 +520,25 @@ class Image {
 		self.data[offset + 3] = (unsigned char)RGBA.channel(alpha);
 	}
 
+	/// Replaces every pixel with one colour, alpha included.
+	///
+	/// It does nothing to the empty image.
+	///
+	/// @throws "Image.fillRect: color is null" when `color` is null and the image
+	/// is not empty
 	public void fill(RGBA color) { self.fillRect(0, 0, self.width, self.height, color); }
 
-	/* Straight-alpha source-over with byte-quantized coverage. Like setPixel,
-	 * coordinates must be valid; no temporary pixel objects are allocated. */
+	/// Draws a colour over one pixel with straight-alpha source-over blending.
+	///
+	/// The colour's alpha times `coverage`, rounded to a byte, is its opacity, and
+	/// the pixel keeps straight alpha. Nothing is allocated.
+	///
+	/// @param coverage how much of the pixel the colour covers, as from
+	/// anti-aliasing; 0 or less (or NaN) leaves the pixel as it is, and 1 or more
+	/// uses the colour's own alpha
+	/// @throws "Image pixel out of bounds: (<x>, <y>) in <width> x <height>" when
+	/// the pixel is outside the image, which is checked first
+	/// @throws "Image.compositePixel: color is null" when `color` is null
 	public void compositePixel(int x, int y, RGBA color, double coverage = 1.0) {
 		if (color == null) { self.offset(x, y); throw "Image.compositePixel: color is null"; }
 		self.compositeChannels(x, y, color.red, color.green, color.blue, color.alpha, coverage);
@@ -308,8 +556,16 @@ class Image {
 		self.setRGBA(x, y, (RGBA.channel(red) * sourceWeight + (int)self.data[offset] * destinationWeight) / weight, (RGBA.channel(green) * sourceWeight + (int)self.data[offset + 1] * destinationWeight) / weight, (RGBA.channel(blue) * sourceWeight + (int)self.data[offset + 2] * destinationWeight) / weight, weight / 255);
 	}
 
-	/* compositePixel for every source pixel at (left, top), clipped to this
-	 * image. This image keeps its own transparency; nothing is allocated. */
+	/// Draws another image over this one with source-over blending, its top-left
+	/// pixel at (left, top), clipped to this image.
+	///
+	/// Each source pixel is blended as `compositePixel` blends it, so this image
+	/// keeps its own alpha under translucent pixels; fully transparent source
+	/// pixels are skipped. Nothing is allocated.
+	///
+	/// @param left the column of the source's left edge; it may be negative
+	/// @param top the row of the source's top edge; it may be negative
+	/// @throws "Image.compositeImage: source is null" when `source` is null
 	public void compositeImage(Image source, int left, int top) {
 		if (source == null) { throw "Image.compositeImage: source is null"; }
 		for (int y = 0; y < source.height; y++) {
@@ -325,8 +581,12 @@ class Image {
 		}
 	}
 
-	/* Recolour a coverage mask in place: RGB from color, alpha the stored
-	 * alpha scaled by color's alpha. */
+	/// Turns a coverage mask, such as a rendered glyph, into colour in place.
+	///
+	/// Every pixel takes the colour's red, green and blue, and its alpha becomes
+	/// its old alpha scaled by the colour's alpha.
+	///
+	/// @throws "Image.tintCoverage: color is null" when `color` is null
 	public void tintCoverage(RGBA color) {
 		if (color == null) { throw "Image.tintCoverage: color is null"; }
 		for (int y = 0; y < self.height; y++) {
@@ -337,8 +597,17 @@ class Image {
 		}
 	}
 
-	/* Crossfade in premultiplied-alpha space, then store straight RGBA.
-	 * Unlike source-over, this interpolates the destination's alpha too. */
+	/// Crossfades one pixel toward a colour.
+	///
+	/// It interpolates in premultiplied alpha and stores straight RGBA, so unlike
+	/// `compositePixel` it moves the pixel's alpha toward the colour's as well. A
+	/// result with no alpha is stored as transparent black.
+	///
+	/// @param weight how much of `color` to take, from 0 (none) to 1 (all of it)
+	/// @throws "Image pixel out of bounds: (<x>, <y>) in <width> x <height>" when
+	/// the pixel is outside the image, which is checked first
+	/// @throws "Image.mixPixel: invalid color or weight" when `color` is null or
+	/// `weight` is outside 0..1 or NaN
 	public void mixPixel(int x, int y, RGBA color, double weight) {
 		int offset = self.offset(x, y);
 		if (color == null || !(weight >= 0.0 && weight <= 1.0)) { throw "Image.mixPixel: invalid color or weight"; }
@@ -346,12 +615,18 @@ class Image {
 		self.mixAt(offset, RGBA.channel(color.red), RGBA.channel(color.green), RGBA.channel(color.blue), RGBA.channel(color.alpha), (int)self.data[offset], (int)self.data[offset + 1], (int)self.data[offset + 2], (int)self.data[offset + 3], weight);
 	}
 
-	/* Fade the current rectangle against a saved background. Opacity weights
-	 * the current pixels: zero restores the background, one retains the paint.
-	 * Both operands use premultiplied-alpha interpolation, not source-over;
-	 * a fully transparent result is canonical transparent black.
-	 * Invalid placement/opacity leaves all pixels untouched. No pixel objects
-	 * are allocated; a background made with crop remains independent. */
+	/// Fades a rectangle against a saved background of the same size.
+	///
+	/// Each pixel becomes a premultiplied-alpha mix of its current value, weighted
+	/// by `opacity`, and the background's, weighted by `1 - opacity`; a fully
+	/// transparent result is stored as transparent black. The rectangle is
+	/// recorded as changed. Nothing is allocated.
+	///
+	/// @param background the saved pixels, for example from `crop`; its size is
+	/// the rectangle's
+	/// @param opacity 0 restores the background and 1 keeps the current pixels
+	/// @returns false, changing nothing, when `background` is null, `opacity` is
+	/// outside 0..1 or the rectangle does not fit inside the image
 	public bool fadeRegion(Image background, int x, int y, double opacity) {
 		if (background == null || !(opacity >= 0.0 && opacity <= 1.0) || !self.containsRegion(x, y, background.width, background.height)) { return false; }
 		self.markDirty(x, y, background.width, background.height);
@@ -389,9 +664,14 @@ class Image {
 		self.data[offset + 3] = (unsigned char)(resultAlpha + 0.5);
 	}
 
-	/* Replace pixels in the clipped rectangle, including alpha. Empty or
-	 * disjoint rectangles do nothing; coordinate sums cannot overflow int.
-	 * Paint one row, then copy it without per-pixel checks or allocations. */
+	/// Replaces every pixel of a rectangle with one colour, alpha included,
+	/// clipped to the image.
+	///
+	/// An empty or disjoint rectangle does nothing. One row is painted and then
+	/// copied, without a check or an allocation per pixel.
+	///
+	/// @throws "Image.fillRect: color is null" when `color` is null and the
+	/// clipped rectangle is not empty
 	public void fillRect(int x, int y, int width, int height, RGBA color) {
 		if (width <= 0 || height <= 0 || self.isEmpty()) { return; }
 		long long right = (long long)x + (long long)width;
@@ -418,8 +698,16 @@ class Image {
 		for (int row = top + 1; row < endY; row++) { memcpy(self.data + (row * self.width + left) * 4, self.data + first, (size_t)rowBytes); }
 	}
 
-	/* Copy one complete tightly packed RGBA raster from a native codec or GPU
-     * boundary. Partial rasters never mutate the image. */
+	/// Replaces every pixel from a native buffer of tightly packed straight RGBA.
+	///
+	/// It is for codec and GPU boundaries. The buffer is only read, and a `source`
+	/// equal to `data` copies nothing. A partial buffer is refused and never
+	/// changes the image. The whole image is recorded as changed.
+	///
+	/// @param source the bytes, borrowed for the call
+	/// @param byteCount the buffer's size, which must be `width * height * 4`
+	/// @returns false, changing nothing, when `source` is null or `byteCount` is
+	/// wrong; on the empty image, true only for a null source and a count of 0
 	public bool tryCopyPackedRgba(const void* source, unsigned long long byteCount) {
 		if (self.isEmpty()) {
 			return source == null && byteCount == 0ULL;
@@ -431,6 +719,10 @@ class Image {
 		return true;
 	}
 
+	/// Replaces every pixel from bytes of tightly packed straight RGBA.
+	///
+	/// @returns false, changing nothing, when `pixels` is null or its length is
+	/// not `width * height * 4`; on the empty image, true only for empty bytes
 	public bool tryCopyPackedRgbaBytes(Bytes pixels) {
 		if (pixels == null) { return false; }
 		if (self.isEmpty()) { return pixels.isEmpty(); }
@@ -444,8 +736,18 @@ class Image {
 		return true;
 	}
 
-	/* Import premultiplied codec/GPU pixels into Image's straight-alpha storage.
-	 * Transparent RGB is cleared; malformed channels above alpha saturate. */
+	/// Replaces every pixel from a native buffer of premultiplied RGBA, converting
+	/// it to straight alpha.
+	///
+	/// Each colour channel is divided by alpha with rounding. A pixel with alpha 0
+	/// becomes transparent black, and a channel above its alpha, which
+	/// premultiplied data cannot hold, saturates at 255.
+	///
+	/// @param source the bytes, borrowed for the call
+	/// @param byteCount the buffer's size, which must be `width * height * 4`
+	/// @returns false, changing nothing, when `source` is null or `byteCount` is
+	/// wrong
+	/// @see tryCopyPackedRgba
 	public bool tryCopyPremultipliedRgba(const void* source, unsigned long long byteCount) {
 		if (!self.tryCopyPackedRgba(source, byteCount)) { return false; }
 		for (int offset = 0; offset < (int)byteCount; offset += 4) {
@@ -459,6 +761,12 @@ class Image {
 		return true;
 	}
 
+	/// A copy of a rectangle of the image.
+	///
+	/// @returns a new image of `width` x `height`, or the empty image when the
+	/// rectangle is empty or not inside this one
+	/// @throws "Image: cannot allocate <count> pixel bytes" when the copy cannot be
+	/// allocated
 	public Image crop(int x, int y, int width, int height) {
 		if (!self.containsRegion(x, y, width, height)) { return Image.empty(); }
 		Image result = Image(width, height);
@@ -470,7 +778,20 @@ class Image {
 		return result;
 	}
 
-	/* Apply EXIF orientation (1..8) without per-pixel RGBA heap allocations or ARC traffic. */
+	/// The image turned and mirrored as an EXIF orientation asks, so that it
+	/// displays upright.
+	///
+	/// Orientations 5 to 8 swap the width and height. Pixels are copied without
+	/// an allocation per pixel.
+	///
+	/// @param exifOrientation the EXIF value: 1 upright, 2 mirrored left to right,
+	/// 3 turned 180 degrees, 4 mirrored top to bottom, 5 transposed, 6 to be
+	/// turned 90 degrees clockwise, 7 transversed, 8 to be turned 90 degrees
+	/// counterclockwise
+	/// @returns a new image, or this image itself, not a copy, when it is empty or
+	/// the orientation is 1 or outside 1..8
+	/// @throws "Image: cannot allocate <count> pixel bytes" when the new image
+	/// cannot be allocated
 	public Image oriented(int exifOrientation) {
 		if (self.isEmpty() || exifOrientation <= 1 || exifOrientation > 8) { return self; }
 		int w = self.width;
@@ -533,7 +854,15 @@ class Image {
 		return result;
 	}
 
-	/* Bilinearly resample the full image into exact (targetWidth, targetHeight) without per-pixel allocations. */
+	/// A copy resampled bilinearly to exactly the given size.
+	///
+	/// The aspect ratio is not kept. Channels, alpha included, are interpolated as
+	/// stored, without premultiplying.
+	///
+	/// @returns a new image, a plain copy when the size is unchanged, or the empty
+	/// image when this one is empty or the size fails `validDimensions`
+	/// @throws "Image: cannot allocate <count> pixel bytes" when the new image
+	/// cannot be allocated
 	public Image scaled(int targetWidth, int targetHeight) {
 		if (self.isEmpty() || !Image.validDimensions((long long)targetWidth, (long long)targetHeight)) { return Image.empty(); }
 		if (self.width == targetWidth && self.height == targetHeight) {
@@ -589,8 +918,18 @@ class Image {
 		return result;
 	}
 
-	/* Fit the full uncropped image into a tileSize x tileSize atlas cell preserving aspect ratio,
-	 * anchored at top-left (0, 0) with bilinear sampling and edge-pixel clamping across padding. */
+	/// The whole image scaled bilinearly into a square tile, keeping its aspect
+	/// ratio, for an atlas cell.
+	///
+	/// The scaled image sits in the tile's top-left corner. The rest of the tile
+	/// repeats its last column and row, so sampling across the cell's edge finds
+	/// no seam.
+	///
+	/// @param tileSize the tile's width and height in pixels
+	/// @returns a new `tileSize` x `tileSize` image, or the empty image when this
+	/// one is empty or `tileSize` is 0 or less
+	/// @throws "Image dimensions out of range: <size> x <size>" when `tileSize` is
+	/// too large for an image
 	public Image fitAspect(int tileSize) {
 		if (self.isEmpty() || tileSize <= 0) { return Image.empty(); }
 		Image result = Image(tileSize, tileSize);
@@ -654,7 +993,14 @@ class Image {
 		return result;
 	}
 
-	/* Center-crop and scale into a tileSize x tileSize square image without per-pixel allocations or ARC traffic. */
+	/// The centre square of the image, scaled by nearest neighbour into a square
+	/// tile.
+	///
+	/// @param tileSize the tile's width and height in pixels
+	/// @returns a new `tileSize` x `tileSize` image, or the empty image when this
+	/// one is empty or `tileSize` is 0 or less
+	/// @throws "Image dimensions out of range: <size> x <size>" when `tileSize` is
+	/// too large for an image
 	public Image fitSquare(int tileSize) {
 		if (self.isEmpty() || tileSize <= 0) { return Image.empty(); }
 		Image result = Image(tileSize, tileSize);
@@ -682,8 +1028,13 @@ class Image {
 		return result;
 	}
 
-	/* Preserve source pixels exactly inside a new border; invalid dimensions
-	 * return empty, like crop. Zero padding still returns an independent image. */
+	/// A copy with a border of one colour added to each side.
+	///
+	/// The original's pixels are copied exactly. Padding of 0 on every side still
+	/// returns a separate copy.
+	///
+	/// @returns the new image, or the empty image when this one is empty, a side
+	/// is negative, `color` is null or the result fails `validDimensions`
 	public Image padded(int left, int top, int right, int bottom, RGBA color) {
 		long long width = (long long)self.width + (long long)left + (long long)right;
 		long long height = (long long)self.height + (long long)top + (long long)bottom;
@@ -697,6 +1048,13 @@ class Image {
 		return result;
 	}
 
+	/// Compares this image with another of the same size, channel by channel.
+	///
+	/// @param tolerance how much a channel may differ before its pixel counts as
+	/// changed, clamped to 0..255
+	/// @returns the comparison; it is not comparable, with the error "other image
+	/// is null" or "image dimensions differ: <w>x<h> vs <w>x<h>", when `other` is
+	/// null or another size
 	public ImageDiff diff(Image other, int tolerance = 0) {
 		if (other == null) {
 			return ImageDiff.incompatible("other image is null");
@@ -707,6 +1065,18 @@ class Image {
 		return self.diffRegion(other, 0, 0, 0, 0, self.width, self.height, tolerance);
 	}
 
+	/// Compares a rectangle of this image with a rectangle of the same size in
+	/// another image.
+	///
+	/// @param x the left column of the rectangle in this image
+	/// @param y the top row of the rectangle in this image
+	/// @param otherX the left column of the rectangle in `other`
+	/// @param otherY the top row of the rectangle in `other`
+	/// @param tolerance how much a channel may differ before its pixel counts as
+	/// changed, clamped to 0..255
+	/// @returns the comparison; it is not comparable, with the error "other image
+	/// is null" or "comparison region is out of bounds", when `other` is null or
+	/// either rectangle is empty or does not fit
 	public ImageDiff diffRegion(Image other, int x, int y, int otherX, int otherY, int width, int height, int tolerance = 0) {
 		if (other == null) {
 			return ImageDiff.incompatible("other image is null");
@@ -748,10 +1118,29 @@ class Image {
 	}
 }
 
+/// The outcome of decoding a PPM or BMP: an image, or the reason there is
+/// none.
+///
+/// `ok()` is true when `image` is not empty and `error` is "".
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Media.Image.Pixels;
+///
+///     ImageLoad bad = ImageIO.decode(Bytes.fromString("GIF89a"));
+///     if (bad.ok() || bad.error != "unsupported image signature" || !bad.image.isEmpty()) { return 1; }
+///     if (!ImageLoad.success(Image(1, 1)).ok() || ImageLoad(Image.empty(), "").error != "image is empty") { return 1; }
 class ImageLoad {
+	/// The decoded image; the empty image after a failure.
 	public Image image;
+	/// Why decoding failed, or "" after success.
 	public string error;
 
+	/// Pairs an image with an error message, filling in what is missing.
+	///
+	/// A null image becomes the empty image and a null error "unknown image
+	/// error". An empty image with an empty error gets the error "image is
+	/// empty", so it never reads as a success.
 	public ImageLoad(Image image, string error) {
 		self.image = image == null ? Image.empty() : image;
 		self.error = error == null ? "unknown image error" : error;
@@ -760,38 +1149,98 @@ class ImageLoad {
 		}
 	}
 
+	/// A successful load.
+	///
+	/// @returns a load holding `image`; an empty image still fails, with the
+	/// error "image is empty"
 	class ImageLoad success(Image image) { return ImageLoad(image, ""); }
 
+	/// A failed load.
+	///
+	/// @returns a load holding the empty image and `error`
 	class ImageLoad failure(string error) { return ImageLoad(Image.empty(), error); }
 
+	/// Whether the load produced an image.
+	///
+	/// @returns true when `image` is not empty and `error` is ""
 	public bool ok() { return !self.image.isEmpty() && self.error.isEmpty(); }
 }
 
+/// The bytes of an image file, or the reason they could not be read.
+///
+/// @example
+///     import Library.Media.Image.Pixels;
+///     import Library.System.FileSystem;
+///
+///     string directory = FileSystem.tempDir("image-read-");
+///     if (directory.isEmpty()) { return 1; }
+///     ImageFileRead missing = ImageIO.readImageFile(f"{directory}/none.ppm", "PPM");
+///     bool ok = !missing.ok() && missing.error == f"cannot open PPM: {directory}/none.ppm" && missing.bytes.isEmpty();
+///     FileSystem.removeRecursive(directory);
+///     if (!ok) { return 1; }
 class ImageFileRead {
+	/// The file's contents; empty after a failure.
 	public Bytes bytes;
+	/// Why the read failed, or "" after success.
 	public string error;
 
+	/// Pairs bytes with an error message; null bytes become empty bytes and a
+	/// null error "unknown image file error".
 	public ImageFileRead(Bytes bytes, string error) {
 		self.bytes = bytes == null ? Bytes() : bytes;
 		self.error = error == null ? "unknown image file error" : error;
 	}
 
+	/// A successful read.
+	///
+	/// @returns a read holding `bytes` and no error
 	class ImageFileRead success(Bytes bytes) { return ImageFileRead(bytes, ""); }
 
+	/// A failed read.
+	///
+	/// @returns a read holding empty bytes and `error`
 	class ImageFileRead failure(string error) { return ImageFileRead(Bytes(), error); }
 
+	/// Whether the file was read.
+	///
+	/// @returns true when `error` is ""; an empty file is a successful read
 	public bool ok() { return self.error.isEmpty(); }
 }
 
+/// Little-endian integer helpers for the BMP codec.
+///
+/// The readers do not check bounds; check with `has` first, as the decoders
+/// do. A read past the end throws "Bytes index out of bounds" from
+/// `Bytes.get`.
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Media.Image.Pixels;
+///
+///     Bytes header = Bytes();
+///     ImageBinary.appendU16(header, 0x4d42);
+///     ImageBinary.appendU32(header, 4294967295LL);
+///     if (header.length != 6 || header.get(0) != 'B' || ImageBinary.u16(header, 0) != 0x4d42) { return 1; }
+///     if (ImageBinary.u32(header, 2) != 4294967295LL || ImageBinary.i32(header, 2) != -1LL) { return 1; }
+///     if (ImageBinary.has(header, 4LL, 4LL) || !ImageBinary.has(header, 6LL, 0LL)) { return 1; }
 class ImageBinary {
+	/// Whether `bytes` holds `count` bytes from `offset` on.
+	///
+	/// @returns false when `bytes` is null or `offset` or `count` is negative
 	class bool has(Bytes bytes, long long offset, long long count) {
 		if (bytes == null || offset < 0 || count < 0) { return false; }
 		long long length = (long long)bytes.length;
 		return offset <= length && count <= length - offset;
 	}
 
+	/// Reads an unsigned 16-bit little-endian value.
+	///
+	/// @returns the value, 0 to 65,535
 	class int u16(Bytes bytes, int offset) { return bytes.get(offset) | (bytes.get(offset + 1) << 8); }
 
+	/// Reads an unsigned 32-bit little-endian value.
+	///
+	/// @returns the value, 0 to 4,294,967,295
 	class long long u32(Bytes bytes, int offset) {
 		long long b0 = (long long)bytes.get(offset);
 		long long b1 = (long long)bytes.get(offset + 1);
@@ -800,17 +1249,22 @@ class ImageBinary {
 		return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
 	}
 
+	/// Reads a signed 32-bit little-endian value.
+	///
+	/// @returns the value, -2,147,483,648 to 2,147,483,647
 	class long long i32(Bytes bytes, int offset) {
 		long long value = ImageBinary.u32(bytes, offset);
 		if (value >= 2147483648LL) { return value - 4294967296LL; }
 		return value;
 	}
 
+	/// Appends the low 16 bits of `value`, low byte first.
 	class void appendU16(Bytes bytes, int value) {
 		bytes.append(value & 255);
 		bytes.append((value >> 8) & 255);
 	}
 
+	/// Appends the low 32 bits of `value`, low byte first.
 	class void appendU32(Bytes bytes, long long value) {
 		bytes.append((int)(value & 255LL));
 		bytes.append((int)((value >> 8) & 255LL));
@@ -819,17 +1273,41 @@ class ImageBinary {
 	}
 }
 
+/// A reader of the decimal header fields of a binary PPM.
+///
+/// Each field follows whitespace or a `#` comment, which runs to the end of
+/// its line. A failed read sets `ok` to false and returns -1, so a caller can
+/// read every field and check `ok` once.
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Media.Image.Pixels;
+///
+///     PpmCursor cursor = PpmCursor(Bytes.fromString("P6 # made by hand\n3 2\n255\n"), 2);
+///     int width = cursor.decimal();
+///     int height = cursor.decimal();
+///     int maximum = cursor.decimal();
+///     if (!cursor.ok || width != 3 || height != 2 || maximum != 255) { return 1; }
+///     if (!cursor.consumeRasterSeparator() || cursor.position != cursor.bytes.length) { return 1; }
 class PpmCursor {
+	/// The PPM being read.
 	public Bytes bytes;
+	/// The index of the next byte to read.
 	public int position;
+	/// False once a read has failed; it never becomes true again.
 	public bool ok;
 
+	/// Starts reading at a byte index.
+	///
+	/// @param position where to start, usually 2, just after the "P6" signature
 	public PpmCursor(Bytes bytes, int position) {
 		self.bytes = bytes;
 		self.position = position;
 		self.ok = true;
 	}
 
+	/// Whether a byte is PPM whitespace: a space, tab, line feed, vertical tab,
+	/// form feed or carriage return.
 	class bool whitespace(int byte) { return byte == 32 || byte == 9 || byte == 10 || byte == 13 || byte == 11 || byte == 12; }
 
 	private bool skipSeparators() {
@@ -856,6 +1334,11 @@ class PpmCursor {
 		return consumed;
 	}
 
+	/// Reads one decimal field, skipping the whitespace and comments before it.
+	///
+	/// @returns the value, or -1 (and `ok` becomes false) when nothing separates
+	/// it from the previous field, no digit follows, or the value exceeds
+	/// 2,147,483,647
 	public int decimal() {
 		if (!self.skipSeparators()) {
 			self.ok = false;
@@ -886,6 +1369,13 @@ class PpmCursor {
 		return value;
 	}
 
+	/// Consumes the one whitespace byte that ends the header, or a carriage
+	/// return and line feed together.
+	///
+	/// Any further whitespace is raster data and is left in place.
+	///
+	/// @returns false, consuming nothing, at the end of the bytes or when the next
+	/// byte is not whitespace
 	public bool consumeRasterSeparator() {
 		if (self.position >= self.bytes.length) { return false; }
 		int separator = self.bytes.get(self.position);
@@ -900,7 +1390,39 @@ class PpmCursor {
 	}
 }
 
+/// PPM and BMP codecs and file access for images btrc wrote itself, such as
+/// test evidence.
+///
+/// The decoders read binary PPM (P6) with a maximum sample value of 255, and
+/// uncompressed BMP at 24 or 32 bits per pixel stored either way up. They
+/// return an `ImageLoad` and do not throw on bad input. The encoders write P6,
+/// which has no alpha, and BMP at 24 bits (no alpha) or 32 bits with explicit
+/// BGRA masks, so a 32-bit BMP round-trips alpha and a PPM makes every pixel
+/// opaque. The name is this module's own; it does not use Apple's ImageIO
+/// framework.
+///
+/// @example
+///     import Library.Media.Image.Pixels;
+///     import Library.System.FileSystem;
+///
+///     string directory = FileSystem.tempDir("image-io-");
+///     if (directory.isEmpty()) { return 1; }
+///     Image image = Image(3, 2);
+///     image.fill(RGBA(10, 20, 30));
+///     image.setRGBA(2, 1, 200, 100, 50, 128);
+///     bool saved = ImageIO.saveBmp(image, f"{directory}/image.bmp") && ImageIO.savePpm(image, f"{directory}/image.ppm");
+///     ImageLoad bmp = ImageIO.load(f"{directory}/image.bmp");
+///     ImageLoad ppm = ImageIO.loadPpm(f"{directory}/image.ppm");
+///     FileSystem.removeRecursive(directory);
+///     if (!saved || !bmp.ok() || !bmp.image.diff(image).exact()) { return 1; }
+///     // PPM has no alpha channel, so the translucent pixel comes back opaque.
+///     if (!ppm.ok() || ppm.image.pixel(2, 1) != RGBA(200, 100, 50)) { return 1; }
 class ImageIO {
+	/// Decodes a PPM or a BMP, chosen by its signature ("P6" or "BM").
+	///
+	/// @returns the image, or a failure: "image data is empty or truncated" for
+	/// null or fewer than 2 bytes, "unsupported image signature" for any other
+	/// format, otherwise the failure of `decodePpm` or `decodeBmp`
 	class ImageLoad decode(Bytes bytes) {
 		if (bytes == null || bytes.length < 2) {
 			return ImageLoad.failure("image data is empty or truncated");
@@ -914,6 +1436,12 @@ class ImageIO {
 		return ImageLoad.failure("unsupported image signature");
 	}
 
+	/// Decodes a binary PPM (P6) whose maximum sample value is 255.
+	///
+	/// Every pixel is opaque. Text after the raster is ignored.
+	///
+	/// @returns the image, or a failure such as "PPM must use an 8-bit max value
+	/// of 255", "PPM raster is truncated" or "PPM pixels cannot be allocated"
 	class ImageLoad decodePpm(Bytes bytes) {
 		if (bytes == null || bytes.length < 3 || bytes.get(0) != 80 || bytes.get(1) != 54) {
 			return ImageLoad.failure("PPM signature is not P6");
@@ -955,6 +1483,17 @@ class ImageIO {
 		return ImageLoad.success(image);
 	}
 
+	/// Decodes an uncompressed BMP with 24 or 32 bits per pixel.
+	///
+	/// It reads `BI_RGB`, and `BI_BITFIELDS` or `BI_ALPHABITFIELDS` only with the
+	/// canonical masks (red 0xff0000, green 0xff00, blue 0xff, and alpha
+	/// 0xff000000 or none), which is what macOS `sips` writes. A 32-bit pixel
+	/// keeps its fourth byte as alpha only under an alpha mask; in a `BI_RGB` file
+	/// that byte is reserved, and the pixel decodes opaque.
+	///
+	/// @returns the image, or a failure such as "compressed BMP data is
+	/// unsupported", "unsupported BMP bitfield channel masks", "BMP raster is
+	/// truncated" or "BMP pixels cannot be allocated"
 	class ImageLoad decodeBmp(Bytes bytes) {
 		if (!ImageBinary.has(bytes, 0LL, 54LL) || bytes.get(0) != 66 || bytes.get(1) != 77) {
 			return ImageLoad.failure("BMP header is missing or truncated");
@@ -1044,6 +1583,9 @@ class ImageIO {
 		return ImageLoad.success(image);
 	}
 
+	/// Encodes an image as a binary PPM (P6), dropping alpha.
+	///
+	/// @returns the file's bytes, or empty bytes for a null or empty image
 	class Bytes encodePpm(Image image) {
 		Bytes encoded = Bytes();
 		if (image == null || image.isEmpty()) { return encoded; }
@@ -1059,6 +1601,16 @@ class ImageIO {
 		return encoded;
 	}
 
+	/// Encodes an image as an uncompressed BMP.
+	///
+	/// At 32 bits it writes a `BITMAPV3INFOHEADER` with explicit BGRA masks, so
+	/// readers keep the alpha; at 24 bits alpha is dropped.
+	///
+	/// @param bitsPerPixel 24 or 32
+	/// @param topDown true to store the top row first (a negative height); false,
+	/// the default, stores rows bottom-up as most BMP files do
+	/// @returns the file's bytes, or empty bytes for a null or empty image or a
+	/// bit count other than 24 or 32
 	class Bytes encodeBmp(Image image, int bitsPerPixel = 32, bool topDown = false) {
 		Bytes encoded = Bytes();
 		if (image == null || image.isEmpty() || (bitsPerPixel != 24 && bitsPerPixel != 32)) {
@@ -1118,6 +1670,12 @@ class ImageIO {
 		return encoded;
 	}
 
+	/// Reads a whole file for one of the decoders.
+	///
+	/// @param description the word that names the file in error messages, such
+	/// as "PPM"
+	/// @returns the bytes, or the failure "cannot open <description>: <path>",
+	/// "cannot read <description>: <path>" or "cannot close <description>: <path>"
 	class ImageFileRead readImageFile(string path, string description) {
 		File file = File(path, "rb");
 		if (!file.ok()) {
@@ -1135,24 +1693,39 @@ class ImageIO {
 		return ImageFileRead.success(bytes);
 	}
 
+	/// Reads a PPM or BMP file and decodes it by its signature.
+	///
+	/// @returns the image, or the failure of `readImageFile` or `decode`
 	class ImageLoad load(string path) {
 		ImageFileRead loaded = ImageIO.readImageFile(path, "image");
 		if (!loaded.ok()) { return ImageLoad.failure(loaded.error); }
 		return ImageIO.decode(loaded.bytes);
 	}
 
+	/// Reads a binary PPM file and decodes it.
+	///
+	/// @returns the image, or the failure of `readImageFile` or `decodePpm`
 	class ImageLoad loadPpm(string path) {
 		ImageFileRead loaded = ImageIO.readImageFile(path, "PPM");
 		if (!loaded.ok()) { return ImageLoad.failure(loaded.error); }
 		return ImageIO.decodePpm(loaded.bytes);
 	}
 
+	/// Reads a BMP file and decodes it.
+	///
+	/// @returns the image, or the failure of `readImageFile` or `decodeBmp`
 	class ImageLoad loadBmp(string path) {
 		ImageFileRead loaded = ImageIO.readImageFile(path, "BMP");
 		if (!loaded.ok()) { return ImageLoad.failure(loaded.error); }
 		return ImageIO.decodeBmp(loaded.bytes);
 	}
 
+	/// Writes an image to a file as a binary PPM, replacing the file.
+	///
+	/// The file is written in place, not atomically.
+	///
+	/// @returns false when the image is null or empty or the file cannot be
+	/// written and closed
 	class bool savePpm(Image image, string path) {
 		Bytes encoded = ImageIO.encodePpm(image);
 		if (encoded.isEmpty()) { return false; }
@@ -1163,6 +1736,14 @@ class ImageIO {
 		return wrote && closed;
 	}
 
+	/// Writes an image to a file as an uncompressed BMP, replacing the file.
+	///
+	/// The file is written in place, not atomically.
+	///
+	/// @param bitsPerPixel 24 or 32
+	/// @param topDown true to store the top row first
+	/// @returns false when the image is null or empty, the bit count is not 24 or
+	/// 32, or the file cannot be written and closed
 	class bool saveBmp(Image image, string path, int bitsPerPixel = 32, bool topDown = false) {
 		Bytes encoded = ImageIO.encodeBmp(image, bitsPerPixel, topDown);
 		if (encoded.isEmpty()) { return false; }

@@ -292,6 +292,331 @@ name = "swap"
 doc = "Exchanges the elements at two indexes."
 
 [[members]]
+type = "AtomicBuffer"
+name = "borrow"
+doc = "Lends the first cell; the others follow it."
+
+[[members]]
+type = "AtomicBuffer"
+name = "close"
+doc = "Frees the cells; later calls do nothing."
+
+[[members]]
+type = "AtomicBuffer"
+name = "length"
+doc = "The number of cells, or 0 when the buffer is not open."
+
+[[members]]
+type = "AtomicBuffer"
+name = "opened"
+doc = "Whether the buffer has storage."
+
+[[members]]
+type = "AtomicBuffer"
+name = "status"
+doc = "How opening the buffer went."
+
+[[members]]
+type = "Audio"
+name = "createDevice"
+doc = "Opens the device provider for the platform the program was compiled for and reads its first inventory."
+
+[[members]]
+type = "AudioChannelSelection"
+name = "at"
+doc = "The device channel at a position in the selection."
+
+[[members]]
+type = "AudioChannelSelection"
+name = "fits"
+doc = "Whether a device with this many channels has every selected channel."
+
+[[members]]
+type = "AudioChannelSelection"
+name = "leading"
+doc = "Selects the first `count` channels."
+
+[[members]]
+type = "AudioChannelSelection"
+name = "length"
+doc = "The number of selected channels."
+
+[[members]]
+type = "AudioDeviceDescriptor"
+name = "hasInput"
+doc = "Whether the device can capture."
+
+[[members]]
+type = "AudioDeviceDescriptor"
+name = "hasOutput"
+doc = "Whether the device can play."
+
+[[members]]
+type = "AudioDeviceDescriptor"
+name = "id"
+doc = "The provider's identifier for the device."
+
+[[members]]
+type = "AudioDeviceDescriptor"
+name = "inputChannels"
+doc = "The number of capture channels."
+
+[[members]]
+type = "AudioDeviceDescriptor"
+name = "isDefaultInput"
+doc = "Whether the system uses this device for input by default."
+
+[[members]]
+type = "AudioDeviceDescriptor"
+name = "isDefaultOutput"
+doc = "Whether the system uses this device for output by default."
+
+[[members]]
+type = "AudioDeviceDescriptor"
+name = "name"
+doc = "The name to show a person."
+
+[[members]]
+type = "AudioDeviceDescriptor"
+name = "outputChannels"
+doc = "The number of playback channels."
+
+[[members]]
+type = "AudioDeviceDescriptor"
+name = "streamCapability"
+doc = "The sample rates and buffer sizes the device advertises."
+
+[[members]]
+type = "AudioDeviceInventory"
+name = "at"
+doc = "The device at a position in the snapshot."
+
+[[members]]
+type = "AudioDeviceInventory"
+name = "defaultInput"
+doc = "The system's default input device."
+
+[[members]]
+type = "AudioDeviceInventory"
+name = "defaultOutput"
+doc = "The system's default output device."
+
+[[members]]
+type = "AudioDeviceInventory"
+name = "find"
+doc = "Finds a device by its id."
+
+[[members]]
+type = "AudioDeviceInventory"
+name = "generation"
+doc = "The snapshot's generation."
+
+[[members]]
+type = "AudioDeviceInventory"
+name = "length"
+doc = "The number of devices in the snapshot."
+
+[[members]]
+type = "AudioDeviceInventory"
+name = "nextGeneration"
+doc = "The generation a provider publishes after a refresh."
+
+[[members]]
+type = "AudioDeviceInventory"
+name = "sameDevices"
+doc = "Whether two device lists are equal device by device, in order."
+
+[[members]]
+type = "AudioDeviceInventoryResult"
+name = "Available"
+doc = "A successful result."
+
+[[members]]
+type = "AudioDeviceInventoryResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "AudioDeviceInventoryResult"
+name = "inventory"
+doc = "The snapshot."
+
+[[members]]
+type = "AudioDeviceInventoryResult"
+name = "message"
+doc = "What went wrong, for a person."
+
+[[members]]
+type = "AudioDeviceInventoryResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "AudioDeviceInventoryResult"
+name = "succeeded"
+doc = "Whether the inventory was read."
+
+[[members]]
+type = "AudioDeviceProviderOpenResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "AudioDeviceProviderOpenResult"
+name = "Opened"
+doc = "A successful result."
+
+[[members]]
+type = "AudioDeviceProviderOpenResult"
+name = "message"
+doc = "What went wrong, for a person."
+
+[[members]]
+type = "AudioDeviceProviderOpenResult"
+name = "provider"
+doc = "The opened provider."
+
+[[members]]
+type = "AudioDeviceProviderOpenResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "AudioDeviceProviderOpenResult"
+name = "succeeded"
+doc = "Whether the provider was opened."
+
+[[members]]
+type = "AudioSampleRateRange"
+name = "contains"
+doc = "Whether a sample rate lies in the range."
+
+[[members]]
+type = "AudioSampleRateRange"
+name = "exact"
+doc = "A range holding one sample rate."
+
+[[members]]
+type = "AudioSampleRateRange"
+name = "maximum"
+doc = "The highest rate in the range."
+
+[[members]]
+type = "AudioSampleRateRange"
+name = "minimum"
+doc = "The lowest rate in the range."
+
+[[members]]
+type = "AudioSessionLease"
+name = "active"
+doc = "Whether a session is open."
+
+[[members]]
+type = "AudioSessionSetup"
+name = "backend"
+doc = "The backend the setup created."
+
+[[members]]
+type = "AudioSessionSetup"
+name = "failed"
+doc = "A failed setup."
+
+[[members]]
+type = "AudioSessionSetup"
+name = "generation"
+doc = "The inventory generation the session reports."
+
+[[members]]
+type = "AudioSessionSetup"
+name = "message"
+doc = "What went wrong, for a person."
+
+[[members]]
+type = "AudioSessionSetup"
+name = "prepared"
+doc = "A setup ready to become a session."
+
+[[members]]
+type = "AudioSessionSetup"
+name = "status"
+doc = "The setup's status."
+
+[[members]]
+type = "AudioStreamCapability"
+name = "available"
+doc = "A capability with known rates and buffer sizes."
+
+[[members]]
+type = "AudioStreamCapability"
+name = "currentBufferFrames"
+doc = "The buffer size the device was using when the inventory was taken, in frames."
+
+[[members]]
+type = "AudioStreamCapability"
+name = "currentSampleRate"
+doc = "The sample rate the device was running at when the inventory was taken."
+
+[[members]]
+type = "AudioStreamCapability"
+name = "isKnown"
+doc = "Whether the limits are known."
+
+[[members]]
+type = "AudioStreamCapability"
+name = "kind"
+doc = "The capability's kind."
+
+[[members]]
+type = "AudioStreamCapability"
+name = "maximumBufferFrames"
+doc = "The largest buffer the device accepts, in frames."
+
+[[members]]
+type = "AudioStreamCapability"
+name = "minimumBufferFrames"
+doc = "The smallest buffer the device accepts, in frames."
+
+[[members]]
+type = "AudioStreamCapability"
+name = "sampleRateRangeAt"
+doc = "One sample-rate range, in increasing order of rate."
+
+[[members]]
+type = "AudioStreamCapability"
+name = "sampleRateRangeCount"
+doc = "The number of sample-rate ranges."
+
+[[members]]
+type = "AudioStreamCapability"
+name = "supportsBufferFrames"
+doc = "Whether the device supports a buffer size."
+
+[[members]]
+type = "AudioStreamCapability"
+name = "supportsSampleRate"
+doc = "Whether the device supports a sample rate."
+
+[[members]]
+type = "AudioStreamCapability"
+name = "unknown"
+doc = "A capability that claims nothing."
+
+[[members]]
+type = "AudioStreamRequest"
+name = "bufferFrames"
+doc = "The requested buffer size."
+
+[[members]]
+type = "AudioStreamRequest"
+name = "defaults"
+doc = "The usual request: 48000 Hz in blocks of 128 frames."
+
+[[members]]
+type = "AudioStreamRequest"
+name = "sampleRate"
+doc = "The requested sample rate."
+
+[[members]]
 type = "BLAKE2b"
 name = "digest"
 doc = "Writes the `digestLength`-byte digest of one buffer."
@@ -2222,6 +2547,121 @@ name = "wipeLimbs"
 doc = "Overwrites `count` 64-bit limbs with zeros through a volatile view."
 
 [[members]]
+type = "DDSEncodedImageDecoder"
+name = "alpha"
+doc = "One pixel's alpha in a DXT5 block."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "blue"
+doc = "The blue channel of an RGB565 colour, expanded to 0..255."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "decode"
+doc = "Decodes a DDS texture within the limits."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "decodeRecognized"
+doc = "Decodes content already admitted and recognized as DDS, as `EncodedImageDispatch` does."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "green"
+doc = "The green channel of an RGB565 colour, expanded to 0..255."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "header"
+doc = "Parses and checks a DDS header."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "littleU16"
+doc = "Reads an unsigned 16-bit little-endian value."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "littleU32"
+doc = "Reads an unsigned 32-bit little-endian value."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "match4"
+doc = "Whether the four bytes at an offset are the given values."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "pack"
+doc = "Packs four channels as 0xAARRGGBB."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "packedAlpha"
+doc = "The alpha channel of a packed 0xAARRGGBB colour."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "packedBlue"
+doc = "The blue channel of a packed 0xAARRGGBB colour."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "packedColor"
+doc = "One of the four colours of a block, packed as 0xAARRGGBB."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "packedGreen"
+doc = "The green channel of a packed 0xAARRGGBB colour."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "packedRed"
+doc = "The red channel of a packed 0xAARRGGBB colour."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "recognizes"
+doc = "Whether the content starts with the DDS signature, \"DDS \"."
+
+[[members]]
+type = "DDSEncodedImageDecoder"
+name = "red"
+doc = "The red channel of an RGB565 colour, expanded to 0..255."
+
+[[members]]
+type = "DDSEncodedImageHeader"
+name = "encoding"
+doc = "The block compression."
+
+[[members]]
+type = "DDSEncodedImageHeader"
+name = "height"
+doc = "The texture's height."
+
+[[members]]
+type = "DDSEncodedImageHeader"
+name = "ready"
+doc = "A header the decoder can decode."
+
+[[members]]
+type = "DDSEncodedImageHeader"
+name = "rejected"
+doc = "A refused header."
+
+[[members]]
+type = "DDSEncodedImageHeader"
+name = "status"
+doc = "Whether the header can be decoded."
+
+[[members]]
+type = "DDSEncodedImageHeader"
+name = "width"
+doc = "The texture's width."
+
+[[members]]
 type = "DaemonControlFiles"
 name = "absent"
 doc = "Whether nothing at all is at a path, not even a dangling symbolic link."
@@ -2532,6 +2972,36 @@ name = "year"
 doc = "The year in the proleptic Gregorian calendar, such as 2024."
 
 [[members]]
+type = "DecodedPhoto"
+name = "gainMap"
+doc = "The photo's HDR gain map, or null when it has none or the provider does not read gain maps."
+
+[[members]]
+type = "DecodedPhoto"
+name = "image"
+doc = "The pixels: straight linear RGBA32F, scaled down when `maxEdge` asked for it."
+
+[[members]]
+type = "DecodedPhoto"
+name = "isWideGamut"
+doc = "Whether the caller asked for linear Rec. 2020. On macOS and iOS `image` is then in Rec. 2020 primaries; the portable provider sets this from the request too but leaves the pixels in sRGB primaries."
+
+[[members]]
+type = "DecodedPhoto"
+name = "orientation"
+doc = "The EXIF orientation the file declares, 1 to 8, already applied to `image` on macOS and iOS; the portable provider always reports 1."
+
+[[members]]
+type = "DecodedPhoto"
+name = "originalHeight"
+doc = "The height of the full-size image, before any scaling: upright on macOS and iOS, as stored elsewhere."
+
+[[members]]
+type = "DecodedPhoto"
+name = "originalWidth"
+doc = "The width of the full-size image, before any scaling: upright on macOS and iOS, as stored elsewhere."
+
+[[members]]
 type = "DescriptorFlags"
 name = "closeOnExec"
 doc = "Marks a descriptor close-on-exec."
@@ -2737,6 +3207,166 @@ name = "ok"
 doc = "Whether the directory was opened and the stream is not closed."
 
 [[members]]
+type = "DuplexAudioNegotiatedFormat"
+name = "bufferFrames"
+doc = "The most frames one callback block carries."
+
+[[members]]
+type = "DuplexAudioNegotiatedFormat"
+name = "hasInput"
+doc = "Whether the callback receives input."
+
+[[members]]
+type = "DuplexAudioNegotiatedFormat"
+name = "inputDeviceId"
+doc = "The input device."
+
+[[members]]
+type = "DuplexAudioNegotiatedFormat"
+name = "inputFormat"
+doc = "The format of the callback's input samples."
+
+[[members]]
+type = "DuplexAudioNegotiatedFormat"
+name = "inventoryGeneration"
+doc = "The inventory generation the provider reports for the session."
+
+[[members]]
+type = "DuplexAudioNegotiatedFormat"
+name = "outputDeviceId"
+doc = "The output device."
+
+[[members]]
+type = "DuplexAudioNegotiatedFormat"
+name = "outputFormat"
+doc = "The format of the callback's output samples."
+
+[[members]]
+type = "DuplexAudioOpenRequest"
+name = "duplex"
+doc = "A request that captures and plays."
+
+[[members]]
+type = "DuplexAudioOpenRequest"
+name = "hasInput"
+doc = "Whether the request captures input."
+
+[[members]]
+type = "DuplexAudioOpenRequest"
+name = "inputChannels"
+doc = "The selected input channels."
+
+[[members]]
+type = "DuplexAudioOpenRequest"
+name = "inputDeviceId"
+doc = "The input device."
+
+[[members]]
+type = "DuplexAudioOpenRequest"
+name = "inventoryGeneration"
+doc = "The generation of the snapshot the request was made from."
+
+[[members]]
+type = "DuplexAudioOpenRequest"
+name = "outputChannels"
+doc = "The selected output channels."
+
+[[members]]
+type = "DuplexAudioOpenRequest"
+name = "outputDeviceId"
+doc = "The output device."
+
+[[members]]
+type = "DuplexAudioOpenRequest"
+name = "outputOnly"
+doc = "A request that only plays."
+
+[[members]]
+type = "DuplexAudioOpenRequest"
+name = "stream"
+doc = "The requested rate and buffer size."
+
+[[members]]
+type = "DuplexAudioOpenRequest"
+name = "validate"
+doc = "Checks the request against a snapshot, as a provider does before it opens anything."
+
+[[members]]
+type = "DuplexAudioSession"
+name = "close"
+doc = "Releases the native stream."
+
+[[members]]
+type = "DuplexAudioSession"
+name = "drain"
+doc = "Waits for every admitted callback to finish: the barrier after which the program's context may be released."
+
+[[members]]
+type = "DuplexAudioSession"
+name = "drainCompleted"
+doc = "Whether a backend's drain status means no callback can touch the program."
+
+[[members]]
+type = "DuplexAudioSession"
+name = "format"
+doc = "The formats the callback sees."
+
+[[members]]
+type = "DuplexAudioSession"
+name = "isOpen"
+doc = "Whether the session has not been closed yet."
+
+[[members]]
+type = "DuplexAudioSession"
+name = "start"
+doc = "Starts the device calling the program."
+
+[[members]]
+type = "DuplexAudioSession"
+name = "state"
+doc = "Where the session is in its life."
+
+[[members]]
+type = "DuplexAudioSession"
+name = "streamEpoch"
+doc = "The backend's identifier for the current run."
+
+[[members]]
+type = "DuplexAudioSession"
+name = "suspend"
+doc = "Stops admitting new callbacks."
+
+[[members]]
+type = "DuplexAudioSessionOpenResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "DuplexAudioSessionOpenResult"
+name = "Opened"
+doc = "A successful result."
+
+[[members]]
+type = "DuplexAudioSessionOpenResult"
+name = "message"
+doc = "What went wrong, for a person."
+
+[[members]]
+type = "DuplexAudioSessionOpenResult"
+name = "session"
+doc = "The opened session."
+
+[[members]]
+type = "DuplexAudioSessionOpenResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "DuplexAudioSessionOpenResult"
+name = "succeeded"
+doc = "Whether a session was opened."
+
+[[members]]
 type = "DurableReplaceResult"
 name = "Committed"
 doc = "The result for a change made and synced."
@@ -2885,6 +3515,106 @@ doc = "Exchanges two points when `bit` is 1 and leaves them when it is 0, with m
 type = "Edwards25519"
 name = "unpackNegated"
 doc = "Decodes a 32-byte encoding into the negation of its point, the -A that verification needs."
+
+[[members]]
+type = "EncodedImageDecodeLimits"
+name = "allowsDimensions"
+doc = "Whether an image of this size is within the limits."
+
+[[members]]
+type = "EncodedImageDecodeLimits"
+name = "allowsInput"
+doc = "Whether an input of this length is within the limits."
+
+[[members]]
+type = "EncodedImageDecodeLimits"
+name = "maximumHeight"
+doc = "The tallest image accepted."
+
+[[members]]
+type = "EncodedImageDecodeLimits"
+name = "maximumInputBytes"
+doc = "The longest input accepted."
+
+[[members]]
+type = "EncodedImageDecodeLimits"
+name = "maximumPixels"
+doc = "The most pixels an accepted image may have."
+
+[[members]]
+type = "EncodedImageDecodeLimits"
+name = "maximumWidth"
+doc = "The widest image accepted."
+
+[[members]]
+type = "EncodedImageDecodeResult"
+name = "Decoded"
+doc = "A successful result, made without the checks of `EncodedImageSignature.decoded`, which decoders should use instead."
+
+[[members]]
+type = "EncodedImageDecodeResult"
+name = "Rejected"
+doc = "A failed result, made without the checks of `EncodedImageSignature.rejected`, which decoders should use instead."
+
+[[members]]
+type = "EncodedImageDecodeResult"
+name = "decodedBytes"
+doc = "The size of the decoded raster."
+
+[[members]]
+type = "EncodedImageDecodeResult"
+name = "image"
+doc = "The decoded image."
+
+[[members]]
+type = "EncodedImageDecodeResult"
+name = "inputBytes"
+doc = "The length of the encoded input."
+
+[[members]]
+type = "EncodedImageDecodeResult"
+name = "message"
+doc = "The status as a short English message."
+
+[[members]]
+type = "EncodedImageDecodeResult"
+name = "status"
+doc = "Why the decode succeeded or failed."
+
+[[members]]
+type = "EncodedImageDecodeResult"
+name = "succeeded"
+doc = "Whether the decode produced an image."
+
+[[members]]
+type = "EncodedImageDispatch"
+name = "decode"
+doc = "Decodes one image, handing PNG, JPEG, GIF and TIFF content to a codec."
+
+[[members]]
+type = "EncodedImageSignature"
+name = "admit"
+doc = "Makes the checks every decoder makes before it reads the content."
+
+[[members]]
+type = "EncodedImageSignature"
+name = "decoded"
+doc = "A successful result holding an image."
+
+[[members]]
+type = "EncodedImageSignature"
+name = "portable"
+doc = "Whether every platform's decoder reads a format."
+
+[[members]]
+type = "EncodedImageSignature"
+name = "rejected"
+doc = "A failed result, holding no image."
+
+[[members]]
+type = "EncodedImageSignature"
+name = "sniff"
+doc = "Recognizes a format by the bytes it starts with."
 
 [[members]]
 type = "Environment"
@@ -4157,6 +4887,116 @@ name = "supported"
 doc = "Whether this target has a working watcher."
 
 [[members]]
+type = "FloatImage"
+name = "alpha"
+doc = "The alpha of one pixel, with no coordinate check."
+
+[[members]]
+type = "FloatImage"
+name = "blue"
+doc = "The blue value of one pixel, with no coordinate check."
+
+[[members]]
+type = "FloatImage"
+name = "fromRGBA8"
+doc = "Converts an 8-bit image to float."
+
+[[members]]
+type = "FloatImage"
+name = "green"
+doc = "The green value of one pixel, with no coordinate check."
+
+[[members]]
+type = "FloatImage"
+name = "height"
+doc = "The number of rows; it may be 0."
+
+[[members]]
+type = "FloatImage"
+name = "isEmpty"
+doc = "Whether the image has no pixels."
+
+[[members]]
+type = "FloatImage"
+name = "linearToSrgb"
+doc = "Applies the sRGB transfer curve to one linear value, clamping it to 0..1."
+
+[[members]]
+type = "FloatImage"
+name = "pixels"
+doc = "The pixels as `width * height * 4` floats, in the order red, green, blue, alpha, top row first."
+
+[[members]]
+type = "FloatImage"
+name = "red"
+doc = "The red value of one pixel, with no coordinate check."
+
+[[members]]
+type = "FloatImage"
+name = "setPixel"
+doc = "Replaces one pixel."
+
+[[members]]
+type = "FloatImage"
+name = "srgbToLinear"
+doc = "Removes the sRGB transfer curve from one channel value."
+
+[[members]]
+type = "FloatImage"
+name = "toRGBA8"
+doc = "Converts to an 8-bit image, clamping each channel to 0..1 and rounding."
+
+[[members]]
+type = "FloatImage"
+name = "toU16Linear"
+doc = "The pixels as 16-bit integers, each value clamped to 0..1 and scaled to 0..65,535, with no transfer curve."
+
+[[members]]
+type = "FloatImage"
+name = "width"
+doc = "The number of columns; it may be 0."
+
+[[members]]
+type = "FloatImageDiff"
+name = "comparable"
+doc = "Whether the images could be compared: false when one was null or their sizes differed."
+
+[[members]]
+type = "FloatImageDiff"
+name = "compare"
+doc = "Compares two float images channel by channel, alpha included."
+
+[[members]]
+type = "FloatImageDiff"
+name = "error"
+doc = "\"float image dimensions differ\" when the images could not be compared, otherwise \"\"."
+
+[[members]]
+type = "FloatImageDiff"
+name = "matches"
+doc = "Whether the images were compared and no channel differs by more than `tolerance`."
+
+[[members]]
+type = "FloatImageDiff"
+name = "maxAbsDiff"
+doc = "The largest absolute difference in any one channel."
+
+[[members]]
+type = "FloatImageDiff"
+name = "meanAbsError"
+doc = "The mean absolute difference over every channel of every pixel."
+
+[[members]]
+type = "FloatImageDiff"
+name = "pixelCount"
+doc = "How many pixels were compared."
+
+[[members]]
+type = "FloatImageDiff"
+name = "psnr"
+doc = "The peak signal-to-noise ratio in decibels for a peak of 1.0; 999 when the images are identical or empty."
+
+[[members]]
 type = "Fnv1a32"
 name = "appendByte"
 doc = "Folds in one byte."
@@ -4350,6 +5190,26 @@ doc = "Decompresses a complete gzip file."
 type = "GzipCRC32"
 name = "crc"
 doc = "The CRC-32 of the bytes from `start` up to, not including, `end`."
+
+[[members]]
+type = "HDRGainMap"
+name = "headroom"
+doc = "The headroom the file states for the map; 2.0 when it states none."
+
+[[members]]
+type = "HDRGainMap"
+name = "height"
+doc = "The gain map's height in pixels, which need not be the photo's."
+
+[[members]]
+type = "HDRGainMap"
+name = "pixels"
+doc = "The map's samples, `width * height` bytes, one per pixel, top row first."
+
+[[members]]
+type = "HDRGainMap"
+name = "width"
+doc = "The gain map's width in pixels, which need not be the photo's."
 
 [[members]]
 type = "HIDPDevice"
@@ -5072,6 +5932,436 @@ name = "toString"
 doc = "The network as \"a.b.c.d/bits\"."
 
 [[members]]
+type = "Image"
+name = "area"
+doc = "The number of pixels."
+
+[[members]]
+type = "Image"
+name = "clearDirty"
+doc = "Empties the record of changed pixels; tracking stays on or off as it was."
+
+[[members]]
+type = "Image"
+name = "compositeImage"
+doc = "Draws another image over this one with source-over blending, its top-left pixel at (left, top), clipped to this image."
+
+[[members]]
+type = "Image"
+name = "compositePixel"
+doc = "Draws a colour over one pixel with straight-alpha source-over blending."
+
+[[members]]
+type = "Image"
+name = "containsRegion"
+doc = "Whether a rectangle is not empty and lies inside the image."
+
+[[members]]
+type = "Image"
+name = "copyRegionFrom"
+doc = "Copies a rectangle from another image of the same size to the same place in this one, as a working raster restores its saved background."
+
+[[members]]
+type = "Image"
+name = "crop"
+doc = "A copy of a rectangle of the image."
+
+[[members]]
+type = "Image"
+name = "data"
+doc = "The pixels as `width * height * 4` bytes, or null for the empty image."
+
+[[members]]
+type = "Image"
+name = "diff"
+doc = "Compares this image with another of the same size, channel by channel."
+
+[[members]]
+type = "Image"
+name = "diffRegion"
+doc = "Compares a rectangle of this image with a rectangle of the same size in another image."
+
+[[members]]
+type = "Image"
+name = "dirtyHeight"
+doc = "The height of the box around every recorded change."
+
+[[members]]
+type = "Image"
+name = "dirtyLeft"
+doc = "The left column of the box around every recorded change."
+
+[[members]]
+type = "Image"
+name = "dirtyRegionCount"
+doc = "How many column bands hold recorded changes."
+
+[[members]]
+type = "Image"
+name = "dirtyRegionHeight"
+doc = "The number of rows from one band's top changed row to its bottom one."
+
+[[members]]
+type = "Image"
+name = "dirtyRegionWidth"
+doc = "The width of one changed band's box, clipped to the box around every change."
+
+[[members]]
+type = "Image"
+name = "dirtyRegionX"
+doc = "The left column of one changed band's box."
+
+[[members]]
+type = "Image"
+name = "dirtyRegionY"
+doc = "The top changed row within one band."
+
+[[members]]
+type = "Image"
+name = "dirtyTop"
+doc = "The top row of the box around every recorded change."
+
+[[members]]
+type = "Image"
+name = "dirtyWidth"
+doc = "The width of the box around every recorded change."
+
+[[members]]
+type = "Image"
+name = "empty"
+doc = "The empty image: 0 x 0, with no pixels."
+
+[[members]]
+type = "Image"
+name = "fadeRegion"
+doc = "Fades a rectangle against a saved background of the same size."
+
+[[members]]
+type = "Image"
+name = "fill"
+doc = "Replaces every pixel with one colour, alpha included."
+
+[[members]]
+type = "Image"
+name = "fillRect"
+doc = "Replaces every pixel of a rectangle with one colour, alpha included, clipped to the image."
+
+[[members]]
+type = "Image"
+name = "fitAspect"
+doc = "The whole image scaled bilinearly into a square tile, keeping its aspect ratio, for an atlas cell."
+
+[[members]]
+type = "Image"
+name = "fitSquare"
+doc = "The centre square of the image, scaled by nearest neighbour into a square tile."
+
+[[members]]
+type = "Image"
+name = "hasDirty"
+doc = "Whether any change was recorded since tracking started or was cleared."
+
+[[members]]
+type = "Image"
+name = "height"
+doc = "The number of rows; 0 for the empty image."
+
+[[members]]
+type = "Image"
+name = "isEmpty"
+doc = "Whether this is the 0 x 0 image."
+
+[[members]]
+type = "Image"
+name = "markDirty"
+doc = "Records a rectangle as changed, for writes made straight to `data`."
+
+[[members]]
+type = "Image"
+name = "mixPixel"
+doc = "Crossfades one pixel toward a colour."
+
+[[members]]
+type = "Image"
+name = "oriented"
+doc = "The image turned and mirrored as an EXIF orientation asks, so that it displays upright."
+
+[[members]]
+type = "Image"
+name = "padded"
+doc = "A copy with a border of one colour added to each side."
+
+[[members]]
+type = "Image"
+name = "pixel"
+doc = "The colour of one pixel."
+
+[[members]]
+type = "Image"
+name = "scaled"
+doc = "A copy resampled bilinearly to exactly the given size."
+
+[[members]]
+type = "Image"
+name = "setPixel"
+doc = "Replaces one pixel, alpha included."
+
+[[members]]
+type = "Image"
+name = "setRGBA"
+doc = "Replaces one pixel with channel values, clamping each to 0..255."
+
+[[members]]
+type = "Image"
+name = "tintCoverage"
+doc = "Turns a coverage mask, such as a rendered glyph, into colour in place."
+
+[[members]]
+type = "Image"
+name = "trackDirty"
+doc = "Starts or stops recording which pixels typed writes change, and clears the record."
+
+[[members]]
+type = "Image"
+name = "tryCopyPackedRgba"
+doc = "Replaces every pixel from a native buffer of tightly packed straight RGBA."
+
+[[members]]
+type = "Image"
+name = "tryCopyPackedRgbaBytes"
+doc = "Replaces every pixel from bytes of tightly packed straight RGBA."
+
+[[members]]
+type = "Image"
+name = "tryCopyPremultipliedRgba"
+doc = "Replaces every pixel from a native buffer of premultiplied RGBA, converting it to straight alpha."
+
+[[members]]
+type = "Image"
+name = "tryCreate"
+doc = "Makes a transparent black image, or reports failure without throwing."
+
+[[members]]
+type = "Image"
+name = "validDimensions"
+doc = "Whether an image of this size can exist."
+
+[[members]]
+type = "Image"
+name = "width"
+doc = "The number of columns; 0 for the empty image."
+
+[[members]]
+type = "ImageBinary"
+name = "appendU16"
+doc = "Appends the low 16 bits of `value`, low byte first."
+
+[[members]]
+type = "ImageBinary"
+name = "appendU32"
+doc = "Appends the low 32 bits of `value`, low byte first."
+
+[[members]]
+type = "ImageBinary"
+name = "has"
+doc = "Whether `bytes` holds `count` bytes from `offset` on."
+
+[[members]]
+type = "ImageBinary"
+name = "i32"
+doc = "Reads a signed 32-bit little-endian value."
+
+[[members]]
+type = "ImageBinary"
+name = "u16"
+doc = "Reads an unsigned 16-bit little-endian value."
+
+[[members]]
+type = "ImageBinary"
+name = "u32"
+doc = "Reads an unsigned 32-bit little-endian value."
+
+[[members]]
+type = "ImageCodec"
+name = "decodeLinear"
+doc = "Decodes a photo to straight, scene-referred linear RGBA32F."
+
+[[members]]
+type = "ImageCodec"
+name = "decodeRGBA8"
+doc = "Decodes a photo to straight 8-bit sRGB RGBA."
+
+[[members]]
+type = "ImageCodec"
+name = "encode"
+doc = "Encodes a linear RGBA32F image as JPEG, HEIC, PNG or 16-bit linear TIFF."
+
+[[members]]
+type = "ImageCodec"
+name = "segmentForegroundMask"
+doc = "Estimates which pixels belong to the photo's foreground subject, as an 8-bit matte."
+
+[[members]]
+type = "ImageCodec"
+name = "supportsHEIC"
+doc = "Whether this platform decodes and encodes HEIC."
+
+[[members]]
+type = "ImageDiff"
+name = "changedPixels"
+doc = "How many pixels have a channel that differs by more than `tolerance`."
+
+[[members]]
+type = "ImageDiff"
+name = "comparable"
+doc = "Whether the images could be compared: false when one was null, their sizes differed or a region did not fit."
+
+[[members]]
+type = "ImageDiff"
+name = "error"
+doc = "Why the images could not be compared, or \"\" when they were."
+
+[[members]]
+type = "ImageDiff"
+name = "exact"
+doc = "Whether the images were compared and every channel is identical."
+
+[[members]]
+type = "ImageDiff"
+name = "incompatible"
+doc = "A result for images that could not be compared."
+
+[[members]]
+type = "ImageDiff"
+name = "matches"
+doc = "Whether the images were compared and no pixel exceeded the tolerance."
+
+[[members]]
+type = "ImageDiff"
+name = "maxChannelDelta"
+doc = "The largest difference in any one channel, 0 to 255."
+
+[[members]]
+type = "ImageDiff"
+name = "meanAbsoluteError"
+doc = "The mean absolute difference over every channel of every compared pixel, 0 to 255."
+
+[[members]]
+type = "ImageDiff"
+name = "pixelCount"
+doc = "How many pixels were compared."
+
+[[members]]
+type = "ImageDiff"
+name = "tolerance"
+doc = "The difference each channel was allowed, 0 to 255."
+
+[[members]]
+type = "ImageFileRead"
+name = "bytes"
+doc = "The file's contents; empty after a failure."
+
+[[members]]
+type = "ImageFileRead"
+name = "error"
+doc = "Why the read failed, or \"\" after success."
+
+[[members]]
+type = "ImageFileRead"
+name = "failure"
+doc = "A failed read."
+
+[[members]]
+type = "ImageFileRead"
+name = "ok"
+doc = "Whether the file was read."
+
+[[members]]
+type = "ImageFileRead"
+name = "success"
+doc = "A successful read."
+
+[[members]]
+type = "ImageIO"
+name = "decode"
+doc = "Decodes a PPM or a BMP, chosen by its signature (\"P6\" or \"BM\")."
+
+[[members]]
+type = "ImageIO"
+name = "decodeBmp"
+doc = "Decodes an uncompressed BMP with 24 or 32 bits per pixel."
+
+[[members]]
+type = "ImageIO"
+name = "decodePpm"
+doc = "Decodes a binary PPM (P6) whose maximum sample value is 255."
+
+[[members]]
+type = "ImageIO"
+name = "encodeBmp"
+doc = "Encodes an image as an uncompressed BMP."
+
+[[members]]
+type = "ImageIO"
+name = "encodePpm"
+doc = "Encodes an image as a binary PPM (P6), dropping alpha."
+
+[[members]]
+type = "ImageIO"
+name = "load"
+doc = "Reads a PPM or BMP file and decodes it by its signature."
+
+[[members]]
+type = "ImageIO"
+name = "loadBmp"
+doc = "Reads a BMP file and decodes it."
+
+[[members]]
+type = "ImageIO"
+name = "loadPpm"
+doc = "Reads a binary PPM file and decodes it."
+
+[[members]]
+type = "ImageIO"
+name = "readImageFile"
+doc = "Reads a whole file for one of the decoders."
+
+[[members]]
+type = "ImageIO"
+name = "saveBmp"
+doc = "Writes an image to a file as an uncompressed BMP, replacing the file."
+
+[[members]]
+type = "ImageIO"
+name = "savePpm"
+doc = "Writes an image to a file as a binary PPM, replacing the file."
+
+[[members]]
+type = "ImageLoad"
+name = "error"
+doc = "Why decoding failed, or \"\" after success."
+
+[[members]]
+type = "ImageLoad"
+name = "failure"
+doc = "A failed load."
+
+[[members]]
+type = "ImageLoad"
+name = "image"
+doc = "The decoded image; the empty image after a failure."
+
+[[members]]
+type = "ImageLoad"
+name = "ok"
+doc = "Whether the load produced an image."
+
+[[members]]
+type = "ImageLoad"
+name = "success"
+doc = "A successful load."
+
+[[members]]
 type = "InlineWorkerPool"
 name = "awaitReply"
 doc = "Hands back the answer to the last request."
@@ -5105,6 +6395,61 @@ doc = "Closes the pool."
 type = "InlineWorkerPool"
 name = "usage"
 doc = "The worker's usage, which this pool never has: the worker is the owner."
+
+[[members]]
+type = "JPEG"
+name = "decode"
+doc = "Decodes a JPEG to an opaque RGBA image in its stored orientation."
+
+[[members]]
+type = "JPEG"
+name = "decodeLossless16"
+doc = "Decodes a lossless Huffman JPEG (`SOF3`) of 2 to 16 bits, as DNG and TIFF camera RAW tiles hold, to its raw samples."
+
+[[members]]
+type = "JPEG"
+name = "encode"
+doc = "Encodes an image as a baseline JPEG, dropping its alpha."
+
+[[members]]
+type = "JPEG"
+name = "encodeLossless16"
+doc = "Encodes raw samples as a lossless Huffman JPEG (`SOF3`) with predictor 1 and no point transform."
+
+[[members]]
+type = "JPEGHeader"
+name = "colorProfile"
+doc = "The ICC profile's `APP2` segments in file order, each one's whole payload from \"ICC_PROFILE\" on; empty unless the frame has three components."
+
+[[members]]
+type = "JPEGHeader"
+name = "exifOrientation"
+doc = "Reads the orientation tag from the payload of an `APP1` segment."
+
+[[members]]
+type = "JPEGHeader"
+name = "height"
+doc = "The height as displayed, after the orientation is applied."
+
+[[members]]
+type = "JPEGHeader"
+name = "inspect"
+doc = "Reads a JPEG's segments up to its first scan, decoding no pixels."
+
+[[members]]
+type = "JPEGHeader"
+name = "orientation"
+doc = "The EXIF orientation, 1 to 8; 1 when the file has none."
+
+[[members]]
+type = "JPEGHeader"
+name = "width"
+doc = "The width as displayed, after the orientation is applied."
+
+[[members]]
+type = "JPEGPhoto"
+name = "thumbnail"
+doc = "Encodes an upright thumbnail that fits inside a box."
 
 [[members]]
 type = "JSONNum"
@@ -5480,6 +6825,31 @@ doc = "The PSM the listener was opened on."
 type = "L2CAPListener"
 name = "secure"
 doc = "Requires a security level of every channel accepted from now on."
+
+[[members]]
+type = "LeasedAudioSessionBackend"
+name = "close"
+doc = "Closes the wrapped backend and, when that succeeds, clears the lease."
+
+[[members]]
+type = "LeasedAudioSessionBackend"
+name = "drain"
+doc = "Drains the wrapped backend."
+
+[[members]]
+type = "LeasedAudioSessionBackend"
+name = "epoch"
+doc = "The wrapped backend's epoch."
+
+[[members]]
+type = "LeasedAudioSessionBackend"
+name = "start"
+doc = "Starts the wrapped backend."
+
+[[members]]
+type = "LeasedAudioSessionBackend"
+name = "suspend"
+doc = "Suspends the wrapped backend."
 
 [[members]]
 type = "LineBreak"
@@ -6662,6 +8032,156 @@ name = "workerFailed"
 doc = "Whether the body failed."
 
 [[members]]
+type = "OwnedBuffer"
+name = "borrow"
+doc = "Lends the first element, for a realtime thread or native code."
+
+[[members]]
+type = "OwnedBuffer"
+name = "close"
+doc = "Frees the storage; later calls do nothing."
+
+[[members]]
+type = "OwnedBuffer"
+name = "get"
+doc = "Reads one element."
+
+[[members]]
+type = "OwnedBuffer"
+name = "length"
+doc = "The number of elements, or 0 when the buffer is not open."
+
+[[members]]
+type = "OwnedBuffer"
+name = "opened"
+doc = "Whether the buffer has storage."
+
+[[members]]
+type = "OwnedBuffer"
+name = "set"
+doc = "Writes one element."
+
+[[members]]
+type = "OwnedBuffer"
+name = "status"
+doc = "How opening the buffer went."
+
+[[members]]
+type = "OwnedBuffer"
+name = "tryCopyFrom"
+doc = "Copies elements in from memory, such as a C array."
+
+[[members]]
+type = "OwnedBuffer"
+name = "tryCopyFromBuffer"
+doc = "Copies elements from another buffer of the same type, or from this one."
+
+[[members]]
+type = "OwnedBuffer"
+name = "tryCopyTo"
+doc = "Copies elements out to memory, such as a C array."
+
+[[members]]
+type = "OwnedBuffer"
+name = "tryGet"
+doc = "Copies one element out."
+
+[[members]]
+type = "OwnedBuffer"
+name = "tryPointerAt"
+doc = "Finds the address of one element."
+
+[[members]]
+type = "OwnedBuffer"
+name = "trySet"
+doc = "Copies one element in from a pointer."
+
+[[members]]
+type = "OwnedBuffers"
+name = "borrow"
+doc = "Lends the buffer's first element."
+
+[[members]]
+type = "OwnedBuffers"
+name = "close"
+doc = "Frees a buffer and sets the caller's token to null."
+
+[[members]]
+type = "OwnedBuffers"
+name = "count"
+doc = "The number of elements in the buffer."
+
+[[members]]
+type = "OwnedBuffers"
+name = "tryCopyBetween"
+doc = "Copies elements from one buffer to another, or within one buffer."
+
+[[members]]
+type = "OwnedBuffers"
+name = "tryCopyFrom"
+doc = "Copies elements into the buffer."
+
+[[members]]
+type = "OwnedBuffers"
+name = "tryCopyTo"
+doc = "Copies elements out of the buffer."
+
+[[members]]
+type = "OwnedBuffers"
+name = "tryOpen"
+doc = "Allocates a zeroed buffer of `count` elements of `valueSize` bytes."
+
+[[members]]
+type = "OwnedBuffers"
+name = "tryPointerAt"
+doc = "Finds the address of one element."
+
+[[members]]
+type = "PNG"
+name = "decode"
+doc = "Decodes a PNG to straight 8-bit RGBA, with colour samples as stored."
+
+[[members]]
+type = "PNG"
+name = "decodeForDisplay"
+doc = "Decodes a PNG to 8-bit RGBA for display, as `SystemImageDecoder` does on Linux, Windows and Android."
+
+[[members]]
+type = "PNG"
+name = "encode"
+doc = "Encodes an image as a non-interlaced 8-bit PNG."
+
+[[members]]
+type = "PNGHeader"
+name = "bitDepth"
+doc = "Bits per sample: 1, 2, 4, 8 or 16, as the colour type allows."
+
+[[members]]
+type = "PNGHeader"
+name = "colorType"
+doc = "The colour type: 0 grayscale, 2 RGB, 3 palette, 4 grayscale with alpha, 6 RGBA."
+
+[[members]]
+type = "PNGHeader"
+name = "height"
+doc = "The height in pixels, 1 to 2,147,483,647."
+
+[[members]]
+type = "PNGHeader"
+name = "inspect"
+doc = "Reads a PNG's header."
+
+[[members]]
+type = "PNGHeader"
+name = "interlaced"
+doc = "Whether the pixels are stored with Adam7 interlacing."
+
+[[members]]
+type = "PNGHeader"
+name = "width"
+doc = "The width in pixels, 1 to 2,147,483,647."
+
+[[members]]
 type = "PTYProcess"
 name = "close"
 doc = "Kills the child's process group, reaps the child and closes the terminal."
@@ -6932,6 +8452,31 @@ name = "unsetEnv"
 doc = "Removes an environment variable of the running process."
 
 [[members]]
+type = "PlatformAudioDeviceProvider"
+name = "close"
+doc = "Closes the provider once no session is open."
+
+[[members]]
+type = "PlatformAudioDeviceProvider"
+name = "inventory"
+doc = "Reads a fresh snapshot from the platform."
+
+[[members]]
+type = "PlatformAudioDeviceProvider"
+name = "isOpen"
+doc = "Whether the provider has not been closed."
+
+[[members]]
+type = "PlatformAudioDeviceProvider"
+name = "open"
+doc = "Opens a provider over `platform` and reads its first inventory."
+
+[[members]]
+type = "PlatformAudioDeviceProvider"
+name = "openDuplex"
+doc = "Opens a session for a request, ready to start."
+
+[[members]]
 type = "PollSet"
 name = "addEvents"
 doc = "Adds a handle with the events to wait for."
@@ -6990,6 +8535,46 @@ doc = "Writes the 16-byte tag of one buffer."
 type = "Poly1305"
 name = "update"
 doc = "Adds `length` bytes to the message."
+
+[[members]]
+type = "PortableEncodedImageDecoder"
+name = "decode"
+doc = "Decodes a PNG, JPEG or DDS within the limits."
+
+[[members]]
+type = "PortableEncodedImageDecoder"
+name = "decodeFormat"
+doc = "Decodes a PNG or JPEG that `EncodedImageDispatch` admitted and recognized."
+
+[[members]]
+type = "PpmCursor"
+name = "bytes"
+doc = "The PPM being read."
+
+[[members]]
+type = "PpmCursor"
+name = "consumeRasterSeparator"
+doc = "Consumes the one whitespace byte that ends the header, or a carriage return and line feed together."
+
+[[members]]
+type = "PpmCursor"
+name = "decimal"
+doc = "Reads one decimal field, skipping the whitespace and comments before it."
+
+[[members]]
+type = "PpmCursor"
+name = "ok"
+doc = "False once a read has failed; it never becomes true again."
+
+[[members]]
+type = "PpmCursor"
+name = "position"
+doc = "The index of the next byte to read."
+
+[[members]]
+type = "PpmCursor"
+name = "whitespace"
+doc = "Whether a byte is PPM whitespace: a space, tab, line feed, vertical tab, form feed or carriage return."
 
 [[members]]
 type = "PrivateDirectory"
@@ -7212,6 +8797,31 @@ name = "verify"
 doc = "Whether `signature` is this key's Ed25519 signature of `message`."
 
 [[members]]
+type = "RGBA"
+name = "alpha"
+doc = "The opacity, from 0 (transparent) to 255 (opaque)."
+
+[[members]]
+type = "RGBA"
+name = "blue"
+doc = "The blue channel, 0 to 255."
+
+[[members]]
+type = "RGBA"
+name = "channel"
+doc = "Clamps a channel value to 0..255."
+
+[[members]]
+type = "RGBA"
+name = "green"
+doc = "The green channel, 0 to 255."
+
+[[members]]
+type = "RGBA"
+name = "red"
+doc = "The red channel, 0 to 255."
+
+[[members]]
 type = "RSA"
 name = "verify"
 doc = "Whether `signature` is a valid RSA signature of `message` under the public key (`modulus`, `exponent`)."
@@ -7250,6 +8860,1021 @@ doc = "Shuffles a vector in place with the Fisher-Yates algorithm, so every orde
 type = "Random"
 name = "uniform"
 doc = "A uniformly distributed `float` between `lo` and `hi`."
+
+[[members]]
+type = "RawMosaic"
+name = "asShotNeutral"
+doc = "The camera's white balance at capture, as DNG's `AsShotNeutral`: one value each for red, green and blue."
+
+[[members]]
+type = "RawMosaic"
+name = "bitDepth"
+doc = "The significant bits of each sample, 8 to 16."
+
+[[members]]
+type = "RawMosaic"
+name = "blackLevel"
+doc = "The black level of each colour of the filter tile, in the order red, green on red rows, green on blue rows, blue."
+
+[[members]]
+type = "RawMosaic"
+name = "calibrationIlluminant1"
+doc = "The EXIF light-source code of `colorMatrix1`'s illuminant; 21 (D65) by default."
+
+[[members]]
+type = "RawMosaic"
+name = "calibrationIlluminant2"
+doc = "The EXIF light-source code of `colorMatrix2`'s illuminant; 17 (Standard light A) by default."
+
+[[members]]
+type = "RawMosaic"
+name = "cfaPattern"
+doc = "The colours of the top-left 2 x 2 filter tile."
+
+[[members]]
+type = "RawMosaic"
+name = "colorMatrix1"
+doc = "The XYZ-to-camera matrix for the first calibration illuminant, as DNG's `ColorMatrix1`: 9 floats, row by row."
+
+[[members]]
+type = "RawMosaic"
+name = "colorMatrix2"
+doc = "The XYZ-to-camera matrix for the second calibration illuminant, as DNG's `ColorMatrix2`: 9 floats, row by row."
+
+[[members]]
+type = "RawMosaic"
+name = "height"
+doc = "The sensor's height in samples."
+
+[[members]]
+type = "RawMosaic"
+name = "orientation"
+doc = "The EXIF orientation of the image, 1 to 8."
+
+[[members]]
+type = "RawMosaic"
+name = "sampleAt"
+doc = "One sample."
+
+[[members]]
+type = "RawMosaic"
+name = "samples"
+doc = "The samples, `width * height` 16-bit values, top row first."
+
+[[members]]
+type = "RawMosaic"
+name = "setAsShotNeutral"
+doc = "Sets the camera's white balance at capture, one value each for red, green and blue."
+
+[[members]]
+type = "RawMosaic"
+name = "setBlackLevels"
+doc = "Sets the black level of each colour of the filter tile."
+
+[[members]]
+type = "RawMosaic"
+name = "setSample"
+doc = "Replaces one sample."
+
+[[members]]
+type = "RawMosaic"
+name = "whiteLevel"
+doc = "The sample value at which the sensor saturates."
+
+[[members]]
+type = "RawMosaic"
+name = "width"
+doc = "The sensor's width in samples."
+
+[[members]]
+type = "RealtimeAudioFormat"
+name = "channels"
+doc = "The number of interleaved channels."
+
+[[members]]
+type = "RealtimeAudioFormat"
+name = "sampleRate"
+doc = "The sample rate."
+
+[[members]]
+type = "RealtimeAudioProgram"
+name = "context"
+doc = "The context passed to every call."
+
+[[members]]
+type = "RealtimeAudioProgram"
+name = "invokePointer"
+doc = "The callback."
+
+[[members]]
+type = "RealtimeAudioRouteActivateResult"
+name = "Activated"
+doc = "A successful result."
+
+[[members]]
+type = "RealtimeAudioRouteActivateResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "RealtimeAudioRouteActivateResult"
+name = "activation"
+doc = "The activation."
+
+[[members]]
+type = "RealtimeAudioRouteActivateResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "RealtimeAudioRouteActivateResult"
+name = "succeeded"
+doc = "Whether the request was queued."
+
+[[members]]
+type = "RealtimeAudioRouteActivation"
+name = "attachmentGeneration"
+doc = "The generation of the attachment that was activated."
+
+[[members]]
+type = "RealtimeAudioRouteActivation"
+name = "generation"
+doc = "The activation's own generation."
+
+[[members]]
+type = "RealtimeAudioRouteActivation"
+name = "slot"
+doc = "The slot that was activated."
+
+[[members]]
+type = "RealtimeAudioRouteAttachResult"
+name = "Attached"
+doc = "A successful result."
+
+[[members]]
+type = "RealtimeAudioRouteAttachResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "RealtimeAudioRouteAttachResult"
+name = "attachment"
+doc = "The attachment."
+
+[[members]]
+type = "RealtimeAudioRouteAttachResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "RealtimeAudioRouteAttachResult"
+name = "succeeded"
+doc = "Whether the program was attached."
+
+[[members]]
+type = "RealtimeAudioRouteAttachment"
+name = "generation"
+doc = "The generation the slot took when the program was attached."
+
+[[members]]
+type = "RealtimeAudioRouteAttachment"
+name = "slot"
+doc = "The slot the program sits in."
+
+[[members]]
+type = "RealtimeAudioRouter"
+name = "activate"
+doc = "Asks the callback to switch to an attached program at its next block."
+
+[[members]]
+type = "RealtimeAudioRouter"
+name = "attach"
+doc = "Puts a program in a free slot without selecting it."
+
+[[members]]
+type = "RealtimeAudioRouter"
+name = "capacity"
+doc = "How many programs can be attached at once."
+
+[[members]]
+type = "RealtimeAudioRouter"
+name = "closeAfterProviderDrain"
+doc = "Frees the router's callback state once the device session that runs `providerProgram()` has drained."
+
+[[members]]
+type = "RealtimeAudioRouter"
+name = "deactivate"
+doc = "Asks the callback to fade out the selected program and play silence."
+
+[[members]]
+type = "RealtimeAudioRouter"
+name = "detach"
+doc = "Empties a program's slot and waits until the callback can no longer call it."
+
+[[members]]
+type = "RealtimeAudioRouter"
+name = "handoffFrames"
+doc = "The length of each half of a switch's fade."
+
+[[members]]
+type = "RealtimeAudioRouter"
+name = "isClosed"
+doc = "Whether `closeAfterProviderDrain` has run."
+
+[[members]]
+type = "RealtimeAudioRouter"
+name = "providerProgram"
+doc = "The program to give the device session: the same callback and context on every call."
+
+[[members]]
+type = "RealtimeAudioSamples"
+name = "gather"
+doc = "Copies the device channels listed in `channels` out of an interleaved block into a dense block with `channels.length` channels, in that order."
+
+[[members]]
+type = "RealtimeAudioSamples"
+name = "scatter"
+doc = "Writes a dense block with `channels.length` channels into the device channels listed in `channels`; other device channels keep their samples."
+
+[[members]]
+type = "RealtimeAudioSamples"
+name = "silence"
+doc = "Writes 0 to every sample of `samples`."
+
+[[members]]
+type = "RealtimeClip"
+name = "close"
+doc = "Frees the samples; later calls do nothing."
+
+[[members]]
+type = "RealtimeClip"
+name = "format"
+doc = "The sample rate and channel count."
+
+[[members]]
+type = "RealtimeClip"
+name = "frames"
+doc = "The clip's length."
+
+[[members]]
+type = "RealtimeClip"
+name = "isOpen"
+doc = "Whether the samples are still allocated."
+
+[[members]]
+type = "RealtimeClip"
+name = "open"
+doc = "Allocates a clip of `frames` frames, every sample 0."
+
+[[members]]
+type = "RealtimeClip"
+name = "tryCopyChannel"
+doc = "Copies samples out of one channel, starting at a frame."
+
+[[members]]
+type = "RealtimeClip"
+name = "tryWriteChannel"
+doc = "Copies samples into one channel, starting at a frame."
+
+[[members]]
+type = "RealtimeClipClock"
+name = "deviceFrame"
+doc = "The output device frame after the last rendered block."
+
+[[members]]
+type = "RealtimeClipClock"
+name = "frame"
+doc = "The playhead in clip frames, rounded down."
+
+[[members]]
+type = "RealtimeClipClock"
+name = "loop"
+doc = "The loop region."
+
+[[members]]
+type = "RealtimeClipClock"
+name = "mappingGeneration"
+doc = "The mapping generation after the last rendered block."
+
+[[members]]
+type = "RealtimeClipClock"
+name = "speed"
+doc = "The playback speed, to a millionth."
+
+[[members]]
+type = "RealtimeClipClock"
+name = "state"
+doc = "Whether the clip was paused, playing or ended."
+
+[[members]]
+type = "RealtimeClipClock"
+name = "token"
+doc = "The clip the clock describes."
+
+[[members]]
+type = "RealtimeClipClock"
+name = "totalFrames"
+doc = "The clip's length."
+
+[[members]]
+type = "RealtimeClipClock"
+name = "volume"
+doc = "The playback volume."
+
+[[members]]
+type = "RealtimeClipClockResult"
+name = "Available"
+doc = "A successful result."
+
+[[members]]
+type = "RealtimeClipClockResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "RealtimeClipClockResult"
+name = "clock"
+doc = "The playhead."
+
+[[members]]
+type = "RealtimeClipClockResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "RealtimeClipClockResult"
+name = "succeeded"
+doc = "Whether the playhead was read."
+
+[[members]]
+type = "RealtimeClipEvent"
+name = "kind"
+doc = "What happened."
+
+[[members]]
+type = "RealtimeClipEvent"
+name = "token"
+doc = "The clip it happened to."
+
+[[members]]
+type = "RealtimeClipEventPoll"
+name = "empty"
+doc = "A poll that found no event."
+
+[[members]]
+type = "RealtimeClipEventPoll"
+name = "event"
+doc = "A poll that found an event."
+
+[[members]]
+type = "RealtimeClipEventPoll"
+name = "failed"
+doc = "A failed poll."
+
+[[members]]
+type = "RealtimeClipEventPoll"
+name = "hasEvent"
+doc = "Whether the poll found an event."
+
+[[members]]
+type = "RealtimeClipEventPoll"
+name = "status"
+doc = "The poll's status."
+
+[[members]]
+type = "RealtimeClipEventPoll"
+name = "succeeded"
+doc = "Whether the poll worked, whether or not it found an event."
+
+[[members]]
+type = "RealtimeClipEventPoll"
+name = "value"
+doc = "The event the poll found."
+
+[[members]]
+type = "RealtimeClipOpenResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "RealtimeClipOpenResult"
+name = "Opened"
+doc = "A successful result."
+
+[[members]]
+type = "RealtimeClipOpenResult"
+name = "clip"
+doc = "The allocated clip."
+
+[[members]]
+type = "RealtimeClipOpenResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "RealtimeClipOpenResult"
+name = "succeeded"
+doc = "Whether the clip was allocated."
+
+[[members]]
+type = "RealtimeClipPracticeConfiguration"
+name = "beatIntervalFrames"
+doc = "Practice frames from one beat to the next."
+
+[[members]]
+type = "RealtimeClipPracticeConfiguration"
+name = "clickFrames"
+doc = "How long one click lasts."
+
+[[members]]
+type = "RealtimeClipPracticeConfiguration"
+name = "countInBeats"
+doc = "Beats played before the clip starts."
+
+[[members]]
+type = "RealtimeClipPracticeConfiguration"
+name = "inputLatencyFrames"
+doc = "How many device frames the input lags the output."
+
+[[members]]
+type = "RealtimeClipPracticeConfiguration"
+name = "inputLatencyKnown"
+doc = "Whether the input latency is a measured value."
+
+[[members]]
+type = "RealtimeClipPracticeConfiguration"
+name = "metronomeEnabled"
+doc = "Whether beats click."
+
+[[members]]
+type = "RealtimeClipPracticeConfiguration"
+name = "metronomeGainPermille"
+doc = "The click's level."
+
+[[members]]
+type = "RealtimeClipPracticeConfiguration"
+name = "monitorEnabled"
+doc = "Whether the input channel is mixed into the output."
+
+[[members]]
+type = "RealtimeClipPracticeConfiguration"
+name = "monitorGainPermille"
+doc = "The monitored input's level."
+
+[[members]]
+type = "RealtimeClipPracticeConfiguration"
+name = "monitorInputChannel"
+doc = "The input channel monitored and captured."
+
+[[members]]
+type = "RealtimeClipPracticeConfiguration"
+name = "transportRate"
+doc = "The rate practice frames count at."
+
+[[members]]
+type = "RealtimeClipPracticeInputPoll"
+name = "available"
+doc = "A poll that found a sample."
+
+[[members]]
+type = "RealtimeClipPracticeInputPoll"
+name = "empty"
+doc = "A poll that found nothing."
+
+[[members]]
+type = "RealtimeClipPracticeInputPoll"
+name = "kind"
+doc = "What the poll found."
+
+[[members]]
+type = "RealtimeClipPracticeInputPoll"
+name = "sample"
+doc = "The captured sample."
+
+[[members]]
+type = "RealtimeClipPracticeInputPoll"
+name = "unavailable"
+doc = "A poll of a closed transport."
+
+[[members]]
+type = "RealtimeClipPracticeInputSample"
+name = "deviceFrame"
+doc = "The device frame the sample was captured at: the block's input device frame plus the frame's offset in the block."
+
+[[members]]
+type = "RealtimeClipPracticeInputSample"
+name = "mappingGeneration"
+doc = "The practice mapping the sample was mapped with."
+
+[[members]]
+type = "RealtimeClipPracticeInputSample"
+name = "sample"
+doc = "The captured value, clamped to -1 to 1."
+
+[[members]]
+type = "RealtimeClipPracticeInputSample"
+name = "transportFrame"
+doc = "The practice frame the sample maps to, at the configuration's `transportRate()`."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "callbackViolations"
+doc = "How often the callback could not keep the practice mapping consistent."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "callbacks"
+doc = "How many blocks the transport has rendered."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "capturedInputFrames"
+doc = "Input frames captured so far."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "countInClicks"
+doc = "Count-in clicks played so far."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "deviceFrame"
+doc = "The output device frame after the block."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "droppedInputFrames"
+doc = "Captured frames lost because the capture queue was full."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "droppedTelemetrySnapshots"
+doc = "Snapshots lost because the telemetry queue was full."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "inputLatencyFrames"
+doc = "The configured input latency."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "inputLatencyKnown"
+doc = "Whether the configured input latency is a measured value."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "inputPeakPermille"
+doc = "The loudest monitored-channel sample since the previous snapshot."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "mappedTransportFrame"
+doc = "The last practice frame the block mapped."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "mappingGeneration"
+doc = "The transport's mapping generation after the block."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "metronomeClicks"
+doc = "Metronome clicks played after the count-in so far."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "monitorState"
+doc = "What input monitoring did in the block."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "monitoredInputFrames"
+doc = "Input frames mixed into the output so far."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "phase"
+doc = "Where the practice layer is."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "xruns"
+doc = "Device overruns and underruns."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetry"
+name = "xrunsKnown"
+doc = "Whether the xrun count is known."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetryPoll"
+name = "available"
+doc = "A poll that found a snapshot."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetryPoll"
+name = "empty"
+doc = "A poll that found nothing."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetryPoll"
+name = "kind"
+doc = "What the poll found."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetryPoll"
+name = "telemetry"
+doc = "The snapshot."
+
+[[members]]
+type = "RealtimeClipPracticeTelemetryPoll"
+name = "unavailable"
+doc = "A poll of a closed transport."
+
+[[members]]
+type = "RealtimeClipStageResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "RealtimeClipStageResult"
+name = "Staged"
+doc = "A successful result."
+
+[[members]]
+type = "RealtimeClipStageResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "RealtimeClipStageResult"
+name = "succeeded"
+doc = "Whether the clip was staged."
+
+[[members]]
+type = "RealtimeClipStageResult"
+name = "token"
+doc = "The staged clip's token."
+
+[[members]]
+type = "RealtimeClipToken"
+name = "value"
+doc = "The token's number."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "activate"
+doc = "Queues making a staged clip the current one."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "cancel"
+doc = "Queues retiring a clip, current or only staged, with `REALTIME_CLIP_CANCELLED`."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "clock"
+doc = "Reads a clip's playhead as the last rendered block left it."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "close"
+doc = "Frees the callback state and every clip the transport holds."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "configurePractice"
+doc = "Queues a practice configuration for the next block."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "disablePractice"
+doc = "Queues turning practice off for the next block: no click, monitoring or capture."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "format"
+doc = "The sample rate and channel count of every clip and block."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "lifecycle"
+doc = "Where the transport is in its life."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "limits"
+doc = "The capacities."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "open"
+doc = "Allocates a transport's callback state for a configuration."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "pause"
+doc = "Queues pausing the current clip at its playhead; an ended clip stays ended."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "play"
+doc = "Queues playing the current clip."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "pollEvent"
+doc = "Takes the oldest unread event."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "pollPracticeInput"
+doc = "Takes the oldest unread captured input frame."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "pollPracticeTelemetry"
+doc = "Takes the oldest unread practice snapshot."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "realtimeProgram"
+doc = "Lends the transport's callback as a program for an audio session."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "render"
+doc = "Renders one block of the transport into `outputs`, overwriting them, as its `realtimeProgram()` would."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "renderWithClock"
+doc = "Renders one block like `render` and fills `clock`, when it is not null, with the playhead the block was rendered at."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "renderer"
+doc = "Lends the transport's callback state to a `@realtime` program that renders the transport itself; the same loan as `realtimeProgram()`."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "seek"
+doc = "Queues moving the current clip's playhead."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "setLoop"
+doc = "Queues a loop region for the current clip, or turns looping off."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "setSpeed"
+doc = "Queues a playback speed for the current clip."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "setVolume"
+doc = "Queues a volume for the current clip."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "stage"
+doc = "Copies a clip into transport-owned storage and returns its token."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "suspend"
+doc = "Closes callback admission and waits until no render can touch clip state: the transport's drain barrier."
+
+[[members]]
+type = "RealtimeClipTransport"
+name = "telemetry"
+doc = "Reads the transport's counters as the last rendered block left them."
+
+[[members]]
+type = "RealtimeClipTransportConfiguration"
+name = "completionPolicy"
+doc = "What happens to a clip that plays to its end."
+
+[[members]]
+type = "RealtimeClipTransportConfiguration"
+name = "format"
+doc = "The sample rate and channel count of every clip and block."
+
+[[members]]
+type = "RealtimeClipTransportConfiguration"
+name = "limits"
+doc = "The capacities."
+
+[[members]]
+type = "RealtimeClipTransportLimits"
+name = "captureCapacity"
+doc = "How many captured input frames can wait for `pollPracticeInput`."
+
+[[members]]
+type = "RealtimeClipTransportLimits"
+name = "commandCapacity"
+doc = "How many commands can wait for the next block."
+
+[[members]]
+type = "RealtimeClipTransportLimits"
+name = "eventCapacity"
+doc = "How many events can wait for `pollEvent`."
+
+[[members]]
+type = "RealtimeClipTransportLimits"
+name = "maximumBlockFrames"
+doc = "The most frames a rendered block may have."
+
+[[members]]
+type = "RealtimeClipTransportLimits"
+name = "maximumStagedClips"
+doc = "How many clips the transport holds at once."
+
+[[members]]
+type = "RealtimeClipTransportLimits"
+name = "retirementCapacity"
+doc = "How many retired clips can wait to be freed."
+
+[[members]]
+type = "RealtimeClipTransportLimits"
+name = "telemetryCapacity"
+doc = "How many practice snapshots can wait for `pollPracticeTelemetry`."
+
+[[members]]
+type = "RealtimeClipTransportOpenResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "RealtimeClipTransportOpenResult"
+name = "Opened"
+doc = "A successful result."
+
+[[members]]
+type = "RealtimeClipTransportOpenResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "RealtimeClipTransportOpenResult"
+name = "succeeded"
+doc = "Whether the transport was opened."
+
+[[members]]
+type = "RealtimeClipTransportOpenResult"
+name = "transport"
+doc = "The opened transport."
+
+[[members]]
+type = "RealtimeClipTransportTelemetry"
+name = "completedClips"
+doc = "Clips that played to their end."
+
+[[members]]
+type = "RealtimeClipTransportTelemetry"
+name = "droppedEvents"
+doc = "Events lost because the event queue was full."
+
+[[members]]
+type = "RealtimeClipTransportTelemetry"
+name = "droppedRetirements"
+doc = "Retirements lost because the retirement queue was full; each keeps a slot until `close`."
+
+[[members]]
+type = "RealtimeClipTransportTelemetry"
+name = "rejectedCommands"
+doc = "Commands refused because the command queue was full."
+
+[[members]]
+type = "RealtimeClipTransportTelemetry"
+name = "renderCalls"
+doc = "Blocks the transport has rendered."
+
+[[members]]
+type = "RealtimeClipTransportTelemetry"
+name = "renderedFrames"
+doc = "Frames that played clip audio."
+
+[[members]]
+type = "RealtimeClipTransportTelemetry"
+name = "silentFrames"
+doc = "Frames rendered without clip audio: no clip, paused, count-in, or the rest of a block after a clip ended."
+
+[[members]]
+type = "RealtimeClipTransportTelemetry"
+name = "stagedClips"
+doc = "Clips the transport holds, staged or current, that are not yet freed."
+
+[[members]]
+type = "RealtimeClipTransportTelemetryResult"
+name = "Available"
+doc = "A successful result."
+
+[[members]]
+type = "RealtimeClipTransportTelemetryResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "RealtimeClipTransportTelemetryResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "RealtimeClipTransportTelemetryResult"
+name = "succeeded"
+doc = "Whether the counters were read."
+
+[[members]]
+type = "RealtimeClipTransportTelemetryResult"
+name = "telemetry"
+doc = "The counters."
+
+[[members]]
+type = "RealtimeClockMapping"
+name = "anchorDeviceFrame"
+doc = "The device frame at the anchor."
+
+[[members]]
+type = "RealtimeClockMapping"
+name = "anchorTransportFrame"
+doc = "The transport position at the anchor."
+
+[[members]]
+type = "RealtimeClockMapping"
+name = "deviceRate"
+doc = "The device's sample rate."
+
+[[members]]
+type = "RealtimeClockMapping"
+name = "generation"
+doc = "The caller's number for this mapping."
+
+[[members]]
+type = "RealtimeClockMapping"
+name = "mapDeviceFrame"
+doc = "Maps a device frame to a transport position."
+
+[[members]]
+type = "RealtimeClockMapping"
+name = "maximumAbsoluteDeviceDelta"
+doc = "The furthest a mapped device frame may be from the anchor."
+
+[[members]]
+type = "RealtimeClockMapping"
+name = "speed"
+doc = "The playback speed."
+
+[[members]]
+type = "RealtimeClockMapping"
+name = "transportRate"
+doc = "The transport's rate."
+
+[[members]]
+type = "RealtimeFrameRate"
+name = "framesPerSecond"
+doc = "The rate."
+
+[[members]]
+type = "RealtimePlaybackLoop"
+name = "active"
+doc = "Loops the clip frames from `startFrame` up to `endFrame`."
+
+[[members]]
+type = "RealtimePlaybackLoop"
+name = "disabled"
+doc = "No loop."
+
+[[members]]
+type = "RealtimePlaybackLoop"
+name = "enabled"
+doc = "Whether the loop is on."
+
+[[members]]
+type = "RealtimePlaybackLoop"
+name = "endFrame"
+doc = "The frame the loop jumps back from, which never plays."
+
+[[members]]
+type = "RealtimePlaybackLoop"
+name = "startFrame"
+doc = "The first frame of the loop."
+
+[[members]]
+type = "RealtimePlaybackSpeed"
+name = "value"
+doc = "The speed."
+
+[[members]]
+type = "RealtimePlaybackVolume"
+name = "permille"
+doc = "The volume in thousandths."
+
+[[members]]
+type = "RealtimePlaybackVolume"
+name = "unity"
+doc = "The clip's own level."
 
 [[members]]
 type = "Regex"
@@ -7485,6 +10110,61 @@ doc = "Writes the digest to `out` and clears everything the message left in this
 type = "SHA512State"
 name = "update"
 doc = "Adds `length` bytes to the message."
+
+[[members]]
+type = "SPSCQueue"
+name = "capacity"
+doc = "The most values the queue holds."
+
+[[members]]
+type = "SPSCQueue"
+name = "close"
+doc = "Frees the queue; later calls do nothing."
+
+[[members]]
+type = "SPSCQueue"
+name = "length"
+doc = "The number of values waiting."
+
+[[members]]
+type = "SPSCQueue"
+name = "tryPop"
+doc = "Takes the oldest value out of the queue, from the consumer thread."
+
+[[members]]
+type = "SPSCQueue"
+name = "tryPush"
+doc = "Copies a value into the queue, from the producer thread."
+
+[[members]]
+type = "SPSCQueues"
+name = "close"
+doc = "Frees a queue and sets the caller's token to null."
+
+[[members]]
+type = "SPSCQueues"
+name = "copyBytes"
+doc = "Copies `count` bytes with a plain loop, so a realtime thread never calls into the C library."
+
+[[members]]
+type = "SPSCQueues"
+name = "nextCursor"
+doc = "The ring position after `cursor`, wrapping to 0 at `slotCount`."
+
+[[members]]
+type = "SPSCQueues"
+name = "tryOpen"
+doc = "Allocates an empty queue that holds up to `capacity` values of `valueSize` bytes."
+
+[[members]]
+type = "SPSCQueues"
+name = "tryPopBorrowed"
+doc = "Copies the oldest value out of the queue, from the consumer thread."
+
+[[members]]
+type = "SPSCQueues"
+name = "tryPushBorrowed"
+doc = "Copies one value into the queue, from the producer thread."
 
 [[members]]
 type = "SSHWire"
@@ -8050,6 +10730,11 @@ doc = "Splits a string at every occurrence of a delimiter."
 type = "Strings"
 name = "toInt"
 doc = "Parses a decimal integer from the start of a string, stopping at the first byte that is not a digit."
+
+[[members]]
+type = "SystemImageDecoder"
+name = "decode"
+doc = "Decodes one image within the limits, through the platform's codec."
 
 [[members]]
 type = "SystemRandom"

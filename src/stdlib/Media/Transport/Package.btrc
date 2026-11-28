@@ -1,0 +1,13 @@
+//! Clip playback from the realtime audio callback, with a practice layer:
+//! count-in, metronome, input monitoring and captured input mapped onto the
+//! clip's timeline.
+//!
+//! `RealtimeClipTransport` preallocates its callback state, takes clips the
+//! control thread has staged, and plays one at a time with play, pause, seek,
+//! speed, volume and loops. `RealtimeClipPractice` holds the practice
+//! settings and the telemetry and captured input the transport reports. The
+//! two modules are separate imports and there is no facade.
+//!
+//! The package opens no device: a transport plays when something calls its
+//! realtime program, usually a session from `Library.Media.Audio`, so it
+//! builds and behaves the same on every target.

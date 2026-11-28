@@ -1,18 +1,61 @@
+//! Bounded decoding of PNG, JPEG and DDS through btrc's own codecs, with no
+//! native codec behind it.
+//!
+//! `SystemImageDecoder` uses it on Linux, Windows and Android. It builds and
+//! behaves the same on every platform, macOS and iOS included, for a program
+//! that needs identical pixels everywhere.
+
 import Library.Media.Image.EncodedImage;
 import Library.Media.Image.EncodedImageDispatch;
 import Library.Media.Image.JPEG;
 import Library.Media.Image.PNG;
 import Library.Media.Image.Pixels;
 
-/* Bounded, synchronous decoding through BTRC's own PNG and JPEG codecs: the
- * portable set, with no native codec behind it. EncodedImageDispatch owns
- * admission, sniffing and DDS; GIF and TIFF are a macOS extension and stay
- * UNSUPPORTED here. A JPEG is returned as stored, without its EXIF
- * orientation applied. Dimensions are read from the header and held to the
- * limits before a raster exists. */
+/// A bounded, synchronous decoder of PNG, JPEG and DDS that needs no platform
+/// codec.
+///
+/// `EncodedImageDispatch` checks the request, decodes DDS and refuses unknown
+/// content; GIF and TIFF are `ENCODED_IMAGE_DECODE_UNSUPPORTED`. For PNG and
+/// JPEG the dimensions are read from the header and held to the limits before
+/// a raster exists, and the codec may then decode exactly that raster.
+///
+/// A PNG is read with `PNG.decodeForDisplay`: 8-bit sRGB-encoded colour with a
+/// `gAMA` or `sRGB` chunk honoured, alpha as stored, and a damaged ancillary
+/// chunk or a missing tail after a complete raster tolerated. A JPEG comes back
+/// as stored, without its EXIF orientation applied, and its colour components
+/// are converted without colour management, so an embedded ICC profile is
+/// ignored. A JPEG whose padded coefficient planes would exceed 134,217,728
+/// coefficients is `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED` whatever the limits
+/// allow: about 44 million pixels of 4:4:4 colour, or 89 million of 4:2:0.
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Media.Image.EncodedImage;
+///     import Library.Media.Image.JPEG;
+///     import Library.Media.Image.PNG;
+///     import Library.Media.Image.Pixels;
+///     import Library.Media.Image.PortableEncodedImageDecoder;
+///
+///     Image image = Image(8, 8);
+///     image.fill(RGBA(40, 80, 160));
+///     image.setRGBA(0, 0, 40, 80, 160, 100);
+///     var decoder = PortableEncodedImageDecoder();
+///     var limits = EncodedImageDecodeLimits(1 << 20, 64, 64, 4096LL);
+///     EncodedImageDecodeResult png = decoder.decode(PNG.encode(image), limits);
+///     EncodedImageDecodeResult jpeg = decoder.decode(JPEG.encode(image), limits);
+///     // A PNG keeps every stored value; a JPEG is lossy and opaque.
+///     if (!png.succeeded() || !png.image().diff(image).exact()) { return 1; }
+///     if (!jpeg.succeeded() || jpeg.image().pixel(4, 4).alpha != 255) { return 1; }
+///     if (decoder.decode(Bytes.fromString("GIF89a"), limits).status() != ENCODED_IMAGE_DECODE_UNSUPPORTED) { return 1; }
 class PortableEncodedImageDecoder implements IEncodedImageDecoder, IEncodedImageFormatDecoder {
+	/// Makes a decoder. It holds no state, so one decoder can decode any number of
+	/// images.
 	public PortableEncodedImageDecoder() {}
 
+	/// Decodes a PNG, JPEG or DDS within the limits.
+	///
+	/// @returns the image, or a failed result with the status of the step that
+	/// refused it; bad input never throws
 	public EncodedImageDecodeResult decode(Bytes encoded, EncodedImageDecodeLimits limits) { return EncodedImageDispatch.decode(encoded, limits, self); }
 
 	/* The codecs fail by throwing a message. One that ends in "limit" names
@@ -25,6 +68,18 @@ class PortableEncodedImageDecoder implements IEncodedImageDecoder, IEncodedImage
 		return ENCODED_IMAGE_DECODE_CORRUPT;
 	}
 
+	/// Decodes a PNG or JPEG that `EncodedImageDispatch` admitted and recognized.
+	///
+	/// A header that cannot be read is `ENCODED_IMAGE_DECODE_CORRUPT`, and
+	/// dimensions beyond the limits or beyond what an `Image` holds are
+	/// `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED`. The codec's own failures map by
+	/// their message: "Could not allocate ..." (the raster, the PNG scanlines, or
+	/// a JPEG coefficient or sample plane) is `ENCODED_IMAGE_DECODE_OUT_OF_MEMORY`,
+	/// a message ending in "limit" is `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED`, and
+	/// any other is `ENCODED_IMAGE_DECODE_CORRUPT`.
+	///
+	/// @returns the image; `ENCODED_IMAGE_DECODE_UNSUPPORTED` for a format other
+	/// than PNG and JPEG; or one of the failures above
 	public EncodedImageDecodeResult decodeFormat(EncodedImageFormat format, Bytes encoded, EncodedImageDecodeLimits limits) {
 		var png = format == ENCODED_IMAGE_FORMAT_PNG;
 		if (!png && format != ENCODED_IMAGE_FORMAT_JPEG) { return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_UNSUPPORTED, encoded.length); }

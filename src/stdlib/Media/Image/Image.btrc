@@ -1,12 +1,24 @@
-/* btrc standard library — Image
- *
- * Importing Library.Image provides deterministic RGBA pixels and the fixture
- * codecs (Pixels), the provider-neutral encoded-image contract
- * (EncodedImage), and BTRC's own DDS decoder. The system decoder,
- * SystemImageDecoder, is imported on its own: on Apple systems it links
- * ImageIO, and elsewhere it brings in BTRC's PNG and JPEG codecs, which are
- * also importable directly as Library.Image.PNG and Library.Image.JPEG.
- */
+//! The package's common import: `Image` and the PPM and BMP codecs from
+//! `Pixels`, the bounded decoder contract from `EncodedImage`, and the DDS
+//! decoder.
+//!
+//! `import Library.Media.Image;` makes the declarations of those three modules
+//! visible and links no platform framework. The other modules are imported by
+//! name: `PNG` and `JPEG` are btrc's own codecs, and `SystemImageDecoder` and
+//! `ImageCodec` link Apple's ImageIO on macOS and iOS.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Media.Image;
+//!
+//!     Image image = Image(2, 2);
+//!     image.fill(RGBA(0, 128, 255));
+//!     Bytes ppm = ImageIO.encodePpm(image);
+//!     ImageLoad loaded = ImageIO.decode(ppm);
+//!     if (!loaded.ok() || !loaded.image.diff(image).exact()) { return 1; }
+//!     var limits = EncodedImageDecodeLimits(ppm.length, 16, 16, 256LL);
+//!     if (DDSEncodedImageDecoder().decode(ppm, limits).status() != ENCODED_IMAGE_DECODE_UNSUPPORTED) { return 1; }
+
 import Library.Media.Image.DDSEncodedImageDecoder;
 import Library.Media.Image.EncodedImage;
 import Library.Media.Image.Pixels;

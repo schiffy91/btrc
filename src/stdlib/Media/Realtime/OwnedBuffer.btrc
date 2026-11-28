@@ -1,34 +1,89 @@
-/* btrc standard library — fixed owned buffers.
- *
- * OwnedBufferStorage is an opaque owner token for one zero-initialized,
- * fixed-size allocation. OwnedBuffers.tryOpen is fully fallible, including
- * allocation of the owner token itself. borrow only lends stable storage;
- * close consumes the owner and must run after every native/realtime borrower
- * has stopped.
- *
- * OwnedBuffer<T> is the managed convenience surface for realtime-POD values.
- * AtomicBuffer<T> is the deliberately narrower stable owner for Atomic<T> and
- * exposes no operation that can copy an atomic owner. Normal BTRC object
- * allocation remains subject to the language's ordinary fail-fast rule, while
- * backing-allocation failure is reported through status(). Native boundaries
- * requiring completely fallible setup use OwnedBuffers.tryOpen directly.
- */
+//! Fixed-size, zero-initialized buffers whose storage never moves, for
+//! sharing with realtime callbacks and native code.
+//!
+//! A buffer is allocated once, at its full size, and its elements stay at the
+//! same address until it is closed, so a realtime thread or a native
+//! library can keep a borrowed pointer while ordinary code owns the buffer.
+//! The buffer does no locking: `close` (or releasing the owner) must run
+//! after every borrower has stopped.
+//!
+//! There are three layers. `OwnedBuffers` is the raw allocation boundary:
+//! `tryOpen` reports every failure, including allocating the owner token
+//! itself, so native boundaries that need fully fallible setup use it
+//! directly. `OwnedBuffer<T>` is the managed convenience owner for plain
+//! values. `AtomicBuffer<T>` is the narrower owner for `Atomic<T>` cells and
+//! offers no operation that could copy one. The managed owners are ordinary
+//! btrc objects, so allocating the object itself fails fast as every object
+//! does, while a failed backing allocation is reported through `status()`.
+//!
+//! Only `borrow` is `@realtime`; the copies and lookups are for control
+//! threads.
+//!
+//! @example
+//!     import Library.Media.Realtime.OwnedBuffer;
+//!
+//!     OwnedBuffer<float> gains = OwnedBuffer((size_t)2);
+//!     if (!gains.opened() || !gains.set((size_t)0, 0.5f) || !gains.set((size_t)1, 0.25f)) { return 1; }
+//!     float* shared = gains.borrow();
+//!     float total = shared[0] + shared[1];
+//!     if (total != 0.75f) { return 1; }
 
+/// The outcome of opening a buffer.
+///
+/// @see OwnedBuffers.tryOpen
 enum OwnedBufferOpenKind {
+	/// The buffer is allocated and zeroed.
 	OWNED_BUFFER_OPENED = 0,
+	/// The output pointer was null or the element size was 0.
 	OWNED_BUFFER_INVALID_ARGUMENT = 1,
+	/// The element count was 0.
 	OWNED_BUFFER_COUNT_OUT_OF_RANGE = 2,
+	/// The count times the element size does not fit in a `size_t`.
 	OWNED_BUFFER_SIZE_OVERFLOW = 3,
+	/// An allocation failed.
 	OWNED_BUFFER_OUT_OF_MEMORY = 4
 };
 
+/// The owner token of one raw buffer: its elements, their count and the size
+/// of one.
+///
+/// Treat it as opaque and pass it to `OwnedBuffers`; the element size is
+/// checked on every access, so a token read with the wrong type is refused.
+///
+/// @see OwnedBuffers
 struct OwnedBufferStorage {
 	unsigned char* values;
 	size_t count;
 	size_t valueSize;
 };
 
+/// The raw allocation boundary for owned buffers: open, borrow, copy and
+/// close an `OwnedBufferStorage` through a pointer.
+///
+/// Every operation takes the element size the caller expects and refuses a
+/// token whose element size differs, or a null one. Copies use `memmove`, so
+/// the source and destination may overlap.
+///
+/// @example
+///     import Library.Media.Realtime.OwnedBuffer;
+///
+///     struct OwnedBufferStorage* storage = null;
+///     if (OwnedBuffers.tryOpen((size_t)4, sizeof(int), &storage) != OWNED_BUFFER_OPENED) { return 1; }
+///     int values[4] = {1, 2, 3, 4};
+///     bool ok = OwnedBuffers.tryCopyFrom(storage, sizeof(int), (size_t)0, values, (size_t)4);
+///     int* lent = (int*)OwnedBuffers.borrow(storage, sizeof(int));
+///     ok = ok && lent != null && lent[2] == 3 && OwnedBuffers.borrow(storage, sizeof(double)) == null;
+///     OwnedBuffers.close(&storage);
+///     if (!ok || storage != null) { return 1; }
 class OwnedBuffers {
+	/// Allocates a zeroed buffer of `count` elements of `valueSize` bytes.
+	///
+	/// Nothing is allocated unless every allocation succeeds.
+	///
+	/// @param count the number of elements, at least 1
+	/// @param valueSize the size of one element, such as `sizeof(float)`
+	/// @param output receives the owner token, or null on any failure
+	/// @returns `OWNED_BUFFER_OPENED`, or the reason the buffer was not opened
 	class OwnedBufferOpenKind tryOpen(size_t count, size_t valueSize, struct OwnedBufferStorage** output) {
 		if (output == null) { return OWNED_BUFFER_INVALID_ARGUMENT; }
 		*output = null;
@@ -55,6 +110,15 @@ class OwnedBuffers {
 		return OWNED_BUFFER_OPENED;
 	}
 
+	/// Lends the buffer's first element.
+	///
+	/// The pointer stays valid until `close`. Safe to call from `@realtime`
+	/// code.
+	///
+	/// @param storage the owner token
+	/// @param expectedValueSize the element size the caller reads
+	/// @returns the storage, or null for a null token or a different element
+	/// size
 	class @realtime void* borrow(struct OwnedBufferStorage* storage, size_t expectedValueSize) {
 		if (storage == null || expectedValueSize == (size_t)0 || storage->valueSize != expectedValueSize) {
 			return null;
@@ -62,6 +126,11 @@ class OwnedBuffers {
 		return storage->values;
 	}
 
+	/// The number of elements in the buffer.
+	///
+	/// @param storage the owner token
+	/// @param expectedValueSize the element size the caller reads
+	/// @returns the count, or 0 for a null token or a different element size
 	class size_t count(struct OwnedBufferStorage* storage, size_t expectedValueSize) {
 		if (storage == null || expectedValueSize == (size_t)0 || storage->valueSize != expectedValueSize) {
 			return (size_t)0;
@@ -69,6 +138,14 @@ class OwnedBuffers {
 		return storage->count;
 	}
 
+	/// Finds the address of one element.
+	///
+	/// @param storage the owner token
+	/// @param expectedValueSize the element size the caller reads
+	/// @param index the element, from 0
+	/// @param output receives the address, or null on failure
+	/// @returns false for a null `output` or token, a different element size,
+	/// or an index past the end
 	class bool tryPointerAt(struct OwnedBufferStorage* storage, size_t expectedValueSize, size_t index, void** output) {
 		if (output == null) { return false; }
 		*output = null;
@@ -79,6 +156,17 @@ class OwnedBuffers {
 		return true;
 	}
 
+	/// Copies elements into the buffer.
+	///
+	/// @param storage the owner token
+	/// @param expectedValueSize the element size of `source`
+	/// @param destinationIndex the first element to overwrite
+	/// @param source the elements to copy; may be null when `elementCount` is
+	/// 0
+	/// @param elementCount how many elements to copy
+	/// @returns true when they were copied, or when `elementCount` is 0 and
+	/// the range is valid; false for a bad token or element size, a range
+	/// past the end, or a null `source`
 	class bool tryCopyFrom(struct OwnedBufferStorage* storage, size_t expectedValueSize, size_t destinationIndex, const void* source, size_t elementCount) {
 		if (storage == null || expectedValueSize == (size_t)0 || storage->valueSize != expectedValueSize || destinationIndex > storage->count || elementCount > storage->count - destinationIndex) {
 			return false;
@@ -89,6 +177,17 @@ class OwnedBuffers {
 		return true;
 	}
 
+	/// Copies elements out of the buffer.
+	///
+	/// @param storage the owner token
+	/// @param expectedValueSize the element size of `output`
+	/// @param sourceIndex the first element to copy
+	/// @param output where the elements go; may be null when `elementCount`
+	/// is 0
+	/// @param elementCount how many elements to copy
+	/// @returns true when they were copied, or when `elementCount` is 0 and
+	/// the range is valid; false for a bad token or element size, a range
+	/// past the end, or a null `output`
 	class bool tryCopyTo(struct OwnedBufferStorage* storage, size_t expectedValueSize, size_t sourceIndex, void* output, size_t elementCount) {
 		if (storage == null || expectedValueSize == (size_t)0 || storage->valueSize != expectedValueSize || sourceIndex > storage->count || elementCount > storage->count - sourceIndex) {
 			return false;
@@ -99,6 +198,17 @@ class OwnedBuffers {
 		return true;
 	}
 
+	/// Copies elements from one buffer to another, or within one buffer.
+	///
+	/// @param destination the token to copy into
+	/// @param expectedValueSize the element size both buffers must have
+	/// @param destinationIndex the first element of `destination` to
+	/// overwrite
+	/// @param source the token to copy from; may be `destination`
+	/// @param sourceIndex the first element of `source` to copy
+	/// @param elementCount how many elements to copy
+	/// @returns false for a null token, a different element size, or a range
+	/// past the end of either buffer
 	class bool tryCopyBetween(struct OwnedBufferStorage* destination, size_t expectedValueSize, size_t destinationIndex, struct OwnedBufferStorage* source, size_t sourceIndex, size_t elementCount) {
 		if (destination == null || source == null || expectedValueSize == (size_t)0 || destination->valueSize != expectedValueSize || source->valueSize != expectedValueSize || destinationIndex > destination->count || elementCount > destination->count - destinationIndex || sourceIndex > source->count || elementCount > source->count - sourceIndex) {
 			return false;
@@ -108,6 +218,14 @@ class OwnedBuffers {
 		return true;
 	}
 
+	/// Frees a buffer and sets the caller's token to null.
+	///
+	/// Every pointer `borrow` or `tryPointerAt` gave out dangles afterwards,
+	/// so call it only after every borrower has stopped. A null token, or a
+	/// pointer to one, is ignored, so closing twice through the same variable
+	/// is safe.
+	///
+	/// @param owner the variable that holds the token
 	class void close(struct OwnedBufferStorage** owner) {
 		if (owner == null || *owner == null) { return; }
 		struct OwnedBufferStorage* storage = *owner;
@@ -120,50 +238,145 @@ class OwnedBuffers {
 	}
 }
 
+/// A managed, fixed-size buffer of plain values whose storage never moves.
+///
+/// `T` should be plain data (numbers, pointers, structs of them): elements
+/// are copied as bytes and start as all-zero bytes. The buffer frees its
+/// storage on `close` or when it is released. Accessors on a closed or
+/// unopened buffer fail as an out-of-range index does. One thread should own
+/// it; others may only use pointers from `borrow`, and only until the buffer
+/// is closed.
+///
+/// @example
+///     import Library.Media.Realtime.OwnedBuffer;
+///
+///     OwnedBuffer<int> frames = OwnedBuffer((size_t)4);
+///     if (!frames.opened() || frames.length != (size_t)4) { return 1; }
+///     int source[3] = {7, 8, 9};
+///     if (!frames.tryCopyFrom((size_t)1, source, (size_t)3) || frames.get((size_t)3) != 9) { return 1; }
+///     if (frames.get((size_t)0) != 0 || frames.set((size_t)4, 1)) { return 1; }
+///     int last = 0;
+///     if (!frames.tryGet((size_t)2, &last) || last != 8) { return 1; }
+///     frames.close();
+///     if (frames.length != (size_t)0 || frames.borrow() != null) { return 1; }
 class OwnedBuffer<T> {
 	private struct OwnedBufferStorage* _storage;
 	private OwnedBufferOpenKind _status;
 
+	/// Allocates a zeroed buffer of `count` elements.
+	///
+	/// A failed allocation does not throw: check `opened` or `status`.
+	///
+	/// @param count the number of elements, at least 1
 	public OwnedBuffer(size_t count) {
 		struct OwnedBufferStorage* openedStorage = null;
 		self._status = OwnedBuffers.tryOpen(count, sizeof(T), &openedStorage);
 		self._storage = openedStorage;
 	}
 
+	/// How opening the buffer went.
+	///
+	/// @returns `OWNED_BUFFER_OPENED`, or why the storage was not allocated;
+	/// it does not change on `close`
 	public OwnedBufferOpenKind status() { return self._status; }
 
+	/// Whether the buffer has storage.
+	///
+	/// @returns false when opening failed or after `close`
 	public bool opened() { return self._status == OWNED_BUFFER_OPENED && self._storage != null; }
 
+	/// Lends the first element, for a realtime thread or native code.
+	///
+	/// The pointer stays valid until the buffer is closed or released.
+	///
+	/// @returns the storage, or null when the buffer is not open
 	public T* borrow() { return (T*)OwnedBuffers.borrow(self._storage, sizeof(T)); }
 
+	/// Finds the address of one element.
+	///
+	/// @param index the element, from 0
+	/// @param output receives the address, or null on failure
+	/// @returns false for an index past the end or a buffer that is not open
 	public bool tryPointerAt(size_t index, T** output) { return OwnedBuffers.tryPointerAt(self._storage, sizeof(T), index, (void**)output); }
 
+	/// Copies one element out.
+	///
+	/// @param index the element, from 0
+	/// @param output where the value goes; left unchanged on failure
+	/// @returns false for an index past the end, a null `output` or a buffer
+	/// that is not open
 	public bool tryGet(size_t index, T* output) { return OwnedBuffers.tryCopyTo(self._storage, sizeof(T), index, output, (size_t)1); }
 
+	/// Copies one element in from a pointer.
+	///
+	/// @param index the element, from 0
+	/// @param value the value to copy
+	/// @returns false for an index past the end, a null `value` or a buffer
+	/// that is not open
 	public bool trySet(size_t index, const T* value) { return OwnedBuffers.tryCopyFrom(self._storage, sizeof(T), index, value, (size_t)1); }
 
+	/// Reads one element.
+	///
+	/// @param index the element, from 0
+	/// @returns a copy of the element
+	/// @throws "OwnedBuffer index out of bounds" for an index past the end or
+	/// a buffer that is not open
 	public T get(size_t index) {
 		if (self._storage == null || index >= self._storage->count) { throw "OwnedBuffer index out of bounds"; }
 		return ((T*)self._storage->values)[index];
 	}
 
+	/// Writes one element.
+	///
+	/// @param index the element, from 0
+	/// @param value the new value
+	/// @returns false for an index past the end or a buffer that is not open
 	public bool set(size_t index, T value) { return self.trySet(index, &value); }
 
+	/// Copies elements in from memory, such as a C array.
+	///
+	/// @param destinationIndex the first element to overwrite
+	/// @param source the elements; may be null when `elementCount` is 0, and
+	/// may point into this buffer
+	/// @param elementCount how many elements to copy
+	/// @returns false for a range past the end, a null `source` or a buffer
+	/// that is not open
 	public bool tryCopyFrom(size_t destinationIndex, const T* source, size_t elementCount) { return OwnedBuffers.tryCopyFrom(self._storage, sizeof(T), destinationIndex, source, elementCount); }
 
+	/// Copies elements out to memory, such as a C array.
+	///
+	/// @param sourceIndex the first element to copy
+	/// @param output where the elements go; may be null when `elementCount`
+	/// is 0
+	/// @param elementCount how many elements to copy
+	/// @returns false for a range past the end, a null `output` or a buffer
+	/// that is not open
 	public bool tryCopyTo(size_t sourceIndex, T* output, size_t elementCount) { return OwnedBuffers.tryCopyTo(self._storage, sizeof(T), sourceIndex, output, elementCount); }
 
+	/// Copies elements from another buffer of the same type, or from this one.
+	///
+	/// @param destinationIndex the first element of this buffer to overwrite
+	/// @param source the buffer to copy from
+	/// @param sourceIndex the first element of `source` to copy
+	/// @param elementCount how many elements to copy
+	/// @returns false for a null `source`, a range past the end of either
+	/// buffer, or a buffer that is not open
 	public bool tryCopyFromBuffer(size_t destinationIndex, OwnedBuffer<T> source, size_t sourceIndex, size_t elementCount) {
 		if (source == null) { return false; }
 		return OwnedBuffers.tryCopyBetween(self._storage, sizeof(T), destinationIndex, source._storage, sourceIndex, elementCount);
 	}
 
+	/// Frees the storage; later calls do nothing.
+	///
+	/// Pointers from `borrow` and `tryPointerAt` dangle afterwards, so close
+	/// only after every borrower has stopped.
 	public void close() {
 		struct OwnedBufferStorage* storage = self._storage;
 		self._storage = null;
 		OwnedBuffers.close(&storage);
 	}
 
+	/// The number of elements, or 0 when the buffer is not open.
 	public size_t length {
 		get { return OwnedBuffers.count(self._storage, sizeof(T)); }
 	}
@@ -173,28 +386,67 @@ class OwnedBuffer<T> {
 
 /* Atomic owners may only be initialized and accessed through their stable raw
  * borrow. There is intentionally no get/set/copy surface on this class. */
+/// A fixed-size buffer of `Atomic<T>` cells whose storage never moves.
+///
+/// The cells are reached only through `borrow`; there is no get, set or copy,
+/// because copying an atomic is not an atomic operation. The storage starts
+/// as zero bytes: give each cell its value with `init` before threads share
+/// it. The buffer frees its storage on `close` or when it is released.
+///
+/// @example
+///     import Library.Media.Realtime.OwnedBuffer;
+///
+///     AtomicBuffer<uint> counters = AtomicBuffer((size_t)2);
+///     if (!counters.opened() || counters.length != (size_t)2) { return 1; }
+///     Atomic<uint>* cells = counters.borrow();
+///     cells[0].init(0u);
+///     cells[1].init(0u);
+///     cells[1].store(5u, MemoryOrder.RELEASE);
+///     if (cells[1].load(MemoryOrder.ACQUIRE) != 5u || cells[0].load(MemoryOrder.ACQUIRE) != 0u) { return 1; }
 class AtomicBuffer<T> {
 	private struct OwnedBufferStorage* _storage;
 	private OwnedBufferOpenKind _status;
 
+	/// Allocates `count` zeroed cells.
+	///
+	/// A failed allocation does not throw: check `opened` or `status`.
+	///
+	/// @param count the number of cells, at least 1
 	public AtomicBuffer(size_t count) {
 		struct OwnedBufferStorage* openedStorage = null;
 		self._status = OwnedBuffers.tryOpen(count, sizeof(Atomic<T>), &openedStorage);
 		self._storage = openedStorage;
 	}
 
+	/// How opening the buffer went.
+	///
+	/// @returns `OWNED_BUFFER_OPENED`, or why the storage was not allocated;
+	/// it does not change on `close`
 	public OwnedBufferOpenKind status() { return self._status; }
 
+	/// Whether the buffer has storage.
+	///
+	/// @returns false when opening failed or after `close`
 	public bool opened() { return self._status == OWNED_BUFFER_OPENED && self._storage != null; }
 
+	/// Lends the first cell; the others follow it.
+	///
+	/// The pointer stays valid until the buffer is closed or released.
+	///
+	/// @returns the cells, or null when the buffer is not open
 	public Atomic<T>* borrow() { return (Atomic<T>*)OwnedBuffers.borrow(self._storage, sizeof(Atomic<T>)); }
 
+	/// Frees the cells; later calls do nothing.
+	///
+	/// Pointers from `borrow` dangle afterwards, so close only after every
+	/// thread using the cells has stopped.
 	public void close() {
 		struct OwnedBufferStorage* storage = self._storage;
 		self._storage = null;
 		OwnedBuffers.close(&storage);
 	}
 
+	/// The number of cells, or 0 when the buffer is not open.
 	public size_t length {
 		get { return OwnedBuffers.count(self._storage, sizeof(Atomic<T>)); }
 	}
