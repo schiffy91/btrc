@@ -121,6 +121,7 @@ def test_extension_packaging_stages_lsp_payload(tmp_path):
     assert (bundle_root / "src" / "language" / "grammar.ebnf").exists()
     assert (bundle_root / "src" / "stdlib" / "System" / "Process" / "Process.btrc").exists()
     assert (bundle_root / "src" / "runtime" / "windows-win32" / "windows_security.h").is_file()
+    assert (bundle_root / "src" / "runtime" / "link_plan" / "native_plan.py").is_file()
     for dependency in ("pygls", "lsprotocol", "attrs", "cattrs"):
         assert (bundle_root / "vendor" / dependency).is_dir()
     assert (bundle_root / "vendor" / "typing_extensions.py").is_file()

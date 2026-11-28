@@ -94,9 +94,8 @@ def test_launch_parses_quoted_commands_and_resolves_program_from_cwd(tmp_path):
     artifact = FakeArtifact()
     captured = {}
 
-    def program_builder_factory(btrcpy_command, **options):
-        captured["btrcpy_command"] = btrcpy_command
-        captured.update(options)
+    def program_builder_factory(configuration):
+        captured["configuration"] = configuration
 
         def build(program):
             captured["program"] = program
@@ -109,18 +108,35 @@ def test_launch_parses_quoted_commands_and_resolves_program_from_cwd(tmp_path):
         {
             "program": "source/Main.btrc",
             "cwd": str(tmp_path),
-            "btrcpy": '"/Applications/Btrc Compiler/bin/btrcpy" --trace',
-            "cflags": '-DNAME="hello world" -Wall',
+            "compiler": '"/Applications/Btrc Compiler/bin/btrcc" --trace',
+            "nativePlan": '"/Applications/Btrc Compiler/bin/btrc-native-plan"',
+            "cc": "clang",
         },
     )
     instance = _adapter(request, FakeSession(), program_builder_factory=program_builder_factory)
 
     instance.run()
 
+    configuration = captured["configuration"]
     assert captured["program"] == str(tmp_path / "source" / "Main.btrc")
-    assert captured["btrcpy_command"] == ("/Applications/Btrc Compiler/bin/btrcpy", "--trace")
-    assert captured["c_flags"] == ("-DNAME=hello world", "-Wall")
-    assert captured["cwd"] == str(tmp_path)
+    assert configuration.compiler_command == ("/Applications/Btrc Compiler/bin/btrcc", "--trace")
+    assert configuration.native_plan_command == ("/Applications/Btrc Compiler/bin/btrc-native-plan",)
+    assert configuration.cc == "clang"
+    assert configuration.compiler_cwd == str(tmp_path)
+    builder_for_launch = builder.ProgramBuilder.for_launch(configuration)
+    assert builder_for_launch.compiler_command == configuration.compiler_command
+    assert builder_for_launch.native_plan_command == configuration.native_plan_command
+    assert builder_for_launch.c_compiler == "clang"
+    assert builder_for_launch.cwd == str(tmp_path)
+
+
+def test_launch_refuses_free_form_c_flags():
+    instance = _adapter(_request("launch", {"program": "/tmp/p.btrc", "cflags": ["-Wall"]}), FakeSession())
+
+    instance.run()
+
+    assert instance.writer.responses[0]["success"] is False
+    assert "'cflags' is not supported: the native link plan decides" in instance.writer.responses[0]["message"]
 
 
 @pytest.mark.parametrize(
@@ -132,6 +148,14 @@ def test_launch_parses_quoted_commands_and_resolves_program_from_cwd(tmp_path):
         (
             {"program": "/tmp/p.btrc", "btrcpy": [""]},
             "launch: 'btrcpy' command must contain only non-empty strings",
+        ),
+        (
+            {"program": "/tmp/p.btrc", "compiler": [""]},
+            "launch: 'compiler' command must contain only non-empty strings",
+        ),
+        (
+            {"program": "/tmp/p.btrc", "compiler": ["btrcc"], "btrcpy": ["btrcpy"]},
+            "launch: give 'compiler' or its earlier name 'btrcpy', not both",
         ),
     ],
 )

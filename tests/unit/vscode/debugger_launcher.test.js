@@ -22,8 +22,22 @@ function touch(file) {
     fs.writeFileSync(file, '');
 }
 
-function resolver(extensionPath, workspaceRoot, supportsPython = async () => true) {
-    const host = new HostRuntime();
+// A host that sees only the test's own temporary files, so a btrcc or
+// btrc-native-plan installed on this machine cannot change a result.
+function isolatedHost(env = {}) {
+    const roots = [os.tmpdir(), fs.realpathSync(os.tmpdir())];
+    return new HostRuntime({
+        env: { PATH: '', HOME: '', ...env },
+        stat: (candidate) => {
+            if (!roots.some((root) => candidate.startsWith(root))) {
+                throw new Error(`outside the test: ${candidate}`);
+            }
+            return fs.statSync(candidate);
+        },
+    });
+}
+
+function resolver(extensionPath, workspaceRoot, supportsPython = async () => true, host = isolatedHost()) {
     const python = new PythonRuntimeProbe(host, { probe: supportsPython });
     return new DebugLaunchResolver(
         extensionPath,
@@ -80,7 +94,7 @@ test('findBtrcpy skips an unlaunchable wrapper for the source module', {
     touch(path.join(ws, 'bin', 'btrcpy'));
     touch(path.join(ws, 'src', 'compiler', 'python', 'main.py'));
 
-    const host = new HostRuntime();
+    const host = isolatedHost();
     const python = new PythonRuntimeProbe(host, { probe: async () => true });
     const r = await new DebugLaunchResolver(
         tmp(), ws, 'py', python, host, {},
@@ -93,7 +107,7 @@ test('findBtrcpy skips an unlaunchable wrapper for the source module', {
 test('findBtrcpy falls back to the source checkout module', async () => {
     const ws = tmp();
     touch(path.join(ws, 'src', 'compiler', 'python', 'main.py'));
-    const host = new HostRuntime();
+    const host = isolatedHost();
     const python = new PythonRuntimeProbe(host, { probe: async () => true });
     const r = await new DebugLaunchResolver(
         tmp(), ws, 'py', python, host, {},
@@ -160,4 +174,94 @@ test('findBtrcpy honors cancellation before starting a Python probe', async () =
 
     assert.equal(resolved, undefined);
     assert.equal(calls, 0);
+});
+
+function launchable(file) {
+    touch(file);
+    fs.chmodSync(file, 0o755);
+    return file;
+}
+
+const NATIVE_PLAN_MODULE = ['-m', 'src.runtime.link_plan.native_plan'];
+
+test('a workspace bin/btrcc is preferred and links with the workspace native plan', async () => {
+    const ws = tmp();
+    const btrcc = launchable(path.join(ws, 'bin', 'btrcc'));
+    launchable(path.join(ws, 'bin', 'btrcpy'));
+    touch(path.join(ws, 'src', 'runtime', 'link_plan', 'native_plan.py'));
+
+    const r = await resolver(tmp(), ws).resolveCompiler();
+
+    assert.deepEqual(r, { command: [btrcc], cwd: ws, nativePlan: ['python3', ...NATIVE_PLAN_MODULE] });
+});
+
+test('bin/btrcc without a usable Python links with btrc-native-plan on PATH', async () => {
+    const ws = tmp();
+    const tools = tmp();
+    const btrcc = launchable(path.join(ws, 'bin', 'btrcc'));
+    const nativePlan = launchable(path.join(tools, 'btrc-native-plan'));
+    touch(path.join(ws, 'src', 'runtime', 'link_plan', 'native_plan.py'));
+
+    const r = await resolver(tmp(), ws, async () => false, isolatedHost({ PATH: tools })).resolveCompiler();
+
+    assert.deepEqual(r, { command: [btrcc], cwd: ws, nativePlan: [nativePlan] });
+});
+
+test('btrcc on PATH comes before the bundled reference compiler', async () => {
+    const ext = tmp();
+    const tools = tmp();
+    touch(path.join(ext, 'server', 'src', 'compiler', 'python', 'main.py'));
+    touch(path.join(ext, 'server', 'src', 'runtime', 'link_plan', 'native_plan.py'));
+    const btrcc = launchable(path.join(tools, 'btrcc'));
+
+    const withoutPlan = await resolver(ext, undefined, async () => true, isolatedHost({ PATH: tools }))
+        .resolveCompiler();
+    assert.deepEqual(withoutPlan, {
+        command: [btrcc],
+        cwd: path.join(ext, 'server'),
+        nativePlan: ['python3', ...NATIVE_PLAN_MODULE],
+    });
+
+    const nativePlan = launchable(path.join(tools, 'btrc-native-plan'));
+    const withPlan = await resolver(ext, undefined, async () => true, isolatedHost({ PATH: tools }))
+        .resolveCompiler();
+    assert.deepEqual(withPlan, { command: [btrcc], cwd: undefined, nativePlan: [nativePlan] });
+});
+
+test('a Python reference compiler links with the native-plan module under the same interpreter', async () => {
+    const ws = tmp();
+    touch(path.join(ws, 'src', 'compiler', 'python', 'main.py'));
+    const r = await resolver(tmp(), ws).resolveCompiler();
+    assert.deepEqual(r.nativePlan, ['python3', ...NATIVE_PLAN_MODULE]);
+
+    const ext = tmp();
+    touch(path.join(ext, 'server', 'src', 'compiler', 'python', 'main.py'));
+    const bundled = await resolver(ext, tmp()).resolveCompiler();
+    assert.deepEqual(bundled.nativePlan, ['python3', ...NATIVE_PLAN_MODULE]);
+});
+
+test('a resolved configuration names the compiler, its directory and the native plan', async () => {
+    const ws = tmp();
+    touch(path.join(ws, 'src', 'compiler', 'python', 'main.py'));
+
+    const configuration = await resolver(tmp(), ws).resolveDebugConfiguration(undefined, {
+        type: 'btrc', request: 'launch', name: 'debug', program: '/w/Main.btrc',
+    });
+
+    assert.deepEqual(configuration.compiler, ['python3', '-m', 'src.compiler.python.main']);
+    assert.equal(configuration.compilerCwd, ws);
+    assert.deepEqual(configuration.nativePlan, ['python3', ...NATIVE_PLAN_MODULE]);
+    assert.equal(configuration.btrcpy, undefined);
+});
+
+test('an explicit compiler, or its earlier name btrcpy, is left as written', async () => {
+    const ws = tmp();
+    touch(path.join(ws, 'src', 'compiler', 'python', 'main.py'));
+    for (const key of ['compiler', 'btrcpy']) {
+        const configuration = await resolver(tmp(), ws).resolveDebugConfiguration(undefined, {
+            type: 'btrc', request: 'launch', name: 'debug', program: '/w/Main.btrc', [key]: ['my-btrcc'],
+        });
+        assert.deepEqual(configuration[key], ['my-btrcc']);
+        assert.equal(configuration.nativePlan, undefined);
+    }
 });

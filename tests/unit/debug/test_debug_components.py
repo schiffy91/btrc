@@ -1,6 +1,7 @@
 """Focused unit tests for debug build ownership and breakpoint identity."""
 
 import ast
+import json
 import os
 import signal
 import subprocess
@@ -15,13 +16,21 @@ import pytest
 from src.devex.debug.backend import lldb as lldb_session
 from src.devex.debug.backend import values as summaries
 from src.devex.debug.toolchain import build as builder
+from tests.harness.c_toolchains import host_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 
 
+NATIVE_PLAN = ["btrc-native-plan"]
+
+
+def _output(command):
+    """The file a toolchain command writes: the compiler's -o, the native plan's --output."""
+    return Path(command[command.index("-o" if "-o" in command else "--output") + 1])
+
+
 def _materialize_output(command):
-    output = Path(command[command.index("-o") + 1])
-    output.write_text("generated")
+    _output(command).write_text("generated")
 
 
 class CompletedTool:
@@ -48,7 +57,9 @@ def test_default_build_is_isolated_from_source_and_cleanup_is_owned(tmp_path):
 
     source_dir.chmod(0o555)
     try:
-        artifact = builder.ProgramBuilder(["btrcpy"], process_factory=materializing_process).build(program)
+        artifact = builder.ProgramBuilder(
+            ["btrcpy"], native_plan_command=NATIVE_PLAN, process_factory=materializing_process
+        ).build(program)
     finally:
         source_dir.chmod(0o755)
 
@@ -67,14 +78,16 @@ def test_failed_build_removes_its_temporary_directory(tmp_path):
     artifact_dirs = []
 
     def process_factory(command, **_options):
-        artifact_dirs.append(Path(command[command.index("-o") + 1]).parent)
+        artifact_dirs.append(_output(command).parent)
         if command[0] == "btrcpy":
             _materialize_output(command)
             return CompletedTool()
         return CompletedTool(returncode=1, stderr="compile failed")
 
-    with pytest.raises(builder.BuildError, match="compile failed"):
-        builder.ProgramBuilder(["btrcpy"], process_factory=process_factory).build(program)
+    with pytest.raises(builder.BuildError, match="native build failed:\ncompile failed"):
+        builder.ProgramBuilder(["btrcpy"], native_plan_command=NATIVE_PLAN, process_factory=process_factory).build(
+            program
+        )
 
     assert artifact_dirs
     assert not artifact_dirs[0].exists()
@@ -89,6 +102,7 @@ def test_debug_build_preserves_the_compiler_strict_import_default(tmp_path):
     with pytest.raises(builder.BuildError, match=r"consumer\.btrc does not import it"):
         builder.ProgramBuilder(
             [sys.executable, "-m", "src.compiler.python.main"],
+            native_plan_command=[sys.executable, "-m", builder.NATIVE_PLAN_MODULE],
             cwd=str(REPO),
         ).build(program)
 
@@ -98,7 +112,7 @@ def test_missing_build_tool_is_reported_as_a_build_error():
         raise FileNotFoundError("compiler not found")
 
     with pytest.raises(builder.BuildError, match="transpile failed: compiler not found"):
-        builder.ProgramBuilder(["missing-btrcpy"], process_factory=missing_tool)._run(
+        builder.ProgramBuilder(["missing-btrcpy"], native_plan_command=NATIVE_PLAN, process_factory=missing_tool)._run(
             ["missing-btrcpy"],
             "transpile",
         )
@@ -132,6 +146,7 @@ def test_hung_build_tool_is_reported_as_a_bounded_build_error():
     terminated = []
     program_builder = builder.ProgramBuilder(
         ["hung-btrcpy"],
+        native_plan_command=NATIVE_PLAN,
         process_factory=lambda *_args, **_options: tool,
         process_group_killer=lambda pid, sig: terminated.append((pid, sig)),
     )
@@ -144,10 +159,10 @@ def test_hung_build_tool_is_reported_as_a_bounded_build_error():
 
 
 def test_builds_start_in_an_owned_platform_process_group():
-    posix_builder = builder.ProgramBuilder(["btrcpy"], platform_name="posix")
+    posix_builder = builder.ProgramBuilder(["btrcpy"], native_plan_command=NATIVE_PLAN, platform_name="posix")
     assert posix_builder._process_group_options() == {"start_new_session": True}
 
-    windows_builder = builder.ProgramBuilder(["btrcpy"], platform_name="nt")
+    windows_builder = builder.ProgramBuilder(["btrcpy"], native_plan_command=NATIVE_PLAN, platform_name="nt")
     expected = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     assert windows_builder._process_group_options() == {"creationflags": expected}
 
@@ -164,34 +179,46 @@ def test_program_builder_owns_toolchain_commands_and_working_directory(tmp_path)
         return CompletedTool()
 
     artifact = builder.ProgramBuilder(
-        ["custom-btrcpy", "--trace"],
+        ["custom-btrcc", "--trace"],
+        native_plan_command=["custom-native-plan"],
         c_compiler="custom-cc",
-        c_flags=["-Wall", "-DDEBUG=1"],
         output_directory=output_directory,
         cwd=tmp_path,
         process_factory=process_factory,
     ).build(program)
 
     c_path = str(output_directory / "Main.c")
+    plan_path = str(output_directory / "Main.plan.json")
     executable = str(output_directory / "Main")
     assert commands == [
         (
-            ["custom-btrcpy", "--trace", str(program), "--debug", "--no-cache", "-o", c_path],
+            [
+                "custom-btrcc",
+                "--trace",
+                str(program),
+                "--debug",
+                "--no-cache",
+                "--emit-link-plan",
+                plan_path,
+                "-o",
+                c_path,
+            ],
             str(tmp_path),
         ),
         (
             [
-                "custom-cc",
-                "-g",
-                "-O0",
-                "-std=c11",
+                "custom-native-plan",
+                "--plan",
+                plan_path,
+                "--generated-c",
                 c_path,
-                "-o",
+                "--output",
                 executable,
-                "-lm",
-                "-lpthread",
-                "-Wall",
-                "-DDEBUG=1",
+                "--cc",
+                "custom-cc",
+                "--optimization",
+                "0",
+                "--debug-info",
             ],
             str(tmp_path),
         ),
@@ -203,28 +230,74 @@ def test_launch_config_is_an_immutable_normalized_value(tmp_path):
     arguments = {
         "program": "src/Main.btrc",
         "cwd": str(tmp_path),
-        "btrcpy": ["btrcpy", "--trace"],
+        "compiler": ["btrcc", "--trace"],
+        "nativePlan": ["btrc-native-plan"],
         "args": ["first"],
-        "cflags": ["-Wall"],
     }
 
     config = builder.LaunchConfig.from_arguments(arguments)
-    arguments["btrcpy"].append("--changed")
+    arguments["compiler"].append("--changed")
     arguments["args"].append("second")
-    arguments["cflags"].append("-Wextra")
 
     assert config.program == str(tmp_path / "src" / "Main.btrc")
-    assert config.btrcpy_command == ("btrcpy", "--trace")
+    assert config.compiler_command == ("btrcc", "--trace")
+    assert config.native_plan_command == ("btrc-native-plan",)
     assert config.argv == ("first",)
-    assert config.cflags == ("-Wall",)
     with pytest.raises(FrozenInstanceError):
         config.cc = "clang"
 
 
-@pytest.mark.parametrize("name", ["btrcpy", "cflags"])
+def test_btrcpy_is_the_earlier_name_of_compiler(tmp_path):
+    config = builder.LaunchConfig.from_arguments(
+        {"program": "/tmp/Main.btrc", "btrcpy": ["bin/btrcpy"], "btrcpyCwd": str(tmp_path)},
+        command_lookup=lambda _name: None,
+    )
+
+    assert config.compiler_command == ("bin/btrcpy",)
+    assert config.compiler_cwd == str(tmp_path)
+
+
+def test_the_compiler_defaults_to_btrcc_on_path_and_the_native_plan_follows_it():
+    found = {"btrcc": "/opt/btrc/bin/btrcc", "btrc-native-plan": "/opt/btrc/bin/btrc-native-plan"}
+
+    config = builder.LaunchConfig.from_arguments(
+        {"program": "/tmp/Main.btrc"}, python_executable="/py", command_lookup=found.get
+    )
+
+    assert config.compiler_command == ("/opt/btrc/bin/btrcc",)
+    assert config.native_plan_command == ("/opt/btrc/bin/btrc-native-plan",)
+
+
+def test_without_btrcc_the_reference_compiler_and_its_interpreter_build():
+    config = builder.LaunchConfig.from_arguments(
+        {"program": "/tmp/Main.btrc"}, python_executable="/py", command_lookup=lambda _name: None
+    )
+
+    assert config.compiler_command == ("/py", "-m", builder.REFERENCE_COMPILER_MODULE)
+    assert config.native_plan_command == ("/py", "-m", builder.NATIVE_PLAN_MODULE)
+
+
+def test_the_reference_compiler_brings_its_own_native_plan_even_beside_a_packaged_one():
+    found = {"btrc-native-plan": "/opt/btrc/bin/btrc-native-plan"}
+
+    config = builder.LaunchConfig.from_arguments(
+        {"program": "/tmp/Main.btrc", "compiler": ["/nix/python3", "-m", builder.REFERENCE_COMPILER_MODULE]},
+        python_executable="/py",
+        command_lookup=found.get,
+    )
+
+    assert config.native_plan_command == ("/nix/python3", "-m", builder.NATIVE_PLAN_MODULE)
+
+
+@pytest.mark.parametrize("name", ["btrcpy", "compiler", "nativePlan"])
 def test_launch_config_rejects_empty_command_elements(name):
     with pytest.raises(ValueError, match=rf"launch: '{name}' command must contain only non-empty strings"):
         builder.LaunchConfig.from_arguments({"program": "/tmp/Main.btrc", name: [""]})
+
+
+def test_launch_config_refuses_free_form_c_flags():
+    with pytest.raises(ValueError, match="'cflags' is not supported"):
+        builder.LaunchConfig.from_arguments({"program": "/tmp/Main.btrc", "cflags": ["-Wall"]})
 
 
 def test_launch_config_allows_empty_runtime_arguments():
@@ -233,6 +306,41 @@ def test_launch_config_allows_empty_runtime_arguments():
     )
 
     assert config.argv == ("",)
+
+
+def test_the_build_module_imports_only_the_standard_library():
+    """The adapter runs under LLDB's interpreter, so the toolchain imports no btrc package."""
+
+    tree = ast.parse(Path(builder.__file__).read_text())
+    modules = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            modules.add(node.module)
+        elif isinstance(node, ast.Import):
+            modules.update(alias.name for alias in node.names)
+
+    assert not {module for module in modules if module == "src" or module.startswith("src.")}
+
+
+@pytest.mark.skipif(host_c_compiler() is None, reason="needs a C compiler")
+def test_a_debug_build_links_through_the_programs_native_plan(tmp_path):
+    program = tmp_path / "Exit.btrc"
+    program.write_text("int main() { int code = 3; return code; }\n")
+
+    artifact = builder.ProgramBuilder(
+        [sys.executable, "-m", builder.REFERENCE_COMPILER_MODULE],
+        native_plan_command=[sys.executable, "-m", builder.NATIVE_PLAN_MODULE],
+        c_compiler=host_c_compiler()[0],
+        cwd=str(REPO),
+    ).build(program)
+    try:
+        plan = json.loads(Path(artifact.directory, "Exit.plan.json").read_text())
+        assert plan["schema"] == 5
+        completed = subprocess.run([artifact.executable], check=False, timeout=30)
+        assert completed.returncode == 3
+    finally:
+        artifact.cleanup()
+    assert not Path(artifact.directory).exists()
 
 
 def test_build_module_exposes_no_loose_behavior_functions():
@@ -435,7 +543,7 @@ def test_hung_build_terminates_descendant_process_group(monkeypatch, tmp_path):
         "time.sleep(60)\n"
     )
     with pytest.raises(builder.BuildError, match=r"timed out after 0\.5 seconds"):
-        builder.ProgramBuilder(["unused"], build_timeout_seconds=0.5)._run(
+        builder.ProgramBuilder(["unused"], native_plan_command=NATIVE_PLAN, build_timeout_seconds=0.5)._run(
             [sys.executable, str(spawner), str(child_pid_file)],
             "transpile",
         )
