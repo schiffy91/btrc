@@ -1,29 +1,73 @@
-/* The contracts of Library.System.Concurrency.Parallel: the work one
- * Parallel.forRange call runs, and its core budget. Parallel and both of its
- * providers import them. */
+//! The contracts of `Parallel.forRange`: the work one call runs, and how many
+//! cores it may use.
+//!
+//! `Parallel` and both of its providers import this module, so a program that
+//! imports `Library.System.Concurrency.Parallel` can name `IParallelWork` and
+//! `ParallelBudget` without importing it.
+//!
+//! @example
+//!     import Library.System.Concurrency.ParallelWork;
+//!
+//!     if (ParallelBudget.cores(2).limit(8) != 2 || ParallelBudget.cores(16).limit(8) != 8) { return 1; }
+//!     if (ParallelBudget.all().limit(8) != 8) { return 1; }
 
-/* The work of one Parallel.forRange call. run(index) is called once per
- * index, on the calling thread or a pool worker, concurrently with other
- * indices. */
+/// The work of one `Parallel.forRange` call, run once for each index.
+///
+/// A class implements it, and its fields hold what the work needs: what a
+/// capturing lambda would capture, since btrc cannot pass a capturing lambda
+/// as an argument.
+///
+/// @see Parallel.forRange
 interface IParallelWork {
+	/// Does the work for one index.
+	///
+	/// It runs on the calling thread or on a pool worker, at the same time as
+	/// other indices. It may write only state that belongs to its own index,
+	/// such as its tile, row or slice of the output, or state it guards itself
+	/// with `Atomic` or a mutex. A string it throws stops the call: no further
+	/// chunk of indices starts, and `forRange` throws the first error on the
+	/// calling thread.
+	///
+	/// @param index the index, 0 to the call's count - 1
 	void run(int index);
 }
 
-/* How many cores one Parallel call may occupy, the calling thread included. */
+/// How many cores one `Parallel` call may occupy, the calling thread included.
+///
+/// Make one with `cores` or `all`. A budget never changes after it is made,
+/// so one budget may serve many calls on many threads.
 class ParallelBudget {
 	/* 0 for every core of the machine. */
 	private int _cores;
 
 	private ParallelBudget(int cores) { self._cores = cores; }
 
+	/// A budget of at most `count` cores.
+	///
+	/// With `cores(1)` a call runs every index on the calling thread, in
+	/// order.
+	///
+	/// @param count the most threads one call may run on, at least 1
+	/// @returns the budget
+	/// @throws "ParallelBudget.cores needs at least one core, not <count>" when
+	/// `count` is less than 1
 	class ParallelBudget cores(int count) {
 		if (count < 1) { throw f"ParallelBudget.cores needs at least one core, not {count}"; }
 		return ParallelBudget(count);
 	}
 
+	/// A budget of every core of the machine.
+	///
+	/// @returns the budget whose `limit` is the machine's core count
+	/// @see Parallel.machineCores
 	class ParallelBudget all() { return ParallelBudget(0); }
 
-	/* The most threads a call with this budget runs on, on a machine with
-	 * machineCores cores. */
+	/// The most threads a call with this budget runs on, on a machine with
+	/// `machineCores` cores.
+	///
+	/// @param machineCores the cores available, as `Parallel.machineCores`
+	/// reports them
+	/// @returns the budget's core count, capped at `machineCores`;
+	/// `machineCores` itself for `all()`
 	public int limit(int machineCores) { return self._cores == 0 || self._cores > machineCores ? machineCores : self._cores; }
 }

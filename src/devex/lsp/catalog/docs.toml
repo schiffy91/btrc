@@ -1217,6 +1217,81 @@ name = "signedInteger"
 doc = "The `int` whose two's-complement bits are `bits`."
 
 [[members]]
+type = "BitReader"
+name = "alignToByte"
+doc = "Drops the bits left in the current byte, so the next read starts on a byte boundary."
+
+[[members]]
+type = "BitReader"
+name = "markerOffset"
+doc = "For `JPEG_STUFFED`, the byte offset of the 0xFF that starts the marker ending the segment, counted from the start of the reader's data."
+
+[[members]]
+type = "BitReader"
+name = "ofMapped"
+doc = "A reader over `length` bytes of a mapped file, starting at `offset`, that reads them in place."
+
+[[members]]
+type = "BitReader"
+name = "order"
+doc = "The bit order the reader was made with."
+
+[[members]]
+type = "BitReader"
+name = "pastEnd"
+doc = "Whether `read` or `skip` has consumed a bit past the end of the data, or for `JPEG_STUFFED` past the marker, so the zeros it gave were padding."
+
+[[members]]
+type = "BitReader"
+name = "peek"
+doc = "The next `bits` bits as an unsigned value, without consuming them."
+
+[[members]]
+type = "BitReader"
+name = "position"
+doc = "The number of bits consumed since the start, zeros consumed past the end included."
+
+[[members]]
+type = "BitReader"
+name = "read"
+doc = "The next `bits` bits as an unsigned value, consumed: `peek(bits)` followed by `skip(bits)`."
+
+[[members]]
+type = "BitReader"
+name = "remaining"
+doc = "The number of data bits not yet consumed, 0 once the reader is past the end and never negative."
+
+[[members]]
+type = "BitReader"
+name = "skip"
+doc = "Consumes the next `bits` bits without returning them."
+
+[[members]]
+type = "Bits"
+name = "byteSwap16"
+doc = "The low 16 bits of an `int` with their two bytes exchanged."
+
+[[members]]
+type = "Bits"
+name = "byteSwap32"
+doc = "A 32-bit value with its four bytes in reverse order."
+
+[[members]]
+type = "Bits"
+name = "byteSwap64"
+doc = "A 64-bit value with its eight bytes in reverse order."
+
+[[members]]
+type = "Bits"
+name = "countLeadingZeros"
+doc = "The number of zero bits above the highest set bit of a 64-bit value."
+
+[[members]]
+type = "Bits"
+name = "countTrailingZeros"
+doc = "The number of zero bits below the lowest set bit of a 64-bit value."
+
+[[members]]
 type = "BluetoothAdapter"
 name = "address"
 doc = "The adapter's own address, read once when it was opened."
@@ -9177,6 +9252,31 @@ name = "writeUntil"
 doc = "Writes all of the bytes to the child's terminal before the deadline."
 
 [[members]]
+type = "Parallel"
+name = "forRange"
+doc = "Calls `worker.run(index)` once for every index from 0 to `count - 1`, and returns when all of them have run."
+
+[[members]]
+type = "Parallel"
+name = "machineCores"
+doc = "The number of cores a call with `ParallelBudget.all()` may use."
+
+[[members]]
+type = "ParallelBudget"
+name = "all"
+doc = "A budget of every core of the machine."
+
+[[members]]
+type = "ParallelBudget"
+name = "cores"
+doc = "A budget of at most `count` cores."
+
+[[members]]
+type = "ParallelBudget"
+name = "limit"
+doc = "The most threads a call with this budget runs on, on a machine with `machineCores` cores."
+
+[[members]]
 type = "Path"
 name = "exists"
 doc = "Whether `stat` succeeds on the path, following symbolic links."
@@ -12105,6 +12205,416 @@ doc = "The byte offset of the first `target` that is not inside a quoted string.
 type = "TOML"
 name = "value"
 doc = "The value of a `key = value` line, unquoted as `unquote` does."
+
+[[members]]
+type = "TOMLArray"
+name = "append"
+doc = "Adds an element at the end. Internal to the parser."
+
+[[members]]
+type = "TOMLArray"
+name = "arrayAt"
+doc = "The array at `index`."
+
+[[members]]
+type = "TOMLArray"
+name = "boolAt"
+doc = "The boolean at `index`."
+
+[[members]]
+type = "TOMLArray"
+name = "doubleAt"
+doc = "The number at `index`: a float, or an integer converted to a `double`."
+
+[[members]]
+type = "TOMLArray"
+name = "get"
+doc = "The element at `index`."
+
+[[members]]
+type = "TOMLArray"
+name = "intAt"
+doc = "The integer at `index`, which must fit an `int`."
+
+[[members]]
+type = "TOMLArray"
+name = "iterGet"
+doc = "The element at `index`, for `for` loops."
+
+[[members]]
+type = "TOMLArray"
+name = "iterLen"
+doc = "The number of elements, for `for` loops."
+
+[[members]]
+type = "TOMLArray"
+name = "length"
+doc = "The number of elements."
+
+[[members]]
+type = "TOMLArray"
+name = "line"
+doc = "The line the array starts on; for an array of tables, the line of its first `[[header]]`."
+
+[[members]]
+type = "TOMLArray"
+name = "longAt"
+doc = "The integer at `index`."
+
+[[members]]
+type = "TOMLArray"
+name = "ofTables"
+doc = "Whether this is an array of tables, made by `[[header]]` blocks, rather than an array value. Internal to the parser: only an array of tables takes another `[[header]]` element."
+
+[[members]]
+type = "TOMLArray"
+name = "path"
+doc = "The array's key path from the document root, such as `lenses`."
+
+[[members]]
+type = "TOMLArray"
+name = "source"
+doc = "The name the document was parsed under."
+
+[[members]]
+type = "TOMLArray"
+name = "stringAt"
+doc = "The string at `index`."
+
+[[members]]
+type = "TOMLArray"
+name = "tableAt"
+doc = "The table at `index`."
+
+[[members]]
+type = "TOMLDocument"
+name = "load"
+doc = "Reads the file at `path` and parses it; values and messages name the file as `path` gives it."
+
+[[members]]
+type = "TOMLDocument"
+name = "parse"
+doc = "Parses TOML text and returns its root table."
+
+[[members]]
+type = "TOMLDocument"
+name = "read"
+doc = "The contents of the file at `path` as text, as `load` reads it."
+
+[[members]]
+type = "TOMLKeys"
+name = "isBareCharacter"
+doc = "Whether a byte may appear in a bare key."
+
+[[members]]
+type = "TOMLKeys"
+name = "join"
+doc = "A key path with one more key on the end."
+
+[[members]]
+type = "TOMLKeys"
+name = "render"
+doc = "One key as a path shows it: bare when every byte may be, otherwise in double quotes with `\"` and `\\` escaped."
+
+[[members]]
+type = "TOMLKeys"
+name = "where"
+doc = "The position that starts a message: `source:line: path`."
+
+[[members]]
+type = "TOMLParser"
+name = "atEnd"
+doc = "Whether the cursor has reached the end of the text. Internal."
+
+[[members]]
+type = "TOMLParser"
+name = "daysIn"
+doc = "The number of days in a month of the Gregorian calendar. Internal."
+
+[[members]]
+type = "TOMLParser"
+name = "digitsAt"
+doc = "Whether the `count` bytes of `token` from `start` are all ASCII digits. Internal."
+
+[[members]]
+type = "TOMLParser"
+name = "hex4"
+doc = "A code as four uppercase hexadecimal digits, for messages about control characters. Internal."
+
+[[members]]
+type = "TOMLParser"
+name = "isDateTime"
+doc = "Whether a token is an RFC 3339 date-time as TOML allows it. Internal."
+
+[[members]]
+type = "TOMLParser"
+name = "keyPath"
+doc = "Splits a key path into its keys, for the table accessors."
+
+[[members]]
+type = "TOMLParser"
+name = "numberAt"
+doc = "The decimal number in the `count` bytes of `token` from `start`, which must be digits, as `digitsAt` checks. Internal."
+
+[[members]]
+type = "TOMLParser"
+name = "parseDocument"
+doc = "Parses the whole text and returns the root table. Internal; use `TOMLDocument.parse`, which lists what it throws."
+
+[[members]]
+type = "TOMLParser"
+name = "parseKey"
+doc = "Parses the dotted key at the cursor: bare or quoted keys joined by dots, with optional spaces around them. Internal."
+
+[[members]]
+type = "TOMLParser"
+name = "skipSpaces"
+doc = "Moves the cursor past spaces and tabs. Internal."
+
+[[members]]
+type = "TOMLTable"
+name = "defineAt"
+doc = "Marks a table as defined by its own header at `line`. Internal to the parser, which calls it only on an implicit table."
+
+[[members]]
+type = "TOMLTable"
+name = "entry"
+doc = "The value of one key of this table itself; the key is not a path."
+
+[[members]]
+type = "TOMLTable"
+name = "find"
+doc = "The value at a key path, or null when a key on the path is missing."
+
+[[members]]
+type = "TOMLTable"
+name = "has"
+doc = "Whether a value exists at a key path."
+
+[[members]]
+type = "TOMLTable"
+name = "insert"
+doc = "Adds a key and its value after the last key. Internal to the parser, which has checked that the key is new."
+
+[[members]]
+type = "TOMLTable"
+name = "iterGet"
+doc = "The key at `index` in file order, for `for` loops."
+
+[[members]]
+type = "TOMLTable"
+name = "iterLen"
+doc = "The number of keys, for `for` loops."
+
+[[members]]
+type = "TOMLTable"
+name = "keys"
+doc = "The keys of this table itself, in file order."
+
+[[members]]
+type = "TOMLTable"
+name = "length"
+doc = "The number of keys of this table itself, not counting the keys of the tables inside it."
+
+[[members]]
+type = "TOMLTable"
+name = "line"
+doc = "The line of the header or first key that made the table; 0 for the root."
+
+[[members]]
+type = "TOMLTable"
+name = "optionalArray"
+doc = "The array at a key path, or null when a key on the path is missing."
+
+[[members]]
+type = "TOMLTable"
+name = "optionalBool"
+doc = "The boolean at a key path, or `fallback` when a key on the path is missing."
+
+[[members]]
+type = "TOMLTable"
+name = "optionalDouble"
+doc = "The number at a key path, a float or a converted integer, or `fallback` when a key on the path is missing."
+
+[[members]]
+type = "TOMLTable"
+name = "optionalInt"
+doc = "The integer at a key path, or `fallback` when a key on the path is missing."
+
+[[members]]
+type = "TOMLTable"
+name = "optionalLong"
+doc = "The integer at a key path, or `fallback` when a key on the path is missing."
+
+[[members]]
+type = "TOMLTable"
+name = "optionalString"
+doc = "The string at a key path, or `fallback` when a key on the path is missing."
+
+[[members]]
+type = "TOMLTable"
+name = "optionalTable"
+doc = "The table at a key path, or null when a key on the path is missing."
+
+[[members]]
+type = "TOMLTable"
+name = "origin"
+doc = "How the table came to exist. Internal to the parser, which checks it before a header or a dotted key adds to the table."
+
+[[members]]
+type = "TOMLTable"
+name = "path"
+doc = "The key path from the document root, such as `variants.sony` or `lenses[1]`; \"\" for the root."
+
+[[members]]
+type = "TOMLTable"
+name = "require"
+doc = "The value at a key path, which must exist."
+
+[[members]]
+type = "TOMLTable"
+name = "requireArray"
+doc = "The array at a key path, which must exist."
+
+[[members]]
+type = "TOMLTable"
+name = "requireBool"
+doc = "The boolean at a key path, which must exist."
+
+[[members]]
+type = "TOMLTable"
+name = "requireDouble"
+doc = "The number at a key path, which must exist: a float, or an integer converted to a `double`."
+
+[[members]]
+type = "TOMLTable"
+name = "requireInt"
+doc = "The integer at a key path, which must exist and fit an `int`."
+
+[[members]]
+type = "TOMLTable"
+name = "requireLong"
+doc = "The integer at a key path, which must exist."
+
+[[members]]
+type = "TOMLTable"
+name = "requireString"
+doc = "The string at a key path, which must exist."
+
+[[members]]
+type = "TOMLTable"
+name = "requireTable"
+doc = "The table at a key path, which must exist."
+
+[[members]]
+type = "TOMLTable"
+name = "source"
+doc = "The name the document was parsed under."
+
+[[members]]
+type = "TOMLValue"
+name = "asArray"
+doc = "The array the value holds."
+
+[[members]]
+type = "TOMLValue"
+name = "asBool"
+doc = "The boolean the value holds."
+
+[[members]]
+type = "TOMLValue"
+name = "asDateTime"
+doc = "The date-time, date or time the value holds, as the document writes it."
+
+[[members]]
+type = "TOMLValue"
+name = "asDouble"
+doc = "The number the value holds, as a `double`: a float as written, or an integer converted, so `gamma = 2` reads as 2.0."
+
+[[members]]
+type = "TOMLValue"
+name = "asInt"
+doc = "The integer the value holds, which must fit an `int`."
+
+[[members]]
+type = "TOMLValue"
+name = "asLong"
+doc = "The integer the value holds, in 64 bits."
+
+[[members]]
+type = "TOMLValue"
+name = "asString"
+doc = "The string the value holds."
+
+[[members]]
+type = "TOMLValue"
+name = "asTable"
+doc = "The table the value holds."
+
+[[members]]
+type = "TOMLValue"
+name = "describe"
+doc = "The kind as a message names it, with its article."
+
+[[members]]
+type = "TOMLValue"
+name = "kind"
+doc = "The kind of the value."
+
+[[members]]
+type = "TOMLValue"
+name = "line"
+doc = "The line the value starts on, 1 for the first."
+
+[[members]]
+type = "TOMLValue"
+name = "location"
+doc = "The position that starts every message about this value."
+
+[[members]]
+type = "TOMLValue"
+name = "ofArray"
+doc = "A value holding an array, at the array's own position."
+
+[[members]]
+type = "TOMLValue"
+name = "ofBoolean"
+doc = "A boolean value at a position, as the parser makes it."
+
+[[members]]
+type = "TOMLValue"
+name = "ofDateTime"
+doc = "A date-time value at a position, as the parser makes it."
+
+[[members]]
+type = "TOMLValue"
+name = "ofFloat"
+doc = "A float value at a position, as the parser makes it."
+
+[[members]]
+type = "TOMLValue"
+name = "ofInteger"
+doc = "An integer value at a position, as the parser makes it."
+
+[[members]]
+type = "TOMLValue"
+name = "ofString"
+doc = "A string value at a position, as the parser makes it."
+
+[[members]]
+type = "TOMLValue"
+name = "ofTable"
+doc = "A value holding a table, at the table's own position."
+
+[[members]]
+type = "TOMLValue"
+name = "path"
+doc = "The full key path from the document root, such as `servers.alpha.ip` or `lenses[2].name`."
+
+[[members]]
+type = "TOMLValue"
+name = "source"
+doc = "The name the document was parsed under: the path given to `TOMLDocument.load`, or the `source` given to `TOMLDocument.parse`."
 
 [[members]]
 type = "TemporaryDirectory"

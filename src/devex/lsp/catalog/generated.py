@@ -514,11 +514,11 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("fromFloatingPoint", "uint", "method", (("float", "value"),), "The IEEE 754 bits of a `float`."),
     )),
     ("Bits", (
-        BuiltinMemberSpec("countLeadingZeros", "int", "method", (("unsigned long long", "value"),), "countLeadingZeros"),
-        BuiltinMemberSpec("countTrailingZeros", "int", "method", (("unsigned long long", "value"),), "countTrailingZeros"),
-        BuiltinMemberSpec("byteSwap16", "int", "method", (("int", "value"),), "byteSwap16"),
-        BuiltinMemberSpec("byteSwap32", "uint", "method", (("uint", "value"),), "byteSwap32"),
-        BuiltinMemberSpec("byteSwap64", "unsigned long long", "method", (("unsigned long long", "value"),), "byteSwap64"),
+        BuiltinMemberSpec("countLeadingZeros", "int", "method", (("unsigned long long", "value"),), "The number of zero bits above the highest set bit of a 64-bit value."),
+        BuiltinMemberSpec("countTrailingZeros", "int", "method", (("unsigned long long", "value"),), "The number of zero bits below the lowest set bit of a 64-bit value."),
+        BuiltinMemberSpec("byteSwap16", "int", "method", (("int", "value"),), "The low 16 bits of an `int` with their two bytes exchanged."),
+        BuiltinMemberSpec("byteSwap32", "uint", "method", (("uint", "value"),), "A 32-bit value with its four bytes in reverse order."),
+        BuiltinMemberSpec("byteSwap64", "unsigned long long", "method", (("unsigned long long", "value"),), "A 64-bit value with its eight bytes in reverse order."),
     )),
     ("Gzip", (
         BuiltinMemberSpec("decode", "Bytes", "method", (("Bytes", "input"), ("int", "maximum"),), "Decompresses a complete gzip file."),
@@ -546,15 +546,15 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("tableArrayBlocks", "Vector<Map<string, string>>", "method", (("string", "content"), ("string", "table"),), "Each `[[table]]` block as one map, in document order."),
     )),
     ("TOMLKeys", (
-        BuiltinMemberSpec("isBareCharacter", "bool", "method", (("char", "c"),), "isBareCharacter"),
-        BuiltinMemberSpec("render", "string", "method", (("string", "key"),), "render"),
-        BuiltinMemberSpec("join", "string", "method", (("string", "prefix"), ("string", "key"),), "join"),
-        BuiltinMemberSpec("where", "string", "method", (("string", "source"), ("int", "line"), ("string", "path"),), "where"),
+        BuiltinMemberSpec("isBareCharacter", "bool", "method", (("char", "c"),), "Whether a byte may appear in a bare key."),
+        BuiltinMemberSpec("render", "string", "method", (("string", "key"),), "One key as a path shows it: bare when every byte may be, otherwise in double quotes with `\"` and `\\` escaped."),
+        BuiltinMemberSpec("join", "string", "method", (("string", "prefix"), ("string", "key"),), "A key path with one more key on the end."),
+        BuiltinMemberSpec("where", "string", "method", (("string", "source"), ("int", "line"), ("string", "path"),), "The position that starts a message: `source:line: path`."),
     )),
     ("TOMLDocument", (
-        BuiltinMemberSpec("parse", "TOMLTable", "method", (("string", "text"), ("string", "source"),), "parse"),
-        BuiltinMemberSpec("load", "TOMLTable", "method", (("string", "path"),), "load"),
-        BuiltinMemberSpec("read", "string", "method", (("string", "path"),), "read"),
+        BuiltinMemberSpec("parse", "TOMLTable", "method", (("string", "text"), ("string", "source"),), "Parses TOML text and returns its root table."),
+        BuiltinMemberSpec("load", "TOMLTable", "method", (("string", "path"),), "Reads the file at `path` and parses it; values and messages name the file as `path` gives it."),
+        BuiltinMemberSpec("read", "string", "method", (("string", "path"),), "The contents of the file at `path` as text, as `load` reads it."),
     )),
     ("Math", (
         BuiltinMemberSpec("PI", "float", "method", (), "pi, the ratio of a circle's circumference to its diameter, as a `float`."),
@@ -1059,8 +1059,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("SyncFailed", "BackgroundJobsClose", "method", (("int", "completed"), ("int", "failed"), ("int", "cancelled"), ("int", "disposed"), ("string", "error"),), "A result for a synchronization failure during close."),
     )),
     ("Parallel", (
-        BuiltinMemberSpec("forRange", "void", "method", (("int", "count"), ("ParallelBudget", "budget"), ("IParallelWork", "worker"),), "forRange"),
-        BuiltinMemberSpec("machineCores", "int", "method", (), "machineCores"),
+        BuiltinMemberSpec("forRange", "void", "method", (("int", "count"), ("ParallelBudget", "budget"), ("IParallelWork", "worker"),), "Calls `worker.run(index)` once for every index from 0 to `count - 1`, and returns when all of them have run."),
+        BuiltinMemberSpec("machineCores", "int", "method", (), "The number of cores a call with `ParallelBudget.all()` may use."),
     )),
     ("ProcessThreads", (
         BuiltinMemberSpec("count", "int", "method", (), "The number of live threads in the process, the caller's included."),

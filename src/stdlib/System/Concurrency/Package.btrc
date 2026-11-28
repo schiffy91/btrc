@@ -1,17 +1,20 @@
 //! Work done away from the thread that asked for it: a bounded pool of
-//! worker threads whose results the owner collects, a single joinable native
-//! thread, pools of worker processes that answer text requests, and a count
-//! of the process's threads.
+//! worker threads whose results the owner collects, data-parallel index
+//! loops, a single joinable native thread, pools of worker processes that
+//! answer text requests, and a count of the process's threads.
 //!
 //! `BackgroundJobExecutor` keeps an owner thread responsive while jobs run
 //! on 1 to 16 threads; the owner polls for results instead of blocking.
 //! `WorkerPools` and `HostWorkerPools` run request handlers in forked worker
 //! processes where the host can fork, and in the owner itself where it
 //! cannot; processes suit work that allocates many managed objects, which
-//! does not scale across threads. `NativeWorker` is the one owner of a
-//! joinable thread that runs btrc code, and `ProcessThreads` tells a program
-//! whether it is still safe to fork.
+//! does not scale across threads. `Parallel.forRange` runs the indices of a
+//! loop on the calling thread and a process-wide pool of threads, and blocks
+//! until all have run. `NativeWorker` is the one owner of a joinable thread
+//! that runs btrc code, and `ProcessThreads` tells a program whether it is
+//! still safe to fork.
 //!
 //! The thread classes use POSIX threads. `HostWorkerPools` and
 //! `ProcessThreads` have a provider for each of Linux, macOS, iOS and Windows,
-//! and none yet for Android.
+//! and none yet for Android. `Parallel` has its pool on Linux, macOS and iOS,
+//! and runs every call inline on Windows and Android.

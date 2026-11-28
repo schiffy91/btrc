@@ -375,32 +375,62 @@ class TOML {
 	}
 }
 
+/// The kind of a `TOMLValue`, which decides the `as*` method that reads it.
 enum TOMLKind {
+	/// A basic or literal string, on one line or several.
 	TOML_STRING,
+	/// A signed 64-bit integer, written in decimal, hexadecimal, octal or
+	/// binary.
 	TOML_INTEGER,
+	/// A 64-bit float, `inf` and `nan` included.
 	TOML_FLOAT,
+	/// `true` or `false`.
 	TOML_BOOLEAN,
+	/// An offset or local date-time, a local date or a local time, kept as
+	/// its RFC 3339 text.
 	TOML_DATETIME,
+	/// An array value, or an array of tables built from `[[header]]` blocks.
 	TOML_ARRAY,
+	/// A table made by a header, by dotted keys or as an inline table.
 	TOML_TABLE
 };
 
-/* How a table came to exist, which decides what may still add to it (TOML
- * 1.0 tables are defined once). IMPLICIT: named only as the parent in a
- * header, so a later header may still define it. HEADER: defined by
- * [table] or as an [[array]] element. DOTTED: defined by a dotted key,
- * which other dotted keys may extend. INLINE: an inline table, closed. */
+/// How a table came to exist, which decides what may still add to it: TOML
+/// 1.0 defines each table once.
+///
+/// The parser reads it through `TOMLTable.origin`; a program has no use for
+/// it.
 enum TOMLTableOrigin {
+	/// Named only as the parent in a header, such as `a` in `[a.b]`, so a
+	/// later `[a]` header may still define it.
 	TOML_TABLE_IMPLICIT,
+	/// Defined by a `[table]` header or as an `[[array]]` element. The root
+	/// table has this origin too.
 	TOML_TABLE_HEADER,
+	/// Defined by a dotted key, such as `a` in `a.b = 1`. Other dotted keys
+	/// may add to it, and headers may define tables inside it.
 	TOML_TABLE_DOTTED,
+	/// An inline table, `{ ... }`, closed once written.
 	TOML_TABLE_INLINE
 };
 
-/* Key paths: dotted keys, bare where TOML allows and quoted otherwise. */
+/// Writes key paths the way TOML writes dotted keys: each key bare where TOML
+/// allows it, quoted otherwise.
+///
+/// The parser and the accessors use it to build the paths that values report
+/// and that messages show. Every member is static.
 class TOMLKeys {
+	/// Whether a byte may appear in a bare key.
+	///
+	/// @returns true for an ASCII letter or digit, `_` and `-`
 	class bool isBareCharacter(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-'; }
 
+	/// One key as a path shows it: bare when every byte may be, otherwise in
+	/// double quotes with `"` and `\` escaped.
+	///
+	/// @param key the key as its table stores it, unquoted
+	/// @returns `port` for `port`, `"white level"` for `white level`, and `""`
+	/// for the empty key
 	class string render(string key) {
 		bool bare = key.length > 0;
 		for (int i = 0; i < key.length; i++) {
@@ -421,14 +451,38 @@ class TOMLKeys {
 		return quoted.toString();
 	}
 
+	/// A key path with one more key on the end.
+	///
+	/// @param prefix the path so far; "" at the root
+	/// @param key the key to add, unquoted; it is written as `render` writes it
+	/// @returns `prefix.key`, or the key alone when `prefix` is empty
 	class string join(string prefix, string key) { return prefix.isEmpty() ? TOMLKeys.render(key) : f"{prefix}.{TOMLKeys.render(key)}"; }
 
-	/* "file:line: path", without the line when there is none (the root). */
+	/// The position that starts a message: `source:line: path`.
+	///
+	/// @param source the name the document was parsed under
+	/// @param line the line number; 0 or less leaves it out, as for the root
+	/// table
+	/// @param path the key path
+	/// @returns `source:line: path`, or `source: path` without a line
 	class string where(string source, int line, string path) { return line > 0 ? f"{source}:{line}: {path}" : f"{source}: {path}"; }
 }
 
-/* One TOML value with its position. Scalars read through as*(), which throw
- * "file:line: path: expected <kind>, found <kind>" on a mismatch. */
+/// One TOML value, with the source, line and key path it came from.
+///
+/// A value is read through the `as*` method for its kind. Each one throws
+/// `source:line: path: expected <kind>, found <kind>` when the value is of
+/// another kind. The parser makes values, and they do not change afterwards.
+///
+/// @example
+///     import Library.Core.Data.TOML;
+///
+///     TOMLValue port = TOMLDocument.parse("[server]\nport = 8080\n", "app.toml").require("server.port");
+///     if (port.kind() != TOMLKind.TOML_INTEGER || port.asInt() != 8080 || port.asDouble() != 8080.0) { return 1; }
+///     if (port.path != "server.port" || port.line != 2 || port.location() != "app.toml:2: server.port") { return 1; }
+///     string error = "";
+///     try { port.asString(); } catch (string message) { error = message; }
+///     if (error != "app.toml:2: server.port: expected a string, found an integer") { return 1; }
 class TOMLValue {
 	private TOMLKind _kind;
 	private string _source;
@@ -448,69 +502,116 @@ class TOMLValue {
 		self._line = line;
 	}
 
+	/// A string value at a position, as the parser makes it.
+	///
+	/// @param text the decoded string
+	/// @param source the name the document was parsed under
+	/// @param path the value's key path from the root
+	/// @param line the line the value starts on
+	/// @returns the value
 	class TOMLValue ofString(string text, string source, string path, int line) {
 		var value = TOMLValue(TOMLKind.TOML_STRING, source, path, line);
 		value._text = text;
 		return value;
 	}
 
+	/// An integer value at a position, as the parser makes it.
+	///
+	/// `source`, `path` and `line` are as for `ofString`.
+	///
+	/// @returns the value
 	class TOMLValue ofInteger(long long integer, string source, string path, int line) {
 		var value = TOMLValue(TOMLKind.TOML_INTEGER, source, path, line);
 		value._integer = integer;
 		return value;
 	}
 
+	/// A float value at a position, as the parser makes it.
+	///
+	/// `source`, `path` and `line` are as for `ofString`.
+	///
+	/// @returns the value
 	class TOMLValue ofFloat(double number, string source, string path, int line) {
 		var value = TOMLValue(TOMLKind.TOML_FLOAT, source, path, line);
 		value._float = number;
 		return value;
 	}
 
+	/// A boolean value at a position, as the parser makes it.
+	///
+	/// `source`, `path` and `line` are as for `ofString`.
+	///
+	/// @returns the value
 	class TOMLValue ofBoolean(bool flag, string source, string path, int line) {
 		var value = TOMLValue(TOMLKind.TOML_BOOLEAN, source, path, line);
 		value._boolean = flag;
 		return value;
 	}
 
+	/// A date-time value at a position, as the parser makes it.
+	///
+	/// `source`, `path` and `line` are as for `ofString`.
+	///
+	/// @param text the date-time as written, which the parser has checked
+	/// @returns the value
 	class TOMLValue ofDateTime(string text, string source, string path, int line) {
 		var value = TOMLValue(TOMLKind.TOML_DATETIME, source, path, line);
 		value._text = text;
 		return value;
 	}
 
+	/// A value holding an array, at the array's own position.
+	///
+	/// @returns the value
 	class TOMLValue ofArray(TOMLArray array) {
 		var value = TOMLValue(TOMLKind.TOML_ARRAY, array.source, array.path, array.line);
 		value._array = array;
 		return value;
 	}
 
+	/// A value holding a table, at the table's own position.
+	///
+	/// @returns the value
 	class TOMLValue ofTable(TOMLTable table) {
 		var value = TOMLValue(TOMLKind.TOML_TABLE, table.source, table.path, table.line);
 		value._table = table;
 		return value;
 	}
 
+	/// The kind of the value.
+	///
+	/// @returns the kind, which names the `as*` method that reads the value
 	public TOMLKind kind() { return self._kind; }
 
+	/// The name the document was parsed under: the path given to
+	/// `TOMLDocument.load`, or the `source` given to `TOMLDocument.parse`.
 	public string source {
 		get { return self._source; }
 	}
 
-	/* The full key path from the document root, such as servers.alpha.ip
-	 * or lenses[2].name. */
+	/// The full key path from the document root, such as `servers.alpha.ip`
+	/// or `lenses[2].name`.
+	///
+	/// It is written for messages. An array index such as `[2]` is not key
+	/// syntax, so a path that holds one cannot be passed to `TOMLTable.find`.
 	public string path {
 		get { return self._path; }
 	}
 
-	/* The line the value starts on, 1 for the first. */
+	/// The line the value starts on, 1 for the first.
 	public int line {
 		get { return self._line; }
 	}
 
-	/* "file:line: path", the prefix of every error about this value. */
+	/// The position that starts every message about this value.
+	///
+	/// @returns `source:line: path`, such as `app.toml:2: server.port`
 	public string location() { return TOMLKeys.where(self._source, self._line, self._path); }
 
-	/* The kind as a message names it: "a string", "an integer", ... */
+	/// The kind as a message names it, with its article.
+	///
+	/// @returns `a string`, `an integer`, `a float`, `a boolean`, `a
+	/// date-time`, `an array` or `a table`
 	public string describe() {
 		if (self._kind == TOMLKind.TOML_STRING) { return "a string"; }
 		if (self._kind == TOMLKind.TOML_INTEGER) { return "an integer"; }
@@ -523,46 +624,93 @@ class TOMLValue {
 
 	private string mismatch(string expected) { return f"{self.location()}: expected {expected}, found {self.describe()}"; }
 
+	/// The string the value holds.
+	///
+	/// @returns the decoded text
+	/// @throws `source:line: path: expected a string, found <kind>` for any
+	/// other kind
 	public string asString() {
 		if (self._kind != TOMLKind.TOML_STRING) { throw self.mismatch("a string"); }
 		return self._text;
 	}
 
+	/// The integer the value holds, in 64 bits.
+	///
+	/// @returns the integer
+	/// @throws `source:line: path: expected an integer, found <kind>` for any
+	/// other kind, a float included
 	public long long asLong() {
 		if (self._kind != TOMLKind.TOML_INTEGER) { throw self.mismatch("an integer"); }
 		return self._integer;
 	}
 
+	/// The integer the value holds, which must fit an `int`.
+	///
+	/// @returns the integer
+	/// @throws `source:line: path: expected an integer, found <kind>` for any
+	/// other kind, and `source:line: path: expected an integer that fits an
+	/// int, found <value>` outside -2147483648..2147483647
 	public int asInt() {
 		if (self._kind != TOMLKind.TOML_INTEGER) { throw self.mismatch("an integer"); }
 		if (self._integer < -2147483648LL || self._integer > 2147483647LL) { throw f"{self.location()}: expected an integer that fits an int, found {self._integer}"; }
 		return (int)self._integer;
 	}
 
-	/* A float, or an integer converted to one: `gamma = 2` reads as 2.0. */
+	/// The number the value holds, as a `double`: a float as written, or an
+	/// integer converted, so `gamma = 2` reads as 2.0.
+	///
+	/// An integer of magnitude above 2^53 may lose its low digits in the
+	/// conversion; read it with `asLong` instead.
+	///
+	/// @returns the number
+	/// @throws `source:line: path: expected a float, found <kind>` for any
+	/// kind other than a float or an integer
 	public double asDouble() {
 		if (self._kind == TOMLKind.TOML_INTEGER) { return (double)self._integer; }
 		if (self._kind != TOMLKind.TOML_FLOAT) { throw self.mismatch("a float"); }
 		return self._float;
 	}
 
+	/// The boolean the value holds.
+	///
+	/// @returns the boolean
+	/// @throws `source:line: path: expected a boolean, found <kind>` for any
+	/// other kind
 	public bool asBool() {
 		if (self._kind != TOMLKind.TOML_BOOLEAN) { throw self.mismatch("a boolean"); }
 		return self._boolean;
 	}
 
-	/* An offset or local date-time, date or time, as written (RFC 3339). */
+	/// The date-time, date or time the value holds, as the document writes it.
+	///
+	/// The text is RFC 3339, such as `1979-05-27T07:32:00Z`,
+	/// `1979-05-27 07:32:00`, `1979-05-27` or `07:32:00`. The parser checks
+	/// that it is a valid date and time but does not convert it.
+	///
+	/// @returns the text
+	/// @throws `source:line: path: expected a date-time, found <kind>` for any
+	/// other kind
 	public string asDateTime() {
 		if (self._kind != TOMLKind.TOML_DATETIME) { throw self.mismatch("a date-time"); }
 		return self._text;
 	}
 
+	/// The array the value holds.
+	///
+	/// @returns the array
+	/// @throws `source:line: path: expected an array, found <kind>` for any
+	/// other kind
 	public TOMLArray asArray() {
 		TOMLArray? array = self._array;
 		if (self._kind != TOMLKind.TOML_ARRAY || array == null) { throw self.mismatch("an array"); }
 		return array;
 	}
 
+	/// The table the value holds.
+	///
+	/// @returns the table
+	/// @throws `source:line: path: expected a table, found <kind>` for any
+	/// other kind
 	public TOMLTable asTable() {
 		TOMLTable? table = self._table;
 		if (self._kind != TOMLKind.TOML_TABLE || table == null) { throw self.mismatch("a table"); }
@@ -570,12 +718,34 @@ class TOMLValue {
 	}
 }
 
-/* A TOML table: its keys in file order and typed accessors by dotted key
- * path, relative to this table. require*() throws when the key is missing or
- * has another type; optional*() returns the fallback (or null) when the key
- * is missing and still throws on another type. Paths use TOML key syntax, so
- * a key with a dot in it is quoted: `servers."alpha.local".ip`.
- * `for key in table` iterates the keys in file order. */
+/// A TOML table: its keys in file order, and typed accessors by key path.
+///
+/// A path is a dotted key relative to this table, in TOML key syntax, so a
+/// key with a dot or a space in it is quoted: `servers."alpha.local".ip`.
+/// `require*` throws when the key is missing or holds another kind.
+/// `optional*` returns the fallback, or null, when the key is missing, and
+/// still throws when it holds another kind. `for key in table` visits the
+/// keys in file order.
+///
+/// Every message starts with a position: the value's, as in
+/// `app.toml:6: variants.sony.bitDepth: expected an integer, found a string`,
+/// or for a missing key the line of the deepest table on the path that
+/// exists.
+///
+/// @example
+///     import Library.Core.Data.TOML;
+///
+///     string text = "title = 'demo'\n[server]\nport = 8080\n\"log level\" = 'debug'\n";
+///     TOMLTable config = TOMLDocument.parse(text, "app.toml");
+///     TOMLTable server = config.requireTable("server");
+///     if (server.requireInt("port") != 8080 || server.requireString("\"log level\"") != "debug") { return 1; }
+///     if (config.optionalInt("server.workers", 4) != 4 || config.optionalTable("client") != null) { return 1; }
+///     if (server.keys().join(";") != "port;log level" || !config.has("server.port")) { return 1; }
+///     string error = "";
+///     try { config.requireInt("title"); } catch (string message) { error = message; }
+///     if (error != "app.toml:1: title: expected an integer, found a string") { return 1; }
+///     try { config.requireInt("server.threads"); } catch (string message) { error = message; }
+///     if (error != "app.toml:2: server.threads: required key is missing") { return 1; }
 class TOMLTable {
 	private string _source;
 	private string _path;
@@ -585,6 +755,13 @@ class TOMLTable {
 	private Vector<TOMLValue> _values = [];
 	private Map<string, int> _index = {};
 
+	/// An empty table, as the parser makes one.
+	///
+	/// @param source the name the document was parsed under
+	/// @param path the table's key path from the root; "" for the root
+	/// @param line the line of the header or key that made the table; 0 for
+	/// the root
+	/// @param origin how the table came to exist
 	public TOMLTable(string source, string path, int line, TOMLTableOrigin origin) {
 		self._source = source;
 		self._path = path;
@@ -592,43 +769,70 @@ class TOMLTable {
 		self._origin = origin;
 	}
 
+	/// The name the document was parsed under.
 	public string source {
 		get { return self._source; }
 	}
 
-	/* The key path from the root; empty for the root itself. */
+	/// The key path from the document root, such as `variants.sony` or
+	/// `lenses[1]`; "" for the root.
 	public string path {
 		get { return self._path; }
 	}
 
-	/* The line of the header or first key that made the table; 0 for the
-	 * root. */
+	/// The line of the header or first key that made the table; 0 for the
+	/// root.
+	///
+	/// A table named only as the parent in a header, such as `a` in `[a.b]`,
+	/// reports that header's line until its own header defines it.
 	public int line {
 		get { return self._line; }
 	}
 
+	/// The number of keys of this table itself, not counting the keys of the
+	/// tables inside it.
 	public int length {
 		get { return self._keys.length; }
 	}
 
+	/// The keys of this table itself, in file order.
+	///
+	/// @returns a new vector; changing it does not change the table
 	public Vector<string> keys() {
 		Vector<string> keys = [];
 		for key in self._keys { keys.push(key); }
 		return keys;
 	}
 
+	/// The number of keys, for `for` loops.
+	///
+	/// @returns the length
 	public int iterLen() { return self._keys.length; }
 
+	/// The key at `index` in file order, for `for` loops.
+	///
+	/// @param index 0 to `length - 1`
+	/// @returns the key
 	public string iterGet(int index) { return self._keys.get(index); }
 
-	/* The value of one key of this table (not a path), or null. */
+	/// The value of one key of this table itself; the key is not a path.
+	///
+	/// @param key the key as the table stores it, unquoted
+	/// @returns the value; null when the table has no such key
 	public TOMLValue? entry(string key) {
 		int position = self._index.getOrDefault(key, -1);
 		return position < 0 ? null : self._values.get(position);
 	}
 
-	/* The value at a dotted key path, or null when any key on it is missing.
-	 * A key on the way that is not a table throws. */
+	/// The value at a key path, or null when a key on the path is missing.
+	///
+	/// @param path a dotted key relative to this table
+	/// @returns the value; null when any key on the path is missing
+	/// @throws `source:line: path: expected a table, found <kind>` when a key
+	/// before the last holds a value that is not a table
+	/// @throws "TOML key path is empty" for a null or empty path, and `TOML key
+	/// path '<path>' is not a dotted key` for any other path that is not TOML
+	/// key syntax
 	public TOMLValue? find(string path) {
 		Vector<string> keys = TOMLParser.keyPath(path);
 		TOMLTable table = self;
@@ -640,10 +844,22 @@ class TOMLTable {
 		return table.entry(keys.get(keys.length - 1));
 	}
 
+	/// Whether a value exists at a key path.
+	///
+	/// @returns true when `find` finds a value
+	/// @throws what `find` throws: a key before the last that holds a value
+	/// other than a table throws rather than giving false
 	public bool has(string path) { return self.find(path) != null; }
 
-	/* The value at a dotted key path; a missing key throws, naming the line
-	 * of the deepest table on the path that exists. */
+	/// The value at a key path, which must exist.
+	///
+	/// @param path a dotted key relative to this table
+	/// @returns the value, never null
+	/// @throws `source:line: path: required key is missing`, with the full
+	/// path from the document root and the line of the deepest table on the
+	/// path that exists, or no line when that is the root
+	/// @throws what `find` throws, for a key on the way that is not a table and
+	/// for a path that is not a dotted key
 	public TOMLValue require(string path) {
 		Vector<string> keys = TOMLParser.keyPath(path);
 		TOMLTable table = self;
@@ -662,65 +878,181 @@ class TOMLTable {
 		return f"{TOMLKeys.where(self._source, deepest.line, fullPath)}: required key is missing";
 	}
 
+	/// The string at a key path, which must exist.
+	///
+	/// @param path a dotted key relative to this table
+	/// @returns the string
+	/// @throws what `require` throws when the key is missing, and
+	/// `source:line: path: expected a string, found <kind>` when it holds
+	/// another kind
 	public string requireString(string path) { return self.require(path).asString(); }
 
+	/// The integer at a key path, which must exist and fit an `int`.
+	///
+	/// @param path a dotted key relative to this table
+	/// @returns the integer
+	/// @throws what `require` throws when the key is missing, and what
+	/// `TOMLValue.asInt` throws when the value is not an integer or does not
+	/// fit
 	public int requireInt(string path) { return self.require(path).asInt(); }
 
+	/// The integer at a key path, which must exist.
+	///
+	/// @param path a dotted key relative to this table
+	/// @returns the integer
+	/// @throws what `require` throws when the key is missing, and
+	/// `source:line: path: expected an integer, found <kind>` when it holds
+	/// another kind
 	public long long requireLong(string path) { return self.require(path).asLong(); }
 
+	/// The number at a key path, which must exist: a float, or an integer
+	/// converted to a `double`.
+	///
+	/// @param path a dotted key relative to this table
+	/// @returns the number
+	/// @throws what `require` throws when the key is missing, and
+	/// `source:line: path: expected a float, found <kind>` when it holds
+	/// neither a float nor an integer
 	public double requireDouble(string path) { return self.require(path).asDouble(); }
 
+	/// The boolean at a key path, which must exist.
+	///
+	/// @param path a dotted key relative to this table
+	/// @returns the boolean
+	/// @throws what `require` throws when the key is missing, and
+	/// `source:line: path: expected a boolean, found <kind>` when it holds
+	/// another kind
 	public bool requireBool(string path) { return self.require(path).asBool(); }
 
+	/// The array at a key path, which must exist.
+	///
+	/// @param path a dotted key relative to this table
+	/// @returns the array
+	/// @throws what `require` throws when the key is missing, and
+	/// `source:line: path: expected an array, found <kind>` when it holds
+	/// another kind
 	public TOMLArray requireArray(string path) { return self.require(path).asArray(); }
 
+	/// The table at a key path, which must exist.
+	///
+	/// @param path a dotted key relative to this table
+	/// @returns the table
+	/// @throws what `require` throws when the key is missing, and
+	/// `source:line: path: expected a table, found <kind>` when it holds
+	/// another kind
 	public TOMLTable requireTable(string path) { return self.require(path).asTable(); }
 
+	/// The string at a key path, or `fallback` when a key on the path is
+	/// missing.
+	///
+	/// @param path a dotted key relative to this table
+	/// @param fallback what to return when the key is missing
+	/// @returns the string, or `fallback`
+	/// @throws `source:line: path: expected a string, found <kind>` when the
+	/// key holds another kind, and what `find` throws
 	public string optionalString(string path, string fallback) {
 		TOMLValue? value = self.find(path);
 		return value == null ? fallback : value.asString();
 	}
 
+	/// The integer at a key path, or `fallback` when a key on the path is
+	/// missing.
+	///
+	/// @param path a dotted key relative to this table
+	/// @param fallback what to return when the key is missing
+	/// @returns the integer, or `fallback`
+	/// @throws what `TOMLValue.asInt` throws when the key holds another kind
+	/// or an integer that does not fit an `int`, and what `find` throws
 	public int optionalInt(string path, int fallback) {
 		TOMLValue? value = self.find(path);
 		return value == null ? fallback : value.asInt();
 	}
 
+	/// The integer at a key path, or `fallback` when a key on the path is
+	/// missing.
+	///
+	/// @param path a dotted key relative to this table
+	/// @param fallback what to return when the key is missing
+	/// @returns the integer, or `fallback`
+	/// @throws `source:line: path: expected an integer, found <kind>` when the
+	/// key holds another kind, and what `find` throws
 	public long long optionalLong(string path, long long fallback) {
 		TOMLValue? value = self.find(path);
 		return value == null ? fallback : value.asLong();
 	}
 
+	/// The number at a key path, a float or a converted integer, or
+	/// `fallback` when a key on the path is missing.
+	///
+	/// @param path a dotted key relative to this table
+	/// @param fallback what to return when the key is missing
+	/// @returns the number, or `fallback`
+	/// @throws `source:line: path: expected a float, found <kind>` when the
+	/// key holds neither a float nor an integer, and what `find` throws
 	public double optionalDouble(string path, double fallback) {
 		TOMLValue? value = self.find(path);
 		return value == null ? fallback : value.asDouble();
 	}
 
+	/// The boolean at a key path, or `fallback` when a key on the path is
+	/// missing.
+	///
+	/// @param path a dotted key relative to this table
+	/// @param fallback what to return when the key is missing
+	/// @returns the boolean, or `fallback`
+	/// @throws `source:line: path: expected a boolean, found <kind>` when the
+	/// key holds another kind, and what `find` throws
 	public bool optionalBool(string path, bool fallback) {
 		TOMLValue? value = self.find(path);
 		if (value == null) { return fallback; }
 		return value.asBool();
 	}
 
+	/// The array at a key path, or null when a key on the path is missing.
+	///
+	/// @param path a dotted key relative to this table
+	/// @returns the array; null when the key is missing
+	/// @throws `source:line: path: expected an array, found <kind>` when the
+	/// key holds another kind, and what `find` throws
 	public TOMLArray? optionalArray(string path) {
 		TOMLValue? value = self.find(path);
 		return value == null ? null : value.asArray();
 	}
 
+	/// The table at a key path, or null when a key on the path is missing.
+	///
+	/// @param path a dotted key relative to this table
+	/// @returns the table; null when the key is missing
+	/// @throws `source:line: path: expected a table, found <kind>` when the
+	/// key holds another kind, and what `find` throws
 	public TOMLTable? optionalTable(string path) {
 		TOMLValue? value = self.find(path);
 		return value == null ? null : value.asTable();
 	}
 
-	/* Parser internals: how the table came to be, defining an implicit
-	 * table at its header, and adding a key that is not there yet. */
+	/// How the table came to exist. Internal to the parser, which checks it
+	/// before a header or a dotted key adds to the table.
+	///
+	/// @returns the origin
 	public TOMLTableOrigin origin() { return self._origin; }
 
+	/// Marks a table as defined by its own header at `line`. Internal to the
+	/// parser, which calls it only on an implicit table.
+	///
+	/// @param line the line of the header
 	public void defineAt(int line) {
 		self._origin = TOMLTableOrigin.TOML_TABLE_HEADER;
 		self._line = line;
 	}
 
+	/// Adds a key and its value after the last key. Internal to the parser,
+	/// which has checked that the key is new.
+	///
+	/// Nothing here checks it again: inserting a key the table already has
+	/// lists it twice in `keys` and makes `entry` return the new value.
+	///
+	/// @param key the key, unquoted
+	/// @param value its value
 	public void insert(string key, TOMLValue value) {
 		self._index.put(key, self._keys.length);
 		self._keys.push(key);
@@ -728,9 +1060,28 @@ class TOMLTable {
 	}
 }
 
-/* A TOML array: a static array value, or an array of tables built from
- * [[header]] blocks. Element accessors throw with the element's position
- * (lenses[2]) on a wrong type, and with the array's on a bad index. */
+/// A TOML array: an array value, or an array of tables built from
+/// `[[header]]` blocks.
+///
+/// The element accessors throw with the element's position, such as
+/// `lenses[2]`, when the element is of another kind, and with the array's
+/// position when the index is out of range. `for value in array` visits the
+/// elements in order.
+///
+/// @example
+///     import Library.Core.Data.TOML;
+///
+///     string text = "sizes = [8, 16]\n[[plugin]]\nid = 'a'\n[[plugin]]\nid = 'b'\n";
+///     TOMLTable config = TOMLDocument.parse(text, "app.toml");
+///     TOMLArray sizes = config.requireArray("sizes");
+///     if (sizes.length != 2 || sizes.intAt(1) != 16) { return 1; }
+///     TOMLArray plugins = config.requireArray("plugin");
+///     if (plugins.tableAt(1).requireString("id") != "b" || plugins.get(1).path != "plugin[1]") { return 1; }
+///     string error = "";
+///     try { sizes.stringAt(0); } catch (string message) { error = message; }
+///     if (error != "app.toml:1: sizes[0]: expected a string, found an integer") { return 1; }
+///     try { sizes.get(2); } catch (string message) { error = message; }
+///     if (error != "app.toml:1: sizes: index 2 is out of range (length 2)") { return 1; }
 class TOMLArray {
 	private string _source;
 	private string _path;
@@ -738,6 +1089,13 @@ class TOMLArray {
 	private bool _ofTables;
 	private Vector<TOMLValue> _items = [];
 
+	/// An empty array, as the parser makes one.
+	///
+	/// @param source the name the document was parsed under
+	/// @param path the array's key path from the root
+	/// @param line the line the array starts on
+	/// @param ofTables true for an array of tables, which `[[header]]` blocks
+	/// may append to
 	public TOMLArray(string source, string path, int line, bool ofTables) {
 		self._source = source;
 		self._path = path;
@@ -745,61 +1103,188 @@ class TOMLArray {
 		self._ofTables = ofTables;
 	}
 
+	/// The name the document was parsed under.
 	public string source {
 		get { return self._source; }
 	}
 
+	/// The array's key path from the document root, such as `lenses`.
 	public string path {
 		get { return self._path; }
 	}
 
+	/// The line the array starts on; for an array of tables, the line of its
+	/// first `[[header]]`.
 	public int line {
 		get { return self._line; }
 	}
 
+	/// The number of elements.
 	public int length {
 		get { return self._items.length; }
 	}
 
+	/// The number of elements, for `for` loops.
+	///
+	/// @returns the length
 	public int iterLen() { return self._items.length; }
 
+	/// The element at `index`, for `for` loops.
+	///
+	/// @param index 0 to `length - 1`
+	/// @returns the element
 	public TOMLValue iterGet(int index) { return self._items.get(index); }
 
+	/// The element at `index`.
+	///
+	/// @param index 0 to `length - 1`
+	/// @returns the element
+	/// @throws `source:line: path: index <index> is out of range (length
+	/// <length>)` for any other index
 	public TOMLValue get(int index) {
 		if (index < 0 || index >= self._items.length) { throw f"{TOMLKeys.where(self._source, self._line, self._path)}: index {index} is out of range (length {self._items.length})"; }
 		return self._items.get(index);
 	}
 
+	/// The string at `index`.
+	///
+	/// @param index 0 to `length - 1`
+	/// @returns the string
+	/// @throws what `get` throws for an index out of range, and
+	/// `source:line: path[index]: expected a string, found <kind>` when the
+	/// element is of another kind
 	public string stringAt(int index) { return self.get(index).asString(); }
 
+	/// The integer at `index`, which must fit an `int`.
+	///
+	/// @param index 0 to `length - 1`
+	/// @returns the integer
+	/// @throws what `get` throws for an index out of range, and what
+	/// `TOMLValue.asInt` throws when the element is not an integer or does not
+	/// fit
 	public int intAt(int index) { return self.get(index).asInt(); }
 
+	/// The integer at `index`.
+	///
+	/// @param index 0 to `length - 1`
+	/// @returns the integer
+	/// @throws what `get` throws for an index out of range, and
+	/// `source:line: path[index]: expected an integer, found <kind>` when the
+	/// element is of another kind
 	public long long longAt(int index) { return self.get(index).asLong(); }
 
+	/// The number at `index`: a float, or an integer converted to a `double`.
+	///
+	/// @param index 0 to `length - 1`
+	/// @returns the number
+	/// @throws what `get` throws for an index out of range, and
+	/// `source:line: path[index]: expected a float, found <kind>` when the
+	/// element is neither a float nor an integer
 	public double doubleAt(int index) { return self.get(index).asDouble(); }
 
+	/// The boolean at `index`.
+	///
+	/// @param index 0 to `length - 1`
+	/// @returns the boolean
+	/// @throws what `get` throws for an index out of range, and
+	/// `source:line: path[index]: expected a boolean, found <kind>` when the
+	/// element is of another kind
 	public bool boolAt(int index) { return self.get(index).asBool(); }
 
+	/// The array at `index`.
+	///
+	/// @param index 0 to `length - 1`
+	/// @returns the array
+	/// @throws what `get` throws for an index out of range, and
+	/// `source:line: path[index]: expected an array, found <kind>` when the
+	/// element is of another kind
 	public TOMLArray arrayAt(int index) { return self.get(index).asArray(); }
 
+	/// The table at `index`.
+	///
+	/// @param index 0 to `length - 1`
+	/// @returns the table
+	/// @throws what `get` throws for an index out of range, and
+	/// `source:line: path[index]: expected a table, found <kind>` when the
+	/// element is of another kind
 	public TOMLTable tableAt(int index) { return self.get(index).asTable(); }
 
-	/* Parser internals. */
+	/// Whether this is an array of tables, made by `[[header]]` blocks, rather
+	/// than an array value. Internal to the parser: only an array of tables
+	/// takes another `[[header]]` element.
+	///
+	/// @returns true for an array of tables
 	public bool ofTables() { return self._ofTables; }
 
+	/// Adds an element at the end. Internal to the parser.
+	///
+	/// @param value the element
 	public void append(TOMLValue value) { self._items.push(value); }
 }
 
-/* Reads TOML documents. A document is its root table; every value in it
- * keeps the source path for messages. */
+/// Reads TOML 1.0 documents into a tree of `TOMLTable`, `TOMLArray` and
+/// `TOMLValue`.
+///
+/// Every member is static. A document is its root table, and every value in
+/// it keeps the document's source name for messages.
 class TOMLDocument {
-	/* Parses TOML text; source names it in messages. Malformed text throws
-	 * "source:line: <what is wrong>". */
+	/// Parses TOML text and returns its root table.
+	///
+	/// The text must be UTF-8; a leading byte order mark is skipped. Parsing
+	/// follows TOML 1.0: each key and each table is defined once, an integer
+	/// must fit 64 bits, and date-times stay as their text. A `\u0000` escape
+	/// is refused, because a btrc string cannot hold NUL.
+	///
+	/// @param text the document; null parses as an empty document
+	/// @param source the name that values and messages report, such as the
+	/// file the text came from; null means `<string>`
+	/// @returns the root table, whose `path` is "" and `line` is 0
+	/// @throws `source:line: <what is wrong>` for malformed text, such as
+	/// `app.toml:2: key a is defined twice`, and `source: a TOML document must
+	/// be UTF-8 text` for text that is not
+	/// @example
+	///     import Library.Core.Data.TOML;
+	///
+	///     TOMLTable config = TOMLDocument.parse("name = \"demo\"\nsizes = [1, 2]\n");
+	///     if (config.requireString("name") != "demo" || config.source != "<string>") { return 1; }
+	///     string error = "";
+	///     try { TOMLDocument.parse("a = 1\na = 2\n", "app.toml"); } catch (string message) { error = message; }
+	///     if (error != "app.toml:2: key a is defined twice") { return 1; }
 	class TOMLTable parse(string text, string source = "<string>") { return TOMLParser(text, source).parseDocument(); }
 
-	/* Reads and parses the file at path, which messages then name as given. */
+	/// Reads the file at `path` and parses it; values and messages name the
+	/// file as `path` gives it.
+	///
+	/// @param path the file to read
+	/// @returns the root table
+	/// @throws what `read` throws when the file cannot be read, and what
+	/// `parse` throws for malformed text
+	/// @example
+	///     import Library.Core.Data.TOML;
+	///     import Library.System.FileSystem;
+	///
+	///     string directory = FileSystem.tempDir("toml-");
+	///     if (directory.isEmpty()) { return 1; }
+	///     string path = PathTools.join(directory, "app.toml");
+	///     bool ok = FileSystem.writeText(path, "[server]\nport = 8080\n");
+	///     TOMLTable config = TOMLDocument.load(path);
+	///     ok = ok && config.requireInt("server.port") == 8080 && config.source == path;
+	///     FileSystem.removeRecursive(directory);
+	///     if (!ok) { return 1; }
 	class TOMLTable load(string path) { return TOMLDocument.parse(TOMLDocument.read(path), path); }
 
+	/// The contents of the file at `path` as text, as `load` reads it.
+	///
+	/// It reads with C stdio, because Core cannot depend on the FileSystem
+	/// package.
+	///
+	/// @param path the file to read
+	/// @returns the file's text
+	/// @throws "TOMLDocument.load requires a path" for a null or empty path
+	/// @throws `<path>: cannot open the TOML file` or `<path>: cannot read the
+	/// TOML file` when reading fails
+	/// @throws `<path>: a TOML file must be UTF-8 text` when the file holds a
+	/// NUL byte or is not valid UTF-8
 	class string read(string path) {
 		if (path == null || path.isEmpty()) { throw "TOMLDocument.load requires a path"; }
 		FILE* handle = fopen(path, "rb");
@@ -819,7 +1304,10 @@ class TOMLDocument {
 	}
 }
 
-/* The TOML 1.0 parser behind TOMLDocument. Internal. */
+/// The TOML 1.0 parser behind `TOMLDocument`, which programs use instead.
+///
+/// It is public so that the table accessors can split key paths with it; its
+/// members are internal to this module.
 class TOMLParser {
 	private string _text;
 	private int _length;
@@ -829,6 +1317,12 @@ class TOMLParser {
 	private TOMLTable _root;
 	private TOMLTable _current;
 
+	/// A parser over `text` that names it `source` in messages. Internal; use
+	/// `TOMLDocument.parse`.
+	///
+	/// @param text the document; null is read as ""
+	/// @param source the name for values and messages; null is read as
+	/// `<string>`
 	public TOMLParser(string text, string source) {
 		self._text = text == null ? "" : text;
 		self._length = self._text.length;
@@ -841,8 +1335,17 @@ class TOMLParser {
 		if (self._length >= 3 && (unsigned char)self._text[0] == (unsigned char)0xEF && (unsigned char)self._text[1] == (unsigned char)0xBB && (unsigned char)self._text[2] == (unsigned char)0xBF) { self._position = 3; }
 	}
 
-	/* The keys of a dotted key path, for the table accessors. A path of
-	 * bare keys splits at its dots; quotes or spaces take the key parser. */
+	/// Splits a key path into its keys, for the table accessors.
+	///
+	/// A path of bare keys splits at its dots. A path with quotes or spaces
+	/// goes through the key parser, so `a."b.c" . d` gives `a`, `b.c` and
+	/// `d`.
+	///
+	/// @param path a dotted key in TOML syntax
+	/// @returns the keys, unquoted, in order
+	/// @throws "TOML key path is empty" for a null or empty path, and `TOML key
+	/// path '<path>' is not a dotted key` for any other path that is not TOML
+	/// key syntax
 	class Vector<string> keyPath(string path) {
 		if (path == null || path.isEmpty()) { throw "TOML key path is empty"; }
 		Vector<string> bare = [];
@@ -876,6 +1379,11 @@ class TOMLParser {
 		return keys;
 	}
 
+	/// Parses the whole text and returns the root table. Internal; use
+	/// `TOMLDocument.parse`, which lists what it throws.
+	///
+	/// @returns the root table
+	/// @throws `source:line: <what is wrong>` for malformed text
 	public TOMLTable parseDocument() {
 		if (!Bytes.fromString(self._text).isNulFreeUtf8()) { throw f"{self._source}: a TOML document must be UTF-8 text"; }
 		while (true) {
@@ -893,6 +1401,9 @@ class TOMLParser {
 
 	private string fail(string message) { return f"{self._source}:{self._lineNumber}: {message}"; }
 
+	/// Whether the cursor has reached the end of the text. Internal.
+	///
+	/// @returns true at the end
 	public bool atEnd() { return self._position >= self._length; }
 
 	private char at(int offset) {
@@ -900,6 +1411,7 @@ class TOMLParser {
 		return index < self._length ? self._text[index] : (char)0;
 	}
 
+	/// Moves the cursor past spaces and tabs. Internal.
 	public void skipSpaces() {
 		while (!self.atEnd() && (self.at(0) == ' ' || self.at(0) == '\t')) { self._position++; }
 	}
@@ -948,6 +1460,11 @@ class TOMLParser {
 		if ((code < 0x20 && c != '\t') || code == 0x7F) { throw self.fail(f"control character U+{TOMLParser.hex4(code)} in a {where}"); }
 	}
 
+	/// A code as four uppercase hexadecimal digits, for messages about control
+	/// characters. Internal.
+	///
+	/// @param code 0 to 65535
+	/// @returns the digits, such as `001F` for 31
 	class string hex4(int code) {
 		string digits = "0123456789ABCDEF";
 		StringBuilder text = StringBuilder();
@@ -955,7 +1472,12 @@ class TOMLParser {
 		return text.toString();
 	}
 
-	/* key = simple-key *( "." simple-key ), with spaces around the dots. */
+	/// Parses the dotted key at the cursor: bare or quoted keys joined by dots,
+	/// with optional spaces around them. Internal.
+	///
+	/// @returns the keys, unquoted, in order
+	/// @throws `source:line: <what is wrong>` when no key is at the cursor, a
+	/// key is a multi-line string, or a quoted key is malformed
 	public Vector<string> parseKey() {
 		Vector<string> keys = [];
 		while (true) {
@@ -1426,8 +1948,16 @@ class TOMLParser {
 		return (long long)value;
 	}
 
-	/* RFC 3339 as TOML allows it: full-date, partial-time, or both joined by
-	 * T, t or a space, with an optional offset (Z, z or +hh:mm). */
+	/// Whether a token is an RFC 3339 date-time as TOML allows it. Internal.
+	///
+	/// That is a full date, a partial time, or both joined by `T`, `t` or a
+	/// space, where a date with a time may end in an offset: `Z`, `z`,
+	/// `+hh:mm` or `-hh:mm`. The day is checked against its month, leap years
+	/// included, and a second of 60 is allowed for a leap second.
+	///
+	/// @param token the text of the value
+	/// @returns true for `1979-05-27T07:32:00Z`, `1979-05-27` and `07:32:00`;
+	/// false for `2021-02-30` and `07:32`
 	class bool isDateTime(string token) {
 		int length = token.length;
 		int index = 0;
@@ -1459,6 +1989,10 @@ class TOMLParser {
 		return false;
 	}
 
+	/// Whether the `count` bytes of `token` from `start` are all ASCII digits.
+	/// Internal.
+	///
+	/// @returns false as well when the range runs past the end of `token`
 	class bool digitsAt(string token, int start, int count) {
 		if (start + count > token.length) { return false; }
 		for (int index = start; index < start + count; index++) {
@@ -1467,12 +2001,20 @@ class TOMLParser {
 		return true;
 	}
 
+	/// The decimal number in the `count` bytes of `token` from `start`, which
+	/// must be digits, as `digitsAt` checks. Internal.
+	///
+	/// @returns the number
 	class int numberAt(string token, int start, int count) {
 		int value = 0;
 		for (int index = start; index < start + count; index++) { value = value * 10 + (token[index] - '0'); }
 		return value;
 	}
 
+	/// The number of days in a month of the Gregorian calendar. Internal.
+	///
+	/// @param month 1 to 12
+	/// @returns 28 to 31; February has 29 in a leap year
 	class int daysIn(int year, int month) {
 		if (month == 2) { return (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) ? 29 : 28; }
 		return month == 4 || month == 6 || month == 9 || month == 11 ? 30 : 31;

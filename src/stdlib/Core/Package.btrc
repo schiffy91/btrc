@@ -4,12 +4,13 @@
 //! Every other stdlib package depends on Core, directly or through another
 //! package, and Core depends on none of them. `Collections` holds `Vector`,
 //! `List`, `Map`, `Set`, `Array` and the `Iterable` protocol behind `for`
-//! loops. `Bytes` holds byte buffers, Base64 and bit patterns. `Text` holds
-//! the string functions, `StringBuilder`, regular expressions, glob matching
-//! and Unicode grapheme and line-break boundaries. `Data` reads and writes
-//! JSON and reads the common shapes of a TOML file. `Math` holds the math
-//! functions and a seedable pseudo-random generator. `Time` holds dates and
-//! timers. `Compression` decodes gzip, zlib and Brotli.
+//! loops. `Bytes` holds byte buffers, Base64, bit patterns, bit counts and
+//! byte swaps, and a bit reader for entropy decoders. `Text` holds the string
+//! functions, `StringBuilder`, regular expressions, glob matching and Unicode
+//! grapheme and line-break boundaries. `Data` reads and writes JSON and reads
+//! TOML 1.0 documents. `Math` holds the math functions and a seedable
+//! pseudo-random generator. `Time` holds dates and timers. `Compression`
+//! decodes gzip, zlib and Brotli.
 //!
 //! The collections, `Bytes`, `StringBuilder`, `Strings`, `Math`, `JSON`,
 //! `DateTime` and `Timer` modules are the Core prelude: a program can use them
