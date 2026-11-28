@@ -699,7 +699,7 @@ class CNativeLowerer {
 			IRNode interfaceSlot = IRNode.variable(name + "_interface");
 			statements.extend([slot, self.boundary.protectSlot(slot, self.managedValues.runtimeType(declaration.returnType)), IRNode.variableDeclaration(self.boundary.nativeSpellings.get(output.resource), name + "_interface", IRNode.literal("NULL"))]);
 			callArguments.insert(output.parameterIndex, IRNode.addressOf(interfaceSlot));
-			statements.push(IRNode.assignment(IRNode.fieldAccess(owner, "status", true), IRNode.call(declaration.name, callArguments)));
+			statements.push(IRNode.assignment(IRNode.fieldAccess(owner, "status", true), self.boundary.nativeValue(IRNode.call(declaration.name, callArguments), self.cTypes.lower(output.statusType))));
 			statements.push(IRNode.assignment(child, IRNode.cast("struct __btrc_native_" + output.resource + "*", IRNode.call("__btrc_com_" + output.resource + "_adopt", [interfaceSlot]))));
 			for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 			statements.extend(cleanup); statements.push(IRNode.returnStatement(owner));
@@ -734,7 +734,7 @@ class CNativeLowerer {
 			IRNode guard = self.boundary.nativeNullGuard(IRNode.literal("NULL"), f"Native call {declaration.name}: negative bounded input length");
 			((IRControlPayload)guard.payload).condition = IRNode.binary(length, "<", IRNode.literal("0")); statements.push(guard);
 		} else { callArguments.insert(output.parameterIndex, IRNode.addressOf(native)); }
-		statements.push(IRNode.assignment(IRNode.fieldAccess(owner, "status", true), IRNode.call(declaration.name, callArguments)));
+		statements.push(IRNode.assignment(IRNode.fieldAccess(owner, "status", true), self.boundary.nativeValue(IRNode.call(declaration.name, callArguments), self.cTypes.lower(output.statusType))));
 		if (offset != null) {
 			IRNode base = IRNode.variable(offsetNames.get(1)); IRNode address = IRNode.variable(offsetNames.get(2));
 			IRNode difference = IRNode.binary(address, "-", base);
@@ -812,7 +812,7 @@ class CNativeLowerer {
 			nativeArguments.set(shape.copiedInput, IRNode.ternary(source, backing, IRNode.literal("NULL")));
 		}
 		statements.push(IRNode.ifStatement(ready, IRNode.block([
-			IRNode.assignment(status, IRNode.call(declaration.name, nativeArguments)),
+			IRNode.assignment(status, self.boundary.nativeValue(IRNode.call(declaration.name, nativeArguments), self.cTypes.lower(output.statusType))),
 			IRNode.assignment(called, IRNode.literal("true")),
 			IRNode.ifStatement(IRNode.binary(status, shape.success.isEmpty() ? "!=" : "==", shape.success.isEmpty() ? IRNode.literal("0") : IRNode.variable(shape.success)), IRNode.block([IRNode.assignment(native, storage)]), null)
 		]), null));
@@ -848,7 +848,7 @@ class CNativeLowerer {
 			else { nativeArguments.push(arguments.get(visible)); visible++; }
 		}
 		statements.extend([
-			IRNode.assignment(IRNode.fieldAccess(owner, "status", true), IRNode.call(sized.nativeFunction, nativeArguments)),
+			IRNode.assignment(IRNode.fieldAccess(owner, "status", true), self.boundary.nativeValue(IRNode.call(sized.nativeFunction, nativeArguments), self.cTypes.lower(output.statusType))),
 			IRNode.assignment(IRNode.fieldAccess(owner, "size", true), size),
 			IRNode.assignment(IRNode.fieldAccess(owner, "sizeValid", true), IRNode.binary(size, "==", IRNode.sizeofType(output.resource))),
 			IRNode.assignment(IRNode.fieldAccess(owner, "value", true), IRNode.cast(self.cTypes.lower(valueType), value)),
