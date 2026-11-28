@@ -1,0 +1,9 @@
+//! The Android application's Java VM and the runtime that compiler-generated
+//! Java bindings call.
+//!
+//! `JavaVirtualMachine` reports whether ART has been adopted and counts the
+//! global and weak references, attached threads and natives registrations
+//! btrc holds. The C runtime beside it (`JNI.h`, `JavaRuntime.h`) owns the
+//! one VM, each thread's `JNIEnv`, the class and member ID cache, UTF-16
+//! string copies and the translation of Java exceptions. The Android NDK
+//! sysroot supplies `jni.h`; the package links no VM.

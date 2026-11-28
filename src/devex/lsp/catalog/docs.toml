@@ -2237,9 +2237,264 @@ name = "summary"
 doc = "One line about the command, shown under its usage line and in its parent's list of commands."
 
 [[members]]
+type = "COMApartment"
+name = "initialize"
+doc = "Enters a single-threaded apartment on the calling thread through `CoInitializeEx(NULL, COINIT_APARTMENTTHREADED)`."
+
+[[members]]
+type = "COMApartment"
+name = "initialized"
+doc = "Whether the process is in this module's apartment."
+
+[[members]]
+type = "COMApartment"
+name = "liveClaims"
+doc = "The number of COM interface pointers that btrc values hold in the apartment."
+
+[[members]]
+type = "COMApartment"
+name = "liveSinks"
+doc = "The number of compiler-generated COM sink holders that are not freed yet."
+
+[[members]]
+type = "COMApartment"
+name = "uninitialize"
+doc = "Leaves the apartment through `CoUninitialize`, after every interface has been released."
+
+[[members]]
 type = "CRC32"
 name = "crc"
 doc = "The CRC-32 of the bytes from `start` up to, not including, `end`."
+
+[[members]]
+type = "CallbackContext"
+name = "abortActivation"
+doc = "Ends an activation whose native registration call failed, releasing the context at once."
+
+[[members]]
+type = "CallbackContext"
+name = "activate"
+doc = "Registers the context in a scope, before the native registration call."
+
+[[members]]
+type = "CallbackContext"
+name = "cancel"
+doc = "Cancels the context's registration, without waiting."
+
+[[members]]
+type = "CallbackContext"
+name = "close"
+doc = "Drops the receiver and the token; the registration calls this once unregistered and drained."
+
+[[members]]
+type = "CallbackContext"
+name = "enter"
+doc = "Admits one callback and lends its receiver."
+
+[[members]]
+type = "CallbackContext"
+name = "isOpen"
+doc = "Whether callbacks may still be delivered."
+
+[[members]]
+type = "CallbackContext"
+name = "leave"
+doc = "Ends a callback that `enter` admitted."
+
+[[members]]
+type = "CallbackContext"
+name = "pollCompletion"
+doc = "Advances cancelling, without waiting."
+
+[[members]]
+type = "CallbackContext"
+name = "publish"
+doc = "Records the native registration's token and opens the context."
+
+[[members]]
+type = "CallbackContext"
+name = "unregister"
+doc = "Calls the native unregister function with the token; the registration calls this while cancelling."
+
+[[members]]
+type = "CallbackRegistration"
+name = "cancel"
+doc = "Closes admission and unregisters, without waiting."
+
+[[members]]
+type = "CallbackRegistration"
+name = "close"
+doc = "Cancels and blocks until callbacks in flight have left and the context is destroyed."
+
+[[members]]
+type = "CallbackRegistration"
+name = "isOpen"
+doc = "Whether the callback is published and not cancelled."
+
+[[members]]
+type = "CallbackRegistration"
+name = "pollCompletion"
+doc = "Destroys the context once unregistered and drained, without waiting."
+
+[[members]]
+type = "CallbackRequest"
+name = "abortActivation"
+doc = "Ends an activation whose native call failed: returns the lease and releases the request."
+
+[[members]]
+type = "CallbackRequest"
+name = "activate"
+doc = "Registers the request in a scope and takes its native lease, before the native call."
+
+[[members]]
+type = "CallbackRequest"
+name = "cancel"
+doc = "Cancels the request, without waiting: the answer is no longer delivered."
+
+[[members]]
+type = "CallbackRequest"
+name = "close"
+doc = "Drops the receiver; the registration calls this once completed and drained."
+
+[[members]]
+type = "CallbackRequest"
+name = "complete"
+doc = "Records the native side's terminal callback: returns the lease and cancels the request."
+
+[[members]]
+type = "CallbackRequest"
+name = "enter"
+doc = "Starts delivering the answer and lends the receiver."
+
+[[members]]
+type = "CallbackRequest"
+name = "isOpen"
+doc = "Whether the answer may still be delivered."
+
+[[members]]
+type = "CallbackRequest"
+name = "leave"
+doc = "Ends the delivery `enter` started."
+
+[[members]]
+type = "CallbackRequest"
+name = "pollCompletion"
+doc = "Advances cancelling, without waiting."
+
+[[members]]
+type = "CallbackRequest"
+name = "publish"
+doc = "Opens the request once the native call has accepted it."
+
+[[members]]
+type = "CallbackRequest"
+name = "unregister"
+doc = "Gives up delivery; the registration calls this while cancelling."
+
+[[members]]
+type = "CallbackResult"
+name = "request"
+doc = "The request the result answers."
+
+[[members]]
+type = "CallbackResult"
+name = "value"
+doc = "The result, set when the native side answers."
+
+[[members]]
+type = "CallbackRoot"
+name = "enter"
+doc = "Lends the receiver to one delivery."
+
+[[members]]
+type = "CallbackRoot"
+name = "isOpen"
+doc = "Whether deliveries are admitted."
+
+[[members]]
+type = "CallbackRoot"
+name = "leave"
+doc = "Ends a delivery; it only checks the thread."
+
+[[members]]
+type = "CallbackScope"
+name = "cancel"
+doc = "Closes the scope and cancels every registration in it, without waiting."
+
+[[members]]
+type = "CallbackScope"
+name = "create"
+doc = "Makes a registration owned by this scope."
+
+[[members]]
+type = "CallbackScope"
+name = "isOpen"
+doc = "Whether the scope accepts registrations."
+
+[[members]]
+type = "CallbackScope"
+name = "pendingCount"
+doc = "The number of registrations not yet seen complete."
+
+[[members]]
+type = "CallbackScope"
+name = "pollCompletion"
+doc = "Advances the registrations, without waiting."
+
+[[members]]
+type = "CallbackScope"
+name = "requireExecutor"
+doc = "Checks that the caller runs on the scope's thread."
+
+[[members]]
+type = "CallbackScope"
+name = "track"
+doc = "Adds an existing cancellation owner, such as a child scope, to this scope."
+
+[[members]]
+type = "CallbackState"
+name = "activationGate"
+doc = "The gate the native side's trampolines pass to `callbackGateTryEnter` and `callbackGateLeave`."
+
+[[members]]
+type = "CallbackState"
+name = "cancel"
+doc = "Closes admission and unregisters, without waiting for callbacks in flight."
+
+[[members]]
+type = "CallbackState"
+name = "close"
+doc = "Cancels and blocks until the context is released."
+
+[[members]]
+type = "CallbackState"
+name = "finishActivation"
+doc = "Ends activation, the one path that publishes a registration."
+
+[[members]]
+type = "CallbackState"
+name = "isOpen"
+doc = "Whether the registration is published and not cancelled."
+
+[[members]]
+type = "CallbackState"
+name = "pollCompletion"
+doc = "Releases the context once unregistered and drained, without waiting."
+
+[[members]]
+type = "CallbackToken"
+name = "publish"
+doc = "Records the value the native registration returned."
+
+[[members]]
+type = "CallbackToken"
+name = "source"
+doc = "The source the registration is undone through."
+
+[[members]]
+type = "CallbackToken"
+name = "value"
+doc = "The native value."
 
 [[members]]
 type = "ChaCha20"
@@ -2545,6 +2800,616 @@ doc = "Zeroes every byte of a `Bytes` buffer and keeps its length."
 type = "ConstantTime"
 name = "wipeLimbs"
 doc = "Overwrites `count` 64-bit limbs with zeros through a volatile view."
+
+[[members]]
+type = "DBusAddress"
+name = "escape"
+doc = "Escapes text so an address can carry it as a value."
+
+[[members]]
+type = "DBusAddress"
+name = "hasOption"
+doc = "Whether the address sets an option."
+
+[[members]]
+type = "DBusAddress"
+name = "isAbstract"
+doc = "Whether a \"unix\" address names a socket in Linux's abstract namespace (`abstract=`) rather than a file."
+
+[[members]]
+type = "DBusAddress"
+name = "option"
+doc = "One of the address's options, unescaped."
+
+[[members]]
+type = "DBusAddress"
+name = "parse"
+doc = "Parses an address list, keeping the addresses this client can use."
+
+[[members]]
+type = "DBusAddress"
+name = "parseOne"
+doc = "Parses one address, without the \";\" that separates a list."
+
+[[members]]
+type = "DBusAddress"
+name = "path"
+doc = "The socket path of a \"unix\" address, or the program of a \"unixexec\" one."
+
+[[members]]
+type = "DBusAddress"
+name = "session"
+doc = "The address list of the user's session bus."
+
+[[members]]
+type = "DBusAddress"
+name = "system"
+doc = "The address list of the system bus."
+
+[[members]]
+type = "DBusAddress"
+name = "transport"
+doc = "The transport: \"unix\", \"unixexec\", \"tcp\", \"nonce-tcp\" or \"autolaunch\"."
+
+[[members]]
+type = "DBusAddress"
+name = "unescape"
+doc = "What an address value stands for once its \"%xx\" escapes are undone."
+
+[[members]]
+type = "DBusAddress"
+name = "validGuid"
+doc = "Whether text is a server GUID: 32 hexadecimal digits."
+
+[[members]]
+type = "DBusConnection"
+name = "addMatch"
+doc = "Asks the bus to deliver the messages a match rule selects."
+
+[[members]]
+type = "DBusConnection"
+name = "busName"
+doc = "The bus daemon's own name, the destination of calls to the bus."
+
+[[members]]
+type = "DBusConnection"
+name = "busPath"
+doc = "The bus daemon's object path."
+
+[[members]]
+type = "DBusConnection"
+name = "call"
+doc = "Sends a call and waits for its successful reply."
+
+[[members]]
+type = "DBusConnection"
+name = "close"
+doc = "Closes the socket; later calls do nothing."
+
+[[members]]
+type = "DBusConnection"
+name = "connectAddress"
+doc = "Connects to one parsed address, authenticates and says Hello."
+
+[[members]]
+type = "DBusConnection"
+name = "defaultTimeout"
+doc = "How long, in milliseconds, a call to the bus itself, or a call given a negative timeout, waits for its reply."
+
+[[members]]
+type = "DBusConnection"
+name = "descriptor"
+doc = "The socket, for a caller that waits on several things at once."
+
+[[members]]
+type = "DBusConnection"
+name = "doNotQueue"
+doc = "`RequestName`'s flag that fails at once when another connection owns the name, instead of waiting in its queue."
+
+[[members]]
+type = "DBusConnection"
+name = "exchange"
+doc = "Sends a call and waits for what answers it, the reply or the error reply."
+
+[[members]]
+type = "DBusConnection"
+name = "isConnected"
+doc = "Whether the socket is still open."
+
+[[members]]
+type = "DBusConnection"
+name = "lastError"
+doc = "Why the last `call` or `exchange` returned null."
+
+[[members]]
+type = "DBusConnection"
+name = "maximumBacklogBytes"
+doc = "The wire bytes unpopped messages may hold before reading pauses until some are popped, so a peer cannot grow the queue without bound."
+
+[[members]]
+type = "DBusConnection"
+name = "maximumBacklogDescriptors"
+doc = "The descriptors unpopped messages may hold before reading pauses."
+
+[[members]]
+type = "DBusConnection"
+name = "maximumMessageDescriptors"
+doc = "The most Unix descriptors one received message may carry; more close the connection."
+
+[[members]]
+type = "DBusConnection"
+name = "open"
+doc = "Connects to the first address in a list that answers."
+
+[[members]]
+type = "DBusConnection"
+name = "openNamed"
+doc = "Connects like `open`, skipping `autolaunch:` entries."
+
+[[members]]
+type = "DBusConnection"
+name = "ownName"
+doc = "Takes a well-known name, or fails at once when another connection owns it."
+
+[[members]]
+type = "DBusConnection"
+name = "popMessage"
+doc = "Takes the oldest queued message."
+
+[[members]]
+type = "DBusConnection"
+name = "readWrite"
+doc = "Waits for the bus to send something and reads it into the queue."
+
+[[members]]
+type = "DBusConnection"
+name = "requestName"
+doc = "Asks the bus for a well-known name."
+
+[[members]]
+type = "DBusConnection"
+name = "send"
+doc = "Sends a message, giving it the connection's next serial."
+
+[[members]]
+type = "DBusConnection"
+name = "session"
+doc = "Connects to the user's session bus."
+
+[[members]]
+type = "DBusConnection"
+name = "system"
+doc = "Connects to the system bus at `DBUS_SYSTEM_BUS_ADDRESS`, or at `/var/run/dbus/system_bus_socket` when that is unset."
+
+[[members]]
+type = "DBusConnection"
+name = "uniqueName"
+doc = "The name the bus gave this connection at Hello."
+
+[[members]]
+type = "DBusMessage"
+name = "descriptorAt"
+doc = "One of the descriptors that arrived with the message, borrowed for the message's lifetime."
+
+[[members]]
+type = "DBusMessage"
+name = "descriptorCount"
+doc = "How many Unix file descriptors arrived with the message."
+
+[[members]]
+type = "DBusMessage"
+name = "destination"
+doc = "The destination header field."
+
+[[members]]
+type = "DBusMessage"
+name = "error"
+doc = "Makes the error reply to a call, addressed to its sender."
+
+[[members]]
+type = "DBusMessage"
+name = "errorMessage"
+doc = "The text a received error reply carries."
+
+[[members]]
+type = "DBusMessage"
+name = "errorName"
+doc = "The error name header field."
+
+[[members]]
+type = "DBusMessage"
+name = "fieldText"
+doc = "The text of a validated string, object path or signature header field."
+
+[[members]]
+type = "DBusMessage"
+name = "frameLength"
+doc = "The whole length of the message whose first 16 bytes are at `data`."
+
+[[members]]
+type = "DBusMessage"
+name = "interfaceName"
+doc = "The interface header field."
+
+[[members]]
+type = "DBusMessage"
+name = "isBigEndian"
+doc = "Whether a received message was marshalled big-endian."
+
+[[members]]
+type = "DBusMessage"
+name = "isError"
+doc = "Whether the message is a given error."
+
+[[members]]
+type = "DBusMessage"
+name = "isMethodCall"
+doc = "Whether the message is a call of a given method."
+
+[[members]]
+type = "DBusMessage"
+name = "isSignal"
+doc = "Whether the message is a given signal."
+
+[[members]]
+type = "DBusMessage"
+name = "marshal"
+doc = "The message as it goes on the wire under a serial, little-endian."
+
+[[members]]
+type = "DBusMessage"
+name = "member"
+doc = "The member header field: the method or signal name."
+
+[[members]]
+type = "DBusMessage"
+name = "methodCall"
+doc = "Makes a call of a method on an object."
+
+[[members]]
+type = "DBusMessage"
+name = "methodReturn"
+doc = "Makes the successful reply to a call, addressed to its sender."
+
+[[members]]
+type = "DBusMessage"
+name = "noReply"
+doc = "Whether the sender asked for no reply."
+
+[[members]]
+type = "DBusMessage"
+name = "noReplyFlag"
+doc = "The header flag that says no reply is wanted."
+
+[[members]]
+type = "DBusMessage"
+name = "noteContainer"
+doc = "Counts containers opened and closed; `DBusWriter` calls it, and `marshal` refuses while one is open."
+
+[[members]]
+type = "DBusMessage"
+name = "noteSignature"
+doc = "Records the body's signature; `DBusWriter` calls it."
+
+[[members]]
+type = "DBusMessage"
+name = "parse"
+doc = "Parses exactly one whole message from memory, checking all of it."
+
+[[members]]
+type = "DBusMessage"
+name = "parseBytes"
+doc = "Parses exactly one whole message held in `Bytes`, with no descriptors."
+
+[[members]]
+type = "DBusMessage"
+name = "path"
+doc = "The object path header field."
+
+[[members]]
+type = "DBusMessage"
+name = "reader"
+doc = "A reader over the arguments of a message that arrived, standing on the first."
+
+[[members]]
+type = "DBusMessage"
+name = "receivedBody"
+doc = "The body that arrived, which `DBusReader` reads."
+
+[[members]]
+type = "DBusMessage"
+name = "replySerial"
+doc = "The serial of the call a reply or an error answers."
+
+[[members]]
+type = "DBusMessage"
+name = "sender"
+doc = "The sender header field, which the bus fills in."
+
+[[members]]
+type = "DBusMessage"
+name = "serial"
+doc = "The message's serial number."
+
+[[members]]
+type = "DBusMessage"
+name = "setNoReply"
+doc = "Sets or clears the no-reply flag of a message being built."
+
+[[members]]
+type = "DBusMessage"
+name = "signal"
+doc = "Makes a signal emitted by an object."
+
+[[members]]
+type = "DBusMessage"
+name = "signature"
+doc = "The signature of the body."
+
+[[members]]
+type = "DBusMessage"
+name = "type"
+doc = "The kind of message."
+
+[[members]]
+type = "DBusMessage"
+name = "wireLength"
+doc = "The bytes a received message took on the wire."
+
+[[members]]
+type = "DBusMessage"
+name = "writer"
+doc = "A writer that appends arguments to the end of a message being built."
+
+[[members]]
+type = "DBusMessage"
+name = "writtenBody"
+doc = "The body being built, which `DBusWriter` appends to."
+
+[[members]]
+type = "DBusReader"
+name = "elementSignature"
+doc = "The signature of each element of the array the reader stands on."
+
+[[members]]
+type = "DBusReader"
+name = "next"
+doc = "Moves to the next value."
+
+[[members]]
+type = "DBusReader"
+name = "readBool"
+doc = "Reads a boolean (`b`)."
+
+[[members]]
+type = "DBusReader"
+name = "readByte"
+doc = "Reads a byte (`y`)."
+
+[[members]]
+type = "DBusReader"
+name = "readDouble"
+doc = "Reads a double (`d`)."
+
+[[members]]
+type = "DBusReader"
+name = "readInt16"
+doc = "Reads a signed 16-bit integer (`n`)."
+
+[[members]]
+type = "DBusReader"
+name = "readInt32"
+doc = "Reads a signed 32-bit integer (`i`)."
+
+[[members]]
+type = "DBusReader"
+name = "readInt64"
+doc = "Reads a signed 64-bit integer (`x`)."
+
+[[members]]
+type = "DBusReader"
+name = "readObjectPath"
+doc = "Reads an object path (`o`)."
+
+[[members]]
+type = "DBusReader"
+name = "readSignature"
+doc = "Reads a signature (`g`)."
+
+[[members]]
+type = "DBusReader"
+name = "readString"
+doc = "Reads a string (`s`)."
+
+[[members]]
+type = "DBusReader"
+name = "readText"
+doc = "Reads a string or an object path, whichever the reader stands on."
+
+[[members]]
+type = "DBusReader"
+name = "readUInt16"
+doc = "Reads an unsigned 16-bit integer (`q`)."
+
+[[members]]
+type = "DBusReader"
+name = "readUInt32"
+doc = "Reads an unsigned 32-bit integer (`u`)."
+
+[[members]]
+type = "DBusReader"
+name = "readUInt64"
+doc = "Reads an unsigned 64-bit integer (`t`)."
+
+[[members]]
+type = "DBusReader"
+name = "readUnixFD"
+doc = "Reads a Unix file descriptor (`h`), borrowed from the message."
+
+[[members]]
+type = "DBusReader"
+name = "recurse"
+doc = "Opens the container the reader stands on."
+
+[[members]]
+type = "DBusReader"
+name = "signature"
+doc = "The complete signature of the value the reader stands on."
+
+[[members]]
+type = "DBusReader"
+name = "type"
+doc = "The type of the value the reader stands on."
+
+[[members]]
+type = "DBusWriter"
+name = "appendBool"
+doc = "Appends a boolean (`b`)."
+
+[[members]]
+type = "DBusWriter"
+name = "appendByte"
+doc = "Appends a byte (`y`)."
+
+[[members]]
+type = "DBusWriter"
+name = "appendDouble"
+doc = "Appends a double (`d`)."
+
+[[members]]
+type = "DBusWriter"
+name = "appendInt16"
+doc = "Appends a signed 16-bit integer (`n`)."
+
+[[members]]
+type = "DBusWriter"
+name = "appendInt32"
+doc = "Appends a signed 32-bit integer (`i`)."
+
+[[members]]
+type = "DBusWriter"
+name = "appendInt64"
+doc = "Appends a signed 64-bit integer (`x`)."
+
+[[members]]
+type = "DBusWriter"
+name = "appendObjectPath"
+doc = "Appends an object path (`o`)."
+
+[[members]]
+type = "DBusWriter"
+name = "appendSignature"
+doc = "Appends a signature (`g`)."
+
+[[members]]
+type = "DBusWriter"
+name = "appendString"
+doc = "Appends a string (`s`)."
+
+[[members]]
+type = "DBusWriter"
+name = "appendUInt16"
+doc = "Appends an unsigned 16-bit integer (`q`)."
+
+[[members]]
+type = "DBusWriter"
+name = "appendUInt32"
+doc = "Appends an unsigned 32-bit integer (`u`)."
+
+[[members]]
+type = "DBusWriter"
+name = "appendUInt64"
+doc = "Appends an unsigned 64-bit integer (`t`)."
+
+[[members]]
+type = "DBusWriter"
+name = "appendValue"
+doc = "Appends a copy of the value a reader stands on, whatever its type, containers included."
+
+[[members]]
+type = "DBusWriter"
+name = "close"
+doc = "Closes this container; its writer takes no more values and the writer it was opened from takes values again."
+
+[[members]]
+type = "DBusWriter"
+name = "dictBool"
+doc = "Appends a \"{sv}\" entry whose variant holds a boolean."
+
+[[members]]
+type = "DBusWriter"
+name = "dictInt32"
+doc = "Appends a \"{sv}\" entry whose variant holds a signed 32-bit integer."
+
+[[members]]
+type = "DBusWriter"
+name = "dictObjectPath"
+doc = "Appends a \"{sv}\" entry whose variant holds an object path."
+
+[[members]]
+type = "DBusWriter"
+name = "dictString"
+doc = "Appends a \"{sv}\" entry whose variant holds a string."
+
+[[members]]
+type = "DBusWriter"
+name = "dictUInt32"
+doc = "Appends a \"{sv}\" entry whose variant holds an unsigned 32-bit integer."
+
+[[members]]
+type = "DBusWriter"
+name = "fill"
+doc = "Copies every value a reader has left into a container, then closes the container; `appendValue` uses it."
+
+[[members]]
+type = "DBusWriter"
+name = "openArray"
+doc = "Opens an array whose every element has one complete type."
+
+[[members]]
+type = "DBusWriter"
+name = "openDictEntry"
+doc = "Opens one key and value of a dictionary, as an element of an array of \"{..}\"."
+
+[[members]]
+type = "DBusWriter"
+name = "openEntry"
+doc = "Opens a dict entry and appends its string key."
+
+[[members]]
+type = "DBusWriter"
+name = "openStruct"
+doc = "Opens a struct."
+
+[[members]]
+type = "DBusWriter"
+name = "openVariant"
+doc = "Opens a variant holding one value of a complete type."
+
+[[members]]
+type = "DBusWriter"
+name = "variantBool"
+doc = "Appends a variant holding a boolean."
+
+[[members]]
+type = "DBusWriter"
+name = "variantInt32"
+doc = "Appends a variant holding a signed 32-bit integer."
+
+[[members]]
+type = "DBusWriter"
+name = "variantObjectPath"
+doc = "Appends a variant holding an object path."
+
+[[members]]
+type = "DBusWriter"
+name = "variantString"
+doc = "Appends a variant holding a string."
+
+[[members]]
+type = "DBusWriter"
+name = "variantUInt32"
+doc = "Appends a variant holding an unsigned 32-bit integer."
 
 [[members]]
 type = "DDSEncodedImageDecoder"
@@ -6727,6 +7592,41 @@ name = "stringifyPretty"
 doc = "Writes the value as indented, human-readable JSON with no trailing newline."
 
 [[members]]
+type = "JavaVirtualMachine"
+name = "adopted"
+doc = "Whether the running VM was adopted from `JNI_OnLoad` rather than created by btrc."
+
+[[members]]
+type = "JavaVirtualMachine"
+name = "attachedThreads"
+doc = "The number of threads this library attached to the VM that have not exited yet."
+
+[[members]]
+type = "JavaVirtualMachine"
+name = "liveClaims"
+doc = "The number of global references held by live Java class and array owners."
+
+[[members]]
+type = "JavaVirtualMachine"
+name = "liveNatives"
+doc = "The number of Java natives registrations whose holder is not freed yet."
+
+[[members]]
+type = "JavaVirtualMachine"
+name = "liveWeaks"
+doc = "The number of weak global references held by live `JavaWeak` owners."
+
+[[members]]
+type = "JavaVirtualMachine"
+name = "running"
+doc = "Whether a Java VM is available to the generated bindings."
+
+[[members]]
+type = "JavaVirtualMachine"
+name = "shutdown"
+doc = "Destroys a VM that btrc created."
+
+[[members]]
 type = "L2CAP"
 name = "deadlineAfter"
 doc = "The monotonic deadline a timeout ends at."
@@ -8135,6 +9035,31 @@ doc = "Allocates a zeroed buffer of `count` elements of `valueSize` bytes."
 type = "OwnedBuffers"
 name = "tryPointerAt"
 doc = "Finds the address of one element."
+
+[[members]]
+type = "OwnedClosure"
+name = "close"
+doc = "Destroys the context, once."
+
+[[members]]
+type = "OwnedClosure"
+name = "context"
+doc = "The context to hand to the C API with the callback."
+
+[[members]]
+type = "OwnedClosure"
+name = "invokePointer"
+doc = "The callback pointer to hand to the C API."
+
+[[members]]
+type = "OwnedClosure"
+name = "isOpen"
+doc = "Whether `close` has not started."
+
+[[members]]
+type = "OwnedClosure"
+name = "unregister"
+doc = "Runs the native unregister function given to the constructor."
 
 [[members]]
 type = "PNG"

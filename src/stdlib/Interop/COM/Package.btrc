@@ -1,0 +1,25 @@
+//! The COM apartment and the runtime that compiler-generated COM bindings
+//! call.
+//!
+//! `COMApartment` enters and leaves the process's single-threaded apartment
+//! and reports the interface claims and event sinks btrc values hold in it.
+//! The C runtime beside it (`COM.h`, `COMRuntime.c`) is what generated
+//! adapters of an `ownership = "com"` resource call: it checks each call's
+//! thread, counts claims and sinks, and copies the UTF-16 strings of
+//! `copied-outputs` into btrc strings. On Windows the package links `ole32`,
+//! `uuid` and `oleaut32`.
+//!
+//! @platform linux unsupported No COM runtime: `CoInitializeEx` and
+//! `CoUninitialize` come from Windows's `ole32`, so a program that imports
+//! the package does not link unless it defines both itself, as the proxy COM
+//! test fixtures do.
+//! @platform macos unsupported No COM runtime: `CoInitializeEx` and
+//! `CoUninitialize` come from Windows's `ole32`, so a program that imports
+//! the package does not link unless it defines both itself, as the proxy COM
+//! test fixtures do.
+//! @platform ios unsupported No COM runtime: `CoInitializeEx` and
+//! `CoUninitialize` come from Windows's `ole32`, so a program that imports
+//! the package does not link unless it defines both itself.
+//! @platform android unsupported No COM runtime: `CoInitializeEx` and
+//! `CoUninitialize` come from Windows's `ole32`, so a program that imports
+//! the package does not link unless it defines both itself.

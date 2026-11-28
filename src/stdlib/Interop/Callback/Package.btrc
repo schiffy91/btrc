@@ -1,0 +1,9 @@
+//! Callbacks from C APIs into btrc: owned invoke/context pairs, the gate a
+//! stored callback passes through, and cancellation that drains callbacks in
+//! flight before their context is freed.
+//!
+//! The package is the runtime that compiler-generated native bindings use
+//! for C registrations, Objective-C delegates and blocks, COM sinks and Java
+//! natives. It is also usable directly, through `CallbackRegistration`, for a
+//! C API that stores a function pointer and a `void*` context. It relies on
+//! POSIX threads (`pthread_self`, mutexes) and `nanosleep`.

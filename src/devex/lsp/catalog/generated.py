@@ -248,62 +248,62 @@ VECTOR_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
 
 # Generated from src/stdlib/ownedclosure.btrc
 OWNEDCLOSURE_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("invokePointer", "Invoke", "method", (), "invokePointer"),
-    BuiltinMemberSpec("context", "void*", "method", (), "context"),
-    BuiltinMemberSpec("isOpen", "bool", "method", (), "isOpen"),
-    BuiltinMemberSpec("unregister", "bool", "method", (), "unregister"),
-    BuiltinMemberSpec("close", "bool", "method", (), "close"),
+    BuiltinMemberSpec("invokePointer", "Invoke", "method", (), "The callback pointer to hand to the C API."),
+    BuiltinMemberSpec("context", "void*", "method", (), "The context to hand to the C API with the callback."),
+    BuiltinMemberSpec("isOpen", "bool", "method", (), "Whether `close` has not started."),
+    BuiltinMemberSpec("unregister", "bool", "method", (), "Runs the native unregister function given to the constructor."),
+    BuiltinMemberSpec("close", "bool", "method", (), "Destroys the context, once."),
 )
 
 # Generated from src/stdlib/callbacktoken.btrc
 CALLBACKTOKEN_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("publish", "void", "method", (("TValue", "value"),), "publish"),
-    BuiltinMemberSpec("source", "TSource", "method", (), "source"),
-    BuiltinMemberSpec("value", "TValue", "method", (), "value"),
+    BuiltinMemberSpec("publish", "void", "method", (("TValue", "value"),), "Records the value the native registration returned."),
+    BuiltinMemberSpec("source", "TSource", "method", (), "The source the registration is undone through."),
+    BuiltinMemberSpec("value", "TValue", "method", (), "The native value."),
 )
 
 # Generated from src/stdlib/callbackcontext.btrc
 CALLBACKCONTEXT_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("activate", "void", "method", (("CallbackScope", "scope"),), "activate"),
-    BuiltinMemberSpec("publish", "void", "method", (("TToken", "token"),), "publish"),
-    BuiltinMemberSpec("abortActivation", "void", "method", (), "abortActivation"),
-    BuiltinMemberSpec("enter", "TReceiver?", "method", (), "enter"),
-    BuiltinMemberSpec("leave", "void", "method", (), "leave"),
-    BuiltinMemberSpec("isOpen", "bool", "method", (), "isOpen"),
-    BuiltinMemberSpec("cancel", "CallbackCancellation", "method", (), "cancel"),
-    BuiltinMemberSpec("pollCompletion", "CallbackCancellation", "method", (), "pollCompletion"),
-    BuiltinMemberSpec("unregister", "bool", "method", (), "unregister"),
-    BuiltinMemberSpec("close", "bool", "method", (), "close"),
+    BuiltinMemberSpec("activate", "void", "method", (("CallbackScope", "scope"),), "Registers the context in a scope, before the native registration call."),
+    BuiltinMemberSpec("publish", "void", "method", (("TToken", "token"),), "Records the native registration's token and opens the context."),
+    BuiltinMemberSpec("abortActivation", "void", "method", (), "Ends an activation whose native registration call failed, releasing the context at once."),
+    BuiltinMemberSpec("enter", "TReceiver?", "method", (), "Admits one callback and lends its receiver."),
+    BuiltinMemberSpec("leave", "void", "method", (), "Ends a callback that `enter` admitted."),
+    BuiltinMemberSpec("isOpen", "bool", "method", (), "Whether callbacks may still be delivered."),
+    BuiltinMemberSpec("cancel", "CallbackCancellation", "method", (), "Cancels the context's registration, without waiting."),
+    BuiltinMemberSpec("pollCompletion", "CallbackCancellation", "method", (), "Advances cancelling, without waiting."),
+    BuiltinMemberSpec("unregister", "bool", "method", (), "Calls the native unregister function with the token; the registration calls this while cancelling."),
+    BuiltinMemberSpec("close", "bool", "method", (), "Drops the receiver and the token; the registration calls this once unregistered and drained."),
 )
 
 # Generated from src/stdlib/callbackroot.btrc
 CALLBACKROOT_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("isOpen", "bool", "method", (), "isOpen"),
-    BuiltinMemberSpec("enter", "TReceiver?", "method", (), "enter"),
-    BuiltinMemberSpec("leave", "void", "method", (), "leave"),
+    BuiltinMemberSpec("isOpen", "bool", "method", (), "Whether deliveries are admitted."),
+    BuiltinMemberSpec("enter", "TReceiver?", "method", (), "Lends the receiver to one delivery."),
+    BuiltinMemberSpec("leave", "void", "method", (), "Ends a delivery; it only checks the thread."),
 )
 
 # Generated from src/stdlib/callbackrequest.btrc
 CALLBACKREQUEST_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("activate", "void", "method", (("CallbackScope", "scope"),), "activate"),
-    BuiltinMemberSpec("publish", "void", "method", (), "publish"),
-    BuiltinMemberSpec("abortActivation", "void", "method", (), "abortActivation"),
-    BuiltinMemberSpec("enter", "TReceiver?", "method", (), "enter"),
-    BuiltinMemberSpec("leave", "void", "method", (), "leave"),
-    BuiltinMemberSpec("complete", "CallbackCancellation", "method", (), "complete"),
-    BuiltinMemberSpec("isOpen", "bool", "method", (), "isOpen"),
-    BuiltinMemberSpec("cancel", "CallbackCancellation", "method", (), "cancel"),
-    BuiltinMemberSpec("pollCompletion", "CallbackCancellation", "method", (), "pollCompletion"),
-    BuiltinMemberSpec("unregister", "bool", "method", (), "unregister"),
-    BuiltinMemberSpec("close", "bool", "method", (), "close"),
+    BuiltinMemberSpec("activate", "void", "method", (("CallbackScope", "scope"),), "Registers the request in a scope and takes its native lease, before the native call."),
+    BuiltinMemberSpec("publish", "void", "method", (), "Opens the request once the native call has accepted it."),
+    BuiltinMemberSpec("abortActivation", "void", "method", (), "Ends an activation whose native call failed: returns the lease and releases the request."),
+    BuiltinMemberSpec("enter", "TReceiver?", "method", (), "Starts delivering the answer and lends the receiver."),
+    BuiltinMemberSpec("leave", "void", "method", (), "Ends the delivery `enter` started."),
+    BuiltinMemberSpec("complete", "CallbackCancellation", "method", (), "Records the native side's terminal callback: returns the lease and cancels the request."),
+    BuiltinMemberSpec("isOpen", "bool", "method", (), "Whether the answer may still be delivered."),
+    BuiltinMemberSpec("cancel", "CallbackCancellation", "method", (), "Cancels the request, without waiting: the answer is no longer delivered."),
+    BuiltinMemberSpec("pollCompletion", "CallbackCancellation", "method", (), "Advances cancelling, without waiting."),
+    BuiltinMemberSpec("unregister", "bool", "method", (), "Gives up delivery; the registration calls this while cancelling."),
+    BuiltinMemberSpec("close", "bool", "method", (), "Drops the receiver; the registration calls this once completed and drained."),
 )
 
 # Generated from src/stdlib/callbackregistration.btrc
 CALLBACKREGISTRATION_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("isOpen", "bool", "method", (), "isOpen"),
-    BuiltinMemberSpec("cancel", "CallbackCancellation", "method", (), "cancel"),
-    BuiltinMemberSpec("pollCompletion", "CallbackCancellation", "method", (), "pollCompletion"),
-    BuiltinMemberSpec("close", "bool", "method", (), "close"),
+    BuiltinMemberSpec("isOpen", "bool", "method", (), "Whether the callback is published and not cancelled."),
+    BuiltinMemberSpec("cancel", "CallbackCancellation", "method", (), "Closes admission and unregisters, without waiting."),
+    BuiltinMemberSpec("pollCompletion", "CallbackCancellation", "method", (), "Destroys the context once unregistered and drained, without waiting."),
+    BuiltinMemberSpec("close", "bool", "method", (), "Cancels and blocks until callbacks in flight have left and the context is destroyed."),
 )
 
 # Generated from src/stdlib/ownedbuffer.btrc
@@ -683,20 +683,20 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("decode", "USBIPDevice", "method", (("unsigned char*", "bytes"),), "Reads a 312-byte device record."),
     )),
     ("COMApartment", (
-        BuiltinMemberSpec("initialize", "void", "method", (), "initialize"),
-        BuiltinMemberSpec("initialized", "bool", "method", (), "initialized"),
-        BuiltinMemberSpec("liveClaims", "long long", "method", (), "liveClaims"),
-        BuiltinMemberSpec("liveSinks", "long long", "method", (), "liveSinks"),
-        BuiltinMemberSpec("uninitialize", "void", "method", (), "uninitialize"),
+        BuiltinMemberSpec("initialize", "void", "method", (), "Enters a single-threaded apartment on the calling thread through `CoInitializeEx(NULL, COINIT_APARTMENTTHREADED)`."),
+        BuiltinMemberSpec("initialized", "bool", "method", (), "Whether the process is in this module's apartment."),
+        BuiltinMemberSpec("liveClaims", "long long", "method", (), "The number of COM interface pointers that btrc values hold in the apartment."),
+        BuiltinMemberSpec("liveSinks", "long long", "method", (), "The number of compiler-generated COM sink holders that are not freed yet."),
+        BuiltinMemberSpec("uninitialize", "void", "method", (), "Leaves the apartment through `CoUninitialize`, after every interface has been released."),
     )),
     ("JavaVirtualMachine", (
-        BuiltinMemberSpec("running", "bool", "method", (), "running"),
-        BuiltinMemberSpec("adopted", "bool", "method", (), "adopted"),
-        BuiltinMemberSpec("liveClaims", "long long", "method", (), "liveClaims"),
-        BuiltinMemberSpec("liveWeaks", "long long", "method", (), "liveWeaks"),
-        BuiltinMemberSpec("attachedThreads", "int", "method", (), "attachedThreads"),
-        BuiltinMemberSpec("liveNatives", "int", "method", (), "liveNatives"),
-        BuiltinMemberSpec("shutdown", "void", "method", (), "shutdown"),
+        BuiltinMemberSpec("running", "bool", "method", (), "Whether a Java VM is available to the generated bindings."),
+        BuiltinMemberSpec("adopted", "bool", "method", (), "Whether the running VM was adopted from `JNI_OnLoad` rather than created by btrc."),
+        BuiltinMemberSpec("liveClaims", "long long", "method", (), "The number of global references held by live Java class and array owners."),
+        BuiltinMemberSpec("liveWeaks", "long long", "method", (), "The number of weak global references held by live `JavaWeak` owners."),
+        BuiltinMemberSpec("attachedThreads", "int", "method", (), "The number of threads this library attached to the VM that have not exited yet."),
+        BuiltinMemberSpec("liveNatives", "int", "method", (), "The number of Java natives registrations whose holder is not freed yet."),
+        BuiltinMemberSpec("shutdown", "void", "method", (), "Destroys a VM that btrc created."),
     )),
     ("Audio", (
         BuiltinMemberSpec("createDevice", "AudioDeviceProviderOpenResult", "method", (), "Opens the device provider for the platform the program was compiled for and reads its first inventory."),

@@ -84,8 +84,10 @@ def test_the_placeholders_left_are_the_members_still_to_document() -> None:
     # 847 before Core was, 577 before Crypto, 495 before Hardware and 475
     # before Testing. The stdlib fix pass's six new System members made it 479
     # before the rest of System was documented, 301 before Net, 237 before
-    # Media and 158 before Interop.
-    assert len(placeholders) == 158
+    # Media and 158 before Interop. The 110 left are UI members and
+    # Vector.mapTo, whose summary btrcdoc misses because it names generic
+    # methods `>`.
+    assert len(placeholders) == 110
 
 
 def test_a_member_neither_file_names_keeps_its_name() -> None:

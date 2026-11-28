@@ -1,0 +1,11 @@
+//! A first-party D-Bus client: addresses, messages and their marshalling,
+//! and a client connection to a message bus.
+//!
+//! It speaks the wire protocol of the D-Bus specification to the bus
+//! daemon's socket and links no D-Bus library. The stdlib's own Linux
+//! providers use it: the tray serves a StatusNotifierItem on the session bus,
+//! and the Bluetooth adapter drives BlueZ on the system bus. It carries only
+//! what they need: a client connection, with no server side, no peer-to-peer
+//! listener and no object tree. `DBusAddress` and `DBusMessage` are pure
+//! computation and build on every target; `DBusConnection` has a provider
+//! for Linux only.
