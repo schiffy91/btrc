@@ -72,6 +72,7 @@ class GUIAppBuilder:
                     "CFBundleSupportedPlatforms": ["iPhoneSimulator"],
                     "UIDeviceFamily": [1, 2],
                     "LSRequiresIPhoneOS": True,
+                    "UIApplicationSupportsIndirectInputEvents": True,
                     # A launch screen is what lets the app have the whole screen.
                     "UILaunchScreen": {},
                     "UISupportedInterfaceOrientations": ORIENTATIONS[:1],

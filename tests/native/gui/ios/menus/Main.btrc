@@ -1,0 +1,33 @@
+import Library.Core.Collections.Vector;
+import Library.Interop.Callback;
+import Library.Testing;
+import Library.UI.Native;
+import Library.UI.Native.KeyChords;
+import Library.UI.Native.Menu;
+
+class Choices implements IMenuHandler {
+	public void menuItemChosen(int id) { throw f"Unexpected selection {id}"; }
+}
+
+int main(Vector<string> args) {
+	GUI.initialize();
+	var scope = CallbackScope();
+	try {
+		var window = GUI.createWindow("UIKit menus", 240.0, 180.0);
+		var view = GUI.createContainer();
+		window.attachRoot(view);
+		window.show();
+		var choices = Choices();
+		var menu = Menu("File").add(1, "Check", true, true).addSeparator().addSubmenu(Menu("Nested").add(2, "Disabled", false));
+		Expect.isTrue(GUI.hasNativeContextMenus());
+		Expect.isTrue(GUI.touchCapability().direct && GUI.touchCapability().indirect);
+		Expect.isTrue(GUI.hasSystemMenuBar() == (args.get(0) == "ipad"));
+		if (GUI.hasSystemMenuBar()) {
+			GUI.setMenuBar(MenuBar("Editor").add(Menu("File").add(3, "Save", true, false, KeyChord.parse("Cmd+S"))), choices, scope);
+		}
+		GUI.showContextMenu(view, 16.0, 12.0, menu, choices, scope);
+		Expect.isTrue(inspectUIKitMenu(), "UIKit menu groups, checked state and disabled action");
+	} finally { scope.cancel(); GUI.close(); }
+	print("PASS UIKit menus\n");
+	return 0;
+}

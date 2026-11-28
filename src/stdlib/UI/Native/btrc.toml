@@ -1333,6 +1333,13 @@ os = ["android"]
 # -e _btrcUIKitMain. The layer reaches the GPU driver as a surface source
 # (IOS/UIKitSurface.c); Library.GPU's manifest names what the driver links.
 [[native.sources]]
+path = "IOS/UIKitMenus.m"
+language = "objective-c"
+standard = "c11"
+modules = ["Shim.Shim"]
+os = ["ios"]
+
+[[native.sources]]
 path = "IOS/UIKitShim.m"
 language = "objective-c"
 standard = "c11"

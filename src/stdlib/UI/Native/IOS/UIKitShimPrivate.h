@@ -123,6 +123,9 @@ enum {
 static inline BtrcUIKitWindow* btrcUIKitWindow(BtrcShimWindow* window) { return (BtrcUIKitWindow*)(void*)window; }
 static inline BtrcUIKitControl* btrcUIKitControl(BtrcShimControl* control) { return (BtrcUIKitControl*)(void*)control; }
 
+void btrcUIKitBuildMenus(id<UIMenuBuilder> builder);
+void btrcUIKitMenuCommand(UIKeyCommand *command);
+
 void btrcUIKitFail(const char* message);
 /* Do the work on the main thread and wait for it. The program's thread is
  * the only caller: the main thread never waits for the program. */
