@@ -588,6 +588,46 @@ class CallableFlowState {
 		}
 	}
 
+	/* Evaluate each left operand before its right. A short-circuit RHS joins
+	 * the state in which it ran with the one in which it was skipped. */
+	private int evaluateBinary(Node root, CallableValueSemantics values, CallableBoundaryContext context) {
+		Vector<Node> nodes = [root];
+		Vector<int> phases = [0];
+		Vector<CallableFlowSnapshot> skipped = [];
+		Vector<int> leftAbis = [];
+		int abi = 0;
+		while (nodes.length > 0) {
+			Node node = nodes.get(nodes.length - 1);
+			int phase = phases.pop();
+			bool conditional = node.op == "??" || node.op == "&&" || node.op == "||";
+			if (phase == 2) {
+				nodes.pop();
+				if (conditional) {
+					CallableFlowSnapshot skippedRight = skipped.pop();
+					Vector<CallableFlowSnapshot> outcomes = [skippedRight, self.snapshot()];
+					self.join(outcomes);
+					int leftAbi = leftAbis.pop();
+					abi = node.op == "??" ? self.joinedAbi(leftAbi, abi) : 0;
+				} else { abi = 0; }
+				continue;
+			}
+			phases.push(phase + 1);
+			Node? child = node.left;
+			if (phase == 1) {
+				if (conditional) {
+					skipped.push(self.snapshot());
+					leftAbis.push(abi);
+				}
+				child = node.right;
+			}
+			if (child != null && child.kind == NK_BINARY_EXPR) {
+				nodes.push(child);
+				phases.push(0);
+			} else { abi = self.evaluateExpression(child, values, context); }
+		}
+		return abi;
+	}
+
 	private int evaluateExpression(Node? expression, CallableValueSemantics values, CallableBoundaryContext context) {
 		if (expression == null) { return 0; }
 		/* Context is a read-only view of this flow state's maps. Snapshot/restore
@@ -626,24 +666,7 @@ class CallableFlowState {
 			self.join(branches);
 			return self.joinedAbi(trueAbi, falseAbi);
 		}
-		if (expression.kind == NK_BINARY_EXPR) {
-			int leftAbi = self.evaluateExpression(expression.left, values, currentContext);
-			if (expression.op == "??" || expression.op == "&&" || expression.op == "||") {
-				CallableFlowSnapshot skipped = self.snapshot();
-				int rightAbi = self.evaluateExpression(expression.right, values, currentContext);
-				CallableFlowSnapshot executed = self.snapshot();
-				Vector<CallableFlowSnapshot> outcomes = [];
-				outcomes.push(skipped);
-				outcomes.push(executed);
-				self.join(outcomes);
-				if (expression.op == "??") {
-					return self.joinedAbi(leftAbi, rightAbi);
-				}
-				return 0;
-			}
-			self.evaluateExpression(expression.right, values, currentContext);
-			return 0;
-		}
+		if (expression.kind == NK_BINARY_EXPR) { return self.evaluateBinary(expression, values, currentContext); }
 		if (expression.kind == NK_CAST_EXPR) {
 			return self.evaluateExpression(expression.expr, values, currentContext);
 		}
