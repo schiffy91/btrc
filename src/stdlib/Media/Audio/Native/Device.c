@@ -63,7 +63,11 @@ int btrcAudioOpen(const char *inputId, const char *outputId, int inputs, int out
     stream->rate = rate;
     stream->frames = frames;
     atomic_init(&stream->fault, AudioOK);
-    stream->epoch = atomic_fetch_add_explicit(&nextEpoch, 1, memory_order_relaxed);
+    unsigned long long epochValue = atomic_load_explicit(&nextEpoch, memory_order_relaxed);
+    while (epochValue && !atomic_compare_exchange_weak_explicit(&nextEpoch, &epochValue, epochValue + 1,
+                                                                memory_order_relaxed, memory_order_relaxed)) {
+    }
+    stream->epoch = epochValue;
     if (!stream->epoch) {
         free(stream);
         return AudioFailed;

@@ -37,10 +37,11 @@
 //! On iOS the provider uses AVAudioSession and a RemoteIO output unit. An
 //! input stream requires microphone permission. Ports on the current route
 //! supply output; available input ports can be selected by their UIDs.
-//! @platform android unsupported No provider: the Linux provider is not
-//! selected for Android, whose apps cannot open the kernel's PCM devices and
-//! have no Pulse server. An Android provider would use AAudio, and none is
-//! written yet.
+//! On Android 26 and later, AudioManager enumerates app-visible devices and
+//! AAudio runs low-latency streams. The activity supplies its application
+//! context. Opening a microphone requires the RECORD_AUDIO runtime permission.
+//! @platform android partial AAudio requires API level 26. A device can deny
+//! an exclusive stream or lack an input until a microphone is available.
 
 import Library.Media.Audio.AudioDevice;
 

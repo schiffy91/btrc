@@ -18,7 +18,7 @@ public final class ShimActivity extends Activity {
     private volatile boolean ended;
 
     /** Run the program's main(arguments) to its end; its result. */
-    private static native int nativeMain(String directory, String[] arguments);
+    private native int nativeMain(String directory, String[] arguments);
 
     FrameLayout frame() {
         return frame;

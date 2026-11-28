@@ -149,7 +149,10 @@ static void *run_program(void *context) {
     return NULL;
 }
 
+extern int btrcAudioAndroidInstall(JavaVM *, jobject) __attribute__((weak));
+
 void android_main(struct android_app *app) {
+    if (btrcAudioAndroidInstall && btrcAudioAndroidInstall(app->activity->vm, app->activity->clazz)) _exit(122);
     pthread_mutex_lock(&fixture.lock);
     fixture.activity = app->activity;
     if (!fixture.started) {
