@@ -6,7 +6,7 @@
 // {mangled}_iterValueAt call for the second loop variable) is otherwise
 // untested. Also exercises break and continue over that path.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Pairs<K, V> implements Iterable {
 	private Vector<K> keys;

@@ -1,7 +1,7 @@
 /* Map whose VALUES are class instances: store, look up, and method-call the
  * retrieved object. Exercises has() on present and absent keys. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

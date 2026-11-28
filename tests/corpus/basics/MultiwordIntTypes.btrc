@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Multi-word integer base types from the base_type grammar rule

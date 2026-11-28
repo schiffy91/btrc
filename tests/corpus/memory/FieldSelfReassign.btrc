@@ -4,7 +4,7 @@
  * destroy the object mid-assignment (use-after-free). The object must survive
  * with net rc unchanged. Existing test_keep_fields only reassigns to DIFFERENT
  * objects. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 

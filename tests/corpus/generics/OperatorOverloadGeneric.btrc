@@ -1,7 +1,7 @@
 // Operator overloading on a monomorphized generic class.
 // Box<T>.__add__ must be mangled per type instance so Box<int> + Box<int>
 // and Box<double> + Box<double> resolve to the correct method copies.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box<T> {
 	public T val;

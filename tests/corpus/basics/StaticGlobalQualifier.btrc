@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // File-scope `static` storage qualifier on a global declaration. Distinct from
 // `static` on a LOCAL variable; here the qualifier emits `static int counter`

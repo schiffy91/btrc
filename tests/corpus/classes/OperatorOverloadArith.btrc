@@ -1,7 +1,7 @@
 // Operator overloading: __mul__, __div__, __mod__ on a class.
 // Verifies the class-method path is taken for *, /, % and is NOT
 // shadowed by the numeric div/mod safety helpers.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Vec2 {
 	public int x;

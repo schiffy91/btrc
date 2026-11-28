@@ -3,7 +3,7 @@
  * a mangled Holder_Thing_destroy callee -- a distinct code path from a plain
  * non-generic delete. The generic destructor runs __del__ and frees the
  * struct, but does NOT release the contained value (documented limitation). */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int boxAlive = 0;
 int objAlive = 0;

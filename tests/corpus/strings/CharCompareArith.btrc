@@ -1,7 +1,7 @@
 // char relational comparison and char arithmetic with int promotion:
 // the digit/letter-classification idioms (ch - '0', ch >= 'a' && ch <= 'z',
 // (char)(c - 32)).
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Relational comparison of char literals

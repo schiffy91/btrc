@@ -3,7 +3,7 @@
  * search permission is still removed, a symlink entry is unlinked rather than
  * followed, and a substituted temporary directory is refused. */
 import Library.System.FileSystem;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 #include <unistd.h>

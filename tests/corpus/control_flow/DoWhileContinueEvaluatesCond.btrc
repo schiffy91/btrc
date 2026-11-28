@@ -1,7 +1,7 @@
 // do-while where `continue` must still fall through to the condition test
 // (a self-hosted compiler that emits continue as a jump skipping the condition
 // would loop forever or terminate early). Also mutates state in the condition.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int i = 0;

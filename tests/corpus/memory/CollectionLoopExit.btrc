@@ -3,7 +3,7 @@
  * Vector<Obj>; break/continue must still release the collection and its
  * elements. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 

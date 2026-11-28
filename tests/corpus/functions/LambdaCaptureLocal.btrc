@@ -1,7 +1,7 @@
 // Lambda capturing a LOCAL variable by value (env-struct capture), invoked
 // directly. A capturing lambda cannot be stored in a bare __fn_ptr because that
 // C-compatible pointer has no environment slot; the analyzer rejects the loss.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int identity(int value) { return value; }
 

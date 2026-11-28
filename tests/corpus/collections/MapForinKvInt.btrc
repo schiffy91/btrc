@@ -2,7 +2,7 @@
  * using BOTH the key and the value. Exercises iterGet + iterValueAt with
  * non-string types (only string-key kv iteration was tested). */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

@@ -1,7 +1,7 @@
 /* Generic class parameterized by a simple enum type: Box<Color>. Verifies an
  * enum value stored as T round-trips through the field and compares correctly
  * after get(). */
-import Library.Testing;
+import Library.Testing.Expect;
 
 enum Color { RED, GREEN, BLUE };
 

@@ -4,7 +4,7 @@
  * owned by the caller and must free with no leak. Exercises the interaction of
  * return-value ARC ownership with the try-stack pop on both the normal and the
  * caught paths. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 

@@ -1,7 +1,7 @@
 // Modulo with float operands routes through the integer modulo helper,
 // truncating both operands to int before the operation. This pins down the
 // (lossy but deterministic) behavior of '%' on floats.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// 5.5 % 2.0 -> 5 % 2 -> 1 (operands truncated to int).

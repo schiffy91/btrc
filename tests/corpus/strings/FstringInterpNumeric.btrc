@@ -1,5 +1,5 @@
 // f-string interpolating float/double (%f), long (%ld), and a negative int.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// float / double use %f

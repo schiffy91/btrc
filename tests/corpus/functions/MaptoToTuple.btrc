@@ -1,7 +1,7 @@
 // Vector.mapTo<U> projecting elements to a tuple element type, accessed via
 // the ._0 / ._1 / ._2 tuple fields.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 (int, int) withSquare(int x) { return (x, x * x); }
 

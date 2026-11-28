@@ -2,7 +2,7 @@
 // break) from inside a for-in over a range. Tests the interaction of multi-way
 // branching with loop control as a unit.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int sum = 0;

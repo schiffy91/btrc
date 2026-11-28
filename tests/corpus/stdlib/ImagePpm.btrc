@@ -1,7 +1,7 @@
 /* Binary PPM P6 round-trips, comments/CRLF, and adversarial header bounds. */
 import Library.Media.Image;
 import Library.System.FileSystem;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <signal.h>
 #include <sys/resource.h>

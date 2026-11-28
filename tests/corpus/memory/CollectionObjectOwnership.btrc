@@ -1,6 +1,6 @@
 /* Stdlib collections retain class elements they store. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int liveItems = 0;
 

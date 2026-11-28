@@ -1,5 +1,5 @@
 import Library.Crypto.Primitives.AESGCM;
-import Library.Testing;
+import Library.Testing.Expect;
 
 class GCMVector {
 	class Bytes hex(string value) {

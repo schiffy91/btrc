@@ -1,7 +1,7 @@
 /* sort and sortBy past one sixteen-element run: merged runs stay sorted and
  * stable across every width, for odd sizes, reversed and repeated input. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

@@ -3,7 +3,7 @@
  * declared type. Exercises the IR generator's special-cased toString branch
  * (class-defined toString falls through to class dispatch) interacting with
  * inheritance/override. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Base {
 	public int v;

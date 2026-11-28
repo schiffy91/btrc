@@ -3,7 +3,7 @@
  * pushed/popped per iteration without drift over many iterations and that the
  * accumulated counts are exact. No corpus test puts a complete try/catch (not just
  * a bare throw) inside a loop with per-iteration throws. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int caught = 0;

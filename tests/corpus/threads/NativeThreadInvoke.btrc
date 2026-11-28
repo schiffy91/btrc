@@ -1,7 +1,7 @@
 /* A foreign thread created with pthread_create enters btrc code through
  * __btrc_native_thread_invoke, which runs the callback and then releases that
  * thread's runtime state; the callback's result crosses back by pointer. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <pthread.h>
 

@@ -9,7 +9,7 @@
  * program is its own child. */
 import Library.System.Process;
 import Library.System.CLI;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main(Vector<string> args) {
 	CLIArgs cli = CLIArgs.from(args);

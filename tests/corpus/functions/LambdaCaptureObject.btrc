@@ -1,7 +1,7 @@
 // Lambda capturing a class-instance (object reference) local and reading a
 // field through it. Exercises pointer capture in the closure struct, and
 // that a later-created lambda reads the live field value.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box {
 	public int v;

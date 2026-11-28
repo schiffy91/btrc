@@ -2,7 +2,7 @@
  * Each delegates to the same-named libc function; this exercises the
  * method-shadows-libc-symbol resolution path. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	float pi = Math.PI();

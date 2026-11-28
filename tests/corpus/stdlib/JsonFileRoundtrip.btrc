@@ -3,7 +3,7 @@
  * in-memory strings. Hermetic: a fresh temp dir, removed at the end. */
 import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_jsonf");

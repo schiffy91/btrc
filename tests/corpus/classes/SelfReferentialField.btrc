@@ -2,7 +2,7 @@
 // list out of class instances, then traversed by following the field. The
 // algorithms/ corpus builds lists with raw C structs; this builds one purely
 // from btrc classes.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class LNode {
 	public int val;

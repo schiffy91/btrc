@@ -2,7 +2,7 @@
  * values and logic only, so every target runs it. */
 import Library.Hardware.USB.USBDescriptors;
 import Library.Hardware.USB.USBVirtualDevice;
-import Library.Testing;
+import Library.Testing.Expect;
 
 /* A function that answers one vendor request and counts what it is given. */
 class CountingFunction implements IUSBFunction {

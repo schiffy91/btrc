@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Float scientific / exponent notation

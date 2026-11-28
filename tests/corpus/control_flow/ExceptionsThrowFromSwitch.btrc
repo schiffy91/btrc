@@ -2,7 +2,7 @@
  * No corpus test combines `switch` with `throw`/`try`. A switch case generates its
  * own break/jump structure, so a throw escaping a case (instead of breaking) is a
  * distinct, untested interaction held identical across both compilers here. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 // classify wraps a switch in a try; case 2 throws (no break), others break.
 int classify(int x) {

@@ -2,7 +2,7 @@
  * Existing Map tests only use .put / .get; the subscript lowering for Map
  * is a distinct code path. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

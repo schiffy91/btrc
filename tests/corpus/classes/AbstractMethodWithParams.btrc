@@ -1,7 +1,7 @@
 /* An abstract method that takes parameters, overridden in a subclass and
  * invoked directly. (Corpus abstract methods were all zero-arg.) Also checks a
  * concrete parameterized method inherited from the abstract base. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 abstract class Op {
 	public abstract int apply(int x);

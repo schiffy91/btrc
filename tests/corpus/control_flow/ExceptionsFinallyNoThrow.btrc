@@ -2,7 +2,7 @@
  * Existing test_try_finally only throws; nothing pins down that finally executes
  * on the normal-exit path of a bare try/finally. Also checks finally observes the
  * try block's side effects (sequencing). */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int v = 0;

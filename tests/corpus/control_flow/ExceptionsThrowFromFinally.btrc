@@ -5,7 +5,7 @@
  *   (a) try/finally (no catch) whose try threw AND whose finally also throws ->
  *       the finally's value wins over the pending rethrow.
  *   (b) try completes normally but finally throws -> outer frame catches it. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// (a) finally-only: try throws "first", finally throws "from-finally";

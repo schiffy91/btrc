@@ -2,7 +2,7 @@
  * for a present key). putIfAbsent must NOT overwrite an existing key but DOES
  * insert a new one. The miss / no-op paths were not explicitly asserted. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

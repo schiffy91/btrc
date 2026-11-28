@@ -2,7 +2,7 @@
  * toVector() walks head->next building a Vector. Both untested on the real
  * linked List (Vector-backed "list" tests don't cover the node chain). */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

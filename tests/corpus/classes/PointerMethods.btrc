@@ -1,5 +1,5 @@
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Bag {
 	public Vector<int> items = [];

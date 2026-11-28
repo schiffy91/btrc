@@ -1,7 +1,7 @@
 // String concatenation with '+' nested inside larger expressions and a
 // ternary. '+' on strings is special-cased to a tracked concat helper; the
 // nested/ternary forms stress evaluation order and intermediate tracking.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	bool flag = true;

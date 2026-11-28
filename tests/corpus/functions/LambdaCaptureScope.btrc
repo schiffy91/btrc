@@ -3,7 +3,7 @@
 // or a nested lambda's parameter) is not a capture where that binding is
 // visible, even when an outer local of the same name exists.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int redeclaredInSpawn() {
 	int values[2] = {1, 2};

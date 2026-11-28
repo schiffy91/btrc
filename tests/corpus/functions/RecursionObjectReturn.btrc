@@ -1,7 +1,7 @@
 // Recursion whose return type is a non-primitive (Vector and a class
 // instance) — exercises ARC + recursion interaction.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 // recursively build a descending Vector<int>
 Vector<int> countdown(int n) {

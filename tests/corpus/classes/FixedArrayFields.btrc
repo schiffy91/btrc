@@ -1,7 +1,7 @@
 /* Fixed-size instance arrays own embedded class storage.  Both ordinary and
  * monomorphized generic class layouts must retain the declarator bound rather
  * than flattening the field into a nullable pointer. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class FixedBuffer {
 	public int values[2];

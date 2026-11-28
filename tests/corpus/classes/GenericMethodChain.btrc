@@ -1,6 +1,6 @@
 // A method on a generic class that returns `self` for chaining (a monomorphized
 // self-return). Combines method chaining with generics across two instantiations.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Acc<T> {
 	public T sum;

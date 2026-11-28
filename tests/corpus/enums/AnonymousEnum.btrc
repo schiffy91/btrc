@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // Anonymous enum: grammar allows an optional name (enum { A, B };).
 enum { A, B, C };

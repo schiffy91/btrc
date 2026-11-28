@@ -3,7 +3,7 @@
 // ends, the outer `i` must be restored (not clobbered by the inner declaration).
 // The for-in lowering emits index temps + a fresh loop-var per loop, so same-name
 // nesting stresses scope/temp-name uniqueness.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int total = 0;

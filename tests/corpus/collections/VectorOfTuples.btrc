@@ -1,7 +1,7 @@
 /* Tuple as a collection element: push / get / iterate a Vector<(int,string)>.
  * No test stores tuples in a collection. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

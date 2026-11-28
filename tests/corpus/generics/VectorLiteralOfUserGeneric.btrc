@@ -5,7 +5,7 @@
  * path for user-generic elements (each element a `new Box<int>(...)` evaluated
  * into the literal). */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box<T> {
 	public T v;

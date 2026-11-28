@@ -2,7 +2,7 @@
 // where one collection result feeds directly into the next map call.
 // (Existing map tests use only verbose-function / named-function forms.)
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Vector<int> xs = [1, 2, 3];

@@ -7,7 +7,7 @@
 import Library.Crypto.Hash.SHA256;
 import Library.Crypto.Primitives.AESGCM;
 import Library.Crypto.Primitives.ChaCha20;
-import Library.Testing;
+import Library.Testing.Expect;
 
 class LongMessages {
 	class Bytes pattern(int count, int multiplier, int offset) {

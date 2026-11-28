@@ -6,7 +6,7 @@
 
 import Library.Crypto.Keys;
 import Library.Crypto.Primitives.SystemRandom;
-import Library.Testing;
+import Library.Testing.Expect;
 
 Bytes vector(string text) {
 	Bytes? value = Bytes.fromHex(text);

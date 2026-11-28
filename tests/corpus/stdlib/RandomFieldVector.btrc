@@ -2,7 +2,7 @@
  * shuffle must preserve the multiset (same elements, possibly reordered) and
  * choice must return a member. Deterministic via a fixed seed. */
 import Library.Core.Math.Random;
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Deck {
 	public Vector<int> cards;

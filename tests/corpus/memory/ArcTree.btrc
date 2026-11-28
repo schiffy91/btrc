@@ -1,5 +1,5 @@
 /* ARC tree test: binary search tree with refcounted nodes */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int nodeCount = 0;
 

@@ -1,7 +1,7 @@
 // Short-circuit evaluation must SKIP the right-hand side: || does not
 // evaluate RHS when LHS is true, && does not evaluate RHS when LHS is false.
 // Verified via a side-effecting function whose call count is observed.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int calls = 0;
 

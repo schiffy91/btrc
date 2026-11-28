@@ -1,5 +1,5 @@
 /* Test #include "file.btrc" directive */
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include "includehelpers/IncludeHelper.btrc"
 

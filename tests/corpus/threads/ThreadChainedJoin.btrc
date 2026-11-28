@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 // A thread's join() result is captured by a later spawn (pipelined threads).
 int main() {
 	Thread<int> a = spawn(() => {

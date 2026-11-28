@@ -1,7 +1,7 @@
 // Increment/decrement and compound assignment on a class field. A field
 // access target takes a distinct lowering path (field load/store) from a
 // bare local variable.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Counter {
 	public int n;

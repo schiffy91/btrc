@@ -1,6 +1,6 @@
 import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
-import Library.Testing;
+import Library.Testing.Expect;
 
 class BoundedLineReadTest {
 	class void writeBytes(string path, Bytes bytes) {

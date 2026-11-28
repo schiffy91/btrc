@@ -6,7 +6,7 @@
  * test_windows_terminal.py. */
 import Library.System.Terminal;
 import Library.System.Terminal.TerminalPasswordInput;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <errno.h>
 #include <fcntl.h>

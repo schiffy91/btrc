@@ -3,7 +3,7 @@
  * constructs+reads; test_tuple_whole_reassign only reassigns a LOCAL. The
  * combination of (assign a whole tuple to a class field) followed by
  * (mutate a sub-field on a class-field tuple lvalue) is untested. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box {
 	public (int, int) p;

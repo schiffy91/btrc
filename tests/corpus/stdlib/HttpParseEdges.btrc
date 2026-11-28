@@ -5,7 +5,7 @@
  *                  header name lower-cased for lookup. */
 import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPRequest;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	HTTPServer srv = HTTPServer(0);

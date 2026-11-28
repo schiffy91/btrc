@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 // spawn of a lambda with NO return statement (void body); join() returns nothing.
 // Cross-thread side effects are observed through globals.
 int g = 0;

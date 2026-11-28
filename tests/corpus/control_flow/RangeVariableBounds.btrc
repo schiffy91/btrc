@@ -2,7 +2,7 @@
 // test uses integer literals, so a compiler that special-cases constant folding
 // could pass those while breaking variable bounds. Also asserts the bound
 // variables are not mutated by the loop.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// range(lo, hi) with both bounds in variables: 2..7

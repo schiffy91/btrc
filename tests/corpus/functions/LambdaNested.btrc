@@ -1,7 +1,7 @@
 // Nested closures: a lambda whose block body defines and invokes an inner
 // lambda that captures both the outer parameter and an outer local. The
 // inner closure re-captures the fresh local on each outer invocation.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int a = 10;

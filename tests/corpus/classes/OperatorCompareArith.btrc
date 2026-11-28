@@ -1,7 +1,7 @@
 // Comparison and arithmetic operator overloading beyond __add__/__sub__/__neg__/__eq__:
 // __lt__, __gt__, __le__, __ge__, __ne__, __mul__, __div__, __mod__ are all wired
 // in the compiler's op_map but were unexercised by the corpus.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Money {
 	public int x;

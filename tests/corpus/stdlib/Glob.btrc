@@ -5,7 +5,7 @@
  * every platform. */
 import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <glob.h>
 #include <stdio.h>

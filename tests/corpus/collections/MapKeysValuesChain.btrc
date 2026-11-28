@@ -2,7 +2,7 @@
  * usable with the full Vector API. Hash-map iteration order is unspecified,
  * so we sort the keys before asserting order. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

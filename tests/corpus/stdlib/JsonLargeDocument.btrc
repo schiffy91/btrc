@@ -1,7 +1,7 @@
 /* Closure-sized regression: completion and byte-stable round-trips matter;
  * wall-clock timing intentionally does not form part of the contract. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class JsonClosureFixture {
 	class string storePath(int index) { return "/nix/store/" + Strings.fromInt(index).padLeft(4, '0') + "-semu-runtime-dependency"; }

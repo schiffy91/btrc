@@ -1,7 +1,7 @@
 // `continue` inside a switch that is inside a loop. In C, continue skips to the
 // loop's next iteration (it does NOT merely exit the switch). The analyzer
 // tracks loop_depth vs break_depth separately, so this binding is subtle.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int sum = 0;

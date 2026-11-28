@@ -2,7 +2,7 @@
 // they stay in registers: an adjusted parameter read inside nested finally
 // regions, a loop result assigned before a single try, and a once-initialized
 // conditional window copied into a generated call operand.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Pump {
 	public int rounds = 0;

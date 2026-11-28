@@ -2,7 +2,7 @@
 // membership. The List for-in path only appears in memory/bench tests; a
 // focused control-flow ordering assert is missing.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// List<int> preserves insertion order under for-in

@@ -1,6 +1,6 @@
 // substring clamping for out-of-range arguments: negative start clamps to 0,
 // and a length exceeding the remaining characters clamps to the end.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	string s = "abc";

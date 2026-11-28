@@ -2,7 +2,7 @@
  * __btrc_eq codegen for bool differs from int. No collection test in the
  * suite stores or compares booleans. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

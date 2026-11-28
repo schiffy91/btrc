@@ -1,6 +1,6 @@
 // Float division produces a fractional result (the __btrc_div_double path),
 // distinct from integer division which truncates.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	float r = 7.0 / 2.0;

@@ -2,7 +2,7 @@
  * put()/take() across int, float and string instantiations. Verifies plain
  * value-copy correctness of T through field assignment, beyond the magic
  * comparison helpers. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Cell<T> {
 	public T v;

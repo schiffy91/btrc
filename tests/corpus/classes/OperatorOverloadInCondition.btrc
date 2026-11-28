@@ -2,7 +2,7 @@
 // of an if, a while loop, and a ternary -- not just as standalone bool
 // values or combined with &&/||. The class comparison result must drive
 // control flow.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class M {
 	public int x;

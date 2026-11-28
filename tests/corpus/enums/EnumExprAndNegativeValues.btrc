@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // Negative explicit value and a non-literal expression value.
 enum E { NEG = -1, ZERO = 0, SUM = 1 + 2 };

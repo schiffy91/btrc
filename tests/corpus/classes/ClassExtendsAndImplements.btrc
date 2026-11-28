@@ -1,7 +1,7 @@
 /* The README's canonical example: a class that both extends an abstract base
  * AND implements an interface. Circle overrides the abstract area(), provides
  * the interface's draw(), and inherits the concrete kind() from Shape. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 interface Drawable {
 	string draw();

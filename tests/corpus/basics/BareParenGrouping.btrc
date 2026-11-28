@@ -3,7 +3,7 @@
 // cast-follow set excludes these operators for a bare IDENT, so `(a) + b`
 // is `a + b`, never a cast of `+b`. A regression here would silently
 // miscompile arithmetic that happens to wrap a single identifier in parens.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int a = 5;

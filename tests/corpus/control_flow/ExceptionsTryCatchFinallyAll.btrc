@@ -5,7 +5,7 @@
  * finally runs unconditionally after the if/else), so it deserves its own test.
  * Asserts both clauses run, catch-then-finally order, and the non-throwing
  * fall-through path still runs finally. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Throwing path: catch runs, then finally runs.

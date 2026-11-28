@@ -1,6 +1,6 @@
 import Library.Media.Image;
 import Library.UI.Canvas;
-import Library.Testing;
+import Library.Testing.Expect;
 
 class UiSemanticTest {
 	class bool hasEvent(UIEventBatch batch, UIEventKind kind) {

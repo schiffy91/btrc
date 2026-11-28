@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 typedef int Score;
 

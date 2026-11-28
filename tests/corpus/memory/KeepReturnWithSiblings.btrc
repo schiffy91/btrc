@@ -1,7 +1,7 @@
 /* keep-return of a managed local that coexists with OTHER managed locals: the
  * returned local must be skipped by scope/return release (ownership transfers
  * to the caller) while the siblings are released normally. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 

@@ -2,7 +2,7 @@
 // supported (ClassInfo.constructor is a single slot). The idiomatic way to
 // emulate multiple constructor arities is a single constructor with default
 // parameter values. This pins that behavior across several call arities.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Pt {
 	public int x;

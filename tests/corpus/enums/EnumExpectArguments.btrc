@@ -1,7 +1,7 @@
 // Enum values passed to a `long long` parameter: a field, a bare constant and
 // a qualified constant are each staged in one call-operand temporary, of the
 // same C type in both compilers (the c_output_parity manifest pins this C).
-import Library.Testing;
+import Library.Testing.Expect;
 
 enum Status { OK = 200, ERR = 500 };
 

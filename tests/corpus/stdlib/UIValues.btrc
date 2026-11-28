@@ -1,6 +1,6 @@
 import Library.Media.Image;
 import Library.UI.Canvas;
-import Library.Testing;
+import Library.Testing.Expect;
 
 UISelect requireSelect(UISelect? descriptor) {
 	if (descriptor == null) {

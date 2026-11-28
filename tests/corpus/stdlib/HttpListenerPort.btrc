@@ -5,7 +5,7 @@
  * timeout. */
 import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPSocket;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <errno.h>
 

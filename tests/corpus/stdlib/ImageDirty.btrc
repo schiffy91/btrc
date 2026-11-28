@@ -2,7 +2,7 @@
  * widens one box while on, and copyRegionFrom restores from a same-sized
  * image. Writes straight to `data` are reported through markDirty. */
 import Library.Media.Image;
-import Library.Testing;
+import Library.Testing.Expect;
 
 void verifyDefaultsOff() {
 	Image image = Image(16, 8);

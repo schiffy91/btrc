@@ -1,7 +1,7 @@
 /* User generic nested inside a user generic: Box<Box<int>> and a
  * Pair<Box<int>, Box<string>>. Verifies nested-monomorphization ordering
  * (inner instance emitted before outer) and read-back through two layers. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box<T> {
 	public T v;

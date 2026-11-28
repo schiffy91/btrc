@@ -3,7 +3,7 @@
  * list-literal var decl with for-in — across two instantiations (int and
  * string). The type parameter is used in fields/simple methods; the control
  * flow uses concrete types (every method is re-emitted per instantiation). */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Calc<T> {
 	public T seed;

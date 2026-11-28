@@ -1,6 +1,6 @@
 /* Nullable ownership operations are null-safe, and assigning null into a
  * managed field releases the field's previous reference before clearing it. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 

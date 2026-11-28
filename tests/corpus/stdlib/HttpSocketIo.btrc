@@ -4,7 +4,7 @@ import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPSocket;
 import Library.Net.HTTP.HTTPRequest;
 import Library.Net.HTTP.HTTPResponse;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <fcntl.h>
 #include <poll.h>

@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 /* Each tuple shape below is spelled only at file scope (or only inside a
  * sizeof operand), so its typedef must come from the global declarations. */

@@ -1,7 +1,7 @@
 /* keep-return on an interface method: an interface method signature may carry a
  * leading `keep` qualifier, and the implementing class provides a `keep`
  * return. Exercises the ARC interaction with interface-declared returns. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Thing {
 	public int v;

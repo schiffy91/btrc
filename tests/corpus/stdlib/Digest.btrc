@@ -1,5 +1,5 @@
 import Library.Crypto.Hash;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Fnv1a32 text = Fnv1a32();

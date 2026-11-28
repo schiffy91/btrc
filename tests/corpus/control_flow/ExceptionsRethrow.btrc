@@ -1,7 +1,7 @@
 /* Re-throw from within a catch block: catch one message, throw a wrapped message
  * that an OUTER try catches. Exercises throwing while already unwinding the inner
  * frame, and an f-string built from the caught value as the new thrown value. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int innerSeen = 0;

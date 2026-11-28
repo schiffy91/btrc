@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// const type qualifier on local declarations

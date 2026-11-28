@@ -1,7 +1,7 @@
 // Lambda capturing a `string` local (non-primitive, ref-counted capture
 // field). Mirrors test_lambda_capture_value_semantics but for string:
 // the closure snapshots the captured string at creation time.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	string prefix = "hi-";

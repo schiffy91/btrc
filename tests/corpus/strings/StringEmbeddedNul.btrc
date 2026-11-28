@@ -1,5 +1,5 @@
 // Embedded \0 truncates the byte view: strings are NUL-terminated.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	string s = "ab\0cd";

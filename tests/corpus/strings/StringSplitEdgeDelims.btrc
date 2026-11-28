@@ -1,7 +1,7 @@
 // Strings.split preserves empty fields on both sides of an explicit delimiter,
 // matching conventional split-with-separator semantics.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Leading delimiter -> leading empty segment preserved

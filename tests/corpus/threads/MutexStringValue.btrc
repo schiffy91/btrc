@@ -1,6 +1,6 @@
 /* A Mutex holding a string retains each stored value and releases the
  * one it replaces (__btrc_mutex_string_retain / __btrc_mutex_string_release). */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Mutex<string> label = Mutex("first");

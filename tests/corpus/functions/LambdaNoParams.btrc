@@ -1,6 +1,6 @@
 // Zero-parameter lambda used outside spawn(): stored in a `var` and in an
 // explicit __fn_ptr<int> local with no parameters, then called.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	var k = () => 42;

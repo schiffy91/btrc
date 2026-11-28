@@ -3,7 +3,7 @@
  * BASE version of the overridden method, even when invoked on a subclass
  * instance. Base.describe() calls self.kind(); on a Sub instance it still uses
  * Base.kind (10), not Sub.kind (20). */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Base {
 	public int kind() { return 1; }

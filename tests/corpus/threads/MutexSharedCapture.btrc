@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 // A Mutex<int> is captured by multiple spawned threads that all mutate the
 // shared value through it (Mutex + ARC-capture + thread interaction together).
 // Bounds are deterministic even though the exact final value is race-dependent.

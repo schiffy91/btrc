@@ -1,6 +1,6 @@
 // Integer division truncates toward zero and modulo sign follows the
 // dividend (C99 semantics), including the negative-operand edge matrix.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Division truncates toward zero, not floor.

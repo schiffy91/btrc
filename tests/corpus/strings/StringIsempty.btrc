@@ -1,7 +1,7 @@
 // string.isEmpty() on a string receiver (helper __btrc_isEmpty).
 // The corpus tests isEmpty only on List/Map/Set; isBlank is tested on strings
 // but isEmpty (which is true ONLY for "", unlike isBlank) is not.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Empty string -> true.

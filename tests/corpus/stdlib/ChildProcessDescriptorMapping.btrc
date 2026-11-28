@@ -2,7 +2,7 @@ import Library.System.FileSystem;
 import Library.System.Process;
 import Library.System.FileSystem.IO;
 import Library.System.CLI;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <dirent.h>
 

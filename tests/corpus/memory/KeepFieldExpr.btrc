@@ -2,7 +2,7 @@
  * increments the field target's refcount; the extra retain is observable
  * because the object survives a release/destruction that would otherwise reach
  * zero, and only a final matching release drops it to zero. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 

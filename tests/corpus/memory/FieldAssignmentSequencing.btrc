@@ -1,7 +1,7 @@
 /* Managed field assignment evaluates receiver/RHS once and retains a borrowed
  * new value before releasing the old one, so sole-owner self-assignment is
  * safe. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 int receiverCalls = 0;

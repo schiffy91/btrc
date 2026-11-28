@@ -1,7 +1,7 @@
 // Property get/set dispatch through a heap (new-allocated, pointer) receiver.
 // Every property test in the corpus uses a stack-allocated (dot receiver)
 // object; this exercises the distinct ->-receiver get/set lowering path.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box {
 	private int w;

@@ -1,6 +1,6 @@
 /* `delete` of an object held in another object's field destroys it through
  * that owner's edge (__btrc_arc_destroy_edge) and leaves the field null. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 

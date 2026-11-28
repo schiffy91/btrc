@@ -1,7 +1,7 @@
 /* Generic Result<T,E> returned from a function (the headline error-handling
  * pattern). Exercises both the Ok and Err paths through a function return. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Result<T, E> {
 	private bool _ok;

@@ -1,5 +1,5 @@
 // Test forward function declarations and mutual recursion
-import Library.Testing;
+import Library.Testing.Expect;
 
 // Forward declare is_even so is_odd can call it
 bool isEven(int n);

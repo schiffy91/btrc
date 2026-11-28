@@ -4,7 +4,7 @@
  * class's T while still being a generic method, exercising the combined
  * {classArgs, methodArgs} type-map where T resolves from the class and U is
  * monomorphized but unused-in-return. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box<T> {
 	public T v;

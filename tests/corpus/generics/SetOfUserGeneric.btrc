@@ -2,7 +2,7 @@
  * Exercises __btrc_eq / __btrc_hash over a monomorphized user-generic struct
  * pointer as a Set member. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box<T> {
 	public T v;

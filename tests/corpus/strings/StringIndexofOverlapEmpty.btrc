@@ -1,5 +1,5 @@
 // indexOf / lastIndexOf with overlapping matches and an empty needle.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// overlapping "aa" inside "aaa": first at 0, last at 1

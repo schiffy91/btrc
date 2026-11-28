@@ -1,7 +1,7 @@
 // Field initializers read class scope: a constructor parameter of the same
 // name does not shadow the global they name, here or in a subclass whose
 // constructor runs the inherited initializers.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int total = 1000;
 int count = 3;

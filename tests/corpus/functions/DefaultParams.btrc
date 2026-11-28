@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 int add(int a, int b = 10) { return a + b; }
 

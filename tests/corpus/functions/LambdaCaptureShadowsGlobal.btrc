@@ -1,7 +1,7 @@
 // A lambda or spawn captures a local, parameter or loop variable even when a
 // global of the same name exists: in a module the capturing module never
 // imports (shadowhelpers/ShadowGlobals.btrc), or in this file.
-import Library.Testing;
+import Library.Testing.Expect;
 
 import ./shadowhelpers/ShadowGlobals.btrc
 import ./shadowhelpers/ShadowUse.btrc

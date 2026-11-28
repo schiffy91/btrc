@@ -1,6 +1,6 @@
 /* A very large requested length clamps to the remaining suffix without signed
  * overflow in start + length. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Expect.strEq("abc".substring(1, 2147483647), "bc");

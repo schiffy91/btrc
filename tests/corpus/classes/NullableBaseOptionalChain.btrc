@@ -2,7 +2,7 @@
  * optional chaining (?.). Method dispatch through the nullable base resolves
  * STATICALLY to the base method; when the reference is null the ?. chain is
  * skipped safely. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

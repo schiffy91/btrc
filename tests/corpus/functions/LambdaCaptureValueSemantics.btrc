@@ -1,7 +1,7 @@
 // Capture-by-value semantics: a lambda capturing a local snapshots the
 // value at creation time; mutating the outer local afterward does NOT
 // change what the lambda sees.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int v = 5;

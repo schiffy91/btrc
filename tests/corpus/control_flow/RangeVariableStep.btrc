@@ -2,7 +2,7 @@
 // builds a per-iteration `step>0 ? i<end : i>end` ternary and `i+=step`;
 // a literal step folds the ternary, but a variable step exercises the real
 // runtime branch (both positive and negative directions).
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// negative variable step: 10, 8, 6, 4, 2  -> 5 iterations

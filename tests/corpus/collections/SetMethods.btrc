@@ -1,6 +1,6 @@
 // Test Set functional methods: filter, any, all, forEach
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 bool isEven(int x) { return x % 2 == 0; }
 

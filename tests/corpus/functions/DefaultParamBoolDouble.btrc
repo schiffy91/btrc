@@ -1,7 +1,7 @@
 // Default parameter values of bool and double type (the corpus only tests
 // int and string defaults). Covers a free function with a bool and a double
 // default, and a method on a heap class with a bool default.
-import Library.Testing;
+import Library.Testing.Expect;
 
 double scaleBy(int x, bool round = false, double factor = 2.5) {
 	double v = x * factor;

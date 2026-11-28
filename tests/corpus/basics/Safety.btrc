@@ -1,5 +1,5 @@
 // Test runtime safety features: charAt bounds, div/mod by zero checks
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// charAt bounds check (normal access)

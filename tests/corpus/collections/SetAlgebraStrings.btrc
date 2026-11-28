@@ -3,7 +3,7 @@
  * corpus uses Set<int>; string elements exercise the strcmp/hash-of-bytes
  * comparison path that no test currently covers. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

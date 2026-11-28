@@ -3,7 +3,7 @@
  * Confirms the Err branch holds the structured error, dispatching through a
  * subclass, and the Ok branch holds the value. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Result<T, E> {
 	private bool _ok;

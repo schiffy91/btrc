@@ -5,7 +5,7 @@ import Library.Hardware.HID;
 import Library.Hardware.USB.USBDescriptors;
 import Library.Hardware.USB.USBHID;
 import Library.Hardware.USB.USBVirtualDevice;
-import Library.Testing;
+import Library.Testing.Expect;
 
 /* A device with numbered reports: input report 1 counts, feature report 2 is
  * kept, and output report 3 sets the next count. */

@@ -1,7 +1,7 @@
 /* Runtime string helpers no other corpus program reaches: the built-in
  * string split method (__btrc_split) and toString on unsigned long
  * (__btrc_ulongToString) and long double (__btrc_longDoubleToString). */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	string csv = "red,green,blue";

@@ -3,7 +3,7 @@
  * scan backward for the last separator. */
 import Library.System.FileSystem;
 import Library.System.Platform;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Normal case (baseline).

@@ -4,7 +4,7 @@
  * full-length view (NUL terminator appended once at the end), distinct from
  * toString which stops at the first embedded NUL. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	/* appendRaw with an explicit pointer + byte count. */

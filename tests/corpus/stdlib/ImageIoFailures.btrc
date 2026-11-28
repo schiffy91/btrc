@@ -3,7 +3,7 @@ import Library.System.FileSystem.IO;
 import Library.Media.Image;
 import Library.System.FileSystem;
 import Library.System.Platform;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_image_io_failures");

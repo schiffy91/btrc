@@ -2,7 +2,7 @@
  * Both the outer and inner collections, and all elements, must be released
  * exactly once on the early-exit path. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 

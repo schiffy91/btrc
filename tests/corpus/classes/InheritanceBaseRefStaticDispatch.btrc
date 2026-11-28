@@ -2,7 +2,7 @@
  * DECLARED type, not its runtime type. Assigning a Dog into an Animal-typed
  * variable and calling speak() invokes Animal.speak (the base "..."), never
  * Dog.speak. This pins btrc's no-virtual-dispatch contract. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Animal {
 	public string name;

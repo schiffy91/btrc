@@ -1,7 +1,7 @@
 /* Base64 against RFC 4648's vectors, binary data, and malformed input. Pure
  * btrc, so every target runs it. */
 import Library.Core.Bytes.Base64;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Vector<string> plain = ["", "f", "fo", "foo", "foob", "fooba", "foobar"];

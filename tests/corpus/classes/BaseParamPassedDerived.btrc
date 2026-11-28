@@ -2,7 +2,7 @@
  * static dispatch follows the parameter's DECLARED type. announce() takes an
  * Animal and calls speak(); given a Dog it still returns the base result,
  * pinning static dispatch across a call boundary. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Animal {
 	public string speak() { return "base"; }

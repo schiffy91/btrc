@@ -2,7 +2,7 @@
  * factor, EVERY inserted key must still resolve (rehash / % cap math is a
  * prime self-host divergence point). Then a remove + backward-shift check. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

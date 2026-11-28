@@ -2,7 +2,7 @@
 // argument is omitted (per-call evaluation, NOT evaluate-once). A side-effecting
 // default expression (a global counter bumped by nextId()) pins this semantic:
 // each defaulted call advances the counter, while an explicit arg does NOT.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int counter = 0;
 

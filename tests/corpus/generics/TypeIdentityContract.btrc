@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 typedef int A_int;
 typedef int A_int_p1;

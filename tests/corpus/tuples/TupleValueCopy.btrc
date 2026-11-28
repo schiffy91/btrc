@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	(int, int) a = (1, 2);

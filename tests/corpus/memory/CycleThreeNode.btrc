@@ -1,7 +1,7 @@
 /* Three-node reference cycle (A -> B -> C -> A) collected by the trial-deletion
  * cycle collector at scope exit. Extends the 2-node coverage in test_arc_graph
  * to a longer ring. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int nodeCount = 0;
 

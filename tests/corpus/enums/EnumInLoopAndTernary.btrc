@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // Enum constants used as a C-style for-loop bound (compile-time int constant)
 // and selected via a ternary expression.

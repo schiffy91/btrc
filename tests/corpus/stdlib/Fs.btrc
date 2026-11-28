@@ -2,7 +2,7 @@
  * round-trip through the FileSystem facade. */
 import Library.System.FileSystem;
 import Library.System.Platform;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <string.h>
 

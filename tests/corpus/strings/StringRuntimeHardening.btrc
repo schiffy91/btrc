@@ -1,6 +1,6 @@
 /* Runtime-helper boundary and UTF-8 validity behavior through public methods. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Expect.intEq("abc".find("", 3), 3);

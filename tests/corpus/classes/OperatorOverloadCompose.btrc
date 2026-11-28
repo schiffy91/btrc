@@ -1,7 +1,7 @@
 // Composing overloaded operators: chained __add__ (a + b + c), mixing
 // __neg__ with __add__/__sub__ in one expression, and overloaded __eq__
 // results combined inside a logical && expression.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Vec2 {
 	public int x;

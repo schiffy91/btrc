@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Tuple field access as an f-string expr operand. Reference f-string

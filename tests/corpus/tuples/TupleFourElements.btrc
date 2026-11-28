@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 (int, float, string, bool) makeQuad() { return (1, 2.5f, "x", true); }
 

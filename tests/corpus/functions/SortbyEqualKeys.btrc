@@ -1,7 +1,7 @@
 // Vector.sortBy with duplicate / equal keys: the comparator returns false
 // for equal elements, and the sorted result groups equal keys correctly.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// many duplicates, ascending

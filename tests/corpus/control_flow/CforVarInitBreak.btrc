@@ -1,7 +1,7 @@
 // var declaration in a C-for init combined with break/continue. Existing
 // var-in-for-init coverage does not combine inferred-type loop vars with
 // break or continue.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// `var i = 0` infers int; break out early

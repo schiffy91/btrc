@@ -2,7 +2,7 @@
  * all() is vacuously true, any() is false, sum() is 0, reduce() returns the
  * init, filter/map produce empty, forEach does not crash. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

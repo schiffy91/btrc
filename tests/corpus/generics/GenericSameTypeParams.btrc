@@ -1,7 +1,7 @@
 /* Same concrete type for multiple distinct type params: Pair<int,int> and
  * Pair<string,string>. The degenerate equal-args case can collapse mangling or
  * dedup, so this verifies both fields remain independently usable. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Pair<A, B> {
 	public A first;

@@ -2,7 +2,7 @@
  * subclasses in a Vector<Failure>, then iterate and read the per-subclass `code`
  * field plus the inherited toString() in a loop. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Failure {
 	public string message;

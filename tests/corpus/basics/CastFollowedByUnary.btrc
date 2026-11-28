@@ -2,7 +2,7 @@
 // cast-follow set includes '-', '~', '*', '&', '!', so the cast binds to the
 // unary operand: (int)-d casts -d, (long)*p casts *p, etc. Existing tests only
 // cover a cast followed by a binary operator, never a unary operand.
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdint.h>
 

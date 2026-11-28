@@ -1,5 +1,5 @@
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 // Simple (int-backed) enum used as a collection element type.
 enum Color { RED, GREEN, BLUE };

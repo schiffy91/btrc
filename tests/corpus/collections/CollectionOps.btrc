@@ -1,6 +1,6 @@
 // Test List.map(), List.extend(), Set.unite/intersect/subtract
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int doubleIt(int x) { return x * 2; }
 

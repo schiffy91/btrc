@@ -3,7 +3,7 @@
  * arguments into the reference graph, so an a<->b cycle formed via
  * Holder<Node>.val is reclaimed at scope exit (unlike a collection-held cycle,
  * which leaks). */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int nodeCount = 0;
 

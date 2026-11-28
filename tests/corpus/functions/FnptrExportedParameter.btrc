@@ -1,7 +1,7 @@
 // A top-level function whose public C prototype directly names a callback
 // type. The callback typedef must be emitted before that prototype; otherwise
 // the generated C is ill-formed even though uses inside function bodies work.
-import Library.Testing;
+import Library.Testing.Expect;
 
 bool acceptsCommand(unsigned int command, void* data) { return command == 18 && data == null; }
 

@@ -1,6 +1,6 @@
 // Function-pointer typedef names must remain valid C identifiers when their
 // signatures contain C-style multi-word primitive types.
-import Library.Testing;
+import Library.Testing.Expect;
 
 void swapCallback(void* display, unsigned long drawable) {
 	Expect.isTrue(display == null);

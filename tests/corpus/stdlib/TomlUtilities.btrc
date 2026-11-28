@@ -1,7 +1,7 @@
 /* TOML standalone helpers: key / value / unquote / sectionName / tableArrayName
  * / stripInlineComment, plus rootMap stopping at the first section header. */
 import Library.Core.Data.TOML;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// key / value split on the first structural '='.

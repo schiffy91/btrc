@@ -4,7 +4,7 @@
  * collection living INSIDE a user generic as the T argument, including a second
  * monomorphization Box<Vector<string>>. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box<T> {
 	public T v;

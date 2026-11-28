@@ -1,6 +1,6 @@
 // while/do-while/if conditions using non-boolean integer expressions
 // (C truthiness: while(n) loops while n != 0).
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// while on a bare int: counts down to zero

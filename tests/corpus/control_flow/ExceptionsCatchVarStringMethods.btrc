@@ -4,7 +4,7 @@
  * message via Strings.split. Also contrasts a typed `catch (string e)` against an
  * untyped `catch (e)` to confirm both bind the same usable string. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Typed catch: the bound variable supports every string method.

@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Animal {
 	public string name = "";

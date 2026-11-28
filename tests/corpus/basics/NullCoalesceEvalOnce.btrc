@@ -1,7 +1,7 @@
 // Null-coalescing (??) returns the LHS when it is non-null and must
 // evaluate the LHS expression EXACTLY once (the lowering uses a temp).
 // Also covers chained a ?? b ?? c.
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <string.h>
 

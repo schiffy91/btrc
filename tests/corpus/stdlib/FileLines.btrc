@@ -4,7 +4,7 @@
  * Hermetic: a single temp file under a fresh temp dir, removed at the end. */
 import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_file_lines");

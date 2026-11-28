@@ -1,7 +1,7 @@
 /* The same capability encoding is used by control records and probe challenges. */
 import Library.System.Daemon.DaemonControl;
 import Library.System.Daemon.DaemonControlProtocol;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

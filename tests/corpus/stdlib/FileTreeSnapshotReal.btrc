@@ -3,7 +3,7 @@ import Library.System.FileSystem;
 import Library.System.FileSystem.FileSystemHandles;
 import Library.System.FileSystem.FileTree;
 import Library.System.FileSystem.IO;
-import Library.Testing;
+import Library.Testing.Expect;
 
 FileRevision snapshotTree(string path, FileTreeLimits limits) {
 	FileTreeSnapshotOpen opened = FileSystem.openFileTreeSnapshot(path, limits);

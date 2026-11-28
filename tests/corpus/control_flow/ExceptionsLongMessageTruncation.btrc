@@ -2,7 +2,7 @@
  * message longer than 1023 chars is truncated to exactly 1023 when caught. This
  * pins the truncation boundary (and that the message survives a function-boundary
  * throw) so the reference and self-hosted compilers agree on the cutoff. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 string repeat(string ch, int n) {
 	string s = "";

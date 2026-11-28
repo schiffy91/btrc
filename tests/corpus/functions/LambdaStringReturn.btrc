@@ -1,7 +1,7 @@
 // Verbose lambdas with explicit non-int return types (string, double),
 // held in explicitly-typed __fn_ptr locals and invoked. String results are
 // captured into a `string` local so the == lowers to a real string compare.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	var label = string function(int n) {

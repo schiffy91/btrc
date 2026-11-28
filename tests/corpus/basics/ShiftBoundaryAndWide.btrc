@@ -1,7 +1,7 @@
 // Shift by large/boundary amounts and shifts on wider (long long) integer
 // types that must not truncate to int width. Also arithmetic right shift of a
 // negative value. long long, not long: long is 32 bits on Windows (LLP64).
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Large int shift within 32-bit range.

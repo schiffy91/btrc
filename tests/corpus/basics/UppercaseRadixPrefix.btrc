@@ -1,7 +1,7 @@
 // Uppercase radix prefixes 0X (hex) and 0O (octal), plus lowercase hex digit
 // letters (a-f). The grammar permits 0[xX], 0[oO], 0[bB]; the corpus covers
 // 0x/0o/0b/0B but never 0X or 0O, and never a hex literal with lowercase a-f.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// uppercase 0X prefix with mixed-case hex digits

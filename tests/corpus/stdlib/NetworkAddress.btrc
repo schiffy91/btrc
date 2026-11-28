@@ -1,6 +1,6 @@
 /* IPv4 addresses and networks as values: no sockets, so every target runs it. */
 import Library.Net.Sockets.IPv4Address;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	IPv4Address? parsed = IPv4Address.parse("192.168.50.23");

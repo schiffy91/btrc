@@ -2,7 +2,7 @@
  * fromRaw copies an explicit byte count, and free() nulls the buffer so a second
  * free() (or __del__ after an explicit free) is a no-op. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// fromRaw copies exactly n bytes from a C buffer.

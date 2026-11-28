@@ -1,5 +1,5 @@
 /* Test ARC basics: constructor rc=1, destructor field release, keep/release */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int nodeCount = 0;
 

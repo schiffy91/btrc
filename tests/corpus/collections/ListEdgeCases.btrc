@@ -1,6 +1,6 @@
 // Test List edge cases: pop bounds, slice negative indices, operations near boundaries
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// ---- slice with negative indices ----

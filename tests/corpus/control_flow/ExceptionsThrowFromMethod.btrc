@@ -1,7 +1,7 @@
 /* throw from inside a class METHOD and from inside a CONSTRUCTOR, caught by the
  * caller. The corpus only ever throws from free functions; this exercises the
  * method/constructor frames (self as an implicit pointer arg) on the throw path. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Validator {
 	public int limit;

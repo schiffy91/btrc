@@ -1,7 +1,7 @@
 /* readBytes returns the whole file, NUL bytes included, and nothing for a
  * missing path. */
 import Library.System.FileSystem;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

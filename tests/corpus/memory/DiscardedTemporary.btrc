@@ -1,6 +1,6 @@
 /* A `new` expression used as a bare statement owns its result for the full
  * expression. ARC releases that result immediately after evaluation. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 

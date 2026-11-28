@@ -2,7 +2,7 @@
 // stored value DIFFERS from the assigned value, observed by reading back through
 // the getter. Exercises branching control flow inside `set` plus a get/set
 // read-back, distinct from the corpus's fixed-arithmetic setter.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Volume {
 	private int v;

@@ -1,6 +1,6 @@
 // Named arguments to a METHOD on a `new`-allocated heap object (pointer self),
 // with defaulted params skipped/reordered.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box {
 	public int v;

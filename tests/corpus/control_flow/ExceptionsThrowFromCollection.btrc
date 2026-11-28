@@ -3,7 +3,7 @@
  * produce the thrown value, exercising temp lifetime on the throw path. The
  * corpus only throws literals and simple variables. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box {
 	public string message;

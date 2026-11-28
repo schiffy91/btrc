@@ -1,6 +1,6 @@
 // Unary plus is a no-op; bitwise NOT on nonzero/boundary values;
 // logical NOT chaining and double-negation.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Unary plus is a no-op.

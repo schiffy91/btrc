@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // switch on a rich enum's .tag using Enum.Variant tag constants as labels,
 // reading the payload inside the matching case.

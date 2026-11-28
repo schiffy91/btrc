@@ -3,7 +3,7 @@
 import Library.System.FileSystem;
 import Library.System.FileSystem.FileSystemHandles;
 import Library.System.FileSystem.IO;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <errno.h>
 #include <fcntl.h>

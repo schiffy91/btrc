@@ -1,7 +1,7 @@
 /* Array<T>: fixed-size array — get/set/fill/contains/indexOf/swap/reverse and
  * for-in via the Iterable protocol. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Array<int> a = Array(5);

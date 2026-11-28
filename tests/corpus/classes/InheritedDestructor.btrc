@@ -3,7 +3,7 @@
  * btrc contract: __del__ is dispatched statically by the deleted variable's
  * declared type, so only Sub's __del__ fires here (the base __del__ is not
  * chained in). */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int baseDel = 0;
 int subDel = 0;

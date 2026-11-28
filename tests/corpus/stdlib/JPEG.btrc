@@ -1,6 +1,6 @@
 import Library.Media.Image.JPEG;
 import Library.Media.Image.Pixels;
-import Library.Testing;
+import Library.Testing.Expect;
 
 Bytes oriented(Bytes bytes, int orientation) {
 	var prefix = Bytes.fromHex("ffd8ffe1002245786966000049492a000800000001001201030001000000");

@@ -1,7 +1,7 @@
 // Ternary whose branches are class-typed results of overloaded operators.
 // The ternary's type is inferred from the true branch; both branches must
 // lower so the chosen class value is returned correctly.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Vec2 {
 	public int x;

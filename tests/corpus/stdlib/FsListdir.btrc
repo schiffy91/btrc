@@ -3,7 +3,7 @@
  * point most callers use is never invoked. Hermetic: a fresh temp dir with two
  * known files, removed at the end. ('.' and '..' are filtered by entries().) */
 import Library.System.FileSystem;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_listdir");

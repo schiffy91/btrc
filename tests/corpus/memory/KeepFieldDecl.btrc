@@ -3,7 +3,7 @@
  * (which respects the refcount, unlike `delete` which force-destroys) leaves
  * the object alive via the kept field; deleting the owner then drops it to
  * zero. Pins the refcount semantics of a keep-qualified field. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 

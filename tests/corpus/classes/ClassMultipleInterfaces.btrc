@@ -1,6 +1,6 @@
 /* A class implementing MULTIPLE interfaces via a comma list
  * (implements A, B). Both interfaces' methods must be provided and callable. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 interface Readable {
 	int read();

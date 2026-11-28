@@ -1,7 +1,7 @@
 /* Span(array) over a class field and a global declared after their use. Each
  * extent is the array's constant bound, including when the field is reached
  * through a retained receiver and passed on as a pointer temporary. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int sum(Span<int> values) {
 	int result = 0;

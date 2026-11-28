@@ -1,7 +1,7 @@
 /* Method-level generic invoked with an INLINE lambda argument (rather than a
  * named function). Exercises lambda-lifting + __fn_ptr<U,T> binding for a
  * monomorphized method instance. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Holder<T> {
 	public T value;

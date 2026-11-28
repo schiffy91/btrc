@@ -2,7 +2,7 @@
  * a C for with a synthesized index var + iterGet; break/continue must target
  * that synthesized loop correctly. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

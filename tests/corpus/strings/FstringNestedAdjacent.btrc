@@ -1,6 +1,6 @@
 // f-string corner cases: nested f-string, adjacent interpolations, the
 // no-interpolation literal path, and a literal percent sign.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// nested f-string inside an interpolation

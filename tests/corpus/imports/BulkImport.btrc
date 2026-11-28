@@ -1,5 +1,5 @@
 import ./helpers/**
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
     Expect.strEq(ImportedMessage.value(), "bulk-import-ok");

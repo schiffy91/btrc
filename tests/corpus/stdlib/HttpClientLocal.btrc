@@ -3,7 +3,7 @@
 import Library.System.FileSystem;
 import Library.Net.HTTP.HTTPClient;
 import Library.System.Platform;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <sys/stat.h>
 

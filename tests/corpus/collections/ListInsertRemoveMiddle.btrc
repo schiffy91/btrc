@@ -2,7 +2,7 @@
  * idx != len branch that rewires cur.prev.next and cur.next.prev.
  * Distinct from the pushFront/pushBack shortcuts at the ends. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

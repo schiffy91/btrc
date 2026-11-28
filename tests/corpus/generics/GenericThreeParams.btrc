@@ -1,7 +1,7 @@
 /* Three type parameters on one class (Triple<A,B,C>). The corpus tops out at
  * two params, so the N-param type-map zip and mangling for 3 params is
  * verified here across a mixed (int,string,bool) instantiation. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Triple<A, B, C> {
 	public A a;

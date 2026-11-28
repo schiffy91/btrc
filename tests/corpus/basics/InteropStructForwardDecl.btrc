@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // A self-referential struct: `struct Node*` is referenced inside the body
 // before the body is complete, exercising the forward-reference path.

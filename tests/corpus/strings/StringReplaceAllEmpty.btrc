@@ -1,7 +1,7 @@
 // Instance-method .replace() with multiple occurrences (replace-all) and with
 // an empty needle (no-op). This lowers to the __btrc_replace C helper, a
 // different code path from the stdlib static Strings.replace.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Replace-all of a single char

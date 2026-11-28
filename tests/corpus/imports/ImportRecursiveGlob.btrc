@@ -1,6 +1,6 @@
 import ./treehelpers/**
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 // `import ./dir/**` — RECURSIVE glob over a genuinely nested directory tree.
 // treehelpers/ holds Top.btrc and a subdirectory deep/Inner.btrc; the `**`

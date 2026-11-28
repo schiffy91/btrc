@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Fixed-size array declaration with [N] suffix on the declared name

@@ -5,7 +5,7 @@
  * like return/break do). The outer frame still receives the re-thrown value.
  * Pinning the exact sequence keeps the reference and self-hosted compilers in sync. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Vector<string> log = [];

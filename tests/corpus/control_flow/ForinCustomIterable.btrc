@@ -2,7 +2,7 @@
 // (iterLen + iterGet). All other for-in tests use built-in collections; the
 // custom-class iterable path is never exercised in the control-flow suite.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Squares<T> implements Iterable {
 	private Vector<T> data;

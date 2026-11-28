@@ -1,7 +1,7 @@
 // Array-of-pointers declaration: T* name[N] — a pointer base type with an
 // array-name suffix. Exercises sizeof (N * sizeof(T*)), indexing into the
 // array, dereferencing through it, and mutation of the pointee.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int a = 1;

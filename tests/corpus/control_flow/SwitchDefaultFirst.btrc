@@ -1,6 +1,6 @@
 // Switch where `default` is NOT the last clause. Order independence of default
 // is C-legal and the emitter emits clauses in source order; untested before.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int pick(int x) {
 	int r = -99;

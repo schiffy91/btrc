@@ -1,6 +1,6 @@
 // `break` inside a switch that is inside a loop only exits the switch, NOT the
 // loop. The loop keeps iterating. Distinct from a standalone switch test.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int n = 0;

@@ -3,7 +3,7 @@
  * refcount, destroying at zero, and nulls the field expression. Assigning an
  * existing local into a field does rc++, so release of the field then leaves
  * the local's reference intact. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 

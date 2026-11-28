@@ -3,7 +3,7 @@
  * the INHERITED base-class __del__ exactly once. Existing inheritance+destructor
  * tests all require BOTH classes to define __del__; this pins the inherited-only
  * case. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int baseD = 0;
 

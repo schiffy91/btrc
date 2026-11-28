@@ -6,7 +6,7 @@
  *   - a missing '=' or a bad variable name throws;
  *   - redact replaces a sensitive substring. */
 import Library.System.Process;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Empty string must be quoted to '' (a bare empty word would vanish).

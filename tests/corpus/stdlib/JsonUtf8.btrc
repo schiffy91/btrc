@@ -1,7 +1,7 @@
 /* JSON output preserves valid UTF-8 and replaces each malformed input byte
  * independently with U+FFFD. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class JsonUtf8Fixture {
 	class string bytes(Vector<int> values) {

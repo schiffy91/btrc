@@ -1,6 +1,6 @@
 /* A free-function keep parameter guards the call; the destination field owns
  * the stored reference after the call returns. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 

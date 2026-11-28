@@ -1,7 +1,7 @@
 /* Regression: GCC/Darwin -O2 used to discard these inlined constructor stores
  * when every lowered call result was unconditionally volatile. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class CallSnapshot {
 	public int first;

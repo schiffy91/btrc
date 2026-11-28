@@ -1,7 +1,7 @@
 // Immediately-invoked lambda expressions (IIFE): a lambda literal called
 // inline at its definition site, both as an expression-body initializer and
 // a block-body, plus nested directly inside a larger expression.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// expression-body IIFE used as an initializer

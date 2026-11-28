@@ -1,6 +1,6 @@
 // Test isEmpty(), insert(), string reverse/removePrefix/removeSuffix
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// ---- List.isEmpty() ----

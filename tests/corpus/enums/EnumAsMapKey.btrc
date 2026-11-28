@@ -1,5 +1,5 @@
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 // Simple (int-backed) enum used as the KEY type of a Map<Color, int>.
 // This exercises the enum eq/hash path on the KEY side, which is a distinct

@@ -1,6 +1,6 @@
 // Auto-property { get; set; } full round-trip: set then re-read, read-modify-write,
 // and independent backing storage across two distinct instances.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Account {
 	public int balance { get; set; }

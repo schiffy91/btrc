@@ -1,6 +1,6 @@
 /* Generic instantiated with float/bool/char type args (not just int/string).
  * Verifies monomorphization and value-copy for non-int scalar type params. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box<T> {
 	public T v;

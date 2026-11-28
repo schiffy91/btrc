@@ -1,6 +1,6 @@
 /* Date/time values fail closed before C narrowing or floating/integer UB. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <float.h>
 #include <limits.h>

@@ -1,6 +1,6 @@
 // Test range() with negative step and Math.sum/fsum
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <math.h>
 

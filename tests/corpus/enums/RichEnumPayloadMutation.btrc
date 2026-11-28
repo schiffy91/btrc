@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // Writing to a rich enum payload field in place (mutating the union member
 // after construction), exercising IRFieldAccess as an lvalue through the union.

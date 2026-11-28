@@ -1,7 +1,7 @@
 /* Test that __btrc_eq/__btrc_lt/__btrc_gt resolve correctly
  * for user-defined generic classes (int and string variants). */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Bag<T> {
 	public T* data;

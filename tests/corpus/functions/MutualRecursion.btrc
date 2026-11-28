@@ -1,5 +1,5 @@
 // Test recursion patterns: single recursion, deep recursion, Collatz
-import Library.Testing;
+import Library.Testing.Expect;
 
 // ---- Single recursion: factorial ----
 int factorial(int n) {

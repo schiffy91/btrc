@@ -1,7 +1,7 @@
 /* Math rounding methods: float and double helpers preserve their declared
  * precision; round/truncate cast a libc result to int. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// ceil rounds up toward +inf

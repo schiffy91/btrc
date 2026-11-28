@@ -8,7 +8,7 @@ import Library.Net.HTTP.HTTPUrl;
 import Library.Net.HTTP.HTTPStatus;
 import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPRequest;
-import Library.Testing;
+import Library.Testing.Expect;
 
 /* Malformed or incomplete chunk streams decode to an empty string. */
 string decodeChunkedText(string body) {

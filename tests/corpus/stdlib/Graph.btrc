@@ -3,7 +3,7 @@ import Library.System.CLI;
 import Library.System.FileSystem;
 import Library.System.Graph;
 import Library.System.FileSystem.IO;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <string.h>
 

@@ -3,7 +3,7 @@
  * VALUES, but never as a Map KEY -- this exercises __btrc_hash / __btrc_eq over
  * a monomorphized user-generic struct pointer on the key path. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box<T> {
 	public T v;

@@ -1,7 +1,7 @@
 // btrc uses STATIC dispatch for plain class inheritance: a method call resolves
 // against the variable's declared type, not the runtime type of the value. This
 // pins that semantic (the self-hosted compiler must replicate it).
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Animal {
 	public Animal() {}

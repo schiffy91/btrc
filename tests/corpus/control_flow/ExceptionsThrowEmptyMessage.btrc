@@ -1,7 +1,7 @@
 /* Throwing an EMPTY string (zero-length payload). test_exceptions_long_message_
  * truncation pins the upper boundary (2000 chars truncate to 1023); this pins the
  * lower boundary: throwing "" must be caught as an empty string of length 0. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	bool caught = false;

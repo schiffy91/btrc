@@ -4,7 +4,7 @@
  * push/get/len, for-in over the generic field, and a concrete-Vector local +
  * for-in — across both an int and a string instantiation. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Bag<T> {
 	public Vector<T> items;

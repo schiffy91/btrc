@@ -3,7 +3,7 @@
  * Content-Length taken from the buffer rather than a string scan. */
 import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPResponse;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <sys/socket.h>
 #include <unistd.h>

@@ -1,6 +1,6 @@
 // Default parameters combined with named args that SKIP a defaulted middle
 // parameter, for both a free function and a method with field side effects.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int mix(int a, int b = 2, int c = 3) { return a + b * 10 + c * 100; }
 

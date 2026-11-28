@@ -1,7 +1,7 @@
 // Field defaults and parameter defaults that construct collections of class
 // references use the same pointer representation as their declared types.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Slot {
 	public int key = 0;

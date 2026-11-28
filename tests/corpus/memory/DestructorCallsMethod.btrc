@@ -1,7 +1,7 @@
 /* A `__del__` destructor that calls one of the object's own methods during
  * destruction (self.close()). Fields are still valid inside __del__, and the
  * method runs exactly once per destruction. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int closed = 0;
 

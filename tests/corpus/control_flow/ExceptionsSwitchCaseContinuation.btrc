@@ -2,7 +2,7 @@
  * preserve the pre-switch automatic across the continuation.  Each case is a
  * lexical sequence of its own, so volatility analysis must not flatten or
  * bypass the statements that follow the try/catch. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int value = 0;

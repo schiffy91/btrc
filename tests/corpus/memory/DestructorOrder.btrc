@@ -1,7 +1,7 @@
 /* Deterministic scope-exit destructor ORDER for multiple managed locals:
  * objects are released in REVERSE declaration order. Each __del__ appends its
  * tag to a global; at scope exit the order must be c,b,a. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 string order = "";
 

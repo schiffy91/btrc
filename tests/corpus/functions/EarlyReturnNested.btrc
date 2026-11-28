@@ -1,5 +1,5 @@
 // Early return out of deeply nested blocks/loops.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int firstOver(int lim) {
 	for (int i = 0; i < 100; i = i + 1) {

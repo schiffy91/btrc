@@ -3,7 +3,7 @@
  * test uses exactly one method type param <U>; this verifies the combined-type
  * map and the {class}_{method}_{argA}_{argB} multi-arg mangling for 2 method
  * params across distinct (A, B) combinations. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Conv {
 	public Conv() {}

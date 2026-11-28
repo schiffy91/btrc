@@ -3,7 +3,7 @@
  * classes exercise tuple FIELDS, but a tuple in a method signature routes
  * through a distinct collection path (MethodDecl.return_type) that no other
  * test reaches. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Calc {
 	public Calc() {}

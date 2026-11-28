@@ -2,7 +2,7 @@
  * An outer local keeps a live reference into an a<->b cycle across an inner
  * scope exit; the collector must keep both nodes alive. Once the external
  * reference is released the cycle becomes collectible. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int nodeCount = 0;
 

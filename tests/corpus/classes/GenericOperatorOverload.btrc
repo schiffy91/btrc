@@ -1,7 +1,7 @@
 // Operator overloading on a GENERIC class: __add__ defined on Box<T>, exercised
 // for two distinct monomorphizations (int and double). Combines generics with
 // operator overloading, which no corpus test did.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box<T> {
 	public T v;

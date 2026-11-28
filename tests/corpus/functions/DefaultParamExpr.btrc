@@ -1,6 +1,6 @@
 // Default parameter values that are non-literal expressions:
 // arithmetic over a global const and a call to another function.
-import Library.Testing;
+import Library.Testing.Expect;
 
 const int BASE = 100;
 

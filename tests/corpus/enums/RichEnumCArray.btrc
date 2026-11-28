@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // A fixed-size C array of a rich enum, with element assignment and
 // per-element tag/payload read-back (a stack array, not Vector<RichEnum>).

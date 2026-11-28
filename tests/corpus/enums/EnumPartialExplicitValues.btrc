@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // A member with no explicit value follows strict C enum semantics: the
 // previous member's value plus one.

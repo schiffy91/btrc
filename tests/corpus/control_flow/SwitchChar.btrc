@@ -1,5 +1,5 @@
 // Switch on a char value with char-literal case labels (case 'a':).
-import Library.Testing;
+import Library.Testing.Expect;
 
 int classify(char c) {
 	int r = 0;

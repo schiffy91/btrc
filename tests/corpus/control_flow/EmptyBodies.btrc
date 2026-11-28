@@ -1,7 +1,7 @@
 // Empty loop bodies: while(...){}, for(...){}, for x in range(n){} with no
 // statements. Empty-block lowering is a common edge a self-hosted emitter
 // botches (e.g. emitting `;` vs `{}` and dropping the index update).
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// C-for with empty body: the update clause alone advances i to 5

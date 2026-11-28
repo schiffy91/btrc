@@ -1,5 +1,5 @@
 
-import Library.Testing;
+import Library.Testing.Expect;
 // `parallel for` is a first-class grammar construct that lowers to a sequential
 // for-in. No .btrc language test exercised it before now.
 int main() {

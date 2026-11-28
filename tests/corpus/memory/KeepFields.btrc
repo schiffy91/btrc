@@ -1,5 +1,5 @@
 /* Test field assignment implicit keep: release old, assign, rc++ new */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int alive = 0;
 

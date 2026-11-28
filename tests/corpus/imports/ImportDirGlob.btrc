@@ -1,6 +1,6 @@
 import ./globhelpers/*
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 // `import ./dir/*` — non-recursive directory glob; every .btrc in the directory
 // is spliced in, so symbols from both files resolve.

@@ -3,7 +3,7 @@
  * Vector<float> indexOf was tested elsewhere). Built via push() so the
  * element type is explicit. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

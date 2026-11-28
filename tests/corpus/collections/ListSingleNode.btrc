@@ -2,7 +2,7 @@
  * must reset BOTH head and tail to null. These are the classic
  * `if (prev != null) ... else ...` branches in popBack/popFront. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

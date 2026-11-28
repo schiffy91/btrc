@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // Forward-declare a C library function via `extern`, then call it.
 extern int abs(int n);

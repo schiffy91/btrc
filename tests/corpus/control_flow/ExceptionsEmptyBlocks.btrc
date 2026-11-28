@@ -1,7 +1,7 @@
 /* Degenerate / boundary blocks: empty try body, empty catch body, empty finally
  * body. The codegen must not crash on a try with no statements, and an empty
  * catch must still swallow a throw and continue. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Empty try + empty catch (nothing thrown).

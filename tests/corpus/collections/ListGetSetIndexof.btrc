@@ -2,7 +2,7 @@
  * walking the chain via __btrc_eq. Different code path than Vector's pointer
  * arithmetic. Uses string elements to exercise string equality on List. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

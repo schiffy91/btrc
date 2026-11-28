@@ -1,7 +1,7 @@
 // Chained higher-order methods: the result of one lambda-driven collection
 // call flows directly into the next (filter -> map -> reduce).
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Vector<int> xs = [1, 2, 3, 4, 5, 6];

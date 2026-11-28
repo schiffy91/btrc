@@ -11,7 +11,7 @@ import Library.Net.HTTP.HTTPResponseHeaders;
 import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPRequest;
 import Library.Net.HTTP.HTTPResponse;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// --- HTTPResponse builders: status + content type + body ---

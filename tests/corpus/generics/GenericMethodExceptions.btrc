@@ -2,7 +2,7 @@
  * lowering contract as ordinary methods. In particular, throw statements must
  * never disappear during monomorphization. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int throwingReturnValue() { throw "return-value"; }
 

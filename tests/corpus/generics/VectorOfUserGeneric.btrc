@@ -3,7 +3,7 @@
  * collection, verifying user-generic monomorphization inside the push/get
  * path. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box<T> {
 	public T v;

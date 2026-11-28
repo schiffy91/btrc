@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// a value beyond 32-bit int range needs long long: long is 32 bits on Windows (LLP64)

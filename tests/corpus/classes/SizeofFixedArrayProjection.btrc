@@ -1,6 +1,6 @@
 /* sizeof is unevaluated and must preserve embedded array extents even when
  * the lvalue is projected from an owned temporary receiver. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int sizeofConstructions = 0;
 int sizeofDestructions = 0;

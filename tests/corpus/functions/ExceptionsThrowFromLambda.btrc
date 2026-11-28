@@ -3,7 +3,7 @@
  * constructors, but never from a lifted lambda. Lambdas lower to static functions
  * with a capture struct, so the throw crosses a lifted-function frame — a distinct
  * lowering path pinned here. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Non-capturing lambda that throws on a negative argument.

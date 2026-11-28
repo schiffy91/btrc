@@ -3,7 +3,7 @@
  * path). The needle is built at runtime ("hel" + "lo") so a match proves
  * strcmp rather than literal-pointer identity. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

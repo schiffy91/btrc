@@ -5,7 +5,7 @@
  * payload-store restrictions are checked by test_rich_enum_payload_borrows.py;
  * rebinding an external payload owner remains a separate lifetime gap. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 interface INamed {
 	string name();

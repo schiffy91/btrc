@@ -1,7 +1,7 @@
 // Built-in .toInt()/.toFloat() partial-parse and garbage-input semantics.
 // Built-in numeric conversion parses a leading prefix, yields zero on garbage,
 // and saturates integer overflow deterministically.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Partial parse: leading digits then garbage -> the digits.

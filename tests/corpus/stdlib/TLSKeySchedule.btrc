@@ -1,6 +1,6 @@
 /* RFC 8448 section 3, from the empty PSK to both handshake traffic secrets. */
 import Library.Crypto.Primitives.HKDF;
-import Library.Testing;
+import Library.Testing.Expect;
 import Library.Net.TLS.TLS13Keys;
 
 class HandshakeTrace {

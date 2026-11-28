@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // A btrc class is a reference type that lowers to a C struct pointer.
 // A free function declared to take the class accesses its fields directly;

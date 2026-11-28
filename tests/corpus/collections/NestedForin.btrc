@@ -2,7 +2,7 @@
  * Two synthesized index vars must not collide. break in the inner loop must
  * only exit the inner loop. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

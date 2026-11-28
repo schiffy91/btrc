@@ -1,6 +1,6 @@
 /* Canonical pretty JSON: exact layout, insertion order, and escaping. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	string escapedKey = "key\"\\\n";

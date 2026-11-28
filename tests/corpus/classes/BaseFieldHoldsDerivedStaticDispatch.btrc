@@ -5,7 +5,7 @@
  * and through external field access o.pet — the field-receiver kind the corpus
  * otherwise covers only for locals, parameters, collection elements, and
  * nullables. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Animal {
 	public string speak() { return "base"; }

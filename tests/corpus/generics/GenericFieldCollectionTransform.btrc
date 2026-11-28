@@ -3,7 +3,7 @@
  * collections with a method-level type param producing a different element
  * type. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <string.h>
 

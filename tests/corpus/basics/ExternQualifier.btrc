@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // A file-scope definition...
 int sharedCounter = 5;

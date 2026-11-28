@@ -1,5 +1,5 @@
 // Three-way mutual recursion a -> b -> c -> a, all forward-declared.
-import Library.Testing;
+import Library.Testing.Expect;
 
 bool a(int n);
 bool b(int n);

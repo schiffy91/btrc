@@ -7,7 +7,7 @@ import Library.Net.HTTP.HTTPExchange;
 import Library.Net.HTTP.HTTPRequest;
 import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPSocket;
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <poll.h>
 #include <signal.h>

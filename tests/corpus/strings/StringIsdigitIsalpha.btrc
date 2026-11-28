@@ -1,6 +1,6 @@
 // Whole-string predicates .isDigit() and .isAlpha() on a STRING receiver,
 // on literals, variables and the empty string.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// isDigit on string literals.

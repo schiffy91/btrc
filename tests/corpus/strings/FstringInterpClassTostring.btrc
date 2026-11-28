@@ -1,5 +1,5 @@
 // f-string interpolating a class instance auto-calls its toString().
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Pt {
 	public int x;

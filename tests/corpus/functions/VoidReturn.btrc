@@ -1,6 +1,6 @@
 // void function with an early bare `return;` and a void function
 // that falls off the end with no return statement at all.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int seen = 0;
 

@@ -1,7 +1,7 @@
 // Lambda capturing MULTIPLE distinct locals in one closure (capture-struct
 // field ordering), invoked directly. A bare __fn_ptr has no environment slot,
 // so the analyzer rejects conversions that would discard these captures.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int base = 10;

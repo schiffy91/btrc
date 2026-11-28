@@ -3,7 +3,7 @@
  * ever puts a complete try/catch inside a C-style `for` loop
  * (test_exceptions_try_in_loop); the while and do-while loop bodies are a distinct
  * lowering path for the per-iteration try-stack and are exercised here. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// while loop: throw on a subset of iterations, caught each time, loop runs

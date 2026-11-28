@@ -2,7 +2,7 @@
 // continue skips an entry; break stops iteration mid-map. kv iteration is
 // tested elsewhere but never combined with loop control.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Map<string, int> m = {};

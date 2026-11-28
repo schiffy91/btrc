@@ -1,7 +1,7 @@
 /* Verifies that `finally` runs when control flow escapes a `try` or `catch`
  * block via `return` or `break`, including nested `try`/`finally` blocks and
  * managed return values whose lifetimes cross the `finally` body. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int finCount = 0;
 int destroyedCount = 0;

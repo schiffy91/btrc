@@ -1,6 +1,6 @@
 // for-in over a string (char iteration) with break and continue, comparing
 // against char literals. String iteration is tested only with plain counting.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// count comma-separated parts, stopping at the first 'c'

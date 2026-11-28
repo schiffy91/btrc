@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 int mix(int a, int b = 2, int c = 3) { return a + b * 10 + c * 100; }
 

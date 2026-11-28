@@ -3,7 +3,7 @@
 // local was released first, freeing the object the return expression then used
 // (use-after-free), e.g. `return builder.build();`.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Builder {
 	public Vector<string> parts;

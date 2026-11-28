@@ -2,7 +2,7 @@
 // the safe int div/mod helpers. Exercises that path for positive and
 // negative runtime divisors with C truncation/sign semantics intact.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Runtime divisor in a loop so the value is not a compile-time constant.

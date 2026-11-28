@@ -1,6 +1,6 @@
 // Capturing IIFEs materialize their closure environment at the call site.
 // The environment stores and call remain control-sensitive expressions.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int effects = 0;
 

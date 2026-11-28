@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 // break and continue inside `parallel for` (the analyzer must allow loop control
 // inside the parallel-for body).
 int main() {

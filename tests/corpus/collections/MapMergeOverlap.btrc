@@ -2,7 +2,7 @@
  * other map's values, and new keys are added. Only one thin merge test
  * existed. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

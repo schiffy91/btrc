@@ -1,6 +1,6 @@
 // Arrow lambda with a multi-statement block body, stored both in a `var`
 // and in an explicitly-typed __fn_ptr local, then invoked.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	var clamp = (int x) => {

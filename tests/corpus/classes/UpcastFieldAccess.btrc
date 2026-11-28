@@ -1,7 +1,7 @@
 /* Upcasting a derived instance to its base type via assignment, then reading
  * an inherited field. btrc lays out a subclass parent-first, so a base-typed
  * reference can read the inherited field directly. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class A {
 	public int x;

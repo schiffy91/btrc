@@ -2,7 +2,7 @@
  * from scratch internally, then returns it. Exercises collection-of-method-
  * param construction inside a monomorphized generic method. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Wrap<T> {
 	public T v;

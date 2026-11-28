@@ -3,7 +3,7 @@
  * use a single-param Box<int>; this verifies multi-param mangling of a generic
  * element inside the push/get path. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Pair<A, B> {
 	public A a;

@@ -1,6 +1,6 @@
 import Library.Media.Image.PNG;
 import Library.Media.Image.Pixels;
-import Library.Testing;
+import Library.Testing.Expect;
 
 // The fixtures were written with Python's zlib and struct, one per case. A
 // decodable fixture carries its size and the FNV-1a fingerprint of the RGBA

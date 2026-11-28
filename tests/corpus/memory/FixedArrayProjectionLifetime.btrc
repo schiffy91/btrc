@@ -1,6 +1,6 @@
 /* A raw view into embedded array storage must not outlive its temporary class
  * receiver while an outer index or call still consumes that view. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int holderDestructions = 0;
 

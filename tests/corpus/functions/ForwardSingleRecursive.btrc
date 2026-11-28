@@ -1,6 +1,6 @@
 // Single (non-mutual) forward declaration: the call site appears textually
 // BEFORE the definition, and the function is self-recursive.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int fact(int n);   // forward declaration
 

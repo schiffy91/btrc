@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // Object-like and function-like C preprocessor macros pass through verbatim
 // and expand in the emitted C.

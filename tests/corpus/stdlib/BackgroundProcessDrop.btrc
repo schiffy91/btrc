@@ -3,7 +3,7 @@
  * goes on, nothing is written to stderr, and no child is left. */
 
 import Library.System.Process;
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Server {
 	private BackgroundProcess? process = null;

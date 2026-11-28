@@ -2,7 +2,7 @@
  * replaced ones; free() releases every element. Tracked's constructor and
  * destructor prints prove objects stay alive while the Array holds them. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Tracked {
 	public int id;

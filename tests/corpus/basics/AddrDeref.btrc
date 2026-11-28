@@ -1,7 +1,7 @@
 // Address-of (&) and dereference (*) as expression operators: take a
 // pointer to a local, read through it, and write through it to mutate the
 // original. This is a C-interop test, so raw pointers are intentional.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int x = 7;

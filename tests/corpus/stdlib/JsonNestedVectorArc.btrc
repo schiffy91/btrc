@@ -3,7 +3,7 @@
  * Vector<JSONValue>-of-Vector<JSONValue> when the local vector goes out of scope
  * (recursive teardown, no leak / double-free). */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Hold several JSONValue trees in one vector.

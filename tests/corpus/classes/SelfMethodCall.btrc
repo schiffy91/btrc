@@ -1,7 +1,7 @@
 // Calling sibling methods internally via self.method() — including a private
 // helper invoked from a public method. The corpus only exercised self.<field>,
 // never self.<method>().
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Calc {
 	private int base;

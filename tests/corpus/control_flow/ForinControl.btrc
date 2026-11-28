@@ -1,6 +1,6 @@
 // Test for-in loops over collections with break and continue
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// ---- for-in over Vector<int> with break ----

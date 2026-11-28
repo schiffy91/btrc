@@ -1,7 +1,7 @@
 /* Set algebra beyond unite/intersect/subtract: symmetricDifference,
  * isSubsetOf, isSupersetOf. None of these were tested. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

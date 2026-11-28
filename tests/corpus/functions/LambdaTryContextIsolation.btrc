@@ -1,7 +1,7 @@
 /* A lifted lambda is a separate C function and must not inherit the lexical
  * try depth of the expression that created it. Otherwise its return pops the
  * caller's thread-local try stack; the next try indexes a stale negative frame. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	__fn_ptr<int> callback = () => { return 1; };

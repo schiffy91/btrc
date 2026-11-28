@@ -3,7 +3,7 @@
  * timing checks only assert non-negative / >= a small lower bound (CI clocks
  * are noisy, so no upper bounds). */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// --- Unix epoch conversion (UTC, fully deterministic) ---

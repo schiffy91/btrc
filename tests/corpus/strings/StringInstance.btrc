@@ -1,5 +1,5 @@
 // Test string instance methods (lstrip, rstrip, count, capitalize, etc.)
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// lstrip / rstrip

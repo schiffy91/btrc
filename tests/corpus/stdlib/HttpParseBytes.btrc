@@ -8,7 +8,7 @@
  * Hermetic + deterministic: a request is assembled in memory; no sockets. */
 import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPRequest;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	/* Build a raw request whose body is A NUL B NUL C (5 bytes, two NULs). */

@@ -1,7 +1,7 @@
 /* Uncompressed BMP 24/32-bit layouts: padding, orientation, alpha, and errors. */
 import Library.Media.Image;
 import Library.System.FileSystem;
-import Library.Testing;
+import Library.Testing.Expect;
 
 void putU32(Bytes bytes, int offset, long long value) {
 	bytes.set(offset, (int)(value & 255LL));

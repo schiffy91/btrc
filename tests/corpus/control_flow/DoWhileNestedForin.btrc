@@ -1,6 +1,6 @@
 // do-while with a for-in (range) loop nested inside, and a do-while feeding a
 // returned accumulator. Exercises an inner for-in lowering inside a do-while.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int accumulate() {
 	int total = 0;

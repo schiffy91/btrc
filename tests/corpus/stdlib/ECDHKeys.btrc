@@ -2,7 +2,7 @@
  * EC/SHA256 COUNT 2 and ED/SHA384 COUNT 0. */
 import Library.System.Terminal.Console;
 import Library.Crypto.Primitives.ECDH;
-import Library.Testing;
+import Library.Testing.Expect;
 
 class ECDHVectors {
 	class Bytes hex(string value) {

@@ -1,6 +1,6 @@
 import Library.UI.Native;
 import Library.UI.Native.IWindow;
-import Library.Testing;
+import Library.Testing.Expect;
 
 import ../../fixtures/game_engine/Input.btrc;
 import ../../fixtures/game_engine/GameObject.btrc;

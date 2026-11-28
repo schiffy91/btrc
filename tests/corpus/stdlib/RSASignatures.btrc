@@ -2,7 +2,7 @@
  * Negative PKCS1 and trailer vectors sign the malformed encoded message.
  * Every valid and invalid signature was independently checked with openssl dgst. */
 import Library.Crypto.Primitives.RSA;
-import Library.Testing;
+import Library.Testing.Expect;
 
 class RSAVectors {
 	class Bytes hex(string text) {

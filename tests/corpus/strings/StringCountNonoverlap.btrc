@@ -1,6 +1,6 @@
 // count() non-overlapping semantics: the helper advances p += sublen, so
 // matches do not overlap.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Expect.intEq("aaaa".count("aa"), 2);   // non-overlapping, not 3

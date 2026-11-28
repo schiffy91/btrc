@@ -1,7 +1,7 @@
 /* Interface methods that take parameters (corpus interfaces are all zero-arg).
  * The implementing class must provide matching signatures and the args must be
  * threaded through correctly. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 interface BinaryOp {
 	int apply(int a, int b = 7);

@@ -2,7 +2,7 @@
 // fall-through path that no existing else-if chain test covers (they all end in
 // a trailing `else`). Also confirms a chain whose LAST else-if matches still
 // binds correctly without a trailing else.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// ---- all conditions false, no else -> nothing executes ----

@@ -1,7 +1,7 @@
 /* NIST CAVP 11.0 ECDSA FIPS 186-3 SigVer.rsp, one published
  * passing signature for every supported curve and hash combination. */
 import Library.Crypto.Primitives.ECDSA;
-import Library.Testing;
+import Library.Testing.Expect;
 
 class ECDSAVectors {
 	class Bytes hex(string text) {

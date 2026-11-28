@@ -1,7 +1,7 @@
 /* Math.power with negative exponents exercises the reciprocal (1.0/result)
  * branch; only positive/zero exponents were covered before. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// negative exponent -> reciprocal

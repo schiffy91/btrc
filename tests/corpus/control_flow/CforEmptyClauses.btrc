@@ -1,6 +1,6 @@
 // C-style for with empty/omitted clauses: for(;;), for(;cond;), for(init;;update).
 // The parser allows any clause to be None, but no test omits any clause.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// all three clauses omitted: for(;;) with an explicit break

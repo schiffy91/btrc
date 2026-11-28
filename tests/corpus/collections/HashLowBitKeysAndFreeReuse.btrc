@@ -4,7 +4,7 @@
  * The longest run of occupied slots stays short once the probe start is mixed.
  * free() leaves an empty, usable table. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Map<int, int> map = {};

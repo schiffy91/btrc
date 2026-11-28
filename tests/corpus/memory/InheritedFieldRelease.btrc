@@ -2,7 +2,7 @@
  * field declared in the BASE class must be ARC-released when a Derived instance
  * is destroyed -- whether or not Derived defines its own __del__. Existing
  * managed-field-release tests all use a single, non-inherited class. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int itemAlive = 0;
 

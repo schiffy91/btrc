@@ -1,6 +1,6 @@
 // Switch nested inside a switch (a case body contains another switch). The
 // inner switch's break must target the inner switch, not the outer one.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int dispatch(int a, int b) {
 	int r = -1;

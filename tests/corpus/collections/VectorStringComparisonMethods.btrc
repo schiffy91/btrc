@@ -4,7 +4,7 @@
  * indexOf()/min()/max() are covered for strings elsewhere, but these four
  * methods are only tested on Vector<int>. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

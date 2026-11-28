@@ -1,6 +1,6 @@
 // A function with many parameters (8 ints) plus a mixed-type 6-param
 // function, to exercise C signature emission and positional arg ordering.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int sum8(int a, int b, int c, int d, int e, int f, int g, int h) { return a + b + c + d + e + f + g + h; }
 

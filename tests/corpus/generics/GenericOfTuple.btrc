@@ -1,7 +1,7 @@
 /* Generic class parameterized by a tuple type: Box<(int, string)>. Verifies a
  * tuple stored as T survives a value-copy through the field and the elements
  * are accessible after get(). */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box<T> {
 	public T v;

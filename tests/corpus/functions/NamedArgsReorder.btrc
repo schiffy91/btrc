@@ -1,6 +1,6 @@
 // Named arguments fully out of order and named-after-positional mixes
 // for a 4-parameter function (stresses argument reordering).
-import Library.Testing;
+import Library.Testing.Expect;
 
 int g(int a, int b, int c, int d) { return a * 1000 + b * 100 + c * 10 + d; }
 

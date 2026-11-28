@@ -2,7 +2,7 @@
  * recursion limits, numeric overflow, defined int conversion, and full escape
  * decoding through the shared JSON string parser. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Expect.isTrue(JSONValue.parse("\"line\nbreak\"").isError());

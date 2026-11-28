@@ -1,7 +1,7 @@
 /* Random instances own their streams, and randint handles the full signed-int
  * domain without overflowing its inclusive span calculation. */
 import Library.Core.Math.Random;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Random left = new Random();

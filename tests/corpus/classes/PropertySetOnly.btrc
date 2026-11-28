@@ -2,7 +2,7 @@
 // backing field; the stored value is observable through a separate getter
 // method. Exercises the set-only property form independently of get-only,
 // auto, and get+set properties already covered by the corpus.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Logger {
 	private string last;

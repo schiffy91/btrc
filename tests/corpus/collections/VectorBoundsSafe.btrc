@@ -2,7 +2,7 @@
  * indexOf miss returns -1, slice past the end yields an empty vector, an
  * empty vector reports size 0 / isEmpty, and take/drop clamp to bounds. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

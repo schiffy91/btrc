@@ -1,6 +1,6 @@
 /* TOML.sectionMap + TOML.tableArrayBlocks — section and array-of-tables scans. */
 import Library.Core.Data.TOML;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	string doc = "name = \"desktop\"\n" + "profile = 'work#main' # comment\n" + "\n" + "[displays]\n" + "DP-1 = \"Left\"\n" + "HDMI-1 = \"Right\"\n" + "escaped = \"quote\\\"backslash\\\\tab\\tline\\n\"\n" + "literal = 'quote\"backslash\\tab\\n'\n" + "\n" + "[[layout]]\n" + "display = \"DP-1\"\n" + "position = \"left-of\"\n" + "\n" + "[[layout]]\n" + "display = \"HDMI-1\"\n" + "position = \"right-of\"\n" + "relative_to = \"DP-1\"\n" + "\n" + "[other]\n" + "ignored = \"yes\"\n";

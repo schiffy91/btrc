@@ -1,7 +1,7 @@
 // Optional chaining (?.) short-circuits to a null/zero result on a null
 // receiver, and that result feeds into null-coalescing (??) to supply a
 // fallback. Also verifies the non-null path returns the real field.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Node {
 	public int value;

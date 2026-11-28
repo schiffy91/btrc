@@ -3,7 +3,7 @@
  * both compilers accept Vector<interface>, Vector<class> and Map<string, class>
  * payloads (CL-REQ-UI2-B). The payloads are borrowed: the locals keep them alive. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 interface IProbeView {
 	int identity();

@@ -1,5 +1,5 @@
 // Built-in instance transforms: reverse(), removePrefix()/removeSuffix(), center().
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// reverse

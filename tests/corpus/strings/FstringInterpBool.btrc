@@ -1,5 +1,5 @@
 // f-string interpolating a bool -> ternary lowering to "true"/"false".
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	bool t = true;

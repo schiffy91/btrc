@@ -1,6 +1,6 @@
 // Test Set<T> data structure
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// ---- Set<int>: basic add/contains ----

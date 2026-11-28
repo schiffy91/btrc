@@ -4,7 +4,7 @@
  * is single-quoted). The single .arg() path is covered elsewhere; this exercises
  * the loop in args() and the two-token flag(), plus their quoting in render(). */
 import Library.System.Process;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	/* args() appends a whole Vector; flag() appends "--name" then "value". */

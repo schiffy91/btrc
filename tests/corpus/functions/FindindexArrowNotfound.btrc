@@ -1,7 +1,7 @@
 // Vector.findIndex with arrow-lambda predicates: a not-found result (-1)
 // and a found result returning the correct index.
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Vector<int> xs = [1, 3, 5];

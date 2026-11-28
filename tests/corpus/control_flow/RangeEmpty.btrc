@@ -1,6 +1,6 @@
 // range() degenerate/empty cases with the positive default step:
 // range(0), range(5,5), and range(5,2) (start >= stop) must iterate zero times.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int n = 0;

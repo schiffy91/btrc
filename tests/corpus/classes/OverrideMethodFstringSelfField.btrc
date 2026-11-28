@@ -1,7 +1,7 @@
 /* Combines f-strings + interface implementation + self field access inside an
  * overriding method (the README's Circle.draw() example). The interface method
  * builds its result from an f-string referencing self.<field>. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 interface Drawable {
 	string render();

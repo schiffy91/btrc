@@ -1,6 +1,6 @@
 // Test nested generic types: 2-level and 3-level nesting
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// ---- 2-level: Vector<Vector<int>> ----

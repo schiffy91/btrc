@@ -1,7 +1,7 @@
 // Operator overloading: __ne__ plus relational __lt__/__gt__/__le__/__ge__.
 // Verifies a != b dispatches to __ne__ (not !__eq__) and the four
 // relational operators each map to their own method and return bool.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Money {
 	public int cents;

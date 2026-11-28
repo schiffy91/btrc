@@ -2,7 +2,7 @@
  * over a populated dir (excluding '.'/'..'), and FileSystem.realPath of a
  * created file. Hermetic: everything under a fresh temp dir, removed at the end. */
 import Library.System.FileSystem;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_fs_chmod");

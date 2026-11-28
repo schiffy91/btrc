@@ -5,7 +5,7 @@
  * NOTE: `implements Gettable<T>` (with explicit type args) is a parse error in
  * the reference compiler ("Expected LBRACE, got LT '<'"); only the bare form
  * `implements Gettable` parses, so that is what this test exercises. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 interface Gettable<T> {
 	int tag();

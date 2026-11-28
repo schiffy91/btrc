@@ -7,7 +7,7 @@
  *   - CLIHelp.item where the signature length EXACTLY equals the width (>= width
  *     wrap branch) and an item with an empty description. */
 import Library.System.CLI;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// isOptionValue: a negative number counts as a value, a long flag does not.

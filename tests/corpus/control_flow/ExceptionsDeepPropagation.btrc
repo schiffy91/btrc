@@ -4,7 +4,7 @@
  * try-stack pop discipline across multiple frames and the finally ordering:
  * innermost finally runs first, then the next, then the outer catch. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	Vector<string> log = [];

@@ -1,7 +1,7 @@
 /* Source-visible runtime queries: the compiled target's architecture code
  * (__btrc_target_architecture: 0 other, 1 x86_64, 2 arm64) and the number of
  * live managed strings (__btrc_string_live_count). */
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	int architecture = __btrc_target_architecture();

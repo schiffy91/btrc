@@ -1,7 +1,7 @@
 /* Generic METHOD on a NON-generic class. The class itself has no type params,
  * so the mangling branch where class_args is empty (class_part == class_base)
  * is exercised. Two distinct U instantiations (int and string). */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Util {
 	public Util() {}

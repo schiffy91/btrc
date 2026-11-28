@@ -2,7 +2,7 @@
 // cascades to release a class-typed field, running the child's __del__ exactly
 // once too (no double-free). Also exercises a sibling-field cascade and an
 // independent stack object deleted separately.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int childFreed = 0;
 int parentFreed = 0;

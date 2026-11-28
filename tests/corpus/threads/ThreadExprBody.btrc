@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 // spawn with an arrow lambda whose body is a bare EXPRESSION (no braces, no return).
 int main() {
 	Thread<int> t = spawn(() => 6 * 7);

@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 import Library.Net.TLS.TLS13Records;
 
 class RecordFixture {

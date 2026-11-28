@@ -3,7 +3,7 @@
  * keys and values, stay independent of the source afterwards, and keep
  * working through removals (backward-shift) and growth. */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 #include <stdio.h>
 

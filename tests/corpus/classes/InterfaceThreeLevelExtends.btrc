@@ -1,7 +1,7 @@
 /* Deep interface inheritance chain: interface C extends B extends A. A class
  * that implements the most-derived interface must satisfy ALL transitive
  * method requirements. (Corpus only had a single-level interface extends.) */
-import Library.Testing;
+import Library.Testing.Expect;
 
 interface Levelable {
 	int a();

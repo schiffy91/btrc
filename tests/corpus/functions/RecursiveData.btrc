@@ -1,5 +1,5 @@
 // Test recursive data structures: linked list, tree
-import Library.Testing;
+import Library.Testing.Expect;
 
 class ListNode {
 	public int value;

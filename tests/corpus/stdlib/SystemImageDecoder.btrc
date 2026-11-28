@@ -1,7 +1,7 @@
 import Library.Media.Image.EncodedImage;
 import Library.Media.Image.JPEG;
 import Library.Media.Image.SystemImageDecoder;
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	var source = Image(4, 2);

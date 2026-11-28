@@ -1,7 +1,7 @@
 /* A generic (type-parameterized) method defined on a base class, inherited and
  * called on a subclass instance. Exercises monomorphization combined with the
  * method re-emission that inheritance requires. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Base {
 	public T identity<T>(T x) { return x; }

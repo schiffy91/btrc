@@ -1,7 +1,7 @@
 // Mixing hex/binary/octal literal operands with bitwise ops, plus the
 // bitwise precedence chain: & binds tighter than ^ binds tighter than |,
 // all tighter than && / ||.
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Radix literal operands.

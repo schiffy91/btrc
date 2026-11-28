@@ -1,7 +1,7 @@
 /* A generic class method calls a generic method with an argument of the
  * class's own type parameter. Every specialization of the class passes its
  * own type, and the template itself validates in its own terms. */
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Sizer {
 	public Sizer() {}

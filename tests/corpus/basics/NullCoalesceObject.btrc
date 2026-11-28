@@ -2,7 +2,7 @@
 // lowering picks the C type from an object-typed expression (a distinct
 // path from string/primitive coalescing). Also verifies eval-once when the
 // LHS is a call: maybe() must be evaluated exactly once.
-import Library.Testing;
+import Library.Testing.Expect;
 
 class Box {
 	public int v;

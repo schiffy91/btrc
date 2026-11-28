@@ -1,4 +1,4 @@
-import Library.Testing;
+import Library.Testing.Expect;
 
 // A raw C struct and a btrc class coexisting and interoperating in one program.
 struct CPoint { int x; int y; };

@@ -4,7 +4,7 @@
  * (which must NOT double-free).
  */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int live = 0;
 

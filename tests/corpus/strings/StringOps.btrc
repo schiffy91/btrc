@@ -1,5 +1,5 @@
 // Test string concatenation with + and comparison with ==, !=
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// Basic concatenation

@@ -2,7 +2,7 @@
  * makeInt stringify has no decimal point, negative zero parses to 0, and a large
  * integer stringifies back to its source text (JSONNum.format double->%lld). */
 
-import Library.Testing;
+import Library.Testing.Expect;
 
 int main() {
 	// 2^53 is the largest integer a double represents exactly.
