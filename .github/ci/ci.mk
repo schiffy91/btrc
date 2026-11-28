@@ -218,7 +218,7 @@ test-native-gui: generated-check $(TEST_BTRCC_BUILD)
 # The standalone test-native-gui target above still executes every selected test.
 MACOS_GUI_DIR = build/macos-gui/macos-$(GUI_PARTITION)
 test-shard-gui-macos: generated-check $(TEST_BTRCC_BUILD)
-	$(NIX) $(SHARD_BTRCC) python3 -m tests.harness.gui_shards run --session macos --index $(GUI_PARTITION) --count $(GUI_PARTITIONS) \
+	$(NIX) $(SHARD_BTRCC) python3 -m tests.harness.gui run --session macos --index $(GUI_PARTITION) --count $(GUI_PARTITIONS) \
 		--output $(MACOS_GUI_DIR) --skip-report build/skip-report-native-gui-macos-$(GUI_PARTITION).json \
 		--selectors $(NATIVE_GUI_TESTS) -- $(PYTEST_ARGS) -n $(PYTEST_WORKERS) -m "not e40_qualification"
 	$(NIX) $(SKIP_GATE) build/skip-report-native-gui-macos-$(GUI_PARTITION).json
@@ -245,7 +245,7 @@ GUI_SHARD_TESTS := $(NATIVE_GUI_TESTS)
 test-shard-gui: generated-check gpu-required $(TEST_BTRCC_BUILD)
 	$(NIX) $(SHARD_BTRCC) BTRC_TEST_RUNNER=linux-devcontainer .github/ci/headless-session.sh --$(GUI_SESSION) -- \
 		python3 tests/harness/status_notifier_watcher.py -- python3 tests/harness/session_evidence.py --output $(GUI_SHARD_DIR) -- \
-		python3 -m tests.harness.gui_shards run --session $(GUI_SESSION) --index $(GUI_PARTITION) --count $(GUI_PARTITIONS) \
+		python3 -m tests.harness.gui run --session $(GUI_SESSION) --index $(GUI_PARTITION) --count $(GUI_PARTITIONS) \
 		--output $(GUI_SHARD_DIR) --skip-report build/skip-report-gui-$(GUI_CELL).json \
 		--selectors $(GUI_SHARD_TESTS) -- $(PYTEST_ARGS) -n $(GUI_PYTEST_WORKERS) -m "not e40_qualification"
 	$(NIX) $(SKIP_GATE) build/skip-report-gui-$(GUI_CELL).json

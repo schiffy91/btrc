@@ -2323,7 +2323,7 @@ def test_the_linux_gui_shard_runs_each_session_and_keeps_its_evidence() -> None:
     assert ".github/ci/headless-session.sh --$(GUI_SESSION) --" in recipe
     assert "python3 tests/harness/status_notifier_watcher.py -- python3 tests/harness/session_evidence.py" in recipe
     assert "tests/harness/session_evidence.py --output $(GUI_SHARD_DIR)" in recipe
-    assert "python3 -m tests.harness.gui_shards run" in recipe
+    assert "python3 -m tests.harness.gui run" in recipe
     assert "--selectors $(GUI_SHARD_TESTS) -- $(PYTEST_ARGS)" in recipe
     assert "--index $(GUI_PARTITION) --count $(GUI_PARTITIONS)" in recipe
     assert "BTRC_TEST_RUNNER=linux-devcontainer" in recipe
@@ -2718,7 +2718,7 @@ def test_linux_gui_union_is_required_for_wayland() -> None:
     fetch = next(step for step in job["steps"] if "download-artifact@" in step.get("uses", ""))
     assert fetch["with"]["pattern"] == "gui-partition-ci-linux-gui-${{ matrix.session }}-*"
     assert "merge-multiple" not in fetch["with"]
-    verify = next(step for step in job["steps"] if "tests.harness.gui_shards aggregate" in step.get("run", ""))
+    verify = next(step for step in job["steps"] if "tests.harness.gui aggregate" in step.get("run", ""))
     assert verify["if"] == "always()"
     assert '--count 4 --revision "$GITHUB_SHA"' in verify["run"]
     # The gating Wayland session's union is checked on every push and release tier.
@@ -2880,7 +2880,7 @@ def test_macos_gui_cells_require_complete_coverage_and_retain_exact_evidence() -
     ]
     fetch = next(step for step in coverage["steps"] if "download-artifact@" in step.get("uses", ""))
     assert fetch["with"] == {"pattern": "gui-partition-macos-native-gui-macos-*", "path": "build/gui-partitions/macos"}
-    verify = next(step for step in coverage["steps"] if "tests.harness.gui_shards aggregate" in step.get("run", ""))
+    verify = next(step for step in coverage["steps"] if "tests.harness.gui aggregate" in step.get("run", ""))
     assert verify["if"] == "always()"
     assert '--session macos --count 4 --revision "$GITHUB_SHA"' in verify["run"]
     assert coverage["steps"][-1]["if"] == "always()"
@@ -2891,7 +2891,7 @@ def test_macos_gui_cells_require_complete_coverage_and_retain_exact_evidence() -
     assert "--session macos --index $(GUI_PARTITION) --count $(GUI_PARTITIONS)" in recipe
     assert "$(SKIP_GATE) build/skip-report-native-gui-macos-$(GUI_PARTITION).json" in recipe
     standalone = _makefile_recipe(makefile, "test-native-gui")
-    assert "$(PYTEST) $(NATIVE_GUI_TESTS)" in standalone and "gui_shards" not in standalone
+    assert "$(PYTEST) $(NATIVE_GUI_TESTS)" in standalone and "tests.harness.gui run" not in standalone
 
 
 def test_linux_gui_retains_controller_journals_when_the_job_is_cancelled() -> None:

@@ -36,7 +36,7 @@ def _transpile(
     }
     if frontend == "python":
         if home is not None:
-            command = [sys.executable, "-m", "tests.harness.gui_provider_root", str(home)]
+            command = [sys.executable, "-m", "tests.harness.gui", "provider", str(home)]
         else:
             command = [sys.executable, "-m", "src.compiler.python.main"]
         command.extend(

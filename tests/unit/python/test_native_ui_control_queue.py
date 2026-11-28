@@ -134,7 +134,8 @@ def _run_fixture(tmp_path, request, frontend, sanitized, fixture, marker):
         command = [
             sys.executable,
             "-m",
-            "tests.harness.gui_provider_root",
+            "tests.harness.gui",
+            "provider",
             str(data),
             "--no-cache",
             str(source),

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.gui_shards import NODE_PROPERTY, ROOT, GUIPartition, GUIShardRun
+from tests.harness.gui import NODE_PROPERTY, ROOT, GUIPartition, GUIShardRun
 
 HEAD = "a" * 40
 NODES = [f"tests/unit/python/test_native_example.py::test_case[{i}]" for i in range(12)]
@@ -267,7 +267,7 @@ def test_run_records_original_outcome_and_keeps_all_selected_evidence(tmp_path, 
 
 
 def test_failed_aggregate_retains_explicit_failed_proof(tmp_path, monkeypatch):
-    from tests.harness.gui_shards import main
+    from tests.harness.gui import main
 
     output = tmp_path / "proof.json"
     monkeypatch.setattr(
@@ -295,7 +295,7 @@ def test_failed_aggregate_retains_explicit_failed_proof(tmp_path, monkeypatch):
 
 
 def test_run_cli_preserves_selectors_and_pytest_arguments(tmp_path, monkeypatch):
-    from tests.harness.gui_shards import main
+    from tests.harness.gui import main
 
     seen = []
     monkeypatch.setattr(GUIShardRun, "run", lambda self: seen.append((self.selectors, self.arguments, self.count)))
@@ -514,7 +514,7 @@ def test_runner_admission_precedes_evidence_or_execution(
 @pytest.mark.parametrize("count", [2, 4])
 def test_macos_cells_execute_real_grouped_pytest_and_prove_union(tmp_path, monkeypatch, count):
     """Only synthetic arithmetic runs; no AppKit application or system input."""
-    from tests.harness import gui_shards
+    from tests.harness import gui
     from tests.harness.process_limits import TOOL_TIMEOUT
 
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, timeout=TOOL_TIMEOUT).strip()
@@ -530,7 +530,7 @@ def test_macos_cells_execute_real_grouped_pytest_and_prove_union(tmp_path, monke
         "@pytest.mark.parametrize('value', range(8), ids=lambda value: f'case::{value}@literal')\n"
         "def test_arithmetic(value): assert value + 1 > value\n"
     )
-    monkeypatch.setattr(gui_shards, "ROOT", tmp_path)
+    monkeypatch.setattr(gui, "ROOT", tmp_path)
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(subprocess, "check_output", lambda *args, **kwargs: revision)
     monkeypatch.setenv("PYTHONPATH", str(ROOT))

@@ -6,7 +6,7 @@ import Library.UI.Native.Shim.ShimPainterShaders;
 /* Reaches ShimPainter's shaders (shimPainterVertex and shimPainterPixel) for
  * the shader validation tests. Their module is private to the UI package, so
  * this program compiles against the GUI provider data root
- * (tests/harness/gui_provider_root.py), as the provider fixtures do. */
+ * (tests/harness/gui.py), as the provider fixtures do. */
 int main() {
 	if (!GPUDevice.isAvailable()) {
 		print("SKIP: requires a GPU device");

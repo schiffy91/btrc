@@ -331,7 +331,7 @@ package; the Linux Tray talks to the StatusNotifierItem bus itself and needs no
 GUI seam. The providers' own conformance fixtures, which assert native state
 through their modules (AppKit readback on macOS; the provider's own event queue and a
 stalled `ShimNodeView` on Linux), compile against a test data root whose copy
-of this manifest re-exports them (`tests/harness/gui_provider_root.py`); products
+of this manifest re-exports them (`tests/harness/gui.py`); products
 cannot. Inside the provider,
 `MacOSButton(title, actions)` reports clicks through a
 `MacOSActionQueue(capacity = 256)` (1 to 65536) that wraps the portable

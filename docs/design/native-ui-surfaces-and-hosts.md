@@ -140,7 +140,7 @@ and resume at any of them:
 
 1. **A copy that is still drawn.** `GUI/Linux` is copied to `GUI/Linux/Gtk`
    with its classes renamed (**done**), and tests select it through an alternate data root whose
-   GUI manifest names it for Linux (as `tests/harness/gui_provider_root.py` does
+   GUI manifest names it for Linux (as `tests/harness/gui.py` does
    for white-box fixtures). The SDL provider stays the shipped one. The suite
    passes on the copy before anything changes.
 2. **A GTK window under it.** The copy's window becomes a `GtkWindow`. Its

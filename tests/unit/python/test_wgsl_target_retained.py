@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.gui_provider_root import GUIProviderRoot
+from tests.harness.gui import GUIProviderRoot
 
 REPO = Path(__file__).resolve().parents[3]
 NAGA = shutil.which("naga")
@@ -40,7 +40,7 @@ def compile_wgsl(source: Path, output: Path, data_root: Path | None = None) -> s
     """The emitted C, or None when the program is outside the WGSL subset (D33)."""
     arguments = ["--strict-imports", "--gpu-target", "wgsl", str(source), "-o", str(output)]
     command = (
-        [sys.executable, "-m", "tests.harness.gui_provider_root", str(data_root), *arguments]
+        [sys.executable, "-m", "tests.harness.gui", "provider", str(data_root), *arguments]
         if data_root
         else [sys.executable, "-m", "src.compiler.python.main", *arguments]
     )
