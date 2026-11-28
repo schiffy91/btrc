@@ -1522,6 +1522,7 @@ class GpuLowerer {
 	private IRStructDef uniformBlock(GpuEntryInfo entry, GpuStructInfo block, Map<string, string> structNames) {
 		IRStructDef definition = IRStructDef();
 		definition.name = block.cName;
+		definition.isGpuUniformBlock = true;
 		int end = 0;
 		for member in block.fields {
 			IRStructField field = IRStructField(self.fieldCType(member.type, structNames), member.sourceName);

@@ -560,6 +560,7 @@ class IRStructDef(IRNode):
     fields: list[IRStructField] = field(default_factory=list)
     pack_alignment: int | None = None
     is_union: bool = False
+    is_gpu_uniform_block: bool = False
 
 
 @dataclass
@@ -1913,6 +1914,9 @@ class IRCanonicalRenderer:
                 field_path = f"{path}.{node_field.name}"
                 if isinstance(value, IRModule) and node_field.name == "ordered_type_declarations":
                     encoded[node_field.name] = self._ordered_type_references(value, field_value, field_path)
+                elif isinstance(value, IRStructDef) and node_field.name == "is_gpu_uniform_block":
+                    if field_value:
+                        encoded[node_field.name] = True
                 elif isinstance(value, IRModule) and node_field.name == "gpu_module":
                     # Absent from the dump of a unit without GPU code, so the
                     # frozen dumps of every other program keep their bytes.

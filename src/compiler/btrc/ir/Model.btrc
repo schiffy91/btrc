@@ -961,11 +961,13 @@ class IRStructDef {
      * alignment that must wrap this exact declaration during emission. */
 	public int packAlignment;
 	public bool isUnion;
+	public bool isGpuUniformBlock;
 	public IRStructDef() {
 		self.name = "";
 		self.fields = [];
 		self.packAlignment = 0;
 		self.isUnion = false;
+		self.isGpuUniformBlock = false;
 	}
 }
 
@@ -2230,7 +2232,7 @@ class IRCanonicalRenderer {
 	}
 
 	private void structure(int depth, IRStructDef structure) {
-		self.line(depth, f"struct name={self.quoted(structure.name)} packAlignment={structure.packAlignment}{self.flag("union", structure.isUnion)}");
+		self.line(depth, f"struct name={self.quoted(structure.name)} packAlignment={structure.packAlignment}{self.flag("union", structure.isUnion)}{self.flag("gpuUniformBlock", structure.isGpuUniformBlock)}");
 		self.fields(depth + 1, structure.fields);
 	}
 

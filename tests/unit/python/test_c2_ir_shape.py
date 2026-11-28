@@ -5,6 +5,7 @@ IR directly: the emitter must spell each shape as strict C11, and IRVerifier
 must refuse every violation of the one IRStructField shape invariant.
 """
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -13,10 +14,10 @@ import pytest
 from src.compiler.python.backend.c_emitter import CEmitter
 from src.compiler.python.ir.nodes import (
     CType,
-    GpuDispatchNames,
     IRAddressOf,
     IRBlock,
     IRCall,
+    IRCanonicalRenderer,
     IRCompoundLiteral,
     IRDesignation,
     IRExprStmt,
@@ -37,8 +38,8 @@ from src.compiler.python.ir.nodes import (
 )
 from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from src.compiler.python.ir.verifier import IRVerifier
-from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.unit.python.reference_pipeline import lower_gpu_dispatch
 
 
@@ -285,11 +286,23 @@ def test_const_bit_fields_and_union_forwards_are_valid_shapes() -> None:
 
 def test_lowered_gpu_uniform_records_are_recognized() -> None:
     module = lower_gpu_dispatch(
-        "@gpu\nvoid scale(int[] xs) { int i = gpu_id(); xs[i] *= 2; }\n"
-        "int main() { int[] xs = {1, 2}; scale(xs); return 0; }"
+        "@gpu compute void scale(ElementIndex element, int factor, ReadWriteBuffer<int> values) {"
+        " values[element.index] = values[element.index] * factor; }"
+        "int main() { return 0; }"
     )
-    uniforms = [struct for struct in module.struct_defs if GpuDispatchNames.is_uniforms_record(struct.name)]
-    assert len(uniforms) == 1
-    uniforms[0].fields.append(_field("int", "flag", bit_width=1))
-    with pytest.raises(ValueError, match="GPU"):
-        IRVerifier(module).validate_schema()
+    (entry,) = module.gpu_module.entries
+    (block,) = (record for record in module.gpu_module.structs if record.name == entry.uniform_struct)
+    (uniform,) = (record for record in module.struct_defs if record.is_gpu_uniform_block)
+    assert uniform.name == block.c_name
+
+    # A consumer packing uniforms for an external entry owns the host record alone.
+    ordinary = IRStructDef(name="Ordinary__gpu__GpuUniforms", fields=[_field("int", "flag", bit_width=1)])
+    consumer = _module(uniform, ordinary)
+    IRVerifier(consumer).validate_schema()
+    records = json.loads(IRCanonicalRenderer().render(consumer))["module"]["struct_defs"]
+    assert records[0]["is_gpu_uniform_block"] is True
+    assert "is_gpu_uniform_block" not in records[1]
+
+    uniform.fields.append(_field("int", "flag", bit_width=1))
+    with pytest.raises(ValueError, match="GPU fields cannot"):
+        IRVerifier(consumer).validate_schema()

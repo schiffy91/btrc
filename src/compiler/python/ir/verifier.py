@@ -1443,7 +1443,9 @@ class IRVerifier:
                 raise TypeError("IRStructDef.is_union requires bool")
             if not struct.name:
                 raise ValueError("an untagged record is legal only as an anonymous member")
-            self._validate_record(struct.fields, fam_allowed=not struct.is_union, plain=False)
+            if not isinstance(struct.is_gpu_uniform_block, bool):
+                raise TypeError("IRStructDef.is_gpu_uniform_block requires bool")
+            self._validate_record(struct.fields, fam_allowed=not struct.is_union, plain=struct.is_gpu_uniform_block)
         for tagged in self.module.tagged_union_defs:
             for variant in tagged.variants:
                 for value in variant.fields:

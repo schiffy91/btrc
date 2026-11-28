@@ -924,7 +924,7 @@ class CEmitter {
 
 	private void emitStruct(IRStructDef s) {
 		if (s.name.isEmpty()) { self.shapeError("an untagged record is legal only as an anonymous member"); }
-		self.validateRecordShape(s.fields, !s.isUnion, false);
+		self.validateRecordShape(s.fields, !s.isUnion, s.isGpuUniformBlock);
 		if (s.packAlignment > 0) {
 			self.line("#pragma pack(push, " + Strings.fromInt(s.packAlignment) + ")");
 		}
