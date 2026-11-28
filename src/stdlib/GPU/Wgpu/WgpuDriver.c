@@ -1456,6 +1456,34 @@ static void wg_pipeline_destroy(BtrcGpuPipeline* pipeline) {
     free(pipeline);
 }
 
+/* WebGPU identifies an override declared with @id by its decimal ID. */
+static bool wg_specializations(const BtrcGpuShaderDescriptor* shader, WGPUConstantEntry** result, BtrcGpuError* error) {
+    size_t count = shader->specializationCount;
+    if (count == 0u) { return true; }
+    size_t stride = sizeof(WGPUConstantEntry) + 11u;
+    WGPUConstantEntry* entries = count > SIZE_MAX / stride ? NULL : calloc(count, stride);
+    if (entries == NULL) { wg_fail(error, BTRC_GPU_OUT_OF_MEMORY, "out of memory specializing shader '%s'", shader->name); return false; }
+    char* keys = (char*)(entries + count);
+    for (uint32_t i = 0; i < count; i++) {
+        uint32_t bits = shader->specializationValues == NULL ? 0u : (uint32_t)shader->specializationValues[i];
+        char* key = keys + (size_t)i * 11u;
+        snprintf(key, 11u, "%u", i);
+        entries[i].key = wg_view(key);
+        switch (shader->specializationTypes[i]) {
+        case BTRC_GPU_SPECIALIZE_BOOL: case BTRC_GPU_SPECIALIZE_U32: case BTRC_GPU_SPECIALIZE_F32:
+            /* The WGSL reads f32 through bitcast, preserving NaN payloads. */
+            entries[i].value = bits; break;
+        case BTRC_GPU_SPECIALIZE_I32: { int32_t value; memcpy(&value, &bits, sizeof value); entries[i].value = value; break; }
+        default:
+            free(entries);
+            wg_fail(error, BTRC_GPU_UNSUPPORTED, "shader '%s' has a specialization type that WGSL cannot represent", shader->name);
+            return false;
+        }
+    }
+    *result = entries;
+    return true;
+}
+
 static BtrcGpuPipeline* wg_compute_pipeline_create(BtrcGpuDevice* device, const BtrcGpuShaderDescriptor* shader, BtrcGpuError* error) {
     const BtrcGpuShaderPayload* payload = wg_payload(shader);
     if (payload == NULL) {
@@ -1470,6 +1498,8 @@ static BtrcGpuPipeline* wg_compute_pipeline_create(BtrcGpuDevice* device, const 
     pipeline->device = device;
     pipeline->shaders[0] = shader;
     pipeline->layoutCount = 1;
+    WGPUConstantEntry* constants = NULL;
+    if (!wg_specializations(shader, &constants, error)) { free(pipeline); return NULL; }
     char what[160];
     snprintf(what, sizeof(what), "wgpu rejected shader '%s'", shader->name);
     BtrcGpuError layoutError;
@@ -1492,8 +1522,11 @@ static BtrcGpuPipeline* wg_compute_pipeline_create(BtrcGpuDevice* device, const 
         descriptor.layout = layout;
         descriptor.compute.module = module;
         descriptor.compute.entryPoint = wg_view(payload->entry);
+        descriptor.compute.constantCount = shader->specializationCount;
+        descriptor.compute.constants = constants;
         pipeline->compute = wgpuDeviceCreateComputePipeline(device->device, &descriptor);
     }
+    free(constants);
     bool valid = wg_scope_end(device, BTRC_GPU_SHADER_REJECTED, what, error);
     if (layout != NULL) { wgpuPipelineLayoutRelease(layout); }
     if (module != NULL) { wgpuShaderModuleRelease(module); }
@@ -1635,6 +1668,11 @@ static BtrcGpuPipeline* wg_render_pipeline_create(BtrcGpuDevice* device, const B
     pipeline->shaders[0] = vertex;
     pipeline->shaders[1] = pixel;
     pipeline->layoutCount = 2;
+    WGPUConstantEntry* vertexConstants = NULL;
+    WGPUConstantEntry* pixelConstants = NULL;
+    if (!wg_specializations(vertex, &vertexConstants, error) || !wg_specializations(pixel, &pixelConstants, error)) {
+        free(vertexConstants); free(pipeline); return NULL;
+    }
     char what[200];
     snprintf(what, sizeof(what), "wgpu rejected shaders '%s' and '%s'", vertex->name, pixel->name);
     BtrcGpuError layoutError;
@@ -1691,6 +1729,8 @@ static BtrcGpuPipeline* wg_render_pipeline_create(BtrcGpuDevice* device, const B
         WG_ZERO(fragment);
         fragment.module = pixelModule;
         fragment.entryPoint = wg_view(pixelPayload->entry);
+        fragment.constants = pixelConstants;
+        fragment.constantCount = pixel->specializationCount;
         fragment.targetCount = descriptor->colorTargetCount;
         fragment.targets = descriptor->colorTargetCount == 0 ? NULL : targets;
         WGPUDepthStencilState depthStencil;
@@ -1711,6 +1751,8 @@ static BtrcGpuPipeline* wg_render_pipeline_create(BtrcGpuDevice* device, const B
         native.layout = layout;
         native.vertex.module = vertexModule;
         native.vertex.entryPoint = wg_view(vertexPayload->entry);
+        native.vertex.constants = vertexConstants;
+        native.vertex.constantCount = vertex->specializationCount;
         native.vertex.bufferCount = vertex->vertexBufferCount;
         native.vertex.buffers = vertex->vertexBufferCount == 0 ? NULL : buffers;
         native.primitive.topology = wg_topology(descriptor->topology);
@@ -1723,6 +1765,8 @@ static BtrcGpuPipeline* wg_render_pipeline_create(BtrcGpuDevice* device, const B
         native.fragment = &fragment;
         pipeline->render = wgpuDeviceCreateRenderPipeline(device->device, &native);
     }
+    free(vertexConstants);
+    free(pixelConstants);
     bool valid = wg_scope_end(device, BTRC_GPU_SHADER_REJECTED, what, error);
     if (layout != NULL) { wgpuPipelineLayoutRelease(layout); }
     if (vertexModule != NULL) { wgpuShaderModuleRelease(vertexModule); }

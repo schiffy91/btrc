@@ -198,6 +198,12 @@ class GpuShaderEmitters {
 
 	/* Why WGSL cannot carry an entry (the reason of D33), or "". */
 	public string wgslRejection(IRGpuModule module, IRGpuEntry entry) {
+		for slot in entry.specializations {
+			int scalar = slot.type.scalar;
+			if (self.catalog.scalarRow(IRGpuModuleRenderer.scalarText(scalar)).wgsl.isEmpty()) {
+				return f"specialization parameter '{slot.name}' of '{entry.name}' uses '{self.sourceScalar(scalar)}'";
+			}
+		}
 		int features = entry.requiredFeatures;
 		for name in self.wgslUnsupported {
 			if ((features & self.catalog.featureBit(name)) == 0) { continue; }

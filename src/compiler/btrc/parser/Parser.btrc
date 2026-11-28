@@ -44,7 +44,7 @@ class Parser {
 	private int docCursor = 0;
 	/* Parameters annotated '@vertex_input' that no '@gpu vertex' declaration
 	 * has claimed yet. */
-	private Vector<Node> vertexInputParams;
+	private Vector<Node> annotatedGpuParams;
 
 	public Parser(Vector<Token> tokens, GrammarInfo grammar) {
 		self.tokens = tokens;
@@ -52,7 +52,7 @@ class Parser {
 		self.grammar = grammar;
 		self.failed = false;
 		self.diagnostic = "";
-		self.vertexInputParams = [];
+		self.annotatedGpuParams = [];
 		self.docNodes = [];
 	}
 
@@ -278,10 +278,10 @@ class Parser {
 	 * top-level item has parsed. As in the reference, this refusal is not
 	 * turned into B1 by a directive that follows the item. */
 	private void refuseUnclaimedVertexInput() {
-		if (self.failed || self.vertexInputParams.length == 0) { return; }
-		Node stray = self.vertexInputParams.get(0);
+		if (self.failed || self.annotatedGpuParams.length == 0) { return; }
+		Node stray = self.annotatedGpuParams.get(0);
 		self.failed = true;
-		self.diagnostic = Parser.vertexInputPlacementMessage() + f" at {stray.line}:{stray.col}";
+		self.diagnostic = (stray.specialize ? Parser.specializePlacementMessage() : Parser.vertexInputPlacementMessage()) + f" at {stray.line}:{stray.col}";
 		self.pos = self.tokens.length - 1;
 	}
 
@@ -663,7 +663,7 @@ class Parser {
 		self.expect("LPAREN");
 		Vector<Node> params = self.parseParamList();
 		self.expect("RPAREN");
-		self.claimVertexInputs(params, gpu);
+		self.claimGpuParameters(params, gpu);
 		n.paramsStorage = params;
 		if (isAbstract) {
 			self.expect("SEMICOLON");
@@ -1238,7 +1238,7 @@ class Parser {
 			self.expect("LPAREN");
 			Vector<Node> params = self.parseParamList(true);
 			self.expect("RPAREN");
-			self.claimVertexInputs(params, gpu);
+			self.claimGpuParameters(params, gpu);
 			if (self.check("COMMA")) {
 				self.failAt(Parser.functionBesideDeclaratorsMessage(name), nameTok);
 			}
@@ -2037,6 +2037,8 @@ class Parser {
 
 	class string fieldAnnotationPlacementMessage(string annotation) { return f"'{annotation}' is only allowed on a struct field"; }
 
+	class string specializePlacementMessage() { return "'@specialize' is only allowed on a scalar or enum parameter of a GPU entry point"; }
+
 	class string vertexInputPlacementMessage() { return "'@vertex_input' is only allowed on a parameter of a '@gpu vertex' function"; }
 
 	/* `@position` and `@flat` outside a struct field. */
@@ -2049,24 +2051,25 @@ class Parser {
 
 	/* `@vertex_input` belongs to a parameter of a `@gpu vertex` function or
 	 * method: its own list claims the parameters it annotates. */
-	public void claimVertexInputs(Vector<Node> params, Node? gpu) {
+	public void claimGpuParameters(Vector<Node> params, Node? gpu) {
 		bool vertexStage = gpu != null && gpu.kind_ == "vertex";
 		for param in params {
+			if (param.specialize && gpu == null) { self.failAt(Parser.specializePlacementMessage(), Token("IDENT", "", param.line, param.col)); return; }
 			if (param.vertexInput != "" && !vertexStage) {
 				self.failAt(Parser.vertexInputPlacementMessage(), Token("IDENT", "", param.line, param.col));
 				return;
 			}
 		}
-		if (self.vertexInputParams.length == 0) { return; }
+		if (self.annotatedGpuParams.length == 0) { return; }
 		Vector<Node> unclaimed = [];
-		for pending in self.vertexInputParams {
+		for pending in self.annotatedGpuParams {
 			bool claimed = false;
 			for param in params {
 				if (param == pending) { claimed = true; }
 			}
 			if (!claimed) { unclaimed.push(pending); }
 		}
-		self.vertexInputParams = unclaimed;
+		self.annotatedGpuParams = unclaimed;
 	}
 
 	/* `(instance)` after `@vertex_input`; `instance` is a contextual word. */
@@ -2086,7 +2089,8 @@ class Parser {
 		Token tok = self.peek();
 		self.refuseFieldAnnotation();
 		string vertexInput = "";
-		if (self.matchTok("AT_VERTEX_INPUT")) {
+		bool specialize = self.matchTok("AT_SPECIALIZE");
+		if (!specialize && self.matchTok("AT_VERTEX_INPUT")) {
 			vertexInput = "vertex";
 			if (self.matchTok("LPAREN")) {
 				self.expectInstanceWord();
@@ -2134,17 +2138,19 @@ class Parser {
 			}
 			if (!functionPointer) { self.parseDeclaratorArraySuffix(typeExpr); }
 			if (self.check("EQ")) { self.failAt("An unnamed parameter cannot have a default value", self.peek()); }
+			if (specialize) { self.failAt(Parser.specializePlacementMessage(), tok); }
 			if (vertexInput != "") { self.failAt(Parser.vertexInputPlacementMessage(), tok); }
 			return p;
 		}
 		p.keep_ = hasKeep;
 		p.vertexInput = vertexInput;
+		p.specialize = specialize;
 		if (!functionPointer) { self.parseDeclaratorArraySuffix(typeExpr); }
 		if (self.matchTok("EQ")) {
 			Node def = self.parseExpression();
 			p.default_ = def;
 		}
-		if (vertexInput != "") { self.vertexInputParams.push(p); }
+		if (specialize || vertexInput != "") { self.annotatedGpuParams.push(p); }
 		return p;
 	}
 

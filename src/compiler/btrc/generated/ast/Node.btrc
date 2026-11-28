@@ -208,6 +208,7 @@ class Node {
 	public Node default_;
 	public bool keep_;
 	public string vertexInput;
+	public bool specialize;
 	public string access;
 	public bool isPrivateStatic;
 	public Node initializer;
@@ -343,6 +344,7 @@ class Node {
 		self.arrayPointerDepth = 0;
 		self.keep_ = false;
 		self.vertexInput = "";
+		self.specialize = false;
 		self.access = "";
 		self.isPrivateStatic = false;
 		self.isConstructor = false;

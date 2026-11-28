@@ -34,7 +34,7 @@
         ]
         line=1
         col=12)
-      is_gpu=false
+      gpu=nil
       is_realtime=false
       keep_return=false
       name_line=1
@@ -95,7 +95,7 @@
         ]
         line=5
         col=12)
-      is_gpu=false
+      gpu=nil
       is_realtime=false
       keep_return=false
       name_line=5

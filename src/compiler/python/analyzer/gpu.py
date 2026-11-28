@@ -142,7 +142,7 @@ class GpuParameter:
     """One entry-point parameter after classification (section 2.8).
 
     ``role`` is "context", "input" (a ``@vertex_input`` struct or a pixel
-    stage's interface struct), "uniform", "resource" or "shared".
+    stage's interface struct), "uniform", "specialization", "resource" or "shared".
     """
 
     name: str
@@ -167,6 +167,7 @@ class GpuParameter:
     length_field: int = -1
     input_index: int = -1
     shared_index: int = -1
+    specialization_index: int = -1
     # Body facts.
     length_read: bool = False
     guarded: bool = False
@@ -184,7 +185,7 @@ class GpuParameter:
     @property
     def binds(self) -> bool:
         """Whether a typed GPU call passes an argument for it (section 2.10)."""
-        return self.role in ("uniform", "resource")
+        return self.role in ("uniform", "resource", "specialization")
 
 
 @dataclass
@@ -888,6 +889,17 @@ class GpuAnalyzer:
             type_text=self.type_text(parameter.type),
         )
         plain = not (resolved.pointer_depth or resolved.is_array or resolved.is_nullable)
+        if parameter.specialize:
+            base = resolved.base.removeprefix("enum ")
+            value = GpuType.INT if plain and base in self.index.enum_table else self.value_type(parameter.type)
+            if value is None or not value.is_scalar or not plain:
+                self.entry_error(
+                    entry.name, f"'@specialize' parameter '{parameter.name}' must have scalar or enum type", parameter
+                )
+                return None
+            result.role = "specialization"
+            result.type = value
+            return result
         context = self.catalog.context(resolved.base) if plain else None
         if context is not None:
             result.role = "context"
@@ -1155,6 +1167,7 @@ class GpuAnalyzer:
             slot = 1
         inputs = 0
         shared = 0
+        specializations = 0
         features = function.features
         for parameter in entry.params:
             if parameter.role == "resource":
@@ -1164,6 +1177,10 @@ class GpuAnalyzer:
                     features |= self.struct_features(parameter.type)
                 if parameter.kind == "storage" and parameter.format == 0:
                     features |= self.catalog.feature_bit("FORMATLESS_STORAGE")
+            elif parameter.role == "specialization":
+                parameter.specialization_index = specializations
+                specializations += 1
+                features |= self.catalog.features(parameter.type, stored=False)
             elif parameter.role == "input":
                 parameter.input_index = inputs
                 inputs += 1
@@ -1814,12 +1831,19 @@ class GpuBodyTyper:
             parameter = self.entry.params[index]
             if parameter.role == "input":
                 return GpuNode("param", parameter.type, index=parameter.input_index, line=line)
+            if parameter.role == "specialization":
+                return GpuNode("specialization", parameter.type, index=index, line=line)
             if parameter.role == "uniform":
                 # op "uniform": index is the entry parameter. Read-only storage.
                 return GpuNode("uniform", parameter.type, index=index, line=line)
             # op "binding": a context, resource or shared parameter; only a
             # member access, an index or a method call may consume it.
             return GpuNode("binding", index=index, line=line)
+        owners = self.analyzer.index.enum_member_owners.get(expression.name, ())
+        if len(owners) == 1:
+            value = self.analyzer.index.enum_constant_values.get((next(iter(owners)), expression.name))
+            if value is not None:
+                return GpuNode("const", GpuType.INT, text=str(value), line=line)
         declaration = self.analyzer.index.global_declarations.get(expression.name)
         declared = getattr(declaration, "type", None)
         initializer = getattr(declaration, "initializer", None)
@@ -2048,6 +2072,12 @@ class GpuBodyTyper:
         root = node
         while root.op in ("field", "index", "component"):
             root = root.children[0]
+        if root.op == "specialization":
+            self.plain_error(
+                f"parameter '{self.entry.params[root.index].name}' is a specialization constant and cannot be assigned",
+                expression,
+            )
+            return None
         if root.op == "uniform":
             name = self.entry.params[root.index].name
             self.plain_error(f"parameter '{name}' is a uniform and cannot be assigned", expression)
@@ -2183,6 +2213,15 @@ class GpuBodyTyper:
     # ---- members and indices -------------------------------------------
 
     def member(self, expression: FieldAccessExpr) -> GpuNode | None:
+        if (
+            isinstance(expression.obj, Identifier)
+            and not expression.arrow
+            and not expression.optional
+            and self.lookup(expression.obj.name) is None
+        ):
+            value = self.analyzer.index.enum_constant_values.get((expression.obj.name, expression.field))
+            if value is not None:
+                return GpuNode("const", GpuType.INT, text=str(value), line=expression.line)
         if expression.arrow:
             self.not_allowed("a pointer", expression)
             return None
@@ -3032,7 +3071,7 @@ class GpuTypedCalls:
     def _bind(self, entry, number, parameter, targets, argument, argument_type, pending) -> GpuBoundArgument | None:
         """Match one binding argument against its parameter (the table of section 2.10)."""
         declared = self._declared_type(entry, parameter)
-        if parameter.role == "uniform":
+        if parameter.role in ("uniform", "specialization"):
             if argument_type is None or self.types.types_compatible(declared, argument_type):
                 return GpuBoundArgument(number - 1 + pending.declared, "uniform", declared, targets)
             self._mismatch(entry, number, parameter, self.types.format_source_type(declared), argument_type, argument)

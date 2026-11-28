@@ -146,6 +146,7 @@ class GpuParameter {
 	public int lengthField;
 	public int inputIndex;
 	public int sharedIndex;
+	public int specializationIndex = -1;
 	/* Body facts. */
 	public bool lengthRead;
 	public bool guarded;
@@ -184,7 +185,7 @@ class GpuParameter {
 	public bool needsLength() { return self.kind == "buffer" && (self.lengthRead || self.guarded); }
 
 	/* Whether a typed GPU call passes an argument for it (section 2.10). */
-	public bool binds() { return self.role == "uniform" || self.role == "resource"; }
+	public bool binds() { return self.role == "uniform" || self.role == "resource" || self.role == "specialization"; }
 }
 
 /* A named, typed parameter or local of a GPU function. */
@@ -764,12 +765,14 @@ class GpuCallTypes {
  * under (TypeValidator): assignment compatibility, and a type as source
  * spells it, without a class or interface's implicit pointer. */
 interface IGpuArgumentRules {
+	string enumConstant(string owner, string name);
 	bool compatible(Node target, Node source);
 	string sourceText(Node typeExpr);
 }
 
 /* Find the entry points, walk their call graphs and type every body. */
 class GpuAnalyzer {
+	private IGpuArgumentRules? argumentRules = null;
 	private Analyzed analyzed;
 	public GpuCatalog catalog;
 	public GpuProgram program;
@@ -831,6 +834,7 @@ class GpuAnalyzer {
 	/* Classify every entry, then type the entries and what they reach, then
 	 * check the typed GPU calls under the ordinary type `rules`. */
 	public GpuProgram analyzeProgram(Node program, IGpuArgumentRules rules) {
+		self.argumentRules = rules;
 		self.indexDeclarations(program);
 		Vector<GpuEntryDeclaration> declarations = self.entryDeclarations(program);
 		for found in declarations { self.entryDecls.put(GpuAnalyzer.callableKey(found.owner, found.declaration.name), found.declaration); }
@@ -871,6 +875,18 @@ class GpuAnalyzer {
 	}
 
 	public bool declaresFunction(string name) { return self.functions.has(name) || self.analyzed.funcTable.has(name); }
+
+	public GpuNode? enumConstant(string owner, string name, int line) {
+		var rules = self.argumentRules;
+		if (rules == null) { return null; }
+		string enumName = owner;
+		if (owner.isEmpty()) {
+			if (!self.analyzed.isEnumValue(name)) { return null; }
+			enumName = self.analyzed.enumValueOwner.get(name);
+		}
+		string value = rules.enumConstant(enumName, name);
+		return value.isEmpty() ? null : GpuNode.constant(GpuType.intType(), value, line);
+	}
 
 	public Node? globalDeclaration(string name) {
 		if (!self.globals.has(name)) { return null; }
@@ -1160,6 +1176,17 @@ class GpuAnalyzer {
 		Node resolved = self.resolveAlias(parameter.type);
 		GpuParameter result = GpuParameter(parameter.name, self.catalog.safeName(parameter.name), "uniform", parameter.line, parameter.col, self.typeText(parameter.type));
 		bool plain = !(resolved.pointerDepth != 0 || resolved.isArray || resolved.isNullable);
+		if (parameter.specialize) {
+			string base = resolved.base.startsWith("enum ") ? resolved.base.substring(5, resolved.base.length - 5) : resolved.base;
+			GpuType? value = plain && self.analyzed.isEnum(base) ? GpuType.intType() : self.plainValueType(parameter.type);
+			if (!plain || value == null || !value.isScalar()) {
+				self.entryError(entry.name, f"'@specialize' parameter '{parameter.name}' must have scalar or enum type", parameter);
+				return null;
+			}
+			result.role = "specialization";
+			result.type = value;
+			return result;
+		}
 		GeneratedGpuContextRow? context = plain ? self.catalog.context(resolved.base) : null;
 		if (context != null) {
 			result.role = "context";
@@ -1467,6 +1494,7 @@ class GpuAnalyzer {
 		}
 		int inputs = 0;
 		int shared = 0;
+		int specializations = 0;
 		int features = typed.features;
 		for parameter in entry.params {
 			if (parameter.role == "resource") {
@@ -1475,6 +1503,10 @@ class GpuAnalyzer {
 				if (row != null) { slot = slot + row.slots; }
 				if (parameter.kind == "buffer") { features = features | self.structFeatures(parameter.type); }
 				if (parameter.kind == "storage" && parameter.format == 0) { features = features | self.catalog.featureBit("FORMATLESS_STORAGE"); }
+			} else if (parameter.role == "specialization") {
+				parameter.specializationIndex = specializations;
+				specializations++;
+				features = features | self.catalog.features(parameter.type, false);
 			} else if (parameter.role == "input") {
 				parameter.inputIndex = inputs;
 				inputs++;
@@ -2204,6 +2236,7 @@ class GpuBodyTyper {
 				input.index = parameter.inputIndex;
 				return input;
 			}
+			if (parameter.role == "specialization") { var value = GpuNode("specialization", parameter.type, line); value.index = index; return value; }
 			if (parameter.role == "uniform") {
 				/* op "uniform": index is the entry parameter. Read-only storage. */
 				GpuNode uniform = GpuNode("uniform", parameter.type, line);
@@ -2216,6 +2249,8 @@ class GpuBodyTyper {
 			binding.index = index;
 			return binding;
 		}
+		var enumerator = self.analyzer.enumConstant("", expression.name, line);
+		if (enumerator != null) { return enumerator; }
 		Node? declaration = self.analyzer.globalDeclaration(expression.name);
 		if (declaration != null && declaration.type != null) {
 			Node declared = declaration.type;
@@ -2520,6 +2555,7 @@ class GpuBodyTyper {
 		GpuNode node = found;
 		GpuNode root = node;
 		while (root.op == "field" || root.op == "index" || root.op == "component") { root = root.child(0); }
+		if (root.op == "specialization") { string name = self.entry.params.get(root.index).name; self.plainError(f"parameter '{name}' is a specialization constant and cannot be assigned", expression); return null; }
 		if (root.op == "uniform") {
 			string name = self.entry.params.get(root.index).name;
 			self.plainError(f"parameter '{name}' is a uniform and cannot be assigned", expression);
@@ -2677,6 +2713,10 @@ class GpuBodyTyper {
 	/* ---- members and indices ---- */
 
 	private GpuNode? member(Node expression) {
+		if (expression.obj != null && expression.obj.kind == NK_IDENTIFIER && !expression.arrow && !expression.optional && self.lookup(expression.obj.name) == null) {
+			var enumerator = self.analyzer.enumConstant(expression.obj.name, expression.field, expression.line);
+			if (enumerator != null) { return enumerator; }
+		}
 		if (expression.arrow) {
 			self.notAllowed("a pointer", expression);
 			return null;
@@ -3636,7 +3676,7 @@ class GpuTypedCalls {
 		Node declared = self.declaredType(entry, parameter);
 		int position = number - 1 + declaredCount;
 		Node? argumentType = argument.type;
-		if (parameter.role == "uniform") {
+		if (parameter.role == "uniform" || parameter.role == "specialization") {
 			if (argumentType == null || rules.compatible(declared, argumentType)) { return GpuBoundArgument(position, "uniform", declared, slot.targetStages, slot.targetParameters, 0); }
 			self.mismatch(analyzer, rules, entry, number, parameter, rules.sourceText(declared), argumentType, argument.node);
 			return null;

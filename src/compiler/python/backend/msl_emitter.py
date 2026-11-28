@@ -213,6 +213,8 @@ class MslEmitter:
         self._line("#include <metal_stdlib>")
         self._line("")
         self._line("using namespace metal;")
+        for index, slot in enumerate(self._entry.specializations):
+            self._line(f"constant {self._type_name(slot.type)} __btrc_spec_{index} [[function_constant({index})]];")
         for index in self._entry.structs:
             self._line("")
             self._struct_declaration(self._module.structs[index])
@@ -925,6 +927,8 @@ class MslEmitter:
         op = instruction.op
         if op is IRGpuOp.CONST:
             self._define(instruction, self._literal(instruction))
+        elif op is IRGpuOp.SPECIALIZATION:
+            self._bind(instruction.result, f"__btrc_spec_{instruction.index}", instruction.type)
         elif op is IRGpuOp.PARAM:
             self._param(instruction)
         elif op is IRGpuOp.INPUT:

@@ -186,7 +186,7 @@
           }
         },
         {
-          "match": "@(?:vertex_input|position|realtime|flat|gpu)\\b",
+          "match": "@(?:vertex_input|specialize|position|realtime|flat|gpu)\\b",
           "name": "storage.modifier.annotation.btrc"
         }
       ]

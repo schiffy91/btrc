@@ -48,6 +48,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -56,7 +57,7 @@ extern "C" {
 /* Bumped on any incompatible change to a record or a table in this file.
  * Every descriptor the compiler emits carries it, and the front refuses a
  * descriptor or a driver table with another value. */
-#define BTRC_GPU_DRIVER_ABI 1u
+#define BTRC_GPU_DRIVER_ABI 2u
 
 /* Limits the compiler enforces and backends may rely on. */
 #define BTRC_GPU_MAX_BINDING_SLOTS 16u
@@ -413,8 +414,29 @@ typedef struct BtrcGpuVertexBufferLayout {
     uint32_t step;   /* BtrcGpuVertexStep */
 } BtrcGpuVertexBufferLayout;
 
+/* @specialize parameters follow source order. The low bits of a uint64_t
+ * carry the scalar representation, including the IEEE bits of a float.
+ * Boolean values are 0 or 1, enum values use I32. */
+typedef enum BtrcGpuSpecializationType {
+    BTRC_GPU_SPECIALIZE_BOOL = 1,
+    BTRC_GPU_SPECIALIZE_U8,
+    BTRC_GPU_SPECIALIZE_I32,
+    BTRC_GPU_SPECIALIZE_U32,
+    BTRC_GPU_SPECIALIZE_I64,
+    BTRC_GPU_SPECIALIZE_U64,
+    BTRC_GPU_SPECIALIZE_F32,
+    BTRC_GPU_SPECIALIZE_F16,
+    BTRC_GPU_SPECIALIZE_BF16
+} BtrcGpuSpecializationType;
+
+static inline uint64_t btrc_gpu_specialization_f32(float value) {
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    return bits;
+}
+
 /* One `@gpu` entry point. Static, immutable, and identified by its address:
- * the front caches pipelines by descriptor pointer. */
+ * the front caches pipelines by descriptor pointer and specialization values. */
 typedef struct BtrcGpuShaderDescriptor {
     uint32_t abi;   /* BTRC_GPU_DRIVER_ABI */
     uint32_t stage; /* one BtrcGpuStage */
@@ -439,6 +461,11 @@ typedef struct BtrcGpuShaderDescriptor {
     /* Pixel. */
     uint32_t colorTargetCount;
     uint32_t reserved; /* zero */
+    uint32_t specializationCount;
+    const uint32_t* specializationTypes;
+    /* NULL on a source descriptor. A driver receives the selected values
+     * for the lifetime of the compiled pipeline. NULL selects all zeros. */
+    const uint64_t* specializationValues;
 } BtrcGpuShaderDescriptor;
 
 /* One resource a typed call binds. `slot` names a BtrcGpuBindingDescriptor
@@ -468,6 +495,8 @@ typedef struct BtrcGpuArguments {
     const BtrcGpuBoundResource* resources;
     uint32_t resourceCount;
     uint32_t reserved; /* zero */
+    const uint64_t* specializationValues[2];
+    uint32_t specializationCount[2];
 } BtrcGpuArguments;
 
 /* ------------------------------------------------------------------ */

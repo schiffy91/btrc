@@ -211,6 +211,11 @@ static void test_draws(BtrcGpuDevice* device) {
     BtrcGpuError error;
     vertex = front_shader(BTRC_GPU_STAGE_VERTEX, "place", vertex_bindings, 2u, 16u);
     pixel = front_shader(BTRC_GPU_STAGE_PIXEL, "shade", pixel_bindings, 1u, 0u);
+    static const uint32_t type[] = {BTRC_GPU_SPECIALIZE_U32};
+    uint64_t vertexValue = 3u, pixelValue = 5u;
+    uint32_t variants = btrc_gpu_fake_call_count("render_pipeline_create");
+    vertex.specializationTypes = pixel.specializationTypes = type;
+    vertex.specializationCount = pixel.specializationCount = 1u;
     vertex.attributes = attributes;
     vertex.attributeCount = 1u;
     vertex.vertexBuffers = vertex_buffers;
@@ -230,6 +235,9 @@ static void test_draws(BtrcGpuDevice* device) {
     resources[0] = front_bound_buffer(1u, BTRC_GPU_STAGE_VERTEX, instances);
     resources[1] = front_bound_texture(0u, BTRC_GPU_STAGE_PIXEL, atlas);
     arguments = front_arguments(&vertex, &pixel, uniforms, NULL, resources, 2u);
+    arguments.specializationCount[0] = arguments.specializationCount[1] = 1u;
+    arguments.specializationValues[0] = &vertexValue;
+    arguments.specializationValues[1] = &pixelValue;
 
     ACCEPTED(btrc_gpu_batch_render_begin(batch, &pass, &error_));
     /* Every vertex buffer the vertex shader reads must be set. */
@@ -244,9 +252,14 @@ static void test_draws(BtrcGpuDevice* device) {
     /* The vertex stage's length word is written like a compute stage's, and
      * a draw has no dispatch header. */
     CHECK(front_word(uniforms, 0u) == 10u && uniforms[4] == 0xEE);
+    CHECK(btrc_gpu_fake_call_count("render_pipeline_create") == variants + 2u);
+    pixelValue = 7u;
     ACCEPTED(btrc_gpu_batch_draw_indexed(batch, pipeline, &arguments, 6u, 1u, 0u, 0, 0u, &error_));
+    vertexValue = 5u;
     ACCEPTED(btrc_gpu_batch_draw_indirect(batch, pipeline, &arguments, draws, 0u, 4u, 20u, true, &error_));
+    vertexValue = 3u; pixelValue = 5u;
     ACCEPTED(btrc_gpu_batch_draw_indirect(batch, pipeline, &arguments, draws, 16u, 4u, 16u, false, &error_));
+    CHECK(btrc_gpu_fake_call_count("render_pipeline_create") == variants + 4u);
     REJECTED(btrc_gpu_batch_draw_indirect(batch, pipeline, &arguments, draws, 0u, 5u, 20u, true, &error_), "do not fit");
     REJECTED(btrc_gpu_batch_draw_indirect(batch, pipeline, &arguments, draws, 0u, 1u, 12u, false, &error_), "do not fit");
     REJECTED(btrc_gpu_batch_draw_indirect(batch, pipeline, &arguments, corners, 0u, 1u, 16u, false, &error_), "indirect usage");

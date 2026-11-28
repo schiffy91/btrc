@@ -143,6 +143,9 @@ class GpuPtxEmitter {
 		self.lines.push(".target sm_60");
 		self.lines.push(".address_size 64");
 		self.lines.push("");
+		for (int index = 0; index < entry.specializations.length; index++) {
+			self.lines.push(f".const .align 8 .u64 __btrc_spec_{index} = 0x0000000000000000;");
+		}
 		self.emitMath();
 		int ordinal = 0;
 		for index in entry.functions {
@@ -931,6 +934,11 @@ class GpuPtxEmitter {
 			GpuPtxValue value = GpuPtxValue(type);
 			value.registers.push(self.constant(type, instruction.text));
 			if (type.scalar == IRGPU_SCALAR_INT || type.scalar == IRGPU_SCALAR_UINT) { value.literal = instruction.text; }
+			self.define(instruction, value);
+		} else if (op == IRGPU_OP_SPECIALIZATION) {
+			IRGpuType type = self.resultType(instruction);
+			GpuPtxValue value = GpuPtxValue(type);
+			value.registers.push(self.loadLeaf("const", f"[__btrc_spec_{instruction.index}]", type.scalar));
 			self.define(instruction, value);
 		} else if (op == IRGPU_OP_PARAM) {
 			if (instruction.index < 0 || instruction.index >= self.params.length) { self.fail("'param' names no parameter of '" + self.current.name + "'"); }

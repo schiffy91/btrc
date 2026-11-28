@@ -5,13 +5,6 @@ validates them, IR generation lowers them to a GPU module, and one emitter per
 shader language prints that module. The C emitter prints the descriptors that
 connect the shader to its CPU call sites.
 
-This page describes the design until the implementation lands. The tree today
-has the earlier, narrower pipeline: `analyzer/gpu.py` validates bare `@gpu`
-kernels over one-dimensional `int[]` and `float[]`, IR generation produces
-`IRGpuKernel`, `IRGpuShaderModule` and `IRGpuBuffer` nodes,
-`backend/wgsl_emitter.py` and `ir/gpu/Wgsl.btrc` print WGSL, and
-`src/runtime/gpu/btrc_gpu.c` runs it through `wgpu-native`.
-
 ## Frontend
 
 `grammar.ebnf` and `ast.asdl` carry the three entry annotations (`@gpu
@@ -19,6 +12,19 @@ compute`, with an optional `workgroup = [...]`, `@gpu vertex` and `@gpu
 pixel`), the field annotations `@position`, `@flat` and `@vertex_input`, and
 the built-in value, resource and context types. A struct may be named without
 the `struct` keyword, and C's `struct Foo` spelling still parses.
+
+A scalar or plain enum parameter of an entry point can carry `@specialize`.
+The caller passes it in its declared position. For example, in
+`@gpu compute void scale(ElementIndex e, @specialize float gain, ReadWriteBuffer<float> data)`,
+each distinct bit pattern of `gain` selects a pipeline. The shader reads it
+as a constant. It occupies no uniform space. Each stage numbers its marked
+parameters from zero in declaration order. A draw supplies both stage tuples.
+
+MSL writes function constants, SPIR-V writes specialization constants, and
+WGSL writes overrides. The CUDA driver fills the PTX constant declarations
+before submitting the module to the JIT. A device owns its compute variants.
+A render pipeline owns the variants of its vertex and pixel stages for its
+attachment formats and raster state. Preparing an entry uses zero defaults.
 
 ## Legality and layout (Stage 3)
 

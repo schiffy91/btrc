@@ -1,0 +1,41 @@
+import ./Bindings.btrc;
+
+enum BlendMode { Add, Subtract };
+
+@gpu compute void blend(ElementIndex element, @specialize BlendMode mode, @specialize bool enabled, @specialize float scale, float offset, ReadWriteBuffer<float> values) {
+	float sign = mode == Add ? 1.0f : -1.0f;
+	if (enabled) { values[element.index] = values[element.index] * scale + offset * sign; }
+}
+
+struct Vertex {
+	@position Float4 clip;
+	Float4 color;
+}
+
+@gpu vertex Vertex place(VertexContext c, @specialize float scale) {
+	Vertex v;
+	v.clip = Float4(scale);
+	v.color = Float4(1.0f);
+	return v;
+}
+
+@gpu pixel Float4 color(Vertex v, @specialize bool enabled, @specialize float scale) { return enabled ? v.color * scale : Float4(0.0f); }
+
+int evaluations = 0;
+
+float drawScale() {
+	evaluations += 1;
+	return 2.0f;
+}
+
+int main() {
+	var batch = GPUCommandBatch();
+	var buffer = new GPUBuffer<float>(8);
+	batch.dispatch(blend, 8, Add, true, 0.5f, 2.0f, buffer);
+	var pipeline = GPURenderPipeline.create(place, color);
+	var pass = GPURenderPass();
+	pass.draw(pipeline, 3, 1, drawScale(), true);
+	print(f"{batch.dispatched + pass.drawn}");
+	print(f"{evaluations}");
+	return 0;
+}

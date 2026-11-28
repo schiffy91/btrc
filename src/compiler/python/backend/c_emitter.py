@@ -1250,6 +1250,15 @@ class CEmitter:
             ("colorTargetCount", f"{colors if entry.stage == IRGpuStage.PIXEL else 0}u"),
             ("reserved", "0u"),
         ]
+        if entry.specializations:
+            types = ", ".join("BTRC_GPU_SPECIALIZE_" + slot.type.scalar.value.upper() for slot in entry.specializations)
+            self._line(f"static const uint32_t {name}__specializations[] = {{{types}}};")
+            members.extend(
+                [
+                    ("specializationCount", f"{len(entry.specializations)}u"),
+                    ("specializationTypes", name + "__specializations"),
+                ]
+            )
         self._line(f"const BtrcGpuShaderDescriptor {name} = {{")
         self._indent += 1
         for member, value in members:

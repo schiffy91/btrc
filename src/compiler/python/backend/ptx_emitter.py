@@ -140,6 +140,8 @@ class PtxEmitter:
         self._lines.append(".target sm_60")
         self._lines.append(".address_size 64")
         self._lines.append("")
+        for index in range(len(entry.specializations)):
+            self._lines.append(f".const .align 8 .u64 __btrc_spec_{index} = 0x0000000000000000;")
         self._emit_math()
         ordinal = 0
         for index in entry.functions:
@@ -945,6 +947,11 @@ class PtxEmitter:
             value.registers.append(self._constant(type, instruction.text))
             if type.scalar == IRGpuScalar.INT or type.scalar == IRGpuScalar.UINT:
                 value.literal = instruction.text
+            self._define(instruction, value)
+        elif op == IRGpuOp.SPECIALIZATION:
+            type = self._result_type(instruction)
+            value = PtxValue(type)
+            value.registers.append(self._load_leaf("const", f"[__btrc_spec_{instruction.index}]", type.scalar))
             self._define(instruction, value)
         elif op == IRGpuOp.PARAM:
             if instruction.index < 0 or instruction.index >= len(self._params):

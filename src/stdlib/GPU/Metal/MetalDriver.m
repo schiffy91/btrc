@@ -610,6 +610,23 @@ static void btrcMetalSamplerDestroy(BtrcGpuSampler* sampler) {
 /* Pipelines                                                           */
 /* ------------------------------------------------------------------ */
 
+static MTLDataType btrcMetalSpecializationType(uint32_t type) {
+	switch (type) {
+	case BTRC_GPU_SPECIALIZE_BOOL: return MTLDataTypeBool;
+	case BTRC_GPU_SPECIALIZE_U8: return MTLDataTypeUChar;
+	case BTRC_GPU_SPECIALIZE_I32: return MTLDataTypeInt;
+	case BTRC_GPU_SPECIALIZE_U32: return MTLDataTypeUInt;
+	case BTRC_GPU_SPECIALIZE_I64: return MTLDataTypeLong;
+	case BTRC_GPU_SPECIALIZE_U64: return MTLDataTypeULong;
+	case BTRC_GPU_SPECIALIZE_F32: return MTLDataTypeFloat;
+	case BTRC_GPU_SPECIALIZE_F16: return MTLDataTypeHalf;
+	case BTRC_GPU_SPECIALIZE_BF16:
+		if (@available(macOS 14.0, iOS 17.0, *)) { return MTLDataTypeBFloat; }
+		break;
+	}
+	return MTLDataTypeNone;
+}
+
 /* The shader's Metal function, +1, from its metallib payload when it has
  * one and from its MSL source otherwise. */
 NS_RETURNS_RETAINED static id<MTLFunction> btrcMetalFunction(BtrcGpuDevice* device, const BtrcGpuShaderDescriptor* shader, BtrcGpuError* error) {
@@ -657,10 +674,29 @@ NS_RETURNS_RETAINED static id<MTLFunction> btrcMetalFunction(BtrcGpuDevice* devi
 		btrcMetalFail(error, BTRC_GPU_SHADER_REJECTED, "Metal: shader '%s' was rejected: %s", shader->name, btrcMetalReason(failure));
 		return nil;
 	}
-	id<MTLFunction> function = [library newFunctionWithName:[NSString stringWithUTF8String:payload->entry]];
+	NSString* name = [NSString stringWithUTF8String:payload->entry];
+	id<MTLFunction> function = nil;
+	if (shader->specializationCount == 0u) {
+		function = [library newFunctionWithName:name];
+	} else {
+		MTLFunctionConstantValues* constants = [[MTLFunctionConstantValues alloc] init];
+		for (uint32_t index = 0; index < shader->specializationCount; index++) {
+			MTLDataType type = btrcMetalSpecializationType(shader->specializationTypes[index]);
+			if (type == MTLDataTypeNone) {
+				btrcMetalFail(error, BTRC_GPU_UNSUPPORTED, "Metal: shader '%s' uses an unsupported function constant type at index %u", shader->name, index);
+				BTRC_METAL_DROP(constants);
+				BTRC_METAL_DROP(library);
+				return nil;
+			}
+			uint64_t bits = shader->specializationValues == NULL ? 0 : shader->specializationValues[index];
+			[constants setConstantValue:&bits type:type atIndex:index];
+		}
+		function = [library newFunctionWithName:name constantValues:constants error:&failure];
+		BTRC_METAL_DROP(constants);
+	}
 	BTRC_METAL_DROP(library);
 	if (function == nil) {
-		btrcMetalFail(error, BTRC_GPU_SHADER_REJECTED, "Metal: shader '%s' has no entry '%s' in its payload", shader->name, payload->entry);
+		btrcMetalFail(error, BTRC_GPU_SHADER_REJECTED, "Metal: shader '%s' has no entry '%s' in its payload: %s", shader->name, payload->entry, btrcMetalReason(failure));
 	}
 	return function;
 }

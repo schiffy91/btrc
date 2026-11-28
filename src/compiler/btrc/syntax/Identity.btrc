@@ -337,6 +337,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "default=" + self.canonNode(node.default_, d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "keep=" + self.canonBool(node.keep_);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "vertex_input=" + self.canonStr(node.vertexInput);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "specialize=" + self.canonBool(node.specialize);
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }

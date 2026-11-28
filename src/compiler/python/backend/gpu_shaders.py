@@ -165,6 +165,9 @@ class GpuShaderEmitters:
 
     def wgsl_rejection(self, module: IRGpuModule, entry: IRGpuEntry) -> str | None:
         """Why WGSL cannot carry an entry (the reason of D33), or None."""
+        for slot in entry.specializations:
+            if not self._catalog.scalar_row(slot.type.scalar.value).wgsl:
+                return f"specialization parameter '{slot.name}' of '{entry.name}' uses '{self.SOURCE_SCALARS[slot.type.scalar.value]}'"
         features = entry.required_features
         for name in self.WGSL_UNSUPPORTED:
             if not features & self._catalog.feature_bit(name):

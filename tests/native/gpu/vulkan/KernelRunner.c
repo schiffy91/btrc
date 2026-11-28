@@ -273,7 +273,10 @@ static void run(const RunnerKernel* kernel, uint32_t seed) {
     if (shader->dispatchShape != BTRC_GPU_DISPATCH_GROUPS) {
         for (int axis = 0; axis < 3; axis++) { groups[axis] = (groups[axis] + shader->workgroupSize[axis] - 1) / shader->workgroupSize[axis]; }
     }
-    BtrcGpuArguments arguments = {{shader, NULL}, {shader->uniformSize > 0 ? uniforms : NULL, NULL}, resources, count, 0};
+    BtrcGpuArguments arguments = {
+        .shaders = {shader, NULL}, .uniforms = {shader->uniformSize > 0 ? uniforms : NULL, NULL},
+        .resources = resources, .resourceCount = count,
+    };
     BtrcGpuBatch* batch = begin();
     if (!gpu->batch_dispatch(batch, pipeline, &arguments, groups[0], groups[1], groups[2], &error)) { fail("batch_dispatch", &error); }
     BtrcGpuBuffer* readbacks[BTRC_GPU_MAX_BINDING_SLOTS] = {0};

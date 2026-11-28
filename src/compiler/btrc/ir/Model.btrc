@@ -1279,6 +1279,7 @@ enum IRGpuOp {
 	IRGPU_OP_SWITCH_BREAK,
 	IRGPU_OP_RETURN,
 	IRGPU_OP_DISCARD,
+	IRGPU_OP_SPECIALIZATION,
 };
 
 /* One GPU value type, immutable once built. `rows` is a vector's width or a
@@ -1511,6 +1512,7 @@ class IRGpuEntry {
 	public Vector<IRGpuVertexBuffer> vertexBuffers;
 	public unsigned long long interfaceHash;
 	public int requiredFeatures;
+	public Vector<IRGpuSlot> specializations = [];
 
 	public IRGpuEntry(string name, int stage) {
 		self.name = name;
@@ -1651,6 +1653,7 @@ class IRGpuModuleRenderer {
 			case IRGPU_OP_SWITCH_BREAK: return "switchbreak";
 			case IRGPU_OP_RETURN: return "return";
 			case IRGPU_OP_DISCARD: return "discard";
+			case IRGPU_OP_SPECIALIZATION: return "specialization";
 			default: fprintf(stderr, "internal compiler error: unknown GPU opcode %d\n", op);
 			exit(1);
 		}
@@ -1768,6 +1771,10 @@ class IRGpuModuleRenderer {
 		if (!entry.cName.isEmpty()) { head = head + f" c={entry.cName}"; }
 		head = head + f" symbol={entry.symbol} function={entry.functionIndex} features=0x" + IRGpuModuleRenderer.hexText((unsigned long long)entry.requiredFeatures);
 		Vector<string> lines = [head];
+		for (int n = 0; n < entry.specializations.length; n++) {
+			var slot = entry.specializations.get(n);
+			lines.push(f"  specialize {n} {slot.name} " + IRGpuModuleRenderer.typeText(slot.type));
+		}
 		if (entry.functions.length > 0) {
 			Vector<string> numbers = [];
 			for number in entry.functions { numbers.push(f"{number}"); }

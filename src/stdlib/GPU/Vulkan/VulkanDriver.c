@@ -245,6 +245,7 @@ struct BtrcGpuPipeline {
     uint32_t stageCount;
     const BtrcGpuShaderDescriptor* shaders[2];
     VkDescriptorSetLayout setLayouts[2];
+    VkSpecializationInfo specializations[2];
     /* Render only: what a further variant is built from. */
     BtrcGpuRenderPipelineDescriptor render;
     VkShaderModule modules[2];
@@ -1280,6 +1281,7 @@ static void bvk_pipeline_free(BtrcGpuPipeline* pipeline) {
     if (pipeline->pipeline != VK_NULL_HANDLE) { device->vk.DestroyPipeline(device->device, pipeline->pipeline, NULL); }
     if (pipeline->layout != VK_NULL_HANDLE) { device->vk.DestroyPipelineLayout(device->device, pipeline->layout, NULL); }
     for (uint32_t index = 0; index < 2; index++) {
+        free((void*)pipeline->specializations[index].pMapEntries);
         if (pipeline->setLayouts[index] != VK_NULL_HANDLE) { device->vk.DestroyDescriptorSetLayout(device->device, pipeline->setLayouts[index], NULL); }
         if (pipeline->modules[index] != VK_NULL_HANDLE) { device->vk.DestroyShaderModule(device->device, pipeline->modules[index], NULL); }
     }
@@ -1297,6 +1299,31 @@ static void bvk_pipeline_destroy(BtrcGpuPipeline* pipeline) {
     }
 }
 
+/* The map addresses the low bytes of each canonical 64-bit slot. All
+ * supported Vulkan targets are little-endian. SPIR-V Boolean uses VkBool32. */
+static bool bvk_specializations(const BtrcGpuShaderDescriptor* shader, VkSpecializationInfo* info, BtrcGpuError* error) {
+    uint32_t count = shader->specializationCount;
+    if (count == 0u || shader->specializationValues == NULL) { return true; }
+    if (count > UINT32_MAX / sizeof(uint64_t)) {
+        bvk_fail(error, BTRC_GPU_INVALID_ARGUMENT, "Vulkan: invalid specialization data for shader '%s'", shader->name);
+        return false;
+    }
+    VkSpecializationMapEntry* entries = calloc(count, sizeof *entries);
+    if (entries == NULL) { bvk_fail(error, BTRC_GPU_OUT_OF_MEMORY, "Vulkan: out of memory specializing shader '%s'", shader->name); return false; }
+    for (uint32_t i = 0u; i < count; i++) {
+        size_t size;
+        switch (shader->specializationTypes[i]) {
+        case BTRC_GPU_SPECIALIZE_U8: size = 1u; break;
+        case BTRC_GPU_SPECIALIZE_F16: case BTRC_GPU_SPECIALIZE_BF16: size = 2u; break;
+        case BTRC_GPU_SPECIALIZE_I64: case BTRC_GPU_SPECIALIZE_U64: size = 8u; break;
+        default: size = 4u; break;
+        }
+        entries[i] = (VkSpecializationMapEntry){.constantID = i, .offset = i * (uint32_t)sizeof(uint64_t), .size = size};
+    }
+    *info = (VkSpecializationInfo){.mapEntryCount = count, .pMapEntries = entries, .dataSize = (size_t)count * sizeof(uint64_t), .pData = shader->specializationValues};
+    return true;
+}
+
 /* Allocates a pipeline record with its set layouts and pipeline layout:
  * descriptor set s belongs to stage s. */
 static BtrcGpuPipeline* bvk_pipeline_begin(BtrcGpuDevice* device, const BtrcGpuShaderDescriptor* first, const BtrcGpuShaderDescriptor* second, BtrcGpuError* error) {
@@ -1311,7 +1338,7 @@ static BtrcGpuPipeline* bvk_pipeline_begin(BtrcGpuDevice* device, const BtrcGpuS
     pipeline->shaders[1] = second;
     pipeline->stageCount = second != NULL ? 2u : 1u;
     for (uint32_t stage = 0; stage < pipeline->stageCount; stage++) {
-        if (!bvk_set_layout(device, pipeline->shaders[stage], &pipeline->setLayouts[stage], error)) {
+        if (!bvk_specializations(pipeline->shaders[stage], &pipeline->specializations[stage], error) || !bvk_set_layout(device, pipeline->shaders[stage], &pipeline->setLayouts[stage], error)) {
             bvk_pipeline_free(pipeline);
             return NULL;
         }
@@ -1345,6 +1372,7 @@ static BtrcGpuPipeline* bvk_compute_pipeline_create(BtrcGpuDevice* device, const
             .stage = VK_SHADER_STAGE_COMPUTE_BIT,
             .module = module,
             .pName = entry,
+            .pSpecializationInfo = shader->specializationCount == 0u ? NULL : &pipeline->specializations[0],
         },
         .layout = pipeline->layout,
     };
@@ -1540,8 +1568,8 @@ static bool bvk_render_pipeline_build(BtrcGpuDevice* device, BtrcGpuPipeline* pi
     VkRenderPass pass = bvk_render_pass(device, &key, error);
     if (pass == VK_NULL_HANDLE) { return false; }
     VkPipelineShaderStageCreateInfo stages[2] = {
-        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = pipeline->modules[0], .pName = pipeline->entries[0]},
-        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = pipeline->modules[1], .pName = pipeline->entries[1]},
+        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = pipeline->modules[0], .pName = pipeline->entries[0], .pSpecializationInfo = descriptor->vertex->specializationCount == 0u ? NULL : &pipeline->specializations[0]},
+        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = pipeline->modules[1], .pName = pipeline->entries[1], .pSpecializationInfo = descriptor->pixel->specializationCount == 0u ? NULL : &pipeline->specializations[1]},
     };
 
     const BtrcGpuShaderDescriptor* vertex = descriptor->vertex;
