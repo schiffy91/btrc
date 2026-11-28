@@ -59,12 +59,16 @@ static inline void __btrc_string_shard_release(size_t shard) {
 }
 /* btrc-runtime-helper:end __btrc_string_registry_lock */
 /* btrc-runtime-helper:begin __btrc_string_registry_hash */
+/* A string's bucket within its shard. Bits 6 to 13 of the mixed pointer pick
+ * the shard (__btrc_string_shard_index), so every string in a shard shares
+ * them; the bucket comes from the bits above them. Taken from the low bits, it
+ * left a shard only 64 usable buckets until it had more than 16,384. */
 static inline size_t __btrc_string_hash(const char* value, size_t buckets) {
     uintptr_t bits = (uintptr_t)(const void*)value;
     bits ^= bits >> 17;
     bits *= (uintptr_t)0xed5ad4bbU;
     bits ^= bits >> 11;
-    return (size_t)(bits % (uintptr_t)buckets);
+    return (size_t)((bits >> 14) % (uintptr_t)buckets);
 }
 /* btrc-runtime-helper:end __btrc_string_registry_hash */
 /* btrc-runtime-helper:begin __btrc_string_registry_slot */

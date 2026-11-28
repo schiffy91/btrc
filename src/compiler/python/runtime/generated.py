@@ -245,10 +245,15 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         category='string_ownership',
         name='__btrc_string_registry_hash',
         c_source=(
-            'static inline size_t __btrc_string_hash(const char* value, size_t bucket'
-            's) {\n    uintptr_t bits = (uintptr_t)(const void*)value;\n    bits ^= bit'
-            's >> 17;\n    bits *= (uintptr_t)0xed5ad4bbU;\n    bits ^= bits >> 11;\n   '
-            ' return (size_t)(bits % (uintptr_t)buckets);\n}'
+            "/* A string's bucket within its shard. Bits 6 to 13 of the mixed pointer"
+            ' pick\n * the shard (__btrc_string_shard_index), so every string in a sha'
+            'rd shares\n * them; the bucket comes from the bits above them. Taken from'
+            ' the low bits, it\n * left a shard only 64 usable buckets until it had mo'
+            're than 16,384. */\nstatic inline size_t __btrc_string_hash(const char* v'
+            'alue, size_t buckets) {\n    uintptr_t bits = (uintptr_t)(const void*)val'
+            'ue;\n    bits ^= bits >> 17;\n    bits *= (uintptr_t)0xed5ad4bbU;\n    bits'
+            ' ^= bits >> 11;\n    return (size_t)((bits >> 14) % (uintptr_t)buckets);\n'
+            '}'
         ),
         depends_on=(),
         required_headers=(),

@@ -171,6 +171,47 @@ int main(void) {
     assert result.returncode == 0, result.stderr
 
 
+def test_a_shards_strings_spread_over_its_buckets(tmp_path):
+    """The bucket comes from pointer bits the shard index does not use.
+
+    Every string in a shard shares the bits that chose the shard. A bucket
+    taken from those bits too left each shard 64 usable buckets however far it
+    grew, 16,384 for the whole registry, so a lookup among two million strings
+    walked a chain of about 60 entries.
+    """
+
+    binary = _compile(
+        tmp_path,
+        r"""
+#define COUNT 200000
+#define CHECK(value) do { if (!(value)) { fprintf(stderr, "failed: %s\n", #value); return 1; } } while (0)
+
+int main(void) {
+    static char* values[COUNT];
+    for (int i = 0; i < COUNT; i++) values[i] = __btrc_string_alloc(1);
+    CHECK(__btrc_string_live_count() == COUNT);
+    size_t used = 0;
+    for (size_t shard = 0; shard < __BTRC_STRING_SHARD_COUNT; shard++) {
+        __btrc_string_shard* state = &__btrc_string_shards[shard];
+        size_t count = state->buckets ? state->bucket_count : __BTRC_STRING_INLINE_BUCKETS;
+        __btrc_string_entry** buckets = state->buckets ? state->buckets : state->inline_buckets;
+        for (size_t index = 0; index < count; index++) used += buckets[index] != NULL;
+    }
+    /* About four in five strings head their own bucket at this load; at most
+     * one in twelve could when a shard reached only 64 of its buckets. */
+    CHECK(used >= COUNT / 2);
+    for (int i = 0; i < COUNT; i++) CHECK(*__btrc_string_slot(values[i]) != NULL);
+    for (int i = 0; i < COUNT; i++) __btrc_string_release(values[i]);
+    CHECK(__btrc_string_live_count() == 0);
+    return 0;
+}
+""",
+        "string_registry_spread",
+    )
+    result = subprocess.run([binary], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+
+
 @pytest.mark.parametrize(
     "statement,error",
     [
