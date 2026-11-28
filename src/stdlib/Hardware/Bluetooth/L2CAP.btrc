@@ -163,7 +163,7 @@ class L2CAPChannel {
 	/// @throws "An L2CAP connection needs two addresses and a PSM" when an
 	/// address is null or `psm` is out of range
 	/// @throws "Cannot create an L2CAP socket (is Bluetooth available?)" when
-	/// the kernel refuses a socket or the bind, and on macOS
+	/// the OS refuses the local address or has no Classic L2CAP access
 	/// @throws "Cannot connect to <peer> PSM <psm>: <reason>" when the
 	/// security level cannot be set, the peer refuses, or the timeout passes
 	/// (the reason is the system's text for the error, such as a timeout)

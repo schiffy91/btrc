@@ -94,7 +94,26 @@ the platform reserves for system UI, including becoming the global pairing
 agent, report failure. Only BlueZ accepts the service-record XML supplied by
 `BluetoothAdapter.publish`.
 
-Only Classic Bluetooth (BR/EDR) is covered: no Low Energy, no GATT.
+On Windows, `WindowsRFCOMM.connect(peer, port, secure, timeoutMilliseconds)`
+opens a serial byte stream using Winsock AF_BTH. A server uses `listen(0, secure)`
+to allocate a local port, passes `port()` to its peer out of band, then accepts
+connections. A secure socket requests both Bluetooth authentication and link
+encryption. RFCOMM is a separate protocol from Classic L2CAP.
+
+### Low Energy channels
+
+`BluetoothLEEndpoint.listen(encrypted, timeoutMilliseconds)` publishes a
+dynamic PSM. Convey `psm()` to a client, then use `accept(timeoutMilliseconds)`
+to obtain a connected byte stream. `read` and `write` can return short counts.
+Closing a listener leaves previously accepted streams usable.
+
+| Platform | L2CAP credit-based channels |
+| --- | --- |
+| macOS and iOS | Core Bluetooth publishes dynamic PSMs and opens CBL2CAPChannel streams. Supply the UUID of a peripheral known to Core Bluetooth and include `NSBluetoothAlwaysUsageDescription`. The publisher selects the encryption policy. A client requesting an independent encryption guarantee fails. |
+| Android 10+ | BluetoothAdapter assigns the PSM and BluetoothDevice opens a secure or insecure BluetoothSocket. Use the remote device's Bluetooth address. The host needs user-granted Bluetooth permissions and both Java files in `Android/`. |
+| Linux | LE L2CAP sockets run on the chosen public or random remote address. Prefix its address with `public/` or `random/`. |
+| Windows | WinRT offers GATT services and characteristics. Windows has no app-level API for arbitrary LE CoC streams. |
+
 
 ## Tests
 

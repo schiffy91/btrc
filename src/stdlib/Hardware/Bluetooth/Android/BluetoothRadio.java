@@ -16,6 +16,7 @@ public final class BluetoothRadio {
 
     public static void install(Context owner) {
         context = owner.getApplicationContext();
+        BluetoothLE.install();
         try { nativeInstall(); } catch (UnsatisfiedLinkError absent) {
             // The host may have been built without the radio provider.
         }

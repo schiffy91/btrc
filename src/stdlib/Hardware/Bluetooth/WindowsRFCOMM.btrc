@@ -1,0 +1,124 @@
+//! Windows Classic Bluetooth serial streams. Winsock AF_BTH provides RFCOMM.
+//! @platform windows full Connect to a remote RFCOMM port, or bind a local port.
+
+#if defined(_WIN32)
+import Library.Core.Bytes;
+import Library.Hardware.Bluetooth.BluetoothAddress;
+
+/// A Windows RFCOMM socket. A listening socket accepts connected streams.
+///
+/// @example Waiting for a serial client
+/// ```btrc no-run
+/// #if defined(_WIN32)
+/// import Library.Hardware.Bluetooth.WindowsRFCOMM;
+/// #endif
+/// int main() {
+/// #if defined(_WIN32)
+///     WindowsRFCOMM listener = WindowsRFCOMM.listen(0, true);
+///     print(f"RFCOMM port {listener.port()}");
+///     WindowsRFCOMM? client = listener.accept(10000);
+///     if (client == null) { return 1; }
+/// #endif
+///     return 0;
+/// }
+/// ```
+class WindowsRFCOMM {
+	private long long native = -1;
+	private int number;
+	private BluetoothAddress remote;
+	private bool listening;
+
+	private WindowsRFCOMM(long long handle, int number, BluetoothAddress remote, bool listening) {
+		self.native = handle;
+		self.number = number;
+		self.remote = remote;
+		self.listening = listening;
+	}
+
+	/// Checks the Windows Bluetooth stack.
+	/// @returns whether Winsock can create an RFCOMM socket
+	class bool supported() { return btrcRFCOMMAvailable() != 0; }
+
+	/// Connects to a remote RFCOMM serial port (1 through 30).
+	/// @param peer the remote Bluetooth address
+	/// @param port the remote RFCOMM port, from 1 to 30
+	/// @param secure whether to require authentication and encryption
+	/// @param timeoutMilliseconds maximum wait, from zero through one day
+	/// @returns a connected RFCOMM stream
+	/// @throws when the timeout expires or Winsock cannot connect
+	class WindowsRFCOMM connect(BluetoothAddress peer, int port, bool secure, int timeoutMilliseconds) {
+		if (peer == null || peer.isAny() || port < 1 || port > 30 || timeoutMilliseconds < 0 || timeoutMilliseconds > 86400000) { throw "Invalid RFCOMM connection"; }
+		unsigned char address[6];
+		peer.toWire(address);
+		long long handle = btrcRFCOMMConnect(address, port, secure ? 1 : 0, timeoutMilliseconds);
+		if (handle < 0) { throw "Cannot connect RFCOMM socket"; }
+		return WindowsRFCOMM(handle, port, peer, false);
+	}
+
+	/// Binds a local RFCOMM port. Port zero asks Windows to assign one.
+	/// Send the assigned port to clients separately.
+	/// @param port a port from 1 to 30, or zero for automatic assignment
+	/// @param secure whether to require authentication and encryption
+	/// @returns a listening socket with its assigned port
+	/// @throws when Windows cannot bind or listen
+	class WindowsRFCOMM listen(int port, bool secure) {
+		if (port < 0 || port > 30) { throw "Invalid RFCOMM listen port"; }
+		int assigned = 0;
+		long long handle = btrcRFCOMMListen(port, secure ? 1 : 0, &assigned);
+		if (handle < 0) { throw "Cannot listen on RFCOMM socket"; }
+		return WindowsRFCOMM(handle, assigned, BluetoothAddress.any(), true);
+	}
+
+	/// Identifies the bound service.
+	/// @returns the listening or connected RFCOMM port
+	public int port() { return self.number; }
+
+	/// Identifies the remote radio.
+	/// @returns the peer's address, or the all-zero address for a listener
+	public BluetoothAddress peer() { return self.remote; }
+
+	/// Takes the next incoming serial stream.
+	/// @param timeoutMilliseconds maximum wait, from zero through one day
+	/// @returns the connected stream, or null on timeout or failure
+	public WindowsRFCOMM? accept(int timeoutMilliseconds) {
+		if (self.native < 0 || !self.listening || timeoutMilliseconds < 0 || timeoutMilliseconds > 86400000) { return null; }
+		unsigned char address[6];
+		long long handle = btrcRFCOMMAccept(self.native, address, timeoutMilliseconds);
+		return handle < 0 ? null : WindowsRFCOMM(handle, self.number, BluetoothAddress.fromWire(address), false);
+	}
+
+	/// Appends bytes from the stream.
+	/// @param output the destination
+	/// @param capacity maximum bytes to append, from 1 to 4096
+	/// @param timeoutMilliseconds maximum wait, from zero through one day
+	/// @returns bytes read, zero at EOF, -1 on timeout, or -2 on failure
+	public int read(Bytes output, int capacity, int timeoutMilliseconds) {
+		if (self.native < 0 || self.listening || output == null || capacity < 1 || capacity > 4096 || timeoutMilliseconds < 0 || timeoutMilliseconds > 86400000) { return -2; }
+		unsigned char data[4096];
+		int count = btrcRFCOMMRead(self.native, data, capacity, timeoutMilliseconds);
+		if (count > capacity) { return -2; }
+		if (count > 0) { output.appendRaw((char*)data, count); }
+		return count;
+	}
+
+	/// Writes bytes to the stream.
+	/// @param bytes the data to send, at most 4096 bytes
+	/// @param timeoutMilliseconds maximum wait, from zero through one day
+	/// @returns bytes consumed, -1 on timeout, or -2 on failure
+	public int write(Bytes bytes, int timeoutMilliseconds) {
+		if (self.native < 0 || self.listening || bytes == null || bytes.length > 4096 || timeoutMilliseconds < 0 || timeoutMilliseconds > 86400000) { return -2; }
+		if (bytes.length == 0) { return 0; }
+		unsigned char data[4096];
+		for (int n = 0; n < bytes.length; n++) { data[n] = (unsigned char)bytes.get(n); }
+		return btrcRFCOMMWrite(self.native, data, bytes.length, timeoutMilliseconds);
+	}
+
+	/// Closes the socket. Accepted channels keep their own sockets.
+	public void close() {
+		if (self.native >= 0) { btrcRFCOMMClose(self.native); }
+		self.native = -1;
+	}
+
+	public void __del__() { self.close(); }
+}
+#endif

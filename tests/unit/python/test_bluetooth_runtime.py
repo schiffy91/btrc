@@ -34,6 +34,10 @@ PASSED = (
 )
 
 
+def _apple_run(command, **options):
+    return subprocess.run(command, env=apple_environment(), **options)
+
+
 def _require_host() -> None:
     if sys.platform != "linux":
         pytest.skip("requires Linux: Library.Bluetooth's BlueZ and L2CAP providers have Linux rows only")
@@ -82,10 +86,7 @@ def test_macos_classic_provider_preserves_adopted_packets(
     plan = _transpile(compiler, FIXTURE / "BluetoothMacOSChannels.btrc", generated, request)
     assert any(unit.path.name == "Classic.m" for unit in NativePlanReader().read(plan).units)
 
-    def apple_run(command, **options):
-        return subprocess.run(command, env=apple_environment(), **options)
-
-    NativePlanBuilder(runner=apple_run).build(
+    NativePlanBuilder(runner=_apple_run).build(
         plan_path=plan, generated_c=generated, output=executable, cc="/usr/bin/clang"
     )
     ran = subprocess.run([str(executable)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
@@ -116,6 +117,43 @@ def test_macos_packet_delegate_delivers_each_sdu(tmp_path: Path) -> None:
         check=True,
         timeout=COMPILE_TIMEOUT,
     )
+    subprocess.run([str(executable)], check=True, timeout=RUN_TIMEOUT)
+
+
+def test_le_stream_contract(compiler: str, tmp_path: Path, request: pytest.FixtureRequest) -> None:
+    generated = tmp_path / "LowEnergy.c"
+    plan = _transpile(compiler, FIXTURE / "LEStreamContract.btrc", generated, request)
+    apple = sys.platform == "darwin"
+    executable = tmp_path / ("LEStream.exe" if sys.platform == "win32" else "LEStream")
+    NativePlanBuilder(runner=_apple_run if apple else subprocess.run).build(
+        plan_path=plan, generated_c=generated, output=executable, cc="/usr/bin/clang" if apple else "cc"
+    )
+    ran = subprocess.run([str(executable)], check=True, capture_output=True, text=True, timeout=RUN_TIMEOUT)
+    assert ran.stdout.strip() == "PASS: LE channel arguments and platform capabilities"
+
+
+def test_le_stream_preserves_partial_reads(tmp_path: Path) -> None:
+    executable = tmp_path / "stream"
+    if sys.platform == "darwin":
+        command = [
+            "/usr/bin/clang",
+            *STRICT,
+            "-fobjc-arc",
+            str(FIXTURE / "AppleLEStream.m"),
+            "-framework",
+            "Foundation",
+            "-framework",
+            "CoreBluetooth",
+        ]
+        environment = apple_environment()
+    elif sys.platform == "linux":
+        command = ["cc", *STRICT, "-D_GNU_SOURCE", str(FIXTURE / "LEPartialRead.c")]
+        environment = os.environ
+    else:
+        # The Windows API has no arbitrary LE CoC transport. Its refusal is
+        # covered by test_le_stream_contract on this same host.
+        return
+    subprocess.run([*command, "-o", str(executable)], env=environment, check=True, timeout=COMPILE_TIMEOUT)
     subprocess.run([str(executable)], check=True, timeout=RUN_TIMEOUT)
 
 
@@ -390,7 +428,11 @@ def test_native_radio_and_classic_channel_selection(
     source = tmp_path / "Radio.btrc"
     source.write_text(
         "import Library.Hardware.Bluetooth;\n"
-        "int main() { return L2CAP.supported() ? 1 : (BluetoothAdapter.supported() ? 0 : 0); }\n"
+        "int main() {\n"
+        "#if defined(_WIN32)\n"
+        "print(WindowsRFCOMM.supported());\n"
+        "#endif\n"
+        "print(BluetoothAdapter.supported()); print(BluetoothLEEndpoint.supported()); return L2CAP.supported() ? 1 : 0; }\n"
     )
     plan = source.with_suffix(".json")
     row = TargetRows.row(target)
@@ -412,4 +454,7 @@ def test_native_radio_and_classic_channel_selection(
         platform = {"windows": "Windows/Radio.c", "ios": "Apple/Radio.m", "android": "Android/Radio.c"}[
             row.operating_system
         ]
-        assert platform in plan.read_text()
+        contents = plan.read_text()
+        assert platform in contents
+        if target.startswith("windows"):
+            assert "Windows/RFCOMM.c" in contents

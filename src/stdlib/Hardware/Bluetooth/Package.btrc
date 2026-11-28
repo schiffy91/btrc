@@ -7,3 +7,5 @@
 //! uses BlueZ, IOBluetooth, Core Bluetooth, Windows Bluetooth radio handles
 //! or Android BluetoothAdapter for the system's available radio operations.
 //! BluetoothHID requires Classic L2CAP and service-record publication.
+//! LowEnergy opens credit-based LE streams and publishes dynamic PSMs.
+//! WindowsRFCOMM provides serial streams through Winsock on Windows.

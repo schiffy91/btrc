@@ -1,5 +1,6 @@
 /* Exercise the delegate/run-loop boundary without publishing an SDP record
  * or requiring permission to access a Bluetooth radio. */
+#import "../../../src/stdlib/Hardware/Bluetooth/Apple/RunLoop.m"
 #import "../../../src/stdlib/Hardware/Bluetooth/MacOS/Classic.m"
 #include <assert.h>
 #include <poll.h>
@@ -7,7 +8,7 @@
 int main(void) {
     @autoreleasepool {
         __block int descriptor = -1;
-        onRadio(^{
+        btrcBluetoothOnRunLoop(^{
             BTRCClassicEndpoint *entry = endpoint(0);
             descriptor = entry.fd;
             unsigned char first[] = {1, 2};

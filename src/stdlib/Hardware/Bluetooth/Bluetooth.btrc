@@ -27,3 +27,8 @@ import Library.Hardware.Bluetooth.BluetoothHID;
 import Library.Hardware.Bluetooth.BluetoothPairing;
 import Library.Hardware.Bluetooth.HIDP;
 import Library.Hardware.Bluetooth.L2CAP;
+import Library.Hardware.Bluetooth.LowEnergy;
+
+#if defined(_WIN32)
+import Library.Hardware.Bluetooth.WindowsRFCOMM;
+#endif
