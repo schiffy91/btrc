@@ -2019,15 +2019,16 @@ class ExpressionLowerer:
                     provenance,
                     source_owned=branch_ownership[1],
                 )
+            result_type = self.resolved_expression_type(node)
             ternary = self._types.lower_typed_ternary(
                 condition,
                 true_expr,
                 false_expr,
                 self._session.type_of(node.true_expr),
                 self._session.type_of(node.false_expr),
-                self._session.type_of(node),
+                result_type,
             )
-            self._record_value_type(ternary, self._session.type_of(node))
+            self._record_value_type(ternary, result_type)
             return ternary
         if isinstance(node, NewExpr):
             instance_type = self._types.resolve_active_type(self._default_arguments.resolve_type(node.type))
