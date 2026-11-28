@@ -110,14 +110,54 @@ class ErrorFunctionFlow {
 }
 
 /* The least solution of a program's clauses. */
+class ErrorUnitInputs {
+	public Vector<ErrorClause> clauses = [];
+	public bool hasRaise = false;
+	public Map<string, bool> mentions = {};
+
+	public ErrorUnitInputs() {}
+}
+
 class ErrorEffectSolution {
+	public string unit = "";
+	public Map<string, bool> statics = {};
+	public Map<string, bool> reads = {};
+	public Map<string, bool> ownedEntries = {};
 	private Map<string, bool> atoms;
 
 	public ErrorEffectSolution(Map<string, bool> atoms) { self.atoms = atoms; }
 
-	public bool holds(string atom) { return atom == "1" || self.atoms.has(atom); }
+	public string symbol(string atom) {
+		if (self.unit.isEmpty() || !(atom.startsWith("T:") || atom.startsWith("L:"))) { return atom; }
+		int end = atom.startsWith("L:") ? atom.lastIndexOf("#") : atom.length;
+		string name = atom.substring(2, end - 2);
+		return self.statics.has(name) ? atom.substring(0, 2) + self.unit + "/" + atom.substring(2, atom.length - 2) : atom;
+	}
 
-	public bool mayThrow(string name) { return self.atoms.has("T:" + name); }
+	public bool holds(string atom) {
+		if (atom == "1" || atom == "0") { return atom == "1"; }
+		string name = self.symbol(atom);
+		bool result = self.atoms.has(name);
+		if (!self.unit.isEmpty()) { self.reads.put(name, result); }
+		return result;
+	}
+
+	public bool mayThrow(string name) { return self.holds("T:" + name); }
+
+	public bool declarationEffect(string name) { return self.atoms.has(self.symbol("T:" + name)); }
+
+	public Vector<string> project(Map<string, bool> mentions) {
+		Vector<string> result = [];
+		for name in mentions.keys() { if (self.atoms.has(name)) { result.push(name); } }
+		result.sort();
+		return result;
+	}
+
+	public void markEntryHandler(string target) {
+		int start = target.lastIndexOf("/") + 1;
+		string name = target.substring(0, start) + "__btrc_entry_" + target.substring(start, target.length - start);
+		self.atoms.put(ErrorEffectAnalysis.entryHandler(name), true);
+	}
 
 	/* What --emit-error-effects prints: the may-throw symbols, the true I
 	 * atoms, R and E, sorted bytewise. Handler atoms are local to one
@@ -167,6 +207,7 @@ class ErrorEffectAnalysis {
 
 	public Vector<ErrorFunctionFlow> flows(IRModule module) {
 		self.defined = {};
+		for name in module.errorDefinitions.keys() { self.defined.put(name, true); }
 		self.realtimeSafeExternals = module.realtimeSafeExternals;
 		Vector<IRFunction> definitions = self.functions(module);
 		/* Calls into the separately compiled Objective-C and C++ bridge units enter foreign code. */
@@ -193,6 +234,87 @@ class ErrorEffectAnalysis {
 			if (!owner.implementsDispatcher.isEmpty()) { result.push(ErrorClause("I:" + owner.implementsDispatcher, "T:" + owner.name)); }
 			if (flow.raises) { result.push(ErrorClause("E", "1")); }
 		}
+		return result;
+	}
+
+	class string entryHandler(string thunk) { return "L:" + thunk + "#1"; }
+
+	public ErrorEffectSolution unitSolution(IRModule module, string group, Vector<string> values) {
+		Map<string, bool> atoms = {};
+		for atom in values { atoms.put(atom, true); }
+		ErrorEffectSolution scope = ErrorEffectSolution(atoms);
+		scope.unit = group;
+		for definition in self.functions(module) { if (definition.isStatic) { scope.statics.put(definition.name, true); } }
+		return scope;
+	}
+
+	public ErrorUnitInputs unitInputs(IRModule module, string group) {
+		ErrorUnitInputs result = ErrorUnitInputs();
+		if (!module.errorReturn) { return result; }
+		Vector<string> empty = [];
+		ErrorEffectSolution scope = self.unitSolution(module, group, empty);
+		Vector<ErrorFunctionFlow> flows = self.flows(module);
+		Map<string, bool> seen = {};
+		for rule in self.clauses(flows) {
+			if (rule.head == "E") { result.hasRaise = true; continue; }
+			if (rule.first == "0" || rule.second == "0") { continue; }
+			ErrorClause qualified = ErrorClause(scope.symbol(rule.head), scope.symbol(rule.first), scope.symbol(rule.second));
+			string row = qualified.row();
+			if (!seen.has(row)) { result.clauses.push(qualified); seen.put(row, true); }
+		}
+		result.mentions.put("E", true);
+		for flow in flows {
+			result.mentions.put(scope.symbol("T:" + flow.owner.name), true);
+			for edge in flow.edges {
+				result.mentions.put(scope.symbol(edge.condition), true);
+				result.mentions.put(scope.symbol(edge.region), true);
+			}
+			for atom in flow.rethrowAtoms { result.mentions.put(scope.symbol(atom), true); }
+			if (!flow.thunkTarget.isEmpty()) {
+				result.mentions.put(scope.symbol("T:" + flow.thunkTarget), true);
+				result.mentions.put(scope.symbol(ErrorEffectAnalysis.entryHandler(flow.owner.name)), true);
+			}
+		}
+		for declaration in module.functionDecls { result.mentions.put(scope.symbol("T:" + declaration.name), true); }
+		for name in module.nativeUnits.keys() {
+			for declaration in module.nativeUnits.get(name).functionDecls { result.mentions.put(scope.symbol("T:" + declaration.name), true); }
+		}
+		for thunk in module.errorEntries.keys() { result.mentions.put(ErrorEffectAnalysis.entryHandler(thunk), true); }
+		result.mentions.remove("0");
+		result.mentions.remove("1");
+		return result;
+	}
+
+	class ErrorEffectSolution solveUnits(Vector<ErrorClause> clauses) {
+		ErrorEffectSolution result = ErrorEffectAnalysis.solveClauses(clauses);
+		Map<string, Vector<string>> callers = {};
+		Map<string, bool> observing = {};
+		Map<string, bool> entries = {};
+		Vector<string> pending = [];
+		for rule in clauses {
+			string owner = rule.head;
+			if (rule.head == "R" && rule.first.startsWith("T:")) { entries.put(rule.first.substring(2, rule.first.length - 2), true); }
+			if (rule.head.startsWith("T:") || rule.head.startsWith("L:")) {
+				int end = rule.head.startsWith("L:") ? rule.head.lastIndexOf("#") : rule.head.length;
+				owner = rule.head.substring(2, end - 2);
+				if (rule.head.startsWith("L:") && result.holds(rule.head) && !observing.has(owner)) {
+					observing.put(owner, true);
+					pending.push(owner);
+				}
+			} else if (!rule.head.startsWith("I:")) { continue; }
+			if (!(rule.first.startsWith("T:") || rule.first.startsWith("I:"))) { continue; }
+			string target = rule.first.startsWith("I:") ? rule.first : rule.first.substring(2, rule.first.length - 2);
+			if (!callers.has(target)) { Vector<string> fresh = []; callers.put(target, fresh); }
+			callers.get(target).push(owner);
+		}
+		while (pending.length > 0) {
+			string name = pending.pop();
+			if (!callers.has(name)) { continue; }
+			for caller in callers.get(name) {
+				if (!observing.has(caller)) { observing.put(caller, true); pending.push(caller); }
+			}
+		}
+		for target in entries.keys() { if (observing.has(target)) { result.markEntryHandler(target); } }
 		return result;
 	}
 

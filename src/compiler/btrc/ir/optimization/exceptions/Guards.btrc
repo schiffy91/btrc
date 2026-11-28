@@ -43,8 +43,8 @@ class ErrorGuardPruner {
 	/* Set mayThrow on every definition and prototype. */
 	public void recordEffects() {
 		for unit in self.units() {
-			for definition in unit.functions { definition.mayThrow = self.solution.mayThrow(definition.name); }
-			for declaration in unit.functionDecls { declaration.mayThrow = self.solution.mayThrow(declaration.name); }
+			for definition in unit.functions { definition.mayThrow = self.solution.declarationEffect(definition.name); }
+			for declaration in unit.functionDecls { declaration.mayThrow = self.solution.declarationEffect(declaration.name); }
 		}
 	}
 
@@ -72,7 +72,7 @@ class ErrorGuardPruner {
 		for (int index = 0; index < flow.rethrows.length; index++) {
 			if (!self.solution.holds(flow.rethrowAtoms.get(index))) { dead.put(flow.rethrows.get(index), true); }
 		}
-		if (!self.solution.holds("E")) {
+		if (flow.epilogues.length > 0 && !self.solution.holds("E")) {
 			/* Rule 7: nothing in the program can set the flag. */
 			for check in flow.epilogues { dead.put(check, true); }
 		}
@@ -251,13 +251,21 @@ class ErrorGuardPruner {
 		Map<string, bool> observing = self.observers();
 		Map<string, string> aliases = {};
 		for flow in flows {
-			if (flow.owner.role == "foreign_entry" && !flow.thunkTarget.isEmpty() && !self.solution.mayThrow(flow.thunkTarget) && !observing.has(flow.thunkTarget)) { aliases.put(flow.owner.name, flow.thunkTarget); }
+			if (flow.owner.role == "foreign_entry" && !flow.thunkTarget.isEmpty() && !self.solution.mayThrow(flow.thunkTarget) && !observing.has(flow.thunkTarget) && !self.solution.holds(ErrorEffectAnalysis.entryHandler(flow.owner.name))) { aliases.put(flow.owner.name, flow.thunkTarget); }
 		}
-		if (aliases.length == 0) { return; }
+		Map<string, bool> nonowners = {};
+		for thunk in self.module.errorEntries.keys() {
+			string target = self.module.errorEntries.get(thunk);
+			if (self.solution.mayThrow(target) || self.solution.holds(ErrorEffectAnalysis.entryHandler(thunk))) {
+				aliases.remove(thunk);
+				if (!self.solution.ownedEntries.has(thunk)) { nonowners.put(thunk, true); }
+			} else { aliases.put(thunk, target); }
+		}
+		if (aliases.length == 0 && nonowners.length == 0) { return; }
 		for unit in self.units() {
 			Vector<IRFunction> definitions = [];
 			for definition in unit.functions {
-				if (!aliases.has(definition.name)) { definitions.push(definition); }
+				if (!aliases.has(definition.name) && !nonowners.has(definition.name)) { definitions.push(definition); }
 			}
 			unit.functions = definitions;
 			Vector<IRFunctionDecl> declarations = [];
@@ -308,7 +316,7 @@ class ErrorGuardPruner {
 			if (owner.isRealtime && (flow.edges.length > 0 || flow.raises)) { throw f"internal compiler error: realtime function '{owner.name}' has an error edge"; }
 			if (owner.role == "visit" && flow.edges.length > 0) { throw f"internal compiler error: visit function '{owner.name}' has an error edge"; }
 			self.verifyTryRetains(owner, body);
-			if (owner.role == "foreign_entry" && !flow.thunkTarget.isEmpty() && !self.solution.mayThrow(flow.thunkTarget)) { throw f"internal compiler error: foreign-entry thunk '{owner.name}' has a clean target"; }
+			if (owner.role == "foreign_entry" && !flow.thunkTarget.isEmpty() && !self.solution.mayThrow(flow.thunkTarget) && !self.solution.holds(ErrorEffectAnalysis.entryHandler(owner.name)) && !self.observers().has(flow.thunkTarget)) { throw f"internal compiler error: foreign-entry thunk '{owner.name}' has a clean target"; }
 		}
 	}
 }

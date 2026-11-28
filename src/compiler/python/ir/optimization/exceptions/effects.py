@@ -17,6 +17,7 @@ It changes nothing. ``ErrorGuardPruner`` deletes what the solution proves dead.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from ....abi.hosted import HostedAbiRepository
@@ -146,14 +147,37 @@ class ErrorFunctionFlow:
 class ErrorEffectSolution:
     """The least solution of a program's clauses."""
 
-    def __init__(self, atoms: frozenset[str]) -> None:
+    def __init__(self, atoms: frozenset[str], *, unit: str = "", statics: frozenset[str] = frozenset()) -> None:
         self._atoms = atoms
+        self._unit = unit
+        self._statics = statics
+        self.reads: dict[str, bool] = {}
+        self.owned_entries: frozenset[str] = frozenset()
+
+    def symbol(self, atom: str) -> str:
+        if not self._unit or not atom.startswith(("L:", "T:")):
+            return atom
+        name = atom[2:].partition("#")[0] if atom.startswith("L:") else atom[2:]
+        return atom[:2] + self._unit + "/" + atom[2:] if name in self._statics else atom
+
+    def project(self, mentions: Iterable[str]) -> frozenset[str]:
+        return self._atoms.intersection(mentions)
 
     def holds(self, atom: str) -> bool:
-        return atom == "1" or atom in self._atoms
+        if atom in {"0", "1"}:
+            return atom == "1"
+        name = self.symbol(atom)
+        result = name in self._atoms
+        if self._unit:
+            self.reads[name] = result
+        return result
 
     def may_throw(self, function: str) -> bool:
-        return f"T:{function}" in self._atoms
+        return self.holds(f"T:{function}")
+
+    def declaration_effect(self, function: str) -> bool:
+        """IR metadata does not affect the emitted unit or its reuse."""
+        return self.symbol("T:" + function) in self._atoms
 
     def lines(self) -> tuple[str, ...]:
         """What ``--emit-error-effects`` prints: the may-throw symbols, the true
@@ -205,7 +229,9 @@ class ErrorEffectAnalysis:
         self._hosted_abi = hosted_abi
         # C++ and Objective-C adapter translation units execute foreign code.
         # Their strict-C callers need the same bracket as an imported function.
-        self._defined = frozenset(function.name for function in module.function_defs if function.body is not None)
+        self._defined = module.error_definitions | {
+            function.name for function in module.function_defs if function.body is not None
+        }
 
     def functions(self) -> tuple[IRFunctionDef, ...]:
         """Every definition of the module and of its native adapter units."""
@@ -238,6 +264,77 @@ class ErrorEffectAnalysis:
             if flow.raises:
                 clauses.append(ErrorClause("E", "1"))
         return tuple(clauses)
+
+    def unit_inputs(self, group: str) -> tuple[tuple[ErrorClause, ...], bool, frozenset[str]]:
+        """The unsolved rules and potential Stage 5 reads for one worker."""
+        flows = self.flows()
+        scope = self.unit_solution(group, frozenset())
+        rules = set()
+        raises = False
+        for clause in self.clauses(flows):
+            if clause.head == "E":
+                raises = True
+            elif "0" not in (clause.first, clause.second):
+                rules.add(ErrorClause(*(scope.symbol(atom) for atom in (clause.head, clause.first, clause.second))))
+        mentions = {"E"}
+        for flow in flows:
+            for edge in flow.edges:
+                mentions.update(scope.symbol(atom) for atom in (edge.condition, edge.region))
+            mentions.update(scope.symbol(armed) for _, armed in flow.rethrows)
+            if flow.thunk_target:
+                mentions.add(scope.symbol("T:" + flow.thunk_target))
+                mentions.add(scope.symbol(self.entry_handler(flow.function.name)))
+        for unit in (self._module, *self._module.native_units.values()):
+            mentions.update(scope.symbol("T:" + f.name) for f in (*unit.function_defs, *unit.function_decls))
+        mentions.update(self.entry_handler(thunk) for thunk in self._module.error_entries)
+        return tuple(sorted(rules, key=ErrorClause.row)), raises, frozenset(mentions - {"1", "0"})
+
+    def unit_solution(self, group: str, true: frozenset[str]) -> ErrorEffectSolution:
+        statics = frozenset(f.name for f in self.functions() if f.is_static)
+        return ErrorEffectSolution(true, unit=group, statics=statics)
+
+    @staticmethod
+    def entry_handler(thunk: str) -> str:
+        """The incoming-error check in a foreign entry (section 3.2 A)."""
+        return "L:" + thunk + "#1"
+
+    @classmethod
+    def solve_units(cls, clauses: list[ErrorClause]) -> ErrorEffectSolution:
+        """A clean target may still reach a catch through direct calls. Its entry
+        handles an incoming error before that catch can consume it. Reconstruct
+        this transitive predicate from the typed edges, including cached units."""
+        # T and L heads belong to the function that contains the call or
+        # handler. The left body atom of a direct call names its callee.
+        callers: dict[str, set[str]] = {}
+        handlers: dict[str, str] = {}
+        entries: set[str] = set()
+        for clause in clauses:
+            if clause.head == "R" and clause.first.startswith("T:"):
+                entries.add(clause.first[2:])
+            if clause.head.startswith("I:") and clause.first.startswith("T:"):
+                callers.setdefault(clause.first[2:], set()).add(clause.head)
+            if not clause.head.startswith(("T:", "L:")):
+                continue
+            owner = clause.head[2:]
+            if clause.head.startswith("L:"):
+                owner = owner.rpartition("#")[0]
+                handlers[clause.head] = owner
+            if clause.first.startswith(("I:", "T:")):
+                callee = clause.first if clause.first.startswith("I:") else clause.first[2:]
+                callers.setdefault(callee, set()).add(owner)
+        base = cls.solve_clauses(tuple(clauses))
+        observing = {owner for atom, owner in handlers.items() if base.holds(atom)}
+        pending = list(observing)
+        while pending:
+            for caller in callers.get(pending.pop(), ()):
+                if caller not in observing:
+                    observing.add(caller)
+                    pending.append(caller)
+        true = set(base._atoms)
+        for target in entries & observing:
+            unit, separator, name = target.rpartition("/")
+            true.add(cls.entry_handler(unit + separator + "__btrc_entry_" + name))
+        return ErrorEffectSolution(frozenset(true))
 
     def solve(self, flows: tuple[ErrorFunctionFlow, ...] | None = None) -> ErrorEffectSolution:
         return self.solve_clauses(self.clauses(flows))

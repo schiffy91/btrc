@@ -193,6 +193,7 @@ class IRLowerer {
 			facts.reachabilityComputed = true;
 		}
 		IRModule module = IRModule();
+		module.errorReturn = self.errorReturn;
 		module.realtimeIntrinsicTargets = self.runtimeHelpers.realtimeIntrinsicTargetProvenance();
 		self.context.bindModule(module);
 		if (facts != null && facts.alignmentsComputed) { self.context.packAlignments = facts.packAlignments; }
@@ -277,6 +278,15 @@ class IRLowerer {
 		if (!shared) { self.cTypes.emitSpanTypeDeclarations(module, spanForwardPosition, spanLayoutPosition); }
 		self.cTypes.emitAtomicLockFreeProofs(module);
 		self.cleanupSlots.finalize(module);
+		if (self.errorReturn && self.context.moduleUnits && facts != null) {
+			if (!self.context.declarationsElsewhere) {
+				for definition in module.functions {
+					if (self.context.definitionOwners.has(definition.name)) { facts.errorDefinitions.put(definition.name, definition); }
+				}
+			}
+			module.errorDefinitions = facts.errorDefinitions;
+		}
+		for name in module.nativeUnits.keys() { module.nativeUnits.get(name).errorReturn = self.errorReturn; }
 		self.exceptions.finishErrorFrames(module, self.statements);
 		self.expressionTypes.disableMemo();
 		if (self.context.moduleUnits) { self.partitionModuleUnit(module); }

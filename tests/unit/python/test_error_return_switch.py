@@ -82,8 +82,7 @@ def test_a_unit_lowered_under_the_switch_starts_with_the_define(tmp_path: Path) 
     assert default.startswith(MARKER)
     assert DEFINE not in default
     assert switched.startswith(DEFINE + MARKER)
-    # Lowering is not switched yet: only the first line differs.
-    assert switched == DEFINE + default
+    assert "__btrc_error_raise(" in switched
 
 
 def test_every_unit_of_a_split_program_starts_with_the_define(tmp_path: Path) -> None:
@@ -100,10 +99,6 @@ def test_every_unit_of_a_split_program_starts_with_the_define(tmp_path: Path) ->
 @pytest.mark.parametrize(
     "options, message",
     [
-        (
-            {"units_prefix": "out", "module_units": True},
-            "BTRC_ERROR_RETURN does not support --module-units yet",
-        ),
         ({"stdlib_archive": "archive"}, "BTRC_ERROR_RETURN does not support precompiled archives yet"),
         ({"package_archives": ("archive",)}, "BTRC_ERROR_RETURN does not support precompiled archives yet"),
     ],
@@ -147,16 +142,12 @@ def test_the_process_entry_reads_the_switch_from_the_environment(tmp_path: Path)
     assert (invalid.returncode, invalid.stderr) == (1, "error: BTRC_ERROR_RETURN must be 0 or 1\n")
 
 
-def test_the_process_entry_refuses_module_units_and_archives_under_the_switch(tmp_path: Path) -> None:
+def test_the_process_entry_accepts_module_units_under_the_switch(tmp_path: Path) -> None:
     units = _cli(tmp_path, "1", "--emit-units", str(tmp_path / "out"), "--module-units", "-o", str(tmp_path / "o.c"))
-    archive = _cli(tmp_path, "1", "--package-archive", str(tmp_path), "-o", str(tmp_path / "o.c"))
 
-    assert (units.returncode, units.stderr) == (1, "error: BTRC_ERROR_RETURN does not support --module-units yet\n")
-    assert (archive.returncode, archive.stderr) == (
-        1,
-        "error: BTRC_ERROR_RETURN does not support precompiled archives yet\n",
-    )
-    assert not (tmp_path / "o.c").exists()
+    assert units.returncode == 0, units.stderr
+    assert (tmp_path / "o.c").read_text().startswith(DEFINE)
+    assert all(path.read_text().startswith(DEFINE) for path in tmp_path.glob("out.unit-*.c"))
 
 
 def test_a_command_without_the_entry_keeps_the_default_lowering(tmp_path: Path, monkeypatch) -> None:

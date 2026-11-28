@@ -1302,6 +1302,14 @@ deleted according to the facts of the build that produced it.
   is unchanged and is not used for effects: it mixes callees, function
   references and variable names (`modules.py:121-129`).
 
+When several units take the same external function's address, each lowers
+a candidate with the same C symbol. The first referring unit in program
+order defines it. The others declare it. A change of owner invalidates both
+affected outputs. The incoming-error check of this thunk (section 3.2 A)
+is its first handler, `L:__btrc_entry_F#1`. The owner solves whether a
+reachable handler in F, or in one of its callees, can observe the flag.
+This lets every referring unit fold a clean forwarder to the same address.
+
 The interchange test (`tests/unit/btrc/test_module_record_interchange.py`)
 pins the text in both compilers.
 

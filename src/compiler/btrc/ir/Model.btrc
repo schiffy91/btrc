@@ -1255,6 +1255,8 @@ class IRTemporaryNames {
 }
 
 class IRModule {
+	public Map<string, IRFunction> errorDefinitions = {};
+	public Map<string, string> errorEntries = {};
 	public string language;
 	/* --debug: emit #line directives; the generated file's own path for resets. */
 	public bool debug = false;

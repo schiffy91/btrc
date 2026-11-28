@@ -2173,7 +2173,6 @@ class BtrccDriver {
 		string setting = self.errorReturnSetting.isEmpty() ? "0" : self.errorReturnSetting;
 		if (setting != "0" && setting != "1") { return "BTRC_ERROR_RETURN must be 0 or 1"; }
 		if (setting == "0") { return ""; }
-		if (options.moduleUnits) { return "BTRC_ERROR_RETURN does not support --module-units yet"; }
 		if (options.buildPackageGiven || options.packageArchives.length > 0) { return "BTRC_ERROR_RETURN does not support precompiled archives yet"; }
 		options.errorReturn = true;
 		return "";

@@ -1195,15 +1195,19 @@ class ExceptionLowerer {
 		Map<string, string> renamed = {};
 		for target in self.managedLifetime.foreignEntryTargets {
 			string thunk = ManagedLifetimeLowerer.entryName(target);
+			bool external = module.errorDefinitions.has(target);
+			if (!definitions.has(target) && external) { definitions.put(target, module.errorDefinitions.get(target)); }
 			if (!definitions.has(target) || definitions.get(target).isRealtime) {
 				renamed.put(thunk, target);
 				continue;
 			}
 			IRFunction definition = definitions.get(target);
-			IRFunctionDecl declaration = IRFunctionDecl(thunk, definition.returnType, true);
+			IRFunctionDecl declaration = IRFunctionDecl(thunk, definition.returnType, !external);
 			for parameter in definition.params { declaration.params.push(IRParam(parameter.cType, parameter.name)); }
 			module.functionDecls.push(declaration);
-			module.functions.push(self.foreignEntryThunk(thunk, definition));
+			IRFunction entry = self.foreignEntryThunk(thunk, definition);
+			if (external) { entry.isStatic = false; module.errorEntries.put(thunk, target); }
+			module.functions.push(entry);
 		}
 		if (renamed.length == 0) { return; }
 		for definition in module.functions {
@@ -1277,6 +1281,7 @@ class ExceptionLowerer {
 			exit(1);
 		}
 		Map<string, bool> defined = {};
+		for name in module.errorDefinitions.keys() { defined.put(name, true); }
 		for definition in module.functions {
 			if (definition.body != null) { defined.put(definition.name, true); }
 		}
