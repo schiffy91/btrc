@@ -411,13 +411,9 @@ class ImageGrid {
 	}
 
 	/* Both draws blend straight alpha over what is below them. */
-	class GPURenderPipeline<imageGridVertex, imageGridPixel> gridPipeline(GPUDevice device, GPUTextureFormat format) {
-		return GPURenderPipeline.create(device, imageGridVertex, imageGridPixel, GPURenderState().colorTarget(format, GPU_BLEND_ALPHA).cull(GPU_CULL_NONE));
-	}
+	class GPURenderPipeline<imageGridVertex, imageGridPixel> gridPipeline(GPUDevice device, GPUTextureFormat format) { return GPURenderPipeline.create(device, imageGridVertex, imageGridPixel, GPURenderState().colorTarget(format, GPU_BLEND_ALPHA).cull(GPU_CULL_NONE)); }
 
-	class GPURenderPipeline<imagePreviewVertex, imagePreviewPixel> previewPipeline(GPUDevice device, GPUTextureFormat format) {
-		return GPURenderPipeline.create(device, imagePreviewVertex, imagePreviewPixel, GPURenderState().colorTarget(format, GPU_BLEND_ALPHA).cull(GPU_CULL_NONE));
-	}
+	class GPURenderPipeline<imagePreviewVertex, imagePreviewPixel> previewPipeline(GPUDevice device, GPUTextureFormat format) { return GPURenderPipeline.create(device, imagePreviewVertex, imagePreviewPixel, GPURenderState().colorTarget(format, GPU_BLEND_ALPHA).cull(GPU_CULL_NONE)); }
 
 	/* The target's format, which a surface may settle on only at its first frame. */
 	private void drawInto(GPUTextureFormat format) {
