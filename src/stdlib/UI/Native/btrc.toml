@@ -95,7 +95,8 @@ symbols = [
 	"BTRC_SHIM_EVENT_CONTROL_SELECT_OPENED", "BTRC_SHIM_EVENT_CONTROL_SELECT_CANDIDATE", "BTRC_SHIM_EVENT_CONTROL_SELECT_CHOSEN",
 	"BTRC_SHIM_EVENT_CONTROL_SELECT_DISMISSED", "BTRC_SHIM_EVENT_CONTROL_TEXT_CHANGED", "BTRC_SHIM_EVENT_CONTROL_TEXT_ACTIVATED",
 	"BTRC_SHIM_EVENT_CONTROL_TEXT_ESCAPED", "BTRC_SHIM_EVENT_CONTROL_SCROLLBAR_CHANGED", "BTRC_SHIM_EVENT_CONTROL_WEB_MESSAGE",
-	"BTRC_SHIM_EVENT_CONTROL_WEB_NAVIGATION", "BTRC_SHIM_EVENT_TOUCH", "BTRC_SHIM_TOUCH_BEGAN", "BTRC_SHIM_TOUCH_MOVED", "BTRC_SHIM_TOUCH_STATIONARY",
+	"BtrcShimMenu", "btrcShimMenuCreate", "btrcShimMenuAdd", "btrcShimMenuPresent", "btrcShimMenuDestroy", "btrcShimHasMenuBar", "btrcShimHasContextMenus",
+	"BTRC_SHIM_EVENT_MENU_CHOSEN", "BTRC_SHIM_EVENT_MENU_DISMISSED", "BTRC_SHIM_EVENT_CONTROL_WEB_NAVIGATION", "BTRC_SHIM_EVENT_TOUCH", "BTRC_SHIM_TOUCH_BEGAN", "BTRC_SHIM_TOUCH_MOVED", "BTRC_SHIM_TOUCH_STATIONARY",
 	"BTRC_SHIM_TOUCH_ENDED", "BTRC_SHIM_TOUCH_CANCELLED", "BTRC_SHIM_TOUCH_INDIRECT", "BTRC_SHIM_TOUCH_DIRECT", "BTRC_SHIM_TOUCH_SUPPORTS_INDIRECT",
 	"BTRC_SHIM_TOUCH_SUPPORTS_DIRECT", "btrcShimTouchCapability", "btrcShimTouchLimitation", "BTRC_SHIM_SLIDER_JUMP", "BTRC_SHIM_SLIDER_STEP_BACKWARD", "BTRC_SHIM_SLIDER_STEP_FORWARD",
 	"BTRC_SHIM_SLIDER_PAGE_BACKWARD", "BTRC_SHIM_SLIDER_PAGE_FORWARD", "BTRC_SHIM_SLIDER_START", "BTRC_SHIM_SLIDER_END", "BTRC_SHIM_SLIDER_ASSISTIVE_VALUE", "BTRC_SHIM_KEY_UNKNOWN",
@@ -109,7 +110,7 @@ symbols = [
 	"BTRC_SHIM_SCANCODE_END", "BTRC_SHIM_MOD_SHIFT", "BTRC_SHIM_MOD_CTRL", "BTRC_SHIM_MOD_ALT", "BTRC_SHIM_MOD_GUI", "BTRC_SHIM_CURSOR_DEFAULT",
 	"BTRC_SHIM_CURSOR_TEXT"
 ]
-read-only-borrows = ["btrcShimWindowCreate.title", "btrcShimWindowSetTitle.title", "btrcShimWindowShowMessage.title", "btrcShimWindowShowMessage.message", "btrcShimWindowShowPicture.pixels", "btrcShimSetClipboardText.text", "btrcShimRasterizeText.text", "btrcShimFolderDialogOpen.initialDirectory", "btrcShimFolderDialogOpen.title", "btrcShimFileDialogOpen.title", "btrcShimFileDialogOpen.initialDirectory", "btrcShimFileDialogOpen.defaultName", "btrcShimFileDialogOpen.filters"]
+read-only-borrows = ["btrcShimMenuAdd.title", "btrcShimMenuAdd.key", "btrcShimMenuAdd.shortcut", "btrcShimWindowCreate.title", "btrcShimWindowSetTitle.title", "btrcShimWindowShowMessage.title", "btrcShimWindowShowMessage.message", "btrcShimWindowShowPicture.pixels", "btrcShimSetClipboardText.text", "btrcShimRasterizeText.text", "btrcShimFolderDialogOpen.initialDirectory", "btrcShimFolderDialogOpen.title", "btrcShimFileDialogOpen.title", "btrcShimFileDialogOpen.initialDirectory", "btrcShimFileDialogOpen.defaultName", "btrcShimFileDialogOpen.filters"]
 os = ["linux", "windows", "android", "ios"]
 
 [[native.bindings]]
@@ -1536,3 +1537,11 @@ standard = "c11"
 symbols = ["btrcWaylandShowAlert"]
 read-only-borrows = ["btrcWaylandShowAlert.title", "btrcWaylandShowAlert.message"]
 os = ["linux"]
+
+
+[[native.sources]]
+path = "Shim/Menu.c"
+language = "c"
+standard = "c11"
+modules = ["Shim.Shim"]
+os = ["linux", "windows", "android", "ios"]
