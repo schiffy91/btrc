@@ -295,6 +295,20 @@ def test_a_nullable_function_pointer_the_flow_proves_is_callable(harness: Parity
     assert reference == selfhost == "2 4 3 6 8 4 12\n"
 
 
+def test_nested_short_circuit_refines_the_callback_only_on_its_rhs(harness: ParityHarness) -> None:
+    guarded = "true && (" * 80 + "callback != null && callback(3) == 6" + ")" * 80
+    source = (
+        "#include <stdio.h>\n"
+        "int calls = 0;\n"
+        "int twice(int value) { calls++; return 2 * value; }\n"
+        f"bool guarded(CFunction<int, int>? callback) {{ return {guarded}; }}\n"
+        "int main() { bool empty = guarded(null); bool present = guarded(twice); "
+        'printf("%d %d %d\\n", (int)empty, (int)present, calls); return 0; }\n'
+    )
+    reference, selfhost = harness.accepted("DeepNullableCall", source)
+    assert reference == selfhost == "0 1 1\n"
+
+
 # A global, a loop body the guard dominates, and a lambda's own parameter.
 NULLABLE_FLOW = """#include <stdio.h>
 

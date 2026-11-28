@@ -880,22 +880,26 @@ class StatementAnalyzer:
     def _may_be_null(self, value, facts) -> bool:
         if self.session.flow_unreachable:
             return False
-        if self.flow.is_null_literal(value):
-            return True
-        if isinstance(value, BinaryExpr) and value.op == "??":
-            return self._may_be_null(value.right, facts)
-        if isinstance(value, BinaryExpr) and value.op == "+" and self._concatenation(value):
-            # A concatenation is null only when one of its operands may be.
-            return self._may_be_null(value.left, facts) or self._may_be_null(value.right, facts)
-        if isinstance(value, TernaryExpr):
-            true_facts = set(facts) | self.flow.nonnull_facts_for_outcome(value.condition, True)
-            false_facts = set(facts) | self.flow.nonnull_facts_for_outcome(value.condition, False)
-            return self._may_be_null(value.true_expr, true_facts) or self._may_be_null(value.false_expr, false_facts)
-        path = self.flow.access_path(value)
-        if path is not None and path in facts:
-            return False
-        value_type = self.expressions.infer_type(value)
-        return value_type is not None and value_type.is_nullable
+        pending = [(value, facts)]
+        while pending:
+            node, known = pending.pop()
+            if self.flow.is_null_literal(node):
+                return True
+            if isinstance(node, BinaryExpr) and node.op == "??":
+                pending.append((node.right, known))
+            elif isinstance(node, BinaryExpr) and node.op == "+" and self._concatenation(node):
+                pending.extend(((node.right, known), (node.left, known)))
+            elif isinstance(node, TernaryExpr):
+                true_facts = known | self.flow.nonnull_facts_for_outcome(node.condition, True)
+                false_facts = known | self.flow.nonnull_facts_for_outcome(node.condition, False)
+                pending.extend(((node.false_expr, false_facts), (node.true_expr, true_facts)))
+            else:
+                path = self.flow.access_path(node)
+                if path is None or path not in known:
+                    value_type = self.expressions.infer_type(node)
+                    if value_type is not None and value_type.is_nullable:
+                        return True
+        return False
 
     def _concatenation(self, value) -> bool:
         value_type = self.expressions.infer_type(value)

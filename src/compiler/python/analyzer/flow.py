@@ -638,19 +638,19 @@ class ControlFlowAnalyzer:
         return False
 
     def access_path(self, expression) -> AccessPath | None:
+        fields = []
+        while isinstance(expression, FieldAccessExpr):
+            fields.append(expression.field)
+            expression = expression.obj
         if isinstance(expression, Identifier):
             symbol = self.session.scope.lookup(expression.name)
             if symbol is None and expression.name in self.index.class_table:
                 symbol = self._class_root(expression.name)
-            return AccessPath(symbol) if symbol is not None else None
-        if isinstance(expression, SelfExpr):
+        elif isinstance(expression, SelfExpr):
             symbol = self.session.scope.lookup("self")
-            return AccessPath(symbol) if symbol is not None else None
-        if isinstance(expression, FieldAccessExpr):
-            parent = self.access_path(expression.obj)
-            if parent is not None:
-                return AccessPath(parent.root, (*parent.fields, expression.field))
-        return None
+        else:
+            return None
+        return AccessPath(symbol, tuple(reversed(fields))) if symbol is not None else None
 
     def _class_root(self, name: str) -> SymbolInfo:
         """The root of `C.field` paths: a class's static storage, which any call can change."""

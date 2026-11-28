@@ -27,7 +27,7 @@ def test_structured_reachability_uses_exact_map_membership() -> None:
     )
     parameter_collector = optimizer[parameter_start:parameter_end]
 
-    callee = '(domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "")'
+    callee = "((IRCallPayload)node.payload).callee"
     assert f"names.has({callee})" in collector
     assert "names.has(node.name)" in collector
     assert "scanTextForNames" not in collector

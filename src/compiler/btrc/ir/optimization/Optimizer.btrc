@@ -31,38 +31,12 @@ class IROptimizer {
 
 	public Map<string, string> droppedInvalidExports() { return self.droppedInvalid; }
 
-	private string invalidDiagnostic(IRNode? node) {
-		if (node == null) { return ""; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_INVALID_EXPR) { return node.text; }
-		/* Field by field: a child list per node would allocate for every node
-		 * of every exported body. */
-		string found = self.invalidDiagnostic(node.left);
-		if (found.isEmpty()) { found = self.invalidDiagnostic(node.right); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic(node.expr); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null)); }
-		if (found.isEmpty()) { found = self.invalidDiagnostic((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null)); }
-		if (!found.isEmpty()) { return found; }
-		for argument in node.args() {
-			string found = self.invalidDiagnostic(argument);
-			if (!found.isEmpty()) { return found; }
-		}
-		for statement in node.stmts() {
-			string found = self.invalidDiagnostic(statement);
-			if (!found.isEmpty()) { return found; }
+	private string invalidDiagnostic(IRNode? root) {
+		if (root == null) { return ""; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending, true);
+			if (node.kind == IRK_INVALID_EXPR && !node.text.isEmpty()) { return node.text; }
 		}
 		return "";
 	}
@@ -310,42 +284,26 @@ class IROptimizer {
 	 * identifiers of every C type text, as IRTypeDeclarationPlanner.expressionTypes
 	 * reads them, into `referenced`; and the locals it declares into
 	 * `declared`. */
-	private void collectHostedNames(IRNode? node, Map<string, bool> unavailable, Map<string, bool> clean, Map<string, bool> named, Map<string, bool> referenced, Map<string, bool> declared) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_VAR && unavailable.has(node.name)) { named.put(node.name, true); }
-		if (node.kind == IRK_FUNCTION_REF && unavailable.has(node.name)) { referenced.put(node.name, true); }
-		if (node.kind == IRK_VAR_DECL && unavailable.has(node.name)) { declared.put(node.name, true); }
-		string callee = domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "";
-		if (node.kind == IRK_CALL && unavailable.has(callee)) { named.put(callee, true); }
-		self.hostedTypeNames(domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cType : "", unavailable, clean, referenced);
-		self.hostedTypeNames(domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : "", unavailable, clean, referenced);
-		var parameters = (domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).params : null);
-		if (parameters != null) {
-			for parameter in parameters { self.hostedTypeNames(parameter.cType, unavailable, clean, referenced); }
+	private void collectHostedNames(IRNode? root, Map<string, bool> unavailable, Map<string, bool> clean, Map<string, bool> named, Map<string, bool> referenced, Map<string, bool> declared) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending, true);
+			int domain = node.payloadDomain();
+			if (node.kind == IRK_VAR && unavailable.has(node.name)) { named.put(node.name, true); }
+			if (node.kind == IRK_FUNCTION_REF && unavailable.has(node.name)) { referenced.put(node.name, true); }
+			if (node.kind == IRK_VAR_DECL && unavailable.has(node.name)) { declared.put(node.name, true); }
+			string callee = domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "";
+			if (node.kind == IRK_CALL && unavailable.has(callee)) { named.put(callee, true); }
+			self.hostedTypeNames(domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cType : "", unavailable, clean, referenced);
+			self.hostedTypeNames(domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : "", unavailable, clean, referenced);
+			var parameters = (domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).params : null);
+			if (parameters != null) {
+				for parameter in parameters { self.hostedTypeNames(parameter.cType, unavailable, clean, referenced); }
+			}
+			var cleanup = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
+			if (cleanup != null) { self.hostedTypeNames(cleanup.cType, unavailable, clean, referenced); }
 		}
-		var cleanup = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
-		if (cleanup != null) { self.hostedTypeNames(cleanup.cType, unavailable, clean, referenced); }
-		self.collectHostedNames(node.left, unavailable, clean, named, referenced, declared);
-		self.collectHostedNames(node.right, unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames(node.expr, unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), unavailable, clean, named, referenced, declared);
-		self.collectHostedNames((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), unavailable, clean, named, referenced, declared);
-		for argument in node.args() { self.collectHostedNames(argument, unavailable, clean, named, referenced, declared); }
-		for statement in node.stmts() { self.collectHostedNames(statement, unavailable, clean, named, referenced, declared); }
 	}
 
 	/* Step 3: drop the program entries' cycle drains from a program that needs
@@ -473,37 +431,12 @@ class IROptimizer {
 		return self.literalSpellsGpuDriver(node);
 	}
 
-	private bool literalSpellsGpuDriver(IRNode? node) {
-		if (node == null) { return false; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_LITERAL && node.text.contains("BTRC_GPU_")) { return true; }
-		Vector<IRNode?> children = [
-			node.left, node.right,
-			(domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null),
-			node.expr,
-			(domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null),
-			(domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null),
-			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null),
-			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null),
-			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null),
-			(domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null),
-			(domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null),
-			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null),
-			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null),
-			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null),
-			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null),
-			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null),
-			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null),
-			(domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null),
-		];
-		for child in children {
-			if (self.literalSpellsGpuDriver(child)) { return true; }
-		}
-		for argument in node.args() {
-			if (self.literalSpellsGpuDriver(argument)) { return true; }
-		}
-		for statement in node.stmts() {
-			if (self.literalSpellsGpuDriver(statement)) { return true; }
+	private bool literalSpellsGpuDriver(IRNode? root) {
+		if (root == null) { return false; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_LITERAL && node.text.contains("BTRC_GPU_")) { return true; }
 		}
 		return false;
 	}
@@ -668,64 +601,33 @@ class IROptimizer {
      * Runtime-helper C is emitted before IRGlobalDecl values and cannot name an
      * internal module global; helper-owned state stays inside helper source. */
 
-	private bool globalInitializerHasEffects(IRNode? node) {
-		if (node == null) { return false; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_CALL || node.kind == IRK_CXX_NEW || node.kind == IRK_OBJECTIVE_C_MESSAGE || node.kind == IRK_OBJECTIVE_C_BLOCK || (node.kind == IRK_CAST && ((domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).bridge : "") == "retain" || (domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).bridge : "") == "transfer")) || node.kind == IRK_STMT_EXPR || node.kind == IRK_INVALID_EXPR || node.kind >= IRK_VAR_DECL) {
-			return true;
-		}
-		if (node.kind == IRK_UNARYOP && (node.op == "++" || node.op == "--")) {
-			return true;
-		}
-		if (self.globalInitializerHasEffects(node.left) || self.globalInitializerHasEffects(node.right) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null)) || self.globalInitializerHasEffects(node.expr) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null)) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null)) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null)) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null)) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null)) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null)) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null)) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null)) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null)) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null)) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null)) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null)) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null)) || self.globalInitializerHasEffects((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null))) {
-			return true;
-		}
-		int argument = 0;
-		while (argument < node.args().length) {
-			if (self.globalInitializerHasEffects(node.args().get(argument))) {
+	private bool globalInitializerHasEffects(IRNode? root) {
+		if (root == null) { return false; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending, true);
+			int domain = node.payloadDomain();
+			if (node.kind == IRK_CALL || node.kind == IRK_CXX_NEW || node.kind == IRK_OBJECTIVE_C_MESSAGE || node.kind == IRK_OBJECTIVE_C_BLOCK || (node.kind == IRK_CAST && ((domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).bridge : "") == "retain" || (domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).bridge : "") == "transfer")) || node.kind == IRK_STMT_EXPR || node.kind == IRK_INVALID_EXPR || node.kind >= IRK_VAR_DECL) {
 				return true;
 			}
-			argument = argument + 1;
+			if (node.kind == IRK_UNARYOP && (node.op == "++" || node.op == "--")) {
+				return true;
+			}
 		}
 		return false;
 	}
 
-	private void collectGlobalRefs(IRNode? node, Map<string, bool> names, Map<string, bool> out) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_VAR && names.has(node.name)) {
-			out.put(node.name, true);
-		}
-		if (node.kind == IRK_CALL && names.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""))) {
-			out.put((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""), true);
-		}
-		self.collectGlobalRefs(node.left, names, out);
-		self.collectGlobalRefs(node.right, names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), names, out);
-		self.collectGlobalRefs(node.expr, names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), names, out);
-		self.collectGlobalRefs((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), names, out);
-		int argument = 0;
-		while (argument < node.args().length) {
-			self.collectGlobalRefs(node.args().get(argument), names, out);
-			argument = argument + 1;
-		}
-		int statement = 0;
-		while (statement < node.stmts().length) {
-			self.collectGlobalRefs(node.stmts().get(statement), names, out);
-			statement = statement + 1;
+	private void collectGlobalRefs(IRNode? root, Map<string, bool> names, Map<string, bool> out) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending, true);
+			if (node.kind == IRK_VAR && names.has(node.name)) {
+				out.put(node.name, true);
+			}
+			if (node.kind == IRK_CALL && names.has(((IRCallPayload)node.payload).callee)) {
+				out.put(((IRCallPayload)node.payload).callee, true);
+			}
 		}
 	}
 
@@ -915,38 +817,18 @@ class IROptimizer {
 	/* Collect referenced function names from an IR expression/statement tree.
      * Calls and IRFunctionRef nodes are semantic references. Literal text
      * is data and must never root a same-named dead function. */
-	private void collectFuncRefs(IRNode? node, Map<string, bool> names, Map<string, bool> out) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_CALL && names.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""))) {
-			out.put((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""), true);
+	private void collectFuncRefs(IRNode? root, Map<string, bool> names, Map<string, bool> out) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending, true);
+			if (node.kind == IRK_CALL && names.has(((IRCallPayload)node.payload).callee)) {
+				out.put(((IRCallPayload)node.payload).callee, true);
+			}
+			if (node.kind == IRK_FUNCTION_REF && names.has(node.name)) {
+				out.put(node.name, true);
+			}
 		}
-		if (node.kind == IRK_FUNCTION_REF && names.has(node.name)) {
-			out.put(node.name, true);
-		}
-		/* Recurse into every sub-node field. */
-		self.collectFuncRefs(node.left, names, out);
-		self.collectFuncRefs(node.right, names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), names, out);
-		self.collectFuncRefs(node.expr, names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), names, out);
-		self.collectFuncRefs((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), names, out);
-		int i = 0;
-		while (i < node.args().length) { self.collectFuncRefs(node.args().get(i), names, out); i = i + 1; }
-		int j = 0;
-		while (j < node.stmts().length) { self.collectFuncRefs(node.stmts().get(j), names, out); j = j + 1; }
 	}
 
 	private void eliminateDeadFunctions(IRModule m) {
@@ -1189,41 +1071,23 @@ class IROptimizer {
 	/* Scan only type-bearing IR fields. Literal payloads and callable names are
      * values, not type references; treating them as C source both roots unrelated
      * declarations and repeatedly scans large generated-runtime string data. */
-	private void collectStructRefsNode(IRNode? node, Map<string, bool> names, Map<string, bool> out) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if ((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cType : "") != "") {
-			self.scanTextForKnownNames((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cType : ""), names, out);
+	private void collectStructRefsNode(IRNode? root, Map<string, bool> names, Map<string, bool> out) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending, true);
+			int domain = node.payloadDomain();
+			if ((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cType : "") != "") {
+				self.scanTextForKnownNames((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cType : ""), names, out);
+			}
+			if ((domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : "") != "") {
+				self.scanTextForKnownNames((domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : ""), names, out);
+			}
+			var parameters = (domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).params : null);
+			if (parameters != null) {
+				for (int index = 0; index < parameters.length; index++) { self.scanTextForKnownNames(parameters.get(index).cType, names, out); }
+			}
 		}
-		if ((domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : "") != "") {
-			self.scanTextForKnownNames((domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : ""), names, out);
-		}
-		var parameters = (domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).params : null);
-		if (parameters != null) {
-			for (int index = 0; index < parameters.length; index++) { self.scanTextForKnownNames(parameters.get(index).cType, names, out); }
-		}
-		self.collectStructRefsNode(node.left, names, out);
-		self.collectStructRefsNode(node.right, names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), names, out);
-		self.collectStructRefsNode(node.expr, names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), names, out);
-		self.collectStructRefsNode((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), names, out);
-		int i = 0;
-		while (i < node.args().length) { self.collectStructRefsNode(node.args().get(i), names, out); i = i + 1; }
-		int j = 0;
-		while (j < node.stmts().length) { self.collectStructRefsNode(node.stmts().get(j), names, out); j = j + 1; }
 	}
 
 	/* Typed C declarations survive only when live code reaches them.  Mirrors
@@ -1232,30 +1096,13 @@ class IROptimizer {
 	 * position; the types and enum values named by live functions, globals,
 	 * prototypes, Objective-C classes and macros seed the kept set, and each
 	 * kept declaration keeps whatever its own fields, targets and values name. */
-	private void collectEnumValueRefs(IRNode? node, Map<string, bool> names, Map<string, bool> out) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_VAR && names.has(node.name)) { out.put(node.name, true); }
-		self.collectEnumValueRefs(node.left, names, out);
-		self.collectEnumValueRefs(node.right, names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), names, out);
-		self.collectEnumValueRefs(node.expr, names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), names, out);
-		self.collectEnumValueRefs((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), names, out);
-		for argument in node.args() { self.collectEnumValueRefs(argument, names, out); }
-		for statement in node.stmts() { self.collectEnumValueRefs(statement, names, out); }
+	private void collectEnumValueRefs(IRNode? root, Map<string, bool> names, Map<string, bool> out) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending, true);
+			if (node.kind == IRK_VAR && names.has(node.name)) { out.put(node.name, true); }
+		}
 	}
 
 	private void provideDeclarationName(Map<string, Vector<string>> providers, string name, string key) {
@@ -1455,34 +1302,18 @@ class IROptimizer {
 		return true;
 	}
 
-	private void renameSymbols(IRNode? node, Map<string, string> renamed) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_FUNCTION_REF && renamed.has(node.name)) { node.name = renamed.get(node.name); }
-		if ((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") != "" && renamed.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""))) { ((IRCallPayload)node.payload).callee = renamed.get((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "")); }
-		if ((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).helperRef : "") != "" && renamed.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).helperRef : ""))) { ((IRCallPayload)node.payload).helperRef = renamed.get((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).helperRef : "")); }
-		IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
-		if (slot != null && renamed.has(slot.takeFunction)) { slot.takeFunction = renamed.get(slot.takeFunction); }
-		self.renameSymbols(node.left, renamed);
-		self.renameSymbols(node.right, renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), renamed);
-		self.renameSymbols(node.expr, renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), renamed);
-		self.renameSymbols((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), renamed);
-		for argument in node.args() { self.renameSymbols(argument, renamed); }
-		for statement in node.stmts() { self.renameSymbols(statement, renamed); }
+	private void renameSymbols(IRNode? root, Map<string, string> renamed) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			int domain = node.payloadDomain();
+			if (node.kind == IRK_FUNCTION_REF && renamed.has(node.name)) { node.name = renamed.get(node.name); }
+			if ((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") != "" && renamed.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""))) { ((IRCallPayload)node.payload).callee = renamed.get((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "")); }
+			if ((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).helperRef : "") != "" && renamed.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).helperRef : ""))) { ((IRCallPayload)node.payload).helperRef = renamed.get((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).helperRef : "")); }
+			IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
+			if (slot != null && renamed.has(slot.takeFunction)) { slot.takeFunction = renamed.get(slot.takeFunction); }
+		}
 	}
 
 	private void renameModuleSymbols(IRModule module, Map<string, string> renamed) {
@@ -1571,66 +1402,37 @@ class IROptimizer {
 		self.renameModuleSymbols(module, finals);
 	}
 
-	private void collectAdapterUses(IRNode? node, Map<string, bool> members, Map<string, int> firstUse) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_FUNCTION_REF && members.has(node.name) && !firstUse.has(node.name)) { firstUse.put(node.name, firstUse.length); }
-		if ((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") != "" && members.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "")) && !firstUse.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""))) { firstUse.put((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""), firstUse.length); }
-		IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
-		if (slot != null && members.has(slot.takeFunction) && !firstUse.has(slot.takeFunction)) { firstUse.put(slot.takeFunction, firstUse.length); }
-		/* Match the Python IR's field order where the tagged payload's generic
-		 * walk would visit children in a different sequence. */
-		if (node.kind == IRK_VAR_DECL) {
-			IRDeclarationPayload declaration = (IRDeclarationPayload)node.payload;
-			self.collectAdapterUses(declaration.init, members, firstUse);
-			self.collectAdapterUses(declaration.arraySize, members, firstUse);
-			return;
+	private void collectAdapterUses(IRNode? root, Map<string, bool> members, Map<string, int> firstUse) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = pending.pop();
+			int domain = node.payloadDomain();
+			if (node.kind == IRK_FUNCTION_REF && members.has(node.name) && !firstUse.has(node.name)) { firstUse.put(node.name, firstUse.length); }
+			if ((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") != "" && members.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "")) && !firstUse.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""))) { firstUse.put((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""), firstUse.length); }
+			IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
+			if (slot != null && members.has(slot.takeFunction) && !firstUse.has(slot.takeFunction)) { firstUse.put(slot.takeFunction, firstUse.length); }
+			/* Iterate in the reference IR's field order for first-use numbering. */
+			if (node.kind == IRK_ASSIGN) {
+				var assignment = (IRValuePayload)node.payload;
+				if (assignment.value != null) { pending.push(assignment.value); }
+				if (assignment.target != null) { pending.push(assignment.target); }
+			} else if (node.kind == IRK_STMT_EXPR) {
+				var control = (IRControlPayload)node.payload;
+				if (control.result != null) { pending.push(control.result); }
+				for (int index = node.stmts().length - 1; index >= 0; index--) { pending.push(node.stmts().get(index)); }
+			} else if (node.kind == IRK_DO_WHILE) {
+				var loop = (IRControlPayload)node.payload;
+				if (loop.condition != null) { pending.push(loop.condition); }
+				if (loop.body != null) { pending.push(loop.body); }
+			} else if (node.kind == IRK_FOR) {
+				var loop = (IRControlPayload)node.payload;
+				if (loop.body != null) { pending.push(loop.body); }
+				if (loop.update != null) { pending.push(loop.update); }
+				if (loop.condition != null) { pending.push(loop.condition); }
+				if (loop.init != null) { pending.push(loop.init); }
+			} else { node.pushChildrenInReverse(pending, true); }
 		}
-		if (node.kind == IRK_ASSIGN) {
-			IRValuePayload assignment = (IRValuePayload)node.payload;
-			self.collectAdapterUses(assignment.target, members, firstUse);
-			self.collectAdapterUses(assignment.value, members, firstUse);
-			return;
-		}
-		if (node.kind == IRK_STMT_EXPR) {
-			for statement in node.stmts() { self.collectAdapterUses(statement, members, firstUse); }
-			self.collectAdapterUses(((IRControlPayload)node.payload).result, members, firstUse);
-			return;
-		}
-		if (node.kind == IRK_DO_WHILE) {
-			IRControlPayload loop = (IRControlPayload)node.payload;
-			self.collectAdapterUses(loop.body, members, firstUse);
-			self.collectAdapterUses(loop.condition, members, firstUse);
-			return;
-		}
-		if (node.kind == IRK_FOR) {
-			IRControlPayload loop = (IRControlPayload)node.payload;
-			self.collectAdapterUses(loop.init, members, firstUse);
-			self.collectAdapterUses(loop.condition, members, firstUse);
-			self.collectAdapterUses(loop.update, members, firstUse);
-			self.collectAdapterUses(loop.body, members, firstUse);
-			return;
-		}
-		self.collectAdapterUses(node.left, members, firstUse);
-		self.collectAdapterUses(node.right, members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), members, firstUse);
-		self.collectAdapterUses(node.expr, members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), members, firstUse);
-		self.collectAdapterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), members, firstUse);
-		for argument in node.args() { self.collectAdapterUses(argument, members, firstUse); }
-		for statement in node.stmts() { self.collectAdapterUses(statement, members, firstUse); }
 	}
 
 	/* Number each function's compiler temporaries and labels from 1, in
@@ -1653,71 +1455,38 @@ class IROptimizer {
 	 * declarations, and labels with the gotos that name them. */
 	private bool renumberedName(IRNode node) { return node.kind == IRK_VAR || node.kind == IRK_VAR_DECL || node.kind == IRK_LABEL || node.kind == IRK_GOTO; }
 
-	private void collectTemporaryNames(IRNode? node, Map<string, bool> generated, Map<string, int> temporaries, Vector<string> order, Map<string, bool> occupied) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (self.renumberedName(node)) {
-			if (generated.has(node.name)) {
-				if (!temporaries.has(node.name)) {
-					temporaries.put(node.name, self.temporaryNumber(node.name));
-					order.push(node.name);
+	private void collectTemporaryNames(IRNode? root, Map<string, bool> generated, Map<string, int> temporaries, Vector<string> order, Map<string, bool> occupied) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (self.renumberedName(node)) {
+				if (generated.has(node.name)) {
+					if (!temporaries.has(node.name)) {
+						temporaries.put(node.name, self.temporaryNumber(node.name));
+						order.push(node.name);
+					}
+				} else {
+					occupied.put(node.name, true);
 				}
-			} else {
-				occupied.put(node.name, true);
 			}
 		}
-		self.collectTemporaryNames(node.left, generated, temporaries, order, occupied);
-		self.collectTemporaryNames(node.right, generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames(node.expr, generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), generated, temporaries, order, occupied);
-		self.collectTemporaryNames((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), generated, temporaries, order, occupied);
-		for argument in node.args() { self.collectTemporaryNames(argument, generated, temporaries, order, occupied); }
-		for statement in node.stmts() { self.collectTemporaryNames(statement, generated, temporaries, order, occupied); }
 	}
 
-	private void renameTemporaries(IRNode? node, Map<string, string> renamed) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (self.renumberedName(node) && renamed.has(node.name)) { node.name = renamed.get(node.name); }
-		if (renamed.has(node.storageRoot)) { node.storageRoot = renamed.get(node.storageRoot); }
-		if (renamed.has(node.arrayStorageRoot)) { node.arrayStorageRoot = renamed.get(node.arrayStorageRoot); }
-		IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
-		if (slot != null && renamed.has(slot.name)) { slot.name = renamed.get(slot.name); }
-		/* A call's unwind names a label and follows it. */
-		if (domain == IR_PAYLOAD_CALL && renamed.has(((IRCallPayload)node.payload).unwind)) { ((IRCallPayload)node.payload).unwind = renamed.get(((IRCallPayload)node.payload).unwind); }
-		self.renameTemporaries(node.left, renamed);
-		self.renameTemporaries(node.right, renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), renamed);
-		self.renameTemporaries(node.expr, renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), renamed);
-		self.renameTemporaries((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), renamed);
-		for argument in node.args() { self.renameTemporaries(argument, renamed); }
-		for statement in node.stmts() { self.renameTemporaries(statement, renamed); }
+	private void renameTemporaries(IRNode? root, Map<string, string> renamed) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			int domain = node.payloadDomain();
+			if (self.renumberedName(node) && renamed.has(node.name)) { node.name = renamed.get(node.name); }
+			if (renamed.has(node.storageRoot)) { node.storageRoot = renamed.get(node.storageRoot); }
+			if (renamed.has(node.arrayStorageRoot)) { node.arrayStorageRoot = renamed.get(node.arrayStorageRoot); }
+			IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
+			if (slot != null && renamed.has(slot.name)) { slot.name = renamed.get(slot.name); }
+			/* A call's unwind names a label and follows it. */
+			if (domain == IR_PAYLOAD_CALL && renamed.has(((IRCallPayload)node.payload).unwind)) { ((IRCallPayload)node.payload).unwind = renamed.get(((IRCallPayload)node.payload).unwind); }
+		}
 	}
 
 	/* `owner` is the function whose error exit and error state name a label
@@ -1804,42 +1573,16 @@ class IROptimizer {
 	/* Normalize unused C parameters into explicit structured discards.
      * Mirrors IROptimizer._normalize_unused_parameters in the Python owner. */
 
-	private void collectParameterUses(IRNode? node, Map<string, bool> names, Map<string, bool> references, Map<string, bool> declarations) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_VAR && names.has(node.name)) {
-			references.put(node.name, true);
-		} else if (node.kind == IRK_VAR_DECL && names.has(node.name)) {
-			declarations.put(node.name, true);
-		}
-
-		self.collectParameterUses(node.left, names, references, declarations);
-		self.collectParameterUses(node.right, names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), names, references, declarations);
-		self.collectParameterUses(node.expr, names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), names, references, declarations);
-		self.collectParameterUses((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), names, references, declarations);
-		int i = 0;
-		while (i < node.args().length) {
-			self.collectParameterUses(node.args().get(i), names, references, declarations);
-			i = i + 1;
-		}
-		int s = 0;
-		while (s < node.stmts().length) {
-			self.collectParameterUses(node.stmts().get(s), names, references, declarations);
-			s = s + 1;
+	private void collectParameterUses(IRNode? root, Map<string, bool> names, Map<string, bool> references, Map<string, bool> declarations) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending, true);
+			if (node.kind == IRK_VAR && names.has(node.name)) {
+				references.put(node.name, true);
+			} else if (node.kind == IRK_VAR_DECL && names.has(node.name)) {
+				declarations.put(node.name, true);
+			}
 		}
 	}
 
@@ -2013,35 +1756,19 @@ class IRTypeDeclarationPlanner {
 
 	/* Every C type text an expression spells, as the reference walks each
 	 * CType node of a declaration. */
-	class void expressionTypes(IRNode? node, Vector<string> out) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (!(domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cType : "").isEmpty()) { out.push((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cType : "")); }
-		if (!(domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : "").isEmpty()) { out.push((domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : "")); }
-		var parameters = (domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).params : null);
-		if (parameters != null) { for parameter in parameters { out.push(parameter.cType); } }
-		var cleanup = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
-		if (cleanup != null) { out.push(cleanup.cType); }
-		IRTypeDeclarationPlanner.expressionTypes(node.left, out);
-		IRTypeDeclarationPlanner.expressionTypes(node.right, out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), out);
-		IRTypeDeclarationPlanner.expressionTypes(node.expr, out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), out);
-		IRTypeDeclarationPlanner.expressionTypes((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), out);
-		for argument in node.args() { IRTypeDeclarationPlanner.expressionTypes(argument, out); }
-		for statement in node.stmts() { IRTypeDeclarationPlanner.expressionTypes(statement, out); }
+	class void expressionTypes(IRNode? root, Vector<string> out) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending, true);
+			int domain = node.payloadDomain();
+			if (!(domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cType : "").isEmpty()) { out.push((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cType : "")); }
+			if (!(domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : "").isEmpty()) { out.push((domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : "")); }
+			var parameters = (domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).params : null);
+			if (parameters != null) { for parameter in parameters { out.push(parameter.cType); } }
+			var cleanup = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
+			if (cleanup != null) { out.push(cleanup.cType); }
+		}
 	}
 
 	class void fieldTypes(Vector<IRStructField> fields, Vector<string> out) {
@@ -2116,30 +1843,13 @@ class IRTypeDeclarationPlanner {
 		return targets;
 	}
 
-	class void enumValueReferences(IRNode? node, Map<string, int> valueProviders, Vector<string> out) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_VAR && valueProviders.has(node.name)) { out.push(node.name); }
-		IRTypeDeclarationPlanner.enumValueReferences(node.left, valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences(node.right, valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences(node.expr, valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), valueProviders, out);
-		IRTypeDeclarationPlanner.enumValueReferences((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), valueProviders, out);
-		for argument in node.args() { IRTypeDeclarationPlanner.enumValueReferences(argument, valueProviders, out); }
-		for statement in node.stmts() { IRTypeDeclarationPlanner.enumValueReferences(statement, valueProviders, out); }
+	class void enumValueReferences(IRNode? root, Map<string, int> valueProviders, Vector<string> out) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending, true);
+			if (node.kind == IRK_VAR && valueProviders.has(node.name)) { out.push(node.name); }
+		}
 	}
 
 	class Vector<int> typeDependencies(IRModule module, int declarationIndex, Vector<IRTypeDeclarationRef> declarations, Map<string, int> providers, Map<string, int> valueProviders, Vector<Vector<int>> aliasTargets) {

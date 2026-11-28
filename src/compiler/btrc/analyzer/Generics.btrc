@@ -681,30 +681,43 @@ class GenericSpecializer {
 		}
 	}
 
-	private void collectMethodGenericsExpr(Node e, Analyzed a, OperatorSemantics operators, Map<string, Node> vt) {
-		if (e == null) { return; }
-		if (e.kind == NK_CALL_EXPR) {
-			self.collectMethodGenericCall(e, a, operators, vt);
+	/* Upgrade also visits expression-bodied initializers and aggregate entries.
+	 * The two discovery passes traverse the call operands and comma elements. */
+	private void pushGenericOperands(Node e, Vector<Node> pending, bool upgrade) {
+		if (upgrade) {
+			AstStructure.pushReversed(pending, e.partsStorage);
+			AstStructure.pushReversed(pending, e.entriesStorage);
 		}
-		self.collectMethodGenericsExpr(e.callee, a, operators, vt);
-		self.collectMethodGenericsExpr(e.left, a, operators, vt);
-		self.collectMethodGenericsExpr(e.right, a, operators, vt);
-		self.collectMethodGenericsExpr(e.operand, a, operators, vt);
-		self.collectMethodGenericsExpr(e.expr, a, operators, vt);
-		self.collectMethodGenericsExpr(e.obj, a, operators, vt);
-		self.collectMethodGenericsExpr(e.index, a, operators, vt);
-		self.collectMethodGenericsExpr(e.condition, a, operators, vt);
-		self.collectMethodGenericsExpr(e.trueExpr, a, operators, vt);
-		self.collectMethodGenericsExpr(e.falseExpr, a, operators, vt);
-		self.collectMethodGenericsExpr(e.target, a, operators, vt);
-		self.collectMethodGenericsExpr(e.valueNode, a, operators, vt);
-		int i = 0;
-		while (i < e.args().length) {
-			self.collectMethodGenericsExpr(e.args().get(i), a, operators, vt);
-			i = i + 1;
+		if (upgrade || e.kind == NK_COMMA_EXPR) { AstStructure.pushReversed(pending, e.elementsStorage); }
+		AstStructure.pushReversed(pending, e.argsStorage);
+		if (upgrade) {
+			if (e.key != null) { pending.push(e.key); }
+			if (e.fn != null) { pending.push(e.fn); }
+			if (e.expression != null) { pending.push(e.expression); }
 		}
-		if (e.kind == NK_COMMA_EXPR) {
-			for element in e.elements() { self.collectMethodGenericsExpr(element, a, operators, vt); }
+		if (e.valueNode != null) { pending.push(e.valueNode); }
+		if (e.target != null) { pending.push(e.target); }
+		if (e.falseExpr != null) { pending.push(e.falseExpr); }
+		if (e.trueExpr != null) { pending.push(e.trueExpr); }
+		if (e.condition != null) { pending.push(e.condition); }
+		if (e.index != null) { pending.push(e.index); }
+		if (e.obj != null) { pending.push(e.obj); }
+		if (e.expr != null) { pending.push(e.expr); }
+		if (e.operand != null) { pending.push(e.operand); }
+		if (e.right != null) { pending.push(e.right); }
+		if (e.left != null) { pending.push(e.left); }
+		if (e.callee != null) { pending.push(e.callee); }
+	}
+
+	private void collectMethodGenericsExpr(Node? root, Analyzed a, OperatorSemantics operators, Map<string, Node> vt) {
+		if (root == null) { return; }
+		Vector<Node> pending = [root];
+		while (pending.length > 0) {
+			Node e = pending.pop();
+			if (e.kind == NK_CALL_EXPR) {
+				self.collectMethodGenericCall(e, a, operators, vt);
+			}
+			self.pushGenericOperands(e, pending, false);
 		}
 	}
 
@@ -1587,71 +1600,41 @@ class GenericSpecializer {
 		}
 	}
 
-	private void upgradeExprGenericArgs(Node e, Analyzed a, Map<string, bool> unresolved) {
-		if (e == null) { return; }
-		if (e.kind == NK_NEW_EXPR) {
-			SemanticTypeSystem.upgradeTypeGenericArgs(e.type, a, unresolved);
-		}
-		if (e.kind == NK_CAST_EXPR) {
-			SemanticTypeSystem.upgradeTypeGenericArgs(e.targetType, a, unresolved);
-		}
-		if (e.kind == NK_SIZEOF_TYPE) {
-			SemanticTypeSystem.upgradeTypeGenericArgs(e.type, a, unresolved);
-		}
-		if (e.kind == NK_LAMBDA_EXPR) {
-			SemanticTypeSystem.upgradeTypeGenericArgs(e.returnType, a, unresolved);
-			int parameter = 0;
-			while (parameter < e.params().length) {
-				Node value = e.params().get(parameter);
-				SemanticTypeSystem.upgradeTypeGenericArgs(value.type, a, unresolved);
-				self.upgradeExprGenericArgs(value.default_, a, unresolved);
-				parameter = parameter + 1;
+	private void upgradeExprGenericArgs(Node? root, Analyzed a, Map<string, bool> unresolved) {
+		if (root == null) { return; }
+		Vector<Node> pending = [root];
+		while (pending.length > 0) {
+			Node e = pending.pop();
+			if (e.kind == NK_NEW_EXPR) {
+				SemanticTypeSystem.upgradeTypeGenericArgs(e.type, a, unresolved);
 			}
-			int capture = 0;
-			while (capture < e.captures().length) {
-				SemanticTypeSystem.upgradeTypeGenericArgs(e.captures().get(capture).type, a, unresolved);
-				capture = capture + 1;
+			if (e.kind == NK_CAST_EXPR) {
+				SemanticTypeSystem.upgradeTypeGenericArgs(e.targetType, a, unresolved);
 			}
-			if (e.bodyNode != null && e.bodyNode.kind == NK_LAMBDA_BLOCK) {
-				self.upgradeBlockGenericArgs(e.bodyNode.bodyNode, a, unresolved);
-			} else if (e.bodyNode != null && e.bodyNode.kind == NK_LAMBDA_EXPR_BODY) {
-				self.upgradeExprGenericArgs(e.bodyNode.expression, a, unresolved);
+			if (e.kind == NK_SIZEOF_TYPE) {
+				SemanticTypeSystem.upgradeTypeGenericArgs(e.type, a, unresolved);
 			}
-		}
-		self.upgradeExprGenericArgs(e.callee, a, unresolved);
-		self.upgradeExprGenericArgs(e.left, a, unresolved);
-		self.upgradeExprGenericArgs(e.right, a, unresolved);
-		self.upgradeExprGenericArgs(e.operand, a, unresolved);
-		self.upgradeExprGenericArgs(e.expr, a, unresolved);
-		self.upgradeExprGenericArgs(e.obj, a, unresolved);
-		self.upgradeExprGenericArgs(e.index, a, unresolved);
-		self.upgradeExprGenericArgs(e.condition, a, unresolved);
-		self.upgradeExprGenericArgs(e.trueExpr, a, unresolved);
-		self.upgradeExprGenericArgs(e.falseExpr, a, unresolved);
-		self.upgradeExprGenericArgs(e.target, a, unresolved);
-		self.upgradeExprGenericArgs(e.valueNode, a, unresolved);
-		self.upgradeExprGenericArgs(e.expression, a, unresolved);
-		self.upgradeExprGenericArgs(e.fn, a, unresolved);
-		self.upgradeExprGenericArgs(e.key, a, unresolved);
-		int i = 0;
-		while (i < e.args().length) {
-			self.upgradeExprGenericArgs(e.args().get(i), a, unresolved);
-			i = i + 1;
-		}
-		i = 0;
-		while (i < e.elements().length) {
-			self.upgradeExprGenericArgs(e.elements().get(i), a, unresolved);
-			i = i + 1;
-		}
-		i = 0;
-		while (i < e.entries().length) {
-			self.upgradeExprGenericArgs(e.entries().get(i), a, unresolved);
-			i = i + 1;
-		}
-		i = 0;
-		while (i < e.parts().length) {
-			self.upgradeExprGenericArgs(e.parts().get(i), a, unresolved);
-			i = i + 1;
+			if (e.kind == NK_LAMBDA_EXPR) {
+				SemanticTypeSystem.upgradeTypeGenericArgs(e.returnType, a, unresolved);
+				int parameter = 0;
+				while (parameter < e.params().length) {
+					Node value = e.params().get(parameter);
+					SemanticTypeSystem.upgradeTypeGenericArgs(value.type, a, unresolved);
+					self.upgradeExprGenericArgs(value.default_, a, unresolved);
+					parameter = parameter + 1;
+				}
+				int capture = 0;
+				while (capture < e.captures().length) {
+					SemanticTypeSystem.upgradeTypeGenericArgs(e.captures().get(capture).type, a, unresolved);
+					capture = capture + 1;
+				}
+				if (e.bodyNode != null && e.bodyNode.kind == NK_LAMBDA_BLOCK) {
+					self.upgradeBlockGenericArgs(e.bodyNode.bodyNode, a, unresolved);
+				} else if (e.bodyNode != null && e.bodyNode.kind == NK_LAMBDA_EXPR_BODY) {
+					self.upgradeExprGenericArgs(e.bodyNode.expression, a, unresolved);
+				}
+			}
+			self.pushGenericOperands(e, pending, true);
 		}
 	}
 
@@ -1848,34 +1831,18 @@ class GenericSpecializer {
 		}
 	}
 
-	private void collectGenericsExpr(Node e, Analyzed a, Map<string, bool> unresolved) {
-		if (e == null) { return; }
-		if (e.kind == NK_NEW_EXPR) {
-			self.registerGenericInstanceWithUnresolved(e.type, a, unresolved);
-		}
-		if (e.kind == NK_CAST_EXPR) {
-			self.registerGenericInstanceWithUnresolved(e.targetType, a, unresolved);
-		}
-		/* Recurse through sub-expressions that can hold a generic-typed expr. */
-		self.collectGenericsExpr(e.callee, a, unresolved);
-		self.collectGenericsExpr(e.left, a, unresolved);
-		self.collectGenericsExpr(e.right, a, unresolved);
-		self.collectGenericsExpr(e.operand, a, unresolved);
-		self.collectGenericsExpr(e.expr, a, unresolved);
-		self.collectGenericsExpr(e.obj, a, unresolved);
-		self.collectGenericsExpr(e.index, a, unresolved);
-		self.collectGenericsExpr(e.condition, a, unresolved);
-		self.collectGenericsExpr(e.trueExpr, a, unresolved);
-		self.collectGenericsExpr(e.falseExpr, a, unresolved);
-		self.collectGenericsExpr(e.target, a, unresolved);
-		self.collectGenericsExpr(e.valueNode, a, unresolved);
-		int i = 0;
-		while (i < e.args().length) {
-			self.collectGenericsExpr(e.args().get(i), a, unresolved);
-			i = i + 1;
-		}
-		if (e.kind == NK_COMMA_EXPR) {
-			for element in e.elements() { self.collectGenericsExpr(element, a, unresolved); }
+	private void collectGenericsExpr(Node? root, Analyzed a, Map<string, bool> unresolved) {
+		if (root == null) { return; }
+		Vector<Node> pending = [root];
+		while (pending.length > 0) {
+			Node e = pending.pop();
+			if (e.kind == NK_NEW_EXPR) {
+				self.registerGenericInstanceWithUnresolved(e.type, a, unresolved);
+			}
+			if (e.kind == NK_CAST_EXPR) {
+				self.registerGenericInstanceWithUnresolved(e.targetType, a, unresolved);
+			}
+			self.pushGenericOperands(e, pending, false);
 		}
 	}
 
@@ -2121,14 +2088,6 @@ class GenericSpecializer {
 		return null;
 	}
 
-	private void genericClosureWalkVector(Vector<Node> nodes, Map<string, Node> substitutions, Map<string, bool> unresolved, Analyzed analyzed, OperatorSemantics operators, Map<string, Node> variables) {
-		int index = 0;
-		while (index < nodes.length) {
-			self.genericClosureWalkNode(nodes.get(index), substitutions, unresolved, analyzed, operators, variables);
-			index = index + 1;
-		}
-	}
-
 	private void genericClosureWalkLambda(Node lambda, Map<string, Node> substitutions, Map<string, bool> unresolved, Analyzed analyzed, OperatorSemantics operators, Map<string, Node> variables) {
 		Map<string, Node> nested = self.genericClosureCopyTypes(variables);
 		Node? previousReturn = self.callableReturnType;
@@ -2158,145 +2117,148 @@ class GenericSpecializer {
 		self.callableReturnType = previousReturn;
 	}
 
-	private void genericClosureWalkNode(Node? node, Map<string, Node> substitutions, Map<string, bool> unresolved, Analyzed analyzed, OperatorSemantics operators, Map<string, Node> variables) {
-		if (!analyzed.bodyReached(node)) { return; }
-		if (node == null) { return; }
-		if (node.kind == NK_TYPE_EXPR) {
-			self.genericClosureRegisterType(node, substitutions, unresolved, analyzed);
-			self.genericClosureWalkNode(node.arraySize, substitutions, unresolved, analyzed, operators, variables);
-			return;
-		}
-		if (self.genericClosureExpressionKind(node.kind)) {
-			Node? inferred = self.genericClosureExpressionType(node, substitutions, analyzed, operators, variables);
-			self.genericClosureRegisterType(inferred, substitutions, unresolved, analyzed);
-			if (node.kind == NK_CALL_EXPR) {
-				self.collectMethodGenericCall(node, analyzed, operators, variables);
+	private void genericClosureWalkNode(Node? root, Map<string, Node> substitutions, Map<string, bool> unresolved, Analyzed analyzed, OperatorSemantics operators, Map<string, Node> variables) {
+		if (root == null) { return; }
+		Vector<Node> pending = [root];
+		while (pending.length > 0) {
+			Node node = pending.pop();
+			if (!analyzed.bodyReached(node)) { continue; }
+			if (node.kind == NK_TYPE_EXPR) {
+				self.genericClosureRegisterType(node, substitutions, unresolved, analyzed);
+				if (node.arraySize != null) { pending.push(node.arraySize); }
+				continue;
 			}
-		}
-		if (self.validated) {
-			if (node.kind == NK_CALL_EXPR || node.kind == NK_NEW_EXPR) { self.demandCallConversions(node, substitutions, unresolved, variables); }
-			if (node.kind == NK_CALL_EXPR) { self.demandGpuHandles(node, substitutions, unresolved, variables); }
-			if (node.kind == NK_RETURN_STMT) { self.demandConversion(self.callableReturnType, node.valueNode, substitutions, unresolved, variables); }
-			if (node.kind == NK_FIELD_ACCESS_EXPR || node.kind == NK_INDEX_EXPR) { self.demandExpressionCallable(node, substitutions, unresolved, variables, false, true); }
-			if (node.kind == NK_BINARY_EXPR || node.kind == NK_UNARY_EXPR) {
-				Node? receiver = self.genericClosureExpressionType(node.kind == NK_BINARY_EXPR ? node.left : node.operand, substitutions, analyzed, operators, variables);
-				string name = node.kind == NK_UNARY_EXPR && node.op == "-" ? "__neg__" : operators.binaryMethodName(node.op);
-				self.demandCallable(receiver, "method", name, unresolved);
-				if (node.kind == NK_BINARY_EXPR) { self.demandOperatorConversion(receiver, name, node.right, substitutions, unresolved, variables); }
+			if (self.genericClosureExpressionKind(node.kind)) {
+				Node? inferred = self.genericClosureExpressionType(node, substitutions, analyzed, operators, variables);
+				self.genericClosureRegisterType(inferred, substitutions, unresolved, analyzed);
+				if (node.kind == NK_CALL_EXPR) {
+					self.collectMethodGenericCall(node, analyzed, operators, variables);
+				}
 			}
-			if (node.kind == NK_LIST_LITERAL || node.kind == NK_MAP_LITERAL) {
-				Node? receiver = self.genericClosureExpressionType(node, substitutions, analyzed, operators, variables);
-				if (node.elements().length > 0 || node.entries().length > 0) { self.demandCallable(receiver, "method", node.kind == NK_LIST_LITERAL ? "push" : "put", unresolved); }
+			if (self.validated) {
+				if (node.kind == NK_CALL_EXPR || node.kind == NK_NEW_EXPR) { self.demandCallConversions(node, substitutions, unresolved, variables); }
+				if (node.kind == NK_CALL_EXPR) { self.demandGpuHandles(node, substitutions, unresolved, variables); }
+				if (node.kind == NK_RETURN_STMT) { self.demandConversion(self.callableReturnType, node.valueNode, substitutions, unresolved, variables); }
+				if (node.kind == NK_FIELD_ACCESS_EXPR || node.kind == NK_INDEX_EXPR) { self.demandExpressionCallable(node, substitutions, unresolved, variables, false, true); }
+				if (node.kind == NK_BINARY_EXPR || node.kind == NK_UNARY_EXPR) {
+					Node? receiver = self.genericClosureExpressionType(node.kind == NK_BINARY_EXPR ? node.left : node.operand, substitutions, analyzed, operators, variables);
+					string name = node.kind == NK_UNARY_EXPR && node.op == "-" ? "__neg__" : operators.binaryMethodName(node.op);
+					self.demandCallable(receiver, "method", name, unresolved);
+					if (node.kind == NK_BINARY_EXPR) { self.demandOperatorConversion(receiver, name, node.right, substitutions, unresolved, variables); }
+				}
+				if (node.kind == NK_LIST_LITERAL || node.kind == NK_MAP_LITERAL) {
+					Node? receiver = self.genericClosureExpressionType(node, substitutions, analyzed, operators, variables);
+					if (node.elements().length > 0 || node.entries().length > 0) { self.demandCallable(receiver, "method", node.kind == NK_LIST_LITERAL ? "push" : "put", unresolved); }
+				}
+				if (node.kind == NK_F_STRING_EXPR) { self.demandCallable(self.genericClosureExpressionType(node.expression, substitutions, analyzed, operators, variables), "method", "toString", unresolved); }
 			}
-			if (node.kind == NK_F_STRING_EXPR) { self.demandCallable(self.genericClosureExpressionType(node.expression, substitutions, analyzed, operators, variables), "method", "toString", unresolved); }
-		}
-		if (node.kind == NK_ASSIGN_EXPR || (node.kind == NK_UNARY_EXPR && (node.op == "++" || node.op == "--"))) {
-			Node? target = node.kind == NK_ASSIGN_EXPR ? node.target : node.operand;
-			bool read = node.kind == NK_UNARY_EXPR || node.op != "=";
-			if (target != null && (target.kind == NK_FIELD_ACCESS_EXPR || target.kind == NK_INDEX_EXPR)) {
-				self.demandExpressionCallable(target, substitutions, unresolved, variables, true, read);
-				self.genericClosureWalkNode(target.obj, substitutions, unresolved, analyzed, operators, variables);
-				self.genericClosureWalkNode(target.index, substitutions, unresolved, analyzed, operators, variables);
-			} else { self.genericClosureWalkNode(target, substitutions, unresolved, analyzed, operators, variables); }
-			Node? receiver = self.genericClosureExpressionType(target, substitutions, analyzed, operators, variables);
-			if (read && node.kind == NK_ASSIGN_EXPR) {
-				string name = operators.binaryMethodName(node.op.substring(0, node.op.length - 1));
-				self.demandCallable(receiver, "method", name, unresolved);
-				self.demandOperatorConversion(receiver, name, node.valueNode, substitutions, unresolved, variables);
-			} else { self.demandConversion(receiver, node.valueNode, substitutions, unresolved, variables); }
-			self.genericClosureWalkNode(node.valueNode, substitutions, unresolved, analyzed, operators, variables);
-			return;
-		}
-		if (node.kind == NK_VAR_DECL_STMT) {
-			self.genericClosureWalkNode(node.initializer, substitutions, unresolved, analyzed, operators, variables);
-			Node? declared = null;
-			if (node.type != null) {
-				declared = SemanticTypeSystem.resolveGenericType(node.type, substitutions, analyzed);
-			} else {
-				declared = self.genericClosureExpressionType(node.initializer, substitutions, analyzed, operators, variables);
+			if (node.kind == NK_ASSIGN_EXPR || (node.kind == NK_UNARY_EXPR && (node.op == "++" || node.op == "--"))) {
+				Node? target = node.kind == NK_ASSIGN_EXPR ? node.target : node.operand;
+				bool read = node.kind == NK_UNARY_EXPR || node.op != "=";
+				if (target != null && (target.kind == NK_FIELD_ACCESS_EXPR || target.kind == NK_INDEX_EXPR)) {
+					self.demandExpressionCallable(target, substitutions, unresolved, variables, true, read);
+					self.genericClosureWalkNode(target.obj, substitutions, unresolved, analyzed, operators, variables);
+					self.genericClosureWalkNode(target.index, substitutions, unresolved, analyzed, operators, variables);
+				} else { self.genericClosureWalkNode(target, substitutions, unresolved, analyzed, operators, variables); }
+				Node? receiver = self.genericClosureExpressionType(target, substitutions, analyzed, operators, variables);
+				if (read && node.kind == NK_ASSIGN_EXPR) {
+					string name = operators.binaryMethodName(node.op.substring(0, node.op.length - 1));
+					self.demandCallable(receiver, "method", name, unresolved);
+					self.demandOperatorConversion(receiver, name, node.valueNode, substitutions, unresolved, variables);
+				} else { self.demandConversion(receiver, node.valueNode, substitutions, unresolved, variables); }
+				if (node.valueNode != null) { pending.push(node.valueNode); }
+				continue;
 			}
-			self.demandConversion(declared, node.initializer, substitutions, unresolved, variables);
-			self.genericClosureRegisterType(node.type != null ? node.type : declared, substitutions, unresolved, analyzed);
-			if (declared != null) { variables.put(node.name, declared); }
-			return;
-		}
-		if (node.kind == NK_FOR_IN_STMT || node.kind == NK_PARALLEL_FOR_STMT) {
-			self.genericClosureWalkNode(node.iterable, substitutions, unresolved, analyzed, operators, variables);
-			Node? iterableType = self.genericClosureExpressionType(node.iterable, substitutions, analyzed, operators, variables);
-			if (node.kind != NK_FOR_IN_STMT || !GenericSpecializer.isDirectStdlibForIn(iterableType, analyzed)) {
-				self.demandCallable(iterableType, "method", "iterLen", unresolved);
-				self.demandCallable(iterableType, "method", "iterGet", unresolved);
-				if (node.varName2 != null) { self.demandCallable(iterableType, "method", "iterValueAt", unresolved); }
+			if (node.kind == NK_VAR_DECL_STMT) {
+				self.genericClosureWalkNode(node.initializer, substitutions, unresolved, analyzed, operators, variables);
+				Node? declared = null;
+				if (node.type != null) {
+					declared = SemanticTypeSystem.resolveGenericType(node.type, substitutions, analyzed);
+				} else {
+					declared = self.genericClosureExpressionType(node.initializer, substitutions, analyzed, operators, variables);
+				}
+				self.demandConversion(declared, node.initializer, substitutions, unresolved, variables);
+				self.genericClosureRegisterType(node.type != null ? node.type : declared, substitutions, unresolved, analyzed);
+				if (declared != null) { variables.put(node.name, declared); }
+				continue;
 			}
-			Node? elementType = self.genericClosureIterationType(iterableType, analyzed);
-			Map<string, Node> nested = self.genericClosureCopyTypes(variables);
-			if (elementType != null) { nested.put(node.varName, elementType); }
-			string? valueName = node.varName2;
-			if (valueName != null && iterableType != null && iterableType.genericArgs().length > 1) {
-				nested.put(valueName, iterableType.genericArgs().get(1));
+			if (node.kind == NK_FOR_IN_STMT || node.kind == NK_PARALLEL_FOR_STMT) {
+				self.genericClosureWalkNode(node.iterable, substitutions, unresolved, analyzed, operators, variables);
+				Node? iterableType = self.genericClosureExpressionType(node.iterable, substitutions, analyzed, operators, variables);
+				if (node.kind != NK_FOR_IN_STMT || !GenericSpecializer.isDirectStdlibForIn(iterableType, analyzed)) {
+					self.demandCallable(iterableType, "method", "iterLen", unresolved);
+					self.demandCallable(iterableType, "method", "iterGet", unresolved);
+					if (node.varName2 != null) { self.demandCallable(iterableType, "method", "iterValueAt", unresolved); }
+				}
+				Node? elementType = self.genericClosureIterationType(iterableType, analyzed);
+				Map<string, Node> nested = self.genericClosureCopyTypes(variables);
+				if (elementType != null) { nested.put(node.varName, elementType); }
+				string? valueName = node.varName2;
+				if (valueName != null && iterableType != null && iterableType.genericArgs().length > 1) {
+					nested.put(valueName, iterableType.genericArgs().get(1));
+				}
+				self.genericClosureWalkNode(node.bodyNode, substitutions, unresolved, analyzed, operators, nested);
+				continue;
 			}
-			self.genericClosureWalkNode(node.bodyNode, substitutions, unresolved, analyzed, operators, nested);
-			return;
-		}
-		if (node.kind == NK_TRY_CATCH_STMT) {
-			self.genericClosureWalkNode(node.tryBlock, substitutions, unresolved, analyzed, operators, variables);
-			Map<string, Node> caught = self.genericClosureCopyTypes(variables);
-			if (node.catchType != null) {
-				Node catchType = SemanticTypeSystem.resolveGenericType(node.catchType, substitutions, analyzed);
-				self.genericClosureRegisterType(catchType, substitutions, unresolved, analyzed);
-				if (node.catchVar != "") { caught.put(node.catchVar, catchType); }
+			if (node.kind == NK_TRY_CATCH_STMT) {
+				self.genericClosureWalkNode(node.tryBlock, substitutions, unresolved, analyzed, operators, variables);
+				Map<string, Node> caught = self.genericClosureCopyTypes(variables);
+				if (node.catchType != null) {
+					Node catchType = SemanticTypeSystem.resolveGenericType(node.catchType, substitutions, analyzed);
+					self.genericClosureRegisterType(catchType, substitutions, unresolved, analyzed);
+					if (node.catchVar != "") { caught.put(node.catchVar, catchType); }
+				}
+				self.genericClosureWalkNode(node.catchBlock, substitutions, unresolved, analyzed, operators, caught);
+				self.genericClosureWalkNode(node.finallyBlock, substitutions, unresolved, analyzed, operators, variables);
+				continue;
 			}
-			self.genericClosureWalkNode(node.catchBlock, substitutions, unresolved, analyzed, operators, caught);
-			self.genericClosureWalkNode(node.finallyBlock, substitutions, unresolved, analyzed, operators, variables);
-			return;
-		}
-		if (node.kind == NK_LAMBDA_EXPR) {
-			self.genericClosureWalkLambda(node, substitutions, unresolved, analyzed, operators, variables);
-			return;
-		}
+			if (node.kind == NK_LAMBDA_EXPR) {
+				self.genericClosureWalkLambda(node, substitutions, unresolved, analyzed, operators, variables);
+				continue;
+			}
 
-		/* Skip unset fields and unwritten lists without a call. */
-		if (node.returnType != null) { self.genericClosureWalkNode(node.returnType, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.bodyNode != null) { self.genericClosureWalkNode(node.bodyNode, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.type != null) { self.genericClosureWalkNode(node.type, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.default_ != null) { self.genericClosureWalkNode(node.default_, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.initializer != null) { self.genericClosureWalkNode(node.initializer, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.getterBody != null) { self.genericClosureWalkNode(node.getterBody, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.setterBody != null) { self.genericClosureWalkNode(node.setterBody, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.valueNode != null) { self.genericClosureWalkNode(node.valueNode, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.condition != null) { self.genericClosureWalkNode(node.condition, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.thenBlock != null) { self.genericClosureWalkNode(node.thenBlock, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.elseBlock != null) { self.genericClosureWalkNode(node.elseBlock, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.iterable != null) { self.genericClosureWalkNode(node.iterable, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.init != null) { self.genericClosureWalkNode(node.init, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.update != null) { self.genericClosureWalkNode(node.update, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.expr != null) { self.genericClosureWalkNode(node.expr, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.ifStmt != null) { self.genericClosureWalkNode(node.ifStmt, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.expression != null) { self.genericClosureWalkNode(node.expression, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.left != null) { self.genericClosureWalkNode(node.left, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.right != null) { self.genericClosureWalkNode(node.right, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.operand != null) { self.genericClosureWalkNode(node.operand, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.callee != null) { self.genericClosureWalkNode(node.callee, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.obj != null) { self.genericClosureWalkNode(node.obj, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.index != null) { self.genericClosureWalkNode(node.index, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.targetType != null) { self.genericClosureWalkNode(node.targetType, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.trueExpr != null) { self.genericClosureWalkNode(node.trueExpr, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.falseExpr != null) { self.genericClosureWalkNode(node.falseExpr, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.target != null) { self.genericClosureWalkNode(node.target, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.fn != null) { self.genericClosureWalkNode(node.fn, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.key != null) { self.genericClosureWalkNode(node.key, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.arraySize != null) { self.genericClosureWalkNode(node.arraySize, substitutions, unresolved, analyzed, operators, variables); }
-
-		if (node.declarationsStorage != null) { self.genericClosureWalkVector(node.declarationsStorage, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.paramsStorage != null) { self.genericClosureWalkVector(node.paramsStorage, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.statementsStorage != null) { self.genericClosureWalkVector(node.statementsStorage, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.casesStorage != null) { self.genericClosureWalkVector(node.casesStorage, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.bodyNodeListStorage != null) { self.genericClosureWalkVector(node.bodyNodeListStorage, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.argsStorage != null) { self.genericClosureWalkVector(node.argsStorage, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.elementsStorage != null) { self.genericClosureWalkVector(node.elementsStorage, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.entriesStorage != null) { self.genericClosureWalkVector(node.entriesStorage, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.partsStorage != null) { self.genericClosureWalkVector(node.partsStorage, substitutions, unresolved, analyzed, operators, variables); }
-		if (node.capturesStorage != null) { self.genericClosureWalkVector(node.capturesStorage, substitutions, unresolved, analyzed, operators, variables); }
+			/* Keep generic discovery in its original field and list order. */
+			if (node.capturesStorage != null) { AstStructure.pushReversed(pending, node.capturesStorage); }
+			if (node.partsStorage != null) { AstStructure.pushReversed(pending, node.partsStorage); }
+			if (node.entriesStorage != null) { AstStructure.pushReversed(pending, node.entriesStorage); }
+			if (node.elementsStorage != null) { AstStructure.pushReversed(pending, node.elementsStorage); }
+			if (node.argsStorage != null) { AstStructure.pushReversed(pending, node.argsStorage); }
+			if (node.bodyNodeListStorage != null) { AstStructure.pushReversed(pending, node.bodyNodeListStorage); }
+			if (node.casesStorage != null) { AstStructure.pushReversed(pending, node.casesStorage); }
+			if (node.statementsStorage != null) { AstStructure.pushReversed(pending, node.statementsStorage); }
+			if (node.paramsStorage != null) { AstStructure.pushReversed(pending, node.paramsStorage); }
+			if (node.declarationsStorage != null) { AstStructure.pushReversed(pending, node.declarationsStorage); }
+			if (node.arraySize != null) { pending.push(node.arraySize); }
+			if (node.key != null) { pending.push(node.key); }
+			if (node.fn != null) { pending.push(node.fn); }
+			if (node.target != null) { pending.push(node.target); }
+			if (node.falseExpr != null) { pending.push(node.falseExpr); }
+			if (node.trueExpr != null) { pending.push(node.trueExpr); }
+			if (node.targetType != null) { pending.push(node.targetType); }
+			if (node.index != null) { pending.push(node.index); }
+			if (node.obj != null) { pending.push(node.obj); }
+			if (node.callee != null) { pending.push(node.callee); }
+			if (node.operand != null) { pending.push(node.operand); }
+			if (node.right != null) { pending.push(node.right); }
+			if (node.left != null) { pending.push(node.left); }
+			if (node.expression != null) { pending.push(node.expression); }
+			if (node.ifStmt != null) { pending.push(node.ifStmt); }
+			if (node.expr != null) { pending.push(node.expr); }
+			if (node.update != null) { pending.push(node.update); }
+			if (node.init != null) { pending.push(node.init); }
+			if (node.iterable != null) { pending.push(node.iterable); }
+			if (node.elseBlock != null) { pending.push(node.elseBlock); }
+			if (node.thenBlock != null) { pending.push(node.thenBlock); }
+			if (node.condition != null) { pending.push(node.condition); }
+			if (node.valueNode != null) { pending.push(node.valueNode); }
+			if (node.setterBody != null) { pending.push(node.setterBody); }
+			if (node.getterBody != null) { pending.push(node.getterBody); }
+			if (node.initializer != null) { pending.push(node.initializer); }
+			if (node.default_ != null) { pending.push(node.default_); }
+			if (node.type != null) { pending.push(node.type); }
+			if (node.bodyNode != null) { pending.push(node.bodyNode); }
+			if (node.returnType != null) { pending.push(node.returnType); }
+		}
 	}
 
 
