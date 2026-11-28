@@ -1,10 +1,22 @@
-/* btrc standard library — small TOML helpers.
- * Covers common app config shapes: sections, arrays of tables, and quoted
- * scalar key/value fields. Full TOML type coverage can grow here over time.
+/* btrc standard library — TOML.
+ *
+ * TOMLDocument parses a TOML 1.0 document into typed values that remember
+ * where they came from: the source path, the line each value starts on and
+ * its key path. Every typed accessor takes a dotted key path and reports a
+ * missing key or a wrong type with that position:
+ *
+ *     var config = TOMLDocument.load("cameras/sony.toml");
+ *     int bits = config.requireInt("variants.sony.bitDepth");
+ *     // cameras/sony.toml:41: variants.sony.bitDepth: expected an integer, found a string
+ *
+ * The TOML class below it is the older line-oriented helper set (sections,
+ * arrays of tables and quoted scalars as strings), kept for its callers.
  */
 
+import Library.Core.Bytes;
 import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
 import Library.Core.Text.StringBuilder;
 import Library.Core.Text.Strings;
 
@@ -227,5 +239,1109 @@ class TOML {
 		}
 		if (inTable) { blocks.push(current); }
 		return blocks;
+	}
+}
+
+enum TOMLKind {
+	TOML_STRING,
+	TOML_INTEGER,
+	TOML_FLOAT,
+	TOML_BOOLEAN,
+	TOML_DATETIME,
+	TOML_ARRAY,
+	TOML_TABLE
+};
+
+/* How a table came to exist, which decides what may still add to it (TOML
+ * 1.0 tables are defined once). IMPLICIT: named only as the parent in a
+ * header, so a later header may still define it. HEADER: defined by
+ * [table] or as an [[array]] element. DOTTED: defined by a dotted key,
+ * which other dotted keys may extend. INLINE: an inline table, closed. */
+enum TOMLTableOrigin {
+	TOML_TABLE_IMPLICIT,
+	TOML_TABLE_HEADER,
+	TOML_TABLE_DOTTED,
+	TOML_TABLE_INLINE
+};
+
+/* Key paths: dotted keys, bare where TOML allows and quoted otherwise. */
+class TOMLKeys {
+	class bool isBareCharacter(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-'; }
+
+	class string render(string key) {
+		bool bare = key.length > 0;
+		for (int i = 0; i < key.length; i++) {
+			if (!TOMLKeys.isBareCharacter(key[i])) {
+				bare = false;
+				break;
+			}
+		}
+		if (bare) { return key; }
+		StringBuilder quoted = StringBuilder();
+		quoted.appendChar('"');
+		for (int i = 0; i < key.length; i++) {
+			char c = key[i];
+			if (c == '"' || c == '\\') { quoted.appendChar('\\'); }
+			quoted.appendChar(c);
+		}
+		quoted.appendChar('"');
+		return quoted.toString();
+	}
+
+	class string join(string prefix, string key) { return prefix.isEmpty() ? TOMLKeys.render(key) : f"{prefix}.{TOMLKeys.render(key)}"; }
+
+	/* "file:line: path", without the line when there is none (the root). */
+	class string where(string source, int line, string path) { return line > 0 ? f"{source}:{line}: {path}" : f"{source}: {path}"; }
+}
+
+/* One TOML value with its position. Scalars read through as*(), which throw
+ * "file:line: path: expected <kind>, found <kind>" on a mismatch. */
+class TOMLValue {
+	private TOMLKind _kind;
+	private string _source;
+	private string _path;
+	private int _line;
+	private string _text = "";
+	private long long _integer = 0LL;
+	private double _float = 0.0;
+	private bool _boolean = false;
+	private TOMLArray? _array = null;
+	private TOMLTable? _table = null;
+
+	private TOMLValue(TOMLKind kind, string source, string path, int line) {
+		self._kind = kind;
+		self._source = source;
+		self._path = path;
+		self._line = line;
+	}
+
+	class TOMLValue ofString(string text, string source, string path, int line) {
+		var value = TOMLValue(TOMLKind.TOML_STRING, source, path, line);
+		value._text = text;
+		return value;
+	}
+
+	class TOMLValue ofInteger(long long integer, string source, string path, int line) {
+		var value = TOMLValue(TOMLKind.TOML_INTEGER, source, path, line);
+		value._integer = integer;
+		return value;
+	}
+
+	class TOMLValue ofFloat(double number, string source, string path, int line) {
+		var value = TOMLValue(TOMLKind.TOML_FLOAT, source, path, line);
+		value._float = number;
+		return value;
+	}
+
+	class TOMLValue ofBoolean(bool flag, string source, string path, int line) {
+		var value = TOMLValue(TOMLKind.TOML_BOOLEAN, source, path, line);
+		value._boolean = flag;
+		return value;
+	}
+
+	class TOMLValue ofDateTime(string text, string source, string path, int line) {
+		var value = TOMLValue(TOMLKind.TOML_DATETIME, source, path, line);
+		value._text = text;
+		return value;
+	}
+
+	class TOMLValue ofArray(TOMLArray array) {
+		var value = TOMLValue(TOMLKind.TOML_ARRAY, array.source, array.path, array.line);
+		value._array = array;
+		return value;
+	}
+
+	class TOMLValue ofTable(TOMLTable table) {
+		var value = TOMLValue(TOMLKind.TOML_TABLE, table.source, table.path, table.line);
+		value._table = table;
+		return value;
+	}
+
+	public TOMLKind kind() { return self._kind; }
+
+	public string source {
+		get { return self._source; }
+	}
+
+	/* The full key path from the document root, such as servers.alpha.ip
+	 * or lenses[2].name. */
+	public string path {
+		get { return self._path; }
+	}
+
+	/* The line the value starts on, 1 for the first. */
+	public int line {
+		get { return self._line; }
+	}
+
+	/* "file:line: path", the prefix of every error about this value. */
+	public string location() { return TOMLKeys.where(self._source, self._line, self._path); }
+
+	/* The kind as a message names it: "a string", "an integer", ... */
+	public string describe() {
+		if (self._kind == TOMLKind.TOML_STRING) { return "a string"; }
+		if (self._kind == TOMLKind.TOML_INTEGER) { return "an integer"; }
+		if (self._kind == TOMLKind.TOML_FLOAT) { return "a float"; }
+		if (self._kind == TOMLKind.TOML_BOOLEAN) { return "a boolean"; }
+		if (self._kind == TOMLKind.TOML_DATETIME) { return "a date-time"; }
+		if (self._kind == TOMLKind.TOML_ARRAY) { return "an array"; }
+		return "a table";
+	}
+
+	private string mismatch(string expected) { return f"{self.location()}: expected {expected}, found {self.describe()}"; }
+
+	public string asString() {
+		if (self._kind != TOMLKind.TOML_STRING) { throw self.mismatch("a string"); }
+		return self._text;
+	}
+
+	public long long asLong() {
+		if (self._kind != TOMLKind.TOML_INTEGER) { throw self.mismatch("an integer"); }
+		return self._integer;
+	}
+
+	public int asInt() {
+		if (self._kind != TOMLKind.TOML_INTEGER) { throw self.mismatch("an integer"); }
+		if (self._integer < -2147483648LL || self._integer > 2147483647LL) { throw f"{self.location()}: expected an integer that fits an int, found {self._integer}"; }
+		return (int)self._integer;
+	}
+
+	/* A float, or an integer converted to one: `gamma = 2` reads as 2.0. */
+	public double asDouble() {
+		if (self._kind == TOMLKind.TOML_INTEGER) { return (double)self._integer; }
+		if (self._kind != TOMLKind.TOML_FLOAT) { throw self.mismatch("a float"); }
+		return self._float;
+	}
+
+	public bool asBool() {
+		if (self._kind != TOMLKind.TOML_BOOLEAN) { throw self.mismatch("a boolean"); }
+		return self._boolean;
+	}
+
+	/* An offset or local date-time, date or time, as written (RFC 3339). */
+	public string asDateTime() {
+		if (self._kind != TOMLKind.TOML_DATETIME) { throw self.mismatch("a date-time"); }
+		return self._text;
+	}
+
+	public TOMLArray asArray() {
+		TOMLArray? array = self._array;
+		if (self._kind != TOMLKind.TOML_ARRAY || array == null) { throw self.mismatch("an array"); }
+		return array;
+	}
+
+	public TOMLTable asTable() {
+		TOMLTable? table = self._table;
+		if (self._kind != TOMLKind.TOML_TABLE || table == null) { throw self.mismatch("a table"); }
+		return table;
+	}
+}
+
+/* A TOML table: its keys in file order and typed accessors by dotted key
+ * path, relative to this table. require*() throws when the key is missing or
+ * has another type; optional*() returns the fallback (or null) when the key
+ * is missing and still throws on another type. Paths use TOML key syntax, so
+ * a key with a dot in it is quoted: `servers."alpha.local".ip`.
+ * `for key in table` iterates the keys in file order. */
+class TOMLTable {
+	private string _source;
+	private string _path;
+	private int _line;
+	private TOMLTableOrigin _origin;
+	private Vector<string> _keys = [];
+	private Vector<TOMLValue> _values = [];
+	private Map<string, int> _index = {};
+
+	public TOMLTable(string source, string path, int line, TOMLTableOrigin origin) {
+		self._source = source;
+		self._path = path;
+		self._line = line;
+		self._origin = origin;
+	}
+
+	public string source {
+		get { return self._source; }
+	}
+
+	/* The key path from the root; empty for the root itself. */
+	public string path {
+		get { return self._path; }
+	}
+
+	/* The line of the header or first key that made the table; 0 for the
+	 * root. */
+	public int line {
+		get { return self._line; }
+	}
+
+	public int length {
+		get { return self._keys.length; }
+	}
+
+	public Vector<string> keys() {
+		Vector<string> keys = [];
+		for key in self._keys { keys.push(key); }
+		return keys;
+	}
+
+	public int iterLen() { return self._keys.length; }
+
+	public string iterGet(int index) { return self._keys.get(index); }
+
+	/* The value of one key of this table (not a path), or null. */
+	public TOMLValue? entry(string key) {
+		int position = self._index.getOrDefault(key, -1);
+		return position < 0 ? null : self._values.get(position);
+	}
+
+	/* The value at a dotted key path, or null when any key on it is missing.
+	 * A key on the way that is not a table throws. */
+	public TOMLValue? find(string path) {
+		Vector<string> keys = TOMLParser.keyPath(path);
+		TOMLTable table = self;
+		for (int index = 0; index < keys.length - 1; index++) {
+			TOMLValue? next = table.entry(keys.get(index));
+			if (next == null) { return null; }
+			table = next.asTable();
+		}
+		return table.entry(keys.get(keys.length - 1));
+	}
+
+	public bool has(string path) { return self.find(path) != null; }
+
+	/* The value at a dotted key path; a missing key throws, naming the line
+	 * of the deepest table on the path that exists. */
+	public TOMLValue require(string path) {
+		Vector<string> keys = TOMLParser.keyPath(path);
+		TOMLTable table = self;
+		for (int index = 0; index < keys.length; index++) {
+			TOMLValue? next = table.entry(keys.get(index));
+			if (next == null) { throw self.missing(keys, table); }
+			if (index == keys.length - 1) { return next; }
+			table = next.asTable();
+		}
+		throw self.missing(keys, table);
+	}
+
+	private string missing(Vector<string> keys, TOMLTable deepest) {
+		string fullPath = self._path;
+		for key in keys { fullPath = TOMLKeys.join(fullPath, key); }
+		return f"{TOMLKeys.where(self._source, deepest.line, fullPath)}: required key is missing";
+	}
+
+	public string requireString(string path) { return self.require(path).asString(); }
+
+	public int requireInt(string path) { return self.require(path).asInt(); }
+
+	public long long requireLong(string path) { return self.require(path).asLong(); }
+
+	public double requireDouble(string path) { return self.require(path).asDouble(); }
+
+	public bool requireBool(string path) { return self.require(path).asBool(); }
+
+	public TOMLArray requireArray(string path) { return self.require(path).asArray(); }
+
+	public TOMLTable requireTable(string path) { return self.require(path).asTable(); }
+
+	public string optionalString(string path, string fallback) {
+		TOMLValue? value = self.find(path);
+		return value == null ? fallback : value.asString();
+	}
+
+	public int optionalInt(string path, int fallback) {
+		TOMLValue? value = self.find(path);
+		return value == null ? fallback : value.asInt();
+	}
+
+	public long long optionalLong(string path, long long fallback) {
+		TOMLValue? value = self.find(path);
+		return value == null ? fallback : value.asLong();
+	}
+
+	public double optionalDouble(string path, double fallback) {
+		TOMLValue? value = self.find(path);
+		return value == null ? fallback : value.asDouble();
+	}
+
+	public bool optionalBool(string path, bool fallback) {
+		TOMLValue? value = self.find(path);
+		if (value == null) { return fallback; }
+		return value.asBool();
+	}
+
+	public TOMLArray? optionalArray(string path) {
+		TOMLValue? value = self.find(path);
+		return value == null ? null : value.asArray();
+	}
+
+	public TOMLTable? optionalTable(string path) {
+		TOMLValue? value = self.find(path);
+		return value == null ? null : value.asTable();
+	}
+
+	/* Parser internals: how the table came to be, defining an implicit
+	 * table at its header, and adding a key that is not there yet. */
+	public TOMLTableOrigin origin() { return self._origin; }
+
+	public void defineAt(int line) {
+		self._origin = TOMLTableOrigin.TOML_TABLE_HEADER;
+		self._line = line;
+	}
+
+	public void insert(string key, TOMLValue value) {
+		self._index.put(key, self._keys.length);
+		self._keys.push(key);
+		self._values.push(value);
+	}
+}
+
+/* A TOML array: a static array value, or an array of tables built from
+ * [[header]] blocks. Element accessors throw with the element's position
+ * (lenses[2]) on a wrong type, and with the array's on a bad index. */
+class TOMLArray {
+	private string _source;
+	private string _path;
+	private int _line;
+	private bool _ofTables;
+	private Vector<TOMLValue> _items = [];
+
+	public TOMLArray(string source, string path, int line, bool ofTables) {
+		self._source = source;
+		self._path = path;
+		self._line = line;
+		self._ofTables = ofTables;
+	}
+
+	public string source {
+		get { return self._source; }
+	}
+
+	public string path {
+		get { return self._path; }
+	}
+
+	public int line {
+		get { return self._line; }
+	}
+
+	public int length {
+		get { return self._items.length; }
+	}
+
+	public int iterLen() { return self._items.length; }
+
+	public TOMLValue iterGet(int index) { return self._items.get(index); }
+
+	public TOMLValue get(int index) {
+		if (index < 0 || index >= self._items.length) { throw f"{TOMLKeys.where(self._source, self._line, self._path)}: index {index} is out of range (length {self._items.length})"; }
+		return self._items.get(index);
+	}
+
+	public string stringAt(int index) { return self.get(index).asString(); }
+
+	public int intAt(int index) { return self.get(index).asInt(); }
+
+	public long long longAt(int index) { return self.get(index).asLong(); }
+
+	public double doubleAt(int index) { return self.get(index).asDouble(); }
+
+	public bool boolAt(int index) { return self.get(index).asBool(); }
+
+	public TOMLArray arrayAt(int index) { return self.get(index).asArray(); }
+
+	public TOMLTable tableAt(int index) { return self.get(index).asTable(); }
+
+	/* Parser internals. */
+	public bool ofTables() { return self._ofTables; }
+
+	public void append(TOMLValue value) { self._items.push(value); }
+}
+
+/* Reads TOML documents. A document is its root table; every value in it
+ * keeps the source path for messages. */
+class TOMLDocument {
+	/* Parses TOML text; source names it in messages. Malformed text throws
+	 * "source:line: <what is wrong>". */
+	class TOMLTable parse(string text, string source = "<string>") { return TOMLParser(text, source).parseDocument(); }
+
+	/* Reads and parses the file at path, which messages then name as given. */
+	class TOMLTable load(string path) { return TOMLDocument.parse(TOMLDocument.read(path), path); }
+
+	class string read(string path) {
+		if (path == null || path.isEmpty()) { throw "TOMLDocument.load requires a path"; }
+		FILE* handle = fopen(path, "rb");
+		if (handle == NULL) { throw f"{path}: cannot open the TOML file"; }
+		Bytes data = Bytes();
+		char chunk[8192];
+		size_t count = fread(chunk, 1, 8192, handle);
+		while (count > (size_t)0) {
+			data.appendRaw(chunk, (int)count);
+			count = fread(chunk, 1, 8192, handle);
+		}
+		bool failed = ferror(handle) != 0;
+		fclose(handle);
+		if (failed) { throw f"{path}: cannot read the TOML file"; }
+		if (!data.isNulFreeUtf8()) { throw f"{path}: a TOML file must be UTF-8 text"; }
+		return data.toString();
+	}
+}
+
+/* The TOML 1.0 parser behind TOMLDocument. Internal. */
+class TOMLParser {
+	private string _text;
+	private int _length;
+	private int _position;
+	private int _lineNumber;
+	private string _source;
+	private TOMLTable _root;
+	private TOMLTable _current;
+
+	public TOMLParser(string text, string source) {
+		self._text = text == null ? "" : text;
+		self._length = self._text.length;
+		self._position = 0;
+		self._lineNumber = 1;
+		self._source = source == null ? "<string>" : source;
+		self._root = TOMLTable(self._source, "", 0, TOMLTableOrigin.TOML_TABLE_HEADER);
+		self._current = self._root;
+		/* A UTF-8 byte order mark is not part of the document. */
+		if (self._length >= 3 && (unsigned char)self._text[0] == (unsigned char)0xEF && (unsigned char)self._text[1] == (unsigned char)0xBB && (unsigned char)self._text[2] == (unsigned char)0xBF) { self._position = 3; }
+	}
+
+	/* The keys of a dotted key path, for the table accessors. A path of
+	 * bare keys splits at its dots; quotes or spaces take the key parser. */
+	class Vector<string> keyPath(string path) {
+		if (path == null || path.isEmpty()) { throw "TOML key path is empty"; }
+		Vector<string> bare = [];
+		int start = 0;
+		bool simple = true;
+		for (int index = 0; index < path.length && simple; index++) {
+			char c = path[index];
+			if (c == '.') {
+				simple = index > start;
+				if (simple) { bare.push(path.substring(start, index - start)); }
+				start = index + 1;
+			} else if (!TOMLKeys.isBareCharacter(c)) {
+				simple = false;
+			}
+		}
+		if (simple && start < path.length) {
+			bare.push(path.substring(start, path.length - start));
+			return bare;
+		}
+		var parser = TOMLParser(path, "<key path>");
+		bool complete = false;
+		Vector<string> keys = [];
+		try {
+			keys = parser.parseKey();
+			parser.skipSpaces();
+			complete = parser.atEnd();
+		} catch (string error) {
+			complete = false;
+		}
+		if (!complete) { throw f"TOML key path '{path}' is not a dotted key"; }
+		return keys;
+	}
+
+	public TOMLTable parseDocument() {
+		if (!Bytes.fromString(self._text).isNulFreeUtf8()) { throw f"{self._source}: a TOML document must be UTF-8 text"; }
+		while (true) {
+			self.skipBlank();
+			if (self.atEnd()) { break; }
+			if (self.at(0) == '[') {
+				self.parseHeader();
+			} else {
+				self.parseKeyValue(self._current);
+			}
+			self.endLine();
+		}
+		return self._root;
+	}
+
+	private string fail(string message) { return f"{self._source}:{self._lineNumber}: {message}"; }
+
+	public bool atEnd() { return self._position >= self._length; }
+
+	private char at(int offset) {
+		int index = self._position + offset;
+		return index < self._length ? self._text[index] : (char)0;
+	}
+
+	public void skipSpaces() {
+		while (!self.atEnd() && (self.at(0) == ' ' || self.at(0) == '\t')) { self._position++; }
+	}
+
+	/* A newline (LF or CRLF) at the cursor, consumed; false when none. */
+	private bool takeNewline() {
+		if (self.at(0) == '\n') {
+			self._position++;
+			self._lineNumber++;
+			return true;
+		}
+		if (self.at(0) == '\r' && self.at(1) == '\n') {
+			self._position += 2;
+			self._lineNumber++;
+			return true;
+		}
+		return false;
+	}
+
+	private void skipComment() {
+		if (self.at(0) != '#') { return; }
+		while (!self.atEnd() && self.at(0) != '\n' && !(self.at(0) == '\r' && self.at(1) == '\n')) {
+			self.rejectControl(self.at(0), "comment");
+			self._position++;
+		}
+	}
+
+	/* Spaces, comments and newlines between expressions and array values. */
+	private void skipBlank() {
+		while (true) {
+			self.skipSpaces();
+			self.skipComment();
+			if (!self.takeNewline()) { return; }
+		}
+	}
+
+	private void endLine() {
+		self.skipSpaces();
+		self.skipComment();
+		if (self.atEnd() || self.takeNewline()) { return; }
+		throw self.fail(f"unexpected '{self.at(0)}' after the value; one key = value per line");
+	}
+
+	private void rejectControl(char c, string where) {
+		int code = (int)(unsigned char)c;
+		if ((code < 0x20 && c != '\t') || code == 0x7F) { throw self.fail(f"control character U+{TOMLParser.hex4(code)} in a {where}"); }
+	}
+
+	class string hex4(int code) {
+		string digits = "0123456789ABCDEF";
+		StringBuilder text = StringBuilder();
+		for (int shift = 12; shift >= 0; shift -= 4) { text.appendChar(digits[(code >> shift) & 15]); }
+		return text.toString();
+	}
+
+	/* key = simple-key *( "." simple-key ), with spaces around the dots. */
+	public Vector<string> parseKey() {
+		Vector<string> keys = [];
+		while (true) {
+			self.skipSpaces();
+			char c = self.at(0);
+			if (c == '"') {
+				if (self.at(1) == '"' && self.at(2) == '"') { throw self.fail("a key cannot be a multi-line string"); }
+				keys.push(self.parseBasicString());
+			} else if (c == (char)39) {
+				if (self.at(1) == (char)39 && self.at(2) == (char)39) { throw self.fail("a key cannot be a multi-line string"); }
+				keys.push(self.parseLiteralString());
+			} else {
+				int start = self._position;
+				while (!self.atEnd() && TOMLKeys.isBareCharacter(self.at(0))) { self._position++; }
+				if (self._position == start) { throw self.fail(self.atEnd() || self.at(0) == '\n' ? "expected a key" : f"unexpected '{c}' where a key belongs"); }
+				keys.push(self._text.substring(start, self._position - start));
+			}
+			self.skipSpaces();
+			if (self.at(0) != '.') { return keys; }
+			self._position++;
+		}
+		return keys;
+	}
+
+	private void parseHeader() {
+		int line = self._lineNumber;
+		bool arrayOfTables = self.at(1) == '[';
+		self._position += arrayOfTables ? 2 : 1;
+		Vector<string> keys = self.parseKey();
+		self.skipSpaces();
+		if (arrayOfTables) {
+			if (self.at(0) != ']' || self.at(1) != ']') { throw self.fail("expected ']]' to close the array-of-tables header"); }
+			self._position += 2;
+			self._current = self.appendTable(keys, line);
+		} else {
+			if (self.at(0) != ']') { throw self.fail("expected ']' to close the table header"); }
+			self._position++;
+			self._current = self.defineTable(keys, line);
+		}
+	}
+
+	/* The table a header's parent key names: made implicitly when missing,
+	 * the last element of an array of tables, never an inline table or a
+	 * plain value. */
+	private TOMLTable headerParent(TOMLTable table, string key, int line) {
+		string path = TOMLKeys.join(table.path, key);
+		TOMLValue? existing = table.entry(key);
+		if (existing == null) {
+			TOMLTable child = TOMLTable(self._source, path, line, TOMLTableOrigin.TOML_TABLE_IMPLICIT);
+			table.insert(key, TOMLValue.ofTable(child));
+			return child;
+		}
+		if (existing.kind() == TOMLKind.TOML_TABLE) {
+			TOMLTable child = existing.asTable();
+			if (child.origin() == TOMLTableOrigin.TOML_TABLE_INLINE) { throw self.fail(f"{path} is an inline table, which a header cannot extend"); }
+			return child;
+		}
+		if (existing.kind() == TOMLKind.TOML_ARRAY) {
+			TOMLArray array = existing.asArray();
+			if (!array.ofTables() || array.length == 0) { throw self.fail(f"{path} is an array value, which a header cannot extend"); }
+			return array.get(array.length - 1).asTable();
+		}
+		throw self.fail(f"{path} is already {existing.describe()}, not a table");
+	}
+
+	private TOMLTable defineTable(Vector<string> keys, int line) {
+		TOMLTable table = self._root;
+		for (int index = 0; index < keys.length - 1; index++) { table = self.headerParent(table, keys.get(index), line); }
+		string key = keys.get(keys.length - 1);
+		string path = TOMLKeys.join(table.path, key);
+		TOMLValue? existing = table.entry(key);
+		if (existing == null) {
+			TOMLTable child = TOMLTable(self._source, path, line, TOMLTableOrigin.TOML_TABLE_HEADER);
+			table.insert(key, TOMLValue.ofTable(child));
+			return child;
+		}
+		if (existing.kind() == TOMLKind.TOML_TABLE) {
+			TOMLTable child = existing.asTable();
+			if (child.origin() == TOMLTableOrigin.TOML_TABLE_IMPLICIT) {
+				child.defineAt(line);
+				return child;
+			}
+			throw self.fail(f"table [{path}] is defined twice");
+		}
+		throw self.fail(f"{path} is already {existing.describe()}, not a table");
+	}
+
+	private TOMLTable appendTable(Vector<string> keys, int line) {
+		TOMLTable table = self._root;
+		for (int index = 0; index < keys.length - 1; index++) { table = self.headerParent(table, keys.get(index), line); }
+		string key = keys.get(keys.length - 1);
+		string path = TOMLKeys.join(table.path, key);
+		TOMLArray elements = self.tableArray(table, key, path, line);
+		TOMLTable element = TOMLTable(self._source, f"{path}[{elements.length}]", line, TOMLTableOrigin.TOML_TABLE_HEADER);
+		elements.append(TOMLValue.ofTable(element));
+		return element;
+	}
+
+	/* The array of tables a [[header]] appends to, made on first use. */
+	private TOMLArray tableArray(TOMLTable table, string key, string path, int line) {
+		TOMLValue? existing = table.entry(key);
+		if (existing == null) {
+			TOMLArray fresh = TOMLArray(self._source, path, line, true);
+			table.insert(key, TOMLValue.ofArray(fresh));
+			return fresh;
+		}
+		if (existing.kind() == TOMLKind.TOML_ARRAY && existing.asArray().ofTables()) { return existing.asArray(); }
+		throw self.fail(f"{path} is already {existing.describe()}, not an array of tables");
+	}
+
+	/* A dotted key's parent: made when missing, otherwise only a table that
+	 * dotted keys made. */
+	private TOMLTable dottedParent(TOMLTable table, string key, int line) {
+		string path = TOMLKeys.join(table.path, key);
+		TOMLValue? existing = table.entry(key);
+		if (existing == null) {
+			TOMLTable child = TOMLTable(self._source, path, line, TOMLTableOrigin.TOML_TABLE_DOTTED);
+			table.insert(key, TOMLValue.ofTable(child));
+			return child;
+		}
+		if (existing.kind() == TOMLKind.TOML_TABLE && existing.asTable().origin() == TOMLTableOrigin.TOML_TABLE_DOTTED) { return existing.asTable(); }
+		throw self.fail(f"{path} is already defined as {existing.describe()}; a dotted key cannot add to it");
+	}
+
+	private void parseKeyValue(TOMLTable target) {
+		int line = self._lineNumber;
+		Vector<string> keys = self.parseKey();
+		if (self.at(0) != '=') { throw self.fail("expected '=' after the key"); }
+		self._position++;
+		self.skipSpaces();
+		TOMLTable table = target;
+		for (int index = 0; index < keys.length - 1; index++) { table = self.dottedParent(table, keys.get(index), line); }
+		string key = keys.get(keys.length - 1);
+		string path = TOMLKeys.join(table.path, key);
+		if (table.entry(key) != null) { throw self.fail(f"key {path} is defined twice"); }
+		table.insert(key, self.parseValue(path, line));
+	}
+
+	private TOMLValue parseValue(string path, int line) {
+		char c = self.at(0);
+		if (c == '"') {
+			string text = self.at(1) == '"' && self.at(2) == '"' ? self.parseMultilineBasicString() : self.parseBasicString();
+			return TOMLValue.ofString(text, self._source, path, line);
+		}
+		if (c == (char)39) {
+			string text = self.at(1) == (char)39 && self.at(2) == (char)39 ? self.parseMultilineLiteralString() : self.parseLiteralString();
+			return TOMLValue.ofString(text, self._source, path, line);
+		}
+		if (c == '[') { return self.parseArray(path, line); }
+		if (c == '{') { return self.parseInlineTable(path, line); }
+		if (self.matches("true")) {
+			self._position += 4;
+			return TOMLValue.ofBoolean(true, self._source, path, line);
+		}
+		if (self.matches("false")) {
+			self._position += 5;
+			return TOMLValue.ofBoolean(false, self._source, path, line);
+		}
+		if ((c >= '0' && c <= '9') || c == '+' || c == '-' || c == 'i' || c == 'n') { return self.parseNumberOrDateTime(path, line); }
+		if (self.atEnd() || c == '\n' || c == '\r' || c == '#') { throw self.fail(f"key {path} has no value"); }
+		throw self.fail(f"unexpected '{c}' where the value of {path} belongs");
+	}
+
+	private bool matches(string word) {
+		for (int i = 0; i < word.length; i++) {
+			if (self.at(i) != word[i]) { return false; }
+		}
+		return true;
+	}
+
+	private void appendEscape(StringBuilder output) {
+		if (self._position + 1 >= self._length) { throw self.fail("the string ends inside an escape"); }
+		char escape = self.at(1);
+		self._position += 2;
+		if (escape == 'b') { output.appendChar((char)8); }
+		else if (escape == 't') { output.appendChar('\t'); }
+		else if (escape == 'n') { output.appendChar('\n'); }
+		else if (escape == 'f') { output.appendChar((char)12); }
+		else if (escape == 'r') { output.appendChar('\r'); }
+		else if (escape == '"') { output.appendChar('"'); }
+		else if (escape == '\\') { output.appendChar('\\'); }
+		else if (escape == 'u' || escape == 'U') {
+			int digits = escape == 'u' ? 4 : 8;
+			int codePoint = 0;
+			for (int index = 0; index < digits; index++) {
+				int digit = TOML.hexDigit(self.at(0));
+				if (digit < 0) { throw self.fail(f"\\{escape} needs {digits} hex digits"); }
+				if (codePoint > 0x10FFFF) { throw self.fail("unicode escape is not a Unicode scalar value"); }
+				codePoint = codePoint * 16 + digit;
+				self._position++;
+			}
+			if (codePoint <= 0 || codePoint > 0x10FFFF || (codePoint >= 0xD800 && codePoint <= 0xDFFF)) { throw self.fail("unicode escape is not a non-NUL Unicode scalar value"); }
+			TOML.appendUtf8(output, codePoint);
+		} else {
+			throw self.fail(f"invalid escape \\{escape}");
+		}
+	}
+
+	private string parseBasicString() {
+		self._position++;
+		StringBuilder output = StringBuilder();
+		while (true) {
+			if (self.atEnd() || self.at(0) == '\n' || self.at(0) == '\r') { throw self.fail("unterminated string"); }
+			char c = self.at(0);
+			if (c == '"') {
+				self._position++;
+				return output.toString();
+			}
+			if (c == '\\') {
+				self.appendEscape(output);
+				continue;
+			}
+			self.rejectControl(c, "string");
+			output.appendChar(c);
+			self._position++;
+		}
+		return output.toString();
+	}
+
+	private string parseLiteralString() {
+		self._position++;
+		int start = self._position;
+		while (true) {
+			if (self.atEnd() || self.at(0) == '\n' || self.at(0) == '\r') { throw self.fail("unterminated literal string"); }
+			char c = self.at(0);
+			if (c == (char)39) { break; }
+			self.rejectControl(c, "string");
+			self._position++;
+		}
+		string text = self._text.substring(start, self._position - start);
+		self._position++;
+		return text;
+	}
+
+	/* The quotes that close a multi-line string: three, plus up to two that
+	 * belong to the content. Returns how many belong to the content, or -1
+	 * when the quotes at the cursor do not close it. */
+	private int closingQuotes(char quote) {
+		if (self.at(0) != quote || self.at(1) != quote || self.at(2) != quote) { return -1; }
+		int run = 3;
+		while (self.at(run) == quote) { run++; }
+		if (run > 5) { throw self.fail("too many quotes at the end of a multi-line string"); }
+		return run - 3;
+	}
+
+	private string parseMultilineBasicString() {
+		self._position += 3;
+		self.takeNewline();
+		StringBuilder output = StringBuilder();
+		while (true) {
+			if (self.atEnd()) { throw self.fail("unterminated multi-line string"); }
+			int extra = self.closingQuotes('"');
+			if (extra >= 0) {
+				for (int index = 0; index < extra; index++) { output.appendChar('"'); }
+				self._position += 3 + extra;
+				return output.toString();
+			}
+			char c = self.at(0);
+			if (c == '\\') {
+				/* A backslash ending a line trims the newline and the blanks after it. */
+				int probe = 1;
+				while (self.at(probe) == ' ' || self.at(probe) == '\t') { probe++; }
+				if (self.at(probe) == '\n' || (self.at(probe) == '\r' && self.at(probe + 1) == '\n')) {
+					self._position += probe;
+					while (true) {
+						if (self.takeNewline()) { continue; }
+						if (self.at(0) != ' ' && self.at(0) != '\t') { break; }
+						self._position++;
+					}
+					continue;
+				}
+				self.appendEscape(output);
+				continue;
+			}
+			if (self.takeNewline()) {
+				output.appendChar('\n');
+				continue;
+			}
+			self.rejectControl(c, "string");
+			output.appendChar(c);
+			self._position++;
+		}
+		return output.toString();
+	}
+
+	private string parseMultilineLiteralString() {
+		self._position += 3;
+		self.takeNewline();
+		StringBuilder output = StringBuilder();
+		while (true) {
+			if (self.atEnd()) { throw self.fail("unterminated multi-line literal string"); }
+			int extra = self.closingQuotes((char)39);
+			if (extra >= 0) {
+				for (int index = 0; index < extra; index++) { output.appendChar((char)39); }
+				self._position += 3 + extra;
+				return output.toString();
+			}
+			if (self.takeNewline()) {
+				output.appendChar('\n');
+				continue;
+			}
+			char c = self.at(0);
+			self.rejectControl(c, "string");
+			output.appendChar(c);
+			self._position++;
+		}
+		return output.toString();
+	}
+
+	private TOMLValue parseArray(string path, int line) {
+		self._position++;
+		TOMLArray array = TOMLArray(self._source, path, line, false);
+		while (true) {
+			self.skipBlank();
+			if (self.at(0) == ']') {
+				self._position++;
+				break;
+			}
+			array.append(self.parseValue(f"{path}[{array.length}]", self._lineNumber));
+			self.skipBlank();
+			if (self.at(0) == ',') {
+				self._position++;
+				continue;
+			}
+			if (self.at(0) == ']') {
+				self._position++;
+				break;
+			}
+			throw self.fail(f"expected ',' or ']' in the array {path}");
+		}
+		return TOMLValue.ofArray(array);
+	}
+
+	/* { key = value, ... } on one line, without a trailing comma. */
+	private TOMLValue parseInlineTable(string path, int line) {
+		self._position++;
+		TOMLTable table = TOMLTable(self._source, path, line, TOMLTableOrigin.TOML_TABLE_INLINE);
+		self.skipSpaces();
+		if (self.at(0) == '}') {
+			self._position++;
+			return TOMLValue.ofTable(table);
+		}
+		while (true) {
+			self.parseKeyValue(table);
+			self.skipSpaces();
+			if (self.at(0) == ',') {
+				self._position++;
+				self.skipSpaces();
+				if (self.at(0) == '}') { throw self.fail(f"trailing comma in the inline table {path}"); }
+				continue;
+			}
+			if (self.at(0) == '}') {
+				self._position++;
+				return TOMLValue.ofTable(table);
+			}
+			throw self.fail(f"expected ',' or '}}' in the inline table {path}");
+		}
+		return TOMLValue.ofTable(table);
+	}
+
+	private bool isDigit(char c) { return c >= '0' && c <= '9'; }
+
+	private TOMLValue parseNumberOrDateTime(string path, int line) {
+		int start = self._position;
+		while (!self.atEnd()) {
+			char c = self.at(0);
+			bool tokenCharacter = TOMLKeys.isBareCharacter(c) || c == '+' || c == '.' || c == ':';
+			/* RFC 3339 lets a space separate the date from the time. */
+			bool timeAfterDate = c == ' ' && self._position - start == 10 && self._text[start + 4] == '-' && self.isDigit(self.at(1)) && self.isDigit(self.at(2)) && self.at(3) == ':';
+			if (!tokenCharacter && !timeAfterDate) { break; }
+			self._position++;
+		}
+		string token = self._text.substring(start, self._position - start);
+		int length = token.length;
+		if (length >= 8 && ((length >= 10 && token[4] == '-' && token[7] == '-') || (token[2] == ':' && token[5] == ':'))) {
+			if (!TOMLParser.isDateTime(token)) { throw self.fail(f"{token} is not a valid date-time"); }
+			return TOMLValue.ofDateTime(token, self._source, path, line);
+		}
+		string magnitude = token.startsWith("+") || token.startsWith("-") ? token.substring(1, length - 1) : token;
+		if (magnitude == "inf" || magnitude == "nan") { return TOMLValue.ofFloat(JSONNum.toDouble(token), self._source, path, line); }
+		if (token.startsWith("0x") || token.startsWith("0o") || token.startsWith("0b")) {
+			int radix = token[1] == 'x' ? 16 : (token[1] == 'o' ? 8 : 2);
+			return TOMLValue.ofInteger(self.parseRadixInteger(token, radix), self._source, path, line);
+		}
+		bool isFloat = token.indexOf(".") >= 0 || token.indexOf("e") >= 0 || token.indexOf("E") >= 0;
+		string digits = self.decimalDigits(token, isFloat);
+		if (isFloat) { return TOMLValue.ofFloat(JSONNum.toDouble(digits), self._source, path, line); }
+		return TOMLValue.ofInteger(self.parseDecimalInteger(digits, token), self._source, path, line);
+	}
+
+	/* The token without its underscores, after checking TOML's decimal
+	 * number shape: each underscore between two digits, no leading zero, a
+	 * digit on both sides of the point, exponent digits. */
+	private string decimalDigits(string token, bool isFloat) {
+		StringBuilder clean = StringBuilder();
+		int length = token.length;
+		int index = 0;
+		if (token[0] == '+' || token[0] == '-') {
+			clean.appendChar(token[0]);
+			index = 1;
+		}
+		int integerStart = index;
+		bool exponent = false;
+		bool fraction = false;
+		char previous = (char)0;
+		for (; index < length; index++) {
+			char c = token[index];
+			if (c == '_') {
+				if (!self.isDigit(previous) || index + 1 >= length || !self.isDigit(token[index + 1])) { throw self.fail(f"{token}: an underscore must sit between two digits"); }
+			} else if (self.isDigit(c)) {
+				clean.appendChar(c);
+			} else if (c == '.' && isFloat && !fraction && !exponent) {
+				if (!self.isDigit(previous) || index + 1 >= length || !self.isDigit(token[index + 1])) { throw self.fail(f"{token}: a decimal point needs a digit on each side"); }
+				fraction = true;
+				clean.appendChar(c);
+			} else if ((c == 'e' || c == 'E') && isFloat && !exponent) {
+				if (!self.isDigit(previous)) { throw self.fail(f"{token} is not a valid number"); }
+				exponent = true;
+				clean.appendChar('e');
+				if (index + 1 < length && (token[index + 1] == '+' || token[index + 1] == '-')) {
+					index++;
+					clean.appendChar(token[index]);
+				}
+				if (index + 1 >= length || !self.isDigit(token[index + 1])) { throw self.fail(f"{token}: the exponent needs digits"); }
+			} else {
+				throw self.fail(f"{token} is not a valid number");
+			}
+			previous = c;
+		}
+		if (integerStart >= length || !self.isDigit(token[integerStart])) { throw self.fail(f"{token} is not a valid number"); }
+		if (token[integerStart] == '0' && integerStart + 1 < length && (self.isDigit(token[integerStart + 1]) || token[integerStart + 1] == '_')) { throw self.fail(f"{token}: a number cannot start with a leading zero"); }
+		return clean.toString();
+	}
+
+	private long long parseDecimalInteger(string digits, string token) {
+		bool negative = digits[0] == '-';
+		int index = digits[0] == '-' || digits[0] == '+' ? 1 : 0;
+		unsigned long long magnitude = 0ULL;
+		unsigned long long limit = negative ? 9223372036854775808ULL : 9223372036854775807ULL;
+		for (; index < digits.length; index++) {
+			unsigned long long digit = (unsigned long long)(digits[index] - '0');
+			if (magnitude > (limit - digit) / 10ULL) { throw self.fail(f"{token} does not fit a 64-bit integer"); }
+			magnitude = magnitude * 10ULL + digit;
+		}
+		if (negative) { return magnitude == 9223372036854775808ULL ? (-9223372036854775807LL - 1LL) : -(long long)magnitude; }
+		return (long long)magnitude;
+	}
+
+	private long long parseRadixInteger(string token, int radix) {
+		unsigned long long value = 0ULL;
+		int count = 0;
+		char previous = (char)0;
+		for (int index = 2; index < token.length; index++) {
+			char c = token[index];
+			if (c == '_') {
+				if (count == 0 || index + 1 >= token.length || token[index + 1] == '_') { throw self.fail(f"{token}: an underscore must sit between two digits"); }
+				previous = c;
+				continue;
+			}
+			int digit = TOML.hexDigit(c);
+			if (digit < 0 || digit >= radix) { throw self.fail(f"{token} is not a valid base-{radix} integer"); }
+			if (value > (9223372036854775807ULL - (unsigned long long)digit) / (unsigned long long)radix) { throw self.fail(f"{token} does not fit a 64-bit integer"); }
+			value = value * (unsigned long long)radix + (unsigned long long)digit;
+			count++;
+			previous = c;
+		}
+		if (count == 0 || previous == '_') { throw self.fail(f"{token} is not a valid base-{radix} integer"); }
+		return (long long)value;
+	}
+
+	/* RFC 3339 as TOML allows it: full-date, partial-time, or both joined by
+	 * T, t or a space, with an optional offset (Z, z or +hh:mm). */
+	class bool isDateTime(string token) {
+		int length = token.length;
+		int index = 0;
+		bool hasDate = length >= 10 && token[4] == '-' && token[7] == '-';
+		if (hasDate) {
+			if (!TOMLParser.digitsAt(token, 0, 4) || !TOMLParser.digitsAt(token, 5, 2) || !TOMLParser.digitsAt(token, 8, 2)) { return false; }
+			int month = TOMLParser.numberAt(token, 5, 2);
+			int day = TOMLParser.numberAt(token, 8, 2);
+			if (month < 1 || month > 12 || day < 1 || day > TOMLParser.daysIn(TOMLParser.numberAt(token, 0, 4), month)) { return false; }
+			index = 10;
+			if (index == length) { return true; }
+			char separator = token[index];
+			if (separator != 'T' && separator != 't' && separator != ' ') { return false; }
+			index++;
+		}
+		if (index + 8 > length || !TOMLParser.digitsAt(token, index, 2) || token[index + 2] != ':' || !TOMLParser.digitsAt(token, index + 3, 2) || token[index + 5] != ':' || !TOMLParser.digitsAt(token, index + 6, 2)) { return false; }
+		if (TOMLParser.numberAt(token, index, 2) > 23 || TOMLParser.numberAt(token, index + 3, 2) > 59 || TOMLParser.numberAt(token, index + 6, 2) > 60) { return false; }
+		index += 8;
+		if (index < length && token[index] == '.') {
+			index++;
+			int fractionStart = index;
+			while (index < length && token[index] >= '0' && token[index] <= '9') { index++; }
+			if (index == fractionStart) { return false; }
+		}
+		if (index == length) { return true; }
+		if (!hasDate) { return false; }
+		if ((token[index] == 'Z' || token[index] == 'z') && index + 1 == length) { return true; }
+		if ((token[index] == '+' || token[index] == '-') && index + 6 == length && TOMLParser.digitsAt(token, index + 1, 2) && token[index + 3] == ':' && TOMLParser.digitsAt(token, index + 4, 2)) { return TOMLParser.numberAt(token, index + 1, 2) <= 23 && TOMLParser.numberAt(token, index + 4, 2) <= 59; }
+		return false;
+	}
+
+	class bool digitsAt(string token, int start, int count) {
+		if (start + count > token.length) { return false; }
+		for (int index = start; index < start + count; index++) {
+			if (token[index] < '0' || token[index] > '9') { return false; }
+		}
+		return true;
+	}
+
+	class int numberAt(string token, int start, int count) {
+		int value = 0;
+		for (int index = start; index < start + count; index++) { value = value * 10 + (token[index] - '0'); }
+		return value;
+	}
+
+	class int daysIn(int year, int month) {
+		if (month == 2) { return (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) ? 29 : 28; }
+		return month == 4 || month == 6 || month == 9 || month == 11 ? 30 : 31;
 	}
 }

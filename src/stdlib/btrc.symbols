@@ -1,4 +1,4 @@
-btrc-symbols 1 71c29fc3-1767507-231
+btrc-symbols 1 24e01f9a-1808355-231
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -1160,6 +1160,25 @@ TLS13Records	Net/TLS/TLS13Records.btrc
 TLS13_RECORD_LIMIT	Net/TLS/TLS13Records.btrc
 TLSClientStream	Net/TLS/ClientStream.btrc
 TOML	Core/Data/TOML.btrc
+TOMLArray	Core/Data/TOML.btrc
+TOMLDocument	Core/Data/TOML.btrc
+TOMLKeys	Core/Data/TOML.btrc
+TOMLKind	Core/Data/TOML.btrc
+TOMLParser	Core/Data/TOML.btrc
+TOMLTable	Core/Data/TOML.btrc
+TOMLTableOrigin	Core/Data/TOML.btrc
+TOMLValue	Core/Data/TOML.btrc
+TOML_ARRAY	Core/Data/TOML.btrc
+TOML_BOOLEAN	Core/Data/TOML.btrc
+TOML_DATETIME	Core/Data/TOML.btrc
+TOML_FLOAT	Core/Data/TOML.btrc
+TOML_INTEGER	Core/Data/TOML.btrc
+TOML_STRING	Core/Data/TOML.btrc
+TOML_TABLE	Core/Data/TOML.btrc
+TOML_TABLE_DOTTED	Core/Data/TOML.btrc
+TOML_TABLE_HEADER	Core/Data/TOML.btrc
+TOML_TABLE_IMPLICIT	Core/Data/TOML.btrc
+TOML_TABLE_INLINE	Core/Data/TOML.btrc
 TemporaryDirectory	System/FileSystem/FileSystemHandles.btrc
 TemporaryDirectoryOpen	System/FileSystem/FileSystemHandles.btrc
 Terminal	System/Terminal/Terminal.btrc

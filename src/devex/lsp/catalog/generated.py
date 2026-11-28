@@ -413,6 +413,17 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("sectionMap", "Map<string, string>", "method", (("string", "content"), ("string", "section"),), "sectionMap"),
         BuiltinMemberSpec("tableArrayBlocks", "Vector<Map<string, string>>", "method", (("string", "content"), ("string", "table"),), "tableArrayBlocks"),
     )),
+    ("TOMLKeys", (
+        BuiltinMemberSpec("isBareCharacter", "bool", "method", (("char", "c"),), "isBareCharacter"),
+        BuiltinMemberSpec("render", "string", "method", (("string", "key"),), "render"),
+        BuiltinMemberSpec("join", "string", "method", (("string", "prefix"), ("string", "key"),), "join"),
+        BuiltinMemberSpec("where", "string", "method", (("string", "source"), ("int", "line"), ("string", "path"),), "where"),
+    )),
+    ("TOMLDocument", (
+        BuiltinMemberSpec("parse", "TOMLTable", "method", (("string", "text"), ("string", "source"),), "parse"),
+        BuiltinMemberSpec("load", "TOMLTable", "method", (("string", "path"),), "load"),
+        BuiltinMemberSpec("read", "string", "method", (("string", "path"),), "read"),
+    )),
     ("Math", (
         BuiltinMemberSpec("PI", "float", "method", (), "PI"),
         BuiltinMemberSpec("E", "float", "method", (), "E"),
