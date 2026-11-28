@@ -436,7 +436,11 @@ class ExpressionLowerer {
 		OwnershipBoundary boundary = self.callOwnership.boundary();
 		boundary.addLoweredOperand(expression.left, self.operandStorageType(expression.left, concreteLeftType, varTypes), self.lowerExpr(expression.left, varTypes, callableFlow), leftOwned, leftPinned);
 		if (rightType != null || rightTargetType != null) {
-			PreparedValue prepared = self.prepareCallTargetValue(expression.right, rightTargetType, varTypes, callableFlow);
+			/* The operand is staged at its own type; the overload call widens it
+			 * to the parameter where it is used, unless a string conversion needs
+			 * the parameter type first. */
+			Node? stagedTarget = (!rightConverted && rightType != null) ? rightType : rightTargetType;
+			PreparedValue prepared = self.prepareCallTargetValue(expression.right, stagedTarget, varTypes, callableFlow);
 			Node preparedType = self.operandStorageType(expression.right, self.operandPlanner.requireType(prepared.effectiveType, expression.right), varTypes);
 			boundary.addLoweredOperand(expression.right, preparedType, prepared.value, prepared.owned, rightKeep);
 		}
@@ -728,7 +732,11 @@ class ExpressionLowerer {
 		self.completeCallPlan(plan, varTypes);
 		bool convertsHostedResult = self.context.hasHostedConversion(call);
 		bool projectionRoots = self.callHasProjectionRoots(call, plan, varTypes, callableFlow);
-		if (!plan.requiresBoundary() && !projectionRoots) {
+		Node? plannedResult = plan.resultType;
+		/* A managed result the callee does not own is promoted to a +1 value
+		 * inside the boundary, as the reference's call lowering does. */
+		bool promoteBorrowed = plannedResult != null && !convertsHostedResult && !plan.resultOwned && self.ownershipSemantics.promotedBuiltinCall(call, self.context.ownershipEnvironment(varTypes)) && self.managedValues.isManaged(self.cTypes.resolveBodyType(plannedResult, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
+		if (!plan.requiresBoundary() && !projectionRoots && !promoteBorrowed) {
 			return self.strings.lowerRequestedHostedStringResult(call, self.recordCallValue(self.lowerCallCore(call, varTypes, callableFlow), plan.resultType));
 		}
 		OwnershipBoundary boundary = self.callOwnership.boundary();
@@ -754,7 +762,7 @@ class ExpressionLowerer {
 		if (convertsHostedResult) {
 			resultType = SemanticTypeSystem.primitive("string");
 		}
-		return boundary.finish(lowered, resultType, false, resultType == null, call);
+		return boundary.finish(lowered, resultType, promoteBorrowed, resultType == null, call);
 	}
 
 	public IRNode lowerNewWithOwnership(Node expression, Map<string, Node> varTypes, CallableFlowState callableFlow) {
@@ -2131,6 +2139,23 @@ class ExpressionLowerer {
 		if (node.op == "++" || node.op == "--") {
 			IRNode? ownedTarget = self.lowerOwnedUnaryUpdate(node, varTypes, callableFlow);
 			if (ownedTarget != null) { return ownedTarget; }
+		}
+		if (node.op == "-" && node.prefix && self.context.unevaluatedDepth == 0 && !self.context.genericBody) {
+			/* An overloaded negation of an owned operand stages the operand and
+			 * releases it after the call, as any other call boundary does. */
+			Node? negated = self.resolvedExpressionType(node.operand, varTypes);
+			if (negated != null && self.analyzed.isClass(negated.base)) {
+				Node? negate = self.analyzed.classMethod(negated.base, "__neg__");
+				OwnershipOperandEnvironment negateEnvironment = self.context.ownershipEnvironment(varTypes);
+				if (negate != null && negate.kind == NK_METHOD_DECL && self.ownershipSemantics.unconsumedOwnedResult(node.operand, negateEnvironment, callableFlow)) {
+					OwnershipBoundary boundary = self.callOwnership.boundary();
+					boundary.addLoweredOperand(node.operand, self.operandStorageType(node.operand, negated, varTypes), self.lowerExpr(node.operand, varTypes, callableFlow), true, false);
+					IRNode lowered = self.lowerUnaryCore(node, varTypes, callableFlow);
+					boundary.resultOwned = false;
+					boundary.restore();
+					return boundary.finish(lowered, self.resolvedExpressionType(node, varTypes), false);
+				}
+			}
 		}
 		return self.lowerUnaryCore(node, varTypes, callableFlow);
 	}
@@ -3837,7 +3862,7 @@ class ExpressionLowerer {
 		IRNode lowered = self.lowerAssignedValueRaw(expression, targetType, varTypes, callableFlow);
 		IRNode? stored = self.cTypes.gpuValues.convert(lowered, sourceType, targetType);
 		if (stored != null) { return PreparedValue(stored, targetType, false, true); }
-		bool owned = self.ownershipSemantics.contextualExpressionOwnsResult(expression, targetType, self.context.ownershipEnvironment(varTypes), callableFlow);
+		bool owned = self.ownershipSemantics.promotedBuiltinCall(expression, self.context.ownershipEnvironment(varTypes)) || self.ownershipSemantics.contextualExpressionOwnsResult(expression, targetType, self.context.ownershipEnvironment(varTypes), callableFlow);
 		return self.strings.prepareLoweredTargetValue(expression, targetType, sourceType, lowered, owned, varTypes);
 	}
 
