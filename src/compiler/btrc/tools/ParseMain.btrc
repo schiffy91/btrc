@@ -2,7 +2,7 @@ import ../parser/Stage.btrc;
 import ../syntax/Identity.btrc;
 import ../frontend/Models.btrc;
 import ../frontend/SourceIo.btrc;
-import ../cli/Driver.btrc;
+import ../cli/Output.btrc;
 
 class ParserInspectionCommand {
 	private AstCanonicalRenderer astRenderer;
