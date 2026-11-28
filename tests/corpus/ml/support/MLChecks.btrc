@@ -1,0 +1,139 @@
+/* Shared by the GPU programs of tests/corpus/ml: the device they run on,
+ * tensors from reference values, comparisons with the tolerances of
+ * docs/design/gpu-native.md 9.5, and central finite differences of a Tape
+ * computation. A program that gets no device exits with MLCHECKS_SKIP. */
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Core.Math.Math;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.ML.Tape;
+import Library.ML.Tensor;
+import Library.Testing;
+
+import ./Reference.btrc
+
+/* The exit status the pytest drivers read as "skipped". */
+const int MLCHECKS_SKIP = 77;
+
+/* Relative tolerances of 9.5 by storage type, and the absolute floor. */
+const double MLCHECKS_FLOAT = 1.0e-5;
+const double MLCHECKS_FLOAT16 = 2.0e-3;
+const double MLCHECKS_BFLOAT16 = 1.0e-2;
+const double MLCHECKS_FLOOR = 1.0e-6;
+
+class MLChecks {
+	/* The device of BTRC_GPU_BACKEND, else CUDA when present, else the
+	 * platform's default; null when there is none. */
+	class GPUDevice? open() {
+		if (!GPUDevice.isAvailable()) { return null; }
+		try {
+			return GPUDevice.openForCompute();
+		} catch (string error) {
+			return null;
+		}
+	}
+
+	class Tensor tensor(GPUDevice device, RefTensor values) { return Tensor.fromFloats(device, values.shape, values.toFloats()); }
+
+	class Tensor ints(GPUDevice device, Array<int> values) { return Tensor.fromInts(device, [values.length], values); }
+
+	/* `got` against `want`: |got - want| <= tolerance (|want| + floor / tolerance)
+	 * element by element. */
+	class void close(string label, Tensor got, RefTensor want, double tolerance) {
+		double worst = RefCompare.worstError(got.toFloats(), want, tolerance, MLCHECKS_FLOOR / tolerance);
+		Expect.isTrue(worst <= 1.0, f"{label}: off by {worst} tolerances");
+		print(f"PASS: {label}");
+	}
+
+	/* The same against the size of the terms, for results that cancel:
+	 * |got - want| <= tolerance * magnitude + floor. */
+	class void closeAgainst(string label, Tensor got, RefTensor want, RefTensor magnitude, double tolerance) {
+		double worst = RefCompare.worstErrorAgainst(got.toFloats(), want, magnitude, tolerance, MLCHECKS_FLOOR);
+		Expect.isTrue(worst <= 1.0, f"{label}: off by {worst} tolerances");
+		print(f"PASS: {label}");
+	}
+
+	class RefTensor absolute(RefTensor tensor) {
+		RefTensor result = tensor.copy();
+		for (int index = 0; index < result.count(); index++) { result.values[index] = Math.absDouble(result.values[index]); }
+		return result;
+	}
+
+	/* |want| plus the mean of |want|: the scale a gradient's error is
+	 * measured against, since a gradient's elements cancel and a small one
+	 * carries the absolute error of the large ones. */
+	class RefTensor scaleOf(RefTensor want) {
+		RefTensor result = MLChecks.absolute(want);
+		double mean = result.sum() / (double)result.count();
+		for (int index = 0; index < result.count(); index++) { result.values[index] = result.values[index] + mean; }
+		return result;
+	}
+
+	/* `values` stored in `type` and read back: the reference operands of a
+	 * 16-bit computation. */
+	class RefTensor rounded(GPUDevice device, RefTensor values, TensorType type) {
+		GPUCommandBatch batch = GPUCommandBatch.begin(device);
+		Tensor stored = MLChecks.tensor(device, values).cast(batch, type);
+		batch.submitAndWait();
+		return RefTensor.fromFloats(values.shape, stored.toFloats());
+	}
+}
+
+/* A scalar function of some float tensors, recorded on a fresh Tape each
+ * time it runs. Implemented by the gradient programs. */
+interface ILossFunction {
+	Tensor loss(Tape tape, Vector<Tensor> inputs);
+}
+
+/* Central finite differences of a Tape computation, against the gradients
+ * Tape.backward produces for the same inputs. */
+class FiniteDifferences {
+	/* The loss for `values`, run as constants on a new tape. */
+	class float evaluate(GPUDevice device, ILossFunction computation, Vector<RefTensor> values) {
+		Tape tape = Tape(device);
+		Vector<Tensor> inputs = [];
+		for value in values { inputs.push(tape.constant(MLChecks.tensor(device, value))); }
+		Tensor loss = computation.loss(tape, inputs);
+		tape.flush();
+		float result = loss.item();
+		tape.close();
+		return result;
+	}
+
+	/* The worst |analytic - numeric| / (2e-2 (|analytic| + |numeric|) + 1e-3)
+	 * over every element of every input, with step `step`. */
+	class double worstError(GPUDevice device, ILossFunction computation, Vector<RefTensor> values, float step) {
+		Tape tape = Tape(device);
+		Vector<Parameter> parameters = [];
+		Vector<Tensor> inputs = [];
+		for (int index = 0; index < values.length; index++) {
+			Parameter parameter = Parameter(f"input{index}", MLChecks.tensor(device, values[index]));
+			parameters.push(parameter);
+			inputs.push(tape.parameter(parameter));
+		}
+		Tensor loss = computation.loss(tape, inputs);
+		tape.backward(loss);
+		tape.flush();
+		double worst = 0.0;
+		for (int input = 0; input < values.length; input++) {
+			Array<float> analytic = parameters[input].gradient().toFloats();
+			RefTensor point = values[input];
+			for (int element = 0; element < point.count(); element++) {
+				double saved = point.values[element];
+				point.values[element] = saved + (double)step;
+				float above = FiniteDifferences.evaluate(device, computation, values);
+				point.values[element] = saved - (double)step;
+				float below = FiniteDifferences.evaluate(device, computation, values);
+				point.values[element] = saved;
+				double numeric = ((double)above - (double)below) / (2.0 * (double)step);
+				double exact = (double)analytic[element];
+				double error = Math.absDouble(exact - numeric) / (2.0e-2 * (Math.absDouble(exact) + Math.absDouble(numeric)) + 1.0e-3);
+				worst = Math.maxDouble(worst, error);
+			}
+		}
+		tape.close();
+		return worst;
+	}
+}

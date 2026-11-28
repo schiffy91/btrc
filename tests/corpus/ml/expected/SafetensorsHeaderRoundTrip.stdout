@@ -1,0 +1,6 @@
+PASS: dtype sizes and element counts
+PASS: files round-trip byte for byte
+PASS: the header pads to the requested alignment
+PASS: a file in the reference layout reads correctly
+PASS: malformed files are refused with the reason
+PASS: the writer refuses tensors out of order, of the wrong size, or missing

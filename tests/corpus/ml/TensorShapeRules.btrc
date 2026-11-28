@@ -1,0 +1,48 @@
+/* Library.ML.TensorShape: element counts, strides, contiguity, axes and the
+ * NumPy broadcasting rules, including the refusals. */
+
+import Library.Core.Collections.Vector;
+import Library.ML.TensorShape;
+import Library.Testing;
+
+class ShapeChecks {
+	class void same(Vector<int> got, Vector<int> want, string label) { Expect.strEq(TensorShape.text(got), TensorShape.text(want), label); }
+
+	class void refuses(Vector<int> left, Vector<int> right) {
+		bool refused = false;
+		try {
+			TensorShape.broadcast(left, right, "add");
+		} catch (string error) {
+			refused = true;
+			Expect.contains(error, "do not broadcast", "the refusal names the rule");
+		}
+		Expect.isTrue(refused, f"{TensorShape.text(left)} with {TensorShape.text(right)} is refused");
+	}
+}
+
+int main() {
+	Vector<int> empty = [];
+	Expect.intEq(TensorShape.elementCount(empty), 1LL, "a rank-0 tensor has one element");
+	Expect.intEq(TensorShape.elementCount([2, 3, 4]), 24LL, "element count");
+	ShapeChecks.same(TensorShape.contiguousStrides([2, 3, 4]), [12, 4, 1], "contiguous strides");
+	Expect.isTrue(TensorShape.isContiguous([2, 3, 4], [12, 4, 1]), "contiguous");
+	Expect.isFalse(TensorShape.isContiguous([3, 2], [1, 3]), "a transposed view is not contiguous");
+	Expect.isTrue(TensorShape.isContiguous([2, 1, 4], [4, 99, 1]), "an axis of extent 1 may have any stride");
+	Expect.intEq(TensorShape.normalizeAxis(-1, 3, "sum"), 2LL, "a negative axis counts from the end");
+	print("PASS: counts, strides and axes");
+
+	ShapeChecks.same(TensorShape.broadcast([2, 3, 4], [3, 1], "add"), [2, 3, 4], "broadcast against a shorter shape");
+	ShapeChecks.same(TensorShape.broadcast([4], [2, 1], "add"), [2, 4], "both operands stretch");
+	ShapeChecks.same(TensorShape.broadcastStrides([3, 1], [1, 1], [2, 3, 4]), [0, 1, 0], "broadcast strides");
+	ShapeChecks.same(TensorShape.stretchedAxes([3, 1], [2, 3, 4]), [0, 2], "stretched axes");
+	ShapeChecks.refuses([2, 3], [4, 3]);
+	ShapeChecks.refuses([3], [2]);
+	print("PASS: broadcasting");
+
+	ShapeChecks.same(TensorShape.reduced([2, 3, 4], 1, false), [2, 4], "a reduced axis is dropped");
+	ShapeChecks.same(TensorShape.reduced([2, 3, 4], 1, true), [2, 1, 4], "or kept with extent 1");
+	Expect.intEq((long long)TensorShape.outerCount([2, 3, 4], 1), 2LL, "outer count");
+	Expect.intEq((long long)TensorShape.innerCount([2, 3, 4], 1), 4LL, "inner count");
+	print("PASS: reductions");
+	return 0;
+}

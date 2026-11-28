@@ -19,6 +19,7 @@ Interop_COM = { path = "Interop/COM" }
 Interop_Callback = { path = "Interop/Callback" }
 Interop_DBus = { path = "Interop/DBus" }
 Interop_Java = { path = "Interop/Java" }
+ML = { path = "ML" }
 Media_Audio = { path = "Media/Audio" }
 Media_Image = { path = "Media/Image" }
 Media_Realtime = { path = "Media/Realtime" }

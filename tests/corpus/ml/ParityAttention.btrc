@@ -1,0 +1,55 @@
+// BTRC_TEST_REQUIRES: gpu
+/* Tape.attention (the tiled kernels) against the double reference: forward
+ * values and the query, key and value gradients, causal and not, a query
+ * block over a longer key cache, and BFloat16 storage.
+ * docs/design/gpu-native.md 9.5. */
+
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUDevice;
+import Library.ML.Tape;
+import Library.ML.Tensor;
+
+import ./support/MLChecks.btrc
+import ./support/Reference.btrc
+import ./support/TapeParity.btrc
+
+class AttentionComputation implements IParityComputation {
+	public bool causal;
+
+	public AttentionComputation(bool causal) { self.causal = causal; }
+
+	public Tensor forward(Tape tape, Vector<Tensor> x) { return tape.attention(x[0], x[1], x[2], self.causal); }
+}
+
+class AttentionCases {
+	class void run(GPUDevice device, RefRandom random, TensorType computeType, int heads, int queries, int keys, int width, bool causal) {
+		Vector<RefTensor> values = [random.tensor([1, heads, queries, width], -1.0, 1.0), random.tensor([1, heads, keys, width], -1.0, 1.0), random.tensor([1, heads, keys, width], -1.0, 1.0)];
+		if (computeType == TENSOR_BFLOAT16) {
+			for (int index = 0; index < 3; index++) { values[index] = MLChecks.rounded(device, values[index], TENSOR_BFLOAT16); }
+		}
+		RefTensor upstream = random.tensor([1, heads, queries, width], -1.0, 1.0);
+		Vector<Tensor> got = TapeParity.run(device, computeType, AttentionComputation(causal), values, upstream);
+		double tolerance = TapeParity.tolerance(computeType);
+		string label = f"attention {heads}x{queries}x{keys}x{width}{causal ? " causal" : ""}{TapeParity.suffix(computeType)}";
+		RefTensor magnitude = Reference.attention(values[0], values[1], MLChecks.absolute(values[2]), causal);
+		MLChecks.closeAgainst(label + " forward", got[0], Reference.attention(values[0], values[1], values[2], causal), magnitude, tolerance);
+		Vector<RefTensor> want = Reference.attentionBackward(values[0], values[1], values[2], causal, upstream);
+		MLChecks.closeAgainst(label + " query gradient", got[1], want[0], MLChecks.scaleOf(want[0]), tolerance);
+		MLChecks.closeAgainst(label + " key gradient", got[2], want[1], MLChecks.scaleOf(want[1]), tolerance);
+		MLChecks.closeAgainst(label + " value gradient", got[3], want[2], MLChecks.scaleOf(want[2]), tolerance);
+	}
+}
+
+int main() {
+	GPUDevice? device = MLChecks.open();
+	if (device == null) {
+		print("SKIP: requires a GPU device");
+		return MLCHECKS_SKIP;
+	}
+	RefRandom random = RefRandom(43ULL);
+	AttentionCases.run(device, random, TENSOR_FLOAT, 2, 20, 20, 24, true);
+	AttentionCases.run(device, random, TENSOR_FLOAT, 3, 17, 17, 64, false);
+	AttentionCases.run(device, random, TENSOR_FLOAT, 1, 4, 37, 32, true);
+	AttentionCases.run(device, random, TENSOR_BFLOAT16, 2, 16, 16, 16, true);
+	return 0;
+}

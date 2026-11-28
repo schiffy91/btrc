@@ -1,0 +1,16 @@
+PASS: attention 2x20x20x24 causal forward
+PASS: attention 2x20x20x24 causal query gradient
+PASS: attention 2x20x20x24 causal key gradient
+PASS: attention 2x20x20x24 causal value gradient
+PASS: attention 3x17x17x64 forward
+PASS: attention 3x17x17x64 query gradient
+PASS: attention 3x17x17x64 key gradient
+PASS: attention 3x17x17x64 value gradient
+PASS: attention 1x4x37x32 causal forward
+PASS: attention 1x4x37x32 causal query gradient
+PASS: attention 1x4x37x32 causal key gradient
+PASS: attention 1x4x37x32 causal value gradient
+PASS: attention 2x16x16x16 causal (BFloat16 storage) forward
+PASS: attention 2x16x16x16 causal (BFloat16 storage) query gradient
+PASS: attention 2x16x16x16 causal (BFloat16 storage) key gradient
+PASS: attention 2x16x16x16 causal (BFloat16 storage) value gradient

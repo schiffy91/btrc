@@ -1,0 +1,2 @@
+PASS: training memorizes the sequence
+PASS: greedy decoding reproduces the memorized sequence

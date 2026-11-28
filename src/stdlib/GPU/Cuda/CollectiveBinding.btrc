@@ -1,0 +1,65 @@
+/* The NCCL session behind Library.GPU.Collective.
+ *
+ * This module is the binding of Cuda/CudaCollective.h and nothing else: it
+ * holds the one native handle and turns each native function into a method.
+ * Policy, messages and argument checks belong to Collective. */
+
+enum CudaCollectiveOutcome {
+	CUDA_COLLECTIVE_DONE = 0,
+	CUDA_COLLECTIVE_TIMED_OUT = 1,
+	CUDA_COLLECTIVE_FAILED = 2
+};
+
+class CudaCollectiveSession {
+	private BtrcCudaCollective? _collective;
+
+	private CudaCollectiveSession(BtrcCudaCollective collective) { self._collective = collective; }
+
+	/* Null when NCCL cannot be loaded on this machine. */
+	class CudaCollectiveSession? open(int deviceCount) {
+		var collective = btrcCudaCollectiveCreate(deviceCount);
+		if (collective == null) { return null; }
+		return CudaCollectiveSession(collective);
+	}
+
+	public bool isOpen() { return self._collective != null; }
+
+	public bool addDevice(BtrcGpuDevice device) {
+		if (self._collective == null) { return false; }
+		return btrcCudaCollectiveAddDevice(self._collective, device);
+	}
+
+	public bool connect() {
+		if (self._collective == null) { return false; }
+		return btrcCudaCollectiveConnect(self._collective);
+	}
+
+	public int deviceCount() {
+		if (self._collective == null) { return 0; }
+		return btrcCudaCollectiveDeviceCount(self._collective);
+	}
+
+	public bool setBuffer(int index, BtrcGpuBuffer buffer) {
+		if (self._collective == null) { return false; }
+		return btrcCudaCollectiveSetBuffer(self._collective, index, buffer);
+	}
+
+	public CudaCollectiveOutcome allReduceSum(int elementType, long long elementCount, long long timeoutNanoseconds) {
+		if (self._collective == null) { return CUDA_COLLECTIVE_FAILED; }
+		return (CudaCollectiveOutcome)btrcCudaCollectiveAllReduceSum(self._collective, elementType, elementCount, timeoutNanoseconds);
+	}
+
+	public CudaCollectiveOutcome broadcast(int elementType, long long elementCount, int rootDevice, long long timeoutNanoseconds) {
+		if (self._collective == null) { return CUDA_COLLECTIVE_FAILED; }
+		return (CudaCollectiveOutcome)btrcCudaCollectiveBroadcast(self._collective, elementType, elementCount, rootDevice, timeoutNanoseconds);
+	}
+
+	public string error() {
+		if (self._collective == null) { return "the collective is closed"; }
+		return btrcCudaCollectiveError(self._collective) ?? "";
+	}
+
+	public void close() { self._collective = null; }
+
+	public void __del__() { self.close(); }
+}

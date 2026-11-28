@@ -1,0 +1,388 @@
+/* The safetensors container, without a GPU: the header's parsing, validation
+ * and serialization, and a streaming writer.
+ *
+ * A file is an 8-byte little-endian header length N, N bytes of UTF-8 JSON,
+ * then one byte buffer. The JSON object maps each tensor name to its `dtype`,
+ * `shape` and `data_offsets` (begin and end in the byte buffer, end
+ * exclusive), plus an optional `__metadata__` object of strings. Tensor bytes
+ * are little-endian and row-major. The buffer has no holes: sorted by offset
+ * the tensors cover it exactly.
+ *
+ * Only the header is read here, through a mapped file, so opening a file of
+ * many gigabytes costs its header. `Library.ML.Safetensors` adds the tensors. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+import Library.System.FileSystem.MappedFile;
+
+/* The data section of a file written here starts at a multiple of this many
+ * bytes: the page size of Apple silicon and a multiple of every 4 KiB page, so
+ * the file's first tensor can be mapped into a GPU buffer without a copy. The
+ * format only asks that the header be padded with spaces. */
+const int SAFETENSORS_DATA_ALIGNMENT = 16384;
+
+/* The reference implementation refuses a larger header. */
+const long long SAFETENSORS_MAXIMUM_HEADER_BYTES = 100000000LL;
+
+/* One tensor of a file: its dtype as the file spells it, its shape, and its
+ * byte range inside the data section. */
+class SafetensorsEntry {
+	private string _name;
+	private string _dtype;
+	private Vector<int> _shape;
+	private long long _begin;
+	private long long _end;
+
+	public SafetensorsEntry(string name, string dtype, Vector<int> shape, long long begin, long long end) {
+		self._name = name;
+		self._dtype = dtype;
+		self._shape = shape.copy();
+		self._begin = begin;
+		self._end = end;
+	}
+
+	public string name() { return self._name; }
+
+	public string dtype() { return self._dtype; }
+
+	public Vector<int> shape() { return self._shape.copy(); }
+
+	public long long begin() { return self._begin; }
+
+	public long long end() { return self._end; }
+
+	public long long byteCount() { return self._end - self._begin; }
+
+	public long long elementCount() { return SafetensorsHeader.elementCountOf(self._shape); }
+
+	public void place(long long begin) {
+		long long size = self._end - self._begin;
+		self._begin = begin;
+		self._end = begin + size;
+	}
+
+	class bool before(SafetensorsEntry left, SafetensorsEntry right) {
+		if (left._begin != right._begin) { return left._begin < right._begin; }
+		if (left._end != right._end) { return left._end < right._end; }
+		return Strings.lessThan(left._name, right._name);
+	}
+}
+
+class SafetensorsHeader {
+	private Map<string, SafetensorsEntry> _entries;
+	private Map<string, string> _metadata;
+	private long long _dataOffset;
+	private long long _dataByteCount;
+
+	/* An empty header, to be filled with `add` and written with `prefix`. */
+	public SafetensorsHeader() {
+		self._entries = {};
+		self._metadata = {};
+		self._dataOffset = 0LL;
+		self._dataByteCount = 0LL;
+	}
+
+	/* Bytes of one element of a dtype, or 0 for a name the format does not have. */
+	class int dtypeSize(string dtype) {
+		if (dtype == "BOOL" || dtype == "U8" || dtype == "I8") { return 1; }
+		if (dtype == "I16" || dtype == "U16" || dtype == "F16" || dtype == "BF16") { return 2; }
+		if (dtype == "I32" || dtype == "U32" || dtype == "F32") { return 4; }
+		if (dtype == "I64" || dtype == "U64" || dtype == "F64") { return 8; }
+		return 0;
+	}
+
+	/* The product of a shape's extents; 1 for a scalar. Throws when an extent
+	 * is negative or the product does not fit 63 bits. */
+	class long long elementCountOf(Vector<int> shape) {
+		long long count = 1LL;
+		for extent in shape {
+			if (extent < 0) { throw "a tensor shape cannot hold a negative extent"; }
+			if (extent != 0 && count > 9223372036854775807LL / (long long)extent) { throw "a tensor shape overflows 63 bits"; }
+			count = count * (long long)extent;
+		}
+		return count;
+	}
+
+	/* Adds a tensor. Its byte range is assigned by `prefix`, in name order. */
+	public void add(string name, string dtype, Vector<int> shape) {
+		if (name == null || name.isEmpty()) { throw "a safetensors tensor needs a name"; }
+		if (name == "__metadata__") { throw "'__metadata__' is reserved by the safetensors format"; }
+		if (self._entries.has(name)) { throw f"safetensors tensor '{name}' is listed twice"; }
+		int size = SafetensorsHeader.dtypeSize(dtype);
+		if (size == 0) { throw f"safetensors tensor '{name}' has the unknown dtype '{dtype}'"; }
+		long long elements = SafetensorsHeader.elementCountOf(shape);
+		if (elements > 9223372036854775807LL / (long long)size) { throw f"safetensors tensor '{name}' overflows 63 bits of bytes"; }
+		self._entries.put(name, SafetensorsEntry(name, dtype, shape, 0LL, elements * (long long)size));
+	}
+
+	public void setMetadata(string key, string value) {
+		if (key == null || value == null) { throw "safetensors metadata keys and values are strings"; }
+		self._metadata.put(key, value);
+	}
+
+	/* Tensor names in byte order of their UTF-8 text. */
+	public Vector<string> names() {
+		Vector<string> names = self._entries.keys();
+		names.sort();
+		return names;
+	}
+
+	public bool has(string name) { return self._entries.has(name); }
+
+	public SafetensorsEntry entry(string name) {
+		if (!self._entries.has(name)) { throw f"safetensors file has no tensor named '{name}'"; }
+		return self._entries.get(name);
+	}
+
+	public Map<string, string> metadata() {
+		Map<string, string> copy = {};
+		for key, value in self._metadata { copy.put(key, value); }
+		return copy;
+	}
+
+	/* The file offset of the data section: 8 plus the header length. Known
+	 * after `read`, `parse` or `prefix`. */
+	public long long dataOffset() { return self._dataOffset; }
+
+	public long long dataByteCount() { return self._dataByteCount; }
+
+	/* The file offset of a tensor's first byte. */
+	public long long fileOffsetOf(string name) { return self._dataOffset + self.entry(name).begin(); }
+
+	private string render() {
+		JSONValue root = JSONValue.makeObject();
+		if (!self._metadata.isEmpty()) {
+			JSONValue metadata = JSONValue.makeObject();
+			Vector<string> keys = self._metadata.keys();
+			keys.sort();
+			for key in keys { metadata.set(key, JSONValue.makeString(self._metadata.get(key))); }
+			root.set("__metadata__", metadata);
+		}
+		for name in self.names() {
+			SafetensorsEntry entry = self._entries.get(name);
+			JSONValue shape = JSONValue.makeArray();
+			for extent in entry.shape() { shape.push(JSONValue.makeInt(extent)); }
+			JSONValue offsets = JSONValue.makeArray();
+			offsets.push(JSONValue.makeIntegral((double)entry.begin()));
+			offsets.push(JSONValue.makeIntegral((double)entry.end()));
+			JSONValue record = JSONValue.makeObject();
+			record.set("dtype", JSONValue.makeString(entry.dtype()));
+			record.set("shape", shape);
+			record.set("data_offsets", offsets);
+			root.set(name, record);
+		}
+		return root.stringify();
+	}
+
+	/* Lays the tensors out in name order with no holes and returns the bytes
+	 * that precede the data section: the header length and the JSON, padded
+	 * with spaces so the data starts at a multiple of `dataAlignment`. */
+	public Bytes prefix(int dataAlignment = SAFETENSORS_DATA_ALIGNMENT) {
+		if (dataAlignment < 8 || dataAlignment % 8 != 0) { throw "a safetensors data alignment is a positive multiple of 8"; }
+		long long offset = 0LL;
+		for name in self.names() {
+			SafetensorsEntry entry = self._entries.get(name);
+			entry.place(offset);
+			offset = entry.end();
+			if (offset > 9007199254740992LL) { throw "a safetensors file cannot index more than 2^53 bytes"; }
+		}
+		Bytes json = Bytes.fromString(self.render());
+		long long unpadded = 8LL + (long long)json.length;
+		long long padded = ((unpadded + (long long)dataAlignment - 1LL) / (long long)dataAlignment) * (long long)dataAlignment;
+		if (padded - 8LL > SAFETENSORS_MAXIMUM_HEADER_BYTES) { throw "a safetensors header cannot exceed 100000000 bytes"; }
+		Bytes prefix = Bytes();
+		prefix.appendU64LE((unsigned long long)(padded - 8LL));
+		prefix.appendBytes(json);
+		int padding = (int)(padded - unpadded);
+		for (int index = 0; index < padding; index++) { prefix.append(32); }
+		self._dataOffset = padded;
+		self._dataByteCount = offset;
+		return prefix;
+	}
+
+	class long long integerOf(JSONValue value, string path, string what) {
+		if (!value.isNumber() || !value.isInt()) { throw f"{path}: {what} is not an integer"; }
+		double number = value.asFloat();
+		if (number < 0.0 || number > 9007199254740992.0) { throw f"{path}: {what} is out of range"; }
+		return (long long)number;
+	}
+
+	/* Parses and validates a header. `headerByteCount` is the length the file
+	 * states and `fileByteCount` the size of the whole file; `path` only names
+	 * the file in errors. */
+	class SafetensorsHeader parse(string json, long long headerByteCount, long long fileByteCount, string path) {
+		JSONValue root = JSONValue.parse(json);
+		if (!root.isObject()) { throw f"{path}: the safetensors header is not a JSON object"; }
+		SafetensorsHeader header = SafetensorsHeader();
+		header._dataOffset = 8LL + headerByteCount;
+		header._dataByteCount = fileByteCount - header._dataOffset;
+		if (header._dataByteCount < 0LL) { throw f"{path}: the safetensors header runs past the end of the file"; }
+		Vector<SafetensorsEntry> ordered = [];
+		for name in root.keys() {
+			JSONValue record = root.get(name);
+			if (name == "__metadata__") {
+				if (!record.isObject()) { throw f"{path}: '__metadata__' is not an object"; }
+				for key in record.keys() {
+					JSONValue text = record.get(key);
+					if (!text.isString()) { throw f"{path}: metadata value '{key}' is not a string"; }
+					header._metadata.put(key, text.asString());
+				}
+				continue;
+			}
+			if (!record.isObject()) { throw f"{path}: tensor '{name}' is not described by an object"; }
+			JSONValue dtype = record.get("dtype");
+			JSONValue shape = record.get("shape");
+			JSONValue offsets = record.get("data_offsets");
+			if (!dtype.isString()) { throw f"{path}: tensor '{name}' has no dtype"; }
+			int size = SafetensorsHeader.dtypeSize(dtype.asString());
+			if (size == 0) { throw f"{path}: tensor '{name}' has the unknown dtype '{dtype.asString()}'"; }
+			if (!shape.isArray()) { throw f"{path}: tensor '{name}' has no shape"; }
+			Vector<int> extents = [];
+			long long elements = 1LL;
+			for (int axis = 0; axis < shape.length; axis++) {
+				long long extent = SafetensorsHeader.integerOf(shape.at(axis), path, f"an extent of tensor '{name}'");
+				if (extent > 2147483647LL) { throw f"{path}: an extent of tensor '{name}' exceeds 2147483647"; }
+				if (extent != 0LL && elements > 9007199254740992LL / extent) { throw f"{path}: the shape of tensor '{name}' is too large"; }
+				elements = elements * extent;
+				extents.push((int)extent);
+			}
+			if (!offsets.isArray() || offsets.length != 2) { throw f"{path}: tensor '{name}' has no data_offsets pair"; }
+			long long begin = SafetensorsHeader.integerOf(offsets.at(0), path, f"the first data offset of tensor '{name}'");
+			long long end = SafetensorsHeader.integerOf(offsets.at(1), path, f"the second data offset of tensor '{name}'");
+			if (end < begin || end > header._dataByteCount) { throw f"{path}: the data offsets of tensor '{name}' lie outside the file"; }
+			if (end - begin != elements * (long long)size) { throw f"{path}: tensor '{name}' spans {end - begin} bytes but its shape and dtype need {elements * (long long)size}"; }
+			SafetensorsEntry entry = SafetensorsEntry(name, dtype.asString(), extents, begin, end);
+			header._entries.put(name, entry);
+			ordered.push(entry);
+		}
+		ordered.sortBy(SafetensorsEntry.before);
+		long long expected = 0LL;
+		for entry in ordered {
+			if (entry.begin() < expected) { throw f"{path}: tensor '{entry.name()}' overlaps the tensor before it"; }
+			if (entry.begin() > expected) { throw f"{path}: {entry.begin() - expected} unindexed bytes precede tensor '{entry.name()}'"; }
+			expected = entry.end();
+		}
+		if (expected != header._dataByteCount) { throw f"{path}: the tensors cover {expected} bytes but the data section holds {header._dataByteCount}"; }
+		return header;
+	}
+
+	/* Reads the header of an open mapped file. */
+	class SafetensorsHeader readMapped(MappedFile file, string path) {
+		long long fileByteCount = file.size();
+		if (fileByteCount < 8LL) { throw f"{path}: too short to be a safetensors file"; }
+		unsigned long long stated = file.readU64LE(0LL);
+		if (stated > (unsigned long long)SAFETENSORS_MAXIMUM_HEADER_BYTES) { throw f"{path}: the safetensors header length {stated} exceeds 100000000 bytes"; }
+		long long headerByteCount = (long long)stated;
+		if (headerByteCount < 2LL || headerByteCount > fileByteCount - 8LL) { throw f"{path}: the safetensors header runs past the end of the file"; }
+		if (file.byteAt(8LL) != 123) { throw f"{path}: the safetensors header does not start with a brace"; }
+		Bytes json = file.sliceBytes(8LL, (int)headerByteCount);
+		if (!json.isNulFreeUtf8()) { throw f"{path}: the safetensors header is not UTF-8 text"; }
+		return SafetensorsHeader.parse(json.toString(), headerByteCount, fileByteCount, path);
+	}
+
+	/* Maps `path`, reads its header and unmaps it. */
+	class SafetensorsHeader read(string path) {
+		if (path == null || path.isEmpty() || !FileSystem.isFile(path)) { throw f"{path}: no such safetensors file"; }
+		MappedFile file = MappedFile.openReadOnly(path);
+		try {
+			return SafetensorsHeader.readMapped(file, path);
+		} finally {
+			file.close();
+		}
+	}
+
+	/* A tensor's bytes, copied out of an open mapped file. Throws when the
+	 * tensor is larger than a Bytes can hold (2 GiB). */
+	public Bytes tensorBytes(MappedFile file, string name) {
+		SafetensorsEntry entry = self.entry(name);
+		if (entry.byteCount() > 2147483646LL) { throw f"safetensors tensor '{name}' is too large to copy into memory at once"; }
+		return file.sliceBytes(self._dataOffset + entry.begin(), (int)entry.byteCount());
+	}
+}
+
+/* Writes a safetensors file tensor by tensor, so no more than one tensor's
+ * bytes is in memory. The bytes go to a sibling file that replaces `path`
+ * when `finish` succeeds; `discard` (or dropping the writer) removes it. */
+class SafetensorsWriter {
+	private string _path;
+	private string _partialPath;
+	private SafetensorsHeader _header;
+	private Vector<string> _names;
+	private int _next;
+	private File? _file;
+
+	/* `header` holds every tensor that will be appended. */
+	public SafetensorsWriter(string path, SafetensorsHeader header, int dataAlignment = SAFETENSORS_DATA_ALIGNMENT) {
+		if (path == null || path.isEmpty()) { throw "a safetensors file needs a path"; }
+		self._path = path;
+		self._partialPath = path + ".partial";
+		self._header = header;
+		Bytes prefix = header.prefix(dataAlignment);
+		self._names = header.names();
+		self._next = 0;
+		File file = File(self._partialPath, "wb");
+		if (!file.ok()) { throw f"{path}: cannot create the file"; }
+		self._file = file;
+		if (!file.writeBytes(prefix)) {
+			self.discard();
+			throw f"{path}: cannot write the safetensors header";
+		}
+	}
+
+	/* The name of the tensor the next `append` must supply, or "" when all
+	 * are written. Tensors are written in name order. */
+	public string nextName() { return self._next < self._names.length ? self._names.get(self._next) : ""; }
+
+	public void append(string name, Bytes data) {
+		File? file = self._file;
+		if (file == null) { throw f"{self._path}: the safetensors writer is closed"; }
+		if (name != self.nextName()) {
+			string expected = self.nextName();
+			self.discard();
+			throw f"{self._path}: tensor '{name}' was appended where '{expected}' belongs";
+		}
+		long long expectedBytes = self._header.entry(name).byteCount();
+		if ((long long)data.length != expectedBytes) {
+			self.discard();
+			throw f"{self._path}: tensor '{name}' supplied {data.length} bytes but its shape and dtype need {expectedBytes}";
+		}
+		if (!file.writeBytes(data)) {
+			self.discard();
+			throw f"{self._path}: cannot write tensor '{name}'";
+		}
+		self._next = self._next + 1;
+	}
+
+	/* Closes the file and moves it into place. */
+	public void finish() {
+		File? file = self._file;
+		if (file == null) { throw f"{self._path}: the safetensors writer is closed"; }
+		if (self._next != self._names.length) {
+			string missing = self.nextName();
+			self.discard();
+			throw f"{self._path}: tensor '{missing}' was never appended";
+		}
+		self._file = null;
+		bool flushed = file.flush();
+		bool closed = file.close();
+		if (!flushed || !closed || FileSystem.rename(self._partialPath, self._path) != 0) {
+			FileSystem.removeIfExists(self._partialPath);
+			throw f"{self._path}: cannot finish writing the file";
+		}
+	}
+
+	public void discard() {
+		File? file = self._file;
+		if (file == null) { return; }
+		self._file = null;
+		file.close();
+		FileSystem.removeIfExists(self._partialPath);
+	}
+
+	public void __del__() { self.discard(); }
+}

@@ -1,0 +1,2 @@
+PASS: BFloat16 training reduces the loss
+PASS: the float master carries the updates and the working copy follows it

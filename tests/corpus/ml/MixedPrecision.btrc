@@ -1,0 +1,82 @@
+// BTRC_TEST_REQUIRES: gpu
+/* BFloat16 training keeps a float master: a Tape with computeType
+ * TENSOR_BFLOAT16 fits a linear map with BFloat16 weights, the loss falls,
+ * the master moves by steps BFloat16 cannot hold, and the working copy is
+ * the master rounded to BFloat16. docs/design/gpu-native.md 9.5. */
+
+import Library.Core.Bytes.BitPattern;
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.ML.Optimizers;
+import Library.ML.Tape;
+import Library.ML.Tensor;
+import Library.Testing;
+
+import ./support/MLChecks.btrc
+import ./support/Reference.btrc
+import ./support/TinyTransformer.btrc
+
+class LinearFit implements ILossModel {
+	public Parameter weights;
+	public Tensor inputs;
+	public Tensor targets;
+
+	public LinearFit(Parameter weights, Tensor inputs, Tensor targets) {
+		self.weights = weights;
+		self.inputs = inputs;
+		self.targets = targets;
+	}
+
+	/* mean((x W - y)^2) over every element. */
+	public Tensor loss(Tape tape) {
+		Tensor error = tape.subtract(tape.matmul(tape.constant(self.inputs), tape.parameter(self.weights)), tape.constant(self.targets));
+		Tensor squares = tape.multiply(error, error);
+		int count = (int)squares.elementCount();
+		return tape.mean(tape.reshape(squares, [count]), 0);
+	}
+}
+
+int main() {
+	GPUDevice? device = MLChecks.open();
+	if (device == null) {
+		print("SKIP: requires a GPU device");
+		return MLCHECKS_SKIP;
+	}
+	RefRandom random = RefRandom(71ULL);
+	RefTensor x = random.tensor([16, 4], -1.0, 1.0);
+	RefTensor truth = random.tensor([4, 3], -1.0, 1.0);
+	RefTensor y = Reference.matmul(x, truth, false, false);
+	GPUCommandBatch batch = GPUCommandBatch.begin(device);
+	Tensor start = MLChecks.tensor(device, random.tensor([4, 3], -0.1, 0.1)).cast(batch, TENSOR_BFLOAT16);
+	batch.submitAndWait();
+	Parameter weights = Parameter("weights", start, true);
+	Tensor? master = weights.master();
+	Expect.isTrue(master != null, "a BFloat16 parameter made with keepFloatMaster has a master");
+	LinearFit fit = LinearFit(weights, MLChecks.tensor(device, x), MLChecks.tensor(device, y));
+	Vector<Parameter> parameters = [weights];
+	AdamW optimizer = AdamW(parameters, 1.0e-2f, 0.9f, 0.999f, 1.0e-8f, 0.0f);
+	Tape tape = Tape(device, TENSOR_BFLOAT16);
+	float first = 0.0f;
+	float last = 0.0f;
+	for (int step = 0; step < 100; step++) {
+		last = Training.step(device, tape, optimizer, fit);
+		if (step == 0) { first = last; }
+	}
+	Expect.isTrue(last < 0.25f * first, f"the loss falls: {first} to {last}");
+	print("PASS: BFloat16 training reduces the loss");
+	Expect.isTrue(weights.value().type() == TENSOR_BFLOAT16, "the working copy stays BFloat16");
+	Array<float> masterValues = master.toFloats();
+	Array<float> working = weights.value().toFloats();
+	bool finer = false;
+	for (int index = 0; index < working.length; index++) {
+		unsigned int bits = BitPattern32.fromFloatingPoint(masterValues[index]);
+		Expect.isTrue(working[index] == BitPattern32.floatingPoint(Tensor.bfloat16Bits(bits) << 16), f"weight {index} is the master rounded to BFloat16");
+		if ((bits & 0xFFFFu) != 0u) { finer = true; }
+	}
+	Expect.isTrue(finer, "the master holds bits BFloat16 drops");
+	print("PASS: the float master carries the updates and the working copy follows it");
+	tape.close();
+	return 0;
+}

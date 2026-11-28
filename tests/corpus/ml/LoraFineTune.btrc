@@ -1,0 +1,84 @@
+// BTRC_TEST_REQUIRES: gpu
+/* A LoRA adapter (rank 8 on the output projection) trains on a frozen
+ * transformer: the loss falls to half of where it started while every base
+ * weight stays bit for bit as it was. docs/design/gpu-native.md 9.5. */
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUDevice;
+import Library.ML.Optimizers;
+import Library.ML.Tape;
+import Library.ML.Tensor;
+import Library.Testing;
+
+import ./support/MLChecks.btrc
+import ./support/Reference.btrc
+import ./support/TinyTransformer.btrc
+
+const int LORA_VOCABULARY = 16;
+const int LORA_RANK = 8;
+const int LORA_LENGTH = 8;
+
+/* logits = h W + (h A) B * scale with the transformer frozen. B starts at zero. */
+class LoraTask implements ILossModel {
+	public TinyTransformer base;
+	public Parameter down;
+	public Parameter up;
+	public Tensor tokens;
+	public Tensor targets;
+
+	public LoraTask(GPUDevice device, TinyTransformer base, RefRandom random) {
+		self.base = base;
+		self.base.frozen = true;
+		self.down = TinyTransformer.weight(device, "lora.down", base.width, LORA_RANK, random);
+		self.up = Parameter("lora.up", Tensor.zeros(device, [LORA_RANK, LORA_VOCABULARY]));
+		Array<int> tokens = Array(2 * LORA_LENGTH);
+		Array<int> targets = Array(2 * LORA_LENGTH);
+		for (int index = 0; index < 2 * LORA_LENGTH; index++) {
+			tokens[index] = (index * 3) % LORA_VOCABULARY;
+			targets[index] = (tokens[index] + 7) % LORA_VOCABULARY;
+		}
+		self.tokens = MLChecks.ints(device, tokens);
+		self.targets = MLChecks.ints(device, targets);
+	}
+
+	public Tensor loss(Tape tape) {
+		Tensor hidden = self.base.hidden(tape, tape.constant(self.tokens), 2, LORA_LENGTH);
+		Tensor frozen = tape.matmul(hidden, tape.constant(self.base.output.value()));
+		Tensor adapted = tape.scale(tape.matmul(tape.matmul(hidden, tape.parameter(self.down)), tape.parameter(self.up)), 2.0f);
+		return tape.crossEntropy(tape.add(frozen, adapted), tape.constant(self.targets));
+	}
+}
+
+int main() {
+	GPUDevice? device = MLChecks.open();
+	if (device == null) {
+		print("SKIP: requires a GPU device");
+		return MLCHECKS_SKIP;
+	}
+	RefRandom random = RefRandom(53ULL);
+	TinyTransformer base = TinyTransformer(device, LORA_VOCABULARY, 32, 2, 64, 1, random);
+	Vector<Array<float>> before = [];
+	for parameter in base.parameters() { before.push(parameter.value().toFloats()); }
+	LoraTask task = LoraTask(device, base, random);
+	Vector<Parameter> adapter = [task.down, task.up];
+	AdamW optimizer = AdamW(adapter, 2.0e-2f, 0.9f, 0.999f, 1.0e-8f, 0.0f);
+	Tape tape = Tape(device);
+	float first = 0.0f;
+	float last = 0.0f;
+	for (int step = 0; step < 120; step++) {
+		last = Training.step(device, tape, optimizer, task);
+		if (step == 0) { first = last; }
+	}
+	Expect.isTrue(last < 0.5f * first, f"the adapter halves the loss: {first} to {last}");
+	print("PASS: the LoRA adapter trains");
+	Vector<Parameter> parameters = base.parameters();
+	for (int index = 0; index < parameters.length; index++) {
+		Array<float> after = parameters[index].value().toFloats();
+		Array<float> was = before[index];
+		for (int element = 0; element < after.length; element++) { Expect.isTrue(after[element] == was[element], f"base weight {parameters[index].name()} [{element}] is unchanged"); }
+	}
+	print("PASS: the base weights stay frozen");
+	tape.close();
+	return 0;
+}

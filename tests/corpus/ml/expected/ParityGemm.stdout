@@ -1,0 +1,12 @@
+PASS: Blas.gemm 1x13x9x11
+PASS: Blas.gemm 1x7x12x16 A^T
+PASS: Blas.gemm 1x9x8x10 B^T
+PASS: Blas.gemm 3x10x17x5 A^T B^T
+PASS: Blas.gemm 2x64x48x96
+PASS: gemmTiled 1x13x9x11
+PASS: gemmTiled 1x7x12x16 A^T
+PASS: gemmTiled 1x9x8x10 B^T
+PASS: gemmTiled 3x10x17x5 A^T B^T
+PASS: gemmTiled 2x64x48x96
+PASS: Float16 GEMM matches or is refused with the documented message
+PASS: BFloat16 GEMM matches or is refused with the documented message

@@ -1,0 +1,62 @@
+// BTRC_TEST_REQUIRES: gpu
+/* Bulk copies between the host and tensors: floats, ints and bytes round
+ * trip, Float16 and BFloat16 round to nearest even on the GPU exactly as on
+ * the CPU, and item reads a one-element tensor. docs/design/gpu-native.md 9.5. */
+
+import Library.Core.Bytes;
+import Library.Core.Bytes.BitPattern;
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.ML.Tensor;
+import Library.Testing;
+
+import ./support/MLChecks.btrc
+import ./support/Reference.btrc
+
+int main() {
+	GPUDevice? device = MLChecks.open();
+	if (device == null) {
+		print("SKIP: requires a GPU device");
+		return MLCHECKS_SKIP;
+	}
+	RefRandom random = RefRandom(61ULL);
+	int count = 100000;
+	Array<float> values = Array(count);
+	for (int index = 0; index < count; index++) { values[index] = (float)random.uniform(-1000.0, 1000.0); }
+	Tensor floats = Tensor.fromFloats(device, [count], values);
+	Array<float> back = floats.toFloats();
+	for (int index = 0; index < count; index++) { Expect.isTrue(back[index] == values[index], f"float {index}"); }
+	print("PASS: 100000 floats round trip");
+
+	Array<int> integers = random.integers(1000, 1 << 30);
+	Array<int> integersBack = Tensor.fromInts(device, [10, 100], integers).toInts();
+	for (int index = 0; index < 1000; index++) { Expect.intEq((long long)integersBack[index], (long long)integers[index], f"int {index}"); }
+	print("PASS: ints round trip");
+
+	Bytes bytes = floats.toBytes();
+	Expect.intEq((long long)bytes.length, 400000LL, "toBytes length");
+	Tensor fromBytes = Tensor.fromBytes(device, [count], TENSOR_FLOAT, bytes);
+	Expect.isTrue(fromBytes.toFloats()[777] == values[777], "fromBytes");
+	print("PASS: bytes round trip");
+
+	GPUCommandBatch batch = GPUCommandBatch.begin(device);
+	Tensor brain = floats.cast(batch, TENSOR_BFLOAT16);
+	Tensor half = floats.cast(batch, TENSOR_FLOAT16);
+	batch.submitAndWait();
+	Array<float> brainBack = brain.toFloats();
+	Array<float> halfBack = half.toFloats();
+	for (int index = 0; index < count; index++) {
+		unsigned int bits = BitPattern32.fromFloatingPoint(values[index]);
+		Expect.isTrue(brainBack[index] == BitPattern32.floatingPoint(Tensor.bfloat16Bits(bits) << 16), f"BFloat16 {index}");
+		Expect.isTrue((double)halfBack[index] == Reference.halfToDouble((int)Tensor.halfBits(bits)), f"Float16 {index}");
+	}
+	print("PASS: the GPU rounds to Float16 and BFloat16 as the CPU encoder does");
+
+	Array<float> single = Array(1);
+	single[0] = -2.5f;
+	Expect.isTrue(Tensor.fromFloats(device, [1], single).item() == -2.5f, "item");
+	print("PASS: item");
+	return 0;
+}

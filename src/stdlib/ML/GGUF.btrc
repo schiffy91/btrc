@@ -1,0 +1,116 @@
+/* GGUF files as tensors: the header of `Library.ML.GGUFHeader` plus loading
+ * into GPU buffers. Quantized tensors stay quantized. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUDevice;
+import Library.ML.GGUFHeader;
+import Library.ML.Tensor;
+import Library.System.FileSystem.MappedFile;
+
+class GGUFFile {
+	private string _path;
+	private GGUFHeader? _header;
+	private Map<string, bool> _withoutCopy;
+
+	private GGUFFile(string path, GGUFHeader header) {
+		self._path = path;
+		self._header = header;
+		self._withoutCopy = {};
+	}
+
+	/* Reads and validates the header; no tensor data is read. Throws a
+	 * message that names the path and the reason. */
+	class GGUFFile open(string path) { return GGUFFile(path, GGUFHeader.read(path)); }
+
+	private GGUFHeader header() {
+		GGUFHeader? header = self._header;
+		if (header == null) { throw f"{self._path}: the GGUF file is closed"; }
+		return header;
+	}
+
+	/* The tensor type of a ggml type. Signed bytes, 16- and 64-bit integers,
+	 * doubles and the other quantizations have none. */
+	class TensorType tensorTypeOf(int type, string name, string path) {
+		if (type == GGML_TYPE_F32) { return TENSOR_FLOAT; }
+		if (type == GGML_TYPE_F16) { return TENSOR_FLOAT16; }
+		if (type == GGML_TYPE_BF16) { return TENSOR_BFLOAT16; }
+		if (type == GGML_TYPE_I32) { return TENSOR_INT; }
+		if (type == GGML_TYPE_Q4_0) { return TENSOR_Q4_0; }
+		if (type == GGML_TYPE_Q8_0) { return TENSOR_Q8_0; }
+		throw f"{path}: tensor '{name}' has type {GGUFHeader.typeName(type)}, which Library.ML has no tensor type for";
+	}
+
+	/* Tensor names in file order. */
+	public Vector<string> names() { return self.header().names(); }
+
+	/* Row-major: the reverse of the order the file stores. */
+	public Vector<int> shapeOf(string name) { return self.header().tensor(name).shape(); }
+
+	public TensorType typeOf(string name) {
+		GGUFTensorInfo info = self.header().tensor(name);
+		return GGUFFile.tensorTypeOf(info.type(), name, self._path);
+	}
+
+	public bool hasMetadata(string key) { return self.header().has(key); }
+
+	/* The string under `key`; null when it is absent or not a string. */
+	public string? metadataString(string key) { return self.header().text(key); }
+
+	/* The integer or boolean under `key`; `fallback` when it is absent or of
+	 * another type. `hasMetadata` tells an absent key from a stored fallback. */
+	public long metadataInteger(string key, long fallback = 0) { return (long)self.header().integer(key, (long long)fallback); }
+
+	/* The integer or float under `key`; `fallback` when it is absent or of
+	 * another type. */
+	public double metadataNumber(string key, double fallback = 0.0) { return self.header().number(key, fallback); }
+
+	/* The array of strings under `key`; empty when it is absent or not one. */
+	public Vector<string> metadataStrings(string key) { return self.header().strings(key); }
+
+	/* Q4_0 and Q8_0 stay quantized; use Tensor.dequantize. The bytes are
+	 * mapped: zero-copy with GPU_FEATURE_HOST_NO_COPY when the tensor's file
+	 * offset is page-aligned, one upload otherwise. A mapped tensor is
+	 * read-only. */
+	public Tensor load(GPUDevice device, string name) {
+		GGUFHeader header = self.header();
+		GGUFTensorInfo info = header.tensor(name);
+		TensorType type = GGUFFile.tensorTypeOf(info.type(), name, self._path);
+		Vector<int> shape = info.shape();
+		long long byteCount = info.byteCount();
+		if ((long long)TensorTypes.byteCount(type, (long)info.elementCount()) != byteCount) { throw f"{self._path}: tensor '{name}' spans {byteCount} bytes, which its tensor type does not"; }
+		long long storageByteCount = (long long)TensorTypes.storageByteCount(type, (long)info.elementCount());
+		/* Quantized blocks are bound as 32-bit words, so their storage is
+		 * rounded up to four bytes. The file supplies the extra bytes (the
+		 * padding before the next tensor) except at its very end. */
+		if (byteCount > 0LL && info.fileOffset() + storageByteCount <= header.fileByteCount()) {
+			GPUMappedBuffer mapped = GPUMappedBuffer.open(device, self._path, (unsigned long long)info.fileOffset(), (unsigned long long)storageByteCount, TensorTypes.elementSize(type));
+			self._withoutCopy.put(name, mapped.isZeroCopy());
+			return Tensor.fromBuffer(mapped, shape, type);
+		}
+		Bytes data = Bytes();
+		if (byteCount > 0LL) {
+			MappedFile file = MappedFile.openReadOnly(self._path);
+			try {
+				data = header.tensorBytes(file, name);
+			} finally {
+				file.close();
+			}
+		}
+		self._withoutCopy.put(name, false);
+		return Tensor.fromBytes(device, shape, type, data);
+	}
+
+	/* Whether the most recent `load(device, name)` shared the file's pages
+	 * with the GPU instead of uploading them. False before any load. */
+	public bool loadedWithoutCopy(string name) { return self._withoutCopy.getOrDefault(name, false); }
+
+	public void close() {
+		self._header = null;
+		self._withoutCopy.clear();
+	}
+
+	public void __del__() { self.close(); }
+}

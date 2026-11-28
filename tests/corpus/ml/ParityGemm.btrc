@@ -1,0 +1,124 @@
+// BTRC_TEST_REQUIRES: gpu
+/* Library.GPU.Blas against the double reference: plain, transposed and
+ * batched products with alpha and beta, through the vendor GEMM where the
+ * device has one and always through the portable gemmTiled kernel, then
+ * 16-bit storage, which either matches within its tolerance or is refused
+ * with the documented message. docs/design/gpu-native.md 9.5. */
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Core.Math.Math;
+import Library.GPU.Blas;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.ML.Tensor;
+import Library.Testing;
+
+import ./support/MLChecks.btrc
+import ./support/Reference.btrc
+
+class GemmCases {
+	/* c = 1.5 op(a) op(b) + 0.5 c in double. */
+	class RefTensor expected(RefTensor a, RefTensor b, RefTensor c, bool transposeA, bool transposeB) {
+		RefTensor product = Reference.matmul(a, b, transposeA, transposeB);
+		RefTensor result = RefTensor(c.shape);
+		for (int index = 0; index < c.count(); index++) { result.values[index] = 1.5 * product.values[index] + 0.5 * c.values[index]; }
+		return result;
+	}
+
+	class RefTensor magnitude(RefTensor a, RefTensor b, RefTensor c, bool transposeA, bool transposeB) {
+		RefTensor product = Reference.matmul(MLChecks.absolute(a), MLChecks.absolute(b), transposeA, transposeB);
+		RefTensor result = RefTensor(c.shape);
+		for (int index = 0; index < c.count(); index++) { result.values[index] = 1.5 * product.values[index] + 0.5 * Math.absDouble(c.values[index]); }
+		return result;
+	}
+
+	class void run(GPUDevice device, RefRandom random, int batches, int m, int n, int k, bool transposeA, bool transposeB, bool tiled) {
+		Vector<int> aShape = transposeA ? [batches, k, m] : [batches, m, k];
+		Vector<int> bShape = transposeB ? [batches, n, k] : [batches, k, n];
+		RefTensor a = random.tensor(aShape, -1.0, 1.0);
+		RefTensor b = random.tensor(bShape, -1.0, 1.0);
+		RefTensor c = random.tensor([batches, m, n], -1.0, 1.0);
+		Tensor left = MLChecks.tensor(device, a);
+		Tensor right = MLChecks.tensor(device, b);
+		Tensor result = MLChecks.tensor(device, c);
+		GPUCommandBatch batch = GPUCommandBatch.begin(device);
+		int aRows = transposeA ? k : m;
+		int aColumns = transposeA ? m : k;
+		int bRows = transposeB ? n : k;
+		int bColumns = transposeB ? k : n;
+		if (tiled) {
+			GemmSettings settings = {0};
+			settings.m = m;
+			settings.n = n;
+			settings.k = k;
+			settings.aRowStride = transposeA ? 1 : aColumns;
+			settings.aColumnStride = transposeA ? aColumns : 1;
+			settings.aBatchStride = m * k;
+			settings.bRowStride = transposeB ? 1 : bColumns;
+			settings.bColumnStride = transposeB ? bColumns : 1;
+			settings.bBatchStride = k * n;
+			settings.cRowStride = n;
+			settings.cBatchStride = m * n;
+			settings.alpha = 1.5f;
+			settings.beta = 0.5f;
+			batch.dispatchGroups(gemmTiled, (n + 7) / 8, (m + 7) / 8, batches, settings, left.buffer(), right.buffer(), result.buffer());
+		} else {
+			BlasMatrix matrixA = BlasMatrix(left.buffer(), aRows, aColumns, 0, 0, transposeA);
+			BlasMatrix matrixB = BlasMatrix(right.buffer(), bRows, bColumns, 0, 0, transposeB);
+			BlasMatrix matrixC = BlasMatrix(result.buffer(), m, n);
+			Blas.gemmBatched(batch, BLAS_FLOAT, batches, matrixA, (long)(m * k), matrixB, (long)(k * n), matrixC, (long)(m * n), 1.5f, 0.5f);
+		}
+		batch.submitAndWait();
+		string path = tiled ? "gemmTiled" : "Blas.gemm";
+		MLChecks.closeAgainst(f"{path} {batches}x{m}x{n}x{k}{transposeA ? " A^T" : ""}{transposeB ? " B^T" : ""}", result, GemmCases.expected(a, b, c, transposeA, transposeB), GemmCases.magnitude(a, b, c, transposeA, transposeB), MLCHECKS_FLOAT);
+	}
+
+	/* Float16 and BFloat16 operands: a match against the reference on the
+	 * rounded operands, or the refusal that says to convert to float. */
+	class void sixteenBit(GPUDevice device, RefRandom random, TensorType type) {
+		RefTensor a = MLChecks.rounded(device, random.tensor([6, 8], -1.0, 1.0), type);
+		RefTensor b = MLChecks.rounded(device, random.tensor([8, 5], -1.0, 1.0), type);
+		GPUCommandBatch batch = GPUCommandBatch.begin(device);
+		Tensor left = MLChecks.tensor(device, a).cast(batch, type);
+		Tensor right = MLChecks.tensor(device, b).cast(batch, type);
+		Tensor result = Tensor.zeros(device, [6, 5], type);
+		BlasType blas = type == TENSOR_FLOAT16 ? BLAS_FLOAT16 : BLAS_BFLOAT16;
+		string name = type == TENSOR_FLOAT16 ? "Float16" : "BFloat16";
+		bool refused = false;
+		try {
+			Blas.gemm(batch, blas, BlasMatrix(left.buffer(), 6, 8), BlasMatrix(right.buffer(), 8, 5), BlasMatrix(result.buffer(), 6, 5));
+		} catch (string error) {
+			Expect.contains(error, "convert them to float", f"{name} GEMM refusal");
+			refused = true;
+		}
+		batch.submitAndWait();
+		if (!refused) {
+			double tolerance = type == TENSOR_FLOAT16 ? MLCHECKS_FLOAT16 : MLCHECKS_BFLOAT16;
+			RefTensor want = Reference.matmul(a, b, false, false);
+			RefTensor magnitude = Reference.matmul(MLChecks.absolute(a), MLChecks.absolute(b), false, false);
+			double worst = RefCompare.worstErrorAgainst(result.toFloats(), want, magnitude, tolerance, MLCHECKS_FLOOR);
+			Expect.isTrue(worst <= 1.0, f"{name} GEMM is off by {worst} tolerances");
+		}
+		print(f"PASS: {name} GEMM matches or is refused with the documented message");
+	}
+}
+
+int main() {
+	GPUDevice? device = MLChecks.open();
+	if (device == null) {
+		print("SKIP: requires a GPU device");
+		return MLCHECKS_SKIP;
+	}
+	RefRandom random = RefRandom(41ULL);
+	for (int tiled = 0; tiled < 2; tiled++) {
+		GemmCases.run(device, random, 1, 13, 9, 11, false, false, tiled == 1);
+		GemmCases.run(device, random, 1, 7, 12, 16, true, false, tiled == 1);
+		GemmCases.run(device, random, 1, 9, 8, 10, false, true, tiled == 1);
+		GemmCases.run(device, random, 3, 10, 17, 5, true, true, tiled == 1);
+		GemmCases.run(device, random, 2, 64, 48, 96, false, false, tiled == 1);
+	}
+	GemmCases.sixteenBit(device, random, TENSOR_FLOAT16);
+	GemmCases.sixteenBit(device, random, TENSOR_BFLOAT16);
+	return 0;
+}

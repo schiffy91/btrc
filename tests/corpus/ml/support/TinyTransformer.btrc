@@ -1,0 +1,141 @@
+/* A small decoder-only transformer on Library.ML.Tape, for the training,
+ * LoRA and inference programs: token embedding, `layers` pre-norm blocks of
+ * rotary causal self-attention and a SiLU MLP with residual additions, a
+ * final RMSNorm and an output projection. Activations are [batch * length,
+ * width]; attention runs on [batch, heads, length, width / heads]. */
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Core.Math.Math;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.ML.Optimizers;
+import Library.ML.Tape;
+import Library.ML.Tensor;
+
+import ./MLChecks.btrc
+import ./Reference.btrc
+
+class TransformerLayer {
+	public Parameter attentionNorm;
+	public Parameter query;
+	public Parameter key;
+	public Parameter value;
+	public Parameter projection;
+	public Parameter mlpNorm;
+	public Parameter up;
+	public Parameter down;
+
+	public TransformerLayer(GPUDevice device, int index, int width, int hidden, RefRandom random) {
+		self.attentionNorm = TinyTransformer.ones(device, f"layer{index}.attentionNorm", width);
+		self.query = TinyTransformer.weight(device, f"layer{index}.query", width, width, random);
+		self.key = TinyTransformer.weight(device, f"layer{index}.key", width, width, random);
+		self.value = TinyTransformer.weight(device, f"layer{index}.value", width, width, random);
+		self.projection = TinyTransformer.weight(device, f"layer{index}.projection", width, width, random);
+		self.mlpNorm = TinyTransformer.ones(device, f"layer{index}.mlpNorm", width);
+		self.up = TinyTransformer.weight(device, f"layer{index}.up", width, hidden, random);
+		self.down = TinyTransformer.weight(device, f"layer{index}.down", hidden, width, random);
+	}
+
+	public Vector<Parameter> parameters() { return [self.attentionNorm, self.query, self.key, self.value, self.projection, self.mlpNorm, self.up, self.down]; }
+}
+
+class TinyTransformer {
+	public int vocabulary;
+	public int width;
+	public int heads;
+	public Parameter embedding;
+	public Vector<TransformerLayer> layers;
+	public Parameter finalNorm;
+	public Parameter output;
+	public bool frozen;
+
+	public TinyTransformer(GPUDevice device, int vocabulary, int width, int heads, int hidden, int layerCount, RefRandom random) {
+		self.vocabulary = vocabulary;
+		self.width = width;
+		self.heads = heads;
+		self.embedding = TinyTransformer.weight(device, "embedding", vocabulary, width, random);
+		self.layers = [];
+		for (int index = 0; index < layerCount; index++) { self.layers.push(TransformerLayer(device, index, width, hidden, random)); }
+		self.finalNorm = TinyTransformer.ones(device, "finalNorm", width);
+		self.output = TinyTransformer.weight(device, "output", width, vocabulary, random);
+		self.frozen = false;
+	}
+
+	/* rows x columns uniform in +-1/sqrt(rows). */
+	class Parameter weight(GPUDevice device, string name, int rows, int columns, RefRandom random) {
+		double bound = 1.0 / Math.sqrtDouble((double)rows);
+		return Parameter(name, MLChecks.tensor(device, random.tensor([rows, columns], -bound, bound)));
+	}
+
+	class Parameter ones(GPUDevice device, string name, int width) {
+		RefTensor values = RefTensor([width]);
+		for (int index = 0; index < width; index++) { values.values[index] = 1.0; }
+		return Parameter(name, MLChecks.tensor(device, values));
+	}
+
+	public Vector<Parameter> parameters() {
+		Vector<Parameter> all = [self.embedding];
+		for layer in self.layers {
+			for parameter in layer.parameters() { all.push(parameter); }
+		}
+		all.push(self.finalNorm);
+		all.push(self.output);
+		return all;
+	}
+
+	/* A parameter as the tape tracks it: trained, or a constant when frozen. */
+	public Tensor use(Tape tape, Parameter parameter) {
+		if (self.frozen) { return tape.constant(parameter.value()); }
+		return tape.parameter(parameter);
+	}
+
+	/* [rows, width] to [batch, heads, length, width / heads], and back. */
+	public Tensor split(Tape tape, Tensor rows, int batch, int length) {
+		Tensor grouped = tape.reshape(rows, [batch, length, self.heads, self.width / self.heads]);
+		return tape.transpose(grouped, 1, 2);
+	}
+
+	public Tensor merge(Tape tape, Tensor heads, int batch, int length) { return tape.reshape(tape.transpose(heads, 1, 2), [batch * length, self.width]); }
+
+	/* The final normalized hidden states, [batch * length, width]. */
+	public Tensor hidden(Tape tape, Tensor tokens, int batch, int length) {
+		Tensor x = tape.embedding(self.use(tape, self.embedding), tokens);
+		for layer in self.layers {
+			Tensor normed = tape.rmsNorm(x, self.use(tape, layer.attentionNorm));
+			Tensor q = tape.rope(self.split(tape, tape.matmul(normed, self.use(tape, layer.query)), batch, length));
+			Tensor k = tape.rope(self.split(tape, tape.matmul(normed, self.use(tape, layer.key)), batch, length));
+			Tensor v = self.split(tape, tape.matmul(normed, self.use(tape, layer.value)), batch, length);
+			Tensor attended = self.merge(tape, tape.attention(q, k, v, true), batch, length);
+			x = tape.add(x, tape.matmul(attended, self.use(tape, layer.projection)));
+			Tensor mlpInput = tape.rmsNorm(x, self.use(tape, layer.mlpNorm));
+			x = tape.add(x, tape.matmul(tape.silu(tape.matmul(mlpInput, self.use(tape, layer.up))), self.use(tape, layer.down)));
+		}
+		return tape.rmsNorm(x, self.use(tape, self.finalNorm));
+	}
+
+	public Tensor logits(Tape tape, Tensor tokens, int batch, int length) { return tape.matmul(self.hidden(tape, tokens, batch, length), self.use(tape, self.output)); }
+}
+
+/* One training step: clear the gradients, record the loss, differentiate,
+ * then step the optimizer. Returns the loss before the step. */
+interface ILossModel {
+	Tensor loss(Tape tape);
+}
+
+class Training {
+	class float step(GPUDevice device, Tape tape, IOptimizer optimizer, ILossModel model) {
+		tape.reset();
+		GPUCommandBatch clear = GPUCommandBatch.begin(device);
+		optimizer.zeroGradients(clear);
+		clear.submitAndWait();
+		Tensor loss = model.loss(tape);
+		tape.backward(loss);
+		tape.flush();
+		float value = loss.item();
+		GPUCommandBatch update = GPUCommandBatch.begin(device);
+		optimizer.step(update);
+		update.submitAndWait();
+		return value;
+	}
+}

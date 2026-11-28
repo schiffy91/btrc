@@ -1,0 +1,3 @@
+PASS: half scales convert exactly, subnormals and infinities included
+PASS: Q4_0 blocks decode to the expected bits
+PASS: Q8_0 blocks decode to the expected bits

@@ -1,0 +1,112 @@
+/* Safetensors files as tensors: the header of `Library.ML.SafetensorsHeader`
+ * plus loading into, and saving from, GPU buffers. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUDevice;
+import Library.ML.SafetensorsHeader;
+import Library.ML.Tensor;
+
+class SafetensorsFile {
+	private string _path;
+	private SafetensorsHeader? _header;
+	private Map<string, bool> _withoutCopy;
+
+	private SafetensorsFile(string path, SafetensorsHeader header) {
+		self._path = path;
+		self._header = header;
+		self._withoutCopy = {};
+	}
+
+	/* Reads and validates the header; no tensor data is read. Throws a
+	 * message that names the path and the reason. */
+	class SafetensorsFile open(string path) { return SafetensorsFile(path, SafetensorsHeader.read(path)); }
+
+	private SafetensorsHeader header() {
+		SafetensorsHeader? header = self._header;
+		if (header == null) { throw f"{self._path}: the safetensors file is closed"; }
+		return header;
+	}
+
+	/* The tensor type of a safetensors dtype. The format's other dtypes
+	 * (BOOL, I8, I16, U16, U32, I64, U64, F64) have none. */
+	class TensorType tensorTypeOf(string dtype, string name, string path) {
+		if (dtype == "F32") { return TENSOR_FLOAT; }
+		if (dtype == "F16") { return TENSOR_FLOAT16; }
+		if (dtype == "BF16") { return TENSOR_BFLOAT16; }
+		if (dtype == "I32") { return TENSOR_INT; }
+		if (dtype == "U8") { return TENSOR_UINT8; }
+		throw f"{path}: tensor '{name}' has dtype {dtype}, which Library.ML has no tensor type for";
+	}
+
+	/* The safetensors dtype of a tensor type. Quantized GGUF blocks have none. */
+	class string dtypeOf(TensorType type, string name) {
+		if (type == TENSOR_FLOAT) { return "F32"; }
+		if (type == TENSOR_FLOAT16) { return "F16"; }
+		if (type == TENSOR_BFLOAT16) { return "BF16"; }
+		if (type == TENSOR_INT) { return "I32"; }
+		if (type == TENSOR_UINT8) { return "U8"; }
+		throw f"tensor '{name}' holds quantized blocks, which safetensors cannot store; dequantize it first";
+	}
+
+	/* Tensor names in byte order of their UTF-8 text. */
+	public Vector<string> names() { return self.header().names(); }
+
+	public Vector<int> shapeOf(string name) { return self.header().entry(name).shape(); }
+
+	public TensorType typeOf(string name) { return SafetensorsFile.tensorTypeOf(self.header().entry(name).dtype(), name, self._path); }
+
+	public Map<string, string> metadata() { return self.header().metadata(); }
+
+	/* Maps the tensor's bytes: zero-copy with GPU_FEATURE_HOST_NO_COPY when the
+	 * tensor's file offset is page-aligned, one upload otherwise. A mapped
+	 * tensor is read-only: take `contiguous` or `cast` to get one to write. */
+	public Tensor load(GPUDevice device, string name) {
+		SafetensorsHeader header = self.header();
+		SafetensorsEntry entry = header.entry(name);
+		TensorType type = SafetensorsFile.tensorTypeOf(entry.dtype(), name, self._path);
+		Vector<int> shape = entry.shape();
+		if (entry.byteCount() == 0LL) {
+			self._withoutCopy.put(name, false);
+			return Tensor.fromBytes(device, shape, type, Bytes());
+		}
+		GPUMappedBuffer mapped = GPUMappedBuffer.open(device, self._path, (unsigned long long)header.fileOffsetOf(name), (unsigned long long)entry.byteCount(), TensorTypes.elementSize(type));
+		self._withoutCopy.put(name, mapped.isZeroCopy());
+		return Tensor.fromBuffer(mapped, shape, type);
+	}
+
+	/* Whether the most recent `load(device, name)` shared the file's pages
+	 * with the GPU instead of uploading them. False before any load. */
+	public bool loadedWithoutCopy(string name) { return self._withoutCopy.getOrDefault(name, false); }
+
+	/* Writes every tensor, in name order, with `metadata` in the header. The
+	 * data section starts on a 16 KiB boundary, so the first tensor of the
+	 * file can later be mapped without a copy. Each tensor is read back from
+	 * the GPU within `timeoutMilliseconds`. The file appears at `path` only
+	 * when all of it was written. */
+	class void save(string path, Map<string, Tensor> tensors, Map<string, string> metadata, long timeoutMilliseconds = 30000) {
+		SafetensorsHeader header = SafetensorsHeader();
+		for name, tensor in tensors { header.add(name, SafetensorsFile.dtypeOf(tensor.type(), name), tensor.shape()); }
+		for key, value in metadata { header.setMetadata(key, value); }
+		SafetensorsWriter writer = SafetensorsWriter(path, header);
+		try {
+			while (writer.nextName() != "") {
+				string name = writer.nextName();
+				writer.append(name, tensors.get(name).toBytes(timeoutMilliseconds));
+			}
+			writer.finish();
+		} catch (string error) {
+			writer.discard();
+			throw error;
+		}
+	}
+
+	public void close() {
+		self._header = null;
+		self._withoutCopy.clear();
+	}
+
+	public void __del__() { self.close(); }
+}

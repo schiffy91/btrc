@@ -1,0 +1,115 @@
+// BTRC_TEST_REQUIRES: gpu
+/* Tensors saved to a safetensors file load back equal, the file round-trips
+ * byte for byte, and on a device that shares host memory the page-aligned
+ * tensor is mapped without a copy. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUDevice;
+import Library.ML.Safetensors;
+import Library.ML.Tensor;
+import Library.System.FileSystem;
+import Library.Testing;
+
+class RoundTripCases {
+	/* Multiples of 0.25 from -1.25 up: exact in Float16 and BFloat16 too. */
+	class Array<float> quarters(int count) {
+		Array<float> values = Array(count);
+		for (int index = 0; index < count; index++) { values.set(index, (float)index * 0.25f - 1.25f); }
+		return values;
+	}
+
+	class void expectFloats(Tensor tensor, Array<float> expected, string label) {
+		Array<float> actual = tensor.toFloats();
+		Expect.intEq(actual.length, expected.length, label);
+		for (int index = 0; index < expected.length; index++) { Expect.isTrue(actual.get(index) == expected.get(index), f"{label} element {index}"); }
+	}
+
+	class void expectShape(Vector<int> actual, Vector<int> expected, string label) {
+		Expect.intEq(actual.length, expected.length, label);
+		for (int axis = 0; axis < expected.length; axis++) { Expect.intEq(actual.get(axis), expected.get(axis), f"{label} axis {axis}"); }
+	}
+}
+
+int main() {
+	GPUDevice device = GPUDevice.open();
+	TestDir directory = TestDir("btrc-ml-safetensors-");
+	string path = directory.join("model.safetensors");
+
+	Array<float> weights = RoundTripCases.quarters(6);
+	Array<float> halves = RoundTripCases.quarters(3);
+	Array<float> brains = RoundTripCases.quarters(4);
+	Array<int> ids = Array(4);
+	ids.set(0, -7);
+	ids.set(1, 0);
+	ids.set(2, 65536);
+	ids.set(3, 2147483647);
+	Tensor weight = Tensor.fromFloats(device, [2, 3], weights);
+	Map<string, Tensor> tensors = {};
+	tensors.put("weight", weight);
+	tensors.put("half", Tensor.fromFloats(device, [3], halves, TENSOR_FLOAT16));
+	tensors.put("brain", Tensor.fromFloats(device, [2, 2], brains, TENSOR_BFLOAT16));
+	tensors.put("ids", Tensor.fromInts(device, [4], ids));
+	tensors.put("turned", weight.transpose(0, 1));
+	Map<string, string> metadata = {};
+	metadata.put("format", "btrc");
+	metadata.put("step", "3");
+	SafetensorsFile.save(path, tensors, metadata);
+
+	SafetensorsFile file = SafetensorsFile.open(path);
+	Expect.strEq(file.names().join(","), "brain,half,ids,turned,weight");
+	RoundTripCases.expectShape(file.shapeOf("weight"), [2, 3], "weight shape");
+	RoundTripCases.expectShape(file.shapeOf("turned"), [3, 2], "turned shape");
+	RoundTripCases.expectShape(file.shapeOf("brain"), [2, 2], "brain shape");
+	Expect.isTrue(file.typeOf("weight") == TENSOR_FLOAT);
+	Expect.isTrue(file.typeOf("half") == TENSOR_FLOAT16);
+	Expect.isTrue(file.typeOf("brain") == TENSOR_BFLOAT16);
+	Expect.isTrue(file.typeOf("ids") == TENSOR_INT);
+	Expect.strEq(file.metadata().get("format"), "btrc");
+	Expect.strEq(file.metadata().get("step"), "3");
+	print("PASS: the saved file lists its tensors, shapes, types and metadata");
+
+	Map<string, Tensor> loaded = {};
+	for name in file.names() { loaded.put(name, file.load(device, name)); }
+	RoundTripCases.expectShape(loaded.get("weight").shape(), [2, 3], "loaded weight shape");
+	Expect.isTrue(loaded.get("half").type() == TENSOR_FLOAT16);
+	RoundTripCases.expectFloats(loaded.get("weight"), weights, "weight");
+	RoundTripCases.expectFloats(loaded.get("half"), halves, "half");
+	RoundTripCases.expectFloats(loaded.get("brain"), brains, "brain");
+	Array<int> loadedIds = loaded.get("ids").toInts();
+	for (int index = 0; index < 4; index++) { Expect.intEq(loadedIds.get(index), ids.get(index), f"ids element {index}"); }
+	Array<float> turned = Array(6);
+	for (int row = 0; row < 3; row++) {
+		for (int column = 0; column < 2; column++) { turned.set(row * 2 + column, weights.get(column * 3 + row)); }
+	}
+	RoundTripCases.expectFloats(loaded.get("turned"), turned, "a transposed view is saved in its own row-major order");
+	print("PASS: loaded tensors equal the saved ones");
+
+	/* `brain` is first in name order, so it starts the data section, which
+	 * the writer puts on a 16 KiB boundary. `weight` starts 54 bytes later. */
+	if (device.supports(GPU_FEATURE_HOST_NO_COPY)) { Expect.isTrue(file.loadedWithoutCopy("brain"), "a page-aligned tensor maps without a copy"); }
+	Expect.isFalse(file.loadedWithoutCopy("weight"), "a tensor off the page boundary is uploaded");
+	print("PASS: the page-aligned tensor maps without a copy where the device shares host memory");
+
+	string copyPath = directory.join("copy.safetensors");
+	SafetensorsFile.save(copyPath, loaded, file.metadata());
+	Bytes first = FileSystem.readBytes(path);
+	Bytes second = FileSystem.readBytes(copyPath);
+	Expect.intEq(first.length, 16384LL + 8LL + 6LL + 16LL + 24LL + 24LL);
+	Expect.bytesEq(second, first, "the file saved from loaded tensors is byte-identical");
+	print("PASS: the file round-trips byte for byte");
+
+	file.close();
+	string message = "";
+	try {
+		file.names();
+	} catch (string error) {
+		message = error;
+	}
+	Expect.contains(message, "the safetensors file is closed");
+	file.close();
+	print("PASS: a closed file refuses use and closes twice");
+	return 0;
+}

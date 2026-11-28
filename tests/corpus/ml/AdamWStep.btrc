@@ -1,0 +1,45 @@
+// BTRC_TEST_REQUIRES: gpu
+/* Three AdamW and three SGD steps on the GPU against the double reference.
+ * docs/design/gpu-native.md 9.5. */
+
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.ML.Optimizers;
+import Library.ML.Tape;
+import Library.ML.Tensor;
+
+import ./support/MLChecks.btrc
+import ./support/Reference.btrc
+
+int main() {
+	GPUDevice? device = MLChecks.open();
+	if (device == null) {
+		print("SKIP: requires a GPU device");
+		return MLCHECKS_SKIP;
+	}
+	RefRandom random = RefRandom(67ULL);
+	RefTensor start = random.tensor([3, 7], -1.0, 1.0);
+	RefTensor gradient = random.tensor([3, 7], -0.5, 0.5);
+	Parameter adamParameter = Parameter("adam", MLChecks.tensor(device, start));
+	Parameter sgdParameter = Parameter("sgd", MLChecks.tensor(device, start));
+	adamParameter.gradient().writeFloats(gradient.toFloats());
+	sgdParameter.gradient().writeFloats(gradient.toFloats());
+	Vector<Parameter> adamParameters = [adamParameter];
+	Vector<Parameter> sgdParameters = [sgdParameter];
+	AdamW adam = AdamW(adamParameters, 0.01f, 0.9f, 0.999f, 1.0e-8f, 0.1f);
+	SGD sgd = SGD(sgdParameters, 0.1f, 0.5f);
+	RefParameter adamReference = RefParameter(start);
+	RefParameter sgdReference = RefParameter(start);
+	for (int step = 1; step <= 3; step++) {
+		GPUCommandBatch batch = GPUCommandBatch.begin(device);
+		adam.step(batch);
+		sgd.step(batch);
+		batch.submitAndWait();
+		adamReference.adamW(gradient, step, (double)0.01f, (double)0.9f, (double)0.999f, (double)1.0e-8f, (double)0.1f);
+		sgdReference.sgd(gradient, (double)0.1f, (double)0.5f);
+	}
+	MLChecks.close("three AdamW steps", adamParameter.value(), adamReference.value, MLCHECKS_FLOAT);
+	MLChecks.close("three SGD steps", sgdParameter.value(), sgdReference.value, MLCHECKS_FLOAT);
+	return 0;
+}

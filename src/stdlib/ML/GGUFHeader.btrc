@@ -1,0 +1,613 @@
+/* The GGUF container, without a GPU: the header's parsing and validation, and
+ * the CPU decode of the two quantized block formats `Library.ML` loads.
+ *
+ * A file is the magic `GGUF`, a version, a tensor count and a metadata count;
+ * then the metadata pairs; then one record per tensor (name, dimensions, ggml
+ * type, offset); then padding to `general.alignment` (32 unless the metadata
+ * says otherwise); then the tensor data. Everything is little-endian. A
+ * string is a 64-bit length and that many bytes. Dimensions are stored
+ * innermost first; this module reports shapes row-major, outermost first.
+ *
+ * Only the header is read here, through a mapped file, so opening a file of
+ * many gigabytes costs its header. `Library.ML.GGUF` adds the tensors. */
+
+import Library.Core.Bytes;
+import Library.Core.Bytes.BitPattern;
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.System.FileSystem;
+import Library.System.FileSystem.MappedFile;
+
+/* Metadata value types, as the file numbers them. */
+const int GGUF_VALUE_UINT8 = 0;
+const int GGUF_VALUE_INT8 = 1;
+const int GGUF_VALUE_UINT16 = 2;
+const int GGUF_VALUE_INT16 = 3;
+const int GGUF_VALUE_UINT32 = 4;
+const int GGUF_VALUE_INT32 = 5;
+const int GGUF_VALUE_FLOAT32 = 6;
+const int GGUF_VALUE_BOOL = 7;
+const int GGUF_VALUE_STRING = 8;
+const int GGUF_VALUE_ARRAY = 9;
+const int GGUF_VALUE_UINT64 = 10;
+const int GGUF_VALUE_INT64 = 11;
+const int GGUF_VALUE_FLOAT64 = 12;
+
+/* Tensor element types (`ggml_type`), as the file numbers them. The other
+ * numbers name quantizations this module can list but not size. */
+const int GGML_TYPE_F32 = 0;
+const int GGML_TYPE_F16 = 1;
+const int GGML_TYPE_Q4_0 = 2;
+const int GGML_TYPE_Q4_1 = 3;
+const int GGML_TYPE_Q5_0 = 6;
+const int GGML_TYPE_Q5_1 = 7;
+const int GGML_TYPE_Q8_0 = 8;
+const int GGML_TYPE_Q8_1 = 9;
+const int GGML_TYPE_I8 = 24;
+const int GGML_TYPE_I16 = 25;
+const int GGML_TYPE_I32 = 26;
+const int GGML_TYPE_I64 = 27;
+const int GGML_TYPE_F64 = 28;
+const int GGML_TYPE_BF16 = 30;
+
+/* Weights in one block of every `Q*_0` and `Q*_1` format. */
+const int GGUF_BLOCK_WEIGHTS = 32;
+const int GGUF_Q4_0_BLOCK_BYTES = 18;
+const int GGUF_Q8_0_BLOCK_BYTES = 34;
+
+/* One metadata value. Integers of every width read as `integer`, both float
+ * widths as `number`. An array of strings is held in `strings`, an array of
+ * numbers or booleans in `numbers` (64-bit integers above 2^53 lose their low
+ * bits there); an array of arrays is counted but not kept. */
+class GGUFValue {
+	private int _kind;
+	private int _elementKind;
+	private long long _integer;
+	private double _number;
+	private string _text;
+	private long long _count;
+	private Vector<string> _strings;
+	private Vector<double> _numbers;
+
+	public GGUFValue(int kind) {
+		self._kind = kind;
+		self._elementKind = -1;
+		self._integer = 0LL;
+		self._number = 0.0;
+		self._text = "";
+		self._count = 0LL;
+		self._strings = [];
+		self._numbers = [];
+	}
+
+	class GGUFValue ofInteger(int kind, long long value) {
+		GGUFValue result = GGUFValue(kind);
+		result._integer = value;
+		result._number = (double)value;
+		return result;
+	}
+
+	class GGUFValue ofNumber(int kind, double value) {
+		GGUFValue result = GGUFValue(kind);
+		result._number = value;
+		return result;
+	}
+
+	class GGUFValue ofText(string value) {
+		GGUFValue result = GGUFValue(GGUF_VALUE_STRING);
+		result._text = value;
+		return result;
+	}
+
+	class GGUFValue ofArray(int elementKind, long long count) {
+		GGUFValue result = GGUFValue(GGUF_VALUE_ARRAY);
+		result._elementKind = elementKind;
+		result._count = count;
+		return result;
+	}
+
+	public void appendString(string value) { self._strings.push(value); }
+
+	public void appendNumber(double value) { self._numbers.push(value); }
+
+	/* The value type as the file numbers it: one of `GGUF_VALUE_*`. */
+	public int kind() { return self._kind; }
+
+	public bool isInteger() { return GGUFValue.kindIsInteger(self._kind); }
+
+	public bool isNumber() { return self.isInteger() || self._kind == GGUF_VALUE_FLOAT32 || self._kind == GGUF_VALUE_FLOAT64; }
+
+	public bool isBool() { return self._kind == GGUF_VALUE_BOOL; }
+
+	public bool isString() { return self._kind == GGUF_VALUE_STRING; }
+
+	public bool isArray() { return self._kind == GGUF_VALUE_ARRAY; }
+
+	/* An array's element type and length; -1 and 0 otherwise. */
+	public int elementKind() { return self._elementKind; }
+
+	public long long count() { return self._count; }
+
+	public long long integer() { return self._integer; }
+
+	public double number() { return self._number; }
+
+	public bool boolean() { return self._integer != 0LL; }
+
+	public string text() { return self._text; }
+
+	public Vector<string> strings() { return self._strings.copy(); }
+
+	public Vector<double> numbers() { return self._numbers.copy(); }
+
+	class bool kindIsInteger(int kind) { return kind == GGUF_VALUE_UINT8 || kind == GGUF_VALUE_INT8 || kind == GGUF_VALUE_UINT16 || kind == GGUF_VALUE_INT16 || kind == GGUF_VALUE_UINT32 || kind == GGUF_VALUE_INT32 || kind == GGUF_VALUE_UINT64 || kind == GGUF_VALUE_INT64; }
+
+	/* Bytes of one scalar of a kind; 0 for strings and arrays. */
+	class int kindSize(int kind) {
+		if (kind == GGUF_VALUE_UINT8 || kind == GGUF_VALUE_INT8 || kind == GGUF_VALUE_BOOL) { return 1; }
+		if (kind == GGUF_VALUE_UINT16 || kind == GGUF_VALUE_INT16) { return 2; }
+		if (kind == GGUF_VALUE_UINT32 || kind == GGUF_VALUE_INT32 || kind == GGUF_VALUE_FLOAT32) { return 4; }
+		if (kind == GGUF_VALUE_UINT64 || kind == GGUF_VALUE_INT64 || kind == GGUF_VALUE_FLOAT64) { return 8; }
+		return 0;
+	}
+}
+
+/* One tensor of a file. `byteCount` is -1 for a type this module cannot size. */
+class GGUFTensorInfo {
+	private string _name;
+	private Vector<int> _shape;
+	private int _type;
+	private long long _offset;
+	private long long _fileOffset;
+	private long long _elementCount;
+	private long long _byteCount;
+
+	public GGUFTensorInfo(string name, Vector<int> shape, int type, long long offset, long long fileOffset, long long elementCount, long long byteCount) {
+		self._name = name;
+		self._shape = shape.copy();
+		self._type = type;
+		self._offset = offset;
+		self._fileOffset = fileOffset;
+		self._elementCount = elementCount;
+		self._byteCount = byteCount;
+	}
+
+	public string name() { return self._name; }
+
+	/* Row-major: the reverse of the order the file stores. */
+	public Vector<int> shape() { return self._shape.copy(); }
+
+	/* The `ggml_type` number: one of `GGML_TYPE_*`, or a type not listed there. */
+	public int type() { return self._type; }
+
+	/* Offset inside the data section, and from the start of the file. */
+	public long long offset() { return self._offset; }
+
+	public long long fileOffset() { return self._fileOffset; }
+
+	public long long elementCount() { return self._elementCount; }
+
+	public long long byteCount() { return self._byteCount; }
+}
+
+/* A bounds-checked little-endian reader over the header of one mapped file. */
+class GGUFCursor {
+	private MappedFile _file;
+	private string _path;
+	private long long _position;
+	private long long _size;
+
+	public GGUFCursor(MappedFile file, string path) {
+		self._file = file;
+		self._path = path;
+		self._position = 0LL;
+		self._size = file.size();
+	}
+
+	public long long position() { return self._position; }
+
+	public long long remaining() { return self._size - self._position; }
+
+	public void need(long long count) {
+		if (count < 0LL || count > self._size - self._position) { throw f"{self._path}: the GGUF header is truncated at byte {self._position}"; }
+	}
+
+	public void skip(long long count) {
+		self.need(count);
+		self._position = self._position + count;
+	}
+
+	public int u8() {
+		self.need(1LL);
+		int value = self._file.byteAt(self._position);
+		self._position = self._position + 1LL;
+		return value;
+	}
+
+	public int u16() {
+		self.need(2LL);
+		int value = self._file.readU16LE(self._position);
+		self._position = self._position + 2LL;
+		return value;
+	}
+
+	public unsigned int u32() {
+		self.need(4LL);
+		unsigned int value = self._file.readU32LE(self._position);
+		self._position = self._position + 4LL;
+		return value;
+	}
+
+	public unsigned long long u64() {
+		self.need(8LL);
+		unsigned long long value = self._file.readU64LE(self._position);
+		self._position = self._position + 8LL;
+		return value;
+	}
+
+	public float f32() {
+		self.need(4LL);
+		float value = self._file.readF32LE(self._position);
+		self._position = self._position + 4LL;
+		return value;
+	}
+
+	public double f64() {
+		self.need(8LL);
+		double value = self._file.readF64LE(self._position);
+		self._position = self._position + 8LL;
+		return value;
+	}
+
+	/* A count the file states, which must leave room for `minimumBytesEach`
+	 * bytes per counted item in what is left of the file. */
+	public long long count(string what, long long minimumBytesEach) {
+		unsigned long long stated = self.u64();
+		if (stated > 9223372036854775807ULL || (long long)stated > self.remaining() / minimumBytesEach) { throw f"{self._path}: the GGUF {what} {stated} cannot fit in the file"; }
+		return (long long)stated;
+	}
+
+	public Bytes stringBytes() {
+		long long length = self.count("string length", 1LL);
+		if (length > 2147483646LL) { throw f"{self._path}: a GGUF string of {length} bytes is too long"; }
+		Bytes bytes = self._file.sliceBytes(self._position, (int)length);
+		self._position = self._position + length;
+		return bytes;
+	}
+
+	/* A value string. A `string` ends at its first NUL, so bytes after an
+	 * embedded NUL are dropped; a token that is not UTF-8 keeps its bytes. */
+	public string text() { return self.stringBytes().toString(); }
+
+	/* A key or a tensor name, which must be text. */
+	public string name(string what) {
+		Bytes bytes = self.stringBytes();
+		if (bytes.isEmpty() || !bytes.isNulFreeUtf8()) { throw f"{self._path}: a GGUF {what} is empty or not UTF-8 text"; }
+		return bytes.toString();
+	}
+}
+
+class GGUFHeader {
+	private int _version;
+	private int _alignment;
+	private long long _dataOffset;
+	private long long _fileByteCount;
+	private Vector<string> _keys;
+	private Map<string, GGUFValue> _values;
+	private Vector<string> _names;
+	private Map<string, GGUFTensorInfo> _tensors;
+
+	private GGUFHeader() {
+		self._version = 0;
+		self._alignment = 32;
+		self._dataOffset = 0LL;
+		self._fileByteCount = 0LL;
+		self._keys = [];
+		self._values = {};
+		self._names = [];
+		self._tensors = {};
+	}
+
+	public int version() { return self._version; }
+
+	public int alignment() { return self._alignment; }
+
+	/* The file offset of the tensor data section. */
+	public long long dataOffset() { return self._dataOffset; }
+
+	public long long fileByteCount() { return self._fileByteCount; }
+
+	/* Tensor names in file order. */
+	public Vector<string> names() { return self._names.copy(); }
+
+	public bool hasTensor(string name) { return self._tensors.has(name); }
+
+	public GGUFTensorInfo tensor(string name) {
+		if (!self._tensors.has(name)) { throw f"GGUF file has no tensor named '{name}'"; }
+		return self._tensors.get(name);
+	}
+
+	/* Metadata keys in file order. */
+	public Vector<string> keys() { return self._keys.copy(); }
+
+	public bool has(string key) { return self._values.has(key); }
+
+	public GGUFValue value(string key) {
+		if (!self._values.has(key)) { throw f"GGUF file has no metadata key '{key}'"; }
+		return self._values.get(key);
+	}
+
+	/* The string under `key`, or null when it is absent or not a string. */
+	public string? text(string key) {
+		if (!self._values.has(key)) { return null; }
+		GGUFValue value = self._values.get(key);
+		if (!value.isString()) { return null; }
+		return value.text();
+	}
+
+	/* The integer or boolean under `key`, or `fallback` when it is absent or
+	 * of another type. */
+	public long long integer(string key, long long fallback = 0LL) {
+		if (!self._values.has(key)) { return fallback; }
+		GGUFValue value = self._values.get(key);
+		if (!value.isInteger() && !value.isBool()) { return fallback; }
+		return value.integer();
+	}
+
+	/* The integer or float under `key`, or `fallback`. */
+	public double number(string key, double fallback = 0.0) {
+		if (!self._values.has(key)) { return fallback; }
+		GGUFValue value = self._values.get(key);
+		if (!value.isNumber()) { return fallback; }
+		return value.number();
+	}
+
+	/* The array of strings under `key`; empty when it is absent or not one. */
+	public Vector<string> strings(string key) {
+		if (!self._values.has(key)) { return []; }
+		return self._values.get(key).strings();
+	}
+
+	/* Bytes that `elementCount` elements of a ggml type occupy, or -1 for a
+	 * type this module cannot size. A block format stores whole blocks. */
+	class long long typeByteCount(int type, long long elementCount) {
+		long long blocks = (elementCount + (long long)GGUF_BLOCK_WEIGHTS - 1LL) / (long long)GGUF_BLOCK_WEIGHTS;
+		if (type == GGML_TYPE_F32 || type == GGML_TYPE_I32) { return elementCount * 4LL; }
+		if (type == GGML_TYPE_F16 || type == GGML_TYPE_BF16 || type == GGML_TYPE_I16) { return elementCount * 2LL; }
+		if (type == GGML_TYPE_I8) { return elementCount; }
+		if (type == GGML_TYPE_I64 || type == GGML_TYPE_F64) { return elementCount * 8LL; }
+		if (type == GGML_TYPE_Q4_0) { return blocks * (long long)GGUF_Q4_0_BLOCK_BYTES; }
+		if (type == GGML_TYPE_Q4_1) { return blocks * 20LL; }
+		if (type == GGML_TYPE_Q5_0) { return blocks * 22LL; }
+		if (type == GGML_TYPE_Q5_1) { return blocks * 24LL; }
+		if (type == GGML_TYPE_Q8_0) { return blocks * (long long)GGUF_Q8_0_BLOCK_BYTES; }
+		if (type == GGML_TYPE_Q8_1) { return blocks * 36LL; }
+		return -1LL;
+	}
+
+	class string typeName(int type) {
+		if (type == GGML_TYPE_F32) { return "F32"; }
+		if (type == GGML_TYPE_F16) { return "F16"; }
+		if (type == GGML_TYPE_Q4_0) { return "Q4_0"; }
+		if (type == GGML_TYPE_Q4_1) { return "Q4_1"; }
+		if (type == GGML_TYPE_Q5_0) { return "Q5_0"; }
+		if (type == GGML_TYPE_Q5_1) { return "Q5_1"; }
+		if (type == GGML_TYPE_Q8_0) { return "Q8_0"; }
+		if (type == GGML_TYPE_Q8_1) { return "Q8_1"; }
+		if (type == GGML_TYPE_I8) { return "I8"; }
+		if (type == GGML_TYPE_I16) { return "I16"; }
+		if (type == GGML_TYPE_I32) { return "I32"; }
+		if (type == GGML_TYPE_I64) { return "I64"; }
+		if (type == GGML_TYPE_F64) { return "F64"; }
+		if (type == GGML_TYPE_BF16) { return "BF16"; }
+		return f"ggml type {type}";
+	}
+
+	class long long signExtend(unsigned long long value, int bits) {
+		unsigned long long sign = 1ULL << (bits - 1);
+		if ((value & sign) == 0ULL) { return (long long)value; }
+		return (long long)value - (long long)(sign) - (long long)(sign);
+	}
+
+	class GGUFValue readScalar(GGUFCursor cursor, int kind, string path) {
+		if (kind == GGUF_VALUE_UINT8) { return GGUFValue.ofInteger(kind, (long long)cursor.u8()); }
+		if (kind == GGUF_VALUE_INT8) { return GGUFValue.ofInteger(kind, GGUFHeader.signExtend((unsigned long long)cursor.u8(), 8)); }
+		if (kind == GGUF_VALUE_UINT16) { return GGUFValue.ofInteger(kind, (long long)cursor.u16()); }
+		if (kind == GGUF_VALUE_INT16) { return GGUFValue.ofInteger(kind, GGUFHeader.signExtend((unsigned long long)cursor.u16(), 16)); }
+		if (kind == GGUF_VALUE_UINT32) { return GGUFValue.ofInteger(kind, (long long)cursor.u32()); }
+		if (kind == GGUF_VALUE_INT32) { return GGUFValue.ofInteger(kind, GGUFHeader.signExtend((unsigned long long)cursor.u32(), 32)); }
+		if (kind == GGUF_VALUE_BOOL) { return GGUFValue.ofInteger(kind, cursor.u8() != 0 ? 1LL : 0LL); }
+		if (kind == GGUF_VALUE_FLOAT32) { return GGUFValue.ofNumber(kind, (double)cursor.f32()); }
+		if (kind == GGUF_VALUE_FLOAT64) { return GGUFValue.ofNumber(kind, cursor.f64()); }
+		if (kind == GGUF_VALUE_UINT64) {
+			unsigned long long raw = cursor.u64();
+			return GGUFValue.ofInteger(kind, raw > 9223372036854775807ULL ? 9223372036854775807LL : (long long)raw);
+		}
+		if (kind == GGUF_VALUE_INT64) {
+			unsigned long long raw = cursor.u64();
+			if (raw <= 9223372036854775807ULL) { return GGUFValue.ofInteger(kind, (long long)raw); }
+			return GGUFValue.ofInteger(kind, -(long long)(18446744073709551615ULL - raw) - 1LL);
+		}
+		throw f"{path}: unknown GGUF metadata value type {kind}";
+	}
+
+	class GGUFValue readValue(GGUFCursor cursor, int kind, string path, int depth) {
+		if (kind == GGUF_VALUE_STRING) { return GGUFValue.ofText(cursor.text()); }
+		if (kind != GGUF_VALUE_ARRAY) { return GGUFHeader.readScalar(cursor, kind, path); }
+		if (depth >= 4) { throw f"{path}: GGUF metadata arrays nest too deeply"; }
+		int elementKind = (int)cursor.u32();
+		int elementSize = GGUFValue.kindSize(elementKind);
+		long long count = cursor.count("array length", elementKind == GGUF_VALUE_STRING ? 8LL : (elementKind == GGUF_VALUE_ARRAY ? 12LL : (long long)(elementSize > 0 ? elementSize : 1)));
+		GGUFValue array = GGUFValue.ofArray(elementKind, count);
+		for (long long index = 0LL; index < count; index++) {
+			if (elementKind == GGUF_VALUE_STRING) {
+				array.appendString(cursor.text());
+			} else if (elementKind == GGUF_VALUE_ARRAY) {
+				GGUFHeader.readValue(cursor, elementKind, path, depth + 1);
+			} else {
+				array.appendNumber(GGUFHeader.readScalar(cursor, elementKind, path).number());
+			}
+		}
+		return array;
+	}
+
+	/* Reads and validates the header of an open mapped file. */
+	class GGUFHeader readMapped(MappedFile file, string path) {
+		GGUFCursor cursor = GGUFCursor(file, path);
+		GGUFHeader header = GGUFHeader();
+		header._fileByteCount = file.size();
+		if (header._fileByteCount < 24LL || cursor.u32() != 0x46554747u) { throw f"{path}: not a GGUF file"; }
+		unsigned int version = cursor.u32();
+		if (version == 1u) { throw f"{path}: GGUF version 1 is not supported"; }
+		if (version != 2u && version != 3u) { throw f"{path}: GGUF version {version} is not supported (a byte-swapped number means a big-endian file)"; }
+		header._version = (int)version;
+		long long tensorCount = cursor.count("tensor count", 24LL);
+		long long metadataCount = cursor.count("metadata count", 12LL);
+		for (long long index = 0LL; index < metadataCount; index++) {
+			string key = cursor.name("metadata key");
+			int kind = (int)cursor.u32();
+			GGUFValue value = GGUFHeader.readValue(cursor, kind, path, 0);
+			if (header._values.has(key)) { throw f"{path}: GGUF metadata key '{key}' occurs twice"; }
+			header._keys.push(key);
+			header._values.put(key, value);
+		}
+		if (header._values.has("general.alignment")) {
+			long long alignment = header.integer("general.alignment", 0LL);
+			if (alignment <= 0LL || alignment > 1073741824LL || alignment % 8LL != 0LL) { throw f"{path}: GGUF general.alignment {alignment} is not a positive multiple of 8"; }
+			header._alignment = (int)alignment;
+		}
+		Vector<string> names = [];
+		Vector<Vector<int>> shapes = [];
+		Vector<int> types = [];
+		Vector<long long> offsets = [];
+		for (long long index = 0LL; index < tensorCount; index++) {
+			string name = cursor.name("tensor name");
+			unsigned int rank = cursor.u32();
+			if (rank > 8u) { throw f"{path}: GGUF tensor '{name}' has {rank} dimensions; at most 8 are supported"; }
+			Vector<int> stored = [];
+			for (unsigned int axis = 0u; axis < rank; axis++) {
+				unsigned long long extent = cursor.u64();
+				if (extent > 2147483647ULL) { throw f"{path}: an extent of GGUF tensor '{name}' exceeds 2147483647"; }
+				stored.push((int)extent);
+			}
+			int type = (int)cursor.u32();
+			unsigned long long offset = cursor.u64();
+			if (offset > 9223372036854775807ULL) { throw f"{path}: the offset of GGUF tensor '{name}' is out of range"; }
+			names.push(name);
+			shapes.push(stored.reversed());
+			types.push(type);
+			offsets.push((long long)offset);
+		}
+		long long alignment = (long long)header._alignment;
+		header._dataOffset = ((cursor.position() + alignment - 1LL) / alignment) * alignment;
+		if (header._dataOffset > header._fileByteCount) {
+			if (tensorCount > 0LL) { throw f"{path}: the GGUF tensor data section starts past the end of the file"; }
+			header._dataOffset = header._fileByteCount;
+		}
+		long long dataByteCount = header._fileByteCount - header._dataOffset;
+		for (int index = 0; index < names.length; index++) {
+			string name = names.get(index);
+			Vector<int> shape = shapes.get(index);
+			int type = types.get(index);
+			long long offset = offsets.get(index);
+			if (header._tensors.has(name)) { throw f"{path}: GGUF tensor '{name}' occurs twice"; }
+			long long elements = 1LL;
+			for extent in shape {
+				if (extent != 0 && elements > 9223372036854775807LL / (long long)extent) { throw f"{path}: the shape of GGUF tensor '{name}' overflows 63 bits"; }
+				elements = elements * (long long)extent;
+			}
+			if (offset % alignment != 0LL) { throw f"{path}: the offset {offset} of GGUF tensor '{name}' is not a multiple of the alignment {alignment}"; }
+			if (elements > 1152921504606846975LL) { throw f"{path}: GGUF tensor '{name}' is too large"; }
+			long long byteCount = GGUFHeader.typeByteCount(type, elements);
+			if (offset > dataByteCount || (byteCount >= 0LL && byteCount > dataByteCount - offset)) { throw f"{path}: GGUF tensor '{name}' lies outside the file"; }
+			header._names.push(name);
+			header._tensors.put(name, GGUFTensorInfo(name, shape, type, offset, header._dataOffset + offset, elements, byteCount));
+		}
+		return header;
+	}
+
+	/* Maps `path`, reads its header and unmaps it. */
+	class GGUFHeader read(string path) {
+		if (path == null || path.isEmpty() || !FileSystem.isFile(path)) { throw f"{path}: no such GGUF file"; }
+		MappedFile file = MappedFile.openReadOnly(path);
+		try {
+			return GGUFHeader.readMapped(file, path);
+		} finally {
+			file.close();
+		}
+	}
+
+	/* A tensor's bytes, copied out of an open mapped file. Throws for a type
+	 * this module cannot size and for a tensor larger than a Bytes (2 GiB). */
+	public Bytes tensorBytes(MappedFile file, string name) {
+		GGUFTensorInfo info = self.tensor(name);
+		if (info.byteCount() < 0LL) { throw f"GGUF tensor '{name}' has type {GGUFHeader.typeName(info.type())}, whose size is not known"; }
+		if (info.byteCount() > 2147483646LL) { throw f"GGUF tensor '{name}' is too large to copy into memory at once"; }
+		return file.sliceBytes(info.fileOffset(), (int)info.byteCount());
+	}
+}
+
+/* The CPU decode of GGUF's `Q4_0` and `Q8_0` blocks: the reference the
+ * `dequantizeQ4` and `dequantizeQ8` kernels are tested against. Each weight is
+ * one float multiplication of a small integer by the block's scale, so the
+ * GPU result equals this one bit for bit. */
+class GGUFQuantization {
+	/* The float an IEEE 754 binary16 bit pattern denotes. */
+	class float halfToFloat(int bits) {
+		unsigned int sign = ((unsigned int)bits >> 15) & 1u;
+		unsigned int exponent = ((unsigned int)bits >> 10) & 31u;
+		unsigned int mantissa = (unsigned int)bits & 1023u;
+		if (exponent == 31u) { return BitPattern32.floatingPoint((sign << 31) | 0x7F800000u | (mantissa << 13)); }
+		if (exponent == 0u) {
+			if (mantissa == 0u) { return BitPattern32.floatingPoint(sign << 31); }
+			/* Subnormal: shift the leading one up to the implicit position. */
+			unsigned int shifted = mantissa;
+			unsigned int floatExponent = 113u;
+			while ((shifted & 1024u) == 0u) {
+				shifted = shifted << 1;
+				floatExponent = floatExponent - 1u;
+			}
+			return BitPattern32.floatingPoint((sign << 31) | (floatExponent << 23) | ((shifted & 1023u) << 13));
+		}
+		return BitPattern32.floatingPoint((sign << 31) | ((exponent + 112u) << 23) | (mantissa << 13));
+	}
+
+	class void requireBlocks(Bytes blocks, int elementCount, int blockBytes, string format) {
+		if (elementCount < 0) { throw f"a {format} tensor cannot hold a negative number of weights"; }
+		long long needed = (((long long)elementCount + (long long)GGUF_BLOCK_WEIGHTS - 1LL) / (long long)GGUF_BLOCK_WEIGHTS) * (long long)blockBytes;
+		if ((long long)blocks.length < needed) { throw f"{elementCount} {format} weights need {needed} bytes of blocks, got {blocks.length}"; }
+	}
+
+	/* Block b is 18 bytes at 18 * b: a little-endian half scale, then 16
+	 * bytes. Weight j of 0..15 is the low nibble of byte j minus 8, weight
+	 * j + 16 its high nibble minus 8, each times the scale. */
+	class Array<float> decodeQ4(Bytes blocks, int elementCount) {
+		GGUFQuantization.requireBlocks(blocks, elementCount, GGUF_Q4_0_BLOCK_BYTES, "Q4_0");
+		Array<float> weights = Array(elementCount);
+		for (int index = 0; index < elementCount; index++) {
+			int base = (index / GGUF_BLOCK_WEIGHTS) * GGUF_Q4_0_BLOCK_BYTES;
+			int within = index % GGUF_BLOCK_WEIGHTS;
+			float scale = GGUFQuantization.halfToFloat(blocks.readU16LE(base));
+			int packed = blocks.get(base + 2 + within % 16);
+			int quantized = (within < 16 ? (packed & 15) : (packed >> 4)) - 8;
+			weights.set(index, (float)quantized * scale);
+		}
+		return weights;
+	}
+
+	/* Block b is 34 bytes at 34 * b: a little-endian half scale, then 32
+	 * signed bytes. Weight j is byte j times the scale. */
+	class Array<float> decodeQ8(Bytes blocks, int elementCount) {
+		GGUFQuantization.requireBlocks(blocks, elementCount, GGUF_Q8_0_BLOCK_BYTES, "Q8_0");
+		Array<float> weights = Array(elementCount);
+		for (int index = 0; index < elementCount; index++) {
+			int base = (index / GGUF_BLOCK_WEIGHTS) * GGUF_Q8_0_BLOCK_BYTES;
+			float scale = GGUFQuantization.halfToFloat(blocks.readU16LE(base));
+			int stored = blocks.get(base + 2 + index % GGUF_BLOCK_WEIGHTS);
+			int quantized = stored < 128 ? stored : stored - 256;
+			weights.set(index, (float)quantized * scale);
+		}
+		return weights;
+	}
+}

@@ -1,0 +1,6 @@
+PASS: metadata reads by type, with absence told apart
+PASS: tensors list with row-major shapes and their types
+PASS: float, half, brain-float and integer tensors load equal
+PASS: quantized tensors stay quantized and unsupported types are refused
+PASS: page-aligned tensors map without a copy where the device shares host memory
+PASS: a closed file refuses use and closes twice

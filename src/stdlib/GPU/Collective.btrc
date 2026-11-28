@@ -1,0 +1,114 @@
+/* Multi-GPU collectives over NCCL.
+ *
+ * A collective joins several CUDA devices so that one call sums or copies a
+ * buffer across all of them without a trip through host memory. It exists
+ * only where every device is a CUDA device and the machine has libnccl;
+ * `open` returns null everywhere else, so a caller with one GPU, or on
+ * another backend, takes its single-device path.
+ *
+ * One collective, one thread at a time. An operation waits for its result. */
+
+import Library.Core.Collections.Vector;
+import Library.GPU.Blas;
+import Library.GPU.Cuda.CollectiveBinding;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUDevice;
+
+class Collective {
+	private CudaCollectiveSession? _session;
+	private Vector<GPUDevice> _devices;
+	private long _timeoutMilliseconds;
+
+	private Collective(CudaCollectiveSession session, Vector<GPUDevice> devices) {
+		self._session = session;
+		self._devices = devices;
+		self._timeoutMilliseconds = 30000;
+	}
+
+	/* Null unless every device is an open CUDA device, no device is named
+	 * twice, and NCCL loads and connects them. */
+	class Collective? open(Vector<GPUDevice> devices) {
+		if (devices.length == 0) { return null; }
+		for device in devices {
+			if (device.backend() != GPU_BACKEND_CUDA) { return null; }
+		}
+		CudaCollectiveSession? session = CudaCollectiveSession.open(devices.length);
+		if (session == null) { return null; }
+		Vector<GPUDevice> members = [];
+		for device in devices {
+			if (!session.addDevice(device.driverDevice())) { return null; }
+			members.push(device);
+		}
+		if (!session.connect()) { return null; }
+		return Collective(session, members);
+	}
+
+	public int deviceCount() { return self._devices.length; }
+
+	/* Every device's buffer becomes the element-wise sum of all the buffers.
+	 * `buffers[i]` belongs to device `i` and holds at least `elementCount`
+	 * elements of `type`. */
+	public void allReduceSum(Vector<IGPUBuffer> buffers, BlasType type, long elementCount) {
+		CudaCollectiveSession session = self.bind(buffers, type, elementCount);
+		self.finish(session, session.allReduceSum(self.elementType(type), (long long)elementCount, self.timeoutNanoseconds()));
+	}
+
+	/* Every device's buffer becomes a copy of the buffer of `rootDevice`. */
+	public void broadcast(Vector<IGPUBuffer> buffers, BlasType type, long elementCount, int rootDevice) {
+		if (rootDevice < 0 || rootDevice >= self._devices.length) {
+			throw f"Collective.broadcast: root device {rootDevice} is out of range for {self._devices.length} devices";
+		}
+		CudaCollectiveSession session = self.bind(buffers, type, elementCount);
+		self.finish(session, session.broadcast(self.elementType(type), (long long)elementCount, rootDevice, self.timeoutNanoseconds()));
+	}
+
+	public void close() {
+		CudaCollectiveSession? session = self._session;
+		if (session != null) { session.close(); }
+		self._session = null;
+	}
+
+	public void __del__() { self.close(); }
+
+	/* Checks one operation's buffers and hands them to the session. */
+	private CudaCollectiveSession bind(Vector<IGPUBuffer> buffers, BlasType type, long elementCount) {
+		CudaCollectiveSession? session = self._session;
+		if (session == null) { throw "Collective is closed"; }
+		if (buffers.length != self._devices.length) {
+			throw f"Collective expects one buffer per device: {self._devices.length} devices, {buffers.length} buffers";
+		}
+		if (elementCount <= 0) { throw "Collective element count must be positive"; }
+		int elementSize = self.elementSize(type);
+		for (int index = 0; index < buffers.length; index++) {
+			IGPUBuffer buffer = buffers[index];
+			if (!buffer.isOpen()) { throw f"Collective buffer {index} is closed"; }
+			if (buffer.elementSize() != elementSize) {
+				throw f"Collective buffer {index} has {buffer.elementSize()}-byte elements; the operation's type has {elementSize}-byte elements";
+			}
+			if ((long)buffer.elementCount() < elementCount) {
+				throw f"Collective buffer {index} holds {buffer.elementCount()} elements; the operation needs {elementCount}";
+			}
+			if (!session.setBuffer(index, buffer.driverBuffer())) { throw f"Collective buffer {index} does not belong to device {index}"; }
+		}
+		return session;
+	}
+
+	private void finish(CudaCollectiveSession session, CudaCollectiveOutcome outcome) {
+		if (outcome == CUDA_COLLECTIVE_TIMED_OUT) { throw f"GPU work did not finish within {self._timeoutMilliseconds} ms"; }
+		if (outcome == CUDA_COLLECTIVE_FAILED) { throw f"GPU work failed: {session.error()}"; }
+	}
+
+	private long long timeoutNanoseconds() { return (long long)self._timeoutMilliseconds * 1000000LL; }
+
+	private int elementSize(BlasType type) {
+		if (type == BLAS_FLOAT) { return 4; }
+		return 2;
+	}
+
+	/* The driver's BtrcGpuBlasType numbering. */
+	private int elementType(BlasType type) {
+		if (type == BLAS_FLOAT) { return 1; }
+		if (type == BLAS_FLOAT16) { return 2; }
+		return 3;
+	}
+}

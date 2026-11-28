@@ -1,0 +1,69 @@
+// BTRC_TEST_REQUIRES: gpu
+/* A two-layer transformer learns a fixed synthetic task: every token is
+ * followed by its successor modulo the vocabulary. Its cross-entropy falls
+ * from about ln(16) below 0.25 within 150 AdamW steps.
+ * docs/design/gpu-native.md 9.5. */
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUDevice;
+import Library.ML.Optimizers;
+import Library.ML.Tape;
+import Library.ML.Tensor;
+import Library.Testing;
+
+import ./support/MLChecks.btrc
+import ./support/Reference.btrc
+import ./support/TinyTransformer.btrc
+
+const int TASK_VOCABULARY = 16;
+const int TASK_BATCH = 4;
+const int TASK_LENGTH = 8;
+
+/* Successor sequences from fixed start tokens, as tokens and targets. */
+class SuccessorTask implements ILossModel {
+	public TinyTransformer model;
+	public Tensor tokens;
+	public Tensor targets;
+
+	public SuccessorTask(GPUDevice device, TinyTransformer model) {
+		self.model = model;
+		Array<int> tokens = Array(TASK_BATCH * TASK_LENGTH);
+		Array<int> targets = Array(TASK_BATCH * TASK_LENGTH);
+		for (int row = 0; row < TASK_BATCH; row++) {
+			for (int position = 0; position < TASK_LENGTH; position++) {
+				int token = (row * 5 + position) % TASK_VOCABULARY;
+				tokens[row * TASK_LENGTH + position] = token;
+				targets[row * TASK_LENGTH + position] = (token + 1) % TASK_VOCABULARY;
+			}
+		}
+		self.tokens = MLChecks.ints(device, tokens);
+		self.targets = MLChecks.ints(device, targets);
+	}
+
+	public Tensor loss(Tape tape) { return tape.crossEntropy(self.model.logits(tape, tape.constant(self.tokens), TASK_BATCH, TASK_LENGTH), tape.constant(self.targets)); }
+}
+
+int main() {
+	GPUDevice? device = MLChecks.open();
+	if (device == null) {
+		print("SKIP: requires a GPU device");
+		return MLCHECKS_SKIP;
+	}
+	TinyTransformer model = TinyTransformer(device, TASK_VOCABULARY, 32, 2, 64, 2, RefRandom(51ULL));
+	SuccessorTask task = SuccessorTask(device, model);
+	Tape tape = Tape(device);
+	AdamW optimizer = AdamW(model.parameters(), 1.0e-2f);
+	float first = 0.0f;
+	float last = 0.0f;
+	for (int step = 0; step < 150; step++) {
+		last = Training.step(device, tape, optimizer, task);
+		if (step == 0) { first = last; }
+	}
+	Expect.isTrue(first > 2.0f, f"the untrained loss is near ln(16): {first}");
+	Expect.isTrue(last < 0.25f, f"the loss after 150 steps is below 0.25: {last}");
+	Expect.intEq(optimizer.stepCount(), 150LL, "the optimizer counted its steps");
+	print("PASS: a two-layer transformer learns the successor task");
+	tape.close();
+	return 0;
+}

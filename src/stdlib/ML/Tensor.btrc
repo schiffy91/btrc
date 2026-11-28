@@ -1,0 +1,548 @@
+/* N-dimensional tensors over GPU buffers (docs/design/gpu-native.md 7).
+ *
+ * A Tensor is a row-major view: a shape, element strides, an element offset
+ * and a type over storage that views share. No method copies unless its
+ * name says so. A tensor's storage is a GPUBuffer of its element type (float,
+ * int, Float16, BFloat16, unsigned char, or uint words for GGUF blocks), so a
+ * kernel binds it through the IGPUBuffer rule of section 2.10. A tensor made
+ * from a foreign IGPUBuffer (a mapped file) is read-only. */
+
+import Library.Core.Bytes;
+import Library.Core.Bytes.BitPattern;
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.ML.KernelSettings;
+import Library.ML.Kernels;
+import Library.ML.TensorShape;
+
+enum TensorType { TENSOR_FLOAT, TENSOR_FLOAT16, TENSOR_BFLOAT16, TENSOR_INT, TENSOR_UINT8, TENSOR_Q4_0, TENSOR_Q8_0 };
+
+/* GGUF block sizes: 32 weights per block. */
+const int TENSOR_BLOCK_WEIGHTS = 32;
+const int TENSOR_Q4_0_BLOCK_BYTES = 18;
+const int TENSOR_Q8_0_BLOCK_BYTES = 34;
+
+class TensorTypes {
+	/* The byte size of one storage element: quantized blocks are bound as
+	 * 32-bit words. */
+	class int elementSize(TensorType type) {
+		if (type == TENSOR_FLOAT16 || type == TENSOR_BFLOAT16) { return 2; }
+		if (type == TENSOR_UINT8) { return 1; }
+		return 4;
+	}
+
+	/* The bytes `elementCount` values of `type` occupy in a file. */
+	class long byteCount(TensorType type, long elementCount) {
+		long blocks = (elementCount + (long)TENSOR_BLOCK_WEIGHTS - 1) / (long)TENSOR_BLOCK_WEIGHTS;
+		if (type == TENSOR_Q4_0) { return blocks * (long)TENSOR_Q4_0_BLOCK_BYTES; }
+		if (type == TENSOR_Q8_0) { return blocks * (long)TENSOR_Q8_0_BLOCK_BYTES; }
+		return elementCount * (long)TensorTypes.elementSize(type);
+	}
+
+	/* byteCount rounded up to whole storage elements. */
+	class long storageByteCount(TensorType type, long elementCount) {
+		long size = (long)TensorTypes.elementSize(type);
+		return ((TensorTypes.byteCount(type, elementCount) + size - 1) / size) * size;
+	}
+
+	class bool isQuantized(TensorType type) { return type == TENSOR_Q4_0 || type == TENSOR_Q8_0; }
+
+	class bool isFloating(TensorType type) { return type == TENSOR_FLOAT || type == TENSOR_FLOAT16 || type == TENSOR_BFLOAT16; }
+
+	class string name(TensorType type) {
+		if (type == TENSOR_FLOAT) { return "float"; }
+		if (type == TENSOR_FLOAT16) { return "Float16"; }
+		if (type == TENSOR_BFLOAT16) { return "BFloat16"; }
+		if (type == TENSOR_INT) { return "int"; }
+		if (type == TENSOR_UINT8) { return "uint8"; }
+		if (type == TENSOR_Q4_0) { return "Q4_0"; }
+		return "Q8_0";
+	}
+}
+
+/* The buffer behind one or more views, typed so the host can read and write
+ * it in bulk. Exactly one handle is set; `_foreign` marks a buffer this
+ * package did not create. */
+class TensorStorage {
+	private GPUDevice _device;
+	private TensorType _type;
+	private GPUBuffer<float>? _floats;
+	private GPUBuffer<int>? _ints;
+	private GPUBuffer<Float16>? _halves;
+	private GPUBuffer<BFloat16>? _brains;
+	private GPUBuffer<unsigned char>? _bytes;
+	private GPUBuffer<uint>? _words;
+	private IGPUBuffer? _foreign;
+
+	private TensorStorage(GPUDevice device, TensorType type) {
+		self._device = device;
+		self._type = type;
+		self._floats = null;
+		self._ints = null;
+		self._halves = null;
+		self._brains = null;
+		self._bytes = null;
+		self._words = null;
+		self._foreign = null;
+	}
+
+	/* Zeroed storage for `elementCount` values of `type`. */
+	class TensorStorage allocate(GPUDevice device, TensorType type, long elementCount) {
+		TensorStorage storage = TensorStorage(device, type);
+		long elements = TensorTypes.storageByteCount(type, elementCount) / (long)TensorTypes.elementSize(type);
+		if (elements > 2147483647) { throw f"a tensor of {elementCount} {TensorTypes.name(type)} values exceeds one buffer's element count"; }
+		int count = elements < 1 ? 1 : (int)elements;
+		if (type == TENSOR_FLOAT) {
+			storage._floats = new GPUBuffer<float>(device, count);
+		} else if (type == TENSOR_INT) {
+			storage._ints = new GPUBuffer<int>(device, count);
+		} else if (type == TENSOR_FLOAT16) {
+			storage._halves = new GPUBuffer<Float16>(device, count);
+		} else if (type == TENSOR_BFLOAT16) {
+			storage._brains = new GPUBuffer<BFloat16>(device, count);
+		} else if (type == TENSOR_UINT8) {
+			storage._bytes = new GPUBuffer<unsigned char>(device, count);
+		} else {
+			storage._words = new GPUBuffer<uint>(device, count);
+		}
+		storage.clear();
+		return storage;
+	}
+
+	class TensorStorage wrap(IGPUBuffer buffer, TensorType type) {
+		TensorStorage storage = TensorStorage(buffer.device(), type);
+		storage._foreign = buffer;
+		return storage;
+	}
+
+	public GPUDevice device() { return self._device; }
+
+	public IGPUBuffer buffer() {
+		if (self._floats != null) { return self._floats; }
+		if (self._ints != null) { return self._ints; }
+		if (self._halves != null) { return self._halves; }
+		if (self._brains != null) { return self._brains; }
+		if (self._bytes != null) { return self._bytes; }
+		if (self._words != null) { return self._words; }
+		if (self._foreign != null) { return self._foreign; }
+		throw "the tensor's storage is closed";
+	}
+
+	public bool isWritable() { return self._foreign == null; }
+
+	public void clear() {
+		if (self._floats != null) { self._floats.clearZero(); }
+		if (self._ints != null) { self._ints.clearZero(); }
+		if (self._halves != null) { self._halves.clearZero(); }
+		if (self._brains != null) { self._brains.clearZero(); }
+		if (self._bytes != null) { self._bytes.clearZero(); }
+		if (self._words != null) { self._words.clearZero(); }
+	}
+
+	/* The float buffer, for bulk float copies. */
+	public GPUBuffer<float> floats(string operation) {
+		GPUBuffer<float>? floats = self._floats;
+		if (floats == null) { throw f"{operation}: the tensor is not a writable float tensor"; }
+		return floats;
+	}
+
+	public GPUBuffer<int> ints(string operation) {
+		GPUBuffer<int>? ints = self._ints;
+		if (ints == null) { throw f"{operation}: the tensor is not a writable int tensor"; }
+		return ints;
+	}
+
+	public void writeBytes(Bytes data, long byteOffset) {
+		if (self._floats != null) {
+			self._floats.writeBytes(data, 0, byteOffset);
+		} else if (self._ints != null) {
+			self._ints.writeBytes(data, 0, byteOffset);
+		} else if (self._halves != null) {
+			self._halves.writeBytes(data, 0, byteOffset);
+		} else if (self._brains != null) {
+			self._brains.writeBytes(data, 0, byteOffset);
+		} else if (self._bytes != null) {
+			self._bytes.writeBytes(data, 0, byteOffset);
+		} else if (self._words != null) {
+			self._words.writeBytes(data, 0, byteOffset);
+		} else {
+			throw "the tensor is read-only: it views a buffer Library.ML did not create";
+		}
+	}
+
+	/* `byteCount` bytes from `byteOffset`, read back within the time limit.
+	 * A foreign buffer is first copied into a readable one. */
+	public Bytes readBytes(long byteOffset, long byteCount, long timeoutMilliseconds) {
+		if (byteCount == 0) { return Bytes(); }
+		if (self._floats != null) { return self._floats.toBytes(byteOffset, byteCount, timeoutMilliseconds); }
+		if (self._ints != null) { return self._ints.toBytes(byteOffset, byteCount, timeoutMilliseconds); }
+		if (self._halves != null) { return self._halves.toBytes(byteOffset, byteCount, timeoutMilliseconds); }
+		if (self._brains != null) { return self._brains.toBytes(byteOffset, byteCount, timeoutMilliseconds); }
+		if (self._bytes != null) { return self._bytes.toBytes(byteOffset, byteCount, timeoutMilliseconds); }
+		if (self._words != null) { return self._words.toBytes(byteOffset, byteCount, timeoutMilliseconds); }
+		IGPUBuffer foreign = self.buffer();
+		if (byteCount > 2147483647) { throw "a tensor read back at once must be smaller than 2 GiB"; }
+		GPUBuffer<unsigned char> staging = new GPUBuffer<unsigned char>(self._device, (int)byteCount, GPU_BUFFER_READBACK);
+		GPUCommandBatch batch = GPUCommandBatch.begin(self._device);
+		batch.copyBufferToBuffer(foreign, byteOffset, staging, 0, byteCount);
+		batch.submitAndWait(timeoutMilliseconds);
+		Bytes bytes = staging.toBytes(0, byteCount, timeoutMilliseconds);
+		staging.close();
+		return bytes;
+	}
+
+	public void close() {
+		if (self._floats != null) { self._floats.close(); }
+		if (self._ints != null) { self._ints.close(); }
+		if (self._halves != null) { self._halves.close(); }
+		if (self._brains != null) { self._brains.close(); }
+		if (self._bytes != null) { self._bytes.close(); }
+		if (self._words != null) { self._words.close(); }
+		self._floats = null;
+		self._ints = null;
+		self._halves = null;
+		self._brains = null;
+		self._bytes = null;
+		self._words = null;
+		self._foreign = null;
+	}
+
+	public void __del__() { self.close(); }
+}
+
+class Tensor {
+	private TensorStorage? _storage;
+	private TensorType _type;
+	private Vector<int> _shape;
+	private Vector<int> _strides;
+	private long _offset;
+	private int _tapeId;
+
+	private Tensor(TensorStorage storage, TensorType type, Vector<int> shape, Vector<int> strides, long offset) {
+		self._storage = storage;
+		self._type = type;
+		self._shape = shape.copy();
+		self._strides = strides.copy();
+		self._offset = offset;
+		self._tapeId = 0;
+	}
+
+	class Tensor contiguousView(TensorStorage storage, TensorType type, Vector<int> shape) { return Tensor(storage, type, shape, TensorShape.contiguousStrides(shape), 0); }
+
+	/* ---- construction ---- */
+
+	class Tensor zeros(GPUDevice device, Vector<int> shape, TensorType type = TENSOR_FLOAT) {
+		TensorShape.requireValid(shape, "Tensor.zeros");
+		return Tensor.contiguousView(TensorStorage.allocate(device, type, TensorShape.elementCount(shape)), type, shape);
+	}
+
+	/* `values` row-major; Float16 and BFloat16 round to nearest even. */
+	class Tensor fromFloats(GPUDevice device, Vector<int> shape, Array<float> values, TensorType type = TENSOR_FLOAT) {
+		Tensor tensor = Tensor.zeros(device, shape, type);
+		if ((long)values.length != tensor.elementCount()) { throw f"Tensor.fromFloats: {values.length} values for shape {TensorShape.text(shape)}"; }
+		if (type == TENSOR_FLOAT) {
+			tensor.writeFloats(values);
+		} else if (type == TENSOR_FLOAT16 || type == TENSOR_BFLOAT16) {
+			tensor.storage().writeBytes(Tensor.encodeHalves(values, type), 0);
+		} else {
+			throw f"Tensor.fromFloats: a {TensorTypes.name(type)} tensor is not made from floats";
+		}
+		return tensor;
+	}
+
+	class Tensor fromInts(GPUDevice device, Vector<int> shape, Array<int> values) {
+		Tensor tensor = Tensor.zeros(device, shape, TENSOR_INT);
+		if ((long)values.length != tensor.elementCount()) { throw f"Tensor.fromInts: {values.length} values for shape {TensorShape.text(shape)}"; }
+		tensor.storage().ints("Tensor.fromInts").write(values);
+		return tensor;
+	}
+
+	/* A contiguous view of `buffer` from `elementOffset`. The buffer's element
+	 * size must be the type's, and it must hold the whole view. */
+	class Tensor fromBuffer(IGPUBuffer buffer, Vector<int> shape, TensorType type, long elementOffset = 0) {
+		TensorShape.requireValid(shape, "Tensor.fromBuffer");
+		if (buffer.elementSize() != TensorTypes.elementSize(type)) {
+			throw f"Tensor.fromBuffer: the buffer has {buffer.elementSize()}-byte elements; a {TensorTypes.name(type)} tensor has {TensorTypes.elementSize(type)}-byte elements";
+		}
+		long needed = elementOffset * (long)TensorTypes.elementSize(type) + TensorTypes.byteCount(type, TensorShape.elementCount(shape));
+		if ((unsigned long long)needed > buffer.byteCount()) { throw f"Tensor.fromBuffer: shape {TensorShape.text(shape)} needs {needed} bytes; the buffer holds {buffer.byteCount()}"; }
+		return Tensor(TensorStorage.wrap(buffer, type), type, shape, TensorShape.contiguousStrides(shape), elementOffset);
+	}
+
+	/* A new tensor holding `data`: the type's file encoding, little-endian. */
+	class Tensor fromBytes(GPUDevice device, Vector<int> shape, TensorType type, Bytes data) {
+		Tensor tensor = Tensor.zeros(device, shape, type);
+		long expected = TensorTypes.byteCount(type, tensor.elementCount());
+		if ((long)data.length != expected) { throw f"Tensor.fromBytes: shape {TensorShape.text(shape)} of {TensorTypes.name(type)} is {expected} bytes, got {data.length}"; }
+		if (data.length > 0) { tensor.storage().writeBytes(data, 0); }
+		return tensor;
+	}
+
+	class Bytes encodeHalves(Array<float> values, TensorType type) {
+		Bytes data = Bytes();
+		for (int index = 0; index < values.length; index++) {
+			unsigned int bits = BitPattern32.fromFloatingPoint(values[index]);
+			if (type == TENSOR_BFLOAT16) {
+				data.appendU16LE((int)Tensor.bfloat16Bits(bits));
+			} else {
+				data.appendU16LE((int)Tensor.halfBits(bits));
+			}
+		}
+		return data;
+	}
+
+	/* binary32 to bfloat16, round to nearest even; NaN stays NaN. */
+	class unsigned int bfloat16Bits(unsigned int bits) {
+		if ((bits & 0x7FFFFFFFu) > 0x7F800000u) { return (bits >> 16) | 64u; }
+		return (bits + 0x7FFFu + ((bits >> 16) & 1u)) >> 16;
+	}
+
+	/* binary32 to binary16, round to nearest even, with subnormals,
+	 * overflow to infinity and NaN. */
+	class unsigned int halfBits(unsigned int bits) {
+		unsigned int sign = (bits >> 16) & 0x8000u;
+		unsigned int magnitude = bits & 0x7FFFFFFFu;
+		if (magnitude > 0x7F800000u) { return sign | 0x7E00u; }
+		if (magnitude >= 0x477FF000u) { return sign | 0x7C00u; }
+		if (magnitude < 0x38800000u) {
+			/* Subnormal or zero: shift the significand with its implicit bit. */
+			if (magnitude < 0x33000000u) { return sign; }
+			unsigned int exponent = magnitude >> 23;
+			unsigned int significand = (magnitude & 0x7FFFFFu) | 0x800000u;
+			unsigned int shift = 126u - exponent;
+			unsigned int half = significand >> shift;
+			unsigned int rest = significand & ((1u << shift) - 1u);
+			unsigned int midpoint = 1u << (shift - 1u);
+			if (rest > midpoint || (rest == midpoint && (half & 1u) == 1u)) { half = half + 1u; }
+			return sign | half;
+		}
+		unsigned int rounded = magnitude - 0x38000000u;
+		unsigned int half = rounded >> 13;
+		unsigned int rest = rounded & 0x1FFFu;
+		if (rest > 0x1000u || (rest == 0x1000u && (half & 1u) == 1u)) { half = half + 1u; }
+		return sign | half;
+	}
+
+	/* ---- layout ---- */
+
+	private TensorStorage storage() {
+		TensorStorage? storage = self._storage;
+		if (storage == null) { throw "the tensor is closed"; }
+		return storage;
+	}
+
+	public GPUDevice device() { return self.storage().device(); }
+
+	public TensorType type() { return self._type; }
+
+	public int rank() { return self._shape.length; }
+
+	public Vector<int> shape() { return self._shape.copy(); }
+
+	public Vector<int> strides() { return self._strides.copy(); }
+
+	public int dimension(int axis) { return self._shape[TensorShape.normalizeAxis(axis, self._shape.length, "Tensor.dimension")]; }
+
+	public long elementCount() { return TensorShape.elementCount(self._shape); }
+
+	public bool isContiguous() { return TensorShape.isContiguous(self._shape, self._strides); }
+
+	public IGPUBuffer buffer() { return self.storage().buffer(); }
+
+	public long elementOffset() { return self._offset; }
+
+	/* The layout a kernel's settings describe. */
+	public StridedOperand operand() { return StridedOperand(self._shape, self._strides, self._offset); }
+
+	/* Library.ML.Tape's identity for a tensor it produced; 0 for any other. */
+	public int tapeId() { return self._tapeId; }
+
+	public void markTape(int id) { self._tapeId = id; }
+
+	/* ---- views ---- */
+
+	public Tensor reshape(Vector<int> shape) {
+		TensorShape.requireValid(shape, "Tensor.reshape");
+		if (TensorShape.elementCount(shape) != self.elementCount()) {
+			throw f"Tensor.reshape: {TensorShape.text(self._shape)} has {self.elementCount()} elements, {TensorShape.text(shape)} has {TensorShape.elementCount(shape)}";
+		}
+		if (!self.isContiguous()) { throw "Tensor.reshape: the view is not contiguous; take contiguous(batch) first"; }
+		return Tensor(self.storage(), self._type, shape, TensorShape.contiguousStrides(shape), self._offset);
+	}
+
+	public Tensor transpose(int axisA, int axisB) {
+		int first = TensorShape.normalizeAxis(axisA, self.rank(), "Tensor.transpose");
+		int second = TensorShape.normalizeAxis(axisB, self.rank(), "Tensor.transpose");
+		Vector<int> shape = self._shape.copy();
+		Vector<int> strides = self._strides.copy();
+		shape[first] = self._shape[second];
+		shape[second] = self._shape[first];
+		strides[first] = self._strides[second];
+		strides[second] = self._strides[first];
+		return Tensor(self.storage(), self._type, shape, strides, self._offset);
+	}
+
+	public Tensor slice(int axis, int start, int length) {
+		int normalized = TensorShape.normalizeAxis(axis, self.rank(), "Tensor.slice");
+		if (start < 0 || length <= 0 || start + length > self._shape[normalized]) {
+			throw f"Tensor.slice: [{start}, {start + length}) is outside axis {axis} of extent {self._shape[normalized]}";
+		}
+		Vector<int> shape = self._shape.copy();
+		shape[normalized] = length;
+		return Tensor(self.storage(), self._type, shape, self._strides, self._offset + (long)start * (long)self._strides[normalized]);
+	}
+
+	public Tensor select(int axis, int index) {
+		int normalized = TensorShape.normalizeAxis(axis, self.rank(), "Tensor.select");
+		if (index < 0 || index >= self._shape[normalized]) { throw f"Tensor.select: index {index} is outside axis {axis} of extent {self._shape[normalized]}"; }
+		Vector<int> shape = [];
+		Vector<int> strides = [];
+		for (int current = 0; current < self.rank(); current++) {
+			if (current != normalized) {
+				shape.push(self._shape[current]);
+				strides.push(self._strides[current]);
+			}
+		}
+		return Tensor(self.storage(), self._type, shape, strides, self._offset + (long)index * (long)self._strides[normalized]);
+	}
+
+	/* ---- copies ---- */
+
+	/* This view, when it is contiguous from element 0 of its storage;
+	 * otherwise a contiguous float copy recorded into `batch`. */
+	public Tensor contiguous(GPUCommandBatch batch) {
+		if (self.isContiguous() && self._offset == 0) { return self; }
+		self.requireType(TENSOR_FLOAT, "Tensor.contiguous");
+		Tensor result = Tensor.zeros(self.device(), self._shape, TENSOR_FLOAT);
+		self.copyInto(batch, result);
+		return result;
+	}
+
+	/* Records a copy of this float view into `destination`, a float view of
+	 * the same shape that may be strided. */
+	public void copyInto(GPUCommandBatch batch, Tensor destination) {
+		self.requireType(TENSOR_FLOAT, "Tensor.copyInto");
+		destination.requireType(TENSOR_FLOAT, "Tensor.copyInto");
+		if (!TensorShape.equal(self._shape, destination._shape)) { throw f"Tensor.copyInto: {TensorShape.text(self._shape)} into {TensorShape.text(destination._shape)}"; }
+		BroadcastSettings settings = KernelSettings.copy(self.operand(), destination.operand(), "Tensor.copyInto");
+		batch.dispatch(broadcastBinary, KernelSettings.index(self.elementCount(), "Tensor.copyInto"), settings, self.buffer(), self.buffer(), destination.buffer());
+	}
+
+	/* A new contiguous tensor of `type` with this tensor's values, converted
+	 * on the GPU: float to and from Float16 and BFloat16. */
+	public Tensor cast(GPUCommandBatch batch, TensorType type) {
+		Tensor result = Tensor.zeros(self.device(), self._shape, type);
+		if (self._type == type) {
+			if (type != TENSOR_FLOAT) { throw f"Tensor.cast: copying a {TensorTypes.name(type)} tensor needs a float view"; }
+			self.copyInto(batch, result);
+			return result;
+		}
+		Tensor source = self._type == TENSOR_FLOAT ? self.contiguous(batch) : self;
+		if (!source.isContiguous() || source._offset != 0) { throw "Tensor.cast: a 16-bit view must be contiguous from its first element"; }
+		int count = KernelSettings.index(self.elementCount(), "Tensor.cast");
+		if (self._type == TENSOR_FLOAT && type == TENSOR_BFLOAT16) {
+			batch.dispatch(floatToBFloat16, count, source.buffer(), result.buffer());
+		} else if (self._type == TENSOR_FLOAT && type == TENSOR_FLOAT16) {
+			batch.dispatch(floatToFloat16, count, source.buffer(), result.buffer());
+		} else if (self._type == TENSOR_BFLOAT16 && type == TENSOR_FLOAT) {
+			batch.dispatch(bfloat16ToFloat, count, source.buffer(), result.buffer());
+		} else if (self._type == TENSOR_FLOAT16 && type == TENSOR_FLOAT) {
+			batch.dispatch(float16ToFloat, count, source.buffer(), result.buffer());
+		} else {
+			throw f"Tensor.cast: no conversion from {TensorTypes.name(self._type)} to {TensorTypes.name(type)}; go through float";
+		}
+		return result;
+	}
+
+	/* Q4_0 or Q8_0 blocks decoded into a new tensor of `type`. */
+	public Tensor dequantize(GPUCommandBatch batch, TensorType type = TENSOR_FLOAT) {
+		if (!TensorTypes.isQuantized(self._type)) { throw f"Tensor.dequantize: a {TensorTypes.name(self._type)} tensor holds no blocks"; }
+		Tensor result = Tensor.zeros(self.device(), self._shape, TENSOR_FLOAT);
+		long blocks = (self.elementCount() + (long)TENSOR_BLOCK_WEIGHTS - 1) / (long)TENSOR_BLOCK_WEIGHTS;
+		if (self._type == TENSOR_Q4_0) {
+			batch.dispatch(dequantizeQ4, KernelSettings.index(blocks, "Tensor.dequantize"), self.blockWords(), result.buffer());
+		} else {
+			batch.dispatch(dequantizeQ8, KernelSettings.index(blocks, "Tensor.dequantize"), self.blockWords(), result.buffer());
+		}
+		if (type == TENSOR_FLOAT) { return result; }
+		return result.cast(batch, type);
+	}
+
+	/* The block words from this tensor's first block. */
+	private IGPUBuffer blockWords() {
+		if (self._offset != 0) { throw "Tensor.dequantize: a quantized tensor is read from its first block"; }
+		return self.buffer();
+	}
+
+	/* Bulk host writes into a contiguous float tensor from `elementOffset`. */
+	public void writeFloats(Array<float> values, long elementOffset = 0) {
+		self.requireType(TENSOR_FLOAT, "Tensor.writeFloats");
+		if (!self.isContiguous()) { throw "Tensor.writeFloats: the view is not contiguous"; }
+		if (elementOffset < 0 || elementOffset + (long)values.length > self.elementCount()) { throw f"Tensor.writeFloats: {values.length} values at {elementOffset} overrun {self.elementCount()} elements"; }
+		self.storage().floats("Tensor.writeFloats").write(values, 0, KernelSettings.index(self._offset + elementOffset, "Tensor.writeFloats"));
+	}
+
+	/* The values as floats, waiting for the GPU within the time limit. */
+	public Array<float> toFloats(long timeoutMilliseconds = 30000) {
+		if (TensorTypes.isQuantized(self._type) || !TensorTypes.isFloating(self._type)) { throw f"Tensor.toFloats: a {TensorTypes.name(self._type)} tensor has no float values; dequantize or read ints"; }
+		Tensor readable = self;
+		if (self._type != TENSOR_FLOAT || !self.isContiguous()) {
+			GPUCommandBatch batch = GPUCommandBatch.begin(self.device());
+			readable = self._type == TENSOR_FLOAT ? self.contiguous(batch) : self.cast(batch, TENSOR_FLOAT);
+			batch.submitAndWait(timeoutMilliseconds);
+		}
+		return readable.decodeFloats(timeoutMilliseconds);
+	}
+
+	/* A contiguous float view's values. */
+	private Array<float> decodeFloats(long timeoutMilliseconds) {
+		int count = KernelSettings.index(self.elementCount(), "Tensor.toFloats");
+		TensorStorage storage = self.storage();
+		if (storage.isWritable()) { return storage.floats("Tensor.toFloats").toArray(KernelSettings.index(self._offset, "Tensor.toFloats"), count, timeoutMilliseconds); }
+		Bytes bytes = storage.readBytes(self._offset * 4, (long)count * 4, timeoutMilliseconds);
+		Array<float> values = Array(count);
+		for (int index = 0; index < count; index++) { values[index] = BitPattern32.floatingPoint(bytes.readU32LE(index * 4)); }
+		return values;
+	}
+
+	public Array<int> toInts(long timeoutMilliseconds = 30000) {
+		self.requireType(TENSOR_INT, "Tensor.toInts");
+		if (!self.isContiguous()) { throw "Tensor.toInts: the view is not contiguous"; }
+		int count = KernelSettings.index(self.elementCount(), "Tensor.toInts");
+		TensorStorage storage = self.storage();
+		if (storage.isWritable()) { return storage.ints("Tensor.toInts").toArray(KernelSettings.index(self._offset, "Tensor.toInts"), count, timeoutMilliseconds); }
+		Bytes bytes = storage.readBytes(self._offset * 4, (long)count * 4, timeoutMilliseconds);
+		Array<int> values = Array(count);
+		for (int index = 0; index < count; index++) { values[index] = BitPattern32.signedInteger(bytes.readU32LE(index * 4)); }
+		return values;
+	}
+
+	/* The value of a one-element tensor. */
+	public float item(long timeoutMilliseconds = 30000) {
+		if (self.elementCount() != 1) { throw f"Tensor.item: the tensor has {self.elementCount()} elements"; }
+		return self.toFloats(timeoutMilliseconds)[0];
+	}
+
+	/* The contiguous values in the type's file encoding. */
+	public Bytes toBytes(long timeoutMilliseconds = 30000) {
+		Tensor readable = self;
+		if (!self.isContiguous()) {
+			GPUCommandBatch batch = GPUCommandBatch.begin(self.device());
+			readable = self.contiguous(batch);
+			batch.submitAndWait(timeoutMilliseconds);
+		}
+		long byteOffset = readable._offset * (long)TensorTypes.elementSize(readable._type);
+		return readable.storage().readBytes(byteOffset, TensorTypes.byteCount(readable._type, readable.elementCount()), timeoutMilliseconds);
+	}
+
+	/* Drops this view's reference to the storage; the storage closes when
+	 * no view holds it. */
+	public void close() { self._storage = null; }
+
+	private void requireType(TensorType type, string operation) {
+		if (self._type != type) { throw f"{operation}: the tensor is {TensorTypes.name(self._type)}, not {TensorTypes.name(type)}"; }
+	}
+}

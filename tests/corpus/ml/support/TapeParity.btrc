@@ -1,0 +1,46 @@
+/* One Tape computation's forward value and input gradients against the
+ * double reference, for the parity programs. The loss is
+ * sum(output * upstream) for a fixed random upstream, so each input's
+ * gradient is the reference rule applied to that upstream. */
+
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUDevice;
+import Library.ML.Tape;
+import Library.ML.Tensor;
+
+import ./MLChecks.btrc
+import ./Reference.btrc
+
+/* What a parity program computes on the tape. */
+interface IParityComputation {
+	Tensor forward(Tape tape, Vector<Tensor> inputs);
+}
+
+class TapeParity {
+	/* Runs `computation` on a tape of `computeType` and returns the output
+	 * and each input's gradient for `upstream`, in that order, as floats. */
+	class Vector<Tensor> run(GPUDevice device, TensorType computeType, IParityComputation computation, Vector<RefTensor> values, RefTensor upstream) {
+		Tape tape = Tape(device, computeType);
+		Vector<Parameter> parameters = [];
+		Vector<Tensor> inputs = [];
+		for (int index = 0; index < values.length; index++) {
+			Parameter parameter = Parameter(f"input{index}", MLChecks.tensor(device, values[index]));
+			parameters.push(parameter);
+			inputs.push(tape.parameter(parameter));
+		}
+		Tensor output = computation.forward(tape, inputs);
+		Tensor weighted = tape.multiply(output, tape.constant(MLChecks.tensor(device, upstream)));
+		int count = (int)weighted.elementCount();
+		tape.backward(tape.sum(tape.reshape(weighted, [count]), 0));
+		tape.flush();
+		Vector<Tensor> results = [output];
+		for parameter in parameters { results.push(parameter.gradient()); }
+		tape.close();
+		return results;
+	}
+
+	/* The tolerance of 9.5 for a compute type. */
+	class double tolerance(TensorType computeType) { return computeType == TENSOR_BFLOAT16 ? MLCHECKS_BFLOAT16 : MLCHECKS_FLOAT; }
+
+	class string suffix(TensorType computeType) { return computeType == TENSOR_BFLOAT16 ? " (BFloat16 storage)" : ""; }
+}

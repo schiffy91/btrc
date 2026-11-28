@@ -146,6 +146,75 @@ os = "linux"
 source = "UI/Native/Linux/Wayland/GPUWire.c"
 name = "libwayland-client.so.0"
 
+# The CUDA backend loads NVIDIA's driver library and cuBLAS, and Library.GPU.Collective
+# loads NCCL, at run time and only when a program asks for CUDA; nothing links them,
+# and a machine without them reports the backend unavailable.
+[[feature-loads]]
+dependency = "libcuda"
+os = "linux"
+source = "GPU/Cuda/CudaDriver.c"
+name = "libcuda.so.1"
+
+[[feature-loads]]
+dependency = "libcuda"
+os = "linux"
+source = "GPU/Cuda/CudaDriver.c"
+name = "libcuda.so"
+
+[[feature-loads]]
+dependency = "libcuda"
+os = "windows"
+source = "GPU/Cuda/CudaDriver.c"
+name = "nvcuda.dll"
+
+[[feature-loads]]
+dependency = "cublas"
+os = "linux"
+source = "GPU/Cuda/CudaDriver.c"
+name = "libcublas.so.13"
+
+[[feature-loads]]
+dependency = "cublas"
+os = "linux"
+source = "GPU/Cuda/CudaDriver.c"
+name = "libcublas.so.12"
+
+[[feature-loads]]
+dependency = "cublas"
+os = "linux"
+source = "GPU/Cuda/CudaDriver.c"
+name = "libcublas.so.11"
+
+[[feature-loads]]
+dependency = "cublas"
+os = "linux"
+source = "GPU/Cuda/CudaDriver.c"
+name = "libcublas.so"
+
+[[feature-loads]]
+dependency = "cublas"
+os = "windows"
+source = "GPU/Cuda/CudaDriver.c"
+name = "cublas64_13.dll"
+
+[[feature-loads]]
+dependency = "cublas"
+os = "windows"
+source = "GPU/Cuda/CudaDriver.c"
+name = "cublas64_12.dll"
+
+[[feature-loads]]
+dependency = "cublas"
+os = "windows"
+source = "GPU/Cuda/CudaDriver.c"
+name = "cublas64_11.dll"
+
+[[feature-loads]]
+dependency = "nccl"
+os = "linux"
+source = "GPU/Cuda/CudaCollective.c"
+name = "libnccl.so.2"
+
 # Readable names for the raw records a dependency shows up as.
 [[dependencies]]
 name = "libsodium"

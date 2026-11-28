@@ -1,0 +1,141 @@
+// BTRC_TEST_REQUIRES: gpu
+/* A GGUF file's metadata and tensors read through GGUFFile: shapes are
+ * row-major, float and integer tensors load equal, quantized tensors stay
+ * quantized, and a 16 KiB-aligned file maps without a copy where the device
+ * shares host memory. */
+
+import Library.Core.Bytes;
+import Library.Core.Bytes.BitPattern;
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUDevice;
+import Library.ML.GGUF;
+import Library.ML.GGUFHeader;
+import Library.ML.Tensor;
+import Library.Testing;
+
+import ./support/GGUFBuilder.btrc
+
+class ReadCases {
+	class Bytes floatBytes(Vector<float> values) {
+		Bytes bytes = Bytes();
+		for value in values { bytes.appendU32LE(BitPattern32.fromFloatingPoint(value)); }
+		return bytes;
+	}
+
+	class Bytes intBytes(Vector<int> values) {
+		Bytes bytes = Bytes();
+		for value in values { bytes.appendU32LE(BitPattern32.fromSignedInteger(value)); }
+		return bytes;
+	}
+
+	class Bytes shortBytes(Vector<int> values) {
+		Bytes bytes = Bytes();
+		for value in values { bytes.appendU16LE(value); }
+		return bytes;
+	}
+
+	class void expectFloats(Tensor tensor, Vector<float> expected, string label) {
+		Array<float> actual = tensor.toFloats();
+		Expect.intEq(actual.length, expected.length, label);
+		for (int index = 0; index < expected.length; index++) { Expect.isTrue(actual.get(index) == expected.get(index), f"{label} element {index}"); }
+	}
+
+	class void expectShape(Vector<int> actual, Vector<int> expected, string label) {
+		Expect.intEq(actual.length, expected.length, label);
+		for (int axis = 0; axis < expected.length; axis++) { Expect.intEq(actual.get(axis), expected.get(axis), f"{label} axis {axis}"); }
+	}
+
+	class string refusal(GGUFFile file, GPUDevice device, string name) {
+		try {
+			file.load(device, name);
+		} catch (string error) {
+			return error;
+		}
+		return "";
+	}
+}
+
+int main() {
+	GPUDevice device = GPUDevice.open();
+	TestDir directory = TestDir("btrc-ml-gguf-");
+	Vector<float> weights = [1.0f, -2.5f, 3.25f, 0.001f, 1024.0f, -0.0f];
+	Vector<int> ids = [-7, 0, 65536, 2147483647];
+
+	GGUFBuilder builder = GGUFBuilder(16384);
+	builder.addString("general.architecture", "llama");
+	builder.addUInt32("llama.block_count", 12u);
+	builder.addInt32("llama.offset", -3);
+	builder.addFloat32("llama.rope.freq_base", 10000.0f);
+	builder.addBool("llama.causal", true);
+	builder.addStrings("tokenizer.ggml.tokens", ["<s>", "</s>", "hello"]);
+	builder.addTensor("weight", [2, 3], GGML_TYPE_F32, ReadCases.floatBytes(weights));
+	builder.addTensor("ids", [4], GGML_TYPE_I32, ReadCases.intBytes(ids));
+	builder.addTensor("half", [3], GGML_TYPE_F16, ReadCases.shortBytes([0x3800, 0xC000, 0x3C00]));
+	builder.addTensor("brain", [1, 2], GGML_TYPE_BF16, ReadCases.shortBytes([0x3F80, 0xC000]));
+	builder.addTensor("q4", [2, 32], GGML_TYPE_Q4_0, Bytes.zeros(36));
+	builder.addTensor("q8", [32], GGML_TYPE_Q8_0, Bytes.zeros(34));
+	builder.addTensor("signed", [4], GGML_TYPE_I8, Bytes.zeros(4));
+	string path = directory.writeBytes("model.gguf", builder.build(true));
+
+	GGUFFile file = GGUFFile.open(path);
+	Expect.strEq(file.names().join(","), "weight,ids,half,brain,q4,q8,signed");
+	string? architecture = file.metadataString("general.architecture");
+	Expect.isTrue(architecture != null && architecture == "llama");
+	Expect.isTrue(file.metadataString("absent") == null);
+	Expect.isTrue(file.hasMetadata("llama.block_count"));
+	Expect.isFalse(file.hasMetadata("absent"));
+	Expect.intEq(file.metadataInteger("llama.block_count"), 12LL);
+	Expect.intEq(file.metadataInteger("llama.offset"), -3LL);
+	Expect.intEq(file.metadataInteger("llama.causal"), 1LL);
+	Expect.intEq(file.metadataInteger("absent", 5), 5LL);
+	Expect.isTrue(file.metadataNumber("llama.rope.freq_base") == 10000.0);
+	Expect.isTrue(file.metadataNumber("llama.block_count") == 12.0);
+	Expect.isTrue(file.metadataNumber("absent", 0.5) == 0.5);
+	Expect.strEq(file.metadataStrings("tokenizer.ggml.tokens").join("|"), "<s>|</s>|hello");
+	Expect.intEq(file.metadataStrings("absent").length, 0LL);
+	print("PASS: metadata reads by type, with absence told apart");
+
+	ReadCases.expectShape(file.shapeOf("weight"), [2, 3], "weight shape");
+	ReadCases.expectShape(file.shapeOf("brain"), [1, 2], "brain shape");
+	ReadCases.expectShape(file.shapeOf("q4"), [2, 32], "q4 shape");
+	Expect.isTrue(file.typeOf("weight") == TENSOR_FLOAT);
+	Expect.isTrue(file.typeOf("ids") == TENSOR_INT);
+	Expect.isTrue(file.typeOf("half") == TENSOR_FLOAT16);
+	Expect.isTrue(file.typeOf("brain") == TENSOR_BFLOAT16);
+	Expect.isTrue(file.typeOf("q4") == TENSOR_Q4_0);
+	Expect.isTrue(file.typeOf("q8") == TENSOR_Q8_0);
+	print("PASS: tensors list with row-major shapes and their types");
+
+	Tensor weight = file.load(device, "weight");
+	ReadCases.expectShape(weight.shape(), [2, 3], "loaded weight shape");
+	ReadCases.expectFloats(weight, weights, "weight");
+	Array<int> loadedIds = file.load(device, "ids").toInts();
+	for (int index = 0; index < ids.length; index++) { Expect.intEq(loadedIds.get(index), ids.get(index), f"ids element {index}"); }
+	ReadCases.expectFloats(file.load(device, "half"), [0.5f, -2.0f, 1.0f], "half");
+	ReadCases.expectFloats(file.load(device, "brain"), [1.0f, -2.0f], "brain");
+	print("PASS: float, half, brain-float and integer tensors load equal");
+
+	Tensor q4 = file.load(device, "q4");
+	Expect.isTrue(q4.type() == TENSOR_Q4_0, "a quantized tensor stays quantized");
+	ReadCases.expectShape(q4.shape(), [2, 32], "loaded q4 shape");
+	Expect.intEq(q4.elementCount(), 64LL);
+	Expect.isTrue(file.load(device, "q8").type() == TENSOR_Q8_0);
+	Expect.contains(ReadCases.refusal(file, device, "signed"), "has type I8, which Library.ML has no tensor type for");
+	Expect.contains(ReadCases.refusal(file, device, "absent"), "no tensor named 'absent'");
+	print("PASS: quantized tensors stay quantized and unsupported types are refused");
+
+	/* general.alignment is 16384, so every tensor starts on a page. */
+	if (device.supports(GPU_FEATURE_HOST_NO_COPY)) {
+		Expect.isTrue(file.loadedWithoutCopy("weight"), "a page-aligned tensor maps without a copy");
+		Expect.isTrue(file.loadedWithoutCopy("q4"), "page-aligned blocks map without a copy");
+	}
+	Expect.isFalse(file.loadedWithoutCopy("signed"), "a refused load mapped nothing");
+	print("PASS: page-aligned tensors map without a copy where the device shares host memory");
+
+	file.close();
+	file.close();
+	Expect.contains(ReadCases.refusal(file, device, "weight"), "the GGUF file is closed");
+	print("PASS: a closed file refuses use and closes twice");
+	return 0;
+}

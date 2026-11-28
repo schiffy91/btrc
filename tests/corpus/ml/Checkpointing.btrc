@@ -1,0 +1,75 @@
+// BTRC_TEST_REQUIRES: gpu
+/* Tape.checkpoint recomputes its block in backward: the gradients of the
+ * block's parameters and of its input equal those of the same computation
+ * recorded in full. docs/design/gpu-native.md 9.5. */
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUDevice;
+import Library.ML.Tape;
+import Library.ML.Tensor;
+import Library.Testing;
+
+import ./support/MLChecks.btrc
+import ./support/Reference.btrc
+
+class MlpBlock implements ICheckpointBlock {
+	public Parameter up;
+	public Parameter down;
+	public Parameter norm;
+
+	public MlpBlock(Parameter up, Parameter down, Parameter norm) {
+		self.up = up;
+		self.down = down;
+		self.norm = norm;
+	}
+
+	public Tensor forward(Tape tape, Tensor input) {
+		Tensor normed = tape.rmsNorm(input, tape.parameter(self.norm));
+		return tape.add(input, tape.matmul(tape.gelu(tape.matmul(normed, tape.parameter(self.up))), tape.parameter(self.down)));
+	}
+}
+
+class CheckpointRun {
+	/* The gradients of the input and the three parameters of
+	 * sum(block(block(x)) * w), with or without checkpoints. */
+	class Vector<Array<float>> gradients(GPUDevice device, RefTensor x, RefTensor weights, MlpBlock block, bool checkpoint) {
+		Tape tape = Tape(device);
+		Parameter input = Parameter("x", MLChecks.tensor(device, x));
+		Tensor value = tape.parameter(input);
+		for (int pass = 0; pass < 2; pass++) { value = checkpoint ? tape.checkpoint(block, value) : block.forward(tape, value); }
+		Tensor weighted = tape.multiply(value, tape.constant(MLChecks.tensor(device, weights)));
+		int count = (int)weighted.elementCount();
+		tape.backward(tape.sum(tape.reshape(weighted, [count]), 0));
+		tape.flush();
+		Vector<Array<float>> result = [input.gradient().toFloats(), block.up.gradient().toFloats(), block.down.gradient().toFloats(), block.norm.gradient().toFloats()];
+		tape.close();
+		return result;
+	}
+}
+
+int main() {
+	GPUDevice? device = MLChecks.open();
+	if (device == null) {
+		print("SKIP: requires a GPU device");
+		return MLCHECKS_SKIP;
+	}
+	RefRandom random = RefRandom(73ULL);
+	RefTensor x = random.tensor([6, 8], -1.0, 1.0);
+	RefTensor weights = random.tensor([6, 8], -1.0, 1.0);
+	RefTensor up = random.tensor([8, 16], -0.3, 0.3);
+	RefTensor down = random.tensor([16, 8], -0.3, 0.3);
+	RefTensor norm = random.tensor([8], 0.5, 1.5);
+	MlpBlock plain = MlpBlock(Parameter("up", MLChecks.tensor(device, up)), Parameter("down", MLChecks.tensor(device, down)), Parameter("norm", MLChecks.tensor(device, norm)));
+	MlpBlock rerun = MlpBlock(Parameter("up", MLChecks.tensor(device, up)), Parameter("down", MLChecks.tensor(device, down)), Parameter("norm", MLChecks.tensor(device, norm)));
+	Vector<Array<float>> full = CheckpointRun.gradients(device, x, weights, plain, false);
+	Vector<Array<float>> recomputed = CheckpointRun.gradients(device, x, weights, rerun, true);
+	Vector<string> names = ["input", "up", "down", "norm"];
+	for (int index = 0; index < 4; index++) {
+		RefTensor want = RefTensor.fromFloats([full[index].length], full[index]);
+		double worst = RefCompare.worstError(recomputed[index], want, 1.0e-6, 1.0e-6);
+		Expect.isTrue(worst <= 1.0, f"the {names[index]} gradient differs by {worst} tolerances");
+		print(f"PASS: the {names[index]} gradient through checkpoints equals the full record");
+	}
+	return 0;
+}

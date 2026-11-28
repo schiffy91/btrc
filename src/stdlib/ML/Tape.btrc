@@ -1,0 +1,755 @@
+/* Reverse-mode automatic differentiation on the GPU (docs/design/gpu-native.md 7).
+ *
+ * Every operation dispatches its forward kernels into the tape's current
+ * batch, returns a new contiguous tensor and, while recording, appends a
+ * node naming its inputs. `backward` walks the nodes in reverse, dispatching
+ * each rule's kernels; the rules are those of the double-precision reference
+ * in tests/corpus/ml/support/Reference.btrc. Gradients are float tensors
+ * keyed by the tape identity of the value they belong to, accumulated where
+ * a value feeds several operations, and added into each Parameter's
+ * gradient at the end.
+ *
+ * Results land on the GPU when the batch runs: call `flush` before reading a
+ * tensor the tape produced. One tape, one thread.
+ *
+ * Mixed precision. With computeType TENSOR_BFLOAT16 every operation's output
+ * is stored as BFloat16. An input is converted to float before its kernel
+ * and keeps its tape identity, so gradients, which are float, flow through
+ * the conversion unchanged. */
+
+import Library.Core.Bytes.BitPattern;
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Math.Math;
+import Library.GPU.Blas;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.ML.KernelMath;
+import Library.ML.KernelSettings;
+import Library.ML.Kernels;
+import Library.ML.Tensor;
+import Library.ML.TensorShape;
+
+/* A trainable tensor: its value, its accumulated gradient and, for mixed
+ * precision, the float master copy the optimizer updates. */
+class Parameter {
+	private string _name;
+	private Tensor _value;
+	private Tensor _gradient;
+	private Tensor? _master;
+
+	public Parameter(string name, Tensor value, bool keepFloatMaster = false) {
+		if (!TensorTypes.isFloating(value.type())) { throw f"Parameter '{name}': a {TensorTypes.name(value.type())} tensor cannot be trained"; }
+		if (!value.isContiguous() || value.elementOffset() != 0) { throw f"Parameter '{name}': the value must be contiguous from its first element"; }
+		self._name = name;
+		self._value = value;
+		self._gradient = Tensor.zeros(value.device(), value.shape(), TENSOR_FLOAT);
+		self._master = null;
+		if (keepFloatMaster && value.type() != TENSOR_FLOAT) {
+			GPUCommandBatch batch = GPUCommandBatch.begin(value.device());
+			self._master = value.cast(batch, TENSOR_FLOAT);
+			batch.submitAndWait();
+		}
+	}
+
+	public string name() { return self._name; }
+
+	public Tensor value() { return self._value; }
+
+	public Tensor gradient() { return self._gradient; }
+
+	public Tensor? master() { return self._master; }
+
+	public void zeroGradient(GPUCommandBatch batch) { TapeKernels.fill(batch, self._gradient, 0.0f); }
+}
+
+interface ICheckpointBlock {
+	Tensor forward(Tape tape, Tensor input);
+}
+
+const int TAPE_ADD = 0;
+const int TAPE_SUBTRACT = 1;
+const int TAPE_MULTIPLY = 2;
+const int TAPE_DIVIDE = 3;
+const int TAPE_SCALE = 4;
+const int TAPE_MATMUL = 5;
+const int TAPE_RESHAPE = 6;
+const int TAPE_TRANSPOSE = 7;
+const int TAPE_CONCATENATE = 8;
+const int TAPE_SUM = 9;
+const int TAPE_SILU = 10;
+const int TAPE_GELU = 11;
+const int TAPE_SOFTMAX = 12;
+const int TAPE_RMS_NORM = 13;
+const int TAPE_LAYER_NORM = 14;
+const int TAPE_ROPE = 15;
+const int TAPE_EMBEDDING = 16;
+const int TAPE_ATTENTION = 17;
+const int TAPE_CROSS_ENTROPY = 18;
+const int TAPE_CHECKPOINT = 19;
+
+/* One recorded operation. `inputs` are the forward operands as stored;
+ * `saved` holds what the backward rule needs beyond them. */
+class TapeNode {
+	public int operation;
+	public Vector<Tensor> inputs;
+	public Tensor output;
+	public Vector<Tensor> saved;
+	public int axis;
+	public int secondAxis;
+	public bool flag;
+	public float scalar;
+	public float secondScalar;
+	public ICheckpointBlock? block;
+
+	public TapeNode(int operation, Vector<Tensor> inputs, Tensor output) {
+		self.operation = operation;
+		self.inputs = inputs;
+		self.output = output;
+		self.saved = [];
+		self.axis = 0;
+		self.secondAxis = 0;
+		self.flag = false;
+		self.scalar = 0.0f;
+		self.secondScalar = 0.0f;
+		self.block = null;
+	}
+}
+
+/* The launches the tape's rules share, each recorded into a batch. Every
+ * tensor here is float. */
+class TapeKernels {
+	class int count(Tensor tensor, string operation) { return KernelSettings.index(tensor.elementCount(), operation); }
+
+	class void fill(GPUCommandBatch batch, Tensor target, float value) { batch.dispatch(fillFloats, TapeKernels.count(target, "fill"), value, target.buffer()); }
+
+	class Tensor zeros(GPUDevice device, Vector<int> shape) { return Tensor.zeros(device, shape, TENSOR_FLOAT); }
+
+	/* left op right with broadcasting, into a new tensor. */
+	class Tensor binary(GPUCommandBatch batch, int operation, Tensor left, Tensor right, string label) {
+		Tensor result = TapeKernels.zeros(left.device(), TensorShape.broadcast(left.shape(), right.shape(), label));
+		BroadcastSettings settings = KernelSettings.broadcast(operation, left.operand(), right.operand(), result.operand(), label);
+		batch.dispatch(broadcastBinary, TapeKernels.count(result, label), settings, left.buffer(), right.buffer(), result.buffer());
+		return result;
+	}
+
+	/* `source` broadcast to `shape`, into a new tensor. */
+	class Tensor expand(GPUCommandBatch batch, Tensor source, Vector<int> shape) {
+		Tensor result = TapeKernels.zeros(source.device(), shape);
+		BroadcastSettings settings = KernelSettings.broadcast(ML_BROADCAST_MAXIMUM, source.operand(), source.operand(), result.operand(), "expand");
+		batch.dispatch(broadcastBinary, TapeKernels.count(result, "expand"), settings, source.buffer(), source.buffer(), result.buffer());
+		return result;
+	}
+
+	class Tensor scaled(GPUCommandBatch batch, Tensor input, float scale) {
+		Tensor result = TapeKernels.zeros(input.device(), input.shape());
+		batch.dispatch(scaleAdd, TapeKernels.count(input, "scale"), scale, 0.0f, input.buffer(), result.buffer());
+		return result;
+	}
+
+	/* The sum over `axis` of a contiguous input, times `scale`. */
+	class Tensor sum(GPUCommandBatch batch, Tensor input, int axis, bool keepDimension, float scale) {
+		Tensor result = TapeKernels.zeros(input.device(), TensorShape.reduced(input.shape(), axis, keepDimension));
+		ReduceSettings settings = KernelSettings.reduce(input.shape(), axis, input.elementOffset(), scale, 0);
+		batch.dispatch(reduceSum, TapeKernels.count(result, "sum"), settings, input.buffer(), result.buffer());
+		return result;
+	}
+
+	/* A gradient of the broadcast shape summed down to `shape`. */
+	class Tensor reduceTo(GPUCommandBatch batch, Tensor gradient, Vector<int> shape) {
+		if (TensorShape.equal(gradient.shape(), shape)) { return gradient; }
+		Tensor current = gradient;
+		for axis in TensorShape.stretchedAxes(shape, gradient.shape()) { current = TapeKernels.sum(batch, current, axis, true, 1.0f); }
+		return current.reshape(shape);
+	}
+
+	/* target += source, both contiguous float of one shape. */
+	class void accumulate(GPUCommandBatch batch, Tensor target, Tensor source) { batch.dispatch(accumulate, TapeKernels.count(source, "accumulate"), 1.0f, source.buffer(), target.buffer()); }
+
+	/* A zeroed fixed-point accumulator of two words per element. */
+	class GPUBuffer<uint> bits(GPUDevice device, long elementCount) {
+		GPUBuffer<uint> bits = new GPUBuffer<uint>(device, KernelSettings.index(2 * elementCount, "gradient accumulator"));
+		bits.clearZero();
+		return bits;
+	}
+
+	/* A float tensor of `shape` holding the accumulator's values. */
+	class Tensor folded(GPUCommandBatch batch, GPUDevice device, GPUBuffer<uint> bits, Vector<int> shape) {
+		Tensor result = TapeKernels.zeros(device, shape);
+		batch.dispatch(accumulateBits, TapeKernels.count(result, "fold"), 1.0f, bits, result.buffer());
+		return result;
+	}
+
+	/* c = op(a) op(b) for contiguous [m, k] x [k, n] operands, batched over
+	 * the first axis of rank-3 operands; a rank-2 b is shared by every batch. */
+	class Tensor matmul(GPUCommandBatch batch, Tensor a, Tensor b, bool transposeA, bool transposeB) {
+		int aRows = a.dimension(-2);
+		int aColumns = a.dimension(-1);
+		int bRows = b.dimension(-2);
+		int bColumns = b.dimension(-1);
+		int m = transposeA ? aColumns : aRows;
+		int n = transposeB ? bRows : bColumns;
+		if (a.rank() == 3 && b.rank() == 2 && !transposeA) {
+			int rows = a.dimension(0) * aRows;
+			Tensor flat = TapeKernels.matmul(batch, a.reshape([rows, aColumns]), b, false, transposeB);
+			return flat.reshape([a.dimension(0), aRows, n]);
+		}
+		if (a.rank() != b.rank() || a.rank() < 2 || a.rank() > 3) { throw "Tape.matmul: operands must be [m, k] x [k, n], [b, m, k] x [b, k, n] or [b, m, k] x [k, n]"; }
+		Vector<int> shape = a.rank() == 3 ? [a.dimension(0), m, n] : [m, n];
+		Tensor result = TapeKernels.zeros(a.device(), shape);
+		BlasMatrix left = BlasMatrix(a.buffer(), aRows, aColumns, a.elementOffset(), 0, transposeA);
+		BlasMatrix right = BlasMatrix(b.buffer(), bRows, bColumns, b.elementOffset(), 0, transposeB);
+		BlasMatrix output = BlasMatrix(result.buffer(), m, n);
+		if (a.rank() == 3) {
+			if (a.dimension(0) != b.dimension(0)) { throw "Tape.matmul: batched operands differ in their batch extent"; }
+			Blas.gemmBatched(batch, BLAS_FLOAT, a.dimension(0), left, (long)aRows * (long)aColumns, right, (long)bRows * (long)bColumns, output, (long)m * (long)n);
+		} else {
+			Blas.gemm(batch, BLAS_FLOAT, left, right, output);
+		}
+		return result;
+	}
+}
+
+class Tape {
+	private GPUDevice _device;
+	private TensorType _computeType;
+	private GPUCommandBatch? _batch;
+	private Vector<TapeNode> _nodes;
+	private Map<int, Parameter> _parameters;
+	private int _nextId;
+	private bool _recording;
+
+	public Tape(GPUDevice device, TensorType computeType = TENSOR_FLOAT) {
+		if (computeType != TENSOR_FLOAT && computeType != TENSOR_BFLOAT16) { throw "Tape: the compute type is TENSOR_FLOAT or TENSOR_BFLOAT16"; }
+		self._device = device;
+		self._computeType = computeType;
+		self._batch = null;
+		self._nodes = [];
+		self._parameters = {};
+		self._nextId = 0;
+		self._recording = true;
+	}
+
+	public GPUDevice device() { return self._device; }
+
+	/* The batch operations record into, begun on first use. */
+	private GPUCommandBatch batch() {
+		GPUCommandBatch? batch = self._batch;
+		if (batch == null) {
+			GPUCommandBatch begun = GPUCommandBatch.begin(self._device);
+			self._batch = begun;
+			return begun;
+		}
+		return batch;
+	}
+
+	private Tensor track(Tensor tensor) {
+		self._nextId = self._nextId + 1;
+		tensor.markTape(self._nextId);
+		return tensor;
+	}
+
+	/* The tracked value of a Parameter: gradients reaching it are added into
+	 * the parameter's gradient by `backward`. */
+	public Tensor parameter(Parameter parameter) {
+		Tensor value = parameter.value();
+		Tensor tracked = self.track(value.reshape(value.shape()));
+		self._parameters.put(tracked.tapeId(), parameter);
+		return tracked;
+	}
+
+	/* A tracked value no gradient is kept for. */
+	public Tensor constant(Tensor value) { return self.track(value.reshape(value.shape())); }
+
+	/* A float, contiguous version of an operand, with its tape identity. */
+	private Tensor floatOf(Tensor value) {
+		Tensor converted = value;
+		if (value.type() != TENSOR_FLOAT) {
+			converted = value.cast(self.batch(), TENSOR_FLOAT);
+		} else if (!value.isContiguous() || value.elementOffset() != 0) {
+			converted = value.contiguous(self.batch());
+		}
+		if (converted != value) { converted.markTape(value.tapeId()); }
+		return converted;
+	}
+
+	/* An operation's float result as the tape stores it. */
+	private Tensor stored(Tensor result) {
+		if (self._computeType == TENSOR_FLOAT) { return result; }
+		return result.cast(self.batch(), self._computeType);
+	}
+
+	/* Records `node` when recording, and gives its output an identity. */
+	private Tensor record(TapeNode node, Tensor result) {
+		Tensor output = self.track(self.stored(result));
+		node.output = output;
+		if (self._recording) { self._nodes.push(node); }
+		return output;
+	}
+
+	private TapeNode node(int operation, Vector<Tensor> inputs) { return TapeNode(operation, inputs, inputs[0]); }
+
+	/* ---- elementwise ---- */
+
+	private Tensor binary(int operation, int kernelOperation, Tensor a, Tensor b, string label) {
+		Tensor result = TapeKernels.binary(self.batch(), kernelOperation, self.floatOf(a), self.floatOf(b), label);
+		return self.record(self.node(operation, [a, b]), result);
+	}
+
+	public Tensor add(Tensor a, Tensor b) { return self.binary(TAPE_ADD, ML_BROADCAST_ADD, a, b, "Tape.add"); }
+
+	public Tensor subtract(Tensor a, Tensor b) { return self.binary(TAPE_SUBTRACT, ML_BROADCAST_SUBTRACT, a, b, "Tape.subtract"); }
+
+	public Tensor multiply(Tensor a, Tensor b) { return self.binary(TAPE_MULTIPLY, ML_BROADCAST_MULTIPLY, a, b, "Tape.multiply"); }
+
+	public Tensor divide(Tensor a, Tensor b) { return self.binary(TAPE_DIVIDE, ML_BROADCAST_DIVIDE, a, b, "Tape.divide"); }
+
+	public Tensor scale(Tensor a, float factor) {
+		TapeNode node = self.node(TAPE_SCALE, [a]);
+		node.scalar = factor;
+		return self.record(node, TapeKernels.scaled(self.batch(), self.floatOf(a), factor));
+	}
+
+	/* ---- matrices and shapes ---- */
+
+	/* [m, k] x [k, n], [b, m, k] x [b, k, n], or [b, m, k] x [k, n] through
+	 * Library.GPU.Blas. */
+	public Tensor matmul(Tensor a, Tensor b) {
+		Tensor result = TapeKernels.matmul(self.batch(), self.floatOf(a), self.floatOf(b), false, false);
+		return self.record(self.node(TAPE_MATMUL, [a, b]), result);
+	}
+
+	/* A view: no copy. */
+	public Tensor reshape(Tensor a, Vector<int> shape) { return self.record(self.node(TAPE_RESHAPE, [a]), self.floatOf(a).reshape(shape)); }
+
+	public Tensor transpose(Tensor a, int axisA, int axisB) {
+		TapeNode node = self.node(TAPE_TRANSPOSE, [a]);
+		node.axis = axisA;
+		node.secondAxis = axisB;
+		return self.record(node, self.floatOf(a).transpose(axisA, axisB).contiguous(self.batch()));
+	}
+
+	public Tensor concatenate(Vector<Tensor> parts, int axis) {
+		if (parts.length == 0) { throw "Tape.concatenate: no parts"; }
+		int normalized = TensorShape.normalizeAxis(axis, parts[0].rank(), "Tape.concatenate");
+		Vector<int> shape = parts[0].shape();
+		int total = 0;
+		for part in parts {
+			Vector<int> partShape = part.shape();
+			partShape[normalized] = shape[normalized];
+			if (!TensorShape.equal(partShape, shape)) { throw "Tape.concatenate: parts differ beyond the joined axis"; }
+			total = total + part.dimension(normalized);
+		}
+		shape[normalized] = total;
+		Tensor result = TapeKernels.zeros(self._device, shape);
+		int start = 0;
+		for part in parts {
+			int extent = part.dimension(normalized);
+			self.floatOf(part).copyInto(self.batch(), result.slice(normalized, start, extent));
+			start = start + extent;
+		}
+		TapeNode node = self.node(TAPE_CONCATENATE, parts);
+		node.axis = normalized;
+		return self.record(node, result);
+	}
+
+	/* ---- reductions ---- */
+
+	public Tensor sum(Tensor a, int axis, bool keepDimension = false) { return self.reduce(a, axis, keepDimension, false); }
+
+	public Tensor mean(Tensor a, int axis, bool keepDimension = false) { return self.reduce(a, axis, keepDimension, true); }
+
+	private Tensor reduce(Tensor a, int axis, bool keepDimension, bool mean) {
+		int normalized = TensorShape.normalizeAxis(axis, a.rank(), mean ? "Tape.mean" : "Tape.sum");
+		float factor = mean ? 1.0f / (float)a.dimension(normalized) : 1.0f;
+		TapeNode node = self.node(TAPE_SUM, [a]);
+		node.axis = normalized;
+		node.flag = keepDimension;
+		node.scalar = factor;
+		return self.record(node, TapeKernels.sum(self.batch(), self.floatOf(a), normalized, keepDimension, factor));
+	}
+
+	/* ---- activations ---- */
+
+	public Tensor silu(Tensor a) {
+		Tensor input = self.floatOf(a);
+		Tensor result = TapeKernels.zeros(self._device, a.shape());
+		self.batch().dispatch(siluForward, TapeKernels.count(result, "Tape.silu"), input.buffer(), result.buffer());
+		return self.record(self.node(TAPE_SILU, [a]), result);
+	}
+
+	public Tensor gelu(Tensor a) {
+		Tensor input = self.floatOf(a);
+		Tensor result = TapeKernels.zeros(self._device, a.shape());
+		self.batch().dispatch(geluForward, TapeKernels.count(result, "Tape.gelu"), input.buffer(), result.buffer());
+		return self.record(self.node(TAPE_GELU, [a]), result);
+	}
+
+	/* Over `axis`; an axis other than the last goes through two transposes. */
+	public Tensor softmax(Tensor a, int axis = -1) {
+		int normalized = TensorShape.normalizeAxis(axis, a.rank(), "Tape.softmax");
+		if (normalized != a.rank() - 1) { return self.transpose(self.softmax(self.transpose(a, normalized, -1), -1), normalized, -1); }
+		Tensor input = self.floatOf(a);
+		Tensor result = TapeKernels.zeros(self._device, a.shape());
+		NormSettings settings = KernelSettings.rows(a.shape(), 0.0f);
+		self.batch().dispatch(softmaxForward, settings.rowCount, settings, input.buffer(), result.buffer());
+		TapeNode node = self.node(TAPE_SOFTMAX, [a]);
+		node.saved.push(result);
+		return self.record(node, result);
+	}
+
+	/* ---- normalization over the last axis ---- */
+
+	public Tensor rmsNorm(Tensor a, Tensor weight, float epsilon = 1e-6f) {
+		Tensor input = self.floatOf(a);
+		Tensor result = TapeKernels.zeros(self._device, a.shape());
+		NormSettings settings = KernelSettings.rows(a.shape(), epsilon);
+		Tensor inverseRms = TapeKernels.zeros(self._device, [settings.rowCount]);
+		self.batch().dispatch(rmsNormForward, settings.rowCount, settings, input.buffer(), self.floatOf(weight).buffer(), result.buffer(), inverseRms.buffer());
+		TapeNode node = self.node(TAPE_RMS_NORM, [a, weight]);
+		node.scalar = epsilon;
+		node.saved.push(inverseRms);
+		return self.record(node, result);
+	}
+
+	public Tensor layerNorm(Tensor a, Tensor weight, Tensor bias, float epsilon = 1e-5f) {
+		Tensor input = self.floatOf(a);
+		Tensor result = TapeKernels.zeros(self._device, a.shape());
+		NormSettings settings = KernelSettings.rows(a.shape(), epsilon);
+		Tensor statistics = TapeKernels.zeros(self._device, [2 * settings.rowCount]);
+		self.batch().dispatch(layerNormForward, settings.rowCount, settings, input.buffer(), self.floatOf(weight).buffer(), self.floatOf(bias).buffer(), result.buffer(), statistics.buffer());
+		TapeNode node = self.node(TAPE_LAYER_NORM, [a, weight, bias]);
+		node.scalar = epsilon;
+		node.saved.push(statistics);
+		return self.record(node, result);
+	}
+
+	/* ---- positions, tokens and attention ---- */
+
+	/* Rotates pairs (2i, 2i + 1) of the last axis; a row's position is its
+	 * index along the second-to-last axis plus `positionOffset`. */
+	public Tensor rope(Tensor a, int positionOffset = 0, float base = 10000.0f) {
+		if (a.rank() < 2 || a.dimension(-1) % 2 != 0) { throw "Tape.rope: the last axis must have an even extent and a position axis before it"; }
+		Tensor result = self.rotated(self.floatOf(a), positionOffset, base, 1.0f);
+		TapeNode node = self.node(TAPE_ROPE, [a]);
+		node.axis = positionOffset;
+		node.scalar = base;
+		return self.record(node, result);
+	}
+
+	private Tensor rotated(Tensor input, int positionOffset, float base, float direction) {
+		Tensor result = TapeKernels.expand(self.batch(), input, input.shape());
+		RopeSettings settings = KernelSettings.rope(input.shape(), positionOffset, base, direction);
+		self.batch().dispatch(ropeApply, TapeKernels.count(input, "Tape.rope") / 2, settings, result.buffer());
+		return result;
+	}
+
+	/* Rows of `table` ([vocabulary, width]) for an int tensor of token ids;
+	 * the result has the ids' shape plus the width. */
+	public Tensor embedding(Tensor table, Tensor tokenIds) {
+		if (tokenIds.type() != TENSOR_INT || !tokenIds.isContiguous() || tokenIds.elementOffset() != 0) { throw "Tape.embedding: the token ids are an int tensor contiguous from its first element"; }
+		if (table.rank() != 2) { throw "Tape.embedding: the table is [vocabulary, width]"; }
+		Vector<int> shape = tokenIds.shape();
+		shape.push(table.dimension(1));
+		Tensor result = TapeKernels.zeros(self._device, shape);
+		EmbeddingSettings settings = KernelSettings.embedding(table.shape(), tokenIds.elementCount());
+		self.batch().dispatch(embeddingForward, TapeKernels.count(result, "Tape.embedding"), settings, self.floatOf(table).buffer(), tokenIds.buffer(), result.buffer());
+		return self.record(self.node(TAPE_EMBEDDING, [table, tokenIds]), result);
+	}
+
+	/* softmax(q k^T / sqrt(width)) v over [.., length, width] operands,
+	 * heads on axis 1, with the tiled kernels. */
+	public Tensor attention(Tensor query, Tensor key, Tensor value, bool causal = true) {
+		Tensor q = self.floatOf(query);
+		Tensor k = self.floatOf(key);
+		Tensor v = self.floatOf(value);
+		AttentionSettings settings = KernelSettings.attention(q.shape(), k.shape(), causal);
+		if (settings.width > ML_ATTENTION_MAXIMUM_WIDTH) { throw f"Tape.attention: a head of width {settings.width} exceeds {ML_ATTENTION_MAXIMUM_WIDTH}"; }
+		if (causal && settings.keys < settings.queries) { throw "Tape.attention: causal attention needs at least as many keys as queries"; }
+		if (!TensorShape.equal(k.shape(), v.shape())) { throw "Tape.attention: keys and values differ in shape"; }
+		Tensor result = TapeKernels.zeros(self._device, q.shape());
+		Tensor statistics = TapeKernels.zeros(self._device, [2 * settings.heads * settings.queries]);
+		self.batch().dispatchGroups(attentionForward, KernelSettings.groups(settings.queries, ML_ATTENTION_TILE), settings.heads, 1, settings, q.buffer(), k.buffer(), v.buffer(), result.buffer(), statistics.buffer());
+		TapeNode node = self.node(TAPE_ATTENTION, [query, key, value]);
+		node.flag = causal;
+		node.saved.push(statistics);
+		node.saved.push(result);
+		return self.record(node, result);
+	}
+
+	/* The mean over rows of -log softmax(logits)[target]: a rank-0 tensor.
+	 * `targetIds` holds one int per row of the last axis. */
+	public Tensor crossEntropy(Tensor logits, Tensor targetIds) {
+		if (targetIds.type() != TENSOR_INT || !targetIds.isContiguous() || targetIds.elementOffset() != 0) { throw "Tape.crossEntropy: the targets are an int tensor contiguous from its first element"; }
+		Tensor input = self.floatOf(logits);
+		NormSettings settings = KernelSettings.rows(logits.shape(), 0.0f);
+		if (targetIds.elementCount() != (long)settings.rowCount) { throw f"Tape.crossEntropy: {settings.rowCount} rows of logits, {targetIds.elementCount()} targets"; }
+		Tensor rowLoss = TapeKernels.zeros(self._device, [settings.rowCount]);
+		Tensor probabilities = TapeKernels.zeros(self._device, logits.shape());
+		self.batch().dispatch(crossEntropyForward, settings.rowCount, settings, input.buffer(), targetIds.buffer(), rowLoss.buffer(), probabilities.buffer());
+		Tensor loss = TapeKernels.sum(self.batch(), rowLoss, 0, false, 1.0f / (float)settings.rowCount);
+		TapeNode node = self.node(TAPE_CROSS_ENTROPY, [logits, targetIds]);
+		node.saved.push(probabilities);
+		return self.record(node, loss);
+	}
+
+	/* `block` applied to `input` without recording what happens inside it:
+	 * backward runs the block again and differentiates the rerun. */
+	public Tensor checkpoint(ICheckpointBlock block, Tensor input) {
+		bool recording = self._recording;
+		self._recording = false;
+		Tensor result = block.forward(self, input);
+		self._recording = recording;
+		TapeNode node = self.node(TAPE_CHECKPOINT, [input]);
+		node.block = block;
+		Tensor output = self.floatOf(result);
+		return self.record(node, output);
+	}
+
+	/* ---- backward ---- */
+
+	/* Gradients of `loss` (seeded with ones) for every tracked value, added
+	 * into each Parameter's gradient. Recorded into the current batch. */
+	public void backward(Tensor loss) {
+		if (loss.tapeId() == 0) { throw "Tape.backward: the loss was not produced by this tape"; }
+		Map<int, Tensor> gradients = {};
+		Tensor seed = TapeKernels.zeros(self._device, loss.shape());
+		TapeKernels.fill(self.batch(), seed, 1.0f);
+		gradients.put(loss.tapeId(), seed);
+		self.propagate(0, self._nodes.length, gradients);
+		for id, parameter in self._parameters {
+			if (gradients.has(id)) { TapeKernels.accumulate(self.batch(), parameter.gradient(), gradients.get(id)); }
+		}
+	}
+
+	/* Runs the rules of nodes [first, last) in reverse. */
+	private void propagate(int first, int last, Map<int, Tensor> gradients) {
+		for (int index = last - 1; index >= first; index--) {
+			TapeNode node = self._nodes[index];
+			int id = node.output.tapeId();
+			if (!gradients.has(id)) { continue; }
+			Tensor upstream = gradients.get(id);
+			Vector<Tensor> inputGradients = self.rule(node, upstream, gradients);
+			for (int input = 0; input < inputGradients.length; input++) { self.addGradient(gradients, node.inputs[input], inputGradients[input]); }
+		}
+	}
+
+	/* A rule may return its upstream gradient itself, or one tensor for two
+	 * inputs, so the first gradient of a value is copied before later ones
+	 * are added into it. */
+	private void addGradient(Map<int, Tensor> gradients, Tensor input, Tensor gradient) {
+		int id = input.tapeId();
+		if (id == 0 || input.type() == TENSOR_INT) { return; }
+		if (gradients.has(id)) {
+			TapeKernels.accumulate(self.batch(), gradients.get(id), gradient);
+		} else {
+			gradients.put(id, TapeKernels.expand(self.batch(), gradient, gradient.shape()));
+		}
+	}
+
+	/* The gradients of a node's inputs, in input order, for upstream `g`. */
+	private Vector<Tensor> rule(TapeNode node, Tensor g, Map<int, Tensor> gradients) {
+		GPUCommandBatch batch = self.batch();
+		int operation = node.operation;
+		if (operation <= TAPE_DIVIDE) {
+			Tensor a = self.floatOf(node.inputs[0]);
+			Tensor b = self.floatOf(node.inputs[1]);
+			Tensor da = g;
+			Tensor db = g;
+			if (operation == TAPE_SUBTRACT) {
+				db = TapeKernels.scaled(batch, g, -1.0f);
+			} else if (operation == TAPE_MULTIPLY) {
+				da = TapeKernels.binary(batch, ML_BROADCAST_MULTIPLY, g, b, "Tape.multiply");
+				db = TapeKernels.binary(batch, ML_BROADCAST_MULTIPLY, g, a, "Tape.multiply");
+			} else if (operation == TAPE_DIVIDE) {
+				da = TapeKernels.binary(batch, ML_BROADCAST_DIVIDE, g, b, "Tape.divide");
+				Tensor quotient = TapeKernels.binary(batch, ML_BROADCAST_DIVIDE, self.floatOf(node.output), b, "Tape.divide");
+				db = TapeKernels.scaled(batch, TapeKernels.binary(batch, ML_BROADCAST_MULTIPLY, g, quotient, "Tape.divide"), -1.0f);
+			}
+			return [TapeKernels.reduceTo(batch, da, a.shape()), TapeKernels.reduceTo(batch, db, b.shape())];
+		}
+		if (operation == TAPE_SCALE) { return [TapeKernels.scaled(batch, g, node.scalar)]; }
+		if (operation == TAPE_MATMUL) {
+			Tensor a = self.floatOf(node.inputs[0]);
+			Tensor b = self.floatOf(node.inputs[1]);
+			Tensor da = TapeKernels.matmul(batch, g, b, false, true);
+			if (a.rank() == 3 && b.rank() == 2) {
+				int rows = a.dimension(0) * a.dimension(1);
+				return [da, TapeKernels.matmul(batch, a.reshape([rows, a.dimension(2)]), g.reshape([rows, g.dimension(2)]), true, false)];
+			}
+			return [da, TapeKernels.matmul(batch, a, g, true, false)];
+		}
+		if (operation == TAPE_RESHAPE) { return [g.reshape(node.inputs[0].shape())]; }
+		if (operation == TAPE_TRANSPOSE) { return [g.transpose(node.axis, node.secondAxis).contiguous(batch)]; }
+		if (operation == TAPE_CONCATENATE) {
+			Vector<Tensor> parts = [];
+			int start = 0;
+			for input in node.inputs {
+				int extent = input.dimension(node.axis);
+				parts.push(g.slice(node.axis, start, extent).contiguous(batch));
+				start = start + extent;
+			}
+			return parts;
+		}
+		if (operation == TAPE_SUM) {
+			Vector<int> kept = TensorShape.reduced(node.inputs[0].shape(), node.axis, true);
+			Tensor expanded = TapeKernels.expand(batch, g.reshape(kept), node.inputs[0].shape());
+			return [node.scalar == 1.0f ? expanded : TapeKernels.scaled(batch, expanded, node.scalar)];
+		}
+		if (operation == TAPE_SILU || operation == TAPE_GELU) {
+			Tensor input = self.floatOf(node.inputs[0]);
+			Tensor result = TapeKernels.zeros(self._device, input.shape());
+			if (operation == TAPE_SILU) {
+				batch.dispatch(siluBackward, TapeKernels.count(result, "Tape.silu"), input.buffer(), g.buffer(), result.buffer());
+			} else {
+				batch.dispatch(geluBackward, TapeKernels.count(result, "Tape.gelu"), input.buffer(), g.buffer(), result.buffer());
+			}
+			return [result];
+		}
+		if (operation == TAPE_SOFTMAX) {
+			Tensor probabilities = node.saved[0];
+			Tensor result = TapeKernels.zeros(self._device, probabilities.shape());
+			NormSettings settings = KernelSettings.rows(probabilities.shape(), 0.0f);
+			batch.dispatch(softmaxBackward, settings.rowCount, settings, probabilities.buffer(), g.buffer(), result.buffer());
+			return [result];
+		}
+		if (operation == TAPE_RMS_NORM) {
+			Tensor input = self.floatOf(node.inputs[0]);
+			Tensor weight = self.floatOf(node.inputs[1]);
+			NormSettings settings = KernelSettings.rows(input.shape(), node.scalar);
+			Tensor inputGradient = TapeKernels.zeros(self._device, input.shape());
+			GPUBuffer<uint> bits = TapeKernels.bits(self._device, weight.elementCount());
+			batch.dispatch(rmsNormBackward, settings.rowCount, settings, input.buffer(), weight.buffer(), node.saved[0].buffer(), g.buffer(), inputGradient.buffer(), bits);
+			return [inputGradient, TapeKernels.folded(batch, self._device, bits, weight.shape())];
+		}
+		if (operation == TAPE_LAYER_NORM) {
+			Tensor input = self.floatOf(node.inputs[0]);
+			Tensor weight = self.floatOf(node.inputs[1]);
+			NormSettings settings = KernelSettings.rows(input.shape(), node.scalar);
+			Tensor inputGradient = TapeKernels.zeros(self._device, input.shape());
+			Vector<int> rows = [settings.rowCount, settings.rowLength];
+			Tensor rowWeight = TapeKernels.zeros(self._device, rows);
+			Tensor rowBias = TapeKernels.zeros(self._device, rows);
+			batch.dispatch(layerNormBackward, settings.rowCount, settings, input.buffer(), weight.buffer(), node.saved[0].buffer(), g.buffer(), inputGradient.buffer(), rowWeight.buffer(), rowBias.buffer());
+			Tensor weightGradient = TapeKernels.sum(batch, rowWeight, 0, false, 1.0f).reshape(weight.shape());
+			Tensor biasGradient = TapeKernels.sum(batch, rowBias, 0, false, 1.0f).reshape(weight.shape());
+			return [inputGradient, weightGradient, biasGradient];
+		}
+		if (operation == TAPE_ROPE) { return [self.rotated(g, node.axis, node.scalar, -1.0f)]; }
+		if (operation == TAPE_EMBEDDING) {
+			Tensor table = node.inputs[0];
+			Tensor tokens = node.inputs[1];
+			GPUBuffer<uint> bits = TapeKernels.bits(self._device, table.elementCount());
+			EmbeddingSettings settings = KernelSettings.embedding(table.shape(), tokens.elementCount());
+			batch.dispatch(embeddingBackward, TapeKernels.count(g, "Tape.embedding"), settings, tokens.buffer(), g.buffer(), bits);
+			return [TapeKernels.folded(batch, self._device, bits, table.shape())];
+		}
+		if (operation == TAPE_ATTENTION) { return self.attentionRule(node, g); }
+		if (operation == TAPE_CROSS_ENTROPY) {
+			Tensor probabilities = node.saved[0];
+			NormSettings settings = KernelSettings.rows(probabilities.shape(), 0.0f);
+			Tensor unscaled = TapeKernels.zeros(self._device, probabilities.shape());
+			batch.dispatch(crossEntropyBackward, settings.rowCount, settings, probabilities.buffer(), node.inputs[1].buffer(), 1.0f / (float)settings.rowCount, unscaled.buffer());
+			return [TapeKernels.binary(batch, ML_BROADCAST_MULTIPLY, unscaled, g, "Tape.crossEntropy")];
+		}
+		return self.checkpointRule(node, g, gradients);
+	}
+
+	/* D = rowsum(upstream * output) goes into the second half of the saved
+	 * statistics; dK and dV gather in fixed point. */
+	private Vector<Tensor> attentionRule(TapeNode node, Tensor g) {
+		GPUCommandBatch batch = self.batch();
+		Tensor q = self.floatOf(node.inputs[0]);
+		Tensor k = self.floatOf(node.inputs[1]);
+		Tensor v = self.floatOf(node.inputs[2]);
+		Tensor statistics = node.saved[0];
+		Tensor output = node.saved[1];
+		AttentionSettings settings = KernelSettings.attention(q.shape(), k.shape(), node.flag);
+		int rows = settings.heads * settings.queries;
+		Tensor product = TapeKernels.binary(batch, ML_BROADCAST_MULTIPLY, g, output, "Tape.attention");
+		ReduceSettings reduce = KernelSettings.reduce([rows, settings.width], 1, 0, 1.0f, (long)rows);
+		batch.dispatch(reduceSum, rows, reduce, product.buffer(), statistics.buffer());
+		Tensor queryGradient = TapeKernels.zeros(self._device, q.shape());
+		GPUBuffer<uint> keyBits = TapeKernels.bits(self._device, k.elementCount());
+		GPUBuffer<uint> valueBits = TapeKernels.bits(self._device, v.elementCount());
+		batch.dispatchGroups(attentionBackward, KernelSettings.groups(settings.queries, ML_ATTENTION_TILE), settings.heads, 1, settings, q.buffer(), k.buffer(), v.buffer(), statistics.buffer(), g.buffer(), queryGradient.buffer(), keyBits, valueBits);
+		return [queryGradient, TapeKernels.folded(batch, self._device, keyBits, k.shape()), TapeKernels.folded(batch, self._device, valueBits, v.shape())];
+	}
+
+	/* Reruns the block with recording on, differentiates the rerun, and
+	 * drops its record again. Parameters the block uses collect their
+	 * gradients through the shared map. */
+	private Vector<Tensor> checkpointRule(TapeNode node, Tensor g, Map<int, Tensor> gradients) {
+		ICheckpointBlock? block = node.block;
+		if (block == null) { throw "Tape: a checkpoint node lost its block"; }
+		int first = self._nodes.length;
+		bool recording = self._recording;
+		self._recording = true;
+		Tensor input = self.constant(node.inputs[0]);
+		Tensor rerun = block.forward(self, input);
+		self._recording = recording;
+		gradients.put(rerun.tapeId(), g);
+		self.propagate(first, self._nodes.length, gradients);
+		while (self._nodes.length > first) { self._nodes.pop(); }
+		if (!gradients.has(input.tapeId())) { return [TapeKernels.zeros(self._device, input.shape())]; }
+		return [gradients.get(input.tapeId())];
+	}
+
+	/* ---- gradients, batches and the record ---- */
+
+	/* Scales every parameter's gradient so their joint L2 norm is at most
+	 * `maximumNorm`, and returns the norm before scaling. Waits for the
+	 * tape's batch, then reads 512 words per parameter. */
+	public float clipGradients(Vector<Parameter> parameters, float maximumNorm) {
+		self.flush();
+		double squares = 0.0;
+		GPUCommandBatch batch = GPUCommandBatch.begin(self._device);
+		Vector<GPUBuffer<uint>> partials = [];
+		for parameter in parameters {
+			GPUBuffer<uint> bits = TapeKernels.bits(self._device, (long)ML_SQUARE_SUM_PARTIALS);
+			Tensor gradient = parameter.gradient();
+			batch.dispatch(gradientSquareSum, TapeKernels.count(gradient, "Tape.clipGradients"), gradient.buffer(), bits);
+			partials.push(bits);
+		}
+		batch.submitAndWait();
+		for bits in partials {
+			Array<uint> words = bits.toArray();
+			for (int slot = 0; slot < ML_SQUARE_SUM_PARTIALS; slot++) { squares = squares + (double)mlFixedDecode(words[2 * slot], words[2 * slot + 1]) / (double)ML_SQUARE_SUM_SCALE; }
+		}
+		float norm = (float)Math.sqrtDouble(squares);
+		if (norm > maximumNorm) {
+			float factor = maximumNorm / (norm + 1.0e-6f);
+			GPUCommandBatch scaling = self.batch();
+			for parameter in parameters {
+				Tensor gradient = parameter.gradient();
+				Tensor scaled = TapeKernels.scaled(scaling, gradient, factor);
+				scaling.copyBufferToBuffer(scaled.buffer(), 0, gradient.buffer(), 0, gradient.elementCount() * 4);
+			}
+		}
+		return norm;
+	}
+
+	/* Submits the current batch and waits for it. */
+	public void flush(long timeoutMilliseconds = 30000) {
+		GPUCommandBatch? batch = self._batch;
+		self._batch = null;
+		if (batch != null) { batch.submitAndWait(timeoutMilliseconds); }
+	}
+
+	/* Drops the record; parameters keep their gradients. */
+	public void reset() {
+		self._nodes.clear();
+		self._parameters.clear();
+	}
+
+	public void close() {
+		GPUCommandBatch? batch = self._batch;
+		self._batch = null;
+		if (batch != null) { batch.close(); }
+		self.reset();
+	}
+
+	public void __del__() { self.close(); }
+}
