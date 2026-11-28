@@ -23,6 +23,7 @@ from src.compiler.python.frontend.packages import NativeLinkPlan, PackageTarget
 from src.compiler.python.frontend.sources import ResolvedSource, SourceDependencyGraph, SourceDependencyKind
 from src.compiler.python.frontend.stage import FrontendStage
 from src.compiler.python.ir.lowering.exceptions import FunctionEffect, ParameterEffect
+from src.compiler.python.ir.optimization.exceptions.effects import ErrorClause
 from src.compiler.python.ir.nodes import CType, IRFunctionDecl, IRModule
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
@@ -76,17 +77,45 @@ def _driver(binary, mode, path, group):
 
 
 @pytest.mark.parametrize("group", ["/work/Module.btrc", "/work/space é/模块.btrc", '/work/colon:pipe|quote".btrc'])
-def test_module_records_exchange_without_conversion(tmp_path, module_record_driver, group):
+@pytest.mark.parametrize("error_return", [False, True])
+def test_module_records_exchange_without_conversion(tmp_path, module_record_driver, group, error_return):
     record = _record(group)
+    if error_return:
+        record = replace(
+            record,
+            error_return=True,
+            has_raise=True,
+            has_setjmp=False,
+            effects_solved=False,
+            consulted_effects={},
+            exported_effects={},
+            effect_clauses=(ErrorClause("T:entry", "1"), ErrorClause("T:entry", "T:caller", f"L:{group}/handler#1")),
+            effect_reads={"E": True, "R": False},
+        )
     path = tmp_path / "record.txt"
     path.write_text(record.to_text())
     read = _driver(module_record_driver, "read", path, group)
     assert read.returncode == 0, read.stderr
     assert read.stdout == record.to_text() + "\n"
-    made = _driver(module_record_driver, "make", path, group)
+    made = _driver(module_record_driver, "make-error-return" if error_return else "make", path, group)
     assert made.returncode == 0, made.stderr
     assert made.stdout == read.stdout
     assert ModuleUnitRecord.from_text(made.stdout[:-1], record.text, group) == record
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    ["T:f\tL:#1\t1", "T:f\tL:f#0\t1", "T:f\tL:f#01\t1", "E\t1\t1", "T:f\t1", "bad\t1\t1", "T:f\t1\t1\nT:f\t1\t1"],
+)
+def test_invalid_module_error_clauses_are_rejected(tmp_path, module_record_driver, invalid):
+    record = replace(_record(), error_return=True, effect_clauses=(ErrorClause("T:f", "1"),))
+    metadata = record.to_text().replace("T:f\t1\t1", invalid)
+    if "\n" in invalid:
+        metadata = metadata.replace("@effect-clauses\t1", "@effect-clauses\t2")
+    assert ModuleUnitRecord.from_text(metadata, record.text, record.group) is None
+    path = tmp_path / "record.txt"
+    path.write_text(metadata)
+    assert _driver(module_record_driver, "read", path, record.group).returncode == 2
 
 
 def test_reference_cache_replays_selfhost_reencoded_records(tmp_path, monkeypatch, module_record_driver):

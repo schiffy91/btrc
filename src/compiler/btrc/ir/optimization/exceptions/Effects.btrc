@@ -15,6 +15,8 @@
  * It changes nothing. ErrorGuardPruner deletes what the solution proves dead.
  * Mirrors src/compiler/python/ir/optimization/exceptions/effects.py. */
 
+import Library.Core.Text.Strings;
+
 import ../../../analyzer/HostedAbi.btrc;
 import ../../lowering/ControlFlow.btrc;
 import ../../Model.btrc;
@@ -30,6 +32,30 @@ class ErrorClause {
 		self.head = head;
 		self.first = first;
 		self.second = second;
+	}
+
+	public string row() { return self.head + "\t" + self.first + "\t" + self.second; }
+
+	class bool validAtom(string atom) {
+		if (atom == "1" || atom == "E" || atom == "R") { return true; }
+		if (atom.length <= 2 || atom.indexOf("\t") >= 0 || atom.indexOf("\n") >= 0) { return false; }
+		if (atom.startsWith("T:") || atom.startsWith("I:")) { return true; }
+		int split = atom.lastIndexOf("#");
+		if (!atom.startsWith("L:") || split < 3 || split >= atom.length - 1 || atom[split + 1] == '0') { return false; }
+		int value = 0;
+		for (int index = split + 1; index < atom.length; index++) {
+			char digit = atom[index];
+			if (digit < '0' || digit > '9' || value > 214748364 || (value == 214748364 && digit > '7')) { return false; }
+			value = value * 10 + (int)digit - (int)'0';
+		}
+		return true;
+	}
+
+	class ErrorClause? fromRow(string text) {
+		Vector<string> fields = Strings.split(text, "\t");
+		if (fields.length != 3 || fields.get(0) == "1") { return null; }
+		for atom in fields { if (!ErrorClause.validAtom(atom) || atom == "E") { return null; } }
+		return ErrorClause(fields.get(0), fields.get(1), fields.get(2));
 	}
 }
 

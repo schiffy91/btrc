@@ -30,6 +30,7 @@ from ..ir.lowering.exceptions import ExceptionLowerer, FunctionEffect, Parameter
 from ..ir.lowering.session import ModuleLoweringFacts, ProgramLoweringFacts
 from ..ir.lowering.types import CodegenError
 from ..ir.nodes import CType, IRCall, IRFunctionRef, IRInclude, IRModule, IRNode, IRVar
+from ..ir.optimization.exceptions.effects import ErrorClause
 from ..ir.optimization.optimizer import IROptimizer
 from ..ir.verifier import IRVerifier
 from ..runtime.catalog import RuntimeHelperCatalog
@@ -189,6 +190,10 @@ class ModuleUnitRecord:
     kept_instances: frozenset[str] = frozenset()
     declaration_roots: tuple[str, ...] = ()
     declaration_digest: str = ""
+    error_return: bool = False
+    has_raise: bool = False
+    effect_clauses: tuple[ErrorClause, ...] = ()
+    effect_reads: Mapping[str, bool] = field(default_factory=dict)
 
     @staticmethod
     def _name(value: str) -> str:
@@ -236,7 +241,10 @@ class ModuleUnitRecord:
     def to_text(self) -> str:
         """Encode the shared metadata; generated C travels separately."""
         try:
-            lines = ["btrc-module-unit-record\t6", "group\t" + self._name(self.group)]
+            lines = [
+                "btrc-module-unit-record\t" + ("7" if self.error_return else "6"),
+                "group\t" + self._name(self.group),
+            ]
             flags = (
                 self.kept,
                 self.has_setjmp,
@@ -245,6 +253,8 @@ class ModuleUnitRecord:
                 self.defines_entry,
                 self.program_release,
             )
+            if self.error_return:
+                flags = (self.kept, self.releases_cyclable, self.defines_entry, self.program_release, self.has_raise)
             lines.append("flags\t" + "\t".join("1" if flag else "0" for flag in flags))
             for name, values in (
                 ("exports", self.exports),
@@ -268,6 +278,15 @@ class ModuleUnitRecord:
                 ("graph-edges", self.graph.edges),
                 ("consulted-sources", self.consulted_sources),
             )
+            if self.error_return:
+                rows = sorted({clause.row() for clause in self.effect_clauses})
+                for row in rows:
+                    ErrorClause.from_row(row)
+                lines.extend((f"@effect-clauses\t{len(rows)}", *rows))
+                reads = {atom: "1" if value else "0" for atom, value in self.effect_reads.items()}
+                if any(atom == "1" or not ErrorClause.valid_atom(atom) for atom in reads):
+                    return ""
+                sections = (("effect-reads", reads), *sections[2:])
             for section, entries in sections:
                 lines.append(f"@{section}\t{len(entries)}")
                 for name, value in sorted(entries.items()):
@@ -294,10 +313,19 @@ class ModuleUnitRecord:
                 return None
             cls._name(group)
             lines = metadata.split("\n")
-            if len(lines) < 9 or lines[:2] != ["btrc-module-unit-record\t6", "group\t" + group]:
+            if (
+                len(lines) < 9
+                or lines[0] not in {"btrc-module-unit-record\t6", "btrc-module-unit-record\t7"}
+                or lines[1] != "group\t" + group
+            ):
                 return None
+            error_return = lines[0].endswith("\t7")
             flags = lines[2].split("\t")
-            if len(flags) != 7 or flags[0] != "flags" or any(flag not in ("0", "1") for flag in flags[1:]):
+            if (
+                len(flags) != (6 if error_return else 7)
+                or flags[0] != "flags"
+                or any(flag not in ("0", "1") for flag in flags[1:])
+            ):
                 return None
             lists = []
             for line, name in zip(
@@ -311,13 +339,20 @@ class ModuleUnitRecord:
                 lists.append(tuple(cls._name(value) for value in values))
             cursor = 9
             sections = []
-            for name in (
-                "exported-effects",
-                "consulted-effects",
-                "realtime-proofs",
-                "graph-edges",
-                "consulted-sources",
-            ):
+            clauses = ()
+            if error_return:
+                label, count_text = lines[cursor].split("\t")
+                count = cls._number(count_text)
+                cursor += 1
+                if label != "@effect-clauses" or count > len(lines) - cursor:
+                    return None
+                rows = lines[cursor : cursor + count]
+                if rows != sorted(set(rows)):
+                    return None
+                clauses = tuple(map(ErrorClause.from_row, rows))
+                cursor += count
+            effect_sections = ("effect-reads",) if error_return else ("exported-effects", "consulted-effects")
+            for name in (*effect_sections, "realtime-proofs", "graph-edges", "consulted-sources"):
                 label, count = lines[cursor].split("\t")
                 count = cls._number(count)
                 cursor += 1
@@ -329,6 +364,11 @@ class ModuleUnitRecord:
                     cls._name(key)
                     if key in entries:
                         return None
+                    if name == "effect-reads":
+                        if key == "1" or not ErrorClause.valid_atom(key) or values not in (["0"], ["1"]):
+                            return None
+                        entries[key] = values == ["1"]
+                        continue
                     if name in ("exported-effects", "consulted-effects", "consulted-sources"):
                         if len(values) != 1:
                             return None
@@ -352,7 +392,12 @@ class ModuleUnitRecord:
             ):
                 return None
             exports, helpers, roots, kept, graph_roots, instances = lists
-            exported, consulted, proofs, edges, sources = sections
+            reads = {}
+            if error_return:
+                reads, proofs, edges, sources = sections
+                exported, consulted = {}, {}
+            else:
+                exported, consulted, proofs, edges, sources = sections
             instance_set, kept_set = frozenset(instances), frozenset(kept)
             if (
                 len(instance_set) != len(instances)
@@ -366,13 +411,17 @@ class ModuleUnitRecord:
                 text=text,
                 kept=flags[1] == "1",
                 exports=exports,
-                has_setjmp=flags[2] == "1",
-                effects_solved=flags[3] == "1",
+                has_setjmp=not error_return and flags[2] == "1",
+                effects_solved=not error_return and flags[3] == "1",
                 exported_effects=exported,
                 consulted_effects=consulted,
-                releases_cyclable=flags[4] == "1",
-                defines_entry=flags[5] == "1",
-                program_release=flags[6] == "1",
+                releases_cyclable=flags[2 if error_return else 4] == "1",
+                defines_entry=flags[3 if error_return else 5] == "1",
+                program_release=flags[4 if error_return else 6] == "1",
+                error_return=error_return,
+                has_raise=error_return and flags[5] == "1",
+                effect_clauses=clauses,
+                effect_reads=reads,
                 helpers=helpers,
                 realtime_roots=roots,
                 realtime_proofs=proofs,

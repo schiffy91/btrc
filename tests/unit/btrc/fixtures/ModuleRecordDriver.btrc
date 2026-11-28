@@ -7,6 +7,7 @@ import ../../../../src/compiler/btrc/cli/Driver.btrc;
 import ../../../../src/compiler/btrc/pipeline/Models.btrc;
 import ../../../../src/compiler/btrc/pipeline/Pipeline.btrc;
 import ../../../../src/compiler/btrc/ir/optimization/setjmp/Analysis.btrc;
+import ../../../../src/compiler/btrc/ir/optimization/exceptions/Effects.btrc;
 import ../../../../src/compiler/btrc/frontend/Models.btrc;
 import ../../../../src/compiler/btrc/frontend/SourceIo.btrc;
 import ../../../../src/compiler/btrc/generated/ast/Node.btrc;
@@ -316,12 +317,19 @@ int main(int argc, char** argv) {
 		print(record.toText());
 		return 0;
 	}
-	if (mode != "make") { return 3; }
+	if (mode != "make" && mode != "make-error-return") { return 3; }
 	var record = ModuleUnitRecord();
 	record.group = group;
 	record.text = "int marker;\n";
 	record.kept = true;
 	record.exports = ["entry", "genericA"];
+	if (mode == "make-error-return") {
+		record.errorReturn = true;
+		record.hasRaise = true;
+		record.effectClauses = [ErrorClause("T:entry", "T:caller", "L:" + group + "/handler#1"), ErrorClause("T:entry", "1")];
+		record.effectReads.put("R", false);
+		record.effectReads.put("E", true);
+	}
 	record.hasSetjmp = true;
 	record.effectsSolved = true;
 	var effect = SetjmpFunctionEffect();

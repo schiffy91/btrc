@@ -214,6 +214,10 @@ class ModuleUnitRecord {
 	public Vector<string> exports = [];
 	public bool hasSetjmp = false;
 	public bool effectsSolved = false;
+	public bool errorReturn = false;
+	public bool hasRaise = false;
+	public Vector<ErrorClause> effectClauses = [];
+	public Map<string, bool> effectReads = {};
 	public Map<string, SetjmpFunctionEffect> exportedEffects = {};
 	public Map<string, SetjmpFunctionEffect> consultedEffects = {};
 	public bool releasesCyclable = false;
@@ -276,9 +280,11 @@ class ModuleUnitRecord {
 	 * Empty when a value cannot be carried in the format, and then nothing
 	 * is stored. */
 	public string toText() {
-		Vector<string> lines = ["btrc-module-unit-record\t6", "group\t" + self.group];
+		Vector<string> lines = [self.errorReturn ? "btrc-module-unit-record\t7" : "btrc-module-unit-record\t6", "group\t" + self.group];
 		Vector<string> flags = ["flags"];
-		for flag in [self.kept, self.hasSetjmp, self.effectsSolved, self.releasesCyclable, self.definesEntry, self.programRelease] { flags.push(flag ? "1" : "0"); }
+		Vector<bool> values = [self.kept, self.hasSetjmp, self.effectsSolved, self.releasesCyclable, self.definesEntry, self.programRelease];
+		if (self.errorReturn) { values = [self.kept, self.releasesCyclable, self.definesEntry, self.programRelease, self.hasRaise]; }
+		for flag in values { flags.push(flag ? "1" : "0"); }
 		lines.push(Strings.join(flags, "\t"));
 		lines.push(ModuleUnitRecord.listLine("exports", self.exports));
 		lines.push(ModuleUnitRecord.listLine("helpers", self.helpers));
@@ -288,8 +294,24 @@ class ModuleUnitRecord {
 		Vector<string> instances = self.graph.instances.keys();
 		instances.sort();
 		lines.push(ModuleUnitRecord.listLine("graph-instances", instances));
-		ModuleUnitRecord.section(lines, "exported-effects", ModuleUnitSummaries.encode(self.exportedEffects));
-		ModuleUnitRecord.section(lines, "consulted-effects", ModuleUnitSummaries.encode(self.consultedEffects));
+		if (self.errorReturn) {
+			Map<string, bool> rows = {};
+			for clause in self.effectClauses {
+				string row = clause.row();
+				if (ErrorClause.fromRow(row) == null) { return ""; }
+				rows.put(row, true);
+			}
+			ModuleUnitRecord.section(lines, "effect-clauses", Strings.join(rows.keys().sorted(), "\n"));
+			Vector<string> reads = [];
+			for atom in self.effectReads.keys().sorted() {
+				if (atom == "1" || !ErrorClause.validAtom(atom)) { return ""; }
+				reads.push(atom + (self.effectReads.get(atom) ? "\t1" : "\t0"));
+			}
+			ModuleUnitRecord.section(lines, "effect-reads", Strings.join(reads, "\n"));
+		} else {
+			ModuleUnitRecord.section(lines, "exported-effects", ModuleUnitSummaries.encode(self.exportedEffects));
+			ModuleUnitRecord.section(lines, "consulted-effects", ModuleUnitSummaries.encode(self.consultedEffects));
+		}
 		ModuleUnitRecord.section(lines, "realtime-proofs", ModuleUnitRecord.encodeProofs(self.realtimeProofs));
 		Vector<string> edges = [];
 		Vector<string> sources = self.graph.edges.keys();
@@ -361,21 +383,25 @@ class ModuleUnitRecord {
 	class ModuleUnitRecord? fromPayload(BtrccModuleUnitPayload? payload, string group) {
 		if (payload == null) { return null; }
 		Vector<string> lines = Strings.split(payload.record, "\n");
-		if (lines.length < 9 || lines.get(0) != "btrc-module-unit-record\t6" || lines.get(1) != "group\t" + group) { return null; }
+		if (lines.length < 9 || lines.get(1) != "group\t" + group) { return null; }
+		bool errorReturn = lines.get(0) == "btrc-module-unit-record\t7";
+		if (!errorReturn && lines.get(0) != "btrc-module-unit-record\t6") { return null; }
 		Vector<string> flags = Strings.split(lines.get(2), "\t");
-		if (flags.length != 7 || flags.get(0) != "flags") { return null; }
-		for (int index = 1; index < 7; index++) {
+		if (flags.length != (errorReturn ? 6 : 7) || flags.get(0) != "flags") { return null; }
+		for (int index = 1; index < flags.length; index++) {
 			if (flags.get(index) != "0" && flags.get(index) != "1") { return null; }
 		}
 		ModuleUnitRecord record = ModuleUnitRecord();
 		record.group = group;
 		record.text = payload.text;
 		record.kept = flags.get(1) == "1";
-		record.hasSetjmp = flags.get(2) == "1";
-		record.effectsSolved = flags.get(3) == "1";
-		record.releasesCyclable = flags.get(4) == "1";
-		record.definesEntry = flags.get(5) == "1";
-		record.programRelease = flags.get(6) == "1";
+		record.errorReturn = errorReturn;
+		record.hasRaise = errorReturn && flags.get(5) == "1";
+		record.hasSetjmp = !errorReturn && flags.get(2) == "1";
+		record.effectsSolved = !errorReturn && flags.get(3) == "1";
+		record.releasesCyclable = flags.get(errorReturn ? 2 : 4) == "1";
+		record.definesEntry = flags.get(errorReturn ? 3 : 5) == "1";
+		record.programRelease = flags.get(errorReturn ? 4 : 6) == "1";
 		Vector<string> instances = [];
 		if (!ModuleUnitRecord.listFrom(lines.get(3), "exports", record.exports) || !ModuleUnitRecord.listFrom(lines.get(4), "helpers", record.helpers) || !ModuleUnitRecord.listFrom(lines.get(5), "realtime-roots", record.realtimeRoots) || !ModuleUnitRecord.listFrom(lines.get(6), "kept-instances", record.keptInstances) || !ModuleUnitRecord.listFrom(lines.get(7), "graph-roots", record.graph.roots) || !ModuleUnitRecord.listFrom(lines.get(8), "graph-instances", instances)) { return null; }
 		for name in instances {
@@ -388,14 +414,39 @@ class ModuleUnitRecord {
 			kept.put(name, true);
 		}
 		Vector<int> cursor = [9];
-		int count = ModuleUnitRecord.sectionRows(lines, "exported-effects", cursor);
-		if (count < 0) { return null; }
-		for (int index = 0; index < count; index++) { if (!ModuleUnitSummaries.decodeLine(lines.get(cursor.get(0) + index), record.exportedEffects)) { return null; } }
-		cursor.set(0, cursor.get(0) + count);
-		count = ModuleUnitRecord.sectionRows(lines, "consulted-effects", cursor);
-		if (count < 0) { return null; }
-		for (int index = 0; index < count; index++) { if (!ModuleUnitSummaries.decodeLine(lines.get(cursor.get(0) + index), record.consultedEffects)) { return null; } }
-		cursor.set(0, cursor.get(0) + count);
+		int count = 0;
+		if (errorReturn) {
+			count = ModuleUnitRecord.sectionRows(lines, "effect-clauses", cursor);
+			if (count < 0) { return null; }
+			string previous = "";
+			for (int index = 0; index < count; index++) {
+				string row = lines.get(cursor.get(0) + index);
+				var clause = ErrorClause.fromRow(row);
+				if (clause == null || !Strings.lessThan(previous, row)) { return null; }
+				record.effectClauses.push(clause);
+				previous = row;
+			}
+			cursor.set(0, cursor.get(0) + count);
+			count = ModuleUnitRecord.sectionRows(lines, "effect-reads", cursor);
+			if (count < 0) { return null; }
+			for (int index = 0; index < count; index++) {
+				Vector<string> fields = Strings.split(lines.get(cursor.get(0) + index), "\t");
+				if (fields.length != 2 || (fields.get(1) != "0" && fields.get(1) != "1")) { return null; }
+				string atom = fields.get(0);
+				if (atom == "1" || !ErrorClause.validAtom(atom) || record.effectReads.has(atom)) { return null; }
+				record.effectReads.put(atom, fields.get(1) == "1");
+			}
+			cursor.set(0, cursor.get(0) + count);
+		} else {
+			count = ModuleUnitRecord.sectionRows(lines, "exported-effects", cursor);
+			if (count < 0) { return null; }
+			for (int index = 0; index < count; index++) { if (!ModuleUnitSummaries.decodeLine(lines.get(cursor.get(0) + index), record.exportedEffects)) { return null; } }
+			cursor.set(0, cursor.get(0) + count);
+			count = ModuleUnitRecord.sectionRows(lines, "consulted-effects", cursor);
+			if (count < 0) { return null; }
+			for (int index = 0; index < count; index++) { if (!ModuleUnitSummaries.decodeLine(lines.get(cursor.get(0) + index), record.consultedEffects)) { return null; } }
+			cursor.set(0, cursor.get(0) + count);
+		}
 		count = ModuleUnitRecord.sectionRows(lines, "realtime-proofs", cursor);
 		if (count < 0) { return null; }
 		for (int index = 0; index < count; index++) { if (!ModuleUnitRecord.decodeProofLine(lines.get(cursor.get(0) + index), record.realtimeProofs)) { return null; } }

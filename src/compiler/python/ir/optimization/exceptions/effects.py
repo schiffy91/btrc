@@ -61,6 +61,36 @@ class ErrorClause:
     first: str
     second: str = "1"
 
+    @staticmethod
+    def valid_atom(atom: str) -> bool:
+        if atom in {"1", "E", "R"}:
+            return True
+        if any(char in atom for char in "\t\n\0") or len(atom) <= 2:
+            return False
+        if atom.startswith(("I:", "T:")):
+            return True
+        symbol, separator, ordinal = atom[2:].rpartition("#")
+        return bool(
+            atom.startswith("L:")
+            and symbol
+            and separator
+            and ordinal.isascii()
+            and ordinal.isdecimal()
+            and not ordinal.startswith("0")
+            and len(ordinal) <= 10
+            and int(ordinal) <= 2147483647
+        )
+
+    def row(self) -> str:
+        return "\t".join((self.head, self.first, self.second))
+
+    @classmethod
+    def from_row(cls, row: str) -> ErrorClause:
+        atoms = row.split("\t")
+        if len(atoms) != 3 or not all(map(cls.valid_atom, atoms)) or atoms[0] in {"1", "E"} or "E" in atoms[1:]:
+            raise ValueError("invalid module effect clause")
+        return cls(*atoms)
+
 
 @dataclass
 class ErrorEdge:
