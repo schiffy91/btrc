@@ -12,6 +12,10 @@ Schema identifier: ``btrc.ci-tiers/1``.
                  Optional ``local``: the platform (``linux-x86_64``,
                  ``macos-arm64``) whose machines reproduce the job, so a
                  local pass may stand in for it (``.github/ci/local.py``).
+                 Optional ``tests``: path globs under ``tests/`` for the
+                 test files the job runs. ``--tests`` prints the files
+                 they select in the checkout, which is the job's whole
+                 selection, so a new file joins the job by its name.
 ``[[shards]]``   one matrix row: ``job`` (``ci.yml/tests``), the key's value,
                  every other field the row carries (``target``), ``tiers``,
                  and optional ``reports`` (``boundary-report``).
@@ -30,6 +34,10 @@ list or an empty one: a selection only narrows a tier that would otherwise
 run it, so a change nobody listed fails safe to the broader plan. A matrix job
 runs when any of its rows does.
 
+Every job and row a plan lists gates its run. There is no report-only row:
+the manifest refuses a ``report_only`` field, and no tiered job carries
+``continue-on-error``.
+
 `TierManifest.plan` is what the workflows' ``scope`` job emits, and
 `TierManifest.expected_reports` is what the release bundle checks it holds.
 """
@@ -38,6 +46,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import tomllib
@@ -129,6 +138,7 @@ class TierJob:
     key: str | None = None
     reports: tuple[str, ...] = ()
     local: str | None = None
+    tests: tuple[str, ...] = ()
 
     @property
     def stem(self) -> str:
@@ -264,7 +274,18 @@ class TierManifest:
         reader = _Reader(
             entry,
             where,
-            {"workflow", "job", "key", "reports", "local", "tiers", "changed_tiers", "changed_paths", "selected_tiers"},
+            {
+                "workflow",
+                "job",
+                "key",
+                "reports",
+                "local",
+                "tests",
+                "tiers",
+                "changed_tiers",
+                "changed_paths",
+                "selected_tiers",
+            },
         )
         key = reader.optional_text("key")
         condition = cls._condition(reader, scheduled, paths)
@@ -279,7 +300,12 @@ class TierManifest:
         local = reader.optional_text("local")
         if local is not None and not _PLATFORM.match(local):
             raise TierManifestError(f"{where}.local: a platform as ci-local spells it, such as linux-x86_64")
-        return TierJob(workflow, job, condition, key, reports, local)
+        tests = reader.strings("tests")
+        if not all(pattern.removeprefix("!").startswith("tests/") for pattern in tests):
+            raise TierManifestError(f"{where}.tests: each glob names files under tests/")
+        if tests and tests[0].startswith("!"):
+            raise TierManifestError(f"{where}.tests: starts with a glob that selects")
+        return TierJob(workflow, job, condition, key, reports, local, tests)
 
     @classmethod
     def _shard(cls, entry: object, where: str, scheduled: set[str], paths: Mapping[str, tuple[str, ...]]) -> TierShard:
@@ -329,6 +355,8 @@ class TierManifest:
             rows[shard.job].add(value)
             if not shard.names():
                 raise TierManifestError(f"tiers.toml: {shard.job} {value} runs in no tier")
+            if "report_only" in shard.row:
+                raise TierManifestError(f"tiers.toml: {shard.job} {value}: every row gates; there is no report_only")
             for computed in ("pytest_addopts", "unit_gui_delegated"):
                 if computed in shard.row:
                     raise TierManifestError(f"tiers.toml: {shard.job} {value}: {computed} is computed, not written")
@@ -348,6 +376,26 @@ class TierManifest:
 
     def shards_of(self, job: TierJob) -> list[TierShard]:
         return [shard for shard in self.shards if shard.job == job.reference]
+
+    def job(self, workflow: str, name: str) -> TierJob:
+        for job in self.jobs:
+            if job.workflow == workflow and job.job == name:
+                return job
+        raise TierManifestError(f"tiers.toml lists no job {name!r} of {workflow}")
+
+    def test_files(self, job: TierJob) -> list[str]:
+        """The files under ``tests/`` that `job`'s ``tests`` globs select in this checkout, sorted."""
+
+        if not job.tests:
+            raise TierManifestError(f"{job.reference} names no tests")
+        selected = []
+        for directory, names, files in os.walk(self.root / "tests"):
+            names[:] = sorted(name for name in names if not name.startswith(".") and name != "__pycache__")
+            for name in files:
+                path = (Path(directory) / name).relative_to(self.root).as_posix()
+                if GitHubPaths.selects(job.tests, path):
+                    selected.append(path)
+        return sorted(selected)
 
     def corpus_directories(self) -> set[str]:
         tests = self.root / "tests" / "corpus"
@@ -428,11 +476,7 @@ class TierManifest:
         coverage = [
             row for row in matrix.get("linux-gui-coverage", {}).get("include", []) if row.get("session") == "wayland"
         ]
-        return (
-            len(coverage) == 1
-            and coverage[0].get("report_only") == "false"
-            and cls._complete_gui_partitions(partitions, "wayland")
-        )
+        return len(coverage) == 1 and cls._complete_gui_partitions(partitions, "wayland")
 
     @staticmethod
     def _complete_gui_partitions(partitions: list[Mapping[str, str]], session: str) -> bool:
@@ -441,10 +485,7 @@ class TierManifest:
             bool(partitions)
             and {row.get("index") for row in partitions} == {str(index) for index in range(count)}
             and all(
-                row.get("count") == str(count)
-                and row.get("report_only", "false") == "false"
-                and row.get("cell") == f"{session}-{row['index']}"
-                for row in partitions
+                row.get("count") == str(count) and row.get("cell") == f"{session}-{row['index']}" for row in partitions
             )
         )
 
@@ -509,7 +550,7 @@ class _Reader:
             raise TierManifestError(f"{self.where}.{name}: expected a list of text")
         if len(set(value)) != len(value):
             raise TierManifestError(f"{self.where}.{name}: repeats an entry")
-        if name.endswith("paths") and any(char in item for item in value for char in "?+[]"):
+        if (name.endswith("paths") or name == "tests") and any(char in item for item in value for char in "?+[]"):
             # GitHub's ?, + and [] differ from shell globs; GitHubPaths supports *, ** and ! only.
             raise TierManifestError(f"{self.where}.{name}: use only *, ** and a leading !")
         return tuple(value)
@@ -529,11 +570,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tier", help="the tier to plan (with --workflow)")
     parser.add_argument("--changed", type=Path, help="a pull request's changed paths, one per line")
     parser.add_argument("--local-passes", type=Path, help="a JSON list of local/ contexts that passed")
+    parser.add_argument(
+        "--tests", metavar="JOB", help="print the test files this job of --workflow selects, one a line"
+    )
     arguments = parser.parse_args(argv)
     try:
         manifest = TierManifest.load(arguments.manifest)
+        planning = arguments.tier is not None or arguments.changed is not None or arguments.local_passes is not None
+        if arguments.tests is not None:
+            if arguments.workflow is None or planning:
+                raise TierManifestError("--tests names one job of --workflow, and plans nothing")
+            for path in manifest.test_files(manifest.job(arguments.workflow, arguments.tests)):
+                print(path)
+            return 0
         if arguments.workflow is None:
-            if arguments.tier is not None or arguments.changed is not None or arguments.local_passes is not None:
+            if planning:
                 raise TierManifestError("--tier, --changed and --local-passes plan one --workflow")
             for workflow in manifest.workflows():
                 for tier in manifest.scheduled_tiers():

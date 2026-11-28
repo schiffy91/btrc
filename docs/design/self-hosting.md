@@ -103,7 +103,7 @@ generation; the emitter only formats structured IR.
 
 `src/compiler/btrc/generated/ast/Node.btrc` is generated from
 `src/language/ast.asdl` by `src/compiler/codegen/ast.py`.
-`make compiler-codegen-generate` regenerates and validates it. Never edit the generated
+`make generate` regenerates and validates it. Never edit the generated
 node file directly.
 
 ## Shared runtime contract
@@ -125,8 +125,7 @@ audits, and `git diff --check`. Corpus, parity, bootstrap, and broad correctness
 runs all apply too — the mandatory final matrix is:
 
 ```bash
-make test-selfhost          # lexer parity
-make test-btrc-selfhost     # shared language corpus through btrcc
+make test-btrc-selfhost     # shared language corpus through btrcc, and the lexer parity suite
 make bootstrap              # self-hosted fixed point
 make test-c11               # GCC/Clang optimization matrix, warnings as errors
 ```

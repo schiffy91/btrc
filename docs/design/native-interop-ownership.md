@@ -1172,7 +1172,7 @@ The delta is **purely additive**:
 The btrc renderer renames any field name used with two shapes
 (`src/compiler/codegen/ast.py:498-531`), which is why the Java class's
 interface list is called `super_interfaces` and the protocol list is called
-`protocol_declarations`. Every step runs `make compiler-codegen-generate` and
+`protocol_declarations`. Every step runs `make generate` and
 confirms that no existing btrc field was renamed.
 
 ```asdl

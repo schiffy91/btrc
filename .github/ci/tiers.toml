@@ -205,7 +205,6 @@ cell = "wayland-0"
 session = "wayland"
 index = "0"
 count = "4"
-report_only = "false"
 tiers = ["main", "extended", "release", "native-gui"]
 selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
@@ -247,7 +246,6 @@ cell = "wayland-1"
 session = "wayland"
 index = "1"
 count = "4"
-report_only = "false"
 tiers = ["main", "extended", "release", "native-gui"]
 selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
@@ -289,7 +287,6 @@ cell = "wayland-2"
 session = "wayland"
 index = "2"
 count = "4"
-report_only = "false"
 tiers = ["main", "extended", "release", "native-gui"]
 selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
@@ -331,7 +328,6 @@ cell = "wayland-3"
 session = "wayland"
 index = "3"
 count = "4"
-report_only = "false"
 tiers = ["main", "extended", "release", "native-gui"]
 selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
@@ -375,7 +371,6 @@ key = "session"
 [[shards]]
 job = "ci.yml/linux-gui-coverage"
 session = "wayland"
-report_only = "false"
 tiers = ["main", "extended", "release", "native-gui"]
 selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
@@ -423,7 +418,6 @@ reports = ["skip-report", "junit"]
 [[shards]]
 job = "ci.yml/linux-e40"
 cell = "wayland-python-plain"
-report_only = "false"
 session = "wayland"
 frontend = "python"
 variant = "plain"
@@ -433,7 +427,6 @@ selected_tiers = { lane = "lane-linux-gui", pr = "lane-linux-gui" }
 [[shards]]
 job = "ci.yml/linux-e40"
 cell = "wayland-python-sanitized"
-report_only = "false"
 session = "wayland"
 frontend = "python"
 variant = "sanitized"
@@ -443,7 +436,6 @@ selected_tiers = { lane = "lane-linux-gui", pr = "lane-linux-gui" }
 [[shards]]
 job = "ci.yml/linux-e40"
 cell = "wayland-selfhost-plain"
-report_only = "false"
 session = "wayland"
 frontend = "selfhost"
 variant = "plain"
@@ -453,7 +445,6 @@ selected_tiers = { lane = "lane-linux-gui", pr = "lane-linux-gui" }
 [[shards]]
 job = "ci.yml/linux-e40"
 cell = "wayland-selfhost-sanitized"
-report_only = "false"
 session = "wayland"
 frontend = "selfhost"
 variant = "sanitized"
@@ -528,6 +519,33 @@ job = "ci.yml/tests"
 shard = "c11-clang-nightly"
 target = "test-c11-compiler C11_CC=clang C11_SET=nightly"
 tiers = ["extended", "release"]
+
+# The GPU backend lanes (plan Slice 4C). A lane runs the test files its `tests`
+# globs select (`python3 .github/ci/tiers.py --workflow ci.yml --tests
+# gpu-spirv` prints them), so a new file joins its lane by its name alone. Each
+# runs on every push and nightly tier, and on a pull request or lane that
+# changes one of its own test files; a compiler or runtime change is already
+# the main tier. src/stdlib/GPU does not select them: add it here when a
+# backend's stdlib side has tests in a lane.
+# gpu-spirv holds the emitted SPIR-V to spirv-val; gpu-vulkan runs the Vulkan
+# backend on Mesa's software driver (lavapipe).
+[[jobs]]
+workflow = "ci.yml"
+job = "gpu-spirv"
+tiers = ["main", "extended", "release"]
+changed_tiers = ["pr", "lane"]
+changed_paths = ["tests/unit/python/test_gpu_spirv*.py"]
+tests = ["tests/unit/python/test_gpu_spirv*.py"]
+reports = ["skip-report"]
+
+[[jobs]]
+workflow = "ci.yml"
+job = "gpu-vulkan"
+tiers = ["main", "extended", "release"]
+changed_tiers = ["pr", "lane"]
+changed_paths = ["tests/unit/python/test_gpu_vulkan*.py"]
+tests = ["tests/unit/python/test_gpu_vulkan*.py"]
+reports = ["skip-report"]
 
 # ------------------------------------------------------------- macos.yml ---
 
@@ -697,6 +715,16 @@ job = "macos.yml/tests"
 shard = "c11-clang-O3"
 target = "test-c11-one C11_CC=clang C11_OPT=O3"
 tiers = ["extended", "release"]
+# The Metal lane: the GPU backend tests on the hosted runner's Metal device,
+# selected and scheduled as ci.yml's gpu-spirv and gpu-vulkan are.
+[[jobs]]
+workflow = "macos.yml"
+job = "gpu-metal"
+tiers = ["main", "extended", "release"]
+changed_tiers = ["pr", "lane"]
+changed_paths = ["tests/unit/python/test_gpu_metal*.py"]
+tests = ["tests/unit/python/test_gpu_metal*.py"]
+reports = ["skip-report"]
 
 # ----------------------------------------------------------- windows.yml ---
 
@@ -934,10 +962,9 @@ changed_paths = [
 # --compile-only), then each Windows runner executes its own row's bundle
 # through the windows-native executor (target-corpus) and publishes the
 # per-frontend passed/failed/restricted/missing counts, its JUnit file and
-# its ledger records. Both rows report only (their job may fail without
-# failing the windows.yml run) until the CL-P1-18 fix waves leave no failure;
-# flip report_only to "false" then. The producer and its consumer run on
-# exactly the same events.
+# its ledger records. Both rows gate the windows.yml run: a program that fails
+# on its row fails the row's job. The producer and its consumer run on exactly
+# the same events.
 [[jobs]]
 workflow = "windows.yml"
 job = "target-corpus-build"
@@ -961,7 +988,6 @@ target = "windows-x64"
 label = "windows-x86_64"
 runner = "windows-latest"
 python = "x64"
-report_only = "true"
 tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [
@@ -977,7 +1003,6 @@ target = "windows-arm64"
 label = "windows-aarch64"
 runner = "windows-11-arm"
 python = "arm64"
-report_only = "true"
 tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [
@@ -1004,9 +1029,8 @@ reports = ["skip-report"]
 # per-frontend passed/failed/restricted/missing counts, its JUnit file and its
 # ledger records, and target-corpus-compile builds android-aarch64, which no
 # hosted runner executes natively (the android-device hardware entry). The
-# emulator rows, API 29 (the row's minimum) and API 36, report only (their job
-# may fail without failing the run) until the triage's failures are fixed;
-# flip report_only to "false" then. The
+# emulator rows, API 29 (the row's minimum) and API 36, gate the run: a program
+# that fails on its row fails the row's job. The
 # workflow's own paths must include every changed_paths entry here. The
 # producer and its consumer run on exactly the same events.
 [[jobs]]
@@ -1048,7 +1072,6 @@ target = "android-x64-api29"
 label = "android-x86_64"
 api = "29"
 runner = "ubuntu-latest"
-report_only = "true"
 tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [
@@ -1067,7 +1090,6 @@ target = "android-x64-api36"
 label = "android-x86_64"
 api = "36"
 runner = "ubuntu-latest"
-report_only = "true"
 tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [

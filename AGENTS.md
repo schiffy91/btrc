@@ -523,35 +523,51 @@ Not corpus (corpus_files.NON_CORPUS_DIRECTORIES):
 
 ### Makefile Targets
 ```
+make                      The same as make all: generated-check, build, gpu, test, lint and extension
+make help                 List the canonical targets below
 make build                Create bin/btrcpy wrapper script
+make btrcc                Build the self-hosted compiler for this machine -> bin/btrcc
+make btrcc-dist           Build every relocatable btrcc distribution -> dist/
+make package              Build the Python sdist and wheel -> dist/
+make gpu                  Build the headless @gpu compute runtime (skips if WebGPU is missing)
 make test                 Run unit, LSP, debugger, and both compiler corpora
 make test-fast            Fast tier: tests needing neither btrcc nor a display, and one reference corpus pass
+make test-e40             E40 qualifying bursts: one serial process, 100 repetitions a case
 make test-nightly         Nightly set: the 600-second Linux E40 loads, and strict C11 at -O1 and -O3
-make btrcc-test           Build or reuse the suite's self-hosted compiler in its cache
-make test-unit            Run Python reference-compiler unit tests
-make test-lsp             Run editor/LSP tests
-make test-debug           Run debugger/DAP tests
-make test-btrc            Run the corpus through the Python compiler
-make test-btrc-selfhost   Run the corpus through btrcc plus self-host tests
 make bootstrap            Prove the self-hosted compiler's fixed point
 make test-c11             Strict C11: gcc + clang at -O0 and -O2 (-O1 and -O3 are in the nightly set)
-make lint                 Run generated-policy checks and the ruff linter
+make generate             Regenerate compiler and devex data from shared specs
+make generated-check      Check every committed generated source without modifying it
+make lint                 Run generated-policy checks, the stdlib dependency rule and the ruff linter
 make format               Format Python (ruff) and BTRC (btrc-format) sources
 make format-check         Check both formattings without modifying files
-make format-btrc-check    Check only the BTRC formatting
-make test-generate-goldens  Regenerate golden .stdout files
-make compiler-codegen-generate
-                          Regenerate compiler and devex data from shared specs
+make bench                Measure compile time, startup, emitted-C size, cc time and generated-code speed
 make extension            Package VSCode extension (.vsix)
-make extension-install    Install VSCode extension (dev)
-make gpu                  Build the headless @gpu compute runtime (skips if WebGPU is missing)
-make gpu-required         Fail unless that runtime built
 make devcontainer         Generate .devcontainer/ and build image
 make linux-ci             Run LINUX_CI_TARGETS in that container, as Linux CI does
 make clean                Remove build artifacts
 ```
 
-Run `make help` for the canonical, complete target list.
+These are the canonical targets. The root `Makefile` defines them, with the
+stages they run (`gpu-required`, `btrcc-test`, `test-suite`, `test-boundaries`
+and `compiler-codegen-check`), and `make help` prints the list.
+
+Every other target is in `.github/ci/ci.mk`, which the root `Makefile`
+includes, so each still runs as `make <name>`:
+
+- CI's shards and cells: `test-shard-*`, `test-native-gui`, `test-c11-one`,
+  `test-c11-compiler`, `test-e40-linux`, `test-e40-macos` and `skip-gate`.
+- The per-platform release builds `btrcc-dist` runs: `btrcc-macos-arm64`,
+  `btrcc-macos-x64`, `btrcc-linux-x64`, `btrcc-linux-arm64` and
+  `btrcc-windows-x64`, with the `btrcc-release-c` row check and `test-windows`.
+- Helper targets that a workflow, a CI script or a test invokes by name:
+  `test-unit`, `test-btrc-selfhost`, `test-boundaries-observed`, `coverage`,
+  `wheel`, `test-generate-goldens`, `stdlib-dependencies`, `format-btrc`,
+  `format-btrc-check`, `bench-check`, `bench-baseline`, `perf-budget`,
+  `perf-self`, `cache` and `cache-serve`.
+
+A change to a recipe there must keep `make -n <target>` the same for every
+target a workflow runs, unless the change is the point.
 
 On a Linux desktop run a gate through `.github/ci/headless-gate.sh` (`.github/ci/headless-gate.sh nix develop
 --command make NIX= test`): it takes the session's display, runtime directory and compiler variables

@@ -291,7 +291,7 @@ jobs:
           FOCUS: ${{ inputs.focus }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.head_ref }}
-          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/(Core|Crypto/Hash|Interop/Callback|System/(CLI|Concurrency|FileSystem|Platform|Process|Terminal))/|src/stdlib/Media/Realtime/(OwnedBuffer|SPSC)\.btrc$|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/tiers\.toml$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/runner_capabilities\.py|benchmarks/budget_bench\.py)$)'
+          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/(Core|Crypto/Hash|Interop/Callback|System/(CLI|Concurrency|FileSystem|Platform|Process|Terminal))/|src/stdlib/Media/Realtime/(OwnedBuffer|SPSC)\.btrc$|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/(tiers\.toml|ci\.mk)$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/runner_capabilities\.py|benchmarks/budget_bench\.py)$)'
           TEST_READ_MARKDOWN: '^AGENTS\.md$|(^|/)README\.md$|^docs/design/(native-ui-parity|platform-parity|native-ui-api-inventory|compiler-structure|platform-toolchain-matrix|platform-adaptations|stdlib-dependencies)\.md$'
         run: |
           set -euo pipefail
@@ -522,8 +522,6 @@ jobs:
     name: target-corpus (${{ matrix.target }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
-    # A report-only row (.github/ci/tiers.toml) shows its failures without failing the run.
-    continue-on-error: ${{ matrix.report_only == 'true' }}
     env:
       BTRC_TEST_RUN_TIMEOUT: "60"
     defaults:

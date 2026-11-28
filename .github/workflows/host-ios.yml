@@ -10,9 +10,8 @@ name: Host iOS
 # --compile-only cross-builds every applicable program for
 # ios-aarch64-simulator with Xcode's clang and the nix-built native header
 # reader, and --execute-bundle runs the bundle on a booted iPhone simulator
-# through the same executor. The corpus reports only (its step may fail
-# without failing the job) until the CL-P1-18 fix waves leave no failure;
-# drop its continue-on-error then. The step summary carries the per-frontend
+# through the same executor. The corpus gates the job: a program that fails
+# on the simulator fails it. The step summary carries the per-frontend
 # passed/failed/restricted/missing counts; the artifacts the per-program
 # logs, the JUnit files and the ledger records. The portable job runs the
 # executor's own tests on Linux with that host's C compiler.
@@ -146,7 +145,6 @@ jobs:
       # every outcome from its supervisor's waitpid.
       - name: Run every corpus program on the simulator through both compilers
         if: ${{ !cancelled() && steps.corpus-build.outcome == 'success' }}
-        continue-on-error: true
         run: |
           nix develop --command python3 -m tests.harness.target_runner --execute-bundle build/target-corpus/build/bundle \
             --executor ios-simulator --executor-option device_class=iphone \

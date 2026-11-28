@@ -26,7 +26,7 @@ low, stop and save state. Do not bypass the architecture to finish faster.
 
 ```text
 README.md  AGENTS.md  LICENSE  Makefile  flake.nix  flake.lock
-.github/     workflows, and ci/ (tiers.toml, local.json, expected-skips/, scripts)
+.github/     workflows, and ci/ (tiers.toml, local.json, ci.mk, expected-skips/, scripts)
 nix/         packaging, dev container, the consumer library (btrc.lib.*)
 src/
   language/  grammar.ebnf, ast.asdl, native_abi.asdl, hosted_abi.toml, targets.toml,
@@ -75,7 +75,7 @@ inventory of both compilers is normative in
 3. The grammar is the single source of keywords and operators. Neither
    compiler hardcodes a list.
 4. AST types come from ASDL. Never edit a generated file; change the spec or
-   the generator and run `make compiler-codegen-generate`.
+   the generator and run `make generate`.
 5. Module boundaries follow ownership and cohesion. File size is a review
    signal, never a reason to split.
 6. All tests pass. There are no accepted pre-existing failures.
@@ -163,6 +163,11 @@ virtual machines. Agents never change system settings.
 | `make test-c11` | Strict C11 with GCC and Clang at `-O0` and `-O2` |
 | `btrcdoc check` | Doc links, doc examples and documentation coverage of the stdlib |
 
+`make help` lists the canonical targets, which the root `Makefile` defines.
+CI's shards, the per-platform release builds and the helper targets that
+workflows, CI scripts and tests invoke by name are in `.github/ci/ci.mk`, which
+the `Makefile` includes.
+
 Within a checkpoint, run fast targeted checks. Run the heavy gates once at the
 checkpoint boundary, and do not repeat `make bootstrap` after a green
 `make test`, which already includes it. Do not claim completion until every
@@ -171,6 +176,11 @@ gate passes on the final tree.
 A skipped test looks the same as a passing one. The skip gate
 (`.github/ci/expected-skips/`) classifies every skip, and a skip is coverage
 the run did not get.
+
+Every hosted job gates its run. No job carries `continue-on-error`, and
+`.github/ci/tiers.toml` has no report-only rows. A lane that needs a
+self-hosted runner is written up as open in `docs/compiler/devex-and-ci.md`
+until the runner exists.
 
 The harness caches the self-hosted compiler under
 `build/test-btrcc/<fingerprint>/`. Any change to a compiler source, a stdlib

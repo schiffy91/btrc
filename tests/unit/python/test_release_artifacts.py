@@ -69,16 +69,19 @@ def test_python_wheel_and_sdist_carry_the_declared_mit_license(tmp_path: Path) -
 
 def test_production_test_targets_require_gpu_and_cover_both_compilers() -> None:
     makefile = (REPO / "Makefile").read_text(encoding="utf-8")
+    # The cell `make test-c11` runs once per configuration is CI's target, in the fragment the Makefile includes.
+    ci_makefile = (REPO / ".github/ci/ci.mk").read_text(encoding="utf-8")
     ci = (REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     test_rule = next(line for line in makefile.splitlines() if line.startswith("test:"))
     c11_rule = next(line for line in makefile.splitlines() if line.startswith("test-c11:"))
-    c11_recipe = makefile.split("test-c11:", 1)[1].split("test-generate-goldens:", 1)[0]
+    c11_recipe = makefile.split("\ntest-c11:", 1)[1].split("\n\n", 1)[0]
+    c11_cell = ci_makefile.split("\ntest-c11-one:", 1)[1].split("\n\n", 1)[0]
 
     assert "gpu-required" in test_rule
     assert "gpu-required" in c11_rule and "$(TEST_BTRCC_BUILD)" in c11_rule
-    assert 'SHARD_BTRCC := env BTRC_TEST_BTRCC="$(abspath $(TEST_BTRCC))"' in makefile
-    assert "test-c11-one C11_CC=$$cc C11_OPT=$$opt" in c11_recipe and "$(SHARD_BTRCC)" in c11_recipe
-    assert "--compilers=python,btrc" in c11_recipe
+    assert 'SHARD_BTRCC := env BTRC_TEST_BTRCC="$(abspath $(TEST_BTRCC))"' in ci_makefile
+    assert "test-c11-one C11_CC=$$cc C11_OPT=$$opt" in c11_recipe and "$(SHARD_BTRCC)" in c11_cell
+    assert "--compilers=python,btrc" in c11_cell
     test_command = next(
         line for line in ci.splitlines() if line.lstrip().startswith("- run:") and "${{ matrix.target }}" in line
     )

@@ -138,8 +138,8 @@ directory, the runner or its applicability data:
    streams and JSON, `target-run.json`, `junit.xml` and `ledger.jsonl` (the
    `TargetRunAdapter` records).
 
-Both rows report only until the triaged failures are fixed: the job shows
-red without failing the run.
+Both rows gate the `windows.yml` run: a program that fails on a row fails
+that row's job.
 
 ## The spike bundle (`bundle.py`, `check.py`)
 

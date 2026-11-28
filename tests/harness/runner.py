@@ -17,8 +17,9 @@ excluding the subtrees in corpus_files.NON_CORPUS_DIRECTORIES), and for each sel
 
 The same corpus and the same goldens hold both compilers to identical behavior,
 so the self-hosted compiler is verified against the reference for free. Select a
-single compiler with `pytest --compilers=python` (or `=btrc`); the Makefile wires
-`make test-btrc` (python) and `make test-btrc-selfhost` (btrc).
+single compiler with `pytest --compilers=python` (or `=btrc`); `make
+test-shard-corpus-python` and `make test-btrc-selfhost` (.github/ci/ci.mk) wire
+one each.
 """
 
 import json

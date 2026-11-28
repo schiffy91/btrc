@@ -30,7 +30,7 @@ python3 -m src.compiler.codegen.main generate   # rewrite every generated file
 python3 -m src.compiler.codegen.main check      # fail if any is stale
 ```
 
-`make compiler-codegen-generate` and `make generated-check` run them. `lint`,
+`make generate` and `make generated-check` run them. `lint`,
 `build` and the test targets depend on `generated-check`.
 
 | Generator | Reads | Writes |

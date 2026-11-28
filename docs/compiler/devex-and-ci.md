@@ -51,7 +51,8 @@ built.
 
 ## Make targets
 
-`make help` prints the full list. The ones used most:
+`make help` prints the canonical targets, which the root `Makefile` defines.
+The ones used most:
 
 | Target | Runs |
 | --- | --- |
@@ -64,9 +65,16 @@ built.
 | `make test-nightly` | The long-running loads, and strict C11 at `-O1` and `-O3` |
 | `make lint` | Generated-source check, the stdlib dependency rule and `ruff` |
 | `make format-check` | `ruff format --check` and `btrc-format check` |
+| `make generate` | Regenerates compiler and devex data from the shared specs |
 | `make generated-check` | Fails if a generated file is stale |
-| `make test-generate-goldens` | Regenerates corpus golden output |
 | `make linux-ci` | Runs the Linux CI targets in the dev container |
+
+Every other target is in `.github/ci/ci.mk`, which the `Makefile` includes, so
+it runs as `make <name>` like the rest: CI's shards and cells
+(`test-shard-*`, `test-c11-one`, `test-e40-linux`), the per-platform release
+builds below, and helper targets that a workflow, a CI script or a test
+invokes by name, such as `make test-generate-goldens`, which regenerates the
+corpus golden output, and `make coverage`.
 
 Inside `nix develop`, pass `NIX=` so a target does not start a second shell:
 `make NIX= test-fast`.
@@ -86,8 +94,8 @@ on the desktop.
 ## Release builds of the compiler
 
 `make btrcc` builds `bin/btrcc` for the machine it runs on. The release
-targets cross-compile with `zig cc` and write relocatable, checksummed
-archives to `dist/`:
+targets (`.github/ci/ci.mk`) cross-compile with `zig cc` and write
+relocatable, checksummed archives to `dist/`:
 
 ```bash
 make btrcc-macos-arm64    # also btrcc-macos-x64, btrcc-linux-x64, btrcc-linux-arm64, btrcc-windows-x64
@@ -149,6 +157,165 @@ documents under `docs/design/`. A change to one of those is not a `docs`-tier
 change. `TEST_READ_MARKDOWN` in `ci.yml` is the list, and
 `tests/unit/python/test_ci_workflow_contracts.py` checks it against what the
 tests read.
+
+### What gates
+
+Every job a plan lists gates its run. No job in `.github/workflows/` carries
+`continue-on-error`, and the manifest refuses a `report_only` row, so a shard
+cannot be scheduled and left advisory. This covers the Wayland GUI partitions
+and their union check, the Linux E40 cells, the Windows and Android
+`target-corpus` rows, and the iOS simulator corpus step.
+
+Three steps of `ci.yml` keep `continue-on-error`. Each runs `chmod` in the
+container after the tests so the runner can read the evidence the uploads
+after it keep, and the step that decides the job has already run.
+`tests/unit/python/test_ci_workflow_contracts.py` lists them (`QUIET_STEPS`)
+and fails on any other.
+
+What still does not fail a job, by design:
+
+- An evidence upload with `if-no-files-found: warn` or `ignore`: a missing
+  file does not fail the upload. A skip report is gated by the recipe or step
+  that wrote it.
+- The `skip-reports` job of `ci.yml` and `macos.yml`, which only names the
+  reports a lost shard never uploaded. The shard's own job has failed.
+- A corpus cross-build step (`target-corpus-build`, and the iOS simulator
+  build). A program that fails to build is recorded as a failed result, and
+  the run step that follows fails on it. The build step itself fails only on
+  a runner error.
+- `cache.yml` without its signing secret: it builds and does not publish.
+
+### GPU lanes
+
+Three hosted lanes run the GPU backend tests. Each is a job whose `tests`
+globs in `.github/ci/tiers.toml` are its whole selection, so a new test file
+joins its lane by its name. `python3 .github/ci/tiers.py --workflow ci.yml
+--tests gpu-spirv` prints what a lane selects.
+
+| Job | Runner | Selects | Runs in |
+| --- | --- | --- | --- |
+| `ci.yml` `gpu-spirv` | `ubuntu-latest` | `tests/unit/python/test_gpu_spirv*.py` | The dev shell, with `spirv-val` from the flake's nixpkgs on `PATH` |
+| `ci.yml` `gpu-vulkan` | `ubuntu-latest` | `tests/unit/python/test_gpu_vulkan*.py` | The dev shell under `.github/ci/virtual-display.sh`, which selects Mesa's software driver (lavapipe) |
+| `macos.yml` `gpu-metal` | `macos-latest` | `tests/unit/python/test_gpu_metal*.py` | The dev shell, on the runner's Metal device |
+
+Each lane runs in the `main`, `extended` and `release` tiers, and on a pull
+request that changes one of its own test files. A compiler or runtime change
+is already the `main` tier. Each ends with the skip gate against its hosted
+runner's manifest (`linux-hosted`, `macos-hosted`), so a test that skips
+because the validator, the driver or the device is missing fails the lane. A
+hosted macOS image has a virtual GPU; a Metal test it cannot run needs a
+`hardware` rule in `macos-hosted.json` that names the acceptance Mac before
+that skip passes.
+
+While no tracked file matches a lane's globs, its job prints a warning and
+runs nothing. `UNMATCHED_SELECTORS` in
+`tests/unit/python/test_ci_workflow_contracts.py` lists each such glob with
+its reason. That test fails as soon as a file matches, so the entry is
+removed when the tests land, and from then on a glob that matches nothing
+fails the test.
+
+### Open lanes
+
+Two lanes need hardware that no GitHub-hosted runner has. They are not in
+the workflows, and `test_no_job_asks_for_a_self_hosted_runner` keeps it that
+way until someone registers a runner and decides to add them. Each would be a
+job like the hosted lanes, with a `tests` entry in `tiers.toml`, a
+`[[hardware]]` entry for its runner and an expected-skips manifest for that
+runner.
+
+NVIDIA CUDA, on a self-hosted Linux runner with an NVIDIA GPU and driver:
+
+```yaml
+  gpu-cuda:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.plan).jobs, 'gpu-cuda')
+    runs-on: [self-hosted, linux, x64, nvidia]
+    timeout-minutes: 60
+    env:
+      BTRC_TEST_RUNNER: linux-nvidia
+    steps:
+      - uses: actions/checkout@<pinned commit>
+      - name: Select the lane's tests
+        id: select
+        run: |
+          tests=$(python3 .github/ci/tiers.py --workflow "$CI_WORKFLOW" --tests gpu-cuda | tr '\n' ' ')
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+      - name: Record the driver and the device
+        run: nvidia-smi
+      - name: Run the lane's tests on the NVIDIA device
+        env:
+          TESTS: ${{ steps.select.outputs.tests }}
+        run: nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rs $TESTS --skip-report=build/skip-report-gpu-cuda.json
+      - name: Gate the lane's skips
+        run: nix develop --command python3 -m tests.harness.skips skip-gate build/skip-report-gpu-cuda.json
+      - name: Retain the skip report
+        if: always()
+        uses: actions/upload-artifact@<pinned commit>
+        with:
+          name: skip-report-ci-gpu-cuda
+          path: build/skip-report*.json
+          if-no-files-found: warn
+```
+
+```toml
+[[jobs]]
+workflow = "ci.yml"
+job = "gpu-cuda"
+tiers = ["main", "extended", "release"]
+tests = ["tests/unit/python/test_gpu_cuda*.py"]
+reports = ["skip-report"]
+```
+
+Vulkan on a real driver, on a self-hosted Linux or Windows runner with a
+GPU. It runs the files `gpu-vulkan` runs, without the wrapper that selects
+lavapipe, so the loader picks the machine's own driver:
+
+```yaml
+  gpu-vulkan-hardware:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.plan).jobs, 'gpu-vulkan-hardware')
+    runs-on: [self-hosted, linux, x64, vulkan]
+    timeout-minutes: 60
+    env:
+      BTRC_TEST_RUNNER: linux
+    steps:
+      - uses: actions/checkout@<pinned commit>
+      - name: Select the lane's tests
+        id: select
+        run: |
+          tests=$(python3 .github/ci/tiers.py --workflow "$CI_WORKFLOW" --tests gpu-vulkan-hardware | tr '\n' ' ')
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+      - name: Record the driver and the device
+        run: nix shell --inputs-from . nixpkgs#vulkan-tools --command vulkaninfo --summary
+      - name: Run the lane's tests on the machine's driver
+        env:
+          TESTS: ${{ steps.select.outputs.tests }}
+        run: nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rs $TESTS --skip-report=build/skip-report-gpu-vulkan-hardware.json
+      - name: Gate the lane's skips
+        run: nix develop --command python3 -m tests.harness.skips skip-gate build/skip-report-gpu-vulkan-hardware.json
+      - name: Retain the skip report
+        if: always()
+        uses: actions/upload-artifact@<pinned commit>
+        with:
+          name: skip-report-ci-gpu-vulkan-hardware
+          path: build/skip-report*.json
+          if-no-files-found: warn
+```
+
+```toml
+[[jobs]]
+workflow = "ci.yml"
+job = "gpu-vulkan-hardware"
+tiers = ["main", "extended", "release"]
+tests = ["tests/unit/python/test_gpu_vulkan*.py"]
+reports = ["skip-report"]
+```
+
+Before either is added: register the runner, add its name to `RUNNERS` in
+`tests/harness/skips.py` if it is new (`linux-nvidia` above is not one yet),
+write its expected-skips manifest, and add the job to `NOT_LOCAL` or give it
+a `local` platform. A self-hosted runner must not run pull requests from
+forks.
 
 A job that names `local = "<platform>"` in the manifest can be reproduced on
 one of the owner's machines. `.github/ci/local.py` derives

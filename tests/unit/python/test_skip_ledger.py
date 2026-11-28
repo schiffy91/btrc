@@ -1433,8 +1433,10 @@ def test_the_boundary_gate_writes_its_report_for_the_ledger():
 
 def test_the_c11_matrix_gates_each_configuration():
     makefile = (REPO / "Makefile").read_text()
+    # The cell is CI's target, in the fragment the Makefile includes.
+    ci_makefile = (REPO / ".github/ci/ci.mk").read_text()
     recipe = makefile.split("\ntest-c11:", 1)[1].split("\n\n", 1)[0]
-    one = makefile.split("\ntest-c11-one:", 1)[1].split("\n\n", 1)[0]
+    one = ci_makefile.split("\ntest-c11-one:", 1)[1].split("\n\n", 1)[0]
 
     # The local matrix runs each CI configuration's own target, which gates
     # the report it writes.

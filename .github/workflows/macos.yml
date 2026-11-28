@@ -104,7 +104,7 @@ jobs:
           FOCUS: ${{ inputs.focus }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.head_ref }}
-          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/(Core|Crypto/Hash|Interop/Callback|System/(CLI|Concurrency|FileSystem|Platform|Process|Terminal))/|src/stdlib/Media/Realtime/(OwnedBuffer|SPSC)\.btrc$|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/tiers\.toml$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/runner_capabilities\.py|benchmarks/budget_bench\.py)$)'
+          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/(Core|Crypto/Hash|Interop/Callback|System/(CLI|Concurrency|FileSystem|Platform|Process|Terminal))/|src/stdlib/Media/Realtime/(OwnedBuffer|SPSC)\.btrc$|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/(tiers\.toml|ci\.mk)$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/runner_capabilities\.py|benchmarks/budget_bench\.py)$)'
           TEST_READ_MARKDOWN: '^AGENTS\.md$|(^|/)README\.md$|^docs/design/(native-ui-parity|platform-parity|native-ui-api-inventory|compiler-structure|platform-toolchain-matrix|platform-adaptations|stdlib-dependencies)\.md$'
         run: |
           set -euo pipefail
@@ -668,6 +668,65 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: skip-report-macos-macos-e40-${{ matrix.cell }}
+          path: build/skip-report*.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  # The Metal lane (plan Slice 4C): the test files its `tests` globs in
+  # .github/ci/tiers.toml select, on the hosted runner's Metal device, ending
+  # with the skip gate against the macos-hosted manifest. A test that skips
+  # because the image's virtual GPU cannot run it fails the lane until the
+  # manifest names that skip as hardware the acceptance Mac covers. While no
+  # tracked file matches the globs the job says so and runs nothing;
+  # test_ci_workflow_contracts.py lists that allowance and fails once a file
+  # matches, so the allowance goes when the tests land.
+  gpu-metal:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.plan).jobs, 'gpu-metal')
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: "3.14"
+      - name: Select the lane's tests
+        id: select
+        run: |
+          set -euo pipefail
+          tests=$(python3 .github/ci/tiers.py --workflow "$CI_WORKFLOW" --tests gpu-metal | tr '\n' ' ')
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          if [ -z "$tests" ]; then
+            echo "::warning::no tracked test matches the gpu-metal globs in .github/ci/tiers.toml; the lane ran nothing"
+            echo "No tracked test matches this lane's globs in \`.github/ci/tiers.toml\`; nothing ran." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
+        if: steps.select.outputs.tests != ''
+      - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: steps.select.outputs.tests != ''
+        with:
+          use-flakehub: false
+      # Determinate Nix collects unrooted store paths when the runner's disk fills.
+      - name: Root the development shell
+        if: steps.select.outputs.tests != ''
+        run: nix develop --profile "$RUNNER_TEMP/btrc-dev-shell-root" --command true
+      - name: Run the lane's tests on Metal
+        if: steps.select.outputs.tests != ''
+        env:
+          TESTS: ${{ steps.select.outputs.tests }}
+        run: |
+          test "$(uname -s)" = Darwin
+          # One argument for each selected file.
+          # shellcheck disable=SC2086
+          nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rs $TESTS --skip-report=build/skip-report-gpu-metal.json
+      - name: Gate the lane's skips
+        if: steps.select.outputs.tests != ''
+        run: nix develop --command python3 -m tests.harness.skips skip-gate build/skip-report-gpu-metal.json
+      - name: Retain the skip report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: skip-report-macos-gpu-metal
           path: build/skip-report*.json
           if-no-files-found: warn
           retention-days: 14
