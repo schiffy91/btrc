@@ -1,30 +1,44 @@
-//! The uncompressed 16-bit RGB and straight RGBA strips used for linear TIFF export.
+//! Reads linear grayscale and RGB TIFF strips and writes unsigned 16-bit RGBA.
 
 import Library.Core.Bytes;
 import Library.Media.Image.EncodedImage;
 import Library.Media.Image.FloatImage;
 import Library.Media.Image.Pixels;
 
-/// The first raster in a classic TIFF, with unsigned linear RGB samples.
-/// Both byte orders and multiple chunky strips are supported.
+/// The first raster in a classic TIFF. Reads unsigned 8- or 16-bit linear
+/// grayscale and RGB samples in either byte order, with optional straight
+/// alpha, in chunky or planar strips. Strips may be uncompressed or PackBits.
 class LinearTIFF {
-	/// Raster width in pixels.
+	/// Width after applying the TIFF orientation.
 	public int width;
-	/// Raster height in pixels.
+	/// Height after applying the TIFF orientation.
 	public int height;
+	/// The stored orientation, already applied to the decoded pixels.
+	public int orientation;
+	private int storedWidth;
+	private int storedHeight;
 	private Bytes input;
 	private bool little;
 	private int directory;
 	private int entries;
 	private int channels;
+	private int colorChannels;
+	private int bytesPerSample;
+	private bool whiteIsZero;
+	private bool packed;
+	private int planes;
+	private int rowBytes;
 	private int rowsPerStrip;
+	private int stripsPerPlane;
 	private int offsets;
 	private int counts;
 
 	private int shortAt(int at) { return self.little ? self.input.readU16LE(at) : self.input.readU16BE(at); }
 
+	private uint unsignedLongAt(int at) { return self.little ? self.input.readU32LE(at) : self.input.readU32BE(at); }
+
 	private int longAt(int at) {
-		uint value = self.little ? self.input.readU32LE(at) : self.input.readU32BE(at);
+		uint value = self.unsignedLongAt(at);
 		if (value > 2147483647u) { throw "TIFF value exceeds the addressable image limit"; }
 		return (int)value;
 	}
@@ -75,36 +89,159 @@ class LinearTIFF {
 		if (self.directory < 8 || self.directory > input.length - 6) { throw "Invalid TIFF directory"; }
 		self.entries = self.shortAt(self.directory);
 		if (self.entries > (input.length - self.directory - 6) / 12) { throw "Truncated TIFF directory"; }
-		self.width = self.scalar(256, 0);
-		self.height = self.scalar(257, 0);
-		if (self.width <= 0 || self.height <= 0) { throw "Invalid TIFF dimensions"; }
-		if (!Image.validDimensions(self.width, self.height) || !limits.allowsDimensions(self.width, self.height)) { throw "TIFF raster exceeds decode limit"; }
+		self.storedWidth = self.scalar(256, 0);
+		self.storedHeight = self.scalar(257, 0);
+		if (!Image.validDimensions(self.storedWidth, self.storedHeight)) {
+			if (self.storedWidth <= 0 || self.storedHeight <= 0) { throw "Invalid TIFF dimensions"; }
+			throw "TIFF raster exceeds decode limit";
+		}
+		self.orientation = self.scalar(274, 1);
+		if (self.orientation < 1 || self.orientation > 8) { throw "Invalid TIFF orientation"; }
+		self.width = self.orientation >= 5 ? self.storedHeight : self.storedWidth;
+		self.height = self.orientation >= 5 ? self.storedWidth : self.storedHeight;
+		if (!limits.allowsDimensions(self.width, self.height)) { throw "TIFF raster exceeds decode limit"; }
+
+		int photometric = self.scalar(262, -1);
+		if (photometric < 0) { throw "Missing TIFF photometric interpretation"; }
+		if (photometric > 2) { throw "Unsupported TIFF layout"; }
+		self.whiteIsZero = photometric == 0;
+		self.colorChannels = photometric == 2 ? 3 : 1;
 		self.channels = self.scalar(277, 1);
-		if ((self.channels != 3 && self.channels != 4) || self.scalar(259, 1) != 1 || self.scalar(262, 0) != 2 || self.scalar(284, 1) != 1 || self.scalar(274, 1) != 1 || self.scalar(317, 1) != 1 || (self.channels == 4 && self.scalar(338, 0) != 2)) { throw "Unsupported TIFF layout"; }
+		if (self.channels != self.colorChannels && self.channels != self.colorChannels + 1) { throw "Unsupported TIFF layout"; }
+		int extra = self.scalar(338, -1);
+		if ((self.channels > self.colorChannels && extra != 2) || (self.channels == self.colorChannels && extra >= 0)) { throw "Unsupported TIFF layout"; }
+		int compression = self.scalar(259, 1);
+		int planar = self.scalar(284, 1);
+		if ((compression != 1 && compression != 32773) || (planar != 1 && planar != 2) || self.scalar(317, 1) != 1 || self.scalar(266, 1) != 1) { throw "Unsupported TIFF layout"; }
+		self.packed = compression == 32773;
+		self.planes = planar == 2 ? self.channels : 1;
 		int bits = self.entry(258);
 		int format = self.entry(339);
-		if (self.itemCount(bits) != self.channels || (format >= 0 && self.itemCount(format) != self.channels)) { throw "Unsupported TIFF layout"; }
+		if (bits < 0 || self.itemCount(bits) != self.channels || (format >= 0 && self.itemCount(format) != self.channels)) { throw "Unsupported TIFF layout"; }
+		int depth = self.item(bits, 0);
+		if (depth != 8 && depth != 16) { throw "Unsupported TIFF layout"; }
 		for (int channel = 0; channel < self.channels; channel++) {
-			if (self.item(bits, channel) != 16 || (format >= 0 && self.item(format, channel) != 1)) { throw "Unsupported TIFF layout"; }
+			if (self.item(bits, channel) != depth || (format >= 0 && self.item(format, channel) != 1)) { throw "Unsupported TIFF layout"; }
 		}
-		self.rowsPerStrip = self.scalar(278, self.height);
+		self.bytesPerSample = depth / 8;
+		self.rowBytes = self.storedWidth * (self.channels / self.planes) * self.bytesPerSample;
+
+		self.rowsPerStrip = self.storedHeight;
+		int rows = self.entry(278);
+		if (rows >= 0) {
+			if (self.itemCount(rows) != 1) { throw "Invalid TIFF rows per strip"; }
+			// The TIFF default, 0xffffffff, and any larger-than-image value mean one strip.
+			if (self.shortAt(rows + 2) != 4 || self.unsignedLongAt(rows + 8) < (uint)self.storedHeight) { self.rowsPerStrip = self.item(rows, 0); }
+		}
 		if (self.rowsPerStrip <= 0) { throw "Invalid TIFF rows per strip"; }
+		self.stripsPerPlane = 1 + (self.storedHeight - 1) / self.rowsPerStrip;
 		self.offsets = self.entry(273);
 		self.counts = self.entry(279);
-		int strips = 1 + (self.height - 1) / self.rowsPerStrip;
+		int strips = self.stripsPerPlane * self.planes;
 		if (self.itemCount(self.offsets) != strips || self.itemCount(self.counts) != strips) { throw "Invalid TIFF strip count"; }
 		for (int strip = 0; strip < strips; strip++) {
 			int offset = self.item(self.offsets, strip);
 			int count = self.item(self.counts, strip);
-			int remaining = self.height - strip * self.rowsPerStrip;
-			int rows = remaining < self.rowsPerStrip ? remaining : self.rowsPerStrip;
-			long long bytes = (long long)rows * self.width * self.channels * 2;
-			if (bytes != (long long)count || offset > input.length - count) { throw "Truncated TIFF strip"; }
+			int height = self.stripHeight(strip % self.stripsPerPlane);
+			long long expected = (long long)self.rowBytes * height;
+			// Even a maximal PackBits repeat needs two encoded bytes per 128 output bytes in each row.
+			long long minimumPacked = ((self.rowBytes + 127LL) / 128LL) * 2LL * height;
+			if (offset > input.length - count || (self.packed ? count < minimumPacked : count != expected)) { throw "Truncated TIFF strip"; }
 		}
 	}
 
-	/// Decodes to linear floating-point channels, sampling directly at the requested size.
-	/// A nonpositive maximum edge preserves the original dimensions.
+	private int stripHeight(int strip) {
+		int remaining = self.storedHeight - strip * self.rowsPerStrip;
+		return remaining < self.rowsPerStrip ? remaining : self.rowsPerStrip;
+	}
+
+	// TIFF 6.0 packs each row independently. Unselected thumbnail rows still
+	// have their packet bounds checked without copying the expanded bytes.
+	private int unpackRow(int cursor, int end, Bytes row, bool selected) {
+		int filled = 0;
+		while (filled < self.rowBytes) {
+			if (cursor >= end) { throw "Truncated TIFF PackBits row"; }
+			int control = self.input.get(cursor++);
+			if (control == 128) { continue; }
+			bool literal = control < 128;
+			int length = literal ? control + 1 : 257 - control;
+			int consumed = literal ? length : 1;
+			if (length > self.rowBytes - filled || consumed > end - cursor) { throw "Invalid TIFF PackBits packet"; }
+			if (selected) {
+				if (literal) { self.input.copyInto(cursor, row, filled, length); }
+				else { row.fill(self.input.get(cursor), filled, length); }
+			}
+			cursor += consumed;
+			filled += length;
+		}
+		return cursor;
+	}
+
+	private float sample(Bytes row, int at) {
+		if (self.bytesPerSample == 1) { return (float)row.get(at) / 255.0f; }
+		int value = self.little ? row.readU16LE(at) : row.readU16BE(at);
+		return (float)value / 65535.0f;
+	}
+
+	private int sourcePosition(int index, int outputLength, int storedLength, bool reverse) {
+		int position = (int)((long long)index * storedLength / outputLength);
+		return reverse ? storedLength - 1 - position : position;
+	}
+
+	private void writeRow(FloatImage image, int plane, Bytes row, int start, int v) {
+		bool transpose = self.orientation >= 5;
+		bool reverseX = self.orientation == 2 || self.orientation == 3 || self.orientation == 7 || self.orientation == 8;
+		int columns = transpose ? image.height : image.width;
+		int stride = (self.channels / self.planes) * self.bytesPerSample;
+		for (int u = 0; u < columns; u++) {
+			int x = self.sourcePosition(u, columns, self.storedWidth, reverseX);
+			int at = start + x * stride;
+			int pixel = (transpose ? u * image.width + v : v * image.width + u) * 4;
+			for (int c = 0; c < self.channels / self.planes; c++) {
+				int channel = plane + c;
+				float value = self.sample(row, at + c * self.bytesPerSample);
+				if (channel == self.colorChannels) { image.pixels.set(pixel + 3, value); }
+				else if (self.colorChannels == 1) {
+					float gray = self.whiteIsZero ? 1.0f - value : value;
+					image.pixels.set(pixel, gray);
+					image.pixels.set(pixel + 1, gray);
+					image.pixels.set(pixel + 2, gray);
+				} else { image.pixels.set(pixel + channel, value); }
+			}
+			if (plane == 0 && self.channels == self.colorChannels) { image.pixels.set(pixel + 3, 1.0f); }
+		}
+	}
+
+	private void decodePlane(FloatImage image, int plane, Bytes row) {
+		int rows = self.orientation >= 5 ? image.width : image.height;
+		bool reverseY = self.orientation == 3 || self.orientation == 4 || self.orientation == 6 || self.orientation == 7;
+		int v = reverseY ? rows - 1 : 0;
+		int nextY = self.sourcePosition(v, rows, self.storedHeight, reverseY);
+		for (int strip = 0; strip < self.stripsPerPlane; strip++) {
+			int index = plane * self.stripsPerPlane + strip;
+			int cursor = self.item(self.offsets, index);
+			int end = cursor + self.item(self.counts, index);
+			int firstY = strip * self.rowsPerStrip;
+			int bottom = firstY + self.stripHeight(strip);
+			for (int y = firstY; y < bottom; y++) {
+				bool selected = y == nextY;
+				int start = cursor;
+				if (self.packed) { cursor = self.unpackRow(cursor, end, row, selected); }
+				else { cursor += self.rowBytes; }
+				if (selected) {
+					self.writeRow(image, plane, row, self.packed ? 0 : start, v);
+					v += reverseY ? -1 : 1;
+					nextY = v >= 0 && v < rows ? self.sourcePosition(v, rows, self.storedHeight, reverseY) : -1;
+				}
+			}
+			// PackBits permits no-op bytes after the final row.
+			while (self.packed && cursor < end && self.input.get(cursor) == 128) { cursor++; }
+			if (cursor != end) { throw "Unexpected data at end of TIFF strip"; }
+		}
+	}
+
+	/// Decodes upright linear floating-point channels, sampling at the requested size.
+	/// A nonpositive maximum edge preserves the upright dimensions.
 	public FloatImage decode(int maxEdge = 0) {
 		int width = self.width;
 		int height = self.height;
@@ -116,16 +253,8 @@ class LinearTIFF {
 			if (height < 1) { height = 1; }
 		}
 		FloatImage image = FloatImage(width, height);
-		for (int y = 0; y < height; y++) {
-			int sy = (int)((long long)y * self.height / height);
-			int start = self.item(self.offsets, sy / self.rowsPerStrip) + (sy % self.rowsPerStrip) * self.width * self.channels * 2;
-			for (int x = 0; x < width; x++) {
-				int sx = (int)((long long)x * self.width / width);
-				int at = start + sx * self.channels * 2;
-				float alpha = self.channels == 4 ? (float)self.shortAt(at + 6) / 65535.0f : 1.0f;
-				image.setPixel(x, y, (float)self.shortAt(at) / 65535.0f, (float)self.shortAt(at + 2) / 65535.0f, (float)self.shortAt(at + 4) / 65535.0f, alpha);
-			}
-		}
+		Bytes row = self.packed ? Bytes.zeros(self.rowBytes) : self.input;
+		for (int plane = 0; plane < self.planes; plane++) { self.decodePlane(image, plane, row); }
 		return image;
 	}
 

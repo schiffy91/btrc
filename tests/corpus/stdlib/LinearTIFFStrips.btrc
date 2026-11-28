@@ -9,7 +9,129 @@ import Library.Media.Image.Pixels;
 import Library.Media.Image.PortableEncodedImageDecoder;
 import Library.Testing.Expect;
 
+class TIFFStripFixtures {
+	private class void field(Bytes file, int tag, int type, int count, int value) {
+		file.appendU16LE(tag);
+		file.appendU16LE(type);
+		file.appendU32LE((uint)count);
+		file.appendU32LE((uint)value);
+	}
+
+	// Every fixture has 11 IFD entries. The first byte after the IFD is 146.
+	private class Bytes header(int width, int height, int channels, int depth, int compression, int photo, int offsets, int orientation, int rows, int counts, int strips, int planar) {
+		Bytes file = Bytes();
+		file.appendU16LE(0x4949); file.appendU16LE(42); file.appendU32LE(8u);
+		file.appendU16LE(11);
+		TIFFStripFixtures.field(file, 256, 4, 1, width);
+		TIFFStripFixtures.field(file, 257, 4, 1, height);
+		TIFFStripFixtures.field(file, 258, 3, channels, channels == 1 ? depth : 146);
+		TIFFStripFixtures.field(file, 259, 3, 1, compression);
+		TIFFStripFixtures.field(file, 262, 3, 1, photo);
+		TIFFStripFixtures.field(file, 273, 4, strips, offsets);
+		TIFFStripFixtures.field(file, 274, 3, 1, orientation);
+		TIFFStripFixtures.field(file, 277, 3, 1, channels);
+		TIFFStripFixtures.field(file, 278, 4, 1, rows);
+		TIFFStripFixtures.field(file, 279, 4, strips, counts);
+		TIFFStripFixtures.field(file, 284, 3, 1, planar);
+		file.appendU32LE(0u);
+		return file;
+	}
+
+	// A literal row and a repeated-byte row, with a PackBits no-op at either end.
+	class Bytes gray(int depth, bool whiteIsZero, int orientation) {
+		int rowBytes = 3 * (depth / 8);
+		Bytes file = TIFFStripFixtures.header(3, 2, 1, depth, 32773, whiteIsZero ? 0 : 1, 146, orientation, -1, rowBytes + 5, 1, 1);
+		file.append(128);
+		file.append(rowBytes - 1);
+		if (depth == 8) { file.append(0); file.append(64); file.append(255); }
+		else { file.appendU16LE(0); file.appendU16LE(0x4041); file.appendU16LE(65535); }
+		file.append(257 - rowBytes); file.append(128);
+		file.append(128);
+		return file;
+	}
+
+	// Two strips per plane. Offsets point to physical strips interleaved by row.
+	class Bytes planarRGB(int depth, bool packed) {
+		int stripBytes = 2 * (depth / 8) + (packed ? 1 : 0);
+		Bytes file = TIFFStripFixtures.header(2, 2, 3, depth, packed ? 32773 : 1, 2, 152, 8, 1, 176, 6, 2);
+		for (int channel = 0; channel < 3; channel++) { file.appendU16LE(depth); }
+		for (int channel = 0; channel < 3; channel++) {
+			for (int y = 0; y < 2; y++) { file.appendU32LE((uint)(200 + (y * 3 + channel) * stripBytes)); }
+		}
+		for (int strip = 0; strip < 6; strip++) { file.appendU32LE((uint)stripBytes); }
+		for (int y = 0; y < 2; y++) {
+			for (int channel = 0; channel < 3; channel++) {
+				if (packed) { file.append(2 * (depth / 8) - 1); }
+				for (int x = 0; x < 2; x++) {
+					int value = 32 + 60 * channel + 12 * y + x;
+					if (depth == 8) { file.append(value); } else { file.appendU16LE(256 * value + 19); }
+				}
+			}
+		}
+		return file;
+	}
+
+	class void check() {
+		var limits = EncodedImageDecodeLimits(4096, 4, 4, 16LL);
+		var decoder = PortableEncodedImageDecoder();
+		FloatImage gray = FloatImage(3, 2);
+		gray.setPixel(0, 0, 1.0f, 1.0f, 1.0f);
+		float mid = 1.0f - 64.0f / 255.0f;
+		gray.setPixel(1, 0, mid, mid, mid);
+		gray.setPixel(2, 0, 0.0f, 0.0f, 0.0f);
+		float bottom = 1.0f - 128.0f / 255.0f;
+		for (int x = 0; x < 3; x++) { gray.setPixel(x, 1, bottom, bottom, bottom); }
+		Image baseline = gray.toRGBA8(true);
+		for (int orientation = 1; orientation <= 8; orientation++) {
+			Bytes file = TIFFStripFixtures.gray(8, true, orientation);
+			var result = decoder.decode(file, limits);
+			Expect.isTrue(result.succeeded() && result.image().diff(baseline.oriented(orientation)).exact(), "PackBits white-is-zero orientation");
+		}
+		Bytes rotated = TIFFStripFixtures.gray(16, false, 6);
+		var narrow = EncodedImageDecodeLimits(4096, 2, 3, 6LL);
+		Expect.isTrue(decoder.decode(rotated, narrow).succeeded(), "upright dimensions fit limit");
+		var tooShort = EncodedImageDecodeLimits(4096, 3, 2, 6LL);
+		Expect.isTrue(decoder.decode(rotated, tooShort).status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED, "upright height exceeds limit");
+#if !defined(__APPLE__)
+		var grayPhoto = ImageCodec.decodeLinear(rotated);
+		Expect.isTrue(grayPhoto.orientation == 6 && grayPhoto.originalWidth == 2 && grayPhoto.originalHeight == 3, "upright full-resolution metadata");
+		Expect.isTrue(Math.absDouble(grayPhoto.image.red(1, 1) - 0x4041 / 65535.0) < 0.000001, "gray16 precision");
+		var thumbnail = ImageCodec.decodeLinear(rotated, 1);
+		Expect.isTrue(thumbnail.image.width == 1 && thumbnail.image.height == 1 && Math.absDouble(thumbnail.image.red(0, 0) - 0x8080 / 65535.0) < 0.000001, "upright scaled gray16");
+#endif
+		for (int depth = 8; depth <= 16; depth += 8) {
+			bool packed = depth == 16;
+			Bytes file = TIFFStripFixtures.planarRGB(depth, packed);
+			FloatImage expected = FloatImage(2, 2);
+			for (int y = 0; y < 2; y++) {
+				for (int x = 0; x < 2; x++) {
+					int base = 32 + 12 * y + x;
+					float r = packed ? (float)(256 * base + 19) / 65535.0f : (float)base / 255.0f;
+					float step = packed ? 15360.0f / 65535.0f : 60.0f / 255.0f;
+					expected.setPixel(y, 1 - x, r, r + step, r + 2.0f * step);
+				}
+			}
+			var result = decoder.decode(file, limits);
+			Expect.isTrue(result.succeeded() && result.image().diff(expected.toRGBA8(true)).exact(), "multiple strips per RGB plane");
+#if !defined(__APPLE__)
+			var photo = ImageCodec.decodeLinear(file);
+			Expect.isTrue(FloatImageDiff.compare(photo.image, expected).matches(0.000001), "planar linear precision");
+#endif
+		}
+		Bytes damaged = TIFFStripFixtures.gray(8, true, 1);
+		damaged.set(147, 3);
+		Expect.isTrue(decoder.decode(damaged, limits).status() == ENCODED_IMAGE_DECODE_CORRUPT, "PackBits packet crosses row");
+		damaged = TIFFStripFixtures.gray(8, true, 1);
+		damaged.set(damaged.length - 1, 0);
+		Expect.isTrue(decoder.decode(damaged, limits).status() == ENCODED_IMAGE_DECODE_CORRUPT, "extra PackBits payload");
+		damaged = TIFFStripFixtures.planarRGB(16, true);
+		damaged.set(176, 4);
+		Expect.isTrue(decoder.decode(damaged, limits).status() == ENCODED_IMAGE_DECODE_CORRUPT, "literal must end inside its own strip");
+	}
+}
+
 int main() {
+	TIFFStripFixtures.check();
 	// Classic big-endian TIFF with one RGB pixel in each of two separate strips.
 	Bytes? parsed = Bytes.fromHex("4d4d002a00000008000a01000003000000010001000001010003000000010002000001020003000000030000008601030003000000010001000001060003000000010002000001110004000000020000008c011500030000000100030000011600040000000100000001011700040000000200000094011c00030000000100010000000000000010001000100000009c000000a20000000600000006ffff000000000000ffff0000");
 	if (parsed == null) { return 1; }
