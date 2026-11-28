@@ -204,9 +204,9 @@ module = "MappedFile"
 header = "MappedFileNative.h"
 language = "c"
 standard = "c11"
-symbols = ["BtrcMappedRegion", "btrcMappedFileOpen", "btrcMappedFileClose", "btrcMappedFileSize", "btrcMappedFileCopy", "btrcMappedFileFindPair", "btrcMappedFileMatches"]
+symbols = ["BtrcMappedRegion", "btrcMappedFileOpen", "btrcMappedFileClose", "btrcMappedFileSize", "btrcMappedFileData", "btrcMappedFileCopy", "btrcMappedFileFindPair", "btrcMappedFileMatches"]
 owned-results = ["btrcMappedFileOpen"]
-borrowed-parameters = ["btrcMappedFileSize.region", "btrcMappedFileCopy.region", "btrcMappedFileFindPair.region", "btrcMappedFileMatches.region"]
+borrowed-parameters = ["btrcMappedFileSize.region", "btrcMappedFileData.region", "btrcMappedFileCopy.region", "btrcMappedFileFindPair.region", "btrcMappedFileMatches.region"]
 read-only-borrows = ["btrcMappedFileOpen.path", "btrcMappedFileMatches.text"]
 
 [native.bindings.resources.BtrcMappedRegion]

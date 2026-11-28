@@ -381,6 +381,13 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("fromSignedInteger", "uint", "method", (("int", "value"),), "fromSignedInteger"),
         BuiltinMemberSpec("fromFloatingPoint", "uint", "method", (("float", "value"),), "fromFloatingPoint"),
     )),
+    ("Bits", (
+        BuiltinMemberSpec("countLeadingZeros", "int", "method", (("unsigned long long", "value"),), "countLeadingZeros"),
+        BuiltinMemberSpec("countTrailingZeros", "int", "method", (("unsigned long long", "value"),), "countTrailingZeros"),
+        BuiltinMemberSpec("byteSwap16", "int", "method", (("int", "value"),), "byteSwap16"),
+        BuiltinMemberSpec("byteSwap32", "uint", "method", (("uint", "value"),), "byteSwap32"),
+        BuiltinMemberSpec("byteSwap64", "unsigned long long", "method", (("unsigned long long", "value"),), "byteSwap64"),
+    )),
     ("Gzip", (
         BuiltinMemberSpec("decode", "Bytes", "method", (("Bytes", "input"), ("int", "maximum"),), "decode"),
     )),
@@ -405,6 +412,17 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("rootMap", "Map<string, string>", "method", (("string", "content"),), "rootMap"),
         BuiltinMemberSpec("sectionMap", "Map<string, string>", "method", (("string", "content"), ("string", "section"),), "sectionMap"),
         BuiltinMemberSpec("tableArrayBlocks", "Vector<Map<string, string>>", "method", (("string", "content"), ("string", "table"),), "tableArrayBlocks"),
+    )),
+    ("TOMLKeys", (
+        BuiltinMemberSpec("isBareCharacter", "bool", "method", (("char", "c"),), "isBareCharacter"),
+        BuiltinMemberSpec("render", "string", "method", (("string", "key"),), "render"),
+        BuiltinMemberSpec("join", "string", "method", (("string", "prefix"), ("string", "key"),), "join"),
+        BuiltinMemberSpec("where", "string", "method", (("string", "source"), ("int", "line"), ("string", "path"),), "where"),
+    )),
+    ("TOMLDocument", (
+        BuiltinMemberSpec("parse", "TOMLTable", "method", (("string", "text"), ("string", "source"),), "parse"),
+        BuiltinMemberSpec("load", "TOMLTable", "method", (("string", "path"),), "load"),
+        BuiltinMemberSpec("read", "string", "method", (("string", "path"),), "read"),
     )),
     ("Math", (
         BuiltinMemberSpec("PI", "float", "method", (), "PI"),
@@ -907,6 +925,10 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("JoinFailed", "BackgroundJobsClose", "method", (("int", "completed"), ("int", "failed"), ("int", "cancelled"), ("int", "disposed"), ("string", "error"),), "JoinFailed"),
         BuiltinMemberSpec("WorkerFailed", "BackgroundJobsClose", "method", (("int", "completed"), ("int", "failed"), ("int", "cancelled"), ("int", "disposed"), ("string", "error"),), "WorkerFailed"),
         BuiltinMemberSpec("SyncFailed", "BackgroundJobsClose", "method", (("int", "completed"), ("int", "failed"), ("int", "cancelled"), ("int", "disposed"), ("string", "error"),), "SyncFailed"),
+    )),
+    ("Parallel", (
+        BuiltinMemberSpec("forRange", "void", "method", (("int", "count"), ("ParallelBudget", "budget"), ("IParallelWork", "worker"),), "forRange"),
+        BuiltinMemberSpec("machineCores", "int", "method", (), "machineCores"),
     )),
     ("ProcessThreads", (
         BuiltinMemberSpec("count", "int", "method", (), "count"),

@@ -1,0 +1,3 @@
+stuffed bytes: 28
+operations: msb=true lsb=true jpeg=true mapped=true
+PASS: test_stdlib_bit_reader

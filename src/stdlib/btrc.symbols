@@ -1,4 +1,4 @@
-btrc-symbols 1 dab254e7-1751634-227
+btrc-symbols 1 14938d38-1815011-231
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -216,7 +216,10 @@ BackgroundProcess	System/Process/ChildProcess.btrc
 BackgroundQueueInitState	System/Concurrency/BackgroundJobExecutor.btrc
 Base64	Core/Bytes/Base64.btrc
 BayerPattern	Media/Image/RawMosaic.btrc
+BitOrder	Core/Bytes/BitReader.btrc
 BitPattern32	Core/Bytes/BitPattern.btrc
+BitReader	Core/Bytes/BitReader.btrc
+Bits	Core/Bytes/Bits.btrc
 BluetoothAdapter	Hardware/Bluetooth/BluetoothAdapter.btrc
 BluetoothAddress	Hardware/Bluetooth/BluetoothAddress.btrc
 BluetoothBondedPeers	Hardware/Bluetooth/BluetoothAdapter.btrc
@@ -697,11 +700,13 @@ IMAGE_SHAPE_SQUIRCLE	UI/Native/ImageGrid.btrc
 IMAGE_TILE_MICRO	UI/Native/ImageTileCache.btrc
 IMAGE_TILE_PREVIEW	UI/Native/ImageTileCache.btrc
 IMAGE_TILE_THUMBNAIL	UI/Native/ImageTileCache.btrc
+IMappedBytes	Core/Bytes/BitReader.btrc
 INSTALLED_ALL_FILES	UI/Fonts/Linux/Fonts/InstalledFontCatalog.btrc
 INSTALLED_DESKTOP_FILES	UI/Fonts/Linux/Fonts/InstalledFontCatalog.btrc
 INSTALLED_WEB_FILES	UI/Fonts/Linux/Fonts/InstalledFontCatalog.btrc
 INativeWorkerBody	System/Concurrency/NativeWorker.btrc
 IPanel	UI/Native/IPanel.btrc
+IParallelWork	System/Concurrency/ParallelWork.btrc
 IProgressIndicator	UI/Native/IProgressIndicator.btrc
 IPv4Address	Net/Sockets/IPv4Address.btrc
 IPv4Network	Net/Sockets/IPv4Address.btrc
@@ -785,6 +790,7 @@ Iterable	Core/Collections/Iterable.btrc
 JPEG	Media/Image/JPEG.btrc
 JPEGHeader	Media/Image/JPEG.btrc
 JPEGPhoto	Media/Image/JPEG.btrc
+JPEG_STUFFED	Core/Bytes/BitReader.btrc
 JSONKind	Core/Data/JSON.btrc
 JSONNum	Core/Data/JSON.btrc
 JSONParser	Core/Data/JSON.btrc
@@ -839,6 +845,7 @@ LOCAL_CHANNEL_INTERNAL_OPENED	Net/IPC/LocalApplicationChannel.btrc
 LOCAL_CHANNEL_INTERNAL_PATH_CONFLICT	Net/IPC/LocalApplicationChannel.btrc
 LOCAL_CHANNEL_READY	Net/IPC/LocalApplicationChannel.btrc
 LOCAL_CHANNEL_WRITING	Net/IPC/LocalApplicationChannel.btrc
+LSB_FIRST	Core/Bytes/BitReader.btrc
 LeasedAudioSessionBackend	Media/Audio/AudioDevice.btrc
 LineBreak	Core/Text/LineBreak.btrc
 LineBreakOpportunity	Core/Text/LineBreak.btrc
@@ -863,6 +870,7 @@ LocalChannelPeer	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelPeerState	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelSocket	Net/IPC/LocalApplicationChannel.btrc
 LocalPeerCredentials	Net/IPC/LocalPeerCredentials.btrc
+MSB_FIRST	Core/Bytes/BitReader.btrc
 MacOSRunLoopContext	UI/Native/MacOS/MacOSRunLoop.btrc
 MacOSRunLoopSignal	UI/Native/MacOS/MacOSRunLoop.btrc
 MacOSRunLoopState	UI/Native/MacOS/MacOSRunLoop.btrc
@@ -922,6 +930,8 @@ PagerAxis	UI/Native/MediaPagerInteraction.btrc
 PagerEvent	UI/Native/MediaPagerInteraction.btrc
 PagerGeometry	UI/Native/MediaPagerInteraction.btrc
 PagerSample	UI/Native/MediaPagerInteraction.btrc
+Parallel	System/Concurrency/Parallel.btrc
+ParallelBudget	System/Concurrency/ParallelWork.btrc
 Path	System/FileSystem/IO.btrc
 PathTools	System/FileSystem/FileSystem.btrc
 PipeProcess	System/Process/PipeProcess.btrc
@@ -1150,6 +1160,25 @@ TLS13Records	Net/TLS/TLS13Records.btrc
 TLS13_RECORD_LIMIT	Net/TLS/TLS13Records.btrc
 TLSClientStream	Net/TLS/ClientStream.btrc
 TOML	Core/Data/TOML.btrc
+TOMLArray	Core/Data/TOML.btrc
+TOMLDocument	Core/Data/TOML.btrc
+TOMLKeys	Core/Data/TOML.btrc
+TOMLKind	Core/Data/TOML.btrc
+TOMLParser	Core/Data/TOML.btrc
+TOMLTable	Core/Data/TOML.btrc
+TOMLTableOrigin	Core/Data/TOML.btrc
+TOMLValue	Core/Data/TOML.btrc
+TOML_ARRAY	Core/Data/TOML.btrc
+TOML_BOOLEAN	Core/Data/TOML.btrc
+TOML_DATETIME	Core/Data/TOML.btrc
+TOML_FLOAT	Core/Data/TOML.btrc
+TOML_INTEGER	Core/Data/TOML.btrc
+TOML_STRING	Core/Data/TOML.btrc
+TOML_TABLE	Core/Data/TOML.btrc
+TOML_TABLE_DOTTED	Core/Data/TOML.btrc
+TOML_TABLE_HEADER	Core/Data/TOML.btrc
+TOML_TABLE_IMPLICIT	Core/Data/TOML.btrc
+TOML_TABLE_INLINE	Core/Data/TOML.btrc
 TemporaryDirectory	System/FileSystem/FileSystemHandles.btrc
 TemporaryDirectoryOpen	System/FileSystem/FileSystemHandles.btrc
 Terminal	System/Terminal/Terminal.btrc

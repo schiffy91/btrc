@@ -1,0 +1,63 @@
+/* btrc standard library — data-parallel index loops on one process-wide pool.
+ *
+ * Parallel.forRange(count, budget, worker) calls worker.run(index) once for
+ * every index in 0..count-1 and returns when all of them have run. The
+ * calling thread works through the range itself, and idle threads of the
+ * shared pool join it, up to the budget's core count, the caller included:
+ *
+ *     class TileDecode implements IParallelWork {
+ *         ...
+ *         public void run(int tile) { self.decodeTile(tile); }
+ *     }
+ *     Parallel.forRange(tiles, ParallelBudget.all(), TileDecode(image, raw));
+ *
+ * The worker is an IParallelWork object rather than a lambda because a
+ * capturing lambda cannot be passed as an argument in btrc; the object's
+ * fields are what the lambda would have captured.
+ *
+ * Indices are handed out in chunks from one shared counter, about eight
+ * chunks per thread, so threads that finish early take more. Several calls,
+ * from different threads or nested inside a worker, share the pool: each takes
+ * only idle workers and at most its own budget, and a call never waits for a
+ * worker that has not joined it, so nesting cannot deadlock.
+ *
+ * Errors. When run() throws, no further chunk starts; forRange waits for the
+ * units already running and then throws the first error on the calling
+ * thread. A call that runs inline (one core, one index, or no pool) behaves
+ * the same way: the first throw ends it.
+ *
+ * Thread safety is the caller's job. run() runs concurrently with itself on
+ * different indices: it may write only state that belongs to its own index
+ * (its tile, row or slice of the output) or state it guards itself, with
+ * Atomic or a mutex. Managed values shared between units work, but each
+ * retain and release of one shared object contends for the same counter, so
+ * keep per-index work free of shared ARC traffic: read shared fields into
+ * locals once per unit.
+ *
+ * The pool. On Linux, macOS and iOS (Unix/ParallelPoolProvider) it starts at
+ * the first call that can use it, with one worker per online CPU minus the
+ * caller, and lives until the process exits; idle workers wait on a
+ * condition variable and cost nothing. A call that arrives while another
+ * thread is starting the pool runs inline. Once the pool has started the
+ * process is multithreaded for good, so HostWorkerPools' forked workers
+ * (which refuse to fork beside other threads) are no longer available to it.
+ * Windows and Android have no pool yet (ParallelPoolProvider): machineCores()
+ * is 1 there and every call runs inline on the caller.
+ */
+
+import Library.System.Concurrency.ParallelWork;
+
+class Parallel {
+	class void forRange(int count, ParallelBudget budget, IParallelWork worker) {
+		if (budget == null || worker == null) { throw "Parallel.forRange requires a budget and a worker"; }
+		if (count <= 0) { return; }
+		int threads = budget.limit(Parallel.machineCores());
+		if (threads > count) { threads = count; }
+		if (threads > 1 && ParallelPoolProvider.run(count, threads, worker)) { return; }
+		for (int index = 0; index < count; index++) { worker.run(index); }
+	}
+
+	/* The cores a call with ParallelBudget.all() may use: the online CPU
+	 * count, at least 1. */
+	class int machineCores() { return ParallelPoolProvider.machineCores(); }
+}

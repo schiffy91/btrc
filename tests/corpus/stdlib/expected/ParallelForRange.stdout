@@ -1,0 +1,4 @@
+indices: each once, within budget
+first error: unit 37 failed
+nested inner calls: 2000
+PASS: test_stdlib_parallel_for_range

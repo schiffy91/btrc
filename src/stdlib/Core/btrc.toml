@@ -5,6 +5,8 @@ name = "btrc_stdlib_core"
 exports = [
 	"Bytes.Base64",
 	"Bytes.BitPattern",
+	"Bytes.BitReader",
+	"Bytes.Bits",
 	"Bytes.Bytes",
 	"Collections.Array",
 	"Collections.Iterable",

@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_system_concurrency"
-exports = ["BackgroundJobExecutor", "Concurrency", "HostWorkerPools", "NativeWorker", "ProcessThreads", "WorkerPools"]
+exports = ["BackgroundJobExecutor", "Concurrency", "HostWorkerPools", "NativeWorker", "Parallel", "ParallelWork", "ProcessThreads", "WorkerPools"]
 
 [dependencies]
 Core = { path = "../../Core" }
@@ -20,6 +20,18 @@ os = ["linux", "macos"]
 module = "HostWorkerPools"
 implementation = "WorkerPoolProvider"
 os = ["windows", "ios"]
+
+# Parallel's pool runs on NativeWorker threads, which Linux, macOS and iOS
+# have; elsewhere every call runs inline.
+[[package.providers]]
+module = "Parallel"
+implementation = "Unix.ParallelPoolProvider"
+os = ["linux", "macos", "ios"]
+
+[[package.providers]]
+module = "Parallel"
+implementation = "ParallelPoolProvider"
+os = ["windows", "android"]
 
 [[package.providers]]
 module = "ProcessThreads"
@@ -55,6 +67,14 @@ header = "NativeThreads.h"
 language = "c"
 standard = "c11"
 symbols = ["pthread_create", "pthread_join"]
+os = ["linux", "macos", "ios"]
+
+[[native.bindings]]
+module = "Unix.ParallelPoolProvider"
+header = "Unix/ParallelThreads.h"
+language = "c"
+standard = "c11"
+symbols = ["pthread_mutex_init", "pthread_mutex_destroy", "pthread_mutex_lock", "pthread_mutex_unlock", "pthread_cond_init", "pthread_cond_destroy", "pthread_cond_wait", "pthread_cond_signal", "pthread_cond_broadcast", "sysconf", "_SC_NPROCESSORS_ONLN"]
 os = ["linux", "macos", "ios"]
 
 [[native.bindings]]
