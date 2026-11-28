@@ -1,0 +1,152 @@
+import Library.UI.Native;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IContainer;
+import Library.Media.Image;
+import Library.GPU.GPUReadback;
+import Library.GPU.GPURenderPass;
+import Library.GPU.GPURenderPipeline;
+import Library.GPU.GPUTexture;
+import Library.Interop.Callback;
+
+import ./ChildShaders.btrc;
+#include <assert.h>
+
+/* The product-facing path has no AppKit/Metal imports or manual event pump.
+ * Stage 0 clears, resizes and draws through a view pipeline; stage 1 closes
+ * the window while a submitted readback is still outstanding, and native
+ * application shutdown drains it. */
+class PortableGPUJourney implements IApplicationWork {
+	public IGPUView view;
+	public IWindow window;
+	public IContainer root;
+	public int stage;
+	public bool done = false;
+	private int _step = 0;
+	private GPUReadback? _readback;
+	private GPURenderPipeline<childQuadVertex, childQuadPixel>? _pipeline;
+	private GPUTexture2D? _texture;
+	private Timer _deadline = Timer();
+
+	public PortableGPUJourney(IGPUView view, IWindow window, IContainer root, int stage) {
+		self.view = view; self.window = window; self.root = root; self.stage = stage;
+		self._deadline.start();
+	}
+
+	public void run() {
+		assert(self._deadline.elapsed() < 10.0f);
+		if (self._step == 3) {
+			var closing = self.view.pollClose();
+			assert(closing == CALLBACK_CANCELLATION_PENDING || closing == CALLBACK_CANCELLATION_COMPLETE);
+			GUI.requestQuit();
+			self.done = true;
+			return;
+		}
+		bool ready = self.view.poll();
+		assert(self.view.error().isEmpty());
+		if (ready) {
+			if (self._readback == null) {
+				self.view.setVisible(false);
+				assert(self.view.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_EMPTY);
+				self.view.setVisible(true);
+				assert(self.view.beginFrame(0.0, 0.5, 1.0) == GPU_SURFACE_FRAME_READY);
+				if (self._step == 2) { self.drawQuads(); }
+				var readback = self.view.readback();
+				self._readback = readback;
+				assert(readback.submit());
+				if (self.stage == 1) { self.beginClose(); return; }
+			}
+			var readback = self._readback;
+			if (readback == null) { throw "Missing readback"; }
+			readback.poll();
+			if (readback.state() == GPU_READBACK_READY) {
+				var pixels = readback.takeImage();
+				var renderer = self.view.frameRenderer();
+				assert(pixels.width == renderer.width() && pixels.height == renderer.height());
+				assert(pixels.width >= (self._step == 0 ? 320 : 440));
+				var corner = pixels.pixel(0, 0);
+				bool cleared = corner.red == 0 && corner.green >= 127 && corner.green <= 128 && corner.blue == 255 && corner.alpha == 255;
+				if (self._step == 0) {
+					assert(cleared);
+					self.window.setContentSize(480.0, 300.0);
+					self.view.arrange(20.0, 60.0, 440.0, 220.0);
+					self._readback = null;
+					self._step = 1;
+				} else if (self._step == 1) {
+					assert(cleared);
+					self._readback = null;
+					self._step = 2;
+				} else {
+					var left = pixels.pixel(pixels.width / 4, pixels.height / 2);
+					var right = pixels.pixel(pixels.width * 3 / 4, pixels.height / 2);
+					assert(left == RGBA(255, 0, 0) && right == RGBA(0, 255, 0));
+					/* The texture is the program's: it closes before the view closes its device. */
+					self.close();
+					GUI.requestQuit(); self.done = true; return;
+				}
+			}
+		}
+		GUI.postAfter(0.001, self);
+	}
+
+	/* A red quad over the left half and a green one over the right, through a
+	 * pipeline the view keeps and closes before its device. */
+	private void drawQuads() {
+		var renderer = self.view.frameRenderer();
+		if (self._pipeline == null) {
+			var image = Image(2, 2);
+			image.fill(RGBA(255, 255, 255));
+			self._texture = GPUTexture2D.fromImage(renderer.device(), image);
+			self._pipeline = self.view.createPipeline(childQuadVertex, childQuadPixel, GPURenderState().colorTarget(renderer.format(), GPU_BLEND_ALPHA));
+		}
+		var pipeline = self._pipeline;
+		var texture = self._texture;
+		if (pipeline == null || texture == null) { throw "Missing pipeline"; }
+		renderer.pass().draw(pipeline, 6, 1, childQuad(1.0f, 0.0f, 0.0f, 1.0f, -0.5f), texture);
+		renderer.pass().draw(pipeline, 6, 1, childQuad(0.0f, 1.0f, 0.0f, 1.0f, 0.5f), texture);
+	}
+
+	private void beginClose() {
+		var closing = self.window.close();
+		assert(closing == CALLBACK_CANCELLATION_PENDING || closing == CALLBACK_CANCELLATION_COMPLETE);
+		assert(!self.window.isOpen() && !self.root.isOpen() && !self.view.isOpen());
+		bool rejected = false;
+		try { self.view.frameRenderer(); } catch (string error) { rejected = true; }
+		assert(rejected);
+		self._step = 3;
+		GUI.postAfter(0.001, self);
+	}
+
+	public void close() {
+		var texture = self._texture;
+		if (texture != null) { texture.close(); self._texture = null; }
+	}
+}
+
+int main() {
+	for (int stage = 0; stage <= 1; stage++) {
+		GUI.initialize();
+		var window = GUI.createWindow("Portable native GPU", 360.0, 240.0);
+		var root = GUI.createContainer();
+		var field = GUI.createTextField("Native editor beside the GPU view");
+		var view = GUI.createGPUView(true);
+		root.attach(field); root.attach(view);
+		window.attachRoot(root);
+		field.arrange(20.0, 12.0, 320.0, 28.0);
+		view.arrange(20.0, 60.0, 320.0, 160.0);
+		assert(view.pollClose() == CALLBACK_CANCELLATION_NOT_REQUESTED);
+		bool rejected = false;
+		try { view.close(); } catch (string error) { rejected = true; }
+		assert(rejected && view.isOpen());
+		window.show();
+		var journey = PortableGPUJourney(view, window, root, stage);
+		GUI.post(journey);
+		GUI.run();
+		assert(journey.done && view.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+		assert(!field.isOpen() && root.childCount() == 0);
+		assert(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
+	}
+	print("PASS: portable GPU view renders, resizes, draws and drains through native application shutdown");
+	return 0;
+}

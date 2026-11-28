@@ -1,0 +1,21 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPURenderPipeline;
+import Library.GPU.GPUTexture;
+import Library.UI.Native.Shim.ShimPainterShaders;
+
+/* Reaches ShimPainter's shaders (shimPainterVertex and shimPainterPixel) for
+ * the shader validation tests. Their module is private to the UI package, so
+ * this program compiles against the GUI provider data root
+ * (tests/harness/gui_provider_root.py), as the provider fixtures do. */
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.open();
+	var pipeline = GPURenderPipeline.create(device, shimPainterVertex, shimPainterPixel, GPURenderState().colorTarget(GPU_FORMAT_BGRA8_UNORM, GPU_BLEND_ALPHA));
+	pipeline.close();
+	device.close();
+	print("PASS: ShimPainter pipeline compiles on the device's backend");
+	return 0;
+}

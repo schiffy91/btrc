@@ -1,0 +1,22 @@
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUTexture;
+import Library.UI.Native.ImageGrid;
+
+/* Reaches every shader ImageGrid declares: its constructor creates the grid
+ * and preview pipelines. Emitted C therefore carries the descriptors and
+ * payloads of imageGridVertex, imageGridPixel, imagePreviewVertex and
+ * imagePreviewPixel for the shader validation tests; on a machine with a GPU
+ * the run also has the backend compile both pipelines. */
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.open();
+	ImageGrid? grid = ImageGrid.createForFormat(device, GPU_FORMAT_BGRA8_UNORM, 64);
+	if (grid == null) { throw "missing ImageGrid"; }
+	grid.close();
+	device.close();
+	print("PASS: ImageGrid pipelines compile on the device's backend");
+	return 0;
+}

@@ -13,143 +13,62 @@ import Library.System.FileSystem.IO;
 import Library.Media.Image.Apple.AppleEncodedImageDecoder;
 import Library.UI.Native.MacOS.MacOSComposedCapture;
 import Library.GPU.GPUDevice;
+import Library.GPU.GPURenderPass;
+import Library.GPU.GPURenderPipeline;
 import Library.GPU.GPUSurfaceRenderer;
-import Library.GPU.GPUProgram;
 import Library.GPU.GPUReadback;
-import Library.GPU.GPUUniformBuffer;
-import Library.GPU.GPUImageTexture;
+import Library.GPU.GPUTexture;
 import Library.Interop.Callback;
 
-import ./CompletionProbe.btrc;
+import ./ChildShaders.btrc;
 #include <assert.h>
 
 /* Rendering and nonblocking readback use production BTRC owners. Native
  * pixels and AppKit composition are inspected independently of screen locks. */
 class NativeGpuChildTest {
-	class string shader() { return """
-		struct Parameters { tint: vec4f, placement: vec4f }
-		@group(0) @binding(0) var<uniform> parameters: Parameters;
-		@group(0) @binding(1) var image: texture_2d<f32>;
-		@group(0) @binding(2) var imageSampler: sampler;
-		struct Vertex { @builtin(position) position: vec4f, @location(0) uv: vec2f }
-		@vertex fn vs_main(@builtin(vertex_index) index: u32) -> Vertex {
-			let corners = array<vec2f, 6>(vec2f(-1,-1), vec2f(1,-1), vec2f(-1,1), vec2f(-1,1), vec2f(1,-1), vec2f(1,1));
-			let corner = corners[index];
-			var vertex: Vertex;
-			vertex.position = vec4f(corner * parameters.placement.xy + parameters.placement.zw, 0, 1);
-			vertex.uv = (corner + vec2f(1)) * 0.5;
-			return vertex;
-		}
-		@fragment fn fs_main(vertex: Vertex) -> @location(0) vec4f {
-			return textureSample(image, imageSampler, vertex.uv) * parameters.tint;
-		}
-	"""; }
-
-	class void awaitProgram(GPUProgram program) {
-		var deadline = Timer();
-		deadline.start();
-		while (deadline.elapsed() < 10.0f && (program.state() == GPU_PROGRAM_SHADER || program.state() == GPU_PROGRAM_PIPELINE)) { program.poll(); Timer.sleep(0.001); }
-	}
-
-	class void setUniform(GPUUniformBuffer uniform, float red, float green, float blue, float alpha, float offset) {
-		uniform.set(0, red); uniform.set(1, green); uniform.set(2, blue); uniform.set(3, alpha);
-		uniform.set(4, 0.5f); uniform.set(5, 1.0f); uniform.set(6, offset); uniform.set(7, 0.0f);
-	}
-
-	class void verifyFrozenUniform(GPUUniformBuffer uniform) {
-		bool rejected = false;
-		try { uniform.set(0, 0.0f); } catch (string error) { rejected = true; }
-		assert(rejected);
-	}
-
+	/* Two quads per frame, each with its own tint, sample one texture; a
+	 * texture replaced between frames shows its new pixels, and a pipeline and
+	 * texture closed while submitted work still uses them stay valid for it. */
 	class void verifyResources(GPUSurfaceRenderer renderer, GPUDevice device) {
-		var invalidShader = GPUProgram.create(device, renderer.nativeFormat(), "not valid WGSL", 8);
-		NativeGpuChildTest.awaitProgram(invalidShader);
-		assert(invalidShader.state() == GPU_PROGRAM_FAILED && !invalidShader.error().isEmpty());
-		invalidShader.close();
-		var invalidLayout = GPUProgram.create(device, renderer.nativeFormat(), NativeGpuChildTest.shader(), 4);
-		NativeGpuChildTest.awaitProgram(invalidLayout);
-		assert(invalidLayout.state() == GPU_PROGRAM_FAILED && !invalidLayout.error().isEmpty());
-		invalidLayout.close();
-		var abandoned = GPUProgram.create(device, renderer.nativeFormat(), NativeGpuChildTest.shader(), 8);
-		abandoned.close(); abandoned.close();
-		var deadline = Timer();
-		deadline.start();
-		while (deadline.elapsed() < 10.0f && abandoned.poll() != GPU_PROGRAM_CLOSED) { Timer.sleep(0.001); }
-		assert(abandoned.state() == GPU_PROGRAM_CLOSED);
-		for (int phase = 0; phase < 2; phase++) {
-			probeDelayCompletions(3);
-			var lifetime = CallbackScope();
-			GPUProgram? delayed = GPUProgram.create(device, renderer.nativeFormat(), NativeGpuChildTest.shader(), 8, owner=lifetime);
-			if (delayed == null) { throw "Missing validation owner"; }
-			deadline.start();
-			while (deadline.elapsed() < 10.0f && probePendingCompletions() == 0) { delayed.poll(); Timer.sleep(0.001); }
-			assert(probePendingCompletions() == 1 && delayed.state() == GPU_PROGRAM_SHADER);
-			if (phase == 1) {
-				probeDeliverCompletion();
-				delayed.poll();
-				deadline.start();
-				while (deadline.elapsed() < 10.0f && probePendingCompletions() == 0) { delayed.poll(); Timer.sleep(0.001); }
-				assert(probePendingCompletions() == 1 && delayed.state() == GPU_PROGRAM_PIPELINE);
-			}
-			assert(delayed.close() == CALLBACK_CANCELLATION_PENDING);
-			assert(delayed.close() == CALLBACK_CANCELLATION_PENDING && delayed.poll() == GPU_PROGRAM_CLOSING);
-			delayed = null;
-			assert(lifetime.cancel() == CALLBACK_CANCELLATION_PENDING && lifetime.pendingCount() == 1);
-			assert(probePendingCompletions() == 1);
-			probeDeliverCompletion();
-			assert(lifetime.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && lifetime.pendingCount() == 0);
-		}
-		probeDelayCompletions(0);
-		Vector<GPUProgram> concurrent = [GPUProgram.create(device, renderer.nativeFormat(), NativeGpuChildTest.shader(), 8), GPUProgram.create(device, renderer.nativeFormat(), NativeGpuChildTest.shader(), 4), GPUProgram.create(device, renderer.nativeFormat(), "not valid WGSL", 8)];
-		for (int index = 0; index < concurrent.length; index++) {
-			var entry = concurrent.get(index);
-			NativeGpuChildTest.awaitProgram(entry);
-			assert(entry.state() == (index == 0 ? GPU_PROGRAM_READY : GPU_PROGRAM_FAILED));
-			assert(entry.close() == CALLBACK_CANCELLATION_COMPLETE);
-		}
-		concurrent.clear();
-		var program = GPUProgram.create(device, renderer.nativeFormat(), NativeGpuChildTest.shader(), 8);
-		NativeGpuChildTest.awaitProgram(program);
-		if (program.state() != GPU_PROGRAM_READY) { print(program.error()); }
-		assert(program.state() == GPU_PROGRAM_READY);
+		var pipeline = GPURenderPipeline.create(device, childQuadVertex, childQuadPixel, GPURenderState().colorTarget(renderer.format(), GPU_BLEND_ALPHA));
 		var image = Image(2, 2);
 		image.fill(RGBA(255, 255, 255));
-		var texture = GPUImageTexture(device, image);
-		var originalView = texture.nativeView();
-		bool invalidSize = false;
-		try { texture.update(Image(1, 2)); } catch (string error) { invalidSize = true; }
-		assert(invalidSize);
-		image.fill(RGBA(0, 0, 0));
-		var left = GPUUniformBuffer(device, 8);
-		var right = GPUUniformBuffer(device, 8);
+		var texture = GPUTexture2D.fromImage(device, image);
 		for (int iteration = 0; iteration < 2; iteration++) {
 			if (iteration == 1) {
 				image.fill(RGBA(255, 255, 128));
-				texture.update(image);
-				assert(texture.nativeView() == originalView);
-				image.fill(RGBA(0, 0, 0));
+				texture.uploadImage(image);
 			}
-			NativeGpuChildTest.setUniform(left, iteration == 0 ? 1.0f : 0.0f, iteration == 0 ? 0.0f : 1.0f, 0.0f, iteration == 0 ? 0.5f : 1.0f, -0.5f);
-			NativeGpuChildTest.setUniform(right, 0.0f, 0.0f, 1.0f, 1.0f, 0.5f);
+			var left = childQuad(iteration == 0 ? 1.0f : 0.0f, iteration == 0 ? 0.0f : 1.0f, 0.0f, iteration == 0 ? 0.5f : 1.0f, -0.5f);
+			var right = childQuad(0.0f, 0.0f, 1.0f, 1.0f, 0.5f);
 			assert(renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
-			program.draw(renderer, left, 6, texture);
-			program.draw(renderer, right, 6, texture);
-			bool rejectedUpdate = false;
-			try { texture.update(image); } catch (string error) { rejectedUpdate = true; }
-			assert(rejectedUpdate);
-			NativeGpuChildTest.verifyFrozenUniform(left);
-			NativeGpuChildTest.verifyFrozenUniform(right);
-			if (iteration == 1) { program.close(); texture.close(); left.close(); right.close(); }
-			var pixels = NativeGpuChildTest.finishAndRead(renderer, false);
+			renderer.pass().draw(pipeline, 6, 1, left, texture);
+			renderer.pass().draw(pipeline, 6, 1, right, texture);
+			NativeGpuChildTest.verifyActiveFrame(renderer);
+			var readback = GPUReadback.create(renderer);
+			assert(readback.submit());
+			if (iteration == 1) { pipeline.close(); texture.close(); }
+			var pixels = NativeGpuChildTest.awaitImage(readback);
 			var leftPixel = pixels.pixel(pixels.width / 4, pixels.height / 2);
 			var rightPixel = pixels.pixel(pixels.width * 3 / 4, pixels.height / 2);
 			assert(rightPixel == RGBA(0, 0, iteration == 0 ? 255 : 128));
 			if (iteration == 0) { assert(leftPixel.red >= 127 && leftPixel.red <= 128 && leftPixel.green == 0 && leftPixel.blue == 0 && leftPixel.alpha == 255); }
 			else { assert(leftPixel == RGBA(0, 255, 0)); }
 		}
-		program.close(); texture.close(); left.close(); right.close();
-		print("PASS: native program validation, textured draws, uniform isolation and pending-frame resource lifetime");
+		pipeline.close(); texture.close();
+		print("PASS: native pipeline draws, per-draw uniforms, texture updates and submitted-work resource lifetime");
+	}
+
+	class Image awaitImage(GPUReadback readback) {
+		var deadline = Timer();
+		deadline.start();
+		while (readback.state() == GPU_READBACK_MAPPING && deadline.elapsed() < 10.0f) { readback.poll(); Timer.sleep(0.001); }
+		if (readback.state() != GPU_READBACK_READY) { print(readback.error()); }
+		assert(readback.state() == GPU_READBACK_READY);
+		var image = readback.takeImage();
+		assert(readback.state() == GPU_READBACK_CLOSED);
+		readback.close();
+		return image;
 	}
 
 	class void verifyActiveFrame(GPUSurfaceRenderer renderer) {
@@ -159,15 +78,12 @@ class NativeGpuChildTest {
 		rejected = false;
 		try { renderer.resize(20, 20); } catch (string error) { rejected = true; }
 		assert(rejected);
-		rejected = false;
-		try { renderer.nativeEncoder(); } catch (string error) { rejected = true; }
-		assert(rejected);
-		assert(renderer.nativePass() != null);
+		renderer.pass();
 	}
 
 	class void verifyIdleFrame(GPUSurfaceRenderer renderer) {
 		bool rejected = false;
-		try { renderer.nativeTexture(); } catch (string error) { rejected = true; }
+		try { renderer.frameTexture(); } catch (string error) { rejected = true; }
 		assert(rejected);
 		rejected = false;
 		try { renderer.present(); } catch (string error) { rejected = true; }
@@ -187,14 +103,9 @@ class NativeGpuChildTest {
 	}
 
 	class void verifyClosedDevice(GPUDevice owner) {
+		assert(owner.state() == GPU_DEVICE_CLOSED);
 		bool rejected = false;
-		try { owner.nativeDevice(); } catch (string error) { rejected = true; }
-		assert(rejected);
-		rejected = false;
-		try { owner.nativeQueue(); } catch (string error) { rejected = true; }
-		assert(rejected);
-		rejected = false;
-		try { owner.nativeAdapter(); } catch (string error) { rejected = true; }
+		try { var after = GPUTexture2D.create(owner, 1, 1, GPU_FORMAT_RGBA8_UNORM); } catch (string error) { rejected = true; }
 		assert(rejected);
 	}
 
@@ -221,7 +132,8 @@ class NativeGpuChildTest {
 		assert(renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
 		bool rejected = false;
 		try { var oversized = GPUReadback.create(renderer, 1); } catch (string error) { rejected = true; }
-		assert(rejected && renderer.nativePass() != null);
+		assert(rejected);
+		renderer.pass();
 		var discarded = GPUReadback.create(renderer);
 		rejected = false;
 		try { discarded.takeImage(); } catch (string error) { rejected = true; }
@@ -238,30 +150,6 @@ class NativeGpuChildTest {
 		deadline.start();
 		while (deadline.elapsed() < 10.0f && pending.poll() != GPU_READBACK_CLOSED) { Timer.sleep(0.001); }
 		assert(pending.state() == GPU_READBACK_CLOSED);
-		int buffers = probeBufferClaims();
-		for (int attempt = 0; attempt < 4; attempt++) {
-			probeDelayCompletions(4);
-			assert(renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
-			var lifetime = CallbackScope();
-			GPUReadback? delayed = GPUReadback.create(renderer, owner=lifetime);
-			if (delayed == null) { throw "Missing readback owner"; }
-			assert(delayed.submit());
-			deadline.start();
-			while (deadline.elapsed() < 10.0f && probePendingCompletions() == 0) { delayed.poll(); Timer.sleep(0.001); }
-			assert(probePendingCompletions() == 1 && delayed.state() == GPU_READBACK_MAPPING);
-			assert(delayed.close() == CALLBACK_CANCELLATION_PENDING && probeBufferClaims() == buffers + 1);
-			assert(delayed.close() == CALLBACK_CANCELLATION_PENDING && delayed.poll() == GPU_READBACK_CLOSING);
-			bool unavailable = false;
-			try { delayed.takeImage(); } catch (string error) { unavailable = true; }
-			assert(unavailable && probePendingCompletions() == 1 && probeBufferClaims() == buffers + 1);
-			delayed = null;
-			assert(lifetime.cancel() == CALLBACK_CANCELLATION_PENDING && lifetime.pendingCount() == 1);
-			assert(lifetime.pollCompletion() == CALLBACK_CANCELLATION_PENDING && probeBufferClaims() == buffers + 1);
-			probeDeliverCompletion();
-			assert(lifetime.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && lifetime.pendingCount() == 0);
-			assert(probeBufferClaims() == buffers);
-		}
-		probeDelayCompletions(0);
 		Vector<GPUReadback> concurrent = [];
 		for (int index = 0; index < 3; index++) {
 			assert(renderer.beginFrame((double)index * 0.25, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
@@ -279,7 +167,6 @@ class NativeGpuChildTest {
 			assert(entry.state() == GPU_READBACK_CLOSED);
 		}
 		concurrent.clear();
-		assert(probeBufferClaims() == buffers);
 	}
 
 	class Image clear(GPUSurfaceRenderer renderer) {
@@ -328,15 +215,10 @@ int main() {
 	scroll.attach(targetView);
 	scroll.attach(overlay);
 	overlay.arrange(20.0, 170.0, 200.0, 30.0);
-	var instance = target.nativeInstance();
-	var surface = target.nativeSurface();
-	var owner = GPUDevice(instance, surface);
-	var deadline = Timer();
-	deadline.start();
-	while (deadline.elapsed() < 10.0f && owner.state() != GPU_DEVICE_READY && owner.state() != GPU_DEVICE_FAILED) { owner.poll(); CaptureProbe.drainRunLoop(); Timer.sleep(0.001); }
-	if (owner.state() != GPU_DEVICE_READY) { fprintf(stderr, "GPU device setup: %s\n", owner.error()); }
-	assert(owner.state() == GPU_DEVICE_READY);
-	var renderer = GPUSurfaceRenderer(owner, surface, true);
+	var surface = target.surfaceSource();
+	var owner = GPUDevice.openForSurface(surface);
+	assert(owner.state() == GPU_DEVICE_READY && owner.poll() == GPU_DEVICE_READY);
+	var renderer = GPUSurfaceRenderer.forSurface(owner, surface, true);
 	assert(renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_EMPTY);
 	NativeGpuChildTest.verifyIdleFrame(renderer);
 	Image? initialCapture = null;
@@ -403,53 +285,21 @@ int main() {
 	renderer.close();
 	renderer.close();
 	NativeGpuChildTest.verifyClosedRenderer(renderer);
-	var uncapturable = GPUSurfaceRenderer(owner, surface, false);
+	var uncapturable = GPUSurfaceRenderer.forSurface(owner, surface, false);
 	uncapturable.resize(target.pixelWidth(), target.pixelHeight());
 	assert(uncapturable.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
 	bool captureRejected = false;
 	try { var rejected = GPUReadback.create(uncapturable); } catch (string error) { captureRejected = true; }
 	assert(captureRejected && uncapturable.present());
-	probeDelayCompletions(3);
-	var orphanedValidation = GPUProgram.create(owner, uncapturable.nativeFormat(), NativeGpuChildTest.shader(), 8);
-	deadline.reset(); deadline.start();
-	while (deadline.elapsed() < 10.0f && probePendingCompletions() == 0) { orphanedValidation.poll(); Timer.sleep(0.001); }
-	assert(probePendingCompletions() == 1);
 	uncapturable.close();
 	owner.close();
 	owner.close();
 	assert(owner.poll() == GPU_DEVICE_CLOSED);
-	assert(orphanedValidation.poll() == GPU_PROGRAM_FAILED);
-	assert(orphanedValidation.error() == "GPU device closed during validation");
-	assert(orphanedValidation.close() == CALLBACK_CANCELLATION_PENDING && probePendingCompletions() == 1);
-	probeDeliverCompletion();
-	assert(orphanedValidation.poll() == GPU_PROGRAM_CLOSED && orphanedValidation.close() == CALLBACK_CANCELLATION_COMPLETE);
-	probeDelayCompletions(0);
 	NativeGpuChildTest.verifyClosedDevice(owner);
-	// Closing before consumption must release an inline or late adapter result.
-	var abandoned = GPUDevice(instance, surface);
-	abandoned.close();
-	deadline.reset(); deadline.start();
-	while (deadline.elapsed() < 10.0f && abandoned.poll() != GPU_DEVICE_CLOSED) { CaptureProbe.drainRunLoop(); Timer.sleep(0.001); }
-	assert(abandoned.state() == GPU_DEVICE_CLOSED);
-	assert(probeAdapterClaims() == 0 && probeDeviceClaims() == 0);
-	for (int stage = 1; stage <= 2; stage++) {
-		for (int attempt = 0; attempt < 4; attempt++) {
-			probeDelayCompletions(stage);
-			var delayed = GPUDevice(instance, surface);
-			deadline.reset(); deadline.start();
-			while (deadline.elapsed() < 10.0f && probePendingCompletions() == 0) { delayed.poll(); Timer.sleep(0.001); }
-			assert(probePendingCompletions() == 1);
-			assert(delayed.close() == CALLBACK_CANCELLATION_PENDING);
-			assert(delayed.poll() == GPU_DEVICE_CLOSING);
-			NativeGpuChildTest.verifyClosedDevice(delayed);
-			assert(probePendingCompletions() == 1);
-			probeDeliverCompletion();
-			assert(delayed.poll() == GPU_DEVICE_CLOSED);
-			assert(delayed.close() == CALLBACK_CANCELLATION_COMPLETE);
-			assert(probeAdapterClaims() == 0 && probeDeviceClaims() == 0);
-		}
-	}
-	probeDelayCompletions(0);
+	// A device opened and closed at once leaves the layer for the next one.
+	var reopened = GPUDevice.openForSurface(target.surfaceSource());
+	reopened.close();
+	assert(reopened.state() == GPU_DEVICE_CLOSED);
 	scroll.detach(overlay);
 	overlay.close();
 	scroll.detach(targetView);
@@ -460,6 +310,6 @@ int main() {
 	root.detach(scroll);
 	scroll.close();
 	window.close();
-	print("PASS: native child WebGPU clear, present and pixel readback");
+	print("PASS: native child GPU clear, present and pixel readback");
 	return 0;
 }

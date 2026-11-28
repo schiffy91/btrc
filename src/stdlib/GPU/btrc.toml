@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_gpu"
-exports = ["GPUCommandBatch", "GPUCompletionPump", "GPUComputeProgram", "GPUDevice", "GPUImageTexture", "GPUOffscreenTarget", "GPUProgram", "GPUReadback", "GPUStorageBuffer", "GPUSurfaceRenderer", "GPUTexture", "GPUUniformBuffer", "WebGPU"]
+exports = ["GPUCommandBatch", "GPUDevice", "GPUReadback", "GPUSurfaceRenderer", "GPUTexture", "WebGPU"]
 
 [dependencies]
 core = { path = "../Core" }

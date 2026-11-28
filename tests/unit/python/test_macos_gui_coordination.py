@@ -32,7 +32,7 @@ APPKIT_TESTS = {
     "test_native_pointer_runtime.py": {"test_native_pointer_routing"},
     "test_native_control_sizing_runtime.py": {"test_native_control_sizing"},
     "test_native_tray_runtime.py": {"test_native_tray_lifecycle"},
-    "test_native_webgpu_imports.py": {"test_native_gpu_child_renders_and_reads_pixels"},
+    "test_native_gpu_child.py": {"test_native_gpu_child_renders_and_reads_pixels"},
     "test_native_objective_c_delegates.py": {
         "test_stored_objective_c_window_delegate",
         "test_stored_objective_c_button_action",

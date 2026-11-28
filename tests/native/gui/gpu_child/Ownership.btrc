@@ -1,0 +1,41 @@
+/* Real driver resources, no window or presentation. Closed public aliases
+ * stay safe to ask about, and a readback closed before its frame's work
+ * completes drains before its device closes; the sanitized run checks that
+ * nothing is released twice or used after release. */
+import Library.Core.Time.Timer;
+import Library.UI.Native.MacOS.MacOSGPUSurface;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUSurfaceRenderer;
+import Library.GPU.GPUReadback;
+import Library.GPU.GPUTexture;
+import Library.Interop.Callback;
+
+#include <assert.h>
+
+int main() {
+	var target = MacOSGPUSurface();
+	var device = GPUDevice.openForSurface(target.surfaceSource());
+	assert(device.state() == GPU_DEVICE_READY);
+	var renderer = GPUSurfaceRenderer.forSurface(device, target.surfaceSource(), true);
+	var format = renderer.format(); renderer.close(); renderer.close();
+	assert(!renderer.isOpen());
+	bool rejected = false;
+	try { renderer.beginFrame(0.0, 0.0, 0.0); } catch (string error) { rejected = true; }
+	assert(rejected);
+	// A readback closed while its frame's work may still run drains, then
+	// releases its staging with the readback alias alive.
+	var offscreen = GPUTexture2D.create(device, 8, 4, format, GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_RENDER_TARGET + GPU_TEXTURE_USE_COPY_SOURCE);
+	var drawing = GPUSurfaceRenderer.offscreen(device, offscreen, true); drawing.resize(8, 4);
+	assert(drawing.beginFrame(0.0, 0.5, 1.0) == GPU_SURFACE_FRAME_READY);
+	var readback = GPUReadback.create(drawing); assert(readback.submit());
+	var closing = readback.close();
+	assert(closing == CALLBACK_CANCELLATION_PENDING || closing == CALLBACK_CANCELLATION_COMPLETE);
+	var deadline = Timer(); deadline.start();
+	while (readback.poll() != GPU_READBACK_CLOSED && deadline.elapsed() < 10.0f) { Timer.sleep(0.001); }
+	assert(readback.state() == GPU_READBACK_CLOSED && readback.close() == CALLBACK_CANCELLATION_COMPLETE);
+	drawing.close(); offscreen.close(); offscreen.close();
+	device.close(); assert(device.poll() == GPU_DEVICE_CLOSED);
+	target.close();
+	assert(!renderer.isOpen() && !drawing.isOpen() && !offscreen.isOpen() && readback.state() == GPU_READBACK_CLOSED);
+	print("PASS: closed GPU aliases release native claims after completion drain"); return 0;
+}

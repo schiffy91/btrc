@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.unit.python.native_import_fixtures import apple_environment
+from tests.unit.python.native_import_fixtures import REPO, apple_environment
 from tests.unit.python.native_import_fixtures import native_compile as native_compile
 from tests.unit.python.native_import_fixtures import native_project as native_project
 
@@ -94,7 +94,7 @@ int main() {
 \tImageGrid? maybeGrid = ImageGrid.createForFormat(device, GPU_FORMAT_RGBA8_UNORM, 256);
 \tif (maybeGrid == null) { throw "missing ImageGrid"; }
 \tImageGrid grid = maybeGrid;
-\tGPUTexture rt = GPUTexture.create2D(device, 1000, 640, GPU_FORMAT_RGBA8_UNORM, false, true, true, true);
+\tGPUTexture2D rt = GPUTexture2D.create(device, 1000, 640, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_RENDER_TARGET + GPU_TEXTURE_USE_COPY_SOURCE);
 
 \t/* Seed item 0 (portrait 2:3): left half red, right half blue, full-cell packed. */
 \tImage portrait = Image(40, 60);
@@ -420,3 +420,149 @@ int main() {
     res = _run_btrc(native_project, native_compile, program)
     assert res.returncode == 0, (res.stdout, res.stderr)
     assert "PASS_PAGER_AND_SCRUBBER" in res.stdout
+
+
+# The scenes of the committed references in tests/fixtures/gpu/image_grid. They
+# were captured from the WGSL ImageGrid on wgpu-native over Metal (07e5f46c1,
+# before the port to @gpu shaders) with this program, its target created by
+# GPUTexture.create2D and each frame written with PNG.encode.
+REFERENCE_SCENES = """import Library.UI.Native;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUTexture;
+import Library.UI.Native.ImageGrid;
+import Library.UI.Native.ImageTileCache;
+import Library.Media.Image;
+import Library.Media.Image.PNG;
+import Library.System.FileSystem.IO;
+import Library.Core.Collections.Vector;
+
+/* Twenty-four items of four shapes, each photo split into two colours so the
+ * cover and contain crops show; some dimmed, some flagged. */
+class ReferenceSource implements IImageGridSource {
+\tpublic int itemCount() { return 24; }
+
+\tpublic float itemAspectRatio(int index) {
+\t\tif (index % 4 == 0) { return 0.6667f; }
+\t\tif (index % 4 == 1) { return 1.5f; }
+\t\tif (index % 4 == 2) { return 1.0f; }
+\t\treturn 1.7778f;
+\t}
+
+\tpublic bool itemDimmed(int index) { return index % 7 == 3; }
+
+\tpublic bool itemFlagged(int index) { return index % 5 == 1; }
+
+\tpublic Image decodeItem(int index, int maxEdge) { return ReferenceSource.photo(index, 32, 32); }
+
+\tpublic void onAspectRatioResolved(int index, float aspectRatio) {}
+
+\tclass Image photo(int index, int width, int height) {
+\t\tvar image = Image(width, height);
+\t\tint red = (index * 37) % 180 + 50;
+\t\tint green = (index * 71) % 180 + 50;
+\t\tint blue = (index * 113) % 180 + 50;
+\t\tfor (int y = 0; y < height; y++) {
+\t\t\tfor (int x = 0; x < width; x++) {
+\t\t\t\timage.setPixel(x, y, x < width / 2 ? RGBA(red, green, 40, 255) : RGBA(40, green, blue, 255));
+\t\t\t}
+\t\t}
+\t\treturn image;
+\t}
+}
+
+class ReferenceScenes {
+\t/* Renders scene `index` (0 to 6) into `target`. */
+\tclass void render(int index, ImageGrid grid, ReferenceSource source, Vector<int> order, ImageMicroAtlas micro, ImageThumbnailAtlas thumbs, ImagePreviewCache previews, @TEXTURE@ target) {
+\t\tgrid.selectedItemIndex = -1;
+\t\tgrid.hoveredItemIndex = -1;
+\t\tgrid.scrollY = 0.0f;
+\t\tgrid.setGap(8.0f);
+\t\tgrid.setTargetTileSize(96.0f);
+\t\tgrid.setFit(IMAGE_FIT_COVER);
+\t\tif (index == 0) {
+\t\t\tgrid.setLayout(IMAGE_GRID_JUSTIFIED); grid.setShape(IMAGE_SHAPE_RECT); grid.setCornerRadiusPx(6.0f);
+\t\t} else if (index == 1) {
+\t\t\tgrid.setLayout(IMAGE_GRID_FIXED); grid.setFixedAspect(1.0f); grid.setFit(IMAGE_FIT_CONTAIN); grid.setShape(IMAGE_SHAPE_RECT); grid.setCornerRadiusPx(0.0f);
+\t\t} else if (index == 2) {
+\t\t\tgrid.setLayout(IMAGE_GRID_FIXED); grid.setFixedAspect(4.0f / 3.0f); grid.setShape(IMAGE_SHAPE_CIRCLE);
+\t\t} else if (index == 3) {
+\t\t\tgrid.setLayout(IMAGE_GRID_FIXED); grid.setFixedAspect(1.0f); grid.setShape(IMAGE_SHAPE_SQUIRCLE);
+\t\t\tgrid.selectedItemIndex = 2; grid.hoveredItemIndex = 3;
+\t\t} else if (index == 4) {
+\t\t\tgrid.setLayout(IMAGE_GRID_MASONRY); grid.setShape(IMAGE_SHAPE_CAPSULE); grid.scrollY = 40.0f;
+\t\t}
+\t\tif (index <= 4) { grid.renderGridOffscreen(target, source, order, micro, thumbs); return; }
+\t\tgrid.renderPreviewOffscreen(target, source, index == 5 ? 0 : 5, micro, thumbs, previews);
+\t}
+}
+
+int main() {
+\tvar source = ReferenceSource();
+\tVector<int> order = [];
+\tfor (int i = 0; i < 24; i++) { order.push(i); }
+\tGPUDevice device = GPUDevice.openHeadless();
+\tvar micro = ImageMicroAtlas(device, 64, 1024, 32);
+\tvar thumbs = ImageThumbnailAtlas(device, 1, 1024, 256);
+\tvar previews = ImagePreviewCache(device, 4);
+\tfor (int i = 0; i < 24; i++) { micro.uploadCell(i, ReferenceSource.photo(i, 32, 32)); }
+\t/* Item 1 also has a thumbnail, which a tile prefers to its micro cell. */
+\tthumbs.uploadTile(1, ReferenceSource.photo(9, 256, 256), 0);
+\tpreviews.setActiveItem(0);
+\tpreviews.uploadImage(0, ReferenceSource.photo(11, 60, 90));
+\tImageGrid? created = ImageGrid.createForFormat(device, GPU_FORMAT_RGBA8_UNORM, 256);
+\tif (created == null) { throw "missing ImageGrid"; }
+\tImageGrid grid = created;
+\tvar target = @CREATE@;
+\t@BODY@
+\ttarget.close();
+\tgrid.close();
+\tpreviews.close();
+\tthumbs.close();
+\tmicro.close();
+\tdevice.close();
+\treturn 0;
+}
+"""
+
+REFERENCE_COMPARE = """int failures = 0;
+\tfor (int scene = 0; scene < 7; scene++) {
+\t\tReferenceScenes.render(scene, grid, source, order, micro, thumbs, previews, target);
+\t\tvar drawn = target.readbackImage();
+\t\tvar file = File(f"@REFERENCE@/Scene{scene}.png", "rb");
+\t\tif (!file.ok()) { throw "missing ImageGrid reference"; }
+\t\tvar expected = PNG.decode(file.readBytes());
+\t\tfile.close();
+\t\tif (drawn.width != expected.width || drawn.height != expected.height) { throw "ImageGrid reference has another size"; }
+\t\tint differing = 0;
+\t\tfor (int y = 0; y < drawn.height; y++) {
+\t\t\tfor (int x = 0; x < drawn.width; x++) {
+\t\t\t\tvar a = drawn.pixel(x, y);
+\t\t\t\tvar b = expected.pixel(x, y);
+\t\t\t\tif (Math.abs(a.red - b.red) > 1 || Math.abs(a.green - b.green) > 1 || Math.abs(a.blue - b.blue) > 1 || Math.abs(a.alpha - b.alpha) > 1) { differing++; }
+\t\t\t}
+\t\t}
+\t\tprint(f"scene {scene}: {differing} pixels differ by more than 1/255\\n");
+\t\tfailures += differing;
+\t}
+\tif (failures == 0) { print("PASS_IMAGE_GRID_REFERENCE\\n"); }"""
+
+
+def test_image_grid_matches_committed_reference(native_project, native_compile):
+    """Every grid shape, fit and layout and both preview paths match the WGSL renderer within 1/255."""
+    references = REPO / "tests/fixtures/gpu/image_grid"
+    program = (
+        REFERENCE_SCENES.replace("@TEXTURE@", "GPUTexture2D")
+        .replace(
+            "@CREATE@",
+            "GPUTexture2D.create(device, 480, 300, GPU_FORMAT_RGBA8_UNORM, "
+            "GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_RENDER_TARGET + GPU_TEXTURE_USE_COPY_SOURCE)",
+        )
+        .replace("@BODY@", REFERENCE_COMPARE.replace("@REFERENCE@", str(references)))
+        .replace(
+            "import Library.Core.Collections.Vector;",
+            "import Library.Core.Collections.Vector;\nimport Library.Core.Math;",
+        )
+    )
+    res = _run_btrc(native_project, native_compile, program)
+    assert res.returncode == 0, (res.stdout, res.stderr)
+    assert "PASS_IMAGE_GRID_REFERENCE" in res.stdout, res.stdout

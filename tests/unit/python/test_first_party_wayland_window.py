@@ -931,47 +931,13 @@ def test_public_gpu_renderer_attaches_to_an_existing_software_window(frontend, i
     require_linux_reader()
     if subprocess.run(["pkg-config", "--exists", "wgpu-native"], timeout=TOOL_TIMEOUT).returncode:
         pytest.skip("GPU presentation needs the wgpu-native SDK")
-    symbols = (
-        "openSoftwareWindow",
-        "closeSoftwareWindow",
-        "createGPUInstance",
-        "attachGPUView",
-        "waitForInput",
-        "WGPUInstance",
-        "WGPUSurface",
-        "wgpuInstanceAddRef",
-        "wgpuInstanceRelease",
-        "wgpuSurfaceAddRef",
-        "wgpuSurfaceRelease",
-    )
+    # The window hands the driver a BtrcGpuSurfaceSource; Library.GPU's own manifest links the backend.
+    symbols = ("openSoftwareWindow", "closeSoftwareWindow", "attachGPUView", "waitForInput", "BtrcGpuSurfaceSource")
     source = NativeBindingPackage.write(
         NATIVE / "WaylandGPUPresentation.btrc", tmp_path / "package", NATIVE / "WaylandGPUPresentation.h", symbols
     )
-    manifest = source.parent.parent / "btrc.toml"
-    with manifest.open("a") as output:
-        output.write(
-            """
-owned-results = ["createGPUInstance", "attachGPUView"]
-borrowed-parameters = ["attachGPUView.instance"]
-[native.bindings.resources.WGPUInstance]
-ownership = "reference-counted"
-retain = "wgpuInstanceAddRef"
-release = "wgpuInstanceRelease"
-[native.bindings.resources.WGPUSurface]
-ownership = "reference-counted"
-retain = "wgpuSurfaceAddRef"
-release = "wgpuSurfaceRelease"
-[[native.pkg-config]]
-name = "wgpu-native"
-modules = ["WaylandGPUPresentation"]
-os = ["linux"]
-"""
-        )
     generated, plan, binary = (tmp_path / name for name in ("program.c", "program.json", "program"))
     transpile_provider_program(source, generated, plan, frontend, request)
-    sdk = shlex.split(
-        subprocess.check_output(["pkg-config", "--cflags", "wgpu-native"], text=True, timeout=TOOL_TIMEOUT)
-    )
     native = []
     for unit in (
         NATIVE / "WaylandGPUPresentation.c",
@@ -990,7 +956,6 @@ os = ["linux"]
                 "-Wextra",
                 "-Werror",
                 f"-I{PROVIDER}",
-                *sdk,
                 "-c",
                 unit,
                 "-o",
