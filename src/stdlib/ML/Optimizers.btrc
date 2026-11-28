@@ -1,3 +1,5 @@
+//! AdamW and momentum SGD record parameter updates into a caller-owned GPU command batch.
+
 /* Optimizers over Library.ML.Tape parameters (docs/design/gpu-native.md 7).
  *
  * A step records one kernel per parameter into the caller's batch; it reads
@@ -14,14 +16,18 @@ import Library.ML.Kernels;
 import Library.ML.Tape;
 import Library.ML.Tensor;
 
+/// Parameter update policy that applies accumulated gradients and can clear them for the next training step.
 interface IOptimizer {
+	/// Applies one update to the optimizer's tracked parameters.
 	void step(GPUCommandBatch batch);
+	/// Clears accumulated gradients on every tracked parameter.
 	void zeroGradients(GPUCommandBatch batch);
 }
 
-/* The float tensor a step updates for a parameter, and the rounding back
- * into a 16-bit working copy. */
+/// The float tensor a step updates for a parameter, and the rounding back
+/// into a 16-bit working copy.
 class OptimizerWeights {
+	/// Uses the float master weights when present. Throws if a reduced-precision parameter has no float master.
 	class Tensor of(Parameter parameter, string optimizer) {
 		Tensor? master = parameter.master();
 		if (master != null) { return master; }
@@ -31,6 +37,7 @@ class OptimizerWeights {
 		return parameter.value();
 	}
 
+	/// Records conversion of updated float master weights into the parameter's forward-pass storage type.
 	class void writeBack(GPUCommandBatch batch, Parameter parameter) {
 		Tensor? master = parameter.master();
 		if (master == null) { return; }
@@ -44,8 +51,27 @@ class OptimizerWeights {
 	}
 }
 
-/* Adam with decoupled weight decay:
- * w -= learningRate * (mhat / (sqrt(vhat) + epsilon) + weightDecay * w). */
+/// Adam with decoupled weight decay:
+/// w -= learningRate * (mhat / (sqrt(vhat) + epsilon) + weightDecay * w).
+///
+/// @example Record and submit an optimizer step
+/// ```btrc no-run
+/// import Library.Core.Collections.Vector;
+/// import Library.GPU.GPUCommandBatch;
+/// import Library.GPU.GPUDevice;
+/// import Library.ML.Tensor;
+/// import Library.ML.Tape;
+/// import Library.ML.Optimizers;
+///
+/// var device = GPUDevice.openForCompute();
+/// var weight = Parameter("weight", Tensor.zeros(device, [4], TENSOR_FLOAT));
+/// Vector<Parameter> parameters = [weight];
+/// var adam = AdamW(parameters, 0.001f);
+/// var batch = GPUCommandBatch.begin(device);
+/// adam.step(batch);
+/// batch.submitAndWait();
+/// adam.zeroGradients();
+/// ```
 class AdamW implements IOptimizer {
 	private Vector<Parameter> _parameters;
 	private Vector<Tensor> _firstMoments;
@@ -57,6 +83,7 @@ class AdamW implements IOptimizer {
 	private float _weightDecay;
 	private int _steps;
 
+	/// Tracks a copy of the parameter list and allocates two float moment tensors per parameter.
 	public AdamW(Vector<Parameter> parameters, float learningRate = 1e-3f, float beta1 = 0.9f, float beta2 = 0.999f, float epsilon = 1e-8f, float weightDecay = 0.01f) {
 		self._parameters = parameters.copy();
 		self._firstMoments = [];
@@ -74,10 +101,13 @@ class AdamW implements IOptimizer {
 		self._steps = 0;
 	}
 
+	/// Replaces the learning rate used for subsequent updates.
 	public void setLearningRate(float learningRate) { self._learningRate = learningRate; }
 
+	/// Returns the number of optimizer steps recorded so far.
 	public int stepCount() { return self._steps; }
 
+	/// Updates first and second moments and applies bias correction and decoupled weight decay.
 	public void step(GPUCommandBatch batch) {
 		self._steps = self._steps + 1;
 		AdamSettings settings = {0};
@@ -97,19 +127,21 @@ class AdamW implements IOptimizer {
 		}
 	}
 
+	/// Clears accumulated gradients on every tracked parameter.
 	public void zeroGradients(GPUCommandBatch batch) {
 		for parameter in self._parameters { parameter.zeroGradient(batch); }
 	}
 }
 
-/* Stochastic gradient descent with momentum:
- * velocity = momentum * velocity + g; w -= learningRate * velocity. */
+/// Stochastic gradient descent with momentum:
+/// velocity = momentum * velocity + g; w -= learningRate * velocity.
 class SGD implements IOptimizer {
 	private Vector<Parameter> _parameters;
 	private Vector<Tensor> _velocities;
 	private float _learningRate;
 	private float _momentum;
 
+	/// Configures the parameter list, learning rate and momentum for stochastic gradient descent.
 	public SGD(Vector<Parameter> parameters, float learningRate, float momentum = 0.0f) {
 		self._parameters = parameters.copy();
 		self._velocities = [];
@@ -121,6 +153,7 @@ class SGD implements IOptimizer {
 		self._momentum = momentum;
 	}
 
+	/// Applies one stochastic gradient update to the tracked weights.
 	public void step(GPUCommandBatch batch) {
 		for (int index = 0; index < self._parameters.length; index++) {
 			Parameter parameter = self._parameters[index];
@@ -131,6 +164,7 @@ class SGD implements IOptimizer {
 		}
 	}
 
+	/// Clears accumulated gradients on every tracked parameter.
 	public void zeroGradients(GPUCommandBatch batch) {
 		for parameter in self._parameters { parameter.zeroGradient(batch); }
 	}

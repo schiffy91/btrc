@@ -1,0 +1,5 @@
+//! Device tensors, reverse-mode differentiation and model file formats.
+//!
+//! TensorShape, GGUFHeader and SafetensorsHeader can run on the host.
+//! Tensor operations and training use a GPUDevice. Select a compute backend
+//! supported by the installed driver before allocating model weights.

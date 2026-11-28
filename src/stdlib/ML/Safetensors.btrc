@@ -1,3 +1,5 @@
+//! Loads and saves typed GPU tensors by name in a safetensors container. Use SafetensorsHeader to inspect a file on a host without a GPU.
+
 /* Safetensors files as tensors: the header of `Library.ML.SafetensorsHeader`
  * plus loading into, and saving from, GPU buffers. */
 
@@ -9,6 +11,19 @@ import Library.GPU.GPUDevice;
 import Library.ML.SafetensorsHeader;
 import Library.ML.Tensor;
 
+/// Reads tensor metadata and transfers named tensors from a safetensors container onto a GPU.
+///
+/// @example Load one named tensor
+/// ```btrc no-run
+/// import Library.GPU.GPUDevice;
+/// import Library.ML.Safetensors;
+///
+/// var device = GPUDevice.openForCompute();
+/// var model = SafetensorsFile.open("model.safetensors");
+/// var weight = model.load(device, "weight");
+/// print(weight.elementCount());
+/// model.close();
+/// ```
 class SafetensorsFile {
 	private string _path;
 	private SafetensorsHeader? _header;
@@ -20,8 +35,8 @@ class SafetensorsFile {
 		self._withoutCopy = {};
 	}
 
-	/* Reads and validates the header; no tensor data is read. Throws a
-	 * message that names the path and the reason. */
+	/// Reads and validates the header; no tensor data is read. Throws a
+	/// message that names the path and the reason.
 	class SafetensorsFile open(string path) { return SafetensorsFile(path, SafetensorsHeader.read(path)); }
 
 	private SafetensorsHeader header() {
@@ -30,8 +45,8 @@ class SafetensorsFile {
 		return header;
 	}
 
-	/* The tensor type of a safetensors dtype. The format's other dtypes
-	 * (BOOL, I8, I16, U16, U32, I64, U64, F64) have none. */
+	/// The tensor type of a safetensors dtype. The format's other dtypes
+	/// (BOOL, I8, I16, U16, U32, I64, U64, F64) have none.
 	class TensorType tensorTypeOf(string dtype, string name, string path) {
 		if (dtype == "F32") { return TENSOR_FLOAT; }
 		if (dtype == "F16") { return TENSOR_FLOAT16; }
@@ -41,7 +56,7 @@ class SafetensorsFile {
 		throw f"{path}: tensor '{name}' has dtype {dtype}, which Library.ML has no tensor type for";
 	}
 
-	/* The safetensors dtype of a tensor type. Quantized GGUF blocks have none. */
+	/// The safetensors dtype of a tensor type. Quantized GGUF blocks have none.
 	class string dtypeOf(TensorType type, string name) {
 		if (type == TENSOR_FLOAT) { return "F32"; }
 		if (type == TENSOR_FLOAT16) { return "F16"; }
@@ -51,18 +66,21 @@ class SafetensorsFile {
 		throw f"tensor '{name}' holds quantized blocks, which safetensors cannot store; dequantize it first";
 	}
 
-	/* Tensor names in byte order of their UTF-8 text. */
+	/// Tensor names in byte order of their UTF-8 text.
 	public Vector<string> names() { return self.header().names(); }
 
+	/// Returns the declared row-major extents of a named tensor.
 	public Vector<int> shapeOf(string name) { return self.header().entry(name).shape(); }
 
+	/// Returns the Library.ML storage type corresponding to the tensor's dtype.
 	public TensorType typeOf(string name) { return SafetensorsFile.tensorTypeOf(self.header().entry(name).dtype(), name, self._path); }
 
+	/// Returns the container's string metadata map.
 	public Map<string, string> metadata() { return self.header().metadata(); }
 
-	/* Maps the tensor's bytes: zero-copy with GPU_FEATURE_HOST_NO_COPY when the
-	 * tensor's file offset is page-aligned, one upload otherwise. A mapped
-	 * tensor is read-only: take `contiguous` or `cast` to get one to write. */
+	/// Maps the tensor's bytes: zero-copy with GPU_FEATURE_HOST_NO_COPY when the
+	/// tensor's file offset is page-aligned, one upload otherwise. A mapped
+	/// tensor is read-only: take `contiguous` or `cast` to get one to write.
 	public Tensor load(GPUDevice device, string name) {
 		SafetensorsHeader header = self.header();
 		SafetensorsEntry entry = header.entry(name);
@@ -77,15 +95,15 @@ class SafetensorsFile {
 		return Tensor.fromBuffer(mapped, shape, type);
 	}
 
-	/* Whether the most recent `load(device, name)` shared the file's pages
-	 * with the GPU instead of uploading them. False before any load. */
+	/// Whether the most recent `load(device, name)` shared the file's pages
+	/// with the GPU instead of uploading them. False before any load.
 	public bool loadedWithoutCopy(string name) { return self._withoutCopy.getOrDefault(name, false); }
 
-	/* Writes every tensor, in name order, with `metadata` in the header. The
-	 * data section starts on a 16 KiB boundary, so the first tensor of the
-	 * file can later be mapped without a copy. Each tensor is read back from
-	 * the GPU within `timeoutMilliseconds`. The file appears at `path` only
-	 * when all of it was written. */
+	/// Writes every tensor, in name order, with `metadata` in the header. The
+	/// data section starts on a 16 KiB boundary, so the first tensor of the
+	/// file can later be mapped without a copy. Each tensor is read back from
+	/// the GPU within `timeoutMilliseconds`. The file appears at `path` only
+	/// when all of it was written.
 	class void save(string path, Map<string, Tensor> tensors, Map<string, string> metadata, long timeoutMilliseconds = 30000) {
 		SafetensorsHeader header = SafetensorsHeader();
 		for name, tensor in tensors { header.add(name, SafetensorsFile.dtypeOf(tensor.type(), name), tensor.shape()); }
@@ -103,6 +121,7 @@ class SafetensorsFile {
 		}
 	}
 
+	/// Releases the header and the file wrapper's per-tensor load state.
 	public void close() {
 		self._header = null;
 		self._withoutCopy.clear();

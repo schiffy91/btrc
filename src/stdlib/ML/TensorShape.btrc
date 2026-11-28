@@ -1,3 +1,5 @@
+//! Checked shape, stride, broadcasting and reduction calculations on the host.
+
 /* Shape arithmetic for row-major tensors: element counts, strides, axes and
  * broadcasting. Shared by Library.ML.Tensor, Library.ML.Tape and the CPU
  * reference the ML tests compare against. A shape is a Vector<int> of
@@ -6,21 +8,31 @@
 
 import Library.Core.Collections.Vector;
 
+/// Checked row-major shape calculations shared by tensors, kernels and their container formats.
+///
+/// @example Find a broadcast output shape
+/// ```btrc
+/// import Library.ML.TensorShape;
+///
+/// var shape = TensorShape.broadcast([2, 1], [4], "add");
+/// if (TensorShape.elementCount(shape) != 8) { return 1; }
+/// ```
 class TensorShape {
+	/// Multiplies the extents and checks for invalid dimensions or overflow.
 	class long elementCount(Vector<int> shape) {
 		long count = 1;
 		for extent in shape { count = count * (long)extent; }
 		return count;
 	}
 
-	/* Throws unless every extent is positive. */
+	/// Throws unless every extent is positive.
 	class void requireValid(Vector<int> shape, string operation) {
 		for extent in shape {
 			if (extent <= 0) { throw f"{operation}: shape {TensorShape.text(shape)} has an extent that is not positive"; }
 		}
 	}
 
-	/* Element strides of a contiguous tensor of `shape`. */
+	/// Element strides of a contiguous tensor of `shape`.
 	class Vector<int> contiguousStrides(Vector<int> shape) {
 		Vector<int> strides = [];
 		for (int axis = 0; axis < shape.length; axis++) { strides.push(1); }
@@ -32,8 +44,8 @@ class TensorShape {
 		return strides;
 	}
 
-	/* Whether `strides` are those of a contiguous tensor of `shape`. Axes of
-	 * extent 1 may have any stride. */
+	/// Whether `strides` are those of a contiguous tensor of `shape`. Axes of
+	/// extent 1 may have any stride.
 	class bool isContiguous(Vector<int> shape, Vector<int> strides) {
 		int expected = 1;
 		for (int axis = shape.length - 1; axis >= 0; axis--) {
@@ -43,13 +55,14 @@ class TensorShape {
 		return true;
 	}
 
-	/* `axis` counted from the end when negative, checked against `rank`. */
+	/// `axis` counted from the end when negative, checked against `rank`.
 	class int normalizeAxis(int axis, int rank, string operation) {
 		int normalized = axis < 0 ? axis + rank : axis;
 		if (normalized < 0 || normalized >= rank) { throw f"{operation}: axis {axis} is out of range for rank {rank}"; }
 		return normalized;
 	}
 
+	/// Compares two shapes by rank and each axis extent.
 	class bool equal(Vector<int> left, Vector<int> right) {
 		if (left.length != right.length) { return false; }
 		for (int axis = 0; axis < left.length; axis++) {
@@ -58,8 +71,8 @@ class TensorShape {
 		return true;
 	}
 
-	/* The NumPy broadcast of two shapes: aligned at the last axis, an extent
-	 * of 1 stretches to the other. Throws on any other mismatch. */
+	/// The NumPy broadcast of two shapes: aligned at the last axis, an extent
+	/// of 1 stretches to the other. Throws on any other mismatch.
 	class Vector<int> broadcast(Vector<int> left, Vector<int> right, string operation) {
 		int rank = left.length > right.length ? left.length : right.length;
 		Vector<int> result = [];
@@ -76,9 +89,17 @@ class TensorShape {
 		return result;
 	}
 
-	/* The strides that read an operand of `shape` and `strides` at every
-	 * element of the broadcast `resultShape`: one per result axis, 0 where
-	 * the operand is stretched or has no axis. */
+	/// The strides that read an operand of `shape` and `strides` at every
+	/// element of the broadcast `resultShape`: one per result axis, 0 where
+	/// the operand is stretched or has no axis.
+	///
+	/// @example Identify an axis with shared storage
+	/// ```btrc
+	/// import Library.ML.TensorShape;
+	///
+	/// var strides = TensorShape.broadcastStrides([3, 1], [1, 1], [2, 3, 4]);
+	/// if (strides[0] != 0 || strides[1] != 1 || strides[2] != 0) { return 1; }
+	/// ```
 	class Vector<int> broadcastStrides(Vector<int> shape, Vector<int> strides, Vector<int> resultShape) {
 		Vector<int> result = [];
 		for (int axis = 0; axis < resultShape.length; axis++) {
@@ -92,9 +113,9 @@ class TensorShape {
 		return result;
 	}
 
-	/* The axes of `resultShape` an operand of `shape` was stretched along:
-	 * the axes it lacks and the axes where it has extent 1 and the result
-	 * does not. Summing a gradient over them gives the operand's gradient. */
+	/// The axes of `resultShape` an operand of `shape` was stretched along:
+	/// the axes it lacks and the axes where it has extent 1 and the result
+	/// does not. Summing a gradient over them gives the operand's gradient.
 	class Vector<int> stretchedAxes(Vector<int> shape, Vector<int> resultShape) {
 		Vector<int> axes = [];
 		for (int axis = 0; axis < resultShape.length; axis++) {
@@ -104,7 +125,7 @@ class TensorShape {
 		return axes;
 	}
 
-	/* `shape` without `axis`, or with extent 1 there when `keepDimension`. */
+	/// `shape` without `axis`, or with extent 1 there when `keepDimension`.
 	class Vector<int> reduced(Vector<int> shape, int axis, bool keepDimension) {
 		Vector<int> result = [];
 		for (int index = 0; index < shape.length; index++) {
@@ -117,20 +138,21 @@ class TensorShape {
 		return result;
 	}
 
-	/* The product of the extents before `axis`, and after it. */
+	/// The product of the extents before `axis`, and after it.
 	class int outerCount(Vector<int> shape, int axis) {
 		int count = 1;
 		for (int index = 0; index < axis; index++) { count = count * shape[index]; }
 		return count;
 	}
 
+	/// Returns the product of dimension extents strictly after the selected axis.
 	class int innerCount(Vector<int> shape, int axis) {
 		int count = 1;
 		for (int index = axis + 1; index < shape.length; index++) { count = count * shape[index]; }
 		return count;
 	}
 
-	/* "[2, 3, 4]". */
+	/// "[2, 3, 4]".
 	class string text(Vector<int> shape) {
 		Vector<string> extents = [];
 		for extent in shape { extents.push(f"{extent}"); }
