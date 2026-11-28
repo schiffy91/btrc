@@ -1247,7 +1247,7 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 		self.committedDigest = "";
 		var loaded = lease.readRegularChild("committed.json", 67108864);
 		if (loaded.isFailed()) { return "cannot read private compiler generation: " + loaded.error().message(); }
-		if (!loaded.ok()) { return ""; }
+		if (!loaded.isRead()) { return ""; }
 		var bytes = loaded.bytes();
 		string committedDigest = SHA256.digestBytes(bytes);
 		self.authority = self.authority + committedDigest;
@@ -1323,7 +1323,7 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 		if (intent.isFailed()) { return "cannot read private compiler generation intent: " + intent.error().message(); }
 		self.intent.clear();
 		self.authority = "";
-		if (intent.ok()) {
+		if (intent.isRead()) {
 			var bytes = intent.bytes();
 			if (!bytes.isNulFreeUtf8()) { return "invalid compiler generation intent encoding"; }
 			self.authority = SHA256.digestBytes(bytes);
@@ -1585,7 +1585,7 @@ class BtrccDirectiveCache implements FeDirectiveCache {
 		var lease = self.lease;
 		if (lease == null) { return null; }
 		var record = lease.readRegularChild(key + ".json", 8388608);
-		if (!record.ok() || !record.bytes().isNulFreeUtf8()) { return null; }
+		if (!record.isRead() || !record.bytes().isNulFreeUtf8()) { return null; }
 		var manifest = JSONValue.parse(record.bytes().toString());
 		if (!manifest.isObject() || manifest.length != 4 || !manifest.get("schema").isInt() || manifest.get("schema").asInt() != 1 || !manifest.get("key").isString() || manifest.get("key").asString() != key || !manifest.get("ranges").isArray() || !manifest.get("sha256").isString()) { return null; }
 		var rows = manifest.get("ranges");
@@ -1831,7 +1831,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 	private string? readPayload(ExclusiveFileLease lease, string name, int slot, string digest, Vector<int> remaining) {
 		if (remaining.get(0) < 0) { return null; }
 		var payload = lease.readRegularChild(name, remaining.get(0));
-		if (!payload.ok()) { return null; }
+		if (!payload.isRead()) { return null; }
 		var bytes = payload.bytes();
 		if (!bytes.isNulFreeUtf8()) { return null; }
 		string content = bytes.toString();
@@ -1846,7 +1846,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		var lease = self.lease;
 		if (lease == null) { return null; }
 		var record = lease.readRegularChild("manifest.json", 67108864);
-		if (!record.ok() || !record.bytes().isNulFreeUtf8()) { return null; }
+		if (!record.isRead() || !record.bytes().isNulFreeUtf8()) { return null; }
 		var manifest = JSONValue.parse(record.bytes().toString());
 		if (!manifest.isObject() || manifest.length != 5 || !manifest.get("schema").isInt() || manifest.get("schema").asInt() != 2 || !manifest.get("identity").isString() || manifest.get("identity").asString() != self.key(identity) || !manifest.get("hashes").isArray() || !manifest.get("units").isArray() || !manifest.get("diagnostic").isString()) { return null; }
 		var hashes = manifest.get("hashes");
@@ -1956,7 +1956,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		string key = self.key(identity, true);
 		string prefix = "btrc-module-cache-entry-v2\n" + key + "\n";
 		var stored = lease.readRegularChild("record.txt", 536870912 + prefix.length + 260);
-		if (!stored.ok() || !stored.bytes().isNulFreeUtf8()) { return null; }
+		if (!stored.isRead() || !stored.bytes().isNulFreeUtf8()) { return null; }
 		string framed = stored.bytes().toString();
 		bool bundle = framed.startsWith(prefix);
 		if (!bundle) { prefix = "btrc-module-cache-entry-v1\n" + key + "\n"; }

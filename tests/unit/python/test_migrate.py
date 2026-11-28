@@ -394,3 +394,54 @@ def test_module_cli_invocation_works(tmp_path: Path) -> None:
     assert proc.returncode == 0, proc.stderr
     assert "+import Library.System.CLI;" in proc.stdout
     assert "+int main(CLIArgs a) { return a.length; }" in proc.stdout
+
+
+def test_private_file_read_predicates_keep_their_pre_restructure_meaning() -> None:
+    # nixos RootSecretFile.read and SunshineCredentials.read: `ok()` meant the read did not fail,
+    # and a missing secret is not a failure, so it must not become the narrower `isRead()`.
+    source = (
+        "class RootSecretFile {\n"
+        "    public PrivateFileReadOutcome read(int maximumBytes) {\n"
+        "        var result = self.lease.readRegularChild(PathTools.basename(self.path), maximumBytes);\n"
+        '        if (!result.ok()) { throw "Cannot safely read secret storage"; }\n'
+        "        return result;\n"
+        "    }\n"
+        "    public JSONValue credentials() {\n"
+        '        var read = self.lease.readRegularChild("credentials.json", 4 * 1024 * 1024);\n'
+        '        if (!read.ok()) { throw "Unsafe credential file ownership, type, or permissions"; }\n'
+        "        if (!read.found()) { return JSONValue.makeNull(); }\n"
+        '        return self.lease.readRegularChild("other", 8).ok() ? JSONValue.makeNull() : read.json();\n'
+        "    }\n"
+        "    public PrivateFileReadOutcome refuse(FileSystemError error, PrivateFileReadOutcome previous) {\n"
+        "        if (previous.kind() == PRIVATE_FILE_READ_FAILED) { return PrivateFileReadOutcome.missing(); }\n"
+        "        return PrivateFileReadOutcome.failed(error);\n"
+        "    }\n"
+        "}\n"
+        "bool restructured(PrivateFileRead fresh) { return fresh.ok(); }\n"
+    )
+    migrated, codes = _migrate(source)
+    assert migrated == (
+        "class RootSecretFile {\n"
+        "    public PrivateFileRead read(int maximumBytes) {\n"
+        "        var result = self.lease.readRegularChild(PathTools.basename(self.path), maximumBytes);\n"
+        '        if (result.isFailed()) { throw "Cannot safely read secret storage"; }\n'
+        "        return result;\n"
+        "    }\n"
+        "    public JSONValue credentials() {\n"
+        '        var read = self.lease.readRegularChild("credentials.json", 4 * 1024 * 1024);\n'
+        '        if (read.isFailed()) { throw "Unsafe credential file ownership, type, or permissions"; }\n'
+        "        if (!read.isRead()) { return JSONValue.makeNull(); }\n"
+        '        return !self.lease.readRegularChild("other", 8).isFailed() ? JSONValue.makeNull() : read.json();\n'
+        "    }\n"
+        "    public PrivateFileRead refuse(FileSystemError error, PrivateFileRead previous) {\n"
+        "        if (previous.kind() == PRIVATE_FILE_FAILED) { return PrivateFileRead.Missing(); }\n"
+        "        return PrivateFileRead.Failed(error);\n"
+        "    }\n"
+        "}\n"
+        # Written against the restructured stdlib, where ok() meant data was read.
+        "bool restructured(PrivateFileRead fresh) { return fresh.isRead(); }\n"
+    )
+    # Every removed ok() is reported, and the renamed bag type is not a manual-review flag.
+    assert codes.count("BTRC-MIG007") == 4
+    assert "BTRC-MIG003" not in codes
+    assert _migrate(migrated)[0] == migrated

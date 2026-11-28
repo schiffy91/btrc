@@ -210,6 +210,43 @@ DECIMAL_MODE_OCTALS: dict[str, str] = {
     "448": "0o700",
 }
 
+# Bare identifiers (types and enumerators) the restructured stdlib renamed.
+RENAMED_IDENTIFIERS: dict[str, str] = {
+    "PrivateFileReadOutcome": "PrivateFileRead",
+    "PRIVATE_FILE_READ_FAILED": "PRIVATE_FILE_FAILED",
+}
+
+# `Class.member` spellings the restructured stdlib renamed, rewritten as a whole.
+RENAMED_STATIC_MEMBERS: dict[tuple[str, str], str] = {
+    ("PrivateFileReadOutcome", "data"): "PrivateFileRead.Data",
+    ("PrivateFileReadOutcome", "missing"): "PrivateFileRead.Missing",
+    ("PrivateFileReadOutcome", "failed"): "PrivateFileRead.Failed",
+}
+
+# Zero-argument predicates renamed on a receiver of a known type: (type, old) -> new.
+RENAMED_PREDICATES: dict[tuple[str, str], str] = {
+    ("PrivateFileReadOutcome", "found"): "isRead",
+    ("PrivateFileRead", "found"): "isRead",
+}
+
+# `ok()` predicates removed because their meaning changed. Before the restructure
+# `ok()` meant "did not fail"; the rewrite keeps that meaning as `!x.<failed>()`.
+# A receiver declared with the restructured type name (the value) was written
+# against the restructured stdlib, where `ok()` meant data was read.
+REMOVED_OK_PREDICATES: dict[str, str] = {
+    "PrivateFileReadOutcome": "isFailed",
+}
+RESTRUCTURED_OK_PREDICATES: dict[str, str] = {
+    "PrivateFileRead": "isRead",
+}
+
+# Stdlib calls whose result type is unique to the method name, typed under the
+# pre-restructure name so a `var` initialized from one is migrated from the old API.
+KNOWN_CALL_RESULT_TYPES: dict[str, str] = {
+    "readRegularChild": "PrivateFileReadOutcome",
+    "readRegularChildForLease": "PrivateFileReadOutcome",
+}
+
 ASSIGNMENT_TOKENS: frozenset[TokenKind] = frozenset(
     {
         TokenKind.EQ,
@@ -901,7 +938,33 @@ class TypeHintCollector:
                 and spans[pos + 2].token.value == "args"
             ):
                 return "CLIArgs"
+        if tok.type in {TokenKind.IDENT, TokenKind.SELF}:
+            return TypeHintCollector._known_call_result(spans, pos)
         return None
+
+    @staticmethod
+    def _known_call_result(spans: list[TokenSpan], pos: int) -> str | None:
+        """The type of a `receiver.chain.knownCall(...)` initializer ending its statement."""
+        cur = pos
+        last_call: str | None = None
+        while cur + 1 < len(spans) and spans[cur].token.type in {TokenKind.IDENT, TokenKind.SELF}:
+            name = spans[cur].token.value
+            cur += 1
+            if spans[cur].token.type is TokenKind.LPAREN:
+                close = ExpressionMigrator._find_matching_close(spans, cur, TokenKind.LPAREN, TokenKind.RPAREN)
+                if close is None:
+                    return None
+                last_call = name
+                cur = close + 1
+            else:
+                last_call = None
+            if cur < len(spans) and spans[cur].token.type in {TokenKind.DOT, TokenKind.QUESTION_DOT}:
+                cur += 1
+                continue
+            break
+        if last_call is None or cur >= len(spans) or spans[cur].token.type is not TokenKind.SEMICOLON:
+            return None
+        return KNOWN_CALL_RESULT_TYPES.get(last_call)
 
 
 class ExpressionMigrator:
@@ -1026,7 +1089,13 @@ class ExpressionMigrator:
                 added_filesystem_usage = True
                 continue
 
-            # 7. C-octal and decimal file mode literals -> 0o...
+            # 7. Renamed stdlib types, enumerators, members and predicates.
+            api_edit = ApiMigrator.match(spans, index, source, var_types, field_types, filename, flags, collect_flags)
+            if api_edit is not None:
+                edits.append(TextEdit(api_edit.start + offset, api_edit.end + offset, api_edit.replacement))
+                continue
+
+            # 8. C-octal and decimal file mode literals -> 0o...
             mode_edit = cls._match_mode_literal(spans, index)
             if mode_edit is not None:
                 edits.append(
@@ -1064,7 +1133,12 @@ class ExpressionMigrator:
                     message="direct `.data` access (collection `.data` is now private; verify if refactor is needed)",
                 )
             )
-        elif tok.type is TokenKind.IDENT and tok.value.endswith("Outcome") and len(tok.value) > len("Outcome"):
+        elif (
+            tok.type is TokenKind.IDENT
+            and tok.value.endswith("Outcome")
+            and len(tok.value) > len("Outcome")
+            and tok.value not in RENAMED_IDENTIFIERS
+        ):
             flags.append(
                 MigrationDiagnostic(
                     path=filename,
@@ -1634,6 +1708,153 @@ class ExpressionMigrator:
                 accepted.append(edit)
                 last_end = edit.end
         return accepted
+
+
+class ApiMigrator:
+    """Rewrite stdlib names the restructure renamed, keeping each call's old meaning."""
+
+    @classmethod
+    def match(
+        cls,
+        spans: list[TokenSpan],
+        index: int,
+        source: str,
+        var_types: dict[str, str],
+        field_types: dict[str, str],
+        filename: str,
+        flags: list[MigrationDiagnostic],
+        collect_flags: bool,
+    ) -> TextEdit | None:
+        tok = spans[index].token
+        if tok.type is not TokenKind.IDENT:
+            return None
+        previous = spans[index - 1].token.type if index > 0 else None
+        if previous is TokenKind.ARROW:
+            return None
+        if previous not in {TokenKind.DOT, TokenKind.QUESTION_DOT}:
+            static_edit = cls._match_static_member(spans, index)
+            if static_edit is not None:
+                return static_edit
+            renamed = RENAMED_IDENTIFIERS.get(tok.value)
+            if renamed is not None:
+                return TextEdit(spans[index].start, spans[index].end, renamed)
+            return None
+        return cls._match_predicate(spans, index, source, var_types, field_types, filename, flags, collect_flags)
+
+    @staticmethod
+    def _match_static_member(spans: list[TokenSpan], index: int) -> TextEdit | None:
+        if index + 2 >= len(spans) or spans[index + 1].token.type is not TokenKind.DOT:
+            return None
+        member = spans[index + 2].token
+        if member.type is not TokenKind.IDENT:
+            return None
+        replacement = RENAMED_STATIC_MEMBERS.get((spans[index].token.value, member.value))
+        if replacement is None:
+            return None
+        return TextEdit(spans[index].start, spans[index + 2].end, replacement)
+
+    @classmethod
+    def _match_predicate(
+        cls,
+        spans: list[TokenSpan],
+        index: int,
+        source: str,
+        var_types: dict[str, str],
+        field_types: dict[str, str],
+        filename: str,
+        flags: list[MigrationDiagnostic],
+        collect_flags: bool,
+    ) -> TextEdit | None:
+        tok = spans[index].token
+        if not (
+            index + 2 < len(spans)
+            and spans[index + 1].token.type is TokenKind.LPAREN
+            and spans[index + 2].token.type is TokenKind.RPAREN
+        ):
+            return None
+        receiver_type = cls.receiver_type(spans, index - 1, var_types, field_types)
+        if receiver_type is None:
+            return None
+        renamed = RENAMED_PREDICATES.get((receiver_type, tok.value))
+        if renamed is not None:
+            return TextEdit(spans[index].start, spans[index + 2].end, f"{renamed}()")
+        if tok.value != "ok":
+            return None
+        restructured = RESTRUCTURED_OK_PREDICATES.get(receiver_type)
+        if restructured is not None:
+            if collect_flags:
+                cls._flag(
+                    flags,
+                    filename,
+                    tok,
+                    f"`{receiver_type}.ok()` was removed; on the restructured stdlib it meant `{restructured}()`, "
+                    "which replaces it here. Before the restructure it meant the read did not fail.",
+                )
+            return TextEdit(spans[index].start, spans[index + 2].end, f"{restructured}()")
+        failed = REMOVED_OK_PREDICATES.get(receiver_type)
+        if failed is None:
+            return None
+        start = ExpressionMigrator._find_postfix_start(spans, index - 2)
+        if start is None:
+            return None
+        receiver = source[spans[start].start : spans[index - 1].start]
+        negated = (
+            start > 0
+            and spans[start - 1].token.type is TokenKind.BANG
+            and ExpressionMigrator._is_unary_prefix(spans, start - 1)
+        )
+        if collect_flags:
+            cls._flag(
+                flags,
+                filename,
+                tok,
+                f"`{receiver_type}.ok()` meant the read did not fail and was removed; rewritten as "
+                f"`{'' if negated else '!'}{receiver}.{failed}()`, since `isRead()` is true only when data was read.",
+            )
+        if negated:
+            return TextEdit(spans[start - 1].start, spans[index + 2].end, f"{receiver}.{failed}()")
+        return TextEdit(spans[start].start, spans[index + 2].end, f"!{receiver}.{failed}()")
+
+    @staticmethod
+    def receiver_type(
+        spans: list[TokenSpan],
+        dot_index: int,
+        var_types: dict[str, str],
+        field_types: dict[str, str],
+    ) -> str | None:
+        """The type of the receiver that ends just before `spans[dot_index]`, when the file states it."""
+        if dot_index <= 0:
+            return None
+        recv = spans[dot_index - 1].token
+        if recv.type is TokenKind.IDENT:
+            if dot_index >= 2 and spans[dot_index - 2].token.type in {TokenKind.DOT, TokenKind.QUESTION_DOT}:
+                return field_types.get(recv.value)
+            return var_types.get(recv.value)
+        if recv.type is TokenKind.RPAREN:
+            open_paren = ExpressionMigrator._find_matching_open(
+                spans, dot_index - 1, TokenKind.LPAREN, TokenKind.RPAREN
+            )
+            if open_paren is not None and open_paren >= 2:
+                callee = spans[open_paren - 1].token
+                if callee.type is TokenKind.IDENT and spans[open_paren - 2].token.type in {
+                    TokenKind.DOT,
+                    TokenKind.QUESTION_DOT,
+                }:
+                    return KNOWN_CALL_RESULT_TYPES.get(callee.value)
+        return None
+
+    @staticmethod
+    def _flag(flags: list[MigrationDiagnostic], filename: str, tok: Token, message: str) -> None:
+        flags.append(
+            MigrationDiagnostic(
+                path=filename,
+                line=tok.line,
+                col=tok.col,
+                severity="warning",
+                code="BTRC-MIG007",
+                message=message,
+            )
+        )
 
 
 class ManifestMigrator:

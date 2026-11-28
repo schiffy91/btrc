@@ -206,7 +206,10 @@ class PrivateFileRead {
 
 	public PrivateFileReadKind kind() { return self._kind; }
 
-	public bool ok() { return self._kind == PRIVATE_FILE_DATA; }
+	/* One predicate per state, and no ok(): before the stdlib restructure a
+	 * private read's ok() meant "did not fail" (data or missing), so a
+	 * predicate by that name would read either way. */
+	public bool isRead() { return self._kind == PRIVATE_FILE_DATA; }
 
 	public bool isMissing() { return self._kind == PRIVATE_FILE_MISSING; }
 

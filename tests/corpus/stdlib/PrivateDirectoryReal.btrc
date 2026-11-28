@@ -179,11 +179,11 @@ int main() {
 	assert(ownerOnly(statePath, 384));
 
 	PrivateFileRead overBudget = firstLease.readRegularChild("state.bin", 3);
-	assert(!overBudget.ok());
+	assert(overBudget.isFailed());
 	assert(overBudget.error().kind() == FS_RESOURCE_EXHAUSTED);
 	PrivateFileRead readFirst = firstLease.readRegularChild("state.bin", 4);
-	assert(readFirst.ok());
-	assert(readFirst.ok());
+	assert(readFirst.isRead());
+	assert(!readFirst.isFailed() && !readFirst.isMissing());
 	assert(readFirst.bytes() == firstBytes);
 
 	FileHandleOpen pinnedOldOpen = FileSystem.openFileExact(statePath);
@@ -196,7 +196,7 @@ int main() {
 	assert(pinnedRead.bytes() == firstBytes);
 	assert(pinnedOld.close().kind() == FS_CLOSED_NOW);
 	PrivateFileRead readSecond = firstLease.readRegularChild("state.bin", 32);
-	assert(readSecond.ok());
+	assert(readSecond.isRead());
 	assert(readSecond.bytes() == secondBytes);
 
 	string symlinkTarget = PathTools.join(privatePath, "target.bin");
@@ -204,7 +204,7 @@ int main() {
 	string symlinkChild = PathTools.join(privatePath, "symlink.bin");
 	assert(FileSystem.symlink(symlinkTarget, symlinkChild) == 0);
 	assert(firstLease.removeRegularChildDurably("symlink.bin").error().kind() == FS_SYMLINK);
-	assert(!firstLease.readRegularChild("symlink.bin", 64).ok());
+	assert(firstLease.readRegularChild("symlink.bin", 64).isFailed());
 	assert(firstLease.readRegularChild("symlink.bin", 64).error().kind() == FS_SYMLINK);
 	assert(!firstLease.replaceRegularChildDurably("symlink.bin", secondBytes).ok());
 	assert(firstLease.replaceRegularChildDurably("symlink.bin", secondBytes).error().kind() == FS_SYMLINK);
@@ -212,17 +212,17 @@ int main() {
 	string directoryChild = PathTools.join(privatePath, "directory.bin");
 	assert(FileSystem.mkdir(directoryChild, 0o700) == 0);
 	assert(firstLease.removeRegularChildDurably("directory.bin").error().kind() == FS_WRONG_TYPE);
-	assert(!firstLease.readRegularChild("directory.bin", 64).ok());
+	assert(firstLease.readRegularChild("directory.bin", 64).isFailed());
 	assert(firstLease.readRegularChild("directory.bin", 64).error().kind() == FS_WRONG_TYPE);
 
 	string unsafeChild = PathTools.join(privatePath, "unsafe.bin");
 	createRegular(unsafeChild, "unsafe", 420);
 	assert(firstLease.removeRegularChildDurably("unsafe.bin").error().kind() == FS_ACCESS_DENIED);
-	assert(!firstLease.readRegularChild("unsafe.bin", 64).ok());
+	assert(firstLease.readRegularChild("unsafe.bin", 64).isFailed());
 	assert(firstLease.readRegularChild("unsafe.bin", 64).error().kind() == FS_ACCESS_DENIED);
 	assert(!firstLease.replaceRegularChildDurably("unsafe.bin", secondBytes).ok());
 	assert(firstLease.replaceRegularChildDurably("unsafe.bin", secondBytes).error().kind() == FS_ACCESS_DENIED);
-	assert(!firstLease.readRegularChild("state.lock", 64).ok());
+	assert(firstLease.readRegularChild("state.lock", 64).isFailed());
 	assert(firstLease.readRegularChild("state.lock", 64).error().kind() == FS_INVALID_ARGUMENT);
 
 	FileSystemCloseResult activeDirectoryClose = privateDirectory.close();
@@ -233,7 +233,7 @@ int main() {
 	assert(firstLease.close().kind() == FS_CLOSED_NOW);
 	assert(firstLease.close().kind() == FS_ALREADY_CLOSED);
 	assert(!firstLease.validate().ok());
-	assert(!firstLease.readRegularChild("state.bin", 64).ok());
+	assert(firstLease.readRegularChild("state.bin", 64).isFailed());
 	assert(firstLease.readRegularChild("state.bin", 64).error().kind() == FS_CLOSED);
 	assert(firstLease.removeRegularChildDurably("state.bin").error().kind() == FS_CLOSED);
 
