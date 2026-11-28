@@ -1128,6 +1128,7 @@ class LocalChannelSocket {
 	///
 	/// Use one reader at a time. Close the socket after that reader has returned.
 	/// A nonpositive maximum reports EINVAL first. A closed socket reports EBADF.
+	/// Failure to read the monotonic clock reports EIO.
 	public LocalChannelReadResult readChunk(int maximumBytes, long long deadline) {
 		if (maximumBytes < 1) { return LocalChannelReadResult.Failed(EINVAL); }
 		unsigned char buffer[16384];
