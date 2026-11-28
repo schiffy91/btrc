@@ -28,11 +28,7 @@ class MLChecks {
 	 * platform's default; null when there is none. */
 	class GPUDevice? open() {
 		if (!GPUDevice.isAvailable()) { return null; }
-		try {
-			return GPUDevice.openForCompute();
-		} catch (string error) {
-			return null;
-		}
+		return GPUDevice.openForCompute();
 	}
 
 	class Tensor tensor(GPUDevice device, RefTensor values) { return Tensor.fromFloats(device, values.shape, values.toFloats()); }

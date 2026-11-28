@@ -1,3 +1,4 @@
+// BTRC_TEST_REQUIRES: gpu
 import Library.Testing.Expect;
 import Library.GPU.GPUBuffer;
 import Library.GPU.GPUCommandBatch;

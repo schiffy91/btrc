@@ -1,3 +1,4 @@
+// BTRC_TEST_REQUIRES: gpu
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUTexture;
