@@ -717,7 +717,7 @@ No raw handle, separate wrapper or manual release reaches provider code.
 
 Other non-resource pointers and borrowed object payloads still require checked
 support. Multiple userdata slots and copied string views use the declarations
-below; these mechanisms alone do not migrate WebGPU's device owner.
+below.
 
 #### Callback fields in by-value descriptors
 
@@ -783,7 +783,7 @@ A native byte span can enter a C one-shot callback as an ordinary owned BTRC
 `string`. Select its actual record or typedef and declare only its field semantics:
 
 ```toml
-[native.bindings.string-views.WGPUStringView]
+[native.bindings.string-views.CompletionMessage]
 data = "data"
 length = "length"
 null-length = "zero-or-max"
@@ -1651,14 +1651,14 @@ records. The SDK structs themselves keep their original ABI and remain available
 
 ```toml
 # Inside [[native.bindings]], with these records and function in symbols:
-owned-records = ["WGPUSurfaceDescriptor", "WGPUSurfaceSourceMetalLayer"]
-record-inputs = ["wgpuInstanceCreateSurface.descriptor"]
+owned-records = ["SurfaceOptions", "MetalSource"]
+record-inputs = ["probeCreate.input"]
 [native.bindings.object-fields]
-"WGPUSurfaceDescriptor.nextInChain" = "WGPUSurfaceSourceMetalLayer?"
-"WGPUSurfaceSourceMetalLayer.layer" = "CAMetalLayer"
+"SurfaceOptions.source" = "MetalSource?"
+"MetalSource.layer" = "CAMetalLayer"
 ```
 
-This exposes `WGPUSurfaceDescriptorInput` and `WGPUSurfaceSourceMetalLayerInput`.
+This exposes `SurfaceOptionsInput` and `MetalSourceInput`.
 Their mapped fields retain ordinary BTRC or selected Objective-C objects. Import
 the module owning `CAMetalLayer` in the binding's BTRC module. Other fields retain
 their SDK-derived types; no header signatures or byte offsets are duplicated.
@@ -1699,9 +1699,9 @@ each resource until the call returns, even if a reentrant callback clears or
 replaces that field. Nested pointer descriptors use the existing `object-fields`
 composition. Embedded by-value fields whose SDK record type is also in
 `owned-records` automatically become non-null owning input fields. For example,
-selecting `WGPUVertexState` and `WGPURenderPipelineDescriptor` makes
-`WGPURenderPipelineDescriptorInput.vertex` a `WGPUVertexStateInput`; its `module`
-owns the declared shader resource. Assign a child input before calling native
+selecting `Config` and `Envelope` makes
+`EnvelopeInput.child` a `ConfigInput`; its `widget`
+owns the declared widget resource. Assign a child input before calling native
 code. The adapter copies its SDK value and leases its managed fields through
 the call, recursively through mixed pointer/value descriptors.
 
@@ -1725,17 +1725,16 @@ record layout, resource types, nullability and scalar/status fields:
 
 ```toml
 # Include these functions/records and their resource retain/release operations
-# in symbols, and declare WGPUSurface/WGPUTexture under resources as usual.
-owned-records = ["WGPUSurfaceTexture"]
-borrowed-parameters = ["wgpuSurfaceGetCurrentTexture.surface"]
-record-outputs = ["wgpuSurfaceGetCurrentTexture.surfaceTexture"]
-owned-output-fields = ["wgpuSurfaceGetCurrentTexture.surfaceTexture.texture"]
-null-output-fields = ["wgpuSurfaceGetCurrentTexture.surfaceTexture.nextInChain"]
+# in symbols, and declare WidgetRef under resources.
+owned-records = ["Frame"]
+record-outputs = ["AcquireFrame.frame"]
+owned-output-fields = ["AcquireFrame.frame.widget", "AcquireFrame.frame.auxiliary"]
+null-output-fields = ["AcquireFrame.frame.next"]
 ```
 
-`wgpuSurfaceGetCurrentTexture(surface)` then returns an ordinary managed
-`WGPUSurfaceTextureOutput` with `texture` and `status` fields. The native out
-parameter disappears; `nextInChain` is not exposed. Every declared resource field
+A call to `AcquireFrame(value)` returns a managed `FrameOutput` with the
+`widget`, `auxiliary` and `status` fields. The adapter supplies the native out
+parameter and hides `next`. Each returned resource field
 must be listed in `owned-output-fields`. Each returned non-null field supplies
 one owned native claim, including on error statuses. Provider code interprets
 status; the compiler never guesses that zero or another value means success.

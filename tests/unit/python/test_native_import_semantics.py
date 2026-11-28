@@ -77,7 +77,7 @@ def test_native_binding_resolves_package_compile_flags(native_project, native_co
 )
 def test_native_import_does_not_authorize_source_runtime_names(native_project, native_compile, declaration, diagnostic):
     source, _sdk, _triple = native_project
-    source.write_text(f"import Library.GPU.WebGPU;\n{declaration}\nint main() {{ return 0; }}\n")
+    source.write_text(f"import Library.GPU.Driver;\n{declaration}\nint main() {{ return 0; }}\n")
     compiled = native_compile(source)
     assert not compiled.successful
     assert diagnostic in str(compiled.failure) + str(compiled.diagnostics)

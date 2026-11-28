@@ -4,7 +4,7 @@
      tests/stdlib-dependencies.toml, not this file. -->
 
 The rule: a stdlib module requires first-party code and what its target's operating
-system supplies. wgpu-native is the only general third-party exception. Feature-specific
+system supplies. Feature-specific
 runtime loads are restricted to their recorded source and target. `python -m
 tests.harness.dependencies check` enforces it on every manifest link record,
 every system header a native source or module includes, every literal run-time load
@@ -46,7 +46,7 @@ existing callers. Keep desktop checked-JNI tests under -Xcheck:jni.
 
 Target native Wayland. Ordinary windows and controls use a first-party client of the
 compositor protocol. GPU presentation may use libwayland-client as part of the
-GPU driver's surface integration (wgpu-native, and Vulkan's VK_KHR_wayland_surface).
+GPU driver's surface integration (Vulkan's VK_KHR_wayland_surface).
 The driver requires a real wl_display and wl_surface owned by the same connection. Limit the allowance to GPU windows and verify actual loads.
 Preserve X11 compatibility where inexpensive. Do not undertake a new X11 backend or
 require Xwayland for a Wayland session.
@@ -57,13 +57,6 @@ Linux HTTPS and proxy transports use first-party TLS (Library.TLS) over first-pa
 cryptography (Library.Crypto) and the Linux CA store, with no curl fallback.
 Certificate/hostname verification, protocol interoperability, alert handling, and
 DoS bounds are hardened per independent security review (docs/design/linux-tls-security-review.md).
-
-## The exception
-
-| Dependency | Module | Targets | How it is required |
-| --- | --- | --- | --- |
-| wgpu-native | `GPU/Driver` | android, ios, linux, macos, windows | headers `webgpu.h`; libraries `wgpu_native`; pkg-config `wgpu-native-windows-aarch64`; pkg-config `wgpu-native-windows-x86_64`; pkg-config `wgpu-native` |
-| wgpu-native | `GPU/WebGPU` | android, ios, linux, macos, windows | headers `webgpu.h`; libraries `wgpu_native`; pkg-config `wgpu-native-windows-aarch64`; pkg-config `wgpu-native-windows-x86_64`; pkg-config `wgpu-native` |
 
 ## Feature-specific runtime loads
 

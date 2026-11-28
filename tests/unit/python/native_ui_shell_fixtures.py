@@ -104,7 +104,7 @@ def build_shell(tmp_path, frontend, sanitized, request, *, native_wayland=False)
     assert "warning:" not in result.stderr.lower(), result.stderr
     if native_wayland:
         native_units = {Path(unit["path"]).name for unit in json.loads(plan.read_text())["units"]}
-        assert {"Scene.c", "GPUWire.c"} <= native_units and "GtkShim.c" not in native_units
+        assert {"Scene.c", "GPUConnection.c"} <= native_units and "GtkShim.c" not in native_units
     flags = (
         ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"] if sanitized else []
     )

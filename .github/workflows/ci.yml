@@ -357,7 +357,7 @@ jobs:
       # reaps daemon-test grandchildren after process-group termination.
       # The runner has no display or GPU: .github/ci/virtual-display.sh starts labwc
       # (headless Wayland) and selects Mesa's software Vulkan (lavapipe), so the
-      # Linux GUI and WebGPU adapter tests run here instead of skipping.
+      # Linux GUI and Vulkan device tests run here instead of skipping.
       # ThreadSanitizer cannot map its shadow at a kernel's highest address
       # randomisation and then switches it off for itself with personality().
       # The container's default seccomp profile refuses that call, and the

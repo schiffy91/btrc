@@ -1,8 +1,8 @@
 """A BTRC GUI program as an Android app: built without Gradle, run on one emulator.
 
 The app is the shim provider's activity (src/stdlib/UI/Native/Android/Java) around
-the program, linked as libbtrcprogram.so, with wgpu-native's library beside
-it. The SDK's own tools make it: javac and d8 compile the Java, aapt2 links
+the program, linked as libbtrcprogram.so. Its GPU driver opens the Android Vulkan loader.
+The SDK's own tools make it: javac and d8 compile the Java, aapt2 links
 the manifest, zipalign and apksigner finish the archive. Nothing is fetched.
 
 A run starts the activity with the program's arguments and environment,

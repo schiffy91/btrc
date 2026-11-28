@@ -214,41 +214,6 @@ def _socket_error(operation: str, error: OSError) -> str:
     return f"IPv4 loopback listeners are unavailable: {operation} failed: {detail}{errno}"
 
 
-@CapabilityGateLog.gate("webgpu-toolchain")
-def darwin_gpu_flags() -> tuple[list[str], str | None]:
-    """Resolve Homebrew compute-only WebGPU flags without assuming brew exists."""
-    brew = shutil.which("brew")
-    if brew is None:
-        return [], (
-            "WebGPU toolchain is unavailable on macOS: GPU_CFLAGS/GPU_LDFLAGS are unset and Homebrew is not on PATH"
-        )
-    try:
-        result = subprocess.run(
-            [brew, "--prefix", "wgpu-native"],
-            capture_output=True,
-            text=True,
-            timeout=15,
-        )
-    except (OSError, subprocess.TimeoutExpired) as error:
-        return [], f"WebGPU toolchain lookup failed for wgpu-native: {error}"
-    prefix = result.stdout.strip()
-    if result.returncode != 0 or not prefix:
-        detail = result.stderr.strip() or "formula is not installed"
-        return [], f"WebGPU toolchain is unavailable: Homebrew wgpu-native: {detail[:300]}"
-    return [
-        f"-I{prefix}/include",
-        f"-L{prefix}/lib",
-        "-lwgpu_native",
-        "-lpthread",
-        "-framework",
-        "Metal",
-        "-framework",
-        "QuartzCore",
-        "-framework",
-        "Foundation",
-    ], None
-
-
 _TRAY_WATCHER_NAME = "org.kde.StatusNotifierWatcher"
 
 

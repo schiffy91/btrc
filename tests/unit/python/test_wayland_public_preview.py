@@ -73,16 +73,8 @@ def build_app(frontend, source, tmp_path, request, *, timeout=600):
     for tool in ("bwrap", "fc-match"):
         if not shutil.which(tool):
             pytest.skip(f"the real GUI/empty-root observer needs {tool}")
-    sdk = subprocess.run(
-        ["pkg-config", "--variable=pcfiledir", "wgpu-native"], capture_output=True, text=True, timeout=TOOL_TIMEOUT
-    )
-    pc_dir = sdk.stdout.strip()
-    pc_file = Path(pc_dir) / "wgpu-native.pc" if pc_dir else Path()
-    if sdk.returncode or not pc_file.is_file():
-        pytest.skip("the public GPU interface needs the wgpu-native SDK")
     packages = tmp_path / "packages"
     packages.mkdir()
-    shutil.copyfile(pc_file, packages / "wgpu-native.pc")
     env = {**os.environ, "PKG_CONFIG_PATH": "", "PKG_CONFIG_LIBDIR": str(packages)}
     for package in SDK_PACKAGES:
         assert subprocess.run(["pkg-config", "--exists", package], env=env, timeout=TOOL_TIMEOUT).returncode != 0

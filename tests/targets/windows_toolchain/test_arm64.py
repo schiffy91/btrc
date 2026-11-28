@@ -1,9 +1,7 @@
 """Portable negative checks; none execute a Windows image on Linux."""
 
-import base64
 import json
 import os
-import re
 import shutil
 import struct
 import sys
@@ -417,7 +415,6 @@ class Arm64EvidenceTests(unittest.TestCase):
         for key in ("zig_windows_arm64",):
             self.assertEqual(len(pins[key]["shasum"]), 64)
             self.assertGreater(int(pins[key]["size"]), 0)
-        self.assertEqual(len(pins["wgpu"]["sha256"]), 64)
 
     def test_windows_job_cannot_be_claimed_on_another_host(self):
         if sys.platform != "win32":
@@ -702,12 +699,6 @@ class Arm64EvidenceTests(unittest.TestCase):
                 self.assertEqual(evidence.report["status"], "failed")
                 self.assertEqual(evidence.report["native_execution"], "not-run")
             self.assertEqual((cache_roots[0] / "interrupted-evidence").read_text(), "0")
-
-    def test_wgpu_pin_matches_integrated_archive_hash(self):
-        source = (ROOT / "nix/wgpu-native-prebuilt.nix").read_text()
-        row = re.search(r'windows-arm64\s*=\s*archive\s+"[^"]+"\s+"sha256-([^"]+)"', source)
-        self.assertIsNotNone(row)
-        self.assertEqual(base64.b64decode(row[1]).hex(), PINS["wgpu"]["sha256"])
 
 
 if __name__ == "__main__":

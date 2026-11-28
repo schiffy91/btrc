@@ -41,7 +41,7 @@ uniform_block_alignment = 16
 
 # Shader payload targets, in the order an entry's payloads are embedded.
 # `format` is the BtrcGpuPayloadFormat; `backend` the driver backend that
-# consumes the payload and `backend_value` its BtrcGpuBackend.
+# consumes the payload and `backend_value` its BtrcGpuBackend. Offline targets omit both.
 [[targets]]
 name = "msl"
 format = 1
@@ -63,8 +63,6 @@ backend_value = 3
 [[targets]]
 name = "wgsl"
 format = 5
-backend = "wgpu"
-backend_value = 4
 
 # The default backend of each platform: what the driver front opens when
 # neither the device descriptor nor BTRC_GPU_BACKEND names one, and what
@@ -85,18 +83,18 @@ runtime_targets = []
 
 [[platform_backends]]
 platform = "linux"
-backend = "wgpu"
-runtime_targets = ["spirv"]
+backend = "vulkan"
+runtime_targets = []
 
 [[platform_backends]]
 platform = "windows"
-backend = "wgpu"
-runtime_targets = ["spirv"]
+backend = "vulkan"
+runtime_targets = []
 
 [[platform_backends]]
 platform = "android"
-backend = "wgpu"
-runtime_targets = ["spirv"]
+backend = "vulkan"
+runtime_targets = []
 
 # Integer arithmetic wraps (section 2.9). `add`, `sub`, `mul` and `neg` on a
 # signed type are "native" where the backend defines signed overflow as

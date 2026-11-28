@@ -1076,8 +1076,11 @@ class ProgramBuilder:
                 if report.auxiliary is not None
                 else None,
             )
+        gpu_includes = [f"-I{path}" for path in RuntimeObjects.gpu_include_directories([c_source])]
         self.run_tool(
-            self.toolchain.compile_command(c_path, object_path, generated=True, flags=[*self.configuration.cflags]),
+            self.toolchain.compile_command(
+                c_path, object_path, generated=True, flags=[*self.configuration.cflags, *gpu_includes]
+            ),
             "compile",
         )
         # A separately compiled runtime object the program retains is its own

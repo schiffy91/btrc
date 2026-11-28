@@ -1,4 +1,4 @@
-"""The stdlib requires first-party code, the target's system and wgpu-native: nothing else."""
+"""The stdlib requires first-party code, the target operating system and its optional platform features."""
 
 import hashlib
 import shutil
@@ -38,15 +38,15 @@ def test_the_audit_document_is_current() -> None:
     assert REPORT.read_text() == DependencyAudit().report(), "run `python -m tests.harness.dependencies report --write`"
 
 
-def test_wgpu_native_is_the_only_exception() -> None:
-    assert [row["dependency"] for row in DependencyPolicy().exceptions] == ["wgpu-native"]
+def test_stdlib_has_no_general_third_party_exceptions() -> None:
+    assert not DependencyPolicy().exceptions
 
 
 def test_only_the_linux_gpu_bridge_can_load_the_wayland_display_library(tmp_path: Path) -> None:
     stdlib, runtime = _copy(tmp_path)
     directory = stdlib / "UI/Native/Linux/Wayland"
     directory.mkdir(exist_ok=True)
-    for filename in ("GPUWire.c", "OrdinaryWindow.c"):
+    for filename in ("GPUConnection.c", "OrdinaryWindow.c"):
         (directory / filename).write_text('void *bridge(void) { return dlopen("libwayland-client.so.0", 2); }\n')
     # A runtime load outside the GPU bridge must fail the dependency gate.
     ordinary = stdlib / "UI/Native/Linux/Wayland/Platform.c"
@@ -58,7 +58,7 @@ def test_only_the_linux_gpu_bridge_can_load_the_wayland_display_library(tmp_path
         if r.target == "linux-x86_64" and r.name == "libwayland-client.so.0"
     }
     assert loads == {
-        ("UI/Native/Linux/Wayland/GPUWire.c", "feature"),
+        ("UI/Native/Linux/Wayland/GPUConnection.c", "feature"),
         ("UI/Native/Linux/Wayland/OrdinaryWindow.c", "third-party"),
         ("UI/Native/Linux/Wayland/Platform.c", "third-party"),
     }
@@ -67,12 +67,12 @@ def test_only_the_linux_gpu_bridge_can_load_the_wayland_display_library(tmp_path
     )
     policy = audit.policy
     assert (
-        policy.classify("macos", "loads", "libwayland-client.so.0", "UI/Native/Linux/Wayland/GPUWire.c")[0]
+        policy.classify("macos", "loads", "libwayland-client.so.0", "UI/Native/Linux/Wayland/GPUConnection.c")[0]
         == "third-party"
     )
     assert policy.classify("linux", "binaries", "libwayland-client.so.0")[0] == "third-party"
     assert (
-        policy.classify("linux", "loads", "libwayland-client.so.1", "UI/Native/Linux/Wayland/GPUWire.c")[0]
+        policy.classify("linux", "loads", "libwayland-client.so.1", "UI/Native/Linux/Wayland/GPUConnection.c")[0]
         == "third-party"
     )
 
@@ -211,7 +211,7 @@ def test_os_interface_declarations_are_not_bundled_code(tmp_path: Path) -> None:
 def test_a_removed_requirement_makes_its_pending_row_stale(tmp_path: Path) -> None:
     pending = DependencyPolicy().pending
     if not pending:
-        pytest.skip("nothing is pending: wgpu-native is the sole exception")
+        pytest.skip("no pending dependency removals")
     row = pending[0]
     policy = tmp_path / POLICY.name
     policy.write_text(

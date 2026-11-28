@@ -5,8 +5,7 @@
 #   .github/ci/virtual-display.sh make NIX= test-shard-unit
 #
 # The dev shell names Mesa's software Vulkan driver (lavapipe), the Vulkan
-# loader that wgpu-native dlopens, and Mesa's EGL: wgpu-native probes OpenGL
-# too, and a host GPU vendor's EGL can abort on a display it does not drive.
+# loader that Library.GPU opens, and Mesa’s EGL for the headless compositor.
 # The display is .github/ci/headless-session.sh
 # in Wayland mode: a private labwc headless compositor inside its own D-Bus
 # session bus with the AT-SPI accessibility bus. BTRC_VIRTUAL_DISPLAY=x11

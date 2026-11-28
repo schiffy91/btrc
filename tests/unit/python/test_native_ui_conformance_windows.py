@@ -4,7 +4,7 @@ On a host with the dev shell, the build tests compile the suite
 (tests/native/gui/conformance) for windows-x86_64 and windows-aarch64
 through both compilers, plain and under UBSan, the way the shell rows are
 built (test_native_ui_shell_windows.py). With BTRC_WIN32_EVIDENCE_DIR set,
-each row's executable, the wgpu-native DLL and the suite's web bundle are
+each row's executable, and the suite's web bundle are
 copied into gui-conformance-<target> there; WebView2 runs directly against the
 system Evergreen runtime without shipping WebView2Loader.dll. On Windows, each
 case of each published executable runs as its own process, with real input: the
@@ -55,7 +55,7 @@ def test_windows_conformance_builds(tmp_path, request, monkeypatch, frontend, ta
     if sys.platform == "win32":
         pytest.skip("cross-builds on a Linux or macOS host with the dev shell; Windows runs the published executables")
     NativeBindingPackage.require_reader()
-    dll = shell.cross_environment(target, tmp_path, monkeypatch)
+    shell.cross_environment(target, monkeypatch)
     generated, plan = tmp_path / "Suite.c", tmp_path / "Suite.json"
     result = transpile(SUITE / "Main.btrc", generated, plan, frontend, request, shell.TARGETS[target][0])
     assert result.returncode == 0, result.stderr
@@ -77,10 +77,7 @@ def test_windows_conformance_builds(tmp_path, request, monkeypatch, frontend, ta
     if directory is None:
         return
     directory.mkdir(parents=True, exist_ok=True)
-    # Only wgpu-native ships beside the executable; WebView2 activates the
-    # system Evergreen runtime directly without WebView2Loader.dll.
-    for path in (executable, dll):
-        shutil.copy2(path, directory / path.name)
+    shutil.copy2(executable, directory / executable.name)
     stale_loader = directory / "WebView2Loader.dll"
     if stale_loader.exists():
         stale_loader.unlink()
@@ -121,7 +118,7 @@ def test_windows_shared_frame_builds(tmp_path, request, monkeypatch, frontend, t
     if sys.platform == "win32":
         pytest.skip("cross-builds on a Linux or macOS host with the dev shell; Windows runs the published executables")
     NativeBindingPackage.require_reader()
-    dll = shell.cross_environment(target, tmp_path, monkeypatch)
+    shell.cross_environment(target, monkeypatch)
     source = SUITE.parent / "shared_frame_view"
     generated, plan = tmp_path / "Viewer.c", tmp_path / "Viewer.json"
     result = transpile(source / "Main.btrc", generated, plan, frontend, request, shell.TARGETS[target][0])
@@ -155,7 +152,7 @@ def test_windows_shared_frame_builds(tmp_path, request, monkeypatch, frontend, t
     directory = published(target)
     if directory:
         directory.mkdir(parents=True, exist_ok=True)
-        for path in (executable, sender, dll):
+        for path in (executable, sender):
             shutil.copy2(path, directory / path.name)
 
 

@@ -17,9 +17,9 @@ def test_presented_windows_must_report_native_metal(tmp_path):
     devices = [{"window": window, "backend": "GPU_BACKEND_METAL", "adapter": "Apple M1 Max"} for window in (0, 1)]
     receipt.write_text(json.dumps(devices))
     E40Evidence.gpu_devices(receipt)
-    devices[1]["backend"] = "GPU_BACKEND_WGPU"
+    devices[1]["backend"] = "GPU_BACKEND_VULKAN"
     receipt.write_text(json.dumps(devices))
-    with pytest.raises(AssertionError, match="GPU_BACKEND_WGPU"):
+    with pytest.raises(AssertionError, match="GPU_BACKEND_VULKAN"):
         E40Evidence.gpu_devices(receipt)
 
 

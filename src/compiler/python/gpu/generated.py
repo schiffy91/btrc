@@ -111,15 +111,15 @@ GPU_TARGET_ROWS: tuple[GeneratedGpuTargetRow, ...] = (
     GeneratedGpuTargetRow('msl', 1, 'metal', 1),
     GeneratedGpuTargetRow('spirv', 3, 'vulkan', 2),
     GeneratedGpuTargetRow('ptx', 4, 'cuda', 3),
-    GeneratedGpuTargetRow('wgsl', 5, 'wgpu', 4),
+    GeneratedGpuTargetRow('wgsl', 5, '', 0),
 )
 
 GPU_PLATFORM_BACKEND_ROWS: tuple[GeneratedGpuPlatformBackendRow, ...] = (
     GeneratedGpuPlatformBackendRow('macos', 'metal', 'msl', ()),
     GeneratedGpuPlatformBackendRow('ios', 'metal', 'msl', ()),
-    GeneratedGpuPlatformBackendRow('linux', 'wgpu', 'wgsl', ('spirv',)),
-    GeneratedGpuPlatformBackendRow('windows', 'wgpu', 'wgsl', ('spirv',)),
-    GeneratedGpuPlatformBackendRow('android', 'wgpu', 'wgsl', ('spirv',)),
+    GeneratedGpuPlatformBackendRow('linux', 'vulkan', 'spirv', ()),
+    GeneratedGpuPlatformBackendRow('windows', 'vulkan', 'spirv', ()),
+    GeneratedGpuPlatformBackendRow('android', 'vulkan', 'spirv', ()),
 )
 
 GPU_SIGNED_WRAPPING_OPS: tuple[str, ...] = ('add', 'sub', 'mul', 'neg')

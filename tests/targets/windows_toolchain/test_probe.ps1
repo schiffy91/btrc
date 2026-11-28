@@ -15,13 +15,6 @@ foreach ($banner in @('Compiler Version 19.39.0', 'unknown version')) {
     try { Assert-MsvcVersion (Get-MsvcVersion $banner) } catch { $refused = $true }
     if (-not $refused) { throw "Invalid version accepted: $banner" }
 }
-$temp = [IO.Path]::GetTempFileName()
-try {
-    Set-Content -LiteralPath $temp -Value 'not the pinned archive'
-    $refused = $false
-    try { Assert-ArchiveDigest $temp } catch { $refused = $true }
-    if (-not $refused) { throw 'Incorrect wgpu archive accepted' }
-} finally { Remove-Item -LiteralPath $temp }
 # Exercise a real timed-out target on both platforms; the shared process owner
 # must retain the child's evidence before releasing its capture files.
 $program = "import time; print('CHILD-STDOUT-7d38',flush=True); time.sleep(60)"
@@ -31,7 +24,7 @@ $refused = $false
 try { Invoke-Bounded $python @('-c', $program, $child) -TimeoutSeconds 3 | Out-Null }
 catch { if ($_.Exception.Message -match 'timed out.*CHILD-STDOUT-7d38') { $refused = $true } else { throw } }
 if (-not $refused -or $clock.Elapsed.TotalSeconds -gt 15) { throw 'Inherited output pipe escaped command deadline' }
-Write-Output 'PASS: PowerShell parser and six portable version/hash cases plus command deadline (portable checks, no native compiler or MSVC proof)'
+Write-Output 'PASS: PowerShell parser and portable version cases plus command deadline (portable checks, no native compiler or MSVC proof)'
 
 if ((Get-MsvcVersion 'Compiler Version 19.39.0') -ne '19.39.0') { throw 'Rejected MSVC version was lost' }
 $previousSdk = $env:WindowsSDKVersion
@@ -40,10 +33,10 @@ try {
     try { Get-WindowsSdkVersion; throw 'Missing SDK accepted' }
     catch { if ($_.Exception.Message -ne 'Windows SDK version is absent from the developer environment') { throw } }
 } finally { $env:WindowsSDKVersion = $previousSdk }
-try { Invoke-Bounded $python @('-c', "import sys; print('WGPU-INSTANCE-OBSERVED'); print('EXACT-STDERR',file=sys.stderr); sys.exit(2)"); throw 'Failure accepted' }
+try { Invoke-Bounded $python @('-c', "import sys; print('DEVICE-OBSERVED'); print('EXACT-STDERR',file=sys.stderr); sys.exit(2)"); throw 'Failure accepted' }
 catch {
-    if ($_.Exception.Message -notmatch '(?s)WGPU-INSTANCE-OBSERVED.*EXACT-STDERR') { throw }
-    if ($_.Exception.Data['result'].stdout.Trim() -ne 'WGPU-INSTANCE-OBSERVED') { throw 'Structured partial stdout lost' }
+    if ($_.Exception.Message -notmatch '(?s)DEVICE-OBSERVED.*EXACT-STDERR') { throw }
+    if ($_.Exception.Data['result'].stdout.Trim() -ne 'DEVICE-OBSERVED') { throw 'Structured partial stdout lost' }
 }
 try { Invoke-Bounded 'btrc-nonexistent-command-7d38' @(); throw 'Missing executable accepted' }
 catch { if ($_.Exception.Message -notmatch 'btrc-nonexistent-command-7d38') { throw } }

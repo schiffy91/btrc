@@ -65,62 +65,16 @@ accept; "Pinned" is the exact version provisioned.
 | Android | emulator | 37.2.12 | — | SDK repository feed | 2026-10-02 | verified online; `nix develop .#platforms` (2026-10-03) |
 | Android emulator | 16 KiB system image | `system-images;android-36;google_apis_ps16k;arm64-v8a` | `adb shell getconf PAGE_SIZE` prints 16384 | `https://dl.google.com/android/repository/sys-img/google_apis/sys-img2-3.xml` | 2026-10-02 | verified online; in `.#platforms` on aarch64-darwin (evaluated; realized on the Mac) |
 | Android emulator | current and floor images | `system-images;android-36;google_apis;arm64-v8a`, `system-images;android-29;google_apis;arm64-v8a` | — | same feed | 2026-10-02 | in `.#platforms` on aarch64-darwin (evaluated; realized on the Mac); the x86_64 twins of both are realized on x86_64-linux and listed by `sdkmanager --list_installed` (2026-10-03) |
-| all GPU slices | wgpu-native | **v27.0.4.0** prebuilt release archives, `release` builds | the same version the flake builds for macOS/Linux; naga 29 (flake `wgpu-utils` 29.0.1) is newer and does not prove wgpu-native acceptance | https://github.com/gfx-rs/wgpu-native/releases/tag/v27.0.4.0 | 2026-10-02 | verified online; flake |
 | all GUI slices | FreeType | **2.14.3** (2026-03-22) | `src/stdlib/GUI/btrc.toml` already documents 2.14.3 behaviour | https://download.savannah.gnu.org/releases/freetype/ | 2026-10-02 | verified online; flake |
 | host | Nix | 2.34.6 (Determinate, host) | the flake's own `nix` package is 2.34.8 and is not the one in use | recorded host | 2026-09-30 | recorded host |
 | host | podman | 5.8.2 | — | recorded host | 2026-09-30 | recorded host |
 
-### wgpu-native archives per slice
+### GPU drivers by target
 
-Asset names of release v27.0.4.0 (each also has a `-debug` twin). The latest
-release is v29.0.1.1; moving to it is a separate change that moves the flake
-too, so every slice keeps one version.
-
-| Slice | Archive | SHA-256 |
-| --- | --- | --- |
-| macOS arm64 | `wgpu-macos-aarch64-release.zip` (the flake builds the same version from source) | `15367c26fdbe6892db35007d39f3883593384e777360b70e6bd704cb5dedde53` |
-| Linux x86_64 | `wgpu-linux-x86_64-release.zip` (the flake builds the same version from source) | `271481ef76fbf3ea09631a6079e9493636ecf813cd9c92306c44a1a452991ba1` |
-| Windows x64 | `wgpu-windows-x86_64-gnu-release.zip` | `c0c2dbcef3c6a9933a1a1bf7cbdaaebed61a33c833bacb0269662f91536be8bd` |
-| Windows ARM64 | `wgpu-windows-aarch64-msvc-release.zip`, the only Windows ARM64 asset | `71271c3671bbcbb8935211dc18bfc1f765326d72f6d1710c93afb0d597000aa9` |
-| iOS device | `wgpu-ios-aarch64-release.zip` | `d7adb36b2ca7aa22c40bcf9ac96f1222353533040027db4f95288cdb590c06be` |
-| iOS simulator | `wgpu-ios-aarch64-simulator-release.zip` | `1f7c89e4b400dcacd145322f41c5e7a4a2c8b306e74259b8298a55f858279f51` |
-| Android arm64-v8a | `wgpu-android-aarch64-release.zip` | `80a93ecfcb14d07f6cadb8bc9bdcf78974f3668b27a89f52a1b006cd14e985a0` |
-| Android x86_64 | `wgpu-android-x86_64-release.zip` | `01dfab96efcb980f04da1814c3d0300c06bd3cadb3ee65cc7f1be17ff904523a` |
-
-Each digest is the SHA-256 of the archive file, downloaded on 2026-10-03 from
-`https://github.com/gfx-rs/wgpu-native/releases/download/v27.0.4.0/<archive>`
-with `nix store prefetch-file`. GitHub's release API was not reachable from
-that session, so the digests were not compared with the assets' published
-`digest` fields. `nix/wgpu-native-prebuilt.nix` pins the same digests as
-fixed-output fetches, so every later fetch checks them; nothing consumes them
-until Stage 28 (`tooling-cross-gpu-deps`). To re-check one:
-
-```sh
-nix store prefetch-file --hash-type sha256 \
-  https://github.com/gfx-rs/wgpu-native/releases/download/v27.0.4.0/<archive>
-gh api repos/gfx-rs/wgpu-native/releases/tags/v27.0.4.0 \
-  --jq '.assets[] | select(.name | endswith("-release.zip")) | "\(.name) \(.digest)"'
-nix build --no-link .#devShells.x86_64-linux.platforms.wgpuNativePrebuilt.<slice>
-```
-
-### Windows ARM64 and the MSVC question
-
-D21 says MinGW first, and MSVC only if the arm64 wgpu-native build forces it.
-**It does:** v27.0.4.0 and the latest v29.0.1.1 both ship Windows ARM64 only as
-`windows-aarch64-msvc` ("Windows builds are built using MSVC on all
-architectures and GNU on x64"). So:
-
-- Non-GPU Windows ARM64 artifacts, including btrcc itself, stay on
-  `aarch64-windows-gnu` through zig 0.16.0.
-- GPU-linked Windows ARM64 artifacts need either the MSVC ABI
-  (`aarch64-windows-msvc`: clang plus the Windows SDK and MSVC CRT import
-  libraries on the `windows-11-arm` runner, `tooling-windows-ci-arm64-llvm`)
-  or a wgpu-native built from source for Rust's `aarch64-pc-windows-gnullvm`
-  target with llvm-mingw. Building from source contradicts D21's "pinned
-  prebuilt archives", so the MSVC route is the default.
-- Linking the MSVC `.lib` into a MinGW image is untested and is not a plan.
-
-The owner confirms this at the Stage 24 target-spec review.
+macOS and iOS link the Metal backend and Apple frameworks. Windows, Linux and
+Android compile the Vulkan backend from source and open the system loader at
+runtime. The Windows ARM64 lane also compiles and runs a device-open probe
+against the MSVC ABI. Each Windows runner must expose a compatible Vulkan ICD.
 
 ## The `.#platforms` shell
 
@@ -197,9 +151,6 @@ checked on x86_64-linux on 2026-10-03. The Mac matches them once `MAC-P1-03`
 realizes that shell there (with the `--profile` command above, before the probe:
 the probe's 300 s command timeout cannot cover the first download); until then
 the probe reports them as mismatches.
-
-wgpu-native 27.0.4.0 is a flake pin, not a host install, so it is checked with
-`nix eval`, not by the probe.
 
 ## Unavailable evidence
 

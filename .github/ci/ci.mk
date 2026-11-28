@@ -140,7 +140,7 @@ test-boundaries-observed: generated-check
 # number is and what it leaves out). It needs gcc and its gcov, and is not a
 # gate: a test that fails under instrumentation stops it before the report.
 COVERAGE_DIR := build/coverage
-coverage: generated-check gpu-required
+coverage: generated-check gpu
 	$(NIX) python3 -m tests.harness.line_coverage census --output $(COVERAGE_DIR) --workers $(PYTEST_WORKERS)
 	$(NIX) env -u DISPLAY -u WAYLAND_DISPLAY BTRC_TEST_LINE_COVERAGE="$(abspath $(COVERAGE_DIR))/lines" \
 		$(PYTEST) tests/unit/python/ tests/unit/lsp/ tests/unit/formatter/ tests/harness/runner.py \
@@ -175,14 +175,14 @@ E40_CELL := $(E40_SESSION)-$(E40_FRONTEND)-$(E40_VARIANT)
 E40_BTRCC = $(if $(filter selfhost,$(E40_FRONTEND)),BTRC_TEST_BTRCC="$(abspath $(TEST_BTRCC))")
 E40_BTRCC_BUILD = $(if $(filter selfhost,$(E40_FRONTEND)),$(TEST_BTRCC_BUILD))
 
-test-e40-linux: generated-check gpu-required $(E40_BTRCC_BUILD)
+test-e40-linux: generated-check gpu $(E40_BTRCC_BUILD)
 	$(NIX) env $(E40_BTRCC) BTRC_VIRTUAL_DISPLAY=$(E40_SESSION) .github/ci/virtual-display.sh \
 		python3 -m tests.harness.e40 --frontend $(E40_FRONTEND) --variant $(E40_VARIANT) --session $(E40_SESSION)
 	$(NIX) $(SKIP_GATE) build/skip-report-e40-$(E40_CELL).json
 
 # The hosted workflow supplies both admission variables. A local invocation
 # never acquires visibility merely by choosing this target.
-test-e40-macos: generated-check gpu-required $(E40_BTRCC_BUILD)
+test-e40-macos: generated-check gpu $(E40_BTRCC_BUILD)
 	$(NIX) env $(E40_BTRCC) python3 -m tests.harness.e40 --provider macos --frontend $(E40_FRONTEND) --variant $(E40_VARIANT)
 	$(NIX) $(SKIP_GATE) build/skip-report-e40-macos-$(E40_FRONTEND)-$(E40_VARIANT).json
 
@@ -197,7 +197,7 @@ test-e40-macos: generated-check gpu-required $(E40_BTRCC_BUILD)
 # a harmless no-op.
 SHARD_BTRCC := env BTRC_TEST_BTRCC="$(abspath $(TEST_BTRCC))"
 
-test-shard-unit: generated-check gpu-required $(TEST_BTRCC_BUILD)
+test-shard-unit: generated-check gpu $(TEST_BTRCC_BUILD)
 	$(NIX) $(SHARD_BTRCC) $(PYTEST) tests/ \
 		--ignore=tests/unit/btrc --ignore=tests/harness/runner.py --ignore=tests/targets --skip-report=build/skip-report-unit.json $(UNIT_GUI_ARGS) $(PYTEST_ARGS) -m "not e40_qualification"
 	$(NIX) $(SKIP_GATE) build/skip-report-unit.json
@@ -242,7 +242,7 @@ GUI_CELL := $(GUI_SESSION)-$(GUI_PARTITION)
 GUI_SHARD_DIR := build/linux-gui/$(GUI_CELL)
 GUI_SHARD_TESTS := $(NATIVE_GUI_TESTS)
 
-test-shard-gui: generated-check gpu-required $(TEST_BTRCC_BUILD)
+test-shard-gui: generated-check gpu $(TEST_BTRCC_BUILD)
 	$(NIX) $(SHARD_BTRCC) BTRC_TEST_RUNNER=linux-devcontainer .github/ci/headless-session.sh --$(GUI_SESSION) -- \
 		python3 tests/harness/status_notifier_watcher.py -- python3 tests/harness/session_evidence.py --output $(GUI_SHARD_DIR) -- \
 		python3 -m tests.harness.gui run --session $(GUI_SESSION) --index $(GUI_PARTITION) --count $(GUI_PARTITIONS) \
@@ -250,31 +250,31 @@ test-shard-gui: generated-check gpu-required $(TEST_BTRCC_BUILD)
 		--selectors $(GUI_SHARD_TESTS) -- $(PYTEST_ARGS) -n $(GUI_PYTEST_WORKERS) -m "not e40_qualification"
 	$(NIX) $(SKIP_GATE) build/skip-report-gui-$(GUI_CELL).json
 
-test-shard-btrc: generated-check gpu-required $(TEST_BTRCC_BUILD)
+test-shard-btrc: generated-check gpu $(TEST_BTRCC_BUILD)
 	$(NIX) $(SHARD_BTRCC) $(PYTEST) tests/unit/btrc/ \
 		--ignore=tests/unit/btrc/test_bootstrap.py --skip-report=build/skip-report-btrc.json $(PYTEST_ARGS)
 	$(NIX) $(SKIP_GATE) build/skip-report-btrc.json
 
-test-shard-corpus-python: generated-check gpu-required
+test-shard-corpus-python: generated-check gpu
 	$(NIX) $(PYTEST) tests/harness/runner.py --compilers=python --skip-report=build/skip-report-corpus-python.json $(PYTEST_ARGS)
 	$(NIX) $(SKIP_GATE) build/skip-report-corpus-python.json
 
-test-shard-corpus-btrc: generated-check gpu-required $(TEST_BTRCC_BUILD)
+test-shard-corpus-btrc: generated-check gpu $(TEST_BTRCC_BUILD)
 	$(NIX) $(SHARD_BTRCC) $(PYTEST) tests/harness/runner.py --compilers=btrc \
 		--skip-report=build/skip-report-corpus-btrc.json $(PYTEST_ARGS)
 	$(NIX) $(SKIP_GATE) build/skip-report-corpus-btrc.json
 
-test-shard-bootstrap: generated-check test-boundaries gpu-required bootstrap
+test-shard-bootstrap: generated-check test-boundaries gpu bootstrap
 
 # One C compiler's cells in sequence, sharing their generated C: a CI row.
-test-c11-compiler: generated-check gpu-required $(TEST_BTRCC_BUILD)
+test-c11-compiler: generated-check gpu $(TEST_BTRCC_BUILD)
 	@for opt in $(C11_LEVELS); do \
 		$(MAKE) --no-print-directory test-c11-one C11_CC=$(C11_CC) C11_OPT=$$opt || exit 1; \
 	done
 
 C11_CC ?= gcc
 C11_OPT ?= O2
-test-c11-one: generated-check gpu-required $(TEST_BTRCC_BUILD)
+test-c11-one: generated-check gpu $(TEST_BTRCC_BUILD)
 	$(NIX) bash -c '\
 		echo "=== $(C11_CC) -std=c11 -$(C11_OPT) ===" && \
 		$(SHARD_BTRCC) BTRC_CC=$(C11_CC) $(if $(C11_CORPUS_C),BTRC_TEST_CORPUS_C="$(C11_CORPUS_C)") \

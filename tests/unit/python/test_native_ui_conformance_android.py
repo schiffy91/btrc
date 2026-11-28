@@ -4,9 +4,7 @@ The suite (tests/native/gui/conformance) is compiled for the device's
 ABI through both compilers and linked, through its native plan, into the
 shared library of an app: the shim provider's activity
 (src/stdlib/GUI/Android/Java), the probe's Java
-(conformance/probes/android/java) and wgpu-native's pinned prebuilt library
-beside it (tests/targets/android/gui.py; no Gradle, nothing fetched but
-that pinned archive). Each case then runs as its own process of the
+(conformance/probes/android/java) and the native Vulkan driver. Each case then runs as its own process of the
 installed app, started under instrumentation, which is how the system lets
 the probe send the app real input.
 
@@ -23,7 +21,6 @@ import subprocess
 import sys
 import time
 import tomllib
-import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -46,19 +43,8 @@ NEEDS = {case["name"]: case["needs"] for case in CASES if "needs" in case}
 HAS = {"web", "modal", "wheel"}
 PROBE_JAVA = SUITE / "probes/android/java"
 RUNNER = "dev.btrc.probe.Runner"
-# The pinned wgpu-native archive of each ABI (nix/wgpu-native-prebuilt.nix).
-ARCHIVES = {"x86_64": "android-x64", "arm64-v8a": "android-arm64"}
 FRONTENDS = sorted(shell.FRONTENDS)
 BUILT = {}
-
-
-def wgpu_native(abi, directory):
-    """The ABI's pinned wgpu-native archive, extracted: its include and library directories."""
-    root = directory / "wgpu-native"
-    if not root.is_dir():
-        with zipfile.ZipFile(shell.pinned_archive(ARCHIVES[abi])) as bundle:
-            bundle.extractall(root)
-    return root / "include/webgpu", root / "lib"
 
 
 def suite_app(frontend, device, request, tmp_path_factory):
@@ -76,14 +62,11 @@ def suite_app(frontend, device, request, tmp_path_factory):
     return BUILT[frontend]
 
 
-def build_gui_library(source, frontend, request, tools, include, libraries, work):
+def build_gui_library(source, frontend, request, tools, work):
     with pytest.MonkeyPatch.context() as environment:
         environment.setenv("ANDROID_NDK_HOME", str(tools.ndk))
         environment.setenv("BTRC_NATIVE_TARGET", tools.triple)
         environment.setenv("BTRC_NATIVE_SYSROOT", str(tools.sysroot))
-        # An app has no pkg-config search path: the header reader and the
-        # compiler find wgpu-native's headers here, the linker its library below.
-        environment.setenv("C_INCLUDE_PATH", str(include))
         environment.delenv("BASH_ENV", raising=False)
         generated, plan = work / "Suite.c", work / "Suite.json"
         result = transpile(source, generated, plan, frontend, request, tools.label)
@@ -95,8 +78,8 @@ def build_gui_library(source, frontend, request, tools, include, libraries, work
             generated_c=generated,
             output=library,
             optimization=2,
-            compile_flags=["-fPIC", f"-I{include}"],
-            link_flags=["-shared", f"-L{libraries}", "-Wl,-z,max-page-size=16384", "-Wl,--no-undefined"],
+            compile_flags=["-fPIC"],
+            link_flags=["-shared", "-Wl,-z,max-page-size=16384", "-Wl,--no-undefined"],
         )
     tools.check_alignment(library)
     return library
@@ -107,12 +90,11 @@ def build_suite_app(frontend, device, request, tmp_path_factory):
     abi = device.property("ro.product.cpu.abi")
     tools = AndroidBuildTools(device.sdk, abi)
     work = tmp_path_factory.mktemp(f"android-conformance-{frontend}")
-    include, libraries = wgpu_native(abi, tmp_path_factory.getbasetemp())
-    library = build_gui_library(SUITE / "Main.btrc", frontend, request, tools, include, libraries, work)
+    library = build_gui_library(SUITE / "Main.btrc", frontend, request, tools, work)
     package = f"dev.btrc.testhost.conformance.{shell.FRONTENDS[frontend]}"
     apk = GUIAppBuilder(device.sdk, abi=abi).package(
         program=library,
-        libraries=[libraries / "libwgpu_native.so"],
+        libraries=[],
         package=package,
         label=f"BTRC conformance ({shell.FRONTENDS[frontend]})",
         output=work / f"gui-conformance-{shell.FRONTENDS[frontend]}-{tools.label}.apk",
@@ -187,9 +169,8 @@ def test_android_shared_frame_case(frontend, android_device, request, tmp_path, 
     device = android_device
     abi = device.property("ro.product.cpu.abi")
     tools = AndroidBuildTools(device.sdk, abi)
-    include, libraries = wgpu_native(abi, tmp_path_factory.getbasetemp())
     source = SUITE.parent / "android/shared_frame"
-    library = build_gui_library(source / "Main.btrc", frontend, request, tools, include, libraries, tmp_path)
+    library = build_gui_library(source / "Main.btrc", frontend, request, tools, tmp_path)
     sender = tmp_path / "libframeproducer.so"
     subprocess.run(
         [
@@ -212,7 +193,7 @@ def test_android_shared_frame_case(frontend, android_device, request, tmp_path, 
     package = f"dev.btrc.testhost.frame.{shell.FRONTENDS[frontend]}"
     apk = GUIAppBuilder(device.sdk, abi=abi).package(
         program=library,
-        libraries=[libraries / "libwgpu_native.so", sender],
+        libraries=[sender],
         package=package,
         label="Shared frame",
         output=tmp_path / "shared-frame.apk",

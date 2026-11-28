@@ -96,7 +96,7 @@ Some packages have no facade, and a consumer imports the modules it uses:
 `Interop/Java`, and the folders inside `Core`
 (`Library.Core.Collections.Vector`).
 
-GPU buffer and command modules use the native driver. The legacy WGSL source modules still bind WebGPU.
+GPU buffer and command modules use Metal on Apple devices and Vulkan on Linux, Windows and Android. Compute programs can request CUDA. The compiler emits WGSL with `--gpu-target wgsl`.
 
 Files are named after their primary class, in PascalCase with capitalized
 acronyms (`HTTPClient.btrc`, `MacOSWindow.btrc`).

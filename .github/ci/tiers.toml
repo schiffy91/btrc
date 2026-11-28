@@ -824,7 +824,7 @@ changed_paths = [
   "src/stdlib/UI/Fonts/btrc.toml",
   "src/stdlib/UI/Native/Windows/**",
   "src/stdlib/GPU/**",
-  "nix/wgpu-native-prebuilt.nix",
+  "src/stdlib/GPU/**",
 ]
 reports = ["skip-report"]
 
@@ -895,7 +895,7 @@ changed_paths = [
   "src/stdlib/UI/Fonts/btrc.toml",
   "src/stdlib/UI/Native/Windows/**",
   "src/stdlib/GPU/**",
-  "nix/wgpu-native-prebuilt.nix",
+  "src/stdlib/GPU/**",
 ]
 
 [[shards]]
@@ -959,7 +959,7 @@ changed_paths = [
   "src/stdlib/UI/Fonts/btrc.toml",
   "src/stdlib/UI/Native/Windows/**",
   "src/stdlib/GPU/**",
-  "nix/wgpu-native-prebuilt.nix",
+  "src/stdlib/GPU/**",
 ]
 
 # The whole language and stdlib corpus on real Windows through both compilers

@@ -2,9 +2,7 @@
 
 A program is compiled for the simulator through either compiler, plain or
 sanitized, and linked, through its native plan, into an app: the shim
-provider's UIKit entry (src/stdlib/GUI/IOS) and wgpu-native's pinned static
-library (tests/targets/ios/gui.py; nothing fetched but that pinned
-archive). The driver boots one simulator of a class at a time and starts the
+provider's UIKit entry and the system Metal frameworks. The driver boots one simulator of a class at a time and starts the
 host's input injector for it (tests/targets/ios/simhid.m).
 
 The rows that use this boot simulators and send them input, so they run
@@ -15,12 +13,10 @@ the installed runtime is not the iOS 17 floor, which the build targets.
 
 import os
 import re
-import shutil
 import socket
 import subprocess
 import sys
 import time
-import zipfile
 from pathlib import Path
 
 import pytest
@@ -85,17 +81,6 @@ class Simulators:
             self.sdk_path = found.stdout.strip() if found.returncode == 0 else ""
         return self.sdk_path
 
-    def wgpu_native(self):
-        """The simulator's pinned wgpu-native archive: its headers, and its static library alone."""
-        root = self.base / "wgpu-native"
-        if not root.is_dir():
-            with zipfile.ZipFile(shell.pinned_archive("ios-simulator-arm64")) as bundle:
-                bundle.extractall(root)
-            # Beside its shared library the linker would take that one, which an app would have to carry.
-            (root / "static").mkdir()
-            shutil.move(root / "lib/libwgpu_native.a", root / "static/libwgpu_native.a")
-        return root / "include/webgpu", root / "static"
-
     def runtime(self, name):
         """A sanitizer's runtime for the simulator, which an app carries beside its program."""
         clang = xcrun("--sdk", "iphonesimulator", "--find", "clang", timeout=60).stdout.strip()
@@ -138,13 +123,6 @@ class Simulators:
         with pytest.MonkeyPatch.context() as environment:
             environment.setenv("BTRC_NATIVE_TARGET", row.triple)
             environment.setenv("BTRC_NATIVE_SYSROOT", self.sdk())
-            # An app has no pkg-config search path: the header reader and the
-            # compiler find wgpu-native's headers here, the linker its library below.
-            includes = []
-            if app:
-                include, libraries = self.wgpu_native()
-                environment.setenv("C_INCLUDE_PATH", str(include))
-                includes.append(f"-I{include}")
             generated, plan = work / "Program.c", work / "Program.json"
             result = transpile(source, generated, plan, frontend, request, TARGET)
             assert result.returncode == 0, result.stderr
@@ -159,7 +137,7 @@ class Simulators:
                 assert built.returncode == 0, built.stderr
             if app:
                 rpath = "-Wl,-rpath,@executable_path/Frameworks"
-                link_flags = [*GUIAppBuilder.link_flags(libraries), *flags, rpath]
+                link_flags = [*GUIAppBuilder.link_flags(), *flags, rpath]
             else:
                 # A spawned program has no bundle to carry the sanitizer's runtime: it loads Xcode's own.
                 runtime = [f"-Wl,-rpath,{self.runtime('asan').parent}"] if sanitized else []
@@ -169,7 +147,7 @@ class Simulators:
                 generated_c=generated,
                 output=program,
                 optimization=2,
-                compile_flags=[*includes, *flags],
+                compile_flags=flags,
                 link_flags=link_flags,
             )
         return program

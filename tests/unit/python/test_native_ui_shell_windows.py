@@ -2,11 +2,8 @@
 
 On a host with the dev shell, the build tests compile the shared NativeShell
 fixture and the UI Automation client for windows-x86_64 and windows-aarch64
-through both compilers, and link them with zig against wgpu-native v27.0.4.0's
-pinned prebuilt DLL (nix/wgpu-native-prebuilt.nix), whose per-slice pkg-config
-record they write. With BTRC_WIN32_EVIDENCE_DIR set, each row's executables
-and DLL are copied into its own directory there. windows.yml's win32-native
-job runs the execution tests on Windows x64 and ARM64 against that directory:
+through both compilers with the native Vulkan driver. With BTRC_WIN32_EVIDENCE_DIR
+set, windows.yml runs the published executables on Windows x64 and ARM64:
 100 measured shell cycles after two initialization cycles, with window counts
 and GDI/USER objects after every teardown, 100 fresh-process restores, and
 then a ten-cycle run in which a separate COM client process reads the UI
@@ -43,11 +40,9 @@ if sys.platform != "win32":
 
 REPO = Path(__file__).resolve().parents[3]
 PROBE = SHELL / "probes/windows"
-PREBUILT = REPO / "nix/wgpu-native-prebuilt.nix"
-# The test id, the target row, zig's architecture and the prebuilt archive's slice.
 TARGETS = {
-    "windows-x64": ("windows-x86_64", "x86_64-w64-windows-gnu", "x86_64", "windows-x64"),
-    "windows-arm64": ("windows-aarch64", "aarch64-w64-windows-gnu", "aarch64", "windows-arm64"),
+    "windows-x64": ("windows-x86_64", "x86_64-w64-windows-gnu", "x86_64"),
+    "windows-arm64": ("windows-aarch64", "aarch64-w64-windows-gnu", "aarch64"),
 }
 FRONTENDS = {"python": "reference", "selfhost": "selfhost"}
 # Cycles of the accessibility run, apart from the 100-cycle resource census.
@@ -180,69 +175,6 @@ status = "hresult"
 """
 
 
-def prebuilt_archive(target):
-    """The row's wgpu-native release archive (pinned_archive)."""
-    return pinned_archive(TARGETS[target][3])
-
-
-def pinned_archive(slice_name):
-    """One slice's wgpu-native release archive, fetched once and checked against its pin.
-
-    nix/wgpu-native-prebuilt.nix is the one record of each archive's name and
-    SHA-256; the devcontainer has no Nix, so the test fetches the same release
-    asset itself and refuses any other bytes. The verified archive is kept
-    under build/wgpu-native for later runs and other workers.
-    """
-    text = PREBUILT.read_text(encoding="utf-8")
-    version = re.search(r'version = "([^"]+)";', text)[1]
-    pin = re.search(rf'^\s*{re.escape(slice_name)} = archive "([^"]+)" "sha256-([^"]+)";', text, re.MULTILINE)
-    assert pin, f"{PREBUILT} pins no archive for {slice_name}"
-    name, digest = pin[1], base64.b64decode(pin[2]).hex()
-    cache = REPO / "build/wgpu-native" / name
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    with (cache.parent / f"{name}.lock").open("a") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        if not cache.is_file() or hashlib.sha256(cache.read_bytes()).hexdigest() != digest:
-            url = f"https://github.com/gfx-rs/wgpu-native/releases/download/v{version}/{name}"
-            with urllib.request.urlopen(url, timeout=300) as response:
-                payload = response.read()
-            actual = hashlib.sha256(payload).hexdigest()
-            assert actual == digest, f"{url} has SHA-256 {actual}, not the pinned {digest}"
-            partial = cache.with_suffix(".partial")
-            partial.write_bytes(payload)
-            partial.replace(cache)
-    return cache
-
-
-def wgpu_native(target, directory):
-    """The row's pinned wgpu-native archive, extracted, and its pkg-config directory.
-
-    The x64 archive is the MinGW build, whose import library is libwgpu_native.dll.a;
-    the only ARM64 asset is the MSVC build, whose DLL a MinGW program reaches through
-    the import library wgpu_native.dll.lib. Linking the import library, never the
-    static archive, keeps each program on its own C runtime.
-    """
-    label = TARGETS[target][0]
-    archive = prebuilt_archive(target)
-    root = directory / f"wgpu-native-{label}"
-    with zipfile.ZipFile(archive) as bundle:
-        bundle.extractall(root)
-    library = root / "lib" / ("libwgpu_native.dll.a" if target == "windows-x64" else "wgpu_native.dll.lib")
-    dll = root / "lib/wgpu_native.dll"
-    assert library.is_file() and dll.is_file(), sorted(path.name for path in (root / "lib").iterdir())
-    pkgconfig = directory / "pkgconfig"
-    pkgconfig.mkdir(parents=True, exist_ok=True)
-    (pkgconfig / f"wgpu-native-{label}.pc").write_text(
-        f"Name: wgpu-native-{label}\n"
-        f"Description: wgpu-native v27.0.4.0 prebuilt for {label}\n"
-        "Version: 27.0.4.0\n"
-        f"Cflags: -I{root / 'include/webgpu'}\n"
-        f"Libs: {library}\n",
-        encoding="utf-8",
-    )
-    return pkgconfig, dll
-
-
 WEBVIEW2 = REPO / "nix/webview2-sdk-prebuilt.nix"
 
 
@@ -351,36 +283,11 @@ def test_windows_webview_com_abi(tmp_path, target):
     )
 
 
-def cross_environment(target, tmp_path, monkeypatch):
-    """Point the header reader and the native plan at the row's sysroot and wgpu-native."""
-    pkgconfig, dll = wgpu_native(target, tmp_path / "wgpu")
+def cross_environment(target, monkeypatch):
+    """Select the requested Windows SDK for both the reader and native plan."""
     monkeypatch.setenv("BTRC_NATIVE_TARGET", TARGETS[target][1])
     monkeypatch.setenv("BTRC_NATIVE_SYSROOT", str(zig_libc()))
-    monkeypatch.setenv(
-        "PKG_CONFIG_PATH", os.pathsep.join(filter(None, [str(pkgconfig), os.environ.get("PKG_CONFIG_PATH")]))
-    )
-    # The inherited dev shell is already complete. Re-sourcing the container's
-    # BASH_ENV inside Nix's wrappers would replace this row's package path.
     monkeypatch.delenv("BASH_ENV", raising=False)
-    return dll
-
-
-@pytest.mark.parametrize("target", sorted(TARGETS))
-def test_windows_shell_packages_survive_container_startup(tmp_path, monkeypatch, target):
-    if sys.platform == "win32":
-        pytest.skip("requires the Linux or macOS cross-build dev shell")
-    startup = tmp_path / "container-startup.sh"
-    startup.write_text("export PKG_CONFIG_PATH=/missing-container-default\n", encoding="utf-8")
-    monkeypatch.setenv("BASH_ENV", str(startup))
-    cross_environment(target, tmp_path, monkeypatch)
-    result = subprocess.run(
-        ["pkg-config", "--cflags", f"wgpu-native-{TARGETS[target][0]}"],
-        capture_output=True,
-        text=True,
-        timeout=TOOL_TIMEOUT,
-    )
-    assert result.returncode == 0, result.stderr
-    assert str(tmp_path / f"wgpu/wgpu-native-{TARGETS[target][0]}/include/webgpu") in result.stdout
 
 
 def compile_probe_units(target, directory, units, includes=(), flags=()):
@@ -445,7 +352,7 @@ def link(plan, generated, output, objects, flags=(), native_flags=()):
 
 def build_shell(tmp_path, frontend, target, request, monkeypatch, sanitized):
     NativeBindingPackage.require_reader()
-    dll = cross_environment(target, tmp_path, monkeypatch)
+    cross_environment(target, monkeypatch)
     source = NativeBindingPackage.write(
         SHELL / "NativeShell.btrc", tmp_path / "package", PROBE / "ShellProbe.h", SYMBOLS
     )
@@ -457,29 +364,31 @@ def build_shell(tmp_path, frontend, target, request, monkeypatch, sanitized):
     assert "warning:" not in result.stderr.lower(), result.stderr
     libraries = [record["name"] for record in json.loads(plan.read_text())["libraries"]]
     assert {"user32", "gdi32", "comctl32"} <= set(libraries), libraries
-    # The probe reports the adapter its own WebGPU instance finds.
-    webgpu = dll.parent.parent / "include/webgpu"
     flags = UBSAN if sanitized else []
     units = [PROBE / "ShellProbe.c", SHELL / "ShellState.c"]
-    objects = compile_probe_units(target, tmp_path, units, [webgpu], flags)
+    objects = compile_probe_units(target, tmp_path, units, [REPO / "src/runtime/gpu"], flags)
     trace_flags = (
         ["-include", str(PROBE / "MessageTrace.h")]
         if os.environ.get("BTRC_UI_SHELL_MESSAGE_TRACE_BUILD") == "1"
         else []
     )
     executable = link(plan, generated, tmp_path / shell_name(frontend, target, sanitized), objects, flags, trace_flags)
-    return executable, dll
+    return executable
 
 
-def build_observer(tmp_path, frontend, target, dll, sanitized):
+def build_observer(tmp_path, frontend, target, sanitized):
     """Link the actual census implementation once, without starting a GUI provider."""
     flags = UBSAN if sanitized else []
     directory = tmp_path / "observer"
     directory.mkdir()
+    gpu = REPO / "src/stdlib/GPU"
     objects = compile_probe_units(
-        target, directory, [PROBE / "Observer.c"], [dll.parent.parent / "include/webgpu"], flags
+        target,
+        directory,
+        [PROBE / "Observer.c", gpu / "DriverFront.c", gpu / "Vulkan/VulkanDriver.c", gpu / "Cuda/CudaDriver.c"],
+        [REPO / "src/runtime/gpu"],
+        flags,
     )
-    library = dll.parent / ("libwgpu_native.dll.a" if target == "windows-x64" else "wgpu_native.dll.lib")
     output = directory / ("observer-" + shell_name(frontend, target, sanitized))
     command = [
         shutil.which("zig"),
@@ -488,7 +397,6 @@ def build_observer(tmp_path, frontend, target, dll, sanitized):
         f"{TARGETS[target][2]}-windows-gnu",
         *flags,
         *objects,
-        str(library),
         "-luser32",
         "-lgdi32",
         "-lcomctl32",
@@ -568,12 +476,10 @@ def publish(target, paths):
 def test_windows_native_shell_builds(tmp_path, request, monkeypatch, frontend, target, sanitized):
     if sys.platform == "win32":
         pytest.skip("cross-builds on a Linux or macOS host with the dev shell; Windows runs the published executables")
-    executable, dll = build_shell(tmp_path, frontend, target, request, monkeypatch, sanitized)
+    executable = build_shell(tmp_path, frontend, target, request, monkeypatch, sanitized)
     # One UI Automation client per compiler serves both of its shell builds.
-    published = (
-        [executable, dll] if sanitized else [executable, build_uia_client(tmp_path, frontend, target, request), dll]
-    )
-    published.append(build_observer(tmp_path, frontend, target, dll, sanitized))
+    published = [executable] if sanitized else [executable, build_uia_client(tmp_path, frontend, target, request)]
+    published.append(build_observer(tmp_path, frontend, target, sanitized))
     if frontend == "python" and not sanitized:
         provider = REPO / "src/stdlib/UI/Native"
         probe = tmp_path / "menu-contacts.exe"
@@ -869,7 +775,7 @@ def test_windows_native_shell_runs(tmp_path, monkeypatch, frontend, target, sani
     for tree in trees:
         assert_shell_tree(tree)
     frames = int(summary[2])
-    # Hosted Windows has WARP (Microsoft Basic Render Driver): a correctness adapter, not hardware.
+    # The hosted adapter must present one frame for every measured cycle.
     assert frames == cycles, f"GPU frames {frames}/{cycles}: {probes[0].get('gpu_adapter')}"
     journal = (state / "journal").read_bytes()
     assert journal.decode().splitlines() == [f"commit {index}" for index in range(1, cycles + 1)]

@@ -368,9 +368,9 @@ compositor's socket with no GTK4, X11, Pango, Cairo, or link-time
   placed below the window, and `Scene.c` punches a transparent hole where each
   GPU view sits so controls placed before it stay behind it and controls placed
   after it draw over it. Only when a window creates a GPU surface does
-  `Linux/Wayland/GPUWire.c` open `libwayland-client.so.0` at runtime to supply
+  `Linux/Wayland/GPUConnection.c` open `libwayland-client.so.0` at runtime to supply
   the `wl_display` and `wl_surface` pointers the driver's backend needs
-  (wgpu-native and Vulkan's `VK_KHR_wayland_surface` both take libwayland's).
+  (Vulkan's `VK_KHR_wayland_surface` requires both objects on one libwayland connection).
   The window hands them to the driver as a `BtrcGpuSurfaceSource`.
 - `GUI.capture` composites the window's controls directly onto the software
   background or read-back GPU frame, preserving exact z-order and clipping.

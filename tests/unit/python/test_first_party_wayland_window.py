@@ -35,7 +35,7 @@ PROVIDER = ROOT / "src/stdlib/UI/Native/Linux/Wayland"
 PROBE = NATIVE.parent / "conformance/probes/linux"
 CLIENT_SOURCES = tuple(
     PROVIDER / f"{name}.c"
-    for name in ("Wire", "Window", "Input", "TouchInput", "Keymap", "GPUWire", "Cursor", "TextInput", "Clipboard")
+    for name in ("Wire", "Window", "Input", "TouchInput", "Keymap", "GPUConnection", "Cursor", "TextInput", "Clipboard")
 )
 
 PLATFORM_SOURCES = tuple(
@@ -77,7 +77,7 @@ def wayland_client_libdir() -> str | None:
 
 
 def can_load_wayland_client() -> bool:
-    """Whether GPUWire.c can dlopen libwayland-client.so.0 in this environment."""
+    """Whether GPUConnection.c can dlopen libwayland-client.so.0 in this environment."""
     if wayland_client_libdir() is not None:
         return True
     try:
@@ -907,14 +907,12 @@ def native_wayland_root(tmp_path_factory):
 def test_native_control_interfaces(frontend, native_wayland_root, tmp_path, request):
     require_linux_reader()
     _require_session_tools("labwc")
-    if subprocess.run(["pkg-config", "--exists", "wgpu-native"], timeout=TOOL_TIMEOUT).returncode:
-        pytest.skip("the shared GUI painter imports the wgpu-native SDK")
     generated, plan, program = (tmp_path / name for name in ("Program.c", "Program.json", "Program"))
     transpile_provider_program(
         NATIVE / "WaylandControlInterfaces.btrc", generated, plan, frontend, request, native_wayland_root
     )
     dependencies = {entry["name"] for entry in json.loads(plan.read_text())["pkg-config"]}
-    assert dependencies <= {"wgpu-native"}
+    assert not dependencies
     NativePlanBuilder().build(
         plan_path=plan,
         generated_c=generated,
@@ -930,8 +928,6 @@ def test_native_control_interfaces(frontend, native_wayland_root, tmp_path, requ
 @pytest.mark.parametrize("frontend", ["python", "selfhost"])
 def test_public_gpu_renderer_attaches_to_an_existing_software_window(frontend, input_device, tmp_path, request):
     require_linux_reader()
-    if subprocess.run(["pkg-config", "--exists", "wgpu-native"], timeout=TOOL_TIMEOUT).returncode:
-        pytest.skip("GPU presentation needs the wgpu-native SDK")
     # The window hands the driver a BtrcGpuSurfaceSource; Library.GPU's own manifest links the backend.
     symbols = ("openSoftwareWindow", "closeSoftwareWindow", "attachGPUView", "waitForInput", "BtrcGpuSurfaceSource")
     source = NativeBindingPackage.write(

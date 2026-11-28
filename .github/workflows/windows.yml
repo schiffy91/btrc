@@ -464,7 +464,7 @@ jobs:
   # seam's self-checking harness, the btrc Process fixture through both
   # compilers, and the target runner bundles of the Process and FileSystem
   # corpora. The Win32 GUI shell runs through both compilers with its
-  # UI Automation client and the pinned wgpu-native DLL. A Linux runner
+  # UI Automation client for the system Vulkan loader. A Linux runner
   # builds the programs with Nix, the header reader and zig; win32-native
   # executes each architecture on its Windows runner.
   # Winsock provider cases and the HTTP corpus run on the same native rows.

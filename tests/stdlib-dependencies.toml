@@ -1,7 +1,7 @@
 # What the standard library may require, read by tests/harness/dependencies.py.
 #
 # The rule: first-party code, and what the target's operating system supplies.
-# wgpu-native is the only general third-party exception. A package a distribution or
+# A package a distribution or
 # Nix can install is not an operating-system API.
 #
 # `supplied.<os>` lists what each system provides: link-record names
@@ -134,14 +134,6 @@ binaries = [
 [supplied.toolchain]
 binaries = ["libgcc_s.so.*", "libasan.so.*", "libubsan.so.*", "libclang_rt.*", "libwinpthread-*.dll", "libgcc_s_*.dll"]
 
-# The one standing exception.
-[[exceptions]]
-dependency = "wgpu-native"
-pkg-config = ["wgpu-native", "wgpu-native-windows-x86_64", "wgpu-native-windows-aarch64"]
-libraries = ["wgpu_native"]
-headers = ["webgpu.h", "wgpu.h"]
-binaries = ["libwgpu_native.so", "libwgpu_native.dylib", "*/libwgpu_native.dylib", "wgpu_native.dll"]
-
 # Declarations of an interface the operating system provides, copied from its
 # vendor so that compiling needs no SDK (docs/design/gpu-native.md, decision 24).
 # They carry the vendor's notice, which is not bundled code: the system's own
@@ -157,7 +149,7 @@ source = "https://github.com/KhronosGroup/Vulkan-Headers"
 [[feature-loads]]
 dependency = "libwayland-client"
 os = "linux"
-source = "UI/Native/Linux/Wayland/GPUWire.c"
+source = "UI/Native/Linux/Wayland/GPUConnection.c"
 name = "libwayland-client.so.0"
 
 # The CUDA backend loads NVIDIA's driver library and cuBLAS, and Library.GPU.Collective
@@ -363,7 +355,7 @@ title = "The display client library a Linux GPU surface needs"
 text = """
 Target native Wayland. Ordinary windows and controls use a first-party client of the
 compositor protocol. GPU presentation may use libwayland-client as part of the
-GPU driver's surface integration (wgpu-native, and Vulkan's VK_KHR_wayland_surface).
+GPU driver's surface integration (Vulkan's VK_KHR_wayland_surface).
 The driver requires a real wl_display and wl_surface owned by the same connection. Limit the allowance to GPU windows and verify actual loads.
 Preserve X11 compatibility where inexpensive. Do not undertake a new X11 backend or
 require Xwayland for a Wayland session.

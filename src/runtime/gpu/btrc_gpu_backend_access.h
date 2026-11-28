@@ -6,8 +6,7 @@
  *   1. A backend's own interop entry points, which receive the front handles
  *      Library.GPU holds and need the backend object behind one, or hand the
  *      front an object they opened outside `device_open` and `surface_create`.
- *      The wgpu backend's legacy interop (src/stdlib/GPU/Wgpu/WgpuInterop.h)
- *      is the only such caller today.
+ *      CUDA collectives use the native device and buffer objects here.
  *   2. Tests, which replace the platform's backend table with a recording
  *      driver (tests/native/gpu/fake_driver.h).
  *

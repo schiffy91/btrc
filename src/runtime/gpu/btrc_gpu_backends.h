@@ -46,10 +46,6 @@
 /* Slice 3E (src/stdlib/GPU/Cuda/CudaDriver.c, btrc_gpu_cuda_driver). */
 #define BTRC_GPU_HAVE_CUDA 1
 
-/* Slice 3B (src/stdlib/GPU/Wgpu/WgpuDriver.c, btrc_gpu_wgpu_driver). Slice
- * 3F-b sets it to 0 when it deletes the wgpu backend. */
-#define BTRC_GPU_HAVE_WGPU 1
-
 /* ---- Rows: a backend that is absent contributes nothing -------------- */
 
 #if BTRC_GPU_HAVE_METAL
@@ -70,12 +66,6 @@
 #define BTRC_GPU_ROW_CUDA
 #endif
 
-#if BTRC_GPU_HAVE_WGPU
-#define BTRC_GPU_ROW_WGPU btrc_gpu_wgpu_driver,
-#else
-#define BTRC_GPU_ROW_WGPU
-#endif
-
 /* Vulkan on an Apple host exists only as a test tool (MoltenVK in the Darwin
  * dev shell): a build that defines BTRC_GPU_VULKAN_ON_APPLE and compiles the
  * Vulkan translation unit gets it as the last, never-default row. */
@@ -90,14 +80,14 @@
 #if defined(BTRC_GPU_NO_PLATFORM_BACKENDS)
 #define BTRC_GPU_PLATFORM_BACKENDS
 #elif defined(__APPLE__)
-/* macOS and iOS: metal, wgpu. */
-#define BTRC_GPU_PLATFORM_BACKENDS BTRC_GPU_ROW_METAL BTRC_GPU_ROW_WGPU BTRC_GPU_ROW_APPLE_VULKAN
+/* macOS and iOS: Metal. */
+#define BTRC_GPU_PLATFORM_BACKENDS BTRC_GPU_ROW_METAL BTRC_GPU_ROW_APPLE_VULKAN
 #elif defined(__ANDROID__)
-/* Android: wgpu, vulkan. */
-#define BTRC_GPU_PLATFORM_BACKENDS BTRC_GPU_ROW_WGPU BTRC_GPU_ROW_VULKAN
+/* Android: Vulkan. */
+#define BTRC_GPU_PLATFORM_BACKENDS BTRC_GPU_ROW_VULKAN
 #else
-/* Linux and Windows: wgpu, vulkan, cuda. */
-#define BTRC_GPU_PLATFORM_BACKENDS BTRC_GPU_ROW_WGPU BTRC_GPU_ROW_VULKAN BTRC_GPU_ROW_CUDA
+/* Linux and Windows: Vulkan, CUDA. */
+#define BTRC_GPU_PLATFORM_BACKENDS BTRC_GPU_ROW_VULKAN BTRC_GPU_ROW_CUDA
 #endif
 
 typedef const BtrcGpuDriver* (*BtrcGpuBackendEntry)(void);

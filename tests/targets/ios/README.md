@@ -107,8 +107,7 @@ A program that imports `Library.UI.Native` is an app on iOS, not an executable
 the UIKit shim). `GUIAppBuilder.package` packs a linked program into a
 bundle with the Info.plist a scene-based app needs (a launch screen, both
 device families, more than one scene on a tablet) and an ad-hoc signature;
-the program is linked with `-e _btrcUIKitMain` and wgpu-native's static
-library (`GUIAppBuilder.link_flags`). `GUIAppRunner` installs it and runs it
+the program is linked with `-e _btrcUIKitMain` and the native Metal frameworks (`GUIAppBuilder.link_flags`). `GUIAppRunner` installs it and runs it
 one process at a time: `simctl launch` with the program's arguments, its
 environment as `SIMCTL_CHILD_<name>`, and `BTRC_SHIM_OUTPUT` naming a
 directory in the app's own container, where the program's thread leaves
@@ -145,19 +144,13 @@ BTRC_IOS_UI_DEVICES=iphone,ipad nix develop --command python3 -m pytest -q \
 
 ## The compute runtime
 
-Dispatching `@gpu` corpus programs link `libbtrc_gpu` over wgpu-native. The
-simulator row has it when a run builds it and hands the target runner its
-flags; without them those programs are reported missing, as before:
+Each compiler’s native plan selects the Metal driver and system frameworks for
+iOS. To run the GPU corpus on an iPhone simulator:
 
 ```sh
-eval "$(python3 -m tests.targets.ios.compute --wgpu-native DIR --output build/ios-compute)"
 python3 -m tests.harness.target_runner --target ios-aarch64-simulator --frontend both \
   --program 'gpu/*.btrc' --btrcc bin/btrcc --output build/target-corpus-gpu
 ```
-
-`DIR` is wgpu-native's pinned simulator archive, extracted, with
-`libwgpu_native.a` moved alone into `DIR/static` (beside the shared library
-the linker would take that one, which a spawned program cannot find).
 
 ## Hosted evidence
 

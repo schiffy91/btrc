@@ -1,4 +1,4 @@
-/* A GPU view moved between two windows, each with its own WebGPU device: the
+/* A GPU view moved between two windows, each with its own Vulkan device: the
  * new window composes nothing for it until poll() rebuilds the offscreen
  * target on the new device, and never samples the old window's texture. */
 import Library.UI.Native;

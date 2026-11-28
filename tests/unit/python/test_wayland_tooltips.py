@@ -29,8 +29,6 @@ from tests.unit.python.test_first_party_wayland_window import (
 @pytest.mark.parametrize("frontend", ["python", "selfhost"])
 def test_public_tooltips(frontend, native_wayland_root, input_device, tmp_path, request):  # noqa: F811
     require_linux_reader()
-    if subprocess.run(["pkg-config", "--exists", "wgpu-native"], timeout=TOOL_TIMEOUT).returncode:
-        pytest.skip("the shared GUI painter imports the WebGPU SDK")
     generated, plan, program = [tmp_path / name for name in ("tooltip.c", "plan.json", "tooltip")]
     transpile_provider_program(NATIVE / "WaylandTooltips.btrc", generated, plan, frontend, request, native_wayland_root)
     helper = tmp_path / "probe.o"

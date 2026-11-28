@@ -317,8 +317,7 @@ jobs:
           exported=$(nix develop --command printenv BTRC_NATIVE_HEADER_READER)
           test "$exported" = "$reader"
           # Root the whole dev shell as well. Determinate Nix collects unrooted
-          # store paths when the runner's disk fills; one push run lost
-          # wgpu-native's pkg-config file two hours in, after earlier cases had used it.
+          # store paths during long jobs when the runner's disk fills.
           nix develop --profile "$RUNNER_TEMP/btrc-dev-shell-root" --command true
 
       - name: Record native reader prerequisites
@@ -481,8 +480,7 @@ jobs:
           exported=$(nix develop --command printenv BTRC_NATIVE_HEADER_READER)
           test "$exported" = "$reader"
           # Root the whole dev shell as well. Determinate Nix collects unrooted
-          # store paths when the runner's disk fills; one push run lost
-          # wgpu-native's pkg-config file two hours in, after earlier cases had used it.
+          # store paths during long jobs when the runner's disk fills.
           nix develop --profile "$RUNNER_TEMP/btrc-dev-shell-root" --command true
 
       - name: Record native reader prerequisites
@@ -613,8 +611,7 @@ jobs:
           exported=$(nix develop --command printenv BTRC_NATIVE_HEADER_READER)
           test "$exported" = "$reader"
           # Root the whole dev shell as well. Determinate Nix collects unrooted
-          # store paths when the runner's disk fills; one push run lost
-          # wgpu-native's pkg-config file two hours in, after earlier cases had used it.
+          # store paths during long jobs when the runner's disk fills.
           nix develop --profile "$RUNNER_TEMP/btrc-dev-shell-root" --command true
 
       - name: Record native reader prerequisites
@@ -786,8 +783,7 @@ jobs:
           exported=$(nix develop --command printenv BTRC_NATIVE_HEADER_READER)
           test "$exported" = "$reader"
           # Root the whole dev shell as well. Determinate Nix collects unrooted
-          # store paths when the runner's disk fills; one push run lost
-          # wgpu-native's pkg-config file two hours in, after earlier cases had used it.
+          # store paths during long jobs when the runner's disk fills.
           nix develop --profile "$RUNNER_TEMP/btrc-dev-shell-root" --command true
 
       - name: Record native reader prerequisites
@@ -804,7 +800,7 @@ jobs:
           BTRC_UI2_E40_ARTIFACTS: build/e40-diagnostic/native
           BTRC_TEST_TRANSPILE_TIMEOUT: '600'
         run: |
-          nix develop --command make NIX= generated-check gpu-required btrcc
+          nix develop --command make NIX= generated-check gpu btrcc
           mkdir -p build/e40-diagnostic
           export BTRC_TEST_BTRCC="$PWD/bin/btrcc"
           python3 - <<'PYCODE'
@@ -815,7 +811,7 @@ jobs:
           receipt = {"revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
                      "binary": str(compiler), "binary_sha256": hashlib.sha256(compiler.read_bytes()).hexdigest(),
                      "generated_compiler_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-                     "build": "nix develop --command make NIX= generated-check gpu-required btrcc"}
+                     "build": "nix develop --command make NIX= generated-check gpu btrcc"}
           Path("build/e40-diagnostic/compiler.json").write_text(json.dumps(receipt, indent=2))
           PYCODE
           case "$BTRC_UI2_E40_TRIAL" in

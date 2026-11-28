@@ -1,8 +1,7 @@
 """Audit what the standard library links, bundles, loads and launches, per target.
 
 The rule (`stdlib-dependencies.toml`): a stdlib module may require first-party
-code and what its target's operating system supplies. wgpu-native is the one
-third-party exception. Anything else is a finding that names the module, the
+code and what its target's operating system supplies. Anything else is a finding that names the module, the
 target and the dependency.
 
 Four sources are read, none of which needs a compiler or a toolchain:
@@ -811,7 +810,7 @@ class DependencyAudit:
             "     tests/stdlib-dependencies.toml, not this file. -->",
             "",
             "The rule: a stdlib module requires first-party code and what its target's operating",
-            "system supplies. wgpu-native is the only general third-party exception. Feature-specific",
+            "system supplies. Feature-specific",
             "runtime loads are restricted to their recorded source and target. `python -m",
             "tests.harness.dependencies check` enforces it on every manifest link record,",
             "every system header a native source or module includes, every literal run-time load",
@@ -851,7 +850,7 @@ class DependencyAudit:
             lines += [f"### {row['title']}", "", row["text"].strip(), ""]
         for classification, heading in (("exception", "The exception"), ("feature", "Feature-specific runtime loads")):
             groups = by_class.get(classification, {})
-            if classification == "feature" and not groups:
+            if not groups:
                 continue
             lines += [
                 f"## {heading}",
@@ -903,7 +902,7 @@ def main(argv: list[str] | None = None) -> int:
         waiting = sorted({row["dependency"] for row in audit.policy.pending})
         print(
             "stdlib dependencies: no unlisted third-party requirement"
-            + (f"; awaiting removal: {', '.join(waiting)}" if waiting else "; wgpu-native is the sole exception")
+            + (f"; awaiting removal: {', '.join(waiting)}" if waiting else "")
         )
         return 0
     if arguments.command == "list":

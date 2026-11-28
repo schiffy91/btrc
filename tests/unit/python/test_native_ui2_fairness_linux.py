@@ -62,7 +62,7 @@ def burst_program(tmp_path_factory, request, frontend, sanitized):
             "eventBoundaryAccepted",
             "eventBoundaryRejected",
         ),
-        ("btrcShimPollEvent", "wgpuSurfacePresent", "btrcShimWindowShowPicture"),
+        ("btrcShimPollEvent", "dlsym", "btrcShimWindowShowPicture"),
     )
 
 
@@ -96,7 +96,7 @@ def load_program(tmp_path_factory, request, frontend, sanitized):
             "btrcShimPollEvent",
             "btrcShimWaitEvent",
             "btrcShimWindowShow",
-            "wgpuSurfacePresent",
+            "dlsym",
             "btrcShimWindowShowPicture",
         ),
     )
@@ -239,7 +239,7 @@ def exercise_load(program, frontend, sanitized, seconds, tmp_path):
         },
         "timestamp_meaning": {
             "admission": "immediately before the queue push, tryPublish or schedule; rollback on refusal",
-            "presentation": "monotonic observation after a successful wgpuSurfacePresent or a picture handed to GTK; not scanout",
+            "presentation": "monotonic observation after a successful vkQueuePresentKHR or a picture handed to GTK; not scanout",
             "runnable": "accepted input/completion/immediate work, due timer deadlines, dirty presentation",
         },
         "depth_meaning": "receipt depth includes in-progress admission; bytes are payload storage, not total allocation",

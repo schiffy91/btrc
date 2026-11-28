@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from src.compiler.python.backend.gpu_shaders import GpuShaderEmitters
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -34,7 +35,6 @@ BACKEND_SOURCES = {
     "METAL": "Metal/MetalDriver.m",
     "VULKAN": "Vulkan/VulkanDriver.c",
     "CUDA": "Cuda/CudaDriver.c",
-    "WGPU": "Wgpu/WgpuDriver.c",
 }
 
 
@@ -119,7 +119,6 @@ def test_front_defines_every_declared_function() -> None:
         "btrc_gpu_metal_driver",
         "btrc_gpu_vulkan_driver",
         "btrc_gpu_cuda_driver",
-        "btrc_gpu_wgpu_driver",
     }
     declared: set[str] = set()
     for header in ("btrc_gpu_driver.h", "btrc_gpu_backend_access.h"):
@@ -164,6 +163,15 @@ def test_auto_selection_reads_the_platform_default_from_the_gpu_spec() -> None:
     assert "BTRC_GPU_DEFAULT_BACKEND" in front
     defaults = ROOT / "src" / "runtime" / "core" / "btrc_gpu_backend_defaults.h"
     assert "Generated from src/language/gpu.toml" in defaults.read_text(encoding="utf-8")
+
+
+def test_auto_embeds_the_native_platform_payload_and_wgsl_is_explicit() -> None:
+    for platform in ("macos", "ios"):
+        assert GpuShaderEmitters.selection("auto", platform, False) == (("msl",), ())
+    for platform in ("linux", "windows", "android"):
+        assert GpuShaderEmitters.selection("auto", platform, False) == (("spirv",), ())
+        assert GpuShaderEmitters.selection("wgsl", platform, False) == (("wgsl",), ())
+        assert GpuShaderEmitters.selection("spirv,ptx", platform, False) == (("spirv", "ptx"), ())
 
 
 def test_only_the_front_includes_the_backend_table() -> None:

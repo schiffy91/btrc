@@ -31,26 +31,6 @@ def test_corpus_command_preserves_configured_cflags_once(
         assert command.count(flag) == 1
 
 
-def test_darwin_gpu_resolves_only_webgpu(monkeypatch: pytest.MonkeyPatch) -> None:
-    commands = []
-    monkeypatch.setattr(capabilities.shutil, "which", lambda _command: "/opt/homebrew/bin/brew")
-
-    def run(command, **_kwargs):
-        commands.append(command)
-        return SimpleNamespace(returncode=0, stdout="/opt/homebrew/opt/wgpu-native\n", stderr="")
-
-    monkeypatch.setattr(capabilities.subprocess, "run", run)
-
-    flags, error = capabilities.darwin_gpu_flags()
-
-    assert error is None
-    assert commands == [["/opt/homebrew/bin/brew", "--prefix", "wgpu-native"]]
-    assert "-lglfw" not in flags
-    assert "-lwgpu_native" in flags
-    assert "Metal" in flags
-    assert "QuartzCore" in flags
-
-
 def test_loopback_listener_probe_reports_permission_denial(monkeypatch: pytest.MonkeyPatch) -> None:
     class DeniedSocket:
         def __enter__(self):

@@ -3835,7 +3835,7 @@ class ManifestMigrator:
                             col=1,
                             severity="info",
                             code="BTRC-MIG006",
-                            message="`wgpu-native` pkg-config entry (scheduled for removal in Checkpoint 3)",
+                            message="`wgpu-native` pkg-config entry was removed; port the consumer to Library.GPU and remove this entry",
                         )
                     )
 

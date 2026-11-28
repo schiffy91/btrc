@@ -1,12 +1,11 @@
-//! Opens a compute or presentation device and reports the capabilities of its selected backend. Metal, Vulkan, CUDA and wgpu availability depends on the host and installed driver.
+//! Opens a compute or presentation device and reports the capabilities of its selected backend. Metal, Vulkan and CUDA availability depends on the host and installed driver.
 
 import Library.Core.Text.Strings;
 import Library.GPU.Driver;
-import Library.GPU.WebGPU;
 import Library.Interop.Callback;
 
-/// Driver selected for a device. The WebGPU compatibility handles are available on GPU_BACKEND_WGPU.
-enum GPUBackend { GPU_BACKEND_METAL, GPU_BACKEND_VULKAN, GPU_BACKEND_CUDA, GPU_BACKEND_WGPU };
+/// Driver selected for a device.
+enum GPUBackend { GPU_BACKEND_METAL, GPU_BACKEND_VULKAN, GPU_BACKEND_CUDA };
 
 /// Optional operations and resource capabilities reported by the chosen backend.
 enum GPUFeature {
@@ -66,31 +65,9 @@ class GPUDevice {
 	private unsigned long long _totalMemory = 0ULL;
 	private int _dependents = 0;
 	private bool _closeRequested = false;
-	/* Legacy: the webgpu.h objects of a wgpu device, fetched on first use. */
-	private WGPUInstance? _legacyInstance;
-	private WGPUAdapter? _legacyAdapter;
-	private WGPUDevice? _legacyDevice;
-	private WGPUQueue? _legacyQueue;
 
-	/// Opens a wgpu
-	/// device on an instance the caller made, compatible with its surface.
-	/// A failure is reported by state() and error(), as it was when this
-	/// constructor completed asynchronously. New code calls open(),
-	/// openForCompute(), openWithBackend() or openForSurface().
-	///
-	/// Without an instance the result is a closed device: the factories below
-	/// build theirs from it.
-	public GPUDevice(WGPUInstance? instance = null, WGPUSurface? surface = null) {
-		if (instance == null) { return; }
-		BtrcGpuError error = GPUDriver.noError();
-		BtrcGpuDevice* driver = btrc_gpu_wgpu_device_open_on(instance, surface, &error);
-		if (driver == null) {
-			self._error = GPUDriver.describe(error);
-			self._state = GPU_DEVICE_FAILED;
-			return;
-		}
-		self.attach(driver);
-	}
+	/// Creates a closed device. The open factories select and attach a driver.
+	public GPUDevice() {}
 
 	private void attach(BtrcGpuDevice* driver) {
 		BtrcGpuDeviceInfo info;
@@ -168,7 +145,7 @@ class GPUDevice {
 		if (self._backend == 1u) { return GPU_BACKEND_METAL; }
 		if (self._backend == 2u) { return GPU_BACKEND_VULKAN; }
 		if (self._backend == 3u) { return GPU_BACKEND_CUDA; }
-		return GPU_BACKEND_WGPU;
+		throw "Unknown GPU driver backend";
 	}
 
 	/// Returns the adapter name reported by the backend. Requires a ready device.
@@ -277,10 +254,6 @@ class GPUDevice {
 	/// already submitted is not cancelled, and objects of the device may be
 	/// closed afterwards.
 	public CallbackCancellation close() {
-		self._legacyQueue = null;
-		self._legacyDevice = null;
-		self._legacyAdapter = null;
-		self._legacyInstance = null;
 		if (self._state != GPU_DEVICE_FAILED) { self._state = GPU_DEVICE_CLOSED; }
 		self._closeRequested = true;
 		if (self._dependents == 0) { self.closeDriver(); }
@@ -290,42 +263,5 @@ class GPUDevice {
 	public void __del__() {
 		self.close();
 		self.closeDriver();
-	}
-
-	/// The webgpu.h objects behind a device of the wgpu backend. Each throws
-	/// on a device of another backend.
-	public WGPUInstance nativeInstance() {
-		self.requireReady();
-		if (self._legacyInstance == null) { self._legacyInstance = btrc_gpu_wgpu_device_instance(self._driver); }
-		WGPUInstance? instance = self._legacyInstance;
-		if (instance == null) { throw "GPU device does not run on the wgpu backend"; }
-		return instance;
-	}
-
-	/// Returns the underlying WebGPU device. Throws on another backend or a closed device.
-	public WGPUDevice nativeDevice() {
-		self.requireReady();
-		if (self._legacyDevice == null) { self._legacyDevice = btrc_gpu_wgpu_device_handle(self._driver); }
-		WGPUDevice? device = self._legacyDevice;
-		if (device == null) { throw "GPU device does not run on the wgpu backend"; }
-		return device;
-	}
-
-	/// Returns the underlying WebGPU adapter. Throws on another backend or a closed device.
-	public WGPUAdapter nativeAdapter() {
-		self.requireReady();
-		if (self._legacyAdapter == null) { self._legacyAdapter = btrc_gpu_wgpu_device_adapter(self._driver); }
-		WGPUAdapter? adapter = self._legacyAdapter;
-		if (adapter == null) { throw "GPU device does not run on the wgpu backend"; }
-		return adapter;
-	}
-
-	/// Returns the underlying WebGPU submission queue. Throws on another backend or a closed device.
-	public WGPUQueue nativeQueue() {
-		self.requireReady();
-		if (self._legacyQueue == null) { self._legacyQueue = btrc_gpu_wgpu_device_queue(self._driver); }
-		WGPUQueue? queue = self._legacyQueue;
-		if (queue == null) { throw "GPU device does not run on the wgpu backend"; }
-		return queue;
 	}
 }

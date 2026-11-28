@@ -343,12 +343,16 @@ class GpuManifest:
     @classmethod
     def _target(cls, value: dict[str, Any], index: int) -> GpuTargetSpec:
         context = f"targets[{index}]"
-        cls._FIELDS.require_keys(value, frozenset({"name", "format", "backend", "backend_value"}), context)
+        runtime = "backend" in value or "backend_value" in value
+        keys = {"name", "format"}
+        if runtime:
+            keys.update(("backend", "backend_value"))
+        cls._FIELDS.require_keys(value, frozenset(keys), context)
         return GpuTargetSpec(
             cls._identifier(value, "name", context),
             cls._positive(value, "format", context),
-            cls._identifier(value, "backend", context),
-            cls._positive(value, "backend_value", context),
+            cls._identifier(value, "backend", context) if runtime else "",
+            cls._positive(value, "backend_value", context) if runtime else 0,
         )
 
     @classmethod
@@ -362,7 +366,7 @@ class GpuManifest:
         if target is None:
             raise GpuManifestError(f"{context}.backend names no target's backend: {backend}")
         runtime_targets = cls._strings(value, "runtime_targets", context)
-        names = tuple(spec.name for spec in targets)
+        names = tuple(spec.name for spec in targets if spec.backend)
         if any(name not in names or name == target for name in runtime_targets):
             raise GpuManifestError(f"{context}.runtime_targets must name other targets")
         return GpuPlatformBackendSpec(
@@ -703,7 +707,6 @@ class GpuCatalogGenerator:
         "metal": "METAL",
         "vulkan": "VULKAN",
         "cuda": "CUDA",
-        "wgpu": "WEBGPU",
     }
     _BTRC_ROWS_PER_METHOD = 8
 

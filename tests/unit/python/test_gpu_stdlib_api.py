@@ -449,5 +449,4 @@ def test_kept_enums_keep_their_values_in_order() -> None:
         start = text.index(f"enum {name} ")
         body = text[text.index("{", start) + 1 : text.index("}", start)]
         declared = [entry.strip() for entry in body.replace("\n", " ").split(",") if entry.strip()]
-        # GPUBackend gains GPU_BACKEND_WGPU after the document's three (amendment A1).
-        assert declared[: len(values)] == values, name
+        assert declared == values, name

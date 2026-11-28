@@ -181,7 +181,7 @@ modules = ["Shim.Shim"]
 os = ["linux"]
 
 [[native.sources]]
-path = "Linux/Wayland/GPUWire.c"
+path = "Linux/Wayland/GPUConnection.c"
 language = "c"
 standard = "c11"
 modules = ["Shim.Shim"]

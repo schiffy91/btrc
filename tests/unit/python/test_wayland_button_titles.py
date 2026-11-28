@@ -38,7 +38,7 @@ def test_wayland_button_title_measurement_and_pixels(frontend, native_wayland_ro
         NATIVE / "WaylandButtonTitles.btrc", generated, plan, frontend, request, native_wayland_root
     )
     native = json.loads(plan.read_text())
-    assert {item["name"] for item in native["pkg-config"]} <= {"wgpu-native"}
+    assert not native["pkg-config"]
     companion = tmp_path / "WaylandButtonTitles.o"
     subprocess.run(
         [
