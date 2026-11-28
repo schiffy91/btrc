@@ -1516,8 +1516,12 @@ class StatementLowerer implements ITryBodyLowering {
 			return self.lowerBlock(node.bodyNode, varTypes, callableFlow);
 		}
 		if (node.kind == NK_ELSE_IF) {
+			/* Keep the condition's temporaries and their unwind pad in the same C block. */
+			if (self.managedLifetime.errorReturn) { self.managedLifetime.pushCleanupScope(); }
 			Vector<IRNode> stmts = [];
 			stmts.push(self.lowerIf(node.ifStmt, varTypes, callableFlow));
+			self.closeGeneratedScope(stmts);
+			if (self.managedLifetime.errorReturn) { self.managedLifetime.popCleanupScope(); }
 			return IRNode.block(stmts);
 		}
 		Vector<IRNode> empty = [];

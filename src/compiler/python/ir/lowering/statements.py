@@ -812,14 +812,17 @@ class StatementLowerer:
                 )
         elif isinstance(node.else_block, ElseIf):
             with self._control_flow.conditional_branch(provenance) as else_branch:
-                else_branch.block = IRBlock(
-                    stmts=[
-                        self._lower_if(
-                            node.else_block.if_stmt,
-                            provenance,
-                        )
-                    ]
-                )
+                # The nested condition's temporaries are declared inside the C else block.
+                scoped = self._cleanup_scope.error_return
+                if scoped:
+                    self._cleanup_scope.push()
+                try:
+                    statements = [self._lower_if(node.else_block.if_stmt, provenance)]
+                    self._exceptions.close_generated(statements)
+                    else_branch.block = IRBlock(stmts=statements)
+                finally:
+                    if scoped:
+                        self._cleanup_scope.pop()
         return self._control_flow.materialize_conditional(
             plan,
             then_branch,

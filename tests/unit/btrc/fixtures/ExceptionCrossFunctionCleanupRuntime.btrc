@@ -118,6 +118,19 @@ void laterThrowLeaf() {
 	throw "later throw";
 }
 
+string branchName(bool fail) {
+	if (fail) { throw "branch argument"; }
+	return "match";
+}
+
+bool matchesBranch(Token token, string name) { return token.id == 70 && name == "match"; }
+
+int selectBranch(bool first, bool fail) {
+	if (first) { return 1; }
+	else if (matchesBranch(new Token(70), branchName(fail))) { return 2; }
+	return 3;
+}
+
 int main() {
 	normalLeaf();
 	assert(tokensAlive == 0);
@@ -180,5 +193,12 @@ int main() {
 	delete survivor;
 	assert(tokensAlive == 0);
 	assert(tokensDestroyed == 14);
+	assert(selectBranch(true, true) == 1);
+	assert(tokensDestroyed == 14);
+	assert(selectBranch(false, false) == 2);
+	assert(tokensDestroyed == 15);
+	try { selectBranch(false, true); assert(false); }
+	catch (string error) { assert(error == "branch argument"); }
+	assert(tokensAlive == 0 && tokensDestroyed == 16);
 	return 0;
 }
