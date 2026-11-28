@@ -393,6 +393,13 @@ class DeclarationValidator {
 		}
 		visited.put(interfaceName, true);
 		Node interfaceDeclaration = self.state.interfaces.get(interfaceName);
+		int needed = interfaceDeclaration.genericParams().length;
+		int declared = classDeclaration.genericParams().length;
+		if (declared < needed) {
+			/* `implements` names an interface, never its arguments, so nothing else could bind them. */
+			string count = declared == 0 ? "none" : Strings.fromInt(declared) + " of the " + Strings.fromInt(needed);
+			TypeValidator.fail("Class '" + classDeclaration.name + "' cannot implement generic interface '" + interfaceName + "<" + Strings.join(interfaceDeclaration.genericParams(), ", ") + ">': an interface's type parameters bind to the implementing class's own, in order, and '" + classDeclaration.name + "' declares " + count, classDeclaration);
+		}
 		Map<string, Node> substitutions = {};
 		int typeIndex = 0;
 		while (typeIndex < interfaceDeclaration.genericParams().length && typeIndex < classDeclaration.genericParams().length) {
