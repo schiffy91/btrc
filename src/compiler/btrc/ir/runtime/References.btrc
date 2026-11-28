@@ -155,67 +155,41 @@ class RuntimeReferenceCollector {
 		}
 	}
 
-	private void collectNode(IRNode? node, Map<string, bool> used) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (domain == IR_PAYLOAD_CALL) {
-			if (((IRCallPayload)node.payload).callee != "" && !used.has(((IRCallPayload)node.payload).callee) && self.catalog.has(((IRCallPayload)node.payload).callee)) {
-				used.put(((IRCallPayload)node.payload).callee, true);
+	private void collectNode(IRNode? root, Map<string, bool> used) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			int domain = node.payloadDomain();
+			if (domain == IR_PAYLOAD_CALL) {
+				if (((IRCallPayload)node.payload).callee != "" && !used.has(((IRCallPayload)node.payload).callee) && self.catalog.has(((IRCallPayload)node.payload).callee)) {
+					used.put(((IRCallPayload)node.payload).callee, true);
+				}
+				if (((IRCallPayload)node.payload).helperRef != "" && !used.has(((IRCallPayload)node.payload).helperRef) && self.catalog.has(((IRCallPayload)node.payload).helperRef)) {
+					used.put(((IRCallPayload)node.payload).helperRef, true);
+				}
 			}
-			if (((IRCallPayload)node.payload).helperRef != "" && !used.has(((IRCallPayload)node.payload).helperRef) && self.catalog.has(((IRCallPayload)node.payload).helperRef)) {
-				used.put(((IRCallPayload)node.payload).helperRef, true);
+			if (node.kind == IRK_FUNCTION_REF && !used.has(node.name) && self.catalog.has(node.name)) {
+				used.put(node.name, true);
 			}
-		}
-		if (node.kind == IRK_FUNCTION_REF && !used.has(node.name) && self.catalog.has(node.name)) {
-			used.put(node.name, true);
-		}
-		if (domain == IR_PAYLOAD_DECLARATION) { self.collectTypeProviderReferences(((IRDeclarationPayload)node.payload).cType, used); }
-		if (domain == IR_PAYLOAD_CONVERSION_AGGREGATE) { self.collectTypeProviderReferences(((IRConversionPayload)node.payload).targetType, used); }
-		if (domain == IR_PAYLOAD_NATIVE) {
-			self.collectTypeProviderReferences(((IRNativePayload)node.payload).targetType, used);
-			if (((IRNativePayload)node.payload).params != null) {
-				for (int index = 0; index < ((IRNativePayload)node.payload).params.length; index++) { self.collectTypeProviderReferences(((IRNativePayload)node.payload).params.get(index).cType, used); }
+			if (domain == IR_PAYLOAD_DECLARATION) { self.collectTypeProviderReferences(((IRDeclarationPayload)node.payload).cType, used); }
+			if (domain == IR_PAYLOAD_CONVERSION_AGGREGATE) { self.collectTypeProviderReferences(((IRConversionPayload)node.payload).targetType, used); }
+			if (domain == IR_PAYLOAD_NATIVE) {
+				self.collectTypeProviderReferences(((IRNativePayload)node.payload).targetType, used);
+				if (((IRNativePayload)node.payload).params != null) {
+					for (int index = 0; index < ((IRNativePayload)node.payload).params.length; index++) { self.collectTypeProviderReferences(((IRNativePayload)node.payload).params.get(index).cType, used); }
+				}
 			}
-		}
-		if (domain == IR_PAYLOAD_CALL && ((IRCallPayload)node.payload).cleanupSlot != null) {
-			self.collectTypeProviderReferences(((IRCallPayload)node.payload).cleanupSlot.cType, used);
-		}
-		if (domain == IR_PAYLOAD_DECLARATION && ((IRDeclarationPayload)node.payload).cleanupSlot != null) {
-			self.collectTypeProviderReferences(((IRDeclarationPayload)node.payload).cleanupSlot.cType, used);
-		}
-		if (node.kind == IRK_VAR) {
-			self.collectObjectProviderReference(node.name, used);
-		}
-		self.collectStructuredHeaders(node);
-
-		self.collectNode(node.left, used);
-		self.collectNode(node.right, used);
-		self.collectNode(domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null, used);
-		self.collectNode(node.expr, used);
-		self.collectNode(domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null, used);
-		self.collectNode(domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null, used);
-		self.collectNode(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null, used);
-		self.collectNode(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null, used);
-		self.collectNode(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null, used);
-		self.collectNode(domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null, used);
-		self.collectNode(domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null, used);
-		self.collectNode(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null, used);
-		self.collectNode(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null, used);
-		self.collectNode(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null, used);
-		self.collectNode(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null, used);
-		self.collectNode(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null, used);
-		self.collectNode(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null, used);
-		self.collectNode(domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null, used);
-
-		int argumentIndex = 0;
-		while (argumentIndex < node.args().length) {
-			self.collectNode(node.args().get(argumentIndex), used);
-			argumentIndex = argumentIndex + 1;
-		}
-		int statementIndex = 0;
-		while (statementIndex < node.stmts().length) {
-			self.collectNode(node.stmts().get(statementIndex), used);
-			statementIndex = statementIndex + 1;
+			if (domain == IR_PAYLOAD_CALL && ((IRCallPayload)node.payload).cleanupSlot != null) {
+				self.collectTypeProviderReferences(((IRCallPayload)node.payload).cleanupSlot.cType, used);
+			}
+			if (domain == IR_PAYLOAD_DECLARATION && ((IRDeclarationPayload)node.payload).cleanupSlot != null) {
+				self.collectTypeProviderReferences(((IRDeclarationPayload)node.payload).cleanupSlot.cType, used);
+			}
+			if (node.kind == IRK_VAR) {
+				self.collectObjectProviderReference(node.name, used);
+			}
+			self.collectStructuredHeaders(node);
 		}
 	}
 

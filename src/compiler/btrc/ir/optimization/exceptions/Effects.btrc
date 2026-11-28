@@ -443,16 +443,19 @@ class ErrorEffectAnalysis {
 	}
 
 	/* Every call paired with a guard, and whether a helper that raises is called. */
-	private void collectCalls(ErrorFunctionFlow flow, IRNode node, Map<IRNode, bool> unwinds, Vector<IRNode> order) {
-		if (node.kind == IRK_CALL) {
-			IRCallPayload payload = (IRCallPayload)node.payload;
-			if (!payload.unwind.isEmpty()) {
-				unwinds.put(node, true);
-				order.push(node);
+	private void collectCalls(ErrorFunctionFlow flow, IRNode root, Map<IRNode, bool> unwinds, Vector<IRNode> order) {
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_CALL) {
+				IRCallPayload payload = (IRCallPayload)node.payload;
+				if (!payload.unwind.isEmpty()) {
+					unwinds.put(node, true);
+					order.push(node);
+				}
+				if (self.runtimeHelpers.raises(payload.callee)) { flow.raises = true; }
 			}
-			if (self.runtimeHelpers.raises(payload.callee)) { flow.raises = true; }
 		}
-		for child in node.children() { self.collectCalls(flow, child, unwinds, order); }
 	}
 
 	private bool stateField(IRFunction owner, IRNode? expression, string field) {
@@ -565,9 +568,12 @@ class ErrorEffectAnalysis {
 		}
 	}
 
-	private void matchingCalls(IRNode node, string label, Map<IRNode, bool> unwinds, Vector<IRNode> found) {
-		if (node.kind == IRK_CALL && ((IRCallPayload)node.payload).unwind == label && unwinds.has(node)) { found.push(node); }
-		for child in node.children() { self.matchingCalls(child, label, unwinds, found); }
+	private void matchingCalls(IRNode root, string label, Map<IRNode, bool> unwinds, Vector<IRNode> found) {
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_CALL && ((IRCallPayload)node.payload).unwind == label && unwinds.has(node)) { found.push(node); }
+		}
 	}
 
 	/* Pair the guard at `index` with the call, or the barrier, before it. */
