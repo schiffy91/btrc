@@ -717,6 +717,11 @@ class CallTargetResolver {
 			Node? signature = self.analyzed.interfaceMethod(receiver.base, method);
 			return signature == null ? null : signature.returnType;
 		}
+		/* A generic class (GPUBuffer<T>) keeps its members out of the class table. */
+		if (self.analyzed.isGenericClass(receiver.base)) {
+			Node? member = self.analyzed.genericClassMethod(receiver.base, method);
+			return member == null ? null : member.returnType;
+		}
 		string current = receiver.base;
 		while (current != "" && self.analyzed.classTable.has(current)) {
 			Node declaration = self.analyzed.classTable.get(current);
@@ -1075,7 +1080,8 @@ class CallLowerer implements IGpuArgumentHandles {
 		IRNode call = IRNode.call(self.targets.gpuHandleSymbol(receiverType, method), [value]);
 		/* The method can throw (`requireOpen`), so its guard places a temporary of this type. */
 		Node? returns = self.targets.gpuHandleReturn(receiverType, method);
-		if (returns != null) { self.managedLifetime.recordValueType(call, self.cTypes.lower(returns)); }
+		if (returns == null) { self.fail(f"GPU argument type '{receiverType.base}' has no method '{method}'"); }
+		else { self.managedLifetime.recordValueType(call, self.cTypes.lower(returns)); }
 		return call;
 	}
 

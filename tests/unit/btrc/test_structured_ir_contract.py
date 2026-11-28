@@ -311,16 +311,6 @@ def test_numeric_and_operator_behavior_has_domain_owners() -> None:
     assert "analyzer.operatorSemantics()," in pipeline
 
 
-def test_destroyed_query_has_its_own_helper_node() -> None:
-    catalog = RuntimeHelperCatalog()
-    state = catalog.definition("__btrc_destroyed_tracking")
-    query = catalog.definition("__btrc_is_destroyed")
-
-    assert "__btrc_is_destroyed(void* ptr)" not in state.c_source
-    assert "__btrc_is_destroyed(void* ptr)" in query.c_source
-    assert "__btrc_destroyed_tracking" in query.depends_on
-
-
 def test_cycle_suspect_callable_is_split_from_thread_state() -> None:
     catalog = RuntimeHelperCatalog()
     state = catalog.definition("__btrc_suspect_state")

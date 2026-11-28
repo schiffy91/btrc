@@ -24,6 +24,8 @@ int main(int argc, char** argv) {
 	definition.returnType = "int";
 	definition.body = IRNode.block(statements);
 	IRModule module = IRModule();
+	/* An autorelease pool is Objective-C IR, emitted only into an Objective-C unit. */
+	if (mode == "autorelease") { module.language = "objective-c"; }
 	module.functions.push(definition);
 	if (mode == "realtime") {
 		definition.isRealtime = true;
