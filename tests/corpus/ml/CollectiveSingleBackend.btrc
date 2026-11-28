@@ -1,0 +1,26 @@
+/* Collective.open returns null unless every device is a CUDA device that
+ * NCCL connects: for no devices, and for a device of any other backend. On a
+ * machine without a GPU only the first case applies. */
+
+import Library.Core.Collections.Vector;
+import Library.GPU.Collective;
+import Library.GPU.GPUDevice;
+import Library.Testing;
+
+int main() {
+	Vector<GPUDevice> none = [];
+	Expect.isTrue(Collective.open(none) == null, "a collective of no devices");
+	if (GPUDevice.isAvailable()) {
+		GPUDevice device = GPUDevice.open();
+		Vector<GPUDevice> devices = [device];
+		Collective? collective = Collective.open(devices);
+		if (device.backend() != GPU_BACKEND_CUDA) { Expect.isTrue(collective == null, "a collective over a device of another backend"); }
+		if (collective != null) {
+			Expect.intEq(collective.deviceCount(), 1, "the collective's device count");
+			collective.close();
+		}
+		device.close();
+	}
+	print("PASS");
+	return 0;
+}
