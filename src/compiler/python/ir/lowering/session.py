@@ -134,6 +134,9 @@ class LoweringSession:
     # Whether the body being lowered is a realtime function's: under error
     # returns none of its calls is guarded (section 2.6).
     realtime_body: bool = False
+    # Whether the body being lowered is a destructor hook's: under error
+    # returns its retains take the try form (section 2.8).
+    destructor_body: bool = False
     temporaries: TemporaryNames = field(default_factory=TemporaryNames)
     lambda_counter: int = 0
     active_specialization: SpecializationView | None = None

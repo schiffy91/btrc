@@ -8,13 +8,20 @@ the frame exit; a program entry reports an error at its frame exit and checks
 the flag before each normal return. Every call that can leave the flag set is
 put in statement position, in C evaluation order, and followed by a guard to
 the stage covering the slots declared before it (gate P1, one program per row
-of the placement table, and gate A2). `try` is refused until step 11.
-tests/unit/btrc/test_error_return_switch.py compares the self-hosted
-compiler's C for the same shapes.
+of the placement table, and gate A2). Step 11 (section 2.7): the outermost
+scope of a `try` body continues at its handler, a `catch` binding copies the
+message before the handler entry clears the flag, a finally-only statement
+parks the error and raises it again after the `finally` body, a `return`
+through `finally` moves its branch local into a return slot that holds its
+own reference (D13), nested statements to depth 3 match a model of the
+language (gate E2), and a retain takes the try form only in a destructor
+hook, where it goes through a scratch temporary (gate A5). tests/unit/btrc/test_error_return_switch.py compares the
+self-hosted compiler's C for the same shapes.
 """
 
 from __future__ import annotations
 
+import itertools
 import re
 import subprocess
 import sys
@@ -89,12 +96,98 @@ int main() {
 """
 )
 
-TRY = """
+# A catch, a finally-only statement and a statement with both, each with
+# a managed local in its body; the error crosses one call.
+TRY = (
+    TOKEN
+    + """
+int risky(int n) {
+    Token t = new Token(n);
+    if (n > 1) { throw f"risky {t.id}"; }
+    return t.id;
+}
+
 int main() {
-    try { print("x"); } catch (string e) { print(e); }
+    try {
+        Token a = new Token(1);
+        print(f"got {risky(a.id)}");
+        print(f"got {risky(2)}");
+        print("unreachable");
+    } catch (string e) {
+        print(f"caught {e}");
+    }
+    try {
+        try {
+            Token b = new Token(3);
+            risky(b.id);
+        } finally {
+            print("inner finally");
+        }
+    } catch (string e) {
+        print(f"outer caught {e}");
+    } finally {
+        print("outer finally");
+    }
     return 0;
 }
 """
+)
+
+# No call in the body can throw: no handler is emitted, and the catch body
+# with it.
+TRY_CLEAN = """
+int main() {
+    int a = 1;
+    try { a = a + 1; } catch (string e) { print(e); a = 0; }
+    print(f"a {a}");
+    return 0;
+}
+"""
+
+# D13: a `return` of a branch local through `finally`, and a borrowed return
+# that the return slot retains; a throw after the return slot is filled.
+RETURN_THROUGH_FINALLY = (
+    TOKEN
+    + """
+Token moved(int n) {
+    try {
+        Token local = new Token(n);
+        if (n > 2) { throw "too big"; }
+        return local;
+    } finally {
+        print(f"finally {n}");
+    }
+}
+
+Token borrowed(Token shared) {
+    try {
+        return shared;
+    } finally {
+        print("finally borrowed");
+    }
+}
+
+Token overridden() {
+    try {
+        Token first = new Token(5);
+        return first;
+    } finally {
+        throw "from finally";
+    }
+}
+
+int main() {
+    Token a = moved(1);
+    print(f"a {a.id}");
+    Token shared = new Token(9);
+    Token b = borrowed(shared);
+    print(f"b {b.id}");
+    try { moved(3); } catch (string e) { print(f"caught {e}"); }
+    try { overridden(); } catch (string e) { print(f"caught {e}"); }
+    return 0;
+}
+"""
+)
 
 
 def compile_c(source: str, *, error_return: bool = True) -> str:
@@ -177,15 +270,278 @@ def test_the_default_lowering_is_unchanged() -> None:
     assert "BTRC_ERROR_RETURN" not in c_source.splitlines()[0]
 
 
-def test_try_is_refused_until_its_lowering_exists() -> None:
-    result = Compiler().compile(
-        TRY,
-        "Try.btrc",
-        CompilerOptions(map_stdlib_positions=True, use_cache=False, error_return=True),
+def test_a_try_body_unwinds_to_its_handler() -> None:
+    main = function_text(compile_c(TRY), "int main(void)")
+
+    assert "setjmp" not in main and "__btrc_push_try" not in main and "try_top" not in main
+    # The guard after the call in the body jumps to the catch label, past the
+    # body's pad; the catch binding copies the message before the handler entry.
+    assert re.search(r"goto __btrc_catch_\d+;", main)
+    assert re.search(
+        r"__btrc_catch_\d+: ;\n    \{\n        char\* e = __btrc_string_adopt\(__btrc_strdup\(__btrc_tls\.error_msg\)\);"
+        r"\n        \(void\)\(e\);\n        \(void\)\(__btrc_error_caught\(\)\);",
+        main,
+    )
+    assert re.search(r"goto __btrc_try_end_\d+;\n    __btrc_catch_\d+: ;", main)
+    # The finally-only statement parks the error, runs its body, then raises it again.
+    assert re.search(
+        r"__btrc_finally_entry_\d+: ;\n\s+__btrc_finally_pending_\d+ = true;\n"
+        r"\s+\(void\)\(__btrc_copy_error_message\(",
+        main,
+    )
+    assert re.search(
+        r"if \(__btrc_finally_pending_\d+\) \{\n\s+\(void\)\(__btrc_error_raise\(\(\(const char\*\)__btrc_finally_error_\d+\)\)\);"
+        r"\n\s+goto __btrc_catch_\d+;",
+        main,
     )
 
-    assert result.failure is not None
-    assert result.failure.message == ExceptionLowerer.TRY_UNSUPPORTED
+
+def test_a_handler_no_error_reaches_is_not_emitted() -> None:
+    main = function_text(compile_c(TRY_CLEAN), "int main(void)")
+
+    assert "__btrc_catch" not in main and "__btrc_try_end" not in main and "__btrc_error_caught" not in main
+    assert "error_pending" not in main
+
+
+def test_a_return_through_finally_moves_its_local_into_the_slot() -> None:
+    moved = function_text(compile_c(RETURN_THROUGH_FINALLY), "Token* moved(int n)")
+
+    # D13: the return slot is a slot of the scope holding the try statement;
+    # the branch local moves into it, and nothing releases it on that path.
+    assert re.search(r"Token\* __btrc_finally_return_\d+ = NULL;", moved)
+    assert re.search(r"__btrc_finally_return_(\d+) = local;\n\s+local = NULL;", moved)
+    assert "__btrc_launder" not in moved
+
+
+@pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
+@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
+def test_try_catch_and_finally_run_in_order(compiler: str, tmp_path: Path) -> None:
+    result = run(compile_c(TRY), compiler, tmp_path)
+
+    assert (result.returncode, result.stderr) == (0, "")
+    assert result.stdout == (
+        "release 1\ngot 1\nrelease 2\nrelease 1\ncaught risky 2\n"
+        "release 3\nrelease 3\ninner finally\nouter caught risky 3\nouter finally\n"
+    )
+
+
+@pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
+@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
+def test_a_return_through_finally_releases_each_reference_once(compiler: str, tmp_path: Path) -> None:
+    result = run(compile_c(RETURN_THROUGH_FINALLY), compiler, tmp_path)
+
+    assert (result.returncode, result.stderr) == (0, "")
+    assert result.stdout == (
+        "finally 1\na 1\nfinally borrowed\nb 9\n"
+        "release 3\nfinally 3\ncaught too big\n"
+        "release 5\ncaught from finally\n"
+        "release 9\nrelease 1\n"
+    )
+
+
+# -- gate A5: retains by role (section 2.8) ----------------------------------
+
+A5_NODE = """
+class Node {
+    public int id;
+    public Node? next = null;
+    public Node(int id) { self.id = id; }
+    public void __del__() {
+        BODY
+    }
+}
+
+void hold(Node n) {
+    Node me = n;
+    print(f"held {me.id}");
+}
+
+int main() {
+    Node? n = new Node(1);
+    n.next = new Node(2);
+    n = null;
+    print("after");
+    return 0;
+}
+"""
+
+# A hook that retains itself and catches the failure: the try form raises
+# and the hook's catch sees it. Clearing an edge in a hook is a release.
+A5_CAUGHT = A5_NODE.replace(
+    "BODY",
+    """try {
+            Node me = self;
+            print(f"not reached {me.id}");
+        } catch (string e) {
+            print(f"caught {e}");
+        }
+        self.next = null;
+        print(f"hook done {self.id}");""",
+)
+# The same retain with no catch: the error leaves the hook, which is fatal (D2).
+A5_ESCAPES = A5_NODE.replace("BODY", 'Node me = self;\n        print(f"not reached {me.id}");')
+# A function the hook calls retains in the plain form: fatal even under the hook's catch.
+A5_PLAIN = A5_NODE.replace("BODY", 'try { hold(self); } catch (string e) { print(f"caught {e}"); }')
+RETAIN_FAILURE = "Unhandled exception: cannot retain destroying managed object\n"
+
+
+def test_a_retain_in_a_destructor_takes_the_try_form() -> None:
+    c_source = compile_c(A5_CAUGHT)
+    hook = function_text(c_source, "static void __btrc_Node_destructor_hook(void* object)")
+
+    # Slot rule 2: the borrowed value is out of its slot while the retain can fail.
+    assert re.search(
+        r"Node\* me = self;\n\s+Node\* (__btrc_retain_scratch_\d+);\n\s+\1 = me;\n\s+me = NULL;\n"
+        r"\s+\(void\)\(__btrc_arc_try_retain\(\1\)\);\n\s+if \(__btrc_error_state_\d+->error_pending\) \{\n"
+        r"\s+goto __btrc_unwind_\d+;\n\s+\}\n\s+me = \1;",
+        hook,
+    )
+    # Clearing an edge is a release: the plain helper, and no guard (D10).
+    assert "__btrc_arc_try_replace_edge" not in hook
+    assert re.search(r"__btrc_arc_replace_edge\([^;]*, NULL, [^;]*\);\n(?!\s+if \(__btrc_error_state)", hook)
+    hold = function_text(compile_c(A5_PLAIN), "void hold(Node* n)")
+    assert "__btrc_arc_retain(" in hold and "__btrc_arc_try_" not in hold
+
+
+@pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
+@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        (
+            "caught",
+            (
+                0,
+                "caught cannot retain destroying managed object\nhook done 1\n"
+                "caught cannot retain destroying managed object\nhook done 2\nafter\n",
+                "",
+            ),
+        ),
+        ("escapes", (1, "", RETAIN_FAILURE)),
+        ("plain", (1, "", RETAIN_FAILURE)),
+    ],
+)
+def test_a_retain_of_a_destroying_object_fails_by_its_form(
+    compiler: str, tmp_path: Path, name: str, expected: tuple[int, str, str]
+) -> None:
+    source = {"caught": A5_CAUGHT, "escapes": A5_ESCAPES, "plain": A5_PLAIN}[name]
+    result = run(compile_c(source), compiler, tmp_path)
+
+    assert (result.returncode, result.stdout, result.stderr) == expected
+
+
+# -- gate E2: nested try, catch and finally ----------------------------------
+
+E2_KINDS = ("c", "f", "cf")
+E2_ACTIONS = ("throw", "return", "break", "continue", "fall")
+
+
+def e2_cases() -> list[tuple[tuple[str, ...], str, bool]]:
+    """Every combination of three nested statements (a catch, a finally or
+    both) with each action in the innermost body; with a catch at level 1,
+    also a throw whose catch raises again."""
+    cases: list[tuple[tuple[str, ...], str, bool]] = []
+    for kinds in itertools.product(E2_KINDS, repeat=3):
+        cases.extend((kinds, action, False) for action in E2_ACTIONS)
+        if "c" in kinds[1]:
+            cases.append((kinds, "throw", True))
+    return cases
+
+
+def e2_source(cases: list[tuple[tuple[str, ...], str, bool]]) -> str:
+    lines = [*TOKEN.strip().replace('print(f"release {self.id}")', 'print(f"rel {self.id}")').splitlines(), ""]
+    for number, (kinds, action, rethrow) in enumerate(cases):
+        lines.append(f"void case{number}() {{")
+        lines.extend(_e2_level(number, 0, kinds, action, rethrow, "    "))
+        lines.extend(["}", ""])
+    lines.append("int main() {")
+    lines.extend(
+        f'    try {{ case{number}(); }} catch (string e) {{ print(f"{number} escaped {{e}}"); }}'
+        for number in range(len(cases))
+    )
+    lines.extend(["    return 0;", "}"])
+    return "\n".join(lines) + "\n"
+
+
+def _e2_level(number: int, level: int, kinds: tuple[str, ...], action: str, rethrow: bool, pad: str) -> list[str]:
+    inner = pad + "        "
+    lines = [
+        f"{pad}for (int i{level} = 0; i{level} < 2; i{level}++) {{",
+        f'{pad}    print(f"{number} a{level} {{i{level}}}");',
+        f"{pad}    try {{",
+        f"{inner}Token t{level} = new Token({number * 10 + level});",
+    ]
+    if level < 2:
+        lines.extend(_e2_level(number, level + 1, kinds, action, rethrow, inner))
+    elif action != "fall":
+        statement = {"throw": 'throw "x";', "return": "return;", "break": "break;", "continue": "continue;"}[action]
+        lines.append(f"{inner}if (i{level} == 0) {{ {statement} }}")
+    lines.append(f'{inner}print(f"{number} t{level} {{t{level}.id}}");')
+    if "c" in kinds[level]:
+        lines.extend([f"{pad}    }} catch (string e) {{", f'{inner}print(f"{number} c{level} {{e}}");'])
+        if rethrow and level == 1:
+            lines.append(f'{inner}throw "re1";')
+    if "f" in kinds[level]:
+        lines.extend([f"{pad}    }} finally {{", f'{inner}print("{number} f{level}");'])
+    lines.extend([f"{pad}    }}", f'{pad}    print("{number} z{level}");', f"{pad}}}"])
+    return lines
+
+
+def e2_expected(cases: list[tuple[tuple[str, ...], str, bool]]) -> str:
+    """The log the language defines: a body's managed local is released when
+    the body exits, before its catch or finally; a catch handles a throw; a
+    finally runs after the body or catch and its own exit wins; a throw in a
+    catch skips the sibling finally (section 1.3)."""
+    out: list[str] = []
+    for number, (kinds, action, rethrow) in enumerate(cases):
+        completion = _e2_run(number, 0, kinds, action, rethrow, out)
+        if completion[0] == "throw":
+            out.append(f"{number} escaped {completion[1]}")
+    return "".join(f"{line}\n" for line in out)
+
+
+def _e2_run(
+    number: int, level: int, kinds: tuple[str, ...], action: str, rethrow: bool, out: list[str]
+) -> tuple[str, ...]:
+    for index in range(2):
+        out.append(f"{number} a{level} {index}")
+        if level < 2:
+            completion = _e2_run(number, level + 1, kinds, action, rethrow, out)
+        elif index == 0 and action != "fall":
+            completion = ("throw", "x") if action == "throw" else (action,)
+        else:
+            completion = ("normal",)
+        if completion == ("normal",):
+            out.append(f"{number} t{level} {number * 10 + level}")
+        out.append(f"rel {number * 10 + level}")
+        if completion[0] == "throw" and "c" in kinds[level]:
+            out.append(f"{number} c{level} {completion[1]}")
+            if rethrow and level == 1:
+                return ("throw", "re1")
+            completion = ("normal",)
+        if "f" in kinds[level]:
+            out.append(f"{number} f{level}")
+        if completion[0] in ("throw", "return"):
+            return completion
+        if completion == ("break",):
+            break
+        if completion == ("continue",):
+            continue
+        out.append(f"{number} z{level}")
+    return ("normal",)
+
+
+@pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
+def test_nested_try_statements_match_the_model(tmp_path: Path) -> None:
+    """Gate E2 at depth 3: 153 functions in one program, each compiler's binary
+    against the model's log."""
+    cases = e2_cases()
+    c_source = compile_c(e2_source(cases))
+    expected = e2_expected(cases)
+    for compiler in HOST_C_COMPILERS:
+        result = run(c_source, compiler, tmp_path)
+        assert (result.returncode, result.stderr) == (0, ""), compiler
+        assert result.stdout == expected, compiler
 
 
 @pytest.mark.parametrize(

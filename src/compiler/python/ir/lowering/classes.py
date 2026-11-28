@@ -659,6 +659,8 @@ class ClassLowerer:
             previous_return_owned = self._session.current_return_owned
             self._session.current_return_c_type = "void"
             self._session.current_return_type = None
+            # Its retains take the try form under error returns (section 2.8).
+            self._session.destructor_body = True
             try:
                 hook = ClassLowerer.build_destructor_hook(
                     name,
@@ -669,9 +671,12 @@ class ClassLowerer:
                     ),
                 )
             finally:
+                self._session.destructor_body = False
                 self._session.current_return_type = previous_return_type
                 self._session.current_return_c_type = previous_return_c_type
                 self._session.current_return_owned = previous_return_owned
+            if self._session.module.error_return:
+                hook.role = "destructor_hook"
             self._session.module.function_defs.append(hook)
         body_stmts = [
             IRVarDecl(
@@ -681,15 +686,21 @@ class ClassLowerer:
             )
         ]
         has_owned_field_cleanup = False
-        for fname, fd in cls_info.instance_storage:
-            if self._values.is_managed(fd.type):
-                body_stmts.append(
-                    self._emit_field_release(
-                        fname,
-                        fd.type,
+        # A destroy function's retains would take the try form too (section
+        # 2.8); its field releases make none (D10).
+        self._session.destructor_body = True
+        try:
+            for fname, fd in cls_info.instance_storage:
+                if self._values.is_managed(fd.type):
+                    body_stmts.append(
+                        self._emit_field_release(
+                            fname,
+                            fd.type,
+                        )
                     )
-                )
-                has_owned_field_cleanup = has_owned_field_cleanup or self._values.is_arc(fd.type)
+                    has_owned_field_cleanup = has_owned_field_cleanup or self._values.is_arc(fd.type)
+        finally:
+            self._session.destructor_body = False
         if has_owned_field_cleanup:
             self._session.require_helper("__btrc_mark_destroyed")
             body_stmts.append(
@@ -707,6 +718,7 @@ class ClassLowerer:
                 params=[IRParam(c_type=CType(text="void*"), name="object")],
                 body=IRBlock(stmts=body_stmts),
                 is_static=self._specialized_linkage(),
+                role="destroy" if self._session.module.error_return else "",
             )
         )
         return GeneratedSymbolRegistry.destructor_hook_symbol(name) if hook is not None else None

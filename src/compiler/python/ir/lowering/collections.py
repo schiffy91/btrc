@@ -113,6 +113,7 @@ class CollectionLowerer:
     _ASSIGNMENT_OPERATORS = frozenset({"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="})
     _MUTATING_CALL_SLOT: ClassVar[dict[str, int]] = {
         "__btrc_arc_replace_edge": 0,
+        "__btrc_arc_try_replace_edge": 0,
         "__btrc_safe_realloc": 0,
         "free": 0,
         "memcpy": 0,

@@ -340,6 +340,10 @@ class ManagedLifetimeLowerer {
 	/* Whether the body being lowered is a realtime function's: under error
 	 * returns none of its calls is guarded (section 2.6). */
 	public bool realtimeBody = false;
+	/* Whether the body being lowered is a destructor hook's or a destroy
+	 * function's: under error returns its retains take the try form
+	 * (section 2.8). */
+	public bool destructorBody = false;
 	/* The C type of a guarded call's value, recorded by the typed lowerer
 	 * that made the call, for placement to hold it in a temporary when the
 	 * value is used inside a larger expression (G1); also a conditional's
@@ -421,32 +425,44 @@ class ManagedLifetimeLowerer {
 			arguments.push(value);
 			return IRNode.call("__btrc_string_retain", arguments);
 		}
-		self.context.referenceHelper("__btrc_arc_retain");
+		string helper = self.retainForm("__btrc_arc_retain");
+		self.context.referenceHelper(helper);
 		Vector<IRNode> arguments = [];
 		arguments.push(value);
-		return IRNode.call("__btrc_arc_retain", arguments);
+		return IRNode.call(helper, arguments);
+	}
+
+	/* The retain helper for this point (section 2.8): under error returns the
+	 * try form in the body of a destructor hook or a destroy function, whose
+	 * failure raises and is guarded; the plain form, fatal on a destroying
+	 * object, everywhere else. */
+	private string retainForm(string plain) {
+		if (self.errorReturn && self.destructorBody) { return plain.replace("__btrc_arc_", "__btrc_arc_try_"); }
+		return plain;
 	}
 
 	public IRNode retainEdge(IRNode value, Node resolvedType, IRNode owner) {
 		if (self.managedValues.isString(resolvedType) || self.managedValues.isNative(resolvedType)) {
 			return self.retainValue(value, resolvedType);
 		}
-		self.context.referenceHelper("__btrc_arc_retain_edge");
+		string helper = self.retainForm("__btrc_arc_retain_edge");
+		self.context.referenceHelper(helper);
 		Vector<IRNode> arguments = [];
 		arguments.push(value);
 		arguments.push(owner);
-		return IRNode.call("__btrc_arc_retain_edge", arguments);
+		return IRNode.call(helper, arguments);
 	}
 
 	public IRNode adoptEdge(IRNode value, Node resolvedType, IRNode owner) {
 		if (self.managedValues.isString(resolvedType) || self.managedValues.isNative(resolvedType)) {
 			return self.noOp();
 		}
-		self.context.referenceHelper("__btrc_arc_adopt_edge");
+		string helper = self.retainForm("__btrc_arc_adopt_edge");
+		self.context.referenceHelper(helper);
 		Vector<IRNode> arguments = [];
 		arguments.push(value);
 		arguments.push(owner);
-		return IRNode.call("__btrc_arc_adopt_edge", arguments);
+		return IRNode.call(helper, arguments);
 	}
 
 	public IRNode unlinkEdge(IRNode value, Node resolvedType, IRNode owner) {
@@ -509,7 +525,10 @@ class ManagedLifetimeLowerer {
 			exit(1);
 		}
 		string access = self.cleanupSlots.ensureArcSlotAdapter(slotCType);
-		self.context.referenceHelper("__btrc_arc_replace_edge");
+		/* Clearing the edge is a release, never a try retain (D10). */
+		bool releasing = replacement.kind == IRK_LITERAL && replacement.text == "NULL";
+		string helper = releasing ? "__btrc_arc_replace_edge" : self.retainForm("__btrc_arc_replace_edge");
+		self.context.referenceHelper(helper);
 		Vector<IRNode> arguments = [];
 		arguments.push(IRNode.cast("volatile void*", IRNode.addressOf(slot)));
 		arguments.push(IRNode.functionReference(access));
@@ -517,7 +536,7 @@ class ManagedLifetimeLowerer {
 		arguments.push(owner);
 		arguments.push(self.runtimeDescriptor(self.managedValues.runtimeType(resolvedType)));
 		arguments.push(IRNode.literal(adopt ? "1" : "0"));
-		return IRNode.call("__btrc_arc_replace_edge", arguments);
+		return IRNode.call(helper, arguments);
 	}
 
 	public IRNode replaceEdge(IRNode slot, IRNode replacement, Node resolvedType, IRNode owner, bool adopt) { return self.replaceEdgeWithSlotType(slot, replacement, resolvedType, self.cTypes.lower(resolvedType), owner, adopt); }
@@ -982,6 +1001,19 @@ class ManagedLifetimeLowerer {
 		return jump;
 	}
 
+	/* Open the handler of one try statement (section 2.7): the scope the
+	 * outermost scope of its body continues at. It has no slots. */
+	public void pushHandler() { self.unwindScopes.push(UnwindScope(self.unwindScope().slots.length)); }
+
+	/* Close the handler the innermost try opened and return the jumps that
+	 * reach it, for the statement to name after its entry label. */
+	public Vector<IRNode> popHandler() {
+		UnwindScope scope = self.unwindScopes.pop();
+		Vector<IRNode> jumps = [];
+		for jump in scope.jumps { jumps.push(jump); }
+		return jumps;
+	}
+
 	/* How many slots the innermost scope has declared so far. */
 	public int slotCount() {
 		if (!self.errorReturn) { return 0; }
@@ -1011,6 +1043,27 @@ class ManagedLifetimeLowerer {
 	public bool runtimeHelper(string name) {
 		RuntimeHelperCatalog? runtime = self.errorRuntime;
 		return runtime != null && runtime.has(name);
+	}
+
+	/* The open slot whose borrowed value a counting try retain counts, by its
+	 * first operand naming it, or null (slot rule 2). An adopt leaves the value
+	 * owned where it was when it fails; a replacement's failure leaves the
+	 * edge unchanged. */
+	public UnwindSlot? retainedSlot(IRNode call) {
+		if (call.kind != IRK_CALL) { return null; }
+		string callee = ((IRCallPayload)call.payload).callee;
+		if (!(callee == "__btrc_arc_try_retain" || callee == "__btrc_arc_try_retain_edge") || call.args().length == 0) { return null; }
+		IRNode held = call.args().get(0);
+		if (held.kind == IRK_VAR) {
+			int index = self.unwindScopes.length - 1;
+			while (index >= 0) {
+				for slot in self.unwindScopes.get(index).slots {
+					if (slot.name == held.name) { return slot; }
+				}
+				index = index - 1;
+			}
+		}
+		return null;
 	}
 
 	/* Whether Stage 4 follows call with a guard: the callee table of section

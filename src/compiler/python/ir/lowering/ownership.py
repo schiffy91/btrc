@@ -1025,6 +1025,17 @@ class CleanupScopeState:
         scope.jumps.setdefault(len(scope.slots) if stage is None else stage, []).append(jump)
         return jump
 
+    def push_handler(self) -> None:
+        """Open the handler of one ``try`` statement (section 2.7): the scope
+        the outermost scope of its body continues at. It has no slots."""
+        self._unwind.append(UnwindScope(len(self.unwind_scope.slots), [], {}))
+
+    def pop_handler(self) -> list[IRGoto]:
+        """Close the handler the innermost ``try`` opened and return the jumps
+        that reach it, for the statement to name after its entry label."""
+        scope = self._unwind.pop()
+        return [jump for stage in sorted(scope.jumps) for jump in scope.jumps[stage]]
+
     def slot_count(self) -> int:
         """How many slots the innermost scope has declared so far."""
         return len(self.unwind_scope.slots) if self.error_return else 0
@@ -1064,6 +1075,25 @@ class CleanupScopeState:
 
     def runtime_helper(self, name: str) -> bool:
         return self._runtime_catalog is not None and self._runtime_catalog.contains(name)
+
+    # The try retains that count a borrowed value (section 2.8). An adopt
+    # leaves the value owned where it was when it fails; a replacement's
+    # failure leaves the edge unchanged.
+    COUNTING_TRY_RETAINS = frozenset({"__btrc_arc_try_retain", "__btrc_arc_try_retain_edge"})
+
+    def retained_slot(self, call: IRExpr) -> UnwindSlot | None:
+        """The open slot whose borrowed value a counting try retain counts, by
+        its first operand naming it, or None (slot rule 2)."""
+        if not (
+            isinstance(call, IRCall)
+            and isinstance(call.callee, str)
+            and call.callee in self.COUNTING_TRY_RETAINS
+            and call.args
+            and isinstance(call.args[0], IRVar)
+        ):
+            return None
+        name = call.args[0].name
+        return next((slot for scope in reversed(self._unwind) for slot in scope.slots if slot.name == name), None)
 
     def unplaced(self, call: IRExpr) -> bool:
         """A call Stage 4 guards that has no guard yet."""
@@ -1359,26 +1389,35 @@ class ManagedLifetimeLowerer:
     def require_helper(self, name: str) -> None:
         self._session.require_helper(name)
 
+    def _retain_form(self, plain: str) -> str:
+        """The retain helper for this point (section 2.8): under error returns
+        the try form in the body of a destructor hook or a destroy function,
+        whose failure raises and is guarded; the plain form, fatal on a
+        destroying object, everywhere else."""
+        if self._cleanup_scope.error_return and self._session.destructor_body:
+            return plain.replace("__btrc_arc_", "__btrc_arc_try_", 1)
+        return plain
+
     def retain_value(self, value, type_expr):
         if self._values.is_native(type_expr):
             return IRCall(
                 callee=self._values.native_lifetime_symbol(self._values.runtime_name(type_expr), "retain"), args=[value]
             )
-        helper = "__btrc_string_retain" if self._values.is_string(type_expr) else "__btrc_arc_retain"
+        helper = "__btrc_string_retain" if self._values.is_string(type_expr) else self._retain_form("__btrc_arc_retain")
         self._session.require_helper(helper)
         return IRCall(callee=helper, args=[value], helper_ref=helper)
 
     def retain_edge_value(self, value, type_expr, owner):
         if self._values.is_string(type_expr) or self._values.is_native(type_expr):
             return self.retain_value(value, type_expr)
-        helper = "__btrc_arc_retain_edge"
+        helper = self._retain_form("__btrc_arc_retain_edge")
         self._session.require_helper(helper)
         return IRCall(callee=helper, args=[value, owner], helper_ref=helper)
 
     def adopt_edge_value(self, value, type_expr, owner):
         if self._values.is_string(type_expr) or self._values.is_native(type_expr):
             return self._no_op()
-        helper = "__btrc_arc_adopt_edge"
+        helper = self._retain_form("__btrc_arc_adopt_edge")
         self._session.require_helper(helper)
         return IRCall(callee=helper, args=[value, owner], helper_ref=helper)
 
@@ -1396,7 +1435,9 @@ class ManagedLifetimeLowerer:
         if not self._values.is_arc(type_expr):
             raise ValueError("transactional edge replacement requires an ARC type")
         access = self._cleanup_slots.ensure_arc_slot_adapter(CType(text=self._types.render(type_expr)))
-        helper = "__btrc_arc_replace_edge"
+        # Clearing the edge is a release, never a try retain (D10).
+        releasing = isinstance(replacement, IRLiteral) and replacement.text == "NULL"
+        helper = "__btrc_arc_replace_edge" if releasing else self._retain_form("__btrc_arc_replace_edge")
         self._session.require_helper(helper)
         return IRCall(
             callee=helper,
@@ -2464,6 +2505,7 @@ class OwnershipLowerer:
             self._session.c_array_scopes,
             self._session.jump_index,
             self._session.variable_length_declarations,
+            self._session.destructor_body,
         )
         self._managed_vars_stack = []
         self._local_c_name_scopes = []
@@ -2485,6 +2527,9 @@ class OwnershipLowerer:
         self._session.c_array_scopes = []
         self._session.jump_index = None
         self._session.variable_length_declarations = set()
+        # A lambda or thread entry lifted out of a destructor hook is a
+        # function of its own: its retains take the plain form (section 2.8).
+        self._session.destructor_body = False
         try:
             with self._cleanup_scope.isolated(), self._session.explicit_release_scope(False):
                 yield
@@ -2512,6 +2557,7 @@ class OwnershipLowerer:
                 self._session.c_array_scopes,
                 self._session.jump_index,
                 self._session.variable_length_declarations,
+                self._session.destructor_body,
             ) = session_state
 
     def push_control_context(self, kind: str) -> None:
@@ -2608,12 +2654,38 @@ class OwnershipLowerer:
 
     @contextmanager
     def finally_return_slot_guard(self, plan):
-        """Guard a finally block's intercepted return slot with managed/exception cleanup."""
+        """Guard a finally block's intercepted return slot with managed/exception cleanup.
+
+        Under error returns the slot is already a slot of the scope holding
+        the try statement (D13); here it is only an owner a `return`, `break`
+        or `continue` in the finally body releases.
+        """
         guard_return = bool(
             plan.jump_frame is not None
             and plan.jump_frame.has_return_slot
             and (plan.return_slot_managed or plan.return_slot_is_thread)
         )
+        if self._cleanup_scope.error_return:
+            if guard_return:
+                self.push_managed_scope()
+                if plan.return_slot_managed and self._session.current_return_type is not None:
+                    return_type = self._session.current_return_type
+                    self.register_synthetic_managed_slot(
+                        plan.jump_frame.return_name,
+                        self._values.runtime_name(return_type),
+                        return_type,
+                        cycle_seed=self._cycles.type_may_cycle(return_type),
+                    )
+                else:
+                    self.register_synthetic_thread_slot(plan.jump_frame.return_name)
+            try:
+                yield
+            finally:
+                if guard_return:
+                    self.pop_managed_scope()
+                if plan.finally_body is not None:
+                    plan.finally_falls_through = IRStatementSequence(plan.finally_body.stmts).may_fall_through()
+            return
         marker: str | None = None
         reg_stmts: list[IRStmt] = []
         if guard_return and plan.jump_frame is not None:
@@ -3113,6 +3185,10 @@ class OwnershipLowerer:
             force=True,
         )
         prefix: list[IRStmt] = [IRAssign(target=IRVar(name=frame.return_name), value=value)]
+        if moved_branch_c_name is not None and self._cleanup_scope.error_return:
+            # D13: the branch local moves into the return slot, which then
+            # holds the only reference (section 2.7).
+            prefix.append(IRAssign(target=IRVar(name=moved_branch_c_name), value=IRLiteral(text="NULL")))
         if moved_outer_thread_c_name is not None:
             prefix.append(IRAssign(target=IRVar(name=moved_outer_thread_c_name), value=IRLiteral(text="NULL")))
         if promote_borrowed and plan.return_type is not None:
@@ -3230,8 +3306,9 @@ class OwnershipLowerer:
         return self._cleanup_scope.exit(self._cleanup_scope.return_marker())
 
     def _emit_try_pop(self, depth: int) -> list[IRStmt]:
-        """Discard cleanup registrations and pop ``depth`` active try frames."""
-        if depth <= 0:
+        """Discard cleanup registrations and pop ``depth`` active try frames.
+        Under error returns a try statement has neither."""
+        if depth <= 0 or self._cleanup_scope.error_return:
             return []
         stmts: list[IRStmt] = []
         if self._session.uses_any_helper({"__btrc_register_cleanup", "__btrc_register_direct_cleanup"}):
@@ -3264,8 +3341,9 @@ class OwnershipLowerer:
         return [IRExprStmt(expr=expression)]
 
     def _maybe_launder_return(self, value):
-        """Prevent setjmp branch folding for managed returns inside try/catch."""
-        if self._session.in_trycatch_depth <= 0:
+        """Prevent setjmp branch folding for managed returns inside try/catch.
+        Under error returns there is no setjmp to fold across."""
+        if self._session.in_trycatch_depth <= 0 or self._cleanup_scope.error_return:
             return value
         return_type = self._session.current_return_type
         if not self._values.is_managed(return_type):

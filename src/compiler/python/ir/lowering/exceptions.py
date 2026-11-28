@@ -88,7 +88,7 @@ if TYPE_CHECKING:
         ExceptionalCallableCapture,
     )
     from .expressions import ExpressionLowerer
-    from .ownership import CleanupScopeState, ManagedLifetimeLowerer, OwnershipLowerer
+    from .ownership import CleanupScopeState, ManagedLifetimeLowerer, OwnershipLowerer, UnwindSlot
     from .session import LoweringSession, TryJumpFrame
 # Every field name per dataclass type, or None for a type that is not one; the
 # setjmp search reflects over each type once instead of once per node.
@@ -143,6 +143,13 @@ class TryCatchPlan:
     return_slot_managed: bool = False
     return_slot_is_thread: bool = False
     return_cleanup_exit: tuple[IRStmt, ...] = ()
+    # Under error returns (section 2.7): the handler's entry label and the
+    # label after it (``__btrc_catch``/``__btrc_try_end``, or for a
+    # finally-only statement ``__btrc_finally_entry``/``__btrc_finally_body``),
+    # and the jumps of the body that reach the handler.
+    handler_label: str = ""
+    resume_label: str = ""
+    handler_jumps: tuple[IRGoto, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1369,6 +1376,7 @@ class ErrorGuardPlacement:
     CALL_RESULT = "__btrc_call_result"
     COND_VALUE = "__btrc_cond_value"
     LOOP_FIRST = "__btrc_loop_first"
+    RETAIN_SCRATCH = "__btrc_retain_scratch"
     REORDER = "internal compiler error: guard placement would reorder evaluation in '{function}'"
     CONDITIONAL = "internal compiler error: conditional operand in '{function}' needs statement position"
     UNTYPED = "internal compiler error: the value of guarded call '{callee}' in '{function}' has no recorded type"
@@ -1838,6 +1846,10 @@ class ErrorGuardPlacement:
             return
         if self._scope.unplaced(expression):
             self._operands(expression, out)
+            slot = self._scope.retained_slot(expression)
+            if slot is not None:
+                self._retain_through_scratch(expression, slot, out)
+                return
             out.append(IRExprStmt(expr=expression))
             out.append(self._scope.guard(expression, self._stage(expression)))
             return
@@ -1870,6 +1882,23 @@ class ErrorGuardPlacement:
         residue = self._value(expression, out)
         if not self._inert(residue):
             out.append(IRExprStmt(expr=residue))
+
+    def _retain_through_scratch(self, call: IRCall, slot: UnwindSlot, out: list[IRStmt]) -> None:
+        """Slot rule 2 at a try retain (sections 2.5 and 2.8): the borrowed value
+        is out of its slot while the retain can fail, so a pad the failure
+        reaches never releases a reference nobody counted.
+
+        ``s`` holds the value: ``scratch = s; s = NULL; try_retain(scratch);
+        <guard>; s = scratch;``. After a failure the slot stays ``NULL``.
+        """
+        held = IRVar(name=slot.name)
+        scratch = self._declare(self.RETAIN_SCRATCH, slot.c_type, out)
+        out.append(IRAssign(target=IRVar(name=scratch), value=held))
+        out.append(IRAssign(target=IRVar(name=slot.name), value=IRLiteral(text="NULL")))
+        call.args[0] = IRVar(name=scratch)
+        out.append(IRExprStmt(expr=call))
+        out.append(self._scope.guard(call, self._stage(call)))
+        out.append(IRAssign(target=IRVar(name=slot.name), value=IRVar(name=scratch)))
 
     def _value(self, expression: object, out: list[IRStmt]) -> object:
         """Place ``expression`` whose value is used; return what is left of it."""
@@ -1977,8 +2006,8 @@ class ExceptionLowerer:
     # The error-return runtime (docs/design/error-return-exceptions.md, 2.2).
     RAISE = "__btrc_error_raise"
     UNHANDLED = "__btrc_error_unhandled"
+    CAUGHT = "__btrc_error_caught"
     TLS_RECORD = "__btrc_tls_state"
-    TRY_UNSUPPORTED = "BTRC_ERROR_RETURN does not support try yet"
     UNWIND_ARRAY_UNSUPPORTED = "BTRC_ERROR_RETURN does not support a runtime-sized array in a scope that unwinds yet"
 
     def __init__(
@@ -2930,8 +2959,6 @@ class ExceptionLowerer:
     @contextmanager
     def try_catch_scope(self, node: TryCatchStmt, provenance: CallableProvenance):
         """Own the lifetime of one structured try/catch lowering transaction."""
-        if self._cleanup_scope.error_return:
-            raise CodegenError(self.TRY_UNSUPPORTED)
         self._session.in_trycatch_depth += 1
         try:
             yield self._create_try_catch_plan(node, provenance)
@@ -2941,15 +2968,21 @@ class ExceptionLowerer:
     def _create_try_catch_plan(self, node: TryCatchStmt, provenance: CallableProvenance) -> TryCatchPlan:
         from .session import TryJumpFrame
 
-        self._require_setjmp()
-        self._session.require_helper("__btrc_trycatch_globals")
-        self._session.require_helper("__btrc_push_try")
-        self._session.require_helper("__btrc_throw")
+        error_return = self._cleanup_scope.error_return
+        if not error_return:
+            self._require_setjmp()
+            self._session.require_helper("__btrc_trycatch_globals")
+            self._session.require_helper("__btrc_push_try")
+            self._session.require_helper("__btrc_throw")
         finally_only = node.catch_block is None and node.finally_block is not None
         targeted = self._session.jump_index.targeted_names if self._session.jump_index is not None else frozenset()
         try_terminates = finally_only and ControlFlowAnalyzer.block_must_terminate(node.try_block, targeted)
+        # Under error returns the rethrow after a `finally` always reads the
+        # pending flag, the shape Stage 5 recognizes (section 4.5).
         pending_name = (
-            self._session.fresh_temp("__btrc_finally_pending") if finally_only and (not try_terminates) else None
+            self._session.fresh_temp("__btrc_finally_pending")
+            if finally_only and (error_return or not try_terminates)
+            else None
         )
         error_name = self._session.fresh_temp("__btrc_finally_error") if finally_only else ""
         raw_return = self._escapes_return(node.try_block) or self._escapes_return(node.catch_block)
@@ -3007,6 +3040,12 @@ class ExceptionLowerer:
                 return_decl = IRVarDecl(c_type=CType(text=return_c_type), name=return_name, init=return_init)
                 self._session.record_declaration(return_decl)
                 statements.append(return_decl)
+                if error_return and return_slot_managed:
+                    # D13: the return slot holds its own reference, as a slot
+                    # of the scope that holds the try statement (section 2.7).
+                    self._lifetime.cleanup_slot_expressions(return_decl, self._session.current_return_type)
+                elif error_return and return_slot_is_thread:
+                    self._lifetime.declare_direct_slot(return_decl, "__btrc_thread_free")
             jump_frame = TryJumpFrame(
                 intercept_return=intercept_return,
                 intercept_break=intercept_break,
@@ -3022,7 +3061,15 @@ class ExceptionLowerer:
                 control_depth=len(self._session.control_context),
                 callable_depth=provenance.scope_depth,
             )
-        statements.append(IRExprStmt(expr=IRCall(callee="__btrc_push_try", args=[], helper_ref="__btrc_push_try")))
+        handler_label = resume_label = ""
+        if error_return:
+            prefixes = (
+                ("__btrc_finally_entry", "__btrc_finally_body") if finally_only else ("__btrc_catch", "__btrc_try_end")
+            )
+            handler_label = self._session.fresh_temp(prefixes[0])
+            resume_label = self._session.fresh_temp(prefixes[1])
+        else:
+            statements.append(IRExprStmt(expr=IRCall(callee="__btrc_push_try", args=[], helper_ref="__btrc_push_try")))
         return TryCatchPlan(
             source=node,
             incoming=provenance.snapshot(),
@@ -3034,23 +3081,34 @@ class ExceptionLowerer:
             jump_frame=jump_frame,
             return_slot_managed=return_slot_managed,
             return_slot_is_thread=return_slot_is_thread,
+            handler_label=handler_label,
+            resume_label=resume_label,
         )
 
     @contextmanager
     def try_body_scope(self, plan: TryCatchPlan, provenance: CallableProvenance):
-        """Isolate the ordinary statement traversal for a try branch."""
+        """Isolate the ordinary statement traversal for a try branch.
+
+        Under error returns the body's outermost scope continues at the
+        statement's handler (section 2.7), whose jumps the plan keeps.
+        """
+        error_return = self._cleanup_scope.error_return
         self._session.in_try_depth += 1
         self._ownership.push_control_context("try")
         if plan.jump_frame is not None:
             plan.jump_frame.in_try_branch = True
             self._session.try_jump_stack.append(plan.jump_frame)
         plan.exceptional_capture = provenance.begin_exception_capture()
+        if error_return:
+            self._cleanup_scope.push_handler()
         try:
             with provenance.isolated_flow() as try_isolation:
                 yield
             assert try_isolation.outgoing is not None
             plan.try_flow = try_isolation.outgoing
         finally:
+            if error_return:
+                plan.handler_jumps = tuple(self._cleanup_scope.pop_handler())
             if plan.jump_frame is not None:
                 self._session.try_jump_stack.pop()
             if plan.exceptional_capture is None:
@@ -3062,6 +3120,9 @@ class ExceptionLowerer:
         if plan.try_body is None or plan.try_flow is None:
             raise CodegenError("try branch was not materialized")
         plan.user_try_falls_through = IRStatementSequence(plan.try_body.stmts).may_fall_through()
+        if error_return:
+            self._finish_handled_body(plan, provenance, exceptional_flows)
+            return
         try_tail: list[IRStmt] = []
         if self._session.uses_any_helper({"__btrc_register_cleanup", "__btrc_register_direct_cleanup"}):
             self._session.require_helper("__btrc_discard_cleanups")
@@ -3088,6 +3149,37 @@ class ExceptionLowerer:
             plan.user_catch_falls_through = True
         else:
             plan.catch_bindings = tuple(self._catch_bindings(plan.source))
+
+    def _finish_handled_body(
+        self, plan: TryCatchPlan, provenance: CallableProvenance, exceptional_flows: Sequence[CallableFlowSnapshot]
+    ) -> None:
+        """The end of a try branch under error returns: no frame to pop, and a
+        finally-only statement's error entry exists only when an error reaches it."""
+        if plan.jump_frame is not None and plan.jump_frame.try_exit_used:
+            plan.try_body = IRBlock(stmts=[plan.try_body, IRLabel(name=plan.jump_frame.try_exit_label)])
+        provenance.join_flows(*exceptional_flows, plan.try_flow)
+        plan.exceptional_entry = provenance.snapshot()
+        if plan.finally_only:
+            entry: list[IRStmt] = []
+            if plan.handler_jumps:
+                plan.statements.extend(ExceptionLowerer.finally_state_declarations(plan.error_name, plan.pending_name))
+                entry = [*ExceptionLowerer.capture_finally_error(plan.error_name, plan.pending_name), self.caught()]
+            plan.catch_body = IRBlock(stmts=entry)
+            plan.catch_flow = plan.exceptional_entry
+            plan.user_catch_falls_through = True
+        else:
+            plan.catch_bindings = tuple(self._catch_bindings(plan.source))
+
+    def caught(self) -> IRExprStmt:
+        """``__btrc_error_caught();``: a handler's entry, after it copied the message (section 2.7)."""
+        self._session.require_helper(self.CAUGHT)
+        self._session.require_helper(self.TLS_RECORD)
+        return IRExprStmt(expr=IRCall(callee=self.CAUGHT, args=[], helper_ref=self.CAUGHT))
+
+    def catch_prologue(self) -> list[IRStmt]:
+        """What a catch body runs after its binding: under error returns the
+        handler entry, before the source statements."""
+        return [self.caught()] if self._cleanup_scope.error_return else []
 
     @contextmanager
     def catch_body_scope(self, plan: TryCatchPlan, provenance: CallableProvenance):
@@ -3117,13 +3209,16 @@ class ExceptionLowerer:
             raise CodegenError("try branch was not completed")
         if plan.catch_body is None or plan.catch_flow is None:
             raise CodegenError("catch branch was not completed")
-        plan.statements.append(
-            IRIf(
-                condition=ExceptionLowerer.setjmp_success_condition(),
-                then_block=plan.try_body,
-                else_block=plan.catch_body,
+        if self._cleanup_scope.error_return:
+            plan.statements.extend(self._handled_layout(plan))
+        else:
+            plan.statements.append(
+                IRIf(
+                    condition=ExceptionLowerer.setjmp_success_condition(),
+                    then_block=plan.try_body,
+                    else_block=plan.catch_body,
+                )
             )
-        )
         continuation_flows: list[CallableFlowSnapshot] = []
         if plan.user_try_falls_through:
             continuation_flows.append(plan.try_flow)
@@ -3147,6 +3242,32 @@ class ExceptionLowerer:
         else:
             provenance.restore(plan.incoming)
 
+    @staticmethod
+    def _handled_layout(plan: TryCatchPlan) -> list[IRStmt]:
+        """The body and its handler under error returns (section 2.7).
+
+        ``B; goto R; H: <handler>; R:`` where ``H`` is the catch block or a
+        finally-only statement's error entry. The jumps that leave the body's
+        outermost scope name ``H``. A body that cannot fall through needs no
+        ``goto R`` and no ``R``; a handler no error reaches is not emitted.
+        """
+        statements: list[IRStmt] = [plan.try_body]
+        if not plan.handler_jumps:
+            return statements
+        for jump in plan.handler_jumps:
+            jump.name = plan.handler_label
+        falls_through = IRStatementSequence(statements).may_fall_through()
+        if falls_through:
+            statements.append(IRGoto(name=plan.resume_label))
+        statements.append(IRLabel(name=plan.handler_label))
+        if plan.finally_only:
+            statements.extend(plan.catch_body.stmts)
+        else:
+            statements.append(plan.catch_body)
+        if falls_through:
+            statements.append(IRLabel(name=plan.resume_label))
+        return statements
+
     @contextmanager
     def finally_body_scope(self, plan: TryCatchPlan, provenance: CallableProvenance):
         """Capture mutations made by an ordinary lowered finally block."""
@@ -3167,6 +3288,8 @@ class ExceptionLowerer:
         """Materialize a completed try/catch/finally transaction."""
         if plan.try_body is None or plan.catch_body is None:
             raise CodegenError("try/catch branches were not materialized")
+        if self._cleanup_scope.error_return:
+            return self._materialize_handled(plan, provenance, dispatch_stmts)
         frame = plan.jump_frame
         any_escape = bool(frame is not None and (frame.return_flows or frame.break_flows or frame.continue_flows))
         if plan.source.finally_block:
@@ -3236,6 +3359,93 @@ class ExceptionLowerer:
                 )
             )
         return plan.statements
+
+    def _materialize_handled(
+        self,
+        plan: TryCatchPlan,
+        provenance: CallableProvenance,
+        dispatch_stmts: Sequence[IRStmt],
+    ) -> list[IRStmt]:
+        """``materialize_try_catch`` under error returns (section 2.7).
+
+        The `finally` body follows the layout. After it, a finally-only
+        statement whose error entry exists raises the parked message again
+        when the flag was pending, and jumps to the stage covering the
+        statement; then the return, break and continue dispatch. A throw in a
+        `catch` leaves through its own scope and skips the sibling `finally`.
+        """
+        frame = plan.jump_frame
+        any_escape = bool(frame is not None and (frame.return_flows or frame.break_flows or frame.continue_flows))
+        statements = plan.statements
+        if plan.source.finally_block:
+            if plan.finally_body is None or plan.finally_result is None:
+                raise CodegenError("finally branch was not materialized")
+            if frame is not None and (not plan.finally_falls_through or not any_escape):
+                statements.append(
+                    IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=frame.action_name)))
+                )
+                if frame.has_return_slot and not (plan.return_slot_managed or plan.return_slot_is_thread):
+                    statements.append(
+                        IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=frame.return_name)))
+                    )
+            statements.extend(plan.finally_body.stmts)
+            parked = plan.finally_only and bool(plan.handler_jumps)
+            if plan.finally_falls_through:
+                if parked:
+                    statements.append(
+                        IRIf(
+                            condition=IRVar(name=plan.pending_name),
+                            then_block=IRBlock(stmts=self.raise_error(self.finally_error_message(plan.error_name))),
+                        )
+                    )
+                statements.extend(dispatch_stmts)
+            elif parked:
+                # Nothing reads the flag after a finally body that cannot fall
+                # through; the read goes beside its declaration, which code after
+                # that body could not keep reachable.
+                position = next(
+                    index
+                    for index, statement in enumerate(statements)
+                    if isinstance(statement, IRVarDecl) and statement.name == plan.pending_name
+                )
+                statements.insert(
+                    position + 1,
+                    IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=plan.pending_name))),
+                )
+            self._close_unreachable_end(plan, statements)
+            if plan.continuation_flows and IRStatementSequence(statements).may_fall_through():
+                continuation_entry = provenance.merge_flows(*plan.continuation_flows)
+                provenance.restore(
+                    provenance.project_mutations(
+                        all_result=plan.finally_result,
+                        continuation_entry=continuation_entry,
+                        mutated=plan.finally_mutations,
+                    )
+                )
+            else:
+                provenance.restore(plan.incoming)
+            return statements
+        if frame is not None:
+            if not any_escape:
+                statements.append(
+                    IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=frame.action_name)))
+                )
+                if frame.has_return_slot and not (plan.return_slot_managed or plan.return_slot_is_thread):
+                    statements.append(
+                        IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=frame.return_name)))
+                    )
+            else:
+                statements.extend(dispatch_stmts)
+        self._close_unreachable_end(plan, statements)
+        return statements
+
+    @staticmethod
+    def _close_unreachable_end(plan: TryCatchPlan, statements: list[IRStmt]) -> None:
+        """End with ``abort()`` a statement no source path leaves normally but
+        whose C may still fall through, after a return, break or continue
+        dispatch or a parked error's rethrow, so strict C sees no fall-through."""
+        if not plan.continuation_flows and IRStatementSequence(statements).may_fall_through():
+            statements.append(IRExprStmt(expr=IRCall(callee="abort", args=[], never_returns=True)))
 
     def _catch_bindings(self, node):
         if not node.catch_var:

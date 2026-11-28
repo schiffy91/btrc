@@ -1136,7 +1136,7 @@ class StatementLowerer implements ITryBodyLowering {
 		bool promoteBorrowed = managedReturn && !ownedValue;
 		Vector<IRNode> releases = [];
 		self.emitReturnRelease(returnedLocal, releases);
-		bool needsTemporary = releases.length > 0 || self.context.tryDepth > 0 || self.managedLifetime.returnCleanupMarker() != "" || promoteBorrowed;
+		bool needsTemporary = releases.length > 0 || (self.context.tryDepth > 0 && !self.managedLifetime.errorReturn) || self.managedLifetime.returnCleanupMarker() != "" || promoteBorrowed;
 		if (!needsTemporary) {
 			output.push(IRNode.returnStatement(self.exceptions.maybeLaunderReturn(value)));
 			return;
@@ -1210,6 +1210,11 @@ class StatementLowerer implements ITryBodyLowering {
 		Vector<IRNode> releases = [];
 		self.emitScopeRelease(toRelease, releases);
 		output.push(IRNode.assignment(IRNode.variable(frame.returnName), value));
+		if (movedBranchCName != "" && self.managedLifetime.errorReturn) {
+			/* D13: the branch local moves into the return slot, which then
+			 * holds the only reference (section 2.7). */
+			output.push(IRNode.assignment(IRNode.variable(movedBranchCName), IRNode.literal("NULL")));
+		}
 		if (movedOuterThreadCName != "") {
 			output.push(IRNode.assignment(IRNode.variable(movedOuterThreadCName), IRNode.literal("NULL")));
 		}
@@ -1272,7 +1277,7 @@ class StatementLowerer implements ITryBodyLowering {
 		bool managedReturn = self.managedValues.isManaged(resolvedBodyReturn) && self.context.currentReturnOwned;
 		Vector<IRNode> releases = [];
 		self.emitReturnRelease("", releases);
-		bool needsTemporary = releases.length > 0 || self.context.tryDepth > 0 || self.managedLifetime.returnCleanupMarker() != "";
+		bool needsTemporary = releases.length > 0 || (self.context.tryDepth > 0 && !self.managedLifetime.errorReturn) || self.managedLifetime.returnCleanupMarker() != "";
 		if (!needsTemporary) {
 			output.push(IRNode.returnStatement(self.exceptions.maybeLaunderReturn(value)));
 			return;

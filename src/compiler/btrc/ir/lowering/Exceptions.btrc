@@ -651,6 +651,11 @@ class ErrorGuardPlacement {
 		}
 		if (self.scope.unplaced(expression)) {
 			self.operands(expression, out);
+			UnwindSlot? slot = self.scope.retainedSlot(expression);
+			if (slot != null) {
+				self.retainThroughScratch(expression, slot, out);
+				return;
+			}
 			out.push(IRNode.expressionStatement(expression));
 			out.push(self.scope.guard(expression, self.stage(expression)));
 			return;
@@ -679,6 +684,21 @@ class ErrorGuardPlacement {
 		}
 		IRNode residue = self.value(expression, out);
 		if (!ErrorGuardPlacement.inert(residue)) { out.push(IRNode.expressionStatement(residue)); }
+	}
+
+	/* Slot rule 2 at a try retain (sections 2.5 and 2.8): the borrowed value
+	 * is out of its slot while the retain can fail, so a pad the failure
+	 * reaches never releases a reference nobody counted. s holds the value:
+	 * scratch = s; s = NULL; try_retain(scratch); <guard>; s = scratch;.
+	 * After a failure the slot stays NULL. */
+	private void retainThroughScratch(IRNode call, UnwindSlot slot, Vector<IRNode> out) {
+		string scratch = self.declare("__btrc_retain_scratch", slot.cType, out);
+		out.push(IRNode.assignment(IRNode.variable(scratch), IRNode.variable(slot.name)));
+		out.push(IRNode.assignment(IRNode.variable(slot.name), IRNode.literal("NULL")));
+		call.argsMut().set(0, IRNode.variable(scratch));
+		out.push(IRNode.expressionStatement(call));
+		out.push(self.scope.guard(call, self.stage(call)));
+		out.push(IRNode.assignment(IRNode.variable(slot.name), IRNode.variable(scratch)));
 	}
 
 	/* Place expression whose value is used; return what is left of it. */
@@ -829,8 +849,6 @@ class ExceptionLowerer {
 	 * innermost scope when firstSlot of its slots were declared (-1: all of
 	 * them; section 2.6). */
 	public void place(Vector<IRNode> statements, int start, int firstSlot) { self.placement.place(statements, start, firstSlot); }
-
-	class string tryUnsupported() { return "BTRC_ERROR_RETURN does not support try yet"; }
 
 	class string unwindArrayUnsupported() { return "BTRC_ERROR_RETURN does not support a runtime-sized array in a scope that unwinds yet"; }
 
@@ -1159,7 +1177,8 @@ class ExceptionLowerer {
 	public void emitReturnTryPop(Vector<IRNode> out) { self.emitTryPopDepth(self.context.tryDepth, out); }
 
 	public void emitTryPopDepth(int depth, Vector<IRNode> out) {
-		if (depth <= 0) { return; }
+		/* Under error returns a try statement has no frame and no registrations. */
+		if (depth <= 0 || self.managedLifetime.errorReturn) { return; }
 		/* Only discard cleanups if any were registered (mirrors the gate the
          * try's normal-exit tail uses); a try with no managed locals registers
          * none. */
@@ -1192,7 +1211,8 @@ class ExceptionLowerer {
      * runtime; only applied to managed class-pointer returns inside a try/catch.
      * Mirrors arc._maybe_launder_return. */
 	public IRNode maybeLaunderReturn(IRNode value) {
-		if (self.context.tryCatchDepth <= 0) { return value; }
+		/* Under error returns there is no setjmp to fold across. */
+		if (self.context.tryCatchDepth <= 0 || self.managedLifetime.errorReturn) { return value; }
 		if (self.context.currentReturnType == null) { return value; }
 		if (!self.managedValues.isManaged(self.cTypes.resolveBodyType(self.context.currentReturnType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
 			return value;
@@ -1302,10 +1322,6 @@ class ExceptionLowerer {
 	/* Lower try/catch to setjmp/longjmp boilerplate (mirrors
      * control_flow._lower_try_catch, common catch-present subset). */
 	public void lowerTryCatch(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow, ITryBodyLowering statements) {
-		if (self.managedLifetime.errorReturn) {
-			fprintf(stderr, "error: %s\n", ExceptionLowerer.tryUnsupported());
-			exit(1);
-		}
 		/* Mark that everything lowered for this construct (try body, catch,
          * finally) lives inside a try/catch, so class-pointer returns get
          * laundered against the gcc -O2 setjmp cross-branch miscompile (see
@@ -1317,17 +1333,22 @@ class ExceptionLowerer {
 	}
 
 	private void lowerTryCatchInner(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow, ITryBodyLowering statements) {
-		self.context.referenceHelper("__btrc_trycatch_globals");
-		self.context.referenceHelper("__btrc_push_try");
-		self.context.referenceHelper("__btrc_throw");
-		/* Its setjmp call makes helper materialization include <setjmp.h>. */
+		bool errorReturn = self.managedLifetime.errorReturn;
+		if (!errorReturn) {
+			self.context.referenceHelper("__btrc_trycatch_globals");
+			self.context.referenceHelper("__btrc_push_try");
+			self.context.referenceHelper("__btrc_throw");
+			/* Its setjmp call makes helper materialization include <setjmp.h>. */
+		}
 
 		bool finallyOnly = node.catchBlock == null && node.finallyBlock != null;
 		bool tryTerminates = finallyOnly && ControlFlowValidator.blockTerminates(node.tryBlock, self.controlFlow.targetedNames());
 		string pendingName = "";
 		string errorName = "";
 		if (finallyOnly) {
-			if (!tryTerminates) {
+			/* Under error returns the rethrow after a finally always reads the
+			 * pending flag, the shape Stage 5 recognizes (section 4.5). */
+			if (errorReturn || !tryTerminates) {
 				pendingName = self.context.freshTemporary("__btrc_finally_pending");
 			}
 			errorName = self.context.freshTemporary("__btrc_finally_error");
@@ -1380,16 +1401,33 @@ class ExceptionLowerer {
 				self.context.recordLocal(decl);
 				txStmts.push(decl);
 				returnDecl = decl;
+				if (errorReturn && returnSlotManaged && resolvedBodyReturn != null) {
+					/* D13: the return slot holds its own reference, as a slot of
+					 * the scope that holds the try statement (section 2.7). */
+					self.managedLifetime.cleanupSlotExpressions(decl, self.managedValues.runtimeType(resolvedBodyReturn));
+				} else if (errorReturn && returnSlotIsThread) {
+					self.managedLifetime.declareDirectSlot(decl, "__btrc_thread_free");
+				}
 			}
 			jumpFrame = TryJumpFrame(interceptReturn, interceptBreak, interceptContinue, hasReturnSlot, actionName, returnName, returnDecl, tryExitLabel, catchExitLabel, self.managedLifetime.managedScopeDepth(), self.managedLifetime.cleanupDepth(), self.managedLifetime.controlDepth(), callableFlow.scopeDepth());
 		}
 
 		CallableFlowSnapshot incoming = callableFlow.snapshot();
 
-		Vector<IRNode> pushTryArgs = [];
-		txStmts.push(IRNode.expressionStatement(IRNode.call("__btrc_push_try", pushTryArgs)));
+		/* Under error returns: the handler's entry label and the label after
+		 * it (section 2.7). */
+		string handlerLabel = "";
+		string resumeLabel = "";
+		if (errorReturn) {
+			handlerLabel = self.context.freshTemporary(finallyOnly ? "__btrc_finally_entry" : "__btrc_catch");
+			resumeLabel = self.context.freshTemporary(finallyOnly ? "__btrc_finally_body" : "__btrc_try_end");
+		} else {
+			Vector<IRNode> pushTryArgs = [];
+			txStmts.push(IRNode.expressionStatement(IRNode.call("__btrc_push_try", pushTryArgs)));
+		}
 
-		/* try block. */
+		/* try block. Under error returns its outermost scope continues at the
+		 * statement's handler. */
 		self.context.tryDepth = self.context.tryDepth + 1;
 		self.managedLifetime.pushControl("try");
 		if (jumpFrame != null) {
@@ -1398,7 +1436,10 @@ class ExceptionLowerer {
 			self.tryJumpStack.push(active);
 		}
 		CallableExceptionalCapture exceptionalCapture = callableFlow.beginExceptionalCapture(varTypes, self.analyzed.typedefTable);
+		if (errorReturn) { self.managedLifetime.pushHandler(); }
 		IRNode tryBody = statements.lowerBlock(node.tryBlock, varTypes, callableFlow);
+		Vector<IRNode> handlerJumps = [];
+		if (errorReturn) { handlerJumps = self.managedLifetime.popHandler(); }
 		CallableFlowSnapshot tryFlow = callableFlow.snapshot();
 		bool tryContinues = IRStatementSequence(tryBody.stmts()).mayFallThrough();
 		callableFlow.finishExceptionalCapture(exceptionalCapture);
@@ -1408,13 +1449,13 @@ class ExceptionLowerer {
 		self.context.tryDepth = self.context.tryDepth - 1;
 
 		Vector<IRNode> tryTail = [];
-		if (self.context.referencesHelper("__btrc_register_cleanup") || self.context.referencesHelper("__btrc_register_direct_cleanup")) {
+		if (!errorReturn && (self.context.referencesHelper("__btrc_register_cleanup") || self.context.referencesHelper("__btrc_register_direct_cleanup"))) {
 			self.context.referenceHelper("__btrc_discard_cleanups");
 			Vector<IRNode> dargs = [];
 			dargs.push(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
 			tryTail.push(IRNode.expressionStatement(IRNode.call("__btrc_discard_cleanups", dargs)));
 		}
-		tryTail.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+		if (!errorReturn) { tryTail.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))); }
 		if (jumpFrame != null && jumpFrame.tryExitUsed) {
 			TryJumpFrame active = jumpFrame;
 			Vector<IRNode> wrappedTry = [tryBody, IRNode.labelStatement(active.tryExitLabel)];
@@ -1434,8 +1475,11 @@ class ExceptionLowerer {
 		callableFlow.join(exceptionalFlows);
 		CallableFlowSnapshot exceptionalEntry = callableFlow.snapshot();
 
-		/* Pending-exception flag + message buffer, declared before the if. */
-		if (finallyOnly) {
+		/* Pending-exception flag + message buffer, declared before the if.
+		 * Under error returns a finally-only statement's error entry exists
+		 * only when an error reaches it. */
+		bool parked = finallyOnly && (!errorReturn || handlerJumps.length > 0);
+		if (parked) {
 			if (pendingName != "") {
 				txStmts.push(IRNode.variableDeclaration("bool", pendingName, IRNode.literal("false")));
 			}
@@ -1449,14 +1493,17 @@ class ExceptionLowerer {
 		bool catchContinues = true;
 		if (finallyOnly) {
 			Vector<IRNode> cstmts = [];
-			if (pendingName != "") {
-				cstmts.push(IRNode.assignment(IRNode.variable(pendingName), IRNode.literal("true")));
+			if (parked) {
+				if (pendingName != "") {
+					cstmts.push(IRNode.assignment(IRNode.variable(pendingName), IRNode.literal("true")));
+				}
+				Vector<IRNode> copyArgs = [];
+				copyArgs.push(IRNode.cast("char*", IRNode.variable(errorName)));
+				copyArgs.push(IRNode.sizeofExpression(IRNode.variable(errorName)));
+				copyArgs.push(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false));
+				cstmts.push(IRNode.expressionStatement(IRNode.call("__btrc_copy_error_message", copyArgs)));
+				if (errorReturn) { cstmts.push(self.caught()); }
 			}
-			Vector<IRNode> copyArgs = [];
-			copyArgs.push(IRNode.cast("char*", IRNode.variable(errorName)));
-			copyArgs.push(IRNode.sizeofExpression(IRNode.variable(errorName)));
-			copyArgs.push(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false));
-			cstmts.push(IRNode.expressionStatement(IRNode.call("__btrc_copy_error_message", copyArgs)));
 			catchBody = IRNode.block(cstmts);
 		} else if (node.catchBlock != null) {
 			Vector<IRNode> catchBindings = [];
@@ -1488,7 +1535,11 @@ class ExceptionLowerer {
 				active.inTryBranch = false;
 				self.tryJumpStack.push(active);
 			}
-			catchBody = statements.lowerBlockWithBindings(node.catchBlock, catchVarTypes, catchBindings, catchSourceNames, catchTypes, catchOwned, callableFlow, null, null);
+			/* Under error returns the catch body enters the handler after its
+			 * binding copied the message. */
+			Vector<IRNode>? catchPrologue = null;
+			if (errorReturn) { catchPrologue = [self.caught()]; }
+			catchBody = statements.lowerBlockWithBindings(node.catchBlock, catchVarTypes, catchBindings, catchSourceNames, catchTypes, catchOwned, callableFlow, null, catchPrologue);
 			catchFlow = callableFlow.snapshot();
 			if (jumpFrame != null) { self.tryJumpStack.pop(); }
 			catchContinues = IRStatementSequence(catchBody.stmts()).mayFallThrough();
@@ -1501,11 +1552,15 @@ class ExceptionLowerer {
 			self.context.restoreSourceBindings(catchSourceBindings);
 		}
 
-		IRNode frame = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_stack", false), IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
-		Vector<IRNode> setjmpArgs = [];
-		setjmpArgs.push(IRNode.fieldAccess(frame, "env", true));
-		IRNode tcIf = self.controlFlow.materializeConditional(ConditionalPlan(IRNode.binary(IRNode.call("setjmp", setjmpArgs), "==", IRNode.literal("0")), tryBody, catchBody));
-		txStmts.push(tcIf);
+		if (errorReturn) {
+			ExceptionLowerer.handledLayout(tryBody, catchBody, finallyOnly, handlerJumps, handlerLabel, resumeLabel, txStmts);
+		} else {
+			IRNode frame = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_stack", false), IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
+			Vector<IRNode> setjmpArgs = [];
+			setjmpArgs.push(IRNode.fieldAccess(frame, "env", true));
+			IRNode tcIf = self.controlFlow.materializeConditional(ConditionalPlan(IRNode.binary(IRNode.call("setjmp", setjmpArgs), "==", IRNode.literal("0")), tryBody, catchBody));
+			txStmts.push(tcIf);
+		}
 
 		Vector<CallableFlowSnapshot> continuationFlows = [];
 		if (tryContinues) { continuationFlows.push(tryFlow); }
@@ -1542,14 +1597,17 @@ class ExceptionLowerer {
 			Vector<IRNode> regStmts = [];
 			if (guardReturn && jumpFrame != null) {
 				TryJumpFrame active = jumpFrame;
-				retCleanupMarker = self.managedLifetime.pushCleanupScope();
+				/* Under error returns the slot is already a slot of the scope
+				 * holding the try statement (D13); here it is only an owner a
+				 * return, break or continue in the finally body releases. */
+				if (!errorReturn) { retCleanupMarker = self.managedLifetime.pushCleanupScope(); }
 				self.managedLifetime.pushManagedScope();
 				if (returnSlotManaged && self.context.currentReturnType != null) {
 					Node? resolvedRet = self.cTypes.resolveBodyType(self.context.currentReturnType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
 					if (resolvedRet != null) {
 						string runtimeType = self.managedValues.runtimeType(resolvedRet);
 						self.managedLifetime.registerManaged(active.returnName, active.returnName, runtimeType, resolvedRet, self.context.currentReturnCType);
-						if (self.context.exceptionsAreEnabled() && active.returnDecl != null) {
+						if (!errorReturn && self.context.exceptionsAreEnabled() && active.returnDecl != null) {
 							Vector<IRNode> scratch = [active.returnDecl];
 							self.managedLifetime.maybeRegisterCleanup(active.returnName, runtimeType, scratch);
 							int ri = 1;
@@ -1558,7 +1616,7 @@ class ExceptionLowerer {
 					}
 				} else {
 					self.managedLifetime.registerThread(active.returnName, active.returnName);
-					if (self.context.exceptionsAreEnabled() && active.returnDecl != null) {
+					if (!errorReturn && self.context.exceptionsAreEnabled() && active.returnDecl != null) {
 						self.context.referenceHelper("__btrc_thread_free");
 						Vector<IRNode> scratch = [active.returnDecl];
 						self.managedLifetime.maybeRegisterDirectCleanup(active.returnName, "__btrc_thread_free", scratch);
@@ -1573,7 +1631,9 @@ class ExceptionLowerer {
 			mutatedBindings = callableFlow.finishMutationCapture(finallyMutations);
 			finBody = fin;
 			finallyFallsThrough = IRStatementSequence(fin.stmts()).mayFallThrough();
-			if (guardReturn) {
+			if (guardReturn && errorReturn) {
+				self.managedLifetime.popManagedScope();
+			} else if (guardReturn) {
 				self.managedLifetime.popManagedScope();
 				bool markerActive = self.managedLifetime.cleanupScopeIsActive(retCleanupMarker);
 				bool markerReferenced = finallyFallsThrough || IRStatementSequence(fin.stmts()).referencesVariable(retCleanupMarker);
@@ -1629,6 +1689,11 @@ class ExceptionLowerer {
 		}
 
 		bool anyEscape = jumpFrame != null && (jumpFrame.returnFlows.length > 0 || jumpFrame.breakFlows.length > 0 || jumpFrame.continueFlows.length > 0);
+		if (errorReturn) {
+			self.materializeHandled(node, jumpFrame, finBody, finallyFallsThrough, anyEscape, returnSlotManaged || returnSlotIsThread, finallyOnly && handlerJumps.length > 0, pendingName, errorName, dispatchStmts, continuationFlows, finallyExit, mutatedBindings, incoming, txStmts, callableFlow);
+			for ts in txStmts { out.push(ts); }
+			return;
+		}
 		if (node.finallyBlock != null && finBody != null) {
 			if (jumpFrame != null && (!finallyFallsThrough || !anyEscape)) {
 				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.actionName))));
@@ -1697,5 +1762,99 @@ class ExceptionLowerer {
 			txStmts.push(IRNode.expressionStatement(abortCall));
 		}
 		for ts in txStmts { out.push(ts); }
+	}
+
+	/* __btrc_error_caught(): a handler's entry, after it copied the message
+	 * (section 2.7). */
+	private IRNode caught() {
+		self.context.referenceHelper("__btrc_error_caught");
+		self.context.referenceHelper("__btrc_tls_state");
+		Vector<IRNode> none = [];
+		return IRNode.expressionStatement(IRNode.call("__btrc_error_caught", none));
+	}
+
+	/* The body and its handler under error returns (section 2.7):
+	 * B; goto R; H: <handler>; R: where H is the catch block or a
+	 * finally-only statement's error entry. The jumps that leave the body's
+	 * outermost scope name H. A body that cannot fall through needs no
+	 * goto R and no R; a handler no error reaches is not emitted. */
+	class void handledLayout(IRNode tryBody, IRNode catchBody, bool finallyOnly, Vector<IRNode> handlerJumps, string handlerLabel, string resumeLabel, Vector<IRNode> out) {
+		out.push(tryBody);
+		if (handlerJumps.length == 0) { return; }
+		for jump in handlerJumps { jump.name = handlerLabel; }
+		Vector<IRNode> body = [tryBody];
+		bool fallsThrough = IRStatementSequence(body).mayFallThrough();
+		if (fallsThrough) { out.push(IRNode.gotoStatement(resumeLabel)); }
+		out.push(IRNode.labelStatement(handlerLabel));
+		if (finallyOnly) {
+			for statement in catchBody.stmts() { out.push(statement); }
+		} else {
+			out.push(catchBody);
+		}
+		if (fallsThrough) { out.push(IRNode.labelStatement(resumeLabel)); }
+	}
+
+	/* The rest of a try statement under error returns (section 2.7). The
+	 * finally body follows the layout. After it, a finally-only statement
+	 * whose error entry exists raises the parked message again when the flag
+	 * was pending, and jumps to the stage covering the statement; then the
+	 * return, break and continue dispatch. A throw in a catch leaves through
+	 * its own scope and skips the sibling finally. */
+	private void materializeHandled(Node node, TryJumpFrame? jumpFrame, IRNode? finBody, bool finallyFallsThrough, bool anyEscape, bool managedReturnSlot, bool parked, string pendingName, string errorName, Vector<IRNode> dispatchStmts, Vector<CallableFlowSnapshot> continuationFlows, CallableFlowSnapshot? finallyExit, Vector<string> mutatedBindings, CallableFlowSnapshot incoming, Vector<IRNode> txStmts, CallableFlowState callableFlow) {
+		if (node.finallyBlock != null && finBody != null) {
+			if (jumpFrame != null && (!finallyFallsThrough || !anyEscape)) {
+				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.actionName))));
+				if (jumpFrame.hasReturnSlot && !managedReturnSlot) {
+					txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.returnName))));
+				}
+			}
+			for fs in finBody.stmts() { txStmts.push(fs); }
+			if (finallyFallsThrough) {
+				if (parked) {
+					Vector<IRNode> rethrow = [];
+					self.raiseError(IRNode.cast("const char*", IRNode.variable(errorName)), rethrow);
+					txStmts.push(IRNode.ifStatement(IRNode.variable(pendingName), IRNode.block(rethrow), null));
+				}
+				for ds in dispatchStmts { txStmts.push(ds); }
+			} else if (parked) {
+				/* Nothing reads the flag after a finally body that cannot fall
+				 * through; the read goes beside its declaration, which code
+				 * after that body could not keep reachable. */
+				int position = 0;
+				while (position < txStmts.length && !(txStmts.get(position).kind == IRK_VAR_DECL && txStmts.get(position).name == pendingName)) { position = position + 1; }
+				txStmts.insert(position + 1, IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(pendingName))));
+			}
+			ExceptionLowerer.closeUnreachableEnd(continuationFlows.length > 0, txStmts);
+			if (continuationFlows.length > 0 && IRStatementSequence(txStmts).mayFallThrough() && finallyExit != null) {
+				CallableFlowSnapshot continuationEntry = callableFlow.merged(continuationFlows);
+				CallableFlowSnapshot projected = callableFlow.projectMutations(finallyExit, continuationEntry, mutatedBindings);
+				callableFlow.restore(projected);
+			} else {
+				callableFlow.restore(incoming);
+			}
+			return;
+		}
+		if (jumpFrame != null) {
+			if (!anyEscape) {
+				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.actionName))));
+				if (jumpFrame.hasReturnSlot && !managedReturnSlot) {
+					txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.returnName))));
+				}
+			} else {
+				for ds in dispatchStmts { txStmts.push(ds); }
+			}
+		}
+		ExceptionLowerer.closeUnreachableEnd(continuationFlows.length > 0, txStmts);
+	}
+
+	/* End with abort() a statement no source path leaves normally but whose
+	 * C may still fall through, after a return, break or continue dispatch
+	 * or a parked error's rethrow, so strict C sees no fall-through. */
+	class void closeUnreachableEnd(bool continues, Vector<IRNode> txStmts) {
+		if (continues || !IRStatementSequence(txStmts).mayFallThrough()) { return; }
+		Vector<IRNode> abortArgs = [];
+		IRNode abortCall = IRNode.call("abort", abortArgs);
+		((IRCallPayload)abortCall.payload).neverReturns = true;
+		txStmts.push(IRNode.expressionStatement(abortCall));
 	}
 }

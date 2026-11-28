@@ -778,6 +778,7 @@ class StatementLowerer:
                         node.catch_block,
                         provenance,
                         iteration_bindings=catch_bindings,
+                        body_prologue=self._exceptions.catch_prologue(),
                     )
             self._exceptions.prepare_finally(plan, provenance)
             if node.finally_block is not None:

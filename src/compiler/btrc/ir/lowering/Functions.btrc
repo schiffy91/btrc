@@ -34,6 +34,7 @@ class ScopeSnapshot {
 	public bool retOwned;
 	public int tryDepth;
 	public int trycatchDepth;
+	public bool destructorBody = false;
 	public Vector<string> borrowedLocalBindings;
 	public Vector<string> sourceLexicalBindings;
 	/* COPIES of the func-var-decl accumulator (the IRNode handles), so a lambda
@@ -141,6 +142,7 @@ class FunctionLowerer {
 		snap.retOwned = self.context.currentReturnOwned;
 		snap.tryDepth = self.context.tryDepth;
 		snap.trycatchDepth = self.context.tryCatchDepth;
+		snap.destructorBody = self.managedLifetime.destructorBody;
 		snap.lifetime = self.managedLifetime.isolate();
 		snap.jumps = self.controlFlow.isolateJumps();
 		snap.tryJumps = self.statements.isolateTryJumps();
@@ -164,6 +166,9 @@ class FunctionLowerer {
 		self.context.restoreSourceBindings(noSourceBindings);
 		self.context.tryDepth = 0;
 		self.context.tryCatchDepth = 0;
+		/* A lambda or thread entry lifted out of a destructor hook is a
+		 * function of its own: its retains take the plain form (section 2.8). */
+		self.managedLifetime.destructorBody = false;
 		self.context.currentReturnCType = retC;
 		self.context.currentReturnType = retType;
 		self.context.currentReturnOwned = true;
@@ -185,6 +190,7 @@ class FunctionLowerer {
 		self.context.currentReturnOwned = snap.retOwned;
 		self.context.tryDepth = snap.tryDepth;
 		self.context.tryCatchDepth = snap.trycatchDepth;
+		self.managedLifetime.destructorBody = snap.destructorBody;
 		self.resetExpressionInferenceMemo();
 	}
 
