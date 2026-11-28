@@ -2773,6 +2773,11 @@ class GpuTypedCallPlan:
     declared: int
     bindings: tuple[GpuBoundArgument, ...]
 
+    @property
+    def binds_resources(self) -> bool:
+        """Whether the pack calls a binding's driver* methods, which can raise."""
+        return any(binding.form != "uniform" for binding in self.bindings)
+
 
 @dataclass
 class GpuPendingCall:

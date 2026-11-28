@@ -174,6 +174,44 @@ int main() {
 )
 
 
+# The shape of GGUFHeader.read: a call's owned result returned through a
+# `finally` that closes a resource declared before the try, after an earlier
+# throw. The pad after the rethrow releases the return slot, not the branch's
+# return temporary, which is out of scope there.
+RETURN_CALL_THROUGH_FINALLY = (
+    TOKEN
+    + """
+class Resource {
+    public Resource() {}
+    public void close() { print("closed"); }
+}
+
+Token parse(Resource file, int n) {
+    if (n > 2) { throw "too big"; }
+    return new Token(n);
+}
+
+Token read(int n) {
+    if (n < 0) { throw "negative"; }
+    Resource file = new Resource();
+    try {
+        return parse(file, n);
+    } finally {
+        file.close();
+    }
+}
+
+int main() {
+    Token a = read(1);
+    print(f"a {a.id}");
+    try { read(3); } catch (string e) { print(f"caught {e}"); }
+    try { read(-1); } catch (string e) { print(f"caught {e}"); }
+    return 0;
+}
+"""
+)
+
+
 def compile_c(source: str, filename: str = "ErrorReturn.btrc") -> str:
     result = Compiler().compile(
         source,
@@ -333,6 +371,15 @@ def test_a_return_through_finally_releases_each_reference_once(c_compiler: str, 
         "release 5\ncaught from finally\n"
         "release 9\nrelease 1\n"
     )
+
+
+@pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
+def test_a_returned_call_through_finally_builds_and_releases_once(c_compiler: str, tmp_path: Path) -> None:
+    result = run(compile_c(RETURN_CALL_THROUGH_FINALLY), c_compiler, tmp_path)
+
+    assert (result.returncode, result.stderr) == (0, "")
+    assert result.stdout == "closed\na 1\nclosed\ncaught too big\ncaught negative\nrelease 1\n"
 
 
 # -- gate A5: retains by role (section 2.8) ----------------------------------

@@ -676,6 +676,13 @@ class CallTargetResolver {
 	 * types they bind, then packed (gpu-native.md 4.3): its signature keeps
 	 * the declared parameters and binds one synthetic parameter per binding
 	 * argument in place of the GPUArguments one. */
+	/* Whether `call` is a typed GPU call whose pack calls a binding's driver*
+	 * methods; those can raise, so its operands are evaluated before them (G3). */
+	public bool gpuCallBindsResources(Node call) {
+		string key = AstIdentity.key(call);
+		return self.gpuProgram.typedCalls.has(key) && self.gpuProgram.typedCalls.get(key).bindsResources();
+	}
+
 	public CallTarget resolve(Node call, Map<string, Node> variableTypes, CallableBoundaryContext boundary) {
 		CallTarget target = self.resolveTarget(call, variableTypes, boundary);
 		if (self.gpuProgram.typedCalls.length == 0) { return target; }

@@ -1,0 +1,13 @@
+import ./Bindings.btrc;
+
+@gpu compute void halve(ElementIndex element, float factor, ReadWriteBuffer<float> output) { output[element.index] = output[element.index] * factor; }
+
+int main() {
+	var batch = GPUCommandBatch();
+	int count = 16;
+	var output = new GPUBuffer<float>(8);
+	/* The count is a call (`__btrc_div`) evaluated before the pack's guarded driverBuffer call. */
+	batch.dispatch(halve, count / 2, 0.5f, output);
+	print(f"{batch.dispatched}");
+	return 0;
+}

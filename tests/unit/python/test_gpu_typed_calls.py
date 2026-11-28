@@ -114,6 +114,16 @@ def test_argument_packs_run_as_strict_c11(c_compiler: str, name: str, tmp_path: 
     assert run_c(reference_c(name), [c_compiler], tmp_path) == OUTPUT[name]
 
 
+@requires_host_c_compiler
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
+def test_computed_operands_are_evaluated_before_the_pack(c_compiler: str, tmp_path: Path) -> None:
+    # The pack's driver* calls can raise, so the division before it is held in a temporary (G3).
+    source = reference_c("ComputedCount")
+    (call,) = binding_lines(source)
+    assert "__btrc_div(" not in call
+    assert run_c(source, [c_compiler], tmp_path) == "8\n"
+
+
 def test_specialization_declared_widths() -> None:
     path = SOURCES / "SpecializationWidths.btrc"
     result = Compiler().compile(path.read_text(), str(path), CompilerOptions(use_cache=False, gpu_target="msl"))

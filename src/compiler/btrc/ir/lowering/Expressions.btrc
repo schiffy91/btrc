@@ -528,7 +528,10 @@ class ExpressionLowerer {
 		bool materializeEffectfulCallee = plan.receiver != null && plan.receiver == plan.call.callee && self.operandPlanner.hasEffect(plan.receiver, self.context.ownershipEnvironment(varTypes));
 		/* Mutex get/set always stage their receiver and payload, as the typed synchronization path does in the reference. */
 		bool mutexBoundary = plan.call.callee != null && plan.call.callee.kind == NK_FIELD_ACCESS_EXPR && (plan.call.callee.field == "get" || plan.call.callee.field == "set") && plan.receiverType != null && self.managedValues.isMutex(self.cTypes.resolveBodyType(plan.receiverType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
-		plan.forceOrder = mutexBoundary || languageCall && (materializeEffectfulCallee || (self.callOwnership.requiresOrder(plan.receiver, plan.operands, self.context.ownershipEnvironment(varTypes)) && plan.operands.length + (plan.receiver == null ? 0 : 1) > 1));
+		/* A typed GPU call's pack calls driver* methods that can raise, so its
+		 * operands are evaluated into temporaries before them (G3). */
+		bool gpuResources = self.callTargets.gpuCallBindsResources(plan.call);
+		plan.forceOrder = mutexBoundary || gpuResources || languageCall && (materializeEffectfulCallee || (self.callOwnership.requiresOrder(plan.receiver, plan.operands, self.context.ownershipEnvironment(varTypes)) && plan.operands.length + (plan.receiver == null ? 0 : 1) > 1));
 	}
 
 	private IRNode lowerDefaultArgumentCall(Node call, OwnershipCallPlan plan, OwnershipCallOperand operand, Map<string, Node> varTypes, CallableFlowState callableFlow) {

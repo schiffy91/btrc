@@ -22,6 +22,7 @@ from tests.unit.python.test_error_return_codegen_contracts import (
     INTERFACE_DISPATCH,
     PLACEMENT_ROWS,
     QSORT_COMPARATOR,
+    RETURN_CALL_THROUGH_FINALLY,
     RETURN_THROUGH_FINALLY,
     RUNTIME_ARRAY,
     THREAD_ENTRY_THROWS,
@@ -177,7 +178,12 @@ def test_both_compilers_lower_try_alike(immutable_btrcc: Path, program: str) -> 
 
 @pytest.mark.parametrize(
     "name, text",
-    [("Try", TRY), ("ReturnThroughFinally", RETURN_THROUGH_FINALLY), ("NestedTry", e2_source(e2_cases()))],
+    [
+        ("Try", TRY),
+        ("ReturnThroughFinally", RETURN_THROUGH_FINALLY),
+        ("ReturnCallThroughFinally", RETURN_CALL_THROUGH_FINALLY),
+        ("NestedTry", e2_source(e2_cases())),
+    ],
 )
 def test_both_compilers_emit_the_same_handlers(immutable_btrcc: Path, tmp_path: Path, name: str, text: str) -> None:
     source = tmp_path / f"{name}.btrc"

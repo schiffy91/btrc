@@ -848,6 +848,9 @@ class ExpressionLowerer:
             projection_storage
             or first_default is not None
             or promote_result
+            # A typed GPU call's pack calls driver* methods that can raise, so its
+            # operands are evaluated into temporaries before them (G3).
+            or (plan.gpu_call is not None and plan.gpu_call.binds_resources)
             or self._operand_order.operands_require_order(nodes)
             or any(row[4] or row[5] or row[6] or pins[index] for index, row in enumerate(rows))
         )

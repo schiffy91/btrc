@@ -3307,6 +3307,12 @@ class GpuTypedCallPlan {
 		self.declared = declared;
 		self.bindings = bindings;
 	}
+
+	/* Whether the pack calls a binding's driver* methods, which can raise. */
+	public bool bindsResources() {
+		for binding in self.bindings { if (binding.form != "uniform") { return true; } }
+		return false;
+	}
 }
 
 /* One argument of a typed GPU call and the type ordinary analysis inferred
