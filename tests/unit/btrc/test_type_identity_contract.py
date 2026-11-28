@@ -1,4 +1,4 @@
-"""Self-hosted parity for canonical recursive TypeExpr identity."""
+"""Canonical recursive type identity in the self-hosted syntax and GPU catalogs."""
 
 from __future__ import annotations
 
@@ -23,6 +23,13 @@ pytestmark = pytest.mark.skipif(
     host_c_compiler() is None,
     reason="needs a C compiler",
 )
+
+
+def test_gpu_catalog_types_compare_by_value(reference_driver) -> None:
+    probe = reference_driver(Path(__file__).with_name("fixtures") / "GpuCatalogValues.btrc")
+    result = run_in_repo([str(probe)], timeout=30)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "PASS: GPU catalog equality"
 
 
 def _struct_body(source: str, name: str) -> str:

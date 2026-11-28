@@ -990,7 +990,7 @@ class GpuAnalyzer {
 	private GpuType? elementType(Node resolved, bool allowAtomic) {
 		if (resolved.base == "Atomic" && resolved.genericArgs().length == 1) {
 			GpuType? inner = self.catalog.valueType(self.resolveAlias(resolved.genericArgs().get(0)).base);
-			if (allowAtomic && inner != null && (inner.equals(GpuType.intType()) || inner.equals(GpuType.uintType()))) { return GpuType.atomicOf(inner.scalar); }
+			if (allowAtomic && inner != null && (inner == GpuType.intType() || inner == GpuType.uintType())) { return GpuType.atomicOf(inner.scalar); }
 			return null;
 		}
 		if (resolved.genericArgs().length > 0) { return null; }
@@ -1375,7 +1375,7 @@ class GpuAnalyzer {
 				position = member.type;
 			}
 		}
-		if (positions != 1 || position == null || !position.equals(GpuType.vectorOf("f32", 4))) { return null; }
+		if (positions != 1 || position == null || position != GpuType.vectorOf("f32", 4)) { return null; }
 		return info;
 	}
 
@@ -1445,7 +1445,7 @@ class GpuAnalyzer {
 		entry.params.get(0).role = "input";
 		entry.interfaceStruct = info.cName;
 		GpuType? output = self.plainValueType(declaration.returnType);
-		bool legal = output != null && output.equals(GpuType.vectorOf("f32", 4));
+		bool legal = output != null && output == GpuType.vectorOf("f32", 4);
 		if (output != null && output.kind == "struct") {
 			Vector<GpuFieldLayout> targets = self.structInfo(output).fields;
 			legal = targets.length >= 1 && targets.length <= self.catalog.limit("color_targets");
@@ -1482,7 +1482,7 @@ class GpuAnalyzer {
 		for parameter in entry.params {
 			if (parameter.role == "uniform") {
 				parameter.uniformField = block.fields.length;
-				GpuType stored = parameter.type.equals(GpuType.boolType()) ? GpuType.uintType() : parameter.type;
+				GpuType stored = parameter.type == GpuType.boolType() ? GpuType.uintType() : parameter.type;
 				block.fields.push(GpuFieldLayout(parameter.safeName, parameter.name, stored));
 			}
 		}
@@ -1516,7 +1516,7 @@ class GpuAnalyzer {
 				features = features | self.structFeatures(parameter.type);
 			} else if (parameter.role == "uniform") {
 				if (parameter.type.kind == "struct") { features = features | self.structFeatures(parameter.type); }
-				if (!parameter.type.equals(GpuType.boolType())) { features = features | self.catalog.features(parameter.type, parameter.type.kind != "struct"); }
+				if (parameter.type != GpuType.boolType()) { features = features | self.catalog.features(parameter.type, parameter.type.kind != "struct"); }
 			}
 		}
 		entry.slots = slot;
@@ -1938,7 +1938,7 @@ class GpuBodyTyper {
 		GpuNode? selector = self.value(statement.valueNode);
 		GpuNode node = GpuNode.leaf("switch", statement.line);
 		if (selector == null) { return node; }
-		if (!selector.type.equals(GpuType.intType()) && !selector.type.equals(GpuType.uintType())) {
+		if (selector.type != GpuType.intType() && selector.type != GpuType.uintType()) {
 			self.error(f"a switch selects on int or uint, not '{self.catalog.typeName(selector.type)}'", statement.valueNode);
 			return node;
 		}
@@ -2071,7 +2071,7 @@ class GpuBodyTyper {
 	}
 
 	private GpuNode toBool(GpuNode node, Node expression) {
-		if (node.type.equals(GpuType.boolType())) { return node; }
+		if (node.type == GpuType.boolType()) { return node; }
 		if (!node.type.isNumericScalar()) {
 			self.error(f"cannot convert '{self.catalog.typeName(node.type)}' to 'bool'", expression);
 			return GpuNode.constant(GpuType.boolType(), "false", 0);
@@ -2083,18 +2083,18 @@ class GpuBodyTyper {
 	}
 
 	private GpuNode zero(GpuType scalarType) {
-		if (scalarType.equals(GpuType.boolType())) { return GpuNode.constant(scalarType, "false", 0); }
+		if (scalarType == GpuType.boolType()) { return GpuNode.constant(scalarType, "false", 0); }
 		if (scalarType.scalar == "f32") { return GpuNode.constant(scalarType, GpuLiterals.floatText(0.0), 0); }
 		return GpuNode.constant(scalarType, GpuLiterals.integerText(0LL, scalarType.scalar), 0);
 	}
 
 	/* An implicit conversion as in a C assignment; scalars convert, nothing else does. */
 	private GpuNode? convert(GpuNode node, GpuType target, Node expression) {
-		if (node.type.equals(target)) { return node; }
-		if (target.equals(GpuType.boolType()) && node.type.isNumericScalar()) { return self.toBool(node, expression); }
+		if (node.type == target) { return node; }
+		if (target == GpuType.boolType() && node.type.isNumericScalar()) { return self.toBool(node, expression); }
 		if (target.isScalar() && node.type.isScalar()) {
 			GpuNode source = node;
-			if (target.isStorageOnly() && !node.type.equals(GpuType.floatType())) {
+			if (target.isStorageOnly() && node.type != GpuType.floatType()) {
 				GpuNode? widened = self.convert(node, GpuType.floatType(), expression);
 				if (widened != null) { source = widened; }
 			}
@@ -2383,7 +2383,7 @@ class GpuBodyTyper {
 		GpuNode leftOperand = left;
 		GpuNode rightOperand = right;
 		if (left.type.isScalar()) {
-			if (!left.type.equals(vector.component())) {
+			if (left.type != vector.component()) {
 				self.noOperator(spelling, left.type, right.type, node);
 				return null;
 			}
@@ -2391,13 +2391,13 @@ class GpuBodyTyper {
 			leftOperand = GpuNode.unary("splat", vector, left, left.line);
 		}
 		if (right.type.isScalar()) {
-			if (!right.type.equals(vector.component())) {
+			if (right.type != vector.component()) {
 				self.noOperator(spelling, leftOperand.type, right.type, node);
 				return null;
 			}
 			rightOperand = GpuNode.unary("splat", vector, right, right.line);
 		}
-		if (!leftOperand.type.equals(rightOperand.type)) {
+		if (leftOperand.type != rightOperand.type) {
 			self.noOperator(spelling, leftOperand.type, rightOperand.type, node);
 			return null;
 		}
@@ -2419,7 +2419,7 @@ class GpuBodyTyper {
 
 	private GpuNode? scalarOperate(string op, string spelling, GpuNode left, GpuNode right, Node node) {
 		int line = node.line;
-		if ((op == "eq" || op == "ne") && left.type.equals(GpuType.boolType()) && right.type.equals(GpuType.boolType())) {
+		if ((op == "eq" || op == "ne") && left.type == GpuType.boolType() && right.type == GpuType.boolType()) {
 			GpuNode compare = GpuNode.binary("compare", GpuType.boolType(), left, right, line);
 			compare.text = op;
 			return compare;
@@ -2470,19 +2470,19 @@ class GpuBodyTyper {
 	private GpuNode? matrixOperate(string op, string spelling, GpuNode left, GpuNode right, Node node) {
 		int line = node.line;
 		bool both = left.type.isMatrix() && right.type.isMatrix();
-		if ((op == "add" || op == "sub") && both && left.type.equals(right.type)) {
+		if ((op == "add" || op == "sub") && both && left.type == right.type) {
 			GpuNode result = GpuNode.binary("binary", left.type, left, right, line);
 			result.text = op;
 			return result;
 		}
 		if (op == "mul") {
 			/* op "matmul": the linear-algebra product; the type is the result's. */
-			if (both && left.type.equals(right.type)) { return GpuNode.binary("matmul", left.type, left, right, line); }
-			if (left.type.isMatrix() && right.type.equals(left.type.column())) { return GpuNode.binary("matmul", right.type, left, right, line); }
-			if (right.type.isMatrix() && left.type.equals(right.type.column())) { return GpuNode.binary("matmul", left.type, left, right, line); }
+			if (both && left.type == right.type) { return GpuNode.binary("matmul", left.type, left, right, line); }
+			if (left.type.isMatrix() && right.type == left.type.column()) { return GpuNode.binary("matmul", right.type, left, right, line); }
+			if (right.type.isMatrix() && left.type == right.type.column()) { return GpuNode.binary("matmul", left.type, left, right, line); }
 			/* op "scale": the children are the matrix and the float, in that order. */
-			if (left.type.isMatrix() && right.type.equals(GpuType.floatType())) { return GpuNode.binary("scale", left.type, left, right, line); }
-			if (right.type.isMatrix() && left.type.equals(GpuType.floatType())) { return GpuNode.binary("scale", right.type, right, left, line); }
+			if (left.type.isMatrix() && right.type == GpuType.floatType()) { return GpuNode.binary("scale", left.type, left, right, line); }
+			if (right.type.isMatrix() && left.type == GpuType.floatType()) { return GpuNode.binary("scale", right.type, right, left, line); }
 		}
 		self.noOperator(spelling, left.type, right.type, node);
 		return null;
@@ -2496,7 +2496,7 @@ class GpuBodyTyper {
 		if (whenTrue == null || whenFalse == null) { return null; }
 		GpuNode first = whenTrue;
 		GpuNode second = whenFalse;
-		if (!first.type.equals(second.type)) {
+		if (first.type != second.type) {
 			GpuType? common = null;
 			if (first.type.isScalar() && second.type.isScalar()) { common = self.commonType(first.type, second.type); }
 			if (common == null) {
@@ -2609,7 +2609,7 @@ class GpuBodyTyper {
 		GpuNode? computed = self.operate(op, spelling, read, value, expression);
 		if (computed == null) { return null; }
 		GpuNode? result = computed.type.isScalar() ? self.convert(computed, target.type, expression) : computed;
-		if (result == null || !result.type.equals(target.type)) {
+		if (result == null || result.type != target.type) {
 			if (result != null) { self.noOperator(expression.op, target.type, value.type, expression); }
 			return null;
 		}
@@ -2806,7 +2806,7 @@ class GpuBodyTyper {
 	private GpuNode? indexValue(Node expression) {
 		GpuNode? node = self.value(expression);
 		if (node == null) { return null; }
-		if (!node.type.equals(GpuType.intType()) && !node.type.equals(GpuType.uintType())) {
+		if (node.type != GpuType.intType() && node.type != GpuType.uintType()) {
 			self.error(f"an index is int or uint, not '{self.catalog.typeName(node.type)}'", expression);
 			return null;
 		}
@@ -2964,7 +2964,7 @@ class GpuBodyTyper {
 		for (int index = 0; index < arguments.length; index++) {
 			GpuNode argument = arguments.get(index);
 			GpuType expected = match.params.get(index);
-			if (!argument.type.equals(expected) && expected.isVector() && argument.type.equals(expected.component())) {
+			if (argument.type != expected && expected.isVector() && argument.type == expected.component()) {
 				converted.push(GpuNode.unary("splat", expected, argument, argument.line));
 			} else {
 				GpuNode? value = self.convert(argument, expected, call);
@@ -2974,7 +2974,7 @@ class GpuBodyTyper {
 		}
 		/* A row whose last parameter is a scalar blend factor is formatted
 		 * through the all-vector row: the factor is splatted. */
-		if (match.signature > 0 && match.params.length > 0 && match.params.get(0).isVector() && match.params.get(match.params.length - 1).equals(GpuType.floatType())) {
+		if (match.signature > 0 && match.params.length > 0 && match.params.get(0).isVector() && match.params.get(match.params.length - 1) == GpuType.floatType()) {
 			int last = converted.length - 1;
 			converted.set(last, GpuNode.unary("splat", match.params.get(0), converted.get(last), call.line));
 		}
@@ -3195,7 +3195,7 @@ class GpuBodyTyper {
 				return GpuNode.unary("splat", target, value, line);
 			}
 			if (arguments.length == 1 && first.type.isVector() && first.type.rows == target.rows) {
-				if (first.type.equals(target)) { return first; }
+				if (first.type == target) { return first; }
 				return GpuNode.unary("convert", target, first, line);
 			}
 			bool allScalar = true;
@@ -3251,7 +3251,7 @@ class GpuBodyTyper {
 		}
 		bool columns = arguments.length == target.columns;
 		for argument in arguments {
-			if (!argument.type.equals(column)) { columns = false; }
+			if (argument.type != column) { columns = false; }
 		}
 		if (columns) {
 			GpuNode node = GpuNode("construct", target, line);
@@ -3698,7 +3698,7 @@ class GpuTypedCalls {
 		if (parameter.kind == "buffer") {
 			if (canonical != null && canonical.base == row.binds && canonical.genericArgs().length == 1) {
 				GpuType? element = analyzer.valueType(canonical.genericArgs().get(0), true);
-				if (element != null && element.equals(parameter.type) && !canonical.isNullable && !canonical.isArray) { return GpuBoundArgument(position, "buffer", actual, slot.targetStages, slot.targetParameters, 0); }
+				if (element != null && element == parameter.type && !canonical.isNullable && !canonical.isArray) { return GpuBoundArgument(position, "buffer", actual, slot.targetStages, slot.targetParameters, 0); }
 			}
 			Node erased = SemanticTypeSystem.primitive(self.catalog.typedCallName("erased_buffer"));
 			erased.pointerDepth = 1;
