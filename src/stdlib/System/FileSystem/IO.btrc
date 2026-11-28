@@ -112,6 +112,13 @@ class FileSnapshot {
 
 	public long long size() { return self._size; }
 
+	/* The file system that holds the entry (st_dev; the volume serial number
+	 * on Windows). Two entries on one device can be renamed into each other. */
+	public unsigned long long device() { return self._device; }
+
+	/* The entry's number on its device (st_ino; the file index on Windows). */
+	public unsigned long long inode() { return self._inode; }
+
 	public bool modifiedAfter(FileSnapshot other) { return self._modifiedSeconds > other._modifiedSeconds || (self._modifiedSeconds == other._modifiedSeconds && self._modifiedNanoseconds > other._modifiedNanoseconds); }
 
 	public bool sameObject(FileSnapshot other) { return other != null && self._device == other._device && self._inode == other._inode; }

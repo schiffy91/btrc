@@ -590,9 +590,10 @@ directory listings stream, so a compilation scales with the memory and file
 descriptors the host actually provides; genuine filesystem and allocation
 failures are reported as diagnostics.
 
-Explicit imports are always resolved. `--no-stdlib` only disables the implicit
-stdlib composition used by `--relaxed-imports`; it has no effect on normal
-strict-mode imports. See the normative
+Explicit imports are always resolved. `--no-stdlib` composes no stdlib
+implicitly: in strict mode it turns the Core prelude off, so the file imports
+`Vector`, `Strings` and every other stdlib module it names, and under
+`--relaxed-imports` it turns the whole-stdlib composition off. See the normative
 [import and compilation-unit contract](docs/language/imports.md) for visibility,
 deduplication, source-macro, enum-member, and compatibility semantics.
 

@@ -576,6 +576,10 @@ class ImportReference:
     tag: bool = False
 
 
+# Appended when the name's module is in the Core prelude that --no-stdlib turned off.
+PRELUDE_DISABLED_HINT = " (the Core prelude supplies it, but --no-stdlib turns the prelude off)"
+
+
 @dataclass(frozen=True)
 class ImportVisibilityFailure:
     """One reference whose defining source is not reachable."""
@@ -585,13 +589,18 @@ class ImportVisibilityFailure:
     owner_file: str
     line: int
     col: int
+    # The Core prelude would supply the name, but --no-stdlib turned it off.
+    prelude_disabled: bool = False
 
     @property
     def message(self) -> str:
-        return (
+        message = (
             f"'{self.name}' is defined in {os.path.basename(self.owner_file)} but "
             f"{os.path.basename(self.source_file)} does not import it"
         )
+        if self.prelude_disabled:
+            message += PRELUDE_DISABLED_HINT
+        return message
 
     def as_diagnostic(self) -> tuple[str, int, int]:
         return self.message, self.line, self.col
@@ -746,11 +755,16 @@ class ImportVisibilityChecker:
         *,
         external_symbol_files: Mapping[str, Iterable[str]] | None = None,
         tag_owner_files: Iterable[str] | None = None,
+        disabled_prelude_files: Iterable[str] = (),
     ) -> None:
         self.program = program
         self.provenance = provenance
         self.graph = graph
         self.external_symbol_files = external_symbol_files or {}
+        # The prelude modules --no-stdlib left out, for the failure message.
+        self.disabled_prelude_files = frozenset(
+            SourceDependencyGraph.canonical_file(path) for path in disabled_prelude_files
+        )
         # The files whose types can own a C tag. A compiler's program is
         # exactly its sources; an editor composes the whole stdlib for
         # completion and names the files the active program really contains.
@@ -923,6 +937,7 @@ class ImportVisibilityChecker:
                         owner_file=sorted(declaring)[0],
                         line=reference.line,
                         col=reference.col,
+                        prelude_disabled=bool(declaring & self.disabled_prelude_files),
                     )
                 )
         return failures

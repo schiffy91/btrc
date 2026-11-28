@@ -1167,6 +1167,8 @@ class FeResolvedSource {
 	public Vector<FeLine> userLines;
 	public FeDependencyGraph dependencies;
 	public bool strictImports;
+	/* --no-stdlib turned the strict-mode Core prelude off. */
+	public bool preludeDisabled = false;
 	public int stdlibLineCount;
 	public string rootSourcePath;
 	public FeStdlibRootSnapshot stdlibSnapshot;

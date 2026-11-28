@@ -195,6 +195,28 @@ def test_build_package_writes_verified_archive_artifacts(tmp_path):
     assert "BTRC_PKG_METRIC_LIB_H" in (archive_dir / "metric_lib.h").read_text(encoding="utf-8")
 
 
+def test_build_package_applies_the_core_prelude(tmp_path):
+    """A package module names prelude types without importing them, as a program's modules do."""
+    package = tmp_path / "tally"
+    package.mkdir()
+    (package / "btrc.toml").write_text(
+        'manifest-version = 1\n\n[package]\nname = "tally"\nexports = ["Tally"]\n', encoding="utf-8"
+    )
+    (package / "Tally.btrc").write_text(
+        "class Tally {\n"
+        "    public Vector<int> items = [];\n"
+        '    public string summary() { return Strings.join(["n", f"{self.items.length}"], "="); }\n'
+        "}\n",
+        encoding="utf-8",
+    )
+    archive_dir = tmp_path / "tally-archive"
+    result = _archive_compiler().build_package_archive(str(package), str(archive_dir))
+    assert result.failure is None, result.failure
+    assert (
+        "Tally_summary" in PackageArtifactRepository().load(str(archive_dir), Compiler.select_target(None))["functions"]
+    )
+
+
 def test_package_archive_links_static_and_shared_matching_inline(tmp_path):
     lib_dir, _, app_main = _write_sample_workspace(tmp_path)
     archive_dir = tmp_path / "pkg-archive"

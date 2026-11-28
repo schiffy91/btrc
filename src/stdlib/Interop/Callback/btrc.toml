@@ -15,7 +15,6 @@ language = "c"
 standard = "c11"
 symbols = [
 	"pthread_t",
-	"pthread_mutex_t",
 	"pthread_self",
 	"pthread_equal",
 	"pthread_mutex_init",
@@ -25,3 +24,10 @@ symbols = [
 	"sched_yield",
 	"btrcCallbackSleepMicros",
 ]
+
+# glibc declares nanosleep only under a POSIX feature macro.
+[[native.defines]]
+name = "_GNU_SOURCE"
+value = "1"
+modules = ["Callback"]
+os = ["android", "linux"]

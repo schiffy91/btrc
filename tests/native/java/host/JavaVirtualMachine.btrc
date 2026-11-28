@@ -11,6 +11,8 @@
  * destroyed.
  */
 
+import Library.Core.Collections.Vector;
+
 class JavaVirtualMachine {
 	/* Starts the host VM with `options`, such as "-Xcheck:jni" or
 	 * "-Djava.class.path=classes". A process runs at most one VM, so this

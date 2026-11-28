@@ -196,7 +196,7 @@ os = ["windows"]
 [[native.defines]]
 name = "_GNU_SOURCE"
 value = "1"
-modules = ["Unix.PosixFileSystemProvider"]
+modules = ["Unix.IOHostProvider", "Unix.PosixFileSystemProvider"]
 os = ["android", "linux"]
 
 [[native.bindings]]

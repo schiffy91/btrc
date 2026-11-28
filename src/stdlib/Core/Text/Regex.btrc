@@ -20,8 +20,12 @@
 //! - `fullMatch` is anchored: the match must cover the whole text.
 //! - `findAll`, `replace` and `replaceAll` walk non-overlapping matches from
 //!   left to right. After an empty match the walk moves on one byte.
-//! - An invalid pattern never crashes. Each call returns its empty result
-//!   instead: false, -1, "", an empty vector, or the text unchanged.
+//! - `Regex`'s members throw for a pattern that does not compile, naming the
+//!   pattern and the engine's reason. `isValid` and `compileError` check a
+//!   pattern without throwing. A null pattern or text is not an error: the
+//!   call returns its empty result.
+//! - `CompiledRegex` does not throw: an invalid pattern makes `isValid`
+//!   false, and every match then fails.
 //! - Replacement text is inserted literally: `\1` and `&` are not expanded.
 //!
 //! @example
@@ -34,6 +38,10 @@
 //!     var numbers = Regex.findAll("[0-9]+", text);
 //!     if (numbers.length != 2 || numbers.get(1) != "4") { return 1; }
 //!     if (Regex.replaceAll("[0-9]+", text, "N") != "id=N, id=N") { return 1; }
+//!     if (Regex.isValid("[")) { return 1; }
+//!     bool rejected = false;
+//!     try { Regex.matches("[", text); } catch (string error) { rejected = error.startsWith("Invalid regular expression '['"); }
+//!     if (!rejected) { return 1; }
 
 import Library.Core.Collections.Vector;
 import Library.Core.Text.StringBuilder;
@@ -48,16 +56,54 @@ import Library.Core.Text.Strings;
 ///
 /// @see CompiledRegex
 class Regex {
+	/// Whether `pattern` is a valid POSIX extended regular expression.
+	///
+	/// @param pattern the expression to check
+	/// @returns false for a null pattern or one that does not compile
+	/// @see compileError
+	class bool isValid(string pattern) { return Regex.compileError(pattern) == null; }
+
+	/// The engine's reason that `pattern` does not compile.
+	///
+	/// The text comes from the C library's `regerror`, so its wording differs
+	/// between C libraries.
+	///
+	/// @param pattern the expression to check
+	/// @returns null when the pattern compiles; "the pattern is null" for a
+	/// null pattern
+	class string? compileError(string pattern) {
+		if (pattern == null) { return "the pattern is null"; }
+		regex_t re;
+		int status = regcomp(&re, pattern, REG_EXTENDED);
+		if (status == 0) {
+			regfree(&re);
+			return null;
+		}
+		char reason[256];
+		regerror(status, &re, reason, (size_t)256);
+		return Strings.copy(reason);
+	}
+
+	/// The message the other members throw for a pattern that does not
+	/// compile: `Invalid regular expression '<pattern>': <reason>`.
+	///
+	/// @param pattern the expression that failed
+	/// @returns the message, with the reason `compileError` gives
+	class string invalidPattern(string pattern) {
+		string reason = Regex.compileError(pattern) ?? "it does not compile";
+		return f"Invalid regular expression '{pattern}': {reason}";
+	}
+
 	/// Whether `pattern` matches anywhere in `text`.
 	///
 	/// @param pattern a POSIX extended regular expression
 	/// @param text the text to search
-	/// @returns false when there is no match, when the pattern is invalid, or
-	/// when either argument is null
+	/// @returns false when there is no match or when either argument is null
+	/// @throws when the pattern does not compile
 	class bool matches(string pattern, string text) {
 		if (pattern == null || text == null) { return false; }
 		regex_t re;
-		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return false; }
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { throw Regex.invalidPattern(pattern); }
 		int res = regexec(&re, text, 0, NULL, 0);
 		regfree(&re);
 		return res == 0;
@@ -71,12 +117,13 @@ class Regex {
 	/// @param pattern a POSIX extended regular expression
 	/// @param text the text to test
 	/// @returns false when the match does not start at 0 and end at the text's
-	/// length, when the pattern is invalid, or when either argument is null
+	/// length, or when either argument is null
+	/// @throws when the pattern does not compile
 	class bool fullMatch(string pattern, string text) {
 		if (pattern == null || text == null) { return false; }
 		int textLength = Strings.checkedLength(text);
 		regex_t re;
-		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return false; }
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { throw Regex.invalidPattern(pattern); }
 		regmatch_t m[1];
 		int res = regexec(&re, text, 1, m, 0);
 		bool ok = false;
@@ -93,13 +140,14 @@ class Regex {
 	///
 	/// @param pattern a POSIX extended regular expression
 	/// @param text the text to search
-	/// @returns the offset, or -1 when there is no match, when the pattern is
-	/// invalid, or when either argument is null
+	/// @returns the offset, or -1 when there is no match or when either
+	/// argument is null
+	/// @throws when the pattern does not compile
 	class int find(string pattern, string text) {
 		if (pattern == null || text == null) { return -1; }
 		int textLength = Strings.checkedLength(text);
 		regex_t re;
-		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return -1; }
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { throw Regex.invalidPattern(pattern); }
 		regmatch_t m[1];
 		int res = regexec(&re, text, 1, m, 0);
 		int idx = -1;
@@ -118,13 +166,14 @@ class Regex {
 	///
 	/// @param pattern a POSIX extended regular expression
 	/// @param text the text to search
-	/// @returns the matched substring, or "" when there is no match, when the
-	/// pattern is invalid, or when either argument is null
+	/// @returns the matched substring, or "" when there is no match or when
+	/// either argument is null
+	/// @throws when the pattern does not compile
 	class string first(string pattern, string text) {
 		if (pattern == null || text == null) { return ""; }
 		int textLength = Strings.checkedLength(text);
 		regex_t re;
-		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return ""; }
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { throw Regex.invalidPattern(pattern); }
 		regmatch_t m[1];
 		int res = regexec(&re, text, 1, m, 0);
 		string out = "";
@@ -148,12 +197,13 @@ class Regex {
 	/// @param pattern a POSIX extended regular expression
 	/// @param text the text to search
 	/// @returns the matched substrings in order; empty when there is no
-	/// match, when the pattern is invalid, or when either argument is null
+	/// match or when either argument is null
+	/// @throws when the pattern does not compile
 	class Vector<string> findAll(string pattern, string text) {
 		Vector<string> result = [];
 		if (pattern == null || text == null) { return result; }
 		regex_t re;
-		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return result; }
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { throw Regex.invalidPattern(pattern); }
 		regmatch_t m[1];
 		int tlen = Strings.checkedLength(text);
 		int offset = 0;
@@ -182,7 +232,8 @@ class Regex {
 	/// @param replacement the text to insert, used as written; null deletes
 	/// the match
 	/// @returns a new string; a copy of `text` when there is no match or the
-	/// pattern is invalid or null; "" when `text` is null
+	/// pattern is null; "" when `text` is null
+	/// @throws when the pattern does not compile
 	/// @see replaceAll
 	class string replace(string pattern, string text, string replacement) { return Regex.subst(pattern, text, replacement, false); }
 
@@ -197,7 +248,8 @@ class Regex {
 	/// @param replacement the text to insert, used as written; null deletes
 	/// each match
 	/// @returns a new string; a copy of `text` when there is no match or the
-	/// pattern is invalid or null; "" when `text` is null
+	/// pattern is null; "" when `text` is null
+	/// @throws when the pattern does not compile
 	/// @see replace
 	class string replaceAll(string pattern, string text, string replacement) { return Regex.subst(pattern, text, replacement, true); }
 
@@ -210,13 +262,14 @@ class Regex {
 	/// each match
 	/// @param all true to replace every match, false to replace only the first
 	/// @returns a new string; a copy of `text` when there is no match or the
-	/// pattern is invalid or null; "" when `text` is null
+	/// pattern is null; "" when `text` is null
+	/// @throws when the pattern does not compile
 	class string subst(string pattern, string text, string replacement, bool all) {
 		if (text == null) { return ""; }
 		if (pattern == null) { return Strings.copy(text); }
 		if (replacement == null) { replacement = ""; }
 		regex_t re;
-		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return Strings.copy(text); }
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { throw Regex.invalidPattern(pattern); }
 		regmatch_t m[1];
 		int tlen = Strings.checkedLength(text);
 		StringBuilder output = StringBuilder();
@@ -278,7 +331,8 @@ class CompiledRegex {
 
 	/// Compiles a POSIX extended regular expression.
 	///
-	/// A pattern that fails to compile does not throw; check `isValid`.
+	/// A pattern that fails to compile does not throw, unlike `Regex`'s
+	/// members; check `isValid`.
 	///
 	/// @param pattern the expression; null gives an invalid object
 	public CompiledRegex(string pattern) {

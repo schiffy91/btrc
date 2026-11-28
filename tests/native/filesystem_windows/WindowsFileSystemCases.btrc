@@ -117,7 +117,7 @@ void caseLongPaths(string root) {
 	ExclusiveFileLease owner = lease(current, "long.lock");
 	committed(owner.replaceRegularChildDurably("data.bin", Bytes.fromString("long path")), "replace past MAX_PATH");
 	PrivateFileRead read = owner.readRegularChild("data.bin", 64);
-	check(read.ok() && read.bytes().toString() == "long path", "read past MAX_PATH");
+	check(read.isRead() && read.bytes().toString() == "long path", "read past MAX_PATH");
 	check(owner.close().ok(), "close long lease");
 
 	var named = FileSystem.inspectExact(deepest);
@@ -182,7 +182,7 @@ void caseNonAscii(string root) {
 	ExclusiveFileLease owner = lease(directory, "verrou.lock");
 	committed(owner.replaceRegularChildDurably("données.bin", Bytes.fromString("été")), "replace a non-ASCII child");
 	PrivateFileRead read = owner.readRegularChild("données.bin", 64);
-	check(read.ok() && read.bytes().toString() == "été", "read a non-ASCII child");
+	check(read.isRead() && read.bytes().toString() == "été", "read a non-ASCII child");
 	check(owner.close().ok(), "close the non-ASCII lease");
 	Vector<string> names = entryNames(directory.path());
 	check(names.contains("données.bin") && names.contains("verrou.lock"), "list non-ASCII names");
@@ -489,7 +489,7 @@ void caseInterruptedReplace(string root) {
 	check(btrcTestClose(holder) == 0, "release the target");
 	check(interrupted.isFailed(), "the interrupted replace did not commit");
 	PrivateFileRead read = owner.readRegularChild("state.bin", 64);
-	check(read.ok() && read.bytes().toString() == "old", "the old state survives");
+	check(read.isRead() && read.bytes().toString() == "old", "the old state survives");
 	Vector<string> names = entryNames(directory.path());
 	check(names.length == 2 && names.contains("state.bin") && names.contains("replace.lock"), "no temporary file is left");
 	committed(owner.replaceRegularChildDurably("state.bin", Bytes.fromString("new")), "a later replace commits");

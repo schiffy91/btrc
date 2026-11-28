@@ -3881,7 +3881,11 @@ class PackageUniverse:
         if "path" in specification:
             root = os.path.realpath(os.path.join(manifest_directory, specification["path"]))
             if not os.path.isdir(root):
-                raise ValueError(f"path dependency {alias!r} does not name a directory: {specification['path']!r}")
+                manifest = os.path.join(manifest_directory, "btrc.toml")
+                raise ValueError(
+                    f"path dependency {alias!r} does not name a directory: {specification['path']!r}; "
+                    f"every program under {manifest} resolves all the dependencies it declares, imported or not"
+                )
             return root, {"path": root}
         revision = next(
             (specification[field] for field in ("rev", "tag", "branch") if field in specification),

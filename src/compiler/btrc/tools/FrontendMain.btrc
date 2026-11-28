@@ -3,8 +3,9 @@
  * CompilationPipeline.resolve(...).source).
  *
  * Strict imports are the default. `--relaxed-imports` explicitly enables
- * legacy whole-stdlib composition; `--no-stdlib` disables that composition
- * without affecting explicit includes/imports.
+ * legacy whole-stdlib composition; `--no-stdlib` disables that composition,
+ * and the Core prelude in strict mode, without affecting explicit
+ * includes/imports.
  */
 
 import Library.System.Terminal.Console;

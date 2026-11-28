@@ -139,11 +139,11 @@ def test_a_malformed_manifest_is_refused_with_its_reason(change: dict, message: 
 
 
 def test_github_paths_follow_the_filter_pattern_rules() -> None:
-    assert GitHubPaths.selects(["**/MacOS/**"], "src/stdlib/GUI/MacOS/Window.btrc")
+    assert GitHubPaths.selects(["**/MacOS/**"], "src/stdlib/UI/Native/MacOS/MacOSWindow.btrc")
     assert GitHubPaths.selects(["**/MacOS/**"], "MacOS/x")
-    assert not GitHubPaths.selects(["src/*.btrc"], "src/stdlib/Vector.btrc")
+    assert not GitHubPaths.selects(["src/*.btrc"], "src/stdlib/Core/Collections/Vector.btrc")
     assert GitHubPaths.selects(["src/**", "!src/stdlib/**"], "src/compiler/x.py")
-    assert not GitHubPaths.selects(["src/**", "!src/stdlib/**"], "src/stdlib/Vector.btrc")
+    assert not GitHubPaths.selects(["src/**", "!src/stdlib/**"], "src/stdlib/Core/Collections/Vector.btrc")
     assert GitHubPaths.selects(["tests/native/win_compat*"], "tests/native/win_compat_main.c")
 
 
@@ -276,7 +276,7 @@ def test_a_pull_request_runs_the_unit_shard_and_the_corpus_its_paths_select() ->
         "skip-report-ci-tests-corpus-btrc",
     ]
 
-    stdlib = _rows(manifest.plan("ci.yml", "pr", ["src/stdlib/GUI/Linux/Window.btrc"]), "tests")
+    stdlib = _rows(manifest.plan("ci.yml", "pr", ["src/stdlib/UI/Native/Linux/LinuxSharedFrameView.btrc"]), "tests")
     assert list(stdlib) == ["unit", "btrc", "corpus-python", "corpus-btrc"]
     assert (
         stdlib["corpus-python"]["pytest_addopts"]
@@ -299,12 +299,12 @@ def test_macos_and_windows_run_on_a_pull_request_only_when_their_paths_change() 
     assert manifest.plan("macos.yml", "pr", plain)["jobs"] == []
     assert manifest.plan("windows.yml", "pr", plain)["jobs"] == []
 
-    macos = manifest.plan("macos.yml", "pr", ["src/stdlib/GUI/MacOS/Window.btrc"])
+    macos = manifest.plan("macos.yml", "pr", ["src/stdlib/UI/Native/MacOS/MacOSWindow.btrc"])
     assert macos["jobs"] == ["native-bundle", "tests", "macos-e40"]
     assert list(_rows(macos, "native-bundle")) == ["macos-arm64"]
     assert list(_rows(macos, "tests")) == ["unit"]
 
-    windows = manifest.plan("windows.yml", "pr", ["src/stdlib/FileSystem/Windows/FileSystemProvider.btrc"])
+    windows = manifest.plan("windows.yml", "pr", ["src/stdlib/System/FileSystem/Windows/Win32FileSystemProvider.btrc"])
     # A Windows provider also runs its native cases and corpus bundle
     # (win32-native) and the whole corpus on both Windows rows (CX-P1-07).
     assert windows["jobs"] == [
@@ -319,8 +319,10 @@ def test_macos_and_windows_run_on_a_pull_request_only_when_their_paths_change() 
     # The Winsock provider runs its cases and the HTTP corpus bundle there too
     # (CX-P2-10); a change to the portable HTTP sources or the HTTP corpus runs
     # them without the whole Windows corpus.
-    assert manifest.plan("windows.yml", "pr", ["src/stdlib/HTTP/Windows/Win32Sockets.c"])["jobs"] == windows["jobs"]
-    for http in ("src/stdlib/HTTP/HTTPServer.btrc", "tests/corpus/stdlib/HttpListenerPort.btrc"):
+    assert (
+        manifest.plan("windows.yml", "pr", ["src/stdlib/Net/Sockets/Windows/Win32Sockets.c"])["jobs"] == windows["jobs"]
+    )
+    for http in ("src/stdlib/Net/HTTP/HTTPServer.btrc", "tests/corpus/stdlib/HttpListenerPort.btrc"):
         assert manifest.plan("windows.yml", "pr", [http])["jobs"] == ["win32-native-build", "win32-native"]
     # The executor and the applicability manifest feed win32-native's Process,
     # FileSystem and HTTP bundles (CX-P2-06, CX-P2-04, CX-P2-10) as well as the corpus.
@@ -332,7 +334,7 @@ def test_macos_and_windows_run_on_a_pull_request_only_when_their_paths_change() 
             "target-corpus",
         ]
     # The Win32 GUI provider runs its shell rows on both Windows architectures (CX-UIA-15).
-    shell = manifest.plan("windows.yml", "pr", ["src/stdlib/GUI/Windows/WindowsWindow.btrc"])
+    shell = manifest.plan("windows.yml", "pr", ["src/stdlib/UI/Native/Windows/Win32Shim.c"])
     assert shell["jobs"] == ["windows", "win32-native-build", "win32-native", "target-corpus-build", "target-corpus"]
     assert list(_rows(shell, "win32-native")) == ["windows-x64", "windows-arm64"]
     assert shell["reports"]["win32-native"] == [
@@ -361,19 +363,19 @@ def test_the_android_corpus_runs_in_every_full_tier_and_on_its_own_paths() -> No
         ["tests/targets/android/executor.py"],
         ["tests/harness/target_runner.py"],
         [".github/ci/target-applicability.toml"],
-        ["src/stdlib/FileSystem/Android/Provider.btrc"],
+        ["src/stdlib/Net/HTTP/Android/HTTPTransportProvider.btrc"],
     ):
         assert manifest.plan("host-android.yml", "pr", changed)["jobs"] == corpus, changed
         assert manifest.plan("host-android.yml", "lane", changed)["jobs"] == corpus, changed
     # A JNI change runs the workflow's untiered fixture and JNI jobs, never the corpus.
-    assert manifest.plan("host-android.yml", "pr", ["src/stdlib/Java/JNI.btrc"])["jobs"] == []
+    assert manifest.plan("host-android.yml", "pr", ["src/stdlib/Interop/Java/JavaVirtualMachine.btrc"])["jobs"] == []
     assert manifest.plan("host-android.yml", "docs", ["tests/targets/android/README.md"])["jobs"] == []
     assert manifest.expected_reports("release").get("host-android.yml/target-corpus") is None
 
 
 def test_a_lane_keeps_the_linux_matrix_and_the_macos_lane_jobs() -> None:
     manifest = _manifest()
-    ci = manifest.plan("ci.yml", "lane", ["src/stdlib/GUI/Linux/Window.btrc"])
+    ci = manifest.plan("ci.yml", "lane", ["src/stdlib/UI/Native/Linux/LinuxSharedFrameView.btrc"])
     # The static job runs the naming contract, which reads every tracked file.
     assert ci["jobs"] == [
         "static",
@@ -386,7 +388,7 @@ def test_a_lane_keeps_the_linux_matrix_and_the_macos_lane_jobs() -> None:
         "linux-e40",
     ]
     assert ci["matrix"] == manifest.plan("ci.yml", "main")["matrix"]
-    macos = manifest.plan("macos.yml", "lane", ["src/stdlib/GUI/Linux/Window.btrc"])
+    macos = manifest.plan("macos.yml", "lane", ["src/stdlib/UI/Native/Linux/LinuxSharedFrameView.btrc"])
     assert macos["jobs"] == ["native-bundle", "native-gui", "native-gui-coverage", "macos-e40"]
     assert list(_rows(macos, "native-bundle")) == ["macos-arm64"]
 
@@ -401,9 +403,11 @@ LANE_MACOS = ["native-bundle", "native-gui", "native-gui-coverage", "macos-e40"]
 # shared shell fixtures and link Library.GPU (CX-UIA-15).
 LANE_WINDOWS = {
     ("src/compiler/python/pyproject.toml",): ["windows"],
-    ("src/stdlib/HTTP/Client.btrc",): ["win32-native-build", "win32-native"],
+    ("src/stdlib/Net/HTTP/HTTPClient.btrc",): ["win32-native-build", "win32-native"],
     ("tests/unit/python/native_ui_shell_fixtures.py",): ["win32-native-build", "win32-native"],
-    ("src/stdlib/GPU/Device.btrc",): ["win32-native-build", "win32-native"],
+    ("src/stdlib/GPU/GPUDevice.btrc",): ["win32-native-build", "win32-native"],
+    # App moved into UI/Native, whose root modules the Win32 shell rows build.
+    ("src/stdlib/UI/Native/App.btrc",): ["win32-native-build", "win32-native"],
 }
 
 
@@ -416,10 +420,10 @@ LANE_WINDOWS = {
         # A btrc-shard contract imports this unit test module.
         (["tests/unit/python/test_exception_codegen_contracts.py"], LANE_LINUX, []),
         (["tests/unit/python/test_native_gui_target.py"], LANE_LIGHT_GUI, LANE_MACOS),
-        (["src/stdlib/GUI/MacOS/Window.btrc"], LANE_LINUX, LANE_MACOS),
+        (["src/stdlib/UI/Native/MacOS/MacOSWindow.btrc"], LANE_LINUX, LANE_MACOS),
         (["tests/native/gui/shell/probes/macos/ShellProbe.m"], LANE_LINUX, LANE_MACOS),
-        (["src/stdlib/Tray/Tray.btrc"], LANE_LINUX_GUI, LANE_MACOS),
-        (["src/stdlib/HTTP/Client.btrc"], LANE_LINUX, []),
+        (["src/stdlib/UI/Native/Tray/ITray.btrc"], LANE_LINUX_GUI, LANE_MACOS),
+        (["src/stdlib/Net/HTTP/HTTPClient.btrc"], LANE_LINUX, []),
         (["tests/unit/python/native_ui_shell_fixtures.py"], LANE_LINUX_GUI, []),
         (["tests/corpus/strings/Escapes.btrc"], LANE_LINUX, []),
         (["src/compiler/native_readers/NativeHeaderReader.cpp"], LANE_LINUX_GUI, LANE_MACOS),
@@ -430,7 +434,7 @@ LANE_WINDOWS = {
         ([], LANE_LINUX_GUI, LANE_MACOS),
         ([""], LANE_LINUX_GUI, LANE_MACOS),
         # A macOS provider or probe does not select the Linux GUI shard.
-        (["src/stdlib/Audio/MacOS/CoreAudio.btrc"], LANE_LINUX, LANE_MACOS),
+        (["src/stdlib/Media/Audio/MacOS/MacOSAudioDevice.btrc"], LANE_LINUX, LANE_MACOS),
         (["tests/unit/python/linux_provider_fixtures.py"], LANE_LINUX_GUI, []),
         (["tests/unit/python/pulse_audio_peer.py"], LANE_LINUX_GUI, []),
         ([".github/ci/expected-skips/linux-devcontainer.json"], LANE_LINUX_GUI, []),
@@ -441,14 +445,14 @@ LANE_WINDOWS = {
         # Each macOS pattern on its own, with a path no other pattern matches.
         (["MacOS/Notes.txt"], LANE_LIGHT, LANE_MACOS),
         (["docs/design/probe.m"], LANE_LIGHT, LANE_MACOS),
-        (["src/stdlib/GUI/Linux/Window.btrc"], LANE_LINUX_GUI, LANE_MACOS),
-        (["src/stdlib/UI/View.btrc"], LANE_LINUX_GUI, LANE_MACOS),
-        (["src/stdlib/App/App.btrc"], LANE_LINUX_GUI, LANE_MACOS),
-        (["src/stdlib/Audio/Mixer.btrc"], LANE_LINUX_GUI, LANE_MACOS),
-        (["src/stdlib/GPU/Device.btrc"], LANE_LINUX_GUI, LANE_MACOS),
+        (["src/stdlib/UI/Native/Linux/LinuxSharedFrameView.btrc"], LANE_LINUX_GUI, LANE_MACOS),
+        (["src/stdlib/UI/Canvas/Element.btrc"], LANE_LINUX_GUI, LANE_MACOS),
+        (["src/stdlib/UI/Native/App.btrc"], LANE_LINUX_GUI, LANE_MACOS),
+        (["src/stdlib/Media/Audio/AudioDevice.btrc"], LANE_LINUX_GUI, LANE_MACOS),
+        (["src/stdlib/GPU/GPUDevice.btrc"], LANE_LINUX_GUI, LANE_MACOS),
         (["tests/native/gui/Shell.c"], LANE_LINUX_GUI, LANE_MACOS),
         ([".github/ci/expected-skips/macos-hosted.json"], LANE_LINUX, LANE_MACOS),
-        (["src/stdlib/Image/EncodedImage.btrc"], LANE_LINUX_GUI, []),
+        (["src/stdlib/Media/Image/EncodedImage.btrc"], LANE_LINUX_GUI, []),
     ],
 )
 def test_a_lane_runs_the_heavy_jobs_only_when_its_paths_select_them(
@@ -478,7 +482,7 @@ def test_path_selection_leaves_unconditional_full_tiers_alone() -> None:
     assert selected == {"lane", "pr"}
     samples = [
         ["tests/targets/android/emulator.sh"],
-        ["src/stdlib/GUI/MacOS/Window.btrc"],
+        ["src/stdlib/UI/Native/MacOS/MacOSWindow.btrc"],
         ["tests/unit/python/test_native_gui_target.py"],
     ]
     for workflow in manifest.workflows():
@@ -540,10 +544,10 @@ def test_the_tiers_command_prints_one_line_of_json(tmp_path: Path, capsys: pytes
         ("ci.yml", "main", None, "1"),
         ("ci.yml", "release", None, "1"),
         ("ci.yml", "lane", None, "1"),
-        ("ci.yml", "pr", ["src/stdlib/GUI/Linux/Window.btrc"], "1"),
+        ("ci.yml", "pr", ["src/stdlib/UI/Native/Linux/LinuxSharedFrameView.btrc"], "1"),
         ("ci.yml", "pr", ["tests/unit/python/test_build_safety.py"], "1"),
         ("ci.yml", "pr", ["src/compiler/python/main.py"], "0"),
-        ("ci.yml", "pr", ["src/stdlib/GUI/MacOS/Window.btrc"], "0"),
+        ("ci.yml", "pr", ["src/stdlib/UI/Native/MacOS/MacOSWindow.btrc"], "0"),
         ("ci.yml", "pr", None, "0"),
         ("ci.yml", "lane", [".github/ci/tiers.py"], "0"),
         ("macos.yml", "main", None, "1"),
@@ -640,6 +644,6 @@ def test_unit_keeps_gui_when_the_required_macos_plan_is_incomplete(damage):
 
 
 def test_macos_pr_unit_keeps_gui_without_required_partitions():
-    plan = _manifest().plan("macos.yml", "pr", ["src/stdlib/GUI/MacOS/Window.btrc"])
+    plan = _manifest().plan("macos.yml", "pr", ["src/stdlib/UI/Native/MacOS/MacOSWindow.btrc"])
     assert "native-gui" not in plan["jobs"]
     assert _rows(plan, "tests")["unit"]["unit_gui_delegated"] == "0"

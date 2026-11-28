@@ -307,6 +307,10 @@ class ProcessHostProvider {
 
 	class int descriptorCloseBound() { return __btrc_descriptor_close_bound(); }
 
+	class string findExecutable(string executable, string cwd, Vector<string> environment, Vector<string> unsetEnvironment) { return ChildProcessExecutable.resolve(executable, cwd, environment, unsetEnvironment); }
+
+	class bool assignmentHasName(string assignment, string name) { return ChildProcessEnvironment.assignmentHasName(assignment, name); }
+
 	class int closeDescriptorsForExec(int bound) { return __btrc_close_descriptors_from(bound); }
 
 	class bool inheritsOnExec(int descriptor) {

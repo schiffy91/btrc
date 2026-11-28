@@ -559,6 +559,25 @@ class TemporaryDirectory {
 
 	class string reserveDir(string prefix) { return FileSystemHostProvider.reserveTemporaryDir(prefix); }
 
+	/* Create a fresh private directory named `prefix` plus a random suffix
+	 * inside the existing directory `parent` and return its canonical path.
+	 * reserveDir uses the system's temporary directory; use this one when the
+	 * new directory must share a file system with `parent`, for a rename into
+	 * place. Throws for a prefix that is not one leaf name, or with the
+	 * system's reason when the directory cannot be created. */
+	class string reserveDirIn(string parent, string prefix) {
+		if (parent == null || parent.isEmpty()) {
+			throw "TemporaryDirectory.reserveDirIn requires a parent directory";
+		}
+		if (prefix == null) {
+			throw "TemporaryDirectory.reserveDirIn requires a prefix";
+		}
+		if (!FileSystemHostProvider.validTemporaryPrefix(prefix)) {
+			throw f"Invalid temporary directory prefix '{prefix}': it must name one entry";
+		}
+		return FileSystemHostProvider.reserveTemporaryDirIn(parent, prefix);
+	}
+
 	class TemporaryDirectoryOpen create(string prefix) {
 		NativeTempDirOpen created = FileSystemHostProvider.createTemporaryDirectory(prefix);
 		if (!created.ok()) {

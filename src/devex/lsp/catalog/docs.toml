@@ -2553,6 +2553,11 @@ doc = "A uniformly distributed `float` between `lo` and `hi`."
 
 [[members]]
 type = "Regex"
+name = "compileError"
+doc = "The engine's reason that `pattern` does not compile."
+
+[[members]]
+type = "Regex"
 name = "find"
 doc = "The byte offset where the first match of `pattern` in `text` begins."
 
@@ -2570,6 +2575,16 @@ doc = "The text of the first match of `pattern` in `text`."
 type = "Regex"
 name = "fullMatch"
 doc = "Whether the leftmost match of `pattern` covers the whole of `text`."
+
+[[members]]
+type = "Regex"
+name = "invalidPattern"
+doc = "The message the other members throw for a pattern that does not compile: `Invalid regular expression '<pattern>': <reason>`."
+
+[[members]]
+type = "Regex"
+name = "isValid"
+doc = "Whether `pattern` is a valid POSIX extended regular expression."
 
 [[members]]
 type = "Regex"
