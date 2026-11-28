@@ -1699,6 +1699,9 @@ class FileSystemHostProvider {
 
 	class bool isMissingError(int err) { return err == ENOENT; }
 
+	/* ENOTDIR: a directory in the path is not one, so nothing can be there. */
+	class bool isNotDirectoryError(int err) { return err == ENOTDIR; }
+
 	class int invalidErrorCode() { return EINVAL; }
 
 	class int chmodPath(string path, int mode) {

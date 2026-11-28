@@ -559,8 +559,10 @@ class TemporaryDirectory {
 
 	class string reserveDir(string prefix) { return FileSystemHostProvider.reserveTemporaryDir(prefix); }
 
-	/* Create a fresh private directory named `prefix` plus a random suffix
-	 * inside the existing directory `parent` and return its canonical path.
+	/* Create a fresh private directory inside the existing directory
+	 * `parent` and return its canonical path. Its name is `prefix`, a dot
+	 * and six random characters, as reserveDir's is: "stage" gives
+	 * "stage.Ab12Cd" and "backup-" gives "backup-.Ab12Cd".
 	 * reserveDir uses the system's temporary directory; use this one when the
 	 * new directory must share a file system with `parent`, for a rename into
 	 * place. Throws for a prefix that is not one leaf name, or with the

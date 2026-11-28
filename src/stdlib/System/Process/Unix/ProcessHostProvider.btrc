@@ -307,6 +307,14 @@ class ProcessHostProvider {
 
 	class int descriptorCloseBound() { return __btrc_descriptor_close_bound(); }
 
+	/* ChildProcess.descriptorCloseBound: run()'s bound, or, where run()
+	 * refuses the limit (unlimited, above 1048576, or below 3), the bound
+	 * the limit itself gives; -1 only when the limit cannot be read. */
+	class int launcherDescriptorCloseBound() {
+		int bound = __btrc_descriptor_close_bound();
+		return bound >= 0 ? bound : btrcPosixDescriptorLimitBound();
+	}
+
 	class string findExecutable(string executable, string cwd, Vector<string> environment, Vector<string> unsetEnvironment) { return ChildProcessExecutable.resolve(executable, cwd, environment, unsetEnvironment); }
 
 	class bool assignmentHasName(string assignment, string name) { return ChildProcessEnvironment.assignmentHasName(assignment, name); }

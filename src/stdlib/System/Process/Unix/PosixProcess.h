@@ -9,10 +9,23 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+
+/* The bound below which a launcher closes inherited descriptors when
+ * run()'s own bound is refused: the hard RLIMIT_NOFILE, at least 3, and
+ * 1048576 when that limit is unlimited or larger. -1 only when the limit
+ * cannot be read. */
+static inline int btrcPosixDescriptorLimitBound(void) {
+	struct rlimit limit;
+	if (getrlimit(RLIMIT_NOFILE, &limit) != 0) { return -1; }
+	if (limit.rlim_max == RLIM_INFINITY || limit.rlim_max > (rlim_t)1048576) { return 1048576; }
+	if (limit.rlim_max < (rlim_t)3) { return 3; }
+	return (int)limit.rlim_max;
+}
 
 static inline char **btrcPosixEnviron(void) {
 	extern char **environ;

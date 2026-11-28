@@ -27,6 +27,8 @@ import Library.Net.IPC.LocalApplicationChannel;
 import Library.System.Platform;
 import Library.System.Process;
 
+#include <sys/resource.h>
+
 void expect(bool condition, string message) {
 	if (!condition) { throw f"FAIL {message}"; }
 }
@@ -60,7 +62,10 @@ void temporaryDirectories(string root) {
 	string reserved = TemporaryDirectory.reserveDirIn(root, "stage");
 	expect(FileSystem.isDir(reserved), "reserveDirIn creates a directory");
 	expect(PathTools.dirname(reserved) == FileSystem.realPath(root), "inside the named parent");
-	expect(PathTools.basename(reserved).startsWith("stage."), "named after the prefix");
+	string name = PathTools.basename(reserved);
+	expect(name.startsWith("stage.") && name.length == 12, "the prefix, a dot and six random characters");
+	string backup = PathTools.basename(TemporaryDirectory.reserveDirIn(root, "backup-"));
+	expect(backup.startsWith("backup-.") && backup.length == 14, "a prefix ending in a dash keeps the dot");
 	expect((FileStatus(reserved).permissions() & 0o077) == 0, "private to the user");
 	bool threw = false;
 	try { TemporaryDirectory.reserveDirIn(PathTools.join(root, "missing"), "stage"); } catch (string error) { threw = error.contains("missing"); }
@@ -91,6 +96,19 @@ void devices(string root) {
 	string dangling = PathTools.join(root, "dangling");
 	expect(FileSystem.symlink(PathTools.join(root, "absent"), dangling) == 0, "dangling symlink");
 	expect(FileSystem.inspect(dangling) != null && FileSystem.inspect(dangling, followLinks=true) == null, "a dangling link followed is null");
+	expect(FileSystem.inspect(PathTools.join(file, "x")) == null, "nothing can be under a regular file");
+	string through = PathTools.join(root, "through");
+	expect(FileSystem.symlink(PathTools.join(file, "x"), through) == 0, "symlink through a file");
+	expect(FileSystem.inspect(through, followLinks=true) == null, "a link through a file followed is null");
+	string loop = PathTools.join(root, "loop");
+	string back = PathTools.join(root, "back");
+	expect(FileSystem.symlink(back, loop) == 0 && FileSystem.symlink(loop, back) == 0, "a link loop");
+	bool threw = false;
+	try { FileSystem.inspect(PathTools.join(loop, "x")); } catch (string error) { threw = error.contains("Cannot inspect"); }
+	expect(threw, "a path through a link loop throws, it is not nothing");
+	threw = false;
+	try { FileSystem.inspect(loop, followLinks=true); } catch (string error) { threw = error.contains("Cannot inspect"); }
+	expect(threw, "a link loop followed throws");
 }
 
 void nativeErrors() {
@@ -108,6 +126,29 @@ void localSockets(string root) {
 	expect(!socket.writeBytes(Bytes.fromString("x"), MonotonicClock.deadlineAfter(10)), "an unconnected write fails");
 }
 
+/* Last, since it lowers this process's descriptor limit for good: a
+ * readable limit is the bound, up to the 1048576 cap, and never below 3. */
+void descriptorLimits() {
+	struct rlimit limit;
+	expect(getrlimit(RLIMIT_NOFILE, &limit) == 0, "read the descriptor limit");
+	int bound = ChildProcess.descriptorCloseBound();
+	unsigned long long hard = (unsigned long long)limit.rlim_max;
+	if (hard == (unsigned long long)RLIM_INFINITY || hard > 1048576ULL) {
+		expect(bound >= 3 && bound <= 1048576, "an unlimited or large limit gives at most the cap");
+	} else {
+		int expected = hard < 3ULL ? 3 : (int)hard;
+		expect(bound == expected, "a readable limit is the bound");
+	}
+	limit.rlim_cur = (rlim_t)64;
+	limit.rlim_max = (rlim_t)64;
+	expect(setrlimit(RLIMIT_NOFILE, &limit) == 0, "lower the descriptor limit");
+	expect(ChildProcess.descriptorCloseBound() == 64, "a lowered limit is the bound");
+	limit.rlim_cur = (rlim_t)2;
+	limit.rlim_max = (rlim_t)2;
+	expect(setrlimit(RLIMIT_NOFILE, &limit) == 0, "lower the descriptor limit below stdio");
+	expect(ChildProcess.descriptorCloseBound() == 3, "a limit below 3 still covers stdio");
+}
+
 int main() {
 	string root = TemporaryDirectory.reserveDir("restored-apis");
 	expect(!root.isEmpty(), "scratch directory");
@@ -121,6 +162,7 @@ int main() {
 	} finally {
 		FileSystem.removeRecursive(root);
 	}
+	descriptorLimits();
 	print("PASS");
 	return 0;
 }

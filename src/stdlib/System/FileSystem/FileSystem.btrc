@@ -285,7 +285,12 @@ class FileSystem {
 
 	/* What is at `path` now: kind, size, device and inode. A symbolic link
 	 * describes itself unless followLinks resolves it first. Null when nothing
-	 * is there (a dangling link followed included); any other failure throws. */
+	 * can be there: no entry has the name (ENOENT; on Windows, file or path
+	 * not found), a link followed dangles, or a directory in the path is not
+	 * one (ENOTDIR: "file/x" where file is a regular file). Every other
+	 * failure throws with the system's reason, so a path that cannot be
+	 * looked at (EACCES, a link loop, a name too long, an I/O error) is never
+	 * taken for one with nothing there. */
 	class FileSnapshot? inspect(string path, bool followLinks = false) {
 		if (path == null || path.isEmpty()) {
 			throw "FileSystem.inspect requires a path";
@@ -296,7 +301,7 @@ class FileSystem {
 			if (target.isEmpty()) {
 				FileStatus status = FileStatus(path);
 				if (status.found) { throw f"Cannot resolve the links of {path}"; }
-				if (FileSystemHostProvider.isMissingError(status.error)) { return null; }
+				if (FileSystemHostProvider.isMissingError(status.error) || FileSystemHostProvider.isNotDirectoryError(status.error)) { return null; }
 				FileSystemError failure = FileSystem.nativeError("inspect", path, status.error);
 				throw f"Cannot inspect {path}: {failure.message()}";
 			}
@@ -304,7 +309,7 @@ class FileSystem {
 		FileSnapshotResult inspected = FileHandle.inspectExact(target);
 		if (inspected.ok()) { return inspected.value(); }
 		FileSystemError error = inspected.error();
-		if (error.kind() == FS_NOT_FOUND) { return null; }
+		if (error.kind() == FS_NOT_FOUND || (error.kind() == FS_WRONG_TYPE && FileSystemHostProvider.isNotDirectoryError(error.nativeCode()))) { return null; }
 		throw f"Cannot inspect {path}: {error.message()}";
 	}
 

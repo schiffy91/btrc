@@ -106,11 +106,15 @@ class ChildProcess {
 		return ProcessHostProvider.assignmentHasName(assignment, name);
 	}
 
-	/* The descriptor number from which a child must close everything it
+	/* The descriptor number below which a child must close everything it
 	 * inherited, as run() does after fork, for a native launcher that forks
-	 * on its own. Throws when the process's descriptor limit is unreadable. */
+	 * on its own: the hard RLIMIT_NOFILE, and at least 3. A limit that is
+	 * unlimited or above 1048576 gives 1048576 (on macOS,
+	 * kern.maxfilesperproc when that can be read); a launcher with
+	 * close_range need not loop that far. Throws only when the process's
+	 * descriptor limit is unreadable. */
 	class int descriptorCloseBound() {
-		int bound = ProcessHostProvider.descriptorCloseBound();
+		int bound = ProcessHostProvider.launcherDescriptorCloseBound();
 		if (bound < 0) {
 			throw "Cannot read the process's descriptor limit";
 		}
