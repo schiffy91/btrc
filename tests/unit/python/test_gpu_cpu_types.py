@@ -19,7 +19,7 @@ from src.compiler.python import Compiler, CompilerOptions
 from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 
 MAIN = "int main() { return 0; }\n"

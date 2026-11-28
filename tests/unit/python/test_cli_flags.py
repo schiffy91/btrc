@@ -16,7 +16,7 @@ from src.compiler.python import Compiler
 from src.compiler.python.artifacts.cache import CompilerCache
 from src.compiler.python.backend.c_emitter import CEmitter
 from src.compiler.python.cli.compiler import CompilerCommand
-from tests.harness.c_toolchains import HOST_GCC, host_c_compiler
+from tests.harness.toolchains import HOST_GCC, host_c_compiler
 
 
 def run_main(monkeypatch, argv):

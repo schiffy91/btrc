@@ -21,7 +21,7 @@ from src.compiler.python.ir.nodes import (
     IRReturn,
 )
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 
 
 def _edge_only_module() -> IRModule:

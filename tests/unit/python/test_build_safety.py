@@ -219,7 +219,7 @@ def test_fast_tier_runs_without_the_selfhost_compiler_or_a_display():
 # Linux gates take the suite's compiler from its one cache. macOS shards keep the product
 # build, whose entry point composes the SDK digest provider the hosted jobs qualify.
 SUITE_COMPILER = REPO_ROOT / ("bin/btrcc" if platform.system() == "Darwin" else "build/btrcc-test/btrcc")
-SUITE_COMPILER_BUILD = "Built bin/btrcc" if platform.system() == "Darwin" else "tests.harness.selfhost_cache ensure"
+SUITE_COMPILER_BUILD = "Built bin/btrcc" if platform.system() == "Darwin" else "tests.harness.cache ensure"
 
 
 def test_unit_shard_builds_and_shares_the_selfhost_compiler():
@@ -269,7 +269,7 @@ def test_the_main_gate_resolves_the_same_cache_through_its_fixture():
     assert "SelfhostCompilerCache.configured().compiler_binary()" in conftest
     assert "src.compiler.python.main" not in conftest
     ensure = _make_dry_run("btrcc-test", "NIX=")
-    assert "python3 -m tests.harness.selfhost_cache ensure" in ensure
+    assert "python3 -m tests.harness.cache ensure" in ensure
 
 
 @pytest.mark.parametrize("inherited_delegation", ["0", "1"])
@@ -380,10 +380,10 @@ def test_the_gate_runs_its_independent_stages_side_by_side_and_the_bursts_alone(
     # On macOS the shards' compiler is the product's host composition, which the cache does not hold, so the
     # check there builds its own as it always did.
     if platform.system() == "Darwin":
-        assert "selfhost_cache ensure" not in output and "--selfhost-compiler" not in output
+        assert "tests.harness.cache ensure" not in output and "--selfhost-compiler" not in output
         assert "boundary-check --report build/boundary-report.json" in output
     else:
-        assert "python3 -m tests.harness.selfhost_cache ensure" in output
+        assert "python3 -m tests.harness.cache ensure" in output
         assert "boundary-check --report build/boundary-report.json --selfhost-compiler build/btrcc-test/btrcc" in output
 
     # Alone, the bursts repeat the qualification count, and so does the nightly set.

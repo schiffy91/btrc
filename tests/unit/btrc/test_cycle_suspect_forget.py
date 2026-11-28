@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.btrc.dual_frontend_harness import REPO, build_and_run_strict, compile_snippet_pair
 from tests.unit.btrc.runtime_ownership_harness import (
     require_sanitizers,

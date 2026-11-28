@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
-from tests.harness.c_toolchains import HOST_CLANG
+from tests.harness.toolchains import HOST_CLANG
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
 
 RUNTIME_CATALOG = RuntimeHelperCatalog()

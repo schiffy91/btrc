@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 from tests.unit.btrc.runtime_ownership_harness import compile_reference_source
 from tests.unit.btrc.selfhost_snippet_harness import compile_source

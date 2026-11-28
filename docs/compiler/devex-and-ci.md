@@ -45,7 +45,7 @@ fixture and is not run by itself (`tests/harness/corpus_files.py`).
 
 The harness builds the self-hosted compiler once per source revision and
 caches it under `build/test-btrcc/<fingerprint>/`
-(`tests/harness/selfhost_cache.py`). A change to a compiler source, to a
+(`tests/harness/cache.py`). A change to a compiler source, to a
 stdlib module the compiler imports, to a shared spec, to a runtime asset or to
 the C compiler invalidates it. `BTRC_TEST_COMPILER_CACHE` names a cache
 directory several checkouts share, and `BTRC_TEST_BTRCC` reuses a binary you

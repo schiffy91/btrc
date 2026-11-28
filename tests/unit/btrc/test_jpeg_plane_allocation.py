@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.btrc.selfhost_snippet_harness import CC, REPO, compile_reference_source, compile_source, run_in_repo
 
 pytestmark = pytest.mark.skipif(not HOST_C_COMPILERS, reason="requires GCC or Clang")

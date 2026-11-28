@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.syntax.tokens import TokenVocabulary
-from tests.harness.c_toolchains import configured_c_compiler, host_c_compiler
+from tests.harness.toolchains import configured_c_compiler, host_c_compiler
 from tests.unit.btrc.diagnostic_harness import rendered_at_file
 from tests.unit.btrc.parser_driver_harness import DRIVER_SOURCES, REPO
 from tests.unit.btrc.parser_driver_harness import selfhost_drivers as selfhost_drivers

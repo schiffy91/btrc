@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_CLANG, HOST_GCC
+from tests.harness.toolchains import HOST_CLANG, HOST_GCC
 from tests.unit.btrc.selfhost_snippet_harness import CC, REPO, assert_runtime_exit
 
 SANITIZER_FLAGS = (

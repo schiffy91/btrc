@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import configured_c_compiler
+from tests.harness.toolchains import configured_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 PROGRAM = REPO / "tests/corpus/basics/BoolToString.btrc"

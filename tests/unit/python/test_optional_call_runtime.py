@@ -10,7 +10,7 @@ import pytest
 from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
 from tests.unit.python.reference_pipeline import emit_c
 

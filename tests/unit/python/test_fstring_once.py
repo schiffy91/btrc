@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.unit.python.reference_pipeline import emit_c
 
 

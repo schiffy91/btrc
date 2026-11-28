@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import selfhost_link_flags
+from tests.harness.toolchains import selfhost_link_flags
 from tests.harness.process_limits import TRANSPILE_TIMEOUT
 from tests.unit.btrc.selfhost_snippet_harness import strict_build_and_run
 

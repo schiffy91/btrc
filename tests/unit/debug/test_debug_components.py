@@ -16,7 +16,7 @@ import pytest
 from src.devex.debug.backend import lldb as lldb_session
 from src.devex.debug.backend import values as summaries
 from src.devex.debug.toolchain import build as builder
-from tests.harness.c_toolchains import host_c_compiler
+from tests.harness.toolchains import host_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 

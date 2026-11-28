@@ -13,7 +13,7 @@ import pytest
 
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.harness.native import cross_target_environment, plan_target
 from tests.harness.process_limits import RUN_TIMEOUT, TRANSPILE_TIMEOUT
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import configured_c_compiler, host_c_compiler
+from tests.harness.toolchains import configured_c_compiler, host_c_compiler
 from tests.unit.btrc.diagnostic_harness import rendered_at_file
 
 REPO = Path(__file__).resolve().parents[3]

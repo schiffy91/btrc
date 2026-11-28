@@ -14,7 +14,7 @@ from src.compiler.python.ir.nodes import IRModule
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 
 TYPE_CASES = (
     ("Mutex", "__btrc_mutex_val_types", "__btrc_mutex_val_t"),

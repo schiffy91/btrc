@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from tests.benchmarks import budget_bench, perf
-from tests.harness.c_toolchains import default_c_compiler, default_cxx_compiler, default_toolchain
+from tests.harness.toolchains import default_c_compiler, default_cxx_compiler, default_toolchain
 from tests.harness.process_limits import RUN_TIMEOUT, TRANSPILE_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]

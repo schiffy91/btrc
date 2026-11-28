@@ -25,7 +25,7 @@ from src.compiler.python.ir.nodes import (
     IRVar,
 )
 from src.compiler.python.ir.optimization.optimizer import IROptimizer
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 
 
 def _function(name: str, statements=None) -> IRFunctionDef:

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
 from tests.unit.python.metal_native_fixtures import STRICT
 from tests.unit.python.metal_native_fixtures import metal_build as metal_build

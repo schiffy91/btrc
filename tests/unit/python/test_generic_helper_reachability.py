@@ -11,7 +11,7 @@ import pytest
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
 
 HASH = {helper.name: helper for helper in RuntimeHelperCatalog().definitions_in_category("hash")}
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.python.reference_pipeline import emit_c
 
 PLAIN_GENERIC = """

@@ -23,7 +23,7 @@
 #
 # One thing outlives the clone: the suite's self-hosted compilers and helper
 # drivers. Each is keyed by everything it was built from, the C toolchain
-# included (tests/harness/selfhost_cache.py), so a job never has to rebuild one an
+# included (tests/harness/cache.py), so a job never has to rebuild one an
 # earlier job built for the same tree. Their binaries are kept in
 # <cache>/compilers, copied into the clone's build/test-btrcc before the first
 # step and collected from it after the last, whether the job passed or not: an

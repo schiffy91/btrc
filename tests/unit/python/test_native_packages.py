@@ -26,7 +26,7 @@ from src.compiler.python.frontend.packages import (
 )
 from src.compiler.python.frontend.sources import SourceDependencyGraph
 from src.compiler.python.main import main as compiler_main
-from tests.harness.c_toolchains import default_toolchain
+from tests.harness.toolchains import default_toolchain
 from tests.harness.native import cross_target_environment, plan_target
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT
 

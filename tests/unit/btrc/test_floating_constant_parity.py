@@ -28,7 +28,7 @@ import pytest
 
 from src.compiler.python.lexer.lexer import Lexer, LiteralDecoder
 from src.compiler.python.syntax.tokens import TokenKind
-from tests.harness.c_toolchains import configured_c_compiler
+from tests.harness.toolchains import configured_c_compiler
 from tests.unit.btrc.diagnostic_harness import diagnostic_identity
 from tests.unit.btrc.production_readiness_harness import compile_diagnostic_pair
 

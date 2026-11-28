@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler, sanitizer_clang
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler, sanitizer_clang
 from tests.harness.runner import BTRC_TRANSPILE_TIMEOUT
 
 ROOTS = {

@@ -28,7 +28,7 @@ from src.compiler.python.ir.nodes import (
 )
 from src.compiler.python.ir.verifier import IRVerifier
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.selfhost_cache import STRICT_DRIVER_FLAGS
+from tests.harness.cache import STRICT_DRIVER_FLAGS
 from tests.unit.python.native_import_fixtures import apple_environment
 
 # Apple's developer-tool shim is the toolchain the plan builder targets on

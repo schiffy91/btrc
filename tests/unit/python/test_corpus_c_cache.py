@@ -1,4 +1,4 @@
-"""Generated C of the corpus, shared by the gates that only change the C compiler (tests/harness/corpus_c_cache.py)."""
+"""Generated C of the corpus, shared by the gates that only change the C compiler (tests/harness/cache.py)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from tests.harness import runner
-from tests.harness.corpus_c_cache import CorpusCCache
+from tests.harness.cache import CorpusCCache
 
 
 def _checkout(root: Path) -> Path:

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_CLANG, configured_c_compiler, host_c_compiler
+from tests.harness.toolchains import HOST_CLANG, configured_c_compiler, host_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 BTRCC_SOURCE = REPO / "src/compiler/btrc/BtrccMain.btrc"

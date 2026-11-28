@@ -12,7 +12,7 @@ import pytest
 
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 
 PROCESS_SUITE_SOURCE = """
 import Library.Core.Bytes;

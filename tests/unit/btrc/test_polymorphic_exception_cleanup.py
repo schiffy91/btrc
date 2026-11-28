@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.runtime.generated import RUNTIME_HELPER_ROWS
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.btrc.runtime_ownership_harness import (
     compile_reference_source,
     require_sanitizers,

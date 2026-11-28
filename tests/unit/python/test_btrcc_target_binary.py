@@ -15,7 +15,7 @@ from src.compiler.python.artifacts.archive import (
     TargetBinaryValidator,
     TargetCatalog,
 )
-from tests.harness.c_toolchains import host_c_compiler
+from tests.harness.toolchains import host_c_compiler
 from tests.unit.python.btrcc_binary_fixtures import binary_payload
 
 

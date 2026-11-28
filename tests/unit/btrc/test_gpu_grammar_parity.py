@@ -16,7 +16,7 @@ import pytest
 
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import ParseError, Parser
-from tests.harness.c_toolchains import host_c_compiler
+from tests.harness.toolchains import host_c_compiler
 from tests.unit.btrc.diagnostic_harness import rendered_at_file
 from tests.unit.btrc.parser_driver_harness import REPO
 from tests.unit.btrc.parser_driver_harness import selfhost_drivers as selfhost_drivers

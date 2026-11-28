@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import configured_c_compiler
+from tests.harness.toolchains import configured_c_compiler
 from tests.harness.process_limits import TRANSPILE_TIMEOUT
 from tests.unit.python.test_gpu_typed_calls import (
     OUTPUT,

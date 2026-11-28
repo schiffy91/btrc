@@ -35,7 +35,7 @@ from src.compiler.python.abi.generated import (
     TARGET_UNDEFINED_MACRO_NAMES,
 )
 from src.compiler.python.frontend.packages import PackageTarget
-from tests.harness.c_toolchains import HOST_CLANG, HOST_GCC
+from tests.harness.toolchains import HOST_CLANG, HOST_GCC
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
 from tests.unit.python.native_import_fixtures import apple_environment
 

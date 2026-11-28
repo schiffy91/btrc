@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.btrc.selfhost_snippet_harness import compile_reference_source, compile_source
 from tests.unit.btrc.string_coercion_harness import (
     assert_tracked_strict_pair,

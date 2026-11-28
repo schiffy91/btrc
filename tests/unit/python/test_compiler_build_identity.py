@@ -20,7 +20,7 @@ from src.compiler.python.artifacts.cache import (
     ToolchainSourceInventory,
 )
 from src.compiler.python.artifacts.selfhost import SelfhostBundleBuilder, SelfhostBundleCopier, SelfhostCompilerBuild
-from tests.harness.c_toolchains import host_c_compiler
+from tests.harness.toolchains import host_c_compiler
 from tests.unit.python.btrcc_binary_fixtures import bundle_fixture, bundle_manifest
 
 ROOT = Path(__file__).resolve().parents[3]

@@ -21,7 +21,7 @@ from src.compiler.python.artifacts.publication import (
     PublicationTarget,
     PublishedArtifact,
 )
-from tests.harness.c_toolchains import configured_c_compiler
+from tests.harness.toolchains import configured_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 NAME = "compiler-fixture"

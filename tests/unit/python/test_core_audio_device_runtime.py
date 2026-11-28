@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.c_toolchains import HOST_CLANG, HOST_CLANGXX
+from tests.harness.toolchains import HOST_CLANG, HOST_CLANGXX
 from tests.unit.python.core_audio_fixtures import audio_provider_data_root, fault_package
 
 ROOT = Path(__file__).resolve().parents[3]

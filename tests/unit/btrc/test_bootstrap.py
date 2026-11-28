@@ -22,7 +22,7 @@ import os
 import tempfile
 import unittest
 
-from tests.harness.c_toolchains import host_c_compiler
+from tests.harness.toolchains import host_c_compiler
 from tests.unit.btrc.bootstrap_harness import (
     EXE_SUFFIX,
     REPO,

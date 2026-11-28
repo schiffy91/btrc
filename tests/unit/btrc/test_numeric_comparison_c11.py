@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.btrc.selfhost_snippet_harness import compile_source
 from tests.unit.python.c11_runtime_sources import NUMERIC_COMPARISON_RUNTIME
 

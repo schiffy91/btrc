@@ -1,4 +1,4 @@
-"""The suite's shared cache of self-hosted compilers and helper drivers (tests/harness/selfhost_cache.py)."""
+"""The suite's shared cache of self-hosted compilers and helper drivers (tests/harness/cache.py)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.harness.process_limits import TRANSPILE_TIMEOUT
-from tests.harness.selfhost_cache import (
+from tests.harness.cache import (
     ENTRY,
     REFERENCE,
     REPO,
@@ -316,7 +316,7 @@ def test_the_compiler_is_built_as_the_bootstraps_first_stage(tmp_path: Path, mon
     ]
     # Built once: a second request, and the flags it was keyed with, find it.
     assert cache.compiler_binary() == binary and len(log.read_text().splitlines()) == 1
-    monkeypatch.setattr("tests.harness.selfhost_cache.reference_compiler_flags", lambda: ("--no-cache",))
+    monkeypatch.setattr("tests.harness.cache.reference_compiler_flags", lambda: ("--no-cache",))
     assert _cache(cc, cache.repo).fingerprint() != before
 
 

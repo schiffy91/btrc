@@ -13,7 +13,7 @@ from src.compiler.python.analyzer.types import CIntegerWidths, NumericLiteralSem
 from src.compiler.python.application.pipeline import CompilationPipeline
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import ParseError, Parser
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 from tests.unit.python.reference_pipeline import emit_c
 

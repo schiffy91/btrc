@@ -14,7 +14,7 @@ import pytest
 import src.compiler.python.artifacts.stdlib as archive
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.pipeline import CompilationPipeline
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 
 AR = shutil.which("ar")
 FIXTURES = Path(__file__).with_name("fixtures")

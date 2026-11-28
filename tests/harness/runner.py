@@ -35,9 +35,9 @@ import pytest
 
 from src.compiler.python import Compiler, CompilerOptions
 from src.runtime.link_plan.native_plan import RuntimeObjects
-from tests.harness.c_toolchains import configured_c_compiler
-from tests.harness.c_toolchains import default_c_compiler as default_c_compiler  # re-exported for CI steps
-from tests.harness.corpus_c_cache import CorpusCCache
+from tests.harness.toolchains import configured_c_compiler
+from tests.harness.toolchains import default_c_compiler as default_c_compiler  # re-exported for CI steps
+from tests.harness.cache import CorpusCCache
 from tests.harness.corpus_files import language_test_files
 from tests.harness.line_coverage import LineCoverage
 from tests.harness.native import NativeCorpusBuild
@@ -54,7 +54,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
 BTRC_TEST_DIR = os.path.join(_REPO_ROOT, "tests", "corpus")
 
 # Compiler and flags configurable via environment; the compiler defaults to
-# default_c_compiler() from tests/harness/c_toolchains.py.
+# default_c_compiler() from tests/harness/toolchains.py.
 BTRC_CC = configured_c_compiler()
 BTRC_CFLAGS = shlex.split(os.environ.get("BTRC_CFLAGS", "-std=c11 -pedantic"))
 

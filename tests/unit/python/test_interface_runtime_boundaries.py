@@ -13,7 +13,7 @@ from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.c_toolchains import sanitizer_clang
+from tests.harness.toolchains import sanitizer_clang
 from tests.unit.btrc.selfhost_snippet_harness import assert_runtime_exit
 
 
