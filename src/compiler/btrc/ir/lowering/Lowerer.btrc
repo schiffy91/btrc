@@ -72,7 +72,7 @@ class IRLowerer {
 	private ManagedLifetimeLowerer managedLifetime;
 	private ExceptionLowerer exceptions;
 	/* Lower exceptions as error returns (BTRC_ERROR_RETURN, transitional). */
-	private bool errorReturn = false;
+	private bool errorReturn = true;
 
 	public IRLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry semanticDeclarations, OperatorSemantics operators, ExpressionTypeResolver expressionTypes, GpuProgram gpuProgram, ManagedValueSemantics managedValues, CycleSemantics cycles, RuntimeHelperCatalog runtimeHelpers, string sourceFile, int stdlibLineCount, Vector<FeLine> userLines) {
 		self.analyzed = analyzed;
@@ -102,6 +102,7 @@ class IRLowerer {
 		OwnershipOperandPlanner operandPlanner = OwnershipOperandPlanner(analyzed, operators, expressionTypes, self.cTypes);
 		ManagedLifetimeLowerer managedLifetime = ManagedLifetimeLowerer(analyzed, managedValues, cycles, self.cleanupSlots, self.context, self.cTypes);
 		self.managedLifetime = managedLifetime;
+		managedLifetime.errorReturn = self.errorReturn;
 		managedLifetime.useCalleeTable(hostedAbi, runtimeHelpers);
 		OwnershipSemantics ownershipSemantics = OwnershipSemantics(analyzed, hostedAbi, operators, managedValues, callableValues, operandPlanner, self.context, callTargets);
 		CallOwnershipLowerer callOwnership = CallOwnershipLowerer(analyzed, managedValues, ownershipSemantics, operandPlanner, callableValues, self.context, managedLifetime, self.cTypes, callTargets);

@@ -14,6 +14,7 @@ from src.compiler.python.parser.parser import Parser
 from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.unit.btrc.allocation_tracking_harness import tracked_strict_matrix
 from tests.unit.btrc.runtime_ownership_harness import require_sanitizers, sanitized_build_and_run
+from tests.unit.btrc.selfhost_snippet_harness import assert_runtime_exit
 from tests.unit.python.reference_pipeline import emit_c
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -466,35 +467,23 @@ def test_arc_field_publication_keeps_a_protected_caller_reference(
 ) -> None:
     source = arc_field_publication_c.read_text()
     simple = _function_body(source, "void simplePostcommitMatrix(void)")
-    simple_values = re.findall(r"Value\* volatile (__btrc_store_value_\d+) = NULL;", simple)
+    simple_values = re.findall(r"Value\* (__btrc_store_value_\d+) = NULL;", simple)
     assert len(simple_values) == 2
-    for value in simple_values:
-        registration = simple.index(f"((void*)(&{value}))")
-        publication = simple.index("__btrc_arc_replace_edge", registration)
-        clearing = simple.index(f"({value} = NULL)", publication)
-        releasing = simple.index("__btrc_arc_release_acyclic", clearing)
-        call = simple[publication:clearing]
-        assert value in call
-        assert re.search(rf"__btrc_arc_replace_edge\(.*?{value}.*?\}}\), 0\)", call)
-        assert registration < publication < clearing < releasing
+    compound = _function_body(source, "void compoundPostcommitMatrix(void)")
+    replacement = re.search(r"Value\* (__btrc_update_new_\d+) = NULL;", compound)
+    assert replacement is not None
+    for body, value in [*((simple, name) for name in simple_values), (compound, replacement[1])]:
+        initialized = body.index(f"{value} = NULL;")
+        acquired = body.index(f"({value} = ", initialized)
+        published = body.index("__btrc_arc_replace_edge", acquired)
+        cleared = body.index(f"({value} = NULL)", published)
+        released = body.index("__btrc_arc_release_acyclic", cleared)
+        assert re.search(rf"__btrc_arc_replace_edge\(.*?{value}.*?\}}\), 0\)", body[published:cleared])
+        assert initialized < acquired < published < cleared < released
 
     borrowed = simple_values[1]
-    assert simple.index(f"__btrc_arc_retain({borrowed})") < simple.index(
-        "__btrc_arc_replace_edge", simple.index(f"__btrc_arc_retain({borrowed})")
-    )
-
-    compound = _function_body(source, "void compoundPostcommitMatrix(void)")
-    replacement = re.search(r"Value\* volatile (__btrc_update_new_\d+) = NULL;", compound)
-    assert replacement is not None
-    value = replacement.group(1)
-    registration = compound.index(f"((void*)(&{value}))")
-    publication = compound.index("__btrc_arc_replace_edge", registration)
-    clearing = compound.index(f"({value} = NULL)", publication)
-    releasing = compound.index("__btrc_arc_release_acyclic", clearing)
-    call = compound[publication:clearing]
-    assert value in call
-    assert re.search(rf"__btrc_arc_replace_edge\(.*?{value}.*?\}}\), 0\)", call)
-    assert registration < publication < clearing < releasing
+    retained = simple.index(f"__btrc_arc_retain({borrowed})")
+    assert retained < simple.index("__btrc_arc_replace_edge", retained)
 
 
 @requires_host_c_compiler
@@ -526,7 +515,7 @@ def test_arc_field_publication_is_strict_c11_and_unwind_safe(
     )
     assert compiled.returncode == 0, compiled.stderr
     executed = subprocess.run([executable], capture_output=True, text=True, timeout=30)
-    assert executed.returncode == 0, executed.stderr
+    assert_runtime_exit(executed, "destructor failed")
 
 
 @requires_host_c_compiler
@@ -538,6 +527,7 @@ def test_arc_field_publication_is_sanitizer_clean(
         arc_field_publication_c,
         tmp_path / "arc-field-publication-sanitized",
         require_sanitizers(tmp_path),
+        fatal_error="destructor failed",
     )
 
 

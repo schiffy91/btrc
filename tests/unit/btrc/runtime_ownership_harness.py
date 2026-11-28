@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from tests.harness.c_toolchains import HOST_CLANG, HOST_GCC
-from tests.unit.btrc.selfhost_snippet_harness import CC, REPO
+from tests.unit.btrc.selfhost_snippet_harness import CC, REPO, assert_runtime_exit
 
 SANITIZER_FLAGS = (
     "-fsanitize=address,undefined",
@@ -197,6 +197,7 @@ def sanitized_build_and_run(
     generated: Path,
     executable: Path,
     toolchain: SanitizerToolchain | None = None,
+    fatal_error: str | None = None,
 ) -> None:
     selected = toolchain or _select_sanitizer_toolchain(executable.parent)
     build = subprocess.run(
@@ -231,7 +232,7 @@ def sanitized_build_and_run(
         text=True,
         timeout=30,
     )
-    assert run.returncode == 0, run.stderr
+    assert_runtime_exit(run, fatal_error)
 
 
 __all__ = [

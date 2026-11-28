@@ -69,7 +69,7 @@ class IRLowerer:
         unit_facts: ModuleLoweringFacts | None = None,
         declarations_elsewhere: bool = False,
         native_defines: tuple[tuple[str, str], ...] = (),
-        error_return: bool = False,
+        error_return: bool = True,
         gpu_unchecked: bool = False,
         gpu_payloads: tuple[tuple[str, ...], tuple[str, ...], bool] = ((), (), False),
     ) -> None:

@@ -28,7 +28,7 @@ def test_delete_takes_and_clears_before_throwing_destructor(
         assert owner < destroy
         assert "__btrc_arc_slot_access_" in main[destroy : destroy + 300]
         assert "__btrc_arc_destroy(" not in generated
-        strict_c11_matrix(artifact, tmp_path)
+        strict_c11_matrix(artifact, tmp_path, fatal_error="destructor failed")
 
 
 def test_raw_pointer_delete_compiles_without_releasing_uninitialized_ir(

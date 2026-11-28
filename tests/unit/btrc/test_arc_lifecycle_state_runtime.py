@@ -22,6 +22,14 @@ RUNTIME_CASES = (
     "LifecycleSharedDeleteRuntime.btrc",
     "LifecycleResurrectionRuntime.btrc",
 )
+FATAL_ERRORS = {
+    "LifecycleThrowingOwnerRuntime.btrc": "owner hook failure",
+    "LifecycleThrowingCycleRuntime.btrc": "owner cycle failure",
+    "LifecycleFifoErrorsRuntime.btrc": "first child failure",
+    "LifecycleEmptyErrorRuntime.btrc": "",
+    "LifecycleConstructorAbandonRuntime.btrc": "child teardown failure",
+    "LifecycleResurrectionRuntime.btrc": "cannot retain destroying managed object",
+}
 SANITIZER_CASES = (
     "LifecycleThrowingOwnerRuntime.btrc",
     "LifecycleThrowingCycleRuntime.btrc",
@@ -52,7 +60,7 @@ def test_arc_lifecycle_state_has_strict_dual_compiler_parity(
     fixture_name: str,
 ) -> None:
     for artifact in _compile_case(semantic_btrcc, tmp_path, fixture_name):
-        strict_c11_matrix(artifact, tmp_path)
+        strict_c11_matrix(artifact, tmp_path, fatal_error=FATAL_ERRORS.get(fixture_name))
 
 
 @pytest.mark.parametrize("fixture_name", SANITIZER_CASES)
@@ -71,4 +79,5 @@ def test_arc_lifecycle_teardown_is_sanitizer_clean(
             generated,
             tmp_path / f"{compiler_name}-{Path(fixture_name).stem}-san",
             toolchain,
+            fatal_error=FATAL_ERRORS[fixture_name],
         )

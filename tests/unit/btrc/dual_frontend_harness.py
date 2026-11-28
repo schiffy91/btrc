@@ -8,7 +8,11 @@ import sys
 from pathlib import Path
 
 from tests.harness.c_toolchains import HOST_C_COMPILERS
-from tests.unit.btrc.selfhost_snippet_harness import compile_source, strict_build_and_run
+from tests.unit.btrc.selfhost_snippet_harness import (
+    assert_runtime_exit,
+    compile_source,
+    strict_build_and_run,
+)
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -53,7 +57,7 @@ def compile_snippet_pair(semantic_btrcc, tmp_path, source, name):
     return ("selfhost", selfhost_c), ("reference", reference_c)
 
 
-def build_and_run_strict(generated, output, compiler, extra_flags=()):
+def build_and_run_strict(generated, output, compiler, extra_flags=(), *, fatal_error=None):
     environment = None
     if sys.platform == "darwin" and os.path.realpath(compiler) == "/usr/bin/clang":
         environment = {
@@ -107,13 +111,13 @@ def build_and_run_strict(generated, output, compiler, extra_flags=()):
         text=True,
         timeout=60,
     )
-    assert run.returncode == 0, run.stderr
+    assert_runtime_exit(run, fatal_error)
 
 
-def strict_c11_matrix(compiled, tmp_path):
+def strict_c11_matrix(compiled, tmp_path, *, fatal_error=None):
     for compiler in HOST_C_COMPILERS:
         output = tmp_path / f"{compiled[0]}-{Path(compiler).name}"
-        build_and_run_strict(compiled[1], output, compiler)
+        build_and_run_strict(compiled[1], output, compiler, fatal_error=fatal_error)
 
 
 def compile_ownership_reference(tmp_path: Path, source: str):

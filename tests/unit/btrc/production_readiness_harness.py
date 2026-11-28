@@ -134,10 +134,12 @@ def run_tracked_fixture_pair(
     semantic_btrcc: Path,
     tmp_path: Path,
     fixture: Path,
+    *,
+    fatal_error: str | None = None,
 ) -> None:
     """Execute a dual-frontend fixture with strict allocation accounting."""
     for artifact in compile_fixture_pair(semantic_btrcc, tmp_path, fixture):
-        tracked_strict_matrix(artifact, tmp_path)
+        tracked_strict_matrix(artifact, tmp_path, fatal_error=fatal_error)
 
 
 def compile_diagnostic_pair(

@@ -91,7 +91,10 @@ def objective_c_block_project(native_project):
 
 
 @pytest.mark.parametrize("sanitize", [False, True])
-@pytest.mark.parametrize("scenario", ["lifetime", "sdk", "reentry", "result-cleanup", "wrong-thread", "failure"])
+@pytest.mark.parametrize(
+    "scenario",
+    ["lifetime", "sdk", "reentry", "result-cleanup", "wrong-thread", "failure"],
+)
 def test_objective_c_block_callback(objective_c_block_project, native_compile, sanitize, scenario):
     source = objective_c_block_project
     root = source.parent.parent
@@ -193,12 +196,27 @@ int main() { var value = BlockProbe.newResultUsing(Notification()); return 0; }
 
     executable = root / "Program"
     NativePlanBuilder(runner=run).build(
-        plan_path=plan, generated_c=generated, output=executable, cc="/usr/bin/clang", cxx="/usr/bin/clang++"
+        plan_path=plan,
+        generated_c=generated,
+        output=executable,
+        cc="/usr/bin/clang",
+        cxx="/usr/bin/clang++",
     )
-    completed = subprocess.run([str(executable)], env=apple_environment(), capture_output=True, text=True, timeout=30)
+    completed = subprocess.run(
+        [str(executable)],
+        env=apple_environment(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
     if scenario in {"wrong-thread", "failure"}:
         assert completed.returncode != 0
         assert ("wrong thread" if scenario == "wrong-thread" else "callback failure") in completed.stderr
+    elif scenario == "result-cleanup":
+        assert (completed.returncode, completed.stderr) == (
+            1,
+            "Unhandled exception: destructor failure\n",
+        )
     else:
         assert completed.returncode == 0, (completed.returncode, completed.stderr)
         assert not completed.stderr

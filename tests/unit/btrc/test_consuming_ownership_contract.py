@@ -270,5 +270,5 @@ def test_consuming_handoff_is_cleared_before_a_throwing_call(
     reference, reference_c = compile_ownership_reference(tmp_path, source)
     assert selfhost.returncode == 0, selfhost.stderr
     assert reference.returncode == 0, reference.stderr
-    strict_build_and_run(selfhost_c, tmp_path / "selfhost-throwing-handoff")
-    strict_build_and_run(reference_c, tmp_path / "reference-throwing-handoff")
+    strict_build_and_run(selfhost_c, tmp_path / "selfhost-throwing-handoff", fatal_error="boom")
+    strict_build_and_run(reference_c, tmp_path / "reference-throwing-handoff", fatal_error="boom")

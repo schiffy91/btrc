@@ -78,11 +78,22 @@ def compile_reference_source(
     return result, generated
 
 
+def assert_runtime_exit(run: subprocess.CompletedProcess[str], fatal_error: str | None = None) -> None:
+    if fatal_error is None:
+        assert run.returncode == 0, run.stderr
+    else:
+        assert (run.returncode, run.stderr) == (
+            1,
+            f"Unhandled exception: {fatal_error}\n",
+        )
+
+
 def strict_build_and_run(
     generated: Path,
     output: Path,
     *,
     optimization: str | None = None,
+    fatal_error: str | None = None,
 ) -> None:
     optimization_flags = [optimization] if optimization is not None else []
     build = run_in_repo(
@@ -104,4 +115,4 @@ def strict_build_and_run(
     )
     assert build.returncode == 0, build.stderr
     run = run_in_repo([str(output)], timeout=30)
-    assert run.returncode == 0, run.stderr
+    assert_runtime_exit(run, fatal_error)

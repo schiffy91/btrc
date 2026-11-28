@@ -1,0 +1,28 @@
+import Library.System.Concurrency;
+
+#include <assert.h>
+
+class Temporary {
+	public Temporary() {}
+
+	public void __del__() { throw "temporary cleanup failed"; }
+}
+
+class FailingWork extends BackgroundJobWork {
+	public FailingWork() {}
+}
+
+BackgroundJobCompletionKind finish(BackgroundJobWork work, BackgroundJobCancellation cancellation) {
+	Temporary temporary = Temporary();
+	assert(temporary != null);
+	return BACKGROUND_JOB_COMPLETED;
+}
+
+int main() {
+	BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 1);
+	assert(opened.executor != null);
+	BackgroundJobExecutor executor = opened.executor;
+	assert(executor.submit(BackgroundJobGeneration(1ULL), FailingWork(), finish).kind == BACKGROUND_JOB_SUBMITTED);
+	executor.close(BACKGROUND_JOBS_DRAIN);
+	return 2;
+}

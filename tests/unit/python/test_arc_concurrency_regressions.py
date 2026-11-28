@@ -16,6 +16,8 @@ from tests.harness.runner import BTRC_TRANSPILE_TIMEOUT
 ROOTS = {
     "__btrc_safe_calloc",
     "__btrc_arc_retain",
+    "__btrc_arc_try_retain",
+    "__btrc_arc_try_replace_edge",
     "__btrc_arc_retain_edge",
     "__btrc_arc_release",
     "__btrc_arc_release_acyclic",

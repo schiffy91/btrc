@@ -384,7 +384,35 @@ def admission_project(native_project):
 
 @pytest.mark.parametrize("sanitize", [False, True], ids=["plain", "sanitized"])
 @pytest.mark.parametrize(
-    "mode", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24, 25, 26, 27, 28]
+    "mode",
+    [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+    ],
 )
 def test_scoped_super_admission(admission_project, native_compile, sanitize, mode):
     source = admission_project
@@ -407,7 +435,12 @@ def test_scoped_super_admission(admission_project, native_compile, sanitize, mod
         )
     source.write_text(program)
     completed = _build_and_run(source, native_compile, sanitize)
-    if mode in (8, 9, 10, 11, 23, 24, 25, 26):
+    if mode in (24, 25):
+        assert completed.returncode == 1
+        assert completed.stderr == "Unhandled exception: receiver destruction failure\n"
+        assert completed.stdout.endswith("receiver released\n")
+        assert "native released\n" not in completed.stdout
+    elif mode in (8, 9, 10, 11, 23, 26):
         assert completed.returncode == -6, (completed.returncode, completed.stderr)
         if mode == 26:
             assert "after null argument\nreceiver released\nnative released\n" in completed.stdout
@@ -415,13 +448,6 @@ def test_scoped_super_admission(admission_project, native_compile, sanitize, mod
         elif mode == 23:
             assert "receiver released\nargument released\nnative released\n" in completed.stdout
             assert "argument hook failure" in completed.stderr
-        elif mode == 25:
-            assert "after press\nreceiver released\nnative released\n" in completed.stdout
-            assert "after failure" in completed.stderr
-            assert "receiver destruction failure" not in completed.stderr
-        elif mode == 24:
-            assert "receiver released\nnative released\n" in completed.stdout
-            assert "receiver destruction failure" in completed.stderr
         elif mode != 11:
             assert "after press\nreceiver released\nnative released\n" in completed.stdout
             assert ("after failure" if mode == 9 else "before failure") in completed.stderr

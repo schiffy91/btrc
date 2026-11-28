@@ -41,6 +41,7 @@ def test_target_string_coercion_is_exactly_owned_across_both_compilers(
         FIXTURES / fixture_name,
         include_stdlib=include_stdlib,
         expected_stdout=expected_stdout,
+        fatal_error="return cleanup" if fixture_name == "StringCoercionExceptionRuntime.btrc" else None,
     )
 
 
