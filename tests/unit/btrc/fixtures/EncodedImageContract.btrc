@@ -75,7 +75,7 @@ int main() {
 	assert(EncodedImageSignature.sniff(text("GIF89a")) == ENCODED_IMAGE_FORMAT_GIF);
 	assert(EncodedImageSignature.sniff(text("MM")) == ENCODED_IMAGE_FORMAT_UNKNOWN);
 	assert(EncodedImageSignature.sniff(null) == ENCODED_IMAGE_FORMAT_UNKNOWN);
-	assert(EncodedImageSignature.portable(ENCODED_IMAGE_FORMAT_DDS) && !EncodedImageSignature.portable(ENCODED_IMAGE_FORMAT_TIFF));
+	assert(EncodedImageSignature.portable(ENCODED_IMAGE_FORMAT_DDS) && EncodedImageSignature.portable(ENCODED_IMAGE_FORMAT_TIFF));
 
 	/* Dispatch owns admission, sniffing and DDS; a codec sees only its formats. */
 	EncodedImageDecodeLimits wide = EncodedImageDecodeLimits(1024, 2, 2, 4LL);

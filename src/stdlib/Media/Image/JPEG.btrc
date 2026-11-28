@@ -76,16 +76,15 @@ class JPEG {
 	/// and no point transform.
 	///
 	/// Every component is at full resolution, and each sample is masked to its low
-	/// `precision` bits. A width or height above 65,535, which a JPEG frame cannot
-	/// state, is not refused and makes a corrupt file.
+	/// `precision` bits. Each side must fit in the 16-bit JPEG frame header.
 	///
 	/// @param components 1 to 4
 	/// @param precision bits per sample, 2 to 16
 	/// @param samples interleaved by component: sample `c` of pixel (x, y) is at
 	/// `(y * width + x) * components + c`
 	/// @returns the file's bytes
-	/// @throws "Invalid lossless JPEG encode parameters" when a dimension is 0 or
-	/// less or `components` or `precision` is out of range
+	/// @throws "Invalid lossless JPEG encode parameters" when a dimension is outside
+	/// 1 to 65,535 or `components` or `precision` is out of range
 	/// @throws "Lossless JPEG sample buffer is too small" when `samples` holds
 	/// fewer than `width * height * components` values
 	/// @example

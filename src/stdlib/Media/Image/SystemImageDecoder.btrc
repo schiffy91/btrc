@@ -1,5 +1,5 @@
 //! The platform's bounded image decoder: Apple's ImageIO on macOS and iOS,
-//! btrc's own PNG and JPEG codecs on Linux, Windows and Android.
+//! btrc's PNG, JPEG and linear TIFF16 codecs on Linux, Windows and Android.
 //!
 //! Both providers sit behind `EncodedImageDispatch`, so admission, format
 //! sniffing, DDS and the meaning of each status are the same everywhere. They
@@ -9,8 +9,8 @@
 
 import Library.Media.Image.EncodedImage;
 
-/// The bounded decoder this platform provides: PNG, JPEG and DDS everywhere,
-/// and GIF and TIFF on Apple systems.
+/// The bounded decoder this platform provides: PNG, JPEG, linear TIFF16 and DDS everywhere,
+/// plus GIF and other TIFF layouts on Apple systems.
 ///
 /// It holds no state, so one decoder can decode any number of images, and a
 /// decode runs on the calling thread.
@@ -42,7 +42,7 @@ class SystemImageDecoder implements IEncodedImageDecoder {
 	/// limits, and draws the image into an 8-bit sRGB bitmap, so an embedded
 	/// colour profile is converted to sRGB; a bitmap it cannot draw is
 	/// `ENCODED_IMAGE_DECODE_FAILED`. Elsewhere `PortableEncodedImageDecoder`
-	/// decodes PNG and JPEG. On every platform a JPEG comes back as stored,
+	/// decodes PNG, JPEG and linear TIFF16. On every platform a JPEG comes back as stored,
 	/// without its EXIF orientation applied: read the orientation with
 	/// `JPEGHeader.inspect` and apply it with `Image.oriented`.
 	///
@@ -55,19 +55,19 @@ class SystemImageDecoder implements IEncodedImageDecoder {
 	/// a partly transparent pixel's colour is rounded (more coarsely the lower its
 	/// alpha) and a fully transparent pixel comes back as 0, 0, 0, 0. Decode with
 	/// `PortableEncodedImageDecoder` where exact stored values matter.
-	/// @platform linux partial GIF and TIFF are `ENCODED_IMAGE_DECODE_UNSUPPORTED`.
+	/// @platform linux partial GIF and other TIFF layouts are `ENCODED_IMAGE_DECODE_UNSUPPORTED`.
 	/// Embedded ICC profiles are ignored (a PNG's `gAMA` or `sRGB` chunk is
 	/// honoured), and a JPEG whose coefficient planes would exceed 134,217,728
 	/// coefficients, about 44 million pixels of 4:4:4 colour, is
 	/// `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED` whatever the limits allow. Convert
 	/// such images to sRGB PNG or JPEG first.
-	/// @platform windows partial GIF and TIFF are
+	/// @platform windows partial GIF and other TIFF layouts are
 	/// `ENCODED_IMAGE_DECODE_UNSUPPORTED`. Embedded ICC profiles are ignored (a
 	/// PNG's `gAMA` or `sRGB` chunk is honoured), and a JPEG whose coefficient
 	/// planes would exceed 134,217,728 coefficients, about 44 million pixels of
 	/// 4:4:4 colour, is `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED` whatever the limits
 	/// allow. Convert such images to sRGB PNG or JPEG first.
-	/// @platform android partial GIF and TIFF are
+	/// @platform android partial GIF and other TIFF layouts are
 	/// `ENCODED_IMAGE_DECODE_UNSUPPORTED`. Embedded ICC profiles are ignored (a
 	/// PNG's `gAMA` or `sRGB` chunk is honoured), and a JPEG whose coefficient
 	/// planes would exceed 134,217,728 coefficients, about 44 million pixels of

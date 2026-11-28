@@ -86,10 +86,7 @@ class FloatImageDiff {
 ///
 /// Alpha is straight. A new image is all zeros, transparent black. The size
 /// follows the rules of `Image.validDimensions`, except that one side may be 0
-/// whatever the other is, which makes an empty image. `setPixel` checks its
-/// coordinates; the reads `red`, `green`, `blue` and `alpha` do not: a column
-/// past the row's end reads the next row, and an index outside the pixels
-/// throws "Array index out of bounds".
+/// whatever the other is, which makes an empty image. Each pixel getter and setter checks both coordinates.
 ///
 /// @example
 ///     import Library.Media.Image.FloatImage;
@@ -178,47 +175,47 @@ class FloatImage {
 	/// @returns true when either side is 0
 	public bool isEmpty() { return self.width == 0 || self.height == 0; }
 
+	private int pixelOffset(int x, int y) {
+		if (x < 0 || y < 0 || x >= self.width || y >= self.height) { throw "FloatImage pixel index out of bounds"; }
+		return (y * self.width + x) * 4;
+	}
+
 	/// Replaces one pixel.
 	///
 	/// @param a the alpha; the default 1 is opaque
 	/// @throws "FloatImage pixel index out of bounds" when the pixel is outside
 	/// the image
 	public void setPixel(int x, int y, float r, float g, float b, float a = 1.0f) {
-		if (x < 0 || y < 0 || x >= self.width || y >= self.height) { throw "FloatImage pixel index out of bounds"; }
-		int off = (y * self.width + x) * 4;
+		int off = self.pixelOffset(x, y);
 		self.pixels.set(off, r);
 		self.pixels.set(off + 1, g);
 		self.pixels.set(off + 2, b);
 		self.pixels.set(off + 3, a);
 	}
 
-	/// The red value of one pixel, with no coordinate check.
+	/// The red value of one pixel.
 	///
 	/// @returns the value
-	/// @throws "Array index out of bounds: <index> (length=<length>)" when the
-	/// pixel's index falls outside the pixels
-	public float red(int x, int y) { return self.pixels.get((y * self.width + x) * 4); }
+	/// @throws "FloatImage pixel index out of bounds" for coordinates outside the image
+	public float red(int x, int y) { return self.pixels.get(self.pixelOffset(x, y)); }
 
-	/// The green value of one pixel, with no coordinate check.
+	/// The green value of one pixel.
 	///
 	/// @returns the value
-	/// @throws "Array index out of bounds: <index> (length=<length>)" when the
-	/// pixel's index falls outside the pixels
-	public float green(int x, int y) { return self.pixels.get((y * self.width + x) * 4 + 1); }
+	/// @throws "FloatImage pixel index out of bounds" for coordinates outside the image
+	public float green(int x, int y) { return self.pixels.get(self.pixelOffset(x, y) + 1); }
 
-	/// The blue value of one pixel, with no coordinate check.
+	/// The blue value of one pixel.
 	///
 	/// @returns the value
-	/// @throws "Array index out of bounds: <index> (length=<length>)" when the
-	/// pixel's index falls outside the pixels
-	public float blue(int x, int y) { return self.pixels.get((y * self.width + x) * 4 + 2); }
+	/// @throws "FloatImage pixel index out of bounds" for coordinates outside the image
+	public float blue(int x, int y) { return self.pixels.get(self.pixelOffset(x, y) + 2); }
 
-	/// The alpha of one pixel, with no coordinate check.
+	/// The alpha of one pixel.
 	///
 	/// @returns the value
-	/// @throws "Array index out of bounds: <index> (length=<length>)" when the
-	/// pixel's index falls outside the pixels
-	public float alpha(int x, int y) { return self.pixels.get((y * self.width + x) * 4 + 3); }
+	/// @throws "FloatImage pixel index out of bounds" for coordinates outside the image
+	public float alpha(int x, int y) { return self.pixels.get(self.pixelOffset(x, y) + 3); }
 
 	/// Converts to an 8-bit image, clamping each channel to 0..1 and rounding.
 	///
