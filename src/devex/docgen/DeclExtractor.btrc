@@ -501,10 +501,11 @@ class DeclExtractor {
 
 	private Declaration typedefDecl(int start) {
 		int end = self.find(start, ";");
-		/* Several declarators name the first: `typedef struct {...} A, *B;`. */
-		int first = self.find(start + 1, ",");
-		int name = (first < end ? first : end) - 1;
-		for (int index = start; index + 2 < end; index++) {
+		/* A comma separates declarators only outside the aliased type's
+		 * generic arguments, parameter lists and aggregate body. */
+		int firstEnd = self.parameterEnd(start + 1, end);
+		int name = firstEnd - 1;
+		for (int index = start; index + 2 < firstEnd; index++) {
 			if (self.symbolAt(index, "(") && self.symbolAt(index + 1, "*") && self.wordAt(index + 2)) {
 				name = index + 2;
 				break;

@@ -112,6 +112,13 @@ void testDeclExtractor() {
 	Expect.strEq(describe.params.get(0).type, "Vector<Map<string, int>>");
 	Expect.strEq(declarations.get(10).params.get(0).type + "|" + declarations.get(10).params.get(0).name, "const char*|text");
 	for block in scanned.blocks { Expect.isTrue(block.claimed, block.text); }
+
+	ScannedSource aliases = CommentScanner("/// Text callback.\ntypedef CFunction<void, TextRasterization> TextRunRasterizer;\ntypedef Map<string, Vector<Pair<int, int>>> Index, *IndexRef;\n", "Aliases.btrc").scan();
+	Vector<Declaration> extracted = DeclExtractor(aliases).extract();
+	Expect.intEq((long long)extracted.length, 2LL);
+	Expect.strEq(extracted.get(0).name, "TextRunRasterizer");
+	Expect.isTrue(extracted.get(0).doc != null);
+	Expect.strEq(extracted.get(1).name, "Index");
 }
 
 string write(TestDir directory, string relative, string content) {
