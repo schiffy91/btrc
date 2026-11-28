@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, fields, replace
 from typing import ClassVar
 
+from ..analyzer.gpu import GpuLiterals
+from ..gpu.catalog import GpuCatalog, GpuType
 from .nodes import (
     CType,
     IRAddressOf,
@@ -35,6 +37,15 @@ from .nodes import (
     IRGlobalDecl,
     IRGoto,
     IRGpuDescriptor,
+    IRGpuEntry,
+    IRGpuFunction,
+    IRGpuInstruction,
+    IRGpuModule,
+    IRGpuOp,
+    IRGpuResourceKind,
+    IRGpuScalar,
+    IRGpuType,
+    IRGpuTypeKind,
     IRHelperDecl,
     IRIf,
     IRInclude,
@@ -80,6 +91,466 @@ class JavaFrameState:
     pushed: bool = False
     registered: frozenset[str] = frozenset()
     pending: frozenset[str] = frozenset()
+
+
+@dataclass
+class _GpuRegion:
+    opener: IRGpuInstruction | None
+    arm: IRGpuOp | None = None
+    terminated: bool = False
+
+
+class GpuModuleVerifier:
+    """Validate shader references, structured regions and host layouts before emission."""
+
+    _OPEN: ClassVar[dict[IRGpuOp, IRGpuOp]] = {
+        IRGpuOp.IF: IRGpuOp.END_IF,
+        IRGpuOp.LOOP: IRGpuOp.END_LOOP,
+        IRGpuOp.SWITCH: IRGpuOp.END_SWITCH,
+    }
+    _ARMS: ClassVar[dict[IRGpuOp, IRGpuOp]] = {
+        IRGpuOp.ELSE: IRGpuOp.IF,
+        IRGpuOp.CASE: IRGpuOp.SWITCH,
+        IRGpuOp.DEFAULT: IRGpuOp.SWITCH,
+    }
+    _TERMINATE: ClassVar[set[IRGpuOp]] = {
+        IRGpuOp.BREAK,
+        IRGpuOp.CONTINUE,
+        IRGpuOp.SWITCH_BREAK,
+        IRGpuOp.RETURN,
+        IRGpuOp.DISCARD,
+    }
+    _REFS: ClassVar[set[IRGpuOp]] = {
+        IRGpuOp.REF_LOCAL,
+        IRGpuOp.REF_UNIFORM,
+        IRGpuOp.REF_BUFFER,
+        IRGpuOp.REF_SHARED,
+        IRGpuOp.REF_FIELD,
+        IRGpuOp.REF_INDEX,
+        IRGpuOp.REF_COMPONENT,
+    }
+    _DEREF: ClassVar[set[IRGpuOp]] = {
+        IRGpuOp.REF_FIELD,
+        IRGpuOp.REF_INDEX,
+        IRGpuOp.REF_COMPONENT,
+        IRGpuOp.LOAD,
+        IRGpuOp.STORE,
+        IRGpuOp.ATOMIC_LOAD,
+        IRGpuOp.ATOMIC_STORE,
+        IRGpuOp.ATOMIC_UPDATE,
+    }
+    _NO_RESULT: ClassVar[set[IRGpuOp]] = {
+        *_OPEN,
+        *_OPEN.values(),
+        *_ARMS,
+        *_TERMINATE,
+        IRGpuOp.STORE,
+        IRGpuOp.ATOMIC_STORE,
+        IRGpuOp.TEXTURE_STORE,
+        IRGpuOp.BARRIER,
+    }
+
+    _BINARY: ClassVar[set[IRGpuOp]] = {
+        IRGpuOp.ADD,
+        IRGpuOp.SUB,
+        IRGpuOp.MUL,
+        IRGpuOp.DIV,
+        IRGpuOp.REM,
+        IRGpuOp.BIT_AND,
+        IRGpuOp.BIT_OR,
+        IRGpuOp.BIT_XOR,
+        IRGpuOp.SHL,
+        IRGpuOp.SHR,
+        IRGpuOp.LOGICAL_AND,
+        IRGpuOp.LOGICAL_OR,
+    }
+    _COMPARE: ClassVar[set[IRGpuOp]] = {IRGpuOp.EQ, IRGpuOp.NE, IRGpuOp.LT, IRGpuOp.LE, IRGpuOp.GT, IRGpuOp.GE}
+
+    def __init__(self, module: IRGpuModule) -> None:
+        self.module = module
+        self.catalog = GpuCatalog.shared()
+
+    @staticmethod
+    def _require(condition: bool, reason: str) -> None:
+        if not condition:
+            raise ValueError(f"invalid GPU IR: {reason}")
+
+    def validate(self) -> None:
+        self._require(isinstance(self.module, IRGpuModule), "expected IRGpuModule")
+        for record in self.module.structs:
+            end = 0
+            self._require(record.align > 0 and record.align & (record.align - 1) == 0, "invalid struct alignment")
+            for member in record.fields:
+                self._require(
+                    member.size > 0
+                    and 0 < member.align <= record.align
+                    and member.offset >= end
+                    and member.offset % member.align == 0,
+                    "invalid field layout",
+                )
+                end = member.offset + member.size
+            self._require(record.size >= end and record.size % record.align == 0, "invalid struct size")
+        for index, function in enumerate(self.module.functions):
+            self._function(index, function)
+        for entry in self.module.entries:
+            self._entry(entry)
+
+    def _entry(self, entry: IRGpuEntry) -> None:
+        self._require(0 <= entry.function_index < len(self.module.functions), "invalid entry function")
+        functions = set(entry.functions)
+        self._require(
+            len(functions) == len(entry.functions) and all(0 <= i < len(self.module.functions) for i in functions),
+            "invalid entry function list",
+        )
+        functions.add(entry.function_index)
+        for index in functions:
+            self._require(
+                all(i.index in functions for i in self.module.functions[index].instructions if i.op is IRGpuOp.CALL),
+                "entry omits a called function",
+            )
+        self._require(
+            len(set(entry.structs)) == len(entry.structs)
+            and all(0 <= i < len(self.module.structs) for i in entry.structs),
+            "invalid entry struct list",
+        )
+        mask = 0
+        structs: set[str] = set()
+        for number in entry.structs:
+            record = self.module.structs[number]
+            self._require(record.name not in structs, "duplicate entry struct")
+            for member in record.fields:
+                mask |= self._type_features(member.type, structs, stored=True)
+            structs.add(record.name)
+        for number in functions:
+            function = self.module.functions[number]
+            mask |= self._type_features(function.return_type, structs)
+            for slot in (*function.params, *function.locals):
+                mask |= self._type_features(slot.type, structs)
+            for instruction in function.instructions:
+                mask |= self._type_features(instruction.type, structs)
+        slots = []
+        for resource in entry.resources:
+            slots.append(resource.slot)
+            if resource.kind is IRGpuResourceKind.SAMPLED_TEXTURE:
+                slots.append(resource.slot + 1)
+            if resource.kind is IRGpuResourceKind.STORAGE_TEXTURE and not resource.format:
+                mask |= self.catalog.feature_bit("FORMATLESS_STORAGE")
+            mask |= self._type_features(resource.element, structs, stored=True)
+        for shared in entry.shared:
+            mask |= self._type_features(shared.element, structs, stored=True)
+        self._require(entry.required_features & mask == mask, "entry omits a required feature")
+        self._require(len(set(slots)) == len(slots) and all(0 <= slot < 16 for slot in slots), "invalid binding slot")
+        self._require(
+            not entry.uniform_struct or any(self.module.structs[i].name == entry.uniform_struct for i in entry.structs),
+            "entry omits its uniform block",
+        )
+
+    def _type_features(self, value: IRGpuType | None, structs: set[str], *, stored: bool = False) -> int:
+        if value is None or value.kind is IRGpuTypeKind.VOID:
+            return 0
+        if value.kind is IRGpuTypeKind.ARRAY:
+            self._require(value.element is not None and value.length > 0, "invalid array type")
+            return self._type_features(value.element, structs, stored=stored)
+        if value.kind is IRGpuTypeKind.STRUCT:
+            self._require(value.struct_name in structs, "entry omits a reachable struct")
+            return 0
+        self._require(isinstance(value.scalar, IRGpuScalar), "invalid scalar type")
+        row = self.catalog.scalar_row(value.scalar.value)
+        return row.storage_features if stored else row.features
+
+    def _function(self, index: int, function: IRGpuFunction) -> None:
+        # Values from an enclosing region remain visible. Replacing an arm gives its
+        # sibling a fresh identity, including when both arms have the same depth.
+        frames = [_GpuRegion(None)]
+        values: dict[int, tuple[_GpuRegion, IRGpuInstruction]] = {}
+        labels: set[int] = set()
+        for instruction in function.instructions:
+            self._require(
+                isinstance(instruction, IRGpuInstruction) and isinstance(instruction.op, IRGpuOp),
+                "invalid GPU instruction",
+            )
+            op = instruction.op
+            self._labels(instruction, function.label_count, labels)
+            if op in self._ARMS or op in self._OPEN.values():
+                self._require(
+                    instruction.result == 0 and instruction.type is None and not instruction.operands,
+                    "invalid region marker",
+                )
+            frame = frames[-1]
+            if op in self._OPEN.values():
+                self._require(frame.opener is not None and self._OPEN[frame.opener.op] is op, "mismatched region end")
+                if frame.opener.op is IRGpuOp.SWITCH:
+                    self._require(frame.arm is IRGpuOp.DEFAULT, "switch has no final default")
+                frames.pop()
+                frames[-1].terminated = frame.opener.index == 0
+                continue
+            if op in self._ARMS:
+                self._require(
+                    frame.opener is not None
+                    and frame.opener.op is self._ARMS[op]
+                    and frame.arm not in (IRGpuOp.ELSE, IRGpuOp.DEFAULT),
+                    "invalid region arm",
+                )
+                frames[-1] = _GpuRegion(frame.opener, op)
+                continue
+            self._require(not frame.terminated, "instruction after terminator")
+            operands = []
+            for position, number in enumerate(instruction.operands):
+                item = values.get(number)
+                self._require(item is not None and any(f is item[0] for f in frames), "value outside its region")
+                owner, definition = item
+                is_ref = definition.op in self._REFS
+                self._require(
+                    is_ref == (position == 0 and op in self._DEREF) and (not is_ref or owner is frame),
+                    "invalid reference use",
+                )
+                operands.append(definition.type)
+            self._check_types(index, function, instruction, operands)
+            if op in self._OPEN:
+                self._require(instruction.index in (0, 1), "invalid merge reachability")
+                frames.append(_GpuRegion(instruction))
+            elif op in self._TERMINATE:
+                if op in (IRGpuOp.BREAK, IRGpuOp.CONTINUE, IRGpuOp.SWITCH_BREAK):
+                    controls = [
+                        f.opener.op for f in frames if f.opener and f.opener.op in (IRGpuOp.LOOP, IRGpuOp.SWITCH)
+                    ]
+                    if op is IRGpuOp.CONTINUE:
+                        self._require(IRGpuOp.LOOP in controls, "continue outside loop")
+                    else:
+                        self._require(
+                            bool(controls)
+                            and controls[-1] is (IRGpuOp.LOOP if op is IRGpuOp.BREAK else IRGpuOp.SWITCH),
+                            "break targets another region",
+                        )
+                frame.terminated = True
+            if instruction.result:
+                self._require(
+                    0 < instruction.result <= function.value_count and instruction.result not in values,
+                    "invalid value definition",
+                )
+                values[instruction.result] = (frame, instruction)
+        self._require(len(frames) == 1, "unterminated region")
+
+    def _labels(self, instruction: IRGpuInstruction, limit: int, seen: set[int]) -> None:
+        op = instruction.op
+        expected = {IRGpuOp.IF: 3, IRGpuOp.LOOP: 4, IRGpuOp.SWITCH: 1, IRGpuOp.CASE: 1, IRGpuOp.DEFAULT: 1}.get(op, 0)
+        self._require(len(instruction.labels) == expected, "invalid block labels")
+        labels = instruction.labels
+        if op is IRGpuOp.IF and labels[1] == labels[2]:
+            labels = labels[:2]
+        for label in labels:
+            self._require(0 < label <= limit and label not in seen, "invalid block label")
+            seen.add(label)
+
+    def _elements(self, type: IRGpuType) -> tuple[int, IRGpuType | tuple[IRGpuType, ...]]:
+        if type.kind is IRGpuTypeKind.STRUCT:
+            record = next((record for record in self.module.structs if record.name == type.struct_name), None)
+            self._require(record is not None, "unknown struct")
+            return len(record.fields), tuple(member.type for member in record.fields)
+        if type.kind is IRGpuTypeKind.ARRAY:
+            return type.length, type.element
+        if type.kind is IRGpuTypeKind.MATRIX:
+            return type.columns, IRGpuType(IRGpuTypeKind.VECTOR, type.scalar, rows=type.rows)
+        self._require(type.kind is IRGpuTypeKind.VECTOR, "operand must be an aggregate")
+        return type.rows, IRGpuType(IRGpuTypeKind.SCALAR, type.scalar)
+
+    @staticmethod
+    def _catalog_type(type: IRGpuType | None) -> GpuType:
+        return (
+            GpuType.VOID
+            if type is None
+            else GpuType(type.kind.value, type.scalar.value if type.scalar else "", type.rows, type.columns)
+        )
+
+    @staticmethod
+    def _index_type(type: IRGpuType) -> bool:
+        return type.kind is IRGpuTypeKind.SCALAR and type.scalar in (IRGpuScalar.INT, IRGpuScalar.UINT)
+
+    def _check_types(self, index: int, function: IRGpuFunction, i: IRGpuInstruction, operands: list[IRGpuType]) -> None:
+        op = i.op
+        self._require((i.type is not None) == bool(i.result), "untyped result")
+        if op in self._NO_RESULT:
+            self._require(i.result == 0, "statement defines a value")
+        elif op not in (IRGpuOp.CALL, IRGpuOp.BUILTIN):
+            self._require(i.result > 0, "instruction has no result")
+        if op is IRGpuOp.IF:
+            self._require(
+                len(operands) == 1
+                and operands[0].kind is IRGpuTypeKind.SCALAR
+                and operands[0].scalar is IRGpuScalar.BOOL,
+                "non-boolean condition",
+            )
+        elif op is IRGpuOp.CONST:
+            self._require(not operands and self._canonical_literal(i), "invalid constant")
+        elif op in self._BINARY:
+            self._require(operands == [i.type, i.type], "invalid binary operands")
+        elif op in self._COMPARE:
+            self._require(
+                len(operands) == 2
+                and operands[0] == operands[1]
+                and i.type == IRGpuType(kind=IRGpuTypeKind.SCALAR, scalar=IRGpuScalar.BOOL),
+                "invalid comparison",
+            )
+        elif op in (IRGpuOp.NEG, IRGpuOp.NOT, IRGpuOp.BIT_NOT):
+            self._require(operands == [i.type], "invalid unary operand")
+        elif op is IRGpuOp.SPLAT:
+            self._require(
+                i.type.kind is IRGpuTypeKind.VECTOR
+                and operands == [IRGpuType(kind=IRGpuTypeKind.SCALAR, scalar=i.type.scalar)],
+                "invalid splat",
+            )
+        elif op is IRGpuOp.INPUT:
+            scalar = i.text in ("vertex_index", "instance_index")
+            self._require(scalar or i.text in ("global_id", "local_id", "group_id"), "invalid stage input")
+            expected = (
+                IRGpuType(IRGpuTypeKind.SCALAR, IRGpuScalar.UINT)
+                if scalar
+                else IRGpuType(IRGpuTypeKind.VECTOR, IRGpuScalar.UINT, rows=3)
+            )
+            self._require(not operands and expected == i.type, "invalid stage input")
+        elif op is IRGpuOp.CONSTRUCT:
+            count, elements = self._elements(i.type)
+            self._require(
+                len(operands) == count
+                and all(
+                    t == (elements[n] if isinstance(elements, tuple) else elements) for n, t in enumerate(operands)
+                ),
+                "invalid constructor",
+            )
+        elif op in (IRGpuOp.EXTRACT, IRGpuOp.REF_FIELD, IRGpuOp.REF_COMPONENT, IRGpuOp.REF_INDEX):
+            dynamic = op is IRGpuOp.REF_INDEX
+            self._require(len(operands) == (2 if dynamic else 1), "invalid extraction")
+            base = operands[0]
+            if op is IRGpuOp.REF_FIELD:
+                self._require(base.kind is IRGpuTypeKind.STRUCT, "invalid field reference")
+            if op is IRGpuOp.REF_COMPONENT:
+                self._require(base.kind is IRGpuTypeKind.VECTOR, "invalid component reference")
+            count, elements = self._elements(base)
+            if dynamic:
+                self._require(
+                    not isinstance(elements, tuple) and self._index_type(operands[1]), "invalid index reference"
+                )
+            else:
+                self._require(0 <= i.index < count, "invalid aggregate index")
+            self._require(
+                i.type == (elements[i.index] if isinstance(elements, tuple) else elements), "invalid element type"
+            )
+        elif op in (IRGpuOp.REF_SHARED, IRGpuOp.REF_BUFFER):
+            self._require(len(operands) == 1 and self._index_type(operands[0]), "invalid resource index")
+        elif op is IRGpuOp.BUILTIN:
+            types = [self._catalog_type(t) for t in operands]
+            match = self.catalog.resolve(i.text, types)
+            self._require(
+                match is not None
+                and tuple(types) == match.params
+                and self._catalog_type(i.type) == match.returns
+                and match.row.op == "builtin",
+                "invalid builtin signature",
+            )
+        elif op in (IRGpuOp.ATOMIC_LOAD, IRGpuOp.ATOMIC_STORE, IRGpuOp.ATOMIC_UPDATE):
+            self._require(
+                len(operands) == (1 if op is IRGpuOp.ATOMIC_LOAD else 2) and operands[0].kind is IRGpuTypeKind.ATOMIC,
+                "invalid atomic reference",
+            )
+            scalar = IRGpuType(IRGpuTypeKind.SCALAR, operands[0].scalar)
+            self._require(
+                (op is IRGpuOp.ATOMIC_STORE or i.type == scalar) and (len(operands) == 1 or operands[1] == scalar),
+                "invalid atomic operand",
+            )
+            if op is IRGpuOp.ATOMIC_UPDATE:
+                self._require(
+                    i.text in ("add", "sub", "and", "or", "xor", "min", "max", "exchange"), "invalid atomic operation"
+                )
+        elif op in (IRGpuOp.CONVERT, IRGpuOp.BITCAST):
+            self._require(
+                len(operands) == 1
+                and operands[0].kind == i.type.kind
+                and i.type.kind in (IRGpuTypeKind.SCALAR, IRGpuTypeKind.VECTOR)
+                and operands[0].rows == i.type.rows,
+                "invalid conversion",
+            )
+            if op is IRGpuOp.BITCAST:
+                self._require(
+                    self.catalog.scalar_row(operands[0].scalar.value).size
+                    == self.catalog.scalar_row(i.type.scalar.value).size,
+                    "invalid bitcast size",
+                )
+        elif op in (
+            IRGpuOp.LOOP,
+            IRGpuOp.BREAK,
+            IRGpuOp.CONTINUE,
+            IRGpuOp.SWITCH_BREAK,
+            IRGpuOp.BARRIER,
+            IRGpuOp.DISCARD,
+            IRGpuOp.REF_UNIFORM,
+            IRGpuOp.TEXTURE_SIZE,
+        ):
+            self._require(not operands, "unexpected operands")
+        elif op is IRGpuOp.SWITCH:
+            self._require(
+                len(operands) == 1
+                and operands[0].kind is IRGpuTypeKind.SCALAR
+                and operands[0].scalar in (IRGpuScalar.INT, IRGpuScalar.UINT),
+                "invalid switch selector",
+            )
+        elif op is IRGpuOp.SWIZZLE:
+            self._require(
+                len(operands) == 1
+                and operands[0].kind is IRGpuTypeKind.VECTOR
+                and 2 <= len(i.text) <= 4
+                and all(c in "xyzw"[: operands[0].rows] for c in i.text)
+                and i.type == IRGpuType(kind=IRGpuTypeKind.VECTOR, scalar=operands[0].scalar, rows=len(i.text)),
+                "invalid swizzle",
+            )
+        elif op is IRGpuOp.CALL:
+            self._require(0 <= i.index < index, "call does not target an earlier function")
+            callee = self.module.functions[i.index]
+            self._require(
+                operands == [p.type for p in callee.params]
+                and i.type == (None if callee.return_type.kind is IRGpuTypeKind.VOID else callee.return_type),
+                "invalid call signature",
+            )
+        elif op is IRGpuOp.RETURN:
+            self._require(
+                operands == ([] if function.return_type.kind is IRGpuTypeKind.VOID else [function.return_type]),
+                "invalid return type",
+            )
+        elif op in (IRGpuOp.PARAM, IRGpuOp.REF_LOCAL):
+            slots = function.params if op is IRGpuOp.PARAM else function.locals
+            self._require(
+                not operands and 0 <= i.index < len(slots) and i.type == slots[i.index].type,
+                "invalid local or parameter",
+            )
+        elif op is IRGpuOp.LOAD:
+            self._require(operands == [i.type], "invalid load")
+        elif op is IRGpuOp.STORE:
+            self._require(len(operands) == 2 and operands[0] == operands[1], "invalid store")
+        elif op is IRGpuOp.SELECT:
+            self._require(
+                len(operands) == 3 and operands[0].scalar is IRGpuScalar.BOOL and operands[1:] == [i.type, i.type],
+                "invalid select",
+            )
+
+    @staticmethod
+    def _canonical_literal(i: IRGpuInstruction) -> bool:
+        if i.type.kind is not IRGpuTypeKind.SCALAR:
+            return False
+        if i.type.scalar is IRGpuScalar.BOOL:
+            return i.text in ("true", "false")
+        try:
+            if i.type.scalar is IRGpuScalar.FLOAT:
+                return GpuLiterals.float_text(float.fromhex(i.text)) == i.text
+            if i.type.scalar in (
+                IRGpuScalar.INT,
+                IRGpuScalar.UINT,
+                IRGpuScalar.UINT8,
+                IRGpuScalar.INT64,
+                IRGpuScalar.UINT64,
+            ):
+                return GpuLiterals.integer_text(GpuLiterals.integer_value(i.text), i.type.scalar.value) == i.text
+        except OverflowError, ValueError:
+            return False
+        return False
 
 
 class IRVerifier:
@@ -471,6 +942,8 @@ class IRVerifier:
 
     def validate_schema(self) -> None:
         """Reject raw strings and values in the wrong declaration category."""
+        if self.module.gpu_module is not None:
+            GpuModuleVerifier(self.module.gpu_module).validate()
 
         self._has_register_storage = False
         self._jump_nodes: set[int] = set()

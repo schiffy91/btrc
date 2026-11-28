@@ -1,8 +1,4 @@
-"""White-box CEmitter tests: build IR modules directly and assert the emitted C.
-These reach module-assembly branches (globals, multi-field structs, GPU-kernel
-string constants) and statement forms (volatile declarations, the
-two C-for init shapes, a GPU kernel emitted in statement position) that specific
-source programs don't reliably produce."""
+"""White-box C emitter tests for structured declarations and statements."""
 
 from src.compiler.python.backend.c_emitter import CEmitter
 from src.compiler.python.ir.nodes import (
@@ -15,8 +11,12 @@ from src.compiler.python.ir.nodes import (
     IRFor,
     IRFunctionDef,
     IRGlobalDecl,
-    IRGpuKernel,
-    IRGpuShaderModule,
+    IRGpuDescriptor,
+    IRGpuDispatchShape,
+    IRGpuEntry,
+    IRGpuFunction,
+    IRGpuModule,
+    IRGpuType,
     IRIf,
     IRLiteral,
     IRModule,
@@ -28,7 +28,6 @@ from src.compiler.python.ir.nodes import (
     IRVarDecl,
 )
 from src.compiler.python.ir.optimizer import IROptimizer
-from src.compiler.python.syntax.ast.generated import Block
 
 
 def test_emit_typed_global_and_multifield_struct():
@@ -94,15 +93,16 @@ def test_emit_volatile_pointer_declaration():
     assert "Item* volatile it" in c  # volatile pointer (not pointer-to-volatile)
 
 
-def test_emit_gpu_kernel_in_statement_position():
-    kernel = IRGpuKernel(
-        name="kern",
-        shader_module=IRGpuShaderModule(body=Block(statements=[])),
+def test_emit_gpu_descriptor_at_file_scope():
+    entry = IRGpuEntry(name="kern", c_name="kern__gpu", symbol="kern", dispatch_shape=IRGpuDispatchShape.ELEMENTS)
+    module = IRModule(
+        gpu_module=IRGpuModule(functions=[IRGpuFunction(name="kern", return_type=IRGpuType())], entries=[entry]),
+        gpu_descriptors=[IRGpuDescriptor(entry="kern__gpu")],
+        gpu_targets=("wgsl",),
+        function_defs=[IRFunctionDef(name="f", return_type=CType("int"), body=IRBlock([IRReturn(IRLiteral("0"))]))],
     )
-    body = IRBlock(stmts=[kernel, IRReturn(value=IRLiteral(text="0"))])
-    m = IRModule(function_defs=[IRFunctionDef(name="f", return_type=CType(text="int"), body=body)])
-    c = CEmitter().emit(m)
-    assert "kern_wgsl" in c  # kernel WGSL string constant emitted
+    text = CEmitter().emit(module)
+    assert text.index("const BtrcGpuShaderDescriptor kern__gpu =") < text.index("int f(void) {")
 
 
 def test_condition_parenthesis_scan_ignores_character_literal_delimiters():

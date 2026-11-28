@@ -260,6 +260,7 @@ class GpuShaderEmitters {
 
 	private GpuShaderPayload payload(string target, IRGpuModule module, IRGpuEntry entry) {
 		GeneratedGpuTargetRow? row = self.catalog.target(target);
+		if (row == null) { throw f"--gpu-target: unknown target '{target}'"; }
 		GpuShaderPayload payload = GpuShaderPayload(row.format, target);
 		if (target == "msl") {
 			string text = GpuMslEmitter().emit(module, entry);

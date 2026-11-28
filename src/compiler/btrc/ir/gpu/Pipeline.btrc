@@ -1335,7 +1335,19 @@ class GpuLowerer {
 			if (entry.valid && !self.foreign(entry)) { owned.push(entry); }
 		}
 		if (owned.length == 0) { return null; }
-		return GpuModuleBuilder(self.program, self.unchecked, self.context.sourceLines).build(owned);
+		var module = GpuModuleBuilder(self.program, self.unchecked, self.context.sourceLines).build(owned);
+		if (self.context.moduleUnits) {
+			for entry in owned {
+				for key in entry.helpers {
+					var declaration = self.program.functions.get(key).declaration;
+					self.context.consultSource(self.context.sourceFileForLine(declaration.line));
+				}
+			}
+			for record in module.structs {
+				if (self.analyzed.structTable.has(record.cName)) { self.context.consultSource(self.context.sourceFileForLine(self.analyzed.structTable.get(record.cName).line)); }
+			}
+		}
+		return module;
 	}
 
 	/* ---- entry names ---- */
@@ -1404,6 +1416,7 @@ class GpuLowerer {
 				uniforms.push(IRNode.literal("NULL"));
 				continue;
 			}
+			self.context.consultSource(self.context.sourceFileForLine(entry.sourceLine));
 			if (!self.packed.has(entry.cName)) { self.packedOrder.push(entry.cName); }
 			self.packed.put(entry.cName, entry);
 			uniforms.push(IRNode.addressOf(IRNode.compoundLiteral(GpuLowerer.uniformCType(entry), uniformNames.get(stage), uniformValues.get(stage))));

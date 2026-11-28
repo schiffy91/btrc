@@ -10,7 +10,10 @@ from src.compiler.python.ir.nodes import (
     IRFunctionDef,
     IRFunctionRef,
     IRGlobalDecl,
-    IRGpuKernel,
+    IRGpuEntry,
+    IRGpuFunction,
+    IRGpuModule,
+    IRGpuType,
     IRHelperDecl,
     IRInclude,
     IRLiteral,
@@ -85,7 +88,7 @@ def test_native_methods_root_c_dependencies_without_c_entrypoints():
                         IRExprStmt(IRCall("releaseContext", [IRVar("generation")])),
                         IRExprStmt(IRCall("nativeReleased")),
                         IRExprStmt(IRCall("__btrc_try_state_cleanup")),
-                        IRExprStmt(IRVar("nativeSurface_wgsl")),
+                        IRExprStmt(IRVar("nativeSurface__gpu")),
                     ]
                 ),
             ),
@@ -93,7 +96,15 @@ def test_native_methods_root_c_dependencies_without_c_entrypoints():
     )
     module = IRModule(
         language="objective-c",
-        gpu_kernels=[IRGpuKernel(name="nativeSurface"), IRGpuKernel(name="unusedSurface")],
+        gpu_module=IRGpuModule(
+            entries=[
+                IRGpuEntry(name=name, c_name=f"{name}__gpu", function_index=i)
+                for i, name in enumerate(("nativeSurface", "unusedSurface"))
+            ],
+            functions=[
+                IRGpuFunction(name=name, return_type=IRGpuType()) for name in ("nativeSurface", "unusedSurface")
+            ],
+        ),
         objective_c_classes=[context],
         typedef_defs=[IRTypedefDef(CType("int"), "ContextState"), IRTypedefDef(CType("int"), "DeadState")],
         global_decls=[IRGlobalDecl(CType("int"), "generation"), IRGlobalDecl(CType("int"), "dead")],
@@ -111,7 +122,7 @@ def test_native_methods_root_c_dependencies_without_c_entrypoints():
     assert [value.name for value in module.typedef_defs] == ["ContextState"]
     assert "__btrc_try_state_cleanup" in {value.name for value in module.helper_decls}
     assert module.objective_c_classes == [context]
-    assert [value.name for value in module.gpu_kernels] == ["nativeSurface"]
+    assert [value.name for value in module.gpu_module.entries] == ["nativeSurface"]
 
 
 def test_sole_entry_point_survives_normal_reachability():

@@ -14,16 +14,13 @@ from src.compiler.python.cli.compiler import CompilerCommand
 from src.compiler.python.ir.nodes import (
     IRCanonicalRenderer,
     IREnumDef,
-    IRGpuBuffer,
-    IRGpuKernel,
-    IRGpuShaderModule,
+    IRGpuModuleRenderer,
     IRModule,
     IRStructDef,
 )
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
 from src.compiler.python.syntax.ast.codec import AstCanonicalRenderer
-from src.compiler.python.syntax.ast.generated import Identifier, TypeExpr
 
 
 def _parse(source: str, filename: str = "boundary.btrc"):
@@ -80,8 +77,17 @@ def test_ir_renderer_serializes_every_module_field_and_nested_body() -> None:
     assert {field.name for field in fields if not field.metadata.get("ir_render", True)} == {
         "temporary_names",
         "consulted_sources",
+        "gpu_targets",
+        "gpu_runtime_targets",
+        "gpu_metallib",
+        "gpu_includes",
+        "external_gpu_entries",
     }
-    assert set(module_value) == {"$type", *(field.name for field in fields if field.metadata.get("ir_render", True))}
+    omitted_when_empty = {"gpu_module", "gpu_descriptors", "static_asserts"}
+    assert (
+        set(module_value)
+        == {"$type", *(field.name for field in fields if field.metadata.get("ir_render", True))} - omitted_when_empty
+    )
     assert '"$type": "IRVarDecl"' in rendered
     assert '"$type": "IRReturn"' in rendered
 
@@ -108,24 +114,18 @@ def test_ir_renderer_is_stable_for_unordered_state_and_type_plan_references() ->
     ]
 
 
-def test_ir_renderer_replaces_process_ids_with_shader_body_ordinals() -> None:
-    first_program = _parse("int kernel(int value) { return value; }\n")
-    second_program = _parse("int kernel(int value) { return value; }\n")
-    first_body = first_program.declarations[0].body
-    second_body = second_program.declarations[0].body
-    first_identifier = next(node for node in _dataclass_nodes(first_body) if isinstance(node, Identifier))
-    second_identifier = next(node for node in _dataclass_nodes(second_body) if isinstance(node, Identifier))
-
-    first = _gpu_module(first_body, first_identifier)
-    second = _gpu_module(second_body, second_identifier)
-    first_rendered = IRCanonicalRenderer().render(first)
-    second_rendered = IRCanonicalRenderer().render(second)
-    node_types = json.loads(first_rendered)["module"]["gpu_kernels"][0]["shader_module"]["node_types"]
-
-    assert first_rendered == second_rendered
-    assert node_types["$scope"] == "shader-body-dataclass-preorder"
-    assert len(node_types["entries"]) == 1
-    assert isinstance(node_types["entries"][0]["node"], int)
+def test_ir_renderer_embeds_the_canonical_shader_instructions() -> None:
+    options = CompilerOptions(output=CompilerOutput.IR, include_stdlib=False, use_cache=False)
+    source = "@gpu compute void kernel(ElementIndex e, ReadWriteBuffer<int> values) { values[e.index] = 7; } int main() { return 0; }"
+    results = [Compiler().compile(source, "boundary.btrc", options) for _ in range(2)]
+    for result in results:
+        assert result.successful, result.diagnostics
+    rendered = [IRCanonicalRenderer().render(result.ir_module) for result in results]
+    assert rendered[0] == rendered[1]
+    module = json.loads(rendered[0])["module"]
+    assert module["gpu_module"] == {"$gpu": IRGpuModuleRenderer.lines(results[0].ir_module.gpu_module)}
+    assert module["gpu_descriptors"][0]["entry"] == "kernel__gpu"
+    assert module["static_asserts"]
 
 
 @dataclass
@@ -139,17 +139,8 @@ def test_ast_renderer_rejects_unknown_structured_values() -> None:
 
 
 def test_ir_renderer_rejects_unknown_structured_values() -> None:
-    module = IRModule(
-        gpu_kernels=[
-            IRGpuKernel(
-                name="kernel",
-                shader_module=IRGpuShaderModule(),
-                param_buffers=[IRGpuBuffer(name="values", elem_type=_UnknownSemanticValue("int"))],
-            )
-        ]
-    )
-
-    with pytest.raises(TypeError, match=r"param_buffers\[0\]\.elem_type: _UnknownSemanticValue"):
+    module = IRModule(global_decls=[_UnknownSemanticValue("int")])
+    with pytest.raises(TypeError, match=r"global_decls\[0\]: _UnknownSemanticValue"):
         IRCanonicalRenderer().render(module)
 
 
@@ -174,37 +165,3 @@ def test_raw_and_optimized_ir_dumps_preserve_bodies_and_expose_dce() -> None:
     assert '"$type": "IRReturn"' in raw_dump
     assert '"$type": "IRReturn"' in optimized_dump
     assert raw_dump != optimized_dump
-
-
-def _dataclass_nodes(root: object) -> list[object]:
-    nodes: list[object] = []
-
-    def visit(value: object) -> None:
-        if dataclasses.is_dataclass(value) and not isinstance(value, type):
-            nodes.append(value)
-            for node_field in dataclasses.fields(value):
-                visit(getattr(value, node_field.name))
-        elif isinstance(value, list):
-            for item in value:
-                visit(item)
-
-    visit(root)
-    return nodes
-
-
-def _gpu_module(body: object, identifier: Identifier) -> IRModule:
-    irrelevant = Identifier(name="outside")
-    node_types = {
-        id(identifier): TypeExpr(base="int"),
-        id(irrelevant): TypeExpr(base="float"),
-    }
-    return IRModule(
-        gpu_kernels=[
-            IRGpuKernel(
-                name="kernel",
-                shader_module=IRGpuShaderModule(body=body, node_types=node_types, output_type=TypeExpr(base="int")),
-                param_buffers=[IRGpuBuffer(name="values", elem_type=TypeExpr(base="int", is_array=True))],
-                uniform_params=[("scale", TypeExpr(base="int"))],
-            )
-        ]
-    )

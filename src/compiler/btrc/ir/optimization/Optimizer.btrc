@@ -5,6 +5,7 @@ import Library.Core.Text.Strings;
 import ../../frontend/Timing.btrc;
 import ../lowering/ownership/CycleBoundaries.btrc;
 import ../Model.btrc;
+import ../gpu/Verifier.btrc;
 import ../runtime/Catalog.btrc;
 import ../runtime/References.btrc;
 import ./Cleanup.btrc;
@@ -88,6 +89,7 @@ class IROptimizer {
 		if (eliminateDeadCode) {
 			self.eliminateUnreachable(module, true);
 		}
+		GpuModuleVerifier.validate(module.gpuModule);
 		BtrccPhaseTimer.mark("o-dce");
 		CycleReturnBoundaryLowerer().installProgramBoundary(module);
 		self.normalizeUnusedParameters(module);
@@ -143,6 +145,7 @@ class IROptimizer {
 		for definition in module.functions {
 			if (self.droppedInvalid.has(definition.name)) { self.droppedInvalid.remove(definition.name); }
 		}
+		GpuModuleVerifier.validate(module.gpuModule);
 		CycleReturnBoundaryLowerer().installProgramBoundaryWhen(module, programCyclableRelease);
 		self.normalizeUnusedParameters(module);
 		self.orderPrototypes(module);
@@ -310,6 +313,9 @@ class IROptimizer {
 		for entry in gpu.entries { names.put(entry.cName, true); }
 		Map<string, bool> named = {};
 		for definition in module.functions { self.collectEnumValueRefs(definition.body, names, named); }
+		for declaration in module.objectiveCClasses {
+			for method in declaration.methods { self.collectEnumValueRefs(method.body, names, named); }
+		}
 		for global in module.globalDecls {
 			self.collectEnumValueRefs(global.init, names, named);
 			self.collectEnumValueRefs(global.arraySize, names, named);
@@ -424,6 +430,12 @@ class IROptimizer {
 	/* Whether surviving code still spells a type or record of
 	 * btrc_gpu_driver.h (mirrors IROptimizer._names_gpu_driver_records). */
 	private bool namesGpuDriverRecords(IRModule module) {
+		for declaration in module.objectiveCClasses {
+			if (self.fieldsSpellGpuDriver(declaration.fields)) { return true; }
+			for method in declaration.methods {
+				if (self.parametersSpellGpuDriver(method.returnType, method.params) || self.treeSpellsGpuDriver(method.body)) { return true; }
+			}
+		}
 		for definition in module.functions {
 			if (self.parametersSpellGpuDriver(definition.returnType, definition.params) || self.treeSpellsGpuDriver(definition.body)) { return true; }
 		}
