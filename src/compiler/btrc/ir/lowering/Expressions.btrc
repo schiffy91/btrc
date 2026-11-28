@@ -352,7 +352,44 @@ class ExpressionLowerer {
 		return boundary.finish(lowered, resultType, self.managedValues.isManaged(self.cTypes.resolveBodyType(resultType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && !sourceGetter);
 	}
 
+	/* Postorder keeps numeric grouping and leaf evaluation order, including the
+	 * explicit casts and checked arithmetic selected by typed lowering. */
+	private IRNode? lowerNumericTree(Node root, Map<string, Node> varTypes, CallableFlowState callableFlow) {
+		if (self.context.expressionOverrideCount() != 0 || (root.left.kind != NK_BINARY_EXPR && root.right.kind != NK_BINARY_EXPR)) { return null; }
+		Vector<Node> pending = [root];
+		Vector<Node> reverseOrder = [];
+		while (!pending.isEmpty()) {
+			Node node = pending.pop();
+			reverseOrder.push(node);
+			if (node.kind == NK_BINARY_EXPR) {
+				if (node.op == "??") { return null; }
+				pending.push(node.left);
+				pending.push(node.right);
+			} else if (node.kind == NK_IDENTIFIER && varTypes.has(node.name)) {
+				Node? valueType = self.resolvedExpressionType(node, varTypes);
+				if (valueType == null || valueType.isVolatile || !NumericSemantics.isType(valueType, self.analyzed)) { return null; }
+			} else if (node.kind != NK_INT_LITERAL && node.kind != NK_FLOAT_LITERAL && node.kind != NK_BOOL_LITERAL && node.kind != NK_CHAR_LITERAL) { return null; }
+		}
+		Vector<IRNode> values = [];
+		while (!reverseOrder.isEmpty()) {
+			Node node = reverseOrder.pop();
+			if (node.kind != NK_BINARY_EXPR) {
+				values.push(self.lowerExpr(node, varTypes, callableFlow));
+				continue;
+			}
+			IRNode right = values.pop();
+			IRNode left = values.pop();
+			Node? leftType = self.resolvedExpressionType(node.left, varTypes);
+			Node? rightType = self.resolvedExpressionType(node.right, varTypes);
+			IRNode? typed = self.lowerTypedBinaryValues(node.op, left, right, leftType, rightType);
+			values.push(typed != null ? typed : IRNode.binary(left, node.op, right));
+		}
+		return values.pop();
+	}
+
 	public IRNode lowerOwnedBinary(Node expression, Map<string, Node> varTypes, CallableFlowState callableFlow) {
+		IRNode? numeric = self.lowerNumericTree(expression, varTypes, callableFlow);
+		if (numeric != null) { return numeric; }
 		if (self.context.unevaluatedDepth > 0) {
 			return self.lowerBinaryCore(expression, varTypes, callableFlow);
 		}

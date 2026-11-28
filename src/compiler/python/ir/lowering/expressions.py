@@ -2869,8 +2869,53 @@ class ExpressionLowerer:
         method = class_info.methods.get(magic) if class_info is not None and magic else None
         return bool(method is not None and method.params and method.params[0].keep)
 
+    def _lower_numeric_tree(self, root: BinaryExpr, provenance: CallableProvenance) -> IRExpr | None:
+        """Lower a tree of primitive reads in postorder, leaving each source grouping intact."""
+        if (
+            self._session.owning_overrides
+            or not isinstance(root.left, BinaryExpr)
+            and not isinstance(root.right, BinaryExpr)
+        ):
+            return None
+        pending = [root]
+        reverse_order = []
+        while pending:
+            node = pending.pop()
+            reverse_order.append(node)
+            if isinstance(node, BinaryExpr):
+                if node.op == "??":
+                    return None
+                pending.extend((node.left, node.right))
+            elif isinstance(node, Identifier) and self._session.local_is_declared(node.name):
+                value_type = self._types.canonical_type(self._session.type_of(node))
+                if not TypeSystem.is_numeric_type(value_type, self._analyzed.enum_table) or value_type.is_volatile:
+                    return None
+            elif not isinstance(node, (IntLiteral, FloatLiteral, BoolLiteral, CharLiteral)):
+                return None
+
+        values = []
+        for node in reversed(reverse_order):
+            if not isinstance(node, BinaryExpr):
+                values.append(self.lower_expr(node, provenance))
+                continue
+            right = values.pop()
+            left = values.pop()
+            typed = self._types.lower_typed_binary(
+                node.op,
+                left,
+                right,
+                self._session.type_of(node.left),
+                self._session.type_of(node.right),
+                allow_unresolved_c_operands=True,
+            )
+            values.append(typed if typed is not None else IRBinOp(left=left, op=node.op, right=right))
+        return values.pop()
+
     def _lower_binary(self, node: BinaryExpr, provenance: CallableProvenance) -> IRExpr:
         """Lower a binary expression, handling special operators."""
+        numeric = self._lower_numeric_tree(node, provenance)
+        if numeric is not None:
+            return numeric
         if node.op == "+":
             flattened = self.lower_long_string_concat(
                 node,
