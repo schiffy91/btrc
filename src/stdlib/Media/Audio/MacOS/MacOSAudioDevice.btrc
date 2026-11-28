@@ -579,7 +579,12 @@ enum CoreAudioSettingState {
 	CORE_AUDIO_SETTING_RESTORING
 };
 
+// A HAL hog-mode write toggles ownership. Serialize its read and write across
+// the process's providers, including calls for two sessions on the same device.
+Atomic<uint> coreAudioHogTransaction;
+
 class CoreAudioDeviceConfiguration {
+	private bool _hogOwned;
 	private CoreAudioHardwareDevice _device;
 	private string _uid;
 	private bool _attempted;
@@ -626,12 +631,45 @@ class CoreAudioDeviceConfiguration {
 		return fabs(rate - (Float64)sampleRate) < 0.5 && frames == (UInt32)bufferFrames;
 	}
 
-	public AudioDeviceStatus configure(int sampleRate, int bufferFrames) {
+	private AudioDeviceStatus updateHog(bool acquire) {
+		if (coreAudioHogTransaction.exchange(1u, MemoryOrder.ACQ_REL) != 0u) { return AUDIO_DEVICE_BUSY; }
+		pid_t owner = -1;
+		UInt32 size = (UInt32)sizeof(pid_t);
+		var status = self._device.readStatus(kAudioDevicePropertyHogMode, kAudioObjectPropertyScopeGlobal, &owner, &size);
+		if (status == AUDIO_DEVICE_OK && size != (UInt32)sizeof(pid_t)) { status = AUDIO_DEVICE_UNAVAILABLE; }
+		if (status == AUDIO_DEVICE_OK) {
+			if (acquire && (int)owner != -1) { status = AUDIO_DEVICE_BUSY; }
+			else if (!acquire && owner != getpid()) { self._hogOwned = false; }
+			else {
+				status = self._device.write(kAudioDevicePropertyHogMode, &owner, (UInt32)sizeof(pid_t));
+				if (status == AUDIO_DEVICE_OK) {
+					self._hogOwned = owner == getpid();
+					if (self._hogOwned != acquire) { status = AUDIO_DEVICE_BUSY; }
+				}
+			}
+		}
+		coreAudioHogTransaction.store(0u, MemoryOrder.RELEASE);
+		return status;
+	}
+
+	private AudioDeviceStatus releaseHog() {
+		if (!self._hogOwned) { return AUDIO_DEVICE_OK; }
+		var identity = self._device.matchesIdentity(self._uid);
+		if (identity == AUDIO_DEVICE_NOT_FOUND) { self._hogOwned = false; return AUDIO_DEVICE_OK; }
+		if (identity != AUDIO_DEVICE_OK) { return identity; }
+		return self.updateHog(false);
+	}
+
+	public AudioDeviceStatus configure(int sampleRate, int bufferFrames, bool exclusive = false) {
 		if (self._attempted) { return AUDIO_DEVICE_WRONG_STATE; }
 		if (sampleRate < 8000 || sampleRate > 768000 || bufferFrames < 16 || bufferFrames > 8192) { return AUDIO_DEVICE_INVALID_ARGUMENT; }
 		self._attempted = true;
 		AudioDeviceStatus status = self._device.matchesIdentity(self._uid);
 		if (status != AUDIO_DEVICE_OK) { return status; }
+		if (exclusive) {
+			status = self.updateHog(true);
+			if (status != AUDIO_DEVICE_OK) { return status; }
+		}
 		Float64 originalRate = 0.0;
 		UInt32 originalBuffer = 0u;
 		status = self.read(&originalRate, &originalBuffer);
@@ -662,7 +700,7 @@ class CoreAudioDeviceConfiguration {
 	}
 
 	private AudioDeviceStatus restoreBuffer(UInt32 current) {
-		if (self._bufferState == CORE_AUDIO_SETTING_IDLE) { return AUDIO_DEVICE_OK; }
+		if (self._bufferState == CORE_AUDIO_SETTING_IDLE) { return self.releaseHog(); }
 		if (self._bufferState == CORE_AUDIO_SETTING_SUBMITTED && current == self._originalBuffer) { return AUDIO_DEVICE_OK; }
 		if (current != self._requestedBuffer) { self._bufferState = CORE_AUDIO_SETTING_IDLE; return AUDIO_DEVICE_OK; }
 		if (self._bufferState == CORE_AUDIO_SETTING_RESTORING) { return AUDIO_DEVICE_OK; }
@@ -687,11 +725,12 @@ class CoreAudioDeviceConfiguration {
 		// Setter success means accepted, not observed. Retain pending ownership
 		// through both asynchronous application and asynchronous restoration.
 		for (int attempt = 0; attempt <= 500; attempt++) {
-			if (self._rateState == CORE_AUDIO_SETTING_IDLE && self._bufferState == CORE_AUDIO_SETTING_IDLE) { return AUDIO_DEVICE_OK; }
+			if (self._rateState == CORE_AUDIO_SETTING_IDLE && self._bufferState == CORE_AUDIO_SETTING_IDLE) { return self.releaseHog(); }
 			AudioDeviceStatus identity = self._device.matchesIdentity(self._uid);
 			if (identity == AUDIO_DEVICE_NOT_FOUND) {
 				self._rateState = CORE_AUDIO_SETTING_IDLE;
 				self._bufferState = CORE_AUDIO_SETTING_IDLE;
+				self._hogOwned = false;
 				return AUDIO_DEVICE_OK;
 			}
 			if (identity != AUDIO_DEVICE_OK) { return identity; }
@@ -704,7 +743,7 @@ class CoreAudioDeviceConfiguration {
 			var rateStatus = self.restoreRate(rate);
 			if (bufferStatus != AUDIO_DEVICE_OK) { return bufferStatus; }
 			if (rateStatus != AUDIO_DEVICE_OK) { return rateStatus; }
-			if (self._rateState == CORE_AUDIO_SETTING_IDLE && self._bufferState == CORE_AUDIO_SETTING_IDLE) { return AUDIO_DEVICE_OK; }
+			if (self._rateState == CORE_AUDIO_SETTING_IDLE && self._bufferState == CORE_AUDIO_SETTING_IDLE) { return self.releaseHog(); }
 			if (attempt < 500) { Timer.sleepMillis(1); }
 		}
 		return AUDIO_DEVICE_BUSY;
@@ -939,12 +978,12 @@ class CoreAudioSessionResources implements IAudioSessionBackend {
 		if (input != null && separate) {
 			var configuration = CoreAudioDeviceConfiguration(input, request.inputDeviceId());
 			self._input = configuration;
-			var configured = configuration.configure(stream.sampleRate(), stream.bufferFrames());
+			var configured = configuration.configure(stream.sampleRate(), stream.bufferFrames(), stream.exclusive());
 			if (configured != AUDIO_DEVICE_OK) { return configured; }
 		}
 		var configuration = CoreAudioDeviceConfiguration(output, request.outputDeviceId());
 		self._output = configuration;
-		var configured = configuration.configure(stream.sampleRate(), stream.bufferFrames());
+		var configured = configuration.configure(stream.sampleRate(), stream.bufferFrames(), stream.exclusive());
 		if (configured != AUDIO_DEVICE_OK) { return configured; }
 		var device = output;
 		keep device;
@@ -1015,7 +1054,6 @@ class CoreAudioPlatform implements IAudioDevicePlatform {
 	public AudioDeviceInventoryResult inventory() { return self._inventory.refresh(); }
 
 	public AudioSessionSetup prepare(DuplexAudioOpenRequest request, RealtimeAudioProgram program, AudioDeviceInventory inventory) {
-		if (request.stream().exclusive()) { return AudioSessionSetup.failed(AUDIO_DEVICE_UNSUPPORTED_FORMAT, null, "This provider cannot guarantee exclusive access"); }
 		var output = self._inventory.find(request.outputDeviceId());
 		var input = request.hasInput() ? self._inventory.find(request.inputDeviceId()) : null;
 		if (output == null || (request.hasInput() && input == null)) { return AudioSessionSetup.failed(AUDIO_DEVICE_NOT_FOUND, null); }

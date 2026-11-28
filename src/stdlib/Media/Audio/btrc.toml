@@ -101,7 +101,7 @@ symbols = [
 	"kAudioObjectPropertyElementMain", "kAudioObjectPropertyScopeGlobal", "kAudioObjectSystemObject", "kAudioObjectUnknown",
 	"kAudioHardwarePropertyDefaultInputDevice", "kAudioHardwarePropertyDefaultOutputDevice", "kAudioHardwarePropertyDevices",
 	"kAudioDevicePropertyStreamConfiguration", "kAudioDevicePropertyScopeInput", "kAudioDevicePropertyScopeOutput",
-	"kAudioDevicePropertyDeviceUID", "kAudioObjectPropertyName", "kAudioDevicePropertyNominalSampleRate",
+	"kAudioDevicePropertyDeviceUID", "kAudioDevicePropertyHogMode", "kAudioObjectPropertyName", "kAudioDevicePropertyNominalSampleRate",
 	"kAudioDevicePropertyBufferFrameSizeRange", "kAudioDevicePropertyBufferFrameSize", "kAudioDevicePropertyAvailableNominalSampleRates",
 	"CFRelease", "CFGetTypeID", "CFStringGetTypeID", "CFStringGetCString", "kCFStringEncodingUTF8",
 	"CFTypeRef", "CFStringRef", "CFNumberRef", "CFUUIDRef", "CFMutableDictionaryRef", "CFDictionaryRef", "CFMutableArrayRef", "CFRetain", "CFNumberGetTypeID"
