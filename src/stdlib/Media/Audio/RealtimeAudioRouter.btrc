@@ -372,12 +372,13 @@ struct BtrcRealtimeAudioRouterContext {
 ///
 /// It silences the output, applies queued requests and calls the selected
 /// program, all without allocating, locking or waiting. A block whose sizes
-/// do not match its spans is left untouched; one that arrives while another
-/// call is inside, or after the router started closing, is left silent.
+/// do not match its spans is silenced, as is one that arrives during another
+/// callback or after the router starts closing.
 @realtime static void btrcRealtimeAudioRouterProcess(void* raw, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) {
 	struct BtrcRealtimeAudioRouterContext* context = (struct BtrcRealtimeAudioRouterContext*)raw;
-	if (context == null || !inputs.isValid() || !outputs.isValid() || block.frameCount < 0 || block.frameCount > 65536 || block.inputChannelCount < 0 || block.inputChannelCount > 256 || block.outputChannelCount < 0 || block.outputChannelCount > 256 || inputs.length != (size_t)block.frameCount * (size_t)block.inputChannelCount || outputs.length != (size_t)block.frameCount * (size_t)block.outputChannelCount) { return; }
+	if (!outputs.isValid()) { return; }
 	RealtimeAudioSamples.silence(outputs);
+	if (context == null || !inputs.isValid() || block.frameCount < 0 || block.frameCount > 65536 || block.inputChannelCount < 0 || block.inputChannelCount > 256 || block.outputChannelCount < 0 || block.outputChannelCount > 256 || inputs.length != (size_t)block.frameCount * (size_t)block.inputChannelCount || outputs.length != (size_t)block.frameCount * (size_t)block.outputChannelCount) { return; }
 	Atomic<uint>* lifetimeGate = &context->atomics[BTRC_REALTIME_AUDIO_ROUTER_LIFETIME_GATE];
 	if (!callbackGateTryEnter(lifetimeGate)) { return; }
 	Atomic<uint>* callbackActive = &context->atomics[BTRC_REALTIME_AUDIO_ROUTER_CALLBACK_ACTIVE];
