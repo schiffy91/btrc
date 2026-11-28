@@ -861,7 +861,7 @@ class ErrorGuardPlacement {
 				IRNode residue = result;
 				if (out.length != frame.before) {
 					for previous in frame.earlier {
-						if (ErrorGuardPlacement.effect(previous)) { self.refuse(ErrorGuardPlacement.reorderText(), expression); }
+						if (ErrorGuardPlacement.effect(previous, self.scope)) { self.refuse(ErrorGuardPlacement.reorderText(), expression); }
 					}
 				}
 				ErrorGuardPlacement.setPlace(frame.places.get(frame.index), residue);
