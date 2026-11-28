@@ -127,7 +127,7 @@ void caseLongPaths(string root) {
 	var file = FileSystem.openFileExact(join(deepest, "data.bin"));
 	check(file.ok(), "open a file past MAX_PATH");
 	FileReadResult bytes = file.value().readAt(0LL, 64);
-	check(bytes.kind() == FILE_READ_DATA && bytes.bytes().toString() == "long path", "read a file past MAX_PATH");
+	check(bytes.kind() == FS_READ_DATA && bytes.bytes().toString() == "long path", "read a file past MAX_PATH");
 	check(file.value().close().ok(), "close the long file");
 	Vector<string> names = entryNames(deepest);
 	check(names.contains("data.bin") && names.contains("long.lock"), "list past MAX_PATH");
@@ -166,7 +166,7 @@ void caseUnc(string root) {
 	var opened = FileSystem.openFileExact(join(share, "unc.txt"));
 	check(opened.ok(), "open through the share");
 	FileReadResult read = opened.value().readAt(0LL, 64);
-	check(read.kind() == FILE_READ_DATA && read.bytes().toString() == "over the share", "read through the share");
+	check(read.kind() == FS_READ_DATA && read.bytes().toString() == "over the share", "read through the share");
 	check(opened.value().close().ok(), "close through the share");
 	string extended = "\\\\?\\UNC\\localhost\\" + root.substring(0, 1) + "$" + root.substring(2, root.length - 2);
 	var extendedFile = FileSystem.inspectExact(join(extended, "unc.txt"));

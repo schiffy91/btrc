@@ -62,7 +62,7 @@ int main() {
 	for (int index = 0; index < 100; index++) { many.push(f"Device {index}"); }
 	select.setItems(many, 99);
 	assert(select.itemCount() == 100 && select.selectedTitle() == "Device 99");
-	select.setItems(new Vector<string>(), -1);
+	select.setItems([], -1);
 	assert(select.itemCount() == 0 && select.selectedIndex() == -1);
 	select.setItems(["Raw Signal", "Song Effects"], 1);
 	select.setFont(20.0);

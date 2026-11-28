@@ -43,7 +43,7 @@ class WebWait {
 	class void firstPage(Turns turns, WebMessages log, string what) { WebWait.messages(turns, log, 1, what, 60); }
 
 	class Map<string, Bytes> page(string script) {
-		var files = new Map<string, Bytes>();
+		Map<string, Bytes> files = {};
 		files.set("index.html", Bytes.fromString("<!doctype html><meta charset=\"utf-8\"><body><script>" + script + "</script></body>"));
 		return files;
 	}
