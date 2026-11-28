@@ -97,7 +97,18 @@ class OwnershipSemantics {
 		if (callee.field != "toString" || receiverType == null) {
 			return false;
 		}
-		return receiverType.base != "bool" && !self.analyzed.enumTable.has(receiverType.base);
+		return receiverType.base != "bool" && !self.analyzed.enumTable.has(receiverType.base) && !self.analyzed.isRichEnum(receiverType.base);
+	}
+
+	/* A built-in toString on a bool or enum yields a borrowed literal, which
+	 * the call boundary promotes to +1; the lowered value is then owned. */
+	public bool promotedBuiltinCall(Node? expression, OwnershipOperandEnvironment environment) {
+		if (expression == null || expression.kind != NK_CALL_EXPR || expression.callee == null) { return false; }
+		Node callee = expression.callee;
+		if (callee.kind != NK_FIELD_ACCESS_EXPR || callee.field != "toString" || callee.optional) { return false; }
+		Node? receiverType = self.expressionType(callee.obj, environment);
+		if (receiverType == null || receiverType.pointerDepth > 0 || receiverType.isArray || receiverType.genericArgs().length > 0) { return false; }
+		return receiverType.base == "bool" || self.analyzed.enumTable.has(receiverType.base) || self.analyzed.isRichEnum(receiverType.base);
 	}
 
 	private bool conditionalOwnsResult(Node expression, Node left, Node right, OwnershipOperandEnvironment environment, CallableFlowState callableFlow, Node? expectedType = null) {
@@ -202,7 +213,7 @@ class OwnershipSemantics {
 		if (expression == null || self.context.hasExpressionOverride(expression)) {
 			return false;
 		}
-		return self.expressionOwnsResult(expression, environment, callableFlow);
+		return self.promotedBuiltinCall(expression, environment) || self.expressionOwnsResult(expression, environment, callableFlow);
 	}
 
 	public bool contextualExpressionOwnsResult(Node? expression, Node? expectedType, OwnershipOperandEnvironment environment, CallableFlowState callableFlow) {
@@ -235,7 +246,7 @@ class OwnershipSemantics {
 		return self.expressionOwnsResult(expression, environment, callableFlow);
 	}
 
-	public bool contextualUnconsumedOwnedResult(Node? expression, Node? expectedType, OwnershipOperandEnvironment environment, CallableFlowState callableFlow) { return expression != null && !self.context.hasExpressionOverride(expression) && self.contextualExpressionOwnsResult(expression, expectedType, environment, callableFlow); }
+	public bool contextualUnconsumedOwnedResult(Node? expression, Node? expectedType, OwnershipOperandEnvironment environment, CallableFlowState callableFlow) { return expression != null && !self.context.hasExpressionOverride(expression) && (self.promotedBuiltinCall(expression, environment) || self.contextualExpressionOwnsResult(expression, expectedType, environment, callableFlow)); }
 
 	public Node? virtualAssignmentValueType(Node? target, OwnershipOperandEnvironment environment, string currentPropertyBacking) {
 		if (target == null) { return null; }

@@ -176,7 +176,7 @@ class StatementLowerer:
         local_bindings = tuple(local_bindings)
         iteration_bindings = tuple(iteration_bindings)
         enclosing_callables = provenance.begin_scope()
-        marker = self._cleanup_scope.push()
+        self._cleanup_scope.push()
         self._ownership.push_managed_scope()
         self._ownership.push_local_ownership_scope()
         c_bindings = {name: False for name in local_bindings}
@@ -206,7 +206,7 @@ class StatementLowerer:
                 stmts.extend(body_prologue() if callable(body_prologue) else body_prologue)
             self._exceptions.place(stmts, 0, 0)
             arrays += self._exceptions.open_array_scopes(stmts)
-            with self._control_flow.jump_frame(block, stmts, provenance, marker):
+            with self._control_flow.jump_frame(block, stmts, provenance):
                 for statement in block.statements:
                     self._emit_line_marker(statement, stmts)
                     first = len(stmts)
@@ -222,19 +222,12 @@ class StatementLowerer:
             sequence = IRStatementSequence(stmts)
             falls_through = sequence.may_fall_through()
             managed = self._ownership.pop_managed_scope()
-            marker_active = self._cleanup_scope.is_active(marker)
-            marker_referenced = falls_through or sequence.references_variable(marker or "")
-            if marker_active and marker_referenced:
-                stmts[:0] = self._cleanup_scope.entry(marker)
             if falls_through:
                 released = len(stmts)
                 stmts.extend(self._lifetime.release_scope(managed))
                 self._exceptions.place(stmts, released)
-                if marker_active and marker_referenced:
-                    stmts.extend(self._cleanup_scope.exit(marker))
-            if self._cleanup_scope.error_return:
-                array_pads = self._exceptions.close_array_scopes(stmts, falls_through, arrays)
-                arrays = 0
+            array_pads = self._exceptions.close_array_scopes(stmts, falls_through, arrays)
+            arrays = 0
         finally:
             for _ in range(arrays):
                 self._cleanup_scope.pop_array_scope()
@@ -266,8 +259,6 @@ class StatementLowerer:
         Under error returns its temporaries are slots, so the body is a scope
         of its own with a pad, as a block body is.
         """
-        if not self._cleanup_scope.error_return:
-            return self.lower_return(node, provenance)
         self._cleanup_scope.push()
         try:
             statements = self.lower_return(node, provenance)
@@ -615,18 +606,13 @@ class StatementLowerer:
                     label = frame.catch_exit_label
                 return [
                     *self._lifetime.release_scope(self._ownership.managed_from(frame.managed_depth), force=True),
-                    *self._cleanup_scope.exit(self._cleanup_scope.marker_from(frame.cleanup_depth)),
                     IRAssign(target=IRVar(name=frame.action_name), value=IRLiteral(text="2")),
                     IRGoto(name=label),
                 ]
             provenance.record_control_exit("break", self._session.control_context)
-            try_pop = self._ownership.materialize_try_exit(self._ownership.exited_try_depth({"loop", "switch"}))
-            return (
-                self._lifetime.release_scope(self._ownership.get_control_managed_vars({"loop", "switch"}), force=True)
-                + self._cleanup_scope.exit(self._cleanup_scope.control_marker({"loop", "switch"}))
-                + try_pop
-                + [IRBreak()]
-            )
+            return self._lifetime.release_scope(
+                self._ownership.get_control_managed_vars({"loop", "switch"}), force=True
+            ) + [IRBreak()]
         if isinstance(node, ContinueStmt):
             frame = self._exceptions.active_continue_frame()
             if frame is not None:
@@ -641,18 +627,13 @@ class StatementLowerer:
                     label = frame.catch_exit_label
                 return [
                     *self._lifetime.release_scope(self._ownership.managed_from(frame.managed_depth), force=True),
-                    *self._cleanup_scope.exit(self._cleanup_scope.marker_from(frame.cleanup_depth)),
                     IRAssign(target=IRVar(name=frame.action_name), value=IRLiteral(text="3")),
                     IRGoto(name=label),
                 ]
             provenance.record_control_exit("continue", self._session.control_context)
-            try_pop = self._ownership.materialize_try_exit(self._ownership.exited_try_depth({"loop"}))
-            return (
-                self._lifetime.release_scope(self._ownership.get_control_managed_vars({"loop"}), force=True)
-                + self._cleanup_scope.exit(self._cleanup_scope.control_marker({"loop"}))
-                + try_pop
-                + [IRContinue()]
-            )
+            return self._lifetime.release_scope(self._ownership.get_control_managed_vars({"loop"}), force=True) + [
+                IRContinue()
+            ]
         if isinstance(node, ExprStmt):
             return self.lower_expression_statement(
                 node,
@@ -813,16 +794,13 @@ class StatementLowerer:
         elif isinstance(node.else_block, ElseIf):
             with self._control_flow.conditional_branch(provenance) as else_branch:
                 # The nested condition's temporaries are declared inside the C else block.
-                scoped = self._cleanup_scope.error_return
-                if scoped:
-                    self._cleanup_scope.push()
+                self._cleanup_scope.push()
                 try:
                     statements = [self._lower_if(node.else_block.if_stmt, provenance)]
                     self._exceptions.close_generated(statements)
                     else_branch.block = IRBlock(stmts=statements)
                 finally:
-                    if scoped:
-                        self._cleanup_scope.pop()
+                    self._cleanup_scope.pop()
         return self._control_flow.materialize_conditional(
             plan,
             then_branch,

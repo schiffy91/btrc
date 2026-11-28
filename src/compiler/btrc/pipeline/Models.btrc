@@ -104,10 +104,6 @@ class BtrccOptions {
 	 * before or after the optimizer ("ir", "optimized-ir"), or the GPU module's
 	 * dump after it ("gpu-ir"), instead of C; empty for C. */
 	public string irDump = "";
-	/* Transitional: lower exceptions as error returns in place of setjmp
-	 * (docs/design/error-return-exceptions.md, section 7.2). The process
-	 * entry reads it from BTRC_ERROR_RETURN. */
-	public bool errorReturn = true;
 	/* --gpu-unchecked: Stage 4 lowers no GPU bounds guards. */
 	public bool gpuUnchecked = false;
 	/* --gpu-target and --gpu-metallib: the shader payloads Stage 6 embeds

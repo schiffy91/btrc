@@ -89,9 +89,13 @@ old value, removes the old slot from the visible graph, and then releases the
 old edge. Erase saves the old value, clears the slot, then releases the edge.
 Collection resize and compaction may move pointer bits without counter changes,
 but no duplicate source slot may remain visible at a collector boundary.
-Exception cleanup releases registered locals as external roots. Destructors
-release managed fields as edges. A direct manual destroy is a separate terminal
-operation, not a disguised reference decrement.
+A managed local holds either null or an owned external root. On a throw,
+a lexical cleanup pad clears and releases each local in reverse declaration
+order. Destructors release fields as edges. A destructor can catch its own
+failure. If an error escapes the hook, the runtime reports it and exits with
+status 1. During cleanup the runtime parks the original pending error so a
+successful hook returns control to the pad with that error restored. A direct
+manual destroy is a separate terminal operation.
 
 Tests may enable runtime assertions that reject negative counters or
 `edge_rc > rc` after every atom and before/after every collection.

@@ -58,11 +58,11 @@ if TYPE_CHECKING:
     from .calls import CallableProvenance
     from .ownership import (
         CleanupScopeState,
-        CleanupSlotRegistry,
         CycleMetadata,
         ManagedLifetimeLowerer,
         ManagedValueSemantics,
         OwnershipLowerer,
+        TypedSlotAdapters,
     )
     from .session import LoweringSession
 
@@ -133,7 +133,7 @@ class CollectionLowerer:
         values: ManagedValueSemantics,
         lifetime: ManagedLifetimeLowerer,
         cycles: CycleMetadata,
-        cleanup_slots: CleanupSlotRegistry,
+        slot_adapters: TypedSlotAdapters,
         cleanup_scope: CleanupScopeState,
     ) -> None:
         self._session = session
@@ -144,7 +144,7 @@ class CollectionLowerer:
         self._values = values
         self._lifetime = lifetime
         self._cycles = cycles
-        self._cleanup_slots = cleanup_slots
+        self._slot_adapters = slot_adapters
         self._cleanup_scope = cleanup_scope
 
     @classmethod
@@ -171,71 +171,29 @@ class CollectionLowerer:
         topology = self._cycles.generic_instance_needs_visitor(
             concrete.base, list(concrete.generic_args)
         ) and self._contains_self_storage_mutation(function.body)
-        # Under error returns no runtime marker exists: the topology token is a
-        # slot the frame exit releases, and nothing between an owned return
-        # value and its return can raise, so that value needs no protection.
-        error_return = self._cleanup_scope.error_return
-        cleanup_enabled = self._cleanup_scope.exception_cleanup_active() and not error_return
-        return_runtime_name = self._values.runtime_name(return_type) if self._values.is_managed(return_type) else None
-        if not topology and not (batched_release and cleanup_enabled and return_runtime_name is not None):
+        if not topology:
             return False
-
-        token_name = self._session.fresh_temp("__btrc_topology_scope") if topology else None
-        marker_prefix = "__btrc_topology_cleanup" if topology else "__btrc_cycle_cleanup"
-        marker_name = self._session.fresh_temp(marker_prefix) if cleanup_enabled else None
-        if topology:
-            self._session.require_helper("__btrc_arc_topology_begin")
-            self._session.require_helper("__btrc_arc_topology_complete")
-
-        prologue: list[IRStmt] = []
-        if marker_name is not None:
-            self._session.require_helper("__btrc_cleanup_mark")
-            prologue.append(
-                IRVarDecl(
-                    c_type=CType(text="int"),
-                    name=marker_name,
-                    init=IRCall(
-                        callee="__btrc_cleanup_mark",
-                        args=[],
-                        helper_ref="__btrc_cleanup_mark",
-                    ),
-                )
-            )
-        if token_name is not None:
-            token_declaration = IRVarDecl(
-                c_type=CType(text="void*"),
-                name=token_name,
-                init=IRCall(
-                    callee="__btrc_arc_topology_begin",
-                    args=[],
-                    helper_ref="__btrc_arc_topology_begin",
-                ),
-            )
-            prologue.append(token_declaration)
-            if error_return:
-                self._session.require_helper("__btrc_arc_topology_cleanup")
-                self._cleanup_scope.declare_frame_slot(
-                    function.name, token_name, "void*", "__btrc_arc_topology_cleanup"
-                )
-            if marker_name is not None:
-                self._session.require_helper("__btrc_arc_topology_cleanup")
-                prologue.append(
-                    IRExprStmt(
-                        expr=self._cleanup_slots.register(
-                            token_declaration,
-                            IRFunctionRef(name="__btrc_arc_topology_cleanup"),
-                            direct=True,
-                        )
-                    )
-                )
-
-        self._rewrite_collection_block(function, function.body, token_name, marker_name, return_runtime_name)
+        self._session.require_helper("__btrc_arc_topology_begin")
+        self._session.require_helper("__btrc_arc_topology_complete")
+        token_name = self._session.fresh_temp("__btrc_topology_scope")
+        token_declaration = IRVarDecl(
+            c_type=CType(text="void*"),
+            name=token_name,
+            init=IRCall(
+                callee="__btrc_arc_topology_begin",
+                args=[],
+                helper_ref="__btrc_arc_topology_begin",
+            ),
+        )
+        self._session.require_helper("__btrc_arc_topology_cleanup")
+        self._cleanup_scope.declare_frame_slot(function.name, token_name, "void*", "__btrc_arc_topology_cleanup")
+        self._rewrite_collection_block(function, function.body, token_name)
         if IRStatementSequence(function.body.stmts).may_fall_through():
-            function.body.stmts.extend(self._collection_epilogue(token_name, marker_name))
-        function.body.stmts[0:0] = prologue
+            function.body.stmts.extend(self._collection_epilogue(token_name))
+        function.body.stmts.insert(0, token_declaration)
         return True
 
-    def _collection_epilogue(self, token_name: str | None, marker_name: str | None) -> list[IRStmt]:
+    def _collection_epilogue(self, token_name: str) -> list[IRStmt]:
         statements: list[IRStmt] = []
         if token_name is not None:
             statements.append(
@@ -251,17 +209,6 @@ class CollectionLowerer:
                     )
                 )
             )
-        if marker_name is not None:
-            self._session.require_helper("__btrc_discard_cleanups_to")
-            statements.append(
-                IRExprStmt(
-                    expr=IRCall(
-                        callee="__btrc_discard_cleanups_to",
-                        args=[IRVar(name=marker_name)],
-                        helper_ref="__btrc_discard_cleanups_to",
-                    )
-                )
-            )
         return statements
 
     def _rewrite_collection_block(
@@ -269,8 +216,6 @@ class CollectionLowerer:
         function: IRFunctionDef,
         block: IRBlock,
         token_name: str | None,
-        marker_name: str | None,
-        return_runtime_name: str | None,
     ) -> None:
         rewritten: list[IRStmt] = []
         for statement in block.stmts:
@@ -278,8 +223,6 @@ class CollectionLowerer:
                 function,
                 statement,
                 token_name,
-                marker_name,
-                return_runtime_name,
             )
             if isinstance(statement, IRReturn):
                 if statement.value is not None:
@@ -294,13 +237,8 @@ class CollectionLowerer:
                             is_cycle_return_temp=True,
                         )
                     )
-                    if return_runtime_name is not None and marker_name is not None:
-                        # The original return already left its try frames and
-                        # transferred its local owner. Protect that owner again
-                        # until topology completion and the final cycle drain.
-                        self._lifetime.register_named_cleanup(result_name, return_runtime_name, rewritten)
                     statement.value = IRVar(name=result_name)
-                rewritten.extend(self._collection_epilogue(token_name, marker_name))
+                rewritten.extend(self._collection_epilogue(token_name))
             rewritten.append(statement)
         block.stmts = rewritten
 
@@ -309,33 +247,27 @@ class CollectionLowerer:
         function: IRFunctionDef,
         statement: IRStmt,
         token_name: str | None,
-        marker_name: str | None,
-        return_runtime_name: str | None,
     ) -> None:
         if isinstance(statement, IRBlock):
-            self._rewrite_collection_block(function, statement, token_name, marker_name, return_runtime_name)
+            self._rewrite_collection_block(function, statement, token_name)
         elif isinstance(statement, IRIf):
-            self._rewrite_collection_block(function, statement.then_block, token_name, marker_name, return_runtime_name)
+            self._rewrite_collection_block(function, statement.then_block, token_name)
             if statement.else_block is not None:
-                self._rewrite_collection_block(
-                    function, statement.else_block, token_name, marker_name, return_runtime_name
-                )
+                self._rewrite_collection_block(function, statement.else_block, token_name)
         elif isinstance(statement, (IRWhile, IRDoWhile, IRFor)):
-            self._rewrite_collection_block(function, statement.body, token_name, marker_name, return_runtime_name)
+            self._rewrite_collection_block(function, statement.body, token_name)
         elif isinstance(statement, IRSwitch):
             for case in statement.cases:
-                self._rewrite_collection_case(function, case, token_name, marker_name, return_runtime_name)
+                self._rewrite_collection_case(function, case, token_name)
 
     def _rewrite_collection_case(
         self,
         function: IRFunctionDef,
         case: IRCase,
         token_name: str | None,
-        marker_name: str | None,
-        return_runtime_name: str | None,
     ) -> None:
         block = IRBlock(stmts=case.body)
-        self._rewrite_collection_block(function, block, token_name, marker_name, return_runtime_name)
+        self._rewrite_collection_block(function, block, token_name)
         case.body = block.stmts
 
     def _contains_self_storage_mutation(self, value: object) -> bool:
@@ -671,7 +603,7 @@ class CollectionLowerer:
             return []
         # The slot's own C spelling, as every other slot-adapter request (and
         # btrcc's visitor) names it, so one type never gets two adapters.
-        access = self._cleanup_slots.ensure_arc_slot_adapter(CType(text=self._types.render(type_expr)))
+        access = self._slot_adapters.ensure_arc_slot_adapter(CType(text=self._types.render(type_expr)))
         call = IRCall(
             callee=IRVar(name="fn"),
             args=[
@@ -906,17 +838,16 @@ class CollectionLowerer:
         collection = IRVar(name=temporary.name)
         sequence = [IRBinOp(left=collection, op="=", right=IRCall(callee=f"{mangled}_new", args=[]))]
         result = collection
-        if self._cleanup_scope.exception_cleanup_active():
-            temporary.init = IRLiteral(text="NULL")
-            sequence[0:0] = self._lifetime.cleanup_slot_expressions(temporary, type_expr)
-            result_decl = IRVarDecl(
-                c_type=CType(text=f"{mangled}*"),
-                name=self._session.fresh_temp("__btrc_construction_handoff"),
-                init=IRLiteral(text="NULL"),
-            )
-            self._session.function_declarations.append(result_decl)
-            declarations.append(result_decl)
-            result = IRVar(name=result_decl.name)
+        temporary.init = IRLiteral(text="NULL")
+        self._lifetime.declare_managed_slot(temporary, type_expr)
+        result_decl = IRVarDecl(
+            c_type=CType(text=f"{mangled}*"),
+            name=self._session.fresh_temp("__btrc_construction_handoff"),
+            init=IRLiteral(text="NULL"),
+        )
+        self._session.function_declarations.append(result_decl)
+        declarations.append(result_decl)
+        result = IRVar(name=result_decl.name)
         return (declarations, sequence, collection, result)
 
     @staticmethod

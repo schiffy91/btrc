@@ -147,6 +147,16 @@ class RuntimeHelperCatalog:
 
         return name in self._intrinsic_targets
 
+    # Checked integer division and remainder read their operands and either
+    # return or stop the process. They change no state a later call can see.
+    _ORDER_PURE_CATEGORIES = frozenset({"divmod"})
+
+    def order_pure(self, name: str) -> bool:
+        """Whether a call to helper ``name`` may be evaluated after a later operand's call."""
+
+        definition = self._index.get(name)
+        return definition is not None and definition.category in self._ORDER_PURE_CATEGORIES
+
     def raises(self, name: str) -> bool:
         """Whether a call to helper ``name`` can return with the thread's error pending.
 

@@ -85,7 +85,6 @@ class CForPlan:
     condition: IRExpr | None = None
     update: IRExpr | None = None
     backedge_states: tuple[CallableFlowSnapshot, ...] = ()
-    cleanup_marker: str | None = None
     cleanup_scope_active: bool = False
     managed_scope_active: bool = False
     local_scope_active: bool = False
@@ -216,9 +215,7 @@ class IterationLowerer:
                     cycle_seed=not self._values.is_string(type_expr),
                 )
                 self._ownership.declare_local_ownership(binding.name, provenance, runtime_type)
-                self._ownership.record_cleanup_registration(
-                    self._lifetime.register_named_cleanup(binding_c_name, runtime_type, result)
-                )
+                self._lifetime.declare_named_slot(binding_c_name, runtime_type, result)
         return result
 
     def _plan_range_for(
@@ -306,7 +303,7 @@ class IterationLowerer:
         plan = CForPlan(source=node, declarations=declarations, prefix=[], init=None)
         try:
             if isinstance(node.init, ForInitVar):
-                plan.cleanup_marker = self._cleanup_scope.push()
+                self._cleanup_scope.push()
                 plan.cleanup_scope_active = True
                 self._ownership.push_managed_scope()
                 plan.managed_scope_active = True
@@ -384,18 +381,11 @@ class IterationLowerer:
         falls_through = sequence.may_fall_through()
         managed = self._ownership.pop_managed_scope()
         plan.managed_scope_active = False
-        marker_active = self._cleanup_scope.is_active(plan.cleanup_marker)
-        marker_referenced = falls_through or sequence.references_variable(plan.cleanup_marker or "")
-        if marker_active and marker_referenced:
-            scoped_statements[:0] = self._cleanup_scope.entry(plan.cleanup_marker)
         if falls_through:
             released = len(scoped_statements)
             scoped_statements.extend(self._lifetime.release_scope(managed))
             self._exceptions.place(scoped_statements, released)
-            if marker_active and marker_referenced:
-                scoped_statements.extend(self._cleanup_scope.exit(plan.cleanup_marker))
-        if self._cleanup_scope.error_return:
-            scoped_statements.extend(self._lifetime.unwind_pad(falls_through))
+        scoped_statements.extend(self._lifetime.unwind_pad(falls_through))
         return IRBlock(stmts=scoped_statements)
 
     def iterable_result_is_owned(self, expression, type_expr, provenance: CallableProvenance) -> bool:
@@ -473,9 +463,7 @@ class IterationLowerer:
             provenance,
             cycle_seed=owner.cycle_seed,
         )
-        self._ownership.record_cleanup_registration(
-            self._lifetime.register_named_cleanup(owner.name, owner.type_name, prefix)
-        )
+        self._lifetime.declare_named_slot(owner.name, owner.type_name, prefix)
         return owner
 
     def finish_owned_iterable(self, owner: ManagedLocal | None, provenance: CallableProvenance) -> list[IRStmt]:

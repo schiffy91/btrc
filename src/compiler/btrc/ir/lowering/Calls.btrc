@@ -676,6 +676,13 @@ class CallTargetResolver {
 	 * types they bind, then packed (gpu-native.md 4.3): its signature keeps
 	 * the declared parameters and binds one synthetic parameter per binding
 	 * argument in place of the GPUArguments one. */
+	/* Whether `call` is a typed GPU call whose pack calls a binding's driver*
+	 * methods; those can raise, so its operands are evaluated before them (G3). */
+	public bool gpuCallBindsResources(Node call) {
+		string key = AstIdentity.key(call);
+		return self.gpuProgram.typedCalls.has(key) && self.gpuProgram.typedCalls.get(key).bindsResources();
+	}
+
 	public CallTarget resolve(Node call, Map<string, Node> variableTypes, CallableBoundaryContext boundary) {
 		CallTarget target = self.resolveTarget(call, variableTypes, boundary);
 		if (self.gpuProgram.typedCalls.length == 0) { return target; }
@@ -709,6 +716,11 @@ class CallTargetResolver {
 		if (self.analyzed.isInterface(receiver.base)) {
 			Node? signature = self.analyzed.interfaceMethod(receiver.base, method);
 			return signature == null ? null : signature.returnType;
+		}
+		/* A generic class (GPUBuffer<T>) keeps its members out of the class table. */
+		if (self.analyzed.isGenericClass(receiver.base)) {
+			Node? member = self.analyzed.genericClassMethod(receiver.base, method);
+			return member == null ? null : member.returnType;
 		}
 		string current = receiver.base;
 		while (current != "" && (self.analyzed.classTable.has(current) || self.analyzed.genericClassTable.has(current))) {
@@ -1068,7 +1080,8 @@ class CallLowerer implements IGpuArgumentHandles {
 		IRNode call = IRNode.call(self.targets.gpuHandleSymbol(receiverType, method), [value]);
 		/* The method can throw (`requireOpen`), so its guard places a temporary of this type. */
 		Node? returns = self.targets.gpuHandleReturn(receiverType, method);
-		if (returns != null && self.managedLifetime.errorReturn) { self.managedLifetime.recordValueType(call, self.cTypes.lower(returns)); }
+		if (returns == null) { self.fail(f"GPU argument type '{receiverType.base}' has no method '{method}'"); }
+		else { self.managedLifetime.recordValueType(call, self.cTypes.lower(returns)); }
 		return call;
 	}
 

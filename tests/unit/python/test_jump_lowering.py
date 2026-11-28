@@ -9,7 +9,7 @@ from src.compiler.python.application.pipeline import CompilationPipeline
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.ir.lowering.lowerer import IRLowerer
 from src.compiler.python.ir.lowering.types import CodegenError
-from src.compiler.python.ir.nodes import IRCall, IRGoto, IRLabel, IRVarDecl
+from src.compiler.python.ir.nodes import IRCall, IRGoto, IRIf, IRLabel, IRVar
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
 from tests.harness.toolchains import configured_c_compiler, requires_host_c_compiler
 from tests.unit.python.test_jump_validation import _program
@@ -50,7 +50,7 @@ def test_jump_statements_reach_c(body):
         assert "goto " in emitted and ": ;" in emitted
 
 
-def test_backward_cleanup_reuses_the_declarations_slot_identity():
+def test_backward_jump_releases_only_the_iteration_owner():
     module = _lower("""
         void mayThrow() { throw "failure"; }
         int main() {
@@ -64,16 +64,17 @@ def test_backward_cleanup_reuses_the_declarations_slot_identity():
             return 0;
         }
     """)
-    nodes = list(next(function for function in module.function_defs if function.name == "main").walk())
-    declaration = next(node for node in nodes if isinstance(node, IRVarDecl) and node.name == "keepAlive")
-    registrations = [
-        node for node in nodes if isinstance(node, IRCall) and node.cleanup_slot is declaration.cleanup_slot
+    main = next(function for function in module.function_defs if function.name == "main")
+    [branch] = [
+        node
+        for node in main.walk()
+        if isinstance(node, IRIf)
+        and any(isinstance(child, IRGoto) and child.name == "again" for child in node.then_block.walk())
     ]
-    assert declaration.cleanup_slot is not None
-    assert len(registrations) == 2
-    assert registrations[0] is not registrations[1]
-    assert registrations[0].args[0] is not registrations[1].args[0]
-    assert sum(isinstance(node, IRGoto) for node in nodes) == 1
+    names = {node.name for node in branch.then_block.walk() if isinstance(node, IRVar)}
+    assert "iteration" in names and "keepAlive" not in names
+    calls = [node.callee for node in branch.then_block.walk() if isinstance(node, IRCall)]
+    assert "__btrc_string_release" in calls
 
 
 def test_backward_jump_rejects_changed_callback_ownership_abi():

@@ -524,7 +524,6 @@ class ComNativeLowerer:
                                 IRBlock(
                                     [
                                         IRExprStmt(self._lifetime.release_value(context, context_type)),
-                                        *self._exceptions.leave_callback(),
                                     ]
                                 )
                             ),
@@ -549,7 +548,6 @@ class ComNativeLowerer:
             result_c = CType(method.native_return)
             result = IRVar("result")
             inner = []
-            cleanup = self._boundary.native_cleanup_scope(params, inner)
             receiver_slot = IRVarDecl(
                 CType(self._types.render(receiver_type)), "receiver", init=IRCall(f"{context_symbol}_enter", [context])
             )
@@ -577,8 +575,6 @@ class ComNativeLowerer:
                     ),
                     *release_locals,
                     *(IRExprStmt(value) for value in release),
-                    *cleanup,
-                    *self._exceptions.leave_callback(),
                     IRExprStmt(IRCall(f"{prefix}_slot_Release", [IRVar("This")])),
                     IRReturn(result),
                 ]
@@ -695,7 +691,6 @@ class ComNativeLowerer:
         parameters = [self._signatures.lower_source_param(parameter) for parameter in declaration.params]
         source, receiver, scope = (IRVar(parameter.name) for parameter in parameters)
         body = []
-        cleanup = self._boundary.native_cleanup_scope(parameters, body)
         body.extend(
             self._boundary.native_null_guard(
                 IRVar(parameter.name), f"Native call {declaration.name}: null {parameter.name}"
@@ -828,9 +823,7 @@ class ComNativeLowerer:
         token_release = self._lifetime.release_and_clear(
             IRVar(token_slot.name), token_type, release_locals, token_c.text
         )
-        body.extend(
-            [*release_locals, *(IRExprStmt(value) for value in token_release), *cleanup, IRReturn(context_value)]
-        )
+        body.extend([*release_locals, *(IRExprStmt(value) for value in token_release), IRReturn(context_value)])
         define(name, context_c, parameters, body)
 
     def _com_copied_text(self, symbol, method, output):

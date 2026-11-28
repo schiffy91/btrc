@@ -20,7 +20,7 @@ SHARED = ARCHIVE
 RUNTIME_CATALOG = RuntimeHelperCatalog()
 CYCLES = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("cycles")}
 STRING_OWNERSHIP = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("string_ownership")}
-TRYCATCH = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("trycatch")}
+ERRORS = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("errors")}
 
 AR = shutil.which("ar")
 
@@ -31,10 +31,6 @@ def _helper_declarations(roots: set[str]) -> list[IRHelperDecl]:
 
 ARCHIVE_PROBE_SOURCE = r"""
 #include "btrc_stdlib.h"
-
-static unsigned char destroyed_tokens[300];
-static unsigned char cleanup_tokens[130];
-static void* volatile cleanup_slots[130];
 
 static void noop_destroy(void* object) {
     (void)object;
@@ -81,74 +77,19 @@ void archive_release_managed_string(char* value) {
     __btrc_string_release(value);
 }
 
-static void* take_cleanup_slot(void* raw) {
-    void* volatile* slot = (void* volatile*)raw;
-    void* value = *slot;
-    *slot = NULL;
-    return value;
-}
-
-static void register_cleanup_slot(
-        void* volatile* slot, __btrc_cleanup_fn fn) {
-    if (__btrc_tls.cleanup_cap < 1) __btrc_tls.cleanup_cap = 64;
-    if (!__btrc_tls.cleanup_stack) {
-        __btrc_tls.cleanup_stack = (__btrc_cleanup_entry*)__btrc_safe_realloc(
-            NULL, sizeof(__btrc_cleanup_entry) * (size_t)__btrc_tls.cleanup_cap);
-    }
-    if (__btrc_tls.cleanup_top + 1 >= __btrc_tls.cleanup_cap) {
-        __btrc_tls.cleanup_cap *= 2;
-        __btrc_tls.cleanup_stack = (__btrc_cleanup_entry*)__btrc_safe_realloc(
-            __btrc_tls.cleanup_stack,
-            sizeof(__btrc_cleanup_entry) * (size_t)__btrc_tls.cleanup_cap);
-    }
-    __btrc_tls.cleanup_top++;
-    __btrc_tls.cleanup_stack[__btrc_tls.cleanup_top].slot = (void*)slot;
-    __btrc_tls.cleanup_stack[__btrc_tls.cleanup_top].take = take_cleanup_slot;
-    __btrc_tls.cleanup_stack[__btrc_tls.cleanup_top].fn = fn;
-    __btrc_tls.cleanup_stack[__btrc_tls.cleanup_top].visit = NULL;
-    __btrc_tls.cleanup_stack[__btrc_tls.cleanup_top].try_level = __btrc_tls.try_top;
-    __btrc_tls.cleanup_stack[__btrc_tls.cleanup_top].direct = 1;
-}
-
 int archive_grow_shared_state(void) {
-    (void)&__btrc_thread_spawn;
-    (void)&__btrc_throw;
-    if (__btrc_tls.destroyed != NULL || __btrc_tls.destroyed_count != 0
-            || __btrc_tls.destroyed_cap != 0) return 1;
-    if (__btrc_tls.cleanup_stack != NULL || __btrc_tls.cleanup_top != -1
-            || __btrc_tls.cleanup_cap != 64) return 2;
-    if (__btrc_suspects != NULL || __btrc_suspect_count != 0
-            || __btrc_suspect_cap != 0) return 3;
-
-    __btrc_tls.tracking = 1;
-    for (int i = 0; i < 300; i++) {
-        __btrc_mark_destroyed(&destroyed_tokens[i]);
-    }
-    for (int i = 0; i < 130; i++) {
-        cleanup_slots[i] = &cleanup_tokens[i];
-        register_cleanup_slot(&cleanup_slots[i], noop_destroy);
-    }
+    if (__btrc_tls.error_pending || __btrc_suspect_count != 0) return 1;
     __btrc_suspect(&suspect_node, no_children, noop_destroy);
-    if (__btrc_tls.destroyed_count != 300 || __btrc_tls.destroyed_cap < 300) return 4;
-    if (__btrc_tls.cleanup_top != 129 || __btrc_tls.cleanup_cap < 130) return 5;
-    if (__btrc_suspect_count != 1 || __btrc_suspect_cap < 1) return 6;
+    __btrc_error_raise("archive error");
     return 0;
 }
 
 int archive_verify_program_growth_and_reset(void) {
-    if (__btrc_tls.destroyed_count != 3 || __btrc_tls.destroyed_cap < 3) return 20;
-    if (__btrc_tls.cleanup_top != 2 || __btrc_tls.cleanup_cap < 3) return 21;
-    if (__btrc_suspect_count != 1 || __btrc_suspect_cap < 1) return 22;
-    __btrc_tls.tracking = 0;
+    if (!__btrc_tls.error_pending || strcmp(__btrc_tls.error_msg, "program error") != 0) return 20;
+    if (__btrc_suspect_count != 1) return 21;
+    __btrc_error_caught();
     __btrc_cycle_state_cleanup();
-    __btrc_try_state_cleanup();
-    if (__btrc_tls.destroyed != NULL || __btrc_tls.destroyed_count != 0
-            || __btrc_tls.destroyed_cap != 0 || __btrc_tls.tracking != 0) return 23;
-    if (__btrc_tls.cleanup_stack != NULL || __btrc_tls.cleanup_top != -1
-            || __btrc_tls.cleanup_cap != 64) return 24;
-    if (__btrc_suspects != NULL || __btrc_suspect_count != 0
-            || __btrc_suspect_cap != 0 || __btrc_visit_table != NULL
-            || __btrc_destroy_table != NULL) return 25;
+    if (__btrc_tls.error_pending || __btrc_suspect_count || __btrc_suspect_cap) return 22;
     return 0;
 }
 """
@@ -156,21 +97,7 @@ int archive_verify_program_growth_and_reset(void) {
 
 def test_mutable_helper_groups_have_complete_ownership():
     expected_groups = {
-        "try_stack": frozenset(
-            {
-                "__btrc_tls_state",
-                "__btrc_try_level",
-                "__btrc_trycatch_globals",
-                "__btrc_try_capacity",
-                "__btrc_launder_state",
-            }
-        ),
-        "cleanup_stack": frozenset(
-            {
-                "__btrc_cleanup_types",
-                "__btrc_cleanup_capacity",
-            }
-        ),
+        "error_state": frozenset({"__btrc_tls_state"}),
         "arc_runtime": frozenset(
             {
                 "__btrc_arc_lock_state",
@@ -204,28 +131,12 @@ def test_mutable_helper_groups_have_complete_ownership():
     assert "__btrc_suspect" in SHARED.API_ROOTS["arc_runtime"]
     assert "__btrc_cycle_state_cleanup" in SHARED.API_ROOTS["arc_runtime"]
     assert "__btrc_arc_thread_state_cleanup" in SHARED.API_ROOTS["arc_runtime"]
-    assert "__btrc_try_state_cleanup" in SHARED.API_ROOTS["try_stack"]
+    assert "__btrc_error_caught" in SHARED.API_ROOTS["error_state"]
 
     state_contracts = (
         (
-            TRYCATCH["__btrc_try_level"].c_source
-            + TRYCATCH["__btrc_trycatch_globals"].c_source
-            + TRYCATCH["__btrc_try_capacity"].c_source
-            + TRYCATCH["__btrc_launder_state"].c_source,
-            (
-                "__btrc_tls.try_stack",
-                "__btrc_tls.try_top",
-                "__btrc_tls.try_cap",
-                "__btrc_tls.launder_slot",
-            ),
-        ),
-        (
-            TRYCATCH["__btrc_cleanup_types"].c_source + TRYCATCH["__btrc_cleanup_capacity"].c_source,
-            ("__btrc_tls.cleanup_stack", "__btrc_tls.cleanup_top", "__btrc_tls.cleanup_cap"),
-        ),
-        (
-            CYCLES["__btrc_destroyed_tracking"].c_source + CYCLES["__btrc_destroyed_capacity"].c_source,
-            ("__btrc_tls.destroyed", "__btrc_tls.destroyed_count", "__btrc_tls.destroyed_cap"),
+            ERRORS["__btrc_tls_state"].c_source,
+            ("int error_pending;", "int foreign_wait;", "int native_entry_depth;", "char error_msg[1024];"),
         ),
         (
             CYCLES["__btrc_suspect_state"].c_source + CYCLES["__btrc_suspect_capacity"].c_source,
@@ -254,7 +165,7 @@ def test_mutable_helper_groups_have_complete_ownership():
 
 
 def test_all_cross_tu_runtime_storage_has_one_explicit_owner_group():
-    runtime_families = (CYCLES, TRYCATCH, STRING_OWNERSHIP)
+    runtime_families = (CYCLES, ERRORS, STRING_OWNERSHIP)
     mutable_helpers = set()
     for helpers in runtime_families:
         for name, helper in helpers.items():
@@ -283,8 +194,8 @@ def test_all_cross_tu_runtime_storage_has_one_explicit_owner_group():
 @pytest.mark.parametrize(
     ("root", "expected_groups"),
     [
-        ("__btrc_try_level", {"try_stack", "cleanup_stack"}),
-        ("__btrc_destroyed_tracking", {"arc_runtime"}),
+        ("__btrc_error_raise", {"error_state", "arc_runtime"}),
+        ("__btrc_suspect", {"arc_runtime", "error_state"}),
     ],
 )
 def test_shared_api_completion_reaches_fixed_point_and_externalizes(root, expected_groups):
@@ -315,7 +226,7 @@ def test_worker_arc_state_finalizer_has_cross_tu_linkage():
     assert cleanup.c_source.startswith("void __btrc_arc_thread_state_finalize(void)")
     assert "\nvoid __btrc_arc_thread_state_cleanup(void)" in cleanup.c_source
     spawn = next(helper for helper in module.helper_decls if helper.name == "__btrc_thread_spawn")
-    assert "__btrc_arc_thread_state_finalize();" in spawn.c_source
+    assert "__btrc_arc_thread_state_cleanup();" in spawn.c_source
 
 
 def test_archive_completes_the_thread_handle_lifecycle_api():
@@ -334,7 +245,7 @@ def test_archive_completes_the_thread_handle_lifecycle_api():
     assert "static " not in declarations["__btrc_thread_spawn"]
     assert "__btrc_thread_guard" not in declarations["__btrc_thread_spawn"]
     spawn = next(helper for helper in module.helper_decls if helper.name == "__btrc_thread_spawn")
-    assert spawn.c_source.startswith("static int __btrc_thread_guard(")
+    assert spawn.c_source.startswith("static void __btrc_thread_entry_thunk(")
     assert "\n__btrc_thread_t* __btrc_thread_spawn(" in spawn.c_source
     assert {"__btrc_thread_finish", "__btrc_thread_destroy_handle"} <= helpers
     assert {"__btrc_thread_finish", "__btrc_thread_destroy_handle"}.isdisjoint(archive_owned)

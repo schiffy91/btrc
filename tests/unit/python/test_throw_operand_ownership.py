@@ -105,13 +105,13 @@ def test_owned_throw_operand_is_released_once_on_caught_unwind(
 ) -> None:
     generated = emit_c(source)
     main = generated[generated.index("int main(void)") :]
-    terminal = re.search(r"char\* volatile (__btrc_terminal_operand_\d+) =", main)
+    terminal = re.search(r"char\* (__btrc_terminal_operand_\d+) =", main)
     assert terminal is not None
     slot = terminal.group(1)
-    registration = main.index(f"((void*)(&{slot}))")
-    throwing = main.index(f"__btrc_throw({slot})")
-    assert registration < throwing
-    assert f"{slot} = NULL" not in main[registration:throwing]
+    acquisition = terminal.start()
+    throwing = main.index(f"__btrc_error_raise({slot})")
+    assert acquisition < throwing < main.index(f"{slot} = NULL", throwing)
+    assert f"{slot} = NULL" not in main[acquisition:throwing]
     assert main.count(f"{evaluated_symbol}()") == 1
 
     _compile_and_run(generated, tmp_path, c_compiler, f"throw_{case_name}_{Path(c_compiler).name}")

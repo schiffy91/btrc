@@ -17,7 +17,6 @@ calls = [
   "isalpha",
   "isdigit",
   "isspace",
-  "longjmp",
   "malloc",
   "memcmp",
   "memcpy",
@@ -29,7 +28,6 @@ calls = [
   "qsort",
   "realloc",
   "round",
-  "setjmp",
   "sin",
   "snprintf",
   "sqrt",
@@ -99,10 +97,6 @@ macro = "BTRC_RT_NEEDS_PTHREAD"
 [[header_features]]
 header = "pthread.h"
 macro = "BTRC_RT_NEEDS_PTHREAD"
-
-[[header_features]]
-header = "setjmp.h"
-macro = "BTRC_RT_NEEDS_SETJMP"
 
 [[helpers]]
 name = "__btrc_strdup"
@@ -801,223 +795,21 @@ order = { python = 73, btrc = 73 }
 
 [[helpers]]
 name = "__btrc_tls_state"
-category = "trycatch"
-asset = "trycatch.c"
+category = "errors"
+asset = "errors.c"
 dependencies = []
 headers = []
 source_visible = false
 order = { python = 74, btrc = 74 }
 
 [[helpers]]
-name = "__btrc_try_level"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_tls_state"]
-headers = []
-source_visible = false
-order = { python = 75, btrc = 75 }
-
-[[helpers]]
-name = "__btrc_trycatch_globals"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_tls_state", "__btrc_try_level"]
-headers = ["setjmp.h"]
-source_visible = false
-order = { python = 76, btrc = 76 }
-
-[[helpers]]
 name = "__btrc_copy_error_message"
-category = "trycatch"
-asset = "trycatch.c"
+category = "errors"
+asset = "errors.c"
 dependencies = []
 headers = ["string.h"]
 source_visible = false
-order = { python = 77, btrc = 77 }
-
-[[helpers]]
-name = "__btrc_try_capacity"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_tls_state"]
-headers = []
-source_visible = false
-order = { python = 78, btrc = 78 }
-
-[[helpers]]
-name = "__btrc_launder_state"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_tls_state"]
-headers = []
-source_visible = false
-order = { python = 79, btrc = 79 }
-
-[[helpers]]
-name = "__btrc_launder"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_launder_state"]
-headers = []
-source_visible = false
-order = { python = 80, btrc = 80 }
-
-[[helpers]]
-name = "__btrc_push_try"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_trycatch_globals", "__btrc_try_capacity", "__btrc_safe_realloc"]
-headers = []
-source_visible = false
-order = { python = 81, btrc = 81 }
-
-[[helpers]]
-name = "__btrc_cleanup_types"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_tls_state", "__btrc_try_level", "__btrc_arc_callback_types"]
-headers = []
-source_visible = false
-order = { python = 83, btrc = 83 }
-
-[[helpers]]
-name = "__btrc_cleanup_capacity"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_tls_state"]
-headers = []
-source_visible = false
-order = { python = 84, btrc = 84 }
-
-[[helpers]]
-name = "__btrc_register_cleanup_kind"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_cleanup_types", "__btrc_cleanup_capacity", "__btrc_safe_realloc"]
-headers = []
-source_visible = false
-order = { python = 85, btrc = 85 }
-
-[[helpers]]
-name = "__btrc_register_cleanup"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_register_cleanup_kind"]
-headers = []
-source_visible = false
-order = { python = 86, btrc = 86 }
-
-[[helpers]]
-name = "__btrc_register_direct_cleanup"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_register_cleanup_kind"]
-headers = []
-source_visible = false
-order = { python = 87, btrc = 87 }
-
-[[helpers]]
-name = "__btrc_run_cleanup_guarded"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_cleanup_types", "__btrc_push_try", "__btrc_arc_release"]
-headers = []
-source_visible = false
-order = { python = 116, btrc = 116 }
-
-[[helpers]]
-name = "__btrc_arc_guard_hook"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_arc_callback_types", "__btrc_push_try", "__btrc_copy_error_message"]
-headers = []
-source_visible = false
-order = { python = 117, btrc = 117 }
-
-[[helpers]]
-name = "__btrc_raise_captured"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_arc_callback_types"]
-headers = ["stdio.h", "stdlib.h"]
-source_visible = false
-order = { python = 118, btrc = 118 }
-
-[[helpers]]
-name = "__btrc_flush_cycles_guarded"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_push_try", "__btrc_flush_cycles"]
-headers = []
-source_visible = false
-order = { python = 120, btrc = 120 }
-
-[[helpers]]
-name = "__btrc_run_cleanups"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = [
-  "__btrc_cleanup_types",
-  "__btrc_safe_realloc",
-  "__btrc_destroyed_tracking_scope",
-  "__btrc_is_destroyed",
-  "__btrc_run_cleanup_guarded",
-  "__btrc_flush_cycles_guarded",
-]
-headers = []
-source_visible = false
-order = { python = 125, btrc = 125 }
-
-[[helpers]]
-name = "__btrc_discard_cleanups"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_cleanup_types"]
-headers = []
-source_visible = false
-order = { python = 126, btrc = 126 }
-
-[[helpers]]
-name = "__btrc_cleanup_mark"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_cleanup_types"]
-headers = []
-source_visible = false
-order = { python = 127, btrc = 127 }
-
-[[helpers]]
-name = "__btrc_discard_cleanups_to"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_cleanup_types"]
-headers = []
-source_visible = false
-order = { python = 128, btrc = 128 }
-
-[[helpers]]
-name = "__btrc_throw"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = ["__btrc_trycatch_globals", "__btrc_copy_error_message", "__btrc_run_cleanups"]
-headers = []
-source_visible = false
-order = { python = 129, btrc = 129 }
-
-[[helpers]]
-name = "__btrc_try_state_cleanup"
-category = "trycatch"
-asset = "trycatch.c"
-dependencies = [
-  "__btrc_trycatch_globals",
-  "__btrc_try_capacity",
-  "__btrc_cleanup_types",
-  "__btrc_cleanup_capacity",
-  "__btrc_launder_state",
-]
-headers = []
-source_visible = false
-order = { python = 130, btrc = 130 }
+order = { python = 75, btrc = 75 }
 
 [[helpers]]
 name = "__btrc_error_raise"
@@ -1027,7 +819,7 @@ dependencies = ["__btrc_tls_state", "__btrc_copy_error_message"]
 headers = []
 source_visible = false
 error_effect = ["raise"]
-order = { python = 156, btrc = 156 }
+order = { python = 129, btrc = 129 }
 
 [[helpers]]
 name = "__btrc_error_caught"
@@ -1036,7 +828,7 @@ asset = "errors.c"
 dependencies = ["__btrc_tls_state", "__btrc_flush_cycles"]
 headers = []
 source_visible = false
-order = { python = 157, btrc = 157 }
+order = { python = 130, btrc = 130 }
 
 [[helpers]]
 name = "__btrc_error_unhandled"
@@ -1045,7 +837,7 @@ asset = "errors.c"
 dependencies = ["__btrc_tls_state", "__btrc_flush_cycles"]
 headers = ["stdio.h", "stdlib.h", "string.h"]
 source_visible = false
-order = { python = 158, btrc = 158 }
+order = { python = 131, btrc = 131 }
 
 [[helpers]]
 name = "__btrc_error_guard"
@@ -1055,7 +847,7 @@ dependencies = ["__btrc_arc_callback_types", "__btrc_error_raise"]
 headers = ["string.h"]
 source_visible = false
 error_effect = []
-order = { python = 159, btrc = 159 }
+order = { python = 132, btrc = 132 }
 
 [[helpers]]
 name = "__btrc_arc_hook_guard"
@@ -1065,7 +857,7 @@ dependencies = ["__btrc_arc_callback_types", "__btrc_error_unhandled", "__btrc_e
 headers = []
 source_visible = false
 error_effect = []
-order = { python = 160, btrc = 160 }
+order = { python = 133, btrc = 133 }
 
 [[helpers]]
 name = "__btrc_error_reraise"
@@ -1075,7 +867,7 @@ dependencies = ["__btrc_arc_callback_types", "__btrc_error_raise"]
 headers = ["stdio.h", "stdlib.h"]
 source_visible = false
 error_effect = ["raise"]
-order = { python = 161, btrc = 161 }
+order = { python = 134, btrc = 134 }
 
 [[helpers]]
 name = "__btrc_hash_real"
@@ -1084,7 +876,7 @@ asset = "core.c"
 dependencies = []
 headers = []
 source_visible = false
-order = { python = 131, btrc = 131 }
+order = { python = 106, btrc = 106 }
 
 [[helpers]]
 name = "__btrc_hash_str"
@@ -1093,7 +885,7 @@ asset = "core.c"
 dependencies = []
 headers = []
 source_visible = false
-order = { python = 132, btrc = 132 }
+order = { python = 107, btrc = 107 }
 
 [[helpers]]
 name = "__btrc_arc_callback_types"
@@ -1117,7 +909,7 @@ provided_types = [
   "__btrc_raise_fn",
 ]
 source_visible = false
-order = { python = 82, btrc = 82 }
+order = { python = 76, btrc = 76 }
 
 [[helpers]]
 name = "__btrc_arc_header_of"
@@ -1126,7 +918,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_callback_types"]
 headers = []
 source_visible = false
-order = { python = 91, btrc = 91 }
+order = { python = 80, btrc = 80 }
 
 [[helpers]]
 name = "__btrc_arc_type_of"
@@ -1135,7 +927,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_header_of"]
 headers = []
 source_visible = false
-order = { python = 92, btrc = 92 }
+order = { python = 81, btrc = 81 }
 
 [[helpers]]
 name = "__btrc_interface_try_methods"
@@ -1144,7 +936,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_type_of"]
 headers = ["string.h"]
 source_visible = false
-order = { python = 216, btrc = 216 }
+order = { python = 186, btrc = 186 }
 
 [[helpers]]
 name = "__btrc_interface_methods"
@@ -1153,7 +945,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_interface_try_methods"]
 headers = ["string.h", "stdio.h", "stdlib.h"]
 source_visible = false
-order = { python = 217, btrc = 217 }
+order = { python = 187, btrc = 187 }
 
 [[helpers]]
 name = "__btrc_arc_validate"
@@ -1162,7 +954,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_header_of"]
 headers = []
 source_visible = false
-order = { python = 93, btrc = 93 }
+order = { python = 82, btrc = 82 }
 
 [[helpers]]
 name = "__btrc_arc_validate_unlocked"
@@ -1171,61 +963,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_header_of", "__btrc_arc_validate"]
 headers = []
 source_visible = false
-order = { python = 94, btrc = 94 }
-
-[[helpers]]
-name = "__btrc_destroyed_tracking"
-category = "cycles"
-asset = "cycles.c"
-dependencies = ["__btrc_tls_state"]
-headers = []
-source_visible = false
-order = { python = 121, btrc = 121 }
-
-[[helpers]]
-name = "__btrc_destroyed_tracking_scope"
-category = "cycles"
-asset = "cycles.c"
-dependencies = [
-  "__btrc_destroyed_tracking",
-  "__btrc_arc_mutation_lock",
-  "__btrc_arc_active_unwinds_state",
-]
-headers = []
-source_visible = false
-order = { python = 123, btrc = 123 }
-
-[[helpers]]
-name = "__btrc_is_destroyed"
-category = "cycles"
-asset = "cycles.c"
-dependencies = ["__btrc_destroyed_tracking", "__btrc_arc_mutation_lock"]
-headers = []
-source_visible = false
-order = { python = 124, btrc = 124 }
-
-[[helpers]]
-name = "__btrc_destroyed_capacity"
-category = "cycles"
-asset = "cycles.c"
-dependencies = ["__btrc_tls_state"]
-headers = []
-source_visible = false
-order = { python = 133, btrc = 133 }
-
-[[helpers]]
-name = "__btrc_mark_destroyed"
-category = "cycles"
-asset = "cycles.c"
-dependencies = [
-  "__btrc_destroyed_tracking",
-  "__btrc_destroyed_capacity",
-  "__btrc_safe_realloc",
-  "__btrc_arc_mutation_lock",
-]
-headers = []
-source_visible = false
-order = { python = 134, btrc = 134 }
+order = { python = 83, btrc = 83 }
 
 [[helpers]]
 name = "__btrc_suspect_state"
@@ -1234,7 +972,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_callback_types"]
 headers = ["stdatomic.h"]
 source_visible = false
-order = { python = 88, btrc = 88 }
+order = { python = 77, btrc = 77 }
 
 [[helpers]]
 name = "__btrc_suspect_capacity"
@@ -1243,7 +981,7 @@ asset = "cycles.c"
 dependencies = []
 headers = []
 source_visible = false
-order = { python = 89, btrc = 89 }
+order = { python = 78, btrc = 78 }
 
 [[helpers]]
 name = "__btrc_ptr_hash"
@@ -1252,7 +990,7 @@ asset = "cycles.c"
 dependencies = []
 headers = []
 source_visible = false
-order = { python = 90, btrc = 90 }
+order = { python = 79, btrc = 79 }
 
 [[helpers]]
 name = "__btrc_suspect_locked"
@@ -1269,7 +1007,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 95, btrc = 95 }
+order = { python = 84, btrc = 84 }
 
 [[helpers]]
 name = "__btrc_suspect"
@@ -1278,7 +1016,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_suspect_locked", "__btrc_arc_mutation_lock"]
 headers = []
 source_visible = false
-order = { python = 135, btrc = 135 }
+order = { python = 108, btrc = 108 }
 
 [[helpers]]
 name = "__btrc_arc_lock_state"
@@ -1287,7 +1025,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_tls_state", "__btrc_arc_header_of"]
 headers = ["stdatomic.h", "stdint.h"]
 source_visible = false
-order = { python = 101, btrc = 101 }
+order = { python = 90, btrc = 90 }
 
 [[helpers]]
 name = "__btrc_arc_shutdown_state"
@@ -1296,7 +1034,7 @@ asset = "cycles.c"
 dependencies = []
 headers = ["stdatomic.h"]
 source_visible = false
-order = { python = 103, btrc = 103 }
+order = { python = 92, btrc = 92 }
 
 [[helpers]]
 name = "__btrc_arc_active_drains_state"
@@ -1305,16 +1043,7 @@ asset = "cycles.c"
 dependencies = []
 headers = []
 source_visible = false
-order = { python = 112, btrc = 112 }
-
-[[helpers]]
-name = "__btrc_arc_active_unwinds_state"
-category = "cycles"
-asset = "cycles.c"
-dependencies = []
-headers = []
-source_visible = false
-order = { python = 122, btrc = 122 }
+order = { python = 101, btrc = 101 }
 
 [[helpers]]
 name = "__btrc_arc_snapshot_state"
@@ -1323,7 +1052,7 @@ asset = "cycles.c"
 dependencies = []
 headers = ["stdatomic.h"]
 source_visible = false
-order = { python = 102, btrc = 102 }
+order = { python = 91, btrc = 91 }
 
 [[helpers]]
 name = "__btrc_arc_mutation_lock"
@@ -1336,7 +1065,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 104, btrc = 104 }
+order = { python = 93, btrc = 93 }
 
 [[helpers]]
 name = "__btrc_arc_topology_state"
@@ -1345,7 +1074,7 @@ asset = "cycles.c"
 dependencies = []
 headers = ["stdatomic.h"]
 source_visible = false
-order = { python = 109, btrc = 109 }
+order = { python = 98, btrc = 98 }
 
 [[helpers]]
 name = "__btrc_arc_topology_depth_state"
@@ -1354,7 +1083,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_tls_state"]
 headers = []
 source_visible = false
-order = { python = 111, btrc = 111 }
+order = { python = 100, btrc = 100 }
 
 [[helpers]]
 name = "__btrc_arc_topology_begin"
@@ -1370,7 +1099,7 @@ dependencies = [
 ]
 headers = ["limits.h", "stdio.h", "stdlib.h"]
 source_visible = false
-order = { python = 136, btrc = 136 }
+order = { python = 109, btrc = 109 }
 
 [[helpers]]
 name = "__btrc_arc_topology_leave"
@@ -1384,7 +1113,7 @@ dependencies = [
 ]
 headers = ["stdio.h", "stdlib.h"]
 source_visible = false
-order = { python = 137, btrc = 137 }
+order = { python = 110, btrc = 110 }
 
 [[helpers]]
 name = "__btrc_arc_topology_cleanup"
@@ -1398,7 +1127,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 140, btrc = 140 }
+order = { python = 113, btrc = 113 }
 
 [[helpers]]
 name = "__btrc_arc_topology_complete"
@@ -1412,7 +1141,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 141, btrc = 141 }
+order = { python = 114, btrc = 114 }
 
 [[helpers]]
 name = "__btrc_arc_deferred_state"
@@ -1421,7 +1150,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_tls_state", "__btrc_arc_callback_types", "__btrc_arc_header_of"]
 headers = ["stdio.h", "stdlib.h"]
 source_visible = false
-order = { python = 100, btrc = 100 }
+order = { python = 89, btrc = 89 }
 
 [[helpers]]
 name = "__btrc_arc_snapshot_gate_state"
@@ -1430,7 +1159,7 @@ asset = "cycles.c"
 dependencies = []
 headers = ["stdatomic.h"]
 source_visible = false
-order = { python = 108, btrc = 108 }
+order = { python = 97, btrc = 97 }
 
 [[helpers]]
 name = "__btrc_arc_exclusive_snapshot"
@@ -1446,7 +1175,7 @@ dependencies = [
 ]
 headers = ["limits.h", "stdio.h", "stdlib.h"]
 source_visible = false
-order = { python = 142, btrc = 142 }
+order = { python = 115, btrc = 115 }
 
 [[helpers]]
 name = "__btrc_arc_reverse_state"
@@ -1455,7 +1184,7 @@ asset = "cycles.c"
 dependencies = []
 headers = ["stdatomic.h"]
 source_visible = false
-order = { python = 97, btrc = 97 }
+order = { python = 86, btrc = 86 }
 
 [[helpers]]
 name = "__btrc_arc_register_incoming"
@@ -1464,7 +1193,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_header_of", "__btrc_safe_realloc"]
 headers = []
 source_visible = false
-order = { python = 143, btrc = 143 }
+order = { python = 116, btrc = 116 }
 
 [[helpers]]
 name = "__btrc_arc_unregister_incoming"
@@ -1473,7 +1202,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_header_of"]
 headers = []
 source_visible = false
-order = { python = 107, btrc = 107 }
+order = { python = 96, btrc = 96 }
 
 [[helpers]]
 name = "__btrc_arc_incoming_teardown_pending"
@@ -1482,7 +1211,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_validate", "__btrc_arc_validate_unlocked"]
 headers = []
 source_visible = false
-order = { python = 96, btrc = 96 }
+order = { python = 85, btrc = 85 }
 
 [[helpers]]
 name = "__btrc_arc_reverse_proves_live"
@@ -1497,7 +1226,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 98, btrc = 98 }
+order = { python = 87, btrc = 87 }
 
 [[helpers]]
 name = "__btrc_arc_retain_checked"
@@ -1510,7 +1239,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 144, btrc = 144 }
+order = { python = 117, btrc = 117 }
 
 [[helpers]]
 name = "__btrc_arc_retain"
@@ -1519,7 +1248,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_retain_checked"]
 headers = []
 source_visible = false
-order = { python = 145, btrc = 145 }
+order = { python = 118, btrc = 118 }
 
 [[helpers]]
 name = "__btrc_arc_retain_edge_checked"
@@ -1534,7 +1263,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 146, btrc = 146 }
+order = { python = 119, btrc = 119 }
 
 [[helpers]]
 name = "__btrc_arc_retain_edge"
@@ -1543,7 +1272,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_retain_edge_checked"]
 headers = []
 source_visible = false
-order = { python = 147, btrc = 147 }
+order = { python = 120, btrc = 120 }
 
 [[helpers]]
 name = "__btrc_arc_adopt_edge_checked"
@@ -1558,7 +1287,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 148, btrc = 148 }
+order = { python = 121, btrc = 121 }
 
 [[helpers]]
 name = "__btrc_arc_adopt_edge"
@@ -1567,7 +1296,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_adopt_edge_checked"]
 headers = []
 source_visible = false
-order = { python = 149, btrc = 149 }
+order = { python = 122, btrc = 122 }
 
 [[helpers]]
 name = "__btrc_arc_unlink_edge"
@@ -1582,7 +1311,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 150, btrc = 150 }
+order = { python = 123, btrc = 123 }
 
 [[helpers]]
 name = "__btrc_forget_suspect"
@@ -1591,7 +1320,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_suspect_state", "__btrc_ptr_hash", "__btrc_arc_header_of"]
 headers = []
 source_visible = false
-order = { python = 99, btrc = 99 }
+order = { python = 88, btrc = 88 }
 
 [[helpers]]
 name = "__btrc_arc_release_impl"
@@ -1611,7 +1340,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 114, btrc = 114 }
+order = { python = 103, btrc = 103 }
 
 [[helpers]]
 name = "__btrc_arc_replace_edge_checked"
@@ -1627,7 +1356,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 151, btrc = 151 }
+order = { python = 124, btrc = 124 }
 
 [[helpers]]
 name = "__btrc_arc_replace_edge"
@@ -1636,7 +1365,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_replace_edge_checked"]
 headers = []
 source_visible = false
-order = { python = 152, btrc = 152 }
+order = { python = 125, btrc = 125 }
 
 [[helpers]]
 name = "__btrc_arc_try_retain"
@@ -1646,7 +1375,7 @@ dependencies = ["__btrc_arc_retain_checked", "__btrc_error_raise"]
 headers = []
 source_visible = false
 error_effect = ["raise"]
-order = { python = 162, btrc = 162 }
+order = { python = 135, btrc = 135 }
 
 [[helpers]]
 name = "__btrc_arc_try_retain_edge"
@@ -1656,7 +1385,7 @@ dependencies = ["__btrc_arc_retain_edge_checked", "__btrc_error_raise"]
 headers = []
 source_visible = false
 error_effect = ["raise"]
-order = { python = 163, btrc = 163 }
+order = { python = 136, btrc = 136 }
 
 [[helpers]]
 name = "__btrc_arc_try_adopt_edge"
@@ -1666,7 +1395,7 @@ dependencies = ["__btrc_arc_adopt_edge_checked", "__btrc_error_raise"]
 headers = []
 source_visible = false
 error_effect = ["raise"]
-order = { python = 164, btrc = 164 }
+order = { python = 137, btrc = 137 }
 
 [[helpers]]
 name = "__btrc_arc_try_replace_edge"
@@ -1676,7 +1405,7 @@ dependencies = ["__btrc_arc_replace_edge_checked", "__btrc_error_raise"]
 headers = []
 source_visible = false
 error_effect = ["raise"]
-order = { python = 165, btrc = 165 }
+order = { python = 138, btrc = 138 }
 
 [[helpers]]
 name = "__btrc_arc_release"
@@ -1685,7 +1414,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_release_impl", "__btrc_arc_mutation_lock", "__btrc_arc_drain"]
 headers = []
 source_visible = false
-order = { python = 115, btrc = 115 }
+order = { python = 104, btrc = 104 }
 
 [[helpers]]
 name = "__btrc_arc_release_edge"
@@ -1694,7 +1423,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_release_impl", "__btrc_arc_mutation_lock", "__btrc_arc_drain"]
 headers = []
 source_visible = false
-order = { python = 153, btrc = 153 }
+order = { python = 126, btrc = 126 }
 
 [[helpers]]
 name = "__btrc_arc_release_acyclic"
@@ -1711,7 +1440,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 154, btrc = 154 }
+order = { python = 127, btrc = 127 }
 
 [[helpers]]
 name = "__btrc_arc_invalidate"
@@ -1720,7 +1449,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_validate", "__btrc_arc_mutation_lock"]
 headers = []
 source_visible = false
-order = { python = 155, btrc = 155 }
+order = { python = 128, btrc = 128 }
 
 [[helpers]]
 name = "__btrc_arc_destroy_slot"
@@ -1738,7 +1467,7 @@ dependencies = [
 headers = []
 source_visible = false
 error_effect = ["raise"]
-order = { python = 166, btrc = 166 }
+order = { python = 139, btrc = 139 }
 
 [[helpers]]
 name = "__btrc_arc_destroy_edge"
@@ -1757,7 +1486,7 @@ dependencies = [
 headers = []
 source_visible = false
 error_effect = ["raise"]
-order = { python = 167, btrc = 167 }
+order = { python = 140, btrc = 140 }
 
 [[helpers]]
 name = "__btrc_cycle_collector_state"
@@ -1766,7 +1495,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_callback_types"]
 headers = []
 source_visible = false
-order = { python = 105, btrc = 105 }
+order = { python = 94, btrc = 94 }
 
 [[helpers]]
 name = "__btrc_arc_graph_primitives"
@@ -1782,7 +1511,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 106, btrc = 106 }
+order = { python = 95, btrc = 95 }
 
 [[helpers]]
 name = "__btrc_arc_abandon_graph"
@@ -1798,7 +1527,7 @@ dependencies = [
 ]
 headers = ["stdlib.h"]
 source_visible = false
-order = { python = 168, btrc = 168 }
+order = { python = 141, btrc = 141 }
 
 [[helpers]]
 name = "__btrc_arc_abandon_callback_state"
@@ -1807,7 +1536,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_tls_state"]
 headers = []
 source_visible = false
-order = { python = 138, btrc = 138 }
+order = { python = 111, btrc = 111 }
 
 [[helpers]]
 name = "__btrc_arc_abandon_queue_state"
@@ -1816,7 +1545,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_tls_state", "__btrc_arc_abandon_callback_state"]
 headers = []
 source_visible = false
-order = { python = 169, btrc = 169 }
+order = { python = 142, btrc = 142 }
 
 [[helpers]]
 name = "__btrc_arc_abandon_queue_drain"
@@ -1825,7 +1554,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_abandon_callback_state"]
 headers = []
 source_visible = false
-order = { python = 139, btrc = 139 }
+order = { python = 112, btrc = 112 }
 
 [[helpers]]
 name = "__btrc_arc_abandon"
@@ -1847,7 +1576,7 @@ headers = [
   "stdlib.h",
 ]
 source_visible = false
-order = { python = 170, btrc = 170 }
+order = { python = 143, btrc = 143 }
 
 [[helpers]]
 name = "__btrc_collect_cycles_once"
@@ -1871,7 +1600,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 110, btrc = 110 }
+order = { python = 99, btrc = 99 }
 
 [[helpers]]
 name = "__btrc_arc_drain"
@@ -1892,7 +1621,7 @@ headers = [
   "string.h",
 ]
 source_visible = false
-order = { python = 113, btrc = 113 }
+order = { python = 102, btrc = 102 }
 
 [[helpers]]
 name = "__btrc_collect_cycles"
@@ -1901,7 +1630,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_drain"]
 headers = []
 source_visible = false
-order = { python = 171, btrc = 171 }
+order = { python = 144, btrc = 144 }
 
 [[helpers]]
 name = "__btrc_poll_cycles"
@@ -1910,7 +1639,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_drain", "__btrc_arc_lock_state", "__btrc_arc_snapshot_state", "__btrc_arc_shutdown_state"]
 headers = []
 source_visible = false
-order = { python = 172, btrc = 172 }
+order = { python = 145, btrc = 145 }
 
 [[helpers]]
 name = "__btrc_flush_cycles"
@@ -1919,7 +1648,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_drain"]
 headers = []
 source_visible = false
-order = { python = 119, btrc = 119 }
+order = { python = 105, btrc = 105 }
 
 [[helpers]]
 name = "__btrc_arc_thread_state_cleanup"
@@ -1934,12 +1663,11 @@ dependencies = [
   "__btrc_arc_shutdown_state",
   "__btrc_arc_topology_depth_state",
   "__btrc_arc_deferred_state",
-  "__btrc_destroyed_tracking",
-  "__btrc_destroyed_capacity",
+  "__btrc_tls_state",
 ]
 headers = []
 source_visible = false
-order = { python = 173, btrc = 173 }
+order = { python = 146, btrc = 146 }
 
 [[helpers]]
 name = "__btrc_cycle_state_cleanup"
@@ -1957,13 +1685,12 @@ dependencies = [
   "__btrc_arc_snapshot_gate_state",
   "__btrc_arc_shutdown_state",
   "__btrc_arc_active_drains_state",
-  "__btrc_arc_active_unwinds_state",
   "__btrc_arc_topology_state",
   "__btrc_cycle_collector_state",
 ]
 headers = []
 source_visible = false
-order = { python = 174, btrc = 174 }
+order = { python = 147, btrc = 147 }
 
 [[helpers]]
 name = "__btrc_descriptor_close_bound"
@@ -1972,7 +1699,7 @@ asset = "process.c"
 dependencies = []
 headers = ["stdint.h", "sys/resource.h"]
 source_visible = true
-order = { python = 175, btrc = 175 }
+order = { python = 148, btrc = 148 }
 
 [[helpers]]
 name = "__btrc_close_descriptors_from"
@@ -1981,7 +1708,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "unistd.h"]
 source_visible = true
-order = { python = 176, btrc = 176 }
+order = { python = 149, btrc = 149 }
 
 [[helpers]]
 name = "__btrc_close_descriptors_except"
@@ -1990,7 +1717,7 @@ asset = "process.c"
 dependencies = ["__btrc_close_descriptors_from"]
 headers = []
 source_visible = true
-order = { python = 177, btrc = 177 }
+order = { python = 150, btrc = 150 }
 
 [[helpers]]
 name = "__btrc_close_descriptors_except_many"
@@ -1999,7 +1726,7 @@ asset = "process.c"
 dependencies = ["__btrc_close_descriptors_from"]
 headers = ["errno.h"]
 source_visible = true
-order = { python = 178, btrc = 178 }
+order = { python = 151, btrc = 151 }
 
 [[helpers]]
 name = "__btrc_move_descriptor_outside_stdio"
@@ -2008,7 +1735,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "fcntl.h", "unistd.h"]
 source_visible = true
-order = { python = 179, btrc = 179 }
+order = { python = 152, btrc = 152 }
 
 [[helpers]]
 name = "__btrc_posix_spawn_cloexec"
@@ -2017,7 +1744,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "sys/types.h", "unistd.h"]
 source_visible = true
-order = { python = 180, btrc = 180 }
+order = { python = 153, btrc = 153 }
 
 [[helpers]]
 name = "__btrc_process_descriptors_supported"
@@ -2026,7 +1753,7 @@ asset = "process.c"
 dependencies = []
 headers = []
 source_visible = true
-order = { python = 181, btrc = 181 }
+order = { python = 154, btrc = 154 }
 
 [[helpers]]
 name = "__btrc_validate_executable_descriptor"
@@ -2035,7 +1762,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "sys/stat.h", "unistd.h"]
 source_visible = true
-order = { python = 182, btrc = 182 }
+order = { python = 155, btrc = 155 }
 
 [[helpers]]
 name = "__btrc_validate_working_directory_descriptor"
@@ -2044,7 +1771,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "sys/stat.h", "unistd.h"]
 source_visible = true
-order = { python = 183, btrc = 183 }
+order = { python = 156, btrc = 156 }
 
 [[helpers]]
 name = "__btrc_enter_working_directory_descriptor"
@@ -2053,7 +1780,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "unistd.h"]
 source_visible = true
-order = { python = 184, btrc = 184 }
+order = { python = 157, btrc = 157 }
 
 [[helpers]]
 name = "__btrc_exec_signal_guard_begin"
@@ -2062,7 +1789,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "pthread.h", "signal.h"]
 source_visible = true
-order = { python = 185, btrc = 185 }
+order = { python = 158, btrc = 158 }
 
 [[helpers]]
 name = "__btrc_exec_signal_guard_parent_end"
@@ -2071,7 +1798,7 @@ asset = "process.c"
 dependencies = ["__btrc_exec_signal_guard_begin"]
 headers = ["errno.h", "pthread.h", "signal.h"]
 source_visible = true
-order = { python = 186, btrc = 186 }
+order = { python = 159, btrc = 159 }
 
 [[helpers]]
 name = "__btrc_exec_signal_guard_child_end"
@@ -2085,7 +1812,7 @@ headers = [
   "string.h",
 ]
 source_visible = true
-order = { python = 187, btrc = 187 }
+order = { python = 160, btrc = 160 }
 
 [[helpers]]
 name = "__btrc_exec_executable_descriptor"
@@ -2094,7 +1821,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "unistd.h"]
 source_visible = true
-order = { python = 188, btrc = 188 }
+order = { python = 161, btrc = 161 }
 
 [[helpers]]
 name = "__btrc_controlling_terminal_descriptor"
@@ -2103,7 +1830,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "stddef.h", "unistd.h"]
 source_visible = true
-order = { python = 211, btrc = 211 }
+order = { python = 181, btrc = 181 }
 
 [[helpers]]
 name = "__btrc_terminal_foreground_group"
@@ -2112,7 +1839,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "unistd.h"]
 source_visible = true
-order = { python = 212, btrc = 212 }
+order = { python = 182, btrc = 182 }
 
 [[helpers]]
 name = "__btrc_terminal_adopt_foreground"
@@ -2121,7 +1848,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "signal.h", "string.h", "unistd.h"]
 source_visible = true
-order = { python = 213, btrc = 213 }
+order = { python = 183, btrc = 183 }
 
 [[helpers]]
 name = "__btrc_thread_types"
@@ -2135,7 +1862,7 @@ provided_types = [
   "__btrc_thread_t",
 ]
 source_visible = false
-order = { python = 189, btrc = 189 }
+order = { python = 162, btrc = 162 }
 
 [[helpers]]
 name = "__btrc_thread_spawn"
@@ -2144,17 +1871,14 @@ asset = "threads.c"
 dependencies = [
   "__btrc_thread_types",
   "__btrc_safe_realloc",
-  "__btrc_try_state_cleanup",
   "__btrc_arc_thread_state_cleanup",
-  "__btrc_arc_guard_hook",
-  "__btrc_throw",
   "__btrc_error_guard",
   "__btrc_error_raise",
 ]
 headers = ["pthread.h", "string.h"]
 source_visible = false
 error_effect = []
-order = { python = 190, btrc = 190 }
+order = { python = 163, btrc = 163 }
 
 [[helpers]]
 name = "__btrc_thread_finish"
@@ -2164,7 +1888,7 @@ dependencies = ["__btrc_thread_spawn"]
 headers = []
 source_visible = false
 error_effect = []
-order = { python = 191, btrc = 191 }
+order = { python = 164, btrc = 164 }
 
 [[helpers]]
 name = "__btrc_thread_destroy_handle"
@@ -2174,7 +1898,7 @@ dependencies = ["__btrc_thread_spawn"]
 headers = []
 source_visible = false
 error_effect = []
-order = { python = 192, btrc = 192 }
+order = { python = 165, btrc = 165 }
 
 [[helpers]]
 name = "__btrc_thread_box_dispose"
@@ -2184,7 +1908,7 @@ dependencies = ["__btrc_thread_spawn"]
 headers = []
 source_visible = false
 error_effect = []
-order = { python = 193, btrc = 193 }
+order = { python = 166, btrc = 166 }
 
 [[helpers]]
 name = "__btrc_thread_arc_dispose"
@@ -2194,7 +1918,7 @@ dependencies = ["__btrc_thread_spawn", "__btrc_arc_release", "__btrc_flush_cycle
 headers = []
 source_visible = false
 error_effect = []
-order = { python = 194, btrc = 194 }
+order = { python = 167, btrc = 167 }
 
 [[helpers]]
 name = "__btrc_thread_string_dispose"
@@ -2204,49 +1928,27 @@ dependencies = ["__btrc_thread_spawn", "__btrc_string_release"]
 headers = []
 source_visible = false
 error_effect = []
-order = { python = 195, btrc = 195 }
-
-[[helpers]]
-name = "__btrc_thread_dispose_guarded"
-category = "threads"
-asset = "threads.c"
-dependencies = ["__btrc_thread_spawn", "__btrc_arc_guard_hook"]
-headers = []
-source_visible = false
-error_effect = []
-order = { python = 196, btrc = 196 }
+order = { python = 168, btrc = 168 }
 
 [[helpers]]
 name = "__btrc_thread_join"
 category = "threads"
 asset = "threads.c"
-dependencies = [
-  "__btrc_thread_finish",
-  "__btrc_thread_destroy_handle",
-  "__btrc_thread_dispose_guarded",
-  "__btrc_raise_captured",
-  "__btrc_error_reraise",
-]
+dependencies = ["__btrc_thread_finish", "__btrc_thread_destroy_handle", "__btrc_error_reraise"]
 headers = []
 source_visible = false
 error_effect = ["raise"]
-order = { python = 197, btrc = 197 }
+order = { python = 169, btrc = 169 }
 
 [[helpers]]
 name = "__btrc_thread_free"
 category = "threads"
 asset = "threads.c"
-dependencies = [
-  "__btrc_thread_finish",
-  "__btrc_thread_destroy_handle",
-  "__btrc_thread_dispose_guarded",
-  "__btrc_raise_captured",
-  "__btrc_error_reraise",
-]
+dependencies = ["__btrc_thread_finish", "__btrc_thread_destroy_handle", "__btrc_error_reraise"]
 headers = []
 source_visible = false
 error_effect = ["raise"]
-order = { python = 198, btrc = 198 }
+order = { python = 170, btrc = 170 }
 
 [[helpers]]
 name = "__btrc_mutex_val_types"
@@ -2261,39 +1963,16 @@ provided_types = [
   "__btrc_mutex_val_t",
 ]
 source_visible = false
-order = { python = 199, btrc = 199 }
-
-[[helpers]]
-name = "__btrc_mutex_value_callback_guard"
-category = "threads"
-asset = "mutex.c"
-dependencies = ["__btrc_mutex_val_types", "__btrc_arc_guard_hook"]
-headers = []
-source_visible = false
-order = { python = 200, btrc = 200 }
-
-[[helpers]]
-name = "__btrc_mutex_finalize_callback_guard"
-category = "threads"
-asset = "mutex.c"
-dependencies = ["__btrc_mutex_val_types", "__btrc_arc_guard_hook"]
-headers = []
-source_visible = false
-order = { python = 201, btrc = 201 }
+order = { python = 171, btrc = 171 }
 
 [[helpers]]
 name = "__btrc_mutex_val_create"
 category = "threads"
 asset = "mutex.c"
-dependencies = [
-  "__btrc_mutex_arc_type",
-  "__btrc_mutex_value_callback_guard",
-  "__btrc_raise_captured",
-  "__btrc_safe_realloc",
-]
+dependencies = ["__btrc_mutex_arc_type", "__btrc_safe_realloc"]
 headers = ["string.h"]
 source_visible = false
-order = { python = 203, btrc = 203 }
+order = { python = 173, btrc = 173 }
 
 [[helpers]]
 name = "__btrc_mutex_arc_retain"
@@ -2302,7 +1981,7 @@ asset = "mutex.c"
 dependencies = ["__btrc_mutex_val_types", "__btrc_arc_retain", "__btrc_arc_retain_edge"]
 headers = []
 source_visible = false
-order = { python = 204, btrc = 204 }
+order = { python = 174, btrc = 174 }
 
 [[helpers]]
 name = "__btrc_mutex_arc_release"
@@ -2316,7 +1995,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 205, btrc = 205 }
+order = { python = 175, btrc = 175 }
 
 [[helpers]]
 name = "__btrc_mutex_arc_finalize"
@@ -2325,7 +2004,7 @@ asset = "mutex.c"
 dependencies = ["__btrc_mutex_val_types", "__btrc_flush_cycles"]
 headers = []
 source_visible = false
-order = { python = 206, btrc = 206 }
+order = { python = 176, btrc = 176 }
 
 [[helpers]]
 name = "__btrc_mutex_string_retain"
@@ -2334,7 +2013,7 @@ asset = "mutex.c"
 dependencies = ["__btrc_mutex_val_types", "__btrc_string_retain"]
 headers = []
 source_visible = false
-order = { python = 207, btrc = 207 }
+order = { python = 177, btrc = 177 }
 
 [[helpers]]
 name = "__btrc_mutex_string_release"
@@ -2343,54 +2022,35 @@ asset = "mutex.c"
 dependencies = ["__btrc_mutex_val_types", "__btrc_string_release"]
 headers = []
 source_visible = false
-order = { python = 208, btrc = 208 }
+order = { python = 178, btrc = 178 }
 
 [[helpers]]
 name = "__btrc_mutex_arc_type"
 category = "threads"
 asset = "mutex.c"
-dependencies = [
-  "__btrc_mutex_val_types",
-  "__btrc_arc_topology_begin",
-  "__btrc_arc_topology_leave",
-  "__btrc_mark_destroyed",
-  "__btrc_throw",
-]
+dependencies = ["__btrc_mutex_val_types", "__btrc_arc_topology_begin", "__btrc_arc_topology_leave"]
 headers = ["stdio.h", "stdlib.h"]
 provided_objects = ["__btrc_mutex_arc_descriptor"]
 source_visible = false
-order = { python = 202, btrc = 202 }
+order = { python = 172, btrc = 172 }
 
 [[helpers]]
 name = "__btrc_mutex_val_get"
 category = "threads"
 asset = "mutex.c"
-dependencies = [
-  "__btrc_mutex_value_callback_guard",
-  "__btrc_mutex_finalize_callback_guard",
-  "__btrc_arc_topology_begin",
-  "__btrc_arc_topology_leave",
-  "__btrc_raise_captured",
-  "__btrc_safe_realloc",
-]
+dependencies = ["__btrc_arc_topology_begin", "__btrc_arc_topology_leave", "__btrc_safe_realloc", "__btrc_mutex_val_types"]
 headers = ["string.h"]
 source_visible = false
-order = { python = 209, btrc = 209 }
+order = { python = 179, btrc = 179 }
 
 [[helpers]]
 name = "__btrc_mutex_val_set"
 category = "threads"
 asset = "mutex.c"
-dependencies = [
-  "__btrc_mutex_value_callback_guard",
-  "__btrc_mutex_finalize_callback_guard",
-  "__btrc_arc_topology_begin",
-  "__btrc_arc_topology_leave",
-  "__btrc_raise_captured",
-]
+dependencies = ["__btrc_arc_topology_begin", "__btrc_arc_topology_leave", "__btrc_mutex_val_types"]
 headers = ["string.h"]
 source_visible = false
-order = { python = 210, btrc = 210 }
+order = { python = 180, btrc = 180 }
 
 [[helpers]]
 name = "__btrc_target_platform"
@@ -2400,22 +2060,17 @@ dependencies = []
 headers = []
 source_visible = true
 realtime_effect = "safe"
-order = { python = 214, btrc = 214 }
+order = { python = 184, btrc = 184 }
 
 [[helpers]]
 name = "__btrc_native_thread_invoke"
 category = "threads"
 asset = "threads.c"
-dependencies = [
-  "__btrc_arc_guard_hook",
-  "__btrc_arc_thread_state_cleanup",
-  "__btrc_try_state_cleanup",
-  "__btrc_error_guard",
-]
+dependencies = ["__btrc_arc_thread_state_cleanup", "__btrc_error_guard"]
 headers = []
 source_visible = true
 error_effect = []
-order = { python = 215, btrc = 215 }
+order = { python = 185, btrc = 185 }
 
 [[helpers]]
 name = "__btrc_target_architecture"
@@ -2425,7 +2080,7 @@ dependencies = []
 headers = []
 source_visible = true
 realtime_effect = "safe"
-order = { python = 218, btrc = 218 }
+order = { python = 188, btrc = 188 }
 
 # The Windows launch seam (CL-P2-02, docs/design/windows-os-services.md). These
 # sections only declare; windows_os.c defines them and is linked whole by every
@@ -2443,7 +2098,7 @@ provided_types = [
   "__btrc_windows_launch_result_t",
 ]
 source_visible = false
-order = { python = 219, btrc = 219 }
+order = { python = 189, btrc = 189 }
 
 [[helpers]]
 name = "__btrc_windows_launch"
@@ -2453,7 +2108,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 220, btrc = 220 }
+order = { python = 190, btrc = 190 }
 
 [[helpers]]
 name = "__btrc_windows_launch_wait"
@@ -2463,7 +2118,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 221, btrc = 221 }
+order = { python = 191, btrc = 191 }
 
 [[helpers]]
 name = "__btrc_windows_launch_copy_output"
@@ -2473,7 +2128,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 source_visible = true
 realtime_effect = "safe"
-order = { python = 222, btrc = 222 }
+order = { python = 192, btrc = 192 }
 
 [[helpers]]
 name = "__btrc_windows_launch_terminate"
@@ -2483,7 +2138,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 223, btrc = 223 }
+order = { python = 193, btrc = 193 }
 
 [[helpers]]
 name = "__btrc_windows_launch_close"
@@ -2493,7 +2148,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 224, btrc = 224 }
+order = { python = 194, btrc = 194 }
 
 [[helpers]]
 name = "__btrc_windows_quote_argv_utf8"
@@ -2503,7 +2158,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 source_visible = true
 realtime_effect = "safe"
-order = { python = 225, btrc = 225 }
+order = { python = 195, btrc = 195 }
 
 # Supervisor lifecycle shares the same SDK-free external object.
 [[helpers]]
@@ -2514,7 +2169,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 provided_types = ["__btrc_windows_supervisor_owner"]
 source_visible = false
-order = { python = 226, btrc = 226 }
+order = { python = 196, btrc = 196 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_accept"
@@ -2524,7 +2179,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 227, btrc = 227 }
+order = { python = 197, btrc = 197 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_copy_startup"
@@ -2534,7 +2189,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 228, btrc = 228 }
+order = { python = 198, btrc = 198 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_prepare"
@@ -2544,7 +2199,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 229, btrc = 229 }
+order = { python = 199, btrc = 199 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_ready_wait_commit"
@@ -2554,7 +2209,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 230, btrc = 230 }
+order = { python = 200, btrc = 200 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_ack"
@@ -2564,7 +2219,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 231, btrc = 231 }
+order = { python = 201, btrc = 201 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_spawn_managed"
@@ -2574,7 +2229,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 232, btrc = 232 }
+order = { python = 202, btrc = 202 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_poll_managed"
@@ -2584,7 +2239,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 233, btrc = 233 }
+order = { python = 203, btrc = 203 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_terminate_managed"
@@ -2594,7 +2249,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 234, btrc = 234 }
+order = { python = 204, btrc = 204 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_close"
@@ -2604,7 +2259,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 235, btrc = 235 }
+order = { python = 205, btrc = 205 }
 
 # Runtime C compiled as its own translation unit, selected per row and linked
 # whole when an emitted unit retains any section of its declarations asset; no
@@ -2623,7 +2278,7 @@ headers = []
 provided_types = ["__btrc_windows_image_owner", "__btrc_windows_daemon_metadata_t", "__btrc_windows_daemon_startup", "__btrc_windows_transfer_result"]
 provided_objects = ["__btrc_windows_daemon_metadata"]
 source_visible = false
-order = { python = 236, btrc = 236 }
+order = { python = 206, btrc = 206 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_image_verify"
@@ -2633,7 +2288,7 @@ dependencies = ["__btrc_windows_supervisor_image_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 237, btrc = 237 }
+order = { python = 207, btrc = 207 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_image_close"
@@ -2643,7 +2298,7 @@ dependencies = ["__btrc_windows_supervisor_image_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 238, btrc = 238 }
+order = { python = 208, btrc = 208 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_transfer"
@@ -2653,7 +2308,7 @@ dependencies = ["__btrc_windows_supervisor_image_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 239, btrc = 239 }
+order = { python = 209, btrc = 209 }
 
 [[external_objects]]
 source = "windows_daemon_image.c"
@@ -2670,7 +2325,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 provided_types = ["__btrc_windows_daemon_file_owner", "__btrc_windows_daemon_directory_entry"]
 source_visible = false
-order = { python = 240, btrc = 240 }
+order = { python = 210, btrc = 210 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_directory_open"
@@ -2680,7 +2335,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 241, btrc = 241 }
+order = { python = 211, btrc = 211 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_directory_path"
@@ -2690,7 +2345,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 242, btrc = 242 }
+order = { python = 212, btrc = 212 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_directory_next"
@@ -2700,7 +2355,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 243, btrc = 243 }
+order = { python = 213, btrc = 213 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_control_open"
@@ -2710,7 +2365,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 244, btrc = 244 }
+order = { python = 214, btrc = 214 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_control_open_at"
@@ -2720,7 +2375,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 245, btrc = 245 }
+order = { python = 215, btrc = 215 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_file_read"
@@ -2730,7 +2385,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 246, btrc = 246 }
+order = { python = 216, btrc = 216 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_file_write"
@@ -2740,7 +2395,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 247, btrc = 247 }
+order = { python = 217, btrc = 217 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_file_flush"
@@ -2750,7 +2405,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 248, btrc = 248 }
+order = { python = 218, btrc = 218 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_file_dispose"
@@ -2760,7 +2415,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 249, btrc = 249 }
+order = { python = 219, btrc = 219 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_log_open"
@@ -2770,7 +2425,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 250, btrc = 250 }
+order = { python = 220, btrc = 220 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_record_open"
@@ -2780,7 +2435,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 251, btrc = 251 }
+order = { python = 221, btrc = 221 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_file_close"
@@ -2790,7 +2445,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 252, btrc = 252 }
+order = { python = 222, btrc = 222 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_file_identity"
@@ -2800,7 +2455,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 253, btrc = 253 }
+order = { python = 223, btrc = 223 }
 
 [[helpers]]
 name = "__btrc_program_cycle_boundary"
@@ -2809,7 +2464,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_flush_cycles"]
 headers = []
 source_visible = false
-order = { python = 254, btrc = 254 }
+order = { python = 224, btrc = 224 }
 
 [[helpers]]
 name = "__btrc_gpu_value_types"
@@ -2820,7 +2475,7 @@ headers = []
 provided_types = ["btrc_Float2", "btrc_Float3", "btrc_Float4", "btrc_Int2", "btrc_Int3", "btrc_Int4", "btrc_UInt2", "btrc_UInt3", "btrc_UInt4", "btrc_Matrix3x3", "btrc_Matrix4x4", "btrc_Float16", "btrc_BFloat16"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 255, btrc = 255 }
+order = { python = 225, btrc = 225 }
 
 [[helpers]]
 name = "__btrc_gpu_to_float_Float16"
@@ -2830,7 +2485,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 256, btrc = 256 }
+order = { python = 226, btrc = 226 }
 
 [[helpers]]
 name = "__btrc_gpu_from_float_Float16"
@@ -2840,7 +2495,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 257, btrc = 257 }
+order = { python = 227, btrc = 227 }
 
 [[helpers]]
 name = "__btrc_gpu_to_float_BFloat16"
@@ -2850,7 +2505,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 258, btrc = 258 }
+order = { python = 228, btrc = 228 }
 
 [[helpers]]
 name = "__btrc_gpu_from_float_BFloat16"
@@ -2860,7 +2515,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 259, btrc = 259 }
+order = { python = 229, btrc = 229 }
 
 [[helpers]]
 name = "__btrc_gpu_make_Float2"
@@ -2870,7 +2525,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 260, btrc = 260 }
+order = { python = 230, btrc = 230 }
 
 [[helpers]]
 name = "__btrc_gpu_splat_Float2"
@@ -2880,7 +2535,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 261, btrc = 261 }
+order = { python = 231, btrc = 231 }
 
 [[helpers]]
 name = "__btrc_gpu_add_Float2"
@@ -2890,7 +2545,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 262, btrc = 262 }
+order = { python = 232, btrc = 232 }
 
 [[helpers]]
 name = "__btrc_gpu_sub_Float2"
@@ -2900,7 +2555,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 263, btrc = 263 }
+order = { python = 233, btrc = 233 }
 
 [[helpers]]
 name = "__btrc_gpu_mul_Float2"
@@ -2910,7 +2565,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 264, btrc = 264 }
+order = { python = 234, btrc = 234 }
 
 [[helpers]]
 name = "__btrc_gpu_div_Float2"
@@ -2920,7 +2575,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 265, btrc = 265 }
+order = { python = 235, btrc = 235 }
 
 [[helpers]]
 name = "__btrc_gpu_neg_Float2"
@@ -2930,7 +2585,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 266, btrc = 266 }
+order = { python = 236, btrc = 236 }
 
 [[helpers]]
 name = "__btrc_gpu_eq_Float2"
@@ -2940,7 +2595,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 267, btrc = 267 }
+order = { python = 237, btrc = 237 }
 
 [[helpers]]
 name = "__btrc_gpu_get_Float2"
@@ -2950,7 +2605,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 268, btrc = 268 }
+order = { python = 238, btrc = 238 }
 
 [[helpers]]
 name = "__btrc_gpu_at_Float2"
@@ -2960,7 +2615,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 269, btrc = 269 }
+order = { python = 239, btrc = 239 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle2_Float2"
@@ -2970,7 +2625,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float2"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 270, btrc = 270 }
+order = { python = 240, btrc = 240 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle3_Float2"
@@ -2980,7 +2635,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float2"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 271, btrc = 271 }
+order = { python = 241, btrc = 241 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle4_Float2"
@@ -2990,7 +2645,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float2"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 272, btrc = 272 }
+order = { python = 242, btrc = 242 }
 
 [[helpers]]
 name = "__btrc_gpu_make_Float3"
@@ -3000,7 +2655,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 273, btrc = 273 }
+order = { python = 243, btrc = 243 }
 
 [[helpers]]
 name = "__btrc_gpu_splat_Float3"
@@ -3010,7 +2665,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 274, btrc = 274 }
+order = { python = 244, btrc = 244 }
 
 [[helpers]]
 name = "__btrc_gpu_add_Float3"
@@ -3020,7 +2675,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 275, btrc = 275 }
+order = { python = 245, btrc = 245 }
 
 [[helpers]]
 name = "__btrc_gpu_sub_Float3"
@@ -3030,7 +2685,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 276, btrc = 276 }
+order = { python = 246, btrc = 246 }
 
 [[helpers]]
 name = "__btrc_gpu_mul_Float3"
@@ -3040,7 +2695,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 277, btrc = 277 }
+order = { python = 247, btrc = 247 }
 
 [[helpers]]
 name = "__btrc_gpu_div_Float3"
@@ -3050,7 +2705,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 278, btrc = 278 }
+order = { python = 248, btrc = 248 }
 
 [[helpers]]
 name = "__btrc_gpu_neg_Float3"
@@ -3060,7 +2715,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 279, btrc = 279 }
+order = { python = 249, btrc = 249 }
 
 [[helpers]]
 name = "__btrc_gpu_eq_Float3"
@@ -3070,7 +2725,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 280, btrc = 280 }
+order = { python = 250, btrc = 250 }
 
 [[helpers]]
 name = "__btrc_gpu_get_Float3"
@@ -3080,7 +2735,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 281, btrc = 281 }
+order = { python = 251, btrc = 251 }
 
 [[helpers]]
 name = "__btrc_gpu_at_Float3"
@@ -3090,7 +2745,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 282, btrc = 282 }
+order = { python = 252, btrc = 252 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle2_Float3"
@@ -3100,7 +2755,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float3"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 283, btrc = 283 }
+order = { python = 253, btrc = 253 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle3_Float3"
@@ -3110,7 +2765,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float3"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 284, btrc = 284 }
+order = { python = 254, btrc = 254 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle4_Float3"
@@ -3120,7 +2775,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float3"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 285, btrc = 285 }
+order = { python = 255, btrc = 255 }
 
 [[helpers]]
 name = "__btrc_gpu_make_Float4"
@@ -3130,7 +2785,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 286, btrc = 286 }
+order = { python = 256, btrc = 256 }
 
 [[helpers]]
 name = "__btrc_gpu_splat_Float4"
@@ -3140,7 +2795,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 287, btrc = 287 }
+order = { python = 257, btrc = 257 }
 
 [[helpers]]
 name = "__btrc_gpu_add_Float4"
@@ -3150,7 +2805,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 288, btrc = 288 }
+order = { python = 258, btrc = 258 }
 
 [[helpers]]
 name = "__btrc_gpu_sub_Float4"
@@ -3160,7 +2815,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 289, btrc = 289 }
+order = { python = 259, btrc = 259 }
 
 [[helpers]]
 name = "__btrc_gpu_mul_Float4"
@@ -3170,7 +2825,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 290, btrc = 290 }
+order = { python = 260, btrc = 260 }
 
 [[helpers]]
 name = "__btrc_gpu_div_Float4"
@@ -3180,7 +2835,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 291, btrc = 291 }
+order = { python = 261, btrc = 261 }
 
 [[helpers]]
 name = "__btrc_gpu_neg_Float4"
@@ -3190,7 +2845,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 292, btrc = 292 }
+order = { python = 262, btrc = 262 }
 
 [[helpers]]
 name = "__btrc_gpu_eq_Float4"
@@ -3200,7 +2855,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 293, btrc = 293 }
+order = { python = 263, btrc = 263 }
 
 [[helpers]]
 name = "__btrc_gpu_get_Float4"
@@ -3210,7 +2865,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 294, btrc = 294 }
+order = { python = 264, btrc = 264 }
 
 [[helpers]]
 name = "__btrc_gpu_at_Float4"
@@ -3220,7 +2875,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 295, btrc = 295 }
+order = { python = 265, btrc = 265 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle2_Float4"
@@ -3230,7 +2885,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float4"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 296, btrc = 296 }
+order = { python = 266, btrc = 266 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle3_Float4"
@@ -3240,7 +2895,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float4"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 297, btrc = 297 }
+order = { python = 267, btrc = 267 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle4_Float4"
@@ -3250,7 +2905,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Float4"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 298, btrc = 298 }
+order = { python = 268, btrc = 268 }
 
 [[helpers]]
 name = "__btrc_gpu_concat21_Float3"
@@ -3260,7 +2915,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 299, btrc = 299 }
+order = { python = 269, btrc = 269 }
 
 [[helpers]]
 name = "__btrc_gpu_concat31_Float4"
@@ -3270,7 +2925,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 300, btrc = 300 }
+order = { python = 270, btrc = 270 }
 
 [[helpers]]
 name = "__btrc_gpu_concat22_Float4"
@@ -3280,7 +2935,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 301, btrc = 301 }
+order = { python = 271, btrc = 271 }
 
 [[helpers]]
 name = "__btrc_gpu_concat211_Float4"
@@ -3290,7 +2945,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 302, btrc = 302 }
+order = { python = 272, btrc = 272 }
 
 [[helpers]]
 name = "__btrc_gpu_make_Int2"
@@ -3300,7 +2955,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 303, btrc = 303 }
+order = { python = 273, btrc = 273 }
 
 [[helpers]]
 name = "__btrc_gpu_splat_Int2"
@@ -3310,7 +2965,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 304, btrc = 304 }
+order = { python = 274, btrc = 274 }
 
 [[helpers]]
 name = "__btrc_gpu_add_Int2"
@@ -3320,7 +2975,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 305, btrc = 305 }
+order = { python = 275, btrc = 275 }
 
 [[helpers]]
 name = "__btrc_gpu_sub_Int2"
@@ -3330,7 +2985,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 306, btrc = 306 }
+order = { python = 276, btrc = 276 }
 
 [[helpers]]
 name = "__btrc_gpu_mul_Int2"
@@ -3340,7 +2995,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 307, btrc = 307 }
+order = { python = 277, btrc = 277 }
 
 [[helpers]]
 name = "__btrc_gpu_div_Int2"
@@ -3350,7 +3005,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 308, btrc = 308 }
+order = { python = 278, btrc = 278 }
 
 [[helpers]]
 name = "__btrc_gpu_rem_Int2"
@@ -3360,7 +3015,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 309, btrc = 309 }
+order = { python = 279, btrc = 279 }
 
 [[helpers]]
 name = "__btrc_gpu_and_Int2"
@@ -3370,7 +3025,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 310, btrc = 310 }
+order = { python = 280, btrc = 280 }
 
 [[helpers]]
 name = "__btrc_gpu_or_Int2"
@@ -3380,7 +3035,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 311, btrc = 311 }
+order = { python = 281, btrc = 281 }
 
 [[helpers]]
 name = "__btrc_gpu_xor_Int2"
@@ -3390,7 +3045,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 312, btrc = 312 }
+order = { python = 282, btrc = 282 }
 
 [[helpers]]
 name = "__btrc_gpu_shl_Int2"
@@ -3400,7 +3055,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 313, btrc = 313 }
+order = { python = 283, btrc = 283 }
 
 [[helpers]]
 name = "__btrc_gpu_shr_Int2"
@@ -3410,7 +3065,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 314, btrc = 314 }
+order = { python = 284, btrc = 284 }
 
 [[helpers]]
 name = "__btrc_gpu_neg_Int2"
@@ -3420,7 +3075,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 315, btrc = 315 }
+order = { python = 285, btrc = 285 }
 
 [[helpers]]
 name = "__btrc_gpu_not_Int2"
@@ -3430,7 +3085,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 316, btrc = 316 }
+order = { python = 286, btrc = 286 }
 
 [[helpers]]
 name = "__btrc_gpu_eq_Int2"
@@ -3440,7 +3095,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 317, btrc = 317 }
+order = { python = 287, btrc = 287 }
 
 [[helpers]]
 name = "__btrc_gpu_get_Int2"
@@ -3450,7 +3105,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 318, btrc = 318 }
+order = { python = 288, btrc = 288 }
 
 [[helpers]]
 name = "__btrc_gpu_at_Int2"
@@ -3460,7 +3115,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 319, btrc = 319 }
+order = { python = 289, btrc = 289 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle2_Int2"
@@ -3470,7 +3125,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int2"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 320, btrc = 320 }
+order = { python = 290, btrc = 290 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle3_Int2"
@@ -3480,7 +3135,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int2"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 321, btrc = 321 }
+order = { python = 291, btrc = 291 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle4_Int2"
@@ -3490,7 +3145,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int2"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 322, btrc = 322 }
+order = { python = 292, btrc = 292 }
 
 [[helpers]]
 name = "__btrc_gpu_make_Int3"
@@ -3500,7 +3155,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 323, btrc = 323 }
+order = { python = 293, btrc = 293 }
 
 [[helpers]]
 name = "__btrc_gpu_splat_Int3"
@@ -3510,7 +3165,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 324, btrc = 324 }
+order = { python = 294, btrc = 294 }
 
 [[helpers]]
 name = "__btrc_gpu_add_Int3"
@@ -3520,7 +3175,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 325, btrc = 325 }
+order = { python = 295, btrc = 295 }
 
 [[helpers]]
 name = "__btrc_gpu_sub_Int3"
@@ -3530,7 +3185,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 326, btrc = 326 }
+order = { python = 296, btrc = 296 }
 
 [[helpers]]
 name = "__btrc_gpu_mul_Int3"
@@ -3540,7 +3195,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 327, btrc = 327 }
+order = { python = 297, btrc = 297 }
 
 [[helpers]]
 name = "__btrc_gpu_div_Int3"
@@ -3550,7 +3205,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 328, btrc = 328 }
+order = { python = 298, btrc = 298 }
 
 [[helpers]]
 name = "__btrc_gpu_rem_Int3"
@@ -3560,7 +3215,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 329, btrc = 329 }
+order = { python = 299, btrc = 299 }
 
 [[helpers]]
 name = "__btrc_gpu_and_Int3"
@@ -3570,7 +3225,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 330, btrc = 330 }
+order = { python = 300, btrc = 300 }
 
 [[helpers]]
 name = "__btrc_gpu_or_Int3"
@@ -3580,7 +3235,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 331, btrc = 331 }
+order = { python = 301, btrc = 301 }
 
 [[helpers]]
 name = "__btrc_gpu_xor_Int3"
@@ -3590,7 +3245,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 332, btrc = 332 }
+order = { python = 302, btrc = 302 }
 
 [[helpers]]
 name = "__btrc_gpu_shl_Int3"
@@ -3600,7 +3255,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 333, btrc = 333 }
+order = { python = 303, btrc = 303 }
 
 [[helpers]]
 name = "__btrc_gpu_shr_Int3"
@@ -3610,7 +3265,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 334, btrc = 334 }
+order = { python = 304, btrc = 304 }
 
 [[helpers]]
 name = "__btrc_gpu_neg_Int3"
@@ -3620,7 +3275,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 335, btrc = 335 }
+order = { python = 305, btrc = 305 }
 
 [[helpers]]
 name = "__btrc_gpu_not_Int3"
@@ -3630,7 +3285,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 336, btrc = 336 }
+order = { python = 306, btrc = 306 }
 
 [[helpers]]
 name = "__btrc_gpu_eq_Int3"
@@ -3640,7 +3295,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 337, btrc = 337 }
+order = { python = 307, btrc = 307 }
 
 [[helpers]]
 name = "__btrc_gpu_get_Int3"
@@ -3650,7 +3305,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 338, btrc = 338 }
+order = { python = 308, btrc = 308 }
 
 [[helpers]]
 name = "__btrc_gpu_at_Int3"
@@ -3660,7 +3315,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 339, btrc = 339 }
+order = { python = 309, btrc = 309 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle2_Int3"
@@ -3670,7 +3325,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int3"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 340, btrc = 340 }
+order = { python = 310, btrc = 310 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle3_Int3"
@@ -3680,7 +3335,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int3"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 341, btrc = 341 }
+order = { python = 311, btrc = 311 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle4_Int3"
@@ -3690,7 +3345,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int3"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 342, btrc = 342 }
+order = { python = 312, btrc = 312 }
 
 [[helpers]]
 name = "__btrc_gpu_make_Int4"
@@ -3700,7 +3355,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 343, btrc = 343 }
+order = { python = 313, btrc = 313 }
 
 [[helpers]]
 name = "__btrc_gpu_splat_Int4"
@@ -3710,7 +3365,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 344, btrc = 344 }
+order = { python = 314, btrc = 314 }
 
 [[helpers]]
 name = "__btrc_gpu_add_Int4"
@@ -3720,7 +3375,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 345, btrc = 345 }
+order = { python = 315, btrc = 315 }
 
 [[helpers]]
 name = "__btrc_gpu_sub_Int4"
@@ -3730,7 +3385,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 346, btrc = 346 }
+order = { python = 316, btrc = 316 }
 
 [[helpers]]
 name = "__btrc_gpu_mul_Int4"
@@ -3740,7 +3395,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 347, btrc = 347 }
+order = { python = 317, btrc = 317 }
 
 [[helpers]]
 name = "__btrc_gpu_div_Int4"
@@ -3750,7 +3405,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 348, btrc = 348 }
+order = { python = 318, btrc = 318 }
 
 [[helpers]]
 name = "__btrc_gpu_rem_Int4"
@@ -3760,7 +3415,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 349, btrc = 349 }
+order = { python = 319, btrc = 319 }
 
 [[helpers]]
 name = "__btrc_gpu_and_Int4"
@@ -3770,7 +3425,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 350, btrc = 350 }
+order = { python = 320, btrc = 320 }
 
 [[helpers]]
 name = "__btrc_gpu_or_Int4"
@@ -3780,7 +3435,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 351, btrc = 351 }
+order = { python = 321, btrc = 321 }
 
 [[helpers]]
 name = "__btrc_gpu_xor_Int4"
@@ -3790,7 +3445,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 352, btrc = 352 }
+order = { python = 322, btrc = 322 }
 
 [[helpers]]
 name = "__btrc_gpu_shl_Int4"
@@ -3800,7 +3455,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 353, btrc = 353 }
+order = { python = 323, btrc = 323 }
 
 [[helpers]]
 name = "__btrc_gpu_shr_Int4"
@@ -3810,7 +3465,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 354, btrc = 354 }
+order = { python = 324, btrc = 324 }
 
 [[helpers]]
 name = "__btrc_gpu_neg_Int4"
@@ -3820,7 +3475,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 355, btrc = 355 }
+order = { python = 325, btrc = 325 }
 
 [[helpers]]
 name = "__btrc_gpu_not_Int4"
@@ -3830,7 +3485,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 356, btrc = 356 }
+order = { python = 326, btrc = 326 }
 
 [[helpers]]
 name = "__btrc_gpu_eq_Int4"
@@ -3840,7 +3495,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 357, btrc = 357 }
+order = { python = 327, btrc = 327 }
 
 [[helpers]]
 name = "__btrc_gpu_get_Int4"
@@ -3850,7 +3505,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 358, btrc = 358 }
+order = { python = 328, btrc = 328 }
 
 [[helpers]]
 name = "__btrc_gpu_at_Int4"
@@ -3860,7 +3515,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 359, btrc = 359 }
+order = { python = 329, btrc = 329 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle2_Int4"
@@ -3870,7 +3525,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int4"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 360, btrc = 360 }
+order = { python = 330, btrc = 330 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle3_Int4"
@@ -3880,7 +3535,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int4"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 361, btrc = 361 }
+order = { python = 331, btrc = 331 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle4_Int4"
@@ -3890,7 +3545,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_Int4"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 362, btrc = 362 }
+order = { python = 332, btrc = 332 }
 
 [[helpers]]
 name = "__btrc_gpu_concat21_Int3"
@@ -3900,7 +3555,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 363, btrc = 363 }
+order = { python = 333, btrc = 333 }
 
 [[helpers]]
 name = "__btrc_gpu_concat31_Int4"
@@ -3910,7 +3565,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 364, btrc = 364 }
+order = { python = 334, btrc = 334 }
 
 [[helpers]]
 name = "__btrc_gpu_concat22_Int4"
@@ -3920,7 +3575,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 365, btrc = 365 }
+order = { python = 335, btrc = 335 }
 
 [[helpers]]
 name = "__btrc_gpu_concat211_Int4"
@@ -3930,7 +3585,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 366, btrc = 366 }
+order = { python = 336, btrc = 336 }
 
 [[helpers]]
 name = "__btrc_gpu_make_UInt2"
@@ -3940,7 +3595,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 367, btrc = 367 }
+order = { python = 337, btrc = 337 }
 
 [[helpers]]
 name = "__btrc_gpu_splat_UInt2"
@@ -3950,7 +3605,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 368, btrc = 368 }
+order = { python = 338, btrc = 338 }
 
 [[helpers]]
 name = "__btrc_gpu_add_UInt2"
@@ -3960,7 +3615,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 369, btrc = 369 }
+order = { python = 339, btrc = 339 }
 
 [[helpers]]
 name = "__btrc_gpu_sub_UInt2"
@@ -3970,7 +3625,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 370, btrc = 370 }
+order = { python = 340, btrc = 340 }
 
 [[helpers]]
 name = "__btrc_gpu_mul_UInt2"
@@ -3980,7 +3635,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 371, btrc = 371 }
+order = { python = 341, btrc = 341 }
 
 [[helpers]]
 name = "__btrc_gpu_div_UInt2"
@@ -3990,7 +3645,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 372, btrc = 372 }
+order = { python = 342, btrc = 342 }
 
 [[helpers]]
 name = "__btrc_gpu_rem_UInt2"
@@ -4000,7 +3655,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 373, btrc = 373 }
+order = { python = 343, btrc = 343 }
 
 [[helpers]]
 name = "__btrc_gpu_and_UInt2"
@@ -4010,7 +3665,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 374, btrc = 374 }
+order = { python = 344, btrc = 344 }
 
 [[helpers]]
 name = "__btrc_gpu_or_UInt2"
@@ -4020,7 +3675,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 375, btrc = 375 }
+order = { python = 345, btrc = 345 }
 
 [[helpers]]
 name = "__btrc_gpu_xor_UInt2"
@@ -4030,7 +3685,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 376, btrc = 376 }
+order = { python = 346, btrc = 346 }
 
 [[helpers]]
 name = "__btrc_gpu_shl_UInt2"
@@ -4040,7 +3695,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 377, btrc = 377 }
+order = { python = 347, btrc = 347 }
 
 [[helpers]]
 name = "__btrc_gpu_shr_UInt2"
@@ -4050,7 +3705,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 378, btrc = 378 }
+order = { python = 348, btrc = 348 }
 
 [[helpers]]
 name = "__btrc_gpu_neg_UInt2"
@@ -4060,7 +3715,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 379, btrc = 379 }
+order = { python = 349, btrc = 349 }
 
 [[helpers]]
 name = "__btrc_gpu_not_UInt2"
@@ -4070,7 +3725,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 380, btrc = 380 }
+order = { python = 350, btrc = 350 }
 
 [[helpers]]
 name = "__btrc_gpu_eq_UInt2"
@@ -4080,7 +3735,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 381, btrc = 381 }
+order = { python = 351, btrc = 351 }
 
 [[helpers]]
 name = "__btrc_gpu_get_UInt2"
@@ -4090,7 +3745,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 382, btrc = 382 }
+order = { python = 352, btrc = 352 }
 
 [[helpers]]
 name = "__btrc_gpu_at_UInt2"
@@ -4100,7 +3755,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 383, btrc = 383 }
+order = { python = 353, btrc = 353 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle2_UInt2"
@@ -4110,7 +3765,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt2"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 384, btrc = 384 }
+order = { python = 354, btrc = 354 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle3_UInt2"
@@ -4120,7 +3775,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt2"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 385, btrc = 385 }
+order = { python = 355, btrc = 355 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle4_UInt2"
@@ -4130,7 +3785,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt2"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 386, btrc = 386 }
+order = { python = 356, btrc = 356 }
 
 [[helpers]]
 name = "__btrc_gpu_make_UInt3"
@@ -4140,7 +3795,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 387, btrc = 387 }
+order = { python = 357, btrc = 357 }
 
 [[helpers]]
 name = "__btrc_gpu_splat_UInt3"
@@ -4150,7 +3805,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 388, btrc = 388 }
+order = { python = 358, btrc = 358 }
 
 [[helpers]]
 name = "__btrc_gpu_add_UInt3"
@@ -4160,7 +3815,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 389, btrc = 389 }
+order = { python = 359, btrc = 359 }
 
 [[helpers]]
 name = "__btrc_gpu_sub_UInt3"
@@ -4170,7 +3825,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 390, btrc = 390 }
+order = { python = 360, btrc = 360 }
 
 [[helpers]]
 name = "__btrc_gpu_mul_UInt3"
@@ -4180,7 +3835,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 391, btrc = 391 }
+order = { python = 361, btrc = 361 }
 
 [[helpers]]
 name = "__btrc_gpu_div_UInt3"
@@ -4190,7 +3845,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 392, btrc = 392 }
+order = { python = 362, btrc = 362 }
 
 [[helpers]]
 name = "__btrc_gpu_rem_UInt3"
@@ -4200,7 +3855,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 393, btrc = 393 }
+order = { python = 363, btrc = 363 }
 
 [[helpers]]
 name = "__btrc_gpu_and_UInt3"
@@ -4210,7 +3865,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 394, btrc = 394 }
+order = { python = 364, btrc = 364 }
 
 [[helpers]]
 name = "__btrc_gpu_or_UInt3"
@@ -4220,7 +3875,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 395, btrc = 395 }
+order = { python = 365, btrc = 365 }
 
 [[helpers]]
 name = "__btrc_gpu_xor_UInt3"
@@ -4230,7 +3885,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 396, btrc = 396 }
+order = { python = 366, btrc = 366 }
 
 [[helpers]]
 name = "__btrc_gpu_shl_UInt3"
@@ -4240,7 +3895,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 397, btrc = 397 }
+order = { python = 367, btrc = 367 }
 
 [[helpers]]
 name = "__btrc_gpu_shr_UInt3"
@@ -4250,7 +3905,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 398, btrc = 398 }
+order = { python = 368, btrc = 368 }
 
 [[helpers]]
 name = "__btrc_gpu_neg_UInt3"
@@ -4260,7 +3915,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 399, btrc = 399 }
+order = { python = 369, btrc = 369 }
 
 [[helpers]]
 name = "__btrc_gpu_not_UInt3"
@@ -4270,7 +3925,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 400, btrc = 400 }
+order = { python = 370, btrc = 370 }
 
 [[helpers]]
 name = "__btrc_gpu_eq_UInt3"
@@ -4280,7 +3935,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 401, btrc = 401 }
+order = { python = 371, btrc = 371 }
 
 [[helpers]]
 name = "__btrc_gpu_get_UInt3"
@@ -4290,7 +3945,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 402, btrc = 402 }
+order = { python = 372, btrc = 372 }
 
 [[helpers]]
 name = "__btrc_gpu_at_UInt3"
@@ -4300,7 +3955,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 403, btrc = 403 }
+order = { python = 373, btrc = 373 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle2_UInt3"
@@ -4310,7 +3965,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt3"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 404, btrc = 404 }
+order = { python = 374, btrc = 374 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle3_UInt3"
@@ -4320,7 +3975,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt3"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 405, btrc = 405 }
+order = { python = 375, btrc = 375 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle4_UInt3"
@@ -4330,7 +3985,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt3"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 406, btrc = 406 }
+order = { python = 376, btrc = 376 }
 
 [[helpers]]
 name = "__btrc_gpu_make_UInt4"
@@ -4340,7 +3995,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 407, btrc = 407 }
+order = { python = 377, btrc = 377 }
 
 [[helpers]]
 name = "__btrc_gpu_splat_UInt4"
@@ -4350,7 +4005,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 408, btrc = 408 }
+order = { python = 378, btrc = 378 }
 
 [[helpers]]
 name = "__btrc_gpu_add_UInt4"
@@ -4360,7 +4015,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 409, btrc = 409 }
+order = { python = 379, btrc = 379 }
 
 [[helpers]]
 name = "__btrc_gpu_sub_UInt4"
@@ -4370,7 +4025,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 410, btrc = 410 }
+order = { python = 380, btrc = 380 }
 
 [[helpers]]
 name = "__btrc_gpu_mul_UInt4"
@@ -4380,7 +4035,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 411, btrc = 411 }
+order = { python = 381, btrc = 381 }
 
 [[helpers]]
 name = "__btrc_gpu_div_UInt4"
@@ -4390,7 +4045,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 412, btrc = 412 }
+order = { python = 382, btrc = 382 }
 
 [[helpers]]
 name = "__btrc_gpu_rem_UInt4"
@@ -4400,7 +4055,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 413, btrc = 413 }
+order = { python = 383, btrc = 383 }
 
 [[helpers]]
 name = "__btrc_gpu_and_UInt4"
@@ -4410,7 +4065,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 414, btrc = 414 }
+order = { python = 384, btrc = 384 }
 
 [[helpers]]
 name = "__btrc_gpu_or_UInt4"
@@ -4420,7 +4075,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 415, btrc = 415 }
+order = { python = 385, btrc = 385 }
 
 [[helpers]]
 name = "__btrc_gpu_xor_UInt4"
@@ -4430,7 +4085,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 416, btrc = 416 }
+order = { python = 386, btrc = 386 }
 
 [[helpers]]
 name = "__btrc_gpu_shl_UInt4"
@@ -4440,7 +4095,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 417, btrc = 417 }
+order = { python = 387, btrc = 387 }
 
 [[helpers]]
 name = "__btrc_gpu_shr_UInt4"
@@ -4450,7 +4105,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 418, btrc = 418 }
+order = { python = 388, btrc = 388 }
 
 [[helpers]]
 name = "__btrc_gpu_neg_UInt4"
@@ -4460,7 +4115,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 419, btrc = 419 }
+order = { python = 389, btrc = 389 }
 
 [[helpers]]
 name = "__btrc_gpu_not_UInt4"
@@ -4470,7 +4125,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 420, btrc = 420 }
+order = { python = 390, btrc = 390 }
 
 [[helpers]]
 name = "__btrc_gpu_eq_UInt4"
@@ -4480,7 +4135,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 421, btrc = 421 }
+order = { python = 391, btrc = 391 }
 
 [[helpers]]
 name = "__btrc_gpu_get_UInt4"
@@ -4490,7 +4145,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 422, btrc = 422 }
+order = { python = 392, btrc = 392 }
 
 [[helpers]]
 name = "__btrc_gpu_at_UInt4"
@@ -4500,7 +4155,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 423, btrc = 423 }
+order = { python = 393, btrc = 393 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle2_UInt4"
@@ -4510,7 +4165,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt4"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 424, btrc = 424 }
+order = { python = 394, btrc = 394 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle3_UInt4"
@@ -4520,7 +4175,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt4"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 425, btrc = 425 }
+order = { python = 395, btrc = 395 }
 
 [[helpers]]
 name = "__btrc_gpu_swizzle4_UInt4"
@@ -4530,7 +4185,7 @@ dependencies = ["__btrc_gpu_value_types", "__btrc_gpu_get_UInt4"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 426, btrc = 426 }
+order = { python = 396, btrc = 396 }
 
 [[helpers]]
 name = "__btrc_gpu_concat21_UInt3"
@@ -4540,7 +4195,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 427, btrc = 427 }
+order = { python = 397, btrc = 397 }
 
 [[helpers]]
 name = "__btrc_gpu_concat31_UInt4"
@@ -4550,7 +4205,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 428, btrc = 428 }
+order = { python = 398, btrc = 398 }
 
 [[helpers]]
 name = "__btrc_gpu_concat22_UInt4"
@@ -4560,7 +4215,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 429, btrc = 429 }
+order = { python = 399, btrc = 399 }
 
 [[helpers]]
 name = "__btrc_gpu_concat211_UInt4"
@@ -4570,7 +4225,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 430, btrc = 430 }
+order = { python = 400, btrc = 400 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_Float2_Int2"
@@ -4580,7 +4235,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 431, btrc = 431 }
+order = { python = 401, btrc = 401 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_Float2_UInt2"
@@ -4590,7 +4245,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 432, btrc = 432 }
+order = { python = 402, btrc = 402 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_Int2_Float2"
@@ -4600,7 +4255,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 433, btrc = 433 }
+order = { python = 403, btrc = 403 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_Int2_UInt2"
@@ -4610,7 +4265,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 434, btrc = 434 }
+order = { python = 404, btrc = 404 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_UInt2_Float2"
@@ -4620,7 +4275,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 435, btrc = 435 }
+order = { python = 405, btrc = 405 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_UInt2_Int2"
@@ -4630,7 +4285,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 436, btrc = 436 }
+order = { python = 406, btrc = 406 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_Float3_Int3"
@@ -4640,7 +4295,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 437, btrc = 437 }
+order = { python = 407, btrc = 407 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_Float3_UInt3"
@@ -4650,7 +4305,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 438, btrc = 438 }
+order = { python = 408, btrc = 408 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_Int3_Float3"
@@ -4660,7 +4315,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 439, btrc = 439 }
+order = { python = 409, btrc = 409 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_Int3_UInt3"
@@ -4670,7 +4325,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 440, btrc = 440 }
+order = { python = 410, btrc = 410 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_UInt3_Float3"
@@ -4680,7 +4335,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 441, btrc = 441 }
+order = { python = 411, btrc = 411 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_UInt3_Int3"
@@ -4690,7 +4345,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 442, btrc = 442 }
+order = { python = 412, btrc = 412 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_Float4_Int4"
@@ -4700,7 +4355,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 443, btrc = 443 }
+order = { python = 413, btrc = 413 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_Float4_UInt4"
@@ -4710,7 +4365,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 444, btrc = 444 }
+order = { python = 414, btrc = 414 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_Int4_Float4"
@@ -4720,7 +4375,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 445, btrc = 445 }
+order = { python = 415, btrc = 415 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_Int4_UInt4"
@@ -4730,7 +4385,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 446, btrc = 446 }
+order = { python = 416, btrc = 416 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_UInt4_Float4"
@@ -4740,7 +4395,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 447, btrc = 447 }
+order = { python = 417, btrc = 417 }
 
 [[helpers]]
 name = "__btrc_gpu_convert_UInt4_Int4"
@@ -4750,7 +4405,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 448, btrc = 448 }
+order = { python = 418, btrc = 418 }
 
 [[helpers]]
 name = "__btrc_gpu_add_Matrix3x3"
@@ -4760,7 +4415,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 449, btrc = 449 }
+order = { python = 419, btrc = 419 }
 
 [[helpers]]
 name = "__btrc_gpu_sub_Matrix3x3"
@@ -4770,7 +4425,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 450, btrc = 450 }
+order = { python = 420, btrc = 420 }
 
 [[helpers]]
 name = "__btrc_gpu_mul_Matrix3x3"
@@ -4780,7 +4435,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 451, btrc = 451 }
+order = { python = 421, btrc = 421 }
 
 [[helpers]]
 name = "__btrc_gpu_mulvec_Matrix3x3"
@@ -4790,7 +4445,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 452, btrc = 452 }
+order = { python = 422, btrc = 422 }
 
 [[helpers]]
 name = "__btrc_gpu_vecmul_Matrix3x3"
@@ -4800,7 +4455,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 453, btrc = 453 }
+order = { python = 423, btrc = 423 }
 
 [[helpers]]
 name = "__btrc_gpu_scale_Matrix3x3"
@@ -4810,7 +4465,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 454, btrc = 454 }
+order = { python = 424, btrc = 424 }
 
 [[helpers]]
 name = "__btrc_gpu_make_Matrix3x3"
@@ -4820,7 +4475,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 455, btrc = 455 }
+order = { python = 425, btrc = 425 }
 
 [[helpers]]
 name = "__btrc_gpu_splat_Matrix3x3"
@@ -4830,7 +4485,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 456, btrc = 456 }
+order = { python = 426, btrc = 426 }
 
 [[helpers]]
 name = "__btrc_gpu_get_Matrix3x3"
@@ -4840,7 +4495,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 457, btrc = 457 }
+order = { python = 427, btrc = 427 }
 
 [[helpers]]
 name = "__btrc_gpu_at_Matrix3x3"
@@ -4850,7 +4505,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 458, btrc = 458 }
+order = { python = 428, btrc = 428 }
 
 [[helpers]]
 name = "__btrc_gpu_transpose_Matrix3x3"
@@ -4860,7 +4515,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 459, btrc = 459 }
+order = { python = 429, btrc = 429 }
 
 [[helpers]]
 name = "__btrc_gpu_add_Matrix4x4"
@@ -4870,7 +4525,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 460, btrc = 460 }
+order = { python = 430, btrc = 430 }
 
 [[helpers]]
 name = "__btrc_gpu_sub_Matrix4x4"
@@ -4880,7 +4535,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 461, btrc = 461 }
+order = { python = 431, btrc = 431 }
 
 [[helpers]]
 name = "__btrc_gpu_mul_Matrix4x4"
@@ -4890,7 +4545,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 462, btrc = 462 }
+order = { python = 432, btrc = 432 }
 
 [[helpers]]
 name = "__btrc_gpu_mulvec_Matrix4x4"
@@ -4900,7 +4555,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 463, btrc = 463 }
+order = { python = 433, btrc = 433 }
 
 [[helpers]]
 name = "__btrc_gpu_vecmul_Matrix4x4"
@@ -4910,7 +4565,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 464, btrc = 464 }
+order = { python = 434, btrc = 434 }
 
 [[helpers]]
 name = "__btrc_gpu_scale_Matrix4x4"
@@ -4920,7 +4575,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 465, btrc = 465 }
+order = { python = 435, btrc = 435 }
 
 [[helpers]]
 name = "__btrc_gpu_make_Matrix4x4"
@@ -4930,7 +4585,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 466, btrc = 466 }
+order = { python = 436, btrc = 436 }
 
 [[helpers]]
 name = "__btrc_gpu_splat_Matrix4x4"
@@ -4940,7 +4595,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 467, btrc = 467 }
+order = { python = 437, btrc = 437 }
 
 [[helpers]]
 name = "__btrc_gpu_get_Matrix4x4"
@@ -4950,7 +4605,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 468, btrc = 468 }
+order = { python = 438, btrc = 438 }
 
 [[helpers]]
 name = "__btrc_gpu_at_Matrix4x4"
@@ -4960,7 +4615,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 469, btrc = 469 }
+order = { python = 439, btrc = 439 }
 
 [[helpers]]
 name = "__btrc_gpu_transpose_Matrix4x4"
@@ -4970,7 +4625,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 470, btrc = 470 }
+order = { python = 440, btrc = 440 }
 
 [[helpers]]
 name = "__btrc_gpu_resize_Matrix3x3"
@@ -4980,7 +4635,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 471, btrc = 471 }
+order = { python = 441, btrc = 441 }
 
 [[helpers]]
 name = "__btrc_gpu_determinant_Matrix3x3"
@@ -4990,7 +4645,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 472, btrc = 472 }
+order = { python = 442, btrc = 442 }
 
 [[helpers]]
 name = "__btrc_gpu_determinant_Matrix4x4"
@@ -5000,7 +4655,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 473, btrc = 473 }
+order = { python = 443, btrc = 443 }
 
 [[helpers]]
 name = "__btrc_gpu_abs_float"
@@ -5010,7 +4665,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 474, btrc = 474 }
+order = { python = 444, btrc = 444 }
 
 [[helpers]]
 name = "__btrc_gpu_abs_Float2"
@@ -5020,7 +4675,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 475, btrc = 475 }
+order = { python = 445, btrc = 445 }
 
 [[helpers]]
 name = "__btrc_gpu_abs_Float3"
@@ -5030,7 +4685,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 476, btrc = 476 }
+order = { python = 446, btrc = 446 }
 
 [[helpers]]
 name = "__btrc_gpu_abs_Float4"
@@ -5040,7 +4695,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 477, btrc = 477 }
+order = { python = 447, btrc = 447 }
 
 [[helpers]]
 name = "__btrc_gpu_abs_int"
@@ -5050,7 +4705,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 478, btrc = 478 }
+order = { python = 448, btrc = 448 }
 
 [[helpers]]
 name = "__btrc_gpu_abs_uint"
@@ -5060,7 +4715,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 479, btrc = 479 }
+order = { python = 449, btrc = 449 }
 
 [[helpers]]
 name = "__btrc_gpu_abs_Int2"
@@ -5070,7 +4725,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 480, btrc = 480 }
+order = { python = 450, btrc = 450 }
 
 [[helpers]]
 name = "__btrc_gpu_abs_Int3"
@@ -5080,7 +4735,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 481, btrc = 481 }
+order = { python = 451, btrc = 451 }
 
 [[helpers]]
 name = "__btrc_gpu_abs_Int4"
@@ -5090,7 +4745,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 482, btrc = 482 }
+order = { python = 452, btrc = 452 }
 
 [[helpers]]
 name = "__btrc_gpu_abs_UInt2"
@@ -5100,7 +4755,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 483, btrc = 483 }
+order = { python = 453, btrc = 453 }
 
 [[helpers]]
 name = "__btrc_gpu_abs_UInt3"
@@ -5110,7 +4765,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 484, btrc = 484 }
+order = { python = 454, btrc = 454 }
 
 [[helpers]]
 name = "__btrc_gpu_abs_UInt4"
@@ -5120,7 +4775,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 485, btrc = 485 }
+order = { python = 455, btrc = 455 }
 
 [[helpers]]
 name = "__btrc_gpu_min_float"
@@ -5130,7 +4785,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 486, btrc = 486 }
+order = { python = 456, btrc = 456 }
 
 [[helpers]]
 name = "__btrc_gpu_min_Float2"
@@ -5140,7 +4795,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 487, btrc = 487 }
+order = { python = 457, btrc = 457 }
 
 [[helpers]]
 name = "__btrc_gpu_min_Float3"
@@ -5150,7 +4805,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 488, btrc = 488 }
+order = { python = 458, btrc = 458 }
 
 [[helpers]]
 name = "__btrc_gpu_min_Float4"
@@ -5160,7 +4815,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 489, btrc = 489 }
+order = { python = 459, btrc = 459 }
 
 [[helpers]]
 name = "__btrc_gpu_min_int"
@@ -5170,7 +4825,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 490, btrc = 490 }
+order = { python = 460, btrc = 460 }
 
 [[helpers]]
 name = "__btrc_gpu_min_uint"
@@ -5180,7 +4835,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 491, btrc = 491 }
+order = { python = 461, btrc = 461 }
 
 [[helpers]]
 name = "__btrc_gpu_min_Int2"
@@ -5190,7 +4845,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 492, btrc = 492 }
+order = { python = 462, btrc = 462 }
 
 [[helpers]]
 name = "__btrc_gpu_min_Int3"
@@ -5200,7 +4855,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 493, btrc = 493 }
+order = { python = 463, btrc = 463 }
 
 [[helpers]]
 name = "__btrc_gpu_min_Int4"
@@ -5210,7 +4865,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 494, btrc = 494 }
+order = { python = 464, btrc = 464 }
 
 [[helpers]]
 name = "__btrc_gpu_min_UInt2"
@@ -5220,7 +4875,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 495, btrc = 495 }
+order = { python = 465, btrc = 465 }
 
 [[helpers]]
 name = "__btrc_gpu_min_UInt3"
@@ -5230,7 +4885,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 496, btrc = 496 }
+order = { python = 466, btrc = 466 }
 
 [[helpers]]
 name = "__btrc_gpu_min_UInt4"
@@ -5240,7 +4895,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 497, btrc = 497 }
+order = { python = 467, btrc = 467 }
 
 [[helpers]]
 name = "__btrc_gpu_max_float"
@@ -5250,7 +4905,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 498, btrc = 498 }
+order = { python = 468, btrc = 468 }
 
 [[helpers]]
 name = "__btrc_gpu_max_Float2"
@@ -5260,7 +4915,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 499, btrc = 499 }
+order = { python = 469, btrc = 469 }
 
 [[helpers]]
 name = "__btrc_gpu_max_Float3"
@@ -5270,7 +4925,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 500, btrc = 500 }
+order = { python = 470, btrc = 470 }
 
 [[helpers]]
 name = "__btrc_gpu_max_Float4"
@@ -5280,7 +4935,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 501, btrc = 501 }
+order = { python = 471, btrc = 471 }
 
 [[helpers]]
 name = "__btrc_gpu_max_int"
@@ -5290,7 +4945,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 502, btrc = 502 }
+order = { python = 472, btrc = 472 }
 
 [[helpers]]
 name = "__btrc_gpu_max_uint"
@@ -5300,7 +4955,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 503, btrc = 503 }
+order = { python = 473, btrc = 473 }
 
 [[helpers]]
 name = "__btrc_gpu_max_Int2"
@@ -5310,7 +4965,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 504, btrc = 504 }
+order = { python = 474, btrc = 474 }
 
 [[helpers]]
 name = "__btrc_gpu_max_Int3"
@@ -5320,7 +4975,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 505, btrc = 505 }
+order = { python = 475, btrc = 475 }
 
 [[helpers]]
 name = "__btrc_gpu_max_Int4"
@@ -5330,7 +4985,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 506, btrc = 506 }
+order = { python = 476, btrc = 476 }
 
 [[helpers]]
 name = "__btrc_gpu_max_UInt2"
@@ -5340,7 +4995,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 507, btrc = 507 }
+order = { python = 477, btrc = 477 }
 
 [[helpers]]
 name = "__btrc_gpu_max_UInt3"
@@ -5350,7 +5005,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 508, btrc = 508 }
+order = { python = 478, btrc = 478 }
 
 [[helpers]]
 name = "__btrc_gpu_max_UInt4"
@@ -5360,7 +5015,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 509, btrc = 509 }
+order = { python = 479, btrc = 479 }
 
 [[helpers]]
 name = "__btrc_gpu_clamp_float"
@@ -5370,7 +5025,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 510, btrc = 510 }
+order = { python = 480, btrc = 480 }
 
 [[helpers]]
 name = "__btrc_gpu_clamp_Float2"
@@ -5380,7 +5035,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 511, btrc = 511 }
+order = { python = 481, btrc = 481 }
 
 [[helpers]]
 name = "__btrc_gpu_clamp_Float3"
@@ -5390,7 +5045,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 512, btrc = 512 }
+order = { python = 482, btrc = 482 }
 
 [[helpers]]
 name = "__btrc_gpu_clamp_Float4"
@@ -5400,7 +5055,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 513, btrc = 513 }
+order = { python = 483, btrc = 483 }
 
 [[helpers]]
 name = "__btrc_gpu_clamp_int"
@@ -5410,7 +5065,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 514, btrc = 514 }
+order = { python = 484, btrc = 484 }
 
 [[helpers]]
 name = "__btrc_gpu_clamp_uint"
@@ -5420,7 +5075,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 515, btrc = 515 }
+order = { python = 485, btrc = 485 }
 
 [[helpers]]
 name = "__btrc_gpu_clamp_Int2"
@@ -5430,7 +5085,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 516, btrc = 516 }
+order = { python = 486, btrc = 486 }
 
 [[helpers]]
 name = "__btrc_gpu_clamp_Int3"
@@ -5440,7 +5095,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 517, btrc = 517 }
+order = { python = 487, btrc = 487 }
 
 [[helpers]]
 name = "__btrc_gpu_clamp_Int4"
@@ -5450,7 +5105,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 518, btrc = 518 }
+order = { python = 488, btrc = 488 }
 
 [[helpers]]
 name = "__btrc_gpu_clamp_UInt2"
@@ -5460,7 +5115,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 519, btrc = 519 }
+order = { python = 489, btrc = 489 }
 
 [[helpers]]
 name = "__btrc_gpu_clamp_UInt3"
@@ -5470,7 +5125,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 520, btrc = 520 }
+order = { python = 490, btrc = 490 }
 
 [[helpers]]
 name = "__btrc_gpu_clamp_UInt4"
@@ -5480,7 +5135,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 521, btrc = 521 }
+order = { python = 491, btrc = 491 }
 
 [[helpers]]
 name = "__btrc_gpu_sign_float"
@@ -5490,7 +5145,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 522, btrc = 522 }
+order = { python = 492, btrc = 492 }
 
 [[helpers]]
 name = "__btrc_gpu_sign_Float2"
@@ -5500,7 +5155,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 523, btrc = 523 }
+order = { python = 493, btrc = 493 }
 
 [[helpers]]
 name = "__btrc_gpu_sign_Float3"
@@ -5510,7 +5165,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 524, btrc = 524 }
+order = { python = 494, btrc = 494 }
 
 [[helpers]]
 name = "__btrc_gpu_sign_Float4"
@@ -5520,7 +5175,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 525, btrc = 525 }
+order = { python = 495, btrc = 495 }
 
 [[helpers]]
 name = "__btrc_gpu_sign_int"
@@ -5530,7 +5185,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 526, btrc = 526 }
+order = { python = 496, btrc = 496 }
 
 [[helpers]]
 name = "__btrc_gpu_sign_Int2"
@@ -5540,7 +5195,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 527, btrc = 527 }
+order = { python = 497, btrc = 497 }
 
 [[helpers]]
 name = "__btrc_gpu_sign_Int3"
@@ -5550,7 +5205,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 528, btrc = 528 }
+order = { python = 498, btrc = 498 }
 
 [[helpers]]
 name = "__btrc_gpu_sign_Int4"
@@ -5560,7 +5215,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 529, btrc = 529 }
+order = { python = 499, btrc = 499 }
 
 [[helpers]]
 name = "__btrc_gpu_floor_float"
@@ -5570,7 +5225,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 530, btrc = 530 }
+order = { python = 500, btrc = 500 }
 
 [[helpers]]
 name = "__btrc_gpu_floor_Float2"
@@ -5580,7 +5235,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 531, btrc = 531 }
+order = { python = 501, btrc = 501 }
 
 [[helpers]]
 name = "__btrc_gpu_floor_Float3"
@@ -5590,7 +5245,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 532, btrc = 532 }
+order = { python = 502, btrc = 502 }
 
 [[helpers]]
 name = "__btrc_gpu_floor_Float4"
@@ -5600,7 +5255,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 533, btrc = 533 }
+order = { python = 503, btrc = 503 }
 
 [[helpers]]
 name = "__btrc_gpu_ceil_float"
@@ -5610,7 +5265,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 534, btrc = 534 }
+order = { python = 504, btrc = 504 }
 
 [[helpers]]
 name = "__btrc_gpu_ceil_Float2"
@@ -5620,7 +5275,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 535, btrc = 535 }
+order = { python = 505, btrc = 505 }
 
 [[helpers]]
 name = "__btrc_gpu_ceil_Float3"
@@ -5630,7 +5285,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 536, btrc = 536 }
+order = { python = 506, btrc = 506 }
 
 [[helpers]]
 name = "__btrc_gpu_ceil_Float4"
@@ -5640,7 +5295,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 537, btrc = 537 }
+order = { python = 507, btrc = 507 }
 
 [[helpers]]
 name = "__btrc_gpu_round_float"
@@ -5650,7 +5305,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 538, btrc = 538 }
+order = { python = 508, btrc = 508 }
 
 [[helpers]]
 name = "__btrc_gpu_round_Float2"
@@ -5660,7 +5315,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 539, btrc = 539 }
+order = { python = 509, btrc = 509 }
 
 [[helpers]]
 name = "__btrc_gpu_round_Float3"
@@ -5670,7 +5325,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 540, btrc = 540 }
+order = { python = 510, btrc = 510 }
 
 [[helpers]]
 name = "__btrc_gpu_round_Float4"
@@ -5680,7 +5335,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 541, btrc = 541 }
+order = { python = 511, btrc = 511 }
 
 [[helpers]]
 name = "__btrc_gpu_trunc_float"
@@ -5690,7 +5345,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 542, btrc = 542 }
+order = { python = 512, btrc = 512 }
 
 [[helpers]]
 name = "__btrc_gpu_trunc_Float2"
@@ -5700,7 +5355,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 543, btrc = 543 }
+order = { python = 513, btrc = 513 }
 
 [[helpers]]
 name = "__btrc_gpu_trunc_Float3"
@@ -5710,7 +5365,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 544, btrc = 544 }
+order = { python = 514, btrc = 514 }
 
 [[helpers]]
 name = "__btrc_gpu_trunc_Float4"
@@ -5720,7 +5375,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 545, btrc = 545 }
+order = { python = 515, btrc = 515 }
 
 [[helpers]]
 name = "__btrc_gpu_fract_float"
@@ -5730,7 +5385,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 546, btrc = 546 }
+order = { python = 516, btrc = 516 }
 
 [[helpers]]
 name = "__btrc_gpu_fract_Float2"
@@ -5740,7 +5395,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 547, btrc = 547 }
+order = { python = 517, btrc = 517 }
 
 [[helpers]]
 name = "__btrc_gpu_fract_Float3"
@@ -5750,7 +5405,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 548, btrc = 548 }
+order = { python = 518, btrc = 518 }
 
 [[helpers]]
 name = "__btrc_gpu_fract_Float4"
@@ -5760,7 +5415,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 549, btrc = 549 }
+order = { python = 519, btrc = 519 }
 
 [[helpers]]
 name = "__btrc_gpu_sqrt_float"
@@ -5770,7 +5425,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 550, btrc = 550 }
+order = { python = 520, btrc = 520 }
 
 [[helpers]]
 name = "__btrc_gpu_sqrt_Float2"
@@ -5780,7 +5435,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 551, btrc = 551 }
+order = { python = 521, btrc = 521 }
 
 [[helpers]]
 name = "__btrc_gpu_sqrt_Float3"
@@ -5790,7 +5445,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 552, btrc = 552 }
+order = { python = 522, btrc = 522 }
 
 [[helpers]]
 name = "__btrc_gpu_sqrt_Float4"
@@ -5800,7 +5455,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 553, btrc = 553 }
+order = { python = 523, btrc = 523 }
 
 [[helpers]]
 name = "__btrc_gpu_inverseSqrt_float"
@@ -5810,7 +5465,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 554, btrc = 554 }
+order = { python = 524, btrc = 524 }
 
 [[helpers]]
 name = "__btrc_gpu_inverseSqrt_Float2"
@@ -5820,7 +5475,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 555, btrc = 555 }
+order = { python = 525, btrc = 525 }
 
 [[helpers]]
 name = "__btrc_gpu_inverseSqrt_Float3"
@@ -5830,7 +5485,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 556, btrc = 556 }
+order = { python = 526, btrc = 526 }
 
 [[helpers]]
 name = "__btrc_gpu_inverseSqrt_Float4"
@@ -5840,7 +5495,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 557, btrc = 557 }
+order = { python = 527, btrc = 527 }
 
 [[helpers]]
 name = "__btrc_gpu_exp_float"
@@ -5850,7 +5505,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 558, btrc = 558 }
+order = { python = 528, btrc = 528 }
 
 [[helpers]]
 name = "__btrc_gpu_exp_Float2"
@@ -5860,7 +5515,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 559, btrc = 559 }
+order = { python = 529, btrc = 529 }
 
 [[helpers]]
 name = "__btrc_gpu_exp_Float3"
@@ -5870,7 +5525,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 560, btrc = 560 }
+order = { python = 530, btrc = 530 }
 
 [[helpers]]
 name = "__btrc_gpu_exp_Float4"
@@ -5880,7 +5535,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 561, btrc = 561 }
+order = { python = 531, btrc = 531 }
 
 [[helpers]]
 name = "__btrc_gpu_exp2_float"
@@ -5890,7 +5545,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 562, btrc = 562 }
+order = { python = 532, btrc = 532 }
 
 [[helpers]]
 name = "__btrc_gpu_exp2_Float2"
@@ -5900,7 +5555,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 563, btrc = 563 }
+order = { python = 533, btrc = 533 }
 
 [[helpers]]
 name = "__btrc_gpu_exp2_Float3"
@@ -5910,7 +5565,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 564, btrc = 564 }
+order = { python = 534, btrc = 534 }
 
 [[helpers]]
 name = "__btrc_gpu_exp2_Float4"
@@ -5920,7 +5575,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 565, btrc = 565 }
+order = { python = 535, btrc = 535 }
 
 [[helpers]]
 name = "__btrc_gpu_log_float"
@@ -5930,7 +5585,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 566, btrc = 566 }
+order = { python = 536, btrc = 536 }
 
 [[helpers]]
 name = "__btrc_gpu_log_Float2"
@@ -5940,7 +5595,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 567, btrc = 567 }
+order = { python = 537, btrc = 537 }
 
 [[helpers]]
 name = "__btrc_gpu_log_Float3"
@@ -5950,7 +5605,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 568, btrc = 568 }
+order = { python = 538, btrc = 538 }
 
 [[helpers]]
 name = "__btrc_gpu_log_Float4"
@@ -5960,7 +5615,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 569, btrc = 569 }
+order = { python = 539, btrc = 539 }
 
 [[helpers]]
 name = "__btrc_gpu_log2_float"
@@ -5970,7 +5625,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 570, btrc = 570 }
+order = { python = 540, btrc = 540 }
 
 [[helpers]]
 name = "__btrc_gpu_log2_Float2"
@@ -5980,7 +5635,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 571, btrc = 571 }
+order = { python = 541, btrc = 541 }
 
 [[helpers]]
 name = "__btrc_gpu_log2_Float3"
@@ -5990,7 +5645,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 572, btrc = 572 }
+order = { python = 542, btrc = 542 }
 
 [[helpers]]
 name = "__btrc_gpu_log2_Float4"
@@ -6000,7 +5655,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 573, btrc = 573 }
+order = { python = 543, btrc = 543 }
 
 [[helpers]]
 name = "__btrc_gpu_pow_float"
@@ -6010,7 +5665,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 574, btrc = 574 }
+order = { python = 544, btrc = 544 }
 
 [[helpers]]
 name = "__btrc_gpu_pow_Float2"
@@ -6020,7 +5675,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 575, btrc = 575 }
+order = { python = 545, btrc = 545 }
 
 [[helpers]]
 name = "__btrc_gpu_pow_Float3"
@@ -6030,7 +5685,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 576, btrc = 576 }
+order = { python = 546, btrc = 546 }
 
 [[helpers]]
 name = "__btrc_gpu_pow_Float4"
@@ -6040,7 +5695,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 577, btrc = 577 }
+order = { python = 547, btrc = 547 }
 
 [[helpers]]
 name = "__btrc_gpu_sin_float"
@@ -6050,7 +5705,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 578, btrc = 578 }
+order = { python = 548, btrc = 548 }
 
 [[helpers]]
 name = "__btrc_gpu_sin_Float2"
@@ -6060,7 +5715,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 579, btrc = 579 }
+order = { python = 549, btrc = 549 }
 
 [[helpers]]
 name = "__btrc_gpu_sin_Float3"
@@ -6070,7 +5725,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 580, btrc = 580 }
+order = { python = 550, btrc = 550 }
 
 [[helpers]]
 name = "__btrc_gpu_sin_Float4"
@@ -6080,7 +5735,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 581, btrc = 581 }
+order = { python = 551, btrc = 551 }
 
 [[helpers]]
 name = "__btrc_gpu_cos_float"
@@ -6090,7 +5745,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 582, btrc = 582 }
+order = { python = 552, btrc = 552 }
 
 [[helpers]]
 name = "__btrc_gpu_cos_Float2"
@@ -6100,7 +5755,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 583, btrc = 583 }
+order = { python = 553, btrc = 553 }
 
 [[helpers]]
 name = "__btrc_gpu_cos_Float3"
@@ -6110,7 +5765,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 584, btrc = 584 }
+order = { python = 554, btrc = 554 }
 
 [[helpers]]
 name = "__btrc_gpu_cos_Float4"
@@ -6120,7 +5775,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 585, btrc = 585 }
+order = { python = 555, btrc = 555 }
 
 [[helpers]]
 name = "__btrc_gpu_tan_float"
@@ -6130,7 +5785,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 586, btrc = 586 }
+order = { python = 556, btrc = 556 }
 
 [[helpers]]
 name = "__btrc_gpu_tan_Float2"
@@ -6140,7 +5795,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 587, btrc = 587 }
+order = { python = 557, btrc = 557 }
 
 [[helpers]]
 name = "__btrc_gpu_tan_Float3"
@@ -6150,7 +5805,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 588, btrc = 588 }
+order = { python = 558, btrc = 558 }
 
 [[helpers]]
 name = "__btrc_gpu_tan_Float4"
@@ -6160,7 +5815,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 589, btrc = 589 }
+order = { python = 559, btrc = 559 }
 
 [[helpers]]
 name = "__btrc_gpu_asin_float"
@@ -6170,7 +5825,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 590, btrc = 590 }
+order = { python = 560, btrc = 560 }
 
 [[helpers]]
 name = "__btrc_gpu_asin_Float2"
@@ -6180,7 +5835,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 591, btrc = 591 }
+order = { python = 561, btrc = 561 }
 
 [[helpers]]
 name = "__btrc_gpu_asin_Float3"
@@ -6190,7 +5845,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 592, btrc = 592 }
+order = { python = 562, btrc = 562 }
 
 [[helpers]]
 name = "__btrc_gpu_asin_Float4"
@@ -6200,7 +5855,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 593, btrc = 593 }
+order = { python = 563, btrc = 563 }
 
 [[helpers]]
 name = "__btrc_gpu_acos_float"
@@ -6210,7 +5865,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 594, btrc = 594 }
+order = { python = 564, btrc = 564 }
 
 [[helpers]]
 name = "__btrc_gpu_acos_Float2"
@@ -6220,7 +5875,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 595, btrc = 595 }
+order = { python = 565, btrc = 565 }
 
 [[helpers]]
 name = "__btrc_gpu_acos_Float3"
@@ -6230,7 +5885,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 596, btrc = 596 }
+order = { python = 566, btrc = 566 }
 
 [[helpers]]
 name = "__btrc_gpu_acos_Float4"
@@ -6240,7 +5895,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 597, btrc = 597 }
+order = { python = 567, btrc = 567 }
 
 [[helpers]]
 name = "__btrc_gpu_atan_float"
@@ -6250,7 +5905,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 598, btrc = 598 }
+order = { python = 568, btrc = 568 }
 
 [[helpers]]
 name = "__btrc_gpu_atan_Float2"
@@ -6260,7 +5915,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 599, btrc = 599 }
+order = { python = 569, btrc = 569 }
 
 [[helpers]]
 name = "__btrc_gpu_atan_Float3"
@@ -6270,7 +5925,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 600, btrc = 600 }
+order = { python = 570, btrc = 570 }
 
 [[helpers]]
 name = "__btrc_gpu_atan_Float4"
@@ -6280,7 +5935,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 601, btrc = 601 }
+order = { python = 571, btrc = 571 }
 
 [[helpers]]
 name = "__btrc_gpu_atan2_float"
@@ -6290,7 +5945,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 602, btrc = 602 }
+order = { python = 572, btrc = 572 }
 
 [[helpers]]
 name = "__btrc_gpu_atan2_Float2"
@@ -6300,7 +5955,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 603, btrc = 603 }
+order = { python = 573, btrc = 573 }
 
 [[helpers]]
 name = "__btrc_gpu_atan2_Float3"
@@ -6310,7 +5965,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 604, btrc = 604 }
+order = { python = 574, btrc = 574 }
 
 [[helpers]]
 name = "__btrc_gpu_atan2_Float4"
@@ -6320,7 +5975,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 605, btrc = 605 }
+order = { python = 575, btrc = 575 }
 
 [[helpers]]
 name = "__btrc_gpu_sinh_float"
@@ -6330,7 +5985,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 606, btrc = 606 }
+order = { python = 576, btrc = 576 }
 
 [[helpers]]
 name = "__btrc_gpu_sinh_Float2"
@@ -6340,7 +5995,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 607, btrc = 607 }
+order = { python = 577, btrc = 577 }
 
 [[helpers]]
 name = "__btrc_gpu_sinh_Float3"
@@ -6350,7 +6005,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 608, btrc = 608 }
+order = { python = 578, btrc = 578 }
 
 [[helpers]]
 name = "__btrc_gpu_sinh_Float4"
@@ -6360,7 +6015,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 609, btrc = 609 }
+order = { python = 579, btrc = 579 }
 
 [[helpers]]
 name = "__btrc_gpu_cosh_float"
@@ -6370,7 +6025,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 610, btrc = 610 }
+order = { python = 580, btrc = 580 }
 
 [[helpers]]
 name = "__btrc_gpu_cosh_Float2"
@@ -6380,7 +6035,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 611, btrc = 611 }
+order = { python = 581, btrc = 581 }
 
 [[helpers]]
 name = "__btrc_gpu_cosh_Float3"
@@ -6390,7 +6045,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 612, btrc = 612 }
+order = { python = 582, btrc = 582 }
 
 [[helpers]]
 name = "__btrc_gpu_cosh_Float4"
@@ -6400,7 +6055,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 613, btrc = 613 }
+order = { python = 583, btrc = 583 }
 
 [[helpers]]
 name = "__btrc_gpu_tanh_float"
@@ -6410,7 +6065,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 614, btrc = 614 }
+order = { python = 584, btrc = 584 }
 
 [[helpers]]
 name = "__btrc_gpu_tanh_Float2"
@@ -6420,7 +6075,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 615, btrc = 615 }
+order = { python = 585, btrc = 585 }
 
 [[helpers]]
 name = "__btrc_gpu_tanh_Float3"
@@ -6430,7 +6085,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 616, btrc = 616 }
+order = { python = 586, btrc = 586 }
 
 [[helpers]]
 name = "__btrc_gpu_tanh_Float4"
@@ -6440,7 +6095,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 617, btrc = 617 }
+order = { python = 587, btrc = 587 }
 
 [[helpers]]
 name = "__btrc_gpu_saturate_float"
@@ -6450,7 +6105,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 618, btrc = 618 }
+order = { python = 588, btrc = 588 }
 
 [[helpers]]
 name = "__btrc_gpu_saturate_Float2"
@@ -6460,7 +6115,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 619, btrc = 619 }
+order = { python = 589, btrc = 589 }
 
 [[helpers]]
 name = "__btrc_gpu_saturate_Float3"
@@ -6470,7 +6125,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 620, btrc = 620 }
+order = { python = 590, btrc = 590 }
 
 [[helpers]]
 name = "__btrc_gpu_saturate_Float4"
@@ -6480,7 +6135,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 621, btrc = 621 }
+order = { python = 591, btrc = 591 }
 
 [[helpers]]
 name = "__btrc_gpu_mix_float"
@@ -6490,7 +6145,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 622, btrc = 622 }
+order = { python = 592, btrc = 592 }
 
 [[helpers]]
 name = "__btrc_gpu_mix_Float2"
@@ -6500,7 +6155,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 623, btrc = 623 }
+order = { python = 593, btrc = 593 }
 
 [[helpers]]
 name = "__btrc_gpu_mix_Float3"
@@ -6510,7 +6165,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 624, btrc = 624 }
+order = { python = 594, btrc = 594 }
 
 [[helpers]]
 name = "__btrc_gpu_mix_Float4"
@@ -6520,7 +6175,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 625, btrc = 625 }
+order = { python = 595, btrc = 595 }
 
 [[helpers]]
 name = "__btrc_gpu_step_float"
@@ -6530,7 +6185,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 626, btrc = 626 }
+order = { python = 596, btrc = 596 }
 
 [[helpers]]
 name = "__btrc_gpu_step_Float2"
@@ -6540,7 +6195,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 627, btrc = 627 }
+order = { python = 597, btrc = 597 }
 
 [[helpers]]
 name = "__btrc_gpu_step_Float3"
@@ -6550,7 +6205,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 628, btrc = 628 }
+order = { python = 598, btrc = 598 }
 
 [[helpers]]
 name = "__btrc_gpu_step_Float4"
@@ -6560,7 +6215,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 629, btrc = 629 }
+order = { python = 599, btrc = 599 }
 
 [[helpers]]
 name = "__btrc_gpu_smoothstep_float"
@@ -6570,7 +6225,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 630, btrc = 630 }
+order = { python = 600, btrc = 600 }
 
 [[helpers]]
 name = "__btrc_gpu_smoothstep_Float2"
@@ -6580,7 +6235,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 631, btrc = 631 }
+order = { python = 601, btrc = 601 }
 
 [[helpers]]
 name = "__btrc_gpu_smoothstep_Float3"
@@ -6590,7 +6245,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 632, btrc = 632 }
+order = { python = 602, btrc = 602 }
 
 [[helpers]]
 name = "__btrc_gpu_smoothstep_Float4"
@@ -6600,7 +6255,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 633, btrc = 633 }
+order = { python = 603, btrc = 603 }
 
 [[helpers]]
 name = "__btrc_gpu_fma_float"
@@ -6610,7 +6265,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 634, btrc = 634 }
+order = { python = 604, btrc = 604 }
 
 [[helpers]]
 name = "__btrc_gpu_fma_Float2"
@@ -6620,7 +6275,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 635, btrc = 635 }
+order = { python = 605, btrc = 605 }
 
 [[helpers]]
 name = "__btrc_gpu_fma_Float3"
@@ -6630,7 +6285,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 636, btrc = 636 }
+order = { python = 606, btrc = 606 }
 
 [[helpers]]
 name = "__btrc_gpu_fma_Float4"
@@ -6640,7 +6295,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 637, btrc = 637 }
+order = { python = 607, btrc = 607 }
 
 [[helpers]]
 name = "__btrc_gpu_countOneBits_int"
@@ -6650,7 +6305,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 638, btrc = 638 }
+order = { python = 608, btrc = 608 }
 
 [[helpers]]
 name = "__btrc_gpu_countOneBits_uint"
@@ -6660,7 +6315,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 639, btrc = 639 }
+order = { python = 609, btrc = 609 }
 
 [[helpers]]
 name = "__btrc_gpu_countOneBits_Int2"
@@ -6670,7 +6325,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 640, btrc = 640 }
+order = { python = 610, btrc = 610 }
 
 [[helpers]]
 name = "__btrc_gpu_countOneBits_Int3"
@@ -6680,7 +6335,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 641, btrc = 641 }
+order = { python = 611, btrc = 611 }
 
 [[helpers]]
 name = "__btrc_gpu_countOneBits_Int4"
@@ -6690,7 +6345,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 642, btrc = 642 }
+order = { python = 612, btrc = 612 }
 
 [[helpers]]
 name = "__btrc_gpu_countOneBits_UInt2"
@@ -6700,7 +6355,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 643, btrc = 643 }
+order = { python = 613, btrc = 613 }
 
 [[helpers]]
 name = "__btrc_gpu_countOneBits_UInt3"
@@ -6710,7 +6365,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 644, btrc = 644 }
+order = { python = 614, btrc = 614 }
 
 [[helpers]]
 name = "__btrc_gpu_countOneBits_UInt4"
@@ -6720,7 +6375,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 645, btrc = 645 }
+order = { python = 615, btrc = 615 }
 
 [[helpers]]
 name = "__btrc_gpu_reverseBits_int"
@@ -6730,7 +6385,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 646, btrc = 646 }
+order = { python = 616, btrc = 616 }
 
 [[helpers]]
 name = "__btrc_gpu_reverseBits_uint"
@@ -6740,7 +6395,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 647, btrc = 647 }
+order = { python = 617, btrc = 617 }
 
 [[helpers]]
 name = "__btrc_gpu_reverseBits_Int2"
@@ -6750,7 +6405,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 648, btrc = 648 }
+order = { python = 618, btrc = 618 }
 
 [[helpers]]
 name = "__btrc_gpu_reverseBits_Int3"
@@ -6760,7 +6415,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 649, btrc = 649 }
+order = { python = 619, btrc = 619 }
 
 [[helpers]]
 name = "__btrc_gpu_reverseBits_Int4"
@@ -6770,7 +6425,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 650, btrc = 650 }
+order = { python = 620, btrc = 620 }
 
 [[helpers]]
 name = "__btrc_gpu_reverseBits_UInt2"
@@ -6780,7 +6435,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 651, btrc = 651 }
+order = { python = 621, btrc = 621 }
 
 [[helpers]]
 name = "__btrc_gpu_reverseBits_UInt3"
@@ -6790,7 +6445,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 652, btrc = 652 }
+order = { python = 622, btrc = 622 }
 
 [[helpers]]
 name = "__btrc_gpu_reverseBits_UInt4"
@@ -6800,7 +6455,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 653, btrc = 653 }
+order = { python = 623, btrc = 623 }
 
 [[helpers]]
 name = "__btrc_gpu_dot_float"
@@ -6810,7 +6465,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 654, btrc = 654 }
+order = { python = 624, btrc = 624 }
 
 [[helpers]]
 name = "__btrc_gpu_length_float"
@@ -6820,7 +6475,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 655, btrc = 655 }
+order = { python = 625, btrc = 625 }
 
 [[helpers]]
 name = "__btrc_gpu_distance_float"
@@ -6830,7 +6485,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 656, btrc = 656 }
+order = { python = 626, btrc = 626 }
 
 [[helpers]]
 name = "__btrc_gpu_normalize_float"
@@ -6840,7 +6495,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 657, btrc = 657 }
+order = { python = 627, btrc = 627 }
 
 [[helpers]]
 name = "__btrc_gpu_reflect_float"
@@ -6850,7 +6505,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 658, btrc = 658 }
+order = { python = 628, btrc = 628 }
 
 [[helpers]]
 name = "__btrc_gpu_dot_Float2"
@@ -6860,7 +6515,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 659, btrc = 659 }
+order = { python = 629, btrc = 629 }
 
 [[helpers]]
 name = "__btrc_gpu_length_Float2"
@@ -6870,7 +6525,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 660, btrc = 660 }
+order = { python = 630, btrc = 630 }
 
 [[helpers]]
 name = "__btrc_gpu_distance_Float2"
@@ -6880,7 +6535,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 661, btrc = 661 }
+order = { python = 631, btrc = 631 }
 
 [[helpers]]
 name = "__btrc_gpu_normalize_Float2"
@@ -6890,7 +6545,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 662, btrc = 662 }
+order = { python = 632, btrc = 632 }
 
 [[helpers]]
 name = "__btrc_gpu_reflect_Float2"
@@ -6900,7 +6555,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 663, btrc = 663 }
+order = { python = 633, btrc = 633 }
 
 [[helpers]]
 name = "__btrc_gpu_dot_Float3"
@@ -6910,7 +6565,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 664, btrc = 664 }
+order = { python = 634, btrc = 634 }
 
 [[helpers]]
 name = "__btrc_gpu_length_Float3"
@@ -6920,7 +6575,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 665, btrc = 665 }
+order = { python = 635, btrc = 635 }
 
 [[helpers]]
 name = "__btrc_gpu_distance_Float3"
@@ -6930,7 +6585,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 666, btrc = 666 }
+order = { python = 636, btrc = 636 }
 
 [[helpers]]
 name = "__btrc_gpu_normalize_Float3"
@@ -6940,7 +6595,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 667, btrc = 667 }
+order = { python = 637, btrc = 637 }
 
 [[helpers]]
 name = "__btrc_gpu_reflect_Float3"
@@ -6950,7 +6605,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 668, btrc = 668 }
+order = { python = 638, btrc = 638 }
 
 [[helpers]]
 name = "__btrc_gpu_dot_Float4"
@@ -6960,7 +6615,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 669, btrc = 669 }
+order = { python = 639, btrc = 639 }
 
 [[helpers]]
 name = "__btrc_gpu_length_Float4"
@@ -6970,7 +6625,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 670, btrc = 670 }
+order = { python = 640, btrc = 640 }
 
 [[helpers]]
 name = "__btrc_gpu_distance_Float4"
@@ -6980,7 +6635,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 671, btrc = 671 }
+order = { python = 641, btrc = 641 }
 
 [[helpers]]
 name = "__btrc_gpu_normalize_Float4"
@@ -6990,7 +6645,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 672, btrc = 672 }
+order = { python = 642, btrc = 642 }
 
 [[helpers]]
 name = "__btrc_gpu_reflect_Float4"
@@ -7000,7 +6655,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 673, btrc = 673 }
+order = { python = 643, btrc = 643 }
 
 [[helpers]]
 name = "__btrc_gpu_cross_Float3"
@@ -7010,7 +6665,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 674, btrc = 674 }
+order = { python = 644, btrc = 644 }
 
 [[helpers]]
 name = "__btrc_gpu_isNan_float"
@@ -7020,7 +6675,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = []
 source_visible = false
 realtime_effect = "safe"
-order = { python = 675, btrc = 675 }
+order = { python = 645, btrc = 645 }
 
 [[helpers]]
 name = "__btrc_gpu_isInf_float"
@@ -7030,7 +6685,7 @@ dependencies = ["__btrc_gpu_value_types"]
 headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 676, btrc = 676 }
+order = { python = 646, btrc = 646 }
 
 [[helpers]]
 name = "__btrc_gpu_uintBitsToFloat_uint"
@@ -7040,7 +6695,7 @@ dependencies = []
 headers = ["stdint.h", "string.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 677, btrc = 677 }
+order = { python = 647, btrc = 647 }
 
 [[helpers]]
 name = "__btrc_gpu_floatBitsToUint_float"
@@ -7050,4 +6705,14 @@ dependencies = []
 headers = ["stdint.h", "string.h"]
 source_visible = false
 realtime_effect = "safe"
-order = { python = 678, btrc = 678 }
+order = { python = 648, btrc = 648 }
+
+[[helpers]]
+name = "__btrc_gpu_require_element_size"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_error_raise"]
+headers = []
+source_visible = false
+error_effect = ["raise"]
+order = { python = 649, btrc = 649 }

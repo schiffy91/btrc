@@ -36,7 +36,6 @@ class JavaNativeLowerer {
 		Vector<IRNode> callArguments = [environment];
 		callArguments.extend(arguments);
 		IRNode call = IRNode.indirectCall(IRNode.fieldAccess(IRNode.dereference(environment), slot, true), callArguments);
-		if (!self.managedLifetime.errorReturn) { return call; }
 		/* VM-only calls. None executes Java code or a native user hook. */
 		if (slot == "ExceptionCheck" || slot == "PushLocalFrame" || slot == "PopLocalFrame") { self.managedLifetime.contain(call); }
 		if (slot == "PopLocalFrame") { return IRNode.commaExpression([IRNode.binary(IRNode.variable("__btrc_java_frame"), "=", IRNode.literal("NULL")), call]); }
@@ -44,7 +43,6 @@ class JavaNativeLowerer {
 	}
 
 	private void javaFrameSlot(Vector<IRNode> statements) {
-		if (!self.managedLifetime.errorReturn) { return; }
 		IRNode frame = IRNode.variableDeclaration("JNIEnv*", "__btrc_java_frame", IRNode.variable("__btrc_java_env"));
 		statements.push(frame);
 		statements.push(self.boundary.protectSlot(frame, "", "btrcJavaDiscardLocalFrame"));
@@ -56,7 +54,7 @@ class JavaNativeLowerer {
 		IRNode message = IRNode.variable("__btrc_java_message");
 		Vector<IRNode> statements = [];
 		statements.extend(before);
-		if (pop && self.managedLifetime.errorReturn) { statements.push(IRNode.assignment(IRNode.variable("__btrc_java_frame"), IRNode.literal("NULL"))); }
+		if (pop) { statements.push(IRNode.assignment(IRNode.variable("__btrc_java_frame"), IRNode.literal("NULL"))); }
 		statements.push(IRNode.arrayDeclaration("char", "__btrc_java_message", IRNode.literal("1024"), null));
 		statements.push(IRNode.expressionStatement(IRNode.call("btrcJavaTakeException", [IRNode.variable("__btrc_java_env"), IRNode.literal(pop ? "1" : "0"), message, IRNode.sizeofExpression(IRNode.variable("__btrc_java_message"))])));
 		IRNode failure = self.boundary.throwCall(message);
@@ -144,7 +142,6 @@ class JavaNativeLowerer {
 		Vector<IRNode> statements = [];
 		Vector<Vector<IRNode>> releases = [];
 		if (instance) { statements.push(self.boundary.nativeNullGuard(IRNode.variable("self"), what + ": null receiver")); }
-		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, statements);
 		IRNode receiver = IRNode.variable("self");
 		if (instance) {
 			Node receiverType = Node();
@@ -218,7 +215,6 @@ class JavaNativeLowerer {
 		}
 		statements.push(IRNode.expressionStatement(self.javaEnvCall("PopLocalFrame", [IRNode.literal("NULL")])));
 		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
-		statements.push(cleanup);
 		if (java.kind == "weak-create" || java.kind == "array-create") { statements.push(self.boundary.nativeNullGuard(returned, what + ": null result")); }
 		if (returns) { statements.push(IRNode.returnStatement(returned)); }
 		self.boundary.nativeUniqueFunction(module, "__btrc_unique_" + symbol + "_" + member.name + "_public", resultType, cParameters, statements);
@@ -263,7 +259,6 @@ class JavaNativeLowerer {
 		Vector<IRNode> statements = [classSlot, memberSlot];
 		Vector<Vector<IRNode>> releases = [];
 		if (instance) { statements.push(self.boundary.nativeNullGuard(IRNode.variable("self"), what + ": null receiver")); }
-		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, statements);
 		IRNode receiver = IRNode.variable("self");
 		if (instance) {
 			Node receiverType = Node();
@@ -298,15 +293,10 @@ class JavaNativeLowerer {
 			IRNode value = IRNode.variable(member.params().get(index).name);
 			if (kind == "string") {
 				IRNode conversion = IRNode.call("btrcJavaNewString", [environment, value]);
-				if (self.managedLifetime.errorReturn) {
-					string text = f"__btrc_java_argument_{index}";
-					statements.push(IRNode.variableDeclaration("jstring", text, conversion));
-					statements.push(self.javaCheck(nothing));
-					statements.push(IRNode.assignment(slot, IRNode.variable(text)));
-				} else {
-					statements.push(IRNode.assignment(slot, conversion));
-					statements.push(self.javaCheck(nothing));
-				}
+				string text = f"__btrc_java_argument_{index}";
+				statements.push(IRNode.variableDeclaration("jstring", text, conversion));
+				statements.push(self.javaCheck(nothing));
+				statements.push(IRNode.assignment(slot, IRNode.variable(text)));
 			} else if (kind == "object") {
 				IRNode lease = leases.get(index);
 				statements.push(IRNode.assignment(slot, IRNode.ternary(IRNode.binary(lease, "!=", IRNode.literal("NULL")), IRNode.fieldAccess(lease, "value", true), IRNode.literal("NULL"))));
@@ -339,7 +329,6 @@ class JavaNativeLowerer {
 		else if (java.result != "V") { returned = IRNode.cast(resultType, outcome); }
 		statements.push(IRNode.expressionStatement(self.javaEnvCall("PopLocalFrame", [IRNode.literal("NULL")])));
 		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
-		statements.push(cleanup);
 		if (java.result != "V") {
 			if (java.kind == "constructor") { statements.push(self.boundary.nativeNullGuard(returned, what + ": null result")); }
 			statements.push(IRNode.returnStatement(returned));
@@ -487,7 +476,7 @@ class JavaNativeLowerer {
 		 * thread would release the claim there, which terminates (rule 4). */
 		IRNode remaining = IRNode.variable("remaining");
 		IRNode releasedElsewhere = self.boundary.nativeAbortIf(IRNode.binary(IRNode.fieldAccess(holder, "thread", true), "!=", onThread), "Java natives " + natives.className + ": foreign holder released on the wrong thread");
-		Vector<IRNode> finalRelease = [IRNode.expressionStatement(self.managedLifetime.releaseValue(context, contextType)), self.boundary.leaveCallback()];
+		Vector<IRNode> finalRelease = [IRNode.expressionStatement(self.managedLifetime.releaseValue(context, contextType))];
 		self.boundary.nativeUniqueFunction(module, prefix + "_unpin", "void", [IRParam(holderType, "holder")], [
 			self.boundary.nativeUniqueChecked("pthread_mutex_lock", [lockAddress]),
 			IRNode.assignment(pins, IRNode.binary(pins, "-", IRNode.literal("1u"))),
@@ -555,7 +544,6 @@ class JavaNativeLowerer {
 		IRNode classSlot = IRNode.variableDeclaration("jclass", "__btrc_java_class", IRNode.literal("NULL"));
 		((IRDeclarationPayload)classSlot.payload).isStatic = true;
 		Vector<IRNode> body = [classSlot];
-		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, body);
 		for parameter in parameters { body.push(self.boundary.nativeNullGuard(IRNode.variable(parameter.name), f"Native call {declaration.name}: null {parameter.name}")); }
 
 		string already = "Java natives " + natives.className + " are already registered";
@@ -609,7 +597,6 @@ class JavaNativeLowerer {
 		body.push(self.boundary.nativeUniqueChecked("pthread_mutex_unlock", [lockAddress]));
 		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_publish", [contextValue, token])));
 		self.boundary.releaseStoredLocal(token, tokenType, body);
-		body.push(cleanup);
 		body.push(IRNode.returnStatement(contextValue));
 		self.boundary.nativeUniqueFunction(module, contract.adapterSymbol(declaration.name), contextC, parameters, body);
 	}
@@ -755,7 +742,6 @@ class JavaNativeLowerer {
 			((IRDeclarationPayload)flag.payload).isVolatile = true;
 			body.push(flag);
 		}
-		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, body);
 		/* Inside the boundary: owners and strings protected first, then the receiver. */
 		Vector<IRNode> inner = [];
 		Vector<IRNode> arguments = [IRNode.variable("receiver")];
@@ -820,7 +806,7 @@ class JavaNativeLowerer {
 			releaseExpressions.extend(self.managedLifetime.releaseAndClear(managedValues.get(index), valueType, self.cTypes.lower(valueType), inner));
 		}
 		for expression in releaseExpressions { inner.push(IRNode.expressionStatement(expression)); }
-		Vector<IRNode> leaving = [cleanup, self.boundary.leaveCallback()];
+		Vector<IRNode> leaving = [];
 		IRNode out = IRNode.variable("__btrc_java_out");
 		if (returnsManaged) {
 			Vector<IRNode> failed = [];
@@ -869,8 +855,7 @@ class JavaNativeLowerer {
 		inner.push(IRNode.returnStatement(returnsVoid ? null : returned));
 		if (throwing) {
 			Vector<IRNode> leave = [
-				IRNode.expressionStatement(IRNode.call(contextSymbol + "_leave", [context])),
-				self.boundary.leaveCallback()
+				IRNode.expressionStatement(IRNode.call(contextSymbol + "_leave", [context]))
 			];
 			IRNode message = IRNode.variable("__btrc_java_failure");
 			Vector<IRNode> handled = [

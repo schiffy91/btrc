@@ -63,5 +63,7 @@ def test_freestanding_exceptions_cleanup_across_calls_and_constructors(
     )
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "btrc_rt.h").exists()
-    assert "#define BTRC_RT_NEEDS_SETJMP 1" in generated.read_text()
+    emitted = generated.read_text()
+    assert "__btrc_error_raise(" in emitted and "->error_pending" in emitted
+    assert "BTRC_RT_NEEDS_SETJMP" not in emitted
     tracked_strict_matrix(("freestanding", generated), tmp_path)

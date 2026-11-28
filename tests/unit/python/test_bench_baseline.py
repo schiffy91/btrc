@@ -174,7 +174,7 @@ def test_phase_times_sum_repeated_marks() -> None:
 def test_phase_times_read_annotated_marks_and_skip_counters() -> None:
     stderr = (
         "btrcc timing: a-records-stored(replayed=2,journaled=1)=1000us module-units=lowered:3,reused:2 "
-        "setjmp-analyses=2/3,rounds=1,levels=2 a-records-stored(replayed=0,journaled=4)=500us\n"
+        "a-records-stored(replayed=0,journaled=4)=500us\n"
     )
     assert TimingReport.phase_times(stderr, compilers=("btrcc",), per_second=1000) == pytest.approx(
         {"a-records-stored": 1.5}

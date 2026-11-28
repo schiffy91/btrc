@@ -158,21 +158,6 @@ class IRFunctionRef(IRExpr):
     name: str = ""
 
 
-@dataclass(frozen=True)
-class IRCleanupSlot(IRNode):
-    """Typed automatic slot held by the exception-cleanup registry."""
-
-    name: str
-    c_type: CType
-    take_function: str
-
-    def __post_init__(self) -> None:
-        if not self.name or not self.take_function:
-            raise ValueError("cleanup slot names and take functions must not be empty")
-        if not isinstance(self.c_type, CType):
-            raise TypeError("IRCleanupSlot.c_type must be CType")
-
-
 @dataclass
 class IRBinOp(IRExpr):
     """Binary operator."""
@@ -206,7 +191,6 @@ class IRCall(IRExpr):
     args: list[IRExpr] = field(default_factory=list)
     helper_ref: str = ""
     realtime_provenance: str = ""
-    cleanup_slot: IRCleanupSlot | None = None
     never_returns: bool = False
     # Error-return lowering: the label the guard after this call's statement
     # jumps to; "" for a call with no guard. The emitter ignores it.
@@ -796,8 +780,6 @@ class IREnumDef(IRNode):
 class IRStmt(IRNode):
     """Base for IR statements."""
 
-    pass
-
 
 @dataclass
 class IRParam(IRNode):
@@ -910,7 +892,6 @@ class IRVarDecl(IRStmt):
     is_volatile: bool = False
     is_static: bool = False
     is_extern: bool = False
-    cleanup_slot: IRCleanupSlot | None = None
     is_cycle_return_temp: bool = False
     effective_is_volatile: bool = False
     is_register: bool = False
@@ -1009,14 +990,10 @@ class IRLabel(IRStmt):
 class IRBreak(IRStmt):
     """Break statement."""
 
-    pass
-
 
 @dataclass
 class IRContinue(IRStmt):
     """Continue statement."""
-
-    pass
 
 
 # ----------------------------------------------------------------------
@@ -1531,22 +1508,6 @@ class IRStatementSequence:
     def __init__(self, statements: list[IRStmt]) -> None:
         self.statements = statements
 
-    def take_cleanup_exits(self) -> list[IRStmt]:
-        """Detach trailing cleanup transfers while preserving try-frame exits."""
-        start = len(self.statements)
-        while start:
-            statement = self.statements[start - 1]
-            if not (
-                isinstance(statement, IRExprStmt)
-                and isinstance(statement.expr, IRCall)
-                and statement.expr.callee == "__btrc_discard_cleanups_to"
-            ):
-                break
-            start -= 1
-        exits = self.statements[start:]
-        del self.statements[start:]
-        return exits
-
     def lexical_block(self) -> IRBlock:
         """Keep each runtime array's storage from its declaration to block exit.
 
@@ -1689,9 +1650,6 @@ class IRModule(IRNode):
     )
     preprocessor_decls: list[IRInclude | IRMacroDef | IRMacroUndef] = field(default_factory=list)
     freestanding: bool = False
-    # Transitional: lowered with error returns in place of setjmp. The emitter
-    # then defines BTRC_ERROR_RETURN on the unit's first line.
-    error_return: bool = False
     runtime_roots: set[str] = field(default_factory=set)
     native_external_names: set[str] = field(default_factory=set, metadata={"ir_traverse": False})
     realtime_safe_externals: set[str] = field(default_factory=set)
@@ -1981,7 +1939,6 @@ __all__ = (
     "IRCanonicalRenderer",
     "IRCase",
     "IRCast",
-    "IRCleanupSlot",
     "IRCommaExpr",
     "IRCompoundLiteral",
     "IRContinue",

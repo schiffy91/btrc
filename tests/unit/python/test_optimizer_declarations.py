@@ -313,23 +313,21 @@ def test_module_arc_descriptor_reachability_preserves_live_dependencies(root):
 
 @pytest.mark.parametrize("called", [False, True])
 def test_catalog_helper_local_name_does_not_root_application_extern(called):
-    body = [
-        IRExprStmt(IRCall("__btrc_discard_cleanups_to", [IRLiteral("-1")], helper_ref="__btrc_discard_cleanups_to"))
-    ]
+    body = [IRExprStmt(IRCall("__btrc_string_or_empty", [IRLiteral("NULL")], helper_ref="__btrc_string_or_empty"))]
     if called:
-        body.append(IRExprStmt(IRCall("mark", [IRLiteral("1")])))
+        body.append(IRExprStmt(IRCall("s", [IRLiteral("1")])))
     body.append(IRReturn(IRLiteral("0")))
     module = IRModule(
-        function_decls=[_extern("mark", [IRParam(CType("int"), "value")])],
+        function_decls=[_extern("s", [IRParam(CType("int"), "value")])],
         function_defs=[_main(body)],
     )
     IROptimizer(module).optimize()
-    assert any(helper.name == "__btrc_discard_cleanups_to" for helper in module.helper_decls)
-    assert [declaration.name for declaration in module.function_decls] == (["mark"] if called else [])
+    assert any(helper.name == "__btrc_string_or_empty" for helper in module.helper_decls)
+    assert [declaration.name for declaration in module.function_decls] == (["s"] if called else [])
 
 
 def test_custom_source_under_catalog_helper_name_keeps_opaque_references():
-    name = "__btrc_discard_cleanups_to"
+    name = "__btrc_string_or_empty"
     module = IRModule(
         function_decls=[_extern("helper_extern")],
         helper_decls=[

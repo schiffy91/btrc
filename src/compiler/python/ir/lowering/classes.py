@@ -188,7 +188,7 @@ class ClassLowerer:
                     is_static=True,
                     archive_export=True,
                     # D11: its guard reads one effect atom per interface method.
-                    role="interface_dispatch" if self._session.module.error_return else "",
+                    role=("interface_dispatch"),
                 )
             )
         if fields:
@@ -228,7 +228,7 @@ class ClassLowerer:
                         body=IRBlock(stmts=self._exceptions.forward(call, str(result))),
                         is_static=True,
                         # D11: every implementation feeds its dispatcher's atom.
-                        implements=f"{name}_{method.name}" if self._session.module.error_return else "",
+                        implements=(f"{name}_{method.name}"),
                     )
                 )
                 methods.append(IRFunctionRef(name=thunk_name))
@@ -680,8 +680,7 @@ class ClassLowerer:
                 self._session.current_return_type = previous_return_type
                 self._session.current_return_c_type = previous_return_c_type
                 self._session.current_return_owned = previous_return_owned
-            if self._session.module.error_return:
-                hook.role = "destructor_hook"
+            hook.role = "destructor_hook"
             self._session.module.function_defs.append(hook)
         body_stmts = [
             IRVarDecl(
@@ -690,7 +689,6 @@ class ClassLowerer:
                 init=IRCast(target_type=CType(text=f"{name}*"), expr=IRVar(name="object")),
             )
         ]
-        has_owned_field_cleanup = False
         # A destroy function's retains would take the try form too (section
         # 2.8); its field releases make none (D10).
         self._session.destructor_body = True
@@ -703,18 +701,8 @@ class ClassLowerer:
                             fd.type,
                         )
                     )
-                    has_owned_field_cleanup = has_owned_field_cleanup or self._values.is_arc(fd.type)
         finally:
             self._session.destructor_body = False
-        if has_owned_field_cleanup:
-            self._session.require_helper("__btrc_mark_destroyed")
-            body_stmts.append(
-                IRExprStmt(
-                    expr=IRCall(
-                        callee="__btrc_mark_destroyed", helper_ref="__btrc_mark_destroyed", args=[IRVar(name="self")]
-                    )
-                )
-            )
         body_stmts.append(IRExprStmt(expr=IRCall(callee="free", args=[IRVar(name="self")])))
         self._session.module.function_defs.append(
             IRFunctionDef(
@@ -723,7 +711,7 @@ class ClassLowerer:
                 params=[IRParam(c_type=CType(text="void*"), name="object")],
                 body=IRBlock(stmts=body_stmts),
                 is_static=self._specialized_linkage(),
-                role="destroy" if self._session.module.error_return else "",
+                role=("destroy"),
             )
         )
         return GeneratedSymbolRegistry.destructor_hook_symbol(name) if hook is not None else None
@@ -1227,7 +1215,7 @@ class ClassLowerer:
                 archive_export=True,
                 # Its traversal callback is the runtime's own visitor, which
                 # cannot raise: never guarded (D12).
-                role="visit" if self._session.module.error_return else "",
+                role=("visit"),
             )
         )
 

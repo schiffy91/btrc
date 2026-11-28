@@ -1,6 +1,5 @@
 #include <limits.h>
 #include <pthread.h>
-#include <setjmp.h>
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -95,11 +94,5 @@ int main(int argc, char** argv) {
     if (strcmp(argv[1], "suspect-bytes") == 0)
         (void)__btrc_suspect_capacity_bytes(
             2, SIZE_MAX, "suspect byte boundary");
-    if (strcmp(argv[1], "destroyed-state") == 0) {
-        __btrc_tls.tracking = 1;
-        __btrc_tls.destroyed_count = 1;
-        __btrc_tls.destroyed_cap = 0;
-        __btrc_mark_destroyed((void*)(uintptr_t)1);
-    }
     return 3;
 }

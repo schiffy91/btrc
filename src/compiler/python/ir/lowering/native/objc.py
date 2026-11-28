@@ -96,9 +96,7 @@ class ObjcNativeLowerer:
 
     def _objective_c_unit(self, declaration):
         module = self._session.module
-        native = module.native_units.setdefault(
-            "ObjectiveCAdapters", IRModule(language="objective-c", error_return=module.error_return)
-        )
+        native = module.native_units.setdefault("ObjectiveCAdapters", IRModule(language="objective-c"))
         for header in declaration.source_file.headers:
             include = IRInclude(header=header, is_system=False)
             if include not in native.preprocessor_decls:
@@ -493,7 +491,6 @@ class ObjcNativeLowerer:
                 or ((info := self._analyzed.class_table.get(value_type.base)) is not None and info.native_language)
             ]
             releases = []
-            cleanup = self._boundary.native_cleanup_scope(parameters, statements) if leases else []
             for index in leases:
                 arguments[index] = self._boundary.native_lease(
                     index, argument_types[index], arguments[index], parameters, statements, releases
@@ -549,7 +546,6 @@ class ObjcNativeLowerer:
             flush = self._lifetime.flush_release_batch(type_exprs=[argument_types[index] for index in leases])
             if flush is not None:
                 statements.append(IRExprStmt(flush))
-            statements.extend(cleanup)
             if returns_value:
                 if object_return is not None and object_return.native_language and not method.return_type.is_nullable:
                     statements.append(
@@ -741,7 +737,6 @@ class ObjcNativeLowerer:
         )
         module.function_decls.append(IRFunctionDecl(prefix, CType("int"), adapter_parameters))
         body = []
-        cleanup = self._boundary.native_cleanup_scope(parameters, body)
         arguments = [IRVar(parameter.name) for parameter in parameters]
         releases = []
         for index, (parameter, value_type) in enumerate(zip(parameters, parameter_types)):
@@ -792,7 +787,6 @@ class ObjcNativeLowerer:
                 ),
                 IRExprStmt(IRCall(f"{context_symbol}_publish", [context])),
                 *releases,
-                *cleanup,
                 IRReturn(context),
             ]
         )
@@ -1026,7 +1020,6 @@ class ObjcNativeLowerer:
         module.function_decls.append(IRFunctionDecl(unregister_adapter, CType("void"), unregister_parameters))
         unregister = prefix + "_unregister"
         unregister_body = []
-        unregister_cleanup = self._boundary.native_cleanup_scope([IRParam(token_c, token.name)], unregister_body)
         unregister_values = [token]
         unregister_releases = []
         if paired:
@@ -1045,7 +1038,6 @@ class ObjcNativeLowerer:
             [
                 IRExprStmt(IRCall(unregister_adapter, unregister_values)),
                 *unregister_releases,
-                *unregister_cleanup,
                 IRReturn(IRLiteral("true")),
             ]
         )
@@ -1218,7 +1210,6 @@ class ObjcNativeLowerer:
         )
         module.function_decls.append(IRFunctionDecl(prefix, CType("int"), adapter_parameters))
         body = []
-        cleanup = self._boundary.native_cleanup_scope(parameters, body)
         if main_executor:
             # The context is created below, so its own thread check then
             # admits entries and the final release on the main thread only.
@@ -1337,7 +1328,6 @@ class ObjcNativeLowerer:
                 *token_release_locals,
                 *[IRExprStmt(value) for value in token_release],
                 *releases,
-                *cleanup,
                 IRReturn(context),
             ]
         )
@@ -1525,7 +1515,6 @@ class ObjcNativeLowerer:
         )
         module.function_decls.append(IRFunctionDecl(prefix, result_type, adapter_parameters))
         body = []
-        cleanup = self._boundary.native_cleanup_scope(parameters, body)
         arguments = [IRVar(parameter.name) for parameter in parameters]
         for index, nonnull in enumerate(contract.nonnull_parameters):
             if nonnull:
@@ -1551,11 +1540,9 @@ class ObjcNativeLowerer:
         call = IRCall(prefix, adapter_arguments)
         if returns:
             body.append(IRVarDecl(result_type, "result", init=call))
-            body.extend(cleanup)
             body.append(IRReturn(IRVar("result")))
         else:
             body.append(IRExprStmt(call))
-            body.extend(cleanup)
         name = contract.adapter_symbol(declaration.name)
         module.function_decls.append(IRFunctionDecl(name, result_type, parameters, is_static=True))
         module.function_defs.append(
@@ -1609,7 +1596,6 @@ class ObjcNativeLowerer:
         receiver_symbol = self._types.render(receiver_root).removesuffix("*").strip()
         parameters = [IRParam(CType("void*"), "rawFactory")]
         body = []
-        cleanup = self._boundary.native_cleanup_scope(parameters, body)
         context = IRCast(CType(self._types.render(factory_root)), IRVar("rawFactory"))
         factory_slot = IRVarDecl(
             CType(self._types.render(factory_type)), "factory", init=IRCall(f"{factory_symbol}_enter", [context])
@@ -1648,8 +1634,6 @@ class ObjcNativeLowerer:
             [
                 *release_locals,
                 *[IRExprStmt(value) for value in releases],
-                *cleanup,
-                *self._exceptions.leave_callback(),
                 IRReturn(IRCast(CType("void*"), IRVar("root"))),
             ]
         )
@@ -1682,7 +1666,7 @@ class ObjcNativeLowerer:
 
         def boundary(body):
             return self._exceptions.native_callback_boundary(
-                IRBlock([*body, *self._exceptions.leave_callback()]),
+                IRBlock([*body]),
                 IRBlock(
                     [
                         IRIf(
@@ -1727,7 +1711,6 @@ class ObjcNativeLowerer:
             ]
             body = [IRAssign(raw_receiver, IRCast(CType("void*"), IRCall(f"{context_symbol}_enter", [context])))]
             invocation_body = []
-            cleanup = self._boundary.native_cleanup_scope(parameters, invocation_body)
             arguments, releases = [], []
             for position, value in enumerate(values):
                 if not projection.super_before_arguments:
@@ -1750,7 +1733,6 @@ class ObjcNativeLowerer:
                         IRCall(f"{callback.interface}_{projection.method_name}", [receiver, *arguments]),
                     ),
                     *releases,
-                    *cleanup,
                 ]
             )
             body.append(IRIf(raw_receiver, IRBlock(invocation_body)))
@@ -1825,7 +1807,6 @@ class ObjcNativeLowerer:
                     IRBlock(
                         [
                             IRExprStmt(IRCall(f"{context_symbol}_cancel", [context])),
-                            *self._exceptions.leave_callback(),
                         ]
                     )
                 )
@@ -2145,7 +2126,6 @@ class ObjcNativeLowerer:
         )
         module.function_decls.append(IRFunctionDecl(prefix, CType("int"), adapter_parameters))
         body = [IRVarDecl(result_c, "nativeResult", init=IRLiteral("NULL"))]
-        cleanup = self._boundary.native_cleanup_scope(source_parameters, body)
         body.append(self._boundary.objective_c_null_guard(IRVar("receiver"), "super-admission requires a receiver"))
         body.append(self._boundary.objective_c_null_guard(IRVar("scope"), "super-admission requires a scope"))
         context = IRVar("context")
@@ -2205,7 +2185,6 @@ class ObjcNativeLowerer:
                 *release_locals,
                 *[IRExprStmt(value) for value in releases],
                 *argument_releases,
-                *cleanup,
                 IRReturn(IRVar("nativeResult")),
             ]
         )
@@ -2528,7 +2507,6 @@ class ObjcNativeLowerer:
                     )
                 )
         releases = []
-        cleanup = self._boundary.native_cleanup_scope(parameters, statements)
         arguments = [IRVar(parameter.name) for parameter in parameters]
         leased_types = []
         for index, value_type in enumerate(argument_types):
@@ -2577,7 +2555,6 @@ class ObjcNativeLowerer:
         flush = self._lifetime.flush_release_batch(type_exprs=leased_types)
         if flush is not None:
             statements.append(IRExprStmt(flush))
-        statements.extend(cleanup)
         if subclass:
             if not method.return_type.is_nullable:
                 statements.append(
@@ -2641,7 +2618,6 @@ class ObjcNativeLowerer:
         text_type = TypeExpr(base="string")
         parameters = [IRParam(CType("void*"), "rawFactory")]
         body = []
-        cleanup = self._boundary.native_cleanup_scope(parameters, body)
         context = IRCast(CType(self._types.render(factory_root)), IRVar("rawFactory"))
         factory_slot = IRVarDecl(
             CType(self._types.render(factory_type)), "factory", init=IRCall(f"{factory_symbol}_enter", [context])
@@ -2678,8 +2654,6 @@ class ObjcNativeLowerer:
             [
                 *release_locals,
                 *[IRExprStmt(item) for item in releases],
-                *cleanup,
-                *self._exceptions.leave_callback(),
                 IRReturn(IRVar("type")),
             ]
         )
@@ -2754,7 +2728,6 @@ class ObjcNativeLowerer:
         result_type = CType(self._types.render(target_type))
         parameters = [IRParam(result_type, "source")]
         statements, releases = [], []
-        cleanup = self._boundary.native_cleanup_scope(parameters, statements)
         source = self._boundary.native_lease(0, target_type, IRVar("source"), parameters, statements, releases)
         matches = IRBinOp(
             source,
@@ -2769,7 +2742,6 @@ class ObjcNativeLowerer:
                 IRExprStmt(self._lifetime.retain_value(value, target_type)),
                 self._boundary.protect_slot(result, target_type),
                 *releases,
-                *cleanup,
                 IRReturn(value),
             ]
         )

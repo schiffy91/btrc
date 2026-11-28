@@ -32,6 +32,16 @@ def binding_lines(c_source: str) -> list[str]:
     return [line.strip() for line in c_source.splitlines() if "(BtrcGpuArguments){" in line]
 
 
+def held_operand(c_source: str, call: str, pattern: str, value: str) -> bool:
+    """Whether ``pattern`` in the pack reads an operand temporary assigned ``value``.
+
+    A pack that calls driver* methods evaluates its call's operands into
+    temporaries first (G3), so a uniform or constant reaches it through one.
+    """
+    held = re.search(pattern.replace("OPERAND", r"(__btrc_call_operand_\d+)"), call)
+    return held is not None and f"{held.group(1)} = {value})" in c_source
+
+
 @pytest.mark.parametrize("name", OUTPUT)
 def test_shader_pack_layout(name: str) -> None:
     source = reference_c(name)
@@ -40,26 +50,46 @@ def test_shader_pack_layout(name: str) -> None:
     if name == "Compute":
         assert "const BtrcGpuShaderDescriptor paintStroke__gpu =" in source
         assert ".shaders = {(&paintStroke__gpu), NULL}" in calls[0]
-        assert ".settings = settings" in calls[0]
-        assert ".texture = GPUTexture2D_driverTexture(prevMask)" in calls[0]
+        assert held_operand(source, calls[0], r"\.settings = OPERAND\}", "settings")
+        # A driver* method can raise, so its value reaches the pack through a guarded temporary.
+        texture = re.search(
+            r"(__btrc_call_result_\d+) = GPUTexture2D_driverTexture\((__btrc_call_operand_\d+)\)", source
+        )
+        assert texture is not None and f".texture = {texture.group(1)}" in calls[0]
+        assert f"{texture.group(2)} = prevMask)" in source
         assert ".resourceCount = 2u" in calls[0]
-        assert ".flip = ((uint32_t)true)" in calls[1]
-        assert "IGPUBuffer_elementSize(erased) == 4" in calls[1]
+        assert held_operand(source, calls[1], r"\.flip = \(\(uint32_t\)OPERAND\)", "true")
+        size = re.search(r"(__btrc_call_result_\d+) = IGPUBuffer_elementSize\((__btrc_call_operand_\d+)\)", source)
+        assert size is not None and f"{size.group(2)} = erased)" in source
+        check = re.search(
+            r"__btrc_gpu_require_element_size\("
+            + size.group(1)
+            + r", 4, \"GPU argument 'output' of 'scale' needs elements of 4 bytes\"\)\);\n\s*if \(\w+->error_pending\) \{",
+            source,
+        )
+        assert check is not None and check.start() < source.index(calls[1])
     elif name == "Specialization":
         assert "BTRC_GPU_SPECIALIZE_I32, BTRC_GPU_SPECIALIZE_BOOL, BTRC_GPU_SPECIALIZE_F32" in source
-        assert ".offset = 2.0f" in calls[0] and ".scale = " not in calls[0]
+        assert held_operand(source, calls[0], r"\.offset = OPERAND\}", "2.0f") and ".scale = " not in calls[0]
         assert ".specializationCount = {3u, 0u}" in calls[0]
         assert ".specializationCount = {1u, 2u}" in calls[1]
         captured = re.findall(r"btrc_gpu_specialization_f32\((\w+)\)", calls[1])
         assert len(captured) == 2 and captured[0] == captured[1]
-        assert "((uint64_t)((bool)true)), ((uint64_t)btrc_gpu_specialization_f32(" + captured[0] + "))" in calls[1]
+        # drawScale() can raise, so the operands after it are evaluated into temporaries first (G3).
+        enabled = re.search(
+            r"\(\(uint64_t\)\(\(bool\)(\w+)\)\), \(\(uint64_t\)btrc_gpu_specialization_f32\(" + captured[0] + r"\)\)",
+            calls[1],
+        )
+        assert enabled is not None and f"{enabled.group(1)} = true" in source
     else:
         for call in calls:
             assert ".shaders = {(&placeCorner__gpu), (&colorPixel__gpu)}" in call
             assert call.count(".scale = ") == 2
-            assert re.search(
-                r"\.texture = GPUTexture2D_driverTexture\((\w+)\), \.sampler = GPUTexture2D_driverSampler\(\1\)", call
-            )
+            handles = re.search(r"\.texture = (\w+), \.sampler = (\w+)\}", call)
+            assert handles is not None
+            texture = re.search(rf"{handles.group(1)} = GPUTexture2D_driverTexture\((\w+)\)", source)
+            assert texture is not None
+            assert f"{handles.group(2)} = GPUTexture2D_driverSampler({texture.group(1)})" in source
             assert ".resourceCount = 2u" in call
 
 
@@ -95,6 +125,16 @@ def run_c(c_source: str, c_compiler: list[str], tmp_path: Path) -> str:
 @pytest.mark.parametrize("name", OUTPUT)
 def test_argument_packs_run_as_strict_c11(c_compiler: str, name: str, tmp_path: Path) -> None:
     assert run_c(reference_c(name), [c_compiler], tmp_path) == OUTPUT[name]
+
+
+@requires_host_c_compiler
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
+def test_computed_operands_are_evaluated_before_the_pack(c_compiler: str, tmp_path: Path) -> None:
+    # The pack's driver* calls can raise, so the division before it is held in a temporary (G3).
+    source = reference_c("ComputedCount")
+    (call,) = binding_lines(source)
+    assert "__btrc_div(" not in call
+    assert run_c(source, [c_compiler], tmp_path) == "8\n"
 
 
 def test_specialization_declared_widths() -> None:

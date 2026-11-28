@@ -39,7 +39,7 @@ class Compiler {
 			self.stdlibDirectory, Platform.currentDirectory(), input.packages.linkPlan.target.label(),
 			options.outputPath, options.unitsPrefix, options.linkPlanPath,
 			Environment.get("BTRC_UNIT_LINES", "40000"),
-			f"{options.debug}:{options.irDump}:{options.runDce}:{options.strictImports}:{options.includeStdlib}:{options.stdlibStrict}:{options.moduleUnits}:{options.errorReturn}:{options.gpuUnchecked}:{options.gpuTarget}:{options.gpuMetallib}"] {
+			f"{options.debug}:{options.irDump}:{options.runDce}:{options.strictImports}:{options.includeStdlib}:{options.stdlibStrict}:{options.moduleUnits}:{options.gpuUnchecked}:{options.gpuTarget}:{options.gpuMetallib}"] {
 			digest.appendText(self.sourceFiles.contentDigest(value));
 		}
 		return digest.finish();
@@ -47,7 +47,7 @@ class Compiler {
 
 	/* Compile the package in `packageDirectory` into the archive directory
 	 * `outputDirectory` for one canonical target label. */
-	public BtrccCompilationResult buildPackageArchive(string packageDirectory, string outputDirectory, string target, bool errorReturn = true) { return self.pipeline.buildPackageArchive(packageDirectory, outputDirectory, target, errorReturn); }
+	public BtrccCompilationResult buildPackageArchive(string packageDirectory, string outputDirectory, string target) { return self.pipeline.buildPackageArchive(packageDirectory, outputDirectory, target); }
 
 	public BtrccCompilationResult compile(string source, string sourcePath, BtrccOptions options) {
 		var cache = self.cache;

@@ -845,6 +845,9 @@ class Analyzed {
 	public Node? builtinCallResultType(string name) {
 		if (name == "len") { return self.primitiveType("int"); }
 		if (name == "print") { return self.primitiveType("void"); }
+		/* C_SCALAR_CALL_RESULTS: the result of a call to a C macro. */
+		if (name == "S_ISDIR" || name == "S_ISLNK" || name == "S_ISREG" || name == "WIFEXITED" || name == "WIFSIGNALED") { return self.primitiveType("bool"); }
+		if (name == "WEXITSTATUS" || name == "WTERMSIG") { return self.primitiveType("int"); }
 		return null;
 	}
 

@@ -11,6 +11,7 @@ which differences remain in the C the two compilers emit.
 | --- | --- |
 | Acceptance and the first diagnostic (message, line, column) of ordinary programs | `tests/unit/btrc/test_analyzer_parity_battery.py` |
 | Acceptance, first diagnostic and byte-identical WGSL of `@gpu` programs | `tests/unit/btrc/test_gpu_diagnostics_parity.py` |
+| Solved error effects for every corpus program (`--emit-error-effects`) | `tests/unit/btrc/test_error_return_parity.py` |
 | Runtime behaviour of every corpus program | the unified corpus runner, through both compilers |
 | Byte-identical C of every corpus program listed in `tests/fixtures/c_output_parity/identical.txt` | `tests/unit/btrc/test_c_output_parity.py` |
 | Runtime behaviour of every SDK-free example | `src/tests/python/test_examples.py` |

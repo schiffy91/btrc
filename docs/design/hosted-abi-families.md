@@ -1,4 +1,4 @@
-# Hosted ABI availability families (schema 5)
+# Hosted ABI availability families (schemas 5 and 6)
 
 `src/language/hosted_abi.toml` schema 4 gave each of the 11 target rows five complete lists of the `[platform]` names its C compile does not declare. Rows of one OS family repeat almost all of each other: the 11 rows held 16,761 list entries, and 5,300 are enough to say the same thing. Schema 5 adds a family layer that holds the shared names once. It also stops spelling two things the rest of the spec already determines: four `[[functions]]` fields at their defaults, and `names.owned`, which is the union of four other lists.
 
@@ -161,6 +161,10 @@ The two guarded keys follow one principle: where the author has a real choice ab
 - **`raw_lifetime`.** `true` is what turns on the raw-lifetime call checks, so `false` is the permissive side. A record that takes a pointer away from its caller has the choice and spells it: `functions[7] consumes a pointer and must spell raw_lifetime`. There `raw_lifetime = false` is a choice and not a default. A runtime-adopting helper is the one consumer that cannot have a raw lifetime (the generator already refuses it), so for it the key has only its default. A record that consumes no pointer cannot be `true` either.
 
 **Schema 6** adds one key to this layer and changes nothing else: `callback_capable`. It is `true` on a function that can run btrc code before it returns: `bsearch`, `glob` and `qsort` call the callback they are passed, and `fork`, `forkpty`, `kill` and `raise` run registered handlers synchronously. A call to one can come back with the thread's error pending, so error-return lowering follows it with a guard ([error-return-exceptions.md](error-return-exceptions.md), section 4.3). The key is spelled on the concrete record and never on a family. The generator refuses it on a `realtime_effect = "safe"` record and on a record whose origin is `runtime`, because a runtime helper states its effect in its runtime manifest row (`error_effect`). `HostedAbiRepository.callback_capable(name)` answers for the reference compiler, and the self-hosted row carries the column `callbackCapable`.
+
+Removing the compiler's jump-buffer runtime leaves the hosted C declarations
+from `<setjmp.h>` available on targets that provide them. BTRC `throw` uses
+the pending-error runtime in `src/runtime/core/errors.c`.
 
 A record that spells a default is refused (`functions[7].variadic repeats its default; omit it`), so the 395 records keep one style. `parameters` stays required, also when empty, and an opaque signature still says `parameters_known = false`. The loaded `HostedAbiFunctionSpec` values are the same as before for every record. The type shapes inside a record (`pointer_depth = 0`, `is_const = false`) keep every key: dropping them would shorten lines but remove none.
 

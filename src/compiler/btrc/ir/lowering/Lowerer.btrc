@@ -53,7 +53,7 @@ class IRLowerer {
 	private Analyzed analyzed;
 	private ExpressionTypeResolver expressionTypes;
 	private LoweringContext context;
-	private CleanupSlotRegistry cleanupSlots;
+	private TypedSlotAdapters slotAdapters;
 	private CTypeLowerer cTypes;
 	private GenericLowerer genericPlans;
 	private ExpressionLowerer expressions;
@@ -71,8 +71,6 @@ class IRLowerer {
 	private Map<string, string> nativeDefines = {};
 	private ManagedLifetimeLowerer managedLifetime;
 	private ExceptionLowerer exceptions;
-	/* Lower exceptions as error returns (BTRC_ERROR_RETURN, transitional). */
-	private bool errorReturn = true;
 
 	public IRLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry semanticDeclarations, OperatorSemantics operators, ExpressionTypeResolver expressionTypes, GpuProgram gpuProgram, ManagedValueSemantics managedValues, CycleSemantics cycles, RuntimeHelperCatalog runtimeHelpers, string sourceFile, int stdlibLineCount, Vector<FeLine> userLines) {
 		self.analyzed = analyzed;
@@ -91,28 +89,27 @@ class IRLowerer {
 			runtimeIndex = runtimeIndex + 1;
 		}
 		self.context.configureSourceVisibleHelpers(sourceVisibleHelpers);
-		self.cleanupSlots = CleanupSlotRegistry();
+		self.slotAdapters = TypedSlotAdapters();
 		self.cTypes = CTypeLowerer(analyzed, hostedAbi);
 
 		CallableValueSemantics callableValues = CallableValueSemantics(analyzed, expressionTypes, self.context);
 		CallableBoundaryPolicy callableBoundaries = CallableBoundaryPolicy(callableValues);
 		AssignmentLowerer assignments = AssignmentLowerer(expressionTypes, callableValues, callableBoundaries);
-		self.gpu = GpuLowerer(gpuProgram, analyzed, self.context);
+		ManagedLifetimeLowerer managedLifetime = ManagedLifetimeLowerer(analyzed, managedValues, cycles, self.slotAdapters, self.context, self.cTypes);
+		self.gpu = GpuLowerer(gpuProgram, analyzed, self.context, managedLifetime);
 		CallTargetResolver callTargets = CallTargetResolver(analyzed, hostedAbi, semanticDeclarations, expressionTypes, callableValues, self.cTypes, self.context, gpuProgram);
 		OwnershipOperandPlanner operandPlanner = OwnershipOperandPlanner(analyzed, operators, expressionTypes, self.cTypes);
-		ManagedLifetimeLowerer managedLifetime = ManagedLifetimeLowerer(analyzed, managedValues, cycles, self.cleanupSlots, self.context, self.cTypes);
 		self.managedLifetime = managedLifetime;
-		managedLifetime.errorReturn = self.errorReturn;
 		managedLifetime.useCalleeTable(hostedAbi, runtimeHelpers);
 		OwnershipSemantics ownershipSemantics = OwnershipSemantics(analyzed, hostedAbi, operators, managedValues, callableValues, operandPlanner, self.context, callTargets);
 		CallOwnershipLowerer callOwnership = CallOwnershipLowerer(analyzed, managedValues, ownershipSemantics, operandPlanner, callableValues, self.context, managedLifetime, self.cTypes, callTargets);
 		ManagedTypeLowerer managedTypes = ManagedTypeLowerer(analyzed, managedValues, cycles, operandPlanner, self.context, managedLifetime, self.cTypes);
-		CycleBoundaryLowerer cycleBoundaries = CycleBoundaryLowerer(analyzed, managedValues, cycles, self.cleanupSlots, self.context, self.cTypes, managedLifetime);
+		CycleBoundaryLowerer cycleBoundaries = CycleBoundaryLowerer(analyzed, managedValues, cycles, self.slotAdapters, self.context, self.cTypes, managedLifetime);
 		CycleReturnBoundaryLowerer cycleReturns = CycleReturnBoundaryLowerer();
 		AggregateValueLowerer aggregateValues = AggregateValueLowerer(analyzed, managedValues, operandPlanner);
 		CallLowerer calls = CallLowerer(callTargets, self.cTypes, self.context, self.gpu, managedLifetime);
 		StringLowerer strings = StringLowerer(analyzed, hostedAbi, operators, managedValues, operandPlanner, callOwnership, self.context, self.cTypes, managedLifetime);
-		ConcurrencyLowerer concurrency = ConcurrencyLowerer(analyzed, hostedAbi, operators, expressionTypes, managedValues, self.cleanupSlots, managedLifetime, self.context, self.cTypes, runtimeHelpers);
+		ConcurrencyLowerer concurrency = ConcurrencyLowerer(analyzed, hostedAbi, operators, expressionTypes, managedValues, self.slotAdapters, managedLifetime, self.context, self.cTypes, runtimeHelpers);
 		CallableValueLowerer callableLowering = CallableValueLowerer(analyzed, hostedAbi, callableValues, callableBoundaries, self.context, self.cTypes, managedValues, managedLifetime, concurrency);
 		self.expressions = ExpressionLowerer(analyzed, hostedAbi, semanticDeclarations, operators, expressionTypes, managedValues, cycles, callableValues, callableBoundaries, callableLowering, assignments, self.context, operandPlanner, ownershipSemantics, callOwnership, managedLifetime, managedTypes, aggregateValues, self.cTypes, callTargets, calls, strings, concurrency, self.gpu);
 		self.controlFlow = ControlFlowLowerer();
@@ -127,7 +124,7 @@ class IRLowerer {
 		JavaNativeLowerer nativeJava = JavaNativeLowerer(analyzed, managedValues, self.context, managedLifetime, self.cTypes, nativeBoundary);
 		ObjcNativeLowerer nativeObjc = ObjcNativeLowerer(analyzed, managedValues, self.context, managedLifetime, self.cTypes, nativeBoundary);
 		CNativeLowerer nativeC = CNativeLowerer(analyzed, managedValues, cycles, self.context, managedLifetime, self.cTypes, nativeBoundary, nativeCom, nativeJava);
-		self.declarations = DeclarationLowerer(analyzed, hostedAbi, semanticDeclarations, managedValues, cycles, self.cleanupSlots, callableValues, callableBoundaries, self.context, managedLifetime, managedTypes, cycleBoundaries, cycleReturns, self.cTypes, self.functions, self.expressions, nativeC, nativeCpp, nativeJava, nativeObjc);
+		self.declarations = DeclarationLowerer(analyzed, hostedAbi, semanticDeclarations, managedValues, cycles, self.slotAdapters, callableValues, callableBoundaries, self.context, managedLifetime, managedTypes, cycleBoundaries, cycleReturns, self.cTypes, self.functions, self.expressions, nativeC, nativeCpp, nativeJava, nativeObjc);
 	}
 
 	/* With dead-code elimination on, the pipeline classifies the compiler-owned
@@ -138,13 +135,6 @@ class IRLowerer {
 	public void setNativeDefines(Map<string, string> defines) { self.nativeDefines = defines; }
 
 	public void setDebug(bool enabled) { self.context.debug = enabled; }
-
-	/* Under error returns the exception bit's readers take their "on" branch
-	 * unconditionally (docs/design/error-return-exceptions.md, section 2.5). */
-	public void setErrorReturn(bool enabled) {
-		self.errorReturn = enabled;
-		self.managedLifetime.errorReturn = enabled;
-	}
 
 	/* --gpu-unchecked: Stage 4 lowers no GPU bounds guards. */
 	public void setGpuUnchecked(bool enabled) { self.gpu.setUnchecked(enabled); }
@@ -176,7 +166,7 @@ class IRLowerer {
 
 	public IRModule lower(Node program) {
 		self.expressionTypes.disableMemo();
-		self.cleanupSlots.reset();
+		self.slotAdapters.reset();
 		Map<string, bool>? stdlibKeys = self.stdlibKeys;
 		LoweringProgramFacts? facts = self.programFacts;
 		if (facts != null && facts.reachabilityComputed) {
@@ -211,7 +201,6 @@ class IRLowerer {
 			facts.reachabilityComputed = true;
 		}
 		IRModule module = IRModule();
-		module.errorReturn = self.errorReturn;
 		module.realtimeIntrinsicTargets = self.runtimeHelpers.realtimeIntrinsicTargetProvenance();
 		module.gpuTargets = self.gpuTargets;
 		module.gpuRuntimeTargets = self.gpuRuntimeTargets;
@@ -227,16 +216,6 @@ class IRLowerer {
 			}
 		}
 		self.declarations.addStandardPreprocessorDecls(module, self.nativeDefines);
-		if (facts != null && facts.trycatchComputed) { self.context.setExceptionsEnabled(facts.usesTrycatch || self.errorReturn); }
-		else {
-			bool usesTrycatch = self.statements.programUsesTrycatch(program);
-			self.context.setExceptionsEnabled(usesTrycatch || self.errorReturn);
-			if (facts != null) {
-				facts.usesTrycatch = usesTrycatch;
-				facts.trycatchComputed = true;
-			}
-		}
-
 		BtrccPhaseTimer.mark("l-setup");
 		/* A module unit whose declarations come from the shared program
 		 * declarations lowers only what its own group defines, plus every
@@ -302,8 +281,8 @@ class IRLowerer {
 		self.cTypes.appendFunctionPointerTypedefs(module);
 		if (!shared) { self.cTypes.emitSpanTypeDeclarations(module, spanForwardPosition, spanLayoutPosition); }
 		self.cTypes.emitAtomicLockFreeProofs(module);
-		self.cleanupSlots.finalize(module);
-		if (self.errorReturn && self.context.moduleUnits && facts != null) {
+		self.slotAdapters.finalize(module);
+		if (self.context.moduleUnits && facts != null) {
 			if (!self.context.declarationsElsewhere) {
 				for definition in module.functions {
 					if (self.context.definitionOwners.has(definition.name)) { facts.errorDefinitions.put(definition.name, definition); }
@@ -311,7 +290,6 @@ class IRLowerer {
 			}
 			module.errorDefinitions = facts.errorDefinitions;
 		}
-		for name in module.nativeUnits.keys() { module.nativeUnits.get(name).errorReturn = self.errorReturn; }
 		self.exceptions.finishErrorFrames(module, self.statements);
 		self.expressionTypes.disableMemo();
 		if (self.context.moduleUnits) { self.partitionModuleUnit(module); }

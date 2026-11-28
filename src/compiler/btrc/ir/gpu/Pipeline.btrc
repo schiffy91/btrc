@@ -14,6 +14,7 @@ import ../../analyzer/GPU.btrc;
 import ../../analyzer/Models.btrc;
 import ../../generated/ast/Node.btrc;
 import ../lowering/Context.btrc;
+import ../lowering/ownership/Lifetime.btrc;
 import ../Model.btrc;
 import ./Catalog.btrc;
 
@@ -1296,6 +1297,8 @@ class GpuLowerer {
 	private GpuProgram program;
 	private Analyzed analyzed;
 	private LoweringContext context;
+	/* Driver conversions are native leaves: no guard follows them (section 2.6). */
+	private ManagedLifetimeLowerer managedLifetime;
 	private GpuCatalog catalog;
 	private bool unchecked = false;
 	/* Entries whose uniform block a pack of this unit fills, by C name, in
@@ -1305,12 +1308,17 @@ class GpuLowerer {
 	/* Descriptors this unit's code names, by C name. */
 	private Map<string, bool> referenced = {};
 
-	public GpuLowerer(GpuProgram program, Analyzed analyzed, LoweringContext context) {
+	public GpuLowerer(GpuProgram program, Analyzed analyzed, LoweringContext context, ManagedLifetimeLowerer managedLifetime) {
 		self.program = program;
 		self.analyzed = analyzed;
 		self.context = context;
+		self.managedLifetime = managedLifetime;
 		self.catalog = GpuCatalog.shared();
 	}
+
+	/* Raises the typed call's message when an IGPUBuffer's elements differ
+	 * from the shader's. */
+	class string elementSizeCheckHelper() { return "__btrc_gpu_require_element_size"; }
 
 	/* Every unit with GPU declarations includes these, in this order; the
 	 * last is the project-local driver header. */
@@ -1409,7 +1417,10 @@ class GpuLowerer {
 				if (parameter.role == "specialization") {
 					var stored = value;
 					string scalar = parameter.type.scalar;
-					if (scalar == "f32") { stored = IRNode.call("btrc_gpu_specialization_f32", [value]); }
+					if (scalar == "f32") {
+						stored = IRNode.call("btrc_gpu_specialization_f32", [value]);
+						self.managedLifetime.contain(stored);
+					}
 					else if (scalar == "f16" || scalar == "bf16") { stored = IRNode.fieldAccess(value, "bits", false); }
 					else if (scalar != "u64") {
 						stored = IRNode.cast(self.catalog.cType(parameter.type), value);
@@ -1491,17 +1502,16 @@ class GpuLowerer {
 		return IRNode.initializerList(elements);
 	}
 
-	/* `elementSize() == N ? (void)0 : throw`: an IGPUBuffer's elements must
-	 * have the shader's size. */
+	/* The guarded check that an IGPUBuffer's elements have the shader's size
+	 * (section 2.10). */
 	private IRNode elementSizeCheck(GpuEntryInfo entry, GpuParameter parameter, GpuBoundArgument binding, IRNode value, IGpuArgumentHandles handles) {
-		self.context.referenceHelper("__btrc_throw");
+		string helper = GpuLowerer.elementSizeCheckHelper();
+		self.context.referenceHelper(helper);
 		/* Identifiers and digits only: the text needs no escape. */
 		string message = GpuTypedCalls.elementSizeText(parameter.name, entry.name, binding.elementSize);
-		IRNode thrown = IRNode.call("__btrc_throw", [IRNode.literal("\"" + message + "\"")]);
-		((IRCallPayload)thrown.payload).helperRef = "__btrc_throw";
-		((IRCallPayload)thrown.payload).neverReturns = true;
-		IRNode matches = IRNode.binary(handles.handle(binding.parameterType, "elementSize", value), "==", IRNode.literal(f"{binding.elementSize}"));
-		return IRNode.ternary(matches, IRNode.cast("void", IRNode.literal("0")), thrown);
+		IRNode check = IRNode.call(helper, [handles.handle(binding.parameterType, "elementSize", value), IRNode.literal(f"{binding.elementSize}"), IRNode.literal("\"" + message + "\"")]);
+		((IRCallPayload)check.payload).helperRef = helper;
+		return check;
 	}
 
 	/* ---- the C declarations of a unit ---- */

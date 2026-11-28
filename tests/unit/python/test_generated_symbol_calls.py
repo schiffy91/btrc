@@ -68,7 +68,7 @@ def test_direct_generated_symbol_calls_are_rejected(source: str, symbol: str) ->
         "__btrc_lambda_1",
         "__btrc_spawn_wrapper_1",
         "__btrc_spawn_env_dispose_1",
-        "__btrc_cleanup_take_1",
+        "__btrc_arc_slot_access_1",
         "__gpu_dispatch_1_run",
     ),
 )

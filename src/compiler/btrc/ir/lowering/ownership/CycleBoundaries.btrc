@@ -128,7 +128,6 @@ class CycleReturnBoundaryLowerer {
 			IRNode statement = block.stmts().get(index);
 			self.rewriteNestedReturns(definition, statement);
 			if (statement.kind == IRK_RETURN) {
-				Vector<IRNode> cleanupExits = IRStatementSequence(rewritten).takeCleanupExits();
 				bool materialized = self.isMaterializedReturn(rewritten, statement);
 				if (((IRValuePayload)statement.payload).value != null && !materialized) {
 					string result = self.nextReturnName();
@@ -140,7 +139,6 @@ class CycleReturnBoundaryLowerer {
 				if (!self.endsWithFlush(rewritten)) {
 					rewritten.push(self.forcedFlush());
 				}
-				for cleanupExit in cleanupExits { rewritten.push(cleanupExit); }
 			}
 			rewritten.push(statement);
 			index = index + 1;
@@ -197,16 +195,16 @@ class CycleBoundaryLowerer {
 	private Analyzed analyzed;
 	private ManagedValueSemantics managedValues;
 	private CycleSemantics cycles;
-	private CleanupSlotRegistry cleanupSlots;
+	private TypedSlotAdapters slotAdapters;
 	private LoweringContext context;
 	private CTypeLowerer cTypes;
 	private ManagedLifetimeLowerer lifetime;
 
-	public CycleBoundaryLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, CycleSemantics cycles, CleanupSlotRegistry cleanupSlots, LoweringContext context, CTypeLowerer cTypes, ManagedLifetimeLowerer lifetime) {
+	public CycleBoundaryLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, CycleSemantics cycles, TypedSlotAdapters slotAdapters, LoweringContext context, CTypeLowerer cTypes, ManagedLifetimeLowerer lifetime) {
 		self.analyzed = analyzed;
 		self.managedValues = managedValues;
 		self.cycles = cycles;
-		self.cleanupSlots = cleanupSlots;
+		self.slotAdapters = slotAdapters;
 		self.context = context;
 		self.cTypes = cTypes;
 		self.lifetime = lifetime;
@@ -219,7 +217,7 @@ class CycleBoundaryLowerer {
 		if (canonical == null) { return; }
 		Node resolved = canonical;
 		/* The adapter accesses the field's declared storage; the descriptor uses its canonical type. */
-		string access = self.cleanupSlots.ensureArcSlotAdapter(self.cTypes.lower(typeExpr));
+		string access = self.slotAdapters.ensureArcSlotAdapter(self.cTypes.lower(typeExpr));
 		Vector<IRNode> arguments = [];
 		arguments.push(IRNode.cast("volatile void*", IRNode.addressOf(slot)));
 		arguments.push(IRNode.functionReference(access));
@@ -335,7 +333,7 @@ class CycleBoundaryLowerer {
 		visitor.archiveExport = true;
 		/* Its traversal callback is the runtime's own visitor, which cannot
 		 * raise: never guarded (D12). */
-		if (self.lifetime.errorReturn) { visitor.role = "visit"; }
+		visitor.role = "visit";
 		visitor.params.push(IRParam("void*", "object"));
 		visitor.params.push(IRParam("__btrc_field_visit_fn", "fn"));
 		visitor.params.push(IRParam("void*", "context"));
@@ -475,23 +473,18 @@ class CycleBoundaryLowerer {
 		return self.containsTopologyMutation(node, aliases);
 	}
 
-	private Vector<IRNode> collectionEpilogue(string token, string marker) {
+	private Vector<IRNode> collectionEpilogue(string token) {
 		Vector<IRNode> output = [];
 		if (token != "") {
 			Vector<IRNode> completeArguments = [];
 			completeArguments.push(IRNode.cast("void* volatile*", IRNode.addressOf(IRNode.variable(token))));
 			output.push(IRNode.expressionStatement(IRNode.call("__btrc_arc_topology_complete", completeArguments)));
 		}
-		if (marker != "") {
-			Vector<IRNode> discardArguments = [];
-			discardArguments.push(IRNode.variable(marker));
-			output.push(IRNode.expressionStatement(IRNode.call("__btrc_discard_cleanups_to", discardArguments)));
-		}
 		return output;
 	}
 
-	private void appendCollectionEpilogue(Vector<IRNode> output, string token, string marker) {
-		Vector<IRNode> epilogue = self.collectionEpilogue(token, marker);
+	private void appendCollectionEpilogue(Vector<IRNode> output, string token) {
+		Vector<IRNode> epilogue = self.collectionEpilogue(token);
 		int index = 0;
 		while (index < epilogue.length) {
 			output.push(epilogue.get(index));
@@ -499,48 +492,43 @@ class CycleBoundaryLowerer {
 		}
 	}
 
-	private void rewriteNestedCollectionReturns(IRFunction definition, IRNode node, string token, string marker, string returnRuntimeType) {
+	private void rewriteNestedCollectionReturns(IRFunction definition, IRNode node, string token) {
 		if (node.kind == IRK_BLOCK) {
-			self.rewriteCollectionReturns(definition, node, token, marker, returnRuntimeType);
+			self.rewriteCollectionReturns(definition, node, token);
 		} else if (node.kind == IRK_IF) {
-			self.rewriteCollectionReturns(definition, ((IRControlPayload)node.payload).thenBlock, token, marker, returnRuntimeType);
+			self.rewriteCollectionReturns(definition, ((IRControlPayload)node.payload).thenBlock, token);
 			if (((IRControlPayload)node.payload).elseBlock != null) {
-				self.rewriteCollectionReturns(definition, ((IRControlPayload)node.payload).elseBlock, token, marker, returnRuntimeType);
+				self.rewriteCollectionReturns(definition, ((IRControlPayload)node.payload).elseBlock, token);
 			}
 		} else if (node.kind == IRK_WHILE || node.kind == IRK_DO_WHILE || node.kind == IRK_FOR) {
-			self.rewriteCollectionReturns(definition, ((IRControlPayload)node.payload).body, token, marker, returnRuntimeType);
+			self.rewriteCollectionReturns(definition, ((IRControlPayload)node.payload).body, token);
 		} else if (node.kind == IRK_SWITCH) {
 			int index = 0;
 			while (index < node.args().length) {
-				self.rewriteCollectionReturns(definition, node.args().get(index), token, marker, returnRuntimeType);
+				self.rewriteCollectionReturns(definition, node.args().get(index), token);
 				index = index + 1;
 			}
 		} else if (node.kind == IRK_CASE) {
-			self.rewriteCollectionReturns(definition, node, token, marker, returnRuntimeType);
+			self.rewriteCollectionReturns(definition, node, token);
 		}
 	}
 
-	private void rewriteCollectionReturns(IRFunction definition, IRNode block, string token, string marker, string returnRuntimeType) {
+	private void rewriteCollectionReturns(IRFunction definition, IRNode block, string token) {
 		block.requirePayload(IR_PAYLOAD_CONTROL_SEQUENCE);
 		Vector<IRNode> rewritten = [];
 		int index = 0;
 		while (index < block.stmts().length) {
 			IRNode statement = block.stmts().get(index);
-			self.rewriteNestedCollectionReturns(definition, statement, token, marker, returnRuntimeType);
+			self.rewriteNestedCollectionReturns(definition, statement, token);
 			if (statement.kind == IRK_RETURN) {
 				if (((IRValuePayload)statement.payload).value != null) {
 					string result = self.context.freshTemporary(token != "" ? "__btrc_topology_return" : "__btrc_cycle_owner");
 					IRNode declaration = IRNode.variableDeclaration(definition.returnType, result, ((IRValuePayload)statement.payload).value);
 					((IRDeclarationPayload)declaration.payload).isCycleReturnTemp = true;
 					rewritten.push(declaration);
-					/* The original return already left its try frames and transferred
-					 * its local owner. Protect it through completion and the final drain. */
-					if (marker != "" && returnRuntimeType != "") {
-						rewritten.push(IRNode.expressionStatement(self.lifetime.registerCleanupSlot(declaration, returnRuntimeType)));
-					}
 					((IRValuePayload)statement.payload).value = IRNode.variable(result);
 				}
-				self.appendCollectionEpilogue(rewritten, token, marker);
+				self.appendCollectionEpilogue(rewritten, token);
 			}
 			rewritten.push(statement);
 			index = index + 1;
@@ -548,19 +536,12 @@ class CycleBoundaryLowerer {
 		((IRControlPayload)block.payload).stmtsStorage = rewritten;
 	}
 
-	private Vector<IRNode> collectionPrologue(string token, string marker, bool cleanupEnabled) {
+	private Vector<IRNode> collectionPrologue(string token) {
 		Vector<IRNode> output = [];
-		if (cleanupEnabled) {
-			Vector<IRNode> markArguments = [];
-			output.push(IRNode.variableDeclaration("int", marker, IRNode.call("__btrc_cleanup_mark", markArguments)));
-		}
 		if (token == "") { return output; }
 		Vector<IRNode> beginArguments = [];
 		IRNode tokenDeclaration = IRNode.variableDeclaration("void*", token, IRNode.call("__btrc_arc_topology_begin", beginArguments));
 		output.push(tokenDeclaration);
-		if (cleanupEnabled) {
-			output.push(IRNode.expressionStatement(self.cleanupSlots.registerSlot(self.context, tokenDeclaration, IRNode.functionReference("__btrc_arc_topology_cleanup"), null, true)));
-		}
 		return output;
 	}
 
@@ -570,33 +551,19 @@ class CycleBoundaryLowerer {
 		/* Under error returns no runtime marker exists: the topology token is
 		 * a slot the frame exit releases, and nothing between an owned return
 		 * value and its return can raise, so that value needs no protection. */
-		bool cleanupEnabled = self.context.exceptionsAreEnabled() && !self.lifetime.errorReturn;
-		Node? returnType = self.cTypes.resolveBodyType(self.context.currentReturnType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
-		string returnRuntimeType = self.context.currentReturnOwned && self.managedValues.isManaged(returnType) ? self.managedValues.runtimeType(returnType) : "";
-		if (!topology && !(self.context.hasBatchedCycleRelease && cleanupEnabled && returnRuntimeType != "")) { return false; }
-		string token = topology ? self.context.freshTemporary("__btrc_topology_scope") : "";
-		string marker = cleanupEnabled ? self.context.freshTemporary(topology ? "__btrc_topology_cleanup" : "__btrc_cycle_cleanup") : "";
+		if (!topology) { return false; }
+		string token = self.context.freshTemporary("__btrc_topology_scope");
 		if (topology) {
 			self.context.referenceHelper("__btrc_arc_topology_begin");
 			self.context.referenceHelper("__btrc_arc_topology_complete");
-			if (self.lifetime.errorReturn) {
-				self.context.referenceHelper("__btrc_arc_topology_cleanup");
-				self.lifetime.declareFrameSlot(definition.name, token, "void*", "__btrc_arc_topology_cleanup");
-			}
+			self.context.referenceHelper("__btrc_arc_topology_cleanup");
+			self.lifetime.declareFrameSlot(definition.name, token, "void*", "__btrc_arc_topology_cleanup");
 		}
-		if (cleanupEnabled) {
-			self.context.referenceHelper("__btrc_cleanup_mark");
-			self.context.referenceHelper("__btrc_discard_cleanups_to");
-			if (topology) {
-				self.context.referenceHelper("__btrc_register_direct_cleanup");
-				self.context.referenceHelper("__btrc_arc_topology_cleanup");
-			}
-		}
-		self.rewriteCollectionReturns(definition, definition.body, token, marker, returnRuntimeType);
+		self.rewriteCollectionReturns(definition, definition.body, token);
 		if (IRStatementSequence(definition.body.stmts()).mayFallThrough()) {
-			self.appendCollectionEpilogue(definition.body.stmts(), token, marker);
+			self.appendCollectionEpilogue(definition.body.stmts(), token);
 		}
-		Vector<IRNode> body = self.collectionPrologue(token, marker, cleanupEnabled);
+		Vector<IRNode> body = self.collectionPrologue(token);
 		int index = 0;
 		while (index < definition.body.stmts().length) {
 			body.push(definition.body.stmts().get(index));

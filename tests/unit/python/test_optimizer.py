@@ -90,7 +90,7 @@ def test_native_methods_root_c_dependencies_without_c_entrypoints():
                     [
                         IRExprStmt(IRCall("releaseContext", [IRVar("generation")])),
                         IRExprStmt(IRCall("nativeReleased")),
-                        IRExprStmt(IRCall("__btrc_try_state_cleanup")),
+                        IRExprStmt(IRCall("__btrc_arc_thread_state_cleanup")),
                         IRExprStmt(IRVar("nativeSurface__gpu")),
                     ]
                 ),
@@ -123,7 +123,7 @@ def test_native_methods_root_c_dependencies_without_c_entrypoints():
     assert {value.name for value in module.function_decls} == {"releaseContext", "nativeReleased"}
     assert [value.name for value in module.global_decls] == ["generation"]
     assert [value.name for value in module.typedef_defs] == ["ContextState"]
-    assert "__btrc_try_state_cleanup" in {value.name for value in module.helper_decls}
+    assert "__btrc_arc_thread_state_cleanup" in {value.name for value in module.helper_decls}
     assert module.objective_c_classes == [context]
     assert [value.name for value in module.gpu_module.entries] == ["nativeSurface"]
 
@@ -623,8 +623,8 @@ def test_dead_runtime_object_reference_does_not_retain_catalog_provider():
 
 def test_adapters_are_ordered_and_numbered_by_first_use():
     """A family follows the first function that names each member, not creation order."""
-    take_late = _fn("__btrc_cleanup_take_1")
-    take_early = _fn("__btrc_cleanup_take_7")
+    take_late = _fn("__btrc_mutex_value_access_1")
+    take_early = _fn("__btrc_mutex_value_access_7")
     main = _fn(
         "main",
         [
@@ -632,28 +632,28 @@ def test_adapters_are_ordered_and_numbered_by_first_use():
             IRExprStmt(expr=IRCall(callee="second", args=[])),
         ],
     )
-    first = _fn("first", [IRExprStmt(expr=IRFunctionRef(name="__btrc_cleanup_take_7"))])
-    second = _fn("second", [IRExprStmt(expr=IRFunctionRef(name="__btrc_cleanup_take_1"))])
+    first = _fn("first", [IRExprStmt(expr=IRFunctionRef(name="__btrc_mutex_value_access_7"))])
+    second = _fn("second", [IRExprStmt(expr=IRFunctionRef(name="__btrc_mutex_value_access_1"))])
     module = IRModule(function_defs=[take_late, take_early, main, first, second])
 
     IROptimizer(module).optimize()
 
     names = [function.name for function in module.function_defs]
-    assert names[:2] == ["__btrc_cleanup_take_1", "__btrc_cleanup_take_2"]
+    assert names[:2] == ["__btrc_mutex_value_access_1", "__btrc_mutex_value_access_2"]
     assert module.function_defs[0] is take_early
     assert module.function_defs[1] is take_late
-    assert first.body.stmts[0].expr.name == "__btrc_cleanup_take_1"
-    assert second.body.stmts[0].expr.name == "__btrc_cleanup_take_2"
+    assert first.body.stmts[0].expr.name == "__btrc_mutex_value_access_1"
+    assert second.body.stmts[0].expr.name == "__btrc_mutex_value_access_2"
 
 
 def test_adapter_positions_are_filled_family_by_family():
     """Interleaved families settle into the family order, keeping their positions."""
-    take = _fn("__btrc_cleanup_take_3")
+    take = _fn("__btrc_mutex_value_access_3")
     access = _fn("__btrc_arc_slot_access_2")
     main = _fn(
         "main",
         [
-            IRExprStmt(expr=IRFunctionRef(name="__btrc_cleanup_take_3")),
+            IRExprStmt(expr=IRFunctionRef(name="__btrc_mutex_value_access_3")),
             IRExprStmt(expr=IRFunctionRef(name="__btrc_arc_slot_access_2")),
         ],
     )
@@ -663,7 +663,7 @@ def test_adapter_positions_are_filled_family_by_family():
 
     assert [function.name for function in module.function_defs] == [
         "__btrc_arc_slot_access_1",
-        "__btrc_cleanup_take_1",
+        "__btrc_mutex_value_access_1",
         "main",
     ]
 

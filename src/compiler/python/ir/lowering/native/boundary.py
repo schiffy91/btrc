@@ -85,8 +85,7 @@ class NativeBoundaryLowerer:
     def thread_token(self) -> IRAddressOf:
         """The address that names this thread to an adapter (section 2.2): a field
         of the thread-local record, under error returns its pending flag."""
-        field = "error_pending" if self._session.module.error_return else "try_top"
-        return IRAddressOf(expr=IRFieldAccess(obj=IRVar(name="__btrc_tls"), field=field))
+        return IRAddressOf(expr=IRFieldAccess(obj=IRVar(name="__btrc_tls"), field="error_pending"))
 
     def unique_resource(self, name):
         resource = self.native_resources.get(name)
@@ -120,43 +119,13 @@ class NativeBoundaryLowerer:
         )
 
     def throw_call(self, message) -> IRCall:
-        helper = "__btrc_error_raise" if self._session.module.error_return else "__btrc_throw"
+        helper = "__btrc_error_raise"
         self._session.require_helper(helper)
-        return IRCall(helper, [message], helper_ref=helper, never_returns=not self._session.module.error_return)
+        return IRCall(helper, [message], helper_ref=helper)
 
     def protect_slot(self, declaration, value_type, release: str = "") -> IRBlock | IRExprStmt:
         """Protect the claim the adapter owns from this point until it clears or transfers the slot."""
-        if self._session.module.error_return:
-            return self._exceptions.native_slot(declaration, value_type, release)
-        call = self._lifetime.register_cleanup_slot(declaration, value_type)
-        if release:
-            call.args[2] = IRFunctionRef(release)
-        return IRExprStmt(call)
-
-    def native_cleanup_scope(self, parameters, statements):
-        if self._session.module.error_return:
-            return [IRBlock()]
-        marker = "__btrc_native_cleanup_mark"
-        while any(parameter.name == marker for parameter in parameters):
-            marker += "_"
-        self._session.require_helper("__btrc_cleanup_mark")
-        self._session.require_helper("__btrc_discard_cleanups_to")
-        statements.append(
-            IRVarDecl(
-                c_type=CType(text="int"),
-                name=marker,
-                init=IRCall(callee="__btrc_cleanup_mark", args=[], helper_ref="__btrc_cleanup_mark"),
-            )
-        )
-        return [
-            IRExprStmt(
-                expr=IRCall(
-                    callee="__btrc_discard_cleanups_to",
-                    args=[IRVar(name=marker)],
-                    helper_ref="__btrc_discard_cleanups_to",
-                )
-            )
-        ]
+        return self._exceptions.native_slot(declaration, value_type, release)
 
     def native_lease(
         self, index, value_type, argument, parameters, statements, releases, owned=False, locals=None, attachment=False
@@ -286,7 +255,6 @@ class NativeBoundaryLowerer:
         receiver = IRFieldAccess(obj=context, field="receiver", arrow=True)
         body = []
         releases = []
-        cleanup = []
         arguments = [IRVar(name=parameter.name) for parameter in parameters]
         for index, value_type in enumerate(value_types):
             info = self._analyzed.class_table.get(value_type.base)
@@ -296,8 +264,6 @@ class NativeBoundaryLowerer:
                 body.append(
                     self.native_null_guard(arguments[index], f"Native callback {function}: null argument {index}")
                 )
-            if not cleanup:
-                cleanup = self.native_cleanup_scope(parameters, body)
             arguments[index] = self.native_lease(index, value_type, arguments[index], parameters, body, releases)
         call = IRCall(
             callee=f"{callback.interface}_invoke",
@@ -312,8 +278,6 @@ class NativeBoundaryLowerer:
             else [IRVarDecl(c_type=result_type, name="__btrc_callback_result", init=call)]
         )
         body.extend(releases)
-        body.extend(cleanup)
-        body.extend(self._exceptions.leave_callback())
         body.append(IRReturn(value=None if result_type.text == "void" else IRVar(name="__btrc_callback_result")))
         self._session.module.function_decls.append(
             IRFunctionDecl(name=name, return_type=result_type, params=parameters, is_static=True)
@@ -685,7 +649,6 @@ class NativeBoundaryLowerer:
                 [
                     IRExprStmt(IRCall(f"{context_symbol}_isOpen", [context])),
                     IRExprStmt(action),
-                    *self._exceptions.leave_callback(),
                 ]
             )
             self._session.module.function_defs.append(
@@ -778,7 +741,6 @@ class NativeBoundaryLowerer:
         )
         receiver = IRVar(receiver_slot.name)
         body = []
-        cleanup = self.native_cleanup_scope(parameters, body)
         for index in callback.callback_context_indices:
             if index != context_index:
                 guard = self.native_null_guard(
@@ -857,8 +819,6 @@ class NativeBoundaryLowerer:
                 *[IRExprStmt(value) for value in release],
                 *([IRExprStmt(IRCall(f"{context_symbol}_complete", [context]))] if callback.one_shot else []),
                 *([IRExprStmt(self._lifetime.release_value(context, context_type))] if consume_native_claim else []),
-                *cleanup,
-                *self._exceptions.leave_callback(),
             ]
         )
         if returns_value:

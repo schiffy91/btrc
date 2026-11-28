@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Process entry point for the btrc Python compiler."""
 
-import os
 import sys
 
 from .application.compiler import Compiler
@@ -38,8 +37,6 @@ def main() -> int:
     return CompilerCommand(
         compiler,
         file_io=CompilerFileIO(publication=CompilerOutputPublication()),
-        # The exception-lowering switch is read here, at the process entry, and nowhere else.
-        error_return=os.environ.get("BTRC_ERROR_RETURN"),
     ).run(arguments)
 
 

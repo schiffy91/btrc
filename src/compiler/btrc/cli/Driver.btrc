@@ -2078,15 +2078,11 @@ class BtrccDriver {
 	private ISHA256Digest? artifactDigestProvider;
 	private IWorkerPoolFactory? workerPools;
 	private GpuMetallibCompiler? gpuMetallibCompiler;
-	/* The value of BTRC_ERROR_RETURN as the process entry read it. */
-	private string errorReturnSetting;
 
-	/* Host capabilities: the native header reader, an SDK digest and, where
-	 * the host can fork, module-unit worker processes. `errorReturnSetting`
-	 * is the exception-lowering switch, which each process entry reads from
-	 * the environment and nothing else does. */
-	public BtrccDriver(Vector<string> arguments, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, ISHA256Digest? artifactDigestProvider = null, IWorkerPoolFactory? workerPools = null, string errorReturnSetting = "", GpuMetallibCompiler? gpuMetallibCompiler = null) {
-		self.errorReturnSetting = errorReturnSetting;
+	/* Host capabilities: the native header reader, an SDK digest, module-unit
+	 * worker processes where the host can fork, and the offline Metal library
+	 * compiler where the host has one. */
+	public BtrccDriver(Vector<string> arguments, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, ISHA256Digest? artifactDigestProvider = null, IWorkerPoolFactory? workerPools = null, GpuMetallibCompiler? gpuMetallibCompiler = null) {
 		self.commandLine = BtrccCommandLine(arguments);
 		self.output = BtrccOutput(stdout);
 		self.sourceFiles = FeSourceFileReader();
@@ -2112,17 +2108,6 @@ class BtrccDriver {
 		return self.fail("cannot write standard output");
 	}
 
-	/* Apply the exception-lowering switch to this compile, or say why it
-	 * cannot be applied. The switch exists while the compiler carries two
-	 * lowerings (docs/design/error-return-exceptions.md, sections 4.8 and
-	 * 7.2); unset, empty and 0 keep the setjmp one. The selected ABI is recorded in module and archive artifacts. */
-	private string selectErrorReturn(BtrccOptions options) {
-		string setting = self.errorReturnSetting.isEmpty() ? "1" : self.errorReturnSetting;
-		if (setting != "0" && setting != "1") { return "BTRC_ERROR_RETURN must be 0 or 1"; }
-		options.errorReturn = setting == "1";
-		return "";
-	}
-
 	public int run() {
 		BtrccOptions options = self.commandLine.parse();
 		if (!options.valid) {
@@ -2135,11 +2120,6 @@ class BtrccDriver {
 			string targetDiagnostic = self.commandLine.selectTarget(options);
 			if (!targetDiagnostic.isEmpty()) {
 				fprintf(stderr, "error: %s\n", targetDiagnostic);
-				return 1;
-			}
-			string errorReturnDiagnostic = self.selectErrorReturn(options);
-			if (!errorReturnDiagnostic.isEmpty()) {
-				fprintf(stderr, "error: %s\n", errorReturnDiagnostic);
 				return 1;
 			}
 			/* A package build embeds the payloads `auto` selects. */
@@ -2174,7 +2154,7 @@ class BtrccDriver {
 		}
 		if (options.buildPackageGiven) {
 			Compiler packageCompiler = Compiler(grammar, dataPaths.stdlib, self.sourceFiles, self.nativeHeaderReader, null, null, self.workerPools, packageArchive);
-			BtrccCompilationResult built = packageCompiler.buildPackageArchive(options.buildPackage, options.outputPath, options.target, options.errorReturn);
+			BtrccCompilationResult built = packageCompiler.buildPackageArchive(options.buildPackage, options.outputPath, options.target);
 			if (!built.success) {
 				fprintf(stderr, "%s\n", built.diagnostic);
 				return 1;

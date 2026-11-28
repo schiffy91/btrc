@@ -18,7 +18,6 @@ ROOTS = {
     "__btrc_arc_abandon",
     "__btrc_arc_reverse_proves_live",
     "__btrc_collect_cycles_once",
-    "__btrc_mark_destroyed",
     "__btrc_suspect",
 }
 RUNTIME_CATALOG = RuntimeHelperCatalog()
@@ -33,7 +32,6 @@ FAILURE_CASES = {
     "reverse-bytes": "btrc: reverse byte boundary\n",
     "suspect-capacity": "btrc: suspect capacity boundary\n",
     "suspect-bytes": "btrc: suspect byte boundary\n",
-    "destroyed-state": "btrc: invalid destroyed tracking capacity\n",
 }
 
 
@@ -74,23 +72,11 @@ def test_cycle_allocations_compute_checked_bytes_before_use() -> None:
         assert "__btrc_safe_calloc" in helper.depends_on
         assert "__btrc_safe_realloc" in helper.depends_on
 
-    for helper_name, capacity, size_check, allocation in (
-        (
-            "__btrc_arc_abandon",
-            "__btrc_tls.abandon_cap > INT_MAX / 2",
-            "(size_t)cap > SIZE_MAX / sizeof(void*)",
-            "__btrc_safe_realloc",
-        ),
-        (
-            "__btrc_mark_destroyed",
-            "__btrc_tls.destroyed_cap > INT_MAX / 2",
-            "(size_t)new_cap > SIZE_MAX / sizeof(void*)",
-            "__btrc_safe_realloc",
-        ),
-    ):
-        helper_source = CYCLES[helper_name].c_source
-        assert helper_source.index(capacity) < helper_source.index(size_check)
-        assert helper_source.index(size_check) < helper_source.index(allocation)
+    abandon = CYCLES["__btrc_arc_abandon"].c_source
+    assert abandon.index("__btrc_tls.abandon_cap > INT_MAX / 2") < abandon.index(
+        "(size_t)cap > SIZE_MAX / sizeof(void*)"
+    )
+    assert abandon.index("(size_t)cap > SIZE_MAX / sizeof(void*)") < abandon.index("__btrc_safe_realloc")
 
 
 def test_selfhost_capacity_dependencies_match_checked_allocators() -> None:

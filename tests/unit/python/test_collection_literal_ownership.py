@@ -218,9 +218,10 @@ def test_throwing_later_literal_leaf_unwinds_earlier_owned_leaf(tmp_path: Path, 
     """)
     main = generated[generated.index("int main(void)") :]
     first = main.index("= Box_new()")
-    protection = main.index("__btrc_register_cleanup", first)
-    later = main.index("= fail()", protection)
+    later = main.index("= fail()", first)
+    guard = main.index("->error_pending", later)
+    release = main.index("__btrc_arc_release", guard)
 
     assert main.count("= fail()") == 1
-    assert first < protection < later
+    assert first < later < guard < release
     _compile_and_run(generated, tmp_path, c_compiler, "collection_literal_unwind")

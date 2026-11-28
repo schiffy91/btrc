@@ -132,7 +132,7 @@ class StdlibArchiveManifest:
         return (
             isinstance(manifest, dict)
             and set(manifest) == self._FIELDS
-            and isinstance(manifest.get("error_return"), bool)
+            and manifest.get("error_return") is True
             and manifest.get("schema") == self.SCHEMA
             and isinstance(manifest.get("stdlib_source"), str)
             and isinstance(manifest.get("target"), str)

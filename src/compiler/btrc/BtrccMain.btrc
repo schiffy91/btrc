@@ -1,9 +1,8 @@
 /* Production self-hosted compiler process entry point. */
 
 import Library.System.Concurrency.HostWorkerPools;
-import Library.System.Platform;
 
 import ./cli/Driver.btrc;
 import ./frontend/NativeHeaderProcess.btrc;
 
-int main(Vector<string> arguments) { return BtrccDriver(arguments, FeNativeHeaderProcess.read, null, HostWorkerPools(), Environment.get("BTRC_ERROR_RETURN", "")).run(); }
+int main(Vector<string> arguments) { return BtrccDriver(arguments, FeNativeHeaderProcess.read, null, HostWorkerPools()).run(); }
