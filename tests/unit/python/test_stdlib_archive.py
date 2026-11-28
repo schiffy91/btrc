@@ -177,7 +177,7 @@ def test_archive_manifest_roundtrip_preserves_typed_declarations():
         "target_spec": sa.TARGET_SPEC_FINGERPRINT,
         "toolchain": "test",
     }
-    assert manifest["schema"] == sa.MANIFEST_SCHEMA == 6
+    assert manifest["schema"] == sa.MANIFEST_SCHEMA == 7
     assert archive.repository.manifest.valid(manifest)
     assert set(manifest["artifacts"]) == {sa.HEADER_NAME, sa.IMPL_NAME}
 

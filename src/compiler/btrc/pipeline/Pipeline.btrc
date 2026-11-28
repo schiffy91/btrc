@@ -278,6 +278,8 @@ class StdlibArchiveAdapter {
 		result.set("helpers", StdlibArchiveAdapter.sortedNames(module.runtimeHelperNames));
 		result.set("global_decl_names", StdlibArchiveAdapter.sortedNames(globals));
 		result.set("shared_helpers", StdlibArchiveAdapter.sortedNames(sharedHelpers));
+		result.set("error_return", JSONValue.makeBool(module.errorReturn));
+		result.set("effect_clauses", StdlibArchiveAdapter.sortedNames(module.archiveErrorClauses));
 		return result;
 	}
 
@@ -288,6 +290,14 @@ class StdlibArchiveAdapter {
 	public int partition(IRModule module, JSONValue manifest, string headerInclude, int includeIndex) {
 		Map<string, bool> types = self.nameSet(manifest.get("types"));
 		Map<string, bool> functions = self.nameSet(manifest.get("functions"));
+		if (manifest.get("error_return").asBool() != module.errorReturn) { throw "precompiled archive uses a different exception ABI; rebuild it for this compilation"; }
+		Map<IRNode, string>? refs = module.archiveEntryRefs;
+		if (refs != null) {
+			for node in refs.keys() {
+				string entry = refs.get(node);
+				if (functions.has(entry)) { node.name = entry; }
+			}
+		}
 		Map<string, bool> functionDeclarations = self.nameSet(manifest.get("function_declarations"));
 		Map<string, bool> globals = self.nameSet(manifest.get("global_decl_names"));
 		Map<string, bool> helpers = self.nameSet(manifest.get("helpers"));
@@ -710,7 +720,7 @@ class CompilerPipeline {
 	/* Compile and publish one BTRC package into a linkable archive (mirrors
 	 * CompilationPipeline.build_package_archive). A successful result's output
 	 * is the completion message. */
-	public BtrccCompilationResult buildPackageArchive(string packageDir, string outDir, string target) {
+	public BtrccCompilationResult buildPackageArchive(string packageDir, string outDir, string target, bool errorReturn = false) {
 		FeCanonicalPath.reset();
 		string packageRoot = PathTools.absolute(packageDir);
 		string manifestPath = PathTools.join(packageRoot, "btrc.toml");
@@ -746,6 +756,7 @@ class CompilerPipeline {
 		options.strictImports = true;
 		options.useCache = false;
 		options.runDce = false;
+		options.errorReturn = errorReturn;
 		options.target = target;
 		var input = self.resolve(entrySource, entryPath, options);
 		self.pendingPackage = BtrccPackageBuild(outDir, manifest.name, packageRoot, manifestPath, exports);
@@ -1054,6 +1065,8 @@ class CompilerPipeline {
 		SetjmpSafetyPlanner setjmpSafety = SetjmpSafetyPlanner(setjmpEffects, self.hostedAbi);
 		IROptimizer optimizer = IROptimizer(setjmpSafety, runtimeHelpers, ErrorEffectAnalysis(self.hostedAbi, runtimeHelpers));
 		if (options.irDump == "error-effects") { optimizer.requestErrorEffects(); }
+		optimizer.forArchive = packageBuild != null;
+		if (usesArchive && module.errorReturn) { Map<IRNode, string> refs = {}; module.archiveEntryRefs = refs; }
 		if (usesArchive) { optimizer.optimize(module, false); }
 		else { optimizer.optimize(module, options.runDce); }
 		/* The surviving code may name only hosted names its row declares. An

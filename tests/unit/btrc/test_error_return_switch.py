@@ -332,7 +332,6 @@ def test_every_unit_of_a_split_program_starts_with_the_define(immutable_btrcc: P
     [
         ("yes", (), "BTRC_ERROR_RETURN must be 0 or 1"),
         ("2", (), "BTRC_ERROR_RETURN must be 0 or 1"),
-        ("1", ("--package-archive", "archive"), "BTRC_ERROR_RETURN does not support precompiled archives yet"),
     ],
 )
 def test_btrcc_refuses_what_the_switch_does_not_lower_yet(

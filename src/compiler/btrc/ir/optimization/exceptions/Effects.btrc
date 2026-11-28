@@ -318,6 +318,21 @@ class ErrorEffectAnalysis {
 		return result;
 	}
 
+	public ErrorEffectSolution solveArchive(IRModule module, Vector<ErrorFunctionFlow> flows) {
+		Vector<ErrorClause> rules = [];
+		Map<string, bool> rows = {};
+		for rule in self.clauses(flows) {
+			if (rule.first != "0" && rule.second != "0") { rules.push(rule); rows.put(rule.row(), true); }
+		}
+		module.archiveErrorClauses = rows.keys().sorted();
+		rules.push(ErrorClause("R", "1"));
+		rules.push(ErrorClause("E", "1"));
+		for definition in self.functions(module) {
+			if (definition.role == "interface_dispatch") { rules.push(ErrorClause("I:" + definition.name, "1")); }
+		}
+		return ErrorEffectAnalysis.solveClauses(rules);
+	}
+
 	public ErrorEffectSolution solve(Vector<ErrorFunctionFlow> flows) { return ErrorEffectAnalysis.solveClauses(self.clauses(flows)); }
 
 	/* Unit propagation to the least fixed point, which no clause order changes. */

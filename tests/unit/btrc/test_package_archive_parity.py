@@ -480,3 +480,55 @@ def test_archive_helper_is_compiled_into_the_consumers_shader(immutable_btrcc: P
         wgsl = bytes(int(token, 0) for token in re.findall(r"0x[0-9a-fA-F]+|\d+", payload[1])).decode()
         assert re.search(r"fn \w*scaleWeight\w*\(", wgsl)
         assert wgsl.count("scaleWeight") >= 2  # Helper definition and call in the kernel.
+
+
+def test_archive_keeps_guard_for_consumer_callback(immutable_btrcc: Path, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("BTRC_ERROR_RETURN", "1")
+    monkeypatch.setitem(
+        WORKSPACES,
+        "callback",
+        (
+            "callback_lib",
+            {"Apply": "int apply(CFunction<int, int> f, int x) { return f(x) + 1; }"},
+            """import callback_lib.Apply;
+int risky(int x) { if (x > 0) { throw "archive"; } return x; }
+int main() { try { apply(risky, 1); } catch (string e) { print(e); return 0; } return 1; }""",
+        ),
+    )
+    name, library, main = _write_workspace(tmp_path, "callback")
+    command = CompilerCommand(
+        Compiler(CompilationPipeline(package_archive_repository=PackageArtifactRepository())), error_return="1"
+    )
+    for compiler in ("reference", "selfhost"):
+        archive = tmp_path / compiler
+        source = tmp_path / (compiler + ".c")
+        build = ["--build-package", str(library), "-o", str(archive)]
+        consume = [str(main), "--no-stdlib", "--package-archive", str(archive), "-o", str(source)]
+        for args in (build, consume):
+            if compiler == "reference":
+                assert command.run(args) == 0
+            else:
+                result = _btrcc(immutable_btrcc, *args)
+                assert result.returncode == 0, result.stderr
+        manifest = json.loads((archive / (name + ".manifest")).read_text())
+        assert manifest["error_return"]
+        assert "T:apply\tR\t1" in manifest["effect_clauses"]
+        exe = tmp_path / (compiler + "-app")
+        subprocess.run(
+            [
+                "cc",
+                "-std=c11",
+                "-pedantic-errors",
+                "-I",
+                str(archive),
+                str(source),
+                str(archive / (name + ".c")),
+                "-o",
+                str(exe),
+            ],
+            check=True,
+            capture_output=True,
+            timeout=TOOL_TIMEOUT,
+        )
+        ran = subprocess.run([str(exe)], capture_output=True, text=True, timeout=TOOL_TIMEOUT)
+        assert (ran.returncode, ran.stdout) == (0, "archive\n"), ran.stderr

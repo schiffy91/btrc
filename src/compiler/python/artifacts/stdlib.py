@@ -84,11 +84,12 @@ class StdlibArchiveManifest:
     # canonical label, and the fingerprint of the targets.toml that defined
     # the row: the archive holds emitted C, whose widths and hosted names
     # follow the row (platform-target-contract.md §1.8, §6.2).
-    SCHEMA = 6
+    SCHEMA = 7
     MAX_BYTES = 16 * 1024 * 1024
     MAX_ARTIFACT_BYTES = 512 * 1024 * 1024
     ARTIFACT_NAMES = ("btrc_stdlib.h", "btrc_stdlib.c")
     LIST_FIELDS = (
+        "effect_clauses",
         "function_declarations",
         "functions",
         "global_decl_names",
@@ -100,6 +101,7 @@ class StdlibArchiveManifest:
     _FIELDS = frozenset(
         {
             "artifacts",
+            "error_return",
             "schema",
             "stdlib_source",
             "target",
@@ -130,6 +132,7 @@ class StdlibArchiveManifest:
         return (
             isinstance(manifest, dict)
             and set(manifest) == self._FIELDS
+            and isinstance(manifest.get("error_return"), bool)
             and manifest.get("schema") == self.SCHEMA
             and isinstance(manifest.get("stdlib_source"), str)
             and isinstance(manifest.get("target"), str)

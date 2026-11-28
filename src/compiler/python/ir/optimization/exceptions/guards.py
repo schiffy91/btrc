@@ -231,6 +231,8 @@ class ErrorGuardPruner:
             ]
             for node in module.walk():
                 if isinstance(node, IRFunctionRef) and node.name in aliases:
+                    if self._module.archive_entry_refs is not None:
+                        self._module.archive_entry_refs.append((node, node.name))
                     node.name = aliases[node.name]
                 elif isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee in aliases:
                     node.callee = aliases[node.callee]

@@ -2172,14 +2172,11 @@ class BtrccDriver {
 	/* Apply the exception-lowering switch to this compile, or say why it
 	 * cannot be applied. The switch exists while the compiler carries two
 	 * lowerings (docs/design/error-return-exceptions.md, sections 4.8 and
-	 * 7.2); unset, empty and 0 keep the setjmp one. A module-unit program and
-	 * a precompiled archive would link units of both lowerings against one
-	 * runtime, so each is refused until it is lowered under the switch too. */
+	 * 7.2); unset, empty and 0 keep the setjmp one. The selected ABI is recorded in module and archive artifacts. */
 	private string selectErrorReturn(BtrccOptions options) {
 		string setting = self.errorReturnSetting.isEmpty() ? "0" : self.errorReturnSetting;
 		if (setting != "0" && setting != "1") { return "BTRC_ERROR_RETURN must be 0 or 1"; }
 		if (setting == "0") { return ""; }
-		if (options.buildPackageGiven || options.packageArchives.length > 0) { return "BTRC_ERROR_RETURN does not support precompiled archives yet"; }
 		options.errorReturn = true;
 		return "";
 	}
@@ -2235,7 +2232,7 @@ class BtrccDriver {
 		}
 		if (options.buildPackageGiven) {
 			Compiler packageCompiler = Compiler(grammar, dataPaths.stdlib, self.sourceFiles, self.nativeHeaderReader, null, null, self.workerPools, packageArchive);
-			BtrccCompilationResult built = packageCompiler.buildPackageArchive(options.buildPackage, options.outputPath, options.target);
+			BtrccCompilationResult built = packageCompiler.buildPackageArchive(options.buildPackage, options.outputPath, options.target, options.errorReturn);
 			if (!built.success) {
 				fprintf(stderr, "%s\n", built.diagnostic);
 				return 1;
