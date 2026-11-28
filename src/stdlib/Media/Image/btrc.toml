@@ -15,7 +15,7 @@ module = "SystemImageDecoder"
 implementation = "Apple.SystemImageDecoderProvider"
 os = ["macos", "ios"]
 
-# The other systems decode through BTRC's PNG, JPEG and linear TIFF16 codecs.
+# The other systems decode through BTRC's PNG, JPEG and linear TIFF codecs.
 [[package.providers]]
 module = "SystemImageDecoder"
 implementation = "Portable.SystemImageDecoderProvider"

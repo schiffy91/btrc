@@ -12,7 +12,7 @@
 //! CoreVideo, Foundation and Vision.
 //!
 //! On Linux, Windows and Android the provider uses btrc's own codecs through
-//! `PortableEncodedImageDecoder`, `PNG`, `JPEG` and a linear TIFF16 codec;
+//! `PortableEncodedImageDecoder`, `PNG`, `JPEG` and a linear TIFF codec;
 //! each member says what changes. Every member is static and synchronous, and
 //! decoding and encoding throw when they fail.
 
@@ -86,13 +86,13 @@ class DecodedPhoto {
 	/// it.
 	public FloatImage image;
 	/// The width of the full-size image, before any scaling: upright on macOS and
-	/// iOS, as stored elsewhere.
+	/// iOS and for portable TIFF. Other portable formats report stored dimensions.
 	public int originalWidth;
 	/// The height of the full-size image, before any scaling: upright on macOS and
-	/// iOS, as stored elsewhere.
+	/// iOS and for portable TIFF. Other portable formats report stored dimensions.
 	public int originalHeight;
 	/// The EXIF orientation the file declares, 1 to 8, already applied to `image`
-	/// on macOS and iOS; the portable provider always reports 1.
+	/// on macOS and iOS and for portable TIFF. Other portable formats report 1.
 	public int orientation;
 	/// Whether the decoded float pixels use linear Rec. 2020 primaries.
 	public bool isWideGamut;
@@ -155,17 +155,17 @@ class ImageCodec {
 	/// @throws "Apple ImageIO failed to decode linear image" on macOS and iOS when
 	/// ImageIO cannot decode the bytes
 	/// @throws a decode error on Linux, Windows and
-	/// Android when the bytes are outside the supported PNG, JPEG, DDS and linear TIFF16 formats, exceed
+	/// Android when the bytes are outside the supported PNG, JPEG, DDS and linear TIFF formats, exceed
 	/// the limit of 256 MiB, 32,768 pixels a side or 250 million pixels, or decoding fails
-	/// @platform linux partial Decodes PNG, JPEG, DDS and uncompressed linear TIFF16.
+	/// @platform linux partial Decodes PNG, JPEG, DDS and strip-based linear TIFF.
 	/// Assumes sRGB primaries and converts to Rec. 2020 on request. Scaling uses nearest
-	/// neighbour. EXIF orientation, embedded ICC profiles and HDR gain maps are ignored.
-	/// @platform windows partial Decodes PNG, JPEG, DDS and uncompressed linear TIFF16.
+	/// neighbour. TIFF orientation is applied. JPEG orientation, ICC profiles and HDR gain maps are ignored.
+	/// @platform windows partial Decodes PNG, JPEG, DDS and strip-based linear TIFF.
 	/// Assumes sRGB primaries and converts to Rec. 2020 on request. Scaling uses nearest
-	/// neighbour. EXIF orientation, embedded ICC profiles and HDR gain maps are ignored.
-	/// @platform android partial Decodes PNG, JPEG, DDS and uncompressed linear TIFF16.
+	/// neighbour. TIFF orientation is applied. JPEG orientation, ICC profiles and HDR gain maps are ignored.
+	/// @platform android partial Decodes PNG, JPEG, DDS and strip-based linear TIFF.
 	/// Assumes sRGB primaries and converts to Rec. 2020 on request. Scaling uses nearest
-	/// neighbour. EXIF orientation, embedded ICC profiles and HDR gain maps are ignored.
+	/// neighbour. TIFF orientation is applied. JPEG orientation, ICC profiles and HDR gain maps are ignored.
 	class DecodedPhoto decodeLinear(Bytes encoded, int maxEdge = 0, bool linearRec2020 = false) { return ImageCodecProvider.decodeLinear(encoded, maxEdge, linearRec2020); }
 
 	/// Decodes a photo to straight 8-bit sRGB RGBA.
@@ -184,7 +184,7 @@ class ImageCodec {
 	/// @throws "Apple ImageIO failed to decode RGBA8 image" on macOS and iOS when
 	/// ImageIO cannot decode the bytes
 	/// @throws a decode error on Linux, Windows and
-	/// Android when the bytes are outside the supported PNG, JPEG, DDS and linear TIFF16 formats, exceed
+	/// Android when the bytes are outside the supported PNG, JPEG, DDS and linear TIFF formats, exceed
 	/// the limit of 256 MiB, 32,768 pixels a side or 250 million pixels, or decoding fails
 	/// @platform macos partial Pixels pass through a premultiplied 8-bit bitmap,
 	/// so a partly transparent pixel's colour is rounded (more coarsely the lower
@@ -194,16 +194,16 @@ class ImageCodec {
 	/// a partly transparent pixel's colour is rounded (more coarsely the lower its
 	/// alpha) and a fully transparent pixel comes back as 0, 0, 0, 0. Use
 	/// `PNG.decode` where exact stored values matter.
-	/// @platform linux partial Decodes PNG, JPEG, DDS and uncompressed linear TIFF16. The EXIF
-	/// orientation is not applied (read it with `JPEGHeader.inspect` and apply it
+	/// @platform linux partial Decodes PNG, JPEG, DDS and strip-based linear TIFF. TIFF
+	/// orientation is applied. JPEG orientation is ignored (read it with `JPEGHeader.inspect` and apply it
 	/// with `Image.oriented`), colour profiles are ignored, and scaling is nearest
 	/// neighbour.
-	/// @platform windows partial Decodes PNG, JPEG, DDS and uncompressed linear TIFF16. The EXIF
-	/// orientation is not applied (read it with `JPEGHeader.inspect` and apply it
+	/// @platform windows partial Decodes PNG, JPEG, DDS and strip-based linear TIFF. TIFF
+	/// orientation is applied. JPEG orientation is ignored (read it with `JPEGHeader.inspect` and apply it
 	/// with `Image.oriented`), colour profiles are ignored, and scaling is nearest
 	/// neighbour.
-	/// @platform android partial Decodes PNG, JPEG, DDS and uncompressed linear TIFF16. The EXIF
-	/// orientation is not applied (read it with `JPEGHeader.inspect` and apply it
+	/// @platform android partial Decodes PNG, JPEG, DDS and strip-based linear TIFF. TIFF
+	/// orientation is applied. JPEG orientation is ignored (read it with `JPEGHeader.inspect` and apply it
 	/// with `Image.oriented`), colour profiles are ignored, and scaling is nearest
 	/// neighbour.
 	class Image decodeRGBA8(Bytes encoded, int maxEdge = 0) { return ImageCodecProvider.decodeRGBA8(encoded, maxEdge); }

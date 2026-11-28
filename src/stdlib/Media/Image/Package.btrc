@@ -1,5 +1,5 @@
 //! Images in memory and the codecs that read and write them: RGBA8 and
-//! linear float rasters, PNG, JPEG, linear TIFF16, DDS, PPM and BMP, and the platform's own
+//! linear float rasters, PNG, JPEG, linear TIFF, DDS, PPM and BMP, and the platform's own
 //! decoders.
 //!
 //! `Image` (in `Pixels`) is the raster the package exchanges: tightly packed,

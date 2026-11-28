@@ -4,10 +4,11 @@ import Library.Media.Image.EncodedImage;
 import Library.Media.Image.FloatImage;
 import Library.Media.Image.ImageCodec;
 import Library.Media.Image.JPEG;
-import ../LinearTIFF.btrc;
 import Library.Media.Image.PNG;
 import Library.Media.Image.Pixels;
 import Library.Media.Image.PortableEncodedImageDecoder;
+
+import ../LinearTIFF.btrc;
 
 class ImageCodecProvider {
 	class bool supportsHEIC() { return false; }
@@ -41,11 +42,13 @@ class ImageCodecProvider {
 		var limits = ImageCodecProvider.defaultLimits();
 		int origW = 0;
 		int origH = 0;
+		int orientation = 1;
 		FloatImage linear;
 		if (EncodedImageSignature.sniff(encoded) == ENCODED_IMAGE_FORMAT_TIFF) {
 			var tiff = LinearTIFF(encoded, limits);
 			origW = tiff.width;
 			origH = tiff.height;
+			orientation = tiff.orientation;
 			linear = tiff.decode(maxEdge);
 		} else {
 			var result = PortableEncodedImageDecoder().decode(encoded, limits);
@@ -56,7 +59,7 @@ class ImageCodecProvider {
 			linear = FloatImage.fromRGBA8(ImageCodecProvider.downscaleNearest(full, maxEdge), true);
 		}
 		if (linearRec2020) { ImageCodecProvider.toLinearRec2020(linear); }
-		return DecodedPhoto(linear, origW, origH, 1, linearRec2020, null);
+		return DecodedPhoto(linear, origW, origH, orientation, linearRec2020, null);
 	}
 
 	/* D65 linear-light sRGB -> XYZ -> Rec. 2020, from the matrices in

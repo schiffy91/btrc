@@ -1,4 +1,4 @@
-//! Bounded decoding of PNG, JPEG, linear TIFF16 and DDS through btrc's own codecs, with no
+//! Bounded decoding of PNG, JPEG, linear TIFF and DDS through btrc's own codecs, with no
 //! native codec behind it.
 //!
 //! `SystemImageDecoder` uses it on Linux, Windows and Android. It builds and
@@ -8,17 +8,22 @@
 import Library.Media.Image.EncodedImage;
 import Library.Media.Image.EncodedImageDispatch;
 import Library.Media.Image.JPEG;
-import ./LinearTIFF.btrc;
 import Library.Media.Image.PNG;
 import Library.Media.Image.Pixels;
 
-/// A bounded, synchronous decoder of PNG, JPEG, linear TIFF16 and DDS that needs no platform
+import ./LinearTIFF.btrc;
+
+/// A bounded, synchronous decoder of PNG, JPEG, linear TIFF and DDS that needs no platform
 /// codec.
 ///
 /// `EncodedImageDispatch` checks the request, decodes DDS and refuses unknown
 /// content. GIF and other TIFF layouts are `ENCODED_IMAGE_DECODE_UNSUPPORTED`. For PNG and
 /// JPEG the dimensions are read from the header and held to the limits before
 /// a raster exists, and the codec may then decode exactly that raster.
+///
+/// TIFF accepts both byte orders, unsigned linear grayscale and RGB at 8 or
+/// 16 bits per channel, and optional straight alpha. Strips can be chunky or
+/// planar, uncompressed or PackBits. The decoder applies orientations 1 to 8.
 ///
 /// A PNG is read with `PNG.decodeForDisplay`: 8-bit sRGB-encoded colour with a
 /// `gAMA` or `sRGB` chunk honoured, alpha as stored, and a damaged ancillary
@@ -53,7 +58,7 @@ class PortableEncodedImageDecoder implements IEncodedImageDecoder, IEncodedImage
 	/// images.
 	public PortableEncodedImageDecoder() {}
 
-	/// Decodes PNG, JPEG, linear TIFF16 or DDS within the limits.
+	/// Decodes PNG, JPEG, linear TIFF or DDS within the limits.
 	///
 	/// @returns the image, or a failed result with the status of the step that
 	/// refused it; bad input never throws
@@ -69,7 +74,7 @@ class PortableEncodedImageDecoder implements IEncodedImageDecoder, IEncodedImage
 		return ENCODED_IMAGE_DECODE_CORRUPT;
 	}
 
-	/// Decodes a PNG, JPEG or linear TIFF16 image that `EncodedImageDispatch` admitted and recognized.
+	/// Decodes a PNG, JPEG or linear TIFF image that `EncodedImageDispatch` admitted and recognized.
 	///
 	/// A header that cannot be read is `ENCODED_IMAGE_DECODE_CORRUPT`, and
 	/// dimensions beyond the limits or beyond what an `Image` holds are

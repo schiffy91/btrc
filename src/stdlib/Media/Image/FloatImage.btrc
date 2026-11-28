@@ -8,6 +8,7 @@
 //! to 8 or 16 bits clamps.
 
 import Library.Core.Collections.Array;
+import Library.Core.Math;
 import Library.Media.Image.Pixels;
 
 /// The difference between two float images, channel by channel, for tests.
