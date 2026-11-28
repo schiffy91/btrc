@@ -80,6 +80,20 @@ class RuntimeHelperCatalog {
 
 	public bool has(string name) { return self.indices.has(name); }
 
+	/* Whether a call to helper `name` can return with the thread's error
+	 * pending. Lowering follows such a call with a guard; a helper that
+	 * reaches a raise and contains it, like every helper that reaches none,
+	 * does not. */
+	public bool raises(string name) {
+		if (!self.indices.has(name)) { return false; }
+		var effects = self.rows.get(self.indices.get(name)).errorEffect;
+		if (effects == null) { return false; }
+		for effect in effects {
+			if (effect == "raise") { return true; }
+		}
+		return false;
+	}
+
 	public bool sourceVisible(string name) {
 		if (!self.indices.has(name)) { return false; }
 		return self.rows.get(self.indices.get(name)).sourceVisible;

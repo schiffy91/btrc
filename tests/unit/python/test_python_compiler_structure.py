@@ -14,9 +14,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 PYTHON_COMPILER = REPO / "src/compiler/python"
-EXPECTED_FILE_COUNT = 97
+EXPECTED_FILE_COUNT = 100
 INVENTORY_DOCUMENTS = {
-    "docs/design/compiler-structure.md": "The Python compiler contains exactly 97 production `.py` files:",
+    "docs/design/compiler-structure.md": "The Python compiler contains exactly 100 production `.py` files:",
 }
 # Thin process and package entry points are the only module-level functions.
 MODULE_LEVEL_FUNCTIONS = {
@@ -102,6 +102,8 @@ def test_stage_five_runs_the_normative_order() -> None:
     assert _self_calls(_owner_method(relative, "IROptimizer", "optimize")) == [
         "_prune_externs",  # a module unit's early pass; step 4 prunes again
         "_prune_reachability",
+        # Step 3: error effects, then the program entries' cycle drains.
+        "_apply_error_effects",
         "_delete_unneeded_program_boundaries",
         # Step 4 reads the helpers the module would be emitted with.
         "_live_helpers",

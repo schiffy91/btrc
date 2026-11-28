@@ -629,6 +629,24 @@ class CompilerPipeline {
 		return result;
 	}
 
+	/* --emit-error-effects: Stage 5's true effect atoms, one per line and
+	 * sorted bytewise, as the reference compiler prints them. */
+	private BtrccCompilationResult errorEffectsDump(IRModule module, Analyzed analyzed, FeResolvedSource resolved, BtrccResolvedCompilation input, FeResolvedPackages packages) {
+		Vector<string> pieces = [];
+		Vector<string>? effects = module.errorEffects;
+		if (effects != null) {
+			for line in effects {
+				pieces.push(line);
+				pieces.push("\n");
+			}
+		}
+		keep module;
+		BtrccPhaseTimer.print();
+		BtrccCompilationResult result = BtrccCompilationResult(true, Strings.join(pieces, ""), self.renderedWarnings(analyzed, resolved, input.sourcePath), packages.linkPlan.canonicalJson());
+		result.inputPaths = input.inputPaths;
+		return result;
+	}
+
 	/* The #define/#undef name rules, shared by conditioning and the analyzer. */
 	public SourceMacroRules macroRules() {
 		SourceMacroRules? existing = self.macroRulesValue;
@@ -1004,7 +1022,8 @@ class CompilerPipeline {
 		}
 		BtrccPhaseTimer.mark("setjmp-analysis");
 		SetjmpSafetyPlanner setjmpSafety = SetjmpSafetyPlanner(setjmpEffects, self.hostedAbi);
-		IROptimizer optimizer = IROptimizer(setjmpSafety, runtimeHelpers);
+		IROptimizer optimizer = IROptimizer(setjmpSafety, runtimeHelpers, ErrorEffectAnalysis(self.hostedAbi, runtimeHelpers));
+		if (options.irDump == "error-effects") { optimizer.requestErrorEffects(); }
 		if (usesArchive) { optimizer.optimize(module, false); }
 		else { optimizer.optimize(module, options.runDce); }
 		/* The surviving code may name only hosted names its row declares. An
@@ -1030,6 +1049,15 @@ class CompilerPipeline {
 			keep analyzed;
 			keep lowerer;
 			return self.irDump(module, analyzed, resolved, input, packages);
+		}
+		if (options.irDump == "error-effects") {
+			/* As below: the graphs stay alive until the process exits. */
+			keep program;
+			keep resolved;
+			keep analyzer;
+			keep analyzed;
+			keep lowerer;
+			return self.errorEffectsDump(module, analyzed, resolved, input, packages);
 		}
 		if (usesArchive) {
 			string archiveFailure = self.consumePackageArchives(module, sourceDeclarations, resolved, options, optimizer, runtimeHelpers, target);

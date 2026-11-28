@@ -38,6 +38,8 @@ import ./lowering/native/C.btrc;
 import ./lowering/Declarations.btrc;
 import ./optimization/Optimizer.btrc;
 import ./optimization/Cleanup.btrc;
+import ./optimization/exceptions/Effects.btrc;
+import ./optimization/exceptions/Guards.btrc;
 import ./optimization/setjmp/Analysis.btrc;
 import ./optimization/setjmp/Safety.btrc;
 import ./lowering/Lowerer.btrc;

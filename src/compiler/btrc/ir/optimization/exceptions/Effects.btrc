@@ -1,0 +1,511 @@
+/* Error effects: the clauses of one program and their least solution.
+ *
+ * Stage 5, step 3 (docs/design/error-return-exceptions.md, sections 4.3 and
+ * 4.4). Stage 4 placed a guard after every call it could not prove clean.
+ * This owner reads those guards back as error edges, turns each function
+ * into Horn clauses over boolean atoms, and solves them:
+ *
+ *   T:f    an error can leave function f;
+ *   L:f#k  the k-th handler of f is reached;
+ *   I:d    some implementation of the interface method whose dispatcher is d
+ *          may throw;
+ *   R      some foreign-entry thunk's target may throw;
+ *   E      the program contains a raise source.
+ *
+ * It changes nothing. ErrorGuardPruner deletes what the solution proves dead.
+ * Mirrors src/compiler/python/ir/optimization/exceptions/effects.py. */
+
+import ../../../analyzer/HostedAbi.btrc;
+import ../../lowering/ControlFlow.btrc;
+import ../../Model.btrc;
+import ../../runtime/Catalog.btrc;
+
+/* `head` holds when `first` and `second` hold; "1" always holds. */
+class ErrorClause {
+	public string head;
+	public string first;
+	public string second;
+
+	public ErrorClause(string head, string first, string second = "1") {
+		self.head = head;
+		self.first = first;
+		self.second = second;
+	}
+}
+
+/* One way an error leaves a statement. A guard is the `if (pending) goto
+ * label` after a call's statement, with the foreign-wait bracket around a
+ * call whose callee may be foreign. A raise jump is the `goto label` after a
+ * raise. `condition` is the atom under which the callee can leave the flag
+ * set, `region` the atom under which the edge's own code runs, and `target`
+ * the atom the edge feeds: "T" at the frame exit, a handler's atom, or empty
+ * when the error is contained where the edge leads. */
+class ErrorEdge {
+	public string label;
+	public string condition;
+	public string region;
+	public IRNode? guard = null;
+	public IRNode? call = null;
+	public IRNode? enter = null;
+	public IRNode? leave = null;
+	public string target = "";
+	/* A raise whose jump deletion already removed, because its target was the
+	 * next statement: where the error goes on from, in place of a label. */
+	public IRNode? afterHolder = null;
+	public int afterIndex = 0;
+
+	public ErrorEdge(string label, string condition, string region) {
+		self.label = label;
+		self.condition = condition;
+		self.region = region;
+	}
+}
+
+/* The error edges and handlers of one function, read from its body. */
+class ErrorFunctionFlow {
+	public IRFunction owner;
+	public Vector<ErrorEdge> edges = [];
+	/* Handler label to its atom. */
+	public Map<string, string> handlers = {};
+	/* The rethrow after a `finally`, with the atom of the handler that arms it. */
+	public Vector<IRNode> rethrows = [];
+	public Vector<string> rethrowAtoms = [];
+	/* A program entry's checks before its normal returns. */
+	public Vector<IRNode> epilogues = [];
+	/* The function holds a raise jump or calls a helper that raises. */
+	public bool raises = false;
+	/* A foreign-entry thunk's target, the callee of its guarded call. */
+	public string thunkTarget = "";
+
+	public ErrorFunctionFlow(IRFunction owner) { self.owner = owner; }
+
+	/* Whether Stage 4 gave this function anything Stage 5 may delete. */
+	public bool hasErrorStructure() { return self.edges.length > 0 || self.rethrows.length > 0 || self.epilogues.length > 0 || !self.owner.errorExit.isEmpty() || !self.owner.errorState.isEmpty(); }
+}
+
+/* The least solution of a program's clauses. */
+class ErrorEffectSolution {
+	private Map<string, bool> atoms;
+
+	public ErrorEffectSolution(Map<string, bool> atoms) { self.atoms = atoms; }
+
+	public bool holds(string atom) { return atom == "1" || self.atoms.has(atom); }
+
+	public bool mayThrow(string name) { return self.atoms.has("T:" + name); }
+
+	/* What --emit-error-effects prints: the may-throw symbols, the true I
+	 * atoms, R and E, sorted bytewise. Handler atoms are local to one
+	 * function and are left out. */
+	public Vector<string> lines() {
+		Vector<string> result = [];
+		for atom in self.atoms.keys() {
+			if (!atom.startsWith("L:")) { result.push(atom); }
+		}
+		result.sort();
+		return result;
+	}
+}
+
+/* Build the clauses of one module and its native units, and solve them. */
+class ErrorEffectAnalysis {
+	private HostedAbiRepository hostedAbi;
+	private RuntimeHelperCatalog runtimeHelpers;
+	private Map<string, bool> defined = {};
+	private Map<string, bool> realtimeSafeExternals = {};
+	private Map<string, IRNode> labelHolders = {};
+	private Map<string, int> labelIndexes = {};
+
+	public ErrorEffectAnalysis(HostedAbiRepository hostedAbi, RuntimeHelperCatalog runtimeHelpers) {
+		self.hostedAbi = hostedAbi;
+		self.runtimeHelpers = runtimeHelpers;
+	}
+
+	/* The generated names Stage 4 and Stage 5 share (section 2.4). */
+	class bool handlerLabel(string name) { return name.startsWith("__btrc_catch_") || name.startsWith("__btrc_finally_entry_"); }
+
+	class bool finallyPending(string name) { return name.startsWith("__btrc_finally_pending_"); }
+
+	class bool finallyState(string name) { return ErrorEffectAnalysis.finallyPending(name) || name.startsWith("__btrc_finally_error_"); }
+
+	class bool tryRetain(string name) { return name == "__btrc_arc_try_retain" || name == "__btrc_arc_try_retain_edge" || name == "__btrc_arc_try_adopt_edge" || name == "__btrc_arc_try_replace_edge"; }
+
+	/* Every definition of the module and of its native adapter units. */
+	public Vector<IRFunction> functions(IRModule module) {
+		Vector<IRFunction> definitions = [];
+		for definition in module.functions { definitions.push(definition); }
+		for name in module.nativeUnits.keys().sorted() {
+			for definition in module.nativeUnits.get(name).functions { definitions.push(definition); }
+		}
+		return definitions;
+	}
+
+	public Vector<ErrorFunctionFlow> flows(IRModule module) {
+		self.defined = {};
+		self.realtimeSafeExternals = module.realtimeSafeExternals;
+		Vector<IRFunction> definitions = self.functions(module);
+		for definition in definitions { self.defined.put(definition.name, true); }
+		Vector<ErrorFunctionFlow> result = [];
+		for definition in definitions { result.push(self.flowOf(definition)); }
+		return result;
+	}
+
+	/* The program's clauses, in function order and then edge order. */
+	public Vector<ErrorClause> clauses(Vector<ErrorFunctionFlow> flows) {
+		Vector<ErrorClause> result = [];
+		for flow in flows {
+			IRFunction owner = flow.owner;
+			for edge in flow.edges {
+				if (edge.target == "T") {
+					/* A program entry reports an error at its frame exit: none leaves it. */
+					if (owner.role != "program_entry") { result.push(ErrorClause("T:" + owner.name, edge.condition, edge.region)); }
+				} else if (!edge.target.isEmpty()) {
+					result.push(ErrorClause(edge.target, edge.condition, edge.region));
+				}
+			}
+			if (!flow.thunkTarget.isEmpty()) { result.push(ErrorClause("R", "T:" + flow.thunkTarget)); }
+			if (!owner.implementsDispatcher.isEmpty()) { result.push(ErrorClause("I:" + owner.implementsDispatcher, "T:" + owner.name)); }
+			if (flow.raises) { result.push(ErrorClause("E", "1")); }
+		}
+		return result;
+	}
+
+	public ErrorEffectSolution solve(Vector<ErrorFunctionFlow> flows) { return ErrorEffectAnalysis.solveClauses(self.clauses(flows)); }
+
+	/* Unit propagation to the least fixed point, which no clause order changes. */
+	class ErrorEffectSolution solveClauses(Vector<ErrorClause> clauses) {
+		Map<string, Vector<int>> waiting = {};
+		Vector<int> missing = [];
+		Vector<string> ready = [];
+		Map<string, bool> holds = {};
+		for (int index = 0; index < clauses.length; index++) {
+			ErrorClause clause = clauses.get(index);
+			Vector<string> body = [];
+			if (clause.first != "1") { body.push(clause.first); }
+			if (clause.second != "1" && clause.second != clause.first) { body.push(clause.second); }
+			missing.push(body.length);
+			for atom in body {
+				if (!waiting.has(atom)) { Vector<int> fresh = []; waiting.put(atom, fresh); }
+				waiting.get(atom).push(index);
+			}
+			if (body.length == 0) { ready.push(clause.head); }
+		}
+		while (ready.length > 0) {
+			string atom = ready.pop();
+			if (holds.has(atom)) { continue; }
+			holds.put(atom, true);
+			if (!waiting.has(atom)) { continue; }
+			for index in waiting.get(atom) {
+				missing.set(index, missing.get(index) - 1);
+				if (missing.get(index) == 0) { ready.push(clauses.get(index).head); }
+			}
+		}
+		return ErrorEffectSolution(holds);
+	}
+
+	/* -- one function ------------------------------------------------- */
+
+	/* Read `owner`'s error edges, handlers and raise sources from its body. */
+	public ErrorFunctionFlow flowOf(IRFunction owner) {
+		ErrorFunctionFlow flow = ErrorFunctionFlow(owner);
+		IRNode? body = owner.body;
+		if (body == null) { return flow; }
+		self.labelHolders = {};
+		self.labelIndexes = {};
+		Vector<string> landings = [];
+		self.collectLabels(owner, body, false, landings);
+		for (int number = 0; number < landings.length; number++) { flow.handlers.put(landings.get(number), f"L:{owner.name}#{number + 1}"); }
+		Map<IRNode, bool> unwinds = {};
+		Vector<IRNode> unwindOrder = [];
+		self.collectCalls(flow, body, unwinds, unwindOrder);
+		Map<string, string> pending = {};
+		self.walk(flow, body, "1", pending, unwinds);
+		for call in unwindOrder {
+			if (unwinds.has(call)) { throw ErrorEffectAnalysis.unpaired(((IRCallPayload)call.payload).unwind, owner); }
+		}
+		for edge in flow.edges {
+			IRNode? afterHolder = edge.afterHolder;
+			if (afterHolder != null) { edge.target = self.landing(flow, afterHolder.stmts(), edge.afterIndex, "__btrc_error_raise"); }
+			else { edge.target = self.target(flow, edge.label); }
+		}
+		return flow;
+	}
+
+	/* The statement lists directly inside `statement`: the nodes whose
+	 * stmts() hold them. */
+	class Vector<IRNode> nestedHolders(IRNode statement) {
+		Vector<IRNode> result = [];
+		int kind = statement.kind;
+		if (kind == IRK_BLOCK) { result.push(statement); }
+		else if (kind == IRK_IF) {
+			IRNode? thenBlock = ((IRControlPayload)statement.payload).thenBlock;
+			IRNode? elseBlock = ((IRControlPayload)statement.payload).elseBlock;
+			if (thenBlock != null) { result.push(thenBlock); }
+			if (elseBlock != null) { result.push(elseBlock); }
+		} else if (kind == IRK_WHILE || kind == IRK_DO_WHILE || kind == IRK_FOR) {
+			IRNode? body = ((IRControlPayload)statement.payload).body;
+			if (body != null) { result.push(body); }
+		} else if (kind == IRK_SWITCH) {
+			for clause in statement.args() { result.push(clause); }
+		} else if (ErrorEffectAnalysis.barrier(statement)) {
+			IRNode? body = ((IRNativePayload)statement.payload).body;
+			IRNode? failure = ((IRNativePayload)statement.payload).elseBlock;
+			IRNode? allocationFailure = ((IRNativePayload)statement.payload).thenBlock;
+			if (body != null) { result.push(body); }
+			if (failure != null) { result.push(failure); }
+			if (allocationFailure != null) { result.push(allocationFailure); }
+		}
+		return result;
+	}
+
+	/* A statement whose bodies no jump may leave. */
+	class bool barrier(IRNode statement) { return statement.kind == IRK_OBJECTIVE_C_AUTORELEASE_POOL || statement.kind == IRK_OBJECTIVE_C_EXCEPTION_BOUNDARY || statement.kind == IRK_CXX_EXCEPTION_BOUNDARY; }
+
+	/* Index every label, and list in body order the ones an error lands on:
+	 * a handler entry, or the pad end that closes a barrier body. */
+	private void collectLabels(IRFunction owner, IRNode holder, bool barrierBody, Vector<string> landings) {
+		Vector<IRNode> statements = holder.stmts();
+		for (int index = 0; index < statements.length; index++) {
+			IRNode statement = statements.get(index);
+			if (statement.kind == IRK_LABEL) {
+				self.labelHolders.put(statement.name, holder);
+				self.labelIndexes.put(statement.name, index);
+				bool closesBarrier = barrierBody && index == statements.length - 1 && statement.name != owner.errorExit;
+				if (ErrorEffectAnalysis.handlerLabel(statement.name) || closesBarrier) { landings.push(statement.name); }
+				continue;
+			}
+			bool nestedBarrier = ErrorEffectAnalysis.barrier(statement);
+			for nested in ErrorEffectAnalysis.nestedHolders(statement) { self.collectLabels(owner, nested, nestedBarrier, landings); }
+		}
+	}
+
+	/* Every call paired with a guard, and whether a helper that raises is called. */
+	private void collectCalls(ErrorFunctionFlow flow, IRNode node, Map<IRNode, bool> unwinds, Vector<IRNode> order) {
+		if (node.kind == IRK_CALL) {
+			IRCallPayload payload = (IRCallPayload)node.payload;
+			if (!payload.unwind.isEmpty()) {
+				unwinds.put(node, true);
+				order.push(node);
+			}
+			if (self.runtimeHelpers.raises(payload.callee)) { flow.raises = true; }
+		}
+		for child in node.children() { self.collectCalls(flow, child, unwinds, order); }
+	}
+
+	private bool stateField(IRFunction owner, IRNode? expression, string field) {
+		if (expression == null || owner.errorState.isEmpty() || expression.kind != IRK_FIELD_ACCESS) { return false; }
+		IRProjectionPayload projection = (IRProjectionPayload)expression.payload;
+		IRNode? record = projection.obj;
+		return projection.field == field && projection.arrow && record != null && record.kind == IRK_VAR && record.name == owner.errorState;
+	}
+
+	/* `state->error_pending` through the function's own error-state local. */
+	public bool pendingRead(IRFunction owner, IRNode? expression) { return self.stateField(owner, expression, "error_pending"); }
+
+	private IRNode? onlyThenStatement(IRNode statement) {
+		if (statement.kind != IRK_IF || ((IRControlPayload)statement.payload).elseBlock != null) { return null; }
+		IRNode? thenBlock = ((IRControlPayload)statement.payload).thenBlock;
+		if (thenBlock == null || thenBlock.stmts().length != 1) { return null; }
+		return thenBlock.stmts().get(0);
+	}
+
+	/* The label a guard jumps to, or empty when `statement` is not a guard. */
+	public string guardLabel(IRFunction owner, IRNode statement) {
+		IRNode? jump = self.onlyThenStatement(statement);
+		if (jump != null && jump.kind == IRK_GOTO && self.pendingRead(owner, ((IRControlPayload)statement.payload).condition)) { return jump.name; }
+		return "";
+	}
+
+	/* A program entry's `if (pending) __btrc_error_unhandled();` before a normal return. */
+	public bool epilogueCheck(IRFunction owner, IRNode statement) {
+		IRNode? report = self.onlyThenStatement(statement);
+		return report != null && ErrorEffectAnalysis.callsHelper(report, "__btrc_error_unhandled") && self.pendingRead(owner, ((IRControlPayload)statement.payload).condition);
+	}
+
+	/* One half of the foreign-wait bracket: `++state->foreign_wait` or its `--`. */
+	private bool waitStep(IRFunction owner, IRNode statement, string symbol) {
+		if (statement.kind != IRK_EXPR_STMT) { return false; }
+		IRNode? expression = statement.expr;
+		if (expression == null || expression.kind != IRK_UNARYOP || expression.op != symbol) { return false; }
+		return self.stateField(owner, ((IRUnaryPayload)expression.payload).operand, "foreign_wait");
+	}
+
+	class bool callsHelper(IRNode statement, string callee) {
+		if (statement.kind != IRK_EXPR_STMT) { return false; }
+		IRNode? expression = statement.expr;
+		return expression != null && expression.kind == IRK_CALL && ((IRCallPayload)expression.payload).callee == callee;
+	}
+
+	class string unpaired(string label, IRFunction owner) { return f"internal compiler error: unpaired error guard '{label}' in '{owner.name}'"; }
+
+	private void walk(ErrorFunctionFlow flow, IRNode holder, string region, Map<string, string> pending, Map<IRNode, bool> unwinds) {
+		IRFunction owner = flow.owner;
+		Vector<IRNode> statements = holder.stmts();
+		string current = region;
+		for (int index = 0; index < statements.length; index++) {
+			IRNode statement = statements.get(index);
+			if (statement.kind == IRK_LABEL) {
+				/* A handler's own code runs only when the handler is reached,
+				 * up to the next label of its list. Code that can fall into the
+				 * label runs either way, so it keeps the enclosing region. */
+				bool entered = false;
+				if (index > 0) {
+					Vector<IRNode> previous = [statements.get(index - 1)];
+					entered = !IRStatementSequence(previous).mayFallThrough();
+				}
+				current = entered && flow.handlers.has(statement.name) ? flow.handlers.get(statement.name) : region;
+				continue;
+			}
+			string label = self.guardLabel(owner, statement);
+			if (!label.isEmpty()) {
+				flow.edges.push(self.guardEdge(flow, statements, index, label, current, unwinds));
+				continue;
+			}
+			if (ErrorEffectAnalysis.callsHelper(statement, "__btrc_error_raise")) {
+				if (index + 1 < statements.length && statements.get(index + 1).kind == IRK_GOTO) { flow.edges.push(ErrorEdge(statements.get(index + 1).name, "1", current)); }
+				else {
+					/* Deletion removed a jump to the next statement: the error goes on from there. */
+					ErrorEdge fallen = ErrorEdge("", "1", current);
+					fallen.afterHolder = holder;
+					fallen.afterIndex = index + 1;
+					flow.edges.push(fallen);
+				}
+				flow.raises = true;
+				continue;
+			}
+			if (self.epilogueCheck(owner, statement)) {
+				flow.epilogues.push(statement);
+				continue;
+			}
+			if (statement.kind == IRK_ASSIGN && current != "1") {
+				IRNode? assigned = ((IRValuePayload)statement.payload).target;
+				IRNode? value = ((IRValuePayload)statement.payload).value;
+				if (assigned != null && assigned.kind == IRK_VAR && ErrorEffectAnalysis.finallyPending(assigned.name) && value != null && value.kind == IRK_LITERAL && value.text == "true") {
+					/* The error entry of a `finally` arms the rethrow that follows its body. */
+					pending.put(assigned.name, current);
+					continue;
+				}
+			}
+			if (statement.kind == IRK_IF) {
+				IRNode? condition = ((IRControlPayload)statement.payload).condition;
+				if (condition != null && condition.kind == IRK_VAR && pending.has(condition.name)) {
+					string armed = pending.get(condition.name);
+					flow.rethrows.push(statement);
+					flow.rethrowAtoms.push(armed);
+					self.walk(flow, ((IRControlPayload)statement.payload).thenBlock, armed, pending, unwinds);
+					IRNode? elseBlock = ((IRControlPayload)statement.payload).elseBlock;
+					if (elseBlock != null) { self.walk(flow, elseBlock, current, pending, unwinds); }
+					continue;
+				}
+			}
+			for nested in ErrorEffectAnalysis.nestedHolders(statement) { self.walk(flow, nested, current, pending, unwinds); }
+		}
+	}
+
+	private void matchingCalls(IRNode node, string label, Map<IRNode, bool> unwinds, Vector<IRNode> found) {
+		if (node.kind == IRK_CALL && ((IRCallPayload)node.payload).unwind == label && unwinds.has(node)) { found.push(node); }
+		for child in node.children() { self.matchingCalls(child, label, unwinds, found); }
+	}
+
+	/* Pair the guard at `index` with the call, or the barrier, before it. */
+	private ErrorEdge guardEdge(ErrorFunctionFlow flow, Vector<IRNode> statements, int index, string label, string region, Map<IRNode, bool> unwinds) {
+		IRFunction owner = flow.owner;
+		IRNode guard = statements.get(index);
+		int position = index - 1;
+		IRNode? enter = null;
+		IRNode? leave = null;
+		if (position >= 0 && self.waitStep(owner, statements.get(position), "--")) {
+			leave = statements.get(position);
+			position = position - 1;
+			if (position < 1 || !self.waitStep(owner, statements.get(position - 1), "++")) { throw ErrorEffectAnalysis.unpaired(label, owner); }
+			enter = statements.get(position - 1);
+		}
+		if (position < 0) { throw ErrorEffectAnalysis.unpaired(label, owner); }
+		IRNode holder = statements.get(position);
+		if (ErrorEffectAnalysis.barrier(holder)) {
+			/* An error cannot jump out of a barrier body: its pad ends inside,
+			 * and this guard carries the error on when that end was reached. */
+			Vector<string> atoms = [];
+			for nested in ErrorEffectAnalysis.nestedHolders(holder) {
+				Vector<IRNode> inner = nested.stmts();
+				if (inner.length > 0 && inner.get(inner.length - 1).kind == IRK_LABEL && flow.handlers.has(inner.get(inner.length - 1).name)) { atoms.push(flow.handlers.get(inner.get(inner.length - 1).name)); }
+			}
+			if (atoms.length != 1 || enter != null) { throw ErrorEffectAnalysis.unpaired(label, owner); }
+			ErrorEdge carried = ErrorEdge(label, atoms.get(0), region);
+			carried.guard = guard;
+			return carried;
+		}
+		Vector<IRNode> calls = [];
+		self.matchingCalls(holder, label, unwinds, calls);
+		if (calls.length != 1) { throw ErrorEffectAnalysis.unpaired(label, owner); }
+		IRNode call = calls.get(0);
+		unwinds.remove(call);
+		string callee = ((IRCallPayload)call.payload).callee;
+		if (owner.role == "foreign_entry" && !callee.isEmpty()) { flow.thunkTarget = callee; }
+		ErrorEdge edge = ErrorEdge(label, self.condition(owner, call, label), region);
+		edge.guard = guard;
+		edge.call = call;
+		edge.enter = enter;
+		edge.leave = leave;
+		return edge;
+	}
+
+	/* The atom under which `call` can return with the flag set (section 4.3). */
+	public string condition(IRFunction owner, IRNode call, string label) {
+		IRCallPayload payload = (IRCallPayload)call.payload;
+		string callee = payload.callee;
+		if (callee.isEmpty()) {
+			if (owner.role == "interface_dispatch") { return "I:" + owner.name; }
+			if (owner.role == "visit") { throw f"internal compiler error: visit function '{owner.name}' has an error edge"; }
+			return payload.realtimeProvenance == "typed-realtime-function" ? "0" : "R";
+		}
+		if (self.runtimeHelpers.has(callee) || (!payload.helperRef.isEmpty() && self.runtimeHelpers.has(payload.helperRef))) {
+			if (self.runtimeHelpers.raises(callee) || self.runtimeHelpers.raises(payload.helperRef)) { return "1"; }
+			/* A helper that cannot raise has no guard: a plain retain is fatal where it fails. */
+			throw ErrorEffectAnalysis.unpaired(label, owner);
+		}
+		if (self.hostedAbi.exactFunction(callee)) { return self.hostedAbi.callbackCapable(callee) ? "R" : "0"; }
+		if (self.realtimeSafeExternals.has(callee)) { return "0"; }
+		if (self.defined.has(callee)) { return "T:" + callee; }
+		return "R";
+	}
+
+	/* Where an error that jumps to `label` lands. */
+	private string target(ErrorFunctionFlow flow, string label) {
+		IRFunction owner = flow.owner;
+		if (label == owner.errorExit) { return "T"; }
+		if (flow.handlers.has(label)) { return flow.handlers.get(label); }
+		if (!self.labelHolders.has(label)) { throw ErrorEffectAnalysis.unpaired(label, owner); }
+		return self.landing(flow, self.labelHolders.get(label).stmts(), self.labelIndexes.get(label) + 1, label);
+	}
+
+	/* Follow a pad from `statements[start]` to where the error lands: the
+	 * frame exit, a handler, or nowhere when the pad contains it. */
+	private string landing(ErrorFunctionFlow flow, Vector<IRNode> first, int from, string origin) {
+		IRFunction owner = flow.owner;
+		Vector<IRNode> statements = first;
+		int start = from;
+		Map<string, bool> seen = {};
+		while (true) {
+			string successor = "";
+			for (int index = start; index < statements.length; index++) {
+				IRNode statement = statements.get(index);
+				if (statement.kind == IRK_LABEL || statement.kind == IRK_GOTO) {
+					successor = statement.name;
+					break;
+				}
+				/* A pad that returns hands the error to the caller. */
+				if (statement.kind == IRK_RETURN) { return "T"; }
+				Vector<IRNode> single = [statement];
+				if (!IRStatementSequence(single).mayFallThrough()) { return ""; }
+			}
+			if (successor.isEmpty()) { return ""; }
+			if (successor == owner.errorExit) { return "T"; }
+			if (flow.handlers.has(successor)) { return flow.handlers.get(successor); }
+			if (seen.has(successor) || !self.labelHolders.has(successor)) { throw ErrorEffectAnalysis.unpaired(origin, owner); }
+			seen.put(successor, true);
+			statements = self.labelHolders.get(successor).stmts();
+			start = self.labelIndexes.get(successor) + 1;
+		}
+		return "";
+	}
+}

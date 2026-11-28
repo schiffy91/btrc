@@ -227,6 +227,14 @@ class HostedAbiRepository {
 
 	public Map<string, bool> realtimeSafeFunctions() { return self.indexNames(self.data.realtimeSafeFunctionNames()); }
 
+	/* Whether hosted function `name` can run btrc code before it returns. A
+	 * call to one can come back with the thread's error pending, so lowering
+	 * guards it. A hosted function with no such row cannot. */
+	public bool callbackCapable(string name) {
+		GeneratedHostedFunctionRow? row = self.exactSpec(name);
+		return row != null && row.callbackCapable;
+	}
+
 	public int returnAliasParameter(string name) {
 		GeneratedHostedFunctionRow? row = self.exactSpec(name);
 		return row == null ? -1 : row.returnAliasParameter;

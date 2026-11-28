@@ -173,6 +173,21 @@ NAME_READ_CONTRACTS = {
         {"declaration"},
         "An entry guard calls fail for every kind except IRK_VAR_DECL.",
     ),
+    "btrc/ir/optimization/Optimizer.btrc:IROptimizer.collectTemporaryNames": (
+        {"node"},
+        "renumberedName admits only variables, declarations, labels and gotos: labels join the temporaries' "
+        "per-function sequence by design, and each name keeps its own namespace in the emitted C.",
+    ),
+    "btrc/ir/optimization/Optimizer.btrc:IROptimizer.renameTemporaries": (
+        {"node"},
+        "renumberedName admits only variables, declarations, labels and gotos, renamed through the one map "
+        "collectTemporaryNames built.",
+    ),
+    "btrc/ir/optimization/exceptions/Guards.btrc:ErrorGuardPruner.collectNames": (
+        {"node"},
+        "Callers pass IRK_GOTO, IRK_LABEL or IRK_VAR, and a name is read only from a node of that kind, "
+        "into a set that holds that kind's names alone.",
+    ),
     "btrc/ir/optimization/setjmp/Analysis.btrc:SetjmpPointerFlow.declare": (
         {"declaration"},
         "Called from the IRK_VAR_DECL flow branch; global declarations are materialized as the same kind.",

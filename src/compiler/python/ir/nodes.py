@@ -1204,6 +1204,11 @@ class IRModule(IRNode):
     consulted_sources: set[str] = field(
         default_factory=set, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
     )
+    # What Stage 5 solved for --emit-error-effects: the true effect atoms,
+    # sorted bytewise; None when the effects were not computed. Bookkeeping only.
+    error_effects: tuple[str, ...] | None = field(
+        default=None, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
     preprocessor_decls: list[IRInclude | IRMacroDef | IRMacroUndef] = field(default_factory=list)
     freestanding: bool = False
     # Transitional: lowered with error returns in place of setjmp. The emitter

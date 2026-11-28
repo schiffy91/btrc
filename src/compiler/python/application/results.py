@@ -25,6 +25,7 @@ class CompilerOutput(Enum):
     AST = "ast"
     IR = "ir"
     OPTIMIZED_IR = "optimized-ir"
+    ERROR_EFFECTS = "error-effects"
 
 
 class CompilerFailureKind(Enum):
@@ -223,6 +224,14 @@ class CompilerResult:
         if module is None:
             return ()
         return tuple(IRCanonicalRenderer().render(module).splitlines())
+
+    def error_effect_lines(self) -> tuple[str, ...]:
+        """What --emit-error-effects prints: Stage 5's true effect atoms, sorted bytewise."""
+
+        module = self.ir_module
+        if module is None or module.error_effects is None:
+            return ()
+        return module.error_effects
 
     @classmethod
     def profile_snapshot(cls, profile: dict[str, float] | None) -> Mapping[str, float]:

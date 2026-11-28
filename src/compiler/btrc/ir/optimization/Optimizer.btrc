@@ -9,6 +9,8 @@ import ../Model.btrc;
 import ../runtime/Catalog.btrc;
 import ../runtime/References.btrc;
 import ./Cleanup.btrc;
+import ./exceptions/Effects.btrc;
+import ./exceptions/Guards.btrc;
 import ./Realtime.btrc;
 import ./setjmp/Analysis.btrc;
 import ./setjmp/Safety.btrc;
@@ -16,6 +18,10 @@ import ./setjmp/Safety.btrc;
 class IROptimizer {
 	private SetjmpSafetyPlanner setjmpSafety;
 	private RuntimeHelperCatalog runtimeHelpers;
+	/* The error-effect owner; null for a caller that lowers without it. */
+	private ErrorEffectAnalysis? errorEffects;
+	/* --emit-error-effects asks for the effects of a module lowered either way. */
+	private bool errorEffectsRequested = false;
 	/* A module unit's externally linked definitions are reachable from other units. */
 	private bool moduleUnit = false;
 	/* Module unit: exported functions DCE dropped because they contain a
@@ -60,9 +66,29 @@ class IROptimizer {
 		return "";
 	}
 
-	public IROptimizer(SetjmpSafetyPlanner setjmpSafety, RuntimeHelperCatalog runtimeHelpers) {
+	public IROptimizer(SetjmpSafetyPlanner setjmpSafety, RuntimeHelperCatalog runtimeHelpers, ErrorEffectAnalysis? errorEffects = null) {
 		self.setjmpSafety = setjmpSafety;
 		self.runtimeHelpers = runtimeHelpers;
+		self.errorEffects = errorEffects;
+	}
+
+	public void requestErrorEffects() { self.errorEffectsRequested = true; }
+
+	/* Step 3: solve the module's error effects and delete what they prove
+	 * dead. Inert for a module lowered without error returns: nothing is read
+	 * unless --emit-error-effects asked for the facts, and nothing is ever
+	 * deleted. Under error returns Stage 4 guarded every call it could not
+	 * prove clean, and ErrorGuardPruner removes the guards, pads, handlers
+	 * and frame exits no error reaches
+	 * (docs/design/error-return-exceptions.md, sections 4.4 and 4.5). */
+	private void applyErrorEffects(IRModule module) {
+		module.errorEffects = null;
+		ErrorEffectAnalysis? analysis = self.errorEffects;
+		if (analysis == null || !(module.errorReturn || self.errorEffectsRequested)) { return; }
+		Vector<ErrorFunctionFlow> flows = analysis.flows(module);
+		ErrorEffectSolution solution = analysis.solve(flows);
+		if (module.errorReturn) { ErrorGuardPruner(module, analysis, solution).prune(flows); }
+		module.errorEffects = solution.lines();
 	}
 
 	/* Complete stage-five cascade.  Every operation consumes and mutates only
@@ -73,16 +99,17 @@ class IROptimizer {
      *
      *  1. realtime verification, then the setjmp plan and its validators;
      *  2. function and global reachability, including GPU kernels;
-     *  3. the program facts that delete statements from surviving bodies
-     *     (the program entries' cycle drains);
+     *  3. error effects (build clauses, solve, delete, verify), then the
+     *     other program fact that deletes statements from surviving bodies,
+     *     the program entries' cycle drains;
      *  4. extern and type-declaration pruning;
      *  5. unused parameters, prototype order, adapter numbering and the
      *     renumbering of temporaries and labels;
      *  6. runtime helper materialization and headers.
      *
-     * Steps 2 and 4 are skipped without dead-code elimination. Externs and
-     * types are pruned after step 3 so a declaration only a removed statement
-     * named does not survive. */
+     * Steps 2 and 4 are skipped without dead-code elimination; step 3 always
+     * runs. Externs and types are pruned after step 3 so a declaration only a
+     * removed statement named does not survive. */
 	public void optimize(IRModule module, bool eliminateDeadCode) {
 		/* Without DCE the module keeps the generic-instance callables the
 		 * reference lowers, and a deferred diagnostic one of them carries
@@ -105,6 +132,7 @@ class IROptimizer {
 		if (eliminateDeadCode) {
 			self.eliminateUnreachable(module);
 		}
+		self.applyErrorEffects(module);
 		self.deleteUnneededProgramBoundaries(module, CycleReturnBoundaryLowerer().releasesCyclableValues(module));
 		if (eliminateDeadCode) {
 			self.eliminateDeadDeclarations(module);
@@ -163,6 +191,8 @@ class IROptimizer {
 		for definition in module.functions {
 			if (self.droppedInvalid.has(definition.name)) { self.droppedInvalid.remove(definition.name); }
 		}
+		/* Inert here until module units are lowered with error returns. */
+		self.applyErrorEffects(module);
 		self.deleteUnneededProgramBoundaries(module, programCyclableRelease);
 		if (eliminateDeadCode) {
 			self.eliminateDeadDeclarations(module);

@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python import Compiler, CompilerOptions
+from src.compiler.python.application.results import CompilerOutput
 from tests.harness.c_output_parity import TEST_DIRECTORY, COutputParitySurvey
 from tests.harness.process_limits import TRANSPILE_TIMEOUT
 
@@ -127,3 +128,27 @@ def test_the_ir_dump_names_the_lowering_mode(immutable_btrcc: Path) -> None:
     # No function carries an error-return field while lowering is unchanged.
     assert default.stdout.splitlines()[2:] == switched.stdout.splitlines()[2:]
     assert not any(field in switched.stdout for field in (" unwind=", " errorExit=", " errorState=", " mayThrow"))
+
+
+@pytest.mark.parametrize(
+    "program",
+    ["classes/NewDelete.btrc", "threads/ThreadChainedJoin.btrc", "basics/BoolToString.btrc", PARITY_PROGRAM],
+)
+@pytest.mark.parametrize("setting", [None, "1"])
+def test_both_compilers_print_the_same_error_effects(immutable_btrcc: Path, program: str, setting: str | None) -> None:
+    """Step 7: --emit-error-effects is the one way to compare the Stage 5 analysis across compilers."""
+
+    source = TEST_DIRECTORY / program
+    options = CompilerOptions(
+        map_stdlib_positions=True,
+        use_cache=False,
+        output=CompilerOutput.ERROR_EFFECTS,
+        error_return=setting == "1",
+    )
+    reference = Compiler().compile(source.read_text(encoding="utf-8"), str(source), options)
+    assert reference.failure is None, reference.failure
+    expected = "".join(f"{line}\n" for line in reference.error_effect_lines())
+
+    selfhost = _btrcc(immutable_btrcc, setting, str(source), "--emit-error-effects")
+
+    assert (selfhost.returncode, selfhost.stdout) == (0, expected), selfhost.stderr

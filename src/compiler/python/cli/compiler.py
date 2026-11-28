@@ -108,6 +108,11 @@ class CompilerCommand:
             action="store_true",
             help="Print IR after optimization",
         )
+        emit_group.add_argument(
+            "--emit-error-effects",
+            action="store_true",
+            help="Print the solved error effects: may-throw functions (T:), interface atoms (I:), R and E",
+        )
         parser.add_argument(
             "--no-stdlib",
             action="store_true",
@@ -176,6 +181,8 @@ class CompilerCommand:
             return CompilerOutput.IR
         if args.emit_optimized_ir:
             return CompilerOutput.OPTIMIZED_IR
+        if args.emit_error_effects:
+            return CompilerOutput.ERROR_EFFECTS
         return CompilerOutput.C
 
     @staticmethod
@@ -362,6 +369,10 @@ class CompilerCommand:
             raise SystemExit(1)
         if output in (CompilerOutput.IR, CompilerOutput.OPTIMIZED_IR):
             self._diagnostics.dump_ir(result)
+            return 0
+        if output is CompilerOutput.ERROR_EFFECTS:
+            for line in result.error_effect_lines():
+                print(line, file=self._diagnostics.stdout)
             return 0
 
         if result.c_source is None or out_path is None:

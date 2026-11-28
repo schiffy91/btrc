@@ -198,7 +198,7 @@ class BtrccCommandLine {
 
 	public string argument(int index) { return self.arguments.get(index); }
 
-	public string usage() { return "usage: btrcc [--strict-imports | --relaxed-imports] " + "[--no-stdlib] [--stdlib-strict] [--no-dce] [--no-cache] [--target OS-ARCH[-ENV]] " + "[--emit-link-plan PATH] [--emit-units PREFIX [--module-units [--jobs N]]] [--emit-c | --emit-ir | --emit-optimized-ir] [--debug] [--package-archive DIR]... [-o PATH] [--] <file.btrc>\n" + "       btrcc --build-package PKG_DIR -o DIR [--target OS-ARCH[-ENV]]\n" + "       btrcc --stdlib-dir\n\n" + "Strict imports are the default; --strict-imports explicitly " + "asserts that mode.\n" + "--relaxed-imports enables legacy implicit cross-file visibility " + "and stdlib composition.\n" + "--no-stdlib disables relaxed stdlib composition; explicit " + "imports still resolve.\n" + "--stdlib-strict checks all imported stdlib bodies, including unused functions and methods.\n" + "--target compiles for one of " + Strings.join(FePackageTarget.labels(), ", ") + " (x64 and arm64 are accepted architecture aliases; default: this host)."; }
+	public string usage() { return "usage: btrcc [--strict-imports | --relaxed-imports] " + "[--no-stdlib] [--stdlib-strict] [--no-dce] [--no-cache] [--target OS-ARCH[-ENV]] " + "[--emit-link-plan PATH] [--emit-units PREFIX [--module-units [--jobs N]]] [--emit-c | --emit-ir | --emit-optimized-ir | --emit-error-effects] [--debug] [--package-archive DIR]... [-o PATH] [--] <file.btrc>\n" + "       btrcc --build-package PKG_DIR -o DIR [--target OS-ARCH[-ENV]]\n" + "       btrcc --stdlib-dir\n\n" + "Strict imports are the default; --strict-imports explicitly " + "asserts that mode.\n" + "--relaxed-imports enables legacy implicit cross-file visibility " + "and stdlib composition.\n" + "--no-stdlib disables relaxed stdlib composition; explicit " + "imports still resolve.\n" + "--stdlib-strict checks all imported stdlib bodies, including unused functions and methods.\n" + "--target compiles for one of " + Strings.join(FePackageTarget.labels(), ", ") + " (x64 and arm64 are accepted architecture aliases; default: this host)."; }
 
 	/* Select the target after the argument errors and before any input is
 	 * read: the canonical label --target names, else the host's. Returns
@@ -281,14 +281,14 @@ class BtrccCommandLine {
 					return self.invalid(options, "--emit-c cannot be combined with --emit-ir or --emit-optimized-ir");
 				}
 				emitC = true;
-			} else if (option == "--emit-ir" || option == "--emit-optimized-ir") {
+			} else if (option == "--emit-ir" || option == "--emit-optimized-ir" || option == "--emit-error-effects") {
 				if (emitC) {
 					return self.invalid(options, "--emit-c cannot be combined with --emit-ir or --emit-optimized-ir");
 				}
 				if (!options.irDump.isEmpty()) {
 					return self.invalid(options, "--emit-ir and --emit-optimized-ir may be specified only once");
 				}
-				options.irDump = option == "--emit-ir" ? "ir" : "optimized-ir";
+				options.irDump = option == "--emit-ir" ? "ir" : option == "--emit-optimized-ir" ? "optimized-ir" : "error-effects";
 			} else if (option == "-o" || option == "--output") {
 				if (!options.outputPath.isEmpty()) {
 					return self.invalid(options, "-o may be specified only once");

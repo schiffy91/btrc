@@ -1173,6 +1173,10 @@ class IRModule {
 	public Vector<string> helpers;
 	public Vector<string> runtimeHelperNames = [];
 	public Vector<IRPreprocessorDecl> generatedRuntimePreprocessor = [];
+	/* What Stage 5 solved for --emit-error-effects: the true effect atoms,
+	 * sorted bytewise; null when the effects were not computed. Bookkeeping
+	 * only, never rendered in an IR dump. */
+	public Vector<string>? errorEffects = null;
 
 	public IRModule() {
 		self.language = "c";

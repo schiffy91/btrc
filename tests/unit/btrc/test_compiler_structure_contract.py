@@ -100,6 +100,8 @@ EXPECTED_BTRC_FILES = frozenset(
     ir/Model.btrc
     ir/RuntimeState.btrc
     ir/optimization/Cleanup.btrc
+    ir/optimization/exceptions/Effects.btrc
+    ir/optimization/exceptions/Guards.btrc
     ir/optimization/Optimizer.btrc
     ir/optimization/Realtime.btrc
     ir/optimization/setjmp/Analysis.btrc
@@ -233,6 +235,8 @@ REQUIRED_OWNER_BY_PATH = {
     "ir/optimization/Optimizer.btrc": "IROptimizer",
     "ir/optimization/Realtime.btrc": "RealtimeIRVerifier",
     "ir/optimization/Cleanup.btrc": "CleanupSlotValidator",
+    "ir/optimization/exceptions/Effects.btrc": "ErrorEffectAnalysis",
+    "ir/optimization/exceptions/Guards.btrc": "ErrorGuardPruner",
     "ir/optimization/setjmp/Analysis.btrc": "SetjmpEffectAnalysis",
     "ir/optimization/setjmp/Safety.btrc": "SetjmpSafetyPlanner",
     "ir/RuntimeState.btrc": "RuntimeUnitState",
@@ -515,7 +519,7 @@ def test_selfhost_tree_is_the_exact_ownership_namespace() -> None:
     actual = {path.relative_to(SELFHOST).as_posix() for path in SELFHOST.rglob("*.btrc")}
 
     assert actual == EXPECTED_BTRC_FILES
-    assert len(actual) == 104
+    assert len(actual) == 106
     assert {path.name for path in SELFHOST.glob("*.btrc")} == {"BtrccMain.btrc", "Compiler.btrc"}
 
 
@@ -1097,6 +1101,8 @@ def test_hosted_abi_is_pipeline_owned_and_injected_only_into_query_owners() -> N
         "ir/lowering/Statements.btrc",
         "ir/lowering/Strings.btrc",
         "ir/lowering/Types.btrc",
+        # Callee classification asks whether a hosted function is callback-capable.
+        "ir/optimization/exceptions/Effects.btrc",
         "ir/optimization/setjmp/Analysis.btrc",
         "ir/optimization/setjmp/Safety.btrc",
         "pipeline/Pipeline.btrc",
@@ -1215,6 +1221,8 @@ def test_pipeline_exposes_the_six_stage_ir_boundary_explicitly() -> None:
         "self.setjmpSafety.apply(module)",
         "CleanupSlotValidator(",
         "self.eliminateUnreachable(module)",
+        # Step 3: error effects, then the program entries' cycle drains.
+        "self.applyErrorEffects(module)",
         "self.deleteUnneededProgramBoundaries(module, ",
         "self.eliminateDeadDeclarations(module)",
         "self.normalizeUnusedParameters(module)",

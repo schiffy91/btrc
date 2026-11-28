@@ -1,0 +1,256 @@
+/* Runs Stage 5's error effects and guard deletion on hand-built IR and prints,
+ * for each scenario, the effect lines and the C of the pruned module.
+ * tests/unit/python/test_error_effect_analysis.py builds the same IR in the
+ * reference model and compares the text. Lowering does not produce guards
+ * yet, so each scenario is the shape Stage 4 will produce
+ * (docs/design/error-return-exceptions.md, sections 2.5 to 3.3). */
+
+import ../../../../src/compiler/btrc/analyzer/HostedAbi.btrc;
+import ../../../../src/compiler/btrc/generated/hosted_abi/Tables.btrc;
+import ../../../../src/compiler/btrc/generated/runtime/Catalog.btrc;
+import ../../../../src/compiler/btrc/ir/Emitter.btrc;
+import ../../../../src/compiler/btrc/ir/Model.btrc;
+import ../../../../src/compiler/btrc/ir/optimization/exceptions/Effects.btrc;
+import ../../../../src/compiler/btrc/ir/optimization/exceptions/Guards.btrc;
+import ../../../../src/compiler/btrc/ir/runtime/Catalog.btrc;
+
+class ErrorEffectScenarios {
+	private ErrorEffectAnalysis analysis;
+	private string stateName = "__btrc_error_state_1";
+	private string exitLabel = "__btrc_error_exit_9";
+
+	public ErrorEffectScenarios() {
+		var runtime = GeneratedRuntimeCatalogData();
+		self.analysis = ErrorEffectAnalysis(HostedAbiRepository(GeneratedHostedAbiData()), RuntimeHelperCatalog(runtime.rows, runtime.intrinsicEffects));
+	}
+
+	private IRNode stateField(string field) { return IRNode.fieldAccess(IRNode.variable(self.stateName), field, true); }
+
+	private IRNode guard(string label) { return IRNode.ifStatement(self.stateField("error_pending"), IRNode.block([IRNode.gotoStatement(label)]), null); }
+
+	private IRNode call(string callee, string label, Vector<IRNode> arguments) {
+		IRNode node = IRNode.call(callee, arguments);
+		((IRCallPayload)node.payload).unwind = label;
+		return IRNode.expressionStatement(node);
+	}
+
+	private IRNode indirect(IRNode callee, string label) {
+		Vector<IRNode> none = [];
+		IRNode node = IRNode.indirectCall(callee, none);
+		((IRCallPayload)node.payload).unwind = label;
+		return IRNode.expressionStatement(node);
+	}
+
+	private Vector<IRNode> guarded(string callee, string label) {
+		Vector<IRNode> none = [];
+		return [self.call(callee, label, none), self.guard(label)];
+	}
+
+	private IRNode wait(string symbol) { return IRNode.expressionStatement(IRNode.unary(symbol, self.stateField("foreign_wait"), true)); }
+
+	private Vector<IRNode> bracketed(IRNode statement, string label) { return [self.wait("++"), statement, self.wait("--"), self.guard(label)]; }
+
+	private Vector<IRNode> raiseTo(string label, IRNode message) {
+		Vector<IRNode> none = [];
+		return [self.call("__btrc_error_raise", "", [message]), IRNode.gotoStatement(label)];
+	}
+
+	private Vector<IRNode> frameExit() { return [IRNode.labelStatement(self.exitLabel), IRNode.returnStatement(IRNode.literal("0"))]; }
+
+	private bool names(IRNode node, int kind, string name) {
+		if (node.kind == kind && node.name == name) { return true; }
+		for child in node.children() {
+			if (self.names(child, kind, name)) { return true; }
+		}
+		return false;
+	}
+
+	private IRFunction definition(string name, Vector<IRNode> statements, string role = "") {
+		IRNode probe = IRNode.block(statements);
+		IRFunction result = IRFunction();
+		result.name = name;
+		result.returnType = "int";
+		result.role = role;
+		Vector<IRNode> body = [];
+		if (self.names(probe, IRK_VAR, self.stateName)) {
+			result.errorState = self.stateName;
+			body.push(IRNode.variableDeclaration("__btrc_tls_record*", self.stateName, IRNode.addressOf(IRNode.variable("__btrc_tls"))));
+		}
+		if (self.names(probe, IRK_LABEL, self.exitLabel)) { result.errorExit = self.exitLabel; }
+		body.extend(statements);
+		result.body = IRNode.block(body);
+		return result;
+	}
+
+	private IRFunction clean(string name = "quiet") { return self.definition(name, [IRNode.returnStatement(IRNode.literal("1"))]); }
+
+	private IRFunction thrower(string name = "thrower") {
+		Vector<IRNode> statements = self.raiseTo(self.exitLabel, IRNode.literal("\"failure\""));
+		statements.extend(self.frameExit());
+		return self.definition(name, statements);
+	}
+
+	private IRFunction caller(string callee, string name = "caller") {
+		Vector<IRNode> statements = self.guarded(callee, self.exitLabel);
+		statements.push(IRNode.returnStatement(IRNode.literal("1")));
+		statements.extend(self.frameExit());
+		return self.definition(name, statements);
+	}
+
+	private IRNode releaseSlot() { return self.call("release_slot", "", [IRNode.variable("slot")]); }
+
+	/* One slot, one pad stage, the skip goto and the scope-end label. */
+	private IRFunction scopeWithPad(string callee) {
+		Vector<IRNode> statements = [IRNode.variableDeclaration("void*", "slot", IRNode.literal("NULL"))];
+		statements.extend(self.guarded(callee, "__btrc_unwind_3"));
+		statements.push(self.releaseSlot());
+		statements.push(IRNode.gotoStatement("__btrc_scope_end_5"));
+		statements.push(IRNode.labelStatement("__btrc_unwind_3"));
+		statements.push(self.releaseSlot());
+		statements.push(IRNode.labelStatement("__btrc_unwind_2"));
+		statements.push(IRNode.gotoStatement(self.exitLabel));
+		statements.push(IRNode.labelStatement("__btrc_scope_end_5"));
+		statements.push(IRNode.returnStatement(IRNode.literal("1")));
+		statements.extend(self.frameExit());
+		return self.definition("scoped", statements);
+	}
+
+	/* A try whose catch body throws. */
+	private IRFunction tryCatch(string callee) {
+		Vector<IRNode> none = [];
+		Vector<IRNode> handler = [self.call("__btrc_error_caught", "", none)];
+		handler.extend(self.raiseTo(self.exitLabel, IRNode.literal("\"failure\"")));
+		Vector<IRNode> statements = self.guarded(callee, "__btrc_catch_2");
+		statements.push(IRNode.gotoStatement("__btrc_try_end_3"));
+		statements.push(IRNode.labelStatement("__btrc_catch_2"));
+		statements.push(IRNode.block(handler));
+		statements.push(IRNode.labelStatement("__btrc_try_end_3"));
+		statements.push(IRNode.returnStatement(IRNode.literal("1")));
+		statements.extend(self.frameExit());
+		return self.definition("trying", statements);
+	}
+
+	/* A handler label that the statement before it can fall into. */
+	private IRFunction fallingIntoHandler() {
+		Vector<IRNode> statements = self.guarded("quiet", "__btrc_catch_2");
+		statements.push(IRNode.labelStatement("__btrc_catch_2"));
+		statements.extend(self.guarded("thrower", self.exitLabel));
+		statements.push(IRNode.returnStatement(IRNode.literal("1")));
+		statements.extend(self.frameExit());
+		return self.definition("falling", statements);
+	}
+
+	private IRFunction tryFinally(string callee) {
+		string flag = "__btrc_finally_pending_4";
+		string message = "__btrc_finally_error_5";
+		Vector<IRNode> none = [];
+		Vector<IRNode> statements = [IRNode.variableDeclaration("bool", flag, IRNode.literal("false")), IRNode.arrayDeclaration("char", message, IRNode.literal("1024"), IRNode.literal("\"\""))];
+		statements.extend(self.guarded(callee, "__btrc_finally_entry_6"));
+		statements.push(IRNode.gotoStatement("__btrc_finally_body_7"));
+		statements.push(IRNode.labelStatement("__btrc_finally_entry_6"));
+		statements.push(IRNode.assignment(IRNode.variable(flag), IRNode.literal("true")));
+		statements.push(self.call("__btrc_copy_error_message", "", [IRNode.variable(message), IRNode.literal("1024"), IRNode.literal("\"\"")]));
+		statements.push(self.call("__btrc_error_caught", "", none));
+		statements.push(IRNode.labelStatement("__btrc_finally_body_7"));
+		statements.push(self.call("quiet", "", none));
+		statements.push(IRNode.ifStatement(IRNode.variable(flag), IRNode.block(self.raiseTo(self.exitLabel, IRNode.variable(message))), null));
+		statements.push(IRNode.returnStatement(IRNode.literal("1")));
+		statements.extend(self.frameExit());
+		return self.definition("finishing", statements);
+	}
+
+	/* `__btrc_entry_F` of section 3.2. */
+	private IRFunction thunk(string targetName) {
+		Vector<IRNode> none = [];
+		IRNode forwarded = IRNode.call(targetName, none);
+		((IRCallPayload)forwarded.payload).unwind = self.exitLabel;
+		IRNode waiting = IRNode.binary(self.stateField("foreign_wait"), "==", IRNode.literal("0"));
+		Vector<IRNode> statements = [
+			IRNode.ifStatement(self.stateField("error_pending"), IRNode.block([IRNode.returnStatement(IRNode.literal("0"))]), null),
+			IRNode.variableDeclaration("int", "result", forwarded),
+			self.guard(self.exitLabel),
+			IRNode.returnStatement(IRNode.variable("result")),
+			IRNode.labelStatement(self.exitLabel),
+			IRNode.ifStatement(waiting, IRNode.block([self.call("__btrc_error_unhandled", "", none)]), null),
+			IRNode.returnStatement(IRNode.literal("0")),
+		];
+		IRFunction result = self.definition("__btrc_entry_" + targetName, statements, "foreign_entry");
+		result.isStatic = true;
+		return result;
+	}
+
+	private IRFunction registering(string targetName) {
+		Vector<IRNode> statements = [self.call("register_callback", "", [IRNode.functionReference("__btrc_entry_" + targetName)])];
+		statements.extend(self.bracketed(self.indirect(IRNode.variable("callback"), self.exitLabel), self.exitLabel));
+		statements.push(IRNode.returnStatement(IRNode.literal("1")));
+		statements.extend(self.frameExit());
+		return self.definition("registering", statements);
+	}
+
+	private IRFunction dispatcher() {
+		Vector<IRNode> statements = self.bracketed(self.indirect(IRNode.fieldAccess(IRNode.variable("methods"), "area", true), self.exitLabel), self.exitLabel);
+		statements.push(IRNode.returnStatement(IRNode.literal("1")));
+		statements.extend(self.frameExit());
+		return self.definition("Shape_area", statements, "interface_dispatch");
+	}
+
+	private Vector<IRFunction> implementation(string name, IRFunction body) {
+		body.name = name + "_area";
+		Vector<IRNode> statements = self.guarded(body.name, self.exitLabel);
+		statements.push(IRNode.returnStatement(IRNode.literal("1")));
+		statements.extend(self.frameExit());
+		IRFunction forwarding = self.definition("__btrc_interface_impl_" + name + "_area", statements);
+		forwarding.implementsDispatcher = "Shape_area";
+		return [forwarding, body];
+	}
+
+	private IRFunction programEntry(string callee) {
+		Vector<IRNode> none = [];
+		Vector<IRNode> statements = self.guarded(callee, self.exitLabel);
+		statements.push(IRNode.ifStatement(self.stateField("error_pending"), IRNode.block([self.call("__btrc_error_unhandled", "", none)]), null));
+		statements.push(IRNode.returnStatement(IRNode.literal("0")));
+		statements.push(IRNode.labelStatement(self.exitLabel));
+		statements.push(self.call("__btrc_error_unhandled", "", none));
+		return self.definition("main", statements, "program_entry");
+	}
+
+	/* Stage 5, step 3 alone: solve, delete, verify; then print. */
+	private void report(string name, Vector<IRFunction> definitions) {
+		IRModule module = IRModule();
+		module.errorReturn = true;
+		module.functions = definitions;
+		Vector<ErrorFunctionFlow> flows = self.analysis.flows(module);
+		ErrorEffectSolution solution = self.analysis.solve(flows);
+		ErrorGuardPruner(module, self.analysis, solution).prune(flows);
+		print(f"== {name}");
+		for line in solution.lines() { print(line); }
+		print("--");
+		printf("%s", CEmitter().emit(module));
+	}
+
+	public void all() {
+		self.report("dead-guard", [self.caller("quiet"), self.clean()]);
+		self.report("live-guard", [self.caller("thrower"), self.thrower()]);
+		self.report("dead-pads", [self.scopeWithPad("quiet"), self.clean(), self.clean("release_slot")]);
+		self.report("live-pads", [self.scopeWithPad("thrower"), self.thrower(), self.clean("release_slot")]);
+		self.report("dead-handler", [self.tryCatch("quiet"), self.clean()]);
+		self.report("live-handler", [self.tryCatch("thrower"), self.thrower()]);
+		self.report("fall-into-handler", [self.fallingIntoHandler(), self.clean(), self.thrower()]);
+		self.report("dead-finally", [self.tryFinally("quiet"), self.clean()]);
+		self.report("live-finally", [self.tryFinally("thrower"), self.thrower(), self.clean()]);
+		self.report("dead-thunk", [self.registering("quiet"), self.thunk("quiet"), self.clean()]);
+		self.report("live-thunk", [self.registering("thrower"), self.thunk("thrower"), self.thrower()]);
+		Vector<IRFunction> shapes = [self.caller("Shape_area"), self.dispatcher()];
+		shapes.extend(self.implementation("Square", self.clean()));
+		shapes.extend(self.implementation("Circle", self.thrower()));
+		self.report("interface", shapes);
+		self.report("dead-entry", [self.programEntry("quiet"), self.clean()]);
+		self.report("live-entry", [self.programEntry("thrower"), self.thrower()]);
+	}
+}
+
+int main() {
+	ErrorEffectScenarios scenarios = ErrorEffectScenarios();
+	scenarios.all();
+	return 0;
+}

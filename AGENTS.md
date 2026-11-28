@@ -374,7 +374,7 @@ prove the strict-import path.
 
 ### File Structure
 
-The exact 97-file production inventory, with each file's owner, is normative
+The exact 100-file production inventory, with each file's owner, is normative
 in [`docs/design/compiler-structure.md`](docs/design/compiler-structure.md);
 `src/tests/python/test_python_compiler_structure.py` checks it against the tree.
 
@@ -387,7 +387,7 @@ and their golden output live alongside the topic-organized corpus in
 ## btrc Compiler (src/compiler/btrc/)
 
 The self-hosted compiler implements the same six-stage pipeline with fat tagged
-AST and IR nodes. Its destination contains exactly 104 `.btrc` files: 101
+AST and IR nodes. Its destination contains exactly 106 `.btrc` files: 103
 compiler/generated files (including the three `cli/` host entries) and three
 stage-inspection tool files. Only
 `Compiler.btrc` and the thin `BtrccMain.btrc` process entry point remain at the
@@ -415,6 +415,7 @@ ir/lowering/ownership/            six ownership lowerers
 ir/lowering/native/               shared boundary owner and the C, COM, C++, Java and Objective-C adapter lowerers
 ir/gpu/                           WGSL emitter and GPU pipeline
 ir/optimization/                  optimizer, cleanup, and realtime validation
+ir/optimization/exceptions/       error effects and guard deletion
 ir/optimization/setjmp/           effect analysis and safety planning
 tools/                            lexer, parser and frontend inspection entry points
 ```
@@ -429,7 +430,7 @@ and the parse inspection tool calls that owner; generated `Node` data owns no
 formatting behavior. The unified generator check structurally verifies that
 the handwritten renderer covers every ASDL constructor and field.
 
-The exact 104-file inventory is normative in
+The exact 106-file inventory is normative in
 `docs/design/compiler-structure.md`. Stage manifests contain imports only;
 implementation behavior belongs to the concrete owner. The unified language
 runner executes the corpus through both compilers, and the bootstrap suite
@@ -468,6 +469,7 @@ and finish on the full matrix below.
 | `--emit-ast` | Canonical AST dump |
 | `--emit-ir` | IR tree dump (after IR gen, before optimizer) |
 | `--emit-optimized-ir` | IR tree dump (after optimizer) |
+| `--emit-error-effects` | Solved error effects: `T:` may-throw functions, `I:` interface atoms, `R`, `E` |
 | (default) | C source file |
 
 ### Test Categories

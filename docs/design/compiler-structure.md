@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 97 production Python compiler files and 104
+normative inventory is exactly 100 production Python compiler files and 106
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -105,7 +105,7 @@ namespaces.
 
 ## Exact Python destination
 
-The Python compiler contains exactly 97 production `.py` files:
+The Python compiler contains exactly 100 production `.py` files:
 
 ```text
 src/compiler/python/
@@ -186,6 +186,10 @@ src/compiler/python/
     optimization/
       __init__.py
       optimizer.py               # IROptimizer: the normative Stage 5 order
+      exceptions/
+        __init__.py
+        effects.py               # ErrorEffectAnalysis: clauses and their least solution
+        guards.py                # ErrorGuardPruner: deletion and verification
 
     lowering/
       __init__.py
@@ -253,7 +257,7 @@ same rewrite under the same class name.
 
 ## Exact self-hosted destination
 
-The self-hosted compiler contains exactly 104 `.btrc` files: 101
+The self-hosted compiler contains exactly 106 `.btrc` files: 103
 compiler/generated files and three stage-inspection tool files. Only the
 public compiler application object and thin process entry point remain at the
 package root:
@@ -401,6 +405,9 @@ src/compiler/btrc/
       Optimizer.btrc               # IROptimizer and reachability
       Cleanup.btrc                 # CleanupSlotValidator
       Realtime.btrc                # structured-IR realtime backstop
+      exceptions/
+        Effects.btrc               # ErrorEffectAnalysis: clauses and their least solution
+        Guards.btrc                # ErrorGuardPruner: deletion and verification
       setjmp/
         Analysis.btrc              # SetjmpEffectAnalysis
         Safety.btrc                # SetjmpSafetyPlanner
@@ -783,3 +790,15 @@ public collection method's batched release boundary and for a program entry,
 whose drain is the helper `__btrc_program_cycle_boundary`. Stage 5 installs
 nothing: it deletes a program entry's drains when the program releases no
 cyclable value, and `IRFunctionDef.requires_cycle_boundary` is gone.
+
+Step 7 adds the Stage 5 package `ir/optimization/exceptions/` to both
+compilers, three Python files and two `.btrc` files, taking the inventories to
+100 and 106. `ErrorEffectAnalysis` reads the guards Stage 4 placed back as
+error edges, builds Horn clauses over the atoms `T:f`, `L:f#k`, `I:d`, `R` and
+`E`, and solves them by unit propagation. `ErrorGuardPruner` deletes what the
+solution proves dead and verifies the rest; it rewrites no expression and
+creates no name. Both `IROptimizer.optimize` methods run the package third,
+after reachability and before the program entries' cycle drains are deleted.
+It is inert for a module lowered without error returns: nothing is read
+unless `--emit-error-effects` asks for the facts, which both compilers print
+as the true atoms other than `L`, one per line and sorted bytewise.

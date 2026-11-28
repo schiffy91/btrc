@@ -50,6 +50,8 @@ from ..nodes import (
     IRVarDecl,
     IRWhile,
 )
+from .exceptions.effects import ErrorEffectAnalysis
+from .exceptions.guards import ErrorGuardPruner
 
 PUBLIC_COLLECTION_BASES = frozenset({"Array", "List", "Map", "Set", "Vector"})
 _ENTRY_POINTS = frozenset({"main", "btrc_main"})
@@ -117,9 +119,12 @@ class IROptimizer:
         module_unit: bool = False,
         program_cyclable_release: bool | None = None,
         unneeded_instances: frozenset[str] = frozenset(),
+        error_effects: bool = False,
     ) -> None:
         self._module = module
         self._dce = dce
+        # --emit-error-effects asks for the effects of a module lowered either way.
+        self._error_effects = error_effects
         # A module unit's external definitions are reachable from other units,
         # and whether any unit releases a cyclable value is a program fact.
         self._module_unit = module_unit
@@ -137,16 +142,17 @@ class IROptimizer:
         before this method:
 
         2. function and global reachability, including GPU kernels;
-        3. the program facts that delete statements from surviving bodies
-           (the program entries' cycle drains);
+        3. error effects (build clauses, solve, delete, verify), then the
+           other program fact that deletes statements from surviving bodies,
+           the program entries' cycle drains;
         4. extern and type-declaration pruning;
         5. unused parameters, prototype order, adapter numbering and the
            renumbering of temporaries and labels;
         6. runtime helper materialization and headers.
 
-        Steps 2 and 4 are skipped without dead-code elimination. Externs and
-        types are pruned after step 3, so a declaration only a removed
-        statement named does not survive. Step 4 reads the C of the helpers
+        Steps 2 and 4 are skipped without dead-code elimination; step 3 always
+        runs. Externs and types are pruned after step 3, so a declaration only
+        a removed statement named does not survive. Step 4 reads the C of the helpers
         the module would be emitted with, because a helper's source is text
         that can name a prototype or a type; step 6 installs the helpers the
         declarations that are left still need.
@@ -160,6 +166,7 @@ class IROptimizer:
                 # Step 4 prunes again once the bodies are final.
                 self._prune_externs(self._module.helper_decls)
             self._prune_reachability()
+        self._apply_error_effects()
         self._delete_unneeded_program_boundaries()
         if self._dce:
             helpers = self._live_helpers(self._rematerialized_helpers())
@@ -1224,6 +1231,28 @@ class IROptimizer:
     def releases_cyclable_values(cls, module: IRModule) -> bool:
         """Whether any function of `module` may release a cyclable value."""
         return any(cls._contains_cyclable_release(function.body) for function in module.function_defs)
+
+    def _apply_error_effects(self) -> None:
+        """Step 3: solve the module's error effects and delete what they prove dead.
+
+        Inert for a module lowered without error returns: nothing is read
+        unless --emit-error-effects asked for the facts, and nothing is ever
+        deleted. Under error returns Stage 4 guarded every call it could not
+        prove clean, and ErrorGuardPruner removes the guards, pads, handlers
+        and frame exits no error reaches
+        (docs/design/error-return-exceptions.md, sections 4.4 and 4.5).
+        """
+
+        module = self._module
+        module.error_effects = None
+        if not (module.error_return or self._error_effects):
+            return
+        analysis = ErrorEffectAnalysis(module, self._runtime_catalog, HOSTED_ABI)
+        flows = analysis.flows()
+        solution = analysis.solve(flows)
+        if module.error_return:
+            ErrorGuardPruner(module, analysis, solution).prune(flows)
+        module.error_effects = solution.lines()
 
     def _delete_unneeded_program_boundaries(self) -> None:
         """Step 3: drop the program entries' cycle drains from a program that needs none.
