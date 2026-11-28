@@ -34,10 +34,9 @@ class AttentionCases {
 		RefTensor magnitude = Reference.attention(values[0], values[1], MLChecks.absolute(values[2]), causal);
 		MLChecks.closeAgainst(label + " forward", got[0], Reference.attention(values[0], values[1], values[2], causal), magnitude, tolerance);
 		Vector<RefTensor> want = Reference.attentionBackward(values[0], values[1], values[2], causal, upstream);
-		Vector<RefTensor> scale = Reference.attentionBackward(MLChecks.absolute(values[0]), MLChecks.absolute(values[1]), MLChecks.absolute(values[2]), false, MLChecks.absolute(upstream));
-		MLChecks.closeAgainst(label + " query gradient", got[1], want[0], scale[0], tolerance);
-		MLChecks.closeAgainst(label + " key gradient", got[2], want[1], scale[1], tolerance);
-		MLChecks.closeAgainst(label + " value gradient", got[3], want[2], scale[2], tolerance);
+		MLChecks.closeAgainst(label + " query gradient", got[1], want[0], MLChecks.scaleOf(want[0]), tolerance);
+		MLChecks.closeAgainst(label + " key gradient", got[2], want[1], MLChecks.scaleOf(want[1]), tolerance);
+		MLChecks.closeAgainst(label + " value gradient", got[3], want[2], MLChecks.scaleOf(want[2]), tolerance);
 	}
 }
 
