@@ -187,6 +187,34 @@ def test_each_flag_set_compiles_the_one_transpiled_c(tmp_path: Path) -> None:
     assert len(compiled.read_text().splitlines()) == 2
 
 
+def test_a_compiler_variant_compiles_the_cached_compiler_c_again(tmp_path: Path) -> None:
+    """A `-D` seam costs a C compile of the cached compiler, not a transpile of its entry point."""
+
+    log, compiled = tmp_path / "transpiled", tmp_path / "compiled"
+    cc = _script(
+        tmp_path / "tools" / "cc",
+        'if [ "$1" = --version ]; then echo "stand-in cc 1.0"; exit 0; fi\n'
+        f'echo "$*" >> "{compiled}"\n'
+        'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then shift; echo built > "$1"; fi; shift; done\n',
+    )
+    btrcc = _transpiler(tmp_path / "tools", log)
+    cache = _cache(cc, _checkout(tmp_path / "checkout"), tmp_path / "cache")
+    output = cache.root / cache.fingerprint()
+    output.mkdir(parents=True)
+    (output / "btrcc.c").write_text("compiler c\n")
+    session = _script(output / "btrcc", "exit 0\n")
+
+    variant = cache.compiler_variant(("-DSEAM=0",), selfhost_compiler=session)
+
+    assert variant.read_text() == "built\n" and not log.exists()
+    assert compiled.read_text().split()[:3] == ["-std=c11", "-DSEAM=0", str(output / "btrcc.c")]
+    assert cache.compiler_variant(("-DSEAM=0",), selfhost_compiler=session) == variant
+    assert cache.compiler_variant(("-DSEAM=1",), selfhost_compiler=session) != variant
+    # A session compiler from outside the cache has no C beside it here: its entry point is transpiled with it.
+    outside = cache.compiler_variant(("-DSEAM=0",), selfhost_compiler=btrcc)
+    assert outside != variant and log.read_text().splitlines() == [str(cache.repo / ENTRY)]
+
+
 def test_helper_drivers_are_transpiled_by_the_selfhost_compiler_unless_the_reference_is_asked_for(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

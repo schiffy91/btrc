@@ -442,6 +442,22 @@ def selfhost_driver(immutable_btrcc: Path):
 
 
 @pytest.fixture(scope="session")
+def selfhost_compiler_variant(immutable_btrcc: Path):
+    """The session's self-hosted compiler compiled again with extra C flags, such as one ``-D`` seam.
+
+    The variant is compiled from the compiler's cached C, so it costs a C
+    compile where a second transpile of the whole compiler took minutes.
+    """
+
+    cache = SelfhostCompilerCache.configured()
+
+    def build(compile_flags: Sequence[str]) -> Path:
+        return cache.compiler_variant(compile_flags, selfhost_compiler=immutable_btrcc)
+
+    return build
+
+
+@pytest.fixture(scope="session")
 def reference_driver():
     """Build one helper driver per source through the reference compiler and share it everywhere.
 

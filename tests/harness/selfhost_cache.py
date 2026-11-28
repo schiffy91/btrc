@@ -435,6 +435,24 @@ class SelfhostCompilerCache:
         )
         return self._compiled(source_key, generated, compile_flags)
 
+    def compiler_variant(self, compile_flags: Sequence[str], *, selfhost_compiler: Path | None = None) -> Path:
+        """The tree's compiler compiled again from its cached C, with `compile_flags` added.
+
+        A test that needs the compiler with one preprocessor seam set (a
+        ``-D``) gets it from a C compile instead of a second transpile of the
+        whole compiler. `selfhost_compiler` is the session's compiler: when it
+        is not this cache's own, whose C sits beside it, its entry point is
+        transpiled with it as any driver is.
+        """
+
+        cached = self.root / self.fingerprint() / "btrcc"
+        if selfhost_compiler is None:
+            cached = self.compiler_binary()
+        elif not cached.is_file() or selfhost_compiler.resolve() != cached.resolve():
+            return self.driver(self.repo / ENTRY, compile_flags=compile_flags, selfhost_compiler=selfhost_compiler)
+        source_key = hashlib.sha256(b"compiler-source" + self.fingerprint().encode()).hexdigest()[:32]
+        return self._compiled(source_key, cached.with_name("btrcc.c"), compile_flags)
+
     def _compiled(self, source_key: str, generated: Path, compile_flags: Sequence[str]) -> Path:
         """`generated` compiled with `compile_flags`, once per source key and flags."""
 
