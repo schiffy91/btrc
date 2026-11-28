@@ -912,6 +912,46 @@ class LocalChannelFrame {
 	class uint decodeBytes(Bytes header) { return ((uint)header.get(0) << 24) | ((uint)header.get(1) << 16) | ((uint)header.get(2) << 8) | (uint)header.get(3); }
 }
 
+/// What a bounded local-socket read observed.
+enum LocalChannelReadKind {
+	/// At least one byte arrived.
+	LOCAL_CHANNEL_READ_DATA,
+	/// The peer closed its sending side and the receive buffer is empty.
+	LOCAL_CHANNEL_READ_EOF,
+	/// The absolute deadline expired before the receive.
+	LOCAL_CHANNEL_READ_TIMED_OUT,
+	/// The arguments, socket, clock, or I/O operation failed.
+	LOCAL_CHANNEL_READ_FAILED
+};
+
+/// The bytes or status from one `LocalChannelSocket.readChunk` call.
+class LocalChannelReadResult {
+	/// The status of this read.
+	public LocalChannelReadKind kind;
+	/// The owned bytes for a data result. Other outcomes carry null.
+	public Bytes? bytes;
+	/// Zero for data and EOF, ETIMEDOUT for the deadline, or the system error.
+	public int nativeError;
+
+	private LocalChannelReadResult(LocalChannelReadKind kind, Bytes? bytes, int nativeError) {
+		self.kind = kind;
+		self.bytes = bytes;
+		self.nativeError = nativeError;
+	}
+
+	/// Holds the bytes received from the socket.
+	class LocalChannelReadResult Data(Bytes bytes) { return LocalChannelReadResult(LOCAL_CHANNEL_READ_DATA, bytes, 0); }
+
+	/// Reports a drained socket whose peer finished sending.
+	class LocalChannelReadResult End() { return LocalChannelReadResult(LOCAL_CHANNEL_READ_EOF, null, 0); }
+
+	/// Reports expiry of the caller's absolute deadline.
+	class LocalChannelReadResult TimedOut() { return LocalChannelReadResult(LOCAL_CHANNEL_READ_TIMED_OUT, null, ETIMEDOUT); }
+
+	/// Reports the error from validation, polling, or receiving.
+	class LocalChannelReadResult Failed(int nativeError) { return LocalChannelReadResult(LOCAL_CHANNEL_READ_FAILED, null, nativeError); }
+}
+
 /// One Unix-domain stream socket of the channel, owned until `close` or the
 /// destructor.
 ///
@@ -996,7 +1036,7 @@ class LocalChannelSocket {
 		int started = btrcIpcConnectStart(self.descriptor, path, errOut);
 		if (started < 0) { return false; }
 		if (started == 0) {
-			if (!self.waitReady(true, deadline, errOut)) { return false; }
+			if (self.waitReady(true, deadline, errOut) != 1) { return false; }
 			if (btrcIpcFinishConnect(self.descriptor, errOut) != 0) { return false; }
 		}
 		unsigned long long user = 0ULL;
@@ -1081,6 +1121,30 @@ class LocalChannelSocket {
 		throw "Local socket read failed";
 	}
 
+	/// Waits until at least one byte is readable, the peer finishes, or the
+	/// absolute `MonotonicClock` deadline expires. Each call consumes at most
+	/// min(maximumBytes, 16384) bytes in one receive. An expired deadline leaves
+	/// queued data untouched. After a hangup, queued bytes are returned before EOF.
+	///
+	/// Use one reader at a time. Close the socket after that reader has returned.
+	/// A nonpositive maximum reports EINVAL first. A closed socket reports EBADF.
+	public LocalChannelReadResult readChunk(int maximumBytes, long long deadline) {
+		if (maximumBytes < 1) { return LocalChannelReadResult.Failed(EINVAL); }
+		unsigned char buffer[16384];
+		int capacity = maximumBytes < 16384 ? maximumBytes : 16384;
+		int error = 0;
+		int count = -2;
+		while (count == -2) {
+			int ready = self.waitReady(false, deadline, &error);
+			if (ready == 0) { return LocalChannelReadResult.TimedOut(); }
+			if (ready < 0) { return LocalChannelReadResult.Failed(error); }
+			count = self.readSome(buffer, capacity, &error);
+		}
+		if (count < 0) { return LocalChannelReadResult.Failed(error); }
+		if (count == 0) { return LocalChannelReadResult.End(); }
+		return LocalChannelReadResult.Data(Bytes.fromRaw((char*)buffer, count));
+	}
+
 	/// Sends every byte of `data` before the deadline.
 	///
 	/// @param deadline a `MonotonicClock` deadline
@@ -1135,19 +1199,37 @@ class LocalChannelSocket {
 	/// signal interrupted it, -1 on failure
 	public int writeSome(const unsigned char* buffer, int length, int* errOut) { return btrcIpcSend(self.descriptor, buffer, length, errOut); }
 
-	private bool waitReady(bool writing, long long deadline, int* errOut) {
-		while (true) {
-			long long remaining = MonotonicClock.remaining(deadline);
-			if (remaining <= 0LL) {
-				if (errOut != NULL) { *errOut = btrcIpcErrnoValue(3); }
-				return false;
-			}
-			int waitMillis = remaining > 2147483647LL ? 2147483647 : (int)remaining;
-			int ready = btrcIpcPollOne(self.descriptor, writing ? 1 : 0, waitMillis, errOut);
-			if (ready == -2) { continue; }
-			return ready == 1;
+	/* Native readiness, deadline expiry, and failure must stay distinct even
+	 * when the socket's own failure is ETIMEDOUT. */
+	private int waitReady(bool writing, long long deadline, int* errOut) {
+		if (!writing && self.descriptor < 0) {
+			if (errOut != NULL) { *errOut = EBADF; }
+			return -1;
 		}
-		return false;
+		int ready = 0;
+		while (true) {
+			long long now = MonotonicClock.milliseconds();
+			if (now < 0LL) {
+				if (errOut != NULL) { *errOut = EIO; }
+				return -1;
+			}
+			if (now >= deadline) {
+				if (errOut != NULL) { *errOut = ETIMEDOUT; }
+				return 0;
+			}
+			/* Recheck the absolute deadline after waking, before reading. */
+			if (ready == 1) { return 1; }
+			long long remaining = deadline - now;
+			int waitMillis = remaining > 2147483647LL ? 2147483647 : (int)remaining;
+			int error = 0;
+			ready = btrcIpcPollOne(self.descriptor, writing ? 1 : 0, waitMillis, &error);
+			if (ready == 1 && writing) { return 1; }
+			if (ready == -1) {
+				if (errOut != NULL) { *errOut = error; }
+				return -1;
+			}
+		}
+		return -1;
 	}
 
 	/// Moves exactly `length` bytes in one direction before the deadline,
@@ -1163,7 +1245,7 @@ class LocalChannelSocket {
 	public bool transferRaw(unsigned char* buffer, int length, bool writing, long long deadline, int* errOut) {
 		int offset = 0;
 		while (offset < length) {
-			if (!self.waitReady(writing, deadline, errOut)) { return false; }
+			if (self.waitReady(writing, deadline, errOut) != 1) { return false; }
 			int count = writing ? self.writeSome(buffer + offset, length - offset, errOut) : self.readSome(buffer + offset, length - offset, errOut);
 			if (count > 0) { offset += count; }
 			else if (count == -2) { continue; }

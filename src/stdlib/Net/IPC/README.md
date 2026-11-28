@@ -11,6 +11,14 @@ rejects requests from another or reopened server without retaining the server.
 Endpoint cleanup checks its recorded user/device/inode; a failed bind cannot
 delete a colliding file. Interrupted nonblocking I/O yields to the event loop.
 
+For a variable-length stream, call `LocalChannelSocket.readChunk(maximumBytes,
+deadline)` with an absolute `MonotonicClock` deadline. Check the returned
+`LocalChannelReadResult.kind`. `LOCAL_CHANNEL_READ_DATA` supplies owned
+`bytes`, up to 16,384 per call. `LOCAL_CHANNEL_READ_EOF` follows the last
+buffered byte. `LOCAL_CHANNEL_READ_TIMED_OUT` leaves unread bytes queued.
+`LOCAL_CHANNEL_READ_FAILED` carries the system error in `nativeError`.
+Use one reader per socket and wait for it to finish before closing.
+
 The wire format is a four-byte big-endian payload length followed by the
 payload. Empty and binary messages are valid. macOS and iOS use
 `getpeereid`. Linux and Android use `getsockopt(SO_PEERCRED)`. The channel

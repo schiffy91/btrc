@@ -220,7 +220,17 @@ static inline int btrcIpcPollOne(int fd, int writing, int waitMillis, int *errOu
         if (errOut != NULL) { *errOut = ETIMEDOUT; }
         return 0;
     }
-    if ((pending.revents & (writing ? POLLOUT : POLLIN)) != 0) { return 1; }
+    if (!writing) {
+        if ((pending.revents & POLLNVAL) != 0) {
+            if (errOut != NULL) { *errOut = EBADF; }
+            return -1;
+        }
+        /* recv drains queued bytes on hangup and supplies the socket's own
+         * error (including a reset) when poll reports POLLERR. */
+        if ((pending.revents & (POLLIN | POLLHUP | POLLERR)) != 0) { return 1; }
+    } else if ((pending.revents & POLLOUT) != 0) {
+        return 1;
+    }
     if (errOut != NULL) { *errOut = EIO; }
     return -1;
 }
