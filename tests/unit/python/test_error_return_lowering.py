@@ -110,12 +110,12 @@ def function_text(c_source: str, signature: str) -> str:
     return c_source[start : c_source.index("\n}\n", start) + 3]
 
 
-def run(c_source: str, compiler: str, directory: Path) -> subprocess.CompletedProcess[str]:
+def run(c_source: str, c_compiler: str, directory: Path) -> subprocess.CompletedProcess[str]:
     path = directory / "program.c"
     path.write_text(c_source)
-    binary = directory / f"program-{Path(compiler).name}"
+    binary = directory / f"program-{Path(c_compiler).name}"
     built = subprocess.run(
-        [compiler, *FLAGS, str(path), "-o", str(binary), "-lm", "-pthread"],
+        [c_compiler, *FLAGS, str(path), "-o", str(binary), "-lm", "-pthread"],
         capture_output=True,
         text=True,
         timeout=300,
@@ -201,9 +201,9 @@ def test_the_frame_exit_returns_zero_by_return_type(spelling: str, zero: object)
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
-def test_an_uncaught_throw_releases_every_scope_then_reports(compiler: str, tmp_path: Path) -> None:
-    result = run(compile_c(NESTED_THROW), compiler, tmp_path)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
+def test_an_uncaught_throw_releases_every_scope_then_reports(c_compiler: str, tmp_path: Path) -> None:
+    result = run(compile_c(NESTED_THROW), c_compiler, tmp_path)
 
     assert result.returncode == 1
     # The first iteration released its token normally.
@@ -212,9 +212,9 @@ def test_an_uncaught_throw_releases_every_scope_then_reports(compiler: str, tmp_
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
-def test_an_unobserved_error_is_reported_at_the_program_epilogue(compiler: str, tmp_path: Path) -> None:
-    result = run(compile_c(CALLEE_THROW), compiler, tmp_path)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
+def test_an_unobserved_error_is_reported_at_the_program_epilogue(c_compiler: str, tmp_path: Path) -> None:
+    result = run(compile_c(CALLEE_THROW), c_compiler, tmp_path)
 
     assert result.returncode == 1
     assert result.stdout == "release 2\nafter 0\n"
@@ -222,8 +222,8 @@ def test_an_unobserved_error_is_reported_at_the_program_epilogue(compiler: str, 
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
-def test_a_program_that_does_not_throw_runs_as_before(compiler: str, tmp_path: Path) -> None:
-    result = run(compile_c(NO_THROW), compiler, tmp_path)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
+def test_a_program_that_does_not_throw_runs_as_before(c_compiler: str, tmp_path: Path) -> None:
+    result = run(compile_c(NO_THROW), c_compiler, tmp_path)
 
     assert (result.returncode, result.stdout, result.stderr) == (0, "value 7\nrelease 7\n", "")
