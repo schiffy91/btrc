@@ -76,46 +76,30 @@ def _transpile(frontend: str, output: Path, request: pytest.FixtureRequest, sour
 def _compile(c_compiler: str, generated: Path, executable: Path, *, sanitized: bool = False) -> None:
     environment = dict(os.environ)
     plan = NativePlanReader().read(generated.with_suffix(".json"))
-    assert plan.units == ()
-    definitions = [f"-D{name}={value}" if value else f"-D{name}" for name, value in plan.defines]
+    assert all(unit.package != "btrc_stdlib_net_ipc" for unit in plan.units)
     sanitizer_flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if sanitized else []
     sdk_flags = []
     if sanitized and sys.platform == "darwin":
         environment.pop("DEVELOPER_DIR", None)
         environment.pop("SDKROOT", None)
         sdk_flags = ["-isysroot", environment["BTRC_NATIVE_SYSROOT"], "-target", environment["BTRC_NATIVE_TARGET"]]
-    flags = [
-        *definitions,
-        *sanitizer_flags,
-        *sdk_flags,
-        "-std=c11",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        "-pedantic-errors",
-        *(f"-I{directory}" for directory in plan.include_directories),
-    ]
-    objects = []
-    sources = [("generated", generated)]
-    for name, source in sources:
-        object_path = executable.with_suffix(f".{name}.o")
-        result = subprocess.run(
-            [c_compiler, *flags, "-c", str(source), "-o", str(object_path)],
-            env=environment,
-            capture_output=True,
-            text=True,
-            timeout=COMPILE_TIMEOUT,
-        )
-        assert result.returncode == 0, result.stderr
-        objects.append(object_path)
-    result = subprocess.run(
-        [c_compiler, *sanitizer_flags, *sdk_flags, *(str(path) for path in objects), "-o", str(executable)],
-        env=environment,
-        capture_output=True,
-        text=True,
-        timeout=COMPILE_TIMEOUT,
+
+    def run(command, **kwargs):
+        # The C11 row still builds the generated program with its selected
+        # compiler. Apple's SDK headers in imported Objective-C units need clang.
+        if sys.platform == "darwin" and "-x" in command and command[command.index("-x") + 1] == "objective-c":
+            command = ["/usr/bin/clang", *command[1:]]
+        return subprocess.run(command, **{**kwargs, "env": environment})
+
+    NativePlanBuilder(runner=run).build(
+        plan_path=generated.with_suffix(".json"),
+        generated_c=generated,
+        output=executable,
+        cc=c_compiler,
+        optimization=0,
+        compile_flags=["-Wall", "-Wextra", "-Werror", "-pedantic-errors", *sanitizer_flags, *sdk_flags],
+        link_flags=[*sanitizer_flags, *sdk_flags],
     )
-    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.parametrize("c_compiler", ["gcc", "clang"])
@@ -232,7 +216,7 @@ def test_import_emits_and_links_compiler_owned_local_channel(
         assert reference.returncode == 0, reference.stderr
         assert plan.read_bytes() == reference_plan.read_bytes()
     payload = json.loads(plan.read_text())
-    assert payload["units"] == []
+    assert all(unit["package"] != "btrc_stdlib_net_ipc" for unit in payload["units"])
     executable = tmp_path / f"planned-{compiler}"
     NativePlanBuilder().build(plan_path=plan, generated_c=generated, output=executable)
     ran = subprocess.run([str(executable)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
@@ -241,7 +225,9 @@ def test_import_emits_and_links_compiler_owned_local_channel(
     assert ran.stderr == ""
 
 
-@pytest.mark.skipif(sys.platform not in ("linux", "win32", "android"), reason="requires Linux credentials or a Windows named pipe")
+@pytest.mark.skipif(
+    sys.platform not in ("linux", "win32", "android"), reason="requires Linux credentials or a Windows named pipe"
+)
 def test_connected_peer_identity(tmp_path):
     compiler = shutil.which("clang") or shutil.which("gcc")
     if not compiler:

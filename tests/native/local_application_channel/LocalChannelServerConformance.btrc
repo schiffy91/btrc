@@ -263,14 +263,16 @@ int main() {
 	var expired = reader.readChunk(64, MonotonicClock.deadlineAfter(5));
 	assert(expired.kind == LOCAL_CHANNEL_READ_TIMED_OUT && expired.nativeError == ETIMEDOUT && expired.bytes == null);
 	Thread<bool> sender = spawn(() => {
-		ServerPeer.pause(10);
-		return writer.writeBytes(Bytes.fromString("Q"), MonotonicClock.deadlineAfter(2000));
-	});
+			ServerPeer.pause(10);
+			return writer.writeBytes(Bytes.fromString("Q"), MonotonicClock.deadlineAfter(2000));
+		});
 	var late = reader.readChunk(16384, MonotonicClock.deadlineAfter(2000));
 	assert(sender.join());
 	assert(late.kind == LOCAL_CHANNEL_READ_DATA && late.nativeError == 0 && late.bytes == Bytes.fromString("Q"));
 
-	assert(writer.writeBytes(Bytes.zeros(16385), MonotonicClock.deadlineAfter(2000)));
+	Thread<bool> largeSender = spawn(() => {
+			return writer.writeBytes(Bytes.zeros(16385), MonotonicClock.deadlineAfter(2000));
+		});
 	int received = 0;
 	while (received < 16385) {
 		var part = reader.readChunk(1000000, MonotonicClock.deadlineAfter(1000));
@@ -279,7 +281,7 @@ int main() {
 		if (bytes == null || bytes.length < 1 || bytes.length > 16384) { throw "socket chunk exceeded its byte bound"; }
 		received += bytes.length;
 	}
-	assert(received == 16385);
+	assert(received == 16385 && largeSender.join());
 
 	assert(writer.writeBytes(binary, MonotonicClock.deadlineAfter(1000)));
 	writer.close();
