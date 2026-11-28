@@ -45,7 +45,7 @@ class USBHostProvider {
 	}
 
 	/* Open a device's usbfs node; -1 when it is gone or not permitted. */
-	class int open(string name) {
+	class long long open(string name) {
 		string path = f"/sys/bus/usb/devices/{name}";
 		string bus = USBHostProvider.attribute(path + "/busnum");
 		string number = USBHostProvider.attribute(path + "/devnum");
@@ -54,26 +54,26 @@ class USBHostProvider {
 		return btrcUSBFSOpenNode(node);
 	}
 
-	class void close(int handle) { btrcUSBFSClose(handle); }
+	class void close(long long handle) { btrcUSBFSClose((int)handle); }
 
 	/* Take an interface, detaching the kernel driver that holds it. False
 	 * when another program holds it; that claim is left alone. */
-	class bool claim(int handle, int number) { return btrcUSBFSClaim(handle, (unsigned int)number) == 0; }
+	class bool claim(long long handle, int number) { return btrcUSBFSClaim((int)handle, (unsigned int)number) == 0; }
 
 	/* Give an interface back and let a kernel driver bind to it again. */
-	class bool unclaim(int handle, int number) {
-		bool released = btrcUSBFSUnclaim(handle, (unsigned int)number) == 0;
-		btrcUSBFSRebind(handle, number);
+	class bool unclaim(long long handle, int number) {
+		bool released = btrcUSBFSUnclaim((int)handle, (unsigned int)number) == 0;
+		btrcUSBFSRebind((int)handle, number);
 		return released;
 	}
 
-	class int control(int handle, int requestType, int request, int value, int index, unsigned char* data, int length, int timeoutMilliseconds) {
-		int result = btrcUSBFSControl(handle, requestType, request, value, index, data, length, timeoutMilliseconds);
+	class int control(long long handle, int requestType, int request, int value, int index, unsigned char* data, int length, int timeoutMilliseconds) {
+		int result = btrcUSBFSControl((int)handle, requestType, request, value, index, data, length, timeoutMilliseconds);
 		return result >= 0 ? result : btrcUSBFSLatestNegErrno();
 	}
 
-	class int transfer(int handle, int endpoint, unsigned char* data, int length, int timeoutMilliseconds) {
-		int result = btrcUSBFSTransfer(handle, endpoint, data, length, timeoutMilliseconds);
+	class int transfer(long long handle, int endpoint, unsigned char* data, int length, int timeoutMilliseconds) {
+		int result = btrcUSBFSTransfer((int)handle, endpoint, data, length, timeoutMilliseconds);
 		return result >= 0 ? result : btrcUSBFSLatestNegErrno();
 	}
 

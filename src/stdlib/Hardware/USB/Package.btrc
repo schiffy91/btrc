@@ -13,7 +13,7 @@
 //! this machine that can act as a device. `USBHostDevice` opens real devices
 //! the kernel enumerated.
 //!
-//! `USBHost` and `USBGadget` have Linux providers. The Apple providers report
-//! `supported()` false and fail every operation, and Windows and Android have
-//! none. Only single-configuration devices, control, bulk and interrupt
-//! transfers, and ASCII strings are covered.
+//! USB host devices are available on Linux, macOS, Windows with WinUSB, and
+//! Android with host hardware and a user grant. iOS apps cannot open arbitrary
+//! USB devices. Only Linux offers USB/IP kernel attachment and gadget
+//! configuration. The portable USB/IP stream works across all five targets.

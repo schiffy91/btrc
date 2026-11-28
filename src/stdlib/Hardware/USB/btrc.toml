@@ -18,7 +18,12 @@ os = ["linux"]
 [[package.providers]]
 module = "USBHost"
 implementation = "Apple.USBHostProvider"
-os = ["macos", "ios"]
+os = ["ios"]
+
+[[package.providers]]
+module = "USBHost"
+implementation = "Native.USBHostProvider"
+os = ["macos", "windows", "android"]
 
 [[package.providers]]
 module = "USBGadget"
@@ -27,8 +32,8 @@ os = ["linux"]
 
 [[package.providers]]
 module = "USBGadget"
-implementation = "Apple.USBGadgetProvider"
-os = ["macos", "ios"]
+implementation = "Unsupported.USBGadgetProvider"
+os = ["macos", "ios", "windows", "android"]
 
 [[native.bindings]]
 module = "USBGadget"
@@ -36,15 +41,15 @@ header = "Poll.h"
 language = "c"
 standard = "c11"
 symbols = ["pollfd"]
-os = ["linux", "macos", "ios"]
+os = ["linux", "macos", "ios", "windows", "android"]
 
 [[native.bindings]]
-module = "Apple.USBGadgetProvider"
+module = "Unsupported.USBGadgetProvider"
 header = "Poll.h"
 language = "c"
 standard = "c11"
 symbols = ["pollfd"]
-os = ["macos", "ios"]
+os = ["macos", "ios", "windows", "android"]
 
 [[native.bindings]]
 module = "Linux.USBGadgetProvider"
@@ -116,3 +121,68 @@ name = "_GNU_SOURCE"
 value = "1"
 modules = ["Linux.USBHostProvider", "Linux.USBGadgetProvider"]
 os = ["linux"]
+
+[[native.bindings]]
+module = "Native.USBHostProvider"
+header = "Host.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcUSBHostAvailable", "btrcUSBHostFind", "btrcUSBHostOpen", "btrcUSBHostClose", "btrcUSBHostClaim", "btrcUSBHostUnclaim", "btrcUSBHostControl", "btrcUSBHostTransfer"]
+read-only-borrows = ["btrcUSBHostOpen.location"]
+os = ["macos", "windows", "android"]
+
+[[native.sources]]
+path = "MacOS/USBHost.m"
+language = "objective-c"
+standard = "c11"
+modules = ["Native.USBHostProvider"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["Native.USBHostProvider"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "IOKit"
+modules = ["Native.USBHostProvider"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "IOUSBHost"
+modules = ["Native.USBHostProvider"]
+os = ["macos"]
+
+[[native.sources]]
+path = "Windows/USBHost.c"
+language = "c"
+standard = "c11"
+modules = ["Native.USBHostProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "setupapi"
+modules = ["Native.USBHostProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "winusb"
+modules = ["Native.USBHostProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "ole32"
+modules = ["Native.USBHostProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "advapi32"
+modules = ["Native.USBHostProvider"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Android/USBHost.c"
+language = "c"
+standard = "c11"
+modules = ["Native.USBHostProvider"]
+os = ["android"]

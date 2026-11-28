@@ -15,7 +15,7 @@ os = ["macos", "ios"]
 
 [[package.providers]]
 module = "LocalPeerCredentials"
-implementation = "Linux.LocalPeerCredentialsProvider"
+implementation = "LinuxKernel.LocalPeerCredentialsProvider"
 os = ["linux", "android"]
 
 [[native.bindings]]
@@ -62,8 +62,8 @@ symbols = ["btrcIpcPeerUser"]
 os = ["macos", "ios"]
 
 [[native.bindings]]
-module = "Linux.LocalPeerCredentialsProvider"
-header = "Linux/PeerCredentials.h"
+module = "LinuxKernel.LocalPeerCredentialsProvider"
+header = "LinuxKernel/PeerCredentials.h"
 language = "c"
 standard = "c11"
 symbols = ["btrcIpcPeerUser"]
@@ -72,7 +72,7 @@ os = ["linux", "android"]
 [[native.defines]]
 name = "_GNU_SOURCE"
 value = "1"
-modules = ["LocalApplicationChannel", "Linux.LocalPeerCredentialsProvider"]
+modules = ["LocalApplicationChannel", "LinuxKernel.LocalPeerCredentialsProvider"]
 os = ["linux", "android"]
 
 [[package.providers]]

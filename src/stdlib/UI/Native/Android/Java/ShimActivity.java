@@ -35,6 +35,7 @@ public final class ShimActivity extends Activity {
         layout.addView(frame, new android.widget.LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(layout);
         dev.btrc.filesystem.MediaTrash.install(this);
+        dev.btrc.hardware.USBHost.install(this);
         Shim.attach(this);
         watchBack();
         String[] given = getIntent().getStringArrayExtra("arguments");

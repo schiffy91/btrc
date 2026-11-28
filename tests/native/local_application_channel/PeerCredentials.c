@@ -31,7 +31,7 @@ int main(void) {
 }
 #else
 #include <unistd.h>
-#include "../../../src/stdlib/Net/IPC/Linux/PeerCredentials.h"
+#include "../../../src/stdlib/Net/IPC/LinuxKernel/PeerCredentials.h"
 int main(void) {
     int pair[2];
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) != 0) return 1;

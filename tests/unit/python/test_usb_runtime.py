@@ -13,7 +13,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit.python.test_network_runtime import _compile, _transpile
+from src.runtime.link_plan.native_plan import NativePlanBuilder
+from tests.unit.python.native_import_fixtures import apple_environment
+from tests.unit.python.test_network_runtime import _compile as compile_c
+from tests.unit.python.test_network_runtime import _transpile
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = ROOT / "tests" / "native" / "usb"
@@ -24,6 +27,29 @@ COMPILE_TIMEOUT = 240
 def _require_host() -> None:
     if sys.platform not in ("linux", "darwin"):
         pytest.skip("Library.USB carries transfers over Library.Network, which has Linux and macOS rows only")
+
+
+def _compile(c_compiler: str, generated: Path, executable: Path, *, sanitized: bool = False) -> None:
+    if sys.platform != "darwin":
+        compile_c(c_compiler, generated, executable, sanitized=sanitized)
+        return
+
+    def run(command, **options):
+        # The SDK's Objective-C headers and blocks runtime require Apple clang.
+        # Compile the generated C with the compiler requested by the test.
+        driver = "/usr/bin/clang" if "objective-c" in command or "-c" not in command else c_compiler
+        environment = apple_environment() if driver == "/usr/bin/clang" else os.environ
+        return subprocess.run([driver, *command[1:]], env=environment, **options)
+
+    flags = ("-fsanitize=address,undefined", "-fno-sanitize-recover=all") if sanitized else ()
+    NativePlanBuilder(runner=run).build(
+        plan_path=generated.with_suffix(".json"),
+        generated_c=generated,
+        output=executable,
+        cc=c_compiler,
+        compile_flags=flags,
+        link_flags=flags,
+    )
 
 
 @pytest.mark.parametrize("c_compiler,sanitized", [("gcc", False), ("clang", False), ("clang", True)])
@@ -102,27 +128,26 @@ def test_a_machine_without_a_device_controller_refuses_a_gadget(
     assert ran.stderr == ""
 
 
-def test_apple_providers_refuse_the_host_and_the_gadget(
-    compiler: str, tmp_path: Path, request: pytest.FixtureRequest
-) -> None:
-    """macOS has no USB host a program may drive and no device controller; the simulators run the same program."""
+def test_macos_usb_host_and_gadget_capabilities(compiler: str, tmp_path: Path, request: pytest.FixtureRequest) -> None:
+    """macOS offers host access and refuses gadget configuration. iOS exercises the same fixture."""
     _require_host()
     if sys.platform != "darwin":
         pytest.skip("requires macOS: the Apple USB providers are selected there")
     generated = tmp_path / f"apple-refusals-{compiler}.c"
     executable = tmp_path / f"apple-refusals-{compiler}"
-    _transpile(compiler, FIXTURE / "USBAppleRefusals.btrc", generated, request)
+    _transpile(compiler, FIXTURE / "USBPlatformAccess.btrc", generated, request)
     _compile("clang", generated, executable)
     ran = subprocess.run([str(executable)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
     assert ran.returncode == 0, ran.stderr
-    assert ran.stdout == "PASS: no USB host or device controller for a program on this system\n"
+    assert ran.stdout == "PASS: USB host capabilities and unavailable gadget controller\n"
     assert ran.stderr == ""
 
 
-def test_windows_builds_usb_values_but_no_transport(
-    compiler: str, tmp_path: Path, request: pytest.FixtureRequest
+@pytest.mark.parametrize("target", ["windows-x86_64", "android-aarch64"])
+def test_usb_mobile_and_windows_provider_selection(
+    target: str, compiler: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
-    """Descriptors, emulated devices, and socket-backed USB/IP build for Windows; kernel host/gadget need a provider."""
+    """Both frontends select the OS host shim and allow runtime gadget capability queries."""
     from src.runtime.link_plan.native_plan import TargetToolchain
     from tests.harness.target_runner import TargetEnvironment, TargetRows
 
@@ -132,26 +157,41 @@ def test_windows_builds_usb_values_but_no_transport(
         "import Library.Hardware.USB.USBVirtualDevice;\nimport Library.Hardware.USB.USBIP;\n\n"
         "int main() { return USBSetup(0x80, 6, 0x0100, 0, 18).deviceToHost() ? 0 : 1; }\n"
     )
-    row = TargetRows.row("windows-x86_64")
+    row = TargetRows.row(target)
     with TargetEnvironment(row, TargetToolchain(row), tmp_path / "env").applied():
         environment = {**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache"), "BTRC_HOME": str(ROOT / "src")}
 
         def transpile(source: Path) -> subprocess.CompletedProcess[str]:
             if compiler == "python":
                 command = [sys.executable, "-m", "src.compiler.python.main", str(source), "--strict-imports"]
-                command += ["--target", "windows-x86_64", "--no-cache", "-o", str(source.with_suffix(".c"))]
+                command += [
+                    "--target",
+                    target,
+                    "--emit-link-plan",
+                    str(tmp_path / "plan.json"),
+                    "--no-cache",
+                    "-o",
+                    str(tmp_path / "program.c"),
+                ]
             else:
                 btrcc = request.getfixturevalue("immutable_btrcc")
-                command = [str(btrcc), "--strict-imports", "--target", "windows-x86_64", str(source)]
+                command = [
+                    str(btrcc),
+                    "--strict-imports",
+                    "--target",
+                    target,
+                    "--emit-link-plan",
+                    str(tmp_path / "plan.json"),
+                    str(source),
+                ]
             return subprocess.run(
                 command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=COMPILE_TIMEOUT
             )
 
         portable = transpile(values)
         assert portable.returncode == 0, portable.stderr
-        for module in ("USBHost", "USBGadget"):
-            source = tmp_path / f"{module}.btrc"
-            source.write_text(f"import Library.Hardware.USB.{module};\n\nint main() {{ return 0; }}\n")
-            refused = transpile(source)
-            assert refused.returncode != 0
-            assert "provider" in refused.stderr
+        selected = transpile(FIXTURE / "USBPlatformAccess.btrc")
+        assert selected.returncode == 0, selected.stderr
+        plan = (tmp_path / "plan.json").read_text()
+        platform = "Windows" if target.startswith("windows") else "Android"
+        assert f"{platform}/USBHost.c" in plan

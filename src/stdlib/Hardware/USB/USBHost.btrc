@@ -13,21 +13,14 @@
 //! node; attaching needs root and the `vhci-hcd` module. Every transfer
 //! blocks the calling thread until it completes or its timeout passes.
 //!
-//! @platform macos partial The Apple provider is a stub: device access on
-//! macOS is IOKit's, which this package does not bind, and the kernel has no
-//! USB/IP host controller. `USBHost.supported()` and `USBHost.present` return
-//! false, and `USBHostDevice.open` and `USBIPAttachment.attach` throw.
-//! @platform ios partial The Apple provider is a stub: an iOS or iPadOS app
-//! cannot open arbitrary USB devices (only ExternalAccessory and DriverKit
-//! entitlements reach USB), and the kernel has no USB/IP host controller.
-//! `USBHost.supported()` and `USBHost.present` return false, and
-//! `USBHostDevice.open` and `USBIPAttachment.attach` throw.
-//! @platform windows unsupported No provider: the package reaches devices
-//! through Linux's usbfs and `vhci_hcd` and has no Windows backend. To drive
-//! an emulated device without a kernel, use `USBIPHost` over a stream.
-//! @platform android unsupported No provider: the Linux provider is not
-//! selected for Android, and an Android app reaches USB through the Java
-//! `UsbManager` API, which this package does not bind.
+//! @platform macos partial IOUSBHost opens devices and interfaces allowed by
+//! IOKit. The system has no USB/IP virtual host controller.
+//! @platform ios partial Apps have no general USB host interface. ExternalAccessory
+//! reaches accessories in the MFi program. USB/IP over a stream remains available.
+//! @platform windows partial WinUSB opens device interfaces registered by a WinUSB
+//! driver. An app cannot claim an interface owned by a different function driver.
+//! @platform android partial UsbManager opens devices with user permission on
+//! hardware that supports USB host mode. Android has no public USB/IP controller.
 //!
 //! @example
 //!     import Library.Core.Bytes;
@@ -56,9 +49,9 @@ enum USBHostStatus {
 
 /// Questions about this machine's USB host side.
 class USBHost {
-	/// Whether this target can open devices and attach USB/IP ones.
+	/// Whether this target can open USB host devices.
 	///
-	/// @returns true on Linux; false on macOS, iOS and iPadOS
+	/// @returns true when a host provider is available
 	class bool supported() { return USBHostProvider.supported(); }
 
 	/// Whether a device with this identity is on the bus.
@@ -72,16 +65,13 @@ class USBHost {
 
 /// An open device the kernel enumerated, with transfers run on it directly.
 ///
-/// The object owns the usbfs file descriptor: `close`, or the destructor,
+/// The object owns its native device handle: `close`, or the destructor,
 /// closes it. Transfers carry at most 4096 bytes each and block until they
 /// complete or their timeout passes; a timeout of 0 waits without limit.
 /// Failures come back as negative errno values, such as -110 for a timeout
 /// or -32 for a stall.
 ///
-/// @platform macos unsupported `open` throws: the Apple provider finds no
-/// devices.
-/// @platform ios unsupported `open` throws: the Apple provider finds no
-/// devices.
+/// @platform ios unsupported Apps cannot open arbitrary USB devices.
 /// @example Taking an interface and reading a report
 /// ```btrc no-run
 /// import Library.Core.Bytes;
@@ -96,25 +86,24 @@ class USBHost {
 /// if (length < 0) { return 1; }
 /// ```
 class USBHostDevice {
-	private int handle = -1;
+	private long long handle = -1;
 	private string place;
 
-	private USBHostDevice(int handle, string place) {
+	private USBHostDevice(long long handle, string place) {
 		self.handle = handle;
 		self.place = place;
 	}
 
-	/// Opens the first device with this identity, in sysfs name order.
+	/// Opens the first device with this identity, in the provider's enumeration order.
 	///
 	/// @param vendor `idVendor`
 	/// @param product `idProduct`
 	/// @returns the open device
-	/// @throws when no such device is on the bus, or when its usbfs node cannot
-	/// be opened, usually for lack of permission
+	/// @throws when no such device is on the bus, or when the OS refuses access to it
 	class USBHostDevice open(int vendor, int product) {
 		string place = USBHostProvider.find(vendor, product);
 		if (place.isEmpty()) { throw "No such USB device"; }
-		int handle = USBHostProvider.open(place);
+		long long handle = USBHostProvider.open(place);
 		if (handle < 0) { throw f"Cannot open USB device {place}"; }
 		return USBHostDevice(handle, place);
 	}
@@ -126,14 +115,11 @@ class USBHostDevice {
 
 	/// Where the device is on the bus.
 	///
-	/// @returns its sysfs name, such as "3-1"
+	/// @returns its provider location, such as "3-1" on Linux or a Windows device-interface path
 	public string location() { return self.place; }
 
-	/// Takes an interface for this handle, detaching the kernel driver bound
-	/// to it.
-	///
-	/// One request detaches and claims, and it never takes an interface from
-	/// another program that holds it through usbfs.
+	/// Claims an interface for endpoint transfers. Linux and Android can
+	/// detach a kernel driver. WinUSB can access interfaces assigned to it.
 	///
 	/// @param number the interface number
 	/// @returns false when another program holds the interface, when the
@@ -157,8 +143,9 @@ class USBHostDevice {
 	public int controlIn(USBSetup setup, Bytes reply, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
 		if (self.handle < 0) { return USB_HOST_CLOSED; }
-		if (setup == null || reply == null || setup.length > 4096) { return USB_HOST_INVALID; }
+		if (setup == null || reply == null || !setup.deviceToHost() || setup.length < 0 || setup.length > 4096 || timeoutMilliseconds < 0) { return USB_HOST_INVALID; }
 		int count = USBHostProvider.control(self.handle, setup.requestType, setup.request, setup.value, setup.index, buffer, setup.length, timeoutMilliseconds);
+		if (count > setup.length) { return USB_HOST_INVALID; }
 		if (count > 0) { reply.appendRaw((char*)buffer, count); }
 		return count;
 	}
@@ -173,7 +160,7 @@ class USBHostDevice {
 	public int controlOut(USBSetup setup, Bytes data, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
 		if (self.handle < 0) { return USB_HOST_CLOSED; }
-		if (setup == null || data == null || data.length > 4096) { return USB_HOST_INVALID; }
+		if (setup == null || data == null || setup.deviceToHost() || data.length > 4096 || timeoutMilliseconds < 0) { return USB_HOST_INVALID; }
 		for (int i = 0; i < data.length; i++) { buffer[i] = (unsigned char)data.get(i); }
 		return USBHostProvider.control(self.handle, setup.requestType, setup.request, setup.value, setup.index, buffer, data.length, timeoutMilliseconds);
 	}
@@ -191,8 +178,9 @@ class USBHostDevice {
 	public int transferIn(int endpoint, int capacity, Bytes packet, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
 		if (self.handle < 0) { return USB_HOST_CLOSED; }
-		if (packet == null || capacity < 0 || capacity > 4096) { return USB_HOST_INVALID; }
+		if (packet == null || capacity < 0 || capacity > 4096 || timeoutMilliseconds < 0) { return USB_HOST_INVALID; }
 		int count = USBHostProvider.transfer(self.handle, 0x80 | (endpoint & 0x0F), buffer, capacity, timeoutMilliseconds);
+		if (count > capacity) { return USB_HOST_INVALID; }
 		if (count > 0) { packet.appendRaw((char*)buffer, count); }
 		return count;
 	}
@@ -209,7 +197,7 @@ class USBHostDevice {
 	public int transferOut(int endpoint, Bytes packet, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
 		if (self.handle < 0) { return USB_HOST_CLOSED; }
-		if (packet == null || packet.length > 4096) { return USB_HOST_INVALID; }
+		if (packet == null || packet.length > 4096 || timeoutMilliseconds < 0) { return USB_HOST_INVALID; }
 		for (int i = 0; i < packet.length; i++) { buffer[i] = (unsigned char)packet.get(i); }
 		return USBHostProvider.transfer(self.handle, endpoint & 0x0F, buffer, packet.length, timeoutMilliseconds);
 	}

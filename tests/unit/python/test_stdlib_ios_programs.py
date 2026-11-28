@@ -105,8 +105,8 @@ PROGRAMS = {
     "usb": Program(NATIVE / "usb/USBEmulatedDevice.btrc", "PASS: emulated USB device over USB/IP"),
     # Neither the host nor the gadget is open to an iOS or iPadOS program.
     "usb-refusals": Program(
-        NATIVE / "usb/USBAppleRefusals.btrc",
-        "PASS: no USB host or device controller for a program on this system",
+        NATIVE / "usb/USBPlatformAccess.btrc",
+        "PASS: USB host capabilities and unavailable gadget controller",
     ),
 }
 # One worker owns the simulator: a device is booted and run on by one process.
