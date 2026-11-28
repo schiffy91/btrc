@@ -1,0 +1,388 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.GPU.Driver;
+import Library.GPU.GPUDevice;
+
+/* Where a buffer's bytes live.
+ *
+ *   GPU_BUFFER_DEVICE    GPU memory only. Host data moves through copies.
+ *   GPU_BUFFER_SHARED    One allocation both sides address where memory is
+ *                        unified (Apple silicon); elsewhere the backend keeps
+ *                        the two sides in step at batch boundaries.
+ *   GPU_BUFFER_UPLOAD    Host-written staging for copies into DEVICE buffers.
+ *   GPU_BUFFER_READBACK  The destination of copies the host reads afterwards. */
+enum GPUBufferStorage { GPU_BUFFER_DEVICE, GPU_BUFFER_SHARED, GPU_BUFFER_UPLOAD, GPU_BUFFER_READBACK };
+
+const int GPU_BUFFER_USE_STORAGE = 1;
+const int GPU_BUFFER_USE_VERTEX = 2;
+const int GPU_BUFFER_USE_INDEX = 4;
+const int GPU_BUFFER_USE_INDIRECT = 8;
+
+/* A buffer with its element type erased. A typed GPU call accepts one for a
+ * ReadBuffer<T> or ReadWriteBuffer<T> parameter and checks the element size
+ * when it runs. */
+interface IGPUBuffer {
+	GPUDevice device();
+	bool isOpen();
+	unsigned long long byteCount();
+	int elementSize();
+	int elementCount();
+	GPUBufferStorage storage();
+	BtrcGpuBuffer* driverBuffer();
+	void close();
+}
+
+/* Range arithmetic shared by every bulk copy, so each bounds error reads the
+ * same way. */
+class GPUBufferRanges {
+	/* The element count a copy moves: `count`, or everything from `start` to
+	 * the end of the source when `count` is negative. */
+	class int resolve(string operation, int sourceLength, int start, int count) {
+		if (start < 0 || start > sourceLength) { throw f"GPU buffer {operation} starts at element {start} of a source of {sourceLength}"; }
+		int resolved = count < 0 ? sourceLength - start : count;
+		if (resolved > sourceLength - start) { throw f"GPU buffer {operation} reads elements [{start}, {(long)start + (long)resolved}) of a source of {sourceLength}"; }
+		return resolved;
+	}
+
+	class void requireRoom(string operation, int destinationLength, int start, int count) {
+		if (start < 0 || start > destinationLength || count > destinationLength - start) {
+			throw f"GPU buffer {operation} writes elements [{start}, {(long)start + (long)count}) of a destination of {destinationLength}";
+		}
+	}
+
+	class unsigned long long resolveBytes(string operation, unsigned long long sourceBytes, long start, long count) {
+		if (start < 0L || (unsigned long long)start > sourceBytes) { throw f"GPU buffer {operation} starts at byte {start} of a source of {sourceBytes}"; }
+		unsigned long long available = sourceBytes - (unsigned long long)start;
+		if (count < 0L) { return available; }
+		if ((unsigned long long)count > available) { throw f"GPU buffer {operation} reads {count} bytes at byte {start} of a source of {sourceBytes}"; }
+		return (unsigned long long)count;
+	}
+
+	class void requireByteRoom(string operation, unsigned long long destinationBytes, long start, unsigned long long count) {
+		if (start < 0L || (unsigned long long)start > destinationBytes || count > destinationBytes - (unsigned long long)start) {
+			throw f"GPU buffer {operation} writes {count} bytes at byte {start} of a destination of {destinationBytes}";
+		}
+	}
+}
+
+/* One host transfer into or out of a byte range of a driver buffer. It hands
+ * out the host address to copy through and hides where that address comes
+ * from: the buffer's own contents for SHARED, UPLOAD and READBACK storage, a
+ * staging buffer and a GPU copy for DEVICE storage. */
+class GPUBufferTransfer {
+	private GPUDevice _device;
+	private BtrcGpuBuffer* _buffer = null;
+	private BtrcGpuBuffer* _staging = null;
+	private void* _bytes = null;
+	private unsigned long long _offset = 0ULL;
+	private unsigned long long _byteCount = 0ULL;
+	private bool _notify = false;
+
+	private GPUBufferTransfer(GPUDevice device, BtrcGpuBuffer* buffer, unsigned long long offset, unsigned long long byteCount) {
+		self._device = device;
+		self._buffer = buffer;
+		self._offset = offset;
+		self._byteCount = byteCount;
+	}
+
+	private BtrcGpuBuffer* createStaging(uint32_t storage) {
+		BtrcGpuBufferDescriptor descriptor;
+		memset(&descriptor, 0, sizeof(BtrcGpuBufferDescriptor));
+		descriptor.size = self._byteCount;
+		descriptor.usage = (uint32_t)BTRC_GPU_BUFFER_COPY_SOURCE | (uint32_t)BTRC_GPU_BUFFER_COPY_DESTINATION;
+		descriptor.storage = storage;
+		BtrcGpuError error = GPUDriver.noError();
+		BtrcGpuBuffer* staging = btrc_gpu_buffer_create(self._device.driverDevice(), &descriptor, &error);
+		if (staging == null) { throw GPUDriver.describe(error); }
+		return staging;
+	}
+
+	private void* hostRange(BtrcGpuBuffer* buffer, unsigned long long offset) {
+		unsigned char* contents = (unsigned char*)btrc_gpu_buffer_contents(buffer);
+		if (contents == null) { throw "GPU buffer has no host address"; }
+		return (void*)(contents + (size_t)offset);
+	}
+
+	/* The destination of a host write of `byteCount` bytes at `offset`. */
+	class GPUBufferTransfer write(GPUDevice device, BtrcGpuBuffer* buffer, GPUBufferStorage storage, unsigned long long offset, unsigned long long byteCount) {
+		if (storage == GPU_BUFFER_READBACK) { throw "A GPU readback buffer is written only by GPU copies"; }
+		var transfer = GPUBufferTransfer(device, buffer, offset, byteCount);
+		if (storage == GPU_BUFFER_DEVICE) {
+			transfer._staging = transfer.createStaging((uint32_t)BTRC_GPU_STORAGE_UPLOAD);
+			transfer._bytes = transfer.hostRange(transfer._staging, 0ULL);
+		} else {
+			transfer._bytes = transfer.hostRange(buffer, offset);
+			transfer._notify = true;
+		}
+		return transfer;
+	}
+
+	/* The source of a host read. Blocks until the bytes are current: until
+	 * the device is idle for host-addressable storage, or until a copy out of
+	 * DEVICE storage has completed. */
+	class GPUBufferTransfer read(GPUDevice device, BtrcGpuBuffer* buffer, GPUBufferStorage storage, unsigned long long offset, unsigned long long byteCount, long timeoutMilliseconds) {
+		var transfer = GPUBufferTransfer(device, buffer, offset, byteCount);
+		if (storage != GPU_BUFFER_DEVICE) {
+			if (storage != GPU_BUFFER_UPLOAD) { GPUDriver.awaitIdle(device.driverDevice(), timeoutMilliseconds); }
+			transfer._bytes = transfer.hostRange(buffer, offset);
+			return transfer;
+		}
+		transfer._staging = transfer.createStaging((uint32_t)BTRC_GPU_STORAGE_READBACK);
+		try {
+			GPUDriver.submitAndAwait(transfer.recordCopy(buffer, offset, transfer._staging, 0ULL), timeoutMilliseconds);
+			transfer._bytes = transfer.hostRange(transfer._staging, 0ULL);
+		} catch (string failure) {
+			transfer.close();
+			throw failure;
+		}
+		return transfer;
+	}
+
+	/* A batch holding one copy of the transfer's byte count. */
+	private BtrcGpuBatch* recordCopy(BtrcGpuBuffer* source, unsigned long long sourceOffset, BtrcGpuBuffer* destination, unsigned long long destinationOffset) {
+		BtrcGpuBatch* batch = GPUDriver.beginBatch(self._device.driverDevice());
+		BtrcGpuError error = GPUDriver.noError();
+		GPUDriver.requireRecorded(batch, btrc_gpu_batch_copy_buffer(batch, source, sourceOffset, destination, destinationOffset, self._byteCount, &error), error);
+		return batch;
+	}
+
+	/* The host address of the range: `byteCount` bytes. */
+	public void* bytes() { return self._bytes; }
+
+	/* Completes a write: tells the backend the host changed the range, or
+	 * submits the copy out of the staging buffer. */
+	public void commit() {
+		if (self._notify) {
+			btrc_gpu_buffer_did_modify(self._buffer, self._offset, self._byteCount);
+			return;
+		}
+		if (self._staging == null) { return; }
+		try {
+			btrc_gpu_buffer_did_modify(self._staging, 0ULL, self._byteCount);
+			GPUDriver.submitDetached(self.recordCopy(self._staging, 0ULL, self._buffer, self._offset));
+		} finally {
+			self.close();
+		}
+	}
+
+	public void close() {
+		self._bytes = null;
+		if (self._staging == null) { return; }
+		btrc_gpu_buffer_destroy(self._staging);
+		self._staging = null;
+	}
+
+	public void __del__() { self.close(); }
+}
+
+/* A typed GPU buffer. T is any type a ReadBuffer<T> accepts; its layout is
+ * the C layout of T, so a GPUBuffer<Particle> and an Array<Particle> hold the
+ * same bytes. Built with `new`: `new GPUBuffer<float>(device, count)`.
+ *
+ * Data moves in ranges. Bytes and file data are copied by the block; an
+ * Array<T> is copied element by element through its unchecked accessor,
+ * because Core's Array exposes no storage address. */
+class GPUBuffer<T> implements IGPUBuffer {
+	private GPUDevice _device;
+	private BtrcGpuBuffer* _buffer = null;
+	private GPUBufferStorage _storage = GPU_BUFFER_SHARED;
+	private int _length = 0;
+
+	public GPUBuffer(GPUDevice device, int length, GPUBufferStorage storage = GPU_BUFFER_SHARED, int usage = GPU_BUFFER_USE_STORAGE) {
+		if (length <= 0) { throw "GPU buffer length must be positive"; }
+		if (usage <= 0 || usage > 15) { throw "GPU buffer usage must combine the GPU_BUFFER_USE constants"; }
+		unsigned long long byteCount = (unsigned long long)length * (unsigned long long)sizeof(T);
+		if (byteCount > device.maxBufferSize()) { throw f"GPU buffer of {byteCount} bytes exceeds the device limit of {device.maxBufferSize()} bytes"; }
+		BtrcGpuBufferDescriptor descriptor;
+		memset(&descriptor, 0, sizeof(BtrcGpuBufferDescriptor));
+		descriptor.size = byteCount;
+		descriptor.usage = (uint32_t)usage | (uint32_t)BTRC_GPU_BUFFER_COPY_SOURCE | (uint32_t)BTRC_GPU_BUFFER_COPY_DESTINATION;
+		descriptor.storage = (uint32_t)storage + 1u;
+		BtrcGpuError error = GPUDriver.noError();
+		self._buffer = btrc_gpu_buffer_create(device.driverDevice(), &descriptor, &error);
+		if (self._buffer == null) { throw GPUDriver.describe(error); }
+		device.driverRetain();
+		self._device = device;
+		self._storage = storage;
+		self._length = length;
+	}
+
+	private void requireOpen() { if (self._buffer == null) { throw "GPU buffer is closed"; } }
+
+	private unsigned long long elementBytes(int count) { return (unsigned long long)count * (unsigned long long)sizeof(T); }
+
+	public int length { get { return self._length; } }
+
+	/* Copies `count` elements of `source`, from `sourceIndex`, to
+	 * `destinationIndex`. A negative count means to the end of the source. */
+	public void write(Array<T> source, int sourceIndex = 0, int destinationIndex = 0, int count = -1) {
+		self.requireOpen();
+		int resolved = GPUBufferRanges.resolve("write", source.length, sourceIndex, count);
+		GPUBufferRanges.requireRoom("write", self._length, destinationIndex, resolved);
+		if (resolved == 0) { return; }
+		var transfer = GPUBufferTransfer.write(self._device, self._buffer, self._storage, self.elementBytes(destinationIndex), self.elementBytes(resolved));
+		T* elements = (T*)transfer.bytes();
+		for (int index = 0; index < resolved; index++) { elements[index] = source.iterGet(sourceIndex + index); }
+		transfer.commit();
+	}
+
+	/* Copies bytes of `source` to a byte offset of the buffer. A negative
+	 * count means to the end of the source. */
+	public void writeBytes(Bytes source, long sourceByteOffset = 0, long destinationByteOffset = 0, long byteCount = -1) {
+		self.requireOpen();
+		unsigned long long resolved = GPUBufferRanges.resolveBytes("writeBytes", (unsigned long long)source.length, sourceByteOffset, byteCount);
+		GPUBufferRanges.requireByteRoom("writeBytes", self.byteCount(), destinationByteOffset, resolved);
+		if (resolved == 0ULL) { return; }
+		var transfer = GPUBufferTransfer.write(self._device, self._buffer, self._storage, (unsigned long long)destinationByteOffset, resolved);
+		memcpy(transfer.bytes(), source.rawPointer() + (size_t)sourceByteOffset, (size_t)resolved);
+		transfer.commit();
+	}
+
+	/* Copies `count` elements, from `sourceIndex`, into `destination` at
+	 * `destinationIndex`. A negative count means to the end of the buffer.
+	 * Blocks until submitted work that may write the buffer has completed. */
+	public void read(Array<T> destination, int sourceIndex = 0, int destinationIndex = 0, int count = -1, long timeoutMilliseconds = 30000) {
+		self.requireOpen();
+		int resolved = GPUBufferRanges.resolve("read", self._length, sourceIndex, count);
+		GPUBufferRanges.requireRoom("read", destination.length, destinationIndex, resolved);
+		if (resolved == 0) { return; }
+		var transfer = GPUBufferTransfer.read(self._device, self._buffer, self._storage, self.elementBytes(sourceIndex), self.elementBytes(resolved), timeoutMilliseconds);
+		T* elements = (T*)transfer.bytes();
+		for (int index = 0; index < resolved; index++) { destination.set(destinationIndex + index, elements[index]); }
+		transfer.close();
+	}
+
+	public Array<T> toArray(int sourceIndex = 0, int count = -1, long timeoutMilliseconds = 30000) {
+		self.requireOpen();
+		int resolved = GPUBufferRanges.resolve("toArray", self._length, sourceIndex, count);
+		var result = new Array<T>(resolved);
+		self.read(result, sourceIndex, 0, resolved, timeoutMilliseconds);
+		return result;
+	}
+
+	public Bytes toBytes(long byteOffset = 0, long byteCount = -1, long timeoutMilliseconds = 30000) {
+		self.requireOpen();
+		unsigned long long resolved = GPUBufferRanges.resolveBytes("toBytes", self.byteCount(), byteOffset, byteCount);
+		if (resolved > 2147483646ULL) { throw "GPU buffer toBytes range exceeds the size of Bytes"; }
+		Bytes result = Bytes.zeros((int)resolved);
+		if (resolved == 0ULL) { return result; }
+		var transfer = GPUBufferTransfer.read(self._device, self._buffer, self._storage, (unsigned long long)byteOffset, resolved, timeoutMilliseconds);
+		memcpy(result.rawPointer(), transfer.bytes(), (size_t)resolved);
+		transfer.close();
+		return result;
+	}
+
+	public void clearZero() {
+		self.requireOpen();
+		var transfer = GPUBufferTransfer.write(self._device, self._buffer, self._storage, 0ULL, self.byteCount());
+		memset(transfer.bytes(), 0, (size_t)self.byteCount());
+		transfer.commit();
+	}
+
+	private T* hostElements() {
+		if (self._storage == GPU_BUFFER_DEVICE) { throw "GPU buffer elements are reachable only in SHARED, UPLOAD or READBACK storage"; }
+		T* elements = (T*)btrc_gpu_buffer_contents(self._buffer);
+		if (elements == null) { throw "GPU buffer has no host address"; }
+		return elements;
+	}
+
+	/* One element of a SHARED, UPLOAD or READBACK buffer, as the host sees it
+	 * now. Throws on DEVICE storage. It does not wait for submitted work:
+	 * call the device's waitIdle() or use read() when a batch may be writing. */
+	public T get(int index) {
+		self.requireOpen();
+		if (index < 0 || index >= self._length) { throw f"GPU buffer index out of bounds: {index} (length={self._length})"; }
+		T* elements = self.hostElements();
+		return elements[index];
+	}
+
+	public void set(int index, T value) {
+		self.requireOpen();
+		if (index < 0 || index >= self._length) { throw f"GPU buffer index out of bounds: {index} (length={self._length})"; }
+		T* elements = self.hostElements();
+		elements[index] = value;
+		if (self._storage != GPU_BUFFER_READBACK) { btrc_gpu_buffer_did_modify(self._buffer, self.elementBytes(index), (unsigned long long)sizeof(T)); }
+	}
+
+	public GPUDevice device() { self.requireOpen(); return self._device; }
+
+	public bool isOpen() { return self._buffer != null; }
+
+	public unsigned long long byteCount() { return self.elementBytes(self._length); }
+
+	public int elementSize() { return (int)sizeof(T); }
+
+	public int elementCount() { return self._length; }
+
+	public GPUBufferStorage storage() { return self._storage; }
+
+	public BtrcGpuBuffer* driverBuffer() { self.requireOpen(); return self._buffer; }
+
+	/* Idempotent. Safe while submitted work still uses the buffer. */
+	public void close() {
+		if (self._buffer == null) { return; }
+		btrc_gpu_buffer_destroy(self._buffer);
+		self._buffer = null;
+		self._device.driverRelease();
+	}
+
+	public void __del__() { self.close(); }
+}
+
+/* A read-only buffer over a byte range of a file: mapped and shared with the
+ * GPU where the device has GPU_FEATURE_HOST_NO_COPY (Apple silicon), read and
+ * uploaded once otherwise. The zero-copy path needs a byte offset that is a
+ * multiple of the page size; any other offset takes the upload path. It binds
+ * to a ReadBuffer<T> parameter as an IGPUBuffer. */
+class GPUMappedBuffer implements IGPUBuffer {
+	private GPUDevice _device;
+	private BtrcGpuBuffer* _buffer = null;
+	private unsigned long long _byteCount = 0ULL;
+	private int _elementSize = 1;
+	private bool _zeroCopy = false;
+
+	private GPUMappedBuffer(GPUDevice device, string path, unsigned long long byteOffset, unsigned long long byteCount, int elementSize) {
+		if (elementSize <= 0) { throw "GPU mapped buffer element size must be positive"; }
+		if (byteCount == 0ULL || (byteCount % (unsigned long long)elementSize) != 0ULL) { throw f"GPU mapped buffer of {byteCount} bytes does not hold whole elements of {elementSize} bytes"; }
+		if (byteCount / (unsigned long long)elementSize > 2147483647ULL) { throw "GPU mapped buffer holds more elements than an int can count"; }
+		BtrcGpuError error = GPUDriver.noError();
+		uint32_t usage = (uint32_t)BTRC_GPU_BUFFER_STORAGE | (uint32_t)BTRC_GPU_BUFFER_COPY_SOURCE;
+		self._buffer = btrc_gpu_buffer_map_file(device.driverDevice(), path, byteOffset, byteCount, usage, &error);
+		if (self._buffer == null) { throw GPUDriver.describe(error); }
+		device.driverRetain();
+		self._device = device;
+		self._byteCount = byteCount;
+		self._elementSize = elementSize;
+		self._zeroCopy = btrc_gpu_buffer_storage(self._buffer) == (uint32_t)BTRC_GPU_STORAGE_SHARED;
+	}
+
+	class GPUMappedBuffer open(GPUDevice device, string path, unsigned long long byteOffset, unsigned long long byteCount, int elementSize) { return GPUMappedBuffer(device, path, byteOffset, byteCount, elementSize); }
+
+	private void requireOpen() { if (self._buffer == null) { throw "GPU mapped buffer is closed"; } }
+
+	/* Whether the GPU reads the file's pages themselves. */
+	public bool isZeroCopy() { self.requireOpen(); return self._zeroCopy; }
+
+	public GPUDevice device() { self.requireOpen(); return self._device; }
+
+	public bool isOpen() { return self._buffer != null; }
+
+	public unsigned long long byteCount() { return self._byteCount; }
+
+	public int elementSize() { return self._elementSize; }
+
+	public int elementCount() { return (int)(self._byteCount / (unsigned long long)self._elementSize); }
+
+	public GPUBufferStorage storage() { return self._zeroCopy ? GPU_BUFFER_SHARED : GPU_BUFFER_DEVICE; }
+
+	public BtrcGpuBuffer* driverBuffer() { self.requireOpen(); return self._buffer; }
+
+	public void close() {
+		if (self._buffer == null) { return; }
+		btrc_gpu_buffer_destroy(self._buffer);
+		self._buffer = null;
+		self._device.driverRelease();
+	}
+
+	public void __del__() { self.close(); }
+}

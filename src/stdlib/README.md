@@ -25,10 +25,11 @@ the API surface, so the layout follows a few fixed rules.
   facade only imports: `Image/Image.btrc` imports `Image/Pixels.btrc` (the
   `Image` pixel class and fixture codecs), `EncodedImage` and
   `DDSEncodedImageDecoder`, and `UI/UI.btrc` imports the six UI modules.
-  Three groups are documented exceptions. `GPU` has no facade: every module
-  binds the native WebGPU SDK, so a consumer imports only the owners it uses
-  (`Library.GPU.GPUDevice`, `Library.GPU.GPUSurfaceRenderer`, ...) rather than
-  linking all of them through one import. `Realtime` has no facade either:
+  Three groups are documented exceptions. `GPU` has no facade: a consumer
+  imports only the owners it uses (`Library.GPU.GPUDevice`,
+  `Library.GPU.GPUBuffer`, ...), and the legacy WGSL-string modules bind the
+  wgpu-native SDK, which one import of the whole group would link into every
+  GPU program. `Realtime` has no facade either:
   each of its modules is a separate realtime contract a consumer takes on only
   when it needs it (see `Realtime/README.md`). `App` is a folder holding one
   module, like `Graph`: its input-event and application-error values
@@ -72,7 +73,7 @@ the API surface, so the layout follows a few fixed rules.
   `btrc.toml` (`btrc_stdlib_<group>`) with the group's exports, providers,
   `[[native.bindings]]`, frameworks and pkg-config entries, and its import
   headers (`GUI/MacOS/AppKit.h`, `Image/Apple/ImageIO.h`,
-  `GPU/WebGPUImports.h`, `BackgroundJobs/NativeThreads.h`) sit beside the code
+  `GPU/DriverImports.h`, `BackgroundJobs/NativeThreads.h`) sit beside the code
   they describe. Module names inside a group manifest are group-relative
   (`MacOS.MacOSWindow`). The root `btrc.toml` names `btrc_stdlib_runtime`,
   exports the prelude and depends on every group by path; both compilers

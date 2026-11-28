@@ -246,6 +246,27 @@ VECTOR_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("iterGet", "T", "method", (("int", "i"),), "iterGet"),
 )
 
+# Generated from src/stdlib/gpubuffer.btrc
+GPUBUFFER_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("length", "int", "field", doc="length"),
+    BuiltinMemberSpec("write", "void", "method", (("Array<T>", "source"), ("int", "sourceIndex"), ("int", "destinationIndex"), ("int", "count"),), "write"),
+    BuiltinMemberSpec("writeBytes", "void", "method", (("Bytes", "source"), ("long", "sourceByteOffset"), ("long", "destinationByteOffset"), ("long", "byteCount"),), "writeBytes"),
+    BuiltinMemberSpec("read", "void", "method", (("Array<T>", "destination"), ("int", "sourceIndex"), ("int", "destinationIndex"), ("int", "count"), ("long", "timeoutMilliseconds"),), "read"),
+    BuiltinMemberSpec("toArray", "Array<T>", "method", (("int", "sourceIndex"), ("int", "count"), ("long", "timeoutMilliseconds"),), "toArray"),
+    BuiltinMemberSpec("toBytes", "Bytes", "method", (("long", "byteOffset"), ("long", "byteCount"), ("long", "timeoutMilliseconds"),), "toBytes"),
+    BuiltinMemberSpec("clearZero", "void", "method", (), "clearZero"),
+    BuiltinMemberSpec("get", "T", "method", (("int", "index"),), "get"),
+    BuiltinMemberSpec("set", "void", "method", (("int", "index"), ("T", "value"),), "set"),
+    BuiltinMemberSpec("device", "GPUDevice", "method", (), "device"),
+    BuiltinMemberSpec("isOpen", "bool", "method", (), "isOpen"),
+    BuiltinMemberSpec("byteCount", "unsigned long long", "method", (), "byteCount"),
+    BuiltinMemberSpec("elementSize", "int", "method", (), "elementSize"),
+    BuiltinMemberSpec("elementCount", "int", "method", (), "elementCount"),
+    BuiltinMemberSpec("storage", "GPUBufferStorage", "method", (), "storage"),
+    BuiltinMemberSpec("driverBuffer", "BtrcGpuBuffer*", "method", (), "driverBuffer"),
+    BuiltinMemberSpec("close", "void", "method", (), "close"),
+)
+
 # Generated from src/stdlib/ownedclosure.btrc
 OWNEDCLOSURE_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("invokePointer", "Invoke", "method", (), "invokePointer"),
@@ -351,6 +372,7 @@ MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("Map", MAP_MEMBERS),
     ("Set", SET_MEMBERS),
     ("Vector", VECTOR_MEMBERS),
+    ("GPUBuffer", GPUBUFFER_MEMBERS),
     ("OwnedClosure", OWNEDCLOSURE_MEMBERS),
     ("CallbackToken", CALLBACKTOKEN_MEMBERS),
     ("CallbackContext", CALLBACKCONTEXT_MEMBERS),
@@ -646,6 +668,24 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("publicKey", "void", "method", (("unsigned char*", "out"), ("unsigned char*", "scalar"),), "publicKey"),
         BuiltinMemberSpec("publicKeyBytes", "Bytes", "method", (("Bytes", "scalar"),), "publicKeyBytes"),
         BuiltinMemberSpec("multiplyBytes", "Bytes?", "method", (("Bytes", "scalar"), ("Bytes", "point"),), "multiplyBytes"),
+    )),
+    ("GPUBufferRanges", (
+        BuiltinMemberSpec("resolve", "int", "method", (("string", "operation"), ("int", "sourceLength"), ("int", "start"), ("int", "count"),), "resolve"),
+        BuiltinMemberSpec("requireRoom", "void", "method", (("string", "operation"), ("int", "destinationLength"), ("int", "start"), ("int", "count"),), "requireRoom"),
+        BuiltinMemberSpec("resolveBytes", "unsigned long long", "method", (("string", "operation"), ("unsigned long long", "sourceBytes"), ("long", "start"), ("long", "count"),), "resolveBytes"),
+        BuiltinMemberSpec("requireByteRoom", "void", "method", (("string", "operation"), ("unsigned long long", "destinationBytes"), ("long", "start"), ("unsigned long long", "count"),), "requireByteRoom"),
+    )),
+    ("GPUTextureFormats", (
+        BuiltinMemberSpec("driverFormat", "uint32_t", "method", (("GPUTextureFormat", "format"),), "driverFormat"),
+        BuiltinMemberSpec("fromDriverFormat", "GPUTextureFormat", "method", (("uint32_t", "format"),), "fromDriverFormat"),
+        BuiltinMemberSpec("bytesPerPixel", "int", "method", (("GPUTextureFormat", "format"),), "bytesPerPixel"),
+        BuiltinMemberSpec("isFilterable", "bool", "method", (("GPUTextureFormat", "format"),), "isFilterable"),
+        BuiltinMemberSpec("floatComponents", "int", "method", (("GPUTextureFormat", "format"),), "floatComponents"),
+        BuiltinMemberSpec("isHalf", "bool", "method", (("GPUTextureFormat", "format"),), "isHalf"),
+        BuiltinMemberSpec("isEightBitColor", "bool", "method", (("GPUTextureFormat", "format"),), "isEightBitColor"),
+        BuiltinMemberSpec("isBGRA", "bool", "method", (("GPUTextureFormat", "format"),), "isBGRA"),
+        BuiltinMemberSpec("floatToHalf", "unsigned short", "method", (("float", "value"),), "floatToHalf"),
+        BuiltinMemberSpec("halfToFloat", "float", "method", (("unsigned short", "halfBits"),), "halfToFloat"),
     )),
     ("L2CAP", (
         BuiltinMemberSpec("supported", "bool", "method", (), "supported"),
