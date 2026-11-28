@@ -1,1 +1,700 @@
-/* Placeholder: Library.ML.Kernels is written in slice 3E. */
+/* The fused kernels of Library.ML (docs/design/gpu-native.md 7).
+ *
+ * Each is a `@gpu compute` function that runs unchanged on Metal, Vulkan and
+ * CUDA. Operands are float buffers; strided and broadcast operands are
+ * described by a settings struct declared beside the kernel. A kernel that
+ * takes no settings reads and writes contiguous buffers from element 0.
+ * Library.ML.Tape and the optimizers are the intended callers; the scalar
+ * arithmetic lives in Library.ML.KernelMath, where it is tested on the CPU.
+ *
+ * A ReadWriteBuffer<Atomic<uint>> named `...Bits` holds one 64-bit
+ * fixed-point accumulator per element as two words (KernelMath explains the
+ * encoding): many invocations add into it with fetchAdd, and
+ * `accumulateBits`, a single-writer kernel, folds it into a float buffer.
+ * Clear such a buffer to zero before the kernel that adds into it.
+ *
+ * Row kernels (normalization, softmax, cross-entropy) take one invocation
+ * per row of `rowLength` contiguous elements and sum with compensation. The
+ * tiled kernels take WorkgroupPosition: attention covers 16 queries of one
+ * head per workgroup and streams 16 keys at a time through SharedMemory;
+ * the GEMM covers an 8 x 8 tile of the product per workgroup. */
+
+import Library.ML.KernelMath;
+
+/* ---- elementwise and broadcast ---- */
+
+const int ML_BROADCAST_ADD = 0;
+const int ML_BROADCAST_SUBTRACT = 1;
+const int ML_BROADCAST_MULTIPLY = 2;
+const int ML_BROADCAST_DIVIDE = 3;
+const int ML_BROADCAST_MAXIMUM = 4;
+const int ML_BROADCAST_MINIMUM = 5;
+
+/* The most axes a strided or broadcast operand may have. */
+const int ML_MAXIMUM_RANK = 6;
+
+/* result[r] = left[l] op right[r'] for every element of the result shape,
+ * where each index is the operand's offset plus the element's coordinates
+ * times the operand's strides. A stretched axis has stride 0. The result
+ * may be a strided view too, which is how a copy lands inside a larger
+ * tensor. Axes beyond `rank` are ignored. */
+struct BroadcastSettings {
+	int rank;
+	int operation;
+	int resultShape[6];
+	int resultStrides[6];
+	int leftStrides[6];
+	int rightStrides[6];
+	int resultOffset;
+	int leftOffset;
+	int rightOffset;
+};
+
+@gpu compute void broadcastBinary(ElementIndex element, BroadcastSettings settings, ReadBuffer<float> left, ReadBuffer<float> right, ReadWriteBuffer<float> result) {
+	int remaining = element.index;
+	int resultIndex = settings.resultOffset;
+	int leftIndex = settings.leftOffset;
+	int rightIndex = settings.rightOffset;
+	for (int axis = settings.rank - 1; axis >= 0; axis--) {
+		int extent = settings.resultShape[axis];
+		int coordinate = remaining % extent;
+		remaining = remaining / extent;
+		resultIndex = resultIndex + coordinate * settings.resultStrides[axis];
+		leftIndex = leftIndex + coordinate * settings.leftStrides[axis];
+		rightIndex = rightIndex + coordinate * settings.rightStrides[axis];
+	}
+	float a = left[leftIndex];
+	float b = right[rightIndex];
+	float value = a + b;
+	if (settings.operation == ML_BROADCAST_SUBTRACT) {
+		value = a - b;
+	} else if (settings.operation == ML_BROADCAST_MULTIPLY) {
+		value = a * b;
+	} else if (settings.operation == ML_BROADCAST_DIVIDE) {
+		value = a / b;
+	} else if (settings.operation == ML_BROADCAST_MAXIMUM) {
+		value = max(a, b);
+	} else if (settings.operation == ML_BROADCAST_MINIMUM) {
+		value = min(a, b);
+	}
+	result[resultIndex] = value;
+}
+
+/* result = input * scale + offset. */
+@gpu compute void scaleAdd(ElementIndex element, float scale, float offset, ReadBuffer<float> input, ReadWriteBuffer<float> result) {
+	result[element.index] = input[element.index] * scale + offset;
+}
+
+/* target += scale * source. */
+@gpu compute void accumulate(ElementIndex element, float scale, ReadBuffer<float> source, ReadWriteBuffer<float> target) {
+	target[element.index] = target[element.index] + scale * source[element.index];
+}
+
+/* target += scale * the fixed-point accumulator of the element: `bits`
+ * holds two words per element. */
+@gpu compute void accumulateBits(ElementIndex element, float scale, ReadBuffer<uint> bits, ReadWriteBuffer<float> target) {
+	int index = element.index;
+	target[index] = target[index] + scale * mlFixedDecode(bits[2 * index], bits[2 * index + 1]);
+}
+
+/* The sum over the middle axis of an input read as [outer, axisLength,
+ * inner] from `inputOffset`, times `scale`, written contiguously from
+ * `resultOffset`: one invocation per (outer, inner) pair. */
+struct ReduceSettings {
+	int outer;
+	int axisLength;
+	int inner;
+	int inputOffset;
+	int resultOffset;
+	float scale;
+};
+
+@gpu compute void reduceSum(ElementIndex element, ReduceSettings settings, ReadBuffer<float> input, ReadWriteBuffer<float> result) {
+	int outerIndex = element.index / settings.inner;
+	int innerIndex = element.index % settings.inner;
+	int base = settings.inputOffset + outerIndex * settings.axisLength * settings.inner + innerIndex;
+	MLKahan sum = {0.0f, 0.0f};
+	for (int position = 0; position < settings.axisLength; position++) { sum = mlKahanAdd(sum, input[base + position * settings.inner]); }
+	result[settings.resultOffset + element.index] = sum.total * settings.scale;
+}
+
+/* ---- activations ---- */
+
+@gpu compute void siluForward(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<float> result) {
+	result[element.index] = mlSilu(input[element.index]);
+}
+
+@gpu compute void siluBackward(ElementIndex element, ReadBuffer<float> input, ReadBuffer<float> upstream, ReadWriteBuffer<float> gradient) {
+	gradient[element.index] = upstream[element.index] * mlSiluDerivative(input[element.index]);
+}
+
+@gpu compute void geluForward(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<float> result) {
+	result[element.index] = mlGelu(input[element.index]);
+}
+
+@gpu compute void geluBackward(ElementIndex element, ReadBuffer<float> input, ReadBuffer<float> upstream, ReadWriteBuffer<float> gradient) {
+	gradient[element.index] = upstream[element.index] * mlGeluDerivative(input[element.index]);
+}
+
+/* ---- normalization: one invocation per row ---- */
+
+struct NormSettings {
+	int rowLength;
+	int rowCount;
+	float epsilon;
+};
+
+/* y = x r w with r = 1 / sqrt(mean(x^2) + epsilon); inverseRms[row] = r. */
+@gpu compute void rmsNormForward(ElementIndex row, NormSettings settings, ReadBuffer<float> input, ReadBuffer<float> weight, ReadWriteBuffer<float> result, ReadWriteBuffer<float> inverseRms) {
+	int base = row.index * settings.rowLength;
+	MLKahan squares = {0.0f, 0.0f};
+	for (int j = 0; j < settings.rowLength; j++) {
+		float x = input[base + j];
+		squares = mlKahanAdd(squares, x * x);
+	}
+	float r = 1.0f / sqrt(squares.total / (float)settings.rowLength + settings.epsilon);
+	for (int j = 0; j < settings.rowLength; j++) { result[base + j] = input[base + j] * r * weight[j]; }
+	inverseRms[row.index] = r;
+}
+
+/* dx_j = r w_j g_j - x_j r^3 / n * sum_k(w_k g_k x_k); the weight
+ * gradient g_j x_j r is added into `weightGradientBits` (two words per
+ * weight). */
+@gpu compute void rmsNormBackward(ElementIndex row, NormSettings settings, ReadBuffer<float> input, ReadBuffer<float> weight, ReadBuffer<float> inverseRms, ReadBuffer<float> upstream, ReadWriteBuffer<float> inputGradient, ReadWriteBuffer<Atomic<uint>> weightGradientBits) {
+	int base = row.index * settings.rowLength;
+	float r = inverseRms[row.index];
+	MLKahan dot = {0.0f, 0.0f};
+	for (int j = 0; j < settings.rowLength; j++) { dot = mlKahanAdd(dot, weight[j] * upstream[base + j] * input[base + j]); }
+	float correction = r * r * r / (float)settings.rowLength * dot.total;
+	for (int j = 0; j < settings.rowLength; j++) {
+		float x = input[base + j];
+		float g = upstream[base + j];
+		inputGradient[base + j] = r * weight[j] * g - x * correction;
+		MLFixedPoint part = mlFixedEncode(g * x * r);
+		uint previous = weightGradientBits[2 * j].fetchAdd(part.low);
+		weightGradientBits[2 * j + 1].fetchAdd(part.high + mlFixedCarry(previous, part.low));
+	}
+}
+
+/* y = (x - mean) r w + b with r = 1 / sqrt(variance + epsilon);
+ * statistics[2 row] = mean and statistics[2 row + 1] = r. */
+@gpu compute void layerNormForward(ElementIndex row, NormSettings settings, ReadBuffer<float> input, ReadBuffer<float> weight, ReadBuffer<float> bias, ReadWriteBuffer<float> result, ReadWriteBuffer<float> statistics) {
+	int base = row.index * settings.rowLength;
+	float width = (float)settings.rowLength;
+	MLKahan sum = {0.0f, 0.0f};
+	for (int j = 0; j < settings.rowLength; j++) { sum = mlKahanAdd(sum, input[base + j]); }
+	float mean = sum.total / width;
+	MLKahan squares = {0.0f, 0.0f};
+	for (int j = 0; j < settings.rowLength; j++) {
+		float centered = input[base + j] - mean;
+		squares = mlKahanAdd(squares, centered * centered);
+	}
+	float r = 1.0f / sqrt(squares.total / width + settings.epsilon);
+	for (int j = 0; j < settings.rowLength; j++) { result[base + j] = (input[base + j] - mean) * r * weight[j] + bias[j]; }
+	statistics[2 * row.index] = mean;
+	statistics[2 * row.index + 1] = r;
+}
+
+/* dx = r / n (n h - sum(h) - xhat sum(h xhat)) with h = g w. The weight and
+ * bias gradients are written per row (g xhat and g) for a later sum over
+ * rows, so no atomics are needed. */
+@gpu compute void layerNormBackward(ElementIndex row, NormSettings settings, ReadBuffer<float> input, ReadBuffer<float> weight, ReadBuffer<float> statistics, ReadBuffer<float> upstream, ReadWriteBuffer<float> inputGradient, ReadWriteBuffer<float> rowWeightGradient, ReadWriteBuffer<float> rowBiasGradient) {
+	int base = row.index * settings.rowLength;
+	float width = (float)settings.rowLength;
+	float mean = statistics[2 * row.index];
+	float r = statistics[2 * row.index + 1];
+	MLKahan sumH = {0.0f, 0.0f};
+	MLKahan sumHX = {0.0f, 0.0f};
+	for (int j = 0; j < settings.rowLength; j++) {
+		float xhat = (input[base + j] - mean) * r;
+		float g = upstream[base + j];
+		float h = g * weight[j];
+		sumH = mlKahanAdd(sumH, h);
+		sumHX = mlKahanAdd(sumHX, h * xhat);
+		rowWeightGradient[base + j] = g * xhat;
+		rowBiasGradient[base + j] = g;
+	}
+	for (int j = 0; j < settings.rowLength; j++) {
+		float xhat = (input[base + j] - mean) * r;
+		float h = upstream[base + j] * weight[j];
+		inputGradient[base + j] = r / width * (width * h - sumH.total - xhat * sumHX.total);
+	}
+}
+
+/* ---- rotary position embedding, in place over pairs ---- */
+
+/* Rows of `width` values; a row's position is its index modulo
+ * `positions` plus `positionOffset`. `direction` is 1 to rotate and -1 to
+ * rotate back (the backward rule). */
+struct RopeSettings {
+	int width;
+	int positions;
+	int positionOffset;
+	float base;
+	float direction;
+};
+
+/* Pair p rotates values (2i, 2i + 1) of row p / (width / 2), with
+ * i = p % (width / 2), by position * base^(-2i / width). */
+@gpu compute void ropeApply(ElementIndex pair, RopeSettings settings, ReadWriteBuffer<float> values) {
+	int half = settings.width / 2;
+	int row = pair.index / half;
+	int i = pair.index % half;
+	float angle = (float)(row % settings.positions + settings.positionOffset) * mlRopeFrequency(i, settings.width, settings.base);
+	float c = cos(angle);
+	float s = sin(angle) * settings.direction;
+	int index = row * settings.width + 2 * i;
+	float x0 = values[index];
+	float x1 = values[index + 1];
+	values[index] = x0 * c - x1 * s;
+	values[index + 1] = x0 * s + x1 * c;
+}
+
+/* ---- softmax and cross-entropy over rows ---- */
+
+@gpu compute void softmaxForward(ElementIndex row, NormSettings settings, ReadBuffer<float> logits, ReadWriteBuffer<float> probabilities) {
+	int base = row.index * settings.rowLength;
+	float largest = logits[base];
+	for (int j = 1; j < settings.rowLength; j++) { largest = max(largest, logits[base + j]); }
+	MLKahan total = {0.0f, 0.0f};
+	for (int j = 0; j < settings.rowLength; j++) { total = mlKahanAdd(total, exp(logits[base + j] - largest)); }
+	for (int j = 0; j < settings.rowLength; j++) { probabilities[base + j] = exp(logits[base + j] - largest) / total.total; }
+}
+
+/* dx = y (g - sum(g y)). */
+@gpu compute void softmaxBackward(ElementIndex row, NormSettings settings, ReadBuffer<float> probabilities, ReadBuffer<float> upstream, ReadWriteBuffer<float> gradient) {
+	int base = row.index * settings.rowLength;
+	MLKahan dot = {0.0f, 0.0f};
+	for (int j = 0; j < settings.rowLength; j++) { dot = mlKahanAdd(dot, upstream[base + j] * probabilities[base + j]); }
+	for (int j = 0; j < settings.rowLength; j++) { gradient[base + j] = probabilities[base + j] * (upstream[base + j] - dot.total); }
+}
+
+/* rowLoss[row] = logsumexp(logits) - logits[target], and the row's softmax
+ * for the backward kernel. */
+@gpu compute void crossEntropyForward(ElementIndex row, NormSettings settings, ReadBuffer<float> logits, ReadBuffer<int> targets, ReadWriteBuffer<float> rowLoss, ReadWriteBuffer<float> probabilities) {
+	int base = row.index * settings.rowLength;
+	float largest = logits[base];
+	for (int j = 1; j < settings.rowLength; j++) { largest = max(largest, logits[base + j]); }
+	MLKahan total = {0.0f, 0.0f};
+	for (int j = 0; j < settings.rowLength; j++) { total = mlKahanAdd(total, exp(logits[base + j] - largest)); }
+	for (int j = 0; j < settings.rowLength; j++) { probabilities[base + j] = exp(logits[base + j] - largest) / total.total; }
+	int target = targets[row.index];
+	rowLoss[row.index] = largest + log(total.total) - logits[base + target];
+}
+
+/* gradient = scale (softmax - onehot(target)); `scale` is the upstream
+ * gradient of the mean loss divided by the row count. */
+@gpu compute void crossEntropyBackward(ElementIndex row, NormSettings settings, ReadBuffer<float> probabilities, ReadBuffer<int> targets, float scale, ReadWriteBuffer<float> gradient) {
+	int base = row.index * settings.rowLength;
+	int target = targets[row.index];
+	for (int j = 0; j < settings.rowLength; j++) {
+		float onehot = j == target ? 1.0f : 0.0f;
+		gradient[base + j] = scale * (probabilities[base + j] - onehot);
+	}
+}
+
+/* ---- embedding ---- */
+
+struct EmbeddingSettings {
+	int tokenCount;
+	int width;
+	int vocabulary;
+};
+
+/* result[t, j] = table[tokens[t], j]; a token outside the vocabulary reads
+ * zero. One invocation per result element. */
+@gpu compute void embeddingForward(ElementIndex element, EmbeddingSettings settings, ReadBuffer<float> table, ReadBuffer<int> tokens, ReadWriteBuffer<float> result) {
+	int token = tokens[element.index / settings.width];
+	int column = element.index % settings.width;
+	float value = 0.0f;
+	if (token >= 0 && token < settings.vocabulary) { value = table[token * settings.width + column]; }
+	result[element.index] = value;
+}
+
+/* table gradient[tokens[t], j] += upstream[t, j], in fixed point. */
+@gpu compute void embeddingBackward(ElementIndex element, EmbeddingSettings settings, ReadBuffer<int> tokens, ReadBuffer<float> upstream, ReadWriteBuffer<Atomic<uint>> tableGradientBits) {
+	int token = tokens[element.index / settings.width];
+	int column = element.index % settings.width;
+	if (token >= 0 && token < settings.vocabulary) {
+		int slot = token * settings.width + column;
+		MLFixedPoint part = mlFixedEncode(upstream[element.index]);
+		uint previous = tableGradientBits[2 * slot].fetchAdd(part.low);
+		tableGradientBits[2 * slot + 1].fetchAdd(part.high + mlFixedCarry(previous, part.low));
+	}
+}
+
+/* ---- tiled attention ---- */
+
+/* Query, key and value are contiguous [heads, length, width] (batch and
+ * head axes folded into `heads`), width at most 128. With `causal` set,
+ * query i sees key j when j <= i + (keys - queries). `scale` is usually
+ * 1 / sqrt(width). rowStatistics holds, per (head, query), the log-sum-exp
+ * of the scaled scores in its first heads * queries elements, which the
+ * forward kernel writes, and in the next heads * queries the row sums of
+ * upstream * result, which the caller writes before the backward kernel. */
+struct AttentionSettings {
+	int heads;
+	int queries;
+	int keys;
+	int width;
+	int causal;
+	float scale;
+};
+
+/* The most queries and keys one tile holds, and the widest head. */
+const int ML_ATTENTION_TILE = 16;
+const int ML_ATTENTION_MAXIMUM_WIDTH = 128;
+
+/* Dispatched as dispatchGroups(ceil(queries / 16), heads, 1). Invocation
+ * (x, y) of a workgroup is query y of the tile; for scores it is key x of
+ * the key tile, and for the output it owns dimensions x, x + 16, ... */
+@gpu compute(workgroup = [16, 16, 1]) void attentionForward(WorkgroupPosition position, AttentionSettings settings, ReadBuffer<float> query, ReadBuffer<float> key, ReadBuffer<float> value, ReadWriteBuffer<float> result, ReadWriteBuffer<float> rowStatistics, SharedMemory<float, 256> tile) {
+	int lane = position.localIndex.x;
+	int row = position.localIndex.y;
+	int head = position.groupIndex.y;
+	int queryIndex = position.groupIndex.x * 16 + row;
+	bool active = queryIndex < settings.queries;
+	int queryBase = (head * settings.queries + queryIndex) * settings.width;
+	int shift = settings.keys - settings.queries;
+	float runningMax = -3.0e38f;
+	float runningSum = 0.0f;
+	float output[8];
+	for (int c = 0; c < 8; c++) { output[c] = 0.0f; }
+	for (int keyStart = 0; keyStart < settings.keys; keyStart += 16) {
+		/* The score of this query against key keyStart + lane, 16 dimensions
+		 * of the key tile at a time. */
+		float score = 0.0f;
+		for (int dimensionStart = 0; dimensionStart < settings.width; dimensionStart += 16) {
+			int loadKey = keyStart + row;
+			int loadDimension = dimensionStart + lane;
+			float loaded = 0.0f;
+			if (loadKey < settings.keys && loadDimension < settings.width) { loaded = key[(head * settings.keys + loadKey) * settings.width + loadDimension]; }
+			tile[row * 16 + lane] = loaded;
+			workgroupBarrier();
+			if (active) {
+				for (int d = 0; d < 16; d++) {
+					if (dimensionStart + d < settings.width) { score = score + query[queryBase + dimensionStart + d] * tile[lane * 16 + d]; }
+				}
+			}
+			workgroupBarrier();
+		}
+		int keyIndex = keyStart + lane;
+		bool visible = active && keyIndex < settings.keys && (settings.causal == 0 || keyIndex <= queryIndex + shift);
+		tile[row * 16 + lane] = visible ? score * settings.scale : -3.0e38f;
+		workgroupBarrier();
+		/* Online softmax over the tile's 16 scores of this query. */
+		float tileMax = runningMax;
+		for (int j = 0; j < 16; j++) { tileMax = max(tileMax, tile[row * 16 + j]); }
+		float correction = exp(runningMax - tileMax);
+		runningSum = runningSum * correction;
+		for (int c = 0; c < 8; c++) { output[c] = output[c] * correction; }
+		for (int j = 0; j < 16; j++) {
+			float scaled = tile[row * 16 + j];
+			if (scaled > -1.0e38f) {
+				float p = exp(scaled - tileMax);
+				runningSum = runningSum + p;
+				int valueBase = (head * settings.keys + keyStart + j) * settings.width;
+				for (int c = 0; c < 8; c++) {
+					int dimension = c * 16 + lane;
+					if (dimension < settings.width) { output[c] = output[c] + p * value[valueBase + dimension]; }
+				}
+			}
+		}
+		runningMax = tileMax;
+		workgroupBarrier();
+	}
+	if (active) {
+		for (int c = 0; c < 8; c++) {
+			int dimension = c * 16 + lane;
+			if (dimension < settings.width) { result[queryBase + dimension] = output[c] / runningSum; }
+		}
+		if (lane == 0) { rowStatistics[head * settings.queries + queryIndex] = runningMax + log(runningSum); }
+	}
+}
+
+/* Recomputes each tile's scores and probabilities. dQ is written directly
+ * (one workgroup owns each query row); dK and dV gather contributions from
+ * every query tile, so they are added in fixed point. Invocation (x, y)
+ * owns key keyStart + y of the tile and dimensions x, x + 16, ... for those
+ * sums. */
+@gpu compute(workgroup = [16, 16, 1]) void attentionBackward(WorkgroupPosition position, AttentionSettings settings, ReadBuffer<float> query, ReadBuffer<float> key, ReadBuffer<float> value, ReadBuffer<float> rowStatistics, ReadBuffer<float> upstream, ReadWriteBuffer<float> queryGradient, ReadWriteBuffer<Atomic<uint>> keyGradientBits, ReadWriteBuffer<Atomic<uint>> valueGradientBits, SharedMemory<float, 256> tile) {
+	int lane = position.localIndex.x;
+	int row = position.localIndex.y;
+	int head = position.groupIndex.y;
+	int tileStart = position.groupIndex.x * 16;
+	int queryIndex = tileStart + row;
+	bool active = queryIndex < settings.queries;
+	int queryBase = (head * settings.queries + queryIndex) * settings.width;
+	int shift = settings.keys - settings.queries;
+	int rows = settings.heads * settings.queries;
+	float logSumExp = 0.0f;
+	float delta = 0.0f;
+	if (active) {
+		logSumExp = rowStatistics[head * settings.queries + queryIndex];
+		delta = rowStatistics[rows + head * settings.queries + queryIndex];
+	}
+	float queryAccumulator[8];
+	for (int c = 0; c < 8; c++) { queryAccumulator[c] = 0.0f; }
+	for (int keyStart = 0; keyStart < settings.keys; keyStart += 16) {
+		/* score = q . k and dp = upstream . v for key keyStart + lane. */
+		float score = 0.0f;
+		float dp = 0.0f;
+		for (int dimensionStart = 0; dimensionStart < settings.width; dimensionStart += 16) {
+			int loadKey = keyStart + row;
+			int loadDimension = dimensionStart + lane;
+			bool inside = loadKey < settings.keys && loadDimension < settings.width;
+			int loadIndex = (head * settings.keys + loadKey) * settings.width + loadDimension;
+			float loaded = 0.0f;
+			if (inside) { loaded = key[loadIndex]; }
+			tile[row * 16 + lane] = loaded;
+			workgroupBarrier();
+			if (active) {
+				for (int d = 0; d < 16; d++) {
+					if (dimensionStart + d < settings.width) { score = score + query[queryBase + dimensionStart + d] * tile[lane * 16 + d]; }
+				}
+			}
+			workgroupBarrier();
+			loaded = 0.0f;
+			if (inside) { loaded = value[loadIndex]; }
+			tile[row * 16 + lane] = loaded;
+			workgroupBarrier();
+			if (active) {
+				for (int d = 0; d < 16; d++) {
+					if (dimensionStart + d < settings.width) { dp = dp + upstream[queryBase + dimensionStart + d] * tile[lane * 16 + d]; }
+				}
+			}
+			workgroupBarrier();
+		}
+		int keyIndex = keyStart + lane;
+		bool visible = active && keyIndex < settings.keys && (settings.causal == 0 || keyIndex <= queryIndex + shift);
+		float p = 0.0f;
+		if (visible) { p = exp(score * settings.scale - logSumExp); }
+		float ds = p * (dp - delta);
+		int ownedKey = keyStart + row;
+
+		/* dQ[query] += sum_j ds[query, j] k[j] and dK[key] += sum_i ds[i, key] q[i]. */
+		tile[row * 16 + lane] = ds;
+		workgroupBarrier();
+		if (active) {
+			for (int j = 0; j < 16; j++) {
+				float weight = tile[row * 16 + j];
+				if (weight != 0.0f && keyStart + j < settings.keys) {
+					int keyBase = (head * settings.keys + keyStart + j) * settings.width;
+					for (int c = 0; c < 8; c++) {
+						int dimension = c * 16 + lane;
+						if (dimension < settings.width) { queryAccumulator[c] = queryAccumulator[c] + weight * key[keyBase + dimension]; }
+					}
+				}
+			}
+		}
+		if (ownedKey < settings.keys) {
+			for (int c = 0; c < 8; c++) {
+				int dimension = c * 16 + lane;
+				if (dimension < settings.width) {
+					float total = 0.0f;
+					for (int i = 0; i < 16; i++) {
+						if (tileStart + i < settings.queries) { total = total + tile[i * 16 + row] * query[(head * settings.queries + tileStart + i) * settings.width + dimension]; }
+					}
+					if (total != 0.0f) {
+						int slot = (head * settings.keys + ownedKey) * settings.width + dimension;
+						MLFixedPoint part = mlFixedEncode(total * settings.scale);
+						uint previous = keyGradientBits[2 * slot].fetchAdd(part.low);
+						keyGradientBits[2 * slot + 1].fetchAdd(part.high + mlFixedCarry(previous, part.low));
+					}
+				}
+			}
+		}
+		workgroupBarrier();
+
+		/* dV[key] += sum_i p[i, key] upstream[i]. */
+		tile[row * 16 + lane] = p;
+		workgroupBarrier();
+		if (ownedKey < settings.keys) {
+			for (int c = 0; c < 8; c++) {
+				int dimension = c * 16 + lane;
+				if (dimension < settings.width) {
+					float total = 0.0f;
+					for (int i = 0; i < 16; i++) {
+						if (tileStart + i < settings.queries) { total = total + tile[i * 16 + row] * upstream[(head * settings.queries + tileStart + i) * settings.width + dimension]; }
+					}
+					if (total != 0.0f) {
+						int slot = (head * settings.keys + ownedKey) * settings.width + dimension;
+						MLFixedPoint part = mlFixedEncode(total);
+						uint previous = valueGradientBits[2 * slot].fetchAdd(part.low);
+						valueGradientBits[2 * slot + 1].fetchAdd(part.high + mlFixedCarry(previous, part.low));
+					}
+				}
+			}
+		}
+		workgroupBarrier();
+	}
+	if (active) {
+		for (int c = 0; c < 8; c++) {
+			int dimension = c * 16 + lane;
+			if (dimension < settings.width) { queryGradient[queryBase + dimension] = queryAccumulator[c] * settings.scale; }
+		}
+	}
+}
+
+/* ---- portable GEMM ---- */
+
+/* c = alpha op(a) op(b) + beta c over `batches` products. Element (i, k)
+ * of op(a) is a[aOffset + batch aBatchStride + i aRowStride + k
+ * aColumnStride], so a transpose is a swap of the two strides; likewise b.
+ * c is row-major with cRowStride. With beta 0 the old c is not read. */
+struct GemmSettings {
+	int m;
+	int n;
+	int k;
+	int aOffset;
+	int aRowStride;
+	int aColumnStride;
+	int aBatchStride;
+	int bOffset;
+	int bRowStride;
+	int bColumnStride;
+	int bBatchStride;
+	int cOffset;
+	int cRowStride;
+	int cBatchStride;
+	float alpha;
+	float beta;
+};
+
+/* Dispatched as dispatchGroups(ceil(n / 8), ceil(m / 8), batches).
+ * Invocation (x, y) computes c[row y, column x] of the workgroup's tile; the
+ * shared tile holds 8 x 8 of op(a) then 8 x 8 of op(b). */
+@gpu compute(workgroup = [8, 8, 1]) void gemmTiled(WorkgroupPosition position, GemmSettings settings, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> c, SharedMemory<float, 128> tile) {
+	int column = position.localIndex.x;
+	int row = position.localIndex.y;
+	int batch = position.groupIndex.z;
+	int rowIndex = position.groupIndex.y * 8 + row;
+	int columnIndex = position.groupIndex.x * 8 + column;
+	int aBase = settings.aOffset + batch * settings.aBatchStride;
+	int bBase = settings.bOffset + batch * settings.bBatchStride;
+	float total = 0.0f;
+	for (int kStart = 0; kStart < settings.k; kStart += 8) {
+		int aColumn = kStart + column;
+		float aValue = 0.0f;
+		if (rowIndex < settings.m && aColumn < settings.k) { aValue = a[aBase + rowIndex * settings.aRowStride + aColumn * settings.aColumnStride]; }
+		tile[row * 8 + column] = aValue;
+		int bRow = kStart + row;
+		float bValue = 0.0f;
+		if (bRow < settings.k && columnIndex < settings.n) { bValue = b[bBase + bRow * settings.bRowStride + columnIndex * settings.bColumnStride]; }
+		tile[64 + row * 8 + column] = bValue;
+		workgroupBarrier();
+		for (int inner = 0; inner < 8; inner++) { total = total + tile[row * 8 + inner] * tile[64 + inner * 8 + column]; }
+		workgroupBarrier();
+	}
+	if (rowIndex < settings.m && columnIndex < settings.n) {
+		int index = settings.cOffset + batch * settings.cBatchStride + rowIndex * settings.cRowStride + columnIndex;
+		float product = settings.alpha * total;
+		if (settings.beta != 0.0f) { product = product + settings.beta * c[index]; }
+		c[index] = product;
+	}
+}
+
+/* ---- optimizers ---- */
+
+/* One AdamW step's constants. `biasCorrection1` and `biasCorrection2` are
+ * 1 - beta1^t and 1 - beta2^t for step t. Declared here, beside its kernel;
+ * Library.ML.Optimizers fills it. */
+struct AdamSettings {
+	float learningRate;
+	float beta1;
+	float beta2;
+	float epsilon;
+	float weightDecay;
+	float biasCorrection1;
+	float biasCorrection2;
+};
+
+/* One AdamW step with decoupled weight decay. */
+@gpu compute void adamStep(ElementIndex element, AdamSettings settings, ReadBuffer<float> gradients, ReadWriteBuffer<float> weights, ReadWriteBuffer<float> firstMoment, ReadWriteBuffer<float> secondMoment) {
+	int i = element.index;
+	float g = gradients[i];
+	float m = settings.beta1 * firstMoment[i] + (1.0f - settings.beta1) * g;
+	float v = settings.beta2 * secondMoment[i] + (1.0f - settings.beta2) * g * g;
+	firstMoment[i] = m;
+	secondMoment[i] = v;
+	float w = weights[i];
+	float update = (m / settings.biasCorrection1) / (sqrt(v / settings.biasCorrection2) + settings.epsilon) + settings.weightDecay * w;
+	weights[i] = w - settings.learningRate * update;
+}
+
+/* velocity = momentum velocity + g; weights -= learningRate velocity. */
+@gpu compute void sgdStep(ElementIndex element, float learningRate, float momentum, ReadBuffer<float> gradients, ReadWriteBuffer<float> weights, ReadWriteBuffer<float> velocity) {
+	int i = element.index;
+	float v = momentum * velocity[i] + gradients[i];
+	velocity[i] = v;
+	weights[i] = weights[i] - learningRate * v;
+}
+
+/* The number of fixed-point partial sums gradientSquareSum spreads its
+ * additions over, and the factor each square is scaled by (2^-8, so the
+ * partials reach 2^39). The caller decodes the partials and multiplies
+ * their sum by 256. */
+const int ML_SQUARE_SUM_PARTIALS = 256;
+const float ML_SQUARE_SUM_SCALE = 0.00390625f;
+
+/* partial[i % 256] += g_i^2 / 256, in fixed point: 512 words. */
+@gpu compute void gradientSquareSum(ElementIndex element, ReadBuffer<float> gradients, ReadWriteBuffer<Atomic<uint>> partialSumBits) {
+	float g = gradients[element.index];
+	int slot = element.index % ML_SQUARE_SUM_PARTIALS;
+	MLFixedPoint part = mlFixedEncode(g * g * ML_SQUARE_SUM_SCALE);
+	uint previous = partialSumBits[2 * slot].fetchAdd(part.low);
+	partialSumBits[2 * slot + 1].fetchAdd(part.high + mlFixedCarry(previous, part.low));
+}
+
+/* ---- mixed precision and quantization ---- */
+
+@gpu compute void floatToBFloat16(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<BFloat16> result) {
+	result[element.index] = BFloat16(input[element.index]);
+}
+
+@gpu compute void bfloat16ToFloat(ElementIndex element, ReadBuffer<BFloat16> input, ReadWriteBuffer<float> result) {
+	float value = input[element.index];
+	result[element.index] = value;
+}
+
+@gpu compute void floatToFloat16(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<Float16> result) {
+	result[element.index] = Float16(input[element.index]);
+}
+
+@gpu compute void float16ToFloat(ElementIndex element, ReadBuffer<Float16> input, ReadWriteBuffer<float> result) {
+	float value = input[element.index];
+	result[element.index] = value;
+}
+
+/* GGUF Q4_0: block b is 18 bytes at byte 18 b of the words: a little-endian
+ * half scale, then 16 bytes whose low nibbles are weights 0..15 and high
+ * nibbles weights 16..31, each minus 8. A weight is one multiplication by
+ * the scale, so the result equals the CPU decode bit for bit. Writes past
+ * the result's length (a final partial block) are discarded. */
+@gpu compute void dequantizeQ4(ElementIndex block, ReadBuffer<uint> blocks, ReadWriteBuffer<float> result) {
+	int byteBase = block.index * 18;
+	uint scaleBits = mlByteOf(blocks[byteBase >> 2], byteBase) | (mlByteOf(blocks[(byteBase + 1) >> 2], byteBase + 1) << 8u);
+	float scale = mlHalfToFloat(scaleBits);
+	int weightBase = block.index * 32;
+	for (int j = 0; j < 16; j++) {
+		int offset = byteBase + 2 + j;
+		uint packed = mlByteOf(blocks[offset >> 2], offset);
+		result[weightBase + j] = (float)((int)(packed & 15u) - 8) * scale;
+		result[weightBase + j + 16] = (float)((int)(packed >> 4u) - 8) * scale;
+	}
+}
+
+/* GGUF Q8_0: block b is 34 bytes at byte 34 b: a half scale, then 32 signed
+ * bytes, each times the scale. */
+@gpu compute void dequantizeQ8(ElementIndex block, ReadBuffer<uint> blocks, ReadWriteBuffer<float> result) {
+	int byteBase = block.index * 34;
+	uint scaleBits = mlByteOf(blocks[byteBase >> 2], byteBase) | (mlByteOf(blocks[(byteBase + 1) >> 2], byteBase + 1) << 8u);
+	float scale = mlHalfToFloat(scaleBits);
+	int weightBase = block.index * 32;
+	for (int j = 0; j < 32; j++) {
+		int offset = byteBase + 2 + j;
+		int stored = (int)mlByteOf(blocks[offset >> 2], offset);
+		int quantized = stored < 128 ? stored : stored - 256;
+		result[weightBase + j] = (float)quantized * scale;
+	}
+}

@@ -1,3 +1,4 @@
+PASS: the compensated sum stays within a few ulps
 PASS: activations and their derivatives match the reference
 PASS: rotary frequencies match the reference
 PASS: every half bit pattern decodes exactly

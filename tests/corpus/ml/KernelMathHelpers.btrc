@@ -21,6 +21,21 @@ class HelperChecks {
 		Expect.isTrue(Math.absDouble((double)got - want) <= bound, f"{label}: {got} against {want}");
 	}
 
+	/* 10^6 terms of 0.1 lose about 1e-3 to plain float summation; the
+	 * compensated sum stays within a few ulps. */
+	class void compensatedSum() {
+		MLKahan sum = {0.0f, 0.0f};
+		float plain = 0.0f;
+		for (int term = 0; term < 1000000; term++) {
+			sum = mlKahanAdd(sum, 0.1f);
+			plain = plain + 0.1f;
+		}
+		double exact = 1000000.0 * (double)0.1f;
+		Expect.isTrue(Math.absDouble((double)sum.total - exact) <= 4.0 * 1.1920928955078125e-7 * exact, f"compensated sum {sum.total} against {exact}");
+		Expect.isTrue(Math.absDouble((double)plain - exact) > 1.0, "plain float summation drifts, so the check is not vacuous");
+		print("PASS: the compensated sum stays within a few ulps");
+	}
+
 	class void activations() {
 		for (int step = -400; step <= 400; step++) {
 			float x = (float)step * 0.025f;
@@ -101,6 +116,7 @@ class HelperChecks {
 }
 
 int main() {
+	HelperChecks.compensatedSum();
 	HelperChecks.activations();
 	HelperChecks.rope();
 	HelperChecks.halves();

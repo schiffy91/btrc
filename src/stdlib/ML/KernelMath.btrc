@@ -20,6 +20,15 @@ struct MLFixedPoint {
 	uint high;
 };
 
+/* A compensated (Kahan) running sum: `total` plus the low-order part
+ * `compensation` that adding to it lost. Row reductions use it so a long row
+ * sums to within a few ulps of the exact value on every backend; it needs
+ * floating-point contraction off, which section 4.4 requires anyway. */
+struct MLKahan {
+	float total;
+	float compensation;
+};
+
 /* sqrt(2 / pi) and the cubic coefficient of the tanh form of GELU. */
 const float ML_GELU_SCALE = 0.7978845608028654f;
 const float ML_GELU_CUBIC = 0.044715f;
@@ -35,6 +44,15 @@ float mlSigmoid(float x) {
 	if (x >= 0.0f) { return 1.0f / (1.0f + exp(-x)); }
 	float e = exp(x);
 	return e / (1.0f + e);
+}
+
+/* `sum` with `value` added. */
+MLKahan mlKahanAdd(MLKahan sum, float value) {
+	MLKahan next = {0.0f, 0.0f};
+	float corrected = value - sum.compensation;
+	next.total = sum.total + corrected;
+	next.compensation = (next.total - sum.total) - corrected;
+	return next;
 }
 
 /* SiLU: x * sigmoid(x). */
