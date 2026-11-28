@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.harness.gpu import NO_VULKAN, PROBES, ShaderHeader, VulkanProbe, VulkanRuntime
 from tests.unit.python.gpu_spirv_fixtures import fixtures
-from tests.unit.python.gpu_vulkan_harness import NO_VULKAN, PROBES, ShaderHeader, VulkanProbe, VulkanRuntime
 from tests.unit.python.gpu_vulkan_kernels import kernels
 
 # The entries DriverProbe.c names.

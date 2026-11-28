@@ -542,7 +542,7 @@ workflow = "ci.yml"
 job = "gpu-vulkan"
 tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
-changed_paths = ["tests/unit/python/test_gpu_vulkan*.py"]
+changed_paths = ["tests/unit/python/test_gpu_vulkan*.py", "tests/harness/gpu.py"]
 tests = ["tests/unit/python/test_gpu_vulkan*.py"]
 reports = ["skip-report"]
 
@@ -721,7 +721,7 @@ workflow = "macos.yml"
 job = "gpu-metal"
 tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
-changed_paths = ["tests/unit/python/test_gpu_metal*.py"]
+changed_paths = ["tests/unit/python/test_gpu_metal*.py", "tests/harness/gpu.py"]
 tests = ["tests/unit/python/test_gpu_metal*.py"]
 reports = ["skip-report"]
 

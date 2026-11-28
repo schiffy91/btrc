@@ -18,9 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.toolchains import configured_c_compiler
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
-from tests.unit.python.gpu_vulkan_harness import (
+from tests.harness.gpu import (
     DRIVER,
     DRIVER_HEADER_DIRECTORY,
     NO_VULKAN,
@@ -28,6 +26,8 @@ from tests.unit.python.gpu_vulkan_harness import (
     STRICT_C11,
     VulkanRuntime,
 )
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.toolchains import configured_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 PROBE = REPO / "tests" / "native" / "gui" / "linux" / "VulkanPresentation.c"

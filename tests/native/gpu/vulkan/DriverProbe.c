@@ -2,7 +2,7 @@
  *
  * tests/unit/python/test_gpu_vulkan_driver.py builds this file with
  * src/stdlib/GPU/Vulkan/VulkanDriver.c and a generated ProbeShaders.h (the
- * shader descriptors of gpu_vulkan_harness.ShaderHeader, holding SPIR-V from
+ * shader descriptors of tests.harness.gpu.ShaderHeader, holding SPIR-V from
  * the Python emitter), then runs one case per process:
  *
  *   probe <case> [variant]
