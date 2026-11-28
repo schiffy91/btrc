@@ -91,24 +91,21 @@ are C11 floating constants. A spaced or parenthesized numeric literal has no
 members (`5 .f` and `(5).x` are refused with `Numeric literal '5' has no field
 ...`).
 
-Expression nesting has no language limit; each compiler's stack budget sets
-it. Every stage walks an expression recursively, and compile time grows
-quadratically with a left-associative chain: `k + k + … + k` of 5,000 terms
-takes about 9 seconds in `btrcc` and two minutes in the reference compiler.
-`btrcc`'s Unix entries run the whole compile on their original main thread.
-The macOS build recipes reserve a 512 MiB main stack with
-`-Wl,-stack_size,0x20000000`; Linux's `BtrccCompilerStack` raises its
-process-local soft limit up to 512 MiB without exceeding the hard limit, and
-requires at least 64 MiB. This keeps forked module workers single-threaded.
-The earlier 8 MiB stack exhausted near 950 terms. The Windows entry still uses
-its existing main stack. The reference compiler's recursion limit
-(40,000 frames) ends sooner, and past it the compiler reports `expression or
-declaration nested too deeply to compile`: a left-associative chain compiles
-at 5,000 terms and fails at 20,000, while parenthesized nesting
-(`k + (k + (…))`), which recurses through every precedence level while
-parsing, already fails at 5,000. Between 2,000 and those depths one compiler
-may accept what the other refuses; `btrc/test_deep_expression_parity.py`
-checks both shapes at 2,000 levels in both compilers.
+BTRC specifies no fixed expression nesting limit. The parsers use an explicit
+stack for grouped binary expressions, assignment chains and unary prefixes.
+The reference parser has a 2,200-level grouped-expression regression. Numeric
+binary lowering and binary C emission also use explicit stacks. Other compiler
+passes still depend on the process stack.
+
+The Unix self-host entries compile on the original main thread so forked
+module workers run single-threaded. The macOS build reserves a 512 MiB main
+stack with `-Wl,-stack_size,0x20000000`. On Linux, `BtrccCompilerStack` raises
+the process-local soft limit to at most 512 MiB, subject to the hard limit,
+and requires at least 64 MiB. Windows uses its existing main stack. The
+reference compiler has a 40,000-frame recursion limit and reports
+`expression or declaration nested too deeply to compile` if it is reached.
+The compiler parity test covers left and right nesting at 2,000 levels in
+both compilers. Depths beyond that still need end-to-end qualification.
 
 Exceptions carry string messages. A catch may be untyped or bind `string`; a
 different catch annotation is rejected explicitly. The stdlib error classes
