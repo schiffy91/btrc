@@ -730,50 +730,29 @@ class TranslationUnitLowerer:
         unbound: frozenset[str] = frozenset(),
     ) -> None:
         """Walk one AST-owned value without crossing into another generic view."""
-        if value is None or isinstance(value, (str, bytes, int, float, bool)):
-            return
-        if skip_generic_methods and isinstance(value, MethodDecl) and value.generic_params:
-            return
-        identity = id(value)
-        if identity in visited:
-            return
-        visited.add(identity)
-        if isinstance(value, TypeExpr):
-            self._collect_tuple_types(value, seen, unbound)
-            if value.array_size is not None:
-                self._collect_ast_tuple_types(
-                    value.array_size,
-                    seen,
-                    visited,
-                    skip_generic_methods=skip_generic_methods,
-                    unbound=unbound,
-                )
-            return
-        if is_dataclass(value):
-            self._collect_tuple_types(self._session.type_of(value), seen, unbound)
-            for field in fields(value):
-                self._collect_ast_tuple_types(
-                    getattr(value, field.name),
-                    seen,
-                    visited,
-                    skip_generic_methods=skip_generic_methods,
-                    unbound=unbound,
-                )
-            return
-        if isinstance(value, dict):
-            children = (*value.keys(), *value.values())
-        elif isinstance(value, (list, tuple, set, frozenset)):
-            children = value
-        else:
-            return
-        for child in children:
-            self._collect_ast_tuple_types(
-                child,
-                seen,
-                visited,
-                skip_generic_methods=skip_generic_methods,
-                unbound=unbound,
-            )
+        pending = [value]
+        while pending:
+            current = pending.pop()
+            if current is None or isinstance(current, (str, bytes, int, float, bool)):
+                continue
+            if skip_generic_methods and isinstance(current, MethodDecl) and current.generic_params:
+                continue
+            identity = id(current)
+            if identity in visited:
+                continue
+            visited.add(identity)
+            if isinstance(current, TypeExpr):
+                self._collect_tuple_types(current, seen, unbound)
+                if current.array_size is not None:
+                    pending.append(current.array_size)
+            elif is_dataclass(current):
+                self._collect_tuple_types(self._session.type_of(current), seen, unbound)
+                pending.extend(getattr(current, field.name) for field in reversed(fields(current)))
+            elif isinstance(current, dict):
+                pending.extend(reversed(current.values()))
+                pending.extend(reversed(current.keys()))
+            elif isinstance(current, (list, tuple, set, frozenset)):
+                pending.extend(reversed(tuple(current)))
 
     @staticmethod
     def uses_trycatch(decl) -> bool:
@@ -801,29 +780,25 @@ class TranslationUnitLowerer:
 
     @staticmethod
     def _value_uses_trycatch(value, seen: set[int]) -> bool:
-        if value is None:
-            return False
-        if isinstance(value, (ThrowStmt, TryCatchStmt)):
-            return True
-        if not (is_dataclass(value) or isinstance(value, (dict, list, tuple, set, frozenset))):
-            return False
-        identity = id(value)
-        if identity in seen:
-            return False
-        seen.add(identity)
-        if isinstance(value, dict):
-            return any(
-                TranslationUnitLowerer._value_uses_trycatch(item, seen) for pair in value.items() for item in pair
-            )
-        if isinstance(value, (list, tuple, set, frozenset)):
-            return any(TranslationUnitLowerer._value_uses_trycatch(item, seen) for item in value)
-        return any(
-            TranslationUnitLowerer._value_uses_trycatch(
-                getattr(value, field.name),
-                seen,
-            )
-            for field in fields(value)
-        )
+        pending = [value]
+        while pending:
+            current = pending.pop()
+            if isinstance(current, (ThrowStmt, TryCatchStmt)):
+                return True
+            if not (is_dataclass(current) or isinstance(current, (dict, list, tuple, set, frozenset))):
+                continue
+            identity = id(current)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            if isinstance(current, dict):
+                pending.extend(current.keys())
+                pending.extend(current.values())
+            elif is_dataclass(current):
+                pending.extend(getattr(current, field.name) for field in fields(current))
+            else:
+                pending.extend(current)
+        return False
 
     @staticmethod
     def _enum_to_string_decl(name: str) -> IRFunctionDecl:

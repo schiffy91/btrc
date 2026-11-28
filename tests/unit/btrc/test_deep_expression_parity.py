@@ -21,8 +21,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.toolchains import selfhost_link_flags
 from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.toolchains import selfhost_link_flags
 from tests.unit.btrc.selfhost_snippet_harness import strict_build_and_run
 
 REPO = Path(__file__).resolve().parents[3]
@@ -102,7 +102,7 @@ def test_nested_expression_runs_with_its_value(immutable_btrcc: Path, tmp_path: 
 
 def test_reference_compiler_reports_exhausted_recursion_as_a_diagnostic(tmp_path: Path) -> None:
     source = tmp_path / "TooDeep.btrc"
-    source.write_text(_program(_left_chain(20000)))
+    source.write_text("int identity(int value) { return value; }\n" + _program("identity(" * 20000 + "k" + ")" * 20000))
 
     reference = _reference(source, tmp_path / "reference.c", tmp_path)
 

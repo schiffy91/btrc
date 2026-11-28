@@ -39,6 +39,13 @@ def test_short_circuit_guards_refine_only_the_reachable_rhs():
     assert warnings == []
 
 
+def test_deeply_grouped_short_circuit_refinement_stays_inside_the_operand():
+    depth = 300
+    guarded = "true && (" * depth + "box != null && box.value > 0" + ")" * depth
+    warnings = _nullable_warnings(f"int read(Box? box) {{ bool guarded = {guarded}; return box.value; }}")
+    assert len(warnings) == 1
+
+
 def test_if_branches_and_terminating_null_guard_refine_the_safe_path():
     warnings = _nullable_warnings("""
         int guardedThen(Box? box) {

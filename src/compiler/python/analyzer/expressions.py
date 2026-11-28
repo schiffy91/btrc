@@ -2149,6 +2149,37 @@ class ExpressionAnalyzer:
             or (self.session.current_method and self.session.current_method.generic_params)
         )
 
+    def _analyze_binary_tree(self, root: BinaryExpr) -> None:
+        # Each iterator retains the right operand's flow frame while its subtree is analyzed.
+        frames = [self._binary_operands(root)]
+        try:
+            while frames:
+                operand = next(frames[-1], None)
+                if operand is None:
+                    frames.pop()
+                elif isinstance(operand, BinaryExpr):
+                    frames.append(self._binary_operands(operand))
+                else:
+                    self._analyze_expr(operand)
+        finally:
+            for frame in reversed(frames):
+                frame.close()
+
+    def _binary_operands(self, node: BinaryExpr):
+        yield node.left
+        if node.op in ("&&", "||"):
+            before_right = self.session.nonnull_paths
+            seed = self.session.expression_flow_seeds.get(id(node.right), before_right)
+            with self.session.nonnull_frame(seed):
+                yield node.right
+                right_flow = self.session.nonnull_paths
+            self.session.replace_nonnull_paths(before_right & right_flow)
+        else:
+            yield node.right
+        self._validate_literal_divisor(node.op, node.right)
+        self._validate_binary_expr(node)
+        self._infer_type(node)
+
     def _analyze_expr(self, expr, *, native_callback_write=False):
         if expr is None:
             return
@@ -2180,26 +2211,7 @@ class ExpressionAnalyzer:
                     expr.col,
                 )
         elif isinstance(expr, BinaryExpr):
-            spine = [expr]
-            while isinstance(spine[-1].left, BinaryExpr):
-                spine.append(spine[-1].left)
-            self._analyze_expr(spine[-1].left)
-            for node in reversed(spine):
-                if node.op in ("&&", "||"):
-                    before_right = set(self.session.nonnull_paths)
-                    seed = self.session.expression_flow_seeds.get(id(node.right), frozenset(before_right))
-                    with self.session.nonnull_frame(seed):
-                        self._analyze_expr(node.right)
-                        right_flow = set(self.session.nonnull_paths)
-                    self.session.replace_nonnull_paths(before_right & right_flow)
-                else:
-                    self._analyze_expr(node.right)
-                self._validate_literal_divisor(node.op, node.right)
-                self._validate_binary_expr(node)
-                if node is not expr:
-                    node_t = self._infer_type(node)
-                    if node_t:
-                        self.session.record_node_type(node, node_t)
+            self._analyze_binary_tree(expr)
         elif isinstance(expr, UnaryExpr):
             self._analyze_expr(expr.operand)
             self._validate_unary_expr(expr)
