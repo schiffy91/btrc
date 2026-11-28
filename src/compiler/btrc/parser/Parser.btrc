@@ -42,7 +42,8 @@ class Parser {
 	 * start has passed yet (docs/design/doc-comments.md). */
 	private Vector<Node> docNodes;
 	private int docCursor = 0;
-	private Map<Token, bool> nestedArrowGroups = {};
+	private Map<Token, bool> groupArrows = {};
+	private Map<Token, bool> groupsWithComma = {};
 	/* Parameters annotated '@vertex_input' that no '@gpu vertex' declaration
 	 * has claimed yet. */
 	private Vector<Node> annotatedGpuParams;
@@ -1355,6 +1356,8 @@ class Parser {
 
 	public int scanTupleType(int p) {
 		if (self.tokenTypeAt(p) != "LPAREN") { return -1; }
+		self.inspectGroup(p);
+		if (!self.groupsWithComma.has(self.tokens.get(p))) { return -1; }
 		p = self.scanTypeEnd(p + 1);
 		if (p < 0 || self.tokenTypeAt(p) != "COMMA") { return -1; }
 		while (self.tokenTypeAt(p) == "COMMA") {
@@ -3497,22 +3500,26 @@ class Parser {
 
 	public bool isArrowLambda() {
 		if (!self.check("LPAREN")) { return false; }
-		Token opening = self.peek();
-		if (self.nestedArrowGroups.has(opening)) { return self.nestedArrowGroups.get(opening); }
-		/* Token identities survive the insertion of a synthetic '>' in a nested type. */
+		self.inspectGroup(self.pos);
+		return self.groupArrows.get(self.peek());
+	}
+
+	private void inspectGroup(int position) {
+		/* Token identities survive generic '>' splitting. A tuple needs a comma at its own depth. */
+		Token opening = self.tokens.get(position);
+		if (self.groupArrows.has(opening)) { return; }
 		Vector<Token> groups = [opening];
-		for (int index = self.pos + 1; index < self.tokens.length; index++) {
+		for (int index = position + 1; index < self.tokens.length; index++) {
 			Token token = self.tokens.get(index);
-			if (token.type == "LPAREN") {
-				groups.push(token);
-			} else if (token.type == "RPAREN") {
+			if (token.type == "LPAREN") { groups.push(token); }
+			else if (token.type == "COMMA") { self.groupsWithComma.put(groups.get(groups.length - 1), true); }
+			else if (token.type == "RPAREN") {
 				Token start = groups.pop();
-				bool arrow = self.tokenTypeAt(index + 1) == "FAT_ARROW";
-				if (groups.length == 0) { return arrow; }
-				self.nestedArrowGroups.put(start, arrow);
+				self.groupArrows.put(start, self.tokenTypeAt(index + 1) == "FAT_ARROW");
+				if (groups.length == 0) { return; }
 			} else if (token.type == "EOF") { break; }
 		}
-		return false;
+		for unmatched in groups { self.groupArrows.put(unmatched, false); }
 	}
 
 	public Node parseArrowLambda() {

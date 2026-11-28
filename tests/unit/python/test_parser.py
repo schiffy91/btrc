@@ -420,6 +420,11 @@ class TestStatements:
 
 
 class TestExpressions:
+    def test_redundant_grouping_does_not_recurse_through_tuple_type_lookahead(self):
+        depth = 8000
+        expression = parse_expr("(" * depth + "value" + ")" * depth)
+        assert isinstance(expression, Identifier) and expression.name == "value"
+
     def test_right_nested_groups_parse_without_consuming_python_stack(self):
         depth = 2200
         expr = parse_expr("a - (" * depth + "b * c + d" + ")" * depth)

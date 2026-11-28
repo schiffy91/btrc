@@ -184,7 +184,8 @@ class Parser:
         self.pos = 0
         self._doc_comments = tuple(doc_comments)
         self._doc_cursor = 0
-        self._nested_arrow_groups: dict[int, bool] = {}
+        self._group_arrows: dict[int, bool] = {}
+        self._groups_with_comma: set[int] = set()
         self._doc_targets: dict[int, tuple[int, int]] = {}
         # Parameters annotated '@vertex_input' that no '@gpu vertex'
         # declaration has claimed yet.
@@ -504,6 +505,9 @@ class Parser:
 
     def _scan_tuple_type(self, position: int) -> int | None:
         if self._token_kind_at(position) != TokenKind.LPAREN:
+            return None
+        self._inspect_group(position)
+        if id(self.tokens[position]) not in self._groups_with_comma:
             return None
         position = self._scan_type_expr(position + 1)
         if position is None or self._token_kind_at(position) != TokenKind.COMMA:
@@ -3027,24 +3031,30 @@ class Parser:
         """Check if '(' starts an arrow lambda: (type name, ...) => ..."""
         if not self._check(TokenKind.LPAREN):
             return False
-        opening = self._peek()
-        if id(opening) in self._nested_arrow_groups:
-            return self._nested_arrow_groups[id(opening)]
-        # Token identities survive the insertion of a synthetic '>' in a nested type.
+        self._inspect_group(self.pos)
+        return self._group_arrows[id(self._peek())]
+
+    def _inspect_group(self, position: int) -> None:
+        # Token identities survive insertion of synthetic '>' tokens. A group
+        # without a comma at its own depth cannot be a tuple type.
+        opening = self.tokens[position]
+        if id(opening) in self._group_arrows:
+            return
         groups = [opening]
-        for pos in range(self.pos + 1, len(self.tokens)):
+        for pos in range(position + 1, len(self.tokens)):
             token = self.tokens[pos]
             if token.type == TokenKind.LPAREN:
                 groups.append(token)
+            elif token.type == TokenKind.COMMA:
+                self._groups_with_comma.add(id(groups[-1]))
             elif token.type == TokenKind.RPAREN:
-                start = groups.pop()
-                arrow = self._token_kind_at(pos + 1) == TokenKind.FAT_ARROW
+                self._group_arrows[id(groups.pop())] = self._token_kind_at(pos + 1) == TokenKind.FAT_ARROW
                 if not groups:
-                    return arrow
-                self._nested_arrow_groups[id(start)] = arrow
+                    return
             elif token.type == TokenKind.EOF:
                 break
-        return False
+        for unmatched in groups:
+            self._group_arrows[id(unmatched)] = False
 
     def _parse_arrow_lambda(self) -> LambdaExpr:
         """Parse arrow lambda: (params) => expr  or  (params) => { body }"""
