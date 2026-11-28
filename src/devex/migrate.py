@@ -1819,6 +1819,7 @@ class BtrcMigrator:
 
         current = source
         added_filesystem_usage = False
+        needs_render_pass_import = False
         all_diagnostics: list[MigrationDiagnostic] = []
         all_unmigrated: list[MigrationDiagnostic] = []
 
@@ -1849,8 +1850,15 @@ class BtrcMigrator:
                 collect_flags=(pass_index == 0),
             )
             added_filesystem_usage = added_filesystem_usage or pass_added_fs
+            stdlib_edits, stdlib_flags, pass_needs_render_pass = GpuStdlibMigrator.plan_edits(
+                spans, current, filename, collect_flags=(pass_index == 0)
+            )
+            needs_render_pass_import = needs_render_pass_import or pass_needs_render_pass
+            if stdlib_edits:
+                expr_edits = ExpressionMigrator._filter_non_overlapping([*expr_edits, *stdlib_edits])
             if pass_index == 0:
                 all_diagnostics.extend(flags)
+                all_diagnostics.extend(stdlib_flags)
             if not expr_edits:
                 break
             current = self._apply_edits(current, expr_edits)
@@ -1883,6 +1891,23 @@ class BtrcMigrator:
         all_unmigrated.extend(import_unmigrated)
         if import_edits:
             current = self._apply_edits(current, import_edits)
+
+        # The Library.GPU import rows run on the settled text: they depend on what the file still names.
+        try:
+            spans = self._tokenizer.tokenize_with_spans(current, filename)
+        except LexerError:
+            spans = []
+        if spans:
+            stdlib_import_edits, stdlib_import_flags = GpuStdlibMigrator.plan_import_edits(
+                spans,
+                current,
+                ImportMigrator.collect_non_import_identifiers(spans, current, self._tokenizer, filename),
+                filename,
+                ensure_render_pass_import=needs_render_pass_import,
+            )
+            all_diagnostics.extend(stdlib_import_flags)
+            if stdlib_import_edits:
+                current = self._apply_edits(current, stdlib_import_edits)
 
         result.migrated = current
         result.diagnostics = all_diagnostics
@@ -1967,6 +1992,913 @@ class BtrcMigrator:
             with contextlib.suppress(FileNotFoundError):
                 os.unlink(temp_path)
             raise
+
+
+# --- GPU stdlib migration (docs/design/gpu-native.md, section 6.5) -------------------------------
+# Everything for the `Library.GPU` rows marked "codemod" lives in this block: the tables, the
+# declaration model and `GpuStdlibMigrator`. The bare `@gpu` kernel rows of section 2.11 are a
+# separate codemod.
+
+GPU_HAND_PORT_CODE = "BTRC-MIG020"
+
+GPU_BUFFER_WRITE_ELEMENTS: dict[str, frozenset[str]] = {
+    "writeFloats": frozenset({"float"}),
+    "writeInts": frozenset({"int"}),
+    "writeUints": frozenset({"uint", "unsigned int", "unsigned"}),
+}
+GPU_BUFFER_READBACK_CALLS: frozenset[str] = frozenset({"readbackFloats", "readbackInts", "readbackUints"})
+GPU_BATCH_NOOP_CALLS: frozenset[str] = frozenset({"computeBarrier", "endComputePass"})
+GPU_SURFACE_RENAMES: dict[str, str] = {
+    "nativeFormat": "format",
+    "nativePass": "pass",
+    "nativeEncoder": "batch",
+    "nativeTexture": "frameTexture",
+}
+GPU_TEXTURE_STATIC_RENAMES: dict[str, str] = {
+    "bytesPerPixel": "bytesPerPixel",
+    "isFilterableFormat": "isFilterable",
+    "halfToFloat": "halfToFloat",
+}
+# Old factory -> (new class, arguments before the flags, the usage constant of each flag in order).
+GPU_TEXTURE_FACTORIES: dict[str, tuple[str, int, tuple[str, ...]]] = {
+    "create2D": (
+        "GPUTexture2D",
+        4,
+        (
+            "GPU_TEXTURE_USE_STORAGE",
+            "GPU_TEXTURE_USE_RENDER_TARGET",
+            "GPU_TEXTURE_USE_COPY_SOURCE",
+        ),
+    ),
+    "createArray": (
+        "GPUTexture2DArray",
+        5,
+        ("GPU_TEXTURE_USE_STORAGE", "GPU_TEXTURE_USE_COPY_SOURCE"),
+    ),
+    "create3D": ("GPUTexture3D", 5, ("GPU_TEXTURE_USE_COPY_SOURCE",)),
+}
+GPU_TEXTURE_CLASSES: frozenset[str] = frozenset({"GPUTexture2D", "GPUTexture2DArray", "GPUTexture3D"})
+# What a static call on a GPU class returns, for `var` declarations and for texture kinds.
+GPU_FACTORY_RESULTS: dict[tuple[str, str], str] = {
+    ("GPUCommandBatch", "begin"): "GPUCommandBatch",
+    ("GPUSurfaceRenderer", "offscreen"): "GPUSurfaceRenderer",
+    ("GPUSurfaceRenderer", "forSurface"): "GPUSurfaceRenderer",
+    ("GPUTexture", "create2D"): "GPUTexture2D",
+    ("GPUTexture", "createArray"): "GPUTexture2DArray",
+    ("GPUTexture", "create3D"): "GPUTexture3D",
+    ("GPUTexture2D", "create"): "GPUTexture2D",
+    ("GPUTexture2D", "fromImage"): "GPUTexture2D",
+    ("GPUTexture2DArray", "create"): "GPUTexture2DArray",
+    ("GPUTexture3D", "create"): "GPUTexture3D",
+}
+GPU_CONSTRUCTED_TYPES: frozenset[str] = frozenset({"GPUImageTexture", "GPUSurfaceRenderer", "GPURenderTargets"})
+# A file that declares one of these is the stdlib's own definition, not a caller to port.
+GPU_STDLIB_CLASSES: frozenset[str] = frozenset(
+    {
+        "GPUBuffer",
+        "GPUCommandBatch",
+        "GPUImageTexture",
+        "GPUStorageBuffer",
+        "GPUSurfaceRenderer",
+        "GPUTexture",
+        "GPUTexture2D",
+        "GPUTexture2DArray",
+        "GPUTexture3D",
+        "GPUTextureFormats",
+    }
+)
+GPU_IMPORT_REWRITES: dict[str, tuple[str, str]] = {
+    # old module -> (new module, the identifier whose remaining uses keep the old import)
+    "Library.GPU.GPUStorageBuffer": ("Library.GPU.GPUBuffer", "GPUStorageBuffer"),
+    "Library.GPU.GPUImageTexture": ("Library.GPU.GPUTexture", "GPUImageTexture"),
+}
+GPU_WEBGPU_MODULE = "Library.GPU.WebGPU"
+GPU_RENDER_PASS_MODULE = "Library.GPU.GPURenderPass"
+
+
+@dataclass(frozen=True, slots=True)
+class GpuDeclaration:
+    """One `Type name` (or `var name = ...`) the file declares, and where it is visible."""
+
+    name: str
+    type_name: str
+    type_args: str
+    type_index: int  # token index of the type identifier; -1 for a `var` or a `for`-`in` name
+    name_index: int
+    # ("function", id) for a parameter or local, ("class", id) for a field (id -1: a global),
+    # ("signature", n) for a parameter of a signature with no body.
+    scope: tuple[str, int]
+
+
+@dataclass(slots=True)
+class GpuTextureFlow:
+    """What a `GPUTexture` entity is assigned from, for choosing its specific class."""
+
+    kinds: set[str] = field(default_factory=set)
+    sources: set[tuple[tuple[str, int], str]] = field(default_factory=set)
+    unknown: bool = False
+
+
+class GpuStdlibMigrator:
+    """Rewrite the `Library.GPU` call shapes that section 6.5 marks as mechanical.
+
+    Every rule that depends on a receiver's class resolves the receiver from a declaration in the
+    same file (`name` in its function, else a field of its class, else a global; `self.name` as a
+    field). A receiver the file does not declare, or declares with two types, is left alone. The
+    stdlib's own GPU sources are never rewritten.
+    """
+
+    def __init__(self, spans: list[TokenSpan], source: str, filename: str) -> None:
+        self._spans = spans
+        self._source = source
+        self._filename = filename
+        self._function_of, self._parameter_ends = self._function_extents(spans)
+        self._class_of = self._class_extents(spans)
+        self._declarations = self._collect_declarations()
+        self._by_name: dict[str, list[GpuDeclaration]] = {}
+        for declaration in self._declarations:
+            self._by_name.setdefault(declaration.name, []).append(declaration)
+
+    @classmethod
+    def plan_edits(
+        cls,
+        spans: list[TokenSpan],
+        source: str,
+        filename: str,
+        *,
+        collect_flags: bool = True,
+    ) -> tuple[list[TextEdit], list[MigrationDiagnostic], bool]:
+        """Edits, hand-port flags, and whether a rewrite now needs `Library.GPU.GPURenderPass`."""
+        if cls._is_stdlib_source(spans, filename):
+            return [], [], False
+        migrator = cls(spans, source, filename)
+        edits: list[TextEdit] = []
+        flags: list[MigrationDiagnostic] = []
+        needs_render_pass = False
+        for index in range(len(spans) - 1):
+            token = spans[index].token
+            if token.type is not TokenKind.IDENT:
+                continue
+            if migrator._is_member_call(index):
+                edit, render_pass = migrator._match_member_call(index, flags)
+                if edit is not None:
+                    edits.append(edit)
+                    needs_render_pass = needs_render_pass or render_pass
+                continue
+            if token.value == "GPUTexture":
+                edit = migrator._match_texture_static(index)
+                if edit is not None:
+                    edits.append(edit)
+            elif token.value == "GPUImageTexture":
+                edit = migrator._match_image_texture(index)
+                if edit is not None:
+                    edits.append(edit)
+        edits.extend(migrator._texture_type_edits(flags))
+        return edits, (flags if collect_flags else []), needs_render_pass
+
+    @classmethod
+    def plan_import_edits(
+        cls,
+        spans: list[TokenSpan],
+        source: str,
+        non_import_idents: set[str],
+        filename: str,
+        *,
+        ensure_render_pass_import: bool = False,
+    ) -> tuple[list[TextEdit], list[MigrationDiagnostic]]:
+        if cls._is_stdlib_source(spans, filename):
+            return [], []
+        statements: list[tuple[int, int, list[str]]] = []
+        index = 0
+        while index < len(spans):
+            if spans[index].token.type is TokenKind.IMPORT:
+                end = ImportMigrator._find_statement_end(spans, index)
+                if end is not None:
+                    parsed = ImportMigrator._parse_library_import(spans, index, end)
+                    if parsed is not None:
+                        statements.append((index, end, parsed))
+                    index = end + 1
+                    continue
+            index += 1
+
+        imported = {module for _, _, modules in statements for module in modules}
+        uses_webgpu = any(name.startswith(("WGPU", "wgpu")) for name in non_import_idents)
+        edits: list[TextEdit] = []
+        flags: list[MigrationDiagnostic] = []
+        last_import_end = 0
+        last_gpu_import_end = 0
+        for start, end, modules in statements:
+            token = spans[start].token
+            last_import_end = spans[end].end
+            kept: list[str] = []
+            for module in modules:
+                replacement = module
+                if module == GPU_WEBGPU_MODULE:
+                    if uses_webgpu:
+                        flags.append(
+                            cls._flag(
+                                filename,
+                                token,
+                                f"`import {module};` stays while the file calls WebGPU directly: port those calls by hand, then delete it",
+                            )
+                        )
+                    else:
+                        continue
+                elif module in GPU_IMPORT_REWRITES:
+                    target, blocker = GPU_IMPORT_REWRITES[module]
+                    if blocker in non_import_idents:
+                        flags.append(
+                            cls._flag(
+                                filename,
+                                token,
+                                f"`import {module};` stays while the file names `{blocker}`: port those uses by hand, then import `{target}`",
+                            )
+                        )
+                    elif target in imported or target in kept:
+                        continue
+                    else:
+                        replacement = target
+                        imported.add(target)
+                kept.append(replacement)
+            if any(module.startswith("Library.GPU.") for module in kept):
+                last_gpu_import_end = spans[end].end
+            if kept == modules:
+                continue
+            if kept:
+                edits.append(
+                    TextEdit(
+                        spans[start].start,
+                        spans[end].end,
+                        ImportMigrator._render_import(kept),
+                    )
+                )
+            else:
+                edits.append(ImportMigrator._delete_statement_edit(source, spans[start].start, spans[end].end))
+
+        if ensure_render_pass_import and GPU_RENDER_PASS_MODULE not in imported:
+            anchor = last_gpu_import_end or last_import_end
+            if anchor == 0:
+                edits.append(TextEdit(0, 0, f"import {GPU_RENDER_PASS_MODULE};\n"))
+            else:
+                for existing in edits:
+                    if existing.start <= anchor < existing.end:
+                        anchor = existing.end
+                edits.append(TextEdit(anchor, anchor, f"\nimport {GPU_RENDER_PASS_MODULE};"))
+        return edits, flags
+
+    # -- scopes and declarations ------------------------------------------------------------------
+
+    @staticmethod
+    def _is_stdlib_source(spans: list[TokenSpan], filename: str) -> bool:
+        """Whether the file is part of `Library.GPU` itself: under `stdlib/GPU`, or the declaration
+        of one of its classes. Those are replaced by hand, not ported."""
+        parts = Path(filename).parts
+        if any(parts[index : index + 2] == ("stdlib", "GPU") for index in range(len(parts) - 1)):
+            return True
+        for index in range(len(spans) - 2):
+            if spans[index].token.type is not TokenKind.CLASS:
+                continue
+            name = spans[index + 1].token
+            if name.type is not TokenKind.IDENT or name.value not in GPU_STDLIB_CLASSES:
+                continue
+            # `class Type name(` is a static method that returns Type, not a declaration of Type.
+            after = TypeHintCollector._skip_type_args(spans, index + 2)
+            if after is None or spans[after].token.type is not TokenKind.IDENT:
+                return True
+        return False
+
+    @staticmethod
+    def _function_extents(spans: list[TokenSpan]) -> tuple[list[int], list[int]]:
+        """Per token: the id of the function whose parameter list or body holds it, else -1; and
+        per function id, the token that closes its parameter list.
+
+        Outside a function a `{` that follows `)` opens a function body (a class, interface, enum
+        or struct header never ends in a parenthesis), and everything inside it belongs to it."""
+        function_of = [-1] * len(spans)
+        parameter_ends: list[int] = []
+        index = 0
+        while index < len(spans):
+            if (
+                spans[index].token.type is TokenKind.LBRACE
+                and index > 0
+                and spans[index - 1].token.type is TokenKind.RPAREN
+            ):
+                close = ExpressionMigrator._find_matching_close(spans, index, TokenKind.LBRACE, TokenKind.RBRACE)
+                opening = ExpressionMigrator._find_matching_open(spans, index - 1, TokenKind.LPAREN, TokenKind.RPAREN)
+                if close is not None and opening is not None:
+                    for inner in range(opening, close + 1):
+                        function_of[inner] = len(parameter_ends)
+                    parameter_ends.append(index - 1)
+                    index = close + 1
+                    continue
+            index += 1
+        return function_of, parameter_ends
+
+    @staticmethod
+    def _class_extents(spans: list[TokenSpan]) -> list[int]:
+        """Per token: the id of the innermost class or interface body that holds it, else -1."""
+        class_of = [-1] * len(spans)
+        next_id = 0
+        for index, span in enumerate(spans):
+            if span.token.type not in {TokenKind.CLASS, TokenKind.INTERFACE}:
+                continue
+            # `class Type name(...)` is a static method: its header reaches `(` before any `{`.
+            for probe in range(index + 1, len(spans)):
+                kind = spans[probe].token.type
+                if kind in {TokenKind.LPAREN, TokenKind.SEMICOLON, TokenKind.EOF}:
+                    break
+                if kind is TokenKind.LBRACE:
+                    close = ExpressionMigrator._find_matching_close(spans, probe, TokenKind.LBRACE, TokenKind.RBRACE)
+                    if close is not None:
+                        for inner in range(probe, close + 1):
+                            class_of[inner] = next_id
+                        next_id += 1
+                    break
+        return class_of
+
+    def _collect_declarations(self) -> list[GpuDeclaration]:
+        spans = self._spans
+        declarations: list[GpuDeclaration] = []
+        paren_depth = 0
+        signature = 0
+        for index in range(len(spans) - 2):
+            token = spans[index].token
+            if token.type is TokenKind.LPAREN:
+                if paren_depth == 0:
+                    signature += 1
+                paren_depth += 1
+            elif token.type is TokenKind.RPAREN:
+                paren_depth = max(0, paren_depth - 1)
+            if self._function_of[index] != -1:
+                scope = ("function", self._function_of[index])
+            elif paren_depth > 0:
+                scope = (
+                    "signature",
+                    signature,
+                )  # no body: nothing else can name this parameter
+            else:
+                scope = ("class", self._class_of[index])
+            if token.type is TokenKind.VAR:
+                name = spans[index + 1].token
+                if name.type is TokenKind.IDENT and spans[index + 2].token.type is TokenKind.EQ:
+                    # A `var` of no evident GPU class still shadows a field of the same name.
+                    inferred = self._expression_type(index + 3) or ("", "")
+                    declarations.append(GpuDeclaration(name.value, inferred[0], inferred[1], -1, index + 1, scope))
+                continue
+            if token.type is TokenKind.FOR:
+                # `for item in items` and `for key, value in map` declare untyped names.
+                position = index + 1
+                while spans[position].token.type is TokenKind.IDENT and position + 1 < len(spans):
+                    following = spans[position + 1].token.type
+                    if following is not TokenKind.IN and following is not TokenKind.COMMA:
+                        break
+                    declarations.append(GpuDeclaration(spans[position].token.value, "", "", -1, position, scope))
+                    position += 2
+                continue
+            if token.type is not TokenKind.IDENT:
+                continue
+            if index > 0 and spans[index - 1].token.type in {
+                TokenKind.DOT,
+                TokenKind.QUESTION_DOT,
+                TokenKind.NEW,
+            }:
+                continue
+            after_type = TypeHintCollector._skip_type_args(spans, index + 1)
+            if after_type is None or after_type + 1 >= len(spans):
+                continue
+            if spans[after_type].token.type is not TokenKind.IDENT:
+                continue
+            if spans[after_type + 1].token.type not in {
+                TokenKind.EQ,
+                TokenKind.SEMICOLON,
+                TokenKind.COMMA,
+                TokenKind.RPAREN,
+            }:
+                continue
+            declarations.append(
+                GpuDeclaration(
+                    spans[after_type].token.value,
+                    token.value,
+                    self._type_arguments(index + 1),
+                    index,
+                    after_type,
+                    scope,
+                )
+            )
+        return declarations
+
+    def _type_arguments(self, position: int) -> str:
+        spans = self._spans
+        if spans[position].token.type is not TokenKind.LT:
+            return ""
+        end = ExpressionMigrator._find_matching_angles_end(spans, position)
+        if end is None:
+            return ""
+        return " ".join(spans[inner].token.value for inner in range(position + 1, end))
+
+    def _expression_type(self, position: int) -> tuple[str, str] | None:
+        """The GPU class an expression starting at `position` constructs, when that is evident."""
+        spans = self._spans
+        if position + 2 >= len(spans):
+            return None
+        if spans[position].token.type is TokenKind.NEW:
+            position += 1
+        head = spans[position].token
+        if head.type is not TokenKind.IDENT:
+            return None
+        following = spans[position + 1].token.type
+        if following is TokenKind.LT and head.value == "GPUBuffer":
+            return head.value, self._type_arguments(position + 1)
+        if following is TokenKind.LPAREN and head.value in GPU_CONSTRUCTED_TYPES:
+            return head.value, ""
+        if following is TokenKind.DOT and position + 3 < len(spans):
+            method = spans[position + 2].token
+            if method.type is TokenKind.IDENT and spans[position + 3].token.type is TokenKind.LPAREN:
+                result = GPU_FACTORY_RESULTS.get((head.value, method.value))
+                if result is not None:
+                    # An old `GPUTexture` factory still yields the old class until it is rewritten.
+                    return ("GPUTexture" if head.value == "GPUTexture" else result), ""
+        return None
+
+    def _visible(self, name: str, index: int, *, field_only: bool) -> list[GpuDeclaration]:
+        """The declarations a use of `name` at token `index` can mean, innermost scope first."""
+        candidates = self._by_name.get(name, [])
+        scopes: list[tuple[str, int]] = []
+        if not field_only and self._function_of[index] != -1:
+            scopes.append(("function", self._function_of[index]))
+        if self._class_of[index] != -1:
+            scopes.append(("class", self._class_of[index]))
+        if not field_only:
+            scopes.append(("class", -1))
+        for scope in scopes:
+            found = [declaration for declaration in candidates if declaration.scope == scope]
+            if found:
+                return found
+        return []
+
+    def _receiver(self, method_index: int) -> tuple[int, GpuDeclaration] | None:
+        """For `name.method(` or `self.name.method(`: the receiver's first token and declaration."""
+        spans = self._spans
+        name_index = method_index - 2
+        if name_index < 0 or spans[name_index].token.type is not TokenKind.IDENT:
+            return None
+        start = name_index
+        field_only = False
+        if name_index >= 1 and spans[name_index - 1].token.type in {
+            TokenKind.DOT,
+            TokenKind.QUESTION_DOT,
+            TokenKind.ARROW,
+        }:
+            if (
+                name_index < 2
+                or spans[name_index - 1].token.type is not TokenKind.DOT
+                or spans[name_index - 2].token.type is not TokenKind.SELF
+            ):
+                return None
+            start = name_index - 2
+            field_only = True
+        if start >= 1 and spans[start - 1].token.type in {
+            TokenKind.DOT,
+            TokenKind.QUESTION_DOT,
+            TokenKind.ARROW,
+        }:
+            return None
+        visible = self._visible(spans[name_index].token.value, name_index, field_only=field_only)
+        if not visible or len({(declaration.type_name, declaration.type_args) for declaration in visible}) != 1:
+            return None
+        return start, visible[0]
+
+    # -- call rewrites ----------------------------------------------------------------------------
+
+    def _is_member_call(self, index: int) -> bool:
+        spans = self._spans
+        return (
+            index >= 2
+            and spans[index - 1].token.type is TokenKind.DOT
+            and spans[index + 1].token.type is TokenKind.LPAREN
+            and spans[index - 2].token.type is TokenKind.IDENT
+            and spans[index - 2].token.value not in GPU_STDLIB_CLASSES
+        )
+
+    def _arguments(self, open_index: int) -> tuple[int, list[tuple[int, int]]] | None:
+        """The closing parenthesis and the token range of each top-level argument."""
+        spans = self._spans
+        close = ExpressionMigrator._find_matching_close(spans, open_index, TokenKind.LPAREN, TokenKind.RPAREN)
+        if close is None:
+            return None
+        arguments: list[tuple[int, int]] = []
+        depth = 0
+        start = open_index + 1
+        for index in range(open_index + 1, close):
+            kind = spans[index].token.type
+            if kind in {TokenKind.LPAREN, TokenKind.LBRACKET, TokenKind.LBRACE}:
+                depth += 1
+            elif kind in {TokenKind.RPAREN, TokenKind.RBRACKET, TokenKind.RBRACE}:
+                depth -= 1
+            elif kind is TokenKind.COMMA and depth == 0:
+                arguments.append((start, index))
+                start = index + 1
+        if start < close:
+            arguments.append((start, close))
+        if any(first >= last for first, last in arguments):
+            return None
+        return close, arguments
+
+    def _text(self, tokens: tuple[int, int]) -> str:
+        return self._source[self._spans[tokens[0]].start : self._spans[tokens[1] - 1].end]
+
+    def _is_literal(self, tokens: tuple[int, int], kind: TokenKind, value: str | None = None) -> bool:
+        token = self._spans[tokens[0]].token
+        return tokens[1] - tokens[0] == 1 and token.type is kind and (value is None or token.value == value)
+
+    def _match_member_call(self, index: int, flags: list[MigrationDiagnostic]) -> tuple[TextEdit | None, bool]:
+        spans = self._spans
+        method = spans[index].token
+        name = method.value
+        if not (
+            name in GPU_BUFFER_WRITE_ELEMENTS
+            or name in GPU_BUFFER_READBACK_CALLS
+            or name in GPU_BATCH_NOOP_CALLS
+            or name in GPU_SURFACE_RENAMES
+            or name in {"beginRenderPass", "update", "updateRegion"}
+        ):
+            return None, False
+        receiver = self._receiver(index)
+        if receiver is None:
+            return None, False
+        start, declaration = receiver
+        parsed = self._arguments(index + 1)
+        if parsed is None:
+            return None, False
+        close, arguments = parsed
+        owner = declaration.type_name
+
+        if name in GPU_BUFFER_WRITE_ELEMENTS or name in GPU_BUFFER_READBACK_CALLS:
+            if owner == "GPUStorageBuffer":
+                flags.append(
+                    self._flag(
+                        self._filename,
+                        method,
+                        f"`{name}` on a GPUStorageBuffer: retype `{declaration.name}` as GPUBuffer<T> by hand, then rerun",
+                    )
+                )
+                return None, False
+            if owner != "GPUBuffer":
+                return None, False
+            if name in GPU_BUFFER_READBACK_CALLS:
+                if arguments:
+                    return None, False
+                return TextEdit(spans[index].start, spans[index].end, "toArray"), False
+            if declaration.type_args not in GPU_BUFFER_WRITE_ELEMENTS[name] or not 1 <= len(arguments) <= 2:
+                return None, False
+            data = self._text(arguments[0])
+            if len(arguments) == 1 or self._is_literal(arguments[1], TokenKind.INT_LIT, "0"):
+                rendered = f"write({data})"
+            else:
+                rendered = f"write({data}, 0, {self._text(arguments[1])})"
+            return TextEdit(spans[index].start, spans[close].end, rendered), False
+
+        if name in GPU_BATCH_NOOP_CALLS:
+            if owner != "GPUCommandBatch" or arguments or spans[close + 1].token.type is not TokenKind.SEMICOLON:
+                return None, False
+            if start > 0 and spans[start - 1].token.type not in {
+                TokenKind.SEMICOLON,
+                TokenKind.LBRACE,
+                TokenKind.RBRACE,
+            }:
+                return None, False
+            return ImportMigrator._delete_statement_edit(self._source, spans[start].start, spans[close + 1].end), False
+
+        if name in GPU_SURFACE_RENAMES:
+            if owner != "GPUSurfaceRenderer" or arguments:
+                return None, False
+            return TextEdit(spans[index].start, spans[index].end, GPU_SURFACE_RENAMES[name]), False
+
+        if name == "beginRenderPass":
+            if owner != "GPUCommandBatch":
+                return None, False
+            return self._match_begin_render_pass(index, close, arguments, flags)
+
+        if owner != "GPUImageTexture":
+            return None, False
+        if name == "updateRegion":
+            flags.append(
+                self._flag(
+                    self._filename,
+                    method,
+                    "`updateRegion` has no mechanical port: crop the region into an Image and call `uploadImageRegion(regionImage, x, y)`",
+                )
+            )
+            return None, False
+        if len(arguments) != 1:
+            return None, False
+        return TextEdit(spans[index].start, spans[index].end, "uploadImage"), False
+
+    def _match_begin_render_pass(
+        self,
+        index: int,
+        close: int,
+        arguments: list[tuple[int, int]],
+        flags: list[MigrationDiagnostic],
+    ) -> tuple[TextEdit | None, bool]:
+        spans = self._spans
+        if not 1 <= len(arguments) <= 6:
+            return None, False
+        if len(arguments) == 6 and not self._is_literal(arguments[5], TokenKind.INT_LIT, "0"):
+            flags.append(
+                self._flag(
+                    self._filename,
+                    spans[index].token,
+                    "`beginRenderPass` into an array layer: pass `GPURenderTargets().colorLayer(target, layer, ...)` by hand",
+                )
+            )
+            return None, False
+        if len(arguments) == 1:
+            # One argument is also the new call shape: port it only when it is evidently a texture.
+            first, last = arguments[0]
+            target = spans[first].token
+            field_only = (
+                last - first == 3 and target.type is TokenKind.SELF and spans[first + 1].token.type is TokenKind.DOT
+            )
+            if field_only:
+                target = spans[first + 2].token
+            elif last - first != 1:
+                return None, False
+            if target.type is not TokenKind.IDENT:
+                return None, False
+            visible = self._visible(target.value, first, field_only=field_only)
+            types = {declaration.type_name for declaration in visible}
+            if len(types) != 1 or not types <= GPU_TEXTURE_CLASSES | {"GPUTexture"}:
+                return None, False
+        colors = [self._text(argument) for argument in arguments[1:5]]
+        colors.extend(("0.0", "0.0", "0.0", "1.0")[len(colors) :])
+        rendered = f"GPURenderTargets().color({self._text(arguments[0])}, GPU_LOAD_CLEAR, {', '.join(colors)})"
+        return TextEdit(spans[index + 2].start, spans[close].start, rendered), True
+
+    def _match_texture_static(self, index: int) -> TextEdit | None:
+        """`GPUTexture.create2D(...)` and friends, and the three format helpers."""
+        spans = self._spans
+        if index + 3 >= len(spans) or spans[index + 1].token.type is not TokenKind.DOT:
+            return None
+        if index > 0 and spans[index - 1].token.type in {
+            TokenKind.DOT,
+            TokenKind.QUESTION_DOT,
+            TokenKind.ARROW,
+        }:
+            return None
+        method = spans[index + 2].token
+        if method.type is not TokenKind.IDENT or spans[index + 3].token.type is not TokenKind.LPAREN:
+            return None
+        if method.value in GPU_TEXTURE_STATIC_RENAMES:
+            renamed = GPU_TEXTURE_STATIC_RENAMES[method.value]
+            return TextEdit(spans[index].start, spans[index + 2].end, f"GPUTextureFormats.{renamed}")
+        if method.value not in GPU_TEXTURE_FACTORIES:
+            return None
+        new_class, fixed, flag_constants = GPU_TEXTURE_FACTORIES[method.value]
+        parsed = self._arguments(index + 3)
+        if parsed is None:
+            return None
+        close, arguments = parsed
+        if not fixed <= len(arguments) <= fixed + len(flag_constants) + 1:
+            return None
+        usage = ["GPU_TEXTURE_USE_SAMPLED"]
+        for constant, argument in zip(flag_constants, arguments[fixed:], strict=False):
+            if self._is_literal(argument, TokenKind.TRUE):
+                usage.append(constant)
+            elif not self._is_literal(argument, TokenKind.FALSE):
+                usage.append(f"({self._text(argument)} ? {constant} : 0)")
+        linear = arguments[fixed + len(flag_constants) :]
+        tail = ""
+        if linear:
+            tail = f", {' | '.join(usage)}, {self._text(linear[0])}"
+        elif len(usage) > 1:
+            tail = f", {' | '.join(usage)}"
+        last_fixed_end = spans[arguments[fixed - 1][1] - 1].end
+        return TextEdit(
+            spans[index].start,
+            spans[close].start,
+            f"{new_class}.create{self._source[spans[index + 3].start : last_fixed_end]}{tail}",
+        )
+
+    def _match_image_texture(self, index: int) -> TextEdit | None:
+        """`GPUImageTexture(device, image)` and a declaration's `GPUImageTexture` type."""
+        spans = self._spans
+        previous = spans[index - 1].token.type if index > 0 else None
+        if previous in {TokenKind.DOT, TokenKind.QUESTION_DOT, TokenKind.ARROW}:
+            return None
+        following = spans[index + 1].token.type
+        if following is TokenKind.LPAREN:
+            parsed = self._arguments(index + 1)
+            if parsed is None or len(parsed[1]) != 2 or spans[parsed[0] + 1].token.type is TokenKind.LBRACE:
+                return None
+            start = index - 1 if previous is TokenKind.NEW else index
+            return TextEdit(spans[start].start, spans[index].end, "GPUTexture2D.fromImage")
+        if following is TokenKind.QUESTION:
+            following = spans[index + 2].token.type
+        if following is TokenKind.IDENT and previous is not TokenKind.NEW:
+            return TextEdit(spans[index].start, spans[index].end, "GPUTexture2D")
+        return None
+
+    # -- GPUTexture -> GPUTexture2D / GPUTexture2DArray / GPUTexture3D ------------------------------
+
+    def _texture_type_edits(self, flags: list[MigrationDiagnostic]) -> list[TextEdit]:
+        spans = self._spans
+        flows: dict[tuple[tuple[str, int], str], GpuTextureFlow] = {}
+        for declaration in self._declarations:
+            flow = flows.setdefault(self._entity(declaration), GpuTextureFlow())
+            if declaration.type_name in GPU_TEXTURE_CLASSES:
+                flow.kinds.add(declaration.type_name)
+            elif declaration.type_name != "GPUTexture" or self._is_parameter(declaration):
+                flow.unknown = True  # a parameter's first value comes from callers this file may not hold
+            if spans[declaration.name_index + 1].token.type is TokenKind.EQ:
+                self._record_flow(flow, declaration.name_index + 2)
+
+        declared_names = {declaration.name_index for declaration in self._declarations}
+        for index in range(len(spans) - 1):
+            if spans[index].token.type is not TokenKind.IDENT or spans[index + 1].token.type is not TokenKind.EQ:
+                continue
+            if index in declared_names:
+                continue
+            field_only = False
+            if index > 0 and spans[index - 1].token.type in {
+                TokenKind.DOT,
+                TokenKind.QUESTION_DOT,
+                TokenKind.ARROW,
+            }:
+                if index < 2 or spans[index - 2].token.type is not TokenKind.SELF:
+                    continue
+                if index >= 3 and spans[index - 3].token.type is TokenKind.DOT:
+                    continue
+                field_only = True
+            visible = self._visible(spans[index].token.value, index, field_only=field_only)
+            if visible:
+                self._record_flow(flows[self._entity(visible[0])], index + 2)
+
+        resolved = self._resolve_flows(flows)
+        edits: list[TextEdit] = []
+        for declaration in self._declarations:
+            if declaration.type_name != "GPUTexture" or declaration.type_index < 0:
+                continue
+            kind = resolved.get(self._entity(declaration))
+            if kind is None:
+                flags.append(
+                    self._flag(
+                        self._filename,
+                        spans[declaration.type_index].token,
+                        f"`GPUTexture {declaration.name}`: choose GPUTexture2D, GPUTexture2DArray or GPUTexture3D by hand (no single factory assigns it in this file)",
+                    )
+                )
+                continue
+            edits.append(
+                TextEdit(
+                    spans[declaration.type_index].start,
+                    spans[declaration.type_index].end,
+                    kind,
+                )
+            )
+        edits.extend(self._return_type_edits(resolved, flags))
+        return edits
+
+    @staticmethod
+    def _entity(declaration: GpuDeclaration) -> tuple[tuple[str, int], str]:
+        return declaration.scope, declaration.name
+
+    def _is_parameter(self, declaration: GpuDeclaration) -> bool:
+        kind, scope = declaration.scope
+        return kind == "signature" or (kind == "function" and declaration.name_index < self._parameter_ends[scope])
+
+    def _value_kind(self, position: int, terminator: TokenKind) -> tuple[str, tuple[tuple[str, int], str] | None]:
+        """Classify the expression at `position` that must run to `terminator`: ("kind", (_, class))
+        for a texture factory call, ("entity", key) for a declared name, ("none", None) for `null`,
+        else ("unknown", None)."""
+        spans = self._spans
+        head = spans[position].token
+        if head.type is TokenKind.NULL and spans[position + 1].token.type is terminator:
+            return "none", None
+        field_only = False
+        name_index = position
+        if head.type is TokenKind.SELF and spans[position + 1].token.type is TokenKind.DOT:
+            field_only = True
+            name_index = position + 2
+        if name_index + 1 < len(spans) and spans[name_index].token.type is TokenKind.IDENT:
+            if spans[name_index + 1].token.type is terminator:
+                visible = self._visible(spans[name_index].token.value, name_index, field_only=field_only)
+                return ("entity", self._entity(visible[0])) if visible else ("unknown", None)
+        if field_only:
+            return "unknown", None
+        if head.type is TokenKind.NEW:
+            position += 1
+            head = spans[position].token
+        if head.type is not TokenKind.IDENT or position + 3 >= len(spans):
+            return "unknown", None
+        kind: str | None = None
+        open_index = position + 1
+        if spans[position + 1].token.type is TokenKind.LPAREN and head.value == "GPUImageTexture":
+            kind = "GPUTexture2D"
+        elif spans[position + 1].token.type is TokenKind.DOT and spans[position + 2].token.type is TokenKind.IDENT:
+            kind = GPU_FACTORY_RESULTS.get((head.value, spans[position + 2].token.value))
+            open_index = position + 3
+        if kind not in GPU_TEXTURE_CLASSES or spans[open_index].token.type is not TokenKind.LPAREN:
+            return "unknown", None
+        close = ExpressionMigrator._find_matching_close(spans, open_index, TokenKind.LPAREN, TokenKind.RPAREN)
+        if close is None or spans[close + 1].token.type is not terminator:
+            return "unknown", None
+        return "kind", (("kind", 0), kind)
+
+    def _record_flow(self, flow: GpuTextureFlow, position: int) -> None:
+        category, value = self._value_kind(position, TokenKind.SEMICOLON)
+        if category == "kind" and value is not None:
+            flow.kinds.add(value[1])
+        elif category == "entity" and value is not None:
+            flow.sources.add(value)
+        elif category == "unknown":
+            flow.unknown = True
+
+    @staticmethod
+    def _resolve_flows(
+        flows: dict[tuple[tuple[str, int], str], GpuTextureFlow],
+    ) -> dict[tuple[tuple[str, int], str], str]:
+        """An entity resolves when every value assigned to it, directly or through another
+        resolved entity, comes from one kind of factory."""
+        kinds = {key: set(flow.kinds) for key, flow in flows.items()}
+        unknown = {key for key, flow in flows.items() if flow.unknown}
+        changed = True
+        while changed:
+            changed = False
+            for key, flow in flows.items():
+                for source in flow.sources:
+                    if source == key:
+                        continue
+                    if source not in flows or source in unknown or not (kinds[source] or flows[source].sources):
+                        if key not in unknown:
+                            unknown.add(key)
+                            changed = True
+                    elif not kinds[source] <= kinds[key]:
+                        kinds[key] |= kinds[source]
+                        changed = True
+        return {key: next(iter(found)) for key, found in kinds.items() if key not in unknown and len(found) == 1}
+
+    def _return_type_edits(
+        self,
+        resolved: dict[tuple[tuple[str, int], str], str],
+        flags: list[MigrationDiagnostic],
+    ) -> list[TextEdit]:
+        spans = self._spans
+        edits: list[TextEdit] = []
+        for index in range(len(spans) - 3):
+            token = spans[index].token
+            if token.type is not TokenKind.IDENT or token.value != "GPUTexture":
+                continue
+            if index > 0 and spans[index - 1].token.type in {
+                TokenKind.DOT,
+                TokenKind.NEW,
+            }:
+                continue
+            name_index = index + 2 if spans[index + 1].token.type is TokenKind.QUESTION else index + 1
+            if (
+                spans[name_index].token.type is not TokenKind.IDENT
+                or spans[name_index + 1].token.type is not TokenKind.LPAREN
+            ):
+                continue
+            function = self._function_of[name_index + 1]
+            found: set[str] = set()
+            sound = function != -1
+            position = name_index + 1
+            while sound and position < len(spans) and self._function_of[position] == function:
+                if spans[position].token.type is TokenKind.RETURN:
+                    category, value = self._value_kind(position + 1, TokenKind.SEMICOLON)
+                    if category == "kind" and value is not None:
+                        found.add(value[1])
+                    elif category == "entity" and value in resolved:
+                        found.add(resolved[value])
+                    elif category != "none":
+                        sound = False
+                position += 1
+            if sound and len(found) == 1:
+                edits.append(TextEdit(spans[index].start, spans[index].end, next(iter(found))))
+            else:
+                flags.append(
+                    self._flag(
+                        self._filename,
+                        token,
+                        f"`GPUTexture {spans[name_index].token.value}(...)`: choose the returned texture class by hand",
+                    )
+                )
+        return edits
+
+    @staticmethod
+    def _flag(filename: str, token: Token, message: str) -> MigrationDiagnostic:
+        return MigrationDiagnostic(
+            path=filename,
+            line=token.line,
+            col=token.col,
+            severity="info",
+            code=GPU_HAND_PORT_CODE,
+            message=message,
+        )
+
+
+# --- end of the GPU stdlib migration -------------------------------------------------------------
 
 
 def build_parser() -> argparse.ArgumentParser:

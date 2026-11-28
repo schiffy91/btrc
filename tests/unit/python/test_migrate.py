@@ -323,6 +323,408 @@ def test_summary_flags_data_outcome_and_exit() -> None:
     assert "BTRC-MIG004" in codes
 
 
+# --- GPU stdlib migration (docs/design/gpu-native.md, section 6.5) ---
+
+
+def _migrate_gpu(source: str, filename: str = "Sample.btrc") -> tuple[str, list[str]]:
+    """The migrated text and the hand-port flags, after checking that a second run changes nothing."""
+    result = BtrcMigrator().migrate_source(source, filename=filename)
+    again = BtrcMigrator().migrate_source(result.migrated, filename=filename)
+    assert again.migrated == result.migrated
+    return result.migrated, [diag.message for diag in result.diagnostics if diag.code == "BTRC-MIG020"]
+
+
+def test_gpu_imports_drop_webgpu_and_follow_the_buffer_and_texture_modules() -> None:
+    source = (
+        "import Library.GPU.GPUComputeProgram;\n"
+        "import Library.GPU.GPUImageTexture;\n"
+        "import Library.GPU.GPUStorageBuffer;\n"
+        "import Library.GPU.GPUTexture;\n"
+        "import Library.GPU.GPUUniformBuffer;\n"
+        "import Library.GPU.WebGPU;\n"
+        "void demo(GPUBuffer<float> weights, GPUTexture2D logo) {}\n"
+    )
+    migrated, flags = _migrate_gpu(source)
+    assert migrated == (
+        "import Library.GPU.GPUComputeProgram;\n"
+        "import Library.GPU.GPUBuffer;\n"
+        "import Library.GPU.GPUTexture;\n"
+        "import Library.GPU.GPUUniformBuffer;\n"
+        "void demo(GPUBuffer<float> weights, GPUTexture2D logo) {}\n"
+    )
+    assert flags == []
+
+    braced, flags = _migrate_gpu(
+        "import Library.{GPU.GPUDevice, GPU.WebGPU, GPU.GPUStorageBuffer};\nvoid demo(GPUDevice d) {}\n"
+    )
+    assert braced == "import Library.{GPU.GPUDevice, GPU.GPUBuffer};\nvoid demo(GPUDevice d) {}\n"
+    assert flags == []
+
+
+def test_gpu_imports_stay_while_the_file_still_names_what_they_provide() -> None:
+    source = (
+        "import Library.GPU.GPUImageTexture;\n"
+        "import Library.GPU.GPUStorageBuffer;\n"
+        "import Library.GPU.WebGPU;\n"
+        "void demo(GPUStorageBuffer buffer, GPUImageTexture logo, WGPUTextureView view) {\n"
+        "    logo.updateRegion(image, 0, 0, 4, 4);\n"
+        "    wgpuTextureViewRelease(view);\n"
+        "}\n"
+    )
+    migrated, flags = _migrate_gpu(source)
+    # The declaration is retyped, so the texture import follows it; the other two have hand work left.
+    assert migrated == (
+        "import Library.GPU.GPUTexture;\n"
+        "import Library.GPU.GPUStorageBuffer;\n"
+        "import Library.GPU.WebGPU;\n"
+        "void demo(GPUStorageBuffer buffer, GPUTexture2D logo, WGPUTextureView view) {\n"
+        "    logo.updateRegion(image, 0, 0, 4, 4);\n"
+        "    wgpuTextureViewRelease(view);\n"
+        "}\n"
+    )
+    assert any("`updateRegion` has no mechanical port" in flag for flag in flags)
+    assert any("`import Library.GPU.GPUStorageBuffer;` stays" in flag for flag in flags)
+    assert any("`import Library.GPU.WebGPU;` stays" in flag for flag in flags)
+
+
+def test_gpu_buffer_writes_and_readbacks_need_a_declared_typed_buffer() -> None:
+    source = (
+        "class Model {\n"
+        "    private GPUBuffer<float> _weights;\n"
+        "    private GPUBuffer<unsigned int> _ids;\n"
+        "    private GPUStorageBuffer _legacy;\n"
+        "    private GPUTexture2D _target;\n"
+        "    void step(Array<float> data, Array<unsigned int> ids, GPUBuffer<int> counts, Array<int> ints) {\n"
+        "        self._weights.writeFloats(data, 16);\n"
+        "        self._weights.writeFloats(data);\n"
+        "        self._weights.writeFloats(data, 0);\n"
+        "        self._ids.writeUints(ids, base + 4);\n"
+        "        counts.writeInts(ints, 2);\n"
+        "        self._ids.writeFloats(data, 4);\n"
+        "        self._legacy.writeFloats(data, 4);\n"
+        "        other.writeFloats(data, 4);\n"
+        "        var local = new GPUBuffer<float>(device, 4);\n"
+        "        local.writeFloats(data, 1);\n"
+        "        Array<float> a = self._weights.readbackFloats();\n"
+        "        Array<unsigned int> b = self._ids.readbackUints();\n"
+        "        Array<int> c = counts.readbackInts();\n"
+        "        Array<float> pixels = self._target.readbackFloats();\n"
+        "        Array<float> old = self._legacy.readbackFloats();\n"
+        "    }\n"
+        "}\n"
+    )
+    migrated, flags = _migrate_gpu(source)
+    assert "self._weights.write(data, 0, 16);" in migrated
+    assert migrated.count("self._weights.write(data);") == 2
+    assert "self._ids.write(ids, 0, base + 4);" in migrated
+    assert "counts.write(ints, 0, 2);" in migrated
+    assert "local.write(data, 0, 1);" in migrated
+    # A float write into a uint buffer, an untyped buffer and an undeclared receiver are not guessed.
+    assert "self._ids.writeFloats(data, 4);" in migrated
+    assert "self._legacy.writeFloats(data, 4);" in migrated
+    assert "other.writeFloats(data, 4);" in migrated
+    assert "Array<float> a = self._weights.toArray();" in migrated
+    assert "Array<unsigned int> b = self._ids.toArray();" in migrated
+    assert "Array<int> c = counts.toArray();" in migrated
+    # Texture readbacks keep their name.
+    assert "Array<float> pixels = self._target.readbackFloats();" in migrated
+    assert "Array<float> old = self._legacy.readbackFloats();" in migrated
+    assert sum("on a GPUStorageBuffer" in flag for flag in flags) == 2
+
+
+def test_gpu_receivers_resolve_by_scope_not_by_name_alone() -> None:
+    source = (
+        "class First {\n"
+        "    private GPUBuffer<float> buffer;\n"
+        "    void run(Array<float> data) { self.buffer.writeFloats(data, 2); buffer.writeFloats(data, 3); }\n"
+        "    void shadow(Array<float> data, Vector<Other> buffers) {\n"
+        "        for buffer in buffers { buffer.writeFloats(data, 4); }\n"
+        "        var buffer = self.lookup();\n"
+        "        buffer.writeFloats(data, 5);\n"
+        "    }\n"
+        "}\n"
+        "class Second {\n"
+        "    private Other buffer;\n"
+        "    void run(Array<float> data) { self.buffer.writeFloats(data, 6); }\n"
+        "}\n"
+    )
+    migrated, _ = _migrate_gpu(source)
+    assert "self.buffer.write(data, 0, 2); buffer.write(data, 0, 3);" in migrated
+    assert "for buffer in buffers { buffer.writeFloats(data, 4); }" in migrated
+    assert "buffer.writeFloats(data, 5);" in migrated
+    assert "self.buffer.writeFloats(data, 6);" in migrated
+
+
+def test_gpu_batch_noop_calls_are_deleted_only_as_statements() -> None:
+    source = (
+        "void demo(GPUDevice device, Other other, bool flush) {\n"
+        "    var batch = GPUCommandBatch.begin(device);\n"
+        "    batch.computeBarrier();\n"
+        "    batch.endComputePass();\n"
+        "    { batch.computeBarrier(); batch.submit(); }\n"
+        "    if (flush) batch.computeBarrier();\n"
+        "    other.computeBarrier();\n"
+        "    batch.submitAndWait();\n"
+        "}\n"
+    )
+    migrated, flags = _migrate_gpu(source)
+    assert migrated == (
+        "void demo(GPUDevice device, Other other, bool flush) {\n"
+        "    var batch = GPUCommandBatch.begin(device);\n"
+        "    { batch.submit(); }\n"
+        "    if (flush) batch.computeBarrier();\n"
+        "    other.computeBarrier();\n"
+        "    batch.submitAndWait();\n"
+        "}\n"
+    )
+    assert flags == []
+
+
+def test_gpu_begin_render_pass_takes_render_targets() -> None:
+    source = (
+        "import Library.GPU.GPUCommandBatch;\n"
+        "import Library.GPU.GPUTexture;\n"
+        "import Library.System.CLI;\n"
+        "void demo(GPUCommandBatch batch, GPUTexture2D target, GPUTexture2DArray atlas, GPURenderTargets ready, Other other) {\n"
+        "    batch.beginRenderPass(target, 0.1, 0.2, 0.3, 1.0);\n"
+        "    batch.beginRenderPass(target, (double)red(), 0.0, 0.0, 1.0, 0);\n"
+        "    batch.beginRenderPass(target, 0.5);\n"
+        "    batch.beginRenderPass(target);\n"
+        "    batch.beginRenderPass(atlas, 0.0, 0.0, 0.0, 1.0, 3);\n"
+        "    batch.beginRenderPass(ready);\n"
+        "    batch.beginRenderPass(GPURenderTargets().color(target));\n"
+        "    other.beginRenderPass(target, 0.0, 0.0, 0.0, 1.0);\n"
+        "}\n"
+    )
+    migrated, flags = _migrate_gpu(source)
+    assert migrated == (
+        "import Library.GPU.GPUCommandBatch;\n"
+        "import Library.GPU.GPUTexture;\n"
+        "import Library.GPU.GPURenderPass;\n"
+        "import Library.System.CLI;\n"
+        "void demo(GPUCommandBatch batch, GPUTexture2D target, GPUTexture2DArray atlas, GPURenderTargets ready, Other other) {\n"
+        "    batch.beginRenderPass(GPURenderTargets().color(target, GPU_LOAD_CLEAR, 0.1, 0.2, 0.3, 1.0));\n"
+        "    batch.beginRenderPass(GPURenderTargets().color(target, GPU_LOAD_CLEAR, (double)red(), 0.0, 0.0, 1.0));\n"
+        "    batch.beginRenderPass(GPURenderTargets().color(target, GPU_LOAD_CLEAR, 0.5, 0.0, 0.0, 1.0));\n"
+        "    batch.beginRenderPass(GPURenderTargets().color(target, GPU_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0));\n"
+        "    batch.beginRenderPass(atlas, 0.0, 0.0, 0.0, 1.0, 3);\n"
+        "    batch.beginRenderPass(ready);\n"
+        "    batch.beginRenderPass(GPURenderTargets().color(target));\n"
+        "    other.beginRenderPass(target, 0.0, 0.0, 0.0, 1.0);\n"
+        "}\n"
+    )
+    assert flags == [
+        "`beginRenderPass` into an array layer: pass `GPURenderTargets().colorLayer(target, layer, ...)` by hand"
+    ]
+
+    # An import the file already has is not added again, and a file with no rewrite gains none.
+    kept, _ = _migrate_gpu(
+        "import Library.GPU.GPURenderPass;\nvoid demo(GPUCommandBatch batch, GPUTexture2D t) { batch.beginRenderPass(t, 0.0); }\n"
+    )
+    assert kept.count("import Library.GPU.GPURenderPass;") == 1
+    untouched, _ = _migrate_gpu("void demo(GPUCommandBatch batch, GPURenderTargets t) { batch.beginRenderPass(t); }\n")
+    assert "import" not in untouched
+
+
+def test_gpu_texture_factories_fold_flags_into_usage() -> None:
+    source = (
+        "void demo(GPUDevice device, bool wantStorage, bool smooth) {\n"
+        "    var a = GPUTexture.create2D(device, 4, 4, GPU_FORMAT_RGBA8_UNORM);\n"
+        "    var b = GPUTexture.create2D(device, 4, 4, GPU_FORMAT_RGBA8_UNORM, true, false, true);\n"
+        "    var c = GPUTexture.create2D(device, 4, 4, GPU_FORMAT_RGBA8_UNORM, false, false, false, false);\n"
+        "    var d = GPUTexture.create2D(device, size.x, max(1, size.y), GPU_FORMAT_R8_UNORM, wantStorage, true, !smooth, smooth);\n"
+        "    var e = GPUTexture.createArray(device, 4, 4, 8, GPU_FORMAT_RGBA8_UNORM, true, true, true);\n"
+        "    var f = GPUTexture.createArray(device, 4, 4, 8, GPU_FORMAT_RGBA8_UNORM);\n"
+        "    var g = GPUTexture.create3D(device, 4, 4, 4, GPU_FORMAT_RGBA16_FLOAT, true);\n"
+        "    var h = GPUTexture.create3D(device, 4, 4, 4, GPU_FORMAT_RGBA16_FLOAT, false, false);\n"
+        "    var i = GPUTexture.create2D(device, 4, 4);\n"
+        "}\n"
+    )
+    migrated, _ = _migrate_gpu(source)
+    assert "var a = GPUTexture2D.create(device, 4, 4, GPU_FORMAT_RGBA8_UNORM);" in migrated
+    assert (
+        "var b = GPUTexture2D.create(device, 4, 4, GPU_FORMAT_RGBA8_UNORM, "
+        "GPU_TEXTURE_USE_SAMPLED | GPU_TEXTURE_USE_STORAGE | GPU_TEXTURE_USE_COPY_SOURCE);"
+    ) in migrated
+    assert (
+        "var c = GPUTexture2D.create(device, 4, 4, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_SAMPLED, false);" in migrated
+    )
+    assert (
+        "var d = GPUTexture2D.create(device, size.x, max(1, size.y), GPU_FORMAT_R8_UNORM, "
+        "GPU_TEXTURE_USE_SAMPLED | (wantStorage ? GPU_TEXTURE_USE_STORAGE : 0) | GPU_TEXTURE_USE_RENDER_TARGET"
+        " | (!smooth ? GPU_TEXTURE_USE_COPY_SOURCE : 0), smooth);"
+    ) in migrated
+    assert (
+        "var e = GPUTexture2DArray.create(device, 4, 4, 8, GPU_FORMAT_RGBA8_UNORM, "
+        "GPU_TEXTURE_USE_SAMPLED | GPU_TEXTURE_USE_STORAGE | GPU_TEXTURE_USE_COPY_SOURCE, true);"
+    ) in migrated
+    assert "var f = GPUTexture2DArray.create(device, 4, 4, 8, GPU_FORMAT_RGBA8_UNORM);" in migrated
+    assert (
+        "var g = GPUTexture3D.create(device, 4, 4, 4, GPU_FORMAT_RGBA16_FLOAT, "
+        "GPU_TEXTURE_USE_SAMPLED | GPU_TEXTURE_USE_COPY_SOURCE);"
+    ) in migrated
+    assert (
+        "var h = GPUTexture3D.create(device, 4, 4, 4, GPU_FORMAT_RGBA16_FLOAT, GPU_TEXTURE_USE_SAMPLED, false);"
+        in migrated
+    )
+    # Too few arguments to be the old factory: left for a human.
+    assert "var i = GPUTexture.create2D(device, 4, 4);" in migrated
+
+
+def test_gpu_texture_declarations_take_the_class_their_factory_makes() -> None:
+    source = (
+        "class Atlas {\n"
+        "    public GPUTexture texture;\n"
+        "    private GPUTexture? _volume = null;\n"
+        "    private GPUTexture _adopted;\n"
+        "    private GPUTexture _either;\n"
+        "    public Atlas(GPUDevice device, GPUTexture given, bool flat) {\n"
+        "        self.texture = GPUTexture.createArray(device, 8, 8, 4, GPU_FORMAT_RGBA8_UNORM);\n"
+        "        self._volume = GPUTexture.create3D(device, 8, 8, 8, GPU_FORMAT_RGBA8_UNORM);\n"
+        "        self._adopted = given;\n"
+        "        if (flat) { self._either = GPUTexture.create2D(device, 8, 8, GPU_FORMAT_RGBA8_UNORM); }\n"
+        "        else { self._either = self._volume; }\n"
+        "    }\n"
+        "    public GPUTexture layers() { return self.texture; }\n"
+        "    public GPUTexture? volume() { if (self._volume == null) { return null; } return self._volume; }\n"
+        "    public GPUTexture any(bool first) { if (first) { return self.texture; } return self._adopted; }\n"
+        "    public GPUTexture fresh(GPUDevice device, Image image) {\n"
+        "        GPUTexture made = GPUTexture.create2D(device, 2, 2, GPU_FORMAT_R8_UNORM);\n"
+        "        GPUTexture alias = made;\n"
+        "        made = GPUTexture2D.fromImage(device, image);\n"
+        "        return alias;\n"
+        "    }\n"
+        "}\n"
+        "class Preview {\n"
+        "    public GPUTexture texture;\n"
+        "    public Preview(GPUDevice device) { self.texture = GPUTexture.create2D(device, 1, 1, GPU_FORMAT_R8_UNORM); }\n"
+        "}\n"
+        "interface ITextureSink { void accept(GPUTexture texture); }\n"
+    )
+    migrated, flags = _migrate_gpu(source)
+    assert "    public GPUTexture2DArray texture;\n    private GPUTexture3D? _volume = null;" in migrated
+    assert "public GPUTexture2DArray layers()" in migrated
+    assert "public GPUTexture3D? volume()" in migrated
+    assert "GPUTexture2D made = GPUTexture2D.create(device, 2, 2, GPU_FORMAT_R8_UNORM);" in migrated
+    assert "GPUTexture2D alias = made;" in migrated
+    assert "public GPUTexture2D fresh(GPUDevice device, Image image)" in migrated
+    # The same field name in another class is its own declaration.
+    assert "class Preview {\n    public GPUTexture2D texture;" in migrated
+    # A parameter, a field fed by one, a field with two kinds and a mixed return need a human.
+    assert "private GPUTexture _adopted;" in migrated
+    assert "private GPUTexture _either;" in migrated
+    assert "GPUTexture given, bool flat" in migrated
+    assert "public GPUTexture any(bool first)" in migrated
+    assert "void accept(GPUTexture texture);" in migrated
+    assert sum("choose GPUTexture2D, GPUTexture2DArray or GPUTexture3D by hand" in flag for flag in flags) == 4
+    assert flags.count("`GPUTexture any(...)`: choose the returned texture class by hand") == 1
+
+
+def test_gpu_texture_format_helpers_move_to_gpu_texture_formats() -> None:
+    source = (
+        "int demo(GPUTextureFormat f, unsigned short bits, Other other) {\n"
+        "    float one = GPUTexture.halfToFloat(bits);\n"
+        "    if (!GPUTexture.isFilterableFormat(f)) { return other.GPUTexture.bytesPerPixel(f); }\n"
+        "    return GPUTexture.bytesPerPixel(f);\n"
+        "}\n"
+    )
+    migrated, _ = _migrate_gpu(source)
+    assert "float one = GPUTextureFormats.halfToFloat(bits);" in migrated
+    assert "if (!GPUTextureFormats.isFilterable(f)) { return other.GPUTexture.bytesPerPixel(f); }" in migrated
+    assert "return GPUTextureFormats.bytesPerPixel(f);" in migrated
+
+
+def test_gpu_image_texture_becomes_a_texture_2d_from_an_image() -> None:
+    source = (
+        "import Library.GPU.GPUImageTexture;\n"
+        "class Logo {\n"
+        "    private GPUImageTexture? _texture = null;\n"
+        "    private Counter _counter;\n"
+        "    void load(GPUDevice device, Image image) {\n"
+        "        self._texture = GPUImageTexture(device, image);\n"
+        "        var extra = new GPUImageTexture(device, image);\n"
+        "        extra.update(image);\n"
+        "        self._texture.update(image);\n"
+        "        self._counter.update(image);\n"
+        "    }\n"
+        "}\n"
+    )
+    migrated, flags = _migrate_gpu(source)
+    assert migrated == (
+        "import Library.GPU.GPUTexture;\n"
+        "class Logo {\n"
+        "    private GPUTexture2D? _texture = null;\n"
+        "    private Counter _counter;\n"
+        "    void load(GPUDevice device, Image image) {\n"
+        "        self._texture = GPUTexture2D.fromImage(device, image);\n"
+        "        var extra = GPUTexture2D.fromImage(device, image);\n"
+        "        extra.uploadImage(image);\n"
+        "        self._texture.uploadImage(image);\n"
+        "        self._counter.update(image);\n"
+        "    }\n"
+        "}\n"
+    )
+    assert flags == []
+
+
+def test_gpu_surface_native_accessors_take_their_new_names() -> None:
+    source = (
+        "class View {\n"
+        "    private GPUSurfaceRenderer _surface;\n"
+        "    private GPUTexture2D _target;\n"
+        "    void draw(GPUSurfaceRenderer given, GPUDevice device, GPUTexture2D backing) {\n"
+        "        var format = self._surface.nativeFormat();\n"
+        "        var pass = given.nativePass();\n"
+        "        var encoder = given.nativeEncoder();\n"
+        "        var frame = self._surface.nativeTexture();\n"
+        "        var offscreen = GPUSurfaceRenderer.offscreen(device, backing);\n"
+        "        var other = offscreen.nativeFormat();\n"
+        "        var raw = self._target.nativeTexture();\n"
+        "        var nested = self.view().frameRenderer().nativeFormat();\n"
+        "    }\n"
+        "}\n"
+    )
+    migrated, _ = _migrate_gpu(source)
+    assert "var format = self._surface.format();" in migrated
+    assert "var pass = given.pass();" in migrated
+    assert "var encoder = given.batch();" in migrated
+    assert "var frame = self._surface.frameTexture();" in migrated
+    assert "var other = offscreen.format();" in migrated
+    # Another class's method of the same name, and a receiver the file does not declare, stay.
+    assert "var raw = self._target.nativeTexture();" in migrated
+    assert "var nested = self.view().frameRenderer().nativeFormat();" in migrated
+
+
+def test_gpu_migration_leaves_the_gpu_stdlib_itself_alone() -> None:
+    source = (
+        "import Library.GPU.WebGPU;\n"
+        "class GPUTexture {\n"
+        "    class GPUTexture create2D(GPUDevice device, int width, int height, GPUTextureFormat format) {\n"
+        "        return GPUTexture(device, width, height, format);\n"
+        "    }\n"
+        "    class int bytesPerPixel(GPUTextureFormat format) { return 4; }\n"
+        "    int rowBytes() { return self._width * GPUTexture.bytesPerPixel(self._format); }\n"
+        "}\n"
+    )
+    assert _migrate_gpu(source) == (source, [])
+    caller = "void demo(GPUSurfaceRenderer surface) { var f = surface.nativeFormat(); }\n"
+    assert _migrate_gpu(caller, filename="src/stdlib/GPU/GPUProgram.btrc") == (
+        caller,
+        [],
+    )
+    # A static method that returns a GPU class does not make its file the stdlib.
+    factory = (
+        "class Loader {\n"
+        "    class GPUTexture load(GPUDevice device) { return GPUTexture.create2D(device, 1, 1, GPU_FORMAT_R8_UNORM); }\n"
+        "}\n"
+    )
+    migrated, _ = _migrate_gpu(factory)
+    assert (
+        "class GPUTexture2D load(GPUDevice device) { return GPUTexture2D.create(device, 1, 1, GPU_FORMAT_R8_UNORM); }"
+        in migrated
+    )
+
+
 def test_btrc_toml_manifest_updates_and_warnings(tmp_path: Path) -> None:
     manifest = tmp_path / "btrc.toml"
     manifest.write_text(
