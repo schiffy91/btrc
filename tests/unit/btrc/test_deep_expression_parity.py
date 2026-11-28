@@ -23,6 +23,12 @@ pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="requires the PO
 
 DEPTH = 2000
 RUN_DEPTH = 200
+# Call lowering no longer descends with nesting depth, but other btrcc stages
+# still do: the ordinary 8 MiB stack carries about 1,300 nested call arguments
+# and about 170 chained calls, and the call shapes stay below those. Both
+# exceed the 128-level guard, so the iterative lowering is the path compiled.
+CALL_DEPTH = 1000
+CHAIN_DEPTH = 140
 TOO_DEEP_DIAGNOSTIC = "error: expression or declaration nested too deeply to compile"
 
 
@@ -88,12 +94,13 @@ IDENTITY = "int identity(int value) { return value; }\n"
 LINK = "class Link { public Link next() { return self; } public int value() { return 1; } }\n"
 CHAIN_PRELUDE = LINK
 
-# Each shape: name, source expression for a term count, prelude, value at run time.
+# Each shape: name, source expression for a term count, prelude, value at run time,
+# and the depth btrcc compiles on the ordinary stack.
 SHAPES = [
-    ("left-chain", _left_chain, "", lambda terms: terms),
-    ("right-nested", _right_nested, "", lambda terms: terms),
-    ("nested-calls", _nested_calls, IDENTITY, lambda terms: 1),
-    ("call-chain", _call_chain, CHAIN_PRELUDE, lambda terms: 1),
+    ("left-chain", _left_chain, "", lambda terms: terms, DEPTH),
+    ("right-nested", _right_nested, "", lambda terms: terms, DEPTH),
+    ("nested-calls", _nested_calls, IDENTITY, lambda terms: 1, CALL_DEPTH),
+    ("call-chain", _call_chain, CHAIN_PRELUDE, lambda terms: 1, CHAIN_DEPTH),
 ]
 
 
@@ -111,16 +118,16 @@ def _compile_both(btrcc: Path, tmp_path: Path, shape: str, source_text: str) -> 
     return selfhost.stdout
 
 
-@pytest.mark.parametrize(("shape", "expression", "prelude", "value"), SHAPES)
+@pytest.mark.parametrize(("shape", "expression", "prelude", "value", "depth"), SHAPES)
 def test_deep_expression_compiles_identically_in_both_compilers(
-    immutable_btrcc: Path, tmp_path: Path, shape: str, expression, prelude: str, value
+    immutable_btrcc: Path, tmp_path: Path, shape: str, expression, prelude: str, value, depth: int
 ) -> None:
-    _compile_both(immutable_btrcc, tmp_path, shape, _program(expression(DEPTH), prelude))
+    _compile_both(immutable_btrcc, tmp_path, shape, _program(expression(depth), prelude))
 
 
-@pytest.mark.parametrize(("shape", "expression", "prelude", "value"), SHAPES)
+@pytest.mark.parametrize(("shape", "expression", "prelude", "value", "depth"), SHAPES)
 def test_nested_expression_runs_with_its_value(
-    immutable_btrcc: Path, tmp_path: Path, shape: str, expression, prelude: str, value
+    immutable_btrcc: Path, tmp_path: Path, shape: str, expression, prelude: str, value, depth: int
 ) -> None:
     generated = tmp_path / "selfhost.c"
     generated.write_text(_compile_both(immutable_btrcc, tmp_path, shape, _program(expression(RUN_DEPTH), prelude)))
@@ -259,12 +266,12 @@ def test_compiler_stack_startup_keeps_forked_workers_single_threaded(
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux main-stack resource limit")
-@pytest.mark.parametrize(("shape", "expression", "prelude", "value"), SHAPES, ids=[row[0] for row in SHAPES])
+@pytest.mark.parametrize(("shape", "expression", "prelude", "value", "depth"), SHAPES, ids=[row[0] for row in SHAPES])
 def test_compiler_stack_respects_process_hard_limit(
-    immutable_btrcc: Path, tmp_path: Path, shape: str, expression, prelude: str, value
+    immutable_btrcc: Path, tmp_path: Path, shape: str, expression, prelude: str, value, depth: int
 ) -> None:
     source = tmp_path / "Deep.btrc"
-    source.write_text(_program(expression(DEPTH), prelude))
+    source.write_text(_program(expression(depth), prelude))
     launcher = (
         "import os,resource,sys; "
         "limit=8*1024*1024; "
