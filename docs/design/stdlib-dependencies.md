@@ -62,11 +62,10 @@ DoS bounds are hardened per independent security review (docs/design/linux-tls-s
 
 | Dependency | Module | Targets | How it is required |
 | --- | --- | --- | --- |
+| wgpu-native | `GPU/Driver` | android, ios, linux, macos, windows | headers `webgpu.h`; libraries `wgpu_native`; pkg-config `wgpu-native-windows-aarch64`; pkg-config `wgpu-native-windows-x86_64`; pkg-config `wgpu-native` |
 | wgpu-native | `GPU/WebGPU` | android, ios, linux, macos, windows | headers `webgpu.h`; libraries `wgpu_native`; pkg-config `wgpu-native-windows-aarch64`; pkg-config `wgpu-native-windows-x86_64`; pkg-config `wgpu-native` |
 | wgpu-native | `UI/Native/MacOS/WebGPUSurface` | macos | headers `webgpu.h`; pkg-config `wgpu-native` |
 | wgpu-native | `UI/Native/Shim/ShimSurface` | android, ios, linux, windows | headers `webgpu.h`; headers `wgpu.h`; pkg-config `wgpu-native-windows-aarch64`; pkg-config `wgpu-native-windows-x86_64`; pkg-config `wgpu-native` |
-| wgpu-native | `runtime/gpu/btrc_gpu.c` | android, ios, linux, macos, windows | headers `webgpu.h` |
-| wgpu-native | `runtime/gpu/btrc_gpu_async.c` | android, ios, linux, macos, windows | headers `webgpu.h` |
 
 ## Feature-specific runtime loads
 
