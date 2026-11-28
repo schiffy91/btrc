@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 96 production Python compiler files and 104
+normative inventory is exactly 103 production Python compiler files and 111
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -105,7 +105,7 @@ namespaces.
 
 ## Exact Python destination
 
-The Python compiler contains exactly 96 production `.py` files:
+The Python compiler contains exactly 103 production `.py` files:
 
 ```text
 src/compiler/python/
@@ -215,9 +215,18 @@ src/compiler/python/
         java.py                  # JavaNativeLowerer
         objc.py                  # ObjcNativeLowerer
 
+  gpu/
+    __init__.py
+    catalog.py                   # GpuCatalog and GPU value types
+    generated.py                 # gpu.toml data
+
   backend/
     __init__.py
     c_emitter.py                 # CEmitter
+    gpu_shaders.py               # shader target selection and payload collection
+    msl_emitter.py               # MslEmitter
+    ptx_emitter.py               # PtxEmitter
+    spirv_emitter.py             # SpirvEmitter
     wgsl_emitter.py              # WgslEmitter
     runtime_state.py             # RuntimeUnitState: runtime text per split unit
 
@@ -250,7 +259,7 @@ same rewrite under the same class name.
 
 ## Exact self-hosted destination
 
-The self-hosted compiler contains exactly 104 `.btrc` files: 101
+The self-hosted compiler contains exactly 111 `.btrc` files: 108
 compiler/generated files and three stage-inspection tool files. Only the
 public compiler application object and thin process entry point remain at the
 package root:
@@ -283,6 +292,8 @@ src/compiler/btrc/
     Literals.btrc                 # source/C literal model
 
   generated/
+    gpu/
+      Tables.btrc                 # gpu.toml data
     ast/
       Node.btrc                   # ASDL-generated Node data/schema plus lazy list accessors
     hosted_abi/
@@ -392,7 +403,13 @@ src/compiler/btrc/
 
     gpu/
       Wgsl.btrc                    # GpuWgslEmitter
-      Pipeline.btrc                # GPU lowering/dispatch/optimization
+      Pipeline.btrc                # GpuLowerer and IRGpuModule construction
+      Catalog.btrc                 # GPU value types and catalog selection
+      Verifier.btrc                # GpuModuleVerifier
+      Shaders.btrc                 # shader target selection and payload collection
+      Msl.btrc                     # GpuMslEmitter
+      Ptx.btrc                     # GpuPtxEmitter
+      Spirv.btrc                   # GpuSpirvEmitter
 
     optimization/
       Optimizer.btrc               # IROptimizer and reachability

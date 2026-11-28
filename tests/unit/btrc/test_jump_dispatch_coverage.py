@@ -28,8 +28,8 @@ ROOT = Path(__file__).resolve().parents[3] / "src/compiler"
 # Return-specific inference and structural traversals do not model execution.
 # Restricted targets reject jumps through their existing default refusal.
 EXCEPTIONS = {
-    "python/backend/wgsl_emitter.py:WgslEmitter._emit_stmt": "The default arm raises an unsupported WGSL statement error.",
-    "python/analyzer/gpu.py:GpuKernelValidator._validate_statement": "The default arm diagnoses the statement through _STATEMENT_LABELS.",
+    "python/analyzer/gpu.py:GpuBodyTyper.statement": "D14_STATEMENTS rejects source goto and labeled statements before control-flow typing.",
+    "btrc/analyzer/GPU.btrc:GpuBodyTyper.statement": "forbiddenStatement rejects source goto and labeled statements before control-flow typing.",
     "python/analyzer/ownership.py:OwnershipAnalyzer._raw_parameter_uses_are_safe": "Checks every expression for parameter escape; a jump has no expression or parameter reference.",
     "python/analyzer/ownership.py:OwnershipAnalyzer.owned_transfer_param_indices": "Only unconditional leading consumes and an optional final void return qualify; any jump or label rejects the proof.",
     "python/analyzer/expressions.py:ExpressionAnalyzer._collect_lambda_return_types": "Collects syntactic return values, with no completion or reachability decision.",
@@ -38,13 +38,10 @@ EXCEPTIONS = {
     "btrc/analyzer/Generics.btrc:GenericSpecializer.upgradeStmtGenericArgs": "Upgrades type-bearing children; goto and label have none.",
     "btrc/analyzer/Generics.btrc:GenericSpecializer.collectGenericsStmt": "Collects generic types in expressions; jump names are not value expressions.",
     "btrc/analyzer/Generics.btrc:GenericSpecializer.genericClosureWalkNode": "Discovers generic call/conversion demands in structural children, independently of completion.",
-    "btrc/analyzer/GPU.btrc:GpuKernelValidator.validateStatement": "The default arm refuses the statement through statementLabel, which names goto and label.",
     "btrc/analyzer/Declarations.btrc:DeclarationRegistry.ownedTransferParameters": "Only leading consumes and an optional final void return qualify; every other statement rejects the proof.",
     "btrc/analyzer/Expressions.btrc:ExpressionTypeResolver.inferredLambdaReturnInStatement": "Finds the first syntactic return type; completion is owned by ControlFlowValidator.",
     "btrc/analyzer/validation/Borrows.btrc:BorrowValidator.rawParamStmtSafe": "Proves all expression uses nonescaping; jumps and labels carry no parameter value.",
     "btrc/analyzer/validation/ControlFlow.btrc:ControlFlowValidator.containsLoopBreak": "Finds only break targeting this loop; goto exits belong to the callable jump index.",
-    "btrc/ir/gpu/Pipeline.btrc:GpuPipeline.planStatement": "Plans only kernel calls and CPU fallback returns; other statements remain unhandled for StatementLowerer.",
-    "btrc/ir/gpu/Wgsl.btrc:GpuWgslEmitter.gpuWgslStmt": "The default arm calls gpuLoweringFail for every unsupported statement.",
     "btrc/ir/optimization/Cleanup.btrc:JavaAdapterValidator.kindName": "Formats an already rejected JNI-adapter statement; unknown kinds retain the generic diagnostic.",
 }
 
