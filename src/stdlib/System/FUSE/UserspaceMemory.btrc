@@ -88,13 +88,12 @@ class UserspaceMemoryNode {
 		self.touch();
 	}
 
-	/// Removes a name from this directory and touches it.
-	///
-	/// @throws "Vector remove index out of bounds: -1 (length=<n>)" when the name
-	/// is not there
+	/// Removes a name and touches this directory if the name existed.
 	public void drop(string name) {
+		int index = self.names.indexOf(name);
+		if (index < 0) { return; }
 		self.children.remove(name);
-		self.names.remove(self.names.indexOf(name));
+		self.names.remove(index);
 		self.touch();
 	}
 }

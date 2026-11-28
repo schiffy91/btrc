@@ -173,6 +173,12 @@ class UserspaceMounts {
 	}
 
 	class int memory(string directory) {
+		var folder = UserspaceMemoryNode(USERSPACE_DIRECTORY, 0o755, 0, 0);
+		folder.add("keep", 2L);
+		folder.changed = 7L;
+		folder.modified = 8L;
+		folder.drop("missing");
+		if (folder.changed != 7L || folder.modified != 8L || folder.names.length != 1 || folder.children.get("keep") != 2L) { throw "dropping a missing name changed the directory"; }
 		UserspaceMemory files = UserspaceMemory();
 		UserspaceMount mounted = Userspace.mount(files, directory, UserspaceMounts.options("memory", false));
 		UserspaceMounts.ready();

@@ -46,17 +46,19 @@ import Library.Core.Collections.Vector;
 class UserspaceForwardedNode {
 	/// An `O_PATH` descriptor that names the file; it cannot be read or written.
 	public int descriptor;
-	/// The file's identity: which of the devices seen so far it is on, in the top
-	/// 8 bits, and its inode number below.
+	/// The inode number, including every bit reported by the file system.
 	public long key;
+	/// The device that owns this inode.
+	public unsigned long device;
 	/// How many lookups of the node the kernel holds; at 0 the descriptor is
 	/// closed.
 	public long lookups = 1L;
 
 	/// Holds the descriptor of a file seen for the first time, with one lookup.
-	public UserspaceForwardedNode(int descriptor, long key) {
+	public UserspaceForwardedNode(int descriptor, long key, unsigned long device = 0UL) {
 		self.descriptor = descriptor;
 		self.key = key;
+		self.device = device;
 	}
 }
 
@@ -90,11 +92,10 @@ class UserspaceForwardedNode {
 /// ```
 class UserspaceForwarding implements IUserspaceFileSystem, IUserspaceWriter, IUserspaceLinker, IUserspaceAttributeStore, IUserspaceSeeker {
 	private Map<long, UserspaceForwardedNode> nodes = {};
-	private Map<long, long> known = {};
+	private Map<string, long> known = {};
 	private Map<long, int> listings = {};
-	private Vector<long> devices = [];
-	private Map<long, string> shown = {};
-	private Map<long, long> shownDevice = {};
+	private Map<string, string> shown = {};
+	private Map<string, unsigned long> shownDevice = {};
 	private long next = 2L;
 	private bool owner = false;
 	private long descriptorLimit = 0L;
@@ -127,8 +128,8 @@ class UserspaceForwarding implements IUserspaceFileSystem, IUserspaceWriter, IUs
 			close(descriptor);
 			throw f"Cannot inspect {directory}";
 		}
-		long key = self.key(&status);
-		self.nodes.put(1L, UserspaceForwardedNode(descriptor, key));
+		string key = self.key(status.device, status.number);
+		self.nodes.put(1L, UserspaceForwardedNode(descriptor, (long)status.number, status.device));
 		self.known.put(key, 1L);
 		self.owner = geteuid() == (uid_t)0;
 		self.descriptorLimit = (long)btrcBackingDescriptorLimit();
@@ -156,7 +157,7 @@ class UserspaceForwarding implements IUserspaceFileSystem, IUserspaceWriter, IUs
 		bool inspected = btrcBackingInspect(descriptor, &status) == 0;
 		close(descriptor);
 		if (!inspected) { return false; }
-		self.shown.put(self.key(&status), directory);
+		self.shown.put(self.key(status.device, status.number), directory);
 		return true;
 	}
 
@@ -176,22 +177,24 @@ class UserspaceForwarding implements IUserspaceFileSystem, IUserspaceWriter, IUs
 		struct BtrcBackingStatus status;
 		bool inspected = btrcBackingInspect(descriptor, &status) == 0;
 		close(descriptor);
-		if (!inspected || !self.shownDevice.has(self.key(&status))) { return 0; }
-		long device = self.shownDevice.get(self.key(&status));
-		if (device == (self.nodes.get(1L).key >> 56)) { return 0; }
+		if (!inspected) { return 0; }
+		string standKey = self.key(status.device, status.number);
+		if (!self.shownDevice.has(standKey)) { return 0; }
+		unsigned long device = self.shownDevice.get(standKey);
+		if (device == self.nodes.get(1L).device) { return 0; }
 		Vector<long> gone = [];
 		for node in self.nodes.keys() {
-			if (node != 1L && (self.nodes.get(node).key >> 56) == device) { gone.push(node); }
+			if (node != 1L && self.nodes.get(node).device == device) { gone.push(node); }
 		}
 		for node in gone {
 			UserspaceForwardedNode held = self.nodes.get(node);
 			close(held.descriptor);
-			self.known.remove(held.key);
+			self.known.remove(self.key(held.device, (unsigned long)held.key));
 			self.nodes.remove(node);
 		}
 		Vector<long> listed = [];
 		for handle in self.listings.keys() {
-			if (btrcBackingInspect(self.listings.get(handle), &status) != 0 || (self.key(&status) >> 56) == device) { listed.push(handle); }
+			if (btrcBackingInspect(self.listings.get(handle), &status) != 0 || status.device == device) { listed.push(handle); }
 		}
 		for handle in listed {
 			close(self.listings.get(handle));
@@ -236,15 +239,8 @@ class UserspaceForwarding implements IUserspaceFileSystem, IUserspaceWriter, IUs
 
 	public void __del__() { self.shutdown(); }
 
-	/* One number for a file wherever it is: its inode, and which of the
-	 * devices seen so far it is on. */
-	private long key(struct BtrcBackingStatus* status) {
-		long device = (long)status.device;
-		int index = 0;
-		while (index < self.devices.length && self.devices.get(index) != device) { index++; }
-		if (index == self.devices.length) { self.devices.push(device); }
-		return ((long)index << 56) | ((long)status.number & 72057594037927935L);
-	}
+	/* Both numbers are full-width. The separator distinguishes every pair. */
+	private string key(unsigned long device, unsigned long number) { return f"{device}:{number}"; }
 
 	private UserspaceAttributes describe(struct BtrcBackingStatus* status) {
 		UserspaceAttributes attributes = UserspaceAttributes((UserspaceNodeKind)(((int)status.mode >> 12) & 15), (int)status.mode & 4095);
@@ -277,10 +273,10 @@ class UserspaceForwarding implements IUserspaceFileSystem, IUserspaceWriter, IUs
 			errno = failure;
 			return null;
 		}
-		long key = self.key(&status);
+		string key = self.key(status.device, status.number);
 		if (self.shown.has(key)) {
 			/* Another folder is shown in place of this one. */
-			long stand = key;
+			string stand = key;
 			string directory = self.shown.get(stand);
 			close(descriptor);
 			descriptor = -1;
@@ -290,8 +286,8 @@ class UserspaceForwarding implements IUserspaceFileSystem, IUserspaceWriter, IUs
 				errno = ENXIO;
 				return null;
 			}
-			key = self.key(&status);
-			self.shownDevice.put(stand, key >> 56);
+			key = self.key(status.device, status.number);
+			self.shownDevice.put(stand, status.device);
 		}
 		long node = 0L;
 		if (self.known.has(key)) {
@@ -301,7 +297,7 @@ class UserspaceForwarding implements IUserspaceFileSystem, IUserspaceWriter, IUs
 		} else {
 			node = self.next;
 			self.next++;
-			self.nodes.put(node, UserspaceForwardedNode(descriptor, key));
+			self.nodes.put(node, UserspaceForwardedNode(descriptor, (long)status.number, status.device));
 			self.known.put(key, node);
 		}
 		return UserspaceEntry(node, self.describe(&status)).remembered(self.nameMilliseconds, self.attributesMilliseconds);
@@ -350,7 +346,7 @@ class UserspaceForwarding implements IUserspaceFileSystem, IUserspaceWriter, IUs
 		held.lookups -= count;
 		if (held.lookups > 0L) { return; }
 		close(held.descriptor);
-		self.known.remove(held.key);
+		self.known.remove(self.key(held.device, (unsigned long)held.key));
 		self.nodes.remove(node);
 	}
 

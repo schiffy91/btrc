@@ -179,6 +179,21 @@ int main() {
 	Expect.isFalse(unknown.ok());
 	Expect.isTrue(unknown.error.contains("Unknown graph node: missing"));
 
+	GraphNode retryRoot = graphNodeAfter("root", "root.json", ["first", "later"]);
+	var repairedGraph = graphWith([graphNode("first", "first.json"), retryRoot]);
+	var retry = GraphTraversal(repairedGraph);
+	Expect.intEq(retry.visit("root"), 1);
+	Expect.isTrue(retry.visiting.isEmpty());
+	Expect.strEq(retry.ordered.join(","), "first");
+	repairedGraph.nodes.push(graphNodeAfter("later", "later.json", ["root"]));
+	Expect.intEq(retry.visit("root"), 1);
+	Expect.isTrue(retry.error.contains("Cycle"));
+	Expect.isTrue(retry.visiting.isEmpty());
+	repairedGraph.node("later").after.clear();
+	Expect.intEq(retry.visit("root"), 0);
+	Expect.isTrue(retry.ok());
+	Expect.strEq(retry.ordered.join(","), "first,later,root");
+
 	// Traversal uses explicit frames, so deep graphs do not consume the C
 	// call stack. Keep the fixture large enough to catch recursive lowering
 	// while remaining quick under sanitizer builds.
