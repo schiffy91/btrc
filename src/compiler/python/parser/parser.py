@@ -183,6 +183,7 @@ class Parser:
         self.pos = 0
         self._doc_comments = tuple(doc_comments)
         self._doc_cursor = 0
+        self._nested_arrow_groups: dict[int, bool] = {}
         self._doc_targets: dict[int, tuple[int, int]] = {}
         # Parameters annotated '@vertex_input' that no '@gpu vertex'
         # declaration has claimed yet.
@@ -2473,9 +2474,8 @@ class Parser:
     def _parse_expr(self):
         return self._parse_assignment()
 
-    def _parse_assignment(self):
-        left = self._parse_ternary()
-        assign_ops = {
+    _ASSIGNMENT_OPERATORS = frozenset(
+        {
             TokenKind.EQ,
             TokenKind.PLUS_EQ,
             TokenKind.MINUS_EQ,
@@ -2488,11 +2488,19 @@ class Parser:
             TokenKind.LT_LT_EQ,
             TokenKind.GT_GT_EQ,
         }
-        if self._peek().type in assign_ops:
-            op_tok = self._advance()
-            right = self._parse_assignment()
-            return AssignExpr(target=left, op=op_tok.value, value=right, line=left.line, col=left.col)
-        return left
+    )
+
+    def _parse_assignment(self):
+        expression = self._parse_ternary()
+        if self._peek().type not in self._ASSIGNMENT_OPERATORS:
+            return expression
+        targets = []
+        while self._peek().type in self._ASSIGNMENT_OPERATORS:
+            targets.append((expression, self._advance().value))
+            expression = self._parse_ternary()
+        for target, operator in reversed(targets):
+            expression = AssignExpr(target=target, op=operator, value=expression, line=target.line, col=target.col)
+        return expression
 
     def _parse_ternary(self):
         expr = self._parse_null_coalesce()
@@ -2585,33 +2593,32 @@ class Parser:
             left = BinaryExpr(left=left, op=op, right=right, line=left.line, col=left.col)
         return left
 
+    _PREFIX_OPERATORS = frozenset(
+        (
+            TokenKind.BANG,
+            TokenKind.TILDE,
+            TokenKind.PLUS,
+            TokenKind.MINUS,
+            TokenKind.PLUS_PLUS,
+            TokenKind.MINUS_MINUS,
+            TokenKind.STAR,
+            TokenKind.AMP,
+        )
+    )
+
     def _parse_unary(self):
         tok = self._peek()
+        if tok.type not in self._PREFIX_OPERATORS:
+            return self._parse_unary_operand(tok)
+        prefixes = []
+        while self._peek().type in self._PREFIX_OPERATORS:
+            prefixes.append(self._advance())
+        operand = self._parse_unary_operand(self._peek())
+        for prefix in reversed(prefixes):
+            operand = UnaryExpr(op=prefix.value, operand=operand, prefix=True, line=prefix.line, col=prefix.col)
+        return operand
 
-        # Unary +/- and !/~ all share the same shape. Unary + is a C-style
-        # no-op kept for source compatibility (e.g. +5, +x); IR gen treats it
-        # as identity. The grammar's `unary` rule lists "+", so accepting it
-        # keeps spec and parser aligned.
-        if tok.type in (TokenKind.BANG, TokenKind.TILDE, TokenKind.PLUS, TokenKind.MINUS):
-            self._advance()
-            operand = self._parse_unary()
-            return UnaryExpr(op=tok.value, operand=operand, prefix=True, line=tok.line, col=tok.col)
-        if tok.type == TokenKind.PLUS_PLUS:
-            self._advance()
-            operand = self._parse_unary()
-            return UnaryExpr(op="++", operand=operand, prefix=True, line=tok.line, col=tok.col)
-        if tok.type == TokenKind.MINUS_MINUS:
-            self._advance()
-            operand = self._parse_unary()
-            return UnaryExpr(op="--", operand=operand, prefix=True, line=tok.line, col=tok.col)
-        if tok.type == TokenKind.STAR:
-            self._advance()
-            operand = self._parse_unary()
-            return UnaryExpr(op="*", operand=operand, prefix=True, line=tok.line, col=tok.col)
-        if tok.type == TokenKind.AMP:
-            self._advance()
-            operand = self._parse_unary()
-            return UnaryExpr(op="&", operand=operand, prefix=True, line=tok.line, col=tok.col)
+    def _parse_unary_operand(self, tok):
         if tok.type == TokenKind.SIZEOF:
             return self._parse_sizeof()
         if tok.type == TokenKind.LPAREN and self._is_cast():
@@ -3055,19 +3062,23 @@ class Parser:
         """Check if '(' starts an arrow lambda: (type name, ...) => ..."""
         if not self._check(TokenKind.LPAREN):
             return False
-        depth = 0
-        pos = self.pos
-        while pos < len(self.tokens):
-            token_type = self.tokens[pos].type
-            if token_type == TokenKind.LPAREN:
-                depth += 1
-            elif token_type == TokenKind.RPAREN:
-                depth -= 1
-                if depth == 0:
-                    return pos + 1 < len(self.tokens) and self.tokens[pos + 1].type == TokenKind.FAT_ARROW
-            elif token_type == TokenKind.EOF:
-                return False
-            pos += 1
+        opening = self._peek()
+        if id(opening) in self._nested_arrow_groups:
+            return self._nested_arrow_groups[id(opening)]
+        # Token identities survive the insertion of a synthetic '>' in a nested type.
+        groups = [opening]
+        for pos in range(self.pos + 1, len(self.tokens)):
+            token = self.tokens[pos]
+            if token.type == TokenKind.LPAREN:
+                groups.append(token)
+            elif token.type == TokenKind.RPAREN:
+                start = groups.pop()
+                arrow = self._token_kind_at(pos + 1) == TokenKind.FAT_ARROW
+                if not groups:
+                    return arrow
+                self._nested_arrow_groups[id(start)] = arrow
+            elif token.type == TokenKind.EOF:
+                break
         return False
 
     def _parse_arrow_lambda(self) -> LambdaExpr:

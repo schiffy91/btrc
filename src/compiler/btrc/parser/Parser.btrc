@@ -42,6 +42,7 @@ class Parser {
 	 * start has passed yet (docs/design/doc-comments.md). */
 	private Vector<Node> docNodes;
 	private int docCursor = 0;
+	private Map<Token, bool> nestedArrowGroups = {};
 	/* Parameters annotated '@vertex_input' that no '@gpu vertex' declaration
 	 * has claimed yet. */
 	private Vector<Node> annotatedGpuParams;
@@ -2670,20 +2671,28 @@ class Parser {
 	public bool isAssignOp(string t) { return t == "EQ" || t == "PLUS_EQ" || t == "MINUS_EQ" || t == "STAR_EQ" || t == "SLASH_EQ" || t == "PERCENT_EQ" || t == "AMP_EQ" || t == "PIPE_EQ" || t == "CARET_EQ" || t == "LT_LT_EQ" || t == "GT_GT_EQ"; }
 
 	public Node parseAssignment() {
-		Node left = self.parseTernary();
-		if (self.isAssignOp(self.peek().type)) {
-			Token opTok = self.advance();
-			Node right = self.parseAssignment();
-			Node n = Node();
-			n.kind = NK_ASSIGN_EXPR;
-			n.target = left;
-			n.op = opTok.value;
-			n.valueNode = right;
-			n.line = left.line;
-			n.col = left.col;
-			return n;
+		Node expression = self.parseTernary();
+		if (!self.isAssignOp(self.peek().type)) { return expression; }
+		Vector<Node> targets = [];
+		Vector<string> operators = [];
+		while (self.isAssignOp(self.peek().type)) {
+			targets.push(expression);
+			operators.push(self.advance().value);
+			expression = self.parseTernary();
 		}
-		return left;
+		while (targets.length > 0) { expression = self.makeAssignment(targets.pop(), operators.pop(), expression); }
+		return expression;
+	}
+
+	private Node makeAssignment(Node target, string op, Node value) {
+		Node assignment = Node();
+		assignment.kind = NK_ASSIGN_EXPR;
+		assignment.target = target;
+		assignment.op = op;
+		assignment.valueNode = value;
+		assignment.line = target.line;
+		assignment.col = target.col;
+		return assignment;
 	}
 
 	public Node parseTernary() {
@@ -2819,42 +2828,32 @@ class Parser {
 		return left;
 	}
 
-	public Node makeUnaryPrefix(string op, Token tok) {
-		Node operand = self.parseUnary();
-		Node n = Node();
-		n.kind = NK_UNARY_EXPR;
-		n.op = op;
-		n.operand = operand;
-		n.prefix = true;
-		n.line = tok.line;
-		n.col = tok.col;
-		return n;
+	private bool isPrefixOperator(string tt) {
+		return tt == "BANG" || tt == "TILDE" || tt == "PLUS" || tt == "MINUS" || tt == "PLUS_PLUS" || tt == "MINUS_MINUS" || tt == "STAR" || tt == "AMP";
 	}
 
 	public Node parseUnary() {
-		Token tok = self.peek();
-		string tt = tok.type;
+		Token first = self.peek();
+		if (!self.isPrefixOperator(first.type)) { return self.parseUnaryOperand(first.type); }
+		Vector<Token> prefixes = [];
+		while (self.isPrefixOperator(self.peek().type)) { prefixes.push(self.advance()); }
+		Node operand = self.parseUnaryOperand(self.peek().type);
+		while (prefixes.length > 0) { operand = self.makeUnaryPrefix(prefixes.pop(), operand); }
+		return operand;
+	}
 
-		if (tt == "BANG" || tt == "TILDE" || tt == "PLUS" || tt == "MINUS") {
-			self.advance();
-			return self.makeUnaryPrefix(tok.value, tok);
-		}
-		if (tt == "PLUS_PLUS") {
-			self.advance();
-			return self.makeUnaryPrefix("++", tok);
-		}
-		if (tt == "MINUS_MINUS") {
-			self.advance();
-			return self.makeUnaryPrefix("--", tok);
-		}
-		if (tt == "STAR") {
-			self.advance();
-			return self.makeUnaryPrefix("*", tok);
-		}
-		if (tt == "AMP") {
-			self.advance();
-			return self.makeUnaryPrefix("&", tok);
-		}
+	private Node makeUnaryPrefix(Token token, Node operand) {
+		Node prefix = Node();
+		prefix.kind = NK_UNARY_EXPR;
+		prefix.op = token.value;
+		prefix.operand = operand;
+		prefix.prefix = true;
+		prefix.line = token.line;
+		prefix.col = token.col;
+		return prefix;
+	}
+
+	private Node parseUnaryOperand(string tt) {
 		if (tt == "SIZEOF") {
 			return self.parseSizeof();
 		}
@@ -3558,21 +3557,20 @@ class Parser {
 
 	public bool isArrowLambda() {
 		if (!self.check("LPAREN")) { return false; }
-		int depth = 0;
-		int p = self.pos;
-		while (p < self.tokens.length) {
-			string tt = self.tokenTypeAt(p);
-			if (tt == "LPAREN") {
-				depth = depth + 1;
-			} else if (tt == "RPAREN") {
-				depth = depth - 1;
-				if (depth == 0) {
-					return self.tokenTypeAt(p + 1) == "FAT_ARROW";
-				}
-			} else if (tt == "EOF") {
-				return false;
-			}
-			p = p + 1;
+		Token opening = self.peek();
+		if (self.nestedArrowGroups.has(opening)) { return self.nestedArrowGroups.get(opening); }
+		/* Token identities survive the insertion of a synthetic '>' in a nested type. */
+		Vector<Token> groups = [opening];
+		for (int index = self.pos + 1; index < self.tokens.length; index++) {
+			Token token = self.tokens.get(index);
+			if (token.type == "LPAREN") {
+				groups.push(token);
+			} else if (token.type == "RPAREN") {
+				Token start = groups.pop();
+				bool arrow = self.tokenTypeAt(index + 1) == "FAT_ARROW";
+				if (groups.length == 0) { return arrow; }
+				self.nestedArrowGroups.put(start, arrow);
+			} else if (token.type == "EOF") { break; }
 		}
 		return false;
 	}

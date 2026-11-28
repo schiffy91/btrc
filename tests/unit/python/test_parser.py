@@ -420,6 +420,20 @@ class TestStatements:
 
 
 class TestExpressions:
+    def test_deep_assignment_and_prefix_chains_keep_operand_order(self):
+        depth = 1500
+        source = "".join(f"v{i} += " for i in range(depth)) + "!~" * depth + "value"
+        expression = parse_expr(source)
+        for i in range(depth):
+            assert isinstance(expression, AssignExpr)
+            assert expression.target.name == f"v{i}" and expression.op == "+="
+            expression = expression.value
+        for operator in "!~" * depth:
+            assert isinstance(expression, UnaryExpr)
+            assert expression.op == operator and expression.prefix
+            expression = expression.operand
+        assert expression.name == "value"
+
     def test_parse_int_literal(self):
         e = parse_expr("42")
         assert isinstance(e, IntLiteral)
