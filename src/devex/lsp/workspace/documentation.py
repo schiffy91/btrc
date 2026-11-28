@@ -293,19 +293,24 @@ class PackageDocumentation:
 
     A package is the nearest directory, from the file upwards, that holds a
     ``btrc.toml``; its description and package-wide ``@platform`` lines are
-    the ``//!`` block of the ``Package.btrc`` beside that manifest.
+    the ``//!`` block of the ``Package.btrc`` beside that manifest. One
+    instance serves one analysis, so each package is read once however many
+    of its declarations a completion list shows.
     """
 
     def __init__(self, read_unit: Callable[[str], object | None]) -> None:
         self._read_unit = read_unit
         self._roots: dict[str, str | None] = {}
+        self._blocks: dict[str, DocBlock | None] = {}
 
     def __call__(self, path: str) -> DocBlock | None:
         root = self._package_root(os.path.dirname(os.path.abspath(path)))
         if root is None:
             return None
-        unit = self._read_unit(os.path.join(root, PACKAGE_DOCUMENTATION_FILE))
-        return unit.documentation().module if unit is not None else None
+        if root not in self._blocks:
+            unit = self._read_unit(os.path.join(root, PACKAGE_DOCUMENTATION_FILE))
+            self._blocks[root] = unit.documentation().module if unit is not None else None
+        return self._blocks[root]
 
     def _package_root(self, directory: str) -> str | None:
         if directory in self._roots:

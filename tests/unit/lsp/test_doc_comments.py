@@ -245,3 +245,26 @@ def test_operator_and_type_sets_come_from_the_grammar():
     assert {"=", "+=", "<<="} <= catalog.operators("assignment") and "==" not in catalog.operators("assignment")
     assert {"int", "string", "void", "unsigned"} <= catalog.type_keywords
     assert "struct" not in catalog.type_keywords
+
+
+def test_a_package_block_is_read_once_per_analysis(tmp_path):
+    from src.devex.lsp.workspace.documentation import PackageDocumentation
+
+    (tmp_path / "btrc.toml").write_text("")
+    (tmp_path / "Package.btrc").write_text("//! The package.\n//!\n//! @platform ios partial Not on iPad.\n")
+    nested = tmp_path / "Sub"
+    nested.mkdir()
+    reads = []
+
+    def read_unit(path):
+        reads.append(path)
+        return FileUnit.parse(path, Path(path).read_text())
+
+    packages = PackageDocumentation(read_unit)
+    first = packages(str(nested / "A.btrc"))
+    second = packages(str(tmp_path / "B.btrc"))
+
+    assert first is second
+    assert first.platform("ios") == PlatformNote("ios", "partial", "Not on iPad.")
+    assert reads == [str(tmp_path / "Package.btrc")]
+    assert PackageDocumentation(read_unit)("/") is None
