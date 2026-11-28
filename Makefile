@@ -386,7 +386,7 @@ BTRCDOC_NATIVE_PLAN := build/docs/bin/btrc-native-plan
 
 $(BTRCDOC_NATIVE_PLAN): Makefile
 	@mkdir -p $(dir $@)
-	@printf '%s\n' '#!/bin/sh' 'PYTHONPATH="$(CURDIR)" exec python3 -P -m src.runtime.link_plan.native_plan "$$@"' > $@
+	@printf '%s\n' '#!/bin/sh' 'PYTHONPATH="$(CURDIR)" exec python3 -P -m src.runtime.link_plan.native_plan --cc "$(HOST_CC)" --cxx "$(HOST_CXX)" "$$@"' > $@
 	@chmod +x $@
 
 $(BTRCDOC): $(BTRCDOC_SOURCES) $(BTRCC_STDLIB_SOURCES) $(BTRCC_BOOTSTRAP_SOURCES) $(BTRCC_GENERATED_AST) $(BTRCDOC_NATIVE_PLAN)
