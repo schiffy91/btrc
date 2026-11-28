@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>org.btrc.Userspace.FSKit</string>
+  <key>CFBundleExecutable</key><string>BtrcFSKit</string>
+  <key>CFBundleDisplayName</key><string>BTRC Userspace Filesystem</string>
+  <key>CFBundleName</key><string>BtrcFSKit</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>LSMinimumSystemVersion</key><string>15.4</string>
+  <key>EXAppExtensionAttributes</key><dict>
+    <key>EXExtensionPointIdentifier</key><string>com.apple.fskit.fsmodule</string>
+    <key>FSShortName</key><string>btrcfs</string>
+    <key>FSActivateOptionSyntax</key><dict><key>shortOptions</key><string>o:</string></dict>
+    <key>FSSupportsBlockResources</key><true/>
+    <key>FSSupportsPathURLs</key><true/>
+    <key>FSRequiresSecurityScopedPathURLResources</key><true/>
+    <key>FSMediaTypes</key><dict><key>BTRC Session</key><dict>
+      <key>autodiskmount</key><false/>
+      <key>FSMediaProperties</key><dict><key>Leaf</key><true/><key>Whole</key><true/></dict>
+      <key>FSProbeOrder</key><integer>5000</integer>
+    </dict></dict>
+    <key>FSPersonalities</key><dict><key>BTRC Userspace</key><dict><key>FSName</key><string>btrcfs</string></dict></dict>
+  </dict>
+</dict></plist>

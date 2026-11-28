@@ -1,3 +1,6 @@
+#if defined(_WIN32)
+import Library.Net.Sockets.TCPStream;
+#endif
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
@@ -10,12 +13,14 @@ class NativeUserspace implements IUserspaceMount, IUserspaceChannel {
 	private IUserspaceWriter? _writer;
 	private IUserspaceLinker? _linker;
 	private IUserspaceAttributeStore? _store;
+	private IUserspaceSeeker? _seeker;
 
 	public NativeUserspace(IUserspaceFileSystem files) {
 		self._files = files;
 		self._writer = (IUserspaceWriter?)files;
 		self._linker = (IUserspaceLinker?)files;
 		self._store = (IUserspaceAttributeStore?)files;
+		self._seeker = (IUserspaceSeeker?)files;
 	}
 
 	public void mount(string directory, UserspaceOptions options) {
@@ -24,6 +29,10 @@ class NativeUserspace implements IUserspaceMount, IUserspaceChannel {
 		self._host = btrcFSCreate(&status);
 		if (self._host == null) { throw f"Cannot create filesystem request queue: {Strings.copy(strerror(status))}"; }
 		status = btrcFSOpen(self._host, directory, options.name, self._writer != null ? 1 : 0, self._linker != null ? 1 : 0, self._store != null ? 1 : 0, options.allowOthers ? 1 : 0, options.kernelPermissions ? 1 : 0, options.user, options.group);
+		if (status == 0) {
+			while (self.next(1)) { }
+			status = btrcFSStartStatus(self._host);
+		}
 		if (status != 0) { self.close(); throw f"Cannot mount a filesystem at {directory}: {Strings.copy(strerror(status))}"; }
 	}
 
@@ -50,16 +59,27 @@ class NativeUserspace implements IUserspaceMount, IUserspaceChannel {
 	public void close() {
 		var host = self._host;
 		if (host == null) { return; }
-		int error = btrcFSUnmount(host);
+		int error = btrcFSBeginUnmount(host);
+		if (error == 0) {
+			while (self.next(1)) { }
+			error = btrcFSStartStatus(host);
+		}
+		if (error == 0) { error = btrcFSUnmount(host); }
 		if (error != 0) { throw f"Cannot unmount filesystem: {Strings.copy(strerror(error))}"; }
 		self._host = null;
 	}
 
 	public bool step() {
+		if (self.next(0)) { return true; }
+		self.close();
+		return false;
+	}
+
+	private bool next(int opening) {
 		var host = self._host;
 		if (host == null) { return false; }
 		BtrcFSRequest request;
-		long id = btrcFSNext(host, &request);
+		long id = btrcFSNext(host, &request, opening);
 		if (id <= 0L) { return false; }
 		var answer = UserspaceAnswer(id, UserspaceCaller(request.user, request.group, request.process), self);
 		long node = request.node;
@@ -85,6 +105,7 @@ class NativeUserspace implements IUserspaceMount, IUserspaceChannel {
 		var writer = self._writer;
 		var linker = self._linker;
 		var store = self._store;
+		var seeker = self._seeker;
 		long node = request->node;
 		int op = request->operation;
 		if (writer != null && op == (int)BTRC_FS_WRITE) { writer.write(UserspaceWriteReply(answer), node, request->handle, request->offset, Bytes.fromRaw((char*)request->bytes, request->amount)); }
@@ -119,6 +140,7 @@ class NativeUserspace implements IUserspaceMount, IUserspaceChannel {
 		else if (store != null && op == (int)BTRC_FS_LIST_XATTR) { store.attributeNames(UserspaceDataReply(answer), UserspaceSizeReply(answer), node, request->amount); }
 		else if (store != null && op == (int)BTRC_FS_SET_XATTR) { store.setAttribute(UserspaceDoneReply(answer), node, name, Bytes.fromRaw((char*)request->bytes, request->amount), request->flags); }
 		else if (store != null && op == (int)BTRC_FS_REMOVE_XATTR) { store.removeAttribute(UserspaceDoneReply(answer), node, name); }
+		else if (seeker != null && op == (int)BTRC_FS_SEEK) { seeker.seek(UserspaceOffsetReply(answer), node, request->handle, request->offset, request->flags != 0); }
 		else { answer.fail(UserspaceError.unsupported()); }
 	}
 

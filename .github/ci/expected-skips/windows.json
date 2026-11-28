@@ -5,6 +5,26 @@
   "description": "windows.yml's native pytest steps (artifact storage and reparse portability, the Windows compatibility seams, and the bootstrap harness), each writing its own build/skip-report-windows-*.json and gated on it. Classified from Windows run 36898564289 on cf28fe7 (2026-10-01), whose one recorded skip was the POSIX process-group case, and from each selected file's os.name skip conditions. Its macOS coverage names macos-hosted, the runner macos.yml reports as since Stage 38 (CL-R-36), so every claim is checked against hosted reports on each push; the acceptance Mac runs a superset.",
   "rules": [
     {
+      "id": "posix-filesystem-queue",
+      "files": ["tests/unit/python/test_userspace_filesystem_runtime.py"],
+      "reason": "^the POSIX queue harness uses poll and pthreads$",
+      "category": "platform",
+      "covered_by": ["macos", "linux-devcontainer"],
+      "note": "The Windows native mount test exercises the queue through ProjFS and its Winsock readiness token."
+    },
+    {
+      "id": "macos-only-fskit",
+      "files": [
+        "tests/unit/python/test_native_fskit.py"
+      ],
+      "reason": "^FSKit requires macOS$",
+      "category": "platform",
+      "covered_by": [
+        "macos"
+      ],
+      "note": "The Apple filesystem framework and signed module run on macOS."
+    },
+    {
       "id": "missing-projfs",
       "files": ["tests/unit/python/test_native_projected_filesystem.py"],
       "reason": "^Windows Projected File System is unavailable$",
@@ -213,7 +233,7 @@
       "covered_by": [
         "linux-devcontainer"
       ],
-      "note": "Userspace filesystems have a Linux provider only; test_windows_has_no_userspace_filesystems runs on every host and pins the refusal. The Linux shard builds the mount program on both frontends and runs the unprivileged refusal, and the flake's userspace-filesystem check serves the filesystems in a VM."
+      "note": "The Linux shard builds the FUSE mount program with both compilers. The userspace-filesystem flake check serves it in a VM."
     },
     {
       "id": "ios-simulator-bound",

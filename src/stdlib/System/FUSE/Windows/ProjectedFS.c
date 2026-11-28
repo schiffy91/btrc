@@ -630,9 +630,15 @@ int btrcFSPlatformOpen(BtrcFSHost host, const char *directory, const char *name,
     DWORD n = GetFullPathNameW(root, 0, NULL, NULL);
     WCHAR *absolute = n ? calloc(n, sizeof(*absolute)) : NULL;
     int e = absolute && GetFullPathNameW(root, n, absolute, NULL) ? startRoot(host, absolute, others) : EINVAL;
+    if (!e)
+        e = remember(p, 1, L"");
     free(root);
     free(absolute);
     return e;
+}
+int btrcFSBeginUnmount(BtrcFSHost host) {
+    btrcFSStarted(host, 0);
+    return 0;
 }
 int btrcFSPlatformClose(BtrcFSHost host) {
     struct BtrcFSPlatform *p = host->platform;
@@ -660,33 +666,46 @@ static int invalidate(BtrcFSHost host, long node, PCWSTR name) {
     struct BtrcFSPlatform *p = host->platform;
     if (!p || !p->context)
         return 0;
+    struct PathToDrop {
+        WCHAR *path;
+        struct PathToDrop *next;
+    } *first = NULL;
     AcquireSRWLockShared(&p->paths);
     int e = 0;
-    for (struct Remembered *row = p->known; row && !e; row = row->next) {
+    for (struct Remembered *row = p->known; row; row = row->next) {
         if (row->node != node)
             continue;
         size_t n = wcslen(row->path), suffix = name ? wcslen(name) : 0;
         if (!n && !suffix)
             continue;
-        WCHAR *path = calloc(n + suffix + 2, sizeof(*path));
-        if (!path) {
+        struct PathToDrop *copy = malloc(sizeof(*copy));
+        if (!copy || !(copy->path = calloc(n + suffix + 2, sizeof(WCHAR)))) {
+            free(copy);
             e = ENOMEM;
             break;
         }
-        wcscpy(path, row->path);
+        wcscpy(copy->path, row->path);
         if (suffix) {
             if (n)
-                wcscat(path, L"\\");
-            wcscat(path, name);
+                wcscat(copy->path, L"\\");
+            wcscat(copy->path, name);
         }
-        PRJ_UPDATE_FAILURE_CAUSES cause;
-        HRESULT hr = api.remove(p->context, path, PRJ_UPDATE_ALLOW_READ_ONLY, &cause);
-        free(path);
-        e = nativeError(hr);
-        if (e == ENOENT)
-            e = 0;
+        copy->next = first;
+        first = copy;
     }
     ReleaseSRWLockShared(&p->paths);
+    while (first) {
+        struct PathToDrop *row = first;
+        first = row->next;
+        if (!e) {
+            PRJ_UPDATE_FAILURE_CAUSES cause;
+            e = nativeError(api.remove(p->context, row->path, PRJ_UPDATE_ALLOW_READ_ONLY, &cause));
+            if (e == ENOENT)
+                e = 0;
+        }
+        free(row->path);
+        free(row);
+    }
     return e;
 }
 int btrcFSForgetName(BtrcFSHost host, long parent, const char *name) {

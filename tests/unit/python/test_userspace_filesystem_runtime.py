@@ -73,3 +73,28 @@ def test_a_mount_without_privilege_is_refused_with_a_reason(
         assert ran.stderr == ""
         assert list(directory.iterdir()) == []
         assert str(directory) not in Path("/proc/mounts").read_text()
+
+
+def test_native_queue_keeps_deferred_replies_and_cancels_on_close(tmp_path):
+    if sys.platform == "win32":
+        pytest.skip("the POSIX queue harness uses poll and pthreads")
+    host = ROOT / "src/stdlib/System/FUSE/Native/Host.c"
+    executable = tmp_path / "request-queue"
+    subprocess.run(
+        [
+            "clang",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic-errors",
+            "-pthread",
+            host,
+            FIXTURE / "RequestQueue.c",
+            "-o",
+            executable,
+        ],
+        check=True,
+        timeout=COMPILE_TIMEOUT,
+    )
+    subprocess.run([executable], check=True, timeout=RUN_TIMEOUT)

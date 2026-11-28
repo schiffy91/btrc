@@ -5,6 +5,36 @@
   "description": "The acceptance Mac (the owner's M1 Max): `make test` inside `nix develop`. Hosted CI runners use macos-hosted.json instead. The Mac's `make test` inside `nix develop`, classified from the 1cadaf4 record (172 skips) on 2026-09-30. naga has no rule: the dev shell provides it from stage2/nix (e74a3cc), so a naga skip is unexpected again. lldb has no rule either: the debug adapter resolves Apple's lldb without the shell's DEVELOPER_DIR and SDKROOT (stage2/lldbenv), so on a developer-mode Mac a DAP session skip is unexpected; only developer mode being off is expected. pugixml, sqlite3 and the native compiler provider have no rule since stage4/tools-ci (88a5c36) gave the Darwin dev shells pugixml, sqlite.dev and BTRC_NATIVE_PROVIDER_CC/CXX: macOS run 36934014516 ran every C++ owner, SQLite, compiler-context, receipt and consumer case, so their skips are unexpected again.",
   "rules": [
     {
+      "id": "fskit-extension-signing",
+      "files": [
+        "tests/unit/python/test_native_fskit.py"
+      ],
+      "reason": "^the signed BTRC FSKit extension is not installed and enabled$",
+      "category": "platform",
+      "gating": {
+        "capabilities": [
+          "signed, enabled FSKit module"
+        ]
+      },
+      "covered_by": [],
+      "note": "FSKit requires a signed extension registered with the operating system."
+    },
+    {
+      "id": "fskit-module-sdk",
+      "files": [
+        "tests/unit/python/test_native_fskit.py"
+      ],
+      "reason": "^the FSKit extension requires the macOS 27 SDK$",
+      "category": "missing-sdk",
+      "gating": {
+        "tools": [
+          "xcrun"
+        ]
+      },
+      "covered_by": [],
+      "note": "The extension builds its cache and sparse-seek handlers against FSKit v3."
+    },
+    {
       "id": "optional-desktop-jdk",
       "files": [
         "tests/unit/python/test_native_jni_host.py",
@@ -518,7 +548,7 @@
       "covered_by": [
         "linux-devcontainer"
       ],
-      "note": "Userspace filesystems have a Linux provider only; test_windows_has_no_userspace_filesystems runs on every host and pins the refusal. The Linux shard builds the mount program on both frontends and runs the unprivileged refusal, and the flake's userspace-filesystem check serves the filesystems in a VM."
+      "note": "The Linux shard builds the FUSE mount program with both compilers. The userspace-filesystem flake check serves it in a VM."
     },
     {
       "id": "windows-daemon-native",

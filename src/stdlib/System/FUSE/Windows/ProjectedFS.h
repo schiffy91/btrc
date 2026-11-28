@@ -3,7 +3,7 @@
 #include <windows.h>
 /* MinGW does not ship projectedfslib.h. These declarations cover the dynamically
  * loaded Windows 10 1809 ABI. The Windows SDK supplies the originals. */
-#if __has_include(<projectedfslib.h>)
+#if __has_include(<projectedfslib.h>) && defined(_WIN32_WINNT_WIN10_RS5) && _WIN32_WINNT >= _WIN32_WINNT_WIN10_RS5
 #include <projectedfslib.h>
 #else
 typedef void *PRJ_NAMESPACE_VIRTUALIZATION_CONTEXT;

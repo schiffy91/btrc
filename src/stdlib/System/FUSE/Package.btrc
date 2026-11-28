@@ -1,5 +1,4 @@
-//! File systems that the program itself serves, through the Linux kernel's
-//! FUSE protocol.
+//! File systems that the program itself serves, through a native filesystem provider.
 //!
 //! A program implements `IUserspaceFileSystem`, plus whichever of
 //! `IUserspaceWriter`, `IUserspaceLinker`, `IUserspaceAttributeStore` and
@@ -11,10 +10,7 @@
 //! directory. `import Library.System.FUSE;` brings in the mount, the
 //! interfaces and the request types.
 //!
-//! Only Linux can mount. Its provider speaks the protocol on `/dev/fuse`
-//! itself, with no libfuse, and mounting needs `CAP_SYS_ADMIN`. The macOS
-//! provider is a placeholder whose `mount` throws, and Windows, iOS and
-//! Android have none. `UserspaceForwarding` builds only for Linux. The
-//! request types, the interfaces and `UserspaceMemory` do no I/O of their
-//! own and build on macOS, iOS and Android too, so a file system can be
-//! tested by calling its methods with replies of the test's own.
+//! Linux mounts through `/dev/fuse` with `CAP_SYS_ADMIN`. macOS mounts through
+//! the BTRC FSKit extension. Windows projects read-only file and directory
+//! contents through ProjFS on NTFS. `UserspaceForwarding` uses Linux directory
+//! file descriptors. All targets can use `UserspaceMemory` and the reply types.

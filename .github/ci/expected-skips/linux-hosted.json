@@ -5,6 +5,18 @@
   "description": "Direct pytest sessions on GitHub's hosted Ubuntu runners, including Android JNI and Windows cross-builds. Native reports separately identify their execution target. Only the exact Windows runtime-only cases below may skip; Android JNI admits no skips. This does not claim podman execution or physical Linux desktop qualification.",
   "rules": [
     {
+      "id": "macos-only-fskit",
+      "files": [
+        "tests/unit/python/test_native_fskit.py"
+      ],
+      "reason": "^FSKit requires macOS$",
+      "category": "platform",
+      "covered_by": [
+        "macos"
+      ],
+      "note": "The Apple filesystem framework and signed module run on macOS."
+    },
+    {
       "id": "windows-native-shell-runtime",
       "files": [
         "tests/unit/python/test_native_ui_shell_windows.py",
