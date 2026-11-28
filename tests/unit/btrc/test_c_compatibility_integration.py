@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import configured_c_compiler
+from tests.harness.toolchains import configured_c_compiler
 from tests.unit.btrc.diagnostic_harness import diagnostic_identity
 from tests.unit.btrc.production_readiness_harness import compile_diagnostic_pair
 

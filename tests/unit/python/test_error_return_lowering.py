@@ -36,7 +36,7 @@ import pytest
 from src.compiler.python import Compiler, CompilerOptions
 from src.compiler.python.ir.lowering.exceptions import ExceptionLowerer
 from src.compiler.python.ir.nodes import CType, IRCompoundLiteral, IRLiteral
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 
 NO_C11 = not HOST_C_COMPILERS or sys.platform == "win32"
 FLAGS = ("-std=c11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-O2")

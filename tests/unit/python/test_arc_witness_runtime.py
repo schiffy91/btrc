@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
 from tests.unit.python.asan_toolchain import asan_environment
 

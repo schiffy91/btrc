@@ -10,7 +10,7 @@ from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.ir.lowering.lowerer import IRLowerer
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.unit.python.strict_c_fixtures import compile_and_run
 
 

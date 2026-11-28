@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.btrc.allocation_tracking_harness import tracked_strict_matrix
 from tests.unit.btrc.dual_frontend_harness import build_and_run_strict, compile_both
 

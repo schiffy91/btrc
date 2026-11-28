@@ -13,7 +13,7 @@ from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.python.strict_c_fixtures import compile_and_run
 
 

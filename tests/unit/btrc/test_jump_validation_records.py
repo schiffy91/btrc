@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import configured_c_compiler, requires_host_c_compiler
+from tests.harness.toolchains import configured_c_compiler, requires_host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.harness.c_toolchains import requires_host_c_compiler
+from tests.harness.toolchains import requires_host_c_compiler
 from tests.harness.generate_expected import GoldenGenerator
 
 PASSING = """

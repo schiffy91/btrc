@@ -25,7 +25,7 @@ from src.compiler.python.ir.nodes import (
 )
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 
 STATIC_INITIALIZER_SOURCE = """
 int values[5] = {20 + 1, 7 * 6, 126 / 3, 85 % 43, (9 > 3) ? 42 : 0};

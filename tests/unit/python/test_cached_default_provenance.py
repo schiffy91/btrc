@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.frontend.sources import ResolvedSource
-from tests.harness.c_toolchains import configured_c_compiler, host_c_compiler
+from tests.harness.toolchains import configured_c_compiler, host_c_compiler
 from tests.harness.runner import BTRC_TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]

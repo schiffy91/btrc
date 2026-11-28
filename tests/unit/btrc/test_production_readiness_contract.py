@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.btrc.production_readiness_harness import (
     compile_diagnostic_pair,
     compile_fixture_pair,

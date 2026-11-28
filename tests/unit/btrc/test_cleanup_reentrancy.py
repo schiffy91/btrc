@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.unit.btrc.dual_frontend_harness import compile_snippet_pair
 from tests.unit.btrc.selfhost_snippet_harness import REPO
 

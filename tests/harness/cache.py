@@ -53,7 +53,7 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
-from tests.harness.c_toolchains import configured_c_compiler, selfhost_link_flags
+from tests.harness.toolchains import configured_c_compiler, selfhost_link_flags
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[2]

@@ -11,7 +11,7 @@ from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
 from src.compiler.python.ir.lowering.types import CodegenError
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.unit.btrc.allocation_tracking_harness import tracked_strict_matrix
 from tests.unit.btrc.runtime_ownership_harness import require_sanitizers, sanitized_build_and_run
 from tests.unit.btrc.selfhost_snippet_harness import assert_runtime_exit

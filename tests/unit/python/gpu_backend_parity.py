@@ -44,7 +44,7 @@ from src.compiler.python.ir.nodes import (
     IRGpuType,
     IRGpuTypeKind,
 )
-from tests.harness.c_toolchains import configured_c_compiler
+from tests.harness.toolchains import configured_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
 from tests.unit.python.gpu_vulkan_harness import DRIVER, DRIVER_HEADER_DIRECTORY, PROBES, STRICT_C11
 

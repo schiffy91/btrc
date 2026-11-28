@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import _configured_test_btrcc, _parse_compilers
-from tests.harness.c_toolchains import HostCompilerDiagnostics
+from tests.harness.toolchains import HostCompilerDiagnostics
 
 
 @pytest.mark.parametrize(
@@ -191,7 +191,7 @@ def test_missing_compiler_evidence_preserves_actual_pytest_failure(tmp_path: Pat
     # Install the real hook with a test-owned selection, not a subprocess shim.
     (tmp_path / "conftest.py").write_text(
         "from tests import conftest as owner\n"
-        "from tests.harness.c_toolchains import HostCompilerDiagnostics\n"
+        "from tests.harness.toolchains import HostCompilerDiagnostics\n"
         f"owner.HOST_COMPILER_DIAGNOSTICS = HostCompilerDiagnostics(({str(compiler)!r},))\n"
         "pytest_addoption = owner.pytest_addoption\n"
         "pytest_configure = owner.pytest_configure\n"

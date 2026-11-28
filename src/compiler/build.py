@@ -1,6 +1,6 @@
 """Compiler build provenance CLI and host C compiler selection.
 
-The test suites (through ``tests.harness.c_toolchains``) and ``tests.benchmarks``
+The test suites (through ``tests.harness.toolchains``) and ``tests.benchmarks``
 share ``HostCCompiler``. It imports nothing beyond the standard library for
 tool-only shells; ``main()`` imports ``SelfhostCompilerBuild`` lazily when
 invoked as ``python3 -m src.compiler.build``.

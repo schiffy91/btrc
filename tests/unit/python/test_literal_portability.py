@@ -10,7 +10,7 @@ import pytest
 from src.compiler.python.ir.lowering.types import CTypeLowerer
 from src.compiler.python.lexer.lexer import Lexer, LexerError
 from src.compiler.python.syntax.tokens import TokenKind
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
 
 

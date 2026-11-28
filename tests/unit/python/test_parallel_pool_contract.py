@@ -13,7 +13,7 @@ import re
 import pytest
 
 from src.compiler.python import Compiler, CompilerOptions
-from tests.harness.c_toolchains import requires_host_c_compiler
+from tests.harness.toolchains import requires_host_c_compiler
 
 SOURCE = """
 import Library.System.Concurrency.Parallel;

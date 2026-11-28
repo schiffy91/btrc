@@ -10,7 +10,7 @@ from src.compiler.python.ir.lowering.lowerer import IRLowerer
 from src.compiler.python.ir.nodes import IRAddressOf, IRCall, IRFieldAccess, IRNode, IRVar
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.unit.python.reference_pipeline import emit_c
 
 EFFECTFUL_EDGE_OWNER_SOURCE = r"""

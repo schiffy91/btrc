@@ -7,7 +7,7 @@ import pytest
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import ParseError, Parser
 from src.compiler.python.syntax.ast.generated import GotoStmt, LabelStmt, VarDeclStmt
-from tests.harness.c_toolchains import configured_c_compiler, requires_host_c_compiler
+from tests.harness.toolchains import configured_c_compiler, requires_host_c_compiler
 from tests.unit.python.test_jump_lowering import _emit
 
 

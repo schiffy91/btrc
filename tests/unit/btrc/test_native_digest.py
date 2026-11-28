@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.artifacts.archive import TargetCatalog
-from tests.harness.c_toolchains import configured_c_compiler
+from tests.harness.toolchains import configured_c_compiler
 
 ROOT = Path(__file__).resolve().parents[3]
 

@@ -40,7 +40,7 @@ from src.compiler.python.syntax.ast.generated import (
     TypeExpr,
     UnaryExpr,
 )
-from tests.harness.c_toolchains import HOST_C_COMPILERS, HOST_GCC, sanitizer_clang
+from tests.harness.toolchains import HOST_C_COMPILERS, HOST_GCC, sanitizer_clang
 from tests.unit.python.reference_pipeline import analyze, emit_c
 
 ASAN_COMPILER = sanitizer_clang() or HOST_GCC

@@ -26,7 +26,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS as COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS as COMPILERS
 from tests.unit.btrc.allocation_tracking_harness import compiler_environment
 from tests.unit.btrc.selfhost_snippet_harness import compile_reference_source, compile_source
 

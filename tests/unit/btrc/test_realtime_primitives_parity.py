@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.btrc.diagnostic_harness import diagnostic_identity
 from tests.unit.btrc.dual_frontend_harness import REPO
 

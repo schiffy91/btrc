@@ -21,7 +21,7 @@ import pytest
 from src.compiler.python.gpu.catalog import GpuCatalog, GpuType
 from src.compiler.python.gpu.generated import GPU_FUNCTION_ROWS
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
-from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 
 CATALOG = GpuCatalog.shared()

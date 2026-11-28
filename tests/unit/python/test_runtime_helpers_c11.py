@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
-from tests.harness.c_toolchains import HOST_C_COMPILERS, HOST_CLANG
+from tests.harness.toolchains import HOST_C_COMPILERS, HOST_CLANG
 from tests.unit.python.c11_runtime_sources import RUNTIME_HELPER_HEADERS
 
 RUNTIME_CATALOG = RuntimeHelperCatalog()

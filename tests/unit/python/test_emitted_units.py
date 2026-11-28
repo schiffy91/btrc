@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.c_toolchains import default_toolchain
+from tests.harness.toolchains import default_toolchain
 from tests.harness.process_limits import TOOL_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]

@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import host_c_compiler
+from tests.harness.toolchains import host_c_compiler
 
 ROOT = Path(__file__).resolve().parents[3]
 C_COMPILER = host_c_compiler()

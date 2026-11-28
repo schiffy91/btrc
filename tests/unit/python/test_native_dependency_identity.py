@@ -11,7 +11,7 @@ import pytest
 
 from src.compiler.python.frontend.packages import NativeLinkPlan, PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder, _ObjectCache
-from tests.harness.c_toolchains import HOST_CLANG
+from tests.harness.toolchains import HOST_CLANG
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 
 

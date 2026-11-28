@@ -12,7 +12,7 @@ from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.pipeline import CompilationPipeline
 from src.compiler.python.ir.nodes import IRHelperDecl, IRModule
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.python.stdlib_archive_state_fixture import PROGRAM_SOURCE
 
 ARCHIVE = CompilationPipeline().stdlib_archive

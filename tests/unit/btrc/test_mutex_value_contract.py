@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS, sanitizer_clang
+from tests.harness.toolchains import HOST_C_COMPILERS, sanitizer_clang
 from tests.unit.btrc.dual_frontend_harness import (
     build_and_run_strict,
     compile_reference_snippet,

@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_COMPILER_DIAGNOSTICS
+from tests.harness.toolchains import HOST_COMPILER_DIAGNOSTICS
 from tests.harness.cache import REFERENCE, SELFHOST, SelfhostCompilerCache
 from tests.harness.skip_ledger import SkipLedger
 

@@ -14,7 +14,7 @@ from src.compiler.python.ir.lowering.session import LoweringSession
 from src.compiler.python.ir.lowering.types import CTypeLowerer
 from src.compiler.python.ir.nodes import IRModule
 from src.compiler.python.syntax.ast.generated import IntLiteral, Program, TypeExpr
-from tests.harness.c_toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.python.reference_pipeline import emit_c
 
 IDENTITY = TypeIdentity()

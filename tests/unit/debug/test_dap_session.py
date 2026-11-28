@@ -17,7 +17,7 @@ import time
 import pytest
 
 from src.devex.debug.runtime.bootstrap import LldbBootstrap
-from tests.harness.c_toolchains import host_c_compiler
+from tests.harness.toolchains import host_c_compiler
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 ADAPTER_COMMAND = [sys.executable, "-m", "src.devex.debug"]

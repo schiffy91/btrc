@@ -28,7 +28,7 @@ from src.compiler.python.frontend.native.state import NativeBindingState
 from src.compiler.python.frontend.native.types import NativeTypeImporter
 from src.compiler.python.frontend.native_imports import NativeDeclarationImporter, NativeHeaderCodec
 from src.compiler.python.frontend.packages import NativeBinding, NativeInitializerBinding, NativeResourceBinding
-from tests.harness.c_toolchains import HOST_CLANG, host_c_compiler
+from tests.harness.toolchains import HOST_CLANG, host_c_compiler
 from tests.harness.cache import STRICT_DRIVER_FLAGS
 
 REPO = Path(__file__).resolve().parents[3]

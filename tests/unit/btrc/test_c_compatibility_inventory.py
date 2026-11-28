@@ -48,7 +48,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_toolchains import HOST_C_COMPILERS as COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS as COMPILERS
 from tests.unit.btrc.c_compat_inventory import MANIFESTS, PROBES, TESTS, load_probes, observe, rewrite_entry
 
 STATUSES = frozenset({"accepted", "rejected", "known-divergence", "refused-on-purpose"})

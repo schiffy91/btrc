@@ -10,7 +10,7 @@ from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.modules import ModuleUnitCompiler
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.artifacts.cache import CompilerCache, ModuleUnitArtifacts
-from tests.harness.c_toolchains import configured_c_compiler
+from tests.harness.toolchains import configured_c_compiler
 from tests.unit.python.test_module_record_interchange import _driver
 from tests.unit.python.test_module_record_interchange import module_record_driver as module_record_driver
 
