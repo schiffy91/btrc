@@ -8,7 +8,6 @@ import Library.Core.Text.Strings;
 import ../../analyzer/Models.btrc;
 import ../../analyzer/ownership/Values.btrc;
 import ../../analyzer/Types.btrc;
-import ../../analyzer/validation/ControlFlow.btrc;
 import ../../analyzer/validation/Types.btrc;
 import ../../generated/ast/Node.btrc;
 import ../Model.btrc;
@@ -1596,7 +1595,6 @@ class ExceptionLowerer {
 	private void lowerTryCatchInner(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow, ITryBodyLowering statements) {
 
 		bool finallyOnly = node.catchBlock == null && node.finallyBlock != null;
-		bool tryTerminates = finallyOnly && ControlFlowValidator.blockTerminates(node.tryBlock, self.controlFlow.targetedNames());
 		string pendingName = "";
 		string errorName = "";
 		if (finallyOnly) {

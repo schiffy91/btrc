@@ -1238,8 +1238,6 @@ class StatementLowerer implements ITryBodyLowering {
 			output.push(IRNode.returnStatement(voidRet));
 			return;
 		}
-		Node? resolvedBodyReturn = self.cTypes.resolveBodyType(self.context.currentReturnType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
-		bool managedReturn = self.managedValues.isManaged(resolvedBodyReturn) && self.context.currentReturnOwned;
 		Vector<IRNode> releases = [];
 		self.emitReturnRelease("", releases);
 		bool needsTemporary = releases.length > 0;

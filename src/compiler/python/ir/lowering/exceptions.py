@@ -10,7 +10,6 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from src.compiler.python.abi.hosted import HOSTED_ABI
-from src.compiler.python.analyzer.flow import ControlFlowAnalyzer
 from src.compiler.python.ir.nodes import (
     CType,
     IRAddressOf,
@@ -109,7 +108,6 @@ class TryCatchPlan:
     source: TryCatchStmt
     incoming: CallableFlowSnapshot
     finally_only: bool
-    try_terminates: bool
     pending_name: str | None
     error_name: str
     statements: list[IRStmt] = field(default_factory=list)
@@ -1562,8 +1560,6 @@ class ExceptionLowerer:
         from .session import TryJumpFrame
 
         finally_only = node.catch_block is None and node.finally_block is not None
-        targeted = self._session.jump_index.targeted_names if self._session.jump_index is not None else frozenset()
-        try_terminates = finally_only and ControlFlowAnalyzer.block_must_terminate(node.try_block, targeted)
         # Under error returns the rethrow after a `finally` always reads the
         # pending flag, the shape Stage 5 recognizes (section 4.5).
         pending_name = self._session.fresh_temp("__btrc_finally_pending") if (finally_only) else None
@@ -1653,7 +1649,6 @@ class ExceptionLowerer:
             source=node,
             incoming=provenance.snapshot(),
             finally_only=finally_only,
-            try_terminates=try_terminates,
             pending_name=pending_name,
             error_name=error_name,
             statements=statements,
