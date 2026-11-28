@@ -1,25 +1,25 @@
 // Built-in instance transforms: reverse(), removePrefix()/removeSuffix(), center().
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// reverse
-	assert("abc".reverse() == "cba");
-	assert("".reverse() == "");
-	assert("a".reverse() == "a");
-	assert("racecar".reverse() == "racecar");
+	Expect.strEq("abc".reverse(), "cba");
+	Expect.strEq("".reverse(), "");
+	Expect.strEq("a".reverse(), "a");
+	Expect.strEq("racecar".reverse(), "racecar");
 
 	// removePrefix / removeSuffix
 	string s = "foobar";
-	assert(s.removePrefix("foo") == "bar");
-	assert(s.removeSuffix("bar") == "foo");
+	Expect.strEq(s.removePrefix("foo"), "bar");
+	Expect.strEq(s.removeSuffix("bar"), "foo");
 	// absent affix is a no-op
-	assert(s.removePrefix("xx") == "foobar");
-	assert(s.removeSuffix("xx") == "foobar");
+	Expect.strEq(s.removePrefix("xx"), "foobar");
+	Expect.strEq(s.removeSuffix("xx"), "foobar");
 
 	// center: even padding splits, odd padding biases right, width<=len is a no-op
-	assert("hi".center(6, '*') == "**hi**");
-	assert("hi".center(5, '.') == ".hi..");
-	assert("hello".center(3, ' ') == "hello");
+	Expect.strEq("hi".center(6, '*'), "**hi**");
+	Expect.strEq("hi".center(5, '.'), ".hi..");
+	Expect.strEq("hello".center(3, ' '), "hello");
 
 	print("PASS: test_string_reverse_affix_center");
 	return 0;

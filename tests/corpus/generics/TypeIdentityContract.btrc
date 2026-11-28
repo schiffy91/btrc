@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 typedef int A_int;
 typedef int A_int_p1;
@@ -49,7 +49,7 @@ int main() {
 	Holder<A_int> unsafeArgument = new Holder<A_int>();
 
 	int markers = scalar.marker() + array.marker() + nullable.marker() + pointer.marker() + nested.marker() + flat.marker() + unsafeOuter.marker() + unsafeArgument.marker();
-	assert(markers == 9);
+	Expect.intEq(markers, 9);
 
 	Picker picker = Picker();
 	A<int> object = new A<int>();
@@ -59,14 +59,14 @@ int main() {
 	int values[2] = {4, 9};
 	int* valuesCopy = picker.identity(values);
 	int scalarCopy = picker.identity(5);
-	assert(objectCopy == object);
-	assert((int)numberCopy == 7);
-	assert(valuesCopy[1] == 9);
-	assert(scalarCopy == 5);
+	Expect.isTrue(objectCopy == object);
+	Expect.intEq((int)numberCopy, 7);
+	Expect.intEq(valuesCopy[1], 9);
+	Expect.intEq(scalarCopy, 5);
 
 	Inner<int> inner = new Inner<int>(3);
 	Outer<int> outer = new Outer<int>(inner);
-	assert(outer.child.value == 3);
+	Expect.intEq(outer.child.value, 3);
 
 	print("PASS: test_type_identity_contract");
 	return 0;

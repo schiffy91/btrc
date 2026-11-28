@@ -1,7 +1,7 @@
 // Lambda capturing MULTIPLE distinct locals in one closure (capture-struct
 // field ordering), invoked directly. A bare __fn_ptr has no environment slot,
 // so the analyzer rejects conversions that would discard these captures.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	int base = 10;
@@ -9,27 +9,27 @@ int main() {
 
 	// captures both base and scale: (x + base) * scale
 	var f = (int x) => (x + base) * scale;
-	assert(f(1) == 22);   // (1+10)*2
-	assert(f(2) == 24);   // (2+10)*2
-	assert(f(3) == 26);   // (3+10)*2
-	assert(f(0) == 20);   // (0+10)*2
+	Expect.intEq(f(1), 22);   // (1+10)*2
+	Expect.intEq(f(2), 24);   // (2+10)*2
+	Expect.intEq(f(3), 26);   // (3+10)*2
+	Expect.intEq(f(0), 20);   // (0+10)*2
 
 	// capture three locals of the same type in a predicate
 	int lo = 2;
 	int hi = 9;
 	int step = 1;
 	var inRange = (int x) => x >= lo && x <= hi && x % step == 0;
-	assert(inRange(2) == true);
-	assert(inRange(9) == true);
-	assert(inRange(1) == false);
-	assert(inRange(10) == false);
+	Expect.isTrue(inRange(2));
+	Expect.isTrue(inRange(9));
+	Expect.isFalse(inRange(1));
+	Expect.isFalse(inRange(10));
 
 	// capture locals of two different types (int + bool)
 	int delta = 5;
 	bool negate = true;
 	var adj = (int x) => negate ? -(x + delta) : (x + delta);
-	assert(adj(1) == -6);
-	assert(adj(0) == -5);
+	Expect.intEq(adj(1), -6);
+	Expect.intEq(adj(0), -5);
 
 	print("PASS: test_lambda_capture_multi");
 	return 0;

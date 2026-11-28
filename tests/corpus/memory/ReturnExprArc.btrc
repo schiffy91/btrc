@@ -3,7 +3,7 @@
 // local was released first, freeing the object the return expression then used
 // (use-after-free), e.g. `return builder.build();`.
 
-#include <assert.h>
+import Library.Testing;
 
 class Builder {
 	public Vector<string> parts;
@@ -27,14 +27,14 @@ class Maker {
 int main() {
 	Maker m = Maker();
 	string r = m.make();
-	assert(r.length == 5);
-	assert(r == "a-b-c");
+	Expect.intEq(r.length, 5);
+	Expect.strEq(r, "a-b-c");
 
 	// Stress the path so any use-after-free/double-free surfaces as a crash.
 	for i in range(200) {
 		Maker mm = Maker();
 		string rr = mm.make();
-		assert(rr == "a-b-c");
+		Expect.strEq(rr, "a-b-c");
 	}
 
 	print("PASS: test_return_expr_arc");

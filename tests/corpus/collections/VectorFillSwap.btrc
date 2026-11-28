@@ -1,7 +1,8 @@
 /* Vector.fill() over an already-populated vector overwrites every slot;
  * verify every element afterward. Then swap() boundary (first <-> last). */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -9,9 +10,9 @@ int main() {
 
 	/* fill overwrites every slot with 0 */
 	v.fill(0);
-	assert(v.length == 4);
+	Expect.intEq(v.length, 4);
 	for x in v {
-		assert(x == 0);
+		Expect.intEq(x, 0);
 	}
 
 	/* repopulate, then swap the boundary indices */
@@ -20,14 +21,14 @@ int main() {
 	v.set(2, 7);
 	v.set(3, 9);
 	v.swap(0, 3);
-	assert(v.get(0) == 9);
-	assert(v.get(1) == 6);
-	assert(v.get(2) == 7);
-	assert(v.get(3) == 5);
+	Expect.intEq(v.get(0), 9);
+	Expect.intEq(v.get(1), 6);
+	Expect.intEq(v.get(2), 7);
+	Expect.intEq(v.get(3), 5);
 
 	/* swapping the same index is a no-op */
 	v.swap(1, 1);
-	assert(v.get(1) == 6);
+	Expect.intEq(v.get(1), 6);
 
 	v.free();
 	printf("PASS: test_vector_fill_swap\n");

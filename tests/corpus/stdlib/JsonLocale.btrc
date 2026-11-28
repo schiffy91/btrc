@@ -1,7 +1,7 @@
 /* JSON numbers use their grammar's '.' radix even when LC_NUMERIC uses ','. */
-import Library.Core.Text.Strings;
 
-#include <assert.h>
+import Library.Testing;
+
 #include <locale.h>
 #include <string.h>
 
@@ -26,9 +26,9 @@ class JsonLocaleFixture {
 
 int main() {
 	char* current = setlocale(LC_NUMERIC, NULL);
-	assert(current != NULL);
+	Expect.isTrue(current != NULL);
 	char* original = (char*)malloc(strlen(current) + (size_t)1);
-	assert(original != NULL);
+	Expect.isTrue(original != NULL);
 	strcpy(original, current);
 	bool hasCommaLocale = JsonLocaleFixture.selectCommaLocale();
 
@@ -36,27 +36,27 @@ int main() {
 		string active = Strings.copy(setlocale(LC_NUMERIC, NULL));
 
 		JSONValue fraction = JSONValue.parse("1.25");
-		assert(fraction.isNumber());
-		assert(fraction.asFloat() > 1.249 && fraction.asFloat() < 1.251);
+		Expect.isTrue(fraction.isNumber());
+		Expect.isTrue(fraction.asFloat() > 1.249 && fraction.asFloat() < 1.251);
 
 		JSONValue exponent = JSONValue.parse("-12.5e-1");
-		assert(exponent.isNumber());
-		assert(exponent.asFloat() > -1.251 && exponent.asFloat() < -1.249);
-		assert(JSONValue.parse("1,25").isError());
+		Expect.isTrue(exponent.isNumber());
+		Expect.isTrue(exponent.asFloat() > -1.251 && exponent.asFloat() < -1.249);
+		Expect.isTrue(JSONValue.parse("1,25").isError());
 
 		string compact = JSONValue.makeFloat(1234.5).stringify();
-		assert(compact == "1234.5");
-		assert(JSONValue.makeFloat(1234.5).stringifyPretty() == compact);
-		assert(JSONValue.makeFloat(1234.5).document() == "1234.5\n");
-		assert(JSONValue.parse(compact).stringify() == compact);
+		Expect.strEq(compact, "1234.5");
+		Expect.strEq(JSONValue.makeFloat(1234.5).stringifyPretty(), compact);
+		Expect.strEq(JSONValue.makeFloat(1234.5).document(), "1234.5\n");
+		Expect.strEq(JSONValue.parse(compact).stringify(), compact);
 
-		assert(strcmp(setlocale(LC_NUMERIC, NULL), active) == 0);
+		Expect.strEq(setlocale(LC_NUMERIC, NULL), active);
 	} else {
-		assert(setlocale(LC_NUMERIC, "C") != NULL);
-		assert(JSONValue.parse("1.25").stringify() == "1.25");
+		Expect.isTrue(setlocale(LC_NUMERIC, "C") != NULL);
+		Expect.strEq(JSONValue.parse("1.25").stringify(), "1.25");
 	}
 
-	assert(setlocale(LC_NUMERIC, original) != NULL);
+	Expect.isTrue(setlocale(LC_NUMERIC, original) != NULL);
 	free(original);
 	print("PASS: test_stdlib_json_locale");
 	return 0;

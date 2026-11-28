@@ -3,7 +3,7 @@
  * Freeing the map releases the map's retained refs without double-freeing the
  * still-live objects; scope exit then reclaims the remaining cycle. */
 
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -31,18 +31,18 @@ int main() {
 		b.friend = a;
 		m.set(1, a);
 		m.set(2, b);
-		assert(alive == 2);
-		assert(m.get(1).friend?.id == 2);
-		assert(m.get(2).friend?.id == 1);
+		Expect.intEq(alive, 2);
+		Expect.intEq(m.get(1).friend?.id, 2);
+		Expect.intEq(m.get(2).friend?.id, 1);
 
 		// Free the map: releases the map's retained references, but the local
 		// handles + the field cross-references keep both objects alive.
 		m.free();
-		assert(alive == 2);
-		assert(a.friend?.id == 2);
+		Expect.intEq(alive, 2);
+		Expect.intEq(a.friend?.id, 2);
 	}
 	// Scope exit drops the locals and the cycle collector reclaims the pair.
-	assert(alive == 0);
+	Expect.intEq(alive, 0);
 
 	print("PASS: test_map_self_referential_values");
 	return 0;

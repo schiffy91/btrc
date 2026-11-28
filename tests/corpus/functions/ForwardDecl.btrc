@@ -1,5 +1,5 @@
 // Test forward function declarations and mutual recursion
-#include <assert.h>
+import Library.Testing;
 
 // Forward declare is_even so is_odd can call it
 bool isEven(int n);
@@ -27,19 +27,19 @@ int doubleIt(int x) { return x * 2; }
 
 int main() {
 	// ---- Mutual recursion: is_even / is_odd ----
-	assert(isEven(0) == true);
-	assert(isOdd(0) == false);
-	assert(isEven(4) == true);
-	assert(isOdd(4) == false);
-	assert(isEven(5) == false);
-	assert(isOdd(5) == true);
-	assert(isEven(10) == true);
-	assert(isOdd(7) == true);
+	Expect.isTrue(isEven(0));
+	Expect.isFalse(isOdd(0));
+	Expect.isTrue(isEven(4));
+	Expect.isFalse(isOdd(4));
+	Expect.isFalse(isEven(5));
+	Expect.isTrue(isOdd(5));
+	Expect.isTrue(isEven(10));
+	Expect.isTrue(isOdd(7));
 
 	// ---- Forward declare + use before definition ----
-	assert(quad(3) == 12);
-	assert(quad(5) == 20);
-	assert(doubleIt(7) == 14);
+	Expect.intEq(quad(3), 12);
+	Expect.intEq(quad(5), 20);
+	Expect.intEq(doubleIt(7), 14);
 
 	print("PASS: test_forward_decl");
 	return 0;

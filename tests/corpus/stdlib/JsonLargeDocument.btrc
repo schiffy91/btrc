@@ -1,8 +1,7 @@
 /* Closure-sized regression: completion and byte-stable round-trips matter;
  * wall-clock timing intentionally does not form part of the contract. */
-import Library.Core.Text.Strings;
 
-#include <assert.h>
+import Library.Testing;
 
 class JsonClosureFixture {
 	class string storePath(int index) { return "/nix/store/" + Strings.fromInt(index).padLeft(4, '0') + "-semu-runtime-dependency"; }
@@ -32,27 +31,27 @@ class JsonClosureFixture {
 int main() {
 	JSONValue closure = JsonClosureFixture.build(700);
 	string document = closure.document();
-	assert(closure.length == 700);
-	assert(document.length == 635603);
-	assert(document.startsWith("{\n  \"/nix/store/0000-semu-runtime-dependency\": {\n"));
-	assert(document.endsWith("\n}\n"));
-	assert(document.indexOf("/nix/store/0000-semu-runtime-dependency") < document.indexOf("/nix/store/0001-semu-runtime-dependency"));
-	assert(document.indexOf("/nix/store/0001-semu-runtime-dependency") < document.indexOf("/nix/store/0699-semu-runtime-dependency"));
+	Expect.intEq(closure.length, 700);
+	Expect.intEq(document.length, 635603);
+	Expect.isTrue(document.startsWith("{\n  \"/nix/store/0000-semu-runtime-dependency\": {\n"));
+	Expect.isTrue(document.endsWith("\n}\n"));
+	Expect.isTrue(document.indexOf("/nix/store/0000-semu-runtime-dependency") < document.indexOf("/nix/store/0001-semu-runtime-dependency"));
+	Expect.isTrue(document.indexOf("/nix/store/0001-semu-runtime-dependency") < document.indexOf("/nix/store/0699-semu-runtime-dependency"));
 
 	JSONValue prettyRoundTrip = JSONValue.parse(document);
-	assert(!prettyRoundTrip.isError());
-	assert(prettyRoundTrip.length == 700);
-	assert(prettyRoundTrip.document() == document);
+	Expect.isFalse(prettyRoundTrip.isError());
+	Expect.intEq(prettyRoundTrip.length, 700);
+	Expect.strEq(prettyRoundTrip.document(), document);
 	JSONValue last = prettyRoundTrip.get("/nix/store/0699-semu-runtime-dependency");
-	assert(last.get("narSize").asInt() == 1049275);
-	assert(last.get("references").length == 3);
-	assert(last.get("registration").asString().length == 512);
+	Expect.intEq(last.get("narSize").asInt(), 1049275);
+	Expect.intEq(last.get("references").length, 3);
+	Expect.intEq(last.get("registration").asString().length, 512);
 
 	string compact = closure.stringify();
 	JSONValue compactRoundTrip = JSONValue.parse(compact);
-	assert(!compactRoundTrip.isError());
-	assert(compactRoundTrip.stringify() == compact);
-	assert(compactRoundTrip.document() == document);
+	Expect.isFalse(compactRoundTrip.isError());
+	Expect.strEq(compactRoundTrip.stringify(), compact);
+	Expect.strEq(compactRoundTrip.document(), document);
 
 	print(f"entries={closure.length} bytes={document.length}");
 	print("PASS: test_stdlib_json_large_document");

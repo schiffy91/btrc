@@ -1,8 +1,7 @@
 /* Uncompressed BMP 24/32-bit layouts: padding, orientation, alpha, and errors. */
 import Library.Media.Image;
 import Library.System.FileSystem;
-
-#include <assert.h>
+import Library.Testing;
 
 void putU32(Bytes bytes, int offset, long long value) {
 	bytes.set(offset, (int)(value & 255LL));
@@ -22,49 +21,49 @@ int main() {
 
 	/* 3 * 3 bytes rounds to a 12-byte row: three padding bytes per row. */
 	Bytes bottomUp = ImageIO.encodeBmp(opaque, 24, false);
-	assert(bottomUp.length == 54 + 12 * 2);
-	assert(bottomUp.get(22) == 2 && bottomUp.get(23) == 0);
+	Expect.intEq(bottomUp.length, 54 + 12 * 2);
+	Expect.isTrue(bottomUp.get(22) == 2 && bottomUp.get(23) == 0);
 	/* Positive-height BMP stores the bottom logical row first, in BGR order. */
-	assert(bottomUp.get(54) == 130);
-	assert(bottomUp.get(55) == 120);
-	assert(bottomUp.get(56) == 110);
-	assert(bottomUp.get(63) == 0);
-	assert(bottomUp.get(64) == 0);
-	assert(bottomUp.get(65) == 0);
+	Expect.intEq(bottomUp.get(54), 130);
+	Expect.intEq(bottomUp.get(55), 120);
+	Expect.intEq(bottomUp.get(56), 110);
+	Expect.intEq(bottomUp.get(63), 0);
+	Expect.intEq(bottomUp.get(64), 0);
+	Expect.intEq(bottomUp.get(65), 0);
 	ImageLoad bottomDecoded = ImageIO.decodeBmp(bottomUp);
-	assert(bottomDecoded.ok());
-	assert(bottomDecoded.image.diff(opaque).exact());
+	Expect.isTrue(bottomDecoded.ok());
+	Expect.isTrue(bottomDecoded.image.diff(opaque).exact());
 
 	Bytes topDown = ImageIO.encodeBmp(opaque, 24, true);
-	assert(topDown.length == bottomUp.length);
+	Expect.intEq(topDown.length, bottomUp.length);
 	/* -2 as little-endian signed 32-bit height. */
-	assert(topDown.get(22) == 254);
-	assert(topDown.get(23) == 255);
-	assert(topDown.get(24) == 255);
-	assert(topDown.get(25) == 255);
+	Expect.intEq(topDown.get(22), 254);
+	Expect.intEq(topDown.get(23), 255);
+	Expect.intEq(topDown.get(24), 255);
+	Expect.intEq(topDown.get(25), 255);
 	/* Negative-height BMP stores the top logical row first. */
-	assert(topDown.get(54) == 30);
-	assert(topDown.get(55) == 20);
-	assert(topDown.get(56) == 10);
+	Expect.intEq(topDown.get(54), 30);
+	Expect.intEq(topDown.get(55), 20);
+	Expect.intEq(topDown.get(56), 10);
 	ImageLoad topDecoded = ImageIO.decodeBmp(topDown);
-	assert(topDecoded.ok());
-	assert(topDecoded.image.diff(opaque).exact());
+	Expect.isTrue(topDecoded.ok());
+	Expect.isTrue(topDecoded.image.diff(opaque).exact());
 
 	Image alpha = Image(2, 1);
 	alpha.setRGBA(0, 0, 1, 2, 3, 4);
 	alpha.setRGBA(1, 0, 250, 251, 252, 253);
 	Bytes rgba = ImageIO.encodeBmp(alpha, 32);
-	assert(rgba.length == 70 + 8);
-	assert(rgba.get(10) == 70 && rgba.get(14) == 56);
-	assert(rgba.get(30) == 3); // BI_BITFIELDS
-	assert(rgba.get(54) == 0 && rgba.get(55) == 0 && rgba.get(56) == 255);
-	assert(rgba.get(70) == 3 && rgba.get(71) == 2);
-	assert(rgba.get(72) == 1 && rgba.get(73) == 4);
+	Expect.intEq(rgba.length, 70 + 8);
+	Expect.isTrue(rgba.get(10) == 70 && rgba.get(14) == 56);
+	Expect.intEq(rgba.get(30), 3); // BI_BITFIELDS
+	Expect.isTrue(rgba.get(54) == 0 && rgba.get(55) == 0 && rgba.get(56) == 255);
+	Expect.isTrue(rgba.get(70) == 3 && rgba.get(71) == 2);
+	Expect.isTrue(rgba.get(72) == 1 && rgba.get(73) == 4);
 	ImageLoad alphaDecoded = ImageIO.decodeBmp(rgba);
-	assert(alphaDecoded.ok());
-	assert(alphaDecoded.image.diff(alpha).exact());
-	assert(ImageIO.decode(rgba).ok());
-	assert(ImageIO.encodeBmp(alpha, 16).isEmpty());
+	Expect.isTrue(alphaDecoded.ok());
+	Expect.isTrue(alphaDecoded.image.diff(alpha).exact());
+	Expect.isTrue(ImageIO.decode(rgba).ok());
+	Expect.isTrue(ImageIO.encodeBmp(alpha, 16).isEmpty());
 
 	/* macOS sips emits a top-down 32-bit BITMAPV5HEADER with canonical BGRA
      * BI_BITFIELDS masks. It is uncompressed pixel data despite compression=3. */
@@ -83,19 +82,19 @@ int main() {
 	putU32(bitfields, 62, 255LL);        // blue  0x000000ff
 	putU32(bitfields, 66, 4278190080LL); // alpha 0xff000000
 	ImageLoad bitfieldsDecoded = ImageIO.decodeBmp(bitfields);
-	assert(bitfieldsDecoded.ok());
-	assert(bitfieldsDecoded.image.diff(alpha).exact());
+	Expect.isTrue(bitfieldsDecoded.ok());
+	Expect.isTrue(bitfieldsDecoded.image.diff(alpha).exact());
 
 	Bytes alphaBitfields = rgba.slice(0, rgba.length);
 	putU32(alphaBitfields, 30, 6LL); // BI_ALPHABITFIELDS
-	assert(ImageIO.decodeBmp(alphaBitfields).image.diff(alpha).exact());
+	Expect.isTrue(ImageIO.decodeBmp(alphaBitfields).image.diff(alpha).exact());
 
 	Bytes noAlphaMask = rgba.slice(0, rgba.length);
 	putU32(noAlphaMask, 66, 0LL);
 	Image noAlphaExpected = Image(2, 1);
 	noAlphaExpected.setRGBA(0, 0, 1, 2, 3, 255);
 	noAlphaExpected.setRGBA(1, 0, 250, 251, 252, 255);
-	assert(ImageIO.decodeBmp(noAlphaMask).image.diff(noAlphaExpected).exact());
+	Expect.isTrue(ImageIO.decodeBmp(noAlphaMask).image.diff(noAlphaExpected).exact());
 
 	/* A legacy 32-bit BI_RGB file carries BGRX pixels: the reserved byte must
      * not make otherwise valid images transparent. */
@@ -111,8 +110,8 @@ int main() {
 	legacyExpected.setRGBA(0, 0, 1, 2, 3, 255);
 	legacyExpected.setRGBA(1, 0, 250, 251, 252, 255);
 	ImageLoad legacyDecoded = ImageIO.decodeBmp(legacy);
-	assert(legacyDecoded.ok());
-	assert(legacyDecoded.image.diff(legacyExpected).exact());
+	Expect.isTrue(legacyDecoded.ok());
+	Expect.isTrue(legacyDecoded.image.diff(legacyExpected).exact());
 
 	/* BITMAPINFOHEADER stores its three BI_BITFIELDS masks immediately after
      * the 40-byte DIB header. With no alpha mask, the fourth pixel byte is X. */
@@ -124,37 +123,37 @@ int main() {
 	putU32(infoBitfields, 14, 40LL);
 	putU32(infoBitfields, 30, 3LL);
 	ImageLoad infoDecoded = ImageIO.decodeBmp(infoBitfields);
-	assert(infoDecoded.ok());
-	assert(infoDecoded.image.diff(legacyExpected).exact());
+	Expect.isTrue(infoDecoded.ok());
+	Expect.isTrue(infoDecoded.image.diff(legacyExpected).exact());
 	Bytes masksBehindPixels = infoBitfields.slice(0, infoBitfields.length);
 	putU32(masksBehindPixels, 10, 60LL);
-	assert(!ImageIO.decodeBmp(masksBehindPixels).ok());
+	Expect.isFalse(ImageIO.decodeBmp(masksBehindPixels).ok());
 
 	Bytes truncated = rgba.slice(0, rgba.length - 1);
-	assert(!ImageIO.decodeBmp(truncated).ok());
+	Expect.isFalse(ImageIO.decodeBmp(truncated).ok());
 	Bytes compressed = rgba.slice(0, rgba.length);
 	putU32(compressed, 30, 1LL);
-	assert(!ImageIO.decodeBmp(compressed).ok());
+	Expect.isFalse(ImageIO.decodeBmp(compressed).ok());
 	Bytes hugeWidth = rgba.slice(0, rgba.length);
 	putU32(hugeWidth, 18, 2147483647LL);
-	assert(!ImageIO.decodeBmp(hugeWidth).ok());
+	Expect.isFalse(ImageIO.decodeBmp(hugeWidth).ok());
 	Bytes impossibleHeight = rgba.slice(0, rgba.length);
 	putU32(impossibleHeight, 22, 2147483648LL);
-	assert(!ImageIO.decodeBmp(impossibleHeight).ok());
+	Expect.isFalse(ImageIO.decodeBmp(impossibleHeight).ok());
 	Bytes shortDeclaration = rgba.slice(0, rgba.length);
 	putU32(shortDeclaration, 2, 54LL);
-	assert(!ImageIO.decodeBmp(shortDeclaration).ok());
+	Expect.isFalse(ImageIO.decodeBmp(shortDeclaration).ok());
 	Bytes badOffset = rgba.slice(0, rgba.length);
 	putU32(badOffset, 10, 12LL);
-	assert(!ImageIO.decodeBmp(badOffset).ok());
+	Expect.isFalse(ImageIO.decodeBmp(badOffset).ok());
 
 	string dir = FileSystem.tempDir("btrc_image_bmp");
-	assert(FileSystem.isDir(dir));
+	Expect.isTrue(FileSystem.isDir(dir));
 	string path = PathTools.join(dir, "evidence.bmp");
-	assert(ImageIO.saveBmp(alpha, path, 32));
+	Expect.isTrue(ImageIO.saveBmp(alpha, path, 32));
 	ImageLoad loaded = ImageIO.loadBmp(path);
-	assert(loaded.ok());
-	assert(loaded.image.diff(alpha).exact());
+	Expect.isTrue(loaded.ok());
+	Expect.isTrue(loaded.image.diff(alpha).exact());
 	FileSystem.removeRecursive(dir);
 
 	print("PASS: test_stdlib_image_bmp");

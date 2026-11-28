@@ -5,7 +5,7 @@
  * payload-store restrictions are checked by test_rich_enum_payload_borrows.py;
  * rebinding an external payload owner remains a separate lifetime gap. */
 
-#include <assert.h>
+import Library.Testing;
 
 interface INamed {
 	string name();
@@ -61,10 +61,10 @@ int main() {
 		Outcome scoped = child.id > 0 ? Outcome.Detached(inner) : Outcome.Count(0);
 		kept = detachedChild(scoped);
 		Probe read = scoped.data.Detached.child;
-		assert(read.id == 9);
+		Expect.isTrue(read.id == 9);
 	}
-	assert(kept.id == 9);
-	assert(detachedChild(Outcome.Detached(child)).id == 42);
+	Expect.isTrue(kept.id == 9);
+	Expect.isTrue(detachedChild(Outcome.Detached(child)).id == 42);
 	print(f"kept={kept.id} batch={batch.data.Batch.probes.get(1).id} text={text.data.Label.text}");
 
 	print("PASS: test_rich_enum_borrowed_payloads");

@@ -1,23 +1,25 @@
 /* Runtime-helper boundary and UTF-8 validity behavior through public methods. */
 
-int main() {
-	assert("abc".find("", 3) == 3);
-	assert("abc".find("a", -20) == 0);
-	assert("abc".find("", 4) == -1);
+import Library.Testing;
 
-	assert("abc".substring(-10, 2147483647) == "abc");
-	assert("ab".repeat(-4) == "");
+int main() {
+	Expect.intEq("abc".find("", 3), 3);
+	Expect.intEq("abc".find("a", -20), 0);
+	Expect.intEq("abc".find("", 4), -1);
+
+	Expect.strEq("abc".substring(-10, 2147483647), "abc");
+	Expect.strEq("ab".repeat(-4), "");
 
 	string accented = "\xc3\xa9\x61\x42";
-	assert(accented.toUpper() == "\xc3\xa9\x41\x42");
-	assert(accented.swapCase() == "\xc3\xa9\x41\x62");
+	Expect.strEq(accented.toUpper(), "\xc3\xa9\x41\x42");
+	Expect.strEq(accented.swapCase(), "\xc3\xa9\x41\x62");
 
 	/* Invalid UTF-8 bytes are each one replacement-like character rather than
      * being silently mistaken for a valid multi-byte scalar. */
-	assert("\xc0\xaf".charLen() == 2);       // overlong encoding
-	assert("\xe2\x82".charLen() == 2);       // truncated sequence
-	assert("\xed\xa0\x80".charLen() == 3);   // encoded surrogate
-	assert("\xf0\x9f\x98\x80".charLen() == 1);
+	Expect.intEq("\xc0\xaf".charLen(), 2);       // overlong encoding
+	Expect.intEq("\xe2\x82".charLen(), 2);       // truncated sequence
+	Expect.intEq("\xed\xa0\x80".charLen(), 3);   // encoded surrogate
+	Expect.intEq("\xf0\x9f\x98\x80".charLen(), 1);
 
 	print("PASS: test_string_runtime_hardening");
 	return 0;

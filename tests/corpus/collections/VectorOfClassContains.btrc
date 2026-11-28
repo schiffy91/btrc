@@ -2,7 +2,8 @@
  * class instances. A pushed instance is found by identity; a distinct,
  * never-pushed instance is not (indexOf == -1). */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 class Person {
@@ -22,17 +23,17 @@ int main() {
 	v.push(p2);
 
 	/* the exact stored instances are found by identity */
-	assert(v.contains(p1));
-	assert(v.contains(p2));
-	assert(v.indexOf(p1) == 0);
-	assert(v.indexOf(p2) == 1);
+	Expect.isTrue(v.contains(p1));
+	Expect.isTrue(v.contains(p2));
+	Expect.intEq(v.indexOf(p1), 0);
+	Expect.intEq(v.indexOf(p2), 1);
 
 	/* a different instance (even with the same field values) is NOT contained */
 	Person other = new Person("Alice", 30);
-	assert(!v.contains(other));
-	assert(v.indexOf(other) == -1);
+	Expect.isFalse(v.contains(other));
+	Expect.intEq(v.indexOf(other), -1);
 
-	assert(v.length == 2);
+	Expect.intEq(v.length, 2);
 
 	delete other;
 	v.free();

@@ -1,6 +1,6 @@
 // Named arguments to a METHOD on a `new`-allocated heap object (pointer self),
 // with defaulted params skipped/reordered.
-#include <assert.h>
+import Library.Testing;
 
 class Box {
 	public int v;
@@ -19,13 +19,13 @@ int main() {
 	Box b = new Box();
 
 	// named args reversed on a heap receiver
-	assert(b.set(hi=3, lo=2) == 203);
-	assert(b.v == 203);
+	Expect.intEq(b.set(hi=3, lo=2), 203);
+	Expect.intEq(b.v, 203);
 
 	// named skipping a defaulted middle param
-	assert(b.span(1, c=4) == 421);
+	Expect.intEq(b.span(1, c=4), 421);
 	// all named, scrambled
-	assert(b.span(c=5, a=6, b=7) == 576);
+	Expect.intEq(b.span(c=5, a=6, b=7), 576);
 
 	delete b;
 

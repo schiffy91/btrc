@@ -3,7 +3,7 @@
  * arguments into the reference graph, so an a<->b cycle formed via
  * Holder<Node>.val is reclaimed at scope exit (unlike a collection-held cycle,
  * which leaks). */
-#include <assert.h>
+import Library.Testing;
 
 int nodeCount = 0;
 
@@ -30,16 +30,16 @@ int main() {
 	{
 		Node a = new Node(1);
 		Node b = new Node(2);
-		assert(nodeCount == 2);
+		Expect.intEq(nodeCount, 2);
 
 		// Cycle via the generic field: a.link.val -> b, b.link.val -> a.
 		a.link.val = b;
 		b.link.val = a;
-		assert(a.link.val.id == 2);
-		assert(b.link.val.id == 1);
+		Expect.intEq(a.link.val.id, 2);
+		Expect.intEq(b.link.val.id, 1);
 		// scope exit: the generic-mediated cycle is detected and collected.
 	}
-	assert(nodeCount == 0);
+	Expect.intEq(nodeCount, 0);
 
 	print("PASS: test_cycle_via_generic");
 	return 0;

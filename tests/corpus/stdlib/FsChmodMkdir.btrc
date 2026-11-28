@@ -2,43 +2,42 @@
  * over a populated dir (excluding '.'/'..'), and FileSystem.realPath of a
  * created file. Hermetic: everything under a fresh temp dir, removed at the end. */
 import Library.System.FileSystem;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_fs_chmod");
-	assert(FileSystem.isDir(dir));
+	Expect.isTrue(FileSystem.isDir(dir));
 
 	// mkdir a single subdirectory (mode 0755 == 493) returns 0 on success.
 	string sub = PathTools.join(dir, "sub");
-	assert(FileSystem.mkdir(sub, 0o755) == 0);
-	assert(FileSystem.isDir(sub));
+	Expect.intEq(FileSystem.mkdir(sub, 0o755), 0);
+	Expect.isTrue(FileSystem.isDir(sub));
 
 	// Put one file inside it.
 	string filePath = PathTools.join(sub, "data.txt");
-	assert(FileSystem.writeText(filePath, "hi"));
-	assert(FileSystem.isFile(filePath));
+	Expect.isTrue(FileSystem.writeText(filePath, "hi"));
+	Expect.isTrue(FileSystem.isFile(filePath));
 
 	// Directory.entries lists exactly the one file, never '.'/'..'.
 	Directory d = Directory(sub);
 	Vector<string> entries = d.entries();
-	assert(entries.length == 1);
-	assert(entries.get(0) == "data.txt");
-	assert(!entries.contains("."));
-	assert(!entries.contains(".."));
+	Expect.intEq(entries.length, 1);
+	Expect.strEq(entries.get(0), "data.txt");
+	Expect.isFalse(entries.contains("."));
+	Expect.isFalse(entries.contains(".."));
 
 	// chmod to 0644 (== 420) returns 0 on success.
-	assert(FileSystem.chmod(filePath, 0o644) == 0);
+	Expect.intEq(FileSystem.chmod(filePath, 0o644), 0);
 
 	// realPath of the created file resolves to an absolute path ending in the
 	// file name (the temp dir may itself be a symlink, so only check the tail).
 	string real = FileSystem.realPath(filePath);
-	assert(!real.isEmpty());
-	assert(PathTools.isAbsolute(real));
-	assert(real.endsWith("data.txt"));
+	Expect.isFalse(real.isEmpty());
+	Expect.isTrue(PathTools.isAbsolute(real));
+	Expect.isTrue(real.endsWith("data.txt"));
 
 	FileSystem.removeRecursive(dir);
-	assert(!FileSystem.exists(dir));
+	Expect.isFalse(FileSystem.exists(dir));
 
 	print("PASS: test_stdlib_fs_chmod_mkdir");
 	return 0;

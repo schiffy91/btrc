@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 enum Color {
 	RED,
@@ -17,21 +17,21 @@ int main() {
 	int r = RED;
 	int g = GREEN;
 	int b = BLUE;
-	assert(r == 0);
-	assert(g == 1);
-	assert(b == 2);
+	Expect.isTrue(r == 0);
+	Expect.isTrue(g == 1);
+	Expect.isTrue(b == 2);
 
 	// Explicit enum values
-	assert(OK == 200);
-	assert(NOT_FOUND == 404);
-	assert(ERROR == 500);
+	Expect.isTrue(OK == 200);
+	Expect.isTrue(NOT_FOUND == 404);
+	Expect.isTrue(ERROR == 500);
 
 	// Enum in conditions
 	int status = OK;
 	if (status == OK) {
-		assert(true);
+		Expect.isTrue(true);
 	} else {
-		assert(false);
+		Expect.fail();
 	}
 
 	// Enum in switch
@@ -42,7 +42,7 @@ int main() {
 		case GREEN: result = 2; break;
 		case BLUE: result = 3; break;
 	}
-	assert(result == 2);
+	Expect.isTrue(result == 2);
 
 	printf("PASS: test_enums\n");
 	return 0;

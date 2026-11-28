@@ -2,7 +2,8 @@
  * must reset BOTH head and tail to null. These are the classic
  * `if (prev != null) ... else ...` branches in popBack/popFront. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -10,24 +11,24 @@ int main() {
 
 	/* push one, pop from back -> empty, head=tail=null */
 	l.pushBack(5);
-	assert(l.length == 1);
-	assert(l.popBack() == 5);
-	assert(l.isEmpty());
-	assert(l.length == 0);
+	Expect.intEq(l.length, 1);
+	Expect.intEq(l.popBack(), 5);
+	Expect.isTrue(l.isEmpty());
+	Expect.intEq(l.length, 0);
 
 	/* push one via front, pop from front -> empty again */
 	l.pushFront(7);
-	assert(l.front() == 7);
-	assert(l.back() == 7);
-	assert(l.popFront() == 7);
-	assert(l.length == 0);
-	assert(l.isEmpty());
+	Expect.intEq(l.front(), 7);
+	Expect.intEq(l.back(), 7);
+	Expect.intEq(l.popFront(), 7);
+	Expect.intEq(l.length, 0);
+	Expect.isTrue(l.isEmpty());
 
 	/* push one again: head and tail must both point at the lone node */
 	l.pushBack(9);
-	assert(l.front() == 9);
-	assert(l.back() == 9);
-	assert(l.length == 1);
+	Expect.intEq(l.front(), 9);
+	Expect.intEq(l.back(), 9);
+	Expect.intEq(l.length, 1);
 
 	l.free();
 	printf("PASS: test_list_single_node\n");

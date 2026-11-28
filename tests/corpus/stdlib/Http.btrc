@@ -11,93 +11,91 @@ import Library.Net.HTTP.HTTPResponseHeaders;
 import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPRequest;
 import Library.Net.HTTP.HTTPResponse;
-import Library.Core.Text.Strings;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// --- HTTPResponse builders: status + content type + body ---
 	HTTPResponse ok = HTTPResponse.text("hi");
-	assert(ok.status == 200);
-	assert(ok.contentType == "text/plain; charset=utf-8");
-	assert(ok.body == "hi");
+	Expect.intEq(ok.status, 200);
+	Expect.strEq(ok.contentType, "text/plain; charset=utf-8");
+	Expect.strEq(ok.body, "hi");
 
 	HTTPResponse htmlResp = HTTPResponse.html("<h1>x</h1>");
-	assert(htmlResp.contentType == "text/html; charset=utf-8");
+	Expect.strEq(htmlResp.contentType, "text/html; charset=utf-8");
 
 	HTTPResponse jsonResp = HTTPResponse.json("{}");
-	assert(jsonResp.contentType == "application/json; charset=utf-8");
+	Expect.strEq(jsonResp.contentType, "application/json; charset=utf-8");
 
 	HTTPResponse nf = HTTPResponse.notFound();
-	assert(nf.status == 404);
+	Expect.intEq(nf.status, 404);
 
 	HTTPResponse err = HTTPResponse.error(500, "boom");
-	assert(err.status == 500);
-	assert(err.body == "boom");
+	Expect.intEq(err.status, 500);
+	Expect.strEq(err.body, "boom");
 
 	// addHeader is chainable and accumulates extra headers.
 	HTTPResponse withHdr = HTTPResponse.text("x").addHeader("X-Test: 1");
-	assert(withHdr.extraHeaders.length == 1);
-	assert(HTTPResponseHeaders.reserved("cOnTeNt-LeNgTh"));
-	assert(HTTPResponseHeaders.reserved("CACHE-control"));
-	assert(HTTPResponseHeaders.reserved("Keep-Alive"));
-	assert(HTTPResponseHeaders.reserved("Proxy-Authenticate"));
-	assert(HTTPResponseHeaders.reserved("Proxy-Authorization"));
-	assert(HTTPResponseHeaders.reserved("TE"));
-	assert(HTTPResponseHeaders.reserved("Trailer"));
-	assert(HTTPResponseHeaders.reserved("Upgrade"));
-	assert(!HTTPResponseHeaders.reserved("X-Test"));
+	Expect.intEq(withHdr.extraHeaders.length, 1);
+	Expect.isTrue(HTTPResponseHeaders.reserved("cOnTeNt-LeNgTh"));
+	Expect.isTrue(HTTPResponseHeaders.reserved("CACHE-control"));
+	Expect.isTrue(HTTPResponseHeaders.reserved("Keep-Alive"));
+	Expect.isTrue(HTTPResponseHeaders.reserved("Proxy-Authenticate"));
+	Expect.isTrue(HTTPResponseHeaders.reserved("Proxy-Authorization"));
+	Expect.isTrue(HTTPResponseHeaders.reserved("TE"));
+	Expect.isTrue(HTTPResponseHeaders.reserved("Trailer"));
+	Expect.isTrue(HTTPResponseHeaders.reserved("Upgrade"));
+	Expect.isFalse(HTTPResponseHeaders.reserved("X-Test"));
 
 	// --- HTTPRequest parsing: request line, path/query split, headers, body ---
 	HTTPServer parser = HTTPServer(0);
 	string raw = "POST /submit?x=1&y=2 HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nhello";
 	HTTPRequest req = parser.parse(raw);
-	assert(req.method == "POST");
-	assert(req.isPost());
-	assert(!req.isGet());
-	assert(req.path == "/submit");
-	assert(req.query == "x=1&y=2");
-	assert(req.header("host") == "localhost");      // header names lower-cased
-	assert(req.header("content-type") == "text/plain");
-	assert(req.body == "hello");
-	assert(req.header("missing") == "");            // absent header -> ""
+	Expect.strEq(req.method, "POST");
+	Expect.isTrue(req.isPost());
+	Expect.isFalse(req.isGet());
+	Expect.strEq(req.path, "/submit");
+	Expect.strEq(req.query, "x=1&y=2");
+	Expect.strEq(req.header("host"), "localhost");      // header names lower-cased
+	Expect.strEq(req.header("content-type"), "text/plain");
+	Expect.strEq(req.body, "hello");
+	Expect.strEq(req.header("missing"), "");            // absent header -> ""
 
 	// A GET with no query string: path is whole target, query is "".
 	HTTPRequest get = parser.parse("GET /index.html HTTP/1.1\r\nHost: a\r\n\r\n");
-	assert(get.isGet());
-	assert(get.path == "/index.html");
-	assert(get.query == "");
+	Expect.isTrue(get.isGet());
+	Expect.strEq(get.path, "/index.html");
+	Expect.strEq(get.query, "");
 
 	// Empty request parses to defaults, not a crash.
 	HTTPRequest empty = parser.parse("");
-	assert(empty.method == "GET");
-	assert(empty.path == "/");
+	Expect.strEq(empty.method, "GET");
+	Expect.strEq(empty.path, "/");
 
 	// --- Content-Length scan (HTTPFraming owns it) ---
 	string head = "GET / HTTP/1.1\r\nContent-Length: 42\r\n\r\n";
 	int he = Strings.find(head, "\r\n\r\n", 0);
-	assert(HTTPFraming.contentLength(head.substring(0, he)) == 42);
+	Expect.intEq(HTTPFraming.contentLength(head.substring(0, he)), 42);
 	string headPrefixed = "GET / HTTP/1.1\r\nX-Content-Length: 999\r\nContent-Length: 7\r\n\r\n";
 	int prefixedEnd = Strings.find(headPrefixed, "\r\n\r\n", 0);
-	assert(HTTPFraming.contentLength(headPrefixed.substring(0, prefixedEnd)) == 7);
+	Expect.intEq(HTTPFraming.contentLength(headPrefixed.substring(0, prefixedEnd)), 7);
 	// No Content-Length header -> -1.
 	string head2 = "GET / HTTP/1.1\r\nHost: a\r\n\r\n";
 	int he2 = Strings.find(head2, "\r\n\r\n", 0);
-	assert(HTTPFraming.contentLength(head2.substring(0, he2)) == -1);
+	Expect.intEq(HTTPFraming.contentLength(head2.substring(0, he2)), -1);
 
 	// --- reason phrases ---
-	assert(HTTPStatus.reason(200) == "OK");
-	assert(HTTPStatus.reason(201) == "Created");
-	assert(HTTPStatus.reason(404) == "Not Found");
-	assert(HTTPStatus.reason(500) == "Internal Server Error");
-	assert(HTTPStatus.reason(302) == "Found");          // 3xx no longer "OK"
-	assert(HTTPStatus.reason(999) == "");               // unknown -> generic/empty
+	Expect.strEq(HTTPStatus.reason(200), "OK");
+	Expect.strEq(HTTPStatus.reason(201), "Created");
+	Expect.strEq(HTTPStatus.reason(404), "Not Found");
+	Expect.strEq(HTTPStatus.reason(500), "Internal Server Error");
+	Expect.strEq(HTTPStatus.reason(302), "Found");          // 3xx no longer "OK"
+	Expect.strEq(HTTPStatus.reason(999), "");               // unknown -> generic/empty
 
 	// --- HTTPClientResponse.ok() reflects 2xx ---
-	assert(HTTPClientResponse(200, "x", "").ok());
-	assert(HTTPClientResponse(204, "", "").ok());
-	assert(!HTTPClientResponse(404, "", "").ok());
-	assert(!HTTPClientResponse(0, "", "curl failed").ok());
+	Expect.isTrue(HTTPClientResponse(200, "x", "").ok());
+	Expect.isTrue(HTTPClientResponse(204, "", "").ok());
+	Expect.isFalse(HTTPClientResponse(404, "", "").ok());
+	Expect.isFalse(HTTPClientResponse(0, "", "curl failed").ok());
 
 	print("PASS");
 	return 0;

@@ -2,7 +2,8 @@
  * other map's values, and new keys are added. Only one thin merge test
  * existed. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -12,15 +13,15 @@ int main() {
 	a.merge(b);
 
 	/* x kept, y overwritten by b's value, z added */
-	assert(a.length == 3);
-	assert(a.get("x") == 1);
-	assert(a.get("y") == 20);
-	assert(a.get("z") == 30);
+	Expect.intEq(a.length, 3);
+	Expect.intEq(a.get("x"), 1);
+	Expect.intEq(a.get("y"), 20);
+	Expect.intEq(a.get("z"), 30);
 
 	/* the source map b is unchanged */
-	assert(b.length == 2);
-	assert(b.get("y") == 20);
-	assert(b.get("z") == 30);
+	Expect.intEq(b.length, 2);
+	Expect.intEq(b.get("y"), 20);
+	Expect.intEq(b.get("z"), 30);
 
 	a.free();
 	b.free();

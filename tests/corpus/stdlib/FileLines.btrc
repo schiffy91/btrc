@@ -4,75 +4,73 @@
  * Hermetic: a single temp file under a fresh temp dir, removed at the end. */
 import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
-import Library.Core.Text.Strings;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_file_lines");
-	assert(FileSystem.isDir(dir));
+	Expect.isTrue(FileSystem.isDir(dir));
 	string path = PathTools.join(dir, "lines.txt");
 
 	// Write three lines; writeLine returns true on success.
 	File w = File(path, "w");
-	assert(w.ok());
-	assert(w.writeLine("first"));
-	assert(w.writeLine("second"));
-	assert(w.writeLine("third"));
-	assert(w.flush());
-	assert(w.close());
+	Expect.isTrue(w.ok());
+	Expect.isTrue(w.writeLine("first"));
+	Expect.isTrue(w.writeLine("second"));
+	Expect.isTrue(w.writeLine("third"));
+	Expect.isTrue(w.flush());
+	Expect.isTrue(w.close());
 
 	// readLine strips the trailing newline.
 	File r = File(path, "r");
-	assert(r.ok());
-	assert(r.readLine() == "first");
-	assert(r.readLine() == "second");
-	assert(r.readLine() == "third");
+	Expect.isTrue(r.ok());
+	Expect.strEq(r.readLine(), "first");
+	Expect.strEq(r.readLine(), "second");
+	Expect.strEq(r.readLine(), "third");
 	// After the last line, readLine returns "" and eof() is true.
-	assert(r.readLine() == "");
-	assert(r.eof());
+	Expect.strEq(r.readLine(), "");
+	Expect.isTrue(r.eof());
 	r.close();
 
 	// readLines returns one entry per line, newlines stripped.
 	File rl = File(path, "r");
 	Vector<string> all = rl.readLines();
 	rl.close();
-	assert(all.length == 3);
-	assert(all.get(0) == "first");
-	assert(all.get(1) == "second");
-	assert(all.get(2) == "third");
+	Expect.intEq(all.length, 3);
+	Expect.strEq(all.get(0), "first");
+	Expect.strEq(all.get(1), "second");
+	Expect.strEq(all.get(2), "third");
 
 	// readLine strips CR before LF, as readLineBounded does; a lone CR and a
 	// CR at EOF are payload.
-	assert(Path.writeAll(path, "dos\r\nmid\rdle\r\n\r\ntail\r"));
+	Expect.isTrue(Path.writeAll(path, "dos\r\nmid\rdle\r\n\r\ntail\r"));
 	File crlf = File(path, "r");
-	assert(crlf.readLine() == "dos");
-	assert(crlf.readLine() == "mid\rdle");
-	assert(crlf.readLine() == "");
-	assert(crlf.readLine() == "tail\r");
+	Expect.strEq(crlf.readLine(), "dos");
+	Expect.strEq(crlf.readLine(), "mid\rdle");
+	Expect.strEq(crlf.readLine(), "");
+	Expect.strEq(crlf.readLine(), "tail\r");
 	crlf.close();
 
 	string longLine = Strings.repeat("0123456789", 900);
-	assert(Path.writeAll(path, longLine + "\nshort\n\n"));
+	Expect.isTrue(Path.writeAll(path, longLine + "\nshort\n\n"));
 	File longReader = File(path, "r");
-	assert(longReader.readLine() == longLine);
-	assert(longReader.readLine() == "short");
-	assert(longReader.readLine() == "");
-	assert(longReader.readLine() == "");
-	assert(longReader.eof());
-	assert(!longReader.failed());
-	assert(longReader.close());
+	Expect.strEq(longReader.readLine(), longLine);
+	Expect.strEq(longReader.readLine(), "short");
+	Expect.strEq(longReader.readLine(), "");
+	Expect.strEq(longReader.readLine(), "");
+	Expect.isTrue(longReader.eof());
+	Expect.isFalse(longReader.failed());
+	Expect.isTrue(longReader.close());
 
 	File linesReader = File(path, "r");
 	Vector<string> longLines = linesReader.readLines();
-	assert(longLines.length == 3);
-	assert(longLines.get(0) == longLine);
-	assert(longLines.get(1) == "short");
-	assert(longLines.get(2) == "");
-	assert(linesReader.close());
+	Expect.intEq(longLines.length, 3);
+	Expect.strEq(longLines.get(0), longLine);
+	Expect.strEq(longLines.get(1), "short");
+	Expect.strEq(longLines.get(2), "");
+	Expect.isTrue(linesReader.close());
 
 	FileSystem.removeRecursive(dir);
-	assert(!FileSystem.exists(dir));
+	Expect.isFalse(FileSystem.exists(dir));
 
 	print("PASS: test_stdlib_file_lines");
 	return 0;

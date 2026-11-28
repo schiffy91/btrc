@@ -1,6 +1,6 @@
 // Test that lambdas can access global variables
 
-#include <assert.h>
+import Library.Testing;
 
 int counter = 0;
 
@@ -9,14 +9,14 @@ int main() {
 
 	// Lambda accessing global variable
 	nums.forEach(void function(int x) { counter += x; });
-	assert(counter == 15);
+	Expect.intEq(counter, 15);
 
 	// Lambda accessing global in filter
 	counter = 3;
 	Vector<int> filtered = nums.filter(bool function(int x) { return x > counter; });
-	assert(filtered.length == 2);
-	assert(filtered.get(0) == 4);
-	assert(filtered.get(1) == 5);
+	Expect.intEq(filtered.length, 2);
+	Expect.intEq(filtered.get(0), 4);
+	Expect.intEq(filtered.get(1), 5);
 
 	delete filtered;
 	delete nums;

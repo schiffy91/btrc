@@ -4,21 +4,20 @@
 import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
 import Library.System.Process;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_io_read");
-	assert(FileSystem.isDir(dir));
+	Expect.isTrue(FileSystem.isDir(dir));
 	string path = PathTools.join(dir, "data.txt");
 
 	/* Small file round-trip. */
 	Path.writeAll(path, "hello read\n");
 	File small = File(path);
-	assert(small.ok());
+	Expect.isTrue(small.ok());
 	string content = small.read();
 	small.close();
-	assert(content == "hello read\n");
+	Expect.strEq(content, "hello read\n");
 	print(f"small file len={content.length}");
 
 	/* File bigger than the initial 4096-byte buffer exercises growth. */
@@ -28,8 +27,8 @@ int main() {
 	File bigFile = File(path);
 	string bigBack = bigFile.read();
 	bigFile.close();
-	assert(bigBack.length == 10000);
-	assert(bigBack == big);
+	Expect.intEq(bigBack.length, 10000);
+	Expect.strEq(bigBack, big);
 	print(f"big file len={bigBack.length}");
 
 	/* Empty file reads as "". */
@@ -37,13 +36,13 @@ int main() {
 	File empty = File(path);
 	string none = empty.read();
 	empty.close();
-	assert(none == "");
+	Expect.strEq(none, "");
 	print("empty file reads empty");
 
 	/* Unopened file reads as "". */
 	File missing = File(PathTools.join(dir, "no_such_file"));
-	assert(!missing.ok());
-	assert(missing.read() == "");
+	Expect.isFalse(missing.ok());
+	Expect.strEq(missing.read(), "");
 	print("missing file reads empty");
 
 	/* Non-seekable stream: wrap a popen pipe with setHandle and read it all.
@@ -51,16 +50,16 @@ int main() {
      * same to sh and to cmd.exe, Windows' popen shell (whose CRLF the text-mode
      * pipe reads back as LF). */
 	FILE* h = popen("echo line one&& echo line two", "r");
-	assert(h != NULL);
+	Expect.isTrue(h != NULL);
 	File pipe = File("");
 	pipe.setHandle(h);
 	string piped = pipe.read();
-	assert(piped == "line one\nline two\n");
-	assert(pclose(h) == 0);
+	Expect.strEq(piped, "line one\nline two\n");
+	Expect.intEq(pclose(h), 0);
 	print(f"pipe read len={piped.length}");
 
 	FileSystem.removeRecursive(dir);
-	assert(!FileSystem.exists(dir));
+	Expect.isFalse(FileSystem.exists(dir));
 
 	print("PASS: test_stdlib_io_read");
 	return 0;

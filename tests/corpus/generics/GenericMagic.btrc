@@ -1,8 +1,7 @@
 /* Test that __btrc_eq/__btrc_lt/__btrc_gt resolve correctly
  * for user-defined generic classes (int and string variants). */
 
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Bag<T> {
 	public T* data;
@@ -62,10 +61,10 @@ int main() {
 	ints.add(3);
 	ints.add(8);
 	ints.add(1);
-	assert(ints.contains(3));
-	assert(!ints.contains(99));
-	assert(ints.min() == 1);
-	assert(ints.max() == 8);
+	Expect.isTrue(ints.contains(3));
+	Expect.isFalse(ints.contains(99));
+	Expect.intEq(ints.min(), 1);
+	Expect.intEq(ints.max(), 8);
 	ints.free();
 	print("PASS int bag");
 
@@ -74,10 +73,10 @@ int main() {
 	strs.add("cherry");
 	strs.add("apple");
 	strs.add("banana");
-	assert(strs.contains("apple"));
-	assert(!strs.contains("grape"));
-	assert(strcmp(strs.min(), "apple") == 0);
-	assert(strcmp(strs.max(), "cherry") == 0);
+	Expect.isTrue(strs.contains("apple"));
+	Expect.isFalse(strs.contains("grape"));
+	Expect.strEq(strs.min(), "apple");
+	Expect.strEq(strs.max(), "cherry");
 	strs.free();
 	print("PASS string bag");
 

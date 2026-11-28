@@ -3,12 +3,11 @@
  * point most callers use is never invoked. Hermetic: a fresh temp dir with two
  * known files, removed at the end. ('.' and '..' are filtered by entries().) */
 import Library.System.FileSystem;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_listdir");
-	assert(FileSystem.isDir(dir));
+	Expect.isTrue(FileSystem.isDir(dir));
 
 	FileSystem.writeText(PathTools.join(dir, "a.txt"), "A");
 	FileSystem.writeText(PathTools.join(dir, "b.txt"), "B");
@@ -20,18 +19,18 @@ int main() {
 	int matched = 0;
 	for name in entries {
 		if (name == "a.txt" || name == "b.txt") { matched++; }
-		assert(name != ".");
-		assert(name != "..");
+		Expect.strNe(name, ".");
+		Expect.strNe(name, "..");
 	}
-	assert(matched == 2);
-	assert(entries.length == 2);
+	Expect.intEq(matched, 2);
+	Expect.intEq(entries.length, 2);
 
 	/* listDir of a non-existent path is empty (opendir fails -> empty Vector). */
 	Vector<string> missing = FileSystem.listDir(PathTools.join(dir, "nope"));
-	assert(missing.length == 0);
+	Expect.intEq(missing.length, 0);
 
 	FileSystem.removeRecursive(dir);
-	assert(!FileSystem.exists(dir));
+	Expect.isFalse(FileSystem.exists(dir));
 
 	print("PASS: test_stdlib_fs_listdir");
 	return 0;

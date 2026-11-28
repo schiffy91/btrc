@@ -1,7 +1,7 @@
 /* JSON output preserves valid UTF-8 and replaces each malformed input byte
  * independently with U+FFFD. */
 
-#include <assert.h>
+import Library.Testing;
 
 class JsonUtf8Fixture {
 	class string bytes(Vector<int> values) {
@@ -16,14 +16,13 @@ class JsonUtf8Fixture {
 		string malformed = JsonUtf8Fixture.bytes(values);
 		string encoded = "\"" + expected + "\"";
 		JSONValue value = JSONValue.makeString(malformed);
-		assert(value.stringify() == encoded);
-		assert(value.stringifyPretty() == encoded);
-		assert(value.document() == encoded + "\n");
-
+		Expect.strEq(value.stringify(), encoded);
+		Expect.strEq(value.stringifyPretty(), encoded);
+		Expect.strEq(value.document(), encoded + "\n");
 		JSONValue roundtrip = JSONValue.parse(encoded);
-		assert(roundtrip.isString());
-		assert(roundtrip.asString() == expected);
-		assert(roundtrip.stringify() == encoded);
+		Expect.isTrue(roundtrip.isString());
+		Expect.strEq(roundtrip.asString(), expected);
+		Expect.strEq(roundtrip.stringify(), encoded);
 	}
 }
 
@@ -38,7 +37,7 @@ int main() {
 		0xf0, 0x90, 0x80, 0x80,
 		0xf4, 0x8f, 0xbf, 0xbf
 	]);
-	assert(JSONValue.makeString(valid).stringify() == "\"" + valid + "\"");
+	Expect.strEq(JSONValue.makeString(valid).stringify(), "\"" + valid + "\"");
 
 	JsonUtf8Fixture.expectRepair([0x80], replacement);
 	JsonUtf8Fixture.expectRepair([0xc0, 0xaf], replacement + replacement);
@@ -55,16 +54,16 @@ int main() {
 
 	JSONValue object = JSONValue.makeObject();
 	object.set(malformedKey, JSONValue.makeString(malformedValue));
-	assert(object.stringify() == objectText);
-	assert(JSONValue.parse(objectText).stringify() == objectText);
+	Expect.strEq(object.stringify(), objectText);
+	Expect.strEq(JSONValue.parse(objectText).stringify(), objectText);
 
 	StringBuilder rawJson = StringBuilder();
 	rawJson.appendChar((char)34);
 	rawJson.append(malformedValue);
 	rawJson.appendChar((char)34);
 	JSONValue parsedMalformed = JSONValue.parse(rawJson.toString());
-	assert(parsedMalformed.isString());
-	assert(parsedMalformed.stringify() == "\"" + repairedValue + "\"");
+	Expect.isTrue(parsedMalformed.isString());
+	Expect.strEq(parsedMalformed.stringify(), "\"" + repairedValue + "\"");
 
 	print("PASS: test_stdlib_json_utf8");
 	return 0;

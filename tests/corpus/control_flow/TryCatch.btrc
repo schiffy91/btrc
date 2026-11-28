@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 void risky(int x) {
 	if (x < 0) {
@@ -14,7 +14,7 @@ int main() {
 	} catch (string e) {
 		caught = 1;
 	}
-	assert(caught == 1);
+	Expect.intEq(caught, 1);
 
 	// No throw path
 	int reached = 0;
@@ -23,7 +23,7 @@ int main() {
 	} catch (string e) {
 		reached = 0;
 	}
-	assert(reached == 1);
+	Expect.intEq(reached, 1);
 
 	// Function throw
 	int funcCaught = 0;
@@ -33,7 +33,7 @@ int main() {
 	} catch (string e) {
 		funcCaught = 1;
 	}
-	assert(funcCaught == 1);
+	Expect.intEq(funcCaught, 1);
 
 	// Nested
 	int innerCaught = 0;
@@ -48,8 +48,8 @@ int main() {
 	} catch (string e) {
 		outerCaught = 1;
 	}
-	assert(innerCaught == 1);
-	assert(outerCaught == 1);
+	Expect.intEq(innerCaught, 1);
+	Expect.intEq(outerCaught, 1);
 
 	print("PASS: test_try_catch");
 	return 0;

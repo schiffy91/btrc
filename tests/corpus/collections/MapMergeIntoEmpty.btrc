@@ -3,7 +3,8 @@
  * keys and values, stay independent of the source afterwards, and keep
  * working through removals (backward-shift) and growth. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 class Box {
@@ -18,20 +19,20 @@ int main() {
 
 	Map<string, Box> copy = {};
 	copy.merge(source);
-	assert(copy.length == 99);
-	assert(!copy.has("k7"));
-	assert(copy.get("k42").v == 42);
+	Expect.intEq(copy.length, 99);
+	Expect.isFalse(copy.has("k7"));
+	Expect.intEq(copy.get("k42").v, 42);
 
 	/* the copy and the source change independently */
 	copy.remove("k3");
 	copy.put("extra", Box(1000));
 	source.put("k3", Box(-3));
 	source.remove("k50");
-	assert(copy.length == 99);
-	assert(!copy.has("k3"));
-	assert(copy.has("k50"));
-	assert(source.get("k3").v == -3);
-	assert(source.length == 98);
+	Expect.intEq(copy.length, 99);
+	Expect.isFalse(copy.has("k3"));
+	Expect.isTrue(copy.has("k50"));
+	Expect.intEq(source.get("k3").v, -3);
+	Expect.intEq(source.length, 98);
 
 	/* values survive the source going away */
 	source.free();
@@ -40,28 +41,28 @@ int main() {
 		string key = f"k{i}";
 		if (copy.has(key)) { total = total + copy.get(key).v; }
 	}
-	assert(total == 4950 - 7 - 3);
+	Expect.intEq(total, 4950 - 7 - 3);
 
 	/* the adopted layout keeps growing correctly */
 	for (int i = 100; i < 400; i++) { copy.put(f"k{i}", Box(i)); }
-	assert(copy.length == 399);
-	assert(copy.get("k399").v == 399);
-	assert(copy.get("extra").v == 1000);
+	Expect.intEq(copy.length, 399);
+	Expect.intEq(copy.get("k399").v, 399);
+	Expect.intEq(copy.get("extra").v, 1000);
 
 	/* a non-empty target still merges entry by entry */
 	Map<string, Box> into = {};
 	into.put("k1", Box(50));
 	into.put("own", Box(7));
 	into.merge(copy);
-	assert(into.get("k1").v == 1);
-	assert(into.get("own").v == 7);
-	assert(into.length == 400);
+	Expect.intEq(into.get("k1").v, 1);
+	Expect.intEq(into.get("own").v, 7);
+	Expect.intEq(into.length, 400);
 
 	/* merging an empty map changes nothing */
 	Map<string, bool> empty = {};
 	Map<string, bool> none = {};
 	none.merge(empty);
-	assert(none.length == 0);
+	Expect.intEq(none.length, 0);
 
 	copy.free();
 	into.free();

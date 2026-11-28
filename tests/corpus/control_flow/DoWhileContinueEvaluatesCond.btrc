@@ -1,7 +1,7 @@
 // do-while where `continue` must still fall through to the condition test
 // (a self-hosted compiler that emits continue as a jump skipping the condition
 // would loop forever or terminate early). Also mutates state in the condition.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	int i = 0;
@@ -13,8 +13,8 @@ int main() {
 		}
 		seen++;
 	} while (i < 6);
-	assert(i == 6);   // loop terminated normally despite continues
-	assert(seen == 3); // odd i: 1, 3, 5
+	Expect.intEq(i, 6);   // loop terminated normally despite continues
+	Expect.intEq(seen, 3); // odd i: 1, 3, 5
 
 	// continue on the last iteration must still evaluate the (now false) cond
 	int j = 0;
@@ -26,8 +26,8 @@ int main() {
 			continue;
 		}
 	} while (j < 3);
-	assert(j == 3);
-	assert(bodyRuns == 3);
+	Expect.intEq(j, 3);
+	Expect.intEq(bodyRuns, 3);
 
 	print("PASS: test_do_while_continue_evaluates_cond");
 	return 0;

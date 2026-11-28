@@ -1,49 +1,48 @@
 import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
-
-#include <assert.h>
+import Library.Testing;
 
 class BoundedLineReadTest {
 	class void writeBytes(string path, Bytes bytes) {
 		File output = File(path, "wb");
-		assert(output.ok());
-		assert(output.writeBytes(bytes));
-		assert(output.close());
+		Expect.isTrue(output.ok());
+		Expect.isTrue(output.writeBytes(bytes));
+		Expect.isTrue(output.close());
 	}
 }
 
 int main() {
 	string directory = FileSystem.tempDir("btrc_bounded_line");
-	assert(FileSystem.isDir(directory));
+	Expect.isTrue(FileSystem.isDir(directory));
 
 	string sequencePath = PathTools.join(directory, "sequence.txt");
-	assert(Path.writeAll(sequencePath, "abc\r\nwxyz\nnext\nlast"));
+	Expect.isTrue(Path.writeAll(sequencePath, "abc\r\nwxyz\nnext\nlast"));
 	File sequence = File(sequencePath, "rb");
-	assert(sequence.ok());
+	Expect.isTrue(sequence.ok());
 
 	BoundedLineRead exact = sequence.readLineBounded(3);
-	assert(exact.kind() == FILE_LINE_READ_LINE);
-	assert(exact.hasLine() && !exact.atEnd() && !exact.limitExceeded() && !exact.ioFailed());
-	assert(exact.lineIsNulFreeUtf8());
-	assert(exact.lineText() == "abc");
+	Expect.isTrue(exact.kind() == FILE_LINE_READ_LINE);
+	Expect.isTrue(exact.hasLine() && !exact.atEnd() && !exact.limitExceeded() && !exact.ioFailed());
+	Expect.isTrue(exact.lineIsNulFreeUtf8());
+	Expect.strEq(exact.lineText(), "abc");
 	Bytes copied = exact.lineBytes();
-	assert(copied.length == 3 && copied.get(0) == 'a');
+	Expect.isTrue(copied.length == 3 && copied.get(0) == 'a');
 	copied.set(0, 'z');
-	assert(exact.lineText() == "abc");
+	Expect.strEq(exact.lineText(), "abc");
 
 	BoundedLineRead oversized = sequence.readLineBounded(3);
-	assert(oversized.kind() == FILE_LINE_READ_LIMIT_EXCEEDED);
-	assert(oversized.limitExceeded());
+	Expect.isTrue(oversized.kind() == FILE_LINE_READ_LIMIT_EXCEEDED);
+	Expect.isTrue(oversized.limitExceeded());
 	BoundedLineRead recovered = sequence.readLineBounded(4);
-	assert(recovered.hasLine() && recovered.lineText() == "next");
+	Expect.isTrue(recovered.hasLine() && recovered.lineText() == "next");
 	BoundedLineRead unterminated = sequence.readLineBounded(4);
-	assert(unterminated.hasLine() && unterminated.lineText() == "last");
+	Expect.isTrue(unterminated.hasLine() && unterminated.lineText() == "last");
 	BoundedLineRead end = sequence.readLineBounded(4);
-	assert(end.kind() == FILE_LINE_READ_END && end.atEnd());
-	assert(sequence.close());
+	Expect.isTrue(end.kind() == FILE_LINE_READ_END && end.atEnd());
+	Expect.isTrue(sequence.close());
 
 	string zeroPath = PathTools.join(directory, "zero.txt");
-	assert(Path.writeAll(zeroPath, "\r\nx\n"));
+	Expect.isTrue(Path.writeAll(zeroPath, "\r\nx\n"));
 	File zero = File(zeroPath, "rb");
 	bool rejectedNegative = false;
 	try {
@@ -51,12 +50,12 @@ int main() {
 	} catch (string error) {
 		rejectedNegative = error == "bounded line maximumBytes is negative";
 	}
-	assert(rejectedNegative);
+	Expect.isTrue(rejectedNegative);
 	BoundedLineRead empty = zero.readLineBounded(0);
-	assert(empty.hasLine() && empty.lineBytes().isEmpty());
-	assert(zero.readLineBounded(0).limitExceeded());
-	assert(zero.readLineBounded(0).atEnd());
-	assert(zero.close());
+	Expect.isTrue(empty.hasLine() && empty.lineBytes().isEmpty());
+	Expect.isTrue(zero.readLineBounded(0).limitExceeded());
+	Expect.isTrue(zero.readLineBounded(0).atEnd());
+	Expect.isTrue(zero.close());
 
 	string binaryPath = PathTools.join(directory, "binary.txt");
 	Bytes binary = Bytes();
@@ -67,18 +66,18 @@ int main() {
 	BoundedLineReadTest.writeBytes(binaryPath, binary);
 	File binaryInput = File(binaryPath, "rb");
 	BoundedLineRead embeddedNul = binaryInput.readLineBounded(3);
-	assert(embeddedNul.hasLine());
+	Expect.isTrue(embeddedNul.hasLine());
 	Bytes preserved = embeddedNul.lineBytes();
-	assert(preserved.length == 3 && preserved.get(0) == 'a' && preserved.get(1) == 0 && preserved.get(2) == 'b');
-	assert(!embeddedNul.lineIsNulFreeUtf8());
+	Expect.isTrue(preserved.length == 3 && preserved.get(0) == 'a' && preserved.get(1) == 0 && preserved.get(2) == 'b');
+	Expect.isFalse(embeddedNul.lineIsNulFreeUtf8());
 	bool rejectedNulText = false;
 	try {
 		embeddedNul.lineText();
 	} catch (string error) {
 		rejectedNulText = error == "bounded line is not NUL-free UTF-8";
 	}
-	assert(rejectedNulText);
-	assert(binaryInput.close());
+	Expect.isTrue(rejectedNulText);
+	Expect.isTrue(binaryInput.close());
 
 	string invalidUtf8Path = PathTools.join(directory, "invalid-utf8.txt");
 	Bytes invalidUtf8 = Bytes();
@@ -87,22 +86,22 @@ int main() {
 	BoundedLineReadTest.writeBytes(invalidUtf8Path, invalidUtf8);
 	File invalidUtf8Input = File(invalidUtf8Path, "rb");
 	BoundedLineRead invalidText = invalidUtf8Input.readLineBounded(1);
-	assert(invalidText.hasLine() && !invalidText.lineIsNulFreeUtf8());
+	Expect.isTrue(invalidText.hasLine() && !invalidText.lineIsNulFreeUtf8());
 	bool rejectedInvalidUtf8Text = false;
 	try {
 		invalidText.lineText();
 	} catch (string error) {
 		rejectedInvalidUtf8Text = error == "bounded line is not NUL-free UTF-8";
 	}
-	assert(rejectedInvalidUtf8Text);
-	assert(invalidUtf8Input.close());
+	Expect.isTrue(rejectedInvalidUtf8Text);
+	Expect.isTrue(invalidUtf8Input.close());
 
 	File missing = File(PathTools.join(directory, "missing.txt"), "rb");
 	BoundedLineRead failed = missing.readLineBounded(64);
-	assert(failed.kind() == FILE_LINE_READ_IO_FAILED && failed.ioFailed());
+	Expect.isTrue(failed.kind() == FILE_LINE_READ_IO_FAILED && failed.ioFailed());
 
 	FileSystem.removeRecursive(directory);
-	assert(!FileSystem.exists(directory));
+	Expect.isFalse(FileSystem.exists(directory));
 	print("PASS: bounded line reads enforce limits and preserve stream alignment");
 	return 0;
 }

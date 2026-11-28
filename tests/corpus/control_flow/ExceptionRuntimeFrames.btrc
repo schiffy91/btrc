@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 int unwindCount = 0;
 
@@ -16,18 +16,18 @@ int main() {
 	try {
 		descendAndThrow(80);
 	} catch (string outer) {
-		assert(outer == "grown-frame");
+		Expect.strEq(outer, "grown-frame");
 		try {
 			throw "nested-message";
 		} catch (string inner) {
-			assert(inner == "nested-message");
+			Expect.strEq(inner, "nested-message");
 		}
-		assert(outer == "grown-frame");
+		Expect.strEq(outer, "grown-frame");
 		escaped = outer;
 	}
 
-	assert(unwindCount == 80);
-	assert(escaped == "grown-frame");
+	Expect.intEq(unwindCount, 80);
+	Expect.strEq(escaped, "grown-frame");
 	print("PASS: test_exception_runtime_frames");
 	return 0;
 }

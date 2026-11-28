@@ -1,56 +1,55 @@
 import Library.System.FileSystem;
 import Library.System.FileSystem.FileSystemHandles;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	FileSystemHandleInventory initial = FileSystem.ownedHandleInventory();
 
 	TemporaryDirectoryOpen temporary = FileSystem.createTemporaryDirectory("btrc-handle-inventory");
-	assert(temporary.ok());
+	Expect.isTrue(temporary.ok());
 	TemporaryDirectory root = temporary.value();
 	FileSystemHandleInventory withTemporary = FileSystem.ownedHandleInventory();
-	assert(withTemporary.openCount() == initial.openCount() + 1);
-	assert(FileSystem.writeText(root.path() + "/value.bin", "value"));
+	Expect.intEq(withTemporary.openCount(), initial.openCount() + 1);
+	Expect.isTrue(FileSystem.writeText(root.path() + "/value.bin", "value"));
 
 	FileHandleOpen fileOpen = FileSystem.openFileExact(root.path() + "/value.bin");
 	DirectoryHandleOpen directoryOpen = FileSystem.openDirectoryExact(root.path());
-	assert(fileOpen.ok() && directoryOpen.ok());
+	Expect.isTrue(fileOpen.ok() && directoryOpen.ok());
 	FileHandle file = fileOpen.value();
 	DirectoryHandle directory = directoryOpen.value();
 	FileSystemHandleInventory withExactHandles = FileSystem.ownedHandleInventory();
-	assert(withExactHandles.openCount() == initial.openCount() + 3);
-	assert(withTemporary.openCount() == initial.openCount() + 1);
+	Expect.intEq(withExactHandles.openCount(), initial.openCount() + 3);
+	Expect.intEq(withTemporary.openCount(), initial.openCount() + 1);
 
-	assert(file.close().ok());
-	assert(file.close().kind() == FS_ALREADY_CLOSED);
-	assert(FileSystem.ownedHandleInventory().openCount() == initial.openCount() + 2);
-	assert(directory.close().ok());
-	assert(directory.close().kind() == FS_ALREADY_CLOSED);
-	assert(FileSystem.ownedHandleInventory().sameAs(withTemporary));
+	Expect.isTrue(file.close().ok());
+	Expect.isTrue(file.close().kind() == FS_ALREADY_CLOSED);
+	Expect.intEq(FileSystem.ownedHandleInventory().openCount(), initial.openCount() + 2);
+	Expect.isTrue(directory.close().ok());
+	Expect.isTrue(directory.close().kind() == FS_ALREADY_CLOSED);
+	Expect.isTrue(FileSystem.ownedHandleInventory().sameAs(withTemporary));
 
 	/* A private directory and its exclusive lease each count once. */
 	PrivateDirectoryOpen privateOpen = FileSystem.openPrivateDirectory(root.path() + "/private");
-	assert(privateOpen.ok());
+	Expect.isTrue(privateOpen.ok());
 	PrivateDirectory privateDirectory = privateOpen.value();
-	assert(FileSystem.ownedHandleInventory().openCount() == initial.openCount() + 2);
+	Expect.intEq(FileSystem.ownedHandleInventory().openCount(), initial.openCount() + 2);
 	ExclusiveLeaseOpen leaseOpen = privateDirectory.acquireExclusiveLease("state.lock");
-	assert(leaseOpen.ok());
+	Expect.isTrue(leaseOpen.ok());
 	ExclusiveFileLease lease = leaseOpen.value();
-	assert(FileSystem.ownedHandleInventory().openCount() == initial.openCount() + 3);
-	assert(lease.close().ok());
-	assert(lease.close().kind() == FS_ALREADY_CLOSED);
-	assert(FileSystem.ownedHandleInventory().openCount() == initial.openCount() + 2);
-	assert(privateDirectory.close().ok());
-	assert(FileSystem.ownedHandleInventory().sameAs(withTemporary));
+	Expect.intEq(FileSystem.ownedHandleInventory().openCount(), initial.openCount() + 3);
+	Expect.isTrue(lease.close().ok());
+	Expect.isTrue(lease.close().kind() == FS_ALREADY_CLOSED);
+	Expect.intEq(FileSystem.ownedHandleInventory().openCount(), initial.openCount() + 2);
+	Expect.isTrue(privateDirectory.close().ok());
+	Expect.isTrue(FileSystem.ownedHandleInventory().sameAs(withTemporary));
 	PrivateDirectoryOpen closedChild = privateDirectory.openChildDirectory("child");
-	assert(!closedChild.ok());
-	assert(closedChild.error().kind() == FS_CLOSED);
-	assert(FileSystem.removeRecursive(root.path() + "/private") == 0);
+	Expect.isFalse(closedChild.ok());
+	Expect.isTrue(closedChild.error().kind() == FS_CLOSED);
+	Expect.intEq(FileSystem.removeRecursive(root.path() + "/private"), 0);
 
-	assert(root.close().ok());
-	assert(root.close().kind() == FS_ALREADY_CLOSED);
-	assert(FileSystem.ownedHandleInventory().sameAs(initial));
+	Expect.isTrue(root.close().ok());
+	Expect.isTrue(root.close().kind() == FS_ALREADY_CLOSED);
+	Expect.isTrue(FileSystem.ownedHandleInventory().sameAs(initial));
 
 	print("PASS: typed filesystem handle inventory lifecycle");
 	return 0;

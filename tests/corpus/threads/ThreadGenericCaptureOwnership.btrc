@@ -1,5 +1,5 @@
 
-#include <assert.h>
+import Library.Testing;
 
 int nodeAlive = 0;
 int nodeDestroyed = 0;
@@ -73,28 +73,28 @@ Thread<int> spawnGenericWorker(Mutex<int> gate) {
 int main() {
 	Mutex<int> vectorGate = Mutex(0);
 	Thread<int> vectorWorker = spawnVectorWorker(vectorGate);
-	assert(vectorWorkerRuns == 0);
-	assert(nodeDestroyed == 0);
+	Expect.intEq(vectorWorkerRuns, 0);
+	Expect.intEq(nodeDestroyed, 0);
 	vectorGate.set(1);
-	assert(vectorWorker.join() == 17);
+	Expect.intEq(vectorWorker.join(), 17);
 	vectorGate.destroy();
-	assert(vectorWorkerRuns == 1);
-	assert(nodeAlive == 0);
-	assert(nodeDestroyed == 0);
+	Expect.intEq(vectorWorkerRuns, 1);
+	Expect.intEq(nodeAlive, 0);
+	Expect.intEq(nodeDestroyed, 0);
 
 	Mutex<int> genericGate = Mutex(0);
 	Thread<int> genericWorker = spawnGenericWorker(genericGate);
-	assert(nodeAlive == 2);
-	assert(nodeDestroyed == 0);
-	assert(holderAlive == 2);
-	assert(holderDestroyed == 0);
+	Expect.intEq(nodeAlive, 2);
+	Expect.intEq(nodeDestroyed, 0);
+	Expect.intEq(holderAlive, 2);
+	Expect.intEq(holderDestroyed, 0);
 	genericGate.set(1);
-	assert(genericWorker.join() == 31);
+	Expect.intEq(genericWorker.join(), 31);
 	genericGate.destroy();
-	assert(nodeAlive == 0);
-	assert(nodeDestroyed == 2);
-	assert(holderAlive == 0);
-	assert(holderDestroyed == 2);
+	Expect.intEq(nodeAlive, 0);
+	Expect.intEq(nodeDestroyed, 2);
+	Expect.intEq(holderAlive, 0);
+	Expect.intEq(holderDestroyed, 2);
 
 	print("PASS: test_thread_generic_capture_ownership");
 	return 0;

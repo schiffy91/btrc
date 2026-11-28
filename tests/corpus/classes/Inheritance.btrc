@@ -1,5 +1,4 @@
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 // Base class: Animal with name and speak()
 class Animal {
@@ -91,45 +90,45 @@ class Square extends Shape {
 int main() {
 	// Test Animal/Dog/Cat: basic inheritance and method override
 	Dog d = Dog("Rex");
-	assert(strcmp(d.name, "Rex") == 0);
-	assert(strcmp(d.speak(), "Woof") == 0);
+	Expect.strEq(d.name, "Rex");
+	Expect.strEq(d.speak(), "Woof");
 
 	Cat cat = Cat("Whiskers");
-	assert(strcmp(cat.name, "Whiskers") == 0);
-	assert(strcmp(cat.speak(), "Meow") == 0);
+	Expect.strEq(cat.name, "Whiskers");
+	Expect.strEq(cat.speak(), "Meow");
 
 	// Test multi-level inheritance: A -> B -> C
 	C c = C(1, 2, 3);
-	assert(c.getX() == 1);
-	assert(c.getY() == 2);
-	assert(c.sum() == 6);
-	assert(c.x == 1);
-	assert(c.y == 2);
-	assert(c.z == 3);
+	Expect.intEq(c.getX(), 1);
+	Expect.intEq(c.getY(), 2);
+	Expect.intEq(c.sum(), 6);
+	Expect.intEq(c.x, 1);
+	Expect.intEq(c.y, 2);
+	Expect.intEq(c.z, 3);
 
 	// Test B level
 	B b = B(10, 20);
-	assert(b.getX() == 10);
-	assert(b.getY() == 20);
-	assert(b.x == 10);
-	assert(b.y == 20);
+	Expect.intEq(b.getX(), 10);
+	Expect.intEq(b.getY(), 20);
+	Expect.intEq(b.x, 10);
+	Expect.intEq(b.y, 20);
 
 	// Test method override: base returns value, derived returns value*2
 	Base base = Base(5);
-	assert(base.compute() == 5);
+	Expect.intEq(base.compute(), 5);
 	Derived derived = Derived(5);
-	assert(derived.compute() == 10);
+	Expect.intEq(derived.compute(), 10);
 
 	Derived d2 = Derived(7);
-	assert(d2.compute() == 14);
-	assert(d2.value == 7);
+	Expect.intEq(d2.compute(), 14);
+	Expect.intEq(d2.value, 7);
 
 	// Test inherited method without override
 	Triangle tri = Triangle();
-	assert(tri.getSides() == 3);
+	Expect.intEq(tri.getSides(), 3);
 
 	Square sq = Square();
-	assert(sq.getSides() == 4);
+	Expect.intEq(sq.getSides(), 4);
 
 	print("PASS: test_inheritance");
 	return 0;

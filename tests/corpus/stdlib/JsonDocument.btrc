@@ -1,6 +1,6 @@
 /* Canonical pretty JSON: exact layout, insertion order, and escaping. */
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string escapedKey = "key\"\\\n";
@@ -26,21 +26,21 @@ int main() {
 
 	string pretty = value.stringifyPretty();
 	string document = value.document();
-	assert(pretty == expected);
-	assert(document == expected + "\n");
-	assert(value.stringify() == compact);
-	assert(value.stringifyPretty(-1) == value.stringifyPretty(0));
-	assert(value.stringifyPretty(4).contains("\n    \"alpha\": {\n        \"array\": [\n"));
-	assert(JSONValue.makeInt(7).stringifyPretty() == "7");
-	assert(JSONValue.makeInt(7).document() == "7\n");
-	assert(JSONValue.makeArray().document() == "[]\n");
+	Expect.strEq(pretty, expected);
+	Expect.strEq(document, expected + "\n");
+	Expect.strEq(value.stringify(), compact);
+	Expect.strEq(value.stringifyPretty(-1), value.stringifyPretty(0));
+	Expect.isTrue(value.stringifyPretty(4).contains("\n    \"alpha\": {\n        \"array\": [\n"));
+	Expect.strEq(JSONValue.makeInt(7).stringifyPretty(), "7");
+	Expect.strEq(JSONValue.makeInt(7).document(), "7\n");
+	Expect.strEq(JSONValue.makeArray().document(), "[]\n");
 
 	JSONValue parsed = JSONValue.parse(document);
-	assert(!parsed.isError());
-	assert(parsed.stringify() == compact);
-	assert(parsed.document() == document);
-	assert(parsed.has(escapedKey));
-	assert(parsed.get("zeta").asString() == escapedValue);
+	Expect.isFalse(parsed.isError());
+	Expect.strEq(parsed.stringify(), compact);
+	Expect.strEq(parsed.document(), document);
+	Expect.isTrue(parsed.has(escapedKey));
+	Expect.strEq(parsed.get("zeta").asString(), escapedValue);
 
 	print("pretty:");
 	print(pretty);

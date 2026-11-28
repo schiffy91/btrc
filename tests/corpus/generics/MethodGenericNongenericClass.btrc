@@ -1,8 +1,7 @@
 /* Generic METHOD on a NON-generic class. The class itself has no type params,
  * so the mangling branch where class_args is empty (class_part == class_base)
  * is exercised. Two distinct U instantiations (int and string). */
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Util {
 	public Util() {}
@@ -14,10 +13,10 @@ class Util {
 
 int main() {
 	Util u = Util();
-	assert(u.pick(1, 2, true) == 1);
-	assert(u.pick(1, 2, false) == 2);
-	assert(strcmp(u.pick("x", "y", true), "x") == 0);
-	assert(strcmp(u.pick("x", "y", false), "y") == 0);
+	Expect.intEq(u.pick(1, 2, true), 1);
+	Expect.intEq(u.pick(1, 2, false), 2);
+	Expect.strEq(u.pick("x", "y", true), "x");
+	Expect.strEq(u.pick("x", "y", false), "y");
 
 	print("PASS: test_method_generic_nongeneric_class");
 	return 0;

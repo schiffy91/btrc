@@ -5,40 +5,40 @@
  * timeout. */
 import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPSocket;
+import Library.Testing;
 
-#include <assert.h>
 #include <errno.h>
 
 int main() {
 	HTTPServer first = HTTPServer(0);
-	assert(first.start());
-	assert(first.isListening());
-	assert(!first.start());
+	Expect.isTrue(first.start());
+	Expect.isTrue(first.isListening());
+	Expect.isFalse(first.start());
 	int port = first.boundPort();
-	assert(port > 0 && port <= 65535);
+	Expect.isTrue(port > 0 && port <= 65535);
 
 	HTTPServer rival = HTTPServer(port);
 	errno = 0;
-	assert(!rival.start());
-	assert(errno == EADDRINUSE);
-	assert(!rival.isListening());
+	Expect.isFalse(rival.start());
+	Expect.isTrue(errno == EADDRINUSE);
+	Expect.isFalse(rival.isListening());
 
 	first.stop();
-	assert(!first.isListening());
-	assert(HTTPSocket.localPort(-1) == -1);
+	Expect.isFalse(first.isListening());
+	Expect.intEq(HTTPSocket.localPort(-1), -1);
 
 	HTTPServer again = HTTPServer(port);
-	assert(again.start());
-	assert(again.boundPort() == port);
+	Expect.isTrue(again.start());
+	Expect.intEq(again.boundPort(), port);
 	again.timeoutSecs = 1;
 	Timer acceptTimer = Timer();
 	acceptTimer.start();
-	assert(again.acceptConn() == -1);
+	Expect.intEq(again.acceptConn(), -1);
 	acceptTimer.stop();
-	assert(acceptTimer.elapsedMillis() >= 700.0f);
-	assert(acceptTimer.elapsedMillis() < 5000.0f);
+	Expect.isTrue(acceptTimer.elapsedMillis() >= 700.0f);
+	Expect.isTrue(acceptTimer.elapsedMillis() < 5000.0f);
 	again.stop();
-	assert(!again.isListening());
+	Expect.isFalse(again.isListening());
 
 	print("PASS: test_stdlib_http_listener_port");
 	return 0;

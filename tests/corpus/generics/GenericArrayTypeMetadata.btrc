@@ -1,5 +1,4 @@
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Item {
 	public int value;
@@ -29,34 +28,34 @@ class Shape<T> {
 int main() {
 	string first = "alpha";
 	string second = "beta";
-	assert(first != second);
-	assert(first < second);
-	assert(first <= second);
-	assert(second > first);
-	assert(second >= first);
-	assert(first == "alpha");
+	Expect.strNe(first, second);
+	Expect.isTrue(first < second);
+	Expect.isTrue(first <= second);
+	Expect.isTrue(second > first);
+	Expect.isTrue(second >= first);
+	Expect.strEq(first, "alpha");
 
 	int integerData[2] = {0, 0};
 	Buffer<int> integers = new Buffer<int>(integerData, 2);
 	integers.set(0, 0B101010U);
 	integers.set(1, 0o17);
-	assert(integers.get(0) == 42);
-	assert(integers.get(1) == 15);
+	Expect.intEq(integers.get(0), 42);
+	Expect.intEq(integers.get(1), 15);
 
 	string stringData[1] = {"initial"};
 	Buffer<string> strings = new Buffer<string>(stringData, 1);
 	strings.set(0, "portable");
-	assert(strcmp(strings.get(0), "portable") == 0);
+	Expect.strEq(strings.get(0), "portable");
 
 	Item item = new Item(9);
 	Item itemData[1] = {item};
 	Buffer<Item> items = new Buffer<Item>(itemData, 1);
 	items.set(0, item);
-	assert(items.get(0).value == 9);
+	Expect.intEq(items.get(0).value, 9);
 
 	Shape<string> scalarShape = new Shape<string>();
 	Shape<string[]> arrayShape = new Shape<string[]>();
-	assert(scalarShape.marker() + arrayShape.marker() == 2);
+	Expect.intEq(scalarShape.marker() + arrayShape.marker(), 2);
 
 	print("PASS: test_generic_array_type_metadata");
 	return 0;

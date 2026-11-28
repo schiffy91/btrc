@@ -1,31 +1,31 @@
 // Test runtime safety features: charAt bounds, div/mod by zero checks
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// charAt bounds check (normal access)
 	string s = "hello";
-	assert(s.charAt(0) == 'h');
-	assert(s.charAt(4) == 'o');
+	Expect.isTrue(s.charAt(0) == 'h');
+	Expect.isTrue(s.charAt(4) == 'o');
 
 	// Division and modulo (normal cases)
 	int a = 17;
 	int b = 5;
-	assert(a / b == 3);
-	assert(a % b == 2);
+	Expect.isTrue(a / b == 3);
+	Expect.isTrue(a % b == 2);
 
 	// Negative division
 	int c = -10;
 	int d = 3;
-	assert(c / d == -3);
-	assert(c % d == -1);
+	Expect.isTrue(c / d == -3);
+	Expect.isTrue(c % d == -1);
 
 	// String repeat
 	string rep = "ab".repeat(3);
-	assert(rep == "ababab");
+	Expect.isTrue(rep == "ababab");
 
 	// String repeat with 0
 	string empty = "abc".repeat(0);
-	assert(empty == "");
+	Expect.isTrue(empty == "");
 
 	print("PASS: test_safety");
 	return 0;

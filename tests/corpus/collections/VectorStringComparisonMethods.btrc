@@ -4,46 +4,47 @@
  * indexOf()/min()/max() are covered for strings elsewhere, but these four
  * methods are only tested on Vector<int>. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
 	/* count: equality via strcmp */
 	Vector<string> v = ["x", "x", "y", "y", "z"];
-	assert(v.count("x") == 2);
-	assert(v.count("z") == 1);
-	assert(v.count("q") == 0);
+	Expect.intEq(v.count("x"), 2);
+	Expect.intEq(v.count("z"), 1);
+	Expect.intEq(v.count("q"), 0);
 
 	/* distinct: first-occurrence dedup over strings */
 	Vector<string> uq = v.distinct();
-	assert(uq.length == 3);
-	assert(uq.get(0) == "x");
-	assert(uq.get(1) == "y");
-	assert(uq.get(2) == "z");
+	Expect.intEq(uq.length, 3);
+	Expect.strEq(uq.get(0), "x");
+	Expect.strEq(uq.get(1), "y");
+	Expect.strEq(uq.get(2), "z");
 	/* original is unchanged */
-	assert(v.length == 5);
+	Expect.intEq(v.length, 5);
 
 	/* sorted: non-mutating lexicographic sort */
 	Vector<string> w = ["cherry", "apple", "banana"];
 	Vector<string> srt = w.sorted();
-	assert(srt.length == 3);
-	assert(srt.get(0) == "apple");
-	assert(srt.get(1) == "banana");
-	assert(srt.get(2) == "cherry");
+	Expect.intEq(srt.length, 3);
+	Expect.strEq(srt.get(0), "apple");
+	Expect.strEq(srt.get(1), "banana");
+	Expect.strEq(srt.get(2), "cherry");
 	/* original order preserved */
-	assert(w.get(0) == "cherry");
-	assert(w.get(1) == "apple");
-	assert(w.get(2) == "banana");
+	Expect.strEq(w.get(0), "cherry");
+	Expect.strEq(w.get(1), "apple");
+	Expect.strEq(w.get(2), "banana");
 
 	/* removeAll: drop every element equal to the argument */
 	Vector<string> r = ["a", "b", "a", "c"];
 	r.removeAll("a");
-	assert(r.length == 2);
-	assert(r.get(0) == "b");
-	assert(r.get(1) == "c");
+	Expect.intEq(r.length, 2);
+	Expect.strEq(r.get(0), "b");
+	Expect.strEq(r.get(1), "c");
 	/* removing an absent value is a no-op */
 	r.removeAll("zzz");
-	assert(r.length == 2);
+	Expect.intEq(r.length, 2);
 
 	v.free();
 	uq.free();

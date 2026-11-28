@@ -1,5 +1,5 @@
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 string formatGreeting(string name) { return f"Hello, {name}!"; }
@@ -13,26 +13,26 @@ class Formatter {
 int main() {
 	// f-string in return from function
 	string g = formatGreeting("world");
-	assert(strcmp(g, "Hello, world!") == 0);
+	Expect.strEq(g, "Hello, world!");
 
 	// f-string with int expressions
 	string p = formatPair(3, 7);
-	assert(strcmp(p, "3 + 7") == 0);
+	Expect.strEq(p, "3 + 7");
 
 	// f-string in variable declaration
 	int age = 25;
 	string msg = f"Age is {age}";
-	assert(strcmp(msg, "Age is 25") == 0);
+	Expect.strEq(msg, "Age is 25");
 
 	// f-string in assignment
 	string s = "initial";
 	int x = 42;
 	s = f"updated: {x}";
-	assert(strcmp(s, "updated: 42") == 0);
+	Expect.strEq(s, "updated: 42");
 
 	// f-string in static method return
 	string formatted = Formatter.format("count", 10);
-	assert(strcmp(formatted, "count: 10") == 0);
+	Expect.strEq(formatted, "count: 10");
 
 	// f-string in print (already working)
 	print(f"done: {x}");

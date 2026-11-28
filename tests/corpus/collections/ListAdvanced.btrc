@@ -1,53 +1,52 @@
 
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 int main() {
 	// ---- indexOf / lastIndexOf ----
 	Vector<int> nums = [10, 20, 30, 20, 10];
-	assert(nums.indexOf(10) == 0);
-	assert(nums.indexOf(20) == 1);
-	assert(nums.indexOf(30) == 2);
-	assert(nums.indexOf(99) == -1);
+	Expect.intEq(nums.indexOf(10), 0);
+	Expect.intEq(nums.indexOf(20), 1);
+	Expect.intEq(nums.indexOf(30), 2);
+	Expect.intEq(nums.indexOf(99), -1);
 
-	assert(nums.lastIndexOf(10) == 4);
-	assert(nums.lastIndexOf(20) == 3);
-	assert(nums.lastIndexOf(30) == 2);
-	assert(nums.lastIndexOf(99) == -1);
+	Expect.intEq(nums.lastIndexOf(10), 4);
+	Expect.intEq(nums.lastIndexOf(20), 3);
+	Expect.intEq(nums.lastIndexOf(30), 2);
+	Expect.intEq(nums.lastIndexOf(99), -1);
 
 	// ---- slice ----
 	Vector<int> sub = nums.slice(1, 4);
-	assert(sub.length == 3);
-	assert(sub[0] == 20);
-	assert(sub[1] == 30);
-	assert(sub[2] == 20);
+	Expect.intEq(sub.length, 3);
+	Expect.intEq(sub[0], 20);
+	Expect.intEq(sub[1], 30);
+	Expect.intEq(sub[2], 20);
 
 	// Slice from start
 	Vector<int> head = nums.slice(0, 2);
-	assert(head.length == 2);
-	assert(head[0] == 10);
-	assert(head[1] == 20);
+	Expect.intEq(head.length, 2);
+	Expect.intEq(head[0], 10);
+	Expect.intEq(head[1], 20);
 
 	// Empty slice
 	Vector<int> empty = nums.slice(3, 3);
-	assert(empty.length == 0);
+	Expect.intEq(empty.length, 0);
 
 	// Slice past end (should clamp)
 	Vector<int> tail = nums.slice(3, 100);
-	assert(tail.length == 2);
+	Expect.intEq(tail.length, 2);
 
 	// ---- join (Vector<string>) ----
 	Vector<string> words = ["hello", "world", "btrc"];
 	string joined = words.join(", ");
-	assert(strcmp(joined, "hello, world, btrc") == 0);
+	Expect.strEq(joined, "hello, world, btrc");
 
 	Vector<string> single = ["only"];
 	string s1 = single.join("-");
-	assert(strcmp(s1, "only") == 0);
+	Expect.strEq(s1, "only");
 
 	Vector<string> none = [];
 	string s2 = none.join(",");
-	assert(strcmp(s2, "") == 0);
+	Expect.strEq(s2, "");
 
 	// cleanup
 	sub.free();

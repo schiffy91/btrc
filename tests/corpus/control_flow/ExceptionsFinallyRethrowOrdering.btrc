@@ -4,7 +4,7 @@
  * outer catch but never asserts the finally-side-effect ordering relative to the
  * rethrow. Here a log Vector pins the exact try -> fin -> catch sequence. */
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	Vector<string> log = [];
@@ -16,13 +16,13 @@ int main() {
 			log.push("fin");   // runs while unwinding, before the outer catch
 		}
 	} catch (string e) {
-		assert(e == "e");
+		Expect.strEq(e, "e");
 		log.push("catch");
 	}
-	assert(log.length == 3);
-	assert(log[0] == "try");
-	assert(log[1] == "fin");
-	assert(log[2] == "catch");
+	Expect.intEq(log.length, 3);
+	Expect.strEq(log[0], "try");
+	Expect.strEq(log[1], "fin");
+	Expect.strEq(log[2], "catch");
 	log.free();
 
 	print("PASS: test_exceptions_finally_rethrow_ordering");

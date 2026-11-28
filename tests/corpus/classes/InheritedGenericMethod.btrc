@@ -1,7 +1,7 @@
 /* A generic (type-parameterized) method defined on a base class, inherited and
  * called on a subclass instance. Exercises monomorphization combined with the
  * method re-emission that inheritance requires. */
-#include <assert.h>
+import Library.Testing;
 
 class Base {
 	public T identity<T>(T x) { return x; }
@@ -15,9 +15,9 @@ class Sub extends Base {
 int main() {
 	Sub s = Sub(7);
 	// Inherited generic method, two distinct instantiations.
-	assert(s.identity(5) == 5);
-	assert(s.identity("hi") == "hi");
-	assert(s.z == 7);
+	Expect.intEq(s.identity(5), 5);
+	Expect.strEq(s.identity("hi"), "hi");
+	Expect.intEq(s.z, 7);
 
 	print("PASS: test_inherited_generic_method");
 	return 0;

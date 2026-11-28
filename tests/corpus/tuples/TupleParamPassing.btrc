@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 int first((int, int) p) { return p._0; }
 
@@ -6,8 +6,8 @@ int second((int, int) p) { return p._1; }
 
 int main() {
 	(int, int) t = (9, 2);
-	assert(first(t) == 9);
-	assert(second(t) == 2);
+	Expect.intEq(first(t), 9);
+	Expect.intEq(second(t), 2);
 	print("PASS: test_tuple_param_passing");
 	return 0;
 }

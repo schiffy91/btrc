@@ -1,12 +1,12 @@
 // Embedded \0 truncates the byte view: strings are NUL-terminated.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string s = "ab\0cd";
-	assert(s.length == 2);
-	assert(s.charAt(0) == 'a');
-	assert(s.charAt(1) == 'b');
-	assert(s == "ab");
+	Expect.intEq(s.length, 2);
+	Expect.isTrue(s.charAt(0) == 'a');
+	Expect.isTrue(s.charAt(1) == 'b');
+	Expect.strEq(s, "ab");
 
 	print("PASS: test_string_embedded_nul");
 	return 0;

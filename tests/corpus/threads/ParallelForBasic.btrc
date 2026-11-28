@@ -1,5 +1,5 @@
 
-#include <assert.h>
+import Library.Testing;
 // `parallel for` is a first-class grammar construct that lowers to a sequential
 // for-in. No .btrc language test exercised it before now.
 int main() {
@@ -8,12 +8,12 @@ int main() {
 	parallel for x in xs {
 		total = total + x;
 	}
-	assert(total == 10);
+	Expect.intEq(total, 10);
 
 	// over a range()
 	int sum = 0;
 	parallel for i in range(5) { sum = sum + i; }
-	assert(sum == 10);
+	Expect.intEq(sum, 10);
 
 	print("PASS: test_parallel_for_basic");
 	return 0;

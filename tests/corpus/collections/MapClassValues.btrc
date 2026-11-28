@@ -1,7 +1,8 @@
 /* Map whose VALUES are class instances: store, look up, and method-call the
  * retrieved object. Exercises has() on present and absent keys. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 class Box {
@@ -17,18 +18,18 @@ int main() {
 	m.put("b", new Box(3));
 
 	/* retrieved instances are usable: field read + method call */
-	assert(m.get("a").v == 7);
-	assert(m.get("b").doubled() == 6);
+	Expect.intEq(m.get("a").v, 7);
+	Expect.intEq(m.get("b").doubled(), 6);
 
-	assert(m.has("a"));
-	assert(m.has("b"));
-	assert(!m.has("c"));
-	assert(m.length == 2);
+	Expect.isTrue(m.has("a"));
+	Expect.isTrue(m.has("b"));
+	Expect.isFalse(m.has("c"));
+	Expect.intEq(m.length, 2);
 
 	/* overwriting a key replaces the stored instance */
 	m.put("a", new Box(11));
-	assert(m.get("a").v == 11);
-	assert(m.length == 2);
+	Expect.intEq(m.get("a").v, 11);
+	Expect.intEq(m.length, 2);
 
 	m.free();
 	printf("PASS: test_map_class_values\n");

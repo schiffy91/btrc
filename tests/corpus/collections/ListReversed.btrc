@@ -1,13 +1,13 @@
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	Vector<int> a = [1, 2, 3, 4, 5];
 	Vector<int> r = a.reversed();
-	assert(r.get(0) == 5);
-	assert(r.get(4) == 1);
+	Expect.intEq(r.get(0), 5);
+	Expect.intEq(r.get(4), 1);
 	// original unchanged
-	assert(a.get(0) == 1);
+	Expect.intEq(a.get(0), 1);
 
 	r.free();
 	a.free();

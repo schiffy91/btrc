@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 // A Mutex<int> is captured by multiple spawned threads that all mutate the
 // shared value through it (Mutex + ARC-capture + thread interaction together).
 // Bounds are deterministic even though the exact final value is race-dependent.
@@ -33,8 +33,8 @@ int main() {
 
 	int total = m.get();
 	// Each get()/set() pair is individually atomic, so total is in (0, 1500].
-	assert(total > 0);
-	assert(total <= 1500);
+	Expect.isTrue(total > 0);
+	Expect.isTrue(total <= 1500);
 	m.destroy();
 
 	print("PASS: test_mutex_shared_capture");

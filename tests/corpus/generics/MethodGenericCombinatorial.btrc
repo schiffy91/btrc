@@ -2,7 +2,7 @@
  * and Holder<long>) each invoking the generic method transform<U> with two
  * distinct U (identity and a converter). Verifies (class_args x method_args)
  * each monomorphize independently. */
-#include <assert.h>
+import Library.Testing;
 
 int idInt(int x) { return x; }
 
@@ -20,12 +20,12 @@ class Holder<T> {
 
 int main() {
 	Holder<int> hi = new Holder<int>(5);
-	assert(hi.transform(idInt) == 5);
-	assert(hi.transform(intToHalf) == 2.5);
+	Expect.intEq(hi.transform(idInt), 5);
+	Expect.isTrue(hi.transform(intToHalf) == 2.5);
 
 	Holder<long> hl = new Holder<long>(1234LL);
-	assert(hl.transform(idLong) == 1234LL);
-	assert(hl.transform(longIsLarge));
+	Expect.intEq(hl.transform(idLong), 1234LL);
+	Expect.isTrue(hl.transform(longIsLarge));
 
 	print("PASS: test_method_generic_combinatorial");
 	return 0;

@@ -2,8 +2,7 @@
  * put()/take() across int, float and string instantiations. Verifies plain
  * value-copy correctness of T through field assignment, beyond the magic
  * comparison helpers. */
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Cell<T> {
 	public T v;
@@ -16,19 +15,19 @@ class Cell<T> {
 
 int main() {
 	Cell<int> ci = new Cell<int>(1);
-	assert(ci.take() == 1);
+	Expect.intEq(ci.take(), 1);
 	ci.put(2);
 	ci.put(3);
-	assert(ci.take() == 3);
+	Expect.intEq(ci.take(), 3);
 
 	Cell<float> cf = new Cell<float>(1.5);
-	assert(cf.take() > 1.4 && cf.take() < 1.6);
+	Expect.isTrue(cf.take() > 1.4 && cf.take() < 1.6);
 	cf.put(9.25);
-	assert(cf.take() > 9.2 && cf.take() < 9.3);
+	Expect.isTrue(cf.take() > 9.2 && cf.take() < 9.3);
 
 	Cell<string> cs = new Cell<string>("a");
 	cs.put("hello");
-	assert(strcmp(cs.take(), "hello") == 0);
+	Expect.strEq(cs.take(), "hello");
 
 	print("PASS: test_generic_value_roundtrip");
 	return 0;

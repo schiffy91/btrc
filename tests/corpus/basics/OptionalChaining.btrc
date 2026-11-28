@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 struct Node {
 	int value;
@@ -12,8 +12,8 @@ int main() {
 	struct Node a;
 	a.value = 10;
 	a.next = &b;
-	assert(a.next?.value == 20);
-	assert(a.next?.next?.value == 0);
+	Expect.isTrue(a.next?.value == 20);
+	Expect.isTrue(a.next?.next?.value == 0);
 
 	print("PASS: test_optional_chaining");
 	return 0;

@@ -2,33 +2,34 @@
 // cast-follow set includes '-', '~', '*', '&', '!', so the cast binds to the
 // unary operand: (int)-d casts -d, (long)*p casts *p, etc. Existing tests only
 // cover a cast followed by a binary operator, never a unary operand.
-#include <assert.h>
+import Library.Testing;
+
 #include <stdint.h>
 
 int main() {
 	// cast of a unary negation
 	double d = 5.9;
-	assert((int)-d == -5);
+	Expect.isTrue((int)-d == -5);
 
 	// cast of a dereference
 	int x = 7;
 	int* p = &x;
-	assert((long)*p == 7);
+	Expect.isTrue((long)*p == 7);
 
 	// cast of a bitwise complement. `signed char`, not `char`: plain char's
 	// signedness is the implementation's choice -- signed on Darwin, unsigned
 	// on Linux aarch64, where (char)~0 is 255 -- and this test is about the
 	// cast binding to the unary operand, not about that choice. `signed char`
 	// is still the type-keyword spelling the cast-follow set is written for.
-	assert((signed char)~0 == -1);
+	Expect.isTrue((signed char)~0 == -1);
 
 	// cast of a logical not
 	bool b = false;
-	assert((int)!b == 1);
+	Expect.isTrue((int)!b == 1);
 
 	// cast of an address-of through C's portable signed pointer-width carrier;
 	// const makes the type syntax explicit while '&' remains the unary operand
-	assert((const intptr_t)&x != (intptr_t)0);
+	Expect.isTrue((const intptr_t)&x != (intptr_t)0);
 
 	print("PASS: test_cast_followed_by_unary");
 	return 0;

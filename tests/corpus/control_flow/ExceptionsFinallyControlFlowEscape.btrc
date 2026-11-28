@@ -1,7 +1,7 @@
 /* Verifies that `finally` runs when control flow escapes a `try` or `catch`
  * block via `return` or `break`, including nested `try`/`finally` blocks and
  * managed return values whose lifetimes cross the `finally` body. */
-#include <assert.h>
+import Library.Testing;
 
 int finCount = 0;
 int destroyedCount = 0;
@@ -37,7 +37,7 @@ Resource returnsManagedThroughFinally() {
 		Resource inner = new Resource(2);
 		return outer;
 	} finally {
-		assert(outer.value == 40);
+		Expect.intEq(outer.value, 40);
 		finCount = finCount + 100;
 	}
 }
@@ -53,23 +53,23 @@ int overridesReturnInFinally() {
 
 int main() {
 	int r = returnsFromTry();
-	assert(r == 7);
-	assert(finCount == 1);
+	Expect.intEq(r, 7);
+	Expect.intEq(finCount, 1);
 
 	int c = returnsFromCatch();
-	assert(c == 11);
-	assert(finCount == 11);
+	Expect.intEq(c, 11);
+	Expect.intEq(finCount, 11);
 
 	{
 		Resource kept = returnsManagedThroughFinally();
-		assert(kept.value == 40);
-		assert(finCount == 111);
-		assert(destroyedCount == 1);
+		Expect.intEq(kept.value, 40);
+		Expect.intEq(finCount, 111);
+		Expect.intEq(destroyedCount, 1);
 	}
-	assert(destroyedCount == 2);
+	Expect.intEq(destroyedCount, 2);
 
-	assert(overridesReturnInFinally() == 99);
-	assert(destroyedCount == 3);
+	Expect.intEq(overridesReturnInFinally(), 99);
+	Expect.intEq(destroyedCount, 3);
 
 	// break out of a try inside a loop: the breaking iteration runs finally too.
 	int total = 0;
@@ -82,8 +82,8 @@ int main() {
 			loopFin = loopFin + 1;  // runs for i=0..4 and the i==5 break
 		}
 	}
-	assert(total == 10);
-	assert(loopFin == 6);
+	Expect.intEq(total, 10);
+	Expect.intEq(loopFin, 6);
 
 	print("PASS: test_exceptions_finally_control_flow_escape");
 	return 0;

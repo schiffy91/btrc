@@ -4,7 +4,7 @@
  * owned by the caller and must free with no leak. Exercises the interaction of
  * return-value ARC ownership with the try-stack pop on both the normal and the
  * caught paths. */
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -27,14 +27,14 @@ R make(bool fail) {
 
 int main() {
 	R ok = make(false);
-	assert(ok.v == 1);
+	Expect.intEq(ok.v, 1);
 	delete ok;
 
 	R recovered = make(true);
-	assert(recovered.v == 2);
+	Expect.intEq(recovered.v, 2);
 	delete recovered;
 
-	assert(alive == 0);      // no leak on either path
+	Expect.intEq(alive, 0);      // no leak on either path
 
 	print("PASS: test_exceptions_return_arc_through_try");
 	return 0;

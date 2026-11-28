@@ -1,18 +1,18 @@
 // f-string interpolating a bool -> ternary lowering to "true"/"false".
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	bool t = true;
 	bool f = false;
-	assert(f"{t}" == "true");
-	assert(f"{f}" == "false");
+	Expect.strEq(f"{t}", "true");
+	Expect.strEq(f"{f}", "false");
 
 	// a comparison expression is also a bool
-	assert(f"{1 < 2}" == "true");
-	assert(f"{3 == 4}" == "false");
+	Expect.strEq(f"{1 < 2}", "true");
+	Expect.strEq(f"{3 == 4}", "false");
 
 	// bool interpolation mixed with surrounding text
-	assert(f"ok={t} bad={f}" == "ok=true bad=false");
+	Expect.strEq(f"ok={t} bad={f}", "ok=true bad=false");
 
 	print("PASS: test_fstring_interp_bool");
 	return 0;

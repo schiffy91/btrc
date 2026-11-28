@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 class Point {
 	public (int, int) pos;
@@ -7,8 +7,8 @@ class Point {
 
 int main() {
 	Point p = new Point();
-	assert(p.pos._0 == 3);
-	assert(p.pos._1 == 4);
+	Expect.intEq(p.pos._0, 3);
+	Expect.intEq(p.pos._1, 4);
 	print("PASS: test_tuple_class_field");
 	return 0;
 }

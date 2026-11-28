@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // sizeof on a btrc class type: the class lowers to a C struct (typedef'd to its
 // bare name), so sizeof(ClassName) is well-formed in the emitted C.
@@ -18,9 +18,9 @@ class Big {
 
 int main() {
 	// A class with two int fields is at least two ints wide.
-	assert(sizeof(Vec) >= (size_t)2 * sizeof(int));
+	Expect.isTrue(sizeof(Vec) >= (size_t)2 * sizeof(int));
 	// A class with four int fields is at least as wide as the two-field one.
-	assert(sizeof(Big) >= sizeof(Vec));
+	Expect.isTrue(sizeof(Big) >= sizeof(Vec));
 
 	print("PASS: test_interop_sizeof_btrc_type");
 	return 0;

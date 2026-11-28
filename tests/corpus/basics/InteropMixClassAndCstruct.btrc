@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // A raw C struct and a btrc class coexisting and interoperating in one program.
 struct CPoint { int x; int y; };
@@ -20,9 +20,9 @@ int main() {
 	c.inc();
 	c.inc();
 
-	assert(p.x == 4);
-	assert(p.x + p.y == 8);
-	assert(c.get() == 2);
+	Expect.isTrue(p.x == 4);
+	Expect.isTrue(p.x + p.y == 8);
+	Expect.isTrue(c.get() == 2);
 
 	print("PASS: test_interop_mix_class_and_cstruct");
 	return 0;

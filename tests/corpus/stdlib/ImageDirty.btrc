@@ -2,40 +2,39 @@
  * widens one box while on, and copyRegionFrom restores from a same-sized
  * image. Writes straight to `data` are reported through markDirty. */
 import Library.Media.Image;
-
-#include <assert.h>
+import Library.Testing;
 
 void verifyDefaultsOff() {
 	Image image = Image(16, 8);
 	image.fillRect(2, 2, 4, 3, RGBA(9, 9, 9));
-	assert(!image.hasDirty());
-	assert(image.dirtyWidth() == 0 && image.dirtyHeight() == 0);
+	Expect.isFalse(image.hasDirty());
+	Expect.isTrue(image.dirtyWidth() == 0 && image.dirtyHeight() == 0);
 }
 
 void verifyBoxWidens() {
 	Image image = Image(16, 8);
 	image.trackDirty(true);
-	assert(!image.hasDirty());
+	Expect.isFalse(image.hasDirty());
 	image.setPixel(5, 3, RGBA(1, 2, 3));
-	assert(image.hasDirty());
-	assert(image.dirtyLeft() == 5 && image.dirtyTop() == 3 && image.dirtyWidth() == 1 && image.dirtyHeight() == 1);
+	Expect.isTrue(image.hasDirty());
+	Expect.isTrue(image.dirtyLeft() == 5 && image.dirtyTop() == 3 && image.dirtyWidth() == 1 && image.dirtyHeight() == 1);
 	image.fillRect(10, 1, 4, 2, RGBA(4, 5, 6));
-	assert(image.dirtyLeft() == 5 && image.dirtyTop() == 1 && image.dirtyWidth() == 9 && image.dirtyHeight() == 3);
+	Expect.isTrue(image.dirtyLeft() == 5 && image.dirtyTop() == 1 && image.dirtyWidth() == 9 && image.dirtyHeight() == 3);
 	image.compositePixel(0, 7, RGBA(7, 8, 9, 128), 0.5);
-	assert(image.dirtyLeft() == 0 && image.dirtyTop() == 1 && image.dirtyWidth() == 14 && image.dirtyHeight() == 7);
+	Expect.isTrue(image.dirtyLeft() == 0 && image.dirtyTop() == 1 && image.dirtyWidth() == 14 && image.dirtyHeight() == 7);
 	image.mixPixel(15, 0, RGBA(1, 1, 1), 0.25);
-	assert(image.dirtyLeft() == 0 && image.dirtyTop() == 0 && image.dirtyWidth() == 16 && image.dirtyHeight() == 8);
+	Expect.isTrue(image.dirtyLeft() == 0 && image.dirtyTop() == 0 && image.dirtyWidth() == 16 && image.dirtyHeight() == 8);
 	image.clearDirty();
-	assert(!image.hasDirty());
+	Expect.isFalse(image.hasDirty());
 	/* Clipped rectangles only count their visible part; empty ones count nothing. */
 	image.fillRect(-3, -3, 5, 5, RGBA(2, 2, 2));
-	assert(image.dirtyLeft() == 0 && image.dirtyTop() == 0 && image.dirtyWidth() == 2 && image.dirtyHeight() == 2);
+	Expect.isTrue(image.dirtyLeft() == 0 && image.dirtyTop() == 0 && image.dirtyWidth() == 2 && image.dirtyHeight() == 2);
 	image.fillRect(40, 40, 5, 5, RGBA(2, 2, 2));
-	assert(image.dirtyWidth() == 2 && image.dirtyHeight() == 2);
+	Expect.isTrue(image.dirtyWidth() == 2 && image.dirtyHeight() == 2);
 	image.trackDirty(false);
-	assert(!image.hasDirty());
+	Expect.isFalse(image.hasDirty());
 	image.setPixel(9, 9 - 2, RGBA(3, 3, 3));
-	assert(!image.hasDirty());
+	Expect.isFalse(image.hasDirty());
 }
 
 void verifyMarkAndRestore() {
@@ -44,45 +43,45 @@ void verifyMarkAndRestore() {
 	Image working = stage.crop(0, 0, 12, 6);
 	working.fillRect(3, 1, 4, 3, RGBA(200, 10, 10));
 	working.trackDirty(true);
-	assert(working.copyRegionFrom(stage, 3, 1, 4, 3));
-	assert(working.diff(stage).exact());
-	assert(working.dirtyLeft() == 3 && working.dirtyTop() == 1 && working.dirtyWidth() == 4 && working.dirtyHeight() == 3);
-	assert(!working.copyRegionFrom(Image(11, 6), 0, 0, 1, 1));
-	assert(!working.copyRegionFrom(stage, 10, 0, 4, 1));
+	Expect.isTrue(working.copyRegionFrom(stage, 3, 1, 4, 3));
+	Expect.isTrue(working.diff(stage).exact());
+	Expect.isTrue(working.dirtyLeft() == 3 && working.dirtyTop() == 1 && working.dirtyWidth() == 4 && working.dirtyHeight() == 3);
+	Expect.isFalse(working.copyRegionFrom(Image(11, 6), 0, 0, 1, 1));
+	Expect.isFalse(working.copyRegionFrom(stage, 10, 0, 4, 1));
 	working.clearDirty();
 	working.data[(2 * 12 + 7) * 4] = 255;
-	assert(!working.hasDirty());
+	Expect.isFalse(working.hasDirty());
 	working.markDirty(7, 2, 1, 1);
-	assert(working.dirtyLeft() == 7 && working.dirtyTop() == 2 && working.dirtyWidth() == 1 && working.dirtyHeight() == 1);
+	Expect.isTrue(working.dirtyLeft() == 7 && working.dirtyTop() == 2 && working.dirtyWidth() == 1 && working.dirtyHeight() == 1);
 	Image packed = Image(12, 6);
 	packed.trackDirty(true);
-	assert(packed.tryCopyPackedRgba(stage.data, 288ULL));
-	assert(packed.dirtyWidth() == 12 && packed.dirtyHeight() == 6);
+	Expect.isTrue(packed.tryCopyPackedRgba(stage.data, 288ULL));
+	Expect.isTrue(packed.dirtyWidth() == 12 && packed.dirtyHeight() == 6);
 }
 
 void verifyBands() {
 	Image image = Image(64, 16);
 	image.trackDirty(true, 4);
-	assert(image.dirtyRegionCount() == 0);
+	Expect.intEq(image.dirtyRegionCount(), 0);
 	image.setPixel(3, 5, RGBA(1, 1, 1));
 	image.fillRect(40, 10, 8, 4, RGBA(2, 2, 2));
-	assert(image.dirtyRegionCount() == 2);
-	assert(image.dirtyRegionX(0) == 3 && image.dirtyRegionY(0) == 5 && image.dirtyRegionWidth(0) == 13 && image.dirtyRegionHeight(0) == 1);
+	Expect.intEq(image.dirtyRegionCount(), 2);
+	Expect.isTrue(image.dirtyRegionX(0) == 3 && image.dirtyRegionY(0) == 5 && image.dirtyRegionWidth(0) == 13 && image.dirtyRegionHeight(0) == 1);
 	/* A band spans its columns inside the overall box, with its own rows. */
-	assert(image.dirtyRegionX(1) == 32 && image.dirtyRegionY(1) == 10 && image.dirtyRegionWidth(1) == 16 && image.dirtyRegionHeight(1) == 4);
+	Expect.isTrue(image.dirtyRegionX(1) == 32 && image.dirtyRegionY(1) == 10 && image.dirtyRegionWidth(1) == 16 && image.dirtyRegionHeight(1) == 4);
 	/* A rectangle across bands widens each band's rows only where it lies. */
 	image.fillRect(14, 0, 20, 2, RGBA(3, 3, 3));
-	assert(image.dirtyRegionCount() == 3);
-	assert(image.dirtyRegionX(0) == 3 && image.dirtyRegionY(0) == 0 && image.dirtyRegionWidth(0) == 13 && image.dirtyRegionHeight(0) == 6);
-	assert(image.dirtyRegionX(1) == 16 && image.dirtyRegionY(1) == 0 && image.dirtyRegionWidth(1) == 16 && image.dirtyRegionHeight(1) == 2);
-	assert(image.dirtyRegionX(2) == 32 && image.dirtyRegionY(2) == 0 && image.dirtyRegionWidth(2) == 16 && image.dirtyRegionHeight(2) == 14);
-	assert(image.dirtyLeft() == 3 && image.dirtyWidth() == 45);
+	Expect.intEq(image.dirtyRegionCount(), 3);
+	Expect.isTrue(image.dirtyRegionX(0) == 3 && image.dirtyRegionY(0) == 0 && image.dirtyRegionWidth(0) == 13 && image.dirtyRegionHeight(0) == 6);
+	Expect.isTrue(image.dirtyRegionX(1) == 16 && image.dirtyRegionY(1) == 0 && image.dirtyRegionWidth(1) == 16 && image.dirtyRegionHeight(1) == 2);
+	Expect.isTrue(image.dirtyRegionX(2) == 32 && image.dirtyRegionY(2) == 0 && image.dirtyRegionWidth(2) == 16 && image.dirtyRegionHeight(2) == 14);
+	Expect.isTrue(image.dirtyLeft() == 3 && image.dirtyWidth() == 45);
 	image.clearDirty();
-	assert(image.dirtyRegionCount() == 0);
+	Expect.intEq(image.dirtyRegionCount(), 0);
 	Image single = Image(8, 8);
 	single.trackDirty(true);
 	single.fillRect(1, 1, 2, 2, RGBA(4, 4, 4));
-	assert(single.dirtyRegionCount() == 1 && single.dirtyRegionX(0) == 1 && single.dirtyRegionWidth(0) == 2 && single.dirtyRegionHeight(0) == 2);
+	Expect.isTrue(single.dirtyRegionCount() == 1 && single.dirtyRegionX(0) == 1 && single.dirtyRegionWidth(0) == 2 && single.dirtyRegionHeight(0) == 2);
 }
 
 int main() {

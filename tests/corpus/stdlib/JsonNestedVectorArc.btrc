@@ -3,7 +3,7 @@
  * Vector<JSONValue>-of-Vector<JSONValue> when the local vector goes out of scope
  * (recursive teardown, no leak / double-free). */
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// Hold several JSONValue trees in one vector.
@@ -24,27 +24,27 @@ int main() {
 	}
 
 	// Structure assertions: trees -> array(3) -> object{children: array(2), index}
-	assert(trees.length == 3);
+	Expect.intEq(trees.length, 3);
 	for t in range(3) {
 		JSONValue root = trees.get(t);
-		assert(root.isArray());
-		assert(root.length == 3);
+		Expect.isTrue(root.isArray());
+		Expect.intEq(root.length, 3);
 		JSONValue obj = root.at(1);
-		assert(obj.isObject());
-		assert(obj.get("index").asInt() == 1);
+		Expect.isTrue(obj.isObject());
+		Expect.intEq(obj.get("index").asInt(), 1);
 		JSONValue children = obj.get("children");
-		assert(children.isArray());
-		assert(children.length == 2);
-		assert(children.at(0).asInt() == 1);
-		assert(children.at(1).asString() == "item1");
+		Expect.isTrue(children.isArray());
+		Expect.intEq(children.length, 2);
+		Expect.intEq(children.at(0).asInt(), 1);
+		Expect.strEq(children.at(1).asString(), "item1");
 	}
 
 	// Round-trip the first tree through stringify/parse to confirm structure.
 	string s = trees.get(0).stringify();
 	JSONValue reparsed = JSONValue.parse(s);
-	assert(reparsed.isArray());
-	assert(reparsed.length == 3);
-	assert(reparsed.at(2).get("index").asInt() == 2);
+	Expect.isTrue(reparsed.isArray());
+	Expect.intEq(reparsed.length, 3);
+	Expect.intEq(reparsed.at(2).get("index").asInt(), 2);
 
 	// Scope exit releases `trees`, which recursively releases every nested
 	// Vector<JSONValue> and child JSONValue.

@@ -1,7 +1,7 @@
 /* Verifies that `continue` out of a try-with-finally inside a loop runs the
  * `finally` body before advancing to the next loop iteration, including nested
  * `try`/`finally` regions. */
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	int finCount = 0;
@@ -19,9 +19,9 @@ int main() {
 			outerFinCount = outerFinCount + 1;
 		}
 	}
-	assert(finCount == 6);
-	assert(outerFinCount == 6);
-	assert(body == 3);
+	Expect.intEq(finCount, 6);
+	Expect.intEq(outerFinCount, 6);
+	Expect.intEq(body, 3);
 
 	print("PASS: test_exceptions_finally_continue_escape");
 	return 0;

@@ -4,7 +4,8 @@
  * strcmp-based __btrc_eq path inside the lowered loops — is never compiled
  * or run by any existing test. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int seen = 0;
@@ -25,27 +26,27 @@ int main() {
 
 	/* filter: only strings longer than 3 chars survive */
 	Set<string> longs = s.filter(isLong);
-	assert(longs.length == 2);
-	assert(longs.contains("apple"));
-	assert(longs.contains("banana"));
-	assert(!longs.contains("hi"));
+	Expect.intEq(longs.length, 2);
+	Expect.isTrue(longs.contains("apple"));
+	Expect.isTrue(longs.contains("banana"));
+	Expect.isFalse(longs.contains("hi"));
 
 	/* any / all over string elements */
-	assert(s.any(isLong) == true);
-	assert(s.all(isLong) == false);
-	assert(s.all(always) == true);
-	assert(s.any(never) == false);
+	Expect.isTrue(s.any(isLong));
+	Expect.isFalse(s.all(isLong));
+	Expect.isTrue(s.all(always));
+	Expect.isFalse(s.any(never));
 
 	/* forEach visits every distinct element exactly once */
 	s.forEach(tally);
-	assert(seen == 3);
+	Expect.intEq(seen, 3);
 
 	/* empty-set identities for the string monomorphization */
 	Set<string> empty = {};
-	assert(empty.any(isLong) == false);
-	assert(empty.all(isLong) == true);
+	Expect.isFalse(empty.any(isLong));
+	Expect.isTrue(empty.all(isLong));
 	Set<string> emptyF = empty.filter(isLong);
-	assert(emptyF.length == 0);
+	Expect.intEq(emptyF.length, 0);
 
 	s.free();
 	longs.free();

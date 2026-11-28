@@ -1,7 +1,7 @@
 // Comparison and arithmetic operator overloading beyond __add__/__sub__/__neg__/__eq__:
 // __lt__, __gt__, __le__, __ge__, __ne__, __mul__, __div__, __mod__ are all wired
 // in the compiler's op_map but were unexercised by the corpus.
-#include <assert.h>
+import Library.Testing;
 
 class Money {
 	public int x;
@@ -30,26 +30,26 @@ int main() {
 	Money c = Money(3);
 
 	// comparison operators
-	assert(a < b);
-	assert(!(b < a));
-	assert(c > b);
-	assert(!(b > c));
-	assert(c >= c);
-	assert(c >= b);
-	assert(a <= b);
-	assert(c <= c);
-	assert(a != b);
-	assert(!(c != c));
+	Expect.isTrue(a < b);
+	Expect.isFalse(b < a);
+	Expect.isTrue(c > b);
+	Expect.isFalse(b > c);
+	Expect.isTrue(c >= c);
+	Expect.isTrue(c >= b);
+	Expect.isTrue(a <= b);
+	Expect.isTrue(c <= c);
+	Expect.isTrue(a != b);
+	Expect.isFalse(c != c);
 
 	// arithmetic operators
 	Money prod = Money(2) * Money(5);
-	assert(prod.x == 10);
+	Expect.intEq(prod.x, 10);
 
 	Money quot = Money(9) / Money(2);
-	assert(quot.x == 4);
+	Expect.intEq(quot.x, 4);
 
 	Money rem = Money(7) % Money(3);
-	assert(rem.x == 1);
+	Expect.intEq(rem.x, 1);
 
 	print("PASS: test_operator_compare_arith");
 	return 0;

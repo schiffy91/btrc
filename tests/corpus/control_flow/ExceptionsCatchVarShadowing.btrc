@@ -3,16 +3,16 @@
  * scoping must leave the outer `e` intact once the catch completes. No existing
  * test reuses a catch-var name that collides with a live outer local and then
  * asserts the outer value survives. */
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string e = "outer";
 	try {
 		throw "inner";
 	} catch (string e) {
-		assert(e == "inner");  // the catch var shadows the outer e
+		Expect.strEq(e, "inner");  // the catch var shadows the outer e
 	}
-	assert(e == "outer");      // outer e is unchanged after the catch
+	Expect.strEq(e, "outer");      // outer e is unchanged after the catch
 
 	print("PASS: test_exceptions_catch_var_shadowing");
 	return 0;

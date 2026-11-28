@@ -1,19 +1,19 @@
 /* The same capability encoding is used by control records and probe challenges. */
 import Library.System.Daemon.DaemonControl;
 import Library.System.Daemon.DaemonControlProtocol;
+import Library.Testing;
 
-#include <assert.h>
 #include <stdio.h>
 
 int main() {
 	string previous = "";
 	for (int index = 0; index < 64; index++) {
 		string token = DaemonControlProtocol.randomToken();
-		assert(DaemonControlRecord.validToken(token));
-		assert(token != previous);
+		Expect.isTrue(DaemonControlRecord.validToken(token));
+		Expect.strNe(token, previous);
 		DaemonControlRecord record = DaemonControlRecord.parse(f"btrc-daemon-v1\n{token}\n42\n");
-		assert(record.valid && record.supervisorPid == 42 && record.token == token);
-		assert(DaemonControlPaths.probe("state", token, token) == f"state.{token}.probe.{token}");
+		Expect.isTrue(record.valid && record.supervisorPid == 42 && record.token == token);
+		Expect.strEq(DaemonControlPaths.probe("state", token, token), f"state.{token}.probe.{token}");
 		previous = token;
 	}
 	printf("PASS: daemon capability tokens\n");

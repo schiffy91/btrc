@@ -3,8 +3,7 @@
  * test uses exactly one method type param <U>; this verifies the combined-type
  * map and the {class}_{method}_{argA}_{argB} multi-arg mangling for 2 method
  * params across distinct (A, B) combinations. */
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Conv {
 	public Conv() {}
@@ -16,12 +15,12 @@ int main() {
 	Conv c = Conv();
 
 	/* (A=int, B=string) */
-	assert(c.pickFirst(5, "x") == 5);
-	assert(strcmp(c.pickSecond(5, "x"), "x") == 0);
+	Expect.intEq(c.pickFirst(5, "x"), 5);
+	Expect.strEq(c.pickSecond(5, "x"), "x");
 
 	/* (A=string, B=int) -- the reversed combination monomorphizes separately */
-	assert(strcmp(c.pickFirst("y", 9), "y") == 0);
-	assert(c.pickSecond("y", 9) == 9);
+	Expect.strEq(c.pickFirst("y", 9), "y");
+	Expect.intEq(c.pickSecond("y", 9), 9);
 
 	print("PASS: test_method_generic_two_params");
 	return 0;

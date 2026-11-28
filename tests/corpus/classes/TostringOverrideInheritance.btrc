@@ -3,7 +3,7 @@
  * declared type. Exercises the IR generator's special-cased toString branch
  * (class-defined toString falls through to class dispatch) interacting with
  * inheritance/override. */
-#include <assert.h>
+import Library.Testing;
 
 class Base {
 	public int v;
@@ -20,10 +20,10 @@ class Derived extends Base {
 
 int main() {
 	Derived d = Derived(5);
-	assert(d.toString() == "Derived");
+	Expect.strEq(d.toString(), "Derived");
 
 	Base b = Base(1);
-	assert(b.toString() == "Base");
+	Expect.strEq(b.toString(), "Base");
 
 	print("PASS: test_tostring_override_inheritance");
 	return 0;

@@ -1,6 +1,6 @@
 /* A constructor keep parameter guards the call; the constructed object's
  * managed field independently owns the stored argument. */
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -25,19 +25,19 @@ class Box {
 
 int main() {
 	Obj o = new Obj(1);
-	assert(alive == 1);
+	Expect.intEq(alive, 1);
 
 	// The constructor call is guarded and the field retains o.
 	Box b = new Box(o);
-	assert(b.held.id == 1);
+	Expect.intEq(b.held.id, 1);
 
 	// Deleting the Box runs its destructor and releases the held field,
 	// while the local handle still keeps o alive.
 	delete b;
-	assert(alive == 1);
+	Expect.intEq(alive, 1);
 
 	delete o;
-	assert(alive == 0);
+	Expect.intEq(alive, 0);
 
 	print("PASS: test_keep_param_constructor");
 	return 0;

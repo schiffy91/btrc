@@ -1,5 +1,6 @@
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -7,14 +8,14 @@ int main() {
 	for (int i = 1; i < 100; i++) {
 		m.put(i, i * i);
 	}
-	assert(m.length == 100);
+	Expect.intEq(m.length, 100);
 	int ok = 1;
 	for (int i = 0; i < 100; i++) {
 		if (m.get(i) != i * i) {
 			ok = 0;
 		}
 	}
-	assert(ok == 1);
+	Expect.intEq(ok, 1);
 	m.free();
 
 	print("PASS: test_map_resize");

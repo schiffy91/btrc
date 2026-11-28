@@ -1,19 +1,19 @@
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// signed keyword as a base type
 	signed int a = -5;
-	assert(a == -5);
+	Expect.isTrue(a == -5);
 
 	signed char c = -1;
-	assert(c == -1);
+	Expect.isTrue(c == -1);
 
 	signed short s = -1000;
-	assert(s == -1000);
+	Expect.isTrue(s == -1000);
 
 	// signed arithmetic preserves sign
 	signed int b = a * 3;
-	assert(b == -15);
+	Expect.isTrue(b == -15);
 
 	print("PASS: test_signed_types");
 	return 0;

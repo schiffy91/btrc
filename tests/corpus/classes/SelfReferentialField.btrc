@@ -2,7 +2,7 @@
 // list out of class instances, then traversed by following the field. The
 // algorithms/ corpus builds lists with raw C structs; this builds one purely
 // from btrc classes.
-#include <assert.h>
+import Library.Testing;
 
 class LNode {
 	public int val;
@@ -17,9 +17,9 @@ int main() {
 	a.next.next = new LNode(3);
 
 	// read through the self-referential field
-	assert(a.val == 1);
-	assert(a.next.val == 2);
-	assert(a.next.next.val == 3);
+	Expect.intEq(a.val, 1);
+	Expect.intEq(a.next.val, 2);
+	Expect.intEq(a.next.next.val, 3);
 
 	// traverse and sum, stopping when the tail field is the last node
 	int sum = 0;
@@ -29,11 +29,11 @@ int main() {
 	sum = sum + cur.val;
 	cur = cur.next;
 	sum = sum + cur.val;
-	assert(sum == 6);
+	Expect.intEq(sum, 6);
 
 	// mutate through the chain
 	a.next.val = 20;
-	assert(a.next.val == 20);
+	Expect.intEq(a.next.val, 20);
 
 	print("PASS: test_self_referential_field");
 	return 0;

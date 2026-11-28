@@ -7,37 +7,36 @@
  *   - CLIHelp.item where the signature length EXACTLY equals the width (>= width
  *     wrap branch) and an item with an empty description. */
 import Library.System.CLI;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// isOptionValue: a negative number counts as a value, a long flag does not.
-	assert(CLICommandLine.isOptionValue("-5"));
-	assert(CLICommandLine.isOptionValue("plain"));
-	assert(!CLICommandLine.isOptionValue("--x"));
-	assert(!CLICommandLine.isOptionValue("-abc"));   // '-' then non-digit
-	assert(CLICommandLine.isNegativeNumber("-5"));
-	assert(CLICommandLine.isNegativeNumber("-1.25"));
-	assert(CLICommandLine.isNegativeNumber("-1e-3"));
-	assert(!CLICommandLine.isNegativeNumber("-x"));
-	assert(!CLICommandLine.isNegativeNumber("-1x"));
-	assert(!CLICommandLine.isNegativeNumber("-"));    // too short
+	Expect.isTrue(CLICommandLine.isOptionValue("-5"));
+	Expect.isTrue(CLICommandLine.isOptionValue("plain"));
+	Expect.isFalse(CLICommandLine.isOptionValue("--x"));
+	Expect.isFalse(CLICommandLine.isOptionValue("-abc"));   // '-' then non-digit
+	Expect.isTrue(CLICommandLine.isNegativeNumber("-5"));
+	Expect.isTrue(CLICommandLine.isNegativeNumber("-1.25"));
+	Expect.isTrue(CLICommandLine.isNegativeNumber("-1e-3"));
+	Expect.isFalse(CLICommandLine.isNegativeNumber("-x"));
+	Expect.isFalse(CLICommandLine.isNegativeNumber("-1x"));
+	Expect.isFalse(CLICommandLine.isNegativeNumber("-"));    // too short
 
 	// --n -5 -- --x : -5 is consumed as the value of --n, then -- ends options,
 	// so --x is a literal operand.
 	var args = CLIArgs.from(["--n", "-5", "--", "--x"]);
 	var cl = CLICommandLine.parse(args);
-	assert(cl.option("--n") == "-5");   // negative number consumed
-	assert(cl.operandCount() == 1);
-	assert(cl.operand(0) == "--x");     // after --, treated as operand
+	Expect.strEq(cl.option("--n"), "-5");   // negative number consumed
+	Expect.intEq(cl.operandCount(), 1);
+	Expect.strEq(cl.operand(0), "--x");     // after --, treated as operand
 
 	// A boolean flag immediately followed by another flag: the first flag is
 	// boolean "true", the second becomes its own option.
 	var bools = CLIArgs.from(["--verbose", "--debug"]);
 	var bc = CLICommandLine.parse(bools);
-	assert(bc.flag("--verbose"));
-	assert(bc.flag("--debug"));
-	assert(bc.operandCount() == 0);
+	Expect.isTrue(bc.flag("--verbose"));
+	Expect.isTrue(bc.flag("--debug"));
+	Expect.intEq(bc.operandCount(), 0);
 
 	// CLIHelp: signature length EXACTLY equal to width takes the wrap branch
 	// (signature on its own line, description on the indented continuation).
@@ -45,26 +44,26 @@ int main() {
 	help.item("12345", "desc");     // len == width -> wrap
 	var rendered = help.render();
 	// The description sits on its own line, in the description column.
-	assert(rendered == "  12345\n       desc");
+	Expect.strEq(rendered, "  12345\n       desc");
 
 	// An item whose signature wraps but has an empty description: no trailing
 	// description line is produced.
 	var help2 = CLIHelp().withWidth(5);
 	help2.item("longsig", "");
 	var r2 = help2.render();
-	assert(r2.contains("  longsig"));
+	Expect.isTrue(r2.contains("  longsig"));
 	// The render is just the one signature line (no extra continuation).
-	assert(r2 == "  longsig");
+	Expect.strEq(r2, "  longsig");
 
 	var malformed = CLIArgs.from(["--=value"]);
 	var malformedLine = CLICommandLine.parseFrom(malformed, -10);
-	assert(!malformedLine.ok());
-	assert(malformedLine.errors.get(0).contains("invalid option"));
+	Expect.isFalse(malformedLine.ok());
+	Expect.isTrue(malformedLine.errors.get(0).contains("invalid option"));
 
 	var narrow = CLIHelp().withWidth(-1);
-	assert(narrow.width == 1);
+	Expect.intEq(narrow.width, 1);
 	var bounded = CLIHelp().withWidth(2147483647);
-	assert(bounded.width == 4096);
+	Expect.intEq(bounded.width, 4096);
 
 	print("PASS: test_stdlib_cli_edges");
 	return 0;

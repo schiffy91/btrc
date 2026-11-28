@@ -1,6 +1,6 @@
 // `break` inside a switch that is inside a loop only exits the switch, NOT the
 // loop. The loop keeps iterating. Distinct from a standalone switch test.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	int n = 0;
@@ -12,7 +12,7 @@ int main() {
 		n += 10;           // runs every iteration, proving loop did not exit
 	}
 	// i=0: default(+1) then +10 ; i=1: break then +10 ; i=2: default(+1) then +10
-	assert(n == 32);
+	Expect.intEq(n, 32);
 
 	// confirm the loop fully completed by counting iterations independently
 	int iters = 0;
@@ -23,7 +23,7 @@ int main() {
 		}
 		iters++;
 	}
-	assert(iters == 4);
+	Expect.intEq(iters, 4);
 
 	print("PASS: test_break_in_switch_in_loop");
 	return 0;

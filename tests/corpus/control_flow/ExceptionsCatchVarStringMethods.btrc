@@ -3,24 +3,23 @@
  * .startsWith / .endsWith / .length / .substring / .contains plus splitting the
  * message via Strings.split. Also contrasts a typed `catch (string e)` against an
  * untyped `catch (e)` to confirm both bind the same usable string. */
-import Library.Core.Text.Strings;
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// Typed catch: the bound variable supports every string method.
 	try {
 		throw "error: code 42";
 	} catch (string e) {
-		assert(e.length == 14);
-		assert(e.startsWith("error"));
-		assert(e.endsWith("42"));
-		assert(e.contains("code"));
+		Expect.intEq(e.length, 14);
+		Expect.isTrue(e.startsWith("error"));
+		Expect.isTrue(e.endsWith("42"));
+		Expect.isTrue(e.contains("code"));
 		string head = e.substring(0, 5);
-		assert(head == "error");
+		Expect.strEq(head, "error");
 		Vector<string> parts = Strings.split(e, ":");
-		assert(parts.length == 2);
-		assert(parts.get(0) == "error");
+		Expect.intEq(parts.length, 2);
+		Expect.strEq(parts.get(0), "error");
 		parts.free();
 	}
 
@@ -28,8 +27,8 @@ int main() {
 	try {
 		throw "error: code 42";
 	} catch (e) {
-		assert(e.length == 14);
-		assert(e.startsWith("error"));
+		Expect.intEq(e.length, 14);
+		Expect.isTrue(e.startsWith("error"));
 	}
 
 	print("PASS: test_exceptions_catch_var_string_methods");

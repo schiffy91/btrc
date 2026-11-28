@@ -3,42 +3,41 @@ import Library.System.FileSystem.IO;
 import Library.Media.Image;
 import Library.System.FileSystem;
 import Library.System.Platform;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string dir = FileSystem.tempDir("btrc_image_io_failures");
-	assert(FileSystem.isDir(dir));
+	Expect.isTrue(FileSystem.isDir(dir));
 
 	Image source = Image(1, 1);
 	source.setRGBA(0, 0, 10, 20, 30, 40);
 	string ppmPath = PathTools.join(dir, "valid.ppm");
 	string bmpPath = PathTools.join(dir, "valid.bmp");
-	assert(ImageIO.savePpm(source, ppmPath));
-	assert(ImageIO.saveBmp(source, bmpPath));
+	Expect.isTrue(ImageIO.savePpm(source, ppmPath));
+	Expect.isTrue(ImageIO.saveBmp(source, bmpPath));
 
 	/* POSIX refuses the directory at read time; Windows refuses it at open.
 	 * Neither path may hand a partial or empty buffer to the decoder. */
 	string directoryFailure = Platform.isWindows() ? "cannot open" : "cannot read";
 	ImageLoad autoReadFailure = ImageIO.load(dir);
-	assert(!autoReadFailure.ok());
-	assert(autoReadFailure.error == f"{directoryFailure} image: {dir}");
+	Expect.isFalse(autoReadFailure.ok());
+	Expect.strEq(autoReadFailure.error, f"{directoryFailure} image: {dir}");
 	ImageLoad ppmReadFailure = ImageIO.loadPpm(dir);
-	assert(!ppmReadFailure.ok());
-	assert(ppmReadFailure.error == f"{directoryFailure} PPM: {dir}");
+	Expect.isFalse(ppmReadFailure.ok());
+	Expect.strEq(ppmReadFailure.error, f"{directoryFailure} PPM: {dir}");
 	ImageLoad bmpReadFailure = ImageIO.loadBmp(dir);
-	assert(!bmpReadFailure.ok());
-	assert(bmpReadFailure.error == f"{directoryFailure} BMP: {dir}");
+	Expect.isFalse(bmpReadFailure.ok());
+	Expect.strEq(bmpReadFailure.error, f"{directoryFailure} BMP: {dir}");
 
 	Bytes ppm = ImageIO.encodePpm(source);
 	string truncatedPath = PathTools.join(dir, "truncated.ppm");
 	File truncatedFile = File(truncatedPath, "wb");
-	assert(truncatedFile.ok());
-	assert(truncatedFile.writeBytes(ppm.slice(0, ppm.length - 1)));
-	assert(truncatedFile.close());
+	Expect.isTrue(truncatedFile.ok());
+	Expect.isTrue(truncatedFile.writeBytes(ppm.slice(0, ppm.length - 1)));
+	Expect.isTrue(truncatedFile.close());
 	ImageLoad truncated = ImageIO.loadPpm(truncatedPath);
-	assert(!truncated.ok());
-	assert(truncated.error == "PPM raster is truncated");
+	Expect.isFalse(truncated.ok());
+	Expect.strEq(truncated.error, "PPM raster is truncated");
 
 	FileSystem.removeRecursive(dir);
 	print("PASS: test_stdlib_image_io_failures");

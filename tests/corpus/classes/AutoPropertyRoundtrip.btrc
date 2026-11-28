@@ -1,6 +1,6 @@
 // Auto-property { get; set; } full round-trip: set then re-read, read-modify-write,
 // and independent backing storage across two distinct instances.
-#include <assert.h>
+import Library.Testing;
 
 class Account {
 	public int balance { get; set; }
@@ -17,18 +17,18 @@ int main() {
 	b.owner = "bob";
 
 	// set -> get cycle
-	assert(a.balance == 3);
-	assert(b.balance == 7);
-	assert(a.owner == "alice");
-	assert(b.owner == "bob");
+	Expect.intEq(a.balance, 3);
+	Expect.intEq(b.balance, 7);
+	Expect.strEq(a.owner, "alice");
+	Expect.strEq(b.owner, "bob");
 
 	// read-modify-write through the auto-property
 	a.balance = a.balance + 10;
-	assert(a.balance == 13);
+	Expect.intEq(a.balance, 13);
 
 	// the two instances have independent backing fields
-	assert(b.balance == 7);
-	assert(b.owner == "bob");
+	Expect.intEq(b.balance, 7);
+	Expect.strEq(b.owner, "bob");
 
 	print("PASS: test_auto_property_roundtrip");
 	return 0;

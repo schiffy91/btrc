@@ -1,4 +1,5 @@
-#include <assert.h>
+import Library.Testing;
+
 #include <stdlib.h>
 
 // A btrc free function used as a C library callback: passed by name as a
@@ -17,16 +18,16 @@ int main() {
 	qsort(arr, 6, sizeof(int), comparator);
 
 	for (int i = 0; i < 5; i++) {
-		assert(arr[i] <= arr[i + 1]);
+		Expect.isTrue(arr[i] <= arr[i + 1]);
 	}
-	assert(arr[0] == 0);
-	assert(arr[5] == 5);
+	Expect.isTrue(arr[0] == 0);
+	Expect.isTrue(arr[5] == 5);
 
 	// bsearch using the same comparator
 	int key = 4;
 	int* found = (int*)bsearch(&key, arr, 6, sizeof(int), comparator);
-	assert(found != NULL);
-	assert(*found == 4);
+	Expect.isTrue(found != NULL);
+	Expect.isTrue(*found == 4);
 
 	print("PASS: test_interop_qsort_callback");
 	return 0;

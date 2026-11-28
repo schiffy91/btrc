@@ -1,6 +1,6 @@
 // Default parameters combined with named args that SKIP a defaulted middle
 // parameter, for both a free function and a method with field side effects.
-#include <assert.h>
+import Library.Testing;
 
 int mix(int a, int b = 2, int c = 3) { return a + b * 10 + c * 100; }
 
@@ -18,19 +18,19 @@ class Counter {
 
 int main() {
 	// skip the middle defaulted param via named arg
-	assert(mix(1, c=4) == 421);
+	Expect.intEq(mix(1, c=4), 421);
 	// all named, scrambled
-	assert(mix(c=5, a=6, b=7) == 576);
+	Expect.intEq(mix(c=5, a=6, b=7), 576);
 	// skip both b and c
-	assert(mix(9) == 329);
+	Expect.intEq(mix(9), 329);
 
 	Counter k = new Counter();
 	// skip b, name c: a=1, b=2(default), c=4 -> 1 + 20 + 400 = 421; log += 7
-	assert(k.step(1, c=4) == 421);
-	assert(k.log == 7);
+	Expect.intEq(k.step(1, c=4), 421);
+	Expect.intEq(k.log, 7);
 	// skip b and c entirely: a=5 -> 5 + 20 + 300 = 325; log += 10
-	assert(k.step(5) == 325);
-	assert(k.log == 17);
+	Expect.intEq(k.step(5), 325);
+	Expect.intEq(k.log, 17);
 
 	delete k;
 

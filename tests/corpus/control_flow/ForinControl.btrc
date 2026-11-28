@@ -1,6 +1,6 @@
 // Test for-in loops over collections with break and continue
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// ---- for-in over Vector<int> with break ----
@@ -12,7 +12,7 @@ int main() {
 			break;
 		}
 	}
-	assert(found == 30);
+	Expect.intEq(found, 30);
 
 	// ---- for-in over Vector<int> with continue ----
 	int oddSum = 0;
@@ -23,7 +23,7 @@ int main() {
 		}
 		oddSum += v;
 	}
-	assert(oddSum == 25);  // 1+3+5+7+9
+	Expect.intEq(oddSum, 25);  // 1+3+5+7+9
 
 	// ---- for-in over Vector<string> with break ----
 	Vector<string> words = ["hello", "world", "stop", "extra"];
@@ -34,7 +34,7 @@ int main() {
 		}
 		lastSeen = w;
 	}
-	assert(strcmp(lastSeen, "world") == 0);
+	Expect.strEq(lastSeen, "world");
 
 	// ---- for-in over Vector<string> with continue (skip short words) ----
 	int longCount = 0;
@@ -45,7 +45,7 @@ int main() {
 		}
 		longCount++;
 	}
-	assert(longCount == 3);  // bob, carol, frank
+	Expect.intEq(longCount, 3);  // bob, carol, frank
 
 	// ---- Nested for-in with break in inner loop ----
 	Vector<int> outer = [1, 2, 3];
@@ -61,7 +61,7 @@ int main() {
 	}
 	// Inner loop always hits 10 then breaks at 20
 	// (1+10) + (2+10) + (3+10) = 11 + 12 + 13 = 36
-	assert(pairSum == 36);
+	Expect.intEq(pairSum, 36);
 
 	nums.free();
 	values.free();

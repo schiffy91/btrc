@@ -1,20 +1,20 @@
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// unsigned integer wraparound semantics
 	unsigned int u = 0;
 	u = u - 1;
-	assert(u > 2000000000u);
-	assert(u == 4294967295u);
+	Expect.isTrue(u > 2000000000u);
+	Expect.isTrue(u == 4294967295u);
 
 	// unsigned char wraps at 256
 	unsigned char b = 255;
 	b = b + 1;
-	assert(b == 0);
+	Expect.isTrue(b == 0);
 
 	// unsigned comparison vs signed view of the same bits
 	unsigned int big = 3000000000u;
-	assert(big > 2000000000u);
+	Expect.isTrue(big > 2000000000u);
 
 	print("PASS: test_unsigned_wrap");
 	return 0;

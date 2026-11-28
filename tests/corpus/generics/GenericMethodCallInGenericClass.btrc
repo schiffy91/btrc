@@ -1,7 +1,7 @@
 /* A generic class method calls a generic method with an argument of the
  * class's own type parameter. Every specialization of the class passes its
  * own type, and the template itself validates in its own terms. */
-#include <assert.h>
+import Library.Testing;
 
 class Sizer {
 	public Sizer() {}
@@ -21,8 +21,8 @@ class Box<T> {
 int main() {
 	Box<char> small = new Box<char>('a');
 	Box<double> large = new Box<double>(1.5);
-	assert(small.size() == (int)sizeof(char));
-	assert(large.size() == (int)sizeof(double));
+	Expect.intEq(small.size(), (int)sizeof(char));
+	Expect.intEq(large.size(), (int)sizeof(double));
 	print("PASS: test_generic_method_call_in_generic_class");
 	return 0;
 }

@@ -2,7 +2,8 @@
  * front / back. These exercise the head/tail pointer juggling that a
  * self-hosted port is most likely to get wrong. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -11,19 +12,19 @@ int main() {
 	l.pushFront(0);
 	l.pushBack(2);
 	/* list is now 0, 1, 2 */
-	assert(l.front() == 0);
-	assert(l.back() == 2);
-	assert(l.length == 3);
-	assert(l.get(0) == 0);
-	assert(l.get(1) == 1);
-	assert(l.get(2) == 2);
+	Expect.intEq(l.front(), 0);
+	Expect.intEq(l.back(), 2);
+	Expect.intEq(l.length, 3);
+	Expect.intEq(l.get(0), 0);
+	Expect.intEq(l.get(1), 1);
+	Expect.intEq(l.get(2), 2);
 
 	/* pop from both ends */
-	assert(l.popFront() == 0);
-	assert(l.popBack() == 2);
-	assert(l.length == 1);
-	assert(l.front() == 1);
-	assert(l.back() == 1);
+	Expect.intEq(l.popFront(), 0);
+	Expect.intEq(l.popBack(), 2);
+	Expect.intEq(l.length, 1);
+	Expect.intEq(l.front(), 1);
+	Expect.intEq(l.back(), 1);
 
 	l.free();
 	printf("PASS: test_list_deque\n");

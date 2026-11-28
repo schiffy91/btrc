@@ -2,8 +2,8 @@
  * walking the chain via __btrc_eq. Different code path than Vector's pointer
  * arithmetic. Uses string elements to exercise string equality on List. */
 
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -14,17 +14,17 @@ int main() {
 
 	/* set the middle node via O(n) traversal */
 	l.set(1, "z");
-	assert(strcmp(l.get(0), "a") == 0);
-	assert(strcmp(l.get(1), "z") == 0);
-	assert(strcmp(l.get(2), "c") == 0);
+	Expect.strEq(l.get(0), "a");
+	Expect.strEq(l.get(1), "z");
+	Expect.strEq(l.get(2), "c");
 
 	/* indexOf / contains walk the node chain with string equality */
-	assert(l.indexOf("z") == 1);
-	assert(l.indexOf("a") == 0);
-	assert(l.indexOf("missing") == -1);
-	assert(l.contains("a"));
-	assert(l.contains("c"));
-	assert(!l.contains("b"));
+	Expect.intEq(l.indexOf("z"), 1);
+	Expect.intEq(l.indexOf("a"), 0);
+	Expect.intEq(l.indexOf("missing"), -1);
+	Expect.isTrue(l.contains("a"));
+	Expect.isTrue(l.contains("c"));
+	Expect.isFalse(l.contains("b"));
 
 	l.free();
 	printf("PASS: test_list_get_set_indexof\n");

@@ -3,8 +3,7 @@
 import Library.Hardware.Bluetooth.BluetoothAddress;
 import Library.Hardware.Bluetooth.HIDP;
 import Library.Hardware.HID;
-
-#include <assert.h>
+import Library.Testing;
 
 /* A device with numbered reports: input report 1 counts, feature report 2 is
  * kept, and output report 3 sets the next count. */
@@ -66,13 +65,13 @@ class BluetoothHIDPTests {
 		BluetoothAddress? parsed = BluetoothAddress.parse("00:1a:7D:da:71:0F");
 		if (parsed == null) { throw "an address did not parse"; }
 		BluetoothAddress address = parsed;
-		assert(address.toString() == "00:1A:7D:DA:71:0F" && address.bytes().get(1) == 0x1A && !address.isAny());
+		Expect.isTrue(address.toString() == "00:1A:7D:DA:71:0F" && address.bytes().get(1) == 0x1A && !address.isAny());
 		unsigned char wire[6];
 		address.toWire(wire);
-		assert((int)wire[0] == 0x0F && (int)wire[5] == 0x00 && BluetoothAddress.fromWire(wire) == address);
-		assert(BluetoothAddress.any().isAny() && BluetoothAddress.any().toString() == "00:00:00:00:00:00" && address != BluetoothAddress.any());
-		assert(BluetoothAddress.parse("00:1A:7D:DA:71") == null && BluetoothAddress.parse("00:1A:7D:DA:71:0G") == null);
-		assert(BluetoothAddress.parse("00-1A-7D-DA-71-0F") == null && BluetoothAddress.parse("") == null);
+		Expect.isTrue((int)wire[0] == 0x0F && (int)wire[5] == 0x00 && BluetoothAddress.fromWire(wire) == address);
+		Expect.isTrue(BluetoothAddress.any().isAny() && BluetoothAddress.any().toString() == "00:00:00:00:00:00" && address != BluetoothAddress.any());
+		Expect.isTrue(BluetoothAddress.parse("00:1A:7D:DA:71") == null && BluetoothAddress.parse("00:1A:7D:DA:71:0G") == null);
+		Expect.isTrue(BluetoothAddress.parse("00-1A-7D-DA-71-0F") == null && BluetoothAddress.parse("") == null);
 	}
 
 	class void protocol() {
@@ -81,55 +80,55 @@ class BluetoothHIDPTests {
 
 		/* GET_REPORT feature 2: the reply is DATA|feature and the report. */
 		Bytes reply = device.control(BluetoothHIDPTests.of(0x43, 2, -1));
-		assert(reply.length == 6 && reply.get(0) == 0xA3 && reply.get(1) == 2 && reply.slice(2, 6).toString() == "1234");
+		Expect.isTrue(reply.length == 6 && reply.get(0) == 0xA3 && reply.get(1) == 2 && reply.slice(2, 6).toString() == "1234");
 		/* The host may cap the reply. */
 		Bytes capped = BluetoothHIDPTests.of(0x4B, 2, 3);
 		capped.append(0);
-		assert(device.control(capped).length == 4);
-		assert(device.control(BluetoothHIDPTests.of(0x43, 9, -1)).get(0) == HIDP_INVALID_REPORT_ID);
-		assert(device.control(BluetoothHIDPTests.of(0x43, -1, -1)).get(0) == HIDP_INVALID_PARAMETER);
+		Expect.intEq(device.control(capped).length, 4);
+		Expect.isTrue(device.control(BluetoothHIDPTests.of(0x43, 9, -1)).get(0) == HIDP_INVALID_REPORT_ID);
+		Expect.isTrue(device.control(BluetoothHIDPTests.of(0x43, -1, -1)).get(0) == HIDP_INVALID_PARAMETER);
 
 		/* SET_REPORT feature 2, then read it back. */
 		Bytes set = BluetoothHIDPTests.of(0x53, 2, -1);
 		set.appendBytes(Bytes.fromString("keep"));
 		Bytes accepted = device.control(set);
-		assert(accepted.length == 1 && accepted.get(0) == HIDP_SUCCESSFUL && counter.kept.toString() == "keep");
-		assert(device.control(BluetoothHIDPTests.of(0x53, 9, 1)).get(0) == HIDP_INVALID_REPORT_ID);
-		assert(device.control(BluetoothHIDPTests.of(0x51, 1, 1)).get(0) == HIDP_INVALID_PARAMETER);
+		Expect.isTrue(accepted.length == 1 && accepted.get(0) == HIDP_SUCCESSFUL && counter.kept.toString() == "keep");
+		Expect.isTrue(device.control(BluetoothHIDPTests.of(0x53, 9, 1)).get(0) == HIDP_INVALID_REPORT_ID);
+		Expect.isTrue(device.control(BluetoothHIDPTests.of(0x51, 1, 1)).get(0) == HIDP_INVALID_PARAMETER);
 
 		/* Output reports arrive on either channel; input leaves framed. */
-		assert(!device.nextInput(Bytes()));
+		Expect.isFalse(device.nextInput(Bytes()));
 		device.interrupt(BluetoothHIDPTests.of(0xA2, 3, 41));
 		device.interrupt(BluetoothHIDPTests.of(0xA1, 3, 99));
 		device.interrupt(BluetoothHIDPTests.of(0xA2, -1, -1));
 		Bytes input = Bytes();
-		assert(device.nextInput(input) && input.length == 3 && input.get(0) == 0xA1 && input.get(1) == 1 && input.get(2) == 41 && !device.nextInput(Bytes()));
-		assert(device.control(BluetoothHIDPTests.of(0x52, 3, 42)).get(0) == HIDP_SUCCESSFUL && counter.count == 42);
+		Expect.isTrue(device.nextInput(input) && input.length == 3 && input.get(0) == 0xA1 && input.get(1) == 1 && input.get(2) == 41 && !device.nextInput(Bytes()));
+		Expect.isTrue(device.control(BluetoothHIDPTests.of(0x52, 3, 42)).get(0) == HIDP_SUCCESSFUL && counter.count == 42);
 
 		/* Protocol and idle are kept; unknown requests are refused. */
 		Bytes protocol = device.control(BluetoothHIDPTests.of(0x60, -1, -1));
-		assert(protocol.length == 2 && protocol.get(0) == 0xA0 && protocol.get(1) == 1);
-		assert(device.control(BluetoothHIDPTests.of(0x70, -1, -1)).get(0) == HIDP_SUCCESSFUL && device.control(BluetoothHIDPTests.of(0x60, -1, -1)).get(1) == 0);
-		assert(device.control(BluetoothHIDPTests.of(0x90, 5, -1)).get(0) == HIDP_SUCCESSFUL && device.control(BluetoothHIDPTests.of(0x80, -1, -1)).get(1) == 5);
-		assert(device.control(BluetoothHIDPTests.of(0xB0, -1, -1)).get(0) == HIDP_UNSUPPORTED_REQUEST);
-		assert(device.control(BluetoothHIDPTests.of(0x00, -1, -1)).isEmpty() && device.control(Bytes()).isEmpty());
+		Expect.isTrue(protocol.length == 2 && protocol.get(0) == 0xA0 && protocol.get(1) == 1);
+		Expect.isTrue(device.control(BluetoothHIDPTests.of(0x70, -1, -1)).get(0) == HIDP_SUCCESSFUL && device.control(BluetoothHIDPTests.of(0x60, -1, -1)).get(1) == 0);
+		Expect.isTrue(device.control(BluetoothHIDPTests.of(0x90, 5, -1)).get(0) == HIDP_SUCCESSFUL && device.control(BluetoothHIDPTests.of(0x80, -1, -1)).get(1) == 5);
+		Expect.isTrue(device.control(BluetoothHIDPTests.of(0xB0, -1, -1)).get(0) == HIDP_UNSUPPORTED_REQUEST);
+		Expect.isTrue(device.control(BluetoothHIDPTests.of(0x00, -1, -1)).isEmpty() && device.control(Bytes()).isEmpty());
 
 		/* Suspend, resume and the virtual cable. */
-		assert(!device.suspended() && !device.unplugged());
-		assert(device.control(BluetoothHIDPTests.of(0x13, -1, -1)).isEmpty() && device.suspended());
-		assert(device.control(BluetoothHIDPTests.of(0x14, -1, -1)).isEmpty() && !device.suspended());
-		assert(device.control(BluetoothHIDPTests.of(0x15, -1, -1)).isEmpty() && device.unplugged());
-		assert(HIDPDevice.unplug().length == 1 && HIDPDevice.unplug().get(0) == 0x15);
+		Expect.isTrue(!device.suspended() && !device.unplugged());
+		Expect.isTrue(device.control(BluetoothHIDPTests.of(0x13, -1, -1)).isEmpty() && device.suspended());
+		Expect.isTrue(device.control(BluetoothHIDPTests.of(0x14, -1, -1)).isEmpty() && !device.suspended());
+		Expect.isTrue(device.control(BluetoothHIDPTests.of(0x15, -1, -1)).isEmpty() && device.unplugged());
+		Expect.isTrue(HIDPDevice.unplug().length == 1 && HIDPDevice.unplug().get(0) == 0x15);
 	}
 
 	class void record() {
 		BluetoothHIDRecord record = BluetoothHIDRecord("Pad \"One\" <&>", Counter.descriptor()).identified(0x28DE, 0x1303, 0x0100).described("Game Controller", "btrc");
-		assert(record.deviceID() == "usb:28DE:1303:0100");
+		Expect.strEq(record.deviceID(), "usb:28DE:1303:0100");
 		string xml = record.xml();
-		assert(xml.startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<record>\n") && xml.endsWith("</record>\n"));
-		assert(xml.contains("<text value=\"Pad &quot;One&quot; &lt;&amp;&gt;\" />") && xml.contains("<text value=\"Game Controller\" />"));
-		assert(xml.contains("<uint8 value=\"0x22\" /><text encoding=\"hex\" value=\"0600ff0901a101850175089501090181028502950409") && xml.contains("910 2c0".replace(" ", "")));
-		assert(xml.contains("<uuid value=\"0x1124\" />") && xml.contains("<uint16 value=\"0x0011\" />") && xml.contains("<uint16 value=\"0x0013\" />") && xml.contains("<uint8 value=\"0x08\" />"));
+		Expect.isTrue(xml.startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<record>\n") && xml.endsWith("</record>\n"));
+		Expect.isTrue(xml.contains("<text value=\"Pad &quot;One&quot; &lt;&amp;&gt;\" />") && xml.contains("<text value=\"Game Controller\" />"));
+		Expect.isTrue(xml.contains("<uint8 value=\"0x22\" /><text encoding=\"hex\" value=\"0600ff0901a101850175089501090181028502950409") && xml.contains("910 2c0".replace(" ", "")));
+		Expect.isTrue(xml.contains("<uuid value=\"0x1124\" />") && xml.contains("<uint16 value=\"0x0011\" />") && xml.contains("<uint16 value=\"0x0013\" />") && xml.contains("<uint8 value=\"0x08\" />"));
 	}
 }
 

@@ -1,6 +1,6 @@
 // Switch intentional fall-through: a non-empty case body with NO break
 // falls through into the next case (C semantics, no auto-break).
-#include <assert.h>
+import Library.Testing;
 
 int run(int x) {
 	int a = 0;
@@ -16,13 +16,13 @@ int run(int x) {
 
 int main() {
 	// x==1 falls through 1 -> 2: 1 + 10
-	assert(run(1) == 11);
+	Expect.intEq(run(1), 11);
 	// x==2 enters at case 2 only: 10
-	assert(run(2) == 10);
+	Expect.intEq(run(2), 10);
 	// x==3 is the last clause, no break needed: 100
-	assert(run(3) == 100);
+	Expect.intEq(run(3), 100);
 	// unmatched value does nothing
-	assert(run(9) == 0);
+	Expect.intEq(run(9), 0);
 
 	print("PASS: test_switch_fallthrough");
 	return 0;

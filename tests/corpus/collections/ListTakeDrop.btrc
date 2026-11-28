@@ -1,20 +1,20 @@
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	Vector<int> a = [1, 2, 3, 4, 5];
 
 	// take
 	Vector<int> t = a.take(3);
-	assert(t.length == 3);
-	assert(t.get(0) == 1);
-	assert(t.get(2) == 3);
+	Expect.intEq(t.length, 3);
+	Expect.intEq(t.get(0), 1);
+	Expect.intEq(t.get(2), 3);
 
 	// drop
 	Vector<int> d = a.drop(2);
-	assert(d.length == 3);
-	assert(d.get(0) == 3);
-	assert(d.get(2) == 5);
+	Expect.intEq(d.length, 3);
+	Expect.intEq(d.get(0), 3);
+	Expect.intEq(d.get(2), 5);
 
 	t.free();
 	d.free();

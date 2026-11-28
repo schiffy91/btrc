@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // Pack directives lower to metadata on this struct, so emission preserves
 // their lexical scope even though IR groups struct definitions together.
@@ -11,9 +11,9 @@ struct Packed {
 
 int main() {
 	struct Packed p = {65, 1000};
-	assert(p.tag == 65);
-	assert(p.value == 1000);
-	assert(sizeof(struct Packed) == (size_t)5);
+	Expect.isTrue(p.tag == 65);
+	Expect.isTrue(p.value == 1000);
+	Expect.isTrue(sizeof(struct Packed) == (size_t)5);
 
 	print("PASS: test_interop_pragma_passthrough");
 	return 0;

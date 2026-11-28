@@ -1,6 +1,6 @@
 // Test List edge cases: pop bounds, slice negative indices, operations near boundaries
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// ---- slice with negative indices ----
@@ -8,62 +8,62 @@ int main() {
 
 	// Slice last 2 elements: slice(-2, len)
 	Vector<int> lastTwo = nums.slice(-2, nums.length);
-	assert(lastTwo.length == 2);
-	assert(lastTwo.get(0) == 40);
-	assert(lastTwo.get(1) == 50);
+	Expect.intEq(lastTwo.length, 2);
+	Expect.intEq(lastTwo.get(0), 40);
+	Expect.intEq(lastTwo.get(1), 50);
 
 	// Slice with negative end
 	Vector<int> mid = nums.slice(1, -1);
-	assert(mid.length == 3);
-	assert(mid.get(0) == 20);
-	assert(mid.get(1) == 30);
-	assert(mid.get(2) == 40);
+	Expect.intEq(mid.length, 3);
+	Expect.intEq(mid.get(0), 20);
+	Expect.intEq(mid.get(1), 30);
+	Expect.intEq(mid.get(2), 40);
 
 	// Slice with both negative
 	Vector<int> inner = nums.slice(-4, -1);
-	assert(inner.length == 3);
-	assert(inner.get(0) == 20);
-	assert(inner.get(1) == 30);
-	assert(inner.get(2) == 40);
+	Expect.intEq(inner.length, 3);
+	Expect.intEq(inner.get(0), 20);
+	Expect.intEq(inner.get(1), 30);
+	Expect.intEq(inner.get(2), 40);
 
 	// Slice with start > end returns empty
 	Vector<int> empty = nums.slice(3, 1);
-	assert(empty.length == 0);
+	Expect.intEq(empty.length, 0);
 
 	// Slice with start beyond bounds returns empty
 	Vector<int> empty2 = nums.slice(10, 20);
-	assert(empty2.length == 0);
+	Expect.intEq(empty2.length, 0);
 
 	// ---- pop operations ----
 	Vector<int> stack = [1, 2, 3];
 	int val = stack.pop();
-	assert(val == 3);
-	assert(stack.length == 2);
+	Expect.intEq(val, 3);
+	Expect.intEq(stack.length, 2);
 
 	val = stack.pop();
-	assert(val == 2);
-	assert(stack.length == 1);
+	Expect.intEq(val, 2);
+	Expect.intEq(stack.length, 1);
 
 	val = stack.pop();
-	assert(val == 1);
-	assert(stack.length == 0);
+	Expect.intEq(val, 1);
+	Expect.intEq(stack.length, 0);
 
 	// ---- single element list operations ----
 	Vector<int> single = [42];
-	assert(single.contains(42) == true);
-	assert(single.contains(99) == false);
-	assert(single.indexOf(42) == 0);
-	assert(single.indexOf(99) == -1);
+	Expect.isTrue(single.contains(42));
+	Expect.isFalse(single.contains(99));
+	Expect.intEq(single.indexOf(42), 0);
+	Expect.intEq(single.indexOf(99), -1);
 	single.reverse();
-	assert(single.get(0) == 42);
+	Expect.intEq(single.get(0), 42);
 
 	// ---- clear and reuse ----
 	Vector<int> reuse = [1, 2, 3];
 	reuse.clear();
-	assert(reuse.length == 0);
+	Expect.intEq(reuse.length, 0);
 	reuse.push(99);
-	assert(reuse.length == 1);
-	assert(reuse.get(0) == 99);
+	Expect.intEq(reuse.length, 1);
+	Expect.intEq(reuse.get(0), 99);
 
 	// cleanup
 	nums.free();

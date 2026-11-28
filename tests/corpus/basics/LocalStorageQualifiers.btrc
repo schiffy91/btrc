@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 int nextCount() {
 	static volatile int count = 0;
@@ -10,8 +10,8 @@ void declareExternal() { extern int externalOnlyDeclaration; }
 
 int main() {
 	declareExternal();
-	assert(nextCount() == 1);
-	assert(nextCount() == 2);
+	Expect.isTrue(nextCount() == 1);
+	Expect.isTrue(nextCount() == 2);
 	print("PASS: test_local_storage_qualifiers");
 	return 0;
 }

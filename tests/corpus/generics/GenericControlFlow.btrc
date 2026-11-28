@@ -3,8 +3,7 @@
  * list-literal var decl with for-in — across two instantiations (int and
  * string). The type parameter is used in fields/simple methods; the control
  * flow uses concrete types (every method is re-emitted per instantiation). */
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Calc<T> {
 	public T seed;
@@ -40,14 +39,14 @@ class Calc<T> {
 
 int main() {
 	Calc<int> ci = Calc(7);
-	assert(ci.value() == 7);
-	assert(ci.compute(5) == 11);   /* (0+2+4) + (0+1+2) + (1+1) */
-	assert(ci.grid(5) == 5);       /* a=2,b=3 → 2*3==6 → 5 */
+	Expect.intEq(ci.value(), 7);
+	Expect.intEq(ci.compute(5), 11);   /* (0+2+4) + (0+1+2) + (1+1) */
+	Expect.intEq(ci.grid(5), 5);       /* a=2,b=3 → 2*3==6 → 5 */
 
 	Calc<string> cs = Calc("hi");
-	assert(strcmp(cs.value(), "hi") == 0);
-	assert(cs.compute(5) == 11);
-	assert(cs.grid(5) == 5);
+	Expect.strEq(cs.value(), "hi");
+	Expect.intEq(cs.compute(5), 11);
+	Expect.intEq(cs.grid(5), 5);
 
 	print("PASS: test_generic_control_flow");
 	return 0;

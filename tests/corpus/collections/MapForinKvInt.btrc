@@ -2,7 +2,8 @@
  * using BOTH the key and the value. Exercises iterGet + iterValueAt with
  * non-string types (only string-key kv iteration was tested). */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -16,12 +17,12 @@ int main() {
 		valSum += v;
 		count += 1;
 		/* value must equal key * 10 for every entry */
-		assert(v == k * 10);
+		Expect.intEq(v, k * 10);
 	}
 
-	assert(count == 3);
-	assert(keySum == 6);
-	assert(valSum == 60);
+	Expect.intEq(count, 3);
+	Expect.intEq(keySum, 6);
+	Expect.intEq(valSum, 60);
 
 	m.free();
 	printf("PASS: test_map_forin_kv_int\n");

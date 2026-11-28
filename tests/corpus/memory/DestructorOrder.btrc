@@ -1,7 +1,7 @@
 /* Deterministic scope-exit destructor ORDER for multiple managed locals:
  * objects are released in REVERSE declaration order. Each __del__ appends its
  * tag to a global; at scope exit the order must be c,b,a. */
-#include <assert.h>
+import Library.Testing;
 
 string order = "";
 
@@ -18,11 +18,11 @@ int main() {
 		Tagged a = new Tagged("a");
 		Tagged b = new Tagged("b");
 		Tagged c = new Tagged("c");
-		assert(a.tag == "a");
-		assert(c.tag == "c");
+		Expect.strEq(a.tag, "a");
+		Expect.strEq(c.tag, "c");
 		// scope exit releases in reverse declaration order: c, then b, then a.
 	}
-	assert(order == "cba");
+	Expect.strEq(order, "cba");
 
 	print("PASS: test_destructor_order");
 	return 0;

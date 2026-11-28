@@ -1,6 +1,6 @@
 /* A keep parameter retains its argument only for the duration of the call;
  * the managed field independently owns the value it stores. */
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -27,20 +27,20 @@ int main() {
 	// The keep parameter guards the call itself.
 	Holder h = new Holder();
 	Obj o = new Obj(1);
-	assert(alive == 1);
+	Expect.intEq(alive, 1);
 
 	// The field store retains o; the call-scoped keep is released on return.
 	h.store(o);
-	assert(h.stored?.id == 1);
+	Expect.intEq(h.stored?.id, 1);
 
 	// Deleting the holder releases the field-owned reference.
 	delete h;
 	// The local owned reference keeps o alive.
-	assert(alive == 1);
+	Expect.intEq(alive, 1);
 
 	// No hidden keep alias remains after the call, so force-delete is final.
 	delete o;
-	assert(alive == 0);
+	Expect.intEq(alive, 0);
 
 	print("PASS: test_keep_params");
 	return 0;

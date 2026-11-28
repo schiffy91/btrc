@@ -4,7 +4,7 @@
  * destroy the object mid-assignment (use-after-free). The object must survive
  * with net rc unchanged. Existing test_keep_fields only reassigns to DIFFERENT
  * objects. */
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -29,20 +29,20 @@ int main() {
 	Box b = new Box();
 	Obj o = new Obj(1);      // rc 1
 	b.content = o;           // field assign rc++ -> rc 2
-	assert(alive == 1);
-	assert(b.content?.id == 1);
+	Expect.intEq(alive, 1);
+	Expect.intEq(b.content?.id, 1);
 
 	// Self-assignment: release old (rc 2 -> 1) then retain new (rc 1 -> 2).
 	// Must NOT destroy the object mid-assignment.
 	b.content = b.content;
-	assert(b.content?.id == 1); // survived, still readable
-	assert(alive == 1);        // net rc unchanged, nothing freed
+	Expect.intEq(b.content?.id, 1); // survived, still readable
+	Expect.intEq(alive, 1);        // net rc unchanged, nothing freed
 
 	delete b;                  // releases field: rc 2 -> 1
-	assert(alive == 1);        // still alive via local `o`
+	Expect.intEq(alive, 1);        // still alive via local `o`
 
 	delete o;                  // rc 1 -> 0 -> destroyed
-	assert(alive == 0);
+	Expect.intEq(alive, 0);
 
 	print("PASS: test_field_self_reassign");
 	return 0;

@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 int nestedTry(int depth) {
 	int value = 0;
@@ -14,7 +14,7 @@ int nestedTry(int depth) {
 }
 
 int main() {
-	assert(nestedTry(80) == 81);
+	Expect.intEq(nestedTry(80), 81);
 	print("PASS: try_stack_growth");
 	return 0;
 }

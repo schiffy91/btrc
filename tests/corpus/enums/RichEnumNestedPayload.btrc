@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // Rich enum whose variant payload is a class reference; read fields of the
 // payload object through the union (nested member-access type inference).
@@ -19,9 +19,9 @@ enum class Shape {
 int main() {
 	Point pt = new Point(3, 4);
 	Shape s = Shape.At(pt);
-	assert(s.tag == Shape.At);
-	assert(s.data.At.p.x == 3);
-	assert(s.data.At.p.y == 4);
+	Expect.isTrue(s.tag == Shape.At);
+	Expect.isTrue(s.data.At.p.x == 3);
+	Expect.isTrue(s.data.At.p.y == 4);
 	delete pt;
 	print("PASS: test_rich_enum_nested_payload");
 	return 0;

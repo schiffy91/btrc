@@ -1,5 +1,5 @@
 // Switch on a char value with char-literal case labels (case 'a':).
-#include <assert.h>
+import Library.Testing;
 
 int classify(char c) {
 	int r = 0;
@@ -17,10 +17,10 @@ int classify(char c) {
 }
 
 int main() {
-	assert(classify('a') == 1);
-	assert(classify('b') == 2);
-	assert(classify('c') == 3);
-	assert(classify('z') == -1);
+	Expect.intEq(classify('a'), 1);
+	Expect.intEq(classify('b'), 2);
+	Expect.intEq(classify('c'), 3);
+	Expect.intEq(classify('z'), -1);
 
 	print("PASS: test_switch_char");
 	return 0;

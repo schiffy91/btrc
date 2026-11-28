@@ -4,8 +4,7 @@
  * push/get/len, for-in over the generic field, and a concrete-Vector local +
  * for-in — across both an int and a string instantiation. */
 
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Bag<T> {
 	public Vector<T> items;
@@ -36,17 +35,17 @@ class Bag<T> {
 int main() {
 	Bag<int> bi = Bag();
 	bi.add(10); bi.add(20); bi.add(30);
-	assert(bi.size() == 3);
-	assert(bi.at(2) == 30);
-	assert(bi.countVia() == 3);
-	assert(bi.localSum() == 6);
+	Expect.intEq(bi.size(), 3);
+	Expect.intEq(bi.at(2), 30);
+	Expect.intEq(bi.countVia(), 3);
+	Expect.intEq(bi.localSum(), 6);
 
 	Bag<string> bs = Bag();
 	bs.add("x"); bs.add("y");
-	assert(bs.size() == 2);
-	assert(strcmp(bs.at(1), "y") == 0);
-	assert(bs.countVia() == 2);
-	assert(bs.localSum() == 6);
+	Expect.intEq(bs.size(), 2);
+	Expect.strEq(bs.at(1), "y");
+	Expect.intEq(bs.countVia(), 2);
+	Expect.intEq(bs.localSum(), 6);
 
 	print("PASS: test_generic_collections");
 	return 0;

@@ -1,5 +1,5 @@
 
-#include <assert.h>
+import Library.Testing;
 
 class Registry {
 	public Map<string, int> scores = {};
@@ -23,8 +23,8 @@ int main() {
 	Registry r = Registry();
 	r.add("alice", 90);
 	r.add("bob", 85);
-	assert(r.names.length == 2);
-	assert(r.total() == 175);
+	Expect.intEq(r.names.length, 2);
+	Expect.intEq(r.total(), 175);
 
 	print("PASS: test_class_collections");
 	return 0;

@@ -2,8 +2,9 @@
  * optional chaining (?.). Method dispatch through the nullable base resolves
  * STATICALLY to the base method; when the reference is null the ?. chain is
  * skipped safely. */
+import Library.Testing;
+
 #include <stdio.h>
-#include <assert.h>
 
 class Animal {
 	public string speak() { return "base"; }
@@ -17,13 +18,13 @@ int main() {
 	Animal? a = Dog();
 	// Non-null path: static dispatch through the base type -> "base".
 	string? present = a?.speak();
-	assert(present != null);
+	Expect.isTrue(present != null);
 	print(present);
 
 	a = null;
 	// Null path: ?. short-circuits to null and never invokes Animal_speak.
 	string? absent = a?.speak();
-	assert(absent == null);
+	Expect.isTrue(absent == null);
 
 	printf("PASS: test_nullable_base_optional_chain\n");
 	return 0;

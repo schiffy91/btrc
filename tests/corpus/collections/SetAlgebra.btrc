@@ -1,7 +1,8 @@
 /* Set algebra beyond unite/intersect/subtract: symmetricDifference,
  * isSubsetOf, isSupersetOf. None of these were tested. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -15,28 +16,28 @@ int main() {
 
 	/* symmetric difference: elements in exactly one of the two sets */
 	Set<int> sd = a.symmetricDifference(b);
-	assert(sd.length == 2);
-	assert(sd.contains(1));
-	assert(sd.contains(3));
-	assert(!sd.contains(2));
+	Expect.intEq(sd.length, 2);
+	Expect.isTrue(sd.contains(1));
+	Expect.isTrue(sd.contains(3));
+	Expect.isFalse(sd.contains(2));
 
 	/* subset / superset relationships */
 	Set<int> sub = {};
 	sub.add(1);
-	assert(sub.isSubsetOf(a));
-	assert(a.isSupersetOf(sub));
+	Expect.isTrue(sub.isSubsetOf(a));
+	Expect.isTrue(a.isSupersetOf(sub));
 
 	/* a is NOT a subset of b (1 is missing from b) */
-	assert(!a.isSubsetOf(b));
+	Expect.isFalse(a.isSubsetOf(b));
 
 	/* every set is a subset/superset of itself */
-	assert(a.isSubsetOf(a));
-	assert(a.isSupersetOf(a));
+	Expect.isTrue(a.isSubsetOf(a));
+	Expect.isTrue(a.isSupersetOf(a));
 
 	/* the empty set is a subset of everything */
 	Set<int> empty = {};
-	assert(empty.isSubsetOf(a));
-	assert(a.isSupersetOf(empty));
+	Expect.isTrue(empty.isSubsetOf(a));
+	Expect.isTrue(a.isSupersetOf(empty));
 
 	a.free();
 	b.free();

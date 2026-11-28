@@ -1,3 +1,5 @@
+import Library.Testing;
+
 int calls = 0;
 
 int tick() {
@@ -7,19 +9,19 @@ int tick() {
 
 int main() {
 	bool skipped = false && f"{tick()}".length > 0;
-	assert(!skipped);
-	assert(calls == 0);
+	Expect.isFalse(skipped);
+	Expect.intEq(calls, 0);
 
 	string chosen = true ? "chosen" : f"{tick()}";
-	assert(chosen == "chosen");
-	assert(calls == 0);
+	Expect.strEq(chosen, "chosen");
+	Expect.intEq(calls, 0);
 
 	int loops = 0;
 	while (loops < 3 && f"{tick()}".length > 0) {
 		loops++;
 	}
-	assert(loops == 3);
-	assert(calls == 3);
+	Expect.intEq(loops, 3);
+	Expect.intEq(calls, 3);
 	print("PASS");
 	return 0;
 }

@@ -2,7 +2,7 @@
 // supported (ClassInfo.constructor is a single slot). The idiomatic way to
 // emulate multiple constructor arities is a single constructor with default
 // parameter values. This pins that behavior across several call arities.
-#include <assert.h>
+import Library.Testing;
 
 class Pt {
 	public int x;
@@ -21,24 +21,24 @@ class Pt {
 int main() {
 	// one argument: y and z default to 0
 	Pt p1 = Pt(5);
-	assert(p1.x == 5);
-	assert(p1.y == 0);
-	assert(p1.z == 0);
-	assert(p1.sum() == 5);
+	Expect.intEq(p1.x, 5);
+	Expect.intEq(p1.y, 0);
+	Expect.intEq(p1.z, 0);
+	Expect.intEq(p1.sum(), 5);
 
 	// two arguments: z defaults to 0
 	Pt p2 = Pt(5, 9);
-	assert(p2.x == 5);
-	assert(p2.y == 9);
-	assert(p2.z == 0);
-	assert(p2.sum() == 14);
+	Expect.intEq(p2.x, 5);
+	Expect.intEq(p2.y, 9);
+	Expect.intEq(p2.z, 0);
+	Expect.intEq(p2.sum(), 14);
 
 	// all three arguments
 	Pt p3 = Pt(5, 9, 11);
-	assert(p3.x == 5);
-	assert(p3.y == 9);
-	assert(p3.z == 11);
-	assert(p3.sum() == 25);
+	Expect.intEq(p3.x, 5);
+	Expect.intEq(p3.y, 9);
+	Expect.intEq(p3.z, 11);
+	Expect.intEq(p3.sum(), 25);
 
 	print("PASS: test_constructor_defaults_arity");
 	return 0;

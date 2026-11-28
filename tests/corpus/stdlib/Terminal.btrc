@@ -7,46 +7,46 @@ import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
 import Library.System.Terminal;
 import Library.System.Terminal.TerminalPasswordInput;
+import Library.Testing;
 
-#include <assert.h>
 #include <stdio.h>
 
 int main() {
 	/* The corpus runner gives this program pipes, never a terminal. */
-	assert(Terminal.size() == null);
-	assert(!Terminal.enableColors());
+	Expect.isTrue(Terminal.size() == null);
+	Expect.isFalse(Terminal.enableColors());
 
 	string dir = FileSystem.tempDir("btrc_terminal");
-	assert(!dir.isEmpty());
+	Expect.isFalse(dir.isEmpty());
 	string path = PathTools.join(dir, "input.txt");
 	string longLine = "x".repeat(9000);
 	Path.writeAll(path, longLine + "\nplain\nsecret\n");
 	FILE* input = freopen(path, "r", stdin);
-	assert(input != NULL);
-	assert(Terminal.enterRawMode() == null);
+	Expect.isTrue(input != NULL);
+	Expect.isTrue(Terminal.enterRawMode() == null);
 
-	assert(Terminal.readLine() == longLine);
-	assert(Terminal.prompt("plain: ") == "plain");
-	assert(Terminal.promptPassword("secret: ") == "secret");
+	Expect.strEq(Terminal.readLine(), longLine);
+	Expect.strEq(Terminal.prompt("plain: "), "plain");
+	Expect.strEq(Terminal.promptPassword("secret: "), "secret");
 
 	/* Both line readers are bounded: plain input keeps a prefix and resumes
 	 * on the next line; an oversized password is rejected, not truncated. */
 	string boundedPath = PathTools.join(dir, "bounded.txt");
 	Path.writeAll(boundedPath, "abcdef\nnext\n" + "p".repeat(5000) + "\nshort\n");
 	input = freopen(boundedPath, "r", stdin);
-	assert(input != NULL);
-	assert(Terminal.readLine(3) == "abc");
-	assert(Terminal.readLine() == "next");
-	assert(TerminalPasswordInput.maxPasswordBytes() == 4096);
-	assert(Terminal.promptPassword("long secret: ").isEmpty());
-	assert(Terminal.promptPassword("short secret: ") == "short");
-	assert(Terminal.readLine().isEmpty());
+	Expect.isTrue(input != NULL);
+	Expect.strEq(Terminal.readLine(3), "abc");
+	Expect.strEq(Terminal.readLine(), "next");
+	Expect.intEq(TerminalPasswordInput.maxPasswordBytes(), 4096);
+	Expect.isTrue(Terminal.promptPassword("long secret: ").isEmpty());
+	Expect.strEq(Terminal.promptPassword("short secret: "), "short");
+	Expect.isTrue(Terminal.readLine().isEmpty());
 
 	/* Windows cannot remove a file that is still open. */
 	fclose(stdin);
-	assert(remove(path) == 0);
-	assert(remove(boundedPath) == 0);
-	assert(rmdir(dir) == 0);
+	Expect.intEq(remove(path), 0);
+	Expect.intEq(remove(boundedPath), 0);
+	Expect.intEq(rmdir(dir), 0);
 
 	print("PASS: test_stdlib_terminal");
 	return 0;

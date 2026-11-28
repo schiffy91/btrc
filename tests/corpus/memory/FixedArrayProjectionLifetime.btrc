@@ -1,6 +1,6 @@
 /* A raw view into embedded array storage must not outlive its temporary class
  * receiver while an outer index or call still consumes that view. */
-#include <assert.h>
+import Library.Testing;
 
 int holderDestructions = 0;
 
@@ -17,7 +17,7 @@ class ProjectionHolder {
 
 ProjectionHolder makeProjectionHolder(int first, int second) { return new ProjectionHolder(first, second); }
 
-void consumeProjection(int[] values, int expected) { assert(values[0] == expected); }
+void consumeProjection(int[] values, int expected) { Expect.intEq(values[0], expected); }
 
 class GenericProjectionReader<T> {
 	public GenericProjectionReader() {}
@@ -29,17 +29,17 @@ class GenericProjectionReader<T> {
 
 int main() {
 	int value = makeProjectionHolder(5, 7).values[0];
-	assert(value == 5);
-	assert(holderDestructions == 1);
+	Expect.intEq(value, 5);
+	Expect.intEq(holderDestructions, 1);
 
 	consumeProjection(makeProjectionHolder(11, 13).values, 11);
-	assert(holderDestructions == 2);
+	Expect.intEq(holderDestructions, 2);
 
 	GenericProjectionReader<int> reader = new GenericProjectionReader<int> ();
-	assert(reader.read() == 19);
-	assert(holderDestructions == 3);
+	Expect.intEq(reader.read(), 19);
+	Expect.intEq(holderDestructions, 3);
 	reader.consume();
-	assert(holderDestructions == 4);
+	Expect.intEq(holderDestructions, 4);
 
 	delete reader;
 	print("PASS: test_fixed_array_projection_lifetime");

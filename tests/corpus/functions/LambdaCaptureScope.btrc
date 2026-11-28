@@ -3,7 +3,7 @@
 // or a nested lambda's parameter) is not a capture where that binding is
 // visible, even when an outer local of the same name exists.
 
-#include <assert.h>
+import Library.Testing;
 
 int redeclaredInSpawn() {
 	int values[2] = {1, 2};
@@ -40,7 +40,7 @@ int outerReadAfterInnerBlock() {
 	var read = () => {
 		{
 			int limit = 1;
-			assert(limit == 1);
+			Expect.intEq(limit, 1);
 		}
 		// The block's 'limit' ended: this reads the captured outer local.
 		return limit;
@@ -59,11 +59,11 @@ int capturedThroughNested() {
 }
 
 int main() {
-	assert(redeclaredInSpawn() == 44);
-	assert(nestedParameterInSpawn() == 13);
-	assert(loopVariableInSpawn() == 45);
-	assert(outerReadAfterInnerBlock() == 7);
-	assert(capturedThroughNested() == 5);
+	Expect.intEq(redeclaredInSpawn(), 44);
+	Expect.intEq(nestedParameterInSpawn(), 13);
+	Expect.intEq(loopVariableInSpawn(), 45);
+	Expect.intEq(outerReadAfterInnerBlock(), 7);
+	Expect.intEq(capturedThroughNested(), 5);
 
 	print("PASS: test_lambda_capture_scope");
 	return 0;

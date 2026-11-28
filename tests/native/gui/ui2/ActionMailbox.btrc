@@ -39,7 +39,7 @@ class MailboxChecks {
 	class void deliverNext(ActionMailbox mailbox) { var action = mailbox.take(); assert(action != null); action.deliver(); }
 
 	class void captureOrder() {
-		var delivered = new Vector<int>(); var mailbox = ActionMailbox(3);
+		Vector<int> delivered = []; var mailbox = ActionMailbox(3);
 		var first = MailboxAction(1, delivered); var second = MailboxAction(2, delivered); var third = MailboxAction(3, delivered);
 		var firstPreparation = mailbox.reserve(first, 1); var secondPreparation = mailbox.reserve(second, 1);
 		assert(firstPreparation != null && secondPreparation != null && mailbox.preparedCount() == 2);
@@ -61,7 +61,7 @@ class MailboxChecks {
 	}
 
 	class void preflightAndRetirement() {
-		var delivered = new Vector<int>(); var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(1); var model = MailboxModel();
+		Vector<int> delivered = []; var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(1); var model = MailboxModel();
 		var reservation = mailbox.reserve(action, 1); assert(reservation != null);
 		assert(!model.activate(mailbox, action) && model.activations == 0 && mailbox.pendingCount() == 0);
 		reservation.retire(); reservation.retire(); assert(mailbox.preparedCount() == 0);
@@ -74,7 +74,7 @@ class MailboxChecks {
 	}
 
 	class void ownerAndFailure() {
-		var delivered = new Vector<int>(); var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(1); var other = ActionMailbox(1);
+		Vector<int> delivered = []; var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(1); var other = ActionMailbox(1);
 		var reservation = mailbox.reserve(action, 1); assert(reservation != null);
 		action.failAdmission = true;
 		bool foreign = false; try { other.enqueueReserved(reservation); } catch (string error) { foreign = error == "Native action reservation belongs to another mailbox"; }
@@ -91,7 +91,7 @@ class MailboxChecks {
 	}
 
 	class void nestedAndWraparound() {
-		var delivered = new Vector<int>(); var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(2);
+		Vector<int> delivered = []; var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(2);
 		var outer = mailbox.reserve(action, 1); var inner = mailbox.reserve(action, 1); assert(outer != null && inner != null);
 		assert(mailbox.enqueueReserved(inner)); outer.retire(); assert(mailbox.preparedCount() == 0 && mailbox.pendingCount() == 1);
 		MailboxChecks.deliverNext(mailbox);
@@ -106,7 +106,7 @@ class MailboxChecks {
 	}
 
 	class void pruningFailure() {
-		var delivered = new Vector<int>(); var mailbox = ActionMailbox(4);
+		Vector<int> delivered = []; var mailbox = ActionMailbox(4);
 		var stale = MailboxAction(1, delivered); var first = MailboxAction(2, delivered);
 		var failing = MailboxAction(3, delivered); var last = MailboxAction(4, delivered);
 		/* Start at a wrapped ring position, then fail after both a stale and
@@ -124,7 +124,7 @@ class MailboxChecks {
 	}
 
 	class void deliveryFailure() {
-		var delivered = new Vector<int>(); var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(1);
+		Vector<int> delivered = []; var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(1);
 		var reservation = mailbox.reserve(action, 1); assert(reservation != null && mailbox.enqueueReserved(reservation)); action.failDelivery = true;
 		bool failed = false; try { MailboxChecks.deliverNext(mailbox); } catch (string error) { failed = error == "Action delivery failed"; }
 		assert(failed && mailbox.pendingCount() == 0 && mailbox.preparedCount() == 0 && delivered.length == 1);
@@ -132,7 +132,7 @@ class MailboxChecks {
 	}
 
 	class void legacyOverflow() {
-		var delivered = new Vector<int>(); var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(1);
+		Vector<int> delivered = []; var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(1);
 		var reservation = mailbox.reserve(action, 1); assert(reservation != null);
 		assert(!mailbox.enqueue(action, 1) && mailbox.preparedCount() == 1);
 		assert(mailbox.enqueueReserved(reservation) && mailbox.preparedCount() == 0 && mailbox.hasPending());

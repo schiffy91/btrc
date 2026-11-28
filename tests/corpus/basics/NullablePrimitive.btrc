@@ -1,20 +1,20 @@
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// Nullable annotation on a PRIMITIVE type (int?)
 	int? a = null;
-	assert(a == null);
+	Expect.isTrue(a == null);
 
 	int v = 9;
 	a = &v;
-	assert(a != null);
-	assert(*a == 9);
+	Expect.isTrue(a != null);
+	Expect.isTrue(*a == 9);
 
 	// Nullable on string type
 	string? s = null;
-	assert(s == null);
+	Expect.isTrue(s == null);
 	s = "hello";
-	assert(s != null);
+	Expect.isTrue(s != null);
 
 	print("PASS: test_nullable_primitive");
 	return 0;

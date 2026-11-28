@@ -1,30 +1,29 @@
 /* Pattern.anyMatches(Vector<string>, text) and the single-pattern matches both
  * positive and negative, plus the fnmatch '?' single-char wildcard. */
 import Library.Core.Text.Glob;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	Vector<string> globs = ["*.txt", "*.md"];
 
 	// anyMatches: true when at least one glob matches.
-	assert(Glob.anyMatches(globs, "readme.md"));
-	assert(Glob.anyMatches(globs, "notes.txt"));
+	Expect.isTrue(Glob.anyMatches(globs, "readme.md"));
+	Expect.isTrue(Glob.anyMatches(globs, "notes.txt"));
 	// false when none match.
-	assert(!Glob.anyMatches(globs, "image.png"));
+	Expect.isFalse(Glob.anyMatches(globs, "image.png"));
 
 	// Empty pattern list never matches.
 	Vector<string> empty = [];
-	assert(!Glob.anyMatches(empty, "anything"));
+	Expect.isFalse(Glob.anyMatches(empty, "anything"));
 
 	// Single-pattern matches: positive and negative.
-	assert(Glob.matches("*.log", "server.log"));
-	assert(!Glob.matches("*.log", "server.txt"));
+	Expect.isTrue(Glob.matches("*.log", "server.log"));
+	Expect.isFalse(Glob.matches("*.log", "server.txt"));
 
 	// '?' matches exactly one character.
-	assert(Glob.matches("a?c", "abc"));
-	assert(!Glob.matches("a?c", "ac"));
-	assert(!Glob.matches("a?c", "abbc"));
+	Expect.isTrue(Glob.matches("a?c", "abc"));
+	Expect.isFalse(Glob.matches("a?c", "ac"));
+	Expect.isFalse(Glob.matches("a?c", "abbc"));
 
 	print("PASS: test_stdlib_pattern_any");
 	return 0;

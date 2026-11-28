@@ -1,7 +1,7 @@
 // Ternary whose branches are class-typed results of overloaded operators.
 // The ternary's type is inferred from the true branch; both branches must
 // lower so the chosen class value is returned correctly.
-#include <assert.h>
+import Library.Testing;
 
 class Vec2 {
 	public int x;
@@ -24,16 +24,16 @@ int main() {
 
 	bool addMode = true;
 	Vec2 r = addMode ? a + b : a - b;
-	assert(r == Vec2(7, 10));
+	Expect.isTrue(r == Vec2(7, 10));
 
 	addMode = false;
 	Vec2 s = addMode ? a + b : a - b;
-	assert(s == Vec2(3, 4));
+	Expect.isTrue(s == Vec2(3, 4));
 
 	// Ternary with string branches.
 	int score = 75;
 	string grade = score >= 60 ? "pass" : "fail";
-	assert(grade == "pass");
+	Expect.strEq(grade, "pass");
 
 	print("PASS: test_ternary_class_branches");
 	return 0;

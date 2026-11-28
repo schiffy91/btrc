@@ -2,6 +2,7 @@
  * EC/SHA256 COUNT 2 and ED/SHA384 COUNT 0. */
 import Library.System.Terminal.Console;
 import Library.Crypto.Primitives.ECDH;
+import Library.Testing;
 
 class ECDHVectors {
 	class Bytes hex(string value) {
@@ -13,9 +14,9 @@ class ECDHVectors {
 	class void check(int group, string scalar, string own, string peer, string shared) {
 		var key = ECDHVectors.hex(scalar);
 		Bytes? publicKey = ECDH.publicKey(group, key);
-		assert(publicKey != null && publicKey.toHex() == own);
+		Expect.isTrue(publicKey != null && publicKey.toHex() == own);
 		Bytes? secret = ECDH.sharedSecret(group, key, ECDHVectors.hex(peer));
-		assert(secret != null && secret.toHex() == shared);
+		Expect.isTrue(secret != null && secret.toHex() == shared);
 	}
 }
 

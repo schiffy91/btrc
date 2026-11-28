@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 class Box {
 	public int val;
@@ -8,25 +8,25 @@ class Box {
 int main() {
 	// Null pointer
 	int* p = null;
-	assert(p == null);
+	Expect.isTrue(p == null);
 	int x = 42;
 	p = &x;
-	assert(*p == 42);
+	Expect.isTrue(*p == 42);
 
 	// Null coalescing
 	char* name = null;
 	char* result = name ?? "default";
-	assert(strcmp(result, "default") == 0);
+	Expect.isTrue(strcmp(result, "default") == 0);
 	name = "Alex";
 	result = name ?? "default";
-	assert(strcmp(result, "Alex") == 0);
+	Expect.isTrue(strcmp(result, "Alex") == 0);
 
 	// Optional chaining on class
 	Box? b = new Box(42);
-	assert(b?.val == 42);
+	Expect.isTrue(b?.val == 42);
 	delete b;
 	b = null;
-	assert(b?.val == 0);
+	Expect.isTrue(b?.val == 0);
 
 	print("PASS: test_nullable");
 	return 0;

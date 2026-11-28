@@ -3,7 +3,7 @@
  * constructs+reads; test_tuple_whole_reassign only reassigns a LOCAL. The
  * combination of (assign a whole tuple to a class field) followed by
  * (mutate a sub-field on a class-field tuple lvalue) is untested. */
-#include <assert.h>
+import Library.Testing;
 
 class Box {
 	public (int, int) p;
@@ -12,19 +12,19 @@ class Box {
 
 int main() {
 	Box b = new Box();
-	assert(b.p._0 == 0);
-	assert(b.p._1 == 0);
+	Expect.intEq(b.p._0, 0);
+	Expect.intEq(b.p._1, 0);
 
 	b.p = (7, 8);
-	assert(b.p._0 == 7);
-	assert(b.p._1 == 8);
+	Expect.intEq(b.p._0, 7);
+	Expect.intEq(b.p._1, 8);
 
 	b.p._0 = 9;
-	assert(b.p._0 == 9);
-	assert(b.p._1 == 8);
+	Expect.intEq(b.p._0, 9);
+	Expect.intEq(b.p._1, 8);
 
 	b.p._1 = b.p._0 + 1;
-	assert(b.p._1 == 10);
+	Expect.intEq(b.p._1, 10);
 
 	print("PASS: test_tuple_class_field_reassign");
 	return 0;

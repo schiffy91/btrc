@@ -1,4 +1,5 @@
-#include <assert.h>
+import Library.Testing;
+
 #include <string.h>
 
 enum class Color {
@@ -22,21 +23,21 @@ enum class Direction {
 int main() {
 	// Rich enum basic
 	Color c = Color.RGB(255, 0, 0);
-	assert(c.tag == Color.RGB);
-	assert(c.data.RGB.r == 255);
+	Expect.isTrue(c.tag == Color.RGB);
+	Expect.isTrue(c.data.RGB.r == 255);
 
 	// Multiple variants
 	Shape s = Shape.Circle(5.0);
 	Shape r = Shape.Rect(3.0, 4.0);
 	Shape p = Shape.Point();
-	assert(s.tag == Shape.Circle);
-	assert(r.tag == Shape.Rect);
-	assert(p.tag == Shape.Point);
+	Expect.isTrue(s.tag == Shape.Circle);
+	Expect.isTrue(r.tag == Shape.Rect);
+	Expect.isTrue(p.tag == Shape.Point);
 
 	// Rich enum toString
 	Direction d = Direction.North();
 	string name = d.toString();
-	assert(strcmp(name, "North") == 0);
+	Expect.isTrue(strcmp(name, "North") == 0);
 
 	print("PASS: test_rich_enums");
 	return 0;

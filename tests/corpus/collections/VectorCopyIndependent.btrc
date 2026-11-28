@@ -1,7 +1,8 @@
 /* Vector.copy() must produce an INDEPENDENT shallow copy, not an alias of
  * the backing data pointer. Mutating the copy must not touch the original. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -9,25 +10,25 @@ int main() {
 	Vector<int> b = a.copy();
 
 	/* copy starts equal */
-	assert(b.length == 3);
-	assert(b.get(0) == 1);
-	assert(b.get(1) == 2);
-	assert(b.get(2) == 3);
+	Expect.intEq(b.length, 3);
+	Expect.intEq(b.get(0), 1);
+	Expect.intEq(b.get(1), 2);
+	Expect.intEq(b.get(2), 3);
 
 	/* mutate the copy: push and overwrite an element */
 	b.push(4);
 	b.set(0, 99);
 
 	/* the original must be untouched */
-	assert(a.length == 3);
-	assert(a.get(0) == 1);
-	assert(a.get(1) == 2);
-	assert(a.get(2) == 3);
+	Expect.intEq(a.length, 3);
+	Expect.intEq(a.get(0), 1);
+	Expect.intEq(a.get(1), 2);
+	Expect.intEq(a.get(2), 3);
 
 	/* the copy reflects its own mutations */
-	assert(b.length == 4);
-	assert(b.get(0) == 99);
-	assert(b.get(3) == 4);
+	Expect.intEq(b.length, 4);
+	Expect.intEq(b.get(0), 99);
+	Expect.intEq(b.get(3), 4);
 
 	a.free();
 	b.free();

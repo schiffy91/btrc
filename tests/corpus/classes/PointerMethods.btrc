@@ -1,5 +1,5 @@
 
-#include <assert.h>
+import Library.Testing;
 
 class Bag {
 	public Vector<int> items = [];
@@ -31,18 +31,18 @@ int main() {
 	b.add(10);
 	b.add(20);
 	b.add(30);
-	assert(b.count() == 3);
+	Expect.intEq(b.count(), 3);
 
 	// Pointer field access
 	Point p = new Point();
 	p.set(10, 20);
-	assert(p.x + p.y == 30);
+	Expect.intEq(p.x + p.y, 30);
 
 	// Pointer map field
 	Store s = new Store();
 	s.stock("apples", 50);
 	s.stock("bananas", 30);
-	assert(s.inventory.length == 2);
+	Expect.intEq(s.inventory.length, 2);
 
 	print("PASS: test_pointer_methods");
 	return 0;

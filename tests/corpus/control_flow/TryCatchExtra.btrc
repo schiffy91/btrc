@@ -1,5 +1,4 @@
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 int main() {
 	int caught = 0;
@@ -7,9 +6,9 @@ int main() {
 		throw "something went wrong";
 	} catch (e) {
 		caught = 1;
-		assert(strcmp(e, "something went wrong") == 0);
+		Expect.strEq(e, "something went wrong");
 	}
-	assert(caught == 1);
+	Expect.intEq(caught, 1);
 
 	print("PASS: test_try_catch_extra");
 	return 0;

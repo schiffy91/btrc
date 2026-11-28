@@ -1,13 +1,14 @@
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 (int, float, int) makeTriple(int x) { return (x, (float)x * 1.5f, x * 2); }
 
 int main() {
 	(int, float, int) t = makeTriple(4);
-	assert(t._0 == 4);
-	assert(t._1 > 5.9 && t._1 < 6.1);
-	assert(t._2 == 8);
+	Expect.intEq(t._0, 4);
+	Expect.isTrue(t._1 > 5.9 && t._1 < 6.1);
+	Expect.intEq(t._2, 8);
 
 	print("PASS: test_tuple_three");
 	return 0;

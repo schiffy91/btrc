@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 class Point {
 	public int x;
@@ -11,20 +11,20 @@ class Point {
 
 int main() {
 	var x = 42;
-	assert(x == 42);
+	Expect.isTrue(x == 42);
 	var s = "hello";
-	assert(s.length == 5);
+	Expect.isTrue(s.length == 5);
 	var b = true;
-	assert(b);
+	Expect.isTrue(b);
 	var p = Point(10, 20);
-	assert(p.x == 10);
-	assert(p.y == 20);
+	Expect.isTrue(p.x == 10);
+	Expect.isTrue(p.y == 20);
 	// var in for-init
 	int sum = 0;
 	for (var i = 0; i < 5; i++) {
 		sum += i;
 	}
-	assert(sum == 10);
+	Expect.isTrue(sum == 10);
 	print("PASS: test_var_inference");
 	return 0;
 }

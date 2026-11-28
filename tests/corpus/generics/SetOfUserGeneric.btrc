@@ -2,7 +2,7 @@
  * Exercises __btrc_eq / __btrc_hash over a monomorphized user-generic struct
  * pointer as a Set member. */
 
-#include <assert.h>
+import Library.Testing;
 
 class Box<T> {
 	public T v;
@@ -18,13 +18,13 @@ int main() {
 	Set<Box<int>> s = {};
 	s.add(a);
 	s.add(b);
-	assert(s.length == 2);
-	assert(s.has(a));
-	assert(s.has(b));
+	Expect.intEq(s.length, 2);
+	Expect.isTrue(s.has(a));
+	Expect.isTrue(s.has(b));
 
 	/* adding the same reference again does not grow the set */
 	s.add(a);
-	assert(s.length == 2);
+	Expect.intEq(s.length, 2);
 
 	print("PASS: test_set_of_user_generic");
 	return 0;

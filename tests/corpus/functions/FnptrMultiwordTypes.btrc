@@ -1,10 +1,10 @@
 // Function-pointer typedef names must remain valid C identifiers when their
 // signatures contain C-style multi-word primitive types.
-#include <assert.h>
+import Library.Testing;
 
 void swapCallback(void* display, unsigned long drawable) {
-	assert(display == null);
-	assert(drawable == 7);
+	Expect.isTrue(display == null);
+	Expect.intEq(drawable, 7);
 }
 
 unsigned int qualifierCallback(unsigned char byteValue, signed int delta) { return byteValue + delta; }
@@ -17,8 +17,8 @@ int main() {
 	__fn_ptr<unsigned long long, long double, long int, short int> wide = wideCallback;
 
 	swap(null, 7);
-	assert(qualifier(8, -3) == 5);
-	assert(wide(1.0, 2, 3) == 6);
+	Expect.intEq(qualifier(8, -3), 5);
+	Expect.intEq(wide(1.0, 2, 3), 6);
 
 	print("PASS: test_fnptr_multiword_types");
 	return 0;

@@ -2,7 +2,7 @@
 // of an if, a while loop, and a ternary -- not just as standalone bool
 // values or combined with &&/||. The class comparison result must drive
 // control flow.
-#include <assert.h>
+import Library.Testing;
 
 class M {
 	public int x;
@@ -22,7 +22,7 @@ int main() {
 	if (a < b) {
 		hit = 1;
 	}
-	assert(hit == 1);
+	Expect.intEq(hit, 1);
 
 	// Overloaded < directly as a while condition.
 	int n = 0;
@@ -32,11 +32,11 @@ int main() {
 		n = n + 1;
 		lo = M(lo.x + 1);
 	}
-	assert(n == 3);
+	Expect.intEq(n, 3);
 
 	// Overloaded == directly as a ternary condition.
 	int t = (a == M(1)) ? 100 : 200;
-	assert(t == 100);
+	Expect.intEq(t, 100);
 
 	print("PASS: test_operator_overload_in_condition");
 	return 0;

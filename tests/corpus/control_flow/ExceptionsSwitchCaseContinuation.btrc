@@ -2,7 +2,7 @@
  * preserve the pre-switch automatic across the continuation.  Each case is a
  * lexical sequence of its own, so volatility analysis must not flatten or
  * bypass the statements that follow the try/catch. */
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	int value = 0;
@@ -11,14 +11,14 @@ int main() {
 			try {
 				throw "expected";
 			} catch (string error) {
-				assert(error == "expected");
+				Expect.strEq(error, "expected");
 			}
 		value = value + 1;
 		break;
-		default: assert(false);
+		default: Expect.fail();
 	}
 
-	assert(value == 1);
+	Expect.intEq(value, 1);
 
 	int fallthroughValue = 0;
 	switch (1) {
@@ -26,13 +26,13 @@ int main() {
 			try {
 				throw "fallthrough";
 			} catch (string error) {
-				assert(error == "fallthrough");
+				Expect.strEq(error, "fallthrough");
 			}
 		case 2: fallthroughValue = fallthroughValue + 1;
 		break;
-		default: assert(false);
+		default: Expect.fail();
 	}
-	assert(fallthroughValue == 1);
+	Expect.intEq(fallthroughValue, 1);
 	print("PASS: test_exceptions_switch_case_continuation");
 	return 0;
 }

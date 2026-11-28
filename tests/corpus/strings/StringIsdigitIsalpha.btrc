@@ -1,27 +1,27 @@
 // Whole-string predicates .isDigit() and .isAlpha() on a STRING receiver,
 // on literals, variables and the empty string.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// isDigit on string literals.
-	assert("123".isDigit() == true);
-	assert("12a".isDigit() == false);
+	Expect.isTrue("123".isDigit());
+	Expect.isFalse("12a".isDigit());
 
 	// isAlpha on string literals.
-	assert("abc".isAlpha() == true);
-	assert("ab1".isAlpha() == false);
+	Expect.isTrue("abc".isAlpha());
+	Expect.isFalse("ab1".isAlpha());
 
 	// Empty string is false for both predicates.
-	assert("".isDigit() == false);
-	assert("".isAlpha() == false);
+	Expect.isFalse("".isDigit());
+	Expect.isFalse("".isAlpha());
 
 	// On string variables too.
 	string digits = "98765";
 	string letters = "XyZ";
-	assert(digits.isDigit() == true);
-	assert(letters.isAlpha() == true);
-	assert(digits.isAlpha() == false);
-	assert(letters.isDigit() == false);
+	Expect.isTrue(digits.isDigit());
+	Expect.isTrue(letters.isAlpha());
+	Expect.isFalse(digits.isAlpha());
+	Expect.isFalse(letters.isDigit());
 
 	print("PASS: test_string_isdigit_isalpha");
 	return 0;

@@ -1,6 +1,6 @@
 // Test List.map(), List.extend(), Set.unite/intersect/subtract
 
-#include <assert.h>
+import Library.Testing;
 
 int doubleIt(int x) { return x * 2; }
 
@@ -10,21 +10,21 @@ int main() {
 	// ---- List.map() ----
 	Vector<int> nums = [1, 2, 3, 4, 5];
 	Vector<int> doubled = nums.map(doubleIt);
-	assert(doubled.length == 5);
-	assert(doubled.get(0) == 2);
-	assert(doubled.get(1) == 4);
-	assert(doubled.get(2) == 6);
-	assert(doubled.get(3) == 8);
-	assert(doubled.get(4) == 10);
+	Expect.intEq(doubled.length, 5);
+	Expect.intEq(doubled.get(0), 2);
+	Expect.intEq(doubled.get(1), 4);
+	Expect.intEq(doubled.get(2), 6);
+	Expect.intEq(doubled.get(3), 8);
+	Expect.intEq(doubled.get(4), 10);
 
 	// ---- List.extend() ----
 	Vector<int> a = [1, 2, 3];
 	Vector<int> b = [4, 5, 6];
 	a.extend(b);
-	assert(a.length == 6);
-	assert(a.get(3) == 4);
-	assert(a.get(4) == 5);
-	assert(a.get(5) == 6);
+	Expect.intEq(a.length, 6);
+	Expect.intEq(a.get(3), 4);
+	Expect.intEq(a.get(4), 5);
+	Expect.intEq(a.get(5), 6);
 
 	// ---- Set.unite() ----
 	Set<int> s1 = {};
@@ -38,38 +38,38 @@ int main() {
 	s2.add(5);
 
 	Set<int> u = s1.unite(s2);
-	assert(u.length == 5);
-	assert(u.contains(1) == true);
-	assert(u.contains(5) == true);
+	Expect.intEq(u.length, 5);
+	Expect.isTrue(u.contains(1));
+	Expect.isTrue(u.contains(5));
 
 	// ---- Set.intersect() ----
 	Set<int> inter = s1.intersect(s2);
-	assert(inter.length == 1);
-	assert(inter.contains(3) == true);
-	assert(inter.contains(1) == false);
+	Expect.intEq(inter.length, 1);
+	Expect.isTrue(inter.contains(3));
+	Expect.isFalse(inter.contains(1));
 
 	// ---- Set.subtract() ----
 	Set<int> diff = s1.subtract(s2);
-	assert(diff.length == 2);
-	assert(diff.contains(1) == true);
-	assert(diff.contains(2) == true);
-	assert(diff.contains(3) == false);
+	Expect.intEq(diff.length, 2);
+	Expect.isTrue(diff.contains(1));
+	Expect.isTrue(diff.contains(2));
+	Expect.isFalse(diff.contains(3));
 
 	// ---- Map.getOrDefault ----
 	Map<string, int> scores = {};
 	scores.put("Alice", 95);
-	assert(scores.getOrDefault("Alice", 0) == 95);
-	assert(scores.getOrDefault("Bob", -1) == -1);
+	Expect.intEq(scores.getOrDefault("Alice", 0), 95);
+	Expect.intEq(scores.getOrDefault("Bob", -1), -1);
 
 	// ---- List index bounds checking ----
 	Vector<int> safe = [10, 20, 30];
-	assert(safe[0] == 10);
-	assert(safe[1] == 20);
-	assert(safe[2] == 30);
+	Expect.intEq(safe[0], 10);
+	Expect.intEq(safe[1], 20);
+	Expect.intEq(safe[2], 30);
 
 	// ---- List[i] = value assignment ----
 	safe[1] = 99;
-	assert(safe[1] == 99);
+	Expect.intEq(safe[1], 99);
 
 	print("PASS: test_collection_ops");
 	return 0;

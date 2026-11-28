@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // Enum-typed value passed as a parameter and returned from a function.
 enum Color { RED, GREEN, BLUE };
@@ -11,9 +11,9 @@ Color next(Color c) {
 }
 
 int main() {
-	assert(next(RED) == GREEN);
-	assert(next(GREEN) == BLUE);
-	assert(next(BLUE) == RED);
+	Expect.isTrue(next(RED) == GREEN);
+	Expect.isTrue(next(GREEN) == BLUE);
+	Expect.isTrue(next(BLUE) == RED);
 	print("PASS: test_enum_param_and_return");
 	return 0;
 }

@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 // break and continue inside `parallel for` (the analyzer must allow loop control
 // inside the parallel-for body).
 int main() {
@@ -7,14 +7,14 @@ int main() {
 		if (i == 5) { break; }
 		count = count + 1;
 	}
-	assert(count == 5);
+	Expect.intEq(count, 5);
 
 	int evens = 0;
 	parallel for j in range(10) {
 		if (j % 2 == 1) { continue; }
 		evens = evens + 1;
 	}
-	assert(evens == 5);
+	Expect.intEq(evens, 5);
 
 	print("PASS: test_parallel_for_break");
 	return 0;

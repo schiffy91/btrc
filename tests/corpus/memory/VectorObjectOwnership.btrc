@@ -1,6 +1,6 @@
 /* Vector<T> owns class elements it stores. */
 
-#include <assert.h>
+import Library.Testing;
 
 int liveItems = 0;
 
@@ -19,17 +19,17 @@ Vector<OwnedItem> makeItems() {
 	Vector<OwnedItem> items = [];
 	OwnedItem item = new OwnedItem(7);
 	items.push(item);
-	assert(liveItems == 1);
+	Expect.intEq(liveItems, 1);
 	return items;
 }
 
 int main() {
 	Vector<OwnedItem> items = makeItems();
-	assert(items.length == 1);
-	assert(items.get(0).id == 7);
-	assert(liveItems == 1);
+	Expect.intEq(items.length, 1);
+	Expect.intEq(items.get(0).id, 7);
+	Expect.intEq(liveItems, 1);
 	items.free();
-	assert(liveItems == 0);
+	Expect.intEq(liveItems, 0);
 	print("PASS: test_vector_object_ownership");
 	return 0;
 }

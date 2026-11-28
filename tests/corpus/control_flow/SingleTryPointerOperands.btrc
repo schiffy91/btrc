@@ -1,4 +1,7 @@
+import Library.Testing;
+
 #include <stdlib.h>
+
 int produceValue() { return 4; }
 
 void store(int* values, int value) { values[0] = value; }
@@ -21,4 +24,4 @@ int pointerTry(bool fail) {
 	return result;
 }
 
-int main() { assert(pointerTry(false) == 8 && pointerTry(true) == 10); print("PASS"); return 0; }
+int main() { Expect.isTrue(pointerTry(false) == 8 && pointerTry(true) == 10); print("PASS"); return 0; }

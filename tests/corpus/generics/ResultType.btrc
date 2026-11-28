@@ -1,5 +1,4 @@
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Result<T, E> {
 	private bool _ok;
@@ -24,22 +23,22 @@ class Result<T, E> {
 int main() {
 	// Result Ok
 	Result<int, string> r = new Result<int, string>(true, 42, "");
-	assert(r.isOk());
-	assert(r.unwrap() == 42);
-	assert(!r.isErr());
+	Expect.isTrue(r.isOk());
+	Expect.intEq(r.unwrap(), 42);
+	Expect.isFalse(r.isErr());
 
 	// Result Err
 	Result<int, string> e = new Result<int, string>(false, 0, "not found");
-	assert(e.isErr());
-	assert(strcmp(e.unwrapErr(), "not found") == 0);
+	Expect.isTrue(e.isErr());
+	Expect.strEq(e.unwrapErr(), "not found");
 
 	// Multiple instantiations
 	Result<string, int> r1 = new Result<string, int>(true, "hello", 0);
-	assert(strcmp(r1.unwrap(), "hello") == 0);
+	Expect.strEq(r1.unwrap(), "hello");
 
 	Result<float, string> r2 = new Result<float, string>(true, 3.14, "");
 	float val = r2.unwrap();
-	assert(val > 3.0);
+	Expect.isTrue(val > 3.0);
 
 	print("PASS: test_result_type");
 	return 0;

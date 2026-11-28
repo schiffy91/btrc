@@ -1,4 +1,5 @@
-#include <assert.h>
+import Library.Testing;
+
 #include <string.h>
 
 // Enum value interpolated in an f-string WITHOUT .toString() formats as
@@ -8,7 +9,7 @@ enum Color { RED, GREEN, BLUE };
 int main() {
 	Color c = BLUE;
 	string s = f"v={c}";
-	assert(strcmp(s, "v=2") == 0);
+	Expect.isTrue(strcmp(s, "v=2") == 0);
 	print("PASS: test_enum_in_fstring_raw");
 	return 0;
 }

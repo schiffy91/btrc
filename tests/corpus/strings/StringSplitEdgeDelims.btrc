@@ -1,31 +1,30 @@
 // Strings.split preserves empty fields on both sides of an explicit delimiter,
 // matching conventional split-with-separator semantics.
-import Library.Core.Text.Strings;
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// Leading delimiter -> leading empty segment preserved
 	Vector<string> lead = Strings.split(",a", ",");
-	assert(lead.length == 2);
-	assert(lead[0] == "");
-	assert(lead[1] == "a");
+	Expect.intEq(lead.length, 2);
+	Expect.strEq(lead[0], "");
+	Expect.strEq(lead[1], "a");
 
 	// Trailing delimiter -> trailing empty segment preserved
 	Vector<string> trail = Strings.split("a,", ",");
-	assert(trail.length == 2);
-	assert(trail[0] == "a");
-	assert(trail[1] == "");
+	Expect.intEq(trail.length, 2);
+	Expect.strEq(trail[0], "a");
+	Expect.strEq(trail[1], "");
 
 	// Just the delimiter -> two empty segments
 	Vector<string> only = Strings.split(",", ",");
-	assert(only.length == 2);
-	assert(only[0] == "");
-	assert(only[1] == "");
+	Expect.intEq(only.length, 2);
+	Expect.strEq(only[0], "");
+	Expect.strEq(only[1], "");
 
 	Vector<string> empty = Strings.split("", ",");
-	assert(empty.length == 1);
-	assert(empty[0] == "");
+	Expect.intEq(empty.length, 1);
+	Expect.strEq(empty[0], "");
 
 	print("PASS: test_string_split_edge_delims");
 	return 0;

@@ -1,6 +1,6 @@
 // Test Set<T> data structure
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// ---- Set<int>: basic add/contains ----
@@ -8,37 +8,37 @@ int main() {
 	nums.add(10);
 	nums.add(20);
 	nums.add(30);
-	assert(nums.length == 3);
-	assert(nums.contains(10) == true);
-	assert(nums.contains(20) == true);
-	assert(nums.contains(30) == true);
-	assert(nums.contains(99) == false);
+	Expect.intEq(nums.length, 3);
+	Expect.isTrue(nums.contains(10));
+	Expect.isTrue(nums.contains(20));
+	Expect.isTrue(nums.contains(30));
+	Expect.isFalse(nums.contains(99));
 
 	// ---- Set: duplicates are ignored ----
 	nums.add(10);
 	nums.add(20);
-	assert(nums.length == 3);  // still 3
+	Expect.intEq(nums.length, 3);  // still 3
 
 	// ---- Set: has() alias ----
-	assert(nums.has(10) == true);
-	assert(nums.has(42) == false);
+	Expect.isTrue(nums.has(10));
+	Expect.isFalse(nums.has(42));
 
 	// ---- Set: remove ----
 	nums.remove(20);
-	assert(nums.length == 2);
-	assert(nums.contains(20) == false);
-	assert(nums.contains(10) == true);
-	assert(nums.contains(30) == true);
+	Expect.intEq(nums.length, 2);
+	Expect.isFalse(nums.contains(20));
+	Expect.isTrue(nums.contains(10));
+	Expect.isTrue(nums.contains(30));
 
 	// ---- Set: toVector ----
 	Vector<int> asList = nums.toVector();
-	assert(asList.length == 2);
+	Expect.intEq(asList.length, 2);
 
 	int sum = 0;
 	for v in asList {
 		sum += v;
 	}
-	assert(sum == 40);  // 10 + 30
+	Expect.intEq(sum, 40);  // 10 + 30
 	asList.free();
 
 	// ---- Set<string> ----
@@ -46,22 +46,22 @@ int main() {
 	words.add("hello");
 	words.add("world");
 	words.add("hello");  // duplicate
-	assert(words.length == 2);
-	assert(words.contains("hello") == true);
-	assert(words.contains("world") == true);
-	assert(words.contains("missing") == false);
+	Expect.intEq(words.length, 2);
+	Expect.isTrue(words.contains("hello"));
+	Expect.isTrue(words.contains("world"));
+	Expect.isFalse(words.contains("missing"));
 
 	// ---- Set: for-in iteration ----
 	int count = 0;
 	for w in words {
 		count++;
 	}
-	assert(count == 2);
+	Expect.intEq(count, 2);
 
 	// ---- Set: clear ----
 	words.clear();
-	assert(words.length == 0);
-	assert(words.contains("hello") == false);
+	Expect.intEq(words.length, 0);
+	Expect.isFalse(words.contains("hello"));
 
 	nums.free();
 	words.free();

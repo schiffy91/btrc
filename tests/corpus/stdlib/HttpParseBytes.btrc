@@ -8,8 +8,7 @@
  * Hermetic + deterministic: a request is assembled in memory; no sockets. */
 import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPRequest;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	/* Build a raw request whose body is A NUL B NUL C (5 bytes, two NULs). */
@@ -26,21 +25,21 @@ int main() {
 	HTTPRequest req = srv.parseBytes(raw);
 
 	/* Request line + headers parse from the ASCII head as usual. */
-	assert(req.method == "POST");
-	assert(req.path == "/up");
-	assert(req.header("content-length") == "5");
+	Expect.strEq(req.method, "POST");
+	Expect.strEq(req.path, "/up");
+	Expect.strEq(req.header("content-length"), "5");
 
 	/* bodyBytes is binary-safe: full length, NUL bytes preserved in place. */
-	assert(req.bodyBytes.length == 5);
-	assert(req.bodyBytes.get(0) == 65);   /* 'A' */
-	assert(req.bodyBytes.get(1) == 0);    /* NUL survived */
-	assert(req.bodyBytes.get(2) == 66);   /* 'B' */
-	assert(req.bodyBytes.get(3) == 0);    /* NUL survived */
-	assert(req.bodyBytes.get(4) == 67);   /* 'C' */
+	Expect.intEq(req.bodyBytes.length, 5);
+	Expect.intEq(req.bodyBytes.get(0), 65);   /* 'A' */
+	Expect.intEq(req.bodyBytes.get(1), 0);    /* NUL survived */
+	Expect.intEq(req.bodyBytes.get(2), 66);   /* 'B' */
+	Expect.intEq(req.bodyBytes.get(3), 0);    /* NUL survived */
+	Expect.intEq(req.bodyBytes.get(4), 67);   /* 'C' */
 
 	/* The string view truncates at the first NUL: only "A" is visible. */
-	assert((int)strlen(req.body) == 1);
-	assert(req.bodyBytes.length > (int)strlen(req.body));
+	Expect.intEq((int)strlen(req.body), 1);
+	Expect.isTrue(req.bodyBytes.length > (int)strlen(req.body));
 
 	print("PASS: test_stdlib_http_parse_bytes");
 	return 0;

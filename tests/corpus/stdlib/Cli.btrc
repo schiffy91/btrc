@@ -1,29 +1,28 @@
 /* CLIArgs positional access, CLICommandLine option parsing, CLICommand aliases, and CLIHelp rendering. */
 import Library.System.CLI;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	var arguments = CLIArgs.from(["build", "--name", "lorem", "--level=3", "--dry-run", "--", "--literal"]);
 
-	assert(arguments.length == 7);
-	assert(arguments.get(0) == "build");
-	assert(arguments.require(1, "missing") == "--name");
-	assert(arguments.command() == "build");
+	Expect.intEq(arguments.length, 7);
+	Expect.strEq(arguments.get(0), "build");
+	Expect.strEq(arguments.require(1, "missing"), "--name");
+	Expect.strEq(arguments.command(), "build");
 
 	var parsed = CLICommandLine.parse(arguments);
-	assert(parsed.ok());
-	assert(parsed.operandCount() == 2);
-	assert(parsed.operand(0) == "build");
-	assert(parsed.operand(1) == "--literal");
-	assert(parsed.has("--name"));
-	assert(parsed.option("--name") == "lorem");
-	assert(parsed.option("--level") == "3");
-	assert(parsed.flag("--dry-run"));
-	assert(parsed.values("--name").length == 1);
-	assert(parsed.values("--name").get(0) == "lorem");
-	assert(parsed.option("--missing", "fallback") == "fallback");
-	assert(parsed.operand(9, "fallback") == "fallback");
+	Expect.isTrue(parsed.ok());
+	Expect.intEq(parsed.operandCount(), 2);
+	Expect.strEq(parsed.operand(0), "build");
+	Expect.strEq(parsed.operand(1), "--literal");
+	Expect.isTrue(parsed.has("--name"));
+	Expect.strEq(parsed.option("--name"), "lorem");
+	Expect.strEq(parsed.option("--level"), "3");
+	Expect.isTrue(parsed.flag("--dry-run"));
+	Expect.intEq(parsed.values("--name").length, 1);
+	Expect.strEq(parsed.values("--name").get(0), "lorem");
+	Expect.strEq(parsed.option("--missing", "fallback"), "fallback");
+	Expect.strEq(parsed.operand(9, "fallback"), "fallback");
 
 	var missingRaised = false;
 	try {
@@ -31,32 +30,32 @@ int main() {
 	} catch (string error) {
 		missingRaised = error == "required";
 	}
-	assert(missingRaised);
+	Expect.isTrue(missingRaised);
 
 	var repeated = CLIArgs.from(["run", "--arg", "one=1", "--arg=two=2"]);
 	var repeatedCommandLine = CLICommandLine.parseFrom(repeated, 1);
-	assert(repeatedCommandLine.operandCount() == 0);
-	assert(repeatedCommandLine.values("--arg").length == 2);
-	assert(repeatedCommandLine.values("--arg").get(1) == "two=2");
+	Expect.intEq(repeatedCommandLine.operandCount(), 0);
+	Expect.intEq(repeatedCommandLine.values("--arg").length, 2);
+	Expect.strEq(repeatedCommandLine.values("--arg").get(1), "two=2");
 	// A repeated option reads as its last occurrence.
-	assert(repeatedCommandLine.option("--arg") == "two=2");
-	assert(!repeatedCommandLine.has("--missing"));
+	Expect.strEq(repeatedCommandLine.option("--arg"), "two=2");
+	Expect.isFalse(repeatedCommandLine.has("--missing"));
 
 	var negative = CLIArgs.from(["--limit", "-1", "--verbose"]);
 	var negativeCommandLine = CLICommandLine.parse(negative);
-	assert(negativeCommandLine.option("--limit") == "-1");
-	assert(negativeCommandLine.flag("--verbose"));
-	assert(negativeCommandLine.operandCount() == 0);
+	Expect.strEq(negativeCommandLine.option("--limit"), "-1");
+	Expect.isTrue(negativeCommandLine.flag("--verbose"));
+	Expect.intEq(negativeCommandLine.operandCount(), 0);
 
 	var command = CLICommand("build");
 	command.alias("b");
-	assert(command.matches("build") && command.matches("b") && !command.matches("run"));
+	Expect.isTrue(command.matches("build") && command.matches("b") && !command.matches("run"));
 
 	var help = CLIHelp().withWidth(12);
 	help.line("Usage: app").section("Commands").item("run", "Run it").item("very-long-command", "wraps").continuation("more detail");
 	var rendered = help.render();
 	// Descriptions, wrapped descriptions and continuations share column 14.
-	assert(rendered == "Usage: app\n\nCommands:\n  run         Run it\n  very-long-command\n              wraps\n              more detail");
+	Expect.strEq(rendered, "Usage: app\n\nCommands:\n  run         Run it\n  very-long-command\n              wraps\n              more detail");
 
 	print("PASS: test_stdlib_cli");
 	return 0;

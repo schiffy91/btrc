@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 struct SetjmpAggregate { int value; };
 
@@ -20,7 +20,7 @@ int inspectAggregate(int expected) {
 }
 
 int main() {
-	assert(inspectAggregate(42) == 42);
+	Expect.intEq(inspectAggregate(42), 42);
 	print("PASS: test_exception_setjmp_aggregate_visibility");
 	return 0;
 }

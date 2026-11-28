@@ -1,7 +1,7 @@
 // Default parameter values of bool and double type (the corpus only tests
 // int and string defaults). Covers a free function with a bool and a double
 // default, and a method on a heap class with a bool default.
-#include <assert.h>
+import Library.Testing;
 
 double scaleBy(int x, bool round = false, double factor = 2.5) {
 	double v = x * factor;
@@ -30,21 +30,21 @@ class Toggle {
 
 int main() {
 	// both defaults used: 4 * 2.5 = 10.0, round=false -> no bump
-	assert(scaleBy(4) == 10.0);
+	Expect.isTrue(scaleBy(4) == 10.0);
 	// round overridden positionally to true: 3 * 2.5 = 7.5, +1.0 = 8.5
-	assert(scaleBy(3, true) == 8.5);
+	Expect.isTrue(scaleBy(3, true) == 8.5);
 	// all overridden: 4 * 1.5 = 6.0, round=false
-	assert(scaleBy(4, false, 1.5) == 6.0);
+	Expect.isTrue(scaleBy(4, false, 1.5) == 6.0);
 	// defaulted double skipped via named bool override
-	assert(scaleBy(2, round = true) == 6.0);
+	Expect.isTrue(scaleBy(2, round = true) == 6.0);
 
 	Toggle t = new Toggle();
 	// bool default true -> add 5
-	assert(t.flip(5) == 5);
-	assert(t.state == 5);
+	Expect.intEq(t.flip(5), 5);
+	Expect.intEq(t.state, 5);
 	// bool default skipped via named arg on=false -> subtract 2
-	assert(t.flip(2, on = false) == 3);
-	assert(t.state == 3);
+	Expect.intEq(t.flip(2, on = false), 3);
+	Expect.intEq(t.state, 3);
 
 	delete t;
 

@@ -1,40 +1,39 @@
 /* TOML.sectionMap + TOML.tableArrayBlocks — section and array-of-tables scans. */
 import Library.Core.Data.TOML;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	string doc = "name = \"desktop\"\n" + "profile = 'work#main' # comment\n" + "\n" + "[displays]\n" + "DP-1 = \"Left\"\n" + "HDMI-1 = \"Right\"\n" + "escaped = \"quote\\\"backslash\\\\tab\\tline\\n\"\n" + "literal = 'quote\"backslash\\tab\\n'\n" + "\n" + "[[layout]]\n" + "display = \"DP-1\"\n" + "position = \"left-of\"\n" + "\n" + "[[layout]]\n" + "display = \"HDMI-1\"\n" + "position = \"right-of\"\n" + "relative_to = \"DP-1\"\n" + "\n" + "[other]\n" + "ignored = \"yes\"\n";
 
 	var root = TOML.rootMap(doc);
-	assert(root.getOrDefault("name", "") == "desktop");
-	assert(root.getOrDefault("profile", "") == "work#main");
-	assert(root.getOrDefault("DP-1", "missing") == "missing");
+	Expect.strEq(root.getOrDefault("name", ""), "desktop");
+	Expect.strEq(root.getOrDefault("profile", ""), "work#main");
+	Expect.strEq(root.getOrDefault("DP-1", "missing"), "missing");
 
 	// sectionMap: key/value pairs of [displays], with a fallback for misses.
 	var displays = TOML.sectionMap(doc, "displays");
-	assert(displays.getOrDefault("DP-1", "") == "Left");
-	assert(displays.getOrDefault("HDMI-1", "") == "Right");
-	assert(displays.getOrDefault("escaped", "") == "quote\"backslash\\tab\tline\n");
-	assert(displays.getOrDefault("literal", "") == "quote\"backslash\\tab\\n");
-	assert(displays.getOrDefault("missing", "fallback") == "fallback");
-	assert(TOML.value("token = 'a#b' # ok") == "a#b");
-	assert(TOML.value("token = \"a#b\" # ok") == "a#b");
+	Expect.strEq(displays.getOrDefault("DP-1", ""), "Left");
+	Expect.strEq(displays.getOrDefault("HDMI-1", ""), "Right");
+	Expect.strEq(displays.getOrDefault("escaped", ""), "quote\"backslash\\tab\tline\n");
+	Expect.strEq(displays.getOrDefault("literal", ""), "quote\"backslash\\tab\\n");
+	Expect.strEq(displays.getOrDefault("missing", "fallback"), "fallback");
+	Expect.strEq(TOML.value("token = 'a#b' # ok"), "a#b");
+	Expect.strEq(TOML.value("token = \"a#b\" # ok"), "a#b");
 
 	// tableArrayBlocks: one map per [[layout]] occurrence, in order.
 	var layout = TOML.tableArrayBlocks(doc, "layout");
-	assert(layout.length == 2);
-	assert(layout.get(0).getOrDefault("display", "") == "DP-1");
-	assert(layout.get(0).getOrDefault("position", "") == "left-of");
-	assert(layout.get(1).getOrDefault("display", "") == "HDMI-1");
-	assert(layout.get(1).getOrDefault("relative_to", "") == "DP-1");
+	Expect.intEq(layout.length, 2);
+	Expect.strEq(layout.get(0).getOrDefault("display", ""), "DP-1");
+	Expect.strEq(layout.get(0).getOrDefault("position", ""), "left-of");
+	Expect.strEq(layout.get(1).getOrDefault("display", ""), "HDMI-1");
+	Expect.strEq(layout.get(1).getOrDefault("relative_to", ""), "DP-1");
 
 	// A [section] ends the array — the trailing [other] never bleeds in.
-	assert(layout.get(1).getOrDefault("ignored", "none") == "none");
+	Expect.strEq(layout.get(1).getOrDefault("ignored", "none"), "none");
 
 	// No matching table-array yields an empty vector.
 	var audio = TOML.tableArrayBlocks(doc, "audio");
-	assert(audio.length == 0);
+	Expect.intEq(audio.length, 0);
 
 	print("PASS");
 	return 0;

@@ -1,6 +1,6 @@
 /* A class implementing MULTIPLE interfaces via a comma list
  * (implements A, B). Both interfaces' methods must be provided and callable. */
-#include <assert.h>
+import Library.Testing;
 
 interface Readable {
 	int read();
@@ -21,9 +21,9 @@ class Buffer implements Readable, Writable {
 
 int main() {
 	Buffer b = Buffer();
-	assert(b.read() == 0);
-	assert(b.write(42) == 42);
-	assert(b.read() == 42);
+	Expect.intEq(b.read(), 0);
+	Expect.intEq(b.write(42), 42);
+	Expect.intEq(b.read(), 42);
 
 	print("PASS: test_class_multiple_interfaces");
 	return 0;

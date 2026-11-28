@@ -1,6 +1,8 @@
 /* Regression: GCC/Darwin -O2 used to discard these inlined constructor stores
  * when every lowered call result was unconditionally volatile. */
 
+import Library.Testing;
+
 class CallSnapshot {
 	public int first;
 	public int second;
@@ -29,9 +31,9 @@ CallSnapshot snapshotCalls() { return new CallSnapshot(snapshotWidth(), snapshot
 
 int main() {
 	CallSnapshot snapshot = snapshotCalls();
-	assert(snapshot.first == 64 && snapshot.second == 40);
-	assert(snapshot.third == 128 && snapshot.fourth == 80);
-	assert(snapshot.scaleX == 2.0f && snapshot.scaleY == 2.0f);
+	Expect.isTrue(snapshot.first == 64 && snapshot.second == 40);
+	Expect.isTrue(snapshot.third == 128 && snapshot.fourth == 80);
+	Expect.isTrue(snapshot.scaleX == 2.0f && snapshot.scaleY == 2.0f);
 	print("PASS: constructor snapshots call results");
 	return 0;
 }

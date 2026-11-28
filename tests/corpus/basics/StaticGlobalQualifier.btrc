@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // File-scope `static` storage qualifier on a global declaration. Distinct from
 // `static` on a LOCAL variable; here the qualifier emits `static int counter`
@@ -8,7 +8,7 @@ static int counter = 5;
 
 int main() {
 	counter += 37;
-	assert(counter == 42);
+	Expect.isTrue(counter == 42);
 	print("PASS: test_static_global_qualifier");
 	return 0;
 }

@@ -4,8 +4,7 @@
  * target has (Android before 16 has no /tmp), no network. */
 import Library.System.Platform;
 import Library.System.Process;
-
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	UnixShell sh = UnixShell();
@@ -13,38 +12,38 @@ int main() {
 	// cwd= is the shell's working directory, so pwd reports /, not this
 	// program's own cwd.
 	var pwd = sh.run("pwd", cwd="/", logFailure=false).trimmed();
-	assert(pwd == "/");
-	assert(Platform.currentDirectory() != "/");
+	Expect.strEq(pwd, "/");
+	Expect.strNe(Platform.currentDirectory(), "/");
 
 	// env= is the shell's own environment, so it reaches every command in
 	// the line, and shell expansion sees it too.
 	Vector<string> env = ["FOO=bar"];
 	var got = sh.run("printenv FOO", env=env, logFailure=false).trimmed();
-	assert(got == "bar");
-	assert(sh.run("printenv FOO; printenv FOO", env=env, logFailure=false).stdout() == "bar\nbar\n");
-	assert(sh.run("printf '%s' \"$FOO\"", env=env, logFailure=false).stdout() == "bar");
+	Expect.strEq(got, "bar");
+	Expect.strEq(sh.run("printenv FOO; printenv FOO", env=env, logFailure=false).stdout(), "bar\nbar\n");
+	Expect.strEq(sh.run("printf '%s' \"$FOO\"", env=env, logFailure=false).stdout(), "bar");
 
 	// The recorded command is redacted like the log line.
 	var redacted = sh.run("printf '%s' s3cret", redactSubstring="s3cret", logFailure=false);
-	assert(redacted.stdout() == "s3cret");
-	assert(!redacted.command.contains("s3cret"));
+	Expect.strEq(redacted.stdout(), "s3cret");
+	Expect.isFalse(redacted.command.contains("s3cret"));
 
 	// cwd and env combine.
 	Vector<string> env2 = ["MSG=hi"];
 	var combo = sh.run("printenv MSG", cwd="/", env=env2, logFailure=false).trimmed();
-	assert(combo == "hi");
+	Expect.strEq(combo, "hi");
 
 	// A multi-KB stdin round-trips through the temp stdin file unchanged.
 	string big = "";
 	for i in range(1000) { big += "0123456789"; }   // 10000 bytes
 	var echoed = sh.run("cat", stdin=big, logFailure=false).stdout();
-	assert(echoed.length == 10000);
-	assert(echoed == big);
+	Expect.intEq(echoed.length, 10000);
+	Expect.strEq(echoed, big);
 
 	// stderr=collect captures the error stream separately from stdout.
 	var res = sh.run("printf err >&2; printf out", stdout=COMMAND_OUTPUT_COLLECT, stderr=COMMAND_OUTPUT_COLLECT, logFailure=false);
-	assert(res.stdout() == "out");
-	assert(res.stderr() == "err");
+	Expect.strEq(res.stdout(), "out");
+	Expect.strEq(res.stderr(), "err");
 
 	print("PASS: test_stdlib_shell_cwd_env");
 	return 0;

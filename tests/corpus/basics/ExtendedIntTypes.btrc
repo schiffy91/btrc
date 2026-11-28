@@ -1,20 +1,20 @@
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// long long and short declared and used as value types
 	long long ll = 9999999999;
-	assert(ll > 9000000000LL);
+	Expect.isTrue(ll > 9000000000LL);
 
 	short s = 1000;
-	assert(s == 1000);
+	Expect.isTrue(s == 1000);
 
 	// unsigned variants
 	unsigned int ui = 4000000000u;
-	assert(ui > 3000000000u);
+	Expect.isTrue(ui > 3000000000u);
 
 	// `long` is 32 bits on Windows (LLP64), so its values stay in that range.
 	unsigned long ul = 4000000000UL;
-	assert(ul > 3000000000UL);
+	Expect.isTrue(ul > 3000000000UL);
 
 	// Full standard-C integer spellings with the optional trailing `int`.
 	unsigned short int usi = 60000;
@@ -23,18 +23,18 @@ int main() {
 	signed long int sli = -2000000000L;
 	unsigned long long int ulli = 18000000000000000000ULL;
 	signed long long int slli = -9000000000000000000LL;
-	assert(usi == 60000 && ssi == -123);
-	assert(uli == 4000000000UL && sli == -2000000000L);
-	assert(ulli == 18000000000000000000ULL);
-	assert(slli == -9000000000000000000LL);
+	Expect.isTrue(usi == 60000 && ssi == -123);
+	Expect.isTrue(uli == 4000000000UL && sli == -2000000000L);
+	Expect.isTrue(ulli == 18000000000000000000ULL);
+	Expect.isTrue(slli == -9000000000000000000LL);
 
 	// long long retaining a value beyond 32-bit int range on every data model
 	long long big = 9000000000;
-	assert(big > 8000000000);
+	Expect.isTrue(big > 8000000000);
 
 	// arithmetic stays in 64-bit range
 	long long product = 100000ll * 100000ll;
-	assert(product == 10000000000LL);
+	Expect.isTrue(product == 10000000000LL);
 
 	print("PASS: test_extended_int_types");
 	return 0;

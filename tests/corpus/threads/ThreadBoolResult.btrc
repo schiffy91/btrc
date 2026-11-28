@@ -1,11 +1,11 @@
-#include <assert.h>
+import Library.Testing;
 // Thread<bool>: join() must round-trip a boolean payload from a spawned lambda.
 int main() {
 	Thread<bool> t1 = spawn(() => {
 			return true;
 		});
 	bool r1 = t1.join();
-	assert(r1 == true);
+	Expect.isTrue(r1);
 
 	Thread<bool> t2 = spawn(() => {
 			int x = 3;
@@ -13,13 +13,13 @@ int main() {
 			return x + y == 7;
 		});
 	bool r2 = t2.join();
-	assert(r2 == true);
+	Expect.isTrue(r2);
 
 	Thread<bool> t3 = spawn(() => {
 			return 10 < 5;
 		});
 	bool r3 = t3.join();
-	assert(r3 == false);
+	Expect.isFalse(r3);
 
 	print("PASS: test_thread_bool_result");
 	return 0;

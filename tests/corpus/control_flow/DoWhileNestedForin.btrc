@@ -1,6 +1,6 @@
 // do-while with a for-in (range) loop nested inside, and a do-while feeding a
 // returned accumulator. Exercises an inner for-in lowering inside a do-while.
-#include <assert.h>
+import Library.Testing;
 
 int accumulate() {
 	int total = 0;
@@ -17,7 +17,7 @@ int accumulate() {
 
 int main() {
 	int total = accumulate();
-	assert(total == 6); // two rounds of 3
+	Expect.intEq(total, 6); // two rounds of 3
 
 	// do-while with a while nested inside
 	int outer = 0;
@@ -30,8 +30,8 @@ int main() {
 		}
 		outer++;
 	} while (outer < 2);
-	assert(steps == 6);
-	assert(outer == 2);
+	Expect.intEq(steps, 6);
+	Expect.intEq(outer, 2);
 
 	print("PASS: test_do_while_nested_forin");
 	return 0;

@@ -1,7 +1,7 @@
 /* keep-return on an interface method: an interface method signature may carry a
  * leading `keep` qualifier, and the implementing class provides a `keep`
  * return. Exercises the ARC interaction with interface-declared returns. */
-#include <assert.h>
+import Library.Testing;
 
 class Thing {
 	public int v;
@@ -22,12 +22,12 @@ class ThingFactory implements Factory {
 int main() {
 	ThingFactory f = ThingFactory(99);
 	Thing t = f.make();
-	assert(t.v == 99);
+	Expect.intEq(t.v, 99);
 
 	Thing u = f.make();
-	assert(u.v == 99);
+	Expect.intEq(u.v, 99);
 	// Two independently-kept instances.
-	assert(t.v == u.v);
+	Expect.intEq(t.v, u.v);
 
 	print("PASS: test_keep_return_interface_method");
 	return 0;

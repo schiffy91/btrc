@@ -1,7 +1,7 @@
 // Calling sibling methods internally via self.method() — including a private
 // helper invoked from a public method. The corpus only exercised self.<field>,
 // never self.<method>().
-#include <assert.h>
+import Library.Testing;
 
 class Calc {
 	private int base;
@@ -23,11 +23,11 @@ class Calc {
 
 int main() {
 	Calc c = Calc(10);
-	assert(c.compute(5) == 30);
-	assert(c.doubleCompute(5) == 60);
+	Expect.intEq(c.compute(5), 30);
+	Expect.intEq(c.doubleCompute(5), 60);
 
 	Calc d = Calc(0);
-	assert(d.compute(7) == 14);
+	Expect.intEq(d.compute(7), 14);
 
 	print("PASS: test_self_method_call");
 	return 0;

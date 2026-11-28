@@ -1,23 +1,23 @@
 // Instance-method .replace() with multiple occurrences (replace-all) and with
 // an empty needle (no-op). This lowers to the __btrc_replace C helper, a
 // different code path from the stdlib static Strings.replace.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// Replace-all of a single char
-	assert("aaa".replace("a", "b") == "bbb");
+	Expect.strEq("aaa".replace("a", "b"), "bbb");
 
 	// Multiple non-adjacent occurrences
-	assert("a.b.c".replace(".", "-") == "a-b-c");
+	Expect.strEq("a.b.c".replace(".", "-"), "a-b-c");
 
 	// Empty needle is a no-op
-	assert("abc".replace("", "X") == "abc");
+	Expect.strEq("abc".replace("", "X"), "abc");
 
 	// Replace-all with empty replacement deletes every match
-	assert("xxx".replace("x", "") == "");
+	Expect.strEq("xxx".replace("x", ""), "");
 
 	// Non-overlapping multi-char needle
-	assert("aaaa".replace("aa", "b") == "bb");
+	Expect.strEq("aaaa".replace("aa", "b"), "bb");
 
 	print("PASS: test_string_replace_all_empty");
 	return 0;

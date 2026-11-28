@@ -2,7 +2,8 @@
  * toVector() walks head->next building a Vector. Both untested on the real
  * linked List (Vector-backed "list" tests don't cover the node chain). */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
@@ -13,23 +14,23 @@ int main() {
 
 	l.reverse();
 	/* list is now 3, 2, 1 */
-	assert(l.front() == 3);
-	assert(l.back() == 1);
-	assert(l.get(0) == 3);
-	assert(l.get(1) == 2);
-	assert(l.get(2) == 1);
+	Expect.intEq(l.front(), 3);
+	Expect.intEq(l.back(), 1);
+	Expect.intEq(l.get(0), 3);
+	Expect.intEq(l.get(1), 2);
+	Expect.intEq(l.get(2), 1);
 
 	/* toVector walks the (reversed) chain head->next */
 	Vector<int> v = l.toVector();
-	assert(v.length == 3);
-	assert(v.get(0) == 3);
-	assert(v.get(1) == 2);
-	assert(v.get(2) == 1);
+	Expect.intEq(v.length, 3);
+	Expect.intEq(v.get(0), 3);
+	Expect.intEq(v.get(1), 2);
+	Expect.intEq(v.get(2), 1);
 
 	/* reversing again restores original order */
 	l.reverse();
-	assert(l.get(0) == 1);
-	assert(l.get(2) == 3);
+	Expect.intEq(l.get(0), 1);
+	Expect.intEq(l.get(2), 3);
 
 	v.free();
 	l.free();

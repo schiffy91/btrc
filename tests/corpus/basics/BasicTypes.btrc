@@ -1,59 +1,59 @@
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// Integer type
 	int x = 42;
-	assert(x == 42);
+	Expect.isTrue(x == 42);
 
 	// Float type
 	float f = 3.14f;
-	assert(f > 3.0f);
-	assert(f < 4.0f);
+	Expect.isTrue(f > 3.0f);
+	Expect.isTrue(f < 4.0f);
 
 	// Bool type
 	bool b = true;
-	assert(b);
-	assert(!false);
+	Expect.isTrue(b);
+	Expect.isTrue(!false);
 	bool b2 = false;
-	assert(!b2);
+	Expect.isTrue(!b2);
 
 	// String type
 	string s = "hello";
-	assert(s.length == 5);
+	Expect.isTrue(s.length == 5);
 
 	// Char type
 	char c = 'A';
-	assert(c == 65);
-	assert(c == 'A');
+	Expect.isTrue(c == 65);
+	Expect.isTrue(c == 'A');
 
 	// Arithmetic operators
-	assert(10 + 20 == 30);
-	assert(10 - 3 == 7);
-	assert(6 * 7 == 42);
-	assert(15 / 3 == 5);
-	assert(17 % 5 == 2);
+	Expect.isTrue(10 + 20 == 30);
+	Expect.isTrue(10 - 3 == 7);
+	Expect.isTrue(6 * 7 == 42);
+	Expect.isTrue(15 / 3 == 5);
+	Expect.isTrue(17 % 5 == 2);
 
 	// Integer division
-	assert(7 / 2 == 3);
+	Expect.isTrue(7 / 2 == 3);
 
 	// Negative numbers
 	int neg = -10;
-	assert(neg == -10);
-	assert(neg + 15 == 5);
+	Expect.isTrue(neg == -10);
+	Expect.isTrue(neg + 15 == 5);
 
 	// Comparison operators
-	assert(5 > 3);
-	assert(3 < 5);
-	assert(5 >= 5);
-	assert(5 <= 5);
-	assert(5 == 5);
-	assert(5 != 4);
+	Expect.isTrue(5 > 3);
+	Expect.isTrue(3 < 5);
+	Expect.isTrue(5 >= 5);
+	Expect.isTrue(5 <= 5);
+	Expect.isTrue(5 == 5);
+	Expect.isTrue(5 != 4);
 
 	// Boolean logic
-	assert(true && true);
-	assert(!(true && false));
-	assert(true || false);
-	assert(!(false || false));
+	Expect.isTrue(true && true);
+	Expect.isTrue(!(true && false));
+	Expect.isTrue(true || false);
+	Expect.isTrue(!(false || false));
 
 	print("PASS: test_basic_types");
 	return 0;

@@ -1,14 +1,14 @@
-#include <assert.h>
+import Library.Testing;
 
 // A member with no explicit value follows strict C enum semantics: the
 // previous member's value plus one.
 enum E { A = 5, B, C = 10, D };
 
 int main() {
-	assert(A == 5);
-	assert(B == 6);
-	assert(C == 10);
-	assert(D == 11);
+	Expect.isTrue(A == 5);
+	Expect.isTrue(B == 6);
+	Expect.isTrue(C == 10);
+	Expect.isTrue(D == 11);
 	print("PASS: test_enum_partial_explicit_values");
 	return 0;
 }

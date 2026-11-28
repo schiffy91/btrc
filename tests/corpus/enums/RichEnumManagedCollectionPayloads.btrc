@@ -3,7 +3,7 @@
  * both compilers accept Vector<interface>, Vector<class> and Map<string, class>
  * payloads (CL-REQ-UI2-B). The payloads are borrowed: the locals keep them alive. */
 
-#include <assert.h>
+import Library.Testing;
 
 interface IProbeView {
 	int identity();
@@ -65,9 +65,9 @@ int main() {
 	retained.push(second);
 	BatchResult failed = BatchResult.FailedConsistent(1LL, retained);
 	BatchResult committed = BatchResult.Committed(2LL);
-	assert(failed.data.FailedConsistent.revision == 1LL);
-	assert(failed.data.FailedConsistent.retained.length == 2);
-	assert(failed.data.FailedConsistent.retained.get(0).identity() == 7);
+	Expect.isTrue(failed.data.FailedConsistent.revision == 1LL);
+	Expect.isTrue(failed.data.FailedConsistent.retained.length == 2);
+	Expect.isTrue(failed.data.FailedConsistent.retained.get(0).identity() == 7);
 	print(f"retained={retainedTotal(failed)} committed={retainedTotal(committed)}");
 
 	Vector<Probe> probes = [];
@@ -79,7 +79,7 @@ int main() {
 	byName.put("first", first);
 	byName.put("second", second);
 	ProbeSet named = ProbeSet.Named(byName);
-	assert(named.data.Named.byName.get("second").identity() == 35);
+	Expect.isTrue(named.data.Named.byName.get("second").identity() == 35);
 	print(f"listed={probeTotal(listed)} named={probeTotal(named)} empty={probeTotal(ProbeSet.Empty())}");
 
 	print("PASS: test_rich_enum_managed_collection_payloads");

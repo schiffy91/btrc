@@ -2,8 +2,7 @@
  * from scratch internally, then returns it. Exercises collection-of-method-
  * param construction inside a monomorphized generic method. */
 
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Wrap<T> {
 	public T v;
@@ -18,14 +17,14 @@ class Wrap<T> {
 int main() {
 	Wrap<int> w = new Wrap<int>(0);
 	Vector<string> ss = w.repeat("x", 3);
-	assert(ss.length == 3);
-	assert(strcmp(ss.get(0), "x") == 0);
-	assert(strcmp(ss.get(2), "x") == 0);
+	Expect.intEq(ss.length, 3);
+	Expect.strEq(ss.get(0), "x");
+	Expect.strEq(ss.get(2), "x");
 
 	Vector<int> ii = w.repeat(7, 2);
-	assert(ii.length == 2);
-	assert(ii.get(0) == 7);
-	assert(ii.get(1) == 7);
+	Expect.intEq(ii.length, 2);
+	Expect.intEq(ii.get(0), 7);
+	Expect.intEq(ii.get(1), 7);
 
 	print("PASS: test_method_generic_builds_collection");
 	return 0;

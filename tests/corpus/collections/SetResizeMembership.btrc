@@ -2,31 +2,32 @@
  * factor, EVERY inserted key must still resolve (rehash / % cap math is a
  * prime self-host divergence point). Then a remove + backward-shift check. */
 
-#include <assert.h>
+import Library.Testing;
+
 #include <stdio.h>
 
 int main() {
 	Set<int> s = {};
 	for i in range(50) { s.add(i); }
-	assert(s.length == 50);
+	Expect.intEq(s.length, 50);
 
 	/* every key must still be present after multiple resizes */
-	for i in range(50) { assert(s.contains(i)); }
+	for i in range(50) { Expect.isTrue(s.contains(i)); }
 	/* a key never inserted must be absent */
-	assert(!s.contains(50));
-	assert(!s.contains(999));
+	Expect.isFalse(s.contains(50));
+	Expect.isFalse(s.contains(999));
 
 	/* remove one key; its neighbors must survive the backward-shift rehash */
 	s.remove(25);
-	assert(!s.contains(25));
-	assert(s.contains(24));
-	assert(s.contains(26));
-	assert(s.length == 49);
+	Expect.isFalse(s.contains(25));
+	Expect.isTrue(s.contains(24));
+	Expect.isTrue(s.contains(26));
+	Expect.intEq(s.length, 49);
 
 	/* re-adding the removed key restores it */
 	s.add(25);
-	assert(s.contains(25));
-	assert(s.length == 50);
+	Expect.isTrue(s.contains(25));
+	Expect.intEq(s.length, 50);
 
 	s.free();
 	printf("PASS: test_set_resize_membership\n");

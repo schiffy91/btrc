@@ -1,5 +1,5 @@
 // Char-literal escape sequences must decode to the exact byte value.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	char nl = '\n';
@@ -9,17 +9,17 @@ int main() {
 	char q = '\'';
 	char cr = '\r';
 
-	assert((int)nl == 10);
-	assert((int)tab == 9);
-	assert((int)z == 0);
-	assert((int)bs == 92);
-	assert((int)q == 39);
-	assert((int)cr == 13);
+	Expect.intEq((int)nl, 10);
+	Expect.intEq((int)tab, 9);
+	Expect.intEq((int)z, 0);
+	Expect.intEq((int)bs, 92);
+	Expect.intEq((int)q, 39);
+	Expect.intEq((int)cr, 13);
 
 	// hex escape
 	char hexA = '\x41';
-	assert((int)hexA == 65);
-	assert(hexA == 'A');
+	Expect.intEq((int)hexA, 65);
+	Expect.isTrue(hexA == 'A');
 
 	print("PASS: test_string_char_escapes");
 	return 0;

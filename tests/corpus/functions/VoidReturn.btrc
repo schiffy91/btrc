@@ -1,6 +1,6 @@
 // void function with an early bare `return;` and a void function
 // that falls off the end with no return statement at all.
-#include <assert.h>
+import Library.Testing;
 
 int seen = 0;
 
@@ -20,14 +20,14 @@ void noReturn(int n) {
 
 int main() {
 	mark(-1);
-	assert(seen == 0);   // early return: seen untouched
+	Expect.intEq(seen, 0);   // early return: seen untouched
 	mark(7);
-	assert(seen == 7);
+	Expect.intEq(seen, 7);
 
 	noReturn(3);
-	assert(touched == 3);
+	Expect.intEq(touched, 3);
 	noReturn(4);
-	assert(touched == 7);
+	Expect.intEq(touched, 7);
 
 	print("PASS: test_void_return");
 	return 0;

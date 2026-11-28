@@ -2,7 +2,7 @@
  * No corpus test combines `switch` with `throw`/`try`. A switch case generates its
  * own break/jump structure, so a throw escaping a case (instead of breaking) is a
  * distinct, untested interaction held identical across both compilers here. */
-#include <assert.h>
+import Library.Testing;
 
 // classify wraps a switch in a try; case 2 throws (no break), others break.
 int classify(int x) {
@@ -16,16 +16,16 @@ int classify(int x) {
 			break;
 		}
 	} catch (string e) {
-		assert(e == "two is bad");
+		Expect.strEq(e, "two is bad");
 		result = 99;
 	}
 	return result;
 }
 
 int main() {
-	assert(classify(1) == 10);   // normal break case
-	assert(classify(2) == 99);   // throw from the case, caught
-	assert(classify(5) == 0);    // default case
+	Expect.intEq(classify(1), 10);   // normal break case
+	Expect.intEq(classify(2), 99);   // throw from the case, caught
+	Expect.intEq(classify(5), 0);    // default case
 
 	print("PASS: test_exceptions_throw_from_switch");
 	return 0;

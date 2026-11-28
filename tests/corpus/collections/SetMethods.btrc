@@ -1,6 +1,6 @@
 // Test Set functional methods: filter, any, all, forEach
 
-#include <assert.h>
+import Library.Testing;
 
 bool isEven(int x) { return x % 2 == 0; }
 
@@ -19,26 +19,26 @@ int main() {
 	nums.add(6);
 
 	Set<int> evens = nums.filter(isEven);
-	assert(evens.length == 3);
-	assert(evens.contains(2));
-	assert(evens.contains(4));
-	assert(evens.contains(6));
-	assert(!evens.contains(1));
+	Expect.intEq(evens.length, 3);
+	Expect.isTrue(evens.contains(2));
+	Expect.isTrue(evens.contains(4));
+	Expect.isTrue(evens.contains(6));
+	Expect.isFalse(evens.contains(1));
 
 	// ---- any ----
-	assert(nums.any(isEven) == true);
-	assert(nums.any(isNegative) == false);
+	Expect.isTrue(nums.any(isEven));
+	Expect.isFalse(nums.any(isNegative));
 
 	// ---- all ----
-	assert(nums.all(isPositive) == true);
-	assert(nums.all(isEven) == false);
+	Expect.isTrue(nums.all(isPositive));
+	Expect.isFalse(nums.all(isEven));
 
 	// ---- empty set edge cases ----
 	Set<int> empty = {};
-	assert(empty.any(isEven) == false);
-	assert(empty.all(isEven) == true);  // vacuously true
+	Expect.isFalse(empty.any(isEven));
+	Expect.isTrue(empty.all(isEven));  // vacuously true
 	Set<int> emptyFiltered = empty.filter(isEven);
-	assert(emptyFiltered.length == 0);
+	Expect.intEq(emptyFiltered.length, 0);
 
 	// cleanup
 	nums.free();

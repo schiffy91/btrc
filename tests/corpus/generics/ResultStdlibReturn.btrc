@@ -1,8 +1,7 @@
 /* Generic Result<T,E> returned from a function (the headline error-handling
  * pattern). Exercises both the Ok and Err paths through a function return. */
 
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Result<T, E> {
 	private bool _ok;
@@ -31,12 +30,12 @@ Result<int, string> divide(int a, int b) {
 
 int main() {
 	Result<int, string> ok = divide(10, 2);
-	assert(ok.isOk());
-	assert(ok.unwrap() == 5);
+	Expect.isTrue(ok.isOk());
+	Expect.intEq(ok.unwrap(), 5);
 
 	Result<int, string> err = divide(10, 0);
-	assert(err.isErr());
-	assert(strcmp(err.unwrapErr(), "div0") == 0);
+	Expect.isTrue(err.isErr());
+	Expect.strEq(err.unwrapErr(), "div0");
 
 	print("PASS: test_result_stdlib_return");
 	return 0;

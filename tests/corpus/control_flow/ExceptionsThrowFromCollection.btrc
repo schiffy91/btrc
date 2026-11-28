@@ -3,7 +3,7 @@
  * produce the thrown value, exercising temp lifetime on the throw path. The
  * corpus only throws literals and simple variables. */
 
-#include <assert.h>
+import Library.Testing;
 
 class Box {
 	public string message;
@@ -16,7 +16,7 @@ int main() {
 	try {
 		throw msgs[1];
 	} catch (string e) {
-		assert(e == "beta");
+		Expect.strEq(e, "beta");
 	}
 	msgs.free();
 
@@ -25,7 +25,7 @@ int main() {
 	try {
 		throw box.message;
 	} catch (string e) {
-		assert(e == "field error");
+		Expect.strEq(e, "field error");
 	}
 	delete box;
 

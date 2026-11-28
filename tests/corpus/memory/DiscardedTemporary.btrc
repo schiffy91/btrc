@@ -1,6 +1,6 @@
 /* A `new` expression used as a bare statement owns its result for the full
  * expression. ARC releases that result immediately after evaluation. */
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -19,16 +19,16 @@ int main() {
 	{
 		// Discarded owned results are released at the full-expression boundary.
 		new Obj(1);
-		assert(alive == 0);
+		Expect.intEq(alive, 0);
 	}
-	assert(alive == 0);
+	Expect.intEq(alive, 0);
 
 	// A bound managed local remains alive until its enclosing scope exits.
 	{
 		Obj o = new Obj(2);
-		assert(alive == 1);
+		Expect.intEq(alive, 1);
 	}
-	assert(alive == 0);
+	Expect.intEq(alive, 0);
 
 	print("PASS: test_discarded_temporary");
 	return 0;

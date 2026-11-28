@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 // spawn of a lambda with NO return statement (void body); join() returns nothing.
 // Cross-thread side effects are observed through globals.
 int g = 0;
@@ -9,7 +9,7 @@ int main() {
 			g = 99;
 		});
 	t.join();
-	assert(g == 99);
+	Expect.intEq(g, 99);
 
 	var t2 = spawn(() => {
 			for (int i = 0; i < 5; i++) {
@@ -17,7 +17,7 @@ int main() {
 			}
 		});
 	t2.join();
-	assert(accum == 5);
+	Expect.intEq(accum, 5);
 
 	print("PASS: test_thread_void_lambda");
 	return 0;
