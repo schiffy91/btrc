@@ -21,6 +21,7 @@ class ShimMenuSession implements ICallbackRegistration {
 	public bool bar;
 	private BtrcShimMenu* tree;
 	private IMenuHandler? handler;
+	private MenuSelection? selection;
 	private bool calling = false;
 	private CallbackScope deliveries = CallbackScope();
 
@@ -34,6 +35,8 @@ class ShimMenuSession implements ICallbackRegistration {
 	}
 
 	public void append(Menu menu, int parent) {
+		var handler = self.handler;
+		if (parent == 0 && handler != null) { self.selection = MenuSelection(menu, handler); self.handler = null; }
 		for item in menu.items {
 			unsigned int mask = 0u;
 			string key = "";
@@ -58,19 +61,23 @@ class ShimMenuSession implements ICallbackRegistration {
 	}
 
 	/* Action id zero ends a popup after its already queued choices. */
+	public void defer(IApplication application, IApplicationWork work) {
+		self.deliveries.track(application.postAfter(0.0, work));
+	}
+
 	public void enqueue(IApplication application, int id) {
 		if (self.isOpen()) {
 			self.deliveries.pollCompletion();
-			self.deliveries.track(application.postAfter(0.0, ShimMenuDelivery(self, id)));
+			self.defer(application, ShimMenuDelivery(self, id));
 		}
 	}
 
 	public void deliver(int id) {
-		var handler = self.handler;
-		if (handler == null) { return; }
+		var selection = self.selection;
+		if (selection == null) { return; }
 		if (id == 0) { self.cancel(); return; }
 		self.calling = true;
-		try { handler.menuItemChosen(id); }
+		try { selection.choose(id); }
 		finally { self.calling = false; }
 	}
 
@@ -79,6 +86,8 @@ class ShimMenuSession implements ICallbackRegistration {
 	public CallbackCancellation cancel() {
 		self.deliveries.requireExecutor();
 		self.handler = null;
+		var selection = self.selection;
+		if (selection != null) { selection.cancel(); self.selection = null; }
 		if (self.tree != null) { btrcShimMenuDestroy(self.tree); self.tree = null; }
 		self.deliveries.cancel();
 		return self.pollCompletion();

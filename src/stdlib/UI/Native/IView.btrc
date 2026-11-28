@@ -42,6 +42,11 @@ interface IViewMagnifyHandler { bool magnify(AppMagnifyEvent event); }
  * events still arrive for the same fingers. */
 interface IViewTouchHandler { bool touches(AppTouchEvent event); }
 
+/// An onTouch subscriber may also accept compositor gestures where the OS
+/// supplies transformations without individual contacts. TouchGestureSet
+/// implements both interfaces. A raw-only handler receives contact frames.
+interface IViewTouchGestureHandler { bool touchGesture(AppTouchEvent event); }
+
 /* Native view contract. Layout uses logical points from the parent's top-left.
  * Fitting sizes are native minima: an unconstrained dimension may be zero.
  * Measure before arranging; attachment and subtree ownership belong to the

@@ -19,7 +19,28 @@ void settingsCollides() { MenuBar("Editor", 4).add(Menu("Edit").add(4, "Undo")).
 
 void untitledBarMenu() { MenuBar("Editor").add(Menu("").add(1, "Undo")).validate(); }
 
+class MenuLog implements IMenuHandler {
+	public Vector<int> chosen = [];
+	public void menuItemChosen(int id) { self.chosen.push(id); }
+}
+
+void replay() {
+	var menu = Menu().addSubmenu(Menu("File").add(4, "Save", true, true)).addSubmenu(Menu("Unavailable").add(5, "Hidden"), false).add(6, "Open").add(7, "Inactive", false);
+	var recording = MenuRecording().choose(5).choose(7).choose(4).choose(6).dismiss().choose(4);
+	var log = MenuLog();
+	Expect.intEq(recording.replay(menu, log), 1);
+	Expect.intEq(log.chosen.get(0), 4);
+	Expect.intEq(recording.replay(menu, log, true), 2);
+	Expect.intEq(log.chosen.get(2), 6);
+	var selection = MenuSelection(menu, log);
+	menu.items.get(2).enabled = false;
+	Expect.isTrue(selection.choose(6), "presentation takes a snapshot");
+	selection.cancel();
+	Expect.isFalse(selection.choose(4), "cancel discards a queued choice");
+}
+
 int main() {
+	replay();
 	var arrange = Menu("Arrange").add(20, "Bring Forward", true, false, KeyChord.parse("Cmd+]")).add(21, "Send Backward", false);
 	var menu = Menu("Photo").add(10, "Copy", true, false, KeyChord.parse("Primary+C")).addSeparator().add(11, "Flag", true, true).addSubmenu(arrange, false);
 	menu.validate();

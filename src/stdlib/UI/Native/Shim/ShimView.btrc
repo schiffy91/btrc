@@ -255,7 +255,13 @@ class ShimViewInput implements ICallbackRegistration {
 		var handler = self._touch;
 		if (handler == null || !self.admitted()) { return false; }
 		bool consumed = false;
-		try { consumed = handler.touches(event); }
+		try {
+			if (event.gesture == null) { consumed = handler.touches(event); }
+			else {
+				var gestures = (IViewTouchGestureHandler?)handler;
+				if (gestures != null) { consumed = gestures.touchGesture(event); }
+			}
+		}
 		finally { self.leave(); }
 		return consumed;
 	}

@@ -93,7 +93,7 @@ class Menu {
 	}
 }
 
-/* An application's menus for the system menu bar (GUI.hasSystemMenuBar()).
+/* An application's menus for its platform bar (GUI.hasSystemMenuBar()).
  * The provider adds the platform's own: on macOS the application menu
  * (Settings, when `settingsId` is positive, then Hide, Hide Others, Show All
  * and Quit) before these, and the Window menu after them. */
@@ -124,3 +124,62 @@ class MenuBar {
 /* A chosen item arrives on the UI executor after its menu closes, never
  * inside native menu tracking. */
 interface IMenuHandler { void menuItemChosen(int id); }
+
+/// The allowed actions at presentation time. Native delivery and headless replay
+/// both use this snapshot, including the enabled state of every ancestor.
+class MenuSelection {
+	private Vector<int> _actions = [];
+	private IMenuHandler? _handler;
+
+	public MenuSelection(Menu menu, IMenuHandler handler) {
+		if (handler == null) { throw "A menu requires a handler"; }
+		menu.validate();
+		self._handler = handler;
+		self.collect(menu);
+	}
+
+	private void collect(Menu menu) {
+		for item in menu.items {
+			if (!item.enabled) { continue; }
+			if (item.kind == MENU_ITEM_ACTION) { self._actions.push(item.id); }
+			var child = item.submenu;
+			if (child != null && item.kind == MENU_ITEM_SUBMENU) { self.collect(child); }
+		}
+	}
+
+	public bool choose(int id) {
+		var handler = self._handler;
+		if (handler == null || !self._actions.contains(id)) { return false; }
+		handler.menuItemChosen(id);
+		return true;
+	}
+
+	public void cancel() { self._handler = null; }
+}
+
+/// Record selections and dismissal for replay without opening a native window.
+/// A popup closes on its first enabled choice. A menu bar accepts multiple choices.
+class MenuRecording {
+	private Vector<int> _events = [];
+
+	public MenuRecording choose(int id) {
+		if (id <= 0) { throw "A recorded menu choice needs a positive id"; }
+		self._events.push(id);
+		return self;
+	}
+
+	public MenuRecording dismiss() { self._events.push(0); return self; }
+
+	public int replay(Menu menu, IMenuHandler handler, bool bar = false) {
+		var selection = MenuSelection(menu, handler);
+		int delivered = 0;
+		for id in self._events {
+			if (id == 0) { selection.cancel(); }
+			else if (selection.choose(id)) {
+				delivered++;
+				if (!bar) { selection.cancel(); }
+			}
+		}
+		return delivered;
+	}
+}
