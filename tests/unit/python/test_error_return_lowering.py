@@ -1070,6 +1070,27 @@ def test_a_guarded_loop_condition_moves_into_the_loop() -> None:
     assert "while (" not in main
 
 
+def test_string_conversion_temporaries_use_the_callee_return_types() -> None:
+    source = """
+enum Color { RED };
+class Label {
+    public string toString() { throw "conversion"; }
+}
+string asText(Label label, Color color) {
+    string text = label;
+    return f"{color.toString()} {text}";
+}
+int main() {
+    try { print(asText(Label(), Color.RED)); }
+    catch (string error) { print(error); }
+    return 0;
+}
+"""
+    c = compile_c(source)
+    for c_type, callee in (("const char*", "Color_toString"), ("char*", "Label_toString")):
+        assert re.search(rf"(?m)^\s*{re.escape(c_type)} (__btrc_call_result_\d+);\n\s*\(void\)\(\(\1 = {callee}\(", c)
+
+
 def test_a_program_with_no_throw_has_no_guard() -> None:
     main = function_text(compile_c(NO_THROW), "int main(void)")
 

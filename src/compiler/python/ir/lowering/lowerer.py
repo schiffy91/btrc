@@ -201,6 +201,7 @@ class IRLowerer:
             values,
             operand_order,
             concurrency,
+            cleanup_scope,
             gpu,
         )
         expressions = ExpressionLowerer(

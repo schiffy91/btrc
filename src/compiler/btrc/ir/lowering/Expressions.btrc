@@ -2934,9 +2934,7 @@ class ExpressionLowerer {
          * numeric/bool/char toString fallback. */
 		if (method == "toString" && ot != null && (self.analyzed.isEnum(ot.base) || self.analyzed.isRichEnum(ot.base))) {
 			IRNode eobj = self.lowerExpr(objNode, varTypes, callableFlow);
-			Vector<IRNode> eargs = [];
-			eargs.push(eobj);
-			return IRNode.cast("char*", IRNode.call(ot.base + "_toString", eargs));
+			return IRNode.cast("char*", self.strings.enumToString(ot.base, eobj));
 		}
 		/* obj.toString() for non-class receivers -> builtin numeric/bool/char
          * conversion (mirrors methods.lower_method_call's toString branch). */

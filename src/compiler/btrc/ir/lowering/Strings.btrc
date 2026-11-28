@@ -10,6 +10,7 @@ import ../../syntax/Types.btrc;
 import ../Model.btrc;
 import ./Context.btrc;
 import ./ownership/Calls.btrc;
+import ./ownership/Lifetime.btrc;
 import ./ownership/Operands.btrc;
 import ./Types.btrc;
 
@@ -59,14 +60,16 @@ class StringLowerer {
 	private OwnershipOperandPlanner operandPlanner;
 	private CallOwnershipLowerer callOwnership;
 	private CTypeLowerer cTypes;
+	private ManagedLifetimeLowerer lifetime;
 
-	public StringLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, OperatorSemantics operators, ManagedValueSemantics managedValues, OwnershipOperandPlanner operandPlanner, CallOwnershipLowerer callOwnership, LoweringContext context, CTypeLowerer cTypes) {
+	public StringLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, OperatorSemantics operators, ManagedValueSemantics managedValues, OwnershipOperandPlanner operandPlanner, CallOwnershipLowerer callOwnership, LoweringContext context, CTypeLowerer cTypes, ManagedLifetimeLowerer lifetime) {
 		self.analyzed = analyzed; self.operators = operators;
 		self.hostedAbi = hostedAbi;
 		self.managedValues = managedValues;
 		self.operandPlanner = operandPlanner;
 		self.callOwnership = callOwnership;
 		self.context = context; self.cTypes = cTypes;
+		self.lifetime = lifetime;
 	}
 
 	public Node? printfCanonicalType(Node? typeExpr) {
@@ -162,9 +165,7 @@ class StringLowerer {
 				return PrintfArg("%d", IRNode.cast("int", value));
 			}
 			if (scalarValue && self.analyzed.richEnumTable.has(canonical.base)) {
-				Vector<IRNode> arguments = [];
-				arguments.push(value);
-				return PrintfArg("%s", IRNode.call(canonical.base + "_toString", arguments));
+				return PrintfArg("%s", self.enumToString(canonical.base, value));
 			}
 			if (self.printfByValueAggregate(canonical)) {
 				string token = "\"<struct>\"";
@@ -267,6 +268,7 @@ class StringLowerer {
 		boundary.addLoweredOperand(expression, concreteSource, lowered, sourceOwned, false);
 		IRNode receiver = self.context.expressionOverride(expression);
 		IRNode converted = IRNode.ternary(IRNode.binary(receiver, "!=", IRNode.literal("NULL")), self.toStringCall(concreteSource, receiver), IRNode.literal("\"\""));
+		self.lifetime.recordValueType(converted, "char*");
 		boundary.resultOwned = true;
 		boundary.restore();
 		return PreparedValue(boundary.finish(converted, target, false), target, true, true);
@@ -287,6 +289,12 @@ class StringLowerer {
 		return method != null && method.kind == NK_METHOD_DECL && method.params().length == 0 && method.returnType != null && TypeComposition.isSemanticScalarString(method.returnType);
 	}
 
+	public IRNode enumToString(string base, IRNode value) {
+		IRNode call = IRNode.call(base + "_toString", [value]);
+		self.lifetime.recordValueType(call, "const char*");
+		return call;
+	}
+
 	public IRNode toStringCall(Node sourceType, IRNode value) {
 		string prefix = sourceType.base;
 		if (sourceType.genericArgs().length > 0 && self.analyzed.isGenericClass(sourceType.base)) {
@@ -294,7 +302,9 @@ class StringLowerer {
 		}
 		Vector<IRNode> arguments = [];
 		arguments.push(value);
-		return IRNode.call(prefix + "_toString", arguments);
+		IRNode call = IRNode.call(prefix + "_toString", arguments);
+		self.lifetime.recordValueType(call, "char*");
+		return call;
 	}
 
 	public IRNode upcastClassPointer(Node? targetType, Node? sourceType, IRNode value) {
