@@ -533,6 +533,24 @@ class FileSystem {
 	/// @see inspect
 	class FileSnapshotResult inspectExact(string path) { return FileHandle.inspectExact(path); }
 
+	/// Flushes the expected version of a regular file or directory. Checks the
+	/// open handle before the barrier and the named version before returning.
+	/// Windows requires write access and reports a directory barrier as
+	/// unsupported on filesystems that cannot confirm directory persistence.
+	class FileSnapshotResult syncExact(string path, FileSnapshot expected) {
+		if (path == null || path.isEmpty() || expected == null) { return FileSnapshotResult.Err(FileSystemError.invalid("flush", path)); }
+		if (expected.kind() != FILE_REGULAR && expected.kind() != FILE_DIRECTORY) { return FileSnapshotResult.Err(FileSystemError.wrongType("flush", path)); }
+		var before = FileSystem.inspectExact(path);
+		if (!before.ok()) { return before; }
+		if (!expected.sameVersion(before.value())) { return FileSnapshotResult.Err(FileSystemError.changed("validate flush", path)); }
+		var error = FileSystemHostProvider.flushExact(path, expected);
+		if (error != null) { return FileSnapshotResult.Err(error); }
+		var after = FileSystem.inspectExact(path);
+		if (!after.ok()) { return after; }
+		if (!expected.sameVersion(after.value())) { return FileSnapshotResult.Err(FileSystemError.changed("validate flushed path", path)); }
+		return after;
+	}
+
 	/// What is at `path` now: kind, size, device, inode, mode and times.
 	///
 	/// A symbolic link describes itself unless `followLinks` resolves it first.
@@ -935,6 +953,19 @@ class FileSystem {
 		string base = PathTools.basename(path);
 		if (base.isEmpty() || base == "." || base == "..") { return false; }
 		return FileSystemHostProvider.writeAtomicBytes(path, dir, base, content, mode);
+	}
+
+	/// Writes and flushes a candidate on the destination filesystem. Publishing
+	/// renames it atomically and requests the operating system's directory flush.
+	/// Discarding removes the candidate. A missing parent or a staging error
+	/// returns null. POSIX applies the exact permission bits after writing.
+	/// A shared POSIX directory retains an owner-only staging directory.
+	/// Its open descriptor protects candidate names from other users.
+	/// On Windows, owner-only modes create a protected owner ACL. Other modes
+	/// inherit the directory ACL.
+	class StagedFile? stageText(string path, string text, int mode = 0o644) {
+		if (path == null || path.isEmpty() || PathTools.isSeparatorFor(path[path.length - 1], Platform.isWindows())) { return null; }
+		return StagedFile.prepare(PathTools.dirname(path), PathTools.basename(path), text, mode);
 	}
 
 	/// Replaces a file's contents with text, as `writeAtomicBytes` does.

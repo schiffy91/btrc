@@ -9,6 +9,59 @@
 #include <sys/file.h>
 #include <sys/types.h>
 
+#if defined(__APPLE__)
+#include <sys/acl.h>
+
+/* Darwin ACLs can grant permissions independently of the mode bits. An
+ * allow entry can also be inherited by a candidate, so keep only deny-only
+ * ACLs on directories used as the publication source. */
+static inline int btrcPosixStageACLProtected(int descriptor) {
+	filesec_t security = filesec_init();
+	if (security == NULL) return 0;
+	struct stat status;
+	int present = 0;
+	acl_t acl = NULL;
+	int ok = fstatx_np(descriptor, &status, security) == 0 &&
+		filesec_query_property(security, FILESEC_ACL, &present) == 0;
+	if (ok && present) {
+		ok = filesec_get_property(security, FILESEC_ACL, &acl) == 0 && acl != NULL;
+		if (ok) {
+			acl_entry_t entry;
+			int index = ACL_FIRST_ENTRY;
+			while (acl_get_entry(acl, index, &entry) == 0) {
+				acl_tag_t tag;
+				if (acl_get_tag_type(entry, &tag) != 0 || tag != ACL_EXTENDED_DENY) {
+					ok = 0;
+					break;
+				}
+				index = ACL_NEXT_ENTRY;
+			}
+		}
+	}
+	if (acl != NULL) acl_free(acl);
+	filesec_free(security);
+	return ok;
+}
+#endif
+
+/* The source name of a POSIX rename/unlink must be under kernel-enforced
+ * ownership. Group or world write access requires a separate private area.
+ * A Linux POSIX ACL's group-class mask is reflected in these mode bits. */
+static inline int btrcPosixProtectedStageSource(int descriptor, int privateArea) {
+	struct stat status;
+	if (fstat(descriptor, &status) != 0 || !S_ISDIR(status.st_mode)) return 0;
+	if (privateArea) {
+		if (status.st_uid != geteuid() || (status.st_mode & 0777) != 0700) return 0;
+	} else if ((status.st_uid != geteuid() && status.st_uid != 0) || (status.st_mode & 0022) != 0) {
+		return 0;
+	}
+#if defined(__APPLE__)
+	return btrcPosixStageACLProtected(descriptor);
+#else
+	return 1;
+#endif
+}
+
 static inline int btrcPosixMonotonicSeed(void) {
 	struct timespec now;
 	if (clock_gettime(CLOCK_MONOTONIC, &now) == 0) {

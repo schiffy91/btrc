@@ -9,6 +9,34 @@
 #include <string.h>
 #include <sys/stat.h>
 
+/* The writer and the final mutation exclude other writers and renames. Between
+ * those operations the staged owner keeps only a shared identity handle. */
+static inline int btrcWinOpenStageAt(void *parent, const char *name, int create,
+		void *descriptor, void **handle) {
+	ACCESS_MASK access = DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | READ_CONTROL | SYNCHRONIZE;
+	if (create) access |= FILE_WRITE_DATA;
+	BtrcWinFileOpen options = { access, FILE_SHARE_READ, create ? FILE_CREATE : FILE_OPEN,
+		BTRC_WIN_SHAPE_FILE, descriptor };
+	return btrcWinOpenAtOptions(parent, name, &options, handle, NULL);
+}
+
+static inline int btrcWinOpenBarrier(const char *path, void **handle) {
+	BtrcWinFileOpen options = { FILE_WRITE_DATA | FILE_READ_ATTRIBUTES | READ_CONTROL | SYNCHRONIZE,
+		FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, FILE_OPEN, BTRC_WIN_SHAPE_ANY, NULL };
+	return btrcWinOpenPathOptions(path, &options, handle);
+}
+
+/* MS-FSA 2.1.5.7, product note 80: on non-NTFS Windows file systems a
+ * directory flush can return success without persisting the directory. */
+static inline int btrcWinFlushDirectory(void *handle) {
+	wchar_t filesystem[MAX_PATH + 1];
+	if (!GetVolumeInformationByHandleW(handle, NULL, 0, NULL, NULL, NULL, filesystem, MAX_PATH + 1))
+		return (int)GetLastError();
+	if (CompareStringOrdinal(filesystem, -1, L"NTFS", -1, TRUE) != CSTR_EQUAL)
+		return BTRC_WIN_STATUS_UNSUPPORTED;
+	return btrcWinFlush(handle);
+}
+
 static inline int btrcWinStatPair(
 	const char *path,
 	int *foundOut,

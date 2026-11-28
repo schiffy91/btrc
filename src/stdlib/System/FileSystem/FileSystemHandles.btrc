@@ -33,6 +33,98 @@ import Library.Core.Text.Strings;
 import Library.System.FileSystem.FileSystemTypes;
 import Library.System.FileSystem.IO;
 
+/// A flushed replacement that stays at a temporary name until publication.
+class StagedFile {
+	private NativeDirectoryState parent;
+	private FileSnapshot parentIdentity;
+	private NativeFileState file;
+	private FileSnapshot identity;
+	private string directory;
+	private string destination;
+	private string temporary;
+
+	private StagedFile(NativeDirOpen parent, NativeFileOpen file, string directory, string destination, string temporary) {
+		self.parent = parent.state();
+		self.parentIdentity = parent.openedSnapshot();
+		self.file = file.state();
+		self.identity = file.openedSnapshot();
+		self.directory = directory;
+		self.destination = destination;
+		self.temporary = temporary;
+		btrcOwnExactFileSystemHandle();
+	}
+
+	/// Creates an exclusive candidate on the same filesystem as `destination`.
+	/// Package plumbing for `FileSystem.stageText`.
+	class StagedFile? prepare(string directory, string destination, string text, int mode) {
+		if (directory == null || directory.isEmpty() || !FileSystemHostProvider.validPublicationName(destination) || text == null || mode < 0 || mode > 0o7777) { return null; }
+		directory = FileSystemHostProvider.absolutePublicationDirectory(directory);
+		if (directory.isEmpty()) { return null; }
+		var parent = FileSystemHostProvider.openPublicationDirectory(directory, destination, mode);
+		if (!parent.ok()) { return null; }
+		string prefix = ".btrc-package-" + FileSystemHostProvider.publicationSeed() + "-";
+		for attempt in range(128) {
+			string temporary = prefix + Strings.fromInt(attempt);
+			if (temporary == destination.toLower()) { continue; }
+			var file = FileSystemHostProvider.stageTextAt(parent.state(), temporary, text, mode);
+			if (file.ok()) { return StagedFile(parent, file, directory, destination, temporary); }
+			if (!FileSystemHostProvider.isStageCollision(file.error().nativeCode())) { break; }
+		}
+		FileSystemHostProvider.closePublicationDirectory(parent.state(), directory);
+		return null;
+	}
+
+	private FileSystemError? validateDirectory() {
+		var current = FileSystemHostProvider.inspectExact(self.directory);
+		if (!current.ok()) { return current.error(); }
+		if (current.value().kind() != FILE_DIRECTORY || !self.parentIdentity.sameObject(current.value())) { return FileSystemError.changed("validate publication directory", self.directory); }
+		return null;
+	}
+
+	private FileSystemError? releaseHandles() {
+		if (!self.parent.isOpen()) { return null; }
+		var fileClose = FileSystemHostProvider.closeFile(self.file, self.temporary);
+		var parentClose = FileSystemHostProvider.closePublicationDirectory(self.parent, self.directory);
+		self.temporary = "";
+		btrcReleaseExactFileSystemHandle();
+		if (!fileClose.ok()) { return fileClose.error(); }
+		if (!parentClose.ok()) { return parentClose.error(); }
+		return null;
+	}
+
+	/// Atomically replaces the destination with this candidate and flushes its directory.
+	/// A failed replacement can be retried or discarded. A successful rename consumes
+	/// the candidate even when the following barrier or close reports uncertain durability.
+	public DurableReplaceResult publish() {
+		if (self.temporary.isEmpty()) { return DurableReplaceResult.Failed(FileSystemError.closed("publish candidate", self.destination)); }
+		var before = self.validateDirectory();
+		if (before != null) { return DurableReplaceResult.Failed(before); }
+		var published = FileSystemHostProvider.publishStageAt(self.parent, self.temporary, self.identity, self.destination);
+		if (published.isFailed()) { return published; }
+		var barrier = FileSystemHostProvider.flushPublicationDirectory(self.parent, self.directory);
+		var after = self.validateDirectory();
+		var closed = self.releaseHandles();
+		if (published.isDurabilityUncertain()) { return published; }
+		if (barrier != null) { return DurableReplaceResult.DurabilityUncertain(barrier); }
+		if (after != null) { return DurableReplaceResult.DurabilityUncertain(after); }
+		if (closed != null) { return DurableReplaceResult.DurabilityUncertain(closed); }
+		return DurableReplaceResult.Committed();
+	}
+
+	/// Removes the candidate if its name still holds the same file. Missing and
+	/// already-consumed candidates succeed. A different file at that name is retained.
+	public bool discard() {
+		if (self.temporary.isEmpty()) { return true; }
+		if (!FileSystemHostProvider.discardStageAt(self.parent, self.temporary, self.identity)) { return false; }
+		return self.releaseHandles() == null;
+	}
+
+	/// Discards a pending candidate and releases both native handles.
+	public void __del__() {
+		if (!self.discard()) { self.releaseHandles(); }
+	}
+}
+
 /// A `FileHandle` that opened, or the error that stopped it.
 class FileHandleOpen {
 	private FileHandle? _value;

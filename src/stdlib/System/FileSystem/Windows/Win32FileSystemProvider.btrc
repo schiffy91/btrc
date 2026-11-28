@@ -576,12 +576,18 @@ class FileSystemHostProvider {
 		return FileSystemCloseResult.Closed();
 	}
 
-	class NativeDirOpen openDirectoryExact(string path) {
+	class NativeDirOpen openDirectoryExact(string path) { return FileSystemHostProvider.openDirectoryForPurpose(path, BTRC_WIN_PURPOSE_LIST); }
+
+	class NativeDirOpen openPublicationDirectory(string path, string destination, int mode) { return FileSystemHostProvider.openDirectoryForPurpose(path, BTRC_WIN_PURPOSE_PRIVATE_DIRECTORY); }
+
+	class FileSystemCloseResult closePublicationDirectory(NativeDirectoryState parent, string path) { return FileSystemHostProvider.closeDirectory(parent, path); }
+
+	class NativeDirOpen openDirectoryForPurpose(string path, int purpose) {
 		if (path == null || path.isEmpty()) {
 			return NativeDirOpen.Err(FileSystemError.invalid("open directory", path));
 		}
 		void* handle = null;
-		int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_LIST, 0, null, &handle);
+		int status = btrcWinOpenPath(path, purpose, 0, null, &handle);
 		if (status != 0) {
 			return NativeDirOpen.Err(FileSystemHostProvider.errorFromNative("open directory", path, status));
 		}
@@ -600,6 +606,7 @@ class FileSystemHostProvider {
 			btrcWinClose(handle);
 			return NativeDirOpen.Err(FileSystemError.wrongType("open directory", path));
 		}
+		if (purpose != BTRC_WIN_PURPOSE_LIST) { return NativeDirOpen.Ok(NativeDirectoryState(handle), snapshot); }
 		void* cursor = btrcWinDirectoryOpen(handle);
 		if (cursor == null) {
 			btrcWinClose(handle);
@@ -608,6 +615,122 @@ class FileSystemHostProvider {
 		NativeDirectoryState state = NativeDirectoryState(handle);
 		state.cursor = cursor;
 		return NativeDirOpen.Ok(state, snapshot);
+	}
+
+	class bool validPublicationName(string name) { return FileSystemHostProvider.validComponentName(name); }
+
+	class string absolutePublicationDirectory(string path) {
+		char* full = null;
+		if (btrcWinFullPath(path, &full) != 0 || full == null) { return ""; }
+		string absolute = Strings.copy(full);
+		btrcWinFree(full);
+		return absolute;
+	}
+
+	class string publicationSeed() { return f"{btrcWinProcessId()}-{btrcWinTicks()}"; }
+
+	class bool isStageCollision(int code) { return code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS; }
+
+	class NativeFileOpen stageTextAt(NativeDirectoryState parent, string name, string text, int mode) {
+		void* descriptor = null;
+		int status = 0;
+		if ((mode & 0o077) == 0) { status = btrcWinPrivateDescriptor(0, &descriptor); }
+		if (status != 0) { return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("secure candidate", name, status)); }
+		void* writer = null;
+		status = btrcWinOpenStageAt(parent.handle, name, 1, descriptor, &writer);
+		btrcWinFree(descriptor);
+		if (status != 0) { return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("create candidate", name, status)); }
+
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		var created = FileSystemHostProvider.describeFields(writer, "inspect candidate", name, fields);
+		if (!created.ok()) {
+			btrcWinDelete(writer, 0);
+			btrcWinClose(writer);
+			return NativeFileOpen.Err(created.error());
+		}
+		status = btrcWinWriteAll(writer, text, text.length);
+		if (status == 0) { status = btrcWinFlush(writer); }
+		void* pin = null;
+		if (status == 0) { status = btrcWinOpenAt(parent.handle, name, BTRC_WIN_PURPOSE_INSPECT, 0, BTRC_WIN_SHAPE_FILE, null, &pin); }
+		if (status != 0) {
+			btrcWinDelete(writer, 0);
+			btrcWinClose(writer);
+			return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("stage candidate", name, status));
+		}
+		/* Windows can defer the final timestamp until the last writing handle closes. */
+		int closed = btrcWinClose(writer);
+		NativeFileState handle = NativeFileState(pin);
+		var finalVersion = FileSystemHostProvider.snapshotFile(handle, name);
+		if (closed == 0 && finalVersion.ok() && finalVersion.value().sameObject(created.value()) && FileSystemHostProvider.inspectDirectoryEntry(parent, name, name, finalVersion.value()).ok()) {
+			return NativeFileOpen.Ok(handle, finalVersion.value());
+		}
+		FileSystemHostProvider.discardStageAt(parent, name, created.value());
+		FileSystemHostProvider.closeFile(handle, name);
+		if (closed != 0) { return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("close candidate", name, closed)); }
+		return NativeFileOpen.Err(FileSystemError.changed("validate staged file", name));
+	}
+
+	class NativeFileOpen openStageForMutation(NativeDirectoryState parent, string name) {
+		void* file = null;
+		int status = btrcWinOpenStageAt(parent.handle, name, 0, null, &file);
+		if (status != 0) { return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("open staged file", name, status)); }
+		NativeFileState handle = NativeFileState(file);
+		var current = FileSystemHostProvider.snapshotFile(handle, name);
+		if (!current.ok()) {
+			FileSystemHostProvider.closeFile(handle, name);
+			return NativeFileOpen.Err(current.error());
+		}
+		return NativeFileOpen.Ok(handle, current.value());
+	}
+
+	class bool discardStageAt(NativeDirectoryState parent, string name, FileSnapshot expected) {
+		var opened = FileSystemHostProvider.openStageForMutation(parent, name);
+		if (!opened.ok()) { return opened.error().kind() == FS_NOT_FOUND; }
+		bool removed = opened.openedSnapshot().sameObject(expected) && btrcWinDelete(opened.state().handle, 1) == 0;
+		var closed = FileSystemHostProvider.closeFile(opened.state(), name);
+		return removed && closed.ok();
+	}
+
+	class DurableReplaceResult publishStageAt(NativeDirectoryState parent, string name, FileSnapshot expected, string destination) {
+		var opened = FileSystemHostProvider.openStageForMutation(parent, name);
+		if (!opened.ok()) {
+			var error = opened.error();
+			if (error.kind() == FS_NOT_FOUND || error.kind() == FS_WRONG_TYPE || error.kind() == FS_SYMLINK) { return DurableReplaceResult.Failed(FileSystemError.changed("validate publication candidate", name, error.nativeCode())); }
+			return DurableReplaceResult.Failed(error);
+		}
+		if (!opened.openedSnapshot().sameVersion(expected)) {
+			FileSystemHostProvider.closeFile(opened.state(), name);
+			return DurableReplaceResult.Failed(FileSystemError.changed("validate publication candidate", name));
+		}
+		int status = btrcWinRenameAt(opened.state().handle, parent.handle, destination, 1);
+		var closed = FileSystemHostProvider.closeFile(opened.state(), name);
+		if (status != 0) { return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("publish candidate", destination, status)); }
+		if (!closed.ok()) { return DurableReplaceResult.DurabilityUncertain(closed.error()); }
+		return DurableReplaceResult.Committed();
+	}
+
+	class FileSystemError? flushExact(string path, FileSnapshot expected) {
+		void* handle = null;
+		int status = btrcWinOpenBarrier(path, &handle);
+		if (status != 0) { return FileSystemHostProvider.errorFromNative("open flush barrier", path, status); }
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		var opened = FileSystemHostProvider.describeFields(handle, "inspect flush barrier", path, fields);
+		FileSystemError? error = null;
+		if (!opened.ok()) { error = opened.error(); }
+		else if (!expected.sameVersion(opened.value())) { error = FileSystemError.changed("open flush barrier", path); }
+		else {
+			status = expected.kind() == FILE_DIRECTORY ? btrcWinFlushDirectory(handle) : btrcWinFlush(handle);
+			if (status != 0) { error = FileSystemHostProvider.errorFromNative("flush", path, status); }
+		}
+		int closed = btrcWinClose(handle);
+		if (error == null && closed != 0) { return FileSystemHostProvider.errorFromNative("close flush barrier", path, closed); }
+		return error;
+	}
+
+	class FileSystemError? flushPublicationDirectory(NativeDirectoryState parent, string path) {
+		int status = btrcWinFlushDirectory(parent.handle);
+		if (status != 0) { return FileSystemHostProvider.errorFromNative("flush directory", path, status); }
+		return null;
 	}
 
 	class FileSnapshotResult snapshotDirectory(NativeDirectoryState state, string path) {

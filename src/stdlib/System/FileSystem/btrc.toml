@@ -61,6 +61,7 @@ language = "c"
 standard = "c11"
 symbols = [
 	"btrcPosixSearchAccessFlag",
+	"btrcPosixProtectedStageSource",
 	"btrcPosixSnapshotFromStat",
 	"btrcPosixStatPair",
 	"btrcPosixMonotonicSeed",
@@ -142,6 +143,10 @@ symbols = [
 	"btrcWinMessage",
 	"btrcWinMkdirPath",
 	"btrcWinOpenAt",
+	"btrcWinOpenBarrier",
+	"btrcWinFullPath",
+	"btrcWinOpenStageAt",
+	"btrcWinFlushDirectory",
 	"btrcWinOpenPath",
 	"btrcWinOpenRoot",
 	"btrcWinPrivateDescriptor",
@@ -170,6 +175,9 @@ read-only-borrows = [
 	"btrcWinCreateSymlink.link",
 	"btrcWinMkdirPath.path",
 	"btrcWinOpenAt.name",
+	"btrcWinOpenBarrier.path",
+	"btrcWinFullPath.path",
+	"btrcWinOpenStageAt.name",
 	"btrcWinOpenPath.path",
 	"btrcWinOpenRoot.path",
 	"btrcWinReadLink.path",

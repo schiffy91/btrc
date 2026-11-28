@@ -724,18 +724,8 @@ class BtrccFilePublication {
 	private void sync(string path, bool directory = false) {
 		var before = FileSystem.inspectExact(path);
 		if (!before.ok() || before.value().kind() != (directory ? FILE_DIRECTORY : FILE_REGULAR)) { throw "publication durability path changed: " + path; }
-		int flags = (int)O_RDONLY | (int)O_CLOEXEC | (int)O_NOFOLLOW | (int)O_NONBLOCK;
-		if (directory) { flags = flags | (int)O_DIRECTORY; }
-		int descriptor = open(path, flags);
-		if (descriptor < 0) { throw "cannot open publication durability barrier: " + path; }
-		try {
-			int result = -1;
-			do { errno = 0; result = fsync(descriptor); } while (result != 0 && errno == EINTR);
-			if (result != 0) { throw "cannot flush publication path: " + path; }
-			var after = FileSystem.inspectExact(path);
-			if (!after.ok() || after.value().kind() != (directory ? FILE_DIRECTORY : FILE_REGULAR) || !before.value().sameVersion(after.value())) { throw "publication durability path changed: " + path; }
-		} catch (string error) { close(descriptor); throw error; }
-		if (close(descriptor) != 0) { throw "cannot close publication durability barrier: " + path; }
+		var flushed = FileSystem.syncExact(path, before.value());
+		if (!flushed.ok()) { throw "cannot flush publication path: " + path + ": " + flushed.error().message(); }
 	}
 
 	private void remove(string path) {
@@ -1085,7 +1075,7 @@ class BtrccFilePublication {
 
 	public void publish(Vector<string> contents, Vector<int> modes) {
 		if (contents.length != self.targets.length || modes.length != self.targets.length) { throw "publication payload inventory is inconsistent"; }
-		Vector<FeStagedFile> candidates = [];
+		Vector<StagedFile> candidates = [];
 		try {
 			if (self.transactionLock == null) { self.recover(); }
 			try {
@@ -1524,7 +1514,7 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
  * Named-primary outputs use BtrccGenerationOwner; this stdout path has no
  * generation anchor and provides per-file publication without rollback. */
 class BtrccPreparedOutputs {
-	private Vector<FeStagedFile> candidates = [];
+	private Vector<StagedFile> candidates = [];
 
 	public string prepare(Vector<string> destinations, Vector<string> contents) {
 		if (destinations.length != contents.length) { return "compiler output payload inventory is inconsistent"; }
