@@ -15,10 +15,8 @@
 //! `IO` and `FileSystemHandles` have one provider for the Unix platforms and
 //! one for Windows, chosen by the compilation target. On Windows, creating a
 //! symbolic link needs a privilege or Developer Mode, access control lists
-//! take the place of permission modes, and locks are mandatory. The current
-//! Windows provider also misreads the end of a directory listing, which breaks
-//! listing and recursive removal there; see `DirectoryHandle.next` and
-//! `FileSystem.removeRecursive`. `FileWatcher` has providers for macOS
+//! take the place of permission modes, and locks are mandatory.
+//! `FileWatcher` has providers for macOS
 //! (FSEvents) and Linux (inotify); elsewhere a placeholder reports nothing.
 //!
 //! @platform web unsupported btrc has no web compilation target, and every

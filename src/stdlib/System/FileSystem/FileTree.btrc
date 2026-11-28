@@ -509,9 +509,6 @@ class FileTreeSnapshot {
 	/// which every handle is closed: `FS_CHANGED` when a directory changed,
 	/// `FS_UNSUPPORTED` for a link or another unsupported entry, and
 	/// `FS_RESOURCE_EXHAUSTED` when a budget would be exceeded
-	/// @platform windows partial `DirectoryHandle.next` reports the end of a listing
-	/// as an `FS_IO` failure there, so every walk fails at the end of the first
-	/// directory it reads.
 	public FileTreeSnapshotStep advance() {
 		FileSystemError? failure = self._failure;
 		if (failure != null) {
