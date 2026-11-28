@@ -904,6 +904,12 @@ class CallAnalyzer:
             and (callee.obj.name in self.index.class_table)
         ):
             method = self.index.class_table[callee.obj.name].methods.get(callee.field)
+            if method is not None and method.generic_params:
+                inferred = self.generics.infer_method_type_args(
+                    self._generic_method_plan(expr, method.params), method, {}
+                )
+                if inferred:
+                    return self.types.substitute_type(method.return_type, inferred)
             if method is not None:
                 return method.return_type
         return None
@@ -1189,7 +1195,10 @@ class CallAnalyzer:
                 self._consumption_argument_plan(method.params, expr.args, expr.arg_names),
                 f"{cls.name}.{callee.field}",
             )
-            self._collect_method_instance(expr, cls, method, None, substitutions)
+            # A generic static method is monomorphized per call like an instance method, on its
+            # non-generic owner (static methods of generic classes are refused at declaration).
+            owner = TypeExpr(base=cls.name) if method.generic_params else None
+            self._collect_method_instance(expr, cls, method, owner, substitutions)
             return
         if not receiver_type:
             return

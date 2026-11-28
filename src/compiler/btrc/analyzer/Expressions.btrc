@@ -612,6 +612,10 @@ class ExpressionTypeResolver {
 				/* Static method call ClassName.method(...) */
 				if (callee.obj != null && callee.obj.kind == NK_IDENTIFIER && !varTypes.has(callee.obj.name) && a.isClass(callee.obj.name)) {
 					Node? sm = a.classMethod(callee.obj.name, method);
+					if (sm != null && sm.kind == NK_METHOD_DECL && sm.genericParams().length > 0) {
+						Map<string, Node> noClassArgs = {};
+						return self.types.resolveGeneric(sm.returnType, self.types.callTypeMap(node, sm, noClassArgs));
+					}
 					if (sm != null && sm.kind == NK_METHOD_DECL) { return sm.returnType; }
 				}
 				/* Instance method call obj.method(...) */

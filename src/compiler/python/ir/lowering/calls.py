@@ -2446,6 +2446,19 @@ class CallLowerer:
             if class_info is not None and result_type is not None:
                 substitutions.update(zip(class_info.generic_params, result_type.generic_args))
             return substitutions
+        if (
+            isinstance(callee, FieldAccessExpr)
+            and isinstance(callee.obj, Identifier)
+            and not self._session.local_is_declared(callee.obj.name)
+            and callee.obj.name in self._analyzed.class_table
+        ):
+            # ClassName.method(...): only a generic static method has arguments to bind.
+            method = self._analyzed.class_table[callee.obj.name].methods.get(callee.field)
+            if method is not None and method.generic_params:
+                substitutions.update(
+                    zip(method.generic_params, self._analyzed.generic_method_call_args.get(id(node), ()))
+                )
+                return substitutions
         if not isinstance(callee, FieldAccessExpr) or receiver_type is None:
             return substitutions
         class_info = self._analyzed.class_table.get(receiver_type.base)
@@ -2521,6 +2534,15 @@ class CallLowerer:
                 method = class_info.methods.get(callee.field)
                 if method is None:
                     return None
+                method_args = self._analyzed.generic_method_call_args.get(id(node)) if method.generic_params else None
+                if method_args is not None:
+                    symbol = self._type_identity.method_instance_symbol(
+                        receiver.name,
+                        (),
+                        method.name,
+                        tuple(self._types.resolve_active_type(argument) or argument for argument in method_args),
+                    )
+                    return (symbol, method, None)
                 return (self._method_symbol(receiver.name, callee.field, receiver.name), method, None)
         if receiver_type is None:
             receiver_type = self._resolved_receiver_type(receiver)

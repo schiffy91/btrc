@@ -437,8 +437,11 @@ class CallValidator {
 				TypeValidator.fail("Method '" + className + "." + methodName + "' is not a class method", call);
 			}
 			self.validateMethodAccess(className, concreteMethod, call);
-			self.validateSignature(className + "." + methodName, concreteMethod.params(), call, noSubstitutions, false, vars);
-			self.borrows.validateOpaqueCallArguments(concreteMethod, concreteMethod.params(), call, className + "." + methodName, noSubstitutions, false, vars);
+			/* A generic static method binds the arguments inferred for this call, as an instance method does. */
+			Map<string, Node> staticSubstitutions = {};
+			self.addMethodSubstitutions(concreteMethod, call, staticSubstitutions);
+			self.validateSignature(className + "." + methodName, concreteMethod.params(), call, staticSubstitutions, false, vars);
+			self.borrows.validateOpaqueCallArguments(concreteMethod, concreteMethod.params(), call, className + "." + methodName, staticSubstitutions, false, vars);
 			self.ownership.validateTransferredArguments(concreteMethod, call, vars);
 			return;
 		}

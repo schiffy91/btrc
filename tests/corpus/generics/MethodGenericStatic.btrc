@@ -1,0 +1,40 @@
+/* A generic STATIC method on a non-generic class: `Util.first(v)` is
+ * monomorphized per call, as an instance generic method is, and a call from
+ * inside a generic class body specializes with that class. */
+#include <assert.h>
+
+class Util {
+	class T first<T>(Vector<T> items) { return items.get(0); }
+
+	class U second<T, U>(T left, U right) { return right; }
+
+	class string describe<T>(T value) { return f"<{value}>"; }
+}
+
+class Box<T> {
+	public T value;
+
+	public Box(T value) { self.value = value; }
+
+	public T forward() { return Util.first([self.value]); }
+}
+
+int main() {
+	Vector<int> numbers = [3, 4];
+	assert(Util.first(numbers) == 3);
+	Vector<string> words = ["a", "b"];
+	var word = Util.first(words);
+	assert(word == "a");
+	assert(Util.second(1, "two") == "two");
+	assert(Util.second("one", 2) == 2);
+	print(Util.describe(5));
+	print(Util.describe("five"));
+
+	Box<string> box = Box("boxed");
+	assert(box.forward() == "boxed");
+	Box<int> count = Box(7);
+	assert(count.forward() == 7);
+
+	print("PASS: test_method_generic_static");
+	return 0;
+}
