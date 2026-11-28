@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 117 production Python compiler files and 124
+normative inventory is exactly 118 production Python compiler files and 122
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -105,7 +105,7 @@ namespaces.
 
 ## Exact Python destination
 
-The Python compiler contains exactly 117 production `.py` files:
+The Python compiler contains exactly 118 production `.py` files:
 
 ```text
 src/compiler/python/
@@ -220,7 +220,7 @@ src/compiler/python/
       control_flow.py            # ControlFlowLowerer
       collections.py             # CollectionLowerer
       iteration.py               # IterationLowerer
-      exceptions.py              # ExceptionLowerer/setjmp analysis
+      exceptions.py              # ExceptionLowerer: guards, lexical cleanup pads and handlers
       concurrency.py             # ConcurrencyLowerer
       generics.py                # GenericSpecializer only
       gpu.py                     # GpuLowerer
@@ -278,7 +278,7 @@ same rewrite under the same class name.
 
 ## Exact self-hosted destination
 
-The self-hosted compiler contains exactly 124 `.btrc` files: 121
+The self-hosted compiler contains exactly 122 `.btrc` files: 119
 compiler/generated files and three stage-inspection tool files. Only the
 public compiler application object and thin process entry point remain at the
 package root:
@@ -444,15 +444,11 @@ src/compiler/btrc/
 
     optimization/
       Optimizer.btrc               # IROptimizer and reachability
-      Cleanup.btrc                 # CleanupSlotValidator
       JavaAdapters.btrc            # JavaAdapterValidator: JNI adapter rule 2
       Realtime.btrc                # structured-IR realtime backstop
       exceptions/
         Effects.btrc               # ErrorEffectAnalysis: clauses and their least solution
         Guards.btrc                # ErrorGuardPruner: deletion and verification
-      setjmp/
-        Analysis.btrc              # SetjmpEffectAnalysis
-        Safety.btrc                # SetjmpSafetyPlanner
 
   tools/
     FrontendMain.btrc             # frontend inspection executable
@@ -479,7 +475,7 @@ names (snake_case modules in Python, PascalCase files in btrc):
 
 | Owner | Owns | Retains |
 | --- | --- | --- |
-| `NativeBoundaryLowerer` | Primitives every language shares: null guards, cleanup scopes, leases, callback thunks, stored callback contexts, unique-resource lifetimes, the resource table | no native owner |
+| `NativeBoundaryLowerer` | Primitives every language shares: null guards, lexical slot protection, leases, callback thunks, stored callback contexts, unique-resource lifetimes, the resource table | no native owner |
 | `ComNativeLowerer` | COM interfaces, QueryInterface, sinks | boundary |
 | `CppNativeLowerer` | C++ class adapters and views | boundary |
 | `JavaNativeLowerer` | JNI classes, members, generated owners, native-method registration | boundary |
@@ -581,14 +577,14 @@ src/language/
 src/runtime/core/
   manifest.toml
   btrc_rt.h
+  btrc_gpu_backend_defaults.h
   core.c
-  collections.c
   cycles.c
   mutex.c
   process.c
   strings.c
   threads.c
-  trycatch.c
+  errors.c
   gpu.c
 
 src/compiler/codegen/
@@ -608,11 +604,10 @@ src/compiler/codegen/
 ```
 
 `src/runtime/core/manifest.toml` owns helper names, dependencies, headers,
-realtime-effect summaries, feature flags, source markers, and deterministic catalog order. Its nine
-cohesive pre-authored C assets are `core.c`, `collections.c`, `cycles.c`,
-`mutex.c`, `process.c`, `strings.c`, `threads.c`, `trycatch.c`, and `gpu.c`,
-with the shared `btrc_rt.h` header. Compilers select and materialize these
-assets; lowerers and emitters never assemble helper source.
+error and realtime effects, feature flags, source markers and catalog order.
+Its eight C assets are `core.c`, `cycles.c`, `errors.c`, `gpu.c`, `mutex.c`,
+`process.c`, `strings.c` and `threads.c`. Both compilers materialize helpers
+from these assets. `errors.c` owns thread-local exception state.
 
 `src/language/hosted_abi.toml` owns hosted signatures, lifetime and realtime effects, names,
 platform subsets, runtime-adopting metadata, and provenance markers. Its
@@ -907,24 +902,23 @@ error edges, builds Horn clauses over the atoms `T:f`, `L:f#k`, `I:d`, `R` and
 solution proves dead and verifies the rest; it rewrites no expression and
 creates no name. Both `IROptimizer.optimize` methods run the package third,
 after reachability and before the program entries' cycle drains are deleted.
-It is inert for a module lowered without error returns: nothing is read
-unless `--emit-error-effects` asks for the facts, which both compilers print
-as the true atoms other than `L`, one per line and sorted bytewise.
+Both compilers print the true atoms other than `L`, sorted bytewise, when
+invoked with `--emit-error-effects`.
 
 Step 8 extracts `ir/lowering/Exceptions.btrc` from `Statements.btrc`, taking
 the self-hosted inventory to 107, so that it mirrors `ir/lowering/exceptions.py`.
 `ExceptionLowerer` owns `throw`, `try`, `catch` and `finally` lowering, the
-try-level pops and the return laundering, the escape scans, the try jump
+lexical cleanup and return-through-finally slots, the escape scans, the try jump
 frames and their stack. `StatementLowerer` keeps statement recursion and the
 `return`, `break` and `continue` lowering a `finally` dispatches to; it hands
 itself to `lowerTryCatch` as the `ITryBodyLowering` the bodies are lowered
 through, which keeps the import graph acyclic. The move changes no emitted C.
 
-Step 13 moves `JavaFrameState` and `JavaAdapterValidator` from
-`ir/optimization/Cleanup.btrc` to `ir/optimization/JavaAdapters.btrc`, taking
-the self-hosted inventory to 108, so the JNI adapter checks outlive the
-cleanup registry `CleanupSlotValidator` checks; `Cleanup.btrc` goes with that
-registry at step 17. The move changes no emitted C.
+The JNI adapter verifier lives in `ir/optimization/JavaAdapters.btrc`.
+Generated address-taken callbacks use foreign-entry thunks. Native adapters
+park an existing error while they run their own cleanup. Lexical cleanup pads
+release each frame's owned slots in reverse declaration order.
+
 Checkpoint 2 also split the native declaration importers into
 `frontend/native/` ("Native declaration import" above): ten Python files and
 eight `.btrc` files, which with the error-return steps above take the

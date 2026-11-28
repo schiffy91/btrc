@@ -25,8 +25,9 @@ bootstrap` reaching its byte-stable fixed point. Caveats when you read a green
 run:
 
 - The boundary manifest holds **365** records
-  (`src/tests/fixtures/compiler_boundaries/manifest.toml`, checked by
-  `test_boundary_manifest.py`).
+  (`tests/fixtures/compiler_boundaries/manifest.toml`, checked by
+  `test_boundary_manifest.py`). Retired runtime helpers keep their frozen
+  record IDs and encode a null value in the accepted catalog.
   Some observed-behavior capabilities are skipped inside the nix shell as
   incompatible.
 - The skips are missing tools and environment-gated providers — `naga`,
@@ -209,15 +210,20 @@ PIPELINE:
   - String/collection methods → runtime helper calls
   - Operator overloading → method calls
   - Static inheritance/member lowering and interface-contract validation
+  - Each potentially throwing call gets an error guard. A throw transfers control
+    through lexical cleanup pads to a handler or the function's error exit.
+    A managed slot owns a reference or contains null whenever its pad can run.
   - Cycle boundaries: a drain at each exit of a public collection method
     that batched an explicit release, and of every program entry
 - **Produces structured IR nodes** (IRIf, IRCall, IRFor, IRBinOp, etc.)
 - **NEVER produces C text.** Runtime helpers are pre-authored as cohesive assets
-  under `src/runtime/c/` and described by the shared runtime manifest; IR
+  under `src/runtime/core/` and described by the shared runtime manifest; IR
   lowering selects generated catalog rows but never assembles helper source.
 
 #### Stage 5: Optimizer
 - Computes one structured function/global reachability graph
+- Solves the reachable functions' error-effect clauses. It removes guards,
+  pads, handlers and foreign-entry thunks whose error paths cannot run.
 - Removes unreachable functions, globals, helpers, GPU kernels, externs,
   and typed C declarations with their transitive dependencies
 - Deletes the program entries' cycle drains when the program releases no
@@ -250,15 +256,12 @@ PIPELINE:
 ### Shared runtime and hosted ABI
 
 - `src/runtime/core/manifest.toml` is the single runtime-helper manifest.
-- The pre-authored runtime assets are `btrc_rt.h`, `core.c`,
-  `cycles.c`, `mutex.c`, `process.c`, `strings.c`, `threads.c`, `trycatch.c`,
-  `errors.c` and `gpu.c` in `src/runtime/core/`. `errors.c` is the
-  error-return exception runtime (`docs/design/error-return-exceptions.md`):
-  until the setjmp lowering is deleted, one runtime serves both, and a helper
-  whose behaviour differs tests `BTRC_ERROR_RETURN` with an ordinary `if`.
-  A helper row that can return with the thread's error pending says
-  `error_effect = ["raise"]`; the generator checks the key against the
-  manifest's dependencies.
+- The pre-authored runtime assets are `btrc_rt.h`, `core.c`, `cycles.c`,
+  `errors.c`, `gpu.c`, `mutex.c`, `process.c`, `strings.c` and `threads.c`
+  in `src/runtime/core/`. The GPU asset also uses `btrc_gpu_backend_defaults.h`.
+  `errors.c` owns the thread-local pending flag and message. A helper that can
+  return with an error pending declares `error_effect = ["raise"]`. The
+  generator checks this declaration against its dependencies.
 - Runtime metadata is generated into
   `src/compiler/python/runtime/generated.py` and
   `src/compiler/btrc/generated/runtime/Catalog.btrc`; handwritten catalog,
@@ -378,7 +381,7 @@ prove the strict-import path.
 
 ### File Structure
 
-The exact 117-file production inventory, with each file's owner, is normative
+The exact 118-file production inventory, with each file's owner, is normative
 in [`docs/design/compiler-structure.md`](docs/design/compiler-structure.md);
 `src/tests/python/test_python_compiler_structure.py` checks it against the tree.
 
@@ -391,7 +394,7 @@ and their golden output live alongside the topic-organized corpus in
 ## btrc Compiler (src/compiler/btrc/)
 
 The self-hosted compiler implements the same six-stage pipeline with fat tagged
-AST and IR nodes. Its destination contains exactly 124 `.btrc` files: 121
+AST and IR nodes. Its destination contains exactly 122 `.btrc` files: 119
 compiler/generated files (including the three `cli/` host entries) and three
 stage-inspection tool files. Only
 `Compiler.btrc` and the thin `BtrccMain.btrc` process entry point remain at the
@@ -420,9 +423,8 @@ ir/lowering/                      context, composition, and domain lowerers
 ir/lowering/ownership/            six ownership lowerers
 ir/lowering/native/               shared boundary owner and the C, COM, C++, Java and Objective-C adapter lowerers
 ir/gpu/                           GPU catalog, IR lowering and verification, shader emitters
-ir/optimization/                  optimizer, cleanup, and realtime validation
+ir/optimization/                  optimizer, JNI adapter verification and realtime validation
 ir/optimization/exceptions/       error effects and guard deletion
-ir/optimization/setjmp/           effect analysis and safety planning
 tools/                            lexer, parser and frontend inspection entry points
 ```
 
@@ -436,7 +438,7 @@ and the parse inspection tool calls that owner; generated `Node` data owns no
 formatting behavior. The unified generator check structurally verifies that
 the handwritten renderer covers every ASDL constructor and field.
 
-The exact 124-file inventory is normative in
+The exact 122-file inventory is normative in
 `docs/design/compiler-structure.md`. Stage manifests contain imports only;
 implementation behavior belongs to the concrete owner. The unified language
 runner executes the corpus through both compilers, and the bootstrap suite
