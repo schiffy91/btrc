@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 class Counter {
 	public int value;
@@ -38,21 +38,21 @@ int main() {
 	Counter value = Counter(40);
 	Counter two = Counter(2);
 	value += two;
-	assert(value.value == 42);
+	Expect.intEq(value.value, 42);
 	value -= two;
-	assert(value.value == 40);
+	Expect.intEq(value.value, 40);
 
 	/* A keep-qualified scalar operator parameter must never be ARC-managed.
      * Exercise reference local/field and monomorphized local/field lowering. */
 	ScalarCounter scalar = ScalarCounter(10);
 	scalar += 2;
-	assert(scalar.value == 12);
+	Expect.intEq(scalar.value, 12);
 	ScalarCounterHolder holder = ScalarCounterHolder(scalar);
 	holder.add(3);
-	assert(holder.value.value == 15);
+	Expect.intEq(holder.value.value, 15);
 	GenericScalarCounterHolder<int> generic = GenericScalarCounterHolder(holder.value);
 	generic.add(4);
-	assert(generic.value.value == 19);
+	Expect.intEq(generic.value.value, 19);
 
 	print("PASS: test_class_compound_assignment");
 	return 0;

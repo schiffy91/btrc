@@ -1,7 +1,7 @@
 /* Deep interface inheritance chain: interface C extends B extends A. A class
  * that implements the most-derived interface must satisfy ALL transitive
  * method requirements. (Corpus only had a single-level interface extends.) */
-#include <assert.h>
+import Library.Testing;
 
 interface Levelable {
 	int a();
@@ -25,10 +25,10 @@ class Impl implements Deeplevel {
 
 int main() {
 	Impl i = Impl();
-	assert(i.a() == 1);
-	assert(i.b() == 2);
-	assert(i.c() == 3);
-	assert(i.a() + i.b() + i.c() == 6);
+	Expect.intEq(i.a(), 1);
+	Expect.intEq(i.b(), 2);
+	Expect.intEq(i.c(), 3);
+	Expect.intEq(i.a() + i.b() + i.c(), 6);
 
 	print("PASS: test_interface_three_level_extends");
 	return 0;

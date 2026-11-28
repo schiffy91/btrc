@@ -2,7 +2,7 @@
 // cascades to release a class-typed field, running the child's __del__ exactly
 // once too (no double-free). Also exercises a sibling-field cascade and an
 // independent stack object deleted separately.
-#include <assert.h>
+import Library.Testing;
 
 int childFreed = 0;
 int parentFreed = 0;
@@ -36,17 +36,17 @@ int main() {
 	Parent p = new Parent();
 	delete p;
 	// parent __del__ ran exactly once
-	assert(parentFreed == 1);
+	Expect.intEq(parentFreed, 1);
 	// each owned field __del__ ran exactly once (cascade, no double-free)
-	assert(childFreed == 1);
-	assert(sibFreed == 1);
+	Expect.intEq(childFreed, 1);
+	Expect.intEq(sibFreed, 1);
 
 	// a second, independent object: its delete is counted separately
 	Child solo = new Child(2);
-	assert(solo.id == 2);
+	Expect.intEq(solo.id, 2);
 	delete solo;
-	assert(childFreed == 2);
-	assert(parentFreed == 1);
+	Expect.intEq(childFreed, 2);
+	Expect.intEq(parentFreed, 1);
 
 	print("PASS: test_destructor_cascade_order");
 	return 0;

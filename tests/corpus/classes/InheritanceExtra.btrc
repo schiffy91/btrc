@@ -1,5 +1,4 @@
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 class Animal {
 	public string name = "";
@@ -13,8 +12,8 @@ class Dog extends Animal {
 int main() {
 	Dog d = Dog();
 	d.name = "Rex";
-	assert(strcmp(d.speak(), "Woof!") == 0);
-	assert(strcmp(d.name, "Rex") == 0);
+	Expect.strEq(d.speak(), "Woof!");
+	Expect.strEq(d.name, "Rex");
 
 	print("PASS: test_inheritance_extra");
 	return 0;

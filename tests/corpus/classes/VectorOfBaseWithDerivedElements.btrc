@@ -3,7 +3,7 @@
  * dispatches STATICALLY to the element's declared type (Animal), so every
  * element yields the base "..." regardless of the runtime subclass. */
 
-#include <assert.h>
+import Library.Testing;
 
 class Animal {
 	public string speak() { return "..."; }
@@ -21,15 +21,15 @@ int main() {
 	Vector<Animal> v = [];
 	v.push(Dog());
 	v.push(Cat());
-	assert(v.length == 2);
+	Expect.intEq(v.length, 2);
 
 	int baseCount = 0;
 	for a in v {
 		// Declared element type is Animal -> Animal.speak, not the override.
-		assert(a.speak() == "...");
+		Expect.strEq(a.speak(), "...");
 		baseCount += 1;
 	}
-	assert(baseCount == 2);
+	Expect.intEq(baseCount, 2);
 
 	print("PASS: test_vector_of_base_with_derived_elements");
 	return 0;

@@ -1,5 +1,4 @@
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 interface Greeter {
 	string greet();
@@ -48,17 +47,17 @@ class Employee implements HasFullName {
 int main() {
 	// Basic interface
 	Dog d = Dog("Rex");
-	assert(strcmp(d.greet(), "Woof") == 0);
+	Expect.strEq(d.greet(), "Woof");
 
 	// Multiple interface methods
 	Person p = Person("Alice", 30);
-	assert(strcmp(p.name(), "Alice") == 0);
-	assert(p.age() == 30);
+	Expect.strEq(p.name(), "Alice");
+	Expect.intEq(p.age(), 30);
 
 	// Interface with extends
 	Employee e = Employee("Bob", "Smith");
-	assert(strcmp(e.name(), "Bob") == 0);
-	assert(strcmp(e.fullName(), "Bob") == 0);
+	Expect.strEq(e.name(), "Bob");
+	Expect.strEq(e.fullName(), "Bob");
 
 	print("PASS: test_interfaces");
 	return 0;

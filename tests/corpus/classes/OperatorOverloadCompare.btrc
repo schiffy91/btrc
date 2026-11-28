@@ -1,7 +1,7 @@
 // Operator overloading: __ne__ plus relational __lt__/__gt__/__le__/__ge__.
 // Verifies a != b dispatches to __ne__ (not !__eq__) and the four
 // relational operators each map to their own method and return bool.
-#include <assert.h>
+import Library.Testing;
 
 class Money {
 	public int cents;
@@ -25,20 +25,20 @@ int main() {
 	Money b = Money(250);
 	Money c = Money(100);
 
-	assert(a == c);
-	assert(a != b);
-	assert(!(a != c));
+	Expect.isTrue(a == c);
+	Expect.isTrue(a != b);
+	Expect.isFalse(a != c);
 
-	assert(a < b);
-	assert(b > a);
-	assert(a <= c);
-	assert(b >= a);
-	assert(!(b < a));
-	assert(!(a > b));
+	Expect.isTrue(a < b);
+	Expect.isTrue(b > a);
+	Expect.isTrue(a <= c);
+	Expect.isTrue(b >= a);
+	Expect.isFalse(b < a);
+	Expect.isFalse(a > b);
 
 	// Use overloaded comparisons as plain bool values combined with &&.
 	bool ordered = (a < b) && (b > c);
-	assert(ordered);
+	Expect.isTrue(ordered);
 
 	print("PASS: test_operator_overload_compare");
 	return 0;

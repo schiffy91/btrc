@@ -1,7 +1,7 @@
 /* The README's canonical example: a class that both extends an abstract base
  * AND implements an interface. Circle overrides the abstract area(), provides
  * the interface's draw(), and inherits the concrete kind() from Shape. */
-#include <assert.h>
+import Library.Testing;
 
 interface Drawable {
 	string draw();
@@ -25,11 +25,11 @@ int main() {
 	Circle c = Circle(2.0);
 	// Overridden abstract method.
 	double a = c.area();
-	assert(a > 11.9 && a < 12.1);
+	Expect.isTrue(a > 11.9 && a < 12.1);
 	// Interface method.
-	assert(c.draw() == "circle");
+	Expect.strEq(c.draw(), "circle");
 	// Concrete method inherited from the abstract base.
-	assert(c.kind() == "shape");
+	Expect.strEq(c.kind(), "shape");
 
 	print("PASS: test_class_extends_and_implements");
 	return 0;

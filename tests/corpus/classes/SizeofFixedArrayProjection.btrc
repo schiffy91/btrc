@@ -1,6 +1,6 @@
 /* sizeof is unevaluated and must preserve embedded array extents even when
  * the lvalue is projected from an owned temporary receiver. */
-#include <assert.h>
+import Library.Testing;
 
 int sizeofConstructions = 0;
 int sizeofDestructions = 0;
@@ -25,16 +25,16 @@ class GenericSizeofProbe<T> {
 }
 
 int main() {
-	assert(sizeof(new SizeofHolder()) == sizeof(SizeofHolder*));
-	assert(sizeof(f"{forbiddenSizeofEffect()}") == sizeof(string));
-	assert(sizeof((new SizeofHolder()).values) == (size_t)3 * sizeof(int));
-	assert(sizeofConstructions == 0);
-	assert(sizeofDestructions == 0);
+	Expect.intEq(sizeof(new SizeofHolder()), sizeof(SizeofHolder*));
+	Expect.intEq(sizeof(f"{forbiddenSizeofEffect()}"), sizeof(string));
+	Expect.intEq(sizeof((new SizeofHolder()).values), (size_t)3 * sizeof(int));
+	Expect.intEq(sizeofConstructions, 0);
+	Expect.intEq(sizeofDestructions, 0);
 
 	GenericSizeofProbe<int> probe = new GenericSizeofProbe<int>();
-	assert(probe.measure() == (size_t)3 * sizeof(int));
-	assert(sizeofConstructions == 0);
-	assert(sizeofDestructions == 0);
+	Expect.intEq(probe.measure(), (size_t)3 * sizeof(int));
+	Expect.intEq(sizeofConstructions, 0);
+	Expect.intEq(sizeofDestructions, 0);
 
 	delete probe;
 	print("PASS: test_sizeof_fixed_array_projection");

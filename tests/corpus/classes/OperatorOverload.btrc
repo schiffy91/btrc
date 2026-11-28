@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 class Vec2 {
 	public int x;
@@ -21,21 +21,21 @@ int main() {
 	Vec2 a = Vec2(1, 2);
 	Vec2 b = Vec2(3, 4);
 	Vec2 c = a + b;
-	assert(c.x == 4);
-	assert(c.y == 6);
+	Expect.intEq(c.x, 4);
+	Expect.intEq(c.y, 6);
 	Vec2 d = Vec2(4, 6);
-	assert(c == d);
+	Expect.isTrue(c == d);
 	Vec2 e = Vec2(0, 0);
-	assert(!(c == e));
+	Expect.isFalse(c == e);
 	Vec2 f = a - b;
-	assert(f.x == -2);
-	assert(f.y == -2);
+	Expect.intEq(f.x, -2);
+	Expect.intEq(f.y, -2);
 	Vec2 g = -a;
-	assert(g.x == -1);
-	assert(g.y == -2);
+	Expect.intEq(g.x, -1);
+	Expect.intEq(g.y, -2);
 	Vec2 h = -b;
-	assert(h.x == -3);
-	assert(h.y == -4);
+	Expect.intEq(h.x, -3);
+	Expect.intEq(h.y, -4);
 	print("PASS: test_operator_overload");
 	return 0;
 }

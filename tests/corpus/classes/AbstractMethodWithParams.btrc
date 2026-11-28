@@ -1,7 +1,7 @@
 /* An abstract method that takes parameters, overridden in a subclass and
  * invoked directly. (Corpus abstract methods were all zero-arg.) Also checks a
  * concrete parameterized method inherited from the abstract base. */
-#include <assert.h>
+import Library.Testing;
 
 abstract class Op {
 	public abstract int apply(int x);
@@ -20,14 +20,14 @@ class Triple extends Op {
 int main() {
 	AddTen a = AddTen();
 	// Overridden abstract method with a parameter, called on its own type.
-	assert(a.apply(5) == 15);
-	assert(a.apply(-3) == 7);
+	Expect.intEq(a.apply(5), 15);
+	Expect.intEq(a.apply(-3), 7);
 	// Inherited concrete method with parameters.
-	assert(a.offset(4, 6) == 10);
+	Expect.intEq(a.offset(4, 6), 10);
 
 	Triple t = Triple();
-	assert(t.apply(4) == 12);
-	assert(t.offset(2, 2) == 4);
+	Expect.intEq(t.apply(4), 12);
+	Expect.intEq(t.offset(2, 2), 4);
 
 	print("PASS: test_abstract_method_with_params");
 	return 0;

@@ -2,7 +2,7 @@
 // stored value DIFFERS from the assigned value, observed by reading back through
 // the getter. Exercises branching control flow inside `set` plus a get/set
 // read-back, distinct from the corpus's fixed-arithmetic setter.
-#include <assert.h>
+import Library.Testing;
 
 class Volume {
 	private int v;
@@ -28,21 +28,21 @@ int main() {
 
 	// in-range value stored verbatim
 	vol.level = 50;
-	assert(vol.level == 50);
+	Expect.intEq(vol.level, 50);
 
 	// above the ceiling is clamped to 100
 	vol.level = 200;
-	assert(vol.level == 100);
+	Expect.intEq(vol.level, 100);
 
 	// below the floor is clamped to 0
 	vol.level = -5;
-	assert(vol.level == 0);
+	Expect.intEq(vol.level, 0);
 
 	// boundary values pass through unchanged
 	vol.level = 100;
-	assert(vol.level == 100);
+	Expect.intEq(vol.level, 100);
 	vol.level = 0;
-	assert(vol.level == 0);
+	Expect.intEq(vol.level, 0);
 
 	print("PASS: test_property_setter_clamp");
 	return 0;

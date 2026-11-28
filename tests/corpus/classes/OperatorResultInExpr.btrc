@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 class Vec2 {
 	public int x;
@@ -19,12 +19,12 @@ int main() {
 	Vec2 a = Vec2(1, 2);
 	Vec2 b = Vec2(3, 4);
 	// member access on the overload-result temporary
-	assert((a + b).x == 4);
-	assert((a + b).y == 6);
+	Expect.intEq((a + b).x, 4);
+	Expect.intEq((a + b).y, 6);
 	// method call on the overload-result temporary
-	assert((a + b).sum() == 10);
+	Expect.intEq((a + b).sum(), 10);
 	// passing the overload-result temporary as a function argument
-	assert(take(a + b) == 4);
+	Expect.intEq(take(a + b), 4);
 	print("PASS: test_operator_result_in_expr");
 	return 0;
 }

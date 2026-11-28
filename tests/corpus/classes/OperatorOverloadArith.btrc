@@ -1,7 +1,7 @@
 // Operator overloading: __mul__, __div__, __mod__ on a class.
 // Verifies the class-method path is taken for *, /, % and is NOT
 // shadowed by the numeric div/mod safety helpers.
-#include <assert.h>
+import Library.Testing;
 
 class Vec2 {
 	public int x;
@@ -22,17 +22,17 @@ int main() {
 	Vec2 a = Vec2(2, 3);
 
 	Vec2 m = a * 2;
-	assert(m.x == 4);
-	assert(m.y == 6);
+	Expect.intEq(m.x, 4);
+	Expect.intEq(m.y, 6);
 
 	Vec2 b = Vec2(10, 21);
 	Vec2 d = b / 4;
-	assert(d.x == 2);
-	assert(d.y == 5);
+	Expect.intEq(d.x, 2);
+	Expect.intEq(d.y, 5);
 
 	Vec2 r = b % 4;
-	assert(r.x == 2);
-	assert(r.y == 1);
+	Expect.intEq(r.x, 2);
+	Expect.intEq(r.y, 1);
 
 	print("PASS: test_operator_overload_arith");
 	return 0;

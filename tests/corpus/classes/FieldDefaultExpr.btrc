@@ -1,7 +1,7 @@
 // Field default values that are non-literal expressions: arithmetic, string
 // concatenation, and a boolean expression. The corpus only tested integer- and
 // string-literal field defaults.
-#include <assert.h>
+import Library.Testing;
 
 class Config {
 	public int n = 2 + 3;
@@ -18,12 +18,12 @@ class Config {
 
 int main() {
 	Config c = Config();
-	assert(c.n == 5);
-	assert(c.doubled == 10);
-	assert(c.s == "ab");
-	assert(c.flag);
+	Expect.intEq(c.n, 5);
+	Expect.intEq(c.doubled, 10);
+	Expect.strEq(c.s, "ab");
+	Expect.isTrue(c.flag);
 	// constructor saw the already-defaulted field value
-	assert(c.unset == 6);
+	Expect.intEq(c.unset, 6);
 
 	print("PASS: test_field_default_expr");
 	return 0;

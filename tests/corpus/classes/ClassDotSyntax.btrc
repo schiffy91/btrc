@@ -1,5 +1,6 @@
 
-#include <assert.h>
+import Library.Testing;
+
 #include <string.h>
 
 class Adder {
@@ -24,12 +25,12 @@ int main() {
 	a.add(10);
 	a.add(20);
 	a.add(30);
-	assert(a.result() == 60);
+	Expect.intEq(a.result(), 60);
 
 	// Class arrow method (heap allocated, accessed via dot)
 	Box b = new Box(42);
-	assert(b.get() == 42);
-	assert(b.val == 42);
+	Expect.intEq(b.get(), 42);
+	Expect.intEq(b.val, 42);
 	delete b;
 
 	// List dot methods
@@ -41,8 +42,8 @@ int main() {
 	for x in nums {
 		sum += x;
 	}
-	assert(nums.length == 3);
-	assert(sum == 600);
+	Expect.intEq(nums.length, 3);
+	Expect.intEq(sum, 600);
 	nums.free();
 
 	print("PASS: test_class_dot_syntax");

@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 // Basic class with constructor and methods
 class Counter {
@@ -59,47 +59,47 @@ class Accumulator {
 int main() {
 	// Test Counter: basic constructor and methods
 	Counter c = Counter();
-	assert(c.get() == 0);
+	Expect.intEq(c.get(), 0);
 	c.inc();
 	c.inc();
 	c.inc();
-	assert(c.get() == 3);
+	Expect.intEq(c.get(), 3);
 	c.dec();
-	assert(c.get() == 2);
+	Expect.intEq(c.get(), 2);
 
 	// Test Point: parameterized constructor and dot syntax
 	Point p = Point(3, 4);
-	assert(p.x == 3);
-	assert(p.y == 4);
-	assert(p.distSquared() == 25);
+	Expect.intEq(p.x, 3);
+	Expect.intEq(p.y, 4);
+	Expect.intEq(p.distSquared(), 25);
 
 	Point p2 = Point(-1, 0);
-	assert(p2.x == -1);
-	assert(p2.y == 0);
-	assert(p2.distSquared() == 1);
+	Expect.intEq(p2.x, -1);
+	Expect.intEq(p2.y, 0);
+	Expect.intEq(p2.distSquared(), 1);
 
 	// Test MathUtil: static (class) methods
-	assert(MathUtil.square(5) == 25);
-	assert(MathUtil.square(0) == 0);
-	assert(MathUtil.square(-3) == 9);
-	assert(MathUtil.max(10, 20) == 20);
-	assert(MathUtil.max(20, 10) == 20);
-	assert(MathUtil.min(10, 20) == 10);
+	Expect.intEq(MathUtil.square(5), 25);
+	Expect.intEq(MathUtil.square(0), 0);
+	Expect.intEq(MathUtil.square(-3), 9);
+	Expect.intEq(MathUtil.max(10, 20), 20);
+	Expect.intEq(MathUtil.max(20, 10), 20);
+	Expect.intEq(MathUtil.min(10, 20), 10);
 
 	// Test Config: default field values
 	Config cfg = Config();
-	assert(cfg.width == 800);
-	assert(cfg.height == 600);
-	assert(cfg.fps == 60);
+	Expect.intEq(cfg.width, 800);
+	Expect.intEq(cfg.height, 600);
+	Expect.intEq(cfg.fps, 60);
 
 	// Test Accumulator: method with return value
 	Accumulator acc = Accumulator(10);
-	assert(acc.getTotal() == 10);
+	Expect.intEq(acc.getTotal(), 10);
 	int result = acc.add(5);
-	assert(result == 15);
-	assert(acc.getTotal() == 15);
+	Expect.intEq(result, 15);
+	Expect.intEq(acc.getTotal(), 15);
 	result = acc.add(25);
-	assert(result == 40);
+	Expect.intEq(result, 40);
 
 	print("PASS: test_classes");
 	return 0;
