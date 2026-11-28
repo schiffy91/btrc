@@ -249,8 +249,10 @@ static bool btrcAndroidRedirect(FILE* stream, int descriptor, const char* path) 
  * test host reads them, with its result beside them when it ends. */
 extern int main(int count, char** arguments);
 
-JNIEXPORT jint JNICALL Java_dev_btrc_shim_ShimActivity_nativeMain(JNIEnv* env, jclass class, jstring directory, jobjectArray arguments) {
-	(void)class;
+extern int btrcAudioAndroidInstall(JavaVM*, jobject) __attribute__((weak));
+
+JNIEXPORT jint JNICALL Java_dev_btrc_shim_ShimActivity_nativeMain(JNIEnv* env, jobject activity, jstring directory, jobjectArray arguments) {
+    if (btrcAudioAndroidInstall && btrcAudioAndroidInstall(btrcAndroidMachine, activity) != 0) { return 127; }
 	const char* home = (*env)->GetStringUTFChars(env, directory, NULL);
 	char path[1024];
 	if (chdir(home) != 0) { return 127; }

@@ -7,10 +7,8 @@ callback contracts and routing live in `RealtimeAudio.btrc` and
 Applications open the target's device provider with `Audio.createDevice()`
 (`import Library.Media.Audio;`). The facade calls the private `AudioProvider` module,
 which the `[[package.providers]]` entries in this group's `btrc.toml` select per
-compilation target: `MacOS.AudioProvider` (CoreAudio, through
-`MacOS/MacOSAudioDevice.btrc` and the SDK declared by `MacOS/Hardware.h`) for
-`macos`, and `Linux.AudioProvider` (the kernel ALSA PCM interface and the Pulse native socket protocol through
-`Linux/LinuxAudioDevice.btrc`) for `linux`. Application policy and processors consume the
+compilation target. macOS uses CoreAudio, Linux uses ALSA or the Pulse native
+socket protocol, Windows uses WASAPI, iOS uses RemoteIO, and Android uses AAudio. Application policy and processors consume the
 portable types and never name a platform module. Each platform's native
 bindings, include directories and frameworks are declared in the same
 `btrc.toml`.
@@ -42,6 +40,18 @@ that prevents the requested connection. The app must grant microphone access
 before opening input. A removed route or interrupted session reports its fault
 at drain. Close releases RemoteIO and restores the app's category, mode and
 preferred settings.
+
+Android uses AudioManager through JNI to read device IDs, names, channel counts
+and sample rates. Idle AAudio streams supply the default routing and measured
+burst size. Capabilities stay unknown where the device cannot be probed.
+AAudio is loaded at runtime so a host below API 26 receives a provider error.
+The GUI and NativeActivity hosts install the application context before main.
+A separate activity host calls `btrcAudioAndroidInstall(vm, activity)` from
+`Android/AudioManager.h`. Capture needs the manifest's RECORD_AUDIO permission
+and the user's runtime grant. Shared and exclusive streams request LOW_LATENCY.
+The input callback writes a preallocated ring; the output callback reads it,
+reports dropped or missing input, and invokes the realtime program. Disconnect
+errors reach the control thread through drain.
 
 ## Device loss and stalled devices
 

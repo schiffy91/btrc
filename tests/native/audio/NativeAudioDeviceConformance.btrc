@@ -20,7 +20,13 @@ struct NativeAudioProbe {
 }
 
 int main(int argc, char** argv) {
-	bool duplex = argc > 1 && strcmp(argv[1], "duplex") == 0;
+	bool duplex = false;
+	bool exclusive = false;
+	for (int i = 1; i < argc; i++) {
+		if (strcmp(argv[i], "duplex") == 0) { duplex = true; }
+		else if (strcmp(argv[i], "exclusive") == 0) { exclusive = true; }
+		else { return 2; }
+	}
 	var opened = Audio.createDevice();
 	if (!opened.succeeded()) { print(opened.message()); return 1; }
 	var provider = opened.provider();
@@ -41,7 +47,7 @@ int main(int argc, char** argv) {
 	int rate = capability.isKnown() ? capability.currentSampleRate() : 48000;
 	int frames = capability.isKnown() ? capability.currentBufferFrames() : 128;
 	if (frames < 16 || frames > 8192) { frames = 128; }
-	var stream = AudioStreamRequest(rate, frames);
+	var stream = AudioStreamRequest(rate, frames, exclusive);
 	var channels = AudioChannelSelection([output.outputChannels() - 1]);
 	var request = DuplexAudioOpenRequest.outputOnly(inventory.generation(), output.id(), channels, stream);
 	if (duplex && input != null) { request = DuplexAudioOpenRequest.duplex(inventory.generation(), input.id(), AudioChannelSelection([input.inputChannels() - 1]), output.id(), channels, stream); }
