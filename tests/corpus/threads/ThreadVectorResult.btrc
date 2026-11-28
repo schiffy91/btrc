@@ -1,5 +1,5 @@
 
-#include <assert.h>
+import Library.Testing;
 // Thread<T> returning a built-in generic collection (Vector<int>). join()
 // pointer-payload unboxing was tested for string and a user class, but never
 // for a built-in generic collection — a different return-type lowering path.
@@ -9,9 +9,9 @@ int main() {
 			return v;
 		});
 	Vector<int> r = t.join();
-	assert(r.length == 3);
-	assert(r[0] == 1);
-	assert(r[2] == 3);
+	Expect.intEq(r.length, 3);
+	Expect.intEq(r[0], 1);
+	Expect.intEq(r[2], 3);
 
 	print("PASS: test_thread_vector_result");
 	return 0;

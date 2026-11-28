@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 // Mutex<T> over non-int payloads: a managed class value and a bool.
 class Box {
 	public int v;
@@ -10,12 +10,12 @@ int main() {
 	Box b = new Box(7);
 	Mutex<Box> mb = Mutex(b);
 	Box got = mb.get();
-	assert(got.v == 7);
+	Expect.intEq(got.v, 7);
 
 	Box b2 = new Box(99);
 	mb.set(b2);
 	Box got2 = mb.get();
-	assert(got2.v == 99);
+	Expect.intEq(got2.v, 99);
 	mb.destroy();
 	release b;
 	release got;
@@ -24,9 +24,9 @@ int main() {
 
 	// bool payload
 	Mutex<bool> mf = Mutex(true);
-	assert(mf.get() == true);
+	Expect.isTrue(mf.get());
 	mf.set(false);
-	assert(mf.get() == false);
+	Expect.isFalse(mf.get());
 	mf.destroy();
 
 	print("PASS: test_mutex_class_and_bool");

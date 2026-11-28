@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 // spawn() lambda that CAPTURES string variables from the outer scope.
 // The captured string is stored as a field in the generated capture/env
 // struct (char* copied in) — a distinct capture-struct lowering path from
@@ -11,7 +11,7 @@ int main() {
 	Thread<int> t1 = spawn(() => {
 			return greeting.length;
 		});
-	assert(t1.join() == 5);
+	Expect.intEq(t1.join(), 5);
 
 	// multi-string capture: concatenate two captured strings, return length
 	string first = "foo";
@@ -20,7 +20,7 @@ int main() {
 			string combined = first + second;
 			return combined.length;
 		});
-	assert(t2.join() == 9);
+	Expect.intEq(t2.join(), 9);
 
 	print("PASS: test_spawn_string_capture");
 	return 0;

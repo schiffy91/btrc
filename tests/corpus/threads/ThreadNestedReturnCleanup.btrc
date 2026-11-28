@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -52,15 +52,15 @@ int conditionalSpawn(bool takeLeft) {
 }
 
 int main() {
-	assert(nestedReturn(false) == 8);
-	assert(alive == 0);
-	assert(nestedReturn(true) == 9);
-	assert(alive == 0);
+	Expect.intEq(nestedReturn(false), 8);
+	Expect.intEq(alive, 0);
+	Expect.intEq(nestedReturn(true), 9);
+	Expect.intEq(alive, 0);
 
-	assert(conditionalSpawn(false) == 22);
-	assert(alive == 0);
-	assert(conditionalSpawn(true) == 11);
-	assert(alive == 0);
+	Expect.intEq(conditionalSpawn(false), 22);
+	Expect.intEq(alive, 0);
+	Expect.intEq(conditionalSpawn(true), 11);
+	Expect.intEq(alive, 0);
 
 	print("PASS: test_thread_nested_return_cleanup");
 	return 0;
