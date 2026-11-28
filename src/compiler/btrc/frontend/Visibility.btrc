@@ -385,6 +385,8 @@ class FeImportVisibilityChecker {
 	 * of the file's live declarations over all of them, as btrc.symbols
 	 * records it. */
 	private Vector<FeConditionalEnvironment>? environments;
+	/* The Core prelude's file identities, read when a message needs them. */
+	private Map<string, bool>? preludeIdentities = null;
 
 	public FeImportVisibilityChecker(Node program, FeResolvedSource resolved, FeStdlibRepository stdlib, FeStdlibSymbolIndex stdlibSymbols, GrammarInfo grammar, Map<string, bool> compilerImplicitSymbols, Vector<FeConditionalEnvironment>? environments = null) {
 		self.environments = environments;
@@ -399,6 +401,21 @@ class FeImportVisibilityChecker {
 		self.packageAccess = FePackageImportPolicy();
 		self.visibleFiles = {};
 		self.stdlibSourceFiles = {};
+	}
+
+	/* Whether a name's owner is a Core prelude module, which --no-stdlib left out. */
+	private bool anyPreludeOwner(Vector<string> owners) {
+		Map<string, bool>? prelude = self.preludeIdentities;
+		if (prelude == null) {
+			Map<string, bool> identities = {};
+			for path in self.stdlib.preludeFiles() { identities.put(self.sourcePaths.identity(path), true); }
+			self.preludeIdentities = identities;
+			prelude = identities;
+		}
+		for owner in owners {
+			if (prelude.has(owner)) { return true; }
+		}
+		return false;
 	}
 
 	private bool containsPath(Vector<string> paths, string path) {
@@ -647,6 +664,9 @@ class FeImportVisibilityChecker {
 				owners.sortBy((string left, string right) => Strings.lessThan(left, right));
 				string owner = self.sourcePaths.baseName(owners.get(0));
 				string message = f"'{reference.name}' is defined in {owner} but " + f"{self.sourcePaths.baseName(sourceFile)} does not import it";
+				if (self.resolved.preludeDisabled && self.anyPreludeOwner(owners)) {
+					message = message + " (the Core prelude supplies it, but --no-stdlib turns the prelude off)";
+				}
 				FeLine? referenceLine = self.resolved.userLineForCombined(reference.line);
 				if (referenceLine == null) {
 					diagnostics.push(FeVisibilityDiagnostic(message, sourceFile, reference.line, reference.col, ""));

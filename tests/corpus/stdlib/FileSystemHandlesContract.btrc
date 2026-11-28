@@ -95,15 +95,15 @@ int main() {
 
 	Bytes empty = Bytes();
 	PrivateFileRead emptyData = PrivateFileRead.Data(empty);
-	assert(emptyData.ok());
+	assert(emptyData.isRead() && !emptyData.isMissing() && !emptyData.isFailed());
 	assert(emptyData.kind() == PRIVATE_FILE_DATA);
 	assert(emptyData.bytes().isEmpty());
 	PrivateFileRead missing = PrivateFileRead.Missing();
-	assert(missing.isMissing());
+	assert(missing.isMissing() && !missing.isRead() && !missing.isFailed());
 	assert(missing.kind() == PRIVATE_FILE_MISSING);
 	PrivateFileRead privateReadFailure = PrivateFileRead.Failed(denied);
-	assert(!privateReadFailure.ok());
 	assert(privateReadFailure.isFailed());
+	assert(!privateReadFailure.isRead() && !privateReadFailure.isMissing());
 	assert(privateReadFailure.kind() == PRIVATE_FILE_FAILED);
 	assert(privateReadFailure.error() == denied);
 

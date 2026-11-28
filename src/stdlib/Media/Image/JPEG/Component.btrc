@@ -1,6 +1,40 @@
 import ./Huffman.btrc;
 import ./Transform.btrc;
 
+/* One coefficient or sample plane. The planes grow with the image, so a
+ * failed allocation throws "Could not allocate ...", which the decoder
+ * reports as ENCODED_IMAGE_DECODE_OUT_OF_MEMORY, instead of ending the
+ * process as a collection's allocation would. */
+class JPEGPlane<T> {
+	private T* data = null;
+	private int count = 0;
+
+	public JPEGPlane(int count, string contents) {
+		if (count < 0 || (size_t)count > (size_t)(-1) / sizeof(T)) { throw f"Could not allocate {contents}"; }
+		if (count > 0) {
+			self.data = (T*)calloc((size_t)count, sizeof(T));
+			if (self.data == null) { throw f"Could not allocate {contents}"; }
+		}
+		self.count = count;
+	}
+
+	public T get(int index) {
+		if (index < 0 || index >= self.count) { throw f"JPEG plane index out of bounds: {index}"; }
+		return self.data[index];
+	}
+
+	public void set(int index, T value) {
+		if (index < 0 || index >= self.count) { throw f"JPEG plane index out of bounds: {index}"; }
+		self.data[index] = value;
+	}
+
+	public void __del__() {
+		free(self.data);
+		self.data = null;
+		self.count = 0;
+	}
+}
+
 class JPEGComponent {
 	public int id;
 	public int h;
@@ -12,13 +46,13 @@ class JPEGComponent {
 	public int dcTable;
 	public int acTable;
 	public int dcContext;
-	public Array<int> coefficients;
+	public JPEGPlane<int> coefficients;
 	public Array<int> precision;
 	public Array<int> quant;
 	public JPEGHuffman dc;
 	public JPEGHuffman ac;
-	private Bytes samples;
-	private Array<unsigned short>? samples16 = null;
+	private JPEGPlane<unsigned char> samples;
+	private JPEGPlane<unsigned short>? samples16 = null;
 	private bool lossless;
 	private bool wideLossless = false;
 	private int visibleWidth;
@@ -68,18 +102,20 @@ class JPEGComponent {
 		self.precision = precision;
 	}
 
-	class Array<unsigned short> sampleStore16(int count) {
-		Array<unsigned short> store = Array(count);
+	class JPEGPlane<unsigned short> sampleStore16(int count) {
+		JPEGPlane<unsigned short> store = JPEGPlane(count, "16-bit JPEG samples");
 		return store;
 	}
 
-	// Both planes grow with the image, so a failed allocation is thrown, not fatal.
-	class Array<int> coefficientStore(int count) {
-		Array<int> store = Array(count);
+	class JPEGPlane<int> coefficientStore(int count) {
+		JPEGPlane<int> store = JPEGPlane(count, "JPEG coefficients");
 		return store;
 	}
 
-	class Bytes sampleStore(int count) { return Bytes.zeros(count); }
+	class JPEGPlane<unsigned char> sampleStore(int count) {
+		JPEGPlane<unsigned char> store = JPEGPlane(count, "JPEG samples");
+		return store;
+	}
 
 	public void reconstruct(JPEGTransform transform) {
 		self.samples = JPEGComponent.sampleStore(self.columns * self.rows * 64);
@@ -96,15 +132,14 @@ class JPEGComponent {
 				// the transform would give it.
 				var flat = ((long long)self.coefficients.get(base) * qsteps[0] + 4LL) >> 3;
 				int clamped = flat < -128 ? 0 : flat > 127 ? 255 : (int)flat + 128;
-				for (int i = 0; i < 64; i++) { self.samples.set(base + i, clamped); }
+				for (int i = 0; i < 64; i++) { self.samples.set(base + i, (unsigned char)clamped); }
 				continue;
 			}
 			for (int i = 0; i < 64; i++) { blockCoef[i] = self.coefficients.get(base + i); }
 			transform.inverseBlock(blockOut, blockCoef, qsteps);
-			for (int i = 0; i < 64; i++) { self.samples.set(base + i, (int)blockOut[i]); }
+			for (int i = 0; i < 64; i++) { self.samples.set(base + i, blockOut[i]); }
 		}
-		Array<int> empty = Array(0);
-		self.coefficients = empty;
+		self.coefficients = JPEGComponent.coefficientStore(0);
 	}
 
 	public void setLossless(int x, int y, int value) {
@@ -114,7 +149,7 @@ class JPEGComponent {
 			s16.set(y * self.columns + x, (unsigned short)value);
 			return;
 		}
-		self.samples.set(y * self.columns + x, value);
+		self.samples.set(y * self.columns + x, (unsigned char)value);
 	}
 
 	public int sample(int x, int y) {
@@ -123,8 +158,8 @@ class JPEGComponent {
 			if (s16 == null) { throw "Missing 16-bit JPEG sample store"; }
 			return (int)s16.get(y * self.columns + x);
 		}
-		if (self.lossless) { return self.samples.get(y * self.columns + x); }
+		if (self.lossless) { return (int)self.samples.get(y * self.columns + x); }
 		var base = ((y / 8) * self.columns + x / 8) * 64;
-		return self.samples.get(base + (y % 8) * 8 + x % 8);
+		return (int)self.samples.get(base + (y % 8) * 8 + x % 8);
 	}
 }

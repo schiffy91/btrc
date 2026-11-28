@@ -76,7 +76,7 @@ int main() {
 	ExclusiveLeaseOpen againLease = again.acquireExclusiveLease(".lock", true);
 	assert(againLease.ok());
 	PrivateFileRead read = againLease.value().readRegularChild("data.bin", 64);
-	assert(read.ok() && read.bytes().toString() == "kept");
+	assert(read.isRead() && read.bytes().toString() == "kept");
 	assert(againLease.value().close().ok());
 	assert(again.close().ok());
 

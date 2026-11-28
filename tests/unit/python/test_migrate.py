@@ -154,7 +154,7 @@ def test_import_rewrites_cover_all_domains_and_are_idempotent() -> None:
     assert second == expected
 
 
-def test_prelude_stripping_braced_imports_and_strings_retention() -> None:
+def test_prelude_stripping_braced_imports_and_strings() -> None:
     only_builder = (
         "import Library.{Vector, Map, Strings,};\n"
         "import Library.{Set, Array, List, Iterable, Bytes, Math, JSON, DateTime, Timer};\n"
@@ -167,14 +167,20 @@ def test_prelude_stripping_braced_imports_and_strings_retention() -> None:
         'import Library.{Vector, Strings, FileSystem};\nint main() { return Strings.startsWith("abc", "a") ? 0 : 1; }\n'
     )
     migrated_strings, _ = _migrate(uses_strings)
+    # Strings and UTF8 resolve through the Core prelude with no import.
     assert migrated_strings == (
-        "import Library.{Core.Text.Strings, System.FileSystem};\n"
-        'int main() { return Strings.startsWith("abc", "a") ? 0 : 1; }\n'
+        'import Library.System.FileSystem;\nint main() { return Strings.startsWith("abc", "a") ? 0 : 1; }\n'
     )
 
     uses_utf8 = "import Library.{Map, Strings};\nint main() { return UTF8.runeLength(65); }\n"
     migrated_utf8, _ = _migrate(uses_utf8)
-    assert migrated_utf8 == ("import Library.Core.Text.Strings;\nint main() { return UTF8.runeLength(65); }\n")
+    assert migrated_utf8 == "int main() { return UTF8.runeLength(65); }\n"
+
+    # A tree transpiled with --no-stdlib has no prelude, so it keeps every import.
+    kept = BtrcMigrator(keep_prelude_imports=True).migrate_source(uses_strings, filename="Kept.btrc")
+    assert kept.migrated.startswith("import Library.{Core.Collections.Vector, Core.Text.Strings, System.FileSystem};\n")
+    assert kept.prelude_imports_removed == 0
+    assert BtrcMigrator().migrate_source(uses_strings, filename="Kept.btrc").prelude_imports_removed == 2
 
 
 def test_removed_modules_emit_warnings_and_stay_flagged() -> None:
@@ -222,12 +228,13 @@ def test_length_rewrites_cover_stdlib_classes_that_replaced_count() -> None:
     migrated, codes = _migrate(source)
     assert (
         "return keys.length + polls.length + cache.length + chosen.length + request.inputChannels().length\n"
-        "        + request.outputChannels().length + mixer.channels().count() + parsed.count() + inputChannels().count() + (int)bytes;"
+        "        + request.outputChannels().length + mixer.channels().count() + parsed.length + inputChannels().count() + (int)bytes;"
         in migrated
     )
     assert "snapshot.size()" in migrated
-    # The three it cannot resolve are reported, and the file size is not.
-    assert codes.count("BTRC-MIG005") == 3
+    # UIStyle.parse is typed through the stdlib's declarations. The two it cannot
+    # resolve are reported, and the file size is not.
+    assert codes.count("BTRC-MIG005") == 2
 
 
 def test_equals_rewrites_handle_negation_precedence_and_nested_calls() -> None:
@@ -306,7 +313,7 @@ def test_modes_platform_and_json_read_file_rewrites() -> None:
     assert "int mask = 0o600;" in migrated
     assert "int width = 420;" in migrated
     assert "if (Platform.isMacOS())" in migrated
-    assert "JSONValue? cfg = JSONValue.parse(Path.readAll(path));" in migrated
+    assert "JSONValue? cfg = Path.readJSON(path);" in migrated
 
 
 def test_summary_flags_data_outcome_and_exit() -> None:
@@ -337,7 +344,9 @@ def test_btrc_toml_manifest_updates_and_warnings(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     result = BtrcMigrator().migrate_file(manifest)
-    assert 'exports = ["App"]' in result.migrated
+    # A package's own exports are its own modules, whatever their names.
+    assert 'exports = ["App", "Result", "Steam"]' in result.migrated
+    # A dependency on the retired stdlib module is dropped.
     assert "Steam =" not in result.migrated
     assert "../btrc/src/stdlib/UI/Native" in result.migrated
     assert "../btrc/src/stdlib/UI/Native/WebView" in result.migrated
@@ -394,3 +403,444 @@ def test_module_cli_invocation_works(tmp_path: Path) -> None:
     assert proc.returncode == 0, proc.stderr
     assert "+import Library.System.CLI;" in proc.stdout
     assert "+int main(CLIArgs a) { return a.length; }" in proc.stdout
+
+
+def test_private_file_read_predicates_keep_their_pre_restructure_meaning() -> None:
+    # nixos RootSecretFile.read and SunshineCredentials.read: `ok()` meant the read did not fail,
+    # and a missing secret is not a failure, so it must not become the narrower `isRead()`.
+    source = (
+        "class RootSecretFile {\n"
+        "    public PrivateFileReadOutcome read(int maximumBytes) {\n"
+        "        var result = self.lease.readRegularChild(PathTools.basename(self.path), maximumBytes);\n"
+        '        if (!result.ok()) { throw "Cannot safely read secret storage"; }\n'
+        "        return result;\n"
+        "    }\n"
+        "    public JSONValue credentials() {\n"
+        '        var read = self.lease.readRegularChild("credentials.json", 4 * 1024 * 1024);\n'
+        '        if (!read.ok()) { throw "Unsafe credential file ownership, type, or permissions"; }\n'
+        "        if (!read.found()) { return JSONValue.makeNull(); }\n"
+        '        return self.lease.readRegularChild("other", 8).ok() ? JSONValue.makeNull() : read.json();\n'
+        "    }\n"
+        "    public PrivateFileReadOutcome refuse(FileSystemError error, PrivateFileReadOutcome previous) {\n"
+        "        if (previous.kind() == PRIVATE_FILE_READ_FAILED) { return PrivateFileReadOutcome.missing(); }\n"
+        "        return PrivateFileReadOutcome.failed(error);\n"
+        "    }\n"
+        "}\n"
+        "bool restructured(PrivateFileRead fresh) { return fresh.ok(); }\n"
+    )
+    migrated, codes = _migrate(source)
+    assert migrated == (
+        "class RootSecretFile {\n"
+        "    public PrivateFileRead read(int maximumBytes) {\n"
+        "        var result = self.lease.readRegularChild(PathTools.basename(self.path), maximumBytes);\n"
+        '        if (result.isFailed()) { throw "Cannot safely read secret storage"; }\n'
+        "        return result;\n"
+        "    }\n"
+        "    public JSONValue credentials() {\n"
+        '        var read = self.lease.readRegularChild("credentials.json", 4 * 1024 * 1024);\n'
+        '        if (read.isFailed()) { throw "Unsafe credential file ownership, type, or permissions"; }\n'
+        "        if (!read.isRead()) { return JSONValue.makeNull(); }\n"
+        '        return !self.lease.readRegularChild("other", 8).isFailed() ? JSONValue.makeNull() : read.json();\n'
+        "    }\n"
+        "    public PrivateFileRead refuse(FileSystemError error, PrivateFileRead previous) {\n"
+        "        if (previous.kind() == PRIVATE_FILE_FAILED) { return PrivateFileRead.Missing(); }\n"
+        "        return PrivateFileRead.Failed(error);\n"
+        "    }\n"
+        "}\n"
+        # Written against the restructured stdlib, where ok() meant data was read.
+        "bool restructured(PrivateFileRead fresh) { return fresh.isRead(); }\n"
+    )
+    # Every removed ok() is reported, and the renamed bag type is not a manual-review flag.
+    assert codes.count("BTRC-MIG007") == 4
+    assert "BTRC-MIG003" not in codes
+    assert _migrate(migrated)[0] == migrated
+
+
+def _migrate_tree(tmp_path: Path, files: dict[str, str]) -> dict[str, tuple[str, list[str]]]:
+    """Migrate a small project in place, as `btrc-migrate -i`: every file types the others."""
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    summary = BtrcMigrator().run([str(tmp_path)])
+    return {
+        str(result.path.relative_to(tmp_path)): (result.migrated, [diag.code for diag in result.diagnostics])
+        for result in summary.results
+    }
+
+
+def test_steam_cli_keeps_its_own_steam_export_and_dependency(tmp_path: Path) -> None:
+    # schiffy91/steam-cli is the package named Steam; only a path into the stdlib is the retired module.
+    (tmp_path / "tests").mkdir()
+    package = tmp_path / "btrc.toml"
+    package.write_text(
+        'manifest-version = 1\n\n[package]\nname = "Steam"\nexports = ["Steam", "SteamShortcuts"]\n', encoding="utf-8"
+    )
+    tests = tmp_path / "tests" / "btrc.toml"
+    tests.write_text(
+        'manifest-version = 1\n\n[package]\nname = "steam_cli_tests"\n\n[dependencies]\nSteam = { path = ".." }\n',
+        encoding="utf-8",
+    )
+    for manifest in (package, tests):
+        result = BtrcMigrator().migrate_file(manifest)
+        assert not result.changed
+        assert result.diagnostics == []
+    stdlib = tmp_path / "old" / "btrc.toml"
+    stdlib.parent.mkdir()
+    stdlib.write_text(
+        'manifest-version = 1\n\n[package]\nname = "btrc_stdlib_runtime"\nexports = ["Vector", "Steam"]\n\n'
+        '[dependencies]\nSteam = { path = "src/stdlib/Steam" }\n',
+        encoding="utf-8",
+    )
+    retired = BtrcMigrator().migrate_file(stdlib)
+    assert 'exports = ["Vector"]' in retired.migrated and "Steam =" not in retired.migrated
+
+
+def test_json_reads_use_path_read_json() -> None:
+    # vpn src/Settings.btrc, and the codemod's own earlier output.
+    source = (
+        "import Library.JSON;\n"
+        "class Settings {\n"
+        "    public string path;\n"
+        "    public JSONValue load() {\n"
+        "        JSONValue stored = JSONValue.readFile(self.path);\n"
+        '        return JSONValue.parse(Path.readAll(self.path + ".bak")).get("x") ?? stored;\n'
+        "    }\n"
+        "}\n"
+    )
+    migrated, _ = _migrate(source)
+    assert "JSONValue stored = Path.readJSON(self.path);" in migrated
+    assert 'return Path.readJSON(self.path + ".bak").get("x") ?? stored;' in migrated
+    assert migrated.startswith("import Library.System.FileSystem;\n")
+
+
+def test_cli_args_main_takes_a_vector_of_arguments() -> None:
+    # vpn tests/Tunnel.btrc and the 76 nixos programs written the same way.
+    source = (
+        "import Library.CLI;\n"
+        "int main(int argc, char** argv) {\n"
+        "    try {\n"
+        '        var lab = Lab(CLIArgs(argc, argv).require(0, "Supply the lab\'s descriptor"));\n'
+        "        lab.startAll();\n"
+        "    } catch (string error) { return 1; }\n"
+        "    return 0;\n"
+        "}\n"
+    )
+    migrated, codes = _migrate(source)
+    assert "int main(Vector<string> args) {" in migrated
+    assert 'var lab = Lab(CLIArgs.from(args).require(0, "Supply the lab\'s descriptor"));' in migrated
+    assert "BTRC-MIG008" not in codes
+    # argc used for something else: the signature stays, and the call is flagged with its replacement.
+    other = "int main(int argc, char** argv) {\n    var cli = CLIArgs(argc, argv);\n    return argc > 3 ? 1 : cli.length;\n}\n"
+    migrated_other, other_codes = _migrate(other)
+    assert "int main(int argc, char** argv)" in migrated_other and "CLIArgs(argc, argv)" in migrated_other
+    assert other_codes.count("BTRC-MIG008") == 1
+
+
+def test_file_reads_and_provider_internals_move_to_public_forms() -> None:
+    # proton-sge tools/Runtime.btrc.
+    source = (
+        "import Library.Process;\n"
+        "import Library.FileSystem;\n"
+        "class ProtonRuntime {\n"
+        "    class void set(Vector<string> environment, string name, string value) {\n"
+        "        for (int i = 0; i < environment.len; i++) {\n"
+        '            if (ChildProcessEnvironment.assignmentHasName(environment.get(i), name)) { environment.set(i, name + "=" + value); return; }\n'
+        "        }\n"
+        "    }\n"
+        "    class Bytes procBytes(string path) {\n"
+        "        var data = Bytes();\n"
+        "        var opened = FileHandle.openExact(path);\n"
+        "        if (!opened.ok()) { return data; }\n"
+        "        var file = opened.value();\n"
+        "        while (data.length() < 1048576) {\n"
+        "            var chunk = file.readAt(data.length(), 8192);\n"
+        "            if (!chunk.ok() && protonIsInterrupted(chunk.error().nativeCode())) { continue; }\n"
+        "            if (chunk.kind() != FILE_READ_DATA) { break; }\n"
+        "            data.appendBytes(chunk.bytes());\n"
+        "        }\n"
+        "        return data;\n"
+        "    }\n"
+        "    public void prepare(string prefix) {\n"
+        '        var wrapper = ChildProcessExecutable.resolve("battlenet", "", [], []);\n'
+        "        int bound = ChildProcess.descriptorCloseBound();\n"
+        "        FileSystem.removeRecursivePath(prefix);\n"
+        "    }\n"
+        "}\n"
+    )
+    migrated, codes = _migrate(source)
+    assert "if (ChildProcess.assignmentHasName(environment.get(i), name))" in migrated
+    assert "if (chunk.isFailed() && protonIsInterrupted(chunk.error().nativeCode())) { continue; }" in migrated
+    assert "if (chunk.kind() != FS_READ_DATA) { break; }" in migrated
+    # The open result keeps its own ok(): FileHandleOpen still declares it.
+    assert "if (!opened.ok()) { return data; }" in migrated
+    assert 'var wrapper = (ChildProcess.findExecutable("battlenet", "", [], []) ?? "");' in migrated
+    assert "int bound = ChildProcess.descriptorCloseBound();" in migrated
+    assert "FileSystem.removeRecursive(prefix);" in migrated
+    assert codes.count("BTRC-MIG007") == 1
+
+
+def test_pattern_calls_follow_the_glob_import() -> None:
+    # immutability src/lib/DiffScanner.btrc.
+    source = (
+        "import Library.Pattern;\n"
+        "bool matchesPath(string pattern, string path) { return Pattern.matches(pattern.toLower(), path.toLower()); }\n"
+        "bool any(Vector<string> patterns, string path) { return Pattern.anyMatches(patterns, path); }\n"
+    )
+    migrated, _ = _migrate(source)
+    assert migrated == (
+        "import Library.Core.Text.Glob;\n"
+        "bool matchesPath(string pattern, string path) { return Glob.matches(pattern.toLower(), path.toLower()); }\n"
+        "bool any(Vector<string> patterns, string path) { return Glob.anyMatches(patterns, path); }\n"
+    )
+    # Without the old import, a Pattern is the program's own.
+    assert (
+        _migrate("bool m(Pattern p) { return Pattern.matches(p); }\n")[0]
+        == "bool m(Pattern p) { return Pattern.matches(p); }\n"
+    )
+
+
+def test_size_on_receivers_typed_in_other_files(tmp_path: Path) -> None:
+    # semu: a JSONValue from a helper module, a Vector field of an imported class, a call result.
+    migrated = _migrate_tree(
+        tmp_path,
+        {
+            "lib/Json.btrc": (
+                "class SemuJson {\n"
+                "    class Vector<string> strings(JSONValue value) { return []; }\n"
+                "    class JSONValue read(string path) { return Path.readJSON(path); }\n"
+                "}\n"
+                "class LaunchChoice { public Vector<string> ids = []; public int launched = 0; }\n"
+            ),
+            "Main.btrc": (
+                "import ./lib/Json.btrc;\n"
+                "int count(LaunchChoice choice, string path) {\n"
+                "    var value = SemuJson.read(path);\n"
+                "    for (int index = 0; index < value.size(); index++) { print(index); }\n"
+                "    if (choice.launched >= choice.ids.size()) { return 0; }\n"
+                '    var places = value.get("places");\n'
+                "    bool valid = SemuJson.strings(places).size() == places.size();\n"
+                "    return valid ? 1 : 0;\n"
+                "}\n"
+            ),
+        },
+    )
+    text, codes = migrated["Main.btrc"]
+    assert "index < value.length;" in text
+    assert "choice.launched >= choice.ids.length" in text
+    assert "bool valid = SemuJson.strings(places).length == places.length;" in text
+    assert "BTRC-MIG005" not in codes
+
+
+def test_size_of_a_project_class_that_declares_size_stays(tmp_path: Path) -> None:
+    # drive declares its own size(); its JSONValue sizes are still collections.
+    migrated = _migrate_tree(
+        tmp_path,
+        {
+            "Plan.btrc": "class Plan {\n    public int size() { return 3; }\n}\n",
+            "Push.btrc": (
+                "bool ready(Plan plan, JSONValue json, Mystery other) {\n"
+                '    var parents = json.get("parents");\n'
+                "    return parents.isArray() && parents.size() > 0 && plan.size() > 0 && other.size() > 0;\n"
+                "}\n"
+            ),
+        },
+    )
+    text, codes = migrated["Push.btrc"]
+    assert "parents.isArray() && parents.length > 0 && plan.size() > 0 && other.size() > 0;" in text
+    # Only the receiver nothing types is left for review.
+    assert codes.count("BTRC-MIG005") == 1
+
+
+def test_untyped_size_becomes_length_when_no_project_class_declares_size() -> None:
+    migrated, codes = _migrate("int n(Mystery m, FileSnapshot s) { return m.size() + (int)s.size(); }\n")
+    assert migrated == "int n(Mystery m, FileSnapshot s) { return m.length + (int)s.size(); }\n"
+    assert codes == ["BTRC-MIG005"]
+
+
+def test_console_fatal_statements_throw() -> None:
+    # semu tests/contracts/support.btrc.
+    source = (
+        "void need(string? value, string message) {\n"
+        "    if (value == null) { Console.fatal(message); }\n"
+        '    if (value.isEmpty()) Console.fatal(f"empty: {message}");\n'
+        "    bool ok = check(Console.fatal(message));\n"
+        "}\n"
+    )
+    migrated, codes = _migrate(source)
+    assert "if (value == null) { throw message; }" in migrated
+    assert 'if (value.isEmpty()) throw f"empty: {message}";' in migrated
+    assert "bool ok = check(Console.fatal(message));" in migrated
+    assert codes.count("BTRC-MIG007") == 2 and codes.count("BTRC-MIG008") == 1
+    assert "BTRC-MIG004" not in codes
+
+
+def test_durable_replace_and_temporary_directory_names() -> None:
+    # nixos: DurableReplaceOutcome accessors, and wow/Install.btrc's reservePath.
+    source = (
+        "class Store {\n"
+        "    public DurableReplaceOutcome save(ExclusiveFileLease lease, Bytes data) {\n"
+        '        DurableReplaceOutcome written = lease.replaceRegularChildDurably("state", data);\n'
+        "        if (!written.committed() && written.mayHaveCommitted()) { return DurableReplaceOutcome.succeeded(); }\n"
+        "        return written;\n"
+        "    }\n"
+        "    private string temporary(string prefix) {\n"
+        '        var path = TemporaryDirectory.reservePath(f"{self.directory}/{prefix}XXXXXX");\n'
+        "        return path;\n"
+        "    }\n"
+        "}\n"
+    )
+    migrated, codes = _migrate(source)
+    assert "public DurableReplaceResult save(" in migrated
+    assert "if (!written.ok() && !written.isFailed()) { return DurableReplaceResult.Committed(); }" in migrated
+    assert "TemporaryDirectory.reservePath(" in migrated
+    assert codes.count("BTRC-MIG008") == 1
+
+
+def test_new_collections_as_call_arguments_become_literals() -> None:
+    # nixos config/pkgs/utils/chrome-launchers/Launchers.btrc.
+    source = (
+        "void index(Map<string, Vector<string>> installed, string title) {\n"
+        "    installed.put(title, new Vector<string>());\n"
+        "    record(new Map<string, int>(), title);\n"
+        "    var holder = Holder(new Vector<int>());\n"
+        "}\n"
+    )
+    migrated, _ = _migrate(source)
+    assert "installed.put(title, []);" in migrated
+    assert "record({}, title);" in migrated
+    # A constructor's parameter may be a type variable, so its argument stays.
+    assert "var holder = Holder(new Vector<int>());" in migrated
+
+
+def test_crypto_domain_sodium_and_http_server_descriptor(tmp_path: Path) -> None:
+    # deckpad src/Control.btrc and tests/UnitTests.btrc.
+    migrated = _migrate_tree(
+        tmp_path,
+        {
+            "Trust.btrc": 'class Pairing {\n    public TrustedKeys trusted() { return TrustedKeys("/tmp/k"); }\n}\n',
+            "Control.btrc": (
+                "import Library.Bytes;\n"
+                "import Library.Crypto;\n"
+                "import Library.HTTP;\n"
+                "import ./Trust.btrc;\n"
+                "class ControlInterface {\n"
+                "    private HTTPServer server;\n"
+                "    private SigningKey identity;\n"
+                "    private string token;\n"
+                "    public ControlInterface(int port) {\n"
+                "        self.server = HTTPServer(port);\n"
+                "        Sodium.require();\n"
+                '        self.token = Base64.encode(Sodium.randomBytes(24), false).replace("+", "-");\n'
+                "    }\n"
+                "    public void watchIn(PollSet polls) {\n"
+                "        if (self.server.fd >= 0) { polls.addReadable(self.server.fd); }\n"
+                "    }\n"
+                "    public void step(Pairing pairing) {\n"
+                "        if (self.server.fd < 0 || !PollSet.waitReadable(self.server.fd, 0)) { return; }\n"
+                "        if (pairing.trusted().count() == 0) { return; }\n"
+                "    }\n"
+                "}\n"
+            ),
+        },
+    )
+    text, codes = migrated["Control.btrc"]
+    assert "import Library.{Crypto.Keys, Core.Bytes.Base64, Crypto.Primitives.SystemRandom};" in text
+    assert "import Library.Net.HTTP;" in text
+    assert "Sodium.require();" not in text
+    assert 'self.token = Base64.encode(SystemRandom.bytes(24), false).replace("+", "-");' in text
+    assert "if (self.server.isListening()) { polls.addReadable(self.server.handle()); }" in text
+    assert "if (!self.server.isListening() || !PollSet.waitReadable(self.server.handle(), 0)) { return; }" in text
+    assert "if (pairing.trusted().length == 0) { return; }" in text
+    assert "BTRC-MIG001" not in codes and "BTRC-MIG005" not in codes
+
+
+def test_svm_names_background_jobs_picker_and_native_errors() -> None:
+    # SVM src/DesktopFrameStream.btrc, src/DesktopLibrary.btrc, src/LinuxDevices.btrc, src/QemuMonitor.btrc.
+    source = (
+        "import Library.FileSystem;\n"
+        "void probe(BackgroundJobsClose result, LocalChannelSocket control, string path, long long deadline) {\n"
+        "    if (result.kind != BACKGROUND_JOBS_CLOSED && result.kind != BACKGROUND_JOBS_ALREADY_CLOSED) { return; }\n"
+        '    var picked = GUI.chooseDirectory(DirectoryPickerRequest("Open a Linux VM", path));\n'
+        "    if (picked.kind == DIRECTORY_PICKER_SELECTED) { print(picked.directory); }\n"
+        '    var reason = FileSystemError.fromNative("query KVM API", path, 2);\n'
+        "    if (!control.connectTo(path, deadline)) { throw reason.message(); }\n"
+        "}\n"
+    )
+    migrated, codes = _migrate(source)
+    assert "result.kind != BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED" in migrated
+    assert "picked.kind == DIRECTORY_PICKER_SELECTED" in migrated
+    assert 'var reason = FileSystem.nativeError("query KVM API", path, 2);' in migrated
+    # The socket's error pointer is optional again, so the call stays as written.
+    assert "if (!control.connectTo(path, deadline))" in migrated
+    assert codes.count("BTRC-MIG008") == 1
+
+
+def test_found_on_an_untyped_receiver_is_the_old_private_read(tmp_path: Path) -> None:
+    # nixos PasswordHashFile.read: the receiver comes from a method of another project file.
+    migrated = _migrate_tree(
+        tmp_path,
+        {
+            "RootSecretFile.btrc": "class RootSecretFile {\n    public PrivateFileReadOutcome read(int maximumBytes) { return PrivateFileReadOutcome.missing(); }\n}\n",
+            "PasswordHashFile.btrc": (
+                "class PasswordHashFile {\n"
+                "    private RootSecretFile storage;\n"
+                "    public string read() {\n"
+                "        var result = self.storage.read(4096);\n"
+                '        if (!result.found()) { return ""; }\n'
+                "        return result.bytes().toString();\n"
+                "    }\n"
+                "}\n"
+            ),
+        },
+    )
+    assert 'if (!result.isRead()) { return ""; }' in migrated["PasswordHashFile.btrc"][0]
+    assert (
+        "public PrivateFileRead read(int maximumBytes) { return PrivateFileRead.Missing(); }"
+        in migrated["RootSecretFile.btrc"][0]
+    )
+
+
+def test_rewritten_lines_quoted_in_other_files_are_reported(tmp_path: Path, capsys) -> None:
+    # drive tests/mutations/default.nix cuts exact lines out of the sources.
+    (tmp_path / "engine").mkdir()
+    (tmp_path / "engine" / "Readers.btrc").write_text(
+        "class Readers {\n"
+        "    public string verdict(Use use) {\n"
+        '        return use.files.len > self.budgetFiles || use.bytes > self.budgetBytes ? "ask" : "ok";\n'
+        "    }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "default.nix").write_text(
+        'mutation = cut "engine/Readers.btrc" '
+        "''return use.files.len > self.budgetFiles || use.bytes > self.budgetBytes ? \"ask\" : \"ok\";'' ''return \"ok\";'';\n",
+        encoding="utf-8",
+    )
+    assert main(["--check", str(tmp_path)]) == 1
+    err = capsys.readouterr().err
+    assert "BTRC-MIG009" in err and "default.nix:1" in err
+    assert "1 rewritten line(s) are quoted verbatim in other files" in err
+
+
+def test_summary_names_the_removed_prelude_imports(tmp_path: Path, capsys) -> None:
+    (tmp_path / "Report.btrc").write_text(
+        "import Library.Vector;\nimport Library.Strings;\nint main() { Vector<string> v = []; return v.len; }\n",
+        encoding="utf-8",
+    )
+    assert main(["--dry-run", str(tmp_path)]) == 0
+    assert "removed 2 import(s) the Core prelude supplies; transpile these programs without --no-stdlib" in (
+        capsys.readouterr().err
+    )
+    assert main(["--dry-run", "--keep-prelude-imports", str(tmp_path)]) == 0
+    assert "Core prelude supplies" not in capsys.readouterr().err
+
+
+def test_steam_imports_name_the_steam_cli_package() -> None:
+    # semu src/steam/*.btrc: the module moved to schiffy91/steam-cli's package `Steam`.
+    result = BtrcMigrator().migrate_source(
+        "import Library.Steam.SteamShortcuts;\nimport Library.Vector;\nvoid main() {}\n", filename="Shortcuts.btrc"
+    )
+    assert result.migrated == "import Steam.SteamShortcuts;\nvoid main() {}\n"
+    assert [diag.code for diag in result.unmigrated_issues] == ["BTRC-MIG001"]
+    assert "btrc.toml must declare as a dependency" in result.unmigrated_issues[0].message

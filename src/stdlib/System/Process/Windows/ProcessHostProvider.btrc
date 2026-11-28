@@ -34,6 +34,18 @@ class ProcessHostProvider {
 		return split <= 0 ? "" : assignment.substring(0, split);
 	}
 
+	class bool assignmentHasName(string assignment, string name) {
+		string assigned = ProcessHostProvider.assignmentName(assignment);
+		return !assigned.isEmpty() && ProcessHostProvider.sameName(assigned, name);
+	}
+
+	class string findExecutable(string executable, string cwd, Vector<string> environment, Vector<string> unsetEnvironment) {
+		if (executable == null || cwd == null || environment == null || unsetEnvironment == null) {}
+		throw "ChildProcess.findExecutable is unavailable on Windows";
+	}
+
+	class int descriptorCloseBound() { throw "ChildProcess.descriptorCloseBound is unavailable on Windows"; }
+
 	class void validateEnvironment(Vector<string> environment, Vector<string> unsetEnvironment) {
 		if (environment == null || unsetEnvironment == null || environment.length < 0 || unsetEnvironment.length < 0) {
 			throw "child environment vectors must be valid vectors";

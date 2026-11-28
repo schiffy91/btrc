@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -2275,3 +2277,78 @@ def test_registration_never_exposes_racy_raw_parts_after_activation(
     assert reference.returncode != 0
     assert getter in selfhost.stderr
     assert getter in reference.stderr
+
+
+# glibc's shapes, which macOS's headers do not have: pthread_mutex_t is a union, and time.h declares
+# nanosleep only under a POSIX feature-test macro (strict C11 defines none).
+_GLIBC_STUB_HEADERS = {
+    "pthread.h": (
+        "#include <sched.h>\n#include <time.h>\n"
+        "typedef unsigned long int pthread_t;\n"
+        "typedef union { char __size[4]; int __align; } pthread_mutexattr_t;\n"
+        "typedef union { struct { int __lock; unsigned int __count; } __data; char __size[40]; long int __align; }"
+        " pthread_mutex_t;\n"
+        "pthread_t pthread_self(void);\nint pthread_equal(pthread_t left, pthread_t right);\n"
+        "int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attributes);\n"
+        "int pthread_mutex_destroy(pthread_mutex_t *mutex);\n"
+        "int pthread_mutex_lock(pthread_mutex_t *mutex);\nint pthread_mutex_unlock(pthread_mutex_t *mutex);\n"
+    ),
+    "sched.h": "int sched_yield(void);\n",
+    "time.h": (
+        "#include <stddef.h>\ntypedef long int time_t;\nstruct timespec { time_t tv_sec; long int tv_nsec; };\n"
+        "#if defined(_GNU_SOURCE) || (defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 199309L)\n"
+        "int nanosleep(const struct timespec *requested, struct timespec *remaining);\n#endif\n"
+    ),
+}
+
+_GLIBC_PROGRAM = r"""
+import Library.Interop.Callback;
+
+class Context implements ICallbackContext {
+    public bool unregister() { return true; }
+    public bool close() { return true; }
+}
+
+int main() {
+    var state = CallbackState(Context());
+    state.finishActivation(false);
+    return state.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE ? 0 : 1;
+}
+"""
+
+
+@pytest.mark.parametrize("frontend", ("reference", "selfhost"))
+def test_registration_reads_glibc_headers_for_linux(request, tmp_path: Path, frontend: str) -> None:
+    """The registration's operation guard compiles against glibc's headers, not only Apple's.
+
+    A binding may import a native union only as an opaque pointee, so the mutex lives behind a pointer
+    and is never selected as a symbol ("native union values require native-type lowering"), and the
+    package defines _GNU_SOURCE ahead of every include so nanosleep is declared. A stub sysroot with
+    exactly those two glibc properties stands in for a Linux one on any host.
+    """
+    sysroot = tmp_path / "sysroot"
+    include = sysroot / "usr" / "include"
+    include.mkdir(parents=True)
+    for name, text in _GLIBC_STUB_HEADERS.items():
+        guard = "STUB_" + name.replace(".", "_").upper()
+        (include / name).write_text(f"#ifndef {guard}\n#define {guard}\n{text}#endif\n", encoding="utf-8")
+    program = tmp_path / "GlibcRegistration.btrc"
+    program.write_text(_GLIBC_PROGRAM, encoding="utf-8")
+    generated = tmp_path / "GlibcRegistration.c"
+    environment = {
+        **os.environ,
+        "BTRC_CACHE_DIR": str(tmp_path / "cache"),
+        "BTRC_HOME": str(REPO / "src"),
+        "BTRC_NATIVE_TARGET": "aarch64-unknown-linux-gnu",
+        "BTRC_NATIVE_SYSROOT": str(sysroot),
+    }
+    flags = ["--strict-imports", "--target", "linux-aarch64", str(program)]
+    if frontend == "reference":
+        command = [sys.executable, "-m", "src.compiler.python.main", *flags, "--no-cache", "-o", str(generated)]
+    else:
+        command = [str(request.getfixturevalue("semantic_btrcc")), *flags]
+    done = subprocess.run(command, cwd=REPO, env=environment, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert "native union" not in done.stderr and "nanosleep" not in done.stderr
+    text = done.stdout if frontend == "selfhost" else generated.read_text(encoding="utf-8")
+    assert text.index("#define _GNU_SOURCE 1") < text.index("#include")

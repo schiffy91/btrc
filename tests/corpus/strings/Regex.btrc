@@ -77,15 +77,22 @@ int main() {
 	delete broken;
 	print("compiled: ok");
 
-	/* Invalid pattern: no crash; safe defaults (quiet, no stderr output). */
-	assert(Regex.matches("[", "abc") == false);
-	assert(Regex.find("(", "abc") == -1);
-	assert(Regex.first("[", "abc") == "");
-	Vector<string> bad = Regex.findAll("[", "abc");
-	assert(bad.length == 0);
-	string br = Regex.replaceAll("[", "abc", "#");
-	assert(br == "abc");   /* invalid pattern leaves text unchanged */
-	print("invalid pattern: safe");
+	/* Invalid pattern: every class method throws, naming the pattern; isValid
+	 * and compileError check one without throwing. */
+	int rejected = 0;
+	try { Regex.matches("[", "abc"); } catch (string error) { if (error.startsWith("Invalid regular expression '[': ")) { rejected++; } }
+	try { Regex.fullMatch("[", "abc"); } catch (string error) { if (error.startsWith("Invalid regular expression '[': ")) { rejected++; } }
+	try { Regex.find("(", "abc"); } catch (string error) { if (error.startsWith("Invalid regular expression '(': ")) { rejected++; } }
+	try { Regex.first("[", "abc"); } catch (string error) { if (error.startsWith("Invalid regular expression '[': ")) { rejected++; } }
+	try { Regex.findAll("[", "abc"); } catch (string error) { if (error.startsWith("Invalid regular expression '[': ")) { rejected++; } }
+	try { Regex.replace("[", "abc", "#"); } catch (string error) { if (error.startsWith("Invalid regular expression '[': ")) { rejected++; } }
+	try { Regex.replaceAll("[", "abc", "#"); } catch (string error) { if (error.startsWith("Invalid regular expression '[': ")) { rejected++; } }
+	assert(rejected == 7);
+	assert(!Regex.isValid("[") && Regex.isValid("[a-z]+"));
+	string? reason = Regex.compileError("(");
+	assert(reason != null && !reason.isEmpty());
+	assert(Regex.compileError("[a-z]+") == null);
+	print("invalid pattern: reported");
 
 	print("PASS: test_regex");
 	return 0;

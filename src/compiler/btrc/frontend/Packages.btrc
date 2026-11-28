@@ -4184,7 +4184,7 @@ class FePackageGraphResolver {
 			}
 			string dependencyRoot = FeCanonicalPath.absolute(PathTools.join(canonical, dependency.path));
 			if (!FileSystem.isDir(dependencyRoot)) {
-				FePackageFailure.fail(f"path dependency '{dependency.alias}' does not name a directory: " + f"'{dependency.path}'");
+				FePackageFailure.fail(f"path dependency '{dependency.alias}' does not name a directory: " + f"'{dependency.path}'; every program under {manifestPath} " + "resolves all the dependencies it declares, imported or not");
 			}
 			dependencies.put(dependency.alias, self.resolveNode(dependencyRoot, self.lockedRoute(lockRoot, route, dependency.path), lockRoot));
 			index++;

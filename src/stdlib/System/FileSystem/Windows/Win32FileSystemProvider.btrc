@@ -809,11 +809,28 @@ class FileSystemHostProvider {
 		}
 		string root = Strings.copy(rawRoot);
 		btrcWinFree(rawRoot);
+		int status = 0;
+		return FileSystemHostProvider.reserveTemporaryUnder(root, prefix, &status);
+	}
+
+	class string reserveTemporaryDirIn(string parent, string prefix) {
+		int status = 0;
+		string reserved = FileSystemHostProvider.reserveTemporaryUnder(parent, prefix, &status);
+		if (reserved.isEmpty()) {
+			FileSystemError failure = FileSystemHostProvider.errorFromNative("create temporary directory", parent, status);
+			throw f"Cannot create a temporary directory in {parent}: {failure.message()}";
+		}
+		return reserved;
+	}
+
+	/* "" on failure, with the Win32 error in statusOut. */
+	class string reserveTemporaryUnder(string root, string prefix, int* statusOut) {
 		string templatePath = (root.endsWith("/") || root.endsWith("\\")) ? (root + prefix + ".XXXXXX") : (root + "\\" + prefix + ".XXXXXX");
 		char* rawReserved = null;
 		int status = btrcWinReserveTemporaryDirectory(templatePath, &rawReserved);
 		if (status != 0 || rawReserved == null) {
 			if (rawReserved != null) { btrcWinFree(rawReserved); }
+			*statusOut = status != 0 ? status : ERROR_GEN_FAILURE;
 			return "";
 		}
 		string reserved = Strings.copy(rawReserved);

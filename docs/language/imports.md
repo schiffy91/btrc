@@ -83,8 +83,14 @@ break cycles and repeated imports. The dependency graph retains every resolved
 edge even when a target's text was already composed; visibility therefore does
 not depend on which importer happened to reach the file first.
 
-Explicit imports are always resolved. `--no-stdlib` only disables the implicit
-stdlib composition available in relaxed compatibility mode.
+Explicit imports are always resolved. In strict mode every program and
+`--build-package` build also imports the Core prelude (the modules
+`src/stdlib/Core/btrc.toml` lists under `prelude`), so `Vector`, `Map`,
+`Strings` and the rest need no import. `--no-stdlib` composes no stdlib
+implicitly: it turns the Core prelude off in strict mode and the whole-stdlib
+composition off in relaxed compatibility mode. A file compiled with it imports
+each stdlib module it names, and a strict-import diagnostic for a prelude name
+says that `--no-stdlib` left the prelude out.
 
 Both reference and self-hosted compilers must produce the same visibility
 decision and source-mapped diagnostic for the same dependency graph.

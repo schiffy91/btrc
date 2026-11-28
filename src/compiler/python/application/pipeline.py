@@ -1408,8 +1408,10 @@ class CompilationPipeline:
         ]
         entry_source = "\n".join(entry_lines) + "\n"
         entry_path = os.path.join(package_root, ".btrc_package_entry.btrc")
+        # The Core prelude applies as it does to a program build, so a package
+        # module names Vector or Strings without importing it.
         options = CompilerOptions(
-            include_stdlib=False,
+            include_stdlib=True,
             strict_imports=True,
             use_ast_cache=False,
             use_cache=False,

@@ -212,6 +212,7 @@ class FrontendStage:
                 source.provenance,
                 source.graph,
                 external_symbol_files=self.stdlib.symbol_files(),
+                disabled_prelude_files=self.stdlib.prelude_files() if source.prelude_disabled else (),
             ).check()
             if errors:
                 raise FrontendVisibilityError(errors)

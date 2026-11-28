@@ -800,6 +800,17 @@ class FileSystemHostProvider {
 		return FileSystemHostProvider.reserveTemporaryPath(templatePath);
 	}
 
+	class string reserveTemporaryDirIn(string parent, string prefix) {
+		string templatePath = parent.endsWith("/") ? parent + prefix + ".XXXXXX" : parent + "/" + prefix + ".XXXXXX";
+		string path = FileSystemHostProvider.reserveTemporaryPath(templatePath);
+		if (path.isEmpty()) {
+			int nativeCode = errno;
+			FileSystemError failure = FileSystemHostProvider.errorFromNative("create temporary directory", templatePath, nativeCode);
+			throw f"Cannot create a temporary directory in {parent}: {failure.message()}";
+		}
+		return path;
+	}
+
 	class string reserveTemporaryPath(string templatePath) {
 		size_t length = strlen(templatePath);
 		char* raw = (char*)malloc(length + (size_t)1);

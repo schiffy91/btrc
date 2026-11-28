@@ -108,7 +108,10 @@ class CompilerCommand:
         parser.add_argument(
             "--no-stdlib",
             action="store_true",
-            help="Disable stdlib auto-composition in relaxed mode; explicit imports still resolve",
+            help=(
+                "Compose no stdlib implicitly: no Core prelude in strict mode, no stdlib auto-composition in "
+                "relaxed mode; explicit imports still resolve"
+            ),
         )
         parser.add_argument(
             "--freestanding",

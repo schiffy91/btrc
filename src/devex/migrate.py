@@ -1,4 +1,20 @@
-"""Token-aware Wave 10 migration codemod (`btrc-migrate`) for BTRC sources and manifests."""
+"""Token-aware Wave 10 migration codemod (`btrc-migrate`) for BTRC sources and manifests.
+
+Receivers are typed from the declarations of every file a run migrates and,
+through `src/stdlib/btrc.symbols`, of the stdlib classes they name. Diagnostics:
+
+    BTRC-MIG000  the file does not lex
+    BTRC-MIG001  a removed stdlib module (a rewrite still needs a manifest change)
+    BTRC-MIG002  direct `.data` access
+    BTRC-MIG003  a legacy `*Outcome` bag type the codemod does not rename
+    BTRC-MIG004  `exit(...)` / `abort(...)` in library code
+    BTRC-MIG005  `.count()` / `.size()` whose receiver could not be typed
+    BTRC-MIG006  a `wgpu-native` pkg-config entry
+    BTRC-MIG007  a rewrite whose old meaning a reader should confirm
+    BTRC-MIG008  a removed name with no automatic rewrite, and the text to write
+    BTRC-MIG009  rewritten text that another file of the tree quotes verbatim
+    BTRC-MIG010  an invalid `btrc.toml`
+"""
 
 from __future__ import annotations
 
@@ -58,6 +74,19 @@ REMOVED_MODULE_REASONS: dict[str, str] = {
 
 # Exact module-to-module rewrites (checked before prefix rewrites).
 EXACT_IMPORT_REWRITES: dict[str, str] = {
+    # The old root prelude, kept only under --keep-prelude-imports.
+    "Library.Array": "Library.Core.Collections.Array",
+    "Library.Bytes": "Library.Core.Bytes",
+    "Library.DateTime": "Library.Core.Time.DateTime",
+    "Library.Iterable": "Library.Core.Collections.Iterable",
+    "Library.JSON": "Library.Core.Data.JSON",
+    "Library.List": "Library.Core.Collections.List",
+    "Library.Map": "Library.Core.Collections.Map",
+    "Library.Math": "Library.Core.Math",
+    "Library.Set": "Library.Core.Collections.Set",
+    "Library.StringBuilder": "Library.Core.Text.StringBuilder",
+    "Library.Timer": "Library.Core.Time.Timer",
+    "Library.Vector": "Library.Core.Collections.Vector",
     "Library.Strings": "Library.Core.Text.Strings",
     "Library.BitPattern": "Library.Core.Bytes.BitPattern",
     "Library.Crypto.Base64": "Library.Core.Bytes.Base64",
@@ -209,6 +238,109 @@ DECIMAL_MODE_OCTALS: dict[str, str] = {
     "384": "0o600",
     "448": "0o700",
 }
+
+# Bare identifiers (types and enumerators) the restructured stdlib renamed.
+RENAMED_IDENTIFIERS: dict[str, str] = {
+    "PrivateFileReadOutcome": "PrivateFileRead",
+    "PRIVATE_FILE_READ_FAILED": "PRIVATE_FILE_FAILED",
+    "DurableReplaceOutcome": "DurableReplaceResult",
+    "FileReadOutcome": "FileReadResult",
+    "FILE_READ_DATA": "FS_READ_DATA",
+    "FILE_READ_END": "FS_READ_END",
+    "FILE_READ_FAILED": "FS_READ_FAILED",
+    "BACKGROUND_JOBS_ALREADY_CLOSED": "BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED",
+}
+
+# `Class.member` spellings the restructured stdlib renamed, rewritten as a whole.
+RENAMED_STATIC_MEMBERS: dict[tuple[str, str], str] = {
+    ("PrivateFileReadOutcome", "data"): "PrivateFileRead.Data",
+    ("PrivateFileReadOutcome", "missing"): "PrivateFileRead.Missing",
+    ("PrivateFileReadOutcome", "failed"): "PrivateFileRead.Failed",
+    ("DurableReplaceOutcome", "succeeded"): "DurableReplaceResult.Committed",
+    ("DurableReplaceOutcome", "failed"): "DurableReplaceResult.Failed",
+    ("DurableReplaceOutcome", "durabilityUncertain"): "DurableReplaceResult.DurabilityUncertain",
+    ("ChildProcessEnvironment", "assignmentHasName"): "ChildProcess.assignmentHasName",
+    ("FileSystemError", "fromNative"): "FileSystem.nativeError",
+    ("FileSystem", "removeRecursivePath"): "FileSystem.removeRecursive",
+}
+
+# `Class.member` spellings renamed only in a file that imported the named old module.
+RENAMED_IMPORTED_MEMBERS: dict[tuple[str, str], tuple[str, str]] = {
+    ("Pattern", "matches"): ("Library.Pattern", "Glob.matches"),
+    ("Pattern", "anyMatches"): ("Library.Pattern", "Glob.anyMatches"),
+}
+
+# Removed stdlib members with no automatic rewrite, and the text to write instead.
+REMOVED_MEMBER_REPLACEMENTS: dict[tuple[str, str], str] = {
+    ("TemporaryDirectory", "reservePath"): (
+        "`TemporaryDirectory.reservePath(template)` was removed; write "
+        "`TemporaryDirectory.reserveDirIn(parent, prefix)`, which creates `<prefix>.XXXXXX` inside `parent` "
+        'and throws with the reason instead of returning ""'
+    ),
+}
+REMOVED_IDENTIFIER_REPLACEMENTS: dict[str, str] = {
+    name: (
+        f"`{name}` was removed: `GUI.chooseDirectory(...)` now returns `string?`; test `picked != null` "
+        "and use `picked` as the directory. A picker failure throws."
+    )
+    for name in ("DIRECTORY_PICKER_SELECTED", "DIRECTORY_PICKER_CANCELLED", "DIRECTORY_PICKER_FAILED")
+}
+
+# Zero-argument predicates renamed on a receiver of a known type: (type, old) -> new.
+RENAMED_PREDICATES: dict[tuple[str, str], str] = {
+    ("PrivateFileReadOutcome", "found"): "isRead",
+    ("PrivateFileRead", "found"): "isRead",
+    ("DurableReplaceOutcome", "committed"): "ok",
+    ("DurableReplaceResult", "committed"): "ok",
+}
+
+# Zero-argument predicates removed because their meaning would change, rewritten
+# negation-aware as `!x.<failed>()`: (type, old) -> failure predicate. Before the
+# restructure each meant "did not fail".
+NEGATED_PREDICATES: dict[tuple[str, str], str] = {
+    ("PrivateFileReadOutcome", "ok"): "isFailed",
+    ("PrivateFileRead", "ok"): "isFailed",
+    ("FileReadOutcome", "ok"): "isFailed",
+    ("FileReadResult", "ok"): "isFailed",
+    ("DurableReplaceOutcome", "mayHaveCommitted"): "isFailed",
+    ("DurableReplaceResult", "mayHaveCommitted"): "isFailed",
+}
+# A receiver the file itself declares with the restructured type name was written
+# against the restructured stdlib, where `PrivateFileRead.ok()` meant data was read.
+RESTRUCTURED_OK_PREDICATES: dict[str, str] = {
+    "PrivateFileRead": "isRead",
+}
+
+# Predicates only one pre-restructure stdlib class declared. With no class of the
+# project declaring the name either, an untyped receiver is that class.
+UNIQUE_OLD_PREDICATES: dict[str, tuple[str, str]] = {
+    "found": ("PrivateFileReadOutcome", "isRead"),
+    "committed": ("DurableReplaceOutcome", "ok"),
+    "mayHaveCommitted": ("DurableReplaceOutcome", "!isFailed"),
+}
+
+# Stdlib calls whose result type is unique to the method name, typed under the
+# pre-restructure name so a `var` initialized from one is migrated from the old API.
+KNOWN_CALL_RESULT_TYPES: dict[str, str] = {
+    "readRegularChild": "PrivateFileReadOutcome",
+    "readRegularChildForLease": "PrivateFileReadOutcome",
+}
+
+# `import Library.Crypto;` was one package; it is now a domain of packages. The
+# identifiers a file uses choose the imports that replace it.
+CRYPTO_DOMAIN_IMPORTS: tuple[tuple[frozenset[str], str], ...] = (
+    (frozenset({"SigningKey", "PublicKey", "TrustedKeys", "TrustedKey"}), "Library.Crypto.Keys"),
+    (frozenset({"SecureChannel"}), "Library.Crypto.Channel"),
+    (frozenset({"Base64"}), "Library.Core.Bytes.Base64"),
+    (frozenset({"SystemRandom"}), "Library.Crypto.Primitives.SystemRandom"),
+)
+
+# The stdlib classes that keep a zero-argument size(): file objects and worker pools.
+SIZED_NON_COLLECTION_TYPES: frozenset[str] = frozenset(
+    {"FileSnapshot", "RegularFileSnapshot", "MappedFile", "IWorkerPool", "WorkerPool"}
+)
+
+STDLIB_ROOT = Path(__file__).resolve().parents[2] / "src" / "stdlib"
 
 ASSIGNMENT_TOKENS: frozenset[TokenKind] = frozenset(
     {
@@ -401,6 +533,7 @@ class FileMigrationResult:
     skipped_c_compat: bool = False
     diagnostics: list[MigrationDiagnostic] = field(default_factory=list)
     unmigrated_issues: list[MigrationDiagnostic] = field(default_factory=list)
+    prelude_imports_removed: int = 0
 
     @property
     def changed(self) -> bool:
@@ -415,6 +548,8 @@ class MigrationSummary:
     errors: int = 0
     removed_module_warnings: int = 0
     flagged_sites: int = 0
+    prelude_imports_removed: int = 0
+    quoted_line_warnings: int = 0
     results: list[FileMigrationResult] = field(default_factory=list)
 
     @property
@@ -557,15 +692,21 @@ class ImportMigrator:
         filename: str,
         *,
         ensure_filesystem_import: bool = False,
-    ) -> tuple[list[TextEdit], list[MigrationDiagnostic], list[MigrationDiagnostic]]:
+        required_imports: set[str] | None = None,
+        keep_prelude_imports: bool = False,
+    ) -> tuple[list[TextEdit], list[MigrationDiagnostic], list[MigrationDiagnostic], int]:
+        """Rewrite the file's `Library.*` imports. Returns the edits, the diagnostics, the
+        unmigrated issues among them, and how many prelude imports were removed."""
         edits: list[TextEdit] = []
         diagnostics: list[MigrationDiagnostic] = []
         unmigrated: list[MigrationDiagnostic] = []
-        keep_strings = "Strings" in non_import_idents or "UTF8" in non_import_idents
+        required = set(required_imports or ())
+        if ensure_filesystem_import:
+            required.add("Library.System.FileSystem")
+        prelude_removed = 0
 
         seen_modules: set[str] = set()
         last_import_end = 0
-        has_filesystem_import = False
 
         index = 0
         while index < len(spans):
@@ -589,8 +730,44 @@ class ImportMigrator:
             changed_stmt = False
 
             for module_path in parsed:
-                if module_path in {"Library.FileSystem", "Library.System.FileSystem"}:
-                    has_filesystem_import = True
+                if module_path == "Library.Crypto":
+                    # One package before the restructure, a domain of packages after it.
+                    changed_stmt = True
+                    for replacement in cls._crypto_domain_imports(non_import_idents):
+                        if replacement not in seen_modules:
+                            seen_modules.add(replacement)
+                            new_items.append(replacement)
+                    if "Sodium" in non_import_idents:
+                        diag = MigrationDiagnostic(
+                            path=filename,
+                            line=span.token.line,
+                            col=span.token.col,
+                            severity="warning",
+                            code="BTRC-MIG001",
+                            message=REMOVED_MODULE_REASONS["Library.Crypto.Sodium"],
+                        )
+                        diagnostics.append(diag)
+                        unmigrated.append(diag)
+                    continue
+                if module_path == "Library.Steam" or module_path.startswith("Library.Steam."):
+                    # schiffy91/steam-cli's package is named Steam and keeps the module names.
+                    diag = MigrationDiagnostic(
+                        path=filename,
+                        line=span.token.line,
+                        col=span.token.col,
+                        severity="warning",
+                        code="BTRC-MIG001",
+                        message="Library.Steam moved to the standalone package schiffy91/steam-cli; the import now "
+                        "names its `Steam` package, which btrc.toml must declare as a dependency",
+                    )
+                    diagnostics.append(diag)
+                    unmigrated.append(diag)
+                    changed_stmt = True
+                    package_module = "Steam" + module_path[len("Library.Steam") :]
+                    if package_module not in seen_modules:
+                        seen_modules.add(package_module)
+                        new_items.append(package_module)
+                    continue
                 removed_reason = cls._removed_reason(module_path)
                 if removed_reason is not None:
                     diag = MigrationDiagnostic(
@@ -608,13 +785,12 @@ class ImportMigrator:
                         new_items.append(module_path)
                     continue
 
-                if cls._is_stripped_prelude(module_path, keep_strings=keep_strings):
+                if not keep_prelude_imports and cls._is_stripped_prelude(module_path):
                     changed_stmt = True
+                    prelude_removed += 1
                     continue
 
                 rewritten = cls.rewrite_module_path(module_path)
-                if rewritten in {"Library.FileSystem", "Library.System.FileSystem"}:
-                    has_filesystem_import = True
                 if rewritten != module_path:
                     changed_stmt = True
                 if rewritten not in seen_modules:
@@ -635,22 +811,39 @@ class ImportMigrator:
 
             index = stmt_end + 1
 
-        if ensure_filesystem_import and not has_filesystem_import and "Library.System.FileSystem" not in seen_modules:
+        # A FileSystem import also brings Path and the IO helpers into scope.
+        if "Library.System.FileSystem" in required and seen_modules & {
+            "Library.System.FileSystem",
+            "Library.FileSystem",
+        }:
+            required.discard("Library.System.FileSystem")
+        missing = sorted(module for module in required if module not in seen_modules)
+        if missing:
             insert_pos = cls._filesystem_import_insertion_point(source, spans, last_import_end)
             for existing in edits:
                 if existing.start <= insert_pos < existing.end:
                     insert_pos = existing.end
             prefix = "\n" if insert_pos > 0 and source[insert_pos - 1] != "\n" else ""
             suffix = "\n" if insert_pos == 0 or source[insert_pos : insert_pos + 1] != "\n" else ""
-            edits.append(
-                TextEdit(
-                    insert_pos,
-                    insert_pos,
-                    f"{prefix}import Library.System.FileSystem;{suffix}",
-                )
-            )
+            lines = "\n".join(f"import {module};" for module in missing)
+            edits.append(TextEdit(insert_pos, insert_pos, f"{prefix}{lines}{suffix}"))
 
-        return edits, diagnostics, unmigrated
+        return edits, diagnostics, unmigrated, prelude_removed
+
+    @classmethod
+    def imported_modules(cls, spans: list[TokenSpan]) -> frozenset[str]:
+        modules: set[str] = set()
+        for index, span in enumerate(spans):
+            if span.token.type is not TokenKind.IMPORT:
+                continue
+            end = cls._find_statement_end(spans, index)
+            if end is not None:
+                modules.update(cls._parse_library_import(spans, index, end) or ())
+        return frozenset(modules)
+
+    @staticmethod
+    def _crypto_domain_imports(identifiers: set[str]) -> list[str]:
+        return [module for names, module in CRYPTO_DOMAIN_IMPORTS if names & identifiers]
 
     @classmethod
     def rewrite_module_path(cls, module_path: str) -> str:
@@ -676,12 +869,9 @@ class ImportMigrator:
         return module_path
 
     @classmethod
-    def _is_stripped_prelude(cls, module_path: str, *, keep_strings: bool) -> bool:
-        if module_path in CORE_PRELUDE_MODULES:
-            return True
-        if module_path in STRINGS_PRELUDE_PATHS:
-            return not keep_strings
-        return False
+    def _is_stripped_prelude(cls, module_path: str) -> bool:
+        # Strings and UTF8 resolve through the Core prelude with no import.
+        return module_path in CORE_PRELUDE_MODULES or module_path in STRINGS_PRELUDE_PATHS
 
     @staticmethod
     def _removed_reason(module_path: str) -> str | None:
@@ -901,7 +1091,33 @@ class TypeHintCollector:
                 and spans[pos + 2].token.value == "args"
             ):
                 return "CLIArgs"
+        if tok.type in {TokenKind.IDENT, TokenKind.SELF}:
+            return TypeHintCollector._known_call_result(spans, pos)
         return None
+
+    @staticmethod
+    def _known_call_result(spans: list[TokenSpan], pos: int) -> str | None:
+        """The type of a `receiver.chain.knownCall(...)` initializer ending its statement."""
+        cur = pos
+        last_call: str | None = None
+        while cur + 1 < len(spans) and spans[cur].token.type in {TokenKind.IDENT, TokenKind.SELF}:
+            name = spans[cur].token.value
+            cur += 1
+            if spans[cur].token.type is TokenKind.LPAREN:
+                close = ExpressionMigrator._find_matching_close(spans, cur, TokenKind.LPAREN, TokenKind.RPAREN)
+                if close is None:
+                    return None
+                last_call = name
+                cur = close + 1
+            else:
+                last_call = None
+            if cur < len(spans) and spans[cur].token.type in {TokenKind.DOT, TokenKind.QUESTION_DOT}:
+                cur += 1
+                continue
+            break
+        if last_call is None or cur >= len(spans) or spans[cur].token.type is not TokenKind.SEMICOLON:
+            return None
+        return KNOWN_CALL_RESULT_TYPES.get(last_call)
 
 
 class ExpressionMigrator:
@@ -918,10 +1134,12 @@ class ExpressionMigrator:
         *,
         offset: int = 0,
         collect_flags: bool = True,
+        context: MigrationContext | None = None,
     ) -> tuple[list[TextEdit], list[MigrationDiagnostic], bool]:
         edits: list[TextEdit] = []
         flags: list[MigrationDiagnostic] = []
         added_filesystem_usage = False
+        context = context or MigrationContext()
 
         for index in range(len(spans) - 1):
             span = spans[index]
@@ -943,6 +1161,7 @@ class ExpressionMigrator:
                         field_types,
                         offset=offset + interp_start,
                         collect_flags=collect_flags,
+                        context=context.nested(sub_spans, sub_source, index),
                     )
                     edits.extend(sub_edits)
                     for sub_flag in sub_flags:
@@ -965,7 +1184,7 @@ class ExpressionMigrator:
 
             # 2. .len / .len() / .length() / .count() / .size() -> .length
             length_edit = cls._match_length_rewrite(
-                spans, index, var_types, field_types, filename, flags, collect_flags
+                spans, index, var_types, field_types, filename, flags, collect_flags, context
             )
             if length_edit is not None:
                 edits.append(
@@ -1013,7 +1232,7 @@ class ExpressionMigrator:
                 )
                 continue
 
-            # 6. JSONValue.readFile(p) -> JSONValue.parse(Path.readAll(p))
+            # 6. JSONValue.readFile(p) and JSONValue.parse(Path.readAll(p)) -> Path.readJSON(p)
             json_edit = cls._match_json_read_file(spans, index, source)
             if json_edit is not None:
                 edits.append(
@@ -1023,10 +1242,19 @@ class ExpressionMigrator:
                         json_edit.replacement,
                     )
                 )
-                added_filesystem_usage = True
+                # JSONValue.readFile is the form that brings Path into the file.
+                added_filesystem_usage = added_filesystem_usage or spans[index + 2].token.value == "readFile"
                 continue
 
-            # 7. C-octal and decimal file mode literals -> 0o...
+            # 7. Renamed stdlib types, enumerators, members and predicates.
+            api_edit = ApiMigrator.match(
+                spans, index, source, var_types, field_types, filename, flags, collect_flags, context
+            )
+            if api_edit is not None:
+                edits.append(TextEdit(api_edit.start + offset, api_edit.end + offset, api_edit.replacement))
+                continue
+
+            # 8. C-octal and decimal file mode literals -> 0o...
             mode_edit = cls._match_mode_literal(spans, index)
             if mode_edit is not None:
                 edits.append(
@@ -1064,7 +1292,12 @@ class ExpressionMigrator:
                     message="direct `.data` access (collection `.data` is now private; verify if refactor is needed)",
                 )
             )
-        elif tok.type is TokenKind.IDENT and tok.value.endswith("Outcome") and len(tok.value) > len("Outcome"):
+        elif (
+            tok.type is TokenKind.IDENT
+            and tok.value.endswith("Outcome")
+            and len(tok.value) > len("Outcome")
+            and tok.value not in RENAMED_IDENTIFIERS
+        ):
             flags.append(
                 MigrationDiagnostic(
                     path=filename,
@@ -1100,16 +1333,18 @@ class ExpressionMigrator:
             and spans[index + 2].token.value == "fatal"
             and spans[index + 3].token.type is TokenKind.LPAREN
         ):
-            flags.append(
-                MigrationDiagnostic(
-                    path=filename,
-                    line=tok.line,
-                    col=tok.col,
-                    severity="info",
-                    code="BTRC-MIG004",
-                    message="`Console.fatal(...)` call (consider migrating to `throw`)",
+            close = ExpressionMigrator._find_matching_close(spans, index + 3, TokenKind.LPAREN, TokenKind.RPAREN)
+            if close is None or not ApiMigrator._is_statement(spans, index, close):
+                flags.append(
+                    MigrationDiagnostic(
+                        path=filename,
+                        line=tok.line,
+                        col=tok.col,
+                        severity="warning",
+                        code="BTRC-MIG008",
+                        message="`Console.fatal(...)` was removed; write `throw message;` in its place",
+                    )
                 )
-            )
 
     @classmethod
     def _match_length_rewrite(
@@ -1121,6 +1356,7 @@ class ExpressionMigrator:
         filename: str,
         flags: list[MigrationDiagnostic],
         collect_flags: bool,
+        context: MigrationContext | None = None,
     ) -> TextEdit | None:
         if index == 0:
             return None
@@ -1163,7 +1399,31 @@ class ExpressionMigrator:
             ):
                 return None
             receiver_kind = cls._classify_receiver(spans, index - 1, var_types, field_types)
+            if receiver_kind == "unknown" and context is not None:
+                receiver_kind = cls._classify_resolved(spans, index - 1, tok.value, context)
             if receiver_kind == "collection":
+                return TextEdit(span.start, after_next.end, "length")
+            if (
+                receiver_kind == "unknown"
+                and tok.value == "size"
+                and context is not None
+                and context.index is not None
+                and not context.index.project_declares_zero_arg("size")
+            ):
+                # No stdlib collection keeps size(); the stdlib's size() methods are on
+                # file objects and worker pools, which a typed receiver shows.
+                if collect_flags:
+                    flags.append(
+                        MigrationDiagnostic(
+                            path=filename,
+                            line=tok.line,
+                            col=tok.col,
+                            severity="info",
+                            code="BTRC-MIG005",
+                            message="untyped `.size()` rewritten as `.length`: no class of this project declares "
+                            "size(), and no stdlib collection keeps it",
+                        )
+                    )
                 return TextEdit(span.start, after_next.end, "length")
             if receiver_kind == "unknown" and collect_flags:
                 flags.append(
@@ -1177,6 +1437,24 @@ class ExpressionMigrator:
                     )
                 )
         return None
+
+    @staticmethod
+    def _classify_resolved(spans: list[TokenSpan], dot_index: int, member: str, context: MigrationContext) -> str:
+        """Classify a receiver the declaration index types, for `.count()` and `.size()`."""
+        resolver = context.resolver
+        if resolver is None or resolver.index is None:
+            return "unknown"
+        resolved = resolver.receiver_type(dot_index)
+        if resolved is None:
+            return "unknown"
+        base = TypeText.split(resolved)[0]
+        if base in COLLECTION_LENGTH_TYPES or base == "JSONValue":
+            return "collection"
+        if base in FILE_OBJECT_TYPES or base in SIZED_NON_COLLECTION_TYPES or resolver.index.declares(resolved, member):
+            return "non_collection"
+        if resolver.index.member(resolved, "length", call=False) is not None:
+            return "collection"
+        return "unknown"
 
     @staticmethod
     def _classify_receiver(
@@ -1330,6 +1608,8 @@ class ExpressionMigrator:
             return True
         if prev_kind is TokenKind.EQ:
             return not cls._is_var_declaration_eq(spans, prev_index)
+        if prev_kind in {TokenKind.LPAREN, TokenKind.COMMA} and cls._is_call_argument(spans, prev_index):
+            return True
         if prev_kind in {TokenKind.COLON, TokenKind.QUESTION}:
             # Allow ternary branches directly inside `return` or non-`var` assignment.
             probe = prev_index - 1
@@ -1356,6 +1636,37 @@ class ExpressionMigrator:
                         return False
                 probe -= 1
         return False
+
+    @classmethod
+    def _is_call_argument(cls, spans: list[TokenSpan], index: int) -> bool:
+        """Whether `spans[index]` (an open paren or a comma) separates a method or function call's arguments.
+
+        The parameter's declared type fills the literal. A constructor call is left
+        alone: a generic class's parameter is a type variable, not a collection.
+        """
+        open_index = index
+        if spans[index].token.type is TokenKind.COMMA:
+            depth = 0
+            probe = index - 1
+            while probe >= 0:
+                kind = spans[probe].token.type
+                if kind in {TokenKind.RPAREN, TokenKind.RBRACKET, TokenKind.RBRACE}:
+                    depth += 1
+                elif kind in {TokenKind.LPAREN, TokenKind.LBRACKET, TokenKind.LBRACE}:
+                    if depth == 0:
+                        break
+                    depth -= 1
+                elif kind is TokenKind.SEMICOLON:
+                    return False
+                probe -= 1
+            if probe < 0 or spans[probe].token.type is not TokenKind.LPAREN:
+                return False
+            open_index = probe
+        if open_index < 2 or spans[open_index - 1].token.type is not TokenKind.IDENT:
+            return False
+        callee = spans[open_index - 1].token.value
+        is_method = spans[open_index - 2].token.type in {TokenKind.DOT, TokenKind.QUESTION_DOT}
+        return is_method or not callee[:1].isupper()
 
     @staticmethod
     def _is_var_declaration_eq(spans: list[TokenSpan], eq_index: int) -> bool:
@@ -1409,11 +1720,30 @@ class ExpressionMigrator:
             arg_text = source[spans[index + 4].start : spans[close_paren].start].strip()
             if not arg_text:
                 return None
-            return TextEdit(
-                spans[index].start,
-                spans[close_paren].end,
-                f"JSONValue.parse(Path.readAll({arg_text}))",
-            )
+            return TextEdit(spans[index].start, spans[close_paren].end, f"Path.readJSON({arg_text})")
+        if (
+            spans[index].token.type is TokenKind.IDENT
+            and spans[index].token.value == "JSONValue"
+            and spans[index + 2].token.value == "parse"
+            and index + 8 < len(spans)
+            and spans[index + 1].token.type is TokenKind.DOT
+            and spans[index + 3].token.type is TokenKind.LPAREN
+            and spans[index + 4].token.value == "Path"
+            and spans[index + 5].token.type is TokenKind.DOT
+            and spans[index + 6].token.value == "readAll"
+            and spans[index + 7].token.type is TokenKind.LPAREN
+        ):
+            inner_close = cls._find_matching_close(spans, index + 7, TokenKind.LPAREN, TokenKind.RPAREN)
+            if (
+                inner_close is None
+                or inner_close + 1 >= len(spans)
+                or spans[inner_close + 1].token.type is not TokenKind.RPAREN
+            ):
+                return None
+            if inner_close == index + 8 or cls._has_top_level_comma(spans, index + 8, inner_close):
+                return None
+            arg_text = source[spans[index + 8].start : spans[inner_close].start].strip()
+            return TextEdit(spans[index].start, spans[inner_close + 1].end, f"Path.readJSON({arg_text})")
         return None
 
     @classmethod
@@ -1636,6 +1966,1226 @@ class ExpressionMigrator:
         return accepted
 
 
+_TYPE_KEYWORDS: frozenset[TokenKind] = frozenset(
+    {
+        TokenKind.INT,
+        TokenKind.LONG,
+        TokenKind.SHORT,
+        TokenKind.CHAR,
+        TokenKind.DOUBLE,
+        TokenKind.FLOAT,
+        TokenKind.BOOL,
+        TokenKind.STRING,
+        TokenKind.VOID,
+        TokenKind.UNSIGNED,
+        TokenKind.SIGNED,
+    }
+)
+_MEMBER_MODIFIERS: frozenset[TokenKind] = frozenset(
+    {
+        TokenKind.PUBLIC,
+        TokenKind.PRIVATE,
+        TokenKind.STATIC,
+        TokenKind.CLASS,
+        TokenKind.ABSTRACT,
+        TokenKind.OVERRIDE,
+        TokenKind.CONST,
+        TokenKind.EXTERN,
+        TokenKind.AT_GPU,
+        TokenKind.AT_REALTIME,
+    }
+)
+_COLLECTION_ELEMENT_ARGUMENT: dict[str, int] = {"Vector": 0, "Array": 0, "List": 0, "Set": 0, "Map": 1}
+
+
+@dataclass(slots=True)
+class ClassShape:
+    """The members one class or interface declares, as their source spells their types."""
+
+    name: str
+    type_params: tuple[str, ...] = ()
+    bases: tuple[str, ...] = ()
+    fields: dict[str, str] = field(default_factory=dict)
+    methods: dict[str, str] = field(default_factory=dict)
+    zero_arg_methods: set[str] = field(default_factory=set)
+
+
+class TypeText:
+    """Split and substitute the type spellings a declaration scan records."""
+
+    @staticmethod
+    def normalize(text: str) -> str:
+        text = re.sub(r"\s+", " ", text.strip())
+        text = re.sub(r"\s*([<>,*])\s*", r"\1", text)
+        return text.rstrip("?").replace("?", "")
+
+    @staticmethod
+    def split(text: str) -> tuple[str, tuple[str, ...]]:
+        """`Map<string,Vector<int>>` -> ("Map", ("string", "Vector<int>"))."""
+        if "<" not in text or not text.endswith(">"):
+            return text, ()
+        base, inner = text[: text.index("<")], text[text.index("<") + 1 : -1]
+        arguments: list[str] = []
+        depth = 0
+        current = ""
+        for character in inner:
+            if character == "<":
+                depth += 1
+            elif character == ">":
+                depth -= 1
+            if character == "," and depth == 0:
+                arguments.append(current)
+                current = ""
+                continue
+            current += character
+        if current:
+            arguments.append(current)
+        return base, tuple(arguments)
+
+    @staticmethod
+    def substitute(text: str, parameters: tuple[str, ...], arguments: tuple[str, ...]) -> str:
+        if not parameters or len(parameters) != len(arguments):
+            return text
+        mapping = dict(zip(parameters, arguments, strict=True))
+        return re.sub(r"\b[A-Za-z_][A-Za-z0-9_]*\b", lambda match: mapping.get(match.group(0), match.group(0)), text)
+
+
+class DeclarationIndex:
+    """Classes, fields, methods and functions the migrated project and the stdlib declare.
+
+    The project's own files are scanned once per run. A stdlib class is scanned
+    on first use, from the file `src/stdlib/btrc.symbols` names for it, so a
+    receiver typed in another module or by a stdlib accessor can be resolved.
+    """
+
+    def __init__(self, tokenizer: SourceTokenizer | None = None, *, stdlib_root: Path | None = STDLIB_ROOT) -> None:
+        self._tokenizer = tokenizer or SourceTokenizer()
+        self.classes: dict[str, ClassShape] = {}
+        self.functions: dict[str, str] = {}
+        self._stdlib_root = stdlib_root
+        self._stdlib_files: dict[str, Path] | None = None
+        self._stdlib_scanned: set[Path] = set()
+        self._stdlib_classes: dict[str, ClassShape] = {}
+        self._stdlib_functions: dict[str, str] = {}
+
+    def add_source(self, source: str, filename: str) -> None:
+        try:
+            spans = self._tokenizer.tokenize_with_spans(source, filename)
+        except LexerError:
+            return
+        DeclarationScanner(spans, source).scan(self.classes, self.functions)
+
+    def project_declares_zero_arg(self, method: str) -> bool:
+        return any(method in shape.zero_arg_methods for shape in self.classes.values())
+
+    def class_shape(self, name: str) -> ClassShape | None:
+        shape = self.classes.get(name)
+        if shape is not None:
+            return shape
+        self._load_stdlib(name)
+        return self._stdlib_classes.get(name)
+
+    def is_class(self, name: str) -> bool:
+        return self.class_shape(name) is not None
+
+    def function(self, name: str) -> str | None:
+        if name in self.functions:
+            return self.functions[name]
+        self._load_stdlib(name)
+        return self._stdlib_functions.get(name)
+
+    def member(self, type_text: str, member: str, *, call: bool) -> str | None:
+        """The type of `<value of type_text>.member`, or of the call when `call`."""
+        base, arguments = TypeText.split(type_text)
+        pending = [(base, arguments)]
+        seen: set[str] = set()
+        while pending:
+            name, args = pending.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            shape = self.class_shape(name)
+            if shape is None:
+                continue
+            table = shape.methods if call else shape.fields
+            found = table.get(member)
+            if found is None and not call:
+                found = shape.methods.get(member) if member in shape.zero_arg_methods else None
+            if found is not None:
+                return TypeText.substitute(found, shape.type_params, args)
+            pending.extend((TypeText.split(parent)[0], ()) for parent in shape.bases)
+        return None
+
+    def declares(self, type_text: str, member: str) -> bool:
+        """Whether the type, or a base it names, declares a zero-argument method `member`."""
+        pending = [TypeText.split(type_text)[0]]
+        seen: set[str] = set()
+        while pending:
+            name = pending.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            shape = self.class_shape(name)
+            if shape is None:
+                continue
+            if member in shape.zero_arg_methods:
+                return True
+            pending.extend(TypeText.split(parent)[0] for parent in shape.bases)
+        return False
+
+    def _load_stdlib(self, name: str) -> None:
+        if self._stdlib_root is None:
+            return
+        if self._stdlib_files is None:
+            self._stdlib_files = {}
+            symbols = self._stdlib_root / "btrc.symbols"
+            with contextlib.suppress(OSError):
+                for line in symbols.read_text(encoding="utf-8").splitlines()[1:]:
+                    symbol, _, relative = line.partition("\t")
+                    if relative:
+                        self._stdlib_files[symbol] = self._stdlib_root / relative
+        path = self._stdlib_files.get(name)
+        if path is None or path in self._stdlib_scanned:
+            return
+        self._stdlib_scanned.add(path)
+        try:
+            source = path.read_text(encoding="utf-8")
+            spans = self._tokenizer.tokenize_with_spans(source, os.fspath(path))
+        except OSError, LexerError:
+            return
+        DeclarationScanner(spans, source).scan(self._stdlib_classes, self._stdlib_functions)
+
+
+class DeclarationScanner:
+    """Read class members and top-level functions from one file's tokens."""
+
+    def __init__(self, spans: list[TokenSpan], source: str) -> None:
+        self.spans = spans
+        self.source = source
+
+    def scan(self, classes: dict[str, ClassShape], functions: dict[str, str]) -> None:
+        spans = self.spans
+        index = 0
+        while index < len(spans) - 1:
+            kind = spans[index].token.type
+            if kind in {TokenKind.CLASS, TokenKind.INTERFACE} and self._is_type_declaration(index):
+                index = self._scan_class(index, classes)
+                continue
+            if kind is TokenKind.LBRACE:
+                close = ExpressionMigrator._find_matching_close(spans, index, TokenKind.LBRACE, TokenKind.RBRACE)
+                index = len(spans) if close is None else close + 1
+                continue
+            member = self._member(index)
+            if member is not None:
+                name, type_text, is_call, _, end = member
+                if is_call:
+                    functions.setdefault(name, type_text)
+                index = end
+                continue
+            index += 1
+
+    def _is_type_declaration(self, index: int) -> bool:
+        spans = self.spans
+        if index + 1 >= len(spans) or spans[index + 1].token.type is not TokenKind.IDENT:
+            return False
+        after = index + 2
+        if after < len(spans) and spans[after].token.type is TokenKind.LT:
+            close = ExpressionMigrator._find_matching_angles_end(spans, after)
+            if close is None:
+                return False
+            after = close + 1
+        return after < len(spans) and spans[after].token.type in {
+            TokenKind.LBRACE,
+            TokenKind.EXTENDS,
+            TokenKind.IMPLEMENTS,
+            TokenKind.COLON,
+        }
+
+    def _scan_class(self, index: int, classes: dict[str, ClassShape]) -> int:
+        spans = self.spans
+        name = spans[index + 1].token.value
+        cursor = index + 2
+        type_params: tuple[str, ...] = ()
+        if spans[cursor].token.type is TokenKind.LT:
+            close = ExpressionMigrator._find_matching_angles_end(spans, cursor)
+            if close is None:
+                return cursor
+            type_params = tuple(
+                span.token.value for span in spans[cursor + 1 : close] if span.token.type is TokenKind.IDENT
+            )
+            cursor = close + 1
+        bases: list[str] = []
+        while cursor < len(spans) and spans[cursor].token.type is not TokenKind.LBRACE:
+            if spans[cursor].token.type is TokenKind.IDENT:
+                bases.append(spans[cursor].token.value)
+            if spans[cursor].token.type in {TokenKind.SEMICOLON, TokenKind.EOF}:
+                return cursor + 1
+            cursor += 1
+        close = ExpressionMigrator._find_matching_close(spans, cursor, TokenKind.LBRACE, TokenKind.RBRACE)
+        if close is None:
+            return len(spans)
+        shape = classes.setdefault(name, ClassShape(name, type_params, tuple(bases)))
+        member_index = cursor + 1
+        while member_index < close:
+            if spans[member_index].token.type is TokenKind.LBRACE:
+                inner = ExpressionMigrator._find_matching_close(spans, member_index, TokenKind.LBRACE, TokenKind.RBRACE)
+                member_index = close if inner is None else inner + 1
+                continue
+            member = self._member(member_index, limit=close)
+            if member is None:
+                member_index += 1
+                continue
+            member_name, type_text, is_call, zero_arg, end = member
+            if is_call:
+                shape.methods.setdefault(member_name, type_text)
+                if zero_arg:
+                    shape.zero_arg_methods.add(member_name)
+            else:
+                shape.fields.setdefault(member_name, type_text)
+            member_index = end
+        return close + 1
+
+    def _member(self, index: int, limit: int | None = None) -> tuple[str, str, bool, bool, int] | None:
+        """`[modifiers] Type name (...)|=|;|{` at `index`: name, type, call, zero-arg, next index."""
+        spans = self.spans
+        stop = len(spans) - 1 if limit is None else limit
+        if (
+            index > 0
+            and spans[index - 1].token.type
+            not in {
+                TokenKind.SEMICOLON,
+                TokenKind.LBRACE,
+                TokenKind.RBRACE,
+                TokenKind.PREPROCESSOR,
+            }
+            | _MEMBER_MODIFIERS
+        ):
+            return None
+        cursor = index
+        while cursor < stop and spans[cursor].token.type in _MEMBER_MODIFIERS:
+            cursor += 1
+        type_start = cursor
+        if cursor >= stop or (
+            spans[cursor].token.type is not TokenKind.IDENT and spans[cursor].token.type not in _TYPE_KEYWORDS
+        ):
+            return None
+        while cursor < stop and spans[cursor].token.type in _TYPE_KEYWORDS:
+            cursor += 1
+        if cursor == type_start:
+            cursor += 1
+        if cursor < stop and spans[cursor].token.type is TokenKind.LT:
+            close = ExpressionMigrator._find_matching_angles_end(spans, cursor)
+            if close is None:
+                return None
+            cursor = close + 1
+        while cursor < stop and spans[cursor].token.type in {TokenKind.QUESTION, TokenKind.STAR}:
+            cursor += 1
+        if cursor >= stop or spans[cursor].token.type is not TokenKind.IDENT:
+            return None
+        type_text = TypeText.normalize(self.source[spans[type_start].start : spans[cursor - 1].end])
+        name = spans[cursor].token.value
+        after = cursor + 1
+        if after > stop:
+            return None
+        follower = spans[after].token.type
+        if follower is TokenKind.LPAREN:
+            close = ExpressionMigrator._find_matching_close(spans, after, TokenKind.LPAREN, TokenKind.RPAREN)
+            if close is None:
+                return None
+            zero_arg = close == after + 1
+            end = close + 1
+            if end < len(spans) and spans[end].token.type is TokenKind.LBRACE:
+                body = ExpressionMigrator._find_matching_close(spans, end, TokenKind.LBRACE, TokenKind.RBRACE)
+                end = len(spans) if body is None else body + 1
+            return name, type_text, True, zero_arg, end
+        if follower in {TokenKind.EQ, TokenKind.SEMICOLON}:
+            end = after
+            while end < len(spans) and spans[end].token.type not in {TokenKind.SEMICOLON, TokenKind.EOF}:
+                if spans[end].token.type in {TokenKind.LBRACE, TokenKind.LBRACKET, TokenKind.LPAREN}:
+                    open_kind = spans[end].token.type
+                    close_kind = {
+                        TokenKind.LBRACE: TokenKind.RBRACE,
+                        TokenKind.LBRACKET: TokenKind.RBRACKET,
+                        TokenKind.LPAREN: TokenKind.RPAREN,
+                    }[open_kind]
+                    matched = ExpressionMigrator._find_matching_close(spans, end, open_kind, close_kind)
+                    end = len(spans) if matched is None else matched
+                end += 1
+            return name, type_text, False, False, end + 1
+        if follower is TokenKind.LBRACE:
+            body = ExpressionMigrator._find_matching_close(spans, after, TokenKind.LBRACE, TokenKind.RBRACE)
+            return name, type_text, False, False, len(spans) if body is None else body + 1
+        return None
+
+
+class TypeResolver:
+    """Type the receiver of a member access from the file's declarations and a declaration index."""
+
+    def __init__(
+        self,
+        spans: list[TokenSpan],
+        source: str,
+        index: DeclarationIndex | None,
+        *,
+        outer: tuple[TypeResolver, int] | None = None,
+    ) -> None:
+        self.spans = spans
+        self.source = source
+        self.index = index
+        # An f-string interpolation's resolver: names it does not declare are the
+        # enclosing file's, as of the f-string's position there.
+        self.outer = outer
+        # (token index, name, declared type or None, initializer start or None, element-of start or None)
+        self._declarations: list[tuple[int, str, str | None, int | None, tuple[int, int] | None]] = []
+        self._classes: list[tuple[int, int, str]] = []
+        self._resolving: set[int] = set()
+        if index is not None:
+            self._collect()
+
+    def _collect(self) -> None:
+        spans = self.spans
+        for position in range(len(spans) - 1):
+            kind = spans[position].token.type
+            if kind in {TokenKind.CLASS, TokenKind.INTERFACE} and position + 1 < len(spans):
+                scanner = DeclarationScanner(spans, self.source)
+                if scanner._is_type_declaration(position):
+                    brace = position + 2
+                    while brace < len(spans) and spans[brace].token.type is not TokenKind.LBRACE:
+                        brace += 1
+                    close = ExpressionMigrator._find_matching_close(spans, brace, TokenKind.LBRACE, TokenKind.RBRACE)
+                    if close is not None:
+                        self._classes.append((brace, close, spans[position + 1].token.value))
+                    continue
+            if kind is TokenKind.VAR and position + 2 < len(spans):
+                if spans[position + 1].token.type is TokenKind.IDENT and spans[position + 2].token.type is TokenKind.EQ:
+                    self._declarations.append((position + 1, spans[position + 1].token.value, None, position + 3, None))
+                continue
+            if kind is TokenKind.FOR and position + 3 < len(spans):
+                if spans[position + 1].token.type is TokenKind.IDENT and spans[position + 2].token.type is TokenKind.IN:
+                    end = position + 3
+                    while end < len(spans) and spans[end].token.type not in {TokenKind.LBRACE, TokenKind.EOF}:
+                        end += 1
+                    self._declarations.append(
+                        (position + 1, spans[position + 1].token.value, None, None, (position + 3, end))
+                    )
+                continue
+            if kind is TokenKind.IDENT or kind in _TYPE_KEYWORDS:
+                declared = self._typed_declaration(position)
+                if declared is not None:
+                    name_index, type_text = declared
+                    self._declarations.append((name_index, spans[name_index].token.value, type_text, None, None))
+
+    def _typed_declaration(self, position: int) -> tuple[int, str] | None:
+        spans = self.spans
+        if (
+            position > 0
+            and spans[position - 1].token.type
+            in {
+                TokenKind.DOT,
+                TokenKind.QUESTION_DOT,
+                TokenKind.ARROW,
+                TokenKind.IDENT,
+                TokenKind.RPAREN,
+                TokenKind.RBRACKET,
+            }
+            | _TYPE_KEYWORDS
+        ):
+            return None
+        cursor = position
+        while cursor < len(spans) and spans[cursor].token.type in _TYPE_KEYWORDS:
+            cursor += 1
+        if cursor == position:
+            cursor += 1
+        if cursor < len(spans) and spans[cursor].token.type is TokenKind.LT:
+            close = ExpressionMigrator._find_matching_angles_end(spans, cursor)
+            if close is None:
+                return None
+            cursor = close + 1
+        while cursor < len(spans) and spans[cursor].token.type in {TokenKind.QUESTION, TokenKind.STAR}:
+            cursor += 1
+        if cursor + 1 >= len(spans) or spans[cursor].token.type is not TokenKind.IDENT:
+            return None
+        if spans[cursor + 1].token.type not in {TokenKind.EQ, TokenKind.SEMICOLON, TokenKind.COMMA, TokenKind.RPAREN}:
+            return None
+        return cursor, TypeText.normalize(self.source[spans[position].start : spans[cursor - 1].end])
+
+    def declared_type(self, name: str, before: int) -> str | None:
+        """The type the file spells for the latest declaration of `name` before `before`."""
+        latest = self._latest(name, before)
+        if latest is None:
+            return None if self.outer is None else self.outer[0].declared_type(name, self.outer[1])
+        return latest[2]
+
+    def _latest(self, name: str, before: int) -> tuple[int, str, str | None, int | None, tuple[int, int] | None] | None:
+        found = None
+        for declaration in self._declarations:
+            if declaration[0] >= before:
+                break
+            if declaration[1] == name:
+                found = declaration
+        return found
+
+    def enclosing_class(self, position: int) -> str | None:
+        if self.outer is not None:
+            return self.outer[0].enclosing_class(self.outer[1])
+        inside = [entry for entry in self._classes if entry[0] < position < entry[1]]
+        return max(inside, key=lambda entry: entry[0])[2] if inside else None
+
+    def nested(self, spans: list[TokenSpan], source: str, position: int) -> TypeResolver:
+        return TypeResolver(spans, source, self.index, outer=(self, position))
+
+    def receiver_type(self, dot_index: int) -> str | None:
+        """The type of the expression that ends just before `spans[dot_index]`."""
+        if self.index is None or dot_index <= 0:
+            return None
+        start = ExpressionMigrator._find_postfix_start(self.spans, dot_index - 1)
+        if start is None:
+            return None
+        if start > 0 and self.spans[start - 1].token.type is TokenKind.NEW:
+            start -= 1
+        return self.expression_type(start, dot_index)
+
+    def expression_type(self, start: int, end: int) -> str | None:
+        spans = self.spans
+        index = self.index
+        if index is None or start >= end:
+            return None
+        tok = spans[start].token
+        cursor = start + 1
+        current: str | None
+        static: str | None = None
+        if tok.type is TokenKind.SELF:
+            current = self.enclosing_class(start)
+        elif tok.type is TokenKind.NEW:
+            if start + 1 >= end:
+                return None
+            type_start = start + 1
+            cursor = type_start + 1
+            if cursor < end and spans[cursor].token.type is TokenKind.LT:
+                close = ExpressionMigrator._find_matching_angles_end(spans, cursor)
+                if close is None:
+                    return None
+                cursor = close + 1
+            current = TypeText.normalize(self.source[spans[type_start].start : spans[cursor - 1].end])
+            if cursor < end and spans[cursor].token.type is TokenKind.LPAREN:
+                close = ExpressionMigrator._find_matching_close(spans, cursor, TokenKind.LPAREN, TokenKind.RPAREN)
+                if close is None:
+                    return None
+                cursor = close + 1
+        elif tok.type in {TokenKind.STRING_LIT, TokenKind.FSTRING_LIT}:
+            current = "string"
+        elif tok.type is TokenKind.LBRACKET:
+            current = "Vector"
+            close = ExpressionMigrator._find_matching_close(spans, start, TokenKind.LBRACKET, TokenKind.RBRACKET)
+            if close is None:
+                return None
+            cursor = close + 1
+        elif tok.type is TokenKind.IDENT:
+            name = tok.value
+            if cursor < end and spans[cursor].token.type is TokenKind.LPAREN:
+                close = ExpressionMigrator._find_matching_close(spans, cursor, TokenKind.LPAREN, TokenKind.RPAREN)
+                if close is None:
+                    return None
+                current = name if index.is_class(name) else index.function(name)
+                cursor = close + 1
+            elif cursor < end and spans[cursor].token.type is TokenKind.LT and index.is_class(name):
+                close = ExpressionMigrator._find_matching_angles_end(spans, cursor)
+                if close is None:
+                    return None
+                current = TypeText.normalize(self.source[spans[start].start : spans[close].end])
+                cursor = close + 1
+                if cursor < end and spans[cursor].token.type is TokenKind.LPAREN:
+                    paren = ExpressionMigrator._find_matching_close(spans, cursor, TokenKind.LPAREN, TokenKind.RPAREN)
+                    if paren is None:
+                        return None
+                    cursor = paren + 1
+            else:
+                current = self.variable_type(name, start)
+                if current is None and name[:1].isupper() and index.is_class(name):
+                    static = name
+        else:
+            return None
+        while cursor < end:
+            kind = spans[cursor].token.type
+            if kind in {TokenKind.DOT, TokenKind.QUESTION_DOT} and cursor + 1 < end:
+                member = spans[cursor + 1].token.value
+                cursor += 2
+                call = cursor < end and spans[cursor].token.type is TokenKind.LPAREN
+                if call:
+                    close = ExpressionMigrator._find_matching_close(spans, cursor, TokenKind.LPAREN, TokenKind.RPAREN)
+                    if close is None:
+                        return None
+                    cursor = close + 1
+                owner = static if static is not None else current
+                static = None
+                current = None if owner is None else index.member(owner, member, call=call)
+            elif kind is TokenKind.LBRACKET:
+                close = ExpressionMigrator._find_matching_close(spans, cursor, TokenKind.LBRACKET, TokenKind.RBRACKET)
+                if close is None:
+                    return None
+                cursor = close + 1
+                current = None if current is None else self.element_type(current)
+            else:
+                return None
+            if current is None:
+                return None
+        return current if static is None else None
+
+    def variable_type(self, name: str, before: int) -> str | None:
+        latest = self._latest(name, before)
+        if latest is None:
+            return None if self.outer is None else self.outer[0].variable_type(name, self.outer[1])
+        position, _, declared, initializer, element_of = latest
+        if declared is not None:
+            return declared
+        if position in self._resolving:
+            return None
+        self._resolving.add(position)
+        try:
+            if initializer is not None:
+                end = initializer
+                depth = 0
+                while end < len(self.spans):
+                    kind = self.spans[end].token.type
+                    if kind in {TokenKind.LPAREN, TokenKind.LBRACKET, TokenKind.LBRACE}:
+                        depth += 1
+                    elif kind in {TokenKind.RPAREN, TokenKind.RBRACKET, TokenKind.RBRACE}:
+                        depth -= 1
+                    elif kind in {TokenKind.SEMICOLON, TokenKind.EOF} and depth <= 0:
+                        break
+                    end += 1
+                return self.expression_type(initializer, end)
+            if element_of is not None:
+                collection = self.expression_type(*element_of)
+                return None if collection is None else self.element_type(collection)
+        finally:
+            self._resolving.discard(position)
+        return None
+
+    @staticmethod
+    def element_type(type_text: str) -> str | None:
+        base, arguments = TypeText.split(type_text)
+        if base == "JSONValue":
+            return "JSONValue"
+        if base == "string":
+            return "char"
+        position = _COLLECTION_ELEMENT_ARGUMENT.get(base)
+        if position is None or position >= len(arguments):
+            return None
+        return arguments[position]
+
+
+@dataclass(slots=True)
+class MigrationContext:
+    """What one file's rewrites know beyond its tokens, and what they ask the import pass for."""
+
+    resolver: TypeResolver | None = None
+    index: DeclarationIndex | None = None
+    # Module paths the file imported before migration.
+    imports: frozenset[str] = frozenset()
+    # Imports a rewrite introduced a need for.
+    required_imports: set[str] = field(default_factory=set)
+
+    def nested(self, spans: list[TokenSpan], source: str, position: int) -> MigrationContext:
+        resolver = None if self.resolver is None else self.resolver.nested(spans, source, position)
+        return MigrationContext(resolver, self.index, self.imports, self.required_imports)
+
+
+class ApiMigrator:
+    """Rewrite stdlib names the restructure renamed or removed, keeping each call's old meaning."""
+
+    @classmethod
+    def match(
+        cls,
+        spans: list[TokenSpan],
+        index: int,
+        source: str,
+        var_types: dict[str, str],
+        field_types: dict[str, str],
+        filename: str,
+        flags: list[MigrationDiagnostic],
+        collect_flags: bool,
+        context: MigrationContext | None = None,
+    ) -> TextEdit | None:
+        context = context or MigrationContext()
+        tok = spans[index].token
+        if tok.type is not TokenKind.IDENT:
+            return None
+        previous = spans[index - 1].token.type if index > 0 else None
+        if previous is TokenKind.ARROW:
+            return None
+        if previous not in {TokenKind.DOT, TokenKind.QUESTION_DOT}:
+            for matcher in (cls._match_static_member, cls._match_imported_member):
+                edit = matcher(spans, index, context)
+                if edit is not None:
+                    return edit
+            statement_edit = cls._match_statement_call(spans, index, source, filename, flags, collect_flags, context)
+            if statement_edit is not None:
+                return statement_edit
+            renamed = RENAMED_IDENTIFIERS.get(tok.value)
+            if renamed is not None:
+                return TextEdit(spans[index].start, spans[index].end, renamed)
+            if collect_flags:
+                cls._flag_removed(spans, index, filename, flags)
+            return None
+        member_edit = cls._match_field(spans, index, source, var_types, field_types, context)
+        if member_edit is not None:
+            return member_edit
+        return cls._match_predicate(
+            spans, index, source, var_types, field_types, filename, flags, collect_flags, context
+        )
+
+    @staticmethod
+    def _match_static_member(spans: list[TokenSpan], index: int, context: MigrationContext) -> TextEdit | None:
+        if index + 2 >= len(spans) or spans[index + 1].token.type is not TokenKind.DOT:
+            return None
+        member = spans[index + 2].token
+        if member.type is not TokenKind.IDENT:
+            return None
+        owner = spans[index].token.value
+        replacement = RENAMED_STATIC_MEMBERS.get((owner, member.value))
+        if replacement is None:
+            return None
+        if replacement.startswith("FileSystem.") and owner != "FileSystem":
+            context.required_imports.add("Library.System.FileSystem")
+        return TextEdit(spans[index].start, spans[index + 2].end, replacement)
+
+    @staticmethod
+    def _match_imported_member(spans: list[TokenSpan], index: int, context: MigrationContext) -> TextEdit | None:
+        if index + 2 >= len(spans) or spans[index + 1].token.type is not TokenKind.DOT:
+            return None
+        rule = RENAMED_IMPORTED_MEMBERS.get((spans[index].token.value, spans[index + 2].token.value))
+        if rule is None or rule[0] not in context.imports:
+            return None
+        return TextEdit(spans[index].start, spans[index + 2].end, rule[1])
+
+    @classmethod
+    def _match_statement_call(
+        cls,
+        spans: list[TokenSpan],
+        index: int,
+        source: str,
+        filename: str,
+        flags: list[MigrationDiagnostic],
+        collect_flags: bool,
+        context: MigrationContext,
+    ) -> TextEdit | None:
+        """Whole-call rewrites: `Class.member(arguments)` spans the edit."""
+        if index + 3 >= len(spans) or spans[index + 1].token.type is not TokenKind.DOT:
+            return None
+        owner = spans[index].token.value
+        member = spans[index + 2].token.value
+        if spans[index + 3].token.type is not TokenKind.LPAREN:
+            return None
+        close = ExpressionMigrator._find_matching_close(spans, index + 3, TokenKind.LPAREN, TokenKind.RPAREN)
+        if close is None:
+            return None
+        arguments = source[spans[index + 3].end : spans[close].start].strip()
+        statement = cls._is_statement(spans, index, close)
+        tok = spans[index].token
+        if (owner, member) == ("ChildProcessExecutable", "resolve"):
+            return TextEdit(spans[index].start, spans[close].end, f'(ChildProcess.findExecutable({arguments}) ?? "")')
+        if (owner, member) == ("Console", "fatal") and statement and arguments:
+            if collect_flags:
+                cls._flag(
+                    flags,
+                    filename,
+                    tok,
+                    f"`Console.fatal(...)` was removed; rewritten as `throw {arguments};`, which a caller can catch "
+                    "and which runs destructors and `finally` blocks",
+                )
+            return TextEdit(spans[index].start, spans[close + 1].end, f"throw {arguments};")
+        if owner == "Sodium":
+            if member == "require" and statement and not arguments:
+                edit = ImportMigrator._delete_statement_edit(source, spans[index].start, spans[close + 1].end)
+                if collect_flags:
+                    cls._flag(
+                        flags,
+                        filename,
+                        tok,
+                        "`Sodium.require()` was removed with libsodium; the restructured primitives need no setup",
+                        severity="info",
+                    )
+                return edit
+            if member == "randomBytes" and arguments:
+                context.required_imports.add("Library.Crypto.Primitives.SystemRandom")
+                return TextEdit(spans[index].start, spans[close].end, f"SystemRandom.bytes({arguments})")
+        return None
+
+    @staticmethod
+    def _is_statement(spans: list[TokenSpan], index: int, close: int) -> bool:
+        if close + 1 >= len(spans) or spans[close + 1].token.type is not TokenKind.SEMICOLON:
+            return False
+        return index == 0 or spans[index - 1].token.type in {
+            TokenKind.SEMICOLON,
+            TokenKind.LBRACE,
+            TokenKind.RBRACE,
+            TokenKind.RPAREN,
+            TokenKind.ELSE,
+            TokenKind.COLON,
+        }
+
+    @classmethod
+    def _flag_removed(cls, spans: list[TokenSpan], index: int, filename: str, flags: list[MigrationDiagnostic]) -> None:
+        tok = spans[index].token
+        message = REMOVED_IDENTIFIER_REPLACEMENTS.get(tok.value)
+        if message is None and index + 2 < len(spans) and spans[index + 1].token.type is TokenKind.DOT:
+            message = REMOVED_MEMBER_REPLACEMENTS.get((tok.value, spans[index + 2].token.value))
+            if (
+                message is None
+                and tok.value == "Sodium"
+                and spans[index + 2].token.value not in {"require", "randomBytes"}
+            ):
+                message = (
+                    f"`Sodium.{spans[index + 2].token.value}` was retired with libsodium; use Library.Crypto.Keys "
+                    "(SigningKey, TrustedKeys), Library.Crypto.Channel (SecureChannel) or "
+                    "Library.Crypto.Primitives (SystemRandom.bytes(n))"
+                )
+        if message is not None:
+            cls._flag(flags, filename, tok, message, code="BTRC-MIG008")
+
+    @classmethod
+    def _match_field(
+        cls,
+        spans: list[TokenSpan],
+        index: int,
+        source: str,
+        var_types: dict[str, str],
+        field_types: dict[str, str],
+        context: MigrationContext,
+    ) -> TextEdit | None:
+        """`<HTTPServer>.fd` is private; its listening test and descriptor are methods."""
+        if spans[index].token.value != "fd" or index + 1 >= len(spans):
+            return None
+        if spans[index + 1].token.type in {TokenKind.LPAREN} | ASSIGNMENT_TOKENS:
+            return None
+        if cls.receiver_type(spans, index - 1, var_types, field_types, context) != "HTTPServer":
+            return None
+        start = ExpressionMigrator._find_postfix_start(spans, index - 2)
+        if start is None:
+            return None
+        receiver = source[spans[start].start : spans[index - 1].start]
+        if (
+            index + 2 < len(spans)
+            and spans[index + 2].token.type is TokenKind.INT_LIT
+            and spans[index + 2].token.value == "0"
+        ):
+            comparison = spans[index + 1].token.type
+            if comparison is TokenKind.GT_EQ:
+                return TextEdit(spans[start].start, spans[index + 2].end, f"{receiver}.isListening()")
+            if comparison is TokenKind.LT:
+                return TextEdit(spans[start].start, spans[index + 2].end, f"!{receiver}.isListening()")
+        return TextEdit(spans[index].start, spans[index].end, "handle()")
+
+    @classmethod
+    def _match_predicate(
+        cls,
+        spans: list[TokenSpan],
+        index: int,
+        source: str,
+        var_types: dict[str, str],
+        field_types: dict[str, str],
+        filename: str,
+        flags: list[MigrationDiagnostic],
+        collect_flags: bool,
+        context: MigrationContext,
+    ) -> TextEdit | None:
+        tok = spans[index].token
+        if not (
+            index + 2 < len(spans)
+            and spans[index + 1].token.type is TokenKind.LPAREN
+            and spans[index + 2].token.type is TokenKind.RPAREN
+        ):
+            return None
+        receiver_type = cls.receiver_type(spans, index - 1, var_types, field_types, context)
+        if receiver_type is None:
+            return cls._match_unique_predicate(spans, index, source, filename, flags, collect_flags, context)
+        renamed = RENAMED_PREDICATES.get((receiver_type, tok.value))
+        if renamed is not None:
+            return TextEdit(spans[index].start, spans[index + 2].end, f"{renamed}()")
+        restructured = RESTRUCTURED_OK_PREDICATES.get(receiver_type)
+        if (
+            tok.value == "ok"
+            and restructured is not None
+            and cls._declared_as(spans, index - 1, receiver_type, context)
+        ):
+            if collect_flags:
+                cls._flag(
+                    flags,
+                    filename,
+                    tok,
+                    f"`{receiver_type}.ok()` was removed; on the restructured stdlib it meant `{restructured}()`, "
+                    "which replaces it here. Before the restructure it meant the read did not fail.",
+                )
+            return TextEdit(spans[index].start, spans[index + 2].end, f"{restructured}()")
+        failed = NEGATED_PREDICATES.get((receiver_type, tok.value))
+        if failed is None:
+            return None
+        return cls._negated(spans, index, source, receiver_type, failed, filename, flags, collect_flags)
+
+    @classmethod
+    def _match_unique_predicate(
+        cls,
+        spans: list[TokenSpan],
+        index: int,
+        source: str,
+        filename: str,
+        flags: list[MigrationDiagnostic],
+        collect_flags: bool,
+        context: MigrationContext,
+    ) -> TextEdit | None:
+        tok = spans[index].token
+        unique = UNIQUE_OLD_PREDICATES.get(tok.value)
+        if unique is None or context.index is None or context.index.project_declares_zero_arg(tok.value):
+            return None
+        owner, replacement = unique
+        if replacement.startswith("!"):
+            return cls._negated(spans, index, source, owner, replacement[1:], filename, flags, collect_flags)
+        if collect_flags:
+            cls._flag(
+                flags,
+                filename,
+                tok,
+                f"`.{tok.value}()` is rewritten as `.{replacement}()`: only `{owner}` declared it, and no class "
+                "of this project does",
+                severity="info",
+            )
+        return TextEdit(spans[index].start, spans[index + 2].end, f"{replacement}()")
+
+    @classmethod
+    def _negated(
+        cls,
+        spans: list[TokenSpan],
+        index: int,
+        source: str,
+        receiver_type: str,
+        failed: str,
+        filename: str,
+        flags: list[MigrationDiagnostic],
+        collect_flags: bool,
+    ) -> TextEdit | None:
+        tok = spans[index].token
+        start = ExpressionMigrator._find_postfix_start(spans, index - 2)
+        if start is None:
+            return None
+        receiver = source[spans[start].start : spans[index - 1].start]
+        negated = (
+            start > 0
+            and spans[start - 1].token.type is TokenKind.BANG
+            and ExpressionMigrator._is_unary_prefix(spans, start - 1)
+        )
+        if collect_flags:
+            cls._flag(
+                flags,
+                filename,
+                tok,
+                f"`{receiver_type}.{tok.value}()` meant the operation did not fail and was removed; rewritten as "
+                f"`{'' if negated else '!'}{receiver}.{failed}()`",
+            )
+        if negated:
+            return TextEdit(spans[start - 1].start, spans[index + 2].end, f"{receiver}.{failed}()")
+        return TextEdit(spans[start].start, spans[index + 2].end, f"!{receiver}.{failed}()")
+
+    @staticmethod
+    def _declared_as(spans: list[TokenSpan], dot_index: int, type_name: str, context: MigrationContext) -> bool:
+        """Whether the receiver is a local the file itself declares as `type_name`."""
+        if dot_index <= 0 or spans[dot_index - 1].token.type is not TokenKind.IDENT:
+            return False
+        if dot_index >= 2 and spans[dot_index - 2].token.type in {TokenKind.DOT, TokenKind.QUESTION_DOT}:
+            return False
+        resolver = context.resolver
+        if resolver is None:
+            return False
+        return resolver.declared_type(spans[dot_index - 1].token.value, dot_index - 1) == type_name
+
+    @staticmethod
+    def receiver_type(
+        spans: list[TokenSpan],
+        dot_index: int,
+        var_types: dict[str, str],
+        field_types: dict[str, str],
+        context: MigrationContext | None = None,
+    ) -> str | None:
+        """The type of the receiver that ends just before `spans[dot_index]`, as far as it can be known.
+
+        A receiver whose declaration names a pre-restructure type keeps that name, so
+        the rewrite keeps the old meaning; otherwise the declaration index types it.
+        """
+        if dot_index <= 0:
+            return None
+        recv = spans[dot_index - 1].token
+        declared: str | None = None
+        if recv.type is TokenKind.IDENT:
+            if dot_index >= 2 and spans[dot_index - 2].token.type in {TokenKind.DOT, TokenKind.QUESTION_DOT}:
+                if dot_index >= 3 and spans[dot_index - 3].token.type is TokenKind.SELF:
+                    declared = field_types.get(recv.value)
+            elif context is not None and context.resolver is not None and context.resolver.index is not None:
+                declared = context.resolver.declared_type(recv.value, dot_index - 1)
+                if declared is None:
+                    declared = var_types.get(recv.value) if var_types.get(recv.value) in RENAMED_IDENTIFIERS else None
+            else:
+                declared = var_types.get(recv.value)
+        elif recv.type is TokenKind.RPAREN:
+            open_paren = ExpressionMigrator._find_matching_open(
+                spans, dot_index - 1, TokenKind.LPAREN, TokenKind.RPAREN
+            )
+            if open_paren is not None and open_paren >= 2:
+                callee = spans[open_paren - 1].token
+                if callee.type is TokenKind.IDENT and spans[open_paren - 2].token.type in {
+                    TokenKind.DOT,
+                    TokenKind.QUESTION_DOT,
+                }:
+                    declared = KNOWN_CALL_RESULT_TYPES.get(callee.value)
+        if declared is not None:
+            return TypeText.split(declared)[0]
+        if context is not None and context.resolver is not None:
+            resolved = context.resolver.receiver_type(dot_index)
+            if resolved is not None:
+                return TypeText.split(resolved)[0]
+        return None
+
+    @staticmethod
+    def _flag(
+        flags: list[MigrationDiagnostic],
+        filename: str,
+        tok: Token,
+        message: str,
+        *,
+        code: str = "BTRC-MIG007",
+        severity: str = "warning",
+    ) -> None:
+        flags.append(
+            MigrationDiagnostic(
+                path=filename,
+                line=tok.line,
+                col=tok.col,
+                severity=severity,
+                code=code,
+                message=message,
+            )
+        )
+
+
+class MainSignatureMigrator:
+    """Move `main(int argc, char** argv)` programs to `main(Vector<string> args)` and `CLIArgs.from(args)`."""
+
+    _MESSAGE = (
+        "the `CLIArgs(argc, argv)` constructor is private; declare `main(Vector<string> args)` and write "
+        "`CLIArgs.from(args)`"
+    )
+    # The parameter's name: the first the body does not already use.
+    _PARAMETER_NAMES = ("args", "arguments", "given", "commandLine")
+
+    @classmethod
+    def plan(
+        cls,
+        spans: list[TokenSpan],
+        source: str,
+        filename: str,
+        flags: list[MigrationDiagnostic],
+        collect_flags: bool,
+    ) -> list[TextEdit]:
+        calls = cls._cli_args_calls(spans)
+        if not calls:
+            return []
+        edits: list[TextEdit] = []
+        handled: set[int] = set()
+        signature = cls._main_signature(spans)
+        if signature is not None:
+            params_start, params_end, argc, argv, body_start, body_end = signature
+            inside = [call for call in calls if body_start < call[0] < body_end and call[2:] == (argc, argv)]
+            covered = {position for call in inside for position in range(call[0], call[1] + 1)}
+            used = {
+                spans[position].token.value
+                for position in range(body_start, body_end)
+                if spans[position].token.type is TokenKind.IDENT and position not in covered
+            }
+            interpolated = " ".join(
+                spans[position].token.value
+                for position in range(body_start, body_end)
+                if spans[position].token.type is TokenKind.FSTRING_LIT
+            )
+            name = next(
+                (
+                    candidate
+                    for candidate in cls._PARAMETER_NAMES
+                    if candidate not in used and not re.search(rf"\b{candidate}\b", interpolated)
+                ),
+                None,
+            )
+            other_uses = bool({argc, argv} & used) or re.search(
+                rf"\b({re.escape(argc)}|{re.escape(argv)})\b", interpolated
+            )
+            if inside and not other_uses and name is not None:
+                edits.append(TextEdit(spans[params_start].start, spans[params_end].end, f"Vector<string> {name}"))
+                for start, end, _, _ in inside:
+                    edits.append(TextEdit(spans[start].start, spans[end].end, f"CLIArgs.from({name})"))
+                    handled.add(start)
+        if collect_flags:
+            for start, _, _, _ in calls:
+                if start in handled:
+                    continue
+                tok = spans[start].token
+                flags.append(
+                    MigrationDiagnostic(
+                        path=filename,
+                        line=tok.line,
+                        col=tok.col,
+                        severity="warning",
+                        code="BTRC-MIG008",
+                        message=cls._MESSAGE,
+                    )
+                )
+        return edits
+
+    @staticmethod
+    def _cli_args_calls(spans: list[TokenSpan]) -> list[tuple[int, int, str, str]]:
+        """Each `[new] CLIArgs(a, b)`: first token, closing paren, and the two argument names."""
+        calls = []
+        for index in range(len(spans) - 6):
+            if spans[index].token.type is not TokenKind.IDENT or spans[index].token.value != "CLIArgs":
+                continue
+            if index > 0 and spans[index - 1].token.type in {TokenKind.DOT, TokenKind.QUESTION_DOT}:
+                continue
+            kinds = [spans[index + offset].token.type for offset in range(1, 6)]
+            if kinds != [TokenKind.LPAREN, TokenKind.IDENT, TokenKind.COMMA, TokenKind.IDENT, TokenKind.RPAREN]:
+                continue
+            start = index - 1 if index > 0 and spans[index - 1].token.type is TokenKind.NEW else index
+            calls.append((start, index + 5, spans[index + 2].token.value, spans[index + 4].token.value))
+        return calls
+
+    @staticmethod
+    def _main_signature(spans: list[TokenSpan]) -> tuple[int, int, str, str, int, int] | None:
+        """`int main(int argc, char** argv)` or `char* argv[]`: its parameter span, names and body."""
+        for index in range(1, len(spans) - 10):
+            if spans[index].token.value != "main" or spans[index - 1].token.type not in {TokenKind.INT, TokenKind.VOID}:
+                continue
+            if spans[index + 1].token.type is not TokenKind.LPAREN:
+                continue
+            cursor = index + 2
+            if spans[cursor].token.type is not TokenKind.INT or spans[cursor + 1].token.type is not TokenKind.IDENT:
+                continue
+            argc = spans[cursor + 1].token.value
+            cursor += 2
+            if spans[cursor].token.type is not TokenKind.COMMA or spans[cursor + 1].token.type is not TokenKind.CHAR:
+                continue
+            cursor += 2
+            stars = 0
+            while spans[cursor].token.type is TokenKind.STAR:
+                stars += 1
+                cursor += 1
+            if spans[cursor].token.type is not TokenKind.IDENT:
+                continue
+            argv = spans[cursor].token.value
+            cursor += 1
+            if (
+                stars == 1
+                and spans[cursor].token.type is TokenKind.LBRACKET
+                and spans[cursor + 1].token.type is TokenKind.RBRACKET
+            ):
+                cursor += 2
+            elif stars != 2:
+                continue
+            if spans[cursor].token.type is not TokenKind.RPAREN or spans[cursor + 1].token.type is not TokenKind.LBRACE:
+                continue
+            body_end = ExpressionMigrator._find_matching_close(spans, cursor + 1, TokenKind.LBRACE, TokenKind.RBRACE)
+            if body_end is None:
+                return None
+            return index + 2, cursor - 1, argc, argv, cursor + 1, body_end
+        return None
+
+
+class QuotedSourceCheck:
+    """Find text a migration rewrote that other files of the tree quote verbatim.
+
+    A Nix mutation test or a document that cuts an exact line out of a `.btrc`
+    file stops matching once the line is rewritten; the codemod cannot edit
+    those copies, so it names them.
+    """
+
+    _SKIPPED_DIRECTORIES = frozenset({".git", "build", "result", "node_modules", ".direnv", "target", "__pycache__"})
+    _MAXIMUM_BYTES = 2 * 1024 * 1024
+    _LITERALS = (
+        re.compile(r"''(.{8,}?)''"),
+        re.compile(r'"((?:[^"\\\n]|\\.){8,})"'),
+        re.compile(r"'((?:[^'\\\n]|\\.){8,})'"),
+        re.compile(r"`([^`\n]{8,})`"),
+    )
+
+    @classmethod
+    def check(cls, roots: Sequence[Path], results: list[FileMigrationResult]) -> list[MigrationDiagnostic]:
+        changed = [result for result in results if result.changed and result.path.suffix == ".btrc"]
+        if not changed:
+            return []
+        removed: list[tuple[FileMigrationResult, int, str]] = []
+        for result in changed:
+            migrated_lines = set(result.migrated.splitlines())
+            for number, line in enumerate(result.original.splitlines(), start=1):
+                if line not in migrated_lines:
+                    removed.append((result, number, line))
+        corpus = "\n".join(line for _, _, line in removed)
+        found: list[MigrationDiagnostic] = []
+        for path in cls._text_files(roots):
+            try:
+                text = path.read_text(encoding="utf-8")
+            except OSError, UnicodeDecodeError:
+                continue
+            for number, line in enumerate(text.splitlines(), start=1):
+                for literal in cls._literals(line):
+                    if literal not in corpus:
+                        continue
+                    # One report per quoted copy, at the first source line it came from.
+                    sources = [
+                        (result, btrc_line)
+                        for result, btrc_line, original in removed
+                        if literal in original and literal not in result.migrated
+                    ]
+                    if not sources:
+                        continue
+                    result, btrc_line = sources[0]
+                    more = f", and {len(sources) - 1} more rewritten line(s) held it" if len(sources) > 1 else ""
+                    found.append(
+                        MigrationDiagnostic(
+                            path=os.fspath(result.path),
+                            line=btrc_line,
+                            col=1,
+                            severity="warning",
+                            code="BTRC-MIG009",
+                            message=f"{path}:{number} quotes this line's old text verbatim (`{literal}`){more}; "
+                            "update that copy to the migrated text",
+                        )
+                    )
+        return found
+
+    @classmethod
+    def _literals(cls, line: str) -> list[str]:
+        literals = []
+        for pattern in cls._LITERALS:
+            for match in pattern.finditer(line):
+                value = match.group(1).replace('\\"', '"').replace("\\'", "'").replace("\\\\", "\\").strip()
+                # A source fragment, not a bare name such as `Library.FileSystem` in prose.
+                if len(value) >= 8 and re.fullmatch(r"[A-Za-z0-9_.]+", value) is None and value not in literals:
+                    literals.append(value)
+        return literals
+
+    @classmethod
+    def _text_files(cls, roots: Sequence[Path]) -> list[Path]:
+        files: dict[str, Path] = {}
+        for root in roots:
+            if not root.is_dir():
+                continue
+            for directory, subdirectories, names in os.walk(root):
+                subdirectories[:] = [name for name in subdirectories if name not in cls._SKIPPED_DIRECTORIES]
+                for name in names:
+                    if name.endswith(".btrc"):
+                        continue
+                    candidate = Path(directory) / name
+                    with contextlib.suppress(OSError):
+                        if candidate.stat().st_size <= cls._MAXIMUM_BYTES:
+                            files[os.path.normcase(os.path.abspath(candidate))] = candidate
+        return [files[key] for key in sorted(files)]
+
+
 class ManifestMigrator:
     """Update `btrc.toml` dependency paths and flag/remove retired stdlib packages."""
 
@@ -1660,7 +3210,8 @@ class ManifestMigrator:
             return result
 
         deps = data.get("dependencies")
-        if isinstance(deps, dict) and "Steam" in deps:
+        retired_steam = isinstance(deps, dict) and cls._is_retired_stdlib_steam(deps.get("Steam"))
+        if retired_steam:
             result.diagnostics.append(
                 MigrationDiagnostic(
                     path=os.fspath(path),
@@ -1673,7 +3224,10 @@ class ManifestMigrator:
             )
 
         package = data.get("package")
-        if isinstance(package, dict):
+        # Only the stdlib's own manifests exported the retired modules. Any other
+        # package exporting `Steam`, `Result` or `Sodium` exports a module of its own.
+        stdlib_manifest = isinstance(package, dict) and str(package.get("name", "")).startswith("btrc_stdlib")
+        if stdlib_manifest:
             exports = package.get("exports")
             if isinstance(exports, list):
                 for item in exports:
@@ -1720,13 +3274,13 @@ class ManifestMigrator:
 
             if section == "dependencies" and not stripped.startswith("#"):
                 match = _MANIFEST_DEP_KEY_PATTERN.match(raw_line.rstrip("\r\n"))
-                if match and match.group(2) == "Steam":
+                if match and match.group(2) == "Steam" and retired_steam:
                     continue
                 updated_line = cls._rewrite_manifest_paths(raw_line)
                 new_lines.append(updated_line)
                 continue
 
-            if section == "package" and stripped.startswith("exports"):
+            if section == "package" and stripped.startswith("exports") and stdlib_manifest:
                 updated_line = cls._strip_removed_exports(raw_line)
                 new_lines.append(updated_line)
                 continue
@@ -1735,6 +3289,13 @@ class ManifestMigrator:
 
         result.migrated = "".join(new_lines)
         return result
+
+    @staticmethod
+    def _is_retired_stdlib_steam(specification: object) -> bool:
+        """A `Steam` dependency on the retired stdlib module; schiffy91/steam-cli's package keeps the name."""
+        if not isinstance(specification, dict) or "path" not in specification:
+            return False
+        return re.search(r"(^|/)(src/)?stdlib/Steam/?$", str(specification["path"])) is not None
 
     @staticmethod
     def _rewrite_manifest_paths(line: str) -> str:
@@ -1803,8 +3364,18 @@ class ManifestMigrator:
 class BtrcMigrator:
     """Coordinate token-aware BTRC source and `btrc.toml` migration."""
 
-    def __init__(self, vocabulary: TokenVocabulary | None = None) -> None:
+    def __init__(
+        self,
+        vocabulary: TokenVocabulary | None = None,
+        *,
+        keep_prelude_imports: bool = False,
+        stdlib_root: Path | None = STDLIB_ROOT,
+    ) -> None:
         self._tokenizer = SourceTokenizer(vocabulary)
+        self._keep_prelude_imports = keep_prelude_imports
+        self._stdlib_root = stdlib_root
+        # The project's declarations, once run() has scanned every file it migrates.
+        self._index: DeclarationIndex | None = None
 
     @staticmethod
     def is_c_compat_path(path: Path) -> bool:
@@ -1821,6 +3392,12 @@ class BtrcMigrator:
         added_filesystem_usage = False
         all_diagnostics: list[MigrationDiagnostic] = []
         all_unmigrated: list[MigrationDiagnostic] = []
+        index = self._index
+        if index is None:
+            index = DeclarationIndex(self._tokenizer, stdlib_root=self._stdlib_root)
+            index.add_source(source, filename)
+        imports: frozenset[str] = frozenset()
+        required_imports: set[str] = set()
 
         # Fixed-point passes resolve nested rewrites (e.g. a.get(b.len()).equals(c)) idempotently.
         for pass_index in range(5):
@@ -1839,7 +3416,10 @@ class BtrcMigrator:
                 )
                 return result
 
+            if pass_index == 0:
+                imports = ImportMigrator.imported_modules(spans)
             var_types, field_types = TypeHintCollector.collect(spans)
+            context = MigrationContext(TypeResolver(spans, current, index), index, imports, required_imports)
             expr_edits, flags, pass_added_fs = ExpressionMigrator.plan_edits(
                 spans,
                 current,
@@ -1847,7 +3427,12 @@ class BtrcMigrator:
                 var_types,
                 field_types,
                 collect_flags=(pass_index == 0),
+                context=context,
             )
+            if pass_index == 0:
+                expr_edits = ExpressionMigrator._filter_non_overlapping(
+                    expr_edits + MainSignatureMigrator.plan(spans, current, filename, flags, True)
+                )
             added_filesystem_usage = added_filesystem_usage or pass_added_fs
             if pass_index == 0:
                 all_diagnostics.extend(flags)
@@ -1872,18 +3457,21 @@ class BtrcMigrator:
             return result
 
         non_import_idents = ImportMigrator.collect_non_import_identifiers(spans, current, self._tokenizer, filename)
-        import_edits, import_diags, import_unmigrated = ImportMigrator.plan_import_edits(
+        import_edits, import_diags, import_unmigrated, prelude_removed = ImportMigrator.plan_import_edits(
             spans,
             current,
             non_import_idents,
             filename,
             ensure_filesystem_import=added_filesystem_usage,
+            required_imports=required_imports,
+            keep_prelude_imports=self._keep_prelude_imports,
         )
         all_diagnostics.extend(import_diags)
         all_unmigrated.extend(import_unmigrated)
         if import_edits:
             current = self._apply_edits(current, import_edits)
 
+        result.prelude_imports_removed = prelude_removed
         result.migrated = current
         result.diagnostics = all_diagnostics
         result.unmigrated_issues = all_unmigrated
@@ -1901,6 +3489,12 @@ class BtrcMigrator:
     def run(self, raw_paths: Sequence[str], *, in_place: bool = False) -> MigrationSummary:
         summary = MigrationSummary()
         discovered = self.discover_targets(raw_paths)
+        # Every file's declarations type the receivers of every other, as the compiler sees them.
+        self._index = DeclarationIndex(self._tokenizer, stdlib_root=self._stdlib_root)
+        for path in discovered:
+            if path.suffix == ".btrc" and not self.is_c_compat_path(path):
+                with contextlib.suppress(OSError, UnicodeDecodeError):
+                    self._index.add_source(path.read_text(encoding="utf-8"), os.fspath(path))
         for path in discovered:
             if self.is_c_compat_path(path):
                 summary.files_skipped_c_compat += 1
@@ -1912,12 +3506,21 @@ class BtrcMigrator:
                 summary.files_changed += 1
                 if in_place:
                     self._atomic_write(path, result.migrated)
+            summary.prelude_imports_removed += result.prelude_imports_removed
+        roots = [Path(raw) if Path(raw).is_dir() else Path(raw).parent for raw in raw_paths]
+        for diag in QuotedSourceCheck.check(roots, summary.results):
+            for result in summary.results:
+                if os.fspath(result.path) == diag.path:
+                    result.diagnostics.append(diag)
+                    result.unmigrated_issues.append(diag)
+            summary.quoted_line_warnings += 1
+        for result in summary.results:
             for diag in result.diagnostics:
                 if diag.severity == "error":
                     summary.errors += 1
                 elif diag.code == "BTRC-MIG001":
                     summary.removed_module_warnings += 1
-                else:
+                elif diag.code != "BTRC-MIG009":
                     summary.flagged_sites += 1
         return summary
 
@@ -2002,6 +3605,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="print unified diffs for modified files to stdout",
     )
+    parser.add_argument(
+        "--keep-prelude-imports",
+        action="store_true",
+        help="keep imports the Core prelude supplies, for trees transpiled with --no-stdlib",
+    )
     return parser
 
 
@@ -2019,7 +3627,7 @@ def _print_diff(result: FileMigrationResult) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    migrator = BtrcMigrator()
+    migrator = BtrcMigrator(keep_prelude_imports=args.keep_prelude_imports)
     try:
         summary = migrator.run(args.paths, in_place=args.in_place)
     except OSError as error:
@@ -2049,6 +3657,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"{summary.errors} error(s)",
         file=sys.stderr,
     )
+    if summary.prelude_imports_removed:
+        print(
+            f"btrc-migrate: removed {summary.prelude_imports_removed} import(s) the Core prelude supplies; "
+            "transpile these programs without --no-stdlib, or rerun with --keep-prelude-imports for trees that keep it",
+            file=sys.stderr,
+        )
+    if summary.quoted_line_warnings:
+        print(
+            f"btrc-migrate: {summary.quoted_line_warnings} rewritten line(s) are quoted verbatim in other files "
+            "(BTRC-MIG009); update those copies by hand",
+            file=sys.stderr,
+        )
 
     if summary.errors > 0:
         return 2

@@ -509,7 +509,9 @@ class LocalChannelFrame {
 }
 
 /* One descriptor owner. All operations are nonblocking; a single monotonic
- * deadline covers connection, request and response, including EINTR retries. */
+ * deadline covers connection, request and response, including EINTR retries.
+ * connectTo, probe, writeBytes and readExactBytes report a failure's errno
+ * through errOut only when the caller passes one. */
 class LocalChannelSocket {
 	private int descriptor;
 
@@ -546,7 +548,7 @@ class LocalChannelSocket {
 		return self.configure();
 	}
 
-	public bool connectTo(string path, long long deadline, int* errOut) {
+	public bool connectTo(string path, long long deadline, int* errOut = null) {
 		if (!self.create(errOut)) { return false; }
 		int started = btrcIpcConnectStart(self.descriptor, path, errOut);
 		if (started < 0) { return false; }
@@ -562,7 +564,7 @@ class LocalChannelSocket {
 		return true;
 	}
 
-	public int probe(string path, int* errOut) {
+	public int probe(string path, int* errOut = null) {
 		if (!self.create(errOut)) { return -1; }
 		int result = btrcIpcProbe(self.descriptor, path, errOut);
 		self.close();
@@ -603,7 +605,7 @@ class LocalChannelSocket {
 	}
 
 	/* A failed write may have sent a prefix before the deadline. */
-	public bool writeBytes(Bytes? data, long long deadline, int* errOut) {
+	public bool writeBytes(Bytes? data, long long deadline, int* errOut = null) {
 		if (data == null) { return false; }
 		unsigned char chunk[16384];
 		int offset = 0;
@@ -617,7 +619,7 @@ class LocalChannelSocket {
 		return true;
 	}
 
-	public Bytes? readExactBytes(int length, long long deadline, int* errOut) {
+	public Bytes? readExactBytes(int length, long long deadline, int* errOut = null) {
 		if (length < 0) { return null; }
 		var result = Bytes();
 		unsigned char chunk[16384];
