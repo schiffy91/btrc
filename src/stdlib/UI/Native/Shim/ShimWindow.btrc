@@ -83,6 +83,8 @@ class ShimKeys {
 		if (key == (unsigned int)BTRC_SHIM_KEY_DELETE) { return APP_KEY_DELETE; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_HOME) { return APP_KEY_HOME; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_END) { return APP_KEY_END; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_PAGE_UP) { return APP_KEY_PAGE_UP; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_PAGE_DOWN) { return APP_KEY_PAGE_DOWN; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_LSHIFT) { return APP_KEY_LEFT_SHIFT; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_RSHIFT) { return APP_KEY_RIGHT_SHIFT; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_LALT) { return APP_KEY_LEFT_ALT; }

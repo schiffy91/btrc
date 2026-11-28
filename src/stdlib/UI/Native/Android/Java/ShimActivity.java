@@ -29,6 +29,7 @@ public final class ShimActivity extends Activity {
         /* The windows keep clear of the system's bars. */
         frame.setFitsSystemWindows(true);
         setContentView(frame);
+        dev.btrc.filesystem.MediaTrash.install(this);
         Shim.attach(this);
         watchBack();
         String[] given = getIntent().getStringArrayExtra("arguments");

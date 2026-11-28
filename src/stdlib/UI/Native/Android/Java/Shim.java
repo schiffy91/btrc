@@ -82,7 +82,10 @@ public final class Shim {
     static final int TEXT_CHANGED = 35, TEXT_ACTIVATED = 36, TEXT_ESCAPED = 37, SCROLLBAR_CHANGED = 38, WEB_MESSAGE = 39, WEB_NAVIGATION = 40;
     static final int KEY_ESCAPE = 1, KEY_RETURN = 2, KEY_SPACE = 4, KEY_LEFT = 5, KEY_RIGHT = 6, KEY_UP_ARROW = 7, KEY_DOWN_ARROW = 8, KEY_TAB = 9;
     static final int KEY_BACKSPACE = 10, KEY_DELETE = 11, KEY_HOME = 12, KEY_END = 13, KEY_A = 18, KEY_C = 19, KEY_V = 20;
-    static final int MOD_SHIFT = 1, MOD_CTRL = 2, MOD_ALT = 4;
+    static final int KEY_LSHIFT = 14, KEY_RSHIFT = 15, KEY_LALT = 16, KEY_RALT = 17, KEY_PAGE_UP = 21, KEY_PAGE_DOWN = 22;
+    static final int MOD_SHIFT = 1, MOD_CTRL = 2, MOD_ALT = 4, MOD_META = 8;
+    private static volatile int heldModifiers;
+    static int modState() { return heldModifiers; }
 
     static final int BUTTON = 1, LABEL = 2, SPINNER = 3, LEVEL = 4, SLIDER = 5, SELECT = 6, TEXT = 7, PICTURE = 8, FILL = 9, SCROLLBAR = 10, WEB = 11, FRAME = 12;
 
@@ -308,7 +311,7 @@ public final class Shim {
     }
 
     private static int modifiers(int meta) {
-        return ((meta & KeyEvent.META_SHIFT_ON) != 0 ? MOD_SHIFT : 0) | ((meta & KeyEvent.META_CTRL_ON) != 0 ? MOD_CTRL : 0) | ((meta & KeyEvent.META_ALT_ON) != 0 ? MOD_ALT : 0);
+        return ((meta & KeyEvent.META_SHIFT_ON) != 0 ? MOD_SHIFT : 0) | ((meta & KeyEvent.META_CTRL_ON) != 0 ? MOD_CTRL : 0) | ((meta & KeyEvent.META_ALT_ON) != 0 ? MOD_ALT : 0) | ((meta & KeyEvent.META_META_ON) != 0 ? MOD_META : 0);
     }
 
     private static int key(int code) {
@@ -325,6 +328,12 @@ public final class Shim {
             case KeyEvent.KEYCODE_FORWARD_DEL: return KEY_DELETE;
             case KeyEvent.KEYCODE_MOVE_HOME: return KEY_HOME;
             case KeyEvent.KEYCODE_MOVE_END: return KEY_END;
+            case KeyEvent.KEYCODE_SHIFT_LEFT: return KEY_LSHIFT;
+            case KeyEvent.KEYCODE_SHIFT_RIGHT: return KEY_RSHIFT;
+            case KeyEvent.KEYCODE_ALT_LEFT: return KEY_LALT;
+            case KeyEvent.KEYCODE_ALT_RIGHT: return KEY_RALT;
+            case KeyEvent.KEYCODE_PAGE_UP: return KEY_PAGE_UP;
+            case KeyEvent.KEYCODE_PAGE_DOWN: return KEY_PAGE_DOWN;
             case KeyEvent.KEYCODE_A: return KEY_A;
             case KeyEvent.KEYCODE_C: return KEY_C;
             case KeyEvent.KEYCODE_V: return KEY_V;
@@ -337,7 +346,13 @@ public final class Shim {
         if (code >= KeyEvent.KEYCODE_A && code <= KeyEvent.KEYCODE_Z) {
             return 'a' + (code - KeyEvent.KEYCODE_A);
         }
+        if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9) return '0' + code - KeyEvent.KEYCODE_0;
         switch (code) {
+            case KeyEvent.KEYCODE_MINUS: return '-';
+            case KeyEvent.KEYCODE_EQUALS: return '=';
+            case KeyEvent.KEYCODE_COMMA: return ',';
+            case KeyEvent.KEYCODE_PERIOD: return '.';
+            case KeyEvent.KEYCODE_SLASH: return '/';
             case KeyEvent.KEYCODE_LEFT_BRACKET: return '[';
             case KeyEvent.KEYCODE_RIGHT_BRACKET: return ']';
             case KeyEvent.KEYCODE_DEL: return 8;
@@ -349,6 +364,7 @@ public final class Shim {
 
     /** Every key the activity's own window is given: the window on show hears of it first. */
     static void observeKey(KeyEvent event) {
+        heldModifiers = modifiers(KeyEvent.normalizeMetaState(event.getMetaState()));
         Window window = topWindow();
         if (window == null || event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             return;
@@ -384,6 +400,38 @@ public final class Shim {
         }
     };
 
+    private static native void pushTouches(int window, int[] contacts, float[] positions, float width, float height,
+                                           int modifiers, double timestamp, boolean indirect);
+
+    /** One array pair per MotionEvent, with a stable device and pointer id throughout contact. */
+    private static void observeTouches(Window window, MotionEvent event, int[] origin) {
+        int action = event.getActionMasked();
+        boolean indirect = event.isFromSource(android.view.InputDevice.SOURCE_TOUCHPAD);
+        if ((!indirect && !event.isFromSource(android.view.InputDevice.SOURCE_TOUCHSCREEN))
+                || (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_MOVE
+                    && action != MotionEvent.ACTION_POINTER_DOWN && action != MotionEvent.ACTION_POINTER_UP
+                    && action != MotionEvent.ACTION_CANCEL)) return;
+
+        int count = event.getPointerCount();
+        int[] contacts = new int[count * 3];
+        float[] positions = new float[count * 2];
+        for (int index = 0; index < count; index++) {
+            int phase = 2; // stationary
+            if (action == MotionEvent.ACTION_CANCEL) phase = 4;
+            else if (action == MotionEvent.ACTION_MOVE) phase = 1;
+            else if (index == event.getActionIndex()) {
+                phase = (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) ? 0 : 3;
+            }
+            contacts[index * 3] = event.getDeviceId();
+            contacts[index * 3 + 1] = event.getPointerId(index);
+            contacts[index * 3 + 2] = phase;
+            positions[index * 2] = (float) points(event.getX(index) - origin[0]);
+            positions[index * 2 + 1] = (float) points(event.getY(index) - origin[1]);
+        }
+        pushTouches(window.id, contacts, positions, (float) points(window.getWidth()), (float) points(window.getHeight()),
+                    modifiers(event.getMetaState()), event.getEventTime() / 1000.0, indirect);
+    }
+
     /** Every pointer event the activity's own window is given. */
     static void observePointer(MotionEvent event) {
         Window window = topWindow();
@@ -392,6 +440,7 @@ public final class Shim {
         }
         int[] origin = new int[2];
         window.getLocationInWindow(origin);
+        observeTouches(window, event, origin);
         float x = (float) points(event.getX() - origin[0]);
         float y = (float) points(event.getY() - origin[1]);
         int action = event.getActionMasked();
@@ -441,6 +490,7 @@ public final class Shim {
     }
 
     static void observeFocus(boolean focused) {
+        if (!focused) heldModifiers = 0;
         Window window = topWindow();
         if (window != null) {
             pushWindow(window, focused ? WINDOW_FOCUS_GAINED : WINDOW_FOCUS_LOST);
