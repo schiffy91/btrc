@@ -1,15 +1,35 @@
+//! Captures GPU child images for composition with native view contents.
+
 import Library.UI.Native.IGPUView;
 import Library.Media.Image;
 
-/* Completed readback pixels for one GPU child. The GUI provider composes native
- * siblings/clipping synchronously; it never waits for GPU work on the UI thread.
- * The exception is a provider whose window already composites its GPU children
- * (Linux): it validates that each layer's view lies inside the capture root,
- * ignores the layer pixels and waits for one readback of the composed frame,
- * failing at once if the window's device is not ready. */
+/// Completed readback pixels for one GPU child. The GUI provider composes native
+/// siblings/clipping synchronously; it never waits for GPU work on the UI thread.
+/// The exception is a provider whose window already composites its GPU children
+/// (Linux): it validates that each layer's view lies inside the capture root,
+/// ignores the layer pixels and waits for one readback of the composed frame,
+/// failing at once if the window's device is not ready.
+///
+/// @example Compose a completed child readback
+/// ```btrc no-run
+/// import Library.Media.Image;
+/// import Library.UI.Native.GUICaptureLayer;
+/// import Library.UI.Native.IGPUView;
+/// import Library.UI.Native.IView;
+/// import Library.UI.Native.Native;
+///
+/// Image captureRoot(IView root, IGPUView child, Image completedReadback) {
+///     return GUI.capture(root, [GUICaptureLayer(child, completedReadback)]);
+/// }
+///
+/// int main() { return 0; }
+/// ```
 class GUICaptureLayer {
+	/// Native view that owns the capture layer.
 	public IGPUView view;
+	/// Rasterized pixels held by this object.
 	public Image pixels;
 
+	/// Pairs a GPU view with its captured pixels for window composition.
 	public GUICaptureLayer(IGPUView view, Image pixels) { self.view = view; self.pixels = pixels; }
 }

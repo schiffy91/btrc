@@ -1,3 +1,5 @@
+//! Element trees, styles, virtual grids, range controls and the input events they produce.
+
 /* btrc standard library -- native declarative UI values.
  *
  * This is the portable tree, style and event boundary of Library.UI.  It deliberately contains no HTML, browser, GPU, or platform
@@ -14,6 +16,7 @@ import Library.Core.Collections.Vector;
 import Library.UI.Canvas.Semantics;
 import Library.UI.Canvas.Text;
 
+/// Identifies the layout or control an element represents in a declarative tree.
 enum UIElementKind {
 	UI_COLUMN = 0,
 	UI_GRID = 1,
@@ -26,6 +29,7 @@ enum UIElementKind {
 	UI_ROW = 8
 };
 
+/// Selects the payload carried by a canvas input or viewport event.
 enum UIEventKind {
 	UI_CLICKED = 0,
 	UI_HOVER_ENTERED = 1,
@@ -44,11 +48,13 @@ enum UIEventKind {
 	UI_NAVIGATE_FORWARD = 14
 };
 
+/// Axis along which pointer movement changes a semantic range.
 enum UIRangeAxis {
 	UI_RANGE_HORIZONTAL = 0,
 	UI_RANGE_VERTICAL = 1
 };
 
+/// Relative adjustment requested by the keyboard, wheel or accessibility client.
 enum UIRangeAdjustment {
 	UI_RANGE_ADJUST_NONE = 0,
 	UI_RANGE_ADJUST_SMALL_DECREMENT = 1,
@@ -59,6 +65,7 @@ enum UIRangeAdjustment {
 	UI_RANGE_ADJUST_MAXIMUM = 6
 };
 
+/// Accessible numeric range with limits, a current value and increments for relative input.
 class UISemanticRange {
 	private UIRangeAxis axisValue;
 	private string labelValue;
@@ -78,24 +85,34 @@ class UISemanticRange {
 		self.largeStepValue = largeStep;
 	}
 
+	/// Creates an accessible range adjusted along the horizontal axis.
 	class UISemanticRange horizontal(string label, long long minimum, long long maximum, long long value, long long smallStep = 1LL, long long largeStep = 10LL) { return UISemanticRange(UI_RANGE_HORIZONTAL, label, minimum, maximum, value, smallStep, largeStep); }
 
+	/// Creates an accessible range adjusted along the vertical axis.
 	class UISemanticRange vertical(string label, long long minimum, long long maximum, long long value, long long smallStep = 1LL, long long largeStep = 10LL) { return UISemanticRange(UI_RANGE_VERTICAL, label, minimum, maximum, value, smallStep, largeStep); }
 
+	/// Axis used to convert pointer travel into a range adjustment.
 	public UIRangeAxis axis() { return self.axisValue; }
 
+	/// Human-readable text shown for this item.
 	public string label() { return self.labelValue; }
 
+	/// Lowest allowed value.
 	public long long minimum() { return self.minimumValue; }
 
+	/// Highest allowed value.
 	public long long maximum() { return self.maximumValue; }
 
+	/// Current integer value exposed for accessibility and relative input.
 	public long long value() { return self.currentValue; }
 
+	/// Increment used for a single relative adjustment.
 	public long long smallStep() { return self.smallStepValue; }
 
+	/// Increment used for a page-sized adjustment.
 	public long long largeStep() { return self.largeStepValue; }
 
+	/// Checks the limits, value and increments of the range descriptor.
 	public bool valid() { return self.labelValue != null && !self.labelValue.isEmpty() && self.labelValue.length <= 512 && self.minimumValue <= self.maximumValue && self.currentValue >= self.minimumValue && self.currentValue <= self.maximumValue && self.smallStepValue > 0LL && self.largeStepValue > 0LL; }
 
 	private long long incremented(long long step) {
@@ -112,6 +129,7 @@ class UISemanticRange {
 		return candidate < self.minimumValue ? self.minimumValue : candidate;
 	}
 
+	/// Computes the value produced by a relative adjustment within the range limits.
 	public long long adjustedValue(UIRangeAdjustment adjustment) {
 		if (!self.valid() || adjustment == UI_RANGE_ADJUST_NONE) { return self.currentValue; }
 		if (adjustment == UI_RANGE_ADJUST_MINIMUM) { return self.minimumValue; }
@@ -124,12 +142,18 @@ class UISemanticRange {
 	}
 }
 
+/// An eight-bit red, green, blue and alpha color used by canvas styles.
 class UIColor {
+	/// Red channel of the color.
 	public int red;
+	/// Green channel of the color.
 	public int green;
+	/// Blue channel of the color.
 	public int blue;
+	/// Opacity channel of the color.
 	public int alpha;
 
+	/// Creates an RGB color with the supplied alpha. Omitting alpha selects full opacity.
 	public UIColor(int red, int green, int blue, int alpha = 255) {
 		self.red = RGBA.channel(red);
 		self.green = RGBA.channel(green);
@@ -137,7 +161,7 @@ class UIColor {
 		self.alpha = RGBA.channel(alpha);
 	}
 
-	/* "#RRGGBB" or "#RRGGBBAA"; any other text is not a colour. */
+	/// "#RRGGBB" or "#RRGGBBAA"; any other text is not a colour.
 	class bool validHex(string value) {
 		if (value == null || (value.length != 7 && value.length != 9) || value[0] != '#') { return false; }
 		for (int index = 1; index < value.length; index++) {
@@ -146,6 +170,10 @@ class UIColor {
 		return true;
 	}
 
+	/// Creates a color from a hexadecimal CSS color string.
+	///
+	/// @param value hexadecimal CSS color beginning with # and containing six RGB or eight RGBA digits
+	/// @throws when the prefix, number of digits or any hexadecimal digit is invalid
 	class UIColor hex(string value) {
 		if (!UIColor.validHex(value)) { throw f"invalid UI colour: {value}"; }
 		int red = UIColor.hexPair(value, 1);
@@ -155,7 +183,7 @@ class UIColor {
 		return UIColor(red, green, blue, alpha);
 	}
 
-	/* A hexadecimal digit's value, or -1 for any other character. */
+	/// A hexadecimal digit's value, or -1 for any other character.
 	class int hexDigit(char value) {
 		if (value >= '0' && value <= '9') { return value - '0'; }
 		if (value >= 'a' && value <= 'f') { return value - 'a' + 10; }
@@ -163,22 +191,28 @@ class UIColor {
 		return -1;
 	}
 
+	/// Decodes two hexadecimal digits into one color channel.
 	class int hexPair(string value, int offset) { return UIColor.hexDigit(value[offset]) * 16 + UIColor.hexDigit(value[offset + 1]); }
 
+	/// Converts an RGBA pixel color into a canvas color.
 	class UIColor fromRgba(RGBA value) { return UIColor(value.red, value.green, value.blue, value.alpha); }
 
+	/// Returns this canvas color as an RGBA pixel.
 	public RGBA rgba() { return RGBA(self.red, self.green, self.blue, self.alpha); }
 
+	/// Formats one color channel as two hexadecimal digits.
 	class string hexByte(int value) {
 		string digits = "0123456789abcdef";
 		return digits.substring(value / 16, 1) + digits.substring(value % 16, 1);
 	}
 
-	/* Always "#rrggbbaa", accepted by every colour style property. */
+	/// Always "#rrggbbaa", accepted by every colour style property.
 	public string css() { return "#" + UIColor.hexByte(self.red) + UIColor.hexByte(self.green) + UIColor.hexByte(self.blue) + UIColor.hexByte(self.alpha); }
 
+	/// Returns a color with the same RGB components and the supplied alpha.
 	public UIColor withAlpha(int alpha) { return UIColor(self.red, self.green, self.blue, alpha); }
 
+	/// Compares the stored components for equality.
 	public bool equals(UIColor? other) { return self.__eq__(other); }
 
 	public bool __eq__(UIColor? other) {
@@ -190,6 +224,7 @@ class UIColor {
 	public bool __ne__(UIColor? other) { return !self.__eq__(other); }
 }
 
+/// Identifies why a style declaration or CSS class failed validation.
 enum UIStyleErrorCode {
 	UI_STYLE_VALID = 0,
 	UI_STYLE_INVALID_DECLARATION = 1,
@@ -200,6 +235,7 @@ enum UIStyleErrorCode {
 	UI_STYLE_LIMIT_EXCEEDED = 6
 };
 
+/// Identifies an invalid virtual-grid dimension or data window.
 enum UIVirtualGridErrorCode {
 	UI_VIRTUAL_GRID_VALID = 0,
 	UI_VIRTUAL_GRID_INVALID_TOTAL_COUNT = 1,
@@ -208,60 +244,77 @@ enum UIVirtualGridErrorCode {
 	UI_VIRTUAL_GRID_INVALID_FIRST_INDEX = 4
 };
 
+/// Validation result carrying the offending style property and a readable diagnostic.
 class UIStyleError {
 	private UIStyleErrorCode errorCode;
 	private string propertyName;
 	private string errorMessage;
 
+	/// Records a machine-readable style error, the affected property and its diagnostic.
 	public UIStyleError(UIStyleErrorCode code, string property, string message) {
 		self.errorCode = code;
 		self.propertyName = property;
 		self.errorMessage = message;
 	}
 
+	/// Creates the successful style-validation result.
 	class UIStyleError valid() { return UIStyleError(UI_STYLE_VALID, "", ""); }
 
+	/// Machine-readable code for this result.
 	public UIStyleErrorCode code() { return self.errorCode; }
 
+	/// Name of the CSS property that failed validation.
 	public string property() { return self.propertyName; }
 
+	/// Readable diagnostic supplied with the result.
 	public string message() { return self.errorMessage; }
 
+	/// Reports whether validation or construction succeeded.
 	public bool ok() { return self.errorCode == UI_STYLE_VALID; }
 }
 
-/* Parsed declarations in source order, each a supported property with a
- * checked value; a failed parse carries its first error and none. */
+/// Parsed declarations in source order, each a supported property with a
+/// checked value; a failed parse carries its first error and none.
 class UIStyleDeclarations {
 	private Vector<string> propertyValues = [];
 	private Vector<string> valueValues = [];
 	private UIStyleError issueValue;
 
+	/// Starts an empty list of parsed style declarations.
 	public UIStyleDeclarations() { self.issueValue = UIStyleError.valid(); }
 
+	/// Constructs a result that carries the supplied error.
 	class UIStyleDeclarations failed(UIStyleError issue) {
 		UIStyleDeclarations parsed = UIStyleDeclarations();
 		parsed.issueValue = issue;
 		return parsed;
 	}
 
+	/// Appends a parsed property and its value, preserving declaration order.
 	public void add(string property, string value) {
 		self.propertyValues.push(property);
 		self.valueValues.push(value);
 	}
 
+	/// Reports whether validation or construction succeeded.
 	public bool ok() { return self.issueValue.ok(); }
 
+	/// Returns the recorded validation result and diagnostic.
 	public UIStyleError issue() { return self.issueValue; }
 
+	/// Number of parsed property declarations.
 	public int length { get { return self.propertyValues.length; } }
 
+	/// Returns the property name at the supplied declaration index.
 	public string propertyAt(int index) { return self.propertyValues.get(index); }
 
+	/// Returns the property value at the supplied declaration index.
 	public string valueAt(int index) { return self.valueValues.get(index); }
 }
 
+/// Parses the subset of CSS accepted by the canvas layout and rasterizer.
 class UIStyle {
+	/// Checks whether text spells a decimal value accepted by canvas styles.
 	class bool decimal(string value, bool allowZero) {
 		if (value == null || value.isEmpty()) { return false; }
 		for (int index = 0; index < value.length; index++) {
@@ -271,6 +324,7 @@ class UIStyle {
 		return allowZero || Strings.toInt(value) > 0;
 	}
 
+	/// Checks for a valid CSS pixel length.
 	class bool pixels(string value, bool allowZero) {
 		if (value == null || value.length <= 2 || !value.endsWith("px")) {
 			return false;
@@ -279,8 +333,10 @@ class UIStyle {
 		return digits.length <= 4 && UIStyle.decimal(digits, allowZero) && Strings.toInt(digits) <= 4096;
 	}
 
+	/// Checks whether the text is an accepted CSS color.
 	class bool color(string value) { return UIColor.validHex(value); }
 
+	/// Extracts the supported color stops of a linear gradient.
 	class Vector<string> gradientColors(string value) {
 		Vector<string> empty = [];
 		if (!value.startsWith("linear-gradient(") || !value.endsWith(")")) { return empty; }
@@ -289,9 +345,9 @@ class UIStyle {
 		return [colors.get(0).trim(), colors.get(1).trim()];
 	}
 
-	/* The one declaration parser: every supported property and its value
-	 * check. validate() reports its error; UIResolvedStyle.apply() consumes
-	 * its declarations. */
+	/// The one declaration parser: every supported property and its value
+	/// check. validate() reports its error; UIResolvedStyle.apply() consumes
+	/// its declarations.
 	class UIStyleDeclarations parse(string css) {
 		UIStyleDeclarations parsed = UIStyleDeclarations();
 		if (css == null || css.trim().isEmpty()) { return parsed; }
@@ -312,8 +368,10 @@ class UIStyle {
 		return parsed;
 	}
 
+	/// Checks the declarations in a CSS string and returns the first issue.
 	class UIStyleError validate(string css) { return UIStyle.parse(css).issue(); }
 
+	/// Checks one property's value against the canvas style grammar.
 	class UIStyleError checkValue(string property, string value) {
 		if (property == "gap" || property == "padding" || property == "padding-top" || property == "padding-right" || property == "padding-bottom" || property == "padding-left" || property == "border-radius") {
 			if (!UIStyle.pixels(value, true)) {
@@ -361,6 +419,7 @@ class UIStyle {
 		return UIStyleError.valid();
 	}
 
+	/// Checks whether the proposed name is a valid canvas CSS class.
 	class UIStyleError validateClassName(string value) {
 		if (value == null || value.isEmpty() || value.length > 128) {
 			return UIStyleError(UI_STYLE_INVALID_SELECTOR, "className", "UI class names must contain 1..128 bytes");
@@ -376,6 +435,7 @@ class UIStyle {
 	}
 }
 
+/// Named and element-kind rules that participate in canvas style resolution.
 class UIStyleSheet {
 	private Vector<string> selectors;
 	private Vector<string> rules;
@@ -384,6 +444,7 @@ class UIStyleSheet {
 	private int ruleBytes;
 	private long long revisionValue = 0LL;
 
+	/// Starts an empty stylesheet for class and element-kind rules.
 	public UIStyleSheet() {
 		self.selectors = [];
 		self.rules = [];
@@ -393,7 +454,7 @@ class UIStyleSheet {
 		self.ruleBytes = 0;
 	}
 
-	/* An independent copy, so an app can take a base sheet and override it. */
+	/// An independent copy, so an app can take a base sheet and override it.
 	public UIStyleSheet copy() {
 		UIStyleSheet copied = UIStyleSheet();
 		copied.selectors = self.selectors.copy();
@@ -405,9 +466,10 @@ class UIStyleSheet {
 		return copied;
 	}
 
-	/* One kind rule per UIElementKind; UI_ROW is the last kind. */
+	/// One kind rule per UIElementKind; UI_ROW is the last kind.
 	class int kindCount() { return (int)UI_ROW + 1; }
 
+	/// Revision used by the renderer to invalidate cached rules.
 	public long long revision() { return self.revisionValue; }
 
 	private void changed() {
@@ -415,8 +477,8 @@ class UIStyleSheet {
 		self.revisionValue++;
 	}
 
-	/* A rule for every element of one kind, applied after the kind defaults
-	 * and before class rules. */
+	/// A rule for every element of one kind, applied after the kind defaults
+	/// and before class rules.
 	public UIStyleSheet kindRule(UIElementKind kind, string css) {
 		if (!self.issueValue.ok()) { return self; }
 		UIStyleError ruleIssue = UIStyle.validate(css);
@@ -439,13 +501,14 @@ class UIStyleSheet {
 		return self;
 	}
 
+	/// Returns the declarations associated with an element kind.
 	public string kindCssFor(UIElementKind kind) {
 		int index = (int)kind;
 		return index < 0 || index >= self.kindRules.length ? "" : self.kindRules.get(index);
 	}
 
-	/* Merge `css` into a class rule: existing declarations stay, the new ones
-	 * follow and win per property. Creates the rule when absent. */
+	/// Merge `css` into a class rule: existing declarations stay, the new ones
+	/// follow and win per property. Creates the rule when absent.
 	public UIStyleSheet extend(string className, string css) {
 		if (!self.issueValue.ok()) { return self; }
 		for (int index = 0; index < self.selectors.length; index++) {
@@ -468,6 +531,7 @@ class UIStyleSheet {
 		return self.rule(className, css);
 	}
 
+	/// Adds a named class rule to the stylesheet and records invalid or duplicate declarations.
 	public UIStyleSheet rule(string className, string css) {
 		if (!self.issueValue.ok()) { return self; }
 		UIStyleError selectorIssue = UIStyle.validateClassName(className);
@@ -497,14 +561,19 @@ class UIStyleSheet {
 		return self;
 	}
 
+	/// Reports whether validation or construction succeeded.
 	public bool ok() { return self.issueValue.ok(); }
 
+	/// Returns the recorded validation result and diagnostic.
 	public UIStyleError issue() { return self.issueValue; }
 
+	/// Number of named class rules in the sheet.
 	public int ruleCount() { return self.selectors.length; }
 
+	/// Name of the class rule at this index.
 	public string classNameAt(int index) { return self.selectors.get(index); }
 
+	/// Returns the declarations associated with a CSS class.
 	public string cssFor(string className) {
 		for (int index = 0; index < self.selectors.length; index++) {
 			if (self.selectors.get(index) == className) {
@@ -515,22 +584,28 @@ class UIStyleSheet {
 	}
 }
 
+/// Describes a rejected virtual-grid descriptor. Read the code before presenting its message.
 class UIVirtualGridError {
 	private UIVirtualGridErrorCode errorCode;
 	private string errorMessage;
 
+	/// Records the result code and explanatory message for a virtual-grid descriptor.
 	public UIVirtualGridError(UIVirtualGridErrorCode code, string message) {
 		self.errorCode = code;
 		self.errorMessage = message;
 	}
 
+	/// Machine-readable code for this result.
 	public UIVirtualGridErrorCode code() { return self.errorCode; }
 
+	/// Readable diagnostic supplied with the result.
 	public string message() { return self.errorMessage; }
 
+	/// Reports whether validation or construction succeeded.
 	public bool ok() { return self.errorCode == UI_VIRTUAL_GRID_VALID; }
 }
 
+/// Describes the full data extent and the first item represented in a window of grid children.
 class UIVirtualGrid {
 	private int totalCountValue;
 	private int columnsValue;
@@ -538,6 +613,7 @@ class UIVirtualGrid {
 	private int firstIndexValue;
 	private UIVirtualGridError issueValue;
 
+	/// Defines the total item count and row geometry and identifies the first child in the materialized window.
 	public UIVirtualGrid(int totalCount, int columns, int rowHeight, int firstDataIndex) {
 		self.totalCountValue = totalCount;
 		self.columnsValue = columns;
@@ -555,55 +631,81 @@ class UIVirtualGrid {
 		}
 	}
 
+	/// Number of data items represented by the full virtual grid.
 	public int totalCount() { return self.totalCountValue; }
 
+	/// Number of cells across one grid row.
 	public int columns() { return self.columnsValue; }
 
+	/// Height allocated to a row.
 	public int rowHeight() { return self.rowHeightValue; }
 
+	/// Source index represented by the first materialized grid child.
 	public int firstDataIndex() { return self.firstIndexValue; }
 
+	/// Returns the recorded validation result and diagnostic.
 	public UIVirtualGridError issue() { return self.issueValue; }
 
+	/// Reports whether validation or construction succeeded.
 	public bool ok() { return self.issueValue.ok(); }
 }
 
+/// A selectable value with its displayed label and enabled state.
 class UISelectOption {
 	private string stableValue;
 	private string labelValue;
 	private bool enabledValue;
 
+	/// Defines a stable option value and its visible label. Options are enabled by default.
 	public UISelectOption(string value, string label, bool enabled = true) {
 		self.stableValue = value;
 		self.labelValue = label;
 		self.enabledValue = enabled;
 	}
 
+	/// Stable value used when selecting this option.
 	public string value() { return self.stableValue; }
 
+	/// Human-readable text shown for this item.
 	public string label() { return self.labelValue; }
 
+	/// Whether the item accepts input.
 	public bool enabled() { return self.enabledValue; }
 
+	/// Checks that the option has a nonempty, bounded UTF-8 label and value.
 	public bool valid() { return UIText.valid(self.stableValue, 512) && !self.stableValue.isEmpty() && UIText.valid(self.labelValue, 512) && !self.labelValue.isEmpty(); }
 }
 
+/// Ordered choices and the value currently selected by a canvas select control.
+///
+/// @example Find a selected option by stable value
+/// ```btrc
+/// import Library.UI.Canvas.Element;
+///
+/// var options = UISelect([UISelectOption("a", "Alpha"), UISelectOption("b", "Beta")], "b");
+/// if (!options.valid() || options.selectedIndex() != 1) { return 1; }
+/// ```
 class UISelect {
 	private Vector<UISelectOption> optionValues;
 	private string selectedStableValue;
 
+	/// Creates an ordered option model with an initial selected value.
 	public UISelect(Vector<UISelectOption> options, string selectedValue) {
 		self.optionValues = [];
 		for option in options { self.optionValues.push(option); }
 		self.selectedStableValue = selectedValue;
 	}
 
+	/// Number of choices in the selector model.
 	public int optionCount() { return self.optionValues.length; }
 
+	/// Returns the option at the supplied model index.
 	public UISelectOption optionAt(int index) { return self.optionValues.get(index); }
 
+	/// Stable value associated with the current selection.
 	public string selectedValue() { return self.selectedStableValue; }
 
+	/// Finds the model index for a stable value, or returns -1 when absent.
 	public int indexOfValue(string value) {
 		if (value == null) { return -1; }
 		for (int index = 0; index < self.optionValues.length; index++) {
@@ -613,19 +715,23 @@ class UISelect {
 		return -1;
 	}
 
+	/// Index of the current choice, or -1 when none is selected.
 	public int selectedIndex() { return self.indexOfValue(self.selectedStableValue); }
 
+	/// Visible label of the selected option.
 	public string selectedLabel() {
 		int index = self.selectedIndex();
 		return index < 0 ? "" : self.optionValues.get(index).label();
 	}
 
+	/// Counts the metadata bytes retained by the selector model.
 	public long long metadataBytes() {
 		long long total = (long long)self.selectedStableValue.length;
 		for option in self.optionValues { total += (long long)option.value().length + (long long)option.label().length; }
 		return total;
 	}
 
+	/// Checks option validity, unique values and consistency of the selected value.
 	public bool valid() {
 		if (self.optionValues.length < 1 || self.optionValues.length > 128 || !UIText.valid(self.selectedStableValue, 512) || self.selectedStableValue.isEmpty()) { return false; }
 		for (int index = 0; index < self.optionValues.length; index++) {
@@ -639,12 +745,14 @@ class UISelect {
 	}
 }
 
+/// Content viewport dimensions and current scroll offsets.
 class UIViewportMetrics {
 	private int metricWidth;
 	private int metricHeight;
 	private int metricScrollX;
 	private int metricScrollY;
 
+	/// Captures the viewport size and both scroll offsets.
 	public UIViewportMetrics(int width, int height, int scrollX, int scrollY) {
 		self.metricWidth = width;
 		self.metricHeight = height;
@@ -652,43 +760,56 @@ class UIViewportMetrics {
 		self.metricScrollY = scrollY;
 	}
 
+	/// Horizontal extent in the object's coordinate system.
 	public int width() { return self.metricWidth; }
 
+	/// Vertical extent in the object's coordinate system.
 	public int height() { return self.metricHeight; }
 
+	/// Horizontal offset into the scrollable content.
 	public int scrollX() { return self.metricScrollX; }
 
+	/// Vertical scroll offset into the content.
 	public int scrollY() { return self.metricScrollY; }
 }
 
+/// Relative movement requested along the viewport axes.
 class UIScrollDelta {
 	private int deltaX;
 	private int deltaY;
 
+	/// Records a relative horizontal and vertical scroll amount.
 	public UIScrollDelta(int x, int y) {
 		self.deltaX = x;
 		self.deltaY = y;
 	}
 
+	/// Horizontal component of the relative scroll movement.
 	public int x() { return self.deltaX; }
 
+	/// Vertical component of the relative scroll movement.
 	public int y() { return self.deltaY; }
 }
 
+/// Position along a range control and the extent used to convert it to a value.
 class UIPointerSample {
 	private int coordinateValue;
 	private int extentValue;
 
+	/// Records the pointer coordinate along an axis and the control's extent on that axis.
 	public UIPointerSample(int coordinate, int extent) {
 		self.coordinateValue = coordinate;
 		self.extentValue = extent;
 	}
 
+	/// Pointer position along the control's adjustment axis.
 	public int coordinate() { return self.coordinateValue; }
 
+	/// Extent of the control along the adjustment axis.
 	public int extent() { return self.extentValue; }
 }
 
+/// Visible data interval computed from a virtual grid's row geometry and scroll position.
 class UIVirtualGridViewport {
 	private string gridIdentity;
 	private int totalCountValue;
@@ -700,6 +821,7 @@ class UIVirtualGridViewport {
 	private int firstVisibleIndexValue;
 	private int visibleCountValue;
 
+	/// Records the full grid dimensions and the visible data interval for a scroll position.
 	public UIVirtualGridViewport(string gridId, int totalCount, int columns, int rowHeight, int rowPitch, int contentOffsetY, int contentLocalScrollY, int firstVisibleDataIndex, int visibleDataCount) {
 		self.gridIdentity = gridId;
 		self.totalCountValue = totalCount;
@@ -712,25 +834,35 @@ class UIVirtualGridViewport {
 		self.visibleCountValue = visibleDataCount;
 	}
 
+	/// Identity of the canvas grid that produced the viewport.
 	public string gridId() { return self.gridIdentity; }
 
+	/// Number of data items represented by the full virtual grid.
 	public int totalCount() { return self.totalCountValue; }
 
+	/// Number of cells across one grid row.
 	public int columns() { return self.columnsValue; }
 
+	/// Height allocated to a row.
 	public int rowHeight() { return self.rowHeightValue; }
 
+	/// Distance between successive row origins, including spacing.
 	public int rowPitch() { return self.rowPitchValue; }
 
+	/// Vertical offset of the grid content in the containing layout.
 	public int contentOffsetY() { return self.contentOffsetYValue; }
 
+	/// Vertical scroll offset relative to the grid's own content.
 	public int contentLocalScrollY() { return self.contentLocalScrollYValue; }
 
+	/// Source index of the first visible item.
 	public int firstVisibleDataIndex() { return self.firstVisibleIndexValue; }
 
+	/// Number of items in the visible data interval.
 	public int visibleDataCount() { return self.visibleCountValue; }
 }
 
+/// Input or layout notification addressed to an element by ID.
 class UIEvent {
 	private UIEventKind eventKind;
 	private string targetIdentity;
@@ -754,61 +886,85 @@ class UIEvent {
 		self.resultingRangeValue = rangeValue;
 	}
 
+	/// Creates an activation event addressed to an element ID.
 	class UIEvent clicked(string elementId) { return UIEvent(UI_CLICKED, elementId, UIViewportMetrics(0, 0, 0, 0), UIScrollDelta(0, 0), null, "", null, UI_RANGE_ADJUST_NONE, 0LL); }
 
+	/// Creates forward or backward focus-navigation input.
 	class UIEvent navigate(bool forward) { return UIEvent(forward ? UI_NAVIGATE_FORWARD : UI_NAVIGATE_BACK, "", UIViewportMetrics(0, 0, 0, 0), UIScrollDelta(0, 0), null, "", null, UI_RANGE_ADJUST_NONE, 0LL); }
 
+	/// Creates an event for a pointer entering an element.
 	class UIEvent hoverEntered(string elementId) { return UIEvent(UI_HOVER_ENTERED, elementId, UIViewportMetrics(0, 0, 0, 0), UIScrollDelta(0, 0), null, "", null, UI_RANGE_ADJUST_NONE, 0LL); }
 
+	/// Creates an event for a pointer leaving an element.
 	class UIEvent hoverLeft(string elementId) { return UIEvent(UI_HOVER_LEFT, elementId, UIViewportMetrics(0, 0, 0, 0), UIScrollDelta(0, 0), null, "", null, UI_RANGE_ADJUST_NONE, 0LL); }
 
+	/// Records a scroll delta and the resulting viewport.
 	class UIEvent scrolled(string elementId, UIViewportMetrics resultingViewport, UIScrollDelta delta, UIVirtualGridViewport? virtualGridViewport = null) { return UIEvent(UI_SCROLLED, elementId, resultingViewport, delta, virtualGridViewport, "", null, UI_RANGE_ADJUST_NONE, 0LL); }
 
+	/// Creates a notification with the updated viewport and optional visible grid interval.
 	class UIEvent viewportChanged(string elementId, UIViewportMetrics metrics, UIVirtualGridViewport? virtualGridViewport = null) { return UIEvent(UI_VIEWPORT_CHANGED, elementId, metrics, UIScrollDelta(0, 0), virtualGridViewport, "", null, UI_RANGE_ADJUST_NONE, 0LL); }
 
+	/// Creates a text-value change notification for the identified input.
 	class UIEvent valueChanged(string elementId, string value) { return UIEvent(UI_VALUE_CHANGED, elementId, UIViewportMetrics(0, 0, 0, 0), UIScrollDelta(0, 0), null, value, null, UI_RANGE_ADJUST_NONE, 0LL); }
 
+	/// Creates a selector notification containing the accepted stable value.
 	class UIEvent selectionChanged(string elementId, string value) { return UIEvent(UI_SELECTION_CHANGED, elementId, UIViewportMetrics(0, 0, 0, 0), UIScrollDelta(0, 0), null, value, null, UI_RANGE_ADJUST_NONE, 0LL); }
 
+	/// Starts a pointer adjustment for the identified range.
 	class UIEvent rangePointerPressed(string elementId, UIPointerSample pointer) { return UIEvent(UI_RANGE_POINTER_PRESSED, elementId, UIViewportMetrics(0, 0, 0, 0), UIScrollDelta(0, 0), null, "", pointer, UI_RANGE_ADJUST_NONE, 0LL); }
 
+	/// Records pointer travel during a range adjustment.
 	class UIEvent rangePointerMoved(string elementId, UIPointerSample pointer) { return UIEvent(UI_RANGE_POINTER_MOVED, elementId, UIViewportMetrics(0, 0, 0, 0), UIScrollDelta(0, 0), null, "", pointer, UI_RANGE_ADJUST_NONE, 0LL); }
 
+	/// Ends a range adjustment with the final pointer sample.
 	class UIEvent rangePointerReleased(string elementId, UIPointerSample pointer) { return UIEvent(UI_RANGE_POINTER_RELEASED, elementId, UIViewportMetrics(0, 0, 0, 0), UIScrollDelta(0, 0), null, "", pointer, UI_RANGE_ADJUST_NONE, 0LL); }
 
+	/// Cancels an in-progress range pointer adjustment.
 	class UIEvent rangePointerCancelled(string elementId, UIPointerSample pointer) { return UIEvent(UI_RANGE_POINTER_CANCELLED, elementId, UIViewportMetrics(0, 0, 0, 0), UIScrollDelta(0, 0), null, "", pointer, UI_RANGE_ADJUST_NONE, 0LL); }
 
+	/// Records relative wheel input and the resulting range value.
 	class UIEvent rangeWheel(string elementId, UIScrollDelta delta, UIRangeAdjustment adjustment, long long resultingValue) { return UIEvent(UI_RANGE_WHEEL, elementId, UIViewportMetrics(0, 0, 0, 0), delta, null, "", null, adjustment, resultingValue); }
 
+	/// Records the relative adjustment and the resulting numeric value.
 	class UIEvent rangeAdjusted(string elementId, UIRangeAdjustment adjustment, long long resultingValue) { return UIEvent(UI_RANGE_ADJUSTED, elementId, UIViewportMetrics(0, 0, 0, 0), UIScrollDelta(0, 0), null, "", null, adjustment, resultingValue); }
 
+	/// Discriminator identifying which form of this record is active.
 	public UIEventKind kind() { return self.eventKind; }
 
+	/// ID of the element targeted by the event.
 	public string elementId() { return self.targetIdentity; }
 
+	/// Dimensions and scrolling position used for layout.
 	public UIViewportMetrics viewport() { return self.viewportValue; }
 
+	/// Scroll delta carried by this event.
 	public UIScrollDelta scroll() { return self.scrollValue; }
 
+	/// Visible virtual-grid interval, when the event affects a virtual grid.
 	public UIVirtualGridViewport? virtualGridViewport() { return self.virtualGridViewportValue; }
 
+	/// String value carried by a text or selection event.
 	public string value() { return self.inputValue; }
 
+	/// Pointer coordinate and extent for a range event, when present.
 	public UIPointerSample? pointer() { return self.pointerValue; }
 
+	/// Relative range operation requested by this event.
 	public UIRangeAdjustment rangeAdjustment() { return self.rangeAdjustmentValue; }
 
+	/// Resulting numeric value recorded for a range event.
 	public long long rangeValue() { return self.resultingRangeValue; }
 }
 
-/* Normalized, immutable source rectangle. It changes sampling only, never
- * layout, hit testing or the source image's revision/cache identity. */
+/// Normalized, immutable source rectangle. It changes sampling only, never
+/// layout, hit testing or the source image's revision/cache identity.
 class UIImageRegion {
 	private double leftValue;
 	private double topValue;
 	private double widthValue;
 	private double heightValue;
 
+	/// Specifies the origin and extent of a rectangular region within an image.
 	public UIImageRegion(double left, double top, double width, double height) {
 		if (!Math.isFinite(left) || !Math.isFinite(top) || !Math.isFinite(width) || !Math.isFinite(height) || left < 0.0 || top < 0.0 || width <= 0.0 || height <= 0.0 || left + width > 1.0 || top + height > 1.0) { throw "invalid UI image region"; }
 		self.leftValue = left;
@@ -817,15 +973,28 @@ class UIImageRegion {
 		self.heightValue = height;
 	}
 
+	/// Horizontal offset as a fraction of the source image width.
 	public double left() { return self.leftValue; }
 
+	/// Vertical offset as a fraction of the source image height.
 	public double top() { return self.topValue; }
 
+	/// Width as a fraction of the source image width.
 	public double width() { return self.widthValue; }
 
+	/// Height as a fraction of the source image height.
 	public double height() { return self.heightValue; }
 }
 
+/// A node in a declarative canvas tree. Create a control or container, configure it and pass the root to UIRenderer.
+///
+/// @example Build a labeled form
+/// ```btrc
+/// import Library.UI.Canvas.Element;
+///
+/// var root = UIElement.column("form").child(UIElement.text("caption", "Name")).child(UIElement.textInput("name", ""));
+/// if (root.childCount() != 2) { return 1; }
+/// ```
 class UIElement {
 	private UIElementKind elementKind;
 	private string elementIdentity;
@@ -883,26 +1052,33 @@ class UIElement {
 		self.floatingYValue = 0;
 	}
 
+	/// Creates a container whose children flow vertically.
 	class UIElement column(string id) { return UIElement(UI_COLUMN, id, "", null, ""); }
 
-	/* Children flow left to right. A child with an explicit `width` keeps it;
-	 * the others share what remains equally. Height is the tallest child. */
+	/// Children flow left to right. A child with an explicit `width` keeps it;
+	/// the others share what remains equally. Height is the tallest child.
 	class UIElement row(string id) { return UIElement(UI_ROW, id, "", null, ""); }
 
+	/// Creates a grid container with the given element ID.
 	class UIElement grid(string id) { return UIElement(UI_GRID, id, "", null, ""); }
 
+	/// Creates a grid backed by a window of the descriptor's full data set.
 	class UIElement virtualGrid(string id, UIVirtualGrid descriptor) {
 		UIElement element = UIElement(UI_VIRTUAL_GRID, id, "", null, "");
 		element.virtualGridValue = descriptor;
 		return element;
 	}
 
+	/// Creates a text element with the supplied content.
 	class UIElement text(string id, string text) { return UIElement(UI_TEXT, id, text, null, ""); }
 
+	/// Creates an image element with pixels and alternative text.
 	class UIElement image(string id, Image image, string alt) { return UIElement(UI_IMAGE, id, "", image, alt); }
 
+	/// Creates a focusable action with a displayed label.
 	class UIElement button(string id, string label) { return UIElement(UI_BUTTON, id, label, null, ""); }
 
+	/// Creates a single-line editor with an initial value, placeholder and byte limit.
 	class UIElement textInput(string id, string value, string placeholder = "", int maxBytes = 4096) {
 		UIElement element = UIElement(UI_TEXT_INPUT, id, value, null, "");
 		element.placeholderValue = placeholder;
@@ -910,31 +1086,34 @@ class UIElement {
 		return element;
 	}
 
+	/// Creates a selector from its ordered option descriptor.
 	class UIElement select(string id, UISelect descriptor) {
 		UIElement element = UIElement(UI_SELECT, id, descriptor == null ? "" : descriptor.selectedLabel(), null, "");
 		element.selectValue = descriptor;
 		return element;
 	}
 
+	/// Adds a stylesheet class to this element.
 	public UIElement className(string value) {
 		self.classValue = value;
 		return self;
 	}
 
+	/// Applies inline style declarations and records any validation error.
 	public UIElement style(string css) {
 		self.styleValue = css;
 		self.styleErrorValue = UIStyle.validate(css);
 		return self;
 	}
 
-	/* Increment when mutating/replacing pixels under the same stable ID. */
+	/// Increment when mutating/replacing pixels under the same stable ID.
 	public UIElement imageRevision(unsigned long long revision) {
 		self.imageRevisionValue = revision;
 		return self;
 	}
 
-	/* Decorative pixels belong to the text field's one focus/hit target.
-	 * Dimensions are logical pixels; the image may have a Retina backing. */
+	/// Decorative pixels belong to the text field's one focus/hit target.
+	/// Dimensions are logical pixels; the image may have a Retina backing.
 	public UIElement leadingIcon(Image image, int width, int height, int gap = 8) {
 		if (self.elementKind != UI_TEXT_INPUT || image == null || image.isEmpty() || width < 1 || width > 256 || height < 1 || height > 256 || gap < 0 || gap > 256) { throw "UI leading icons require a text input, image, 1..256px dimensions and 0..256px gap"; }
 		self.imageValue = image;
@@ -944,58 +1123,68 @@ class UIElement {
 		return self;
 	}
 
+	/// Displayed width reserved for the leading icon.
 	public int leadingIconWidth() { return self.leadingIconWidthValue; }
 
+	/// Displayed height reserved for the leading icon.
 	public int leadingIconHeight() { return self.leadingIconHeightValue; }
 
+	/// Horizontal space reserved for the leading icon and its gap.
 	public int leadingIconInset() { return self.leadingIconWidthValue + self.leadingIconGapValue; }
 
+	/// Selects the source rectangle displayed by an image element.
 	public UIElement imageRegion(UIImageRegion? region) {
 		if (self.elementKind != UI_IMAGE) { throw "UI image regions require an image element"; }
 		self.imageRegionValue = region;
 		return self;
 	}
 
+	/// Attaches a numeric range that can be adjusted by input and accessibility actions.
 	public UIElement semanticRange(UISemanticRange descriptor) {
 		self.semanticRangeValue = descriptor;
 		return self;
 	}
 
+	/// Sets whether the element may accept interactions and returns the element.
 	public UIElement enabled(bool value) {
 		self.enabledValue = value;
 		return self;
 	}
 
+	/// Updates the element's selection state and returns the element.
 	public UIElement selected(bool value) {
 		self.selectedValue = value;
 		return self;
 	}
 
+	/// Overrides whether focus navigation can land on this element.
 	public UIElement focusable(bool value) {
 		self.hasFocusableOverrideValue = true;
 		self.focusableOverrideValue = value;
 		return self;
 	}
 
+	/// Attaches an accessible description to the element.
 	public UIElement semantics(UISemantics descriptor) {
 		self.semanticsValue = descriptor;
 		return self;
 	}
 
+	/// Appends a child to this element and returns the parent.
 	public UIElement child(UIElement value) {
 		self.childValues.push(value);
 		return self;
 	}
 
-	/* Same bounds contract as childAt. Copy before replacing a child of a
-	 * published immutable tree; untouched children can then stay shared. */
+	/// Same bounds contract as childAt. Copy before replacing a child of a
+	/// published immutable tree; untouched children can then stay shared.
 	public UIElement replaceChild(int index, UIElement value) {
 		self.childValues.set(index, value);
 		return self;
 	}
 
-	/* Independent element/child list; child elements and descriptors remain
-	 * shared. Useful for publishing a new container around retained children. */
+	/// Independent element/child list; child elements and descriptors remain
+	/// shared. Useful for publishing a new container around retained children.
 	public UIElement copy() {
 		UIElement copied = UIElement(self.elementKind, self.elementIdentity, self.textValue, self.imageValue, self.altValue);
 		copied.classValue = self.classValue;
@@ -1024,8 +1213,8 @@ class UIElement {
 		return copied;
 	}
 
-	/* Out of flow, relative to the parent's outer origin. Painted after its
-	 * flowing siblings, in declaration order; overflow clips at the viewport. */
+	/// Out of flow, relative to the parent's outer origin. Painted after its
+	/// flowing siblings, in declaration order; overflow clips at the viewport.
 	public UIElement floating(int x, int y) {
 		self.floatingValue = true;
 		self.floatingXValue = x;
@@ -1033,57 +1222,82 @@ class UIElement {
 		return self;
 	}
 
+	/// Reports whether the element is positioned outside normal child flow.
 	public bool isFloating() { return self.floatingValue; }
 
-	/* A leading root child stays above scrolling content, including its children. */
+	/// A leading root child stays above scrolling content, including its children.
 	public UIElement pinnedTop() { self.pinnedTopValue = true; return self; }
 
+	/// Reports whether the element stays pinned to the top while scrolling.
 	public bool isPinnedTop() { return self.pinnedTopValue; }
 
+	/// Horizontal offset used for floating placement.
 	public int floatingX() { return self.floatingXValue; }
 
+	/// Vertical offset used for floating placement.
 	public int floatingY() { return self.floatingYValue; }
 
+	/// Discriminator identifying which form of this record is active.
 	public UIElementKind kind() { return self.elementKind; }
 
+	/// Identifier used to distinguish this item from others in the model.
 	public string id() { return self.elementIdentity; }
 
+	/// Stylesheet class assigned to the element.
 	public string cssClass() { return self.classValue; }
 
+	/// Inline CSS declarations attached to the element.
 	public string inlineStyle() { return self.styleValue; }
 
+	/// Text payload carried by the element.
 	public string contentText() { return self.textValue; }
 
+	/// Image payload, when present.
 	public Image? contentImage() { return self.imageValue; }
 
+	/// Image revision used to invalidate retained measurements and cached painting.
 	public unsigned long long contentImageRevision() { return self.imageRevisionValue; }
 
+	/// Optional source rectangle used to draw the image.
 	public UIImageRegion? contentImageRegion() { return self.imageRegionValue; }
 
+	/// Alternative text attached to the image.
 	public string imageAlt() { return self.altValue; }
 
+	/// Validation issue recorded while assigning the element's style.
 	public UIStyleError styleError() { return self.styleErrorValue; }
 
+	/// Virtual-grid data window, when the element represents a virtual grid.
 	public UIVirtualGrid? virtualGridDescriptor() { return self.virtualGridValue; }
 
+	/// Options and selected value for a select element.
 	public UISelect? selectDescriptor() { return self.selectValue; }
 
+	/// Placeholder shown when the text editor is empty.
 	public string placeholderText() { return self.placeholderValue; }
 
+	/// Maximum UTF-8 byte length accepted by the editor.
 	public int textInputMaxBytes() { return self.textInputMaxBytesValue; }
 
+	/// Numeric range attached for keyboard and accessibility adjustment, when present.
 	public UISemanticRange? semanticRangeDescriptor() { return self.semanticRangeValue; }
 
+	/// Accessible description attached directly to the element.
 	public UISemantics semanticDescriptor() { return self.semanticsValue; }
 
+	/// Reports whether the control's model permits interaction.
 	public bool isEnabled() { return self.enabledValue; }
 
+	/// Reports whether the control is selected.
 	public bool isSelected() { return self.selectedValue; }
 
+	/// Reports whether focusability was explicitly set.
 	public bool hasFocusableOverride() { return self.hasFocusableOverrideValue; }
 
+	/// Returns the explicitly requested focusability.
 	public bool focusableOverride() { return self.focusableOverrideValue; }
 
+	/// Returns the accessible role after applying control defaults.
 	public UISemanticRole effectiveSemanticRole() {
 		UISemanticRole declared = self.semanticsValue.role();
 		if (declared != UI_SEMANTIC_ROLE_AUTOMATIC) { return declared; }
@@ -1097,6 +1311,7 @@ class UIElement {
 		return UI_SEMANTIC_ROLE_TEXT_FIELD;
 	}
 
+	/// Reports whether this element participates in focus navigation.
 	public bool isFocusable() {
 		if (!self.enabledValue) { return false; }
 		if (self.hasFocusableOverrideValue) { return self.focusableOverrideValue; }
@@ -1104,7 +1319,9 @@ class UIElement {
 		return role == UI_SEMANTIC_ROLE_BUTTON || role == UI_SEMANTIC_ROLE_TOGGLE_BUTTON || role == UI_SEMANTIC_ROLE_CHECKBOX || role == UI_SEMANTIC_ROLE_TAB || role == UI_SEMANTIC_ROLE_SLIDER || role == UI_SEMANTIC_ROLE_TEXT_FIELD || role == UI_SEMANTIC_ROLE_RADIO || role == UI_SEMANTIC_ROLE_COMBO_BOX;
 	}
 
+	/// Number of attached children.
 	public int childCount() { return self.childValues.length; }
 
+	/// Returns the child at the given index.
 	public UIElement childAt(int index) { return self.childValues.get(index); }
 }

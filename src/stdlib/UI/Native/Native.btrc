@@ -1,3 +1,5 @@
+//! Creates and owns the target's native application. Initialize the GUI, create views and drive the event loop on the UI thread.
+
 import Library.Interop.Callback;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.ApplicationSlot;
@@ -26,12 +28,29 @@ import Library.UI.Native.App;
 import Library.Media.Image;
 import Library.Core.Collections.Vector;
 
-/* One application owner; the package chooses its provider for the target.
- * initialize/run/close stay on the UI thread. run closes before returning,
- * including work failures; explicit close covers setup without loop entry.
- * Providers supply the application and the native services below; the
- * facade owns validation and the application's lifetime. */
+/// One application owner; the package chooses its provider for the target.
+/// initialize/run/close stay on the UI thread. run closes before returning,
+/// including work failures; explicit close covers setup without loop entry.
+/// Providers supply the application and the native services below; the
+/// facade owns validation and the application's lifetime.
+///
+/// @example Attach a root view to a window
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var window = GUI.createWindow("Inspector", 420.0, 280.0);
+/// var column = GUI.createColumn(8.0);
+/// column.attach(GUI.createLabel("Selection"));
+/// window.attachRoot(column);
+/// window.show();
+/// GUI.close();
+/// ```
 class GUI {
+	/// Creates the native application on the UI thread with a bounded work queue. Throws for duplicate initialization or an invalid capacity.
+	///
+	/// @param workCapacity maximum number of outstanding application work items, from 1 to 65536
+	/// @throws when called off the UI thread, when an application is already active or when the capacity is invalid
 	class void initialize(int workCapacity = 256) {
 		GUIProvider.requireUIThread();
 		if (GUIApplicationSlot.active != null) { throw "GUI is already initialized"; }
@@ -39,87 +58,111 @@ class GUI {
 		GUIApplicationSlot.active = GUIProvider.createApplication(workCapacity);
 	}
 
+	/// Creates an application-owned native window at the requested logical content size.
 	class IWindow createWindow(string title, double width, double height) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createWindow(title, width, height); }
 
+	/// Creates an application-owned button with a visible title.
 	class IButton createButton(string title) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createButton(title); }
 
+	/// Creates an editable native text field with an initial value and placeholder.
 	class ITextField createTextField(string text = "", string placeholder = "") { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createTextField(text, placeholder); }
 
+	/// Creates an empty container whose children can be attached or reordered.
 	class IContainer createContainer() { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createContainer(); }
 
+	/// Creates a horizontal stack with logical spacing between children.
 	class IStack createRow(double spacing = 8.0) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createRow(spacing); }
 
+	/// Creates a vertical stack with logical spacing between children.
 	class IStack createColumn(double spacing = 8.0) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createColumn(spacing); }
 
+	/// Creates a GPU presentation view. Request capture when subsequent frames must support readback.
 	class IGPUView createGPUView(bool capture = false) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createGPUView(capture); }
 
+	/// Creates a native label initialized with the supplied text.
 	class ILabel createLabel(string text = "") { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createLabel(text); }
 
+	/// Creates a view that displays decoded pixels or a platform image handle.
 	class IImageView createImageView() { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createImageView(); }
 
-	/* Convert decoded pixels to the platform image on the calling thread, which
-	 * may be a worker; it needs no initialized application (see IImageHandle). */
+	/// Convert decoded pixels to the platform image on the calling thread, which
+	/// may be a worker; it needs no initialized application (see IImageHandle).
 	class IImageHandle createImageHandle(Image pixels, int maximumPixels = 16777216) { return GUIProvider.createImageHandle(pixels, maximumPixels); }
 
+	/// Creates a panel with the given background fill and corner radius.
 	class IPanel createPanel(RGBA fill, double radius = 0.0) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createPanel(fill, radius); }
 
+	/// Creates an indeterminate progress indicator owned by the application.
 	class IProgressIndicator createProgressIndicator() { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createProgressIndicator(); }
 
+	/// Creates a level indicator with warning and critical thresholds.
 	class ILevelIndicator createLevelIndicator(double warning, double critical) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createLevelIndicator(warning, critical); }
 
+	/// Creates a native slider over the inclusive range, with optional discrete intervals.
 	class ISlider createSlider(double minimum, double maximum, int intervals = 0) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createSlider(minimum, maximum, intervals); }
 
+	/// Creates a native selection control with an initially empty option model.
 	class ISelect createSelect() { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createSelect(); }
 
+	/// Creates a view that scrolls attached content within its viewport.
 	class IScrollView createScrollView() { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createScrollView(); }
 
+	/// Creates a native layout grid with the requested dimensions and spacing.
 	class IGrid createGrid(int columns, int rows, double columnSpacing = 0.0, double rowSpacing = 0.0) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createGrid(columns, rows, columnSpacing, rowSpacing); }
 
+	/// Reports whether this platform presents the application's menus in a system menu bar.
 	class bool hasSystemMenuBar() { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().hasSystemMenuBar(); }
 
+	/// Reports whether the installed provider can present native context menus.
 	class bool hasNativeContextMenus() { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().hasNativeContextMenus(); }
 
-	/* Install the application's menus in the system menu bar until the
-	 * registration is cancelled (see IApplication). */
+	/// Install the application's menus in the system menu bar until the
+	/// registration is cancelled (see IApplication).
 	class ICallbackRegistration setMenuBar(MenuBar bar, IMenuHandler handler, CallbackScope owner) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().setMenuBar(bar, handler, owner); }
 
-	/* Pop a native context menu up over `view` at view-local (x, y), never
-	 * inside the input handler that asks (see IApplication). */
+	/// Pop a native context menu up over `view` at view-local (x, y), never
+	/// inside the input handler that asks (see IApplication).
 	class ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().showContextMenu(view, x, y, menu, handler, owner); }
 
-	/* The modifier keys held now, for a click or a button that acts
-	 * differently with Option or Shift. */
+	/// The modifier keys held now, for a click or a button that acts
+	/// differently with Option or Shift.
 	class AppKeyModifiers modifierState() { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().modifierState(); }
 
-	/* Legacy nested loop: excluded from executor fairness and forbidden inside
-	 * close-decision handlers. */
+	/// Legacy nested loop: excluded from executor fairness and forbidden inside
+	/// close-decision handlers.
 	class string? chooseDirectory(DirectoryPickerRequest request) { GUIProvider.requireUIThread(); return GUIProvider.chooseDirectory(GUIApplicationSlot.require(), request); }
 
-	/* Legacy nested loop: opens the target's native file or folder picker
-	 * modally (single/multiple files, single/multiple directories, mixed on
-	 * macOS, or save file). Excluded from executor fairness and forbidden
-	 * inside close-decision handlers. */
+	/// Legacy nested loop: opens the target's native file or folder picker
+	/// modally (single/multiple files, single/multiple directories, mixed on
+	/// macOS, or save file). Excluded from executor fairness and forbidden
+	/// inside close-decision handlers.
 	class Vector<string>? chooseFile(FilePickerRequest request) { GUIProvider.requireUIThread(); return GUIProvider.chooseFile(GUIApplicationSlot.require(), request); }
 
+	/// Rasterizes a text run through the selected provider's text engine.
 	class void rasterizeText(TextRasterization request) { GUIProvider.requireUIThread(); GUIProvider.rasterizeText(GUIApplicationSlot.active, request); }
 
+	/// Captures the requested view or composed layers through the native provider.
 	class Image capture(IView root, Vector<GUICaptureLayer> layers) { GUIProvider.requireUIThread(); return GUIProvider.capture(GUIApplicationSlot.require(), root, layers); }
 
+	/// Queues work for a later turn on the application UI executor.
 	class void post(IApplicationWork work) { GUIProvider.requireUIThread(); GUIApplicationSlot.require().post(work); }
 
+	/// Queues work after the requested delay in seconds and returns its cancellation registration.
 	class ICallbackRegistration postAfter(double delaySeconds, IApplicationWork work) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().postAfter(delaySeconds, work); }
 
+	/// Creates a bounded publisher that delivers snapshots through the handler and callback scope.
 	class IApplicationPublisher createPublisher(int capacity, IApplicationPublicationHandler handler, CallbackScope owner) {
 		GUIProvider.requireUIThread();
 		return GUIApplicationSlot.require().createPublisher(capacity, handler, owner);
 	}
 
+	/// Queues work with a delay in seconds, suspension policy and replacement key.
 	class ICallbackRegistration? schedule(IApplicationWork work, double delaySeconds, WorkSuspensionPolicy policy, long long replacementKey) {
 		GUIProvider.requireUIThread();
 		return GUIApplicationSlot.require().schedule(work, delaySeconds, policy, replacementKey);
 	}
 
-	/* The facade owns slot cleanup even when the host, not run(), drives turns. */
+	/// The facade owns slot cleanup even when the host, not run(), drives turns.
 	class IApplicationHostAttachment attachHost(IApplicationHost host, CallbackScope owner) {
 		GUIProvider.requireUIThread();
 		if (owner == null) { throw "Application host requires a callback scope"; }
@@ -140,12 +183,14 @@ class GUI {
 		return attachment;
 	}
 
-	/* Which raw touch streams IView.onTouch delivers on this target, and
-	 * why the others are missing. Needs no initialized application. */
+	/// Which raw touch streams IView.onTouch delivers on this target, and
+	/// why the others are missing. Needs no initialized application.
 	class AppTouchCapability touchCapability() { return GUIProvider.touchCapability(); }
 
+	/// Asks the application's event loop to exit.
 	class void requestQuit() { GUIProvider.requireUIThread(); GUIApplicationSlot.require().requestQuit(); }
 
+	/// Runs the native event loop on the UI thread and closes the application as the loop exits.
 	class void run() {
 		GUIProvider.requireUIThread();
 		var application = GUIApplicationSlot.require();
@@ -153,6 +198,7 @@ class GUI {
 		try { application.run(); } finally { GUI.close(); }
 	}
 
+	/// Closes the initialized application on the UI thread.
 	class CallbackCancellation close() {
 		GUIProvider.requireUIThread();
 		var application = GUIApplicationSlot.active;
@@ -163,19 +209,21 @@ class GUI {
 	}
 }
 
-/* Package-private lifecycle adapter; provider attachment state stays native.
- * Scope cancellation and host-driven terminal turns both finish facade ownership. */
+/// Package-private lifecycle adapter; provider attachment state stays native.
+/// Scope cancellation and host-driven terminal turns both finish facade ownership.
 class GUIHostAttachment implements IApplicationHostAttachment {
 	private IApplication application;
 	private IApplicationHostAttachment? attachment;
 	private CallbackScope scope;
 
+	/// Retains the application and callback scope that own an external event-loop attachment.
 	public GUIHostAttachment(IApplication application, CallbackScope scope) {
 		self.application = application;
 		self.attachment = null;
 		self.scope = scope;
 	}
 
+	/// Attaches the external host to the initialized application executor.
 	public void activate(IApplicationHostAttachment attachment) { self.attachment = attachment; }
 
 	private CallbackCancellation finish(CallbackCancellation status) {
@@ -185,10 +233,13 @@ class GUIHostAttachment implements IApplicationHostAttachment {
 		return status;
 	}
 
+	/// Reports whether the underlying native resource remains open.
 	public bool isOpen() { GUIProvider.requireUIThread(); return self.attachment != null && self.attachment.isOpen(); }
 
+	/// Requests cancellation of the host attachment and its owned registrations.
 	public CallbackCancellation cancel() { GUIProvider.requireUIThread(); if (self.attachment == null) { return self.scope.cancel(); } return self.finish(self.scope.cancel()); }
 
+	/// Reports teardown progress for a cancelled host attachment.
 	public CallbackCancellation pollCompletion() {
 		GUIProvider.requireUIThread();
 		if (self.attachment == null) { return self.scope.cancel(); }
@@ -197,6 +248,7 @@ class GUIHostAttachment implements IApplicationHostAttachment {
 		return status;
 	}
 
+	/// Services one turn of pending application work on the UI thread.
 	public void serviceTurn() {
 		GUIProvider.requireUIThread();
 		if (self.attachment == null) { throw "Application host is not attached"; }
@@ -204,6 +256,7 @@ class GUIHostAttachment implements IApplicationHostAttachment {
 		self.pollCompletion();
 	}
 
+	/// Publishes a change in application activity to the attached executor.
 	public void transition(ApplicationActivity activity) {
 		GUIProvider.requireUIThread();
 		if (self.attachment == null) { throw "Application host is not attached"; }

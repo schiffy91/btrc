@@ -1,3 +1,5 @@
+//! Tracks viewer gesture input and computes fitted, zoomed and transitional photo geometry.
+
 /* Reusable direct-manipulation media pager & lightbox controller.
  * Unifies desktop click-and-drag, mobile touch-and-drag, two-finger trackpad swipe
  * pagination, pull-down-to-dismiss with backdrop fade, and anchor-preserving pinch zoom.
@@ -14,23 +16,30 @@ import Library.UI.Native.TouchGestures;
 import Library.Core.Math;
 import Library.Core.Collections.Vector;
 
+/// Gesture axis used to distinguish paging from dragging a photo toward dismissal.
 enum PagerAxis {
 	PAGER_AXIS_NONE = 0,
 	PAGER_AXIS_HORIZONTAL = 1,
 	PAGER_AXIS_VERTICAL = 2
 };
 
+/// Reports a change of active source index or completion of viewer dismissal after an interaction step.
 enum class PagerEvent {
 	None,
 	IndexChanged(int index),
 	Dismissed
 }
 
+/// Timed sample of paging and pull displacement for velocity estimation.
 class PagerSample {
+	/// Timestamp of the gesture sample in milliseconds.
 	public double timeMs;
+	/// Horizontal page displacement used by the pager.
 	public double page;
+	/// Vertical displacement toward dismissal.
 	public double pull;
 
+	/// Records horizontal paging and dismiss displacement at a timestamp in milliseconds.
 	public PagerSample(double timeMs, double page, double pull) {
 		self.timeMs = timeMs;
 		self.page = page;
@@ -38,14 +47,22 @@ class PagerSample {
 	}
 }
 
+/// Fitted photo and stage dimensions with the available pan range.
 class PagerGeometry {
+	/// Viewport width used to fit the photo.
 	public double stageW;
+	/// Viewport height used to fit the photo.
 	public double stageH;
+	/// Horizontal extent in the object's coordinate system.
 	public double width;
+	/// Vertical extent in the object's coordinate system.
 	public double height;
+	/// Maximum horizontal panning displacement.
 	public double limitX;
+	/// Maximum vertical panning displacement.
 	public double limitY;
 
+	/// Records viewport and fitted-image dimensions together with panning limits.
 	public PagerGeometry(double stageW, double stageH, double width, double height, double limitX, double limitY) {
 		self.stageW = stageW;
 		self.stageH = stageH;
@@ -56,35 +73,66 @@ class PagerGeometry {
 	}
 }
 
+/// Tracks zoom, pan, paging and dismissal gestures for a gallery viewer.
+///
+/// @example Fit a landscape photo to a viewer
+/// ```btrc
+/// import Library.UI.Native.MediaPagerInteraction;
+///
+/// var pager = MediaPagerInteraction();
+/// pager.open(0, 4, 1.5);
+/// var fitted = pager.geometry(900.0, 600.0);
+/// if (fitted.width <= 0.0 || fitted.height <= 0.0) { return 1; }
+/// ```
 class MediaPagerInteraction {
-	/* Tunable physics constants. */
+	/// Tunable physics constants.
 	public double minZoom = 0.15;
+	/// Largest permitted viewer zoom factor.
 	public double maxZoom = 8.0;
+	/// Zoom threshold used when deciding whether a pull can dismiss the viewer.
 	public double dismissZoomThreshold = 0.78;
+	/// Fraction of the stage height required to dismiss with a pull.
 	public double dismissPullFraction = 0.22;
+	/// Fraction of a page displacement required to snap to an adjacent item.
 	public double pageSnapFraction = 0.5;
+	/// Duration in milliseconds of the settling animation.
 	public double settleDurationMs = 210.0;
+	/// Time window in milliseconds used to estimate recent gesture velocity.
 	public double velocityWindowMs = 100.0;
+	/// Interval in milliseconds over which recent velocity is projected.
 	public double velocityProjectionMs = 160.0;
+	/// Largest interval in milliseconds accepted when projecting a sample.
 	public double maxProjectionDtMs = 120.0;
+	/// Movement threshold in pixels before the pager chooses an interaction axis.
 	public double deadzonePx = 5.0;
-	/* Swiping to the next photo only works at or below this zoom; above it a flick only pans. */
+	/// Swiping to the next photo only works at or below this zoom; above it a flick only pans.
 	public double pageZoomLimit = 1.2;
-	/* Overscroll past a zoomed photo's edge: resistance grows with distance (fraction of the stage). */
+	/// Overscroll past a zoomed photo's edge: resistance grows with distance (fraction of the stage).
 	public double rubberBandFraction = 0.18;
 
-	/* Live transform state (pixels relative to stage center). */
+	/// Live transform state (pixels relative to stage center).
 	public double zoom = 1.0;
+	/// Horizontal position in the containing coordinate system.
 	public double x = 0.0;
+	/// Vertical position in the containing coordinate system.
 	public double y = 0.0;
+	/// Horizontal page displacement used by the pager.
 	public double page = 0.0;
+	/// Vertical displacement toward dismissal.
 	public double pull = 0.0;
+	/// Current opacity factor used during viewer transitions.
 	public double fade = 0.0;
+	/// Opacity of the backdrop behind the active photo.
 	public double shade = 1.0;
+	/// Index of the item in the current ordering.
 	public int index = 0;
+	/// Number of items in the current source or display order.
 	public int itemCount = 0;
+	/// Width-to-height ratio of the active photo.
 	public double ratio = 1.5;
+	/// Whether the viewer is currently transitioning toward dismissal.
 	public bool closing = false;
+	/// Whether the pager has an animation in progress.
 	public bool animating = false;
 
 	/* Gesture tracking (pointer drag + two-finger trackpad swipe + pinch). */
@@ -142,20 +190,26 @@ class MediaPagerInteraction {
 	private double _dismissW = 0.0;
 	private double _dismissH = 0.0;
 
+	/// Initializes gesture and animation state for a fitted-image viewer.
 	public MediaPagerInteraction() {}
 
+	/// Limits the supplied value to the inclusive lower and upper bounds.
 	class double clampDouble(double v, double lo, double hi) {
 		if (v < lo) { return lo; }
 		if (v > hi) { return hi; }
 		return v;
 	}
 
+	/// Reports whether a pointer or gesture sequence is in progress.
 	public bool isGestureActive() { return self._pointerActive || self._swipeActive || self._pinchActive; }
 
+	/// Reports whether the pager is moving toward dismissal.
 	public bool isDismissPending() { return self._dismissRequested; }
 
+	/// Reports whether the current interaction or animation needs another frame.
 	public bool needsFrame() { return self.animating || self.isGestureActive() || self.closing || self._momentumActive; }
 
+	/// Opens the viewer on the supplied item and initializes its fitted geometry.
 	public void open(int itemIndex, int count, double aspectRatio) {
 		self.itemCount = count > 0 ? count : 0;
 		self.index = self.itemCount > 0 ? ((itemIndex % self.itemCount) + self.itemCount) % self.itemCount : 0;
@@ -163,6 +217,7 @@ class MediaPagerInteraction {
 		self.resetToFitted();
 	}
 
+	/// Restores the image to the fitted scale and clears pan offsets.
 	public void resetToFitted() {
 		self._contacts = null;
 		self.zoom = 1.0;
@@ -191,6 +246,7 @@ class MediaPagerInteraction {
 		self._history = [];
 	}
 
+	/// Updates the number of available items and bounds the current position.
 	public void setItemCount(int count) {
 		self.itemCount = count > 0 ? count : 0;
 		if (self.itemCount > 0) {
@@ -200,6 +256,7 @@ class MediaPagerInteraction {
 		}
 	}
 
+	/// Updates the active image's width-to-height ratio.
 	public void setAspectRatio(double aspectRatio, double stageW = 0.0, double stageH = 0.0) {
 		if (aspectRatio <= 0.05) { return; }
 		if (Math.fabs(self.ratio - aspectRatio) < 0.0001) { return; }
@@ -209,6 +266,7 @@ class MediaPagerInteraction {
 		}
 	}
 
+	/// Sets the on-screen rectangle toward which the photo animates on dismissal.
 	public void setDismissTargetRect(double x, double y, double width, double height) {
 		if (width > 1.0 && height > 1.0) {
 			self._hasDismissRect = true;
@@ -221,6 +279,7 @@ class MediaPagerInteraction {
 		}
 	}
 
+	/// Calculates the fitted photo dimensions and panning limits for the stage.
 	public PagerGeometry geometry(double stageW, double stageH, double zoomOverride = -1.0) {
 		double w = stageW > 1.0 ? stageW : 1.0;
 		double h = stageH > 1.0 ? stageH : 1.0;
@@ -236,6 +295,7 @@ class MediaPagerInteraction {
 		return PagerGeometry(w, h, width, height, limX, limY);
 	}
 
+	/// Updates backdrop opacity from the current pull and dismissal state.
 	public void updateShade(double stageH) {
 		double h = stageH > 1.0 ? stageH : 1.0;
 		double zoomLoss = 1.6 * (1.0 - self.zoom);
@@ -255,6 +315,7 @@ class MediaPagerInteraction {
 		self.updateShade(stageH);
 	}
 
+	/// Recomputes pager geometry for a changed viewport.
 	public void onResize(double stageW, double stageH) {
 		if (self.closing || self.isGestureActive() || self.animating) { return; }
 		self.clampWithinPhoto(stageW, stageH);
@@ -366,7 +427,7 @@ class MediaPagerInteraction {
 		return pos + delta * f * f;
 	}
 
-	/* Zoomed past pageZoomLimit (or a single item), a drag pans and never pages or dismisses. */
+	/// Zoomed past pageZoomLimit (or a single item), a drag pans and never pages or dismisses.
 	public bool pansWithoutPaging() { return self.zoom > self.pageZoomLimit || self.itemCount <= 1; }
 
 	private void dragBy(double dx, double dy, double stageW, double stageH) {
@@ -413,7 +474,7 @@ class MediaPagerInteraction {
 		self.updateShade(stageH);
 	}
 
-	/* Animate dismiss from the current live (cursor-shrunken) rect into the home grid tile. */
+	/// Animate dismiss from the current live (cursor-shrunken) rect into the home grid tile.
 	public void beginDismiss(double stageW, double stageH, double nowMs) {
 		if (self.closing) { return; }
 		self.closing = true;
@@ -483,7 +544,7 @@ class MediaPagerInteraction {
 		}
 	}
 
-	/* Desktop click-and-drag & mobile touch-and-drag handlers (coordinates in stage pixels). */
+	/// Desktop click-and-drag & mobile touch-and-drag handlers (coordinates in stage pixels).
 	public void pointerDown(double stageX, double stageY, double stageW, double stageH, double nowMs) {
 		if (self.closing) { return; }
 		self.cancelAnimation();
@@ -506,6 +567,7 @@ class MediaPagerInteraction {
 		self.updateShade(stageH);
 	}
 
+	/// Updates drag displacement and velocity history during a pager gesture.
 	public void pointerMove(double stageX, double stageY, double stageW, double stageH, double nowMs) {
 		if (!self._pointerActive || self.closing) { return; }
 		if (self._axis == PAGER_AXIS_NONE) {
@@ -528,7 +590,7 @@ class MediaPagerInteraction {
 		self.recordSample(nowMs);
 	}
 
-	/* Returns true if this release was a tap/click (caller handles double-click zoom reset or dismiss). */
+	/// Returns true if this release was a tap/click (caller handles double-click zoom reset or dismiss).
 	public bool pointerUp(double stageW, double stageH, double nowMs, bool cancelled = false) {
 		if (!self._pointerActive) { return false; }
 		self._pointerActive = false;
@@ -540,7 +602,7 @@ class MediaPagerInteraction {
 		return wasTap && !midFlight;
 	}
 
-	/* Two-finger trackpad swipe handler (horizontal swipe paginates, downward swipe minimizes). */
+	/// Two-finger trackpad swipe handler (horizontal swipe paginates, downward swipe minimizes).
 	public bool scroll(AppScrollEvent ev, double scale, double stageW, double stageH, double nowMs) {
 		if (self.closing) { return true; }
 		if (ev.momentumPhase != APP_SCROLL_NONE && ev.phase == APP_SCROLL_NONE) {
@@ -699,7 +761,7 @@ class MediaPagerInteraction {
 		return true;
 	}
 
-	/* Pinch-to-zoom handler (zooms around cursor; pinching out below dismissZoomThreshold dismisses). */
+	/// Pinch-to-zoom handler (zooms around cursor; pinching out below dismissZoomThreshold dismisses).
 	public bool magnify(AppMagnifyEvent ev, double scale, double stageW, double stageH, double nowMs) {
 		if (self.closing) { return true; }
 		if (ev.phase == APP_GESTURE_BEGAN || !self._pinchActive) {
@@ -720,13 +782,13 @@ class MediaPagerInteraction {
 		return true;
 	}
 
-	/* Smooth animated reset back to 1.0x fitted view (e.g. double-click when zoomed in). */
+	/// Smooth animated reset back to 1.0x fitted view (e.g. double-click when zoomed in).
 	public void animateToFitted(double nowMs) {
 		if (self.closing) { return; }
 		self.startSettle(1.0, 0.0, 0.0, 0.0, 0.0, 0.0, nowMs, 0);
 	}
 
-	/* Smooth animated zoom anchored at stage pixel (stageX, stageY), clamped within photo bounds. */
+	/// Smooth animated zoom anchored at stage pixel (stageX, stageY), clamped within photo bounds.
 	public void animateToZoomAt(double targetZoom, double stageX, double stageY, double stageW, double stageH, double nowMs) {
 		if (self.closing) { return; }
 		self._pullActive = false;
@@ -744,7 +806,7 @@ class MediaPagerInteraction {
 		self.startSettle(nextZoom, targetX, targetY, 0.0, 0.0, 0.0, nowMs, 0);
 	}
 
-	/* Smooth animated pagination step (e.g. single click next/prev). */
+	/// Smooth animated pagination step (e.g. single click next/prev).
 	public void stepAnimated(int delta, double stageW, double nowMs) {
 		if (self.itemCount <= 1 || delta == 0 || self.closing) { return; }
 		int stepDir = delta > 0 ? 1 : -1;
@@ -752,7 +814,7 @@ class MediaPagerInteraction {
 		self.startSettle(1.0, 0.0, 0.0, targetPage, 0.0, 0.0, nowMs, stepDir);
 	}
 
-	/* Instant keyboard pagination step (supports hold-to-repeat cleanly). */
+	/// Instant keyboard pagination step (supports hold-to-repeat cleanly).
 	public int stepImmediate(int delta) {
 		if (self.itemCount <= 0) { return 0; }
 		self.cancelAnimation();
@@ -771,7 +833,7 @@ class MediaPagerInteraction {
 		return self.index;
 	}
 
-	/* Advance cubic ease-out settle animations; returns committed index change or dismiss event. */
+	/// Advance cubic ease-out settle animations; returns committed index change or dismiss event.
 	public PagerEvent tick(double nowMs, double stageW, double stageH) {
 		if (!self.animating) {
 			self.updateShade(stageH);

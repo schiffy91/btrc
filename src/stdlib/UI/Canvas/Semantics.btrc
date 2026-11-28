@@ -1,7 +1,10 @@
+//! Accessible descriptions of canvas elements and the state resolved for presentation to an accessibility client.
+
 /* Backend-neutral semantic values for Library.UI. */
 
 import Library.UI.Canvas.Text;
 
+/// Accessible role exposed for a canvas element.
 enum UISemanticRole {
 	UI_SEMANTIC_ROLE_AUTOMATIC = 0,
 	UI_SEMANTIC_ROLE_GROUP = 1,
@@ -31,12 +34,14 @@ enum UISemanticRole {
 	UI_SEMANTIC_ROLE_COMBO_BOX = 25
 };
 
+/// Determines how an accessibility client announces changes in a live region.
 enum UISemanticLiveMode {
 	UI_SEMANTIC_LIVE_OFF = 0,
 	UI_SEMANTIC_LIVE_POLITE = 1,
 	UI_SEMANTIC_LIVE_ASSERTIVE = 2
 };
 
+/// Accessible checked or pressed state of a toggle control.
 enum UISemanticToggleState {
 	UI_SEMANTIC_TOGGLE_UNSET = 0,
 	UI_SEMANTIC_TOGGLE_OFF = 1,
@@ -44,12 +49,22 @@ enum UISemanticToggleState {
 	UI_SEMANTIC_TOGGLE_MIXED = 3
 };
 
+/// Accessible state describing whether related content is expanded.
 enum UISemanticExpansionState {
 	UI_SEMANTIC_EXPANSION_UNSET = 0,
 	UI_SEMANTIC_EXPANSION_OFF = 1,
 	UI_SEMANTIC_EXPANSION_ON = 2
 };
 
+/// Accessible role, text and control states attached to a canvas element.
+///
+/// @example Describe a busy region
+/// ```btrc
+/// import Library.UI.Canvas.Semantics;
+///
+/// var status = UISemantics(UI_SEMANTIC_ROLE_GROUP, "Downloads").busy(true);
+/// if (!status.isBusy() || status.label() != "Downloads") { return 1; }
+/// ```
 class UISemantics {
 	private UISemanticRole roleValue;
 	private string labelValue;
@@ -62,6 +77,7 @@ class UISemantics {
 	private bool busyValue;
 	private bool readOnlyValue;
 
+	/// Creates an accessible description. The automatic role lets the renderer infer a role from the element kind.
 	public UISemantics(UISemanticRole role = UI_SEMANTIC_ROLE_AUTOMATIC, string label = "", string hint = "", string value = "", UISemanticLiveMode live = UI_SEMANTIC_LIVE_OFF) {
 		self.roleValue = role;
 		self.labelValue = label;
@@ -75,49 +91,64 @@ class UISemantics {
 		self.readOnlyValue = false;
 	}
 
+	/// Sets the accessible checked state and returns this descriptor.
 	public UISemantics checked(UISemanticToggleState state) {
 		self.checkedValue = state;
 		return self;
 	}
 
+	/// Sets the accessible pressed state and returns this descriptor.
 	public UISemantics pressed(UISemanticToggleState state) {
 		self.pressedValue = state;
 		return self;
 	}
 
+	/// Sets the accessible expansion state and returns this descriptor.
 	public UISemantics expanded(UISemanticExpansionState state) {
 		self.expandedValue = state;
 		return self;
 	}
 
+	/// Sets the accessible busy flag and returns this descriptor.
 	public UISemantics busy(bool value) {
 		self.busyValue = value;
 		return self;
 	}
 
+	/// Sets the accessible read-only flag and returns this descriptor.
 	public UISemantics readOnly(bool value) {
 		self.readOnlyValue = value;
 		return self;
 	}
 
+	/// Accessible role communicated to assistive technology.
 	public UISemanticRole role() { return self.roleValue; }
 
+	/// Human-readable text shown for this item.
 	public string label() { return self.labelValue; }
 
+	/// Additional usage guidance for assistive technology.
 	public string hint() { return self.hintValue; }
 
+	/// Accessible text describing the element's value.
 	public string value() { return self.semanticValue; }
 
+	/// Announcement policy for changes to this live region.
 	public UISemanticLiveMode live() { return self.liveValue; }
 
+	/// Accessible checked state, including mixed or unspecified states where supported.
 	public UISemanticToggleState checkedState() { return self.checkedValue; }
 
+	/// Accessible pressed state of a toggle button.
 	public UISemanticToggleState pressedState() { return self.pressedValue; }
 
+	/// Whether the associated contents are expanded.
 	public UISemanticExpansionState expansionState() { return self.expandedValue; }
 
+	/// Reports whether the element's contents are undergoing an update.
 	public bool isBusy() { return self.busyValue; }
 
+	/// Reports whether the element allows its value to be edited.
 	public bool isReadOnly() { return self.readOnlyValue; }
 
 	private bool validRole() { return self.roleValue >= UI_SEMANTIC_ROLE_AUTOMATIC && self.roleValue <= UI_SEMANTIC_ROLE_COMBO_BOX; }
@@ -128,12 +159,14 @@ class UISemantics {
 
 	private bool validExpansion() { return self.expandedValue >= UI_SEMANTIC_EXPANSION_UNSET && self.expandedValue <= UI_SEMANTIC_EXPANSION_ON; }
 
+	/// Checks that the accessible descriptor and its text satisfy canvas constraints.
 	public bool valid() {
 		if (!self.validRole() || !self.validLive() || !self.validToggle(self.checkedValue) || !self.validToggle(self.pressedValue) || !self.validExpansion()) { return false; }
 		return UIText.valid(self.labelValue, 512) && UIText.valid(self.hintValue, 512) && UIText.valid(self.semanticValue, 512);
 	}
 }
 
+/// Accessible description after the renderer applies control defaults, eligibility and focus.
 class UIResolvedSemantics {
 	private UISemanticRole roleValue;
 	private string labelValue;
@@ -150,6 +183,7 @@ class UIResolvedSemantics {
 	private bool busyValue;
 	private bool readOnlyValue;
 
+	/// Captures the role, names, toggle states and focus eligibility resolved for one element.
 	public UIResolvedSemantics(UISemanticRole role, string label, string hint, string value, UISemanticLiveMode live, UISemanticToggleState checked, UISemanticToggleState pressed, UISemanticExpansionState expanded, bool enabled, bool selected, bool focusable, bool focused, bool busy, bool readOnly) {
 		self.roleValue = role;
 		self.labelValue = label;
@@ -167,31 +201,45 @@ class UIResolvedSemantics {
 		self.readOnlyValue = readOnly;
 	}
 
+	/// Accessible role communicated to assistive technology.
 	public UISemanticRole role() { return self.roleValue; }
 
+	/// Human-readable text shown for this item.
 	public string label() { return self.labelValue; }
 
+	/// Additional usage guidance for assistive technology.
 	public string hint() { return self.hintValue; }
 
+	/// Accessible text describing the current value of this resolved element.
 	public string value() { return self.semanticValue; }
 
+	/// Announcement policy for changes to this live region.
 	public UISemanticLiveMode live() { return self.liveValue; }
 
+	/// Accessible checked state, including mixed or unspecified states where supported.
 	public UISemanticToggleState checkedState() { return self.checkedValue; }
 
+	/// Accessible pressed state of a toggle button.
 	public UISemanticToggleState pressedState() { return self.pressedValue; }
 
+	/// Whether the associated contents are expanded.
 	public UISemanticExpansionState expansionState() { return self.expandedValue; }
 
+	/// Whether the item accepts input.
 	public bool enabled() { return self.enabledValue; }
 
+	/// Reports whether the element is selected in the current frame.
 	public bool selected() { return self.selectedValue; }
 
+	/// Reports whether keyboard navigation can focus this element.
 	public bool focusable() { return self.focusableValue; }
 
+	/// Reports whether this element has input focus.
 	public bool focused() { return self.focusedValue; }
 
+	/// Reports whether the element's contents are undergoing an update.
 	public bool isBusy() { return self.busyValue; }
 
+	/// Reports whether the element allows its value to be edited.
 	public bool isReadOnly() { return self.readOnlyValue; }
 }

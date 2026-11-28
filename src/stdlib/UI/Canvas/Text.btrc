@@ -1,21 +1,33 @@
+//! UTF-8 byte and scalar boundaries used by canvas text editing.
+
 /* UTF-8 scalar boundaries for Library.UI, built on the root UTF8 rules that
  * semantics validation, text input, typography and text rasters share.
  * Offsets are byte offsets; a boundary never splits a scalar. */
 
 import Library.Core.Text.Strings;
 
+/// UTF-8 byte-boundary helpers for canvas editing and truncation.
+///
+/// @example Count scalar values in UTF-8 text
+/// ```btrc
+/// import Library.UI.Canvas.Text;
+///
+/// string value = "caf\xc3\xa9";
+/// if (UIText.scalarCount(value, value.length) != 4) { return 1; }
+/// ```
 class UIText {
-	/* Non-null, at most maximumBytes, and well-formed throughout. */
+	/// Non-null, at most maximumBytes, and well-formed throughout.
 	class bool valid(string value, int maximumBytes = 2147483647) {
 		if (value == null) { return false; }
 		int length = value.length;
 		return length <= maximumBytes && UTF8.valid(value, length);
 	}
 
+	/// Finds the preceding UTF-8 scalar boundary in a string.
 	class int previousBoundary(string value, int offset) { return value == null ? 0 : UTF8.previous(value, value.length, offset); }
 
-	/* Unlike UTF8.next, a malformed byte is not stepped over: text input only
-	 * ever holds validated values, and prefix stops at the first malformed byte. */
+	/// Unlike UTF8.next, a malformed byte is not stepped over: text input only
+	/// ever holds validated values, and prefix stops at the first malformed byte.
 	class int nextBoundary(string value, int offset) {
 		if (value == null) { return 0; }
 		int length = value.length;
@@ -24,8 +36,8 @@ class UIText {
 		return bounded + UTF8.width(value, length, bounded);
 	}
 
-	/* The boundary at or before offset: the start of the scalar that offset
-	 * falls inside, else offset itself. */
+	/// The boundary at or before offset: the start of the scalar that offset
+	/// falls inside, else offset itself.
 	class int floorBoundary(string value, int offset) {
 		int length = value.length;
 		if (offset <= 0 || offset >= length) { return offset; }
@@ -38,6 +50,7 @@ class UIText {
 		return UTF8.width(value, length, candidate) > offset - candidate ? candidate : offset;
 	}
 
+	/// Counts complete Unicode scalars up to the supplied byte offset.
 	class int scalarCount(string value, int endOffset) {
 		if (value == null) { return 0; }
 		int end = endOffset < value.length ? endOffset : value.length;
@@ -53,8 +66,8 @@ class UIText {
 		return count;
 	}
 
-	/* The longest scalar-boundary prefix within maximumBytes; a malformed
-	 * byte ends it there, since nextBoundary cannot advance past one. */
+	/// The longest scalar-boundary prefix within maximumBytes; a malformed
+	/// byte ends it there, since nextBoundary cannot advance past one.
 	class string prefix(string value, int maximumBytes) {
 		if (value.length <= maximumBytes) { return value; }
 		int cut = 0;

@@ -1,3 +1,5 @@
+//! Presents a GPU-rendered thumbnail grid, filmstrip and single-image viewer backed by a caller-supplied image source.
+
 /* Cross-platform interactive GPU image gallery combining ImageGrid, multi-tier tile caching,
  * continuous pinch-to-zoom (ZoomGridInteraction), and direct-manipulation viewer pagination
  * (MediaPagerInteraction) over a portable IGPUView surface.
@@ -28,86 +30,144 @@ import Library.Core.Math;
 import Library.Core.Time.Timer;
 import Library.Core.Collections.Vector;
 
+/// Selects the thumbnail grid or the single-photo viewer.
 enum ImageGalleryMode {
 	GALLERY_MODE_GRID = 0,
 	GALLERY_MODE_VIEWER = 1
 };
 
-/* Optional host keyboard interceptor evaluated before built-in gallery navigation keys. */
+/// Optional host keyboard interceptor evaluated before built-in gallery navigation keys.
 interface IImageGalleryKeyHandler {
+	/// Receives gallery keyboard input and reports whether it was consumed.
 	bool handleKey(ImageGallery gallery, AppKeyboardEvent event);
 }
 
-/* Optional hook invoked once GPU resources are created (e.g. to pre-seed micro-atlas cells). */
+/// Optional hook invoked once GPU resources are created (e.g. to pre-seed micro-atlas cells).
 interface IImageGallerySetupHook {
+	/// Runs after the gallery has acquired the GPU resources needed by client rendering.
 	void onGalleryGPUReady(ImageGallery gallery, GPUDevice device, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, ImagePreviewCache previewCache);
 }
 
-/* Optional observer notified when the active item or Grid/Viewer mode changes. */
+/// Optional observer notified when the active item or Grid/Viewer mode changes.
 interface IImageGallerySelectionHandler {
+	/// Receives the source index of the newly active gallery item.
 	void onActiveItemChanged(ImageGallery gallery, int itemIndex);
+	/// Receives transitions between the grid and single-image viewer.
 	void onModeChanged(ImageGallery gallery, ImageGalleryMode mode);
 }
 
-/* Optional viewer overlay renderer (e.g. interactive crop guides, mask brush, eyedropper). */
+/// Optional viewer overlay renderer (e.g. interactive crop guides, mask brush, eyedropper).
 interface IImageGalleryOverlayRenderer {
+	/// Records the client's overlay over the current viewer image.
 	void renderViewerOverlay(ImageGallery gallery, GPUSurfaceRenderer surface, float photoX, float photoY, float photoW, float photoH, float viewportW, float viewportH, double scale);
 }
 
-/* Optional grid overlay renderer (e.g. top-left format badges, star ratings, flags). */
+/// Optional grid overlay renderer (e.g. top-left format badges, star ratings, flags).
 interface IImageGalleryGridOverlayRenderer {
+	/// Records the client's overlay over the displayed thumbnail grid.
 	void renderGridOverlay(ImageGallery gallery, GPUSurfaceRenderer surface, Vector<ImageGridTileRect> visibleRects, float viewportW, float viewportH, double scale);
 }
 
-/* Optional viewer pointer interceptor evaluated before pager drag (e.g. crop handles, mask painting). */
+/// Optional viewer pointer interceptor evaluated before pager drag (e.g. crop handles, mask painting).
 interface IImageGalleryPointerInterceptor {
+	/// Offers viewer input to the interceptor before the gallery's normal pointer behavior.
 	bool handleViewerPointer(ImageGallery gallery, AppPointerEvent event, float photoX, float photoY, float photoW, float photoH, float viewportW, float viewportH, double scale);
 }
 
-/* Optional grid hook, called before the gallery's own handling for every grid pointer event
- * except hover moves. hitItemIndex is the tile under the pointer, or -1. Return true to consume
- * the event (multi-select with Cmd or Shift, a context menu on a secondary click). */
+/// Optional grid hook, called before the gallery's own handling for every grid pointer event
+/// except hover moves. hitItemIndex is the tile under the pointer, or -1. Return true to consume
+/// the event (multi-select with Cmd or Shift, a context menu on a secondary click).
 interface IImageGalleryGridPointerInterceptor {
+	/// Offers grid input to the interceptor before the gallery's normal pointer behavior.
 	bool handleGridPointer(ImageGallery gallery, AppPointerEvent event, int hitItemIndex);
 }
 
-/* Optional observer of the active viewer zoom (pinch, wheel or double-click). */
+/// Optional observer of the active viewer zoom (pinch, wheel or double-click).
 interface IImageGalleryZoomHandler {
+	/// Receives the new gallery viewer zoom factor.
 	void onViewerZoomChanged(int itemIndex, double zoom);
 }
 
+/// Forwards native pointer input to the image gallery.
 class ImageGalleryPointerAdapter implements IViewPointerHandler {
 	private ImageGallery _gallery;
 
+	/// Binds the native pointer handler to this gallery.
 	public ImageGalleryPointerAdapter(ImageGallery gallery) { self._gallery = gallery; }
 
+	/// Forwards the pointer event to its gallery and reports whether it was consumed.
 	public bool pointer(AppPointerEvent event) { return self._gallery.onPointer(event); }
 }
 
+/// Forwards native scroll input to the image gallery.
 class ImageGalleryScrollAdapter implements IViewScrollHandler {
 	private ImageGallery _gallery;
 
+	/// Binds the native scroll handler to this gallery.
 	public ImageGalleryScrollAdapter(ImageGallery gallery) { self._gallery = gallery; }
 
+	/// Forwards scrolling to its gallery and reports whether it was consumed.
 	public bool scroll(AppScrollEvent event) { return self._gallery.onScroll(event); }
 }
 
+/// Forwards native magnification gestures to the image gallery.
 class ImageGalleryMagnifyAdapter implements IViewMagnifyHandler {
 	private ImageGallery _gallery;
 
+	/// Binds the native magnify handler to this gallery.
 	public ImageGalleryMagnifyAdapter(ImageGallery gallery) { self._gallery = gallery; }
 
+	/// Forwards a magnification gesture to its gallery and reports whether it was consumed.
 	public bool magnify(AppMagnifyEvent event) { return self._gallery.onMagnify(event); }
 }
 
+/// Forwards native keyboard input to the image gallery.
 class ImageGalleryKeyAdapter implements IWindowKeyHandler {
 	private ImageGallery _gallery;
 
+	/// Binds the window's key handler to this gallery.
 	public ImageGalleryKeyAdapter(ImageGallery gallery) { self._gallery = gallery; }
 
+	/// Forwards a keyboard event to its gallery and reports whether it was consumed.
 	public bool key(AppKeyboardEvent event) { return self._gallery.onKey(event); }
 }
 
+/// Presents a scrollable thumbnail grid and a zoomable viewer using a GPU view and an image source.
+///
+/// @example Display an image source in a gallery
+/// ```btrc no-run
+/// import Library.Media.Image;
+/// import Library.UI.Native.ImageGallery;
+/// import Library.UI.Native.ImageTileCache;
+/// import Library.UI.Native.Native;
+///
+/// class Swatches implements IImageGridSource {
+///     public int itemCount() { return 1; }
+///     public float itemAspectRatio(int index) { return 1.0f; }
+///     public bool itemHasKnownAspectRatio(int index) { return true; }
+///     public bool itemDimmed(int index) { return false; }
+///     public bool itemFlagged(int index) { return false; }
+///     public Image decodeItem(int index, int maxEdge) {
+///         var swatch = Image(16, 16);
+///         swatch.fill(RGBA(32, 128, 192));
+///         return swatch;
+///     }
+///     public void onAspectRatioResolved(int index, float ratio) {}
+/// }
+///
+/// int main() {
+///     GUI.initialize();
+///     var window = GUI.createWindow("Swatches", 480.0, 320.0);
+///     var view = GUI.createGPUView();
+///     window.attachRoot(view);
+///     var gallery = ImageGallery(window, view, Swatches());
+///     window.show();
+///     GUI.post(gallery);
+///     GUI.run();
+///     gallery.close();
+///     return 0;
+/// }
+/// ```
 class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGestureHandler {
 	private IWindow _window;
 	private IGPUView _view;
@@ -139,10 +199,15 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	private MediaPagerInteraction _pager;
 	private ZoomGridInteraction _zoomGrid;
 	private FilmstripScrubber _scrubber;
+	/// Mode selected for this operation.
 	public ImageGalleryMode mode = GALLERY_MODE_GRID;
+	/// Source index of the item in the viewer.
 	public int activeItemIndex = 0;
+	/// Whether a grid capture has completed verification.
 	public bool verifiedGridCapture = false;
+	/// Whether a viewer capture has completed verification.
 	public bool verifiedViewerCapture = false;
+	/// Time in milliseconds recorded for opening the viewer's first frame.
 	public double frame0OpenMs = 0.0;
 	private int _verifyStage = 0;
 	private Timer _clock;
@@ -171,6 +236,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	private bool _userPinchedGrid = false;
 	private bool _closed = false;
 
+	/// Attaches a gallery to the supplied window, GPU view and source. Streaming and capture verification can be configured independently.
 	public ImageGallery(IWindow window, IGPUView view, IImageGridSource source, ImageGridOptions? options = null, bool enableStreaming = true, bool verifyCapture = false) {
 		self._window = window;
 		self._view = view;
@@ -204,47 +270,65 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		}
 	}
 
+	/// Returns the gallery's native GPU presentation view.
 	public IGPUView view() { return self._view; }
 
+	/// Returns the grid that owns tile layout and the render pipelines.
 	public ImageGrid? grid() { return self._grid; }
 
+	/// Returns the atlas used for low-resolution placeholder images.
 	public ImageMicroAtlas? microAtlas() { return self._microAtlas; }
 
+	/// Returns the atlas used for decoded thumbnails.
 	public ImageThumbnailAtlas? thumbnailAtlas() { return self._thumbnailAtlas; }
 
+	/// Returns the bounded cache of larger viewer textures.
 	public ImagePreviewCache? previewCache() { return self._previewCache; }
 
+	/// Returns the queue that schedules background decoding and uploads.
 	public ImageTileStreamer? streamer() { return self._streamer; }
 
+	/// Returns the configuration used by this gallery.
 	public ImageGridOptions options() { return self._options; }
 
+	/// Returns the filmstrip interaction state associated with the viewer.
 	public FilmstripScrubber scrubber() { return self._scrubber; }
 
+	/// Reports whether the gallery is in single-image viewer mode.
 	public bool isViewerOpen() { return self.mode == GALLERY_MODE_VIEWER; }
 
+	/// Installs the gallery's user keyboard handler.
 	public void setKeyHandler(IImageGalleryKeyHandler? handler) { self._customKeyHandler = handler; }
 
+	/// Installs the callback invoked when gallery GPU resources are available.
 	public void setSetupHook(IImageGallerySetupHook? hook) { self._setupHook = hook; }
 
+	/// Installs the observer for active item and gallery mode changes.
 	public void setSelectionHandler(IImageGallerySelectionHandler? handler) { self._selectionHandler = handler; }
 
+	/// Installs the client renderer for overlays on viewer frames.
 	public void setOverlayRenderer(IImageGalleryOverlayRenderer? renderer) { self._overlayRenderer = renderer; }
 
+	/// Installs the client renderer for overlays on grid frames.
 	public void setGridOverlayRenderer(IImageGalleryGridOverlayRenderer? renderer) { self._gridOverlayRenderer = renderer; }
 
+	/// Installs a handler that can consume viewer input before the pager processes it.
 	public void setPointerInterceptor(IImageGalleryPointerInterceptor? interceptor) { self._pointerInterceptor = interceptor; }
 
+	/// Installs a handler that can consume grid input before the gallery processes it.
 	public void setGridPointerInterceptor(IImageGalleryGridPointerInterceptor? interceptor) { self._gridPointerInterceptor = interceptor; }
 
+	/// Installs an observer for changes in viewer zoom.
 	public void setZoomHandler(IImageGalleryZoomHandler? handler) { self._zoomHandler = handler; }
 
+	/// Returns the zoom factor of the current viewer image.
 	public double viewerZoom() { return self._pager.zoom; }
 
-	/* True while the viewer is pinched, panned or swiped, or animates a settle or a zoom.
-	 * Heavy GPU work (a full-resolution swap) waits until this is false so motion never stutters. */
+	/// True while the viewer is pinched, panned or swiped, or animates a settle or a zoom.
+	/// Heavy GPU work (a full-resolution swap) waits until this is false so motion never stutters.
 	public bool isViewerInMotion() { return self.mode == GALLERY_MODE_VIEWER && self._pager.needsFrame(); }
 
-	/* The best tier the active viewer item can draw from now (an ImageTileTier), or -1. */
+	/// The best tier the active viewer item can draw from now (an ImageTileTier), or -1.
 	public int activeViewerTier() {
 		int index = self.activeItemIndex;
 		var previews = self._previewCache;
@@ -257,6 +341,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		return -1;
 	}
 
+	/// Number of micro-thumbnail uploads recorded by the tile pipeline.
 	public int microUploadedCount() {
 		var streamer = self._streamer;
 		var micro = self._microAtlas;
@@ -264,6 +349,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		return micro != null ? micro.uploadedCount() : 0;
 	}
 
+	/// Number of thumbnail uploads recorded by the tile pipeline.
 	public int thumbUploadedCount() {
 		var streamer = self._streamer;
 		var thumbnails = self._thumbnailAtlas;
@@ -271,19 +357,26 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		return thumbnails != null ? thumbnails.allocator.usedCount : 0;
 	}
 
+	/// Number of tile requests still awaiting completion.
 	public int tilePendingCount() {
 		var streamer = self._streamer;
 		return streamer != null ? streamer.pendingCount() : 0;
 	}
 
+	/// Assigns an alternate texture to display for an item, or clears the override with null.
+	///
+	/// @param itemIndex source index to which the override applies
+	/// @param texture device texture that supplies the viewer image, or null to restore the tile cache
 	public void setActiveViewerTextureOverride(int itemIndex, GPUTexture2D? texture) {
 		self._viewerOverrideItem = texture != null ? itemIndex : -1;
 		self._viewerOverrideTex = texture;
 		self.markInteractive(200.0);
 	}
 
+	/// Marks the gallery for rendering on the next frame.
 	public void requestRedraw(double durationMs = 200.0) { self.markInteractive(durationMs); }
 
+	/// Replaces the visible source-index ordering used for layout and navigation.
 	public void setVisibleOrder(Vector<int> order) {
 		self._visibleOrder = order;
 		self.rebuildVisiblePosIndex();
@@ -302,7 +395,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		return self.activeItemIndex;
 	}
 
-	/* Dynamic runtime style and layout switching (zero texture re-upload or re-decode). */
+	/// Dynamic runtime style and layout switching (zero texture re-upload or re-decode).
 	public void setLayout(ImageGridLayout layout) {
 		self._options.layout = layout;
 		var g = self._grid;
@@ -316,6 +409,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		self.markInteractive(200.0);
 	}
 
+	/// Selects a fixed cell aspect ratio for grid layout.
 	public void setFixedAspect(float aspect) {
 		self._options.cellAspect = aspect;
 		var g = self._grid;
@@ -329,30 +423,35 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		self.markInteractive(200.0);
 	}
 
+	/// Selects the fit mode used when painting a photograph in a tile.
 	public void setFit(ImageGridFit fit) {
 		self._options.fit = fit;
 		if (self._grid != null) { self._grid.setFit(fit); }
 		self.markInteractive(150.0);
 	}
 
+	/// Selects the clipping shape used for grid thumbnails.
 	public void setShape(ImageGridShape shape) {
 		self._options.shape = shape;
 		if (self._grid != null) { self._grid.setShape(shape); }
 		self.markInteractive(150.0);
 	}
 
+	/// Sets the radius used to round the panel or tile corners.
 	public void setCornerRadius(float logicalPt) {
 		self._options.cornerRadius = logicalPt < 0.0f ? 0.0f : logicalPt;
 		if (self._grid != null) { self._grid.setCornerRadiusPx((float)((double)self._options.cornerRadius * self._lastScale)); }
 		self.markInteractive(150.0);
 	}
 
+	/// Updates the spacing between neighboring grid tiles.
 	public void setGap(float logicalPt) {
 		self._options.gap = logicalPt < 0.0f ? 0.0f : logicalPt;
 		if (self._grid != null) { self._grid.setGap((float)((double)self._options.gap * self._lastScale)); }
 		self.markInteractive(150.0);
 	}
 
+	/// Changes the target tile dimension used to calculate the visible grid.
 	public void setTargetTileSize(float logicalPt) {
 		float clamped = logicalPt < 40.0f ? 40.0f : logicalPt;
 		self._options.targetTileSize = clamped;
@@ -370,6 +469,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		self.markInteractive(200.0);
 	}
 
+	/// Scales the current target tile size relative to its previous value.
 	public void adjustTileSizeByFactor(double factor) {
 		var g = self._grid;
 		if (g == null) { return; }
@@ -383,6 +483,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		self.setTargetTileSize((float)(nextPx / scale));
 	}
 
+	/// Discards cached image state for a changed item and schedules fresh content.
 	public void invalidateItem(int itemIndex) {
 		if (self._previewCache != null) { self._previewCache.evictItem(itemIndex); }
 		if (self._thumbnailAtlas != null) { self._thumbnailAtlas.releaseItem(itemIndex); }
@@ -558,6 +659,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		}
 	}
 
+	/// Scrolls to the item at the requested position in the visible order.
 	public void jumpToVisiblePosition(int pos) {
 		int n = self._visibleOrder.length;
 		if (n <= 0) { return; }
@@ -580,6 +682,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		self.markInteractive(280.0);
 	}
 
+	/// Opens the single-image viewer at a source item index.
 	public void openViewer(int itemIndex) {
 		Timer t = Timer();
 		t.start();
@@ -602,6 +705,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		self.frame0OpenMs = (double)t.elapsedMillis();
 	}
 
+	/// Starts dismissal of the single-image viewer.
 	public void dismissViewer() {
 		self._lastGridClickItem = -1;
 		self._lastViewerTapMs = -10000.0;
@@ -618,6 +722,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		self.markInteractive(350.0);
 	}
 
+	/// Returns from the viewer to the grid.
 	public void closeViewer() {
 		self._lastGridClickItem = -1;
 		self._lastViewerTapMs = -10000.0;
@@ -643,6 +748,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		self.markInteractive(200.0);
 	}
 
+	/// Routes native pointer input through the current gallery mode.
 	public bool onPointer(AppPointerEvent ev) {
 		self._pointerX = ev.logicalX;
 		self._pointerY = ev.logicalY;
@@ -797,6 +903,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	/// Routes a compositor's simultaneous pan and pinch through the same pager.
 	public bool touchGesture(AppTouchEvent event) { return self.touches(event); }
 
+	/// Routes scroll input to the grid, scrubber or active viewer.
 	public bool onScroll(AppScrollEvent ev) {
 		if (ev.precise && self._touchScrollTail) {
 			if (self._pager.ownsTouches()) { return true; }
@@ -868,6 +975,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		return true;
 	}
 
+	/// Routes magnification input to grid sizing or viewer zoom.
 	public bool onMagnify(AppMagnifyEvent ev) {
 		if (self._touchMagnifyTail) {
 			if (self._pager.ownsTouches()) { return true; }
@@ -948,6 +1056,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		}
 	}
 
+	/// Handles gallery navigation keys and any registered client key handler.
 	public bool onKey(AppKeyboardEvent ev) {
 		if (ev.textEditing) { return false; }
 		/* Always preserve host-system window/app shortcuts (Cmd+Q/W on macOS, Ctrl+Q/W on desktop). */
@@ -979,13 +1088,14 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		return false;
 	}
 
-	/* Render one GPU frame now (right after resizing the view to open a side panel, say)
-	 * without scheduling a second steady-state frame. */
+	/// Render one GPU frame now (right after resizing the view to open a side panel, say)
+	/// without scheduling a second steady-state frame.
 	public void renderNow() {
 		if (self._closed || self._verifyCapture) { return; }
 		self.renderFrame(false);
 	}
 
+	/// Renders a frame and schedules the next gallery turn through the application executor.
 	public void run() { self.renderFrame(true); }
 
 	private void renderFrame(bool scheduleNext) {
@@ -1194,6 +1304,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		GUI.postAfter(delay, self);
 	}
 
+	/// Releases the gallery's native registrations, tile pipeline and GPU resources.
 	public void close() {
 		if (self._closed) {
 			try { self._scope.pollCompletion(); } catch (string ignored) {}

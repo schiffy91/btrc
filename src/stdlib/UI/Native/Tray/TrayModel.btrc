@@ -1,17 +1,29 @@
+//! Configures desktop tray icons, menu commands, status text and attention indicators.
+
 /* The declarative tray model every platform tray renders. */
 
 import Library.Core.Collections.Vector;
 
+/// One command, status row, check item or submenu in a tray model.
 class TrayItem {
+	/// Human-readable text shown for this item.
 	public string label;
+	/// Command invoked when the tray row is activated.
 	public string command;
+	/// Whether the item accepts input.
 	public bool enabled;
+	/// Identifier of the submenu containing this row.
 	public int parentId;
+	/// Whether the row opens a child menu.
 	public bool isSubmenu;
+	/// Whether the row represents a radio choice.
 	public bool isRadio;
+	/// Command used to determine whether this tray item is checked.
 	public string stateCommand;  /* non-empty: exit 0 renders a checkmark */
+	/// Command used to refresh the displayed status text.
 	public string textCommand;  /* non-empty: the text is the label and the first line this prints */
 
+	/// Creates an enabled tray row with a displayed label and activation command.
 	public TrayItem(string label, string command) {
 		self.label = label;
 		self.command = command;
@@ -23,22 +35,41 @@ class TrayItem {
 		self.textCommand = "";
 	}
 
+	/// Marks the tray item unavailable for activation.
 	public TrayItem disabled() {
 		self.enabled = false;
 		return self;
 	}
 }
 
+/// Desktop tray icon, menu entries, click command and attention settings.
+///
+/// @example Build a quit menu item
+/// ```btrc
+/// import Library.UI.Native.Tray.TrayModel;
+///
+/// var model = Tray("Clock").tip("Local time").item("Quit", TraySignal.quit());
+/// if (model.items.length != 1) { return 1; }
+/// ```
 class Tray {
+	/// Title shown to the user.
 	public string title;
+	/// Hover text for the tray icon.
 	public string tooltip;
+	/// Path to the tray's normal icon.
 	public string iconPath;
+	/// Command invoked by a primary click on the tray icon.
 	public string clickCommand;
+	/// Menu rows in display order.
 	public Vector<TrayItem> items;
+	/// Commands used to determine when the tray should request attention.
 	public Vector<string> attentionCommands;  /* the icon asks for attention while any of these exits 0 */
+	/// Path to the alternate attention icon.
 	public string attentionIconPath;  /* what it shows then; empty keeps the icon */
+	/// Interval in seconds used for checking the attention condition.
 	public int attentionSeconds;  /* how often the commands are asked while the tray runs */
 
+	/// Starts an empty tray model with its title and default icon settings.
 	public Tray(string title) {
 		self.title = title;
 		self.tooltip = title;
@@ -50,31 +81,34 @@ class Tray {
 		self.attentionSeconds = 5;
 	}
 
+	/// Configures the file used as the normal tray icon.
 	public Tray icon(string path) {
 		self.iconPath = path;
 		return self;
 	}
 
+	/// Sets the hover text displayed for the tray icon.
 	public Tray tip(string text) {
 		self.tooltip = text;
 		return self;
 	}
 
-	/* What a click on the icon itself runs. With one, a host that tells the two clicks apart
-	 * (Linux) opens the menu on the secondary click only. macOS opens a status item's menu on
-	 * every click, so the command is not used there: give it a menu item as well. */
+	/// What a click on the icon itself runs. With one, a host that tells the two clicks apart
+	/// (Linux) opens the menu on the secondary click only. macOS opens a status item's menu on
+	/// every click, so the command is not used there: give it a menu item as well.
 	public Tray onClick(string command) {
 		self.clickCommand = command;
 		return self;
 	}
 
+	/// Adds a labeled command to the tray menu.
 	public Tray item(string label, string command) {
 		self.items.push(TrayItem(label, command));
 		return self;
 	}
 
-	/* A checkable item: the mark mirrors stateCommand's exit status (0 = on),
-     * probed when the menu is realized and again after each activation. */
+	/// A checkable item: the mark mirrors stateCommand's exit status (0 = on),
+	/// probed when the menu is realized and again after each activation.
 	public Tray checkItem(string label, string command, string stateCommand, bool radio = false) {
 		TrayItem entry = TrayItem(label, command);
 		entry.stateCommand = stateCommand;
@@ -83,14 +117,14 @@ class Tray {
 		return self;
 	}
 
-	/* Radio state is supplied by one mutually exclusive external setting. */
+	/// Radio state is supplied by one mutually exclusive external setting.
 	public Tray radioItem(string label, string command, string stateCommand) { return self.checkItem(label, command, stateCommand, radio=true); }
 
-	/* A line of status: `label: ` and the first line `command` prints, or the
-	 * label alone when it prints nothing. The command runs when the tray is
-	 * shown and again each time the menu that holds the line opens; choosing
-	 * the line does nothing. With an attentionCommand the icon also asks for
-	 * attention while that command exits 0 (see attention). */
+	/// A line of status: `label: ` and the first line `command` prints, or the
+	/// label alone when it prints nothing. The command runs when the tray is
+	/// shown and again each time the menu that holds the line opens; choosing
+	/// the line does nothing. With an attentionCommand the icon also asks for
+	/// attention while that command exits 0 (see attention).
 	public Tray status(string label, string command, string attentionCommand = "") {
 		TrayItem entry = TrayItem(label, "");
 		entry.textCommand = command;
@@ -100,26 +134,28 @@ class Tray {
 		return self;
 	}
 
-	/* The icon asks for attention while `command` exits 0, and stops when it
-	 * no longer does. Every such command of the tray is asked when the tray
-	 * is shown, every attentionSeconds while it runs, when a menu opens and
-	 * after an item is chosen; one that exits 0 is enough. */
+	/// The icon asks for attention while `command` exits 0, and stops when it
+	/// no longer does. Every such command of the tray is asked when the tray
+	/// is shown, every attentionSeconds while it runs, when a menu opens and
+	/// after an item is chosen; one that exits 0 is enough.
 	public Tray attention(string command) {
 		if (!command.isEmpty()) { self.attentionCommands.push(command); }
 		return self;
 	}
 
-	/* The icon to show while the tray asks for attention. */
+	/// The icon to show while the tray asks for attention.
 	public Tray attentionIcon(string path) {
 		self.attentionIconPath = path;
 		return self;
 	}
 
+	/// Appends a configured item to the tray menu.
 	public Tray add(TrayItem item) {
 		self.items.push(item);
 		return self;
 	}
 
+	/// Appends another tray's entries as a labeled submenu.
 	public Tray submenu(string label, Tray menu) {
 		int parentId = self.items.length + 1;
 		var parent = TrayItem(label, "");
@@ -141,6 +177,8 @@ class Tray {
 	}
 }
 
+/// Signals used to request termination of a running tray loop.
 class TraySignal {
+	/// Returns the reserved tray command that asks the native event loop to exit.
 	class string quit() { return "__quit__"; }
 }

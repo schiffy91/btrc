@@ -1,19 +1,45 @@
+//! Positions native child views in rows and columns with fixed or fitted dimensions.
+
 import Library.UI.Native.IView;
 
-/* Cells own attached subtrees. Replacing or clearing a cell detaches its old
- * child without closing it; closing the grid closes all occupied cells.
- * A child must be detached before moving to another cell or container. */
+/// Cells own attached subtrees. Replacing or clearing a cell detaches its old
+/// child without closing it; closing the grid closes all occupied cells.
+/// A child must be detached before moving to another cell or container.
+///
+/// @example Place a native label in a cell
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var table = GUI.createGrid(2, 2);
+/// table.setChild(1, 0, GUI.createLabel("Value"));
+/// table.fitColumn(1);
+/// table.layout();
+/// GUI.close();
+/// ```
 interface IGrid extends IView {
+	/// Number of columns in the grid.
 	int columnCount();
+	/// Number of rows in the grid.
 	int rowCount();
+	/// Assigns a child to the grid cell, or clears it with null.
 	void setChild(int column, int row, IView? child);
+	/// Returns the view at a grid column and row, or null for an empty cell.
 	IView? childAt(int column, int row);
+	/// Sets the distance between neighboring children in the layout.
 	void setSpacing(double columnSpacing, double rowSpacing);
+	/// Assigns a fixed width to the column.
 	void setColumnWidth(int column, double width);
+	/// Sizes a column to its contents.
 	void fitColumn(int column);
+	/// Assigns a fixed height to the row.
 	void setRowHeight(int row, double height);
+	/// Sizes a row to its contents.
 	void fitRow(int row);
+	/// Shows or hides the selected row.
 	void setRowHidden(int row, bool hidden);
+	/// Shows or hides the selected column.
 	void setColumnHidden(int column, bool hidden);
+	/// Applies the current grid sizing rules to its child views.
 	void layout();
 }

@@ -1,3 +1,5 @@
+//! Lays out and draws gallery images on a GPU texture or presentation surface.
+
 /* Cross-platform one-draw image grid and multi-panel viewer renderer.
  *
  * Supports dynamic runtime switching between:
@@ -24,17 +26,20 @@ import Library.UI.Native.MediaPagerInteraction;
 import Library.Core.Math;
 import Library.Core.Collections.Vector;
 
+/// Arrangement used to place gallery thumbnails.
 enum ImageGridLayout {
 	IMAGE_GRID_JUSTIFIED = 0,
 	IMAGE_GRID_MASONRY = 1,
 	IMAGE_GRID_FIXED = 2
 };
 
+/// Selects how image content fits within a grid tile.
 enum ImageGridFit {
 	IMAGE_FIT_COVER = 0,
 	IMAGE_FIT_CONTAIN = 1
 };
 
+/// Shape used to clip each grid tile.
 enum ImageGridShape {
 	IMAGE_SHAPE_RECT = 0,
 	IMAGE_SHAPE_SQUIRCLE = 1,
@@ -42,35 +47,72 @@ enum ImageGridShape {
 	IMAGE_SHAPE_CAPSULE = 3
 };
 
+/// Gallery layout, atlas sizes, preview limits and worker settings used when opening an image grid.
+///
+/// @example Configure a fixed-aspect thumbnail grid
+/// ```btrc
+/// import Library.UI.Native.ImageGrid;
+///
+/// var options = ImageGridOptions();
+/// options.layout = IMAGE_GRID_FIXED;
+/// options.cellAspect = 1.5f;
+/// options.fit = IMAGE_FIT_CONTAIN;
+/// options.targetTileSize = 120.0f;
+/// ```
 class ImageGridOptions {
+	/// Arrangement used to compute thumbnail positions.
 	public ImageGridLayout layout = IMAGE_GRID_JUSTIFIED;
+	/// How source images fit in their tile bounds.
 	public ImageGridFit fit = IMAGE_FIT_COVER;
+	/// Clip shape for grid thumbnails.
 	public ImageGridShape shape = IMAGE_SHAPE_RECT;
+	/// Width / height for IMAGE_GRID_FIXED (1.0 = square, 1.5 = 3:2, 1.333 = 4:3).
 	public float cellAspect = 1.0f;         /* Width / height for IMAGE_GRID_FIXED (1.0 = square, 1.5 = 3:2, 1.333 = 4:3). */
+	/// Logical pt: target row height (Justified) or column width (Masonry/Fixed).
 	public float targetTileSize = 180.0f;   /* Logical pt: target row height (Justified) or column width (Masonry/Fixed). */
+	/// Logical pt: constant outer margin and inter-tile gap.
 	public float gap = 6.0f;                /* Logical pt: constant outer margin and inter-tile gap. */
+	/// Logical pt: corner radius for IMAGE_SHAPE_RECT.
 	public float cornerRadius = 5.0f;       /* Logical pt: corner radius for IMAGE_SHAPE_RECT. */
+	/// Side length of a micro-thumbnail cell.
 	public int microTileSize = 32;
+	/// Side length of a thumbnail atlas cell.
 	public int thumbnailTileSize = 256;
+	/// Number of texture-array layers allocated to the thumbnail atlas.
 	public int thumbnailAtlasLayers = 4;
+	/// Maximum number of high-resolution previews retained in the cache.
 	public int previewCacheCapacity = 16;
+	/// Maximum requested edge length for a decoded preview.
 	public int previewMaxEdge = 2048;
+	/// Number of workers available for tile decoding.
 	public int workerCount = 4;
+	/// Limit on the number of tiles in a visible grid batch.
 	public int maxVisibleTiles = 1024;
+	/// Red component used when clearing the background.
 	public float bgRed = 0.08f;
+	/// Green component used when clearing the background.
 	public float bgGreen = 0.08f;
+	/// Blue component used when clearing the background.
 	public float bgBlue = 0.09f;
 
+	/// Loads the default grid, thumbnail atlas, decoding and preview-cache settings.
 	public ImageGridOptions() {}
 }
 
+/// Positions a source item in the visible image grid.
 class ImageGridTileRect {
+	/// Index of the item in the image source.
 	public int itemIndex;
+	/// Horizontal position in the containing coordinate system.
 	public float x;
+	/// Vertical position in the containing coordinate system.
 	public float y;
+	/// Horizontal extent in the object's coordinate system.
 	public float width;
+	/// Vertical extent in the object's coordinate system.
 	public float height;
 
+	/// Records a source item's tile rectangle in the current grid layout.
 	public ImageGridTileRect(int itemIndex, float x, float y, float width, float height) {
 		self.itemIndex = itemIndex;
 		self.x = x;
@@ -80,14 +122,14 @@ class ImageGridTileRect {
 	}
 }
 
-/* What a tile shows beyond its picture (ImageGridTile.state). */
+/// What a tile shows beyond its picture (ImageGridTile.state).
 const int IMAGE_GRID_TILE_NORMAL = 0;
-/* A flag marker in the top-left corner. */
+/// A flag marker in the top-left corner.
 const int IMAGE_GRID_TILE_FLAGGED = 1;
-/* The picture at 45 % brightness (a rejected item). */
+/// The picture at 45 % brightness (a rejected item).
 const int IMAGE_GRID_TILE_DIMMED = 2;
 
-/* One tile of a grid draw, in viewport pixels from the top-left: 48 bytes. */
+/// One tile of a grid draw, in viewport pixels from the top-left: 48 bytes.
 struct ImageGridTile {
 	/* x, y, width, height. */
 	Float4 rect;
@@ -104,7 +146,7 @@ struct ImageGridTile {
 	float aspect;
 };
 
-/* What every tile of one grid draw shares. Sizes are in pixels. */
+/// What every tile of one grid draw shares. Sizes are in pixels.
 struct ImageGridParams {
 	Float2 viewport;
 	float microPageSize;
@@ -122,6 +164,7 @@ struct ImageGridParams {
 	float cornerRadius;
 };
 
+/// Per-vertex values interpolated for the grid tile fragment shader.
 struct ImageGridVaryings {
 	@position Float4 position;
 	/* 0 to 1 across the tile, from its top-left corner. */
@@ -129,14 +172,14 @@ struct ImageGridVaryings {
 	@flat int tile;
 };
 
-/* Where a cell's texels lie in a paged atlas. */
+/// Where a cell's texels lie in a paged atlas.
 struct ImageAtlasCoordinate {
 	Float2 uv;
 	int layer;
 };
 
-/* Corner `index` (0 to 5) of the two triangles that cover a unit quad:
- * (0, 0) (1, 0) (0, 1), then (0, 1) (1, 0) (1, 1). */
+/// Corner `index` (0 to 5) of the two triangles that cover a unit quad:
+/// (0, 0) (1, 0) (0, 1), then (0, 1) (1, 0) (1, 1).
 Float2 imageQuadCorner(int index) {
 	if (index == 1 || index == 4) { return Float2(1.0f, 0.0f); }
 	if (index == 2 || index == 3) { return Float2(0.0f, 1.0f); }
@@ -144,8 +187,8 @@ Float2 imageQuadCorner(int index) {
 	return Float2(0.0f, 0.0f);
 }
 
-/* Signed distance in pixels from the tile's shape: negative inside. `local`
- * runs 0 to 1 across a tile of `size` pixels. */
+/// Signed distance in pixels from the tile's shape: negative inside. `local`
+/// runs 0 to 1 across a tile of `size` pixels.
 float imageTileShapeDistance(Float2 local, Float2 size, int shape, float cornerRadius) {
 	Float2 halfSize = max(size * 0.5f, Float2(0.5f, 0.5f));
 	Float2 p = (local - Float2(0.5f, 0.5f)) * size;
@@ -173,9 +216,9 @@ float imageTileShapeDistance(Float2 local, Float2 size, int shape, float cornerR
 	return length(max(q, Float2(0.0f, 0.0f))) + min(max(q.x, q.y), 0.0f) - radius;
 }
 
-/* Where `uv` (0 to 1 across the cell) of atlas cell `slot` lies: the cell's
- * layer, and coordinates inset by half a texel so filtering never reads a
- * neighbouring cell. */
+/// Where `uv` (0 to 1 across the cell) of atlas cell `slot` lies: the cell's
+/// layer, and coordinates inset by half a texel so filtering never reads a
+/// neighbouring cell.
 ImageAtlasCoordinate imageAtlasCoordinate(int slot, float pageSize, float cellSize, int cellsPerRow, int cellsPerLayer, Float2 uv) {
 	int layer = slot / cellsPerLayer;
 	int rest = slot - layer * cellsPerLayer;
@@ -191,7 +234,7 @@ ImageAtlasCoordinate imageAtlasCoordinate(int slot, float pageSize, float cellSi
 	return coordinate;
 }
 
-/* Six vertices per tile instance. */
+/// Six vertices per tile instance.
 @gpu vertex ImageGridVaryings imageGridVertex(VertexContext context, ImageGridParams params, ReadBuffer<ImageGridTile> tiles) {
 	Float2 corner = imageQuadCorner(context.vertexIndex);
 	ImageGridTile tile = tiles[context.instanceIndex];
@@ -203,6 +246,7 @@ ImageAtlasCoordinate imageAtlasCoordinate(int slot, float pageSize, float cellSi
 	return varyings;
 }
 
+/// Samples the tile atlas and applies the tile mask, image fit and selection decorations.
 @gpu pixel Float4 imageGridPixel(ImageGridVaryings varyings, ImageGridParams params, ReadBuffer<ImageGridTile> tiles, Texture2DArray microAtlas, Texture2DArray thumbnailAtlas) {
 	ImageGridTile tile = tiles[varyings.tile];
 	Float2 local = varyings.local;
@@ -275,15 +319,15 @@ ImageAtlasCoordinate imageAtlasCoordinate(int slot, float pageSize, float cellSi
 	return Float4(color.rgb, edgeAlpha);
 }
 
-/* What one preview draw shows (ImagePreviewParams.mode). */
+/// What one preview draw shows (ImagePreviewParams.mode).
 const int IMAGE_PREVIEW_PHOTO = 0;
-/* A solid dark backdrop. */
+/// A solid dark backdrop.
 const int IMAGE_PREVIEW_BACKDROP = 1;
-/* A frosted glass pill with a light rim. */
+/// A frosted glass pill with a light rim.
 const int IMAGE_PREVIEW_GLASS = 2;
 
-/* One alpha-blended rectangle of the viewer: a high-resolution photo, the
- * backdrop behind the panels, or the scrubber's glass pill. */
+/// One alpha-blended rectangle of the viewer: a high-resolution photo, the
+/// backdrop behind the panels, or the scrubber's glass pill.
 struct ImagePreviewParams {
 	/* Left, top, right and bottom in clip space. */
 	Float4 destination;
@@ -301,12 +345,14 @@ struct ImagePreviewParams {
 	int mode;
 };
 
+/// Values interpolated between the preview vertex and pixel stages.
 struct ImagePreviewVaryings {
 	@position Float4 position;
 	Float2 uv;
 	Float2 local;
 };
 
+/// Projects a preview quad into surface coordinates for the single-image viewer.
 @gpu vertex ImagePreviewVaryings imagePreviewVertex(VertexContext context, ImagePreviewParams params) {
 	Float2 corner = imageQuadCorner(context.vertexIndex);
 	ImagePreviewVaryings varyings;
@@ -316,6 +362,7 @@ struct ImagePreviewVaryings {
 	return varyings;
 }
 
+/// Shades a preview quad using its texture and selected rendering mode.
 @gpu pixel Float4 imagePreviewPixel(ImagePreviewVaryings varyings, ImagePreviewParams params, SampledTexture2D photo) {
 	if (params.mode == IMAGE_PREVIEW_GLASS) {
 		Float2 size = max(params.size, Float2(2.0f, 2.0f));
@@ -340,6 +387,7 @@ struct ImagePreviewVaryings {
 	return Float4(texel.rgb * params.exposure, params.alpha);
 }
 
+/// GPU-backed thumbnail layout and preview renderer for surfaces and offscreen targets.
 class ImageGrid {
 	private GPUDevice _device;
 	private GPUTextureFormat _format;
@@ -374,34 +422,50 @@ class ImageGrid {
 	private ImageGridLayout _cacheLayout = IMAGE_GRID_JUSTIFIED;
 	private bool _layoutDirty = true;
 
-	/* Runtime-mutable layout and styling properties (pixel units for GPU rendering). */
+	/// Runtime-mutable layout and styling properties (pixel units for GPU rendering).
 	public ImageGridLayout layout = IMAGE_GRID_JUSTIFIED;
+	/// How source images fit in their tile bounds.
 	public ImageGridFit fit = IMAGE_FIT_COVER;
+	/// Clip shape for grid thumbnails.
 	public ImageGridShape shape = IMAGE_SHAPE_RECT;
+	/// Width-to-height ratio used for a fixed-aspect cell.
 	public float cellAspect = 1.0f;
+	/// Vertical scroll offset into the content.
 	public float scrollY = 0.0f;
+	/// Requested size used when fitting grid tiles into a viewport.
 	public float targetTileSize = 180.0f;
+	/// Spacing between neighboring grid tiles.
 	public float gap = 6.0f;
+	/// Radius in pixels applied to rounded tile corners.
 	public float cornerRadiusPx = 5.0f;
+	/// Red component used when clearing the background.
 	public float bgRed = 0.08f;
+	/// Green component used when clearing the background.
 	public float bgGreen = 0.08f;
+	/// Blue component used when clearing the background.
 	public float bgBlue = 0.09f;
+	/// Source index of the selected image.
 	public int selectedItemIndex = -1;
+	/// Source index of the image under the pointer.
 	public int hoveredItemIndex = -1;
 
-	/* Screen-space rects of tiles drawn in the last frame (for O(visible) hit-testing). */
+	/// Screen-space rects of tiles drawn in the last frame (for O(visible) hit-testing).
 	public Vector<ImageGridTileRect> lastVisibleRects = [];
 
-	/* Screen-space rect of the active photo drawn in viewer mode (for overlays & interactive tools). */
+	/// Screen-space rect of the active photo drawn in viewer mode (for overlays & interactive tools).
 	public float lastViewerPhotoX = 0.0f;
+	/// Vertical origin of the last viewer photo rectangle.
 	public float lastViewerPhotoY = 0.0f;
+	/// Width of the last viewer photo rectangle.
 	public float lastViewerPhotoW = 0.0f;
+	/// Height of the last viewer photo rectangle.
 	public float lastViewerPhotoH = 0.0f;
 
+	/// Builds a grid renderer for a known target texture format and visible-instance budget.
 	class ImageGrid createForFormat(GPUDevice device, GPUTextureFormat targetFormat, int maxVisibleInstances = 2048) { return ImageGrid(device, targetFormat, maxVisibleInstances); }
 
-	/* Draws follow the surface's format() even when its first frame settles on
-	 * another format than it asked for. */
+	/// Draws follow the surface's format() even when its first frame settles on
+	/// another format than it asked for.
 	class ImageGrid createForSurface(GPUSurfaceRenderer surface, int maxVisibleInstances = 2048) { return ImageGrid(surface.device(), surface.format(), maxVisibleInstances); }
 
 	private ImageGrid(GPUDevice device, GPUTextureFormat format, int maxVisibleInstances = 2048) {
@@ -424,9 +488,10 @@ class ImageGrid {
 		self._previewPipeline = ImageGrid.previewPipeline(device, format);
 	}
 
-	/* Both draws blend straight alpha over what is below them. */
+	/// Both draws blend straight alpha over what is below them.
 	class GPURenderPipeline<imageGridVertex, imageGridPixel> gridPipeline(GPUDevice device, GPUTextureFormat format) { return GPURenderPipeline.create(device, imageGridVertex, imageGridPixel, GPURenderState().colorTarget(format, GPU_BLEND_ALPHA).cull(GPU_CULL_NONE)); }
 
+	/// Creates the typed preview pipeline for a device and target format.
 	class GPURenderPipeline<imagePreviewVertex, imagePreviewPixel> previewPipeline(GPUDevice device, GPUTextureFormat format) { return GPURenderPipeline.create(device, imagePreviewVertex, imagePreviewPixel, GPURenderState().colorTarget(format, GPU_BLEND_ALPHA).cull(GPU_CULL_NONE)); }
 
 	/* The target's format, which a surface may settle on only at its first frame. */
@@ -439,7 +504,7 @@ class ImageGrid {
 		self._format = format;
 	}
 
-	/* Runtime-mutable style & layout setters (zero texture re-upload or re-decode). */
+	/// Runtime-mutable style & layout setters (zero texture re-upload or re-decode).
 	public void setLayout(ImageGridLayout nextLayout) {
 		if (self.layout != nextLayout) {
 			self.layout = nextLayout;
@@ -447,6 +512,7 @@ class ImageGrid {
 		}
 	}
 
+	/// Selects a fixed cell aspect ratio for grid layout.
 	public void setFixedAspect(float aspect) {
 		float clamped = aspect < 0.25f ? 0.25f : (aspect > 4.0f ? 4.0f : aspect);
 		if (Math.fabs(self.cellAspect - clamped) > 0.0001f) {
@@ -455,12 +521,16 @@ class ImageGrid {
 		}
 	}
 
+	/// Selects the fit mode used when painting a photograph in a tile.
 	public void setFit(ImageGridFit nextFit) { self.fit = nextFit; }
 
+	/// Selects the clipping shape used for grid thumbnails.
 	public void setShape(ImageGridShape nextShape) { self.shape = nextShape; }
 
+	/// Sets the tile corner radius in backing pixels.
 	public void setCornerRadiusPx(float radiusPx) { self.cornerRadiusPx = radiusPx < 0.0f ? 0.0f : radiusPx; }
 
+	/// Changes the target tile dimension used to calculate the visible grid.
 	public void setTargetTileSize(float tileSizePx) {
 		float clamped = tileSizePx < 40.0f ? 40.0f : tileSizePx;
 		if (Math.fabs(self.targetTileSize - clamped) > 0.01f) {
@@ -469,6 +539,7 @@ class ImageGrid {
 		}
 	}
 
+	/// Updates the spacing between neighboring grid tiles.
 	public void setGap(float gapPx) {
 		float clamped = gapPx < 0.0f ? 0.0f : gapPx;
 		if (Math.fabs(self.gap - clamped) > 0.01f) {
@@ -477,6 +548,7 @@ class ImageGrid {
 		}
 	}
 
+	/// Invalidates cached tile positions before the next visible layout pass.
 	public void invalidateLayout() { self._layoutDirty = true; }
 
 	private float clampedAspect(IImageGridSource source, int itemIndex) {
@@ -640,12 +712,14 @@ class ImageGrid {
 		}
 	}
 
+	/// Computes the largest vertical offset for this data set and viewport.
 	public float maxScrollYFor(IImageGridSource source, Vector<int> visibleOrder, float viewportW, float viewportH) {
 		self.ensureLayout(source, visibleOrder, viewportW);
 		float maxY = self._docTotalH - viewportH;
 		return maxY > 0.0f ? maxY : 0.0f;
 	}
 
+	/// Looks up the item's tile rectangle in screen coordinates if it can be found.
 	public ImageGridTileRect? screenRectForItem(int itemIdx, IImageGridSource source, Vector<int> visibleOrder, float viewportW, float viewportH) {
 		self.ensureLayout(source, visibleOrder, viewportW);
 		float maxY = self._docTotalH - viewportH;
@@ -660,6 +734,7 @@ class ImageGrid {
 		return null;
 	}
 
+	/// Changes vertical scroll to reveal the requested source item.
 	public void scrollItemIntoView(int itemIdx, IImageGridSource source, Vector<int> visibleOrder, float viewportW, float viewportH) {
 		self.ensureLayout(source, visibleOrder, viewportW);
 		for (int pos = 0; pos < self._docCount; pos++) {
@@ -681,6 +756,7 @@ class ImageGrid {
 		if (self.scrollY > maxY) { self.scrollY = maxY; }
 	}
 
+	/// Adjusts scroll to keep a particular source item near the supplied vertical position.
 	public void anchorItemAtY(int itemIdx, float targetScreenY, IImageGridSource source, Vector<int> visibleOrder, float viewportW, float viewportH) {
 		self.ensureLayout(source, visibleOrder, viewportW);
 		for (int pos = 0; pos < self._docCount; pos++) {
@@ -697,8 +773,8 @@ class ImageGrid {
 	}
 
 	/* Compute visible tile instances from cached document layout; the next grid draw uploads them. */
-	/* Without a micro atlas every tile names its micro cell; with one, only
-	 * uploaded cells do, and the others draw the loading placeholder. */
+	/// Without a micro atlas every tile names its micro cell; with one, only
+	/// uploaded cells do, and the others draw the loading placeholder.
 	public int prepareVisibleGrid(IImageGridSource source, Vector<int> visibleOrder, ImageThumbnailAtlas thumbnailAtlas, float viewportW, float viewportH, ImageMicroAtlas? microAtlas = null) {
 		self.lastVisibleRects = [];
 		int total = visibleOrder.length;
@@ -768,11 +844,11 @@ class ImageGrid {
 		self.lastVisibleRects.push(ImageGridTileRect(itemIdx, x, y, w, h));
 	}
 
-	/* The micro atlas holds one cell per item, at the item's index: the
-	 * item's index when that cell is uploaded (or no atlas is given), else -1. */
+	/// The micro atlas holds one cell per item, at the item's index: the
+	/// item's index when that cell is uploaded (or no atlas is given), else -1.
 	class int microSlotOf(ImageMicroAtlas? microAtlas, int itemIdx) { return microAtlas == null || microAtlas.hasSlot(itemIdx) ? itemIdx : -1; }
 
-	/* A plain tile: not selected, flagged, dimmed or hovered. */
+	/// A plain tile: not selected, flagged, dimmed or hovered.
 	class ImageGridTile tile(float x, float y, float w, float h, int microSlot, int thumbnailSlot, float aspect) {
 		ImageGridTile tile;
 		tile.rect = Float4(x, y, w, h);
@@ -785,6 +861,7 @@ class ImageGrid {
 		return tile;
 	}
 
+	/// Returns the item under a point in the last prepared visible layout.
 	public int hitTest(float x, float y) {
 		for (int i = 0; i < self.lastVisibleRects.length; i++) {
 			var r = self.lastVisibleRects.get(i);
@@ -795,6 +872,7 @@ class ImageGrid {
 		return -1;
 	}
 
+	/// Finds the visible item nearest the supplied screen point.
 	public int nearestVisibleItem(float x, float y) {
 		int hit = self.hitTest(x, y);
 		if (hit >= 0) { return hit; }
@@ -832,8 +910,8 @@ class ImageGrid {
 		return params;
 	}
 
-	/* A rectangle of the viewer in viewport pixels from the top-left, as the
-	 * preview pipeline's clip-space edges. */
+	/// A rectangle of the viewer in viewport pixels from the top-left, as the
+	/// preview pipeline's clip-space edges.
 	class ImagePreviewParams previewParams(float x0, float y0, float drawW, float drawH, float viewportW, float viewportH, int mode, float alpha) {
 		ImagePreviewParams params;
 		params.destination = Float4((x0 / viewportW) * 2.0f - 1.0f, 1.0f - (y0 / viewportH) * 2.0f, ((x0 + drawW) / viewportW) * 2.0f - 1.0f, 1.0f - ((y0 + drawH) / viewportH) * 2.0f);
@@ -848,6 +926,7 @@ class ImageGrid {
 		return params;
 	}
 
+	/// Renders the visible thumbnails into a caller-supplied GPU texture.
 	public int renderGridOffscreen(GPUTexture2D target, IImageGridSource source, Vector<int> visibleOrder, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas) {
 		float w = (float)target.width();
 		float h = (float)target.height();
@@ -865,6 +944,7 @@ class ImageGrid {
 		return count;
 	}
 
+	/// Draws the visible thumbnail set to a presentation surface.
 	public int renderGridToSurface(GPUSurfaceRenderer surface, IImageGridSource source, Vector<int> visibleOrder, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, float viewportW, float viewportH) {
 		int count = self.prepareVisibleGrid(source, visibleOrder, thumbnailAtlas, viewportW, viewportH, microAtlas);
 		if (count <= 0) { return 0; }
@@ -918,7 +998,7 @@ class ImageGrid {
 		tiles.set(slot, tile);
 	}
 
-	/* Render the direct-manipulation multi-panel pager (live grid behind translucent backdrop + prev/current/next). */
+	/// Render the direct-manipulation multi-panel pager (live grid behind translucent backdrop + prev/current/next).
 	public ImageTileTier renderViewerPagerToSurface(GPUSurfaceRenderer surface, IImageGridSource source, Vector<int> visibleOrder, MediaPagerInteraction pager, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, ImagePreviewCache previewCache, float viewportW, float viewportH, int overrideItemIdx = -1, GPUTexture2D? overrideTex = null) {
 		int total = visibleOrder.length;
 		if (total <= 0) { return IMAGE_TILE_MICRO; }
@@ -1003,7 +1083,7 @@ class ImageGrid {
 		return curFb == 0 ? IMAGE_TILE_PREVIEW : (thumbnailAtlas.lookupSlot(curItem) >= 0 ? IMAGE_TILE_THUMBNAIL : IMAGE_TILE_MICRO);
 	}
 
-	/* Render the auto-hiding Dock-style bottom filmstrip scrubber (frosted pill/bar + one-draw thumbnails). */
+	/// Render the auto-hiding Dock-style bottom filmstrip scrubber (frosted pill/bar + one-draw thumbnails).
 	public void renderScrubberToSurface(GPUSurfaceRenderer surface, IImageGridSource source, Vector<int> visibleOrder, FilmstripScrubber scrubber, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, float viewportW, float viewportH, double scale) {
 		if (!scrubber.enabled || visibleOrder.length <= 1 || viewportW <= 1.0f || viewportH <= 1.0f) { return; }
 		double s = scale > 0.5 ? scale : 1.0;
@@ -1044,6 +1124,7 @@ class ImageGrid {
 		surface.pass().draw(self._gridPipeline, 6, count, params, buffer, microAtlas.texture, thumbnailAtlas.texture);
 	}
 
+	/// Draws one image using the best available cached tier on a presentation surface.
 	public ImageTileTier renderSinglePreviewToSurface(GPUSurfaceRenderer surface, IImageGridSource source, int itemIdx, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, ImagePreviewCache previewCache, float viewportW, float viewportH) {
 		self.drawInto(surface.format());
 		float ar = self.aspectForItem(source, itemIdx, previewCache);
@@ -1061,6 +1142,7 @@ class ImageGrid {
 		return thumbnailAtlas.lookupSlot(itemIdx) >= 0 ? IMAGE_TILE_THUMBNAIL : IMAGE_TILE_MICRO;
 	}
 
+	/// Draws one preview into the supplied texture and returns the tier used.
 	public ImageTileTier renderPreviewOffscreen(GPUTexture2D target, IImageGridSource source, int itemIdx, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, ImagePreviewCache previewCache) {
 		float viewportW = (float)target.width();
 		float viewportH = (float)target.height();
@@ -1099,6 +1181,7 @@ class ImageGrid {
 		return thumbnailAtlas.lookupSlot(itemIdx) >= 0 ? IMAGE_TILE_THUMBNAIL : IMAGE_TILE_MICRO;
 	}
 
+	/// Releases the grid's pipelines and instance resources.
 	public void close() {
 		self._gridPipeline.close();
 		self._previewPipeline.close();

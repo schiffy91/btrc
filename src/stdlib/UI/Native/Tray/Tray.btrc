@@ -1,3 +1,9 @@
+//! Creates desktop tray icons with the macOS AppKit or Linux status-notifier provider.
+//!
+//! @platform windows unsupported No Windows tray provider is registered.
+//! @platform ios unsupported The package has no iOS status-item provider.
+//! @platform android unsupported The package has no Android notification-area provider.
+
 /* btrc standard library — Tray
  *
  * SystemTray builds the portable TrayModel and shows it through the ITray the
@@ -7,62 +13,102 @@
 import Library.UI.Native.Tray.ITray;
 import Library.UI.Native.Tray.TrayModel;
 
+/// Presents a tray model through the installed desktop provider and drives its menu actions.
+///
+/// @example Show and close a desktop tray icon
+/// ```btrc no-run
+/// #if (defined(__APPLE__) && TARGET_OS_OSX) || (defined(__linux__) && !defined(__ANDROID__))
+/// import Library.UI.Native.Tray.Tray;
+/// import Library.UI.Native.Tray.TrayModel;
+/// #endif
+///
+/// int main() {
+/// #if (defined(__APPLE__) && TARGET_OS_OSX) || (defined(__linux__) && !defined(__ANDROID__))
+///     var tray = SystemTray("Clock").tip("Local time").item("Quit", TraySignal.quit());
+///     tray.show();
+///     tray.pump(0);
+///     tray.close();
+/// #endif
+///     return 0;
+/// }
+/// ```
 class SystemTray {
+	/// Mutable tray configuration used to create the native icon and menu.
 	public Tray model;
 	private ITray? _provider;
 
+	/// Starts configuring a tray icon and menu with the supplied title.
 	public SystemTray(string title) { self.model = Tray(title); }
 
+	/// Uses an existing tray model as the configuration for a desktop tray.
 	class SystemTray fromTray(Tray tray) { var result = SystemTray(tray.title); result.model = tray; return result; }
 
+	/// Configures the file used as the normal tray icon.
 	public SystemTray icon(string path) { self.model.icon(path); return self; }
 
+	/// Sets the hover text displayed for the tray icon.
 	public SystemTray tip(string text) { self.model.tip(text); return self; }
 
+	/// Sets the command invoked by a primary click.
 	public SystemTray onClick(string command) { self.model.onClick(command); return self; }
 
+	/// Adds a labeled command to the tray menu.
 	public SystemTray item(string label, string command) { self.model.item(label, command); return self; }
 
+	/// Adds a checked item whose state command exits zero when checked.
 	public SystemTray checkItem(string label, string command, string stateCommand) { self.model.checkItem(label, command, stateCommand); return self; }
 
+	/// Adds a radio item whose state command determines its selection.
 	public SystemTray radioItem(string label, string command, string stateCommand) { self.model.radioItem(label, command, stateCommand); return self; }
 
+	/// Adds a status row whose label can be refreshed from command output.
 	public SystemTray status(string label, string command, string attentionCommand = "") { self.model.status(label, command, attentionCommand); return self; }
 
+	/// Adds a command whose successful exit requests attention.
 	public SystemTray attention(string command) { self.model.attention(command); return self; }
 
+	/// Selects the alternate icon displayed while an attention condition holds.
 	public SystemTray attentionIcon(string path) { self.model.attentionIcon(path); return self; }
 
+	/// Appends a configured tray row to the model.
 	public SystemTray add(TrayItem item) { self.model.add(item); return self; }
 
+	/// Adds a labeled submenu using the supplied child tray model.
 	public SystemTray submenu(string label, Tray menu) { self.model.submenu(label, menu); return self; }
 
+	/// Reports whether a native tray provider is currently attached.
 	public bool available() { return self._provider != null; }
 
-	/* Create the native item and menu once; native failure throws. */
+	/// Create the native item and menu once; native failure throws.
 	public void show() { if (self._provider == null) { self._provider = TrayProvider.create(self.model); } }
 
+	/// Services native tray events for up to the requested timeout in milliseconds.
 	public bool pump(int timeoutMs) { return self._provider != null && self._provider.pump(timeoutMs); }
 
+	/// Refreshes checked and radio state from the configured commands.
 	public void refreshCheckItems() { if (self._provider != null) { self._provider.refreshCheckItems(); } }
 
-	/* Change the icon or the tooltip of a tray that may already be shown. Saying the same again costs nothing. */
+	/// Change the icon or the tooltip of a tray that may already be shown. Saying the same again costs nothing.
 	public void setIcon(string path) {
 		if (path == self.model.iconPath) { return; }
 		self.model.icon(path);
 		if (self._provider != null) { self._provider.setIcon(path); }
 	}
 
+	/// Changes the text displayed when the pointer hovers over the tray icon.
 	public void setTip(string text) {
 		if (text == self.model.tooltip) { return; }
 		self.model.tip(text);
 		if (self._provider != null) { self._provider.setTip(text); }
 	}
 
+	/// Shows the configured tray and runs its native event loop.
 	public void run() { self.show(); if (self._provider != null) { self._provider.run(); } }
 
+	/// Asks the running tray provider to exit its loop.
 	public void quit() { if (self._provider != null) { self._provider.quit(); } }
 
+	/// Releases the active tray provider and its native resources.
 	public void close() { if (self._provider != null) { self._provider.close(); self._provider = null; } }
 
 	public void __del__() { self.close(); }

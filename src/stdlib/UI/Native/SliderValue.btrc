@@ -1,8 +1,20 @@
+//! Validates finite ranges and computes the stepped values presented by native sliders.
+
 /* Private authoritative slider value shared by native desktop providers.
  * Native controls project this state; they never supply model readback. */
 import Library.Core.Math;
 import Library.UI.Native.ControlEvents;
 
+/// Validated slider limits and stepped value with separate revisions for model and range changes.
+///
+/// @example Read the stepped value and current range
+/// ```btrc
+/// import Library.UI.Native.SliderValue;
+///
+/// var model = SliderValue.fromIntervals(0.0, 1.0, 4);
+/// model.setValue(0.48);
+/// if (model.value() != 0.5 || model.range().step != 0.25) { return 1; }
+/// ```
 class SliderValue {
 	private double _minimum;
 	private double _maximum;
@@ -11,6 +23,7 @@ class SliderValue {
 	private long long _modelRevision = 1LL;
 	private long long _rangeRevision = 1LL;
 
+	/// Validates the range and initial value, then snaps the value to the permitted step.
 	public SliderValue(double minimum, double maximum, double step, double value) {
 		SliderValue.validate(minimum, maximum, step);
 		SliderValue.validateValue(minimum, maximum, value);
@@ -18,6 +31,11 @@ class SliderValue {
 		self._value = SliderValue.snap(minimum, maximum, step, value);
 	}
 
+	/// Builds a slider at its minimum using the requested number of equal intervals. Zero intervals select continuous values.
+	///
+	/// @param intervals number of equal intervals, or zero for continuous input
+	/// @returns a slider initialized at its minimum
+	/// @throws when bounds or intervals are invalid or the computed step cannot advance the range
 	class SliderValue fromIntervals(double minimum, double maximum, int intervals) {
 		SliderValue.validate(minimum, maximum, 0.0);
 		if (intervals < 0) { throw "Invalid native slider interval count"; }
@@ -27,15 +45,18 @@ class SliderValue {
 		return SliderValue(minimum, maximum, step, minimum);
 	}
 
+	/// Throws for nonfinite or reversed bounds, a negative step or a step too small to advance the range.
 	class void validate(double minimum, double maximum, double step) {
 		if (!Math.isFinite(minimum) || !Math.isFinite(maximum) || !Math.isFinite(step) || maximum < minimum || step < 0.0 || !Math.isFinite(maximum - minimum)) { throw "Invalid native slider range"; }
 		if (maximum > minimum && step > 0.0 && (minimum + step == minimum || maximum - step == maximum)) { throw "Native slider step cannot advance its range"; }
 	}
 
+	/// Throws for a nonfinite value or a value outside the inclusive slider limits.
 	class void validateValue(double minimum, double maximum, double value) {
 		if (!Math.isFinite(value) || value < minimum || value > maximum) { throw "Native slider value is out of range"; }
 	}
 
+	/// Rounds a value to an allowed step while preserving both endpoint values.
 	class double snap(double minimum, double maximum, double step, double value) {
 		if (minimum == maximum) { return minimum; }
 		if (step == 0.0 || value == maximum || value == minimum) { return value; }
@@ -48,20 +69,26 @@ class SliderValue {
 		return value - lower < upper - value ? lower : upper;
 	}
 
+	/// Returns a snapshot of the slider limits and step.
 	public SliderRange range() {
 		var result = SliderRange();
 		result.minimum = self._minimum; result.maximum = self._maximum; result.step = self._step;
 		return result;
 	}
 
+	/// Numeric value at the time of the interaction.
 	public double value() { return self._value; }
 
+	/// Reports whether the minimum and maximum coincide.
 	public bool inert() { return self._minimum == self._maximum; }
 
+	/// Current revision of the slider's model, incremented by programmatic changes.
 	public long long modelRevision() { return self._modelRevision; }
 
+	/// Revision incremented when the slider's limits or step change.
 	public long long rangeRevision() { return self._rangeRevision; }
 
+	/// Replaces the range and value together after validation.
 	public bool setRangeValue(double minimum, double maximum, double step, double value) {
 		SliderValue.validate(minimum, maximum, step);
 		SliderValue.validateValue(minimum, maximum, value);
@@ -74,12 +101,13 @@ class SliderValue {
 		return true;
 	}
 
+	/// Replaces the slider limits and step, clamping the current value to the new bounds.
 	public bool setRange(double minimum, double maximum, double step) {
 		SliderValue.validate(minimum, maximum, step);
 		return self.setRangeValue(minimum, maximum, step, Math.maxDouble(minimum, Math.minDouble(maximum, self._value)));
 	}
 
-	/* Native interaction changes the value without publishing a new model. */
+	/// Native interaction changes the value without publishing a new model.
 	public bool setUserValue(double value) {
 		SliderValue.validateValue(self._minimum, self._maximum, value);
 		double next = SliderValue.snap(self._minimum, self._maximum, self._step, value);
@@ -87,5 +115,6 @@ class SliderValue {
 		self._value = next; return true;
 	}
 
+	/// Sets the value represented by this control.
 	public bool setValue(double value) { return self.setRangeValue(self._minimum, self._maximum, self._step, value); }
 }

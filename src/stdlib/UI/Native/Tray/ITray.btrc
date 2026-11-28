@@ -1,15 +1,35 @@
-/* The contract every platform tray implements. A tray is live from
- * construction: it shows the item and menu or throws. pump and run throw the
- * tray's terminal failure (a lost native connection, a failed command queue)
- * instead of returning normally; close is idempotent. setIcon and setTip
- * change what a shown tray displays, for a tray that reports a state. */
+//! Native event loop for desktop tray icon updates, menu state and shutdown.
 
+/// The contract every platform tray implements. A tray is live from
+/// construction: it shows the item and menu or throws. pump and run throw the
+/// tray's terminal failure (a lost native connection, a failed command queue)
+/// instead of returning normally; close is idempotent. setIcon and setTip
+/// change what a shown tray displays, for a tray that reports a state.
+///
+/// @example Service a live tray without owning the main loop
+/// ```btrc
+/// import Library.UI.Native.Tray.ITray;
+///
+/// bool serviceTray(ITray tray) {
+///     tray.refreshCheckItems();
+///     return tray.pump(0);
+/// }
+///
+/// int main() { return 0; }
+/// ```
 interface ITray {
+	/// Services native tray events for up to the requested timeout in milliseconds.
 	bool pump(int timeoutMs);
+	/// Refreshes checked and radio state from the configured commands.
 	void refreshCheckItems();
+	/// Changes the icon displayed by the native tray provider.
 	void setIcon(string path);
+	/// Changes the text displayed when the pointer hovers over the tray icon.
 	void setTip(string text);
+	/// Runs the provider's tray event loop.
 	void run();
+	/// Requests that the native tray loop exit.
 	void quit();
+	/// Releases native tray menus, icon and event sources.
 	void close();
 }

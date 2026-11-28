@@ -1,37 +1,72 @@
+//! Maintains a native option model and reports changes, commits and cancellations by stable key.
+
 import Library.Interop.Callback;
 import Library.UI.Native.ControlEvents;
 import Library.UI.Native.IView;
 import Library.Core.Collections.Vector;
 
-/* Typography limit every provider enforces rather than clipping text. */
+/// Typography limit every provider enforces rather than clipping text.
 class SelectTypography {
-	/* The largest font a selection's bezel holds. */
+	/// The largest font a selection's bezel holds.
 	class double maximumSize() { return 20.0; }
 }
 
-/* Selection is keyed by an owning model snapshot; keys remain stable across
- * reordering and titles need not be unique. Index methods are the D24 shim over
- * that snapshot. An empty list selects -1. Model setters never synthesize USER
- * events; replacement ends an active interaction with one MODEL cancel.
- * Fonts above SelectTypography.maximumSize() points are rejected. */
+/// Selection is keyed by an owning model snapshot; keys remain stable across
+/// reordering and titles need not be unique. Index methods are the D24 shim over
+/// that snapshot. An empty list selects -1. Model setters never synthesize USER
+/// events; replacement ends an active interaction with one MODEL cancel.
+/// Fonts above SelectTypography.maximumSize() points are rejected.
+///
+/// @example Choose an item by index
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var select = GUI.createSelect();
+/// select.setItems(["Small", "Large"], 0);
+/// select.setSelectedIndex(1);
+/// if (select.selectedTitle() != "Large") { return 1; }
+/// GUI.close();
+/// ```
 interface ISelect extends IView {
+	/// Replaces the selector's options, selection key and availability state.
 	void setOptions(SelectModel model);
+	/// Returns the selector's current option model.
 	SelectModel optionsState();
+	/// Stable key of the selected option, or null when none is selected.
 	string? selectedKey();
+	/// Selects the option identified by its stable key.
 	void setSelectedKey(string? key);
+	/// Registers a scoped callback for changes to the current choice.
 	ICallbackRegistration onChanged(ISelectionControlEventHandler handler, CallbackScope owner);
+	/// Registers a scoped receiver for committed user interactions.
 	ICallbackRegistration onCommit(ISelectionControlEventHandler handler, CallbackScope owner);
+	/// Registers a scoped receiver for cancelled user interactions.
 	ICallbackRegistration onCancel(ISelectionControlEventHandler handler, CallbackScope owner);
+	/// Replaces the selector's ordered item titles.
 	void setItems(Vector<string> titles, int selectedIndex);
+	/// Number of items in the current source or display order.
 	int itemCount();
+	/// Index of the current choice, or -1 when none is selected.
 	int selectedIndex();
+	/// Sets whether an item index can be chosen.
 	void setItemEnabled(int index, bool enabled);
+	/// Reports whether the indexed item can be chosen.
 	bool isItemEnabled(int index);
+	/// Selects an option by its position in the current model.
 	void setSelectedIndex(int index);
+	/// Returns the displayed title of the current selection.
 	string selectedTitle();
+	/// Sets whether the control can accept user interaction.
 	void setEnabled(bool enabled);
+	/// Sets the control's font size in points, subject to the provider's supported range.
 	void setFont(double size);
+	/// Reports whether the control's model permits interaction.
 	bool isEnabled();
 }
 
-interface ISelectionControlEventHandler { void selectionEvent(SelectionControlEvent event); }
+/// Receives a native selector's option transition.
+interface ISelectionControlEventHandler {
+	/// Receives the candidate and accepted values of a native selection interaction.
+	void selectionEvent(SelectionControlEvent event);
+}

@@ -1,0 +1,4 @@
+//! Embedded browser provider installation for native web views.
+//!
+//! Call EmbeddedWeb.create after GUI.initialize. On Linux the optional
+//! engine must be available to load and present a page.

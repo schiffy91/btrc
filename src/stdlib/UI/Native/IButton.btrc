@@ -1,51 +1,82 @@
+//! Button appearance, activation and scoped action registration for native providers.
+
 import Library.UI.Native.IView;
 import Library.Interop.Callback;
 
-interface IButtonAction { void invoke(); }
+/// Receives a button activation through the callback registration.
+interface IButtonAction {
+	/// Handles delivery of an accepted button activation.
+	void invoke();
+}
 
-/* Typography limits every provider enforces rather than clipping text. */
+/// Typography limits every provider enforces rather than clipping text.
 class ButtonTypography {
-	/* The largest font a bordered button's bezel holds. */
+	/// The largest font a bordered button's bezel holds.
 	class double borderedMaximumSize() { return 20.0; }
 
-	/* The largest font any button accepts. */
+	/// The largest font any button accepts.
 	class double maximumSize() { return 512.0; }
 }
 
-/* Setters publish model state without synthesizing user actions. activate()
- * uses native control tracking and returns false when the control is disabled.
- * onAction registers one queued receiver in an independently owned scope.
- * Cancel before replacement; cancellation/close discards queued old actions.
- * Delivery follows its native callback on the application UI executor, which
- * rechecks effective eligibility. A queued click for an ineligible target is
- * discarded with the ineligible disposition and is never replayed or cancelled.
- * Providers reject unsupported typography rather than clipping it: bordered
- * buttons support up to ButtonTypography.borderedMaximumSize() points and
- * borderless buttons up to ButtonTypography.maximumSize().
- * setSystemSymbol takes an SF Symbols name. The portable vocabulary every
- * provider draws is gearshape, chevron.left, chevron.right, play.fill,
- * pause.fill, stop.fill, waveform, folder, paintbrush, metronome, repeat,
- * speaker.wave.2.fill, speedometer, line.3.horizontal.decrease, xmark,
- * magnifyingglass, tuningfork and quote.bubble; a name the provider cannot
- * draw throws "Native button system symbol is unavailable". */
+/// Setters publish model state without synthesizing user actions. activate()
+/// uses native control tracking and returns false when the control is disabled.
+/// onAction registers one queued receiver in an independently owned scope.
+/// Cancel before replacement; cancellation/close discards queued old actions.
+/// Delivery follows its native callback on the application UI executor, which
+/// rechecks effective eligibility. A queued click for an ineligible target is
+/// discarded with the ineligible disposition and is never replayed or cancelled.
+/// Providers reject unsupported typography rather than clipping it: bordered
+/// buttons support up to ButtonTypography.borderedMaximumSize() points and
+/// borderless buttons up to ButtonTypography.maximumSize().
+/// setSystemSymbol takes an SF Symbols name. The portable vocabulary every
+/// provider draws is gearshape, chevron.left, chevron.right, play.fill,
+/// pause.fill, stop.fill, waveform, folder, paintbrush, metronome, repeat,
+/// speaker.wave.2.fill, speedometer, line.3.horizontal.decrease, xmark,
+/// magnifyingglass, tuningfork and quote.bubble; a name the provider cannot
+/// draw throws "Native button system symbol is unavailable".
+///
+/// @example Configure a native toolbar button
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var button = GUI.createButton("Settings");
+/// button.setSystemSymbol("gearshape");
+/// button.setToolTip("Open settings");
+/// GUI.close();
+/// ```
 interface IButton extends IView {
+	/// Title shown to the user.
 	string title();
+	/// Updates the native title displayed to the user.
 	void setTitle(string title);
+	/// Reports whether the control's model permits interaction.
 	bool isEnabled();
+	/// Sets whether the control can accept user interaction.
 	void setEnabled(bool enabled);
+	/// Sets the control's font size in points, subject to the provider's supported range.
 	void setFont(double size);
+	/// Selects centered alignment for the control's text.
 	void setCentered(bool centered);
+	/// Selects a named system symbol. The provider reports an error for unsupported names.
 	void setSystemSymbol(string name);
-	/* Native hover help; an empty string removes it. */
+	/// Native hover help; an empty string removes it.
 	void setToolTip(string text);
 
-	/* The hover help text last set; empty when none. */
+	/// The hover help text last set; empty when none.
 	string toolTip();
+	/// Sets the button's selection state.
 	void setSelected(bool selected);
+	/// Reports whether the control is selected.
 	bool isSelected();
+	/// Selects whether the button draws its normal background.
 	void setTransparent(bool transparent);
+	/// Selects whether the button displays a native border.
 	void setBordered(bool bordered);
+	/// Discards button activations waiting for delivery.
 	void cancelPendingActions();
+	/// Attempts native button activation. Returns false for a disabled control.
 	bool activate();
+	/// Registers a queued activation handler owned by the callback scope.
 	ICallbackRegistration onAction(IButtonAction action, CallbackScope scope);
 }

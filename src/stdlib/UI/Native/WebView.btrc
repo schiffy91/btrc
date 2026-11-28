@@ -1,14 +1,30 @@
+//! Creates a view using the active native web engine. Linux users install the optional embedded-web provider before opening the view.
+
 import Library.UI.Native.IWebView;
 
-/* Web views are made here, not by GUI: a program that shows none does not
- * link the platform's web engine. GUI must be initialized first; the view is
- * then attached and closed like any other. On Linux, install the embedded-web
- * package with EmbeddedWeb.install() before creating the first web view.
- *
- *     import Library.UI.Native.WebView;
- *     var page = WebView.create();
- *     page.load(WebBundle.fromDirectory("ui"), "index.html");
- */
+/// Web views are made here, not by GUI: a program that shows none does not
+/// link the platform's web engine. GUI must be initialized first; the view is
+/// then attached and closed like any other. On Linux, install the embedded-web
+/// package with EmbeddedWeb.install() before creating the first web view.
+///
+/// import Library.UI.Native.WebView;
+/// var page = WebView.create();
+/// page.load(WebBundle.fromDirectory("ui"), "index.html");
+///
+/// @example Load a page from the application bundle
+/// ```btrc no-run
+/// import Library.UI.Native.IWebView;
+/// import Library.UI.Native.Native;
+/// import Library.UI.Native.WebView;
+/// import Library.UI.Native.WebView.EmbeddedWeb;
+///
+/// GUI.initialize();
+/// EmbeddedWeb.install();
+/// var web = WebView.create();
+/// web.load(WebBundle.fromDirectory("ui"), "index.html");
+/// GUI.close();
+/// ```
 class WebView {
+	/// Creates an embedded web view using the target's configured provider.
 	class IWebView create() { return WebViewProvider.create(); }
 }

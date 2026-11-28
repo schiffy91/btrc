@@ -1,3 +1,5 @@
+//! Draws deterministic text runs to straight-alpha RGBA images for software painting.
+
 /* Text runs as transparent Library.Image rasters.
  *
  * Painters that compose their own images (rulers, meters, note charts) draw
@@ -12,20 +14,32 @@ import Library.UI.Canvas.Render;
 import Library.UI.Canvas.Text;
 import Library.UI.Canvas.Typography;
 
+/// Bounds, tints and composites rasterized text for a canvas frame.
+///
+/// @example Paint a canvas label to an image
+/// ```btrc
+/// import Library.UI.Canvas.Element;
+/// import Library.UI.Canvas.Typography;
+/// import Library.UI.Canvas.TextRaster;
+///
+/// var label = UITextRaster.rasterize(UITypography(), "Ready", 14, 18, 400, UIColor(255, 255, 255));
+/// if (label.width <= 0) { return 1; }
+/// ```
 class UITextRaster {
+	/// Maximum input byte count accepted for text rasterization.
 	class int maximumBytes() { return UITypography.rasterMaximumBytes(); }
 
-	/* Cut a run at a scalar boundary so it fits the provider's byte bound; a
-	 * malformed byte ends the run there. */
+	/// Cut a run at a scalar boundary so it fits the provider's byte bound; a
+	/// malformed byte ends the run there.
 	class string bounded(string value) { return UIText.prefix(value, UITextRaster.maximumBytes()); }
 
-	/* Tint a white straight-alpha raster in place: rgb from the colour, alpha
-	 * scaled by the colour's alpha. */
+	/// Tint a white straight-alpha raster in place: rgb from the colour, alpha
+	/// scaled by the colour's alpha.
 	class void tint(Image image, UIColor color) { image.tintCoverage(color.rgba()); }
 
-	/* The deterministic raster: the 5x7 glyph run's own width (one advance per
-	 * scalar at the scaled size) by the scaled line height. measure() still
-	 * validates the run. */
+	/// The deterministic raster: the 5x7 glyph run's own width (one advance per
+	/// scalar at the scaled size) by the scaled line height. measure() still
+	/// validates the run.
 	class Image rasterize(UITypography typography, string value, int fontSize, int lineHeight, int fontWeight, UIColor color, float backingScale = 1.0f) {
 		string run = UITextRaster.bounded(value);
 		typography.measure(run, fontSize, lineHeight, fontWeight);
@@ -45,7 +59,7 @@ class UITextRaster {
 		return image;
 	}
 
-	/* Straight-alpha "over" of a raster onto a canvas; keeps the canvas's own
-	 * transparency, unlike the frame compositor. */
+	/// Straight-alpha "over" of a raster onto a canvas; keeps the canvas's own
+	/// transparency, unlike the frame compositor.
 	class void blit(Image target, Image source, int left, int top) { target.compositeImage(source, left, top); }
 }

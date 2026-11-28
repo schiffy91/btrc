@@ -1,30 +1,35 @@
+//! Parses portable keyboard shortcuts and dispatches matching keyboard events to application action IDs.
+
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.System.Platform;
 import Library.UI.Native.App;
 import Library.UI.Native.IWindow;
 
-/* One key with exactly these modifiers held. Text names a chord as
- * modifiers and a key joined by '+', in any case: "Primary+Shift+Z",
- * "Ctrl+Alt+Delete", "Cmd+,". Modifiers are Shift, Ctrl (Control), Alt
- * (Option, Opt), Cmd (Command, Super, Meta) and Primary, which is Cmd on
- * Apple targets and Ctrl elsewhere. Keys are the letters, the digits, Escape
- * (Esc), Enter (Return), Space, Tab, Backspace, Delete, Home, End, PageUp,
- * PageDown, Left, Right, Up, Down, and the characters [ ] - = , . / */
+/// One key with exactly these modifiers held. Text names a chord as
+/// modifiers and a key joined by '+', in any case: "Primary+Shift+Z",
+/// "Ctrl+Alt+Delete", "Cmd+,". Modifiers are Shift, Ctrl (Control), Alt
+/// (Option, Opt), Cmd (Command, Super, Meta) and Primary, which is Cmd on
+/// Apple targets and Ctrl elsewhere. Keys are the letters, the digits, Escape
+/// (Esc), Enter (Return), Space, Tab, Backspace, Delete, Home, End, PageUp,
+/// PageDown, Left, Right, Up, Down, and the characters [ ] - = , . /
 class KeyChord {
+	/// Portable key identity used for keyboard dispatch.
 	public AppKeyCode key;
+	/// Modifier keys held when this event was captured.
 	public AppKeyModifiers modifiers;
 
+	/// Combines a portable key with optional modifier keys to form a shortcut.
 	public KeyChord(AppKeyCode key, AppKeyModifiers? modifiers = null) {
 		if (key == APP_KEY_UNKNOWN) { throw "A key chord needs a key"; }
 		self.key = key;
 		self.modifiers = modifiers == null ? AppKeyModifiers(false, false, false, false) : modifiers;
 	}
 
-	/* The modifier menus and shortcuts lead with on this target. */
+	/// The modifier menus and shortcuts lead with on this target.
 	class bool primaryIsCommand() { return Platform.isApple(); }
 
-	/* A press or a repeat of the key with exactly the chord's modifiers. */
+	/// A press or a repeat of the key with exactly the chord's modifiers.
 	public bool matches(AppKeyboardEvent event) {
 		if (event.action == APP_KEY_RELEASED || event.key != self.key) { return false; }
 		var held = event.modifiers;
@@ -32,9 +37,10 @@ class KeyChord {
 		return held.shift == wanted.shift && held.control == wanted.control && held.alt == wanted.alt && held.command == wanted.command;
 	}
 
+	/// Compares the stored components for equality.
 	public bool equals(KeyChord other) { return other != null && other.key == self.key && other.modifiers.shift == self.modifiers.shift && other.modifiers.control == self.modifiers.control && other.modifiers.alt == self.modifiers.alt && other.modifiers.command == self.modifiers.command; }
 
-	/* Canonical text: Ctrl, Alt, Shift, Cmd, then the key. */
+	/// Canonical text: Ctrl, Alt, Shift, Cmd, then the key.
 	public string toString() {
 		Vector<string> parts = [];
 		if (self.modifiers.control) { parts.push("Ctrl"); }
@@ -45,6 +51,7 @@ class KeyChord {
 		return Strings.join(parts, "+");
 	}
 
+	/// Parses a textual modifier and key combination into a chord.
 	class KeyChord parse(string text) {
 		if (text == null || text.trim().isEmpty()) { throw "Key chord text is empty"; }
 		string remaining = text.trim();
@@ -70,14 +77,17 @@ class KeyChord {
 		return KeyChord(key, AppKeyModifiers(shift, control, alt, command));
 	}
 
+	/// Returns the canonical names recognized by the key chord parser.
 	class Vector<string> keyNames() { return ["", "Escape", "Enter", "Space", "Left", "Right", "Up", "Down", "Tab", "Backspace", "A", "D", "S", "W", "LeftShift", "RightShift", "LeftAlt", "RightAlt", "C", "V", "X", "Home", "End", "Delete", "Z", "Q", "[", "]", "B", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "R", "T", "U", "Y", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "=", ",", ".", "/", "PageUp", "PageDown"]; }
 
+	/// Returns the canonical text spelling of a portable key.
 	class string keyName(AppKeyCode key) {
 		var names = KeyChord.keyNames();
 		int index = (int)key;
 		return index > 0 && index < names.length ? names.get(index) : "";
 	}
 
+	/// Looks up a portable key by its textual name.
 	class AppKeyCode keyNamed(string name) {
 		string wanted = name.toLower();
 		if (wanted == "esc") { return APP_KEY_ESCAPE; }
@@ -93,25 +103,40 @@ class KeyChord {
 	}
 }
 
-/* A chord's action, for IKeyChordHandler. */
-interface IKeyChordHandler { void chord(int action, AppKeyboardEvent event); }
+/// A chord's action, for IKeyChordHandler.
+interface IKeyChordHandler {
+	/// Receives the bound action ID and keyboard event that matched the shortcut.
+	void chord(int action, AppKeyboardEvent event);
+}
 
-/* Configurable shortcuts: actions (the caller's numbers) bound to chords.
- * A chord belongs to one action at a time, so binding it again moves it;
- * an action can have several chords. As a window's key handler it calls
- * its IKeyChordHandler for the first chord a key press matches and
- * consumes that press. Repeats count only for chords bound with
- * `repeats`. */
+/// Configurable shortcuts: actions (the caller's numbers) bound to chords.
+/// A chord belongs to one action at a time, so binding it again moves it;
+/// an action can have several chords. As a window's key handler it calls
+/// its IKeyChordHandler for the first chord a key press matches and
+/// consumes that press. Repeats count only for chords bound with
+/// `repeats`.
+///
+/// @example Bind a portable save shortcut
+/// ```btrc
+/// import Library.UI.Native.KeyChords;
+///
+/// var shortcuts = KeyChordMap();
+/// shortcuts.bindText(1, "Primary+S");
+/// if (shortcuts.length() != 1) { return 1; }
+/// ```
 class KeyChordMap implements IWindowKeyHandler {
 	private Vector<KeyChord> _chords = [];
 	private Vector<int> _actions = [];
 	private Vector<bool> _repeats = [];
 	private IKeyChordHandler? _handler;
 
+	/// Starts an empty shortcut map with an optional action receiver.
 	public KeyChordMap(IKeyChordHandler? handler = null) { self._handler = handler; }
 
+	/// Installs the callback that receives a matched action.
 	public void setHandler(IKeyChordHandler? handler) { self._handler = handler; }
 
+	/// Number of shortcuts currently bound to actions.
 	public int length() { return self._chords.length; }
 
 	private int indexOf(KeyChord chord) {
@@ -119,6 +144,7 @@ class KeyChordMap implements IWindowKeyHandler {
 		return -1;
 	}
 
+	/// Associates a key chord with an application action ID.
 	public void bind(int action, KeyChord chord, bool repeats = false) {
 		if (chord == null) { throw "Key chord is missing"; }
 		int index = self.indexOf(chord);
@@ -132,9 +158,10 @@ class KeyChordMap implements IWindowKeyHandler {
 		self._repeats.push(repeats);
 	}
 
-	/* KeyChord.parse(text), bound to `action`. */
+	/// KeyChord.parse(text), bound to `action`.
 	public void bindText(int action, string text, bool repeats = false) { self.bind(action, KeyChord.parse(text), repeats); }
 
+	/// Removes the binding for one key chord.
 	public void unbind(KeyChord chord) {
 		int index = self.indexOf(chord);
 		if (index < 0) { return; }
@@ -143,19 +170,21 @@ class KeyChordMap implements IWindowKeyHandler {
 		self._repeats.remove(index);
 	}
 
+	/// Removes all shortcuts for the supplied action ID.
 	public void unbindAction(int action) {
 		for (int index = self._chords.length - 1; index >= 0; index--) {
 			if (self._actions.get(index) == action) { self._chords.remove(index); self._actions.remove(index); self._repeats.remove(index); }
 		}
 	}
 
+	/// Returns the chords currently bound to a particular action.
 	public Vector<KeyChord> chordsFor(int action) {
 		Vector<KeyChord> found = [];
 		for (int index = 0; index < self._chords.length; index++) { if (self._actions.get(index) == action) { found.push(self._chords.get(index)); } }
 		return found;
 	}
 
-	/* The action a key event triggers, or -1. */
+	/// The action a key event triggers, or -1.
 	public int actionFor(AppKeyboardEvent event) {
 		for (int index = 0; index < self._chords.length; index++) {
 			if (event.action == APP_KEY_REPEATED && !self._repeats.get(index)) { continue; }
@@ -164,6 +193,7 @@ class KeyChordMap implements IWindowKeyHandler {
 		return -1;
 	}
 
+	/// Attempts to match a keyboard event and deliver its bound action.
 	public bool key(AppKeyboardEvent event) {
 		var handler = self._handler;
 		if (handler == null) { return false; }

@@ -1,10 +1,27 @@
+//! Installs the optional Linux browser engine and creates a native web view for local or permitted remote content.
+
 import Library.UI.Native.IWebView;
 import Library.UI.Native.WebView;
 
-/* Install the optional Linux engine for existing WebView.create callers, or
- * use the factory directly. Both routes preserve the same IWebView contract. */
+/// Install the optional Linux engine for existing WebView.create callers, or
+/// use the factory directly. Both routes preserve the same IWebView contract.
+///
+/// @example Load a bundled HTML file
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+/// import Library.UI.Native.WebView.EmbeddedWeb;
+/// import Library.UI.Native.IWebView;
+///
+/// GUI.initialize();
+/// var view = EmbeddedWeb.create();
+/// view.load(WebBundle.fromDirectory("ui"), "index.html");
+/// view.close();
+/// GUI.close();
+/// ```
 class EmbeddedWeb {
+	/// Installs the embedded web provider used by the native UI facade.
 	class void install() { EmbeddedWebProvider.install(); }
 
+	/// Creates a web view through the installed embedded web provider.
 	class IWebView create() { EmbeddedWeb.install(); return WebView.create(); }
 }

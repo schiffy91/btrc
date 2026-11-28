@@ -1,3 +1,5 @@
+//! Layout and interaction for the thumbnail strip beneath the gallery viewer.
+
 /* Auto-hiding Dock-style bottom filmstrip scrubber for ImageGallery.
  *
  * Behavior matches macOS Dock + direct-manipulation filmstrip conventions:
@@ -11,21 +13,31 @@ import Library.UI.Native.App;
 import Library.Core.Math;
 import Library.Core.Collections.Vector;
 
+/// Reports whether the filmstrip handled an input or selected a position in the visible item order.
 enum class ScrubberEvent {
 	Ignored,
 	Consumed,
 	SelectedPosition(int position)
 }
 
+/// Viewport rectangle and interaction state for a visible filmstrip thumbnail.
 class ScrubberTileSlot {
+	/// Position of the thumbnail in the visible display order.
 	public int visiblePos;
+	/// Horizontal position in the containing coordinate system.
 	public float x;
+	/// Vertical position in the containing coordinate system.
 	public float y;
+	/// Horizontal extent in the object's coordinate system.
 	public float width;
+	/// Vertical extent in the object's coordinate system.
 	public float height;
+	/// Whether this is the selected thumbnail.
 	public bool isActive;
+	/// Whether the pointer is over the thumbnail.
 	public bool isHovered;
 
+	/// Records one thumbnail's display position, bounds, active state and hover state.
 	public ScrubberTileSlot(int visiblePos, float x, float y, float width, float height, bool isActive, bool isHovered) {
 		self.visiblePos = visiblePos;
 		self.x = x;
@@ -37,13 +49,20 @@ class ScrubberTileSlot {
 	}
 }
 
+/// Rounded bar or dock geometry used by the filmstrip scrubber.
 class ScrubberRect {
+	/// Horizontal position in the containing coordinate system.
 	public float x;
+	/// Vertical position in the containing coordinate system.
 	public float y;
+	/// Horizontal extent in the object's coordinate system.
 	public float width;
+	/// Vertical extent in the object's coordinate system.
 	public float height;
+	/// Radius used to round the outer corners.
 	public float cornerRadius;
 
+	/// Captures rectangular filmstrip geometry and its corner radius.
 	public ScrubberRect(float x, float y, float width, float height, float cornerRadius) {
 		self.x = x;
 		self.y = y;
@@ -53,28 +72,56 @@ class ScrubberRect {
 	}
 }
 
+/// Controls thumbnail layout, horizontal scrolling and expansion of a gallery filmstrip.
+///
+/// @example Follow a selected image in the filmstrip
+/// ```btrc
+/// import Library.UI.Native.FilmstripScrubber;
+///
+/// var strip = FilmstripScrubber();
+/// strip.reset(40, 0);
+/// strip.syncActivePosition(12, 800.0, 600.0, 1.0, true);
+/// if (strip.activePos != 12) { return 1; }
+/// ```
 class FilmstripScrubber {
-	/* Configurable logical-point dimensions (scaled by backingScale at runtime). */
+	/// Configurable logical-point dimensions (scaled by backingScale at runtime).
 	public double pillWidthPt = 92.0;
+	/// Height of the collapsed filmstrip in points.
 	public double pillHeightPt = 6.0;
+	/// Space in points below the collapsed filmstrip.
 	public double pillBottomMarginPt = 10.0;
+	/// Height of the expanded filmstrip dock in points.
 	public double dockHeightPt = 74.0;
+	/// Space in points below the expanded dock.
 	public double dockBottomMarginPt = 12.0;
+	/// Space in points between the dock and each side of the viewport.
 	public double dockHorizontalMarginPt = 16.0;
+	/// Horizontal padding inside the expanded dock in points.
 	public double dockPaddingXPt = 12.0;
+	/// Vertical padding inside the expanded dock in points.
 	public double dockPaddingYPt = 10.0;
+	/// Corner radius of the expanded dock in points.
 	public double dockCornerRadiusPt = 16.0;
+	/// Displayed thumbnail width in points.
 	public double tileWidthPt = 64.0;
+	/// Displayed thumbnail height in points.
 	public double tileHeightPt = 52.0;
+	/// Spacing in points between adjacent thumbnails.
 	public double tileGapPt = 6.0;
+	/// Height of the hover region that opens the scrubber, in points.
 	public double hoverTriggerHeightPt = 22.0;
+	/// Idle delay in milliseconds before the filmstrip collapses.
 	public double autoHideDelayMs = 420.0;
+	/// Whether the item accepts input.
 	public bool enabled = true;
 
-	/* Live animation and scroll state (in stage pixels). */
+	/// Live animation and scroll state (in stage pixels).
 	public double openProgress = 0.0;    /* 0.0 = collapsed pill, 1.0 = expanded Dock bar */
+	/// Horizontal offset into the scrollable content.
 	public double scrollX = 0.0;
+	/// Number of items in the current source or display order.
 	public int itemCount = 0;
+	/// Position of the selected item in the visible order.
 	public int activePos = 0;
 	private bool _hoverInside = false;
 	private bool _pinnedOpen = false;
@@ -98,23 +145,29 @@ class FilmstripScrubber {
 	private bool _hasTargetScroll = false;
 	private double _targetScrollX = 0.0;
 
-	/* Cached rects of visible thumbnails from the latest layout pass (for hit-testing). */
+	/// Cached rects of visible thumbnails from the latest layout pass (for hit-testing).
 	public Vector<ScrubberTileSlot> visibleTiles = [];
 
+	/// Creates a filmstrip interaction model with the default dock and thumbnail dimensions.
 	public FilmstripScrubber() {}
 
+	/// Limits the supplied value to the inclusive lower and upper bounds.
 	class double clampDouble(double v, double lo, double hi) {
 		if (v < lo) { return lo; }
 		if (v > hi) { return hi; }
 		return v;
 	}
 
+	/// Reports whether the scrubber is showing the expanded dock.
 	public bool isExpanded() { return self.openProgress > 0.35; }
 
+	/// Reports whether the expanded filmstrip is pinned open.
 	public bool isPinnedOpen() { return self._pinnedOpen; }
 
+	/// Reports whether a pointer drag is adjusting the filmstrip.
 	public bool isDragging() { return self._pointerDown && self._didDrag; }
 
+	/// Restores the filmstrip's initial interaction and scroll state.
 	public void reset(int count, int currentPos) {
 		self.itemCount = count > 0 ? count : 0;
 		self.activePos = self.itemCount > 0 ? ((currentPos % self.itemCount) + self.itemCount) % self.itemCount : 0;
@@ -131,6 +184,7 @@ class FilmstripScrubber {
 		self.visibleTiles = [];
 	}
 
+	/// Immediately returns the filmstrip to its collapsed state.
 	public void collapseNow() {
 		self._pinnedOpen = false;
 		self._hoverInside = false;
@@ -140,11 +194,13 @@ class FilmstripScrubber {
 		self._hoverLeftMs = -10000.0;
 	}
 
+	/// Expands the filmstrip and pins the dock open.
 	public void expandPinned() {
 		self._pinnedOpen = true;
 		self._hoverInside = true;
 	}
 
+	/// Updates the number of available items and bounds the current position.
 	public void setItemCount(int count) {
 		self.itemCount = count > 0 ? count : 0;
 		if (self.itemCount > 0) {
@@ -154,14 +210,16 @@ class FilmstripScrubber {
 		}
 	}
 
+	/// Distance in pixels between the origins of adjacent filmstrip tiles.
 	public double stridePx(double scale) { return (self.tileWidthPt + self.tileGapPt) * scale; }
 
+	/// Width in pixels of all the filmstrip tiles and gaps.
 	public double contentWidthPx(double scale) {
 		if (self.itemCount <= 0) { return 0.0; }
 		return (double)self.itemCount * self.tileWidthPt * scale + (double)(self.itemCount - 1) * self.tileGapPt * scale;
 	}
 
-	/* Expanded Dock geometry (independent of openProgress). */
+	/// Expanded Dock geometry (independent of openProgress).
 	public ScrubberRect expandedDockRect(double stageW, double stageH, double scale) {
 		double s = scale > 0.5 ? scale : 1.0;
 		double maxW = stageW - 2.0 * self.dockHorizontalMarginPt * s;
@@ -176,7 +234,7 @@ class FilmstripScrubber {
 		return ScrubberRect((float)x, (float)y, (float)dockW, (float)dockH, (float)(self.dockCornerRadiusPt * s));
 	}
 
-	/* Collapsed pill handle geometry at bottom center. */
+	/// Collapsed pill handle geometry at bottom center.
 	public ScrubberRect collapsedPillRect(double stageW, double stageH, double scale) {
 		double s = scale > 0.5 ? scale : 1.0;
 		double w = self.pillWidthPt * s;
@@ -186,7 +244,7 @@ class FilmstripScrubber {
 		return ScrubberRect((float)x, (float)y, (float)w, (float)h, (float)(h * 0.5));
 	}
 
-	/* Current animated Dock container rect interpolated between pill and expanded bar. */
+	/// Current animated Dock container rect interpolated between pill and expanded bar.
 	public ScrubberRect currentBarRect(double stageW, double stageH, double scale) {
 		var pill = self.collapsedPillRect(stageW, stageH, scale);
 		var dock = self.expandedDockRect(stageW, stageH, scale);
@@ -202,6 +260,7 @@ class FilmstripScrubber {
 		return ScrubberRect(x, y, w, h, r);
 	}
 
+	/// Largest horizontal scroll offset permitted by the filmstrip layout.
 	public double maxScrollXPx(double stageW, double stageH, double scale) {
 		double s = scale > 0.5 ? scale : 1.0;
 		var dock = self.expandedDockRect(stageW, stageH, s);
@@ -210,6 +269,7 @@ class FilmstripScrubber {
 		return maxS > 0.0 ? maxS : 0.0;
 	}
 
+	/// Updates the selected position and adjusts the filmstrip scroll as needed.
 	public void syncActivePosition(int pos, double stageW, double stageH, double scale, bool immediate = false) {
 		if (self.itemCount <= 0) { return; }
 		self.activePos = ((pos % self.itemCount) + self.itemCount) % self.itemCount;
@@ -259,6 +319,7 @@ class FilmstripScrubber {
 		return false;
 	}
 
+	/// Reports whether the current interaction or animation needs another frame.
 	public bool needsFrame(double nowMs) {
 		if (!self.enabled || self.itemCount <= 1) { return false; }
 		double target = self.wantOpen(nowMs) ? 1.0 : 0.0;
@@ -270,6 +331,7 @@ class FilmstripScrubber {
 		return false;
 	}
 
+	/// Advances the filmstrip's expansion and auto-hide state to the supplied time.
 	public void tick(double nowMs, double stageW, double stageH, double scale) {
 		double s = scale > 0.5 ? scale : 1.0;
 		double dtMs = self._hasLastTick ? (nowMs - self._lastTickMs) : 8.0;
@@ -324,7 +386,7 @@ class FilmstripScrubber {
 		self.scrollX = FilmstripScrubber.clampDouble(self.scrollX, 0.0, maxS);
 	}
 
-	/* Compute visible thumbnail slots inside the Dock (O(visible) even for 50k+ items). */
+	/// Compute visible thumbnail slots inside the Dock (O(visible) even for 50k+ items).
 	public Vector<ScrubberTileSlot> layoutVisibleTiles(double stageW, double stageH, double scale) {
 		self.visibleTiles = [];
 		if (!self.enabled || self.itemCount <= 1 || self.openProgress < 0.08) {
@@ -399,6 +461,7 @@ class FilmstripScrubber {
 		return self.visibleTiles;
 	}
 
+	/// Returns the visible-order position of the tile at the point, or -1 when outside the tiles.
 	public int hitTestPosition(double px, double py) {
 		for (int i = 0; i < self.visibleTiles.length; i++) {
 			var t = self.visibleTiles.get(i);
@@ -409,7 +472,7 @@ class FilmstripScrubber {
 		return -1;
 	}
 
-	/* Handle pointer events in viewer mode; returns ScrubberEvent indicating whether consumed or a selected position. */
+	/// Handle pointer events in viewer mode; returns ScrubberEvent indicating whether consumed or a selected position.
 	public ScrubberEvent onPointer(AppPointerEvent ev, double px, double py, double stageW, double stageH, double scale, double nowMs) {
 		if (!self.enabled || self.itemCount <= 1) {
 			return ScrubberEvent.Ignored();
@@ -522,7 +585,7 @@ class FilmstripScrubber {
 		return ScrubberEvent.Ignored();
 	}
 
-	/* Handle two-finger horizontal scroll (or wheel) when cursor is over the expanded Dock. */
+	/// Handle two-finger horizontal scroll (or wheel) when cursor is over the expanded Dock.
 	public bool onScroll(AppScrollEvent ev, double scale, double stageW, double stageH, double nowMs) {
 		if (!self.enabled || self.itemCount <= 1 || self.openProgress < 0.25) { return false; }
 		double s = scale > 0.5 ? scale : 1.0;

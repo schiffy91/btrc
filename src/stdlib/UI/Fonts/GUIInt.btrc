@@ -1,14 +1,27 @@
-/* Saturating integer geometry used by GUI layout and widget decoration. */
+//! Saturating signed geometry arithmetic for UI measurements and raster bounds.
+
+/// Saturating integer geometry used by GUI layout and widget decoration.
+///
+/// @example Bound a computed layout coordinate
+/// ```btrc
+/// import Library.UI.Fonts.GUIInt;
+///
+/// if (GUIInt.add(2147483647, 1) != 2147483647) { return 1; }
+/// ```
 class GUIInt {
+	/// Saturates a 64-bit coordinate to the signed 32-bit geometry range.
 	class int clamp(long long value) {
 		if (value > 2147483647LL) { return 2147483647; }
 		if (value < -2147483647LL - 1LL) { return -2147483647 - 1; }
 		return (int)value;
 	}
 
+	/// Adds two coordinates, saturating to the signed 32-bit range.
 	class int add(int left, int right) { return GUIInt.clamp((long long)left + (long long)right); }
 
+	/// Subtracts two coordinates, saturating to the signed 32-bit range.
 	class int subtract(int left, int right) { return GUIInt.clamp((long long)left - (long long)right); }
 
+	/// Multiplies two dimensions, saturating to the signed 32-bit range.
 	class int multiply(int left, int right) { return GUIInt.clamp((long long)left * (long long)right); }
 }

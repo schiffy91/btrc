@@ -1,0 +1,5 @@
+//! Declarative elements, accessible semantics and a software rasterizer.
+//!
+//! Build a tree of UIElement nodes and pass its root to UIRenderer.layout
+//! for geometry or UIRenderer.render for pixels. Input and layout changes
+//! return element IDs in UIEventBatch.

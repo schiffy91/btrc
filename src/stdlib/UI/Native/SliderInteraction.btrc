@@ -1,3 +1,5 @@
+//! Tracks one live slider interaction and dispatches snapshots against its range and model revisions.
+
 /* Private slider interaction owner shared by desktop projections. Native
  * providers supply admission and generation, then dispatch the queued events. */
 import Library.Interop.Callback;
@@ -8,12 +10,16 @@ import Library.UI.Native.ControlEventQueue;
 import Library.UI.Native.ISlider;
 import Library.UI.Native.SliderValue;
 
-/* A prospective intent owns every pressure-sensitive obligation before the
- * current interaction or model changes. Unused preparations retire together. */
+/// A prospective intent owns every pressure-sensitive obligation before the
+/// current interaction or model changes. Unused preparations retire together.
 class SliderInteractionAdmission {
+	/// Admission reserved for preview delivery.
 	public ControlEventPublication<ISliderControlEventHandler, SliderControlEvent>? preview;
+	/// Admission reserved for commit delivery.
 	public ControlEventTicket? commit;
+	/// Admission reserved for cancellation delivery.
 	public ControlEventTicket? cancel;
+	/// Discards unused callback reservations for the interaction.
 	public void retire() {
 		if (self.preview != null) { self.preview.abort(); self.preview = null; }
 		var commit = self.commit; if (commit != null && !commit.queued()) { commit.retire(); }
@@ -24,6 +30,16 @@ class SliderInteractionAdmission {
 	public void __del__() { self.retire(); }
 }
 
+/// Coordinates slider previews and commits with the control's range model and callback registrations.
+///
+/// @example Snap a programmatic slider update
+/// ```btrc
+/// import Library.UI.Native.SliderInteraction;
+///
+/// var slider = SliderInteraction(0.0, 10.0, 5);
+/// slider.setValue(3.7);
+/// if (slider.value() != 4.0) { return 1; }
+/// ```
 class SliderInteraction {
 	private SliderValue _model;
 	private bool _active = false;
@@ -38,18 +54,25 @@ class SliderInteraction {
 	private SliderInteractionAdmission? _admission;
 	private bool _previewCaptured = false;
 
+	/// Initializes slider input tracking over the supplied range and number of intervals.
 	public SliderInteraction(double minimum, double maximum, int intervals) { self._model = SliderValue.fromIntervals(minimum, maximum, intervals); }
 
+	/// Numeric value at the time of the interaction.
 	public double value() { return self._model.value(); }
 
+	/// Returns a snapshot of the slider limits and step.
 	public SliderRange range() { return self._model.range(); }
 
+	/// Reports whether a slider interaction is currently being tracked.
 	public bool active() { return self._active; }
 
+	/// Reports whether the minimum and maximum coincide.
 	public bool inert() { return self._model.inert(); }
 
+	/// Dispatches one slider snapshot to its registered receiver.
 	class void deliver(ISliderControlEventHandler receiver, SliderControlEvent event) { receiver.sliderEvent(event); }
 
+	/// Registers a scoped receiver for intermediate slider values.
 	public ControlEventChannel<ISliderControlEventHandler, SliderControlEvent> onPreview(ControlEventQueue queue, IControlEventTarget target, ISliderControlEventHandler receiver, CallbackScope owner) {
 		if (self._preview != null && self._preview.pollCompletion() != CALLBACK_CANCELLATION_COMPLETE) { throw "Cancel the existing slider preview handler first"; }
 		var channel = new ControlEventChannel<ISliderControlEventHandler, SliderControlEvent>(queue, target, receiver, SliderInteraction.deliver, owner, queue.captureEnabled() ? CONTROL_CAPTURE_KEYED : CONTROL_CAPTURE_LEGACY);
@@ -58,6 +81,7 @@ class SliderInteraction {
 		self._previewCaptured = queue.captureEnabled(); self._preview = channel; return channel;
 	}
 
+	/// Registers a scoped receiver for committed user interactions.
 	public ControlEventChannel<ISliderControlEventHandler, SliderControlEvent> onCommit(ControlEventQueue queue, IControlEventTarget target, ISliderControlEventHandler receiver, CallbackScope owner) {
 		if (self._commit != null && self._commit.pollCompletion() != CALLBACK_CANCELLATION_COMPLETE) { throw "Cancel the existing slider commit handler first"; }
 		var channel = new ControlEventChannel<ISliderControlEventHandler, SliderControlEvent>(queue, target, receiver, SliderInteraction.deliver, owner, queue.captureEnabled() ? CONTROL_CAPTURE_TERMINAL : CONTROL_CAPTURE_LEGACY);
@@ -66,6 +90,7 @@ class SliderInteraction {
 		self._commit = channel; return channel;
 	}
 
+	/// Registers a scoped receiver for cancelled user interactions.
 	public ControlEventChannel<ISliderControlEventHandler, SliderControlEvent> onCancel(ControlEventQueue queue, IControlEventTarget target, ISliderControlEventHandler receiver, CallbackScope owner) {
 		if (self._cancel != null && self._cancel.pollCompletion() != CALLBACK_CANCELLATION_COMPLETE) { throw "Cancel the existing slider cancel handler first"; }
 		var channel = new ControlEventChannel<ISliderControlEventHandler, SliderControlEvent>(queue, target, receiver, SliderInteraction.deliver, owner, queue.captureEnabled() ? CONTROL_CAPTURE_TERMINAL : CONTROL_CAPTURE_LEGACY);
@@ -93,6 +118,7 @@ class SliderInteraction {
 		self._admission = admission; self._generation = generation; self._interaction++; self._start = self._model.value(); self._startRevision = self._model.modelRevision(); self._active = true;
 	}
 
+	/// Starts tracking a slider interaction against the current generation.
 	public bool begin(long long generation) {
 		if (self._active || self._model.inert()) { return false; }
 		var admission = self.prepareIntent(generation); if (admission == null) { return false; }
@@ -114,8 +140,8 @@ class SliderInteraction {
 		event.input = input; event.adjustment = adjustment; event.count = count; event.cancelReason = reason; return event;
 	}
 
-	/* Rejection leaves the last admitted projection in place. The native
-	 * owner must service queue pressure before consuming more pointer input. */
+	/// Rejection leaves the last admitted projection in place. The native
+	/// owner must service queue pressure before consuming more pointer input.
 	public bool preview(double value) {
 		if (!self._active) { return false; }
 		var admission = self.requireAdmission(); double previous = self._model.value();
@@ -142,10 +168,11 @@ class SliderInteraction {
 		} finally { self._active = false; self.releaseTickets(); }
 	}
 
+	/// Commits the tracked slider value and finishes the interaction.
 	public void commit() { self.finish(SLIDER_INPUT_ABSOLUTE_POINTER, UI_RANGE_ADJUST_NONE, 0); }
 
-	/* A dequeued release owns a terminal credit even when the preview lane is
-	 * full. Its final coordinate must not depend on another preview admission. */
+	/// A dequeued release owns a terminal credit even when the preview lane is
+	/// full. Its final coordinate must not depend on another preview admission.
 	public void commitValue(double value) {
 		if (!self._active) { return; }
 		self._model.setUserValue(value); self.commit();
@@ -160,8 +187,10 @@ class SliderInteraction {
 		} finally { self._active = false; self.releaseTickets(); }
 	}
 
+	/// Ends the active adjustment and supplies its cancellation origin and reason.
 	public void cancel(ControlOrigin origin, ControlCancelReason reason) { self.cancelInteraction(origin, reason, true); }
 
+	/// Replaces the range and value together after validation.
 	public bool setRangeValue(double minimum, double maximum, double step, double value) {
 		SliderValue.validate(minimum, maximum, step); SliderValue.validateValue(minimum, maximum, value);
 		double next = SliderValue.snap(minimum, maximum, step, value); var previous = self._model.range();
@@ -170,13 +199,16 @@ class SliderInteraction {
 		self._model.setRangeValue(minimum, maximum, step, next); return true;
 	}
 
+	/// Replaces the slider limits and step, clamping the current value to the new bounds.
 	public bool setRange(double minimum, double maximum, double step) {
 		SliderValue.validate(minimum, maximum, step);
 		return self.setRangeValue(minimum, maximum, step, Math.maxDouble(minimum, Math.minDouble(maximum, self._model.value())));
 	}
 
+	/// Sets the value represented by this control.
 	public bool setValue(double value) { var range = self._model.range(); return self.setRangeValue(range.minimum, range.maximum, range.step, value); }
 
+	/// Changes the value by a relative adjustment and number of steps.
 	public bool adjust(long long generation, UIRangeAdjustment adjustment, int count) {
 		if (count < 1 || adjustment < UI_RANGE_ADJUST_SMALL_DECREMENT || adjustment > UI_RANGE_ADJUST_MAXIMUM) { throw "Invalid slider adjustment"; }
 		if (self._model.inert()) { return false; }
@@ -195,6 +227,7 @@ class SliderInteraction {
 		self._model.setUserValue(next); self.finish(SLIDER_INPUT_RELATIVE_ADJUSTMENT, adjustment, count); return true;
 	}
 
+	/// Applies an absolute value requested by assistive technology.
 	public bool assistiveValue(long long generation, double value) {
 		var range = self._model.range(); SliderValue.validateValue(range.minimum, range.maximum, value);
 		if (self._model.inert()) { return false; }

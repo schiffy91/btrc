@@ -1,15 +1,29 @@
+//! Owns a scalable font face and exposes glyph images and baseline measurements.
+
 import Library.UI.Fonts.IFontFace;
 
-/* A scalable raster font owns a face, never a process-global activation.
- * Select it explicitly with surface.setFont(font). The surface retains the
- * font; replacing selection cannot destroy a snapshot already being drawn.
- * Native GUI controls continue to use their platform system fonts. */
+/// A scalable raster font owns a face, never a process-global activation.
+/// Select it explicitly with surface.setFont(font). The surface retains the
+/// font; replacing selection cannot destroy a snapshot already being drawn.
+/// Native GUI controls continue to use their platform system fonts.
+///
+/// @example Measure a glyph without rasterizing it
+/// ```btrc no-run
+/// import Library.UI.Fonts.Fonts;
+///
+/// var face = Fonts.load("Body.ttf", 18);
+/// var glyph = face.glyph(65, false);
+/// if (glyph != null) { print(glyph.advanceFixed()); }
+/// ```
 class Font {
 	private IFontFace face;
 
+	/// Wraps a font face for glyph loading and text measurement.
 	public Font(IFontFace face) { self.face = face; }
 
+	/// Returns an owned snapshot of the face's line metrics.
 	public FontMetrics metrics() { return self.face.metrics(); }
 
+	/// Loads a character's metrics or bitmap. Returns null when the face cannot load the code point.
 	public FontGlyph? glyph(int codepoint, bool render) { return self.face.glyph(codepoint, render); }
 }

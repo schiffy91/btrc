@@ -1,8 +1,24 @@
+//! Selects the native shared-frame receiver. The selected transport and its availability depend on the platform and graphics provider.
+
 import Library.UI.Native.ISharedFrameView;
 
+/// Creates a native view for receiving frames when a shared-frame provider is available.
+///
+/// @example Open a shared-frame receiver when available
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+/// import Library.UI.Native.SharedFrameView;
+///
+/// GUI.initialize();
+/// var view = SharedFrameView.tryCreate();
+/// if (view != null) { view.close(); }
+/// GUI.close();
+/// ```
 class SharedFrameView {
+	/// Returns a shared-frame view when the target provides a compatible transport.
 	class ISharedFrameView? tryCreate() { return SharedFrameViewProvider.tryCreate(); }
 
+	/// Creates a shared-frame view or reports the provider's failure.
 	class ISharedFrameView create() {
 		var view = SharedFrameView.tryCreate();
 		if (view == null) { throw "Shared frame presentation is unavailable on this host"; }

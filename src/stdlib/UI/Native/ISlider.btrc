@@ -1,27 +1,54 @@
+//! Edits a numeric range through a native control with separate preview, commit and cancellation callbacks.
+
 import Library.Interop.Callback;
 import Library.UI.Native.ControlEvents;
 import Library.UI.Native.IView;
 
-/* The provider owns the authoritative double value and range. Equal endpoints
- * are inert; step zero is continuous, ties snap upward. A changed model value
- * cancels tracking as MODEL; an unchanged value is a no-op. Relative adjustments
- * preserve intent and count; no native-value readback replaces that authority. */
+/// The provider owns the authoritative double value and range. Equal endpoints
+/// are inert; step zero is continuous, ties snap upward. A changed model value
+/// cancels tracking as MODEL; an unchanged value is a no-op. Relative adjustments
+/// preserve intent and count; no native-value readback replaces that authority.
+///
+/// @example Set a discrete numeric value
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var slider = GUI.createSlider(0.0, 1.0, 4);
+/// slider.setValue(0.5);
+/// if (slider.value() != 0.5) { return 1; }
+/// GUI.close();
+/// ```
 interface ISlider extends IView {
+	/// Returns a snapshot of the slider limits and step.
 	SliderRange range();
+	/// Replaces the slider limits and step, clamping the current value to the new bounds.
 	void setRange(double minimum, double maximum, double step);
+	/// Replaces the range and value together after validation.
 	void setRangeValue(SliderRange range, double value);
+	/// Registers a scoped receiver for intermediate slider values.
 	ICallbackRegistration onPreview(ISliderControlEventHandler handler, CallbackScope owner);
+	/// Registers a scoped receiver for committed user interactions.
 	ICallbackRegistration onCommit(ISliderControlEventHandler handler, CallbackScope owner);
+	/// Registers a scoped receiver for cancelled user interactions.
 	ICallbackRegistration onCancel(ISliderControlEventHandler handler, CallbackScope owner);
+	/// Numeric value at the time of the interaction.
 	double value();
+	/// Sets the value represented by this control.
 	void setValue(double value);
+	/// Sets whether the control can accept user interaction.
 	void setEnabled(bool enabled);
+	/// Reports whether the control's model permits interaction.
 	bool isEnabled();
-	/* Native hover help; an empty string removes it. */
+	/// Native hover help; an empty string removes it.
 	void setToolTip(string text);
 
-	/* The hover help text last set; empty when none. */
+	/// The hover help text last set; empty when none.
 	string toolTip();
 }
 
-interface ISliderControlEventHandler { void sliderEvent(SliderControlEvent event); }
+/// Receives slider preview, commit or cancellation snapshots.
+interface ISliderControlEventHandler {
+	/// Receives a snapshot of the slider interaction and the corresponding range revision.
+	void sliderEvent(SliderControlEvent event);
+}

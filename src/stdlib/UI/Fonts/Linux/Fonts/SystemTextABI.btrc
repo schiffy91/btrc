@@ -1,14 +1,18 @@
+//! Publishes the Linux system text bridge for shaping, measuring, caret hit testing and rasterization.
+
 import Library.Core.Text.Strings;
 
 import ./DefaultTextFont.btrc;
 import ./SystemTextFont.btrc;
 
-/* C owns opaque handles. Each holds one explicit retain; the immutable run
- * has no back-pointer to the font. Interface declarations for C consumers
- * are in SystemText.h. */
+/// C owns opaque handles. Each holds one explicit retain; the immutable run
+/// has no back-pointer to the font. Interface declarations for C consumers
+/// are in SystemText.h.
 struct NativeTextFont { SystemTextFont value; };
+/// Opaque native shaped-line object. Release it with systemTextCloseRun after reading its metrics and pixels.
 struct NativeInkRun { SystemInkRun value; };
 
+/// Opens the specified system font path with logical size and backing scale and returns an opaque face handle.
 void* systemTextFaceHandle(string path, double logicalSize, double scale, bool desktop) {
 	if (path == null) { return null; }
 	try {
@@ -21,13 +25,16 @@ void* systemTextFaceHandle(string path, double logicalSize, double scale, bool d
 	} catch (string error) { return null; }
 }
 
+/// Opens a Linux font face by UTF-8 path at the requested logical size and backing scale. A null path returns null.
 void* systemTextOpenFace(const char* path, double logicalSize, double scale) { return path == null ? null : systemTextFaceHandle(Strings.copy((char*)path), logicalSize, scale, false); }
 
+/// Releases a native face opened by the system text provider.
 void systemTextCloseFace(void* opaque) {
 	var handle = (struct NativeTextFont*)opaque;
 	if (handle != null) { release handle->value; free(handle); }
 }
 
+/// Shapes one line of text using the native face and returns a run handle.
 void* systemTextShapeLine(void* opaque, const char* utf8, double maximumWidth, int overflow) {
 	if (opaque == null || utf8 == null || strnlen(utf8, (size_t)4097) > (size_t)4096) { return null; }
 	try {
@@ -41,11 +48,13 @@ void* systemTextShapeLine(void* opaque, const char* utf8, double maximumWidth, i
 	} catch (string error) { return null; }
 }
 
+/// Releases a shaped run after its metrics and pixels have been consumed.
 void systemTextCloseRun(void* opaque) {
 	var handle = (struct NativeInkRun*)opaque;
 	if (handle != null) { release handle->value; free(handle); }
 }
 
+/// Retrieves a shaped run's advance, baseline metrics and ink bounds from the native provider.
 double systemTextMeasure(void* handle, int field) {
 	var run = ((struct NativeInkRun*)handle)->value;
 	if (field == 0) { return run.advance; }
@@ -59,12 +68,14 @@ double systemTextMeasure(void* handle, int field) {
 	return 1.0; // MASK8
 }
 
+/// Resolves a UTF-8 byte position to a horizontal caret position in a shaped line.
 double systemTextCaretX(void* opaque, int byteOffset) {
 	var run = ((struct NativeInkRun*)opaque)->value;
 	int index = run.caretBytes.indexOf(byteOffset);
 	return index < 0 ? -1.0 : run.caretPositions.get(index);
 }
 
+/// Maps a horizontal position in a shaped line to a text byte offset.
 int systemTextHitTest(void* opaque, double x) {
 	var run = ((struct NativeInkRun*)opaque)->value;
 	int count = run.caretPositions.length;
@@ -81,11 +92,13 @@ int systemTextHitTest(void* opaque, double x) {
 	return run.caretBytes.get(low);
 }
 
+/// Retrieves the shaped line's rasterized ink from the native text provider.
 const unsigned char* systemTextPixels(void* handle) {
 	var pixels = ((struct NativeInkRun*)handle)->value.pixels;
 	return pixels == null ? null : (const unsigned char*)pixels.borrow();
 }
 
+/// Opens the default native Linux text face with the requested sizing.
 void* systemTextOpenDefaultFace(double logicalSize, double scale, bool bold) {
 	try {
 		string path = DefaultTextFont.path(bold, logicalSize);
@@ -94,7 +107,23 @@ void* systemTextOpenDefaultFace(double logicalSize, double scale, bool bold) {
 	} catch (string error) { return null; }
 }
 
+/// Installs Linux system text support for UI font measurement and rasterization.
+///
+/// @example Install the Linux system font bridge
+/// ```btrc no-run
+/// #if defined(__linux__) && !defined(__ANDROID__)
+/// import Library.UI.Fonts.Linux.Fonts.SystemTextABI;
+/// #endif
+///
+/// int main() {
+/// #if defined(__linux__) && !defined(__ANDROID__)
+///     SystemTextABI.install();
+/// #endif
+///     return 0;
+/// }
+/// ```
 class SystemTextABI {
+	/// Registers the Linux system font operations used by native text layout.
 	class void install() { DefaultTextFont.invalidate();
 		btrcSystemTextPublish(systemTextOpenDefaultFace, systemTextOpenFace, systemTextCloseFace, systemTextShapeLine, systemTextCloseRun, systemTextMeasure, systemTextPixels, systemTextCaretX, systemTextHitTest); }
 }

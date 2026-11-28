@@ -1,24 +1,46 @@
+//! Resolves desktop and web font defaults from Linux font settings and installed faces.
+
 import Library.System.FileSystem;
 import Library.Core.Collections.Vector;
 
 import ./DesktopFontSettings.btrc;
 import ./InstalledFontCatalog.btrc;
 
-/* The desktop's native font matcher consumes SFNT resources. Follow its
- * configured family order among these files, with web-format fonts available
- * when they are the only installed candidates. An explicit file selection
- * through SystemTextFont accepts every supported container directly. */
+/// The desktop's native font matcher consumes SFNT resources. Follow its
+/// configured family order among these files, with web-format fonts available
+/// when they are the only installed candidates. An explicit file selection
+/// through SystemTextFont accepts every supported container directly.
+///
+/// @example Resolve a default Linux face
+/// ```btrc no-run
+/// #if defined(__linux__) && !defined(__ANDROID__)
+/// import Library.UI.Fonts.Linux.Fonts.DefaultTextFont;
+/// #endif
+///
+/// int main() {
+/// #if defined(__linux__) && !defined(__ANDROID__)
+///     string path = DefaultTextFont.path(false, 16.0);
+///     print(path);
+/// #endif
+///     return 0;
+/// }
+/// ```
 class DefaultTextFont {
+	/// Desktop font settings used to select a default face.
 	class DesktopFontSettings? settings = null;
+	/// Cached desktop font selection.
 	class InstalledFontCatalog? desktop = null;
+	/// Cached web font selection.
 	class InstalledFontCatalog? web = null;
 
+	/// Discards cached Linux font choices before resolving the next face.
 	class void invalidate() {
 		DefaultTextFont.settings = null;
 		DefaultTextFont.desktop = null;
 		DefaultTextFont.web = null;
 	}
 
+	/// Resolves the file path of the default text face for the requested use.
 	class string path(bool bold, double logicalSize = 16.0) {
 		var config = DefaultTextFont.settings;
 		if (config == null) {

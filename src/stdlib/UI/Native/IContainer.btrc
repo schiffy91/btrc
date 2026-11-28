@@ -1,19 +1,27 @@
+//! Orders, inserts and detaches native views, individually or in a revision-checked edit batch.
+
 import Library.UI.Native.IView;
 import Library.Core.Collections.Vector;
 import Library.Interop.Callback;
 
+/// Selects a structural operation for a native container edit batch.
 enum ContainerEditKind {
 	CONTAINER_EDIT_INSERT,
 	CONTAINER_EDIT_MOVE,
 	CONTAINER_EDIT_DETACH
 };
 
+/// One child insertion, move or removal in a native container transaction.
 class ContainerEdit {
+	/// Discriminator identifying which form of this record is active.
 	public ContainerEditKind kind;
+	/// Child view affected by this edit.
 	public IView child;
+	/// Index of the item in the current ordering.
 	public int index;
 }
 
+/// Outcome of applying a group of edits at a tree revision.
 enum ContainerBatchResultKind {
 	CONTAINER_BATCH_COMMITTED,
 	CONTAINER_BATCH_REJECTED,
@@ -22,28 +30,56 @@ enum ContainerBatchResultKind {
 	CONTAINER_BATCH_FAILED_QUARANTINED
 };
 
+/// Applied revision or failed step, with child handles returned by the edit batch.
 class ContainerBatchResult {
+	/// Discriminator identifying which form of this record is active.
 	public ContainerBatchResultKind kind;
+	/// Tree revision observed after processing the edit batch.
 	public long long treeRevision;
+	/// Index of the edit that failed.
 	public int failedStep;
+	/// Diagnostic message for a failed operation.
 	public string error;
+	/// Views detached by the edit batch.
 	public Vector<IView> detached;
+	/// Views retained after processing the edit batch.
 	public Vector<IView> retained;
 }
 
-/* Attachment transfers subtree lifecycle responsibility to the parent.
- * Detach returns the same still-open child. Reparent by detaching first;
- * aliases cannot close attached children. Parent close closes descendants.
- * Child queries expose committed order. move never detaches or settles editing.
- * applyBatch validates treeRevision and returns ownership even on rollback or
- * quarantine; a faulted parent permits inspection and close/drain only. */
+/// Attachment transfers subtree lifecycle responsibility to the parent.
+/// Detach returns the same still-open child. Reparent by detaching first;
+/// aliases cannot close attached children. Parent close closes descendants.
+/// Child queries expose committed order. move never detaches or settles editing.
+/// applyBatch validates treeRevision and returns ownership even on rollback or
+/// quarantine; a faulted parent permits inspection and close/drain only.
+///
+/// @example Insert and detach a child
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var content = GUI.createContainer();
+/// var label = GUI.createLabel("Ready");
+/// content.insert(label, 0);
+/// if (content.childCount() != 1) { return 1; }
+/// content.detach(label);
+/// GUI.close();
+/// ```
 interface IContainer extends IView {
+	/// Inserts the child at the requested position in the container.
 	void insert(IView child, int index);
+	/// Moves an attached child to a new position within the container.
 	void move(IView child, int destinationIndex);
+	/// Applies ordered child edits against the expected tree revision and returns a transaction result.
 	ContainerBatchResult applyBatch(long long expectedTreeRevision, Vector<ContainerEdit> edits);
+	/// Returns the revision used to detect stale structural edits.
 	long long treeRevision();
+	/// Appends the child to the container's child list.
 	void attach(IView child);
+	/// Removes the specified child and returns its view handle.
 	IView detach(IView child);
+	/// Number of attached children.
 	int childCount();
+	/// Returns the child at the given index.
 	IView childAt(int index);
 }

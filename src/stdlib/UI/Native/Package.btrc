@@ -1,0 +1,5 @@
+//! Native windows, controls, menus and input for the application UI thread.
+//!
+//! GUI.initialize creates the application. A window owns its attached view
+//! tree. CallbackScope bounds receiver lifetimes. GPU presentation requires
+//! a compatible surface, and embedded web content requires a native engine.
