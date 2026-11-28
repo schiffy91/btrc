@@ -141,7 +141,7 @@ class ObjcNativeLowerer {
 		if (imported.callContract != null && imported.callContract.executor == "main") {
 			module.appendPreprocessorDecl(IRPreprocessorDecl.include("pthread.h", true));
 			Vector<IRNode> noArguments = [];
-			IRNode guard = IRNode.ifStatement(IRNode.binary(IRNode.call("pthread_main_np", noArguments), "==", IRNode.literal("0")), IRNode.block([self.boundary.objectiveCNullGuard(IRNode.literal("NULL"), "Native global " + declaration.name + " requires the main thread")]), null);
+			IRNode guard = IRNode.ifStatement(IRNode.binary(self.boundary.nativeValue(IRNode.call("pthread_main_np", noArguments), "int"), "==", IRNode.literal("0")), IRNode.block([self.boundary.objectiveCNullGuard(IRNode.literal("NULL"), "Native global " + declaration.name + " requires the main thread")]), null);
 			Vector<IRNode> guarded = [guard];
 			guarded.extend(statements);
 			statements = guarded;
@@ -359,7 +359,7 @@ class ObjcNativeLowerer {
 			native.appendPreprocessorDecl(IRPreprocessorDecl.include("dispatch/dispatch.h", true));
 			Vector<IRNode> noArguments = [];
 			IRNode posted = IRNode.expressionStatement(IRNode.call("dispatch_async_f", [IRNode.call("dispatch_get_main_queue", noArguments), IRNode.variable("_context"), IRNode.variable("_release")]));
-			releaseClaim = IRNode.ifStatement(IRNode.binary(IRNode.call("pthread_main_np", noArguments), "!=", IRNode.literal("0")), IRNode.block([releaseClaim]), IRNode.block([posted]));
+			releaseClaim = IRNode.ifStatement(IRNode.binary(self.boundary.nativeValue(IRNode.call("pthread_main_np", noArguments), "int"), "!=", IRNode.literal("0")), IRNode.block([releaseClaim]), IRNode.block([posted]));
 		}
 		var holder = IRObjectiveCClass(name, "NSObject");
 		holder.fields = [IRStructField("void*", "_context"), IRStructField(lifetimeType, "_release")];
@@ -816,7 +816,7 @@ class ObjcNativeLowerer {
 			 * admits entries and the final release on the main thread only. */
 			module.appendPreprocessorDecl(IRPreprocessorDecl.include("pthread.h", true));
 			Vector<IRNode> noArguments = [];
-			body.push(IRNode.ifStatement(IRNode.binary(IRNode.call("pthread_main_np", noArguments), "==", IRNode.literal("0")), IRNode.block([self.boundary.objectiveCNullGuard(IRNode.literal("NULL"), f"Stored callback {descriptor.name} requires the main thread")]), null));
+			body.push(IRNode.ifStatement(IRNode.binary(self.boundary.nativeValue(IRNode.call("pthread_main_np", noArguments), "int"), "==", IRNode.literal("0")), IRNode.block([self.boundary.objectiveCNullGuard(IRNode.literal("NULL"), f"Stored callback {descriptor.name} requires the main thread")]), null));
 		}
 		Vector<IRNode> arguments = [];
 		Vector<Vector<IRNode>> releases = [];

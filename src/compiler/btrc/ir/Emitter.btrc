@@ -1830,8 +1830,10 @@ class IRJumpSite {
 	public IRNode node;
 	public Vector<IRNode> path;
 	public IRNode? region;
+	public bool inExpression;
 
-	public IRJumpSite(IRNode node, Vector<IRNode> path, IRNode? region) {
+	public IRJumpSite(IRNode node, Vector<IRNode> path, IRNode? region, bool inExpression = false) {
+		self.inExpression = inExpression;
 		self.node = node;
 		self.path = path;
 		self.region = region;
@@ -1866,12 +1868,15 @@ class IRErrorReturnVerifier {
 		if (!fn.errorState.isEmpty() && !self.locals.has(fn.errorState)) { throw "IR error state '" + fn.errorState + "' is not a local of function '" + fn.name + "'"; }
 	}
 
-	private void collect(IRNode? node) {
-		if (node == null) { return; }
-		if (node.kind == IRK_LABEL) { self.labels.put(node.name, true); }
-		else if (node.kind == IRK_VAR_DECL) { self.locals.put(node.name, true); }
-		else if (node.kind == IRK_CALL && !((IRCallPayload)node.payload).unwind.isEmpty()) { self.unwinds.push(((IRCallPayload)node.payload).unwind); }
-		for child in node.children() { self.collect(child); }
+	private void collect(IRNode? root) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_LABEL) { self.labels.put(node.name, true); }
+			else if (node.kind == IRK_VAR_DECL) { self.locals.put(node.name, true); }
+			else if (node.kind == IRK_CALL && !((IRCallPayload)node.payload).unwind.isEmpty()) { self.unwinds.push(((IRCallPayload)node.payload).unwind); }
+		}
 	}
 }
 
@@ -1883,8 +1888,7 @@ class IRJumpVerifier {
 	public void validate(IRNode? body) {
 		self.labels = {};
 		self.jumps = [];
-		Vector<IRNode> path = [];
-		self.collect(body, path, null, false);
+		self.collect(body);
 		Map<string, bool> targeted = {};
 		for jump in self.jumps {
 			if (!self.labels.has(jump.node.name)) { throw "IR goto '" + jump.node.name + "' has no label in this function"; }
@@ -1901,40 +1905,51 @@ class IRJumpVerifier {
 		}
 	}
 
-	private bool containsSetjmp(IRNode? node) {
-		if (node == null) { return false; }
-		if (node.kind == IRK_CALL && ((IRCallPayload)node.payload).callee == "setjmp") { return true; }
-		for child in node.children() { if (self.containsSetjmp(child)) { return true; } }
+	private bool containsSetjmp(IRNode? root) {
+		if (root == null) { return false; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_CALL && ((IRCallPayload)node.payload).callee == "setjmp") { return true; }
+		}
 		return false;
 	}
 
-	private void collect(IRNode? node, Vector<IRNode> path, IRNode? region, bool inExpression) {
-		if (node == null) { return; }
-		if (node.kind == IRK_OBJECTIVE_C_BLOCK) { IRJumpVerifier().validate(((IRNativePayload)node.payload).body); return; }
-		Vector<IRNode> nested = path;
-		if (node.kind == IRK_BLOCK || node.kind == IRK_CASE) {
-			nested = [];
-			for parent in path { nested.push(parent); }
-			nested.push(node);
-		}
-		bool expression = inExpression || node.kind == IRK_STMT_EXPR;
-		if (node.kind == IRK_GOTO || node.kind == IRK_LABEL) {
-			if (expression || nested.length == 0) { throw "IR goto and label cannot appear in a statement expression"; }
-			IRJumpSite site = IRJumpSite(node, nested, region);
-			if (node.kind == IRK_GOTO) { self.jumps.push(site); }
-			else {
-				if (self.labels.has(node.name)) { throw "Duplicate IR label '" + node.name + "' in this function"; }
-				self.labels.put(node.name, site);
+	private void collect(IRNode? root) {
+		if (root == null) { return; }
+		Vector<IRNode> path = [];
+		Vector<IRJumpSite> pending = [IRJumpSite(root, path, null)];
+		while (pending.length > 0) {
+			IRJumpSite site = pending.pop();
+			IRNode node = site.node;
+			if (node.kind == IRK_OBJECTIVE_C_BLOCK) { IRJumpVerifier().validate(((IRNativePayload)node.payload).body); continue; }
+			Vector<IRNode> nested = site.path;
+			if (node.kind == IRK_BLOCK || node.kind == IRK_CASE) {
+				nested = [];
+				for parent in site.path { nested.push(parent); }
+				nested.push(node);
 			}
-			return;
-		}
-		bool setjmpBranch = node.kind == IRK_IF && self.containsSetjmp(((IRControlPayload)node.payload).condition);
-		bool nativeBoundary = node.kind == IRK_OBJECTIVE_C_AUTORELEASE_POOL || node.kind == IRK_OBJECTIVE_C_EXCEPTION_BOUNDARY || node.kind == IRK_CXX_EXCEPTION_BOUNDARY;
-		for child in node.children() {
-			IRNode? childRegion = region;
-			if (setjmpBranch && (child == ((IRControlPayload)node.payload).thenBlock || child == ((IRControlPayload)node.payload).elseBlock)) { childRegion = child; }
-			if (nativeBoundary && (child == ((IRNativePayload)node.payload).body || child == ((IRNativePayload)node.payload).thenBlock || child == ((IRNativePayload)node.payload).elseBlock)) { childRegion = child; }
-			self.collect(child, nested, childRegion, expression);
+			bool expression = site.inExpression || node.kind == IRK_STMT_EXPR;
+			if (node.kind == IRK_GOTO || node.kind == IRK_LABEL) {
+				if (expression || nested.length == 0) { throw "IR goto and label cannot appear in a statement expression"; }
+				IRJumpSite target = IRJumpSite(node, nested, site.region);
+				if (node.kind == IRK_GOTO) { self.jumps.push(target); }
+				else {
+					if (self.labels.has(node.name)) { throw "Duplicate IR label '" + node.name + "' in this function"; }
+					self.labels.put(node.name, target);
+				}
+				continue;
+			}
+			bool setjmpBranch = node.kind == IRK_IF && self.containsSetjmp(((IRControlPayload)node.payload).condition);
+			bool nativeBoundary = node.kind == IRK_OBJECTIVE_C_AUTORELEASE_POOL || node.kind == IRK_OBJECTIVE_C_EXCEPTION_BOUNDARY || node.kind == IRK_CXX_EXCEPTION_BOUNDARY;
+			Vector<IRNode> children = node.children();
+			for (int index = children.length - 1; index >= 0; index--) {
+				IRNode child = children.get(index);
+				IRNode? childRegion = site.region;
+				if (setjmpBranch && (child == ((IRControlPayload)node.payload).thenBlock || child == ((IRControlPayload)node.payload).elseBlock)) { childRegion = child; }
+				if (nativeBoundary && (child == ((IRNativePayload)node.payload).body || child == ((IRNativePayload)node.payload).thenBlock || child == ((IRNativePayload)node.payload).elseBlock)) { childRegion = child; }
+				pending.push(IRJumpSite(child, nested, childRegion, expression));
+			}
 		}
 	}
 }
