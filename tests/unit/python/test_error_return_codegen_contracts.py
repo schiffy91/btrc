@@ -13,9 +13,21 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python import Compiler, CompilerOptions
-from src.compiler.python.ir.lowering.exceptions import ExceptionLowerer
-from src.compiler.python.ir.nodes import CType, IRCompoundLiteral, IRLiteral
+from src.compiler.python.ir.lowering.exceptions import ErrorGuardPlacement, ExceptionLowerer
+from src.compiler.python.ir.lowering.ownership import CleanupScopeState
+from src.compiler.python.ir.lowering.session import LoweringSession
+from src.compiler.python.ir.nodes import (
+    CType,
+    IRBinOp,
+    IRCall,
+    IRCompoundLiteral,
+    IRLiteral,
+    IRModule,
+    IRUnaryOp,
+    IRVar,
+)
 from src.compiler.python.ir.optimization.optimizer import IROptimizer
+from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
 from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.btrc.allocation_tracking_harness import ALLOCATION_REDIRECTS, ALLOCATION_TRACKER
 
@@ -380,6 +392,19 @@ def test_a_returned_call_through_finally_builds_and_releases_once(c_compiler: st
 
     assert (result.returncode, result.stderr) == (0, "")
     assert result.stdout == "closed\na 1\nclosed\ncaught too big\ncaught negative\nrelease 1\n"
+
+
+def test_checked_division_is_not_an_ordering_effect() -> None:
+    # Placement may move a later guarded call ahead of a checked division or
+    # remainder (G3): it reads its operands and returns or stops the process.
+    scope = CleanupScopeState(LoweringSession(module=IRModule(), node_types={}), runtime_catalog=RuntimeHelperCatalog())
+    division = IRCall("__btrc_div", [IRVar("n"), IRLiteral("8")], helper_ref="__btrc_div")
+    remainder = IRCall("__btrc_mod", [IRVar("n"), IRLiteral("8")], helper_ref="__btrc_mod")
+
+    assert not ErrorGuardPlacement._effect(IRBinOp(division, "+", remainder), scope)
+    assert ErrorGuardPlacement._effect(IRCall("record", [division]), scope)
+    assert ErrorGuardPlacement._effect(IRCall("__btrc_div", [IRUnaryOp("++", IRVar("n")), IRLiteral("8")]), scope)
+    assert not RuntimeHelperCatalog().order_pure("__btrc_error_raise")
 
 
 # -- gate A5: retains by role (section 2.8) ----------------------------------

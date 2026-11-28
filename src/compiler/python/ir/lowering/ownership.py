@@ -962,6 +962,13 @@ class CleanupScopeState:
     def runtime_helper(self, name: str) -> bool:
         return self._runtime_catalog is not None and self._runtime_catalog.contains(name)
 
+    def order_pure(self, call: IRCall) -> bool:
+        """Whether placement may move a later guarded call ahead of ``call`` (G3)."""
+        catalog = self._runtime_catalog
+        if catalog is None or not isinstance(call.callee, str):
+            return False
+        return catalog.order_pure(call.callee) or bool(call.helper_ref and catalog.order_pure(call.helper_ref))
+
     ENTRY_PREFIX = "__btrc_entry_"
 
     def foreign_entry(self, target: str) -> str:

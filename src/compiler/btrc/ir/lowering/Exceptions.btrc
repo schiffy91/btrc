@@ -764,7 +764,7 @@ class ErrorGuardPlacement {
 			IRNode residue = self.value(child, out);
 			if (out.length != before) {
 				for previous in earlier {
-					if (ErrorGuardPlacement.effect(previous)) { self.refuse(ErrorGuardPlacement.reorderText(), node); }
+					if (ErrorGuardPlacement.effect(previous, self.scope)) { self.refuse(ErrorGuardPlacement.reorderText(), node); }
 				}
 			}
 			ErrorGuardPlacement.setPlace(place, residue);
@@ -820,12 +820,14 @@ class ErrorGuardPlacement {
 	}
 
 	/* Whether evaluating expression changes anything: a call, an assignment, ++ or --. */
-	class bool effect(IRNode? expression) {
+	class bool effect(IRNode? expression, ManagedLifetimeLowerer scope) {
 		if (expression == null) { return false; }
 		Vector<IRNode> pending = [expression];
 		while (pending.length > 0) {
 			IRNode node = ErrorGuardPlacement.nextEvaluated(pending);
 			int kind = node.kind;
+			/* A checked division or remainder changes nothing a later call sees. */
+			if (kind == IRK_CALL && scope.orderPure(node)) { continue; }
 			if (kind == IRK_CALL || kind == IRK_OBJECTIVE_C_MESSAGE || kind == IRK_CXX_NEW) { return true; }
 			if (kind == IRK_BINOP) {
 				string op = node.op;

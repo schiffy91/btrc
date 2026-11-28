@@ -808,6 +808,14 @@ class ManagedLifetimeLowerer {
 		return runtime != null && runtime.has(name);
 	}
 
+	/* Whether placement may move a later guarded call ahead of call (G3). */
+	public bool orderPure(IRNode call) {
+		RuntimeHelperCatalog? runtime = self.errorRuntime;
+		if (runtime == null || call.kind != IRK_CALL) { return false; }
+		IRCallPayload payload = (IRCallPayload)call.payload;
+		return runtime.orderPure(payload.callee) || (!payload.helperRef.isEmpty() && runtime.orderPure(payload.helperRef));
+	}
+
 	class string entryName(string target) { return "__btrc_entry_" + target; }
 
 	/* The name a function value the source wrote refers to (section 3.2):

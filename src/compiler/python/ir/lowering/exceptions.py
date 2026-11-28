@@ -735,7 +735,7 @@ class ErrorGuardPlacement:
             child = self._child(owner, key)
             before = len(out)
             residue = self._value(child, out)
-            if len(out) != before and any(self._effect(previous) for previous in earlier):
+            if len(out) != before and any(self._effect(previous, self._scope) for previous in earlier):
                 raise _PlacementRefused(self.REORDER, node)
             self._replace(owner, key, residue)
             earlier.append(residue)
@@ -786,9 +786,14 @@ class ErrorGuardPlacement:
         return expression is None or isinstance(expression, IRLiteral)
 
     @classmethod
-    def _effect(cls, expression: object) -> bool:
-        """Whether evaluating ``expression`` changes anything: a call, an assignment, ``++`` or ``--``."""
+    def _effect(cls, expression: object, scope: CleanupScopeState) -> bool:
+        """Whether evaluating ``expression`` changes anything: a call, an assignment, ``++`` or ``--``.
+
+        A checked division or remainder is not one: it changes nothing a later call sees.
+        """
         for node in cls._evaluated(expression):
+            if isinstance(node, IRCall) and scope.order_pure(node):
+                continue
             if isinstance(node, (IRCall, IRObjectiveCMessage, IRCxxNew)):
                 return True
             if isinstance(node, IRBinOp) and node.op in cls._ASSIGNMENTS:
