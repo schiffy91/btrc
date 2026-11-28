@@ -123,12 +123,14 @@ class IROptimizer:
         unneeded_instances: frozenset[str] = frozenset(),
         error_effects: bool = False,
         error_solution: ErrorEffectSolution | None = None,
+        for_archive: bool = False,
     ) -> None:
         self._module = module
         self._dce = dce
         # --emit-error-effects asks for the effects of a module lowered either way.
         self._error_effects = error_effects
         self._error_solution = error_solution
+        self._for_archive = for_archive
         # A module unit's external definitions are reachable from other units,
         # and whether any unit releases a cyclable value is a program fact.
         self._module_unit = module_unit
@@ -1253,7 +1255,9 @@ class IROptimizer:
             return
         analysis = ErrorEffectAnalysis(module, self._runtime_catalog, HOSTED_ABI)
         flows = analysis.flows()
-        solution = self._error_solution or analysis.solve(flows)
+        solution = self._error_solution or (
+            analysis.solve_archive(flows) if self._for_archive else analysis.solve(flows)
+        )
         if module.error_return:
             ErrorGuardPruner(module, analysis, solution).prune(flows)
         module.error_effects = solution.lines()

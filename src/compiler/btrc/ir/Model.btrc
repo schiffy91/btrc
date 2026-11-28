@@ -1255,6 +1255,8 @@ class IRTemporaryNames {
 }
 
 class IRModule {
+	public Vector<string> archiveErrorClauses = [];
+	public Map<IRNode, string>? archiveEntryRefs = null;
 	public Map<string, IRFunction> errorDefinitions = {};
 	public Map<string, string> errorEntries = {};
 	public string language;

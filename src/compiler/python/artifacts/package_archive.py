@@ -89,10 +89,11 @@ class PackageArchivePublisher:
 class PackageArchiveManifest:
     """Own precompiled package archive manifest schema, loading, and integrity checks."""
 
-    SCHEMA = 1
+    SCHEMA = 2
     MAX_BYTES = 16 * 1024 * 1024
     MAX_ARTIFACT_BYTES = 512 * 1024 * 1024
     LIST_FIELDS = (
+        "effect_clauses",
         "exports",
         "function_declarations",
         "functions",
@@ -109,6 +110,7 @@ class PackageArchiveManifest:
     _FIELDS = frozenset(
         {
             "artifacts",
+            "error_return",
             "header_name",
             "impl_name",
             "link_plan_name",
@@ -176,6 +178,7 @@ class PackageArchiveManifest:
         if not (
             isinstance(manifest, dict)
             and set(manifest) == self._FIELDS
+            and isinstance(manifest.get("error_return"), bool)
             and manifest.get("schema") == self.SCHEMA
             and self._valid_c_identifier(manifest.get("package"))
             and isinstance(manifest.get("package_root"), str)

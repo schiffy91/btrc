@@ -96,24 +96,6 @@ def test_every_unit_of_a_split_program_starts_with_the_define(tmp_path: Path) ->
     assert all(unit.startswith(DEFINE) for unit in result.c_units)
 
 
-@pytest.mark.parametrize(
-    "options, message",
-    [
-        ({"stdlib_archive": "archive"}, "BTRC_ERROR_RETURN does not support precompiled archives yet"),
-        ({"package_archives": ("archive",)}, "BTRC_ERROR_RETURN does not support precompiled archives yet"),
-    ],
-)
-def test_the_switch_refuses_what_is_not_lowered_under_it_yet(tmp_path: Path, options: dict, message: str) -> None:
-    source = tmp_path / "Switch.btrc"
-    source.write_text(PROGRAM)
-
-    refused = Compiler().compile(PROGRAM, str(source), CompilerOptions(use_cache=False, error_return=True, **options))
-
-    assert refused.failure is not None and refused.failure.message == message
-    assert refused.c_source is None
-    assert Compiler.error_return_refusal(CompilerOptions(**options)) is None
-
-
 def _cli(tmp_path: Path, setting: str | None, *arguments: str) -> subprocess.CompletedProcess[str]:
     source = tmp_path / "Switch.btrc"
     source.write_text(PROGRAM)

@@ -67,17 +67,17 @@ class PackageArchiveManifest {
 		self.toolchain = toolchain;
 	}
 
-	class int schema() { return 1; }
+	class int schema() { return 2; }
 
 	class long long maxBytes() { return 16777216LL; }
 
 	class long long maxArtifactBytes() { return 536870912LL; }
 
-	class Vector<string> listFields() { return ["exports", "function_declarations", "functions", "generated_units", "global_decl_names", "gpu_kernels", "helpers", "native_units", "shared_helpers", "source_files", "types"]; }
+	class Vector<string> listFields() { return ["effect_clauses", "exports", "function_declarations", "functions", "generated_units", "global_decl_names", "gpu_kernels", "helpers", "native_units", "shared_helpers", "source_files", "types"]; }
 
 	/* Every top-level manifest key, as Python's PackageArchiveManifest._FIELDS. */
 	class Vector<string> allFields() {
-		Vector<string> names = ["artifacts", "header_name", "impl_name", "link_plan_name", "macros", "package", "package_root", "package_source", "schema", "target", "target_spec", "toolchain"];
+		Vector<string> names = ["artifacts", "error_return", "header_name", "impl_name", "link_plan_name", "macros", "package", "package_root", "package_source", "schema", "target", "target_spec", "toolchain"];
 		names.extend(PackageArchiveManifest.listFields());
 		return names;
 	}
@@ -174,6 +174,7 @@ class PackageArchiveManifest {
 			if (!manifest.has(field)) { return false; }
 		}
 		if (!manifest.get("schema").isInt() || manifest.get("schema").asInt() != PackageArchiveManifest.schema()) { return false; }
+		if (!manifest.get("error_return").isBool()) { return false; }
 		if (!self.validCIdentifier(manifest.get("package"))) { return false; }
 		if (!manifest.get("package_root").isString() || manifest.get("package_root").asString().isEmpty()) { return false; }
 		if (!self.validSha256(manifest.get("package_source"))) { return false; }

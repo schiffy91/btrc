@@ -187,7 +187,11 @@ class ErrorGuardPruner {
 	}
 
 	private void renameReferences(IRNode node, Map<string, string> aliases) {
-		if (node.kind == IRK_FUNCTION_REF && aliases.has(node.name)) { node.name = aliases.get(node.name); }
+		if (node.kind == IRK_FUNCTION_REF && aliases.has(node.name)) {
+			Map<IRNode, string>? refs = self.module.archiveEntryRefs;
+			if (refs != null) { refs.put(node, node.name); }
+			node.name = aliases.get(node.name);
+		}
 		else if (node.kind == IRK_CALL && aliases.has(((IRCallPayload)node.payload).callee)) { ((IRCallPayload)node.payload).callee = aliases.get(((IRCallPayload)node.payload).callee); }
 		for child in node.children() { self.renameReferences(child, aliases); }
 	}

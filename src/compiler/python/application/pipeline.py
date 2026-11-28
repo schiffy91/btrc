@@ -288,8 +288,15 @@ class StdlibArchiveAdapter:
         *,
         include_index: int | None = None,
     ) -> int:
+        if manifest["error_return"] != module.error_return:
+            raise StdlibArchiveError(
+                "precompiled archive uses a different exception ABI; rebuild it for this compilation"
+            )
         types = set(manifest["types"])
         functions = set(manifest["functions"])
+        for ref, entry in module.archive_entry_refs or ():
+            if entry in functions:
+                ref.name = entry
         drop_named = types | functions
         function_declarations = set(manifest["function_declarations"])
         archive_macros = {self._macro_record_key(record) for record in manifest["macros"]}
@@ -341,6 +348,8 @@ class StdlibArchiveAdapter:
 
     def metadata(self, module, shared_helpers: list[str]) -> dict:
         return {
+            "error_return": module.error_return,
+            "effect_clauses": list(module.archive_error_clauses),
             "types": sorted(
                 {entry.name for entry in module.enum_defs if entry.name is not None}
                 | {value.name for entry in module.enum_defs if entry.name is None for value in entry.values}
@@ -947,10 +956,14 @@ class CompilationPipeline:
         options: CompilerOptions,
         profile: dict[str, float] | None = None,
         target: str | None = None,
+        *,
+        for_archive: bool = False,
     ):
         """Stage five; with ``target``, the surviving code must use only names its row declares."""
         start = time.perf_counter()
         run_dce = options.dce and options.stdlib_archive is None and not options.package_archives
+        if module.error_return and (options.stdlib_archive is not None or options.package_archives):
+            module.archive_entry_refs = []
         IRVerifier(module).validate_schema()
         optimizer = IROptimizer(
             module,
@@ -958,6 +971,7 @@ class CompilationPipeline:
             runtime_catalog=self.runtime_catalog,
             freestanding_runtime=self.freestanding_runtime,
             error_effects=options.output is CompilerOutput.ERROR_EFFECTS,
+            for_archive=for_archive,
         )
         optimized = optimizer.optimize()
         self._finalize_optimized_ir(optimized)
@@ -1279,7 +1293,9 @@ class CompilationPipeline:
             graph=resolved.graph,
         )
 
-    def build_stdlib_archive(self, out_dir: str, target: str | None = None) -> CompilerActionResult:
+    def build_stdlib_archive(
+        self, out_dir: str, target: str | None = None, *, error_return: bool = False
+    ) -> CompilerActionResult:
         """Compile and publish the canonical standard library through owned stages.
 
         Each stdlib file is conditioned for ``target``, the host when unset.
@@ -1316,6 +1332,7 @@ class CompilationPipeline:
             root_source_path="<stdlib>",
         )
         options = CompilerOptions(
+            error_return=error_return,
             include_stdlib=False,
             strict_imports=False,
             use_ast_cache=False,
@@ -1330,7 +1347,7 @@ class CompilationPipeline:
                 options,
                 split_source_spaces=False,
             )
-            module = self.optimize(module, options)
+            module = self.optimize(module, options, for_archive=True)
             self.stdlib_archive.publish(out_dir, module, stdlib_source, environment.target.label)
         except (CodegenError, StdlibArchiveError) as error:
             failure = self.failure_for(error)
@@ -1368,6 +1385,8 @@ class CompilationPipeline:
         package_dir: str,
         out_dir: str,
         target: str | None = None,
+        *,
+        error_return: bool = False,
     ) -> CompilerActionResult:
         """Compile and publish one BTRC package into a linkable archive."""
 
@@ -1411,6 +1430,7 @@ class CompilationPipeline:
         entry_source = "\n".join(entry_lines) + "\n"
         entry_path = os.path.join(package_root, ".btrc_package_entry.btrc")
         options = CompilerOptions(
+            error_return=error_return,
             include_stdlib=False,
             strict_imports=True,
             use_ast_cache=False,
@@ -1455,7 +1475,7 @@ class CompilationPipeline:
                 options,
                 split_source_spaces=False,
             )
-            module = self.optimize(module, options, target=target_obj.label)
+            module = self.optimize(module, options, target=target_obj.label, for_archive=True)
             native_plan = self._enriched_native_plan(resolved, module, options)
             source_paths = sorted(
                 {

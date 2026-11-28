@@ -336,6 +336,15 @@ class ErrorEffectAnalysis:
             true.add(cls.entry_handler(unit + separator + "__btrc_entry_" + name))
         return ErrorEffectSolution(frozenset(true))
 
+    def solve_archive(self, flows: tuple[ErrorFunctionFlow, ...]) -> ErrorEffectSolution:
+        rules = tuple(rule for rule in self.clauses(flows) if "0" not in (rule.first, rule.second))
+        self._module.archive_error_clauses = tuple(sorted({rule.row() for rule in rules}))
+        # A consumer can supply an implementation of every public interface
+        # and a callback for any foreign call into the archive.
+        external = [ErrorClause("R", "1"), ErrorClause("E", "1")]
+        external.extend(ErrorClause("I:" + f.name, "1") for f in self.functions() if f.role == "interface_dispatch")
+        return self.solve_clauses((*rules, *external))
+
     def solve(self, flows: tuple[ErrorFunctionFlow, ...] | None = None) -> ErrorEffectSolution:
         return self.solve_clauses(self.clauses(flows))
 

@@ -74,6 +74,7 @@ class IROptimizer {
 	}
 
 	public ErrorEffectSolution? unitErrorSolution = null;
+	public bool forArchive = false;
 
 	public void requestErrorEffects() { self.errorEffectsRequested = true; }
 
@@ -90,7 +91,7 @@ class IROptimizer {
 		if (analysis == null || !(module.errorReturn || self.errorEffectsRequested)) { return; }
 		Vector<ErrorFunctionFlow> flows = analysis.flows(module);
 		ErrorEffectSolution? supplied = self.unitErrorSolution;
-		ErrorEffectSolution solution = supplied != null ? supplied : analysis.solve(flows);
+		ErrorEffectSolution solution = supplied != null ? supplied : (self.forArchive ? analysis.solveArchive(module, flows) : analysis.solve(flows));
 		if (module.errorReturn) { ErrorGuardPruner(module, analysis, solution).prune(flows); }
 		module.errorEffects = solution.lines();
 	}

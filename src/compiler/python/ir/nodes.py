@@ -1214,6 +1214,14 @@ class IRModule(IRNode):
     error_entries: dict[str, str] = field(
         default_factory=dict, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
     )
+    # An archive declares its unsolved rules. A consumer remembers references
+    # folded by its narrower solve so it can bind an archived entry's address.
+    archive_error_clauses: tuple[str, ...] = field(
+        default=(), repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
+    archive_entry_refs: list[tuple[IRFunctionRef, str]] | None = field(
+        default=None, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
     # What Stage 5 solved for --emit-error-effects: the true effect atoms,
     # sorted bytewise; None when the effects were not computed. Bookkeeping only.
     error_effects: tuple[str, ...] | None = field(

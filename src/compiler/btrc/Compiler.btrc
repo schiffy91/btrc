@@ -45,7 +45,7 @@ class Compiler {
 
 	/* Compile the package in `packageDirectory` into the archive directory
 	 * `outputDirectory` for one canonical target label. */
-	public BtrccCompilationResult buildPackageArchive(string packageDirectory, string outputDirectory, string target) { return self.pipeline.buildPackageArchive(packageDirectory, outputDirectory, target); }
+	public BtrccCompilationResult buildPackageArchive(string packageDirectory, string outputDirectory, string target, bool errorReturn = false) { return self.pipeline.buildPackageArchive(packageDirectory, outputDirectory, target, errorReturn); }
 
 	public BtrccCompilationResult compile(string source, string sourcePath, BtrccOptions options) {
 		var cache = self.cache;
