@@ -1,0 +1,1 @@
+{"manifest-hash":"c419e4789c6fb229f7f73bebdf87d6c21b30d92af2d7543ce7817a7a83fecd10","packages":[{"dependencies":{},"manifest-hash":"2e85445e9b4c922bfba44221d2e14f32b506cda8a7e9a9c4aafbf7d51a643fd7","name":"sample_text_words","source":{"path":"."}}],"root":"sample_text_words","schema":3}

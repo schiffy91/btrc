@@ -1,0 +1,1 @@
+{"manifest-hash":"11cb2491560bde42f3bcbe8009ee24c7bd58ccbc94390c2b73efea1ca4a0b8bb","packages":[{"dependencies":{},"manifest-hash":"69cc5579ada0bd7af0ced4e7bcdefb8a03137f5a974f1b752fa64be3acdab6a1","name":"sample_shapes_kit","source":{"path":"."}}],"root":"sample_shapes_kit","schema":3}
