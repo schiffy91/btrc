@@ -3118,8 +3118,8 @@ class ExpressionLowerer {
 			declarations.push(IRNode.variableDeclaration(receiverType, receiverName, null));
 			Vector<IRNode> sequence = [];
 			sequence.push(IRNode.binary(receiver, "=", obj));
-			IRNode conditional = IRNode.ternary(IRNode.binary(receiver, "!=", IRNode.literal("NULL")), access, IRNode.literal("0"));
 			Node? accessType = self.resolvedExpressionType(node, varTypes);
+			IRNode conditional = IRNode.ternary(IRNode.binary(receiver, "!=", IRNode.literal("NULL")), access, self.optionalCallZero(accessType));
 			self.recordValueType(access, accessType);
 			self.recordValueType(conditional, accessType);
 			sequence.push(conditional);

@@ -925,6 +925,12 @@ class GenericSpecializer {
 			Node declared = SemanticTypeSystem.resolveGenericType(method.params().get(i).type, classSubs, a);
 			Node? actual = self.expressions.genericArgumentType(call.args().get(i), vt);
 			if (actual != null) {
+				/* The reference spells every declared class type as a pointer
+				 * (upgrade_class_type), so a method instance inferred from one
+				 * carries that pointer in its symbol. */
+				if (actual.pointerDepth == 0 && !actual.isArray && (a.isClass(actual.base) || a.isInterface(actual.base) || a.isGenericClass(actual.base))) {
+					actual = TypeShape.withOuterPointer(actual);
+				}
 				SemanticTypeSystem.unifyGenericParameter(declared, actual, tparams, subs);
 			}
 			i = i + 1;

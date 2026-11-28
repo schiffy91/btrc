@@ -576,7 +576,7 @@ class ManagedTypeLowerer {
 			Node concreteReceiverType = plan.receiverType;
 			IRNode concreteReceiver = loweredReceiver;
 			string receiverName = self.context.freshTemporary("__btrc_storage_receiver");
-			IRNode receiverDeclaration = IRNode.variableDeclaration(plan.receiverCType, receiverName, IRNode.literal("NULL"));
+			IRNode receiverDeclaration = IRNode.variableDeclaration(plan.receiverCType, receiverName, null);
 			self.context.recordLocal(receiverDeclaration);
 			update.declarations.push(receiverDeclaration);
 			update.owner = IRNode.variable(receiverName);

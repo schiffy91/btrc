@@ -782,7 +782,7 @@ class StatementLowerer implements ITryBodyLowering {
 			}
 			if (lambdaPlan != null) {
 				CallableLambdaPlan concreteLambda = lambdaPlan;
-				CallableBindingPlan binding = self.callableLowering.bindLambda(node.name, concreteLambda);
+				CallableBindingPlan binding = self.callableLowering.bindLambda(bindingCName, concreteLambda);
 				if (binding.replacesValueDeclaration) {
 					out.pop();
 					self.context.forgetLastLocal();
@@ -1371,7 +1371,7 @@ class StatementLowerer implements ITryBodyLowering {
 		string slotName = self.context.freshTemporary("__btrc_release_slot");
 		out.push(IRNode.variableDeclaration(self.cTypes.lower(et) + " volatile*", slotName, IRNode.addressOf(target)));
 		IRNode slot = IRNode.dereference(IRNode.variable(slotName));
-		string runtimeType = self.managedValues.runtimeType(self.cTypes.resolveBodyType(et, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
+		Node releasedType = self.cTypes.resolveBodyType(et, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
 		bool persistentSlot = releaseSlot.persistent;
 		if (persistentSlot && self.managedValues.isArc(self.cTypes.resolveBodyType(et, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
 			out.push(IRNode.expressionStatement(self.managedLifetime.replaceEdge(slot, IRNode.literal("NULL"), et, releaseSlot.owner, false)));
@@ -1381,10 +1381,10 @@ class StatementLowerer implements ITryBodyLowering {
 			/* Native resources and strings have no ARC edge. Persistent ARC
 			 * slots use replaceEdge above; other slots are taken and cleared. */
 			out.push(IRNode.assignment(slot, IRNode.literal("NULL")));
-			out.push(IRNode.expressionStatement(self.managedLifetime.releaseRuntime(IRNode.variable(valueName), runtimeType)));
+			out.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(IRNode.variable(valueName), releasedType)));
 		}
 		releaseSlot.emitAfter(out);
-		if (self.cycles.runtimeTypeMayCycle(runtimeType)) {
+		if (self.cycles.typeMayCycle(releasedType)) {
 			if (self.context.batchExplicitReleases) {
 				self.context.hasBatchedCycleRelease = true;
 				out.push(IRNode.expressionStatement(self.managedLifetime.pollCycles()));
@@ -1815,8 +1815,8 @@ class StatementLowerer implements ITryBodyLowering {
 	}
 
 	private void lowerSpanForIn(Node node, IRNode irIter, Node iterType, string varName, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow) {
-		string indexName = self.context.freshTemporary("__i");
 		string iterName = self.context.freshTemporary("__span");
+		string indexName = self.context.freshTemporary("__i");
 		out.push(IRNode.variableDeclaration(self.cTypes.lower(iterType), iterName, irIter));
 		Node elementType = iterType.genericArgs().get(0);
 		varTypes.put(varName, elementType);
@@ -2055,12 +2055,12 @@ class StatementLowerer implements ITryBodyLowering {
 		string iterable = self.context.freshTemporary("__iter");
 		string length = self.context.freshTemporary("__n");
 		string index = self.context.freshTemporary("__i");
-		output.push(IRNode.variableDeclaration(self.cTypes.lower(arrayType), iterable, projected));
 		IRNode iterationLength = self.fixedArrayIterationCapacity(projected);
 		if (statement.iterable.kind == NK_IDENTIFIER && self.arrayCapacities.has(statement.iterable.name)) {
 			iterationLength = self.arrayCapacities.get(statement.iterable.name);
 		}
 		output.push(IRNode.variableDeclaration("size_t", length, iterationLength));
+		output.push(IRNode.variableDeclaration(self.cTypes.lower(arrayType), iterable, projected));
 
 		Node elementType = TypeShape.withoutOuterArray(arrayType);
 		string sourceName = statement.varName;
