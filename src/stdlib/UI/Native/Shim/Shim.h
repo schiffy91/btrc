@@ -117,7 +117,9 @@ enum BtrcShimEventType {
 	/* One touch of a frame (the touch fields above). A frame lists every
 	 * touch whose state changed; the provider carries the others as
 	 * stationary. */
-	BTRC_SHIM_EVENT_TOUCH
+	BTRC_SHIM_EVENT_TOUCH,
+	BTRC_SHIM_EVENT_MENU_CHOSEN,
+	BTRC_SHIM_EVENT_MENU_DISMISSED
 };
 
 enum BtrcShimTouchPhase {
@@ -257,6 +259,14 @@ bool btrcShimWindowTextInputActive(BtrcShimWindow* window);
 void btrcShimWindowClearComposition(BtrcShimWindow* window);
 void btrcShimWindowSetTextInputArea(BtrcShimWindow* window, int x, int y, int width, int height);
 
+typedef struct BtrcShimMenu BtrcShimMenu;
+bool btrcShimHasMenuBar(void);
+bool btrcShimHasContextMenus(void);
+BtrcShimMenu *btrcShimMenuCreate(int token, bool bar);
+int btrcShimMenuAdd(BtrcShimMenu *menu, int parent, int kind, int id, const char *title, bool enabled,
+                    bool checked, const char *key, unsigned modifiers, const char *shortcut);
+bool btrcShimMenuPresent(BtrcShimMenu *menu, BtrcShimWindow *window, double x, double y);
+void btrcShimMenuDestroy(BtrcShimMenu *menu);
 unsigned int btrcShimModState(void);
 /* Which touch streams this platform delivers as BTRC_SHIM_EVENT_TOUCH, as
  * BtrcShimTouchSupport bits, and when one is missing, why: a static string.
