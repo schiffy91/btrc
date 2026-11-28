@@ -1,3 +1,7 @@
-/* Net.IPC umbrella module. */
+//! The local request channel and the peer check it uses, imported as one
+//! group.
+//!
+//! `import Library.Net.IPC;` brings in `LocalApplicationChannel` and
+//! `LocalPeerCredentials`.
 import Library.Net.IPC.LocalApplicationChannel;
 import Library.Net.IPC.LocalPeerCredentials;

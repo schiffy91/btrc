@@ -1,18 +1,64 @@
-/* Bounded socket I/O for the HTTP server, backed by Net.Sockets. */
+//! Bounded socket I/O for the HTTP server and the first-party client, on raw
+//! socket handles of `Library.Net.Sockets`.
+//!
+//! Every wait is bounded by a deadline counted in whole seconds. A handle is
+//! a file descriptor on the Unix systems and a token of the Windows socket
+//! registry on Windows; see `SocketPrimitives`.
 import Library.Core.Bytes;
 import Library.Core.Time.Timer;
 import Library.Net.HTTP.HTTPFraming;
 import Library.Net.Sockets;
 
+/// Socket operations with deadlines in seconds, for HTTP.
+///
+/// @example Reading one request from a raw connection
+///     import Library.Core.Bytes;
+///     import Library.Net.HTTP.HTTPSocket;
+///     import Library.Net.Sockets.IPv4Address;
+///     import Library.Net.Sockets.TCPStream;
+///
+///     int listener = HTTPSocket.openListener(0, false);
+///     if (listener < 0) { return 1; }
+///     TCPStream client = TCPStream.connect(IPv4Address.loopback(), HTTPSocket.localPort(listener), 2000);
+///     int connection = HTTPSocket.acceptConnection(listener, 2);
+///     if (connection < 0) { return 1; }
+///     string sent = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n";
+///     if (!client.writeBytes(Bytes.fromString(sent), 2000)) { return 1; }
+///     Bytes request = HTTPSocket.readRequest(connection, 65536, 0, 65536, 2);
+///     bool ok = request.toString() == sent && HTTPSocket.sendAll(connection, "HTTP/1.1 204 No Content\r\n\r\n", 2);
+///     HTTPSocket.closeConnection(connection);
+///     HTTPSocket.closeConnection(listener);
+///     client.close();
+///     if (!ok) { return 1; }
 class HTTPSocket {
+	/// The `MonotonicClock` deadline `timeoutSecs` seconds from now.
+	///
+	/// @param timeoutSecs the delay, held between 1 and 86400 seconds: 0 or
+	/// less still waits one second
+	/// @returns the deadline
 	class long long deadlineAfter(int timeoutSecs) {
 		int bounded = timeoutSecs > 0 ? timeoutSecs : 1;
 		if (bounded > 86400) { bounded = 86400; }
 		return MonotonicClock.deadlineAfter((long long)bounded * 1000LL);
 	}
 
+	/// Waits until a socket is ready for `events` or the deadline passes.
+	///
+	/// @param events a poll mask: 1 for readable, 4 for writable
+	/// @param deadline a `MonotonicClock` deadline
+	/// @returns true when the socket became ready
 	class bool waitFor(int descriptor, short events, long long deadline) { return SocketPrimitives.waitFor(descriptor, events, deadline); }
 
+	/// Opens a listening socket on 127.0.0.1 or on every local address, with
+	/// a backlog of 64.
+	///
+	/// @param port the port, or 0 to let the system choose one
+	/// @param bindAny true for 0.0.0.0, false for 127.0.0.1
+	/// @returns the listener's handle, or -1 on failure
+	/// @platform windows partial With `bindAny`, it prints to standard error
+	/// that other machines reach the listener only after Windows Firewall
+	/// allows it. Keep the loopback default, or add an inbound firewall rule
+	/// when installing.
 	class int openListener(int port, bool bindAny) {
 		int listener = SocketPrimitives.openListener(port, bindAny);
 		if (listener >= 0 && bindAny) {
@@ -21,22 +67,53 @@ class HTTPSocket {
 		return listener;
 	}
 
+	/// Waits up to `timeoutSecs` for the next connection on a listener.
+	///
+	/// @param timeoutSecs the wait, held between 1 and 86400 seconds
+	/// @returns the connection's handle, or -1 when none arrived, accepting
+	/// failed, or `listener` is negative
 	class int acceptConnection(int listener, int timeoutSecs) {
 		if (listener < 0) { return -1; }
 		return SocketPrimitives.acceptConnection(listener, HTTPSocket.deadlineAfter(timeoutSecs));
 	}
 
+	/// Shuts a socket down in both directions and closes it.
+	///
+	/// @param descriptor the handle; a negative one is ignored
 	class void closeConnection(int descriptor) { SocketPrimitives.closeConnection(descriptor); }
 
-	/* The peer reads end of input after every byte already sent arrives. */
+	/// Tells the peer no more bytes are coming; it reads end of input after
+	/// every byte already sent arrives.
+	///
+	/// @returns false for a negative handle or when the system refuses
 	class bool shutdownSend(int descriptor) { return SocketPrimitives.shutdownSend(descriptor); }
 
-	/* The local port a listener or connection is bound to (the port the
-	 * system chose for an HTTPServer(0)), or -1. */
+	/// The local port a listener or connection is bound to, such as the port
+	/// the system chose for an `HTTPServer(0)`.
+	///
+	/// @returns the port, or -1 for a negative or unknown handle
 	class int localPort(int descriptor) { return SocketPrimitives.localPort(descriptor); }
 
+	/// A new empty buffer, the result of every failed read.
+	///
+	/// @returns an empty `Bytes`
 	class Bytes emptyBytes() { return Bytes(); }
 
+	/// Reads exactly one request, head and body, within `timeoutSecs`.
+	///
+	/// The body is framed by `Content-Length` or chunked encoding, and a
+	/// request with neither has none. Bytes that arrive after the request in
+	/// the same read are dropped.
+	///
+	/// @param maxHeaderBytes the largest head, blank line included; at least 4
+	/// @param maxBodyBytes the largest body
+	/// @param maxRequestBytes the largest whole request; at least
+	/// `maxHeaderBytes`
+	/// @param timeoutSecs the deadline, held between 1 and 86400 seconds
+	/// @returns the request's bytes; empty for invalid arguments, when the
+	/// time ran out or the peer closed first, for a NUL in the head, for an
+	/// invalid or conflicting `Content-Length` or `Transfer-Encoding`, and
+	/// when any limit is exceeded
 	class Bytes readRequest(int descriptor, int maxHeaderBytes, int maxBodyBytes, int maxRequestBytes, int timeoutSecs) {
 		Bytes data = Bytes();
 		if (descriptor < 0 || maxHeaderBytes < 4 || maxBodyBytes < 0 || maxRequestBytes < maxHeaderBytes) {
@@ -101,7 +178,13 @@ class HTTPSocket {
 		return HTTPSocket.emptyBytes();
 	}
 
-	/* Sends every byte of data before the deadline; the length is the buffer's own. */
+	/// Sends every byte of `data` before the deadline; the length is the
+	/// buffer's own, so NUL bytes are sent too.
+	///
+	/// @param deadline a `MonotonicClock` deadline
+	/// @returns true when every byte was sent (also for empty data); false for
+	/// a negative handle, null data, a failure or the deadline passing, in
+	/// which case some bytes may have been sent
 	class bool sendBytesUntil(int descriptor, Bytes? data, long long deadline) {
 		if (descriptor < 0 || data == null) { return false; }
 		if (data.length <= 0) { return true; }
@@ -120,6 +203,12 @@ class HTTPSocket {
 		return true;
 	}
 
+	/// Sends all of a text before the deadline.
+	///
+	/// @param deadline a `MonotonicClock` deadline
+	/// @returns true when every byte was sent (also for ""); false for a
+	/// negative handle, null text, a failure or the deadline passing, in which
+	/// case some bytes may have been sent
 	class bool sendAllUntil(int descriptor, string? data, long long deadline) {
 		if (descriptor < 0 || data == null) { return false; }
 		int length = data.length;
@@ -139,16 +228,37 @@ class HTTPSocket {
 		return true;
 	}
 
+	/// Sends all of a text within `timeoutSecs`.
+	///
+	/// @param timeoutSecs the deadline, held between 1 and 86400 seconds
+	/// @returns the same as `sendAllUntil`
 	class bool sendAll(int descriptor, string data, int timeoutSecs) { return HTTPSocket.sendAllUntil(descriptor, data, HTTPSocket.deadlineAfter(timeoutSecs)); }
 }
 
-/* Socket diagnostics exposed via Net.Sockets for socket leak and inheritance checks. */
+/// Socket counters of the Windows provider, for leak and inheritance checks
+/// in tests.
+///
+/// On the Unix systems every counter is 0 and `inheritable` is false, because
+/// those providers keep no registry.
 class WinsockDiagnostics {
+	/// How many sockets the Windows registry holds open.
+	///
+	/// @returns the count on Windows; 0 on the Unix systems
 	class int openSockets() { return SocketPrimitives.liveSockets(); }
 
+	/// How many times Winsock was started.
+	///
+	/// @returns the `WSAStartup` count on Windows; 0 on the Unix systems
 	class int startups() { return SocketPrimitives.socketStartups(); }
 
+	/// How many times Winsock was shut down again.
+	///
+	/// @returns the `WSACleanup` count on Windows; 0 on the Unix systems
 	class int cleanups() { return SocketPrimitives.socketCleanups(); }
 
+	/// Whether a child process would inherit a socket.
+	///
+	/// @returns the handle's inherit flag on Windows; false on the Unix
+	/// systems, which do not check
 	class bool inheritable(int descriptor) { return SocketPrimitives.isInheritable(descriptor); }
 }

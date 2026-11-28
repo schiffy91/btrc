@@ -1,0 +1,23 @@
+//! A request channel between processes of the same user on one machine,
+//! over a Unix-domain socket in a private directory.
+//!
+//! `LocalApplicationChannelServer` belongs to an application's own event
+//! loop: `poll` never blocks, hands over one request at a time and sends the
+//! answers queued with `respond`. `LocalApplicationChannelClient.request` is
+//! the synchronous other end, for a command-line tool or an agent process,
+//! with one deadline for connecting, sending and reading the answer. Each
+//! message is a four-byte big-endian length and that many bytes; empty and
+//! binary messages are valid.
+//!
+//! Both ends refuse a peer that runs as another user, checked with
+//! `LocalPeerCredentials`, whose provider asks the kernel: `getpeereid` on
+//! macOS and iOS, `SO_PEERCRED` on Linux.
+//!
+//! @platform windows unsupported No provider: the channel is built on POSIX
+//! Unix-domain socket and `poll` calls (`Socket.h`) and the peer check on
+//! `getpeereid` or `SO_PEERCRED`, and no manifest row selects a Windows
+//! implementation, so the package does not build for Windows.
+//! @platform android unsupported No provider: the package's binding and
+//! provider rows list only Linux, macOS and iOS, so the package does not
+//! build for Android, although Android has Unix-domain sockets and
+//! `SO_PEERCRED`.

@@ -1,14 +1,32 @@
-/* HTTP/1.1 message framing and syntax validation.
- *
- * All wire-length decisions live here. The helpers operate on Bytes whenever
- * payload bytes are involved, so embedded NULs cannot truncate framing scans.
- * Sentinel returns are consistent: -1 means incomplete/absent, -2 malformed.
- */
+//! HTTP/1.1 message framing and syntax checks (RFC 9110 and 9112).
+//!
+//! Every decision about where a message ends is made here, for the server
+//! and the first-party client alike. The functions that look at payload
+//! bytes take `Bytes`, so an embedded NUL cannot cut a scan short. Their
+//! sentinel results are consistent: -1 means incomplete or absent, -2
+//! malformed.
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 
+/// HTTP/1.1 syntax checks and message-boundary decisions.
+///
+/// @example Lengths and chunked bodies
+///     import Library.Core.Bytes;
+///     import Library.Net.HTTP.HTTPFraming;
+///
+///     if (HTTPFraming.contentLength("HTTP/1.1 200 OK\r\nContent-Length: 12, 12") != 12) { return 1; }
+///     if (HTTPFraming.contentLength("HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 2") != -2) { return 1; }
+///     Bytes body = Bytes.fromString("4\r\nWiki\r\n5;note=x\r\npedia\r\n0\r\nExpires: never\r\n\r\nextra");
+///     int end = HTTPFraming.chunkedEnd(body, 0, 1024, 1024);
+///     if (end != body.length - 5) { return 1; }
+///     if (HTTPFraming.decodeChunked(body.slice(0, end), 1024, 1024).toString() != "Wikipedia") { return 1; }
+///     if (HTTPFraming.chunkedEnd(Bytes.fromString("4\r\nWi"), 0, 1024, 1024) != -1) { return 1; }
+///     if (!HTTPFraming.headerLine("Accept: */*") || HTTPFraming.headerLine("Bad Name: x")) { return 1; }
 class HTTPFraming {
+	/// The value of a hexadecimal digit.
+	///
+	/// @returns 0 to 15, or -1 when `ch` is not a hex digit
 	class int hexVal(char ch) {
 		if (ch >= '0' && ch <= '9') { return (int)(ch - '0'); }
 		if (ch >= 'a' && ch <= 'f') { return (int)(ch - 'a') + 10; }
@@ -16,6 +34,11 @@ class HTTPFraming {
 		return -1;
 	}
 
+	/// Whether a character may appear in a token, such as a method or a field
+	/// name.
+	///
+	/// @returns true for ASCII letters and digits, the backtick, and
+	/// `! # $ % & ' * + - . ^ _ | ~`
 	class bool tokenChar(char ch) {
 		if (ch >= 'a' && ch <= 'z') { return true; }
 		if (ch >= 'A' && ch <= 'Z') { return true; }
@@ -23,6 +46,9 @@ class HTTPFraming {
 		return ch == '!' || ch == '#' || ch == '$' || ch == '%' || ch == '&' || ch == '\'' || ch == '*' || ch == '+' || ch == '-' || ch == '.' || ch == '^' || ch == '_' || ch == '`' || ch == '|' || ch == '~';
 	}
 
+	/// Whether text is a token.
+	///
+	/// @returns false for null, "" or any character outside `tokenChar`
 	class bool token(string? value) {
 		if (value == null || value.isEmpty()) { return false; }
 		for ch in value {
@@ -31,6 +57,10 @@ class HTTPFraming {
 		return true;
 	}
 
+	/// Whether text can be a field value.
+	///
+	/// @returns false for null and for any control character other than tab,
+	/// including CR and LF; "" is valid
 	class bool fieldValue(string? value) {
 		if (value == null) { return false; }
 		for ch in value {
@@ -41,6 +71,9 @@ class HTTPFraming {
 		return true;
 	}
 
+	/// Whether text can be a request target.
+	///
+	/// @returns false for null, "" and any space or control character
 	class bool requestTarget(string? value) {
 		if (value == null || value.isEmpty()) { return false; }
 		for ch in value {
@@ -50,6 +83,10 @@ class HTTPFraming {
 		return true;
 	}
 
+	/// Whether a line is a valid `Name: value` field, without its line end.
+	///
+	/// @returns true when the text before the first colon is a token (no
+	/// space before the colon) and the rest is a valid field value
 	class bool headerLine(string? line) {
 		if (line == null) { return false; }
 		int colon = line.find(":", 0);
@@ -59,7 +96,10 @@ class HTTPFraming {
 		return HTTPFraming.token(name) && HTTPFraming.fieldValue(value);
 	}
 
-	/* Find CRLF CRLF without converting binary data to a C string. */
+	/// Where the head of a message ends: the first CR LF CR LF.
+	///
+	/// @returns the offset of that CR (the head's length), -1 when it has not
+	/// arrived yet or `raw` is null, -2 when a NUL byte comes before it
 	class int headerEnd(Bytes? raw) {
 		if (raw == null) { return -1; }
 		for (int i = 0; i < raw.length; i++) {
@@ -71,7 +111,16 @@ class HTTPFraming {
 		return -1;
 	}
 
-	/* Missing -> -1, malformed/conflicting/overflowing -> -2, valid -> value. */
+	/// The body length that a head's `Content-Length` fields give.
+	///
+	/// The first line (the request or status line) is skipped, and field
+	/// names are matched in any case. A field may list the same value more
+	/// than once ("12, 12"), and repeated fields must agree.
+	///
+	/// @param head the message head, lines separated by CR LF
+	/// @returns the length; -1 when there is no such field; -2 for an empty
+	/// value, a trailing comma, anything but digits, a value above 2147483647,
+	/// or values that disagree
 	class int contentLength(string head) {
 		Vector<string> lines = Strings.split(head, "\r\n");
 		int result = -1;
@@ -103,7 +152,13 @@ class HTTPFraming {
 		return result;
 	}
 
-	/* Only the coding this stack can actually decode is accepted. */
+	/// Whether a head's `Transfer-Encoding` is one this stack can decode.
+	///
+	/// Only a single field whose whole value is `chunked` is accepted.
+	///
+	/// @param head the message head, lines separated by CR LF
+	/// @returns 1 for chunked; -1 when there is no such field; -2 for any
+	/// other coding, a list of codings, or a repeated field
 	class int transferEncoding(string head) {
 		Vector<string> lines = Strings.split(head, "\r\n");
 		bool found = false;
@@ -121,6 +176,12 @@ class HTTPFraming {
 		return found ? 1 : -1;
 	}
 
+	/// Whether the bytes from `start` to `end` are an acceptable trailer
+	/// field.
+	///
+	/// @returns true for a token name, a colon and a value without control
+	/// characters other than tab, unless the name is `Content-Length`,
+	/// `Transfer-Encoding`, `Host` or `Connection`
 	class bool trailerLine(Bytes raw, int start, int end) {
 		int colon = -1;
 		for (int i = start; i < end; i++) {
@@ -139,7 +200,19 @@ class HTTPFraming {
 		return name != "content-length" && name != "transfer-encoding" && name != "host" && name != "connection";
 	}
 
-	/* Complete -> byte offset just past trailers; incomplete -> -1; bad -> -2. */
+	/// Where a chunked body that starts at `bodyStart` ends, trailers
+	/// included.
+	///
+	/// Each chunk is a hexadecimal size, an optional `;extension`, CR LF, the
+	/// data and CR LF; a size of 0 ends the chunks, and trailer fields follow
+	/// until an empty line. A bare LF, a size line longer than 8192 bytes, or
+	/// a trailer that `trailerLine` refuses is malformed.
+	///
+	/// @param maxBodyBytes the most decoded bytes accepted
+	/// @param maxTrailerBytes the most trailer bytes accepted
+	/// @returns the offset just past the final CR LF; -1 when more bytes are
+	/// needed; -2 when the body is malformed, exceeds a limit, or an argument
+	/// is out of range
 	class int chunkedEnd(Bytes? raw, int bodyStart, int maxBodyBytes, int maxTrailerBytes) {
 		if (raw == null || bodyStart < 0 || bodyStart > raw.length || maxBodyBytes < 0 || maxTrailerBytes < 0) { return -2; }
 		int pos = bodyStart;
@@ -202,6 +275,12 @@ class HTTPFraming {
 		return -2;
 	}
 
+	/// The data of a chunked body, without sizes, extensions or trailers.
+	///
+	/// @param body the encoded body, starting at its first size line
+	/// @returns the decoded bytes; empty when the encoding is incomplete or
+	/// fails `chunkedEnd` with these limits, which looks the same as an empty
+	/// body
 	class Bytes decodeChunked(Bytes body, int maxBodyBytes, int maxTrailerBytes) {
 		Bytes result = Bytes();
 		int end = HTTPFraming.chunkedEnd(body, 0, maxBodyBytes, maxTrailerBytes);

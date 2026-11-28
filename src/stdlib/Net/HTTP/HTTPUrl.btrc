@@ -1,9 +1,24 @@
-/* Stateless HTTP URL percent-encoding codecs. */
+//! Percent-encoding for URLs and form data.
 import Library.Core.Text.StringBuilder;
 import Library.Core.Text.Strings;
 import Library.Net.HTTP.HTTPFraming;
 
+/// Stateless percent-encoding and decoding.
+///
+/// @example A round trip
+///     import Library.Net.HTTP.HTTPUrl;
+///
+///     string encoded = HTTPUrl.encode("a b&c=d/é");
+///     if (encoded != "a%20b%26c%3Dd%2F%C3%A9") { return 1; }
+///     if (HTTPUrl.decode(encoded) != "a b&c=d/é" || HTTPUrl.decode("a+b%zz") != "a b%zz") { return 1; }
 class HTTPUrl {
+	/// Decodes percent escapes and `+` as form data does.
+	///
+	/// A `+` becomes a space, and `%` followed by two hex digits becomes that
+	/// byte. `%00` is kept as the three characters, so the result never holds
+	/// a NUL, and a `%` without two hex digits after it is kept as it is.
+	///
+	/// @returns the decoded text; "" for null
 	class string decode(string? value) {
 		if (value == null) { return ""; }
 		int length = value.length;
@@ -39,6 +54,13 @@ class HTTPUrl {
 		return output.toString();
 	}
 
+	/// Percent-encodes every byte except the unreserved characters.
+	///
+	/// ASCII letters, digits and `- _ . ~` stay as they are; every other
+	/// byte, space and each byte of a UTF-8 character included, becomes `%`
+	/// and two upper-case hex digits.
+	///
+	/// @returns the encoded text; "" for null
 	class string encode(string? value) {
 		if (value == null) { return ""; }
 		int length = value.length;

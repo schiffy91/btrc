@@ -1,32 +1,83 @@
-/* A listening TCP socket. Port 0 lets the system choose one, which `port()`
- * then reports; `accept` waits at most its timeout and returns null when no
- * connection arrived. */
+//! A listening TCP socket.
+//!
+//! Port 0 lets the system choose a port, which `port()` then reports.
+//! `accept` waits at most its timeout and returns null when no connection
+//! arrived. One provider uses BSD sockets on Linux, macOS, iOS and Android,
+//! another Winsock on Windows.
 
 import Library.Core.Time.Timer;
 import Library.Net.Sockets.IPv4Address;
 import Library.Net.Sockets.TCPStream;
 
+/// A TCP socket listening on one IPv4 address and port, owned until `close`
+/// or the destructor.
+///
+/// The listener's backlog is 16 pending connections. On the Unix systems it
+/// sets `SO_REUSEADDR`, so it can take a port that recent connections left in
+/// `TIME_WAIT`; on Windows it sets `SO_EXCLUSIVEADDRUSE`, so no other socket
+/// can bind the port while it listens.
+///
+/// @example Waiting for a connection that never comes
+///     import Library.Net.Sockets.IPv4Address;
+///     import Library.Net.Sockets.TCPListener;
+///
+///     TCPListener listener = TCPListener.listen(IPv4Address.loopback(), 0);
+///     if (listener.port() <= 0) { return 1; }
+///     if (listener.accept(50) != null) { return 1; }
+///     listener.close();
+///     if (listener.isOpen() || listener.port() != -1) { return 1; }
 class TCPListener {
 	private int descriptor = -1;
 
 	private TCPListener(int descriptor) { self.descriptor = descriptor; }
 
-	/* Listen on an address and port, or throw why not. */
+	/// Listens on an address and port.
+	///
+	/// @param address the local address; `IPv4Address.any()` accepts on every
+	/// interface, `IPv4Address.loopback()` only from this machine
+	/// @param port the port, or 0 to let the system choose one
+	/// @returns the open listener
+	/// @throws "A TCP listener needs an address and a port from 0 to 65535"
+	/// when `address` is null or `port` is out of range
+	/// @throws "Cannot create a TCP socket" on the Unix systems when the system
+	/// gives no socket
+	/// @throws "Cannot listen on <address>:<port>: <reason>" with the system's
+	/// reason, such as the port being in use
 	class TCPListener listen(IPv4Address address, int port) {
 		if (address == null || port < 0 || port > 65535) { throw "A TCP listener needs an address and a port from 0 to 65535"; }
 		int descriptor = TCPListenerProvider.listenAddress(address.number(), port, address.toString());
 		return TCPListener(descriptor);
 	}
 
+	/// Whether the listener is still open.
+	///
+	/// @returns false after `close`
 	public bool isOpen() { return self.descriptor >= 0; }
 
-	/* The socket, still owned by the listener. */
+	/// The listener's socket handle, still owned by the listener.
+	///
+	/// @returns a file descriptor on the Unix systems, a token of the provider's
+	/// socket registry on Windows; -1 once closed
+	/// @platform windows partial The handle is a registry token, not a Winsock
+	/// `SOCKET`, so it works only with this package and `PollSet`.
 	public int handle() { return self.descriptor; }
 
-	/* The port the listener is bound to, or -1 once closed. */
+	/// The port the listener is bound to.
+	///
+	/// @returns the port, which is the system's choice after listening on port
+	/// 0; -1 once closed
 	public int port() { return TCPListenerProvider.localPort(self.descriptor); }
 
-	/* The next connection, or null when none arrived within the timeout. */
+	/// Takes the next connection, waiting at most `timeoutMilliseconds`.
+	///
+	/// A connection that is already waiting is taken even with a timeout of 0.
+	/// The new stream is nonblocking and not inherited by child processes, and
+	/// its `peer()` is the connecting address.
+	///
+	/// @param timeoutMilliseconds how long to wait, at most a day; 0 or less
+	/// does not wait
+	/// @returns the connection, or null when none arrived in time, accepting
+	/// failed, or the listener is closed
 	public TCPStream? accept(int timeoutMilliseconds) {
 		if (self.descriptor < 0) { return null; }
 		long long deadline = TCPStream.deadlineAfter(timeoutMilliseconds);
@@ -36,6 +87,10 @@ class TCPListener {
 		return TCPStream.adopt(connection, IPv4Address(peerHostOrder));
 	}
 
+	/// Closes the listening socket.
+	///
+	/// Connections already accepted stay open, and calling it again does
+	/// nothing.
 	public void close() {
 		if (self.descriptor < 0) { return; }
 		TCPListenerProvider.close(self.descriptor);
@@ -44,9 +99,26 @@ class TCPListener {
 
 	public void __del__() { self.close(); }
 
+	/// Opens a raw listener on 127.0.0.1 or on every local address, with a
+	/// backlog of 64.
+	///
+	/// `SocketPrimitives.openListener` calls this.
+	///
+	/// @param port the port, or 0 to let the system choose one
+	/// @param bindAny true for 0.0.0.0, false for 127.0.0.1
+	/// @returns a handle the caller closes with `TCPStream.closeDescriptor`,
+	/// or -1 on any failure
 	class int openRawListener(int port, bool bindAny) { return TCPListenerProvider.openListener(port, bindAny); }
 
+	/// Takes the next connection of a raw listener before a deadline.
+	///
+	/// @param deadline a `MonotonicClock` deadline
+	/// @returns a nonblocking connection handle the caller closes, or -1 when
+	/// none arrived in time or accepting failed
 	class int acceptRawConnection(int listener, long long deadline) { return TCPListenerProvider.acceptRaw(listener, deadline); }
 
+	/// The local port of a raw socket handle.
+	///
+	/// @returns the port, or -1 for a negative or unknown handle
 	class int rawLocalPort(int descriptor) { return TCPListenerProvider.localPort(descriptor); }
 }

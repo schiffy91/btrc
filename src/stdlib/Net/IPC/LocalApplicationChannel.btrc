@@ -1,35 +1,120 @@
-/* A bounded same-user request channel owned by a native application loop.
- *
- * The server is deliberately poll-driven: accepting peers, consuming partial
- * frames, publishing one request, and flushing responses never blocks the
- * owner loop. LocalApplicationChannelClient.request is the bounded synchronous
- * adapter for CLI/MCP processes. The native transport is private implementation
- * detail; application policy and payload serialization remain with the caller.
- */
+//! A bounded request channel between processes of the same user, served from
+//! an application's own event loop.
+//!
+//! The server never blocks. Each `LocalApplicationChannelServer.poll`
+//! accepts at most one new connection, moves at most the configured number
+//! of bytes across all connections, closes connections that stayed idle past
+//! the idle timeout, and returns at most one complete request. A connection
+//! carries one request and its response: `respond` only queues the answer,
+//! later polls write it, and the server closes the connection once it is
+//! written, so keep polling after responding. `LocalApplicationChannelClient`
+//! is the synchronous other end, with one monotonic deadline for connecting,
+//! sending the request and reading the answer. Payload encoding and what a
+//! request means are the caller's.
+//!
+//! The endpoint is a Unix-domain socket at an absolute path. Its parent
+//! directory must be owned by the effective user and give no permission to
+//! group or others, and the path must fit the system's socket address (at
+//! most 103 bytes on Apple's systems, 107 on Linux). The server creates the
+//! socket with mode `0o600`, removes a stale socket that a server which is
+//! gone left behind, and refuses to replace anything else. On `close` it
+//! removes the socket only while it is still the one it created (the same
+//! device and inode). Both ends drop a peer that runs as another user.
+//!
+//! A message is a four-byte big-endian length followed by that many bytes;
+//! empty and binary messages are valid. `nativeError` fields hold the
+//! system's `errno` value for the failure, or 0. A server or client object
+//! should be used by one thread at a time.
+//!
+//! @platform ios partial The endpoint path is limited to 103 bytes, and an
+//! app's own directories begin with its container's path, which leaves a few
+//! dozen bytes for the rest; a simulator's temporary directory is already
+//! longer. Keep the directory and file names short.
+//!
+//! @example A request served from a polling loop
+//!     import Library.Core.Bytes;
+//!     import Library.Core.Time.Timer;
+//!     import Library.Net.IPC.LocalApplicationChannel;
+//!     import Library.System.FileSystem;
+//!
+//!     string directory = FileSystem.tempDir("channel-");
+//!     if (directory.isEmpty()) { return 1; }
+//!     string endpoint = f"{directory}/app.sock";
+//!     var configuration = LocalApplicationChannelConfiguration.standard();
+//!     var opened = LocalApplicationChannelServer.open(endpoint, configuration);
+//!     LocalApplicationChannelServer? maybeServer = opened.server;
+//!     if (maybeServer == null) {
+//!     	FileSystem.removeRecursive(directory);
+//!     	return 1;
+//!     }
+//!     LocalApplicationChannelServer server = maybeServer;
+//!
+//!     Thread<bool> client = spawn(() => {
+//!     	var reply = LocalApplicationChannelClient.request(endpoint, Bytes.fromString("status"), configuration, 5000);
+//!     	Bytes? body = reply.response;
+//!     	return reply.completed() && body != null && body.toString() == "ready";
+//!     });
+//!
+//!     bool answered = false;
+//!     for (int attempt = 0; attempt < 500 && !answered; attempt++) {
+//!     	var polled = server.poll();
+//!     	LocalApplicationChannelRequest? request = polled.request;
+//!     	if (request != null && request.payload().toString() == "status") {
+//!     		answered = server.respond(request, Bytes.fromString("ready")).tag == LocalApplicationChannelResponseResult.Queued;
+//!     	} else {
+//!     		Timer.sleepMillis(5);
+//!     	}
+//!     }
+//!     for (int flush = 0; flush < 20; flush++) {
+//!     	server.poll();
+//!     	Timer.sleepMillis(5);
+//!     }
+//!     bool ok = answered && client.join();
+//!     server.close();
+//!     FileSystem.removeRecursive(directory);
+//!     if (!ok) { return 1; }
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Time.Timer;
 import Library.Net.IPC.LocalPeerCredentials;
 import Library.System.FileSystem.IO;
 
+/// What `LocalChannelEndpoint.prepare` found at the endpoint's path.
 enum LocalApplicationChannelInternalOpen {
+	/// Nothing is there, or a stale socket of this user was removed.
 	LOCAL_CHANNEL_INTERNAL_OPENED,
+	/// Something else is there, or the path could not be checked or cleared.
 	LOCAL_CHANNEL_INTERNAL_PATH_CONFLICT,
+	/// A server already answers at the path.
 	LOCAL_CHANNEL_INTERNAL_ALREADY_RUNNING
 };
 
+/// How `LocalApplicationChannelServer.open` ended.
 enum LocalApplicationChannelOpenKind {
+	/// The server is listening.
 	LOCAL_APPLICATION_CHANNEL_OPENED = 0,
+	/// The path or the configuration is not valid.
 	LOCAL_APPLICATION_CHANNEL_OPEN_INVALID = 1,
+	/// The parent directory is missing, not a directory, not the effective
+	/// user's, or open to group or others.
 	LOCAL_APPLICATION_CHANNEL_OPEN_INSECURE_PARENT = 2,
+	/// Something other than a stale socket of this user is at the path.
 	LOCAL_APPLICATION_CHANNEL_OPEN_PATH_CONFLICT = 3,
+	/// Another server already answers at the path.
 	LOCAL_APPLICATION_CHANNEL_OPEN_ALREADY_RUNNING = 4,
+	/// The socket could not be created, bound, secured or put in listening
+	/// state.
 	LOCAL_APPLICATION_CHANNEL_OPEN_RESOURCE_FAILED = 5
 };
 
+/// The outcome of `LocalApplicationChannelServer.open`: the server, or why
+/// there is none.
 class LocalApplicationChannelOpenResult {
+	/// How the open ended.
 	public LocalApplicationChannelOpenKind kind;
+	/// The listening server; null unless `kind` is opened.
 	public LocalApplicationChannelServer? server;
+	/// The system's `errno` value for the failure; 0 when opened.
 	public int nativeError;
 
 	private LocalApplicationChannelOpenResult(LocalApplicationChannelOpenKind kind, LocalApplicationChannelServer? server, int nativeError) {
@@ -38,33 +123,67 @@ class LocalApplicationChannelOpenResult {
 		self.nativeError = nativeError;
 	}
 
+	/// A result holding a listening server.
+	///
+	/// @returns the result
 	class LocalApplicationChannelOpenResult Opened(LocalApplicationChannelServer server) { return LocalApplicationChannelOpenResult(LOCAL_APPLICATION_CHANNEL_OPENED, server, 0); }
 
+	/// A result for an invalid path or configuration.
+	///
+	/// @returns the result
 	class LocalApplicationChannelOpenResult Invalid(int nativeError) { return LocalApplicationChannelOpenResult(LOCAL_APPLICATION_CHANNEL_OPEN_INVALID, null, nativeError); }
 
+	/// A result for a parent directory that is not private to the user.
+	///
+	/// @returns the result
 	class LocalApplicationChannelOpenResult InsecureParent(int nativeError) { return LocalApplicationChannelOpenResult(LOCAL_APPLICATION_CHANNEL_OPEN_INSECURE_PARENT, null, nativeError); }
 
+	/// A result for a path that holds something the server may not replace.
+	///
+	/// @returns the result
 	class LocalApplicationChannelOpenResult PathConflict(int nativeError) { return LocalApplicationChannelOpenResult(LOCAL_APPLICATION_CHANNEL_OPEN_PATH_CONFLICT, null, nativeError); }
 
+	/// A result for a path where another server already answers.
+	///
+	/// @returns the result
 	class LocalApplicationChannelOpenResult AlreadyRunning(int nativeError) { return LocalApplicationChannelOpenResult(LOCAL_APPLICATION_CHANNEL_OPEN_ALREADY_RUNNING, null, nativeError); }
 
+	/// A result for a socket the system would not create or set up.
+	///
+	/// @returns the result
 	class LocalApplicationChannelOpenResult ResourceFailed(int nativeError) { return LocalApplicationChannelOpenResult(LOCAL_APPLICATION_CHANNEL_OPEN_RESOURCE_FAILED, null, nativeError); }
 
+	/// Whether the server is listening.
+	///
+	/// @returns true exactly when `server` is set
 	public bool opened() { return self.kind == LOCAL_APPLICATION_CHANNEL_OPENED; }
 }
 
+/// What one `LocalApplicationChannelServer.poll` produced.
 enum LocalApplicationChannelPollKind {
+	/// A complete request is ready.
 	LOCAL_APPLICATION_CHANNEL_POLL_REQUEST = 0,
+	/// No request is ready and the poll used less than its byte budget.
 	LOCAL_APPLICATION_CHANNEL_POLL_IDLE = 1,
+	/// No request is ready but the poll used its whole byte budget; poll again
+	/// soon.
 	LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS = 2,
+	/// The server was closed.
 	LOCAL_APPLICATION_CHANNEL_POLL_CLOSED = 3,
+	/// Not produced by the current server.
 	LOCAL_APPLICATION_CHANNEL_POLL_INVALID_BUFFER = 4,
+	/// The server ran out of request numbers.
 	LOCAL_APPLICATION_CHANNEL_POLL_FAILED = 5
 };
 
+/// The outcome of one `LocalApplicationChannelServer.poll`: a request, or
+/// what happened instead.
 class LocalApplicationChannelPollResult {
+	/// What the poll produced.
 	public LocalApplicationChannelPollKind kind;
+	/// The ready request; null unless `kind` is request.
 	public LocalApplicationChannelRequest? request;
+	/// The system's `errno` value for a failure; 0 otherwise.
 	public int nativeError;
 
 	private LocalApplicationChannelPollResult(LocalApplicationChannelPollKind kind, LocalApplicationChannelRequest? request, int nativeError) {
@@ -73,44 +192,94 @@ class LocalApplicationChannelPollResult {
 		self.nativeError = nativeError;
 	}
 
+	/// A result holding a ready request.
+	///
+	/// @returns the result
 	class LocalApplicationChannelPollResult Request(LocalApplicationChannelRequest request) { return LocalApplicationChannelPollResult(LOCAL_APPLICATION_CHANNEL_POLL_REQUEST, request, 0); }
 
+	/// A result for a poll that found no request and had budget left.
+	///
+	/// @returns the result
 	class LocalApplicationChannelPollResult Idle() { return LocalApplicationChannelPollResult(LOCAL_APPLICATION_CHANNEL_POLL_IDLE, null, 0); }
 
+	/// A result for a poll that used its whole byte budget without finishing
+	/// a request.
+	///
+	/// @returns the result
 	class LocalApplicationChannelPollResult WorkRemains() { return LocalApplicationChannelPollResult(LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS, null, 0); }
 
+	/// A result for a closed server.
+	///
+	/// @returns the result
 	class LocalApplicationChannelPollResult Closed() { return LocalApplicationChannelPollResult(LOCAL_APPLICATION_CHANNEL_POLL_CLOSED, null, 0); }
 
+	/// A result of the invalid-buffer kind, which the current server never
+	/// returns.
+	///
+	/// @returns the result
 	class LocalApplicationChannelPollResult InvalidBuffer() { return LocalApplicationChannelPollResult(LOCAL_APPLICATION_CHANNEL_POLL_INVALID_BUFFER, null, 0); }
 
+	/// A result for a failed poll.
+	///
+	/// @returns the result
 	class LocalApplicationChannelPollResult Failed(int nativeError) { return LocalApplicationChannelPollResult(LOCAL_APPLICATION_CHANNEL_POLL_FAILED, null, nativeError); }
 
+	/// Whether the poll produced a request.
+	///
+	/// @returns true exactly when `request` is set
 	public bool ready() { return self.kind == LOCAL_APPLICATION_CHANNEL_POLL_REQUEST; }
 }
 
+/// What `LocalApplicationChannelServer.respond` did with a response.
 enum class LocalApplicationChannelResponseResult {
+	/// The response is queued; later polls write it.
 	Queued,
+	/// No connection waits for this request any more: its client went away,
+	/// it timed out, or it was already answered.
 	Stale,
+	/// The response is longer than the configured message limit.
 	TooLarge,
+	/// The server was closed.
 	Closed,
+	/// The request or the response is null, or the request came from another
+	/// server.
 	Invalid,
+	/// The response could not be queued.
+	///
+	/// @param nativeError the system's `errno` value
 	ResourceFailed(int nativeError)
 }
 
+/// How `LocalApplicationChannelClient.request` ended.
 enum LocalApplicationChannelClientKind {
+	/// The response arrived.
 	LOCAL_APPLICATION_CHANNEL_REQUEST_COMPLETED = 0,
+	/// An argument was not valid; nothing was sent.
 	LOCAL_APPLICATION_CHANNEL_REQUEST_INVALID = 1,
+	/// No server is at the endpoint, or it refused the connection.
 	LOCAL_APPLICATION_CHANNEL_REQUEST_UNAVAILABLE = 2,
+	/// The deadline passed.
 	LOCAL_APPLICATION_CHANNEL_REQUEST_TIMED_OUT = 3,
+	/// The server closed or failed while the response was being read.
 	LOCAL_APPLICATION_CHANNEL_REQUEST_PROTOCOL_FAILED = 4,
+	/// The response's length is over the configured message limit.
 	LOCAL_APPLICATION_CHANNEL_REQUEST_RESPONSE_TOO_LARGE = 5,
+	/// The endpoint or its directory is not private to the user, or the
+	/// server runs as another user.
 	LOCAL_APPLICATION_CHANNEL_REQUEST_SECURITY_REJECTED = 6,
+	/// Connecting or sending the request failed.
 	LOCAL_APPLICATION_CHANNEL_REQUEST_IO_FAILED = 7
 };
 
+/// The outcome of `LocalApplicationChannelClient.request`: the response, or
+/// why there is none.
 class LocalApplicationChannelClientResult {
+	/// How the request ended.
 	public LocalApplicationChannelClientKind kind;
+	/// The response; null unless `kind` is completed.
 	public Bytes? response;
+	/// The system's `errno` value for the failure; 0 when completed and for
+	/// some invalid arguments.
 	public int nativeError;
 
 	private LocalApplicationChannelClientResult(LocalApplicationChannelClientKind kind, Bytes? response, int nativeError) {
@@ -119,31 +288,73 @@ class LocalApplicationChannelClientResult {
 		self.nativeError = nativeError;
 	}
 
+	/// A result holding the response.
+	///
+	/// @returns the result
 	class LocalApplicationChannelClientResult Completed(Bytes response) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_COMPLETED, response, 0); }
 
+	/// A result for an invalid argument.
+	///
+	/// @returns the result
 	class LocalApplicationChannelClientResult Invalid(int nativeError) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_INVALID, null, nativeError); }
 
+	/// A result for an endpoint with no server.
+	///
+	/// @returns the result
 	class LocalApplicationChannelClientResult Unavailable(int nativeError) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_UNAVAILABLE, null, nativeError); }
 
+	/// A result for a request whose deadline passed.
+	///
+	/// @returns the result
 	class LocalApplicationChannelClientResult TimedOut(int nativeError) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_TIMED_OUT, null, nativeError); }
 
+	/// A result for a response that broke off or could not be read.
+	///
+	/// @returns the result
 	class LocalApplicationChannelClientResult ProtocolFailed(int nativeError) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_PROTOCOL_FAILED, null, nativeError); }
 
+	/// A result for a response over the message limit.
+	///
+	/// @returns the result
 	class LocalApplicationChannelClientResult ResponseTooLarge() { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_RESPONSE_TOO_LARGE, null, 0); }
 
+	/// A result for an endpoint or server the client does not trust.
+	///
+	/// @returns the result
 	class LocalApplicationChannelClientResult SecurityRejected(int nativeError) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_SECURITY_REJECTED, null, nativeError); }
 
+	/// A result for a failure to connect or send.
+	///
+	/// @returns the result
 	class LocalApplicationChannelClientResult IOFailed(int nativeError) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_IO_FAILED, null, nativeError); }
 
+	/// Whether the response arrived.
+	///
+	/// @returns true exactly when `response` is set
 	public bool completed() { return self.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_COMPLETED; }
 }
 
+/// The limits of a channel, which the server and its clients must share.
+///
+/// The constructor takes any values; `valid` says whether they are in range,
+/// and `open` and `request` refuse a configuration that is not.
 class LocalApplicationChannelConfiguration {
 	private int clientLimit;
 	private int messageByteLimit;
 	private int idleTimeout;
 	private int pollWorkByteLimit;
 
+	/// A configuration with the given limits.
+	///
+	/// @param maximumClients how many connections the server serves at once, 1
+	/// to 32; it is also the listen backlog, and more connections wait there
+	/// @param maximumMessageBytes the longest request or response payload, 1
+	/// to 1048576 bytes
+	/// @param idleTimeoutMilliseconds how long a connection may go without
+	/// progress before the server closes it, 100 to 300000; it also bounds
+	/// how long a delivered request may wait for its response
+	/// @param workBytesPerPoll the most bytes one poll reads and writes across
+	/// all connections, 1 to 1048576
 	public LocalApplicationChannelConfiguration(int maximumClients, int maximumMessageBytes, int idleTimeoutMilliseconds, int workBytesPerPoll) {
 		self.clientLimit = maximumClients;
 		self.messageByteLimit = maximumMessageBytes;
@@ -151,29 +362,60 @@ class LocalApplicationChannelConfiguration {
 		self.pollWorkByteLimit = workBytesPerPoll;
 	}
 
+	/// Eight clients, 64 KiB messages, a 30-second idle timeout and 64 KiB of
+	/// work per poll.
+	///
+	/// @returns a new configuration
 	class LocalApplicationChannelConfiguration standard() { return LocalApplicationChannelConfiguration(8, 65536, 30000, 65536); }
 
+	/// How many connections the server serves at once.
+	///
+	/// @returns the limit as given
 	public int maximumClients() { return self.clientLimit; }
 
+	/// The longest request or response payload in bytes.
+	///
+	/// @returns the limit as given
 	public int maximumMessageBytes() { return self.messageByteLimit; }
 
+	/// How long a connection may go without progress.
+	///
+	/// @returns the timeout in milliseconds, as given
 	public int idleTimeoutMilliseconds() { return self.idleTimeout; }
 
+	/// The most bytes one poll moves across all connections.
+	///
+	/// @returns the limit as given
 	public int workBytesPerPoll() { return self.pollWorkByteLimit; }
 
+	/// Whether every limit is in its range.
+	///
+	/// @returns true when the clients are 1 to 32, the message and work limits
+	/// 1 to 1048576 bytes, and the idle timeout 100 to 300000 ms
 	public bool valid() { return self.clientLimit >= 1 && self.clientLimit <= 32 && self.messageByteLimit >= 1 && self.messageByteLimit <= 1048576 && self.idleTimeout >= 100 && self.idleTimeout <= 300000 && self.pollWorkByteLimit >= 1 && self.pollWorkByteLimit <= 1048576; }
 }
 
-/* Retained by requests without retaining the server or exposing its address. */
+/// A token that marks which server a request came from, without keeping the
+/// server alive or exposing its address.
 class LocalChannelIdentity {
+	/// A new token, equal only to itself.
 	public LocalChannelIdentity() {}
 }
 
+/// One request a server delivered, which its `respond` answers.
+///
+/// The application may keep it as long as it likes; the connection it came
+/// from closes on its own after the idle timeout, and a late `respond` then
+/// reports stale.
 class LocalApplicationChannelRequest {
 	private LocalChannelIdentity serverIdentity;
 	private unsigned long long requestIdentity;
 	private Bytes requestPayload;
 
+	/// A request numbered `identity` from the server that `owner` marks.
+	///
+	/// @throws "invalid local application channel request" when `owner` or
+	/// `payload` is null or `identity` is 0
 	public LocalApplicationChannelRequest(LocalChannelIdentity owner, unsigned long long identity, Bytes payload) {
 		if (owner == null || identity == 0ULL || payload == null) { throw "invalid local application channel request"; }
 		self.serverIdentity = owner;
@@ -181,13 +423,28 @@ class LocalApplicationChannelRequest {
 		self.requestPayload = payload;
 	}
 
+	/// The request's number, unique within its server.
+	///
+	/// @returns a number from 1 upwards
 	public unsigned long long identity() { return self.requestIdentity; }
 
+	/// The bytes the client sent.
+	///
+	/// @returns the payload; empty for an empty request
 	public Bytes payload() { return self.requestPayload; }
 
+	/// Whether the request came from the server that `owner` marks.
+	///
+	/// @returns false when `owner` is null or another server's token
 	public bool belongsTo(LocalChannelIdentity? owner) { return owner != null && self.serverIdentity == owner; }
 }
 
+/// The listening end of a channel, driven by the application's event loop.
+///
+/// It owns its listening socket, its connections and its endpoint until
+/// `close` or the destructor.
+///
+/// @see LocalApplicationChannelClient
 class LocalApplicationChannelServer {
 	private LocalChannelSocket listener;
 	private LocalChannelEndpoint endpoint;
@@ -208,6 +465,20 @@ class LocalApplicationChannelServer {
 		self.closed = false;
 	}
 
+	/// Starts a server at `path`.
+	///
+	/// A socket of the effective user already at the path is probed: when a
+	/// server answers there the result is already running, otherwise the
+	/// socket is stale and is removed. Anything else at the path is a
+	/// conflict and is left alone.
+	///
+	/// @param path the endpoint's absolute path, in a directory private to
+	/// the effective user
+	/// @param configuration the channel's limits; clients must use the same
+	/// message limit
+	/// @returns the listening server, or the reason there is none: invalid
+	/// (null or unfit path, or a missing or invalid configuration), insecure
+	/// parent, path conflict, already running, or resource failed
 	class LocalApplicationChannelOpenResult open(string? path, LocalApplicationChannelConfiguration? configuration) {
 		if (path == null || !LocalChannelSocket.validPath(path) || configuration == null || !configuration.valid()) {
 			return LocalApplicationChannelOpenResult.Invalid(btrcIpcErrnoValue(5));
@@ -241,6 +512,17 @@ class LocalApplicationChannelServer {
 		return true;
 	}
 
+	/// Does one bounded round of the server's work without blocking.
+	///
+	/// It accepts at most one waiting connection (none while every client
+	/// slot is busy, and a peer of another user is dropped), closes
+	/// connections idle past the timeout, reads and writes at most the
+	/// configured bytes per poll, and returns the first complete request it
+	/// finds. A request whose announced length is over the message limit, and
+	/// a peer that closes or fails, only close that connection.
+	///
+	/// @returns a request; idle or work remains when there is none; closed
+	/// after `close`; failed when the request numbers ran out
 	public LocalApplicationChannelPollResult poll() {
 		if (self.closed) { return LocalApplicationChannelPollResult.Closed(); }
 		int err = 0;
@@ -263,6 +545,14 @@ class LocalApplicationChannelServer {
 		return remaining == 0 ? LocalApplicationChannelPollResult.WorkRemains() : LocalApplicationChannelPollResult.Idle();
 	}
 
+	/// Queues the response to a request this server delivered.
+	///
+	/// Nothing is written yet: later polls write the response and then close
+	/// the connection. A request can be answered once.
+	///
+	/// @returns queued; stale when no connection waits for this request any
+	/// more; too large when `response` is over the message limit; invalid for
+	/// a null argument or another server's request; closed after `close`
 	public LocalApplicationChannelResponseResult respond(LocalApplicationChannelRequest? request, Bytes? response) {
 		if (self.closed) { return LocalApplicationChannelResponseResult.Closed(); }
 		if (request == null || response == null || !request.belongsTo(self.identity)) { return LocalApplicationChannelResponseResult.Invalid(); }
@@ -276,6 +566,10 @@ class LocalApplicationChannelServer {
 		return LocalApplicationChannelResponseResult.Stale();
 	}
 
+	/// Closes every connection and the listener, and removes the endpoint if
+	/// it is still the socket this server created.
+	///
+	/// Responses not yet written are dropped. Calling it again does nothing.
 	public void close() {
 		if (self.closed) { return; }
 		self.closed = true;
@@ -287,17 +581,27 @@ class LocalApplicationChannelServer {
 	public void __del__() { self.close(); }
 }
 
+/// Where one server connection is in its single transaction.
 enum LocalChannelPeerState {
+	/// Reading the request's four-byte length.
 	LOCAL_CHANNEL_HEADER,
+	/// Reading the request's payload.
 	LOCAL_CHANNEL_BODY,
+	/// The request is complete and not yet delivered.
 	LOCAL_CHANNEL_READY,
+	/// The request was delivered and waits for its response.
 	LOCAL_CHANNEL_DELIVERED,
+	/// Writing the response.
 	LOCAL_CHANNEL_WRITING,
+	/// The connection is closed.
 	LOCAL_CHANNEL_CLOSED
 };
 
-/* One bounded transaction per peer. The application may retain a delivered
- * request, but the peer's idle deadline and buffers remain independently owned. */
+/// One server connection and its single request and response, which the
+/// server drives.
+///
+/// The connection owns its socket and buffers; a request delivered from it
+/// holds its own copy of the payload.
 class LocalChannelPeer {
 	private LocalChannelSocket socket;
 	private Bytes buffer;
@@ -308,6 +612,9 @@ class LocalChannelPeer {
 	private unsigned long long requestIdentity;
 	private long long lastActivity;
 
+	/// A connection that starts by reading a request's length.
+	///
+	/// @param maximumBytes the longest payload it accepts
 	public LocalChannelPeer(LocalChannelSocket socket, int maximumBytes) {
 		self.socket = socket;
 		self.buffer = Bytes();
@@ -319,14 +626,36 @@ class LocalChannelPeer {
 		self.lastActivity = MonotonicClock.milliseconds();
 	}
 
+	/// Whether the connection is closed.
+	///
+	/// @returns true once closed for any reason
 	public bool closed() { return self.state == LOCAL_CHANNEL_CLOSED; }
 
+	/// Whether a complete request waits to be delivered.
+	///
+	/// @returns true between the last payload byte and `deliver`
 	public bool ready() { return self.state == LOCAL_CHANNEL_READY; }
 
+	/// Whether the connection waits for the response to request `identity`.
+	///
+	/// @returns false once the response is queued or the connection closed
 	public bool matches(unsigned long long identity) { return self.state == LOCAL_CHANNEL_DELIVERED && self.requestIdentity == identity; }
 
+	/// Whether the connection went `timeout` milliseconds without progress.
+	///
+	/// @param now the current `MonotonicClock` milliseconds
+	/// @returns true also when either reading is negative or `now` is earlier
+	/// than the last activity
 	public bool expired(long long now, int timeout) { return now < 0LL || self.lastActivity < 0LL || now < self.lastActivity || now - self.lastActivity >= (long long)timeout; }
 
+	/// Reads the request or writes the response, without blocking, using at
+	/// most `budget` bytes.
+	///
+	/// It stops when the socket would block or a signal interrupts it. The
+	/// connection closes when the peer closes or fails, when the announced
+	/// length is over the limit, and after the whole response is written.
+	///
+	/// @returns the budget left
 	public int advance(int budget) {
 		while (budget > 0 && (self.state == LOCAL_CHANNEL_HEADER || self.state == LOCAL_CHANNEL_BODY || self.state == LOCAL_CHANNEL_WRITING)) {
 			int needed = self.expected - self.offset;
@@ -362,6 +691,13 @@ class LocalChannelPeer {
 		return budget;
 	}
 
+	/// Hands over the complete request and starts waiting for its response.
+	///
+	/// @param owner the token of the server delivering it
+	/// @param identity the request's number
+	/// @returns the request
+	/// @throws "local channel request is not ready" when no complete request
+	/// waits
 	public LocalApplicationChannelRequest deliver(LocalChannelIdentity owner, unsigned long long identity) {
 		if (!self.ready()) { throw "local channel request is not ready"; }
 		var payload = self.buffer;
@@ -372,6 +708,10 @@ class LocalChannelPeer {
 		return LocalApplicationChannelRequest(owner, identity, payload);
 	}
 
+	/// Frames a response for writing.
+	///
+	/// @returns false when the connection does not wait for a response, or
+	/// `response` is null or over the limit
 	public bool queue(Bytes? response) {
 		if (self.state != LOCAL_CHANNEL_DELIVERED || response == null || response.length > self.maximumBytes) { return false; }
 		unsigned char header[4];
@@ -387,6 +727,7 @@ class LocalChannelPeer {
 		return true;
 	}
 
+	/// Closes the connection and drops its buffer.
 	public void close() {
 		self.state = LOCAL_CHANNEL_CLOSED;
 		self.socket.close();
@@ -396,8 +737,11 @@ class LocalChannelPeer {
 	public void __del__() { self.close(); }
 }
 
-/* Cleanup is conditional on the endpoint identity captured after bind.
- * A bind collision never grants ownership of the pre-existing path. */
+/// The socket file a server binds, and the identity that lets it remove only
+/// that file again.
+///
+/// A failed bind never gives the endpoint ownership of a file that was
+/// already at the path.
 class LocalChannelEndpoint {
 	private string path;
 	private unsigned long long device;
@@ -405,6 +749,7 @@ class LocalChannelEndpoint {
 	private unsigned long long user;
 	private bool owned;
 
+	/// An endpoint at `path` for the effective user, owning nothing yet.
 	public LocalChannelEndpoint(string path) {
 		self.path = path;
 		self.device = 0ULL;
@@ -413,6 +758,13 @@ class LocalChannelEndpoint {
 		self.owned = false;
 	}
 
+	/// Makes the path free for a new server, removing a stale socket of this
+	/// user.
+	///
+	/// @param errOut where the `errno` value of a failure is written
+	/// @returns opened when the path is free; already running when a server
+	/// answers there; path conflict when anything else is there or the path
+	/// cannot be checked or cleared
 	public LocalApplicationChannelInternalOpen prepare(int* errOut) {
 		unsigned long long dev = 0ULL;
 		unsigned long long ino = 0ULL;
@@ -430,6 +782,11 @@ class LocalChannelEndpoint {
 		return LOCAL_CHANNEL_INTERNAL_OPENED;
 	}
 
+	/// Binds `listener` to the path and records the new file's identity.
+	///
+	/// @param maximumClients the listen backlog
+	/// @param errOut where the `errno` value of a failure is written
+	/// @returns whether the socket is bound, private and listening
 	public bool bindListener(LocalChannelSocket listener, int maximumClients, int* errOut) {
 		unsigned long long dev = 0ULL;
 		unsigned long long ino = 0ULL;
@@ -440,6 +797,10 @@ class LocalChannelEndpoint {
 		return true;
 	}
 
+	/// Removes the socket file if this endpoint created it and it is still
+	/// the same file.
+	///
+	/// Calling it again does nothing.
 	public void close() {
 		if (!self.owned) { return; }
 		self.owned = false;
@@ -450,7 +811,29 @@ class LocalChannelEndpoint {
 	public void __del__() { self.close(); }
 }
 
+/// The client end of a channel: one request and its response, synchronously.
+///
+/// @see LocalApplicationChannelServer
 class LocalApplicationChannelClient {
+	/// Connects to the server at `path`, sends `request` and waits for the
+	/// response, all within one deadline.
+	///
+	/// Before connecting it checks that the path's directory is private to
+	/// the effective user and that the endpoint is a socket of that user
+	/// with no group or other permission; after connecting, that the server
+	/// runs as that user. The call blocks until the response arrives, a step
+	/// fails, or the deadline passes.
+	///
+	/// @param path the server's endpoint
+	/// @param request the payload to send, at most the message limit
+	/// @param configuration the limits; use the server's message limit
+	/// @param timeoutMilliseconds the deadline for the whole exchange, 1 to
+	/// 300000
+	/// @returns completed with the response, or the reason there is none:
+	/// invalid (a null, empty or unfit path, a null or oversized request, an
+	/// invalid configuration, or a timeout out of range), unavailable (no
+	/// server, or the connection was refused), security rejected, timed out,
+	/// I/O failed, protocol failed, or response too large
 	class LocalApplicationChannelClientResult request(string? path, Bytes? request, LocalApplicationChannelConfiguration? configuration, int timeoutMilliseconds) {
 		if (path == null || path.isEmpty() || request == null || configuration == null || !configuration.valid() || request.length > configuration.maximumMessageBytes() || timeoutMilliseconds < 1 || timeoutMilliseconds > 300000) {
 			return LocalApplicationChannelClientResult.Invalid(0);
@@ -487,15 +870,26 @@ class LocalApplicationChannelClient {
 		return LocalApplicationChannelClientResult.Completed(response);
 	}
 
+	/// The result for a failed send or read.
+	///
+	/// @param protocol true when the failure was while reading the response
+	/// @param err the `errno` value
+	/// @returns timed out for `ETIMEDOUT`; otherwise protocol failed when
+	/// `protocol` is true, I/O failed when it is false
 	class LocalApplicationChannelClientResult failure(bool protocol, int err) {
 		if (btrcIpcClassifyErrno(err) == 3) { return LocalApplicationChannelClientResult.TimedOut(err); }
 		return protocol ? LocalApplicationChannelClientResult.ProtocolFailed(err) : LocalApplicationChannelClientResult.IOFailed(err);
 	}
 }
 
-/* Wire framing is independent of the socket ABI. Limits are checked before
- * allocating a body; an empty frame is a valid message, not EOF. */
+/// The channel's four-byte big-endian length prefix.
+///
+/// Limits are checked before a body is allocated, and a length of 0 is an
+/// empty message, not the end of the stream.
 class LocalChannelFrame {
+	/// Writes `length` as four big-endian bytes.
+	///
+	/// @param header memory that holds at least four bytes
 	class void encode(unsigned char* header, uint length) {
 		header[0] = (unsigned char)(length >> 24);
 		header[1] = (unsigned char)(length >> 16);
@@ -503,22 +897,50 @@ class LocalChannelFrame {
 		header[3] = (unsigned char)length;
 	}
 
+	/// Reads four big-endian bytes as a length.
+	///
+	/// @param header memory that holds at least four bytes
+	/// @returns the length
 	class uint decode(const unsigned char* header) { return ((uint)header[0] << 24) | ((uint)header[1] << 16) | ((uint)header[2] << 8) | (uint)header[3]; }
 
+	/// Reads the first four bytes of `header` as a big-endian length.
+	///
+	/// @param header at least four bytes
+	/// @returns the length
 	class uint decodeBytes(Bytes header) { return ((uint)header.get(0) << 24) | ((uint)header.get(1) << 16) | ((uint)header.get(2) << 8) | (uint)header.get(3); }
 }
 
-/* One descriptor owner. All operations are nonblocking; a single monotonic
- * deadline covers connection, request and response, including EINTR retries.
- * connectTo, probe, writeBytes and readExactBytes report a failure's errno
- * through errOut only when the caller passes one. */
+/// One Unix-domain stream socket of the channel, owned until `close` or the
+/// destructor.
+///
+/// Every operation is nonblocking; the waiting ones share one monotonic
+/// deadline across connecting, sending and receiving, including retries
+/// after a signal. `connectTo`, `probe`, `writeBytes` and `readExactBytes`
+/// write a failure's `errno` value through `errOut` only when the caller
+/// passes one.
 class LocalChannelSocket {
 	private int descriptor;
 
+	/// A socket object that holds no socket yet.
 	public LocalChannelSocket() { self.descriptor = -1; }
 
+	/// Whether `path` can be a channel endpoint.
+	///
+	/// @returns true for an absolute path of at least two bytes, without a
+	/// trailing slash, that fits the system's socket address (at most 103
+	/// bytes on Apple's systems, 107 on Linux)
 	class bool validPath(string? path) { return path != null && btrcIpcPathFits(path) == 1; }
 
+	/// Whether the directory that holds `path` is private to the effective
+	/// user.
+	///
+	/// The directory itself must be a directory (not a symbolic link to one),
+	/// owned by the effective user, with no permission for group or others.
+	///
+	/// @param errOut where the `errno` value is written: `EINVAL` for an unfit
+	/// path, `ENOENT` for a missing directory, `EACCES` for one that is not
+	/// private
+	/// @returns whether the directory qualifies
 	class bool privateParent(string path, int* errOut) {
 		if (!LocalChannelSocket.validPath(path)) {
 			if (errOut != NULL) { *errOut = btrcIpcErrnoValue(5); }
@@ -531,6 +953,12 @@ class LocalChannelSocket {
 		return btrcIpcInspectPath(parent, 1, btrcIpcCurrentUser(), NULL, NULL, errOut) == 1;
 	}
 
+	/// Whether `path` is a socket of the effective user, with no permission
+	/// for group or others, in a directory private to that user.
+	///
+	/// @param errOut where the `errno` value is written; `ENOENT` when the
+	/// directory or the socket is missing
+	/// @returns whether both qualify
 	class bool privateEndpoint(string path, int* errOut) {
 		if (!LocalChannelSocket.privateParent(path, errOut)) { return false; }
 		return btrcIpcInspectPath(path, 0, btrcIpcCurrentUser(), NULL, NULL, errOut) == 1;
@@ -538,6 +966,11 @@ class LocalChannelSocket {
 
 	private bool configure() { return DescriptorFlags.configure(self.descriptor, true); }
 
+	/// Opens a new nonblocking Unix-domain stream socket that child processes
+	/// do not inherit, closing any socket held before.
+	///
+	/// @param errOut where `EIO` is written when the system gives no socket
+	/// @returns whether the socket is open and configured
 	public bool create(int* errOut) {
 		self.close();
 		self.descriptor = btrcIpcCreateSocket();
@@ -548,6 +981,14 @@ class LocalChannelSocket {
 		return self.configure();
 	}
 
+	/// Connects to the server at `path` before the deadline and checks that
+	/// it runs as the effective user.
+	///
+	/// @param deadline a `MonotonicClock` deadline
+	/// @param errOut where the `errno` value of a failure is written:
+	/// `ETIMEDOUT` when the deadline passed, `EACCES` for a server of another
+	/// user
+	/// @returns whether the connection is up and trusted
 	public bool connectTo(string path, long long deadline, int* errOut = null) {
 		if (!self.create(errOut)) { return false; }
 		int started = btrcIpcConnectStart(self.descriptor, path, errOut);
@@ -564,6 +1005,12 @@ class LocalChannelSocket {
 		return true;
 	}
 
+	/// Tries once, without waiting, whether a server answers at `path`, then
+	/// closes the probe socket.
+	///
+	/// @returns 1 when something accepts or is accepting the connection, 0
+	/// when the connection is refused or nothing is there, -1 on any other
+	/// failure
 	public int probe(string path, int* errOut = null) {
 		if (!self.create(errOut)) { return -1; }
 		int result = btrcIpcProbe(self.descriptor, path, errOut);
@@ -571,8 +1018,26 @@ class LocalChannelSocket {
 		return result;
 	}
 
+	/// Binds the socket to `path`, makes the file mode `0o600` and starts
+	/// listening.
+	///
+	/// After binding it checks that the file is a socket owned by `user`, and
+	/// after listening that it is still the same file and private.
+	///
+	/// @param maximumClients the listen backlog
+	/// @param devOut where the new file's device is written
+	/// @param inoOut where the new file's inode is written
+	/// @param errOut where the `errno` value of a failure is written; `EACCES`
+	/// when a check fails
+	/// @returns whether every step succeeded
 	public bool bindAndSecure(string path, int maximumClients, unsigned long long user, unsigned long long* devOut, unsigned long long* inoOut, int* errOut) { return btrcIpcBindAndSecure(self.descriptor, path, maximumClients, user, devOut, inoOut, errOut) == 0; }
 
+	/// Accepts one waiting connection of the effective user, without waiting.
+	///
+	/// @param errOut always set to 0 when no connection is returned
+	/// @returns the connection, configured like `create`'s socket, or null
+	/// when none was waiting, accepting failed, or the peer runs as another
+	/// user (that connection is closed)
 	public LocalChannelSocket? acceptPeer(int* errOut) {
 		int descriptor = btrcIpcAccept(self.descriptor, errOut);
 		if (descriptor < 0) {
@@ -590,8 +1055,14 @@ class LocalChannelSocket {
 		return peer;
 	}
 
-	/* Read available bytes from a same-user stream. Empty means it would
-	 * block; null means EOF. The socket stays nonblocking. */
+	/// Reads what has arrived, without waiting.
+	///
+	/// @param maximum the most bytes to read; at most 16384 are read
+	/// @returns the bytes; empty when nothing has arrived or a signal
+	/// interrupted the read; null when the peer closed
+	/// @throws "Local socket read size must be positive" when `maximum` is
+	/// less than 1
+	/// @throws "Local socket read failed" when the read fails
 	public Bytes? readAvailable(int maximum = 16384) {
 		if (maximum < 1) { throw "Local socket read size must be positive"; }
 		unsigned char buffer[16384];
@@ -604,7 +1075,11 @@ class LocalChannelSocket {
 		throw "Local socket read failed";
 	}
 
-	/* A failed write may have sent a prefix before the deadline. */
+	/// Sends every byte of `data` before the deadline.
+	///
+	/// @param deadline a `MonotonicClock` deadline
+	/// @returns false for null data or when the peer closed, the deadline
+	/// passed or the send failed first; some bytes may have been sent
 	public bool writeBytes(Bytes? data, long long deadline, int* errOut = null) {
 		if (data == null) { return false; }
 		unsigned char chunk[16384];
@@ -619,6 +1094,11 @@ class LocalChannelSocket {
 		return true;
 	}
 
+	/// Reads exactly `length` bytes before the deadline.
+	///
+	/// @param deadline a `MonotonicClock` deadline
+	/// @returns the bytes, or null for a negative length or when the peer
+	/// closed, the deadline passed or the read failed first
 	public Bytes? readExactBytes(int length, long long deadline, int* errOut = null) {
 		if (length < 0) { return null; }
 		var result = Bytes();
@@ -633,8 +1113,20 @@ class LocalChannelSocket {
 		return result;
 	}
 
+	/// One receive into a buffer, without waiting.
+	///
+	/// @param buffer memory that holds at least `length` bytes
+	/// @param errOut where the `errno` value of a failure is written
+	/// @returns the byte count, 0 when the peer closed, -2 when nothing has
+	/// arrived or a signal interrupted it, -1 on failure
 	public int readSome(unsigned char* buffer, int length, int* errOut) { return btrcIpcRecv(self.descriptor, buffer, length, errOut); }
 
+	/// One send from a buffer, without waiting.
+	///
+	/// @param buffer memory that holds at least `length` bytes
+	/// @param errOut where the `errno` value of a failure is written
+	/// @returns the bytes sent, -2 when the socket cannot take any now or a
+	/// signal interrupted it, -1 on failure
 	public int writeSome(const unsigned char* buffer, int length, int* errOut) { return btrcIpcSend(self.descriptor, buffer, length, errOut); }
 
 	private bool waitReady(bool writing, long long deadline, int* errOut) {
@@ -652,6 +1144,16 @@ class LocalChannelSocket {
 		return false;
 	}
 
+	/// Moves exactly `length` bytes in one direction before the deadline,
+	/// waiting whenever the socket is not ready.
+	///
+	/// @param buffer the bytes to send, or memory for `length` bytes to
+	/// receive
+	/// @param writing true to send, false to receive
+	/// @param deadline a `MonotonicClock` deadline
+	/// @param errOut where the `errno` value of a failure is written:
+	/// `ETIMEDOUT` when the deadline passed, `EIO` when the peer closed
+	/// @returns whether every byte moved
 	public bool transferRaw(unsigned char* buffer, int length, bool writing, long long deadline, int* errOut) {
 		int offset = 0;
 		while (offset < length) {
@@ -667,6 +1169,9 @@ class LocalChannelSocket {
 		return true;
 	}
 
+	/// Shuts the connection down and closes the socket.
+	///
+	/// Calling it again does nothing.
 	public void close() {
 		if (self.descriptor < 0) { return; }
 		int descriptor = self.descriptor;

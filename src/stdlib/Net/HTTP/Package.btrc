@@ -1,0 +1,19 @@
+//! HTTP/1.1: a small server for a program's own endpoints, a synchronous
+//! client, and the framing, URL and status helpers they share.
+//!
+//! `HTTPServer` listens on 127.0.0.1 unless told otherwise and serves one
+//! connection at a time from the caller's loop: it reads one bounded
+//! request, writes one response and closes the connection. It has no TLS
+//! and no keep-alive. `HTTPRequest` and `HTTPResponse` are the values it
+//! reads and writes.
+//!
+//! `HTTPClient` sends one request and returns one response, under one
+//! timeout and bounded sizes. It follows no redirect and keeps no cookies.
+//! Each system has its own transport: on Linux the stdlib's sockets and
+//! `Library.Net.TLS`; on macOS the same sockets for `http://` and Apple's
+//! URL loading or Network framework for `https://`; on iOS the sockets and
+//! URL loading; on Android the sockets and the platform's JSSE; on Windows
+//! WinHTTP for both. `HTTPClient` says where they differ.
+//!
+//! `HTTPExchange` and `HTTPFraming` are the wire work under the first-party
+//! transports and the server, and `HTTPSocket` the bounded socket I/O.

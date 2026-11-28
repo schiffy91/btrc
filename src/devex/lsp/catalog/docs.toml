@@ -4447,6 +4447,556 @@ name = "updateBytes"
 doc = "Adds the bytes of `data` to the message, copying them through a stack buffer that is wiped afterwards."
 
 [[members]]
+type = "HTTPClient"
+name = "get"
+doc = "Sends a GET request without a body."
+
+[[members]]
+type = "HTTPClient"
+name = "maxRequestBytes"
+doc = "The largest request body in bytes; 8 MiB by default."
+
+[[members]]
+type = "HTTPClient"
+name = "maxResponseBytes"
+doc = "The largest response body in bytes; 8 MiB by default, at most 2147483582."
+
+[[members]]
+type = "HTTPClient"
+name = "post"
+doc = "Sends a POST request with a body."
+
+[[members]]
+type = "HTTPClient"
+name = "request"
+doc = "Sends one request and waits for its response."
+
+[[members]]
+type = "HTTPClient"
+name = "supportedUrl"
+doc = "Whether a URL has a scheme the client speaks."
+
+[[members]]
+type = "HTTPClient"
+name = "timeout"
+doc = "Sets the timeout."
+
+[[members]]
+type = "HTTPClient"
+name = "timeoutSecs"
+doc = "The time limit for a whole request in seconds, from resolving the name to the last body byte; 120 by default, held between 1 and 86400 when a request starts."
+
+[[members]]
+type = "HTTPClientAddress"
+name = "authority"
+doc = "The `Host` field's value."
+
+[[members]]
+type = "HTTPClientAddress"
+name = "host"
+doc = "The host as written, with the brackets of an IPv6 literal."
+
+[[members]]
+type = "HTTPClientAddress"
+name = "hostText"
+doc = "Whether text can be a URL's host: a registered name, an IPv4 address or the inside of an IPv6 literal."
+
+[[members]]
+type = "HTTPClientAddress"
+name = "parse"
+doc = "Splits a URL of the form `http(s)://[user[:password]@]host[:port][/path][?query][#fragment]`."
+
+[[members]]
+type = "HTTPClientAddress"
+name = "port"
+doc = "The port, or the scheme's default."
+
+[[members]]
+type = "HTTPClientAddress"
+name = "resolvable"
+doc = "The name to resolve or connect to."
+
+[[members]]
+type = "HTTPClientAddress"
+name = "secure"
+doc = "Whether the scheme is `https`."
+
+[[members]]
+type = "HTTPClientAddress"
+name = "target"
+doc = "The path and query to request, starting with \"/\"; the fragment is removed."
+
+[[members]]
+type = "HTTPClientAddress"
+name = "userInfo"
+doc = "The text before `@` in the authority, still percent-encoded; \"\" when there is none."
+
+[[members]]
+type = "HTTPClientResponse"
+name = "body"
+doc = "The response body as text; \"\" when there was none or the request failed. Every byte is copied, but string operations stop at the first NUL, so binary bodies do not survive."
+
+[[members]]
+type = "HTTPClientResponse"
+name = "error"
+doc = "Why the request failed, such as \"request timed out\"; \"\" when a response arrived, whatever its status."
+
+[[members]]
+type = "HTTPClientResponse"
+name = "ok"
+doc = "Whether the status is 2xx."
+
+[[members]]
+type = "HTTPClientResponse"
+name = "status"
+doc = "The response's status code, or 0 when no response arrived."
+
+[[members]]
+type = "HTTPExchange"
+name = "base64"
+doc = "Standard Base64 with `=` padding, as Basic authentication uses."
+
+[[members]]
+type = "HTTPExchange"
+name = "credentials"
+doc = "The `user:password` of a URL's user information, percent-decoded."
+
+[[members]]
+type = "HTTPExchange"
+name = "fieldName"
+doc = "The name of a `Name: value` line, trimmed and in lower case."
+
+[[members]]
+type = "HTTPExchange"
+name = "framingField"
+doc = "Whether a field is one this client frames itself, whatever the caller wrote: `Content-Length`, `Transfer-Encoding`, `Connection` or `Expect`."
+
+[[members]]
+type = "HTTPExchange"
+name = "more"
+doc = "Reads more of the response into `data`."
+
+[[members]]
+type = "HTTPExchange"
+name = "names"
+doc = "Whether any line of `headers` has the field name `name`."
+
+[[members]]
+type = "HTTPExchange"
+name = "request"
+doc = "The request's bytes: the request line, the fields and the body."
+
+[[members]]
+type = "HTTPExchange"
+name = "run"
+doc = "Sends the request and reads one response before the deadline."
+
+[[members]]
+type = "HTTPExchange"
+name = "statusOf"
+doc = "The status code of a status line `HTTP/1.x NNN ...`."
+
+[[members]]
+type = "HTTPExchangeResult"
+name = "body"
+doc = "The decoded body; empty for a failure, a HEAD request, and 1xx, 204 and 304 responses."
+
+[[members]]
+type = "HTTPExchangeResult"
+name = "error"
+doc = "Why there is no response; \"\" when there is one."
+
+[[members]]
+type = "HTTPExchangeResult"
+name = "failed"
+doc = "A result with no response."
+
+[[members]]
+type = "HTTPExchangeResult"
+name = "status"
+doc = "The response's status code, or 0 when there is no response."
+
+[[members]]
+type = "HTTPFraming"
+name = "chunkedEnd"
+doc = "Where a chunked body that starts at `bodyStart` ends, trailers included."
+
+[[members]]
+type = "HTTPFraming"
+name = "contentLength"
+doc = "The body length that a head's `Content-Length` fields give."
+
+[[members]]
+type = "HTTPFraming"
+name = "decodeChunked"
+doc = "The data of a chunked body, without sizes, extensions or trailers."
+
+[[members]]
+type = "HTTPFraming"
+name = "fieldValue"
+doc = "Whether text can be a field value."
+
+[[members]]
+type = "HTTPFraming"
+name = "headerEnd"
+doc = "Where the head of a message ends: the first CR LF CR LF."
+
+[[members]]
+type = "HTTPFraming"
+name = "headerLine"
+doc = "Whether a line is a valid `Name: value` field, without its line end."
+
+[[members]]
+type = "HTTPFraming"
+name = "hexVal"
+doc = "The value of a hexadecimal digit."
+
+[[members]]
+type = "HTTPFraming"
+name = "requestTarget"
+doc = "Whether text can be a request target."
+
+[[members]]
+type = "HTTPFraming"
+name = "token"
+doc = "Whether text is a token."
+
+[[members]]
+type = "HTTPFraming"
+name = "tokenChar"
+doc = "Whether a character may appear in a token, such as a method or a field name."
+
+[[members]]
+type = "HTTPFraming"
+name = "trailerLine"
+doc = "Whether the bytes from `start` to `end` are an acceptable trailer field."
+
+[[members]]
+type = "HTTPFraming"
+name = "transferEncoding"
+doc = "Whether a head's `Transfer-Encoding` is one this stack can decode."
+
+[[members]]
+type = "HTTPRequest"
+name = "body"
+doc = "The body as text: every byte is copied, but string operations stop at the first NUL. Use `bodyBytes` for binary bodies."
+
+[[members]]
+type = "HTTPRequest"
+name = "bodyBytes"
+doc = "The body's bytes, NUL bytes included; a chunked body is decoded."
+
+[[members]]
+type = "HTTPRequest"
+name = "error"
+doc = "Why the request is not valid; \"\" when it is."
+
+[[members]]
+type = "HTTPRequest"
+name = "header"
+doc = "A field's value, by name in any case."
+
+[[members]]
+type = "HTTPRequest"
+name = "headers"
+doc = "The fields by lower-case name, values trimmed; of repeated fields the last one wins."
+
+[[members]]
+type = "HTTPRequest"
+name = "isGet"
+doc = "Whether the method is exactly \"GET\"."
+
+[[members]]
+type = "HTTPRequest"
+name = "isPost"
+doc = "Whether the method is exactly \"POST\"."
+
+[[members]]
+type = "HTTPRequest"
+name = "method"
+doc = "The method as sent, such as \"GET\"; methods are case-sensitive."
+
+[[members]]
+type = "HTTPRequest"
+name = "path"
+doc = "The request target before any `?`, not percent-decoded."
+
+[[members]]
+type = "HTTPRequest"
+name = "query"
+doc = "The raw query string after `?`, not decoded; \"\" when there is none."
+
+[[members]]
+type = "HTTPRequest"
+name = "queryParams"
+doc = "The query string's parameters, decoded."
+
+[[members]]
+type = "HTTPRequest"
+name = "valid"
+doc = "Whether the request was read and parsed completely."
+
+[[members]]
+type = "HTTPRequest"
+name = "version"
+doc = "\"HTTP/1.1\" or \"HTTP/1.0\"."
+
+[[members]]
+type = "HTTPResponse"
+name = "addHeader"
+doc = "Adds a `Name: value` field."
+
+[[members]]
+type = "HTTPResponse"
+name = "body"
+doc = "The body as text; ignored when `bodyBytes` is set."
+
+[[members]]
+type = "HTTPResponse"
+name = "bodyBytes"
+doc = "The body as bytes, NUL bytes included; when set it replaces `body` on the wire."
+
+[[members]]
+type = "HTTPResponse"
+name = "bodyLength"
+doc = "The length of the body that will be sent."
+
+[[members]]
+type = "HTTPResponse"
+name = "bytes"
+doc = "A response whose body is arbitrary bytes, such as an image or an archive."
+
+[[members]]
+type = "HTTPResponse"
+name = "contentType"
+doc = "The `Content-Type` value."
+
+[[members]]
+type = "HTTPResponse"
+name = "css"
+doc = "A 200 response of UTF-8 CSS."
+
+[[members]]
+type = "HTTPResponse"
+name = "error"
+doc = "A response with a status and a plain-text message as its body."
+
+[[members]]
+type = "HTTPResponse"
+name = "extraHeaders"
+doc = "Further `Name: value` fields, without line ends."
+
+[[members]]
+type = "HTTPResponse"
+name = "html"
+doc = "A 200 response of UTF-8 HTML."
+
+[[members]]
+type = "HTTPResponse"
+name = "isBinary"
+doc = "Whether the body is `bodyBytes` rather than `body`."
+
+[[members]]
+type = "HTTPResponse"
+name = "js"
+doc = "A 200 response of UTF-8 JavaScript."
+
+[[members]]
+type = "HTTPResponse"
+name = "json"
+doc = "A 200 response of UTF-8 JSON."
+
+[[members]]
+type = "HTTPResponse"
+name = "notFound"
+doc = "A 404 response with the plain-text body \"Not Found\"."
+
+[[members]]
+type = "HTTPResponse"
+name = "status"
+doc = "The status code, 200 to 599."
+
+[[members]]
+type = "HTTPResponse"
+name = "text"
+doc = "A 200 response of UTF-8 plain text."
+
+[[members]]
+type = "HTTPResponseHeaders"
+name = "reserved"
+doc = "Whether a field name is one the server writes itself or that must not be forwarded."
+
+[[members]]
+type = "HTTPServer"
+name = "acceptConn"
+doc = "Waits up to `timeoutSecs` for the next connection."
+
+[[members]]
+type = "HTTPServer"
+name = "bindAny"
+doc = "Whether to listen on every interface (0.0.0.0) instead of only 127.0.0.1; false by default."
+
+[[members]]
+type = "HTTPServer"
+name = "boundPort"
+doc = "The port the server listens on."
+
+[[members]]
+type = "HTTPServer"
+name = "closeConn"
+doc = "Shuts a connection down and closes it."
+
+[[members]]
+type = "HTTPServer"
+name = "handle"
+doc = "The listening socket's raw handle, still owned by the server."
+
+[[members]]
+type = "HTTPServer"
+name = "invalidRequest"
+doc = "An invalid request that carries an error."
+
+[[members]]
+type = "HTTPServer"
+name = "isListening"
+doc = "Whether `start` succeeded and `stop` has not been called."
+
+[[members]]
+type = "HTTPServer"
+name = "maxBodyBytes"
+doc = "The largest request body in bytes; 8 MiB by default."
+
+[[members]]
+type = "HTTPServer"
+name = "maxHeaderBytes"
+doc = "The largest request head, the blank line included, in bytes; 64 KiB by default. It also bounds a chunked body's trailers."
+
+[[members]]
+type = "HTTPServer"
+name = "maxRequestBytes"
+doc = "The largest whole request in bytes; 16 MiB by default. It must be at least `maxHeaderBytes`."
+
+[[members]]
+type = "HTTPServer"
+name = "parse"
+doc = "Parses one request given as text."
+
+[[members]]
+type = "HTTPServer"
+name = "parseBytes"
+doc = "Parses exactly one framed request; bytes after it are ignored."
+
+[[members]]
+type = "HTTPServer"
+name = "port"
+doc = "The port to listen on; 0 lets the system choose, which `boundPort` then reports."
+
+[[members]]
+type = "HTTPServer"
+name = "readRequest"
+doc = "Reads and parses one request from a connection."
+
+[[members]]
+type = "HTTPServer"
+name = "readRequestRawBytes"
+doc = "Reads the bytes of exactly one request from a connection, within `timeoutSecs` and the size limits."
+
+[[members]]
+type = "HTTPServer"
+name = "respond"
+doc = "Writes one final response and finishes sending on the connection."
+
+[[members]]
+type = "HTTPServer"
+name = "start"
+doc = "Starts listening on `port`, with a backlog of 64 connections."
+
+[[members]]
+type = "HTTPServer"
+name = "stop"
+doc = "Stops listening."
+
+[[members]]
+type = "HTTPServer"
+name = "timeoutSecs"
+doc = "How long `acceptConn` waits for a connection, and how long reading a request or writing a response may take, in seconds; 15 by default. Values below 1 count as 1, and values above 86400 as 86400."
+
+[[members]]
+type = "HTTPSocket"
+name = "acceptConnection"
+doc = "Waits up to `timeoutSecs` for the next connection on a listener."
+
+[[members]]
+type = "HTTPSocket"
+name = "closeConnection"
+doc = "Shuts a socket down in both directions and closes it."
+
+[[members]]
+type = "HTTPSocket"
+name = "deadlineAfter"
+doc = "The `MonotonicClock` deadline `timeoutSecs` seconds from now."
+
+[[members]]
+type = "HTTPSocket"
+name = "emptyBytes"
+doc = "A new empty buffer, the result of every failed read."
+
+[[members]]
+type = "HTTPSocket"
+name = "localPort"
+doc = "The local port a listener or connection is bound to, such as the port the system chose for an `HTTPServer(0)`."
+
+[[members]]
+type = "HTTPSocket"
+name = "openListener"
+doc = "Opens a listening socket on 127.0.0.1 or on every local address, with a backlog of 64."
+
+[[members]]
+type = "HTTPSocket"
+name = "readRequest"
+doc = "Reads exactly one request, head and body, within `timeoutSecs`."
+
+[[members]]
+type = "HTTPSocket"
+name = "sendAll"
+doc = "Sends all of a text within `timeoutSecs`."
+
+[[members]]
+type = "HTTPSocket"
+name = "sendAllUntil"
+doc = "Sends all of a text before the deadline."
+
+[[members]]
+type = "HTTPSocket"
+name = "sendBytesUntil"
+doc = "Sends every byte of `data` before the deadline; the length is the buffer's own, so NUL bytes are sent too."
+
+[[members]]
+type = "HTTPSocket"
+name = "shutdownSend"
+doc = "Tells the peer no more bytes are coming; it reads end of input after every byte already sent arrives."
+
+[[members]]
+type = "HTTPSocket"
+name = "waitFor"
+doc = "Waits until a socket is ready for `events` or the deadline passes."
+
+[[members]]
+type = "HTTPStatus"
+name = "reason"
+doc = "The reason phrase for a status line."
+
+[[members]]
+type = "HTTPUrl"
+name = "decode"
+doc = "Decodes percent escapes and `+` as form data does."
+
+[[members]]
+type = "HTTPUrl"
+name = "encode"
+doc = "Percent-encodes every byte except the unreserved characters."
+
+[[members]]
 type = "HostWorkerPools"
 name = "open"
 doc = "Starts a pool of workers that run a handler."
@@ -4455,6 +5005,71 @@ doc = "Starts a pool of workers that run a handler."
 type = "HostWorkerPools"
 name = "suggestedWorkers"
 doc = "How many workers suit this host when the caller has no preference."
+
+[[members]]
+type = "IPv4Address"
+name = "any"
+doc = "The wildcard address 0.0.0.0, for a listener that accepts on every local interface."
+
+[[members]]
+type = "IPv4Address"
+name = "equals"
+doc = "Whether two addresses are the same number."
+
+[[members]]
+type = "IPv4Address"
+name = "isLoopback"
+doc = "Whether the address is in 127.0.0.0/8."
+
+[[members]]
+type = "IPv4Address"
+name = "loopback"
+doc = "The loopback address 127.0.0.1."
+
+[[members]]
+type = "IPv4Address"
+name = "number"
+doc = "The address as a host-order number."
+
+[[members]]
+type = "IPv4Address"
+name = "parse"
+doc = "Parses dotted text such as \"10.0.0.1\"."
+
+[[members]]
+type = "IPv4Address"
+name = "toString"
+doc = "The address as dotted text."
+
+[[members]]
+type = "IPv4Network"
+name = "address"
+doc = "The network's first address."
+
+[[members]]
+type = "IPv4Network"
+name = "contains"
+doc = "Whether an address is inside the network."
+
+[[members]]
+type = "IPv4Network"
+name = "mask"
+doc = "The network mask of a prefix length, as a host-order number."
+
+[[members]]
+type = "IPv4Network"
+name = "parse"
+doc = "Parses \"a.b.c.d/bits\", or \"a.b.c.d\" for the single address."
+
+[[members]]
+type = "IPv4Network"
+name = "prefix"
+doc = "The prefix length."
+
+[[members]]
+type = "IPv4Network"
+name = "toString"
+doc = "The network as \"a.b.c.d/bits\"."
 
 [[members]]
 type = "InlineWorkerPool"
@@ -5005,6 +5620,391 @@ doc = "The following node, or null for the last node."
 type = "ListNode"
 name = "value"
 doc = "The element this node holds."
+
+[[members]]
+type = "LocalApplicationChannelClient"
+name = "failure"
+doc = "The result for a failed send or read."
+
+[[members]]
+type = "LocalApplicationChannelClient"
+name = "request"
+doc = "Connects to the server at `path`, sends `request` and waits for the response, all within one deadline."
+
+[[members]]
+type = "LocalApplicationChannelClientResult"
+name = "Completed"
+doc = "A result holding the response."
+
+[[members]]
+type = "LocalApplicationChannelClientResult"
+name = "IOFailed"
+doc = "A result for a failure to connect or send."
+
+[[members]]
+type = "LocalApplicationChannelClientResult"
+name = "Invalid"
+doc = "A result for an invalid argument."
+
+[[members]]
+type = "LocalApplicationChannelClientResult"
+name = "ProtocolFailed"
+doc = "A result for a response that broke off or could not be read."
+
+[[members]]
+type = "LocalApplicationChannelClientResult"
+name = "ResponseTooLarge"
+doc = "A result for a response over the message limit."
+
+[[members]]
+type = "LocalApplicationChannelClientResult"
+name = "SecurityRejected"
+doc = "A result for an endpoint or server the client does not trust."
+
+[[members]]
+type = "LocalApplicationChannelClientResult"
+name = "TimedOut"
+doc = "A result for a request whose deadline passed."
+
+[[members]]
+type = "LocalApplicationChannelClientResult"
+name = "Unavailable"
+doc = "A result for an endpoint with no server."
+
+[[members]]
+type = "LocalApplicationChannelClientResult"
+name = "completed"
+doc = "Whether the response arrived."
+
+[[members]]
+type = "LocalApplicationChannelClientResult"
+name = "kind"
+doc = "How the request ended."
+
+[[members]]
+type = "LocalApplicationChannelClientResult"
+name = "nativeError"
+doc = "The system's `errno` value for the failure; 0 when completed and for some invalid arguments."
+
+[[members]]
+type = "LocalApplicationChannelClientResult"
+name = "response"
+doc = "The response; null unless `kind` is completed."
+
+[[members]]
+type = "LocalApplicationChannelConfiguration"
+name = "idleTimeoutMilliseconds"
+doc = "How long a connection may go without progress."
+
+[[members]]
+type = "LocalApplicationChannelConfiguration"
+name = "maximumClients"
+doc = "How many connections the server serves at once."
+
+[[members]]
+type = "LocalApplicationChannelConfiguration"
+name = "maximumMessageBytes"
+doc = "The longest request or response payload in bytes."
+
+[[members]]
+type = "LocalApplicationChannelConfiguration"
+name = "standard"
+doc = "Eight clients, 64 KiB messages, a 30-second idle timeout and 64 KiB of work per poll."
+
+[[members]]
+type = "LocalApplicationChannelConfiguration"
+name = "valid"
+doc = "Whether every limit is in its range."
+
+[[members]]
+type = "LocalApplicationChannelConfiguration"
+name = "workBytesPerPoll"
+doc = "The most bytes one poll moves across all connections."
+
+[[members]]
+type = "LocalApplicationChannelOpenResult"
+name = "AlreadyRunning"
+doc = "A result for a path where another server already answers."
+
+[[members]]
+type = "LocalApplicationChannelOpenResult"
+name = "InsecureParent"
+doc = "A result for a parent directory that is not private to the user."
+
+[[members]]
+type = "LocalApplicationChannelOpenResult"
+name = "Invalid"
+doc = "A result for an invalid path or configuration."
+
+[[members]]
+type = "LocalApplicationChannelOpenResult"
+name = "Opened"
+doc = "A result holding a listening server."
+
+[[members]]
+type = "LocalApplicationChannelOpenResult"
+name = "PathConflict"
+doc = "A result for a path that holds something the server may not replace."
+
+[[members]]
+type = "LocalApplicationChannelOpenResult"
+name = "ResourceFailed"
+doc = "A result for a socket the system would not create or set up."
+
+[[members]]
+type = "LocalApplicationChannelOpenResult"
+name = "kind"
+doc = "How the open ended."
+
+[[members]]
+type = "LocalApplicationChannelOpenResult"
+name = "nativeError"
+doc = "The system's `errno` value for the failure; 0 when opened."
+
+[[members]]
+type = "LocalApplicationChannelOpenResult"
+name = "opened"
+doc = "Whether the server is listening."
+
+[[members]]
+type = "LocalApplicationChannelOpenResult"
+name = "server"
+doc = "The listening server; null unless `kind` is opened."
+
+[[members]]
+type = "LocalApplicationChannelPollResult"
+name = "Closed"
+doc = "A result for a closed server."
+
+[[members]]
+type = "LocalApplicationChannelPollResult"
+name = "Failed"
+doc = "A result for a failed poll."
+
+[[members]]
+type = "LocalApplicationChannelPollResult"
+name = "Idle"
+doc = "A result for a poll that found no request and had budget left."
+
+[[members]]
+type = "LocalApplicationChannelPollResult"
+name = "InvalidBuffer"
+doc = "A result of the invalid-buffer kind, which the current server never returns."
+
+[[members]]
+type = "LocalApplicationChannelPollResult"
+name = "Request"
+doc = "A result holding a ready request."
+
+[[members]]
+type = "LocalApplicationChannelPollResult"
+name = "WorkRemains"
+doc = "A result for a poll that used its whole byte budget without finishing a request."
+
+[[members]]
+type = "LocalApplicationChannelPollResult"
+name = "kind"
+doc = "What the poll produced."
+
+[[members]]
+type = "LocalApplicationChannelPollResult"
+name = "nativeError"
+doc = "The system's `errno` value for a failure; 0 otherwise."
+
+[[members]]
+type = "LocalApplicationChannelPollResult"
+name = "ready"
+doc = "Whether the poll produced a request."
+
+[[members]]
+type = "LocalApplicationChannelPollResult"
+name = "request"
+doc = "The ready request; null unless `kind` is request."
+
+[[members]]
+type = "LocalApplicationChannelRequest"
+name = "belongsTo"
+doc = "Whether the request came from the server that `owner` marks."
+
+[[members]]
+type = "LocalApplicationChannelRequest"
+name = "identity"
+doc = "The request's number, unique within its server."
+
+[[members]]
+type = "LocalApplicationChannelRequest"
+name = "payload"
+doc = "The bytes the client sent."
+
+[[members]]
+type = "LocalApplicationChannelServer"
+name = "close"
+doc = "Closes every connection and the listener, and removes the endpoint if it is still the socket this server created."
+
+[[members]]
+type = "LocalApplicationChannelServer"
+name = "open"
+doc = "Starts a server at `path`."
+
+[[members]]
+type = "LocalApplicationChannelServer"
+name = "poll"
+doc = "Does one bounded round of the server's work without blocking."
+
+[[members]]
+type = "LocalApplicationChannelServer"
+name = "respond"
+doc = "Queues the response to a request this server delivered."
+
+[[members]]
+type = "LocalChannelEndpoint"
+name = "bindListener"
+doc = "Binds `listener` to the path and records the new file's identity."
+
+[[members]]
+type = "LocalChannelEndpoint"
+name = "close"
+doc = "Removes the socket file if this endpoint created it and it is still the same file."
+
+[[members]]
+type = "LocalChannelEndpoint"
+name = "prepare"
+doc = "Makes the path free for a new server, removing a stale socket of this user."
+
+[[members]]
+type = "LocalChannelFrame"
+name = "decode"
+doc = "Reads four big-endian bytes as a length."
+
+[[members]]
+type = "LocalChannelFrame"
+name = "decodeBytes"
+doc = "Reads the first four bytes of `header` as a big-endian length."
+
+[[members]]
+type = "LocalChannelFrame"
+name = "encode"
+doc = "Writes `length` as four big-endian bytes."
+
+[[members]]
+type = "LocalChannelPeer"
+name = "advance"
+doc = "Reads the request or writes the response, without blocking, using at most `budget` bytes."
+
+[[members]]
+type = "LocalChannelPeer"
+name = "close"
+doc = "Closes the connection and drops its buffer."
+
+[[members]]
+type = "LocalChannelPeer"
+name = "closed"
+doc = "Whether the connection is closed."
+
+[[members]]
+type = "LocalChannelPeer"
+name = "deliver"
+doc = "Hands over the complete request and starts waiting for its response."
+
+[[members]]
+type = "LocalChannelPeer"
+name = "expired"
+doc = "Whether the connection went `timeout` milliseconds without progress."
+
+[[members]]
+type = "LocalChannelPeer"
+name = "matches"
+doc = "Whether the connection waits for the response to request `identity`."
+
+[[members]]
+type = "LocalChannelPeer"
+name = "queue"
+doc = "Frames a response for writing."
+
+[[members]]
+type = "LocalChannelPeer"
+name = "ready"
+doc = "Whether a complete request waits to be delivered."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "acceptPeer"
+doc = "Accepts one waiting connection of the effective user, without waiting."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "bindAndSecure"
+doc = "Binds the socket to `path`, makes the file mode `0o600` and starts listening."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "close"
+doc = "Shuts the connection down and closes the socket."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "connectTo"
+doc = "Connects to the server at `path` before the deadline and checks that it runs as the effective user."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "create"
+doc = "Opens a new nonblocking Unix-domain stream socket that child processes do not inherit, closing any socket held before."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "privateEndpoint"
+doc = "Whether `path` is a socket of the effective user, with no permission for group or others, in a directory private to that user."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "privateParent"
+doc = "Whether the directory that holds `path` is private to the effective user."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "probe"
+doc = "Tries once, without waiting, whether a server answers at `path`, then closes the probe socket."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "readAvailable"
+doc = "Reads what has arrived, without waiting."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "readExactBytes"
+doc = "Reads exactly `length` bytes before the deadline."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "readSome"
+doc = "One receive into a buffer, without waiting."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "transferRaw"
+doc = "Moves exactly `length` bytes in one direction before the deadline, waiting whenever the socket is not ready."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "validPath"
+doc = "Whether `path` can be a channel endpoint."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "writeBytes"
+doc = "Sends every byte of `data` before the deadline."
+
+[[members]]
+type = "LocalChannelSocket"
+name = "writeSome"
+doc = "One send from a buffer, without waiting."
+
+[[members]]
+type = "LocalPeerCredentials"
+name = "peerUser"
+doc = "Reads the user id of a connected Unix-domain socket's peer."
 
 [[members]]
 type = "Map"
@@ -5932,6 +6932,41 @@ name = "unsetEnv"
 doc = "Removes an environment variable of the running process."
 
 [[members]]
+type = "PollSet"
+name = "addEvents"
+doc = "Adds a handle with the events to wait for."
+
+[[members]]
+type = "PollSet"
+name = "addReadable"
+doc = "Adds a handle to wait on until it is readable, or for a listener, until a connection is waiting."
+
+[[members]]
+type = "PollSet"
+name = "clear"
+doc = "Removes every entry."
+
+[[members]]
+type = "PollSet"
+name = "length"
+doc = "How many entries the set holds."
+
+[[members]]
+type = "PollSet"
+name = "remaining"
+doc = "How many more entries fit."
+
+[[members]]
+type = "PollSet"
+name = "wait"
+doc = "Waits until at least one entry is ready or the timeout passes."
+
+[[members]]
+type = "PollSet"
+name = "waitReadable"
+doc = "Waits until one handle is readable or the timeout passes."
+
+[[members]]
 type = "Poly1305"
 name = "finish"
 doc = "Writes the 16-byte tag and clears the key, the accumulator and any partial block."
@@ -6827,6 +7862,76 @@ name = "toOpenSSH"
 doc = "The key as an unencrypted OpenSSH private key file, which `ssh-keygen` and `fromOpenSSH` read back."
 
 [[members]]
+type = "SocketPrimitives"
+name = "acceptConnection"
+doc = "Waits for the next connection on a listener."
+
+[[members]]
+type = "SocketPrimitives"
+name = "closeConnection"
+doc = "Shuts a socket down in both directions and closes it."
+
+[[members]]
+type = "SocketPrimitives"
+name = "configureDescriptor"
+doc = "Makes a socket nonblocking and not inherited by child processes."
+
+[[members]]
+type = "SocketPrimitives"
+name = "isInheritable"
+doc = "Whether a child process would inherit the socket."
+
+[[members]]
+type = "SocketPrimitives"
+name = "liveSockets"
+doc = "How many sockets the Windows provider's registry holds open, for leak checks."
+
+[[members]]
+type = "SocketPrimitives"
+name = "localPort"
+doc = "The local port a listener or connection is bound to."
+
+[[members]]
+type = "SocketPrimitives"
+name = "openListener"
+doc = "Opens a listening socket on 127.0.0.1 or on every local address."
+
+[[members]]
+type = "SocketPrimitives"
+name = "receiveChunk"
+doc = "Receives what has arrived, without waiting, and appends it to `into`."
+
+[[members]]
+type = "SocketPrimitives"
+name = "sendSlice"
+doc = "Sends what the socket accepts now from `length` bytes of `data` at `offset`, without waiting."
+
+[[members]]
+type = "SocketPrimitives"
+name = "sendStringSlice"
+doc = "Sends what the socket accepts now from `length` bytes of `text` at `offset`, without waiting."
+
+[[members]]
+type = "SocketPrimitives"
+name = "shutdownSend"
+doc = "Tells the peer no more bytes are coming; it reads end of input after everything already sent."
+
+[[members]]
+type = "SocketPrimitives"
+name = "socketCleanups"
+doc = "How many times the Windows provider shut Winsock down again."
+
+[[members]]
+type = "SocketPrimitives"
+name = "socketStartups"
+doc = "How many times the Windows provider started Winsock."
+
+[[members]]
+type = "SocketPrimitives"
+name = "waitFor"
+doc = "Waits until a socket is ready for `events` or the deadline passes."
+
+[[members]]
 type = "StringBuilder"
 name = "append"
 doc = "Appends the bytes of a string, up to its first NUL."
@@ -6955,6 +8060,326 @@ doc = "A new buffer of random bytes."
 type = "SystemRandom"
 name = "fill"
 doc = "Fills a raw buffer with random bytes."
+
+[[members]]
+type = "TCPListener"
+name = "accept"
+doc = "Takes the next connection, waiting at most `timeoutMilliseconds`."
+
+[[members]]
+type = "TCPListener"
+name = "acceptRawConnection"
+doc = "Takes the next connection of a raw listener before a deadline."
+
+[[members]]
+type = "TCPListener"
+name = "close"
+doc = "Closes the listening socket."
+
+[[members]]
+type = "TCPListener"
+name = "handle"
+doc = "The listener's socket handle, still owned by the listener."
+
+[[members]]
+type = "TCPListener"
+name = "isOpen"
+doc = "Whether the listener is still open."
+
+[[members]]
+type = "TCPListener"
+name = "listen"
+doc = "Listens on an address and port."
+
+[[members]]
+type = "TCPListener"
+name = "openRawListener"
+doc = "Opens a raw listener on 127.0.0.1 or on every local address, with a backlog of 64."
+
+[[members]]
+type = "TCPListener"
+name = "port"
+doc = "The port the listener is bound to."
+
+[[members]]
+type = "TCPListener"
+name = "rawLocalPort"
+doc = "The local port of a raw socket handle."
+
+[[members]]
+type = "TCPStream"
+name = "adopt"
+doc = "Takes ownership of a connected socket, such as one a raw listener accepted, and makes it nonblocking and not inherited by child processes."
+
+[[members]]
+type = "TCPStream"
+name = "close"
+doc = "Shuts the connection down in both directions and closes the socket."
+
+[[members]]
+type = "TCPStream"
+name = "closeDescriptor"
+doc = "Shuts a raw socket down in both directions and closes it."
+
+[[members]]
+type = "TCPStream"
+name = "configureDescriptor"
+doc = "Makes a raw socket nonblocking and not inherited by child processes."
+
+[[members]]
+type = "TCPStream"
+name = "connect"
+doc = "Connects to an address and port, waiting at most `timeoutMilliseconds`."
+
+[[members]]
+type = "TCPStream"
+name = "connectHost"
+doc = "Resolves a host name, then connects to its first IPv4 address."
+
+[[members]]
+type = "TCPStream"
+name = "deadlineAfter"
+doc = "The `MonotonicClock` deadline `timeoutMilliseconds` from now."
+
+[[members]]
+type = "TCPStream"
+name = "detach"
+doc = "Gives the socket to the caller, who now closes it."
+
+[[members]]
+type = "TCPStream"
+name = "finishWriting"
+doc = "Tells the peer no more bytes are coming; it reads end of input after everything already sent."
+
+[[members]]
+type = "TCPStream"
+name = "handle"
+doc = "The stream's socket handle, still owned by the stream."
+
+[[members]]
+type = "TCPStream"
+name = "isDescriptorInheritable"
+doc = "Whether a child process would inherit a raw socket."
+
+[[members]]
+type = "TCPStream"
+name = "isOpen"
+doc = "Whether the stream still owns its socket."
+
+[[members]]
+type = "TCPStream"
+name = "liveSocketCount"
+doc = "How many sockets the Windows provider's registry holds open, for leak checks."
+
+[[members]]
+type = "TCPStream"
+name = "localPair"
+doc = "Makes two connected streams inside this process, both nonblocking and not inherited by child processes."
+
+[[members]]
+type = "TCPStream"
+name = "openRawPair"
+doc = "Makes two connected raw sockets."
+
+[[members]]
+type = "TCPStream"
+name = "peer"
+doc = "The address of the other end."
+
+[[members]]
+type = "TCPStream"
+name = "read"
+doc = "Reads what has arrived into a buffer, waiting at most `timeoutMilliseconds` for the first byte."
+
+[[members]]
+type = "TCPStream"
+name = "readBytes"
+doc = "Reads what has arrived into a new buffer, waiting at most `timeoutMilliseconds` for the first byte."
+
+[[members]]
+type = "TCPStream"
+name = "readExactBytes"
+doc = "Reads exactly `length` bytes into a new buffer before the deadline."
+
+[[members]]
+type = "TCPStream"
+name = "readExactly"
+doc = "Fills a whole buffer before the deadline."
+
+[[members]]
+type = "TCPStream"
+name = "readInto"
+doc = "Reads what has arrived and appends it to `out`, waiting at most `timeoutMilliseconds` for the first byte."
+
+[[members]]
+type = "TCPStream"
+name = "readIntoBytes"
+doc = "The same as `readInto`."
+
+[[members]]
+type = "TCPStream"
+name = "receiveChunkDescriptor"
+doc = "Receives what has arrived on a raw socket, without waiting, and appends it to `into`."
+
+[[members]]
+type = "TCPStream"
+name = "releaseDescriptor"
+doc = "Closes this process's copy of a raw socket without shutting the connection down, so another process that holds a copy keeps using it."
+
+[[members]]
+type = "TCPStream"
+name = "resolve"
+doc = "The first IPv4 address of a host name or of dotted text."
+
+[[members]]
+type = "TCPStream"
+name = "sendSliceDescriptor"
+doc = "Sends what a raw socket accepts now from `length` bytes of `data` at `offset`, without waiting."
+
+[[members]]
+type = "TCPStream"
+name = "sendStringSliceDescriptor"
+doc = "Sends what a raw socket accepts now from `length` bytes of `text` at `offset`, without waiting."
+
+[[members]]
+type = "TCPStream"
+name = "setKeepAlive"
+doc = "Probes an idle connection so that a dead peer is noticed (`SO_KEEPALIVE`)."
+
+[[members]]
+type = "TCPStream"
+name = "setKeepAliveTiming"
+doc = "Sets when keep-alive probes go out: the first after `idleSeconds` of silence, then one every `intervalSeconds`, and the connection is dropped once `probes` of them went unanswered."
+
+[[members]]
+type = "TCPStream"
+name = "setNoDelay"
+doc = "Sends small writes at once instead of batching them (`TCP_NODELAY`)."
+
+[[members]]
+type = "TCPStream"
+name = "setUnacknowledgedTimeout"
+doc = "Drops the connection when data it sent stays unacknowledged for `milliseconds`, so that writing to a peer that is gone fails instead of queueing."
+
+[[members]]
+type = "TCPStream"
+name = "shutdownSendDescriptor"
+doc = "Shuts down the sending side of a raw socket."
+
+[[members]]
+type = "TCPStream"
+name = "socketCleanupCount"
+doc = "How many times the Windows provider shut Winsock down again."
+
+[[members]]
+type = "TCPStream"
+name = "socketStartupCount"
+doc = "How many times the Windows provider started Winsock."
+
+[[members]]
+type = "TCPStream"
+name = "waitFor"
+doc = "Waits until a raw socket is ready for `events` or the deadline passes."
+
+[[members]]
+type = "TCPStream"
+name = "write"
+doc = "Sends every byte of a buffer before the deadline."
+
+[[members]]
+type = "TCPStream"
+name = "writeBytes"
+doc = "Sends every byte of `data` before the deadline."
+
+[[members]]
+type = "TCPStreamPair"
+name = "first"
+doc = "One end."
+
+[[members]]
+type = "TCPStreamPair"
+name = "second"
+doc = "The other end."
+
+[[members]]
+type = "TLS13Keys"
+name = "expandLabel"
+doc = "Derives `length` bytes into `out` from a secret, a label and a context."
+
+[[members]]
+type = "TLS13Keys"
+name = "expandLabelBytes"
+doc = "Derives `length` bytes from a secret, a label and an optional context."
+
+[[members]]
+type = "TLS13Plaintext"
+name = "content"
+doc = "The content, without padding or the content-type byte."
+
+[[members]]
+type = "TLS13Plaintext"
+name = "contentType"
+doc = "The record's real content type: 21 (alert), 22 (handshake) or 23 (application data)."
+
+[[members]]
+type = "TLS13Records"
+name = "close"
+doc = "Wipes the secret, key and IV and stops the direction."
+
+[[members]]
+type = "TLS13Records"
+name = "contentAllowed"
+doc = "Whether a protected record may carry this content type and length."
+
+[[members]]
+type = "TLS13Records"
+name = "create"
+doc = "Starts one direction under a traffic secret, at sequence number 0."
+
+[[members]]
+type = "TLS13Records"
+name = "needsWriteUpdate"
+doc = "Whether the writer must send a `KeyUpdate` now."
+
+[[members]]
+type = "TLS13Records"
+name = "open"
+doc = "Checks and decrypts one whole record and advances the sequence number."
+
+[[members]]
+type = "TLS13Records"
+name = "recordOverflowed"
+doc = "Whether the last failed `open` was for a record that is too long."
+
+[[members]]
+type = "TLS13Records"
+name = "seal"
+doc = "Protects one record and advances the sequence number."
+
+[[members]]
+type = "TLS13Records"
+name = "updateKey"
+doc = "Moves to the next traffic secret, as a `KeyUpdate` requires, and restarts the sequence number at 0."
+
+[[members]]
+type = "TLSClientStream"
+name = "close"
+doc = "Sends the closing alert, then closes the session and its transport."
+
+[[members]]
+type = "TLSClientStream"
+name = "connect"
+doc = "Runs the client handshake over `transport` and verifies the server."
+
+[[members]]
+type = "TLSClientStream"
+name = "receive"
+doc = "Appends up to `maximum` bytes of the server's data to `into`, reading and checking records until some arrive."
+
+[[members]]
+type = "TLSClientStream"
+name = "send"
+doc = "Encrypts `data` and sends it, in records of at most 16384 bytes."
 
 [[members]]
 type = "TOML"
@@ -9215,6 +10640,26 @@ doc = "Exchanges the elements at two indexes."
 type = "Vector"
 name = "take"
 doc = "A new vector with the first `n` elements."
+
+[[members]]
+type = "WinsockDiagnostics"
+name = "cleanups"
+doc = "How many times Winsock was shut down again."
+
+[[members]]
+type = "WinsockDiagnostics"
+name = "inheritable"
+doc = "Whether a child process would inherit a socket."
+
+[[members]]
+type = "WinsockDiagnostics"
+name = "openSockets"
+doc = "How many sockets the Windows registry holds open."
+
+[[members]]
+type = "WinsockDiagnostics"
+name = "startups"
+doc = "How many times Winsock was started."
 
 [[members]]
 type = "WorkerReply"

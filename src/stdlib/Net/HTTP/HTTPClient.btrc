@@ -1,38 +1,116 @@
-/* A synchronous HTTP client: one request, one response, no redirects.
- *
- * This module owns admission (method, URL, headers, limits) and the result
- * callers see. `[[package.providers]]` selects HTTPTransportProvider, which
- * performs the request on each system. */
+//! A synchronous HTTP client: one request, one response, no redirects.
+//!
+//! This module checks the request (method, URL, headers, sizes) and shapes
+//! the result callers see; the package's providers pick the transport that
+//! performs the request on each system. A 3xx response is returned as it is,
+//! and no cookies are sent or kept. The calling thread blocks for the whole
+//! request, which one timeout bounds.
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Net.HTTP.HTTPExchange;
 import Library.Net.HTTP.HTTPFraming;
 
+/// What `HTTPClient.request` got back: a status and a body, or the reason
+/// there is none.
 class HTTPClientResponse {
+	/// The response's status code, or 0 when no response arrived.
 	public int status;
+	/// The response body as text; "" when there was none or the request
+	/// failed. Every byte is copied, but string operations stop at the first
+	/// NUL, so binary bodies do not survive.
 	public string body;
+	/// Why the request failed, such as "request timed out"; "" when a
+	/// response arrived, whatever its status.
 	public string error;
 
+	/// A response with the given parts.
 	public HTTPClientResponse(int status, string body, string error) {
 		self.status = status;
 		self.body = body;
 		self.error = error;
 	}
 
+	/// Whether the status is 2xx.
+	///
+	/// @returns false for every other status, including 0 for a failure
 	public bool ok() { return self.status >= 200 && self.status < 300; }
 }
 
+/// An HTTP/1.1 client with a timeout and size limits, configured through its
+/// fields.
+///
+/// Every request carries `Host`, `User-Agent: btrc` and `Accept: */*` unless
+/// the caller gives fields of those names, which replace them. A user name
+/// and password in the URL are sent as Basic authentication unless the
+/// caller gives an `Authorization` field. A non-empty body gets
+/// `Content-Type: application/x-www-form-urlencoded` unless the caller names
+/// one. Caller fields named `Content-Length`, `Transfer-Encoding`,
+/// `Connection` or `Expect` are dropped: the transport frames the request
+/// itself, and the first-party transports send `Content-Length` for every
+/// POST, PUT and PATCH and `Connection: close` on every request. On Apple's
+/// URL loading the system writes its own `User-Agent`, and the client asks
+/// for `Accept-Encoding: identity`.
+///
+/// On Linux, macOS and Android the proxy comes from the environment, and
+/// the system's proxy settings are not consulted (except by HTTPS on
+/// Android): `http_proxy` (lower case only) for `http://`, `https_proxy` or
+/// `HTTPS_PROXY` for `https://`, then `all_proxy` or `ALL_PROXY`, except for
+/// hosts that `no_proxy` or `NO_PROXY` names (`*` for all, a domain with its
+/// subdomains, or an address or network such as `10.0.0.0/8`). A proxy may
+/// be `http://`, `https://`, `socks4://`, `socks4a://`, `socks5://` or
+/// `socks5h://`; one without a scheme is HTTP, and one without a port uses
+/// 1080. Credentials in the proxy URL go only to the proxy.
+///
+/// `https://` servers are verified against the system's trust: on Linux the
+/// distribution's CA files through `Library.Net.TLS`, on macOS and iOS the
+/// system's trust settings, on Android the platform's trust store. Setting
+/// `CURL_CA_BUNDLE`, or `SSL_CERT_FILE` and `SSL_CERT_DIR`, replaces those
+/// anchors with the named files on Linux, macOS, iOS and Android; a store
+/// that cannot be read fails the request. Verification cannot be turned off.
+///
+/// ```btrc
+/// HTTPClient client = HTTPClient().timeout(10);
+/// Vector<string> headers = ["Accept: application/json"];
+/// HTTPClientResponse response = client.get("https://example.com/status", headers);
+/// if (!response.ok()) { print(response.error.isEmpty() ? f"HTTP {response.status}" : response.error); }
+/// ```
+///
+/// @platform ios partial Proxy variables are not read: `http://` always
+/// connects directly, and `https://` goes through URL loading with the
+/// system's proxy settings. Set an HTTPS proxy in the system settings; plain
+/// HTTP has no proxy.
+/// @platform android partial `https://` works only inside an Android
+/// application, whose VM supplies JSSE; elsewhere it fails with "HTTPS on
+/// Android requires an Android application VM". When no proxy variable is
+/// set and `no_proxy` does not name the host, HTTPS follows the system's
+/// `ProxySelector`. `CURL_CA_BUNDLE` is combined with `SSL_CERT_DIR` instead
+/// of being used alone.
+/// @platform windows partial WinHTTP performs the whole request with the
+/// system's proxy settings, including automatic proxy detection, and the
+/// Windows certificate store; none of the proxy or CA variables are read.
+/// Configure proxies and trusted certificates in Windows itself.
 class HTTPClient {
+	/// The time limit for a whole request in seconds, from resolving the name
+	/// to the last body byte; 120 by default, held between 1 and 86400 when a
+	/// request starts.
 	public int timeoutSecs;
+	/// The largest request body in bytes; 8 MiB by default.
 	public int maxRequestBytes;
+	/// The largest response body in bytes; 8 MiB by default, at most
+	/// 2147483582.
 	public int maxResponseBytes;
 
+	/// A client with a 120-second timeout and 8 MiB limits.
 	public HTTPClient() {
 		self.timeoutSecs = 120;
 		self.maxRequestBytes = 8388608;
 		self.maxResponseBytes = 8388608;
 	}
 
+	/// Sets the timeout.
+	///
+	/// @param secs the limit in seconds, held between 1 and 86400
+	/// @returns this client, for chaining
 	public HTTPClient timeout(int secs) {
 		if (secs < 1) { secs = 1; }
 		if (secs > 86400) { secs = 86400; }
@@ -40,12 +118,35 @@ class HTTPClient {
 		return self;
 	}
 
+	/// Whether a URL has a scheme the client speaks.
+	///
+	/// @returns true when it starts with `http://` or `https://`, in any case
 	class bool supportedUrl(string? url) {
 		if (url == null) { return false; }
 		string normalized = url.toLower();
 		return normalized.startsWith("http://") || normalized.startsWith("https://");
 	}
 
+	/// Sends one request and waits for its response.
+	///
+	/// It never throws: a request that is refused before sending, or that
+	/// gets no response, comes back with status 0 and the reason in `error`.
+	/// The reasons checked here are "invalid HTTP method" (not a token, or
+	/// longer than 64 bytes), "invalid URL" (a space or control character,
+	/// longer than 8192 bytes, or not `scheme://host[:port][/path][?query]`),
+	/// "unsupported URL scheme", "HTTP size limits cannot be negative",
+	/// "response size limit is too large", "headers cannot be null", "invalid
+	/// HTTP header" (not `Name: value`), "HTTP headers are too large" (more
+	/// than 64 KiB together) and "request body is too large". The transports
+	/// add reasons such as "could not resolve host", "could not connect",
+	/// "request timed out", "TLS handshake failed", "response body is too
+	/// large" and "invalid HTTP response".
+	///
+	/// @param method the method, such as "GET" or "DELETE"
+	/// @param url an `http://` or `https://` URL; a fragment is not sent
+	/// @param headers extra `Name: value` fields, without line ends
+	/// @param body the request body; null or "" sends none
+	/// @returns the response, with any status the server sent
 	public HTTPClientResponse request(string? method, string? url, Vector<string>? headers, string? body) {
 		if (method == null || !HTTPFraming.token(method) || method.length > 64) {
 			return HTTPClientResponse(0, "", "invalid HTTP method");
@@ -86,7 +187,13 @@ class HTTPClient {
 		return HTTPClientResponse(result.status, result.body.toStringLossy(), "");
 	}
 
+	/// Sends a POST request with a body.
+	///
+	/// @returns the same as `request`
 	public HTTPClientResponse post(string url, Vector<string> headers, string body) { return self.request("POST", url, headers, body); }
 
+	/// Sends a GET request without a body.
+	///
+	/// @returns the same as `request`
 	public HTTPClientResponse get(string url, Vector<string> headers) { return self.request("GET", url, headers, ""); }
 }

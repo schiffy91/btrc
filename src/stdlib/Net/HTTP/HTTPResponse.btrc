@@ -1,14 +1,37 @@
-/* An HTTP response a handler returns. */
+//! An HTTP response that a handler gives `HTTPServer.respond`.
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 
+/// A response's status, content type, body and extra fields.
+///
+/// `HTTPServer.respond` writes the framing fields itself and checks what it
+/// is given: an out-of-range status becomes 500, a missing or invalid
+/// content type becomes `application/octet-stream`, and extra fields that
+/// are invalid or that the server owns are left out.
+///
+/// @example A binary body and an extra field
+///     import Library.Core.Bytes;
+///     import Library.Net.HTTP.HTTPResponse;
+///
+///     HTTPResponse image = HTTPResponse.bytes(200, "image/png", Bytes.zeros(3));
+///     if (!image.isBinary() || image.bodyLength() != 3LL) { return 1; }
+///     HTTPResponse page = HTTPResponse.html("<p>hi</p>").addHeader("X-Frame-Options: DENY");
+///     if (page.isBinary() || page.bodyLength() != 9LL || page.extraHeaders.length != 1) { return 1; }
+///     if (HTTPResponse.notFound().status != 404) { return 1; }
 class HTTPResponse {
+	/// The status code, 200 to 599.
 	public int status;
+	/// The `Content-Type` value.
 	public string contentType;
+	/// The body as text; ignored when `bodyBytes` is set.
 	public string body;
-	public Bytes? bodyBytes;   /* binary-safe body; when set it replaces body on the wire */
+	/// The body as bytes, NUL bytes included; when set it replaces `body` on
+	/// the wire.
+	public Bytes? bodyBytes;
+	/// Further `Name: value` fields, without line ends.
 	public Vector<string> extraHeaders;
 
+	/// A response with a text body and no extra fields.
 	public HTTPResponse(int status, string contentType, string body) {
 		self.status = status;
 		self.contentType = contentType;
@@ -17,37 +40,75 @@ class HTTPResponse {
 		self.extraHeaders = [];
 	}
 
-	/* A response whose body is arbitrary bytes (images, archives): the length
-	 * comes from the buffer, never from a NUL scan. */
+	/// A response whose body is arbitrary bytes, such as an image or an
+	/// archive.
+	///
+	/// Its length comes from the buffer, never from a search for NUL.
+	///
+	/// @returns the response
 	class HTTPResponse bytes(int status, string contentType, Bytes body) {
 		HTTPResponse response = HTTPResponse(status, contentType, "");
 		response.bodyBytes = body;
 		return response;
 	}
 
+	/// Whether the body is `bodyBytes` rather than `body`.
+	///
+	/// @returns true when `bodyBytes` is set
 	public bool isBinary() { return self.bodyBytes != null; }
 
+	/// The length of the body that will be sent.
+	///
+	/// @returns the byte count of `bodyBytes` when set, otherwise of `body`; 0
+	/// for a null body
 	public long long bodyLength() {
 		if (self.bodyBytes != null) { return (long long)self.bodyBytes.length; }
 		return self.body == null ? 0LL : (long long)self.body.length;
 	}
 
+	/// Adds a `Name: value` field.
+	///
+	/// The line is checked only when the response is sent.
+	///
+	/// @param line the field without its line end; null is ignored
+	/// @returns this response, for chaining
 	public HTTPResponse addHeader(string? line) {
 		if (line != null) { self.extraHeaders.push(line); }
 		return self;
 	}
 
+	/// A 200 response of UTF-8 plain text.
+	///
+	/// @returns the response
 	class HTTPResponse text(string body) { return HTTPResponse(200, "text/plain; charset=utf-8", body); }
 
+	/// A 200 response of UTF-8 HTML.
+	///
+	/// @returns the response
 	class HTTPResponse html(string body) { return HTTPResponse(200, "text/html; charset=utf-8", body); }
 
+	/// A 200 response of UTF-8 JSON.
+	///
+	/// @returns the response
 	class HTTPResponse json(string body) { return HTTPResponse(200, "application/json; charset=utf-8", body); }
 
+	/// A 200 response of UTF-8 JavaScript.
+	///
+	/// @returns the response
 	class HTTPResponse js(string body) { return HTTPResponse(200, "application/javascript; charset=utf-8", body); }
 
+	/// A 200 response of UTF-8 CSS.
+	///
+	/// @returns the response
 	class HTTPResponse css(string body) { return HTTPResponse(200, "text/css; charset=utf-8", body); }
 
+	/// A 404 response with the plain-text body "Not Found".
+	///
+	/// @returns the response
 	class HTTPResponse notFound() { return HTTPResponse(404, "text/plain; charset=utf-8", "Not Found"); }
 
+	/// A response with a status and a plain-text message as its body.
+	///
+	/// @returns the response
 	class HTTPResponse error(int code, string message) { return HTTPResponse(code, "text/plain; charset=utf-8", message); }
 }

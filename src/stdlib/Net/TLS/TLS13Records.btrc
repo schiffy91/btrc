@@ -1,23 +1,65 @@
-/* TLS 1.3 record protection (RFC 8446 sections 5.2–5.5 and 7.2).
- * Each direction and each traffic-key epoch has its own sequence number. */
+//! TLS 1.3 record protection (RFC 8446, sections 5.2 to 5.5 and 7.2): one
+//! direction of a connection's encrypted records under one traffic secret.
+//!
+//! Each direction keeps its own sequence number, which restarts at 0 for each
+//! new traffic key. This is pure computation over `Library.Crypto`, the same
+//! on every target.
 import Library.Core.Bytes;
 import Library.Crypto.Primitives.AESGCM;
 import Library.Crypto.Primitives.ChaCha20;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Net.TLS.TLS13Keys;
 
+/// How many records one traffic key may protect in one direction: 2^24.
+///
+/// The last of them is reserved for the `KeyUpdate` that replaces the key;
+/// see `TLS13Records.needsWriteUpdate`.
 const unsigned long long TLS13_RECORD_LIMIT = 16777216ULL;
 
+/// The content of one record after `TLS13Records.open` removed its
+/// protection and padding.
 class TLS13Plaintext {
+	/// The record's real content type: 21 (alert), 22 (handshake) or 23
+	/// (application data).
 	public int contentType;
+	/// The content, without padding or the content-type byte.
 	public Bytes content;
 
+	/// Pairs a content type with its content.
 	public TLS13Plaintext(int contentType, Bytes content) {
 		self.contentType = contentType;
 		self.content = content;
 	}
 }
 
+/// One direction of TLS 1.3 record protection under one traffic secret:
+/// sealing outgoing records or opening incoming ones.
+///
+/// The cipher suite decides the AEAD: 0x1301 is AES-128-GCM with SHA-256,
+/// 0x1302 AES-256-GCM with SHA-384, 0x1303 ChaCha20-Poly1305 with SHA-256.
+/// The write key and IV are derived from the secret with
+/// HKDF-Expand-Label, and each record's nonce is the IV combined with the
+/// sequence number, so a record that is replayed, reordered, dropped or
+/// altered fails to open.
+///
+/// A record that fails to open, and a failed encryption or key derivation,
+/// close the object for good: it wipes the secret, key and IV, and every
+/// later `seal` or `open` returns null. Arguments that `seal` refuses leave
+/// it open. `close` and the destructor wipe the keys too.
+///
+/// @example Sealing a record and opening it
+///     import Library.Core.Bytes;
+///     import Library.Net.TLS.TLS13Records;
+///
+///     Bytes secret = Bytes.zeros(32);
+///     TLS13Records? writer = TLS13Records.create(0x1301, secret, true);
+///     TLS13Records? reader = TLS13Records.create(0x1301, secret, false);
+///     if (writer == null || reader == null) { return 1; }
+///     Bytes? wire = writer.seal(23, Bytes.fromString("hello"), 3);
+///     if (wire == null || wire.length != 5 + 5 + 1 + 3 + 16) { return 1; }
+///     TLS13Plaintext? clear = reader.open(wire);
+///     if (clear == null || clear.contentType != 23 || clear.content.toString() != "hello") { return 1; }
+///     if (reader.open(wire) != null) { return 1; }
 class TLS13Records {
 	private Bytes secretBytes = Bytes();
 	private Bytes keyBytes = Bytes();
@@ -55,6 +97,16 @@ class TLS13Records {
 		return true;
 	}
 
+	/// Starts one direction under a traffic secret, at sequence number 0.
+	///
+	/// The secret is copied; the caller may wipe its own copy.
+	///
+	/// @param suite the cipher suite: 0x1301, 0x1302 or 0x1303
+	/// @param trafficSecret the traffic secret: 48 bytes for 0x1302, 32 for
+	/// the others
+	/// @param writing true to seal records, false to open them
+	/// @returns the protection state, or null for another suite, a secret of
+	/// the wrong length, or a failed key derivation
 	class TLS13Records? create(int suite, Bytes trafficSecret, bool writing) {
 		if (suite < 0x1301 || suite > 0x1303 || trafficSecret == null || trafficSecret.length != (suite == 0x1302 ? 48 : 32)) { return null; }
 		TLS13Records records = TLS13Records(suite, writing);
@@ -66,6 +118,9 @@ class TLS13Records {
 		return records;
 	}
 
+	/// Wipes the secret, key and IV and stops the direction.
+	///
+	/// Every later `seal`, `open` and `updateKey` fails.
 	public void close() {
 		ConstantTime.wipeBytes(self.secretBytes);
 		ConstantTime.wipeBytes(self.keyBytes);
@@ -78,11 +133,24 @@ class TLS13Records {
 
 	public void __del__() { self.close(); }
 
-	/* The final record permitted under this traffic key is reserved for the
-	 * authenticated KeyUpdate, before the sequence/AEAD limit is reached. */
+	/// Whether the writer must send a `KeyUpdate` now.
+	///
+	/// The last record a traffic key may protect is reserved for the
+	/// authenticated `KeyUpdate`, so this turns true once 2^24 - 1 records
+	/// were sealed.
+	///
+	/// @returns false for a reader or a closed object
 	public bool needsWriteUpdate() { return self.active && self.writing && self.sequence >= TLS13_RECORD_LIMIT - 1ULL; }
 
-	/* Called after sending or receiving the authenticated KeyUpdate under the old key. */
+	/// Moves to the next traffic secret, as a `KeyUpdate` requires, and
+	/// restarts the sequence number at 0.
+	///
+	/// Call it after sending or receiving the `KeyUpdate` under the old key.
+	/// The next secret is HKDF-Expand-Label(secret, "traffic upd", "", hash
+	/// size), and the key and IV are derived from it again.
+	///
+	/// @returns false when the object is closed or a derivation fails, which
+	/// closes it
 	public bool updateKey() {
 		if (!self.active) { return false; }
 		Bytes? next = TLS13Keys.expandLabelBytes(self.suite == 0x1302, self.secretLength(), self.secretBytes, "traffic upd");
@@ -106,8 +174,26 @@ class TLS13Records {
 		return iv;
 	}
 
+	/// Whether a protected record may carry this content type and length.
+	///
+	/// @returns true for application data (23) of any length, and for alerts
+	/// (21) and handshake messages (22) that are not empty; false for every
+	/// other type, including change-cipher-spec (20)
 	class bool contentAllowed(int contentType, int length) { return contentType == 23 || (length > 0 && (contentType == 21 || contentType == 22)); }
 
+	/// Protects one record and advances the sequence number.
+	///
+	/// The record is the five-byte header (type 23, version 0x0303, the
+	/// length), then the content, its real type and `padding` zero bytes,
+	/// encrypted with the header as additional data, and the 16-byte tag.
+	///
+	/// @param contentType 21, 22 or 23 (see `contentAllowed`)
+	/// @param content at most 16384 bytes
+	/// @param padding zero bytes to add, so that content and padding together
+	/// are at most 16384 bytes
+	/// @returns the whole record, or null when this is a reader or closed, the
+	/// key is used up, the type, content or padding is not allowed, or
+	/// encryption fails (which closes the object)
 	public Bytes? seal(int contentType, Bytes content, int padding = 0) {
 		if (!self.active || !self.writing || self.sequence >= TLS13_RECORD_LIMIT || content == null || !TLS13Records.contentAllowed(contentType, content.length)) { return null; }
 		if (padding < 0 || content.length > 16384 || padding > 16384 - content.length) { return null; }
@@ -133,8 +219,29 @@ class TLS13Records {
 		return header;
 	}
 
+	/// Whether the last failed `open` was for a record that is too long.
+	///
+	/// A caller uses it to choose its alert: `record_overflow` when true,
+	/// `bad_record_mac` or `decode_error` otherwise.
+	///
+	/// @returns true after `open` refused a record longer than 16645 bytes, or
+	/// one whose content was longer than 16384 bytes
 	public bool recordOverflowed() { return self.overflowed; }
 
+	/// Checks and decrypts one whole record and advances the sequence number.
+	///
+	/// The record must be at most 16645 bytes (otherwise the overflow flag is
+	/// set) and at least 22, with outer type 23, version 0x0303 and a length
+	/// field equal to the bytes that follow the header. It must authenticate
+	/// under the current key and sequence number with the header as
+	/// additional data. Trailing zero padding is removed; what remains must
+	/// end in an allowed content type (see `contentAllowed`), and the content
+	/// before it must be at most 16384 bytes (otherwise the overflow flag is
+	/// set). A record that fails any check closes the object.
+	///
+	/// @param wire one record, header included
+	/// @returns the content and its real type, or null when this is a writer
+	/// or closed, the key is used up, or the record fails a check
 	public TLS13Plaintext? open(Bytes wire) {
 		if (!self.active || self.writing) { return null; }
 		if (wire != null && wire.length > 5 + 16640) {

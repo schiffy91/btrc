@@ -1,39 +1,87 @@
-/* A connected TCP stream that owns its socket.
- *
- * Every wait takes a timeout in milliseconds and is bounded by one monotonic
- * deadline, however many partial reads or writes it takes; zero or less tries
- * once without waiting. The socket is nonblocking and close-on-exec, and
- * writes never raise SIGPIPE: a peer that went away is a failed write. */
+//! A connected TCP stream that owns its socket, and a set of sockets to wait
+//! on together.
+//!
+//! Every wait takes a timeout in milliseconds, at most a day, and is bounded
+//! by one monotonic deadline however many partial reads or writes it takes;
+//! zero or less tries once without waiting. The socket is nonblocking and is
+//! not inherited by child processes, and writes never raise `SIGPIPE`: a peer
+//! that went away is a failed write. One stream should be used by one thread
+//! at a time.
+//!
+//! One provider uses BSD sockets on Linux, macOS, iOS and Android, another
+//! Winsock on Windows.
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Time.Timer;
 import Library.Net.Sockets.IPv4Address;
 
-/* What a read can report besides a byte count. */
+/// What a read reports instead of a byte count.
 enum TCPStreamRead {
+	/// The peer closed its side: no more bytes will come.
 	TCP_STREAM_READ_CLOSED = 0,
+	/// Nothing arrived before the timeout.
 	TCP_STREAM_READ_TIMED_OUT = -1,
+	/// The connection failed, the stream is closed, or the arguments were
+	/// bad.
 	TCP_STREAM_READ_FAILED = -2
 };
 
-/* Bounded poll-descriptor set for event loops multiplexing sockets, gadgets,
- * and adapters without exposing raw struct pollfd arrays to callers. */
+/// Up to 64 sockets to wait on together, for an event loop that serves
+/// several of them.
+///
+/// `wait` reports how many entries are ready but not which ones, so the loop
+/// then tries each one without waiting (a timeout of 0).
+///
+/// On the Unix systems the set is handed to `poll()`, so it takes any file
+/// descriptor (sockets, devices, pipes) and any poll event mask.
+///
+/// @platform windows partial Only handles of this package can be waited on,
+/// and only the readable (1) and writable (4) events. `wait` checks each
+/// handle about every 10 ms instead of sleeping in the kernel, a negative
+/// timeout does not wait at all, and an empty set returns at once.
+///
+/// @example Waiting until the other end writes
+///     import Library.Core.Bytes;
+///     import Library.Net.Sockets.TCPStream;
+///
+///     TCPStreamPair pair = TCPStream.localPair();
+///     PollSet waiting = PollSet();
+///     if (!waiting.addReadable(pair.second.handle())) { return 1; }
+///     if (waiting.wait(0) != 0) { return 1; }
+///     if (!pair.first.writeBytes(Bytes.fromString("x"), 1000)) { return 1; }
+///     if (waiting.wait(1000) != 1) { return 1; }
+///     pair.first.close();
+///     Bytes got = Bytes();
+///     if (pair.second.readInto(got, 16, 1000) != 1 || got.toString() != "x") { return 1; }
+///     if (pair.second.readInto(got, 16, 1000) != TCP_STREAM_READ_CLOSED) { return 1; }
 class PollSet {
 	private Vector<int> descriptors = [];
 	private Vector<int> eventMasks = [];
 
+	/// An empty set.
 	public PollSet() {}
 
+	/// Removes every entry.
 	public void clear() {
 		self.descriptors.clear();
 		self.eventMasks.clear();
 	}
 
+	/// How many entries the set holds.
 	public size_t length { get { return (size_t)self.descriptors.length; } }
 
+	/// How many more entries fit.
+	///
+	/// @returns 64 less the current length
 	public int remaining() { return 64 - self.descriptors.length; }
 
+	/// Adds a handle with the events to wait for.
+	///
+	/// @param events a poll event mask, such as 1 for readable or 4 for
+	/// writable
+	/// @returns false when `descriptor` is negative or the set already holds
+	/// 64 entries
 	public bool addEvents(int descriptor, int events) {
 		if (descriptor < 0 || self.descriptors.length >= 64) { return false; }
 		self.descriptors.push(descriptor);
@@ -41,23 +89,68 @@ class PollSet {
 		return true;
 	}
 
+	/// Adds a handle to wait on until it is readable, or for a listener, until
+	/// a connection is waiting.
+	///
+	/// @returns false when `descriptor` is negative or the set is full
 	public bool addReadable(int descriptor) { return self.addEvents(descriptor, TCPStreamProvider.pollInMask()); }
 
+	/// Waits until at least one entry is ready or the timeout passes.
+	///
+	/// A peer that closed or failed counts as ready.
+	///
+	/// @param timeoutMilliseconds how long to wait; on the Unix systems a
+	/// negative value waits without limit
+	/// @returns how many entries are ready; 0 when the time ran out (on the
+	/// Unix systems also when a signal interrupted the wait); -1 on failure
 	public int wait(int timeoutMilliseconds) { return TCPStreamProvider.pollMany(self.descriptors, self.eventMasks, timeoutMilliseconds); }
 
+	/// Waits until one handle is readable or the timeout passes.
+	///
+	/// @param timeoutMilliseconds how long to wait; on the Unix systems a
+	/// negative value waits without limit, on Windows it does not wait
+	/// @returns true when the handle became readable, false when the time ran
+	/// out, the wait failed or was interrupted, or `descriptor` is negative
 	class bool waitReadable(int descriptor, int timeoutMilliseconds) { return TCPStreamProvider.waitReadable(descriptor, timeoutMilliseconds); }
 }
 
+/// The two connected ends that `TCPStream.localPair` makes.
 class TCPStreamPair {
+	/// One end.
 	public TCPStream first;
+	/// The other end.
 	public TCPStream second;
 
+	/// Pairs two streams.
 	public TCPStreamPair(TCPStream first, TCPStream second) {
 		self.first = first;
 		self.second = second;
 	}
 }
 
+/// A connected TCP stream that owns its socket until `close`, `detach` or the
+/// destructor.
+///
+/// Reads and writes take a timeout and never wait past it. Reads that come
+/// back short, time out or fail leave the stream open; call `close` when done.
+///
+/// @example Tuning a connection
+///     import Library.Core.Bytes;
+///     import Library.Net.Sockets.IPv4Address;
+///     import Library.Net.Sockets.TCPListener;
+///     import Library.Net.Sockets.TCPStream;
+///
+///     TCPListener listener = TCPListener.listen(IPv4Address.loopback(), 0);
+///     TCPStream client = TCPStream.connect(IPv4Address.loopback(), listener.port(), 2000);
+///     TCPStream? accepted = listener.accept(2000);
+///     if (accepted == null || !accepted.peer().isLoopback()) { return 1; }
+///     if (!client.setNoDelay(true) || !client.setKeepAlive(true) || !client.setKeepAliveTiming(30, 10, 3)) { return 1; }
+///     if (!client.writeBytes(Bytes.fromString("hello"), 2000)) { return 1; }
+///     Bytes got = accepted.readBytes(16, 2000);
+///     if (got.toString() != "hello") { return 1; }
+///     if (accepted.readInto(got, 16, 0) != TCP_STREAM_READ_TIMED_OUT) { return 1; }
+///     client.close();
+///     if (client.isOpen() || client.writeBytes(Bytes.fromString("late"), 100)) { return 1; }
 class TCPStream {
 	private int descriptor = -1;
 	private IPv4Address remote;
@@ -67,48 +160,120 @@ class TCPStream {
 		self.remote = remote;
 	}
 
-	/* The deadline `timeoutMilliseconds` from now, at most a day ahead. */
+	/// The `MonotonicClock` deadline `timeoutMilliseconds` from now.
+	///
+	/// @param timeoutMilliseconds the delay, held between 0 and a day
+	/// (86400000)
+	/// @returns the deadline
 	class long long deadlineAfter(int timeoutMilliseconds) {
 		int bounded = timeoutMilliseconds > 0 ? timeoutMilliseconds : 0;
 		if (bounded > 86400000) { bounded = 86400000; }
 		return MonotonicClock.deadlineAfter((long long)bounded);
 	}
 
-	/* Wait until the socket is ready for `events` or the deadline passes. A
-	 * deadline already in the past still polls once. */
+	/// Waits until a raw socket is ready for `events` or the deadline passes.
+	///
+	/// A deadline already in the past still checks once.
+	///
+	/// @param events a poll mask: 1 for readable, 4 for writable, or both
+	/// @param deadline a `MonotonicClock` deadline
+	/// @returns true when the socket became ready, false at the deadline or on
+	/// failure
 	class bool waitFor(int descriptor, short events, long long deadline) { return TCPStreamProvider.waitFor(descriptor, (int)events, deadline); }
 
+	/// Makes a raw socket nonblocking and not inherited by child processes.
+	///
+	/// @returns whether that succeeded; on Windows, whether the handle is an
+	/// open socket of the provider's registry, which already has both
+	/// properties
 	class bool configureDescriptor(int descriptor) { return TCPStreamProvider.configure(descriptor); }
 
-	/* Close a raw socket descriptor or handle safely. */
+	/// Shuts a raw socket down in both directions and closes it.
+	///
+	/// The peer sees the connection end even when another process holds a
+	/// copy of the socket. On Windows only the sending side is shut down
+	/// before the close.
+	///
+	/// @param descriptor the handle; a negative one is ignored
 	class void closeDescriptor(int descriptor) {
 		TCPStreamProvider.shutdownBothRaw(descriptor);
 		TCPStreamProvider.closeRaw(descriptor);
 	}
 
-	/* Close this process's copy of a detached descriptor without shutting down shared peers. */
+	/// Closes this process's copy of a raw socket without shutting the
+	/// connection down, so another process that holds a copy keeps using it.
+	///
+	/// @param descriptor the handle; a negative one is ignored
 	class void releaseDescriptor(int descriptor) {
 		if (descriptor >= 0) { TCPStreamProvider.closeRaw(descriptor); }
 	}
 
+	/// Shuts down the sending side of a raw socket.
+	///
+	/// @returns false for a negative handle or when the system refuses
 	class bool shutdownSendDescriptor(int descriptor) { return TCPStreamProvider.shutdownSendRaw(descriptor); }
 
+	/// Receives what has arrived on a raw socket, without waiting, and appends
+	/// it to `into`.
+	///
+	/// @param maximum the most bytes to take; at most 16384 are taken
+	/// @returns the byte count, 0 when the peer closed, -1 when nothing has
+	/// arrived yet, or -2 on failure or bad arguments
 	class int receiveChunkDescriptor(int descriptor, Bytes into, int maximum) { return TCPStreamProvider.receiveChunk(descriptor, into, maximum); }
 
+	/// Sends what a raw socket accepts now from `length` bytes of `data` at
+	/// `offset`, without waiting.
+	///
+	/// @param length how many bytes to offer; at most 16384 are offered
+	/// @returns the bytes sent, -1 when the socket cannot take any now, or -2
+	/// on failure or when the slice is not inside `data`
 	class int sendSliceDescriptor(int descriptor, Bytes data, int offset, int length) { return TCPStreamProvider.sendSlice(descriptor, data, offset, length); }
 
+	/// Sends what a raw socket accepts now from `length` bytes of `text` at
+	/// `offset`, without waiting.
+	///
+	/// The slice is not checked against the text's length; keep
+	/// `offset + length` inside it.
+	///
+	/// @param length how many bytes to offer; at most 16384 are offered
+	/// @returns the bytes sent, -1 when the socket cannot take any now, or -2
+	/// on failure or bad arguments
 	class int sendStringSliceDescriptor(int descriptor, string text, int offset, int length) { return TCPStreamProvider.sendStringSlice(descriptor, text, offset, length); }
 
+	/// How many sockets the Windows provider's registry holds open, for leak
+	/// checks.
+	///
+	/// @returns the count on Windows; always 0 on the Unix systems, which keep
+	/// no registry
 	class int liveSocketCount() { return TCPStreamProvider.liveSockets(); }
 
+	/// How many times the Windows provider started Winsock.
+	///
+	/// @returns the `WSAStartup` count on Windows; always 0 on the Unix systems
 	class int socketStartupCount() { return TCPStreamProvider.socketStartups(); }
 
+	/// How many times the Windows provider shut Winsock down again.
+	///
+	/// @returns the `WSACleanup` count on Windows; always 0 on the Unix systems
 	class int socketCleanupCount() { return TCPStreamProvider.socketCleanups(); }
 
+	/// Whether a child process would inherit a raw socket.
+	///
+	/// @returns the handle's inherit flag on Windows; always false on the Unix
+	/// systems, which do not check
 	class bool isDescriptorInheritable(int descriptor) { return TCPStreamProvider.isInheritable(descriptor); }
 
-	/* Own a connected socket, such as one a listener accepted. The socket is
-	 * closed if it cannot be configured. */
+	/// Takes ownership of a connected socket, such as one a raw listener
+	/// accepted, and makes it nonblocking and not inherited by child
+	/// processes.
+	///
+	/// @param descriptor a connected socket handle of this package
+	/// @param remote the peer's address, which `peer()` reports
+	/// @returns the stream, which now closes the socket
+	/// @throws "A TCP stream needs a connected socket and its peer address"
+	/// when `descriptor` is negative or `remote` is null
+	/// @throws "Cannot configure the TCP socket" when the socket cannot be
+	/// configured; the socket is closed first
 	class TCPStream adopt(int descriptor, IPv4Address remote) {
 		if (descriptor < 0 || remote == null) { throw "A TCP stream needs a connected socket and its peer address"; }
 		if (!TCPStreamProvider.configure(descriptor)) {
@@ -118,6 +283,11 @@ class TCPStream {
 		return TCPStream(descriptor, remote);
 	}
 
+	/// Makes two connected raw sockets.
+	///
+	/// @returns the two handles, which the caller closes
+	/// @throws "Cannot create a local stream pair" when the system cannot make
+	/// them
 	class Vector<int> openRawPair() {
 		int firstDescriptor = -1;
 		int secondDescriptor = -1;
@@ -125,7 +295,19 @@ class TCPStream {
 		return [firstDescriptor, secondDescriptor];
 	}
 
-	/* Connected local stream pair, both nonblocking and close-on-exec. */
+	/// Makes two connected streams inside this process, both nonblocking and
+	/// not inherited by child processes.
+	///
+	/// Both ends report 127.0.0.1 as their peer. On the Unix systems they are
+	/// the two ends of a Unix-domain `socketpair`, so TCP options such as
+	/// `setNoDelay` and the keep-alive settings return false on them. On
+	/// Windows they are the two ends of a loopback TCP connection.
+	///
+	/// @returns the pair
+	/// @throws "Cannot create a local stream pair" when the system cannot make
+	/// the sockets
+	/// @throws "Cannot configure the TCP socket" when one of them cannot be
+	/// configured; both are closed first
 	class TCPStreamPair localPair() {
 		Vector<int> pair = TCPStream.openRawPair();
 		int firstDescriptor = pair.get(0);
@@ -141,8 +323,13 @@ class TCPStream {
 		}
 	}
 
-	/* The first IPv4 address of a host name or dotted address; null when it
-	 * does not resolve. This asks the system resolver and can block. */
+	/// The first IPv4 address of a host name or of dotted text.
+	///
+	/// This asks the system resolver, which can block for as long as the
+	/// system's own lookup takes; there is no timeout.
+	///
+	/// @returns the address, or null when `host` is null, empty, longer than
+	/// 255 bytes, or does not resolve to an IPv4 address
 	class IPv4Address? resolve(string host) {
 		if (host == null || host.isEmpty() || host.length > 255) { return null; }
 		long long number = TCPStreamProvider.resolveIPv4(host);
@@ -150,51 +337,118 @@ class TCPStream {
 		return IPv4Address(number);
 	}
 
-	/* Connect to an address and port within the timeout, or throw why not. */
+	/// Connects to an address and port, waiting at most
+	/// `timeoutMilliseconds`.
+	///
+	/// @param timeoutMilliseconds how long to wait for the connection, at most
+	/// a day; 0 or less does not wait
+	/// @returns the connected stream
+	/// @throws "A TCP connection needs an address and a port from 1 to 65535"
+	/// when `address` is null or `port` is out of range
+	/// @throws "Cannot create a TCP socket" on the Unix systems when the
+	/// system gives no socket
+	/// @throws "Cannot connect to <address>:<port>: <reason>" with the system's
+	/// reason, such as a refused connection or the timeout passing
 	class TCPStream connect(IPv4Address address, int port, int timeoutMilliseconds) {
 		if (address == null || port < 1 || port > 65535) { throw "A TCP connection needs an address and a port from 1 to 65535"; }
 		int descriptor = TCPStreamProvider.connectIPv4(address.number(), port, timeoutMilliseconds, address.toString());
 		return TCPStream(descriptor, address);
 	}
 
-	/* Resolve a host name, then connect to it. */
+	/// Resolves a host name, then connects to its first IPv4 address.
+	///
+	/// The timeout covers the connection only: the lookup has none (see
+	/// `resolve`).
+	///
+	/// @returns the connected stream
+	/// @throws "Cannot resolve <host>" when the name does not resolve
+	/// @throws the failures of `connect`
 	class TCPStream connectHost(string host, int port, int timeoutMilliseconds) {
 		IPv4Address? address = TCPStream.resolve(host);
 		if (address == null) { throw f"Cannot resolve {host}"; }
 		return TCPStream.connect(address, port, timeoutMilliseconds);
 	}
 
+	/// Whether the stream still owns its socket.
+	///
+	/// @returns false after `close` or `detach`
 	public bool isOpen() { return self.descriptor >= 0; }
 
-	/* The socket, still owned by the stream. */
+	/// The stream's socket handle, still owned by the stream.
+	///
+	/// @returns a file descriptor on the Unix systems, a token of the
+	/// provider's socket registry on Windows; -1 once closed or detached
+	/// @platform windows partial The handle is a registry token, not a Winsock
+	/// `SOCKET`, so it works only with this package and `PollSet`.
 	public int handle() { return self.descriptor; }
 
+	/// The address of the other end.
+	///
+	/// @returns the address given to `connect`, the connecting address for an
+	/// accepted stream, or 127.0.0.1 for a `localPair` end
 	public IPv4Address peer() { return self.remote; }
 
-	/* Send small writes at once instead of batching them. */
+	/// Sends small writes at once instead of batching them (`TCP_NODELAY`).
+	///
+	/// @returns whether the system accepted the setting; false on a closed
+	/// stream
 	public bool setNoDelay(bool enabled) { return TCPStreamProvider.setNoDelay(self.descriptor, enabled); }
 
-	/* Probe an idle connection so a dead peer is noticed. */
+	/// Probes an idle connection so that a dead peer is noticed
+	/// (`SO_KEEPALIVE`).
+	///
+	/// The system's own probe timing takes hours; `setKeepAliveTiming` sets a
+	/// faster pace.
+	///
+	/// @returns whether the system accepted the setting; false on a closed
+	/// stream
 	public bool setKeepAlive(bool enabled) { return TCPStreamProvider.setKeepAlive(self.descriptor, enabled); }
 
-	/* When the probes go out: the first after `idleSeconds` of silence, then
-	 * one every `intervalSeconds`, and the connection is dropped once `probes`
-	 * of them went unanswered. A system's own timing takes hours. Call
-	 * setKeepAlive(true) as well; this only sets the pace. */
+	/// Sets when keep-alive probes go out: the first after `idleSeconds` of
+	/// silence, then one every `intervalSeconds`, and the connection is
+	/// dropped once `probes` of them went unanswered.
+	///
+	/// This only sets the pace; call `setKeepAlive(true)` as well.
+	///
+	/// @returns whether the system accepted every value; false on a closed
+	/// stream or when any argument is 0 or less
+	/// @platform windows partial `probes` is ignored: Windows sets only the
+	/// idle time and the interval and uses its own probe count. Setting the
+	/// timing also turns keep-alive on.
 	public bool setKeepAliveTiming(int idleSeconds, int intervalSeconds, int probes) { return TCPStreamProvider.setKeepAliveTiming(self.descriptor, idleSeconds, intervalSeconds, probes); }
 
-	/* Drop the connection when what was sent stays unacknowledged this long,
-	 * so that writing to a peer that is gone fails instead of queueing. False
-	 * where the system cannot do it. */
+	/// Drops the connection when data it sent stays unacknowledged for
+	/// `milliseconds`, so that writing to a peer that is gone fails instead of
+	/// queueing.
+	///
+	/// Linux and Android use `TCP_USER_TIMEOUT`.
+	///
+	/// @returns whether the system accepted the setting; false on a closed
+	/// stream, for 0 or less, or where the system cannot do it
+	/// @platform macos partial Rounded up to whole seconds: Apple's systems
+	/// have no `TCP_USER_TIMEOUT`, so this sets `TCP_RXT_CONNDROPTIME`.
+	/// @platform ios partial Rounded up to whole seconds: Apple's systems have
+	/// no `TCP_USER_TIMEOUT`, so this sets `TCP_RXT_CONNDROPTIME`.
+	/// @platform windows partial Always false: the Windows provider has no
+	/// such option. Use `setKeepAliveTiming` to notice a dead peer.
 	public bool setUnacknowledgedTimeout(int milliseconds) { return TCPStreamProvider.setUnacknowledgedTimeout(self.descriptor, milliseconds); }
 
-	/* Read what has arrived, up to `capacity` bytes: the count, or a
-	 * TCPStreamRead value when the peer closed, nothing came in time, or the
-	 * connection failed. */
+	/// Reads what has arrived into a buffer, waiting at most
+	/// `timeoutMilliseconds` for the first byte.
+	///
+	/// @param buffer memory that holds at least `capacity` bytes
+	/// @param timeoutMilliseconds how long to wait, at most a day; 0 or less
+	/// does not wait
+	/// @returns the byte count, or a `TCPStreamRead` value: closed (0), timed
+	/// out (-1) or failed (-2, also for a closed stream or a null buffer)
 	public int read(unsigned char* buffer, int capacity, int timeoutMilliseconds) { return TCPStreamProvider.readRaw(self.descriptor, buffer, capacity, timeoutMilliseconds); }
 
-	/* Fill the whole buffer before the deadline. False when the peer closed,
-	 * time ran out or the connection failed first. */
+	/// Fills a whole buffer before the deadline.
+	///
+	/// @param buffer memory that holds at least `length` bytes
+	/// @returns true when all `length` bytes arrived; false when the peer
+	/// closed, time ran out or the connection failed first, and the bytes read
+	/// until then are in `buffer` but not counted
 	public bool readExactly(unsigned char* buffer, int length, int timeoutMilliseconds) {
 		if (self.descriptor < 0 || buffer == NULL || length < 0) { return false; }
 		long long deadline = TCPStream.deadlineAfter(timeoutMilliseconds);
@@ -208,8 +462,12 @@ class TCPStream {
 		return true;
 	}
 
-	/* Read up to `maximum` bytes into a new buffer; empty when nothing was
-	 * read for any reason. */
+	/// Reads what has arrived into a new buffer, waiting at most
+	/// `timeoutMilliseconds` for the first byte.
+	///
+	/// @param maximum the most bytes to read; at most 4096 are read per call
+	/// @returns the bytes; empty when nothing was read, whatever the reason
+	/// (use `readInto` to tell them apart)
 	public Bytes readBytes(int maximum, int timeoutMilliseconds) {
 		Bytes result = Bytes();
 		if (maximum <= 0) { return result; }
@@ -220,7 +478,11 @@ class TCPStream {
 		return result;
 	}
 
-	/* Fill a new Bytes of `length` bytes before the deadline, or null. */
+	/// Reads exactly `length` bytes into a new buffer before the deadline.
+	///
+	/// @returns the bytes (empty for a length of 0), or null when the peer
+	/// closed, time ran out or the connection failed first; the bytes read
+	/// until then are lost
 	public Bytes? readExactBytes(int length, int timeoutMilliseconds) {
 		if (self.descriptor < 0 || length < 0) { return null; }
 		Bytes result = Bytes();
@@ -238,8 +500,13 @@ class TCPStream {
 		return result;
 	}
 
-	/* Read up to `maximum` bytes and append them to `out`, returning the byte
-	 * count or a TCPStreamRead status value. */
+	/// Reads what has arrived and appends it to `out`, waiting at most
+	/// `timeoutMilliseconds` for the first byte.
+	///
+	/// @param maximum the most bytes to read; at most 16384 are read per call
+	/// @returns the byte count, or a `TCPStreamRead` value: closed (0), timed
+	/// out (-1) or failed (-2, also when `out` is null or `maximum` is 0 or
+	/// less)
 	public int readInto(Bytes out, int maximum, int timeoutMilliseconds) {
 		if (out == null || maximum <= 0) { return TCP_STREAM_READ_FAILED; }
 		unsigned char chunk[16384];
@@ -249,12 +516,25 @@ class TCPStream {
 		return count;
 	}
 
+	/// The same as `readInto`.
+	///
+	/// @returns the byte count or a `TCPStreamRead` value
 	public int readIntoBytes(Bytes out, int maximum, int timeoutMilliseconds) { return self.readInto(out, maximum, timeoutMilliseconds); }
 
-	/* Send every byte before the deadline. False when the peer closed, time
-	 * ran out or the connection failed first; some bytes may have been sent. */
+	/// Sends every byte of a buffer before the deadline.
+	///
+	/// @param data memory that holds at least `length` bytes
+	/// @returns true when every byte was handed to the system (also for a
+	/// length of 0); false when the peer closed, time ran out or the
+	/// connection failed first, in which case some bytes may have been sent
 	public bool write(unsigned char* data, int length, int timeoutMilliseconds) { return TCPStreamProvider.writeRaw(self.descriptor, data, length, timeoutMilliseconds); }
 
+	/// Sends every byte of `data` before the deadline.
+	///
+	/// @returns true when every byte was handed to the system (also for empty
+	/// data); false on a closed stream, for null data, or when the peer
+	/// closed, time ran out or the connection failed first, in which case some
+	/// bytes may have been sent
 	public bool writeBytes(Bytes data, int timeoutMilliseconds) {
 		if (self.descriptor < 0 || data == null) { return false; }
 		if (data.length <= 0) { return true; }
@@ -272,17 +552,29 @@ class TCPStream {
 		return true;
 	}
 
-	/* Tell the peer no more bytes are coming; it reads end of input after
-	 * everything already sent. */
+	/// Tells the peer no more bytes are coming; it reads end of input after
+	/// everything already sent.
+	///
+	/// The stream can still read.
+	///
+	/// @returns false on a closed stream or when the system refuses
 	public bool finishWriting() { return TCPStreamProvider.shutdownSendRaw(self.descriptor); }
 
-	/* Give the socket to the caller, who now closes it. The stream is closed. */
+	/// Gives the socket to the caller, who now closes it.
+	///
+	/// The stream no longer owns a socket and behaves as closed.
+	///
+	/// @returns the handle, or -1 when the stream was already closed or
+	/// detached
 	public int detach() {
 		int released = self.descriptor;
 		self.descriptor = -1;
 		return released;
 	}
 
+	/// Shuts the connection down in both directions and closes the socket.
+	///
+	/// Calling it again does nothing.
 	public void close() {
 		if (self.descriptor < 0) { return; }
 		TCPStreamProvider.shutdownBothRaw(self.descriptor);
