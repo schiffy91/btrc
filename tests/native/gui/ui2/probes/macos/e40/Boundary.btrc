@@ -28,7 +28,6 @@ class E40BoundaryRun implements IApplicationWork {
 	private IApplication _application;
 	private ITextField _field;
 	private int _ordinal = 0;
-	private bool _ready = false;
 	private bool _active = false;
 	private unsigned long long _deadline;
 	public E40BoundaryRun(IApplication application, ITextField field) {
@@ -38,17 +37,16 @@ class E40BoundaryRun implements IApplicationWork {
 	public void run() {
 		if (MacOSRunLoopSignal.now() >= self._deadline) { BTRCE40Boundary.diagnoseDeadline(); }
 		assert(MacOSRunLoopSignal.now() < self._deadline);
-		if (!self._ready) { self._ready = BTRCE40Boundary.ready(); }
-		if (self._ready) {
-			if (self._active && BTRCE40Boundary.complete()) { BTRCE40Boundary.finish(); self._active = false; self._ordinal++; }
-			if (self._ordinal == 1200) { BTRCE40Boundary.report(); self._application.requestQuit(); return; }
-			if (!self._active) {
-				int sizes[4] = {4095, 4096, 4097, 8193};
-				int final = (self._ordinal / 100) % 3;
-				if (final == 1) { self._field.setText(f"baseline{self._ordinal}"); }
-				BTRCE40Boundary.begin(sizes[self._ordinal / 300], final, self._ordinal % 100, self._ordinal);
-				self._active = true; self._deadline = MacOSRunLoopSignal.now() + 20000000000ULL;
-			}
+		if (self._active && BTRCE40Boundary.complete()) { BTRCE40Boundary.finish(); self._active = false; self._ordinal++; }
+		if (self._ordinal == 1200) { BTRCE40Boundary.report(); self._application.requestQuit(); return; }
+		/* Another application can take focus between bursts. Only admit new
+		 * input once AppKit reports both visible windows and the target key. */
+		if (!self._active && BTRCE40Boundary.ready()) {
+			int sizes[4] = {4095, 4096, 4097, 8193};
+			int final = (self._ordinal / 100) % 3;
+			if (final == 1) { self._field.setText(f"baseline{self._ordinal}"); }
+			BTRCE40Boundary.begin(sizes[self._ordinal / 300], final, self._ordinal % 100, self._ordinal);
+			self._active = true; self._deadline = MacOSRunLoopSignal.now() + 20000000000ULL;
 		}
 		assert(self._application.schedule(self, 0.001, WORK_SUSPENSION_DEFER, 0LL) != null);
 	}
