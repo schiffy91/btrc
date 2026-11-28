@@ -9,6 +9,7 @@ import Library.System.FileSystem.FileSystemHandles;
 import Library.System.FileSystem.FileSystemTypes;
 import Library.System.FileSystem.FileTree;
 import Library.System.FileSystem.IO;
+import ./Trash.btrc;
 import Library.System.Platform;
 
 class FileStatus {
@@ -277,6 +278,10 @@ class PathTools {
 }
 
 class FileSystem {
+	/// Moves an item to the system trash. Returns its new path where the host supplies one.
+	/// Throws if the operating system cannot trash the item.
+	class string? moveToTrash(string path) { return FileTrash.move(path); }
+
 	class FileRevision revision(FileSnapshot snapshot) { return FileRevision.fromSnapshot(snapshot); }
 
 	class FileTreeSnapshotOpen openFileTreeSnapshot(string path, FileTreeLimits limits) { return FileTreeSnapshot.open(path, limits); }

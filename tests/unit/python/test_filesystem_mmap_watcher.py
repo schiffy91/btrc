@@ -1,4 +1,4 @@
-"""End-to-end tests for Library.FileSystem.MappedFile and Library.FileSystem.FileWatcher."""
+"""End-to-end tests of native filesystem operations through the BTRC facade."""
 
 import subprocess
 from pathlib import Path
@@ -12,7 +12,12 @@ from tests.unit.python.native_import_fixtures import native_project as native_pr
 
 
 def _run_btrc(
-    native_project, native_compile, source_code: str, *, args: list[str] | None = None, sanitize: bool = False
+    native_project,
+    native_compile,
+    source_code: str,
+    *,
+    args: list[str] | None = None,
+    sanitize: bool = False,
 ) -> subprocess.CompletedProcess:
     source, _sdk, _triple = native_project
     root = source.parent.parent
@@ -32,9 +37,19 @@ def _run_btrc(
 
     binary = root / ("probe_san" if sanitize else "probe")
     NativePlanBuilder(runner=runner).build(
-        plan_path=plan, generated_c=generated, output=binary, cc="/usr/bin/clang", cxx="/usr/bin/clang++"
+        plan_path=plan,
+        generated_c=generated,
+        output=binary,
+        cc="/usr/bin/clang",
+        cxx="/usr/bin/clang++",
     )
-    return subprocess.run([str(binary), *(args or [])], capture_output=True, text=True, check=False, timeout=60)
+    return subprocess.run(
+        [str(binary), *(args or [])],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
 
 
 @pytest.mark.parametrize("sanitize", [False, True])
@@ -184,3 +199,22 @@ int main() {{
     result = _run_btrc(native_project, native_compile, program, sanitize=sanitize)
     assert result.returncode == 0, f"stderr:\n{result.stderr}\nstdout:\n{result.stdout}"
     assert "PASS_FILE_WATCHER" in result.stdout
+
+
+def test_move_to_trash_reports_failure(native_project, native_compile, tmp_path):
+    source = f'''import Library.System.FileSystem;
+import Library.Testing;
+
+int main() {{
+    bool threw = false;
+    try {{
+        FileSystem.moveToTrash("{tmp_path.as_posix()}/missing");
+    }} catch (string error) {{
+        threw = error.contains("Could not trash");
+    }}
+    Expect.isTrue(threw, "missing path reports native trash error");
+    return 0;
+}}
+'''
+    result = _run_btrc(native_project, native_compile, source)
+    assert result.returncode == 0, result.stderr
