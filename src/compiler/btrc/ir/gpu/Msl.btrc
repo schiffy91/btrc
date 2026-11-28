@@ -1,0 +1,14 @@
+/* Stage 6: Metal Shading Language for one entry point of an IRGpuModule.
+ * Placeholder at the path and with the class and entry method of
+ * docs/design/gpu-native.md section 4.1, so the registry's imports resolve.
+ * Slice 3C's emitter replaces this file whole. */
+import ../Model.btrc;
+
+class GpuMslEmitter {
+	public GpuMslEmitter() {}
+
+	public string emit(IRGpuModule module, IRGpuEntry entry) { throw "not implemented"; }
+
+	/* The MSL version an entry needs: 3.1 for BFloat16, else 3.0. */
+	class string languageVersion(IRGpuEntry entry) { throw "not implemented"; }
+}

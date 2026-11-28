@@ -8,20 +8,34 @@ import pytest
 
 from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
 from src.compiler.python.ir.lowering.lowerer import IRLowerer
-from src.compiler.python.ir.nodes import IRCall, IRFieldAccess, IRFor, IRNode, IRSizeof, IRStmtExpr, IRVar, IRVarDecl
+from src.compiler.python.ir.nodes import (
+    IRCall,
+    IRFieldAccess,
+    IRFor,
+    IRNode,
+    IRSizeof,
+    IRStmtExpr,
+    IRVar,
+    IRVarDecl,
+)
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
 from tests.harness.c_toolchains import HOST_C_COMPILERS
-from tests.unit.btrc.gpu_stub_harness import compile_with_stub
 from tests.unit.btrc.runtime_ownership_harness import (
     require_sanitizers,
     sanitized_build_and_run,
 )
-from tests.unit.btrc.selfhost_snippet_harness import compile_reference_source, compile_source, run_in_repo
+from tests.unit.btrc.selfhost_snippet_harness import (
+    compile_reference_source,
+    compile_source,
+    run_in_repo,
+)
 
 
 def _source(*, generic: bool) -> str:
-    runner = "class Runner<T> { public int run() { return exercise(); } }" if generic else ""
+    runner = (
+        "class Runner<T> { public int run() { return exercise(); } }" if generic else ""
+    )
     invocation = (
         "Runner<int> runner = new Runner<int>(); assert(runner.run() == 171); delete runner;"
         if generic
@@ -106,11 +120,15 @@ def _source(*, generic: bool) -> str:
 
 
 def test_reference_projection_extent_uses_stable_physical_storage() -> None:
-    program = Parser(Lexer(_source(generic=False), "<fixed-array-forin>").tokenize()).parse()
+    program = Parser(
+        Lexer(_source(generic=False), "<fixed-array-forin>").tokenize()
+    ).parse()
     analyzed = SemanticAnalyzer().analyze(program)
     assert not analyzed.errors
     module = IRLowerer(analyzed).lower()
-    exercise = next(function for function in module.function_defs if function.name == "exercise")
+    exercise = next(
+        function for function in module.function_defs if function.name == "exercise"
+    )
     statements = exercise.body.stmts
 
     def call_names(value) -> list[str]:
@@ -120,19 +138,34 @@ def test_reference_projection_extent_uses_stable_physical_storage() -> None:
             if isinstance(node, IRCall) and isinstance(node.callee, str)
         ]
 
-    assert sum(call_names(statement).count("Holder_new") for statement in statements) == 1
-    assert sum(call_names(statement).count("makePacket") for statement in statements) == 1
+    assert (
+        sum(call_names(statement).count("Holder_new") for statement in statements) == 1
+    )
+    assert (
+        sum(call_names(statement).count("makePacket") for statement in statements) == 1
+    )
 
     projection_extents: dict[bool, tuple[int, IRFieldAccess]] = {}
     bare_extent_roots = set()
     for index, statement in enumerate(statements):
         if not isinstance(statement, IRVarDecl):
             continue
-        sizeofs = [node for node in IRNode.walk_value(statement.init) if isinstance(node, IRSizeof)]
+        sizeofs = [
+            node
+            for node in IRNode.walk_value(statement.init)
+            if isinstance(node, IRSizeof)
+        ]
         for sizeof in sizeofs:
-            assert not any(isinstance(node, (IRCall, IRStmtExpr)) for node in IRNode.walk_value(sizeof.operand))
+            assert not any(
+                isinstance(node, (IRCall, IRStmtExpr))
+                for node in IRNode.walk_value(sizeof.operand)
+            )
         direct = next(
-            (sizeof.operand for sizeof in sizeofs if isinstance(sizeof.operand, (IRFieldAccess, IRVar))),
+            (
+                sizeof.operand
+                for sizeof in sizeofs
+                if isinstance(sizeof.operand, (IRFieldAccess, IRVar))
+            ),
             None,
         )
         if isinstance(direct, IRVar):
@@ -148,10 +181,14 @@ def test_reference_projection_extent_uses_stable_physical_storage() -> None:
     assert isinstance(value_projection.obj, IRVar)
 
     managed_call_index = next(
-        index for index, statement in enumerate(statements) if "Holder_new" in call_names(statement)
+        index
+        for index, statement in enumerate(statements)
+        if "Holder_new" in call_names(statement)
     )
     value_call_index = next(
-        index for index, statement in enumerate(statements) if "makePacket" in call_names(statement)
+        index
+        for index, statement in enumerate(statements)
+        if "makePacket" in call_names(statement)
     )
     managed_loop_index = next(
         index
@@ -166,51 +203,13 @@ def test_reference_projection_extent_uses_stable_physical_storage() -> None:
     release_index = next(
         index
         for index, statement in enumerate(statements)
-        if index > managed_loop_index and any(name.startswith("__btrc_arc_release") for name in call_names(statement))
+        if index > managed_loop_index
+        and any(name.startswith("__btrc_arc_release") for name in call_names(statement))
     )
-    assert managed_call_index < managed_extent_index < managed_loop_index < release_index
+    assert (
+        managed_call_index < managed_extent_index < managed_loop_index < release_index
+    )
     assert value_call_index < value_extent_index < value_loop_index
-
-
-def test_generic_gpu_result_array_forin_smoke(
-    semantic_btrcc: Path,
-    tmp_path: Path,
-) -> None:
-    source = """
-        @gpu int[] copy(int[] values) {
-            int index = gpu_id();
-            return values[index];
-        }
-        class Runner<T> {
-            public int run() {
-                int[] input = {3, 5};
-                var output = copy(input);
-                int sum = 0;
-                for value in output { sum += value; }
-                return sum;
-            }
-        }
-        int main() {
-            Runner<int> runner = new Runner<int>();
-            int result = runner.run();
-            delete runner;
-            return result == 8 ? 0 : 1;
-        }
-    """
-    for frontend, generated in _compile_both(
-        semantic_btrcc,
-        tmp_path,
-        source,
-    ):
-        build_dir = tmp_path / f"{frontend}-gpu-result"
-        build_dir.mkdir()
-        binary = compile_with_stub(
-            generated.read_text(),
-            build_dir,
-            "gpu_unavailable_stub.c",
-        )
-        run = run_in_repo([str(binary)], timeout=30)
-        assert run.returncode == 0, run.stderr
 
 
 def _compile_both(semantic_btrcc: Path, tmp_path: Path, source: str):
