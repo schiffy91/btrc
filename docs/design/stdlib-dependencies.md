@@ -16,6 +16,17 @@ failure names the module, the target and the dependency.
 | Dependency | Module | Targets | How it is required | Replacement |
 | --- | --- | --- | --- | --- |
 | WebKitGTK | `UI/Native/WebView/Linux/Install` | linux | headers `webkit/webkit.h`; pkg-config `webkitgtk-6.0` | Optional WebKitGTK-backed Linux web view package moved from packages/embedded-web into src/stdlib/UI/Native/WebView; keep isolated behind explicit import until Slice 1C unifies UI/Native |
+| cublas64_11.dll | `GPU/Driver` | linux | loads `cublas64_11.dll` | **unlisted** |
+| cublas64_12.dll | `GPU/Driver` | linux | loads `cublas64_12.dll` | **unlisted** |
+| cublas64_13.dll | `GPU/Driver` | linux | loads `cublas64_13.dll` | **unlisted** |
+| libcublas.so | `GPU/Driver` | windows | loads `libcublas.so` | **unlisted** |
+| libcublas.so.11 | `GPU/Driver` | windows | loads `libcublas.so.11` | **unlisted** |
+| libcublas.so.12 | `GPU/Driver` | windows | loads `libcublas.so.12` | **unlisted** |
+| libcublas.so.13 | `GPU/Driver` | windows | loads `libcublas.so.13` | **unlisted** |
+| libcuda.so | `GPU/Driver` | windows | loads `libcuda.so` | **unlisted** |
+| libcuda.so.1 | `GPU/Driver` | windows | loads `libcuda.so.1` | **unlisted** |
+| libnccl.so.2 | `GPU/Cuda/CollectiveBinding` | android, ios, macos, windows | loads `libnccl.so.2` | **unlisted** |
+| nvcuda.dll | `GPU/Driver` | linux | loads `nvcuda.dll` | **unlisted** |
 
 ## Standards data used by first-party implementations
 
@@ -46,8 +57,8 @@ existing callers. Keep desktop checked-JNI tests under -Xcheck:jni.
 
 Target native Wayland. Ordinary windows and controls use a first-party client of the
 compositor protocol. GPU presentation may use libwayland-client as part of the
-wgpu-native surface integration. The driver requires a real wl_display and wl_surface
-owned by the same connection. Limit the allowance to GPU windows and verify actual loads.
+GPU driver's surface integration (wgpu-native, and Vulkan's VK_KHR_wayland_surface).
+The driver requires a real wl_display and wl_surface owned by the same connection. Limit the allowance to GPU windows and verify actual loads.
 Preserve X11 compatibility where inexpensive. Do not undertake a new X11 backend or
 require Xwayland for a Wayland session.
 
@@ -64,19 +75,20 @@ DoS bounds are hardened per independent security review (docs/design/linux-tls-s
 | --- | --- | --- | --- |
 | wgpu-native | `GPU/Driver` | android, ios, linux, macos, windows | headers `webgpu.h`; libraries `wgpu_native`; pkg-config `wgpu-native-windows-aarch64`; pkg-config `wgpu-native-windows-x86_64`; pkg-config `wgpu-native` |
 | wgpu-native | `GPU/WebGPU` | android, ios, linux, macos, windows | headers `webgpu.h`; libraries `wgpu_native`; pkg-config `wgpu-native-windows-aarch64`; pkg-config `wgpu-native-windows-x86_64`; pkg-config `wgpu-native` |
-| wgpu-native | `UI/Native/MacOS/WebGPUSurface` | macos | headers `webgpu.h`; pkg-config `wgpu-native` |
-| wgpu-native | `UI/Native/Shim/ShimSurface` | android, ios, linux, windows | headers `webgpu.h`; headers `wgpu.h`; pkg-config `wgpu-native-windows-aarch64`; pkg-config `wgpu-native-windows-x86_64`; pkg-config `wgpu-native` |
 
 ## Feature-specific runtime loads
 
 | Dependency | Module | Targets | How it is required |
 | --- | --- | --- | --- |
+| cublas | `GPU/Driver` | linux, windows | loads `cublas64_11.dll`; loads `cublas64_12.dll`; loads `cublas64_13.dll`; loads `libcublas.so.11`; loads `libcublas.so.12`; loads `libcublas.so.13`; loads `libcublas.so` |
+| libcuda | `GPU/Driver` | linux, windows | loads `libcuda.so.1`; loads `libcuda.so`; loads `nvcuda.dll` |
 | libwayland-client | `UI/Native/Shim/Shim` | linux | loads `libwayland-client.so.0` |
+| nccl | `GPU/Cuda/CollectiveBinding` | linux | loads `libnccl.so.2` |
 
 ## What each operating system supplies, as the stdlib uses it
 
-- **android**: classes: `android.app.*`, `android.content.*`, `android.database.*`, `android.graphics.*`, `android.hardware.*`, `android.net.*`, `android.os.*`, `android.provider.*`, `android.text.*`, `android.util.*`, `android.view.*`, `android.webkit.*`, `android.widget.*`, `java.io.*`, `java.nio.*`, `java.util.*`; libraries: `android`, `log`
-- **ios**: frameworks: `CoreFoundation`, `CoreGraphics`, `CoreImage`, `CoreText`, `CoreVideo`, `Foundation`, `IOSurface`, `ImageIO`, `Metal`, `QuartzCore`, `Security`, `UIKit`, `UniformTypeIdentifiers`, `Vision`, `WebKit`
-- **linux**: libraries: `util`; programs: `/bin/sh`
-- **macos**: frameworks: `AVFoundation`, `AppKit`, `AudioToolbox`, `CFNetwork`, `CoreAudio`, `CoreFoundation`, `CoreGraphics`, `CoreMedia`, `CoreServices`, `CoreText`, `CoreVideo`, `Foundation`, `IOSurface`, `ImageIO`, `Network`, `QuartzCore`, `Security`, `UniformTypeIdentifiers`, `Vision`, `WebKit`; libraries: `bsm`; programs: `/bin/sh`
-- **windows**: libraries: `advapi32`, `bcrypt`, `comctl32`, `d3d11`, `dwmapi`, `dxgi`, `dxguid`, `gdi32`, `ole32`, `oleaut32`, `shell32`, `shlwapi`, `user32`, `uuid`, `winhttp`, `ws2_32`
+- **android**: classes: `android.app.*`, `android.bluetooth.*`, `android.content.*`, `android.database.*`, `android.graphics.*`, `android.hardware.*`, `android.net.*`, `android.os.*`, `android.provider.*`, `android.system.*`, `android.text.*`, `android.util.*`, `android.view.*`, `android.webkit.*`, `android.widget.*`, `java.io.*`, `java.nio.*`, `java.util.*`; libraries: `android`, `dl`, `log`; loads: `libaaudio.so`
+- **ios**: frameworks: `AVFAudio`, `AudioToolbox`, `CoreBluetooth`, `CoreFoundation`, `CoreGraphics`, `CoreImage`, `CoreText`, `CoreVideo`, `Foundation`, `IOSurface`, `ImageIO`, `Metal`, `MetalPerformanceShaders`, `QuartzCore`, `Security`, `UIKit`, `UniformTypeIdentifiers`, `Vision`, `WebKit`
+- **linux**: libraries: `dl`, `util`; programs: `/bin/sh`
+- **macos**: frameworks: `AVFoundation`, `AppKit`, `AudioToolbox`, `CFNetwork`, `CoreAudio`, `CoreBluetooth`, `CoreFoundation`, `CoreGraphics`, `CoreMedia`, `CoreServices`, `CoreText`, `CoreVideo`, `Foundation`, `IOBluetooth`, `IOKit`, `IOSurface`, `IOUSBHost`, `ImageIO`, `Metal`, `MetalPerformanceShaders`, `Network`, `QuartzCore`, `Security`, `UniformTypeIdentifiers`, `Vision`, `WebKit`; libraries: `bsm`; programs: `/bin/sh`
+- **windows**: libraries: `advapi32`, `avrt`, `bcrypt`, `bthprops`, `comctl32`, `d3d11`, `dwmapi`, `dxgi`, `dxguid`, `gdi32`, `hid`, `ole32`, `oleaut32`, `setupapi`, `shell32`, `shlwapi`, `user32`, `uuid`, `winhttp`, `winusb`, `ws2_32`; loads: `ProjectedFSLib.dll`
