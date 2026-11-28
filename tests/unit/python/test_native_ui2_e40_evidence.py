@@ -1,5 +1,6 @@
 """Reject incomplete E40 evidence independently of the hosted native runner."""
 
+import json
 from copy import deepcopy
 
 import pytest
@@ -9,6 +10,17 @@ from tests.unit.python.native_ui2_e40_evidence import E40Evidence
 # AppKit's own pop-up dismissal time, as the bare control reports it on a host.
 FLOOR = 355_000_000
 BUDGET = 250_000_000
+
+
+def test_presented_windows_must_report_native_metal(tmp_path):
+    receipt = tmp_path / "gpu-devices.json"
+    devices = [{"window": window, "backend": "GPU_BACKEND_METAL", "adapter": "Apple M1 Max"} for window in (0, 1)]
+    receipt.write_text(json.dumps(devices))
+    E40Evidence.gpu_devices(receipt)
+    devices[1]["backend"] = "GPU_BACKEND_WGPU"
+    receipt.write_text(json.dumps(devices))
+    with pytest.raises(AssertionError, match="GPU_BACKEND_WGPU"):
+        E40Evidence.gpu_devices(receipt)
 
 
 @pytest.fixture

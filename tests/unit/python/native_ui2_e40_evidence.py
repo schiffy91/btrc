@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from dataclasses import dataclass
 from itertools import pairwise
 
@@ -186,7 +187,15 @@ class E40Evidence:
             == "retained payload/reference credits; excludes native and driver allocations"
         )
 
+    @staticmethod
+    def gpu_devices(path):
+        devices = json.loads(path.read_text())
+        assert [device["window"] for device in devices] == [0, 1], devices
+        assert all(device["backend"] == "GPU_BACKEND_METAL" for device in devices), devices
+        assert all(isinstance(device["adapter"], str) and device["adapter"].strip() for device in devices), devices
+
     def presentations(self, path):
+        self.gpu_devices(path.with_name("gpu-devices.json"))
         counts = [0, 0]
         previous = [0, 0]
         active = [set(), set()]
