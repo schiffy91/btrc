@@ -3,7 +3,7 @@
  * but does NOT release the contained object, and storing into a generic field
  * does NOT retain. Pins this documented limitation so the self-hosted compiler
  * matches the same behavior (the contained object must be managed manually). */
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -36,18 +36,18 @@ int main() {
 	Owner owner = new Owner();
 	Obj o = new Obj(7);          // rc 1
 	owner.box.put(o);            // stored in the generic field (no retain)
-	assert(owner.box.item.id == 7);
-	assert(alive == 1);
+	Expect.intEq(owner.box.item.id, 7);
+	Expect.intEq(alive, 1);
 
 	// Deleting the owner frees the Box<Obj> struct but does NOT release the
 	// contained Obj -- it survives and is still reachable via the local handle.
 	delete owner;
-	assert(alive == 1);
-	assert(o.id == 7);
+	Expect.intEq(alive, 1);
+	Expect.intEq(o.id, 7);
 
 	// The contained object must be released manually.
 	delete o;
-	assert(alive == 0);
+	Expect.intEq(alive, 0);
 
 	print("PASS: test_generic_field_destructor");
 	return 0;

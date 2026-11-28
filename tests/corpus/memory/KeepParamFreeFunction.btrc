@@ -1,6 +1,6 @@
 /* A free-function keep parameter guards the call; the destination field owns
  * the stored reference after the call returns. */
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -26,19 +26,19 @@ void stashInto(Sink s, keep Obj o) { s.held = o; }
 int main() {
 	Sink s = new Sink();
 	Obj o = new Obj(1);
-	assert(alive == 1);
+	Expect.intEq(alive, 1);
 
 	// The keep guard is call-scoped; the field store is persistent ownership.
 	stashInto(s, o);
-	assert(s.held?.id == 1);
+	Expect.intEq(s.held?.id, 1);
 
 	// Drop the local handle; the field keeps o alive.
 	release o;
-	assert(o == null);
-	assert(alive == 1);
+	Expect.isTrue(o == null);
+	Expect.intEq(alive, 1);
 
 	delete s;
-	assert(alive == 0);
+	Expect.intEq(alive, 0);
 
 	print("PASS: test_keep_param_free_function");
 	return 0;

@@ -3,7 +3,7 @@
  * refcount, destroying at zero, and nulls the field expression. Assigning an
  * existing local into a field does rc++, so release of the field then leaves
  * the local's reference intact. */
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -32,26 +32,26 @@ int main() {
 	Holder h = new Holder();
 	Obj x = new Obj(1);      // rc 1
 	h.item = x;              // field assign of a local -> rc 1 -> 2
-	assert(alive == 1);
-	assert(h.item?.id == 1);
+	Expect.intEq(alive, 1);
+	Expect.intEq(h.item?.id, 1);
 
 	release h.item;          // rc 2 -> 1, not destroyed; h.item nulled
-	assert(h.item == null);
-	assert(alive == 1);      // still alive via local x (rc=1)
+	Expect.isTrue(h.item == null);
+	Expect.intEq(alive, 1);      // still alive via local x (rc=1)
 
 	// release self.field inside a method, releasing to zero.
 	Holder g = new Holder();
 	Obj y = new Obj(2);      // rc 1
 	g.item = y;              // rc 1 -> 2
 	release y;               // drop the local handle: rc 2 -> 1, g still holds
-	assert(y == null);
-	assert(alive == 2);
+	Expect.isTrue(y == null);
+	Expect.intEq(alive, 2);
 	g.clear();               // release self.item: rc 1 -> 0 -> destroyed
-	assert(g.item == null);
-	assert(alive == 1);      // only Obj(1) remains (still held by x)
+	Expect.isTrue(g.item == null);
+	Expect.intEq(alive, 1);      // only Obj(1) remains (still held by x)
 
 	delete x;
-	assert(alive == 0);
+	Expect.intEq(alive, 0);
 	delete g;
 	delete h;
 	print("PASS: test_release_field");

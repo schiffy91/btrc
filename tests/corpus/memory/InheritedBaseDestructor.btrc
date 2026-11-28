@@ -3,7 +3,7 @@
  * the INHERITED base-class __del__ exactly once. Existing inheritance+destructor
  * tests all require BOTH classes to define __del__; this pins the inherited-only
  * case. */
-#include <assert.h>
+import Library.Testing;
 
 int baseD = 0;
 
@@ -28,17 +28,17 @@ class Derived extends Base {
 int main() {
 	// explicit delete of a derived with no own destructor
 	Derived d = new Derived(1, 7);
-	assert(d.id == 1);
-	assert(d.tag == 7);
+	Expect.intEq(d.id, 1);
+	Expect.intEq(d.tag, 7);
 	delete d;
-	assert(baseD == 1); // inherited base __del__ fired exactly once
+	Expect.intEq(baseD, 1); // inherited base __del__ fired exactly once
 
 	// scope-exit variant: leaving the block releases e, running base __del__
 	{
 		Derived e = new Derived(2, 9);
-		assert(e.tag == 9);
+		Expect.intEq(e.tag, 9);
 	}
-	assert(baseD == 2);
+	Expect.intEq(baseD, 2);
 
 	print("PASS: test_inherited_base_destructor");
 	return 0;

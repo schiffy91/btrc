@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 int destroyed = 0;
 
@@ -22,7 +22,7 @@ void exercise() {
 
 int main() {
 	try { exercise(); } catch (string error) {}
-	assert(destroyed == 4);
+	Expect.intEq(destroyed, 4);
 	print("PASS: goto exception cleanup");
 	return 0;
 }

@@ -2,7 +2,7 @@
  * field declared in the BASE class must be ARC-released when a Derived instance
  * is destroyed -- whether or not Derived defines its own __del__. Existing
  * managed-field-release tests all use a single, non-inherited class. */
-#include <assert.h>
+import Library.Testing;
 
 int itemAlive = 0;
 
@@ -38,14 +38,14 @@ int main() {
 	Derived d = new Derived(5);
 	Item it = new Item(1);   // rc 1
 	d.held = it;             // field assign rc++ -> rc 2
-	assert(itemAlive == 1);
-	assert(d.held?.id == 1);
+	Expect.intEq(itemAlive, 1);
+	Expect.intEq(d.held?.id, 1);
 
 	delete d;                // inherited managed field released: rc 2 -> 1
-	assert(itemAlive == 1); // still alive via local `it`
+	Expect.intEq(itemAlive, 1); // still alive via local `it`
 
 	delete it;               // rc 1 -> 0 -> destroyed
-	assert(itemAlive == 0);
+	Expect.intEq(itemAlive, 0);
 
 	print("PASS: test_inherited_field_release");
 	return 0;

@@ -2,7 +2,7 @@
  * returned managed object and can delete it cleanly. Pins keep-return ownership
  * transfer (rc++ semantics on return so scope-exit release of the local does
  * not destroy the object the caller now owns). */
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -34,18 +34,18 @@ class Factory {
 int main() {
 	// Free function keep-return: caller owns the returned object.
 	Obj a = makeKept(7);
-	assert(a.id == 7);
-	assert(alive == 1);
+	Expect.intEq(a.id, 7);
+	Expect.intEq(alive, 1);
 	delete a;
-	assert(alive == 0);
+	Expect.intEq(alive, 0);
 
 	// Method keep-return.
 	Factory f = new Factory();
 	Obj b = f.produce(9);
-	assert(b.id == 9);
-	assert(alive == 1);
+	Expect.intEq(b.id, 9);
+	Expect.intEq(alive, 1);
 	delete b;
-	assert(alive == 0);
+	Expect.intEq(alive, 0);
 	delete f;
 
 	print("PASS: test_keep_return");

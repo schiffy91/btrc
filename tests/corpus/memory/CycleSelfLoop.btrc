@@ -1,6 +1,6 @@
 /* Self-loop cycle: a single object whose field points at itself (n.next = n).
  * The cycle collector must reclaim a self-referential node at scope exit. */
-#include <assert.h>
+import Library.Testing;
 
 int nodeCount = 0;
 
@@ -20,16 +20,16 @@ class Node {
 int main() {
 	{
 		Node n = new Node(1);
-		assert(nodeCount == 1);
+		Expect.intEq(nodeCount, 1);
 
 		// Self-loop: n.next = n  (field assign rc++ -> rc=2).
 		n.next = n;
-		assert(n.next?.id == 1);
-		assert(n.next?.next?.id == 1);
+		Expect.intEq(n.next?.id, 1);
+		Expect.intEq(n.next?.next?.id, 1);
 		// scope exit: --rc -> 1 (still referenced by its own field), then the
 		// trial-deletion collector detects the unreachable self-cycle and frees it.
 	}
-	assert(nodeCount == 0);
+	Expect.intEq(nodeCount, 0);
 
 	print("PASS: test_cycle_self_loop");
 	return 0;

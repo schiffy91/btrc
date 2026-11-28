@@ -1,6 +1,6 @@
 /* `delete` of an object held in another object's field destroys it through
  * that owner's edge (__btrc_arc_destroy_edge) and leaves the field null. */
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -24,15 +24,15 @@ int main() {
 	Holder? holder = new Holder();
 	holder.child = new Leaf(1);
 	holder.sibling = new Leaf(2);
-	assert(alive == 2);
+	Expect.intEq(alive, 2);
 
 	delete holder.child;
-	assert(holder.child == null);
-	assert(alive == 1);
-	assert(holder.sibling?.id == 2);
+	Expect.isTrue(holder.child == null);
+	Expect.intEq(alive, 1);
+	Expect.intEq(holder.sibling?.id, 2);
 
 	holder = null;
-	assert(alive == 0);
+	Expect.intEq(alive, 0);
 	print("PASS: test_delete_field_edge");
 	return 0;
 }

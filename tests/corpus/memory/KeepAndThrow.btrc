@@ -1,7 +1,7 @@
 /* ARC across exceptions combined with a call-scoped keep guard. The field owns
  * its stored reference and unwinding releases the local and temporary guard
  * exactly once. */
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -38,7 +38,7 @@ int main() {
 	// container the refcount nets out to zero: the object is fully released
 	// exactly once -- no double-free, no leak.
 	delete c;
-	assert(alive == 0);
+	Expect.intEq(alive, 0);
 
 	print("PASS: test_keep_and_throw");
 	return 0;

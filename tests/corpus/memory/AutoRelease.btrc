@@ -1,5 +1,5 @@
 /* Test auto-release: scope-exit cleanup for managed variables */
-#include <assert.h>
+import Library.Testing;
 
 int alive = 0;
 
@@ -34,40 +34,40 @@ int main() {
 	{
 		Manager m = new Manager();
 		Resource r = new Resource(1);
-		assert(alive == 1);
+		Expect.intEq(alive, 1);
 
 		// The field assignment retains r; the keep guard is released on return.
 		m.setResource(r);
-		assert(alive == 1);
+		Expect.intEq(alive, 1);
 
 		// r's rc: 1 (local) + 1 (field) = 2
 		// delete m: destructor releases res field → r.rc = 1
 		delete m;
-		assert(alive == 1);
+		Expect.intEq(alive, 1);
 		// m: NULL after delete → scope exit skips
 		// scope exit releases r's remaining local owner → destroy
 	}
-	assert(alive == 0); // r properly cleaned up
+	Expect.intEq(alive, 0); // r properly cleaned up
 
 	// Test 2: delete sets var to NULL, scope exit skips null vars
 	{
 		Resource d = new Resource(2);
-		assert(alive == 1);
+		Expect.intEq(alive, 1);
 		delete d;
-		assert(d == null);
-		assert(alive == 0);
+		Expect.isTrue(d == null);
+		Expect.intEq(alive, 0);
 		// scope exit: d is NULL from delete → skip
 	}
 
 	// Test 3: keep/release explicit statements
 	Resource k = new Resource(3);
-	assert(alive == 1);
+	Expect.intEq(alive, 1);
 	keep k;
 	// k's rc: 1 (new) + 1 (keep) = 2
 	release k;
 	// k's rc: 2 - 1 = 1, > 0 so not destroyed. k = NULL
-	assert(k == null);
-	assert(alive == 1); // not destroyed (rc=1, but unreachable via k)
+	Expect.isTrue(k == null);
+	Expect.intEq(alive, 1); // not destroyed (rc=1, but unreachable via k)
 
 	// k is managed from new, but k=NULL → return release skips
 	// The resource leaks (rc=1 with no references) — expected behavior

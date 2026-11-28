@@ -1,7 +1,7 @@
 /* Typed collection visitors must traverse every managed storage shape without
  * touching primitive storage or collecting externally reachable non-cycles. */
 
-#include <assert.h>
+import Library.Testing;
 
 int liveNodes = 0;
 
@@ -113,7 +113,7 @@ void borrowedAliasBecomesRootless() {
 		holder.direct = null;
 		alias.direct = alias;
 	}
-	assert(liveNodes == 1);
+	Expect.intEq(liveNodes, 1);
 }
 
 void extractedCollectionAliasBecomesRootless() {
@@ -122,13 +122,12 @@ void extractedCollectionAliasBecomesRootless() {
 	{
 		SlotNode? alias = holder.vectorLinks.get(0);
 		if (alias == null) {
-			fprintf(stderr, "FAIL: vector lost its first node\n");
-			exit(1);
+			Expect.fail("vector lost its first node");
 		}
 		holder.vectorLinks.set(0, null);
 		alias.direct = alias;
 	}
-	assert(liveNodes == 1);
+	Expect.intEq(liveNodes, 1);
 }
 
 void opaqueCallMakesBorrowedAliasRootless() {
@@ -139,7 +138,7 @@ void opaqueCallMakesBorrowedAliasRootless() {
 		holder.clearDirect();
 		alias.makeSelfCycle();
 	}
-	assert(liveNodes == 1);
+	Expect.intEq(liveNodes, 1);
 }
 
 void preserveExternalVectorAlias() {
@@ -150,10 +149,10 @@ void preserveExternalVectorAlias() {
 		alias = owner.vectorLinks;
 		owner.direct = owner;
 	}
-	assert(alias.get(0) != null);
-	assert(alias.get(0)?.id == 47);
+	Expect.isTrue(alias.get(0) != null);
+	Expect.intEq(alias.get(0)?.id, 47);
 	alias.clear();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 }
 
 void preserveExternalListNodeAlias() {
@@ -163,16 +162,15 @@ void preserveExternalListNodeAlias() {
 		owner.listLinks.pushBack(new SlotNode(49));
 		ListNode<SlotNode?>? head = owner.listLinks.headNode();
 		if (head == null) {
-			fprintf(stderr, "FAIL: list lost its head node\n");
-			exit(1);
+			Expect.fail("list lost its head node");
 		}
 		alias = head;
 		owner.direct = owner;
 	}
-	assert(alias.value != null);
-	assert(alias.value?.id == 49);
+	Expect.isTrue(alias.value != null);
+	Expect.intEq(alias.value?.id, 49);
 	alias.value = null;
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 }
 
 void preserveLiveRootFirst() {
@@ -183,9 +181,9 @@ void preserveLiveRootFirst() {
 		root.direct = live;
 		live.direct = child;
 	}
-	assert(liveNodes == 3);
+	Expect.intEq(liveNodes, 3);
 	root.direct = null;
-	assert(liveNodes == 1);
+	Expect.intEq(liveNodes, 1);
 }
 
 void preserveLiveRootLast() {
@@ -196,9 +194,9 @@ void preserveLiveRootLast() {
 		root.direct = live;
 		live.direct = child;
 	}
-	assert(liveNodes == 3);
+	Expect.intEq(liveNodes, 3);
 	root.direct = null;
-	assert(liveNodes == 1);
+	Expect.intEq(liveNodes, 1);
 }
 
 void acyclicWrapperExposesDownstreamCycle() {
@@ -210,14 +208,14 @@ void acyclicWrapperExposesDownstreamCycle() {
 		b.direct = a;
 		owner.node = a;
 	}
-	assert(liveNodes == 2);
+	Expect.intEq(liveNodes, 2);
 }
 
 void duplicateOwnedAliasesReachZeroBeforeFlush() {
 	SlotNode original = new SlotNode(52);
 	SlotNode alias = original.retainedAlias();
-	assert(alias == original);
-	assert(liveNodes == 1);
+	Expect.isTrue(alias == original);
+	Expect.intEq(liveNodes, 1);
 }
 
 /* The inner owner cycle first becomes proven live through `root`. A managed
@@ -233,10 +231,9 @@ void adoptedMethodReturnClosesOwnerCycle() {
 		a.direct = b;
 		b.direct = a;
 	}
-	assert(liveNodes == 3);
+	Expect.intEq(liveNodes, 3);
 	if (root.direct == null) {
-		fprintf(stderr, "FAIL: owner cycle lost its root edge\n");
-		exit(1);
+		Expect.fail("owner cycle lost its root edge");
 	}
 	root.direct.adopted = root.retainedAlias();
 }
@@ -257,43 +254,43 @@ void inlineRingCycle() {
 
 int main() {
 	vectorCycle();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	arrayCycle();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	mapValueCycle();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	mapKeyCycle();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	setCycle();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	listCycle();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	directTemporaryCycle();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	inlineCollectionTemporaryCycle();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	borrowedAliasBecomesRootless();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	extractedCollectionAliasBecomesRootless();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	opaqueCallMakesBorrowedAliasRootless();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	preserveExternalVectorAlias();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	preserveExternalListNodeAlias();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	preserveLiveRootFirst();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	preserveLiveRootLast();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	acyclicWrapperExposesDownstreamCycle();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	duplicateOwnedAliasesReachZeroBeforeFlush();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	adoptedMethodReturnClosesOwnerCycle();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 	inlineRingCycle();
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 
 	// Exception cleanup registers the concrete Vector visitor, then reclaims
 	// the nodes' collection-mediated cycle after releasing the root vector.
@@ -308,21 +305,21 @@ int main() {
 		throw "collection cycle";
 	} catch (string error) {
 	}
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 
 	// A live outer root owns an acyclic child across the child's local scope.
 	SlotNode root = new SlotNode(20);
-	assert(root.visit() == 20);
+	Expect.intEq(root.visit(), 20);
 	{
 		SlotNode child = new SlotNode(21);
 		root.vectorLinks.push(child);
 	}
-	assert(liveNodes == 2);
-	assert(root.vectorLinks.get(0) != null);
+	Expect.intEq(liveNodes, 2);
+	Expect.isTrue(root.vectorLinks.get(0) != null);
 	root.vectorLinks.clear();
-	assert(liveNodes == 1);
+	Expect.intEq(liveNodes, 1);
 	delete root;
-	assert(liveNodes == 0);
+	Expect.intEq(liveNodes, 0);
 
 	print("PASS: test_collection_cycle_slots");
 	return 0;

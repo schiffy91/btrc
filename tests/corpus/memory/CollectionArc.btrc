@@ -4,7 +4,7 @@
  * (which must NOT double-free).
  */
 
-#include <assert.h>
+import Library.Testing;
 
 int live = 0;
 
@@ -68,21 +68,21 @@ void explicitFreeThenScope() {
 
 int main() {
 	scopeExit();
-	assert(live == 0);
+	Expect.intEq(live, 0);
 
 	earlyReturn(true);
-	assert(live == 0);
+	Expect.intEq(live, 0);
 	earlyReturn(false);
-	assert(live == 0);
+	Expect.intEq(live, 0);
 
 	nested();
-	assert(live == 0);
+	Expect.intEq(live, 0);
 
 	aliasNoDoubleFree();
-	assert(live == 0);
+	Expect.intEq(live, 0);
 
 	explicitFreeThenScope();
-	assert(live == 0);
+	Expect.intEq(live, 0);
 
 	print("PASS: test_collection_arc");
 	return 0;

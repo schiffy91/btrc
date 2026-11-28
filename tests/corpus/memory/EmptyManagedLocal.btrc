@@ -1,7 +1,7 @@
 /* An empty managed declaration is an owned slot, not raw stack storage.
  * Assigning over one releases whatever it currently holds, so the slot must
  * start out empty; otherwise the release reads indeterminate stack bytes. */
-#include <assert.h>
+import Library.Testing;
 
 int live = 0;
 
@@ -22,31 +22,31 @@ int main() {
 	// Declared empty, then assigned: the assignment releases the empty slot.
 	Box b;
 	b = new Box(3);
-	assert(b.value == 3);
-	assert(live == 1);
+	Expect.intEq(b.value, 3);
+	Expect.intEq(live, 1);
 
 	// Reassignment releases the previous object exactly once.
 	b = new Box(4);
-	assert(b.value == 4);
-	assert(live == 1);
+	Expect.intEq(b.value, 4);
+	Expect.intEq(live, 1);
 
 	delete b;
-	assert(live == 0);
+	Expect.intEq(live, 0);
 
 	// A slot some paths never assign must still be safe to leave scope.
 	for (int i = 0; i < 3; i++) {
 		Box loopBox;
 		if (i > 0) {
 			loopBox = makeBox(i);
-			assert(loopBox.value == i);
+			Expect.intEq(loopBox.value, i);
 		}
 	}
-	assert(live == 0);
+	Expect.intEq(live, 0);
 
 	// Managed strings use the same owned-slot storage.
 	string s;
 	s = "hello";
-	assert(s.length == 5);
+	Expect.intEq(s.length, 5);
 
 	print("PASS: test_empty_managed_local");
 	return 0;
