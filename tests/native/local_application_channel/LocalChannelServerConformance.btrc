@@ -92,6 +92,11 @@ class ServerPeer {
 }
 
 int main() {
+	int acceptError = 0;
+	var closedSocket = LocalChannelSocket();
+	assert(closedSocket.acceptPeer(&acceptError) == null);
+	assert(acceptError == EBADF);
+
 	int before = ServerPeer.descriptorCount();
 	string directory = FileSystem.tempDir("btrc-channel-server");
 	if (directory.length >= 80) {

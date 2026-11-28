@@ -199,7 +199,8 @@ static inline int btrcIpcBindAndSecure(int fd, const char *path, int backlog, un
 
 static inline int btrcIpcAccept(int fd, int *errOut) {
     int peer = accept(fd, NULL, NULL);
-    if (peer < 0 && errOut != NULL) { *errOut = errno; }
+    int code = peer < 0 ? errno : 0;
+    if (errOut != NULL) { *errOut = code == EINTR || code == EAGAIN || code == EWOULDBLOCK ? 0 : code; }
     return peer;
 }
 

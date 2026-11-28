@@ -1,5 +1,5 @@
 #include "JSSEEngine.h"
-#include "../../Java/JNI.h"
+#include "../../../Interop/Java/JNI.h"
 #include <stdlib.h>
 #include <string.h>
 

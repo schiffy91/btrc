@@ -124,9 +124,6 @@ class SocketPrimitives {
 	/// Sends what the socket accepts now from `length` bytes of `text` at
 	/// `offset`, without waiting.
 	///
-	/// The slice is not checked against the text's length; keep
-	/// `offset + length` inside it.
-	///
 	/// @param length how many bytes to offer; at most 16384 are offered
 	/// @returns the bytes sent, -1 when the socket cannot take any now, or -2
 	/// on failure or bad arguments
