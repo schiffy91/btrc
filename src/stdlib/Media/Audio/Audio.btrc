@@ -30,10 +30,10 @@
 //! priority and keeps normal priority when the system refuses. Opening a
 //! session changes no setting another program sees.
 //!
-//! @platform windows unsupported No provider: the macOS provider is built on
-//! CoreAudio and the Linux one on ALSA's kernel interface and the Pulse
-//! protocol, none of which Windows has. A Windows provider would drive
-//! WASAPI (MMDevice endpoints), and none is written yet.
+//! On Windows, WASAPI enumerates active MMDevice endpoints and delivers audio
+//! on an event-driven MMCSS thread. Shared mode negotiates the endpoint's
+//! engine period through IAudioClient3 when available. An exclusive request
+//! opens both selected endpoints in exclusive mode.
 //! On iOS the provider uses AVAudioSession and a RemoteIO output unit. An
 //! input stream requires microphone permission. Ports on the current route
 //! supply output; available input ports can be selected by their UIDs.
