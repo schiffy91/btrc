@@ -660,14 +660,15 @@ class FileSystemHostProvider {
 		/* Windows can defer the final timestamp until the last writing handle closes. */
 		int closed = btrcWinClose(writer);
 		NativeFileState handle = NativeFileState(pin);
-		var finalVersion = FileSystemHostProvider.snapshotFile(handle, name);
-		if (closed == 0 && finalVersion.ok() && finalVersion.value().sameObject(created.value()) && FileSystemHostProvider.inspectDirectoryEntry(parent, name, name, finalVersion.value()).ok()) {
-			return NativeFileOpen.Ok(handle, finalVersion.value());
+		var finalVersion = closed == 0 ? FileSystemHostProvider.snapshotFile(handle, name) : FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("close candidate", name, closed));
+		if (finalVersion.ok()) {
+			if (!finalVersion.value().sameObject(created.value())) { finalVersion = FileSnapshotResult.Err(FileSystemError.changed("validate staged file", name)); }
+			else { finalVersion = FileSystemHostProvider.inspectDirectoryEntry(parent, name, name, finalVersion.value()); }
 		}
+		if (finalVersion.ok()) { return NativeFileOpen.Ok(handle, finalVersion.value()); }
 		FileSystemHostProvider.discardStageAt(parent, name, created.value());
 		FileSystemHostProvider.closeFile(handle, name);
-		if (closed != 0) { return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("close candidate", name, closed)); }
-		return NativeFileOpen.Err(FileSystemError.changed("validate staged file", name));
+		return NativeFileOpen.Err(finalVersion.error());
 	}
 
 	class NativeFileOpen openStageForMutation(NativeDirectoryState parent, string name) {

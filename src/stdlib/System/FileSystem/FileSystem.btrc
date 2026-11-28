@@ -39,8 +39,9 @@ import Library.System.FileSystem.FileSystemHandles;
 import Library.System.FileSystem.FileSystemTypes;
 import Library.System.FileSystem.FileTree;
 import Library.System.FileSystem.IO;
-import ./Trash.btrc;
 import Library.System.Platform;
+
+import ./Trash.btrc;
 
 /// One look at a path: what it is, its size, owner, mode and modification time,
 /// both through the link and of the link itself.
