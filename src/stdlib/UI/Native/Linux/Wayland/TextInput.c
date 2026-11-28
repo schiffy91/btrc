@@ -56,7 +56,7 @@ bool btrcWaylandTextUpdate(BtrcWaylandTextInput *input, bool reset) {
         input->hasContext = true;
         changed = true;
     }
-    int rect[] = {w->textX, w->textY, w->textWidth, w->textHeight};
+    int rect[] = {w->textX, w->textY+w->barHeight, w->textWidth, w->textHeight};
     if (fresh || memcmp(rect, input->rect, sizeof rect)) {
         if (!btrcWaylandSend(wire, input->object, 6, "iiii", rect[0], rect[1], rect[2], rect[3])) { return false; }
         memcpy(input->rect, rect, sizeof rect);

@@ -32,6 +32,7 @@ struct BtrcShimWindow {
     int backgroundHeight;
     long long animationAt;
     struct BtrcWaylandSelect *menu;
+    struct BtrcWaylandMenuLevel *applicationMenu;
     BtrcShimControl *tooltipTarget;
     long long tooltipAt;
     double tooltipX, tooltipY;
@@ -51,6 +52,9 @@ void btrcWaylandPictureStorage(BtrcShimControl *picture, unsigned char *pixels, 
                                void *owner, void (*release)(void *));
 BtrcShimWindow *btrcWaylandPlatformWindows(void);
 bool btrcWaylandSceneDark(void);
+bool btrcWaylandAttachMenuBar(BtrcShimWindow *window);
+bool btrcWaylandDismissMenu(BtrcShimWindow *window, bool notify);
+bool btrcWaylandApplicationMenuInput(BtrcShimWindow *window, const BtrcShimEvent *event, bool *handled);
 void btrcWaylandSceneClose(BtrcShimWindow *window);
 int btrcWaylandSceneAdvance(int timeout);
 bool btrcWaylandScenePresent(BtrcShimWindow *window);

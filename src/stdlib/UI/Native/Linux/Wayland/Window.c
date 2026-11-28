@@ -17,6 +17,7 @@ struct BtrcWaylandGPUView {
     BtrcWaylandGPUView *next;
     uint32_t surface;
     uint32_t subsurface;
+    int x, y;
 };
 
 struct BtrcWaylandBuffer {
@@ -72,7 +73,7 @@ bool btrcWaylandQueueEvent(BtrcWaylandDisplay *d, BtrcShimEvent event) {
         if (!d->modalFilter(d->modal, &event, &consumed)) { d->failed = true; return false; }
         if (consumed) { return true; }
     }
-    if (d->routeInput && event.window && event.type < BTRC_SHIM_EVENT_CONTROL_ACTIVATED) {
+    if (d->routeInput && event.window && (event.type < BTRC_SHIM_EVENT_CONTROL_ACTIVATED || event.type == BTRC_SHIM_EVENT_TOUCH)) {
         bool handled = false;
         if (!d->routeInput(d, &event, &handled)) { d->failed = true; return false; }
         if (handled) { return true; }
@@ -223,7 +224,7 @@ static void discardOldBuffers(BtrcWaylandWindow *w) {
     BtrcWaylandBuffer **where = &w->buffers;
     while (*where) {
         BtrcWaylandBuffer *b = *where;
-        if (!b->busy && (b->width != w->width * w->scale || b->height != w->height * w->scale)) {
+        if (!b->busy && (b->width != w->width * w->scale || b->height != (w->height + w->barHeight) * w->scale)) {
             *where = b->next;
             freeBuffer(b);
         } else { where = &b->next; }
@@ -231,7 +232,7 @@ static void discardOldBuffers(BtrcWaylandWindow *w) {
 }
 
 static bool changeSize(BtrcWaylandWindow *w, int width, int height, int scale) {
-    if (!dimensions(width, height, scale)) { return false; }
+    if (height > INT_MAX - w->barHeight || !dimensions(width, height + w->barHeight, scale) || height <= 0) { return false; }
     bool resized = w->width != width || w->height != height;
     bool scaled = w->scale != scale;
     if (!resized && !scaled) { return true; }
@@ -538,7 +539,7 @@ static bool frameEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEve
 static bool redraw(BtrcWaylandWindow *w) {
     if (!w->visible || !w->configured || !w->dirty || w->frame) { return true; }
     int width = w->width * w->scale;
-    int height = w->height * w->scale;
+    int height = (w->height + w->barHeight) * w->scale;
     int count = 0;
     BtrcWaylandBuffer *b = w->buffers;
     while (b && (b->busy || b->width != width || b->height != height)) { ++count; b = b->next; }
@@ -547,17 +548,20 @@ static bool redraw(BtrcWaylandWindow *w) {
         b = newBuffer(w, width, height);
         if (!b) { return false; }
     }
-    if (w->pixels) { memcpy(b->memory, w->pixels, b->size); }
+    size_t header = (size_t)width * w->barHeight * w->scale;
+    if (header && !w->paintBar(w, b->memory, width, w->barHeight*w->scale, w->scale)) return false;
+    uint32_t *content = (uint32_t *)b->memory + header;
+    if (w->pixels) { memcpy(content, w->pixels, b->size - header * 4); }
     else {
-        uint32_t *pixels = b->memory;
-        for (size_t i = 0; i < b->size / 4; i++) { pixels[i] = 0xff000000u; }
+        uint32_t *pixels = content;
+        for (size_t i = 0; i < b->size / 4 - header; i++) { pixels[i] = 0xff000000u; }
     }
     BtrcWaylandWire *wire = w->display->wire;
     w->frame = btrcWaylandObject(wire, "wl_callback", w, frameEvent, 0);
     if (!w->frame || (w->display->compositorVersion >= 3 && !btrcWaylandSend(wire, w->surface, 8, "i", w->scale)) ||
-        !btrcWaylandSend(wire, w->xdg, 3, "iiii", 0, 0, w->width, w->height) ||
+        !btrcWaylandSend(wire, w->xdg, 3, "iiii", 0, 0, w->width, w->height+w->barHeight) ||
         !btrcWaylandSend(wire, w->surface, 1, "uii", b->object, 0, 0) ||
-        !btrcWaylandSend(wire, w->surface, 2, "iiii", 0, 0, w->width, w->height) ||
+        !btrcWaylandSend(wire, w->surface, 2, "iiii", 0, 0, w->width, w->height+w->barHeight) ||
         !btrcWaylandSend(wire, w->surface, 3, "u", w->frame) || !btrcWaylandSend(wire, w->surface, 6, "")) { return false; }
     w->dirty = false;
     b->busy = true;
@@ -583,7 +587,7 @@ static bool xdgEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEvent
         if (!windowEvent(w, w->suspended ? BTRC_SHIM_EVENT_WINDOW_MINIMIZED : BTRC_SHIM_EVENT_WINDOW_RESTORED, 0, 0)) { return false; }
     }
     return changeSize(w, w->configuredWidth ? w->configuredWidth : w->requestedWidth,
-                      w->configuredHeight ? w->configuredHeight : w->requestedHeight, w->scale) && redraw(w);
+                      w->configuredHeight ? (w->configuredHeight > w->barHeight ? w->configuredHeight-w->barHeight : 1) : w->requestedHeight, w->scale) && redraw(w);
 }
 
 static bool toplevelEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEvent *event) {
@@ -675,10 +679,20 @@ bool btrcWaylandWindowTitle(BtrcWaylandWindow *w, const char *title) {
 }
 
 bool btrcWaylandWindowMinimum(BtrcWaylandWindow *w, int width, int height) {
-    if (width < 0 || height < 0) { return false; }
+    if (width < 0 || height < 0 || height > INT_MAX - w->barHeight) { return false; }
     w->minWidth = width;
     w->minHeight = height;
-    return !w->visible || btrcWaylandSend(w->display->wire, w->toplevel, 8, "ii", width, height);
+    return !w->visible || btrcWaylandSend(w->display->wire, w->toplevel, 8, "ii", width, height + w->barHeight);
+}
+
+bool btrcWaylandWindowMenuBar(BtrcWaylandWindow *w, int height, BtrcWaylandBarPainter paint) {
+    if (height < 0 || (height && !paint) || height > INT_MAX - w->height || height > INT_MAX-w->minHeight ||
+        !dimensions(w->width,w->height+height,w->scale)) return false;
+    w->barHeight = height; w->paintBar = paint; w->dirty = true;
+    discardOldBuffers(w);
+    for (BtrcWaylandGPUView *v=w->gpuViews; v; v=v->next)
+        if (!btrcWaylandGPUViewMove(v,v->x,v->y)) return false;
+    return btrcWaylandWindowMinimum(w,w->minWidth,w->minHeight) && redraw(w);
 }
 
 bool btrcWaylandWindowShow(BtrcWaylandWindow *w) {
@@ -686,7 +700,7 @@ bool btrcWaylandWindowShow(BtrcWaylandWindow *w) {
     BtrcWaylandWire *wire = w->display->wire;
     if (!btrcWaylandSend(wire, w->toplevel, 2, "s", w->title) ||
         !btrcWaylandSend(wire, w->toplevel, 3, "s", "btrc") ||
-        !btrcWaylandSend(wire, w->toplevel, 8, "ii", w->minWidth, w->minHeight) ||
+        !btrcWaylandSend(wire, w->toplevel, 8, "ii", w->minWidth, w->minHeight + w->barHeight) ||
         !btrcWaylandSend(wire, w->surface, 6, "")) { return false; }
     w->visible = true;
     w->dirty = true;
@@ -805,6 +819,7 @@ static bool childSurfaceEvent(void *owner, uint32_t id, unsigned opcode, BtrcWay
 }
 
 typedef struct BtrcWaylandPopup {
+    struct BtrcWaylandPopup *previous;
     BtrcWaylandWindow *parent;
     uint32_t surface, xdg, role;
     int width, height, scale;
@@ -814,18 +829,25 @@ typedef struct BtrcWaylandPopup {
     BtrcWaylandBuffer *buffer;
 } BtrcWaylandPopup;
 
-bool btrcWaylandMenuSurface(const BtrcWaylandWindow *w, uint32_t surface) {
-    return w->popup && w->popup->events && w->popup->surface == surface;
+static BtrcWaylandPopup *popupAt(const BtrcWaylandWindow *w, uint32_t surface) {
+    for (BtrcWaylandPopup *p=w->popup;p;p=p->previous) if (p->events && p->surface==surface) return p;
+    return NULL;
 }
+bool btrcWaylandMenuSurface(const BtrcWaylandWindow *w, uint32_t surface) { return popupAt(w,surface) != NULL; }
 
 bool btrcWaylandMenuPointer(BtrcWaylandWindow *w, uint32_t surface, const BtrcShimEvent *event) {
-    return !btrcWaylandMenuSurface(w, surface) || w->popup->events->input(w->popup->owner, event);
+    BtrcWaylandPopup *p=popupAt(w,surface);
+    return !p || p->events->input(p->owner,event);
 }
 
 void btrcWaylandWindowClosePopup(BtrcWaylandWindow *w) {
+    while (w->popup) btrcWaylandWindowCloseMenuLevel(w);
+}
+
+void btrcWaylandWindowCloseMenuLevel(BtrcWaylandWindow *w) {
     BtrcWaylandPopup *popup = w->popup;
-    if (!popup) { return; }
-    w->popup = NULL;
+    if (!popup) return;
+    w->popup = popup->previous;
     destroyRequest(w->display->wire, popup->role, 0);
     destroyRequest(w->display->wire, popup->xdg, 0);
     destroyRequest(w->display->wire, popup->surface, 0);
@@ -875,12 +897,14 @@ static bool transparentInput(BtrcWaylandDisplay *d, uint32_t surface) {
 }
 
 static bool showPopup(BtrcWaylandWindow *w, int x, int y, int anchorWidth, int anchorHeight, int width, int height,
-                      const uint32_t *pixels, const BtrcWaylandMenuEvents *events, void *owner) {
+                      const uint32_t *pixels, const BtrcWaylandMenuEvents *events, void *owner, bool nested) {
     if (!w || !w->mapped || !pixels || !dimensions(width, height, w->scale)) { return false; }
     if (events && (!events->input || !events->dismissed || !w->activationSeat || !w->activationSerial)) { return false; }
-    btrcWaylandWindowClosePopup(w);
+    if (nested && !w->popup) return false;
+    if (!nested) btrcWaylandWindowClosePopup(w);
     BtrcWaylandPopup *popup = calloc(1, sizeof(*popup));
     if (!popup) { return false; }
+    popup->previous = w->popup;
     w->popup = popup;
     popup->parent = w;
     popup->events = events;
@@ -889,7 +913,7 @@ static bool showPopup(BtrcWaylandWindow *w, int x, int y, int anchorWidth, int a
     popup->height = height;
     popup->scale = w->scale;
     popup->buffer = newBuffer(w, width * w->scale, height * w->scale);
-    if (!popup->buffer) { btrcWaylandWindowClosePopup(w); return false; }
+    if (!popup->buffer) { btrcWaylandWindowCloseMenuLevel(w); return false; }
     /* The popup owns its immutable frame until the surface is destroyed.
      * It never enters the parent's frame-reuse or resize path. */
     w->buffers = popup->buffer->next;
@@ -897,10 +921,13 @@ static bool showPopup(BtrcWaylandWindow *w, int x, int y, int anchorWidth, int a
     memcpy(popup->buffer->memory, pixels, popup->buffer->size);
     BtrcWaylandDisplay *d = w->display;
     BtrcWaylandWire *wire = d->wire;
-    x = x < 0 ? 0 : x >= w->width ? w->width - 1 : x;
-    y = y < 0 ? 0 : y >= w->height ? w->height - 1 : y;
-    if (anchorWidth > w->width - x) { anchorWidth = w->width - x; }
-    if (anchorHeight > w->height - y) { anchorHeight = w->height - y; }
+    int parentWidth=nested ? popup->previous->width : w->width;
+    int parentHeight=nested ? popup->previous->height : w->height+w->barHeight;
+    if (!nested) y += w->barHeight;
+    x = x < 0 ? 0 : x >= parentWidth ? parentWidth-1 : x;
+    y = y < 0 ? 0 : y >= parentHeight ? parentHeight-1 : y;
+    if (anchorWidth > parentWidth - x) { anchorWidth = parentWidth - x; }
+    if (anchorHeight > parentHeight - y) { anchorHeight = parentHeight - y; }
     uint32_t position = btrcWaylandObject(wire, "xdg_positioner", NULL, NULL, 0);
     if (!position || !btrcWaylandSend(wire, d->shell, 1, "u", position)) { goto failed; }
     popup->surface = btrcWaylandObject(wire, "wl_surface", popup, childSurfaceEvent, 0);
@@ -910,30 +937,37 @@ static bool showPopup(BtrcWaylandWindow *w, int x, int y, int anchorWidth, int a
     if (!popup->xdg || !btrcWaylandSend(wire, d->shell, 2, "uu", popup->xdg, popup->surface) ||
         !btrcWaylandSend(wire, position, 1, "ii", width, height) ||
         !btrcWaylandSend(wire, position, 2, "iiii", x, y, anchorWidth, anchorHeight) ||
-        !btrcWaylandSend(wire, position, 3, "u", events ? 6u : 8u) || !btrcWaylandSend(wire, position, 4, "u", 8u) ||
+        !btrcWaylandSend(wire, position, 3, "u", nested ? 7u : events ? 6u : 8u) || !btrcWaylandSend(wire, position, 4, "u", 8u) ||
         !btrcWaylandSend(wire, position, 5, "u", 1u|2u|4u|8u) ||
         !btrcWaylandSend(wire, position, 6, "ii", 0, events ? 0 : 12)) { goto failed; }
     popup->role = btrcWaylandObject(wire, "xdg_popup", popup, popupRoleEvent, 0);
-    if (!popup->role || !btrcWaylandSend(wire, popup->xdg, 2, "uuu", popup->role, w->xdg, position) ||
+    if (!popup->role || !btrcWaylandSend(wire, popup->xdg, 2, "uuu", popup->role, nested ? popup->previous->xdg : w->xdg, position) ||
         (events && !btrcWaylandSend(wire, popup->role, 1, "uu", w->activationSeat, w->activationSerial)) ||
         !btrcWaylandSend(wire, popup->surface, 6, "")) { goto failed; }
     destroyRequest(wire, position, 0);
     return true;
 failed:
     destroyRequest(wire, position, 0);
-    btrcWaylandWindowClosePopup(w);
+    btrcWaylandWindowCloseMenuLevel(w);
     return false;
 }
 
 bool btrcWaylandWindowPopup(BtrcWaylandWindow *w, int x, int y, int width, int height, const uint32_t *pixels) {
-    return showPopup(w, x, y, 1, 1, width, height, pixels, NULL, NULL);
+    return showPopup(w, x, y, 1, 1, width, height, pixels, NULL, NULL, false);
 }
 
 bool btrcWaylandWindowMenu(BtrcWaylandWindow *w, int x, int y, int anchorWidth, int anchorHeight,
                            int width, int height, const uint32_t *pixels, size_t pixelCount, const BtrcWaylandMenuEvents *events, void *owner) {
     if (!w || !events || anchorWidth < 1 || anchorHeight < 1 || !dimensions(width, height, w->scale) ||
         pixelCount != (size_t)width * height * w->scale * w->scale) { return false; }
-    return showPopup(w, x, y, anchorWidth, anchorHeight, width, height, pixels, events, owner);
+    return showPopup(w, x, y, anchorWidth, anchorHeight, width, height, pixels, events, owner, false);
+}
+
+bool btrcWaylandWindowSubmenu(BtrcWaylandWindow *w, int x, int y, int anchorWidth, int anchorHeight,
+                              int width, int height, const uint32_t *pixels, size_t count, const BtrcWaylandMenuEvents *events, void *owner) {
+    if (!w || !events || anchorWidth<1 || anchorHeight<1 || !dimensions(width,height,w->scale) ||
+        count!=(size_t)width*height*w->scale*w->scale) return false;
+    return showPopup(w,x,y,anchorWidth,anchorHeight,width,height,pixels,events,owner,true);
 }
 
 bool btrcWaylandWindowUpdateMenu(BtrcWaylandWindow *w, const uint32_t *pixels, size_t pixelCount) {
@@ -997,7 +1031,8 @@ bool btrcWaylandGPUViewPlaceBelowParent(BtrcWaylandGPUView *view) {
 
 bool btrcWaylandGPUViewMove(BtrcWaylandGPUView *view, int x, int y) {
     BtrcWaylandWindow *w = view->window;
-    return btrcWaylandSend(w->display->wire, view->subsurface, 1, "ii", x, y) &&
+    view->x = x; view->y = y;
+    return btrcWaylandSend(w->display->wire, view->subsurface, 1, "ii", x, y+w->barHeight) &&
            btrcWaylandSend(w->display->wire, w->surface, 6, "");
 }
 

@@ -91,7 +91,7 @@ static bool touchEvent(void *owner, uint32_t object, unsigned opcode, BtrcWaylan
         while (c && c->id != id) c = c->next;
         if (!c) return true;
     }
-    if (opcode != 1) { c->event.x = x; c->event.y = y; }
+    if (opcode != 1) { c->event.x = x; c->event.y = y - (c->surface == c->window->surface ? c->window->barHeight : 0); }
     c->event.touchPhase = opcode == 0 ? BTRC_SHIM_TOUCH_BEGAN : opcode == 1 ? BTRC_SHIM_TOUCH_ENDED : BTRC_SHIM_TOUCH_MOVED;
     c->event.touchTime = time; c->event.touchWidth = c->window->width; c->event.touchHeight = c->window->height;
     c->event.modifiers = input->display->modifiers;

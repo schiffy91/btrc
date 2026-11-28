@@ -65,6 +65,8 @@ struct BtrcWaylandWindow {
     BtrcWaylandExport *exports;
     struct BtrcWaylandPopup *popup;
     char *title;
+    int barHeight;
+    BtrcWaylandBarPainter paintBar;
     int minWidth;
     int minHeight;
     uint32_t frame;

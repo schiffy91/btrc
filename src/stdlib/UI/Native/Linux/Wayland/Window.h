@@ -47,6 +47,12 @@ typedef struct {
 bool btrcWaylandWindowMenu(BtrcWaylandWindow *window, int x, int y, int anchorWidth, int anchorHeight,
                            int width, int height, const uint32_t *pixels, size_t pixelCount, const BtrcWaylandMenuEvents *events,
                            void *owner);
+bool btrcWaylandWindowSubmenu(BtrcWaylandWindow *window, int x, int y, int anchorWidth, int anchorHeight,
+                              int width, int height, const uint32_t *pixels, size_t count,
+                              const BtrcWaylandMenuEvents *events, void *owner);
+void btrcWaylandWindowCloseMenuLevel(BtrcWaylandWindow *window);
+typedef bool (*BtrcWaylandBarPainter)(BtrcWaylandWindow *, uint32_t *, int width, int height, int scale);
+bool btrcWaylandWindowMenuBar(BtrcWaylandWindow *window, int height, BtrcWaylandBarPainter paint);
 bool btrcWaylandWindowUpdateMenu(BtrcWaylandWindow *window, const uint32_t *pixels, size_t pixelCount);
 void btrcWaylandWindowClosePopup(BtrcWaylandWindow *window);
 

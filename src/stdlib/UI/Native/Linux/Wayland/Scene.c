@@ -93,6 +93,7 @@ static void clearPlacements(BtrcWaylandPlacements *list) {
 }
 
 void btrcWaylandSceneClose(BtrcShimWindow *window) {
+    btrcWaylandDismissMenu(window,false);
     btrcWaylandSelectClose(window->menu, false, false);
     btrcWaylandAccessibilityChanged();
     for (size_t i = 0; i < window->visible.count; i++) {
@@ -758,12 +759,14 @@ bool btrcWaylandSceneInput(BtrcWaylandDisplay *display, const BtrcShimEvent *eve
     bool cancel = type == BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST || type == BTRC_SHIM_EVENT_WINDOW_HIDDEN;
     bool key = type == BTRC_SHIM_EVENT_KEY_DOWN || type == BTRC_SHIM_EVENT_KEY_UP;
     bool text = type == BTRC_SHIM_EVENT_TEXT_INPUT || type == BTRC_SHIM_EVENT_TEXT_EDITING;
-    if (!cancel && !key && !text && type != BTRC_SHIM_EVENT_WINDOW_MOUSE_ENTER && type != BTRC_SHIM_EVENT_WINDOW_MOUSE_LEAVE &&
+    if (!cancel && !key && !text && type != BTRC_SHIM_EVENT_TOUCH && type != BTRC_SHIM_EVENT_WINDOW_MOUSE_ENTER && type != BTRC_SHIM_EVENT_WINDOW_MOUSE_LEAVE &&
         type != BTRC_SHIM_EVENT_MOUSE_MOTION && type != BTRC_SHIM_EVENT_MOUSE_BUTTON_DOWN &&
         type != BTRC_SHIM_EVENT_MOUSE_BUTTON_UP && type != BTRC_SHIM_EVENT_MOUSE_WHEEL) { return true; }
     BtrcShimWindow *w = btrcWaylandPlatformWindows();
     while (w && btrcShimWindowId(w) != event->window) { w = w->next; }
     if (!w) { return true; }
+    if (!btrcWaylandApplicationMenuInput(w,event,handled)) return false;
+    if (*handled || type==BTRC_SHIM_EVENT_TOUCH) return true;
     if (cancel || key) { dismissTooltip(w); }
     if (cancel && w->menu && !btrcWaylandSelectClose(w->menu, true, false)) { return false; }
     if (cancel) { w->rangeDrag = NULL; w->hovered = NULL; return setFocus(w, NULL); }

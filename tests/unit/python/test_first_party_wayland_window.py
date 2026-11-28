@@ -50,6 +50,7 @@ PLATFORM_SOURCES = tuple(
         "Alert",
         "Label",
         "Select",
+        "Menus",
         "TextLines",
         "EditBuffer",
         "TextField",
