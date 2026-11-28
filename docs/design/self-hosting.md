@@ -81,8 +81,9 @@ The package ownership is exact:
   callable, assignment, aggregate, string, and concurrency lowerers. Its
   `ownership/` package contains the six ownership-specific lowerers.
 - `ir/gpu/` owns WGSL rendering and GPU pipeline planning;
-  `ir/optimization/` owns reachability/normalization, cleanup validation, the
-  structured-IR realtime backstop, and the two setjmp analysis/safety owners.
+  `ir/optimization/` owns reachability/normalization, the JNI adapter
+  verifier and the structured-IR realtime backstop; `ir/optimization/exceptions/`
+  owns error-effect analysis and guard deletion.
 - `generated/` contains the generated AST, hosted-ABI, native-ABI, and runtime
   catalogs. They are data/schema declarations, except that `Node.btrc` also
   carries the generated accessors of its lazily allocated list fields.
@@ -110,8 +111,8 @@ node file directly.
 
 `src/runtime/core/manifest.toml` describes helper names, dependencies, headers,
 features, source markers, and deterministic order for the shared pre-authored
-runtime assets: `core.c`, `collections.c`, `cycles.c`, `mutex.c`, `process.c`,
-`strings.c`, `threads.c`, `trycatch.c`, `gpu.c`, and `btrc_rt.h`.
+runtime assets: `core.c`, `cycles.c`, `errors.c`, `gpu.c`, `mutex.c`,
+`process.c`, `strings.c`, `threads.c` and `btrc_rt.h`.
 `src/compiler/btrc/generated/runtime/Catalog.btrc` contains generated rows
 with public fields that consumers treat as read-only by convention; `ir/runtime/Catalog.btrc` and `ir/runtime/References.btrc` retain query,
 selection, dependency, and reference behavior. Lowering and C emission do not

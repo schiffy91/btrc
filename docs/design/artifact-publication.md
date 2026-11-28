@@ -135,6 +135,11 @@ different compiler version. The payloads go through the regular-file
 transaction as publication `btrc-pkg-<name>`, and a reader refuses an archive
 whose journal is pending.
 
+Package archive schema 2 and stdlib archive schema 7 require
+`error_return: true` and a sorted `effect_clauses` array. An archive keeps
+guards for unknown callees and callbacks that its consumer might supply.
+Consumers solve the complete source graph when selecting their own guards.
+
 The self-hosted compiler does not build or consume the stdlib archive
 (`--build-stdlib`, `--stdlib`).
 
@@ -184,15 +189,18 @@ path. The enclosing freshly resolved native plan binds paths and supplies packag
 requirements. Replay also checks that the header matches the current interface
 and that the fragment matches the record's unit name, C and kept state.
 
-Both module owners encode metadata as `btrc-module-unit-record\t6`, with
-generated C carried separately. The record contains the group, six boolean
-flags, export/helper/root/instance lists, and counted sections for exported and
-consulted setjmp effects, realtime proofs, reference edges and consulted source
-digests. Section names and order are fixed. Counts and parameter coordinates
-are canonical nonnegative 32-bit decimal integers. Duplicate table keys,
-duplicate instances, missing instance bodies and kept instances outside the
-graph invalidate the record. Effect sets and map keys have a stable order.
-Paths containing tabs or newlines cannot be represented and forgo reuse.
+Both module owners encode metadata as `btrc-module-unit-record\t7`. The
+generated C travels separately. The five flags record whether the group is
+kept, whether it releases cyclable values, whether it defines the entry,
+the program-wide cyclable-release fact, and whether the group contains an
+error source. The record includes its exports, helpers, roots
+and instances. The counted sections hold sorted error-effect clauses, the
+individual effect atoms the unit read when deleting guards, realtime proofs,
+reference edges and consulted source digests. Both true and false reads are
+recorded. The owner solves the union of all units' clauses from an empty set
+on every build and relowers any unit whose recorded answers have changed.
+Section order and count spelling are fixed. Earlier record versions are cache
+misses. Paths containing tabs or newlines forgo reuse.
 
 The final two rows contain declaration roots and their dependency digest.
 Before reuse, each compiler resolves those names through the current shared
@@ -218,7 +226,7 @@ in name order. Release contexts use empty output paths. The outer digest starts 
 program identity.
 
 The program-facts digest starts with `btrc-module-program-v1\n`. Its sections,
-in order, are `files`, `trycatch`, `realtime`, `class-views`, `method-views`,
+in order, are `files`, `realtime`, `class-views`, `method-views`,
 `classes`, `methods`, `callable-policy`, `callables`, `stdlib`, `method-names`,
 `unreached` and `reached`. Each section frames its name, decimal value count
 and values. Nested rows use the same byte-length framing. Type arguments use

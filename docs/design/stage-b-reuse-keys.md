@@ -4,6 +4,13 @@ Status: **approved design (CL-R-04)**, under the standing design-approval rule
 (section 10). It changes no compiler source. It is written against
 `main-kn9jxh` at `6c90ad8`, and every `file:line` below is on that tree.
 
+Version 7 module records supersede the exception summary and program-wide
+exception-use bit described in the baseline at `6c90ad8`. Stage 4 records a
+declaration's error-effect clauses. After the program solve, Stage 5 records
+the values its guard deletion read. Adding or removing a throw relowers units
+whose recorded answers or foreign-entry exports change.
+[Module record interchange](artifact-publication.md#module-record-interchange)
+
 PLAN.md Stage 6 asks for this spec before Stage 9 implements it
 (`perf-stageb-slice4`, `perf-stageb-skip-unchanged`):
 
@@ -350,7 +357,7 @@ namespace of section 5.2.
 
 | Owner / site | Consults outside the group | Namespace |
 | --- | --- | --- |
-| program facts (`Lowerer.btrc:130-175`; `ir/lowering/Context.btrc:40-54`) | stdlib reachability (all bodies); `#pragma pack` state in program order (`Declarations.btrc:105-141`); `usesTrycatch` (any body) | `program` |
+| program facts (`Lowerer.btrc:130-175`; `ir/lowering/Context.btrc:40-54`) | stdlib reachability (all bodies); `#pragma pack` state in program order (`Declarations.btrc:105-141`) | `program` |
 | `GpuPipeline.registerKernels` (`ir/gpu/Pipeline.btrc:821`) | every kernel's **body** | `body` |
 | owned generic instances (`Lowerer.btrc:190-224`; `ir/lowering/Functions.btrc:183-316`) | demanded instances; type arguments' layout, ARC and cyclability; the receiver class of an inherited generic method | `generic`, `cycle`, `name` |
 | `emitEnums`, `emitDeclarations` (`ir/lowering/Declarations.btrc:2508-2588`) | every group's directives in program order; every C native import; `globalHasDefinition` (`:2496,2553-2556`) | `program`, `native`, `name` |
@@ -360,7 +367,7 @@ namespace of section 5.2.
 | functions (`ir/lowering/Functions.btrc:375-386,453-517`) | every global's type; default helpers positioned at the callee's default | `global-type`, `body` (debug) |
 | ownership (`ir/lowering/ownership/*`) | cyclability by subclass (`Lifetime.btrc:302,376-378,480`); consumed parameters (`Calls.btrc:342`); enum-value ownership count (`Operands.btrc:178`); global definitions (`ManagedTypes.btrc:314`) | `cycle`, `summary.consumed`, `enum-value`, `name` |
 | `ModuleUnitDeclarations.mergeInto` (`pipeline/ModuleUnits.btrc:618-707`), planner (`ir/optimization/Optimizer.btrc:1295-1318`) | shared declarations by name closure plus every macro replacement (`:656`); tuple shapes | `shared` |
-| setjmp solve, realtime composition, instance demand (`ModuleUnits.btrc:917-964,1444-1752`) | other units' effect summaries, proofs and reference graphs | today's post-plan checks |
+| error-effect solve, realtime composition, instance demand (`ModuleUnits.btrc:917-964,1444-1752`) | other units' effect clauses, proofs and reference graphs | today's post-plan checks |
 | the group's own analysis output: `constantArrayBoundKeys`, `realtimeBoundedLoopKeys`, `arrayIterationCapacityKeys`, `hostedCallKeys`, `genericConstructorTypes` (`ir/lowering/Statements.btrc:414,1435,1500`; `Expressions.btrc:2608`; `Aggregates.btrc:162`) | — | `journal` (fixed lowering input, 5.1) |
 
 ### 3.3 Python analysis (`SemanticAnalyzer.analyze`, `analyzer/analyzer.py:124-207`)
@@ -396,7 +403,7 @@ namespace of section 5.2.
 | classes and ownership (`ir/lowering/classes.py`; `ownership.py:353-661,875,2192`) | layouts, parents, interface tables, `__del__` of ancestors, cycle closure over the class table | SB-D2 |
 | calls (`ir/lowering/calls.py:2301-2303`; `functions.py:4050-4063`) | callee defaults (helper at `<btrc-generated>`); consumed parameters | SB-D3 |
 | realtime-safe set (`application/pipeline.py:625-629`) | only whether it is empty | G11 |
-| `ModuleUnitRecord` checks (`application/modules.py:74-218`) | setjmp consulted effects, summary cycles, `effects_solved`, entry release, realtime roots and proofs | the same checks, minus kept instances |
+| `ModuleUnitRecord` checks (`application/modules.py:74-218`) | consulted error atoms, foreign-entry exports, entry release, realtime roots and proofs | the same checks, minus kept instances |
 
 Session counters (lambdas, temporaries, spawn ids, default helpers and
 cleanup adapters) are per session in both compilers. Temporaries and adapters
@@ -476,7 +483,7 @@ lookups are logged too.
 | --- | --- | --- | --- | --- |
 | `name` | both | (kind, name) for kind in function, global, class, generic class, interface, struct, typedef, enum, rich enum, member-of-`C` (through ancestors) | the ordered list of every declaration with that name and kind, as (declaration path, `I(d)`); or `ABSENT` | callee and type resolution; last- and first-writer tables; prototype and definition as one unit; inherited members |
 | `subtree` | both | a foreign member subtree the group walks or encodes a position into: a callee's default, a field initializer, a typedef target, a struct field list | subtree digest: position-free in the analysis log; with positions in the lowering log of a debug build | defaults closure (including debug default helpers, SB-D3); facts placed on prototype-owned nodes (review A1); transitive type facts |
-| `summary.<kind>` | analysis (`setjmp`: today's lowering check) | (declaration path, parameter) | the summary value | callee body facts, with early cutoff |
+| `summary.<kind>` | analysis (error clauses are consumed at lowering) | declaration path and fact | a summary value or the declaration's error clauses | callee body facts, with early cutoff |
 | `enum-value` | both | a bare value name | (owner path or `AMBIGUOUS`, owner count) | enum ambiguity |
 | `macro` | both | a macro name, including each name its expansion reaches | (declared anywhere, final active definition text) | macro existence, values and string lengths |
 | `exists` | both | any method named `m`; any type or generic parameter named `x`; `print`/`Mutex` shadowed | yes/no | existential lookups over program-wide tables |
@@ -562,8 +569,8 @@ a clean build.
      the body pass starts. So a chain of divergence edits never needs a
      restart.
    - A summary cycle that joins a journaled group to a live group makes the
-     journaled group live, as the setjmp solve does (`separate-compilation.md`,
-     "Stage A as implemented", step 4).
+     journaled group live. The error-effect solve separately reads clauses from
+     every unit and checks each group's recorded atom values.
    - `consumed` and `owned-default` can move here once G3 and G6 make them
      pre-pass facts. Both compilers must make the move together, because the
      step decides whether a change restarts.
@@ -725,7 +732,7 @@ recorded claims and references and walk no journaled body (G9).
 ### 6.3 Lowering
 
 A group whose lowering key matches is not lowered. Its unit text, reference
-graph, exported setjmp summaries and realtime proofs come from its
+graph, error-effect clauses, consulted atoms and realtime proofs come from its
 `ModuleUnitRecord`, as today.
 
 A live group is lowered in a fresh session over the analyzed program. That
@@ -758,8 +765,8 @@ several is counted once, under the first that applies, so the counts sum to
 | 3 | `analysis` | analyzed live and the journal facts moved |
 | 4 | `answer.<namespace>` | a lowering answer moved; with several, the first namespace in 5.2's table order |
 | 5 | `kept-instances` | the instance members other units reference moved |
-| 6 | `consulted-summary` | today's consulted setjmp summary check |
-| 7 | `summary-cycle` | a summary cycle joins a lowered group |
+| 6 | `error-effects` | a consulted error atom or required foreign-entry export changed |
+| 7 | `summary-cycle` | a journaled analysis summary cycle joins a live group |
 | 8 | `entry` | the entry unit's cyclable-release fact |
 | 9 | `realtime` | a proof needs an unproven function |
 
@@ -962,7 +969,7 @@ reproduced today on Linux with both compilers; the scratch probes become
 | SB-22 | `Other` adds `class end {}` | the stdlib `Vector` unit keeps its local `end` (`src/stdlib/Core/Collections/Vector.btrc:246`) | | A: Other. L: Other, `Vector` (`answer.exists`) |
 | SB-23 | `Use` demands `Vector<Gadget>` for a new class `Gadget` | a stdlib instance scan reading a user type | | A: Use (`instance-scans=live:1`). L: Use, `Vector` (`answer.generic`) |
 | SB-24 | `Use` has `Box<int>` in a body and a method generic whose closure demands `Box<float>`; `Main` adds `Box<char>` | demand replayed in one place instead of per sweep | | A: Main. L: Main, Lib (`answer.generic`). Instance order equals a clean build's |
-| SB-25 | `Use` adds the program's first `try`/`catch` | `usesTrycatch` changes every unit | | A: Use. L: every group (`answer.program`). N: every unit, `p.c`, runtime (**measured**) |
+| SB-25 | `Use` adds the program's first `try`/`catch` | Version 7 compares each unit's consulted atom values and foreign-entry exports | | Before version 7, the program-wide exception bit relowered every group on this fixture. For version 7, compare the edited build with a clean build. |
 | SB-26 | `Child extends Parent` in `Use` calls an inherited generic method of `Parent` in `Lib`; `Child`'s interface changes | the `generic` answer must carry the receiver's `I(d)` (`Lib`'s unit holds `Child_pick_int`) | | A: Use (`instance-scans=live:1` for `Lib`'s template). L: Use, Lib (`answer.generic`) |
 | SB-27 | `--debug`: lines above `Base`, whose `__del__` `Derived` inherits | stale inherited `#line` (SB-D4, **reproduced**, both) | | A: Base. L: Base, Derived (`answer.body`) |
 | SB-28 | a body-only edit of `Lib` that adds a `(int, bool)` local | stale tuple order (SB-D7, **reproduced**, both) | | A: Lib. L: Lib (under G12 the tuple order no longer depends on `Lib`'s body) |
@@ -1015,7 +1022,7 @@ finding is resolved in this text; none is open.
 | B4 instance order, reproduced (btrcpy) | major | SB-D8; canonical order (G12); SB-29 |
 | B5 import swap, reproduced (btrcc) | major | as A9 |
 | B6 pre-pass and top-level `var` facts never journaled | blocking | journaled (6.1, item 5); every `record*` under a journal |
-| B7 `X(d)` with bodies and setjmp in analysis answers | major | as A3; setjmp stays in today's check |
+| B7 `X(d)` with bodies and setjmp in analysis answers | major | as A3 in the original review. Version 7 checks consulted error atoms after the program solve |
 | B8 store keys; lowering log placement; debug/release voiding; concurrency | major | 6.1 store rules; 5.1 (debug out of the analysis key); SB-30, SB-31 |
 | B9 Stage C has no channel for lowering logs | major | logs in worker replies; logged at every lookup (6.3); SB-34 |
 | B10 verify cannot catch bypasses | major | as A7 |

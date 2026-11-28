@@ -514,8 +514,12 @@ compiler and reused by every model that needs it.
   - GLib validation results.
 
   It then unwinds its own R2 state (autorelease pool, JNI local frame,
-  leases). Only after that does a btrc exception start. No foreign unwind
-  crosses generated C, and no btrc `longjmp` crosses a foreign frame.
+  leases). The wrapper then raises the btrc error in thread-local storage
+  and returns to the calling guard. A generated adapter entered from a
+  release parks an earlier error and restores it after a successful return.
+  A foreign-entry thunk skips user code when its thread already has an error
+  pending. An unhandled callback error on a thread without a waiting btrc
+  caller reports the message and exits with status 1.
 
   Each model spells the translation with one of a single family of keys:
   - `status-results` maps a function or dispatched method to a status kind.

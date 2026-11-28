@@ -36,16 +36,15 @@ public stages.
 | Parser | `parser/Stage.btrc` |
 | Semantic analysis | `analyzer/Stage.btrc`, `analyzer/Analyzer.btrc` |
 | IR lowering | `ir/Stage.btrc`, `ir/lowering/Lowerer.btrc`, `ir/lowering/Context.btrc` |
-| IR optimization | `ir/optimization/Optimizer.btrc`, `ir/optimization/Cleanup.btrc`, `ir/optimization/JavaAdapters.btrc` |
+| IR optimization | `ir/optimization/Optimizer.btrc`, `ir/optimization/JavaAdapters.btrc`, `ir/optimization/exceptions/Effects.btrc` |
 | C emission | `ir/Emitter.btrc` |
 
 The exact owner packages are `cli/`, `pipeline/`, `syntax/`, `lexer/`,
 `frontend/`, `frontend/native/`, `parser/`, `analyzer/`, `analyzer/ownership/`,
 `analyzer/validation/`, `ir/`, `ir/runtime/`, `ir/lowering/`,
 `ir/lowering/ownership/`, `ir/lowering/native/`, `ir/gpu/`, `ir/optimization/`,
-`ir/optimization/exceptions/`, `ir/optimization/setjmp/`, `generated/`, and
-`tools/`. The complete 117-file
-inventory is recorded in
+`ir/optimization/exceptions/`, `generated/`, and `tools/`. The complete
+122-file inventory is recorded in
 [`docs/design/compiler-structure.md`](../../../docs/design/compiler-structure.md).
 
 `ir/lowering/` contains the retained context/composition owners and the type,
@@ -64,8 +63,8 @@ AST catalog `generated/ast/Node.btrc` comes from the one generator,
 
 Runtime C is shared with the Python compiler. `src/runtime/core/manifest.toml`
 describes helper metadata and stable order for the pre-authored `core.c`,
-`cycles.c`, `mutex.c`, `process.c`, `strings.c`, `threads.c`,
-`trycatch.c`, and `gpu.c` assets plus `btrc_rt.h`. Generated immutable rows live
+`cycles.c`, `errors.c`, `gpu.c`, `mutex.c`, `process.c`, `strings.c` and
+`threads.c` assets plus `btrc_rt.h`. Generated immutable rows live
 in `generated/runtime/Catalog.btrc`; handwritten lookup, selection, dependency,
 and reference behavior lives in `ir/runtime/Catalog.btrc` and
 `ir/runtime/References.btrc`. Lowerers and emitters never assemble runtime C.
