@@ -168,6 +168,8 @@ def _entry(lines: list[str], entry: IRGpuEntry) -> None:
         lines.append(f"\tresource.format = {resource.format};")
         lines.append(f"\tresource.elementIndexed = {_boolean(resource.element_indexed)};")
         lines.append("\tentry.resources.push(resource);")
+    for slot in entry.specializations:
+        lines.append(f'\tentry.specializations.push(IRGpuSlot("{slot.name}", {_type(slot.type)}));')
     for shared in entry.shared:
         lines.append(
             f'\tentry.shared.push(IRGpuSharedMemory("{shared.name}", {_type(shared.element)}, {shared.length}));'
