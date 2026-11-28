@@ -7,8 +7,6 @@
 //! a test can drive it directly through replies of its own (see
 //! `UserspaceMemory`).
 //!
-//! @platform windows unsupported Does not build: it fails requests with
-//! `UserspaceError.stale`, and the Windows hosted ABI has no `ESTALE`.
 
 import Library.Core.Bytes;
 import Library.System.FUSE.IUserspaceFileSystem;

@@ -3,8 +3,7 @@
 Mounting a filesystem needs root, so the program that serves the in-memory,
 forwarding and held-answer filesystems is only built here; the flake's
 userspace-filesystem check runs it in a VM. What can run anywhere does: a
-mount without privilege is refused with a reason, and a target without the
-kernel protocol refuses the import.
+mount without privilege is refused with a reason.
 """
 
 import os
@@ -74,21 +73,3 @@ def test_a_mount_without_privilege_is_refused_with_a_reason(
         assert ran.stderr == ""
         assert list(directory.iterdir()) == []
         assert str(directory) not in Path("/proc/mounts").read_text()
-
-
-def test_windows_has_no_userspace_filesystems(compiler: str, tmp_path: Path, request: pytest.FixtureRequest) -> None:
-    """The module has a Linux provider only; another target refuses the import."""
-    environment = {**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache"), "BTRC_HOME": str(ROOT / "src")}
-    source = tmp_path / "Mount.btrc"
-    source.write_text("import Library.System.FUSE.Userspace;\n\nint main() { return Userspace.supported() ? 0 : 1; }\n")
-    if compiler == "python":
-        command = [sys.executable, "-m", "src.compiler.python.main", str(source), "--strict-imports"]
-        command += ["--target", "windows-x86_64", "--no-cache", "-o", str(source.with_suffix(".c"))]
-    else:
-        btrcc = request.getfixturevalue("immutable_btrcc")
-        command = [str(btrcc), "--strict-imports", "--target", "windows-x86_64", str(source)]
-    refused = subprocess.run(
-        command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=COMPILE_TIMEOUT
-    )
-    assert refused.returncode != 0
-    assert "provider" in refused.stderr

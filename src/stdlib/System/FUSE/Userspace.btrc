@@ -20,15 +20,9 @@
 //! protocol of its own for a file system served by a process (macFUSE is a
 //! third-party kernel extension, and File Provider is a different model), so
 //! `Userspace.supported()` is false and `Userspace.mount` throws.
-//! @platform windows unsupported No provider, so the module does not build
-//! for Windows: the working provider speaks the Linux kernel's FUSE protocol
-//! on `/dev/fuse`, which Windows does not have, and none wraps a Windows
-//! file-system driver.
-//! @platform ios unsupported No provider, so the module does not build for
-//! iOS: iOS has no `/dev/fuse` and lets no app mount a file system.
-//! @platform android unsupported No provider, so the module does not build for
-//! Android: the Linux provider mounts with mount(2), which needs
-//! `CAP_SYS_ADMIN`, and Android apps do not hold it.
+//! @platform windows partial ProjFS on NTFS projects directories and read-only files. The optional Windows Projected File System feature must be enabled.
+//! @platform ios unsupported iOS gives apps no userspace mount API.
+//! @platform android unsupported Android app processes lack the CAP_SYS_ADMIN capability needed by mount(2).
 //!
 //! @example Serving a file system in memory until it is unmounted
 //! ```btrc no-run
