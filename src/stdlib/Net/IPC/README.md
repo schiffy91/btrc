@@ -11,31 +11,19 @@ rejects requests from another or reopened server without retaining the server.
 Endpoint cleanup checks its recorded user/device/inode; a failed bind cannot
 delete a colliding file. Interrupted nonblocking I/O yields to the event loop.
 
-The wire format is a four-byte big-endian length followed by bounded payload
-bytes; empty and binary messages are valid. macOS, iOS, iPadOS and Linux use
-private-directory Unix sockets and verify peer credentials through
-`LocalPeerCredentials`, whose `[[package.providers]]` select
-`Apple/LocalPeerCredentialsProvider` (`getpeereid`) or
-`Linux/LocalPeerCredentialsProvider` (`SO_PEERCRED`).
-`Socket.h` holds only SDK includes and the `LocalSocketAddress` typedef. The
-typed binding imports every socket and poll declaration the channel uses:
-`socket`, `connect`, `bind`, `listen`, `accept`, `getsockopt`, `recv`, `send`,
-`shutdown`, `close`, `poll`, the `pollfd` record and the `AF_UNIX`,
-`SOCK_STREAM`, `SOL_SOCKET`, `SO_ERROR`, `MSG_NOSIGNAL`, `SHUT_RDWR`, `POLLIN`
-and `POLLOUT` constants. glibc declares the `connect`/`bind`/`accept` address
-as a transparent union; the importer projects it as `const sockaddr*`, the type
-macOS declares, so the channel passes `(struct sockaddr*)&address` on both. An
-imported tagged record answers to its C spelling, so `struct sockaddr` and
-`struct pollfd` are the imported records, not the hosted declarations they
-once collided with. Descriptor flags (`fcntl`) belong
-to `Library.System.FileSystem.IO`'s `DescriptorFlags`. Only `sys/stat.h` (for the `S_ISSOCK` and
-`S_ISDIR` function-like macros), `errno.h`, `time.h` and `limits.h` remain
-hosted includes; `geteuid` and `unlink` keep their hosted rows (the compiler
-reserves those names) and are declared by `Socket.h`'s `unistd.h`, which the
-binding includes for `close`. Linux's `_GNU_SOURCE` requirement belongs to the package build
-plan. No handwritten C
-implementation, hosted channel ABI, or channel archive remains. Windows has no
-provider yet; its open and request outcomes are added with one.
+The wire format is a four-byte big-endian payload length followed by the
+payload. Empty and binary messages are valid. macOS and iOS use
+`getpeereid`. Linux and Android use `getsockopt(SO_PEERCRED)`. The channel
+checks both ends against the effective UID and opens its Unix socket in a
+private directory. On Android, use an app-owned directory accessible to both
+peers.
+
+Windows exposes an account SID on a named pipe. After reading a client
+message, pass the connected server HANDLE to
+`LocalPeerCredentials.namedPipeClientSid`. It returns the full SID of the
+message's token. It throws if Windows refuses the query. Winsock AF_UNIX
+supplies no POSIX peer UID, so `peerUser` returns -1 and the private-directory
+request channel remains available on Unix targets only.
 
 An endpoint is a Unix socket's path, which the system limits to 103 bytes;
 a longer one is refused as invalid. On iOS and iPadOS that is a real bound:
@@ -52,5 +40,4 @@ and descriptor cleanup, including ASan/UBSan (16 tests). Linux's reference path
 passes nine channel/ABI checks with GCC, Clang and sanitizers. The naming, ABI,
 build and package suite passes 117 tests. Reports are
 `build/LocalChannelServerMigration.xml`, `build/LocalChannelServerLinux.xml` and
-`build/LocalChannelServerFinalHygiene.xml`. Windows explicit-unsupported provider
-selection and Linux self-hosted qualification remain open.
+`build/LocalChannelServerFinalHygiene.xml`.

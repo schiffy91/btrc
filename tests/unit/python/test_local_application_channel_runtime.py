@@ -239,3 +239,17 @@ def test_import_emits_and_links_compiler_owned_local_channel(
     assert ran.returncode == 0, ran.stderr
     assert ran.stdout == "PASS: planned local application channel runtime\n"
     assert ran.stderr == ""
+
+
+@pytest.mark.skipif(sys.platform not in ("linux", "win32", "android"), reason="requires Linux credentials or a Windows named pipe")
+def test_connected_peer_identity(tmp_path):
+    compiler = shutil.which("clang") or shutil.which("gcc")
+    if not compiler:
+        pytest.skip("requires a C compiler")
+    windows = sys.platform == "win32"
+    exe = tmp_path / ("peer.exe" if windows else "peer")
+    args = [compiler, "-std=c11", "-D_GNU_SOURCE", str(FIXTURE / "PeerCredentials.c")]
+    if windows:
+        args.extend([str(ROOT / "src/stdlib/Net/IPC/Windows/PeerCredentials.c"), "-ladvapi32"])
+    subprocess.run([*args, "-o", str(exe)], check=True, timeout=COMPILE_TIMEOUT)
+    subprocess.run([str(exe)], check=True, timeout=RUN_TIMEOUT)
