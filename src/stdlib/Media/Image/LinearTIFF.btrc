@@ -1,0 +1,181 @@
+//! The uncompressed 16-bit RGB and straight RGBA strips used for linear TIFF export.
+
+import Library.Core.Bytes;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image.FloatImage;
+import Library.Media.Image.Pixels;
+
+/// The first raster in a classic TIFF, with unsigned linear RGB samples.
+/// Both byte orders and multiple chunky strips are supported.
+class LinearTIFF {
+	/// Raster width in pixels.
+	public int width;
+	/// Raster height in pixels.
+	public int height;
+	private Bytes input;
+	private bool little;
+	private int directory;
+	private int entries;
+	private int channels;
+	private int rowsPerStrip;
+	private int offsets;
+	private int counts;
+
+	private int shortAt(int at) { return self.little ? self.input.readU16LE(at) : self.input.readU16BE(at); }
+
+	private int longAt(int at) {
+		uint value = self.little ? self.input.readU32LE(at) : self.input.readU32BE(at);
+		if (value > 2147483647u) { throw "TIFF value exceeds the addressable image limit"; }
+		return (int)value;
+	}
+
+	private int entry(int tag) {
+		for (int i = 0; i < self.entries; i++) {
+			int at = self.directory + 2 + 12 * i;
+			if (self.shortAt(at) == tag) { return at; }
+		}
+		return -1;
+	}
+
+	private int itemCount(int entry) {
+		if (entry < 0) { throw "Missing TIFF field"; }
+		return self.longAt(entry + 4);
+	}
+
+	private int item(int entry, int index) {
+		int count = self.itemCount(entry);
+		if (index < 0 || index >= count) { throw "Invalid TIFF field count"; }
+		int kind = self.shortAt(entry + 2);
+		if (kind != 3 && kind != 4) { throw "Unsupported TIFF layout"; }
+		int size = kind == 3 ? 2 : 4;
+		int start = entry + 8;
+		if (count > 4 / size) { start = self.longAt(start); }
+		if (start > self.input.length || count > (self.input.length - start) / size) { throw "Truncated TIFF field"; }
+		int at = start + index * size;
+		return size == 2 ? self.shortAt(at) : self.longAt(at);
+	}
+
+	private int scalar(int tag, int fallback) {
+		int at = self.entry(tag);
+		if (at < 0) { return fallback; }
+		if (self.itemCount(at) != 1) { throw "Invalid TIFF scalar"; }
+		return self.item(at, 0);
+	}
+
+	/// Checks the directory, every strip extent and the requested decode limits before allocation.
+	public LinearTIFF(Bytes input, EncodedImageDecodeLimits limits) {
+		if (input == null || limits == null || input.length < 8) { throw "Truncated TIFF header"; }
+		if (!limits.allowsInput(input.length)) { throw "TIFF input exceeds decode limit"; }
+		self.input = input;
+		int byteOrder = input.readU16BE(0);
+		if (byteOrder != 0x4949 && byteOrder != 0x4d4d) { throw "Invalid TIFF byte order"; }
+		self.little = byteOrder == 0x4949;
+		if (self.shortAt(2) != 42) { throw "Unsupported TIFF layout"; }
+		self.directory = self.longAt(4);
+		if (self.directory < 8 || self.directory > input.length - 6) { throw "Invalid TIFF directory"; }
+		self.entries = self.shortAt(self.directory);
+		if (self.entries > (input.length - self.directory - 6) / 12) { throw "Truncated TIFF directory"; }
+		self.width = self.scalar(256, 0);
+		self.height = self.scalar(257, 0);
+		if (self.width <= 0 || self.height <= 0) { throw "Invalid TIFF dimensions"; }
+		if (!Image.validDimensions(self.width, self.height) || !limits.allowsDimensions(self.width, self.height)) { throw "TIFF raster exceeds decode limit"; }
+		self.channels = self.scalar(277, 1);
+		if ((self.channels != 3 && self.channels != 4) || self.scalar(259, 1) != 1 || self.scalar(262, 0) != 2 || self.scalar(284, 1) != 1 || self.scalar(274, 1) != 1 || self.scalar(317, 1) != 1 || (self.channels == 4 && self.scalar(338, 0) != 2)) { throw "Unsupported TIFF layout"; }
+		int bits = self.entry(258);
+		int format = self.entry(339);
+		if (self.itemCount(bits) != self.channels || (format >= 0 && self.itemCount(format) != self.channels)) { throw "Unsupported TIFF layout"; }
+		for (int channel = 0; channel < self.channels; channel++) {
+			if (self.item(bits, channel) != 16 || (format >= 0 && self.item(format, channel) != 1)) { throw "Unsupported TIFF layout"; }
+		}
+		self.rowsPerStrip = self.scalar(278, self.height);
+		if (self.rowsPerStrip <= 0) { throw "Invalid TIFF rows per strip"; }
+		self.offsets = self.entry(273);
+		self.counts = self.entry(279);
+		int strips = 1 + (self.height - 1) / self.rowsPerStrip;
+		if (self.itemCount(self.offsets) != strips || self.itemCount(self.counts) != strips) { throw "Invalid TIFF strip count"; }
+		for (int strip = 0; strip < strips; strip++) {
+			int offset = self.item(self.offsets, strip);
+			int count = self.item(self.counts, strip);
+			int remaining = self.height - strip * self.rowsPerStrip;
+			int rows = remaining < self.rowsPerStrip ? remaining : self.rowsPerStrip;
+			long long bytes = (long long)rows * self.width * self.channels * 2;
+			if (bytes != (long long)count || offset > input.length - count) { throw "Truncated TIFF strip"; }
+		}
+	}
+
+	/// Decodes to linear floating-point channels, sampling directly at the requested size.
+	/// A nonpositive maximum edge preserves the original dimensions.
+	public FloatImage decode(int maxEdge = 0) {
+		int width = self.width;
+		int height = self.height;
+		if (maxEdge > 0 && (width > maxEdge || height > maxEdge)) {
+			int longest = width > height ? width : height;
+			width = (int)((long long)width * maxEdge / longest);
+			height = (int)((long long)height * maxEdge / longest);
+			if (width < 1) { width = 1; }
+			if (height < 1) { height = 1; }
+		}
+		FloatImage image = FloatImage(width, height);
+		for (int y = 0; y < height; y++) {
+			int sy = (int)((long long)y * self.height / height);
+			int start = self.item(self.offsets, sy / self.rowsPerStrip) + (sy % self.rowsPerStrip) * self.width * self.channels * 2;
+			for (int x = 0; x < width; x++) {
+				int sx = (int)((long long)x * self.width / width);
+				int at = start + sx * self.channels * 2;
+				float alpha = self.channels == 4 ? (float)self.shortAt(at + 6) / 65535.0f : 1.0f;
+				image.setPixel(x, y, (float)self.shortAt(at) / 65535.0f, (float)self.shortAt(at + 2) / 65535.0f, (float)self.shortAt(at + 4) / 65535.0f, alpha);
+			}
+		}
+		return image;
+	}
+
+	/// Writes one uncompressed strip of unsigned 16-bit RGBA with straight alpha.
+	/// Each linear channel is clamped to 0 through 1 and rounded to the nearest sample.
+	class Bytes encode(FloatImage image) {
+		if (image == null || image.isEmpty()) { throw "TIFF requires a non-empty FloatImage"; }
+		int ifdOffset = 8;
+		int numEntries = 11;
+		int bpsOffset = ifdOffset + 2 + numEntries * 12 + 4;
+		int dataOffset = bpsOffset + 8;
+		if ((long long)image.width * image.height > (2147483646 - dataOffset) / 8) { throw "TIFF output exceeds byte limit"; }
+		int pixelBytes = image.width * image.height * 8;
+		var u16 = image.toU16Linear();
+		Bytes out = Bytes();
+		/* Little-endian TIFF header "II", magic 42, IFD0 offset 8. */
+		out.append(0x49); out.append(0x49);
+		out.appendU16LE(42);
+		out.appendU32LE((unsigned int)ifdOffset);
+		out.appendU16LE(numEntries);
+		/* 256 ImageWidth */
+		out.appendU16LE(256); out.appendU16LE(4); out.appendU32LE(1U); out.appendU32LE((unsigned int)image.width);
+		/* 257 ImageLength */
+		out.appendU16LE(257); out.appendU16LE(4); out.appendU32LE(1U); out.appendU32LE((unsigned int)image.height);
+		/* 258 BitsPerSample = [16, 16, 16, 16] */
+		out.appendU16LE(258); out.appendU16LE(3); out.appendU32LE(4U); out.appendU32LE((unsigned int)bpsOffset);
+		/* 259 Compression = 1 (None) */
+		out.appendU16LE(259); out.appendU16LE(3); out.appendU32LE(1U); out.appendU32LE(1U);
+		/* 262 PhotometricInterpretation = 2 (RGB) */
+		out.appendU16LE(262); out.appendU16LE(3); out.appendU32LE(1U); out.appendU32LE(2U);
+		/* 273 StripOffsets */
+		out.appendU16LE(273); out.appendU16LE(4); out.appendU32LE(1U); out.appendU32LE((unsigned int)dataOffset);
+		/* 277 SamplesPerPixel = 4 */
+		out.appendU16LE(277); out.appendU16LE(3); out.appendU32LE(1U); out.appendU32LE(4U);
+		/* 278 RowsPerStrip */
+		out.appendU16LE(278); out.appendU16LE(4); out.appendU32LE(1U); out.appendU32LE((unsigned int)image.height);
+		/* 279 StripByteCounts */
+		out.appendU16LE(279); out.appendU16LE(4); out.appendU32LE(1U); out.appendU32LE((unsigned int)pixelBytes);
+		/* 284 PlanarConfiguration = 1 (Chunky) */
+		out.appendU16LE(284); out.appendU16LE(3); out.appendU32LE(1U); out.appendU32LE(1U);
+		/* 338 ExtraSamples = 2 (Unassociated alpha) */
+		out.appendU16LE(338); out.appendU16LE(3); out.appendU32LE(1U); out.appendU32LE(2U);
+		/* Next IFD = 0 */
+		out.appendU32LE(0U);
+		/* BitsPerSample values */
+		out.appendU16LE(16); out.appendU16LE(16); out.appendU16LE(16); out.appendU16LE(16);
+		int totalSamples = image.width * image.height * 4;
+		for (int i = 0; i < totalSamples; i++) {
+			out.appendU16LE((int)u16.get(i));
+		}
+		return out;
+	}
+}

@@ -1,0 +1,52 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.Core.Math;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image.FloatImage;
+import Library.Media.Image.ImageCodec;
+import Library.Media.Image.JPEG;
+import Library.Media.Image.Pixels;
+import Library.Media.Image.PortableEncodedImageDecoder;
+import Library.Testing.Expect;
+
+int main() {
+	// Classic big-endian TIFF with one RGB pixel in each of two separate strips.
+	Bytes? parsed = Bytes.fromHex("4d4d002a00000008000a01000003000000010001000001010003000000010002000001020003000000030000008601030003000000010001000001060003000000010002000001110004000000020000008c011500030000000100030000011600040000000100000001011700040000000200000094011c00030000000100010000000000000010001000100000009c000000a20000000600000006ffff000000000000ffff0000");
+	if (parsed == null) { return 1; }
+	Bytes file = parsed;
+	var decoder = PortableEncodedImageDecoder();
+	var limits = EncodedImageDecodeLimits(4096, 4, 4, 16LL);
+	var result = decoder.decode(file, limits);
+	Expect.isTrue(result.succeeded(), "two big-endian strips");
+	Image pixels = result.image();
+	Expect.intEq(pixels.pixel(0, 0).red, 255, "first strip");
+	Expect.intEq(pixels.pixel(0, 1).green, 255, "second strip");
+	Expect.intEq(pixels.pixel(0, 1).alpha, 255, "opaque RGB");
+	Expect.isTrue(decoder.decode(file.slice(0, file.length - 1), limits).status() == ENCODED_IMAGE_DECODE_CORRUPT, "truncated strip");
+
+	FloatImage samples = FloatImage(1, 2);
+	samples.setPixel(0, 0, 1.0f, 0.0f, 0.0f, 0.12345f);
+	samples.setPixel(0, 1, 0.23456f, 0.45678f, 0.67891f, 1.0f);
+	bool refused = false;
+	try { samples.blue(1, 0); } catch (string error) { refused = error == "FloatImage pixel index out of bounds"; }
+	Expect.isTrue(refused, "column past first row");
+	Array<unsigned short> empty = Array(0);
+	refused = false;
+	try { JPEG.encodeLossless16(65536, 1, 1, 16, empty); } catch (string error) { refused = error == "Invalid lossless JPEG encode parameters"; }
+	Expect.isTrue(refused, "JPEG frame width");
+#if !defined(__APPLE__)
+	Bytes exported = ImageCodec.encode(samples, IMAGE_EXPORT_TIFF16);
+	var original = ImageCodec.decodeLinear(exported);
+	Expect.isTrue(FloatImageDiff.compare(original.image, samples).matches(0.000008), "16-bit linear precision");
+	var wide = ImageCodec.decodeLinear(exported, 1, true);
+	Expect.intEq(wide.originalHeight, 2, "stored height");
+	Expect.intEq(wide.image.height, 1, "scaled height");
+	Expect.isTrue(wide.isWideGamut, "Rec. 2020 primaries");
+	Expect.isTrue(Math.absDouble(wide.image.red(0, 0) - 0.627404) < 0.00001, "red primary");
+	Expect.isTrue(Math.absDouble(wide.image.green(0, 0) - 0.069097) < 0.00001, "green component");
+	Expect.isTrue(Math.absDouble(wide.image.blue(0, 0) - 0.016391) < 0.00001, "blue component");
+	Expect.isTrue(Math.absDouble(wide.image.alpha(0, 0) - 0.12345) < 0.000008, "straight alpha");
+#endif
+	print("PASS LinearTIFFStrips");
+	return 0;
+}

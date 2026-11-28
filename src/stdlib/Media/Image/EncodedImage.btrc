@@ -3,7 +3,7 @@
 //!
 //! A decoder recognizes a format by its content, never by a file name or
 //! extension; `EncodedImageSignature.sniff` is the one table of signatures they
-//! all use. PNG, JPEG and DDS decode on every platform. GIF and TIFF decode
+//! all use. PNG, JPEG, uncompressed linear TIFF16 and DDS decode on every platform. GIF and other TIFF layouts decode
 //! only through Apple's ImageIO on macOS and iOS, and other decoders report them
 //! as `ENCODED_IMAGE_DECODE_UNSUPPORTED`.
 //!
@@ -112,9 +112,8 @@ class EncodedImageSignature {
 
 	/// Whether every platform's decoder reads a format.
 	///
-	/// @returns true for PNG, JPEG and DDS; false for GIF and TIFF, which only
-	/// macOS and iOS decode, and for an unknown format
-	class bool portable(EncodedImageFormat format) { return format == ENCODED_IMAGE_FORMAT_PNG || format == ENCODED_IMAGE_FORMAT_JPEG || format == ENCODED_IMAGE_FORMAT_DDS; }
+	/// @returns true for PNG, JPEG, DDS and TIFF (uncompressed linear 16-bit RGB or RGBA)
+	class bool portable(EncodedImageFormat format) { return format == ENCODED_IMAGE_FORMAT_PNG || format == ENCODED_IMAGE_FORMAT_JPEG || format == ENCODED_IMAGE_FORMAT_DDS || format == ENCODED_IMAGE_FORMAT_TIFF; }
 
 	/// A successful result holding an image.
 	///

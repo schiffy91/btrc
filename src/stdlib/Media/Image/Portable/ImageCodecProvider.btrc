@@ -4,6 +4,7 @@ import Library.Media.Image.EncodedImage;
 import Library.Media.Image.FloatImage;
 import Library.Media.Image.ImageCodec;
 import Library.Media.Image.JPEG;
+import ../LinearTIFF.btrc;
 import Library.Media.Image.PNG;
 import Library.Media.Image.Pixels;
 import Library.Media.Image.PortableEncodedImageDecoder;
@@ -37,67 +38,46 @@ class ImageCodecProvider {
 	}
 
 	class DecodedPhoto decodeLinear(Bytes encoded, int maxEdge, bool linearRec2020) {
-		var result = PortableEncodedImageDecoder().decode(encoded, ImageCodecProvider.defaultLimits());
-		if (!result.succeeded()) { throw "Portable ImageCodec failed to decode image"; }
-		Image full = result.image();
-		int origW = full.width;
-		int origH = full.height;
-		Image scaled = ImageCodecProvider.downscaleNearest(full, maxEdge);
-		FloatImage flt = FloatImage.fromRGBA8(scaled, true);
-		return DecodedPhoto(flt, origW, origH, 1, linearRec2020, null);
+		var limits = ImageCodecProvider.defaultLimits();
+		int origW = 0;
+		int origH = 0;
+		FloatImage linear;
+		if (EncodedImageSignature.sniff(encoded) == ENCODED_IMAGE_FORMAT_TIFF) {
+			var tiff = LinearTIFF(encoded, limits);
+			origW = tiff.width;
+			origH = tiff.height;
+			linear = tiff.decode(maxEdge);
+		} else {
+			var result = PortableEncodedImageDecoder().decode(encoded, limits);
+			if (!result.succeeded()) { throw "Portable ImageCodec failed to decode image"; }
+			Image full = result.image();
+			origW = full.width;
+			origH = full.height;
+			linear = FloatImage.fromRGBA8(ImageCodecProvider.downscaleNearest(full, maxEdge), true);
+		}
+		if (linearRec2020) { ImageCodecProvider.toLinearRec2020(linear); }
+		return DecodedPhoto(linear, origW, origH, 1, linearRec2020, null);
 	}
 
-	class Bytes encodeUncompressedTiff16(FloatImage image) {
-		var u16 = image.toU16Linear();
-		int pixelBytes = image.width * image.height * 8;
-		int ifdOffset = 8;
-		int numEntries = 11;
-		int bpsOffset = ifdOffset + 2 + numEntries * 12 + 4;
-		int dataOffset = bpsOffset + 8;
-		Bytes out = Bytes();
-		/* Little-endian TIFF header "II", magic 42, IFD0 offset 8. */
-		out.append(0x49); out.append(0x49);
-		out.appendU16LE(42);
-		out.appendU32LE((unsigned int)ifdOffset);
-		out.appendU16LE(numEntries);
-		/* 256 ImageWidth */
-		out.appendU16LE(256); out.appendU16LE(4); out.appendU32LE(1U); out.appendU32LE((unsigned int)image.width);
-		/* 257 ImageLength */
-		out.appendU16LE(257); out.appendU16LE(4); out.appendU32LE(1U); out.appendU32LE((unsigned int)image.height);
-		/* 258 BitsPerSample = [16, 16, 16, 16] */
-		out.appendU16LE(258); out.appendU16LE(3); out.appendU32LE(4U); out.appendU32LE((unsigned int)bpsOffset);
-		/* 259 Compression = 1 (None) */
-		out.appendU16LE(259); out.appendU16LE(3); out.appendU32LE(1U); out.appendU32LE(1U);
-		/* 262 PhotometricInterpretation = 2 (RGB) */
-		out.appendU16LE(262); out.appendU16LE(3); out.appendU32LE(1U); out.appendU32LE(2U);
-		/* 273 StripOffsets */
-		out.appendU16LE(273); out.appendU16LE(4); out.appendU32LE(1U); out.appendU32LE((unsigned int)dataOffset);
-		/* 277 SamplesPerPixel = 4 */
-		out.appendU16LE(277); out.appendU16LE(3); out.appendU32LE(1U); out.appendU32LE(4U);
-		/* 278 RowsPerStrip */
-		out.appendU16LE(278); out.appendU16LE(4); out.appendU32LE(1U); out.appendU32LE((unsigned int)image.height);
-		/* 279 StripByteCounts */
-		out.appendU16LE(279); out.appendU16LE(4); out.appendU32LE(1U); out.appendU32LE((unsigned int)pixelBytes);
-		/* 284 PlanarConfiguration = 1 (Chunky) */
-		out.appendU16LE(284); out.appendU16LE(3); out.appendU32LE(1U); out.appendU32LE(1U);
-		/* 338 ExtraSamples = 2 (Unassociated alpha) */
-		out.appendU16LE(338); out.appendU16LE(3); out.appendU32LE(1U); out.appendU32LE(2U);
-		/* Next IFD = 0 */
-		out.appendU32LE(0U);
-		/* BitsPerSample values */
-		out.appendU16LE(16); out.appendU16LE(16); out.appendU16LE(16); out.appendU16LE(16);
-		int totalSamples = image.width * image.height * 4;
-		for (int i = 0; i < totalSamples; i++) {
-			out.appendU16LE((int)u16.get(i));
+	/* D65 linear-light sRGB -> XYZ -> Rec. 2020, from the matrices in
+	 * https://www.w3.org/TR/css-color-4/#color-conversion-code */
+	private class void toLinearRec2020(FloatImage image) {
+		Array<float> channels = image.pixels;
+		for (int i = 0; i < channels.length; i += 4) {
+			float r = channels.get(i);
+			float g = channels.get(i + 1);
+			float b = channels.get(i + 2);
+			channels.set(i, 0.627403896f * r + 0.329283038f * g + 0.043313066f * b);
+			channels.set(i + 1, 0.069097289f * r + 0.919540395f * g + 0.011362316f * b);
+			channels.set(i + 2, 0.016391439f * r + 0.088013308f * g + 0.895595253f * b);
 		}
-		return out;
 	}
 
 	class Bytes encode(FloatImage image, ImageExportFormat format, int quality) {
 		if (image == null || image.isEmpty()) { throw "ImageCodec.encode requires a non-empty FloatImage"; }
 		if (format == IMAGE_EXPORT_JPEG) { return JPEG.encode(image.toRGBA8(true), quality); }
 		if (format == IMAGE_EXPORT_PNG) { return PNG.encode(image.toRGBA8(true)); }
-		if (format == IMAGE_EXPORT_TIFF16) { return ImageCodecProvider.encodeUncompressedTiff16(image); }
+		if (format == IMAGE_EXPORT_TIFF16) { return LinearTIFF.encode(image); }
 		throw "HEIC export is only supported on Apple platforms";
 	}
 
