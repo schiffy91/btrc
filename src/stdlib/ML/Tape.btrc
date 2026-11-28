@@ -270,6 +270,7 @@ class TapeKernels {
 /// var tape = Tape(device);
 /// var loss = tape.sum(tape.scale(tape.parameter(weight), 2.0f), 0);
 /// tape.backward(loss);
+/// tape.flush();
 /// if (weight.gradient().toFloats()[0] != 2.0f) { return 1; }
 /// tape.close();
 /// ```

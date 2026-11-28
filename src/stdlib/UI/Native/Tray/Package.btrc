@@ -1,0 +1,5 @@
+//! Desktop tray icons, menu commands and status updates.
+//!
+//! Build a Tray model and show it through SystemTray. Display requires
+//! a macOS status item or a Linux status-notifier host. The model can be
+//! constructed without creating a native icon.

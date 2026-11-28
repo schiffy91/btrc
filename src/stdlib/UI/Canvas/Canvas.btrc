@@ -1,10 +1,14 @@
-/* btrc standard library -- UI
- *
- * A declarative element tree (Element), its layout, semantics and UIEvent
- * messages (Render, Semantics), text measurement (Typography, Text) and a
- * deterministic proof raster (Render, TextRaster). Importing Library.UI
- * provides all of it; each module can also be imported alone.
- */
+//! Imports the canvas element tree, renderer, accessible semantics and text layout.
+//!
+//! @example Lay out a canvas description
+//! ```btrc
+//! import Library.UI.Canvas;
+//!
+//! var panel = UIElement.column("body").child(UIElement.text("caption", "Ready"));
+//! var frame = UIRenderer().layout(panel, 160, 40);
+//! if (!frame.ok()) { return 1; }
+//! ```
+
 import Library.UI.Canvas.Element;
 import Library.UI.Canvas.Render;
 import Library.UI.Canvas.Semantics;

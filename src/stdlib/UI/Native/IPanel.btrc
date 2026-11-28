@@ -1,10 +1,28 @@
+//! Styles a native panel's background and appearance.
+
 import Library.UI.Native.IContainer;
 import Library.Media.Image;
 
+/// Native panel with a fill, corner radius and appearance override.
+///
+/// @example Create a rounded background panel
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+/// import Library.Media.Image;
+///
+/// GUI.initialize();
+/// var panel = GUI.createPanel(RGBA(32, 36, 42), 6.0);
+/// panel.inheritAppearance();
+/// GUI.close();
+/// ```
 interface IPanel extends IContainer {
+	/// Sets the panel's fill color.
 	void setFill(RGBA fill);
+	/// Sets the radius used to round the panel or tile corners.
 	void setCornerRadius(double radius);
+	/// Applies a dark appearance override to the panel.
 	void setDarkAppearance(bool dark);
+	/// Clears the panel override and uses the surrounding appearance.
 	void inheritAppearance();
 }
 

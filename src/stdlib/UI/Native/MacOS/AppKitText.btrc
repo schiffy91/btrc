@@ -1,9 +1,27 @@
+//! Converts between owned BTRC UTF-8 strings and native AppKit strings on macOS.
+
 import Library.Media.Realtime.OwnedBuffer;
 import Library.Core.Text.Strings;
 
-/* Copies UTF-8 values across the native string boundary; never exposes a
- * pointer whose lifetime depends on an autorelease pool. */
+/// Copies UTF-8 values across the native string boundary; never exposes a
+/// pointer whose lifetime depends on an autorelease pool.
+///
+/// @example Round-trip native text on macOS
+/// ```btrc no-run
+/// #if defined(__APPLE__) && TARGET_OS_OSX
+/// import Library.UI.Native.MacOS.AppKitText;
+/// #endif
+///
+/// int main() {
+/// #if defined(__APPLE__) && TARGET_OS_OSX
+///     var native = AppKitText.nativeValue("Café");
+///     if (AppKitText.ownedValue(native) != "Café") { return 1; }
+/// #endif
+///     return 0;
+/// }
+/// ```
 class AppKitText {
+	/// Returns a native AppKit string representation of BTRC text.
 	class NSString nativeValue(string text) {
 		var bytes = new OwnedBuffer<char>((size_t)text.length + (size_t)1);
 		if (!bytes.opened()) { throw "Cannot allocate native text"; }
@@ -13,6 +31,7 @@ class AppKitText {
 		return native;
 	}
 
+	/// Copies native AppKit text into an owned BTRC string.
 	class string ownedValue(NSString text) {
 		unsigned long length = text.lengthOfBytesUsingEncoding(NSUTF8StringEncoding);
 		// AppKit reports 0 when the text cannot be encoded or exceeds its limit.

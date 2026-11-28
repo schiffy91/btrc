@@ -1,3 +1,5 @@
+//! Allocates atlas slots, schedules image decoding and uploads completed tiles. The caller supplies images through IImageGridSource.
+
 /* Multi-tier GPU image tile caching and background streaming for ImageGrid and ImageGallery.
  *
  * Tiers:
@@ -21,30 +23,42 @@ import Library.Core.Math;
 import Library.Core.Time.Timer;
 import Library.Core.Collections.Vector;
 
+/// Selects the resolution and cache used for an image request.
 enum ImageTileTier {
 	IMAGE_TILE_MICRO = 0,
 	IMAGE_TILE_THUMBNAIL = 1,
 	IMAGE_TILE_PREVIEW = 2
 };
 
-/* Data source contract decoupling ImageGrid/ImageGallery from domain-specific catalogs or disk formats. */
+/// Data source contract decoupling ImageGrid/ImageGallery from domain-specific catalogs or disk formats.
 interface IImageGridSource {
+	/// Returns the number of source items available to the image grid.
 	int itemCount();
+	/// Returns the source image's width-to-height ratio for layout.
 	float itemAspectRatio(int index);
-	/* True when the source already knows the item's real aspect ratio, so a
-	 * decoded tile's (possibly rotated or cropped) aspect never overrides it. */
+	/// True when the source already knows the item's real aspect ratio, so a
+	/// decoded tile's (possibly rotated or cropped) aspect never overrides it.
 	bool itemHasKnownAspectRatio(int index);
+	/// Reports whether the source item should use the dimmed tile style.
 	bool itemDimmed(int index);
+	/// Reports whether the source item should draw its flag marker.
 	bool itemFlagged(int index);
+	/// Decodes an image for the requested item and size for the tile worker.
 	Image decodeItem(int index, int maxEdge);
+	/// Receives the measured aspect ratio after image decoding.
 	void onAspectRatioResolved(int index, float aspectRatio);
 }
 
+/// Texture-array layer and pixel origin assigned to an atlas slot.
 class ImageAtlasSlotCoords {
+	/// Texture-array layer containing this atlas slot.
 	public int layer;
+	/// Horizontal pixel offset of the slot within its layer.
 	public int pixelX;
+	/// Vertical pixel offset of the slot within its layer.
 	public int pixelY;
 
+	/// Locates a cell by texture layer and pixel origin.
 	public ImageAtlasSlotCoords(int layer, int pixelX, int pixelY) {
 		self.layer = layer;
 		self.pixelX = pixelX;
@@ -52,15 +66,32 @@ class ImageAtlasSlotCoords {
 	}
 }
 
-/* Spatial-distance-weighted LRU slot allocator for paged GPU texture_2d_array atlases.
- * Keeps visible and pinned items resident and evicts the farthest off-screen unpinned slot first. */
+/// Spatial-distance-weighted LRU slot allocator for paged GPU texture_2d_array atlases.
+/// Keeps visible and pinned items resident and evicts the farthest off-screen unpinned slot first.
+///
+/// @example Assign and release a thumbnail slot
+/// ```btrc
+/// import Library.UI.Native.ImageTileCache;
+///
+/// var slots = ImageAtlasAllocator(64, 16, 1);
+/// int first = slots.acquire(12, 12);
+/// if (first < 0 || slots.lookupSlot(12) != first) { return 1; }
+/// slots.releaseItem(12);
+/// ```
 class ImageAtlasAllocator {
+	/// Side length in pixels of one atlas layer.
 	public int pageSize;
+	/// Side length in pixels of one atlas cell.
 	public int cellSize;
+	/// Number of cells that fit across one atlas page.
 	public int cellsPerRow;
+	/// Number of cells available in one texture-array layer.
 	public int cellsPerLayer;
+	/// Number of layers in the atlas texture.
 	public int layerCount;
+	/// Total number of cells the atlas can hold.
 	public int totalSlots;
+	/// Number of atlas slots currently assigned to items.
 	public int usedCount;
 	private Array<int> _slotItem;
 	private Array<unsigned long long> _slotLastTouch;
@@ -68,6 +99,7 @@ class ImageAtlasAllocator {
 	private Map<int, int> _itemToSlot = {};
 	private unsigned long long _clock;
 
+	/// Partitions the requested texture-array pages into equal square cells and tracks slot assignments.
 	public ImageAtlasAllocator(int pageSize = 4096, int cellSize = 256, int layerCount = 4) {
 		self.pageSize = pageSize;
 		self.cellSize = cellSize;
@@ -90,6 +122,7 @@ class ImageAtlasAllocator {
 		self._slotPinned = pins;
 	}
 
+	/// Returns the atlas slot assigned to an item, or -1 for an uncached item.
 	public int lookupSlot(int itemIndex) {
 		if (self._itemToSlot.has(itemIndex)) {
 			return self._itemToSlot.get(itemIndex);
@@ -97,6 +130,7 @@ class ImageAtlasAllocator {
 		return -1;
 	}
 
+	/// Marks an item's atlas slot as recently used for eviction decisions.
 	public void touch(int itemIndex) {
 		int slot = self.lookupSlot(itemIndex);
 		if (slot >= 0) {
@@ -105,6 +139,7 @@ class ImageAtlasAllocator {
 		}
 	}
 
+	/// Changes whether the item's atlas slot can be evicted.
 	public void setPinned(int itemIndex, bool pinned) {
 		int slot = self.lookupSlot(itemIndex);
 		if (slot >= 0) {
@@ -112,6 +147,7 @@ class ImageAtlasAllocator {
 		}
 	}
 
+	/// Releases an item's claim on an atlas slot.
 	public void releaseItem(int itemIndex) {
 		int slot = self.lookupSlot(itemIndex);
 		if (slot < 0) { return; }
@@ -122,6 +158,7 @@ class ImageAtlasAllocator {
 		if (self.usedCount > 0) { self.usedCount--; }
 	}
 
+	/// Returns all atlas slots to the unassigned state.
 	public void clear() {
 		self._itemToSlot = {};
 		for (int i = 0; i < self.totalSlots; i++) {
@@ -132,6 +169,7 @@ class ImageAtlasAllocator {
 		self.usedCount = 0;
 	}
 
+	/// Converts a slot number into its layer and pixel origin.
 	public ImageAtlasSlotCoords coordsOf(int slot) {
 		int layer = slot / self.cellsPerLayer;
 		int rem = slot % self.cellsPerLayer;
@@ -140,7 +178,7 @@ class ImageAtlasAllocator {
 		return ImageAtlasSlotCoords(layer, col * self.cellSize, row * self.cellSize);
 	}
 
-	/* Acquire a slot for itemIndex. Evicts the farthest off-screen unpinned slot when full. */
+	/// Acquire a slot for itemIndex. Evicts the farthest off-screen unpinned slot when full.
 	public int acquire(int itemIndex, int viewportCenterIndex) {
 		int existing = self.lookupSlot(itemIndex);
 		if (existing >= 0) {
@@ -186,19 +224,27 @@ class ImageAtlasAllocator {
 	}
 }
 
-/* Permanent whole-collection micro-thumbnail atlas (default 32x32 RGBA8 cells in 4096x4096 layers).
- * One 4096x4096 layer holds 16,384 items; 4 layers hold 65,536 items permanently in VRAM. */
+/// Permanent whole-collection micro-thumbnail atlas (default 32x32 RGBA8 cells in 4096x4096 layers).
+/// One 4096x4096 layer holds 16,384 items; 4 layers hold 65,536 items permanently in VRAM.
 class ImageMicroAtlas {
+	/// Side length in pixels of one atlas layer.
 	public int pageSize;
+	/// Side length in pixels of one atlas cell.
 	public int cellSize;
+	/// Number of cells that fit across one atlas page.
 	public int cellsPerRow;
+	/// Number of cells available in one texture-array layer.
 	public int cellsPerLayer;
+	/// Number of layers in the atlas texture.
 	public int layerCount;
+	/// Total number of cells the atlas can hold.
 	public int totalSlots;
+	/// GPU texture holding the cached image data.
 	public GPUTexture2DArray texture;
 	private Array<bool> _uploaded;
 	private int _uploadedCount = 0;
 
+	/// Allocates a GPU atlas with capacity for the source items at the requested cell size.
 	public ImageMicroAtlas(GPUDevice device, int itemCapacity, int pageSize = 4096, int cellSize = 32) {
 		self.pageSize = pageSize;
 		self.cellSize = cellSize;
@@ -215,15 +261,17 @@ class ImageMicroAtlas {
 		self.texture = GPUTexture2DArray.create(device, pageSize, pageSize, layers, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_STORAGE + GPU_TEXTURE_USE_COPY_SOURCE, true);
 	}
 
-	/* Whether a cell has been uploaded, so the grid draws a placeholder and
-	 * not an empty atlas cell. */
+	/// Whether a cell has been uploaded, so the grid draws a placeholder and
+	/// not an empty atlas cell.
 	public bool hasSlot(int slot) {
 		if (slot < 0 || slot >= self.totalSlots) { return false; }
 		return self._uploaded.get(slot);
 	}
 
+	/// Number of micro-atlas slots known to contain uploaded pixels.
 	public int uploadedCount() { return self._uploadedCount; }
 
+	/// Marks an existing slot as containing valid micro-thumbnail data.
 	public void markSlotUploaded(int slot) { self.markUploaded(slot); }
 
 	private void markUploaded(int slot) {
@@ -234,18 +282,22 @@ class ImageMicroAtlas {
 		}
 	}
 
+	/// Returns the texture-array layer for a micro-thumbnail slot.
 	public int layerOf(int slot) { return slot / self.cellsPerLayer; }
 
+	/// Returns the slot's horizontal pixel origin within the texture layer.
 	public int pixelXOf(int slot) {
 		int rem = slot % self.cellsPerLayer;
 		return (rem % self.cellsPerRow) * self.cellSize;
 	}
 
+	/// Returns the slot's vertical pixel origin within the texture layer.
 	public int pixelYOf(int slot) {
 		int rem = slot % self.cellsPerLayer;
 		return (rem / self.cellsPerRow) * self.cellSize;
 	}
 
+	/// Copies the decoded micro-thumbnail into the specified atlas cell.
 	public void uploadCell(int slot, Image tile) {
 		if (slot < 0 || slot >= self.totalSlots) { throw "ImageMicroAtlas slot out of bounds"; }
 		if (tile.width != self.cellSize || tile.height != self.cellSize) {
@@ -266,9 +318,10 @@ class ImageMicroAtlas {
 		for (int i = 0; i < count; i++) { self.markUploaded(startSlot + i); }
 	}
 
+	/// Uploads the packed pixel bytes for one atlas texture layer.
 	public void uploadLayerBytes(int layer, Array<unsigned char> rgbaBytes) { self.uploadLayerBytesRange(layer, rgbaBytes, self.cellsPerLayer); }
 
-	/* Persist packed micro-atlas header and raw RGBA8 cell data for warm startup. */
+	/// Persist packed micro-atlas header and raw RGBA8 cell data for warm startup.
 	class void saveCellPalette(string atlasPath, int count, int cellSize, Array<unsigned char> cellData) {
 		Bytes out = Bytes();
 		out.append((int)'L'); out.append((int)'O'); out.append((int)'D'); out.append((int)'0');
@@ -287,6 +340,7 @@ class ImageMicroAtlas {
 		if (FileSystem.rename(tmp, atlasPath) != 0) { throw f"Failed to commit {atlasPath}"; }
 	}
 
+	/// Reads saved atlas data from a mapped file into the micro-thumbnail atlas.
 	public int loadFromMappedFile(string atlasPath) {
 		MappedFile f = MappedFile.openReadOnly(atlasPath);
 		try {
@@ -326,19 +380,26 @@ class ImageMicroAtlas {
 		}
 	}
 
+	/// Closes the GPU texture backing the micro-thumbnail atlas.
 	public void close() {
 		if (self.texture != null && self.texture.isOpen()) { self.texture.close(); }
 	}
 }
 
-/* Dynamic LRU grid thumbnail atlas (default 256x256 RGBA8 cells in 4096x4096 layers). */
+/// Dynamic LRU grid thumbnail atlas (default 256x256 RGBA8 cells in 4096x4096 layers).
 class ImageThumbnailAtlas {
+	/// Side length in pixels of one atlas layer.
 	public int pageSize;
+	/// Side length in pixels of one atlas cell.
 	public int cellSize;
+	/// Number of layers in the atlas texture.
 	public int layerCount;
+	/// GPU texture holding the cached image data.
 	public GPUTexture2DArray texture;
+	/// Tracks slot ownership and eviction for the thumbnail atlas.
 	public ImageAtlasAllocator allocator;
 
+	/// Allocates thumbnail texture layers and creates their slot allocator.
 	public ImageThumbnailAtlas(GPUDevice device, int layerCount = 4, int pageSize = 4096, int cellSize = 256) {
 		self.pageSize = pageSize;
 		self.cellSize = cellSize;
@@ -347,18 +408,25 @@ class ImageThumbnailAtlas {
 		self.texture = GPUTexture2DArray.create(device, pageSize, pageSize, layerCount, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_STORAGE + GPU_TEXTURE_USE_COPY_SOURCE, true);
 	}
 
+	/// Returns the atlas slot assigned to an item, or -1 for an uncached item.
 	public int lookupSlot(int itemIndex) { return self.allocator.lookupSlot(itemIndex); }
 
+	/// Marks an item's atlas slot as recently used for eviction decisions.
 	public void touch(int itemIndex) { self.allocator.touch(itemIndex); }
 
+	/// Changes whether the item's atlas slot can be evicted.
 	public void setPinned(int itemIndex, bool pinned) { self.allocator.setPinned(itemIndex, pinned); }
 
+	/// Releases an item's claim on an atlas slot.
 	public void releaseItem(int itemIndex) { self.allocator.releaseItem(itemIndex); }
 
+	/// Drops the thumbnail atlas's slot assignments.
 	public void clear() { self.allocator.clear(); }
 
+	/// Converts a slot number into its layer and pixel origin.
 	public ImageAtlasSlotCoords coordsOf(int slot) { return self.allocator.coordsOf(slot); }
 
+	/// Uploads a decoded thumbnail into the atlas slot assigned to an item.
 	public int uploadTile(int itemIndex, Image tile, int viewportCenterIndex) {
 		if (tile.width != self.cellSize || tile.height != self.cellSize) {
 			throw "ImageThumbnailAtlas.uploadTile expects tile matching cellSize";
@@ -369,17 +437,24 @@ class ImageThumbnailAtlas {
 		return slot;
 	}
 
+	/// Closes the thumbnail atlas texture and clears its slot state.
 	public void close() {
 		if (self.texture != null && self.texture.isOpen()) { self.texture.close(); }
 	}
 }
 
+/// Cached preview texture and the pin and usage information used for eviction.
 class ImagePreviewEntry {
+	/// Index of the item in the image source.
 	public int itemIndex;
+	/// GPU texture holding the cached image data.
 	public GPUTexture2D texture;
+	/// Usage counter recorded when the preview was last touched.
 	public unsigned long long lastUsedTick;
+	/// Whether this preview is protected from normal cache eviction.
 	public bool pinned;
 
+	/// Tracks one item's texture, its last use and whether eviction is allowed.
 	public ImagePreviewEntry(int itemIndex, GPUTexture2D texture, unsigned long long tick, bool pinned) {
 		self.itemIndex = itemIndex;
 		self.texture = texture;
@@ -388,9 +463,10 @@ class ImagePreviewEntry {
 	}
 }
 
-/* Bounded VRAM LRU cache for high-resolution viewer previews (<= 2048 px) with active-item pinning. */
+/// Bounded VRAM LRU cache for high-resolution viewer previews (<= 2048 px) with active-item pinning.
 class ImagePreviewCache {
 	private GPUDevice _device;
+	/// Maximum number of cached preview entries.
 	public int capacity;
 	private Vector<ImagePreviewEntry> _entries = [];
 	private unsigned long long _tick;
@@ -398,6 +474,7 @@ class ImagePreviewCache {
 	private int _hoverItem;
 	private int _mouseDownItem;
 
+	/// Starts a bounded cache of device-owned preview textures.
 	public ImagePreviewCache(GPUDevice device, int capacity = 16) {
 		self._device = device;
 		self.capacity = capacity < 2 ? 2 : capacity;
@@ -407,18 +484,25 @@ class ImagePreviewCache {
 		self._mouseDownItem = -1;
 	}
 
+	/// Number of image previews currently cached.
 	public int length { get { return self._entries.length; } }
 
+	/// Returns the source index currently treated as active by the preview cache.
 	public int activeItem() { return self._activeItem; }
 
+	/// Updates the cache's current hover candidate.
 	public void noteHover(int itemIndex) { self._hoverItem = itemIndex; }
 
+	/// Records a pressed item as a candidate for preview loading.
 	public void noteMouseDown(int itemIndex) { self._mouseDownItem = itemIndex; }
 
+	/// Returns the current hover candidate's source index.
 	public int hoverItem() { return self._hoverItem; }
 
+	/// Returns the source index of the item recorded at pointer press.
 	public int mouseDownItem() { return self._mouseDownItem; }
 
+	/// Updates the active viewer index used to prioritize and pin its preview.
 	public void setActiveItem(int itemIndex) {
 		self._activeItem = itemIndex;
 		for (int i = 0; i < self._entries.length; i++) {
@@ -432,6 +516,7 @@ class ImagePreviewCache {
 		}
 	}
 
+	/// Reports whether the preview cache contains the source item.
 	public bool has(int itemIndex) {
 		for (int i = 0; i < self._entries.length; i++) {
 			if (self._entries.get(i).itemIndex == itemIndex) { return true; }
@@ -439,6 +524,7 @@ class ImagePreviewCache {
 		return false;
 	}
 
+	/// Returns the preview texture for the item when cached.
 	public GPUTexture2D? getTexture(int itemIndex) {
 		for (int i = 0; i < self._entries.length; i++) {
 			var e = self._entries.get(i);
@@ -451,6 +537,7 @@ class ImagePreviewCache {
 		return null;
 	}
 
+	/// Removes the item's preview and releases its texture.
 	public void evictItem(int itemIndex) {
 		for (int i = 0; i < self._entries.length; i++) {
 			if (self._entries.get(i).itemIndex == itemIndex) {
@@ -461,6 +548,7 @@ class ImagePreviewCache {
 		}
 	}
 
+	/// Uploads the decoded preview and updates the cache entry for its source index.
 	public GPUTexture2D uploadImage(int itemIndex, Image img) {
 		bool shouldPin = (itemIndex == self._activeItem);
 		for (int i = 0; i < self._entries.length; i++) {
@@ -500,6 +588,7 @@ class ImagePreviewCache {
 		return tex;
 	}
 
+	/// Releases the textures held by all cached previews.
 	public void clear() {
 		for (int i = 0; i < self._entries.length; i++) {
 			self._entries.get(i).texture.close();
@@ -507,15 +596,22 @@ class ImagePreviewCache {
 		self._entries = [];
 	}
 
+	/// Releases all preview textures.
 	public void close() { self.clear(); }
 }
 
+/// Tile decode request with its item, tier, requested size and viewport generation.
 class ImageTileRequest {
+	/// Index of the item in the image source.
 	public int itemIndex;
+	/// Priority or resolution lane selected for this decode request.
 	public int lane; /* 0=Preview, 1=Visible Thumbnail, 2=Prefetch Thumbnail, 3=Micro Backfill */
+	/// Requested size of the decoded image.
 	public int targetSize;
+	/// Generation used to discard events from a previous lifetime.
 	public unsigned long long generation;
 
+	/// Records the source item, scheduling lane, target size and request generation.
 	public ImageTileRequest(int itemIndex, int lane, int targetSize, unsigned long long generation) {
 		self.itemIndex = itemIndex;
 		self.lane = lane;
@@ -524,18 +620,30 @@ class ImageTileRequest {
 	}
 }
 
+/// Input and decoded images passed between a tile worker and the upload queue.
 class ImageTileWork extends BackgroundJobWork {
+	/// Image source that supplies the decoded pixels.
 	public IImageGridSource source;
+	/// Index of the item in the image source.
 	public int itemIndex;
+	/// Priority or resolution lane selected for this decode request.
 	public int lane;
+	/// Requested size of the decoded image.
 	public int targetSize;
+	/// Requested side length of a companion micro-thumbnail.
 	public int microSize;
+	/// Generation used to discard events from a previous lifetime.
 	public unsigned long long generation;
+	/// Decoded primary image ready for upload, when available.
 	public Image? decoded;
+	/// Companion micro-thumbnail produced by the worker.
 	public Image? decodedMicro;
+	/// Image width-to-height ratio discovered during decoding.
 	public float decodedAspect;
+	/// Whether the worker completed decoding successfully.
 	public bool succeeded;
 
+	/// Prepares a decode job for the requested source item and viewport generation.
 	public ImageTileWork(IImageGridSource source, int itemIndex, int lane, int targetSize, int microSize, unsigned long long generation) {
 		self.source = source;
 		self.itemIndex = itemIndex;
@@ -550,13 +658,13 @@ class ImageTileWork extends BackgroundJobWork {
 	}
 }
 
-/* 4-lane priority image streamer with scroll-generation cancellation and frame-budgeted GPU uploads.
- *
- * Lanes:
- *   0 = Active viewer & hover high-res previews (ImagePreviewCache)
- *   1 = Visible viewport grid thumbnails (ImageThumbnailAtlas + ImageMicroAtlas)
- *   2 = Viewport prefetch halo thumbnails
- *   3 = Whole-collection micro-thumbnail backfill (ImageMicroAtlas) */
+/// 4-lane priority image streamer with scroll-generation cancellation and frame-budgeted GPU uploads.
+///
+/// Lanes:
+/// 0 = Active viewer & hover high-res previews (ImagePreviewCache)
+/// 1 = Visible viewport grid thumbnails (ImageThumbnailAtlas + ImageMicroAtlas)
+/// 2 = Viewport prefetch halo thumbnails
+/// 3 = Whole-collection micro-thumbnail backfill (ImageMicroAtlas)
 class ImageTileStreamer {
 	private IImageGridSource _source;
 	private ImageMicroAtlas _microAtlas;
@@ -574,12 +682,18 @@ class ImageTileStreamer {
 	private Map<long long, bool> _inFlightKeys = {};
 	private Vector<ImageTileWork> _readyPreviewUploads = [];
 	private Vector<ImageTileWork> _readyTileUploads = [];
+	/// Cumulative number of requests submitted to workers.
 	public int totalSubmitted;
+	/// Cumulative number of successful uploads.
 	public int totalUploaded;
+	/// Cumulative count of decoded requests discarded after their generation expired.
 	public int totalDroppedStale;
+	/// Number of viewport generations retired by the streamer.
 	public int totalCancelledGenerations;
+	/// Tracks changes to source aspect ratios discovered during decode.
 	public bool aspectRatiosUpdated;
 
+	/// Connects background decode workers to the GPU atlases and preview cache with a bounded number of jobs in flight.
 	public ImageTileStreamer(IImageGridSource source, ImageMicroAtlas microAtlas, ImageThumbnailAtlas thumbnailAtlas, ImagePreviewCache previewCache, int workerCount = 4, int maxInFlight = 24) {
 		self._source = source;
 		self._microAtlas = microAtlas;
@@ -603,11 +717,13 @@ class ImageTileStreamer {
 		self._executor = opened.executor;
 	}
 
+	/// Builds the deduplication key for a source index and decode lane.
 	class long long requestKey(int itemIndex, int lane) {
 		int tier = lane == 0 ? 2 : (lane == 3 ? 0 : 1);
 		return ((long long)itemIndex << 4) | (long long)tier;
 	}
 
+	/// Runs the source decode on a worker and records output for the upload stage.
 	class BackgroundJobCompletionKind workerDecode(BackgroundJobWork rawWork, BackgroundJobCancellation cancel) {
 		if (cancel.requested()) { return BACKGROUND_JOB_CANCELLED; }
 		ImageTileWork job = (ImageTileWork)rawWork;
@@ -641,8 +757,10 @@ class ImageTileStreamer {
 		}
 	}
 
+	/// Returns the current viewport generation associated with tile requests.
 	public unsigned long long scrollGeneration() { return self._scrollGeneration; }
 
+	/// Retires obsolete viewport requests and starts a new scroll generation.
 	public void beginViewportJump(int newCenterIndex) {
 		unsigned long long prevGen = self._scrollGeneration;
 		self._scrollGeneration++;
@@ -661,6 +779,7 @@ class ImageTileStreamer {
 		self.totalCancelledGenerations++;
 	}
 
+	/// Queues a preview decode for the selected item and maximum edge length.
 	public void requestPreview(int itemIndex, int maxEdge = 2048) {
 		if (itemIndex < 0 || itemIndex >= self._source.itemCount()) { return; }
 		if (self._previewCache.has(itemIndex)) { return; }
@@ -670,6 +789,7 @@ class ImageTileStreamer {
 		self._lane0.push(ImageTileRequest(itemIndex, 0, maxEdge, 1ULL));
 	}
 
+	/// Prioritizes the preview for the active viewer item.
 	public void requestActivePreview(int itemIndex, int maxEdge = 2048) {
 		if (itemIndex < 0 || itemIndex >= self._source.itemCount()) { return; }
 		if (self._previewCache.has(itemIndex)) { return; }
@@ -684,6 +804,7 @@ class ImageTileStreamer {
 		self._lane0.push(ImageTileRequest(itemIndex, 0, maxEdge, 1ULL));
 	}
 
+	/// Queues a thumbnail decode for a grid item.
 	public void requestThumbnail(int itemIndex, bool isVisible) {
 		if (itemIndex < 0 || itemIndex >= self._source.itemCount()) { return; }
 		if (self._thumbnailAtlas.lookupSlot(itemIndex) >= 0) {
@@ -699,6 +820,7 @@ class ImageTileStreamer {
 		else { self._lane2.push(req); }
 	}
 
+	/// Queues the lowest-resolution tile for a grid item.
 	public void requestMicro(int itemIndex) {
 		if (itemIndex < 0 || itemIndex >= self._source.itemCount()) { return; }
 		if (self._microAtlas.hasSlot(itemIndex)) { return; }
@@ -746,6 +868,7 @@ class ImageTileStreamer {
 		return -1;
 	}
 
+	/// Dispatches eligible pending requests to available workers.
 	public int pumpDispatch() {
 		int launched = 0;
 		int previewCap = self._maxInFlight + 4;
@@ -765,6 +888,10 @@ class ImageTileStreamer {
 		return launched;
 	}
 
+	/// Processes decoded tiles on the render thread within the supplied time budget.
+	///
+	/// @param budgetMs time budget in milliseconds for this upload pass
+	/// @param allowHoverPreviews whether previews requested by hover are eligible for upload
 	public int drainUploads(float budgetMs = 1.5f, bool allowHoverPreviews = true) {
 		Timer frameClock = Timer();
 		frameClock.start();
@@ -860,17 +987,22 @@ class ImageTileStreamer {
 		return uploaded;
 	}
 
+	/// Number of tile jobs currently in flight.
 	public int outstanding() { return self._executor.outstanding(); }
 
+	/// Number of completed tile jobs awaiting upload.
 	public int pendingUploadCount() { return self._readyPreviewUploads.length + self._readyTileUploads.length; }
 
+	/// Number of micro-thumbnail uploads recorded by the tile pipeline.
 	public int microUploadedCount() { return self._microAtlas.uploadedCount(); }
 
+	/// Number of thumbnail uploads recorded by the tile pipeline.
 	public int thumbUploadedCount() { return self._thumbnailAtlas.allocator.usedCount; }
 
-	/* Requests queued, decoding, or decoded and waiting to upload. */
+	/// Requests queued, decoding, or decoded and waiting to upload.
 	public int pendingCount() { return self._lane0.length + self._lane1.length + self._lane2.length + self._lane3.length + self._executor.outstanding() + self._readyPreviewUploads.length + self._readyTileUploads.length; }
 
+	/// Clears pending requests and resets the streamer's scheduling state.
 	public void resetQueues() {
 		self._scrollGeneration++;
 		self._lane0 = [];
@@ -883,6 +1015,7 @@ class ImageTileStreamer {
 		self._executor.cancelGeneration(BackgroundJobGeneration(self._scrollGeneration - 1ULL));
 	}
 
+	/// Stops tile work and releases the streamer's resources.
 	public void close() {
 		self._lane0 = [];
 		self._lane1 = [];

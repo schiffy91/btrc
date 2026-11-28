@@ -1,11 +1,31 @@
+//! Displays a text label using the platform's native layout and font settings.
+
 import Library.UI.Native.IView;
 
+/// Native text label with configurable font, alignment and wrapping.
+///
+/// @example Set secondary wrapped text
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var label = GUI.createLabel("No selection");
+/// label.setSecondary(true);
+/// label.setWrapping(true);
+/// GUI.close();
+/// ```
 interface ILabel extends IView {
+	/// Replaces the displayed text with the supplied value.
 	void setText(string text);
+	/// Text displayed or edited by the control.
 	string text();
+	/// Sets the control's font size in points, subject to the provider's supported range.
 	void setFont(double size, bool bold = false);
+	/// Selects the provider's secondary text appearance.
 	void setSecondary(bool secondary);
+	/// Selects centered alignment for the control's text.
 	void setCentered(bool centered);
+	/// Enables or disables multiline wrapping for the label.
 	void setWrapping(bool wrapping);
 }
 

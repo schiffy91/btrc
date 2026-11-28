@@ -1,3 +1,5 @@
+//! Anchors gallery tile resizing at a focal item and tracks zoom overshoot into the viewer.
+
 /* Reusable continuous pinch-to-zoom grid controller with smooth open-to-viewer threshold.
  * Continuously scales grid cell size without snapping to discrete column steps, keeps the
  * focal item anchored under the gesture center, and triggers viewer entry when zoomed past max. */
@@ -5,21 +7,40 @@
 import Library.UI.Native.App;
 import Library.Core.Math;
 
+/// Returns the new grid width and focal item, including a request to open that item when zoom reaches the overshoot threshold.
 enum class ZoomGridAction {
 	Updated(double cellWidth, double overscrollProgress, int focalItemIndex),
 	OpenItem(double cellWidth, double overscrollProgress, int focalItemIndex)
 }
 
+/// Adjusts gallery cell width around a focal item and tracks overshoot into the viewer.
+///
+/// @example Anchor zoom at the current tile width
+/// ```btrc
+/// import Library.UI.Native.ZoomGridInteraction;
+///
+/// var zoom = ZoomGridInteraction();
+/// zoom.syncCellWidth(140.0);
+/// if (zoom.cellWidth != 140.0) { return 1; }
+/// ```
 class ZoomGridInteraction {
+	/// Current grid cell width used for zoom anchoring.
 	public double cellWidth;
+	/// Smallest width allowed when zooming out the grid.
 	public double minCellWidth;
+	/// Max continuous cell width as a fraction of viewport width.
 	public double maxCellFraction; /* Max continuous cell width as a fraction of viewport width. */
+	/// Relative scale past maxCellWidth that snaps into viewer.
 	public double openOvershootFactor; /* Relative scale past maxCellWidth that snaps into viewer. */
+	/// Progress past the upper grid zoom limit.
 	public double overscrollProgress = 0.0;
+	/// Whether a grid magnification interaction is active.
 	public bool active = false;
+	/// Source item that anchors the zoom interaction.
 	public int focalItemIndex = -1;
 	private double _rawWidth;
 
+	/// Initializes the focal-item grid zoom with its starting width, limits and overshoot factor.
 	public ZoomGridInteraction(double initialCellWidth = 220.0, double minCellWidth = 80.0, double maxCellFraction = 0.62, double openOvershootFactor = 1.18) {
 		self.cellWidth = initialCellWidth;
 		self.minCellWidth = minCellWidth;
@@ -28,19 +49,21 @@ class ZoomGridInteraction {
 		self._rawWidth = initialCellWidth;
 	}
 
+	/// Computes the largest grid-cell width permitted for the given viewport.
 	public double maxCellWidthFor(double viewportW) {
 		double m = viewportW * self.maxCellFraction;
 		return m > self.minCellWidth + 40.0 ? m : (self.minCellWidth + 40.0);
 	}
 
+	/// Updates the interaction's cell width to match the grid layout.
 	public void syncCellWidth(double width) {
 		self.cellWidth = width;
 		self._rawWidth = width;
 		self.overscrollProgress = 0.0;
 	}
 
-	/* Handle an incremental pinch/magnify gesture on the grid.
-	 * Pass the item currently hit under the cursor so zooming past max opens that exact item. */
+	/// Handle an incremental pinch/magnify gesture on the grid.
+	/// Pass the item currently hit under the cursor so zooming past max opens that exact item.
 	public ZoomGridAction magnify(AppMagnifyEvent ev, double viewportW, int hitItemIndex) {
 		double maxW = self.maxCellWidthFor(viewportW);
 		if (ev.phase == APP_GESTURE_BEGAN || !self.active) {

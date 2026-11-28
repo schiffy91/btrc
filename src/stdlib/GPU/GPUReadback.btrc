@@ -40,8 +40,9 @@ enum GPUReadbackState {
 /// var src = new GPUBuffer<int>(device, 1);
 /// var batch = GPUCommandBatch.begin(device);
 /// var capture = GPUReadback.ofBuffer(batch, src, 0, 4);
-/// capture.submit();
-/// while (capture.poll() == GPU_READBACK_MAPPING) {}
+/// if (!capture.submit()) { return 1; }
+/// while (capture.poll() == GPU_READBACK_MAPPING) { device.pumpEvents(); }
+/// if (capture.poll() != GPU_READBACK_READY) { return 1; }
 /// if (capture.takeBytes().length != 4) { return 1; }
 /// ```
 class GPUReadback implements ICallbackRegistration {

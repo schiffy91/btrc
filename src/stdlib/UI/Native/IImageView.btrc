@@ -1,14 +1,29 @@
+//! Displays decoded pixels or an existing native image handle in a view.
+
 import Library.UI.Native.IView;
 import Library.UI.Native.IImageHandle;
 import Library.Media.Image;
 
-/* Aspect-preserving image presentation. Null clears the image; size changes
- * reuse the current decoded image. Pixel limits apply when publishing it.
- * Publication retains the image identity and pixels independently of handle
- * close. Even publishing the same alias checks isOpen before a no-op. */
+/// Aspect-preserving image presentation. Null clears the image; size changes
+/// reuse the current decoded image. Pixel limits apply when publishing it.
+/// Publication retains the image identity and pixels independently of handle
+/// close. Even publishing the same alias checks isOpen before a no-op.
+///
+/// @example Display and clear an image
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+/// import Library.Media.Image;
+///
+/// GUI.initialize();
+/// var preview = GUI.createImageView();
+/// preview.setImage(Image(32, 32));
+/// preview.setImage(null);
+/// GUI.close();
+/// ```
 interface IImageView extends IView {
+	/// Updates the image view from decoded pixels.
 	void setImage(Image? pixels, int maximumPixels = 16777216);
 
-	/* Present an image already converted on another thread; null clears it. */
+	/// Present an image already converted on another thread; null clears it.
 	void setImageHandle(IImageHandle? handle);
 }

@@ -1,3 +1,5 @@
+//! Discovers fonts in Linux data directories and matches installed families, weights and character coverage.
+
 import Library.Core.Bytes;
 import Library.System.FileSystem;
 import Library.System.FileSystem.FileSystemHandles;
@@ -7,21 +9,41 @@ import Library.Core.Collections.Vector;
 
 import ./InstalledFont.btrc;
 
+/// Selects which installed font files a Linux catalog discovers.
 enum InstalledFontFiles { INSTALLED_ALL_FILES, INSTALLED_DESKTOP_FILES, INSTALLED_WEB_FILES };
 
-/* Linux font files in the XDG data roots and the historical ~/.fonts
- * directory. Callers supply family preference order; this catalog selects
- * a face whose cmap covers the entire requested character group. */
+/// Linux font files in the XDG data roots and the historical ~/.fonts
+/// directory. Callers supply family preference order; this catalog selects
+/// a face whose cmap covers the entire requested character group.
+///
+/// @example Match a Linux font covering a character
+/// ```btrc no-run
+/// #if defined(__linux__) && !defined(__ANDROID__)
+/// import Library.UI.Fonts.Linux.Fonts.InstalledFontCatalog;
+/// #endif
+///
+/// int main() {
+/// #if defined(__linux__) && !defined(__ANDROID__)
+///     var catalog = InstalledFontCatalog.system();
+///     var face = catalog.match(["sans-serif"], 400, false, [65]);
+///     if (face != null) { print("Face available"); }
+/// #endif
+///     return 0;
+/// }
+/// ```
 class InstalledFontCatalog {
+	/// Faces discovered under the catalog's font roots.
 	public Vector<InstalledFont> faces = [];
 	private Map<string, bool> visited = {};
 	private InstalledFontFiles files;
 
+	/// Scans the supplied Linux font roots for the requested file types.
 	public InstalledFontCatalog(Vector<string> roots, InstalledFontFiles files = INSTALLED_ALL_FILES) {
 		self.files = files;
 		for root in roots { self.scan(root, 0); }
 	}
 
+	/// Returns the font search roots used to discover installed faces.
 	class Vector<string> dataRoots(string home, string dataHome, string dataDirs) {
 		Vector<string> roots = [];
 		if (dataHome != null && dataHome.startsWith("/")) { roots.push(PathTools.join(dataHome, "fonts")); }
@@ -33,6 +55,7 @@ class InstalledFontCatalog {
 		return roots;
 	}
 
+	/// Builds a catalog of installed fonts from the system search roots.
 	class InstalledFontCatalog system() { return new InstalledFontCatalog(InstalledFontCatalog.dataRoots(getenv("HOME"), getenv("XDG_DATA_HOME"), getenv("XDG_DATA_DIRS"))); }
 
 	private void scan(string path, int depth) {
@@ -80,6 +103,7 @@ class InstalledFontCatalog {
 		return width * 10000 + (face.italic == italic ? 0 : 4000) + self.weightRank(face.weight, weight);
 	}
 
+	/// Finds an installed font matching the requested family and style.
 	public InstalledFont? match(Vector<string> families, int weight, bool italic, Vector<int> scalars) {
 		if (weight < 1 || weight > 1000) { return null; }
 		for requested in families {
@@ -98,7 +122,7 @@ class InstalledFontCatalog {
 		return null;
 	}
 
-	/* Fallback selection when no configured family name exists on disk. */
+	/// Fallback selection when no configured family name exists on disk.
 	public InstalledFont? matchAny(int weight, bool italic, Vector<int> scalars) {
 		if (weight < 1 || weight > 1000) { return null; }
 		InstalledFont? best = null;

@@ -1,22 +1,25 @@
+//! Records timed touch frames and replays them through the same native input handler.
+
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.UI.Native.App;
 import Library.UI.Native.IView;
 
-/* Builds whole frames from a provider that reports one touch at a time, as
- * the shim's C contract does: touches gather until the provider marks the
- * last one of the instant. A touch still active that the provider did not
- * report again is carried into the frame as STATIONARY, so every frame holds
- * every touch on the surface. */
+/// Builds whole frames from a provider that reports one touch at a time, as
+/// the shim's C contract does: touches gather until the provider marks the
+/// last one of the instant. A touch still active that the provider did not
+/// report again is carried into the frame as STATIONARY, so every frame holds
+/// every touch on the surface.
 class TouchFrameAssembler {
 	private Vector<AppTouch> _pending = [];
 	private Vector<AppTouch> _active = [];
 	private double _surfaceWidth = 0.0;
 	private double _surfaceHeight = 0.0;
 
+	/// Reports whether the assembler still tracks active contacts.
 	public bool isActive() { return !self._active.isEmpty(); }
 
-	/* One reported touch; the frame when `last` closes it, otherwise null. */
+	/// One reported touch; the frame when `last` closes it, otherwise null.
 	public AppTouchEvent? add(AppTouch touch, double timestamp, double surfaceWidth, double surfaceHeight, AppKeyModifiers modifiers, bool last) {
 		bool replaced = false;
 		for (int index = 0; index < self._pending.length; index++) {
@@ -38,9 +41,9 @@ class TouchFrameAssembler {
 		return AppTouchEvent(timestamp, frame, surfaceWidth, surfaceHeight, modifiers);
 	}
 
-	/* A frame cancelling every active touch, for a stream the provider must
-	 * end itself (detach, focus loss, a window closing); null when none is
-	 * active. */
+	/// A frame cancelling every active touch, for a stream the provider must
+	/// end itself (detach, focus loss, a window closing); null when none is
+	/// active.
 	public AppTouchEvent? cancelAll(double timestamp, AppKeyModifiers? modifiers = null) {
 		self._pending = [];
 		if (self._active.isEmpty()) { return null; }
@@ -51,30 +54,46 @@ class TouchFrameAssembler {
 	}
 }
 
-/* A touch stream as frames, to replay recorded input to recognizers without
- * a display. replay() runs it through the same TouchFrameAssembler the shim
- * provider uses. The text form has one entry per line, '#' starting a
- * comment:
- *
- *   surface <width> <height>        the surface's size in points, once, first
- *   frame <seconds>                 starts the next frame
- *   touch <id> <phase> <nx> <ny>    phase: began moved stationary ended cancelled
- *
- * Positions are normalized; points follow from the surface size. */
+/// A touch stream as frames, to replay recorded input to recognizers without
+/// a display. replay() runs it through the same TouchFrameAssembler the shim
+/// provider uses. The text form has one entry per line, '#' starting a
+/// comment:
+///
+/// surface <width> <height>        the surface's size in points, once, first
+/// frame <seconds>                 starts the next frame
+/// touch <id> <phase> <nx> <ny>    phase: began moved stationary ended cancelled
+///
+/// Positions are normalized; points follow from the surface size.
+///
+/// @example Record and reload one contact
+/// ```btrc
+/// import Library.UI.Native.TouchRecording;
+/// import Library.UI.Native.App;
+///
+/// var record = TouchRecording(200.0, 100.0);
+/// record.frame(1.0).touch(1LL, APP_TOUCH_BEGAN, 0.5, 0.5);
+/// if (TouchRecording.parse(record.toText()).frameCount() != 1) { return 1; }
+/// ```
 class TouchRecording {
+	/// Width of the touch surface used to interpret coordinates.
 	public double surfaceWidth;
+	/// Height of the touch surface used to interpret coordinates.
 	public double surfaceHeight;
+	/// Discriminator identifying which form of this record is active.
 	public AppTouchKind kind;
 	private Vector<double> _times = [];
 	private Vector<Vector<AppTouch>> _frames = [];
 
+	/// Starts a recording using the given surface dimensions and touch-device kind.
 	public TouchRecording(double surfaceWidth, double surfaceHeight, AppTouchKind kind = APP_TOUCH_INDIRECT) {
 		if (!(surfaceWidth > 0.0) || !(surfaceHeight > 0.0)) { throw "A touch recording needs a surface size"; }
 		self.surfaceWidth = surfaceWidth; self.surfaceHeight = surfaceHeight; self.kind = kind;
 	}
 
+	/// Number of touch frames stored in the recording.
 	public int frameCount() { return self._frames.length; }
 
+	/// Appends a frame with the supplied timestamp. Following touch calls append contacts to that frame.
 	public TouchRecording frame(double timestamp) {
 		if (!self._times.isEmpty() && timestamp < self._times.get(self._times.length - 1)) { throw "Touch recording frames go forward in time"; }
 		self._times.push(timestamp);
@@ -83,6 +102,7 @@ class TouchRecording {
 		return self;
 	}
 
+	/// Appends a touch sample to the recorded sequence.
 	public TouchRecording touch(long long id, AppTouchPhase phase, double normalizedX, double normalizedY) {
 		if (self._frames.isEmpty()) { throw "A touch needs a frame"; }
 		var touches = self._frames.get(self._frames.length - 1);
@@ -90,8 +110,8 @@ class TouchRecording {
 		return self;
 	}
 
-	/* Feed the frames through a TouchFrameAssembler; returns how many the
-	 * handler consumed. An empty recorded frame is skipped. */
+	/// Feed the frames through a TouchFrameAssembler; returns how many the
+	/// handler consumed. An empty recorded frame is skipped.
 	public int replay(IViewTouchHandler handler, AppKeyModifiers? modifiers = null) {
 		var held = modifiers == null ? AppKeyModifiers(false, false, false, false) : modifiers;
 		var assembler = TouchFrameAssembler();
@@ -106,6 +126,7 @@ class TouchRecording {
 		return consumed;
 	}
 
+	/// Returns the stable text spelling for a touch phase.
 	class string phaseName(AppTouchPhase phase) {
 		if (phase == APP_TOUCH_BEGAN) { return "began"; }
 		if (phase == APP_TOUCH_MOVED) { return "moved"; }
@@ -114,6 +135,7 @@ class TouchRecording {
 		return "cancelled";
 	}
 
+	/// Converts a recorded phase name into its native touch phase.
 	class AppTouchPhase phaseNamed(string name, int line) {
 		if (name == "began") { return APP_TOUCH_BEGAN; }
 		if (name == "moved") { return APP_TOUCH_MOVED; }
@@ -123,6 +145,7 @@ class TouchRecording {
 		throw f"Touch recording line {line}: unknown phase '{name}'";
 	}
 
+	/// Serializes the recorded touch frames for storage or replay.
 	public string toText() {
 		Vector<string> lines = [f"surface {self.surfaceWidth} {self.surfaceHeight}"];
 		for (int index = 0; index < self._frames.length; index++) {
@@ -132,6 +155,7 @@ class TouchRecording {
 		return Strings.join(lines, "\n") + "\n";
 	}
 
+	/// Parses serialized touch frames and validates the recording.
 	class TouchRecording parse(string text, AppTouchKind kind = APP_TOUCH_INDIRECT) {
 		TouchRecording? recording = null;
 		int number = 0;

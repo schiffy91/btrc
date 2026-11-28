@@ -1,3 +1,5 @@
+//! Measures and wraps canvas text, retains line metrics and resolves horizontal alignment.
+
 /* Bounded deterministic typography shared by UI layout and presenters.
  *
  * One cell per Unicode scalar keeps proof rasters and tests platform-neutral.
@@ -10,44 +12,51 @@ import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
 import Library.UI.Canvas.Text;
 
+/// Horizontal placement of a line within its available width.
 enum UITextAlignment {
 	UI_TEXT_ALIGN_LEFT = 0,
 	UI_TEXT_ALIGN_CENTER = 1,
 	UI_TEXT_ALIGN_RIGHT = 2
 };
 
-/* How a row places children shorter than itself: `align-items`. */
+/// How a row places children shorter than itself: `align-items`.
 enum UICrossAlignment {
 	UI_ALIGN_START = 0,
 	UI_ALIGN_CENTER = 1,
 	UI_ALIGN_END = 2
 };
 
+/// Text, measured metrics and vertical position of one laid-out line.
 class UITextLine {
 	private string textValue;
 	private UITextMetrics metricsValue;
 	private int topValue;
 
+	/// Records a line's text, its measurements and its top within a multiline layout.
 	public UITextLine(string text, UITextMetrics metrics, int top) {
 		self.textValue = text;
 		self.metricsValue = metrics;
 		self.topValue = top;
 	}
 
+	/// Text displayed or edited by the control.
 	public string text() { return self.textValue; }
 
+	/// Returns the measurements associated with this line.
 	public UITextMetrics metrics() { return self.metricsValue; }
 
+	/// Vertical offset of the top edge.
 	public int top() { return self.topValue; }
 }
 
-/* Immutable measurement shared by layout, CPU paint and native composition. */
+/// Immutable measurement shared by layout, CPU paint and native composition.
 class UITextLayout {
 	private Vector<UITextLine> linesValue = [];
 	private int widthValue = 0;
 	private int heightValue = 0;
 	private long long metadataBytesValue = 0LL;
 
+	/// Collects the measured lines and computes the total text layout dimensions.
 	public UITextLayout(Vector<UITextLine> lines) {
 		for line in lines {
 			self.linesValue.push(line);
@@ -57,17 +66,23 @@ class UITextLayout {
 		}
 	}
 
+	/// Number of laid-out lines.
 	public int lineCount() { return self.linesValue.length; }
 
+	/// Returns the line at the supplied index in reading order.
 	public UITextLine lineAt(int index) { return self.linesValue.get(index); }
 
+	/// Horizontal extent in the object's coordinate system.
 	public int width() { return self.widthValue; }
 
+	/// Vertical extent in the object's coordinate system.
 	public int height() { return self.heightValue; }
 
+	/// Bytes retained for the laid-out lines' text and metadata.
 	public long long metadataBytes() { return self.metadataBytesValue; }
 }
 
+/// Width, advance and baseline metrics for one measured run.
 class UITextMetrics {
 	private int widthValue;
 	private int heightValue;
@@ -75,6 +90,7 @@ class UITextMetrics {
 	private int descentValue;
 	private int advanceValue;
 
+	/// Records line bounds, baseline metrics and horizontal advance.
 	public UITextMetrics(int width, int height, int ascent, int descent, int advance) {
 		if (width < 0 || width > 1000000000 || height < 1 || height > 4096 || ascent < 1 || ascent > height || descent < 0 || descent > height || ascent + descent > height || advance < 1 || advance > 4096) { throw "invalid UI text metrics"; }
 		self.widthValue = width;
@@ -84,17 +100,31 @@ class UITextMetrics {
 		self.advanceValue = advance;
 	}
 
+	/// Horizontal extent in the object's coordinate system.
 	public int width() { return self.widthValue; }
 
+	/// Vertical extent in the object's coordinate system.
 	public int height() { return self.heightValue; }
 
+	/// Distance from the baseline to the ascent line.
 	public int ascent() { return self.ascentValue; }
 
+	/// Distance from the baseline to the descent line.
 	public int descent() { return self.descentValue; }
 
+	/// Distance the text origin advances after the shaped run.
 	public int advance() { return self.advanceValue; }
 }
 
+/// Measures, wraps, positions and paints the text used in canvas layout.
+///
+/// @example Measure a line before placement
+/// ```btrc
+/// import Library.UI.Canvas.Typography;
+///
+/// var metrics = UITypography().measure("File", 14, 18);
+/// if (metrics.width() <= 0 || metrics.height() < 14) { return 1; }
+/// ```
 class UITypography {
 	private Map<string, UITextMetrics> measurements = {};
 	private Vector<string> measurementKeys = [];
@@ -118,6 +148,7 @@ class UITypography {
 		return end;
 	}
 
+	/// Breaks text into measured lines that fit the supplied width.
 	public UITextLayout wrap(string value, int fontSize, int lineHeight, int fontWeight, int width) {
 		if (value == null || value.length > 4096 || width < 1 || width > 1000000000) { throw "invalid UI wrapped text bounds"; }
 		self.measure("", fontSize, lineHeight, fontWeight);
@@ -141,8 +172,8 @@ class UITypography {
 		return UITextLayout(lines);
 	}
 
-	/* End ellipsis is measured with the same font provider as the displayed run.
-	 * Keep the original element text; this is only its width-dependent layout. */
+	/// End ellipsis is measured with the same font provider as the displayed run.
+	/// Keep the original element text; this is only its width-dependent layout.
 	public UITextLayout ellipsize(string value, int fontSize, int lineHeight, int fontWeight, int width) {
 		if (value == null || value.length > 4096 || width < 0 || width > 1000000000) { throw "invalid UI ellipsis bounds"; }
 		UITextMetrics full = self.measure(value, fontSize, lineHeight, fontWeight);
@@ -162,25 +193,29 @@ class UITypography {
 		return UITextLayout([UITextLine(fitted, self.measure(fitted, fontSize, lineHeight, fontWeight), 0)]);
 	}
 
-	/* Bytes of one run a text raster accepts. */
+	/// Bytes of one run a text raster accepts.
 	class int rasterMaximumBytes() { return 4096; }
 
+	/// Returns the proof raster's glyph width for this font size.
 	public int glyphWidth(int fontSize) {
 		int width = fontSize * 5 / 7;
 		return width < 1 ? 1 : width;
 	}
 
+	/// Returns the proof raster's glyph height for this font size.
 	public int glyphHeight(int fontSize) { return fontSize; }
 
+	/// Horizontal step between glyph origins at the given font size.
 	public int advance(int fontSize) {
 		int value = fontSize * 6 / 7;
 		return value < 1 ? 1 : value;
 	}
 
+	/// Number of text measurements retained for reuse.
 	public int cachedMeasurementCount() { return self.measurementKeys.length; }
 
-	/* Metrics are immutable and belong to this provider's lifetime. Cap both
-	 * entries and retained text; no pixel rasters are kept here. */
+	/// Metrics are immutable and belong to this provider's lifetime. Cap both
+	/// entries and retained text; no pixel rasters are kept here.
 	public UITextMetrics measure(string value, int fontSize, int lineHeight, int fontWeight = 400) {
 		if (value == null || value.length > 4096) { return self.measureUncached(value, fontSize, lineHeight, fontWeight); }
 		string key = f"{fontSize}:{lineHeight}:{fontWeight}:{value}";
@@ -207,6 +242,7 @@ class UITypography {
 		return UITextMetrics((int)width, lineHeight, ascent, descent, advance);
 	}
 
+	/// Computes the line's horizontal origin from its alignment, width and padding.
 	public int alignedX(int outerX, int outerWidth, int padding, int textWidth, UITextAlignment alignment) {
 		int innerWidth = outerWidth - padding * 2;
 		if (innerWidth < 0) { innerWidth = 0; }
@@ -216,6 +252,7 @@ class UITypography {
 		return outerX + padding;
 	}
 
+	/// Returns the bitmap pattern for one proof-raster character.
 	public unsigned long long glyph(char raw) {
 		char value = raw >= 'a' && raw <= 'z' ? raw - 'a' + 'A' : raw;
 		switch (value) {

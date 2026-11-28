@@ -1,49 +1,73 @@
+//! Acquires drawable frames for a native GPU view. Rendering, capture and HDR require support from the GPU surface and display.
+
 import Library.UI.Native.IView;
 import Library.GPU.GPURenderPipeline;
 import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.GPUReadback;
 
-/* A GPU child view. It owns its frame renderer and the pipelines and
- * readbacks created through it; where the device comes from is the
- * provider's choice (macOS gives each view its own device and Metal layer,
- * Linux renders into an offscreen texture on the window's device and the
- * window composites it). UI-thread poll() opens what the view needs and
- * returns false until the view is ready (on Linux, until it is attached under
- * a window whose device is ready); error() names a preparation failure.
- * beginFrame refreshes backing dimensions after layout and skips hidden or
- * empty views; an offscreen-backed view resizes by making a new renderer
- * there, so take frameRenderer() after beginFrame for the frame's drawing.
- * Renderer aliases are borrowed capabilities: the view closes them on
- * shutdown. Create pipelines and readbacks here so subtree teardown
- * closes them before the device. On a surface-backed view (macOS) readback()
- * needs a capturable frame: capture=true keeps every frame capturable and
- * requestCapture() makes the next one so. Offscreen-backed views (Linux)
- * are always capturable. */
+/// A GPU child view. It owns its frame renderer and the pipelines and
+/// readbacks created through it; where the device comes from is the
+/// provider's choice (macOS gives each view its own device and Metal layer,
+/// Linux renders into an offscreen texture on the window's device and the
+/// window composites it). UI-thread poll() opens what the view needs and
+/// returns false until the view is ready (on Linux, until it is attached under
+/// a window whose device is ready); error() names a preparation failure.
+/// beginFrame refreshes backing dimensions after layout and skips hidden or
+/// empty views; an offscreen-backed view resizes by making a new renderer
+/// there, so take frameRenderer() after beginFrame for the frame's drawing.
+/// Renderer aliases are borrowed capabilities: the view closes them on
+/// shutdown. Create pipelines and readbacks here so subtree teardown
+/// closes them before the device. On a surface-backed view (macOS) readback()
+/// needs a capturable frame: capture=true keeps every frame capturable and
+/// requestCapture() makes the next one so. Offscreen-backed views (Linux)
+/// are always capturable.
+///
+/// @example Request a capturable GPU view
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var view = GUI.createGPUView(true);
+/// var window = GUI.createWindow("Preview", 320.0, 200.0);
+/// window.attachRoot(view);
+/// window.show();
+/// if (view.poll()) { print(view.pixelWidth()); }
+/// GUI.close();
+/// ```
 interface IGPUView extends IView {
+	/// Polls the native surface and reports whether it is ready for rendering.
 	bool poll();
+	/// Returns the native renderer's most recent error message.
 	string error();
+	/// Physical pixels per logical unit in the window.
 	double backingScale();
+	/// Width of the GPU surface in backing pixels.
 	int pixelWidth();
+	/// Height of the GPU surface in backing pixels.
 	int pixelHeight();
+	/// Returns the renderer for this view's native GPU surface.
 	GPUSurfaceRenderer frameRenderer();
+	/// Acquires a drawable frame and supplies its clear color. Inspect the returned availability before drawing.
 	GPUFrameAvailability beginFrame(double red, double green, double blue, double alpha = 1.0);
-	/* A pipeline of a `@gpu vertex` and a `@gpu pixel` function on the view's
-	 * device. `state` names the color target: the frame renderer's format()
-	 * once a frame has begun, for a surface may settle on another format than
-	 * it asked for. Passing the two functions by name gives the result the
-	 * refined type GPURenderPipeline<vertex, pixel> that draws need. */
+	/// A pipeline of a `@gpu vertex` and a `@gpu pixel` function on the view's
+	/// device. `state` names the color target: the frame renderer's format()
+	/// once a frame has begun, for a surface may settle on another format than
+	/// it asked for. Passing the two functions by name gives the result the
+	/// refined type GPURenderPipeline<vertex, pixel> that draws need.
 	GPURenderPipeline createPipeline(GPUVertexShader vertex, GPUPixelShader pixel, GPURenderState state);
+	/// Starts a bounded readback of a capturable frame from the view.
 	GPUReadback readback(int maximumPixels = 16777216);
-	/* Make the next frame capturable by readback(); see capture above. */
+	/// Make the next frame capturable by readback(); see capture above.
 	void requestCapture();
-	/* Opt into Extended Dynamic Range / high-bit-depth HDR presentation (e.g. RGBA16Float + Extended sRGB on macOS XDR).
-	 * Must be called before poll() initializes the surface renderer for swapchain format selection. */
+	/// Opt into Extended Dynamic Range / high-bit-depth HDR presentation (e.g. RGBA16Float + Extended sRGB on macOS XDR).
+	/// Must be called before poll() initializes the surface renderer for swapchain format selection.
 	void setExtendedDynamicRange(bool enabled);
-	/* True once the active surface renderer is configured with an HDR format (RGBA16Float or RGB10A2Unorm). */
+	/// True once the active surface renderer is configured with an HDR format (RGBA16Float or RGB10A2Unorm).
 	bool isHDR();
-	/* The display's linear EDR headroom: how far above 1.0 (SDR white) a
-	 * component can go now, and at most on this display. 1.0 on SDR displays
-	 * and on providers without EDR. */
+	/// The display's linear EDR headroom: how far above 1.0 (SDR white) a
+	/// component can go now, and at most on this display. 1.0 on SDR displays
+	/// and on providers without EDR.
 	double currentEdrHeadroom();
+	/// Maximum linear extended-range headroom for this display, or 1.0 on an SDR or unsupported provider.
 	double potentialEdrHeadroom();
 }

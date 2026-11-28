@@ -1,3 +1,5 @@
+//! Shapes text with an installed font and exposes glyph pixels and caret positions to the Linux UI provider.
+
 import Library.Core.Bytes;
 import Library.System.FileSystem.FileSystemHandles;
 import Library.UI.Fonts.IFontFace;
@@ -13,28 +15,63 @@ import ../../OpenType/SFNTDirectory.btrc;
 import ../../OpenType/WOFF2Font.btrc;
 import ../../OpenType/WOFFFont.btrc;
 
+/// Places a painted glyph bitmap at an offset within a shaped run.
 class SystemPaintedGlyph {
+	/// Rasterized glyph drawn at this position.
 	public FontGlyph glyph;
+	/// Horizontal position in the containing coordinate system.
 	public int x;
+	/// Vertical position in the containing coordinate system.
 	public int y;
 
+	/// Places a glyph's raster at the supplied ink-run offset.
 	public SystemPaintedGlyph(FontGlyph glyph, int x, int y) { self.glyph = glyph; self.x = x; self.y = y; }
 }
 
+/// Shaped text with line metrics, painted pixels and a mapping between caret positions and text bytes.
 class SystemInkRun {
+	/// Distance the text origin advances after the shaped run.
 	public double advance;
+	/// Distance from the baseline to the ascent line.
 	public double ascent;
+	/// Distance from the baseline to the descent line.
 	public double descent;
+	/// Vertical distance allocated to one line of text.
 	public double lineHeight;
+	/// Horizontal offset of the left edge.
 	public int left = 0;
+	/// Vertical offset of the top edge.
 	public int top = 0;
+	/// Width of the pixel data in backing pixels.
 	public int width = 0;
+	/// Height of the pixel data in backing pixels.
 	public int height = 0;
+	/// Rasterized pixels held by this object.
 	public OwnedBuffer<unsigned char>? pixels = null;
+	/// UTF-8 byte offsets at valid caret stops.
 	public Vector<int> caretBytes = [];
+	/// Horizontal positions corresponding to the caret byte offsets.
 	public Vector<double> caretPositions = [];
 }
 
+/// Shapes a line of UTF-8 text using an installed system font.
+///
+/// @example Find the advance of a shaped line
+/// ```btrc no-run
+/// #if defined(__linux__) && !defined(__ANDROID__)
+/// import Library.UI.Fonts.Linux.Fonts.SystemTextFont;
+/// import Library.UI.Fonts.Linux.Fonts.DefaultTextFont;
+/// #endif
+///
+/// int main() {
+/// #if defined(__linux__) && !defined(__ANDROID__)
+///     var face = SystemTextFont(DefaultTextFont.path(false), 16.0, 1.0);
+///     var line = face.shape("File", 200.0, 0);
+///     print(line.advance);
+/// #endif
+///     return 0;
+/// }
+/// ```
 class SystemTextFont {
 	private HintedTrueTypeFace outlines;
 	private bool desktopPositions;
@@ -43,6 +80,7 @@ class SystemTextFont {
 	private double scale;
 	private double descent;
 
+	/// Opens a system font by path at a logical size and backing scale.
 	public SystemTextFont(string path, double logicalSize, double scale, bool desktopPositions = false) {
 		self.desktopPositions = desktopPositions;
 		if (path == null || !(scale > 0.0 && scale <= 16.0 && logicalSize > 0.0 && logicalSize <= 512.0)) { throw "Invalid system font size"; }
@@ -131,6 +169,7 @@ class SystemTextFont {
 		}
 	}
 
+	/// Shapes the text with the selected face and returns its metrics, ink and caret stops.
 	public SystemInkRun shape(string text, double maximumWidth, int overflow) {
 		var run = self.layout.shape(text);
 		bool truncated = false;

@@ -1,57 +1,73 @@
+//! Validates native menu models and replays recorded menu choices without opening a window.
+
 import Library.Core.Collections.Vector;
 import Library.UI.Native.KeyChords;
 
+/// Distinguishes actions, separators and submenus in a native menu model.
 enum MenuItemKind {
 	MENU_ITEM_ACTION,
 	MENU_ITEM_SEPARATOR,
 	MENU_ITEM_SUBMENU
 };
 
-/* One row of a menu. An action's id is the caller's number for it, passed
- * back to IMenuHandler.menuItemChosen; it must be positive and unique in the
- * menu, submenus included. A key equivalent is shown beside the title and,
- * in a menu bar, triggers the item. */
+/// One row of a menu. An action's id is the caller's number for it, passed
+/// back to IMenuHandler.menuItemChosen; it must be positive and unique in the
+/// menu, submenus included. A key equivalent is shown beside the title and,
+/// in a menu bar, triggers the item.
 class MenuItem {
+	/// Discriminator identifying which form of this record is active.
 	public MenuItemKind kind;
+	/// Identifier used to distinguish this item from others in the model.
 	public int id;
+	/// Title shown to the user.
 	public string title;
+	/// Whether the item accepts input.
 	public bool enabled;
+	/// Whether the menu item displays a check mark.
 	public bool checked;
+	/// Keyboard equivalent displayed for the menu item.
 	public KeyChord? keyEquivalent;
+	/// Nested menu attached to this item, when present.
 	public Menu? submenu;
 
+	/// Creates a menu row with an action ID, enabled and checked state, optional shortcut and optional child menu.
 	public MenuItem(MenuItemKind kind, int id, string title, bool enabled = true, bool checked = false, KeyChord? keyEquivalent = null, Menu? submenu = null) {
 		self.kind = kind; self.id = id; self.title = title; self.enabled = enabled; self.checked = checked;
 		self.keyEquivalent = keyEquivalent; self.submenu = submenu;
 	}
 }
 
-/* A native menu's contents, built once and handed to GUI.showContextMenu or
- * GUI.setMenuBar, which copy it: later edits change nothing shown. */
+/// A native menu's contents, built once and handed to GUI.showContextMenu or
+/// GUI.setMenuBar, which copy it: later edits change nothing shown.
 class Menu {
+	/// Title shown to the user.
 	public string title;
+	/// Menu rows in display order.
 	public Vector<MenuItem> items = [];
 
+	/// Starts an empty menu with an optional visible title.
 	public Menu(string title = "") { self.title = title; }
 
+	/// Appends an action item to this menu.
 	public Menu add(int id, string title, bool enabled = true, bool checked = false, KeyChord? keyEquivalent = null) {
 		self.items.push(MenuItem(MENU_ITEM_ACTION, id, title, enabled, checked, keyEquivalent));
 		return self;
 	}
 
+	/// Appends a separator between adjacent menu items.
 	public Menu addSeparator() {
 		self.items.push(MenuItem(MENU_ITEM_SEPARATOR, 0, ""));
 		return self;
 	}
 
-	/* A nested menu, titled with the submenu's title. */
+	/// A nested menu, titled with the submenu's title.
 	public Menu addSubmenu(Menu submenu, bool enabled = true) {
 		if (submenu == null) { throw "Submenu is missing"; }
 		self.items.push(MenuItem(MENU_ITEM_SUBMENU, 0, submenu.title, enabled, false, null, submenu));
 		return self;
 	}
 
-	/* Every action's id, depth first. */
+	/// Every action's id, depth first.
 	public Vector<int> actionIds() {
 		Vector<int> ids = [];
 		self.collect(ids, 0);
@@ -67,10 +83,11 @@ class Menu {
 		}
 	}
 
+	/// Returns the greatest depth of the nested submenu tree.
 	class int maximumDepth() { return 8; }
 
-	/* Throws unless every action has a title and a positive id no other
-	 * action of the menu uses, and every submenu has a title. */
+	/// Throws unless every action has a title and a positive id no other
+	/// action of the menu uses, and every submenu has a title.
 	public void validate() {
 		var ids = self.actionIds();
 		for (int index = 0; index < ids.length; index++) {
@@ -93,23 +110,39 @@ class Menu {
 	}
 }
 
-/* An application's menus for its platform bar (GUI.hasSystemMenuBar()).
- * The provider adds the platform's own: on macOS the application menu
- * (Settings, when `settingsId` is positive, then Hide, Hide Others, Show All
- * and Quit) before these, and the Window menu after them. */
+/// An application's menus for its platform bar (GUI.hasSystemMenuBar()).
+/// The provider adds the platform's own: on macOS the application menu
+/// (Settings, when `settingsId` is positive, then Hide, Hide Others, Show All
+/// and Quit) before these, and the Window menu after them.
+///
+/// @example Build and validate an application menu
+/// ```btrc
+/// import Library.UI.Native.Menu;
+/// import Library.UI.Native.KeyChords;
+///
+/// var file = Menu("File").add(1, "Save", true, false, KeyChord.parse("Primary+S"));
+/// var bar = MenuBar("Editor").add(file);
+/// bar.validate();
+/// ```
 class MenuBar {
+	/// Name shown for the application's top-level menu.
 	public string applicationName;
+	/// Action identifier used for the application settings menu item.
 	public int settingsId;
+	/// Top-level menus in display order.
 	public Vector<Menu> menus = [];
 
+	/// Starts the application's menu bar and optionally reserves a settings action ID.
 	public MenuBar(string applicationName, int settingsId = 0) { self.applicationName = applicationName; self.settingsId = settingsId; }
 
+	/// Adds a top-level menu to the bar.
 	public MenuBar add(Menu menu) {
 		if (menu == null) { throw "Menu is missing"; }
 		self.menus.push(menu);
 		return self;
 	}
 
+	/// Checks the complete menu hierarchy before installing it in the native application.
 	public void validate() {
 		var all = Menu();
 		if (self.settingsId > 0) { all.add(self.settingsId, "Settings"); }
@@ -121,9 +154,12 @@ class MenuBar {
 	}
 }
 
-/* A chosen item arrives on the UI executor after its menu closes, never
- * inside native menu tracking. */
-interface IMenuHandler { void menuItemChosen(int id); }
+/// A chosen item arrives on the UI executor after its menu closes, never
+/// inside native menu tracking.
+interface IMenuHandler {
+	/// Receives the action ID selected during menu tracking.
+	void menuItemChosen(int id);
+}
 
 /// The allowed actions at presentation time. Native delivery and headless replay
 /// both use this snapshot, including the enabled state of every ancestor.
@@ -131,6 +167,7 @@ class MenuSelection {
 	private Vector<int> _actions = [];
 	private IMenuHandler? _handler;
 
+	/// Validates the menu and snapshots its eligible actions for delivery to the handler.
 	public MenuSelection(Menu menu, IMenuHandler handler) {
 		if (handler == null) { throw "A menu requires a handler"; }
 		menu.validate();
@@ -147,6 +184,7 @@ class MenuSelection {
 		}
 	}
 
+	/// Delivers an eligible action to the retained menu handler. Returns false after cancellation or for an unavailable action.
 	public bool choose(int id) {
 		var handler = self._handler;
 		if (handler == null || !self._actions.contains(id)) { return false; }
@@ -154,6 +192,7 @@ class MenuSelection {
 		return true;
 	}
 
+	/// Releases the handler and prevents further delivery from this menu presentation.
 	public void cancel() { self._handler = null; }
 }
 
@@ -162,14 +201,17 @@ class MenuSelection {
 class MenuRecording {
 	private Vector<int> _events = [];
 
+	/// Records a menu choice for replay.
 	public MenuRecording choose(int id) {
 		if (id <= 0) { throw "A recorded menu choice needs a positive id"; }
 		self._events.push(id);
 		return self;
 	}
 
+	/// Records dismissal without selecting an action.
 	public MenuRecording dismiss() { self._events.push(0); return self; }
 
+	/// Replays the recorded menu selection into the supplied handler.
 	public int replay(Menu menu, IMenuHandler handler, bool bar = false) {
 		var selection = MenuSelection(menu, handler);
 		int delivered = 0;

@@ -1,20 +1,44 @@
+//! Sizes and scrolls content in native views and reports the visible rectangle to scoped observers.
+
 import Library.Interop.Callback;
 import Library.UI.Native.ControlEvents;
 import Library.UI.Native.IContainer;
 
-/* Child positions and scroll offsets count logical points from the document's
- * top-left. Native scrolling owns wheel tracking and clips the document.
- * Both axes clamp to the document. visibleRect intersects the full viewport
- * with the document before safe-area/IME insets. scrollTo preserves x; the
- * original double offset methods project the vertical axis. */
+/// Child positions and scroll offsets count logical points from the document's
+/// top-left. Native scrolling owns wheel tracking and clips the document.
+/// Both axes clamp to the document. visibleRect intersects the full viewport
+/// with the document before safe-area/IME insets. scrollTo preserves x; the
+/// original double offset methods project the vertical axis.
+///
+/// @example Set a scrollable content extent
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var scroll = GUI.createScrollView();
+/// scroll.setContentSize(400.0, 900.0);
+/// scroll.scrollTo(120.0);
+/// GUI.close();
+/// ```
 interface IScrollView extends IContainer {
+	/// Scroll position at the time of delivery.
 	ScrollOffset offset();
+	/// Rectangle of content visible at that scroll position.
 	ScrollRect visibleRect();
+	/// Scrolls the content to the supplied two-dimensional logical offset.
 	void scrollToOffset(ScrollOffset offset);
+	/// Registers a scoped receiver for scroll position and visible-region changes.
 	ICallbackRegistration onOffsetChanged(IScrollControlEventHandler handler, CallbackScope owner);
+	/// Sets the content dimensions in logical units.
 	void setContentSize(double width, double height);
+	/// Returns the content's vertical scroll offset.
 	double scrollOffset();
+	/// Scrolls vertically to the supplied offset.
 	void scrollTo(double offset);
 }
 
-interface IScrollControlEventHandler { void scrollEvent(ScrollControlEvent event); }
+/// Receives offset changes and visible bounds after native scrolling.
+interface IScrollControlEventHandler {
+	/// Receives the offset and visible rectangle captured for a scroll event.
+	void scrollEvent(ScrollControlEvent event);
+}

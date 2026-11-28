@@ -1,3 +1,5 @@
+//! Recognizes pan, pinch, rotation and swipe gestures from touch frames.
+
 import Library.Core.Collections.Vector;
 import Library.Core.Math;
 import Library.UI.Native.App;
@@ -39,24 +41,40 @@ import Library.UI.Native.IView;
  * fingers stay with the application: pinch, rotation and two-finger scrolling
  * arrive both as touches and as the magnify and scroll events. */
 
-/* A recognizer sees every frame of one touch stream. */
+/// A recognizer sees every frame of one touch stream.
 interface ITouchGestureRecognizer {
+	/// Feeds a native touch frame into the recognizer.
 	void touches(AppTouchEvent event);
-	/* Forget a gesture in progress without reporting it. */
+	/// Forget a gesture in progress without reporting it.
 	void reset();
 }
 
-/* The active touches of one frame, reduced to what gestures measure. */
+/// The active touches of one frame, reduced to what gestures measure.
+///
+/// @example Measure an active touch cluster
+/// ```btrc
+/// import Library.UI.Native.TouchGestures;
+/// import Library.UI.Native.App;
+///
+/// var point = AppTouch(1LL, APP_TOUCH_BEGAN, 0.5, 0.5, 50.0, 50.0);
+/// var frame = AppTouchEvent(1.0, [point], 100.0, 100.0);
+/// if (TouchCluster.of(frame).count() != 1) { return 1; }
+/// ```
 class TouchCluster {
 	private AppTouchGesture? _gesture;
 	private int _count = 0;
+	/// Touch samples included in the current frame.
 	public Vector<AppTouch> touches = [];
+	/// Horizontal center of the active fingers.
 	public double centroidX = 0.0;
+	/// Vertical center of the active fingers.
 	public double centroidY = 0.0;
-	/* Mean distance of the touches from their centroid, in points. */
+	/// Mean distance of the touches from their centroid, in points.
 	public double spread = 0.0;
+	/// Time assigned to the input sample by the provider.
 	public double timestamp = 0.0;
 
+	/// Builds a cluster from the active contacts in a touch frame.
 	class TouchCluster of(AppTouchEvent event) {
 		var cluster = TouchCluster();
 		cluster.timestamp = event.timestamp;
@@ -82,16 +100,19 @@ class TouchCluster {
 		return cluster;
 	}
 
+	/// Computes the Euclidean length of a two-dimensional displacement.
 	class double length(double x, double y) { return Math.sqrtDouble(x * x + y * y); }
 
+	/// Number of contacts represented by this cluster.
 	public int count() { return self._count; }
 
+	/// Returns the contact with the given ID, or null if absent.
 	public AppTouch? find(long long id) {
 		for touch in self.touches { if (touch.id == id) { return touch; } }
 		return null;
 	}
 
-	/* The same fingers, whatever their order. */
+	/// The same fingers, whatever their order.
 	public bool sameTouches(TouchCluster other) {
 		var gesture = self._gesture;
 		var before = other._gesture;
@@ -101,9 +122,9 @@ class TouchCluster {
 		return true;
 	}
 
-	/* The mean turn of each touch around the centroid since `previous`, in
-	 * radians, counterclockwise on screen positive. Zero unless both frames
-	 * hold the same two or more touches. */
+	/// The mean turn of each touch around the centroid since `previous`, in
+	/// radians, counterclockwise on screen positive. Zero unless both frames
+	/// hold the same two or more touches.
 	public double rotationSince(TouchCluster previous) {
 		var gesture = self._gesture;
 		var before = previous._gesture;
@@ -127,6 +148,7 @@ class TouchCluster {
 		return counted == 0 ? 0.0 : total / (double)counted;
 	}
 
+	/// Normalizes an angular difference across the rotation wraparound.
 	class double wrap(double angle) {
 		double pi = Math.PIDouble();
 		while (angle > pi) { angle -= 2.0 * pi; }
@@ -135,16 +157,20 @@ class TouchCluster {
 	}
 }
 
-/* Rate of change of one measurement over its most recent samples. */
+/// Rate of change of one measurement over its most recent samples.
 class TouchVelocity {
+	/// Duration of the velocity sample window.
 	public double window = 0.1;
 	private Vector<double> _times = [];
 	private Vector<double> _values = [];
 
+	/// Creates a velocity estimator for the given sample window in seconds.
 	public TouchVelocity(double window = 0.1) { self.window = window; }
 
+	/// Discards the retained velocity samples.
 	public void reset() { self._times.clear(); self._values.clear(); }
 
+	/// Adds a timestamped position sample for velocity estimation.
 	public void add(double timestamp, double value) {
 		self._times.push(timestamp);
 		self._values.push(value);
@@ -154,8 +180,8 @@ class TouchVelocity {
 		}
 	}
 
-	/* Units per second as of `now`; zero once the newest sample is older
-	 * than the window, or with fewer than two samples. */
+	/// Units per second as of `now`; zero once the newest sample is older
+	/// than the window, or with fewer than two samples.
 	public double perSecond(double now) {
 		int count = self._times.length;
 		if (count < 2) { return 0.0; }
@@ -167,6 +193,7 @@ class TouchVelocity {
 	}
 }
 
+/// Internal progress of a touch recognizer across successive input frames.
 enum TouchGestureState {
 	TOUCH_GESTURE_IDLE,
 	TOUCH_GESTURE_POSSIBLE,
@@ -174,51 +201,67 @@ enum TouchGestureState {
 	TOUCH_GESTURE_DONE
 };
 
-/* Delivers every frame to every recognizer, so they run at the same time. */
+/// Delivers every frame to every recognizer, so they run at the same time.
 class TouchGestureSet implements IViewTouchHandler, IViewTouchGestureHandler {
 	private Vector<ITouchGestureRecognizer> _recognizers = [];
 
+	/// Adds a recognizer to the set receiving touch frames.
 	public TouchGestureSet add(ITouchGestureRecognizer recognizer) {
 		if (recognizer == null) { throw "Touch gesture recognizer is missing"; }
 		self._recognizers.push(recognizer);
 		return self;
 	}
 
+	/// Number of registered touch recognizers.
 	public int recognizerCount() { return self._recognizers.length; }
 
-	/* Takes the whole stream, so the view keeps it from begin to end. */
+	/// Takes the whole stream, so the view keeps it from begin to end.
 	public bool touches(AppTouchEvent event) {
 		for recognizer in self._recognizers { recognizer.touches(event); }
 		return true;
 	}
 
+	/// Dispatches a provider-recognized gesture through the gesture set.
 	public bool touchGesture(AppTouchEvent event) { return self.touches(event); }
 
+	/// Resets each registered recognizer's tracking state.
 	public void reset() { for recognizer in self._recognizers { recognizer.reset(); } }
 }
 
+/// Recognized change in finger separation around a touch centroid.
 class PinchGesture {
+	/// Current phase of the input or control interaction.
 	public AppGesturePhase phase;
+	/// Number of fingers participating in the gesture.
 	public int fingers;
-	/* Spread relative to the spread when the fingers came down. */
+	/// Spread relative to the spread when the fingers came down.
 	public double scale;
+	/// Horizontal center of the active fingers.
 	public double centroidX;
+	/// Vertical center of the active fingers.
 	public double centroidY;
-	/* Scale per second. */
+	/// Scale per second.
 	public double velocity;
+	/// Time assigned to the input sample by the provider.
 	public double timestamp;
 
+	/// Captures pinch scale, centroid and velocity at one point in the gesture.
 	public PinchGesture(AppGesturePhase phase, int fingers, double scale, double centroidX, double centroidY, double velocity, double timestamp) {
 		self.phase = phase; self.fingers = fingers; self.scale = scale;
 		self.centroidX = centroidX; self.centroidY = centroidY; self.velocity = velocity; self.timestamp = timestamp;
 	}
 }
 
-interface IPinchGestureHandler { void pinch(PinchGesture gesture); }
+/// Receives pinch updates with scale, phase and centroid.
+interface IPinchGestureHandler {
+	/// Receives a pinch update from the recognizer.
+	void pinch(PinchGesture gesture);
+}
 
-/* Fingers moving apart or together. Begins when the scale has changed by
- * `minimumScaleChange` (a fraction of the starting spread). */
+/// Fingers moving apart or together. Begins when the scale has changed by
+/// `minimumScaleChange` (a fraction of the starting spread).
 class PinchGestureRecognizer implements ITouchGestureRecognizer {
+	/// Change in finger separation required to recognize a pinch.
 	public double minimumScaleChange = 0.05;
 	private IPinchGestureHandler _handler;
 	private int _fingers;
@@ -227,14 +270,17 @@ class PinchGestureRecognizer implements ITouchGestureRecognizer {
 	private double _scale = 1.0;
 	private TouchVelocity _velocity = TouchVelocity();
 
+	/// Tracks a pinch with the requested finger count and delivers updates to the handler.
 	public PinchGestureRecognizer(IPinchGestureHandler handler, int fingers = 2) {
 		if (handler == null) { throw "Pinch recognizer requires a handler"; }
 		if (fingers < 2 || fingers > 10) { throw "A pinch takes between 2 and 10 fingers"; }
 		self._handler = handler; self._fingers = fingers;
 	}
 
+	/// Reports whether this recognizer has an active gesture.
 	public bool isActive() { return self._state == TOUCH_GESTURE_ACTIVE; }
 
+	/// Discards the recognizer's current contacts and gesture progress.
 	public void reset() { self._state = TOUCH_GESTURE_IDLE; self._scale = 1.0; self._velocity.reset(); self._previous = TouchCluster(); }
 
 	private void report(AppGesturePhase phase, double timestamp) {
@@ -247,6 +293,7 @@ class PinchGestureRecognizer implements ITouchGestureRecognizer {
 		self._state = lifted ? TOUCH_GESTURE_IDLE : TOUCH_GESTURE_DONE;
 	}
 
+	/// Processes the latest touch frame and reports whether the recognizer consumed it.
 	public void touches(AppTouchEvent event) {
 		var cluster = TouchCluster.of(event);
 		int count = cluster.count();
@@ -278,21 +325,32 @@ class PinchGestureRecognizer implements ITouchGestureRecognizer {
 	}
 }
 
+/// Recognized translation and velocity of a touch cluster.
 class PanGesture {
+	/// Current phase of the input or control interaction.
 	public AppGesturePhase phase;
+	/// Number of fingers participating in the gesture.
 	public int fingers;
-	/* Centroid travel since the gesture's fingers came down, in points. */
+	/// Centroid travel since the gesture's fingers came down, in points.
 	public double translationX;
+	/// Vertical displacement since the gesture began.
 	public double translationY;
+	/// Horizontal center of the active fingers.
 	public double centroidX;
+	/// Vertical center of the active fingers.
 	public double centroidY;
-	/* Points per second. */
+	/// Points per second.
 	public double velocityX;
+	/// Vertical component of gesture velocity.
 	public double velocityY;
+	/// Width of the touch surface used to interpret coordinates.
 	public double surfaceWidth;
+	/// Height of the touch surface used to interpret coordinates.
 	public double surfaceHeight;
+	/// Time assigned to the input sample by the provider.
 	public double timestamp;
 
+	/// Captures translation, centroid, velocity and surface dimensions at one point in a pan.
 	public PanGesture(AppGesturePhase phase, int fingers, double translationX, double translationY, double centroidX, double centroidY, double velocityX, double velocityY, double surfaceWidth, double surfaceHeight, double timestamp) {
 		self.phase = phase; self.fingers = fingers; self.translationX = translationX; self.translationY = translationY;
 		self.centroidX = centroidX; self.centroidY = centroidY; self.velocityX = velocityX; self.velocityY = velocityY;
@@ -300,12 +358,17 @@ class PanGesture {
 	}
 }
 
-interface IPanGestureHandler { void pan(PanGesture gesture); }
+/// Receives pan updates with translation, centroid and velocity.
+interface IPanGestureHandler {
+	/// Receives a pan update from the recognizer.
+	void pan(PanGesture gesture);
+}
 
-/* The centroid of `minimumFingers` to `maximumFingers` fingers moving
- * together. A finger joining or lifting inside the range moves the
- * reference, never the translation. Begins after `slop` points. */
+/// The centroid of `minimumFingers` to `maximumFingers` fingers moving
+/// together. A finger joining or lifting inside the range moves the
+/// reference, never the translation. Begins after `slop` points.
 class PanGestureRecognizer implements ITouchGestureRecognizer {
+	/// Movement tolerated before recognizing a pan.
 	public double slop = 6.0;
 	private IPanGestureHandler _handler;
 	private int _minimum;
@@ -319,6 +382,7 @@ class PanGestureRecognizer implements ITouchGestureRecognizer {
 	private TouchVelocity _velocityX = TouchVelocity();
 	private TouchVelocity _velocityY = TouchVelocity();
 
+	/// Tracks panning with the specified range of finger counts and delivers updates to the handler.
 	public PanGestureRecognizer(IPanGestureHandler handler, int minimumFingers = 1, int maximumFingers = 0) {
 		if (handler == null) { throw "Pan recognizer requires a handler"; }
 		int maximum = maximumFingers == 0 ? minimumFingers : maximumFingers;
@@ -326,8 +390,10 @@ class PanGestureRecognizer implements ITouchGestureRecognizer {
 		self._handler = handler; self._minimum = minimumFingers; self._maximum = maximum;
 	}
 
+	/// Reports whether this recognizer has an active gesture.
 	public bool isActive() { return self._state == TOUCH_GESTURE_ACTIVE; }
 
+	/// Discards the recognizer's current contacts and gesture progress.
 	public void reset() {
 		self._state = TOUCH_GESTURE_IDLE; self._translationX = 0.0; self._translationY = 0.0;
 		self._velocityX.reset(); self._velocityY.reset(); self._previous = TouchCluster();
@@ -345,6 +411,7 @@ class PanGestureRecognizer implements ITouchGestureRecognizer {
 		self._state = lifted ? TOUCH_GESTURE_IDLE : TOUCH_GESTURE_DONE;
 	}
 
+	/// Processes the latest touch frame and reports whether the recognizer consumed it.
 	public void touches(AppTouchEvent event) {
 		var cluster = TouchCluster.of(event);
 		int count = cluster.count();
@@ -381,28 +448,40 @@ class PanGestureRecognizer implements ITouchGestureRecognizer {
 	}
 }
 
+/// Recognized rotation of a touch cluster around its centroid.
 class RotateGesture {
+	/// Current phase of the input or control interaction.
 	public AppGesturePhase phase;
+	/// Number of fingers participating in the gesture.
 	public int fingers;
-	/* Radians since the fingers came down, counterclockwise on screen positive. */
+	/// Radians since the fingers came down, counterclockwise on screen positive.
 	public double rotation;
+	/// Horizontal center of the active fingers.
 	public double centroidX;
+	/// Vertical center of the active fingers.
 	public double centroidY;
-	/* Radians per second. */
+	/// Radians per second.
 	public double velocity;
+	/// Time assigned to the input sample by the provider.
 	public double timestamp;
 
+	/// Captures angular displacement, centroid and angular velocity at a timestamp.
 	public RotateGesture(AppGesturePhase phase, int fingers, double rotation, double centroidX, double centroidY, double velocity, double timestamp) {
 		self.phase = phase; self.fingers = fingers; self.rotation = rotation;
 		self.centroidX = centroidX; self.centroidY = centroidY; self.velocity = velocity; self.timestamp = timestamp;
 	}
 }
 
-interface IRotateGestureHandler { void rotate(RotateGesture gesture); }
+/// Receives rotation updates from the registered gesture recognizer.
+interface IRotateGestureHandler {
+	/// Receives a rotation update from the recognizer.
+	void rotate(RotateGesture gesture);
+}
 
-/* Fingers turning around their centroid. Begins after `minimumRotation`
- * radians. */
+/// Fingers turning around their centroid. Begins after `minimumRotation`
+/// radians.
 class RotateGestureRecognizer implements ITouchGestureRecognizer {
+	/// Angular change required before recognizing rotation.
 	public double minimumRotation = 0.12;
 	private IRotateGestureHandler _handler;
 	private int _fingers;
@@ -411,14 +490,17 @@ class RotateGestureRecognizer implements ITouchGestureRecognizer {
 	private double _rotation = 0.0;
 	private TouchVelocity _velocity = TouchVelocity();
 
+	/// Tracks rotation for the configured finger count and delivers updates to the handler.
 	public RotateGestureRecognizer(IRotateGestureHandler handler, int fingers = 2) {
 		if (handler == null) { throw "Rotate recognizer requires a handler"; }
 		if (fingers < 2 || fingers > 10) { throw "A rotation takes between 2 and 10 fingers"; }
 		self._handler = handler; self._fingers = fingers;
 	}
 
+	/// Reports whether this recognizer has an active gesture.
 	public bool isActive() { return self._state == TOUCH_GESTURE_ACTIVE; }
 
+	/// Discards the recognizer's current contacts and gesture progress.
 	public void reset() { self._state = TOUCH_GESTURE_IDLE; self._rotation = 0.0; self._velocity.reset(); self._previous = TouchCluster(); }
 
 	private void report(AppGesturePhase phase, double timestamp) {
@@ -431,6 +513,7 @@ class RotateGestureRecognizer implements ITouchGestureRecognizer {
 		self._state = lifted ? TOUCH_GESTURE_IDLE : TOUCH_GESTURE_DONE;
 	}
 
+	/// Processes the latest touch frame and reports whether the recognizer consumed it.
 	public void touches(AppTouchEvent event) {
 		var cluster = TouchCluster.of(event);
 		int count = cluster.count();
@@ -460,7 +543,7 @@ class RotateGestureRecognizer implements ITouchGestureRecognizer {
 	}
 }
 
-/* Bits, so a recognizer can accept several directions. */
+/// Bits, so a recognizer can accept several directions.
 enum SwipeDirection {
 	SWIPE_LEFT = 1,
 	SWIPE_RIGHT = 2,
@@ -468,31 +551,44 @@ enum SwipeDirection {
 	SWIPE_DOWN = 8
 };
 
-/* A discrete gesture: reported once, when recognized. */
+/// A discrete gesture: reported once, when recognized.
 class SwipeGesture {
+	/// Recognized direction of travel.
 	public SwipeDirection direction;
+	/// Number of fingers participating in the gesture.
 	public int fingers;
-	/* Points per second at recognition. */
+	/// Points per second at recognition.
 	public double velocityX;
+	/// Vertical component of gesture velocity.
 	public double velocityY;
+	/// Time assigned to the input sample by the provider.
 	public double timestamp;
 
+	/// Captures the recognized swipe direction, finger count and terminal velocity.
 	public SwipeGesture(SwipeDirection direction, int fingers, double velocityX, double velocityY, double timestamp) {
 		self.direction = direction; self.fingers = fingers; self.velocityX = velocityX; self.velocityY = velocityY; self.timestamp = timestamp;
 	}
 }
 
-interface ISwipeGestureHandler { void swipe(SwipeGesture gesture); }
+/// Receives completed swipe gestures and their direction.
+interface ISwipeGestureHandler {
+	/// Receives a directional swipe from the recognizer.
+	void swipe(SwipeGesture gesture);
+}
 
-/* `fingers` fingers moving quickly along one axis. Recognized once the
- * centroid has covered `minimumDistance` points along a direction in
- * `directions` (a mask of SwipeDirection bits), at least `axisRatio` times
- * its travel across that axis, at `minimumSpeed` points per second or more,
- * within `maximumDuration` seconds of the fingers coming down. */
+/// `fingers` fingers moving quickly along one axis. Recognized once the
+/// centroid has covered `minimumDistance` points along a direction in
+/// `directions` (a mask of SwipeDirection bits), at least `axisRatio` times
+/// its travel across that axis, at `minimumSpeed` points per second or more,
+/// within `maximumDuration` seconds of the fingers coming down.
 class SwipeGestureRecognizer implements ITouchGestureRecognizer {
+	/// Minimum travel required for a swipe.
 	public double minimumDistance = 30.0;
+	/// Minimum velocity required for a swipe.
 	public double minimumSpeed = 150.0;
+	/// Longest gesture duration that qualifies as a swipe.
 	public double maximumDuration = 0.5;
+	/// Minimum dominance of the major movement axis for a directional swipe.
 	public double axisRatio = 2.0;
 	private ISwipeGestureHandler _handler;
 	private int _fingers;
@@ -505,6 +601,7 @@ class SwipeGestureRecognizer implements ITouchGestureRecognizer {
 	private TouchVelocity _velocityX = TouchVelocity();
 	private TouchVelocity _velocityY = TouchVelocity();
 
+	/// Recognizes the requested finger count and direction mask before delivering a swipe.
 	public SwipeGestureRecognizer(ISwipeGestureHandler handler, int fingers, int directions = 15) {
 		if (handler == null) { throw "Swipe recognizer requires a handler"; }
 		if (fingers < 1 || fingers > 10) { throw "A swipe takes between 1 and 10 fingers"; }
@@ -512,6 +609,7 @@ class SwipeGestureRecognizer implements ITouchGestureRecognizer {
 		self._handler = handler; self._fingers = fingers; self._directions = directions;
 	}
 
+	/// Discards the recognizer's current contacts and gesture progress.
 	public void reset() { self._state = TOUCH_GESTURE_IDLE; self._travelX = 0.0; self._travelY = 0.0; self._velocityX.reset(); self._velocityY.reset(); self._previous = TouchCluster(); }
 
 	/* The SwipeDirection bit the travel so far makes, or 0. */
@@ -523,6 +621,7 @@ class SwipeGestureRecognizer implements ITouchGestureRecognizer {
 		return 0;
 	}
 
+	/// Processes the latest touch frame and reports whether the recognizer consumed it.
 	public void touches(AppTouchEvent event) {
 		var cluster = TouchCluster.of(event);
 		int count = cluster.count();

@@ -1,3 +1,5 @@
+//! Application event-loop, host and publication contracts. UI work runs on the application executor.
+
 import Library.Interop.Callback;
 import Library.Media.Image;
 import Library.UI.Native.App;
@@ -19,12 +21,14 @@ import Library.UI.Native.ISelect;
 import Library.UI.Native.IScrollView;
 import Library.UI.Native.IGrid;
 
+/// Determines how the application handles queued work while suspended.
 enum WorkSuspensionPolicy {
 	WORK_SUSPENSION_CANCEL,
 	WORK_SUSPENSION_DEFER,
 	WORK_SUSPENSION_REPLACE
 };
 
+/// Result of submitting a payload to the application's bounded publication queue.
 enum PublishOutcome {
 	PUBLISH_ACCEPTED,
 	PUBLISH_REPLACED,
@@ -37,6 +41,7 @@ enum PublishOutcome {
 	PUBLISH_WAKE_FAILED
 };
 
+/// Result of requesting cancellation of an application publisher.
 enum PublishCancelOutcome {
 	PUBLISH_CANCEL_REQUESTED,
 	PUBLISH_CANCEL_ALREADY_TERMINAL,
@@ -44,89 +49,157 @@ enum PublishCancelOutcome {
 	PUBLISH_CANCEL_CLOSED
 };
 
+/// Publication payload and sequence observed by a UI-executor receiver.
 class ApplicationPublication {
+	/// Generation used to discard events from a previous lifetime.
 	public long long generation;
+	/// Sequence number used to order delivered snapshots.
 	public long long sequence;
+	/// Key used to replace previously queued work in the same group.
 	public long long replacementKey;
+	/// Application-defined integer delivered to the publication handler.
 	public long long payload;
 }
 
-/* UI-executor work, never inline. Worker-thread publication is a separate
- * capability; post() requires the application's creating UI thread. Accepted
- * work requires running the loop, even when quit abandons its domain delivery.
- * Capacity includes admitted calls; overflow rejects the new submission. */
-interface IApplicationWork { void run(); }
+/// UI-executor work, never inline. Worker-thread publication is a separate
+/// capability; post() requires the application's creating UI thread. Accepted
+/// work requires running the loop, even when quit abandons its domain delivery.
+/// Capacity includes admitted calls; overflow rejects the new submission.
+///
+/// @example Post work to the UI executor
+/// ```btrc no-run
+/// import Library.UI.Native.IApplication;
+/// import Library.UI.Native.Native;
+///
+/// class QuitAfterSetup implements IApplicationWork {
+///     public void run() { GUI.requestQuit(); }
+/// }
+///
+/// int main() {
+///     GUI.initialize();
+///     GUI.post(QuitAfterSetup());
+///     GUI.run();
+///     return 0;
+/// }
+/// ```
+interface IApplicationWork {
+	/// Runs the scheduled work on the application's UI executor.
+	void run();
+}
 
-/* The application owns windows and its UI executor. run() enters the native
- * loop and returns only after shutdown. requestQuit() is nonblocking: native
- * callbacks finish before owned windows are torn down. Native quit coordinates
- * window decisions before irreversible requestQuit. post defers during
- * suspension; postAfter uses a monotonic deadline and fires once after resume.
- * Close seals ingress, never joins workers or nests a pump. isRunning includes
- * an attached host; run rejects an already host-attached application. */
+/// The application owns windows and its UI executor. run() enters the native
+/// loop and returns only after shutdown. requestQuit() is nonblocking: native
+/// callbacks finish before owned windows are torn down. Native quit coordinates
+/// window decisions before irreversible requestQuit. post defers during
+/// suspension; postAfter uses a monotonic deadline and fires once after resume.
+/// Close seals ingress, never joins workers or nests a pump. isRunning includes
+/// an attached host; run rejects an already host-attached application.
 interface IApplication {
+	/// Creates a bounded publisher that delivers snapshots through the handler and callback scope.
 	IApplicationPublisher createPublisher(int capacity, IApplicationPublicationHandler handler, CallbackScope owner);
+	/// Queues work with a delay in seconds, suspension policy and replacement key.
 	ICallbackRegistration? schedule(IApplicationWork work, double delaySeconds, WorkSuspensionPolicy policy, long long replacementKey);
+	/// Binds an external host to the application executor under the supplied callback scope.
 	IApplicationHostAttachment attachHost(IApplicationHost host, CallbackScope owner);
+	/// Creates an application-owned native window at the requested logical content size.
 	IWindow createWindow(string title, double width, double height);
-	/* View factories. Each view is owned by this application until closed
-	 * and is torn down with it; every provider implements the same set. */
+	/// View factories. Each view is owned by this application until closed
+	/// and is torn down with it; every provider implements the same set.
 	IButton createButton(string title);
+	/// Creates an editable native text field with an initial value and placeholder.
 	ITextField createTextField(string text, string placeholder);
+	/// Creates an empty container whose children can be attached or reordered.
 	IContainer createContainer();
+	/// Creates a horizontal stack with logical spacing between children.
 	IStack createRow(double spacing);
+	/// Creates a vertical stack with logical spacing between children.
 	IStack createColumn(double spacing);
+	/// Creates a GPU presentation view. Request capture when subsequent frames must support readback.
 	IGPUView createGPUView(bool capture);
+	/// Creates a native label initialized with the supplied text.
 	ILabel createLabel(string text);
+	/// Creates a view that displays decoded pixels or a platform image handle.
 	IImageView createImageView();
+	/// Creates a panel with the given background fill and corner radius.
 	IPanel createPanel(RGBA fill, double radius);
+	/// Creates an indeterminate progress indicator owned by the application.
 	IProgressIndicator createProgressIndicator();
+	/// Creates a level indicator with warning and critical thresholds.
 	ILevelIndicator createLevelIndicator(double warning, double critical);
+	/// Creates a native slider over the inclusive range, with optional discrete intervals.
 	ISlider createSlider(double minimum, double maximum, int intervals);
+	/// Creates a native selection control with an initially empty option model.
 	ISelect createSelect();
+	/// Creates a view that scrolls attached content within its viewport.
 	IScrollView createScrollView();
+	/// Creates a native layout grid with the requested dimensions and spacing.
 	IGrid createGrid(int columns, int rows, double columnSpacing, double rowSpacing);
-	/* The modifier keys held now, whatever event is being handled. */
+	/// The modifier keys held now, whatever event is being handled.
 	AppKeyModifiers modifierState();
 	/// The installed application menu uses the system bar on macOS and iPad,
 	/// the window bar on Windows and Wayland, and the activity options menu on Android.
 	/// Context-menu coordinates are view-local. Choices run on the UI executor
 	/// after native tracking. Cancelling the registration drops queued choices.
 	bool hasSystemMenuBar();
+	/// Reports whether the installed provider can present native context menus.
 	bool hasNativeContextMenus();
+	/// Installs an application menu and registers its action handler for the supplied callback scope.
 	ICallbackRegistration setMenuBar(MenuBar bar, IMenuHandler handler, CallbackScope owner);
+	/// Presents a menu at view-local coordinates and registers the handler for the resulting selection.
 	ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner);
+	/// Queues work for a later turn on the application UI executor.
 	void post(IApplicationWork work);
-	/* UI-thread, never inline. Delayed work shares the application capacity,
-	 * may run later than its delay, and is canceled by application shutdown.
-	 * Canceling the returned alias releases work without waiting for the delay. */
+	/// UI-thread, never inline. Delayed work shares the application capacity,
+	/// may run later than its delay, and is canceled by application shutdown.
+	/// Canceling the returned alias releases work without waiting for the delay.
 	ICallbackRegistration postAfter(double delaySeconds, IApplicationWork work);
+	/// Reports whether the application's event loop is running.
 	bool isRunning();
+	/// Runs the native application event loop until termination.
 	void run();
+	/// Asks the application's event loop to exit.
 	void requestQuit();
+	/// Starts closing the application and returns the current callback cancellation state.
 	CallbackCancellation close();
+	/// Returns the current completion state of pending native teardown.
 	CallbackCancellation pollClose();
 }
 
-/* Any-thread ingress: plain identity records, never inline receiver delivery.
- * The UI owner retains this publisher until producers and cancellation drain. */
+/// Any-thread ingress: plain identity records, never inline receiver delivery.
+/// The UI owner retains this publisher until producers and cancellation drain.
 interface IApplicationPublisher extends ICallbackRegistration {
+	/// Attempts to enqueue the generation and sequence with the supplied suspension policy. Inspect the outcome for capacity, lifetime and wake failures.
+	///
+	/// @param generation positive lifetime identifier
+	/// @param sequence positive sequence that advances within this generation
+	/// @param replacementKey positive key for replaceable work, or zero for a nonreplaceable slot
+	/// @param payload application-defined value delivered to the handler
+	/// @returns an acceptance, replacement, stale, capacity, cancellation or failure outcome
 	PublishOutcome tryPublish(long long generation, long long sequence, WorkSuspensionPolicy suspension, long long replacementKey, long long payload);
+	/// Requests cancellation of a generation and sequence and reports its disposition.
 	PublishCancelOutcome requestCancel(long long generation, long long sequence);
 }
 
-interface IApplicationPublicationHandler { void deliver(ApplicationPublication publication); }
+/// Receives published snapshots on the application executor.
+interface IApplicationPublicationHandler {
+	/// Receives an accepted publication on the UI executor.
+	void deliver(ApplicationPublication publication);
+}
 
-/* Provisional host link. requestTurn is any-thread and coalesced; scheduleTurn
- * runs on the UI executor, replaces the deadline, and uses zero to disarm. */
+/// Provisional host link. requestTurn is any-thread and coalesced; scheduleTurn
+/// runs on the UI executor, replaces the deadline, and uses zero to disarm.
 interface IApplicationHost {
+	/// Requests a turn of the hosted application executor.
 	bool requestTurn();
+	/// Requests a host turn at the absolute monotonic deadline in nanoseconds.
 	void scheduleTurn(unsigned long long monotonicDeadlineNs);
 }
 
-/* One bounded nonblocking turn; no nested loop or exception escapes the host.
- * Cancellation seals ingress and completes only after native delivery drains. */
+/// One bounded nonblocking turn; no nested loop or exception escapes the host.
+/// Cancellation seals ingress and completes only after native delivery drains.
 interface IApplicationHostAttachment extends ICallbackRegistration {
+	/// Services one turn of pending application work on the UI thread.
 	void serviceTurn();
+	/// Publishes a change in application activity to the attached executor.
 	void transition(ApplicationActivity activity);
 }

@@ -1,8 +1,9 @@
+//! Portable native input records and provider-reported touch capabilities for the user-interface executor.
+
 import Library.Core.Collections.Vector;
 
-/* Portable input-event and application-error values. Native application
- * lifecycle and windows are owned by Library.UI.Native. */
-
+/// Portable input-event and application-error values. Native application
+/// lifecycle and windows are owned by Library.UI.Native.
 enum AppErrorCode {
 	APP_ERROR_INVALID_ARGUMENT = 1,
 	APP_ERROR_NOT_MAIN_THREAD = 2,
@@ -10,22 +11,32 @@ enum AppErrorCode {
 	APP_ERROR_INTERNAL = 4
 };
 
+/// Platform-independent UI error code and a message supplied by the provider.
 class AppError {
+	/// Machine-readable code for this result.
 	public AppErrorCode code;
+	/// Readable diagnostic supplied with the result.
 	public string message;
 
+	/// Pairs the portable error code with the provider's message.
 	public AppError(AppErrorCode code, string message) {
 		self.code = code;
 		self.message = message;
 	}
 }
 
+/// Snapshot of the modifiers held during a native input event.
 class AppKeyModifiers {
+	/// Whether Shift was held.
 	public bool shift;
+	/// Whether Control was held.
 	public bool control;
+	/// Whether Alt or Option was held.
 	public bool alt;
+	/// Command invoked when the tray row is activated.
 	public bool command;
 
+	/// Captures which of Shift, Control, Alt and Command are held.
 	public AppKeyModifiers(bool shift, bool control, bool alt, bool command) {
 		self.shift = shift;
 		self.control = control;
@@ -34,6 +45,7 @@ class AppKeyModifiers {
 	}
 }
 
+/// Describes the phase of a native pointer interaction.
 enum AppPointerAction {
 	APP_POINTER_MOVED = 0,
 	APP_POINTER_PRESSED = 1,
@@ -44,6 +56,7 @@ enum AppPointerAction {
 	APP_POINTER_CANCELLED = 6
 };
 
+/// Mouse button associated with a pointer event.
 enum AppPointerButton {
 	APP_POINTER_BUTTON_NONE = 0,
 	APP_POINTER_BUTTON_PRIMARY = 1,
@@ -54,14 +67,22 @@ enum AppPointerButton {
 	APP_POINTER_BUTTON_FORWARD = 6
 };
 
+/// Native pointer action with a button, logical position, click count and modifiers.
 class AppPointerEvent {
+	/// Action that produced the event.
 	public AppPointerAction action;
+	/// Pointer button associated with the action.
 	public AppPointerButton button;
+	/// Horizontal pointer position in view-local logical coordinates.
 	public double logicalX;
+	/// Vertical pointer position in view-local logical coordinates.
 	public double logicalY;
+	/// Modifier keys held when this event was captured.
 	public AppKeyModifiers modifiers;
+	/// Number of consecutive clicks reported by the provider.
 	public int clickCount;
 
+	/// Captures the button action and position, with modifiers and a click count.
 	public AppPointerEvent(AppPointerAction action, AppPointerButton button, double logicalX, double logicalY, AppKeyModifiers modifiers, int clickCount = 1) {
 		self.action = action;
 		self.button = button;
@@ -73,8 +94,10 @@ class AppPointerEvent {
 	}
 }
 
+/// Lifecycle phase of direct or momentum-driven scrolling.
 enum AppScrollPhase { APP_SCROLL_NONE, APP_SCROLL_BEGAN, APP_SCROLL_CHANGED, APP_SCROLL_ENDED, APP_SCROLL_CANCELLED, APP_SCROLL_MAY_BEGIN, APP_SCROLL_STATIONARY };
 
+/// Lifecycle phase of a recognized native gesture.
 enum AppGesturePhase {
 	APP_GESTURE_NONE = 0,
 	APP_GESTURE_BEGAN = 1,
@@ -83,13 +106,20 @@ enum AppGesturePhase {
 	APP_GESTURE_CANCELLED = 4
 };
 
+/// Native magnification change anchored at a logical position in a view.
 class AppMagnifyEvent {
+	/// Magnification change reported for this gesture update.
 	public double magnification;
+	/// Horizontal pointer position in view-local logical coordinates.
 	public double logicalX;
+	/// Vertical pointer position in view-local logical coordinates.
 	public double logicalY;
+	/// Current phase of the input or control interaction.
 	public AppGesturePhase phase;
+	/// Modifier keys held when this event was captured.
 	public AppKeyModifiers modifiers;
 
+	/// Captures a magnification delta, its logical anchor and native gesture phase.
 	public AppMagnifyEvent(double magnification, double logicalX = 0.0, double logicalY = 0.0, AppGesturePhase phase = APP_GESTURE_NONE, AppKeyModifiers? modifiers = null) {
 		self.magnification = magnification;
 		self.logicalX = logicalX;
@@ -99,16 +129,26 @@ class AppMagnifyEvent {
 	}
 }
 
+/// Wheel or trackpad movement with precise deltas and direct and momentum phases.
 class AppScrollEvent {
+	/// Horizontal scrolling delta reported by the input device.
 	public double deltaX;
+	/// Vertical scrolling delta reported by the input device.
 	public double deltaY;
+	/// Horizontal pointer position in view-local logical coordinates.
 	public double logicalX;
+	/// Vertical pointer position in view-local logical coordinates.
 	public double logicalY;
+	/// Whether the provider reports high-resolution scrolling deltas.
 	public bool precise;
+	/// Current phase of the input or control interaction.
 	public AppScrollPhase phase;
+	/// Phase of inertial scrolling after direct input.
 	public AppScrollPhase momentumPhase;
+	/// Modifier keys held when this event was captured.
 	public AppKeyModifiers modifiers;
 
+	/// Captures wheel deltas and location, including precise input and momentum phases when supplied.
 	public AppScrollEvent(double deltaX, double deltaY, double logicalX = 0.0, double logicalY = 0.0, bool precise = false, AppScrollPhase phase = APP_SCROLL_NONE, AppScrollPhase momentumPhase = APP_SCROLL_NONE, AppKeyModifiers? modifiers = null) {
 		self.deltaX = deltaX;
 		self.deltaY = deltaY;
@@ -121,9 +161,9 @@ class AppScrollEvent {
 	}
 }
 
-/* One finger's state in a touch frame. MOVED, STATIONARY and the touch's
- * last frame (ENDED or CANCELLED) all keep the id BEGAN gave it; ids are
- * never reused within a frame stream. */
+/// One finger's state in a touch frame. MOVED, STATIONARY and the touch's
+/// last frame (ENDED or CANCELLED) all keep the id BEGAN gave it; ids are
+/// never reused within a frame stream.
 enum AppTouchPhase {
 	APP_TOUCH_BEGAN = 0,
 	APP_TOUCH_MOVED = 1,
@@ -132,27 +172,44 @@ enum AppTouchPhase {
 	APP_TOUCH_CANCELLED = 4
 };
 
-/* Indirect touches lie on a surface apart from the screen, such as a
- * trackpad, so their positions are the surface's and not the view's. Direct
- * touches lie on the screen, over the view. */
+/// Indirect touches lie on a surface apart from the screen, such as a
+/// trackpad, so their positions are the surface's and not the view's. Direct
+/// touches lie on the screen, over the view.
 enum AppTouchKind {
 	APP_TOUCH_INDIRECT = 0,
 	APP_TOUCH_DIRECT = 1
 };
 
-/* Positions put the origin at the surface's top-left. The normalized pair
- * runs from 0 to 1 across the surface; x and y are the same position in
- * points of that surface (an indirect touch's digitizer, or the view for a
- * direct touch). */
+/// Positions put the origin at the surface's top-left. The normalized pair
+/// runs from 0 to 1 across the surface; x and y are the same position in
+/// points of that surface (an indirect touch's digitizer, or the view for a
+/// direct touch).
+///
+/// @example Identify a touch in a frame
+/// ```btrc
+/// import Library.UI.Native.App;
+///
+/// var point = AppTouch(7LL, APP_TOUCH_BEGAN, 0.5, 0.25, 64.0, 16.0);
+/// var frame = AppTouchEvent(1.0, [point], 128.0, 64.0);
+/// if (frame.activeCount() != 1 || frame.find(7LL) == null) { return 1; }
+/// ```
 class AppTouch {
+	/// Identifier used to distinguish this item from others in the model.
 	public long long id;
+	/// Current phase of the input or control interaction.
 	public AppTouchPhase phase;
+	/// Discriminator identifying which form of this record is active.
 	public AppTouchKind kind;
+	/// Horizontal touch position normalized to the device surface.
 	public double normalizedX;
+	/// Vertical touch position normalized to the device surface.
 	public double normalizedY;
+	/// Horizontal position in points of the touch surface.
 	public double x;
+	/// Vertical position in points of the touch surface.
 	public double y;
 
+	/// Records an identified contact in normalized and surface coordinates.
 	public AppTouch(long long id, AppTouchPhase phase, double normalizedX, double normalizedY, double x, double y, AppTouchKind kind = APP_TOUCH_INDIRECT) {
 		self.id = id;
 		self.phase = phase;
@@ -163,10 +220,11 @@ class AppTouch {
 		self.y = y;
 	}
 
-	/* Still on the surface after this frame. */
+	/// Still on the surface after this frame.
 	public bool isActive() { return self.phase != APP_TOUCH_ENDED && self.phase != APP_TOUCH_CANCELLED; }
 }
 
+/// Distinguishes the native touch recognizer that produced a gesture.
 enum AppTouchGestureKind {
 	APP_TOUCH_GESTURE_SWIPE = 1,
 	APP_TOUCH_GESTURE_PINCH = 2,
@@ -177,16 +235,26 @@ enum AppTouchGestureKind {
 /// The origin is the pointer at begin. Translation is cumulative logical points,
 /// scale is relative to begin, and rotation is cumulative counterclockwise radians.
 class AppTouchGesture {
+	/// Discriminator identifying which form of this record is active.
 	public AppTouchGestureKind kind;
+	/// Current phase of the input or control interaction.
 	public AppGesturePhase phase;
+	/// Number of fingers participating in the gesture.
 	public int fingers;
+	/// Horizontal origin of the recognized gesture.
 	public double originX;
+	/// Vertical origin of the recognized gesture.
 	public double originY;
+	/// Horizontal displacement since the gesture began.
 	public double translationX;
+	/// Vertical displacement since the gesture began.
 	public double translationY;
+	/// Ratio of the current touch separation to its starting separation.
 	public double scale;
+	/// Angular displacement of the recognized gesture.
 	public double rotation;
 
+	/// Records a native gesture's origin, translation, scale and rotation.
 	public AppTouchGesture(AppTouchGestureKind kind, AppGesturePhase phase, int fingers, double x, double y, double dx, double dy, double scale, double rotation) {
 		self.kind = kind; self.phase = phase; self.fingers = fingers;
 		self.originX = x; self.originY = y; self.translationX = dx; self.translationY = dy;
@@ -194,18 +262,24 @@ class AppTouchGesture {
 	}
 }
 
-/* Every touch on one view's surface at one instant, including those that
- * end in this frame. The timestamp is monotonic seconds; the surface size is
- * in points. */
+/// Every touch on one view's surface at one instant, including those that
+/// end in this frame. The timestamp is monotonic seconds; the surface size is
+/// in points.
 class AppTouchEvent {
+	/// Time assigned to the input sample by the provider.
 	public double timestamp;
 	/// Present for a compositor gesture. In this case touches is empty.
 	public AppTouchGesture? gesture;
+	/// Touch samples included in the current frame.
 	public Vector<AppTouch> touches;
+	/// Width of the touch surface used to interpret coordinates.
 	public double surfaceWidth;
+	/// Height of the touch surface used to interpret coordinates.
 	public double surfaceHeight;
+	/// Modifier keys held when this event was captured.
 	public AppKeyModifiers modifiers;
 
+	/// Groups touches at a timestamp with surface geometry and an optional native gesture.
 	public AppTouchEvent(double timestamp, Vector<AppTouch> touches, double surfaceWidth, double surfaceHeight, AppKeyModifiers? modifiers = null, AppTouchGesture? gesture = null) {
 		self.timestamp = timestamp; self.gesture = gesture;
 		self.touches = touches;
@@ -214,6 +288,7 @@ class AppTouchEvent {
 		self.modifiers = modifiers == null ? AppKeyModifiers(false, false, false, false) : modifiers;
 	}
 
+	/// Counts touches that remain active in this frame.
 	public int activeCount() {
 		var gesture = self.gesture;
 		if (gesture != null) { return gesture.phase == APP_GESTURE_ENDED || gesture.phase == APP_GESTURE_CANCELLED ? 0 : gesture.fingers; }
@@ -222,13 +297,14 @@ class AppTouchEvent {
 		return count;
 	}
 
+	/// Finds the touch with the supplied identity in this frame.
 	public AppTouch? find(long long id) {
 		for touch in self.touches { if (touch.id == id) { return touch; } }
 		return null;
 	}
 
-	/* True when a touch of this frame was cancelled: the system or the
-	 * provider took the sequence away rather than the fingers lifting. */
+	/// True when a touch of this frame was cancelled: the system or the
+	/// provider took the sequence away rather than the fingers lifting.
 	public bool isCancelled() {
 		var gesture = self.gesture;
 		if (gesture != null) { return gesture.phase == APP_GESTURE_CANCELLED; }
@@ -237,14 +313,18 @@ class AppTouchEvent {
 	}
 }
 
-/* Which touch streams the provider delivers through IView.onTouch. A
- * provider that delivers none says why in `limitation`; its subscriptions
- * are accepted and never called. */
+/// Which touch streams the provider delivers through IView.onTouch. A
+/// provider that delivers none says why in `limitation`; its subscriptions
+/// are accepted and never called.
 class AppTouchCapability {
+	/// Whether the provider reports indirect touch input.
 	public bool indirect;
+	/// Whether the provider reports direct contact with the display.
 	public bool direct;
+	/// Description of any input restriction reported by the provider.
 	public string limitation;
 
+	/// Describes support for direct and indirect touch and a provider-specific limitation.
 	public AppTouchCapability(bool indirect, bool direct, string limitation = "") {
 		self.indirect = indirect;
 		self.direct = direct;
@@ -252,12 +332,14 @@ class AppTouchCapability {
 	}
 }
 
+/// Distinguishes key presses and releases in native input.
 enum AppKeyAction {
 	APP_KEY_PRESSED = 0,
 	APP_KEY_REPEATED = 1,
 	APP_KEY_RELEASED = 2
 };
 
+/// Portable identity used by shortcuts and keyboard handlers.
 enum AppKeyCode {
 	APP_KEY_UNKNOWN = 0,
 	APP_KEY_ESCAPE = 1,
@@ -323,9 +405,9 @@ enum AppKeyCode {
 	APP_KEY_PAGE_DOWN = 61
 };
 
-/* Physical key identity supplied by the host. XKB uses the hardware keycode
- * reported by GDK. AT set 1 includes the E0/E1 prefix in the high byte.
- * USB usages refer to the keyboard/keypad page (0x07). */
+/// Physical key identity supplied by the host. XKB uses the hardware keycode
+/// reported by GDK. AT set 1 includes the E0/E1 prefix in the high byte.
+/// USB usages refer to the keyboard/keypad page (0x07).
 enum AppScanCodeSet {
 	APP_SCAN_MAC_VIRTUAL,
 	APP_SCAN_XKB,
@@ -334,20 +416,30 @@ enum AppScanCodeSet {
 	APP_SCAN_LINUX_EVDEV
 };
 
+/// Hardware key position paired with the platform's scan-code namespace.
 class AppScanCode {
+	/// Native scan-code namespace used to interpret the hardware key code.
 	public AppScanCodeSet set;
+	/// Hardware key code within the named scan-code set.
 	public int code;
+	/// Pairs a platform scan-code set with its native hardware code.
 	public AppScanCode(AppScanCodeSet set, int code) { self.set = set; self.code = code; }
 }
 
+/// Keyboard action carrying its portable key, native scan code and modifiers.
 class AppKeyboardEvent {
+	/// Action that produced the event.
 	public AppKeyAction action;
+	/// Portable key identity used for keyboard dispatch.
 	public AppKeyCode key;
+	/// Modifier keys held when this event was captured.
 	public AppKeyModifiers modifiers;
+	/// Provider-reported hardware key position.
 	public AppScanCode? scanCode;
 	/// True when the focused text editor owns editing and composition for this key.
 	public bool textEditing = false;
 
+	/// Captures a portable key action, held modifiers and optional hardware scan code.
 	public AppKeyboardEvent(AppKeyAction action, AppKeyCode key, AppKeyModifiers modifiers, AppScanCode? scanCode = null) {
 		self.scanCode = scanCode;
 		self.action = action;

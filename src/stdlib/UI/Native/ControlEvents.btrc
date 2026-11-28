@@ -1,14 +1,17 @@
+//! Snapshots delivered by native controls after user interaction. The context records which model revision produced each value.
+
 import Library.UI.Canvas.Element;
 import Library.Core.Collections.Vector;
 
-/* Owning snapshots. Generations, interactions and revisions never wrap.
- * Receivers run after their native source returns, on the UI executor. */
+/// Owning snapshots. Generations, interactions and revisions never wrap.
+/// Receivers run after their native source returns, on the UI executor.
 enum ControlOrigin {
 	CONTROL_ORIGIN_USER,
 	CONTROL_ORIGIN_MODEL,
 	CONTROL_ORIGIN_SYSTEM
 };
 
+/// Stage of a native control edit, from draft or preview through commit or cancellation.
 enum ControlPhase {
 	CONTROL_PHASE_DRAFT,
 	CONTROL_PHASE_CHANGE,
@@ -17,6 +20,7 @@ enum ControlPhase {
 	CONTROL_PHASE_CANCEL
 };
 
+/// Records why a control interaction ended before commit.
 enum ControlCancelReason {
 	CONTROL_CANCEL_NONE,
 	CONTROL_CANCEL_ESCAPE,
@@ -27,28 +31,45 @@ enum ControlCancelReason {
 	CONTROL_CANCEL_PLATFORM_INTERRUPTION
 };
 
+/// Identifies the originating control generation, interaction and model revision when delivering an event.
 class ControlEventContext {
+	/// Generation used to discard events from a previous lifetime.
 	public long long generation;
+	/// Identifier shared by snapshots from one control interaction.
 	public long long interaction;
+	/// Sequence number used to order delivered snapshots.
 	public long long sequence;
+	/// Revision of the model when the event was captured.
 	public long long modelRevision;
+	/// Identifies whether the user, model or system initiated the event.
 	public ControlOrigin origin;
 }
 
+/// Snapshot of text at a change, commit or cancellation, including input-method composition state.
 class TextControlEvent {
+	/// Generation, interaction, ordering and revision information shared by the event.
 	public ControlEventContext context;
+	/// Current phase of the input or control interaction.
 	public ControlPhase phase;
+	/// Text displayed or edited by the control.
 	public string text;
+	/// Whether the text includes an active input-method composition.
 	public bool composing;
+	/// Reason an interaction was cancelled, when present.
 	public ControlCancelReason cancelReason;
 }
 
+/// Native selector option with a stable key, visible title and availability flag.
 class SelectOption {
+	/// Stable option identifier preserved across changes to its title.
 	public string key;
+	/// Title shown to the user.
 	public string title;
+	/// Whether the item accepts input.
 	public bool enabled;
 }
 
+/// Current availability of the data backing a native selector.
 enum SelectAvailability {
 	SELECT_AVAILABILITY_READY,
 	SELECT_AVAILABILITY_LOADING,
@@ -56,59 +77,111 @@ enum SelectAvailability {
 	SELECT_AVAILABILITY_ERROR
 };
 
+/// Option list and selected key alongside any loading, empty or error status.
+///
+/// @example Build a native selector model
+/// ```btrc
+/// import Library.UI.Native.ControlEvents;
+///
+/// var option = SelectOption();
+/// option.key = "daily";
+/// option.title = "Daily";
+/// option.enabled = true;
+/// var model = SelectModel();
+/// model.options = [option];
+/// model.selectedKey = option.key;
+/// model.availability = SELECT_AVAILABILITY_READY;
+/// ```
 class SelectModel {
+	/// Choices in presentation order.
 	public Vector<SelectOption> options;
+	/// Stable key of the selected option, or null when none is selected.
 	public string? selectedKey;
+	/// Loading, ready, empty or error state of the option list.
 	public SelectAvailability availability;
+	/// User-facing description of the option list's current availability.
 	public string statusText;
 }
 
+/// Selection transition with the previous, proposed and accepted option keys.
 class SelectionControlEvent {
+	/// Generation, interaction, ordering and revision information shared by the event.
 	public ControlEventContext context;
+	/// Current phase of the input or control interaction.
 	public ControlPhase phase;
+	/// Option selected before this interaction.
 	public string? previousKey;
+	/// Option proposed by the current interaction.
 	public string? candidateKey;
+	/// Option retained after processing the change.
 	public string? acceptedKey;
+	/// Reason an interaction was cancelled, when present.
 	public ControlCancelReason cancelReason;
 }
 
+/// Numeric limits and step size for a native slider.
 class SliderRange {
+	/// Lowest allowed value.
 	public double minimum;
+	/// Highest allowed value.
 	public double maximum;
+	/// Distance between adjacent slider values.
 	public double step;
 }
 
+/// Identifies direct positioning, relative adjustment or an assistive value change.
 enum SliderInputKind {
 	SLIDER_INPUT_ABSOLUTE_POINTER,
 	SLIDER_INPUT_RELATIVE_ADJUSTMENT,
 	SLIDER_INPUT_ABSOLUTE_ASSISTIVE
 };
 
+/// Slider interaction with its proposed value, range revision and input source.
 class SliderControlEvent {
+	/// Generation, interaction, ordering and revision information shared by the event.
 	public ControlEventContext context;
+	/// Current phase of the input or control interaction.
 	public ControlPhase phase;
+	/// Numeric value at the time of the interaction.
 	public double value;
+	/// Revision of the range used to interpret the value.
 	public long long rangeRevision;
+	/// Input mechanism responsible for the adjustment.
 	public SliderInputKind input;
+	/// Relative adjustment selected by the input source.
 	public UIRangeAdjustment adjustment;
+	/// Number of relative adjustments requested in this event.
 	public int count;
+	/// Reason an interaction was cancelled, when present.
 	public ControlCancelReason cancelReason;
 }
 
+/// Horizontal and vertical displacement within scrollable content.
 class ScrollOffset {
+	/// Horizontal position in the containing coordinate system.
 	public double x;
+	/// Vertical position in the containing coordinate system.
 	public double y;
 }
 
+/// Rectangular region in the scroll view's logical coordinates.
 class ScrollRect {
+	/// Horizontal position in the containing coordinate system.
 	public double x;
+	/// Vertical position in the containing coordinate system.
 	public double y;
+	/// Horizontal extent in the object's coordinate system.
 	public double width;
+	/// Vertical extent in the object's coordinate system.
 	public double height;
 }
 
+/// Snapshot of a scroll view's offset and visible content rectangle.
 class ScrollControlEvent {
+	/// Generation, interaction, ordering and revision information shared by the event.
 	public ControlEventContext context;
+	/// Scroll position at the time of delivery.
 	public ScrollOffset offset;
+	/// Rectangle of content visible at that scroll position.
 	public ScrollRect visibleRect;
 }

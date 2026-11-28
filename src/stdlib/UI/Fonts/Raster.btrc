@@ -1,3 +1,5 @@
+//! Software surfaces and text painting in packed RGBA pixels.
+
 /* btrc standard library — GUI raster surfaces (software-rendered)
  *
  * Surface owns pixels, resizing, fills and readback in BTRC, including
@@ -20,16 +22,17 @@ import Library.UI.Fonts.Font;
 import Library.UI.Fonts.IFontFace;
 import Library.UI.Fonts.GUIInt;
 
-/* Borrowed pixels for one synchronous raster operation, packed as uint32
- * in 0xRRGGBBAA order. Never retain this view. */
+/// Borrowed pixels for one synchronous raster operation, packed as uint32
+/// in 0xRRGGBBAA order. Never retain this view.
 struct GUIRasterPixels {
 	int width;
 	int height;
 	unsigned int* pixels;
 };
 
+/// Draws rectangles and glyphs into packed UI pixel memory.
 class GUIRaster {
-	/* One byte per glyph row, top row in the low byte; bit zero is leftmost. */
+	/// One byte per glyph row, top row in the low byte; bit zero is leftmost.
 	class unsigned long long glyph(int codepoint) {
 		if (codepoint >= 97 && codepoint <= 122) { codepoint -= 32; }
 		switch (codepoint) {
@@ -96,17 +99,20 @@ class GUIRaster {
 		}
 	}
 
+	/// Packs the RGBA channels in red-to-alpha order into a 32-bit word.
 	class unsigned int packed(RGBA color) { return ((unsigned int)color.red << 24) | ((unsigned int)color.green << 16) | ((unsigned int)color.blue << 8) | (unsigned int)color.alpha; }
 
+	/// Advances a coordinate by a nonnegative distance, saturating on overflow.
 	class long long advance(long long position, long long distance) { return position > 9223372036854775807LL - distance ? 9223372036854775807LL : position + distance; }
 
+	/// Computes one output color channel using straight-alpha composition.
 	class unsigned int blendChannel(unsigned int source, unsigned int sourceAlpha, unsigned int destination, unsigned int destinationAlpha, unsigned int alphaNumerator) {
 		if (alphaNumerator == 0U) { return 0U; }
 		unsigned int numerator = source * sourceAlpha * 255U + destination * destinationAlpha * (255U - sourceAlpha);
 		return (numerator + alphaNumerator / 2U) / alphaNumerator;
 	}
 
-	/* The pixel view is borrowed only for this synchronous raster operation. */
+	/// The pixel view is borrowed only for this synchronous raster operation.
 	class void blendPixel(struct GUIRasterPixels* pixels, int x, int y, unsigned int rgba) {
 		if (pixels == null || pixels->pixels == null || x < 0 || y < 0 || x >= pixels->width || y >= pixels->height) { return; }
 		size_t index = (size_t)y * (size_t)pixels->width + (size_t)x;
@@ -120,6 +126,7 @@ class GUIRaster {
 		pixels->pixels[index] = (red << 24) | (green << 16) | (blue << 8) | ((alphaNumerator + 127U) / 255U);
 	}
 
+	/// Clips a rectangle to the pixel buffer and fills or blends its pixels.
 	class void rectangle(struct GUIRasterPixels* pixels, long long x, long long y, long long width, long long height, unsigned int rgba, bool blend) {
 		if (pixels == null || pixels->pixels == null || width <= 0LL || height <= 0LL) { return; }
 		long long left = x < 0LL ? 0LL : x;
@@ -136,6 +143,7 @@ class GUIRaster {
 		}
 	}
 
+	/// Draws text with the built-in bitmap font at an integer scale.
 	class void bitmapText(struct GUIRasterPixels* pixels, int x, int y, string text, unsigned int rgba, int scale) {
 		if (text == null) { return; }
 		if (scale < 1) { scale = 1; }
@@ -160,6 +168,7 @@ class GUIRaster {
 		}
 	}
 
+	/// Measures the horizontal extent of the supplied text.
 	class int textWidth(string text, int scale) {
 		if (text == null) { return 0; }
 		if (scale < 1) { scale = 1; }
@@ -175,16 +184,20 @@ class GUIRaster {
 		return current > maximum ? current : maximum;
 	}
 
+	/// Returns the height allocated to text at the current scale or font.
 	class int textHeight(int scale) { return GUIInt.clamp(8LL * (long long)(scale < 1 ? 1 : scale)); }
 
+	/// Adds a signed displacement to a coordinate, saturating at either limit.
 	class long long signedAdvance(long long position, long long distance) {
 		if (distance > 0LL && position > 9223372036854775807LL - distance) { return 9223372036854775807LL; }
 		if (distance < 0LL && position < (-9223372036854775807LL - 1LL) - distance) { return -9223372036854775807LL - 1LL; }
 		return position + distance;
 	}
 
+	/// Converts 26.6 fixed-point font metrics to whole pixels.
 	class int fontPixels(long long fixedPoint) { return GUIInt.clamp(fixedPoint / 64LL); }
 
+	/// Measures the widest line using the supplied font's advances.
 	class int fontWidth(Font font, string text) {
 		if (text == null) { return 0; }
 		int offset = 0;
@@ -202,6 +215,7 @@ class GUIRaster {
 		return current > maximum ? current : maximum;
 	}
 
+	/// Paints text using the supplied face's glyph coverage.
 	class void fontText(struct GUIRasterPixels* pixels, Font font, int x, int y, string text, unsigned int rgba) {
 		var metrics = font.metrics();
 		long long penX = (long long)x;
@@ -232,12 +246,24 @@ class GUIRaster {
 	}
 }
 
+/// Software pixel surface for offscreen drawing, inspection and PPM output.
+///
+/// @example Allocate an offscreen pixel surface
+/// ```btrc
+/// import Library.UI.Fonts.Raster;
+/// import Library.Media.Image;
+///
+/// var surface = Surface(32, 16);
+/// if (!surface.opened()) { return 1; }
+/// surface.clear(RGBA(16, 32, 48));
+/// ```
 class Surface {
 	private OwnedBuffer<unsigned int>? storage;
 	private int pixelWidth;
 	private int pixelHeight;
 	private Font? selectedFont;
 
+	/// Allocates the pixel surface at its requested width and height.
 	public Surface(int width, int height) {
 		self.storage = null;
 		self.pixelWidth = 0;
@@ -246,21 +272,26 @@ class Surface {
 		self.resize(width, height);
 	}
 
+	/// Reports whether the surface has allocated its pixel storage.
 	public bool opened() { return self.storage != null; }
 
+	/// Width of the pixel data in backing pixels.
 	public int width() { return self.pixelWidth; }
 
+	/// Height of the pixel data in backing pixels.
 	public int height() { return self.pixelHeight; }
 
-	/* Null explicitly selects the built-in bitmap font. Like pixel mutation,
-	 * selection changes belong to this surface's synchronous owner. */
+	/// Null explicitly selects the built-in bitmap font. Like pixel mutation,
+	/// selection changes belong to this surface's synchronous owner.
 	public void setFont(Font? font) { self.selectedFont = font; }
 
+	/// Measures the horizontal extent of the supplied text.
 	public int textWidth(string text, int scale = 1) {
 		var font = self.selectedFont;
 		return font == null ? GUIRaster.textWidth(text, scale) : GUIRaster.fontWidth(font, text);
 	}
 
+	/// Returns the height allocated to text at the current scale or font.
 	public int textHeight(int scale = 1) {
 		var font = self.selectedFont;
 		if (font == null) { return GUIRaster.textHeight(scale); }
@@ -268,10 +299,11 @@ class Surface {
 		return height > 0 ? height : 0;
 	}
 
-	/* Synchronous native consumers borrow pixels only until their call returns.
-	 * Resizing replaces storage; callers must never retain this address. */
+	/// Synchronous native consumers borrow pixels only until their call returns.
+	/// Resizing replaces storage; callers must never retain this address.
 	public unsigned int* pixels() { return self.storage == null ? null : self.storage.borrow(); }
 
+	/// Reallocates the software surface for the requested dimensions.
 	public void resize(int width, int height) {
 		if (width <= 0 || height <= 0 || (width == self.pixelWidth && height == self.pixelHeight)) { return; }
 		if ((size_t)width > (size_t)(-1) / (size_t)height / sizeof(unsigned int)) { return; }
@@ -287,6 +319,7 @@ class Surface {
 		self.pixelHeight = height;
 	}
 
+	/// Fills the complete surface with the supplied color.
 	public void clear(RGBA color) {
 		if (!self.opened()) { return; }
 		unsigned int rgba = GUIRaster.packed(color);
@@ -295,6 +328,7 @@ class Surface {
 		for (size_t index = (size_t)0; index < count; index++) { pixels[index] = rgba; }
 	}
 
+	/// Fills the clipped rectangle with a solid color.
 	public void fillRect(int x, int y, int width, int height, RGBA color) {
 		if (!self.opened() || width <= 0 || height <= 0) { return; }
 		long long left = x < 0 ? 0LL : (long long)x;
@@ -310,6 +344,7 @@ class Surface {
 		}
 	}
 
+	/// Composites a translucent rectangle over existing surface pixels.
 	public void blendRect(int x, int y, int width, int height, RGBA color) {
 		if (!self.opened()) { return; }
 		struct GUIRasterPixels view;
@@ -319,6 +354,7 @@ class Surface {
 		GUIRaster.rectangle(&view, (long long)x, (long long)y, (long long)width, (long long)height, GUIRaster.packed(color), true);
 	}
 
+	/// Paints a string at a pixel position using the selected font or the bitmap fallback.
 	public void text(int x, int y, string text, RGBA color, int scale) {
 		if (!self.opened()) { return; }
 		struct GUIRasterPixels view;
@@ -332,11 +368,13 @@ class Surface {
 		else { GUIRaster.fontText(&view, font, x, y, text, rgba); }
 	}
 
+	/// Reads the pixel value at the supplied surface coordinates.
 	public unsigned int pixel(int x, int y) {
 		if (x < 0 || y < 0 || x >= self.pixelWidth || y >= self.pixelHeight) { return 0U; }
 		return self.pixels()[(size_t)y * (size_t)self.pixelWidth + (size_t)x];
 	}
 
+	/// Writes the surface's RGB pixels in PPM format.
 	public bool savePpm(string path) {
 		if (!self.opened() || path == null) { return false; }
 		FILE* output = fopen(path, "wb");

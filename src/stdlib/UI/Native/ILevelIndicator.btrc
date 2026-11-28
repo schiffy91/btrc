@@ -1,7 +1,22 @@
+//! Displays a numeric level using the warning and critical thresholds chosen at creation.
+
 import Library.UI.Native.IView;
 
+/// Native indicator that displays a numeric level.
+///
+/// @example Set a meter reading
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var meter = GUI.createLevelIndicator(0.7, 0.9);
+/// meter.setValue(0.5);
+/// GUI.close();
+/// ```
 interface ILevelIndicator extends IView {
+	/// Sets the value represented by this control.
 	void setValue(double value);
+	/// Numeric value at the time of the interaction.
 	double value();
 }
 

@@ -1,7 +1,10 @@
+//! Owns a native content tree and reports window state. Close handlers can defer a request while saving a document.
+
 import Library.Interop.Callback;
 import Library.UI.Native.IView;
 import Library.UI.Native.App;
 
+/// Current activity state of the application as observed by its native window.
 enum ApplicationActivity {
 	APPLICATION_ACTIVITY_ACTIVE,
 	APPLICATION_ACTIVITY_INACTIVE,
@@ -10,18 +13,21 @@ enum ApplicationActivity {
 	APPLICATION_ACTIVITY_UNKNOWN
 };
 
+/// Identifies the source of a window-close request.
 enum WindowCloseReason {
 	WINDOW_CLOSE_NATIVE_REQUEST,
 	WINDOW_CLOSE_APPLICATION_QUIT,
 	WINDOW_CLOSE_PROGRAM_REQUEST
 };
 
+/// Selects the next step in a pending window-close transaction.
 enum WindowCloseDecision {
 	WINDOW_CLOSE_DECISION_SAVE,
 	WINDOW_CLOSE_DECISION_DISCARD,
 	WINDOW_CLOSE_DECISION_CANCEL
 };
 
+/// Tracks the progress of a close request, including a pending save.
 enum WindowCloseState {
 	WINDOW_CLOSE_OPEN,
 	WINDOW_CLOSE_AWAITING_DECISION,
@@ -32,6 +38,7 @@ enum WindowCloseState {
 	WINDOW_CLOSE_OWNER_LOST
 };
 
+/// Outcome of a close decision or save completion, with the current state and attempt number so stale replies can be discarded.
 enum class WindowCloseResult {
 	Applied(WindowCloseState state, long long attempt),
 	StaleRevision(WindowCloseState state, long long attempt),
@@ -39,65 +46,132 @@ enum class WindowCloseResult {
 	NotPending(WindowCloseState state, long long attempt)
 }
 
+/// Snapshot of native window geometry, exposure, focus and application activity.
 class WindowState {
+	/// Window content width in logical points, excluding the native frame.
 	public double width;
+	/// Window content height in logical points, excluding the native frame.
 	public double height;
+	/// Physical pixels per logical unit in the window.
 	public double backingScale;
+	/// Visibility requested by application code.
 	public bool requestedVisible;
+	/// Visibility reported by the native window provider.
 	public bool nativeVisible;
+	/// Whether the window is minimized.
 	public bool minimized;
+	/// Whether the window is active for input.
 	public bool windowActive;
+	/// Activity state of the owning application.
 	public ApplicationActivity applicationActivity;
+	/// Current exposure of the containing window.
 	public WindowExposure exposure;
+	/// Reason the window is currently unexposed.
 	public WindowExposureReason notExposedReason;
+	/// Whether the window can currently present a frame.
 	public bool presentable;
+	/// Monotonic revision of this state snapshot.
 	public long long stateRevision;
 }
 
-/* Synchronous native key routing. True consumes the event; false preserves
- * the platform's normal editor/command handling. Ownership is scope-bound. */
-interface IWindowKeyHandler { bool key(AppKeyboardEvent event); }
+/// Synchronous native key routing. True consumes the event; false preserves
+/// the platform's normal editor/command handling. Ownership is scope-bound.
+interface IWindowKeyHandler {
+	/// Handles a keyboard event and reports whether it was consumed.
+	bool key(AppKeyboardEvent event);
+}
 
-/* A window owns its attached root and descendants. Detach returns the same
- * open root; surviving aliases observe subtree shutdown when the window closes.
- * Dimensions are content-area logical points, excluding native window chrome.
- * requestClose is reversible through its live handler; close is prompt-free
- * final teardown. Repeated requests return the same pending transaction.
- * show/hide notify state and eligibility; showAlert is a legacy nested loop,
- * excluded from fairness and forbidden inside close-decision handlers. */
+/// A window owns its attached root and descendants. Detach returns the same
+/// open root; surviving aliases observe subtree shutdown when the window closes.
+/// Dimensions are content-area logical points, excluding native window chrome.
+/// requestClose is reversible through its live handler; close is prompt-free
+/// final teardown. Repeated requests return the same pending transaction.
+/// show/hide notify state and eligibility; showAlert is a legacy nested loop,
+/// excluded from fairness and forbidden inside close-decision handlers.
+///
+/// @example Attach content and show a native window
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var window = GUI.createWindow("Preview", 400.0, 260.0);
+/// window.attachRoot(GUI.createLabel("Preview ready"));
+/// window.setMinimumContentSize(200.0, 100.0);
+/// window.show();
+/// GUI.close();
+/// ```
 interface IWindow {
+	/// Starts a window-close request with the supplied reason.
 	IWindowCloseTransaction? requestClose(WindowCloseReason reason);
+	/// Registers a scoped handler that receives a pending close transaction.
 	ICallbackRegistration onCloseRequested(IWindowCloseRequestHandler handler, CallbackScope owner);
+	/// Returns the current window state snapshot.
 	WindowState state();
+	/// Registers a scoped receiver for subsequent window state snapshots.
 	ICallbackRegistration onStateChanged(IWindowStateHandler handler, CallbackScope owner);
+	/// Reports whether the underlying native resource remains open.
 	bool isOpen();
+	/// Title shown to the user.
 	string title();
+	/// Updates the native title displayed to the user.
 	void setTitle(string title);
+	/// Width of the full content area.
 	double contentWidth();
+	/// Height of the full content area.
 	double contentHeight();
+	/// Sets the content dimensions in logical units.
 	void setContentSize(double width, double height);
+	/// Sets the smallest content width and height the window allows.
 	void setMinimumContentSize(double width, double height);
+	/// Returns the window's attached root view, when present.
 	IView? root();
+	/// Installs the root view in the window's content area.
 	void attachRoot(IView view);
+	/// Removes the window's root and returns the detached view.
 	IView? detachRoot();
+	/// Requests native presentation of the window.
 	void show();
+	/// Hides the window while preserving its native handle.
 	void hide();
 	// Closed windows remain queryable and are never visible.
+	/// Reports the visibility of the native object.
 	bool isVisible();
+	/// Reports whether the native window currently holds focus.
 	bool isFocused();
+	/// Presents a native alert associated with this window.
 	void showAlert(string title, string message);
+	/// Registers a scoped receiver for keyboard input.
 	ICallbackRegistration onKey(IWindowKeyHandler handler, CallbackScope owner);
+	/// Begins teardown of the window and its registrations.
 	CallbackCancellation close();
+	/// Returns the current completion state of pending native teardown.
 	CallbackCancellation pollClose();
 }
 
-interface IWindowStateHandler { void stateChanged(WindowState state); }
+/// Receives a fresh snapshot when native window state changes.
+interface IWindowStateHandler {
+	/// Receives a new window state snapshot.
+	void stateChanged(WindowState state);
+}
 
-/* SAVE attempts are fresh and positive. Stale revisions never authorize close. */
+/// SAVE attempts are fresh and positive. Stale revisions never authorize close.
 interface IWindowCloseTransaction {
+	/// Responds to a pending close request with the selected close decision.
 	WindowCloseResult decide(WindowCloseDecision decision, long long documentRevision);
+	/// Completes the save phase of a deferred close transaction.
+	///
+	/// @param attempt attempt number returned when the save decision was applied
+	/// @param savedRevision document revision represented by the completed save
+	/// @param succeeded whether the save finished successfully
+	/// @param error diagnostic supplied when the save failed
+	/// @returns the applied state or the reason this completion is stale or no longer pending
 	WindowCloseResult completeSave(long long attempt, long long savedRevision, bool succeeded, string error);
+	/// Returns the current phase of this close request.
 	WindowCloseState state();
 }
 
-interface IWindowCloseRequestHandler { void closeRequested(IWindowCloseTransaction transaction); }
+/// Receives the transaction used to decide or defer a requested close.
+interface IWindowCloseRequestHandler {
+	/// Receives the pending close transaction for an application decision.
+	void closeRequested(IWindowCloseTransaction transaction);
+}

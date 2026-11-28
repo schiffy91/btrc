@@ -1,12 +1,16 @@
+//! Common geometry, eligibility, input registration and teardown for native views.
+
 import Library.Interop.Callback;
 import Library.UI.Native.App;
 
+/// Describes whether the native window can currently expose its content.
 enum WindowExposure {
 	WINDOW_EXPOSURE_EXPOSED,
 	WINDOW_EXPOSURE_NOT_EXPOSED,
 	WINDOW_EXPOSURE_UNKNOWN
 };
 
+/// Identifies the condition that prevents a window from exposing content.
 enum WindowExposureReason {
 	WINDOW_EXPOSURE_REASON_NONE,
 	WINDOW_EXPOSURE_REASON_HIDDEN,
@@ -14,67 +18,122 @@ enum WindowExposureReason {
 	WINDOW_EXPOSURE_REASON_OCCLUDED
 };
 
+/// Snapshot of a view's local settings, inherited eligibility, exposure and revision.
 class ViewInteractionState {
+	/// Visibility requested directly on this view.
 	public bool localVisible;
+	/// Enabled state requested directly on this view.
 	public bool localEnabled;
+	/// Whether the view's ancestry permits it to receive input.
 	public bool inheritedEligible;
+	/// Whether the view can currently accept input after local and inherited restrictions.
 	public bool effectiveEligible;
+	/// Whether the view participates in the current layout.
 	public bool layoutParticipating;
+	/// Current exposure of the containing window.
 	public WindowExposure exposure;
+	/// Whether the provider reports a fault affecting this view.
 	public bool faulted;
+	/// Monotonic revision of this state snapshot.
 	public long long stateRevision;
 }
 
-/* Synchronous native input. True consumes the event; false leaves normal
- * platform dispatch intact. Coordinates are view-local top-left logical points.
- * A consumed press captures its matching drag/release, including outside the
- * view. Subscribe after attaching to a window. Detaching cancels current capture
- * but preserves the subscription for reattachment. Capture also ends on release,
- * focus loss, registration cancellation or close. */
-interface IViewPointerHandler { bool pointer(AppPointerEvent event); }
-interface IViewScrollHandler { bool scroll(AppScrollEvent event); }
-interface IViewMagnifyHandler { bool magnify(AppMagnifyEvent event); }
-/* Raw touch frames (see AppTouchEvent and GUI.touchCapability()). A frame
- * stream starts when the first finger touches the view's surface and ends
- * when no touch is active; the view that consumed a stream's first frame
- * keeps the rest of it. Recognizers in Library.UI.Native.TouchGestures turn
- * frames into pinch, pan, rotate and swipe gestures. Scroll and magnify
- * events still arrive for the same fingers. */
-interface IViewTouchHandler { bool touches(AppTouchEvent event); }
+/// Synchronous native input. True consumes the event; false leaves normal
+/// platform dispatch intact. Coordinates are view-local top-left logical points.
+/// A consumed press captures its matching drag/release, including outside the
+/// view. Subscribe after attaching to a window. Detaching cancels current capture
+/// but preserves the subscription for reattachment. Capture also ends on release,
+/// focus loss, registration cancellation or close.
+interface IViewPointerHandler {
+	/// Handles a view-local pointer event and reports whether it was consumed.
+	bool pointer(AppPointerEvent event);
+}
+/// Receives a scroll event and reports whether the view handled it.
+interface IViewScrollHandler {
+	/// Handles a scroll delta and reports whether it was consumed.
+	bool scroll(AppScrollEvent event);
+}
+/// Receives a magnification gesture and reports whether the view handled it.
+interface IViewMagnifyHandler {
+	/// Handles a magnification event and reports whether it was consumed.
+	bool magnify(AppMagnifyEvent event);
+}
+/// Raw touch frames (see AppTouchEvent and GUI.touchCapability()). A frame
+/// stream starts when the first finger touches the view's surface and ends
+/// when no touch is active; the view that consumed a stream's first frame
+/// keeps the rest of it. Recognizers in Library.UI.Native.TouchGestures turn
+/// frames into pinch, pan, rotate and swipe gestures. Scroll and magnify
+/// events still arrive for the same fingers.
+interface IViewTouchHandler {
+	/// Handles a touch frame and reports whether it was consumed.
+	bool touches(AppTouchEvent event);
+}
 
 /// An onTouch subscriber may also accept compositor gestures where the OS
 /// supplies transformations without individual contacts. TouchGestureSet
 /// implements both interfaces. A raw-only handler receives contact frames.
-interface IViewTouchGestureHandler { bool touchGesture(AppTouchEvent event); }
+interface IViewTouchGestureHandler {
+	/// Handles a native gesture and reports whether it was consumed.
+	bool touchGesture(AppTouchEvent event);
+}
 
-/* Native view contract. Layout uses logical points from the parent's top-left.
- * Fitting sizes are native minima: an unconstrained dimension may be zero.
- * Measure before arranging; attachment and subtree ownership belong to the
- * container. Visibility is the view's own flag, not a promise of on-screen
- * exposure. Interface aliases refer to the same view and observe its close.
- * An attached view must be detached before an alias can close it; its owning
- * container closes it during subtree shutdown. close() starts shutdown once;
- * Pending retains ownership and requires pollClose() on the UI executor.
- * Polling never starts shutdown or retries a failed native operation.
- * Hiding preserves the local flag but ends effective input eligibility; no
- * subscription replays initial state. State revisions let a subscriber discard
- * observations no newer than its getter snapshot. Occlusion alone does not
- * cancel editing. COMPLETE forbids further callback entry. */
+/// Native view contract. Layout uses logical points from the parent's top-left.
+/// Fitting sizes are native minima: an unconstrained dimension may be zero.
+/// Measure before arranging; attachment and subtree ownership belong to the
+/// container. Visibility is the view's own flag, not a promise of on-screen
+/// exposure. Interface aliases refer to the same view and observe its close.
+/// An attached view must be detached before an alias can close it; its owning
+/// container closes it during subtree shutdown. close() starts shutdown once;
+/// Pending retains ownership and requires pollClose() on the UI executor.
+/// Polling never starts shutdown or retries a failed native operation.
+/// Hiding preserves the local flag but ends effective input eligibility; no
+/// subscription replays initial state. State revisions let a subscriber discard
+/// observations no newer than its getter snapshot. Occlusion alone does not
+/// cancel editing. COMPLETE forbids further callback entry.
+///
+/// @example Hide a view while preserving its handle
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var label = GUI.createLabel("Hint");
+/// label.setVisible(false);
+/// if (!label.isOpen()) { return 1; }
+/// GUI.close();
+/// ```
 interface IView {
+	/// Returns a snapshot of effective visibility, layout and input eligibility.
 	ViewInteractionState interactionState();
+	/// Registers a scoped receiver for effective interaction-state changes.
 	ICallbackRegistration onInteractionStateChanged(IViewInteractionStateHandler handler, CallbackScope owner);
+	/// Reports whether the underlying native resource remains open.
 	bool isOpen();
+	/// Width requested by the native view when laid out to fit its content.
 	double fittingWidth();
+	/// Height requested by the native view when laid out to fit its content.
 	double fittingHeight();
+	/// Places the view at the requested logical rectangle.
 	void arrange(double x, double y, double width, double height);
+	/// Reports the visibility of the native object.
 	bool isVisible();
+	/// Sets the view's locally requested visibility.
 	void setVisible(bool visible);
+	/// Registers a scoped handler for view-local pointer events.
 	ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner);
+	/// Registers a scoped handler for native wheel or trackpad scrolling.
 	ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner);
+	/// Registers a scoped handler for native magnification gestures.
 	ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner);
+	/// Registers a scoped receiver for touch input.
 	ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner);
+	/// Begins teardown of the view and its callback registrations.
 	CallbackCancellation close();
+	/// Returns the current completion state of pending native teardown.
 	CallbackCancellation pollClose();
 }
 
-interface IViewInteractionStateHandler { void interactionChanged(ViewInteractionState state); }
+/// Observes changes to the view's effective input and layout eligibility.
+interface IViewInteractionStateHandler {
+	/// Receives an updated snapshot of view eligibility and exposure.
+	void interactionChanged(ViewInteractionState state);
+}

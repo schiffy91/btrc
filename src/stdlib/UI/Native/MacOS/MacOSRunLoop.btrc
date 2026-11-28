@@ -1,18 +1,23 @@
+//! Schedules executor turns and deadlines on the main AppKit run loop.
+
 import Library.Interop.Callback;
 import Library.UI.Native.ApplicationNativeWake;
 import Library.UI.Native.MacOS.CoreFoundation;
 
+/// Receives failures discovered while the AppKit run loop services queued work.
 interface IMacOSRunLoopFailure {
+	/// Receives a failure from a queued AppKit turn.
 	void failWork(string error);
 }
 
-/* The native registrations own one retained state. Each entered callback
- * snapshots that state before dispatch, so close may invalidate and release
- * its context while the entered callback finishes. */
+/// The native registrations own one retained state. Each entered callback
+/// snapshots that state before dispatch, so close may invalidate and release
+/// its context while the entered callback finishes.
 struct MacOSRunLoopContext {
 	MacOSRunLoopState state;
 };
 
+/// Coordinates immediate turns, deadlines and errors on the macOS application run loop.
 class MacOSRunLoopState {
 	private CFRunLoopSourceRef _source = null;
 	private CFRunLoopTimerRef _deadlineTimer = null;
@@ -29,6 +34,7 @@ class MacOSRunLoopState {
 	 * atomic and signal the source under the public owner's admission gate. */
 	private Atomic<uint> _wake;
 
+	/// Sets up scheduling state for named AppKit notifications and an optional failure receiver.
 	public MacOSRunLoopState(NSString name, IMacOSRunLoopFailure? failureSink) {
 		self._failureSink = failureSink;
 		self._name = name; self._wake.init(0u);
@@ -44,6 +50,7 @@ class MacOSRunLoopState {
 		CFRunLoopAddSource(CFRunLoopGetMain(), self._source, kCFRunLoopCommonModes);
 	}
 
+	/// Requests a turn of the hosted application executor.
 	public bool requestTurn() {
 		uint observed = self._wake.load(MemoryOrder.ACQUIRE);
 		for (uint attempt = 0u; attempt < 64u; attempt++) {
@@ -57,6 +64,7 @@ class MacOSRunLoopState {
 		return false;
 	}
 
+	/// Services the pending AppKit turn when the run-loop source fires.
 	class void perform(void* raw) {
 		MacOSRunLoopState state = ((struct MacOSRunLoopContext*)raw)->state;
 		var sink = state._failureSink;
@@ -64,8 +72,10 @@ class MacOSRunLoopState {
 		catch (string error) { state.reportFailure(error, sink); }
 	}
 
+	/// Installs the receiver used to report run-loop callback failures.
 	public void setFailureSink(IMacOSRunLoopFailure sink) { self._failureSink = sink; }
 
+	/// Throws the recorded run-loop failure, when present.
 	public void checkFailure() { if (self._failed) { throw self._failure; } }
 
 	private void reportFailure(string error, IMacOSRunLoopFailure? sink) {
@@ -104,6 +114,7 @@ class MacOSRunLoopState {
 		CFRunLoopAddTimer(CFRunLoopGetMain(), self._continuation, kCFRunLoopCommonModes);
 	}
 
+	/// Schedules the next turn when the executor still has pending work.
 	class void continueTurn(CFRunLoopTimerRef timer, void* raw) {
 		MacOSRunLoopState state = ((struct MacOSRunLoopContext*)raw)->state;
 		state.finishCooling();
@@ -121,6 +132,7 @@ class MacOSRunLoopState {
 		}
 	}
 
+	/// Handles expiration of the current run-loop deadline.
 	class void deadlineFired(CFRunLoopTimerRef timer, void* raw) {
 		MacOSRunLoopState state = ((struct MacOSRunLoopContext*)raw)->state;
 		var sink = state._failureSink;
@@ -129,6 +141,7 @@ class MacOSRunLoopState {
 		} catch (string error) { state.reportFailure(error, sink); }
 	}
 
+	/// Requests a run-loop wake at the supplied monotonic deadline.
 	public void scheduleDeadline(unsigned long long deadline) {
 		if (self._closed) { throw "Native run-loop signal is closed"; }
 		if (deadline == self._deadline && (deadline == 0ULL || (self._deadlineTimer != null && CFRunLoopTimerIsValid(self._deadlineTimer) != (Boolean)0))) { return; }
@@ -145,6 +158,7 @@ class MacOSRunLoopState {
 		self._deadlineTimer = replacement; self._deadline = deadline;
 	}
 
+	/// Stops delivery and releases retained run-loop state.
 	public void close() {
 		if (self._closed) { return; } self._closed = true; self._failureSink = null;
 		if (self._deadlineTimer != null) { CFRunLoopTimerInvalidate(self._deadlineTimer); CFRelease(self._deadlineTimer); self._deadlineTimer = null; }
@@ -157,14 +171,31 @@ class MacOSRunLoopState {
 	public void __del__() { self.close(); }
 }
 
-/* One common-mode source coalesces wakeups. The worker admission gate keeps
- * native state alive through a concurrent request and main-thread close. */
+/// One common-mode source coalesces wakeups. The worker admission gate keeps
+/// native state alive through a concurrent request and main-thread close.
+///
+/// @example Request an AppKit executor turn
+/// ```btrc no-run
+/// #if defined(__APPLE__) && TARGET_OS_OSX
+/// import Library.UI.Native.MacOS.MacOSRunLoop;
+/// #endif
+///
+/// int main() {
+/// #if defined(__APPLE__) && TARGET_OS_OSX
+///     var signal = MacOSRunLoopSignal();
+///     signal.requestTurn();
+///     signal.close();
+/// #endif
+///     return 0;
+/// }
+/// ```
 class MacOSRunLoopSignal implements IApplicationNativeWake {
 	private MacOSRunLoopState? _state;
 	private NSString? _name;
 	private Atomic<uint>* _gate = null;
 	private bool _subscribed = false;
 
+	/// Creates the AppKit signal used to wake the application and schedule deadlines.
 	public MacOSRunLoopSignal(IMacOSRunLoopFailure? failureSink = null) {
 		self.requireMainThread();
 		self._gate = (Atomic<uint>*)malloc(sizeof(Atomic<uint>));
@@ -177,11 +208,13 @@ class MacOSRunLoopSignal implements IApplicationNativeWake {
 
 	private void requireMainThread() { if (!NSThread.isMainThread()) { throw "Native run-loop ownership requires the main thread"; } }
 
+	/// Throws the recorded run-loop failure, when present.
 	public void checkFailure() {
 		self.requireMainThread(); var state = self._state;
 		if (state != null) { state.checkFailure(); }
 	}
 
+	/// Registers an AppKit notification observer and optional failure receiver under the supplied scope.
 	public void subscribe(IAppKitNotificationObserver receiver, CallbackScope scope, IMacOSRunLoopFailure? failureSink = null) {
 		self.requireMainThread(); var name = self._name;
 		if (self._state == null || name == null || (self._gate->load(MemoryOrder.ACQUIRE) & 1u) != 0u) { throw "Native run-loop signal is closed"; }
@@ -191,30 +224,34 @@ class MacOSRunLoopSignal implements IApplicationNativeWake {
 		self._subscribed = true;
 	}
 
+	/// Requests a turn of the hosted application executor.
 	public bool requestTurn() {
 		if (!callbackGateTryEnter(self._gate)) { return false; }
 		bool accepted = self._state != null && self._state.requestTurn();
 		callbackGateLeave(self._gate); return accepted;
 	}
 
+	/// Returns the monotonic time used by the native run-loop scheduler.
 	class unsigned long long now() {
 		double nanoseconds = CACurrentMediaTime() * 1000000000.0;
 		if (!(nanoseconds >= 0.0) || nanoseconds >= 18446744073709551616.0) { throw "Cannot read native run-loop deadline clock"; }
 		return (unsigned long long)nanoseconds;
 	}
 
+	/// Requests a run-loop wake at the supplied monotonic deadline.
 	public void scheduleDeadline(unsigned long long deadline) {
 		self.requireMainThread(); var state = self._state;
 		if (state == null || (self._gate->load(MemoryOrder.ACQUIRE) & 1u) != 0u) { throw "Native run-loop signal is closed"; }
 		state.scheduleDeadline(deadline);
 	}
 
+	/// Signals the native run loop to service pending application work.
 	public void wake() { if (!self.requestTurn()) { throw "Native run-loop source is closing"; } }
 
-	/* Stop a running AppKit loop. stop: is observed only after an NSEvent, not
-	 * after a timer or notification callback, so an application-defined event
-	 * wakes the loop. False, with the loop still running, when that event
-	 * cannot be created. */
+	/// Stop a running AppKit loop. stop: is observed only after an NSEvent, not
+	/// after a timer or notification callback, so an application-defined event
+	/// wakes the loop. False, with the loop still running, when that event
+	/// cannot be created.
 	class bool stopApplication(NSApplication application) {
 		if (!application.isRunning()) { return true; }
 		CGPoint location;
@@ -227,6 +264,7 @@ class MacOSRunLoopSignal implements IApplicationNativeWake {
 		return true;
 	}
 
+	/// Releases the run-loop signal and native registrations.
 	public bool close() {
 		self.requireMainThread(); if (self._gate == null) { return true; } callbackGateCloseAdmission(self._gate);
 		if (self._gate->load(MemoryOrder.ACQUIRE) != 1u) { return false; }

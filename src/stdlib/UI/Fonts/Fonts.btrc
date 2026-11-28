@@ -1,9 +1,20 @@
+//! Loads font files for software rendering at a requested pixel size.
+
 import Library.UI.Fonts.Font;
 
 import ./OpenType/FontLoader.btrc;
 
-/* First-party font loader behind the Library.UI.Fonts contract.
- * Raster and Font can be imported independently of this factory. */
+/// First-party font loader behind the Library.UI.Fonts contract.
+/// Raster and Font can be imported independently of this factory.
+///
+/// @example Open a font from disk
+/// ```btrc no-run
+/// import Library.UI.Fonts.Fonts;
+///
+/// var face = Fonts.load("Body.ttf", 16);
+/// if (face.glyph(65, true) == null) { return 1; }
+/// ```
 class Fonts {
+	/// Loads a scalable font face from the requested file and size.
 	class Font load(string path, int pixelSize) { return FontLoader.load(path, pixelSize); }
 }

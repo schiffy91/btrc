@@ -1,3 +1,5 @@
+//! Models native open and save requests, filters and multiple selection.
+
 /* Portable file- and folder-picker contract. Applications call
  * GUI.chooseFile(request) on the UI thread of an initialized GUI; the
  * target's GUI provider builds its native picker (NSOpenPanel/NSSavePanel on
@@ -13,6 +15,7 @@
 import Library.Core.Text.Strings;
 import Library.Core.Collections.Vector;
 
+/// Selects an open or save operation and the kinds of paths the dialog accepts.
 enum FilePickerMode {
 	FILE_PICKER_OPEN_FILE = 1,
 	FILE_PICKER_OPEN_FILES = 2,
@@ -22,17 +25,21 @@ enum FilePickerMode {
 	FILE_PICKER_SAVE_FILE = 6
 };
 
+/// Named group of filename extensions offered by a native file chooser.
 class FilePickerFilter {
+	/// Human-readable text shown for this item.
 	public string label;
+	/// Filename extensions accepted by this filter.
 	public Vector<string> extensions;
 
+	/// Groups filename extensions under a visible chooser label.
 	public FilePickerFilter(string label, Vector<string> extensions) {
 		self.label = label;
 		self.extensions = extensions;
 	}
 
-	/* Each extension is a bare filename suffix without dots, wildcards, or
-	 * separators (for example "raw", "qcow2", "png"). */
+	/// Each extension is a bare filename suffix without dots, wildcards, or
+	/// separators (for example "raw", "qcow2", "png").
 	class bool isValidExtension(string extension) {
 		if (extension == null || extension.isEmpty()) { return false; }
 		for (int index = 0; index < extension.length; index++) {
@@ -43,6 +50,7 @@ class FilePickerFilter {
 		return true;
 	}
 
+	/// Checks the filter label and each accepted extension.
 	public bool isValid() {
 		if (self.label == null || self.label.isEmpty() || self.label.contains("\t") || self.label.contains("\n") || self.label.contains("\r")) { return false; }
 		if (self.extensions == null || self.extensions.isEmpty()) { return false; }
@@ -53,14 +61,31 @@ class FilePickerFilter {
 	}
 }
 
+/// Dialog title, initial location, selection mode and file filters for a native file chooser.
+///
+/// @example Restrict an open dialog to image files
+/// ```btrc
+/// import Library.UI.Native.IFilePicker;
+///
+/// var images = FilePickerFilter("Images", ["png", "jpg"]);
+/// var open = FilePickerRequest.openFiles("Choose images", "", [images]);
+/// if (!open.isValid() || !open.allowsMultiple()) { return 1; }
+/// ```
 class FilePickerRequest {
+	/// Title shown to the user.
 	public string title;
+	/// Mode selected for this operation.
 	public FilePickerMode mode;
+	/// Directory in which the chooser should initially open.
 	public string initialDirectory;
+	/// Suggested filename for a save operation.
 	public string defaultName;
+	/// File types available to the chooser.
 	public Vector<FilePickerFilter> filters;
+	/// Whether the chooser may offer directory creation.
 	public bool canCreateDirectories;
 
+	/// Builds a chooser request with its mode, location, default name, filters and directory-creation policy.
 	public FilePickerRequest(string title, FilePickerMode mode = FILE_PICKER_OPEN_FILE, string initialDirectory = "", string defaultName = "", Vector<FilePickerFilter>? filters = null, bool canCreateDirectories = true) {
 		self.title = title;
 		self.mode = mode;
@@ -75,29 +100,43 @@ class FilePickerRequest {
 		self.canCreateDirectories = canCreateDirectories;
 	}
 
+	/// Creates a request to open one existing file.
 	class FilePickerRequest openFile(string title, string initialDirectory = "", Vector<FilePickerFilter>? filters = null) { return FilePickerRequest(title, FILE_PICKER_OPEN_FILE, initialDirectory, "", filters, false); }
 
+	/// Creates a request that allows several existing files to be selected.
+	///
+	/// @param initialDirectory starting directory, or an empty string for the provider default
+	/// @param filters optional named groups of bare filename extensions
+	/// @returns an open-dialog request that accepts several files
 	class FilePickerRequest openFiles(string title, string initialDirectory = "", Vector<FilePickerFilter>? filters = null) { return FilePickerRequest(title, FILE_PICKER_OPEN_FILES, initialDirectory, "", filters, false); }
 
+	/// Creates a request to choose one directory.
 	class FilePickerRequest openDirectory(string title, string initialDirectory = "", bool canCreateDirectories = true) { return FilePickerRequest(title, FILE_PICKER_OPEN_DIRECTORY, initialDirectory, "", null, canCreateDirectories); }
 
+	/// Creates a request to choose several directories.
 	class FilePickerRequest openDirectories(string title, string initialDirectory = "", bool canCreateDirectories = true) { return FilePickerRequest(title, FILE_PICKER_OPEN_DIRECTORIES, initialDirectory, "", null, canCreateDirectories); }
 
+	/// Creates a request that accepts both files and directories.
 	class FilePickerRequest openFilesAndDirectories(string title, string initialDirectory = "", Vector<FilePickerFilter>? filters = null, bool canCreateDirectories = true) { return FilePickerRequest(title, FILE_PICKER_OPEN_FILES_AND_DIRECTORIES, initialDirectory, "", filters, canCreateDirectories); }
 
+	/// Creates a save dialog request with a suggested filename.
 	class FilePickerRequest saveFile(string title, string defaultName = "", string initialDirectory = "", Vector<FilePickerFilter>? filters = null, bool canCreateDirectories = true) { return FilePickerRequest(title, FILE_PICKER_SAVE_FILE, initialDirectory, defaultName, filters, canCreateDirectories); }
 
+	/// Reports whether the request permits more than one selected path.
 	public bool allowsMultiple() { return self.mode == FILE_PICKER_OPEN_FILES || self.mode == FILE_PICKER_OPEN_DIRECTORIES || self.mode == FILE_PICKER_OPEN_FILES_AND_DIRECTORIES; }
 
+	/// Reports whether the request permits directory selection.
 	public bool choosesDirectories() { return self.mode == FILE_PICKER_OPEN_DIRECTORY || self.mode == FILE_PICKER_OPEN_DIRECTORIES || self.mode == FILE_PICKER_OPEN_FILES_AND_DIRECTORIES; }
 
+	/// Reports whether the request permits file selection.
 	public bool choosesFiles() { return self.mode == FILE_PICKER_OPEN_FILE || self.mode == FILE_PICKER_OPEN_FILES || self.mode == FILE_PICKER_OPEN_FILES_AND_DIRECTORIES || self.mode == FILE_PICKER_SAVE_FILE; }
 
+	/// Reports whether the requested operation is a save dialog.
 	public bool isSave() { return self.mode == FILE_PICKER_SAVE_FILE; }
 
-	/* Wire encoding shared across native C/ObjC/JNI bridges: one "label\text1,ext2"
-	 * record per line. Safe because isValid() forbids tabs, newlines, and commas
-	 * in labels/extensions. */
+	/// Wire encoding shared across native C/ObjC/JNI bridges: one "label\text1,ext2"
+	/// record per line. Safe because isValid() forbids tabs, newlines, and commas
+	/// in labels/extensions.
 	public string encodedFilters() {
 		if (self.filters == null || self.filters.isEmpty()) { return ""; }
 		Vector<string> rows = [];
@@ -107,6 +146,7 @@ class FilePickerRequest {
 		return rows.join("\n");
 	}
 
+	/// Checks that the dialog mode, paths, title and filters form a valid request.
 	public bool isValid() {
 		if (self.title == null || self.title.isEmpty()) { return false; }
 		int rawMode = (int)self.mode;
@@ -124,6 +164,8 @@ class FilePickerRequest {
 	}
 }
 
+/// Presents a file or directory chooser through the selected native provider.
 interface IFilePicker {
+	/// Presents the request and returns the selected paths, or null when the user cancels.
 	Vector<string>? chooseFile(FilePickerRequest request);
 }

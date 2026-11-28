@@ -1,7 +1,23 @@
+//! Starts and stops a native activity indicator.
+
 import Library.UI.Native.IView;
 
+/// Activity indicator whose animation can be started or stopped.
+///
+/// @example Start and stop a busy indicator
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var activity = GUI.createProgressIndicator();
+/// activity.setRunning(true);
+/// activity.setRunning(false);
+/// GUI.close();
+/// ```
 interface IProgressIndicator extends IView {
+	/// Reports whether the indicator is animating.
 	bool isRunning();
+	/// Starts or stops the activity animation.
 	void setRunning(bool running);
 }
 

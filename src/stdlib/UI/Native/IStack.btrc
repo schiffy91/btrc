@@ -1,16 +1,37 @@
+//! Lays out native children in a row or column with configurable spacing, padding and cross-axis alignment.
+
 import Library.UI.Native.IContainer;
 
+/// Alignment of the children across the stack's layout axis.
 enum StackAlignment { STACK_ALIGN_START, STACK_ALIGN_CENTER, STACK_ALIGN_END };
 
-/* Rows/columns preserve child identity and use native intrinsic sizing.
- * Alignment is across the stacking axis; START follows native reading order
- * for a column and means top for a row. Hidden children retain their space.
- * layout() flushes pending recursive layout without replacing controls. */
+/// Rows/columns preserve child identity and use native intrinsic sizing.
+/// Alignment is across the stacking axis; START follows native reading order
+/// for a column and means top for a row. Hidden children retain their space.
+/// layout() flushes pending recursive layout without replacing controls.
+///
+/// @example Lay out a row of buttons
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var row = GUI.createRow(8.0);
+/// row.attach(GUI.createButton("Back"));
+/// row.attach(GUI.createButton("Next"));
+/// row.layout();
+/// GUI.close();
+/// ```
 interface IStack extends IContainer {
+	/// Logical spacing between adjacent children in the stack.
 	double spacing();
+	/// Sets the distance between neighboring children in the layout.
 	void setSpacing(double spacing);
+	/// Current cross-axis alignment of the stack's children.
 	StackAlignment alignment();
+	/// Sets cross-axis alignment for the stack's children.
 	void setAlignment(StackAlignment alignment);
+	/// Sets the space between the stack edges and its child layout.
 	void setPadding(double top, double right, double bottom, double left);
+	/// Arranges the attached children according to stack orientation and spacing.
 	void layout();
 }

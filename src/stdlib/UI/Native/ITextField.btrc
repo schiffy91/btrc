@@ -1,22 +1,48 @@
+//! Edits native text and delivers scoped notifications for drafts, commits and cancellations.
+
 import Library.Interop.Callback;
 import Library.UI.Native.ControlEvents;
 import Library.UI.Native.IView;
 
-/* The platform owns text editing, selection, input composition and undo.
- * text() returns the live draft without committing composition. setText of the
- * accepted baseline is a no-op; replacement cancels the interaction as MODEL.
- * Eligibility loss retains the draft and sends one SYSTEM cancel. Subscriptions
- * have one live receiver per channel, no initial delivery, and scope ownership. */
+/// The platform owns text editing, selection, input composition and undo.
+/// text() returns the live draft without committing composition. setText of the
+/// accepted baseline is a no-op; replacement cancels the interaction as MODEL.
+/// Eligibility loss retains the draft and sends one SYSTEM cancel. Subscriptions
+/// have one live receiver per channel, no initial delivery, and scope ownership.
+///
+/// @example Configure a native text edit
+/// ```btrc no-run
+/// import Library.UI.Native.Native;
+///
+/// GUI.initialize();
+/// var field = GUI.createTextField("", "Search");
+/// field.setText("blue");
+/// if (field.text() != "blue") { return 1; }
+/// GUI.close();
+/// ```
 interface ITextField extends IView {
+	/// Registers a scoped callback for draft text changes, including composition.
 	ICallbackRegistration onDraftChanged(ITextControlEventHandler handler, CallbackScope owner);
+	/// Registers a scoped receiver for committed user interactions.
 	ICallbackRegistration onCommit(ITextControlEventHandler handler, CallbackScope owner);
+	/// Registers a scoped receiver for cancelled user interactions.
 	ICallbackRegistration onCancel(ITextControlEventHandler handler, CallbackScope owner);
+	/// Text displayed or edited by the control.
 	string text();
+	/// Replaces the displayed text with the supplied value.
 	void setText(string text);
+	/// Sets the hint displayed when the field has no text.
 	void setPlaceholder(string text);
+	/// Reports whether the control's model permits interaction.
 	bool isEnabled();
+	/// Sets whether the control can accept user interaction.
 	void setEnabled(bool enabled);
+	/// Sets the control's font size in points, subject to the provider's supported range.
 	void setFont(double size);
 }
 
-interface ITextControlEventHandler { void textEvent(TextControlEvent event); }
+/// Receives editable text snapshots from a native text field.
+interface ITextControlEventHandler {
+	/// Receives a native text interaction snapshot.
+	void textEvent(TextControlEvent event);
+}

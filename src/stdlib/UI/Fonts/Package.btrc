@@ -1,0 +1,5 @@
+//! Font loading, glyph measurement, text shaping and software drawing.
+//!
+//! Fonts.load opens a local face. FontGlyph snapshots retain their bitmap
+//! after the face loads another character. Linux desktop selection uses
+//! installed fonts and the host font configuration.
