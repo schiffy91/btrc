@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #endif
 #include "AndroidShimPrivate.h"
+#include "../SharedFrameLayout.h"
 #include "../Shim/SharedFrame.h"
 #include <android/hardware_buffer.h>
 #include <android/hardware_buffer_jni.h>
@@ -81,8 +82,11 @@ const char *btrcShimFrameListen(BtrcShimControl *control, int producer) {
 static bool presentBuffer(BtrcShimControl *control, AHardwareBuffer *buffer) {
 	AHardwareBuffer_Desc desc;
 	AHardwareBuffer_describe(buffer, &desc);
-	if (!desc.width || !desc.height || desc.width > 16384 || desc.height > 16384 ||
-	    (uint64_t)desc.width * desc.height > 16777216 || desc.layers != 1 ||
+	/* AHardwareBuffer owns the allocation. Its descriptor reports stride in pixels. */
+	uint64_t strideBytes = (uint64_t)desc.stride * 4;
+	if (!btrcSharedFrameDimensions(desc.width, desc.height) ||
+	    (desc.stride && !btrcSharedFrameStorage(desc.width, desc.height, strideBytes, BTRC_SHARED_FRAME_MAX_BYTES)) ||
+	    desc.layers != 1 ||
 	    desc.format != AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM ||
 	    !(desc.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) ||
 	    (desc.usage & AHARDWAREBUFFER_USAGE_PROTECTED_CONTENT)) { return false; }
