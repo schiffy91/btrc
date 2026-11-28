@@ -195,6 +195,7 @@ class CNativeImporter {
 			self.state.resourceBorrows.remove(unregisterKey);
 			Node result = self.types.callType(signature.returnType);
 			var projection = FeNativeCallbackProjection(selected.interfaceName, index, -1, contextIndex, result);
+			projection.unregisterResult = self.types.callType(unregister.signature.returnType);
 			projection.unregister = unregister; projection.activationFailure = selected.activationFailure; projection.field = selected.field; projection.record = shape.record; projection.contextFields = selected.contexts; projection.callbackContextIndices = selected.contextIndices; projection.realtime = invocation;
 			Node callbackMethod = self.types.node(NK_METHOD_SIG); callbackMethod.name = "invoke"; callbackMethod.returnType = result;
 			Node capability = self.types.node(NK_PARAM); capability.name = "invocation"; capability.type = self.types.node(NK_TYPE_EXPR); capability.type.base = shape.invocation; callbackMethod.paramsMut().push(capability);

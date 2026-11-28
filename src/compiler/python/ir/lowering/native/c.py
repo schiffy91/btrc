@@ -217,15 +217,12 @@ class CNativeLowerer:
         elif self._boundary.unique_resource(contract.resource_result):
             self._native_unique_result(declaration, call, parameters, statements, releases, cleanup)
             call = None
-        if contract.resource_result:
-            if (
-                call is not None
-                and self._boundary.com_resource(contract.resource_result)
-                and contract.borrowed_result_owner < 0
-            ):
+        if contract.resource_result and call is not None:
+            call = self._exceptions.native_value(call, self._boundary.native_spellings[contract.resource_result])
+            if self._boundary.com_resource(contract.resource_result) and contract.borrowed_result_owner < 0:
                 # A factory's interface pointer is one claim, counted against the apartment.
                 call = IRCall(f"__btrc_com_{contract.resource_result}_adopt", [call])
-            call = IRCast(target_type=return_type, expr=call) if call is not None else None
+            call = IRCast(target_type=return_type, expr=call)
         if call is None:
             pass
         elif contract.record_output:
@@ -1044,6 +1041,9 @@ class CNativeLowerer:
                 ),
             )
         )
+        unregister_call = self._exceptions.native_value(
+            IRCall(callback.unregister.name, [unit]), self._types.render(callback.unregister_result)
+        )
         self._session.module.function_defs.append(
             IRFunctionDef(
                 name=prefix + "_unregister",
@@ -1053,7 +1053,7 @@ class CNativeLowerer:
                 body=IRBlock(
                     [
                         load_context,
-                        IRReturn(IRBinOp(IRCall(callback.unregister.name, [unit]), "==", IRLiteral("0"))),
+                        IRReturn(IRBinOp(unregister_call, "==", IRLiteral("0"))),
                     ]
                 ),
             )
@@ -1206,13 +1206,11 @@ class CNativeLowerer:
             IRLiteral("NULL"), "Realtime callback activation failed with indeterminate publication"
         )
         failure.condition = IRBinOp(IRVar("status"), "!=", IRLiteral("0"))
+        status_type = CType(self._types.render(shape.status_type))
+        activate = IRCall(shape.function, [native_arguments[index] for index in range(len(native_arguments))])
         statements.extend(
             [
-                IRVarDecl(
-                    CType(self._types.render(shape.status_type)),
-                    "status",
-                    init=IRCall(shape.function, [native_arguments[index] for index in range(len(native_arguments))]),
-                ),
+                IRVarDecl(status_type, "status", init=self._exceptions.native_value(activate, status_type.text)),
                 failure,
                 IRExprStmt(IRCall("CallbackState_finishActivation", [IRVar("registration"), IRLiteral("true")])),
                 IRReturn(IRVar("registration")),
@@ -1535,7 +1533,7 @@ class CNativeLowerer:
             IRVarDecl(CType(method.table_type), "table", init=IRFieldAccess(native, dispatch.table, arrow=True)),
             self._boundary.native_null_guard(table, f"Native dispatch {what}: null function table"),
             self._boundary.native_null_guard(slot, f"Native dispatch {what}: null table slot {method.slot}"),
-        ], IRCall(slot, arguments)
+        ], self._exceptions.native_value(IRCall(slot, arguments), method.native_return)
 
     def _emit_dispatch_release(self, declaration):
         """Final owner cleanup runs the table's release slot exactly once."""
@@ -1814,7 +1812,9 @@ class CNativeLowerer:
         native_call = IRCall(declaration.name, [native_arguments[index] for index in range(len(native_arguments))])
         if returns_value:
             value_type = self._types.render(result_type.generic_args[0])
-            body.append(IRAssign(IRFieldAccess(result, "value", arrow=True), self._exceptions.native_value(native_call, value_type)))
+            body.append(
+                IRAssign(IRFieldAccess(result, "value", arrow=True), self._exceptions.native_value(native_call, value_type))
+            )
         else:
             body.append(IRExprStmt(native_call))
         body.append(IRExprStmt(IRCall(f"{context_symbol}_publish", [context])))
@@ -1942,7 +1942,9 @@ class CNativeLowerer:
         unregister_body = [IRVarDecl(holder_type, holder.name, init=IRCast(holder_type, raw))]
         if callback.unregister_status:
             result_c = CType(self._types.render(callback.unregister_result))
-            unregister_body.append(IRVarDecl(result_c, "status", init=unregister_call))
+            unregister_body.append(
+                IRVarDecl(result_c, "status", init=self._exceptions.native_value(unregister_call, result_c.text))
+            )
             unregister_body.extend(status_check(IRVar("status"), callback.unregister_status))
         else:
             unregister_body.append(IRExprStmt(unregister_call))

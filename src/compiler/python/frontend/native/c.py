@@ -400,6 +400,7 @@ class CNativeImporter:
                 record=shape.record,
                 context_fields=selected.contexts,
                 callback_context_indices=selected.context_indices,
+                unregister_result=self._types.call_type(unregister.signature.return_type),
                 realtime=invocation,
             )
             payload = [
