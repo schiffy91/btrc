@@ -1,13 +1,55 @@
-/* USB/IP: USB transfers over a stream (the Linux kernel's protocol,
- * Documentation/usb/usbip_protocol.rst). Everything on the wire is big-endian.
- *
- * USBIPExport presents a USBVirtualDevice to one host. USBIPHost is that host
- * in user space: it imports a device and runs transfers one at a time, which
- * is how a program or a test talks to an emulated device without a kernel.
- * The kernel's own host, vhci_hcd, takes the same stream (USBHost).
- *
- * Both sides work over a TCPStream, so the selection follows Net.Sockets:
- * Linux, macOS, iOS and iPadOS. */
+//! USB/IP: USB transfers over a stream.
+//!
+//! This is the Linux kernel's protocol (`Documentation/usb/usbip_protocol.rst`
+//! in the kernel tree). Everything on the wire is big-endian, unlike the
+//! little-endian descriptors it carries.
+//!
+//! `USBIPExport` presents a `USBVirtualDevice` to one host. `USBIPHost` is that
+//! host in user space: it imports a device and runs transfers one at a time,
+//! which is how a program or a test talks to an emulated device without a
+//! kernel. The kernel's own host, `vhci_hcd`, takes the same stream through
+//! `USBIPAttachment`.
+//!
+//! Both sides work over a `TCPStream`, so the module runs wherever
+//! `Library.Net.Sockets` provides one; the stream may be a TCP connection or
+//! a local pair. Control, bulk and interrupt transfers of up to
+//! `USBIP_PAYLOAD_LIMIT` bytes are carried; isochronous transfers are not.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Core.Collections.Vector;
+//!     import Library.Hardware.USB.USBDescriptors;
+//!     import Library.Hardware.USB.USBIP;
+//!     import Library.Hardware.USB.USBVirtualDevice;
+//!     import Library.Net.Sockets;
+//!
+//!     class Quiet implements IUSBFunction {
+//!     	public int control(USBSetup setup, Bytes data) { return USB_CONTROL_STALL; }
+//!
+//!     	public bool produce(int endpoint, Bytes packet) { return false; }
+//!
+//!     	public void consume(int endpoint, Bytes packet) {}
+//!     }
+//!
+//!     int main() {
+//!     	TCPStreamPair pair = TCPStream.localPair();
+//!     	USBDeviceDescription description = USBDeviceDescription(0x1209, 0x0001, 0x0100).named("btrc", "Quiet", "");
+//!     	USBIPExport exported = USBIPExport(USBVirtualDevice(description, Quiet()), pair.second);
+//!     	Thread<int> device = spawn(() => {
+//!     		while (exported.step()) { PollSet.waitReadable(exported.handle(), 50); }
+//!     		return 0;
+//!     	});
+//!     	USBIPHost host = USBIPHost(pair.first, 3000);
+//!     	Vector<USBIPDevice> offered = host.devices();
+//!     	USBIPDevice imported = host.importDevice(offered.get(0).busId);
+//!     	Bytes descriptor = Bytes();
+//!     	int length = host.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, USB_DESCRIPTOR_DEVICE << 8, 0, 18), descriptor);
+//!     	int refused = host.controlOut(USBSetup(0x40, 0x01, 0, 0, 0), Bytes());
+//!     	pair.first.close();
+//!     	device.join();
+//!     	if (imported.vendor != 0x1209 || length != 18 || refused != USBIP_STALLED) { return 1; }
+//!     	return 0;
+//!     }
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
@@ -16,6 +58,15 @@ import Library.Hardware.USB.USBDescriptors;
 import Library.Hardware.USB.USBVirtualDevice;
 import Library.Net.Sockets;
 
+/// Protocol numbers and sizes of USB/IP.
+///
+/// `USBIP_VERSION` is protocol version 1.1.1. The `USBIP_REQUEST_*` and
+/// `USBIP_REPLY_*` codes are the operations before import (OP_REQ_DEVLIST,
+/// OP_REP_DEVLIST, OP_REQ_IMPORT, OP_REP_IMPORT); `USBIP_SUBMIT` to
+/// `USBIP_UNLINK_REPLY` are the commands after it (USBIP_CMD_SUBMIT,
+/// USBIP_CMD_UNLINK, USBIP_RET_SUBMIT, USBIP_RET_UNLINK). `USBIP_HEADER` is
+/// the 48-byte command header, `USBIP_DEVICE` the 312-byte device record, and
+/// `USBIP_PAYLOAD_LIMIT` the largest transfer either side here carries.
 enum USBIPCode {
 	USBIP_VERSION = 0x0111,
 	USBIP_REQUEST_DEVICES = 0x8005,
@@ -31,7 +82,11 @@ enum USBIPCode {
 	USBIP_PAYLOAD_LIMIT = 4096
 };
 
-/* Transfer results, as the negative errno values the kernel uses. */
+/// Transfer results, as the negative errno values the kernel uses.
+///
+/// `USBIP_FAILED` is -EIO, `USBIP_STALLED` is -EPIPE (the device refused),
+/// `USBIP_UNLINKED` is -ECONNRESET (the request was cancelled) and
+/// `USBIP_TIMED_OUT` is -ETIMEDOUT.
 enum USBIPStatus {
 	USBIP_FAILED = -5,
 	USBIP_STALLED = -32,
@@ -39,12 +94,14 @@ enum USBIPStatus {
 	USBIP_TIMED_OUT = -110
 };
 
+/// The bytes a `USBIPExport` has received and not yet handled: up to 8192.
 struct USBIPBuffer {
 	unsigned char bytes[8192];
 	int length;
 };
 
-/* IN requests the host is waiting on, oldest first. */
+/// The IN requests a host is waiting on, oldest first: at most 16, each with
+/// its sequence number, endpoint number and the most bytes it takes.
 struct USBIPPending {
 	long long sequence[16];
 	int endpoint[16];
@@ -52,39 +109,82 @@ struct USBIPPending {
 	int count;
 };
 
+/// Big-endian encoding of USB/IP's numbers and records.
+///
+/// Every method works on a borrowed raw buffer and checks no bounds: the
+/// caller provides room for what is read or written.
 class USBIPWire {
-	/* The one device an export offers sits at this bus position. */
+	/// The bus position of the one device an export offers.
+	///
+	/// @returns "1-1"
 	class string busId() { return "1-1"; }
 
+	/// Reads a big-endian 16-bit number.
+	///
+	/// @param bytes a buffer with at least `offset + 2` bytes
+	/// @param offset where the high byte is
+	/// @returns the number, 0 to 65535
 	class int u16(unsigned char* bytes, int offset) { return ((int)bytes[offset] << 8) | (int)bytes[offset + 1]; }
 
+	/// Reads a big-endian unsigned 32-bit number.
+	///
+	/// @param bytes a buffer with at least `offset + 4` bytes
+	/// @param offset where the high byte is
+	/// @returns the number, 0 to 4294967295
 	class long long u32(unsigned char* bytes, int offset) {
 		long long value = 0LL;
 		for (int index = 0; index < 4; index++) { value = (value << 8) | (long long)bytes[offset + index]; }
 		return value;
 	}
 
+	/// Writes the low 16 bits of `value`, high byte first.
+	///
+	/// @param bytes a buffer with room at `offset` for two bytes
+	/// @param offset where the high byte goes
+	/// @param value the number to write
 	class void putU16(unsigned char* bytes, int offset, int value) {
 		bytes[offset] = (unsigned char)((value >> 8) & 0xFF);
 		bytes[offset + 1] = (unsigned char)(value & 0xFF);
 	}
 
+	/// Writes the low 32 bits of `value`, high byte first.
+	///
+	/// @param bytes a buffer with room at `offset` for four bytes
+	/// @param offset where the high byte goes
+	/// @param value the number to write; a negative status is written in its
+	/// two's-complement form
 	class void putU32(unsigned char* bytes, int offset, long long value) {
 		for (int index = 0; index < 4; index++) { bytes[offset + index] = (unsigned char)((value >> (8 * (3 - index))) & 0xFFLL); }
 	}
 
+	/// Sets `count` bytes to zero.
+	///
+	/// @param bytes a buffer of at least `count` bytes
+	/// @param count how many bytes to clear
 	class void zero(unsigned char* bytes, int count) {
 		for (int index = 0; index < count; index++) { bytes[index] = 0; }
 	}
 
-	/* A signed status from its unsigned wire form. */
+	/// Reads a signed 32-bit status from its unsigned wire form.
+	///
+	/// @param bytes a buffer with at least `offset + 4` bytes
+	/// @param offset where the status starts
+	/// @returns 0 or a negative errno such as `USBIP_STALLED`
 	class int status(unsigned char* bytes, int offset) {
 		long long value = USBIPWire.u32(bytes, offset);
 		return (int)(value >= 0x80000000LL ? value - 0x100000000LL : value);
 	}
 
-	/* struct usbip_usb_device: path, bus id, bus and device number, speed,
-	 * then the identity and the interface count. */
+	/// Writes the 312-byte device record (the kernel's
+	/// `struct usbip_usb_device`) for a description.
+	///
+	/// The record holds a sysfs path at byte 0 and the bus id "1-1" at 256,
+	/// bus 1 and device 2 at 288 and 292, the speed at 296, the vendor,
+	/// product and release at 300 to 305, the class codes at 306 to 308, one
+	/// configuration at 309 and 310, and the interface count at 311.
+	///
+	/// @param out a buffer with room for `USBIP_DEVICE` bytes
+	/// @param description the device to describe
 	class void device(unsigned char* out, USBDeviceDescription description) {
 		USBIPWire.zero(out, USBIP_DEVICE);
 		string path = "/sys/devices/platform/btrc/usb1/1-1";
@@ -105,12 +205,25 @@ class USBIPWire {
 		out[311] = (unsigned char)description.interfaces.length;
 	}
 
+	/// Writes the 8-byte header of an operation before import: the version,
+	/// the code and a 32-bit status.
+	///
+	/// @param out a buffer with room for eight bytes
+	/// @param code a `USBIP_REQUEST_*` or `USBIP_REPLY_*` code
+	/// @param status 0 for success; a refused import carries 1
 	class void operation(unsigned char* out, int code, int status) {
 		USBIPWire.putU16(out, 0, USBIP_VERSION);
 		USBIPWire.putU16(out, 2, code);
 		USBIPWire.putU32(out, 4, (long long)status);
 	}
 
+	/// Writes a 48-byte reply header, zeroing the fields a reply leaves unset.
+	///
+	/// @param out a buffer with room for `USBIP_HEADER` bytes
+	/// @param command `USBIP_SUBMIT_REPLY` or `USBIP_UNLINK_REPLY`
+	/// @param sequence the sequence number of the request answered
+	/// @param status 0 or a `USBIPStatus`
+	/// @param length the bytes transferred
 	class void reply(unsigned char* out, int command, long long sequence, int status, int length) {
 		USBIPWire.zero(out, USBIP_HEADER);
 		USBIPWire.putU32(out, 0, (long long)command);
@@ -120,8 +233,12 @@ class USBIPWire {
 	}
 }
 
-/* Presents one virtual device to one host over a connected stream. Call
- * `step` whenever the stream is readable or the device has packets due. */
+/// Presents one virtual device to one host over a connected stream.
+///
+/// The export offers the device at bus id "1-1". Call `step` whenever the
+/// stream is readable or the device has packets due; nothing else moves
+/// data. At most 16 IN requests can wait for a packet at once; a further one
+/// is refused with `USBIP_STALLED`. The export is driven from one thread.
 class USBIPExport {
 	private USBVirtualDevice device;
 	private TCPStream stream;
@@ -129,6 +246,13 @@ class USBIPExport {
 	private struct USBIPBuffer received;
 	private struct USBIPPending pending;
 
+	/// Starts an export on a connected stream.
+	///
+	/// The export keeps both; `close` closes the stream.
+	///
+	/// @param device the device to present
+	/// @param stream the connection to the host
+	/// @throws when either is null
 	public USBIPExport(USBVirtualDevice? device, TCPStream? stream) {
 		if (device == null || stream == null) { throw "A USB/IP export needs a device and a stream"; }
 		self.device = device;
@@ -137,14 +261,22 @@ class USBIPExport {
 		self.pending.count = 0;
 	}
 
-	/* Whether a host has imported the device. */
+	/// Whether a host has imported the device.
+	///
+	/// @returns true from a successful import until `close`
 	public bool imported() { return self.attached; }
 
+	/// Whether the stream is still open.
+	///
+	/// @returns false after `close`, or after `step` closed the export
 	public bool isOpen() { return self.stream.isOpen(); }
 
-	/* The stream's socket, to wait on. */
+	/// The stream's socket, to wait on for readability.
+	///
+	/// @returns the descriptor, or -1 once the stream is closed
 	public int handle() { return self.stream.handle(); }
 
+	/// Closes the stream, drops the waiting IN requests and resets the device.
 	public void close() {
 		self.stream.close();
 		self.attached = false;
@@ -343,9 +475,16 @@ class USBIPExport {
 		return true;
 	}
 
-	/* Handle what the host sent and deliver the packets that are due. False
-	 * once the host is gone or broke the protocol; the export is then closed
-	 * and the device reset. */
+	/// Handles what the host sent and delivers the packets that are due.
+	///
+	/// It reads what has arrived without waiting, answers every complete
+	/// request, then asks the device for a packet for each waiting IN
+	/// request. Each reply may wait up to one second for the stream to take
+	/// it. A wrong bus id in an import is answered with a refusal, after which
+	/// the export closes.
+	///
+	/// @returns false once the host is gone or broke the protocol; the export
+	/// is then closed and the device reset
 	public bool step() {
 		if (!self.stream.isOpen()) { return false; }
 		if (!self.receive() || !self.process() || (self.attached && !self.deliver())) {
@@ -356,15 +495,27 @@ class USBIPExport {
 	}
 }
 
-/* What an export says about its device. */
+/// What an export says about a device it offers.
 class USBIPDevice {
+	/// The bus position to import it by, such as "1-1".
 	public string busId = "";
+	/// The id transfers name it by: the bus number in the high 16 bits and
+	/// the device number in the low 16.
 	public long long deviceId = 0LL;
+	/// The `USBSpeed` the export reports.
 	public int speed = 0;
+	/// `idVendor`.
 	public int vendor = 0;
+	/// `idProduct`.
 	public int product = 0;
+	/// The number of interfaces in the device's configuration.
 	public int interfaces = 0;
 
+	/// Reads a 312-byte device record.
+	///
+	/// @param bytes a borrowed buffer of at least `USBIP_DEVICE` bytes; it is
+	/// not bounds-checked
+	/// @returns the device the record describes
 	class USBIPDevice decode(unsigned char* bytes) {
 		USBIPDevice device = USBIPDevice();
 		char bus[33];
@@ -380,25 +531,45 @@ class USBIPDevice {
 	}
 }
 
-/* A USB host in user space: imports a device from an export and runs its
- * transfers one at a time. Each call waits at most the host's timeout. */
+/// A USB host in user space: imports a device from an export and runs its
+/// transfers one at a time.
+///
+/// Each read and each write on the stream waits at most the host's timeout,
+/// so one call can take a few timeouts. A transfer that timed out stays
+/// queued at the export; its late reply arrives out of turn and fails the
+/// next transfer, so drop the stream after `USBIP_TIMED_OUT`. A host is used
+/// from one thread.
 class USBIPHost {
 	private TCPStream stream;
 	private int timeoutMilliseconds;
 	private long long sequence = 0LL;
 	private long long deviceId = 0LL;
 
+	/// Starts a host on a stream connected to an export.
+	///
+	/// @param stream the connection; the host keeps it and does not close it
+	/// @param timeoutMilliseconds how long each read or write may wait
+	/// @throws when `stream` is null
 	public USBIPHost(TCPStream? stream, int timeoutMilliseconds) {
 		if (stream == null) { throw "A USB/IP host needs a stream"; }
 		self.stream = stream;
 		self.timeoutMilliseconds = timeoutMilliseconds;
 	}
 
-	/* The stream, for handing an imported device on to the kernel. */
+	/// The stream, for handing an imported device on to the kernel.
+	///
+	/// @returns the stream the host was built with
+	/// @see USBIPAttachment.attach
 	public TCPStream connection() { return self.stream; }
 
-	/* The devices the export offers. A kernel export closes the stream after
-	 * listing, so import over a new one unless the export is a USBIPExport. */
+	/// Lists the devices the export offers.
+	///
+	/// A kernel export (`usbipd`) closes the stream after listing, so import
+	/// over a new stream unless the export is a `USBIPExport`.
+	///
+	/// @returns at most the first 16 devices
+	/// @throws when the export does not answer the request or the list is cut
+	/// short
 	public Vector<USBIPDevice> devices() {
 		Vector<USBIPDevice> found = [];
 		unsigned char request[8];
@@ -421,7 +592,12 @@ class USBIPHost {
 		return found;
 	}
 
-	/* Import the device at a bus id, or throw when the export refuses. */
+	/// Imports the device at a bus id; later transfers go to it.
+	///
+	/// @param busId the bus position, 1 to 31 characters, such as "1-1"
+	/// @returns what the export says about the device
+	/// @throws when the bus id is null, empty or too long, when the export does
+	/// not answer, or when it refuses to share the device
 	public USBIPDevice importDevice(string? busId) {
 		unsigned char request[40];
 		unsigned char reply[8];
@@ -485,31 +661,59 @@ class USBIPHost {
 		return (int)length;
 	}
 
-	/* A device-to-host control transfer. The reply is appended to `reply`;
-	 * returns its length or a USBIPStatus. */
+	/// Runs a device-to-host control transfer on endpoint 0.
+	///
+	/// @param setup the request; `setup.length` is the most bytes to read
+	/// @param reply the bytes to append the reply to
+	/// @returns the reply's length, or a `USBIPStatus`: `USBIP_STALLED` when the
+	/// device refused, `USBIP_TIMED_OUT`, or `USBIP_FAILED` for a reply out of
+	/// turn or too long
 	public int controlIn(USBSetup setup, Bytes reply) {
 		unsigned char setupBytes[8];
 		setup.encode(setupBytes);
 		return self.answer(self.issue(USBIP_SUBMIT, true, 0, (long long)setup.length, setupBytes, reply), true, reply);
 	}
 
-	/* A host-to-device control transfer carrying `data`. Returns the length
-	 * accepted or a USBIPStatus. */
+	/// Runs a host-to-device control transfer on endpoint 0.
+	///
+	/// @param setup the request
+	/// @param data what to send, at most `USBIP_PAYLOAD_LIMIT` bytes
+	/// @returns the length the device accepted, or a `USBIPStatus`;
+	/// `USBIP_FAILED` when `data` is too long or the stream breaks
 	public int controlOut(USBSetup setup, Bytes data) {
 		unsigned char setupBytes[8];
 		setup.encode(setupBytes);
 		return self.answer(self.issue(USBIP_SUBMIT, false, 0, 0LL, setupBytes, data), false, data);
 	}
 
-	/* Read one packet of at most `capacity` bytes from an IN endpoint number. */
+	/// Reads one packet from an IN endpoint.
+	///
+	/// The export answers when its device has a packet due, so this waits up
+	/// to the timeout for one.
+	///
+	/// @param endpoint the endpoint number, without the direction bit
+	/// @param capacity the most bytes to take; a longer packet is cut
+	/// @param packet the bytes to append the packet to
+	/// @returns the packet's length, or a `USBIPStatus`
 	public int transferIn(int endpoint, int capacity, Bytes packet) { return self.answer(self.issue(USBIP_SUBMIT, true, endpoint, (long long)capacity, NULL, packet), true, packet); }
 
-	/* Write one packet to an OUT endpoint number. */
+	/// Writes one packet to an OUT endpoint.
+	///
+	/// @param endpoint the endpoint number
+	/// @param packet what to send, at most `USBIP_PAYLOAD_LIMIT` bytes
+	/// @returns the length sent, or a `USBIPStatus`
 	public int transferOut(int endpoint, Bytes packet) { return self.answer(self.issue(USBIP_SUBMIT, false, endpoint, 0LL, NULL, packet), false, packet); }
 
-	/* Ask an IN endpoint for a packet and cancel the request at once, as a
-	 * driver does when it stops polling. True when the request was still
-	 * waiting; false when its packet had already been sent. */
+	/// Asks an IN endpoint for a packet and cancels the request at once, as a
+	/// driver does when it stops polling.
+	///
+	/// A packet the export sent before the cancel arrived is read and dropped.
+	///
+	/// @param endpoint the endpoint number
+	/// @param capacity the most bytes the request takes
+	/// @returns true when the request was still waiting; false when its packet
+	/// had already been sent
+	/// @throws when the export stops answering or answers out of turn
 	public bool cancelIn(int endpoint, int capacity) {
 		unsigned char head[USBIP_HEADER];
 		unsigned char payload[USBIP_PAYLOAD_LIMIT];

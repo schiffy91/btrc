@@ -1,19 +1,71 @@
-/* This machine's Bluetooth adapter: its identity, whether other devices can
- * find and pair with it, and the services it advertises.
- *
- * The system's Bluetooth daemon owns the adapter; this asks it. Pairing
- * requests come back as events, so a program that lets devices pair waits on
- * `watch`'s descriptor and calls `step`.
- *
- * Linux has the provider (BlueZ over the system bus; changing the adapter
- * needs root or membership of the daemon's group). Other rows report
- * `BluetoothAdapter.supported()` false and fail to open. */
+//! This machine's Bluetooth adapter: its identity, whether other devices can
+//! find and pair with it, and the services it advertises.
+//!
+//! The system's Bluetooth daemon owns the adapter; this asks it. On Linux
+//! that is BlueZ's `bluetoothd`, reached over the D-Bus system bus by the
+//! stdlib's own D-Bus client (no D-Bus library is linked). Each query or
+//! change is one call that blocks for up to 5 seconds waiting for the
+//! daemon's answer. Changing the adapter needs root or membership of the
+//! daemon's group.
+//!
+//! Pairing requests come back as calls from the daemon, so a program that
+//! lets devices pair waits on `watch`'s descriptor and calls `step`.
+//!
+//! @platform macos partial The macOS provider is not written: the adapter
+//! there is IOBluetooth's host controller, and a program cannot publish a HID
+//! service on it. `BluetoothAdapter.supported()` is false and
+//! `BluetoothAdapter.open` throws.
+//! @platform windows unsupported No provider: the Linux provider asks BlueZ's
+//! daemon over D-Bus, Windows has neither, and no provider wraps a Windows
+//! Bluetooth API, so the module does not build for Windows.
+//! @platform android unsupported No provider: Android does not run BlueZ, and
+//! apps reach its adapter through the Java `BluetoothAdapter` API, which no
+//! provider wraps.
+//! @platform ios unsupported No provider: iOS does not run BlueZ, and Core
+//! Bluetooth gives apps no control of the adapter's power, name, pairing or
+//! service records.
+//!
+//! @example Letting devices pair for two minutes
+//! ```btrc no-run
+//! import Library.Hardware.Bluetooth.BluetoothAdapter;
+//! import Library.Hardware.Bluetooth.BluetoothPairing;
+//! import Library.Net.Sockets;
+//!
+//! if (!BluetoothAdapter.supported()) { return 0; }
+//! BluetoothPairingWindow window = BluetoothPairingWindow();
+//! BluetoothAdapter adapter = BluetoothAdapter.open("hci0", window);
+//! if (!adapter.setPowered(true) || !adapter.setAlias("btrc example")) { return 1; }
+//! window.open(120);
+//! if (!adapter.allowPairing(true) || !adapter.setDiscoverable(true, 120)) { return 1; }
+//! PollSet waiting = PollSet();
+//! while (window.isOpen()) {
+//! 	waiting.clear();
+//! 	adapter.watchIn(waiting);
+//! 	waiting.wait(100);
+//! 	if (!adapter.step()) { return 1; }
+//! }
+//! adapter.allowPairing(false);
+//! adapter.setDiscoverable(false);
+//! ```
 
 import Library.Core.Time.Timer;
 import Library.Hardware.Bluetooth.BluetoothAddress;
 import Library.Hardware.Bluetooth.BluetoothPairing;
 import Library.Net.Sockets;
 
+/// One of this machine's Bluetooth adapters, as the system's Bluetooth
+/// daemon presents it.
+///
+/// The adapter holds a connection to the daemon until `close` or the
+/// destructor, which also withdraw the published service and stop answering
+/// pairing requests. Power, name and discoverability are the daemon's
+/// settings, not the object's: closing the adapter does not undo them.
+/// Getters return false or "" when the daemon cannot be asked; setters
+/// return whether the daemon accepted the change. One thread should use an
+/// adapter at a time.
+///
+/// @see BluetoothPairingWindow
+/// @see BluetoothBondedPeers
 class BluetoothAdapter {
 	private BluetoothAdapterProvider daemon;
 	private BluetoothAddress own;
@@ -24,12 +76,35 @@ class BluetoothAdapter {
 		self.own = own;
 	}
 
-	/* Whether this target can control an adapter at all. */
+	/// Whether this target can control an adapter at all.
+	///
+	/// @returns true on Linux, false on macOS; it does not check that a daemon
+	/// or an adapter is present
 	class bool supported() { return BluetoothAdapterProvider.supported(); }
 
-	/* The adapter `name`, such as "hci0", or throw why not: the daemon is
-	 * not running, or there is no such adapter. `policy` decides which
-	 * devices may pair once `allowPairing` is on. */
+	/// Opens an adapter by its system name.
+	///
+	/// Connects to the system bus and reads the adapter's address, blocking
+	/// until the daemon answers or 5 seconds pass.
+	///
+	/// @param name the adapter, such as "hci0": letters, digits and
+	/// underscores only
+	/// @param policy decides which devices may pair once `allowPairing` is on;
+	/// the adapter keeps it
+	/// @returns the open adapter
+	/// @throws "An adapter needs a name and a pairing policy" when `name` is
+	/// null or empty or `policy` is null
+	/// @throws "No Bluetooth adapter can be named '<name>'" when the name has
+	/// other characters
+	/// @throws "Cannot reach the system bus (is D-Bus running?)" when there is
+	/// no system bus
+	/// @throws "No Bluetooth adapter <name> (is bluetoothd running?)" when the
+	/// daemon is not running or has no such adapter
+	/// @throws "The Bluetooth adapter <name> has no address" when the daemon's
+	/// address for it is not a Bluetooth address
+	/// @throws "This target has no Bluetooth adapter control" on macOS
+	/// @platform macos unsupported Always throws: the macOS provider is a
+	/// placeholder.
 	class BluetoothAdapter open(string name, IBluetoothPairing policy) {
 		if (name == null || name.isEmpty() || policy == null) { throw "An adapter needs a name and a pairing policy"; }
 		BluetoothAdapterProvider daemon = BluetoothAdapterProvider(name, policy);
@@ -41,23 +116,49 @@ class BluetoothAdapter {
 		return BluetoothAdapter(daemon, own);
 	}
 
+	/// Whether the adapter is still open.
+	///
+	/// @returns false after `close`, or after `step` found the daemon gone
 	public bool isOpen() { return self.open; }
 
+	/// The adapter's own address, read once when it was opened.
+	///
+	/// @returns the address
 	public BluetoothAddress address() { return self.own; }
 
-	/* The name other devices see. */
+	/// The name other devices see.
+	///
+	/// @returns the daemon's `Alias` property, or "" when it cannot be read
 	public string alias() { return self.daemon.text("Alias"); }
 
+	/// Changes the name other devices see.
+	///
+	/// @param alias the new name
+	/// @returns whether the daemon accepted it
 	public bool setAlias(string alias) { return self.daemon.setText("Alias", alias); }
 
+	/// Whether the adapter's radio is on.
+	///
+	/// @returns false when it is off or cannot be read
 	public bool powered() { return self.daemon.flag("Powered"); }
 
+	/// Turns the adapter's radio on or off.
+	///
+	/// @param on true to power it on
+	/// @returns whether the daemon accepted the change
 	public bool setPowered(bool on) { return self.daemon.setFlag("Powered", on); }
 
+	/// Whether other devices can find the adapter now.
+	///
+	/// @returns false when it is not discoverable or cannot be read
 	public bool discoverable() { return self.daemon.flag("Discoverable"); }
 
-	/* Let other devices find this one, for `seconds` or until turned off
-	 * when `seconds` is 0. */
+	/// Lets other devices find this one, or stops letting them.
+	///
+	/// @param on true to become discoverable
+	/// @param seconds when turning it on, how long until the daemon turns it
+	/// off again; 0 keeps it on until it is turned off
+	/// @returns whether the daemon accepted the change
 	public bool setDiscoverable(bool on, int seconds = 0) {
 		if (on && !self.daemon.setNumber("DiscoverableTimeout", seconds > 0 ? seconds : 0)) { return false; }
 		return self.daemon.setFlag("Discoverable", on);
@@ -74,15 +175,29 @@ class BluetoothAdapter {
 		return self.daemon.flag("Pairable") == wanted;
 	}
 
-	/* Let devices pair, or stop letting them. While it is on, this program
-	 * is the system's pairing agent and answers its questions with the
-	 * policy. A device that pairs without a code ("just works", as game
-	 * controllers do) is never asked about, so turning this off is what
-	 * ends a pairing window. Devices already paired stay paired either way.
-	 *
-	 * The setting belongs to the system: another program's pairing agent,
-	 * such as a desktop's Bluetooth applet, turns it on for its own
-	 * pairings. `bonded` tells which devices actually paired. */
+	/// Lets devices pair, or stops letting them.
+	///
+	/// While it is on, this program is the system's default pairing agent
+	/// (with no input or output, so it never shows a code) and answers its
+	/// questions with the policy: a request to confirm a pairing, authorize a
+	/// device or a service, or supply a PIN or passkey succeeds only when the
+	/// policy accepts the device, and the PIN given is "0000" and the passkey
+	/// 0. A device that pairs without a code ("just works", as game
+	/// controllers do) is never asked about, so turning this off is what ends
+	/// a pairing window.
+	/// Devices already paired stay paired either way.
+	///
+	/// The daemon changes the setting itself as agents come and go and
+	/// refuses a change while one is under way, so this retries for up to two
+	/// seconds until the setting holds.
+	///
+	/// The setting belongs to the system: another program's pairing agent,
+	/// such as a desktop's Bluetooth applet, turns it on for its own
+	/// pairings. `bonded` tells which devices actually paired.
+	///
+	/// @param on true to let devices pair
+	/// @returns whether the daemon's `Pairable` setting now matches `on`;
+	/// false on a closed adapter or when the agent cannot be registered
 	public bool allowPairing(bool on) {
 		if (!self.open) { return false; }
 		if (!on) {
@@ -93,29 +208,68 @@ class BluetoothAdapter {
 		return self.settle(true);
 	}
 
+	/// Whether the daemon lets devices pair now, by this program's agent or
+	/// another's.
+	///
+	/// @returns the daemon's `Pairable` property; false when it cannot be read
 	public bool pairable() { return self.daemon.flag("Pairable"); }
 
-	/* Whether a device is bonded: it paired and both sides kept the keys. A
-	 * host can also encrypt a link without bonding, at any time, so a
-	 * service that should be for paired devices only checks this. */
+	/// Whether a device is bonded: it paired and both sides kept the keys.
+	///
+	/// A host can also encrypt a link without bonding, at any time, so a
+	/// service that should be for paired devices only checks this.
+	///
+	/// @param peer the device
+	/// @returns false for a device the daemon does not know, a null `peer` or
+	/// a closed adapter
 	public bool bonded(BluetoothAddress peer) { return self.open && peer != null && self.daemon.deviceFlag(peer, "Bonded"); }
 
-	/* Whether a device has a link to this adapter right now. */
+	/// Whether a device has a link to this adapter right now.
+	///
+	/// @param peer the device
+	/// @returns false for a device the daemon does not know, a null `peer` or
+	/// a closed adapter
 	public bool connected(BluetoothAddress peer) { return self.open && peer != null && self.daemon.deviceFlag(peer, "Connected"); }
 
-	/* Advertise a service: `uuid` names its profile and `record` is its
-	 * service record as XML. The program serves the channels itself. */
+	/// Advertises a service in the adapter's service records.
+	///
+	/// The daemon only lists the record; the program serves the channels it
+	/// names itself. The service needs neither authentication nor
+	/// authorization from the daemon, so the program decides whom to serve.
+	/// An adapter publishes one service at a time: publishing again replaces
+	/// the last one.
+	///
+	/// @param uuid the profile's UUID, such as
+	/// "00001124-0000-1000-8000-00805f9b34fb" for HID
+	/// @param record the service record as BlueZ's XML, such as
+	/// `BluetoothHIDRecord.xml()`
+	/// @returns whether the daemon registered it
+	/// @see withdraw
 	public bool publish(string uuid, string record) { return self.daemon.publish(uuid, record); }
 
+	/// Withdraws the service `publish` advertised, if any.
 	public void withdraw() { self.daemon.withdraw(); }
 
-	/* Drop a device's pairing. */
+	/// Drops a device's pairing: the daemon removes the device and its keys.
+	///
+	/// @param peer the device
+	/// @returns whether the daemon removed it; false for a null `peer`
 	public bool forget(BluetoothAddress peer) { return peer != null && self.daemon.forget(peer); }
 
-	/* Fill `descriptors` with what to wait on before the next `step`; the
-	 * number filled, at most 1. */
+	/// Fills `poll` entries with what to wait on before the next `step`: the
+	/// connection to the daemon, for reading.
+	///
+	/// @param descriptors room for `capacity` entries
+	/// @param capacity how many entries may be filled
+	/// @returns the number filled, 0 or 1; 0 on a closed adapter
+	/// @see watchIn
 	public int watch(struct pollfd* descriptors, int capacity) { return self.open ? self.daemon.watch(descriptors, capacity) : 0; }
 
+	/// Adds what to wait on before the next `step` to a `PollSet`.
+	///
+	/// @param set the set to add the daemon connection to
+	/// @returns the number added, 0 or 1; 0 when `set` is null or full or the
+	/// adapter is closed
 	public int watchIn(PollSet set) {
 		if (set == null || !self.open || set.remaining() < 1) { return 0; }
 		struct pollfd local[1];
@@ -126,8 +280,11 @@ class BluetoothAdapter {
 		return added;
 	}
 
-	/* Answer the pairing requests that arrived. False when the daemon went
-	 * away; the adapter is then closed. */
+	/// Answers the pairing requests that arrived, without waiting for more.
+	///
+	/// The policy is called from here, on this thread.
+	///
+	/// @returns false when the daemon went away; the adapter is then closed
 	public bool step() {
 		if (!self.open) { return false; }
 		if (!self.daemon.step()) {
@@ -137,7 +294,8 @@ class BluetoothAdapter {
 		return true;
 	}
 
-	/* Withdraw the service and stop answering pairing requests. */
+	/// Withdraws the service, stops being the pairing agent and drops the
+	/// connection to the daemon. Closing a closed adapter does nothing.
 	public void close() {
 		if (!self.open) { return; }
 		self.open = false;
@@ -147,11 +305,22 @@ class BluetoothAdapter {
 	public void __del__() { self.close(); }
 }
 
-/* Lets in only the devices an adapter is bonded with. */
+/// A policy that lets in only the devices an adapter is bonded with.
+///
+/// Give it to `BluetoothHIDDevice.open` so that only hosts which paired, and
+/// kept the keys, are served.
+///
+/// @platform macos unsupported Needs an open adapter, and
+/// `BluetoothAdapter.open` always throws on macOS.
 class BluetoothBondedPeers implements IBluetoothPairing {
 	private BluetoothAdapter adapter;
 
+	/// Asks `adapter` about each device. The policy keeps the adapter.
 	public BluetoothBondedPeers(BluetoothAdapter adapter) { self.adapter = adapter; }
 
+	/// Lets a device in when the adapter is bonded with it.
+	///
+	/// @param peer the device that asks
+	/// @returns `adapter.bonded(peer)`
 	public bool accept(BluetoothAddress peer) { return self.adapter.bonded(peer); }
 }

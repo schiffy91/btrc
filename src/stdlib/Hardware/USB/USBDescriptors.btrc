@@ -1,14 +1,36 @@
-/* USB descriptors and setup packets as values.
- *
- * A USBDeviceDescription says what a device is -- identity, strings,
- * interfaces, endpoints -- and renders the descriptors a host asks for. A
- * USBSetup is the eight bytes that start a control transfer. Nothing here does
- * I/O, so it is the same on every target. Multi-byte fields are little-endian,
- * as on the bus. */
+//! USB descriptors and setup packets as values.
+//!
+//! A `USBDeviceDescription` says what a device is: its identity, strings,
+//! interfaces and endpoints. It renders the device, configuration and string
+//! descriptors a host asks for, in the layouts of the USB 2.0 specification
+//! (chapter 9). A `USBSetup` is the eight bytes that start a control transfer.
+//! Multi-byte fields are little-endian, as on the bus.
+//!
+//! Nothing here does I/O, so the module is the same on every target. Only
+//! single-configuration devices with one alternate setting per interface and
+//! ASCII strings are covered.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Core.Collections.Vector;
+//!     import Library.Hardware.USB.USBDescriptors;
+//!
+//!     USBInterface pad = USBInterface(0, 3, 0, 0).hid(25).endpoint(USBEndpoint(0x81, USB_TRANSFER_INTERRUPT, 8, 10));
+//!     USBDeviceDescription description = USBDeviceDescription(0x1209, 0x0001, 0x0100).named("btrc", "Pad", "").add(pad);
+//!     Bytes device = description.deviceDescriptor();
+//!     if (device.length != 18 || device.get(8) != 0x09 || device.get(9) != 0x12) { return 1; }
+//!     if (device.get(16) != 0) { return 1; }
+//!     Bytes configuration = description.configurationDescriptor();
+//!     if (configuration.length != 9 + 9 + 9 + 7 || configuration.get(2) != 34) { return 1; }
+//!     Vector<USBEndpoint> endpoints = USBEndpoint.listed(configuration);
+//!     if (endpoints.length != 1 || !endpoints.get(0).isIn() || endpoints.get(0).number() != 1) { return 1; }
+//!     if (description.stringDescriptor(2).length != 8 || !description.stringDescriptor(3).isEmpty()) { return 1; }
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 
+/// Descriptor type codes: the `bDescriptorType` byte of a descriptor and the
+/// high byte of a GET_DESCRIPTOR request's `value`.
 enum USBDescriptorKind {
 	USB_DESCRIPTOR_DEVICE = 1,
 	USB_DESCRIPTOR_CONFIGURATION = 2,
@@ -20,6 +42,10 @@ enum USBDescriptorKind {
 	USB_DESCRIPTOR_HID_REPORT = 0x22
 };
 
+/// The standard request codes a `USBSetup.request` can carry.
+///
+/// `USBVirtualDevice` answers these itself; any other code goes to the
+/// device's `IUSBFunction`.
 enum USBRequest {
 	USB_REQUEST_GET_STATUS = 0,
 	USB_REQUEST_CLEAR_FEATURE = 1,
@@ -30,6 +56,11 @@ enum USBRequest {
 	USB_REQUEST_SET_INTERFACE = 11
 };
 
+/// Endpoint transfer types, as bits 0 and 1 of an endpoint descriptor's
+/// `bmAttributes`.
+///
+/// Isochronous endpoints can be described but no transport in this package
+/// carries them.
 enum USBTransferKind {
 	USB_TRANSFER_CONTROL = 0,
 	USB_TRANSFER_ISOCHRONOUS = 1,
@@ -37,14 +68,23 @@ enum USBTransferKind {
 	USB_TRANSFER_INTERRUPT = 3
 };
 
-/* Numbered as the Linux kernel and USB/IP number them. */
+/// Bus speeds, numbered as the Linux kernel and USB/IP number them.
+///
+/// `USBDeviceDescription.speed` is reported to a USB/IP host and to the
+/// kernel's virtual host controller. A gadget describes its function for
+/// full, high and SuperSpeed whatever this says.
 enum USBSpeed {
 	USB_SPEED_LOW = 1,
 	USB_SPEED_FULL = 2,
 	USB_SPEED_HIGH = 3
 };
 
-/* Who a control request is for, and whose vocabulary it uses. */
+/// Who a control request is for, and whose vocabulary it uses.
+///
+/// The `USB_REQUEST_*` values are what `USBSetup.scope` returns (bits 5 and 6
+/// of `requestType`); the `USB_RECIPIENT_*` values are what
+/// `USBSetup.recipient` returns (bits 0 to 4). The two sets overlap
+/// numerically, so compare each only with its own method.
 enum USBRequestScope {
 	USB_REQUEST_STANDARD = 0,
 	USB_REQUEST_CLASS = 1,
@@ -54,23 +94,61 @@ enum USBRequestScope {
 	USB_RECIPIENT_ENDPOINT = 2
 };
 
+/// Little-endian 16-bit helpers for descriptor bytes.
 class USBBytes {
+	/// Appends the low 16 bits of `value`, low byte first.
+	///
+	/// @param out the bytes to append to
+	/// @param value the number to write; bits above 15 are ignored
 	class void putU16(Bytes out, int value) {
 		out.append(value & 0xFF);
 		out.append((value >> 8) & 0xFF);
 	}
 
+	/// Reads a little-endian 16-bit number.
+	///
+	/// @param bytes a borrowed buffer with at least `offset + 2` bytes; it is
+	/// not bounds-checked
+	/// @param offset where the low byte is
+	/// @returns the number, 0 to 65535
 	class int u16(unsigned char* bytes, int offset) { return (int)bytes[offset] | ((int)bytes[offset + 1] << 8); }
 }
 
-/* The eight bytes that start every control transfer. */
+/// The eight bytes that start every control transfer: the USB setup packet.
+///
+/// On the wire the fields are `bmRequestType`, `bRequest`, then `wValue`,
+/// `wIndex` and `wLength` as little-endian 16-bit numbers.
+///
+/// @example
+///     import Library.Hardware.USB.USBDescriptors;
+///
+///     USBSetup setup = USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, USB_DESCRIPTOR_DEVICE << 8, 0, 18);
+///     if (!setup.deviceToHost() || setup.scope() != USB_REQUEST_STANDARD) { return 1; }
+///     if (setup.recipient() != USB_RECIPIENT_DEVICE || setup.value != 0x0100) { return 1; }
 class USBSetup {
+	/// `bmRequestType`: direction in bit 7, scope in bits 5 and 6, recipient
+	/// in bits 0 to 4.
 	public int requestType;
+	/// `bRequest`: a `USBRequest` code for a standard request, or a class or
+	/// vendor code.
 	public int request;
+	/// `wValue`; for GET_DESCRIPTOR, the descriptor type in the high byte and
+	/// its index in the low byte.
 	public int value;
+	/// `wIndex`: an interface or endpoint number, or a language id for a
+	/// string descriptor.
 	public int index;
+	/// `wLength`: the most bytes the data stage may carry.
 	public int length;
 
+	/// Builds a setup packet, keeping the low 8 bits of `requestType` and
+	/// `request` and the low 16 bits of the others.
+	///
+	/// @param requestType `bmRequestType`
+	/// @param request `bRequest`
+	/// @param value `wValue`
+	/// @param index `wIndex`
+	/// @param length `wLength`
 	public USBSetup(int requestType, int request, int value, int index, int length) {
 		self.requestType = requestType & 0xFF;
 		self.request = request & 0xFF;
@@ -79,10 +157,16 @@ class USBSetup {
 		self.length = length & 0xFFFF;
 	}
 
-	/* Read a setup packet from its eight bytes. */
+	/// Reads a setup packet from its eight wire bytes.
+	///
+	/// @param bytes a borrowed buffer of at least eight bytes; it is not
+	/// bounds-checked
+	/// @returns the decoded packet
 	class USBSetup decode(unsigned char* bytes) { return USBSetup((int)bytes[0], (int)bytes[1], USBBytes.u16(bytes, 2), USBBytes.u16(bytes, 4), USBBytes.u16(bytes, 6)); }
 
-	/* Write the eight bytes. */
+	/// Writes the packet's eight wire bytes.
+	///
+	/// @param out a borrowed buffer with room for eight bytes
 	public void encode(unsigned char* out) {
 		out[0] = (unsigned char)self.requestType;
 		out[1] = (unsigned char)self.request;
@@ -94,22 +178,44 @@ class USBSetup {
 		out[7] = (unsigned char)(self.length >> 8);
 	}
 
+	/// Whether the data stage goes from the device to the host.
+	///
+	/// @returns true when bit 7 of `requestType` is set
 	public bool deviceToHost() { return (self.requestType & 0x80) != 0; }
 
-	/* USB_REQUEST_STANDARD, _CLASS or _VENDOR. */
+	/// Whose vocabulary the request uses.
+	///
+	/// @returns `USB_REQUEST_STANDARD`, `USB_REQUEST_CLASS` or
+	/// `USB_REQUEST_VENDOR` (3 is reserved)
 	public int scope() { return (self.requestType >> 5) & 3; }
 
-	/* USB_RECIPIENT_DEVICE, _INTERFACE or _ENDPOINT. */
+	/// Who the request is for.
+	///
+	/// @returns `USB_RECIPIENT_DEVICE`, `USB_RECIPIENT_INTERFACE`,
+	/// `USB_RECIPIENT_ENDPOINT`, or another value the specification reserves
 	public int recipient() { return self.requestType & 31; }
 }
 
+/// One endpoint of an interface, as its 7-byte endpoint descriptor says.
 class USBEndpoint {
+	/// `bEndpointAddress`: the endpoint number in bits 0 to 3, and bit 7 set
+	/// for an IN endpoint, such as 0x81.
 	public int address;
+	/// The `USBTransferKind`.
 	public int kind;
+	/// `wMaxPacketSize`: the largest packet the endpoint carries, in bytes.
 	public int maxPacket;
+	/// `bInterval`: the polling period. For interrupt endpoints it is in
+	/// milliseconds; a gadget converts it for high and SuperSpeed.
 	public int interval;
 
-	/* `address` carries the direction in bit 7; `kind` is a USBTransferKind. */
+	/// Describes an endpoint, keeping the low 8 bits of `address` and the low
+	/// 2 bits of `kind`.
+	///
+	/// @param address the endpoint number, with bit 7 set for IN
+	/// @param kind a `USBTransferKind`
+	/// @param maxPacket the largest packet in bytes
+	/// @param interval the polling period; milliseconds for interrupt endpoints
 	public USBEndpoint(int address, int kind, int maxPacket, int interval) {
 		self.address = address & 0xFF;
 		self.kind = kind & 3;
@@ -117,12 +223,26 @@ class USBEndpoint {
 		self.interval = interval;
 	}
 
+	/// Whether data on this endpoint flows from the device to the host.
+	///
+	/// @returns true when bit 7 of `address` is set
 	public bool isIn() { return (self.address & 0x80) != 0; }
 
+	/// The endpoint number without the direction bit.
+	///
+	/// @returns 0 to 15
 	public int number() { return self.address & 0x0F; }
 
-	/* The endpoints a configuration descriptor lists, in order: what a host
-	 * reads to learn the addresses a device really uses. */
+	/// The endpoints a configuration descriptor lists, in order.
+	///
+	/// A host reads this to learn the addresses a device really uses. The host
+	/// of a `USBGadget` must, because the device controller renumbers the
+	/// endpoints the description asked for.
+	///
+	/// @param configuration a configuration descriptor with everything that
+	/// follows it, as GET_DESCRIPTOR returns it
+	/// @returns the endpoints; empty for null. The walk stops at the first
+	/// descriptor whose length is below 2 or runs past the end.
 	class Vector<USBEndpoint> listed(Bytes configuration) {
 		Vector<USBEndpoint> found = [];
 		int index = 0;
@@ -138,14 +258,31 @@ class USBEndpoint {
 	}
 }
 
+/// One interface of a device: its class codes, the class descriptor that
+/// follows its interface descriptor, and its endpoints.
+///
+/// Every interface has the one alternate setting 0 and no string.
 class USBInterface {
+	/// `bInterfaceNumber`.
 	public int number;
+	/// `bInterfaceClass`, such as 3 for HID.
 	public int deviceClass;
+	/// `bInterfaceSubClass`.
 	public int subclass;
+	/// `bInterfaceProtocol`.
 	public int protocol;
+	/// The endpoints, in the order the configuration descriptor lists them.
 	public Vector<USBEndpoint> endpoints = [];
+	/// Bytes written between the interface descriptor and its endpoints, such
+	/// as a HID descriptor; empty by default.
 	public Bytes classDescriptor;
 
+	/// Describes an interface with no endpoints and no class descriptor.
+	///
+	/// @param number `bInterfaceNumber`
+	/// @param deviceClass `bInterfaceClass`
+	/// @param subclass `bInterfaceSubClass`
+	/// @param protocol `bInterfaceProtocol`
 	public USBInterface(int number, int deviceClass, int subclass, int protocol) {
 		self.number = number;
 		self.deviceClass = deviceClass;
@@ -154,12 +291,22 @@ class USBInterface {
 		self.classDescriptor = Bytes();
 	}
 
+	/// Adds an endpoint after the ones already added.
+	///
+	/// @returns this interface, so calls chain
 	public USBInterface endpoint(USBEndpoint endpoint) {
 		self.endpoints.push(endpoint);
 		return self;
 	}
 
-	/* Carry the HID class descriptor for a report descriptor of this length. */
+	/// Sets the class descriptor to a HID descriptor for a report descriptor
+	/// of this length.
+	///
+	/// The 9-byte HID descriptor names HID 1.11, country code 0 and one report
+	/// descriptor. It replaces any class descriptor set before.
+	///
+	/// @param reportLength the report descriptor's length in bytes
+	/// @returns this interface, so calls chain
 	public USBInterface hid(int reportLength) {
 		Bytes descriptor = Bytes();
 		descriptor.append(9);
@@ -174,30 +321,59 @@ class USBInterface {
 	}
 }
 
-/* One device with one configuration: what most devices are. */
+/// A device with one configuration, which is what most devices are.
+///
+/// Build one with the constructor, `named` and `add`, then hand it to a
+/// `USBVirtualDevice`. Its fields are public and may be set before the device
+/// is presented; changing them while a host is attached is not detected.
 class USBDeviceDescription {
+	/// `idVendor`.
 	public int vendor;
+	/// `idProduct`.
 	public int product;
+	/// `bcdDevice`: the device release, binary-coded.
 	public int version;
+	/// `bDeviceClass`; 0 says each interface names its own class.
 	public int deviceClass = 0;
+	/// `bDeviceSubClass`.
 	public int subclass = 0;
+	/// `bDeviceProtocol`.
 	public int protocol = 0;
+	/// `bMaxPacketSize0`: the largest packet on endpoint 0, in bytes.
 	public int maxPacket = 64;
+	/// The `USBSpeed` a USB/IP export reports. It is not part of any
+	/// descriptor.
 	public int speed = USB_SPEED_FULL;
+	/// The most current the device draws from the bus, in milliamps; written
+	/// as `bMaxPower` in units of 2 mA.
 	public int milliamps = 500;
+	/// The manufacturer string, string index 1; empty for none.
 	public string manufacturer = "";
+	/// The product string, string index 2; empty for none.
 	public string name = "";
+	/// The serial number string, string index 3; empty for none.
 	public string serial = "";
+	/// The interfaces of the one configuration, in order.
 	public Vector<USBInterface> interfaces = [];
 
-	/* `version` is the device release, binary-coded: 0x0100 is 1.00. */
+	/// Describes a device with no strings and no interfaces, keeping the low
+	/// 16 bits of each argument.
+	///
+	/// @param vendor `idVendor`
+	/// @param product `idProduct`
+	/// @param version the device release, binary-coded: 0x0100 is 1.00
 	public USBDeviceDescription(int vendor, int product, int version) {
 		self.vendor = vendor & 0xFFFF;
 		self.product = product & 0xFFFF;
 		self.version = version & 0xFFFF;
 	}
 
-	/* The strings a host shows; an empty one is left out of the descriptors. */
+	/// Sets the strings a host shows.
+	///
+	/// An empty string is left out: the device descriptor gives it index 0
+	/// and `stringDescriptor` returns nothing for it. Only ASCII is supported.
+	///
+	/// @returns this description, so calls chain
 	public USBDeviceDescription named(string manufacturer, string name, string serial) {
 		self.manufacturer = manufacturer;
 		self.name = name;
@@ -205,11 +381,20 @@ class USBDeviceDescription {
 		return self;
 	}
 
+	/// Adds an interface after the ones already added.
+	///
+	/// @returns this description, so calls chain
 	public USBDeviceDescription add(USBInterface entry) {
 		self.interfaces.push(entry);
 		return self;
 	}
 
+	/// Renders the 18-byte device descriptor.
+	///
+	/// It declares USB 2.00 and one configuration, and string indexes 1, 2
+	/// and 3 for the strings that are not empty.
+	///
+	/// @returns a new 18-byte buffer
 	public Bytes deviceDescriptor() {
 		Bytes out = Bytes();
 		out.append(18);
@@ -229,7 +414,13 @@ class USBDeviceDescription {
 		return out;
 	}
 
-	/* The configuration with every interface, class descriptor and endpoint. */
+	/// Renders the configuration descriptor with every interface, class
+	/// descriptor and endpoint descriptor after it.
+	///
+	/// The configuration has value 1 and no string, and declares itself bus
+	/// powered without remote wakeup. `wTotalLength` covers everything.
+	///
+	/// @returns a new buffer, as a host reads it with GET_DESCRIPTOR
 	public Bytes configurationDescriptor() {
 		Bytes body = Bytes();
 		for entry in self.interfaces {
@@ -265,9 +456,16 @@ class USBDeviceDescription {
 		return out;
 	}
 
-	/* String 0 is the language table (US English); 1 the manufacturer, 2 the
-	 * product, 3 the serial number. Empty when the device has no such string.
-	 * Text is sent as UTF-16; only ASCII is supported. */
+	/// Renders a string descriptor.
+	///
+	/// String 0 is the language table, US English only (0x0409). Text is sent
+	/// as UTF-16LE with each character masked to 7 bits, so only ASCII
+	/// survives.
+	///
+	/// @param index 0 for the language table, 1 for the manufacturer, 2 for
+	/// the product, 3 for the serial number
+	/// @returns the descriptor, or empty bytes for any other index, an empty
+	/// string, or text longer than 126 characters
 	public Bytes stringDescriptor(int index) {
 		Bytes out = Bytes();
 		if (index == 0) {

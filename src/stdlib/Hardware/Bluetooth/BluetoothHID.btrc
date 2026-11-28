@@ -1,21 +1,92 @@
-/* A HID device over Bluetooth.
- *
- * BluetoothHIDDevice serves an IHIDDevice to one host over the two L2CAP
- * channels of the HID profile: control (PSM 0x11) for the host's requests
- * and interrupt (PSM 0x13) for reports. The host connects to it, or it
- * reconnects to a host it is paired with. A BluetoothAdapter publishes the
- * matching service record (`BluetoothHIDRecord`) and handles pairing.
- *
- * Any host in range can open the channels, and can encrypt the link without
- * ever pairing, so the device asks an IBluetoothPairing which hosts to
- * serve: `BluetoothBondedPeers` serves the ones the adapter is bonded with.
- *
- * It is driven by a loop: wait on `watch`'s descriptors, then call `step`.
- * Nothing in it blocks. Input reports are fresh state, so when the radio
- * falls behind, a report is skipped instead of queued.
- *
- * It follows L2CAP: Linux has the provider. There the system's own HID host
- * (BlueZ's input plugin) holds both PSMs unless the daemon runs without it. */
+//! A HID device over Bluetooth.
+//!
+//! `BluetoothHIDDevice` serves an `IHIDDevice` to one host over the two L2CAP
+//! channels of the HID profile: control (PSM 0x11) for the host's requests
+//! and interrupt (PSM 0x13) for reports. The host connects to it, or it
+//! reconnects to a host it is paired with. A `BluetoothAdapter` publishes the
+//! matching service record (`BluetoothHIDRecord`) and handles pairing.
+//!
+//! Any host in range can open the channels, and can encrypt the link without
+//! ever pairing, so the device asks an `IBluetoothPairing` which hosts to
+//! serve: `BluetoothBondedPeers` serves the ones the adapter is bonded with.
+//!
+//! It is driven by a loop: wait on `watch`'s descriptors, then call `step`.
+//! Only `reconnect` waits for the radio; `step` waits at most 100
+//! milliseconds, for room to send a reply to the host. Input reports are
+//! fresh state, so when the radio falls behind, a report is skipped instead
+//! of queued.
+//!
+//! It is built on `L2CAP`, so it works where L2CAP does: on Linux. There,
+//! listening on the HID PSMs needs root, and the system's own HID host
+//! (BlueZ's input plugin) holds both PSMs unless the daemon runs without it.
+//!
+//! @platform macos unsupported `BluetoothHIDDevice.open` throws: it listens
+//! on L2CAP PSMs 0x11 and 0x13, and the macOS L2CAP provider is a
+//! placeholder.
+//! @platform windows unsupported Built on `L2CAP` and `BluetoothAdapter`,
+//! which have no Windows provider, so the module does not build there.
+//! @platform android unsupported Built on `L2CAP` and `BluetoothAdapter`,
+//! which have no Android provider, so the module does not build there.
+//! @platform ios unsupported Built on `L2CAP` and `BluetoothAdapter`, which
+//! have no iOS provider, so the module does not build there.
+//!
+//! @example Serving a button pad to paired hosts
+//! ```btrc no-run
+//! import Library.Core.Bytes;
+//! import Library.Hardware.Bluetooth;
+//! import Library.Hardware.HID;
+//! import Library.Net.Sockets;
+//!
+//! /* One unnumbered input report: a byte of button bits. */
+//! class Buttons implements IHIDDevice {
+//! 	public int pressed = 0;
+//!
+//! 	public Bytes reportDescriptor() { return Bytes.fromHex("05010905a101750895018100c0") ?? Bytes(); }
+//!
+//! 	public bool getReport(int kind, int id, Bytes report) {
+//! 		if (kind != HID_REPORT_INPUT) { return false; }
+//! 		report.append(self.pressed);
+//! 		return true;
+//! 	}
+//!
+//! 	public bool setReport(int kind, int id, Bytes report) { return false; }
+//!
+//! 	public bool nextInput(Bytes report) {
+//! 		report.append(self.pressed);
+//! 		return true;
+//! 	}
+//! }
+//!
+//! int main() {
+//! 	if (!BluetoothAdapter.supported() || !L2CAP.supported()) { return 0; }
+//! 	Buttons buttons = Buttons();
+//! 	BluetoothPairingWindow window = BluetoothPairingWindow();
+//! 	BluetoothAdapter adapter = BluetoothAdapter.open("hci0", window);
+//! 	adapter.setPowered(true);
+//! 	BluetoothHIDRecord record = BluetoothHIDRecord("Buttons", buttons.reportDescriptor());
+//! 	adapter.publish("00001124-0000-1000-8000-00805f9b34fb", record.xml());
+//! 	BluetoothHIDDevice pad = BluetoothHIDDevice.open(adapter.address(), buttons, BluetoothBondedPeers(adapter));
+//! 	window.open(120);
+//! 	adapter.allowPairing(true);
+//! 	adapter.setDiscoverable(true, 120);
+//! 	bool pairing = true;
+//! 	PollSet waiting = PollSet();
+//! 	while (!pad.unplugged()) {
+//! 		waiting.clear();
+//! 		adapter.watchIn(waiting);
+//! 		pad.watchIn(waiting);
+//! 		waiting.wait(10);
+//! 		if (!adapter.step()) { return 1; }
+//! 		pad.step();
+//! 		if (pairing && !window.isOpen()) {
+//! 			adapter.allowPairing(false);
+//! 			adapter.setDiscoverable(false);
+//! 			pairing = false;
+//! 		}
+//! 	}
+//! 	return 0;
+//! }
+//! ```
 
 import Library.Core.Bytes;
 import Library.Core.Time.Timer;
@@ -26,11 +97,27 @@ import Library.Hardware.Bluetooth.L2CAP;
 import Library.Hardware.HID.HIDDevice;
 import Library.Net.Sockets;
 
+/// The L2CAP PSMs of the Bluetooth HID profile.
 enum BluetoothHIDChannel {
+	/// The host's requests and the device's answers.
 	BLUETOOTH_HID_CONTROL = 0x11,
+	/// Input and output reports.
 	BLUETOOTH_HID_INTERRUPT = 0x13
 };
 
+/// Serves one `IHIDDevice` to one host at a time over the HID control and
+/// interrupt channels.
+///
+/// It answers the host's GET_REPORT and SET_REPORT on the control channel,
+/// hands output reports to the device and sends the device's input reports
+/// on the interrupt channel, through an `HIDPDevice` it makes anew for each
+/// connection. It owns its two listeners and the host's channels and closes
+/// them in `close` or its destructor. Calls into the device and the
+/// admission policy happen inside `step` and `reconnect`, on the caller's
+/// thread.
+///
+/// @see HIDPDevice
+/// @see BluetoothBondedPeers
 class BluetoothHIDDevice {
 	private IHIDDevice device;
 	private HIDPDevice protocol;
@@ -56,9 +143,18 @@ class BluetoothHIDDevice {
 		self.interruptListener = interruptListener;
 	}
 
-	/* Serve `device` on the adapter with the address `local` to the hosts
-	 * `admission` accepts, or throw why not: another program holds the HID
-	 * channels, or Bluetooth is absent. */
+	/// Starts serving `device` on an adapter: listens on the control and
+	/// interrupt PSMs.
+	///
+	/// @param local the adapter's address, such as `BluetoothAdapter.address()`
+	/// @param device the device to serve; it is kept, not copied
+	/// @param admission decides which hosts are served once they connect
+	/// @returns the device, waiting for a host
+	/// @throws "A Bluetooth HID device needs an adapter address, a device and
+	/// an admission policy" when an argument is null
+	/// @throws "Cannot listen on L2CAP PSM 17: <reason>" or the same for PSM
+	/// 19 when another program, such as BlueZ's input plugin, holds the HID
+	/// channels, the process is not root, or Bluetooth is absent
 	class BluetoothHIDDevice open(BluetoothAddress local, IHIDDevice device, IBluetoothPairing admission) {
 		if (local == null || device == null || admission == null) { throw "A Bluetooth HID device needs an adapter address, a device and an admission policy"; }
 		L2CAPListener control = L2CAPListener.listen(local, BLUETOOTH_HID_CONTROL);
@@ -66,26 +162,44 @@ class BluetoothHIDDevice {
 		return BluetoothHIDDevice(device, local, admission, control, interrupt);
 	}
 
-	/* Whether a host has both channels open. */
+	/// Whether a host has both channels open.
+	///
+	/// @returns true while reports can flow
 	public bool connected() { return self.control != null && self.interrupt != null; }
 
-	/* The host, while one is connected or connecting. */
+	/// The host, while one is connected or connecting.
+	///
+	/// @returns the address of the host whose control channel was admitted,
+	/// or null when there is none
 	public BluetoothAddress? peer() {
 		L2CAPChannel? channel = self.control;
 		if (channel == null) { return null; }
 		return channel.peer();
 	}
 
-	/* Whether the last host unplugged the virtual cable: it dropped the
-	 * pairing, so there is nothing to reconnect to. */
+	/// Whether the last host unplugged the virtual cable: it dropped the
+	/// pairing, so there is nothing to reconnect to.
+	///
+	/// @returns true from the host's VIRTUAL_CABLE_UNPLUG until the next host
+	/// connects
 	public bool unplugged() { return self.removed; }
 
-	/* Input reports sent, and skipped because the radio was behind. */
+	/// How many input reports were sent since the device was opened.
+	///
+	/// @returns the count over every connection
+	/// @see reportsSkipped
 	public int reportsSent() { return self.sent; }
 
+	/// How many input reports were skipped because the radio was behind.
+	///
+	/// A report is skipped when two reports' worth of bytes still wait in the
+	/// interrupt channel's send buffer, or when a send finds no room.
+	///
+	/// @returns the count over every connection
 	public int reportsSkipped() { return self.skipped; }
 
-	/* Drop the host's channels; the listeners stay. */
+	/// Drops the host's channels, including a host still waiting to be
+	/// admitted; the listeners stay, so a host can connect again.
 	public void disconnect() {
 		L2CAPChannel? control = self.control;
 		L2CAPChannel? interrupt = self.interrupt;
@@ -108,8 +222,17 @@ class BluetoothHIDDevice {
 		self.interrupt = interrupt;
 	}
 
-	/* Connect to a paired host, as a device does when it wakes. False when
-	 * the host does not answer in time or refuses. */
+	/// Connects to a paired host, as a device does when it wakes.
+	///
+	/// Drops any current host first, then opens the control channel and the
+	/// interrupt channel to `host`, each requiring an encrypted link. Blocks
+	/// for up to `timeoutMilliseconds` per channel. The admission policy is
+	/// not asked: the caller chose the host.
+	///
+	/// @param host the host to connect to
+	/// @param timeoutMilliseconds how long to wait for each channel
+	/// @returns false when `host` is null, or the host does not answer in
+	/// time or refuses
 	public bool reconnect(BluetoothAddress host, int timeoutMilliseconds) {
 		if (host == null) { return false; }
 		self.disconnect();
@@ -121,8 +244,18 @@ class BluetoothHIDDevice {
 		return true;
 	}
 
-	/* Fill `descriptors` with what to wait on before the next `step`; the
-	 * number filled, at most 4. */
+	/// Fills `poll` entries with what to wait on before the next `step`: the
+	/// listeners and the host's channels, for reading.
+	///
+	/// Wait with a timeout: a host waiting to be admitted is asked about
+	/// again only from `step`, for 1.5 seconds, and input reports are sent
+	/// only from `step`, at most one per call, so the loop must call `step`
+	/// at least as often as the device has reports.
+	///
+	/// @param descriptors room for `capacity` entries
+	/// @param capacity how many entries may be filled
+	/// @returns the number filled, at most 4
+	/// @see watchIn
 	public int watch(struct pollfd* descriptors, int capacity) {
 		int count = 0;
 		L2CAPChannel? control = self.control;
@@ -140,6 +273,11 @@ class BluetoothHIDDevice {
 		return count;
 	}
 
+	/// Adds what to wait on before the next `step` to a `PollSet`.
+	///
+	/// @param set the set to add the listeners and channels to
+	/// @returns the number added, at most 4; 0 when `set` is null or full
+	/// @see watch
 	public int watchIn(PollSet set) {
 		if (set == null || set.remaining() <= 0) { return 0; }
 		struct pollfd local[8];
@@ -245,8 +383,19 @@ class BluetoothHIDDevice {
 		}
 	}
 
-	/* Do what is due: take a connecting host, answer its requests, hand
-	 * its output reports to the device and send the next input report. */
+	/// Does what is due: takes a connecting host, answers its requests, hands
+	/// its output reports to the device and sends the next input report.
+	///
+	/// It reads only what has already arrived. A reply to the host waits up
+	/// to 100 milliseconds for room to send; when there is none, the host is
+	/// disconnected.
+	///
+	/// A host opens the control channel first. It is asked about with the
+	/// admission policy, again on each `step` for 1.5 seconds (a host that
+	/// just paired is bonded a moment after its channel arrives), and turned
+	/// away if it is still refused. Its interrupt channel is taken only after
+	/// that, and only from the same host. A second host is turned away while
+	/// one is connected. A closed or failed channel disconnects the host.
 	public void step() {
 		self.arrivals();
 		L2CAPChannel? control = self.control;
@@ -257,13 +406,18 @@ class BluetoothHIDDevice {
 		if (reports != null && self.control != null) { self.inputs(reports); }
 	}
 
-	/* Tell the host the pairing is gone on this side, then disconnect. */
+	/// Tells the host the pairing is gone on this side, then disconnects.
+	///
+	/// Sends VIRTUAL_CABLE_UNPLUG on the control channel, waiting up to 200
+	/// milliseconds for room to send it.
 	public void unplug() {
 		L2CAPChannel? control = self.control;
 		if (control != null) { control.send(HIDPDevice.unplug(), 200); }
 		self.disconnect();
 	}
 
+	/// Disconnects the host and closes both listeners, so no host can
+	/// connect to the device any more.
 	public void close() {
 		self.disconnect();
 		self.controlListener.close();

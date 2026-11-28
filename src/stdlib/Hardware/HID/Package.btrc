@@ -1,0 +1,11 @@
+//! A human interface device, apart from the bus that carries it.
+//!
+//! `IHIDDevice` is the contract a keyboard, mouse or gamepad implements: a
+//! report descriptor, the reports a host asks for or sends, and a stream of
+//! input reports. A bus presents such a device to a host:
+//! `Library.Hardware.USB.USBHID` as a USB interface and
+//! `Library.Hardware.Bluetooth.BluetoothHID` over the Bluetooth HID profile.
+//! The same device object can sit behind several buses at once.
+//!
+//! The package does no I/O, so it builds and behaves the same on every
+//! target.

@@ -1,28 +1,92 @@
-/* This machine as a USB host.
- *
- * USBHostDevice opens a device the kernel has enumerated and runs transfers
- * on it directly, taking an interface from its kernel driver while it does.
- * USBIPAttachment hands an imported USB/IP device to the kernel's virtual
- * host controller, which then presents it like any plugged-in device -- so a
- * USBVirtualDevice can stand in for hardware in front of real drivers.
- *
- * Linux has the provider (usbfs and vhci_hcd; both need access to the device
- * nodes, attaching needs root). Other rows report `USBHost.supported()` false
- * and fail every operation. */
+//! This machine as a USB host.
+//!
+//! `USBHostDevice` opens a device the kernel has enumerated and runs control,
+//! bulk and interrupt transfers on it, taking an interface from its kernel
+//! driver while it does. `USBIPAttachment` hands an imported USB/IP device to
+//! the kernel's virtual host controller, which then presents it like any
+//! plugged-in device, so a `USBVirtualDevice` can stand in for hardware in
+//! front of real drivers.
+//!
+//! The Linux provider finds devices in sysfs (`/sys/bus/usb/devices`), opens
+//! them through usbfs (`/dev/bus/usb`) and drives `vhci_hcd` through its sysfs
+//! attributes. Opening a device needs read and write access to its usbfs
+//! node; attaching needs root and the `vhci-hcd` module. Every transfer
+//! blocks the calling thread until it completes or its timeout passes.
+//!
+//! @platform macos partial The Apple provider is a stub: device access on
+//! macOS is IOKit's, which this package does not bind, and the kernel has no
+//! USB/IP host controller. `USBHost.supported()` and `USBHost.present` return
+//! false, and `USBHostDevice.open` and `USBIPAttachment.attach` throw.
+//! @platform ios partial The Apple provider is a stub: an iOS or iPadOS app
+//! cannot open arbitrary USB devices (only ExternalAccessory and DriverKit
+//! entitlements reach USB), and the kernel has no USB/IP host controller.
+//! `USBHost.supported()` and `USBHost.present` return false, and
+//! `USBHostDevice.open` and `USBIPAttachment.attach` throw.
+//! @platform windows unsupported No provider: the package reaches devices
+//! through Linux's usbfs and `vhci_hcd` and has no Windows backend. To drive
+//! an emulated device without a kernel, use `USBIPHost` over a stream.
+//! @platform android unsupported No provider: the Linux provider is not
+//! selected for Android, and an Android app reaches USB through the Java
+//! `UsbManager` API, which this package does not bind.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Hardware.USB.USBDescriptors;
+//!     import Library.Hardware.USB.USBHost;
+//!
+//!     if (!USBHost.supported() || !USBHost.present(0x1209, 0x0001)) { return 0; }
+//!     USBHostDevice device = USBHostDevice.open(0x1209, 0x0001);
+//!     Bytes descriptor = Bytes();
+//!     int length = device.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, USB_DESCRIPTOR_DEVICE << 8, 0, 18), descriptor, 1000);
+//!     device.close();
+//!     if (length != 18 || descriptor.get(1) != USB_DESCRIPTOR_DEVICE) { return 1; }
 
 import Library.Core.Bytes;
 import Library.Hardware.USB.USBDescriptors;
 import Library.Hardware.USB.USBIP;
 import Library.Net.Sockets;
 
+/// Questions about this machine's USB host side.
 class USBHost {
-	/* Whether this target can open devices and attach USB/IP ones. */
+	/// Whether this target can open devices and attach USB/IP ones.
+	///
+	/// @returns true on Linux; false on macOS, iOS and iPadOS
 	class bool supported() { return USBHostProvider.supported(); }
 
-	/* Whether a device with this identity is on the bus. */
+	/// Whether a device with this identity is on the bus.
+	///
+	/// @param vendor `idVendor`
+	/// @param product `idProduct`
+	/// @returns true when the kernel lists such a device; always false where
+	/// `supported()` is false
 	class bool present(int vendor, int product) { return !USBHostProvider.find(vendor, product).isEmpty(); }
 }
 
+/// An open device the kernel enumerated, with transfers run on it directly.
+///
+/// The object owns the usbfs file descriptor: `close`, or the destructor,
+/// closes it. Transfers carry at most 4096 bytes each and block until they
+/// complete or their timeout passes; a timeout of 0 waits without limit.
+/// Failures come back as negative errno values, such as -110 for a timeout
+/// or -32 for a stall.
+///
+/// @platform macos unsupported `open` throws: the Apple provider finds no
+/// devices.
+/// @platform ios unsupported `open` throws: the Apple provider finds no
+/// devices.
+/// @example Taking an interface and reading a report
+/// ```btrc no-run
+/// import Library.Core.Bytes;
+/// import Library.Hardware.USB.USBHost;
+///
+/// USBHostDevice device = USBHostDevice.open(0x1209, 0x0001);
+/// if (!device.claim(0)) { return 1; }
+/// Bytes report = Bytes();
+/// int length = device.transferIn(1, 64, report, 100);
+/// device.unclaim(0);
+/// device.close();
+/// if (length < 0) { return 1; }
+/// ```
 class USBHostDevice {
 	private int handle = -1;
 	private string place;
@@ -32,8 +96,13 @@ class USBHostDevice {
 		self.place = place;
 	}
 
-	/* Open the first device with this identity, or throw: it is absent, or
-	 * its node cannot be opened. */
+	/// Opens the first device with this identity, in sysfs name order.
+	///
+	/// @param vendor `idVendor`
+	/// @param product `idProduct`
+	/// @returns the open device
+	/// @throws when no such device is on the bus, or when its usbfs node cannot
+	/// be opened, usually for lack of permission
 	class USBHostDevice open(int vendor, int product) {
 		string place = USBHostProvider.find(vendor, product);
 		if (place.isEmpty()) { throw "No such USB device"; }
@@ -42,20 +111,42 @@ class USBHostDevice {
 		return USBHostDevice(handle, place);
 	}
 
+	/// Whether the device is still open.
+	///
+	/// @returns false after `close`
 	public bool isOpen() { return self.handle >= 0; }
 
-	/* Where the device is on the bus, such as "3-1". */
+	/// Where the device is on the bus.
+	///
+	/// @returns its sysfs name, such as "3-1"
 	public string location() { return self.place; }
 
-	/* Take an interface for this handle, detaching its kernel driver. False
-	 * when another program has taken it: its claim stands. */
+	/// Takes an interface for this handle, detaching the kernel driver bound
+	/// to it.
+	///
+	/// One request detaches and claims, and it never takes an interface from
+	/// another program that holds it through usbfs.
+	///
+	/// @param number the interface number
+	/// @returns false when another program holds the interface, when the
+	/// request fails, or when the device is closed
 	public bool claim(int number) { return self.handle >= 0 && USBHostProvider.claim(self.handle, number); }
 
-	/* Give an interface back; a kernel driver may bind to it again. */
+	/// Gives an interface back and asks the kernel to bind a driver to it
+	/// again.
+	///
+	/// @param number the interface number
+	/// @returns whether the interface was released
 	public bool unclaim(int number) { return self.handle >= 0 && USBHostProvider.unclaim(self.handle, number); }
 
-	/* A device-to-host control transfer. The reply is appended to `reply`;
-	 * returns its length, or a negative errno. */
+	/// Runs a device-to-host control transfer.
+	///
+	/// @param setup the request; `setup.length` is the most bytes to read, at
+	/// most 4096
+	/// @param reply the bytes to append the reply to
+	/// @param timeoutMilliseconds how long to wait; 0 waits without limit
+	/// @returns the reply's length, or a negative errno; -1 when the device is
+	/// closed, an argument is null or `setup.length` is over 4096
 	public int controlIn(USBSetup setup, Bytes reply, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
 		if (self.handle < 0 || setup == null || reply == null || setup.length > 4096) { return -1; }
@@ -64,8 +155,13 @@ class USBHostDevice {
 		return count;
 	}
 
-	/* A host-to-device control transfer carrying `data`. Returns the length
-	 * sent, or a negative errno. */
+	/// Runs a host-to-device control transfer carrying `data`.
+	///
+	/// @param setup the request
+	/// @param data what to send, at most 4096 bytes
+	/// @param timeoutMilliseconds how long to wait; 0 waits without limit
+	/// @returns the length sent, or a negative errno; -1 when the device is
+	/// closed, an argument is null or `data` is over 4096 bytes
 	public int controlOut(USBSetup setup, Bytes data, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
 		if (self.handle < 0 || setup == null || data == null || data.length > 4096) { return -1; }
@@ -73,8 +169,16 @@ class USBHostDevice {
 		return USBHostProvider.control(self.handle, setup.requestType, setup.request, setup.value, setup.index, buffer, data.length, timeoutMilliseconds);
 	}
 
-	/* Read one packet of at most `capacity` bytes from a bulk or interrupt IN
-	 * endpoint number. Returns its length, or a negative errno. */
+	/// Reads one packet from a bulk or interrupt IN endpoint.
+	///
+	/// Claim the endpoint's interface first.
+	///
+	/// @param endpoint the endpoint number; the direction bit is added
+	/// @param capacity the most bytes to read, 0 to 4096
+	/// @param packet the bytes to append the packet to
+	/// @param timeoutMilliseconds how long to wait; 0 waits without limit
+	/// @returns the packet's length, or a negative errno; -1 when the device is
+	/// closed, `packet` is null or `capacity` is out of range
 	public int transferIn(int endpoint, int capacity, Bytes packet, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
 		if (self.handle < 0 || packet == null || capacity < 0 || capacity > 4096) { return -1; }
@@ -83,7 +187,15 @@ class USBHostDevice {
 		return count;
 	}
 
-	/* Write one packet to a bulk or interrupt OUT endpoint number. */
+	/// Writes one packet to a bulk or interrupt OUT endpoint.
+	///
+	/// Claim the endpoint's interface first.
+	///
+	/// @param endpoint the endpoint number
+	/// @param packet what to send, at most 4096 bytes
+	/// @param timeoutMilliseconds how long to wait; 0 waits without limit
+	/// @returns the length sent, or a negative errno; -1 when the device is
+	/// closed, `packet` is null or over 4096 bytes
 	public int transferOut(int endpoint, Bytes packet, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
 		if (self.handle < 0 || packet == null || packet.length > 4096) { return -1; }
@@ -91,6 +203,10 @@ class USBHostDevice {
 		return USBHostProvider.transfer(self.handle, endpoint & 0x0F, buffer, packet.length, timeoutMilliseconds);
 	}
 
+	/// Closes the device; a second call does nothing.
+	///
+	/// Closing does not ask a kernel driver to bind to the interfaces this
+	/// handle claimed; call `unclaim` first for that.
 	public void close() {
 		if (self.handle < 0) { return; }
 		USBHostProvider.close(self.handle);
@@ -100,28 +216,71 @@ class USBHostDevice {
 	public void __del__() { self.close(); }
 }
 
-/* A USB/IP device attached to the kernel's virtual host controller. */
+/// A USB/IP device attached to the kernel's virtual host controller.
+///
+/// The kernel then enumerates the device and binds its drivers as it would
+/// for hardware. Destroying the object does not detach the device: it stays
+/// until `detach`, or until the kernel drops the connection.
+/// `detachDevice` clears one an earlier process left behind.
+///
+/// @platform macos unsupported `attach` throws: macOS has no USB/IP host
+/// controller.
+/// @platform ios unsupported `attach` throws: iOS and iPadOS have no USB/IP
+/// host controller.
+/// @example Attaching an imported device
+/// ```btrc no-run
+/// import Library.Hardware.USB.USBHost;
+/// import Library.Hardware.USB.USBIP;
+/// import Library.Net.Sockets;
+///
+/// USBIPHost host = USBIPHost(TCPStream.connectHost("127.0.0.1", 3240, 3000), 3000);
+/// USBIPDevice device = host.importDevice("1-1");
+/// USBIPAttachment attachment = USBIPAttachment.attach(host, device);
+/// print(f"attached on vhci_hcd port {attachment.port()}");
+/// if (!attachment.detach()) { return 1; }
+/// ```
 class USBIPAttachment {
 	private int number;
 
 	private USBIPAttachment(int number) { self.number = number; }
 
-	/* Hand an imported device to the kernel, or throw why not. The kernel
-	 * keeps the host's stream; the host must not run transfers on it again. */
+	/// Hands an imported device to the kernel on a free high-speed port of
+	/// `vhci_hcd`.
+	///
+	/// The kernel keeps its own reference to the host's socket and runs every
+	/// transfer from then on; the host must not use the stream again.
+	///
+	/// @param host the host that imported the device
+	/// @param device what `USBIPHost.importDevice` returned
+	/// @returns the attachment
+	/// @throws when either is null, when `vhci_hcd` is not loaded, when it has
+	/// no free port, or when it refuses the device, which it does unless the
+	/// process is root
 	class USBIPAttachment attach(USBIPHost host, USBIPDevice device) {
 		if (host == null || device == null) { throw "Attaching needs a host and its imported device"; }
 		return USBIPAttachment(USBHostProvider.attach(host.connection().handle(), device.deviceId, device.speed));
 	}
 
-	/* The virtual host controller's port. */
+	/// The port of the virtual host controller the device is on.
+	///
+	/// @returns the port number in `vhci_hcd`'s status table
 	public int port() { return self.number; }
 
-	/* Whether the device is still attached. */
+	/// Whether the port still holds a device.
+	///
+	/// @returns false once the port is free
+	/// @throws when `vhci_hcd` is not loaded
 	public bool attached() { return USBHostProvider.busy(self.number); }
 
+	/// Detaches the device; the kernel sees it unplugged.
+	///
+	/// @returns whether `vhci_hcd` took the request; it needs root
 	public bool detach() { return USBHostProvider.detach(self.number); }
 
-	/* Detach whatever is attached with this USB/IP device id, such as what
-	 * an earlier process left behind; the number of devices detached. */
+	/// Detaches every port that holds a device with this USB/IP device id,
+	/// such as one an earlier process left behind.
+	///
+	/// @param deviceId the `USBIPDevice.deviceId` it was attached with
+	/// @returns how many ports were detached; 0 when `vhci_hcd` is not loaded
 	class int detachDevice(long long deviceId) { return USBHostProvider.detachDevice(deviceId); }
 }

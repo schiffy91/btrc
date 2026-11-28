@@ -1,26 +1,82 @@
-/* The Bluetooth HID protocol (HIDP) from the device's side, and the service
- * record a HID device publishes. Logic and text only: the channels that carry
- * the messages are BluetoothHIDDevice's, so this builds on every target.
- *
- * A HIDP message starts with one byte: the message kind in the high four
- * bits and a parameter in the low four. The host asks on the control channel
- * and the device answers there; reports flow on the interrupt channel. */
+//! The Bluetooth HID protocol (HIDP) from the device's side, and the service
+//! record a HID device publishes.
+//!
+//! A HIDP message starts with one header byte: the message kind (`HIDPMessage`)
+//! in the high four bits and a parameter in the low four. The host asks on
+//! the control channel (L2CAP PSM 0x11) and the device answers there; reports
+//! flow on the interrupt channel (PSM 0x13) as DATA messages: 0xA1 and the
+//! report for input, 0xA2 and the report for output. Logic and text only: the
+//! channels that carry the messages are `BluetoothHIDDevice`'s, so this
+//! builds on every target.
+//!
+//! @example A device answering the host
+//! ```btrc
+//! import Library.Core.Bytes;
+//! import Library.Hardware.Bluetooth.HIDP;
+//! import Library.Hardware.HID.HIDDevice;
+//!
+//! /* One unnumbered input report: a byte of button bits. */
+//! class Buttons implements IHIDDevice {
+//! 	public int pressed = 0;
+//!
+//! 	public Bytes reportDescriptor() { return Bytes.fromHex("05010905a101750895018100c0") ?? Bytes(); }
+//!
+//! 	public bool getReport(int kind, int id, Bytes report) {
+//! 		if (kind != HID_REPORT_INPUT) { return false; }
+//! 		report.append(self.pressed);
+//! 		return true;
+//! 	}
+//!
+//! 	public bool setReport(int kind, int id, Bytes report) { return false; }
+//!
+//! 	public bool nextInput(Bytes report) {
+//! 		report.append(self.pressed);
+//! 		return true;
+//! 	}
+//! }
+//!
+//! int main() {
+//! 	Buttons buttons = Buttons();
+//! 	buttons.pressed = 5;
+//! 	HIDPDevice device = HIDPDevice(buttons);
+//! 	Bytes request = Bytes();
+//! 	request.append(0x41);
+//! 	Bytes reply = device.control(request);
+//! 	if (reply.length != 2 || reply.get(0) != 0xA1 || reply.get(1) != 5) { return 1; }
+//! 	Bytes input = Bytes();
+//! 	if (!device.nextInput(input) || input.get(0) != 0xA1 || input.get(1) != 5) { return 1; }
+//! 	Bytes unplug = Bytes();
+//! 	unplug.append(0x15);
+//! 	if (!device.control(unplug).isEmpty() || !device.unplugged()) { return 1; }
+//! 	return 0;
+//! }
+//! ```
 
 import Library.Core.Bytes;
 import Library.Hardware.HID.HIDDevice;
 
+/// The message kinds of HIDP: the high four bits of a message's header byte.
 enum HIDPMessage {
+	/// The device's answer to a request: a `HIDPResult` in the low bits.
 	HIDP_HANDSHAKE = 0x0,
+	/// A command with a `HIDPControl` in the low bits.
 	HIDP_CONTROL = 0x1,
+	/// The host asks for a report: the report kind in the low two bits, and
+	/// bit 3 set when a two-byte little-endian length limit follows.
 	HIDP_GET_REPORT = 0x4,
+	/// The host sends an output or feature report: its kind in the low two
+	/// bits.
 	HIDP_SET_REPORT = 0x5,
 	HIDP_GET_PROTOCOL = 0x6,
+	/// The host chooses the boot (0) or report (1) protocol in the low bit.
 	HIDP_SET_PROTOCOL = 0x7,
 	HIDP_GET_IDLE = 0x8,
 	HIDP_SET_IDLE = 0x9,
+	/// A report or a requested value: the report kind in the low two bits.
 	HIDP_DATA = 0xA
 };
 
+/// The result codes a HANDSHAKE message carries in its low four bits.
 enum HIDPResult {
 	HIDP_SUCCESSFUL = 0x0,
 	HIDP_NOT_READY = 0x1,
@@ -29,13 +85,24 @@ enum HIDPResult {
 	HIDP_INVALID_PARAMETER = 0x4
 };
 
-/* HID_CONTROL's parameter. */
+/// The commands a CONTROL message carries in its low four bits.
 enum HIDPControl {
 	HIDP_SUSPEND = 0x3,
 	HIDP_EXIT_SUSPEND = 0x4,
+	/// The sender has dropped the pairing; the other side should forget it
+	/// too and not reconnect.
 	HIDP_VIRTUAL_CABLE_UNPLUG = 0x5
 };
 
+/// The device side of HIDP for one connection to a host: turns the host's
+/// messages into calls on an `IHIDDevice` and frames the device's reports.
+///
+/// It does no I/O. The caller passes in each message that arrives and sends
+/// back what comes out. It keeps the protocol state of one connection
+/// (suspended, unplugged, protocol mode, idle rate), so make a new one for
+/// each host connection, as `BluetoothHIDDevice` does.
+///
+/// @see BluetoothHIDDevice
 class HIDPDevice {
 	private IHIDDevice device;
 	private bool numbered;
@@ -44,23 +111,39 @@ class HIDPDevice {
 	private int protocol = 1;
 	private int idle = 0;
 
+	/// Speaks HIDP for `device`.
+	///
+	/// Reads the device's report descriptor once, here, to learn whether its
+	/// reports are numbered.
+	///
+	/// @param device the device to serve; it is kept, not copied
+	/// @throws "HIDP needs a device" when `device` is null
 	public HIDPDevice(IHIDDevice device) {
 		if (device == null) { throw "HIDP needs a device"; }
 		self.device = device;
 		self.numbered = HIDReportDescriptor.numbered(device.reportDescriptor());
 	}
 
+	/// A HANDSHAKE message.
+	///
+	/// @param result a `HIDPResult`; only its low four bits are used
+	/// @returns the one-byte message
 	class Bytes handshake(int result) {
 		Bytes reply = Bytes();
 		reply.append((HIDP_HANDSHAKE << 4) | (result & 15));
 		return reply;
 	}
 
-	/* Whether the host unplugged the virtual cable: it has dropped the
-	 * pairing, and the device should not reconnect to it. */
+	/// Whether the host unplugged the virtual cable: it has dropped the
+	/// pairing, and the device should not reconnect to it.
+	///
+	/// @returns true once a VIRTUAL_CABLE_UNPLUG control message arrived
 	public bool unplugged() { return self.removed; }
 
-	/* Whether the host has asked the device to suspend. */
+	/// Whether the host has asked the device to suspend.
+	///
+	/// @returns true after SUSPEND until EXIT_SUSPEND; the device keeps
+	/// working either way, and serving less while suspended is its choice
 	public bool suspended() { return self.asleep; }
 
 	private Bytes getReport(Bytes message) {
@@ -87,8 +170,26 @@ class HIDPDevice {
 		return reply;
 	}
 
-	/* One message from the control channel. The reply to send back on it,
-	 * empty when the message has none. */
+	/// Handles one message from the control channel.
+	///
+	/// GET_REPORT asks the device for the report and answers with a DATA
+	/// message, cut to the host's length limit when it gives one. A report the
+	/// device refuses gets HANDSHAKE INVALID_REPORT_ID, and a request for
+	/// numbered reports without its ID byte gets INVALID_PARAMETER.
+	///
+	/// SET_REPORT hands an output or feature report to the device and answers
+	/// HANDSHAKE SUCCESSFUL, or INVALID_REPORT_ID when the device refuses it;
+	/// an input report gets INVALID_PARAMETER.
+	///
+	/// GET_PROTOCOL and GET_IDLE answer with a DATA message holding the stored
+	/// value, and SET_PROTOCOL and SET_IDLE store it and answer SUCCESSFUL;
+	/// the device itself never sees them. CONTROL messages change `suspended`
+	/// and `unplugged`, and they and HANDSHAKE messages get no reply. Any other
+	/// kind gets HANDSHAKE UNSUPPORTED_REQUEST.
+	///
+	/// @param message the message as received, header byte first
+	/// @returns the reply to send back on the control channel, empty when the
+	/// message has none or `message` is null or empty
 	public Bytes control(Bytes message) {
 		Bytes nothing = Bytes();
 		if (message == null || message.isEmpty()) { return nothing; }
@@ -127,15 +228,25 @@ class HIDPDevice {
 		return HIDPDevice.handshake(HIDP_UNSUPPORTED_REQUEST);
 	}
 
-	/* One message from the interrupt channel: an output report for the device. */
+	/// Handles one message from the interrupt channel: an output report for
+	/// the device.
+	///
+	/// A message that is not a DATA output message (header 0xA2) with at least
+	/// one report byte is ignored, as is the device's answer.
+	///
+	/// @param message the message as received, header byte first
 	public void interrupt(Bytes? message) {
 		if (message == null || message.length < 2 || message.get(0) != ((HIDP_DATA << 4) | HID_REPORT_OUTPUT)) { return; }
 		Bytes report = message.slice(1, message.length);
 		self.device.setReport(HID_REPORT_OUTPUT, HIDReportDescriptor.idOf(report, self.numbered), report);
 	}
 
-	/* Append the next input report, framed for the interrupt channel, to
-	 * `message`. False when the device has none due. */
+	/// Appends the device's next input report, framed for the interrupt
+	/// channel, to `message`.
+	///
+	/// @param message the buffer to append the header byte 0xA1 and the
+	/// report to
+	/// @returns false, appending nothing, when the device has no report due
 	public bool nextInput(Bytes message) {
 		Bytes report = Bytes();
 		if (!self.device.nextInput(report)) { return false; }
@@ -144,7 +255,10 @@ class HIDPDevice {
 		return true;
 	}
 
-	/* The message that tells the host the pairing is gone on this side. */
+	/// The message that tells the host the pairing is gone on this side:
+	/// CONTROL VIRTUAL_CABLE_UNPLUG, for the control channel.
+	///
+	/// @returns the one-byte message 0x15
 	class Bytes unplug() {
 		Bytes message = Bytes();
 		message.append((HIDP_CONTROL << 4) | HIDP_VIRTUAL_CABLE_UNPLUG);
@@ -152,27 +266,64 @@ class HIDPDevice {
 	}
 }
 
-/* What a host learns about a HID device before it connects: the service
- * record, as the XML BlueZ registers. */
+/// What a host learns about a HID device before it connects: the service
+/// record, as the XML BlueZ registers.
+///
+/// Fill it in, then pass `xml()` to `BluetoothAdapter.publish` with the HID
+/// profile's UUID, "00001124-0000-1000-8000-00805f9b34fb".
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Hardware.Bluetooth.HIDP;
+///
+///     Bytes? descriptor = Bytes.fromHex("05010905a101750895018100c0");
+///     if (descriptor == null) { return 1; }
+///     BluetoothHIDRecord record = BluetoothHIDRecord("Pad", descriptor).identified(0x1209, 0x0001, 0x0100).described("A gamepad", "Example & Co");
+///     if (record.deviceID() != "usb:1209:0001:0100") { return 1; }
+///     string xml = record.xml();
+///     if (!xml.contains("<uuid value=\"0x1124\" />") || !xml.contains("Example &amp; Co")) { return 1; }
 class BluetoothHIDRecord {
+	/// The service name hosts show for the device.
 	public string name;
+	/// The service description; empty by default.
 	public string description = "";
+	/// The provider name, usually the maker; empty by default.
 	public string provider = "";
-	/* The Bluetooth minor device class bits a HID device reports, such as
-	 * 0x08 for a gamepad. */
+	/// The Bluetooth minor device class bits a HID device reports, such as
+	/// 0x08 for a gamepad.
 	public int subclass = 0x08;
+	/// The USB vendor ID hosts match drivers on; 0 until `identified`.
 	public int vendor = 0;
+	/// The USB product ID; 0 until `identified`.
 	public int product = 0;
+	/// The product version; 0 until `identified`.
 	public int version = 0;
+	/// The report descriptor the record carries.
 	public Bytes descriptor;
 
+	/// Starts a record for a device with the given name and report
+	/// descriptor.
+	///
+	/// @param name the service name hosts show
+	/// @param descriptor the device's report descriptor; it is copied
+	/// @throws "A HID service record needs a report descriptor" when
+	/// `descriptor` is null or empty
 	public BluetoothHIDRecord(string name, Bytes descriptor) {
 		if (descriptor == null || descriptor.isEmpty()) { throw "A HID service record needs a report descriptor"; }
 		self.name = name;
 		self.descriptor = descriptor.slice(0, descriptor.length);
 	}
 
-	/* The USB-style identity hosts match drivers on (the Device ID profile). */
+	/// Sets the USB-style identity hosts match drivers on (the Device ID
+	/// profile). Each value keeps its low 16 bits.
+	///
+	/// The identity is not part of `xml()`; it reaches hosts through BlueZ's
+	/// `DeviceID` setting, which `deviceID` spells.
+	///
+	/// @param vendor the USB vendor ID
+	/// @param product the USB product ID
+	/// @param version the product version, as in 0x0100 for 1.0
+	/// @returns this record, for chaining
 	public BluetoothHIDRecord identified(int vendor, int product, int version) {
 		self.vendor = vendor & 0xFFFF;
 		self.product = product & 0xFFFF;
@@ -180,12 +331,20 @@ class BluetoothHIDRecord {
 		return self;
 	}
 
+	/// Sets the service description and provider name.
+	///
+	/// @returns this record, for chaining
 	public BluetoothHIDRecord described(string description, string provider) {
 		self.description = description;
 		self.provider = provider;
 		return self;
 	}
 
+	/// Lower-case hexadecimal digits of a value.
+	///
+	/// @param value the value; bits above the requested digits are dropped
+	/// @param digits how many digits to write
+	/// @returns exactly `digits` digits, without a prefix
 	class string hex(int value, int digits) {
 		string letters = "0123456789abcdef";
 		string text = "";
@@ -193,15 +352,26 @@ class BluetoothHIDRecord {
 		return text;
 	}
 
-	/* Text safe inside an XML attribute. */
+	/// Text made safe inside an XML attribute: `&`, `<`, `>` and `"` become
+	/// entity references.
+	///
+	/// @returns the escaped text
 	class string escaped(string text) { return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;"); }
 
-	/* The identity as BlueZ's `DeviceID` setting spells it. */
+	/// The identity as BlueZ's `DeviceID` setting spells it.
+	///
+	/// @returns "usb:" and the vendor, product and version as four upper-case
+	/// hex digits each, such as "usb:1209:0001:0100"
 	public string deviceID() { return f"usb:{BluetoothHIDRecord.hex(self.vendor, 4).toUpper()}:{BluetoothHIDRecord.hex(self.product, 4).toUpper()}:{BluetoothHIDRecord.hex(self.version, 4).toUpper()}"; }
 
-	/* The HID service record: L2CAP control (0x11) and interrupt (0x13)
-	 * channels, HID 1.1, virtual cable, reconnect initiated by the device,
-	 * and the report descriptor. */
+	/// The HID service record as BlueZ's XML: L2CAP control (0x11) and
+	/// interrupt (0x13) channels, HID 1.1, virtual cable, reconnect initiated
+	/// by the device, and the report descriptor.
+	///
+	/// The name, description and provider are escaped for XML. The record
+	/// says the device is not a boot device and not normally connectable.
+	///
+	/// @returns the record, an XML document ending in a newline
 	public string xml() {
 		string report = "";
 		for (int index = 0; index < self.descriptor.length; index++) { report = report + BluetoothHIDRecord.hex(self.descriptor.get(index), 2); }

@@ -1,49 +1,113 @@
-/* L2CAP channels: Bluetooth's packet connections, which the HID, audio and
- * serial profiles are built on.
- *
- * A channel carries whole packets in both directions. Every wait takes a
- * timeout in milliseconds; zero or less tries once without waiting. A PSM
- * names the service a channel is for, as a port does for TCP.
- *
- * Linux has the provider (the kernel's Bluetooth sockets). Other rows report
- * `L2CAP.supported()` false and fail to open. */
+//! L2CAP channels: Bluetooth's packet connections, which the HID, audio and
+//! serial profiles are built on.
+//!
+//! A channel carries whole packets of up to 4096 bytes in both directions. A
+//! PSM names the service a channel is for, as a port does for TCP. Every
+//! wait takes a timeout in milliseconds, capped at one day; zero or less
+//! tries once without waiting. Sockets are nonblocking underneath, so no call
+//! waits longer than its timeout.
+//!
+//! On Linux a channel is one of the kernel's Bluetooth sockets
+//! (`AF_BLUETOOTH`, `SOCK_SEQPACKET`, close-on-exec), so packet boundaries
+//! are kept. A channel or listener owns its socket and closes it in `close`
+//! or when it is destroyed.
+//!
+//! @platform macos partial The macOS provider is not written: there, channels
+//! are IOBluetooth objects, not sockets. `L2CAP.supported()` is false,
+//! `L2CAPChannel.connect` and `L2CAPListener.listen` throw, and nothing else
+//! can open a channel. Check `L2CAP.supported()` before using the module.
+//! @platform windows unsupported No provider: the Linux provider is the
+//! kernel's Bluetooth sockets, and none wraps a Windows Bluetooth API, so
+//! the module does not build for Windows.
+//! @platform android unsupported No provider: Android's Bluetooth stack is
+//! not the Linux kernel's, and apps reach it through the Java
+//! `BluetoothSocket` API, which no provider wraps.
+//! @platform ios unsupported No provider: Core Bluetooth, the Bluetooth API
+//! iOS gives apps, covers Low Energy only, and these are Classic (BR/EDR)
+//! channels.
+//!
+//! @example Connecting to a peer's service
+//! ```btrc no-run
+//! import Library.Core.Bytes;
+//! import Library.Hardware.Bluetooth.BluetoothAddress;
+//! import Library.Hardware.Bluetooth.L2CAP;
+//!
+//! if (!L2CAP.supported()) { return 0; }
+//! BluetoothAddress? peer = BluetoothAddress.parse("00:1A:7D:DA:71:0F");
+//! if (peer == null) { return 1; }
+//! L2CAPChannel channel = L2CAPChannel.connect(BluetoothAddress.any(), peer, 0x1001, L2CAP_SECURITY_ENCRYPTED, 5000);
+//! if (!channel.send(Bytes.fromString("ping"), 1000)) { return 1; }
+//! Bytes answer = Bytes();
+//! int length = channel.receive(answer, 1000);
+//! if (length <= 0) { return 1; }
+//! channel.close();
+//! ```
 
 import Library.Core.Bytes;
 import Library.Core.Text.Strings;
 import Library.Core.Time.Timer;
 import Library.Hardware.Bluetooth.BluetoothAddress;
 
-/* What a receive can report besides a packet's length. */
+/// What `L2CAPChannel.receive` can report besides a packet's length.
 enum L2CAPResult {
+	/// The peer closed the channel; the channel is closed here too.
 	L2CAP_CLOSED = 0,
+	/// No packet arrived in time; the channel stays open.
 	L2CAP_TIMED_OUT = -1,
+	/// The channel failed, or was already closed.
 	L2CAP_FAILED = -2
 };
 
-/* What a channel requires of the link before it carries data. */
+/// What a channel requires of the link before it carries data: the kernel's
+/// Bluetooth security levels.
 enum L2CAPSecurity {
+	/// No requirement.
 	L2CAP_SECURITY_NONE = 1,
+	/// The link must be encrypted, which may pair with the peer first.
 	L2CAP_SECURITY_ENCRYPTED = 2,
+	/// The link must be encrypted with a key from an authenticated
+	/// (man-in-the-middle protected) pairing.
 	L2CAP_SECURITY_AUTHENTICATED = 3
 };
 
-/* The largest packet a channel here sends or receives. */
+/// Size limits of the channels here.
 enum L2CAPLimit {
+	/// The largest packet a channel here sends or receives, in bytes. A
+	/// longer incoming packet is cut to this length.
 	L2CAP_PACKET = 4096
 };
 
+/// What the module needs from the platform: whether channels exist, and the
+/// waits every channel shares.
 class L2CAP {
-	/* Whether this target has L2CAP channels at all. */
+	/// Whether this target has L2CAP channels at all.
+	///
+	/// On Linux this opens and closes a socket to see whether the kernel has
+	/// Bluetooth.
+	///
+	/// @returns false on macOS, and on Linux when the kernel cannot create
+	/// Bluetooth sockets
 	class bool supported() { return L2CAPProvider.supported(); }
 
+	/// The monotonic deadline a timeout ends at.
+	///
+	/// @param timeoutMilliseconds the timeout; 0 or less means now, and more
+	/// than a day is cut to a day
+	/// @returns a deadline for `MonotonicClock`
 	class long long deadlineAfter(int timeoutMilliseconds) {
 		int bounded = timeoutMilliseconds > 0 ? timeoutMilliseconds : 0;
 		if (bounded > 86400000) { bounded = 86400000; }
 		return MonotonicClock.deadlineAfter((long long)bounded);
 	}
 
-	/* Wait until the socket is ready for reading (`writing == false`) or
-	 * writing (`writing == true`), or the deadline passes. */
+	/// Waits until a socket is ready for reading or writing, or the deadline
+	/// passes. An interrupted wait is resumed.
+	///
+	/// @param descriptor the socket
+	/// @param writing true to wait until it can be written, false until it
+	/// can be read
+	/// @param deadline a deadline from `deadlineAfter`
+	/// @returns whether the socket became ready in time
 	class bool waitFor(int descriptor, bool writing, long long deadline) {
 		while (true) {
 			long long remaining = MonotonicClock.remaining(deadline);
@@ -56,6 +120,16 @@ class L2CAP {
 	}
 }
 
+/// A connected L2CAP channel: whole packets to and from one peer.
+///
+/// The channel owns its socket. `close` closes it, and so does the channel's
+/// destructor. A receive or send that finds the channel failed or closed by
+/// the peer closes it too, so `isOpen` tells whether it is still usable. One
+/// thread should use a channel at a time; nothing in it locks.
+///
+/// @platform macos unsupported No channel can be opened: the macOS provider
+/// is a placeholder, so `connect` throws. Check `L2CAP.supported()` first.
+/// @see L2CAPListener
 class L2CAPChannel {
 	private int descriptor = -1;
 	private BluetoothAddress remote;
@@ -65,15 +139,40 @@ class L2CAPChannel {
 		self.remote = remote;
 	}
 
-	/* Own a connected channel's socket, such as one a listener accepted. */
+	/// Takes ownership of a connected channel's socket, such as one a
+	/// listener accepted.
+	///
+	/// @param descriptor the connected socket, which the channel closes
+	/// @param remote the peer at the other end
+	/// @returns the channel
+	/// @throws "An L2CAP channel needs a connected socket and its peer
+	/// address" when `descriptor` is negative or `remote` is null
 	class L2CAPChannel adopt(int descriptor, BluetoothAddress? remote) {
 		if (descriptor < 0 || remote == null) { throw "An L2CAP channel needs a connected socket and its peer address"; }
 		return L2CAPChannel(descriptor, remote);
 	}
 
-	/* Connect from the adapter `local` to a peer's PSM within the timeout,
-	 * or throw why not. `security` is an L2CAPSecurity the link must reach
-	 * first, which pairs with the peer if it has to. */
+	/// Connects from an adapter to a peer's PSM.
+	///
+	/// Blocks the calling thread until the channel is up or the timeout
+	/// passes. The socket is set to the security level before it connects,
+	/// so the link reaches that level first, pairing with the peer if it has
+	/// to.
+	///
+	/// @param local the adapter to connect from, or `BluetoothAddress.any()`
+	/// to let the kernel choose
+	/// @param peer the device to connect to
+	/// @param psm the service's PSM, 1 to 65535
+	/// @param security an `L2CAPSecurity` the link must reach
+	/// @param timeoutMilliseconds how long to wait for the connection
+	/// @returns the connected channel
+	/// @throws "An L2CAP connection needs two addresses and a PSM" when an
+	/// address is null or `psm` is out of range
+	/// @throws "Cannot create an L2CAP socket (is Bluetooth available?)" when
+	/// the kernel refuses a socket or the bind, and on macOS
+	/// @throws "Cannot connect to <peer> PSM <psm>: <reason>" when the
+	/// security level cannot be set, the peer refuses, or the timeout passes
+	/// (the reason is the system's text for the error, such as a timeout)
 	class L2CAPChannel connect(BluetoothAddress? local, BluetoothAddress? peer, int psm, int security, int timeoutMilliseconds) {
 		if (local == null || peer == null || psm < 1 || psm > 65535) { throw "An L2CAP connection needs two addresses and a PSM"; }
 		unsigned char near[6];
@@ -101,22 +200,52 @@ class L2CAPChannel {
 		return L2CAPChannel(descriptor, peer);
 	}
 
+	/// Whether the channel still has its socket.
+	///
+	/// @returns false after `close`, or after a receive or send found the
+	/// channel closed or failed
 	public bool isOpen() { return self.descriptor >= 0; }
 
-	/* The socket, to wait on. */
+	/// The socket, to wait on with `poll` or a `PollSet`.
+	///
+	/// The channel still owns it: do not close it or read from it.
+	///
+	/// @returns the descriptor, or -1 once the channel is closed
 	public int handle() { return self.descriptor; }
 
+	/// The device at the other end.
+	///
+	/// @returns the peer's address, which stays readable after the channel
+	/// closes
 	public BluetoothAddress peer() { return self.remote; }
 
-	/* Send this channel's packets ahead of other traffic on the adapter. */
+	/// Sends this channel's packets ahead of other traffic on the adapter.
+	///
+	/// Sets the socket's priority to 6, the highest an unprivileged process
+	/// may set on Linux.
+	///
+	/// @returns whether the priority was set; false on a closed channel
 	public bool prioritize() { return self.descriptor >= 0 && L2CAPProvider.prioritize(self.descriptor, 6); }
 
-	/* Bytes sent but not yet on the air. A sender of fresh state can skip a
-	 * turn while this is high instead of queueing stale packets. */
+	/// Bytes sent but not yet on the air.
+	///
+	/// A sender of fresh state can skip a turn while this is high instead of
+	/// queueing stale packets, as `BluetoothHIDDevice` does with input
+	/// reports.
+	///
+	/// @returns the bytes still in the socket's send buffer, or 0 when the
+	/// channel is closed or the kernel cannot tell
 	public int unsent() { return self.descriptor >= 0 ? L2CAPProvider.unsent(self.descriptor) : 0; }
 
-	/* Append the next packet to `packet` and return its length, or an
-	 * L2CAPResult. A failed or closed channel is closed here too. */
+	/// Receives the next packet.
+	///
+	/// @param packet the buffer the packet is appended to
+	/// @param timeoutMilliseconds how long to wait for a packet; 0 or less
+	/// takes one only if it has already arrived
+	/// @returns the packet's length, or an `L2CAPResult`: `L2CAP_TIMED_OUT`
+	/// when none arrived in time, `L2CAP_CLOSED` when the peer closed the
+	/// channel, `L2CAP_FAILED` when it failed, is closed or `packet` is null.
+	/// Closed and failed channels are closed here too.
 	public int receive(Bytes? packet, int timeoutMilliseconds) {
 		unsigned char buffer[4096];
 		if (self.descriptor < 0 || packet == null) { return L2CAP_FAILED; }
@@ -140,8 +269,13 @@ class L2CAPChannel {
 		return L2CAP_FAILED;
 	}
 
-	/* Send one packet. False when it could not be sent in time, or the
-	 * channel failed, which closes it. */
+	/// Sends one packet.
+	///
+	/// @param packet 1 to 4096 bytes, sent as one L2CAP packet
+	/// @param timeoutMilliseconds how long to wait for room in the send
+	/// buffer; 0 or less sends only if there is room now
+	/// @returns false when the packet is null, empty or too long, when it
+	/// could not be sent in time, or when the channel failed, which closes it
 	public bool send(Bytes? packet, int timeoutMilliseconds) {
 		if (self.descriptor < 0 || packet == null || packet.isEmpty() || packet.length > L2CAP_PACKET) { return false; }
 		unsigned char raw[4096];
@@ -159,6 +293,7 @@ class L2CAPChannel {
 		return false;
 	}
 
+	/// Closes the socket. Closing a closed channel does nothing.
 	public void close() {
 		if (self.descriptor < 0) { return; }
 		btrcBluetoothCloseFd(self.descriptor);
@@ -168,6 +303,32 @@ class L2CAPChannel {
 	public void __del__() { self.close(); }
 }
 
+/// A PSM this machine listens on, from which peers' channels are accepted.
+///
+/// The listener owns its socket, closed by `close` or the destructor. Each
+/// accepted channel owns its own socket and outlives the listener.
+///
+/// @platform macos unsupported No listener can be opened: the macOS provider
+/// is a placeholder, so `listen` throws. Check `L2CAP.supported()` first.
+///
+/// @example Echoing a peer's packets
+/// ```btrc no-run
+/// import Library.Core.Bytes;
+/// import Library.Hardware.Bluetooth.BluetoothAddress;
+/// import Library.Hardware.Bluetooth.L2CAP;
+///
+/// L2CAPListener listener = L2CAPListener.listen(BluetoothAddress.any(), 0x1001);
+/// listener.secure(L2CAP_SECURITY_ENCRYPTED);
+/// L2CAPChannel? arrived = listener.accept(30000);
+/// if (arrived == null) { return 1; }
+/// L2CAPChannel channel = arrived;
+/// Bytes packet = Bytes();
+/// while (channel.receive(packet, 1000) > 0) {
+/// 	channel.send(packet, 1000);
+/// 	packet.clear();
+/// }
+/// ```
+/// @see L2CAPChannel
 class L2CAPListener {
 	private int descriptor = -1;
 	private int number;
@@ -177,9 +338,22 @@ class L2CAPListener {
 		self.number = number;
 	}
 
-	/* Listen on a PSM of the adapter `local` (BluetoothAddress.any() for
-	 * every adapter), or throw why not: another program holds the PSM, or
-	 * Bluetooth is not available. PSMs below 0x1001 need root. */
+	/// Listens on a PSM of an adapter.
+	///
+	/// The kernel queues up to four connecting peers until they are
+	/// accepted.
+	///
+	/// @param local the adapter, or `BluetoothAddress.any()` for every
+	/// adapter
+	/// @param psm the PSM, 1 to 65535; PSMs below 0x1001 need root
+	/// @returns the listener
+	/// @throws "An L2CAP listener needs an adapter address and a PSM" when
+	/// `local` is null or `psm` is out of range
+	/// @throws "Cannot listen on L2CAP PSM <psm>: <reason>" when the socket
+	/// cannot be made or bound: another program holds the PSM, the process
+	/// lacks the privilege, or Bluetooth is not available
+	/// @throws "Cannot listen on L2CAP PSM <psm>" when the kernel refuses to
+	/// listen on the bound socket
 	class L2CAPListener listen(BluetoothAddress? local, int psm) {
 		if (local == null || psm < 1 || psm > 65535) { throw "An L2CAP listener needs an adapter address and a PSM"; }
 		unsigned char near[6];
@@ -194,20 +368,40 @@ class L2CAPListener {
 		return L2CAPListener(descriptor, psm);
 	}
 
+	/// Whether the listener still has its socket.
+	///
+	/// @returns false after `close`
 	public bool isOpen() { return self.descriptor >= 0; }
 
-	/* The socket, to wait on: it is readable when a peer is connecting. */
+	/// The socket, to wait on: it is readable when a peer is connecting.
+	///
+	/// The listener still owns it: do not close it.
+	///
+	/// @returns the descriptor, or -1 once the listener is closed
 	public int handle() { return self.descriptor; }
 
+	/// The PSM the listener was opened on.
+	///
+	/// @returns the PSM given to `listen`
 	public int psm() { return self.number; }
 
-	/* Require an L2CAPSecurity of every channel accepted from now on. */
+	/// Requires a security level of every channel accepted from now on.
+	///
+	/// @param security an `L2CAPSecurity`
+	/// @returns whether the kernel took the setting; false on a closed
+	/// listener
 	public bool secure(int security) {
 		int err = 0;
 		return self.descriptor >= 0 && L2CAPProvider.secure(self.descriptor, security, &err);
 	}
 
-	/* The next channel a peer opened, or null when none arrives in time. */
+	/// Accepts the next channel a peer opened.
+	///
+	/// @param timeoutMilliseconds how long to wait; 0 or less takes a channel
+	/// only if one is already waiting
+	/// @returns the channel, which owns its own socket, or null when none
+	/// arrives in time, the listener is closed, or the kernel reports an
+	/// error
 	public L2CAPChannel? accept(int timeoutMilliseconds) {
 		unsigned char far[6];
 		if (self.descriptor < 0) { return null; }
@@ -221,6 +415,8 @@ class L2CAPListener {
 		return null;
 	}
 
+	/// Stops listening and closes the socket. Channels already accepted stay
+	/// open. Closing a closed listener does nothing.
 	public void close() {
 		if (self.descriptor < 0) { return; }
 		btrcBluetoothCloseFd(self.descriptor);

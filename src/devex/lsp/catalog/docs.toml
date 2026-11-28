@@ -227,6 +227,316 @@ name = "signedInteger"
 doc = "The `int` whose two's-complement bits are `bits`."
 
 [[members]]
+type = "BluetoothAdapter"
+name = "address"
+doc = "The adapter's own address, read once when it was opened."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "alias"
+doc = "The name other devices see."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "allowPairing"
+doc = "Lets devices pair, or stops letting them."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "bonded"
+doc = "Whether a device is bonded: it paired and both sides kept the keys."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "close"
+doc = "Withdraws the service, stops being the pairing agent and drops the connection to the daemon. Closing a closed adapter does nothing."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "connected"
+doc = "Whether a device has a link to this adapter right now."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "discoverable"
+doc = "Whether other devices can find the adapter now."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "forget"
+doc = "Drops a device's pairing: the daemon removes the device and its keys."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "isOpen"
+doc = "Whether the adapter is still open."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "open"
+doc = "Opens an adapter by its system name."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "pairable"
+doc = "Whether the daemon lets devices pair now, by this program's agent or another's."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "powered"
+doc = "Whether the adapter's radio is on."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "publish"
+doc = "Advertises a service in the adapter's service records."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "setAlias"
+doc = "Changes the name other devices see."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "setDiscoverable"
+doc = "Lets other devices find this one, or stops letting them."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "setPowered"
+doc = "Turns the adapter's radio on or off."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "step"
+doc = "Answers the pairing requests that arrived, without waiting for more."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "supported"
+doc = "Whether this target can control an adapter at all."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "watch"
+doc = "Fills `poll` entries with what to wait on before the next `step`: the connection to the daemon, for reading."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "watchIn"
+doc = "Adds what to wait on before the next `step` to a `PollSet`."
+
+[[members]]
+type = "BluetoothAdapter"
+name = "withdraw"
+doc = "Withdraws the service `publish` advertised, if any."
+
+[[members]]
+type = "BluetoothAddress"
+name = "any"
+doc = "The all-zero address, which stands for any adapter when binding or listening."
+
+[[members]]
+type = "BluetoothAddress"
+name = "bytes"
+doc = "The six bytes in the order they are written."
+
+[[members]]
+type = "BluetoothAddress"
+name = "digit"
+doc = "The value of one hexadecimal digit."
+
+[[members]]
+type = "BluetoothAddress"
+name = "equals"
+doc = "Whether two addresses have the same six bytes; the same as `==`."
+
+[[members]]
+type = "BluetoothAddress"
+name = "fromWire"
+doc = "Makes an address from the six bytes as the kernel orders them: last written byte first."
+
+[[members]]
+type = "BluetoothAddress"
+name = "isAny"
+doc = "Whether this is the all-zero address that stands for any adapter."
+
+[[members]]
+type = "BluetoothAddress"
+name = "parse"
+doc = "Reads an address written \"AA:BB:CC:DD:EE:FF\", in either case."
+
+[[members]]
+type = "BluetoothAddress"
+name = "toString"
+doc = "The written form of the address."
+
+[[members]]
+type = "BluetoothAddress"
+name = "toWire"
+doc = "Writes the six bytes as the kernel orders them: last written byte first."
+
+[[members]]
+type = "BluetoothBondedPeers"
+name = "accept"
+doc = "Lets a device in when the adapter is bonded with it."
+
+[[members]]
+type = "BluetoothHIDDevice"
+name = "close"
+doc = "Disconnects the host and closes both listeners, so no host can connect to the device any more."
+
+[[members]]
+type = "BluetoothHIDDevice"
+name = "connected"
+doc = "Whether a host has both channels open."
+
+[[members]]
+type = "BluetoothHIDDevice"
+name = "disconnect"
+doc = "Drops the host's channels, including a host still waiting to be admitted; the listeners stay, so a host can connect again."
+
+[[members]]
+type = "BluetoothHIDDevice"
+name = "open"
+doc = "Starts serving `device` on an adapter: listens on the control and interrupt PSMs."
+
+[[members]]
+type = "BluetoothHIDDevice"
+name = "peer"
+doc = "The host, while one is connected or connecting."
+
+[[members]]
+type = "BluetoothHIDDevice"
+name = "reconnect"
+doc = "Connects to a paired host, as a device does when it wakes."
+
+[[members]]
+type = "BluetoothHIDDevice"
+name = "reportsSent"
+doc = "How many input reports were sent since the device was opened."
+
+[[members]]
+type = "BluetoothHIDDevice"
+name = "reportsSkipped"
+doc = "How many input reports were skipped because the radio was behind."
+
+[[members]]
+type = "BluetoothHIDDevice"
+name = "step"
+doc = "Does what is due: takes a connecting host, answers its requests, hands its output reports to the device and sends the next input report."
+
+[[members]]
+type = "BluetoothHIDDevice"
+name = "unplug"
+doc = "Tells the host the pairing is gone on this side, then disconnects."
+
+[[members]]
+type = "BluetoothHIDDevice"
+name = "unplugged"
+doc = "Whether the last host unplugged the virtual cable: it dropped the pairing, so there is nothing to reconnect to."
+
+[[members]]
+type = "BluetoothHIDDevice"
+name = "watch"
+doc = "Fills `poll` entries with what to wait on before the next `step`: the listeners and the host's channels, for reading."
+
+[[members]]
+type = "BluetoothHIDDevice"
+name = "watchIn"
+doc = "Adds what to wait on before the next `step` to a `PollSet`."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "described"
+doc = "Sets the service description and provider name."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "description"
+doc = "The service description; empty by default."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "descriptor"
+doc = "The report descriptor the record carries."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "deviceID"
+doc = "The identity as BlueZ's `DeviceID` setting spells it."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "escaped"
+doc = "Text made safe inside an XML attribute: `&`, `<`, `>` and `\"` become entity references."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "hex"
+doc = "Lower-case hexadecimal digits of a value."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "identified"
+doc = "Sets the USB-style identity hosts match drivers on (the Device ID profile). Each value keeps its low 16 bits."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "name"
+doc = "The service name hosts show for the device."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "product"
+doc = "The USB product ID; 0 until `identified`."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "provider"
+doc = "The provider name, usually the maker; empty by default."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "subclass"
+doc = "The Bluetooth minor device class bits a HID device reports, such as 0x08 for a gamepad."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "vendor"
+doc = "The USB vendor ID hosts match drivers on; 0 until `identified`."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "version"
+doc = "The product version; 0 until `identified`."
+
+[[members]]
+type = "BluetoothHIDRecord"
+name = "xml"
+doc = "The HID service record as BlueZ's XML: L2CAP control (0x11) and interrupt (0x13) channels, HID 1.1, virtual cable, reconnect initiated by the device, and the report descriptor."
+
+[[members]]
+type = "BluetoothPairingWindow"
+name = "accept"
+doc = "Lets any device in while the window is open."
+
+[[members]]
+type = "BluetoothPairingWindow"
+name = "close"
+doc = "Closes the window before its deadline."
+
+[[members]]
+type = "BluetoothPairingWindow"
+name = "isOpen"
+doc = "Whether the window is open now."
+
+[[members]]
+type = "BluetoothPairingWindow"
+name = "open"
+doc = "Opens the window for the next `seconds`, replacing any earlier deadline."
+
+[[members]]
 type = "BrotliDecoder"
 name = "decode"
 doc = "Decompresses the whole stream, which must produce exactly `expected` bytes."
@@ -847,6 +1157,51 @@ name = "crc"
 doc = "The CRC-32 of the bytes from `start` up to, not including, `end`."
 
 [[members]]
+type = "HIDPDevice"
+name = "control"
+doc = "Handles one message from the control channel."
+
+[[members]]
+type = "HIDPDevice"
+name = "handshake"
+doc = "A HANDSHAKE message."
+
+[[members]]
+type = "HIDPDevice"
+name = "interrupt"
+doc = "Handles one message from the interrupt channel: an output report for the device."
+
+[[members]]
+type = "HIDPDevice"
+name = "nextInput"
+doc = "Appends the device's next input report, framed for the interrupt channel, to `message`."
+
+[[members]]
+type = "HIDPDevice"
+name = "suspended"
+doc = "Whether the host has asked the device to suspend."
+
+[[members]]
+type = "HIDPDevice"
+name = "unplug"
+doc = "The message that tells the host the pairing is gone on this side: CONTROL VIRTUAL_CABLE_UNPLUG, for the control channel."
+
+[[members]]
+type = "HIDPDevice"
+name = "unplugged"
+doc = "Whether the host unplugged the virtual cable: it has dropped the pairing, and the device should not reconnect to it."
+
+[[members]]
+type = "HIDReportDescriptor"
+name = "idOf"
+doc = "The ID a report travels under."
+
+[[members]]
+type = "HIDReportDescriptor"
+name = "numbered"
+doc = "Whether a report descriptor numbers its reports."
+
+[[members]]
 type = "HKDF"
 name = "expand"
 doc = "Writes `length` bytes of output keying material (RFC 5869 section 2.3)."
@@ -1170,6 +1525,106 @@ doc = "Writes the value as compact JSON, with no whitespace."
 type = "JSONValue"
 name = "stringifyPretty"
 doc = "Writes the value as indented, human-readable JSON with no trailing newline."
+
+[[members]]
+type = "L2CAP"
+name = "deadlineAfter"
+doc = "The monotonic deadline a timeout ends at."
+
+[[members]]
+type = "L2CAP"
+name = "supported"
+doc = "Whether this target has L2CAP channels at all."
+
+[[members]]
+type = "L2CAP"
+name = "waitFor"
+doc = "Waits until a socket is ready for reading or writing, or the deadline passes. An interrupted wait is resumed."
+
+[[members]]
+type = "L2CAPChannel"
+name = "adopt"
+doc = "Takes ownership of a connected channel's socket, such as one a listener accepted."
+
+[[members]]
+type = "L2CAPChannel"
+name = "close"
+doc = "Closes the socket. Closing a closed channel does nothing."
+
+[[members]]
+type = "L2CAPChannel"
+name = "connect"
+doc = "Connects from an adapter to a peer's PSM."
+
+[[members]]
+type = "L2CAPChannel"
+name = "handle"
+doc = "The socket, to wait on with `poll` or a `PollSet`."
+
+[[members]]
+type = "L2CAPChannel"
+name = "isOpen"
+doc = "Whether the channel still has its socket."
+
+[[members]]
+type = "L2CAPChannel"
+name = "peer"
+doc = "The device at the other end."
+
+[[members]]
+type = "L2CAPChannel"
+name = "prioritize"
+doc = "Sends this channel's packets ahead of other traffic on the adapter."
+
+[[members]]
+type = "L2CAPChannel"
+name = "receive"
+doc = "Receives the next packet."
+
+[[members]]
+type = "L2CAPChannel"
+name = "send"
+doc = "Sends one packet."
+
+[[members]]
+type = "L2CAPChannel"
+name = "unsent"
+doc = "Bytes sent but not yet on the air."
+
+[[members]]
+type = "L2CAPListener"
+name = "accept"
+doc = "Accepts the next channel a peer opened."
+
+[[members]]
+type = "L2CAPListener"
+name = "close"
+doc = "Stops listening and closes the socket. Channels already accepted stay open. Closing a closed listener does nothing."
+
+[[members]]
+type = "L2CAPListener"
+name = "handle"
+doc = "The socket, to wait on: it is readable when a peer is connecting."
+
+[[members]]
+type = "L2CAPListener"
+name = "isOpen"
+doc = "Whether the listener still has its socket."
+
+[[members]]
+type = "L2CAPListener"
+name = "listen"
+doc = "Listens on a PSM of an adapter."
+
+[[members]]
+type = "L2CAPListener"
+name = "psm"
+doc = "The PSM the listener was opened on."
+
+[[members]]
+type = "L2CAPListener"
+name = "secure"
+doc = "Requires a security level of every channel accepted from now on."
 
 [[members]]
 type = "LineBreak"
@@ -2805,6 +3260,566 @@ doc = "The trusted keys with their labels."
 type = "TrustedKeys"
 name = "remove"
 doc = "Stops trusting `key` and saves."
+
+[[members]]
+type = "USBBytes"
+name = "putU16"
+doc = "Appends the low 16 bits of `value`, low byte first."
+
+[[members]]
+type = "USBBytes"
+name = "u16"
+doc = "Reads a little-endian 16-bit number."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "add"
+doc = "Adds an interface after the ones already added."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "configurationDescriptor"
+doc = "Renders the configuration descriptor with every interface, class descriptor and endpoint descriptor after it."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "deviceClass"
+doc = "`bDeviceClass`; 0 says each interface names its own class."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "deviceDescriptor"
+doc = "Renders the 18-byte device descriptor."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "interfaces"
+doc = "The interfaces of the one configuration, in order."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "manufacturer"
+doc = "The manufacturer string, string index 1; empty for none."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "maxPacket"
+doc = "`bMaxPacketSize0`: the largest packet on endpoint 0, in bytes."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "milliamps"
+doc = "The most current the device draws from the bus, in milliamps; written as `bMaxPower` in units of 2 mA."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "name"
+doc = "The product string, string index 2; empty for none."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "named"
+doc = "Sets the strings a host shows."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "product"
+doc = "`idProduct`."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "protocol"
+doc = "`bDeviceProtocol`."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "serial"
+doc = "The serial number string, string index 3; empty for none."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "speed"
+doc = "The `USBSpeed` a USB/IP export reports. It is not part of any descriptor."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "stringDescriptor"
+doc = "Renders a string descriptor."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "subclass"
+doc = "`bDeviceSubClass`."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "vendor"
+doc = "`idVendor`."
+
+[[members]]
+type = "USBDeviceDescription"
+name = "version"
+doc = "`bcdDevice`: the device release, binary-coded."
+
+[[members]]
+type = "USBEndpoint"
+name = "address"
+doc = "`bEndpointAddress`: the endpoint number in bits 0 to 3, and bit 7 set for an IN endpoint, such as 0x81."
+
+[[members]]
+type = "USBEndpoint"
+name = "interval"
+doc = "`bInterval`: the polling period. For interrupt endpoints it is in milliseconds; a gadget converts it for high and SuperSpeed."
+
+[[members]]
+type = "USBEndpoint"
+name = "isIn"
+doc = "Whether data on this endpoint flows from the device to the host."
+
+[[members]]
+type = "USBEndpoint"
+name = "kind"
+doc = "The `USBTransferKind`."
+
+[[members]]
+type = "USBEndpoint"
+name = "listed"
+doc = "The endpoints a configuration descriptor lists, in order."
+
+[[members]]
+type = "USBEndpoint"
+name = "maxPacket"
+doc = "`wMaxPacketSize`: the largest packet the endpoint carries, in bytes."
+
+[[members]]
+type = "USBEndpoint"
+name = "number"
+doc = "The endpoint number without the direction bit."
+
+[[members]]
+type = "USBGadget"
+name = "close"
+doc = "Leaves the controller and takes the gadget apart; the host sees the device unplugged."
+
+[[members]]
+type = "USBGadget"
+name = "connected"
+doc = "Whether a host has configured the device."
+
+[[members]]
+type = "USBGadget"
+name = "controllers"
+doc = "The device controllers this machine has now."
+
+[[members]]
+type = "USBGadget"
+name = "isOpen"
+doc = "Whether the gadget is open."
+
+[[members]]
+type = "USBGadget"
+name = "open"
+doc = "Presents a device on a controller as the gadget `name`."
+
+[[members]]
+type = "USBGadget"
+name = "remove"
+doc = "Takes apart a gadget of this name that a crashed process left behind."
+
+[[members]]
+type = "USBGadget"
+name = "step"
+doc = "Does what is due without blocking: answers the host's requests, hands arrived packets to the device, and starts the next transfer on every idle endpoint."
+
+[[members]]
+type = "USBGadget"
+name = "supported"
+doc = "Whether this target can act as a USB device at all."
+
+[[members]]
+type = "USBGadget"
+name = "watch"
+doc = "Fills `descriptors` with what to wait on for readability before the next `step`."
+
+[[members]]
+type = "USBGadget"
+name = "watchIn"
+doc = "Adds what to wait on before the next `step` to a `PollSet`."
+
+[[members]]
+type = "USBHIDFunction"
+name = "consume"
+doc = "Hands an output report from the OUT endpoint to the device."
+
+[[members]]
+type = "USBHIDFunction"
+name = "control"
+doc = "Answers the HID requests that reach the function."
+
+[[members]]
+type = "USBHIDFunction"
+name = "describe"
+doc = "The interface this function serves, to add to a `USBDeviceDescription`."
+
+[[members]]
+type = "USBHIDFunction"
+name = "produce"
+doc = "Takes the device's next input report for the IN endpoint."
+
+[[members]]
+type = "USBHost"
+name = "present"
+doc = "Whether a device with this identity is on the bus."
+
+[[members]]
+type = "USBHost"
+name = "supported"
+doc = "Whether this target can open devices and attach USB/IP ones."
+
+[[members]]
+type = "USBHostDevice"
+name = "claim"
+doc = "Takes an interface for this handle, detaching the kernel driver bound to it."
+
+[[members]]
+type = "USBHostDevice"
+name = "close"
+doc = "Closes the device; a second call does nothing."
+
+[[members]]
+type = "USBHostDevice"
+name = "controlIn"
+doc = "Runs a device-to-host control transfer."
+
+[[members]]
+type = "USBHostDevice"
+name = "controlOut"
+doc = "Runs a host-to-device control transfer carrying `data`."
+
+[[members]]
+type = "USBHostDevice"
+name = "isOpen"
+doc = "Whether the device is still open."
+
+[[members]]
+type = "USBHostDevice"
+name = "location"
+doc = "Where the device is on the bus."
+
+[[members]]
+type = "USBHostDevice"
+name = "open"
+doc = "Opens the first device with this identity, in sysfs name order."
+
+[[members]]
+type = "USBHostDevice"
+name = "transferIn"
+doc = "Reads one packet from a bulk or interrupt IN endpoint."
+
+[[members]]
+type = "USBHostDevice"
+name = "transferOut"
+doc = "Writes one packet to a bulk or interrupt OUT endpoint."
+
+[[members]]
+type = "USBHostDevice"
+name = "unclaim"
+doc = "Gives an interface back and asks the kernel to bind a driver to it again."
+
+[[members]]
+type = "USBIPAttachment"
+name = "attach"
+doc = "Hands an imported device to the kernel on a free high-speed port of `vhci_hcd`."
+
+[[members]]
+type = "USBIPAttachment"
+name = "attached"
+doc = "Whether the port still holds a device."
+
+[[members]]
+type = "USBIPAttachment"
+name = "detach"
+doc = "Detaches the device; the kernel sees it unplugged."
+
+[[members]]
+type = "USBIPAttachment"
+name = "detachDevice"
+doc = "Detaches every port that holds a device with this USB/IP device id, such as one an earlier process left behind."
+
+[[members]]
+type = "USBIPAttachment"
+name = "port"
+doc = "The port of the virtual host controller the device is on."
+
+[[members]]
+type = "USBIPDevice"
+name = "busId"
+doc = "The bus position to import it by, such as \"1-1\"."
+
+[[members]]
+type = "USBIPDevice"
+name = "decode"
+doc = "Reads a 312-byte device record."
+
+[[members]]
+type = "USBIPDevice"
+name = "deviceId"
+doc = "The id transfers name it by: the bus number in the high 16 bits and the device number in the low 16."
+
+[[members]]
+type = "USBIPDevice"
+name = "interfaces"
+doc = "The number of interfaces in the device's configuration."
+
+[[members]]
+type = "USBIPDevice"
+name = "product"
+doc = "`idProduct`."
+
+[[members]]
+type = "USBIPDevice"
+name = "speed"
+doc = "The `USBSpeed` the export reports."
+
+[[members]]
+type = "USBIPDevice"
+name = "vendor"
+doc = "`idVendor`."
+
+[[members]]
+type = "USBIPExport"
+name = "close"
+doc = "Closes the stream, drops the waiting IN requests and resets the device."
+
+[[members]]
+type = "USBIPExport"
+name = "handle"
+doc = "The stream's socket, to wait on for readability."
+
+[[members]]
+type = "USBIPExport"
+name = "imported"
+doc = "Whether a host has imported the device."
+
+[[members]]
+type = "USBIPExport"
+name = "isOpen"
+doc = "Whether the stream is still open."
+
+[[members]]
+type = "USBIPExport"
+name = "step"
+doc = "Handles what the host sent and delivers the packets that are due."
+
+[[members]]
+type = "USBIPHost"
+name = "cancelIn"
+doc = "Asks an IN endpoint for a packet and cancels the request at once, as a driver does when it stops polling."
+
+[[members]]
+type = "USBIPHost"
+name = "connection"
+doc = "The stream, for handing an imported device on to the kernel."
+
+[[members]]
+type = "USBIPHost"
+name = "controlIn"
+doc = "Runs a device-to-host control transfer on endpoint 0."
+
+[[members]]
+type = "USBIPHost"
+name = "controlOut"
+doc = "Runs a host-to-device control transfer on endpoint 0."
+
+[[members]]
+type = "USBIPHost"
+name = "devices"
+doc = "Lists the devices the export offers."
+
+[[members]]
+type = "USBIPHost"
+name = "importDevice"
+doc = "Imports the device at a bus id; later transfers go to it."
+
+[[members]]
+type = "USBIPHost"
+name = "transferIn"
+doc = "Reads one packet from an IN endpoint."
+
+[[members]]
+type = "USBIPHost"
+name = "transferOut"
+doc = "Writes one packet to an OUT endpoint."
+
+[[members]]
+type = "USBIPWire"
+name = "busId"
+doc = "The bus position of the one device an export offers."
+
+[[members]]
+type = "USBIPWire"
+name = "device"
+doc = "Writes the 312-byte device record (the kernel's `struct usbip_usb_device`) for a description."
+
+[[members]]
+type = "USBIPWire"
+name = "operation"
+doc = "Writes the 8-byte header of an operation before import: the version, the code and a 32-bit status."
+
+[[members]]
+type = "USBIPWire"
+name = "putU16"
+doc = "Writes the low 16 bits of `value`, high byte first."
+
+[[members]]
+type = "USBIPWire"
+name = "putU32"
+doc = "Writes the low 32 bits of `value`, high byte first."
+
+[[members]]
+type = "USBIPWire"
+name = "reply"
+doc = "Writes a 48-byte reply header, zeroing the fields a reply leaves unset."
+
+[[members]]
+type = "USBIPWire"
+name = "status"
+doc = "Reads a signed 32-bit status from its unsigned wire form."
+
+[[members]]
+type = "USBIPWire"
+name = "u16"
+doc = "Reads a big-endian 16-bit number."
+
+[[members]]
+type = "USBIPWire"
+name = "u32"
+doc = "Reads a big-endian unsigned 32-bit number."
+
+[[members]]
+type = "USBIPWire"
+name = "zero"
+doc = "Sets `count` bytes to zero."
+
+[[members]]
+type = "USBInterface"
+name = "classDescriptor"
+doc = "Bytes written between the interface descriptor and its endpoints, such as a HID descriptor; empty by default."
+
+[[members]]
+type = "USBInterface"
+name = "deviceClass"
+doc = "`bInterfaceClass`, such as 3 for HID."
+
+[[members]]
+type = "USBInterface"
+name = "endpoint"
+doc = "Adds an endpoint after the ones already added."
+
+[[members]]
+type = "USBInterface"
+name = "endpoints"
+doc = "The endpoints, in the order the configuration descriptor lists them."
+
+[[members]]
+type = "USBInterface"
+name = "hid"
+doc = "Sets the class descriptor to a HID descriptor for a report descriptor of this length."
+
+[[members]]
+type = "USBInterface"
+name = "number"
+doc = "`bInterfaceNumber`."
+
+[[members]]
+type = "USBInterface"
+name = "protocol"
+doc = "`bInterfaceProtocol`."
+
+[[members]]
+type = "USBInterface"
+name = "subclass"
+doc = "`bInterfaceSubClass`."
+
+[[members]]
+type = "USBSetup"
+name = "decode"
+doc = "Reads a setup packet from its eight wire bytes."
+
+[[members]]
+type = "USBSetup"
+name = "deviceToHost"
+doc = "Whether the data stage goes from the device to the host."
+
+[[members]]
+type = "USBSetup"
+name = "encode"
+doc = "Writes the packet's eight wire bytes."
+
+[[members]]
+type = "USBSetup"
+name = "index"
+doc = "`wIndex`: an interface or endpoint number, or a language id for a string descriptor."
+
+[[members]]
+type = "USBSetup"
+name = "length"
+doc = "`wLength`: the most bytes the data stage may carry."
+
+[[members]]
+type = "USBSetup"
+name = "recipient"
+doc = "Who the request is for."
+
+[[members]]
+type = "USBSetup"
+name = "request"
+doc = "`bRequest`: a `USBRequest` code for a standard request, or a class or vendor code."
+
+[[members]]
+type = "USBSetup"
+name = "requestType"
+doc = "`bmRequestType`: direction in bit 7, scope in bits 5 and 6, recipient in bits 0 to 4."
+
+[[members]]
+type = "USBSetup"
+name = "scope"
+doc = "Whose vocabulary the request uses."
+
+[[members]]
+type = "USBSetup"
+name = "value"
+doc = "`wValue`; for GET_DESCRIPTOR, the descriptor type in the high byte and its index in the low byte."
+
+[[members]]
+type = "USBVirtualDevice"
+name = "configured"
+doc = "Whether a host has selected the configuration."
+
+[[members]]
+type = "USBVirtualDevice"
+name = "consume"
+doc = "Hands a packet from an OUT endpoint to the function."
+
+[[members]]
+type = "USBVirtualDevice"
+name = "control"
+doc = "Runs one control transfer, with the contract of `IUSBFunction.control`."
+
+[[members]]
+type = "USBVirtualDevice"
+name = "describe"
+doc = "The description the device was built with."
+
+[[members]]
+type = "USBVirtualDevice"
+name = "produce"
+doc = "Asks the function for the next packet of an IN endpoint."
+
+[[members]]
+type = "USBVirtualDevice"
+name = "reset"
+doc = "Returns the device to the unconfigured state, as when its host goes away."
 
 [[members]]
 type = "UTF8"

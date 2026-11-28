@@ -1,52 +1,136 @@
-/* An emulated USB device.
- *
- * A USBVirtualDevice answers what every device answers -- its descriptors,
- * configuration and status -- from a USBDeviceDescription, and hands the rest
- * to an IUSBFunction: class and vendor requests, and the endpoints' packets.
- * It does no I/O itself. Something that can carry USB transfers presents it to
- * a host: USBIPExport over a stream today. */
+//! An emulated USB device.
+//!
+//! A `USBVirtualDevice` answers what every device answers from a
+//! `USBDeviceDescription`: its descriptors, its configuration and its status.
+//! It hands the rest to an `IUSBFunction`: class and vendor requests, and the
+//! endpoints' packets. It does no I/O itself, so it builds on every target.
+//! Something that carries USB transfers presents it to a host: `USBIPExport`
+//! over a stream, or `USBGadget` on a device controller.
+//!
+//! A device is driven from one thread; nothing here locks.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Hardware.USB.USBDescriptors;
+//!     import Library.Hardware.USB.USBVirtualDevice;
+//!
+//!     class Echo implements IUSBFunction {
+//!     	private Bytes last;
+//!
+//!     	public Echo() { self.last = Bytes(); }
+//!
+//!     	public int control(USBSetup setup, Bytes data) { return USB_CONTROL_STALL; }
+//!
+//!     	public bool produce(int endpoint, Bytes packet) {
+//!     		if (self.last.isEmpty()) { return false; }
+//!     		packet.appendBytes(self.last);
+//!     		self.last = Bytes();
+//!     		return true;
+//!     	}
+//!
+//!     	public void consume(int endpoint, Bytes packet) { self.last = packet; }
+//!     }
+//!
+//!     int main() {
+//!     	USBDeviceDescription description = USBDeviceDescription(0x1209, 0x0001, 0x0100).named("btrc", "Echo", "");
+//!     	USBVirtualDevice device = USBVirtualDevice(description, Echo());
+//!     	Bytes reply = Bytes();
+//!     	if (device.control(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0100, 0, 8), reply) != 8) { return 1; }
+//!     	if (device.control(USBSetup(0x00, USB_REQUEST_SET_CONFIGURATION, 1, 0, 0), Bytes()) != 0 || !device.configured()) { return 1; }
+//!     	if (device.control(USBSetup(0x40, 0x01, 0, 0, 0), Bytes()) != USB_CONTROL_STALL) { return 1; }
+//!     	device.consume(0x01, Bytes.fromString("hi"));
+//!     	Bytes packet = Bytes();
+//!     	if (!device.produce(0x81, packet) || packet.toString() != "hi") { return 1; }
+//!     	return 0;
+//!     }
 
 import Library.Core.Bytes;
 import Library.Hardware.USB.USBDescriptors;
 
-/* Returned in place of a length to refuse a control request. */
+/// Returned in place of a length to refuse a control request.
+///
+/// Each transport turns it into a stall: a USB/IP reply with
+/// `USBIP_STALLED`, or a stalled control endpoint on a gadget.
 enum USBControlResult {
 	USB_CONTROL_STALL = -1
 };
 
-/* What a device does beyond enumeration. */
+/// What a device does beyond enumeration: the requests and packets
+/// `USBVirtualDevice` passes on.
+///
+/// Implement it once and present it over any transport. `USBHIDFunction` is
+/// the implementation for a HID device.
 interface IUSBFunction {
-	/* A control request the device does not answer itself. For a
-	 * device-to-host request, append the reply to `data` and return its
-	 * length. For a host-to-device request `data` holds what the host sent;
-	 * return its length to accept it. USB_CONTROL_STALL refuses. */
+	/// Answers a control request the device does not answer itself: class and
+	/// vendor requests, standard requests for an interface or endpoint, and
+	/// standard requests `USBVirtualDevice` does not know.
+	///
+	/// @param setup the request
+	/// @param data for a device-to-host request, the bytes to append the reply
+	/// to; for a host-to-device request, what the host sent
+	/// @returns the reply's length, or the length accepted; `USB_CONTROL_STALL`
+	/// refuses the request
 	int control(USBSetup setup, Bytes data);
 
-	/* Append the next packet for an IN endpoint address to `packet`. False
-	 * when none is due yet. */
+	/// Supplies the next packet for an IN endpoint.
+	///
+	/// A transport calls this whenever the host is waiting on the endpoint, so
+	/// return false quickly when nothing is due.
+	///
+	/// @param endpoint the endpoint address, with bit 7 set
+	/// @param packet the bytes to append the packet to
+	/// @returns false when no packet is due yet
 	bool produce(int endpoint, Bytes packet);
 
-	/* A packet arrived on an OUT endpoint address. */
+	/// Takes a packet that arrived on an OUT endpoint.
+	///
+	/// @param endpoint the endpoint address, bit 7 clear
+	/// @param packet what the host sent
 	void consume(int endpoint, Bytes packet);
 }
 
+/// An emulated device: the standard requests answered from a description,
+/// everything else passed to an `IUSBFunction`.
+///
+/// For the device as recipient it answers GET_DESCRIPTOR for the device,
+/// configuration and string descriptors, SET_CONFIGURATION to 0 or 1, and
+/// GET_CONFIGURATION. It answers GET_STATUS with two zero bytes and
+/// GET_INTERFACE with alternate setting 0, and accepts SET_INTERFACE and
+/// CLEAR_FEATURE without acting on them. Any other descriptor, such as an
+/// interface's HID report descriptor, is the function's to answer.
 class USBVirtualDevice {
 	private USBDeviceDescription description;
 	private IUSBFunction behavior;
 	private int configuration = 0;
 
+	/// Builds a device from what it is and what it does.
+	///
+	/// The device keeps both objects; it does not copy the description.
+	///
+	/// @param description the identity, strings, interfaces and endpoints
+	/// @param behavior the requests and packets beyond enumeration
+	/// @throws when either is null
 	public USBVirtualDevice(USBDeviceDescription description, IUSBFunction behavior) {
 		if (description == null || behavior == null) { throw "A virtual USB device needs a description and a function"; }
 		self.description = description;
 		self.behavior = behavior;
 	}
 
+	/// The description the device was built with.
+	///
+	/// @returns the same object, not a copy
 	public USBDeviceDescription describe() { return self.description; }
 
-	/* Whether a host has selected the configuration. */
+	/// Whether a host has selected the configuration.
+	///
+	/// @returns true after SET_CONFIGURATION to 1, until a SET_CONFIGURATION
+	/// to 0 or `reset`
 	public bool configured() { return self.configuration != 0; }
 
-	/* The host went away: the device is unconfigured again. */
+	/// Returns the device to the unconfigured state, as when its host goes
+	/// away.
+	///
+	/// `USBIPExport.close` and a gadget's disconnect handling call it.
 	public void reset() { self.configuration = 0; }
 
 	private int descriptor(USBSetup setup, Bytes data) {
@@ -86,9 +170,17 @@ class USBVirtualDevice {
 		return self.behavior.control(setup, data);
 	}
 
-	/* One control transfer, with IUSBFunction.control's contract. A reply
-	 * longer than the host asked for is cut to `setup.length`: the returned
-	 * length says how many bytes of `data` to send. */
+	/// Runs one control transfer, with the contract of `IUSBFunction.control`.
+	///
+	/// A reply longer than the host asked for is cut to `setup.length`: the
+	/// returned length says how many bytes of `data` to send, and `data` may
+	/// hold more.
+	///
+	/// @param setup the request
+	/// @param data the reply buffer for a device-to-host request, or what the
+	/// host sent
+	/// @returns the length to send or accept, or `USB_CONTROL_STALL` to refuse;
+	/// a null `setup` or `data` is refused
 	public int control(USBSetup setup, Bytes data) {
 		if (setup == null || data == null) { return USB_CONTROL_STALL; }
 		int length = setup.scope() == USB_REQUEST_STANDARD ? self.standard(setup, data) : self.behavior.control(setup, data);
@@ -96,7 +188,18 @@ class USBVirtualDevice {
 		return setup.deviceToHost() && length > setup.length ? setup.length : length;
 	}
 
+	/// Asks the function for the next packet of an IN endpoint.
+	///
+	/// @param endpoint the endpoint address, with bit 7 set
+	/// @param packet the bytes to append the packet to
+	/// @returns false when no packet is due
+	/// @see IUSBFunction.produce
 	public bool produce(int endpoint, Bytes packet) { return self.behavior.produce(endpoint, packet); }
 
+	/// Hands a packet from an OUT endpoint to the function.
+	///
+	/// @param endpoint the endpoint address
+	/// @param packet what the host sent
+	/// @see IUSBFunction.consume
 	public void consume(int endpoint, Bytes packet) { self.behavior.consume(endpoint, packet); }
 }

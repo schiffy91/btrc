@@ -1,0 +1,12 @@
+//! Classic Bluetooth (BR/EDR): device addresses, L2CAP channels, this
+//! machine's adapter, and a HID device served over the Bluetooth HID profile.
+//!
+//! `BluetoothAddress`, `HIDP` and `BluetoothPairing` hold values and protocol
+//! logic only, so they build and behave the same on every target. `L2CAP`
+//! opens the kernel's Bluetooth sockets and `BluetoothAdapter` talks to
+//! BlueZ's daemon over the system bus; both have a Linux provider, and their
+//! macOS provider is a placeholder that reports `supported()` false and fails
+//! every operation. `BluetoothHID` is built on both, so it works where they
+//! do.
+//!
+//! Low Energy and GATT are not covered.
