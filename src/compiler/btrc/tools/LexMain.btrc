@@ -12,14 +12,14 @@ class LexerInspectionCommand {
 		self.sourceFiles = FeSourceFileReader();
 	}
 
-	public int run(int argc, char** argv) {
-		if (argc < 2) {
+	public int run(Vector<string> arguments) {
+		if (arguments.length == 0) {
 			print("usage: lex <file.btrc>");
 			return 1;
 		}
 		string grammarText = self.sourceFiles.readRequired("src/language/grammar.ebnf");
 		GrammarInfo grammar = EbnfGrammarParser(grammarText).parse();
-		string source = self.sourceFiles.readRequired(Strings.copy(argv[1]));
+		string source = self.sourceFiles.readRequired(arguments[0]);
 		Lexer lexer = Lexer(source, grammar);
 		Vector<Token> tokens = lexer.tokenize();
 		if (lexer.failed) {
@@ -40,4 +40,4 @@ class LexerInspectionCommand {
 	}
 }
 
-int main(int argc, char** argv) { return LexerInspectionCommand(BtrccOutput(stdout)).run(argc, argv); }
+int main(Vector<string> arguments) { return LexerInspectionCommand(BtrccOutput(stdout)).run(arguments); }

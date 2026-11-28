@@ -5,7 +5,7 @@ import Library.System.Platform;
 import ./Driver.btrc;
 import ../frontend/Models.btrc;
 
-int main(int argc, char** argv) {
-	BtrccDriver driver = BtrccDriver(argc, argv, (FeNativeHeaderReader)null, null, null, Environment.get("BTRC_ERROR_RETURN", ""));
+int main(Vector<string> arguments) {
+	BtrccDriver driver = BtrccDriver(arguments, (FeNativeHeaderReader)null, null, null, Environment.get("BTRC_ERROR_RETURN", ""));
 	return driver.run();
 }

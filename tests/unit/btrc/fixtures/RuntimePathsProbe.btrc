@@ -1,9 +1,9 @@
-import Library.Core.Text.Strings;
+import Library.System.Platform;
 
 #include "../../../../src/compiler/btrc/cli/Driver.btrc"
 
-int main(int argc, char** argv) {
-	BtrccRuntimePaths resolver = BtrccRuntimePaths(argc > 0 ? Strings.copy(argv[0]) : "");
+int main() {
+	BtrccRuntimePaths resolver = BtrccRuntimePaths(Platform.programName());
 	BtrccDataPaths paths = resolver.resolve();
 	if (!paths.valid) {
 		fprintf(stderr, "%s\n", paths.diagnostic);

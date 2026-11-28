@@ -189,16 +189,7 @@ class BtrccCommandLine {
 	private bool gpuTargetGiven = false;
 	private bool gpuTargetRepeated = false;
 
-	public BtrccCommandLine(int argc, char** argv) {
-		self.arguments = [];
-		int index = 0;
-		while (index < argc) {
-			self.arguments.push(Strings.copy(argv[index]));
-			index++;
-		}
-	}
-
-	public string executable() { return self.arguments.length > 0 ? self.arguments.get(0) : ""; }
+	public BtrccCommandLine(Vector<string> arguments) { self.arguments = arguments; }
 
 	public string argument(int index) { return self.arguments.get(index); }
 
@@ -244,7 +235,7 @@ class BtrccCommandLine {
 
 	public BtrccOptions parse() {
 		BtrccOptions options = BtrccOptions();
-		int index = 1;
+		int index = 0;
 		int importMode = 0;
 		int inputIndex = -1;
 		bool emitC = false;
@@ -748,13 +739,13 @@ class BtrccFilePublication {
 	}
 
 	private void remove(string path) {
-		if (self.exists(path) && unlink(path) != 0) { throw "cannot remove publication file: " + path; }
+		if (self.exists(path) && FileSystem.removeFile(path) != 0) { throw "cannot remove publication file: " + path; }
 	}
 
 	private void move(string source, string destination) {
 		if (!self.exists(source)) { throw "publication source disappeared: " + source; }
 		self.exists(destination);
-		if (rename(source, destination) != 0) { throw "cannot replace publication file: " + destination; }
+		if (FileSystem.rename(source, destination) != 0) { throw "cannot replace publication file: " + destination; }
 		self.sync(PathTools.dirname(destination), true);
 	}
 
@@ -2097,12 +2088,12 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
  * Only touched pages become resident. No helper thread may coexist with a
  * forked worker's managed compilation. */
 class BtrccCompilerStack {
-	class int run(CFunction<int, int, char**> program, int argc, char** argv) {
+	class bool prepare() {
 #if defined(__linux__)
 		struct rlimit limit;
 		if (getrlimit((int)RLIMIT_STACK, &limit) != 0) {
 			fprintf(stderr, "btrcc: error: cannot read compiler stack limit\n");
-			return 1;
+			return false;
 		}
 		unsigned long long hardLimit = (unsigned long long)limit.rlim_max;
 		unsigned long long currentLimit = (unsigned long long)limit.rlim_cur;
@@ -2112,16 +2103,16 @@ class BtrccCompilerStack {
 			limit.rlim_cur = (rlim_t)reservation;
 			if (setrlimit((int)RLIMIT_STACK, &limit) != 0) {
 				fprintf(stderr, "btrcc: error: cannot reserve compiler stack\n");
-				return 1;
+				return false;
 			}
 			currentLimit = reservation;
 		}
 		if (currentLimit < 67108864ULL) {
 			fprintf(stderr, "btrcc: error: compiler requires at least 64 MiB of stack\n");
-			return 1;
+			return false;
 		}
 #endif
-		return program(argc, argv);
+		return true;
 	}
 }
 #endif
@@ -2142,9 +2133,9 @@ class BtrccDriver {
 	 * the host can fork, module-unit worker processes. `errorReturnSetting`
 	 * is the exception-lowering switch, which each process entry reads from
 	 * the environment and nothing else does. */
-	public BtrccDriver(int argc, char** argv, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, ISHA256Digest? artifactDigestProvider = null, IWorkerPoolFactory? workerPools = null, string errorReturnSetting = "", GpuMetallibCompiler? gpuMetallibCompiler = null) {
+	public BtrccDriver(Vector<string> arguments, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, ISHA256Digest? artifactDigestProvider = null, IWorkerPoolFactory? workerPools = null, string errorReturnSetting = "", GpuMetallibCompiler? gpuMetallibCompiler = null) {
 		self.errorReturnSetting = errorReturnSetting;
-		self.commandLine = BtrccCommandLine(argc, argv);
+		self.commandLine = BtrccCommandLine(arguments);
 		self.output = BtrccOutput(stdout);
 		self.sourceFiles = FeSourceFileReader();
 		if (artifactDigestProvider != null) { self.sourceFiles.useDigests(artifactDigestProvider); }
@@ -2207,7 +2198,7 @@ class BtrccDriver {
 			}
 		}
 
-		BtrccRuntimePaths runtimePaths = BtrccRuntimePaths(self.commandLine.executable());
+		BtrccRuntimePaths runtimePaths = BtrccRuntimePaths(Platform.programName());
 		BtrccDataPaths dataPaths = runtimePaths.resolve();
 		if (!dataPaths.valid) { return self.fail(dataPaths.diagnostic); }
 		if (options.showStdlibDirectory) {
