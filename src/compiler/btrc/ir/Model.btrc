@@ -338,6 +338,14 @@ class IRNode {
 
 	/* Every child node, in one fixed order: the scalar operands, then the
 	 * control parts, then the arguments and the statements. */
+	/* Pop the next node in source field order and schedule its children. */
+	class IRNode nextInPreorder(Vector<IRNode> pending) {
+		IRNode node = pending.pop();
+		Vector<IRNode> children = node.children();
+		for (int index = children.length - 1; index >= 0; index--) { pending.push(children.get(index)); }
+		return node;
+	}
+
 	public Vector<IRNode> children() {
 		Vector<IRNode> result = [];
 		int domain = self.payloadDomain();

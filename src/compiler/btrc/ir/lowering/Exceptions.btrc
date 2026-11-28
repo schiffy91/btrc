@@ -182,11 +182,18 @@ class ErrorGuardPlacement {
 	/* -- what needs placing ---------------------------------------------- */
 
 	/* Whether expression evaluates a guarded call with no guard yet. */
+	class IRNode nextEvaluated(Vector<IRNode> pending) {
+		IRNode node = pending.pop();
+		Vector<IRNode> children = ErrorGuardPlacement.evaluatedChildren(node);
+		for (int index = children.length - 1; index >= 0; index--) { pending.push(children.get(index)); }
+		return node;
+	}
+
 	public bool holds(IRNode? expression) {
 		if (expression == null) { return false; }
-		if (self.scope.unplaced(expression)) { return true; }
-		for child in ErrorGuardPlacement.evaluatedChildren(expression) {
-			if (self.holds(child)) { return true; }
+		Vector<IRNode> pending = [expression];
+		while (pending.length > 0) {
+			if (self.scope.unplaced(ErrorGuardPlacement.nextEvaluated(pending))) { return true; }
 		}
 		return false;
 	}
@@ -819,15 +826,16 @@ class ErrorGuardPlacement {
 	/* Whether evaluating expression changes anything: a call, an assignment, ++ or --. */
 	class bool effect(IRNode? expression) {
 		if (expression == null) { return false; }
-		int kind = expression.kind;
-		if (kind == IRK_CALL || kind == IRK_OBJECTIVE_C_MESSAGE || kind == IRK_CXX_NEW) { return true; }
-		if (kind == IRK_BINOP) {
-			string op = expression.op;
-			if (op == "=" || op == "+=" || op == "-=" || op == "*=" || op == "/=" || op == "%=" || op == "&=" || op == "|=" || op == "^=" || op == "<<=" || op == ">>=") { return true; }
-		}
-		if (kind == IRK_UNARYOP && (expression.op == "++" || expression.op == "--")) { return true; }
-		for child in ErrorGuardPlacement.evaluatedChildren(expression) {
-			if (ErrorGuardPlacement.effect(child)) { return true; }
+		Vector<IRNode> pending = [expression];
+		while (pending.length > 0) {
+			IRNode node = ErrorGuardPlacement.nextEvaluated(pending);
+			int kind = node.kind;
+			if (kind == IRK_CALL || kind == IRK_OBJECTIVE_C_MESSAGE || kind == IRK_CXX_NEW) { return true; }
+			if (kind == IRK_BINOP) {
+				string op = node.op;
+				if (op == "=" || op == "+=" || op == "-=" || op == "*=" || op == "/=" || op == "%=" || op == "&=" || op == "|=" || op == "^=" || op == "<<=" || op == ">>=") { return true; }
+			}
+			if (kind == IRK_UNARYOP && (node.op == "++" || node.op == "--")) { return true; }
 		}
 		return false;
 	}
@@ -1059,13 +1067,16 @@ class ExceptionLowerer {
 		return copy;
 	}
 
-	private void recordNativeTypes(IRNode node, Map<string, string> signatures) {
-		if (self.nativeTypes.has(node)) { self.managedLifetime.recordValueType(node, self.nativeTypes.get(node)); }
-		else if (node.kind == IRK_CALL) {
-			string callee = ((IRCallPayload)node.payload).callee;
-			if (signatures.has(callee)) { self.managedLifetime.recordValueType(node, signatures.get(callee)); }
+	private void recordNativeTypes(IRNode root, Map<string, string> signatures) {
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = ErrorGuardPlacement.nextEvaluated(pending);
+			if (self.nativeTypes.has(node)) { self.managedLifetime.recordValueType(node, self.nativeTypes.get(node)); }
+			else if (node.kind == IRK_CALL) {
+				string callee = ((IRCallPayload)node.payload).callee;
+				if (signatures.has(callee)) { self.managedLifetime.recordValueType(node, signatures.get(callee)); }
+			}
 		}
-		for child in ErrorGuardPlacement.evaluatedChildren(node) { self.recordNativeTypes(child, signatures); }
 	}
 
 	private void nativeSequence(Vector<IRNode> body, Map<string, string> signatures, string returnType, Vector<NativeCallbackError> ambient, ITryBodyLowering statements) {
@@ -1223,9 +1234,12 @@ class ExceptionLowerer {
 		}
 	}
 
-	class void renameReferences(IRNode node, Map<string, string> renamed) {
-		if (node.kind == IRK_FUNCTION_REF && renamed.has(node.name)) { node.name = renamed.get(node.name); }
-		for child in node.children() { ExceptionLowerer.renameReferences(child, renamed); }
+	class void renameReferences(IRNode root, Map<string, string> renamed) {
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_FUNCTION_REF && renamed.has(node.name)) { node.name = renamed.get(node.name); }
+		}
 	}
 
 	/* __btrc_entry_F: F's signature, role foreign_entry (section 3.2). */
@@ -1355,9 +1369,12 @@ class ExceptionLowerer {
 		}
 	}
 
-	class void collectGuarded(IRNode node, Vector<IRNode> calls) {
-		if (node.kind == IRK_CALL && ((IRCallPayload)node.payload).unwind == ManagedLifetimeLowerer.guardedMark()) { calls.push(node); }
-		for child in node.children() { ExceptionLowerer.collectGuarded(child, calls); }
+	class void collectGuarded(IRNode root, Vector<IRNode> calls) {
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_CALL && ((IRCallPayload)node.payload).unwind == ManagedLifetimeLowerer.guardedMark()) { calls.push(node); }
+		}
 	}
 
 	/* An indirect call, a callback-capable hosted function, or a callee with
@@ -1392,25 +1409,25 @@ class ExceptionLowerer {
 		return null;
 	}
 
-	private IRNode? unguardedIn(IRNode node, bool visit) {
-		if (node.kind == IRK_CALL && !(visit && ((IRCallPayload)node.payload).callee.isEmpty())) {
-			if (((IRCallPayload)node.payload).unwind.isEmpty() && self.managedLifetime.guardsCall(node)) { return node; }
-		}
-		for child in ErrorGuardPlacement.evaluatedChildren(node) {
-			IRNode? found = self.unguardedIn(child, visit);
-			if (found != null) { return found; }
+	private IRNode? unguardedIn(IRNode root, bool visit) {
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = ErrorGuardPlacement.nextEvaluated(pending);
+			if (node.kind == IRK_CALL && !(visit && ((IRCallPayload)node.payload).callee.isEmpty())) {
+				if (((IRCallPayload)node.payload).unwind.isEmpty() && self.managedLifetime.guardsCall(node)) { return node; }
+			}
 		}
 		return null;
 	}
 
 	/* The closed frame whose exit label a goto of body names, or whose state
 	 * local body reads, in body order. */
-	private UnwindFrame? frameOf(IRNode node, Map<string, UnwindFrame> byExit, Map<string, UnwindFrame> byState) {
-		if (node.kind == IRK_GOTO && byExit.has(node.name)) { return byExit.get(node.name); }
-		if (node.kind == IRK_VAR && byState.has(node.name)) { return byState.get(node.name); }
-		for child in node.children() {
-			UnwindFrame? found = self.frameOf(child, byExit, byState);
-			if (found != null) { return found; }
+	private UnwindFrame? frameOf(IRNode root, Map<string, UnwindFrame> byExit, Map<string, UnwindFrame> byState) {
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_GOTO && byExit.has(node.name)) { return byExit.get(node.name); }
+			if (node.kind == IRK_VAR && byState.has(node.name)) { return byState.get(node.name); }
 		}
 		return null;
 	}

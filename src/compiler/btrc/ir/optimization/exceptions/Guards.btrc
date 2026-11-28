@@ -104,9 +104,12 @@ class ErrorGuardPruner {
 	}
 
 	/* The names of every node of `kind` (a goto, a label, a variable) under `node`. */
-	private void collectNames(IRNode node, int kind, Map<string, bool> names) {
-		if (node.kind == kind) { names.put(node.name, true); }
-		for child in node.children() { self.collectNames(child, kind, names); }
+	private void collectNames(IRNode root, int kind, Map<string, bool> names) {
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == kind) { names.put(node.name, true); }
+		}
 	}
 
 	private bool namesVariable(Vector<IRNode> statements, int start, string name) {
@@ -163,16 +166,19 @@ class ErrorGuardPruner {
 		return changed;
 	}
 
-	private void collectUnreadErrorLocals(IRFunction owner, IRNode node, Map<string, bool> read, Map<IRNode, bool> unread) {
-		if (node.kind == IRK_VAR_DECL && !read.has(node.name)) {
-			if (node.name == owner.errorState) {
-				owner.errorState = "";
-				unread.put(node, true);
-			} else if (ErrorEffectAnalysis.finallyState(node.name)) {
-				unread.put(node, true);
+	private void collectUnreadErrorLocals(IRFunction owner, IRNode root, Map<string, bool> read, Map<IRNode, bool> unread) {
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_VAR_DECL && !read.has(node.name)) {
+				if (node.name == owner.errorState) {
+					owner.errorState = "";
+					unread.put(node, true);
+				} else if (ErrorEffectAnalysis.finallyState(node.name)) {
+					unread.put(node, true);
+				}
 			}
 		}
-		for child in node.children() { self.collectUnreadErrorLocals(owner, child, read, unread); }
 	}
 
 	/* Drop the locals only deleted error code read: the thread record's
@@ -186,14 +192,17 @@ class ErrorGuardPruner {
 		if (unread.length > 0) { self.deleteStatements(body, unread); }
 	}
 
-	private void renameReferences(IRNode node, Map<string, string> aliases) {
-		if (node.kind == IRK_FUNCTION_REF && aliases.has(node.name)) {
-			Map<IRNode, string>? refs = self.module.archiveEntryRefs;
-			if (refs != null) { refs.put(node, node.name); }
-			node.name = aliases.get(node.name);
+	private void renameReferences(IRNode root, Map<string, string> aliases) {
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_FUNCTION_REF && aliases.has(node.name)) {
+				Map<IRNode, string>? refs = self.module.archiveEntryRefs;
+				if (refs != null) { refs.put(node, node.name); }
+				node.name = aliases.get(node.name);
+			}
+			else if (node.kind == IRK_CALL && aliases.has(((IRCallPayload)node.payload).callee)) { ((IRCallPayload)node.payload).callee = aliases.get(((IRCallPayload)node.payload).callee); }
 		}
-		else if (node.kind == IRK_CALL && aliases.has(((IRCallPayload)node.payload).callee)) { ((IRCallPayload)node.payload).callee = aliases.get(((IRCallPayload)node.payload).callee); }
-		for child in node.children() { self.renameReferences(child, aliases); }
 	}
 
 	/* The functions that still read the flag after deletion, and every
@@ -243,9 +252,12 @@ class ErrorGuardPruner {
 		return observing;
 	}
 
-	class void collectCallees(IRNode node, Map<string, bool> defined, Vector<string> callees) {
-		if (node.kind == IRK_CALL && defined.has(((IRCallPayload)node.payload).callee)) { callees.push(((IRCallPayload)node.payload).callee); }
-		for child in node.children() { ErrorGuardPruner.collectCallees(child, defined, callees); }
+	class void collectCallees(IRNode root, Map<string, bool> defined, Vector<string> callees) {
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_CALL && defined.has(((IRCallPayload)node.payload).callee)) { callees.push(((IRCallPayload)node.payload).callee); }
+		}
 	}
 
 	/* Rule 5: a foreign-entry thunk whose target cannot throw and reads no
@@ -294,13 +306,16 @@ class ErrorGuardPruner {
 
 	/* -- verification ------------------------------------------------- */
 
-	private void verifyTryRetains(IRFunction owner, IRNode node) {
-		if (node.kind == IRK_CALL && ErrorEffectAnalysis.tryRetain(((IRCallPayload)node.payload).callee)) {
-			string callee = ((IRCallPayload)node.payload).callee;
-			if (((IRCallPayload)node.payload).unwind.isEmpty()) { throw ErrorEffectAnalysis.unpaired(callee, owner); }
-			if (owner.role != "destructor_hook" && owner.role != "destroy") { throw f"internal compiler error: try retain '{callee}' outside a destructor in '{owner.name}'"; }
+	private void verifyTryRetains(IRFunction owner, IRNode root) {
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_CALL && ErrorEffectAnalysis.tryRetain(((IRCallPayload)node.payload).callee)) {
+				string callee = ((IRCallPayload)node.payload).callee;
+				if (((IRCallPayload)node.payload).unwind.isEmpty()) { throw ErrorEffectAnalysis.unpaired(callee, owner); }
+				if (owner.role != "destructor_hook" && owner.role != "destroy") { throw f"internal compiler error: try retain '{callee}' outside a destructor in '{owner.name}'"; }
+			}
 		}
-		for child in node.children() { self.verifyTryRetains(owner, child); }
 	}
 
 	/* Check the error-return protocol on the pruned module (section 4.5). */

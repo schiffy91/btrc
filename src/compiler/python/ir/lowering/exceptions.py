@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -1491,17 +1491,15 @@ class ErrorGuardPlacement:
         return []
 
     @classmethod
-    def _evaluated(cls, expression: object) -> list[object]:
+    def _evaluated(cls, expression: object) -> Iterator[object]:
         """Every node ``expression`` evaluates, pre-order; ``sizeof`` operands are not evaluated."""
-        found: list[object] = []
         stack = [expression]
         while stack:
             node = stack.pop()
             if node is None:
                 continue
-            found.append(node)
+            yield node
             stack.extend(reversed(cls._children(node)))
-        return found
 
     @staticmethod
     def _children(node: object) -> list[object]:
