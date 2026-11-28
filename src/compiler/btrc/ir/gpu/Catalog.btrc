@@ -436,6 +436,7 @@ class GpuCatalog {
 				else { params.push(instantiated); }
 			}
 			if (!complete) { continue; }
+			if (row.op == "bitcast" && params.get(0) != arguments.get(0)) { continue; }
 			GpuType? returns = self.instantiate(signature.returns, bound);
 			if (returns == null) { continue; }
 			return GpuFunctionMatch(row, index, params, returns);
@@ -633,7 +634,8 @@ class GpuCatalog {
 	 * as float, as a C call converts it (constructors and built-in
 	 * functions); otherwise only `float` and an unsuffixed floating literal do
 	 * (operators, whose scalar must have the component type). */
-	public GpuType? cpuOperand(string base, bool converting, bool floatLiteral = false) {
+	public GpuType? cpuOperand(string base, bool converting, bool floatLiteral = false, string callName = "") {
+		if (!callName.isEmpty() && self.functions.has(callName) && self.functions.get(callName).op == "bitcast" && base != "float" && !self.cpuUnsigned(base)) { return null; }
 		if (self.valueRows.has(base)) { return self.valueTypes.get(base); }
 		if (GpuCatalog.isStorageName(base) || base == "float" || floatLiteral) { return GpuType.floatType(); }
 		if (converting && (base == "double" || base == "long double")) { return GpuType.floatType(); }
@@ -775,7 +777,7 @@ class GpuCatalog {
 	 * is splatted. */
 	public GpuCpuOperation? cpuBuiltin(string name, Vector<GpuType> arguments) {
 		GpuFunctionMatch? match = self.resolve(name, arguments);
-		if (match == null || match.row.op != "builtin") { return null; }
+		if (match == null || (match.row.op != "builtin" && match.row.op != "bitcast")) { return null; }
 		GeneratedGpuSignatureRow signature = match.row.signatures.get(match.signature);
 		GpuType named = match.params.length > 0 ? match.params.get(0) : match.returns;
 		for (int index = 0; index < signature.params.length; index++) {
@@ -795,7 +797,11 @@ class GpuCatalog {
 	}
 
 	/* `workgroupBarrier` and `discardPixel`: statements of a GPU stage with no CPU meaning. */
-	public bool isGpuOnlyFunction(string name) { return self.functions.has(name) && self.functions.get(name).op != "builtin"; }
+	public bool isGpuOnlyFunction(string name) {
+		if (!self.functions.has(name)) { return false; }
+		string op = self.functions.get(name).op;
+		return op == "barrier" || op == "discard";
+	}
 
 	/* The conversion of a Float16 or BFloat16 value to or from float. */
 	public string cpuStorageHelper(string name, bool toFloat) { return self.cpuHelper(toFloat ? "to_float" : "from_float", self.valueTypes.get(name)); }

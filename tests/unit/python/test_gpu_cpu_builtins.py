@@ -354,6 +354,10 @@ def reference(name: str, params: list[Value], returns: Value, operands: list):
     gpu = CATALOG.value_type(type_name) if type_name not in ("float", "int", "uint") else None
     gpu = gpu or GpuType("scalar", {"float": "f32", "int": "i32", "uint": "u32"}[type_name])
     scalar = gpu.scalar
+    if operation == "uintBitsToFloat":
+        return struct.unpack("<f", struct.pack("<I", operands[0]))[0]
+    if operation == "floatBitsToUint":
+        return bits(operands[0])
     if gpu.kind == "matrix":
         return matrix_reference(operation, gpu, operands)
     if operation in ("make", "splat"):
@@ -559,7 +563,7 @@ def test_every_cpu_value_helper_is_covered() -> None:
     }
     assert covered == declared
     for row in GPU_FUNCTION_ROWS:
-        if row.op != "builtin":
+        if row.op not in ("builtin", "bitcast"):
             continue
         assert any(name.startswith(f"__btrc_gpu_{row.name}_") for name in covered), row.name
 

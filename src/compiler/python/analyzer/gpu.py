@@ -389,12 +389,14 @@ class GpuValueSemantics:
         """The type a value has where an expression reads it: float for a 16-bit storage type."""
         return self.FLOAT if self.is_storage(type_expr) else type_expr
 
-    def operand(self, type_expr, node, *, converting: bool) -> GpuType | None:
+    def operand(self, type_expr, node, *, converting: bool, call_name: str = "") -> GpuType | None:
         """The GPU type one CPU operand takes part in a built-in operation as."""
         plain = self.plain(type_expr)
         if plain is None:
             return None
-        return self.catalog.cpu_operand(plain.base, converting=converting, float_literal=self.is_float_literal(node))
+        return self.catalog.cpu_operand(
+            plain.base, converting=converting, float_literal=self.is_float_literal(node), call_name=call_name
+        )
 
     @staticmethod
     def is_float_literal(node) -> bool:
@@ -447,9 +449,9 @@ class GpuValueSemantics:
         operand = self.value_type(operand_type)
         return None if operand is None else self.catalog.cpu_unary(op, operand)
 
-    def arguments(self, argument_types, argument_nodes) -> list[GpuType] | None:
+    def arguments(self, argument_types, argument_nodes, call_name: str = "") -> list[GpuType] | None:
         operands = [
-            self.operand(type_expr, node, converting=True)
+            self.operand(type_expr, node, converting=True, call_name=call_name)
             for type_expr, node in zip(argument_types, argument_nodes, strict=True)
         ]
         return None if any(operand is None for operand in operands) else operands
@@ -459,7 +461,7 @@ class GpuValueSemantics:
         return None if operands is None else self.catalog.cpu_construct(name, operands)
 
     def builtin(self, name: str, argument_types, argument_nodes) -> GpuCpuOperation | None:
-        operands = self.arguments(argument_types, argument_nodes)
+        operands = self.arguments(argument_types, argument_nodes, name)
         return None if operands is None else self.catalog.cpu_builtin(name, operands)
 
     def may_be_value_call(self, name: str, *, declared: bool) -> bool:
@@ -2423,8 +2425,7 @@ class GpuBodyTyper:
         # through the all-vector row: the factor is splatted.
         if match.signature > 0 and match.params and match.params[0].is_vector and match.params[-1] == GpuType.FLOAT:
             converted[-1] = GpuNode("splat", match.params[0], [converted[-1]], line=call.line)
-        # op "builtin": text is the function's name; children are the arguments.
-        return GpuNode("builtin", match.returns, converted, text=name, line=call.line)
+        return GpuNode(row.op, match.returns, converted, text=name, line=call.line)
 
     def helper_call(self, call: CallExpr, key: str, declaration) -> GpuNode | None:
         arguments = self.arguments(call)
@@ -3083,7 +3084,14 @@ class GpuTypedCalls:
             canonical = self.types.canonical_type(argument_type) if argument_type is not None else None
             if canonical is not None and canonical.base == row.binds and len(canonical.generic_args) == 1:
                 element = self.analyzer.value_type(canonical.generic_args[0], allow_atomic=True)
-                if element == parameter.type and not canonical.is_nullable and not canonical.is_array:
+                # An Atomic<T> buffer element has the layout of T, so a GPUBuffer<T> binds it.
+                atomic_base = GpuType.scalar_of(parameter.type.scalar) if parameter.type.kind == "atomic" else None
+                if (
+                    element is not None
+                    and element in (parameter.type, atomic_base)
+                    and not canonical.is_nullable
+                    and not canonical.is_array
+                ):
                     return GpuBoundArgument(number - 1 + pending.declared, "buffer", argument_type, targets)
             erased = TypeExpr(base=self.catalog.typed_call_name("erased_buffer"), pointer_depth=1)
             if (

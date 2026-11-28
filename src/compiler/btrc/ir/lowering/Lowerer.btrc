@@ -110,7 +110,7 @@ class IRLowerer {
 		CycleBoundaryLowerer cycleBoundaries = CycleBoundaryLowerer(analyzed, managedValues, cycles, self.cleanupSlots, self.context, self.cTypes, managedLifetime);
 		CycleReturnBoundaryLowerer cycleReturns = CycleReturnBoundaryLowerer();
 		AggregateValueLowerer aggregateValues = AggregateValueLowerer(analyzed, managedValues, operandPlanner);
-		CallLowerer calls = CallLowerer(callTargets, self.cTypes, self.context, self.gpu);
+		CallLowerer calls = CallLowerer(callTargets, self.cTypes, self.context, self.gpu, managedLifetime);
 		StringLowerer strings = StringLowerer(analyzed, hostedAbi, operators, managedValues, operandPlanner, callOwnership, self.context, self.cTypes, managedLifetime);
 		ConcurrencyLowerer concurrency = ConcurrencyLowerer(analyzed, hostedAbi, operators, expressionTypes, managedValues, self.cleanupSlots, managedLifetime, self.context, self.cTypes, runtimeHelpers);
 		CallableValueLowerer callableLowering = CallableValueLowerer(analyzed, hostedAbi, callableValues, callableBoundaries, self.context, self.cTypes, managedValues, managedLifetime, concurrency);

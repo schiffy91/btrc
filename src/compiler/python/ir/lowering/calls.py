@@ -2818,13 +2818,20 @@ class CallLowerer:
     def gpu_handle_call(self, receiver_type: TypeExpr, method: str, value: IRExpr) -> IRExpr:
         """Call one driver* method (or elementSize) of a typed call's binding argument."""
         receiver = self._types.resolve_active_type(self._types.canonical_type(receiver_type))
-        if receiver.base in self._analyzed.interface_table:
-            return IRCall(callee=f"{receiver.base}_{method}", args=[value])
-        class_info = self._analyzed.class_table[receiver.base]
-        prefix = receiver.base
-        if receiver.generic_args and class_info.generic_params:
-            prefix = self._type_identity.specialization_symbol(receiver.base, receiver.generic_args)
-        return IRCall(callee=self._method_symbol(receiver.base, method, prefix), args=[value])
+        interface = self._analyzed.interface_table.get(receiver.base)
+        if interface is not None:
+            call = IRCall(callee=f"{receiver.base}_{method}", args=[value])
+            declaration = interface.methods[method]
+        else:
+            class_info = self._analyzed.class_table[receiver.base]
+            prefix = receiver.base
+            if receiver.generic_args and class_info.generic_params:
+                prefix = self._type_identity.specialization_symbol(receiver.base, receiver.generic_args)
+            call = IRCall(callee=self._method_symbol(receiver.base, method, prefix), args=[value])
+            declaration = class_info.methods[method]
+        # The method can throw (`requireOpen`), so its guard places a temporary of this type.
+        self._cleanup_scope.record_value_type(call, self._types.render(declaration.return_type))
+        return call
 
     def _materialize_span_constructor(self, plan: CallPlan, arguments: list[IRExpr]) -> IRExpr:
         span_type = plan.receiver_type

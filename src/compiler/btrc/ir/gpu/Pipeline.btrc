@@ -631,9 +631,10 @@ class GpuFunctionBuilder {
 		}
 		if (op == "and" || op == "or") { return self.lazy(node); }
 		if (op == "ternary") { return self.ternary(node); }
-		if (op == "convert") {
+		if (op == "convert" || op == "bitcast") {
 			int operand = self.value(node.child(0));
-			return self.emitLine(IRGPU_OP_CONVERT, node.type, [operand], line);
+			int opcode = op == "bitcast" ? IRGPU_OP_BITCAST : IRGPU_OP_CONVERT;
+			return self.emitLine(opcode, node.type, [operand], line);
 		}
 		if (op == "splat") {
 			int operand = self.value(node.child(0));
