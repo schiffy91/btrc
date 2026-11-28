@@ -131,7 +131,8 @@ class CNativeLowerer:
         leases = {index for index, resource in enumerate(contract.resource_parameters) if resource}
         leases.update(visible.index(callback.parameter_index) for callback in contract.callbacks)
         if (
-            contract.record_output
+            (self._session.module.error_return and contract.resource_result)
+            or contract.record_output
             or contract.record_snapshot
             or contract.owned_output
             or contract.copied_result
@@ -1467,7 +1468,14 @@ class CNativeLowerer:
             source,
             "&&",
             IRBinOp(
-                IRCall(resource.type_query, [IRCast(CType(source_name), source)]), "==", IRCall(resource.type_tag, [])
+                self._exceptions.native_value(
+                    IRCall(resource.type_query, [IRCast(CType(source_name), source)]),
+                    declaration.source_file.resource_discriminator_type,
+                ),
+                "==",
+                self._exceptions.native_value(
+                    IRCall(resource.type_tag, []), declaration.source_file.resource_discriminator_type
+                ),
             ),
         )
         result = IRVarDecl(

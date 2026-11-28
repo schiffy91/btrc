@@ -1691,6 +1691,12 @@ class ErrorGuardPlacement:
             self._statement(statement, placed)
         statements[:] = placed
 
+    def _assigned_call(self, value):
+        """A call whose converted value stores into its destination before its guard."""
+        while isinstance(value, IRCast) and not value.bridge:
+            value = value.expr
+        return value if self._scope.unplaced(value) else None
+
     def _own_statement(self, statement: IRStmt, out: list[IRStmt]) -> None:
         for declaration in self._hoisted(statement, strip=True):
             out.append(declaration)
@@ -1699,11 +1705,11 @@ class ErrorGuardPlacement:
             if statement.array_size is not None:
                 statement.array_size = self._value(statement.array_size, out)
             init = statement.init
-            if self._scope.unplaced(init):
-                self._operands(init, out)
+            if (call := self._assigned_call(init)) is not None:
+                self._operands(call, out)
                 out.append(statement)
                 self._note_slot(statement)
-                out.append(self._scope.guard(init, self._stage(init)))
+                out.append(self._scope.guard(call, self._stage(call)))
                 return
             statement.init = self._value(init, out) if init is not None else None
             out.append(statement)
@@ -1716,10 +1722,14 @@ class ErrorGuardPlacement:
         if isinstance(statement, IRAssign):
             statement.target = self._value(statement.target, out)
             value = statement.value
-            if self._scope.unplaced(value) and self._temporary(statement.target):
-                self._operands(value, out)
+            if (call := self._assigned_call(value)) is not None and (
+                self._temporary(statement.target)
+                or isinstance(statement.target, IRVar)
+                and statement.target.name in self._slots[: self._declared]
+            ):
+                self._operands(call, out)
                 out.append(statement)
-                out.append(self._scope.guard(value, self._stage(value)))
+                out.append(self._scope.guard(call, self._stage(call)))
                 return
             statement.value = self._value(value, out)
             out.append(statement)
@@ -2027,6 +2037,7 @@ class ExceptionLowerer:
         self._cleanup_scope = cleanup_scope
         self._lifetime = lifetime
         self._placement = ErrorGuardPlacement(session, cleanup_scope)
+        self._native_types: dict[int, tuple[IRExpr, str]] = {}
         self._native_slots: dict[int, tuple[IRBlock, IRVarDecl, TypeExpr, str]] = {}
         self._native_handlers: dict[int, tuple[IRBlock, IRBlock, IRBlock]] = {}
 
@@ -2205,6 +2216,12 @@ class ExceptionLowerer:
                 )
                 function.error_state = state
 
+    def native_value(self, expression: IRExpr, c_type: str) -> IRExpr:
+        """Keep a native ABI result type until the generated function is placed."""
+        if self._cleanup_scope.error_return:
+            self._native_types[id(expression)] = expression, c_type
+        return expression
+
     def native_slot(self, declaration: IRVarDecl, value_type: TypeExpr, release: str) -> IRBlock:
         """A slot starts when the adapter acquires its claim, which may follow its declaration."""
         marker = IRBlock()
@@ -2220,13 +2237,30 @@ class ExceptionLowerer:
             if function.is_realtime or function.body is None:
                 continue
             with self.generated_frame():
-                self._native_sequence(function.body.stmts, signatures, function.return_type, [])
+                # Pinning a context and setting up JNI can call out before the receiver's
+                # policy starts. Park the incoming error before those operations too.
+                if any(id(node) in self._native_handlers for node in function.body.walk()):
+                    function.body = self._native_handler(
+                        function.body, self._abort_native_failure(), signatures, function.return_type, []
+                    )
+                else:
+                    self._native_sequence(function.body.stmts, signatures, function.return_type, [])
 
     def _native_sequence(self, statements, signatures, return_type, ambient):
         """Place one generated lexical block in source order, activating each slot at its acquisition."""
         scope = self._cleanup_scope
         output = []
-        for statement in statements:
+        for index, statement in enumerate(statements):
+            # When an initializer returns an owned claim, the storage must be
+            # live before evaluating it. A raw callback can raise even though
+            # the foreign callee returns a non-null, owned result.
+            if isinstance(statement, IRVarDecl) and statement.init is not None and index + 1 < len(statements):
+                following = self._native_slots.get(id(statements[index + 1]))
+                if following is not None and following[1] is statement and self._placement.holds(statement.init):
+                    value, statement.init = statement.init, IRLiteral("NULL")
+                    output.append(statement)
+                    statements[index + 1] = IRAssign(IRVar(statement.name), value)
+                    statement = following[0]
             slot = self._native_slots.get(id(statement))
             if slot is not None:
                 _, declaration, value_type, release = slot
@@ -2249,13 +2283,15 @@ class ExceptionLowerer:
                     scope.pop()
             for expression in ErrorGuardPlacement._shallow(statement):
                 for node in ErrorGuardPlacement._evaluated(expression):
-                    if isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee in signatures:
+                    if id(node) in self._native_types:
+                        scope.record_value_type(node, self._native_types[id(node)][1])
+                    elif isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee in signatures:
                         scope.record_value_type(node, signatures[node.callee])
             first = len(output)
-            if isinstance(statement, IRReturn) and ambient:
+            if isinstance(statement, IRReturn) and (ambient or self._placement.holds(statement.value)):
                 value = statement.value
                 if value is not None:
-                    name = self._session.fresh_temp("__btrc_callback_result")
+                    name = self._session.fresh_temp("__btrc_callback_result" if ambient else "__btrc_call_result")
                     output.append(IRVarDecl(return_type, name, init=value))
                     value = IRVar(name)
                 self.place(output, first)
@@ -2289,20 +2325,25 @@ class ExceptionLowerer:
 
     def _native_handler(self, body, failure, signatures, return_type, ambient):
         scope = self._cleanup_scope
-        pending = self._session.fresh_temp("__btrc_callback_pending")
-        message = self._session.fresh_temp("__btrc_callback_error")
         self._session.require_helper("__btrc_copy_error_message")
-        result = [
-            IRVarDecl(CType("bool"), pending, init=scope.pending()),
-            IRVarDecl(
-                CType("char"), message, array_size=IRSizeof(IRFieldAccess(scope.error_state(), "error_msg", arrow=True))
-            ),
-            IRIf(
-                IRVar(pending),
-                IRBlock([*self.capture_finally_error(message), IRAssign(scope.pending(), IRLiteral("0"))]),
-            ),
-        ]
-        local_ambient = [*ambient, (pending, message)]
+        result = []
+        local_ambient = ambient
+        if not ambient:
+            pending = self._session.fresh_temp("__btrc_callback_pending")
+            message = self._session.fresh_temp("__btrc_callback_error")
+            result = [
+                IRVarDecl(CType("bool"), pending, init=scope.pending()),
+                IRVarDecl(
+                    CType("char"),
+                    message,
+                    array_size=IRSizeof(IRFieldAccess(scope.error_state(), "error_msg", arrow=True)),
+                ),
+                IRIf(
+                    IRVar(pending),
+                    IRBlock([*self.capture_finally_error(message), IRAssign(scope.pending(), IRLiteral("0"))]),
+                ),
+            ]
+            local_ambient = [(pending, message)]
         scope.push_handler()
         scope.push()
         try:
@@ -2340,8 +2381,8 @@ class ExceptionLowerer:
             result.append(failure)
             if fallthrough:
                 result.append(IRLabel(end))
-        if IRStatementSequence(result).may_fall_through():
-            result.append(self._restore_native_error(pending, message))
+        if not ambient and IRStatementSequence(result).may_fall_through():
+            result.append(self._restore_native_error(*local_ambient[0]))
         return IRBlock(result)
 
     def _emit_foreign_entries(self, module: IRModule) -> None:
@@ -3778,26 +3819,7 @@ class ExceptionLowerer:
         exception's message is then in __btrc_tls.error_msg.
         """
         if failure is None:
-            failure = IRBlock(
-                stmts=[
-                    IRExprStmt(
-                        expr=IRCall(
-                            callee="fputs",
-                            args=[IRLiteral(text='"BTRC native callback failed: "'), IRVar(name="stderr")],
-                        )
-                    ),
-                    IRExprStmt(
-                        expr=IRCall(
-                            callee="fputs",
-                            args=[
-                                self.native_failure_message(),
-                                IRVar(name="stderr"),
-                            ],
-                        )
-                    ),
-                    IRExprStmt(expr=IRCall(callee="abort", args=[], never_returns=True)),
-                ]
-            )
+            failure = self._abort_native_failure()
         if self._cleanup_scope.error_return:
             marker = IRBlock()
             self._native_handlers[id(marker)] = marker, body, failure
@@ -3808,6 +3830,28 @@ class ExceptionLowerer:
             [
                 IRExprStmt(IRCall("__btrc_push_try", [], helper_ref="__btrc_push_try")),
                 IRIf(self.setjmp_success_condition(), body, failure),
+            ]
+        )
+
+    def _abort_native_failure(self) -> IRBlock:
+        return IRBlock(
+            stmts=[
+                IRExprStmt(
+                    expr=IRCall(
+                        callee="fputs",
+                        args=[IRLiteral(text='"BTRC native callback failed: "'), IRVar(name="stderr")],
+                    )
+                ),
+                IRExprStmt(
+                    expr=IRCall(
+                        callee="fputs",
+                        args=[
+                            self.native_failure_message(),
+                            IRVar(name="stderr"),
+                        ],
+                    )
+                ),
+                IRExprStmt(expr=IRCall(callee="abort", args=[], never_returns=True)),
             ]
         )
 

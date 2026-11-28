@@ -367,7 +367,9 @@ class NativeBoundaryLowerer:
 
     def native_unique_checked(self, function, arguments):
         guard = self.native_null_guard(IRLiteral("NULL"), f"Native resource synchronization: {function} failed")
-        guard.condition = IRBinOp(IRCall(function, arguments), "!=", IRLiteral("0"))
+        guard.condition = IRBinOp(
+            self._exceptions.native_value(IRCall(function, arguments), "int"), "!=", IRLiteral("0")
+        )
         return guard
 
     def emit_unique_resource(self, declaration, symbol=None, release_symbol=None):
@@ -431,7 +433,13 @@ class NativeBoundaryLowerer:
         lock = self.native_unique_checked("pthread_mutex_lock", [mutex])
         unlock = self.native_unique_checked("pthread_mutex_unlock", [mutex])
         reentrant = self.native_null_guard(IRLiteral("NULL"), f"Native resource {resource.name}: reentrant close")
-        reentrant.condition = IRCall("pthread_equal", [closing_thread, IRCall("pthread_self", [])])
+        reentrant.condition = self._exceptions.native_value(
+            IRCall(
+                "pthread_equal",
+                [closing_thread, self._exceptions.native_value(IRCall("pthread_self", []), "pthread_t")],
+            ),
+            "int",
+        )
         wait = IRWhile(
             closing,
             IRBlock(

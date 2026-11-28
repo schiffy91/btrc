@@ -1067,6 +1067,7 @@ class FeNativeImportedDeclaration {
 	public string unmanagedRelease = "";
 	public string invocation = "";
 	public string resourceQueryType = "";
+	public string resourceDiscriminatorType = "";
 	public bool privateFields = false;
 	public FeNativeResourceBinding? resource = null;
 	public Node declaration;

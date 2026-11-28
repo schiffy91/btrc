@@ -538,6 +538,52 @@ int main() {
     run_native_executable(compiled.c_source, root, sdk, triple, True, frameworks=())
 
 
+def test_native_resource_result_is_owned_before_the_foreign_guard(resource_project, native_compile):
+    source, sdk, triple = resource_project
+    root = source.parent.parent
+    header = root / "Foundation.h"
+    header.write_text(
+        header.read_text()
+        + """
+static void (*failCallback)(void);
+static inline void installFailure(void (*callback)(void)) { failCallback = callback; }
+static inline WidgetRef MakeWithHook(WidgetRef source) {
+    failCallback();
+    return WidgetCreate(WidgetRead(source) + 1);
+}
+""",
+        encoding="utf-8",
+    )
+    manifest = root / "btrc.toml"
+    manifest.write_text(
+        manifest.read_text()
+        .replace("symbols = [", 'symbols = ["MakeWithHook", ')
+        .replace("owned-results = [", 'owned-results = ["MakeWithHook", ')
+        .replace("borrowed-parameters = [", 'borrowed-parameters = ["MakeWithHook.source", '),
+        encoding="utf-8",
+    )
+    source.write_text(
+        """import ./Foundation.btrc;
+extern void installFailure(CFunction<void> callback);
+void fail() { throw "inside native"; }
+int main() {
+    installFailure(fail);
+    try { var input = WidgetCreate(4); MakeWithHook(input); }
+    catch (string error) {
+        assert(error == "inside native");
+        assert(WidgetLive() == 0 && WidgetDestroyed() == 2);
+        return 0;
+    }
+    return 1;
+}
+""",
+        encoding="utf-8",
+    )
+    compiled = native_compile(source, error_return=True)
+    assert compiled.successful, (compiled.failure, compiled.diagnostics)
+    run_native_executable(compiled.c_source, root, sdk, triple, False, frameworks=())
+
+
 @pytest.mark.parametrize("borrowed_source", [False, True])
 def test_native_callback_result_cleanup_when_receiver_destructor_throws(
     resource_project, native_compile, borrowed_source

@@ -2222,6 +2222,7 @@ class FeNativeDeclarationImporter {
 			string source = self.resourceName(query.signature.parameters.get(0));
 			if (source.isEmpty() || self.resources.get(source).ownership != "reference-counted" || self.resources.get(source).retainFunction != resource.retainFunction || self.resources.get(source).releaseFunction != resource.releaseFunction || !self.resourcePointerAccepts(query.signature.parameters.get(0), self.resourceTypes.get(name)) || !self.resourceBorrows.has(query.name + "." + self.parameterNames(query).get(0))) { self.fail("resource type-query requires a compatible borrowed reference-counted source"); }
 			origin.resourceQueryType = source;
+			origin.resourceDiscriminatorType = result.name;
 		}
 	}
 
@@ -3831,7 +3832,7 @@ class FeNativeDeclarationImporter {
 			}
 			if (declaration.kind == NK_CLASS_DECL && imported.resource != null) {
 				for ancestor in imported.nativeAncestors { if (!previous.nativeAncestors.contains(ancestor)) { previous.nativeAncestors.push(ancestor); } }
-				if (!imported.resourceQueryType.isEmpty()) { previous.resourceQueryType = imported.resourceQueryType; }
+				if (!imported.resourceQueryType.isEmpty()) { previous.resourceQueryType = imported.resourceQueryType; previous.resourceDiscriminatorType = imported.resourceDiscriminatorType; }
 			}
 			/* Preserve visibility owners; selected SDK fields beat a record
 			 * first encountered only as a parameter type. */

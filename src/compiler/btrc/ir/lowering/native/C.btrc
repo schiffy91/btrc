@@ -86,7 +86,7 @@ class CNativeLowerer {
 		for callback in contract.callbacks { leases.put(visible.get(callback.parameterIndex), true); }
 		bool recordLeases = false;
 		for name in contract.recordTypes.keys() { for field in contract.recordTypes.get(name).fields { if (field.managed()) { recordLeases = true; } } }
-		if (leases.length > 0 || recordLeases || contract.recordOutput != null || contract.ownedOutput != null || contract.copiedResult != null || contract.recordSnapshot != null) {
+		if ((self.managedLifetime.errorReturn && !contract.resourceResult.isEmpty()) || leases.length > 0 || recordLeases || contract.recordOutput != null || contract.ownedOutput != null || contract.copiedResult != null || contract.recordSnapshot != null) {
 			IRNode discard = self.boundary.nativeCleanupScope(parameterNames, statements);
 			/* Releasing the leases can enqueue a cycle candidate only when one
 			 * leased type may cycle, as Python's flush_release_batch decides. */
@@ -266,7 +266,7 @@ class CNativeLowerer {
 		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, statements);
 		IRNode source = self.boundary.emitNativeLease(0, sourceType, IRNode.variable("source"), parameterNames, statements, releases);
 		Vector<IRNode> noArguments = [];
-		IRNode matches = IRNode.binary(source, "&&", IRNode.binary(IRNode.call(resource.typeQuery, [IRNode.cast(imported.resourceQueryType, source)]), "==", IRNode.call(resource.typeTag, noArguments)));
+		IRNode matches = IRNode.binary(source, "&&", IRNode.binary(self.boundary.nativeValue(IRNode.call(resource.typeQuery, [IRNode.cast(imported.resourceQueryType, source)]), imported.resourceDiscriminatorType), "==", self.boundary.nativeValue(IRNode.call(resource.typeTag, noArguments), imported.resourceDiscriminatorType)));
 		IRNode slot = IRNode.variableDeclaration(self.cTypes.lower(targetType), "__btrc_native_projection", IRNode.ternary(matches, IRNode.cast(self.cTypes.lower(targetType), source), IRNode.literal("NULL")));
 		IRNode result = IRNode.variable("__btrc_native_projection");
 		statements.push(slot);

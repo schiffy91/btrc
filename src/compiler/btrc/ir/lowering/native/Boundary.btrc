@@ -82,10 +82,7 @@ class NativeBoundaryLowerer {
 		return call;
 	}
 
-	public IRNode nativeFailureMessage() {
-		if (self.managedLifetime.errorReturn) { return IRNode.variable("__btrc_callback_failure"); }
-		return IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false);
-	}
+	public IRNode nativeFailureMessage() { return self.exceptions.nativeFailureMessage(); }
 
 	public IRNode leaveCallback() {
 		if (self.managedLifetime.errorReturn) { Vector<IRNode> empty = []; return IRNode.block(empty); }
@@ -233,13 +230,7 @@ class NativeBoundaryLowerer {
 	 * exception's message is then in __btrc_tls.error_msg. */
 	public IRNode nativeCallbackBoundary(Vector<IRNode> body, IRModule module, Vector<IRNode>? handled = null) {
 		Vector<IRNode> noArguments = [];
-		IRNode abortCall = IRNode.call("abort", noArguments);
-		((IRCallPayload)abortCall.payload).neverReturns = true;
-		Vector<IRNode> failure = [
-			IRNode.expressionStatement(IRNode.call("fputs", [IRNode.literal("\"BTRC native callback failed: \""), IRNode.variable("stderr")])),
-			IRNode.expressionStatement(IRNode.call("fputs", [self.nativeFailureMessage(), IRNode.variable("stderr")])),
-			IRNode.expressionStatement(abortCall)
-		];
+		Vector<IRNode> failure = self.exceptions.abortNativeFailure().stmts();
 		if (handled != null) { failure = handled; }
 		if (self.managedLifetime.errorReturn) { return self.exceptions.nativeHandler(IRNode.block(body), IRNode.block(failure)); }
 		self.context.referenceHelper("__btrc_trycatch_globals");
@@ -259,9 +250,11 @@ class NativeBoundaryLowerer {
 		module.functions.push(adapter);
 	}
 
+	public IRNode nativeValue(IRNode expression, string cType) { return self.exceptions.nativeValue(expression, cType); }
+
 	public IRNode nativeUniqueChecked(string name, Vector<IRNode> arguments) {
 		IRNode guard = self.nativeNullGuard(IRNode.literal("NULL"), f"Native resource synchronization: {name} failed");
-		((IRControlPayload)guard.payload).condition = IRNode.binary(IRNode.call(name, arguments), "!=", IRNode.literal("0"));
+		((IRControlPayload)guard.payload).condition = IRNode.binary(self.nativeValue(IRNode.call(name, arguments), "int"), "!=", IRNode.literal("0"));
 		return guard;
 	}
 
@@ -311,7 +304,7 @@ class NativeBoundaryLowerer {
 		IRNode lock = self.nativeUniqueChecked("pthread_mutex_lock", [mutex]);
 		IRNode unlock = self.nativeUniqueChecked("pthread_mutex_unlock", [mutex]);
 		IRNode reentrant = self.nativeNullGuard(IRNode.literal("NULL"), f"Native resource {resource.name}: reentrant close");
-		((IRControlPayload)reentrant.payload).condition = IRNode.call("pthread_equal", [closingThread, IRNode.call("pthread_self", noArguments)]);
+		((IRControlPayload)reentrant.payload).condition = self.nativeValue(IRNode.call("pthread_equal", [closingThread, self.nativeValue(IRNode.call("pthread_self", noArguments), "pthread_t")]), "int");
 		IRNode wait = IRNode.whileStatement(closing, IRNode.block([reentrant, self.nativeUniqueChecked("pthread_cond_wait", [completed, mutex])]));
 		IRNode borrowed = self.nativeNullGuard(IRNode.literal("NULL"), f"Native resource {resource.name}: close during borrow");
 		((IRControlPayload)borrowed.payload).condition = IRNode.binary(borrows, "!=", IRNode.literal("0"));

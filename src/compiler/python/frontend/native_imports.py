@@ -1032,6 +1032,7 @@ class NativeHeaderSource(str):
         value_only=False,
         unmanaged_release="",
         objective_c_protocol=False,
+        resource_discriminator_type="",
     ):
         value = super().__new__(cls, module)
         value.header = header
@@ -1046,6 +1047,7 @@ class NativeHeaderSource(str):
         value.headers = (header,) if headers is None else headers
         value.resource = resource
         value.resource_query_type = resource_query_type
+        value.resource_discriminator_type = resource_discriminator_type
         value.private_fields = private_fields
         value.invocation = invocation
         value.value_only = value_only
@@ -1074,6 +1076,7 @@ class NativeHeaderSource(str):
             self.value_only,
             self.unmanaged_release,
             self.objective_c_protocol,
+            self.resource_discriminator_type,
         )
 
 
@@ -4619,6 +4622,7 @@ class NativeDeclarationImporter:
             ):
                 raise NativeImportError("resource type-query requires a compatible borrowed reference-counted source")
             origin.resource_query_type = source
+            origin.resource_discriminator_type = result.name
 
     def _project_resource_position(self, key, native, *, result=False, consume=True):
         mappings = self._resource_results if result else self._resource_parameters

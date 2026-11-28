@@ -467,6 +467,17 @@ class ErrorGuardPlacement {
 		for item in placed { statements.push(item); }
 	}
 
+	private IRNode? assignedCall(IRNode? value) {
+		while (value != null && value.kind == IRK_CAST && ((IRConversionPayload)value.payload).bridge.isEmpty()) { value = value.expr; }
+		return value != null && self.scope.unplaced(value) ? value : null;
+	}
+
+	private bool slotTarget(IRNode target) {
+		if (target.kind != IRK_VAR) { return false; }
+		int index = self.slots.indexOf(target.name);
+		return index >= 0 && index < self.declared;
+	}
+
 	private void ownStatement(IRNode statement, Vector<IRNode> out) {
 		Vector<IRNode> declarations = [];
 		self.hoisted(statement, true, declarations);
@@ -480,11 +491,12 @@ class ErrorGuardPlacement {
 			IRNode? arraySize = payload.arraySize;
 			if (arraySize != null) { payload.arraySize = self.value(arraySize, out); }
 			IRNode? init = payload.init;
-			if (init != null && self.scope.unplaced(init)) {
-				self.operands(init, out);
+			IRNode? call = self.assignedCall(init);
+			if (call != null) {
+				self.operands(call, out);
 				out.push(statement);
 				self.noteSlot(statement);
-				out.push(self.scope.guard(init, self.stage(init)));
+				out.push(self.scope.guard(call, self.stage(call)));
 				return;
 			}
 			if (init != null) { payload.init = self.value(init, out); }
@@ -501,10 +513,11 @@ class ErrorGuardPlacement {
 			IRValuePayload payload = (IRValuePayload)statement.payload;
 			payload.target = self.value(payload.target, out);
 			IRNode value = payload.value;
-			if (self.scope.unplaced(value) && ErrorGuardPlacement.temporary(payload.target)) {
-				self.operands(value, out);
+			IRNode? call = self.assignedCall(value);
+			if (call != null && (ErrorGuardPlacement.temporary(payload.target) || self.slotTarget(payload.target))) {
+				self.operands(call, out);
 				out.push(statement);
-				out.push(self.scope.guard(value, self.stage(value)));
+				out.push(self.scope.guard(call, self.stage(call)));
 				return;
 			}
 			payload.value = self.value(value, out);
@@ -857,6 +870,7 @@ class ExceptionLowerer {
 	 * and continue. */
 	public Vector<TryJumpFrame> tryJumpStack;
 	private ErrorGuardPlacement placement;
+	private Map<IRNode, string> nativeTypes = {};
 	private Map<IRNode, NativeAdapterSlot> nativeSlots = {};
 	private Map<IRNode, IRNode> nativeHandlers = {};
 	private Map<IRNode, IRNode> nativeFailures = {};
@@ -971,6 +985,11 @@ class ExceptionLowerer {
 		return IRNode.block([marker]);
 	}
 
+	public IRNode nativeValue(IRNode expression, string cType) {
+		if (self.managedLifetime.errorReturn) { self.nativeTypes.put(expression, cType); }
+		return expression;
+	}
+
 	public IRNode nativeSlot(IRNode declaration, string runtimeType, string releaseFunction) {
 		Vector<IRNode> empty = [];
 		IRNode marker = IRNode.block(empty);
@@ -987,14 +1006,41 @@ class ExceptionLowerer {
 			UnwindIsolation saved = self.managedLifetime.isolateUnwind();
 			self.managedLifetime.pushCleanupScope();
 			Vector<NativeCallbackError> ambient = [];
-			self.nativeSequence(definition.body.stmtsMut(), signatures, definition.returnType, ambient, statements);
+			if (self.hasNativeHandler(definition.body)) {
+				definition.body = self.lowerNativeHandler(definition.body, self.abortNativeFailure(), signatures, definition.returnType, ambient, statements);
+			} else {
+				self.nativeSequence(definition.body.stmtsMut(), signatures, definition.returnType, ambient, statements);
+			}
 			self.managedLifetime.popCleanupScope();
 			self.managedLifetime.restoreUnwind(saved);
 		}
 	}
 
+	private bool hasNativeHandler(IRNode node) {
+		if (self.nativeHandlers.has(node)) { return true; }
+		for child in node.children() { if (self.hasNativeHandler(child)) { return true; } }
+		return false;
+	}
+
+	public IRNode nativeFailureMessage() {
+		if (self.managedLifetime.errorReturn) { return IRNode.variable("__btrc_callback_failure"); }
+		return IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false);
+	}
+
+	public IRNode abortNativeFailure() {
+		Vector<IRNode> empty = [];
+		IRNode stop = IRNode.call("abort", empty);
+		((IRCallPayload)stop.payload).neverReturns = true;
+		return IRNode.block([
+			IRNode.expressionStatement(IRNode.call("fputs", [IRNode.literal("\"BTRC native callback failed: \""), IRNode.variable("stderr")])),
+			IRNode.expressionStatement(IRNode.call("fputs", [self.nativeFailureMessage(), IRNode.variable("stderr")])),
+			IRNode.expressionStatement(stop)
+		]);
+	}
+
 	private void recordNativeTypes(IRNode node, Map<string, string> signatures) {
-		if (node.kind == IRK_CALL) {
+		if (self.nativeTypes.has(node)) { self.managedLifetime.recordValueType(node, self.nativeTypes.get(node)); }
+		else if (node.kind == IRK_CALL) {
 			string callee = ((IRCallPayload)node.payload).callee;
 			if (signatures.has(callee)) { self.managedLifetime.recordValueType(node, signatures.get(callee)); }
 		}
@@ -1003,7 +1049,19 @@ class ExceptionLowerer {
 
 	private void nativeSequence(Vector<IRNode> body, Map<string, string> signatures, string returnType, Vector<NativeCallbackError> ambient, ITryBodyLowering statements) {
 		Vector<IRNode> output = [];
-		for statement in body {
+		for (int position = 0; position < body.length; position++) {
+			IRNode statement = body.get(position);
+			if (statement.kind == IRK_VAR_DECL && position + 1 < body.length) {
+				IRNode following = body.get(position + 1);
+				IRDeclarationPayload declaration = (IRDeclarationPayload)statement.payload;
+				IRNode? value = declaration.init;
+				if (value != null && self.nativeSlots.has(following) && self.nativeSlots.get(following).declaration == statement && self.placement.holds(value)) {
+					declaration.init = IRNode.literal("NULL");
+					output.push(statement);
+					body.set(position + 1, IRNode.assignment(IRNode.variable(statement.name), value));
+					statement = following;
+				}
+			}
 			if (self.nativeSlots.has(statement)) {
 				NativeAdapterSlot slot = self.nativeSlots.get(statement);
 				self.managedLifetime.declareSlot(slot.declaration, slot.releaseFunction == "" ? slot.runtimeType : "", slot.releaseFunction);
@@ -1021,10 +1079,10 @@ class ExceptionLowerer {
 			}
 			for expression in ErrorGuardPlacement.shallow(statement) { self.recordNativeTypes(expression, signatures); }
 			int first = output.length;
-			if (statement.kind == IRK_RETURN && ambient.length > 0) {
+			if (statement.kind == IRK_RETURN && (ambient.length > 0 || self.placement.holds(((IRValuePayload)statement.payload).value))) {
 				IRNode? value = ((IRValuePayload)statement.payload).value;
 				if (value != null) {
-					string name = self.context.freshTemporary("__btrc_callback_result");
+					string name = self.context.freshTemporary(ambient.length > 0 ? "__btrc_callback_result" : "__btrc_call_result");
 					output.push(IRNode.variableDeclaration(returnType, name, value));
 					value = IRNode.variable(name);
 				}
@@ -1060,17 +1118,19 @@ class ExceptionLowerer {
 	}
 
 	private IRNode lowerNativeHandler(IRNode body, IRNode failure, Map<string, string> signatures, string returnType, Vector<NativeCallbackError> ambient, ITryBodyLowering statements) {
-		NativeCallbackError saved = NativeCallbackError(self.context.freshTemporary("__btrc_callback_pending"), self.context.freshTemporary("__btrc_callback_error"));
 		self.context.referenceHelper("__btrc_copy_error_message");
 		IRNode capacity = IRNode.sizeofExpression(IRNode.fieldAccess(self.managedLifetime.errorState(), "error_msg", true));
-		Vector<IRNode> result = [
-			IRNode.variableDeclaration("bool", saved.pending, self.managedLifetime.pending()),
-			IRNode.arrayDeclaration("char", saved.message, capacity, null),
-			IRNode.ifStatement(IRNode.variable(saved.pending), IRNode.block([
-			self.captureNativeError(saved.message), IRNode.assignment(self.managedLifetime.pending(), IRNode.literal("0"))
-		]), null)
-		];
-		ambient.push(saved);
+		Vector<IRNode> result = [];
+		bool entry = ambient.length == 0;
+		if (entry) {
+			NativeCallbackError saved = NativeCallbackError(self.context.freshTemporary("__btrc_callback_pending"), self.context.freshTemporary("__btrc_callback_error"));
+			result.push(IRNode.variableDeclaration("bool", saved.pending, self.managedLifetime.pending()));
+			result.push(IRNode.arrayDeclaration("char", saved.message, capacity, null));
+			result.push(IRNode.ifStatement(IRNode.variable(saved.pending), IRNode.block([
+				self.captureNativeError(saved.message), IRNode.assignment(self.managedLifetime.pending(), IRNode.literal("0"))
+			]), null));
+			ambient.push(saved);
+		}
 		self.managedLifetime.pushHandler();
 		self.managedLifetime.pushCleanupScope();
 		self.nativeSequence(body.stmtsMut(), signatures, returnType, ambient, statements);
@@ -1093,8 +1153,10 @@ class ExceptionLowerer {
 			result.push(failure);
 			if (fallthrough) { result.push(IRNode.labelStatement(end)); }
 		}
-		ambient.pop();
-		if (IRStatementSequence(result).mayFallThrough()) { result.push(self.restoreNativeError(saved)); }
+		if (entry) {
+			NativeCallbackError saved = ambient.pop();
+			if (IRStatementSequence(result).mayFallThrough()) { result.push(self.restoreNativeError(saved)); }
+		}
 		return IRNode.block(result);
 	}
 
