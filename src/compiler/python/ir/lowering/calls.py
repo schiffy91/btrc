@@ -2055,6 +2055,7 @@ class CallLowerer:
         values: ManagedValueSemantics,
         operand_order: OwnershipOperandOrder,
         mutex_constructor: MutexConstructorLowerer,
+        cleanup_scope: CleanupScopeState,
         gpu: GpuLowerer | None = None,
     ) -> None:
         self._session = session
@@ -2066,6 +2067,7 @@ class CallLowerer:
         self._values = values
         self._operand_order = operand_order
         self._mutex_constructor = mutex_constructor
+        self._cleanup_scope = cleanup_scope
         self._gpu = gpu
         self._default_argument_helpers: set[str] = set()
         # Unique owners and COM interfaces publish their methods as generated adapters.
@@ -2925,6 +2927,11 @@ class CallLowerer:
             return IRCast(target_type=CType(text=cast_to), expr=call)
         return call
 
+    def _enum_to_string(self, base: str, value: IRExpr) -> IRCall:
+        call = IRCall(callee=f"{base}_toString", args=[value])
+        self._cleanup_scope.record_value_type(call, "const char*")
+        return call
+
     def _materialize_builtin_to_string(
         self,
         receiver_type: TypeExpr | None,
@@ -2943,7 +2950,7 @@ class CallLowerer:
         if base in self._analyzed.enum_table or base in self._analyzed.rich_enum_table:
             return IRCast(
                 target_type=CType(text="char*"),
-                expr=IRCall(callee=f"{base}_toString", args=[receiver]),
+                expr=self._enum_to_string(base, receiver),
             )
         helper = self._to_string_helper(base)
         self._session.require_helper(helper)
@@ -3367,11 +3374,15 @@ class CallLowerer:
 
     def materialize_string_conversion(self, plan: ValuePreparationPlan, receiver: IRExpr) -> IRExpr:
         """Build one null-safe class-to-string conversion from stable input."""
-        return IRTernary(
+        call = self._types.to_string_call(plan.source_type, receiver)
+        self._cleanup_scope.record_value_type(call, "char*")
+        converted = IRTernary(
             condition=IRBinOp(left=receiver, op="!=", right=IRLiteral(text="NULL")),
-            true_expr=self._types.to_string_call(plan.source_type, receiver),
+            true_expr=call,
             false_expr=IRLiteral(text='""'),
         )
+        self._cleanup_scope.record_value_type(converted, "char*")
+        return converted
 
     def requires_string_conversion(self, target_type, source_type) -> bool:
         target = self._types.canonical_type(target_type)
@@ -3440,7 +3451,7 @@ class CallLowerer:
             and (not resolved_type.is_array)
             and (resolved_type.base in self._analyzed.rich_enum_table)
         ):
-            return PrintfArg(format_spec="%s", value=IRCall(callee=f"{resolved_type.base}_toString", args=[value]))
+            return PrintfArg(format_spec="%s", value=self._enum_to_string(resolved_type.base, value))
         if self._is_by_value_aggregate(resolved_type):
             is_tuple = resolved_type.base == "Tuple" or resolved_type.base.startswith("(")
             token = '"<tuple>"' if is_tuple else '"<struct>"'
