@@ -6,6 +6,8 @@ import subprocess
 import sys
 import time
 
+import pytest
+
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.test_first_party_wayland_window import (
     CLIENT_SOURCES,
@@ -13,9 +15,11 @@ from tests.unit.python.test_first_party_wayland_window import (
     PROVIDER,
     SESSION,
     client,  # noqa: F401
+    connected_mouse,
     input_device,  # noqa: F401
     wayland_session_env,
 )
+from tests.unit.python.test_wayland_public_preview import build_app
 
 
 def test_wayland_menu_popup_pointer_keys_and_outside_dismissal(tmp_path, input_device):  # noqa: F811
@@ -49,7 +53,9 @@ def test_wayland_menu_popup_pointer_keys_and_outside_dismissal(tmp_path, input_d
 def color_origin(rgb):
     deadline = time.monotonic() + 4
     while time.monotonic() < deadline:
-        image = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
+        image = subprocess.check_output(
+            ["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT
+        )
         header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", image)
         assert header
         data, stride = image[header.end() :], int(header[1]) * 3
@@ -69,12 +75,16 @@ def color_origin(rgb):
 def observe(program, probe):
     with (
         subprocess.Popen([program], stdout=subprocess.PIPE) as app,
-        subprocess.Popen([probe, "mouse"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as mouse,
+        subprocess.Popen(
+            [probe, "mouse"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+        ) as mouse,
     ):
         try:
 
             def message():
-                assert select.select([app.stdout], [], [], 5)[0], "menu application timed out"
+                assert select.select([app.stdout], [], [], 5)[0], (
+                    "menu application timed out"
+                )
                 return app.stdout.readline().decode().strip()
 
             def send(command, x, y):
@@ -100,7 +110,12 @@ def observe(program, probe):
             assert message() == "menu press 21 13"
 
             keys = subprocess.run(
-                [probe, "keyboard"], input="k", capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
+                [probe, "keyboard"],
+                input="k",
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=TOOL_TIMEOUT,
             )
             assert keys.stdout.strip() == "sent" and message() == "opened"
             x, y = color_origin((171, 49, 109))
@@ -119,5 +134,77 @@ def observe(program, probe):
             mouse.terminate()
 
 
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="the native Wayland transport requires Linux"
+)
+def test_touch_and_gesture_wire_reports(tmp_path):
+    binary = tmp_path / "touch-protocol"
+    subprocess.run(
+        [
+            "cc",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic",
+            "-pthread",
+            f"-I{PROVIDER}",
+            NATIVE / "WaylandTouchProtocol.c",
+            *CLIENT_SOURCES,
+            "-o",
+            binary,
+        ],
+        check=True,
+        timeout=C_COMPILE_TIMEOUT,
+    )
+    subprocess.run([binary], check=True, timeout=TOOL_TIMEOUT)
+
+
+@pytest.mark.parametrize("frontend", ["python", "selfhost"])
+def test_application_menus(frontend, tmp_path, request, input_device):  # noqa: F811
+    program = build_app(
+        frontend, NATIVE / "WaylandApplicationMenus.btrc", tmp_path, request
+    )
+    subprocess.run(
+        [
+            SESSION,
+            "--wayland",
+            "--",
+            sys.executable,
+            __file__,
+            "application",
+            program,
+            input_device,
+        ],
+        env=wayland_session_env(),
+        check=True,
+        timeout=40,
+    )
+
+
+def application_menus(program, probe):
+    with connected_mouse(probe) as send, subprocess.Popen([program]) as app:
+        try:
+            x, y = color_origin((37, 179, 125))
+            send("d", x + 13, y - 12)
+            send("u", x + 13, y - 12)
+            send("j", x + 13, y - 12)
+            send("k", x + 13, y - 12)
+            send("d", x + 30, y + 35)
+            send("u", x + 30, y + 35)
+            # Wait for the first popup to map before selecting its submenu.
+            color_origin((48, 48, 48))
+            send("j", x + 30, y + 35)
+            send("r", x + 30, y + 35)
+            send("k", x + 30, y + 35)
+            assert app.wait(6) == 0
+        finally:
+            if app.poll() is None:
+                app.kill()
+
+
 if __name__ == "__main__":
-    observe(*sys.argv[1:])
+    if sys.argv[1] == "application":
+        application_menus(*sys.argv[2:])
+    else:
+        observe(*sys.argv[1:])
