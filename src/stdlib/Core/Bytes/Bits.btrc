@@ -1,0 +1,35 @@
+/* btrc standard library — fixed-width bit operations.
+ *
+ * Each operation is written in the portable C11 shape that GCC and Clang
+ * compile to the machine's instruction at -O2 (clz, rbit and clz, rev on
+ * arm64; lzcnt, tzcnt and bswap on x86-64), so decoders get the instruction
+ * without compiler builtins.
+ */
+
+class Bits {
+	/* The number of zero bits above the highest set bit, or 64 for zero. */
+	class int countLeadingZeros(unsigned long long value) {
+		int count = 64;
+		while (value != 0ULL) {
+			value >>= 1;
+			count--;
+		}
+		return count;
+	}
+
+	/* The number of zero bits below the lowest set bit, or 64 for zero. The
+	 * lowest set bit, multiplied by a de Bruijn sequence, indexes its own
+	 * position. */
+	class int countTrailingZeros(unsigned long long value) {
+		static const unsigned char positions[64] = {0, 1, 48, 2, 57, 49, 28, 3, 61, 58, 50, 42, 38, 29, 17, 4, 62, 55, 59, 36, 53, 51, 43, 22, 45, 39, 33, 30, 24, 18, 12, 5, 63, 47, 56, 27, 60, 41, 37, 16, 54, 35, 52, 21, 44, 32, 23, 11, 46, 26, 40, 15, 34, 20, 31, 10, 25, 14, 19, 9, 13, 8, 7, 6};
+		if (value == 0ULL) { return 64; }
+		return (int)positions[((value & (0ULL - value)) * 0x03F79D71B4CB0A89ULL) >> 58];
+	}
+
+	/* The low 16 bits with their two bytes exchanged, in 0..65535. */
+	class int byteSwap16(int value) { return ((value & 0xFF) << 8) | ((value >> 8) & 0xFF); }
+
+	class uint byteSwap32(uint value) { return ((value & 0xFFu) << 24) | ((value & 0xFF00u) << 8) | ((value >> 8) & 0xFF00u) | (value >> 24); }
+
+	class unsigned long long byteSwap64(unsigned long long value) { return ((value & 0xFFULL) << 56) | ((value & 0xFF00ULL) << 40) | ((value & 0xFF0000ULL) << 24) | ((value & 0xFF000000ULL) << 8) | ((value >> 8) & 0xFF000000ULL) | ((value >> 24) & 0xFF0000ULL) | ((value >> 40) & 0xFF00ULL) | (value >> 56); }
+}

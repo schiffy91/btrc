@@ -1,0 +1,180 @@
+/* TOMLDocument: every TOML 1.0 value kind, typed accessors by key path that
+ * report file, line and path, keys in file order, arrays of tables, the
+ * table-definition rules, and load() keeping the path it was given. */
+import Library.Core.Data.TOML;
+import Library.System.FileSystem;
+
+#include <assert.h>
+
+string camera() { return "# Sony bodies\n" + "title = \"Sony α\"\n" + "bodies = [ \"A7R V\", 'ILCE-7RM5' ]\n" + "\n" + "[variants.sony]\n" + "bitDepth = \"14\"\n" + "width = 9_504\n" + "black = 0x200\n" + "gain = 1.5e0\n" + "lossless = true\n" + "released = 2022-10-26\n" + "\"white level\" = 16383\n" + "crop = { left = 12, top = 8, size.width = 9504 }\n" + "\n" + "[[lenses]]\n" + "name = \"FE 24-70\"\n" + "apertures = [2.8, 4]\n" + "\n" + "[[lenses]]\n" + "name = \"FE 90 Macro\"\n" + "\n" + "[lenses.distortion]\n" + "k1 = -0.012\n"; }
+
+/* The message the action threw, or "" when it did not throw. */
+string failure(string text, string path, int which) {
+	try {
+		var config = TOMLDocument.parse(text, "cameras/sony.toml");
+		if (which == 1) { config.requireInt(path); }
+		if (which == 2) { config.requireString(path); }
+		if (which == 3) { config.requireTable(path); }
+		if (which == 4) { config.requireArray(path).intAt(1); }
+		if (which == 5) { config.optionalBool(path, false); }
+		if (which == 6) { config.requireDouble(path); }
+	} catch (string error) {
+		return error;
+	}
+	return "";
+}
+
+string parseFailure(string text) { return failure(text, "x", 0); }
+
+void checkValues() {
+	var config = TOMLDocument.parse(camera(), "cameras/sony.toml");
+	assert(config.requireString("title") == "Sony α");
+	TOMLArray bodies = config.requireArray("bodies");
+	assert(bodies.length == 2);
+	assert(bodies.stringAt(1) == "ILCE-7RM5");
+	assert(bodies.line == 3);
+	TOMLTable sony = config.requireTable("variants.sony");
+	assert(sony.line == 5);
+	assert(sony.path == "variants.sony");
+	assert(sony.requireInt("width") == 9504);
+	assert(sony.requireLong("black") == 512LL);
+	assert(sony.requireDouble("gain") == 1.5);
+	assert(sony.requireDouble("width") == 9504.0);
+	assert(sony.requireBool("lossless"));
+	assert(sony.require("released").asDateTime() == "2022-10-26");
+	assert(sony.requireInt("\"white level\"") == 16383);
+	assert(config.requireInt("variants.sony.crop.size.width") == 9504);
+	assert(config.requireTable("variants.sony.crop").length == 3);
+
+	assert(config.optionalInt("variants.sony.height", 6336) == 6336);
+	assert(config.optionalString("variants.sony.mount", "E") == "E");
+	assert(config.optionalLong("variants.sony.black", 0LL) == 512LL);
+	assert(config.optionalDouble("missing.gain", 2.0) == 2.0);
+	assert(config.optionalBool("variants.sony.lossless", false));
+	assert(config.optionalArray("variants.sony.curves") == null);
+	assert(config.optionalTable("variants.nikon") == null);
+	assert(config.optionalTable("variants.sony") != null);
+	assert(config.has("lenses"));
+	assert(!config.has("variants.sony.height"));
+
+	string order = "";
+	for key in sony { order = order + key + ";"; }
+	assert(order == "bitDepth;width;black;gain;lossless;released;white level;crop;");
+	assert(config.keys().length == 4);
+
+	TOMLArray lenses = config.requireArray("lenses");
+	assert(lenses.length == 2);
+	assert(lenses.tableAt(0).requireString("name") == "FE 24-70");
+	assert(lenses.tableAt(0).requireArray("apertures").doubleAt(1) == 4.0);
+	TOMLTable macro = lenses.tableAt(1);
+	assert(macro.line == 19);
+	assert(macro.requireDouble("distortion.k1") == -0.012);
+	assert(macro.requireTable("distortion").path == "lenses[1].distortion");
+}
+
+void checkAccessorErrors() {
+	assert(failure(camera(), "variants.sony.bitDepth", 1) == "cameras/sony.toml:6: variants.sony.bitDepth: expected an integer, found a string");
+	assert(failure(camera(), "variants.canon.bitDepth", 1) == "cameras/sony.toml:5: variants.canon.bitDepth: required key is missing");
+	assert(failure(camera(), "variants.sony.height", 1) == "cameras/sony.toml:5: variants.sony.height: required key is missing");
+	assert(failure(camera(), "absent", 2) == "cameras/sony.toml: absent: required key is missing");
+	assert(failure(camera(), "title.main", 2) == "cameras/sony.toml:2: title: expected a table, found a string");
+	assert(failure(camera(), "bodies", 3) == "cameras/sony.toml:3: bodies: expected a table, found an array");
+	assert(failure(camera(), "bodies", 4) == "cameras/sony.toml:3: bodies[1]: expected an integer, found a string");
+	assert(failure(camera(), "variants.sony.width", 5) == "cameras/sony.toml:7: variants.sony.width: expected a boolean, found an integer");
+	assert(failure(camera(), "variants.sony.lossless", 6) == "cameras/sony.toml:10: variants.sony.lossless: expected a float, found a boolean");
+	assert(failure("big = 5_000_000_000\n", "big", 1) == "cameras/sony.toml:1: big: expected an integer that fits an int, found 5000000000");
+	assert(failure("a = [1]\n", "a", 4) == "cameras/sony.toml:1: a: index 1 is out of range (length 1)");
+	assert(failure(camera(), "variants..sony", 1) == "TOML key path 'variants..sony' is not a dotted key");
+}
+
+void checkScalars() {
+	string text = "basic = \"tab\\there \\u00e9 \\U0001F600 \\\"q\\\"\"\n" + "literal = 'C:\\Users\\nodejs'\n" + "multi = \"\"\"\nRoses \\\n    are red\n\"\"\"\n" + "multiLiteral = '''\nfirst\n  second'''\n" + "quotes = \"\"\"\"two\"\"\"\"\n" + "hex = 0xDEAD_beef\n" + "octal = 0o755\n" + "binary = 0b1101\n" + "min = -9223372036854775808\n" + "max = +9223372036854775807\n" + "exponent = 6.626e-34\n" + "grouped = 224_617.445_991\n" + "infinity = -inf\n" + "notNumber = nan\n" + "offset = 1979-05-27T07:32:00.999-07:00\n" + "local = 1979-05-27 07:32:00\n" + "time = 07:32:00\n" + "nested = [[1, 2], [\"a\"], [], { x = 1 }]\n" + "spread = [\n  1, # one\n  2,\n]\n";
+	var config = TOMLDocument.parse(text);
+	assert(config.requireString("basic") == "tab\there é 😀 \"q\"");
+	assert(config.requireString("literal") == "C:\\Users\\nodejs");
+	assert(config.requireString("multi") == "Roses are red\n");
+	assert(config.requireString("multiLiteral") == "first\n  second");
+	assert(config.requireString("quotes") == "\"two\"");
+	assert(config.requireLong("hex") == 3735928559LL);
+	assert(config.requireInt("octal") == 493);
+	assert(config.requireInt("binary") == 13);
+	assert(config.requireLong("min") == -9223372036854775807LL - 1LL);
+	assert(config.requireLong("max") == 9223372036854775807LL);
+	assert(config.requireDouble("exponent") == 6.626e-34);
+	assert(config.requireDouble("grouped") == 224617.445991);
+	double infinity = config.requireDouble("infinity");
+	assert(infinity < 0.0 && infinity * 0.5 == infinity);
+	double notNumber = config.requireDouble("notNumber");
+	assert(notNumber != notNumber);
+	assert(config.require("offset").asDateTime() == "1979-05-27T07:32:00.999-07:00");
+	assert(config.require("local").asDateTime() == "1979-05-27 07:32:00");
+	assert(config.require("time").kind() == TOMLKind.TOML_DATETIME);
+	TOMLArray nested = config.requireArray("nested");
+	assert(nested.arrayAt(0).intAt(1) == 2);
+	assert(nested.arrayAt(2).length == 0);
+	assert(nested.tableAt(3).requireInt("x") == 1);
+	assert(nested.get(3).path == "nested[3]");
+	assert(config.requireArray("spread").length == 2);
+	assert(config.requireArray("spread").get(1).line == 26);
+	assert(config.require("basic").source == "<string>");
+}
+
+void checkDefinitionRules() {
+	/* Valid: a super-table after its sub-table, sub-tables of dotted tables,
+	 * a table inside an array of tables, quoted dotted keys. */
+	var config = TOMLDocument.parse("[x.y.z.w]\na = 1\n[x]\nb = 2\n[fruit]\napple.color = \"red\"\napple.taste.sweet = true\n[fruit.apple.texture]\nsmooth = true\n[[shelf]]\n[shelf.top]\nn = 1\n[[shelf]]\n[shelf.top]\nn = 2\n[site]\n\"google.com\" = true\n");
+	assert(config.requireInt("x.y.z.w.a") == 1);
+	assert(config.requireInt("x.b") == 2);
+	assert(config.requireBool("fruit.apple.taste.sweet"));
+	assert(config.requireBool("fruit.apple.texture.smooth"));
+	assert(config.requireArray("shelf").tableAt(1).requireInt("top.n") == 2);
+	assert(config.requireBool("site.\"google.com\""));
+
+	assert(parseFailure("a = 1\na = 2\n") == "cameras/sony.toml:2: key a is defined twice");
+	assert(parseFailure("[a]\n[a]\n") == "cameras/sony.toml:2: table [a] is defined twice");
+	assert(parseFailure("[a]\nb.c = 1\n[a.b]\n") == "cameras/sony.toml:3: table [a.b] is defined twice");
+	assert(parseFailure("[a.b.c]\nz = 9\n[a]\nb.c.t = 1\n") == "cameras/sony.toml:4: a.b is already defined as a table; a dotted key cannot add to it");
+	assert(parseFailure("a = { b = 1 }\n[a.c]\n") == "cameras/sony.toml:2: a is an inline table, which a header cannot extend");
+	assert(parseFailure("a = [1]\n[[a]]\n") == "cameras/sony.toml:2: a is already an array, not an array of tables");
+	assert(parseFailure("a = 1\n[a.b]\n") == "cameras/sony.toml:2: a is already an integer, not a table");
+	assert(parseFailure("x = 012\n") == "cameras/sony.toml:1: 012: a number cannot start with a leading zero");
+	assert(parseFailure("x = 1__0\n") == "cameras/sony.toml:1: 1__0: an underscore must sit between two digits");
+	assert(parseFailure("x = 9223372036854775808\n") == "cameras/sony.toml:1: 9223372036854775808 does not fit a 64-bit integer");
+	assert(parseFailure("x = \"\\q\"\n") == "cameras/sony.toml:1: invalid escape \\q");
+	assert(parseFailure("x = \"open\n") == "cameras/sony.toml:1: unterminated string");
+	assert(parseFailure("x = { a = 1, }\n") == "cameras/sony.toml:1: trailing comma in the inline table x");
+	assert(parseFailure("x =\n") == "cameras/sony.toml:1: key x has no value");
+	assert(parseFailure("x = 1 y = 2\n") == "cameras/sony.toml:1: unexpected 'y' after the value; one key = value per line");
+	assert(parseFailure("x = 2021-02-30\n") == "cameras/sony.toml:1: 2021-02-30 is not a valid date-time");
+	assert(parseFailure("\n\n[table\n") == "cameras/sony.toml:3: expected ']' to close the table header");
+}
+
+/* load() names the file as it was given, in values and in messages. */
+void checkLoad() {
+	string directory = FileSystem.tempDir("btrc-toml");
+	string path = PathTools.join(directory, "sony.toml");
+	assert(FileSystem.writeText(path, camera()));
+	var config = TOMLDocument.load(path);
+	assert(config.source == path);
+	assert(config.requireTable("variants.sony").source == path);
+	string error = "";
+	try { config.requireInt("variants.sony.bitDepth"); } catch (string message) { error = message; }
+	assert(error == f"{path}:6: variants.sony.bitDepth: expected an integer, found a string");
+	string missing = "";
+	try { TOMLDocument.load(PathTools.join(directory, "absent.toml")); } catch (string message) { missing = message; }
+	assert(missing == f"{PathTools.join(directory, "absent.toml")}: cannot open the TOML file");
+	FileSystem.removeRecursive(directory);
+}
+
+int main() {
+	checkValues();
+	checkAccessorErrors();
+	checkScalars();
+	checkDefinitionRules();
+	checkLoad();
+	print(failure(camera(), "variants.sony.bitDepth", 1));
+	print(failure(camera(), "lenses", 3));
+	print(parseFailure("[a]\nb.c = 1\n[a.b]\n"));
+	print("PASS: test_stdlib_toml_document");
+	return 0;
+}

@@ -140,6 +140,42 @@ disposition, and concurrent pools cannot undo each other's. Workers leave
 through `_exit`, never running the owner's exit path or flushing its stdio
 buffers twice. `suggestedWorkers()` is one per online CPU, at most four.
 
+## Data-parallel loops: `Library.System.Concurrency.Parallel`
+
+`Parallel.forRange(count, budget, worker)` calls `worker.run(index)` once for
+every index in `0..count-1` and returns when all of them have run. The worker
+is an `IParallelWork` (`ParallelWork.btrc`); a capturing lambda cannot be
+passed as an argument, so the object's fields carry what a lambda would have
+captured. `ParallelBudget.cores(n)` caps the threads one call occupies, the
+calling thread included, and `ParallelBudget.all()` allows every online CPU
+(`Parallel.machineCores()`).
+
+The calling thread works through the range itself while idle workers of one
+process-wide pool join it, up to its budget. Indices come in chunks from one
+atomic counter, about eight chunks per thread. Calls from several threads, or
+nested inside a worker, share the pool under their own caps; a call never
+waits for a worker that has not joined it, so nesting cannot deadlock. After
+the first exception no further chunk starts, and `forRange` throws that error
+on the caller once the units already running have finished. Thread safety of
+whatever `run()` touches is the caller's job: each index should write only its
+own part of the output, or guard shared state with `Atomic` or a mutex.
+
+The pool lives in `Unix/ParallelPoolProvider` on Linux, macOS and iOS: one
+`NativeWorker` per online CPU minus the caller, started by the first call that
+can use it and kept until the process exits. It does not reuse
+`BackgroundJobExecutor`, whose submissions, polls and close belong to the
+thread that opened it and whose jobs complete through polled tickets, while a
+`forRange` call may come from any thread and blocks until its range is done.
+It does reuse `NativeWorker` for the thread envelope and the foreign-thread
+boundary. A worker waiting for work touches only the pool's mutex, conditions
+and slot integers, never a managed value, and it releases everything a job
+gave it before telling the caller it has left, so a caller returning from
+`main` never races a worker's release. Once the pool has started, the process
+stays multithreaded, so `HostWorkerPools`' forked workers, which refuse to fork
+beside other threads, are no longer available to it. On Windows and Android
+(`ParallelPoolProvider`) there is no pool yet: `machineCores()` is 1 and every
+call runs inline.
+
 ## Native completion-ready subscription
 
 `BackgroundJobExecutor.subscribeCompletionReady(BackgroundJobCompletionWake wake,

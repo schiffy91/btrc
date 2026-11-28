@@ -1,0 +1,4 @@
+cameras/sony.toml:6: variants.sony.bitDepth: expected an integer, found a string
+cameras/sony.toml:15: lenses: expected a table, found an array
+cameras/sony.toml:3: table [a.b] is defined twice
+PASS: test_stdlib_toml_document

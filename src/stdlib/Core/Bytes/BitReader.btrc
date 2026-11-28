@@ -1,0 +1,318 @@
+/* btrc standard library — bit-level reading over bytes in memory.
+ *
+ * BitReader serves entropy decoders (Huffman, Golomb-Rice, arithmetic
+ * prefixes) that peek a code, look it up and consume its length. It reads
+ * its bytes in place, from a Bytes buffer or a pinned MappedFile range, and
+ * keeps up to 64 bits in a cache that one unaligned 8-byte load refills, so
+ * peek(), skip() and read() of 1 to 57 bits are a compare, a shift and a mask
+ * between refills. They make no retain, allocate nothing and register no
+ * cleanup. Keep the caller's loop the same: call them on a local reader with
+ * plain values as arguments. A reader read from a field or a collection inside
+ * the loop is retained there, and so is a reader whose call has another call
+ * in its arguments (`reader.skip(table.length(code))`); compute the argument
+ * into a local first.
+ *
+ * Past the end of the data a reader yields zero bits and never throws, the
+ * way RAW and JPEG decoders expect: a Huffman or Golomb decoder peeks further
+ * than the last code it decodes, and the final code of a segment is padded
+ * with whatever follows. A caller that must reject truncated data checks
+ * `pastEnd` (or `remaining`) once the segment is decoded. Only a bit count
+ * outside 1..57 throws.
+ *
+ * Bit order:
+ *   MSB_FIRST     the most significant bit of each byte first (JPEG, lossless
+ *                 JPEG and most camera RAW formats, TIFF CCITT).
+ *   LSB_FIRST     the least significant bit first (Deflate, GIF LZW).
+ *   JPEG_STUFFED  MSB_FIRST over a JPEG entropy-coded segment: 0xFF 0x00 is a
+ *                 data byte 0xFF, and 0xFF followed by any other byte is a
+ *                 marker, which ends the data. `markerOffset` reports where.
+ *
+ * `position` counts the bits consumed since the start, zeros past the end
+ * included; `remaining` is the data bits left (never negative). For
+ * JPEG_STUFFED both count decoded bits, so a stuffed 0xFF 0x00 is 8 bits.
+ *
+ * A reader borrows its bytes. Bytes must not be resized or freed while a
+ * reader reads them; a mapped range stays mapped while any reader holds it,
+ * even after MappedFile.close(). One reader belongs to one thread at a time;
+ * readers over the same bytes may run on different threads.
+ */
+
+import Library.Core.Bytes;
+
+enum BitOrder {
+	MSB_FIRST,
+	LSB_FIRST,
+	JPEG_STUFFED
+};
+
+/* Bytes a BitReader can read in place without copying them, implemented by
+ * Library.System.FileSystem.MappedFile. pinBytes(offset, length) returns the
+ * address of that range and keeps it readable until a matching unpinBytes();
+ * it throws when the range is out of bounds or the source is closed. Both may
+ * be called from any thread. The address may be null for an empty range. */
+interface IMappedBytes {
+	const unsigned char* pinBytes(long long offset, long long length);
+	void unpinBytes();
+}
+
+class BitReader {
+	/* What keeps the bytes alive: the Bytes buffer, or the pinned source. */
+	private Bytes? _bytes;
+	private IMappedBytes? _mapped;
+	private const unsigned char* _data;
+	private long long _length;
+	private BitOrder _order;
+	/* The next byte to load into the cache. Bits beyond _count in the cache
+	 * are either zero or that byte's own leading bits, so OR-ing the byte in
+	 * again at the same place is harmless. */
+	private long long _cursor;
+	private unsigned long long _cache;
+	private int _count;
+	/* Bytes consumed that produced no data bit (the 0x00 of a stuffed 0xFF),
+	 * and zero bytes supplied past the end or the marker. */
+	private long long _stuffed;
+	private long long _padded;
+	private bool _ended;
+	/* Decoded length in bytes and marker offset, found by one scan the
+	 * first time JPEG_STUFFED's remaining, pastEnd or markerOffset is read. */
+	private long long _decodedLength;
+	private long long _marker;
+
+	public BitReader(Bytes data, BitOrder order) {
+		if (data == null) { throw "BitReader requires data"; }
+		self._bytes = data;
+		self._mapped = null;
+		self._data = (const unsigned char*)data.rawPointer();
+		self._length = (long long)data.length;
+		self.reset(order);
+	}
+
+	/* A reader over length bytes of file starting at offset, read in place.
+	 * The range stays mapped until the reader is dropped. */
+	class BitReader ofMapped(IMappedBytes file, long long offset, long long length, BitOrder order) {
+		if (file == null) { throw "BitReader.ofMapped requires a file"; }
+		if (offset < 0LL || length < 0LL) { throw f"BitReader.ofMapped range {offset}+{length} is out of bounds"; }
+		BitReader reader = BitReader(Bytes(), order);
+		const unsigned char* start = file.pinBytes(offset, length);
+		reader._bytes = null;
+		reader._mapped = file;
+		reader._data = start;
+		reader._length = length;
+		return reader;
+	}
+
+	private void reset(BitOrder order) {
+		if (order != BitOrder.MSB_FIRST && order != BitOrder.LSB_FIRST && order != BitOrder.JPEG_STUFFED) { throw "BitReader bit order is not a BitOrder"; }
+		self._order = order;
+		self._cursor = 0LL;
+		self._cache = 0ULL;
+		self._count = 0;
+		self._stuffed = 0LL;
+		self._padded = 0LL;
+		self._ended = false;
+		self._decodedLength = -1LL;
+		self._marker = -1LL;
+	}
+
+	public void __del__() {
+		IMappedBytes? mapped = self._mapped;
+		self._mapped = null;
+		self._data = null;
+		if (mapped != null) { mapped.unpinBytes(); }
+	}
+
+	public BitOrder order() { return self._order; }
+
+	/* The next bits as an unsigned value, without consuming them. */
+	public long long peek(int bits) {
+		if (bits < 1 || bits > 57) { throw "BitReader reads 1 to 57 bits at a time"; }
+		if (self._count < bits) { self.refill(); }
+		if (self._order == BitOrder.LSB_FIRST) { return (long long)(self._cache & ((1ULL << bits) - 1ULL)); }
+		return (long long)(self._cache >> (64 - bits));
+	}
+
+	public void skip(int bits) {
+		if (bits < 1 || bits > 57) { throw "BitReader reads 1 to 57 bits at a time"; }
+		if (self._count < bits) { self.refill(); }
+		if (self._order == BitOrder.LSB_FIRST) {
+			self._cache >>= bits;
+		} else {
+			self._cache <<= bits;
+		}
+		self._count -= bits;
+	}
+
+	/* The next bits as an unsigned value, consumed. */
+	public long long read(int bits) {
+		if (bits < 1 || bits > 57) { throw "BitReader reads 1 to 57 bits at a time"; }
+		if (self._count < bits) { self.refill(); }
+		unsigned long long value = 0ULL;
+		if (self._order == BitOrder.LSB_FIRST) {
+			value = self._cache & ((1ULL << bits) - 1ULL);
+			self._cache >>= bits;
+		} else {
+			value = self._cache >> (64 - bits);
+			self._cache <<= bits;
+		}
+		self._count -= bits;
+		return (long long)value;
+	}
+
+	/* Drops the bits left in the current byte, so the next read starts on a
+	 * byte boundary of the decoded data. */
+	public void alignToByte() {
+		int drop = self._count & 7;
+		if (drop == 0) { return; }
+		if (self._order == BitOrder.LSB_FIRST) {
+			self._cache >>= drop;
+		} else {
+			self._cache <<= drop;
+		}
+		self._count -= drop;
+	}
+
+	public long long position {
+		get { return (self._cursor - self._stuffed + self._padded) * 8LL - (long long)self._count; }
+	}
+
+	public long long remaining {
+		get {
+			long long left = self.dataBits() - self.position;
+			return left > 0LL ? left : 0LL;
+		}
+	}
+
+	/* True once a read has consumed a bit past the end of the data (or, for
+	 * JPEG_STUFFED, past the marker): the zeros it returned were padding. */
+	public bool pastEnd {
+		get { return self.position > self.dataBits(); }
+	}
+
+	/* For JPEG_STUFFED, the offset from the start of the data of the 0xFF
+	 * that begins the marker ending the segment; -1 when the data ends without
+	 * one, and always for the other orders. */
+	public long long markerOffset {
+		get {
+			if (self._order != BitOrder.JPEG_STUFFED) { return -1LL; }
+			self.scanStuffed();
+			return self._marker;
+		}
+	}
+
+	private long long dataBits() {
+		if (self._order != BitOrder.JPEG_STUFFED) { return self._length * 8LL; }
+		self.scanStuffed();
+		return self._decodedLength * 8LL;
+	}
+
+	/* Finds the marker and the decoded length of a stuffed segment once. */
+	private void scanStuffed() {
+		if (self._decodedLength >= 0LL) { return; }
+		long long decoded = 0LL;
+		long long index = 0LL;
+		long long marker = -1LL;
+		while (index < self._length) {
+			if (self._data[index] != (unsigned char)0xFF) {
+				decoded++;
+				index++;
+			} else if (index + 1LL < self._length && self._data[index + 1LL] == (unsigned char)0) {
+				decoded++;
+				index += 2LL;
+			} else {
+				marker = index;
+				break;
+			}
+		}
+		self._decodedLength = decoded;
+		self._marker = marker;
+	}
+
+	/* Fills the cache to at least 57 bits. With 8 bytes ahead it is one load:
+	 * the whole bytes that fit join the cache and the next byte's leading
+	 * bits ride along; otherwise it takes one byte at a time, then zeros.
+	 * Only called with 56 or fewer bits cached. */
+	private void refill() {
+		if (self._order == BitOrder.JPEG_STUFFED) {
+			self.refillStuffed();
+			return;
+		}
+		if (self._cursor <= self._length - 8LL) {
+			if (self._order == BitOrder.MSB_FIRST) {
+				self._cache |= self.loadBigEndian() >> self._count;
+			} else {
+				self._cache |= self.loadLittleEndian() << self._count;
+			}
+			self.takeLoadedBytes();
+			return;
+		}
+		while (self._count <= 56) {
+			unsigned long long next = 0ULL;
+			if (self._cursor < self._length) {
+				next = (unsigned long long)self._data[self._cursor];
+				self._cursor++;
+			} else {
+				self._padded++;
+			}
+			if (self._order == BitOrder.MSB_FIRST) {
+				self._cache |= next << (56 - self._count);
+			} else {
+				self._cache |= next << self._count;
+			}
+			self._count += 8;
+		}
+	}
+
+	/* JPEG_STUFFED's refill: the one-load path when none of the next 8 bytes
+	 * is 0xFF, otherwise byte by byte, unstuffing 0xFF 0x00 and stopping at a
+	 * marker. */
+	private void refillStuffed() {
+		if (!self._ended && self._cursor <= self._length - 8LL) {
+			unsigned long long word = self.loadBigEndian();
+			/* A byte of word is 0xFF exactly when the same byte of ~word is 0. */
+			if (((~word - 0x0101010101010101ULL) & word & 0x8080808080808080ULL) == 0ULL) {
+				self._cache |= word >> self._count;
+				self.takeLoadedBytes();
+				return;
+			}
+		}
+		while (self._count <= 56) {
+			unsigned long long next = 0ULL;
+			if (!self._ended && self._cursor < self._length) {
+				unsigned char current = self._data[self._cursor];
+				if (current != (unsigned char)0xFF) {
+					next = (unsigned long long)current;
+					self._cursor++;
+				} else if (self._cursor + 1LL < self._length && self._data[self._cursor + 1LL] == (unsigned char)0) {
+					next = 0xFFULL;
+					self._cursor += 2LL;
+					self._stuffed++;
+				} else {
+					self._ended = true;
+					self._padded++;
+				}
+			} else {
+				self._padded++;
+			}
+			self._cache |= next << (56 - self._count);
+			self._count += 8;
+		}
+	}
+
+	/* After an 8-byte load ORed in at _count: every whole byte that fit is
+	 * now cached, leaving 57 to 64 bits. */
+	private void takeLoadedBytes() {
+		int taken = (64 - self._count) >> 3;
+		self._cursor += (long long)taken;
+		self._count += taken << 3;
+	}
+
+	private unsigned long long loadBigEndian() {
+		const unsigned char* bytes = self._data + self._cursor;
+		return ((unsigned long long)bytes[0] << 56) | ((unsigned long long)bytes[1] << 48) | ((unsigned long long)bytes[2] << 40) | ((unsigned long long)bytes[3] << 32) | ((unsigned long long)bytes[4] << 24) | ((unsigned long long)bytes[5] << 16) | ((unsigned long long)bytes[6] << 8) | (unsigned long long)bytes[7];
+	}
+
+	private unsigned long long loadLittleEndian() {
+		const unsigned char* bytes = self._data + self._cursor;
+		return (unsigned long long)bytes[0] | ((unsigned long long)bytes[1] << 8) | ((unsigned long long)bytes[2] << 16) | ((unsigned long long)bytes[3] << 24) | ((unsigned long long)bytes[4] << 32) | ((unsigned long long)bytes[5] << 40) | ((unsigned long long)bytes[6] << 48) | ((unsigned long long)bytes[7] << 56);
+	}
+}
