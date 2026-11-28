@@ -20,6 +20,8 @@ class ExpressionTypeResolver {
 	private SemanticTypeSystem types;
 	private DeclarationRegistry declarations;
 	public GpuValueSemantics gpuValues;
+	/* Entry names as shader values and refined pipeline results (gpu-native.md 2.10). */
+	private GpuTypedCalls gpuCalls;
 	private bool memoEnabled;
 	/* Keyed by node identity: a key retains its node, so no later node can
 	 * reuse its address while the memo lives. */
@@ -28,13 +30,14 @@ class ExpressionTypeResolver {
 	private Map<Node, bool> rawKnown;
 	private Map<Node, Node> rawValues;
 
-	public ExpressionTypeResolver(Analyzed analyzed, HostedAbiRepository hostedAbi, OperatorSemantics operators, SemanticTypeSystem types, DeclarationRegistry declarations) {
+	public ExpressionTypeResolver(Analyzed analyzed, HostedAbiRepository hostedAbi, OperatorSemantics operators, SemanticTypeSystem types, DeclarationRegistry declarations, GpuTypedCalls gpuCalls) {
 		self.analyzed = analyzed;
 		self.hostedAbi = hostedAbi;
 		self.operators = operators;
 		self.types = types;
 		self.declarations = declarations;
 		self.gpuValues = GpuValueSemantics(analyzed.typedefTable);
+		self.gpuCalls = gpuCalls;
 		self.memoEnabled = false;
 		self.memoKnown = {};
 		self.memoValues = {};
@@ -136,6 +139,8 @@ class ExpressionTypeResolver {
 	public Node? genericArgumentType(Node argument, Map<string, Node> variables) {
 		if (argument.kind == NK_IDENTIFIER && self.analyzed.funcTable.has(argument.name) && !variables.has(argument.name)) {
 			Node declaration = self.analyzed.funcTable.get(argument.name);
+			/* An entry point's name is a shader value (gpu-native.md 2.10). */
+			if (declaration.gpu != null) { return self.gpuCalls.entryValueType(argument, variables); }
 			Node signature = CallableSignature.sourceFunctionPointer(declaration);
 			SemanticTypeSystem.upgradeTypeGenericArgs(signature, self.analyzed, SemanticTypeSystem.genericParameterSet(declaration.genericParams()));
 			return signature;
@@ -340,7 +345,18 @@ class ExpressionTypeResolver {
 		return resolved;
 	}
 
+	/* A call returning plain GPURenderPipeline that names a vertex and a
+	 * pixel shader, GPURenderPipeline.create(vertexShader, pixelShader, ...),
+	 * has the refined type (gpu-native.md 2.10). */
 	private Node? inferTypeRaw(Node? node, Analyzed a, OperatorSemantics operators, Map<string, Node> varTypes) {
+		Node? result = self.inferUnrefinedTypeRaw(node, a, operators, varTypes);
+		if (node == null || node.kind != NK_CALL_EXPR || result == null || result.base != GpuCallTypes.renderPipeline() || result.genericArgs().length > 0) { return result; }
+		Vector<GpuCallArgument> arguments = [];
+		for argument in node.args() { arguments.push(GpuCallArgument(argument, self.inferSpecializationType(argument, a, operators, varTypes))); }
+		return self.gpuCalls.refinedResult(node, result, arguments, varTypes);
+	}
+
+	private Node? inferUnrefinedTypeRaw(Node? node, Analyzed a, OperatorSemantics operators, Map<string, Node> varTypes) {
 		if (node == null) { return null; }
 		if (node.kind == NK_INT_LITERAL) { return NumericSemantics.integerLiteralType(node.raw, a.longBits); }
 		if (node.kind == NK_FLOAT_LITERAL) { return NumericSemantics.floatLiteralType(node.raw); }
@@ -468,6 +484,9 @@ class ExpressionTypeResolver {
 			if (node.obj != null && node.obj.kind == NK_IDENTIFIER && a.isEnum(node.obj.name) && a.enumContains(node.obj.name, node.field)) {
 				return SemanticTypeSystem.primitive(node.obj.name);
 			}
+			/* `Class.method` naming a static entry point is a shader value (gpu-native.md 2.10). */
+			Node? shader = self.gpuCalls.entryValueType(node, varTypes);
+			if (shader != null) { return shader; }
 			Node? ot = self.inferSpecializationType(node.obj, a, operators, varTypes);
 			Node? gpuMember = self.gpuValues.memberType(ot, node.field);
 			if (gpuMember != null) { return gpuMember; }

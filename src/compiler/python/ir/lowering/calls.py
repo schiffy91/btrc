@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, NamedTuple, Protocol
 
 from src.compiler.python.abi.declarations import DEALLOC_FREE, RETURN_ALIAS, RETURN_FRESH, RETURN_INDEPENDENT
 from src.compiler.python.abi.hosted import HOSTED_ABI
+from src.compiler.python.analyzer.gpu import GpuTypedCallPlan
 from src.compiler.python.analyzer.ownership import OwnershipAnalyzer
 from src.compiler.python.analyzer.program import AnalyzedProgram
 from src.compiler.python.analyzer.storage import StorageModel
@@ -75,6 +76,7 @@ from .types import CodegenError, CTypeLowerer, DefaultArgumentTypeState
 
 if TYPE_CHECKING:
     from src.compiler.python.frontend.sources import SourceMap
+    from src.compiler.python.ir.lowering.gpu import GpuLowerer
 
     from .ownership import (
         CleanupScopeState,
@@ -2000,6 +2002,8 @@ class CallPlan:
     receiver_type: TypeExpr | None = None
     member_name: str = ""
     rich_enum_constructor: RichEnumConstructorPlan | None = None
+    # A typed GPU call: its binding arguments are packed into the last one.
+    gpu_call: GpuTypedCallPlan | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -2052,6 +2056,7 @@ class CallLowerer:
         values: ManagedValueSemantics,
         operand_order: OwnershipOperandOrder,
         mutex_constructor: MutexConstructorLowerer,
+        gpu: GpuLowerer | None = None,
     ) -> None:
         self._session = session
         self._analyzed = analyzed
@@ -2062,6 +2067,7 @@ class CallLowerer:
         self._values = values
         self._operand_order = operand_order
         self._mutex_constructor = mutex_constructor
+        self._gpu = gpu
         self._default_argument_helpers: set[str] = set()
         # Unique owners and COM interfaces publish their methods as generated adapters.
         self._native_unique_methods = {
@@ -2183,6 +2189,18 @@ class CallLowerer:
             result_type=result_type,
             receiver_type=receiver_type,
         )
+        gpu_program = self._analyzed.gpu_program
+        gpu_call = gpu_program.typed_calls.get(id(node)) if gpu_program is not None else None
+        if gpu_call is not None:
+            # The binding arguments are evaluated as arguments of the types
+            # they bind, then packed (gpu-native.md 4.3).
+            parameters = (
+                *parameters[: len(declaration.params) - 1],
+                *(
+                    self._synthetic_parameter(binding.targets[0][1].name, binding.parameter_type)
+                    for binding in gpu_call.bindings
+                ),
+            )
         bindings = tuple(
             self.bind_arg_nodes_to_params(
                 list(parameters),
@@ -2204,6 +2222,7 @@ class CallLowerer:
             receiver_type=receiver_type,
             member_name=member_name,
             rich_enum_constructor=rich_enum_constructor,
+            gpu_call=gpu_call,
         )
 
     def _resolved_result_type(
@@ -2680,12 +2699,56 @@ class CallLowerer:
             return self._materialize_span_method(plan, lowered_receiver, arguments)
         if lowered_callee is None:
             raise ValueError("direct or callable dispatch requires a lowered callee")
+        if plan.gpu_call is not None:
+            operands = self._gpu_packed_operands(plan.gpu_call, operands)
         call = IRCall(callee=lowered_callee, args=operands)
         if plan.dispatch is CallDispatch.CALLABLE and self._types.is_realtime_function_type(
             self._session.type_of(source_callee)
         ):
             call.realtime_provenance = "typed-realtime-function"
         return call
+
+    def _gpu_packed_operands(self, gpu_call: GpuTypedCallPlan, operands: list[IRExpr]) -> list[IRExpr]:
+        """Replace a typed GPU call's trailing binding values by its argument pack.
+
+        A value the pack reads more than once (a sampled texture, an
+        IGPUBuffer's size check, an argument both draw stages bind) is read
+        from a temporary unless it is a plain local or field.
+        """
+        count = len(gpu_call.bindings)
+        values = list(operands[len(operands) - count :])
+        prefix: list[IRExpr] = []
+        for index, binding in enumerate(gpu_call.bindings):
+            repeated = binding.form in ("sampled", "erased") or len(binding.targets) > 1
+            if repeated and not self._gpu_plain_value(values[index]):
+                temporary = self._temporary("__btrc_gpu_argument", self._types.render(binding.parameter_type))
+                prefix.append(IRBinOp(left=IRVar(name=temporary.name), op="=", right=values[index]))
+                values[index] = IRVar(name=temporary.name)
+        pack = self._gpu.pack(gpu_call, values, self.gpu_handle_call)
+        if prefix:
+            pack = IRCommaExpr(expressions=[*prefix, pack])
+        return [*operands[: len(operands) - count], pack]
+
+    @classmethod
+    def _gpu_plain_value(cls, value: IRExpr) -> bool:
+        if isinstance(value, (IRVar, IRLiteral)):
+            return True
+        if isinstance(value, IRFieldAccess):
+            return isinstance(value.obj, IRExpr) and cls._gpu_plain_value(value.obj)
+        if isinstance(value, IRCast):
+            return cls._gpu_plain_value(value.expr)
+        return False
+
+    def gpu_handle_call(self, receiver_type: TypeExpr, method: str, value: IRExpr) -> IRExpr:
+        """Call one driver* method (or elementSize) of a typed call's binding argument."""
+        receiver = self._types.resolve_active_type(self._types.canonical_type(receiver_type))
+        if receiver.base in self._analyzed.interface_table:
+            return IRCall(callee=f"{receiver.base}_{method}", args=[value])
+        class_info = self._analyzed.class_table[receiver.base]
+        prefix = receiver.base
+        if receiver.generic_args and class_info.generic_params:
+            prefix = self._type_identity.specialization_symbol(receiver.base, receiver.generic_args)
+        return IRCall(callee=self._method_symbol(receiver.base, method, prefix), args=[value])
 
     def _materialize_span_constructor(self, plan: CallPlan, arguments: list[IRExpr]) -> IRExpr:
         span_type = plan.receiver_type

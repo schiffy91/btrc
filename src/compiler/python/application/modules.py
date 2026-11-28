@@ -1109,9 +1109,18 @@ class ModuleUnitCompiler:
     @classmethod
     def _cache_context(cls, options: CompilerOptions, target: str, native_defines: Sequence[tuple[str, str]]) -> str:
         digest = hashlib.sha256(b"btrc-module-context-v1\n")
-        for flag in (options.debug, options.dce, options.strict_imports, options.include_stdlib, options.stdlib_strict):
+        for flag in (
+            options.debug,
+            options.dce,
+            options.strict_imports,
+            options.include_stdlib,
+            options.stdlib_strict,
+            options.gpu_unchecked,
+            options.gpu_metallib,
+        ):
             cls._append_key_field(digest, "1" if flag else "0")
         for value in (
+            options.gpu_target,
             target,
             NativeLinkPlan.output_prefix(options.units_prefix or "") if options.debug else "",
             os.path.abspath(options.generated_c_path) if options.debug and options.generated_c_path else "",

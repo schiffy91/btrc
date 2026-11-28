@@ -70,6 +70,7 @@ class IRLowerer:
         declarations_elsewhere: bool = False,
         native_defines: tuple[tuple[str, str], ...] = (),
         gpu_unchecked: bool = False,
+        gpu_payloads: tuple[tuple[str, ...], tuple[str, ...], bool] = ((), (), False),
     ) -> None:
         if (groups is None) != (owned_group is None):
             raise ValueError("module-unit lowering needs both the groups and the owned group")
@@ -78,6 +79,9 @@ class IRLowerer:
         module = IRModule(
             freestanding=freestanding,
             debug=debug,
+            gpu_targets=gpu_payloads[0],
+            gpu_runtime_targets=gpu_payloads[1],
+            gpu_metallib=gpu_payloads[2],
             realtime_safe_externals=set(realtime_safe_externals),
             realtime_intrinsic_targets=catalog.realtime_intrinsic_targets,
         )
@@ -180,6 +184,7 @@ class IRLowerer:
             storage,
             catalog,
         )
+        gpu = GpuLowerer(session, analyzed, types, unchecked=gpu_unchecked)
         calls = CallLowerer(
             session,
             analyzed,
@@ -190,8 +195,8 @@ class IRLowerer:
             values,
             operand_order,
             concurrency,
+            gpu,
         )
-        gpu = GpuLowerer(session, analyzed, types, unchecked=gpu_unchecked)
         expressions = ExpressionLowerer(
             session,
             analyzed,

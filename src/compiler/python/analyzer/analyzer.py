@@ -54,6 +54,7 @@ class SemanticAnalyzer:
         callable_values = CallableValueSemantics(session, index, types)
         ownership = OwnershipAnalyzer(session, index, types, storage, callable_values)
         gpu = GpuAnalyzer(session, index, types, aggregates)
+        types.gpu_typed_calls = gpu.typed_calls
         macros = SourceMacroAnalyzer(session, index, types)
         generics = GenericAnalyzer(session, index, types)
         generated_symbols = GeneratedSymbolRegistry(session, index, types, storage, macros, runtime_helpers)

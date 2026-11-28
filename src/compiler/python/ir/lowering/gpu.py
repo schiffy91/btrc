@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import ClassVar
 
 from src.compiler.python.analyzer.gpu import (
+    GpuCallTypes,
     GpuEntryInfo,
     GpuFunctionInfo,
     GpuLiterals,
@@ -20,10 +21,23 @@ from src.compiler.python.analyzer.gpu import (
     GpuParameter,
     GpuProgram,
     GpuStructInfo,
+    GpuStructLayout,
+    GpuTypedCallPlan,
+    GpuTypedCalls,
 )
 from src.compiler.python.gpu.catalog import GpuCatalog, GpuType
 from src.compiler.python.ir.nodes import (
+    CType,
+    IRAddressOf,
+    IRBinOp,
+    IRCall,
+    IRCast,
+    IRCommaExpr,
+    IRCompoundLiteral,
+    IRDesignation,
+    IRExpr,
     IRGpuAccess,
+    IRGpuDescriptor,
     IRGpuDispatchShape,
     IRGpuEntry,
     IRGpuField,
@@ -44,7 +58,16 @@ from src.compiler.python.ir.nodes import (
     IRGpuType,
     IRGpuTypeKind,
     IRGpuVertexBuffer,
+    IRInclude,
+    IRInitializerList,
+    IRLiteral,
+    IRStaticAssert,
+    IRStructDef,
+    IRStructField,
+    IRTernary,
+    IRVar,
 )
+from src.compiler.python.syntax.ast.generated import FieldAccessExpr, Identifier
 
 
 @dataclass
@@ -1132,13 +1155,34 @@ class GpuModuleBuilder:
 
 
 class GpuLowerer:
-    """Build the unit's ``IRGpuModule`` from the analyzed GPU program."""
+    """Build the unit's ``IRGpuModule`` and the C side of its entry points and typed calls.
+
+    The C side (gpu-native.md 4.3) is structured C IR: an entry name used
+    as a value is the address of its descriptor, a typed GPU call passes a
+    ``BtrcGpuArguments`` compound literal, and each entry the unit defines
+    gets its uniform block as an ``IRStructDef``, the layout checks of
+    section 2.6 as ``IRStaticAssert`` records and an ``IRGpuDescriptor``.
+    """
+
+    # Every unit with GPU declarations includes these, in this order.
+    SYSTEM_HEADERS: ClassVar[tuple[str, ...]] = ("stddef.h", "stdint.h")
+    DRIVER_HEADER: ClassVar[str] = "btrc_gpu_driver.h"
+    _STAGES: ClassVar[dict[str, str]] = {
+        "compute": "BTRC_GPU_STAGE_COMPUTE",
+        "vertex": "BTRC_GPU_STAGE_VERTEX",
+        "pixel": "BTRC_GPU_STAGE_PIXEL",
+    }
 
     def __init__(self, session, analyzed, types, *, unchecked: bool = False) -> None:
         self._session = session
         self._analyzed = analyzed
         self._types = types
         self._unchecked = unchecked
+        self._catalog = GpuCatalog.shared()
+        # Entries whose uniform block a pack of this unit fills, by C name.
+        self._packed: dict[str, GpuEntryInfo] = {}
+        # Descriptors this unit's code names, by C name.
+        self._referenced: set[str] = set()
 
     def lower_module(self, *, owns=None) -> IRGpuModule | None:
         """The module of the entry points this unit defines, or None when it defines none.
@@ -1152,3 +1196,244 @@ class GpuLowerer:
         return GpuModuleBuilder(
             program, unchecked=self._unchecked, owns=owns, source_map=self._session.source_map
         ).build()
+
+    # ---- entry names ----------------------------------------------------
+
+    def entry_named(self, node) -> GpuEntryInfo | None:
+        """The entry point a name expression denotes, or None (a local hides a function)."""
+        program = self._analyzed.gpu_program
+        if program is None:
+            return None
+        key = None
+        if isinstance(node, Identifier) and not self._session.local_is_declared(node.name):
+            key = node.name
+        elif (
+            isinstance(node, FieldAccessExpr)
+            and isinstance(node.obj, Identifier)
+            and not self._session.local_is_declared(node.obj.name)
+            and node.obj.name in self._analyzed.class_table
+        ):
+            key = f"{node.obj.name}.{node.field}"
+        return program.entry(key) if key is not None else None
+
+    def descriptor(self, entry: GpuEntryInfo) -> IRExpr:
+        """``&E``: the address of an entry's descriptor."""
+        self._referenced.add(entry.c_name)
+        return IRAddressOf(expr=IRVar(name=entry.c_name))
+
+    def entry_value(self, node) -> IRExpr | None:
+        """An entry name used as a value lowers to its descriptor's address."""
+        entry = self.entry_named(node)
+        return self.descriptor(entry) if entry is not None else None
+
+    # ---- typed calls -----------------------------------------------------
+
+    def pack(self, plan: GpuTypedCallPlan, values: list[IRExpr], handle) -> IRExpr:
+        """The ``BtrcGpuArguments`` compound literal of one typed call (section 4.3).
+
+        ``values`` are the evaluated binding arguments, in order;
+        ``handle(receiver_type, method, value)`` calls one of the driver*
+        methods on a value. A value a field reads twice was evaluated into a
+        temporary or is a plain local or field.
+        """
+        shaders: list[IRExpr] = [self.descriptor(entry) for entry in plan.entries]
+        uniforms: list[list[tuple[str, IRExpr]]] = [[] for _ in plan.entries]
+        resources: list[IRExpr] = []
+        for binding, value in zip(plan.bindings, values, strict=True):
+            for stage, parameter in binding.targets:
+                entry = plan.entries[stage]
+                if binding.form == "uniform":
+                    stored = value
+                    if parameter.type == GpuType.BOOL:
+                        stored = IRCast(target_type=CType(text="uint32_t"), expr=value)
+                    uniforms[stage].append((parameter.name, stored))
+                    continue
+                resources.append(self._bound_resource(entry, parameter, binding, value, handle))
+        literal_shaders = shaders + [IRLiteral(text="NULL")] * (2 - len(shaders))
+        literal_uniforms: list[IRExpr] = []
+        for entry, fields in zip(plan.entries, uniforms, strict=True):
+            if entry.uniform_struct is None:
+                literal_uniforms.append(IRLiteral(text="NULL"))
+                continue
+            self._packed[entry.c_name] = entry
+            literal_uniforms.append(
+                IRAddressOf(expr=IRCompoundLiteral(c_type=CType(text=self.uniform_c_type(entry)), fields=fields))
+            )
+        literal_uniforms += [IRLiteral(text="NULL")] * (2 - len(literal_uniforms))
+        fields: list[tuple[str, IRExpr]] = [
+            ("shaders", IRInitializerList(elements=literal_shaders)),
+            ("uniforms", IRInitializerList(elements=literal_uniforms)),
+        ]
+        if resources:
+            fields.append(
+                (
+                    "resources",
+                    IRCompoundLiteral(
+                        c_type=CType(text="BtrcGpuBoundResource[]"), fields=[("", resource) for resource in resources]
+                    ),
+                )
+            )
+        else:
+            fields.append(("resources", IRLiteral(text="NULL")))
+        fields.append(("resourceCount", IRLiteral(text=f"{len(resources)}u")))
+        return IRCompoundLiteral(c_type=CType(text=GpuCallTypes.ARGUMENTS_RECORD), fields=fields)
+
+    def _bound_resource(self, entry: GpuEntryInfo, parameter: GpuParameter, binding, value, handle) -> IRExpr:
+        """One ``BtrcGpuBoundResource``; its handle comes from the argument's driver* method."""
+        receiver = binding.parameter_type
+        elements: list[IRExpr] = [
+            IRDesignation(field="slot", value=IRLiteral(text=f"{parameter.slot}u")),
+            IRDesignation(field="stage", value=IRLiteral(text=self._STAGES[entry.stage])),
+        ]
+        if binding.form in ("buffer", "erased"):
+            buffer = handle(receiver, "driverBuffer", value)
+            if binding.form == "erased":
+                buffer = IRCommaExpr(
+                    expressions=[self._element_size_check(entry, parameter, binding, value, handle), buffer]
+                )
+            elements.append(IRDesignation(field="buffer", value=buffer))
+        elif binding.form == "sampler":
+            elements.append(IRDesignation(field="sampler", value=handle(receiver, "driverSampler", value)))
+        else:
+            elements.append(IRDesignation(field="texture", value=handle(receiver, "driverTexture", value)))
+            if binding.form == "sampled":
+                elements.append(IRDesignation(field="sampler", value=handle(receiver, "driverSampler", value)))
+        return IRInitializerList(elements=elements)
+
+    def _element_size_check(self, entry, parameter, binding, value, handle) -> IRExpr:
+        """``elementSize() == N ? (void)0 : throw``: an IGPUBuffer's elements must have the shader's size."""
+        self._session.require_helper("__btrc_throw")
+        message = GpuTypedCalls.ELEMENT_SIZE.format(
+            parameter=parameter.name, entry=entry.name, size=binding.element_size
+        )
+        return IRTernary(
+            condition=IRBinOp(
+                left=handle(binding.parameter_type, "elementSize", value),
+                op="==",
+                right=IRLiteral(text=str(binding.element_size)),
+            ),
+            true_expr=IRCast(target_type=CType(text="void"), expr=IRLiteral(text="0")),
+            false_expr=IRCall(
+                callee="__btrc_throw",
+                # Identifiers and digits only: the text needs no escape.
+                args=[IRLiteral(text=f'"{message}"')],
+                helper_ref="__btrc_throw",
+                never_returns=True,
+            ),
+        )
+
+    # ---- the C declarations of a unit -----------------------------------
+
+    @staticmethod
+    def uniform_c_type(entry: GpuEntryInfo) -> str:
+        return f"struct {entry.uniform_struct.c_name}"
+
+    def _field_c_type(self, gpu_type: GpuType, struct_names: dict[str, str]) -> str:
+        if gpu_type.kind == "array":
+            return self._field_c_type(gpu_type.element, struct_names)
+        if gpu_type.kind == "struct":
+            return struct_names[gpu_type.struct_name]
+        if gpu_type == GpuType.UINT:
+            return "uint32_t"
+        if gpu_type.kind in ("vector", "matrix"):
+            self._session.require_helper("__btrc_gpu_value_types")
+        return self._catalog.c_type(gpu_type)
+
+    def _uniform_block(self, entry: GpuEntryInfo, struct_names: dict[str, str]) -> IRStructDef:
+        block = entry.uniform_struct
+        fields = []
+        for member in block.fields:
+            size = IRLiteral(text=str(member.type.length)) if member.type.kind == "array" else None
+            fields.append(
+                IRStructField(
+                    c_type=CType(text=self._field_c_type(member.type, struct_names)),
+                    name=member.source_name,
+                    array_size=size,
+                )
+            )
+        # The block's size is rounded up to 16 (section 2.8); C rounds only to
+        # its alignment, so explicit trailing bytes make up the difference.
+        end = max(member.offset + member.size for member in block.fields)
+        padding = block.size - GpuStructLayout.round_up(end, block.align)
+        if padding:
+            fields.append(
+                IRStructField(
+                    c_type=CType(text="unsigned char"), name="btrc_padding", array_size=IRLiteral(text=str(padding))
+                )
+            )
+        return IRStructDef(name=block.c_name, fields=fields)
+
+    @staticmethod
+    def layout_checks(record: str, info: GpuStructInfo) -> list[IRStaticAssert]:
+        """The ``_Static_assert`` lines of section 2.6 for one struct."""
+        name = record.removeprefix("struct ")
+        checks = [
+            IRStaticAssert(CType(text=record), "size", info.size, f"btrc GPU layout: {name} size"),
+            IRStaticAssert(CType(text=record), "align", info.align, f"btrc GPU layout: {name} alignment"),
+        ]
+        checks.extend(
+            IRStaticAssert(
+                CType(text=record),
+                "offset",
+                member.offset,
+                f"btrc GPU layout: {name}.{member.source_name} offset",
+                member=member.source_name,
+            )
+            for member in info.fields
+        )
+        return checks
+
+    def _descriptor_record(self, entry: GpuEntryInfo) -> IRGpuDescriptor:
+        program = self._analyzed.gpu_program
+        block = entry.uniform_struct
+        record = IRGpuDescriptor(entry=entry.c_name, uniform_size=block.size if block is not None else 0)
+        lengths = {}
+        if block is not None:
+            lengths = {member.source_name: member.offset for member in block.fields}
+            record.binding_names.append(GpuModuleBuilder.UNIFORMS)
+            record.length_offsets.append(-1)
+            record.element_sizes.append(block.size)
+        layout = GpuStructLayout(self._catalog, program.structs)
+        for parameter in entry.params:
+            if parameter.role == "resource":
+                record.binding_names.append(parameter.name)
+                record.length_offsets.append(lengths.get(f"btrc_length_{parameter.name}", -1))
+                record.element_sizes.append(layout.size_align(parameter.type)[0] if parameter.kind == "buffer" else 0)
+            elif parameter.role == "input" and entry.stage == "vertex":
+                info = next(info for info in program.structs.values() if info.name == parameter.type.struct_name)
+                record.attribute_names.extend(member.source_name for member in info.fields)
+        return record
+
+    def finish_module(self) -> None:
+        """Add the unit's uniform blocks, layout checks, descriptors, extern entries and includes."""
+        module = self._session.module
+        program = self._analyzed.gpu_program
+        defined: list[GpuEntryInfo] = []
+        if module.gpu_module is not None and program is not None:
+            by_name = {entry.c_name: entry for entry in program.entries}
+            defined = [by_name[entry.c_name] for entry in module.gpu_module.entries]
+        defined_names = {entry.c_name for entry in defined}
+        module.external_gpu_entries.update(name for name in self._referenced if name not in defined_names)
+        if not defined and not self._referenced and not self._session.uses_gpu_driver:
+            return
+        struct_names = {info.name: info.c_name for info in program.structs.values()} if program is not None else {}
+        emitted = {declaration.name for declaration in module.struct_defs}
+        if module.gpu_module is not None:
+            source_structs = {info.c_name: info for info in program.structs.values()}
+            for struct in module.gpu_module.structs:
+                info = source_structs.get(struct.c_name)
+                if info is not None and not info.compiler_made and struct.c_name in emitted:
+                    module.static_asserts.extend(self.layout_checks(struct.c_name, info))
+        blocks = list(defined) + [entry for name, entry in self._packed.items() if name not in defined_names]
+        for entry in blocks:
+            if entry.uniform_struct is None or entry.uniform_struct.c_name in emitted:
+                continue
+            emitted.add(entry.uniform_struct.c_name)
+            module.struct_defs.append(self._uniform_block(entry, struct_names))
+            module.static_asserts.extend(self.layout_checks(self.uniform_c_type(entry), entry.uniform_struct))
+        module.gpu_descriptors.extend(self._descriptor_record(entry) for entry in defined)
+        for header in (*self.SYSTEM_HEADERS, self.DRIVER_HEADER):
+            include = IRInclude(header=header, is_system=header != self.DRIVER_HEADER)
+            if include not in module.preprocessor_decls:
+                module.preprocessor_decls.append(include)
+                module.gpu_includes.append(include)

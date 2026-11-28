@@ -2095,6 +2095,9 @@ class ExpressionLowerer:
             if name in values:
                 prefix = f"{enum_name}_" if enum_name else ""
                 return IRVar(name=f"{prefix}{name}")
+        shader = self._gpu.entry_value(node)
+        if shader is not None:
+            return shader
         if name in self._analyzed.function_table and (not self._session.local_is_declared(name)):
             return IRFunctionRef(name=provenance.source_function_c_name(name))
         constant = self._folded_native_constants.get(name)
@@ -2193,6 +2196,9 @@ class ExpressionLowerer:
 
     def _lower_field_access(self, node: FieldAccessExpr, provenance: CallableProvenance) -> IRExpr:
         """Lower field access, handling optional chaining and special types."""
+        shader = self._gpu.entry_value(node)
+        if shader is not None:
+            return shader
         result_type = self._session.type_of(node)
         from src.compiler.python.analyzer.storage import StorageModel
 

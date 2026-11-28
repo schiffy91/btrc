@@ -996,6 +996,60 @@ class IRFunctionDecl {
 	}
 }
 
+/* A C11 `_Static_assert` on the layout of one record (gpu-native.md 2.6;
+ * mirrors IRStaticAssert). `measure` is "size" (sizeof), "align" (_Alignof)
+ * or "offset" (offsetof of `member`); the assertion is that the measure
+ * equals `value`. `record` is the C type the assertion spells: `Name` for a
+ * source struct and `struct Name` for a compiler-made uniform block. The C
+ * emitter writes the assertions of a record directly after its definition
+ * and refuses a malformed one. */
+class IRStaticAssert {
+	public string record;
+	public string measure;
+	public int value;
+	public string message;
+	public string member;
+
+	public IRStaticAssert(string record, string measure, int value, string message, string member = "") {
+		self.record = record;
+		self.measure = measure;
+		self.value = value;
+		self.message = message;
+		self.member = member;
+	}
+
+	/* The struct tag the assertion measures. */
+	public string recordName() { return self.record.startsWith("struct ") ? self.record.substring(7, self.record.length - 7) : self.record; }
+}
+
+/* The C facts of one entry point's BtrcGpuShaderDescriptor beyond its
+ * IRGpuEntry (gpu-native.md 4.3; mirrors IRGpuDescriptor). Stage 4 makes one
+ * for each entry the unit defines; `entry` is the IRGpuEntry's cName. The
+ * three lists run parallel to the entry's resources: the source parameter
+ * name of each binding (`uniforms` for the uniform block), the byte offset in
+ * the uniform block of a buffer's length word or -1, and the element stride
+ * of a buffer or the byte size of the uniform block (0 for a texture or
+ * sampler). `attributeNames` are the source names of a vertex entry's
+ * attribute fields, parallel to its attribute inputs. The C emitter formats
+ * this record and the entry, and asks GpuShaderEmitters for the payloads. */
+class IRGpuDescriptor {
+	public string entry;
+	public Vector<string> bindingNames;
+	public Vector<int> lengthOffsets;
+	public Vector<int> elementSizes;
+	public int uniformSize;
+	public Vector<string> attributeNames;
+
+	public IRGpuDescriptor(string entry, int uniformSize) {
+		self.entry = entry;
+		self.bindingNames = [];
+		self.lengthOffsets = [];
+		self.elementSizes = [];
+		self.uniformSize = uniformSize;
+		self.attributeNames = [];
+	}
+}
+
 class IREnumValue {
 	public string name;
 	public IRNode? value;     /* explicit `= value`, or null for an implicit member */
@@ -1571,11 +1625,14 @@ class IRGpuModuleRenderer {
 	}
 
 	/* Lower-case hexadecimal without padding. */
-	class string hexText(unsigned long long value) {
+	class string hexText(unsigned long long value) { return IRGpuModuleRenderer.paddedHex(value, 1); }
+
+	/* Lower-case hexadecimal of at least `width` digits. */
+	class string paddedHex(unsigned long long value, int width) {
 		string alphabet = "0123456789abcdef";
 		Vector<string> digits = [];
 		unsigned long long rest = value;
-		while (rest != 0ULL || digits.length == 0) {
+		while (rest != 0ULL || digits.length < width) {
 			digits.push(alphabet.substring((int)(rest & 15ULL), 1));
 			rest = rest >> 4;
 		}
@@ -1740,15 +1797,31 @@ class IRModule {
 	public Vector<IRTypedefDef> typedefDefs;
 	public Vector<IRTaggedUnionDef> taggedUnionDefs;
 	public Vector<IRStructDef> structDefs;
+	/* Layout checks of the structs that cross the GPU boundary and of the
+	 * uniform blocks (gpu-native.md 2.6); empty in a unit without GPU code. */
+	public Vector<IRStaticAssert> staticAsserts = [];
 	public Vector<IRGlobalDecl> globalDecls;
 	public Vector<IRObjectiveCClass> objectiveCClasses;
 	public Vector<IRFunction> functions;
 	/* The unit's GPU entry points, helpers and structs; null when it has none. */
 	public IRGpuModule? gpuModule = null;
-	/* Descriptor names of GPU entry points a consumed package archive
-	 * defines: this unit declares them extern instead of defining them.
-	 * Bookkeeping only; the canonical dump leaves it out. */
+	/* The C side of each entry point the unit defines; empty without GPU code. */
+	public Vector<IRGpuDescriptor> gpuDescriptors = [];
+	/* Descriptor names of GPU entry points this unit names but does not
+	 * define (a consumed package archive's, or another unit's): this unit
+	 * declares them extern. Bookkeeping only; the canonical dump leaves it out. */
 	public Map<string, bool> externalGpuEntries = {};
+	/* The shader payloads Stage 6 embeds per entry (--gpu-target and
+	 * --gpu-metallib, gpu-native.md 4.2): the selected targets, the targets
+	 * `auto` adds for run-time backend choice, and whether MSL is embedded as
+	 * a compiled library. Bookkeeping only: they never change the IR, and the
+	 * canonical dump leaves them out. */
+	public Vector<string> gpuTargets = [];
+	public Vector<string> gpuRuntimeTargets = [];
+	public bool gpuMetallib = false;
+	/* The includes Stage 4 added for GPU declarations; Stage 5 removes them
+	 * with the last entry, descriptor and driver type. Bookkeeping only. */
+	public Vector<IRPreprocessorDecl> gpuIncludes = [];
 	public Map<string, bool> realtimeSafeExternals;
 	public Map<string, string> realtimeIntrinsicTargets;
 	public IRTemporaryNames temporaryNames;
@@ -1780,6 +1853,15 @@ class IRModule {
 
 	private bool sameStructuredInclude(IRPreprocessorDecl left, IRPreprocessorDecl right) { return left.kind == IR_PREPROCESSOR_INCLUDE && right.kind == IR_PREPROCESSOR_INCLUDE && left.header == right.header && left.isSystem == right.isSystem; }
 
+	/* Whether the unit already includes `header` in that form. */
+	public bool includes(string header, bool isSystem) {
+		IRPreprocessorDecl wanted = IRPreprocessorDecl.include(header, isSystem);
+		for declaration in self.preprocessorDecls {
+			if (self.sameStructuredInclude(declaration, wanted)) { return true; }
+		}
+		return false;
+	}
+
 	/* Includes are deduplicated at production time so emission is a pure ordered
      * walk. Macros intentionally preserve every source declaration. */
 	public void appendPreprocessorDecl(IRPreprocessorDecl declaration) {
@@ -1801,7 +1883,8 @@ class IRModule {
  * compilers' IR models differ, so the formats differ too; each is
  * deterministic and names every IR field that differs from a fresh node's,
  * so two dumps from one compiler are equal exactly when the IR is. Left out:
- * the temporary-name counter and the archive-defined GPU entry names. */
+ * the temporary-name counter and the GPU bookkeeping (external entry names,
+ * payload targets, the includes Stage 4 added). */
 class IRCanonicalRenderer {
 	private Vector<string> lines = [];
 
@@ -1872,6 +1955,9 @@ class IRCanonicalRenderer {
 			}
 		}
 		for structure in module.structDefs { self.structure(depth + 1, structure); }
+		/* The GPU records print only when present, so every other program's
+		 * dump keeps its bytes. */
+		for check in module.staticAsserts { self.line(depth + 1, f"staticAssert record={self.quoted(check.record)} measure={self.quoted(check.measure)} value={check.value} message={self.quoted(check.message)}{self.text("member", check.member)}"); }
 		for global in module.globalDecls {
 			self.line(depth + 1, f"global name={self.quoted(global.name)} cType={self.quoted(global.cType)}{self.flag("unsizedArray", global.isUnsizedArray)}{self.flag("static", global.isStatic)}{self.flag("extern", global.isExtern)}{self.flag("volatile", global.isVolatile)}{self.flag("effectiveVolatile", global.effectiveIsVolatile)}");
 			self.child(depth + 2, "init", global.init);
@@ -1899,6 +1985,11 @@ class IRCanonicalRenderer {
 		if (gpu != null) {
 			Vector<string> gpuLines = IRGpuModuleRenderer.lines(gpu);
 			for (int index = 0; index < gpuLines.length; index++) { self.line(index == 0 ? depth + 1 : depth + 2, gpuLines.get(index)); }
+		}
+		for descriptor in module.gpuDescriptors {
+			self.line(depth + 1, f"gpuDescriptor entry={self.quoted(descriptor.entry)} uniformSize={descriptor.uniformSize}");
+			for (int index = 0; index < descriptor.bindingNames.length; index++) { self.line(depth + 2, f"binding name={self.quoted(descriptor.bindingNames.get(index))} lengthOffset={descriptor.lengthOffsets.get(index)} elementSize={descriptor.elementSizes.get(index)}"); }
+			self.strings(depth + 2, "attribute", descriptor.attributeNames);
 		}
 		for name in module.realtimeSafeExternals.keys().sorted() {
 			self.line(depth + 1, f"realtimeSafeExternal name={self.quoted(name)} value={module.realtimeSafeExternals.get(name)}");

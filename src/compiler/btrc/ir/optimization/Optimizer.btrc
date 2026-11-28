@@ -86,7 +86,7 @@ class IROptimizer {
 		JavaAdapterValidator(module).validate();
 		BtrccPhaseTimer.mark("o-cleanup");
 		if (eliminateDeadCode) {
-			self.eliminateUnreachable(module);
+			self.eliminateUnreachable(module, true);
 		}
 		BtrccPhaseTimer.mark("o-dce");
 		CycleReturnBoundaryLowerer().installProgramBoundary(module);
@@ -288,11 +288,210 @@ class IROptimizer {
 		for statement in node.stmts() { self.collectHostedNames(statement, unavailable, clean, named, referenced, declared); }
 	}
 
-	private void eliminateUnreachable(IRModule module) {
+	/* `gpuEntries`: whole-program DCE also drops the GPU entry points no live
+	 * code names; module units and archive partitions keep every entry. */
+	private void eliminateUnreachable(IRModule module, bool gpuEntries = false) {
 		self.eliminateDeadGlobals(module);
 		self.eliminateDeadFunctions(module);
+		if (gpuEntries) { self.pruneGpuEntries(module); }
 		self.eliminateDeadExterns(module);
 		self.eliminateDeadTypeDeclarations(module);
+	}
+
+	/* Drop the entry points no live code names, with what only they reach
+	 * (gpu-native.md 1; mirrors IROptimizer._prune_gpu_entries). An entry is
+	 * named by the address of its descriptor. A module unit keeps every
+	 * entry, because another unit may name it; so does a run without DCE,
+	 * which includes package-archive builds. */
+	private void pruneGpuEntries(IRModule module) {
+		IRGpuModule? gpu = module.gpuModule;
+		if (self.moduleUnit || gpu == null) { return; }
+		Map<string, bool> names = {};
+		for entry in gpu.entries { names.put(entry.cName, true); }
+		Map<string, bool> named = {};
+		for definition in module.functions { self.collectEnumValueRefs(definition.body, names, named); }
+		for global in module.globalDecls {
+			self.collectEnumValueRefs(global.init, names, named);
+			self.collectEnumValueRefs(global.arraySize, names, named);
+		}
+		if (named.length != names.length) {
+			Vector<IRGpuEntry> kept = [];
+			for entry in gpu.entries {
+				if (named.has(entry.cName)) { kept.push(entry); }
+			}
+			module.gpuModule = kept.length > 0 ? IROptimizer.renumberedGpuModule(gpu, kept) : null;
+			Vector<IRGpuDescriptor> descriptors = [];
+			for descriptor in module.gpuDescriptors {
+				if (named.has(descriptor.entry)) { descriptors.push(descriptor); }
+			}
+			module.gpuDescriptors = descriptors;
+			Map<string, bool> droppedBlocks = {};
+			for name in names.keys() {
+				if (!named.has(name)) { droppedBlocks.put(name + "__GpuUniforms", true); }
+			}
+			Map<string, bool> reached = {};
+			IRGpuModule? survived = module.gpuModule;
+			if (survived != null) {
+				for structure in survived.structs { reached.put(structure.cName, true); }
+			}
+			Vector<IRStaticAssert> checks = [];
+			for check in module.staticAsserts {
+				if (droppedBlocks.has(check.recordName())) { continue; }
+				if (check.record.startsWith("struct ") || reached.has(check.recordName())) { checks.push(check); }
+			}
+			module.staticAsserts = checks;
+		}
+		if (module.gpuModule != null || module.gpuDescriptors.length > 0 || module.externalGpuEntries.length > 0 || self.namesGpuDriverRecords(module)) { return; }
+		Vector<IRPreprocessorDecl> preprocessor = [];
+		for declaration in module.preprocessorDecls {
+			bool added = false;
+			for include in module.gpuIncludes {
+				if (declaration == include) { added = true; }
+			}
+			if (!added) { preprocessor.push(declaration); }
+		}
+		module.preprocessorDecls = preprocessor;
+		module.gpuIncludes = [];
+	}
+
+	class bool spellsGpuDriver(string text) { return text.contains("BtrcGpu") || text.contains("BTRC_GPU_"); }
+
+	/* Whether one IR tree spells a type or constant of btrc_gpu_driver.h, as
+	 * a C type it names or a literal. */
+	private bool treeSpellsGpuDriver(IRNode? node) {
+		if (node == null) { return false; }
+		if (node.kind == IRK_LITERAL && node.text.contains("BTRC_GPU_")) { return true; }
+		Vector<string> types = [];
+		IRTypeDeclarationPlanner.expressionTypes(node, types);
+		for text in types {
+			if (IROptimizer.spellsGpuDriver(text)) { return true; }
+		}
+		return self.literalSpellsGpuDriver(node);
+	}
+
+	private bool literalSpellsGpuDriver(IRNode? node) {
+		if (node == null) { return false; }
+		int domain = node.payloadDomain();
+		if (node.kind == IRK_LITERAL && node.text.contains("BTRC_GPU_")) { return true; }
+		Vector<IRNode?> children = [
+			node.left, node.right,
+			(domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null),
+			node.expr,
+			(domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null),
+			(domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null),
+			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null),
+			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null),
+			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null),
+			(domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null),
+			(domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null),
+			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null),
+			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null),
+			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null),
+			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null),
+			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null),
+			(domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null),
+			(domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null),
+		];
+		for child in children {
+			if (self.literalSpellsGpuDriver(child)) { return true; }
+		}
+		for argument in node.args() {
+			if (self.literalSpellsGpuDriver(argument)) { return true; }
+		}
+		for statement in node.stmts() {
+			if (self.literalSpellsGpuDriver(statement)) { return true; }
+		}
+		return false;
+	}
+
+	private bool fieldsSpellGpuDriver(Vector<IRStructField> fields) {
+		for field in fields {
+			if (IROptimizer.spellsGpuDriver(field.cType) || self.treeSpellsGpuDriver(field.arraySize)) { return true; }
+			Vector<IRStructField>? record = field.recordFields;
+			if (record != null && self.fieldsSpellGpuDriver(record)) { return true; }
+		}
+		return false;
+	}
+
+	private bool parametersSpellGpuDriver(string returnType, Vector<IRParam> params) {
+		if (IROptimizer.spellsGpuDriver(returnType)) { return true; }
+		for parameter in params {
+			if (IROptimizer.spellsGpuDriver(parameter.cType)) { return true; }
+		}
+		return false;
+	}
+
+	/* Whether surviving code still spells a type or record of
+	 * btrc_gpu_driver.h (mirrors IROptimizer._names_gpu_driver_records). */
+	private bool namesGpuDriverRecords(IRModule module) {
+		for definition in module.functions {
+			if (self.parametersSpellGpuDriver(definition.returnType, definition.params) || self.treeSpellsGpuDriver(definition.body)) { return true; }
+		}
+		for global in module.globalDecls {
+			if (IROptimizer.spellsGpuDriver(global.cType) || self.treeSpellsGpuDriver(global.init) || self.treeSpellsGpuDriver(global.arraySize)) { return true; }
+		}
+		for declaration in module.functionDecls {
+			if (self.parametersSpellGpuDriver(declaration.returnType, declaration.params)) { return true; }
+		}
+		for structure in module.structDefs {
+			if (self.fieldsSpellGpuDriver(structure.fields)) { return true; }
+		}
+		for typedefinition in module.typedefDefs {
+			if (IROptimizer.spellsGpuDriver(typedefinition.targetType)) { return true; }
+		}
+		for pointer in module.functionPointerTypedefs {
+			if (IROptimizer.spellsGpuDriver(pointer.returnType)) { return true; }
+			for parameter in pointer.paramTypes {
+				if (IROptimizer.spellsGpuDriver(parameter)) { return true; }
+			}
+		}
+		for check in module.staticAsserts {
+			if (IROptimizer.spellsGpuDriver(check.record)) { return true; }
+		}
+		for helper in module.helpers {
+			if (helper.contains("BtrcGpu")) { return true; }
+		}
+		return false;
+	}
+
+	/* The module of `entries` alone: the functions and structs they reach, in
+	 * module order, with every function, struct and `call` index renumbered. */
+	class IRGpuModule renumberedGpuModule(IRGpuModule gpu, Vector<IRGpuEntry> entries) {
+		Map<int, bool> reachedFunctions = {};
+		Map<int, bool> reachedStructs = {};
+		for entry in entries {
+			reachedFunctions.put(entry.functionIndex, true);
+			for index in entry.functions { reachedFunctions.put(index, true); }
+			for index in entry.structs { reachedStructs.put(index, true); }
+		}
+		Vector<int> functions = reachedFunctions.keys();
+		functions.sort();
+		Vector<int> structs = reachedStructs.keys();
+		structs.sort();
+		Map<int, int> functionMap = {};
+		for (int index = 0; index < functions.length; index++) { functionMap.put(functions.get(index), index); }
+		Map<int, int> structMap = {};
+		for (int index = 0; index < structs.length; index++) { structMap.put(structs.get(index), index); }
+		IRGpuModule renumbered = IRGpuModule();
+		for index in functions {
+			IRGpuFunction kept = gpu.functions.get(index);
+			for instruction in kept.instructions {
+				if (instruction.op == IRGPU_OP_CALL) { instruction.index = functionMap.get(instruction.index); }
+			}
+			renumbered.functions.push(kept);
+		}
+		for index in structs { renumbered.structs.push(gpu.structs.get(index)); }
+		for entry in entries {
+			entry.functionIndex = functionMap.get(entry.functionIndex);
+			Vector<int> entryFunctions = [];
+			for index in entry.functions { entryFunctions.push(functionMap.get(index)); }
+			entry.functions = entryFunctions;
+			Vector<int> entryStructs = [];
+			for index in entry.structs { entryStructs.push(structMap.get(index)); }
+			entry.structs = entryStructs;
+			renumbered.entries.push(entry);
+		}
+		return renumbered;
 	}
 
 	/* Whether `name` is a unit-numbered private helper that must keep internal
@@ -1069,6 +1268,8 @@ class IROptimizer {
 			self.scanTextForKnownNames(declaration.returnType, typeNames, types);
 			for parameter in declaration.params { self.scanTextForKnownNames(parameter.cType, typeNames, types); }
 		}
+		/* Layout checks keep the structs they measure. */
+		for check in m.staticAsserts { self.scanTextForKnownNames(check.record, typeNames, types); }
 		for declaration in m.objectiveCClasses {
 			for field in declaration.fields { self.scanTextForKnownNames(field.cType, typeNames, types); }
 			for method in declaration.methods {

@@ -60,6 +60,10 @@ class IRLowerer {
 	private FunctionLowerer functions;
 	private DeclarationLowerer declarations;
 	private GpuLowerer gpu;
+	/* --gpu-target and --gpu-metallib as the pipeline resolved them. */
+	private Vector<string> gpuTargets = [];
+	private Vector<string> gpuRuntimeTargets = [];
+	private bool gpuMetallib = false;
 	private RuntimeHelperCatalog runtimeHelpers;
 	private LoweringProgramFacts? programFacts = null;
 	private Map<string, string> nativeDefines = {};
@@ -87,7 +91,8 @@ class IRLowerer {
 		CallableValueSemantics callableValues = CallableValueSemantics(analyzed, expressionTypes, self.context);
 		CallableBoundaryPolicy callableBoundaries = CallableBoundaryPolicy(callableValues);
 		AssignmentLowerer assignments = AssignmentLowerer(expressionTypes, callableValues, callableBoundaries);
-		CallTargetResolver callTargets = CallTargetResolver(analyzed, hostedAbi, semanticDeclarations, expressionTypes, callableValues, self.cTypes, self.context);
+		self.gpu = GpuLowerer(gpuProgram, analyzed, self.context);
+		CallTargetResolver callTargets = CallTargetResolver(analyzed, hostedAbi, semanticDeclarations, expressionTypes, callableValues, self.cTypes, self.context, gpuProgram);
 		OwnershipOperandPlanner operandPlanner = OwnershipOperandPlanner(analyzed, operators, expressionTypes, self.cTypes);
 		ManagedLifetimeLowerer managedLifetime = ManagedLifetimeLowerer(analyzed, managedValues, cycles, self.cleanupSlots, self.context, self.cTypes);
 		OwnershipSemantics ownershipSemantics = OwnershipSemantics(analyzed, hostedAbi, operators, managedValues, callableValues, operandPlanner, self.context, callTargets);
@@ -96,12 +101,11 @@ class IRLowerer {
 		CycleBoundaryLowerer cycleBoundaries = CycleBoundaryLowerer(analyzed, managedValues, cycles, self.cleanupSlots, self.context, self.cTypes, managedLifetime);
 		CycleReturnBoundaryLowerer cycleReturns = CycleReturnBoundaryLowerer();
 		AggregateValueLowerer aggregateValues = AggregateValueLowerer(analyzed, managedValues, operandPlanner);
-		CallLowerer calls = CallLowerer(callTargets, self.cTypes, self.context);
-		self.gpu = GpuLowerer(gpuProgram, self.context);
+		CallLowerer calls = CallLowerer(callTargets, self.cTypes, self.context, self.gpu);
 		StringLowerer strings = StringLowerer(analyzed, hostedAbi, operators, managedValues, operandPlanner, callOwnership, self.context, self.cTypes);
 		ConcurrencyLowerer concurrency = ConcurrencyLowerer(analyzed, hostedAbi, operators, expressionTypes, managedValues, self.cleanupSlots, managedLifetime, self.context, self.cTypes, runtimeHelpers);
 		CallableValueLowerer callableLowering = CallableValueLowerer(analyzed, hostedAbi, callableValues, callableBoundaries, self.context, self.cTypes, managedValues, managedLifetime, concurrency);
-		self.expressions = ExpressionLowerer(analyzed, hostedAbi, semanticDeclarations, operators, expressionTypes, managedValues, cycles, callableValues, callableBoundaries, callableLowering, assignments, self.context, operandPlanner, ownershipSemantics, callOwnership, managedLifetime, managedTypes, aggregateValues, self.cTypes, callTargets, calls, strings, concurrency);
+		self.expressions = ExpressionLowerer(analyzed, hostedAbi, semanticDeclarations, operators, expressionTypes, managedValues, cycles, callableValues, callableBoundaries, callableLowering, assignments, self.context, operandPlanner, ownershipSemantics, callOwnership, managedLifetime, managedTypes, aggregateValues, self.cTypes, callTargets, calls, strings, concurrency, self.gpu);
 		self.controlFlow = ControlFlowLowerer();
 		self.statements = StatementLowerer(analyzed, hostedAbi, managedValues, cycles, callableValues, callableBoundaries, callableLowering, self.context, operandPlanner, ownershipSemantics, managedLifetime, managedTypes, aggregateValues, self.cTypes, self.expressions, concurrency, self.controlFlow);
 		self.functions = FunctionLowerer(analyzed, hostedAbi, semanticDeclarations, expressionTypes, managedValues, cycles, callableLowering, calls, self.context, managedLifetime, managedTypes, cycleBoundaries, cycleReturns, self.cTypes, self.statements, self.controlFlow);
@@ -126,6 +130,15 @@ class IRLowerer {
 
 	/* --gpu-unchecked: Stage 4 lowers no GPU bounds guards. */
 	public void setGpuUnchecked(bool enabled) { self.gpu.setUnchecked(enabled); }
+
+	/* --gpu-target and --gpu-metallib: the payloads Stage 6 embeds per entry
+	 * (the selected targets, the runtime targets `auto` adds, and whether MSL
+	 * is embedded compiled). The module records them; they change no IR. */
+	public void setGpuPayloads(Vector<string> targets, Vector<string> runtimeTargets, bool metallib) {
+		self.gpuTargets = targets;
+		self.gpuRuntimeTargets = runtimeTargets;
+		self.gpuMetallib = metallib;
+	}
 
 	/* Module units: reuse one program's shared lowering facts. The first
 	 * lowering of a program publishes them; later ones only read them. */
@@ -181,6 +194,10 @@ class IRLowerer {
 		}
 		IRModule module = IRModule();
 		module.realtimeIntrinsicTargets = self.runtimeHelpers.realtimeIntrinsicTargetProvenance();
+		module.gpuTargets = self.gpuTargets;
+		module.gpuRuntimeTargets = self.gpuRuntimeTargets;
+		module.gpuMetallib = self.gpuMetallib;
+		self.cTypes.usesGpuDriver = false;
 		self.context.bindModule(module);
 		if (facts != null && facts.alignmentsComputed) { self.context.packAlignments = facts.packAlignments; }
 		else {
@@ -268,6 +285,7 @@ class IRLowerer {
 		self.cleanupSlots.finalize(module);
 		self.expressionTypes.disableMemo();
 		if (self.context.moduleUnits) { self.partitionModuleUnit(module); }
+		self.gpu.finishModule(module, self.cTypes.usesGpuDriver);
 		BtrccPhaseTimer.mark("l-finalize");
 		return module;
 	}

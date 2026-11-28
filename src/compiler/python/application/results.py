@@ -112,6 +112,9 @@ class CompilerOptions:
     module_jobs: int = 1
     # --gpu-unchecked: Stage 4 lowers no bounds guards in GPU code (section 2.9).
     gpu_unchecked: bool = False
+    # --gpu-target and --gpu-metallib: the shader payloads Stage 6 embeds (section 4.2).
+    gpu_target: str = "auto"
+    gpu_metallib: bool = False
 
     @property
     def parses_program(self) -> bool:

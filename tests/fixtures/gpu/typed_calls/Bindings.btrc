@@ -1,0 +1,44 @@
+/* Binding calls can be checked without a device. */
+interface IGPUBuffer {
+	int elementSize();
+	BtrcGpuBuffer* driverBuffer();
+}
+
+class GPUBuffer<T> implements IGPUBuffer {
+	private int count;
+	public GPUBuffer(int count) { self.count = count; }
+
+	public int elementSize() { return (int)sizeof(T); }
+
+	public BtrcGpuBuffer* driverBuffer() { return null; }
+}
+
+class GPUTexture2D {
+	public GPUTexture2D() {}
+
+	public BtrcGpuTexture* driverTexture() { return null; }
+
+	public BtrcGpuSampler* driverSampler() { return null; }
+}
+
+class GPUCommandBatch {
+	public int dispatched = 0;
+	public GPUCommandBatch() {}
+
+	public void dispatch(GPUComputeShader kernel, int count, GPUArguments arguments) { self.dispatched = self.dispatched + count; }
+
+	public void dispatch2D(GPUComputeShader kernel, int width, int height, GPUArguments arguments) { self.dispatched = self.dispatched + width * height; }
+}
+
+class GPURenderPipeline {
+	public GPURenderPipeline() {}
+
+	class GPURenderPipeline create(GPUVertexShader vertex, GPUPixelShader pixel) { return GPURenderPipeline(); }
+}
+
+class GPURenderPass {
+	public int drawn = 0;
+	public GPURenderPass() {}
+
+	public void draw(GPURenderPipeline pipeline, int vertexCount, int instanceCount, GPUArguments arguments) { self.drawn = self.drawn + vertexCount * instanceCount; }
+}

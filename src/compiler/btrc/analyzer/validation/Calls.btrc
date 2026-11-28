@@ -5,6 +5,7 @@ import Library.Core.Text.Strings;
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Types.btrc;
+import ../GPU.btrc;
 import ../HostedAbi.btrc;
 import ../Models.btrc;
 import ../Operators.btrc;
@@ -261,6 +262,39 @@ class CallValidator {
 		TypeValidator.fail("No " + kind + " '" + name + "' takes (" + self.types.gpuArgumentList(call, vars) + ")", call);
 	}
 
+	/* A typed GPU call (gpu-native.md 2.10): the declared arguments are
+	 * checked here, the binding arguments after them by GpuTypedCalls once
+	 * GPU analysis has classified every entry. A shader argument is checked
+	 * as its own type here, since which entry it must name is D25's to say.
+	 * A call that passes a GPUArguments value on is an ordinary call. */
+	private bool validateTypedGpuCall(Node call, string label, Vector<Node> params, Map<string, Node> substitutions, Map<string, Node> vars) {
+		if (!GpuTypedCalls.isTypedCallee(params)) { return false; }
+		Vector<GpuCallArgument> arguments = [];
+		for argument in call.args() { arguments.push(GpuCallArgument(argument, self.types.inferType(argument, vars))); }
+		if (GpuTypedCalls.isForwarding(params, arguments)) { return false; }
+		Vector<Node> declared = [];
+		for (int index = 0; index + 1 < params.length; index++) { declared.push(params.get(index)); }
+		int position = GpuTypedCalls.shaderParameter(params);
+		if (position >= 0 && position < arguments.length) {
+			Node? shaderType = arguments.get(position).type;
+			if (shaderType != null && !GpuCallTypes.shaderStage(shaderType).isEmpty()) {
+				Node original = params.get(position);
+				Node parameter = Node();
+				parameter.kind = NK_PARAM;
+				parameter.line = original.line;
+				parameter.col = original.col;
+				parameter.name = original.name;
+				parameter.default_ = original.default_;
+				parameter.type = shaderType;
+				declared.set(position, parameter);
+			}
+		}
+		self.validateSignature(label, declared, call, substitutions, vars, false, declared.length);
+		if (call.args().length < declared.length) { return true; }
+		self.state.gpuCalls.recordCall(call, label, params, arguments);
+		return true;
+	}
+
 	public void validateCall(Node call, Map<string, Node> vars) {
 		self.borrows.validateConditionalRawProjectionCall(call,  vars);
 		self.validateSourceMacroCall(call,  vars);
@@ -281,6 +315,7 @@ class CallValidator {
 		if (callee == null) { return; }
 		if (callee.kind == NK_IDENTIFIER) {
 			string name = callee.name;
+			if (!vars.has(name) && name == GpuCallTypes.ARGUMENTS && !self.state.analyzed.funcTable.has(name)) { TypeValidator.fail(GpuTypedCalls.CONSTRUCTION, call); }
 			if (!vars.has(name) && self.state.analyzed.funcTable.has(name)) { self.rejectGpuEntryCall(self.state.analyzed.funcTable.get(name), name, call); }
 			string gpuForm = self.types.gpuCallForm(call, vars);
 			if (!gpuForm.isEmpty()) {
@@ -298,6 +333,7 @@ class CallValidator {
 			}
 			if (self.state.analyzed.funcTable.has(name)) {
 				Node functionDecl = self.state.analyzed.funcTable.get(name);
+				if (self.validateTypedGpuCall(call, name, functionDecl.params(), noSubstitutions, vars)) { return; }
 				self.borrows.validateOpaqueCallArguments(functionDecl, functionDecl.params(), call, name, noSubstitutions, functionDecl.bodyNode == null, vars);
 				self.validateSignature(name, functionDecl.params(), call, noSubstitutions, vars, self.state.analyzed.isNativeDeclaration(functionDecl));
 				self.ownership.validateTransferredArguments(functionDecl, call, vars);
@@ -470,6 +506,7 @@ class CallValidator {
 				TypeValidator.fail("Method '" + className + "." + methodName + "' is not a class method", call);
 			}
 			self.validateMethodAccess(className, concreteMethod, call);
+			if (self.validateTypedGpuCall(call, className + "." + methodName, concreteMethod.params(), noSubstitutions, vars)) { return; }
 			self.validateSignature(className + "." + methodName, concreteMethod.params(), call, noSubstitutions, vars);
 			self.borrows.validateOpaqueCallArguments(concreteMethod, concreteMethod.params(), call, className + "." + methodName, noSubstitutions, false, vars);
 			self.ownership.validateTransferredArguments(concreteMethod, call, vars);
@@ -532,6 +569,7 @@ class CallValidator {
 		}
 		self.validateMethodAccess(receiver.base, concreteMethod, call);
 		self.addMethodSubstitutions(concreteMethod, call, substitutions);
+		if (self.validateTypedGpuCall(call, receiver.base + "." + methodName, concreteMethod.params(), substitutions, vars)) { return; }
 		self.borrows.validateOpaqueCallArguments(concreteMethod, concreteMethod.params(), call, receiver.base + "." + methodName, substitutions, false, vars);
 		self.validateSignature(receiver.base + "." + methodName, concreteMethod.params(), call, substitutions, vars);
 		self.ownership.validateTransferredArguments(concreteMethod, call, vars);
@@ -763,13 +801,16 @@ class CallValidator {
 	}
 
 	/* `nativeC`: the callee is a function a native binding imports from a C
-	 * header, whose function-pointer parameters take null. */
-	public void validateSignature(string label, Vector<Node> params, Node call, Map<string, Node> substitutions, Map<string, Node> vars, bool nativeC = false) {
+	 * header, whose function-pointer parameters take null. `argumentCount`,
+	 * when not negative, checks only the call's first arguments: a typed GPU
+	 * call's declared ones. */
+	public void validateSignature(string label, Vector<Node> params, Node call, Map<string, Node> substitutions, Map<string, Node> vars, bool nativeC = false, int argumentCount = -1) {
+		int count = argumentCount < 0 || argumentCount > call.args().length ? call.args().length : argumentCount;
 		Map<string, bool> supplied = {};
 		int positional = 0;
 		bool sawNamed = false;
 		int argumentIndex = 0;
-		while (argumentIndex < call.args().length) {
+		while (argumentIndex < count) {
 			string argumentName = "";
 			if (argumentIndex < call.argNames().length) {
 				argumentName = call.argNames().get(argumentIndex);
@@ -789,7 +830,7 @@ class CallValidator {
 				positional = positional + 1;
 			}
 			if (parameterIndex >= params.length) {
-				TypeValidator.fail("'" + label + "()' expects at most " + Strings.fromInt(params.length) + " argument(s) but got " + Strings.fromInt(call.args().length), call);
+				TypeValidator.fail("'" + label + "()' expects at most " + Strings.fromInt(params.length) + " argument(s) but got " + Strings.fromInt(count), call);
 			}
 			string suppliedKey = Strings.fromInt(parameterIndex);
 			if (supplied.has(suppliedKey)) {

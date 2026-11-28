@@ -16,7 +16,9 @@ import ../frontend/Models.btrc;
 import ../generated/ast/Node.btrc;
 import ../generated/gpu/Tables.btrc;
 import ../ir/gpu/Catalog.btrc;
+import ../syntax/Identity.btrc;
 import ../syntax/Literals.btrc;
+import ../syntax/Types.btrc;
 import ./Models.btrc;
 import ./Types.btrc;
 
@@ -317,18 +319,22 @@ class GpuEntryInfo {
 }
 
 /* Everything Stage 4 needs to build one IRGpuModule. `structs` is keyed by
- * the struct's C name; `structOrder` lists those keys in registration order. */
+ * the struct's C name; `structOrder` lists those keys in registration order.
+ * `typedCalls` holds the plan of each valid typed GPU call, keyed by
+ * AstIdentity.key of its call. */
 class GpuProgram {
 	public Vector<GpuEntryInfo> entries;
 	public Map<string, GpuFunctionInfo> functions;
 	public Map<string, GpuStructInfo> structs;
 	public Vector<string> structOrder;
+	public Map<string, GpuTypedCallPlan> typedCalls;
 
 	public GpuProgram() {
 		self.entries = [];
 		self.functions = {};
 		self.structs = {};
 		self.structOrder = [];
+		self.typedCalls = {};
 	}
 
 	public GpuEntryInfo? entry(string key) {
@@ -660,12 +666,117 @@ class GpuValueSemantics {
 	}
 }
 
+/* The built-in types of typed GPU calls and the shader refinement (section
+ * 2.10; mirrors GpuCallTypes in analyzer/gpu.py). GPUComputeShader,
+ * GPUVertexShader and GPUPixelShader are the types of entry names;
+ * GPUArguments is the argument pack. Each lowers to the C type in its gpu.toml
+ * row. GPURenderPipeline<V, P> is a shader refinement of the Library.GPU class
+ * of that name: two entry names as type arguments, checked by GpuTypedCalls
+ * and erased in C. */
+class GpuCallTypes {
+	class string SHADER_RECORD = "BtrcGpuShaderDescriptor";
+	class string ARGUMENTS_RECORD = "BtrcGpuArguments";
+	class string ARGUMENTS = "GPUArguments";
+
+	class bool plain(Node typeExpr) { return typeExpr.genericArgs().length == 0 && typeExpr.pointerDepth == 0 && !typeExpr.isArray && !typeExpr.isNullable; }
+
+	/* The call_types row a plain type names, or null. */
+	class GeneratedGpuCallTypeRow? callType(Node? typeExpr) {
+		if (typeExpr == null || !GpuCallTypes.plain(typeExpr)) { return null; }
+		return GpuCatalog.shared().callType(typeExpr.base);
+	}
+
+	/* The entry stage a shader type names, or "". */
+	class string shaderStage(Node? typeExpr) {
+		GeneratedGpuCallTypeRow? row = GpuCallTypes.callType(typeExpr);
+		return row == null ? "" : row.stage;
+	}
+
+	class bool isArguments(Node? typeExpr) { return typeExpr != null && GpuCallTypes.plain(typeExpr) && typeExpr.base == GpuCallTypes.ARGUMENTS; }
+
+	class string renderPipeline() { return GpuCatalog.shared().typedCallName("render_pipeline"); }
+
+	/* A type argument list on the non-generic GPURenderPipeline class. */
+	class bool isRefinement(Node? typeExpr, Map<string, Node> classTable) {
+		if (typeExpr == null || typeExpr.base != GpuCallTypes.renderPipeline() || typeExpr.genericArgs().length == 0 || !classTable.has(typeExpr.base)) { return false; }
+		return classTable.get(typeExpr.base).genericParams().length == 0;
+	}
+
+	/* The vertex and pixel entry names a well-formed refinement spells, or null. */
+	class Vector<string>? refinementNames(Node typeExpr) {
+		Vector<Node> arguments = typeExpr.genericArgs();
+		if (arguments.length != 2) { return null; }
+		for argument in arguments {
+			if (argument.genericArgs().length > 0 || argument.pointerDepth != 0 || argument.isArray || argument.isNullable) { return null; }
+		}
+		Vector<string> names = [arguments.get(0).base, arguments.get(1).base];
+		return names;
+	}
+
+	/* A call's GPURenderPipeline result refined by the entries it names; the
+	 * type arguments carry no source position. */
+	class Node refined(Node typeExpr, string vertex, string pixel) {
+		Vector<Node> arguments = [SemanticTypeSystem.primitive(vertex), SemanticTypeSystem.primitive(pixel)];
+		return TypeShape.copyWithArguments(typeExpr, arguments);
+	}
+
+	/* The plain class type a refinement lowers to. */
+	class Node erased(Node typeExpr) {
+		Vector<Node> arguments = [];
+		return TypeShape.copyWithArguments(typeExpr, arguments);
+	}
+
+	/* A class value is one reference whether or not its type spells the pointer. */
+	class int referenceDepth(Node typeExpr) { return typeExpr.pointerDepth == 0 ? 1 : typeExpr.pointerDepth; }
+
+	/* A refined type converts to the plain type and to an identical
+	 * refinement only: 1 when the conversion holds, 0 when it does not, -1
+	 * when neither type is a refinement. */
+	class int refinementCompatible(Node target, Node source, Map<string, Node> classTable) {
+		bool targetRefined = GpuCallTypes.isRefinement(target, classTable);
+		bool sourceRefined = GpuCallTypes.isRefinement(source, classTable);
+		if (!targetRefined && !sourceRefined) { return -1; }
+		if (target.base != source.base || GpuCallTypes.referenceDepth(target) != GpuCallTypes.referenceDepth(source)) { return 0; }
+		if (!targetRefined) { return 1; }
+		if (!sourceRefined) { return 0; }
+		Vector<string>? targetNames = GpuCallTypes.refinementNames(target);
+		Vector<string>? sourceNames = GpuCallTypes.refinementNames(source);
+		if (targetNames == null || sourceNames == null) { return 0; }
+		return (targetNames.get(0) == sourceNames.get(0) && targetNames.get(1) == sourceNames.get(1)) ? 1 : 0;
+	}
+
+	/* A shader value is the driver's descriptor pointer, and a pack the
+	 * driver's record. This is the one conversion out of the call types, for
+	 * Library.GPU's binding of btrc_gpu_driver.h: GPUComputeShader to `const
+	 * BtrcGpuShaderDescriptor*` and GPUArguments* to `const BtrcGpuArguments*`. */
+	class bool cRecordCompatible(Node? target, Node? source) {
+		if (source == null || target == null || source.genericArgs().length > 0 || source.isArray || source.isNullable) { return false; }
+		GeneratedGpuCallTypeRow? row = GpuCatalog.shared().callType(source.base);
+		if (row == null || target.genericArgs().length > 0 || target.isArray) { return false; }
+		string record = row.c.startsWith("const ") ? row.c.substring(6, row.c.length - 6) : row.c;
+		if (record.endsWith("*")) { record = record.substring(0, record.length - 1); }
+		int depth = source.pointerDepth + (row.c.endsWith("*") ? 1 : 0);
+		return target.base == record && target.pointerDepth == depth;
+	}
+}
+
+/* The ordinary type rules a typed GPU call's binding arguments are checked
+ * under (TypeValidator): assignment compatibility, and a type as source
+ * spells it, without a class or interface's implicit pointer. */
+interface IGpuArgumentRules {
+	bool compatible(Node target, Node source);
+	string sourceText(Node typeExpr);
+}
+
 /* Find the entry points, walk their call graphs and type every body. */
 class GpuAnalyzer {
 	private Analyzed analyzed;
 	public GpuCatalog catalog;
 	public GpuProgram program;
 	public GpuStructLayout layout;
+	/* Typed GPU calls and shader refinements, recorded by ordinary analysis
+	 * and checked when the entries are classified. */
+	public GpuTypedCalls typedCalls;
 	private Map<string, bool> structStates = {};
 	private Map<string, Node> entryDecls = {};
 	private Vector<string> inProgress = [];
@@ -681,6 +792,7 @@ class GpuAnalyzer {
 		self.catalog = GpuCatalog.shared();
 		self.program = GpuProgram();
 		self.layout = GpuStructLayout(self.catalog, self.program);
+		self.typedCalls = GpuTypedCalls(analyzed);
 	}
 
 	/* ---- discovery ---- */
@@ -716,8 +828,9 @@ class GpuAnalyzer {
 		for name in definitions.keys() { self.globals.put(name, definitions.get(name)); }
 	}
 
-	/* Classify every entry, then type the entries and what they reach. */
-	public GpuProgram analyzeProgram(Node program) {
+	/* Classify every entry, then type the entries and what they reach, then
+	 * check the typed GPU calls under the ordinary type `rules`. */
+	public GpuProgram analyzeProgram(Node program, IGpuArgumentRules rules) {
 		self.indexDeclarations(program);
 		Vector<GpuEntryDeclaration> declarations = self.entryDeclarations(program);
 		for found in declarations { self.entryDecls.put(GpuAnalyzer.callableKey(found.owner, found.declaration.name), found.declaration); }
@@ -736,6 +849,7 @@ class GpuAnalyzer {
 			GpuBodyTyper(self, entry, null).typeEntry();
 			self.finishEntry(entry);
 		}
+		self.typedCalls.finish(self, rules);
 		return self.program;
 	}
 
@@ -1425,15 +1539,6 @@ class GpuAnalyzer {
 		self.inProgress.pop();
 		self.program.functions.put(key, info);
 		return info.valid ? info : null;
-	}
-
-	/* ---- typed GPU calls (section 2.10) ---- */
-
-	/* The stage of the entry point a name denotes, or "". */
-	public string entryStage(string name) {
-		Node? declaration = self.functionDeclaration(name);
-		if (declaration != null && declaration.kind == NK_FUNCTION_DECL && declaration.gpu != null) { return declaration.gpu.kind_; }
-		return "";
 	}
 }
 
@@ -3121,5 +3226,497 @@ class GpuBodyTyper {
 		Vector<string> types = [];
 		for argument in arguments { types.push(f"'{self.catalog.typeName(argument.type)}'"); }
 		self.error(f"no constructor '{name}' takes ({Strings.join(types, ", ")})", call);
+	}
+}
+
+/* One binding argument of a typed GPU call and the entry parameters it binds
+ * (section 2.10). `form` is "uniform", "buffer" (a GPUBuffer<T>), "erased"
+ * (an IGPUBuffer, whose element size is checked at run time), "texture",
+ * "sampled" (a texture that also supplies its sampler) or "sampler".
+ * `targetStages` and `targetParameters` are parallel: stage 0 is the compute
+ * or vertex entry, 1 the pixel entry. `parameterType` is the type Stage 4
+ * evaluates the argument as; `elementSize` is an erased buffer's element
+ * size in bytes. */
+class GpuBoundArgument {
+	public int position;
+	public string form;
+	public Node parameterType;
+	public Vector<int> targetStages;
+	public Vector<GpuParameter> targetParameters;
+	public int elementSize;
+
+	public GpuBoundArgument(int position, string form, Node parameterType, Vector<int> targetStages, Vector<GpuParameter> targetParameters, int elementSize) {
+		self.position = position;
+		self.form = form;
+		self.parameterType = parameterType;
+		self.targetStages = targetStages;
+		self.targetParameters = targetParameters;
+		self.elementSize = elementSize;
+	}
+}
+
+/* How Stage 4 packs one typed GPU call into its GPUArguments (section 4.3):
+ * one compute entry, or the vertex then the pixel entry, and the number of
+ * call arguments before the binding arguments. */
+class GpuTypedCallPlan {
+	public Vector<GpuEntryInfo> entries;
+	public int declared;
+	public Vector<GpuBoundArgument> bindings;
+
+	public GpuTypedCallPlan(Vector<GpuEntryInfo> entries, int declared, Vector<GpuBoundArgument> bindings) {
+		self.entries = entries;
+		self.declared = declared;
+		self.bindings = bindings;
+	}
+}
+
+/* One argument of a typed GPU call and the type ordinary analysis inferred
+ * for it, or null when it inferred none. */
+class GpuCallArgument {
+	public Node node;
+	public Node? type;
+
+	public GpuCallArgument(Node node, Node? type) {
+		self.node = node;
+		self.type = type;
+	}
+}
+
+/* A typed GPU call seen by ordinary analysis, checked once the entries are
+ * classified. `form` is "compute" or "render"; `shader` is the argument for
+ * the callee's shader parameter; `arguments` are the binding arguments,
+ * after the `declared` ones. */
+class GpuPendingCall {
+	public Node call;
+	public string form;
+	public Node? shader = null;
+	public Node? shaderType = null;
+	public int declared;
+	public Vector<GpuCallArgument> arguments = [];
+
+	public GpuPendingCall(Node call, string form, int declared) {
+		self.call = call;
+		self.form = form;
+		self.declared = declared;
+	}
+}
+
+/* A call whose GPURenderPipeline result the vertex and pixel entries it
+ * names refined; D23 checks the pairing at the call. */
+class GpuPipelinePairing {
+	public Node call;
+	public string vertex;
+	public string pixel;
+
+	public GpuPipelinePairing(Node call, string vertex, string pixel) {
+		self.call = call;
+		self.vertex = vertex;
+		self.pixel = pixel;
+	}
+}
+
+/* One binding parameter of a typed call's entries, in argument order: the
+ * stage position of the entry that declares it and the entry parameters its
+ * argument binds. A parameter both render stages declare binds both. */
+class GpuCallParameter {
+	public int stage;
+	public GpuParameter parameter;
+	public Vector<int> targetStages = [];
+	public Vector<GpuParameter> targetParameters = [];
+
+	public GpuCallParameter(int stage, GpuParameter parameter) {
+		self.stage = stage;
+		self.parameter = parameter;
+	}
+
+	public void bind(int stage, GpuParameter parameter) {
+		self.targetStages.push(stage);
+		self.targetParameters.push(parameter);
+	}
+}
+
+/* Typed GPU calls and shader refinements (section 2.10): D23 and D25 to D29
+ * (mirrors GpuTypedCalls in analyzer/gpu.py). Ordinary analysis records each
+ * typed call and each refinement where it meets it; `finish` checks them
+ * once GpuAnalyzer has classified the entries, each kind in recording order,
+ * and leaves one GpuTypedCallPlan per valid call in the GpuProgram. Each
+ * record holds its node, which keeps the node's identity key unique. */
+class GpuTypedCalls {
+	class string CONSTRUCTION = "'GPUArguments' cannot be constructed; a typed GPU call builds it from its GPU arguments";
+	private Analyzed analyzed;
+	private GpuCatalog catalog;
+	private Map<string, bool> callKeys = {};
+	private Vector<GpuPendingCall> calls = [];
+	private Map<string, bool> refinementKeys = {};
+	private Vector<Node> refinements = [];
+	private Map<string, bool> pairingKeys = {};
+	private Vector<GpuPipelinePairing> pairings = [];
+
+	public GpuTypedCalls(Analyzed analyzed) {
+		self.analyzed = analyzed;
+		self.catalog = GpuCatalog.shared();
+	}
+
+	/* The run-time check of an IGPUBuffer bound to a buffer parameter. */
+	class string elementSizeText(string parameter, string entry, int size) { return f"GPU argument '{parameter}' of '{entry}' needs elements of {size} bytes"; }
+
+	/* The methods a typed GPU call invokes on its binding arguments. */
+	class Vector<string> handleMethods() {
+		Vector<string> names = ["driverBuffer", "driverTexture", "driverSampler", "elementSize"];
+		return names;
+	}
+
+	/* ---- entry names ---- */
+
+	/* The declaration of the entry point an expression names, or null. A name
+	 * is a free function's identifier or `Class.method` for a static method;
+	 * a local of the same name hides it. */
+	private Node? entryDeclaration(Node expression, Map<string, Node> variables) {
+		if (expression.kind == NK_IDENTIFIER) {
+			if (variables.has(expression.name) || !self.analyzed.funcTable.has(expression.name)) { return null; }
+			Node declaration = self.analyzed.funcTable.get(expression.name);
+			if (declaration.kind != NK_FUNCTION_DECL || declaration.gpu == null) { return null; }
+			return declaration;
+		}
+		if (expression.kind != NK_FIELD_ACCESS_EXPR || expression.obj == null || expression.obj.kind != NK_IDENTIFIER) { return null; }
+		string owner = expression.obj.name;
+		if (variables.has(owner)) { return null; }
+		Node? method = null;
+		if (self.analyzed.isClass(owner)) { method = self.analyzed.classMethod(owner, expression.field); }
+		else if (self.analyzed.isGenericClass(owner)) { method = self.analyzed.genericClassMethod(owner, expression.field); }
+		if (method == null || method.kind != NK_METHOD_DECL || method.gpu == null || method.access != "class") { return null; }
+		return method;
+	}
+
+	/* The key of the entry point an expression names, or "". */
+	public string entryKey(Node? expression, Map<string, Node> variables) {
+		if (expression == null || self.entryDeclaration(expression, variables) == null) { return ""; }
+		if (expression.kind == NK_IDENTIFIER) { return expression.name; }
+		return GpuAnalyzer.callableKey(expression.obj.name, expression.field);
+	}
+
+	/* The shader type of an entry name used as a value, or null. */
+	public Node? entryValueType(Node expression, Map<string, Node> variables) {
+		Node? declaration = self.entryDeclaration(expression, variables);
+		if (declaration == null) { return null; }
+		return SemanticTypeSystem.primitive(self.catalog.shaderTypeForStage(declaration.gpu.kind_));
+	}
+
+	/* The stage of the free entry point a name declares, or "". */
+	private string declaredStage(string name) {
+		if (!self.analyzed.funcTable.has(name)) { return ""; }
+		Node declaration = self.analyzed.funcTable.get(name);
+		if (declaration.kind != NK_FUNCTION_DECL || declaration.gpu == null) { return ""; }
+		return declaration.gpu.kind_;
+	}
+
+	/* ---- recording during ordinary analysis ---- */
+
+	/* A callee whose last parameter is the argument pack. */
+	class bool isTypedCallee(Vector<Node> params) { return params.length > 0 && GpuCallTypes.isArguments(params.get(params.length - 1).type); }
+
+	/* A call that passes a GPUArguments value on: an ordinary call. */
+	class bool isForwarding(Vector<Node> params, Vector<GpuCallArgument> arguments) { return arguments.length > 0 && arguments.length == params.length && GpuCallTypes.isArguments(arguments.get(arguments.length - 1).type); }
+
+	/* The position of the callee's shader parameter: its first
+	 * GPUComputeShader or GPURenderPipeline parameter before the pack, or -1. */
+	class int shaderParameter(Vector<Node> params) {
+		for (int position = 0; position + 1 < params.length; position++) {
+			Node type = params.get(position).type;
+			if (GpuCallTypes.shaderStage(type) == "compute" || (type != null && type.base == GpuCallTypes.renderPipeline())) { return position; }
+		}
+		return -1;
+	}
+
+	/* Record one typed GPU call whose declared arguments the caller checked.
+	 * `callee` names it in diagnostics; `arguments` holds every argument of
+	 * the call. */
+	public void recordCall(Node call, string callee, Vector<Node> params, Vector<GpuCallArgument> arguments) {
+		self.analyzed.recordGpuTypedCall();
+		string key = AstIdentity.key(call);
+		if (self.callKeys.has(key)) { return; }
+		int position = GpuTypedCalls.shaderParameter(params);
+		if (position < 0) {
+			FeDiagnosticSources.fail(f"'{callee}' declares GPUArguments but neither a GPUComputeShader nor a GPURenderPipeline parameter", call.line, call.col);
+			return;
+		}
+		string form = GpuCallTypes.shaderStage(params.get(position).type) == "compute" ? "compute" : "render";
+		GpuPendingCall pending = GpuPendingCall(call, form, params.length - 1);
+		if (position < arguments.length) {
+			pending.shader = arguments.get(position).node;
+			pending.shaderType = arguments.get(position).type;
+		}
+		for (int index = pending.declared; index < arguments.length; index++) { pending.arguments.push(arguments.get(index)); }
+		self.callKeys.put(key, true);
+		self.calls.push(pending);
+	}
+
+	/* Record a written GPURenderPipeline<V, P> for checking. A refinement a
+	 * call's result took (refinedResult) has unpositioned arguments; its
+	 * pairing is checked at that call. */
+	public void recordRefinement(Node typeExpr) {
+		bool positioned = false;
+		for argument in typeExpr.genericArgs() {
+			if (argument.line != 0) { positioned = true; }
+		}
+		if (!positioned) { return; }
+		self.analyzed.recordGpuTypedCall();
+		string key = AstIdentity.key(typeExpr);
+		if (self.refinementKeys.has(key)) { return; }
+		self.refinementKeys.put(key, true);
+		self.refinements.push(typeExpr);
+	}
+
+	/* The refined type of a call returning GPURenderPipeline that passes a
+	 * vertex and a pixel shader by name; any other result unchanged. */
+	public Node? refinedResult(Node call, Node? result, Vector<GpuCallArgument> arguments, Map<string, Node> variables) {
+		if (result == null || result.base != GpuCallTypes.renderPipeline() || result.genericArgs().length > 0) { return result; }
+		if (!self.analyzed.classTable.has(result.base) || self.analyzed.classTable.get(result.base).genericParams().length > 0) { return result; }
+		string vertex = "";
+		string pixel = "";
+		for argument in arguments {
+			string stage = GpuCallTypes.shaderStage(argument.type);
+			if ((stage != "vertex" && stage != "pixel") || argument.node.kind != NK_IDENTIFIER) { continue; }
+			string name = argument.node.name;
+			if (self.declaredStage(name) != stage || variables.has(name)) { continue; }
+			if (stage == "vertex" && vertex.isEmpty()) { vertex = name; }
+			else if (stage == "pixel" && pixel.isEmpty()) { pixel = name; }
+		}
+		if (vertex.isEmpty() || pixel.isEmpty()) { return result; }
+		self.analyzed.recordGpuTypedCall();
+		string key = AstIdentity.key(call);
+		if (!self.pairingKeys.has(key)) {
+			self.pairingKeys.put(key, true);
+			self.pairings.push(GpuPipelinePairing(call, vertex, pixel));
+		}
+		return GpuCallTypes.refined(result, vertex, pixel);
+	}
+
+	/* ---- checks once the entries are classified ---- */
+
+	/* Check every refinement, then every pairing (D23), then every call (D25
+	 * to D29), and leave the plans in the analyzer's program. */
+	public void finish(GpuAnalyzer analyzer, IGpuArgumentRules rules) {
+		for typeExpr in self.refinements { self.checkRefinement(analyzer, rules, typeExpr); }
+		for pairing in self.pairings { self.checkPairing(analyzer, pairing.call, pairing.vertex, pairing.pixel); }
+		Map<string, GpuTypedCallPlan> plans = {};
+		for pending in self.calls {
+			GpuTypedCallPlan? plan = self.checkCall(analyzer, rules, pending);
+			if (plan != null) { plans.put(AstIdentity.key(pending.call), plan); }
+		}
+		analyzer.program.typedCalls = plans;
+	}
+
+	private void checkRefinement(GpuAnalyzer analyzer, IGpuArgumentRules rules, Node typeExpr) {
+		Vector<string>? names = GpuCallTypes.refinementNames(typeExpr);
+		if (names == null || self.declaredStage(names.get(0)) != "vertex" || self.declaredStage(names.get(1)) != "pixel") {
+			analyzer.error(f"'{rules.sourceText(typeExpr)}' must name a '@gpu vertex' function and a '@gpu pixel' function", typeExpr);
+			return;
+		}
+		self.checkPairing(analyzer, typeExpr, names.get(0), names.get(1));
+	}
+
+	/* D23: a pipeline's two stages share one interface struct. */
+	private bool checkPairing(GpuAnalyzer analyzer, Node site, string vertexName, string pixelName) {
+		GpuEntryInfo? vertex = analyzer.program.entry(vertexName);
+		GpuEntryInfo? pixel = analyzer.program.entry(pixelName);
+		if (vertex == null || pixel == null || vertex.interfaceStruct.isEmpty() || pixel.interfaceStruct.isEmpty()) { return false; }
+		if (vertex.interfaceStruct == pixel.interfaceStruct) { return true; }
+		analyzer.error(f"vertex shader '{vertexName}' returns '{vertex.interfaceStruct}' but pixel shader '{pixelName}' takes '{pixel.interfaceStruct}'; a pipeline's stages must share one interface struct", site);
+		return false;
+	}
+
+	private GpuTypedCallPlan? checkCall(GpuAnalyzer analyzer, IGpuArgumentRules rules, GpuPendingCall pending) {
+		Node site = pending.call;
+		Node? shader = pending.shader;
+		if (shader != null) { site = shader; }
+		Vector<GpuEntryInfo> entries = [];
+		Vector<GpuCallParameter> parameters = [];
+		string title = "";
+		if (pending.form == "compute") {
+			Map<string, Node> noLocals = {};
+			string key = self.entryKey(shader, noLocals);
+			GpuEntryInfo? entry = key.isEmpty() ? null : analyzer.program.entry(key);
+			if (entry == null || entry.stage != "compute") {
+				analyzer.error("the kernel of a typed GPU call must be the name of a '@gpu compute' function", site);
+				return null;
+			}
+			if (!entry.valid) { return null; }
+			entries.push(entry);
+			title = entry.name;
+			for parameter in entry.bindings() {
+				GpuCallParameter slot = GpuCallParameter(0, parameter);
+				slot.bind(0, parameter);
+				parameters.push(slot);
+			}
+		} else {
+			Node? shaderType = pending.shaderType;
+			Vector<string>? refinement = null;
+			if (shaderType != null && GpuCallTypes.isRefinement(shaderType, self.analyzed.classTable)) { refinement = GpuCallTypes.refinementNames(shaderType); }
+			if (shaderType == null || refinement == null) {
+				analyzer.error("the shaders of this pipeline are not known here; declare it as 'GPURenderPipeline<vertexFunction, pixelFunction>'", site);
+				return null;
+			}
+			GpuEntryInfo? vertex = analyzer.program.entry(refinement.get(0));
+			GpuEntryInfo? pixel = analyzer.program.entry(refinement.get(1));
+			if (vertex == null || pixel == null || !vertex.valid || !pixel.valid) { return null; }
+			entries.push(vertex);
+			entries.push(pixel);
+			title = rules.sourceText(shaderType);
+			Vector<GpuCallParameter>? render = self.renderParameters(analyzer, vertex, pixel, site);
+			if (render == null) { return null; }
+			parameters = render;
+		}
+		if (pending.arguments.length != parameters.length) {
+			Vector<string> names = [];
+			for slot in parameters { names.push(slot.parameter.name); }
+			string listed = Strings.join(names, ", ");
+			analyzer.error(f"'{title}' expects {parameters.length} GPU arguments ({listed}), got {pending.arguments.length}", pending.call);
+			return null;
+		}
+		Vector<GpuBoundArgument> bindings = [];
+		bool valid = true;
+		for (int index = 0; index < parameters.length; index++) {
+			GpuCallParameter slot = parameters.get(index);
+			GpuBoundArgument? bound = self.bind(analyzer, rules, entries.get(slot.stage), index + 1, slot, pending.arguments.get(index), pending.declared);
+			if (bound == null) {
+				valid = false;
+				continue;
+			}
+			bindings.push(bound);
+		}
+		if (!valid || !self.checkAliasing(analyzer, entries.get(0), parameters, pending)) { return null; }
+		return GpuTypedCallPlan(entries, pending.declared, bindings);
+	}
+
+	/* V's binding parameters in order, then P's whose names V lacks (D27). */
+	private Vector<GpuCallParameter>? renderParameters(GpuAnalyzer analyzer, GpuEntryInfo vertex, GpuEntryInfo pixel, Node site) {
+		Map<string, GpuParameter> pixelByName = {};
+		for parameter in pixel.bindings() { pixelByName.put(parameter.name, parameter); }
+		Map<string, GpuParameter> vertexByName = {};
+		Vector<GpuCallParameter> parameters = [];
+		for parameter in vertex.bindings() {
+			vertexByName.put(parameter.name, parameter);
+			GpuCallParameter slot = GpuCallParameter(0, parameter);
+			slot.bind(0, parameter);
+			if (pixelByName.has(parameter.name)) { slot.bind(1, pixelByName.get(parameter.name)); }
+			parameters.push(slot);
+		}
+		for parameter in pixel.bindings() {
+			if (!vertexByName.has(parameter.name)) {
+				GpuCallParameter slot = GpuCallParameter(1, parameter);
+				slot.bind(1, parameter);
+				parameters.push(slot);
+				continue;
+			}
+			GpuParameter shared = vertexByName.get(parameter.name);
+			if (shared.typeText != parameter.typeText) {
+				analyzer.error(f"parameter '{parameter.name}' has type '{shared.typeText}' in vertex shader '{vertex.name}' and '{parameter.typeText}' in pixel shader '{pixel.name}'; a parameter shared by both stages must have one type", site);
+				return null;
+			}
+		}
+		return parameters;
+	}
+
+	private Node declaredType(GpuEntryInfo entry, GpuParameter parameter) {
+		Node? found = null;
+		for declared in entry.declaration.params() {
+			if (found == null && declared.name == parameter.name) { found = declared.type; }
+		}
+		if (found == null) {
+			fprintf(stderr, "internal compiler error: GPU entry '%s' has no parameter '%s'\n", entry.name, parameter.name);
+			exit(1);
+		}
+		return found;
+	}
+
+	/* Match one binding argument against its parameter (the table of section 2.10). */
+	private GpuBoundArgument? bind(GpuAnalyzer analyzer, IGpuArgumentRules rules, GpuEntryInfo entry, int number, GpuCallParameter slot, GpuCallArgument argument, int declaredCount) {
+		GpuParameter parameter = slot.parameter;
+		Node declared = self.declaredType(entry, parameter);
+		int position = number - 1 + declaredCount;
+		Node? argumentType = argument.type;
+		if (parameter.role == "uniform") {
+			if (argumentType == null || rules.compatible(declared, argumentType)) { return GpuBoundArgument(position, "uniform", declared, slot.targetStages, slot.targetParameters, 0); }
+			self.mismatch(analyzer, rules, entry, number, parameter, rules.sourceText(declared), argumentType, argument.node);
+			return null;
+		}
+		GeneratedGpuResourceRow? found = self.catalog.resource(parameter.resource);
+		if (found == null) {
+			fprintf(stderr, "internal compiler error: GPU resource '%s' has no row\n", parameter.resource);
+			exit(1);
+		}
+		GeneratedGpuResourceRow row = found;
+		string expected = row.binds;
+		if (parameter.kind == "buffer") { expected = row.binds + "<" + analyzer.typeText(analyzer.resolveAlias(declared).genericArgs().get(0)) + ">"; }
+		if (argumentType == null) {
+			self.mismatch(analyzer, rules, entry, number, parameter, expected, null, argument.node);
+			return null;
+		}
+		Node actual = argumentType;
+		Node? canonical = SemanticTypeSystem.resolveTypedefType(actual, self.analyzed.typedefTable);
+		if (parameter.kind == "buffer") {
+			if (canonical != null && canonical.base == row.binds && canonical.genericArgs().length == 1) {
+				GpuType? element = analyzer.valueType(canonical.genericArgs().get(0), true);
+				if (element != null && element.equals(parameter.type) && !canonical.isNullable && !canonical.isArray) { return GpuBoundArgument(position, "buffer", actual, slot.targetStages, slot.targetParameters, 0); }
+			}
+			Node erased = SemanticTypeSystem.primitive(self.catalog.typedCallName("erased_buffer"));
+			erased.pointerDepth = 1;
+			if (canonical != null && self.analyzed.interfaceTable.has(erased.base) && canonical.base != row.binds && rules.compatible(erased, actual)) {
+				return GpuBoundArgument(position, "erased", erased, slot.targetStages, slot.targetParameters, analyzer.layout.sizeAlign(parameter.type).size);
+			}
+			self.mismatch(analyzer, rules, entry, number, parameter, expected, actual, argument.node);
+			return null;
+		}
+		Node reference = SemanticTypeSystem.primitive(row.binds);
+		reference.pointerDepth = 1;
+		if ((self.analyzed.isClass(row.binds) || self.analyzed.isGenericClass(row.binds)) && canonical != null && !canonical.isNullable && rules.compatible(reference, actual)) {
+			string form = (parameter.kind == "sampled" || parameter.kind == "sampler") ? parameter.kind : "texture";
+			return GpuBoundArgument(position, form, actual, slot.targetStages, slot.targetParameters, 0);
+		}
+		self.mismatch(analyzer, rules, entry, number, parameter, row.binds, actual, argument.node);
+		return null;
+	}
+
+	/* D28's mismatch form: `number` counts the binding arguments from 1. */
+	private void mismatch(GpuAnalyzer analyzer, IGpuArgumentRules rules, GpuEntryInfo entry, int number, GpuParameter parameter, string expected, Node? argumentType, Node argument) {
+		string actual = argumentType == null ? "unknown" : rules.sourceText(argumentType);
+		analyzer.error(f"GPU argument {number} of '{entry.name}' ('{parameter.name}') must be '{expected}', got '{actual}'", argument);
+	}
+
+	/* The spelling of a local or field argument (`self`, `a.b.c`), or "" for
+	 * any other expression (D29). */
+	class string storageText(Node? expression) {
+		if (expression == null) { return ""; }
+		if (expression.kind == NK_IDENTIFIER) { return expression.name; }
+		if (expression.kind == NK_SELF_EXPR) { return "self"; }
+		if (expression.kind == NK_FIELD_ACCESS_EXPR) {
+			string receiver = GpuTypedCalls.storageText(expression.obj);
+			return receiver.isEmpty() ? "" : receiver + "." + expression.field;
+		}
+		return "";
+	}
+
+	/* D29: one local or field bound to a ReadWriteBuffer and to another
+	 * parameter, reported at the later argument. */
+	private bool checkAliasing(GpuAnalyzer analyzer, GpuEntryInfo entry, Vector<GpuCallParameter> parameters, GpuPendingCall pending) {
+		Vector<string> spelled = [];
+		for argument in pending.arguments { spelled.push(GpuTypedCalls.storageText(argument.node)); }
+		for (int later = 0; later < parameters.length; later++) {
+			GpuParameter parameter = parameters.get(later).parameter;
+			if (spelled.get(later).isEmpty() || parameter.role != "resource") { continue; }
+			for (int earlier = 0; earlier < later; earlier++) {
+				GpuParameter other = parameters.get(earlier).parameter;
+				if (spelled.get(earlier) != spelled.get(later) || other.role != "resource") { continue; }
+				bool otherWritable = other.kind == "buffer" && other.access == "readwrite";
+				bool parameterWritable = parameter.kind == "buffer" && parameter.access == "readwrite";
+				if (!otherWritable && !parameterWritable) { continue; }
+				GpuParameter first = otherWritable ? other : parameter;
+				GpuParameter second = otherWritable ? parameter : other;
+				analyzer.error(f"'{spelled.get(later)}' is bound to ReadWriteBuffer '{first.name}' and to '{second.name}' of '{entry.name}' in one call", pending.arguments.get(later).node);
+				return false;
+			}
+		}
+		return true;
 	}
 }

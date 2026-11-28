@@ -11,6 +11,7 @@ from types import MappingProxyType
 from typing import Protocol
 
 from src.compiler.python.analyzer.types import NumericLiteralSemantics, TypeIdentity
+from src.compiler.python.backend.gpu_shaders import GpuShaderEmitters, GpuTargetError
 from src.compiler.python.backend.runtime_state import RuntimeUnitState
 from src.compiler.python.ir.lowering.lowerer import IRLowerer
 from src.compiler.python.ir.lowering.session import ModuleLoweringFacts
@@ -929,7 +930,18 @@ class CompilationPipeline:
             declarations_elsewhere=declarations_elsewhere,
             native_defines=native_defines,
             gpu_unchecked=options.gpu_unchecked,
+            gpu_payloads=self.gpu_payloads(options),
         )
+
+    @staticmethod
+    def gpu_payloads(options: CompilerOptions) -> tuple[tuple[str, ...], tuple[str, ...], bool]:
+        """(targets, runtime targets, metallib) of --gpu-target and --gpu-metallib for this compile."""
+        platform = None if options.freestanding else PackageTarget.parse(options.target).operating_system
+        try:
+            targets, runtime = GpuShaderEmitters.selection(options.gpu_target, platform, options.gpu_metallib)
+        except GpuTargetError as error:
+            raise CodegenError(str(error)) from error
+        return targets, runtime, options.gpu_metallib
 
     @staticmethod
     def _add_native_realtime_externals(module, analyzed) -> None:

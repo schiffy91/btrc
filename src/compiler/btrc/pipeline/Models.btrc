@@ -106,6 +106,10 @@ class BtrccOptions {
 	public string irDump = "";
 	/* --gpu-unchecked: Stage 4 lowers no GPU bounds guards. */
 	public bool gpuUnchecked = false;
+	/* --gpu-target and --gpu-metallib: the shader payloads Stage 6 embeds
+	 * (gpu-native.md 4.2); `auto` selects from the compile target's platform. */
+	public string gpuTarget = "auto";
+	public bool gpuMetallib = false;
 	public bool useCache = true;
 	/* --build-package PKG_DIR: compile that package into the archive -o names. */
 	public bool buildPackageGiven = false;

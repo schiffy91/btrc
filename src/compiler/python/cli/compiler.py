@@ -20,6 +20,8 @@ from ..application.results import (
     CompilerOutput,
     CompilerResult,
 )
+from ..backend.gpu_shaders import GpuShaderEmitters, GpuTargetError
+from ..frontend.packages import PackageTarget
 
 
 class CompilerCommand:
@@ -114,6 +116,18 @@ class CompilerCommand:
             "--gpu-unchecked",
             action="store_true",
             help="Lower no bounds guards in GPU code; out-of-range access is then undefined",
+        )
+        parser.add_argument(
+            "--gpu-target",
+            action="append",
+            metavar="LIST",
+            help="Shader payloads to embed: a comma-separated subset of msl, spirv, ptx and wgsl, "
+            "or auto (default: the target platform's backends)",
+        )
+        parser.add_argument(
+            "--gpu-metallib",
+            action="store_true",
+            help="With msl: embed each MSL payload compiled by xcrun metal and metallib",
         )
         parser.add_argument(
             "--no-stdlib",
@@ -248,6 +262,20 @@ class CompilerCommand:
             raise SystemExit(1)
         return selected
 
+    def _selected_gpu_target(self, requested: list[str] | None, target: str, freestanding: bool, metallib: bool) -> str:
+        """The --gpu-target value, checked against the payload targets before any input is read."""
+        if requested is not None and len(requested) > 1:
+            print("error: --gpu-target may be specified only once", file=self._diagnostics.stderr)
+            raise SystemExit(1)
+        selected = requested[0] if requested else GpuShaderEmitters.AUTO
+        platform = None if freestanding else PackageTarget.parse(target).operating_system
+        try:
+            GpuShaderEmitters.selection(selected, platform, metallib)
+        except GpuTargetError as error:
+            print(f"error: {error}", file=self._diagnostics.stderr)
+            raise SystemExit(1) from None
+        return selected
+
     def run(self, argv: Sequence[str] | None = None) -> int:
         self._configure_process()
         parser = self.argument_parser()
@@ -279,6 +307,7 @@ class CompilerCommand:
         if args.jobs is not None and not 1 <= args.jobs <= 64:
             parser.error("--jobs requires a worker count from 1 to 64")
         target = self._selected_target(args.target)
+        gpu_target = self._selected_gpu_target(args.gpu_target, target, args.freestanding, args.gpu_metallib)
 
         output = self._requested_output(args)
         out_path = None if output is not CompilerOutput.C else self._file_io.output_path(args.input, args.output)
@@ -304,6 +333,8 @@ class CompilerCommand:
             module_jobs=args.jobs or ForkedModuleUnitWorkers.suggested_count(),
             target=target,
             gpu_unchecked=args.gpu_unchecked,
+            gpu_target=gpu_target,
+            gpu_metallib=args.gpu_metallib,
         )
 
         result = self.compiler.compile(input_source, args.input, options)

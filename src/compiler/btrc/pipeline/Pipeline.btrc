@@ -12,6 +12,7 @@ import ../frontend/NativeImports.btrc;
 import ../frontend/Resolver.btrc;
 import ../frontend/Visibility.btrc;
 import ../parser/SourceMacros.btrc;
+import ../ir/gpu/Shaders.btrc;
 import ../ir/Stage.btrc;
 import ./Models.btrc;
 import ./ModuleUnits.btrc;
@@ -550,6 +551,8 @@ class CompilerPipeline {
 	/* The last resolve's native bindings, read and digested but not imported. */
 	private FeNativeDeclarationImporter? pendingNatives = null;
 	private IWorkerPoolFactory? workerPools = null;
+	/* --gpu-metallib: compiles MSL payloads; only the macOS host composes one. */
+	private GpuMetallibCompiler? gpuMetallibCompiler = null;
 	private SourceMacroRules? macroRulesValue = null;
 	private Vector<FeConditionalEnvironment>? targetEnvironmentsValue = null;
 
@@ -574,6 +577,9 @@ class CompilerPipeline {
 
 	/* Starts module-unit worker processes; null lowers every group here. */
 	public void setWorkerPools(IWorkerPoolFactory? pools) { self.workerPools = pools; }
+
+	/* Compiles MSL payloads for --gpu-metallib; null where the host cannot run xcrun. */
+	public void setGpuMetallibCompiler(GpuMetallibCompiler? compiler) { self.gpuMetallibCompiler = compiler; }
 
 	/* A lexer or parser diagnostic ("<message> at <line>:<col>") at its own
 	 * file's position. */
@@ -900,6 +906,19 @@ class CompilerPipeline {
 		if (options.runDce && !options.stdlibStrict && !usesArchive) { analyzer.configureStdlibBodies(StdlibReachability.classify(program.declarations(), self.hostedAbi)); }
 		Analyzed analyzed = analyzer.analyze(program, self.hostedAbi);
 		BtrccPhaseTimer.mark("analyze");
+		/* The shader payloads --gpu-target and --gpu-metallib select for the
+		 * compile target's platform (section 4.2); the driver already refused
+		 * an invalid selection before reading any input. */
+		Vector<string> noTargets = [];
+		Vector<string> noRuntimeTargets = [];
+		GpuTargetSelection gpuPayloads = GpuTargetSelection(noTargets, noRuntimeTargets);
+		string gpuFailure = "";
+		try {
+			gpuPayloads = GpuShaderEmitters.selection(options.gpuTarget, packages.linkPlan.target.operatingSystem, options.gpuMetallib);
+		} catch (string error) {
+			gpuFailure = error;
+		}
+		if (!gpuFailure.isEmpty()) { return self.failure("error: " + gpuFailure); }
 		if (records != null) {
 			records.persist();
 			BtrccPhaseTimer.mark(f"a-records-stored(replayed={records.replayed},journaled={records.journaled})");
@@ -910,6 +929,9 @@ class CompilerPipeline {
 			Map<string, bool>? stdlibKeys = options.runDce ? StdlibReachability.classify(program.declarations(), self.hostedAbi) : null;
 			ModuleUnitProgram unitProgram = ModuleUnitProgram(program, analyzed, analyzer, self.hostedAbi, runtimeHelpers, resolved, sourcePath, stdlibKeys, packages.linkPlan.target.label());
 			unitProgram.nativeDefines = packages.linkPlan.preprocessorDefinitions();
+			unitProgram.gpuPayloads = gpuPayloads;
+			unitProgram.gpuMetallib = options.gpuMetallib;
+			unitProgram.gpuMetallibCompiler = self.gpuMetallibCompiler;
 			if (interfaces != null) {
 				unitProgram.interfaceDigest = interfaces.digest;
 				unitProgram.scopedInterfaces = interfaces.scopedDigests;
@@ -956,6 +978,7 @@ class CompilerPipeline {
 		lowerer.setNativeDefines(packages.linkPlan.preprocessorDefinitions());
 		lowerer.setDebug(options.debug);
 		lowerer.setGpuUnchecked(options.gpuUnchecked);
+		lowerer.setGpuPayloads(gpuPayloads.targets, gpuPayloads.runtimeTargets, options.gpuMetallib);
 		IRModule module = lowerer.lower(program);
 		module.debug = options.debug;
 		if (options.debug && !options.outputPath.isEmpty()) { module.debugCfile = FeCanonicalPath.absolute(options.outputPath); }
@@ -1049,6 +1072,7 @@ class CompilerPipeline {
 		}
 		packages.linkPlan.retainedRuntimeHelpers = module.runtimeHelperNames;
 		CEmitter emitter = CEmitter();
+		emitter.useMetallibCompiler(self.gpuMetallibCompiler);
 		for name in module.nativeUnits.keys() {
 			IRModule unit = module.nativeUnits.get(name);
 			if ((unit.language != "objective-c" && unit.language != "c++") || unit.nativeUnits.length > 0) { throw "native adapter must be a standalone Objective-C or C++ unit"; }

@@ -18,6 +18,7 @@ from src.compiler.python.analyzer.types import (
     TypeSystem,
 )
 from src.compiler.python.frontend.native_imports import NativeHeaderSource
+from src.compiler.python.analyzer.gpu import GpuCallTypes
 from src.compiler.python.gpu.catalog import GpuCatalog, GpuCpuOperation, GpuType
 from src.compiler.python.ir.nodes import (
     CType,
@@ -363,6 +364,13 @@ class CTypeLowerer:
         elif GpuCatalog.shared().is_cpu_value_name(base) and not type_expr.generic_args:
             self._session.require_helper("__btrc_gpu_value_types")
             c_type = GpuCatalog.shared().cpu_c_type(base)
+        elif GpuCatalog.shared().call_type(base) is not None and not type_expr.generic_args:
+            # GPUComputeShader and its siblings, and GPUArguments (gpu-native.md 2.10).
+            self._session.uses_gpu_driver = True
+            c_type = GpuCatalog.shared().call_type(base).c
+        elif GpuCallTypes.is_refinement(type_expr, self._analyzed.class_table):
+            # A shader refinement lowers to the one C type of its class.
+            return self.render(GpuCallTypes.erased(type_expr))
         elif base == "Tuple" or base.startswith("("):
             c_type = (
                 self._identity.generic_symbol("Tuple", type_expr.generic_args)

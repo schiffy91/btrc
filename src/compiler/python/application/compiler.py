@@ -246,6 +246,8 @@ class Compiler:
                     "units_prefix": options.units_prefix,
                     "module_units": options.module_units,
                     "gpu_unchecked": options.gpu_unchecked,
+                    "gpu_target": options.gpu_target,
+                    "gpu_metallib": options.gpu_metallib,
                     "unit_lines": os.environ.get("BTRC_UNIT_LINES", "40000")
                     if options.units_prefix is not None
                     else None,

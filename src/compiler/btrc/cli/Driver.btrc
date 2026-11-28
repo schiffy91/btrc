@@ -23,6 +23,7 @@ import Library.Core.Text.Strings;
 
 import ../Compiler.btrc;
 import ../artifacts/PackageArchive.btrc;
+import ../ir/gpu/Shaders.btrc;
 import ../frontend/Timing.btrc;
 import ../frontend/Packages.btrc;
 import ../frontend/Models.btrc;
@@ -184,6 +185,8 @@ class BtrccRuntimePaths {
 class BtrccCommandLine {
 	private Vector<string> arguments;
 	private bool targetRepeated = false;
+	private bool gpuTargetGiven = false;
+	private bool gpuTargetRepeated = false;
 
 	public BtrccCommandLine(int argc, char** argv) {
 		self.arguments = [];
@@ -198,7 +201,7 @@ class BtrccCommandLine {
 
 	public string argument(int index) { return self.arguments.get(index); }
 
-	public string usage() { return "usage: btrcc [--strict-imports | --relaxed-imports] " + "[--no-stdlib] [--stdlib-strict] [--no-dce] [--no-cache] [--target OS-ARCH[-ENV]] " + "[--emit-link-plan PATH] [--emit-units PREFIX [--module-units [--jobs N]]] [--emit-c | --emit-ir | --emit-optimized-ir | --emit-gpu-ir] [--gpu-unchecked] [--debug] [--package-archive DIR]... [-o PATH] [--] <file.btrc>\n" + "       btrcc --build-package PKG_DIR -o DIR [--target OS-ARCH[-ENV]]\n" + "       btrcc --stdlib-dir\n\n" + "Strict imports are the default; --strict-imports explicitly " + "asserts that mode.\n" + "--relaxed-imports enables legacy implicit cross-file visibility " + "and stdlib composition.\n" + "--no-stdlib disables relaxed stdlib composition; explicit " + "imports still resolve.\n" + "--stdlib-strict checks all imported stdlib bodies, including unused functions and methods.\n" + "--emit-gpu-ir prints the canonical GPU IR of the program's entry points and stops.\n" + "--gpu-unchecked lowers no bounds guards in GPU code; out-of-range access is then undefined.\n" + "--target compiles for one of " + Strings.join(FePackageTarget.labels(), ", ") + " (x64 and arm64 are accepted architecture aliases; default: this host)."; }
+	public string usage() { return "usage: btrcc [--strict-imports | --relaxed-imports] " + "[--no-stdlib] [--stdlib-strict] [--no-dce] [--no-cache] [--target OS-ARCH[-ENV]] " + "[--emit-link-plan PATH] [--emit-units PREFIX [--module-units [--jobs N]]] [--emit-c | --emit-ir | --emit-optimized-ir | --emit-gpu-ir] [--gpu-unchecked] [--gpu-target LIST] [--gpu-metallib] [--debug] [--package-archive DIR]... [-o PATH] [--] <file.btrc>\n" + "       btrcc --build-package PKG_DIR -o DIR [--target OS-ARCH[-ENV]]\n" + "       btrcc --stdlib-dir\n\n" + "Strict imports are the default; --strict-imports explicitly " + "asserts that mode.\n" + "--relaxed-imports enables legacy implicit cross-file visibility " + "and stdlib composition.\n" + "--no-stdlib disables relaxed stdlib composition; explicit " + "imports still resolve.\n" + "--stdlib-strict checks all imported stdlib bodies, including unused functions and methods.\n" + "--emit-gpu-ir prints the canonical GPU IR of the program's entry points and stops.\n" + "--gpu-unchecked lowers no bounds guards in GPU code; out-of-range access is then undefined.\n" + "--gpu-target embeds the shader payloads of a comma-separated subset of msl, spirv, ptx and wgsl, or auto (default: the target platform's backends).\n" + "--gpu-metallib with msl embeds each MSL payload compiled by xcrun metal and metallib.\n" + "--target compiles for one of " + Strings.join(FePackageTarget.labels(), ", ") + " (x64 and arm64 are accepted architecture aliases; default: this host)."; }
 
 	/* Select the target after the argument errors and before any input is
 	 * read: the canonical label --target names, else the host's. Returns
@@ -213,6 +216,19 @@ class BtrccCommandLine {
 		}
 		try {
 			options.target = FePackageTarget.parse(options.target).label();
+		} catch (string error) {
+			return error;
+		}
+		return "";
+	}
+
+	/* Check --gpu-target and --gpu-metallib against the payload targets once
+	 * the compile target is selected and before any input is read, as the
+	 * reference CLI does. Returns the shared message, or "". */
+	public string selectGpuTarget(BtrccOptions options) {
+		if (self.gpuTargetRepeated) { return "--gpu-target may be specified only once"; }
+		try {
+			GpuShaderEmitters.selection(options.gpuTarget, FePackageTarget.parse(options.target).operatingSystem, options.gpuMetallib);
 		} catch (string error) {
 			return error;
 		}
@@ -278,6 +294,17 @@ class BtrccCommandLine {
 				options.debug = true;
 			} else if (option == "--gpu-unchecked") {
 				options.gpuUnchecked = true;
+			} else if (option == "--gpu-target") {
+				index++;
+				if (index >= self.arguments.length) {
+					return self.invalid(options, "--gpu-target requires LIST");
+				}
+				/* A repeat is refused once the target is selected, as in the reference CLI. */
+				if (self.gpuTargetGiven) { self.gpuTargetRepeated = true; }
+				self.gpuTargetGiven = true;
+				options.gpuTarget = self.arguments.get(index);
+			} else if (option == "--gpu-metallib") {
+				options.gpuMetallib = true;
 			} else if (option == "--emit-c") {
 				if (!options.irDump.isEmpty()) {
 					return self.invalid(options, "--emit-c cannot be combined with --emit-ir, --emit-optimized-ir or --emit-gpu-ir");
@@ -2134,10 +2161,12 @@ class BtrccDriver {
 	private FeNativeHeaderReader nativeHeaderReader;
 	private ISHA256Digest? artifactDigestProvider;
 	private IWorkerPoolFactory? workerPools;
+	private GpuMetallibCompiler? gpuMetallibCompiler;
 
-	/* Host capabilities: the native header reader, an SDK digest and, where
-	 * the host can fork, module-unit worker processes. */
-	public BtrccDriver(int argc, char** argv, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, ISHA256Digest? artifactDigestProvider = null, IWorkerPoolFactory? workerPools = null) {
+	/* Host capabilities: the native header reader, an SDK digest, where the
+	 * host can fork, module-unit worker processes, and where it can run
+	 * Xcode's tools, the --gpu-metallib compiler. */
+	public BtrccDriver(int argc, char** argv, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, ISHA256Digest? artifactDigestProvider = null, IWorkerPoolFactory? workerPools = null, GpuMetallibCompiler? gpuMetallibCompiler = null) {
 		self.commandLine = BtrccCommandLine(argc, argv);
 		self.output = BtrccOutput(stdout);
 		self.sourceFiles = FeSourceFileReader();
@@ -2145,6 +2174,7 @@ class BtrccDriver {
 		self.nativeHeaderReader = nativeHeaderReader;
 		self.artifactDigestProvider = artifactDigestProvider;
 		self.workerPools = workerPools;
+		self.gpuMetallibCompiler = gpuMetallibCompiler;
 	}
 
 	private int fail(string diagnostic) {
@@ -2174,6 +2204,12 @@ class BtrccDriver {
 			string targetDiagnostic = self.commandLine.selectTarget(options);
 			if (!targetDiagnostic.isEmpty()) {
 				fprintf(stderr, "error: %s\n", targetDiagnostic);
+				return 1;
+			}
+			/* A package build embeds the payloads `auto` selects. */
+			string gpuDiagnostic = options.buildPackageGiven ? "" : self.commandLine.selectGpuTarget(options);
+			if (!gpuDiagnostic.isEmpty()) {
+				fprintf(stderr, "error: %s\n", gpuDiagnostic);
 				return 1;
 			}
 		}
@@ -2224,7 +2260,7 @@ class BtrccDriver {
 			cache = artifacts;
 			directiveCache = artifacts.directiveCache();
 		}
-		Compiler compiler = Compiler(grammar, dataPaths.stdlib, self.sourceFiles, self.nativeHeaderReader, cache, directiveCache, self.workerPools, packageArchive);
+		Compiler compiler = Compiler(grammar, dataPaths.stdlib, self.sourceFiles, self.nativeHeaderReader, cache, directiveCache, self.workerPools, packageArchive, self.gpuMetallibCompiler);
 		BtrccCompilationResult result = compiler.compile(source, sourcePath, options);
 		if (!result.success) {
 			fprintf(stderr, "%s\n", result.diagnostic);

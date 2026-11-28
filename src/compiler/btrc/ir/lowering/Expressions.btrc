@@ -16,6 +16,7 @@ import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Literals.btrc;
 import ../../syntax/Types.btrc;
+import ../gpu/Pipeline.btrc;
 import ../Model.btrc;
 import ./Aggregates.btrc;
 import ./Assignments.btrc;
@@ -60,8 +61,9 @@ class ExpressionLowerer {
 	private CallLowerer calls;
 	private StringLowerer strings;
 	private ConcurrencyLowerer concurrency;
+	private GpuLowerer gpu;
 
-	public ExpressionLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry declarations, OperatorSemantics operators, ExpressionTypeResolver expressionTypes, ManagedValueSemantics managedValues, CycleSemantics cycles, CallableValueSemantics callableValues, CallableBoundaryPolicy callableBoundaries, CallableValueLowerer callableLowering, AssignmentLowerer assignments, LoweringContext context, OwnershipOperandPlanner operandPlanner, OwnershipSemantics ownershipSemantics, CallOwnershipLowerer callOwnership, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, AggregateValueLowerer aggregateValues, CTypeLowerer cTypes, CallTargetResolver callTargets, CallLowerer calls, StringLowerer strings, ConcurrencyLowerer concurrency) {
+	public ExpressionLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry declarations, OperatorSemantics operators, ExpressionTypeResolver expressionTypes, ManagedValueSemantics managedValues, CycleSemantics cycles, CallableValueSemantics callableValues, CallableBoundaryPolicy callableBoundaries, CallableValueLowerer callableLowering, AssignmentLowerer assignments, LoweringContext context, OwnershipOperandPlanner operandPlanner, OwnershipSemantics ownershipSemantics, CallOwnershipLowerer callOwnership, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, AggregateValueLowerer aggregateValues, CTypeLowerer cTypes, CallTargetResolver callTargets, CallLowerer calls, StringLowerer strings, ConcurrencyLowerer concurrency, GpuLowerer gpu) {
 		self.analyzed = analyzed; self.operators = operators;
 		self.hostedAbi = hostedAbi;
 		self.declarations = declarations;
@@ -78,6 +80,7 @@ class ExpressionLowerer {
 		self.cTypes = cTypes; self.callTargets = callTargets;
 		self.calls = calls; self.strings = strings;
 		self.concurrency = concurrency;
+		self.gpu = gpu;
 	}
 
 	private Node? classStaticField(Node? projection) {
@@ -1016,6 +1019,9 @@ class ExpressionLowerer {
 				if (owner != "") { owner = owner + "_"; }
 				return IRNode.variable(owner + node.name);
 			}
+			/* An entry point's name is its descriptor's address (gpu-native.md 4.3). */
+			IRNode? shader = self.gpu.entryValue(node, varTypes);
+			if (shader != null) { return shader; }
 			if (self.analyzed.funcTable.has(node.name) && !varTypes.has(node.name)) {
 				return IRNode.functionReference(self.declarations.sourceFunctionSymbol(node.name));
 			}
@@ -2921,6 +2927,9 @@ class ExpressionLowerer {
 	}
 
 	public IRNode lowerFieldAccessCore(Node node, Map<string, Node> varTypes, CallableFlowState callableFlow) {
+		/* `Class.entry` names a static entry point: its descriptor's address. */
+		IRNode? shader = self.gpu.entryValue(node, varTypes);
+		if (shader != null) { return shader; }
 		bool lexicalReceiver = node.obj != null && node.obj.kind == NK_IDENTIFIER && varTypes.has(node.obj.name);
 		if (node.obj != null && node.obj.kind == NK_IDENTIFIER && !lexicalReceiver && node.obj.name == "MemoryOrder") {
 			string suffix = "relaxed";

@@ -11,7 +11,7 @@ without consulting the source AST or checking anything again.
 from __future__ import annotations
 
 import struct
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, ClassVar
 
 from src.compiler.python.gpu.catalog import GpuCatalog, GpuCpuOperation, GpuType
@@ -251,6 +251,8 @@ class GpuProgram:
     entries: list[GpuEntryInfo] = field(default_factory=list)
     functions: dict[str, GpuFunctionInfo] = field(default_factory=dict)
     structs: dict[str, GpuStructInfo] = field(default_factory=dict)
+    # The plan of each valid typed GPU call, by id() of its CallExpr.
+    typed_calls: dict[int, GpuTypedCallPlan] = field(default_factory=dict)
 
     def entry(self, key: str) -> GpuEntryInfo | None:
         return next((entry for entry in self.entries if entry.key == key), None)
@@ -543,6 +545,7 @@ class GpuAnalyzer:
         self._class_files: dict[str, str | None] = {}
         self._in_progress: list[str] = []
         self._function_names: set[str] = set()
+        self.typed_calls = GpuTypedCalls(self)
 
     # ---- discovery -----------------------------------------------------
 
@@ -585,6 +588,7 @@ class GpuAnalyzer:
             with self.session.source(source_file):
                 GpuBodyTyper(self, entry, None).type_entry()
                 self._finish_entry(entry)
+        self.typed_calls.finish()
         return self.program
 
     # ---- diagnostics ---------------------------------------------------
@@ -1223,15 +1227,6 @@ class GpuAnalyzer:
         self._in_progress.pop()
         self.program.functions[key] = info
         return info if info.valid else None
-
-    # ---- typed GPU calls (section 2.10) --------------------------------
-
-    def entry_stage(self, name: str) -> str:
-        """The stage of the entry point a name denotes, or ""."""
-        declaration = self.index.function_table.get(name)
-        if isinstance(declaration, FunctionDecl) and declaration.gpu is not None:
-            return declaration.gpu.kind
-        return ""
 
 
 class GpuBodyTyper:
@@ -2598,3 +2593,525 @@ class GpuBodyTyper:
     def constructor_error(self, name: str, arguments: list[GpuNode], call) -> None:
         types = ", ".join(f"'{self.catalog.type_name(argument.type)}'" for argument in arguments)
         self.error(f"no constructor '{name}' takes ({types})", call)
+
+
+class GpuCallTypes:
+    """The built-in types of typed GPU calls and the shader refinement (section 2.10).
+
+    ``GPUComputeShader``, ``GPUVertexShader`` and ``GPUPixelShader`` are the
+    types of entry names; ``GPUArguments`` is the argument pack. Each lowers
+    to the C type in its ``gpu.toml`` row. ``GPURenderPipeline<V, P>`` is a
+    shader refinement of the Library.GPU class of that name: two entry names
+    as type arguments, checked by ``GpuTypedCalls`` and erased in C.
+    """
+
+    SHADER_RECORD: ClassVar[str] = "BtrcGpuShaderDescriptor"
+    ARGUMENTS_RECORD: ClassVar[str] = "BtrcGpuArguments"
+    ARGUMENTS: ClassVar[str] = "GPUArguments"
+
+    @staticmethod
+    def _plain(type_expr) -> bool:
+        return bool(
+            type_expr is not None
+            and not type_expr.generic_args
+            and not type_expr.pointer_depth
+            and not type_expr.is_array
+            and not type_expr.is_nullable
+        )
+
+    @classmethod
+    def call_type(cls, type_expr):
+        """The ``call_types`` row a plain type names, or None."""
+        if not cls._plain(type_expr):
+            return None
+        return GpuCatalog.shared().call_type(type_expr.base)
+
+    @classmethod
+    def shader_stage(cls, type_expr) -> str:
+        """The entry stage a shader type names, or ""."""
+        row = cls.call_type(type_expr)
+        return row.stage if row is not None else ""
+
+    @classmethod
+    def is_arguments(cls, type_expr) -> bool:
+        return cls._plain(type_expr) and type_expr.base == cls.ARGUMENTS
+
+    @staticmethod
+    def render_pipeline() -> str:
+        return GpuCatalog.shared().typed_call_name("render_pipeline")
+
+    @classmethod
+    def is_refinement(cls, type_expr, class_table) -> bool:
+        """A type argument list on the non-generic GPURenderPipeline class."""
+        if type_expr is None or type_expr.base != cls.render_pipeline() or not type_expr.generic_args:
+            return False
+        declaration = class_table.get(type_expr.base)
+        return declaration is not None and not declaration.generic_params
+
+    @staticmethod
+    def refinement_names(type_expr) -> tuple[str, str] | None:
+        """The vertex and pixel entry names a well-formed refinement spells."""
+        arguments = type_expr.generic_args
+        if len(arguments) != 2 or any(
+            argument.generic_args or argument.pointer_depth or argument.is_array or argument.is_nullable
+            for argument in arguments
+        ):
+            return None
+        return arguments[0].base, arguments[1].base
+
+    @classmethod
+    def refined(cls, type_expr, vertex: str, pixel: str):
+        return replace(type_expr, generic_args=[TypeExpr(base=vertex), TypeExpr(base=pixel)])
+
+    @staticmethod
+    def erased(type_expr):
+        """The plain class type a refinement lowers to."""
+        return replace(type_expr, generic_args=[])
+
+    @classmethod
+    def refinement_compatible(cls, target, source, class_table) -> bool | None:
+        """A refined type converts to the plain type and to an identical refinement only.
+
+        None when neither type is a refinement.
+        """
+        target_refined = cls.is_refinement(target, class_table)
+        source_refined = cls.is_refinement(source, class_table)
+        if not (target_refined or source_refined):
+            return None
+        if target.base != source.base or target.pointer_depth != source.pointer_depth:
+            return False
+        if not target_refined:
+            return True
+        if not source_refined:
+            return False
+        return cls.refinement_names(target) == cls.refinement_names(source) is not None
+
+    @classmethod
+    def c_record_compatible(cls, target, source) -> bool:
+        """A shader value is the driver's descriptor pointer, and a pack the driver's record.
+
+        This is the one conversion out of the call types, for Library.GPU's
+        binding of btrc_gpu_driver.h: ``GPUComputeShader`` to ``const
+        BtrcGpuShaderDescriptor*`` and ``GPUArguments*`` to ``const
+        BtrcGpuArguments*``.
+        """
+        if source is None or target is None or source.generic_args or source.is_array or source.is_nullable:
+            return False
+        row = GpuCatalog.shared().call_type(source.base)
+        if row is None or target.generic_args or target.is_array:
+            return False
+        record = row.c.removeprefix("const ").removesuffix("*")
+        depth = source.pointer_depth + (1 if row.c.endswith("*") else 0)
+        return target.base == record and target.pointer_depth == depth
+
+
+@dataclass(frozen=True)
+class GpuBoundArgument:
+    """One binding argument of a typed GPU call and the parameters it binds.
+
+    ``form`` is "uniform", "buffer" (a ``GPUBuffer<T>``), "erased" (an
+    ``IGPUBuffer``, element size checked at run time), "texture", "sampled"
+    (a texture that also supplies its sampler) or "sampler". ``targets`` are
+    (stage position, entry parameter) pairs: position 0 is the compute or
+    vertex entry, 1 the pixel entry. ``parameter_type`` is the type Stage 4
+    evaluates the argument as.
+    """
+
+    position: int
+    form: str
+    parameter_type: TypeExpr
+    targets: tuple[tuple[int, GpuParameter], ...]
+    element_size: int = 0
+
+
+@dataclass(frozen=True)
+class GpuTypedCallPlan:
+    """How Stage 4 packs one typed GPU call into its ``GPUArguments`` (section 4.3)."""
+
+    entries: tuple[GpuEntryInfo, ...]
+    # The call arguments before the binding arguments.
+    declared: int
+    bindings: tuple[GpuBoundArgument, ...]
+
+
+@dataclass
+class GpuPendingCall:
+    """A typed GPU call seen by ordinary analysis, checked once the entries are classified."""
+
+    call: CallExpr
+    form: str
+    shader: object
+    shader_type: TypeExpr | None
+    declared: int
+    arguments: list
+    argument_types: list
+    source_file: str | None
+
+
+class GpuTypedCalls:
+    """Typed GPU calls and shader refinements (section 2.10): D23 and D25 to D29.
+
+    Ordinary analysis records each typed call and each refinement where it
+    meets it; ``finish`` checks them once ``GpuAnalyzer`` has classified the
+    entries, and leaves one ``GpuTypedCallPlan`` per valid call for Stage 4.
+    """
+
+    CONSTRUCTION: ClassVar[str] = (
+        "'GPUArguments' cannot be constructed; a typed GPU call builds it from its GPU arguments"
+    )
+    # The run-time check of an IGPUBuffer bound to a buffer parameter (section 2.10).
+    ELEMENT_SIZE: ClassVar[str] = "GPU argument '{parameter}' of '{entry}' needs elements of {size} bytes"
+
+    def __init__(self, analyzer: GpuAnalyzer) -> None:
+        self.analyzer = analyzer
+        self.session = analyzer.session
+        self.index = analyzer.index
+        self.catalog = analyzer.catalog
+        self._calls: dict[int, GpuPendingCall] = {}
+        self._refinements: dict[int, tuple[TypeExpr, str | None]] = {}
+        self._pairings: dict[int, tuple[object, str, str, str | None]] = {}
+        self.plans: dict[int, GpuTypedCallPlan] = {}
+
+    @property
+    def types(self):
+        return self.analyzer.values.types
+
+    # ---- entry names ---------------------------------------------------
+
+    def entry_key(self, expression) -> str | None:
+        """The key of the entry point an expression names, or None.
+
+        A name is a free function's identifier or ``Class.method`` for a
+        static method; a local of the same name hides the function.
+        """
+        if isinstance(expression, Identifier):
+            if self.session.scope.lookup(expression.name) is not None:
+                return None
+            declaration = self.index.function_table.get(expression.name)
+            if isinstance(declaration, FunctionDecl) and declaration.gpu is not None:
+                return expression.name
+            return None
+        if isinstance(expression, FieldAccessExpr) and isinstance(expression.obj, Identifier):
+            if self.session.scope.lookup(expression.obj.name) is not None:
+                return None
+            class_info = self.index.class_table.get(expression.obj.name)
+            method = class_info.methods.get(expression.field) if class_info is not None else None
+            if isinstance(method, MethodDecl) and method.gpu is not None and method.access == "class":
+                return GpuAnalyzer.callable_key(expression.obj.name, expression.field)
+        return None
+
+    def entry_value_type(self, expression) -> TypeExpr | None:
+        """The shader type of an entry name used as a value."""
+        key = self.entry_key(expression)
+        if key is None:
+            return None
+        owner, _, name = key.rpartition(".")
+        declaration = self.index.class_table[owner].methods[name] if owner else self.index.function_table[name]
+        return TypeExpr(base=self.catalog.shader_type_for_stage(declaration.gpu.kind))
+
+    def _declared_stage(self, name: str) -> str:
+        declaration = self.index.function_table.get(name)
+        if isinstance(declaration, FunctionDecl) and declaration.gpu is not None:
+            return declaration.gpu.kind
+        return ""
+
+    # ---- recording during ordinary analysis ----------------------------
+
+    @staticmethod
+    def is_typed_callee(params) -> bool:
+        return bool(params) and GpuCallTypes.is_arguments(params[-1].type)
+
+    def is_forwarding(self, params, args, argument_types) -> bool:
+        """A call that passes a GPUArguments value on: not a typed call."""
+        return len(args) == len(params) and GpuCallTypes.is_arguments(argument_types[-1])
+
+    def shader_parameter(self, params) -> tuple[int, str]:
+        """The position and form ("compute" or "render") of the callee's shader parameter."""
+        for position, parameter in enumerate(params[:-1]):
+            if GpuCallTypes.shader_stage(parameter.type) == "compute":
+                return position, "compute"
+            if parameter.type is not None and parameter.type.base == GpuCallTypes.render_pipeline():
+                return position, "render"
+        return -1, ""
+
+    def record_call(self, call, callee: str, params, argument_types) -> None:
+        """Record one typed GPU call; its declared arguments were checked by the caller."""
+        if id(call) in self._calls:
+            return
+        position, form = self.shader_parameter(params)
+        declared = len(params) - 1
+        if not form:
+            self.session.error(
+                f"'{callee}' declares GPUArguments but neither a GPUComputeShader nor a GPURenderPipeline parameter",
+                call.line,
+                call.col,
+            )
+            return
+        shader = call.args[position] if position < len(call.args) else None
+        self._calls[id(call)] = GpuPendingCall(
+            call=call,
+            form=form,
+            shader=shader,
+            shader_type=argument_types[position] if position < len(argument_types) else None,
+            declared=declared,
+            arguments=list(call.args[declared:]),
+            argument_types=list(argument_types[declared:]),
+            source_file=self.session.current_source_file,
+        )
+
+    def record_refinement(self, type_expr) -> None:
+        """Record a written ``GPURenderPipeline<V, P>`` for checking.
+
+        A refinement a call's result type took (``refined_result``) has
+        unpositioned arguments; its pairing is checked at that call.
+        """
+        if all(not argument.line for argument in type_expr.generic_args):
+            return
+        self._refinements.setdefault(id(type_expr), (type_expr, self.session.current_source_file))
+
+    def refined_result(self, call, result, argument_types):
+        """The refined type of a call returning GPURenderPipeline that names a vertex and a pixel shader."""
+        if result is None or result.base != GpuCallTypes.render_pipeline() or result.generic_args:
+            return result
+        if result.base not in self.index.class_table or self.index.class_table[result.base].generic_params:
+            return result
+        vertex = pixel = None
+        for argument, argument_type in zip(call.args, argument_types, strict=False):
+            stage = GpuCallTypes.shader_stage(argument_type)
+            if stage not in ("vertex", "pixel") or not isinstance(argument, Identifier):
+                continue
+            if self._declared_stage(argument.name) != stage or self.session.scope.lookup(argument.name) is not None:
+                continue
+            if stage == "vertex" and vertex is None:
+                vertex = argument.name
+            elif stage == "pixel" and pixel is None:
+                pixel = argument.name
+        if vertex is None or pixel is None:
+            return result
+        self._pairings.setdefault(id(call), (call, vertex, pixel, self.session.current_source_file))
+        return GpuCallTypes.refined(result, vertex, pixel)
+
+    # ---- checks once the entries are classified ------------------------
+
+    def finish(self) -> None:
+        for type_expr, source_file in self._refinements.values():
+            with self.session.source(source_file):
+                self._check_refinement(type_expr)
+        for call, vertex, pixel, source_file in self._pairings.values():
+            with self.session.source(source_file):
+                self._check_pairing(call, vertex, pixel)
+        for pending in self._calls.values():
+            with self.session.source(pending.source_file):
+                plan = self._check_call(pending)
+            if plan is not None:
+                self.plans[id(pending.call)] = plan
+        self.analyzer.program.typed_calls = self.plans
+
+    def _entry(self, key: str) -> GpuEntryInfo | None:
+        return self.analyzer.program.entry(key)
+
+    def _check_refinement(self, type_expr) -> None:
+        names = GpuCallTypes.refinement_names(type_expr)
+        if names is None or self._declared_stage(names[0]) != "vertex" or self._declared_stage(names[1]) != "pixel":
+            self.analyzer.error(
+                f"'{self.types.format_source_type(type_expr)}' must name a '@gpu vertex' function and a '@gpu pixel' "
+                "function",
+                type_expr,
+            )
+            return
+        self._check_pairing(type_expr, names[0], names[1])
+
+    def _check_pairing(self, node, vertex_name: str, pixel_name: str) -> bool:
+        """D23: a pipeline's two stages share one interface struct."""
+        vertex = self._entry(vertex_name)
+        pixel = self._entry(pixel_name)
+        if vertex is None or pixel is None or not vertex.interface_struct or not pixel.interface_struct:
+            return False
+        if vertex.interface_struct == pixel.interface_struct:
+            return True
+        self.analyzer.error(
+            f"vertex shader '{vertex_name}' returns '{vertex.interface_struct}' but pixel shader '{pixel_name}' "
+            f"takes '{pixel.interface_struct}'; a pipeline's stages must share one interface struct",
+            node,
+        )
+        return False
+
+    def _check_call(self, pending: GpuPendingCall) -> GpuTypedCallPlan | None:
+        if pending.form == "compute":
+            key = self.entry_key(pending.shader) if pending.shader is not None else None
+            entry = self._entry(key) if key is not None else None
+            if entry is None or entry.stage != "compute":
+                self.analyzer.error(
+                    "the kernel of a typed GPU call must be the name of a '@gpu compute' function",
+                    pending.shader if pending.shader is not None else pending.call,
+                )
+                return None
+            if not entry.valid:
+                return None
+            entries = (entry,)
+            title = entry.name
+            parameters = [(0, parameter, ((0, parameter),)) for parameter in entry.bindings()]
+        else:
+            shader_type = pending.shader_type
+            refined = shader_type is not None and GpuCallTypes.is_refinement(shader_type, self.index.class_table)
+            names = GpuCallTypes.refinement_names(shader_type) if refined else None
+            if names is None:
+                self.analyzer.error(
+                    "the shaders of this pipeline are not known here; declare it as "
+                    "'GPURenderPipeline<vertexFunction, pixelFunction>'",
+                    pending.shader if pending.shader is not None else pending.call,
+                )
+                return None
+            vertex = self._entry(names[0])
+            pixel = self._entry(names[1])
+            if vertex is None or pixel is None or not vertex.valid or not pixel.valid:
+                return None
+            entries = (vertex, pixel)
+            title = self.types.format_source_type(shader_type)
+            parameters = self._render_parameters(vertex, pixel, pending.shader or pending.call)
+            if parameters is None:
+                return None
+        names = ", ".join(parameter.name for _, parameter, _ in parameters)
+        if len(pending.arguments) != len(parameters):
+            self.analyzer.error(
+                f"'{title}' expects {len(parameters)} GPU arguments ({names}), got {len(pending.arguments)}",
+                pending.call,
+            )
+            return None
+        bindings = []
+        valid = True
+        for number, ((stage, parameter, targets), argument, argument_type) in enumerate(
+            zip(parameters, pending.arguments, pending.argument_types, strict=True), start=1
+        ):
+            bound = self._bind(entries[stage], number, parameter, targets, argument, argument_type, pending)
+            if bound is None:
+                valid = False
+                continue
+            bindings.append(bound)
+        if not valid or not self._check_aliasing(entries[0], parameters, pending):
+            return None
+        return GpuTypedCallPlan(entries=entries, declared=pending.declared, bindings=tuple(bindings))
+
+    def _render_parameters(self, vertex: GpuEntryInfo, pixel: GpuEntryInfo, node):
+        """V's binding parameters in order, then P's whose names V lacks (D27).
+
+        Each is (stage position, parameter, targets): a parameter both stages
+        declare is bound once and targets both.
+        """
+        pixel_by_name = {parameter.name: parameter for parameter in pixel.bindings()}
+        parameters = []
+        for parameter in vertex.bindings():
+            shared = pixel_by_name.get(parameter.name)
+            targets = ((0, parameter),) if shared is None else ((0, parameter), (1, shared))
+            parameters.append((0, parameter, targets))
+        by_name = {parameter.name: parameter for parameter in vertex.bindings()}
+        for parameter in pixel.bindings():
+            shared = by_name.get(parameter.name)
+            if shared is None:
+                parameters.append((1, parameter, ((1, parameter),)))
+                continue
+            if self._written_type(shared) != self._written_type(parameter):
+                self.analyzer.error(
+                    f"parameter '{parameter.name}' has type '{self._written_type(shared)}' in vertex shader "
+                    f"'{vertex.name}' and '{self._written_type(parameter)}' in pixel shader '{pixel.name}'; "
+                    "a parameter shared by both stages must have one type",
+                    node,
+                )
+                return None
+        return parameters
+
+    def _written_type(self, parameter: GpuParameter) -> str:
+        return parameter.type_text
+
+    def _declared_type(self, entry: GpuEntryInfo, parameter: GpuParameter) -> TypeExpr:
+        for declared in entry.declaration.params:
+            if declared.name == parameter.name:
+                return declared.type
+        raise AssertionError(f"entry '{entry.name}' has no parameter '{parameter.name}'")
+
+    def _bind(self, entry, number, parameter, targets, argument, argument_type, pending) -> GpuBoundArgument | None:
+        """Match one binding argument against its parameter (the table of section 2.10)."""
+        declared = self._declared_type(entry, parameter)
+        if parameter.role == "uniform":
+            if argument_type is None or self.types.types_compatible(declared, argument_type):
+                return GpuBoundArgument(number - 1 + pending.declared, "uniform", declared, targets)
+            self._mismatch(entry, number, parameter, self.types.format_source_type(declared), argument_type, argument)
+            return None
+        row = self.catalog.resource(parameter.resource)
+        if parameter.kind == "buffer":
+            element_text = self.analyzer.type_text(self.analyzer.resolve_alias(declared).generic_args[0])
+            expected = f"{row.binds}<{element_text}>"
+            canonical = self.types.canonical_type(argument_type) if argument_type is not None else None
+            if canonical is not None and canonical.base == row.binds and len(canonical.generic_args) == 1:
+                element = self.analyzer.value_type(canonical.generic_args[0], allow_atomic=True)
+                if element == parameter.type and not canonical.is_nullable and not canonical.is_array:
+                    return GpuBoundArgument(number - 1 + pending.declared, "buffer", argument_type, targets)
+            erased = TypeExpr(base=self.catalog.typed_call_name("erased_buffer"), pointer_depth=1)
+            if (
+                canonical is not None
+                and erased.base in self.index.interface_table
+                and canonical.base != row.binds
+                and self.types.types_compatible(erased, argument_type)
+            ):
+                size = self.analyzer.layout.size_align(parameter.type)[0]
+                return GpuBoundArgument(number - 1 + pending.declared, "erased", erased, targets, size)
+            self._mismatch(entry, number, parameter, expected, argument_type, argument)
+            return None
+        expected = TypeExpr(base=row.binds, pointer_depth=1)
+        if argument_type is not None and row.binds in self.index.class_table:
+            canonical = self.types.canonical_type(argument_type)
+            if (
+                canonical is not None
+                and not canonical.is_nullable
+                and self.types.types_compatible(expected, argument_type)
+            ):
+                form = {"sampled": "sampled", "sampler": "sampler"}.get(parameter.kind, "texture")
+                return GpuBoundArgument(number - 1 + pending.declared, form, argument_type, targets)
+        self._mismatch(entry, number, parameter, row.binds, argument_type, argument)
+        return None
+
+    def _mismatch(self, entry, number, parameter, expected: str, argument_type, argument) -> None:
+        actual = self.types.format_source_type(argument_type) if argument_type is not None else "unknown"
+        self.analyzer.error(
+            f"GPU argument {number} of '{entry.name}' ('{parameter.name}') must be '{expected}', got '{actual}'",
+            argument,
+        )
+
+    @staticmethod
+    def storage_text(expression) -> str:
+        """The spelling of a local or field argument, or "" for any other expression (D29)."""
+        if isinstance(expression, Identifier):
+            return expression.name
+        if isinstance(expression, SelfExpr):
+            return "self"
+        if isinstance(expression, FieldAccessExpr):
+            receiver = GpuTypedCalls.storage_text(expression.obj)
+            return f"{receiver}.{expression.field}" if receiver else ""
+        return ""
+
+    def _check_aliasing(self, entry: GpuEntryInfo, parameters, pending: GpuPendingCall) -> bool:
+        """D29: one local or field bound to a ReadWriteBuffer and to another parameter."""
+        spelled = [self.storage_text(argument) for argument in pending.arguments]
+        for later, (_, parameter, _) in enumerate(parameters):
+            if not spelled[later] or parameter.role != "resource":
+                continue
+            for earlier in range(later):
+                other = parameters[earlier][1]
+                if spelled[earlier] != spelled[later] or other.role != "resource":
+                    continue
+                writable = [
+                    candidate
+                    for candidate in (other, parameter)
+                    if candidate.kind == "buffer" and candidate.access == "readwrite"
+                ]
+                if not writable:
+                    continue
+                first = writable[0]
+                second = parameter if first is other else other
+                self.analyzer.error(
+                    f"'{spelled[later]}' is bound to ReadWriteBuffer '{first.name}' and to '{second.name}' of "
+                    f"'{entry.name}' in one call",
+                    pending.arguments[later],
+                )
+                return False
+        return True

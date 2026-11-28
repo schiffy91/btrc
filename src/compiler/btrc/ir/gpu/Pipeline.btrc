@@ -5,11 +5,14 @@
  * flat instruction lists with structured regions, explicit local slots, and
  * every guard, lazy operator and context member already lowered
  * (docs/design/gpu-native.md, sections 2.9 and 3). GpuLowerer attaches that
- * module to the C translation unit. */
+ * module to the C translation unit and lowers the C side of the entry points
+ * and typed GPU calls (section 4.3). */
 
 import Library.Core.Text.Strings;
 
 import ../../analyzer/GPU.btrc;
+import ../../analyzer/Models.btrc;
+import ../../generated/ast/Node.btrc;
 import ../lowering/Context.btrc;
 import ../Model.btrc;
 import ./Catalog.btrc;
@@ -1273,15 +1276,49 @@ class GpuModuleBuilder {
 	}
 }
 
-/* Build the unit's IRGpuModule from the analyzed GPU program. */
+/* Calls one driver* method (or elementSize) on a typed GPU call's binding
+ * argument; the call lowering owns the method's C symbol. */
+interface IGpuArgumentHandles {
+	IRNode handle(Node receiverType, string method, IRNode value);
+}
+
+/* Build the unit's IRGpuModule and the C side of its entry points and typed
+ * calls (mirrors GpuLowerer in ir/lowering/gpu.py). The C side (gpu-native.md
+ * 4.3) is structured C IR: an entry name used as a value is the address of
+ * its descriptor, a typed GPU call passes a BtrcGpuArguments compound
+ * literal, and each entry the unit defines gets its uniform block as an
+ * IRStructDef, the layout checks of section 2.6 as IRStaticAssert records and
+ * an IRGpuDescriptor. */
 class GpuLowerer {
 	private GpuProgram program;
+	private Analyzed analyzed;
 	private LoweringContext context;
+	private GpuCatalog catalog;
 	private bool unchecked = false;
+	/* Entries whose uniform block a pack of this unit fills, by C name, in
+	 * first-pack order. */
+	private Map<string, GpuEntryInfo> packed = {};
+	private Vector<string> packedOrder = [];
+	/* Descriptors this unit's code names, by C name. */
+	private Map<string, bool> referenced = {};
 
-	public GpuLowerer(GpuProgram program, LoweringContext context) {
+	public GpuLowerer(GpuProgram program, Analyzed analyzed, LoweringContext context) {
 		self.program = program;
+		self.analyzed = analyzed;
 		self.context = context;
+		self.catalog = GpuCatalog.shared();
+	}
+
+	/* Every unit with GPU declarations includes these, in this order; the
+	 * last is the project-local driver header. */
+	class Vector<string> headers() { return ["stddef.h", "stdint.h", "btrc_gpu_driver.h"]; }
+
+	class string driverHeader() { return "btrc_gpu_driver.h"; }
+
+	class string stageConstant(string stage) {
+		if (stage == "vertex") { return "BTRC_GPU_STAGE_VERTEX"; }
+		if (stage == "pixel") { return "BTRC_GPU_STAGE_PIXEL"; }
+		return "BTRC_GPU_STAGE_COMPUTE";
 	}
 
 	/* --gpu-unchecked: Stage 4 lowers no bounds guards (section 2.9). */
@@ -1299,5 +1336,259 @@ class GpuLowerer {
 		}
 		if (owned.length == 0) { return null; }
 		return GpuModuleBuilder(self.program, self.unchecked, self.context.sourceLines).build(owned);
+	}
+
+	/* ---- entry names ---- */
+
+	/* The entry point a name expression denotes, or null: a free function's
+	 * identifier or `Class.method`; a local of the same name hides it. */
+	public GpuEntryInfo? entryNamed(Node node, Map<string, Node> varTypes) {
+		string key = "";
+		if (node.kind == NK_IDENTIFIER && !varTypes.has(node.name)) { key = node.name; }
+		else if (node.kind == NK_FIELD_ACCESS_EXPR && node.obj != null && node.obj.kind == NK_IDENTIFIER && !varTypes.has(node.obj.name) && self.analyzed.classTable.has(node.obj.name)) { key = node.obj.name + "." + node.field; }
+		if (key.isEmpty()) { return null; }
+		return self.program.entry(key);
+	}
+
+	/* `&E`: the address of an entry's descriptor. */
+	public IRNode descriptor(GpuEntryInfo entry) {
+		self.referenced.put(entry.cName, true);
+		return IRNode.addressOf(IRNode.variable(entry.cName));
+	}
+
+	/* An entry name used as a value lowers to its descriptor's address. */
+	public IRNode? entryValue(Node node, Map<string, Node> varTypes) {
+		GpuEntryInfo? entry = self.entryNamed(node, varTypes);
+		if (entry == null) { return null; }
+		return self.descriptor(entry);
+	}
+
+	/* ---- typed calls ---- */
+
+	/* The BtrcGpuArguments compound literal of one typed call (section 4.3).
+	 * `values` are the evaluated binding arguments, in order; a value a field
+	 * reads twice was evaluated into a temporary or is a plain local or field. */
+	public IRNode pack(GpuTypedCallPlan plan, Vector<IRNode> values, IGpuArgumentHandles handles) {
+		Vector<IRNode> shaders = [];
+		Vector<Vector<string>> uniformNames = [];
+		Vector<Vector<IRNode>> uniformValues = [];
+		for entry in plan.entries {
+			shaders.push(self.descriptor(entry));
+			Vector<string> names = [];
+			Vector<IRNode> stored = [];
+			uniformNames.push(names);
+			uniformValues.push(stored);
+		}
+		Vector<IRNode> resources = [];
+		for (int index = 0; index < plan.bindings.length; index++) {
+			GpuBoundArgument binding = plan.bindings.get(index);
+			IRNode value = values.get(index);
+			for (int target = 0; target < binding.targetStages.length; target++) {
+				int stage = binding.targetStages.get(target);
+				GpuParameter parameter = binding.targetParameters.get(target);
+				if (binding.form == "uniform") {
+					IRNode stored = value;
+					if (parameter.type.equals(GpuType.boolType())) { stored = IRNode.cast("uint32_t", value); }
+					uniformNames.get(stage).push(parameter.name);
+					uniformValues.get(stage).push(stored);
+					continue;
+				}
+				resources.push(self.boundResource(plan.entries.get(stage), parameter, binding, value, handles));
+			}
+		}
+		while (shaders.length < 2) { shaders.push(IRNode.literal("NULL")); }
+		Vector<IRNode> uniforms = [];
+		for (int stage = 0; stage < plan.entries.length; stage++) {
+			GpuEntryInfo entry = plan.entries.get(stage);
+			if (entry.uniformStruct == null) {
+				uniforms.push(IRNode.literal("NULL"));
+				continue;
+			}
+			if (!self.packed.has(entry.cName)) { self.packedOrder.push(entry.cName); }
+			self.packed.put(entry.cName, entry);
+			uniforms.push(IRNode.addressOf(IRNode.compoundLiteral(GpuLowerer.uniformCType(entry), uniformNames.get(stage), uniformValues.get(stage))));
+		}
+		while (uniforms.length < 2) { uniforms.push(IRNode.literal("NULL")); }
+		Vector<string> fields = ["shaders", "uniforms", "resources", "resourceCount"];
+		Vector<IRNode> initializers = [IRNode.initializerList(shaders), IRNode.initializerList(uniforms)];
+		if (resources.length > 0) {
+			Vector<string> positional = [];
+			for resource in resources { positional.push(""); }
+			initializers.push(IRNode.compoundLiteral("BtrcGpuBoundResource[]", positional, resources));
+		} else {
+			initializers.push(IRNode.literal("NULL"));
+		}
+		initializers.push(IRNode.literal(f"{resources.length}u"));
+		return IRNode.compoundLiteral(GpuCallTypes.ARGUMENTS_RECORD, fields, initializers);
+	}
+
+	/* One BtrcGpuBoundResource; its handle comes from the argument's driver* method. */
+	private IRNode boundResource(GpuEntryInfo entry, GpuParameter parameter, GpuBoundArgument binding, IRNode value, IGpuArgumentHandles handles) {
+		Node receiver = binding.parameterType;
+		Vector<IRNode> elements = [
+			IRNode.designation("slot", null, IRNode.literal(f"{parameter.slot}u")),
+			IRNode.designation("stage", null, IRNode.literal(GpuLowerer.stageConstant(entry.stage))),
+		];
+		if (binding.form == "buffer" || binding.form == "erased") {
+			IRNode buffer = handles.handle(receiver, "driverBuffer", value);
+			if (binding.form == "erased") { buffer = IRNode.commaExpression([self.elementSizeCheck(entry, parameter, binding, value, handles), buffer]); }
+			elements.push(IRNode.designation("buffer", null, buffer));
+		} else if (binding.form == "sampler") {
+			elements.push(IRNode.designation("sampler", null, handles.handle(receiver, "driverSampler", value)));
+		} else {
+			elements.push(IRNode.designation("texture", null, handles.handle(receiver, "driverTexture", value)));
+			if (binding.form == "sampled") { elements.push(IRNode.designation("sampler", null, handles.handle(receiver, "driverSampler", value))); }
+		}
+		return IRNode.initializerList(elements);
+	}
+
+	/* `elementSize() == N ? (void)0 : throw`: an IGPUBuffer's elements must
+	 * have the shader's size. */
+	private IRNode elementSizeCheck(GpuEntryInfo entry, GpuParameter parameter, GpuBoundArgument binding, IRNode value, IGpuArgumentHandles handles) {
+		self.context.referenceHelper("__btrc_throw");
+		/* Identifiers and digits only: the text needs no escape. */
+		string message = GpuTypedCalls.elementSizeText(parameter.name, entry.name, binding.elementSize);
+		IRNode thrown = IRNode.call("__btrc_throw", [IRNode.literal("\"" + message + "\"")]);
+		((IRCallPayload)thrown.payload).helperRef = "__btrc_throw";
+		((IRCallPayload)thrown.payload).neverReturns = true;
+		IRNode matches = IRNode.binary(handles.handle(binding.parameterType, "elementSize", value), "==", IRNode.literal(f"{binding.elementSize}"));
+		return IRNode.ternary(matches, IRNode.cast("void", IRNode.literal("0")), thrown);
+	}
+
+	/* ---- the C declarations of a unit ---- */
+
+	class string uniformCType(GpuEntryInfo entry) {
+		GpuStructInfo? block = entry.uniformStruct;
+		if (block == null) {
+			fprintf(stderr, "internal compiler error: GPU entry '%s' has no uniform block\n", entry.name);
+			exit(1);
+		}
+		return "struct " + block.cName;
+	}
+
+	private string fieldCType(GpuType gpuType, Map<string, string> structNames) {
+		if (gpuType.kind == "array") { return self.fieldCType(gpuType.elementType(), structNames); }
+		if (gpuType.kind == "struct") { return structNames.get(gpuType.structName); }
+		if (gpuType.equals(GpuType.uintType())) { return "uint32_t"; }
+		if (gpuType.kind == "vector" || gpuType.kind == "matrix") { self.context.referenceHelper("__btrc_gpu_value_types"); }
+		return self.catalog.cType(gpuType);
+	}
+
+	private IRStructDef uniformBlock(GpuEntryInfo entry, GpuStructInfo block, Map<string, string> structNames) {
+		IRStructDef definition = IRStructDef();
+		definition.name = block.cName;
+		int end = 0;
+		for member in block.fields {
+			IRStructField field = IRStructField(self.fieldCType(member.type, structNames), member.sourceName);
+			if (member.type.kind == "array") { field.arraySize = IRNode.literal(f"{member.type.length}"); }
+			definition.fields.push(field);
+			if (member.offset + member.size > end) { end = member.offset + member.size; }
+		}
+		/* The block's size is rounded up to 16 (section 2.8); C rounds only to
+		 * its alignment, so explicit trailing bytes make up the difference. */
+		int padding = block.size - GpuStructLayout.roundUp(end, block.align);
+		if (padding != 0) {
+			IRStructField trailing = IRStructField("unsigned char", "btrc_padding");
+			trailing.arraySize = IRNode.literal(f"{padding}");
+			definition.fields.push(trailing);
+		}
+		return definition;
+	}
+
+	/* The _Static_assert lines of section 2.6 for one struct. */
+	class Vector<IRStaticAssert> layoutChecks(string record, GpuStructInfo info) {
+		string name = record.startsWith("struct ") ? record.substring(7, record.length - 7) : record;
+		Vector<IRStaticAssert> checks = [
+			IRStaticAssert(record, "size", info.size, f"btrc GPU layout: {name} size"),
+			IRStaticAssert(record, "align", info.align, f"btrc GPU layout: {name} alignment"),
+		];
+		for member in info.fields { checks.push(IRStaticAssert(record, "offset", member.offset, f"btrc GPU layout: {name}.{member.sourceName} offset", member.sourceName)); }
+		return checks;
+	}
+
+	private IRGpuDescriptor descriptorRecord(GpuEntryInfo entry) {
+		GpuStructInfo? block = entry.uniformStruct;
+		IRGpuDescriptor record = IRGpuDescriptor(entry.cName, block != null ? block.size : 0);
+		Map<string, int> lengths = {};
+		if (block != null) {
+			for member in block.fields { lengths.put(member.sourceName, member.offset); }
+			record.bindingNames.push(GpuModuleBuilder.uniformsName());
+			record.lengthOffsets.push(-1);
+			record.elementSizes.push(block.size);
+		}
+		GpuStructLayout layout = GpuStructLayout(self.catalog, self.program);
+		for parameter in entry.params {
+			if (parameter.role == "resource") {
+				string lengthName = "btrc_length_" + parameter.name;
+				record.bindingNames.push(parameter.name);
+				record.lengthOffsets.push(lengths.has(lengthName) ? lengths.get(lengthName) : -1);
+				record.elementSizes.push(parameter.kind == "buffer" ? layout.sizeAlign(parameter.type).size : 0);
+			} else if (parameter.role == "input" && entry.stage == "vertex") {
+				GpuStructInfo? info = self.program.structNamed(parameter.type.structName);
+				if (info == null) {
+					fprintf(stderr, "internal compiler error: GPU vertex input '%s' has no struct layout\n", parameter.name);
+					exit(1);
+				}
+				for member in info.fields { record.attributeNames.push(member.sourceName); }
+			}
+		}
+		return record;
+	}
+
+	/* Add the unit's uniform blocks, layout checks, descriptors, extern
+	 * entries and includes. `usesGpuDriver`: a C type of the unit names a
+	 * record of btrc_gpu_driver.h (gpu-native.md 2.10). */
+	public void finishModule(IRModule module, bool usesGpuDriver) {
+		Vector<GpuEntryInfo> defined = [];
+		Map<string, bool> definedNames = {};
+		IRGpuModule? gpu = module.gpuModule;
+		if (gpu != null) {
+			Map<string, GpuEntryInfo> byName = {};
+			for entry in self.program.entries { byName.put(entry.cName, entry); }
+			for entry in gpu.entries {
+				defined.push(byName.get(entry.cName));
+				definedNames.put(entry.cName, true);
+			}
+		}
+		for name in self.referenced.keys() {
+			if (!definedNames.has(name)) { module.externalGpuEntries.put(name, true); }
+		}
+		if (defined.length == 0 && self.referenced.length == 0 && !usesGpuDriver) { return; }
+		Map<string, string> structNames = {};
+		Map<string, GpuStructInfo> sourceStructs = {};
+		for key in self.program.structOrder {
+			GpuStructInfo info = self.program.structs.get(key);
+			structNames.put(info.name, info.cName);
+			sourceStructs.put(info.cName, info);
+		}
+		Map<string, bool> emitted = {};
+		for declaration in module.structDefs { emitted.put(declaration.name, true); }
+		if (gpu != null) {
+			for structure in gpu.structs {
+				if (!sourceStructs.has(structure.cName)) { continue; }
+				GpuStructInfo info = sourceStructs.get(structure.cName);
+				if (!info.compilerMade && emitted.has(structure.cName)) { module.staticAsserts.extend(GpuLowerer.layoutChecks(structure.cName, info)); }
+			}
+		}
+		Vector<GpuEntryInfo> blocks = [];
+		for entry in defined { blocks.push(entry); }
+		for name in self.packedOrder {
+			if (!definedNames.has(name)) { blocks.push(self.packed.get(name)); }
+		}
+		for entry in blocks {
+			GpuStructInfo? block = entry.uniformStruct;
+			if (block == null || emitted.has(block.cName)) { continue; }
+			emitted.put(block.cName, true);
+			module.structDefs.push(self.uniformBlock(entry, block, structNames));
+			module.staticAsserts.extend(GpuLowerer.layoutChecks(GpuLowerer.uniformCType(entry), block));
+		}
+		for entry in defined { module.gpuDescriptors.push(self.descriptorRecord(entry)); }
+		for header in GpuLowerer.headers() {
+			bool system = header != GpuLowerer.driverHeader();
+			if (module.includes(header, system)) { continue; }
+			IRPreprocessorDecl include = IRPreprocessorDecl.include(header, system);
+			module.preprocessorDecls.push(include);
+			module.gpuIncludes.push(include);
+		}
 	}
 }

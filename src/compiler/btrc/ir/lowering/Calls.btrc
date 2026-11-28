@@ -3,6 +3,7 @@ import Library.Core.Text.Strings;
 import ../../analyzer/Declarations.btrc;
 import ../../analyzer/Expressions.btrc;
 import ../../analyzer/Generics.btrc;
+import ../../analyzer/GPU.btrc;
 import ../../analyzer/HostedAbi.btrc;
 import ../../analyzer/Models.btrc;
 import ../../analyzer/Types.btrc;
@@ -10,6 +11,7 @@ import ../../analyzer/validation/Calls.btrc;
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Types.btrc;
+import ../gpu/Pipeline.btrc;
 import ../Model.btrc;
 import ./CallableFlow.btrc;
 import ./Callables.btrc;
@@ -68,6 +70,8 @@ class CallTarget {
 	public string ownerName;
 	public string classPrefix;
 	public Node? selfType;
+	/* A typed GPU call: its binding arguments are packed into the last one. */
+	public GpuTypedCallPlan? gpuCall;
 
 	public CallTarget(Node call) {
 		self.kind = CALL_TARGET_UNRESOLVED;
@@ -89,6 +93,7 @@ class CallTarget {
 		self.ownerName = "";
 		self.classPrefix = "";
 		self.selfType = null;
+		self.gpuCall = null;
 	}
 
 	public bool resolved() { return self.kind != CALL_TARGET_UNRESOLVED; }
@@ -148,10 +153,12 @@ class CallTargetResolver {
 	private CallableValueSemantics callableValues;
 	private CTypeLowerer cTypes;
 	private LoweringContext context;
+	private GpuProgram gpuProgram;
 	private Map<string, string> nativeUniqueMethods;
 
-	public CallTargetResolver(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry declarations, ExpressionTypeResolver expressionTypes, CallableValueSemantics callableValues, CTypeLowerer cTypes, LoweringContext context) {
+	public CallTargetResolver(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry declarations, ExpressionTypeResolver expressionTypes, CallableValueSemantics callableValues, CTypeLowerer cTypes, LoweringContext context, GpuProgram gpuProgram) {
 		self.analyzed = analyzed;
+		self.gpuProgram = gpuProgram;
 		self.hostedAbi = hostedAbi;
 		self.declarations = declarations;
 		self.expressionTypes = expressionTypes;
@@ -649,6 +656,8 @@ class CallTargetResolver {
 			}
 		}
 		Node? receiverType = self.resolvedReceiverType(receiver, variableTypes, boundary);
+		/* A shader refinement's methods are its class's: the refinement is erased in C. */
+		if (receiverType != null && GpuCallTypes.isRefinement(receiverType, self.analyzed.classTable)) { receiverType = GpuCallTypes.erased(receiverType); }
 		if (receiverType != null) {
 			if (self.analyzed.isInterface(receiverType.base)) {
 				Node? requirement = self.analyzed.interfaceMethod(receiverType.base, callee.field);
@@ -662,7 +671,36 @@ class CallTargetResolver {
 		return self.builtinTarget(call, callee.field, receiver, receiverType, variableTypes);
 	}
 
+	/* A typed GPU call's binding arguments are evaluated as arguments of the
+	 * types they bind, then packed (gpu-native.md 4.3): its signature keeps
+	 * the declared parameters and binds one synthetic parameter per binding
+	 * argument in place of the GPUArguments one. */
 	public CallTarget resolve(Node call, Map<string, Node> variableTypes, CallableBoundaryContext boundary) {
+		CallTarget target = self.resolveTarget(call, variableTypes, boundary);
+		if (self.gpuProgram.typedCalls.length == 0) { return target; }
+		string key = AstIdentity.key(call);
+		if (!self.gpuProgram.typedCalls.has(key)) { return target; }
+		GpuTypedCallPlan plan = self.gpuProgram.typedCalls.get(key);
+		Vector<Node> parameters = [];
+		for (int index = 0; index < plan.declared && index < target.signature.parameters.length; index++) { parameters.push(target.signature.parameters.get(index)); }
+		for binding in plan.bindings { parameters.push(self.syntheticParameter(binding.targetParameters.get(0).name, self.bodyType(binding.parameterType))); }
+		target.signature.parameters = parameters;
+		target.gpuCall = plan;
+		return target;
+	}
+
+	/* The C symbol of one driver* method (or elementSize) a typed GPU call
+	 * invokes on a binding argument of `receiverType`. */
+	public string gpuHandleSymbol(Node receiverType, string method) {
+		Node? canonical = SemanticTypeSystem.resolveTypedefType(receiverType, self.analyzed.typedefTable);
+		Node receiver = self.bodyType(canonical != null ? canonical : receiverType);
+		if (self.analyzed.isInterface(receiver.base)) { return receiver.base + "_" + method; }
+		string prefix = receiver.base;
+		if (receiver.genericArgs().length > 0 && self.analyzed.isGenericClass(receiver.base)) { prefix = TypeIdentity.mangleGenericType(receiver.base, receiver.genericArgs()); }
+		return self.methodSymbol(receiver.base, method, prefix);
+	}
+
+	private CallTarget resolveTarget(Node call, Map<string, Node> variableTypes, CallableBoundaryContext boundary) {
 		if (call.kind == NK_NEW_EXPR) {
 			return self.resolveNew(call, variableTypes);
 		}
@@ -717,16 +755,18 @@ class CallTargetResolver {
 	public bool realtimeCallable(Node? typeExpr) { return SemanticTypeSystem.realtimeFunctionPointer(typeExpr, self.analyzed); }
 }
 
-class CallLowerer {
+class CallLowerer implements IGpuArgumentHandles {
 	private CallTargetResolver targets;
 	private CTypeLowerer cTypes;
 	private LoweringContext context;
+	private GpuLowerer gpu;
 	private Vector<DefaultHelperPlan> pendingDefaultHelpers;
 
-	public CallLowerer(CallTargetResolver targets, CTypeLowerer cTypes, LoweringContext context) {
+	public CallLowerer(CallTargetResolver targets, CTypeLowerer cTypes, LoweringContext context, GpuLowerer gpu) {
 		self.targets = targets;
 		self.cTypes = cTypes;
 		self.context = context;
+		self.gpu = gpu;
 		self.pendingDefaultHelpers = [];
 	}
 
@@ -1000,7 +1040,58 @@ class CallLowerer {
 		return call;
 	}
 
-	public IRNode? materializeDispatch(CallTarget target, IRNode? callee, IRNode? receiver, Vector<IRNode> arguments) {
+	/* Call one driver* method (or elementSize) of a typed call's binding argument. */
+	public IRNode handle(Node receiverType, string method, IRNode value) { return IRNode.call(self.targets.gpuHandleSymbol(receiverType, method), [value]); }
+
+	/* A value that a pack reads more than once without evaluating it again. */
+	class bool gpuPlainValue(IRNode value) {
+		if (value.kind == IRK_VAR || value.kind == IRK_LITERAL) { return true; }
+		if (value.kind == IRK_FIELD_ACCESS) {
+			IRNode? obj = ((IRProjectionPayload)value.payload).obj;
+			return obj != null && CallLowerer.gpuPlainValue(obj);
+		}
+		if (value.kind == IRK_CAST) { return value.expr != null && CallLowerer.gpuPlainValue(value.expr); }
+		return false;
+	}
+
+	/* Replace a typed GPU call's trailing binding values by its argument
+	 * pack. A value the pack reads more than once (a sampled texture, an
+	 * IGPUBuffer's size check, an argument both draw stages bind) is read from
+	 * a temporary unless it is a plain local or field. */
+	private Vector<IRNode> gpuPackedOperands(GpuTypedCallPlan plan, Vector<IRNode> operands) {
+		int first = operands.length - plan.bindings.length;
+		Vector<IRNode> values = [];
+		for (int index = first; index < operands.length; index++) { values.push(operands.get(index)); }
+		Vector<IRNode> declarations = [];
+		Vector<IRNode> sequence = [];
+		for (int index = 0; index < plan.bindings.length; index++) {
+			GpuBoundArgument binding = plan.bindings.get(index);
+			bool repeated = binding.form == "sampled" || binding.form == "erased" || binding.targetStages.length > 1;
+			if (!repeated || CallLowerer.gpuPlainValue(values.get(index))) { continue; }
+			string name = self.context.freshTemporary("__btrc_gpu_argument");
+			Node storage = self.cTypes.resolveBodyType(binding.parameterType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+			IRNode declaration = IRNode.variableDeclaration(self.cTypes.lower(storage), name, null);
+			self.context.recordLocal(declaration);
+			declarations.push(declaration);
+			sequence.push(IRNode.binary(IRNode.variable(name), "=", values.get(index)));
+			values.set(index, IRNode.variable(name));
+		}
+		IRNode pack = self.gpu.pack(plan, values, self);
+		if (sequence.length > 0) {
+			sequence.push(pack);
+			pack = IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
+		}
+		Vector<IRNode> result = [];
+		for (int index = 0; index < first; index++) { result.push(operands.get(index)); }
+		result.push(pack);
+		return result;
+	}
+
+	public IRNode? materializeDispatch(CallTarget target, IRNode? callee, IRNode? receiver, Vector<IRNode> givenArguments) {
+		Vector<IRNode> arguments = givenArguments;
+		bool direct = target.kind == CALL_TARGET_FUNCTION || target.kind == CALL_TARGET_CONSTRUCTOR || target.kind == CALL_TARGET_HOSTED || target.kind == CALL_TARGET_METHOD;
+		GpuTypedCallPlan? gpuCall = target.gpuCall;
+		if (gpuCall != null && (direct || target.kind == CALL_TARGET_CALLABLE_VALUE)) { arguments = self.gpuPackedOperands(gpuCall, givenArguments); }
 		if (target.kind == CALL_TARGET_CALLABLE_VALUE) {
 			if (target.closureEnvironment) {
 				return self.materializeCallable(target, IRNode.literal("0"), arguments);
@@ -1010,7 +1101,7 @@ class CallLowerer {
 			}
 			return self.materializeCallable(target, callee, arguments);
 		}
-		if (target.kind == CALL_TARGET_FUNCTION || target.kind == CALL_TARGET_CONSTRUCTOR || target.kind == CALL_TARGET_HOSTED || target.kind == CALL_TARGET_METHOD) {
+		if (direct) {
 			Vector<IRNode> callArguments = [];
 			if (target.receiverRequired) {
 				if (receiver == null) {

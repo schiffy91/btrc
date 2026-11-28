@@ -84,6 +84,34 @@ class GpuShaderEmitters:
     def targets(self) -> tuple[str, ...]:
         return self._targets
 
+    # The --gpu-target value that selects from the compile target's platform.
+    AUTO: ClassVar[str] = "auto"
+
+    @classmethod
+    def selection(cls, requested: str, platform: str | None, metallib: bool) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """The (targets, runtime targets) one ``--gpu-target`` value selects (section 4.2).
+
+        ``requested`` is ``auto`` or a comma-separated list of target names.
+        ``auto`` is the default backend's target of the compile target's
+        platform plus that row's runtime targets, and nothing for a
+        freestanding or unknown platform (``platform`` None). Raises
+        ``GpuTargetError`` for an unknown name, and for ``--gpu-metallib``
+        without the msl target.
+        """
+        catalog = GpuCatalog.shared()
+        if requested == cls.AUTO:
+            row = catalog.platform_backend(platform) if platform is not None else None
+            targets, runtime = ((row.target,), row.runtime_targets) if row is not None else ((), ())
+        else:
+            targets = tuple(dict.fromkeys(requested.split(",")))
+            runtime = ()
+            unknown = [name for name in targets if name not in catalog.target_names()]
+            if unknown:
+                raise GpuTargetError(f"--gpu-target: unknown target '{unknown[0]}'")
+        if metallib and "msl" not in targets:
+            raise GpuTargetError("--gpu-metallib requires the msl target")
+        return targets, tuple(runtime)
+
     def payloads(self, module: IRGpuModule, entry: IRGpuEntry) -> tuple[GpuShaderPayload, ...]:
         """The entry's payloads, in embedding order.
 
@@ -181,7 +209,13 @@ class GpuShaderEmitters:
 
             text = MslEmitter.emit(module, entry)
             if self._metallib:
-                library = MslEmitter.metallib(text, MslEmitter.language_version(entry))
+                try:
+                    library = MslEmitter.metallib(text, MslEmitter.language_version(entry))
+                except NotImplementedError, GpuEmissionError:
+                    raise
+                except Exception as error:
+                    # Xcode's tools are missing or refused the payload.
+                    raise GpuTargetError(str(error)) from error
                 return GpuShaderPayload(format=self.METALLIB_FORMAT, suffix="metallib", data=library)
             return GpuShaderPayload(format=row.format, suffix=target, text=text)
         if target == "spirv":

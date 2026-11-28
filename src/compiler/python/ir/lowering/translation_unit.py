@@ -222,6 +222,7 @@ class TranslationUnitLowerer:
         else:
             # The pipeline solves setjmp effects once every group is lowered.
             self._partition_module_unit()
+        self._gpu.finish_module()
         self._emit_helpers()
         self._materialize_runtime_headers()
         return self._session.module

@@ -10,6 +10,7 @@ import ../frontend/Packages.btrc;
 import ../frontend/SourceIo.btrc;
 import ../frontend/Timing.btrc;
 import ../syntax/Literals.btrc;
+import ../ir/gpu/Shaders.btrc;
 import ../ir/Stage.btrc;
 import ./Models.btrc;
 
@@ -456,6 +457,8 @@ class ModuleUnitDeclarations {
 	private Vector<Map<string, bool>> provides = [];
 	private Vector<Map<string, bool>> references = [];
 	private Map<string, Vector<int>> providers = {};
+	/* --gpu-metallib: the MSL compiler emission hands GpuShaderEmitters. */
+	public GpuMetallibCompiler? gpuMetallibCompiler = null;
 
 	public ModuleUnitDeclarations(IRModule shared) {
 		self.shared = shared;
@@ -681,7 +684,9 @@ class ModuleUnitDeclarations {
 		if (others.length == all.length) { return; }
 		unit.preprocessorDecls = others;
 		Map<string, bool> used = {};
-		RuntimeReferenceCollector.collectIdentifiers(CEmitter().emitModuleUnit(unit), used);
+		CEmitter emitter = CEmitter();
+		emitter.useMetallibCompiler(self.gpuMetallibCompiler);
+		RuntimeReferenceCollector.collectIdentifiers(emitter.emitModuleUnit(unit), used);
 		Vector<IRPreprocessorDecl> kept = [];
 		for declaration in all {
 			if (self.nativeInclude(declaration)) {
@@ -886,6 +891,11 @@ class ModuleUnitProgram {
 	/* The resolved row's canonical label, which unit keys spell. */
 	public string target;
 	public Map<string, string> nativeDefines = {};
+	/* --gpu-target and --gpu-metallib as the pipeline resolved them, and the
+	 * MSL compiler only a host that can run xcrun composes. */
+	public GpuTargetSelection? gpuPayloads = null;
+	public bool gpuMetallib = false;
+	public GpuMetallibCompiler? gpuMetallibCompiler = null;
 	/* The program's pre-analysis interface digest when validation records
 	 * computed it (per-group, cached); empty otherwise. */
 	public string interfaceDigest = "";
@@ -956,6 +966,14 @@ class ModuleUnitCompiler {
 		}
 	}
 
+	/* A C emitter for this program's units: GPU payloads compile with the
+	 * host's MSL compiler, when it composed one. */
+	public CEmitter emitter() {
+		CEmitter emitter = CEmitter();
+		emitter.useMetallibCompiler(self.input.gpuMetallibCompiler);
+		return emitter;
+	}
+
 	/* The unit that defines every runtime helper of the program; a group's
 	 * unit is named for its path hash and so never takes this name. */
 	class string runtimeUnitName() { return "unit-runtime"; }
@@ -1002,9 +1020,10 @@ class ModuleUnitCompiler {
 	class string cacheContext(BtrccOptions options, string target, Map<string, string> nativeDefines) {
 		SHA256 digest = SHA256();
 		digest.appendText("btrc-module-context-v1\n");
-		for flag in [options.debug, options.runDce, options.strictImports, options.includeStdlib, options.stdlibStrict, options.gpuUnchecked] {
+		for flag in [options.debug, options.runDce, options.strictImports, options.includeStdlib, options.stdlibStrict, options.gpuUnchecked, options.gpuMetallib] {
 			ModuleUnitCompiler.appendKeyField(digest, flag ? "1" : "0");
 		}
+		ModuleUnitCompiler.appendKeyField(digest, options.gpuTarget);
 		ModuleUnitCompiler.appendKeyField(digest, target);
 		ModuleUnitCompiler.appendKeyField(digest, options.debug ? FeNativeLinkPlan.outputPrefix(options.unitsPrefix) : "");
 		ModuleUnitCompiler.appendKeyField(digest, options.debug && !options.outputPath.isEmpty() ? FeCanonicalPath.absolute(options.outputPath) : "");
@@ -1034,6 +1053,8 @@ class ModuleUnitCompiler {
 		lowerer.setNativeDefines(input.nativeDefines);
 		lowerer.setDebug(self.options.debug);
 		lowerer.setGpuUnchecked(self.options.gpuUnchecked);
+		GpuTargetSelection? payloads = input.gpuPayloads;
+		if (payloads != null) { lowerer.setGpuPayloads(payloads.targets, payloads.runtimeTargets, input.gpuMetallib); }
 		lowerer.configureModuleUnit(ownedGroup, self.groupOfFile, declarationsElsewhere);
 		return lowerer;
 	}
@@ -2063,6 +2084,7 @@ class ModuleUnitCompiler {
 		IRModule declarations = declarationsLowerer.lower(input.program);
 		keep declarationsLowerer;
 		ModuleUnitDeclarations shared = ModuleUnitDeclarations(declarations);
+		shared.gpuMetallibCompiler = input.gpuMetallibCompiler;
 		shared.configureNativeHeaders(input.analyzed.nativeDeclarations);
 		BtrccPhaseTimer.mark("u-declarations");
 		/* The program unit is always lowered here: it owns native adapters and
@@ -2354,7 +2376,7 @@ class ModuleUnitCompiler {
 			else { build.reused.push(state.name); }
 		}
 		if (self.options.debug && !self.options.outputPath.isEmpty()) { programUnit.debugCfile = FeCanonicalPath.absolute(self.options.outputPath); }
-		build.primary = CEmitter().emitModuleUnit(programUnit);
+		build.primary = self.emitter().emitModuleUnit(programUnit);
 		build.program = programUnit;
 		keep states;
 		keep shared;
@@ -2606,7 +2628,7 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 		if (kept) {
 			self.compiler.prepareDebugPaths(unit, group);
 			self.shared.trimNativeIncludes(unit);
-			text = CEmitter().emitModuleUnit(unit);
+			text = self.compiler.emitter().emitModuleUnit(unit);
 		}
 		CycleReturnBoundaryLowerer boundaries = CycleReturnBoundaryLowerer();
 		JSONValue header = JSONValue.makeObject();

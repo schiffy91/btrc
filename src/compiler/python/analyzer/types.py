@@ -12,6 +12,7 @@ from typing import ClassVar
 
 from src.compiler.python.abi.generated import GeneratedTargetRow
 from src.compiler.python.abi.hosted import HOSTED_ABI, TargetRepository, TargetSelectionError
+from src.compiler.python.analyzer.gpu import GpuCallTypes
 from src.compiler.python.analyzer.program import (
     AnalysisSession,
     DeclarationIndex,
@@ -351,6 +352,12 @@ class OperatorSemantics:
             )
         if TypeSystem.is_numeric_type(left, self.enum_names) and TypeSystem.is_numeric_type(right, self.enum_names):
             return "numeric"
+        left_shader = GpuCallTypes.shader_stage(left)
+        right_shader = GpuCallTypes.shader_stage(right)
+        if (left_shader or right_shader) and operator in EQUALITY_OPERATORS:
+            # Shader values compare as the descriptor pointers they are (gpu-native.md 2.10).
+            if (left_shader and left.base == right.base) or identity.is_null(left) or identity.is_null(right):
+                return "reference"
         left_reference = identity.is_reference(left, self.class_table, self.interface_table)
         right_reference = identity.is_reference(right, self.class_table, self.interface_table)
         if left_reference or right_reference:
@@ -1190,6 +1197,9 @@ class TypeSystem:
         self._index_protocols = IndexedProtocolResolver(self._type_identity, index.class_table)
         # One report per wrong tag site: declared types are walked more than once.
         self._reported_tags: set[tuple[str, int, int]] = set()
+        # GpuTypedCalls, which checks a written GPURenderPipeline<V, P>; set
+        # by SemanticAnalyzer once GpuAnalyzer exists.
+        self.gpu_typed_calls = None
 
     # Record members (C11 6.7.2.1). Every walk over a struct's or union's
     # members goes through these class methods; the record-member contract
@@ -2518,6 +2528,11 @@ class TypeSystem:
                 f"{subject} uses unknown by-value type '{self.format_type(type_expr)}'", type_line, type_col
             )
         arguments = type_expr.generic_args or []
+        if GpuCallTypes.is_refinement(type_expr, self.index.class_table):
+            # GPURenderPipeline<V, P> names two entry points (gpu-native.md 2.10).
+            if self.gpu_typed_calls is not None:
+                self.gpu_typed_calls.record_refinement(type_expr)
+            arguments = []
         for index, argument in enumerate(arguments):
             result_slot = (type_expr.base in _FUNCTION_POINTER_BASES or type_expr.base == "Thread") and index == 0
             parameter_slot = type_expr.base in _FUNCTION_POINTER_BASES and index > 0
@@ -2571,7 +2586,7 @@ class TypeSystem:
         return invoke_type.base == "__fn_ptr" and invoke_type.pointer_depth == 0 and not invoke_type.is_array
 
     def _validate_generic_arity(self, type_expr, is_active_type_parameter=False) -> None:
-        if type_expr is None:
+        if type_expr is None or GpuCallTypes.is_refinement(type_expr, self.index.class_table):
             return
         expected = None
         if type_expr.base in self.index.class_table:
@@ -2661,7 +2676,7 @@ class TypeSystem:
             return True
         if base in self.NUMERIC_TYPES or base in {"bool", "string", "void"}:
             return True
-        if GpuCatalog.shared().is_cpu_value_name(base):
+        if GpuCatalog.shared().is_cpu_value_name(base) or GpuCatalog.shared().call_type(base) is not None:
             return True
         if base in _RUNTIME_TYPE_BASES or base in HOSTED_ABI.types:
             return True
@@ -3228,6 +3243,11 @@ class TypeSystem:
         source = self.canonical_type(source)
         if target.base == "null":
             return source.base == "null"
+        refinement = GpuCallTypes.refinement_compatible(target, source, self.index.class_table)
+        if refinement is not None:
+            return refinement and const_allowed
+        if GpuCallTypes.c_record_compatible(target, source):
+            return True
         if (
             target.base in self.index.interface_table
             and source.base != "null"

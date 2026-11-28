@@ -652,6 +652,67 @@ class IRTypedefDef(IRNode):
 
 
 @dataclass
+class IRStaticAssert(IRNode):
+    """A C11 ``_Static_assert`` on the layout of one record (gpu-native.md 2.6).
+
+    ``measure`` is ``size`` (``sizeof``), ``align`` (``_Alignof``) or
+    ``offset`` (``offsetof`` of ``member``); the assertion is that the
+    measure equals ``value``. ``record`` is the C type spelled in the
+    assertion, ``Name`` for a source struct and ``struct Name`` for a
+    compiler-made uniform block. The C emitter writes the assertions of a
+    record directly after its definition.
+    """
+
+    record: CType
+    measure: str
+    value: int
+    message: str
+    member: str = ""
+
+    MEASURES: ClassVar[frozenset[str]] = frozenset({"size", "align", "offset"})
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.record, CType):
+            raise TypeError("IRStaticAssert.record must be a CType")
+        if self.measure not in self.MEASURES:
+            raise ValueError(f"IRStaticAssert.measure must be size, align or offset, got {self.measure!r}")
+        if (self.measure == "offset") != bool(self.member):
+            raise ValueError("IRStaticAssert.member is set exactly for an offset assertion")
+        if not isinstance(self.value, int) or isinstance(self.value, bool) or self.value < 0:
+            raise ValueError("IRStaticAssert.value must be a non-negative int")
+        if not isinstance(self.message, str) or any(character in self.message for character in '"\\\0\r\n'):
+            raise ValueError("IRStaticAssert.message must be plain one-line text")
+
+    @property
+    def record_name(self) -> str:
+        """The struct tag the assertion measures."""
+        return self.record.text.removeprefix("struct ")
+
+
+@dataclass
+class IRGpuDescriptor(IRNode):
+    """The C facts of one entry point's ``BtrcGpuShaderDescriptor`` beyond its IRGpuEntry (gpu-native.md 4.3).
+
+    Stage 4 makes one for each entry the unit defines. ``entry`` is the
+    IRGpuEntry's ``c_name``. The three lists run parallel to the entry's
+    ``resources``: the source parameter name of each binding (``uniforms``
+    for the uniform block), the byte offset in the uniform block of the
+    buffer's length word or -1, and the element stride of a buffer or the
+    byte size of the uniform block (0 for a texture or sampler).
+    ``attribute_names`` are the source names of a vertex entry's attribute
+    fields, parallel to its inputs. The C emitter formats this record and
+    the entry, and asks GpuShaderEmitters for the payloads.
+    """
+
+    entry: str
+    binding_names: list[str] = field(default_factory=list)
+    length_offsets: list[int] = field(default_factory=list)
+    element_sizes: list[int] = field(default_factory=list)
+    uniform_size: int = 0
+    attribute_names: list[str] = field(default_factory=list)
+
+
+@dataclass
 class IRTaggedUnionVariant(IRNode):
     """One payload variant in a tagged-union definition."""
 
@@ -1531,6 +1592,24 @@ class IRModule(IRNode):
     external_gpu_entries: set[str] = field(
         default_factory=set, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
     )
+    # The shader payloads Stage 6 embeds per entry (--gpu-target and
+    # --gpu-metallib, gpu-native.md 4.2): the selected targets, the targets
+    # `auto` adds for run-time backend choice, and whether MSL is embedded as
+    # a compiled library. Bookkeeping only: they never change the IR.
+    gpu_targets: tuple[str, ...] = field(
+        default=(), repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
+    gpu_runtime_targets: tuple[str, ...] = field(
+        default=(), repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
+    gpu_metallib: bool = field(
+        default=False, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
+    # The includes Stage 4 added for GPU declarations; Stage 5 removes them
+    # with the last entry, descriptor and driver type. Bookkeeping only.
+    gpu_includes: list[IRInclude] = field(
+        default_factory=list, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
     preprocessor_decls: list[IRInclude | IRMacroDef | IRMacroUndef] = field(default_factory=list)
     freestanding: bool = False
     runtime_roots: set[str] = field(default_factory=set)
@@ -1548,6 +1627,9 @@ class IRModule(IRNode):
     typedef_defs: list[IRTypedefDef] = field(default_factory=list)
     tagged_union_defs: list[IRTaggedUnionDef] = field(default_factory=list)
     struct_defs: list[IRStructDef] = field(default_factory=list)
+    # Layout checks of the structs that cross the GPU boundary and of the
+    # uniform blocks (gpu-native.md 2.6); empty in a unit without GPU code.
+    static_asserts: list[IRStaticAssert] = field(default_factory=list)
     ordered_type_declarations: list[
         IREnumDef | IRFunctionPointerTypedef | IRTypedefDef | IRTaggedUnionDef | IRStructDef
     ] = field(default_factory=list, init=False, repr=False, compare=False)
@@ -1570,6 +1652,8 @@ class IRModule(IRNode):
     function_defs: list[IRFunctionDef] = field(default_factory=list)
     # The unit's GPU entry points, helpers and structs; None when it has none.
     gpu_module: IRGpuModule | None = None
+    # The C side of each entry point the unit defines; empty without GPU code.
+    gpu_descriptors: list[IRGpuDescriptor] = field(default_factory=list)
     _generated_runtime_preprocessor: list[IRInclude | IRMacroDef] = field(
         default_factory=list,
         repr=False,
@@ -1755,6 +1839,10 @@ class IRCanonicalRenderer:
                     # frozen dumps of every other program keep their bytes.
                     if field_value is not None:
                         encoded[node_field.name] = {"$gpu": IRGpuModuleRenderer.lines(field_value)}
+                elif isinstance(value, IRModule) and node_field.name in ("static_asserts", "gpu_descriptors"):
+                    # Omitted when empty, for the same reason as gpu_module.
+                    if field_value:
+                        encoded[node_field.name] = self._encode(field_value, field_path)
                 else:
                     encoded[node_field.name] = self._encode(field_value, field_path)
             return encoded
@@ -1828,6 +1916,7 @@ __all__ = (
     "IRFunctionRef",
     "IRGlobalDecl",
     "IRGpuAccess",
+    "IRGpuDescriptor",
     "IRGpuDispatchShape",
     "IRGpuEntry",
     "IRGpuField",
@@ -1869,6 +1958,7 @@ __all__ = (
     "IRReturn",
     "IRSizeof",
     "IRStatementSequence",
+    "IRStaticAssert",
     "IRStmt",
     "IRStmtExpr",
     "IRStructDef",

@@ -1561,6 +1561,9 @@ class ExpressionAnalyzer:
                     value_type = self.types.value_type(value_type)
                 return value_type
             function = self.index.function_table.get(expr.name)
+            if function and getattr(function, "gpu", None) is not None:
+                # An entry point's name is a shader value (gpu-native.md 2.10).
+                return self.gpu.typed_calls.entry_value_type(expr)
             if function:
                 return self.types.function_value_type(function)
             owners = self.index.enum_member_owners.get(expr.name, set())
@@ -1693,6 +1696,9 @@ class ExpressionAnalyzer:
             )
             if class_info and expr.field in class_info.static_fields:
                 return class_info.static_fields[expr.field].type
+            shader = self.gpu.typed_calls.entry_value_type(expr) if class_info else None
+            if shader is not None:
+                return shader
         obj_type = self._infer_type(expr.obj)
         member = self.gpu.values.member(obj_type, expr.field)
         if member is not None:

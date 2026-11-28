@@ -5,6 +5,7 @@ import ../../analyzer/Models.btrc;
 import ../../analyzer/Operators.btrc;
 import ../../analyzer/Types.btrc;
 import ../../generated/ast/Node.btrc;
+import ../../generated/gpu/Tables.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Types.btrc;
 import ../Model.btrc;
@@ -208,6 +209,9 @@ class CTypeLowerer {
 	private Map<string, Node> atomicTypes;
 	private Vector<string> atomicTypeOrder;
 	public GpuValueLowering gpuValues;
+	/* A C type of the unit names a record of btrc_gpu_driver.h
+	 * (gpu-native.md 2.10); the GPU lowering then includes the driver header. */
+	public bool usesGpuDriver = false;
 
 	public CTypeLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi) {
 		self.analyzed = analyzed;
@@ -268,6 +272,7 @@ class CTypeLowerer {
 		string base = concrete.base;
 		string prefix = concrete.isConst ? "const " : "";
 		string rendered = base;
+		GeneratedGpuCallTypeRow? callType = concrete.genericArgs().length == 0 ? GpuCatalog.shared().callType(base) : null;
 		if ((base == "__fn_ptr" || base == "__realtime_fn_ptr") && concrete.genericArgs().length > 0) {
 			rendered = self.functionPointerName(concrete);
 		} else if (base == "Atomic" && concrete.genericArgs().length == 1) {
@@ -290,6 +295,9 @@ class CTypeLowerer {
 			rendered = "__btrc_thread_t*";
 		} else if (base == "Mutex" && concrete.genericArgs().length > 0) {
 			rendered = "__btrc_mutex_val_t*";
+		} else if (GpuCallTypes.isRefinement(concrete, self.analyzed.classTable)) {
+			/* A shader refinement lowers to the one C type of its class. */
+			return self.lower(GpuCallTypes.erased(concrete));
 		} else if (concrete.genericArgs().length > 0) {
 			if (base == "Tuple") {
 				rendered = TypeIdentity.mangleGenericSymbol(base, concrete.genericArgs());
@@ -302,6 +310,11 @@ class CTypeLowerer {
 		else if (base == "byte") { rendered = "unsigned char"; }
 		else if (base == "uint") { rendered = "unsigned int"; }
 		else if (GpuCatalog.shared().isCpuValueName(base)) { rendered = GpuCatalog.shared().cpuCType(base); }
+		else if (callType != null) {
+			/* GPUComputeShader and its siblings, and GPUArguments (gpu-native.md 2.10). */
+			self.usesGpuDriver = true;
+			rendered = callType.c;
+		}
 
 		string nativeSpelling = self.analyzed.nativeTypeSpelling(base);
 		if (!nativeSpelling.isEmpty()) { rendered = nativeSpelling; }

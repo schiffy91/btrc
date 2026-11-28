@@ -3,6 +3,7 @@ import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 import ../syntax/Identity.btrc;
+import ./gpu/Shaders.btrc;
 import ./Model.btrc;
 import ./optimization/Optimizer.btrc;
 import ./RuntimeState.btrc;
@@ -49,6 +50,13 @@ class CEmitter {
 	private Map<string, string> lineFilenames;
 	private Map<string, bool> registerBindings;
 	private bool sawJump = false;
+	/* The layout checks of each record, written after its definition, by
+	 * struct tag in first-check order. */
+	private Map<string, Vector<IRStaticAssert>> staticAsserts = {};
+	private Vector<string> staticAssertRecords = [];
+	/* --gpu-metallib: compiles MSL payloads; only a host that can run
+	 * Xcode's tools composes one. */
+	private GpuMetallibCompiler? metallibCompiler = null;
 
 	public CEmitter() {
 		self.lines = [];
@@ -57,6 +65,8 @@ class CEmitter {
 		self.lineFilenames = {};
 		self.registerBindings = {};
 	}
+
+	public void useMetallibCompiler(GpuMetallibCompiler? compiler) { self.metallibCompiler = compiler; }
 
 	private string qualifyVolatileObjectType(string ctype, bool isVolatile) {
 		if (!isVolatile) { return ctype; }
@@ -238,7 +248,9 @@ class CEmitter {
 		}
 		if (m.structForwards.length > 0) { self.line(""); }
 
+		self.indexStaticAsserts(m);
 		for declaration in plan { self.emitTypeDeclaration(m, declaration); }
+		self.emitRemainingStaticAsserts();
 
 		i = 0;
 		while (i < m.functionDecls.length) {
@@ -246,6 +258,7 @@ class CEmitter {
 			i = i + 1;
 		}
 		if (m.functionDecls.length > 0) { self.line(""); }
+		self.emitGpuDescriptors(m, !self.declarationsOnly, true);
 		if (self.sharedLinkage) {
 			/* Functions defined in another unit need a prototype here; the
 			 * module only declares some of them itself. */
@@ -316,7 +329,10 @@ class CEmitter {
 		}
 		for forward in m.structForwards { self.emitStructForward(forward); }
 		if (m.structForwards.length > 0) { self.line(""); }
+		self.indexStaticAsserts(m);
 		for declaration in IRTypeDeclarationPlanner.plan(m) { self.emitTypeDeclaration(m, declaration); }
+		self.emitRemainingStaticAsserts();
+		self.emitGpuDescriptors(m, false, true);
 
 		Map<string, bool> declaredFunctions = {};
 		for declaration in m.functionDecls {
@@ -364,6 +380,7 @@ class CEmitter {
 			self.raw(text);
 			self.line("");
 		}
+		self.emitGpuDescriptors(m, true, false);
 		for declaration in m.globalDecls { self.emitGlobal(declaration); }
 		if (m.globalDecls.length > 0) { self.line(""); }
 		for fn in m.functions { self.emitFunction(fn); }
@@ -551,7 +568,284 @@ class CEmitter {
 		}
 		else if (declaration.group == IR_TYPE_DECLARATION_TYPEDEF) { self.emitTypedef(module.typedefDefs.get(declaration.index)); }
 		else if (declaration.group == IR_TYPE_DECLARATION_TAGGED_UNION) { self.emitTaggedUnion(module.taggedUnionDefs.get(declaration.index)); }
-		else { self.emitStruct(module.structDefs.get(declaration.index)); }
+		else {
+			IRStructDef definition = module.structDefs.get(declaration.index);
+			self.emitStruct(definition);
+			self.emitStaticAsserts(definition.name);
+		}
+	}
+
+	/* ---- the C side of GPU entry points (gpu-native.md 2.6 and 4.3) ---- */
+
+	private void indexStaticAsserts(IRModule module) {
+		self.staticAsserts = {};
+		self.staticAssertRecords = [];
+		for check in module.staticAsserts {
+			string record = check.recordName();
+			if (!self.staticAsserts.has(record)) {
+				Vector<IRStaticAssert> checks = [];
+				self.staticAsserts.put(record, checks);
+				self.staticAssertRecords.push(record);
+			}
+			self.staticAsserts.get(record).push(check);
+		}
+	}
+
+	/* The one IRStaticAssert shape invariant (mirrors IRStaticAssert's
+	 * checks): a known measure, a member exactly for an offset, a
+	 * non-negative value and a plain one-line message. */
+	private void validateStaticAssert(IRStaticAssert check) {
+		if (check.measure != "size" && check.measure != "align" && check.measure != "offset") { self.shapeError("IRStaticAssert.measure must be size, align or offset"); }
+		if ((check.measure == "offset") == check.member.isEmpty()) { self.shapeError("IRStaticAssert.member is set exactly for an offset assertion"); }
+		if (check.value < 0) { self.shapeError("IRStaticAssert.value must be a non-negative int"); }
+		for (int index = 0; index < check.message.length; index++) {
+			char letter = check.message[index];
+			if (letter == '"' || letter == '\\' || letter == '\r' || letter == '\n') { self.shapeError("IRStaticAssert.message must be plain one-line text"); }
+		}
+	}
+
+	private void emitStaticAsserts(string record) {
+		if (!self.staticAsserts.has(record)) { return; }
+		Vector<IRStaticAssert> checks = self.staticAsserts.get(record);
+		self.staticAsserts.remove(record);
+		for check in checks {
+			self.validateStaticAssert(check);
+			string measured = "offsetof(" + check.record + ", " + check.member + ")";
+			if (check.measure == "size") { measured = "sizeof(" + check.record + ")"; }
+			else if (check.measure == "align") { measured = "_Alignof(" + check.record + ")"; }
+			self.line("_Static_assert(" + measured + " == " + Strings.fromInt(check.value) + ", \"" + check.message + "\");");
+		}
+		if (checks.length > 0) { self.line(""); }
+	}
+
+	/* Checks of a record this unit does not define here keep their order after the types. */
+	private void emitRemainingStaticAsserts() {
+		for record in self.staticAssertRecords { self.emitStaticAsserts(record); }
+	}
+
+	class string payloadFormat(int format) {
+		if (format == 1) { return "BTRC_GPU_PAYLOAD_MSL_SOURCE"; }
+		if (format == 2) { return "BTRC_GPU_PAYLOAD_METALLIB"; }
+		if (format == 3) { return "BTRC_GPU_PAYLOAD_SPIRV"; }
+		if (format == 4) { return "BTRC_GPU_PAYLOAD_PTX"; }
+		return "BTRC_GPU_PAYLOAD_WGSL";
+	}
+
+	class string dimension(int dimension) {
+		if (dimension == 1) { return "BTRC_GPU_TEXTURE_2D"; }
+		if (dimension == 2) { return "BTRC_GPU_TEXTURE_2D_ARRAY"; }
+		if (dimension == 3) { return "BTRC_GPU_TEXTURE_3D"; }
+		return "0u";
+	}
+
+	class string sampleType(int scalar) {
+		if (scalar == IRGPU_SCALAR_FLOAT) { return "BTRC_GPU_SAMPLE_FLOAT"; }
+		if (scalar == IRGPU_SCALAR_INT) { return "BTRC_GPU_SAMPLE_INT"; }
+		if (scalar == IRGPU_SCALAR_UINT) { return "BTRC_GPU_SAMPLE_UINT"; }
+		return "0u";
+	}
+
+	class string vertexScalar(int scalar) {
+		if (scalar == IRGPU_SCALAR_INT) { return "INT"; }
+		if (scalar == IRGPU_SCALAR_UINT) { return "UINT"; }
+		return "FLOAT";
+	}
+
+	class string bindingKind(int kind) {
+		if (kind == IRGPU_RESOURCE_UNIFORM_BLOCK) { return "UNIFORM_BLOCK"; }
+		if (kind == IRGPU_RESOURCE_BUFFER) { return "BUFFER"; }
+		if (kind == IRGPU_RESOURCE_TEXTURE) { return "TEXTURE"; }
+		if (kind == IRGPU_RESOURCE_STORAGE_TEXTURE) { return "STORAGE_TEXTURE"; }
+		if (kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) { return "SAMPLED_TEXTURE"; }
+		return "SAMPLER";
+	}
+
+	class string access(int access) {
+		if (access == IRGPU_ACCESS_WRITE) { return "WRITE"; }
+		if (access == IRGPU_ACCESS_READ_WRITE) { return "READ_WRITE"; }
+		return "READ";
+	}
+
+	class string stageName(int stage) {
+		if (stage == IRGPU_STAGE_VERTEX) { return "VERTEX"; }
+		if (stage == IRGPU_STAGE_PIXEL) { return "PIXEL"; }
+		return "COMPUTE";
+	}
+
+	class string dispatchShape(int shape) {
+		if (shape == IRGPU_DISPATCH_PIXELS) { return "PIXELS"; }
+		if (shape == IRGPU_DISPATCH_GROUPS) { return "GROUPS"; }
+		return "ELEMENTS";
+	}
+
+	/* Each entry's payloads, tables and descriptor; extern declarations of
+	 * the others. A unit that only declares (`define` false) writes extern
+	 * declarations of its own entries too. */
+	private void emitGpuDescriptors(IRModule m, bool define, bool declareExternal) {
+		Map<string, bool> declared = {};
+		if (declareExternal) {
+			for name in m.externalGpuEntries.keys() { declared.put(name, true); }
+		}
+		if (!define) {
+			for descriptor in m.gpuDescriptors { declared.put(descriptor.entry, true); }
+		}
+		Vector<string> names = declared.keys();
+		names.sort();
+		for name in names { self.line(f"extern const BtrcGpuShaderDescriptor {name};"); }
+		if (names.length > 0) { self.line(""); }
+		if (!define || m.gpuDescriptors.length == 0) { return; }
+		IRGpuModule? gpu = m.gpuModule;
+		if (gpu == null) {
+			self.shapeError("GPU descriptors require the unit's IRGpuModule");
+			return;
+		}
+		Map<string, IRGpuEntry> entries = {};
+		for entry in gpu.entries { entries.put(entry.cName, entry); }
+		GpuShaderEmitters registry = GpuShaderEmitters(m.gpuTargets, m.gpuMetallib);
+		registry.addRuntimeTargets(m.gpuRuntimeTargets);
+		GpuMetallibCompiler? compiler = self.metallibCompiler;
+		if (compiler != null) { registry.useMetallibCompiler(compiler); }
+		for descriptor in m.gpuDescriptors {
+			if (m.externalGpuEntries.has(descriptor.entry)) { continue; }
+			if (!entries.has(descriptor.entry)) { self.shapeError(f"GPU descriptor '{descriptor.entry}' has no IRGpuEntry"); }
+			IRGpuEntry entry = entries.get(descriptor.entry);
+			self.emitGpuDescriptor(entry, descriptor, registry.payloads(gpu, entry));
+		}
+	}
+
+	/* One embedded payload: text as `char` with a final 0, a compiled
+	 * library as `unsigned char`, SPIR-V as `uint32_t` words. */
+	private void emitPayloadArray(string name, GpuShaderPayload payload) {
+		string element = "char";
+		int perLine = 16;
+		Vector<string> values = [];
+		if (payload.carriesWords()) {
+			element = "uint32_t";
+			perLine = 8;
+			for word in payload.words { values.push("0x" + IRGpuModuleRenderer.paddedHex((unsigned long long)word, 8) + "u"); }
+		} else if (payload.carriesData()) {
+			element = "unsigned char";
+			for (int index = 0; index < payload.data.length; index++) { values.push(f"{payload.data.get(index)}"); }
+		} else {
+			/* A byte past 127 does not fit a signed char; its cast is explicit. */
+			for (int index = 0; index < payload.text.length; index++) {
+				int code = (int)(unsigned char)payload.text[index];
+				values.push(code < 128 ? f"{code}" : f"(char){code}");
+			}
+			values.push("0");
+		}
+		self.line(f"static const {element} {name}[] = {{");
+		self.indent = self.indent + 1;
+		for (int start = 0; start < values.length; start = start + perLine) {
+			int end = start + perLine < values.length ? start + perLine : values.length;
+			self.line(Strings.join(values.slice(start, end), ", ") + ",");
+		}
+		self.indent = self.indent - 1;
+		self.line("};");
+	}
+
+	private void emitGpuDescriptor(IRGpuEntry entry, IRGpuDescriptor descriptor, Vector<GpuShaderPayload> payloads) {
+		string name = entry.cName;
+		for payload in payloads { self.emitPayloadArray(name + "__" + payload.suffix, payload); }
+		if (payloads.length > 0) {
+			self.line(f"static const BtrcGpuShaderPayload {name}__payloads[] = {{");
+			self.indent = self.indent + 1;
+			for payload in payloads {
+				string array = name + "__" + payload.suffix;
+				self.line("{" + CEmitter.payloadFormat(payload.format) + ", 0u, " + array + ", sizeof " + array + ", \"" + entry.symbol + "\"},");
+			}
+			self.indent = self.indent - 1;
+			self.line("};");
+		}
+		if (descriptor.bindingNames.length != entry.resources.length || descriptor.lengthOffsets.length != entry.resources.length || descriptor.elementSizes.length != entry.resources.length) { self.shapeError(f"GPU descriptor '{name}' does not match its entry's resources"); }
+		if (entry.resources.length > 0) {
+			self.line(f"static const BtrcGpuBindingDescriptor {name}__bindings[] = {{");
+			self.indent = self.indent + 1;
+			for (int index = 0; index < entry.resources.length; index++) {
+				IRGpuResource resource = entry.resources.get(index);
+				Vector<string> flags = [];
+				if (resource.elementIndexed) { flags.push("BTRC_GPU_BINDING_ELEMENT_INDEXED"); }
+				IRGpuType? element = resource.element;
+				if (element != null && element.kind == IRGPU_TYPE_ATOMIC) { flags.push("BTRC_GPU_BINDING_ATOMIC"); }
+				int length = descriptor.lengthOffsets.get(index);
+				Vector<string> fields = [
+					"\"" + descriptor.bindingNames.get(index) + "\"",
+					f"{resource.slot}u",
+					"BTRC_GPU_BINDING_" + CEmitter.bindingKind(resource.kind),
+					"BTRC_GPU_ACCESS_" + CEmitter.access(resource.access),
+					flags.length > 0 ? Strings.join(flags, " | ") : "0u",
+					CEmitter.dimension(resource.dimension),
+					CEmitter.sampleType(resource.sampleType),
+					f"{resource.format}u",
+					length < 0 ? "BTRC_GPU_NO_LENGTH" : f"{length}u",
+					f"{descriptor.elementSizes.get(index)}u",
+				];
+				self.line("{" + Strings.join(fields, ", ") + "},");
+			}
+			self.indent = self.indent - 1;
+			self.line("};");
+		}
+		Vector<IRGpuInterfaceField> attributes = [];
+		for field in entry.inputs {
+			if (field.role == IRGPU_ROLE_ATTRIBUTE) { attributes.push(field); }
+		}
+		if (entry.stage == IRGPU_STAGE_VERTEX && attributes.length > 0) {
+			if (attributes.length != descriptor.attributeNames.length) { self.shapeError(f"GPU descriptor '{name}' does not match its entry's attributes"); }
+			self.line(f"static const BtrcGpuVertexAttribute {name}__attributes[] = {{");
+			self.indent = self.indent + 1;
+			for (int index = 0; index < attributes.length; index++) {
+				IRGpuInterfaceField attribute = attributes.get(index);
+				int width = attribute.type.kind == IRGPU_TYPE_VECTOR ? attribute.type.rows : 1;
+				string vertexFormat = "BTRC_GPU_VERTEX_" + CEmitter.vertexScalar(attribute.type.scalar) + (width > 1 ? f"{width}" : "");
+				self.line("{\"" + descriptor.attributeNames.get(index) + "\", " + f"{attribute.location}u, {vertexFormat}, {attribute.offset}u, {attribute.buffer}u" + "},");
+			}
+			self.indent = self.indent - 1;
+			self.line("};");
+		}
+		if (entry.vertexBuffers.length > 0) {
+			self.line(f"static const BtrcGpuVertexBufferLayout {name}__vertexBuffers[] = {{");
+			self.indent = self.indent + 1;
+			for buffer in entry.vertexBuffers {
+				string step = buffer.perInstance ? "BTRC_GPU_STEP_INSTANCE" : "BTRC_GPU_STEP_VERTEX";
+				self.line("{" + f"{buffer.stride}u, {step}" + "},");
+			}
+			self.indent = self.indent - 1;
+			self.line("};");
+		}
+		bool compute = entry.stage == IRGPU_STAGE_COMPUTE;
+		int colors = 0;
+		for field in entry.outputs {
+			if (field.role == IRGPU_ROLE_COLOR) { colors = colors + 1; }
+		}
+		string workgroup = compute ? "{" + f"{entry.workgroupX}u, {entry.workgroupY}u, {entry.workgroupZ}u" + "}" : "{0u, 0u, 0u}";
+		int colorTargets = entry.stage == IRGPU_STAGE_PIXEL ? colors : 0;
+		Vector<string> members = ["abi", "stage", "name", "payloads", "payloadCount", "requiredFeatures", "bindings", "bindingCount", "uniformSize", "dispatchShape", "workgroupSize", "attributes", "attributeCount", "vertexBufferCount", "vertexBuffers", "interfaceHash", "colorTargetCount", "reserved"];
+		Vector<string> values = [
+			"BTRC_GPU_DRIVER_ABI",
+			"BTRC_GPU_STAGE_" + CEmitter.stageName(entry.stage),
+			"\"" + entry.name + "\"",
+			payloads.length > 0 ? name + "__payloads" : "NULL",
+			f"{payloads.length}u",
+			f"{entry.requiredFeatures}u",
+			entry.resources.length > 0 ? name + "__bindings" : "NULL",
+			f"{entry.resources.length}u",
+			f"{descriptor.uniformSize}u",
+			compute ? "BTRC_GPU_DISPATCH_" + CEmitter.dispatchShape(entry.dispatchShape) : "0u",
+			workgroup,
+			attributes.length > 0 ? name + "__attributes" : "NULL",
+			f"{attributes.length}u",
+			f"{entry.vertexBuffers.length}u",
+			entry.vertexBuffers.length > 0 ? name + "__vertexBuffers" : "NULL",
+			compute ? "0u" : "0x" + IRGpuModuleRenderer.hexText(entry.interfaceHash) + "u",
+			f"{colorTargets}u",
+			"0u",
+		];
+		self.line(f"const BtrcGpuShaderDescriptor {name} = {{");
+		self.indent = self.indent + 1;
+		for (int index = 0; index < members.length; index++) { self.line("." + members.get(index) + " = " + values.get(index) + ","); }
+		self.indent = self.indent - 1;
+		self.line("};");
+		self.line("");
 	}
 
 	private void emitFunctionPointerTypedef(IRFunctionPointerTypedef declaration) {
