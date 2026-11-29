@@ -277,3 +277,11 @@ stdlib and 135 in the corpus (2026-10-02). Every site in the compiler, the stdli
 proven or rewritten, so both self-host transpiles and the bootstrap stay
 warning-free; the corpus programs that store `null` on purpose to exercise
 the runtime's null handling keep their warning in `expected/<Stem>.warnings`.
+
+### Catch variable type annotation (error-return Q8)
+
+The Python lowering passes `IRType("char*")` for the `catch` binding variable
+(`src/compiler/python/ir/lowering/exceptions.py`), while the self-hosted compiler
+passes `string` (`src/compiler/btrc/ir/lowering/Exceptions.btrc`), which emits the
+same `char*` C declaration. Both compilers produce identical emitted C and runtime
+semantics.
