@@ -59,10 +59,21 @@ ASAN_COMPILER = sanitizer_clang() or HOST_GCC
 
 
 def _assert_value_initializer_promotes_call_result(function: str) -> None:
+    """``value`` is initialized from a borrowed call result that was retained first.
+
+    Under error returns a guarded call is placed in statement position (G1): its
+    result temporary is assigned, retained, handed off and cleared before the
+    declaration reads the handoff. The older single-expression form also counts.
+    """
+    retained = set(re.findall(r"__btrc_string_retain\((__btrc_call_result_\d+)\)", function))
+    handoffs = dict(re.findall(r"\b(__btrc_call_result_handoff_\d+)\s*=\s*(__btrc_call_result_\d+)\b", function))
     declarations = [line for line in function.splitlines() if re.search(r"\bvalue\s*=", line)]
     for declaration in declarations:
         result = re.search(r"(?P<name>__btrc_call_result_\d+)\s*=", declaration)
         if result is not None and f"__btrc_string_retain({result.group('name')})" in declaration:
+            return
+        source = re.search(r"\bvalue\s*=\s*(?P<name>\w+);", declaration)
+        if source is not None and handoffs.get(source.group("name"), source.group("name")) in retained:
             return
     raise AssertionError("value initializer did not promote its borrowed call-result temporary")
 
@@ -413,7 +424,12 @@ def test_generic_source_callback_return_keeps_owned_abi():
         "static char* btrc_Wrap_int_get(btrc_Wrap_int* self) {",
         1,
     )[1].split("\n}", 1)[0]
-    assert "return callback();" in method
+    # The guarded indirect call is placed in statement position (G1); its owned
+    # result is returned as it is, never retained.
+    staged = re.search(r"\((?P<result>__btrc_call_result_\d+) = callback\(\)\)", method)
+    assert "return callback();" in method or (
+        staged is not None and f"return {staged.group('result')};" in method
+    )
     assert "__btrc_string_retain" not in method
 
 

@@ -8,7 +8,7 @@ import Library.UI.Native.WebView;
 ///
 /// @example Load a bundled HTML file
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 /// import Library.UI.Native.WebView.EmbeddedWeb;
 /// import Library.UI.Native.IWebView;
 ///

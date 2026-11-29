@@ -6,7 +6,7 @@ import Library.UI.Native.IView;
 ///
 /// @example Start and stop a busy indicator
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var activity = GUI.createProgressIndicator();

@@ -203,14 +203,16 @@ def test_selfhost_enum_symbols_are_structured_variable_references() -> None:
     ]
 
     assert 'IRNode.variable(name + "_" + v.name + "_TAG")' in rich_enum
-    assert "IRNode.variable(caseLabel)" in enum_to_string
+    # The tag labels of a rich enum and the members a plain enum compares against.
+    assert 'IRNode.variable(name + "_" + item.name + "_TAG")' in enum_to_string
+    assert 'IRNode.variable(name + "_" + item.name)' in enum_to_string
     assert "IRNode.variable(prefix + node.name)" in expressions
     assert "IRNode.variable(owner + node.name)" in expressions
     assert 'IRNode.variable(node.obj.name + "_" + node.field)' in expressions
 
     for raw_symbol in (
         'IRNode.literal(name + "_" + v.name + "_TAG")',
-        "IRNode.literal(caseLabel)",
+        'IRNode.literal(name + "_" + item.name',
         "IRNode.literal(prefix + node.name)",
         "IRNode.literal(owner + node.name)",
         'IRNode.literal(node.obj.name + "_" + node.field)',
@@ -300,10 +302,10 @@ def test_numeric_and_operator_behavior_has_domain_owners() -> None:
     assert "self.operators = OperatorSemantics(self.analysis);" in analyzer
     assert analyzer.count("self.operators") == 5
     state = validation_types[
-        validation_types.index("class SemanticValidationState {") : validation_types.index("class TypeValidator {")
+        validation_types.index("class SemanticValidationState {") : validation_types.index("class TypeValidator ")
     ]
     assert "OperatorSemantics" not in state
-    assert "self.state = SemanticValidationState(analyzed);" in validator
+    assert "self.state = SemanticValidationState(analyzed, gpuCalls);" in validator
     assert "OperatorSemantics operators" in validator
     assert "self.operators = operators;" in validation_types
     assert "private OperatorSemantics operators;" in expressions

@@ -11,7 +11,7 @@ import Library.UI.Native.IView;
 ///
 /// @example Set a discrete numeric value
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var slider = GUI.createSlider(0.0, 1.0, 4);

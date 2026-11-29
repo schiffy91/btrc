@@ -306,10 +306,13 @@ class ErrorGuardPruner {
 
 	/* -- verification ------------------------------------------------- */
 
-	private void verifyTryRetains(IRFunction owner, IRNode root) {
+	/* D15: an Objective-C message or C++ `new` runs only in a native unit,
+	 * which the C11 module enters through a guarded foreign call. */
+	private void verifyTryRetains(IRFunction owner, IRNode root, bool c11) {
 		Vector<IRNode> pending = [root];
 		while (pending.length > 0) {
 			IRNode node = IRNode.nextInPreorder(pending);
+			if (c11 && (node.kind == IRK_OBJECTIVE_C_MESSAGE || node.kind == IRK_CXX_NEW)) { throw f"internal compiler error: native operation outside a native unit in '{owner.name}'"; }
 			if (node.kind == IRK_CALL && ErrorEffectAnalysis.tryRetain(((IRCallPayload)node.payload).callee)) {
 				string callee = ((IRCallPayload)node.payload).callee;
 				if (((IRCallPayload)node.payload).unwind.isEmpty()) { throw ErrorEffectAnalysis.unpaired(callee, owner); }
@@ -320,7 +323,11 @@ class ErrorGuardPruner {
 
 	/* Check the error-return protocol on the pruned module (section 4.5). */
 	public void verify() {
+		int c11Count = self.module.functions.length;
+		int index = 0;
 		for owner in self.analysis.functions(self.module) {
+			bool c11 = index < c11Count;
+			index = index + 1;
 			/* Reading the flow again pairs every unwind with its guard. */
 			ErrorFunctionFlow flow = self.analysis.flowOf(owner);
 			IRNode? body = owner.body;
@@ -334,7 +341,7 @@ class ErrorGuardPruner {
 			}
 			if (owner.isRealtime && (flow.edges.length > 0 || flow.raises)) { throw f"internal compiler error: realtime function '{owner.name}' has an error edge"; }
 			if (owner.role == "visit" && flow.edges.length > 0) { throw f"internal compiler error: visit function '{owner.name}' has an error edge"; }
-			self.verifyTryRetains(owner, body);
+			self.verifyTryRetains(owner, body, c11);
 			if (owner.role == "foreign_entry" && !flow.thunkTarget.isEmpty() && !self.solution.mayThrow(flow.thunkTarget) && !self.solution.holds(ErrorEffectAnalysis.entryHandler(owner.name)) && !self.observers().has(flow.thunkTarget)) { throw f"internal compiler error: foreign-entry thunk '{owner.name}' has a clean target"; }
 		}
 	}

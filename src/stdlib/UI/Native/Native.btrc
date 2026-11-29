@@ -36,7 +36,7 @@ import Library.Core.Collections.Vector;
 ///
 /// @example Attach a root view to a window
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var window = GUI.createWindow("Inspector", 420.0, 280.0);

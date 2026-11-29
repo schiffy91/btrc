@@ -55,7 +55,7 @@ class ContainerBatchResult {
 ///
 /// @example Insert and detach a child
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var content = GUI.createContainer();
