@@ -32,10 +32,12 @@ class AstStructure {
 		if (node.returnType != null) { out.push(node.returnType); }
 		if (node.paramsStorage != null) { for child in node.paramsStorage { out.push(child); } }
 		if (node.bodyNode != null) { out.push(node.bodyNode); }
+		if (node.gpu != null) { out.push(node.gpu); }
 		if (node.fieldsStorage != null) { for child in node.fieldsStorage { out.push(child); } }
 		if (node.valuesStorage != null) { for child in node.valuesStorage { out.push(child); } }
 		if (node.variantsStorage != null) { for child in node.variantsStorage { out.push(child); } }
 		if (node.original != null) { out.push(node.original); }
+		if (node.workgroupStorage != null) { for child in node.workgroupStorage { out.push(child); } }
 		if (node.genericArgsStorage != null) { for child in node.genericArgsStorage { out.push(child); } }
 		if (node.arraySize != null) { out.push(node.arraySize); }
 		if (node.elementsStorage != null) { for child in node.elementsStorage { out.push(child); } }

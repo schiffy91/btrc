@@ -126,11 +126,16 @@ class CorpusImportAudit:
         shared = (path for path in TEST_ROOT.rglob("*.btrc") if path.relative_to(TEST_ROOT).parts[0] != "unit")
         fixtures = (
             path
-            for suite in ("btrc", "python", "formatter")
+            for suite in ("btrc", "python", "formatter", "docgen")
             for path in (TEST_ROOT / "unit" / suite / "fixtures").rglob("*.btrc")
         )
-        # The testkit package the flake's lib places in a consumer's tree.
-        library = (self.repository / "src/devex/testkit").rglob("*.btrc")
+        # The testkit package the flake's lib places in a consumer's tree, and
+        # btrcdoc, which the reference compiler builds as an ordinary program.
+        library = (
+            path
+            for tree in ("src/devex/testkit", "src/devex/docgen")
+            for path in (self.repository / tree).rglob("*.btrc")
+        )
         supporting = (self.repository / relative for relative in SUPPORTING_CONSUMERS)
         return tuple(sorted({*shared, *fixtures, *library, *supporting}))
 
@@ -201,6 +206,31 @@ class CorpusImportAudit:
                     graph.add_import(str(path), prelude_path)
         return graph, duplicate_modules, unknown_modules
 
+    def local_definitions(self, path: Path) -> dict[str, set[str]]:
+        """The classes and interfaces the sources ``path`` imports by relative
+        path define, transitively, by name.
+
+        A fixture may define device-free stand-ins under stdlib names; the
+        compiler resolves them to the imported file, so the audit does too.
+        """
+        imported: set[Path] = set()
+        pending = [path]
+        while pending:
+            current = pending.pop()
+            for directive in self.directives.scan(self.conditioned(current)):
+                spec = directive.payload
+                if directive.kind != "import" or not isinstance(spec, (ast.RelativePath, ast.QuotedPath)):
+                    continue
+                target = (current.parent / spec.path).resolve()
+                if target.suffix == ".btrc" and target.is_file() and target not in imported:
+                    imported.add(target)
+                    pending.append(target)
+        definitions: dict[str, set[str]] = {}
+        for target in imported:
+            for name in self.stdlib.defined_names(self.conditioned(target)):
+                definitions.setdefault(name, set()).add(str(target))
+        return definitions
+
     def glob_consumers(self) -> frozenset[str]:
         consumers = set()
         for root in (self.repository / "src", self.repository / "tests"):
@@ -230,11 +260,16 @@ class CorpusImportAudit:
             duplicate_modules.extend(duplicates)
             unknown_modules.extend(missing_modules)
             provenance = [str(path)] * (source.count("\n") + 1)
+            symbol_files = {name: set(owners) for name, owners in self.owner_files.items()}
+            for name, local_files in self.local_definitions(path).items():
+                symbol_files.setdefault(name, set()).update(local_files)
+                for local_file in local_files:
+                    graph.add_import(str(path), local_file)
             for message, line, _ in ImportVisibilityChecker(
                 program,
                 provenance,
                 graph,
-                external_symbol_files=self.owner_files,
+                external_symbol_files=symbol_files,
             ).check():
                 relative = path.relative_to(self.repository).as_posix()
                 diagnostics.append(f"{relative}:{line}: {message}")
@@ -279,7 +314,9 @@ def test_corpus_declares_every_direct_stdlib_owner(
         "tests/native",
         "tests/unit/btrc/fixtures",
         "tests/unit/python/fixtures",
+        "tests/unit/docgen/fixtures",
         "src/devex/testkit",
+        "src/devex/docgen",
     ),
 )
 def test_coverage_names_a_source_the_consumer_walk_drops(corpus_audit: CorpusImportAudit, tree: str) -> None:

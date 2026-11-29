@@ -24,20 +24,12 @@
 //! (measured on an M1 Max), so give each index a coarse unit, such as a tile
 //! or a row, rather than one pixel.
 //!
-//! The pool, on Linux, macOS and iOS, starts at the first call that can use
-//! it, with one worker per online CPU less the caller, and lives until the
-//! process exits; idle workers wait on a condition variable and cost nothing.
-//! A call that arrives while another thread is starting the pool runs inline.
-//! Once the pool has started the process is multithreaded for good, so
-//! `HostWorkerPools`, which refuses to fork beside other threads, no longer
-//! gives forked workers.
-//!
-//! @platform windows partial There is no pool yet: `machineCores()` is 1 and
-//! every call runs inline on the calling thread, in index order. Results are
-//! the same, but the work is not spread over the cores.
-//! @platform android partial There is no pool yet: `machineCores()` is 1 and
-//! every call runs inline on the calling thread, in index order. Results are
-//! the same, but the work is not spread over the cores.
+//! The pool starts at the first call that can use it, with one worker per
+//! online CPU less the caller, and lives until the process exits; idle workers
+//! wait on a condition variable and cost nothing. A call that arrives while
+//! another thread is starting the pool runs inline. Once the pool has started
+//! the process is multithreaded for good, so `HostWorkerPools`, which refuses
+//! to fork beside other threads, no longer gives forked workers.
 //!
 //! @example Squares written by index
 //! ```btrc
@@ -61,6 +53,8 @@
 //! ```
 
 import Library.System.Concurrency.ParallelWork;
+
+import ./ParallelPoolProvider.btrc;
 
 /// Runs the indices of a loop across the cores of the machine.
 ///
@@ -121,7 +115,6 @@ class Parallel {
 
 	/// The number of cores a call with `ParallelBudget.all()` may use.
 	///
-	/// @returns the online CPU count, from 1 to 1024; 1 on Windows and
-	/// Android, which have no pool yet
+	/// @returns the online CPU count, from 1 to 1024
 	class int machineCores() { return ParallelPoolProvider.machineCores(); }
 }

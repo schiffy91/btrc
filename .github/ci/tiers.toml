@@ -824,7 +824,6 @@ changed_paths = [
   "src/stdlib/UI/Fonts/btrc.toml",
   "src/stdlib/UI/Native/Windows/**",
   "src/stdlib/GPU/**",
-  "src/stdlib/GPU/**",
 ]
 reports = ["skip-report"]
 
@@ -895,7 +894,6 @@ changed_paths = [
   "src/stdlib/UI/Fonts/btrc.toml",
   "src/stdlib/UI/Native/Windows/**",
   "src/stdlib/GPU/**",
-  "src/stdlib/GPU/**",
 ]
 
 [[shards]]
@@ -958,7 +956,6 @@ changed_paths = [
   "src/stdlib/UI/Fonts/*.btrc",
   "src/stdlib/UI/Fonts/btrc.toml",
   "src/stdlib/UI/Native/Windows/**",
-  "src/stdlib/GPU/**",
   "src/stdlib/GPU/**",
 ]
 

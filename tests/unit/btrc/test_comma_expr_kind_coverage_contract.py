@@ -61,7 +61,6 @@ BTRC_REQUIRED = (
     "analyzer/Realtime.btrc",
     "analyzer/validation/Borrows.btrc",
     "analyzer/validation/Expressions.btrc",
-    "ir/gpu/Wgsl.btrc",
     "ir/lowering/CallableFlow.btrc",
     "ir/lowering/Expressions.btrc",
 )

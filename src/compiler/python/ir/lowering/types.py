@@ -45,7 +45,7 @@ from src.compiler.python.ir.nodes import (
     IRVar,
     IRVarDecl,
 )
-from src.compiler.python.syntax.ast.generated import TypeExpr
+from src.compiler.python.syntax.ast.generated import IntLiteral, TypeExpr
 
 if TYPE_CHECKING:
     from src.compiler.python.analyzer.program import AnalyzedProgram
@@ -167,6 +167,21 @@ class GpuValueLowering:
         """The built-in vector or matrix type of a plain value, or None."""
         base = self._plain_base(type_expr)
         return self._catalog.value_type(base) if base and self._catalog.is_vector_or_matrix_name(base) else None
+
+    def element_expected_type(self, type_expr, index: int) -> TypeExpr | None:
+        """Contextual element or columns-array type for a GPU vector or matrix brace element."""
+        gpu_value = self.value_type(type_expr)
+        if gpu_value is None:
+            return None
+        if gpu_value.is_matrix:
+            if index != 0:
+                return None
+            return TypeExpr(
+                base=self._catalog.cpu_type_name(gpu_value.column),
+                is_array=True,
+                array_size=IntLiteral(raw=str(gpu_value.columns), value=gpu_value.columns),
+            )
+        return TypeExpr(base=self._catalog.cpu_type_name(gpu_value.component))
 
     def is_storage(self, type_expr) -> bool:
         return self._plain_base(type_expr) in GpuCatalog.STORAGE_NAMES
@@ -1059,7 +1074,10 @@ class CTypeLowerer:
     @staticmethod
     def _replace_value_fallback(expr: IRExpr, fallback: IRExpr) -> IRExpr | None:
         if isinstance(expr, IRTernary):
-            return replace(expr, false_expr=fallback)
+            # In place, as btrcc does: the conditional keeps the value type its
+            # lowerer recorded for guard placement (G2).
+            expr.false_expr = fallback
+            return expr
         if isinstance(expr, IRStmtExpr):
             result = CTypeLowerer._replace_value_fallback(expr.result, fallback)
             return replace(expr, result=result) if result is not None else None

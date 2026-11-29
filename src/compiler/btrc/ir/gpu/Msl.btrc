@@ -12,7 +12,6 @@
 import Library.Core.Text.Strings;
 
 import ../Model.btrc;
-import ./Shaders.btrc;
 
 class GpuMslEmitter {
 	private IRGpuModule module;
@@ -101,7 +100,13 @@ class GpuMslEmitter {
 		}
 	}
 
-	private void fail(string message) { GpuShaderEmitters.internalError("MSL emitter: " + self.entry.name + ": " + message); }
+	/* An IRGpuModule that breaks an invariant of section 3.3: Stage 4 and
+	 * Stage 5 establish them, so this is an internal compiler error. */
+	private void fail(string message) {
+		string detail = "MSL emitter: " + self.entry.name + ": " + message;
+		fprintf(stderr, "error: internal GPU emitter error: %s\n", detail);
+		exit(1);
+	}
 
 	private void structDeclaration(IRGpuStruct record) {
 		self.line("struct " + record.name + " {");

@@ -23,6 +23,7 @@ def test_array_projection_storage_has_one_stateful_domain_owner() -> None:
         "private OperatorSemantics operators;",
         "private TypeValidator types;",
         "private ConstantValidator constants;",
+        "private GpuValueSemantics gpuValues;",
     ]
     assert "private Node? arrayProjectionRepresentedType(" in owner
     assert "public bool arrayProjectionEmbedsBacking(" in owner

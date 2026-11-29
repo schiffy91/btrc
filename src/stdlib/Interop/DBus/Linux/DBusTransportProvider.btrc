@@ -329,7 +329,10 @@ class DBusTransportProvider {
 				if (status < 0 && (errno == EINPROGRESS || errno == EINTR)) {
 					int problem = 0;
 					socklen_t size = sizeof(problem);
-					if (DBusTransportProvider.wait(fd, true, (int)MonotonicClock.remaining(deadline)) && getsockopt(fd, (int)SOL_SOCKET, (int)SO_ERROR, &problem, &size) == 0 && problem == 0) { status = 0; }
+					if (DBusTransportProvider.wait(fd, true, (int)MonotonicClock.remaining(deadline))) {
+						int queried = getsockopt(fd, (int)SOL_SOCKET, (int)SO_ERROR, &problem, &size);
+						if (queried == 0 && problem == 0) { status = 0; }
+					}
 				}
 				if (status == 0) { connected = fd; }
 				else { close(fd); }

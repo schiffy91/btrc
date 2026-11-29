@@ -91,7 +91,7 @@ interface IWindowKeyHandler {
 ///
 /// @example Attach content and show a native window
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var window = GUI.createWindow("Preview", 400.0, 260.0);

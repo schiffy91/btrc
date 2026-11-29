@@ -2057,7 +2057,7 @@ class IRModule {
 	private bool sameStructuredInclude(IRPreprocessorDecl left, IRPreprocessorDecl right) { return left.kind == IR_PREPROCESSOR_INCLUDE && right.kind == IR_PREPROCESSOR_INCLUDE && left.header == right.header && left.isSystem == right.isSystem; }
 
 	/* Whether the unit already includes `header` in that form. */
-	public bool includes(string header, bool isSystem) {
+	public bool hasInclude(string header, bool isSystem) {
 		IRPreprocessorDecl wanted = IRPreprocessorDecl.include(header, isSystem);
 		for declaration in self.preprocessorDecls {
 			if (self.sameStructuredInclude(declaration, wanted)) { return true; }

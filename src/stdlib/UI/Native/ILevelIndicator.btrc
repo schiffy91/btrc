@@ -6,7 +6,7 @@ import Library.UI.Native.IView;
 ///
 /// @example Set a meter reading
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var meter = GUI.createLevelIndicator(0.7, 0.9);

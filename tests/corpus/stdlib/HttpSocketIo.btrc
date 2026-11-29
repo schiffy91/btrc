@@ -1,7 +1,7 @@
 // BTRC_TEST_REQUIRES: loopback-listener
 /* Deterministic local-socket coverage for split reads/writes and close framing. */
 import Library.Net.HTTP.HTTPServer;
-import Library.Net.Sockets.Sockets;
+import Library.Net.Sockets;
 import Library.Net.HTTP.HTTPSocket;
 import Library.Net.HTTP.HTTPRequest;
 import Library.Net.HTTP.HTTPResponse;
