@@ -1103,7 +1103,7 @@ class ExpressionTypeResolver {
 		Map<Node, bool> rawKnown = self.rawKnown;
 		Map<Node, Node> rawValues = self.rawValues;
 		self.beginExpressionInferenceMemo();
-		self.inferDeepReceiversFirst(node, analyzed, operators, varTypes);
+		if (node != null) { self.inferDeepReceiversFirst(node, analyzed, operators, varTypes); }
 		Node? result = self.inferSpecializationTypeUnmemoized(node, analyzed, operators, varTypes);
 		self.memoKnown = known;
 		self.memoValues = values;

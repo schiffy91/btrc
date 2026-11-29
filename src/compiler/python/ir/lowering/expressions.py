@@ -2020,8 +2020,8 @@ class ExpressionLowerer:
                 ]
             )
         if isinstance(node, TernaryExpr):
-            branch_ownership = self._ownership.conditional_branch_ownership(node, provenance)
             owns_result = self._ownership.owns_result(node, provenance=provenance)
+            branch_ownership = self._ownership.conditional_branch_ownership(node, provenance) if owns_result else ()
             condition = self._store_assignments_read_by_arms(
                 node,
                 self.lower_expr(
@@ -3011,8 +3011,8 @@ class ExpressionLowerer:
 
     def _lower_binary_plain(self, node: BinaryExpr, provenance: CallableProvenance) -> IRExpr:
         """Lower one binary operation after owned operands are stabilized."""
-        branch_ownership = self._ownership.conditional_branch_ownership(node, provenance) if node.op == "??" else ()
         owns_result = bool(node.op == "??" and self._ownership.owns_result(node, provenance=provenance))
+        branch_ownership = self._ownership.conditional_branch_ownership(node, provenance) if owns_result else ()
         if node.op in {"??", "&&", "||"}:
             left = self.lower_expr(
                 node.left,

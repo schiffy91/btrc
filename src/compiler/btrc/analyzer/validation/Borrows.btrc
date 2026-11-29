@@ -712,27 +712,33 @@ class BorrowValidator {
 	}
 
 	private void prepareRawProjectionExpression(RawProjectionCarrierContext context, Node? expression, Map<string, Node> vars) {
-		if (expression == null || context.prepared(expression)) { return; }
-		Node? typeExpr = self.types.resolveAliases(self.types.inferType(expression, vars));
-		context.recordExpression(expression, typeExpr, self.opaqueManagedType(typeExpr), false);
-		if (expression.kind == NK_CALL_EXPR && expression.callee != null && expression.callee.kind == NK_IDENTIFIER) {
-			Node? alias = self.hostedReturnAliasArgument(expression, vars);
-			if (alias != null) {
-				context.recordAlias(expression, alias);
-				self.prepareRawProjectionExpression(context, alias, vars);
+		if (expression == null) { return; }
+		Vector<Node> pending = [expression];
+		while (pending.length > 0) {
+			Node current = pending.pop();
+			if (context.prepared(current)) { continue; }
+			Node? typeExpr = self.types.resolveAliases(self.types.inferType(current, vars));
+			context.recordExpression(current, typeExpr, self.opaqueManagedType(typeExpr), false);
+			int kind = current.kind;
+			if (kind == NK_CALL_EXPR && current.callee != null && current.callee.kind == NK_IDENTIFIER) {
+				Node? alias = self.hostedReturnAliasArgument(current, vars);
+				if (alias != null) {
+					context.recordAlias(current, alias);
+					pending.push(alias);
+				}
+			} else if (kind == NK_CAST_EXPR) {
+				if (current.expr != null) { pending.push(current.expr); }
+			} else if (kind == NK_UNARY_EXPR && (current.op == "&" || current.op == "*")) {
+				if (current.operand != null) { pending.push(current.operand); }
+			} else if (kind == NK_TERNARY_EXPR) {
+				if (current.trueExpr != null) { pending.push(current.trueExpr); }
+				if (current.falseExpr != null) { pending.push(current.falseExpr); }
+			} else if (kind == NK_BINARY_EXPR && (current.op == "??" || current.op == "+" || current.op == "-")) {
+				if (current.left != null) { pending.push(current.left); }
+				if (current.right != null) { pending.push(current.right); }
+			} else if (kind == NK_FIELD_ACCESS_EXPR || kind == NK_INDEX_EXPR) {
+				if (current.obj != null) { pending.push(current.obj); }
 			}
-		}
-		self.prepareRawProjectionExpression(context, expression.expr, vars);
-		self.prepareRawProjectionExpression(context, expression.operand, vars);
-		self.prepareRawProjectionExpression(context, expression.left, vars);
-		self.prepareRawProjectionExpression(context, expression.right, vars);
-		self.prepareRawProjectionExpression(context, expression.trueExpr, vars);
-		self.prepareRawProjectionExpression(context, expression.falseExpr, vars);
-		self.prepareRawProjectionExpression(context, expression.obj, vars);
-		int argument = 0;
-		while (argument < expression.args().length) {
-			self.prepareRawProjectionExpression(context, expression.args().get(argument), vars);
-			argument++;
 		}
 	}
 

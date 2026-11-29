@@ -85,6 +85,7 @@ class ExpressionLowerer {
 	private ConcurrencyLowerer concurrency;
 	private GpuLowerer gpu;
 	private Map<string, IRNode> preloweredCalls;
+	private Map<Node, bool> ternaryEmptyMemo;
 
 	public ExpressionLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, DeclarationRegistry declarations, OperatorSemantics operators, ExpressionTypeResolver expressionTypes, ManagedValueSemantics managedValues, CycleSemantics cycles, CallableValueSemantics callableValues, CallableBoundaryPolicy callableBoundaries, CallableValueLowerer callableLowering, AssignmentLowerer assignments, LoweringContext context, OwnershipOperandPlanner operandPlanner, OwnershipSemantics ownershipSemantics, CallOwnershipLowerer callOwnership, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, AggregateValueLowerer aggregateValues, CTypeLowerer cTypes, CallTargetResolver callTargets, CallLowerer calls, StringLowerer strings, ConcurrencyLowerer concurrency, GpuLowerer gpu) {
 		self.analyzed = analyzed; self.operators = operators;
@@ -105,6 +106,7 @@ class ExpressionLowerer {
 		self.concurrency = concurrency;
 		self.gpu = gpu;
 		self.preloweredCalls = {};
+		self.ternaryEmptyMemo = {};
 	}
 
 	private Node? classStaticField(Node? projection) {
@@ -748,7 +750,8 @@ class ExpressionLowerer {
 				finished = frame.result;
 			} else {
 				string parkedKey = AstIdentity.key(frame.call);
-				self.preloweredCalls.put(parkedKey, frame.result);
+				IRNode? parked = frame.result;
+				if (parked != null) { self.preloweredCalls.put(parkedKey, parked); }
 				parkedKeys.push(parkedKey);
 			}
 		}
@@ -1943,7 +1946,47 @@ class ExpressionLowerer {
 
 	private bool ternaryHasEmptyLiteral(Node? node) {
 		if (node == null || node.kind != NK_TERNARY_EXPR) { return false; }
-		return self.emptyContextualLiteral(node.trueExpr) || self.emptyContextualLiteral(node.falseExpr) || self.ternaryHasEmptyLiteral(node.trueExpr) || self.ternaryHasEmptyLiteral(node.falseExpr);
+		if (self.ternaryEmptyMemo.has(node)) { return self.ternaryEmptyMemo.get(node); }
+		Vector<Node> stack = [node];
+		Vector<int> stages = [0];
+		while (stack.length > 0) {
+			Node current = stack.get(stack.length - 1);
+			if (self.ternaryEmptyMemo.has(current)) {
+				stack.pop();
+				stages.pop();
+				continue;
+			}
+			int stage = stages.get(stages.length - 1);
+			if (stage == 0) {
+				stages.set(stages.length - 1, 1);
+				if (self.emptyContextualLiteral(current.trueExpr) || self.emptyContextualLiteral(current.falseExpr)) {
+					self.ternaryEmptyMemo.put(current, true);
+					stack.pop();
+					stages.pop();
+					continue;
+				}
+				if (current.falseExpr != null && current.falseExpr.kind == NK_TERNARY_EXPR && !self.ternaryEmptyMemo.has(current.falseExpr)) {
+					stack.push(current.falseExpr);
+					stages.push(0);
+				}
+				if (current.trueExpr != null && current.trueExpr.kind == NK_TERNARY_EXPR && !self.ternaryEmptyMemo.has(current.trueExpr)) {
+					stack.push(current.trueExpr);
+					stages.push(0);
+				}
+			} else {
+				stack.pop();
+				stages.pop();
+				bool hasEmpty = self.emptyContextualLiteral(current.trueExpr) || self.emptyContextualLiteral(current.falseExpr);
+				if (!hasEmpty && current.trueExpr != null && current.trueExpr.kind == NK_TERNARY_EXPR && self.ternaryEmptyMemo.has(current.trueExpr) && self.ternaryEmptyMemo.get(current.trueExpr)) {
+					hasEmpty = true;
+				}
+				if (!hasEmpty && current.falseExpr != null && current.falseExpr.kind == NK_TERNARY_EXPR && self.ternaryEmptyMemo.has(current.falseExpr) && self.ternaryEmptyMemo.get(current.falseExpr)) {
+					hasEmpty = true;
+				}
+				self.ternaryEmptyMemo.put(current, hasEmpty);
+			}
+		}
+		return self.ternaryEmptyMemo.get(node);
 	}
 
 	/* An empty literal branch takes the type the ternary produces: the other

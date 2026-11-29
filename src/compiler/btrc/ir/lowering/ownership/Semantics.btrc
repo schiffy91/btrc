@@ -421,30 +421,31 @@ class OwnershipSemantics {
 	}
 
 	private void prepareRawProjection(RawProjectionCarrierContext projection, Node? expression, OwnershipOperandEnvironment environment) {
-		if (expression == null || projection.prepared(expression)) {
-			return;
-		}
-		Node? typeExpr = self.expressionType(expression, environment);
-		projection.recordExpression(expression, typeExpr, self.isManaged(typeExpr, environment), self.context.hasExpressionOverride(expression));
-		if (expression.kind == NK_CALL_EXPR && expression.callee != null && expression.callee.kind == NK_IDENTIFIER && self.analyzed.hostedCallKeys.has(AstIdentity.key(expression))) {
-			int parameter = self.hostedAbi.returnAliasParameter(expression.callee.name);
-			if (parameter >= 0 && parameter < expression.args().length) {
-				Node alias = expression.args().get(parameter);
-				projection.recordAlias(expression, alias);
-				self.prepareRawProjection(projection, alias, environment);
+		if (expression == null) { return; }
+		Vector<Node> pending = [expression];
+		while (pending.length > 0) {
+			Node current = pending.pop();
+			if (projection.prepared(current)) { continue; }
+			Node? typeExpr = self.expressionType(current, environment);
+			projection.recordExpression(current, typeExpr, self.isManaged(typeExpr, environment), self.context.hasExpressionOverride(current));
+			int kind = current.kind;
+			if (kind == NK_CALL_EXPR && current.callee != null && current.callee.kind == NK_IDENTIFIER && self.analyzed.hostedCallKeys.has(AstIdentity.key(current))) {
+				int parameter = self.hostedAbi.returnAliasParameter(current.callee.name);
+				if (parameter >= 0 && parameter < current.args().length) {
+					Node alias = current.args().get(parameter);
+					projection.recordAlias(current, alias);
+					pending.push(alias);
+				}
+			} else if (kind == NK_CAST_EXPR) {
+				if (current.expr != null) { pending.push(current.expr); }
+			} else if (kind == NK_UNARY_EXPR && (current.op == "&" || current.op == "*")) {
+				if (current.operand != null) { pending.push(current.operand); }
+			} else if (kind == NK_BINARY_EXPR && (current.op == "+" || current.op == "-")) {
+				if (current.left != null) { pending.push(current.left); }
+				if (current.right != null) { pending.push(current.right); }
+			} else if (kind == NK_FIELD_ACCESS_EXPR || kind == NK_INDEX_EXPR) {
+				if (current.obj != null) { pending.push(current.obj); }
 			}
-		}
-		self.prepareRawProjection(projection, expression.expr, environment);
-		self.prepareRawProjection(projection, expression.operand, environment);
-		self.prepareRawProjection(projection, expression.left, environment);
-		self.prepareRawProjection(projection, expression.right, environment);
-		self.prepareRawProjection(projection, expression.trueExpr, environment);
-		self.prepareRawProjection(projection, expression.falseExpr, environment);
-		self.prepareRawProjection(projection, expression.obj, environment);
-		int argument = 0;
-		while (argument < expression.args().length) {
-			self.prepareRawProjection(projection, expression.args().get(argument), environment);
-			argument = argument + 1;
 		}
 	}
 

@@ -2117,10 +2117,11 @@ class OwnershipLowerer:
 
     def _conditional_result_is_owned(self, expression, branches, provenance: CallableBodyFacts) -> bool:
         result_type = provenance.resolved_type(expression)
+        if not self._values.is_managed(result_type):
+            return False
         branch_ownership = self.conditional_branch_ownership(expression, provenance)
         return bool(
-            self._values.is_managed(result_type)
-            and any(branch_ownership)
+            any(branch_ownership)
             and all(
                 (
                     owned

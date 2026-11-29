@@ -139,6 +139,7 @@ class ErrorGuardPlacement {
 	private int declared = 0;
 	private Map<string, bool> pendingSlots = {};
 	private int nesting = 0;
+	private Map<IRNode, bool> holdsCache = {};
 	private IRNode? refusing = null;
 	/* The first refused statement's obligation and node, reported once the
 	 * function that holds it is known. */
@@ -193,12 +194,14 @@ class ErrorGuardPlacement {
 					self.refusedNode = self.refusing;
 				}
 			}
+			self.holdsCache.clear();
 			if (refused) {
 				placed.push(statement);
 				continue;
 			}
 			for item in out { placed.push(item); }
 		}
+		self.holdsCache.clear();
 		while (statements.length > start) { statements.pop(); }
 		for item in placed { statements.push(item); }
 	}
@@ -210,21 +213,110 @@ class ErrorGuardPlacement {
 
 	/* -- what needs placing ---------------------------------------------- */
 
+	class int evaluatedChildCount(IRNode node) {
+		int kind = node.kind;
+		if (kind == IRK_LITERAL || kind == IRK_VAR || kind == IRK_FUNCTION_REF || kind == IRK_SIZEOF) { return 0; }
+		if (kind == IRK_BINOP || kind == IRK_DESIGNATION || kind == IRK_INDEX) { return 2; }
+		if (kind == IRK_TERNARY) { return 3; }
+		if (kind == IRK_UNARYOP || kind == IRK_FIELD_ACCESS || kind == IRK_CAST || kind == IRK_ADDRESS_OF || kind == IRK_DEREF) { return 1; }
+		if (kind == IRK_COMMA_EXPR || kind == IRK_INITIALIZER_LIST || kind == IRK_COMPOUND_LITERAL) { return node.args().length; }
+		if (kind == IRK_CALL) {
+			return ((IRCallPayload)node.payload).callee.isEmpty() ? (1 + node.args().length) : node.args().length;
+		}
+		if (kind == IRK_STMT_EXPR) { return node.stmts().length + 1; }
+		return 0;
+	}
+
+	class IRNode? evaluatedChildAt(IRNode node, int index) {
+		int kind = node.kind;
+		if (kind == IRK_BINOP) { return index == 0 ? node.left : node.right; }
+		if (kind == IRK_UNARYOP) { return ((IRUnaryPayload)node.payload).operand; }
+		if (kind == IRK_FIELD_ACCESS) { return ((IRProjectionPayload)node.payload).obj; }
+		if (kind == IRK_CAST || kind == IRK_ADDRESS_OF || kind == IRK_DEREF) { return node.expr; }
+		if (kind == IRK_INDEX) { return index == 0 ? ((IRProjectionPayload)node.payload).obj : ((IRProjectionPayload)node.payload).index; }
+		if (kind == IRK_DESIGNATION) { return index == 0 ? ((IRProjectionPayload)node.payload).index : ((IRProjectionPayload)node.payload).value; }
+		if (kind == IRK_TERNARY) {
+			if (index == 0) { return ((IRControlPayload)node.payload).condition; }
+			return index == 1 ? ((IRControlPayload)node.payload).trueExpr : ((IRControlPayload)node.payload).falseExpr;
+		}
+		if (kind == IRK_CALL && ((IRCallPayload)node.payload).callee.isEmpty()) {
+			return index == 0 ? node.expr : node.args().get(index - 1);
+		}
+		if (kind == IRK_CALL || kind == IRK_COMMA_EXPR || kind == IRK_INITIALIZER_LIST || kind == IRK_COMPOUND_LITERAL) { return node.args().get(index); }
+		if (kind == IRK_STMT_EXPR) {
+			int count = node.stmts().length;
+			if (index < count) {
+				IRNode stmt = node.stmts().get(index);
+				if (stmt.kind == IRK_VAR_DECL) { return ((IRDeclarationPayload)stmt.payload).init; }
+				return null;
+			}
+			return ((IRControlPayload)node.payload).result;
+		}
+		return null;
+	}
+
 	/* Whether expression evaluates a guarded call with no guard yet. */
 	class IRNode nextEvaluated(Vector<IRNode> pending) {
 		IRNode node = pending.pop();
-		Vector<IRNode> children = ErrorGuardPlacement.evaluatedChildren(node);
-		for (int index = children.length - 1; index >= 0; index--) { pending.push(children.get(index)); }
+		int count = ErrorGuardPlacement.evaluatedChildCount(node);
+		for (int index = count - 1; index >= 0; index--) {
+			IRNode? child = ErrorGuardPlacement.evaluatedChildAt(node, index);
+			if (child != null) { pending.push(child); }
+		}
 		return node;
 	}
 
 	public bool holds(IRNode? expression) {
 		if (expression == null) { return false; }
+		if (self.holdsCache.has(expression)) { return self.holdsCache.get(expression); }
 		Vector<IRNode> pending = [expression];
+		Vector<int> stages = [0];
 		while (pending.length > 0) {
-			if (self.scope.unplaced(ErrorGuardPlacement.nextEvaluated(pending))) { return true; }
+			IRNode node = pending.get(pending.length - 1);
+			if (self.holdsCache.has(node)) {
+				pending.pop();
+				stages.pop();
+				continue;
+			}
+			int stage = stages.get(stages.length - 1);
+			if (stage == 0) {
+				if (self.scope.unplaced(node)) {
+					self.holdsCache.put(node, true);
+					pending.pop();
+					stages.pop();
+					continue;
+				}
+				int count = ErrorGuardPlacement.evaluatedChildCount(node);
+				if (count == 0) {
+					self.holdsCache.put(node, false);
+					pending.pop();
+					stages.pop();
+					continue;
+				}
+				stages.set(stages.length - 1, 1);
+				for (int index = count - 1; index >= 0; index--) {
+					IRNode? child = ErrorGuardPlacement.evaluatedChildAt(node, index);
+					if (child != null && !self.holdsCache.has(child)) {
+						pending.push(child);
+						stages.push(0);
+					}
+				}
+			} else {
+				pending.pop();
+				stages.pop();
+				bool found = false;
+				int count = ErrorGuardPlacement.evaluatedChildCount(node);
+				for (int index = 0; index < count; index++) {
+					IRNode? child = ErrorGuardPlacement.evaluatedChildAt(node, index);
+					if (child != null && self.holdsCache.has(child) && self.holdsCache.get(child)) {
+						found = true;
+						break;
+					}
+				}
+				self.holdsCache.put(node, found);
+			}
 		}
-		return false;
+		return self.holdsCache.get(expression);
 	}
 
 	/* Whether statement evaluates an unplaced guarded call, itself or in a
@@ -308,25 +400,6 @@ class ErrorGuardPlacement {
 			index = index + 1;
 		}
 		return places;
-	}
-
-	/* What evaluating node evaluates first: its child places, and for a
-	 * statement expression its declarations' initializers before its result.
-	 * A sizeof operand is not evaluated. */
-	class Vector<IRNode> evaluatedChildren(IRNode node) {
-		Vector<IRNode> children = [];
-		if (node.kind == IRK_STMT_EXPR) {
-			for statement in node.stmts() {
-				if (statement.kind == IRK_VAR_DECL && ((IRDeclarationPayload)statement.payload).init != null) {
-					children.push(((IRDeclarationPayload)statement.payload).init);
-				}
-			}
-		}
-		for place in ErrorGuardPlacement.childPlaces(node) {
-			IRNode? value = ErrorGuardPlacement.placeValue(place);
-			if (value != null) { children.push(value); }
-		}
-		return children;
 	}
 
 	class IRNode? placeValue(GuardPlace place) {
@@ -487,6 +560,7 @@ class ErrorGuardPlacement {
 	private void statement(IRNode statement, Vector<IRNode> out) {
 		int first = out.length;
 		self.ownStatement(statement, out);
+		self.holdsCache.clear();
 		self.nesting = self.nesting + 1;
 		int index = first;
 		while (index < out.length) {
@@ -816,9 +890,13 @@ class ErrorGuardPlacement {
 			IRNode node = pending.pop();
 			int depth = depths.pop();
 			if (depth > 64) { return true; }
-			for child in ErrorGuardPlacement.evaluatedChildren(node) {
-				pending.push(child);
-				depths.push(depth + 1);
+			int count = ErrorGuardPlacement.evaluatedChildCount(node);
+			for (int index = 0; index < count; index++) {
+				IRNode? child = ErrorGuardPlacement.evaluatedChildAt(node, index);
+				if (child != null) {
+					pending.push(child);
+					depths.push(depth + 1);
+				}
 			}
 		}
 		return false;
