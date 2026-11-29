@@ -737,7 +737,14 @@ class StatementLowerer:
                     with provenance.isolated_flow():
                         provenance.restore(_edge_flow(frame.return_flows))
                         ret_val = IRVar(name=frame.return_name) if frame.has_return_slot else None
-                        ret_stmts, outer = self._ownership.materialize_prepared_return(ret_val)
+                        moved_return_slot = (
+                            frame.return_name
+                            if frame.has_return_slot and (plan.return_slot_managed or plan.return_slot_is_thread)
+                            else ""
+                        )
+                        ret_stmts, outer = self._ownership.materialize_prepared_return(
+                            ret_val, moved_slot=moved_return_slot
+                        )
                         if outer is not None:
                             projected = provenance.project_goto(outer.callable_depth)
                             outer.escape_flows.append(projected)

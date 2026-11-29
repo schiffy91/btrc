@@ -280,6 +280,13 @@ class ManagedLifetimeLowerer {
 
 	public IRNode noOp() { return IRNode.cast("void", IRNode.literal("0")); }
 
+	/* The copied runtime descriptor for one concrete managed type. The runtime
+	 * reads this copy only for an object whose header has no type, which an
+	 * initialized object never is; the header points at the process-lifetime
+	 * descriptor, which carries the hook, guard and raise. The copy stays
+	 * local to the translation unit because that descriptor and the hook have
+	 * internal linkage in another module unit, and it has no hook, so it needs
+	 * neither guard nor raise. */
 	public IRNode runtimeDescriptor(string emittedName) {
 		if (self.analyzed.isInterface(emittedName)) { return IRNode.literal("NULL"); }
 		if (self.managedValues.isNativeName(emittedName)) {
@@ -891,6 +898,36 @@ class ManagedLifetimeLowerer {
 	 * one, and an error a callback raises under it, with no frame waiting, is
 	 * reported where the callback returns to it (section 3.2). */
 	public bool contained(IRNode call) { return self.containedCalls.has(call); }
+
+	/* Whether an untyped call can synchronously invoke btrc code (D15): an
+	 * indirect call that is not typed realtime, a callback-capable hosted
+	 * function, or a call handed a btrc function value (a foreign-entry thunk). */
+	public bool isCallbackCapableCall(IRNode call) {
+		if (call.kind != IRK_CALL) { return false; }
+		IRCallPayload payload = (IRCallPayload)call.payload;
+		string callee = payload.callee;
+		if (callee.isEmpty()) { return payload.realtimeProvenance != "typed-realtime-function"; }
+		HostedAbiRepository? hosted = self.errorHostedAbi;
+		if (hosted != null && hosted.callbackCapable(callee)) { return true; }
+		Vector<IRNode> pending = [];
+		for argument in call.args() { pending.push(argument); }
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_FUNCTION_REF && node.name.startsWith(ManagedLifetimeLowerer.entryName(""))) { return true; }
+		}
+		return false;
+	}
+
+	/* Leave an untyped foreign call unguarded only when it cannot invoke callbacks (D15). */
+	public void containUntypedCall(IRNode call) {
+		if (self.isCallbackCapableCall(call)) {
+			string callee = call.kind == IRK_CALL ? ((IRCallPayload)call.payload).callee : "";
+			if (callee.isEmpty()) { callee = "<indirect>"; }
+			fprintf(stderr, "error: internal compiler error: untyped callback-capable call '%s' cannot be left unguarded\n", callee);
+			exit(1);
+		}
+		self.contain(call);
+	}
 
 	public void contain(IRNode call) { self.containedCalls.put(call, true); }
 

@@ -633,12 +633,11 @@ class CNativeLowerer:
         owner_slot = IRVarDecl(
             CType(self._types.render(owner_type)), owner_name, init=IRCall(output.result_name + "_new", [])
         )
-        value_slot = IRVarDecl(CType(output.resource), value_name, init=IRLiteral("NULL"), is_volatile=True)
+        value_slot = IRVarDecl(CType(output.resource), value_name, init=IRLiteral("NULL"))
         size_slot = IRVarDecl(
             CType(self._types.render(output.sized_resource.size_type)),
             size_name,
             init=IRSizeof(operand=CType(output.resource)),
-            is_volatile=True,
         )
         owner, value, size = IRVar(owner_name), IRVar(value_name), IRVar(size_name)
         statements.extend(

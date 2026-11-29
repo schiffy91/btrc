@@ -739,7 +739,6 @@ class JavaNativeLowerer {
 		bool throwing = natives.failure == "throw";
 		if (throwing) {
 			IRNode flag = IRNode.variableDeclaration("int", "__btrc_java_admitted", IRNode.literal("0"));
-			((IRDeclarationPayload)flag.payload).isVolatile = true;
 			body.push(flag);
 		}
 		/* Inside the boundary: owners and strings protected first, then the receiver. */
