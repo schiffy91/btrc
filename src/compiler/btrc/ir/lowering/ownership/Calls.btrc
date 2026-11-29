@@ -159,6 +159,7 @@ class OwnershipBoundary {
 			if (self.suffix.length > 0) {
 				self.semantics.failOpaqueCallCleanup(opaqueResultSite);
 			}
+			self.lifetime.containUntypedCall(expression);
 			sequence.push(expression);
 			return IRNode.statementExpression(self.declarations, IRNode.commaExpression(sequence));
 		}

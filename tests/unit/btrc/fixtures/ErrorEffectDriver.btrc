@@ -228,6 +228,43 @@ class ErrorEffectScenarios {
 		printf("%s", CEmitter().emit(module));
 	}
 
+	/* Z4: the solve is order independent. The clauses of one program are
+	 * solved in their own order and in 25 shuffled orders (a fixed linear
+	 * congruential sequence); a two-clause cycle derives nothing. */
+	private void reportShuffled() {
+		Vector<IRFunction> definitions = [self.caller("Shape_area"), self.dispatcher()];
+		definitions.extend(self.implementation("Circle", self.thrower()));
+		definitions.push(self.tryCatch("thrower"));
+		definitions.push(self.thrower());
+		definitions.push(self.registering("thrower"));
+		definitions.push(self.thunk("thrower"));
+		IRModule module = IRModule();
+		module.functions = definitions;
+		Vector<ErrorClause> clauses = self.analysis.clauses(self.analysis.flows(module));
+		Vector<string> expected = ErrorEffectAnalysis.solveClauses(clauses).lines();
+		bool independent = true;
+		int seed = 2026;
+		for (int round = 0; round < 25; round++) {
+			for (int index = clauses.length - 1; index > 0; index--) {
+				seed = (seed * 75 + 74) % 65537;
+				int other = seed % (index + 1);
+				ErrorClause held = clauses.get(index);
+				clauses.set(index, clauses.get(other));
+				clauses.set(other, held);
+			}
+			Vector<string> shuffled = ErrorEffectAnalysis.solveClauses(clauses).lines();
+			if (shuffled.length != expected.length) { independent = false; continue; }
+			for (int index = 0; index < expected.length; index++) {
+				if (shuffled.get(index) != expected.get(index)) { independent = false; }
+			}
+		}
+		Vector<ErrorClause> cycle = [ErrorClause("T:a", "T:b"), ErrorClause("T:b", "T:a")];
+		print("== shuffled-clauses");
+		for line in expected { print(line); }
+		print(independent ? "order independent" : "order dependent");
+		print(f"cycle {ErrorEffectAnalysis.solveClauses(cycle).lines().length}");
+	}
+
 	public void all() {
 		self.report("dead-guard", [self.caller("quiet"), self.clean()]);
 		self.report("live-guard", [self.caller("thrower"), self.thrower()]);
@@ -246,6 +283,7 @@ class ErrorEffectScenarios {
 		self.report("interface", shapes);
 		self.report("dead-entry", [self.programEntry("quiet"), self.clean()]);
 		self.report("live-entry", [self.programEntry("thrower"), self.thrower()]);
+		self.reportShuffled();
 	}
 }
 

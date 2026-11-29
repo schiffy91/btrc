@@ -11,12 +11,14 @@ from __future__ import annotations
 
 from ...nodes import (
     IRCall,
+    IRCxxNew,
     IRFunctionDef,
     IRFunctionRef,
     IRGoto,
     IRLabel,
     IRModule,
     IRNode,
+    IRObjectiveCMessage,
     IRStatementSequence,
     IRStmt,
     IRVar,
@@ -243,6 +245,9 @@ class ErrorGuardPruner:
         """Check the error-return protocol on the pruned module (section 4.5)."""
 
         analysis = self._analysis
+        # D15: an Objective-C message or C++ `new` runs only in a native unit,
+        # which the C11 module enters through a guarded foreign call.
+        c11_functions = {id(function) for function in self._module.function_defs}
         for function in analysis.functions():
             # Reading the flow again pairs every unwind with its guard.
             flow = analysis.flow(function)
@@ -259,7 +264,12 @@ class ErrorGuardPruner:
                 )
             if function.role == "visit" and flow.edges:
                 raise ErrorEffectError(f"internal compiler error: visit function '{function.name}' has an error edge")
+            c11 = id(function) in c11_functions
             for node in function.walk():
+                if c11 and isinstance(node, (IRObjectiveCMessage, IRCxxNew)):
+                    raise ErrorEffectError(
+                        f"internal compiler error: native operation outside a native unit in '{function.name}'"
+                    )
                 if not (
                     isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee in analysis.TRY_RETAINS
                 ):

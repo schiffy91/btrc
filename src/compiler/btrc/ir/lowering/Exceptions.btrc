@@ -65,7 +65,7 @@ class TryJumpState {
 interface ITryBodyLowering {
 	IRNode lowerBlock(Node block, Map<string, Node> varTypes, CallableFlowState callableFlow);
 	IRNode lowerBlockWithBindings(Node block, Map<string, Node> varTypes, Vector<IRNode> declarations, Vector<string> sourceNames, Vector<Node> types, Vector<bool> owned, CallableFlowState callableFlow, Vector<bool>? retainOnBind, Vector<IRNode>? bodyPrologue);
-	void lowerPreparedReturn(IRNode? value, Vector<IRNode> output, CallableFlowState callableFlow);
+	void lowerPreparedReturn(IRNode? value, Vector<IRNode> output, CallableFlowState callableFlow, string movedSlot);
 	void lowerBreakInto(Vector<IRNode> out, CallableFlowState callableFlow);
 	void lowerContinueInto(Vector<IRNode> out, CallableFlowState callableFlow);
 	string lexicalBindingCName(string name);
@@ -1863,7 +1863,8 @@ class ExceptionLowerer {
 				callableFlow.restore(base);
 				Vector<IRNode> retStmts = [];
 				IRNode? retVal = active.hasReturnSlot ? IRNode.variable(active.returnName) : null;
-				statements.lowerPreparedReturn(retVal, retStmts, callableFlow);
+				string movedSlot = (active.hasReturnSlot && (returnSlotManaged || returnSlotIsThread)) ? active.returnName : "";
+				statements.lowerPreparedReturn(retVal, retStmts, callableFlow, movedSlot);
 				dispatchStmts.push(self.controlFlow.materializeConditional(ConditionalPlan(IRNode.binary(IRNode.variable(active.actionName), "==", IRNode.literal("1")), IRNode.block(retStmts), null)));
 			}
 			if (active.breakFlows.length > 0) {
