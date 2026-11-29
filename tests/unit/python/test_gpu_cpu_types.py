@@ -23,21 +23,24 @@ from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 
 MAIN = "int main() { return 0; }\n"
-ENTRY = (
-    "@gpu compute void fill(ElementIndex element, ReadWriteBuffer<float> values) { values[element.index] = 1.0f; }\n"
-)
+ENTRY = "@gpu compute void fill(ElementIndex element, ReadWriteBuffer<float> values) { values[element.index] = 1.0f; }\n"
 D07 = "@gpu function '{}' cannot be called; dispatch it through GPUCommandBatch or draw it through GPURenderPass"
 
 
 def errors(source: str) -> list[str]:
-    return SemanticAnalyzer().analyze(Parser(Lexer(source, "<t>").tokenize()).parse()).errors
+    return (
+        SemanticAnalyzer()
+        .analyze(Parser(Lexer(source, "<t>").tokenize()).parse())
+        .errors
+    )
 
 
 # (id, program, first error as "<message> at <line>:<col>")
 INVALID = (
     (
         "specialization-resource",
-        "@gpu compute void f(ElementIndex e, @specialize ReadBuffer<int> values) {}\n" + MAIN,
+        "@gpu compute void f(ElementIndex e, @specialize ReadBuffer<int> values) {}\n"
+        + MAIN,
         "@gpu function 'f': '@specialize' parameter 'values' must have scalar or enum type at 1:37",
     ),
     (
@@ -52,7 +55,8 @@ INVALID = (
     ),
     (
         "specialization-assigned",
-        "@gpu compute void f(ElementIndex e, @specialize int mode) { mode += 2; }\n" + MAIN,
+        "@gpu compute void f(ElementIndex e, @specialize int mode) { mode += 2; }\n"
+        + MAIN,
         "@gpu function 'f': parameter 'mode' is a specialization constant and cannot be assigned at 1:61",
     ),
     (
@@ -66,8 +70,16 @@ INVALID = (
         "struct Float3 { float x; }\n" + MAIN,
         "'Float3' is a built-in GPU type and cannot be redeclared at 1:8",
     ),
-    ("d35-class", "class Sampler { }\n" + MAIN, "'Sampler' is a built-in GPU type and cannot be redeclared at 1:7"),
-    ("d35-enum", "enum Int2 { A, B };\n" + MAIN, "'Int2' is a built-in GPU type and cannot be redeclared at 1:6"),
+    (
+        "d35-class",
+        "class Sampler { }\n" + MAIN,
+        "'Sampler' is a built-in GPU type and cannot be redeclared at 1:7",
+    ),
+    (
+        "d35-enum",
+        "enum Int2 { A, B };\n" + MAIN,
+        "'Int2' is a built-in GPU type and cannot be redeclared at 1:6",
+    ),
     (
         "d35-typedef",
         "typedef int Float16;\n" + MAIN,
@@ -83,7 +95,11 @@ INVALID = (
         "enum class GPUArguments { One(int value), Two }\n" + MAIN,
         "'GPUArguments' is a built-in GPU type and cannot be redeclared at 1:12",
     ),
-    ("d07-free", ENTRY + "int main() {\n\tfill(1, 2);\n\treturn 0;\n}\n", D07.format("fill") + " at 3:2"),
+    (
+        "d07-free",
+        ENTRY + "int main() {\n\tfill(1, 2);\n\treturn 0;\n}\n",
+        D07.format("fill") + " at 3:2",
+    ),
     (
         "d07-static",
         "class Kernels { class @gpu compute void fill(ElementIndex element, ReadWriteBuffer<float> values) { values[element.index] = 1.0f; } }\n"
@@ -168,7 +184,11 @@ INVALID = (
 )
 
 
-@pytest.mark.parametrize(("source", "expected"), [case[1:] for case in INVALID], ids=[case[0] for case in INVALID])
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [case[1:] for case in INVALID],
+    ids=[case[0] for case in INVALID],
+)
 def test_cpu_value_diagnostics_are_exact(source: str, expected: str) -> None:
     reported = errors(source)
     assert reported, "the program must be rejected"
@@ -203,14 +223,20 @@ def test_builtin_resolution_keeps_hosted_scalar_calls() -> None:
         "\treturn (int)(root + roots.x + blended);\n"
         "}\n"
     )
-    analyzed = SemanticAnalyzer().analyze(Parser(Lexer(source, "<t>").tokenize()).parse())
+    analyzed = SemanticAnalyzer().analyze(
+        Parser(Lexer(source, "<t>").tokenize()).parse()
+    )
     assert analyzed.errors == []
-    assert len(analyzed.gpu_value_call_ids) == 3  # sqrt(Float3), the Float3 constructor, clamp
+    assert (
+        len(analyzed.gpu_value_call_ids) == 3
+    )  # sqrt(Float3), the Float3 constructor, clamp
 
 
 def test_a_source_declaration_wins_over_a_builtin() -> None:
     source = "float clamp(float value) { return value; }\nint main() { return (int)clamp(2.0f); }\n"
-    analyzed = SemanticAnalyzer().analyze(Parser(Lexer(source, "<t>").tokenize()).parse())
+    analyzed = SemanticAnalyzer().analyze(
+        Parser(Lexer(source, "<t>").tokenize()).parse()
+    )
     assert analyzed.errors == []
     assert not analyzed.gpu_value_call_ids
 
@@ -224,7 +250,9 @@ def _transpile(source: str, tmp_path: Path) -> str:
 
 
 def test_programs_without_value_types_select_no_value_helper(tmp_path: Path) -> None:
-    c_source = _transpile('int main() {\n\tfloat x = 2.0f;\n\tprint(f"{x}");\n\treturn 0;\n}\n', tmp_path)
+    c_source = _transpile(
+        'int main() {\n\tfloat x = 2.0f;\n\tprint(f"{x}");\n\treturn 0;\n}\n', tmp_path
+    )
     assert "btrc_Float" not in c_source
     assert "__btrc_gpu_" not in c_source
 
@@ -236,7 +264,10 @@ def test_value_types_lower_to_their_c_twins(tmp_path: Path) -> None:
         '\tprint(f"{p.position.y} {p.weight}");\n\treturn 0;\n}\n',
         tmp_path,
     )
-    assert "typedef struct btrc_Float3 { _Alignas(16) float x; float y; float z; } btrc_Float3;" in c_source
+    assert (
+        "typedef struct btrc_Float3 { _Alignas(16) float x; float y; float z; } btrc_Float3;"
+        in c_source
+    )
     assert "btrc_Float3 position;" in c_source
     assert "btrc_Float16 weight;" in c_source
     assert "__btrc_gpu_splat_Float3(1.0f)" in c_source
@@ -246,7 +277,9 @@ def test_value_types_lower_to_their_c_twins(tmp_path: Path) -> None:
 
 @requires_host_c_compiler
 @pytest.mark.parametrize("c_compiler_path", HOST_C_COMPILERS)
-def test_value_programs_compile_as_strict_c11_and_run(c_compiler_path: str, tmp_path: Path) -> None:
+def test_value_programs_compile_as_strict_c11_and_run(
+    c_compiler_path: str, tmp_path: Path
+) -> None:
     c_source = _transpile(
         "int main() {\n"
         "\tFloat4 c = Float4(1.0f, 2.0f, 3.0f, 4.0f);\n"
@@ -283,5 +316,68 @@ def test_value_programs_compile_as_strict_c11_and_run(c_compiler_path: str, tmp_
         text=True,
         timeout=C_COMPILE_TIMEOUT,
     )
-    run = subprocess.run([str(binary)], check=True, capture_output=True, text=True, timeout=RUN_TIMEOUT)
+    run = subprocess.run(
+        [str(binary)], check=True, capture_output=True, text=True, timeout=RUN_TIMEOUT
+    )
     assert run.stdout == "12.000000 6.000000 10.000000 28.500000 true\n"
+
+
+ORDERED_AND_EXPRESSION_BRACES = """
+float nextValue() { return 5.0f; }
+Float3 makeVector() { return {1.0f, 2.0f, 3.0f}; }
+Matrix3x3 makeMatrix() { return {{{1.0f, 0.0f, 0.0f}, {0.0f, 2.0f, 0.0f}, {0.0f, 0.0f, 3.0f}}}; }
+Float16 halvedHalf(Float16 h) { return h * 0.5f; }
+int main() {
+\tFloat16 h = 1.5f;
+\tFloat3 a = {nextValue(), nextValue() + 1.0f, h};
+\tFloat3 rows[2] = {{nextValue(), 0.0f, h}, {0.0f, nextValue(), 0.0f}};
+\tMatrix3x3 m = {{{nextValue(), 0.0f, 0.0f}, {0.0f, nextValue(), 0.0f}, {0.0f, 0.0f, h}}};
+\tFloat3 b;
+\tb = {7.0f, 8.0f, 9.0f};
+\tFloat3 c = makeVector();
+\tMatrix3x3 d = makeMatrix();
+\tFloat16 w = halvedHalf(3.0f);
+\tFloat4 mut = Float4(1.0f, 2.0f, 3.0f, 4.0f);
+\tmut[1]++;
+\tmut[2] += 10.0f;
+\tprint(f"{a.x} {a.y} {a.z} {rows[0].z} {rows[1].y} {m[0][0]} {m[1][1]} {m[2][2]} {b.z} {c.y} {d[1][1]} {w} {mut[1]} {mut[2]}");
+\treturn 0;
+}
+"""
+ORDERED_AND_EXPRESSION_OUTPUT = (
+    "5.000000 6.000000 1.500000 1.500000 5.000000 5.000000 5.000000 1.500000 "
+    "9.000000 2.000000 2.000000 1.500000 3.000000 13.000000\n"
+)
+
+
+@requires_host_c_compiler
+@pytest.mark.parametrize("c_compiler_path", HOST_C_COMPILERS)
+def test_ordered_and_expression_gpu_brace_initializers_run_under_strict_c11(
+    c_compiler_path: str, tmp_path: Path
+) -> None:
+    c_source = _transpile(ORDERED_AND_EXPRESSION_BRACES, tmp_path)
+    source = tmp_path / "braces.c"
+    binary = tmp_path / "braces"
+    source.write_text(c_source, encoding="utf-8")
+    subprocess.run(
+        [
+            c_compiler_path,
+            "-std=c11",
+            "-pedantic-errors",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            str(source),
+            "-o",
+            str(binary),
+            "-lm",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=C_COMPILE_TIMEOUT,
+    )
+    run = subprocess.run(
+        [str(binary)], check=True, capture_output=True, text=True, timeout=RUN_TIMEOUT
+    )
+    assert run.stdout == ORDERED_AND_EXPRESSION_OUTPUT

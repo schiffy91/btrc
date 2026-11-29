@@ -7,6 +7,7 @@ import ../../analyzer/validation/Storage.btrc;
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Types.btrc;
+import ../gpu/Catalog.btrc;
 import ../Model.btrc;
 import ./ownership/Operands.btrc;
 import ./Types.btrc;
@@ -243,6 +244,35 @@ class AggregateValueLowerer {
 		return IRNode.initializerList(entries);
 	}
 
+	public GpuType? gpuValueAggregateType(Node? typeExpr) {
+		if (typeExpr == null) { return null; }
+		Node? canonical = SemanticTypeSystem.resolveTypedefType(typeExpr, self.analyzed.typedefTable);
+		if (canonical == null || canonical.isArray || canonical.pointerDepth != 0 || canonical.isNullable || canonical.genericArgs().length != 0) {
+			return null;
+		}
+		if (!GpuCatalog.shared().isVectorOrMatrixName(canonical.base)) { return null; }
+		return GpuCatalog.shared().valueType(canonical.base);
+	}
+
+	private Node gpuMatrixColumnsType(GpuType matrix) {
+		Node element = SemanticTypeSystem.primitive(GpuCatalog.shared().cpuTypeName(matrix.column()));
+		Node array = TypeShape.copy(element);
+		array.isArray = true;
+		Node extent = Node();
+		extent.kind = NK_INT_LITERAL;
+		extent.raw = f"{matrix.columns}";
+		extent.valueInt = matrix.columns;
+		array.arraySize = extent;
+		return array;
+	}
+
+	public Node? gpuElementExpectedType(Node? typeExpr, int index) {
+		GpuType? gpuValue = self.gpuValueAggregateType(typeExpr);
+		if (gpuValue == null) { return null; }
+		if (gpuValue.isMatrix()) { return index == 0 ? self.gpuMatrixColumnsType(gpuValue) : null; }
+		return SemanticTypeSystem.primitive(GpuCatalog.shared().cpuTypeName(gpuValue.component()));
+	}
+
 	private Node? contextualElementType(Node? aggregateType, Node aggregate, int index, OwnershipOperandEnvironment environment) {
 		if (aggregateType == null) {
 			string initializerKey = AstIdentity.key(aggregate);
@@ -269,6 +299,8 @@ class AggregateValueLowerer {
 		if ((concrete.base == "Array" || concrete.base == "List" || concrete.base == "Set" || concrete.base == "Vector") && concrete.genericArgs().length == 1) {
 			return concrete.genericArgs().get(0);
 		}
+		Node? gpuElement = self.gpuElementExpectedType(concrete, index);
+		if (gpuElement != null) { return gpuElement; }
 		string structName = StorageValidator.structTypeName(concrete, self.analyzed);
 		if (structName == "" || !self.analyzed.structTable.has(structName)) {
 			return null;
@@ -331,6 +363,7 @@ class AggregateValueLowerer {
 		if (resolved.base == "Tuple") {
 			return true;
 		}
+		if (self.gpuValueAggregateType(resolved) != null) { return true; }
 		string structName = StorageValidator.structTypeName(resolved, self.analyzed);
 		return structName != "" && self.analyzed.structTable.has(structName);
 	}

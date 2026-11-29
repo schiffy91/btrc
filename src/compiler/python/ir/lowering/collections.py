@@ -393,6 +393,12 @@ class CollectionLowerer:
                     c_type=self._types.render(node_type),
                     field_names=tuple(f"_{index}" for index in range(len(node.elements))),
                 )
+            if self._types.gpu_values.value_type(canonical) is not None and node.elements:
+                return AggregatePlan(
+                    source=node,
+                    c_type=self._types.render(node_type),
+                    field_names=("",) * len(node.elements),
+                )
         return AggregatePlan(source=node, c_type=None, field_names=())
 
     def plan_tuple(self, node: TupleLiteral, provenance: CallableProvenance) -> AggregatePlan:
