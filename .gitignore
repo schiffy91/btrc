@@ -17,6 +17,11 @@ coverage.xml
 # Compilation cache
 .btrc-cache/
 
+# Publication leases that btrc and btrcc keep beside a published output,
+# including an output written into the source tree with -o
+.btrc-publications.lock
+.*.publish.lock
+
 # macOS
 .DS_Store
 
