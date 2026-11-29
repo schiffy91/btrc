@@ -20,9 +20,9 @@
 //! @platform ios partial An iOS app may not start another process: `open`
 //! gives an `InlineWorkerPool`, whose one worker is the caller, when one
 //! worker is asked for and null otherwise, and `suggestedWorkers` is 1.
-//! @platform android unsupported No provider: the package selects the forked
-//! pool for Linux and macOS and the inline pool for Windows and iOS, and
-//! neither has been qualified for Android yet.
+//! @platform android partial Android app sandboxes forbid child process
+//! `fork()`: `open` gives an `InlineWorkerPool`, whose one worker is the caller,
+//! when one worker is asked for and null otherwise, and `suggestedWorkers` is 1.
 //!
 //! @example
 //! ```btrc
