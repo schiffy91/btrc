@@ -830,8 +830,8 @@ class CNativeLowerer {
 		var valueType = Node(); valueType.kind = NK_TYPE_EXPR; valueType.base = output.resource; valueType.isNullable = true; valueType.pointerDepth = 1;
 		Vector<IRNode> noArguments = [];
 		IRNode ownerSlot = IRNode.variableDeclaration(self.cTypes.lower(declaration.returnType), names.get(0), IRNode.call(output.resultName + "_new", noArguments));
-		IRNode valueSlot = IRNode.variableDeclaration(output.resource, names.get(1), IRNode.literal("NULL")); ((IRDeclarationPayload)valueSlot.payload).isVolatile = true;
-		IRNode sizeSlot = IRNode.variableDeclaration(self.cTypes.lower(sized.sizeType), names.get(2), IRNode.sizeofType(output.resource)); ((IRDeclarationPayload)sizeSlot.payload).isVolatile = true;
+		IRNode valueSlot = IRNode.variableDeclaration(output.resource, names.get(1), IRNode.literal("NULL"));
+		IRNode sizeSlot = IRNode.variableDeclaration(self.cTypes.lower(sized.sizeType), names.get(2), IRNode.sizeofType(output.resource));
 		IRNode owner = IRNode.variable(names.get(0)); IRNode value = IRNode.variable(names.get(1)); IRNode size = IRNode.variable(names.get(2));
 		statements.extend([
 			ownerSlot, self.boundary.protectSlot(ownerSlot, self.managedValues.runtimeType(declaration.returnType)),

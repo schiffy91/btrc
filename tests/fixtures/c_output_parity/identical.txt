@@ -312,6 +312,7 @@ control_flow/DoWhileContinueEvaluatesCond.btrc
 control_flow/DoWhileNestedForin.btrc
 control_flow/EmptyBodies.btrc
 control_flow/ExceptionRuntimeFrames.btrc
+control_flow/ExceptionsCatchVarShadowing.btrc
 control_flow/ExceptionsCatchVarStringMethods.btrc
 control_flow/ExceptionsControlEscapeFrameCleanup.btrc
 control_flow/ExceptionsDeepPropagation.btrc
@@ -320,11 +321,14 @@ control_flow/ExceptionsFinallyContinueEscape.btrc
 control_flow/ExceptionsFinallyControlFlowEscape.btrc
 control_flow/ExceptionsFinallyNoThrow.btrc
 control_flow/ExceptionsFinallyRethrowOrdering.btrc
+control_flow/ExceptionsFstringCatchInteraction.btrc
 control_flow/ExceptionsInnerCatchRethrowWithFinally.btrc
 control_flow/ExceptionsLongMessageTruncation.btrc
 control_flow/ExceptionsRethrow.btrc
 control_flow/ExceptionsSwitchCaseContinuation.btrc
+control_flow/ExceptionsThrowDynamicString.btrc
 control_flow/ExceptionsThrowEmptyMessage.btrc
+control_flow/ExceptionsThrowFromCollection.btrc
 control_flow/ExceptionsThrowFromFinally.btrc
 control_flow/ExceptionsThrowFromMethod.btrc
 control_flow/ExceptionsThrowFromSwitch.btrc
@@ -355,7 +359,9 @@ control_flow/RangeTwoArgs.btrc
 control_flow/RangeVarReuse.btrc
 control_flow/RangeVariableBounds.btrc
 control_flow/RangeVariableStep.btrc
+control_flow/RegisterScalarsAcrossTry.btrc
 control_flow/ShortCircuitEffects.btrc
+control_flow/SingleTryPointerOperands.btrc
 control_flow/StringForinBreak.btrc
 control_flow/SwitchCase.btrc
 control_flow/SwitchChar.btrc

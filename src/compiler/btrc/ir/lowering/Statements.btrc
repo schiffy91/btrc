@@ -1157,7 +1157,7 @@ class StatementLowerer implements ITryBodyLowering {
 		output.push(IRNode.returnStatement(result));
 	}
 
-	private void lowerInterceptedReturn(TryJumpFrame frame, IRNode? value, Node? returnType, bool expressionOwned, bool converted, string returnedCName, Vector<IRNode> output) {
+	private void lowerInterceptedReturn(TryJumpFrame frame, IRNode? value, Node? returnType, bool expressionOwned, bool converted, string returnedCName, Vector<IRNode> output, string movedSlot = "") {
 		string label = frame.catchExitLabel;
 		if (frame.inTryBranch) {
 			frame.tryExitUsed = true;
@@ -1198,6 +1198,9 @@ class StatementLowerer implements ITryBodyLowering {
 		Vector<IRNode> releases = [];
 		self.emitScopeRelease(toRelease, releases);
 		output.push(IRNode.assignment(IRNode.variable(frame.returnName), value));
+		if (movedSlot != "") {
+			output.push(IRNode.assignment(IRNode.variable(movedSlot), IRNode.literal("NULL")));
+		}
 		if (movedBranchCName != "") {
 			/* D13: the branch local moves into the return slot, which then
 			 * holds the only reference (section 2.7). */
@@ -1214,7 +1217,7 @@ class StatementLowerer implements ITryBodyLowering {
 		output.push(IRNode.gotoStatement(label));
 	}
 
-	public void lowerPreparedReturn(IRNode? value, Vector<IRNode> output, CallableFlowState callableFlow) {
+	public void lowerPreparedReturn(IRNode? value, Vector<IRNode> output, CallableFlowState callableFlow, string movedSlot) {
 		TryJumpFrame? outerFrame = self.activeReturnFrame();
 		if (outerFrame != null) {
 			TryJumpFrame outer = outerFrame;
@@ -1226,7 +1229,7 @@ class StatementLowerer implements ITryBodyLowering {
 			if (returnType != null) {
 				returnType = SemanticTypeSystem.resolveTypedefType(self.cTypes.resolveBodyType(returnType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0), self.analyzed.typedefTable);
 			}
-			self.lowerInterceptedReturn(outer, value, returnType, true, false, "", output);
+			self.lowerInterceptedReturn(outer, value, returnType, true, false, "", output, movedSlot);
 			return;
 		}
 		if (value == null) {
@@ -1249,6 +1252,9 @@ class StatementLowerer implements ITryBodyLowering {
 		IRNode declaration = IRNode.variableDeclaration(self.context.currentReturnCType, temporaryName, value);
 		self.context.recordLocal(declaration);
 		output.push(declaration);
+		if (movedSlot != "") {
+			output.push(IRNode.assignment(IRNode.variable(movedSlot), IRNode.literal("NULL")));
+		}
 		IRNode result = IRNode.variable(temporaryName);
 		for rel in releases { output.push(rel); }
 		output.push(IRNode.returnStatement(result));
