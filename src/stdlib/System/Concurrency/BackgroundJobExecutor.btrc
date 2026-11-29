@@ -778,7 +778,7 @@ typedef CFunction<void, void*, bool> BackgroundJobCompletionWake;
 /// otherwise.
 class BackgroundJobCompletionRegistration implements ICallbackRegistration {
 	private BackgroundJobQueue queue;
-	private pthread_t owner;
+	private BtrcSyncThreadId owner;
 	private unsigned long long epoch;
 	private CallbackCancellation cancellation;
 
@@ -786,13 +786,13 @@ class BackgroundJobCompletionRegistration implements ICallbackRegistration {
 	/// thread.
 	public BackgroundJobCompletionRegistration(BackgroundJobQueue queue) {
 		self.queue = queue;
-		self.owner = pthread_self();
+		self.owner = btrcSyncThreadCurrent();
 		self.epoch = 0ULL;
 		self.cancellation = CALLBACK_CANCELLATION_NOT_REQUESTED;
 	}
 
 	private void requireOwner() {
-		if (pthread_equal(self.owner, pthread_self()) == 0) { throw "background completion registration requires its owner thread"; }
+		if (btrcSyncThreadEqual(self.owner, btrcSyncThreadCurrent()) == 0) { throw "background completion registration requires its owner thread"; }
 	}
 
 	/// Installs the wake function on the queue, which calls it at once with
@@ -855,9 +855,9 @@ class BackgroundJobCompletionRegistration implements ICallbackRegistration {
 /// `workLoop`. Methods that cannot lock return a closed or failed result
 /// instead of throwing, except where noted.
 class BackgroundJobQueue implements INativeWorkerBody {
-	private pthread_mutex_t* mutex;
-	private pthread_cond_t* available;
-	private pthread_cond_t* finished;
+	private BtrcSyncMutex* mutex;
+	private BtrcSyncCond* available;
+	private BtrcSyncCond* finished;
 	private bool mutexReady;
 	private bool conditionReady;
 	private bool finishedReady;
@@ -906,16 +906,16 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		self.completionEpoch = 0ULL;
 		self.completionCancelling.init(false);
 		if (!self.pending.opened() || !self.completed.opened()) { return; }
-		self.mutex = (pthread_mutex_t*)calloc(1, sizeof(pthread_mutex_t));
-		self.available = (pthread_cond_t*)calloc(1, sizeof(pthread_cond_t));
-		self.finished = (pthread_cond_t*)calloc(1, sizeof(pthread_cond_t));
+		self.mutex = (BtrcSyncMutex*)calloc(1, sizeof(BtrcSyncMutex));
+		self.available = (BtrcSyncCond*)calloc(1, sizeof(BtrcSyncCond));
+		self.finished = (BtrcSyncCond*)calloc(1, sizeof(BtrcSyncCond));
 		if (self.mutex == null || self.available == null || self.finished == null) { return; }
 		self.initStatus = QUEUE_INIT_THREAD_FAILED;
-		if (pthread_mutex_init(self.mutex, null) != 0) { return; }
+		if (btrcSyncMutexInit(self.mutex) != 0) { return; }
 		self.mutexReady = true;
-		if (pthread_cond_init(self.available, null) != 0) { return; }
+		if (btrcSyncCondInit(self.available) != 0) { return; }
 		self.conditionReady = true;
-		if (pthread_cond_init(self.finished, null) != 0) { return; }
+		if (btrcSyncCondInit(self.finished) != 0) { return; }
 		self.finishedReady = true;
 		for (int index = 0; index < capacity; index++) { self.slots.push(BackgroundJobSlot()); }
 		self.initStatus = QUEUE_INIT_READY;
@@ -944,9 +944,9 @@ class BackgroundJobQueue implements INativeWorkerBody {
 	/// exhausted" when the queue is closing or already has a wake function
 	public unsigned long long subscribeCompletionReady(BackgroundJobCompletionWake wake, void* context) {
 		if (wake == null) { throw "background completion wake is null"; }
-		if (pthread_mutex_lock(self.mutex) != 0) { throw "background completion synchronization failed"; }
+		if (btrcSyncMutexLock(self.mutex) != 0) { throw "background completion synchronization failed"; }
 		if (self.closing || self.completionWake != null || self.completionEpoch == 18446744073709551615ULL) {
-			pthread_mutex_unlock(self.mutex);
+			btrcSyncMutexUnlock(self.mutex);
 			throw "background completion registration is closed, occupied or exhausted";
 		}
 		self.completionEpoch++;
@@ -955,7 +955,7 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		self.completionContext = context;
 		self.publishCompletionReady();
 		unsigned long long epoch = self.completionEpoch;
-		pthread_mutex_unlock(self.mutex);
+		btrcSyncMutexUnlock(self.mutex);
 		return epoch;
 	}
 
@@ -975,15 +975,15 @@ class BackgroundJobQueue implements INativeWorkerBody {
 	public CallbackCancellation cancelCompletionReady(unsigned long long epoch) {
 		if (!self.mutexReady || epoch == 0ULL) { return CALLBACK_CANCELLATION_COMPLETE; }
 		if (epoch == self.completionEpoch) { self.completionCancelling.store(true, MemoryOrder.RELEASE); }
-		int locked = pthread_mutex_trylock(self.mutex);
-		if (locked == EBUSY) { return CALLBACK_CANCELLATION_PENDING; }
+		int locked = btrcSyncMutexTryLock(self.mutex);
+		if (locked == 1) { return CALLBACK_CANCELLATION_PENDING; }
 		if (locked != 0) { return CALLBACK_CANCELLATION_RETRYABLE_FAILURE; }
 		if (epoch == self.completionEpoch && self.completionWake != null) {
 			self.completionWake(self.completionContext, false);
 			self.completionWake = (BackgroundJobCompletionWake)null;
 			self.completionContext = null;
 		}
-		pthread_mutex_unlock(self.mutex);
+		btrcSyncMutexUnlock(self.mutex);
 		return CALLBACK_CANCELLATION_COMPLETE;
 	}
 
@@ -997,8 +997,8 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		self.failedWorker.store(true, MemoryOrder.RELEASE);
 		self.closing = true;
 		self.cancelPending();
-		pthread_cond_broadcast(self.available);
-		pthread_cond_broadcast(self.finished);
+		btrcSyncCondBroadcast(self.available);
+		btrcSyncCondBroadcast(self.finished);
 	}
 
 	/// A worker's life: take queued jobs and run them until the queue closes
@@ -1008,26 +1008,26 @@ class BackgroundJobQueue implements INativeWorkerBody {
 	/// also fails the queue and cancels its jobs
 	public int workLoop() {
 		for (;;) {
-			if (pthread_mutex_lock(self.mutex) != 0) { return 1; }
+			if (btrcSyncMutexLock(self.mutex) != 0) { return 1; }
 			while (self.pending.length == 0 && !self.closing) {
-				if (pthread_cond_wait(self.available, self.mutex) != 0) {
+				if (btrcSyncCondWait(self.available, self.mutex) != 0) {
 					self.failLocked();
-					pthread_mutex_unlock(self.mutex);
+					btrcSyncMutexUnlock(self.mutex);
 					return 1;
 				}
 			}
-			if (self.pending.length == 0) { pthread_mutex_unlock(self.mutex); return 0; }
+			if (self.pending.length == 0) { btrcSyncMutexUnlock(self.mutex); return 0; }
 			int index = self.pending.pop();
 			BackgroundJobSlot slot = self.slots.get(index);
 			slot.state = BACKGROUND_SLOT_RUNNING;
-			pthread_mutex_unlock(self.mutex);
+			btrcSyncMutexUnlock(self.mutex);
 			BackgroundJobCompletionKind result = slot.run();
-			if (pthread_mutex_lock(self.mutex) != 0) { return 1; }
+			if (btrcSyncMutexLock(self.mutex) != 0) { return 1; }
 			slot.result = result;
 			slot.state = BACKGROUND_SLOT_TERMINAL;
 			if (!self.completed.push(index)) { self.failLocked(); }
-			else { self.publishCompletionReady(); pthread_cond_signal(self.finished); }
-			pthread_mutex_unlock(self.mutex);
+			else { self.publishCompletionReady(); btrcSyncCondSignal(self.finished); }
+			btrcSyncMutexUnlock(self.mutex);
 		}
 		return 1;
 	}
@@ -1036,7 +1036,7 @@ class BackgroundJobQueue implements INativeWorkerBody {
 	///
 	/// @returns the result, as `BackgroundJobExecutor.submit` describes it
 	public BackgroundJobSubmit submit(BackgroundJobGeneration generation, BackgroundJobWork work, BackgroundJobAction action) {
-		if (pthread_mutex_lock(self.mutex) != 0) { return BackgroundJobSubmit.Closed("background job synchronization failed"); }
+		if (btrcSyncMutexLock(self.mutex) != 0) { return BackgroundJobSubmit.Closed("background job synchronization failed"); }
 		BackgroundJobTicket? ticket = null;
 		int outcome = 1; /* 0 = submitted, 1 = queue full, 2 = closed, 3 = exhausted */
 		if (self.closing) { outcome = 2; }
@@ -1052,11 +1052,11 @@ class BackgroundJobQueue implements INativeWorkerBody {
 				self.outstandingCount++;
 				ticket = BackgroundJobTicket(sequence, generation);
 				outcome = 0;
-				pthread_cond_signal(self.available);
+				btrcSyncCondSignal(self.available);
 				break;
 			}
 		}
-		pthread_mutex_unlock(self.mutex);
+		btrcSyncMutexUnlock(self.mutex);
 		if (outcome == 0 && ticket != null) { return BackgroundJobSubmit.Submitted(ticket); }
 		if (outcome == 1) { return BackgroundJobSubmit.QueueFull("background job queue is full"); }
 		if (outcome == 3) { return BackgroundJobSubmit.TicketsExhausted("background job ticket sequence is exhausted"); }
@@ -1070,7 +1070,7 @@ class BackgroundJobQueue implements INativeWorkerBody {
 	/// @returns the result, as `BackgroundJobExecutor.cancel` and
 	/// `cancelGeneration` describe it
 	public BackgroundJobCancel cancel(unsigned long long generation, unsigned long long sequence, bool wholeGeneration) {
-		if (pthread_mutex_lock(self.mutex) != 0) { return BackgroundJobCancel.Closed(); }
+		if (btrcSyncMutexLock(self.mutex) != 0) { return BackgroundJobCancel.Closed(); }
 		int status = wholeGeneration ? 0 : 2; /* 0 = requested, 1 = terminal, 2 = stale, 3 = closed */
 		int requested = 0;
 		if (self.closing) { status = 3; }
@@ -1086,7 +1086,7 @@ class BackgroundJobQueue implements INativeWorkerBody {
 				}
 			}
 		}
-		pthread_mutex_unlock(self.mutex);
+		btrcSyncMutexUnlock(self.mutex);
 		if (status == 0) { return BackgroundJobCancel.Requested(requested); }
 		if (status == 1) { return BackgroundJobCancel.AlreadyTerminal(); }
 		if (status == 3) { return BackgroundJobCancel.Closed(); }
@@ -1097,9 +1097,9 @@ class BackgroundJobQueue implements INativeWorkerBody {
 	///
 	/// @returns the count; 0 when the lock fails
 	public int outstanding() {
-		if (pthread_mutex_lock(self.mutex) != 0) { return 0; }
+		if (btrcSyncMutexLock(self.mutex) != 0) { return 0; }
 		int result = self.outstandingCount;
-		pthread_mutex_unlock(self.mutex);
+		btrcSyncMutexUnlock(self.mutex);
 		return result;
 	}
 
@@ -1107,12 +1107,12 @@ class BackgroundJobQueue implements INativeWorkerBody {
 	///
 	/// @returns the result, as `BackgroundJobExecutor.poll` describes it
 	public BackgroundJobPoll poll() {
-		int locked = pthread_mutex_trylock(self.mutex);
-		if (locked == EBUSY) { return BackgroundJobPoll.Busy(); }
+		int locked = btrcSyncMutexTryLock(self.mutex);
+		if (locked == 1) { return BackgroundJobPoll.Busy(); }
 		if (locked != 0) { return BackgroundJobPoll.Closed("background job synchronization failed"); }
 		int index = self.completed.pop();
 		if (index < 0) {
-			pthread_mutex_unlock(self.mutex);
+			btrcSyncMutexUnlock(self.mutex);
 			return BackgroundJobPoll.Empty();
 		}
 		BackgroundJobSlot slot = self.slots.get(index);
@@ -1120,7 +1120,7 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		slot.clear();
 		self.outstandingCount--;
 		self.publishCompletionReady();
-		pthread_mutex_unlock(self.mutex);
+		btrcSyncMutexUnlock(self.mutex);
 		return BackgroundJobPoll.Ready(completion);
 	}
 
@@ -1133,7 +1133,7 @@ class BackgroundJobQueue implements INativeWorkerBody {
 	/// @returns the result, as `BackgroundJobExecutor.awaitCompletion`
 	/// describes it
 	public BackgroundJobPoll awaitCompletion() {
-		if (pthread_mutex_lock(self.mutex) != 0) { return BackgroundJobPoll.Closed("background job synchronization failed"); }
+		if (btrcSyncMutexLock(self.mutex) != 0) { return BackgroundJobPoll.Closed("background job synchronization failed"); }
 		for (;;) {
 			int index = self.completed.pop();
 			if (index >= 0) {
@@ -1142,19 +1142,19 @@ class BackgroundJobQueue implements INativeWorkerBody {
 				slot.clear();
 				self.outstandingCount--;
 				self.publishCompletionReady();
-				pthread_mutex_unlock(self.mutex);
+				btrcSyncMutexUnlock(self.mutex);
 				return BackgroundJobPoll.Ready(completion);
 			}
 			if (self.outstandingCount == 0) {
-				pthread_mutex_unlock(self.mutex);
+				btrcSyncMutexUnlock(self.mutex);
 				return BackgroundJobPoll.Empty();
 			}
 			if (self.failedWorker.load(MemoryOrder.ACQUIRE)) {
-				pthread_mutex_unlock(self.mutex);
+				btrcSyncMutexUnlock(self.mutex);
 				return BackgroundJobPoll.Closed("background job worker failed");
 			}
-			if (pthread_cond_wait(self.finished, self.mutex) != 0) {
-				pthread_mutex_unlock(self.mutex);
+			if (btrcSyncCondWait(self.finished, self.mutex) != 0) {
+				btrcSyncMutexUnlock(self.mutex);
 				return BackgroundJobPoll.Closed("background job synchronization failed");
 			}
 		}
@@ -1166,26 +1166,26 @@ class BackgroundJobQueue implements INativeWorkerBody {
 	///
 	/// @returns false when the lock fails
 	public bool beginClose(BackgroundJobsCloseMode mode) {
-		if (pthread_mutex_lock(self.mutex) != 0) { return false; }
+		if (btrcSyncMutexLock(self.mutex) != 0) { return false; }
 		self.closing = true;
 		if (mode == BACKGROUND_JOBS_CANCEL_PENDING) { self.cancelPending(); }
-		pthread_cond_broadcast(self.available);
-		pthread_cond_broadcast(self.finished);
-		pthread_mutex_unlock(self.mutex);
+		btrcSyncCondBroadcast(self.available);
+		btrcSyncCondBroadcast(self.finished);
+		btrcSyncMutexUnlock(self.mutex);
 		return true;
 	}
 
 	private bool releaseSynchronization() {
 		if (self.finishedReady) {
-			if (pthread_cond_destroy(self.finished) != 0) { return false; }
+			if (btrcSyncCondDestroy(self.finished) != 0) { return false; }
 			self.finishedReady = false;
 		}
 		if (self.conditionReady) {
-			if (pthread_cond_destroy(self.available) != 0) { return false; }
+			if (btrcSyncCondDestroy(self.available) != 0) { return false; }
 			self.conditionReady = false;
 		}
 		if (self.mutexReady) {
-			if (pthread_mutex_destroy(self.mutex) != 0) { return false; }
+			if (btrcSyncMutexDestroy(self.mutex) != 0) { return false; }
 			self.mutexReady = false;
 		}
 		free(self.finished);
@@ -1262,7 +1262,7 @@ class BackgroundJobQueue implements INativeWorkerBody {
 ///     if (executor.awaitCompletion().kind != BACKGROUND_JOB_POLL_EMPTY) { return 1; }
 ///     if (executor.close().kind != BACKGROUND_JOBS_CLOSED || executor.isOpen()) { return 1; }
 class BackgroundJobExecutor {
-	private pthread_t owner;
+	private BtrcSyncThreadId owner;
 	private BackgroundJobQueue queue;
 	private Vector<NativeWorker> workers;
 	private int closingMode;
@@ -1270,7 +1270,7 @@ class BackgroundJobExecutor {
 	private bool finishing;
 
 	private BackgroundJobExecutor(BackgroundJobQueue queue) {
-		self.owner = pthread_self();
+		self.owner = btrcSyncThreadCurrent();
 		self.queue = queue;
 		self.workers = [];
 		self.closingMode = -1;
@@ -1316,7 +1316,7 @@ class BackgroundJobExecutor {
 		return BackgroundJobsOpen.Opened(executor);
 	}
 
-	private bool onOwner() { return pthread_equal(self.owner, pthread_self()) != 0; }
+	private bool onOwner() { return btrcSyncThreadEqual(self.owner, btrcSyncThreadCurrent()) != 0; }
 
 	/// Whether the executor accepts calls: it is open, not closing, and the
 	/// caller is the owner.

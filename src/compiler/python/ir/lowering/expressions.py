@@ -134,6 +134,7 @@ class StaticInitializerMaterialization:
     source: object
     plan: object | None
     elements: tuple[StaticInitializerMaterialization, ...] = ()
+    target_type: TypeExpr | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -511,17 +512,20 @@ class ExpressionLowerer:
             if contextual_type is not None:
                 override_types[id(node)] = contextual_type
             with self._session.operand_scope(evaluation.values, override_types, evaluation.ownership):
-                lowered = (
-                    self.prepare_value(node, target_type, provenance).value
-                    if target_type is not None
-                    else self.lower_expression(node, provenance)
-                )
+                if target_type is not None:
+                    prepared = self.prepare_value(node, target_type, provenance)
+                    lowered = prepared.value
+                    operand_type = prepared.effective_type if prepared.converted else type_expr
+                    fact_types[id(node)] = operand_type
+                else:
+                    lowered = self.lower_expression(node, provenance)
+                    operand_type = type_expr
             self._call_boundary.append(
                 evaluation,
                 CallOperand(
                     node=node,
-                    type_expr=type_expr,
-                    c_type=self._operand_order.operand_c_type(node, type_expr),
+                    type_expr=operand_type,
+                    c_type=self._operand_order.operand_c_type(node, operand_type),
                     keep=keep,
                     pin=pin,
                     owned=owned,
@@ -1397,19 +1401,25 @@ class ExpressionLowerer:
         """Resolve one recursive initializer tree and its ordered scalar leaves."""
         plan = self._collections.plan_static(node, provenance, target_type)
         if plan is None:
-            return StaticInitializerMaterialization(source=node, plan=None), ((node, target_type),)
+            return StaticInitializerMaterialization(source=node, plan=None, target_type=target_type), (
+                (node, target_type),
+            )
         source_elements = plan.elements if plan.elements is not None else node.elements
         child_targets: tuple[TypeExpr | None, ...]
         if plan.element_types is not None:
             child_targets = plan.element_types
         else:
             canonical_target = self._types.canonical_type(target_type)
-            element_target = (
-                TypeSystem.strip_outer_storage(canonical_target, array=True)
-                if canonical_target is not None and canonical_target.is_array
-                else None
-            )
-            child_targets = (element_target,) * len(source_elements)
+            if canonical_target is not None and canonical_target.is_array:
+                element_target = TypeSystem.strip_outer_storage(canonical_target, array=True)
+                child_targets = (element_target,) * len(source_elements)
+            elif self._types.gpu_values.value_type(canonical_target) is not None:
+                child_targets = tuple(
+                    self._types.gpu_values.element_expected_type(canonical_target, index)
+                    for index in range(len(source_elements))
+                )
+            else:
+                child_targets = (None,) * len(source_elements)
         child_flow = provenance.plan_evaluation(source_elements)
         children = []
         for index, element in enumerate(source_elements):
@@ -1440,11 +1450,14 @@ class ExpressionLowerer:
     ) -> IRExpr:
         """Build declaration-only initializer IR from stabilized scalar leaves."""
         if materialization.plan is None:
-            return (
-                self._materialize_static_scalar(materialization.source, provenance)
-                if constant_expression
-                else self.lower_expr(materialization.source, provenance)
-            )
+            if constant_expression:
+                return self._materialize_static_scalar(materialization.source, provenance)
+            if (
+                materialization.target_type is not None
+                and id(materialization.source) not in self._session.owning_overrides
+            ):
+                return self.prepare_value(materialization.source, materialization.target_type, provenance).value
+            return self.lower_expr(materialization.source, provenance)
         return self._collections.materialize_static(
             materialization.plan,
             [
@@ -2679,15 +2692,20 @@ class ExpressionLowerer:
             elements = plan.elements
         children = []
         leaf_plans = []
+        source_type = self._session.type_of(plan.source)
         for index, element in enumerate(elements):
-            target = plan.path_slots[index].type if plan.path_slots is not None else None
+            target = (
+                plan.path_slots[index].type
+                if plan.path_slots is not None
+                else self._types.gpu_values.element_expected_type(source_type, index)
+            )
             element_type = self._types.canonical_type(target or self._session.type_of(element))
             if isinstance(element, BraceInitializer) and element_type is not None and element_type.is_array:
                 child, leaves = self._plan_static_initializer(element, provenance, target_type=element_type)
                 children.append(child)
                 leaf_plans.extend(leaves)
             else:
-                children.append(StaticInitializerMaterialization(source=element, plan=None))
+                children.append(StaticInitializerMaterialization(source=element, plan=None, target_type=target))
                 leaf_plans.append((element, target))
         leaves = tuple(leaf for leaf, _target in leaf_plans)
         materialization = AggregateMaterialization(plan, tuple(children), tuple(target for _leaf, target in leaf_plans))

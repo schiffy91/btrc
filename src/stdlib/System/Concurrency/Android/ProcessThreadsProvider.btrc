@@ -1,0 +1,4 @@
+/* Android thread count: each thread of the process is one /proc/self/task entry. */
+class ProcessThreadsProvider {
+	class int count() { return btrcProcTaskThreadCount(); }
+}

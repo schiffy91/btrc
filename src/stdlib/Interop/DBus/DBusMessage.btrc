@@ -124,13 +124,15 @@ class DBusMessage {
 	/// Records a borrowed outgoing descriptor. A copied value keeps its reader alive.
 	public int recordDescriptor(int fd, DBusReader? source) {
 		if (self.parsed || fd < 0 || self.descriptorCount() >= DBusWire.maximumDescriptors()) { throw "Invalid outgoing D-Bus descriptor"; }
-		if (self.outboundFiles == null) { Vector<int> files = []; self.outboundFiles = files; }
+		Vector<int> files = [];
+		if (self.outboundFiles != null) { files = self.outboundFiles; } else { self.outboundFiles = files; }
 		if (source != null) {
-			if (self.descriptorOwners == null) { Vector<DBusReader> owners = []; self.descriptorOwners = owners; }
-			self.descriptorOwners.push(source);
+			Vector<DBusReader> owners = [];
+			if (self.descriptorOwners != null) { owners = self.descriptorOwners; } else { self.descriptorOwners = owners; }
+			owners.push(source);
 		}
-		int index = self.outboundFiles.length;
-		self.outboundFiles.push(fd);
+		int index = files.length;
+		files.push(fd);
 		return index;
 	}
 
