@@ -2,23 +2,20 @@
 //! for binary formats.
 //!
 //! On Unix `MappedFile.openReadOnly` maps the file (`mmap`, read-only and
-//! private), so the bytes are paged in as they are read and nothing is copied up
-//! front. Every accessor checks its range and throws on a read outside the
-//! file, so a malformed file cannot make a reader touch memory beyond it. The
-//! mapping stays valid after the file is renamed or removed; if another process
-//! shortens the file while it is mapped, touching the lost pages ends the
-//! program with `SIGBUS`.
+//! private), and on Windows it maps the file with `CreateFileMappingW` and
+//! `MapViewOfFile`, so the bytes are paged in as they are read, nothing is
+//! copied up front, and files of 2 GiB or more open normally. Every accessor
+//! checks its range and throws on a read outside the file, so a malformed file
+//! cannot make a reader touch memory beyond it. On Unix the mapping stays
+//! valid after the file is renamed or removed; if another process shortens the
+//! file while it is mapped, touching the lost pages ends the program with
+//! `SIGBUS`.
 //!
 //! The accessors copy out of the mapping and belong to the thread that owns
 //! the object. `BitReader.ofMapped` reads a range in place instead: it pins
 //! the range through `IMappedBytes`, and the mapping outlives `close` until
 //! every pinned range is unpinned. Pinning and unpinning may happen on any
 //! thread.
-//!
-//! @platform windows partial The file is not mapped: `openReadOnly` reads all
-//! of it into memory with C stdio, so opening costs the file's size in memory
-//! and later changes to the file are not seen. The size comes from `ftell`,
-//! whose `long` is 32 bits on Windows, so a file of 2 GiB or more does not open.
 
 import Library.Core.Bytes;
 import Library.Core.Bytes.BitReader;

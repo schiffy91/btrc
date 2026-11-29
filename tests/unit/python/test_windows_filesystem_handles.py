@@ -58,6 +58,7 @@ CASE_NAMES = (
     "known-folders",
     "handle-count",
     "text-files",
+    "mapped-file",
 )
 SKIPPABLE = frozenset({"unc", "dacl-denied"})
 PROBE = """import Library.System.FileSystem;
@@ -238,6 +239,7 @@ def test_both_frontends_build_the_windows_cases(target, zig, request, tmp_path):
                 "-include",
                 str(REPO / "src/runtime/windows-posix/btrc_win_compat.h"),
                 str(generated),
+                str(REPO / "src/stdlib/System/FileSystem/MappedFileNative.c"),
                 "-o",
                 str(executable),
                 "-lm",
@@ -249,6 +251,9 @@ def test_both_frontends_build_the_windows_cases(target, zig, request, tmp_path):
         )
         assert built.returncode == 0, built.stderr
         assert executable.read_bytes()[:2] == b"MZ"
+        binary = executable.read_bytes()
+        for symbol in (b"CreateFileMappingW", b"MapViewOfFile", b"UnmapViewOfFile"):
+            assert symbol in binary, f"{executable.name} missing Win32 mapping symbol {symbol!r}"
         evidence = os.environ.get("BTRC_WIN32_EVIDENCE_DIR")
         if evidence:
             Path(evidence).mkdir(parents=True, exist_ok=True)
@@ -361,3 +366,16 @@ def test_the_report_checker_accepts_only_complete_reports():
     ):
         with pytest.raises(AssertionError):
             check_output(broken)
+
+
+@pytest.mark.parametrize("target", sorted(TARGETS))
+@pytest.mark.parametrize("frontend", ["reference", "selfhost"])
+def test_windows_gpu_mapped_file_builds(target, frontend, request, tmp_path):
+    from tests.unit.python.windows_evidence_fixtures import build_corpus_program
+
+    btrcc = None if frontend == "reference" else request.getfixturevalue("immutable_btrcc")
+    executable = build_corpus_program("stdlib/GPUMappedFile.btrc", frontend, target, btrcc, tmp_path)
+    binary = executable.read_bytes()
+    assert binary[:2] == b"MZ"
+    for symbol in (b"CreateFileMappingW", b"MapViewOfFile", b"UnmapViewOfFile"):
+        assert symbol in binary, f"{executable.name} missing Win32 GPU file-mapping symbol {symbol!r}"
