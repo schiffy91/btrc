@@ -40,10 +40,12 @@ class CallValidator {
 	private StorageValidator storage;
 	private OwnershipValidator ownership;
 	private BorrowValidator borrows;
+	private GpuValueSemantics gpuValues;
 	private Vector<CallInitializerArgument> initializerArguments = [];
 
-	public CallValidator(SemanticValidationState state, HostedAbiRepository hostedAbi, OperatorSemantics operators, SourceMacroNamespace sourceMacros, SourceRuntimeSymbols sourceRuntimeSymbols, TypeValidator types, StorageValidator storage, OwnershipValidator ownership, BorrowValidator borrows) {
+	public CallValidator(SemanticValidationState state, HostedAbiRepository hostedAbi, OperatorSemantics operators, SourceMacroNamespace sourceMacros, SourceRuntimeSymbols sourceRuntimeSymbols, TypeValidator types, StorageValidator storage, OwnershipValidator ownership, BorrowValidator borrows, GpuValueSemantics gpuValues) {
 		self.state = state;
+		self.gpuValues = gpuValues;
 		self.hostedAbi = hostedAbi;
 		self.operators = operators;
 		self.sourceMacros = sourceMacros;
@@ -253,7 +255,7 @@ class CallValidator {
 			bool values = false;
 			for argument in call.args() {
 				Node? argumentType = self.types.inferType(argument, vars);
-				if (self.state.gpuValues.valueType(argumentType) != null || self.state.gpuValues.isStorage(argumentType)) { values = true; }
+				if (self.gpuValues.valueType(argumentType) != null || self.gpuValues.isStorage(argumentType)) { values = true; }
 			}
 			/* No row matches scalar arguments: the call keeps its C meaning. */
 			if (!values) { return; }

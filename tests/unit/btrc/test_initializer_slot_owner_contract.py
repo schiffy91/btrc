@@ -34,7 +34,13 @@ BTRC_ALLOWED = {
 PYTHON_ALLOWED = {
     "analyzer/types.py::TypeSystem.plan_initializer_slots": OWNER,
     "analyzer/types.py::TypeSystem.is_plain_c_object": "walks type array extents and record field types independently; no initializer elements",
-    "ir/lowering/exceptions.py::PointerFlow._expression": "walks IRInitializerList.elements and IRCompoundLiteral.fields, lowered IR",
+    "ir/lowering/exceptions.py::ErrorGuardPlacement._children": "walks IRInitializerList.elements and IRCompoundLiteral.fields, lowered IR",
+    "ir/lowering/exceptions.py::ErrorGuardPlacement._child_slots": "walks IRInitializerList.elements and IRCompoundLiteral.fields, lowered IR",
+    "analyzer/gpu.py::GpuAnalyzer.struct_is_legal": "walks member array extents and the member list independently; no initializer elements",
+    "analyzer/gpu.py::GpuBodyTyper.braces": (
+        "pairs a GPU initializer with the layout record of a struct the GPU struct gate admitted, which has "
+        "only plain fields, and resolves its own designators"
+    ),
 }
 
 _BTRC_ELEMENTS = re.compile(r"\belements\(\)|\belementsStorage\b")

@@ -59,8 +59,8 @@ def test_managed_identifier_assignments_cannot_bypass_the_typed_slot_owner() -> 
     assert identifier_plan.index("registeredType != null") < identifier_plan.index("targetType == null")
     assert "!self.context.sourceCNameActive(storageName)" in identifier_plan
     assert "self.analyzed.globalHasDefinition.has(sourceName)" in identifier_plan
-    assert "self.lifetime.protectTemporary(" in strong_store
-    assert strong_store.index("self.lifetime.protectTemporary(") < strong_store.index('old, "=", slot')
+    assert "self.lifetime.declareSlot(" in strong_store
+    assert strong_store.index("self.lifetime.declareSlot(") < strong_store.index('old, "=", slot')
     assert strong_store.index('replacement, "=", IRNode.literal("NULL")') < strong_store.index(
         "self.lifetime.releaseValue("
     )
@@ -106,10 +106,10 @@ def test_managed_compound_updates_have_one_physical_storage_transaction() -> Non
         'update.rightValue, "=", loweredRight'
     )
     assert transaction.index("self.lifetime.retainValue(") < transaction.index('update.rightValue, "=", loweredRight')
-    assert "self.lifetime.protectTemporary(" in transaction
-    assert "public void protectTemporary(" in lifetime
+    assert "self.lifetime.declareSlot(" in transaction
+    assert "public void declareSlot(" in lifetime
     assert "self.lifetime.replaceTypedEdge(" in arc_publication
-    assert transaction.index("self.lifetime.protectTemporary(concreteReplacementDeclaration") < transaction.index(
+    assert transaction.index("self.lifetime.declareSlot(concreteReplacementDeclaration") < transaction.index(
         "self.appendProtectedArcFieldPublication("
     )
     assert arc_publication.index("self.lifetime.replaceTypedEdge(") < arc_publication.index(
@@ -126,10 +126,11 @@ def test_managed_compound_updates_have_one_physical_storage_transaction() -> Non
     assert "public Node? binaryOverloadMethod(" in type_validation
     assert "public Node resolvedBinaryOverloadType(" in type_validation
     validator = storage_validation[storage_validation.index("public void validateAssignment(") :]
-    assert "self.types.binaryOverloadMethod(target, op)" in validator
-    assert "self.types.assignmentCompatible(target, result)" in validator
-    assert validator.index("self.types.assignmentCompatible(target, result)") < validator.index(
-        "return;", validator.index("self.types.assignmentCompatible(target, result)")
+    # A GPU storage scalar (Float16, BFloat16) is validated as the value it reads as.
+    assert "self.types.binaryOverloadMethod(valueTarget, op)" in validator
+    assert "self.types.assignmentCompatible(valueTarget, result)" in validator
+    assert validator.index("self.types.assignmentCompatible(valueTarget, result)") < validator.index(
+        "return;", validator.index("self.types.assignmentCompatible(valueTarget, result)")
     )
     assert "self.compoundOverloadResultCompatible(" in core
     assert "self.compoundOverloadArgumentCompatible(" in core

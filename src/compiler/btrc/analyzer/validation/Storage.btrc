@@ -8,6 +8,7 @@ import ../../syntax/Identity.btrc;
 import ../../syntax/Literals.btrc;
 import ../../syntax/Types.btrc;
 import ../Declarations.btrc;
+import ../GPU.btrc;
 import ../Models.btrc;
 import ../Operators.btrc;
 import ../Types.btrc;
@@ -26,9 +27,11 @@ class StorageValidator {
 	private OperatorSemantics operators;
 	private TypeValidator types;
 	private ConstantValidator constants;
+	private GpuValueSemantics gpuValues;
 
-	public StorageValidator(SemanticValidationState state, OperatorSemantics operators, TypeValidator types, ConstantValidator constants) {
+	public StorageValidator(SemanticValidationState state, OperatorSemantics operators, TypeValidator types, ConstantValidator constants, GpuValueSemantics gpuValues) {
 		self.state = state;
+		self.gpuValues = gpuValues;
 		self.operators = operators;
 		self.types = types;
 		self.constants = constants;
@@ -1135,7 +1138,7 @@ class StorageValidator {
 			return false;
 		}
 		/* A swizzle is a value, never storage (gpu-native.md 2.3). */
-		if (self.state.gpuValues.isSwizzle(self.types.inferType(expression.obj, vars), expression.field)) {
+		if (self.gpuValues.isSwizzle(self.types.inferType(expression.obj, vars), expression.field)) {
 			return false;
 		}
 		if (self.staticFieldProjection(expression, vars)) {
@@ -1252,7 +1255,7 @@ class StorageValidator {
 		if (concreteObject.base == "Tuple" && !concreteObject.isArray && concreteObject.pointerDepth == 0) {
 			TypeValidator.fail("Tuple values are not dynamically indexable; use ._N fields", expression);
 		}
-		bool rawIntegral = SemanticTypeSystem.isString(concreteObject) || concreteObject.isArray || self.rawIndexedPointerInState(concreteObject) || self.state.gpuValues.indexType(concreteObject) != null;
+		bool rawIntegral = SemanticTypeSystem.isString(concreteObject) || concreteObject.isArray || self.rawIndexedPointerInState(concreteObject) || self.gpuValues.indexType(concreteObject) != null;
 		if (rawIntegral) {
 			if (indexType != null && !self.types.integralType(indexType, self.state.analyzed)) {
 				TypeValidator.fail("Index expression must have an integral type", expression.index);
@@ -1584,14 +1587,14 @@ class StorageValidator {
 			return;
 		}
 		string op = expression.op.substring(0, expression.op.length - 1);
-		if (self.state.gpuValues.involvesValue(target, source)) {
-			GpuCpuOperation? operation = self.state.gpuValues.binary(op, target, source, expression.target, expression.valueNode);
+		if (self.gpuValues.involvesValue(target, source)) {
+			GpuCpuOperation? operation = self.gpuValues.binary(op, target, source, expression.target, expression.valueNode);
 			Node? resolvedTarget = self.types.resolveAliases(target);
-			if (operation == null || resolvedTarget == null || self.state.gpuValues.typeExpr(operation.returns).base != resolvedTarget.base) { self.types.operatorFailure(expression, target, source); }
+			if (operation == null || resolvedTarget == null || self.gpuValues.typeExpr(operation.returns).base != resolvedTarget.base) { self.types.operatorFailure(expression, target, source); }
 			return;
 		}
-		Node valueTarget = self.state.gpuValues.readValue(target);
-		Node valueSource = self.state.gpuValues.readValue(source);
+		Node valueTarget = self.gpuValues.readValue(target);
+		Node valueSource = self.gpuValues.readValue(source);
 		self.types.validatePortableNumericMix(expression, valueTarget, valueSource, "Compound assignment '" + expression.op + "'");
 		if (valueTarget.base == valueSource.base && self.state.typeParams.has(valueTarget.base)) {
 			return;

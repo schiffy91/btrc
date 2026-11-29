@@ -41,17 +41,18 @@ class SemanticValidator {
 	public SemanticValidator(Node program, Analyzed analyzed, HostedAbiRepository hostedAbi, SourceMacroRules macroRules, OperatorSemantics operators, CycleSemantics cycles, SourceRuntimeSymbols sourceRuntimeSymbols, SemanticTypeSystem semanticTypes, DeclarationRegistry declarationRegistry, ExpressionTypeResolver expressionTypes, GpuTypedCalls gpuCalls) {
 		self.program = program;
 		self.state = SemanticValidationState(analyzed, gpuCalls);
+		GpuValueSemantics gpuValues = GpuValueSemantics(analyzed.typedefTable);
 		SourceMacroNamespace sourceMacros = SourceMacroNamespace(program, hostedAbi, macroRules);
 		analyzed.sourceMacros = sourceMacros;
 
-		self.types = TypeValidator(self.state, operators, semanticTypes, declarationRegistry, expressionTypes, hostedAbi);
+		self.types = TypeValidator(self.state, operators, semanticTypes, declarationRegistry, expressionTypes, hostedAbi, gpuValues);
 		self.constants = ConstantValidator(self.state, self.types, sourceMacros);
-		self.storage = StorageValidator(self.state, operators, self.types, self.constants);
+		self.storage = StorageValidator(self.state, operators, self.types, self.constants, gpuValues);
 		self.ownership = OwnershipValidator(self.state, hostedAbi, operators, self.types, self.storage);
 		self.borrows = BorrowValidator(self.state, hostedAbi, self.types, self.storage, self.ownership);
-		self.calls = CallValidator(self.state, hostedAbi, operators, sourceMacros, sourceRuntimeSymbols, self.types, self.storage, self.ownership, self.borrows);
+		self.calls = CallValidator(self.state, hostedAbi, operators, sourceMacros, sourceRuntimeSymbols, self.types, self.storage, self.ownership, self.borrows, gpuValues);
 		self.names = NameValidator(self.state, hostedAbi, cycles, sourceRuntimeSymbols, self.types, self.storage, self.calls);
-		self.expressions = ExpressionValidator(self.state, operators, sourceMacros, sourceRuntimeSymbols, expressionTypes, self.types, self.constants, self.names, self.storage, self.ownership, self.borrows, self.calls);
+		self.expressions = ExpressionValidator(self.state, operators, sourceMacros, sourceRuntimeSymbols, expressionTypes, self.types, self.constants, self.names, self.storage, self.ownership, self.borrows, self.calls, gpuValues);
 		self.controlFlow = ControlFlowValidator(self.state, operators, self.types, self.constants, self.names, self.storage, self.ownership, self.borrows, self.expressions, NullableFlow(self.state, self.types, hostedAbi));
 		self.declarations = DeclarationValidator(self.state, hostedAbi, operators, self.types, self.constants, self.names, self.storage, self.ownership, self.expressions, self.controlFlow);
 	}

@@ -1642,7 +1642,7 @@ class GpuLowerer {
 		for entry in defined { module.gpuDescriptors.push(self.descriptorRecord(entry)); }
 		for header in GpuLowerer.headers() {
 			bool system = header != GpuLowerer.driverHeader();
-			if (module.includes(header, system)) { continue; }
+			if (module.hasInclude(header, system)) { continue; }
 			IRPreprocessorDecl include = IRPreprocessorDecl.include(header, system);
 			module.preprocessorDecls.push(include);
 			module.gpuIncludes.push(include);

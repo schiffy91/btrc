@@ -331,8 +331,11 @@ def test_stdlib_package_directories_and_modules_use_pascal_case_acronyms() -> No
         if source.suffix == ".btrc" and acronyms.search(source.stem):
             offenders.append(str(source))
         if source.suffix == ".btrc":
+            # A declaration, not a static method (`class BtrcGpuBatch* beginBatch(`)
+            # whose return type is a foreign C spelling.
             declarations = re.findall(
-                r"^\s*(?:abstract\s+)?(?:class|struct|enum|interface)\s+([A-Z][A-Za-z0-9]*)",
+                r"^\s*(?:abstract\s+)?(?:class|struct|enum|interface)\s+([A-Z][A-Za-z0-9]*)"
+                r"\s*(?:<[^<>{}()]*>)?\s*(?:extends\b|implements\b|\{|$)",
                 (library / source).read_text(),
                 re.MULTILINE,
             )

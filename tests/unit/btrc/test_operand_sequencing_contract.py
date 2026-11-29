@@ -10,7 +10,7 @@ import pytest
 
 from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
 from src.compiler.python.ir.lowering.lowerer import IRLowerer
-from src.compiler.python.ir.nodes import IRCommaExpr, IRStmtExpr
+from src.compiler.python.ir.nodes import IRBinOp, IRCall, IRUnaryOp, IRVar
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
 from tests.unit.btrc.dual_frontend_harness import compile_ownership_reference
@@ -52,8 +52,22 @@ def test_eager_operands_are_structurally_sequenced() -> None:
     assert not analyzed.errors
     module = IRLowerer(analyzed).lower()
     nodes = list(_walk(module))
-    assert sum(isinstance(node, IRStmtExpr) for node in nodes) >= 2
-    assert sum(isinstance(node, IRCommaExpr) for node in nodes) >= 2
+    # Guard placement puts each eager operand in a statement of its own under
+    # error returns (G1, G3): every `value++` lands in an operand temporary
+    # before the call or the `+` that reads it.
+    captured = [
+        node
+        for node in nodes
+        if isinstance(node, IRBinOp)
+        and node.op == "="
+        and isinstance(node.left, IRVar)
+        and node.left.name.startswith("__btrc_call_operand_")
+        and isinstance(node.right, IRUnaryOp)
+        and node.right.op == "++"
+    ]
+    assert len(captured) == 4
+    [call] = [node for node in nodes if isinstance(node, IRCall) and node.callee == "pair"]
+    assert all(isinstance(argument, IRVar) for argument in call.args)
 
     integration = Path("src/compiler/btrc/ir/lowering/Expressions.btrc").read_text()
     boundary = Path("src/compiler/btrc/ir/lowering/ownership/Calls.btrc").read_text()

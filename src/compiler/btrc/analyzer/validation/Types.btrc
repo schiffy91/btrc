@@ -54,14 +54,11 @@ class SemanticValidationState {
 	/* Lambda literals spawned directly, keyed by AstIdentity.key: their
 	 * results are Thread<T> results. */
 	public Map<string, bool> spawnedLambdas;
-	/* The built-in GPU value types and functions on the CPU (gpu-native.md 2.3, 2.4). */
-	public GpuValueSemantics gpuValues;
 	/* Typed GPU calls and shader refinements, checked after GPU analysis (gpu-native.md 2.10). */
 	public GpuTypedCalls gpuCalls;
 
 	public SemanticValidationState(Analyzed analyzed, GpuTypedCalls gpuCalls) {
 		self.analyzed = analyzed;
-		self.gpuValues = GpuValueSemantics(analyzed.typedefTable);
 		self.gpuCalls = gpuCalls;
 		self.returnType = null;
 		self.owner = "";
@@ -94,9 +91,12 @@ class TypeValidator implements IGpuArgumentRules {
 	private HostedAbiRepository hostedAbi;
 	private DeclarationRegistry declarationRegistry;
 	private ExpressionTypeResolver expressionTypes;
+	/* The built-in GPU value types and functions on the CPU (gpu-native.md 2.3, 2.4). */
+	private GpuValueSemantics gpuValues;
 
-	public TypeValidator(SemanticValidationState state, OperatorSemantics operators, SemanticTypeSystem semanticTypes, DeclarationRegistry declarationRegistry, ExpressionTypeResolver expressionTypes, HostedAbiRepository hostedAbi) {
+	public TypeValidator(SemanticValidationState state, OperatorSemantics operators, SemanticTypeSystem semanticTypes, DeclarationRegistry declarationRegistry, ExpressionTypeResolver expressionTypes, HostedAbiRepository hostedAbi, GpuValueSemantics gpuValues) {
 		self.state = state;
+		self.gpuValues = gpuValues;
 		self.operators = operators;
 		self.semanticTypes = semanticTypes;
 		self.hostedAbi = hostedAbi;
@@ -338,7 +338,7 @@ class TypeValidator implements IGpuArgumentRules {
 
 	public Node? indexResultType(Node? objectType) {
 		if (objectType == null || (objectType.base == "Tuple" && !objectType.isArray && objectType.pointerDepth == 0)) { return null; }
-		Node? gpuIndex = self.state.gpuValues.indexType(objectType);
+		Node? gpuIndex = self.gpuValues.indexType(objectType);
 		if (gpuIndex != null) { return gpuIndex; }
 		if (SemanticTypeSystem.isString(objectType)) {
 			Node character = SemanticTypeSystem.primitive("char");
