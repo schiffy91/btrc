@@ -217,11 +217,6 @@ static inline void __btrc_string_release(const char* value) {
     free(retired_buckets);
 }
 /* btrc-runtime-helper:end __btrc_string_release */
-/* btrc-runtime-helper:begin __btrc_string_release_cleanup */
-static inline void __btrc_string_release_cleanup(void* value) {
-    __btrc_string_release((const char*)value);
-}
-/* btrc-runtime-helper:end __btrc_string_release_cleanup */
 /* btrc-runtime-helper:begin __btrc_string_live_count */
 static inline size_t __btrc_string_live_count(void) {
     size_t result = 0;

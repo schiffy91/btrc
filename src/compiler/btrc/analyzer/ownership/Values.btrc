@@ -89,7 +89,8 @@ class ManagedValueSemantics {
 	public string cleanupSymbol(string runtimeType) {
 		if (self.isNativeName(runtimeType)) { return self.nativeLifetimeSymbol(runtimeType, "release"); }
 		if (runtimeType == self.stringRuntimeType()) {
-			return "__btrc_string_release_cleanup";
+			fprintf(stderr, "internal compiler error: managed strings do not have an ARC cleanup symbol\n");
+			exit(1);
 		}
 		if (runtimeType == self.mutexRuntimeType()) {
 			return "__btrc_mutex_arc_destroy";
