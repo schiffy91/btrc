@@ -651,10 +651,14 @@ class ExpressionLowerer:
             rendered = self._types.render(declared)
             if rendered:
                 adapter = self._slot_adapters.ensure_store_adapter(CType(text=rendered))
-                return IRCall(
+                store = IRCall(
                     callee=adapter,
                     args=[IRAddressOf(expr=expression.left), expression.right],
                 )
+                # The adapter is a program definition, so Stage 4 guards it and
+                # placement holds its value in a temporary of this type (G1).
+                self._cleanup_scope.record_value_type(store, rendered)
+                return store
             return expression
         if isinstance(expression, IRCast):
             return replace(expression, expr=self._rewrite_stores(expression.expr, shared, node))

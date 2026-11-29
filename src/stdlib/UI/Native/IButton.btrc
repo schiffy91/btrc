@@ -37,7 +37,7 @@ class ButtonTypography {
 ///
 /// @example Configure a native toolbar button
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var button = GUI.createButton("Settings");

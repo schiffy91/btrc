@@ -69,7 +69,7 @@ class ApplicationPublication {
 /// @example Post work to the UI executor
 /// ```btrc no-run
 /// import Library.UI.Native.IApplication;
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// class QuitAfterSetup implements IApplicationWork {
 ///     public void run() { GUI.requestQuit(); }

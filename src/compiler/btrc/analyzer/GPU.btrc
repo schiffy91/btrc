@@ -938,8 +938,7 @@ class GpuAnalyzer {
 				for argument in target.genericArgs() { merged.genericArgsMut().push(argument); }
 				merged.pointerDepth = current.pointerDepth;
 				merged.isArray = current.isArray;
-				merged.arraySize = current.arraySize;
-				for element in current.elements() { merged.elementsMut().push(element); }
+				TypeShape.copyArrayExtents(merged, current);
 				merged.isNullable = current.isNullable;
 				current = merged;
 			} else {

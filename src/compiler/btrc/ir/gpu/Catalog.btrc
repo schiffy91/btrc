@@ -84,9 +84,6 @@ class GpuType {
 	/* An integer scalar or a vector of them. */
 	public bool isInteger() { return (self.kind == "scalar" || self.kind == "vector") && (self.scalar == "u8" || self.scalar == "i32" || self.scalar == "u32" || self.scalar == "i64" || self.scalar == "u64"); }
 
-	/* A float scalar or a vector of them. */
-	public bool isFloat() { return (self.kind == "scalar" || self.kind == "vector") && self.scalar == "f32"; }
-
 	/* Float16 and BFloat16: read as float, never computed on. */
 	public bool isStorageOnly() { return self.kind == "scalar" && (self.scalar == "f16" || self.scalar == "bf16"); }
 
@@ -153,8 +150,6 @@ class GpuFunctionMatch {
 		self.params = params;
 		self.returns = returns;
 	}
-
-	public string name() { return self.row.name; }
 }
 
 /* How one operand reaches a CPU helper: converted to `type`, then splatted
@@ -593,8 +588,6 @@ class GpuCatalog {
 		}
 		return false;
 	}
-
-	public Vector<string> bfloat16Steps(bool toFloat) { return toFloat ? self.data.bfloat16ToFloat : self.data.bfloat16FromFloat; }
 
 	/* ---- CPU values (sections 2.3 and 2.4 compiled to C) ---- */
 

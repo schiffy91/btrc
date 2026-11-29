@@ -1,5 +1,7 @@
 """Interface, inherited-member, and property semantic contracts."""
 
+import re
+
 from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
@@ -203,5 +205,9 @@ def test_inherited_auto_property_preserves_layout_and_emits_wrappers():
     child_struct = generated.split("struct Child {", 1)[1].split("};", 1)[0]
     assert child_struct.index("int _prop_value;") < child_struct.index("int extra;")
     assert "int Child_get_value(Child* self)" in generated
-    assert "return Base_get_value(((Base*)self));" in generated
+    # The forwarded getter's guarded call is placed in a statement (G1) and its value returned.
+    staged = re.search(r"\((?P<result>__btrc_call_result_\d+) = Base_get_value\(\(\(Base\*\)self\)\)\)", generated)
+    assert "return Base_get_value(((Base*)self));" in generated or (
+        staged is not None and f"return {staged.group('result')};" in generated
+    )
     assert "Base_set_value(((Base*)self), value)" in generated

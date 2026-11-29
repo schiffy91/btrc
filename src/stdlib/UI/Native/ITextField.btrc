@@ -12,7 +12,7 @@ import Library.UI.Native.IView;
 ///
 /// @example Configure a native text edit
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var field = GUI.createTextField("", "Search");

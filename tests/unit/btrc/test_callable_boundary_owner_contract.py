@@ -243,7 +243,7 @@ def test_callable_flow_is_per_function_and_reentrant() -> None:
         )
     ]
     ordinary_body = functions[
-        functions.index("public IRNode lowerBody(") : functions.index("public void emitGpuCpuFallback(")
+        functions.index("public IRNode lowerBody(") : functions.index("public IRFunction lowerFunction(")
     ]
     for body_owner in (lifted_body, default_helper_body, ordinary_body):
         assert body_owner.count("CallableFlowState callableFlow = CallableFlowState();") == 1

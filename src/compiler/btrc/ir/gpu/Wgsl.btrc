@@ -18,7 +18,6 @@ import Library.Core.Text.Strings;
 
 import ../Model.btrc;
 import ./Catalog.btrc;
-import ./Shaders.btrc;
 
 class GpuWgslEmitter {
 	private IRGpuModule module;
@@ -157,7 +156,13 @@ class GpuWgslEmitter {
 		if (self.lines.length > 0) { self.lines.push(""); }
 	}
 
-	private void fail(string message) { GpuShaderEmitters.internalError("WGSL emitter: " + self.entry.name + ": " + message); }
+	/* An IRGpuModule that breaks an invariant of section 3.3: Stage 4 and
+	 * Stage 5 establish them, so this is an internal compiler error. */
+	private void fail(string message) {
+		string detail = "WGSL emitter: " + self.entry.name + ": " + message;
+		fprintf(stderr, "error: internal GPU emitter error: %s\n", detail);
+		exit(1);
+	}
 
 	/* `name`, or the first of `name_`, `name__`, ... that is free in `taken`. */
 	private string claim(Map<string, bool> taken, string name) {
@@ -546,11 +551,6 @@ class GpuWgslEmitter {
 			return "";
 		}
 		return self.names.get(number);
-	}
-
-	private IRGpuType typeOf(int number) {
-		if (self.value(number) == "") { return self.untyped; }
-		return self.types.get(number);
 	}
 
 	private string operand(IRGpuInstruction instruction, int position) {

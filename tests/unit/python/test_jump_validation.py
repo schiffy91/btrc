@@ -476,13 +476,13 @@ def test_realtime_rejects_backward_goto_but_allows_forward_goto():
     "body, statement",
     [
         ('jump("done"); label("done"); return;', "goto"),
-        ('label("unused"); return;', "labeled"),
+        ('label("unused"); return;', "a labeled statement"),
     ],
 )
 def test_gpu_rejects_goto_and_labels(body, statement):
-    messages = _messages("@gpu void f(int n) { " + body + " }")
+    messages = _messages("@gpu compute void f(ElementIndex e, ReadWriteBuffer<float> a) { " + body + " }")
     assert len(messages) == (2 if statement == "goto" else 1), messages
-    assert statement + " statement is not allowed in GPU functions" in messages[0]
+    assert messages[0] == f"@gpu function 'f': {statement} is not allowed in GPU code"
 
 
 def test_realtime_uses_the_nested_lambda_jump_scope():

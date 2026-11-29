@@ -9,7 +9,7 @@ import Library.UI.Fonts.IFontFace;
 ///
 /// @example Measure a glyph without rasterizing it
 /// ```btrc no-run
-/// import Library.UI.Fonts.Fonts;
+/// import Library.UI.Fonts;
 ///
 /// var face = Fonts.load("Body.ttf", 18);
 /// var glyph = face.glyph(65, false);

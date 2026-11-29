@@ -33,6 +33,12 @@ NATIVE_FRONTEND = (
     "the native importer builds and compares imported C records; native records refuse anonymous "
     "members and bit-fields (ref:3191-3192), and the frontend sits below the analyzer"
 )
+GPU_STRUCT_GATE = (
+    "the GPU struct gate: it refuses anonymous members, bit-fields and unnamed members before it "
+    "reads the rest of the member list (gpu-native.md, struct layout)"
+)
+GPU_ADMITTED_STRUCT = "the member list of a struct the GPU struct gate already admitted, which has no other member forms"
+GPU_LAYOUT = "a GpuStructInfo or uniform-block layout record of an admitted GPU struct, not a StructDecl"
 
 BTRC_ALLOWED = {
     "analyzer/Types.btrc::recordDeclarators": (1, OWNER),
@@ -45,10 +51,9 @@ BTRC_ALLOWED = {
     "analyzer/Expressions.btrc::collectIdentifiers": (1, GENERIC_WALK),
     "analyzer/Expressions.btrc::visit": (1, GENERIC_WALK),
     "analyzer/Realtime.btrc::collectChildren": (2, GENERIC_WALK),
-    "frontend/Visibility.btrc::visit": (2, GENERIC_WALK),
-    "ir/lowering/Declarations.btrc::collectTupleTypesBody": (2, GENERIC_WALK),
+    "frontend/Visibility.btrc::visitReferenceNode": (2, GENERIC_WALK),
+    "ir/lowering/Declarations.btrc::collectTupleNode": (2, GENERIC_WALK),
     "analyzer/Reachability.btrc::pushChildren": (2, GENERIC_WALK),
-    "ir/lowering/Statements.btrc::nodeUsesTrycatch": (2, GENERIC_WALK),
     "syntax/Identity.btrc::children": (2, "AstStructure.children, the structural walk itself"),
     "syntax/Identity.btrc::renderAtDepth": (
         2,
@@ -60,6 +65,8 @@ BTRC_ALLOWED = {
     "frontend/native/Types.btrc::record": (2, NATIVE_FRONTEND),
     "frontend/native/Types.btrc::coalesce": (6, NATIVE_FRONTEND),
     "frontend/native/C.btrc::recordInput": (1, NATIVE_FRONTEND),
+    "analyzer/GPU.btrc::structIsLegal": (1, GPU_STRUCT_GATE),
+    "analyzer/GPU.btrc::checkInterfaceFields": (1, GPU_ADMITTED_STRUCT),
 }
 
 NATIVE_CONTRACT = "a native call-contract record (record_types, result_record), not a StructDecl"
@@ -78,7 +85,6 @@ PYTHON_ALLOWED = {
     "src/compiler/python/analyzer/flow.py::AccessPath.contains": (3, ACCESS_PATH),
     "src/compiler/python/analyzer/flow.py::ControlFlowAnalyzer._facts_surviving_nodes": (3, ACCESS_PATH),
     "src/compiler/python/analyzer/flow.py::ControlFlowAnalyzer._facts_surviving_unknown_write": (1, ACCESS_PATH),
-    "src/compiler/python/analyzer/flow.py::ControlFlowAnalyzer.access_path": (1, ACCESS_PATH),
     "src/compiler/python/analyzer/flow.py::ControlFlowAnalyzer.invalidate_nonnull_target": (2, ACCESS_PATH),
     "src/compiler/python/analyzer/flow.py::ControlFlowAnalyzer.record_nullable_address_escape": (1, ACCESS_PATH),
     "src/compiler/python/analyzer/ownership.py::CallableValueSemantics._is_bound_instance_method": (1, CLASS_INFO),
@@ -141,7 +147,8 @@ PYTHON_ALLOWED = {
     ),
     "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._reader_arguments": (1, NATIVE_FRONTEND),
     "src/compiler/python/frontend/native/types.py::NativeTypeImporter._realtime_pod": (1, NATIVE_FRONTEND),
-    "src/compiler/python/frontend/native/types.py::NativeTypeImporter._record": (3, NATIVE_FRONTEND),
+    "src/compiler/python/frontend/native/types.py::NativeTypeImporter._record": (2, NATIVE_FRONTEND),
+    "src/compiler/python/frontend/native/types.py::NativeTypeImporter._member_fields": (1, NATIVE_FRONTEND),
     "src/compiler/python/frontend/native/c.py::CNativeImporter._record_contains_resources": (
         1,
         NATIVE_FRONTEND,
@@ -158,7 +165,34 @@ PYTHON_ALLOWED = {
     ),
     "src/compiler/python/frontend/native_imports.py::NativeHeaderCodec.decode": (1, NATIVE_FRONTEND),
     "src/compiler/python/ir/lowering/calls.py::CallableProvenance._is_bound_instance_method": (1, CLASS_INFO),
-    "src/compiler/python/ir/lowering/exceptions.py::PointerFlow._expression": (1, IR_RECORD),
+    "src/compiler/python/ir/lowering/exceptions.py::ErrorGuardPlacement._replace": (2, IR_RECORD),
+    "src/compiler/python/ir/lowering/exceptions.py::ErrorGuardPlacement._children": (1, IR_RECORD),
+    "src/compiler/python/ir/lowering/exceptions.py::ErrorGuardPlacement._child": (1, IR_RECORD),
+    "src/compiler/python/ir/lowering/exceptions.py::ErrorGuardPlacement._child_slots": (1, IR_RECORD),
+    "src/compiler/python/analyzer/gpu.py::GpuAnalyzer.struct_is_legal": (4, GPU_STRUCT_GATE),
+    "src/compiler/python/analyzer/gpu.py::GpuAnalyzer._check_interface_fields": (
+        2,
+        "pairs an admitted GPU struct's layout record with its StructDecl member list, which the GPU "
+        "struct gate leaves without other member forms",
+    ),
+    "src/compiler/python/analyzer/gpu.py::GpuStructLayout.place": (1, GPU_LAYOUT),
+    "src/compiler/python/analyzer/gpu.py::GpuStructInfo.field_index": (1, GPU_LAYOUT),
+    "src/compiler/python/analyzer/gpu.py::GpuAnalyzer.struct_features": (1, GPU_LAYOUT),
+    "src/compiler/python/analyzer/gpu.py::GpuAnalyzer._finish_entry": (6, GPU_LAYOUT),
+    "src/compiler/python/analyzer/gpu.py::GpuAnalyzer._check_pixel": (1, GPU_LAYOUT),
+    "src/compiler/python/analyzer/gpu.py::GpuAnalyzer._check_vertex": (1, GPU_LAYOUT),
+    "src/compiler/python/analyzer/gpu.py::GpuAnalyzer._interface_struct": (1, GPU_LAYOUT),
+    "src/compiler/python/analyzer/gpu.py::GpuAnalyzer._is_attribute_struct": (1, GPU_LAYOUT),
+    "src/compiler/python/analyzer/gpu.py::GpuBodyTyper.zero_value": (1, GPU_LAYOUT),
+    "src/compiler/python/analyzer/gpu.py::GpuBodyTyper.use_struct": (1, GPU_LAYOUT),
+    "src/compiler/python/analyzer/gpu.py::GpuBodyTyper.braces": (1, GPU_LAYOUT),
+    "src/compiler/python/analyzer/gpu.py::GpuBodyTyper.member": (1, GPU_LAYOUT),
+    "src/compiler/python/ir/lowering/gpu.py::GpuFunctionBuilder.zero": (1, GPU_LAYOUT),
+    "src/compiler/python/ir/lowering/gpu.py::GpuModuleBuilder.use_struct": (2, GPU_LAYOUT),
+    "src/compiler/python/ir/lowering/gpu.py::GpuModuleBuilder._interface": (3, GPU_LAYOUT),
+    "src/compiler/python/ir/lowering/gpu.py::GpuLowerer._uniform_block": (2, GPU_LAYOUT),
+    "src/compiler/python/ir/lowering/gpu.py::GpuLowerer.layout_checks": (1, GPU_LAYOUT),
+    "src/compiler/python/ir/lowering/gpu.py::GpuLowerer._descriptor_record": (2, GPU_LAYOUT),
     "src/compiler/python/ir/lowering/native/cpp.py::CppNativeLowerer._emit_cxx_method": (4, NATIVE_CONTRACT),
     "src/compiler/python/ir/lowering/native/c.py::CNativeLowerer._emit_one_shot_c_adapter": (1, CLASS_INFO),
     "src/compiler/python/ir/lowering/native/c.py::CNativeLowerer._native_record_input": (
@@ -169,7 +203,6 @@ PYTHON_ALLOWED = {
     "src/compiler/python/ir/lowering/native/c.py::CNativeLowerer._native_record_snapshot": (1, NATIVE_CONTRACT),
     "src/compiler/python/ir/lowering/native/objc.py::ObjcNativeLowerer._stored_action_holder": (2, IR_RECORD),
     "src/compiler/python/ir/lowering/native/objc.py::ObjcNativeLowerer._stored_delegate_holder": (1, IR_RECORD),
-    "src/compiler/python/ir/lowering/native/c.py::CNativeLowerer.emit_native_adapter": (1, NATIVE_CONTRACT),
     "src/devex/lsp/features/completion.py::CompletionProvider.class_member_items": (1, CLASS_INFO),
     "src/devex/lsp/features/completion.py::CompletionProvider.members_for_type": (1, CLASS_INFO),
     "src/devex/lsp/features/hover.py::HoverProvider._format_class_info": (1, CLASS_INFO),

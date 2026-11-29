@@ -27,6 +27,14 @@ def _emit(source):
     return pipeline.emit(module)
 
 
+# Bodies whose only jump lands on the statement right after it.
+NEXT_STATEMENT_JUMPS = (
+    'jump("done"); label("done"); return 0;',
+    'switch (1) { case 1: jump("done"); label("done"); case 2: break; } return 0;',
+    'try { jump("done"); label("done"); } finally {} return 0;',
+)
+
+
 @pytest.mark.parametrize(
     "body",
     [
@@ -43,9 +51,17 @@ def _emit(source):
     ],
 )
 def test_jump_statements_reach_c(body):
-    emitted = _emit(f"int main() {{ {body} }}")
+    source = f"int main() {{ {body} }}"
+    emitted = _emit(source)
     if 'label("unused")' in body:
         assert "unused: ;" not in emitted
+    elif body in NEXT_STATEMENT_JUMPS:
+        # Stage 5 deletes a goto whose label is the next statement, then the
+        # label that lost its only goto (error-return design 4.5, rules 3 and 4).
+        main = next(function for function in _lower(source).function_defs if function.name == "main")
+        assert any(isinstance(node, IRGoto) and node.name == "done" for node in main.walk())
+        assert any(isinstance(node, IRLabel) and node.name == "done" for node in main.walk())
+        assert "goto done;" not in emitted and "done: ;" not in emitted
     else:
         assert "goto " in emitted and ": ;" in emitted
 
@@ -273,11 +289,14 @@ def test_jump_names_do_not_retain_same_named_functions_or_globals():
         int unusedFunction() { return 1; }
         int unusedGlobal = 2;
         int main() {
-            goto unusedFunction;
+            int n = 0;
             unusedFunction:
-            goto unusedGlobal;
+            n++;
+            if (n < 2) { goto unusedFunction; }
             unusedGlobal:
-            return 0;
+            n++;
+            if (n < 4) { goto unusedGlobal; }
+            return n - 4;
         }
     """)
     optimized = CompilationPipeline().optimize(module, CompilerOptions())
