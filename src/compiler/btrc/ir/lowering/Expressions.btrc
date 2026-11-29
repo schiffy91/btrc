@@ -2133,7 +2133,7 @@ class ExpressionLowerer {
 	 * unguarded. */
 	private IRNode recordCallValue(IRNode lowered, Node? resultType) {
 		if (resultType == null) {
-			self.managedLifetime.contain(lowered);
+			self.managedLifetime.containUntypedCall(lowered);
 			return lowered;
 		}
 		self.managedLifetime.recordValueType(lowered, self.cTypes.lower(resultType));

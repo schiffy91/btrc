@@ -880,7 +880,7 @@ class ExpressionLowerer:
                 # Placement holds a guarded call's value in a temporary of this type (G1).
                 self._cleanup_scope.record_value_type(call, self._types.render(plan.result_type))
             else:
-                self._cleanup_scope.contain(call)
+                self._cleanup_scope.contain_untyped_call(call)
             return self._calls.materialize_requested_hosted_result(plan.source, call)
 
         evaluation = self._call_boundary.start()
