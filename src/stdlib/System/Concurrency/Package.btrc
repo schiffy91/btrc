@@ -14,7 +14,8 @@
 //! that runs btrc code, and `ProcessThreads` tells a program whether it is
 //! still safe to fork.
 //!
-//! The thread classes use POSIX threads. `HostWorkerPools` and
-//! `ProcessThreads` have a provider for each of Linux, macOS, iOS and Windows,
-//! and none yet for Android. `Parallel` has its pool on Linux, macOS and iOS,
-//! and runs every call inline on Windows and Android.
+//! The thread classes use POSIX threads on Unix and Android and Win32
+//! synchronization primitives and threads on Windows. `HostWorkerPools` forks
+//! worker processes on Linux and macOS and uses the inline pool on Windows,
+//! iOS and Android, where apps cannot fork; `ProcessThreads` and `Parallel`
+//! run on Linux, macOS, iOS, Android and Windows.
