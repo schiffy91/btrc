@@ -259,6 +259,10 @@ PIPELINE:
 - The pre-authored runtime assets are `btrc_rt.h`, `core.c`, `cycles.c`,
   `errors.c`, `gpu.c`, `mutex.c`, `process.c`, `strings.c` and `threads.c`
   in `src/runtime/core/`. The GPU asset also uses `btrc_gpu_backend_defaults.h`.
+- GPU backends are native: Metal (MSL) on macOS and iOS, Vulkan (SPIR-V) on
+  Linux, Windows and Android, and CUDA (PTX) for compute on NVIDIA drivers.
+  The stdlib links no third-party GPU library. `--gpu-target wgsl` emits WGSL
+  for a later web target and is the only WGSL path.
   `errors.c` owns the thread-local pending flag and message. A helper that can
   return with an error pending declares `error_effect = ["raise"]`. The
   generator checks this declaration against its dependencies.
@@ -527,7 +531,7 @@ src/tests/
   tuples/                  tuple creation, access, multi-element
   memory/                  ARC: keep/release, cycle detection, auto-release
   threads/                 spawn, Thread<T>, Mutex<T>, ARC captures
-  gpu/                     @gpu kernels, WGSL generation, dispatch
+  gpu/                     @gpu kernels, shader generation, dispatch
   stdlib/                  stdlib modules and packages
   algorithms/              quicksort, BST, hash table, linked list (pure C)
   imports/                 strict imports, directory imports, C sources

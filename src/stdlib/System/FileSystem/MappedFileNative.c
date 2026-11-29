@@ -1,13 +1,14 @@
 #include "MappedFileNative.h"
 
-#include <fcntl.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <fcntl.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#if !defined(_WIN32)
-#include <sys/mman.h>
 #endif
 
 struct BtrcMappedRegion {
@@ -50,43 +51,53 @@ BtrcMappedRegion *btrcMappedFileOpen(const char *path) {
 	region->mapped = 1;
 	return region;
 #else
-	FILE *f = fopen(path, "rb");
-	if (!f) { return NULL; }
-	if (fseek(f, 0, SEEK_END) != 0) {
-		fclose(f);
+	/* CreateFileMappingW and MapViewOfFile: the view stays valid after both
+	 * handles close, and the pages are the file's, never a heap copy. */
+	int units = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, NULL, 0);
+	if (units <= 0) { return NULL; }
+	wchar_t *wide = (wchar_t *)malloc((size_t)units * sizeof(wchar_t));
+	if (!wide) { return NULL; }
+	if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, units) != units) {
+		free(wide);
 		return NULL;
 	}
-	long lenLong = ftell(f);
-	if (lenLong < 0) {
-		fclose(f);
+	HANDLE file = CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	free(wide);
+	if (file == INVALID_HANDLE_VALUE) { return NULL; }
+	LARGE_INTEGER length;
+	if (GetFileType(file) != FILE_TYPE_DISK || !GetFileSizeEx(file, &length) || length.QuadPart < 0) {
+		CloseHandle(file);
+		return NULL;
+	}
+	if ((unsigned long long)length.QuadPart > (unsigned long long)(SIZE_MAX)) {
+		CloseHandle(file);
 		return NULL;
 	}
 	BtrcMappedRegion *region = (BtrcMappedRegion *)calloc(1, sizeof(BtrcMappedRegion));
 	if (!region) {
-		fclose(f);
+		CloseHandle(file);
 		return NULL;
 	}
-	if (lenLong == 0) {
-		fclose(f);
+	if (length.QuadPart == 0) {
+		/* A mapping of an empty file is an error in Win32; an empty region is not. */
+		CloseHandle(file);
 		return region;
 	}
-	rewind(f);
-	unsigned char *buf = (unsigned char *)malloc((size_t)lenLong);
-	if (!buf) {
-		fclose(f);
+	HANDLE mapping = CreateFileMappingW(file, NULL, PAGE_READONLY, 0, 0, NULL);
+	CloseHandle(file);
+	if (mapping == NULL) {
 		free(region);
 		return NULL;
 	}
-	size_t got = fread(buf, 1, (size_t)lenLong, f);
-	fclose(f);
-	if (got != (size_t)lenLong) {
-		free(buf);
+	void *view = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, (SIZE_T)length.QuadPart);
+	CloseHandle(mapping);
+	if (view == NULL) {
 		free(region);
 		return NULL;
 	}
-	region->data = buf;
-	region->size = (long long)lenLong;
-	region->mapped = 0;
+	region->data = (unsigned char *)view;
+	region->size = (long long)length.QuadPart;
+	region->mapped = 1;
 	return region;
 #endif
 }
@@ -101,7 +112,11 @@ void btrcMappedFileClose(BtrcMappedRegion *region) {
 			free(region->data);
 		}
 #else
-		free(region->data);
+		if (region->mapped) {
+			(void)UnmapViewOfFile((const void *)region->data);
+		} else {
+			free(region->data);
+		}
 #endif
 	}
 	region->data = NULL;
