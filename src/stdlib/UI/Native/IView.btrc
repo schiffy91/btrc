@@ -93,7 +93,7 @@ interface IViewTouchGestureHandler {
 ///
 /// @example Hide a view while preserving its handle
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var label = GUI.createLabel("Hint");

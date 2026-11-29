@@ -10,7 +10,7 @@
 ///
 /// @example Reuse decoded pixels across views
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 /// import Library.Media.Image;
 ///
 /// GUI.initialize();

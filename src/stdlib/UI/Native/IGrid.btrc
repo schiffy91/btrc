@@ -8,7 +8,7 @@ import Library.UI.Native.IView;
 ///
 /// @example Place a native label in a cell
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var table = GUI.createGrid(2, 2);

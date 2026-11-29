@@ -16,7 +16,7 @@ import Library.Media.Image;
 /// import Library.UI.Native.GUICaptureLayer;
 /// import Library.UI.Native.IGPUView;
 /// import Library.UI.Native.IView;
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// Image captureRoot(IView root, IGPUView child, Image completedReadback) {
 ///     return GUI.capture(root, [GUICaptureLayer(child, completedReadback)]);

@@ -12,7 +12,7 @@ import Library.UI.Native.IContainer;
 ///
 /// @example Set a scrollable content extent
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var scroll = GUI.createScrollView();

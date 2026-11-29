@@ -14,7 +14,7 @@ import Library.UI.Native.IWebView;
 /// @example Load a page from the application bundle
 /// ```btrc no-run
 /// import Library.UI.Native.IWebView;
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 /// import Library.UI.Native.WebView;
 /// import Library.UI.Native.WebView.EmbeddedWeb;
 ///

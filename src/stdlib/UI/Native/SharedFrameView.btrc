@@ -6,7 +6,7 @@ import Library.UI.Native.ISharedFrameView;
 ///
 /// @example Open a shared-frame receiver when available
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 /// import Library.UI.Native.SharedFrameView;
 ///
 /// GUI.initialize();

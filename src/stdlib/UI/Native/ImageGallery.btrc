@@ -139,7 +139,7 @@ class ImageGalleryKeyAdapter implements IWindowKeyHandler {
 /// import Library.Media.Image;
 /// import Library.UI.Native.ImageGallery;
 /// import Library.UI.Native.ImageTileCache;
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// class Swatches implements IImageGridSource {
 ///     public int itemCount() { return 1; }
