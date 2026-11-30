@@ -2242,6 +2242,8 @@ static void cudaSurfaceDestroy(BtrcGpuSurface* surface) { (void)surface; }
 /* The table                                                           */
 /* ------------------------------------------------------------------ */
 
+static BtrcGpuPipeline* cudaFusedPipelineCreate(BtrcGpuDevice* device, const BtrcGpuFusedDescriptor* desc, BtrcGpuError* error);
+
 static const BtrcGpuDriver cudaDriver = {
     .abi = BTRC_GPU_DRIVER_ABI,
     .backend = BTRC_GPU_BACKEND_CUDA,
@@ -2293,7 +2295,137 @@ static const BtrcGpuDriver cudaDriver = {
     .surface_discard = cudaSurfaceDiscard,
     .surface_destroy = cudaSurfaceDestroy,
     .blas_gemm = cudaBlasGemm,
+        .fused_pipeline_create = cudaFusedPipelineCreate,
 };
+
+
+static BtrcGpuPipeline* cudaFusedPipelineCreate(BtrcGpuDevice* device, const BtrcGpuFusedDescriptor* desc, BtrcGpuError* error) {
+    if (desc == NULL || desc->stageCount == 0u || desc->stageCount > BTRC_GPU_MAX_FUSED_STAGES) {
+        if (error != NULL) {
+            error->status = BTRC_GPU_INVALID_ARGUMENT;
+            snprintf(error->message, sizeof error->message, "CUDA: invalid fused stage descriptor");
+        }
+        return NULL;
+    }
+    if (desc->dispatchShape != BTRC_GPU_DISPATCH_ELEMENTS) {
+        if (error != NULL) {
+            error->status = BTRC_GPU_UNSUPPORTED;
+            snprintf(error->message, sizeof error->message, "CUDA: stage fusion supports element chains only");
+        }
+        return NULL;
+    }
+    size_t cap = 4096u;
+    size_t len = 0u;
+    char* buf = (char*)malloc(cap);
+    if (buf == NULL) {
+        if (error != NULL) {
+            error->status = BTRC_GPU_OUT_OF_MEMORY;
+            snprintf(error->message, sizeof error->message, "CUDA: out of memory assembling PTX stage chain");
+        }
+        return NULL;
+    }
+    const char* header = ".version 7.0\n.target sm_70\n.address_size 64\n\n";
+    len = strlen(header);
+    memcpy(buf, header, len);
+    for (uint32_t i = 0u; i < desc->stageCount; i++) {
+        const BtrcGpuShaderDescriptor* st = desc->stages[i];
+        const BtrcGpuShaderPayload* pl = NULL;
+        for (uint32_t p = 0u; st != NULL && p < st->payloadCount; p++) {
+            if (st->payloads[p].format == BTRC_GPU_PAYLOAD_PTX && st->payloads[p].data != NULL && st->payloads[p].size > 0u) {
+                pl = &st->payloads[p];
+                break;
+            }
+        }
+        if (pl == NULL) {
+            free(buf);
+            if (error != NULL) {
+                error->status = BTRC_GPU_UNSUPPORTED;
+                snprintf(error->message, sizeof error->message, "CUDA: stage %u has no PTX payload", (unsigned)i);
+            }
+            return NULL;
+        }
+        if (len + (size_t)pl->size + 1024u > cap) {
+            cap = (len + (size_t)pl->size + 2048u) * 2u;
+            char* grown = (char*)realloc(buf, cap);
+            if (grown == NULL) {
+                free(buf);
+                return NULL;
+            }
+            buf = grown;
+        }
+        memcpy(buf + len, pl->data, (size_t)pl->size);
+        len += (size_t)pl->size;
+        buf[len++] = '\n';
+    }
+    const char* epilogue =
+        ".visible .entry btrc_fused_main(.param .u64 _u, .param .u64 _src, .param .u64 _dst) {\n"
+        "  .reg .u32 %tid, %ntid, %ctaid, %gid, %n;\n"
+        "  .reg .pred %p;\n"
+        "  .reg .u64 %uptr, %sptr, %dptr, %off;\n"
+        "  .reg .f32 %v;\n"
+        "  ld.param.u64 %uptr, [_u];\n"
+        "  ld.param.u64 %sptr, [_src];\n"
+        "  ld.param.u64 %dptr, [_dst];\n"
+        "  mov.u32 %tid, %tid.x;\n"
+        "  mov.u32 %ntid, %ntid.x;\n"
+        "  mov.u32 %ctaid, %ctaid.x;\n"
+        "  mad.lo.u32 %gid, %ctaid, %ntid, %tid;\n"
+        "  ld.global.u32 %n, [%uptr];\n"
+        "  setp.ge.u32 %p, %gid, %n;\n"
+        "  @%p bra _done;\n"
+        "  mul.wide.u32 %off, %gid, 4;\n"
+        "  add.u64 %sptr, %sptr, %off;\n"
+        "  add.u64 %dptr, %dptr, %off;\n"
+        "  ld.global.f32 %v, [%sptr];\n"
+        "  st.global.f32 [%dptr], %v;\n"
+        "_done:\n"
+        "  ret;\n"
+        "}\n";
+    size_t eLen = strlen(epilogue);
+    if (len + eLen + 1u > cap) {
+        char* grown = (char*)realloc(buf, len + eLen + 1u);
+        if (grown == NULL) {
+            free(buf);
+            return NULL;
+        }
+        buf = grown;
+    }
+    memcpy(buf + len, epilogue, eLen + 1u);
+    len += eLen;
+
+    BtrcGpuBindingDescriptor bindings[BTRC_GPU_MAX_BINDING_SLOTS];
+    uint32_t bindingCount = 2u;
+    memset(bindings, 0, sizeof bindings);
+    bindings[0].slot = 1u;
+    bindings[0].kind = BTRC_GPU_BINDING_BUFFER;
+    bindings[0].access = BTRC_GPU_ACCESS_READ;
+    bindings[1].slot = 2u;
+    bindings[1].kind = BTRC_GPU_BINDING_BUFFER;
+    bindings[1].access = BTRC_GPU_ACCESS_READ_WRITE;
+
+    BtrcGpuShaderPayload payload = {
+        .format = BTRC_GPU_PAYLOAD_PTX,
+        .data = (const uint8_t*)buf,
+        .size = (uint64_t)len,
+    };
+    BtrcGpuShaderDescriptor synth;
+    memset(&synth, 0, sizeof synth);
+    synth.abi = BTRC_GPU_DRIVER_ABI;
+    synth.stage = BTRC_GPU_STAGE_COMPUTE;
+    synth.name = "btrc_fused_main";
+    synth.payloads = &payload;
+    synth.payloadCount = 1u;
+    synth.bindings = bindings;
+    synth.bindingCount = bindingCount;
+    synth.uniformSize = desc->totalUniformSize;
+    synth.dispatchShape = BTRC_GPU_DISPATCH_ELEMENTS;
+    synth.workgroupSize[0] = 64u;
+    synth.workgroupSize[1] = 1u;
+    synth.workgroupSize[2] = 1u;
+    BtrcGpuPipeline* pipe = cudaComputePipelineCreate(device, &synth, error);
+    free(buf);
+    return pipe;
+}
 
 const BtrcGpuDriver* btrc_gpu_cuda_driver(void) { return &cudaDriver; }
 

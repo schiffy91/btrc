@@ -39,7 +39,7 @@ class AstStructure {
 		if (node.original != null) { out.push(node.original); }
 		if (node.workgroupStorage != null) { for child in node.workgroupStorage { out.push(child); } }
 		if (node.genericArgsStorage != null) { for child in node.genericArgsStorage { out.push(child); } }
-		if (node.genericValueParamsStorage != null) { for child in node.genericValueParamsStorage { out.push(child); } }
+		for child in node.genericValueParams { out.push(child); }
 		if (node.valueType != null) { out.push(node.valueType); }
 		if (node.genericValue != null) { out.push(node.genericValue); }
 		if (node.arraySize != null) { out.push(node.arraySize); }
@@ -212,7 +212,7 @@ class AstCanonicalRenderer {
 			string out = "(ClassDecl";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_params=" + self.canonStrList(node.genericParams(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value_params=" + self.canonNodeList(node.genericValueParams(), d + 1);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value_params=" + self.canonNodeList(node.genericValueParams, d + 1);
 			self.enterMembers(node.genericParams().length > 0);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "members=" + self.canonNodeList(node.members(), d + 1);
 			self.leaveMembers(node.genericParams().length > 0);
@@ -231,7 +231,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "methods=" + self.canonNodeList(node.methods(), d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "parent=" + self.canonOptStr(node.parent);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_params=" + self.canonStrList(node.genericParams(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value_params=" + self.canonNodeList(node.genericValueParams(), d + 1);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value_params=" + self.canonNodeList(node.genericValueParams, d + 1);
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
@@ -384,7 +384,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_constructor=" + self.canonBool(node.isConstructor);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_params=" + self.canonStrList(node.genericParams(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value_params=" + self.canonNodeList(node.genericValueParams(), d + 1);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value_params=" + self.canonNodeList(node.genericValueParams, d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "params=" + self.canonNodeList(node.params(), d + 1);
 			self.beginBody(node, node.bodyNode, node.genericParams().length > 0);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "body=" + self.canonNode(node.bodyNode, d + 1);

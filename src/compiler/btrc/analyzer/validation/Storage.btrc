@@ -1202,7 +1202,7 @@ class StorageValidator {
 
 	public Node? indexResultTypeInState(Node? objectType) {
 		if (objectType == null || (objectType.base == "Tuple" && !objectType.isArray && objectType.pointerDepth == 0)) { return null; }
-		Node? gpuIndex = self.state.gpuValues.indexType(objectType);
+		Node? gpuIndex = self.gpuValues.indexType(objectType);
 		if (gpuIndex != null) { return gpuIndex; }
 		if (SemanticTypeSystem.isString(objectType)) {
 			Node character = SemanticTypeSystem.primitive("char");
@@ -1237,7 +1237,7 @@ class StorageValidator {
 	public Node? indexedSetterValueType(Node? target, Map<string, Node> vars) {
 		if (target == null || target.kind != NK_INDEX_EXPR) { return null; }
 		Node? receiver = self.types.inferType(target.obj,  vars);
-		if (receiver == null || self.rawIndexedPointerInState(receiver) || self.state.gpuValues.indexType(receiver) != null) {
+		if (receiver == null || self.rawIndexedPointerInState(receiver) || self.gpuValues.indexType(receiver) != null) {
 			return null;
 		}
 		Node? setter = self.indexedMethodInState(receiver, "set");
@@ -1293,7 +1293,7 @@ class StorageValidator {
 	public void validateIndexedMutation(Node target, bool requireGetter, Map<string, Node> vars, Node site) {
 		if (target.kind != NK_INDEX_EXPR) { return; }
 		Node? receiver = self.types.inferType(target.obj,  vars);
-		if (receiver == null || receiver.isArray || SemanticTypeSystem.isString(receiver) || self.rawIndexedPointerInState(receiver) || self.state.gpuValues.indexType(receiver) != null) {
+		if (receiver == null || receiver.isArray || SemanticTypeSystem.isString(receiver) || self.rawIndexedPointerInState(receiver) || self.gpuValues.indexType(receiver) != null) {
 			return;
 		}
 		Node? setter = self.indexedMethodInState(receiver, "set");

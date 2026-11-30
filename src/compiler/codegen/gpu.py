@@ -181,7 +181,7 @@ class GpuManifest:
     )
     # The order of IRGpuScalar in both IR models.
     _SCALAR_ORDER = ("bool", "u8", "i32", "u32", "i64", "u64", "f32", "f16", "bf16")
-    _STAGES = frozenset({"compute", "vertex", "pixel"})
+    _STAGES = frozenset({"compute", "vertex", "pixel", "stage"})
     _SHAPES = frozenset({"", "elements", "pixels", "groups"})
     _RESOURCE_KINDS = frozenset({"buffer", "texture", "storage", "sampled", "sampler", "shared"})
     _ACCESSES = frozenset({"read", "write", "readwrite"})

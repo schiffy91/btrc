@@ -255,6 +255,7 @@
   gpu_stage   = "compute" [ "(" "workgroup" "=" "[" expr { "," expr } "]" ")" ]
               | "vertex"
               | "pixel"
+              | "stage"
                 (* compute, vertex, pixel, workgroup and instance are
                    contextual words: IDENT tokens with these spellings, read
                    as stage words only here. They are not keywords. After

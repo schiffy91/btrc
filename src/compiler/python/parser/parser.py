@@ -1200,7 +1200,7 @@ class Parser:
         if not at:
             return None
         word = self._peek()
-        if word.type != TokenKind.IDENT or word.value not in ("compute", "vertex", "pixel"):
+        if word.type != TokenKind.IDENT or word.value not in ("compute", "vertex", "pixel", "stage"):
             raise ParseError(GPU_STAGE_REQUIRED, at.line, at.col)
         self._advance()
         workgroup = []

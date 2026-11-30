@@ -137,7 +137,7 @@ class GpuShaderEmitters:
                 resource.kind not in (IRGpuResourceKind.UNIFORM_BLOCK, IRGpuResourceKind.BUFFER)
                 for resource in entry.resources
             )
-            if entry.stage == IRGpuStage.COMPUTE and not textured:
+            if entry.stage in (IRGpuStage.COMPUTE, IRGpuStage.POINTWISE, IRGpuStage.ELEMENT) and not textured:
                 return True
             if self._explicit == {"ptx"}:
                 raise GpuTargetError(

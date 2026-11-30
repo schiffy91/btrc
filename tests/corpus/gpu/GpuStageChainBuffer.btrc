@@ -1,0 +1,26 @@
+import Library.Core.Collections.Array;
+import Library.GPU.GPUStageChain;
+
+@gpu stage float scaleElem(ElementIndex idx, float x, float factor) {
+	return x * factor;
+}
+
+@gpu stage float addIndexElem(ElementIndex idx, float x, float offset) {
+	return x + (float)idx.index + offset;
+}
+
+int main() {
+	var chain = GPUStageChain.elements(null, 4);
+	chain.thenStage(scaleElem, 3.0f);
+	chain.thenStage(addIndexElem, 0.5f);
+
+	Array<float> src = new Array<float>(4);
+	src.set(0, 1.0f); src.set(1, 2.0f); src.set(2, 3.0f); src.set(3, 4.0f);
+	Array<float> dst = new Array<float>(4);
+
+	chain.executeCpuFloats(src, dst);
+	printf("seg=%d out=%.1f %.1f %.1f %.1f\n",
+		chain.segmentCount(),
+		dst.get(0), dst.get(1), dst.get(2), dst.get(3));
+	return 0;
+}

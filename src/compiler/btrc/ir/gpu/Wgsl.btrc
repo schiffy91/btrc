@@ -192,7 +192,7 @@ class GpuWgslEmitter {
 			}
 		}
 		for shared in entry.shared { self.sharedNames.push(self.claim(self.moduleTaken, shared.name)); }
-		if (entry.stage != IRGPU_STAGE_COMPUTE) {
+		if (entry.stage != IRGPU_STAGE_COMPUTE && entry.stage != IRGPU_STAGE_POINTWISE && entry.stage != IRGPU_STAGE_ELEMENT) {
 			if (entry.inputs.length > 0) { self.stageIn = self.claim(self.moduleTaken, "StageIn"); }
 			self.stageOut = self.claim(self.moduleTaken, "StageOut");
 		}
@@ -352,7 +352,7 @@ class GpuWgslEmitter {
 
 	/* The structs a vertex or pixel entry receives and returns, with their IO attributes. */
 	private void stageStructs() {
-		if (self.entry.stage == IRGPU_STAGE_COMPUTE) { return; }
+		if (self.entry.stage == IRGPU_STAGE_COMPUTE || self.entry.stage == IRGPU_STAGE_POINTWISE || self.entry.stage == IRGPU_STAGE_ELEMENT) { return; }
 		if (self.entry.inputs.length > 0) {
 			self.block();
 			self.line("struct " + self.stageIn + " {");
@@ -494,6 +494,18 @@ class GpuWgslEmitter {
 
 	private void entrySignature() {
 		IRGpuEntry entry = self.entry;
+		if (entry.stage == IRGPU_STAGE_POINTWISE || entry.stage == IRGPU_STAGE_ELEMENT) {
+			string gidName = self.claim(self.taken, "global_id");
+			self.inputs.put("global_id", gidName);
+			Vector<string> sp = [gidName + ": vec3<u32>"];
+			for slot in self.body.params {
+				string pname = self.claim(self.taken, slot.name);
+				self.params.push(pname);
+				sp.push(pname + ": " + self.typeName(slot.type));
+			}
+			self.line("fn " + entry.symbol + "(" + Strings.join(sp, ", ") + ") -> " + self.typeName(self.body.returnType) + " {");
+			return;
+		}
 		if (entry.stage == IRGPU_STAGE_COMPUTE) {
 			self.line(f"@compute @workgroup_size({entry.workgroupX}, {entry.workgroupY}, {entry.workgroupZ})");
 		} else if (entry.stage == IRGPU_STAGE_VERTEX) {
@@ -612,7 +624,7 @@ class GpuWgslEmitter {
 			return;
 		}
 		IRGpuSlot slot = self.body.params.get(instruction.index);
-		if (!self.isEntry) {
+		if (!self.isEntry || self.entry.stage == IRGPU_STAGE_POINTWISE || self.entry.stage == IRGPU_STAGE_ELEMENT) {
 			self.bind(instruction.result, self.params.get(instruction.index), slot.type);
 			return;
 		}
@@ -1134,7 +1146,7 @@ class GpuWgslEmitter {
 			return;
 		}
 		string value = self.operand(instruction, 0);
-		if (!self.isEntry) {
+		if (!self.isEntry || self.entry.stage == IRGPU_STAGE_POINTWISE || self.entry.stage == IRGPU_STAGE_ELEMENT) {
 			self.line("return " + value + ";");
 			return;
 		}

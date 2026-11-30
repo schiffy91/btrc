@@ -515,7 +515,31 @@ class GpuSpirvEmitter {
 		for index in entry.functions {
 			if (index != entry.functionIndex) { self.emitFunction(index, false); }
 		}
-		self.emitFunction(entry.functionIndex, true);
+		if (entry.stage == IRGPU_STAGE_POINTWISE || entry.stage == IRGPU_STAGE_ELEMENT) {
+			self.emitFunction(entry.functionIndex, false);
+			unsigned int stageFnId = self.functionIds.get(entry.functionIndex);
+			IRGpuFunction stageFn = module.functions.get(entry.functionIndex);
+			unsigned int retTid = self.plainType(stageFn.returnType);
+			unsigned int argTid = self.plainType(stageFn.params.get(0).type);
+			unsigned int nullArg = self.newId();
+			self.instruction(self.globals, 46, [argTid, nullArg]);
+			unsigned int voidTid = self.voidTypeId();
+			Vector<unsigned int> emptyParams = [];
+			unsigned int wrapperFt = self.functionType(voidTid, emptyParams);
+			unsigned int wrapperId = self.newId();
+			self.entryFunctionId = wrapperId;
+			self.name(wrapperId, entry.symbol);
+			Vector<unsigned int> wbody = [];
+			self.instruction(wbody, SPIRV_OP_FUNCTION, [voidTid, wrapperId, 0u, wrapperFt]);
+			self.instruction(wbody, SPIRV_OP_LABEL, [self.newId()]);
+			unsigned int callRes = self.newId();
+			self.instruction(wbody, SPIRV_OP_FUNCTION_CALL, [retTid, callRes, stageFnId, nullArg]);
+			self.instruction(wbody, SPIRV_OP_RETURN, []);
+			self.instruction(wbody, SPIRV_OP_FUNCTION_END, []);
+			self.appendWords(self.functions, wbody);
+		} else {
+			self.emitFunction(entry.functionIndex, true);
+		}
 		return self.assemble();
 	}
 
@@ -536,7 +560,7 @@ class GpuSpirvEmitter {
 		self.appendWords(entryPoint, self.stringWords(self.entry.symbol));
 		self.appendWords(entryPoint, self.interfaceVariables);
 		self.instruction(words, SPIRV_OP_ENTRY_POINT, entryPoint);
-		if (self.entry.stage == IRGPU_STAGE_COMPUTE) {
+		if (self.entry.stage == IRGPU_STAGE_COMPUTE || self.entry.stage == IRGPU_STAGE_POINTWISE || self.entry.stage == IRGPU_STAGE_ELEMENT) {
 			Vector<unsigned int> mode = [
 				self.entryFunctionId, (unsigned int)SPIRV_MODE_LOCAL_SIZE, (unsigned int)self.entry.workgroupX,
 				(unsigned int)self.entry.workgroupY, (unsigned int)self.entry.workgroupZ

@@ -3,6 +3,7 @@ import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 import ../syntax/Identity.btrc;
+import ./gpu/CpuStage.btrc;
 import ./gpu/Shaders.btrc;
 import ./Model.btrc;
 import ./optimization/Optimizer.btrc;
@@ -687,6 +688,8 @@ class CEmitter {
 	class string stageName(int stage) {
 		if (stage == IRGPU_STAGE_VERTEX) { return "VERTEX"; }
 		if (stage == IRGPU_STAGE_PIXEL) { return "PIXEL"; }
+		if (stage == IRGPU_STAGE_POINTWISE) { return "POINTWISE"; }
+		if (stage == IRGPU_STAGE_ELEMENT) { return "ELEMENT"; }
 		return "COMPUTE";
 	}
 
@@ -727,7 +730,7 @@ class CEmitter {
 			if (m.externalGpuEntries.has(descriptor.entry)) { continue; }
 			if (!entries.has(descriptor.entry)) { self.shapeError(f"GPU descriptor '{descriptor.entry}' has no IRGpuEntry"); }
 			IRGpuEntry entry = entries.get(descriptor.entry);
-			self.emitGpuDescriptor(entry, descriptor, registry.payloads(gpu, entry));
+			self.emitGpuDescriptor(gpu, entry, descriptor, registry.payloads(gpu, entry));
 		}
 	}
 
@@ -762,7 +765,7 @@ class CEmitter {
 		self.line("};");
 	}
 
-	private void emitGpuDescriptor(IRGpuEntry entry, IRGpuDescriptor descriptor, Vector<GpuShaderPayload> payloads) {
+	private void emitGpuDescriptor(IRGpuModule gpuModule, IRGpuEntry entry, IRGpuDescriptor descriptor, Vector<GpuShaderPayload> payloads) {
 		string name = entry.cName;
 		for payload in payloads { self.emitPayloadArray(name + "__" + payload.suffix, payload); }
 		if (payloads.length > 0) {
@@ -830,7 +833,11 @@ class CEmitter {
 			self.indent = self.indent - 1;
 			self.line("};");
 		}
-		bool compute = entry.stage == IRGPU_STAGE_COMPUTE;
+		bool isStage = entry.stage == IRGPU_STAGE_POINTWISE || entry.stage == IRGPU_STAGE_ELEMENT;
+		if (isStage) {
+			for cpuLine in GpuCpuStageCEmitter.emit(gpuModule, entry) { self.line(cpuLine); }
+		}
+		bool compute = entry.stage == IRGPU_STAGE_COMPUTE || isStage;
 		int colors = 0;
 		for field in entry.outputs {
 			if (field.role == IRGPU_ROLE_COLOR) { colors = colors + 1; }
@@ -864,6 +871,10 @@ class CEmitter {
 			self.line(f"static const uint32_t {name}__specializations[] = {{" + Strings.join(types, ", ") + "};");
 			members.push("specializationCount"); values.push(f"{entry.specializations.length}u");
 			members.push("specializationTypes"); values.push(name + "__specializations");
+		}
+		if (isStage) {
+			members.push("cpuEval"); values.push(name + "__cpu");
+			members.push("elementByteSize"); values.push(f"{descriptor.elementByteSize}u");
 		}
 		self.line(f"const BtrcGpuShaderDescriptor {name} = {{");
 		self.indent = self.indent + 1;

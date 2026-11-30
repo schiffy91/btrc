@@ -667,8 +667,8 @@ class DeclarationValidator {
 		Map<string, Node> fieldVars = self.globalTypes(self.state.analyzed);
 		fieldVars.put("self", self.selfType(declaration));
 		int vgIdx = 0;
-		while (vgIdx < declaration.genericValueParams().length) {
-			Node gp = declaration.genericValueParams().get(vgIdx);
+		while (vgIdx < declaration.genericValueParams.length) {
+			Node gp = declaration.genericValueParams.get(vgIdx);
 			if (gp.valueType != null) {
 				Node ct = TypeShape.clone(gp.valueType);
 				ct.isConst = true;
@@ -690,7 +690,7 @@ class DeclarationValidator {
 				Node? canonicalField = self.types.resolveAliases(member.type);
 				if (canonicalField != null && canonicalField.isArray && canonicalField.arraySize != null) {
 					Node elementType = TypeShape.withoutOuterArray(canonicalField);
-					if (self.ownership.managedOwnershipType(elementType) && declaration.genericValueParams().length == 0) {
+					if (self.ownership.managedOwnershipType(elementType) && declaration.genericValueParams.length == 0) {
 						TypeValidator.fail("Field '" + declaration.name + "." + member.name + "' cannot contain managed elements " + "without elementwise ownership support", member);
 					}
 				}
@@ -891,8 +891,8 @@ class DeclarationValidator {
 		}
 		if (classDeclaration != null) {
 			int cvg = 0;
-			while (cvg < classDeclaration.genericValueParams().length) {
-				Node gp = classDeclaration.genericValueParams().get(cvg);
+			while (cvg < classDeclaration.genericValueParams.length) {
+				Node gp = classDeclaration.genericValueParams.get(cvg);
 				if (gp.valueType != null) {
 					Node ct = TypeShape.clone(gp.valueType);
 					ct.isConst = true;
@@ -903,8 +903,8 @@ class DeclarationValidator {
 			}
 		}
 		int mvg = 0;
-		while (mvg < callable.genericValueParams().length) {
-			Node gp = callable.genericValueParams().get(mvg);
+		while (mvg < callable.genericValueParams.length) {
+			Node gp = callable.genericValueParams.get(mvg);
 			if (gp.valueType != null) {
 				Node ct = TypeShape.clone(gp.valueType);
 				ct.isConst = true;

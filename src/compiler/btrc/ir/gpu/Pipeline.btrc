@@ -291,7 +291,7 @@ class GpuFunctionBuilder {
 			int value = self.emit(IRGPU_OP_PARAM, param.type, [], index, "", 0);
 			self.storeLocal(self.paramLocals.get(index), value);
 		}
-		if (self.entry != null) { self.dispatchGuard(); }
+		if (self.entry != null && self.entry.stage == "compute") { self.dispatchGuard(); }
 		self.statement(info.typedBody());
 		return self.built;
 	}
@@ -1208,7 +1208,8 @@ class GpuModuleBuilder {
 		}
 		if (block != null) { self.useStruct(GpuType.structOf(block.name), used); }
 		int index = self.addFunction(info, entry, taken);
-		IRGpuEntry record = IRGpuEntry(entry.name, GpuModuleBuilder.stage(entry.stage));
+		int irStage = entry.stage == "stage" ? (entry.context == "PixelCoordinate" ? IRGPU_STAGE_POINTWISE : IRGPU_STAGE_ELEMENT) : GpuModuleBuilder.stage(entry.stage);
+		IRGpuEntry record = IRGpuEntry(entry.name, irStage);
 		record.cName = entry.cName;
 		record.symbol = entry.symbol;
 		record.functionIndex = index;
@@ -1219,7 +1220,7 @@ class GpuModuleBuilder {
 		record.shared = shared;
 		record.requiredFeatures = entry.requiredFeatures;
 		for parameter in entry.params { if (parameter.role == "specialization") { record.specializations.push(IRGpuSlot(parameter.safeName, self.irType(parameter.type))); } }
-		if (entry.stage == "compute") {
+		if (entry.stage == "compute" || entry.stage == "stage") {
 			record.dispatchShape = GpuModuleBuilder.shape(entry.shape);
 			record.workgroupX = entry.workgroupX;
 			record.workgroupY = entry.workgroupY;
@@ -1329,6 +1330,8 @@ class GpuLowerer {
 	class string stageConstant(string stage) {
 		if (stage == "vertex") { return "BTRC_GPU_STAGE_VERTEX"; }
 		if (stage == "pixel") { return "BTRC_GPU_STAGE_PIXEL"; }
+		if (stage == "pointwise") { return "BTRC_GPU_STAGE_POINTWISE"; }
+		if (stage == "element") { return "BTRC_GPU_STAGE_ELEMENT"; }
 		return "BTRC_GPU_STAGE_COMPUTE";
 	}
 
@@ -1487,7 +1490,7 @@ class GpuLowerer {
 		Node receiver = binding.parameterType;
 		Vector<IRNode> elements = [
 			IRNode.designation("slot", null, IRNode.literal(f"{parameter.slot}u")),
-			IRNode.designation("stage", null, IRNode.literal(GpuLowerer.stageConstant(entry.stage))),
+			IRNode.designation("stage", null, IRNode.literal(GpuLowerer.stageConstant(entry.stage == "stage" ? (entry.context == "PixelCoordinate" ? "pointwise" : "element") : entry.stage))),
 		];
 		if (binding.form == "buffer" || binding.form == "erased") {
 			IRNode buffer = handles.handle(receiver, "driverBuffer", value);
@@ -1597,6 +1600,7 @@ class GpuLowerer {
 			record.elementSizes.push(block.size);
 		}
 		GpuStructLayout layout = GpuStructLayout(self.catalog, self.program);
+		if (entry.stage == "stage") { record.elementByteSize = layout.sizeAlign(entry.outputType).size; }
 		for parameter in entry.params {
 			if (parameter.role == "resource") {
 				string lengthName = "btrc_length_" + parameter.name;

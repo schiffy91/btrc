@@ -57,7 +57,8 @@ extern "C" {
 /* Bumped on any incompatible change to a record or a table in this file.
  * Every descriptor the compiler emits carries it, and the front refuses a
  * descriptor or a driver table with another value. */
-#define BTRC_GPU_DRIVER_ABI 2u
+#define BTRC_GPU_DRIVER_ABI 3u
+#define BTRC_GPU_MAX_FUSED_STAGES 16u
 
 /* Limits the compiler enforces and backends may rely on. */
 #define BTRC_GPU_MAX_BINDING_SLOTS 16u
@@ -133,7 +134,9 @@ typedef enum BtrcGpuFeature {
 typedef enum BtrcGpuStage {
     BTRC_GPU_STAGE_COMPUTE = 1u << 0,
     BTRC_GPU_STAGE_VERTEX = 1u << 1,
-    BTRC_GPU_STAGE_PIXEL = 1u << 2
+    BTRC_GPU_STAGE_PIXEL = 1u << 2,
+    BTRC_GPU_STAGE_POINTWISE = 1u << 3,
+    BTRC_GPU_STAGE_ELEMENT = 1u << 4
 } BtrcGpuStage;
 
 /* How the extents of a compute dispatch are spelled by the caller. */
@@ -436,6 +439,15 @@ static inline uint64_t btrc_gpu_specialization_f32(float value) {
 
 /* One `@gpu` entry point. Static, immutable, and identified by its address:
  * the front caches pipelines by descriptor pointer and specialization values. */
+struct BtrcGpuBoundResource;
+typedef void (*BtrcGpuCpuStageFn)(
+    uint32_t x,
+    uint32_t y,
+    void* valueIo,
+    const void* uniforms,
+    const struct BtrcGpuBoundResource* resources,
+    uint32_t resourceCount);
+
 typedef struct BtrcGpuShaderDescriptor {
     uint32_t abi;   /* BTRC_GPU_DRIVER_ABI */
     uint32_t stage; /* one BtrcGpuStage */
@@ -465,7 +477,21 @@ typedef struct BtrcGpuShaderDescriptor {
     /* NULL on a source descriptor. A driver receives the selected values
      * for the lifetime of the compiled pipeline. NULL selects all zeros. */
     const uint64_t* specializationValues;
+    /* Pointwise / element stage fusion (ABI v3). */
+    BtrcGpuCpuStageFn cpuEval;
+    uint32_t elementByteSize;
 } BtrcGpuShaderDescriptor;
+
+typedef struct BtrcGpuFusedDescriptor {
+    uint32_t stageCount;
+    const BtrcGpuShaderDescriptor** stages;
+    uint32_t dispatchShape;    /* BTRC_GPU_DISPATCH_PIXELS or _ELEMENTS */
+    uint32_t elementByteSize;  /* bytes per element (16 for Float4 pointwise) */
+    uint32_t uniformOffsets[BTRC_GPU_MAX_FUSED_STAGES];
+    uint32_t resourceBases[BTRC_GPU_MAX_FUSED_STAGES];
+    uint32_t totalUniformSize;
+    uint32_t totalResourceCount;
+} BtrcGpuFusedDescriptor;
 
 /* One resource a typed call binds. `slot` names a BtrcGpuBindingDescriptor
  * of the same stage. For a sampled texture `sampler` may be NULL, which
@@ -801,6 +827,10 @@ typedef struct BtrcGpuDriver {
     /* Optional: NULL when the backend has no vendor GEMM. Records the
      * multiplication into the batch like any other command. */
     bool (*blas_gemm)(BtrcGpuBatch* batch, const BtrcGpuBlasGemm* gemm, BtrcGpuError* error);
+
+    /* Optional (ABI v3): NULL causes the front to fall back cleanly to
+     * individual dispatches or CPU evaluation. */
+    BtrcGpuPipeline* (*fused_pipeline_create)(BtrcGpuDevice* device, const BtrcGpuFusedDescriptor* descriptor, BtrcGpuError* error);
 } BtrcGpuDriver;
 
 /* Each backend's one exported symbol. A build links exactly the tables its
@@ -897,5 +927,41 @@ bool btrc_gpu_blas_gemm(BtrcGpuBatch* batch, const BtrcGpuBlasGemm* gemm, BtrcGp
 #ifdef __cplusplus
 }
 #endif
+
+
+/* Stage-chain runtime fusion and CPU evaluation (ABI v3). */
+bool btrc_gpu_batch_dispatch_fused(
+    BtrcGpuBatch* batch,
+    uint32_t stageCount,
+    const BtrcGpuShaderDescriptor** stages,
+    const BtrcGpuArguments* stageArgs,
+    BtrcGpuTexture* sourceTex,
+    BtrcGpuTexture* destTex,
+    BtrcGpuBuffer* sourceBuf,
+    BtrcGpuBuffer* destBuf,
+    uint32_t widthOrCount,
+    uint32_t height,
+    uint32_t elementByteSize,
+    BtrcGpuError* error);
+
+bool btrc_gpu_stage_chain_execute_cpu_float4(
+    uint32_t stageCount,
+    const BtrcGpuShaderDescriptor** stages,
+    const BtrcGpuArguments* stageArgs,
+    const float* srcPixels,
+    float* dstPixels,
+    uint32_t width,
+    uint32_t height,
+    BtrcGpuError* error);
+
+bool btrc_gpu_stage_chain_execute_cpu_elements(
+    uint32_t stageCount,
+    const BtrcGpuShaderDescriptor** stages,
+    const BtrcGpuArguments* stageArgs,
+    const void* srcData,
+    void* dstData,
+    uint32_t count,
+    uint32_t elementByteSize,
+    BtrcGpuError* error);
 
 #endif /* BTRC_GPU_DRIVER_H */

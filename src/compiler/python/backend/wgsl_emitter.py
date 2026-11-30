@@ -221,7 +221,7 @@ class WgslEmitter:
                 )
         for shared in entry.shared:
             self._shared_names.append(self._claim(self._module_taken, shared.name))
-        if entry.stage is not IRGpuStage.COMPUTE:
+        if entry.stage not in (IRGpuStage.COMPUTE, IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
             if entry.inputs:
                 self._stage_in = self._claim(self._module_taken, "StageIn")
             self._stage_out = self._claim(self._module_taken, "StageOut")
@@ -361,7 +361,7 @@ class WgslEmitter:
 
     def _stage_structs(self) -> None:
         """The structs a vertex or pixel entry receives and returns, with their IO attributes."""
-        if self._entry.stage is IRGpuStage.COMPUTE:
+        if self._entry.stage in (IRGpuStage.COMPUTE, IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
             return
         if self._entry.inputs:
             self._block()
@@ -497,6 +497,17 @@ class WgslEmitter:
 
     def _entry_signature(self) -> None:
         entry = self._entry
+        if entry.stage in (IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
+            gid_name = self._claim(self._taken, "global_id")
+            self._inputs["global_id"] = gid_name
+            parameters: list[str] = [gid_name + ": vec3<u32>"]
+            for slot in self._function.params:
+                pname = self._claim(self._taken, slot.name)
+                self._params.append(pname)
+                parameters.append(pname + ": " + self._type_name(slot.type))
+            head = "fn " + entry.symbol + "(" + ", ".join(parameters) + ") -> " + self._type_name(self._function.return_type)
+            self._line(head + " {")
+            return
         if entry.stage is IRGpuStage.COMPUTE:
             x, y, z = entry.workgroup_size
             self._line("@compute @workgroup_size(" + str(x) + ", " + str(y) + ", " + str(z) + ")")
@@ -592,7 +603,7 @@ class WgslEmitter:
         if instruction.index < 0 or instruction.index >= len(self._function.params):
             self._fail("param #" + str(instruction.index) + " is not a parameter")
         slot = self._function.params[instruction.index]
-        if not self._is_entry:
+        if not self._is_entry or self._entry.stage in (IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
             self._bind(instruction.result, self._params[instruction.index], slot.type)
             return
         # A stage input struct, rebuilt from the attributed members of the stage input.
@@ -1024,7 +1035,7 @@ class WgslEmitter:
             self._line("return;")
             return
         value = self._operand(instruction, 0)
-        if not self._is_entry:
+        if not self._is_entry or self._entry.stage in (IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
             self._line("return " + value + ";")
             return
         if not self._stage_out:

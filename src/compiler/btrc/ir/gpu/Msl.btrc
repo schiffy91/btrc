@@ -118,7 +118,7 @@ class GpuMslEmitter {
 
 	/* The attributed structs a vertex or pixel entry receives and returns. */
 	private void stageStructs() {
-		if (self.entry.stage == IRGPU_STAGE_COMPUTE) { return; }
+		if (self.entry.stage == IRGPU_STAGE_COMPUTE || self.entry.stage == IRGPU_STAGE_POINTWISE || self.entry.stage == IRGPU_STAGE_ELEMENT) { return; }
 		if (self.entry.inputs.length > 0) {
 			self.line("");
 			self.line("struct __StageIn {");
@@ -260,6 +260,17 @@ class GpuMslEmitter {
 				self.line("threadgroup " + self.typeName(shared.element) + " " + shared.name + "[" + Strings.fromInt(shared.length) + "];");
 			}
 		}
+		if (isEntry && (self.entry.stage == IRGPU_STAGE_POINTWISE || self.entry.stage == IRGPU_STAGE_ELEMENT)) {
+			if (!self.entry.uniformStruct.isEmpty()) {
+				self.line("constant " + self.entry.uniformStruct + "& " + self.uniformName() + " = *(constant " + self.entry.uniformStruct + "*)__raw_uniforms;");
+			}
+			for resource in self.entry.resources {
+				if (resource.kind == IRGPU_RESOURCE_BUFFER) {
+					string et = self.typeName(self.orUntyped(resource.element));
+					self.line("const device " + et + "* " + resource.name + " = (const device " + et + "*)__raw_buf_" + resource.name + ";");
+				}
+			}
+		}
 		for slot in body.locals { self.line(self.declarator(slot.type, slot.name) + ";"); }
 		for instruction in body.instructions {
 			self.instruction(instruction);
@@ -269,8 +280,40 @@ class GpuMslEmitter {
 		self.line("}");
 	}
 
+	private void stageResourceParameters(IRGpuResource resource, Vector<string> parameters) {
+		if (resource.kind == IRGPU_RESOURCE_BUFFER) {
+			parameters.push("const device uint8_t* __raw_buf_" + resource.name);
+		} else if (resource.kind == IRGPU_RESOURCE_SAMPLER) {
+			parameters.push("sampler " + resource.name);
+		} else {
+			parameters.push(self.textureType(resource) + " " + resource.name);
+			if (resource.kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) {
+				parameters.push("sampler " + self.ownSamplerName(resource));
+			}
+		}
+	}
+
 	private void entrySignature() {
 		int stage = self.entry.stage;
+		if (stage == IRGPU_STAGE_POINTWISE || stage == IRGPU_STAGE_ELEMENT) {
+			IRGpuSlot valSlot = self.body.params.get(0);
+			Vector<string> sp = [
+				"uint3 __global_id",
+				self.declarator(valSlot.type, valSlot.name),
+				"constant uint8_t* __raw_uniforms",
+			];
+			for resource in self.entry.resources {
+				if (resource.kind == IRGPU_RESOURCE_UNIFORM_BLOCK) { continue; }
+				self.stageResourceParameters(resource, sp);
+			}
+			self.line("static inline " + self.typeName(self.body.returnType) + " " + self.entry.symbol + "(");
+			self.depth += 1;
+			for (int index = 0; index < sp.length; index++) {
+				self.line(sp.get(index) + (index + 1 < sp.length ? "," : ") {"));
+			}
+			self.depth -= 1;
+			return;
+		}
 		string head = "fragment __StageOut ";
 		if (stage == IRGPU_STAGE_COMPUTE) {
 			head = "kernel void ";
@@ -453,7 +496,7 @@ class GpuMslEmitter {
 
 	private void param(IRGpuInstruction instruction) {
 		IRGpuSlot slot = self.body.params.get(instruction.index);
-		if (!self.isEntry) {
+		if (!self.isEntry || self.entry.stage == IRGPU_STAGE_POINTWISE || self.entry.stage == IRGPU_STAGE_ELEMENT) {
 			self.bind(instruction.result, slot.name, slot.type);
 			return;
 		}
@@ -863,7 +906,7 @@ class GpuMslEmitter {
 			return;
 		}
 		string value = self.value(instruction.operands.get(0));
-		if (!self.isEntry) {
+		if (!self.isEntry || self.entry.stage == IRGPU_STAGE_POINTWISE || self.entry.stage == IRGPU_STAGE_ELEMENT) {
 			self.line("return " + value + ";");
 			return;
 		}

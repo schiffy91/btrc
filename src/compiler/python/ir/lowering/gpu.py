@@ -308,7 +308,7 @@ class GpuFunctionBuilder:
             name, gpu_type = info.params[index]
             self.param_locals[index] = self.add_local(name, gpu_type)
             self.store_local(self.param_locals[index], self.emit(IRGpuOp.PARAM, gpu_type, index=index))
-        if self.entry is not None:
+        if self.entry is not None and self.entry.stage == "compute":
             self.dispatch_guard()
         self.statement(info.body)
         return self.function
@@ -1077,11 +1077,16 @@ class GpuModuleBuilder:
         if entry.uniform_struct is not None:
             self.use_struct(GpuType.struct_of(entry.uniform_struct.name), used)
         index = self._add_function(info, entry, taken)
+        ir_stage = (
+            (IRGpuStage.POINTWISE if entry.context == "PixelCoordinate" else IRGpuStage.ELEMENT)
+            if entry.stage == "stage"
+            else IRGpuStage(entry.stage)
+        )
         record = IRGpuEntry(
             name=entry.name,
             c_name=entry.c_name,
             symbol=entry.symbol,
-            stage=IRGpuStage(entry.stage),
+            stage=ir_stage,
             function_index=index,
             functions=[self.function_index[key] for key in entry.helpers],
             structs=used,
@@ -1093,7 +1098,7 @@ class GpuModuleBuilder:
                 IRGpuSlot(p.safe_name, self.ir_type(p.type)) for p in entry.params if p.role == "specialization"
             ],
         )
-        if entry.stage == "compute":
+        if entry.stage in ("compute", "stage"):
             record.dispatch_shape = self._SHAPES[entry.shape]
             record.workgroup_size = entry.workgroup
         else:
@@ -1176,12 +1181,14 @@ class GpuLowerer:
     """
 
     # Every unit with GPU declarations includes these, in this order.
-    SYSTEM_HEADERS: ClassVar[tuple[str, ...]] = ("stddef.h", "stdint.h")
+    SYSTEM_HEADERS: ClassVar[tuple[str, ...]] = ("math.h", "stddef.h", "stdint.h", "string.h")
     DRIVER_HEADER: ClassVar[str] = "btrc_gpu_driver.h"
     _STAGES: ClassVar[dict[str, str]] = {
         "compute": "BTRC_GPU_STAGE_COMPUTE",
         "vertex": "BTRC_GPU_STAGE_VERTEX",
         "pixel": "BTRC_GPU_STAGE_PIXEL",
+        "pointwise": "BTRC_GPU_STAGE_POINTWISE",
+        "element": "BTRC_GPU_STAGE_ELEMENT",
     }
     # Raises the typed call's message when an IGPUBuffer's elements differ from the shader's.
     ELEMENT_SIZE_CHECK: ClassVar[str] = "__btrc_gpu_require_element_size"
@@ -1350,7 +1357,16 @@ class GpuLowerer:
         receiver = binding.parameter_type
         elements: list[IRExpr] = [
             IRDesignation(field="slot", value=IRLiteral(text=f"{parameter.slot}u")),
-            IRDesignation(field="stage", value=IRLiteral(text=self._STAGES[entry.stage])),
+            IRDesignation(
+                field="stage",
+                value=IRLiteral(
+                    text=self._STAGES[
+                        ("pointwise" if entry.context == "PixelCoordinate" else "element")
+                        if entry.stage == "stage"
+                        else entry.stage
+                    ]
+                ),
+            ),
         ]
         if binding.form in ("buffer", "erased"):
             buffer = handle(receiver, "driverBuffer", value)
@@ -1466,7 +1482,15 @@ class GpuLowerer:
     def _descriptor_record(self, entry: GpuEntryInfo) -> IRGpuDescriptor:
         program = self._analyzed.gpu_program
         block = entry.uniform_struct
-        record = IRGpuDescriptor(entry=entry.c_name, uniform_size=block.size if block is not None else 0)
+        elem_bytes = 0
+        if entry.stage == "stage" and entry.output_type is not None:
+            layout_tmp = GpuStructLayout(self._catalog, program.structs)
+            elem_bytes = layout_tmp.size_align(entry.output_type)[0]
+        record = IRGpuDescriptor(
+            entry=entry.c_name,
+            uniform_size=block.size if block is not None else 0,
+            element_byte_size=elem_bytes,
+        )
         lengths = {}
         if block is not None:
             lengths = {member.source_name: member.offset for member in block.fields}

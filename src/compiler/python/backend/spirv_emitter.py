@@ -534,7 +534,29 @@ class SpirvEmitter:
         for index in self._entry.functions:
             if index != self._entry.function_index:
                 self._emit_function(index, False)
-        self._emit_function(self._entry.function_index, True)
+        if self._entry.stage in (IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
+            self._emit_function(self._entry.function_index, False)
+            stage_fn_id = self._function_ids[self._entry.function_index]
+            stage_fn = self._module.functions[self._entry.function_index]
+            ret_tid = self._plain_type(stage_fn.return_type)
+            arg_tid = self._plain_type(stage_fn.params[0].type)
+            null_arg = self._new_id()
+            self._instruction(self._globals, 46, [arg_tid, null_arg])
+            void_tid = self._void_type()
+            wrapper_ft = self._function_type(void_tid, [])
+            wrapper_id = self._new_id()
+            self._entry_function_id = wrapper_id
+            self._name(wrapper_id, self._entry.symbol)
+            wbody: list[int] = []
+            self._instruction(wbody, self._OP_FUNCTION, [void_tid, wrapper_id, 0, wrapper_ft])
+            self._instruction(wbody, self._OP_LABEL, [self._new_id()])
+            call_res = self._new_id()
+            self._instruction(wbody, self._OP_FUNCTION_CALL, [ret_tid, call_res, stage_fn_id, null_arg])
+            self._instruction(wbody, self._OP_RETURN, [])
+            self._instruction(wbody, self._OP_FUNCTION_END, [])
+            self._functions.extend(wbody)
+        else:
+            self._emit_function(self._entry.function_index, True)
         return self._assemble()
 
     def _assemble(self) -> list[int]:
@@ -548,7 +570,7 @@ class SpirvEmitter:
         entry_point.extend(self._string_words(self._entry.symbol))
         entry_point.extend(self._interface)
         self._instruction(words, self._OP_ENTRY_POINT, entry_point)
-        if self._entry.stage == IRGpuStage.COMPUTE:
+        if self._entry.stage in (IRGpuStage.COMPUTE, IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
             size = self._entry.workgroup_size
             mode = [self._entry_function_id, self._MODE_LOCAL_SIZE, size[0], size[1], size[2]]
             self._instruction(words, self._OP_EXECUTION_MODE, mode)

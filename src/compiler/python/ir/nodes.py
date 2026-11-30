@@ -700,6 +700,7 @@ class IRGpuDescriptor(IRNode):
     element_sizes: list[int] = field(default_factory=list)
     uniform_size: int = 0
     attribute_names: list[str] = field(default_factory=list)
+    element_byte_size: int = 0
 
 
 @dataclass
@@ -1015,6 +1016,8 @@ class IRGpuStage(Enum):
     COMPUTE = "compute"
     VERTEX = "vertex"
     PIXEL = "pixel"
+    POINTWISE = "pointwise"
+    ELEMENT = "element"
 
 
 class IRGpuScalar(Enum):

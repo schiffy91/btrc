@@ -172,7 +172,7 @@ class GpuShaderEmitters {
 			for resource in entry.resources {
 				if (resource.kind != IRGPU_RESOURCE_UNIFORM_BLOCK && resource.kind != IRGPU_RESOURCE_BUFFER) { textured = true; }
 			}
-			if (entry.stage == IRGPU_STAGE_COMPUTE && !textured) { return true; }
+			if ((entry.stage == IRGPU_STAGE_COMPUTE || entry.stage == IRGPU_STAGE_POINTWISE || entry.stage == IRGPU_STAGE_ELEMENT) && !textured) { return true; }
 			if (self.explicitTargets.length == 1 && self.explicitTargets.has("ptx")) {
 				GpuShaderEmitters.targetError(f"--gpu-target ptx: '{entry.name}' is a vertex or pixel stage and CUDA runs compute only");
 			}

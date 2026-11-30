@@ -124,8 +124,8 @@ class PtxEmitter:
     def _emit_entry(self, module: IRGpuModule, entry: IRGpuEntry) -> str:
         self._module = module
         self._entry = entry
-        if entry.stage != IRGpuStage.COMPUTE:
-            self._fail("entry '" + entry.name + "' is not a compute stage")
+        if entry.stage not in (IRGpuStage.COMPUTE, IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
+            self._fail("entry '" + entry.name + "' is not a compute or stage entry")
         for resource in entry.resources:
             if resource.kind != IRGpuResourceKind.UNIFORM_BLOCK and resource.kind != IRGpuResourceKind.BUFFER:
                 self._fail("entry '" + entry.name + "' binds the texture or sampler '" + resource.name + "'")
@@ -803,7 +803,9 @@ class PtxEmitter:
             self._values.append(None)
         header: list[str] = []
         indexed = self._local_roots(function)
-        if is_entry:
+        if is_entry and self._entry.stage in (IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
+            self._stage_header(function, header)
+        elif is_entry:
             self._entry_header(header)
         else:
             self._helper_header(function, header)
@@ -878,6 +880,39 @@ class PtxEmitter:
                 pointer = self._op("ld.param.u64", "rd", "[" + name + "]")
                 self._buffers[resource.slot] = self._op("cvta.to.global.u64", "rd", pointer)
         self._signature(".visible .entry " + entry.symbol, parameters, header)
+
+    def _stage_header(self, function: IRGpuFunction, header: list[str]) -> None:
+        entry = self._entry
+        parameters: list[str] = []
+        for index in range(len(function.params)):
+            slot = function.params[index]
+            name = "__btrc_p" + str(index)
+            parameters.append(self._parameter(name, slot.type))
+            self._params.append(self._load(self._memory_reference(slot.type, "param", name, "", 0), slot.type))
+        if entry.uniform_struct != "":
+            block = self._struct(entry.uniform_struct)
+            parameters.append(".param .align 16 .b8 __btrc_uniforms[" + str(block.size) + "]")
+            if self._uniform_copied:
+                self._local_lines.append("    .local .align 16 .b8 __btrc_uniform_copy[" + str(block.size) + "];")
+                offset = 0
+                while offset + 8 <= block.size:
+                    word = self._op("ld.param.u64", "rd", "[__btrc_uniforms+" + str(offset) + "]")
+                    self._emit("st.local.u64 [__btrc_uniform_copy+" + str(offset) + "], " + word)
+                    offset = offset + 8
+                while offset < block.size:
+                    byte = self._op("ld.param.u8", "r", "[__btrc_uniforms+" + str(offset) + "]")
+                    self._emit("st.local.u8 [__btrc_uniform_copy+" + str(offset) + "], " + byte)
+                    offset = offset + 1
+        for resource in entry.resources:
+            if resource.kind == IRGpuResourceKind.BUFFER:
+                name = "__btrc_buffer_" + str(resource.slot)
+                parameters.append(".param .u64 " + name)
+                pointer = self._op("ld.param.u64", "rd", "[" + name + "]")
+                self._buffers[resource.slot] = self._op("cvta.to.global.u64", "rd", pointer)
+        prefix = ".visible .func "
+        if function.return_type.kind != IRGpuTypeKind.VOID:
+            prefix = ".visible .func (" + self._parameter("__btrc_ret", function.return_type) + ") "
+        self._signature(prefix + entry.symbol, parameters, header)
 
     def _helper_header(self, function: IRGpuFunction, header: list[str]) -> None:
         parameters: list[str] = []

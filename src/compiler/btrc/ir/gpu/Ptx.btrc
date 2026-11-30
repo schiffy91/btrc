@@ -124,7 +124,7 @@ class GpuPtxEmitter {
 	private string emitEntry(IRGpuModule module, IRGpuEntry entry) {
 		self.module = module;
 		self.entry = entry;
-		if (entry.stage != IRGPU_STAGE_COMPUTE) { self.fail("entry '" + entry.name + "' is not a compute stage"); }
+		if (entry.stage != IRGPU_STAGE_COMPUTE && entry.stage != IRGPU_STAGE_POINTWISE && entry.stage != IRGPU_STAGE_ELEMENT) { self.fail("entry '" + entry.name + "' is not a compute or stage entry"); }
 		for resource in entry.resources {
 			if (resource.kind != IRGPU_RESOURCE_UNIFORM_BLOCK && resource.kind != IRGPU_RESOURCE_BUFFER) {
 				self.fail("entry '" + entry.name + "' binds the texture or sampler '" + resource.name + "'");
@@ -797,7 +797,9 @@ class GpuPtxEmitter {
 		for (int index = 0; index < 64; index++) { self.buffers.push(""); }
 		Vector<string> header = [];
 		Vector<bool> indexed = self.localRoots(fn);
-		if (isEntry) {
+		if (isEntry && (self.entry.stage == IRGPU_STAGE_POINTWISE || self.entry.stage == IRGPU_STAGE_ELEMENT)) {
+			self.stageHeader(fn, header);
+		} else if (isEntry) {
 			self.entryHeader(header);
 		} else {
 			self.helperHeader(fn, header);
@@ -871,6 +873,48 @@ class GpuPtxEmitter {
 			}
 		}
 		self.signature(".visible .entry " + entry.symbol, parameters, header);
+	}
+
+	private void stageHeader(IRGpuFunction fn, Vector<string> header) {
+		IRGpuEntry entry = self.entry;
+		Vector<string> parameters = [];
+		for (int index = 0; index < fn.params.length; index++) {
+			IRGpuSlot slot = fn.params.get(index);
+			string name = "__btrc_p" + Strings.fromInt(index);
+			parameters.push(self.parameter(name, slot.type));
+			self.params.push(self.load(self.memoryReference(slot.type, "param", name, "", 0), slot.type));
+		}
+		if (!entry.uniformStruct.isEmpty()) {
+			IRGpuStruct block = self.structNamed(entry.uniformStruct);
+			parameters.push(".param .align 16 .b8 __btrc_uniforms[" + Strings.fromInt(block.size) + "]");
+			if (self.uniformCopied) {
+				self.localLines.push("    .local .align 16 .b8 __btrc_uniform_copy[" + Strings.fromInt(block.size) + "];");
+				int offset = 0;
+				while (offset + 8 <= block.size) {
+					string word = self.op("ld.param.u64", "rd", "[__btrc_uniforms+" + Strings.fromInt(offset) + "]");
+					self.emitLine("st.local.u64 [__btrc_uniform_copy+" + Strings.fromInt(offset) + "], " + word);
+					offset += 8;
+				}
+				while (offset < block.size) {
+					string b = self.op("ld.param.u8", "r", "[__btrc_uniforms+" + Strings.fromInt(offset) + "]");
+					self.emitLine("st.local.u8 [__btrc_uniform_copy+" + Strings.fromInt(offset) + "], " + b);
+					offset += 1;
+				}
+			}
+		}
+		for resource in entry.resources {
+			if (resource.kind == IRGPU_RESOURCE_BUFFER) {
+				string name = "__btrc_buffer_" + Strings.fromInt(resource.slot);
+				parameters.push(".param .u64 " + name);
+				string ptr = self.op("ld.param.u64", "rd", "[" + name + "]");
+				self.buffers.set(resource.slot, self.op("cvta.to.global.u64", "rd", ptr));
+			}
+		}
+		string prefix = ".visible .func ";
+		if (fn.returnType.kind != IRGPU_TYPE_VOID) {
+			prefix = ".visible .func (" + self.parameter("__btrc_ret", fn.returnType) + ") ";
+		}
+		self.signature(prefix + entry.symbol, parameters, header);
 	}
 
 	private void helperHeader(IRGpuFunction fn, Vector<string> header) {

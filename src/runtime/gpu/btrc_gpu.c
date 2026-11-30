@@ -95,6 +95,17 @@ typedef struct FrontComputeEntry {
     BtrcGpuPipeline* pipeline;
 } FrontComputeEntry;
 
+#define FRONT_FUSED_CACHE_MAX 64u
+
+typedef struct FrontFusedEntry {
+    uint32_t stageCount;
+    uint32_t dispatchShape;
+    uint32_t elementByteSize;
+    const BtrcGpuShaderDescriptor* stages[BTRC_GPU_MAX_FUSED_STAGES];
+    BtrcGpuFusedDescriptor descriptor;
+    BtrcGpuPipeline* pipeline;
+} FrontFusedEntry;
+
 typedef struct FrontDevice {
     const BtrcGpuDriver* driver;
     BtrcGpuDevice* backend;
@@ -104,6 +115,10 @@ typedef struct FrontDevice {
     FrontComputeEntry* compute;
     uint32_t computeCount;
     uint32_t computeCapacity;
+    /* Bounded fused stage-chain pipeline cache (ABI v3). */
+    FrontFusedEntry fused[FRONT_FUSED_CACHE_MAX];
+    uint32_t fusedCount;
+    uint32_t fusedEvictCursor;
 } FrontDevice;
 
 typedef struct FrontBuffer {
@@ -239,6 +254,8 @@ static const char* front_stage_name(uint32_t stage) {
     case BTRC_GPU_STAGE_COMPUTE: return "compute";
     case BTRC_GPU_STAGE_VERTEX: return "vertex";
     case BTRC_GPU_STAGE_PIXEL: return "pixel";
+    case BTRC_GPU_STAGE_POINTWISE: return "stage";
+    case BTRC_GPU_STAGE_ELEMENT: return "stage";
     default: return "unknown";
     }
 }
@@ -567,6 +584,11 @@ void btrc_gpu_device_close(BtrcGpuDevice* handle) {
         if (device->compute[index].shader != NULL) { device->driver->pipeline_destroy(device->compute[index].pipeline); free(device->compute[index].specialized); }
     }
     free(device->compute);
+    for (uint32_t fidx = 0u; fidx < device->fusedCount; fidx++) {
+        if (device->fused[fidx].pipeline != NULL) {
+            device->driver->pipeline_destroy(device->fused[fidx].pipeline);
+        }
+    }
     device->driver->device_close(device->backend);
     free(device);
 }
@@ -2417,4 +2439,291 @@ bool btrc_gpu_blas_gemm(BtrcGpuBatch* handle, const BtrcGpuBlasGemm* gemm, BtrcG
     forwarded.b.buffer = front_buffer(gemm->b.buffer)->backend;
     forwarded.c.buffer = front_buffer(gemm->c.buffer)->backend;
     return batch->device->driver->blas_gemm(batch->backend, &forwarded, error);
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Runtime GPU stage-chain fusion and CPU fallback (ABI v3)           */
+/* ------------------------------------------------------------------ */
+
+static uint32_t front_align16(uint32_t v) {
+    return (v + 15u) & ~15u;
+}
+
+static bool front_build_fused_descriptor(
+    uint32_t stageCount,
+    const BtrcGpuShaderDescriptor** stages,
+    uint32_t dispatchShape,
+    uint32_t elementByteSize,
+    BtrcGpuFusedDescriptor* out,
+    BtrcGpuError* error) {
+    uint32_t uOffset = BTRC_GPU_DISPATCH_HEADER_SIZE;
+    uint32_t rSlot = 3u; /* 0 = uniform, 1 = source, 2 = dest, 3..15 = aux */
+    if (stageCount == 0u || stageCount > BTRC_GPU_MAX_FUSED_STAGES || stages == NULL) {
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "fused stage chain requires 1..%u stages", (unsigned)BTRC_GPU_MAX_FUSED_STAGES);
+        return false;
+    }
+    memset(out, 0, sizeof *out);
+    out->stageCount = stageCount;
+    out->stages = stages;
+    out->dispatchShape = dispatchShape;
+    out->elementByteSize = elementByteSize > 0u ? elementByteSize : 16u;
+    for (uint32_t i = 0u; i < stageCount; i++) {
+        const BtrcGpuShaderDescriptor* st = stages[i];
+        if (st == NULL || st->abi != BTRC_GPU_DRIVER_ABI) {
+            front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "stage %u has an invalid or mismatched shader descriptor", (unsigned)i);
+            return false;
+        }
+        out->uniformOffsets[i] = uOffset;
+        if (st->uniformSize > 0u) {
+            uOffset += front_align16(st->uniformSize);
+        }
+        out->resourceBases[i] = rSlot;
+        if (rSlot + st->bindingCount > BTRC_GPU_MAX_BINDING_SLOTS) {
+            front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "fused segment exceeds %u GPU binding slots", (unsigned)BTRC_GPU_MAX_BINDING_SLOTS);
+            return false;
+        }
+        rSlot += st->bindingCount;
+    }
+    out->totalUniformSize = uOffset;
+    out->totalResourceCount = rSlot;
+    return true;
+}
+
+static FrontFusedEntry* front_fused_cache_get_or_create(
+    FrontDevice* device,
+    const BtrcGpuFusedDescriptor* desc,
+    BtrcGpuError* error) {
+    for (uint32_t i = 0u; i < device->fusedCount; i++) {
+        FrontFusedEntry* e = &device->fused[i];
+        if (e->stageCount == desc->stageCount &&
+            e->dispatchShape == desc->dispatchShape &&
+            e->elementByteSize == desc->elementByteSize &&
+            memcmp(e->stages, desc->stages, desc->stageCount * sizeof(const BtrcGpuShaderDescriptor*)) == 0) {
+            return e;
+        }
+    }
+    if (device->driver->fused_pipeline_create == NULL) {
+        front_fail(error, BTRC_GPU_UNSUPPORTED, "GPU backend '%s' does not implement fused stage pipelines", device->driver->name);
+        return NULL;
+    }
+    BtrcGpuPipeline* pipe = device->driver->fused_pipeline_create(device->backend, desc, error);
+    if (pipe == NULL) {
+        return NULL;
+    }
+    uint32_t slot = 0u;
+    if (device->fusedCount < FRONT_FUSED_CACHE_MAX) {
+        slot = device->fusedCount++;
+    } else {
+        slot = device->fusedEvictCursor % FRONT_FUSED_CACHE_MAX;
+        device->fusedEvictCursor = (device->fusedEvictCursor + 1u) % FRONT_FUSED_CACHE_MAX;
+        if (device->fused[slot].pipeline != NULL) {
+            device->driver->pipeline_destroy(device->fused[slot].pipeline);
+        }
+    }
+    FrontFusedEntry* entry = &device->fused[slot];
+    memset(entry, 0, sizeof *entry);
+    entry->stageCount = desc->stageCount;
+    entry->dispatchShape = desc->dispatchShape;
+    entry->elementByteSize = desc->elementByteSize;
+    memcpy(entry->stages, desc->stages, desc->stageCount * sizeof(const BtrcGpuShaderDescriptor*));
+    entry->descriptor = *desc;
+    entry->descriptor.stages = entry->stages;
+    entry->pipeline = pipe;
+    return entry;
+}
+
+bool btrc_gpu_batch_dispatch_fused(
+    BtrcGpuBatch* batchHandle,
+    uint32_t stageCount,
+    const BtrcGpuShaderDescriptor** stages,
+    const BtrcGpuArguments* stageArgs,
+    BtrcGpuTexture* sourceTex,
+    BtrcGpuTexture* destTex,
+    BtrcGpuBuffer* sourceBuf,
+    BtrcGpuBuffer* destBuf,
+    uint32_t widthOrCount,
+    uint32_t height,
+    uint32_t elementByteSize,
+    BtrcGpuError* error) {
+    FrontBatch* batch = (FrontBatch*)batchHandle;
+    if (batch == NULL || batch->device == NULL) {
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "fused dispatch requires a live GPU command batch");
+        return false;
+    }
+    uint32_t shape = (sourceTex != NULL || destTex != NULL) ? BTRC_GPU_DISPATCH_PIXELS : BTRC_GPU_DISPATCH_ELEMENTS;
+    BtrcGpuFusedDescriptor desc;
+    if (!front_build_fused_descriptor(stageCount, stages, shape, elementByteSize, &desc, error)) {
+        return false;
+    }
+    FrontFusedEntry* cached = front_fused_cache_get_or_create(batch->device, &desc, error);
+    if (cached == NULL) {
+        return false;
+    }
+
+    uint8_t* uniforms = (uint8_t*)calloc(1u, desc.totalUniformSize);
+    if (uniforms == NULL) {
+        front_fail(error, BTRC_GPU_OUT_OF_MEMORY, "out of memory allocating fused stage uniform block");
+        return false;
+    }
+    uint32_t header[4] = {widthOrCount, shape == BTRC_GPU_DISPATCH_PIXELS ? height : 1u, 1u, 0u};
+    memcpy(uniforms, header, sizeof header);
+
+    BtrcGpuBoundResource mergedResources[BTRC_GPU_MAX_BINDING_SLOTS];
+    uint32_t resCount = 0u;
+    memset(mergedResources, 0, sizeof mergedResources);
+
+    /* Slot 1 = source, Slot 2 = destination */
+    if (shape == BTRC_GPU_DISPATCH_PIXELS) {
+        if (sourceTex != NULL) {
+            mergedResources[resCount].slot = 1u;
+            mergedResources[resCount].stage = BTRC_GPU_STAGE_COMPUTE;
+            mergedResources[resCount].texture = ((FrontTexture*)sourceTex)->backend;
+            resCount++;
+        }
+        if (destTex != NULL) {
+            mergedResources[resCount].slot = 2u;
+            mergedResources[resCount].stage = BTRC_GPU_STAGE_COMPUTE;
+            mergedResources[resCount].texture = ((FrontTexture*)destTex)->backend;
+            resCount++;
+        }
+    } else {
+        if (sourceBuf != NULL) {
+            mergedResources[resCount].slot = 1u;
+            mergedResources[resCount].stage = BTRC_GPU_STAGE_COMPUTE;
+            mergedResources[resCount].buffer = ((FrontBuffer*)sourceBuf)->backend;
+            resCount++;
+        }
+        if (destBuf != NULL) {
+            mergedResources[resCount].slot = 2u;
+            mergedResources[resCount].stage = BTRC_GPU_STAGE_COMPUTE;
+            mergedResources[resCount].buffer = ((FrontBuffer*)destBuf)->backend;
+            resCount++;
+        }
+    }
+
+    for (uint32_t i = 0u; i < stageCount; i++) {
+        if (stageArgs != NULL) {
+            const BtrcGpuArguments* a = &stageArgs[i];
+            if (a->uniforms[0] != NULL && stages[i]->uniformSize > 0u && desc.uniformOffsets[i] + stages[i]->uniformSize <= desc.totalUniformSize) {
+                memcpy(uniforms + desc.uniformOffsets[i], a->uniforms[0], stages[i]->uniformSize);
+            }
+            for (uint32_t r = 0u; r < a->resourceCount && resCount < BTRC_GPU_MAX_BINDING_SLOTS; r++) {
+                BtrcGpuBoundResource br = a->resources[r];
+                br.slot = desc.resourceBases[i] + (br.slot > 0u ? (br.slot - 1u) : 0u);
+                br.stage = BTRC_GPU_STAGE_COMPUTE;
+                if (br.buffer != NULL) { br.buffer = ((FrontBuffer*)br.buffer)->backend; }
+                if (br.texture != NULL) { br.texture = ((FrontTexture*)br.texture)->backend; }
+                if (br.sampler != NULL) { br.sampler = ((FrontSampler*)br.sampler)->backend; }
+                mergedResources[resCount++] = br;
+            }
+        }
+    }
+
+    BtrcGpuArguments mergedArgs;
+    memset(&mergedArgs, 0, sizeof mergedArgs);
+    mergedArgs.uniforms[0] = uniforms;
+    mergedArgs.resources = mergedResources;
+    mergedArgs.resourceCount = resCount;
+
+    uint32_t gx = shape == BTRC_GPU_DISPATCH_PIXELS ? ((widthOrCount + 7u) / 8u) : ((widthOrCount + 63u) / 64u);
+    uint32_t gy = shape == BTRC_GPU_DISPATCH_PIXELS ? ((height + 7u) / 8u) : 1u;
+    if (gx == 0u) { gx = 1u; }
+    if (gy == 0u) { gy = 1u; }
+    bool ok = batch->device->driver->batch_dispatch(batch->backend, cached->pipeline, &mergedArgs, gx, gy, 1u, error);
+    free(uniforms);
+    return ok;
+}
+
+bool btrc_gpu_stage_chain_execute_cpu_float4(
+    uint32_t stageCount,
+    const BtrcGpuShaderDescriptor** stages,
+    const BtrcGpuArguments* stageArgs,
+    const float* srcPixels,
+    float* dstPixels,
+    uint32_t width,
+    uint32_t height,
+    BtrcGpuError* error) {
+    if (srcPixels == NULL || dstPixels == NULL) {
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "CPU stage chain requires non-null source and destination pixel arrays");
+        return false;
+    }
+    for (uint32_t i = 0u; i < stageCount; i++) {
+        if (stages == NULL || stages[i] == NULL || stages[i]->cpuEval == NULL) {
+            front_fail(error, BTRC_GPU_UNSUPPORTED, "stage %u does not provide a CPU evaluator", (unsigned)i);
+            return false;
+        }
+    }
+    for (uint32_t y = 0u; y < height; y++) {
+        for (uint32_t x = 0u; x < width; x++) {
+            size_t idx = ((size_t)y * (size_t)width + (size_t)x) * 4u;
+            float color[4];
+            color[0] = srcPixels[idx + 0u];
+            color[1] = srcPixels[idx + 1u];
+            color[2] = srcPixels[idx + 2u];
+            color[3] = srcPixels[idx + 3u];
+            for (uint32_t s = 0u; s < stageCount; s++) {
+                unsigned char ubuf[512];
+                const void* uBytes = stageArgs != NULL ? stageArgs[s].uniforms[0] : NULL;
+                uint32_t usz = stages[s]->uniformSize;
+                if (usz >= 16u && usz <= sizeof ubuf) {
+                    if (uBytes != NULL) { memcpy(ubuf, uBytes, usz); } else { memset(ubuf, 0, usz); }
+                    uint32_t dhdr[4] = { width, height, 1u, 0u };
+                    memcpy(ubuf, dhdr, sizeof dhdr);
+                    uBytes = ubuf;
+                }
+                const BtrcGpuBoundResource* res = stageArgs != NULL ? stageArgs[s].resources : NULL;
+                uint32_t resN = stageArgs != NULL ? stageArgs[s].resourceCount : 0u;
+                stages[s]->cpuEval(x, y, color, uBytes, res, resN);
+            }
+            dstPixels[idx + 0u] = color[0];
+            dstPixels[idx + 1u] = color[1];
+            dstPixels[idx + 2u] = color[2];
+            dstPixels[idx + 3u] = color[3];
+        }
+    }
+    return true;
+}
+
+bool btrc_gpu_stage_chain_execute_cpu_elements(
+    uint32_t stageCount,
+    const BtrcGpuShaderDescriptor** stages,
+    const BtrcGpuArguments* stageArgs,
+    const void* srcData,
+    void* dstData,
+    uint32_t count,
+    uint32_t elementByteSize,
+    BtrcGpuError* error) {
+    if (srcData == NULL || dstData == NULL || elementByteSize == 0u || elementByteSize > 256u) {
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "CPU element stage chain requires valid buffers and 1..256 byte elements");
+        return false;
+    }
+    for (uint32_t i = 0u; i < stageCount; i++) {
+        if (stages == NULL || stages[i] == NULL || stages[i]->cpuEval == NULL) {
+            front_fail(error, BTRC_GPU_UNSUPPORTED, "stage %u does not provide a CPU evaluator", (unsigned)i);
+            return false;
+        }
+    }
+    const uint8_t* srcBytes = (const uint8_t*)srcData;
+    uint8_t* dstBytes = (uint8_t*)dstData;
+    uint8_t elemBuf[256];
+    for (uint32_t i = 0u; i < count; i++) {
+        memcpy(elemBuf, srcBytes + (size_t)i * (size_t)elementByteSize, elementByteSize);
+        for (uint32_t s = 0u; s < stageCount; s++) {
+            unsigned char ubuf[512];
+            const void* uBytes = stageArgs != NULL ? stageArgs[s].uniforms[0] : NULL;
+            uint32_t usz = stages[s]->uniformSize;
+            if (usz >= 16u && usz <= sizeof ubuf) {
+                if (uBytes != NULL) { memcpy(ubuf, uBytes, usz); } else { memset(ubuf, 0, usz); }
+                uint32_t dhdr[4] = { count, 1u, 1u, 0u };
+                memcpy(ubuf, dhdr, sizeof dhdr);
+                uBytes = ubuf;
+            }
+            const BtrcGpuBoundResource* res = stageArgs != NULL ? stageArgs[s].resources : NULL;
+            uint32_t resN = stageArgs != NULL ? stageArgs[s].resourceCount : 0u;
+            stages[s]->cpuEval(i, 0u, elemBuf, uBytes, res, resN);
+        }
+        memcpy(dstBytes + (size_t)i * (size_t)elementByteSize, elemBuf, elementByteSize);
+    }
+    return true;
 }

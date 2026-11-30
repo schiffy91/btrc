@@ -1562,6 +1562,159 @@ static bool btrcMetalBlasGemm(BtrcGpuBatch* batch, const BtrcGpuBlasGemm* gemm, 
 /* The table                                                           */
 /* ------------------------------------------------------------------ */
 
+
+static const BtrcGpuShaderPayload* btrcMetalFindMslPayload(const BtrcGpuShaderDescriptor* shader) {
+	if (shader == NULL || shader->payloads == NULL) { return NULL; }
+	for (uint32_t i = 0u; i < shader->payloadCount; i++) {
+		if (shader->payloads[i].format == BTRC_GPU_PAYLOAD_MSL_SOURCE && shader->payloads[i].data != NULL && shader->payloads[i].size > 0u) {
+			return &shader->payloads[i];
+		}
+	}
+	return NULL;
+}
+
+static BtrcGpuPipeline* btrcMetalFusedPipelineCreate(BtrcGpuDevice* device, const BtrcGpuFusedDescriptor* desc, BtrcGpuError* error) {
+	if (desc == NULL || desc->stageCount == 0u || desc->stageCount > BTRC_GPU_MAX_FUSED_STAGES) {
+		btrcMetalFail(error, BTRC_GPU_INVALID_ARGUMENT, "Metal: invalid fused stage descriptor");
+		return NULL;
+	}
+	@autoreleasepool {
+		NSMutableString* src = [NSMutableString stringWithString:@"#include <metal_stdlib>\nusing namespace metal;\n\n"];
+		BtrcGpuBindingDescriptor bindings[BTRC_GPU_MAX_BINDING_SLOTS];
+		uint32_t bindingCount = 0u;
+		memset(bindings, 0, sizeof bindings);
+		bool isPixels = desc->dispatchShape == BTRC_GPU_DISPATCH_PIXELS;
+
+		/* Slot 0: concatenated uniform block */
+		bindings[bindingCount].name = "uniforms";
+		bindings[bindingCount].slot = 0u;
+		bindings[bindingCount].kind = BTRC_GPU_BINDING_UNIFORM_BLOCK;
+		bindings[bindingCount].access = BTRC_GPU_ACCESS_READ;
+		bindings[bindingCount].lengthOffset = BTRC_GPU_NO_LENGTH;
+		bindings[bindingCount].elementSize = desc->totalUniformSize;
+		bindingCount++;
+
+		/* Slot 1: input texture or buffer */
+		bindings[bindingCount].name = "_src";
+		bindings[bindingCount].slot = 1u;
+		bindings[bindingCount].kind = isPixels ? BTRC_GPU_BINDING_TEXTURE : BTRC_GPU_BINDING_BUFFER;
+		bindings[bindingCount].access = BTRC_GPU_ACCESS_READ;
+		bindings[bindingCount].dimension = isPixels ? BTRC_GPU_TEXTURE_2D : 0u;
+		bindings[bindingCount].sampleType = isPixels ? BTRC_GPU_SAMPLE_FLOAT : 0u;
+		bindings[bindingCount].lengthOffset = BTRC_GPU_NO_LENGTH;
+		bindingCount++;
+
+		/* Slot 2: output texture or buffer */
+		bindings[bindingCount].name = "_dst";
+		bindings[bindingCount].slot = 2u;
+		bindings[bindingCount].kind = isPixels ? BTRC_GPU_BINDING_STORAGE_TEXTURE : BTRC_GPU_BINDING_BUFFER;
+		bindings[bindingCount].access = isPixels ? BTRC_GPU_ACCESS_WRITE : BTRC_GPU_ACCESS_READ_WRITE;
+		bindings[bindingCount].dimension = isPixels ? BTRC_GPU_TEXTURE_2D : 0u;
+		bindings[bindingCount].lengthOffset = BTRC_GPU_NO_LENGTH;
+		bindingCount++;
+
+		NSMutableString* extraParams = [NSMutableString string];
+		NSMutableArray<NSString*>* callArgs = [NSMutableArray arrayWithCapacity:desc->stageCount];
+		const char* entryNames[BTRC_GPU_MAX_FUSED_STAGES];
+		memset(entryNames, 0, sizeof entryNames);
+
+		for (uint32_t i = 0u; i < desc->stageCount; i++) {
+			const BtrcGpuShaderDescriptor* st = desc->stages[i];
+			const BtrcGpuShaderPayload* pl = btrcMetalFindMslPayload(st);
+			if (pl == NULL) {
+				btrcMetalFail(error, BTRC_GPU_UNSUPPORTED, "Metal: stage %u has no MSL payload", (unsigned)i);
+				return NULL;
+			}
+			entryNames[i] = (pl->entry != NULL && pl->entry[0] != '\0') ? pl->entry : st->name;
+			NSString* body = [[NSString alloc] initWithBytes:pl->data length:pl->size encoding:NSUTF8StringEncoding];
+			if (body != nil) {
+				NSArray<NSString*>* lines = [body componentsSeparatedByString:@"\n"];
+				for (NSString* ln in lines) {
+					if ([ln hasPrefix:@"#include "] || [ln hasPrefix:@"using namespace metal;"]) { continue; }
+					[src appendString:ln];
+					[src appendString:@"\n"];
+				}
+			}
+			NSMutableString* stageCallArgs = [NSMutableString string];
+			uint32_t auxIdx = 0u;
+			for (uint32_t b = 0u; b < st->bindingCount; b++) {
+				if (st->bindings[b].kind == BTRC_GPU_BINDING_UNIFORM_BLOCK) { continue; }
+				if (bindingCount >= BTRC_GPU_MAX_BINDING_SLOTS) {
+					btrcMetalFail(error, BTRC_GPU_UNSUPPORTED, "Metal: fused stage chain exceeds binding slots");
+					return NULL;
+				}
+				uint32_t slot = desc->resourceBases[i] + auxIdx;
+				auxIdx++;
+				bindings[bindingCount] = st->bindings[b];
+				bindings[bindingCount].slot = slot;
+				bindingCount++;
+				NSString* pname = [NSString stringWithFormat:@"_aux_%u_%u", (unsigned)i, (unsigned)b];
+				if (st->bindings[b].kind == BTRC_GPU_BINDING_BUFFER) {
+					[extraParams appendFormat:@", const device uint8_t* %@ [[buffer(%u)]]", pname, (unsigned)slot];
+				} else if (st->bindings[b].kind == BTRC_GPU_BINDING_SAMPLER) {
+					[extraParams appendFormat:@", sampler %@ [[sampler(%u)]]", pname, (unsigned)slot];
+				} else if (st->bindings[b].kind == BTRC_GPU_BINDING_SAMPLED_TEXTURE) {
+					NSString* texName = [NSString stringWithFormat:@"%@_t", pname];
+					NSString* smpName = [NSString stringWithFormat:@"%@_s", pname];
+					[extraParams appendFormat:@", texture2d<float, access::sample> %@ [[texture(%u)]], sampler %@ [[sampler(%u)]]", texName, (unsigned)slot, smpName, (unsigned)(slot + 1u)];
+					[stageCallArgs appendFormat:@", %@, %@", texName, smpName];
+					auxIdx++;
+					continue;
+				} else {
+					NSString* dim = @"texture2d";
+					if (st->bindings[b].dimension == BTRC_GPU_TEXTURE_3D) { dim = @"texture3d"; }
+					else if (st->bindings[b].dimension == BTRC_GPU_TEXTURE_2D_ARRAY) { dim = @"texture2d_array"; }
+					NSString* acc = (st->bindings[b].kind == BTRC_GPU_BINDING_TEXTURE) ? @"access::read" : @"access::sample";
+					[extraParams appendFormat:@", %@<float, %@> %@ [[texture(%u)]]", dim, acc, pname, (unsigned)slot];
+				}
+				[stageCallArgs appendFormat:@", %@", pname];
+			}
+			[callArgs addObject:stageCallArgs];
+		}
+
+		if (isPixels) {
+			[src appendFormat:@"kernel void btrc_fused_main(constant uint4* _hdr [[buffer(0)]], texture2d<float, access::read> _src [[texture(1)]], texture2d<float, access::write> _dst [[texture(2)]]%@, uint2 _gid [[thread_position_in_grid]]) {\n", extraParams];
+			[src appendString:@"  if (_gid.x >= _hdr->x || _gid.y >= _hdr->y) { return; }\n"];
+			[src appendString:@"  float4 _val = _src.read(_gid);\n"];
+			for (uint32_t i = 0u; i < desc->stageCount; i++) {
+				[src appendFormat:@"  _val = %s(uint3(_gid.x, _gid.y, 0u), _val, ((constant uint8_t*)_hdr) + %uu%@);\n", entryNames[i], (unsigned)desc->uniformOffsets[i], callArgs[i]];
+			}
+			[src appendString:@"  _dst.write(_val, _gid);\n}\n"];
+		} else {
+			[src appendFormat:@"kernel void btrc_fused_main(constant uint4* _hdr [[buffer(0)]], device const float* _src [[buffer(1)]], device float* _dst [[buffer(2)]]%@, uint _gid [[thread_position_in_grid]]) {\n", extraParams];
+			[src appendString:@"  if (_gid >= _hdr->x) { return; }\n"];
+			[src appendString:@"  float _val = _src[_gid];\n"];
+			for (uint32_t i = 0u; i < desc->stageCount; i++) {
+				[src appendFormat:@"  _val = %s(uint3(_gid, 0u, 0u), _val, ((constant uint8_t*)_hdr) + %uu%@);\n", entryNames[i], (unsigned)desc->uniformOffsets[i], callArgs[i]];
+			}
+			[src appendString:@"  _dst[_gid] = _val;\n}\n"];
+		}
+
+		NSData* utf8 = [src dataUsingEncoding:NSUTF8StringEncoding];
+		BtrcGpuShaderPayload payload = {
+			.format = BTRC_GPU_PAYLOAD_MSL_SOURCE,
+			.data = (const uint8_t*)utf8.bytes,
+			.size = (uint64_t)utf8.length,
+			.entry = "btrc_fused_main",
+		};
+		BtrcGpuShaderDescriptor synth;
+		memset(&synth, 0, sizeof synth);
+		synth.abi = BTRC_GPU_DRIVER_ABI;
+		synth.stage = BTRC_GPU_STAGE_COMPUTE;
+		synth.name = "btrc_fused_main";
+		synth.payloads = &payload;
+		synth.payloadCount = 1u;
+		synth.bindings = bindings;
+		synth.bindingCount = bindingCount;
+		synth.uniformSize = desc->totalUniformSize;
+		synth.dispatchShape = desc->dispatchShape;
+		synth.workgroupSize[0] = isPixels ? 8u : 64u;
+		synth.workgroupSize[1] = isPixels ? 8u : 1u;
+		synth.workgroupSize[2] = 1u;
+		return btrcMetalComputePipelineCreate(device, &synth, error);
+	}
+}
+
 const BtrcGpuDriver* btrc_gpu_metal_driver(void) {
 	static const BtrcGpuDriver driver = {
 		.abi = BTRC_GPU_DRIVER_ABI,
@@ -1614,6 +1767,7 @@ const BtrcGpuDriver* btrc_gpu_metal_driver(void) {
 		.surface_discard = btrcMetalSurfaceDiscard,
 		.surface_destroy = btrcMetalSurfaceDestroy,
 		.blas_gemm = btrcMetalBlasGemm,
+		.fused_pipeline_create = btrcMetalFusedPipelineCreate,
 	};
 	return &driver;
 }

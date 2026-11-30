@@ -281,6 +281,7 @@ class GeneratedGpuData {
 		self.callTypes.push(GeneratedGpuCallTypeRow("GPUComputeShader", "compute", "const BtrcGpuShaderDescriptor*"));
 		self.callTypes.push(GeneratedGpuCallTypeRow("GPUVertexShader", "vertex", "const BtrcGpuShaderDescriptor*"));
 		self.callTypes.push(GeneratedGpuCallTypeRow("GPUPixelShader", "pixel", "const BtrcGpuShaderDescriptor*"));
+		self.callTypes.push(GeneratedGpuCallTypeRow("GPUStageShader", "stage", "const BtrcGpuShaderDescriptor*"));
 		self.callTypes.push(GeneratedGpuCallTypeRow("GPUArguments", "", "BtrcGpuArguments"));
 		self.renderPipeline = "GPURenderPipeline";
 		self.erasedBuffer = "IGPUBuffer";
@@ -316,7 +317,7 @@ class GeneratedGpuData {
 	private void pushResources() {
 		{
 			Vector<GeneratedGpuMethodRow> methods = [];
-			self.resourceTypes.push(GeneratedGpuResourceRow("ReadBuffer", "buffer", "read", ["compute", "vertex", "pixel"], 1, 0, "element", "GPUBuffer", "driverBuffer", ["length"], ["int"], methods));
+			self.resourceTypes.push(GeneratedGpuResourceRow("ReadBuffer", "buffer", "read", ["compute", "vertex", "pixel", "stage"], 1, 0, "element", "GPUBuffer", "driverBuffer", ["length"], ["int"], methods));
 		}
 		{
 			Vector<GeneratedGpuMethodRow> methods = [];
@@ -327,7 +328,7 @@ class GeneratedGpuData {
 			methods.push(GeneratedGpuMethodRow("load", ["int", "int"], "C", []));
 			methods.push(GeneratedGpuMethodRow("sample", ["Sampler", "Float2"], "Float4", ["pixel"]));
 			methods.push(GeneratedGpuMethodRow("sampleLevel", ["Sampler", "Float2", "float"], "Float4", []));
-			self.resourceTypes.push(GeneratedGpuResourceRow("ReadTexture2D", "texture", "read", ["compute", "vertex", "pixel"], 1, 1, "texel", "GPUTexture2D", "driverTexture", ["width", "height"], ["int", "int"], methods));
+			self.resourceTypes.push(GeneratedGpuResourceRow("ReadTexture2D", "texture", "read", ["compute", "vertex", "pixel", "stage"], 1, 1, "texel", "GPUTexture2D", "driverTexture", ["width", "height"], ["int", "int"], methods));
 		}
 		{
 			Vector<GeneratedGpuMethodRow> methods = [];
@@ -339,25 +340,25 @@ class GeneratedGpuData {
 			methods.push(GeneratedGpuMethodRow("sample", ["Float2"], "Float4", ["pixel"]));
 			methods.push(GeneratedGpuMethodRow("sampleLevel", ["Float2", "float"], "Float4", []));
 			methods.push(GeneratedGpuMethodRow("load", ["int", "int"], "Float4", []));
-			self.resourceTypes.push(GeneratedGpuResourceRow("SampledTexture2D", "sampled", "read", ["compute", "vertex", "pixel"], 2, 1, "", "GPUTexture2D", "driverTexture", ["width", "height"], ["int", "int"], methods));
+			self.resourceTypes.push(GeneratedGpuResourceRow("SampledTexture2D", "sampled", "read", ["compute", "vertex", "pixel", "stage"], 2, 1, "", "GPUTexture2D", "driverTexture", ["width", "height"], ["int", "int"], methods));
 		}
 		{
 			Vector<GeneratedGpuMethodRow> methods = [];
 			methods.push(GeneratedGpuMethodRow("sample", ["Float2", "int"], "Float4", ["pixel"]));
 			methods.push(GeneratedGpuMethodRow("sampleLevel", ["Float2", "int", "float"], "Float4", []));
 			methods.push(GeneratedGpuMethodRow("load", ["int", "int", "int"], "Float4", []));
-			self.resourceTypes.push(GeneratedGpuResourceRow("Texture2DArray", "sampled", "read", ["compute", "vertex", "pixel"], 2, 2, "", "GPUTexture2DArray", "driverTexture", ["width", "height", "layers"], ["int", "int", "int"], methods));
+			self.resourceTypes.push(GeneratedGpuResourceRow("Texture2DArray", "sampled", "read", ["compute", "vertex", "pixel", "stage"], 2, 2, "", "GPUTexture2DArray", "driverTexture", ["width", "height", "layers"], ["int", "int", "int"], methods));
 		}
 		{
 			Vector<GeneratedGpuMethodRow> methods = [];
 			methods.push(GeneratedGpuMethodRow("sample", ["Float3"], "Float4", ["pixel"]));
 			methods.push(GeneratedGpuMethodRow("sampleLevel", ["Float3", "float"], "Float4", []));
 			methods.push(GeneratedGpuMethodRow("load", ["int", "int", "int"], "Float4", []));
-			self.resourceTypes.push(GeneratedGpuResourceRow("Texture3D", "sampled", "read", ["compute", "vertex", "pixel"], 2, 3, "", "GPUTexture3D", "driverTexture", ["width", "height", "depth"], ["int", "int", "int"], methods));
+			self.resourceTypes.push(GeneratedGpuResourceRow("Texture3D", "sampled", "read", ["compute", "vertex", "pixel", "stage"], 2, 3, "", "GPUTexture3D", "driverTexture", ["width", "height", "depth"], ["int", "int", "int"], methods));
 		}
 		{
 			Vector<GeneratedGpuMethodRow> methods = [];
-			self.resourceTypes.push(GeneratedGpuResourceRow("Sampler", "sampler", "read", ["compute", "vertex", "pixel"], 1, 0, "", "GPUSampler", "driverSampler", [], [], methods));
+			self.resourceTypes.push(GeneratedGpuResourceRow("Sampler", "sampler", "read", ["compute", "vertex", "pixel", "stage"], 1, 0, "", "GPUSampler", "driverSampler", [], [], methods));
 		}
 		{
 			Vector<GeneratedGpuMethodRow> methods = [];

@@ -125,6 +125,9 @@ class FieldModSummary:
                         opaque = True
                 elif isinstance(node, IRCall):
                     callee = node.callee
+                    if not isinstance(callee, str):
+                        opaque = True
+                        continue
                     if callee in _RETAIN_HELPERS or callee in _RELEASE_HELPERS:
                         continue
                     if callee == "__btrc_arc_replace_edge":

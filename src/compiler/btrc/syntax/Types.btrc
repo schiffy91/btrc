@@ -5,6 +5,12 @@ import ../generated/ast/Node.btrc;
 class TypeShape {
 	class bool intrinsicReference(Node typeExpr) { return typeExpr.base == "Array" || typeExpr.base == "List" || typeExpr.base == "Map" || typeExpr.base == "Mutex" || typeExpr.base == "Set" || typeExpr.base == "Thread" || typeExpr.base == "Vector" || typeExpr.base == "__fn_ptr" || typeExpr.base == "__realtime_fn_ptr" || typeExpr.base == "string"; }
 
+	class Node clone(Node typeExpr) {
+		Vector<Node> args = [];
+		for a in typeExpr.genericArgs() { args.push(a); }
+		return TypeShape.copyWithArguments(typeExpr, args);
+	}
+
 	class Node copyWithArguments(Node typeExpr, Vector<Node> genericArgs) {
 		Node result = TypeShape.copyWithoutArraySize(typeExpr, genericArgs);
 		TypeShape.copyArrayExtents(result, typeExpr);

@@ -249,7 +249,7 @@ class MslEmitter:
 
     def _stage_structs(self) -> None:
         """The attributed structs a vertex or pixel entry receives and returns."""
-        if self._entry.stage is IRGpuStage.COMPUTE:
+        if self._entry.stage in (IRGpuStage.COMPUTE, IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
             return
         if self._entry.inputs:
             self._line("")
@@ -415,6 +415,20 @@ class MslEmitter:
                     + str(shared.length)
                     + "];"
                 )
+        if is_entry and self._entry.stage in (IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
+            for resource in self._entry.resources:
+                if resource.kind is IRGpuResourceKind.BUFFER:
+                    self._line(
+                        "const device "
+                        + self._type_name(resource.element)
+                        + "* "
+                        + resource.name
+                        + " = (const device "
+                        + self._type_name(resource.element)
+                        + "*)__raw_buf_"
+                        + resource.name
+                        + ";"
+                    )
         for slot in function.locals:
             self._line(self._declarator(slot.type, slot.name) + ";")
         for instruction in function.instructions:
@@ -425,13 +439,43 @@ class MslEmitter:
 
     def _entry_signature(self) -> None:
         stage = self._entry.stage
+        if stage in (IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
+            ret_type = self._type_name(self._function.return_type)
+            val_slot = self._function.params[0]
+            parameters: list[str] = [
+                "uint3 __global_id",
+                self._declarator(val_slot.type, val_slot.name),
+                "constant uint8_t* __raw_uniforms",
+            ]
+            for resource in self._entry.resources:
+                if resource.kind is IRGpuResourceKind.UNIFORM_BLOCK:
+                    continue
+                self._stage_resource_parameters(resource, parameters)
+            self._line("static inline " + ret_type + " " + self._entry.symbol + "(")
+            self._depth += 1
+            for index, parameter in enumerate(parameters):
+                self._line(parameter + ("," if index + 1 < len(parameters) else ") {"))
+            self._depth -= 1
+            if self._entry.uniform_struct:
+                self._depth += 1
+                self._line(
+                    "constant "
+                    + self._entry.uniform_struct
+                    + "& "
+                    + self._uniform_name()
+                    + " = *(constant "
+                    + self._entry.uniform_struct
+                    + "*)__raw_uniforms;"
+                )
+                self._depth -= 1
+            return
         if stage is IRGpuStage.COMPUTE:
             head = "kernel void "
         elif stage is IRGpuStage.VERTEX:
             head = "vertex __StageOut "
         else:
             head = "fragment __StageOut "
-        parameters: list[str] = []
+        parameters = []
         if stage is not IRGpuStage.COMPUTE and self._entry.inputs:
             parameters.append("__StageIn __in [[stage_in]]")
         for resource in self._entry.resources:
@@ -453,6 +497,22 @@ class MslEmitter:
             if instruction.op is IRGpuOp.INPUT and instruction.text == name:
                 return True
         return False
+
+    def _stage_resource_parameters(self, resource: IRGpuResource, parameters: list[str]) -> None:
+        if resource.kind is IRGpuResourceKind.BUFFER:
+            parameters.append("const device uint8_t* __raw_buf_" + resource.name)
+        elif resource.kind is IRGpuResourceKind.SAMPLER:
+            parameters.append("sampler " + resource.name)
+        elif resource.kind is IRGpuResourceKind.SAMPLED_TEXTURE:
+            sample = self._sample_type_name(resource)
+            tex = self._texture_kind(resource)
+            parameters.append(tex + "<" + sample + ", access::sample> " + resource.name)
+            parameters.append("sampler " + self._own_sampler_name(resource))
+        else:
+            sample = self._sample_type_name(resource)
+            tex = self._texture_kind(resource)
+            access = "access::read" if resource.kind is IRGpuResourceKind.TEXTURE else "access::sample"
+            parameters.append(tex + "<" + sample + ", " + access + "> " + resource.name)
 
     def _resource_parameters(self, resource: IRGpuResource, parameters: list[str]) -> None:
         slot = str(resource.slot)
@@ -591,7 +651,7 @@ class MslEmitter:
 
     def _param(self, instruction: IRGpuInstruction) -> None:
         slot = self._function.params[instruction.index]
-        if not self._is_entry:
+        if not self._is_entry or self._entry.stage in (IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
             self._bind(instruction.result, slot.name, slot.type)
             return
         # A stage input struct, rebuilt from the attributed members of __in.
@@ -907,7 +967,7 @@ class MslEmitter:
             self._line("return;")
             return
         value = self._value(instruction.operands[0])
-        if not self._is_entry:
+        if not self._is_entry or self._entry.stage in (IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
             self._line("return " + value + ";")
             return
         # A stage result, spread over the attributed members of __StageOut.

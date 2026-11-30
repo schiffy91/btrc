@@ -1227,6 +1227,7 @@ class IRGpuDescriptor {
 	public Vector<int> elementSizes;
 	public int uniformSize;
 	public Vector<string> attributeNames;
+	public int elementByteSize;
 
 	public IRGpuDescriptor(string entry, int uniformSize) {
 		self.entry = entry;
@@ -1235,6 +1236,7 @@ class IRGpuDescriptor {
 		self.elementSizes = [];
 		self.uniformSize = uniformSize;
 		self.attributeNames = [];
+		self.elementByteSize = 0;
 	}
 }
 
@@ -1268,6 +1270,8 @@ enum IRGpuStage {
 	IRGPU_STAGE_COMPUTE = 0,
 	IRGPU_STAGE_VERTEX,
 	IRGPU_STAGE_PIXEL,
+	IRGPU_STAGE_POINTWISE,
+	IRGPU_STAGE_ELEMENT,
 };
 
 enum IRGpuScalar {
@@ -1783,6 +1787,8 @@ class IRGpuModuleRenderer {
 	class string stageText(int stage) {
 		if (stage == IRGPU_STAGE_VERTEX) { return "vertex"; }
 		if (stage == IRGPU_STAGE_PIXEL) { return "pixel"; }
+		if (stage == IRGPU_STAGE_POINTWISE) { return "pointwise"; }
+		if (stage == IRGPU_STAGE_ELEMENT) { return "element"; }
 		return "compute";
 	}
 
@@ -1923,7 +1929,7 @@ class IRGpuModuleRenderer {
 		}
 		for field in entry.inputs { lines.push(IRGpuModuleRenderer.interfaceLine("input", field)); }
 		for field in entry.outputs { lines.push(IRGpuModuleRenderer.interfaceLine("output", field)); }
-		if (entry.stage != IRGPU_STAGE_COMPUTE) { lines.push("  hash=0x" + IRGpuModuleRenderer.hexText(entry.interfaceHash)); }
+		if (entry.stage == IRGPU_STAGE_VERTEX || entry.stage == IRGPU_STAGE_PIXEL) { lines.push("  hash=0x" + IRGpuModuleRenderer.hexText(entry.interfaceHash)); }
 		return lines;
 	}
 

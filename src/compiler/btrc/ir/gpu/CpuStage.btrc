@@ -1,0 +1,668 @@
+import Library.Core.Text.Strings;
+import ../Model.btrc;
+
+/* Reference target for CpuStageCEmitter in strict C11 CPU stage evaluation. */
+class GpuCpuRef {
+	public string kind;
+	public string expr;
+	public int offset;
+	public IRGpuType type;
+
+	public GpuCpuRef(string kind, string expr, int offset, IRGpuType type) {
+		self.kind = kind;
+		self.expr = expr;
+		self.offset = offset;
+		self.type = type;
+	}
+}
+
+/* Strict C11 CPU evaluator emitter for '@gpu stage' entries (mirrors gpu_cpu_c_emitter.py). */
+class GpuCpuStageCEmitter {
+	private IRGpuModule module;
+	private IRGpuEntry entry;
+	private Map<string, IRGpuStruct> structs;
+	private Vector<string> typedefLines;
+	private Map<string, bool> emittedTypedefs;
+	private Vector<string> lines;
+	private int indent;
+	private string prefix;
+	private Map<int, string> values;
+	private Map<int, IRGpuType> types;
+	private Map<int, GpuCpuRef> refs;
+	private Vector<string> localNames;
+	private bool isEntry;
+	private Vector<bool> caseOpen;
+
+	public GpuCpuStageCEmitter(IRGpuModule module, IRGpuEntry entry) {
+		self.module = module;
+		self.entry = entry;
+		self.structs = {};
+		for idx in entry.structs {
+			IRGpuStruct st = module.structs.get(idx);
+			self.structs.put(st.name, st);
+		}
+		self.typedefLines = [];
+		self.emittedTypedefs = {};
+		self.lines = [];
+		self.indent = 0;
+		self.prefix = entry.cName + "__cpu";
+		self.values = {};
+		self.types = {};
+		self.refs = {};
+		self.localNames = [];
+		self.isEntry = false;
+		self.caseOpen = [];
+	}
+
+	class Vector<string> emit(IRGpuModule module, IRGpuEntry entry) {
+		GpuCpuStageCEmitter emitter = GpuCpuStageCEmitter(module, entry);
+		return emitter.run();
+	}
+
+	private void line(string text) {
+		string pad = "";
+		for (int i = 0; i < self.indent; i++) { pad = pad + "    "; }
+		self.lines.push(pad + text);
+	}
+
+	private string scalarC(int scalar) {
+		if (scalar == IRGPU_SCALAR_BOOL) { return "bool"; }
+		if (scalar == IRGPU_SCALAR_UINT8) { return "uint8_t"; }
+		if (scalar == IRGPU_SCALAR_INT) { return "int32_t"; }
+		if (scalar == IRGPU_SCALAR_UINT) { return "uint32_t"; }
+		if (scalar == IRGPU_SCALAR_INT64) { return "int64_t"; }
+		if (scalar == IRGPU_SCALAR_UINT64) { return "uint64_t"; }
+		return "float";
+	}
+
+	private string ctype(IRGpuType? ty) {
+		if (ty == null || ty.kind == IRGPU_TYPE_VOID) { return "void"; }
+		if (ty.kind == IRGPU_TYPE_SCALAR) { return self.scalarC(ty.scalar); }
+		if (ty.kind == IRGPU_TYPE_VECTOR) {
+			string sname = IRGpuModuleRenderer.scalarText(ty.scalar);
+			string tag = self.prefix + "_v_" + sname + "_" + Strings.fromInt(ty.rows);
+			if (!self.emittedTypedefs.has(tag)) {
+				self.emittedTypedefs.put(tag, true);
+				string elem = self.scalarC(ty.scalar);
+				self.typedefLines.push("typedef struct " + tag + " { " + elem + " v[" + Strings.fromInt(ty.rows) + "]; } " + tag + ";");
+			}
+			return tag;
+		}
+		if (ty.kind == IRGPU_TYPE_MATRIX) {
+			string sname = IRGpuModuleRenderer.scalarText(ty.scalar);
+			string tag = self.prefix + "_m_" + sname + "_" + Strings.fromInt(ty.columns) + "x" + Strings.fromInt(ty.rows);
+			if (!self.emittedTypedefs.has(tag)) {
+				self.emittedTypedefs.put(tag, true);
+				string elem = self.scalarC(ty.scalar);
+				self.typedefLines.push("typedef struct " + tag + " { " + elem + " c[" + Strings.fromInt(ty.columns) + "][" + Strings.fromInt(ty.rows) + "]; } " + tag + ";");
+			}
+			return tag;
+		}
+		if (ty.kind == IRGPU_TYPE_ARRAY) {
+			string elemC = self.ctype(ty.element);
+			string safeElem = elemC.replace(" ", "_");
+			string tag = self.prefix + "_a_" + safeElem + "_" + Strings.fromInt(ty.length);
+			if (!self.emittedTypedefs.has(tag)) {
+				self.emittedTypedefs.put(tag, true);
+				self.typedefLines.push("typedef struct " + tag + " { " + elemC + " e[" + Strings.fromInt(ty.length) + "]; } " + tag + ";");
+			}
+			return tag;
+		}
+		if (ty.kind == IRGPU_TYPE_STRUCT) {
+			IRGpuStruct st = self.structs.get(ty.structName);
+			string tag = self.prefix + "_s_" + st.name;
+			if (!self.emittedTypedefs.has(tag)) {
+				self.emittedTypedefs.put(tag, true);
+				Vector<string> decls = [];
+				for field in st.fields { decls.push(self.ctype(field.type) + " " + field.name + ";"); }
+				string body = decls.length > 0 ? Strings.join(decls, " ") : "uint8_t _empty;";
+				self.typedefLines.push("typedef struct " + tag + " { " + body + " } " + tag + ";");
+			}
+			return tag;
+		}
+		return "uint32_t";
+	}
+
+	private Vector<string> run() {
+		for idx in self.entry.structs {
+			IRGpuStruct st = self.module.structs.get(idx);
+			IRGpuType stTy = IRGpuType(IRGPU_TYPE_STRUCT, IRGPU_SCALAR_NONE);
+			stTy.structName = st.name;
+			self.ctype(stTy);
+		}
+		IRGpuType u3 = IRGpuType(IRGPU_TYPE_VECTOR, IRGPU_SCALAR_UINT);
+		u3.rows = 3;
+		self.ctype(u3);
+		for idx in self.entry.functions {
+			if (idx != self.entry.functionIndex) { self.emitFunction(idx, false); }
+		}
+		self.emitFunction(self.entry.functionIndex, true);
+		Vector<string> out = [];
+		for t in self.typedefLines { out.push(t); }
+		for l in self.lines { out.push(l); }
+		return out;
+	}
+
+	private string helperName(int idx) { return self.prefix + "_fn_" + Strings.fromInt(idx); }
+
+	private void emitFunction(int fnIndex, bool isEntry) {
+		IRGpuFunction fn = self.module.functions.get(fnIndex);
+		self.isEntry = isEntry;
+		self.values = {};
+		self.types = {};
+		self.refs = {};
+		self.localNames = [];
+		self.caseOpen = [];
+		if (isEntry) {
+			self.line("static void " + self.prefix + "(uint32_t __x, uint32_t __y, void* __valueInOut, const void* __uniforms, const BtrcGpuBoundResource* __resources, uint32_t __resourceCount) {");
+			self.indent += 1;
+			self.line("(void)__x; (void)__y; (void)__uniforms; (void)__resources; (void)__resourceCount;");
+			if (fn.params.length > 0) {
+				string pt = self.ctype(fn.params.get(0).type);
+				self.line(pt + " __p0;");
+				self.line("memcpy(&__p0, __valueInOut, sizeof __p0);");
+			}
+		} else {
+			string retC = self.ctype(fn.returnType);
+			Vector<string> paramsC = [];
+			for (int i = 0; i < fn.params.length; i++) {
+				paramsC.push(self.ctype(fn.params.get(i).type) + " __p" + Strings.fromInt(i));
+			}
+			string ps = paramsC.length > 0 ? Strings.join(paramsC, ", ") : "void";
+			self.line("static " + retC + " " + self.helperName(fnIndex) + "(" + ps + ") {");
+			self.indent += 1;
+		}
+		for (int i = 0; i < fn.locals.length; i++) {
+			string lname = "__loc_" + Strings.fromInt(i);
+			self.localNames.push(lname);
+			self.line(self.ctype(fn.locals.get(i).type) + " " + lname + "; memset(&" + lname + ", 0, sizeof " + lname + ");");
+		}
+		for inst in fn.instructions { self.emitInst(inst); }
+		self.indent -= 1;
+		self.line("}");
+	}
+
+	private void defVal(IRGpuInstruction inst, string expr) {
+		IRGpuType ty = inst.type != null ? inst.type : IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE);
+		string name = "__v" + Strings.fromInt(inst.result);
+		self.line(self.ctype(ty) + " " + name + " = " + expr + ";");
+		self.values.put(inst.result, name);
+		self.types.put(inst.result, ty);
+	}
+
+	private string literalText(IRGpuInstruction inst) {
+		IRGpuType ty = inst.type != null ? inst.type : IRGpuType(IRGPU_TYPE_SCALAR, IRGPU_SCALAR_INT);
+		string t = inst.text;
+		if (ty.scalar == IRGPU_SCALAR_BOOL) { return t == "true" ? "true" : "false"; }
+		if (ty.scalar == IRGPU_SCALAR_UINT) { return "((uint32_t)" + t.replace("u", "").replace("U", "") + "u)"; }
+		if (ty.scalar == IRGPU_SCALAR_UINT64) { return "((uint64_t)" + t.replace("u", "").replace("U", "").replace("l", "").replace("L", "") + "ULL)"; }
+		if (ty.scalar == IRGPU_SCALAR_INT64) { return "((int64_t)" + t.replace("l", "").replace("L", "") + "LL)"; }
+		if (ty.scalar == IRGPU_SCALAR_INT) { return "((int32_t)(" + t + "))"; }
+		if (ty.scalar == IRGPU_SCALAR_UINT8) { return "((uint8_t)(" + t.replace("u", "").replace("U", "") + "u))"; }
+		string f = t.replace("f", "").replace("F", "");
+		if (!f.contains(".") && !f.contains("e") && !f.contains("E")) { f = f + ".0"; }
+		return f + "f";
+	}
+
+	private int elemByteSize(IRGpuType ty) {
+		if (ty.kind == IRGPU_TYPE_SCALAR) {
+			if (ty.scalar == IRGPU_SCALAR_UINT8) { return 1; }
+			if (ty.scalar == IRGPU_SCALAR_FLOAT16 || ty.scalar == IRGPU_SCALAR_BFLOAT16) { return 2; }
+			if (ty.scalar == IRGPU_SCALAR_INT64 || ty.scalar == IRGPU_SCALAR_UINT64) { return 8; }
+			return 4;
+		}
+		if (ty.kind == IRGPU_TYPE_VECTOR) {
+			IRGpuType sc = IRGpuType(IRGPU_TYPE_SCALAR, ty.scalar);
+			return self.elemByteSize(sc) * ty.rows;
+		}
+		if (ty.kind == IRGPU_TYPE_STRUCT) { return self.structs.get(ty.structName).size; }
+		return 4;
+	}
+
+	private string binOpSymbol(int op) {
+		if (op == IRGPU_OP_ADD) { return "+"; }
+		if (op == IRGPU_OP_SUB) { return "-"; }
+		if (op == IRGPU_OP_MUL) { return "*"; }
+		if (op == IRGPU_OP_DIV) { return "/"; }
+		if (op == IRGPU_OP_REM) { return "%"; }
+		if (op == IRGPU_OP_BIT_AND) { return "&"; }
+		if (op == IRGPU_OP_BIT_OR) { return "|"; }
+		if (op == IRGPU_OP_BIT_XOR) { return "^"; }
+		if (op == IRGPU_OP_SHL) { return "<<"; }
+		if (op == IRGPU_OP_SHR) { return ">>"; }
+		if (op == IRGPU_OP_LOGICAL_AND) { return "&&"; }
+		if (op == IRGPU_OP_LOGICAL_OR) { return "||"; }
+		if (op == IRGPU_OP_EQ) { return "=="; }
+		if (op == IRGPU_OP_NE) { return "!="; }
+		if (op == IRGPU_OP_LT) { return "<"; }
+		if (op == IRGPU_OP_LE) { return "<="; }
+		if (op == IRGPU_OP_GT) { return ">"; }
+		if (op == IRGPU_OP_GE) { return ">="; }
+		return "";
+	}
+
+	private void emitInst(IRGpuInstruction inst) {
+		int op = inst.op;
+		IRGpuType ty = inst.type != null ? inst.type : IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE);
+		if (op == IRGPU_OP_CONST) {
+			self.defVal(inst, self.literalText(inst));
+		} else if (op == IRGPU_OP_PARAM) {
+			self.values.put(inst.result, "__p" + Strings.fromInt(inst.index));
+			self.types.put(inst.result, ty);
+		} else if (op == IRGPU_OP_INPUT) {
+			string ct = self.ctype(ty);
+			if (inst.text == "global_id") { self.defVal(inst, "(" + ct + "){{ __x, __y, 0u }}"); }
+			else { self.defVal(inst, "(" + ct + "){0}"); }
+		} else if (op == IRGPU_OP_SPECIALIZATION) {
+			self.defVal(inst, "(" + self.ctype(ty) + ")0");
+		} else if (op == IRGPU_OP_REF_LOCAL) {
+			self.refs.put(inst.result, GpuCpuRef("lvalue", self.localNames.get(inst.index), 0, ty));
+		} else if (op == IRGPU_OP_REF_UNIFORM) {
+			IRGpuStruct st = self.structs.get(self.entry.uniformStruct);
+			IRGpuField fld = st.fields.get(inst.index);
+			self.refs.put(inst.result, GpuCpuRef("uniform", "", fld.offset, fld.type));
+		} else if (op == IRGPU_OP_REF_BUFFER) {
+			self.refs.put(inst.result, GpuCpuRef("zero", "", 0, ty));
+		} else if (op == IRGPU_OP_REF_FIELD) {
+			GpuCpuRef base = self.refs.get(inst.operands.get(0));
+			IRGpuStruct st = self.structs.get(base.type.structName);
+			IRGpuField fld = st.fields.get(inst.index);
+			if (base.kind == "uniform") { self.refs.put(inst.result, GpuCpuRef("uniform", "", base.offset + fld.offset, fld.type)); }
+			else { self.refs.put(inst.result, GpuCpuRef("lvalue", "(" + base.expr + ")." + fld.name, 0, fld.type)); }
+		} else if (op == IRGPU_OP_REF_INDEX) {
+			GpuCpuRef base = self.refs.get(inst.operands.get(0));
+			string idxV = self.values.get(inst.operands.get(1));
+			if (base.kind == "uniform") {
+				string tmp = "__uoff_" + Strings.fromInt(inst.result);
+				int esz = self.elemByteSize(ty);
+				self.line("size_t " + tmp + " = (size_t)" + Strings.fromInt(base.offset) + "u + (size_t)(" + idxV + ") * (size_t)" + Strings.fromInt(esz) + "u;");
+				self.refs.put(inst.result, GpuCpuRef("uniform_dyn", tmp, 0, ty));
+			} else if (base.kind == "zero") {
+				self.refs.put(inst.result, GpuCpuRef("zero", "", 0, ty));
+			} else if (base.type.kind == IRGPU_TYPE_ARRAY) {
+				self.refs.put(inst.result, GpuCpuRef("lvalue", "(" + base.expr + ").e[" + idxV + "]", 0, ty));
+			} else if (base.type.kind == IRGPU_TYPE_VECTOR) {
+				self.refs.put(inst.result, GpuCpuRef("lvalue", "(" + base.expr + ").v[" + idxV + "]", 0, ty));
+			} else {
+				self.refs.put(inst.result, GpuCpuRef("lvalue", "(" + base.expr + ").c[" + idxV + "]", 0, ty));
+			}
+		} else if (op == IRGPU_OP_REF_COMPONENT) {
+			GpuCpuRef base = self.refs.get(inst.operands.get(0));
+			if (base.kind == "uniform") {
+				self.refs.put(inst.result, GpuCpuRef("uniform", "", base.offset + inst.index * self.elemByteSize(ty), ty));
+			} else {
+				self.refs.put(inst.result, GpuCpuRef("lvalue", "(" + base.expr + ").v[" + Strings.fromInt(inst.index) + "]", 0, ty));
+			}
+		} else if (op == IRGPU_OP_LOAD) {
+			GpuCpuRef r = self.refs.get(inst.operands.get(0));
+			string name = "__v" + Strings.fromInt(inst.result);
+			string ct = self.ctype(ty);
+			if (r.kind == "uniform") {
+				self.line(ct + " " + name + "; memset(&" + name + ", 0, sizeof " + name + ");");
+				self.line("if (__uniforms != NULL) { memcpy(&" + name + ", ((const uint8_t*)__uniforms) + " + Strings.fromInt(r.offset) + "u, sizeof " + name + "); }");
+			} else if (r.kind == "uniform_dyn") {
+				self.line(ct + " " + name + "; memset(&" + name + ", 0, sizeof " + name + ");");
+				self.line("if (__uniforms != NULL) { memcpy(&" + name + ", ((const uint8_t*)__uniforms) + " + r.expr + ", sizeof " + name + "); }");
+			} else if (r.kind == "zero") {
+				self.line(ct + " " + name + "; memset(&" + name + ", 0, sizeof " + name + ");");
+			} else {
+				self.line(ct + " " + name + " = " + r.expr + ";");
+			}
+			self.values.put(inst.result, name);
+			self.types.put(inst.result, ty);
+		} else if (op == IRGPU_OP_STORE) {
+			GpuCpuRef r = self.refs.get(inst.operands.get(0));
+			self.line(r.expr + " = " + self.values.get(inst.operands.get(1)) + ";");
+		} else if (op == IRGPU_OP_NEG || op == IRGPU_OP_NOT || op == IRGPU_OP_BIT_NOT) {
+			string sym = op == IRGPU_OP_NEG ? "-" : (op == IRGPU_OP_NOT ? "!" : "~");
+			string a = self.values.get(inst.operands.get(0));
+			if (ty.kind == IRGPU_TYPE_VECTOR) {
+				Vector<string> parts = [];
+				for (int k = 0; k < ty.rows; k++) { parts.push("(" + sym + a + ".v[" + Strings.fromInt(k) + "])"); }
+				self.defVal(inst, "(" + self.ctype(ty) + "){{ " + Strings.join(parts, ", ") + " }}");
+			} else {
+				self.defVal(inst, "(" + sym + a + ")");
+			}
+		} else if (!self.binOpSymbol(op).isEmpty()) {
+			self.emitBinary(inst, self.binOpSymbol(op));
+		} else if (op == IRGPU_OP_SELECT) {
+			string cond = self.values.get(inst.operands.get(0));
+			string a = self.values.get(inst.operands.get(1));
+			string b = self.values.get(inst.operands.get(2));
+			IRGpuType cty = self.types.get(inst.operands.get(0));
+			if (ty.kind == IRGPU_TYPE_VECTOR) {
+				Vector<string> parts = [];
+				for (int k = 0; k < ty.rows; k++) {
+					string ks = Strings.fromInt(k);
+					string cc = cty.kind == IRGPU_TYPE_VECTOR ? (cond + ".v[" + ks + "]") : cond;
+					parts.push("(" + cc + " ? " + a + ".v[" + ks + "] : " + b + ".v[" + ks + "])");
+				}
+				self.defVal(inst, "(" + self.ctype(ty) + "){{ " + Strings.join(parts, ", ") + " }}");
+			} else {
+				self.defVal(inst, "(" + cond + " ? " + a + " : " + b + ")");
+			}
+		} else if (op == IRGPU_OP_CONVERT) {
+			string src = self.values.get(inst.operands.get(0));
+			string ec = self.scalarC(ty.scalar);
+			if (ty.kind == IRGPU_TYPE_VECTOR) {
+				Vector<string> parts = [];
+				for (int k = 0; k < ty.rows; k++) { parts.push("((" + ec + ")" + src + ".v[" + Strings.fromInt(k) + "])"); }
+				self.defVal(inst, "(" + self.ctype(ty) + "){{ " + Strings.join(parts, ", ") + " }}");
+			} else {
+				self.defVal(inst, "((" + ec + ")(" + src + "))");
+			}
+		} else if (op == IRGPU_OP_BITCAST) {
+			string name = "__v" + Strings.fromInt(inst.result);
+			string ct = self.ctype(ty);
+			string src = self.values.get(inst.operands.get(0));
+			self.line(ct + " " + name + "; memset(&" + name + ", 0, sizeof " + name + "); memcpy(&" + name + ", &" + src + ", sizeof " + name + " < sizeof " + src + " ? sizeof " + name + " : sizeof " + src + ");");
+			self.values.put(inst.result, name);
+			self.types.put(inst.result, ty);
+		} else if (op == IRGPU_OP_SPLAT) {
+			string src = self.values.get(inst.operands.get(0));
+			Vector<string> parts = [];
+			for (int k = 0; k < ty.rows; k++) { parts.push(src); }
+			self.defVal(inst, "(" + self.ctype(ty) + "){{ " + Strings.join(parts, ", ") + " }}");
+		} else if (op == IRGPU_OP_CONSTRUCT) {
+			string ct = self.ctype(ty);
+			Vector<string> args = [];
+			for o in inst.operands { args.push(self.values.get(o)); }
+			if (ty.kind == IRGPU_TYPE_VECTOR || ty.kind == IRGPU_TYPE_ARRAY) {
+				self.defVal(inst, "(" + ct + "){{ " + Strings.join(args, ", ") + " }}");
+			} else if (ty.kind == IRGPU_TYPE_MATRIX) {
+				Vector<string> cols = [];
+				for (int c = 0; c < ty.columns; c++) {
+					Vector<string> rows = [];
+					for (int r = 0; r < ty.rows; r++) { rows.push(args.get(c) + ".v[" + Strings.fromInt(r) + "]"); }
+					cols.push("{ " + Strings.join(rows, ", ") + " }");
+				}
+				self.defVal(inst, "(" + ct + "){{ " + Strings.join(cols, ", ") + " }}");
+			} else {
+				self.defVal(inst, "(" + ct + "){ " + Strings.join(args, ", ") + " }");
+			}
+		} else if (op == IRGPU_OP_EXTRACT) {
+			string src = self.values.get(inst.operands.get(0));
+			IRGpuType sty = self.types.get(inst.operands.get(0));
+			if (sty.kind == IRGPU_TYPE_VECTOR) { self.defVal(inst, src + ".v[" + Strings.fromInt(inst.index) + "]"); }
+			else if (sty.kind == IRGPU_TYPE_ARRAY) { self.defVal(inst, src + ".e[" + Strings.fromInt(inst.index) + "]"); }
+			else if (sty.kind == IRGPU_TYPE_STRUCT) {
+				IRGpuField fld = self.structs.get(sty.structName).fields.get(inst.index);
+				self.defVal(inst, src + "." + fld.name);
+			} else {
+				Vector<string> parts = [];
+				for (int r = 0; r < sty.rows; r++) { parts.push(src + ".c[" + Strings.fromInt(inst.index) + "][" + Strings.fromInt(r) + "]"); }
+				self.defVal(inst, "(" + self.ctype(ty) + "){{ " + Strings.join(parts, ", ") + " }}");
+			}
+		} else if (op == IRGPU_OP_SWIZZLE) {
+			string src = self.values.get(inst.operands.get(0));
+			if (ty.kind == IRGPU_TYPE_SCALAR) {
+				self.defVal(inst, src + ".v[" + Strings.fromInt(self.swizzleIndex(inst.text.substring(0, 1))) + "]");
+			} else {
+				Vector<string> parts = [];
+				for (int k = 0; k < inst.text.length; k++) {
+					parts.push(src + ".v[" + Strings.fromInt(self.swizzleIndex(inst.text.substring(k, 1))) + "]");
+				}
+				self.defVal(inst, "(" + self.ctype(ty) + "){{ " + Strings.join(parts, ", ") + " }}");
+			}
+		} else if (op == IRGPU_OP_MAT_MUL) {
+			self.emitMatMul(inst);
+		} else if (op == IRGPU_OP_BUILTIN) {
+			self.emitBuiltin(inst);
+		} else if (op == IRGPU_OP_CALL) {
+			Vector<string> args = [];
+			for o in inst.operands { args.push(self.values.get(o)); }
+			string callExpr = self.helperName(inst.index) + "(" + Strings.join(args, ", ") + ")";
+			if (inst.result != 0) { self.defVal(inst, callExpr); } else { self.line(callExpr + ";"); }
+		} else if (op == IRGPU_OP_TEXTURE_SIZE || op == IRGPU_OP_TEXTURE_LOAD || op == IRGPU_OP_TEXTURE_SAMPLE || op == IRGPU_OP_TEXTURE_SAMPLE_LEVEL) {
+			self.defVal(inst, "(" + self.ctype(ty) + "){0}");
+		} else if (op == IRGPU_OP_IF) {
+			self.line("if (" + self.values.get(inst.operands.get(0)) + ") {");
+			self.indent += 1;
+		} else if (op == IRGPU_OP_ELSE) {
+			self.indent -= 1;
+			self.line("} else {");
+			self.indent += 1;
+		} else if (op == IRGPU_OP_END_IF) {
+			self.indent -= 1;
+			self.line("}");
+		} else if (op == IRGPU_OP_LOOP) {
+			self.line("for (;;) {");
+			self.indent += 1;
+		} else if (op == IRGPU_OP_END_LOOP) {
+			self.indent -= 1;
+			self.line("}");
+		} else if (op == IRGPU_OP_BREAK || op == IRGPU_OP_SWITCH_BREAK) {
+			self.line("break;");
+		} else if (op == IRGPU_OP_CONTINUE) {
+			self.line("continue;");
+		} else if (op == IRGPU_OP_SWITCH) {
+			self.line("switch (" + self.values.get(inst.operands.get(0)) + ") {");
+			self.indent += 1;
+			self.caseOpen.push(false);
+		} else if (op == IRGPU_OP_CASE || op == IRGPU_OP_DEFAULT) {
+			if (self.caseOpen.length > 0 && self.caseOpen.last()) {
+				self.indent -= 1;
+				self.line("}");
+			}
+			if (op == IRGPU_OP_DEFAULT) {
+				self.line("default: {");
+			} else {
+				Vector<string> lbls = [];
+				for l in Strings.split(inst.text, ",") { lbls.push("case " + l.trim() + ":"); }
+				self.line(Strings.join(lbls, " ") + " {");
+			}
+			self.indent += 1;
+			if (self.caseOpen.length > 0) { self.caseOpen.set(self.caseOpen.length - 1, true); }
+		} else if (op == IRGPU_OP_END_SWITCH) {
+			if (self.caseOpen.length > 0) {
+				bool wasOpen = self.caseOpen.pop();
+				if (wasOpen) {
+					self.indent -= 1;
+					self.line("}");
+				}
+			}
+			self.indent -= 1;
+			self.line("}");
+		} else if (op == IRGPU_OP_RETURN) {
+			if (self.isEntry) {
+				if (inst.operands.length > 0) {
+					string v = self.values.get(inst.operands.get(0));
+					self.line("memcpy(__valueInOut, &" + v + ", sizeof " + v + ");");
+				}
+				self.line("return;");
+			} else {
+				if (inst.operands.length > 0) { self.line("return " + self.values.get(inst.operands.get(0)) + ";"); }
+				else { self.line("return;"); }
+			}
+		}
+	}
+
+	private int swizzleIndex(string ch) {
+		if (ch == "y" || ch == "g") { return 1; }
+		if (ch == "z" || ch == "b") { return 2; }
+		if (ch == "w" || ch == "a") { return 3; }
+		return 0;
+	}
+
+	private void emitBinary(IRGpuInstruction inst, string sym) {
+		IRGpuType ty = inst.type != null ? inst.type : IRGpuType(IRGPU_TYPE_SCALAR, IRGPU_SCALAR_FLOAT);
+		string a = self.values.get(inst.operands.get(0));
+		string b = self.values.get(inst.operands.get(1));
+		IRGpuType aty = self.types.get(inst.operands.get(0));
+		if (ty.kind == IRGPU_TYPE_VECTOR) {
+			Vector<string> parts = [];
+			for (int k = 0; k < ty.rows; k++) {
+				string ks = Strings.fromInt(k);
+				parts.push("(" + a + ".v[" + ks + "] " + sym + " " + b + ".v[" + ks + "])");
+			}
+			self.defVal(inst, "(" + self.ctype(ty) + "){{ " + Strings.join(parts, ", ") + " }}");
+		} else if (aty.kind == IRGPU_TYPE_VECTOR && ty.kind == IRGPU_TYPE_SCALAR) {
+			string comb = sym == "==" ? " && " : " || ";
+			Vector<string> parts = [];
+			for (int k = 0; k < aty.rows; k++) {
+				string ks = Strings.fromInt(k);
+				parts.push("(" + a + ".v[" + ks + "] " + sym + " " + b + ".v[" + ks + "])");
+			}
+			self.defVal(inst, "(" + Strings.join(parts, comb) + ")");
+		} else if (inst.op == IRGPU_OP_REM && (ty.scalar == IRGPU_SCALAR_FLOAT || ty.scalar == IRGPU_SCALAR_FLOAT16 || ty.scalar == IRGPU_SCALAR_BFLOAT16)) {
+			self.defVal(inst, "fmodf(" + a + ", " + b + ")");
+		} else {
+			self.defVal(inst, "(" + a + " " + sym + " " + b + ")");
+		}
+	}
+
+	private void emitMatMul(IRGpuInstruction inst) {
+		IRGpuType ty = inst.type != null ? inst.type : IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE);
+		string a = self.values.get(inst.operands.get(0));
+		string b = self.values.get(inst.operands.get(1));
+		IRGpuType aty = self.types.get(inst.operands.get(0));
+		IRGpuType bty = self.types.get(inst.operands.get(1));
+		string ct = self.ctype(ty);
+		if (ty.kind == IRGPU_TYPE_VECTOR && aty.kind == IRGPU_TYPE_MATRIX) {
+			Vector<string> elems = [];
+			for (int r = 0; r < aty.rows; r++) {
+				Vector<string> terms = [];
+				for (int c = 0; c < aty.columns; c++) {
+					terms.push("(" + a + ".c[" + Strings.fromInt(c) + "][" + Strings.fromInt(r) + "] * " + b + ".v[" + Strings.fromInt(c) + "])");
+				}
+				elems.push("(" + Strings.join(terms, " + ") + ")");
+			}
+			self.defVal(inst, "(" + ct + "){{ " + Strings.join(elems, ", ") + " }}");
+		} else if (ty.kind == IRGPU_TYPE_MATRIX) {
+			Vector<string> cols = [];
+			for (int c = 0; c < bty.columns; c++) {
+				Vector<string> rows = [];
+				for (int r = 0; r < aty.rows; r++) {
+					Vector<string> terms = [];
+					for (int k = 0; k < aty.columns; k++) {
+						terms.push("(" + a + ".c[" + Strings.fromInt(k) + "][" + Strings.fromInt(r) + "] * " + b + ".c[" + Strings.fromInt(c) + "][" + Strings.fromInt(k) + "])");
+					}
+					rows.push("(" + Strings.join(terms, " + ") + ")");
+				}
+				cols.push("{ " + Strings.join(rows, ", ") + " }");
+			}
+			self.defVal(inst, "(" + ct + "){{ " + Strings.join(cols, ", ") + " }}");
+		} else {
+			self.defVal(inst, "(" + ct + "){0}");
+		}
+	}
+
+	private string scalarBuiltin(string name, Vector<string> args, int scalar) {
+		bool isFloat = scalar == IRGPU_SCALAR_FLOAT || scalar == IRGPU_SCALAR_FLOAT16 || scalar == IRGPU_SCALAR_BFLOAT16;
+		if (name == "abs") { return isFloat ? "fabsf(" + args.get(0) + ")" : "(" + args.get(0) + " < 0 ? -" + args.get(0) + " : " + args.get(0) + ")"; }
+		if (name == "min") { return isFloat ? "fminf(" + args.get(0) + ", " + args.get(1) + ")" : "(" + args.get(0) + " < " + args.get(1) + " ? " + args.get(0) + " : " + args.get(1) + ")"; }
+		if (name == "max") { return isFloat ? "fmaxf(" + args.get(0) + ", " + args.get(1) + ")" : "(" + args.get(0) + " > " + args.get(1) + " ? " + args.get(0) + " : " + args.get(1) + ")"; }
+		if (name == "clamp") {
+			if (isFloat) { return "fminf(fmaxf(" + args.get(0) + ", " + args.get(1) + "), " + args.get(2) + ")"; }
+			return "(" + args.get(0) + " < " + args.get(1) + " ? " + args.get(1) + " : (" + args.get(0) + " > " + args.get(2) + " ? " + args.get(2) + " : " + args.get(0) + "))";
+		}
+		if (name == "saturate") { return "fminf(fmaxf(" + args.get(0) + ", 0.0f), 1.0f)"; }
+		if (name == "mix" || name == "lerp") { return "(" + args.get(0) + " + (" + args.get(1) + " - " + args.get(0) + ") * " + args.get(2) + ")"; }
+		if (name == "step") { return "(" + args.get(1) + " < " + args.get(0) + " ? 0.0f : 1.0f)"; }
+		if (name == "smoothstep") {
+			string t = "fminf(fmaxf((" + args.get(2) + " - " + args.get(0) + ") / (" + args.get(1) + " - " + args.get(0) + "), 0.0f), 1.0f)";
+			return "(" + t + " * " + t + " * (3.0f - 2.0f * " + t + "))";
+		}
+		if (name == "fract") { return "(" + args.get(0) + " - floorf(" + args.get(0) + "))"; }
+		if (name == "rsqrt") { return "(1.0f / sqrtf(" + args.get(0) + "))"; }
+		if (name == "sign") { return isFloat ? "(" + args.get(0) + " > 0.0f ? 1.0f : (" + args.get(0) + " < 0.0f ? -1.0f : 0.0f))" : "(" + args.get(0) + " > 0 ? 1 : (" + args.get(0) + " < 0 ? -1 : 0))"; }
+		if (name == "fma") { return "fmaf(" + args.get(0) + ", " + args.get(1) + ", " + args.get(2) + ")"; }
+		if (name == "pow") { return "powf(" + args.get(0) + ", " + args.get(1) + ")"; }
+		if (name == "atan2") { return "atan2f(" + args.get(0) + ", " + args.get(1) + ")"; }
+		if (name == "floor" || name == "ceil" || name == "round" || name == "trunc" || name == "sqrt" || name == "exp" || name == "exp2" || name == "log" || name == "log2" || name == "sin" || name == "cos" || name == "tan" || name == "asin" || name == "acos" || name == "atan" || name == "sinh" || name == "cosh" || name == "tanh") {
+			return name + "f(" + args.get(0) + ")";
+		}
+		return args.length > 0 ? args.get(0) : "0";
+	}
+
+	private void emitBuiltin(IRGpuInstruction inst) {
+		IRGpuType ty = inst.type != null ? inst.type : IRGpuType(IRGPU_TYPE_SCALAR, IRGPU_SCALAR_FLOAT);
+		string name = inst.text;
+		Vector<string> ops = [];
+		Vector<IRGpuType> otys = [];
+		for o in inst.operands {
+			ops.push(self.values.get(o));
+			otys.push(self.types.get(o));
+		}
+		if (name == "dot") {
+			Vector<string> parts = [];
+			for (int k = 0; k < otys.get(0).rows; k++) {
+				string ks = Strings.fromInt(k);
+				parts.push("(" + ops.get(0) + ".v[" + ks + "] * " + ops.get(1) + ".v[" + ks + "])");
+			}
+			self.defVal(inst, "(" + Strings.join(parts, " + ") + ")");
+			return;
+		}
+		if (name == "length") {
+			Vector<string> parts = [];
+			for (int k = 0; k < otys.get(0).rows; k++) {
+				string ks = Strings.fromInt(k);
+				parts.push("(" + ops.get(0) + ".v[" + ks + "] * " + ops.get(0) + ".v[" + ks + "])");
+			}
+			self.defVal(inst, "sqrtf(" + Strings.join(parts, " + ") + ")");
+			return;
+		}
+		if (name == "distance") {
+			Vector<string> parts = [];
+			for (int k = 0; k < otys.get(0).rows; k++) {
+				string ks = Strings.fromInt(k);
+				parts.push("((" + ops.get(0) + ".v[" + ks + "] - " + ops.get(1) + ".v[" + ks + "]) * (" + ops.get(0) + ".v[" + ks + "] - " + ops.get(1) + ".v[" + ks + "]))");
+			}
+			self.defVal(inst, "sqrtf(" + Strings.join(parts, " + ") + ")");
+			return;
+		}
+		if (name == "normalize") {
+			int n = otys.get(0).rows;
+			Vector<string> sq = [];
+			for (int k = 0; k < n; k++) {
+				string ks = Strings.fromInt(k);
+				sq.push("(" + ops.get(0) + ".v[" + ks + "] * " + ops.get(0) + ".v[" + ks + "])");
+			}
+			string ln = "__len_" + Strings.fromInt(inst.result);
+			self.line("float " + ln + " = sqrtf(" + Strings.join(sq, " + ") + ");");
+			Vector<string> elems = [];
+			for (int k = 0; k < n; k++) {
+				elems.push("(" + ln + " > 0.0f ? " + ops.get(0) + ".v[" + Strings.fromInt(k) + "] / " + ln + " : 0.0f)");
+			}
+			self.defVal(inst, "(" + self.ctype(ty) + "){{ " + Strings.join(elems, ", ") + " }}");
+			return;
+		}
+		if (name == "cross") {
+			string a = ops.get(0);
+			string b = ops.get(1);
+			self.defVal(inst, "(" + self.ctype(ty) + "){{ (" + a + ".v[1]*" + b + ".v[2] - " + a + ".v[2]*" + b + ".v[1]), (" + a + ".v[2]*" + b + ".v[0] - " + a + ".v[0]*" + b + ".v[2]), (" + a + ".v[0]*" + b + ".v[1] - " + a + ".v[1]*" + b + ".v[0]) }}");
+			return;
+		}
+		if (name == "pack4x8unorm") {
+			string v = ops.get(0);
+			Vector<string> parts = [];
+			for (int k = 0; k < 4; k++) {
+				parts.push("(((uint32_t)roundf(fminf(fmaxf(" + v + ".v[" + Strings.fromInt(k) + "], 0.0f), 1.0f) * 255.0f)) << " + Strings.fromInt(k * 8) + "u)");
+			}
+			self.defVal(inst, "(" + Strings.join(parts, " | ") + ")");
+			return;
+		}
+		if (name == "unpack4x8unorm") {
+			string u = ops.get(0);
+			Vector<string> parts = [];
+			for (int k = 0; k < 4; k++) {
+				parts.push("(((float)((" + u + " >> " + Strings.fromInt(k * 8) + "u) & 0xFFu)) / 255.0f)");
+			}
+			self.defVal(inst, "(" + self.ctype(ty) + "){{ " + Strings.join(parts, ", ") + " }}");
+			return;
+		}
+		if (ty.kind == IRGPU_TYPE_VECTOR) {
+			Vector<string> elems = [];
+			for (int k = 0; k < ty.rows; k++) {
+				Vector<string> cargs = [];
+				for (int j = 0; j < ops.length; j++) {
+					cargs.push(otys.get(j).kind == IRGPU_TYPE_VECTOR ? ops.get(j) + ".v[" + Strings.fromInt(k) + "]" : ops.get(j));
+				}
+				elems.push(self.scalarBuiltin(name, cargs, ty.scalar));
+			}
+			self.defVal(inst, "(" + self.ctype(ty) + "){{ " + Strings.join(elems, ", ") + " }}");
+		} else {
+			self.defVal(inst, self.scalarBuiltin(name, ops, ty.scalar));
+		}
+	}
+}

@@ -63,6 +63,7 @@
 #include <stdatomic.h>
 
 #include "../../../runtime/gpu/btrc_gpu_driver.h"
+#include "../../../runtime/gpu/btrc_gpu_spirv_fuse.h"
 
 /* ------------------------------------------------------------------ */
 /* Records                                                             */
@@ -1730,6 +1731,8 @@ static void bvk_object_unuse(BvkObject* object) {
 /* The table                                                           */
 /* ------------------------------------------------------------------ */
 
+static BtrcGpuPipeline* bvk_fused_pipeline_create(BtrcGpuDevice* device, const BtrcGpuFusedDescriptor* desc, BtrcGpuError* error);
+
 static const BtrcGpuDriver bvk_driver = {
     .abi = BTRC_GPU_DRIVER_ABI,
     .backend = BTRC_GPU_BACKEND_VULKAN,
@@ -1781,6 +1784,58 @@ static const BtrcGpuDriver bvk_driver = {
     .surface_discard = bvk_surface_discard,
     .surface_destroy = bvk_surface_destroy,
     .blas_gemm = NULL,
+    .fused_pipeline_create = bvk_fused_pipeline_create,
 };
+
+
+static BtrcGpuPipeline* bvk_fused_pipeline_create(BtrcGpuDevice* device, const BtrcGpuFusedDescriptor* desc, BtrcGpuError* error) {
+    uint32_t* words = NULL;
+    size_t wordCount = 0u;
+    if (!btrc_gpu_spirv_fuse(desc, &words, &wordCount, error)) {
+        return NULL;
+    }
+    bool isPixels = desc->dispatchShape == BTRC_GPU_DISPATCH_PIXELS;
+    BtrcGpuBindingDescriptor bindings[BTRC_GPU_MAX_BINDING_SLOTS];
+    uint32_t bindingCount = 0u;
+    memset(bindings, 0, sizeof bindings);
+    bindings[bindingCount].slot = 1u;
+    bindings[bindingCount].kind = isPixels ? BTRC_GPU_BINDING_TEXTURE : BTRC_GPU_BINDING_BUFFER;
+    bindings[bindingCount].access = BTRC_GPU_ACCESS_READ;
+    bindingCount++;
+    bindings[bindingCount].slot = 2u;
+    bindings[bindingCount].kind = isPixels ? BTRC_GPU_BINDING_STORAGE_TEXTURE : BTRC_GPU_BINDING_BUFFER;
+    bindings[bindingCount].access = isPixels ? BTRC_GPU_ACCESS_WRITE : BTRC_GPU_ACCESS_READ_WRITE;
+    bindingCount++;
+    for (uint32_t i = 0u; i < desc->stageCount; i++) {
+        const BtrcGpuShaderDescriptor* st = desc->stages[i];
+        for (uint32_t b = 0u; b < st->bindingCount && bindingCount < BTRC_GPU_MAX_BINDING_SLOTS; b++) {
+            bindings[bindingCount] = st->bindings[b];
+            bindings[bindingCount].slot = desc->resourceBases[i] + b;
+                    bindingCount++;
+        }
+    }
+    BtrcGpuShaderPayload payload = {
+        .format = BTRC_GPU_PAYLOAD_SPIRV,
+        .data = (const uint8_t*)words,
+        .size = (uint64_t)(wordCount * sizeof(uint32_t)),
+    };
+    BtrcGpuShaderDescriptor synth;
+    memset(&synth, 0, sizeof synth);
+    synth.abi = BTRC_GPU_DRIVER_ABI;
+    synth.stage = BTRC_GPU_STAGE_COMPUTE;
+    synth.name = "btrc_fused_main";
+    synth.payloads = &payload;
+    synth.payloadCount = 1u;
+    synth.bindings = bindings;
+    synth.bindingCount = bindingCount;
+    synth.uniformSize = desc->totalUniformSize;
+    synth.dispatchShape = desc->dispatchShape;
+    synth.workgroupSize[0] = isPixels ? 8u : 64u;
+    synth.workgroupSize[1] = isPixels ? 8u : 1u;
+    synth.workgroupSize[2] = 1u;
+    BtrcGpuPipeline* pipe = bvk_compute_pipeline_create(device, &synth, error);
+    free(words);
+    return pipe;
+}
 
 const BtrcGpuDriver* btrc_gpu_vulkan_driver(void) { return &bvk_driver; }

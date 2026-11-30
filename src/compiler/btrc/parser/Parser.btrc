@@ -2055,7 +2055,7 @@ class Parser {
 		if (!self.check("AT_GPU")) { return null; }
 		Token at = self.advance();
 		Token word = self.peek();
-		if (word.type != "IDENT" || (word.value != "compute" && word.value != "vertex" && word.value != "pixel")) {
+		if (word.type != "IDENT" || (word.value != "compute" && word.value != "vertex" && word.value != "pixel" && word.value != "stage")) {
 			self.failAt(Parser.gpuStageRequiredMessage(), at);
 			return null;
 		}

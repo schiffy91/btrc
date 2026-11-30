@@ -1246,7 +1246,13 @@ class CEmitter:
                 self._line(f"{{{buffer.stride}u, {step}}},")
             self._indent -= 1
             self._line("};")
-        compute = entry.stage == IRGpuStage.COMPUTE
+        is_stage = entry.stage in (IRGpuStage.POINTWISE, IRGpuStage.ELEMENT)
+        if is_stage:
+            from src.compiler.python.backend.gpu_cpu_c_emitter import GpuCpuStageCEmitter
+
+            for cpu_line in GpuCpuStageCEmitter.emit(module, entry):
+                self._line(cpu_line)
+        compute = entry.stage in (IRGpuStage.COMPUTE, IRGpuStage.POINTWISE, IRGpuStage.ELEMENT)
         workgroup = entry.workgroup_size if compute else (0, 0, 0)
         colors = sum(1 for field in entry.outputs if field.role == IRGpuInterfaceRole.COLOR)
         members = [
@@ -1269,6 +1275,13 @@ class CEmitter:
             ("colorTargetCount", f"{colors if entry.stage == IRGpuStage.PIXEL else 0}u"),
             ("reserved", "0u"),
         ]
+        if is_stage:
+            members.extend(
+                [
+                    ("cpuEval", f"{name}__cpu"),
+                    ("elementByteSize", f"{descriptor.element_byte_size}u"),
+                ]
+            )
         if entry.specializations:
             types = ", ".join("BTRC_GPU_SPECIALIZE_" + slot.type.scalar.value.upper() for slot in entry.specializations)
             self._line(f"static const uint32_t {name}__specializations[] = {{{types}}};")

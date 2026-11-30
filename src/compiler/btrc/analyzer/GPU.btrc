@@ -1167,6 +1167,7 @@ class GpuAnalyzer {
 		if (!entry.valid) { return entry; }
 		if (stage == "compute") { self.checkCompute(entry, declaration); }
 		else if (stage == "vertex") { self.checkVertex(entry, declaration); }
+		else if (stage == "stage") { self.checkStage(entry, declaration); }
 		else { self.checkPixel(entry, declaration); }
 		return entry;
 	}
@@ -1479,6 +1480,57 @@ class GpuAnalyzer {
 		entry.outputType = output;
 	}
 
+	private void checkStage(GpuEntryInfo entry, Node declaration) {
+		if (entry.params.length < 2) {
+			self.entryError(entry.name, "a '@gpu stage' entry requires a PixelCoordinate or ElementIndex first parameter and a value second parameter", declaration);
+			entry.valid = false;
+			return;
+		}
+		GpuParameter first = entry.params.get(0);
+		int contexts = 0;
+		bool badRole = false;
+		for parameter in entry.params {
+			if (parameter.role == "context") { contexts++; }
+			if (parameter.role == "input" || parameter.role == "shared") { badRole = true; }
+		}
+		if (first.role != "context" || (first.resource != "PixelCoordinate" && first.resource != "ElementIndex") || contexts != 1) {
+			self.entryError(entry.name, "the first parameter of a '@gpu stage' entry must be PixelCoordinate or ElementIndex", declaration);
+			entry.valid = false;
+			return;
+		}
+		if (badRole) {
+			self.entryError(entry.name, "'@vertex_input' and 'SharedMemory' are not allowed in a '@gpu stage' entry", declaration);
+			entry.valid = false;
+			return;
+		}
+		GpuParameter second = entry.params.get(1);
+		if (second.role != "uniform") {
+			self.entryError(entry.name, "the second parameter of a '@gpu stage' entry must be its input value", declaration);
+			entry.valid = false;
+			return;
+		}
+		entry.context = first.resource;
+		entry.shape = first.resource == "PixelCoordinate" ? "pixels" : "elements";
+		if (first.resource == "PixelCoordinate") {
+			entry.workgroupX = 8; entry.workgroupY = 8; entry.workgroupZ = 1;
+		} else {
+			entry.workgroupX = 64; entry.workgroupY = 1; entry.workgroupZ = 1;
+		}
+		if (first.resource == "PixelCoordinate" && second.type != GpuType.vectorOf("f32", 4)) {
+			self.entryError(entry.name, f"a PixelCoordinate '@gpu stage' second parameter must be 'Float4', got '{second.typeText}'", declaration);
+			entry.valid = false;
+			return;
+		}
+		GpuType? output = self.plainValueType(declaration.returnType);
+		if (output == null || output != second.type) {
+			self.entryError(entry.name, f"a '@gpu stage' entry must return the same type as its second parameter ('{second.typeText}')", declaration);
+			entry.valid = false;
+			return;
+		}
+		second.role = "input";
+		entry.outputType = output;
+	}
+
 	/* Number the binding slots and build the uniform block (section 2.8). */
 	private void finishEntry(GpuEntryInfo entry) {
 		GpuFunctionInfo? found = entry.functionInfo;
@@ -1489,7 +1541,7 @@ class GpuAnalyzer {
 		GpuFunctionInfo typed = found;
 		GpuStructInfo block = GpuStructInfo(typed.name + "_GpuUniforms", entry.cName + "__GpuUniforms");
 		block.compilerMade = true;
-		if (entry.stage == "compute") { block.fields.push(GpuFieldLayout("btrc_dispatch", "btrc_dispatch", GpuType.arrayOf(GpuType.uintType(), 4))); }
+		if (entry.stage == "compute" || entry.stage == "stage") { block.fields.push(GpuFieldLayout("btrc_dispatch", "btrc_dispatch", GpuType.arrayOf(GpuType.uintType(), 4))); }
 		for parameter in entry.params {
 			if (parameter.needsLength()) {
 				parameter.lengthField = block.fields.length;
@@ -1683,7 +1735,7 @@ class GpuBodyTyper {
 			}
 		}
 		if (entry.stage == "vertex") { info.returnType = GpuType.structOf(self.analyzer.program.structs.get(entry.interfaceStruct).name); }
-		else if (entry.stage == "pixel") { info.returnType = entry.outputType; }
+		else if (entry.stage == "pixel" || entry.stage == "stage") { info.returnType = entry.outputType; }
 		self.useStruct(info.returnType);
 		GpuNode body = self.block(entry.declaration.bodyNode, true);
 		info.body = body;
@@ -3486,7 +3538,8 @@ class GpuTypedCalls {
 	class int shaderParameter(Vector<Node> params) {
 		for (int position = 0; position + 1 < params.length; position++) {
 			Node type = params.get(position).type;
-			if (GpuCallTypes.shaderStage(type) == "compute" || (type != null && type.base == GpuCallTypes.renderPipeline())) { return position; }
+			string st = GpuCallTypes.shaderStage(type);
+			if (st == "compute" || st == "stage" || (type != null && type.base == GpuCallTypes.renderPipeline())) { return position; }
 		}
 		return -1;
 	}
@@ -3503,7 +3556,8 @@ class GpuTypedCalls {
 			FeDiagnosticSources.fail(f"'{callee}' declares GPUArguments but neither a GPUComputeShader nor a GPURenderPipeline parameter", call.line, call.col);
 			return;
 		}
-		string form = GpuCallTypes.shaderStage(params.get(position).type) == "compute" ? "compute" : "render";
+		string stForm = GpuCallTypes.shaderStage(params.get(position).type);
+		string form = (stForm == "compute" || stForm == "stage") ? stForm : "render";
 		GpuPendingCall pending = GpuPendingCall(call, form, params.length - 1);
 		if (position < arguments.length) {
 			pending.shader = arguments.get(position).node;
@@ -3596,12 +3650,13 @@ class GpuTypedCalls {
 		Vector<GpuEntryInfo> entries = [];
 		Vector<GpuCallParameter> parameters = [];
 		string title = "";
-		if (pending.form == "compute") {
+		if (pending.form == "compute" || pending.form == "stage") {
 			Map<string, Node> noLocals = {};
 			string key = self.entryKey(shader, noLocals);
 			GpuEntryInfo? entry = key.isEmpty() ? null : analyzer.program.entry(key);
-			if (entry == null || entry.stage != "compute") {
-				analyzer.error("the kernel of a typed GPU call must be the name of a '@gpu compute' function", site);
+			if (entry == null || entry.stage != pending.form) {
+				string noun = pending.form == "compute" ? "kernel" : "stage";
+				analyzer.error(f"the {noun} of a typed GPU call must be the name of a '@gpu {pending.form}' function", site);
 				return null;
 			}
 			if (!entry.valid) { return null; }

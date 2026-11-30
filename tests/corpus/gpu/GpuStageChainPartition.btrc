@@ -1,0 +1,31 @@
+import Library.GPU.GPUStageChain;
+
+@gpu stage Float4 gainStage(PixelCoordinate p, Float4 color, float gain) {
+	return Float4(color.x * gain, color.y * gain, color.z * gain, color.w);
+}
+
+@gpu stage Float4 liftStage(PixelCoordinate p, Float4 color, float lift) {
+	return Float4(color.x + lift, color.y + lift, color.z + lift, color.w);
+}
+
+@gpu compute void noopKernel(PixelCoordinate p, float dummy) {
+	float x = dummy + (float)p.column;
+	if (x < -1000000.0f) { return; }
+}
+
+int main() {
+	var chain = GPUStageChain.image(null);
+	chain.thenStage(gainStage, 2.0f);
+	chain.thenStage(liftStage, 0.25f);
+	int pureSegments = chain.segmentCount();
+
+	chain.thenCompute2D(noopKernel, 1.0f);
+	chain.thenStage(gainStage, 0.5f);
+	chain.thenStage(liftStage, 0.1f);
+	int splitSegments = chain.segmentCount();
+
+	chain.reset();
+	int resetSegments = chain.segmentCount();
+	printf("pure=%d split=%d reset=%d\n", pureSegments, splitSegments, resetSegments);
+	return 0;
+}

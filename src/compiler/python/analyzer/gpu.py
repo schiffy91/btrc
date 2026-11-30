@@ -878,6 +878,8 @@ class GpuAnalyzer:
             self._check_compute(entry, declaration)
         elif stage == "vertex":
             self._check_vertex(entry, declaration)
+        elif stage == "stage":
+            self._check_stage(entry, declaration)
         else:
             self._check_pixel(entry, declaration)
         return entry
@@ -1157,6 +1159,72 @@ class GpuAnalyzer:
             return
         entry.output_type = output
 
+    def _check_stage(self, entry: GpuEntryInfo, declaration) -> None:
+        if len(entry.params) < 2:
+            self.entry_error(
+                entry.name,
+                "a '@gpu stage' entry requires a PixelCoordinate or ElementIndex first parameter and a value second parameter",
+                declaration,
+            )
+            entry.valid = False
+            return
+        first = entry.params[0]
+        contexts = [parameter for parameter in entry.params if parameter.role == "context"]
+        if first.role != "context" or first.resource not in ("PixelCoordinate", "ElementIndex") or len(contexts) != 1:
+            self.entry_error(
+                entry.name,
+                "the first parameter of a '@gpu stage' entry must be PixelCoordinate or ElementIndex",
+                declaration,
+            )
+            entry.valid = False
+            return
+        if any(parameter.role in ("input", "shared") for parameter in entry.params):
+            self.entry_error(
+                entry.name,
+                "'@vertex_input' and 'SharedMemory' are not allowed in a '@gpu stage' entry",
+                declaration,
+            )
+            entry.valid = False
+            return
+        second = entry.params[1]
+        if second.role != "uniform" or second.type is None:
+            self.entry_error(
+                entry.name,
+                "the second parameter of a '@gpu stage' entry must be its input value (Float4 for PixelCoordinate, or a GPU value type for ElementIndex)",
+                declaration,
+            )
+            entry.valid = False
+            return
+        entry.context = first.resource
+        entry.shape = "pixels" if first.resource == "PixelCoordinate" else "elements"
+        entry.workgroup = (8, 8, 1) if first.resource == "PixelCoordinate" else (64, 1, 1)
+        float4 = GpuType.vector_of("f32", 4)
+        if first.resource == "PixelCoordinate" and second.type != float4:
+            self.entry_error(
+                entry.name,
+                f"a PixelCoordinate '@gpu stage' second parameter must be 'Float4', got '{second.type_text}'",
+                declaration,
+            )
+            entry.valid = False
+            return
+        ret_type = declaration.return_type
+        reason = self.non_gpu_reason(ret_type) if ret_type is not None else "void"
+        if reason == "double":
+            self.entry_error(entry.name, "'double' is not a GPU type; use 'float'", declaration)
+            entry.valid = False
+            return
+        output = None if reason else self.value_type(ret_type)
+        if output is None or output != second.type:
+            self.entry_error(
+                entry.name,
+                f"a '@gpu stage' entry must return the same type as its second parameter ('{second.type_text}')",
+                declaration,
+            )
+            entry.valid = False
+            return
+        second.role = "input"
+        entry.output_type = output
+
     def _finish_entry(self, entry: GpuEntryInfo) -> None:
         """Number the binding slots and build the uniform block (section 2.8)."""
         function = entry.function
@@ -1166,7 +1234,7 @@ class GpuAnalyzer:
         block = GpuStructInfo(
             name=f"{function.name}_GpuUniforms", c_name=f"{entry.c_name}__GpuUniforms", compiler_made=True
         )
-        if entry.stage == "compute":
+        if entry.stage in ("compute", "stage"):
             block.fields.append(GpuFieldLayout("btrc_dispatch", "btrc_dispatch", GpuType.array_of(GpuType.UINT, 4)))
         for parameter in entry.params:
             if parameter.needs_length:
@@ -1375,7 +1443,7 @@ class GpuBodyTyper:
                 self.use_struct(parameter.type)
         if entry.stage == "vertex":
             info.return_type = GpuType.struct_of(self.analyzer.program.structs[entry.interface_struct].name)
-        elif entry.stage == "pixel":
+        elif entry.stage in ("pixel", "stage"):
             info.return_type = entry.output_type
         self.use_struct(info.return_type)
         info.body = self.block(entry.declaration.body, new_scope=True)
@@ -2889,8 +2957,9 @@ class GpuTypedCalls:
     def shader_parameter(self, params) -> tuple[int, str]:
         """The position and form ("compute" or "render") of the callee's shader parameter."""
         for position, parameter in enumerate(params[:-1]):
-            if GpuCallTypes.shader_stage(parameter.type) == "compute":
-                return position, "compute"
+            stage = GpuCallTypes.shader_stage(parameter.type)
+            if stage in ("compute", "stage"):
+                return position, stage
             if parameter.type is not None and parameter.type.base == GpuCallTypes.render_pipeline():
                 return position, "render"
         return -1, ""
@@ -2998,12 +3067,13 @@ class GpuTypedCalls:
         return False
 
     def _check_call(self, pending: GpuPendingCall) -> GpuTypedCallPlan | None:
-        if pending.form == "compute":
+        if pending.form in ("compute", "stage"):
             key = self.entry_key(pending.shader) if pending.shader is not None else None
             entry = self._entry(key) if key is not None else None
-            if entry is None or entry.stage != "compute":
+            if entry is None or entry.stage != pending.form:
+                noun = "kernel" if pending.form == "compute" else "stage"
                 self.analyzer.error(
-                    "the kernel of a typed GPU call must be the name of a '@gpu compute' function",
+                    f"the {noun} of a typed GPU call must be the name of a '@gpu {pending.form}' function",
                     pending.shader if pending.shader is not None else pending.call,
                 )
                 return None
