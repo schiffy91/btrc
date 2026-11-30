@@ -657,8 +657,21 @@ class IROptimizer:
                 ]
                 module.gpu_includes = []
 
+    _GPU_DRIVER_RECORDS = (
+        "BtrcGpuShaderDescriptor",
+        "BtrcGpuArguments",
+        "BtrcGpuBoundResource",
+        "BtrcGpuShaderPayload",
+        "BtrcGpuBindingDescriptor",
+        "BTRC_GPU_STAGE_",
+    )
+
+    @classmethod
+    def _spells_gpu_driver_record(cls, text: str) -> bool:
+        return any(name in text for name in cls._GPU_DRIVER_RECORDS)
+
     def _names_gpu_driver_records(self) -> bool:
-        """Whether surviving code still spells a type or record of btrc_gpu_driver.h."""
+        """Whether surviving code still spells a compiler-owned record of btrc_gpu_driver.h."""
         module = self._module
         for root in (
             *module.function_defs,
@@ -671,11 +684,11 @@ class IROptimizer:
             *module.objective_c_classes,
         ):
             for node in IRNode.walk_value(root):
-                if isinstance(node, CType) and ("BtrcGpu" in node.text or "BTRC_GPU_" in node.text):
+                if isinstance(node, CType) and self._spells_gpu_driver_record(node.text):
                     return True
-                if isinstance(node, IRLiteral) and "BTRC_GPU_" in node.text:
+                if isinstance(node, IRLiteral) and "BTRC_GPU_STAGE_" in node.text:
                     return True
-        return any("BtrcGpu" in helper.c_source for helper in module.helper_decls)
+        return any(self._spells_gpu_driver_record(helper.c_source) for helper in module.helper_decls)
 
     @staticmethod
     def renumbered_gpu_module(gpu: IRGpuModule, entries: list[IRGpuEntry]) -> IRGpuModule:
@@ -903,8 +916,59 @@ class IROptimizer:
                 worklist.append(key)
         # The lock-free proofs guard `_Atomic` types the output still spells;
         # an Atomic<T> that only a pruned declaration used needs none.
-        atomic_pattern = self._identifier_pattern({"_Atomic"})
-        atomic_uses: set[str] = set()
+        atomic_payloads = self._surviving_atomic_payloads(declarations, keep)
+        surviving_proofs = [
+            key for key in proofs if self._atomic_proof_needed(declarations[key], atomic_payloads)
+        ]
+        surviving_proof_set = set(surviving_proofs)
+        surviving_proof_names = {
+            declarations[key].values[0].name: declarations[key] for key in surviving_proofs
+        }
+        for kind, field_name in _DECLARATION_GROUPS:
+            values = getattr(self._module, field_name)
+            if field_name == "enum_defs":
+                sorted_proofs = [surviving_proof_names[name] for name in sorted(surviving_proof_names)]
+                others = [
+                    value
+                    for index, value in enumerate(values)
+                    if (kind, index) in keep and (kind, index) not in surviving_proof_set
+                ]
+                setattr(self._module, field_name, [*sorted_proofs, *others])
+            else:
+                setattr(
+                    self._module,
+                    field_name,
+                    [value for index, value in enumerate(values) if (kind, index) in keep],
+                )
+
+    @staticmethod
+    def _extract_atomic_payloads(text: str, out: set[str]) -> None:
+        start = 0
+        marker = "_Atomic("
+        while True:
+            pos = text.find(marker, start)
+            if pos < 0:
+                return
+            pos += len(marker)
+            depth = 1
+            end = pos
+            while end < len(text) and depth > 0:
+                ch = text[end]
+                if ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                end += 1
+            if depth == 0:
+                out.add(text[pos : end - 1].strip())
+            start = end
+
+    def _surviving_atomic_payloads(
+        self,
+        declarations: dict[DeclarationKey, object],
+        keep: set[DeclarationKey],
+    ) -> set[str]:
+        payloads: set[str] = set()
         for root in (
             *self._module.function_defs,
             *self._module.global_decls,
@@ -912,16 +976,45 @@ class IROptimizer:
             *self._module.objective_c_classes,
             *(declarations[key] for key in keep),
         ):
-            self._collect_c_type_references(root, atomic_pattern, atomic_uses)
-        if atomic_uses:
-            keep.update(proofs)
-        for kind, field_name in _DECLARATION_GROUPS:
-            values = getattr(self._module, field_name)
-            setattr(
-                self._module,
-                field_name,
-                [value for index, value in enumerate(values) if (kind, index) in keep],
-            )
+            for node in IRNode.walk_value(root):
+                if isinstance(node, CType):
+                    self._extract_atomic_payloads(node.text, payloads)
+        return payloads
+
+    @staticmethod
+    def _atomic_proof_needed(declaration: IREnumDef, payloads: set[str]) -> bool:
+        if not payloads or not declaration.values:
+            return False
+        value = declaration.values[0]
+        symbol = value.name.removeprefix("__btrc_atomic_lock_free_")
+        macro = ""
+        if isinstance(value.value, IRNode):
+            for node in IRNode.walk_value(value.value):
+                if isinstance(node, IRVar) and node.name.startswith("ATOMIC_"):
+                    macro = node.name
+                    break
+        if macro == "ATOMIC_BOOL_LOCK_FREE":
+            return "bool" in payloads
+        if macro == "ATOMIC_INT_LOCK_FREE":
+            if symbol in {"btrc_Atomic_uint", "btrc_Atomic_unsigned"} or (
+                symbol.startswith("btrc_ZQg") and "756e7369676e6564" in symbol
+            ):
+                return bool(payloads & {"unsigned int", "unsigned", "uint"})
+            if symbol in {"btrc_Atomic_int", "btrc_Atomic_signed"} or (
+                symbol.startswith("btrc_ZQg") and ("696e74" in symbol or "7369676e6564" in symbol)
+            ):
+                return bool(payloads & {"int", "signed", "signed int"})
+            alias = symbol.removeprefix("btrc_Atomic_")
+            return alias in payloads or bool(payloads & {"int", "unsigned int", "signed", "unsigned", "signed int"})
+        if macro == "ATOMIC_POINTER_LOCK_FREE":
+            pointer_payloads = [item for item in payloads if item.endswith("*")]
+            if not pointer_payloads:
+                return False
+            if symbol.startswith("btrc_Atomic_"):
+                base = symbol.removeprefix("btrc_Atomic_").split("_", 1)[0]
+                return any(base in item or (base == "uint" and "unsigned int" in item) for item in pointer_payloads)
+            return True
+        return bool(payloads)
 
     def _reachable_type_declarations(self) -> dict[DeclarationKey, object]:
         return {

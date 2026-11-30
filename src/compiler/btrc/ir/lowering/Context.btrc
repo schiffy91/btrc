@@ -380,7 +380,7 @@ class LoweringContext {
 		}
 	}
 
-	public OwnershipOperandEnvironment ownershipEnvironment(Map<string, Node> variableTypes) { return OwnershipOperandEnvironment(variableTypes, self.activeTypeMap, self.genericBody || self.callDefaultTypeDepth > 0, self.callDefaultTypeDepth > 0, self.currentPropertyBacking); }
+	public OwnershipOperandEnvironment ownershipEnvironment(Map<string, Node> variableTypes) { return OwnershipOperandEnvironment(variableTypes, self.activeTypeMap, self.sourceLexicalBindings, self.genericBody || self.callDefaultTypeDepth > 0, self.callDefaultTypeDepth > 0, self.currentPropertyBacking); }
 
 	public void referenceHelper(string name) { self.helperReferences.put(name, true); }
 

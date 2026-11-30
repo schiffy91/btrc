@@ -1003,6 +1003,9 @@ class ExpressionLowerer:
             arguments.append(self._span_extent(plan.source.args[0], provenance))
         call = self._calls.materialize(plan, lowered_callee, lowered_receiver, arguments)
         call = self._calls.materialize_requested_hosted_result(plan.source, call)
+        if result_type is None:
+            # An untyped call is a foreign function's: no frame waits under it.
+            self._cleanup_scope.contain(call)
         return self._call_boundary.materialize(
             evaluation,
             call,

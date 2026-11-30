@@ -1538,6 +1538,19 @@ class ExpressionValidator {
 		}
 	}
 
+	private void recordContextualCollectionType(Node expression, Node expected) {
+		Node literalType = expected;
+		if (!expected.isArray) {
+			Node normalized = Node();
+			normalized.kind = NK_TYPE_EXPR;
+			normalized.base = expected.base;
+			normalized.genericArgsStorage = expected.genericArgs();
+			literalType = normalized;
+		}
+		self.state.analyzed.recordGenericConstructorType(expression, literalType);
+		self.expressionTypes.forgetMemoizedType(expression);
+	}
+
 	public void contextualizeGenericConstructor(Node? expected, Node? expression, Map<string, Node> variables) {
 		if (expected == null || expression == null) { return; }
 		Node? resolved = SemanticTypeSystem.resolveOuterTypedefType(expected, self.state.analyzed.typedefTable);
@@ -1550,6 +1563,7 @@ class ExpressionValidator {
 		}
 		if (expression.kind == NK_MAP_LITERAL && concrete.base == "Map" && concrete.genericArgs().length == 2) {
 			self.markContextualLiteral(expression);
+			self.recordContextualCollectionType(expression, concrete);
 			int entryIndex = 0;
 			while (entryIndex < expression.entries().length) {
 				Node entry = expression.entries().get(entryIndex);
@@ -1563,6 +1577,7 @@ class ExpressionValidator {
 		if (aggregate) {
 			if (concrete.isArray) {
 				self.markContextualLiteral(expression);
+				if (expression.kind == NK_LIST_LITERAL) { self.recordContextualCollectionType(expression, concrete); }
 				Node elementType = TypeShape.withoutOuterArray(concrete);
 				self.contextualizeGenericElements(elementType, expression.elements(), variables);
 				return;
@@ -1577,7 +1592,14 @@ class ExpressionValidator {
 			}
 			if (concrete.genericArgs().length == 1 && (concrete.base == "Array" || concrete.base == "List" || concrete.base == "Set" || concrete.base == "Vector")) {
 				self.markContextualLiteral(expression);
+				if (expression.kind == NK_LIST_LITERAL || (expression.kind == NK_BRACE_INITIALIZER && expression.elements().length == 0)) {
+					self.recordContextualCollectionType(expression, concrete);
+				}
 				self.contextualizeGenericElements(concrete.genericArgs().get(0), expression.elements(), variables);
+				return;
+			}
+			if (expression.kind == NK_BRACE_INITIALIZER && expression.elements().length == 0 && concrete.base == "Map" && concrete.genericArgs().length == 2) {
+				self.recordContextualCollectionType(expression, concrete);
 				return;
 			}
 			if (self.state.analyzed.structTable.has(concrete.base)) {
