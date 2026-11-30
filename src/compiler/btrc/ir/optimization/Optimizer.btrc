@@ -1469,6 +1469,71 @@ class IROptimizer {
 		}
 	}
 
+	private Vector<string> sortTemporaries(Vector<string> order, Map<string, int> temporaries) {
+		int count = order.length;
+		if (count <= 1) { return order; }
+		Vector<string> srcNames = [];
+		Vector<string> dstNames = [];
+		Vector<int> srcNumbers = [];
+		Vector<int> dstNumbers = [];
+		int index = 0;
+		while (index < count) {
+			string name = order.get(index);
+			int number = temporaries.get(name);
+			srcNames.push(name);
+			dstNames.push(name);
+			srcNumbers.push(number);
+			dstNumbers.push(number);
+			index = index + 1;
+		}
+		int width = 1;
+		while (width < count) {
+			int left = 0;
+			while (left < count) {
+				int mid = left + width;
+				if (mid > count) { mid = count; }
+				int right = mid + width;
+				if (right > count) { right = count; }
+				int leftIndex = left;
+				int rightIndex = mid;
+				int outIndex = left;
+				while (leftIndex < mid && rightIndex < right) {
+					if (srcNumbers.get(leftIndex) <= srcNumbers.get(rightIndex)) {
+						dstNames.set(outIndex, srcNames.get(leftIndex));
+						dstNumbers.set(outIndex, srcNumbers.get(leftIndex));
+						leftIndex = leftIndex + 1;
+					} else {
+						dstNames.set(outIndex, srcNames.get(rightIndex));
+						dstNumbers.set(outIndex, srcNumbers.get(rightIndex));
+						rightIndex = rightIndex + 1;
+					}
+					outIndex = outIndex + 1;
+				}
+				while (leftIndex < mid) {
+					dstNames.set(outIndex, srcNames.get(leftIndex));
+					dstNumbers.set(outIndex, srcNumbers.get(leftIndex));
+					leftIndex = leftIndex + 1;
+					outIndex = outIndex + 1;
+				}
+				while (rightIndex < right) {
+					dstNames.set(outIndex, srcNames.get(rightIndex));
+					dstNumbers.set(outIndex, srcNumbers.get(rightIndex));
+					rightIndex = rightIndex + 1;
+					outIndex = outIndex + 1;
+				}
+				left = right;
+			}
+			Vector<string> nextNames = srcNames;
+			srcNames = dstNames;
+			dstNames = nextNames;
+			Vector<int> nextNumbers = srcNumbers;
+			srcNumbers = dstNumbers;
+			dstNumbers = nextNumbers;
+			width = width * 2;
+		}
+		return srcNames;
+	}
+
 	/* `owner` is the function whose error exit and error state name a label
 	 * and a local of `body`; null for a body that has neither. */
 	private void renumberBody(Vector<IRParam> params, IRNode? body, Map<string, bool> generated, IRFunction? owner) {
@@ -1478,13 +1543,8 @@ class IROptimizer {
 		for parameter in params { occupied.put(parameter.name, true); }
 		self.collectTemporaryNames(body, generated, temporaries, order, occupied);
 		if (order.length == 0) { return; }
-		/* Stable insertion sort by the allocation counter. */
-		Vector<string> sorted = [];
-		for name in order {
-			int position = sorted.length;
-			while (position > 0 && temporaries.get(sorted.get(position - 1)) > temporaries.get(name)) { position = position - 1; }
-			sorted.insert(position, name);
-		}
+		/* Stable merge sort by the allocation counter. */
+		Vector<string> sorted = self.sortTemporaries(order, temporaries);
 		/* Two phases through placeholders no identifier can spell, so a node
 		 * the IR shares between two places is never renamed twice. */
 		Map<string, string> placeholders = {};

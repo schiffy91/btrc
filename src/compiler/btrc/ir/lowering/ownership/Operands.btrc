@@ -62,12 +62,26 @@ class OwnershipOperandPlanner {
 	private OperatorSemantics operators;
 	private ExpressionTypeResolver expressionTypes;
 	private CTypeLowerer cTypes;
+	private Map<Node, bool> effectCache;
+	private int effectEpoch;
+	private bool effectResolves;
 
 	public OwnershipOperandPlanner(Analyzed analyzed, OperatorSemantics operators, ExpressionTypeResolver expressionTypes, CTypeLowerer cTypes) {
 		self.analyzed = analyzed;
 		self.operators = operators;
 		self.expressionTypes = expressionTypes;
 		self.cTypes = cTypes;
+		self.effectCache = {};
+		self.effectEpoch = -1;
+		self.effectResolves = false;
+	}
+
+	public void syncEffectEpoch(int epoch, bool resolves) {
+		if (self.effectEpoch != epoch || self.effectResolves != resolves) {
+			self.effectCache.clear();
+			self.effectEpoch = epoch;
+			self.effectResolves = resolves;
+		}
 	}
 
 	public Node resolveType(Node? typeExpr, OwnershipOperandEnvironment environment) { return environment.resolveType(typeExpr, self.analyzed); }

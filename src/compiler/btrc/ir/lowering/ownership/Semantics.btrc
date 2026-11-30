@@ -60,6 +60,11 @@ class OwnershipSemantics {
 	private OwnershipOperandPlanner operandPlanner;
 	private LoweringContext context;
 	private CallTargetResolver targets;
+	private Map<Node, bool> ownsResultMemo;
+	private Map<Node, bool> noProjectionRootsMemo;
+	private int cachedEpoch;
+	private bool cachedResolves;
+	private string cachedBacking;
 
 	public OwnershipSemantics(Analyzed analyzed, HostedAbiRepository hostedAbi, OperatorSemantics operators, ManagedValueSemantics managedValues, CallableValueSemantics callableValues, OwnershipOperandPlanner operandPlanner, LoweringContext context, CallTargetResolver targets) {
 		self.analyzed = analyzed;
@@ -70,6 +75,21 @@ class OwnershipSemantics {
 		self.operandPlanner = operandPlanner;
 		self.context = context;
 		self.targets = targets;
+		self.ownsResultMemo = {};
+		self.noProjectionRootsMemo = {};
+		self.cachedEpoch = -1;
+		self.cachedResolves = false;
+		self.cachedBacking = "";
+	}
+
+	private void syncOwnershipMemo(OwnershipOperandEnvironment environment) {
+		if (self.cachedEpoch != self.context.ownershipEpoch || self.cachedResolves != environment.resolvesTypes() || self.cachedBacking != environment.currentPropertyBacking()) {
+			self.ownsResultMemo.clear();
+			self.noProjectionRootsMemo.clear();
+			self.cachedEpoch = self.context.ownershipEpoch;
+			self.cachedResolves = environment.resolvesTypes();
+			self.cachedBacking = environment.currentPropertyBacking();
+		}
 	}
 
 	public Node resolveType(Node? typeExpr, OwnershipOperandEnvironment environment) { return self.operandPlanner.resolveType(typeExpr, environment); }
@@ -129,84 +149,131 @@ class OwnershipSemantics {
 
 	public bool expressionOwnsResult(Node? expression, OwnershipOperandEnvironment environment, CallableFlowState callableFlow) {
 		if (expression == null) { return false; }
-		if (expression.kind == NK_IDENTIFIER) { return !self.context.sourceLexicalBindings.has(expression.name) && self.analyzed.nativeGlobalReturnsOwned(expression.name); }
-		Node? resultType = self.expressionType(expression, environment);
-		if (resultType == null && expression.kind == NK_CALL_EXPR) {
-			resultType = self.targets.resolve(expression, environment.variables(), self.callableContext(environment, callableFlow)).signature.returnType;
-		}
-		bool managedResult = self.isManaged(resultType, environment);
-		if (expression.kind == NK_NEW_EXPR || expression.kind == NK_LIST_LITERAL || expression.kind == NK_MAP_LITERAL || expression.kind == NK_BRACE_INITIALIZER) {
-			return managedResult;
-		}
-		if (expression.kind == NK_CAST_EXPR) {
-			if (self.analyzed.nativeCheckedCast(self.resolveType(expression.targetType, environment), self.resolveType(self.expressionType(expression.expr, environment), environment))) { return true; }
-			return managedResult && self.expressionOwnsResult(expression.expr, environment, callableFlow);
-		}
-		if (expression.kind == NK_F_STRING_LITERAL) {
-			int part = 0;
-			while (part < expression.parts().length) {
-				if (expression.parts().get(part).kind == NK_F_STRING_EXPR) {
-					return true;
+		self.syncOwnershipMemo(environment);
+		bool canMemo = !environment.resolvesTypes() && !environment.usesDefaultInference() && callableFlow.isEmpty();
+		Vector<Node> chain = [];
+		Node? current = expression;
+		bool outcome = false;
+		while (current != null) {
+			Node node = current;
+			if (canMemo && self.ownsResultMemo.has(node)) {
+				outcome = self.ownsResultMemo.get(node);
+				break;
+			}
+			int kind = node.kind;
+			if (kind == NK_IDENTIFIER) {
+				outcome = !self.context.sourceLexicalBindings.has(node.name) && self.analyzed.nativeGlobalReturnsOwned(node.name);
+				if (canMemo) { self.ownsResultMemo.put(node, outcome); }
+				break;
+			}
+			Node? resultType = self.expressionType(node, environment);
+			if (resultType == null && kind == NK_CALL_EXPR) {
+				resultType = self.targets.resolve(node, environment.variables(), self.callableContext(environment, callableFlow)).signature.returnType;
+			}
+			bool managedResult = self.isManaged(resultType, environment);
+			if (kind == NK_NEW_EXPR || kind == NK_LIST_LITERAL || kind == NK_MAP_LITERAL || kind == NK_BRACE_INITIALIZER) {
+				outcome = managedResult;
+				if (canMemo) { self.ownsResultMemo.put(node, outcome); }
+				break;
+			}
+			if (kind == NK_CAST_EXPR) {
+				if (self.analyzed.nativeCheckedCast(self.resolveType(node.targetType, environment), self.resolveType(self.expressionType(node.expr, environment), environment))) {
+					outcome = true;
+					if (canMemo) { self.ownsResultMemo.put(node, outcome); }
+					break;
 				}
-				part = part + 1;
+				if (!managedResult || node.expr == null) {
+					outcome = false;
+					if (canMemo) { self.ownsResultMemo.put(node, outcome); }
+					break;
+				}
+				chain.push(node);
+				current = node.expr;
+				continue;
 			}
-			return false;
-		}
-		if (expression.kind == NK_CALL_EXPR) {
-			if (self.managedValues.isString(self.resolveType(resultType, environment))) {
-				return self.stringCallOwnsResult(expression, environment, callableFlow);
+			if (kind == NK_FIELD_ACCESS_EXPR || kind == NK_INDEX_EXPR) {
+				if (!managedResult) {
+					outcome = false;
+					if (canMemo) { self.ownsResultMemo.put(node, outcome); }
+					break;
+				}
+				if (kind == NK_FIELD_ACCESS_EXPR && self.customPropertyGetterProjection(node, environment)) {
+					outcome = true;
+					if (canMemo) { self.ownsResultMemo.put(node, outcome); }
+					break;
+				}
+				if (kind == NK_INDEX_EXPR) {
+					Node? receiverType = self.expressionType(node.obj, environment);
+					if (receiverType != null && !StorageValidator.rawIndexedPointer(receiverType, self.analyzed) && StorageValidator.validIndexedGetter(StorageValidator.indexedMethod(receiverType, "get", self.analyzed))) {
+						outcome = true;
+						if (canMemo) { self.ownsResultMemo.put(node, outcome); }
+						break;
+					}
+				}
+				if (node.obj == null) {
+					outcome = false;
+					if (canMemo) { self.ownsResultMemo.put(node, outcome); }
+					break;
+				}
+				chain.push(node);
+				current = node.obj;
+				continue;
 			}
-			return managedResult && self.knownLanguageCall(expression, environment, callableFlow);
-		}
-		if (expression.kind == NK_ASSIGN_EXPR) {
-			Node target = expression.target;
-			bool ownedReceiver = target != null && (target.kind == NK_FIELD_ACCESS_EXPR || target.kind == NK_INDEX_EXPR) && (self.expressionOwnsResult(target.obj, environment, callableFlow) || self.assignmentPinsBorrowedTarget(target, environment, environment.currentPropertyBacking(), callableFlow));
-			Node? virtualType = self.virtualAssignmentValueType(target, environment, environment.currentPropertyBacking());
-			bool ownedValue = virtualType != null && self.virtualAssignmentRhsOwnsResult(expression, virtualType, environment);
-			return managedResult && (ownedReceiver || ownedValue);
-		}
-		if (expression.kind == NK_FIELD_ACCESS_EXPR || expression.kind == NK_INDEX_EXPR) {
-			if (!managedResult) { return false; }
-			if (expression.kind == NK_FIELD_ACCESS_EXPR && self.customPropertyGetterProjection(expression, environment)) {
-				return true;
+			if (kind == NK_F_STRING_LITERAL) {
+				int part = 0;
+				while (part < node.parts().length) {
+					if (node.parts().get(part).kind == NK_F_STRING_EXPR) {
+						outcome = true;
+						break;
+					}
+					part = part + 1;
+				}
+			} else if (kind == NK_CALL_EXPR) {
+				if (self.managedValues.isString(self.resolveType(resultType, environment))) {
+					outcome = self.stringCallOwnsResult(node, environment, callableFlow);
+				} else {
+					outcome = managedResult && self.knownLanguageCall(node, environment, callableFlow);
+				}
+			} else if (kind == NK_ASSIGN_EXPR) {
+				Node? target = node.target;
+				bool ownedReceiver = target != null && (target.kind == NK_FIELD_ACCESS_EXPR || target.kind == NK_INDEX_EXPR) && (self.expressionOwnsResult(target.obj, environment, callableFlow) || self.assignmentPinsBorrowedTarget(target, environment, environment.currentPropertyBacking(), callableFlow));
+				Node? virtualType = self.virtualAssignmentValueType(target, environment, environment.currentPropertyBacking());
+				bool ownedValue = virtualType != null && self.virtualAssignmentRhsOwnsResult(node, virtualType, environment);
+				outcome = managedResult && (ownedReceiver || ownedValue);
+			} else if (kind == NK_TERNARY_EXPR) {
+				outcome = self.conditionalOwnsResult(node, node.trueExpr, node.falseExpr, environment, callableFlow);
+			} else if (kind == NK_BINARY_EXPR && node.op == "??") {
+				outcome = self.conditionalOwnsResult(node, node.left, node.right, environment, callableFlow);
+			} else if (kind == NK_BINARY_EXPR && managedResult) {
+				if (node.op == "+" && self.managedValues.isString(self.resolveType(resultType, environment)) && self.managedValues.isString(self.resolveType(self.expressionType(node.left, environment), environment)) && self.managedValues.isString(self.resolveType(self.expressionType(node.right, environment), environment))) {
+					outcome = true;
+				} else {
+					Node? leftType = self.expressionType(node.left, environment);
+					Node? rightType = self.expressionType(node.right, environment);
+					if ((node.op == "==" || node.op == "!=") && ((leftType != null && leftType.base == "null") || (rightType != null && rightType.base == "null"))) {
+						outcome = false;
+					} else {
+						outcome = self.binaryMethod(leftType, node.op) != null;
+					}
+				}
+			} else if (kind == NK_UNARY_EXPR && managedResult && node.op == "-") {
+				Node? operandType = self.expressionType(node.operand, environment);
+				if (operandType != null) {
+					if (self.analyzed.isClass(operandType.base)) {
+						outcome = self.analyzed.classMethod(operandType.base, "__neg__") != null;
+					} else if (self.analyzed.isGenericClass(operandType.base)) {
+						outcome = self.analyzed.genericClassMethod(operandType.base, "__neg__") != null;
+					}
+				}
 			}
-			if (self.expressionOwnsResult(expression.obj, environment, callableFlow)) {
-				return true;
-			}
-			/* An automatic getter borrows its backing field. Only a custom
-			 * getter or an owned receiver above transfers an owned result. */
-			if (expression.kind == NK_INDEX_EXPR) {
-				Node? receiverType = self.expressionType(expression.obj, environment);
-				return receiverType != null && !StorageValidator.rawIndexedPointer(receiverType, self.analyzed) && StorageValidator.validIndexedGetter(StorageValidator.indexedMethod(receiverType, "get", self.analyzed));
-			}
-			return false;
+			if (canMemo) { self.ownsResultMemo.put(node, outcome); }
+			break;
 		}
-		if (expression.kind == NK_TERNARY_EXPR) {
-			return self.conditionalOwnsResult(expression, expression.trueExpr, expression.falseExpr, environment, callableFlow);
+		while (chain.length > 0) {
+			Node parent = chain.pop();
+			if (canMemo) { self.ownsResultMemo.put(parent, outcome); }
 		}
-		if (expression.kind == NK_BINARY_EXPR && expression.op == "??") {
-			return self.conditionalOwnsResult(expression, expression.left, expression.right, environment, callableFlow);
-		}
-		if (expression.kind == NK_BINARY_EXPR && managedResult) {
-			if (expression.op == "+" && self.managedValues.isString(self.resolveType(resultType, environment)) && self.managedValues.isString(self.resolveType(self.expressionType(expression.left, environment), environment)) && self.managedValues.isString(self.resolveType(self.expressionType(expression.right, environment), environment))) {
-				return true;
-			}
-			Node? leftType = self.expressionType(expression.left, environment);
-			Node? rightType = self.expressionType(expression.right, environment);
-			if ((expression.op == "==" || expression.op == "!=") && ((leftType != null && leftType.base == "null") || (rightType != null && rightType.base == "null"))) { return false; }
-			return self.binaryMethod(leftType, expression.op) != null;
-		}
-		if (expression.kind == NK_UNARY_EXPR && managedResult && expression.op == "-") {
-			Node? operandType = self.expressionType(expression.operand, environment);
-			if (operandType == null) { return false; }
-			if (self.analyzed.isClass(operandType.base)) {
-				return self.analyzed.classMethod(operandType.base, "__neg__") != null;
-			}
-			if (self.analyzed.isGenericClass(operandType.base)) {
-				return self.analyzed.genericClassMethod(operandType.base, "__neg__") != null;
-			}
-		}
-		return false;
+		return outcome;
 	}
 
 	public bool unconsumedOwnedResult(Node? expression, OwnershipOperandEnvironment environment, CallableFlowState callableFlow) {
@@ -331,23 +398,36 @@ class OwnershipSemantics {
 	}
 
 	private void collectAssignmentTargetOperands(Node? target, OwnershipOperandEnvironment environment, string currentPropertyBacking, OwnershipProjectionPlan result, bool receiverValue, CallableFlowState callableFlow) {
-		if (target == null) { return; }
-		bool fieldTarget = target.kind == NK_FIELD_ACCESS_EXPR;
-		bool indexTarget = target.kind == NK_INDEX_EXPR;
-		if (receiverValue && fieldTarget && self.assignmentPropertyProjection(target, environment, currentPropertyBacking)) {
-			result.expressions.push(target);
-			result.owned.push(false);
-			result.retained.push(self.isManaged(self.expressionType(target, environment), environment) && !self.context.hasExpressionOverride(target));
-			return;
-		}
-		if (!fieldTarget && !indexTarget) {
-			result.expressions.push(target);
-			result.owned.push(false);
-			result.retained.push(false);
-			return;
-		}
-		Node? object = target.obj;
-		if (object != null) {
+		Vector<Node> trailingIndices = [];
+		Vector<bool> trailingOwned = [];
+		Vector<bool> trailingRetained = [];
+		Node? currentTarget = target;
+		bool isReceiverValue = receiverValue;
+		while (currentTarget != null) {
+			Node current = currentTarget;
+			bool fieldTarget = current.kind == NK_FIELD_ACCESS_EXPR;
+			bool indexTarget = current.kind == NK_INDEX_EXPR;
+			if (isReceiverValue && fieldTarget && self.assignmentPropertyProjection(current, environment, currentPropertyBacking)) {
+				result.expressions.push(current);
+				result.owned.push(false);
+				result.retained.push(self.isManaged(self.expressionType(current, environment), environment) && !self.context.hasExpressionOverride(current));
+				break;
+			}
+			if (!fieldTarget && !indexTarget) {
+				result.expressions.push(current);
+				result.owned.push(false);
+				result.retained.push(false);
+				break;
+			}
+			if (indexTarget && current.index != null) {
+				Node index = current.index;
+				bool indexOwned = self.unconsumedOwnedResult(index, environment, callableFlow);
+				trailingIndices.push(index);
+				trailingOwned.push(indexOwned);
+				trailingRetained.push(self.isManaged(self.expressionType(index, environment), environment) && !indexOwned && !self.context.hasExpressionOverride(index));
+			}
+			Node? object = current.obj;
+			if (object == null) { break; }
 			bool objectOwned = self.unconsumedOwnedResult(object, environment, callableFlow);
 			Node? objectType = self.expressionType(object, environment);
 			bool objectOverridden = self.context.hasExpressionOverride(object);
@@ -360,24 +440,30 @@ class OwnershipSemantics {
 				result.expressions.push(object);
 				result.owned.push(false);
 				result.retained.push(false);
+				break;
 			} else if (objectOwned || objectManaged) {
 				result.expressions.push(object);
 				result.owned.push(objectOwned);
 				result.retained.push(objectManaged && !objectOwned);
+				break;
 			} else if (directAggregate) {
 				/* A direct value aggregate names the storage itself; stabilizing
 				 * its value would redirect the field store into a copy, as
 				 * Python's _receiver_operands also refuses. */
-			} else if (!objectOverridden) {
-				self.collectAssignmentTargetOperands(object, environment, currentPropertyBacking, result, true, callableFlow);
+				break;
+			} else if (objectOverridden) {
+				break;
 			}
+			currentTarget = object;
+			isReceiverValue = true;
 		}
-		if (!indexTarget || target.index == null) { return; }
-		Node index = target.index;
-		result.expressions.push(index);
-		bool indexOwned = self.unconsumedOwnedResult(index, environment, callableFlow);
-		result.owned.push(indexOwned);
-		result.retained.push(self.isManaged(self.expressionType(index, environment), environment) && !indexOwned && !self.context.hasExpressionOverride(index));
+		int index = trailingIndices.length;
+		while (index > 0) {
+			index = index - 1;
+			result.expressions.push(trailingIndices.get(index));
+			result.owned.push(trailingOwned.get(index));
+			result.retained.push(trailingRetained.get(index));
+		}
 	}
 
 	public bool assignmentPinsBorrowedTarget(Node? target, OwnershipOperandEnvironment environment, string currentPropertyBacking, CallableFlowState callableFlow) {
@@ -388,18 +474,35 @@ class OwnershipSemantics {
 	}
 
 	public void collectProjectionRoots(Node? expression, OwnershipOperandEnvironment environment, Vector<Node> roots, CallableFlowState callableFlow) {
-		if (expression == null || self.context.hasExpressionOverride(expression) || self.unconsumedOwnedResult(expression, environment, callableFlow) || (expression.kind != NK_FIELD_ACCESS_EXPR && expression.kind != NK_INDEX_EXPR)) {
-			return;
+		if (expression == null || self.context.hasExpressionOverride(expression)) { return; }
+		self.syncOwnershipMemo(environment);
+		bool canMemo = !environment.resolvesTypes() && !environment.usesDefaultInference() && callableFlow.isEmpty();
+		if (canMemo && self.noProjectionRootsMemo.has(expression)) { return; }
+		Vector<Node> walked = [];
+		bool sawOverride = false;
+		Node? current = expression;
+		while (current != null) {
+			Node node = current;
+			if (self.context.hasExpressionOverride(node)) {
+				sawOverride = true;
+				break;
+			}
+			if (canMemo && self.noProjectionRootsMemo.has(node)) { break; }
+			if (self.unconsumedOwnedResult(node, environment, callableFlow)) {
+				if (walked.length > 0) { roots.push(node); }
+				return;
+			}
+			if (node.kind != NK_FIELD_ACCESS_EXPR && node.kind != NK_INDEX_EXPR) { break; }
+			walked.push(node);
+			current = node.obj;
 		}
-		Node? receiver = expression.obj;
-		if (receiver == null || self.context.hasExpressionOverride(receiver)) {
-			return;
+		if (canMemo && !sawOverride) {
+			int index = 0;
+			while (index < walked.length) {
+				self.noProjectionRootsMemo.put(walked.get(index), true);
+				index = index + 1;
+			}
 		}
-		if (self.unconsumedOwnedResult(receiver, environment, callableFlow)) {
-			roots.push(receiver);
-			return;
-		}
-		self.collectProjectionRoots(receiver, environment, roots, callableFlow);
 	}
 
 	public Node? binaryMethod(Node? leftType, string op) {

@@ -2667,26 +2667,271 @@ class Parser {
 		return n;
 	}
 
-	/* ---- Expressions ---- */
+	/* ---- Expressions ----
+	 *
+	 * One loop parses a whole expression over an explicit stack of the
+	 * constructs still open around the operand being parsed, so nesting costs
+	 * heap, not host stack. An operand ends in a primary. Its postfix
+	 * operators follow, then the prefix operators and casts written before
+	 * it, then binary operators by precedence climbing, then a conditional and
+	 * an assignment, and last the construct that opened the operand resumes.
+	 * The tree is the one the reference parser's recursive descent builds. */
 
-	public Node parseExpression() { return self.parseAssignment(); }
+	public Node parseExpression() {
+		Vector<ExpressionFrame> frames = [ExpressionFrame(EXPRESSION_FRAME_ROOT, null, null, "", 0)];
+		Node value = self.parseOperand(frames);
+		while (true) {
+			int open = frames.length;
+			value = self.parsePostfixChain(value, frames);
+			if (frames.length > open) {
+				value = self.parseOperand(frames);
+				continue;
+			}
+			value = self.closeUnary(value, frames);
+			string next = self.peek().type;
+			int precedence = self.grammar.binaryPrecedence.has(next) ? self.grammar.binaryPrecedence.get(next) : 0;
+			value = self.closeBinary(value, frames, precedence);
+			if (precedence > 0) {
+				Token binaryOperator = self.advance();
+				frames.push(ExpressionFrame(EXPRESSION_FRAME_BINARY, value, binaryOperator, "", precedence));
+				value = self.parseOperand(frames);
+				continue;
+			}
+			/* A whole binary expression. A conditional or an assignment may
+			 * follow it; then the construct that opened it resumes. */
+			bool closed = false;
+			bool operandNeeded = false;
+			while (!operandNeeded) {
+				ExpressionFrame top = frames.get(frames.length - 1);
+				if (!closed && self.matchTok("QUESTION")) {
+					frames.push(ExpressionFrame(EXPRESSION_FRAME_CONDITION_TRUE, value, null, "", 0));
+					operandNeeded = true;
+				} else if (top.kind != EXPRESSION_FRAME_CONDITION_FALSE && self.isAssignOp(self.peek().type)) {
+					string op = self.advance().value;
+					frames.push(ExpressionFrame(EXPRESSION_FRAME_ASSIGN, value, null, op, 0));
+					operandNeeded = true;
+				} else if (top.kind == EXPRESSION_FRAME_ROOT) {
+					return value;
+				} else if (top.kind == EXPRESSION_FRAME_CONDITION_TRUE) {
+					self.expect("COLON");
+					top.kind = EXPRESSION_FRAME_CONDITION_FALSE;
+					top.second = value;
+					operandNeeded = true;
+				} else if (top.kind == EXPRESSION_FRAME_CONDITION_FALSE || top.kind == EXPRESSION_FRAME_ASSIGN) {
+					frames.pop();
+					value = self.closeConditionOrAssignment(top, value);
+					closed = true;
+				} else {
+					Node? primary = self.closeOperand(top, value, frames);
+					if (primary == null) {
+						operandNeeded = true;
+					} else {
+						value = primary;
+						break;
+					}
+				}
+			}
+			if (operandNeeded) { value = self.parseOperand(frames); }
+		}
+		return value;
+	}
 
 	public bool isAssignOp(string t) { return t == "EQ" || t == "PLUS_EQ" || t == "MINUS_EQ" || t == "STAR_EQ" || t == "SLASH_EQ" || t == "PERCENT_EQ" || t == "AMP_EQ" || t == "PIPE_EQ" || t == "CARET_EQ" || t == "LT_LT_EQ" || t == "GT_GT_EQ"; }
 
-	public Node parseAssignment() { return self.finishAssignment(self.parseTernary()); }
+	private bool isPrefixOperator(string tt) { return tt == "BANG" || tt == "TILDE" || tt == "PLUS" || tt == "MINUS" || tt == "PLUS_PLUS" || tt == "MINUS_MINUS" || tt == "STAR" || tt == "AMP"; }
 
-	private Node finishAssignment(Node first) {
-		if (!self.isAssignOp(self.peek().type)) { return first; }
-		Node expression = first;
-		Vector<Node> targets = [];
-		Vector<string> operators = [];
-		while (self.isAssignOp(self.peek().type)) {
-			targets.push(expression);
-			operators.push(self.advance().value);
-			expression = self.parseTernary();
+	/* Parse up to an operand's primary. Prefix operators and casts, and the
+	 * openings of groups, list literals, constructor arguments and lambda
+	 * expression bodies, go on the stack until a primary ends the operand. */
+	private Node parseOperand(Vector<ExpressionFrame> frames) {
+		while (true) {
+			Token tok = self.peek();
+			string tt = tok.type;
+			if (self.isPrefixOperator(tt)) {
+				Token prefix = self.advance();
+				frames.push(ExpressionFrame(EXPRESSION_FRAME_PREFIX, null, prefix, "", 0));
+			} else if (tt == "SIZEOF") {
+				return self.parseSizeof();
+			} else if (tt == "LPAREN" && self.isCast()) {
+				Token opening = self.expect("LPAREN");
+				Node targetType = self.parseAbstractType();
+				self.expect("RPAREN");
+				frames.push(ExpressionFrame(EXPRESSION_FRAME_CAST, targetType, opening, "", 0));
+			} else if (tt == "LPAREN") {
+				self.refuseMemberOfTypeName();
+				self.refuseDeferredCSpecifier(tok);
+				if (self.isTypeStartTok(tok) && self.isVerboseLambda()) { return self.parseVerboseLambda(); }
+				if (!self.isArrowLambda()) {
+					Token opening = self.advance();
+					frames.push(ExpressionFrame(EXPRESSION_FRAME_GROUP, null, opening, "", 0));
+				} else {
+					Node lambda = self.openArrowLambda();
+					if (lambda.bodyNode != null) { return lambda; }
+					frames.push(ExpressionFrame(EXPRESSION_FRAME_LAMBDA, lambda, null, "", 0));
+				}
+			} else if (tt == "NEW") {
+				self.refuseDeferredCSpecifier(tok);
+				Node creation = self.openNew();
+				if (self.matchTok("RPAREN")) { return creation; }
+				string name = self.argumentName();
+				frames.push(ExpressionFrame(EXPRESSION_FRAME_ARGUMENTS, creation, null, name, 0));
+			} else if (tt == "LBRACKET") {
+				self.refuseDeferredCSpecifier(tok);
+				Node list = self.openList();
+				if (self.matchTok("RBRACKET")) { return list; }
+				frames.push(ExpressionFrame(EXPRESSION_FRAME_LIST, list, null, "", 0));
+			} else {
+				return self.parsePrimary();
+			}
 		}
-		while (targets.length > 0) { expression = self.makeAssignment(targets.pop(), operators.pop(), expression); }
-		return expression;
+		return Node();
+	}
+
+	/* Postfix operators bind left to right. A call with arguments or an index
+	 * opens an operand: its frame goes on the stack and the chain stops. */
+	private Node parsePostfixChain(Node primary, Vector<ExpressionFrame> frames) {
+		Node expr = primary;
+		while (true) {
+			string tt = self.peek().type;
+			if (tt == "LPAREN") {
+				Node call = self.openCall(expr);
+				if (!self.matchTok("RPAREN")) {
+					string name = self.argumentName();
+					frames.push(ExpressionFrame(EXPRESSION_FRAME_ARGUMENTS, call, null, name, 0));
+					return call;
+				}
+				expr = call;
+			} else if (tt == "LBRACKET") {
+				self.advance();
+				frames.push(ExpressionFrame(EXPRESSION_FRAME_INDEX, expr, null, "", 0));
+				return expr;
+			} else if (tt == "DOT") {
+				expr = self.postfixDot(expr);
+			} else if (self.tupleFieldToken(self.peekAt(0))) {
+				expr = self.postfixTupleField(expr);
+			} else if (tt == "QUESTION_DOT") {
+				expr = self.postfixQuestionDot(expr);
+			} else if (tt == "ARROW") {
+				expr = self.postfixArrow(expr);
+			} else if (tt == "PLUS_PLUS") {
+				expr = self.postfixIncDec(expr, "++");
+			} else if (tt == "MINUS_MINUS") {
+				expr = self.postfixIncDec(expr, "--");
+			} else {
+				return expr;
+			}
+		}
+		return expr;
+	}
+
+	/* The prefix operators and casts written before a finished postfix
+	 * expression apply to it, the nearest first. */
+	private Node closeUnary(Node operand, Vector<ExpressionFrame> frames) {
+		Node value = operand;
+		while (true) {
+			ExpressionFrame top = frames.get(frames.length - 1);
+			Token? token = top.token;
+			if (token == null || (top.kind != EXPRESSION_FRAME_PREFIX && top.kind != EXPRESSION_FRAME_CAST)) { return value; }
+			frames.pop();
+			Node? targetType = top.node;
+			if (targetType == null) {
+				value = self.makeUnaryPrefix(token, value);
+			} else {
+				value = self.makeCast(token, targetType, value);
+			}
+		}
+		return value;
+	}
+
+	/* Binary operators still open on the stack whose precedence is at least
+	 * `precedence` take the finished operand as their right side. */
+	private Node closeBinary(Node operand, Vector<ExpressionFrame> frames, int precedence) {
+		Node value = operand;
+		while (true) {
+			ExpressionFrame top = frames.get(frames.length - 1);
+			Node? left = top.node;
+			Token? binaryOperator = top.token;
+			if (top.kind != EXPRESSION_FRAME_BINARY || top.precedence < precedence || left == null || binaryOperator == null) { return value; }
+			frames.pop();
+			value = self.makeBinary(left, binaryOperator.value, value);
+		}
+		return value;
+	}
+
+	private Node closeConditionOrAssignment(ExpressionFrame frame, Node value) {
+		Node? first = frame.node;
+		if (first == null) { return value; }
+		if (frame.kind == EXPRESSION_FRAME_ASSIGN) { return self.makeAssignment(first, frame.text, value); }
+		Node? trueExpr = frame.second;
+		if (trueExpr == null) { return value; }
+		Node n = Node();
+		n.kind = NK_TERNARY_EXPR;
+		n.condition = first;
+		n.trueExpr = trueExpr;
+		n.falseExpr = value;
+		n.line = first.line;
+		n.col = first.col;
+		return n;
+	}
+
+	/* Give a finished operand to the group, list, argument list, index or
+	 * lambda that opened it. Returns the primary that construct completes,
+	 * which postfix operators may follow, or null while it awaits another
+	 * operand. */
+	private Node? closeOperand(ExpressionFrame frame, Node value, Vector<ExpressionFrame> frames) {
+		Node? held = frame.node;
+		if (frame.kind == EXPRESSION_FRAME_GROUP) {
+			Token? opening = frame.token;
+			if (opening != null && self.matchTok("COMMA")) {
+				Node tuple = self.openTuple(opening, value);
+				frame.kind = EXPRESSION_FRAME_TUPLE;
+				frame.node = tuple;
+				return null;
+			}
+			self.expect("RPAREN");
+			frames.pop();
+			return value;
+		}
+		if (held == null) {
+			frames.pop();
+			return value;
+		}
+		if (frame.kind == EXPRESSION_FRAME_TUPLE) {
+			held.elementsMut().push(value);
+			if (self.matchTok("COMMA")) { return null; }
+			self.expect("RPAREN");
+			frames.pop();
+			return held;
+		}
+		if (frame.kind == EXPRESSION_FRAME_ARGUMENTS) {
+			held.argsMut().push(value);
+			held.argNamesMut().push(frame.text);
+			if (self.matchTok("COMMA")) {
+				string name = self.argumentName();
+				frame.text = name;
+				return null;
+			}
+			self.expect("RPAREN");
+			frames.pop();
+			return held;
+		}
+		if (frame.kind == EXPRESSION_FRAME_LIST) {
+			held.elementsMut().push(value);
+			if (self.matchTok("COMMA") && !self.check("RBRACKET")) { return null; }
+			self.expect("RBRACKET");
+			frames.pop();
+			return held;
+		}
+		frames.pop();
+		if (frame.kind == EXPRESSION_FRAME_INDEX) {
+			self.expect("RBRACKET");
+			return self.makeIndex(held, value);
+		}
+		Node body = Node();
+		body.kind = NK_LAMBDA_EXPR_BODY;
+		body.expression = value;
+		held.bodyNode = body;
+		return held;
 	}
 
 	private Node makeAssignment(Node target, string op, Node value) {
@@ -2700,25 +2945,6 @@ class Parser {
 		return assignment;
 	}
 
-	public Node parseTernary() { return self.finishTernary(self.parseBinary()); }
-
-	private Node finishTernary(Node expr) {
-		if (self.matchTok("QUESTION")) {
-			Node trueExpr = self.parseExpression();
-			self.expect("COLON");
-			Node falseExpr = self.parseTernary();
-			Node n = Node();
-			n.kind = NK_TERNARY_EXPR;
-			n.condition = expr;
-			n.trueExpr = trueExpr;
-			n.falseExpr = falseExpr;
-			n.line = expr.line;
-			n.col = expr.col;
-			return n;
-		}
-		return expr;
-	}
-
 	public Node makeBinary(Node left, string op, Node right) {
 		Node n = Node();
 		n.kind = NK_BINARY_EXPR;
@@ -2728,61 +2954,6 @@ class Parser {
 		n.line = left.line;
 		n.col = left.col;
 		return n;
-	}
-
-	private bool plainExpressionGroup() {
-		if (!self.check("LPAREN") || self.isCast()) { return false; }
-		self.refuseMemberOfTypeName();
-		return !self.isArrowLambda() && !(self.isTypeStartTok(self.peek()) && self.isVerboseLambda());
-	}
-
-	private Node parseBinary() {
-		if (self.plainExpressionGroup()) { return self.parseBinaryTail([self.advance()], []); }
-		Node left = self.parseUnary();
-		if (!self.grammar.binaryPrecedence.has(self.peek().type)) { return left; }
-		return self.parseBinaryTail([self.advance()], [left]);
-	}
-
-	private Node parseGroupedOperand(Vector<Token> operators) {
-		while (self.plainExpressionGroup()) { operators.push(self.advance()); }
-		return self.parseUnary();
-	}
-
-	private Node parseBinaryTail(Vector<Token> operators, Vector<Node> leftOperands) {
-		/* A group marker keeps its inner operators from binding an outer operand. */
-		Node value = self.parseGroupedOperand(operators);
-		while (true) {
-			string next = self.peek().type;
-			int precedence = self.grammar.binaryPrecedence.has(next) ? self.grammar.binaryPrecedence.get(next) : 0;
-			while (operators.length > 0) {
-				Token last = operators.get(operators.length - 1);
-				if (last.type == "LPAREN" || self.grammar.binaryPrecedence.get(last.type) < precedence) { break; }
-				operators.pop();
-				value = self.makeBinary(leftOperands.pop(), last.value, value);
-			}
-			if (precedence > 0) {
-				leftOperands.push(value);
-				operators.push(self.advance());
-				value = self.parseGroupedOperand(operators);
-			} else if (operators.length > 0) {
-				Token opening = operators.pop();
-				value = self.finishAssignment(self.finishTernary(value));
-				value = self.parsePostfixTail(self.finishGroup(opening, value));
-			} else { break; }
-		}
-		return value;
-	}
-
-	private bool isPrefixOperator(string tt) { return tt == "BANG" || tt == "TILDE" || tt == "PLUS" || tt == "MINUS" || tt == "PLUS_PLUS" || tt == "MINUS_MINUS" || tt == "STAR" || tt == "AMP"; }
-
-	public Node parseUnary() {
-		Token first = self.peek();
-		if (!self.isPrefixOperator(first.type)) { return self.parseUnaryOperand(first.type); }
-		Vector<Token> prefixes = [];
-		while (self.isPrefixOperator(self.peek().type)) { prefixes.push(self.advance()); }
-		Node operand = self.parseUnaryOperand(self.peek().type);
-		while (prefixes.length > 0) { operand = self.makeUnaryPrefix(prefixes.pop(), operand); }
-		return operand;
 	}
 
 	private Node makeUnaryPrefix(Token token, Node operand) {
@@ -2796,15 +2967,24 @@ class Parser {
 		return prefix;
 	}
 
-	private Node parseUnaryOperand(string tt) {
-		if (tt == "SIZEOF") {
-			return self.parseSizeof();
-		}
-		if (tt == "LPAREN" && self.isCast()) {
-			return self.parseCast();
-		}
-		if (tt == "LPAREN") { self.refuseMemberOfTypeName(); }
-		return self.parsePostfix();
+	private Node makeCast(Token opening, Node targetType, Node expr) {
+		Node n = Node();
+		n.kind = NK_CAST_EXPR;
+		n.targetType = targetType;
+		n.expr = expr;
+		n.line = opening.line;
+		n.col = opening.col;
+		return n;
+	}
+
+	private Node makeIndex(Node object, Node index) {
+		Node ix = Node();
+		ix.kind = NK_INDEX_EXPR;
+		ix.obj = object;
+		ix.index = index;
+		ix.line = object.line;
+		ix.col = object.col;
+		return ix;
 	}
 
 	/* A parenthesized keyword type followed by `.` names no value: `(long long).x`. */
@@ -2840,20 +3020,6 @@ class Parser {
 		if (bareIdent && self.tupleFieldToken(self.peekAt(typeEnd + 1 - self.pos))) { return false; }
 		if (bareIdent) { return self.isBareIdentCastFollow(follow); }
 		return self.isCastFollow(follow);
-	}
-
-	public Node parseCast() {
-		Token tok = self.expect("LPAREN");
-		Node targetType = self.parseAbstractType();
-		self.expect("RPAREN");
-		Node expr = self.parseUnary();
-		Node n = Node();
-		n.kind = NK_CAST_EXPR;
-		n.targetType = targetType;
-		n.expr = expr;
-		n.line = tok.line;
-		n.col = tok.col;
-		return n;
 	}
 
 	public bool isSizeofType() {
@@ -2897,93 +3063,6 @@ class Parser {
 
 	/* ---- Postfix ---- */
 
-	public Node parsePostfix() { return self.parsePostfixTail(self.parsePrimary()); }
-
-	/* Postfix operators bind left to right. A call whose argument begins with
-	 * a name keeps that argument on an explicit stack of open calls instead of
-	 * recursing through the whole expression grammar, so call nesting costs
-	 * heap, not host stack. An argument that begins otherwise (a literal, a
-	 * group, a prefix operator) is parsed whole and recurses once. */
-	private Node parsePostfixTail(Node primary) {
-		Node expr = primary;
-		Vector<Node> openCalls = [];
-		Vector<string> openNames = [];
-		while (true) {
-			Token tok = self.peek();
-			string tt = tok.type;
-
-			// Each postfix node is built in a helper that takes `expr` by
-			// value and returns the new node. Building the wrapper inline and
-			// reassigning `expr = wrapper` inside the loop triggers a btrc ARC
-			// bug: the loop-body scope cleanup destroys the freshly-allocated
-			// node that `expr` now aliases, leaving `expr` dangling. Returning
-			// it from a method keeps the reference with the caller.
-			bool argumentEnded = false;
-			if (tt == "LPAREN") {
-				Node call = self.openCall(expr);
-				if (self.check("RPAREN")) {
-					self.advance();
-					expr = call;
-					continue;
-				}
-				openCalls.push(call);
-				openNames.push(self.argumentName());
-				if (self.check("IDENT")) {
-					expr = self.parsePrimary();
-					continue;
-				}
-				expr = self.parseExpression();
-				argumentEnded = true;
-			} else if (tt == "LBRACKET") {
-				expr = self.postfixIndex(expr);
-			} else if (tt == "DOT") {
-				expr = self.postfixDot(expr);
-			} else if (self.tupleFieldToken(self.peekAt(0))) {
-				expr = self.postfixTupleField(expr);
-			} else if (tt == "QUESTION_DOT") {
-				expr = self.postfixQuestionDot(expr);
-			} else if (tt == "ARROW") {
-				expr = self.postfixArrow(expr);
-			} else if (tt == "PLUS_PLUS") {
-				expr = self.postfixIncDec(expr, "++");
-			} else if (tt == "MINUS_MINUS") {
-				expr = self.postfixIncDec(expr, "--");
-			} else if (openCalls.length == 0) {
-				return expr;
-			} else {
-				expr = self.finishArgument(expr);
-				argumentEnded = true;
-			}
-			while (argumentEnded) {
-				argumentEnded = false;
-				Node pending = openCalls.get(openCalls.length - 1);
-				pending.argsMut().push(expr);
-				pending.argNamesMut().push(openNames.pop());
-				if (self.matchTok("COMMA")) {
-					openNames.push(self.argumentName());
-					if (self.check("IDENT")) {
-						expr = self.parsePrimary();
-					} else {
-						expr = self.parseExpression();
-						argumentEnded = true;
-					}
-				} else {
-					self.expect("RPAREN");
-					expr = openCalls.pop();
-				}
-			}
-		}
-		return expr;
-	}
-
-	/* The rest of an argument that began with an already parsed postfix
-	 * expression: binary operators, a conditional and assignments. */
-	private Node finishArgument(Node first) {
-		Node left = first;
-		if (self.grammar.binaryPrecedence.has(self.peek().type)) { left = self.parseBinaryTail([self.advance()], [left]); }
-		return self.finishAssignment(self.finishTernary(left));
-	}
-
 	/* The optional `name =` label of an argument; empty when absent. */
 	private string argumentName() {
 		if (self.check("IDENT") && self.peekAt(1).type == "EQ") {
@@ -3002,19 +3081,6 @@ class Parser {
 		call.line = callee.line;
 		call.col = callee.col;
 		return call;
-	}
-
-	public Node postfixIndex(Node expr) {
-		self.advance();
-		Node index = self.parseExpression();
-		self.expect("RBRACKET");
-		Node ix = Node();
-		ix.kind = NK_INDEX_EXPR;
-		ix.obj = expr;
-		ix.index = index;
-		ix.line = expr.line;
-		ix.col = expr.col;
-		return ix;
 	}
 
 	private Token memberName() {
@@ -3115,26 +3181,6 @@ class Parser {
 		u.line = expr.line;
 		u.col = expr.col;
 		return u;
-	}
-
-	/* Parse call/constructor args plus optional names into target node's
-     * args / arg_names. */
-	public void parseArgListInto(Node target) {
-		if (self.check("RPAREN")) { return; }
-		bool more = true;
-		while (more) {
-			string name = "";
-			if (self.check("IDENT") && self.peekAt(1).type == "EQ") {
-				name = self.advance().value;
-				self.advance();
-			}
-			Node a = self.parseExpression();
-			target.argsMut().push(a);
-			target.argNamesMut().push(name);
-			if (!self.matchTok("COMMA")) {
-				more = false;
-			}
-		}
 	}
 
 	/* ---- Primary ---- */

@@ -116,6 +116,7 @@ class CallableFlowState {
 	private Vector<CallableLoopCapture> loopCaptures;
 	private Vector<CallableSwitchCapture> switchCaptures;
 	private Vector<CallableMutationCapture> mutationCaptures;
+	private Map<Node, bool> callableAssignMemo;
 	private int planningDepth;
 
 	public CallableFlowState() {
@@ -130,8 +131,11 @@ class CallableFlowState {
 		self.loopCaptures = [];
 		self.switchCaptures = [];
 		self.mutationCaptures = [];
+		self.callableAssignMemo = {};
 		self.planningDepth = 0;
 	}
+
+	public bool isEmpty() { return self.ownedBindings.length == 0 && self.ambiguousBindings.length == 0 && self.environmentFunctions.length == 0; }
 
 	public CallableBoundaryContext boundaryContext(Map<string, Node> variableTypes, Map<string, Node> typeParameters, bool resolvesTypeParameters) { return CallableBoundaryContext(variableTypes, typeParameters, resolvesTypeParameters, self.ownedBindings, self.ambiguousBindings, self.declarations, self.environmentFunctions, self.environmentStorage); }
 
@@ -641,12 +645,142 @@ class CallableFlowState {
 
 	private void pushEvaluation(Vector<CallableEvaluationFrame> frames, Node? operand) { frames.push(CallableEvaluationFrame(operand, 0)); }
 
+	private bool hasCallableAssignment(Node? root) {
+		if (root == null) { return false; }
+		if (self.callableAssignMemo.has(root)) { return self.callableAssignMemo.get(root); }
+		Vector<Node> stack = [root];
+		Vector<int> stages = [0];
+		while (stack.length > 0) {
+			Node node = stack.get(stack.length - 1);
+			if (self.callableAssignMemo.has(node)) {
+				stack.pop();
+				stages.pop();
+				continue;
+			}
+			int stage = stages.get(stages.length - 1);
+			if (stage == 0) {
+				int kind = node.kind;
+				if (kind == NK_ASSIGN_EXPR && node.op == "=" && node.target != null && node.target.kind == NK_IDENTIFIER) {
+					self.callableAssignMemo.put(node, true);
+					stack.pop();
+					stages.pop();
+					continue;
+				}
+				if (kind == NK_LAMBDA_EXPR) {
+					self.callableAssignMemo.put(node, false);
+					stack.pop();
+					stages.pop();
+					continue;
+				}
+				stages.set(stages.length - 1, 1);
+				if (kind == NK_TERNARY_EXPR) {
+					if (node.falseExpr != null && !self.callableAssignMemo.has(node.falseExpr)) { stack.push(node.falseExpr); stages.push(0); }
+					if (node.trueExpr != null && !self.callableAssignMemo.has(node.trueExpr)) { stack.push(node.trueExpr); stages.push(0); }
+					if (node.condition != null && !self.callableAssignMemo.has(node.condition)) { stack.push(node.condition); stages.push(0); }
+				} else if (kind == NK_BINARY_EXPR) {
+					if (node.right != null && !self.callableAssignMemo.has(node.right)) { stack.push(node.right); stages.push(0); }
+					if (node.left != null && !self.callableAssignMemo.has(node.left)) { stack.push(node.left); stages.push(0); }
+				} else if (kind == NK_CAST_EXPR) {
+					if (node.expr != null && !self.callableAssignMemo.has(node.expr)) { stack.push(node.expr); stages.push(0); }
+				} else if (kind == NK_UNARY_EXPR) {
+					if (node.operand != null && !self.callableAssignMemo.has(node.operand)) { stack.push(node.operand); stages.push(0); }
+				} else if (kind == NK_CALL_EXPR || kind == NK_NEW_EXPR || kind == NK_FIELD_ACCESS_EXPR || kind == NK_INDEX_EXPR || kind == NK_ASSIGN_EXPR || kind == NK_COMMA_EXPR || kind == NK_LIST_LITERAL || kind == NK_BRACE_INITIALIZER || kind == NK_TUPLE_LITERAL || kind == NK_MAP_LITERAL || kind == NK_F_STRING_LITERAL || kind == NK_SPAWN_EXPR) {
+					Vector<Node?> operands = self.evaluationOperands(node);
+					int index = operands.length;
+					while (index > 0) {
+						index = index - 1;
+						Node? child = operands.get(index);
+						if (child != null && !self.callableAssignMemo.has(child)) {
+							stack.push(child);
+							stages.push(0);
+						}
+					}
+				} else {
+					self.callableAssignMemo.put(node, false);
+					stack.pop();
+					stages.pop();
+				}
+			} else {
+				stack.pop();
+				stages.pop();
+				bool found = false;
+				int kind = node.kind;
+				if (kind == NK_TERNARY_EXPR) {
+					found = (node.condition != null && self.callableAssignMemo.has(node.condition) && self.callableAssignMemo.get(node.condition)) || (node.trueExpr != null && self.callableAssignMemo.has(node.trueExpr) && self.callableAssignMemo.get(node.trueExpr)) || (node.falseExpr != null && self.callableAssignMemo.has(node.falseExpr) && self.callableAssignMemo.get(node.falseExpr));
+				} else if (kind == NK_BINARY_EXPR) {
+					found = (node.left != null && self.callableAssignMemo.has(node.left) && self.callableAssignMemo.get(node.left)) || (node.right != null && self.callableAssignMemo.has(node.right) && self.callableAssignMemo.get(node.right));
+				} else if (kind == NK_CAST_EXPR) {
+					found = node.expr != null && self.callableAssignMemo.has(node.expr) && self.callableAssignMemo.get(node.expr);
+				} else if (kind == NK_UNARY_EXPR) {
+					found = node.operand != null && self.callableAssignMemo.has(node.operand) && self.callableAssignMemo.get(node.operand);
+				} else {
+					Vector<Node?> operands = self.evaluationOperands(node);
+					int index = 0;
+					while (index < operands.length) {
+						Node? child = operands.get(index);
+						if (child != null && self.callableAssignMemo.has(child) && self.callableAssignMemo.get(child)) {
+							found = true;
+							break;
+						}
+						index = index + 1;
+					}
+				}
+				self.callableAssignMemo.put(node, found);
+			}
+		}
+		return self.callableAssignMemo.get(root);
+	}
+
+	private int staticExpressionAbi(Node? expression, CallableValueSemantics values, CallableBoundaryContext context) {
+		Vector<Node?> pending = [expression];
+		int abi = -1;
+		while (pending.length > 0) {
+			Node? current = pending.pop();
+			while (current != null) {
+				int kind = current.kind;
+				if (kind == NK_CAST_EXPR) { current = current.expr; continue; }
+				if (kind == NK_UNARY_EXPR) { current = current.operand; continue; }
+				if (kind == NK_ASSIGN_EXPR) { current = current.valueNode; continue; }
+				if (kind == NK_COMMA_EXPR) {
+					current = current.elements().length == 0 ? null : current.elements().get(current.elements().length - 1);
+					continue;
+				}
+				break;
+			}
+			if (current == null) {
+				if (abi >= 0 && abi != 0) { return 2; }
+				abi = 0;
+				continue;
+			}
+			if (current.kind == NK_TERNARY_EXPR) {
+				pending.push(current.falseExpr);
+				pending.push(current.trueExpr);
+				continue;
+			}
+			if (current.kind == NK_BINARY_EXPR && current.op == "??") {
+				pending.push(current.right);
+				pending.push(current.left);
+				continue;
+			}
+			int nextAbi = 0;
+			int kind = current.kind;
+			if (kind != NK_BINARY_EXPR && kind != NK_NEW_EXPR && kind != NK_SPAWN_EXPR && kind != NK_LIST_LITERAL && kind != NK_BRACE_INITIALIZER && kind != NK_TUPLE_LITERAL && kind != NK_MAP_LITERAL && kind != NK_F_STRING_LITERAL) {
+				nextAbi = values.expressionAbi(current, context);
+			}
+			if (abi >= 0 && abi != nextAbi) { return 2; }
+			abi = nextAbi;
+		}
+		return abi < 0 ? 0 : abi;
+	}
+
 	/* Evaluate the operands left to right with an explicit frame stack, so
 	 * nesting depth costs heap rather than the host stack. A frame returns
 	 * to its own phase after the operands it pushed have run; the result
 	 * register carries the last operand's ABI. A short-circuit right operand
 	 * joins the state in which it ran with the one in which it was skipped. */
 	private int evaluateExpression(Node? expression, CallableValueSemantics values, CallableBoundaryContext context) {
+		if (expression == null) { return 0; }
+		if (!self.hasCallableAssignment(expression)) { return self.staticExpressionAbi(expression, values, context); }
 		Vector<CallableEvaluationFrame> frames = [];
 		self.pushEvaluation(frames, expression);
 		int result = 0;

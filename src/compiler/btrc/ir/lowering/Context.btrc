@@ -113,6 +113,7 @@ class LoweringContext {
 	public Map<string, bool> defaultArgumentHelpers;
 	public int defaultDeclarationDepth;
 	public string defaultFunctionName;
+	public int ownershipEpoch;
 	public string sourceFile;
 	public int stdlibLineCount;
 	public Map<int, string> sourceFiles;
@@ -165,6 +166,7 @@ class LoweringContext {
 		self.defaultArgumentHelpers = {};
 		self.defaultDeclarationDepth = 0;
 		self.defaultFunctionName = "";
+		self.ownershipEpoch = 0;
 		self.sourceFile = "";
 		self.stdlibLineCount = 0;
 		self.sourceFiles = {};
@@ -318,7 +320,10 @@ class LoweringContext {
 		return false;
 	}
 
-	public void bindSourceName(string sourceName, string cName) { self.sourceLexicalBindings.put(sourceName, cName); }
+	public void bindSourceName(string sourceName, string cName) {
+		self.sourceLexicalBindings.put(sourceName, cName);
+		self.ownershipEpoch = self.ownershipEpoch + 1;
+	}
 
 	public void activateSourceName(string sourceName, string preferredCName) {
 		string cName = preferredCName;
@@ -353,6 +358,7 @@ class LoweringContext {
 			self.sourceLexicalBindings.put(snapshot.get(index), snapshot.get(index + 1));
 			index = index + 2;
 		}
+		self.ownershipEpoch = self.ownershipEpoch + 1;
 	}
 
 	public Vector<string> snapshotBorrowedBindings() {
@@ -401,6 +407,7 @@ class LoweringContext {
 		while (self.localDeclarations.length > 0) {
 			self.localDeclarations.pop();
 		}
+		self.ownershipEpoch = self.ownershipEpoch + 1;
 	}
 
 	public void recordLocal(IRNode declaration) { self.localDeclarations.push(declaration); }

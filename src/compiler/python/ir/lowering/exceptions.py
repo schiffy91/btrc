@@ -181,6 +181,7 @@ class ErrorGuardPlacement:
         self._declared = 0
         self._pending_slots: set[str] = set()
         self._nesting = 0
+        self._holds_cache: dict[int, bool] = {}
         # The first refused statement's obligation and node, reported once the
         # function that holds it is known.
         self.refused: _PlacementRefused | None = None
@@ -195,6 +196,7 @@ class ErrorGuardPlacement:
             return
         tail = statements[start:]
         if not any(self._statement_holds(statement) for statement in tail):
+            self._holds_cache.clear()
             return
         self._slots = scope.slot_names()
         self._declared = len(self._slots) if first_slot is None else first_slot
@@ -212,14 +214,48 @@ class ErrorGuardPlacement:
                 if self.refused is None:
                     self.refused = refused
                 out = [statement]
+            self._holds_cache.clear()
             placed.extend(out)
+        self._holds_cache.clear()
         statements[start:] = placed
 
     # -- what needs placing -----------------------------------------------------
 
     def holds(self, expression: object) -> bool:
         """Whether ``expression`` evaluates a guarded call with no guard yet."""
-        return any(self._scope.unplaced(node) for node in self._evaluated(expression))
+        if expression is None:
+            return False
+        root_key = id(expression)
+        cached = self._holds_cache.get(root_key)
+        if cached is not None:
+            return cached
+        pending: list[tuple[object, int]] = [(expression, 0)]
+        while pending:
+            node, stage = pending[-1]
+            node_key = id(node)
+            if node_key in self._holds_cache:
+                pending.pop()
+                continue
+            if stage == 0:
+                if self._scope.unplaced(node):
+                    self._holds_cache[node_key] = True
+                    pending.pop()
+                    continue
+                children = self._children(node)
+                if not children:
+                    self._holds_cache[node_key] = False
+                    pending.pop()
+                    continue
+                pending[-1] = (node, 1)
+                for child in reversed(children):
+                    if child is not None and id(child) not in self._holds_cache:
+                        pending.append((child, 0))
+            else:
+                pending.pop()
+                self._holds_cache[node_key] = any(
+                    child is not None and self._holds_cache.get(id(child), False) for child in self._children(node)
+                )
+        return self._holds_cache[root_key]
 
     def _statement_holds(self, statement: object) -> bool:
         """Whether ``statement`` evaluates an unplaced guarded call, itself or in
