@@ -1149,6 +1149,12 @@ class ExpressionLowerer {
 		}
 		if (node.kind == NK_NULL_LITERAL) { return IRNode.literal("NULL"); }
 		if (node.kind == NK_IDENTIFIER) {
+			if (self.context.activeTypeMap.has(node.name)) {
+				Node boundArg = self.context.activeTypeMap.get(node.name);
+				if (TypeIdentity.isConstGenericEncoded(boundArg.base)) {
+					return IRNode.literal(TypeIdentity.cLiteralForConstGeneric(boundArg.base));
+				}
+			}
 			if (self.context.defaultDeclarationDepth > 0) {
 				if (node.name == "__func__") {
 					return IRNode.literal(StringLiteral(self.context.defaultFunctionName).cSource());

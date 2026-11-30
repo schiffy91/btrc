@@ -1,0 +1,26 @@
+//! Compile-time fixed-length inline array parameterized by element type and length.
+
+/// Fixed-capacity array storing exactly N elements inline inside the object.
+class FixedArray<T, const int N> {
+	private T data[N];
+
+	public FixedArray() {}
+
+	public int length() {
+		return N;
+	}
+
+	public T get(int index) {
+		return self.data[index];
+	}
+
+	public void set(int index, T value) {
+		self.data[index] = value;
+	}
+
+	public void fill(T value) {
+		for (int i = 0; i < N; i++) {
+			self.data[i] = value;
+		}
+	}
+}

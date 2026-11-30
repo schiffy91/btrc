@@ -14,16 +14,19 @@ from src.compiler.python.ir.nodes import (
     CType,
     IRAddressOf,
     IRAssign,
+    IRBinOp,
     IRBlock,
     IRCall,
     IRCast,
     IRExprStmt,
     IRFieldAccess,
+    IRFor,
     IRFunctionDecl,
     IRFunctionDef,
     IRFunctionPointerTypedef,
     IRFunctionRef,
     IRGlobalDecl,
+    IRIndex,
     IRInitializerList,
     IRLiteral,
     IRParam,
@@ -32,6 +35,7 @@ from src.compiler.python.ir.nodes import (
     IRStmt,
     IRStructDef,
     IRStructField,
+    IRUnaryOp,
     IRVar,
     IRVarDecl,
 )
@@ -694,6 +698,35 @@ class ClassLowerer:
         self._session.destructor_body = True
         try:
             for fname, fd in cls_info.instance_storage:
+                resolved_ft = fd.type
+                if self._session.active_specialization is not None:
+                    resolved_ft = self._session.active_specialization.substitution.resolve(resolved_ft) or resolved_ft
+                if resolved_ft is not None and resolved_ft.is_array and resolved_ft.array_size is not None:
+                    elem_t = TypeSystem.strip_outer_storage(resolved_ft, array=True)
+                    if self._values.is_managed(elem_t):
+                        idx_name = self._session.fresh_temp("__btrc_arr_i")
+                        old_name = self._session.fresh_temp("__btrc_destroy_elem")
+                        slot = IRIndex(
+                            obj=IRFieldAccess(obj=IRVar(name="self"), field=fname, arrow=True),
+                            index=IRVar(name=idx_name),
+                        )
+                        dest_prov = CallableProvenance(self._analyzed, self._session, self._types, self._signatures, self._expressions)
+                        bound_expr = self._expressions.lower_expr(resolved_ft.array_size, dest_prov)
+                        body_stmts.append(
+                            IRFor(
+                                init=IRVarDecl(c_type=CType(text="int"), name=idx_name, init=IRLiteral(text="0")),
+                                condition=IRBinOp(left=IRVar(name=idx_name), op="<", right=bound_expr),
+                                update=IRUnaryOp(op="++", operand=IRVar(name=idx_name), prefix=False),
+                                body=IRBlock(
+                                    stmts=[
+                                        IRVarDecl(c_type=CType(text=self._types.render(elem_t)), name=old_name, init=slot),
+                                        IRAssign(target=slot, value=IRLiteral(text="NULL")),
+                                        IRExprStmt(expr=self._lifetime.release_value(IRVar(name=old_name), elem_t)),
+                                    ]
+                                ),
+                            )
+                        )
+                        continue
                 if self._values.is_managed(fd.type):
                     body_stmts.append(
                         self._emit_field_release(
@@ -1191,6 +1224,26 @@ class ClassLowerer:
                 if field_type is None:
                     continue
                 field = IRFieldAccess(obj=IRVar(name="self"), field=field_name, arrow=True)
+                if field_type.is_array and field_type.array_size is not None:
+                    elem_t = TypeSystem.strip_outer_storage(field_type, array=True)
+                    idx_name = self._session.fresh_temp("__btrc_visit_i")
+                    elem_visits = self._collections.slot_visit_stmts(
+                        elem_t,
+                        IRIndex(obj=field, index=IRVar(name=idx_name)),
+                    )
+                    if elem_visits:
+                        vis_prov = CallableProvenance(self._analyzed, self._session, self._types, self._signatures, self._expressions)
+                        bound_expr = self._expressions.lower_expr(field_type.array_size, vis_prov)
+                        body.append(
+                            IRFor(
+                                init=IRVarDecl(c_type=CType(text="int"), name=idx_name, init=IRLiteral(text="0")),
+                                condition=IRBinOp(left=IRVar(name=idx_name), op="<", right=bound_expr),
+                                update=IRUnaryOp(op="++", operand=IRVar(name=idx_name), prefix=False),
+                                body=IRBlock(stmts=elem_visits),
+                            )
+                        )
+                        visited = True
+                    continue
                 field_visits = self._collections.slot_visit_stmts(
                     field_type,
                     field,

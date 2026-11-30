@@ -80,6 +80,8 @@ from src.compiler.python.syntax.ast.generated import (
     WhileStmt,
 )
 
+from .value_generics import evaluate_const_generic_from_index
+
 if TYPE_CHECKING:
     from src.compiler.python.analyzer.program import AnalysisSession, DeclarationIndex
 
@@ -968,11 +970,25 @@ class GpuAnalyzer:
                 return None
             result.type = element
             if expected == 2:
-                length = arguments[1].base
-                if not length.isdigit() or int(length) <= 0:
+                len_arg = arguments[1]
+                length_val: int | None = None
+                if len_arg.generic_value is not None:
+                    ok, val, err = evaluate_const_generic_from_index(len_arg.generic_value, self.index)
+                    if ok and err is None and val is not None:
+                        length_val = val
+                elif len_arg.base.isdigit():
+                    length_val = int(len_arg.base)
+                else:
+                    from ..syntax.ast.generated import Identifier as _GpuIdent
+                    ok, val, err = evaluate_const_generic_from_index(
+                        _GpuIdent(name=len_arg.base, line=len_arg.line, col=len_arg.col), self.index
+                    )
+                    if ok and err is None and val is not None:
+                        length_val = val
+                if length_val is None or length_val <= 0:
                     self.entry_error(entry.name, malformed, parameter)
                     return None
-                result.length = int(length)
+                result.length = length_val
         elif resource.argument == "texel":
             texel = GpuType.vector_of("f32", 4)
             if len(arguments) > 1:

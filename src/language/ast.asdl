@@ -31,11 +31,13 @@ module Btrc {
     decl = PreprocessorDirective(string text)
          | ImportDecl(import_spec spec)
          | ClassDecl(identifier name, identifier* generic_params,
+                     generic_param* generic_value_params,
                      class_member* members, identifier? parent,
                      identifier* interfaces, bool is_abstract,
                      int name_line, int name_col)
          | InterfaceDecl(identifier name, method_sig* methods,
                          identifier? parent, identifier* generic_params,
+                         generic_param* generic_value_params,
                          int name_line, int name_col)
          | FunctionDecl(type_expr return_type, identifier name,
                         param* params, block? body, gpu_stage? gpu,
@@ -87,8 +89,11 @@ module Btrc {
                          bool is_nullable, int nullable_outer_depth,
                          bool is_static,
                          bool is_extern, bool is_volatile,
-                         int array_pointer_depth)
+                         int array_pointer_depth, expr? generic_value)
                 attributes(int line, int col)
+
+    generic_param = GenericParam(identifier name, type_expr? value_type)
+                    attributes(int line, int col)
 
     -- ================================================================
     -- Parameters and helpers
@@ -114,6 +119,7 @@ module Btrc {
                               type_expr return_type,
                               identifier name, bool is_constructor,
                               identifier* generic_params,
+                              generic_param* generic_value_params,
                               param* params,
                               block? body, gpu_stage? gpu, bool is_realtime,
                               bool is_abstract, bool is_override,

@@ -37,6 +37,7 @@ class ImportDecl:
 class ClassDecl:
     name: str = ""
     generic_params: list[str] = _dc_field(default_factory=list)
+    generic_value_params: list[GenericParam] = _dc_field(default_factory=list)
     members: list[class_member] = _dc_field(default_factory=list)
     parent: Optional[str] = None
     interfaces: list[str] = _dc_field(default_factory=list)
@@ -54,6 +55,7 @@ class InterfaceDecl:
     methods: list[MethodSig] = _dc_field(default_factory=list)
     parent: Optional[str] = None
     generic_params: list[str] = _dc_field(default_factory=list)
+    generic_value_params: list[GenericParam] = _dc_field(default_factory=list)
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
     line: int = _dc_field(default=0, compare=False)
@@ -173,6 +175,15 @@ class TypeExpr:
     is_extern: bool = False
     is_volatile: bool = False
     array_pointer_depth: int = 0
+    generic_value: Optional[expr] = None
+    line: int = _dc_field(default=0, compare=False)
+    col: int = _dc_field(default=0, compare=False)
+
+
+@dataclass(kw_only=True)
+class GenericParam:
+    name: str = ""
+    value_type: Optional[TypeExpr] = None
     line: int = _dc_field(default=0, compare=False)
     col: int = _dc_field(default=0, compare=False)
 
@@ -212,6 +223,7 @@ class MethodDecl:
     name: str = ""
     is_constructor: bool = False
     generic_params: list[str] = _dc_field(default_factory=list)
+    generic_value_params: list[GenericParam] = _dc_field(default_factory=list)
     params: list[Param] = _dc_field(default_factory=list)
     body: Optional[Block] = None
     gpu: Optional[GpuStage] = None
@@ -794,6 +806,7 @@ designator = Union[FieldDesignator, IndexDesignator]
 program = Program
 gpu_stage = GpuStage
 type_expr = TypeExpr
+generic_param = GenericParam
 param = Param
 method_sig = MethodSig
 enum_value = EnumValue

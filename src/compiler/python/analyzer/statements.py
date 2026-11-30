@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from src.compiler.python.analyzer.expressions import ExpressionValuePlan
@@ -659,12 +660,18 @@ class StatementAnalyzer:
         if field.access == "class" and class_decl.generic_params:
             self.session.error(f"Static {subject.lower()} is not supported on a generic class", field.line, field.col)
         context = "static" if field.access == "class" else "field"
-        self._validate_array_bound(field.type, subject, context)
+        cls_info = self.index.class_table.get(class_decl.name)
+        if cls_info is not None and cls_info.generic_value_params:
+            with self.session.scope_frame():
+                self._bind_value_generic_params(cls_info.generic_value_params)
+                self._validate_array_bound(field.type, subject, context)
+        else:
+            self._validate_array_bound(field.type, subject, context)
         canonical = self.types.canonical_type(field.type)
         if canonical and canonical.is_array and (canonical.array_size is not None):
             element = self.types.strip_outer_storage(canonical, array=True)
-            potentially_managed = element.base in set(class_decl.generic_params)
-            if self.ownership.is_managed_result_type(element) or potentially_managed:
+            potentially_managed = element.base in set(class_decl.generic_params) and not class_decl.generic_value_params
+            if (self.ownership.is_managed_result_type(element) and not class_decl.generic_value_params) or potentially_managed:
                 self.session.error(
                     f"{subject} cannot contain managed elements without elementwise ownership support",
                     field.line,
@@ -1832,6 +1839,19 @@ class StatementAnalyzer:
         elif isinstance(decl, (EnumDecl, RichEnumDecl)):
             return
 
+    def _bind_value_generic_params(self, value_params) -> None:
+        for name, vtype in value_params.items():
+            if name not in self.session.scope.symbols:
+                self.session.scope.define(
+                    name,
+                    SymbolInfo(
+                        name=name,
+                        type=replace(vtype, is_const=True),
+                        kind="const_generic",
+                        const_generic=True,
+                    ),
+                )
+
     def _analyze_class(self, decl, *, pending_only=False, newly_reached=False):
         prev_class = self.session.current_class
         prev_class_callable = self.session.current_class_callable
@@ -1939,6 +1959,10 @@ class StatementAnalyzer:
         prepare = id(method) not in self._prepared_callables
         if prepare:
             self.declarations.validate_default_parameters(method.params, method.line, method.col)
+        if self.session.current_class is not None and self.session.current_class.generic_value_params:
+            self._bind_value_generic_params(self.session.current_class.generic_value_params)
+        if method.generic_value_params:
+            self._bind_value_generic_params({gp.name: gp.value_type for gp in method.generic_value_params if gp.value_type is not None})
         if method.access != "class":
             self_type = self.types.current_self_type()
             self.session.scope.define("self", SymbolInfo("self", self_type, "param"))

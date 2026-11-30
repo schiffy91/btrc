@@ -903,6 +903,11 @@ class ExpressionTypeResolver {
 		if ((a.isClass(inferred.base) || a.isGenericClass(inferred.base) || a.isInterface(inferred.base)) && inferred.pointerDepth == 0) {
 			return SemanticTypeSystem.classReference(inferred);
 		}
+		if (inferred.isConst && inferred.pointerDepth == 0 && !inferred.isArray) {
+			Node copy = TypeShape.clone(inferred);
+			copy.isConst = false;
+			return copy;
+		}
 		return inferred;
 	}
 

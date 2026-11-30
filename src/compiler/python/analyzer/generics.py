@@ -1407,6 +1407,9 @@ class GenericAnalyzer:
         base_is_parameter = type_expr.base in active
         self._validate_generic_arity(type_expr, base_is_parameter)
         if type_expr.generic_args:
+            normalized_te = self.types.normalize_value_generic_args(type_expr, active, report_errors=not base_is_parameter)
+            if normalized_te.generic_args != type_expr.generic_args:
+                type_expr.generic_args[:] = normalized_te.generic_args
             self._collect_concrete_specialization(type_expr, active, base_is_parameter)
             for argument in type_expr.generic_args:
                 self.collect_type_instances(argument, unresolved_names)

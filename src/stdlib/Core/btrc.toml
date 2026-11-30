@@ -9,6 +9,7 @@ exports = [
 	"Bytes.Bits",
 	"Bytes.Bytes",
 	"Collections.Array",
+	"Collections.FixedArray",
 	"Collections.Iterable",
 	"Collections.List",
 	"Collections.Map",

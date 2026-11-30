@@ -180,6 +180,15 @@ class ConstantValidator {
 			} else if (self.state.analyzed.isEnumValue(expression.name)) {
 				return self.storedEnumConstant(self.state.analyzed.enumOwnerOf(expression.name), expression.name);
 			}
+			if (self.state.typeParams.has(expression.name)) {
+				return self.unknownConstant();
+			}
+			if (self.state.analyzed.globalVarTypes.has(expression.name) && self.state.analyzed.globalInitializers.has(expression.name)) {
+				Node gtype = self.state.analyzed.globalVarTypes.get(expression.name);
+				if (gtype.isConst && !gtype.isArray && gtype.pointerDepth == 0) {
+					return self.integerConstant(self.state.analyzed.globalInitializers.get(expression.name), restrictEnum, enumOwner, allowedMembers);
+				}
+			}
 			if (expression.name != "NULL" && SemanticTypeSystem.isCIntegerIdentifier(expression.name)) {
 				return self.unknownConstant();
 			}

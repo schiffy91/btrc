@@ -46,6 +46,17 @@ from src.compiler.python.syntax.ast.generated import (
     VarDeclStmt,
 )
 
+from .value_generics import (
+    decode_const_generic_base,
+    encode_const_generic_base,
+    evaluate_const_generic_from_index,
+    expr_references_names,
+    integral_range_for,
+    is_const_generic_encoded,
+    legacy_const_generic_component,
+    substitute_const_generic_expr,
+)
+
 
 @dataclass(frozen=True)
 class IndexedProtocol:
@@ -611,6 +622,18 @@ class TypeIdentity:
                     f"nested array composition for type parameter '{type_expr.base}' is not supported", type_expr
                 )
             return TypeSystem.compose_type_expr(type_expr, resolved, reference_shape=reference_shape)
+        if type_expr.generic_value is not None:
+            val_env: dict[str, int] = {}
+            for pname, pval in substitutions.items():
+                decoded = decode_const_generic_base(pval.base)
+                if decoded is not None:
+                    val_env[pname] = decoded[1]
+            if val_env:
+                return replace(
+                    type_expr,
+                    generic_value=substitute_const_generic_expr(type_expr.generic_value, val_env),
+                )
+            return type_expr
         if type_expr.generic_args:
             return replace(
                 type_expr,
@@ -795,6 +818,8 @@ class TypeIdentity:
     def _references_names(self, type_expr: TypeExpr, names: frozenset[str]) -> bool:
         if type_expr.base in names:
             return True
+        if type_expr.generic_value is not None and expr_references_names(type_expr.generic_value, names):
+            return True
         return any(self._references_names(argument, names) for argument in type_expr.generic_args or [])
 
     def _reference_depth(self, type_expr: TypeExpr) -> int:
@@ -881,6 +906,8 @@ class TypeIdentity:
         )
 
     def _legacy_component(self, type_expr: TypeExpr) -> str | None:
+        if is_const_generic_encoded(type_expr.base):
+            return legacy_const_generic_component(type_expr.base)
         if (
             type_expr.generic_args
             or not self._safe_base(type_expr.base)
@@ -2113,7 +2140,11 @@ class TypeSystem:
         return TypeExpr(base=self._numeric_literals.integer_type(raw, value))
 
     def collection_literal_type(self, base, generic_args):
-        return TypeExpr(base=base, generic_args=generic_args, pointer_depth=1 if base in self.index.class_table else 0)
+        cleaned = [
+            replace(arg, is_const=False) if (arg.is_const and arg.pointer_depth == 0 and not arg.is_array) else arg
+            for arg in generic_args
+        ]
+        return TypeExpr(base=base, generic_args=cleaned, pointer_depth=1 if base in self.index.class_table else 0)
 
     def _contains_mutex_storage(self, type_expr, visiting=frozenset()) -> bool:
         canonical = self.canonical_type(type_expr)
@@ -2691,6 +2722,8 @@ class TypeSystem:
 
     def _is_known_declaration_type(self, type_expr, active_type_params=()) -> bool:
         base = type_expr.base
+        if is_const_generic_encoded(base) or base == "__const_expr" or base.isdigit() or base in ("true", "false"):
+            return True
         if type_expr.pointer_depth > 0 and (not type_expr.generic_args):
             return True
         if base in active_type_params:
@@ -2966,6 +2999,102 @@ class TypeSystem:
         for argument in type_expr.generic_args:
             self.validate_type_name_storage(argument)
 
+    def normalize_value_generic_args(
+        self,
+        type_expr: TypeExpr,
+        active_names: Iterable[str] = (),
+        *,
+        report_errors: bool = False,
+    ) -> TypeExpr:
+        if not type_expr.generic_args:
+            return type_expr
+        owner = self.index.class_table.get(type_expr.base) or self.index.interface_table.get(type_expr.base)
+        if owner is None or not owner.generic_params:
+            return type_expr
+        if len(type_expr.generic_args) != len(owner.generic_params):
+            return type_expr
+        value_params = getattr(owner, "generic_value_params", {})
+        if not value_params:
+            if report_errors:
+                for idx, arg in enumerate(type_expr.generic_args):
+                    if arg.base == "__const_expr" or arg.generic_value is not None or arg.base.isdigit():
+                        self.session.error(
+                            f"Generic argument {idx + 1} for '{type_expr.base}' must be a type",
+                            arg.line or type_expr.line,
+                            arg.col or type_expr.col,
+                        )
+            return type_expr
+        active = frozenset(active_names)
+        new_args = list(type_expr.generic_args)
+        changed = False
+        for idx, pname in enumerate(owner.generic_params):
+            arg = new_args[idx]
+            vtype = value_params.get(pname)
+            if vtype is None:
+                if report_errors and (arg.base == "__const_expr" or arg.generic_value is not None or arg.base.isdigit() or is_const_generic_encoded(arg.base)):
+                    self.session.error(
+                        f"Generic argument {idx + 1} for '{type_expr.base}' must be a type",
+                        arg.line or type_expr.line,
+                        arg.col or type_expr.col,
+                    )
+                continue
+            if is_const_generic_encoded(arg.base):
+                continue
+            if arg.pointer_depth > 0 or arg.is_array or arg.is_nullable or arg.generic_args:
+                if report_errors:
+                    self.session.error(
+                        f"Generic argument {idx + 1} for '{type_expr.base}' must be a constant value",
+                        arg.line or type_expr.line,
+                        arg.col or type_expr.col,
+                    )
+                continue
+            # Keep symbolic if it still references an active template parameter
+            if (arg.base in active and arg.generic_value is None) or (
+                arg.generic_value is not None and expr_references_names(arg.generic_value, active)
+            ):
+                continue
+            canonical_vtype = self.canonical_type(vtype) or vtype
+            val: int | None = None
+            err: str | None = None
+            if arg.generic_value is not None:
+                ok, val, err = evaluate_const_generic_from_index(arg.generic_value, self.index)
+                if not ok and err is None:
+                    err = f"Generic argument {idx + 1} for '{type_expr.base}' must be a compile-time constant expression"
+            elif arg.base.isdigit():
+                val = int(arg.base)
+            elif arg.base == "true":
+                val = 1
+            elif arg.base == "false":
+                val = 0
+            else:
+                from ..syntax.ast.generated import Identifier as _Ident
+                ok, val, err = evaluate_const_generic_from_index(_Ident(name=arg.base, line=arg.line, col=arg.col), self.index)
+                if not ok and err is None:
+                    err = f"Generic argument {idx + 1} for '{type_expr.base}' must be a compile-time constant value"
+            if err is not None or val is None:
+                if report_errors:
+                    self.session.error(
+                        err or f"Generic argument {idx + 1} for '{type_expr.base}' is not a compile-time constant",
+                        arg.line or type_expr.line,
+                        arg.col or type_expr.col,
+                    )
+                continue
+            bounds = integral_range_for(canonical_vtype, self.index.enum_table)
+            if bounds is not None and not (bounds[0] <= val <= bounds[1]):
+                if report_errors:
+                    self.session.error(
+                        f"Constant generic value {val} is out of range for '{canonical_vtype.base}'",
+                        arg.line or type_expr.line,
+                        arg.col or type_expr.col,
+                    )
+                continue
+            encoded = encode_const_generic_base(canonical_vtype, val, self.index.enum_table)
+            new_args[idx] = TypeExpr(base=encoded, line=arg.line, col=arg.col)
+            changed = True
+        if changed:
+            return replace(type_expr, generic_args=new_args)
+        return type_expr
+
     def upgrade_class_type(self, type_expr, shadowed_names=None):
         """Auto-upgrade class references without capturing type parameters.
 
@@ -2987,6 +3116,7 @@ class TypeSystem:
         auto_upgraded = getattr(type_expr, "auto_upgraded", False)
         upgraded_args = type_expr.generic_args
         if type_expr.generic_args:
+            type_expr = self.normalize_value_generic_args(type_expr, shadowed_names, report_errors=False)
             upgraded_args = [self.upgrade_class_type(argument, shadowed_names) for argument in type_expr.generic_args]
             if upgraded_args != type_expr.generic_args:
                 type_expr = replace(type_expr, generic_args=upgraded_args)

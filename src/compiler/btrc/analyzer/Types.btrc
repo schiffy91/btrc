@@ -121,8 +121,211 @@ class SemanticTypeSystem {
 		SemanticTypeSystem.upgradeTypeGenericArgs(t, a, unresolved);
 	}
 
+	class bool isDecimalDigits(string text) {
+		if (text.length == 0) { return false; }
+		int i = 0;
+		while (i < text.length) {
+			char c = text.charAt(i);
+			if (c < '0' || c > '9') { return false; }
+			i = i + 1;
+		}
+		return true;
+	}
+
+	class long long parseDecimalLong(string text) {
+		long long acc = 0;
+		int i = 0;
+		while (i < text.length) {
+			acc = acc * 10 + (long long)(text.charAt(i) - '0');
+			i = i + 1;
+		}
+		return acc;
+	}
+
+	class bool tryEvalConstGenericExpr(Node? expr, Analyzed a, Vector<long long> outVal, Map<string, bool> visiting) {
+		if (expr == null) { return false; }
+		if (expr.kind == NK_INT_LITERAL) {
+			outVal.push((long long)expr.valueInt);
+			return true;
+		}
+		if (expr.kind == NK_BOOL_LITERAL) {
+			outVal.push(expr.valueBool ? 1 : 0);
+			return true;
+		}
+		if (expr.kind == NK_CHAR_LITERAL) {
+			string raw = expr.valueString;
+			if (raw.length >= 3) {
+				outVal.push((long long)raw.charAt(1));
+				return true;
+			}
+			return false;
+		}
+		if (expr.kind == NK_IDENTIFIER) {
+			string nm = expr.name;
+			if (a.globalVarTypes.has(nm) && a.globalInitializers.has(nm) && !visiting.has(nm)) {
+				Node gtype = a.globalVarTypes.get(nm);
+				if (gtype.isConst && !gtype.isArray && gtype.pointerDepth == 0) {
+					visiting.put(nm, true);
+					bool ok = SemanticTypeSystem.tryEvalConstGenericExpr(a.globalInitializers.get(nm), a, outVal, visiting);
+					return ok;
+				}
+			}
+			if (a.isEnumValue(nm)) {
+				string owner = a.enumOwnerOf(nm);
+				if (a.enumTable.has(owner)) {
+					Node ed = a.enumTable.get(owner);
+					long long curVal = 0;
+					int ei = 0;
+					while (ei < ed.values().length) {
+						Node ev = ed.values().get(ei);
+						if (ev.valueNode != null) {
+							Vector<long long> evOut = [];
+							if (SemanticTypeSystem.tryEvalConstGenericExpr(ev.valueNode, a, evOut, visiting)) {
+								curVal = evOut.get(0);
+							}
+						}
+						if (ev.name == nm) { outVal.push(curVal); return true; }
+						curVal = curVal + 1;
+						ei = ei + 1;
+					}
+				}
+			}
+			return false;
+		}
+		if (expr.kind == NK_FIELD_ACCESS_EXPR && expr.obj != null && expr.obj.kind == NK_IDENTIFIER) {
+			string owner = expr.obj.name;
+			if (a.enumTable.has(owner)) {
+				Node ed = a.enumTable.get(owner);
+				long long curVal = 0;
+				int ei = 0;
+				while (ei < ed.values().length) {
+					Node ev = ed.values().get(ei);
+					if (ev.valueNode != null) {
+						Vector<long long> evOut = [];
+						if (SemanticTypeSystem.tryEvalConstGenericExpr(ev.valueNode, a, evOut, visiting)) {
+							curVal = evOut.get(0);
+						}
+					}
+					if (ev.name == expr.field) { outVal.push(curVal); return true; }
+					curVal = curVal + 1;
+					ei = ei + 1;
+				}
+			}
+			return false;
+		}
+		if (expr.kind == NK_CAST_EXPR) {
+			return SemanticTypeSystem.tryEvalConstGenericExpr(expr.expr, a, outVal, visiting);
+		}
+		if (expr.kind == NK_UNARY_EXPR) {
+			Vector<long long> sub = [];
+			if (!SemanticTypeSystem.tryEvalConstGenericExpr(expr.operand, a, sub, visiting)) { return false; }
+			long long v = sub.get(0);
+			if (expr.op == "+") { outVal.push(v); return true; }
+			if (expr.op == "-") { outVal.push(-v); return true; }
+			if (expr.op == "~") { outVal.push(~v); return true; }
+			if (expr.op == "!") { outVal.push(v == 0 ? 1 : 0); return true; }
+			return false;
+		}
+		if (expr.kind == NK_BINARY_EXPR) {
+			Vector<long long> lv = [];
+			Vector<long long> rv = [];
+			if (!SemanticTypeSystem.tryEvalConstGenericExpr(expr.left, a, lv, visiting)) { return false; }
+			if (!SemanticTypeSystem.tryEvalConstGenericExpr(expr.right, a, rv, visiting)) { return false; }
+			long long l = lv.get(0);
+			long long r = rv.get(0);
+			string op = expr.op;
+			if (op == "+") { outVal.push(l + r); return true; }
+			if (op == "-") { outVal.push(l - r); return true; }
+			if (op == "*") { outVal.push(l * r); return true; }
+			if (op == "/") { if (r == 0) { return false; } outVal.push(l / r); return true; }
+			if (op == "%") { if (r == 0) { return false; } outVal.push(l % r); return true; }
+			if (op == "&") { outVal.push(l & r); return true; }
+			if (op == "|") { outVal.push(l | r); return true; }
+			if (op == "^") { outVal.push(l ^ r); return true; }
+			if (op == "<<") { if (r < 0 || r >= 64) { return false; } outVal.push(l << r); return true; }
+			if (op == ">>") { if (r < 0 || r >= 64) { return false; } outVal.push(l >> r); return true; }
+			if (op == "==") { outVal.push(l == r ? 1 : 0); return true; }
+			if (op == "!=") { outVal.push(l != r ? 1 : 0); return true; }
+			if (op == "<") { outVal.push(l < r ? 1 : 0); return true; }
+			if (op == "<=") { outVal.push(l <= r ? 1 : 0); return true; }
+			if (op == ">") { outVal.push(l > r ? 1 : 0); return true; }
+			if (op == ">=") { outVal.push(l >= r ? 1 : 0); return true; }
+			if (op == "&&") { outVal.push((l != 0 && r != 0) ? 1 : 0); return true; }
+			if (op == "||") { outVal.push((l != 0 || r != 0) ? 1 : 0); return true; }
+			return false;
+		}
+		if (expr.kind == NK_TERNARY_EXPR) {
+			Vector<long long> cv = [];
+			if (!SemanticTypeSystem.tryEvalConstGenericExpr(expr.condition, a, cv, visiting)) { return false; }
+			return SemanticTypeSystem.tryEvalConstGenericExpr(cv.get(0) != 0 ? expr.trueExpr : expr.falseExpr, a, outVal, visiting);
+		}
+		return false;
+	}
+
+	class Node? findValueGenericParam(Node ownerDecl, string paramName) {
+		int vi = 0;
+		while (vi < ownerDecl.genericValueParams().length) {
+			Node gp = ownerDecl.genericValueParams().get(vi);
+			if (gp.name == paramName) { return gp; }
+			vi = vi + 1;
+		}
+		return null;
+	}
+
+	class void normalizeValueGenericArgs(Node? t, Analyzed a, Map<string, bool> unresolved) {
+		if (t == null || t.genericArgs().length == 0) { return; }
+		Node? ownerDecl = null;
+		if (a.genericClassTable.has(t.base)) { ownerDecl = a.genericClassTable.get(t.base); }
+		else if (a.classTable.has(t.base)) { ownerDecl = a.classTable.get(t.base); }
+		if (ownerDecl == null || ownerDecl.genericValueParams().length == 0) { return; }
+		if (ownerDecl.genericParams().length != t.genericArgs().length) { return; }
+		int idx = 0;
+		while (idx < t.genericArgs().length) {
+			string pname = ownerDecl.genericParams().get(idx);
+			Node? gp = SemanticTypeSystem.findValueGenericParam(ownerDecl, pname);
+			if (gp != null && gp.valueType != null) {
+				Node arg = t.genericArgs().get(idx);
+				if (!TypeIdentity.isConstGenericEncoded(arg.base)) {
+					bool hasUnresolved = (arg.genericValue == null && unresolved.has(arg.base))
+						|| (arg.genericValue != null && TypeIdentity.exprReferencesNames(arg.genericValue, unresolved));
+					if (!hasUnresolved) {
+						Vector<long long> valOut = [];
+						Map<string, bool> visiting = {};
+						bool ok = false;
+						if (arg.genericValue != null) {
+							ok = SemanticTypeSystem.tryEvalConstGenericExpr(arg.genericValue, a, valOut, visiting);
+						} else if (SemanticTypeSystem.isDecimalDigits(arg.base)) {
+							valOut.push(SemanticTypeSystem.parseDecimalLong(arg.base));
+							ok = true;
+						} else if (arg.base == "true") {
+							valOut.push(1);
+							ok = true;
+						} else if (arg.base == "false") {
+							valOut.push(0);
+							ok = true;
+						} else {
+							Node idNode = Node();
+							idNode.kind = NK_IDENTIFIER;
+							idNode.name = arg.base;
+							ok = SemanticTypeSystem.tryEvalConstGenericExpr(idNode, a, valOut, visiting);
+						}
+						if (ok && valOut.length > 0) {
+							Node? vt = SemanticTypeSystem.resolveTypedefType(gp.valueType, a.typedefTable);
+							string vbase = vt != null ? vt.base : gp.valueType.base;
+							bool isEnum = a.enumTable.has(vbase);
+							arg.base = TypeIdentity.encodeConstGenericBase(vbase, valOut.get(0), isEnum);
+							arg.genericValue = null;
+						}
+					}
+				}
+			}
+			idx = idx + 1;
+		}
+	}
+
 	class void upgradeTypeGenericArgs(Node? t, Analyzed a, Map<string, bool> unresolved) {
 		if (t == null) { return; }
+		SemanticTypeSystem.normalizeValueGenericArgs(t, a, unresolved);
 		int i = 0;
 		while (i < t.genericArgs().length) {
 			Node arg = t.genericArgs().get(i);

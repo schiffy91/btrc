@@ -31,6 +31,7 @@ class RecordParseContext {
 class Parser {
 	public Vector<Token> tokens;
 	public int pos;
+	private bool stopAtGt;
 	public GrammarInfo grammar;
 	public bool failed;
 	public string diagnostic;
@@ -481,13 +482,7 @@ class Parser {
 		n.nameLine = nameTok.line;
 		n.nameCol = nameTok.col;
 
-		if (self.matchTok("LT")) {
-			n.genericParamsMut().push(self.expect("IDENT").value);
-			while (self.matchTok("COMMA")) {
-				n.genericParamsMut().push(self.expect("IDENT").value);
-			}
-			self.expectGt();
-		}
+		self.parseGenericParamList(n);
 
 		if (self.matchTok("EXTENDS")) {
 			n.parent = self.expect("IDENT").value;
@@ -655,13 +650,7 @@ class Parser {
 		n.nameLine = nameLine;
 		n.nameCol = nameCol;
 
-		if (self.matchTok("LT")) {
-			n.genericParamsMut().push(self.expect("IDENT").value);
-			while (self.matchTok("COMMA")) {
-				n.genericParamsMut().push(self.expect("IDENT").value);
-			}
-			self.expectGt();
-		}
+		self.parseGenericParamList(n);
 		self.expect("LPAREN");
 		Vector<Node> params = self.parseParamList();
 		self.expect("RPAREN");
@@ -1009,13 +998,7 @@ class Parser {
 		n.nameLine = nameTok.line;
 		n.nameCol = nameTok.col;
 
-		if (self.matchTok("LT")) {
-			n.genericParamsMut().push(self.expect("IDENT").value);
-			while (self.matchTok("COMMA")) {
-				n.genericParamsMut().push(self.expect("IDENT").value);
-			}
-			self.expectGt();
-		}
+		self.parseGenericParamList(n);
 
 		if (self.matchTok("EXTENDS")) {
 			n.parent = self.expect("IDENT").value;
@@ -1299,17 +1282,20 @@ class Parser {
 	public int scanAngleGroup(int p) {
 		if (self.tokenTypeAt(p) != "LT") { return -1; }
 		int depth = 1;
+		int parenDepth = 0;
 		p = p + 1;
 		while (p < self.tokens.length) {
 			string tt = self.tokenTypeAt(p);
-			if (tt == "LT") { depth = depth + 1; }
-			else if (tt == "GT") { depth = depth - 1; }
-			else if (tt == "GT_GT") { depth = depth - 2; }
+			if (tt == "LPAREN") { parenDepth = parenDepth + 1; }
+			else if (tt == "RPAREN") { if (parenDepth == 0) { return -1; } parenDepth = parenDepth - 1; }
+			else if (parenDepth == 0 && tt == "LT") { depth = depth + 1; }
+			else if (parenDepth == 0 && tt == "GT") { depth = depth - 1; }
+			else if (parenDepth == 0 && tt == "GT_GT") { depth = depth - 2; }
 			else if (tt == "SEMICOLON" || tt == "LBRACE" || tt == "RBRACE" || tt == "EOF") {
 				return -1;
 			}
 			p = p + 1;
-			if (depth <= 0) { return p; }
+			if (parenDepth == 0 && depth <= 0) { return p; }
 		}
 		return -1;
 	}
@@ -1550,7 +1536,73 @@ class Parser {
 
 	/* A type, or an integer: a TypeExpr whose base is the literal's decimal
 	 * text, so `0x40` and `64` name the same argument. */
+	private bool isGenericExprInfix(string tt) {
+		return tt == "PLUS" || tt == "MINUS" || tt == "SLASH" || tt == "PERCENT"
+			|| tt == "AMP" || tt == "PIPE" || tt == "CARET" || tt == "LT_LT"
+			|| tt == "EQ_EQ" || tt == "BANG_EQ" || tt == "AMP_AMP" || tt == "PIPE_PIPE" || tt == "LT_EQ";
+	}
+
+	private bool isGenericExprStarRhs(string tt) {
+		return tt == "IDENT" || tt == "INT_LIT" || tt == "CHAR_LIT" || tt == "TRUE" || tt == "FALSE"
+			|| tt == "LPAREN" || tt == "MINUS" || tt == "PLUS" || tt == "TILDE" || tt == "BANG" || tt == "SIZEOF";
+	}
+
+	private bool isGenericConstExprStart() {
+		string tt = self.peek().type;
+		string nt = self.peekAt(1).type;
+		if (tt == "INT_LIT") {
+			return self.isGenericExprInfix(nt) || nt == "QUESTION"
+				|| (nt == "STAR" && self.isGenericExprStarRhs(self.peekAt(2).type));
+		}
+		if (tt == "CHAR_LIT" || tt == "TRUE" || tt == "FALSE" || tt == "SIZEOF"
+			|| tt == "MINUS" || tt == "PLUS" || tt == "TILDE" || tt == "BANG") {
+			return true;
+		}
+		if (tt == "LPAREN" && !self.isTupleTypeStart()) { return true; }
+		if (tt == "IDENT") {
+			if (self.isGenericExprInfix(nt) || nt == "DOT") { return true; }
+			if (nt == "STAR" && self.isGenericExprStarRhs(self.peekAt(2).type)) { return true; }
+		}
+		return false;
+	}
+
+	private void parseGenericParamList(Node owner) {
+		if (!self.matchTok("LT")) { return; }
+		while (true) {
+			if (self.matchTok("CONST")) {
+				Node vtype = self.parseType();
+				Token ntok = self.expect("IDENT");
+				owner.genericParamsMut().push(ntok.value);
+				Node gp = Node();
+				gp.kind = NK_GENERIC_PARAM;
+				gp.name = ntok.value;
+				gp.valueType = vtype;
+				gp.line = ntok.line;
+				gp.col = ntok.col;
+				owner.genericValueParamsMut().push(gp);
+			} else {
+				owner.genericParamsMut().push(self.expect("IDENT").value);
+			}
+			if (!self.matchTok("COMMA")) { break; }
+		}
+		self.expectGt();
+	}
+
 	public Node parseGenericArg() {
+		Token startTok = self.peek();
+		if (self.isGenericConstExprStart()) {
+			bool prev = self.stopAtGt;
+			self.stopAtGt = true;
+			Node expr = self.parseExpression();
+			self.stopAtGt = prev;
+			Node argument = Node();
+			argument.kind = NK_TYPE_EXPR;
+			argument.base = "__const_expr";
+			argument.genericValue = expr;
+			argument.line = startTok.line;
+			argument.col = startTok.col;
+			return argument;
+		}
 		if (!self.check("INT_LIT")) { return self.parseType(); }
 		Token tok = self.advance();
 		IntegerLiteral literal = IntegerLiteral(tok.value);
@@ -2690,6 +2742,13 @@ class Parser {
 			value = self.closeUnary(value, frames);
 			string next = self.peek().type;
 			int precedence = self.grammar.binaryPrecedence.has(next) ? self.grammar.binaryPrecedence.get(next) : 0;
+			if (self.stopAtGt && (next == "GT" || next == "GT_EQ" || next == "GT_GT")) {
+				bool inGroup = false;
+				for (int fi = 0; fi < frames.length; fi++) {
+					if (frames.get(fi).kind == EXPRESSION_FRAME_GROUP) { inGroup = true; break; }
+				}
+				if (!inGroup) { precedence = 0; }
+			}
 			value = self.closeBinary(value, frames, precedence);
 			if (precedence > 0) {
 				Token binaryOperator = self.advance();

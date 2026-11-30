@@ -1,0 +1,44 @@
+import Library.Core.Collections.FixedArray;
+
+const int FOUR = 4;
+
+class Box {
+	public int value;
+	public Box(int value) { self.value = value; }
+}
+
+class Offset<T, const int SHIFT> {
+	public int shift() { return SHIFT; }
+}
+
+class Flag<const bool ON> {
+	public bool enabled() { return ON; }
+}
+
+class FixedOps {
+	public class int sumPair<const int N>(FixedArray<int, N> a, FixedArray<int, N> b) {
+		int total = 0;
+		for (int i = 0; i < N; i++) {
+			total += a.get(i) + b.get(i);
+		}
+		return total;
+	}
+}
+
+int main() {
+	FixedArray<int, 2 + 2> a = new FixedArray<int, 0x4>();
+	FixedArray<int, FOUR> b = new FixedArray<int, 1 << 2>();
+	for (int i = 0; i < 4; i++) {
+		a.set(i, i + 1);
+		b.set(i, (i + 1) * 10);
+	}
+	int total = FixedOps.sumPair(a, b);
+	var boxes = new FixedArray<Box, 3>();
+	boxes.set(0, new Box(7));
+	boxes.set(1, new Box(8));
+	boxes.set(2, new Box(9));
+	var off = new Offset<int, -4>();
+	var flg = new Flag<true>();
+	printf("%d %d %d %d %d\n", a.length(), total, boxes.get(2).value, off.shift(), flg.enabled() ? 1 : 0);
+	return 0;
+}

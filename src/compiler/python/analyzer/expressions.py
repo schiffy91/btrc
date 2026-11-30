@@ -57,6 +57,8 @@ from src.compiler.python.syntax.ast.generated import (
     VarDeclStmt,
 )
 
+from .value_generics import eval_const_generic_expr
+
 _MANAGED_COLLECTION_BASES = frozenset({"Array", "List", "Map", "Set", "Vector"})
 
 if TYPE_CHECKING:
@@ -1803,6 +1805,15 @@ class ExpressionAnalyzer:
     _LLONG_MIN = -(1 << 63)
     _LLONG_MAX = (1 << 63) - 1
 
+    def evaluate_const_generic(self, expression, env: dict[str, int] | None = None) -> tuple[bool, int | None, str | None]:
+        return eval_const_generic_expr(
+            expression,
+            env or {},
+            lambda ident: self._constant_identifier(ident, None, frozenset()),
+            lambda field_expr: self._constant_field(field_expr, None, frozenset()),
+            self._character_constant_value,
+        )
+
     def integer_constant_expression(
         self, expression, *, enum_owner=None, allowed_enum_members=()
     ) -> tuple[bool, int | None]:
@@ -1908,6 +1919,19 @@ class ExpressionAnalyzer:
         if len(owners) == 1:
             owner = next(iter(owners))
             return (True, self.index.enum_constant_values.get((owner, name)))
+        sym = self.session.scope.lookup(name)
+        if sym is not None and sym.const_generic:
+            return (True, None)
+        gdecl = self.index.global_declarations.get(name)
+        if (
+            gdecl is not None
+            and getattr(gdecl, "type", None) is not None
+            and gdecl.type.is_const
+            and getattr(gdecl, "initializer", None) is not None
+            and not gdecl.type.is_array
+            and gdecl.type.pointer_depth == 0
+        ):
+            return self._integer_constant_node(gdecl.initializer, enum_owner, allowed)
         if self._is_constant_macro_name(name):
             return (True, None)
         return (False, None)
@@ -2214,6 +2238,21 @@ class ExpressionAnalyzer:
             self._analyze_binary_tree(expr)
         elif isinstance(expr, UnaryExpr):
             self._analyze_expr(expr.operand)
+            if isinstance(expr.operand, Identifier):
+                sym = self.session.scope.lookup(expr.operand.name)
+                if sym is not None and sym.const_generic:
+                    if expr.op == "&":
+                        self.session.error(
+                            f"Cannot take the address of constant generic parameter '{expr.operand.name}'",
+                            expr.line,
+                            expr.col,
+                        )
+                    elif expr.op in ("++", "--", "post++", "post--"):
+                        self.session.error(
+                            f"Cannot assign to constant generic parameter '{expr.operand.name}'",
+                            expr.line,
+                            expr.col,
+                        )
             self._validate_unary_expr(expr)
         elif isinstance(expr, CallExpr):
             if isinstance(expr.callee, Identifier):
@@ -2239,6 +2278,14 @@ class ExpressionAnalyzer:
         elif isinstance(expr, FieldAccessExpr):
             self._analyze_field_access(expr, native_callback_write=native_callback_write)
         elif isinstance(expr, AssignExpr):
+            if isinstance(expr.target, Identifier):
+                sym = self.session.scope.lookup(expr.target.name)
+                if sym is not None and sym.const_generic:
+                    self.session.error(
+                        f"Cannot assign to constant generic parameter '{expr.target.name}'",
+                        expr.line,
+                        expr.col,
+                    )
             with self.session.assignment_target():
                 self._analyze_expr(expr.target, native_callback_write=expr.op == "=")
             self._analyze_expr(expr.value)

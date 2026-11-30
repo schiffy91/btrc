@@ -1657,6 +1657,7 @@ class GenericSpecializer {
 		if (t.genericArgs().length == 0) { return; }
 		/* A shader refinement names entry points and has no specialization (gpu-native.md 2.10). */
 		if (GpuCallTypes.isRefinement(t, a.classTable)) { return; }
+		SemanticTypeSystem.normalizeValueGenericArgs(t, a, unresolved);
 		string base = t.base;
 		bool generic = a.genericClassTable.has(base);
 		/* One key serves both the validation de-duplication and the instance

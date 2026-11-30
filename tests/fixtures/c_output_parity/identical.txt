@@ -797,3 +797,4 @@ tuples/TupleVarInferred.btrc
 tuples/TupleVectorIteration.btrc
 tuples/TupleWholeReassign.btrc
 tuples/Tuples.btrc
+tests/corpus/generics/ValueGenericFixedArray.btrc

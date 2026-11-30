@@ -40,6 +40,7 @@ from src.compiler.python.syntax.ast.generated import (
 from src.compiler.python.syntax.tokens import SourceSymbolDirective
 
 from ..frontend.native.models import NativeHeaderSource
+from .value_generics import is_valid_value_generic_type
 
 
 class EnumRegistrar:
@@ -1548,6 +1549,37 @@ class DeclarationRegistry:
         for name in declarations:
             resolve(name)
 
+    def _resolve_value_generic_type(self, t: TypeExpr | None) -> TypeExpr | None:
+        if t is None:
+            return None
+        seen: set[str] = set()
+        cur = t
+        while cur.base in self.index.typedef_table and cur.base not in seen:
+            seen.add(cur.base)
+            target = self.index.typedef_table[cur.base]
+            cur = TypeExpr(
+                base=target.base,
+                generic_args=list(target.generic_args),
+                pointer_depth=cur.pointer_depth + target.pointer_depth,
+                is_array=cur.is_array or target.is_array,
+                is_nullable=cur.is_nullable or target.is_nullable,
+            )
+        return cur
+
+    def _collect_value_generic_params(self, generic_value_params, owner_label: str) -> dict[str, TypeExpr]:
+        result: dict[str, TypeExpr] = {}
+        for gp in generic_value_params or []:
+            canonical = self._resolve_value_generic_type(gp.value_type)
+            if not is_valid_value_generic_type(canonical, self.index.enum_table):
+                self.session.error(
+                    f"Value generic parameter '{gp.name}' on {owner_label} must have an integral, bool, or plain enum type",
+                    gp.line,
+                    gp.col,
+                )
+            elif gp.value_type is not None:
+                result[gp.name] = gp.value_type
+        return result
+
     def _register_interface(self, declaration: InterfaceDecl, top_level: TopLevelRegistrar) -> None:
         policy = self
         top_level.claim_name(
@@ -1559,8 +1591,9 @@ class DeclarationRegistry:
         policy.validate_generic_parameter_names(
             declaration.generic_params, f"interface '{declaration.name}'", declaration.line, declaration.col
         )
+        iface_val_params = self._collect_value_generic_params(declaration.generic_value_params, f"interface '{declaration.name}'")
         info = InterfaceInfo(
-            name=declaration.name, parent=declaration.parent, generic_params=declaration.generic_params
+            name=declaration.name, parent=declaration.parent, generic_params=declaration.generic_params, generic_value_params=iface_val_params
         )
         for method in declaration.methods:
             policy.validate_name(
@@ -1602,6 +1635,7 @@ class DeclarationRegistry:
         policy.validate_generic_parameter_names(
             declaration.generic_params, f"class '{declaration.name}'", declaration.line, declaration.col
         )
+        cls_val_params = self._collect_value_generic_params(declaration.generic_value_params, f"class '{declaration.name}'")
         info = ClassInfo(
             name=declaration.name,
             native_language=declaration.source_file.language
@@ -1622,6 +1656,7 @@ class DeclarationRegistry:
             native_protocol=isinstance(declaration.source_file, NativeHeaderSource)
             and declaration.source_file.objective_c_protocol,
             generic_params=declaration.generic_params,
+            generic_value_params=cls_val_params,
             parent=declaration.parent,
             interfaces=declaration.interfaces,
             is_abstract=declaration.is_abstract,

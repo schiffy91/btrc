@@ -1258,12 +1258,31 @@ class GpuAnalyzer {
 			}
 			result.type = element;
 			if (expected == 2) {
-				string length = arguments.get(1).base;
-				if (!self.positiveDecimal(length)) {
+				Node lenArg = arguments.get(1);
+				int lenVal = -1;
+				if (lenArg.genericValue != null) {
+					Vector<long long> outV = [];
+					Map<string, bool> vis = {};
+					if (SemanticTypeSystem.tryEvalConstGenericExpr(lenArg.genericValue, self.analyzed, outV, vis) && outV.length > 0) {
+						lenVal = (int)outV.get(0);
+					}
+				} else if (self.positiveDecimal(lenArg.base)) {
+					lenVal = (int)GpuLiterals.integerValue(lenArg.base);
+				} else {
+					Node idNode = Node();
+					idNode.kind = NK_IDENTIFIER;
+					idNode.name = lenArg.base;
+					Vector<long long> outV = [];
+					Map<string, bool> vis = {};
+					if (SemanticTypeSystem.tryEvalConstGenericExpr(idNode, self.analyzed, outV, vis) && outV.length > 0) {
+						lenVal = (int)outV.get(0);
+					}
+				}
+				if (lenVal <= 0) {
 					self.entryError(entry.name, malformed, parameter);
 					return null;
 				}
-				result.length = (int)GpuLiterals.integerValue(length);
+				result.length = lenVal;
 			}
 		} else if (resource.argument == "texel") {
 			GpuType texel = GpuType.vectorOf("f32", 4);

@@ -39,6 +39,9 @@ class AstStructure {
 		if (node.original != null) { out.push(node.original); }
 		if (node.workgroupStorage != null) { for child in node.workgroupStorage { out.push(child); } }
 		if (node.genericArgsStorage != null) { for child in node.genericArgsStorage { out.push(child); } }
+		if (node.genericValueParamsStorage != null) { for child in node.genericValueParamsStorage { out.push(child); } }
+		if (node.valueType != null) { out.push(node.valueType); }
+		if (node.genericValue != null) { out.push(node.genericValue); }
 		if (node.arraySize != null) { out.push(node.arraySize); }
 		if (node.elementsStorage != null) { for child in node.elementsStorage { out.push(child); } }
 		if (node.type != null) { out.push(node.type); }
@@ -209,6 +212,7 @@ class AstCanonicalRenderer {
 			string out = "(ClassDecl";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_params=" + self.canonStrList(node.genericParams(), d + 1);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value_params=" + self.canonNodeList(node.genericValueParams(), d + 1);
 			self.enterMembers(node.genericParams().length > 0);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "members=" + self.canonNodeList(node.members(), d + 1);
 			self.leaveMembers(node.genericParams().length > 0);
@@ -227,6 +231,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "methods=" + self.canonNodeList(node.methods(), d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "parent=" + self.canonOptStr(node.parent);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_params=" + self.canonStrList(node.genericParams(), d + 1);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value_params=" + self.canonNodeList(node.genericValueParams(), d + 1);
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
@@ -335,6 +340,14 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_extern=" + self.canonBool(node.isExtern);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_volatile=" + self.canonBool(node.isVolatile);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "array_pointer_depth=" + self.canonInt(node.arrayPointerDepth);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value=" + self.canonNode(node.genericValue, d + 1);
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
+			return out + ")";
+		} else if (node.kind == NK_GENERIC_PARAM) {
+			string out = "(GenericParam";
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "value_type=" + self.canonNode(node.valueType, d + 1);
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
 			return out + ")";
@@ -371,6 +384,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_constructor=" + self.canonBool(node.isConstructor);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_params=" + self.canonStrList(node.genericParams(), d + 1);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value_params=" + self.canonNodeList(node.genericValueParams(), d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "params=" + self.canonNodeList(node.params(), d + 1);
 			self.beginBody(node, node.bodyNode, node.genericParams().length > 0);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "body=" + self.canonNode(node.bodyNode, d + 1);
@@ -1213,9 +1227,114 @@ class TypeIdentity {
 		return out.toString();
 	}
 
+	class bool isConstGenericEncoded(string base) {
+		return base.startsWith("__btrc_vg_");
+	}
+
+	class string constGenericKindCode(string base, bool isEnum) {
+		if (base == "bool") { return "b"; }
+		if (base == "char") { return "c"; }
+		if (base == "signed char") { return "sc"; }
+		if (base == "unsigned char") { return "uc"; }
+		if (base == "short") { return "s"; }
+		if (base == "unsigned short") { return "us"; }
+		if (base == "int") { return "i"; }
+		if (base == "uint" || base == "unsigned int") { return "u"; }
+		if (base == "long") { return "l"; }
+		if (base == "unsigned long") { return "ul"; }
+		if (base == "long long") { return "ll"; }
+		if (base == "unsigned long long") { return "ull"; }
+		if (base == "size_t") { return "sz"; }
+		if (base == "int8_t") { return "i8"; }
+		if (base == "uint8_t") { return "u8"; }
+		if (base == "int16_t") { return "i16"; }
+		if (base == "uint16_t") { return "u16"; }
+		if (base == "int32_t") { return "i32"; }
+		if (base == "uint32_t") { return "u32"; }
+		if (base == "int64_t") { return "i64"; }
+		if (base == "uint64_t") { return "u64"; }
+		if (isEnum) { return "e" + base; }
+		return "i";
+	}
+
+	class string encodeConstGenericBase(string base, long long value, bool isEnum) {
+		string kind = TypeIdentity.constGenericKindCode(base, isEnum);
+		if (kind == "b") {
+			return "__btrc_vg_b_" + (value != 0 ? "1" : "0");
+		}
+		if (value < 0) {
+			long long mag = -value;
+			return "__btrc_vg_" + kind + "_m" + f"{mag}";
+		}
+		return "__btrc_vg_" + kind + "_" + f"{value}";
+	}
+
+	class string constGenericKindPart(string base) {
+		if (!base.startsWith("__btrc_vg_")) { return ""; }
+		string rest = base.substring(10, base.length);
+		int sep = rest.lastIndexOf("_");
+		if (sep <= 0) { return ""; }
+		return rest.substring(0, sep);
+	}
+
+	class string constGenericTokPart(string base) {
+		if (!base.startsWith("__btrc_vg_")) { return ""; }
+		string rest = base.substring(10, base.length);
+		int sep = rest.lastIndexOf("_");
+		if (sep <= 0 || sep + 1 >= rest.length) { return ""; }
+		return rest.substring(sep + 1, rest.length);
+	}
+
+	class string legacyConstGenericComponent(string base) {
+		string kind = TypeIdentity.constGenericKindPart(base);
+		string tok = TypeIdentity.constGenericTokPart(base);
+		if (kind == "" || tok == "") { return base; }
+		return "v" + kind + tok;
+	}
+
+	class string cLiteralForConstGeneric(string base) {
+		string kind = TypeIdentity.constGenericKindPart(base);
+		string tok = TypeIdentity.constGenericTokPart(base);
+		if (kind == "" || tok == "") { return "0"; }
+		if (kind == "b") { return tok == "1" ? "true" : "false"; }
+		bool neg = tok.startsWith("m");
+		string digits = neg ? tok.substring(1, tok.length) : tok;
+		if (kind == "u" || kind == "u32") { return digits + "U"; }
+		if (kind == "ul" || kind == "sz") { return digits + "UL"; }
+		if (kind == "ull" || kind == "u64") { return digits + "ULL"; }
+		if (kind == "ll" || kind == "i64") { return neg ? "(-" + digits + "LL)" : digits + "LL"; }
+		return neg ? "(-" + digits + ")" : digits;
+	}
+
+	class bool exprReferencesNames(Node? expr, Map<string, bool> names) {
+		if (expr == null) { return false; }
+		Vector<Node> stack = [expr];
+		while (stack.length > 0) {
+			Node cur = stack.pop();
+			if (cur.kind == NK_IDENTIFIER) {
+				if (names.has(cur.name)) { return true; }
+			} else if (cur.kind == NK_UNARY_EXPR) {
+				if (cur.operand != null) { stack.push(cur.operand); }
+			} else if (cur.kind == NK_BINARY_EXPR) {
+				if (cur.left != null) { stack.push(cur.left); }
+				if (cur.right != null) { stack.push(cur.right); }
+			} else if (cur.kind == NK_TERNARY_EXPR) {
+				if (cur.condition != null) { stack.push(cur.condition); }
+				if (cur.trueExpr != null) { stack.push(cur.trueExpr); }
+				if (cur.falseExpr != null) { stack.push(cur.falseExpr); }
+			} else if (cur.kind == NK_CAST_EXPR) {
+				if (cur.expr != null) { stack.push(cur.expr); }
+			} else if (cur.kind == NK_FIELD_ACCESS_EXPR) {
+				if (cur.obj != null) { stack.push(cur.obj); }
+			}
+		}
+		return false;
+	}
+
 	class bool referencesNames(Node? typeExpr, Map<string, bool> names) {
 		if (typeExpr == null) { return false; }
 		if (names.has(typeExpr.base)) { return true; }
+		if (typeExpr.genericValue != null && TypeIdentity.exprReferencesNames(typeExpr.genericValue, names)) { return true; }
 		int index = 0;
 		while (index < typeExpr.genericArgs().length) {
 			if (TypeIdentity.referencesNames(typeExpr.genericArgs().get(index), names)) {
@@ -1293,9 +1412,10 @@ class TypeIdentity {
 		}
 	}
 
-	class bool legacyComponentPossible(Node typeExpr) { return typeExpr.genericArgs().length == 0 && TypeIdentity.safeBase(typeExpr.base) && typeExpr.nullableOuterDepth == 0 && !typeExpr.isConst && !typeExpr.isStatic && !typeExpr.isExtern && !typeExpr.isVolatile && !typeExpr.isRegister && !typeExpr.isAuto; }
+	class bool legacyComponentPossible(Node typeExpr) { if (TypeIdentity.isConstGenericEncoded(typeExpr.base)) { return true; } return typeExpr.genericArgs().length == 0 && TypeIdentity.safeBase(typeExpr.base) && typeExpr.nullableOuterDepth == 0 && !typeExpr.isConst && !typeExpr.isStatic && !typeExpr.isExtern && !typeExpr.isVolatile && !typeExpr.isRegister && !typeExpr.isAuto; }
 
 	class string legacyComponent(Node typeExpr) {
+		if (TypeIdentity.isConstGenericEncoded(typeExpr.base)) { return TypeIdentity.legacyConstGenericComponent(typeExpr.base); }
 		string component = typeExpr.base;
 		if (typeExpr.pointerDepth > 0) {
 			component = component + "_p" + Strings.fromInt(typeExpr.pointerDepth);

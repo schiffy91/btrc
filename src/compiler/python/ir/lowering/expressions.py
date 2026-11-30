@@ -2145,6 +2145,11 @@ class ExpressionLowerer:
     def _lower_identifier(self, node: Identifier, provenance: CallableProvenance) -> IRExpr:
         """Lower an identifier, handling enum values."""
         name = node.name
+        specialization = self._session.active_specialization
+        if specialization is not None:
+            vg_literal = specialization.substitution.lookup_value_literal(name)
+            if vg_literal is not None:
+                return IRLiteral(text=vg_literal)
         predefined = self._default_arguments.predefined_identifier(node)
         if predefined is not None:
             self._session.consult_source(self._default_arguments.positioned_source(node))

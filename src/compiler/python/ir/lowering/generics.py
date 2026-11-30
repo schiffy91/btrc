@@ -10,6 +10,7 @@ from operator import attrgetter
 
 from src.compiler.python.analyzer.program import AnalyzedProgram
 from src.compiler.python.analyzer.types import TypeIdentity
+from src.compiler.python.analyzer.value_generics import c_literal_for_const_generic
 from src.compiler.python.syntax.ast.codec import AstJsonCodec
 from src.compiler.python.syntax.ast.generated import ClassDecl, MethodDecl, TypeExpr
 
@@ -100,6 +101,12 @@ class TypeSubstitution:
             cached = self._thaw(self._typedef_values)
             object.__setattr__(self, "_typedefs_cache", cached)
         return cached
+
+    def lookup_value_literal(self, name: str) -> str | None:
+        bound = self._arguments().get(name)
+        if bound is None:
+            return None
+        return c_literal_for_const_generic(bound.base)
 
     def resolve(self, type_expr: TypeExpr | None) -> TypeExpr | None:
         # Results may be mutated by callers; hand out copies of the cached

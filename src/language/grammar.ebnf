@@ -231,12 +231,14 @@
   -- Class declaration
   -- ----------------------------------------------------------------
 
-  class_decl  = [ "abstract" ] "class" IDENT [ "<" ident_list ">" ]
+  class_decl  = [ "abstract" ] "class" IDENT [ "<" generic_param_list ">" ]
                 [ "extends" IDENT ]
                 [ "implements" ident_list ]
                 "{" { class_member } "}" ;
 
   ident_list  = IDENT { "," IDENT } ;
+  generic_param_list = generic_param { "," generic_param } ;
+  generic_param      = "const" type_expr IDENT | IDENT ;
 
   class_member = access_modifier member_body ;
 
@@ -506,10 +508,10 @@
                     The ">>" split also handles nested generics like
                     List<Map<int, int>>. *) ;
 
-  generic_arg  = type_expr | INT_LITERAL
-                (* An integer argument is accepted syntactically everywhere
-                   and semantically only as the N of SharedMemory<T, N>. It
-                   is a TypeExpr whose base is the literal's decimal text. *) ;
+  generic_arg  = type_expr | const_generic_expr
+                (* Inside "<" ... ">", unparenthesized ">" and ">>" close
+                   generic arguments; expressions using ">", ">=", or ">>"
+                   must be parenthesized: Foo<(N >> 1)>. *) ;
 
   type_list = type_expr { "," type_expr } ;
 

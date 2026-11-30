@@ -97,6 +97,7 @@ class ClassInfo:
     # An Objective-C protocol handle: casts to it ask conformsToProtocol: (M3).
     native_protocol: bool = False
     generic_params: list[str] = field(default_factory=list)
+    generic_value_params: dict[str, TypeExpr] = field(default_factory=dict)
     fields: dict[str, FieldDecl] = field(default_factory=dict)
     static_fields: dict[str, FieldDecl] = field(default_factory=dict)
     methods: dict[str, MethodDecl] = field(default_factory=dict)
@@ -180,6 +181,7 @@ class SymbolInfo:
     decl_file: str | None = None
     captures_environment: bool = False
     owned_storage: bool = False
+    const_generic: bool = False
 
 
 @dataclass
@@ -215,6 +217,7 @@ class InterfaceInfo:
     methods: dict[str, MethodSig] = field(default_factory=dict)
     parent: str = None
     generic_params: list[str] = field(default_factory=list)
+    generic_value_params: dict[str, TypeExpr] = field(default_factory=dict)
 
 
 class SourceMacroNamespace:

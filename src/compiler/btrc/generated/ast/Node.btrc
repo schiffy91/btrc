@@ -30,6 +30,7 @@ enum NodeKind {
 	NK_RELATIVE_PATH,
 	NK_QUOTED_PATH,
 	NK_TYPE_EXPR,
+	NK_GENERIC_PARAM,
 	NK_PARAM,
 	NK_FIELD_DECL,
 	NK_METHOD_DECL,
@@ -127,6 +128,7 @@ class Node {
      * managed edge for a `genericParams` it never fills. Read it
      * through genericParams(), write it through genericParamsMut(). */
 	public Vector<string>? genericParamsStorage;
+	public Vector<Node> genericValueParams;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `members` it never fills. Read it
      * through members(), write it through membersMut(). */
@@ -204,6 +206,8 @@ class Node {
 	public bool isExtern;
 	public bool isVolatile;
 	public int arrayPointerDepth;
+	public Node genericValue;
+	public Node valueType;
 	public Node type;
 	public Node default_;
 	public bool keep_;
@@ -319,6 +323,7 @@ class Node {
 		self.line = 0;
 		self.col = 0;
 		self.name = "";
+		self.genericValueParams = [];
 		self.isAbstract = false;
 		self.nameLine = 0;
 		self.nameCol = 0;

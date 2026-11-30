@@ -45,6 +45,7 @@ from src.compiler.python.syntax.ast.generated import (
     FStringLiteral,
     FStringText,
     FunctionDecl,
+    GenericParam,
     GotoStmt,
     GpuStage,
     Identifier,
@@ -186,6 +187,7 @@ class Parser:
         self._doc_cursor = 0
         self._group_arrows: dict[int, bool] = {}
         self._groups_with_comma: set[int] = set()
+        self._stop_at_gt: bool = False
         self._doc_targets: dict[int, tuple[int, int]] = {}
         # Parameters annotated '@vertex_input' that no '@gpu vertex'
         # declaration has claimed yet.
@@ -449,13 +451,20 @@ class Parser:
             return None
         depth = 1
         position += 1
+        paren_depth = 0
         while position < len(self.tokens):
             token_kind = self._token_kind_at(position)
-            if token_kind == TokenKind.LT:
+            if token_kind == TokenKind.LPAREN:
+                paren_depth += 1
+            elif token_kind == TokenKind.RPAREN:
+                if paren_depth == 0:
+                    return None
+                paren_depth -= 1
+            elif paren_depth == 0 and token_kind == TokenKind.LT:
                 depth += 1
-            elif token_kind == TokenKind.GT:
+            elif paren_depth == 0 and token_kind == TokenKind.GT:
                 depth -= 1
-            elif token_kind == TokenKind.GT_GT:
+            elif paren_depth == 0 and token_kind == TokenKind.GT_GT:
                 depth -= 2
             elif token_kind in (
                 TokenKind.SEMICOLON,
@@ -465,7 +474,7 @@ class Parser:
             ):
                 return None
             position += 1
-            if depth <= 0:
+            if paren_depth == 0 and depth <= 0:
                 return position
         return None
 
@@ -1081,8 +1090,83 @@ class Parser:
             params.append(self._parse_param(allow_unnamed))
         return params
 
+    _GENERIC_EXPR_INFIX = frozenset(
+        (
+            TokenKind.PLUS,
+            TokenKind.MINUS,
+            TokenKind.SLASH,
+            TokenKind.PERCENT,
+            TokenKind.AMP,
+            TokenKind.PIPE,
+            TokenKind.CARET,
+            TokenKind.LT_LT,
+            TokenKind.EQ_EQ,
+            TokenKind.BANG_EQ,
+            TokenKind.AMP_AMP,
+            TokenKind.PIPE_PIPE,
+            TokenKind.LT_EQ,
+        )
+    )
+    _GENERIC_EXPR_STAR_RHS = frozenset(
+        (
+            TokenKind.IDENT,
+            TokenKind.INT_LIT,
+            TokenKind.CHAR_LIT,
+            TokenKind.TRUE,
+            TokenKind.FALSE,
+            TokenKind.LPAREN,
+            TokenKind.MINUS,
+            TokenKind.PLUS,
+            TokenKind.TILDE,
+            TokenKind.BANG,
+            TokenKind.SIZEOF,
+        )
+    )
+    _GENERIC_EXPR_PREFIX = frozenset(
+        (
+            TokenKind.CHAR_LIT,
+            TokenKind.TRUE,
+            TokenKind.FALSE,
+            TokenKind.SIZEOF,
+            TokenKind.MINUS,
+            TokenKind.PLUS,
+            TokenKind.TILDE,
+            TokenKind.BANG,
+        )
+    )
+
+    def _is_generic_const_expr_start(self) -> bool:
+        tok = self._peek()
+        nxt = self._peek(1)
+        if tok.type == TokenKind.INT_LIT:
+            return nxt.type in self._GENERIC_EXPR_INFIX or (
+                nxt.type == TokenKind.STAR and self._peek(2).type in self._GENERIC_EXPR_STAR_RHS
+            ) or nxt.type == TokenKind.QUESTION
+        if tok.type in self._GENERIC_EXPR_PREFIX:
+            return True
+        if tok.type == TokenKind.LPAREN and not self._is_tuple_type_start():
+            return True
+        if tok.type == TokenKind.IDENT:
+            if nxt.type in self._GENERIC_EXPR_INFIX or nxt.type == TokenKind.DOT:
+                return True
+            if nxt.type == TokenKind.STAR and self._peek(2).type in self._GENERIC_EXPR_STAR_RHS:
+                return True
+        return False
+
+    def _parse_generic_const_expr(self):
+        prev = self._stop_at_gt
+        self._stop_at_gt = True
+        try:
+            return self._parse_expr()
+        finally:
+            self._stop_at_gt = prev
+
     def _parse_generic_arg(self) -> TypeExpr:
-        """A type, or an integer: a TypeExpr whose base is the literal's decimal text."""
+        """A type, integer literal, or compile-time constant expression."""
+        tok = self._peek()
+        if self._is_generic_const_expr_start():
+            expr = self._parse_generic_const_expr()
+            return TypeExpr(base="__const_expr", generic_value=expr, line=tok.line, col=tok.col)
         if self._check(TokenKind.INT_LIT):
             tok = self._advance()
             try:
@@ -1091,6 +1175,24 @@ class Parser:
                 raise ParseError(f"Invalid integer literal '{tok.value}'", tok.line, tok.col) from None
             return TypeExpr(base=str(value), line=tok.line, col=tok.col)
         return self._parse_type_expr()
+
+    def _parse_generic_param_list(self) -> tuple[list[str], list[GenericParam]]:
+        names: list[str] = []
+        value_params: list[GenericParam] = []
+        if not self._match(TokenKind.LT):
+            return names, value_params
+        while True:
+            if self._match(TokenKind.CONST):
+                vtype = self._parse_type_expr()
+                ntok = self._expect(TokenKind.IDENT, "value generic param")
+                names.append(ntok.value)
+                value_params.append(GenericParam(name=ntok.value, value_type=vtype, line=ntok.line, col=ntok.col))
+            else:
+                names.append(self._expect(TokenKind.IDENT, "generic param").value)
+            if not self._match(TokenKind.COMMA):
+                break
+        self._expect_gt()
+        return names, value_params
 
     def _parse_gpu_stage(self) -> GpuStage | None:
         """``@gpu compute``, ``@gpu vertex`` or ``@gpu pixel``, when one starts here."""
@@ -1589,12 +1691,7 @@ class Parser:
         tok = self._expect(TokenKind.INTERFACE)
         name_tok = self._expect(TokenKind.IDENT, "interface name")
 
-        generic_params = []
-        if self._match(TokenKind.LT):
-            generic_params.append(self._expect(TokenKind.IDENT, "generic param").value)
-            while self._match(TokenKind.COMMA):
-                generic_params.append(self._expect(TokenKind.IDENT, "generic param").value)
-            self._expect_gt()
+        generic_params, generic_value_params = self._parse_generic_param_list()
 
         parent = None
         if self._match(TokenKind.EXTENDS):
@@ -1629,6 +1726,7 @@ class Parser:
             methods=methods,
             parent=parent,
             generic_params=generic_params,
+            generic_value_params=generic_value_params,
             line=tok.line,
             col=tok.col,
             name_line=name_tok.line,
@@ -1642,12 +1740,7 @@ class Parser:
         name_tok = self._expect(TokenKind.IDENT, "class name")
         name = name_tok.value
 
-        generic_params = []
-        if self._match(TokenKind.LT):
-            generic_params.append(self._expect(TokenKind.IDENT, "generic param").value)
-            while self._match(TokenKind.COMMA):
-                generic_params.append(self._expect(TokenKind.IDENT, "generic param").value)
-            self._expect_gt()
+        generic_params, generic_value_params = self._parse_generic_param_list()
 
         parent = None
         if self._match(TokenKind.EXTENDS):
@@ -1670,6 +1763,7 @@ class Parser:
         return ClassDecl(
             name=name,
             generic_params=generic_params,
+            generic_value_params=generic_value_params,
             members=members,
             parent=parent,
             interfaces=interfaces,
@@ -1830,12 +1924,7 @@ class Parser:
         is_constructor: bool = False,
         is_override: bool = False,
     ) -> MethodDecl:
-        generic_params = []
-        if self._match(TokenKind.LT):
-            generic_params.append(self._expect(TokenKind.IDENT, "generic param").value)
-            while self._match(TokenKind.COMMA):
-                generic_params.append(self._expect(TokenKind.IDENT, "generic param").value)
-            self._expect_gt()
+        generic_params, generic_value_params = self._parse_generic_param_list()
         self._expect(TokenKind.LPAREN)
         params = self._parse_param_list()
         self._expect(TokenKind.RPAREN)
@@ -1851,6 +1940,7 @@ class Parser:
             name=name,
             is_constructor=is_constructor,
             generic_params=generic_params,
+            generic_value_params=generic_value_params,
             params=params,
             body=body,
             gpu=gpu,
@@ -2520,11 +2610,18 @@ class Parser:
             return TernaryExpr(condition=expr, true_expr=true_expr, false_expr=false_expr, line=expr.line, col=expr.col)
         return expr
 
+    def _binary_precedence_here(self, operators) -> int:
+        tok_type = self._peek().type
+        if self._stop_at_gt and tok_type in (TokenKind.GT, TokenKind.GT_EQ, TokenKind.GT_GT):
+            if not any(op.type == TokenKind.LPAREN for op in operators):
+                return 0
+        return BINARY_PRECEDENCE.get(tok_type, 0)
+
     def _parse_binary(self):
         if self._plain_expression_group():
             return self._parse_binary_tail([self._advance()], [])
         left = self._parse_unary()
-        if self._peek().type not in BINARY_PRECEDENCE:
+        if not self._binary_precedence_here(()):
             return left
         return self._parse_binary_tail([self._advance()], [left])
 
@@ -2535,7 +2632,7 @@ class Parser:
                 operators.append(self._advance())
             value = self._parse_unary()
             while True:
-                precedence = BINARY_PRECEDENCE.get(self._peek().type, 0)
+                precedence = self._binary_precedence_here(operators)
                 while (
                     operators
                     and operators[-1].type != TokenKind.LPAREN

@@ -666,6 +666,16 @@ class DeclarationValidator {
 	public void validateClassBodies(Node declaration) {
 		Map<string, Node> fieldVars = self.globalTypes(self.state.analyzed);
 		fieldVars.put("self", self.selfType(declaration));
+		int vgIdx = 0;
+		while (vgIdx < declaration.genericValueParams().length) {
+			Node gp = declaration.genericValueParams().get(vgIdx);
+			if (gp.valueType != null) {
+				Node ct = TypeShape.clone(gp.valueType);
+				ct.isConst = true;
+				fieldVars.put(gp.name, ct);
+			}
+			vgIdx = vgIdx + 1;
+		}
 		string previousFlowOwner = self.controlFlow.flow.ownerClass;
 		self.controlFlow.flow.ownerClass = declaration.name;
 		Map<string, bool> previousParams = self.types.cloneFlags(self.state.typeParams);
@@ -680,7 +690,7 @@ class DeclarationValidator {
 				Node? canonicalField = self.types.resolveAliases(member.type);
 				if (canonicalField != null && canonicalField.isArray && canonicalField.arraySize != null) {
 					Node elementType = TypeShape.withoutOuterArray(canonicalField);
-					if (self.ownership.managedOwnershipType(elementType)) {
+					if (self.ownership.managedOwnershipType(elementType) && declaration.genericValueParams().length == 0) {
 						TypeValidator.fail("Field '" + declaration.name + "." + member.name + "' cannot contain managed elements " + "without elementwise ownership support", member);
 					}
 				}
@@ -878,6 +888,30 @@ class DeclarationValidator {
 			}
 		} else {
 			self.state.owner = callable.name;
+		}
+		if (classDeclaration != null) {
+			int cvg = 0;
+			while (cvg < classDeclaration.genericValueParams().length) {
+				Node gp = classDeclaration.genericValueParams().get(cvg);
+				if (gp.valueType != null) {
+					Node ct = TypeShape.clone(gp.valueType);
+					ct.isConst = true;
+					vars.put(gp.name, ct);
+					self.controlFlow.flow.bind(gp.name);
+				}
+				cvg = cvg + 1;
+			}
+		}
+		int mvg = 0;
+		while (mvg < callable.genericValueParams().length) {
+			Node gp = callable.genericValueParams().get(mvg);
+			if (gp.valueType != null) {
+				Node ct = TypeShape.clone(gp.valueType);
+				ct.isConst = true;
+				vars.put(gp.name, ct);
+				self.controlFlow.flow.bind(gp.name);
+			}
+			mvg = mvg + 1;
 		}
 		self.state.typeParams = self.types.combinedTypeParams(classParams, callable.genericParams());
 		bool isConstructor = classDeclaration != null && callable.isConstructor;
