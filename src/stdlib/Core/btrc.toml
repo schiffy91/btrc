@@ -25,6 +25,7 @@ exports = [
 	"Text.Glob",
 	"Text.Grapheme",
 	"Text.LineBreak",
+	"Text.Plurals",
 	"Text.Regex",
 	"Text.StringBuilder",
 	"Text.Strings",
@@ -112,3 +113,30 @@ path = "Text/Unicode/LineBreak.c"
 language = "c"
 standard = "c11"
 modules = ["Text.LineBreak"]
+
+[[native.bindings]]
+module = "Text.Plurals"
+header = "Text/Unicode/Plurals.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BtrcPluralOperands",
+	"btrcCorePluralParseDecimal",
+	"btrcCorePluralFromInt",
+	"btrcCorePluralEval",
+	"btrcCorePluralEvalInt",
+	"btrcCorePluralEvalDecimal",
+]
+read-only-borrows = [
+	"btrcCorePluralParseDecimal.literal",
+	"btrcCorePluralEval.localeTag",
+	"btrcCorePluralEvalInt.localeTag",
+	"btrcCorePluralEvalDecimal.localeTag",
+	"btrcCorePluralEvalDecimal.literal",
+]
+
+[[native.sources]]
+path = "Text/Unicode/Plurals.c"
+language = "c"
+standard = "c11"
+modules = ["Text.Plurals"]

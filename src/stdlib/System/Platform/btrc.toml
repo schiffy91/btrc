@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_system_platform"
-exports = ["Platform"]
+exports = ["Locale", "Platform"]
 
 [dependencies]
 Core = { path = "../../Core" }
@@ -51,4 +51,67 @@ symbols = [
 	"btrcWinUnsetEnv",
 ]
 read-only-borrows = ["btrcWinSetEnv.name", "btrcWinSetEnv.value", "btrcWinUnsetEnv.name"]
+os = ["windows"]
+
+[[package.providers]]
+module = "Locale"
+implementation = "Apple.LocaleProvider"
+os = ["macos", "ios"]
+
+[[package.providers]]
+module = "Locale"
+implementation = "Linux.LocaleProvider"
+os = ["linux"]
+
+[[package.providers]]
+module = "Locale"
+implementation = "Android.LocaleProvider"
+os = ["android"]
+
+[[package.providers]]
+module = "Locale"
+implementation = "Windows.LocaleProvider"
+os = ["windows"]
+
+[[native.bindings]]
+module = "Apple.LocaleProvider"
+header = "Apple/AppleLocale.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcApplePreferredLanguages"]
+os = ["macos", "ios"]
+
+[[native.sources]]
+path = "Apple/AppleLocale.c"
+language = "c"
+standard = "c11"
+modules = ["Apple.LocaleProvider"]
+os = ["macos", "ios"]
+
+[[native.frameworks]]
+name = "CoreFoundation"
+modules = ["Apple.LocaleProvider"]
+os = ["macos", "ios"]
+
+[[native.bindings]]
+module = "Android.LocaleProvider"
+header = "Android/AndroidLocale.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcAndroidPreferredLanguages"]
+os = ["android"]
+
+[[native.sources]]
+path = "Android/AndroidLocale.c"
+language = "c"
+standard = "c11"
+modules = ["Android.LocaleProvider"]
+os = ["android"]
+
+[[native.bindings]]
+module = "Windows.LocaleProvider"
+header = "Windows/Win32Locale.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcWinPreferredLanguages"]
 os = ["windows"]

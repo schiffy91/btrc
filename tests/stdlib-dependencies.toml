@@ -324,6 +324,13 @@ source = "https://github.com/unicode-org/unicodetools/tree/725fb6055cd42915c74bc
 "src/stdlib/UI/Native/Linux/Wayland/KeysymCaseData.h" = "2a2be111180e220fe30ec8f7fd95a87410196646eb4f0b523527339c2ea87b43"
 
 [[standard-data]]
+name = "Unicode CLDR 46.1.0 plural rules"
+description = "Compiled cardinal and ordinal plural bytecode tables from CLDR 46.1.0 supplemental plurals.json and ordinals.json. First-party C11 code implements the evaluator."
+source = "https://github.com/unicode-org/cldr-json/tree/46.1.0/cldr-json/cldr-core/supplemental"
+[standard-data.sha256]
+"src/stdlib/Core/Text/Unicode/PluralData.h" = "12a3c9baba7586dba5de27c1fe4d2dc7956e5282dfadbf969abe4c9fb07c6659"
+
+[[standard-data]]
 name = "X.Org protocol keysym registry 2024.1"
 description = "Native Wayland keyboards use XKB protocol names, numeric symbols and Unicode assignments. The audit checks literal data declarations and the upstream permission notice by SHA-256."
 source = "https://gitlab.freedesktop.org/xorg/proto/xorgproto/-/blob/xorgproto-2024.1/include/X11/keysymdef.h"

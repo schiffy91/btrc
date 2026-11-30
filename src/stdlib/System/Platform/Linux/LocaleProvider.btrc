@@ -1,0 +1,41 @@
+/* Linux preferred language provider via POSIX locale environment variables. */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Plurals;
+import Library.Core.Text.Strings;
+
+class LocaleProvider {
+	private class void appendCandidate(Vector<string> out, string raw) {
+		if (raw == null || raw.isEmpty()) { return; }
+		string norm = Plurals.normalizeTag(raw);
+		if (norm.isEmpty()) { return; }
+		for (int i = 0; i < out.length; i++) {
+			if (out.get(i) == norm) { return; }
+		}
+		out.push(norm);
+	}
+
+	class Vector<string> preferredLanguages() {
+		Vector<string> result = [];
+		char* lcAll = getenv("LC_ALL");
+		if (lcAll != NULL && lcAll[0] != '\0') {
+			LocaleProvider.appendCandidate(result, Strings.copy(lcAll));
+		}
+		char* language = getenv("LANGUAGE");
+		if (language != NULL && language[0] != '\0') {
+			Vector<string> parts = Strings.split(Strings.copy(language), ":");
+			for (int i = 0; i < parts.length; i++) {
+				LocaleProvider.appendCandidate(result, parts.get(i));
+			}
+		}
+		char* lcMsg = getenv("LC_MESSAGES");
+		if (lcMsg != NULL && lcMsg[0] != '\0') {
+			LocaleProvider.appendCandidate(result, Strings.copy(lcMsg));
+		}
+		char* lang = getenv("LANG");
+		if (lang != NULL && lang[0] != '\0') {
+			LocaleProvider.appendCandidate(result, Strings.copy(lang));
+		}
+		return result;
+	}
+}

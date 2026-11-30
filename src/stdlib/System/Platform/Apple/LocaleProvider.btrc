@@ -1,0 +1,26 @@
+/* macOS and iOS preferred language provider via CoreFoundation. */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Plurals;
+import Library.Core.Text.Strings;
+
+class LocaleProvider {
+	class Vector<string> preferredLanguages() {
+		Vector<string> result = [];
+		char buf[4096];
+		size_t n = btrcApplePreferredLanguages(buf, sizeof(buf));
+		if (n == (size_t)0) { return result; }
+		string raw = Strings.copy(buf);
+		Vector<string> lines = Strings.split(raw, "\n");
+		for (int i = 0; i < lines.length; i++) {
+			string norm = Plurals.normalizeTag(lines.get(i));
+			if (norm.isEmpty()) { continue; }
+			bool dup = false;
+			for (int j = 0; j < result.length; j++) {
+				if (result.get(j) == norm) { dup = true; break; }
+			}
+			if (!dup) { result.push(norm); }
+		}
+		return result;
+	}
+}

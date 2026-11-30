@@ -1,0 +1,262 @@
+//! First-party Unicode CLDR 46.1.0 cardinal and ordinal plural rules.
+//!
+//! Evaluates integer and decimal plural operands directly from static C11
+//! tables with zero third-party dependencies and zero heap allocation during
+//! rule evaluation.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Text.Strings;
+
+/// Whether a plural lookup evaluates cardinal counts or ordinal ranks.
+enum PluralKind {
+	/// Cardinal quantity (1 item, 2 items).
+	PLURAL_CARDINAL = 0,
+	/// Ordinal rank (1st, 2nd, 3rd).
+	PLURAL_ORDINAL = 1
+};
+
+/// Unicode CLDR plural category.
+enum PluralCategory {
+	PLURAL_ZERO = 0,
+	PLURAL_ONE = 1,
+	PLURAL_TWO = 2,
+	PLURAL_FEW = 3,
+	PLURAL_MANY = 4,
+	PLURAL_OTHER = 5
+};
+
+/// Parsed LDML plural operands for exact integer or decimal evaluation.
+class PluralOperands {
+	private BtrcPluralOperands raw;
+
+	private PluralOperands(BtrcPluralOperands raw) { self.raw = raw; }
+
+	/// Builds exact operands from a signed 64-bit integer.
+	class PluralOperands fromInt(long long count) {
+		return PluralOperands(btrcCorePluralFromInt(count));
+	}
+
+	/// Parses exact operands from an ASCII decimal string (e.g. "1.50", "1e6").
+	class PluralOperands fromDecimal(string literal) {
+		if (literal == null) { throw "Plurals decimal literal cannot be null"; }
+		BtrcPluralOperands parsed;
+		if (btrcCorePluralParseDecimal(literal, &parsed) == 0) {
+			throw "Plurals invalid decimal literal";
+		}
+		return PluralOperands(parsed);
+	}
+
+	/// Evaluates the CLDR plural category for `localeTag` and `kind`.
+	public PluralCategory evaluate(string localeTag, PluralKind kind = PLURAL_CARDINAL) {
+		if (localeTag == null) { throw "Plurals locale tag cannot be null"; }
+		BtrcPluralOperands copy = self.raw;
+		return (PluralCategory)btrcCorePluralEval(localeTag, (int)kind, &copy);
+	}
+}
+
+/// Unicode CLDR plural rule lookup, BCP-47 locale negotiation, and compact
+/// ICU MessageFormat plural formatting.
+class Plurals {
+	/// Cardinal plural category for an integer count.
+	class PluralCategory cardinalInt(string localeTag, long long count) {
+		if (localeTag == null) { throw "Plurals locale tag cannot be null"; }
+		return (PluralCategory)btrcCorePluralEvalInt(localeTag, (int)PLURAL_CARDINAL, count);
+	}
+
+	/// Ordinal plural category for an integer rank.
+	class PluralCategory ordinalInt(string localeTag, long long count) {
+		if (localeTag == null) { throw "Plurals locale tag cannot be null"; }
+		return (PluralCategory)btrcCorePluralEvalInt(localeTag, (int)PLURAL_ORDINAL, count);
+	}
+
+	/// Cardinal plural category for an exact decimal string (e.g. "1.0" vs "1.5").
+	class PluralCategory cardinalDecimal(string localeTag, string numberText) {
+		if (localeTag == null) { throw "Plurals locale tag cannot be null"; }
+		if (numberText == null) { throw "Plurals decimal literal cannot be null"; }
+		int cat = (int)PLURAL_OTHER;
+		if (btrcCorePluralEvalDecimal(localeTag, (int)PLURAL_CARDINAL, numberText, &cat) == 0) {
+			throw "Plurals invalid decimal literal";
+		}
+		return (PluralCategory)cat;
+	}
+
+	/// Ordinal plural category for an exact decimal string.
+	class PluralCategory ordinalDecimal(string localeTag, string numberText) {
+		if (localeTag == null) { throw "Plurals locale tag cannot be null"; }
+		if (numberText == null) { throw "Plurals decimal literal cannot be null"; }
+		int cat = (int)PLURAL_OTHER;
+		if (btrcCorePluralEvalDecimal(localeTag, (int)PLURAL_ORDINAL, numberText, &cat) == 0) {
+			throw "Plurals invalid decimal literal";
+		}
+		return (PluralCategory)cat;
+	}
+
+	/// Canonical CLDR name ("zero", "one", "two", "few", "many", "other").
+	class string categoryName(PluralCategory category) {
+		if (category == PLURAL_ZERO) { return "zero"; }
+		if (category == PLURAL_ONE) { return "one"; }
+		if (category == PLURAL_TWO) { return "two"; }
+		if (category == PLURAL_FEW) { return "few"; }
+		if (category == PLURAL_MANY) { return "many"; }
+		return "other";
+	}
+
+	/// Canonicalizes a POSIX or BCP-47 locale tag (strips .UTF-8 / @variant,
+	/// replaces '_' with '-', lowercases language, title-cases script, uppercases region).
+	class string normalizeTag(string tag) {
+		if (tag == null) { return ""; }
+		string trimmed = tag.trim();
+		if (trimmed.isEmpty()) { return ""; }
+		int dot = trimmed.indexOf(".");
+		if (dot >= 0) { trimmed = trimmed.substring(0, dot); }
+		int at = trimmed.indexOf("@");
+		if (at >= 0) { trimmed = trimmed.substring(0, at); }
+		trimmed = trimmed.replace("_", "-");
+		if (trimmed == "C" || trimmed == "POSIX" || trimmed == "c" || trimmed == "posix") {
+			return "";
+		}
+		Vector<string> parts = Strings.split(trimmed, "-");
+		StringBuilder sb = StringBuilder();
+		int kept = 0;
+		for (int i = 0; i < parts.length; i++) {
+			string seg = parts.get(i).trim();
+			if (seg.isEmpty()) { continue; }
+			if (kept > 0) { sb.append("-"); }
+			if (kept == 0) {
+				sb.append(seg.toLower());
+			} else if (seg.length == 4) {
+				string low = seg.toLower();
+				sb.append(low.substring(0, 1).toUpper());
+				sb.append(low.substring(1, low.length));
+			} else if (seg.length == 2) {
+				sb.append(seg.toUpper());
+			} else {
+				sb.append(seg.toLower());
+			}
+			kept++;
+		}
+		return sb.toString();
+	}
+
+	/// Selects the best matching locale from `available` given `preferred` tags.
+	class string matchLocale(Vector<string> available, Vector<string> preferred, string fallback = "en") {
+		if (available == null || available.length == 0) { return fallback; }
+		Vector<string> availNorm = [];
+		for (int i = 0; i < available.length; i++) {
+			availNorm.push(Plurals.normalizeTag(available.get(i)));
+		}
+		if (preferred != null) {
+			for (int p = 0; p < preferred.length; p++) {
+				string candidate = Plurals.normalizeTag(preferred.get(p));
+				while (!candidate.isEmpty()) {
+					for (int i = 0; i < availNorm.length; i++) {
+						if (availNorm.get(i) == candidate) { return available.get(i); }
+					}
+					int lastDash = candidate.lastIndexOf("-");
+					if (lastDash < 0) { break; }
+					candidate = candidate.substring(0, lastDash);
+				}
+			}
+		}
+		string fbNorm = Plurals.normalizeTag(fallback);
+		for (int i = 0; i < availNorm.length; i++) {
+			if (availNorm.get(i) == fbNorm) { return available.get(i); }
+		}
+		return fallback;
+	}
+
+	/// Formats a compact ICU MessageFormat plural/selectordinal block:
+	/// e.g. "{count, plural, =0 {No photos} one {# photo} other {# photos}}".
+	class string formatInt(string localeTag, string pattern, string varName, long long count, bool ordinal = false) {
+		if (pattern == null) { return ""; }
+		string mode = ordinal ? "selectordinal" : "plural";
+		string needle = "{" + varName + ",";
+		int start = pattern.indexOf(needle);
+		if (start < 0) { return pattern; }
+		int depth = 0;
+		int end = -1;
+		for (int i = start; i < pattern.length; i++) {
+			string ch = pattern.substring(i, i + 1);
+			if (ch == "{") { depth++; }
+			else if (ch == "}") {
+				depth--;
+				if (depth == 0) { end = i; break; }
+			}
+		}
+		if (end < 0) { return pattern; }
+
+		string inner = pattern.substring(start + needle.length, end).trim();
+		int comma = inner.indexOf(",");
+		if (comma < 0) { return pattern; }
+		string parsedMode = inner.substring(0, comma).trim();
+		bool useOrdinal = ordinal || parsedMode == "selectordinal";
+		if (parsedMode != "plural" && parsedMode != "selectordinal" && parsedMode != mode) {
+			return pattern;
+		}
+		string clauses = inner.substring(comma + 1, inner.length);
+
+		PluralCategory cat = useOrdinal ? Plurals.ordinalInt(localeTag, count) : Plurals.cardinalInt(localeTag, count);
+		string catKey = Plurals.categoryName(cat);
+		string exactKey = "=" + f"{count}";
+		string countText = f"{count}";
+
+		string matchedExact = "";
+		bool hasExact = false;
+		string matchedCat = "";
+		bool hasCat = false;
+		string matchedOther = "";
+		bool hasOther = false;
+
+		int pos = 0;
+		while (pos < clauses.length) {
+			while (pos < clauses.length && (clauses.substring(pos, pos + 1) == " " || clauses.substring(pos, pos + 1) == "\t" || clauses.substring(pos, pos + 1) == "\n" || clauses.substring(pos, pos + 1) == "\r")) {
+				pos++;
+			}
+			if (pos >= clauses.length) { break; }
+			int keyStart = pos;
+			while (pos < clauses.length && clauses.substring(pos, pos + 1) != "{" && clauses.substring(pos, pos + 1) != " " && clauses.substring(pos, pos + 1) != "\t") {
+				pos++;
+			}
+			string selector = clauses.substring(keyStart, pos).trim();
+			while (pos < clauses.length && clauses.substring(pos, pos + 1) != "{") { pos++; }
+			if (pos >= clauses.length) { break; }
+			int bodyStart = pos + 1;
+			int bDepth = 1;
+			pos++;
+			while (pos < clauses.length && bDepth > 0) {
+				string c = clauses.substring(pos, pos + 1);
+				if (c == "{") { bDepth++; }
+				else if (c == "}") { bDepth--; }
+				if (bDepth > 0) { pos++; }
+			}
+			string body = clauses.substring(bodyStart, pos);
+			if (pos < clauses.length) { pos++; }
+			if (selector == exactKey) { matchedExact = body; hasExact = true; }
+			else if (selector == catKey) { matchedCat = body; hasCat = true; }
+			else if (selector == "other") { matchedOther = body; hasOther = true; }
+		}
+
+		string chosen = hasExact ? matchedExact : (hasCat ? matchedCat : (hasOther ? matchedOther : ""));
+		StringBuilder out = StringBuilder();
+		out.append(pattern.substring(0, start));
+		bool inQuote = false;
+		for (int i = 0; i < chosen.length; i++) {
+			string c = chosen.substring(i, i + 1);
+			if (c == "'") {
+				if (i + 1 < chosen.length && chosen.substring(i + 1, i + 2) == "'") {
+					out.append("'");
+					i++;
+				} else {
+					inQuote = !inQuote;
+				}
+			} else if (c == "#" && !inQuote) {
+				out.append(countText);
+			} else {
+				out.append(c);
+			}
+		}
+		out.append(pattern.substring(end + 1, pattern.length));
+		return out.toString();
+	}
+}

@@ -13,7 +13,9 @@
 //!     if (separator.isEmpty() || Platform.pid() <= 0) { return 1; }
 //!     print(f"running as process {Platform.pid()} with home '{home}'");
 
+import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
+import Library.System.Platform.Locale;
 
 /// Facts about the platform the program was compiled for and the process it
 /// runs in.
@@ -154,6 +156,15 @@ class Platform {
 	/// @returns the invoked program name or the executable's path, or "" when
 	/// neither is available
 	class string programName() { return PlatformProvider.programName(); }
+
+	/// Ordered BCP-47 tags from OS user settings, most preferred first.
+	class Vector<string> preferredLanguages() { return PlatformLocale.preferredLanguages(); }
+
+	/// First available tag from `preferredLanguages()`, or `fallback` when empty.
+	class string preferredLanguage(string fallback = "en") {
+		Vector<string> langs = PlatformLocale.preferredLanguages();
+		return langs.length > 0 ? langs.get(0) : fallback;
+	}
 }
 
 /// The environment variables of the running process.

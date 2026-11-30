@@ -663,6 +663,7 @@ stdlib/RandomIndependent.btrc
 stdlib/SleepEintr.btrc
 stdlib/StringBuilder.btrc
 stdlib/Strings.btrc
+stdlib/TextPlurals.btrc
 stdlib/TimerRunning.btrc
 strings/BracesInCodeGen.btrc
 strings/CharCompareArith.btrc

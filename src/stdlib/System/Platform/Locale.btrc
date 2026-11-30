@@ -1,0 +1,9 @@
+//! Operating-system preferred-language queries.
+
+import Library.Core.Collections.Vector;
+
+/// Internal bridge to OS preferred-language provider.
+class PlatformLocale {
+	/// Ordered BCP-47 tags from OS user settings.
+	class Vector<string> preferredLanguages() { return LocaleProvider.preferredLanguages(); }
+}

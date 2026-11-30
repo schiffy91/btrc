@@ -1,0 +1,48 @@
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Plurals;
+import Library.System.Platform;
+import Library.Testing.Expect;
+
+int main() {
+	Expect.intEq((long long)Plurals.cardinalInt("en", 0LL), (long long)PLURAL_OTHER, "en 0");
+	Expect.intEq((long long)Plurals.cardinalInt("en", 1LL), (long long)PLURAL_ONE, "en 1");
+	Expect.intEq((long long)Plurals.cardinalInt("en", 2LL), (long long)PLURAL_OTHER, "en 2");
+
+	Expect.intEq((long long)Plurals.ordinalInt("en", 1LL), (long long)PLURAL_ONE, "en 1st");
+	Expect.intEq((long long)Plurals.ordinalInt("en", 2LL), (long long)PLURAL_TWO, "en 2nd");
+	Expect.intEq((long long)Plurals.ordinalInt("en", 3LL), (long long)PLURAL_FEW, "en 3rd");
+	Expect.intEq((long long)Plurals.ordinalInt("en", 4LL), (long long)PLURAL_OTHER, "en 4th");
+	Expect.intEq((long long)Plurals.ordinalInt("en", 11LL), (long long)PLURAL_OTHER, "en 11th");
+	Expect.intEq((long long)Plurals.ordinalInt("en", 21LL), (long long)PLURAL_ONE, "en 21st");
+
+	Expect.intEq((long long)Plurals.cardinalInt("ar", 0LL), (long long)PLURAL_ZERO, "ar 0");
+	Expect.intEq((long long)Plurals.cardinalInt("ar", 2LL), (long long)PLURAL_TWO, "ar 2");
+	Expect.intEq((long long)Plurals.cardinalInt("ar", 5LL), (long long)PLURAL_FEW, "ar 5");
+	Expect.intEq((long long)Plurals.cardinalInt("ar", 15LL), (long long)PLURAL_MANY, "ar 15");
+
+	Expect.intEq((long long)Plurals.cardinalInt("ru", 1LL), (long long)PLURAL_ONE, "ru 1");
+	Expect.intEq((long long)Plurals.cardinalInt("ru", 2LL), (long long)PLURAL_FEW, "ru 2");
+	Expect.intEq((long long)Plurals.cardinalInt("ru", 5LL), (long long)PLURAL_MANY, "ru 5");
+
+	Expect.intEq((long long)Plurals.cardinalDecimal("en", "1"), (long long)PLURAL_ONE, "en 1");
+	Expect.intEq((long long)Plurals.cardinalDecimal("en", "1.0"), (long long)PLURAL_OTHER, "en 1.0");
+	Expect.intEq((long long)Plurals.cardinalDecimal("en", "1.5"), (long long)PLURAL_OTHER, "en 1.5");
+	Expect.intEq((long long)Plurals.cardinalDecimal("fr", "1.5"), (long long)PLURAL_ONE, "fr 1.5");
+
+	Expect.strEq(Plurals.normalizeTag("zh_hant_tw.UTF-8@euro"), "zh-Hant-TW", "normalizeTag");
+	Vector<string> avail = ["en", "zh-Hans", "zh-Hant", "fr"];
+	Vector<string> pref = ["fr-CA", "en-US"];
+	Expect.strEq(Plurals.matchLocale(avail, pref, "en"), "fr", "matchLocale fallback");
+
+	string fmt0 = Plurals.formatInt("en", "{count, plural, =0 {No photos} one {# photo} other {# photos}}", "count", 0LL);
+	string fmt1 = Plurals.formatInt("en", "{count, plural, =0 {No photos} one {# photo} other {# photos}}", "count", 1LL);
+	string fmt5 = Plurals.formatInt("en", "{count, plural, =0 {No photos} one {# photo} other {# photos}}", "count", 5LL);
+	Expect.strEq(fmt0, "No photos", "formatInt 0");
+	Expect.strEq(fmt1, "1 photo", "formatInt 1");
+	Expect.strEq(fmt5, "5 photos", "formatInt 5");
+
+	string prefLang = Platform.preferredLanguage("en");
+	Expect.isTrue(!prefLang.isEmpty(), "preferredLanguage non-empty");
+	print("PASS: TextPlurals");
+	return 0;
+}
