@@ -1,0 +1,339 @@
+/* Stage 5 ARC retain and release elision pass (items a-e).
+ *
+ * Mirrors src/compiler/python/ir/optimization/arc_elision.py identically so
+ * Python and self-hosted btrcc produce byte-identical optimized C output. */
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+
+import ../Model.btrc;
+
+class ArcElisionPass {
+	private IRModule module;
+	private Map<string, Map<string, bool>> directFields;
+	private Map<string, Map<string, bool>> closedFields;
+	private Map<string, Map<string, bool>> callees;
+	private Map<string, bool> opaqueFuncs;
+	private Map<string, bool> closedOpaque;
+
+	public ArcElisionPass(IRModule module) {
+		self.module = module;
+		self.directFields = {};
+		self.closedFields = {};
+		self.callees = {};
+		self.opaqueFuncs = {};
+		self.closedOpaque = {};
+	}
+
+	class bool isRetainHelper(string name) {
+		return name == "__btrc_arc_retain" || name == "__btrc_arc_retain_nonnull";
+	}
+
+	class bool isReleaseHelper(string name) {
+		return name == "__btrc_arc_release" || name == "__btrc_arc_release_acyclic" || name == "__btrc_arc_release_nonnull" || name == "__btrc_arc_release_acyclic_nonnull";
+	}
+
+	class IRNode? unwrapCast(IRNode? node) {
+		IRNode? cur = node;
+		while (cur != null && cur.kind == IRK_CAST) {
+			cur = ((IRConversionPayload)cur.payload).operand;
+		}
+		return cur;
+	}
+
+	class string retainArgName(IRNode stmt) {
+		if (stmt.kind != IRK_EXPR_STMT) { return ""; }
+		IRNode? expr = stmt.expr;
+		if (expr == null || expr.kind != IRK_CALL) { return ""; }
+		IRCallPayload call = (IRCallPayload)expr.payload;
+		if (!ArcElisionPass.isRetainHelper(call.callee) || expr.args().length != 1) { return ""; }
+		IRNode? arg = ArcElisionPass.unwrapCast(expr.args().get(0));
+		return arg != null && arg.kind == IRK_VAR ? arg.name : "";
+	}
+
+	class string releaseArgName(IRNode stmt) {
+		if (stmt.kind != IRK_EXPR_STMT) { return ""; }
+		IRNode? expr = stmt.expr;
+		if (expr == null || expr.kind != IRK_CALL) { return ""; }
+		IRCallPayload call = (IRCallPayload)expr.payload;
+		if (!ArcElisionPass.isReleaseHelper(call.callee) || expr.args().length == 0) { return ""; }
+		IRNode? arg = ArcElisionPass.unwrapCast(expr.args().get(0));
+		return arg != null && arg.kind == IRK_VAR ? arg.name : "";
+	}
+
+	private bool isHookOrDestructor(IRFunction fn) {
+		if (fn.name.endsWith("_destroy") || fn.name.endsWith("___del__") || fn.name.contains("__btrc_arc_")) { return true; }
+		if (fn.body == null) { return false; }
+		Vector<IRNode> stack = [fn.body];
+		while (stack.length > 0) {
+			IRNode cur = stack.pop();
+			if (cur.kind == IRK_CALL) {
+				IRCallPayload cp = (IRCallPayload)cur.payload;
+				if (cp.callee.startsWith("__btrc_arc_try_retain")) { return true; }
+			}
+			for ch in cur.children() { stack.push(ch); }
+		}
+		return false;
+	}
+
+	private void buildFieldModSummary() {
+		Map<string, bool> defined = {};
+		for fn in self.module.functions {
+			if (fn.body != null) { defined.put(fn.name, true); }
+		}
+		for fn in self.module.functions {
+			if (fn.body == null) { continue; }
+			Map<string, bool> fields = {};
+			Map<string, bool> fnCalls = {};
+			bool opaque = false;
+			Vector<IRNode> stack = [fn.body];
+			while (stack.length > 0) {
+				IRNode cur = stack.pop();
+				if (cur.kind == IRK_ASSIGN) {
+					IRControlPayload cp = (IRControlPayload)cur.payload;
+					IRNode? tgt = ArcElisionPass.unwrapCast(cp.target);
+					if (tgt != null && tgt.kind == IRK_FIELD_ACCESS) {
+						fields.put(((IRProjectionPayload)tgt.payload).field, true);
+					} else if (tgt != null && (tgt.kind == IRK_DEREF || tgt.kind == IRK_INDEX)) {
+						opaque = true;
+					}
+				} else if (cur.kind == IRK_CALL) {
+					string callee = ((IRCallPayload)cur.payload).callee;
+					if (!ArcElisionPass.isRetainHelper(callee) && !ArcElisionPass.isReleaseHelper(callee)) {
+						if (callee == "__btrc_arc_replace_edge") { opaque = true; }
+						else if (defined.has(callee)) { fnCalls.put(callee, true); }
+						else if (callee.startsWith("__btrc_")) {
+							if (callee.contains("replace") || callee.contains("clear") || callee.contains("destroy") || callee.contains("free")) { opaque = true; }
+						} else {
+							opaque = true;
+						}
+					}
+				}
+				for ch in cur.children() { stack.push(ch); }
+			}
+			self.directFields.put(fn.name, fields);
+			self.callees.put(fn.name, fnCalls);
+			if (opaque) { self.opaqueFuncs.put(fn.name, true); }
+			Map<string, bool> closed = {};
+			for f in fields.keys() { closed.put(f, true); }
+			self.closedFields.put(fn.name, closed);
+			if (opaque) { self.closedOpaque.put(fn.name, true); }
+		}
+		bool changed = true;
+		while (changed) {
+			changed = false;
+			for name in defined.keys().sorted() {
+				Map<string, bool> fnCalls = self.callees.get(name);
+				Map<string, bool> targetFields = self.closedFields.get(name);
+				for callee in fnCalls.keys() {
+					if (self.closedOpaque.has(callee) && !self.closedOpaque.has(name)) {
+						self.closedOpaque.put(name, true);
+						changed = true;
+					}
+					if (self.closedFields.has(callee)) {
+						Map<string, bool> cf = self.closedFields.get(callee);
+						for f in cf.keys() {
+							if (!targetFields.has(f)) {
+								targetFields.put(f, true);
+								changed = true;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private bool callMayModifyField(string callee, string fieldName) {
+		if (ArcElisionPass.isRetainHelper(callee) || ArcElisionPass.isReleaseHelper(callee)) { return false; }
+		if (!self.closedFields.has(callee)) { return true; }
+		if (self.closedOpaque.has(callee)) { return true; }
+		return self.closedFields.get(callee).has(fieldName);
+	}
+
+	private bool rangeModifiesField(Vector<IRNode> stmts, int startIdx, int endIdx, string fieldName) {
+		for (int i = startIdx; i < endIdx; i++) {
+			Vector<IRNode> stack = [stmts.get(i)];
+			while (stack.length > 0) {
+				IRNode cur = stack.pop();
+				if (cur.kind == IRK_ASSIGN) {
+					IRNode? tgt = ArcElisionPass.unwrapCast(((IRControlPayload)cur.payload).target);
+					if (tgt != null && tgt.kind == IRK_FIELD_ACCESS && ((IRProjectionPayload)tgt.payload).field == fieldName) { return true; }
+					if (tgt != null && (tgt.kind == IRK_DEREF || tgt.kind == IRK_INDEX)) { return true; }
+				} else if (cur.kind == IRK_CALL) {
+					if (self.callMayModifyField(((IRCallPayload)cur.payload).callee, fieldName)) { return true; }
+				}
+				for ch in cur.children() { stack.push(ch); }
+			}
+		}
+		return false;
+	}
+
+	private void elideStmtExprPins(IRNode stmtExpr, Map<string, bool> escaped, Map<string, bool> assigned, Map<string, bool> params, Map<string, bool> elidedKept, Map<string, bool> elidedReleased) {
+		Vector<IRNode> stmts = stmtExpr.stmts();
+		Map<string, IRNode> operandSources = {};
+		for st in stmts {
+			if (st.kind == IRK_ASSIGN) {
+				IRControlPayload cp = (IRControlPayload)st.payload;
+				if (cp.target != null && cp.target.kind == IRK_VAR && cp.target.name.startsWith("__btrc_call_operand_")) {
+					IRNode? src = ArcElisionPass.unwrapCast(cp.value);
+					if (src != null) { operandSources.put(cp.target.name, src); }
+				}
+			}
+		}
+		Map<int, bool> toRemove = {};
+		for (int idx = 0; idx < stmts.length; idx++) {
+			string retained = ArcElisionPass.retainArgName(stmts.get(idx));
+			if (retained.isEmpty() || !retained.startsWith("__btrc_call_operand_")) { continue; }
+			if (idx + 1 >= stmts.length) { continue; }
+			IRNode nxt = stmts.get(idx + 1);
+			if (nxt.kind != IRK_ASSIGN) { continue; }
+			IRControlPayload ncp = (IRControlPayload)nxt.payload;
+			IRNode? nval = ArcElisionPass.unwrapCast(ncp.value);
+			if (ncp.target == null || ncp.target.kind != IRK_VAR || !ncp.target.name.startsWith("__btrc_kept_operand_")) { continue; }
+			if (nval == null || nval.kind != IRK_VAR || nval.name != retained) { continue; }
+			string keptName = ncp.target.name;
+			if (!operandSources.has(retained)) { continue; }
+			IRNode src = operandSources.get(retained);
+
+			Vector<int> relIndices = [];
+			string relVar = "";
+			int lastIdx = idx + 1;
+			for (int j = idx + 2; j < stmts.length; j++) {
+				IRNode sj = stmts.get(j);
+				if (sj.kind == IRK_ASSIGN) {
+					IRControlPayload jcp = (IRControlPayload)sj.payload;
+					IRNode? jval = ArcElisionPass.unwrapCast(jcp.value);
+					if (jcp.target != null && jcp.target.kind == IRK_VAR && jcp.target.name.startsWith("__btrc_released_operand_") && jval != null && jval.kind == IRK_VAR && jval.name == keptName) {
+						relVar = jcp.target.name;
+						relIndices.push(j);
+						lastIdx = j;
+					} else if (jcp.target != null && jcp.target.kind == IRK_VAR && jcp.target.name == keptName && jval != null && jval.kind == IRK_LITERAL && jval.name == "NULL") {
+						relIndices.push(j);
+						lastIdx = j;
+					}
+				} else {
+					string relArg = ArcElisionPass.releaseArgName(sj);
+					if ((!relVar.isEmpty() && relArg == relVar) || relArg == keptName) {
+						relIndices.push(j);
+						lastIdx = j;
+					}
+				}
+			}
+			if (relIndices.length == 0) { continue; }
+
+			bool eligible = false;
+			if (src.kind == IRK_VAR) {
+				if (!escaped.has(src.name) && (!assigned.has(src.name) || params.has(src.name))) { eligible = true; }
+			} else if (src.kind == IRK_FIELD_ACCESS) {
+				IRProjectionPayload pp = (IRProjectionPayload)src.payload;
+				IRNode? baseObj = ArcElisionPass.unwrapCast(pp.obj);
+				if (pp.arrow && baseObj != null && baseObj.kind == IRK_VAR && !escaped.has(baseObj.name) && (!assigned.has(baseObj.name) || params.has(baseObj.name))) {
+					if (!self.rangeModifiesField(stmts, idx + 2, lastIdx, pp.field)) { eligible = true; }
+				}
+			}
+			if (!eligible) { continue; }
+			toRemove.put(idx, true);
+			toRemove.put(idx + 1, true);
+			for ri in relIndices { toRemove.put(ri, true); }
+			elidedKept.put(keptName, true);
+			if (!relVar.isEmpty()) { elidedReleased.put(relVar, true); }
+		}
+		if (toRemove.length > 0) {
+			Vector<IRNode> kept = [];
+			for (int i = 0; i < stmts.length; i++) {
+				if (!toRemove.has(i)) { kept.push(stmts.get(i)); }
+			}
+			((IRControlPayload)stmtExpr.payload).stmtsStorage = kept;
+		}
+	}
+
+	private void stripCleanups(IRNode root, Map<string, bool> elidedKept, Map<string, bool> elidedReleased) {
+		if (root.kind == IRK_BLOCK || root.kind == IRK_STMT_EXPR) {
+			Vector<IRNode> stmts = root.stmts();
+			Vector<IRNode> out = [];
+			int i = 0;
+			while (i < stmts.length) {
+				IRNode st = stmts.get(i);
+				if (st.kind == IRK_VAR_DECL && (elidedReleased.has(st.name) || (elidedKept.has(st.name) && st.name.startsWith("__btrc_kept_operand_")))) {
+					i++;
+					continue;
+				}
+				if (st.kind == IRK_ASSIGN) {
+					IRControlPayload cp = (IRControlPayload)st.payload;
+					IRNode? val = ArcElisionPass.unwrapCast(cp.value);
+					if (cp.target != null && cp.target.kind == IRK_VAR && cp.target.name.startsWith("__btrc_") && val != null && val.kind == IRK_VAR && elidedKept.has(val.name)) {
+						string tmpName = cp.target.name;
+						string slotName = val.name;
+						if (i + 2 < stmts.length) {
+							IRNode s1 = stmts.get(i + 1);
+							IRNode s2 = stmts.get(i + 2);
+							if (s1.kind == IRK_ASSIGN) {
+								IRControlPayload cp1 = (IRControlPayload)s1.payload;
+								IRNode? v1 = ArcElisionPass.unwrapCast(cp1.value);
+								if (cp1.target != null && cp1.target.kind == IRK_VAR && cp1.target.name == slotName && v1 != null && v1.kind == IRK_LITERAL && v1.name == "NULL" && ArcElisionPass.releaseArgName(s2) == tmpName) {
+									i += 3;
+									continue;
+								}
+							}
+						}
+					}
+					if (cp.target != null && cp.target.kind == IRK_VAR && elidedKept.has(cp.target.name) && val != null && val.kind == IRK_LITERAL && val.name == "NULL") {
+						i++;
+						continue;
+					}
+				}
+				string relArg = ArcElisionPass.releaseArgName(st);
+				if (!relArg.isEmpty() && (elidedKept.has(relArg) || elidedReleased.has(relArg))) {
+					i++;
+					continue;
+				}
+				self.stripCleanups(st, elidedKept, elidedReleased);
+				out.push(st);
+				i++;
+			}
+			((IRControlPayload)root.payload).stmtsStorage = out;
+		} else if (root.kind == IRK_IF) {
+			IRControlPayload cp = (IRControlPayload)root.payload;
+			if (cp.thenBlock != null) { self.stripCleanups(cp.thenBlock, elidedKept, elidedReleased); }
+			if (cp.elseBlock != null) { self.stripCleanups(cp.elseBlock, elidedKept, elidedReleased); }
+		} else if (root.kind == IRK_WHILE || root.kind == IRK_FOR) {
+			IRControlPayload cp = (IRControlPayload)root.payload;
+			if (cp.body != null) { self.stripCleanups(cp.body, elidedKept, elidedReleased); }
+		}
+	}
+
+	public void run() {
+		self.buildFieldModSummary();
+		for fn in self.module.functions {
+			if (fn.body == null || self.isHookOrDestructor(fn)) { continue; }
+			Map<string, bool> params = {};
+			for p in fn.params { params.put(p.name, true); }
+			Map<string, bool> escaped = {};
+			Map<string, bool> assigned = {};
+			Vector<IRNode> stack = [fn.body];
+			Vector<IRNode> stmtExprs = [];
+			while (stack.length > 0) {
+				IRNode cur = stack.pop();
+				if (cur.kind == IRK_STMT_EXPR) { stmtExprs.push(cur); }
+				if (cur.kind == IRK_ADDRESS_OF) {
+					IRNode? inner = ArcElisionPass.unwrapCast(((IRUnaryPayload)cur.payload).operand);
+					if (inner != null && inner.kind == IRK_VAR) { escaped.put(inner.name, true); }
+				} else if (cur.kind == IRK_ASSIGN) {
+					IRNode? tgt = ArcElisionPass.unwrapCast(((IRControlPayload)cur.payload).target);
+					if (tgt != null && tgt.kind == IRK_VAR) { assigned.put(tgt.name, true); }
+				}
+				for ch in cur.children() { stack.push(ch); }
+			}
+			Map<string, bool> elidedKept = {};
+			Map<string, bool> elidedReleased = {};
+			for se in stmtExprs {
+				self.elideStmtExprPins(se, escaped, assigned, params, elidedKept, elidedReleased);
+			}
+			if (elidedKept.length > 0 || elidedReleased.length > 0) {
+				self.stripCleanups(fn.body, elidedKept, elidedReleased);
+			}
+		}
+	}
+}

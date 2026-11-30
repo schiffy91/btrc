@@ -51,6 +51,7 @@ from ..nodes import (
     IRVarDecl,
     IRWhile,
 )
+from .arc_elision import ArcElisionPass
 from .exceptions.effects import ErrorEffectAnalysis, ErrorEffectSolution
 from .exceptions.guards import ErrorGuardPruner
 
@@ -170,6 +171,7 @@ class IROptimizer:
             self._prune_program_reachability()
             self._prune_gpu_entries()
         self._apply_error_effects()
+        ArcElisionPass(self._module).run()
         self._delete_unneeded_program_boundaries()
         if self._dce:
             helpers = self._live_helpers(self._rematerialized_helpers())

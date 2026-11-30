@@ -15,6 +15,14 @@
 #ifndef BTRC_RT_H
 #define BTRC_RT_H
 
+#ifndef __BTRC_COLD_NOINLINE
+#if defined(__GNUC__) || defined(__clang__)
+#define __BTRC_COLD_NOINLINE __attribute__((cold, noinline))
+#else
+#define __BTRC_COLD_NOINLINE
+#endif
+#endif
+
 /* Feature-test macros must precede every hosted system header: even stdint.h
  * may include the platform feature dispatcher. */
 #ifndef BTRC_FREESTANDING

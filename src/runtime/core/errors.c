@@ -45,7 +45,14 @@ static inline void __btrc_copy_error_message(
  * can leave the flag set tests it. This is the only function that sets the
  * flag. A raise while an error is already pending is dropped: the first error
  * wins. */
-static inline void __btrc_error_raise(const char* message) {
+#ifndef __BTRC_COLD_NOINLINE
+#if defined(__GNUC__) || defined(__clang__)
+#define __BTRC_COLD_NOINLINE __attribute__((cold, noinline))
+#else
+#define __BTRC_COLD_NOINLINE
+#endif
+#endif
+static __BTRC_COLD_NOINLINE void __btrc_error_raise(const char* message) {
     if (__btrc_tls.error_pending) return;
     __btrc_copy_error_message(
         __btrc_tls.error_msg, sizeof __btrc_tls.error_msg,
@@ -63,7 +70,14 @@ static inline void __btrc_error_caught(void) {
 }
 /* btrc-runtime-helper:end __btrc_error_caught */
 /* btrc-runtime-helper:begin __btrc_error_unhandled */
-static inline _Noreturn void __btrc_error_unhandled(void) {
+#ifndef __BTRC_COLD_NOINLINE
+#if defined(__GNUC__) || defined(__clang__)
+#define __BTRC_COLD_NOINLINE __attribute__((cold, noinline))
+#else
+#define __BTRC_COLD_NOINLINE
+#endif
+#endif
+static __BTRC_COLD_NOINLINE _Noreturn void __btrc_error_unhandled(void) {
     char message[sizeof __btrc_tls.error_msg];
     memcpy(message, __btrc_tls.error_msg, sizeof message);
     __btrc_tls.error_pending = 0;

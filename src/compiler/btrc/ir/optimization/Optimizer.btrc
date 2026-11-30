@@ -9,6 +9,7 @@ import ../gpu/Verifier.btrc;
 import ../runtime/Catalog.btrc;
 import ../runtime/References.btrc;
 import ./JavaAdapters.btrc;
+import ./ArcElision.btrc;
 import ./exceptions/Effects.btrc;
 import ./exceptions/Guards.btrc;
 import ./Realtime.btrc;
@@ -97,6 +98,7 @@ class IROptimizer {
 		}
 		GpuModuleVerifier.validate(module.gpuModule);
 		self.applyErrorEffects(module);
+		ArcElisionPass(module).run();
 		self.deleteUnneededProgramBoundaries(module, CycleReturnBoundaryLowerer().releasesCyclableValues(module));
 		if (eliminateDeadCode) {
 			self.eliminateDeadDeclarations(module);

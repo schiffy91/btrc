@@ -1,0 +1,20 @@
+import Library.Core.Collections.Array;
+
+class BenchTile {
+	public Array<int> plane0;
+	public BenchTile(int n) { self.plane0 = Array(n); }
+}
+
+int main() {
+	Array<int> src = Array(64);
+	Array<int> dst = Array(64);
+	BenchTile tile = BenchTile(64);
+	long long acc = 0LL;
+	for (int rep = 0; rep < 200; rep++) {
+		for (int i = 0; i < 64; i++) {
+			dst.set(i, src.get(i));
+			acc += (long long)tile.plane0.get(i);
+		}
+	}
+	return acc > 0LL ? 0 : 1;
+}

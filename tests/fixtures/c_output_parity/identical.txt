@@ -587,6 +587,7 @@ imports/parenttest/ImportParent.btrc
 memory/ArcBasic.btrc
 memory/ArcException.btrc
 memory/ArcLoopExit.btrc
+memory/ArcNestedCallElision.btrc
 memory/ArcStress.btrc
 memory/AutoRelease.btrc
 memory/CleanupSlotReuse.btrc

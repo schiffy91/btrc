@@ -1,0 +1,37 @@
+import Library.Core.Collections.Array;
+import Library.Testing.Expect;
+
+class Tile {
+	public Array<int> plane0;
+	public Tile(int n) {
+		self.plane0 = Array(n);
+		for (int i = 0; i < n; i++) { self.plane0.set(i, i * 3); }
+	}
+}
+
+int checkedRead(Array<int> src, int idx) {
+	if (idx < 0 || idx >= src.length) { throw "oob"; }
+	return src.get(idx);
+}
+
+int main() {
+	Array<int> src = Array(8);
+	Array<int> dst = Array(8);
+	for (int i = 0; i < 8; i++) { src.set(i, i + 10); }
+	for (int i = 0; i < 8; i++) { dst.set(i, src.get(i)); }
+	Expect.intEq((long long)dst.get(7), 17LL, "item a nested pin elision");
+
+	Tile t = Tile(4);
+	Expect.intEq((long long)t.plane0.get(3), 9LL, "item b field borrow");
+
+	bool caught = false;
+	try {
+		dst.set(0, checkedRead(src, 99));
+	} catch (string e) {
+		caught = (e == "oob");
+	}
+	Expect.isTrue(caught, "throwing sibling preserves dst");
+	Expect.intEq((long long)dst.get(0), 10LL, "dst intact after throw");
+	print("PASS: ArcNestedCallElision");
+	return 0;
+}
