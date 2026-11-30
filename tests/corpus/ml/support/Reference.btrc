@@ -7,7 +7,7 @@
 
 import Library.Core.Collections.Array;
 import Library.Core.Collections.Vector;
-import Library.Core.Math.Math;
+import Library.Core.Math;
 import Library.ML.TensorShape;
 
 /* A dense row-major tensor of doubles. */

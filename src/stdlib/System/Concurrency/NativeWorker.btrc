@@ -1,5 +1,6 @@
-//! One joinable POSIX thread that runs btrc code, for the executor's
-//! workers and for native device providers that need a thread of their own.
+//! One joinable OS thread that runs btrc code, for the executor's
+//! workers, `Parallel` workers, and native device providers that need a thread
+//! of their own.
 //!
 //! `start` keeps the worker, and through it the body, alive for the whole
 //! life of the thread, so no thread outlives what it runs; `join` lets them
@@ -51,7 +52,7 @@ enum NativeWorkerStartKind {
 	NATIVE_WORKER_START_INVALID = 1,
 	/// The thread's context could not be allocated.
 	NATIVE_WORKER_START_OUT_OF_MEMORY = 2,
-	/// `pthread_create` failed.
+	/// Thread creation failed.
 	NATIVE_WORKER_START_THREAD_FAILED = 3
 };
 
@@ -72,8 +73,7 @@ int nativeWorkerRun(void* raw) {
 	return worker.runBody();
 }
 
-/// The `pthread_create` entry point of a worker thread. Never call it
-/// directly.
+/// The entry point of a worker thread. Never call it directly.
 ///
 /// @param raw a `NativeWorkerContext`
 /// @returns null when the body returned 0; `raw` when it failed or threw
@@ -97,13 +97,13 @@ void* nativeWorkerEntry(void* raw) {
 class NativeWorker {
 	private INativeWorkerBody? _body = null;
 	private struct NativeWorkerContext* _context = null;
-	private pthread_t _handle;
+	private BtrcSyncThread _handle;
 	private bool _started = false;
 	private bool _joined = false;
 	private bool _failed = false;
 
 	/// Makes a worker with no thread yet.
-	public NativeWorker() { self._handle = (pthread_t)0; }
+	public NativeWorker() { self._handle = (BtrcSyncThread)0; }
 
 	/// Starts a thread that runs `body.workLoop()`.
 	///
@@ -119,8 +119,8 @@ class NativeWorker {
 		context->worker = owner;
 		self._body = body;
 		self._context = context;
-		pthread_t handle = (pthread_t)0;
-		if (pthread_create(&handle, null, nativeWorkerEntry, context) != 0) {
+		BtrcSyncThread handle = (BtrcSyncThread)0;
+		if (btrcSyncThreadStart(&handle, nativeWorkerEntry, context) != 0) {
 			self.releaseContext();
 			return NATIVE_WORKER_START_THREAD_FAILED;
 		}
@@ -143,13 +143,12 @@ class NativeWorker {
 	/// itself and the body.
 	///
 	/// @returns true when the thread was joined, and at once for a worker
-	/// that was never started or is already joined; false when
-	/// `pthread_join` failed, leaving the thread and what it holds alive for
-	/// another try
+	/// that was never started or is already joined; false when the thread join
+	/// failed, leaving the thread and what it holds alive for another try
 	public bool join() {
 		if (!self._started || self._joined) { return true; }
 		void* result = null;
-		if (pthread_join(self._handle, &result) != 0) { return false; }
+		if (btrcSyncThreadJoin(self._handle, &result) != 0) { return false; }
 		self._joined = true;
 		self._failed = result != null;
 		self.releaseContext();

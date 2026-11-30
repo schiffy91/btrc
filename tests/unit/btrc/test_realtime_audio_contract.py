@@ -125,7 +125,8 @@ def test_realtime_audio_contract_carries_split_clock_and_epoch_state() -> None:
     assert "AUDIO_BLOCK_OUTPUT_DISCONTINUITY" in source
     assert "typedef RealtimeFunction< void, void*, struct AudioBlockView" in source
     assert "RealtimeAudioInputSamples, RealtimeAudioOutputSamples > RealtimeAudioProcess;" in source
-    block = source.split("struct AudioBlockView", 1)[1].split("};", 1)[0]
+    # The declaration itself, not a documentation example that names the type.
+    block = source.split("\nstruct AudioBlockView {", 1)[1].split("};", 1)[0]
     assert "float*" not in block
     assert "inputs" not in block
     assert "outputs" not in block

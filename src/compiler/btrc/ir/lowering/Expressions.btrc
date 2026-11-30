@@ -2133,7 +2133,7 @@ class ExpressionLowerer {
 	 * unguarded. */
 	private IRNode recordCallValue(IRNode lowered, Node? resultType) {
 		if (resultType == null) {
-			self.managedLifetime.contain(lowered);
+			self.managedLifetime.containUntypedCall(lowered);
 			return lowered;
 		}
 		self.managedLifetime.recordValueType(lowered, self.cTypes.lower(resultType));
@@ -2602,6 +2602,10 @@ class ExpressionLowerer {
 		IRNode result = self.lowerBraceInitPlain(node, varTypes, expected, callableFlow);
 		self.aggregateValues.endBuild();
 		boundary.restore();
+		Node? resultType = plan.resultType;
+		if (result.kind == IRK_INITIALIZER_LIST && resultType != null && self.aggregateValues.gpuValueAggregateType(resultType) != null) {
+			result = self.aggregateValues.compoundInitializer(result, resultType, self.cTypes);
+		}
 		if (plan.resultType == null || result.kind == IRK_INITIALIZER_LIST) {
 			fprintf(stderr, "error: ordered brace initializer at %d:%d " + "requires a concrete aggregate type\n", node.line, node.col);
 			exit(1);
@@ -2664,13 +2668,28 @@ class ExpressionLowerer {
 			}
 			return IRNode.literal("NULL");
 		}
+		bool gpuAggregate = canonical != null && self.aggregateValues.gpuValueAggregateType(canonical) != null;
 		Vector<IRNode> elements = [];
 		int i = 0;
 		while (i < node.elements().length) {
-			elements.push(self.lowerExpr(node.elements().get(i), varTypes, callableFlow));
+			Node? elementExpected = null;
+			if (canonical != null && canonical.isArray) {
+				elementExpected = TypeShape.withoutOuterArray(canonical);
+			} else if (gpuAggregate) {
+				elementExpected = self.aggregateValues.gpuElementExpectedType(canonical, i);
+			}
+			if (elementExpected != null) {
+				elements.push(self.lowerAssignedValue(node.elements().get(i), elementExpected, varTypes, callableFlow));
+			} else {
+				elements.push(self.lowerExpr(node.elements().get(i), varTypes, callableFlow));
+			}
 			i = i + 1;
 		}
-		return IRNode.initializerList(elements);
+		IRNode initializer = IRNode.initializerList(elements);
+		if (gpuAggregate && expected != null && expected.pointerDepth == 0) {
+			return self.aggregateValues.compoundInitializer(initializer, expected, self.cTypes);
+		}
+		return initializer;
 	}
 
 	public Node? intrinsicOperandType(Node expression, Map<string, Node> varTypes) { return self.resolvedExpressionType(expression, varTypes); }
@@ -2751,6 +2770,11 @@ class ExpressionLowerer {
 			}
 			if (expected == null && target.signature.variadic && !slot.usesDefault) {
 				value = self.strings.promoteVariadicArgument(sourceType, value);
+			}
+			if (expected != null) {
+				Node targetType = self.cTypes.resolveBodyType(expected, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+				IRNode? converted = self.cTypes.gpuValues.convert(value, sourceType, targetType);
+				if (converted != null) { value = converted; }
 			}
 			evaluated.push(self.strings.upcastClassPointer(expected, sourceType, value));
 			index = index + 1;
@@ -3500,6 +3524,8 @@ class ExpressionLowerer {
 			}
 			return null;
 		}
+		Node? gpuElement = self.aggregateValues.gpuElementExpectedType(canonical, index);
+		if (gpuElement != null) { return gpuElement; }
 		Node? declaration = self.staticInitializerRecord(canonical);
 		if (declaration == null) { return null; }
 		self.aggregateValues.initializerSlots(declaration, aggregate);

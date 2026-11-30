@@ -7,9 +7,8 @@
 //! macOS, the threads Mach lists for the task on iOS, and a Toolhelp snapshot
 //! filtered to this process on Windows.
 //!
-//! @platform android unsupported No provider: the package has thread counts
-//! for Linux, macOS, iOS and Windows, and none has been qualified for Android
-//! yet.
+//! @platform android full Counts `/proc/self/task` entries identically to
+//! Linux, returning `-1` if `/proc` is unreadable.
 
 /// The running process's thread count.
 ///

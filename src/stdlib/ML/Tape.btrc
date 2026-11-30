@@ -23,7 +23,7 @@ import Library.Core.Bytes.BitPattern;
 import Library.Core.Collections.Array;
 import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
-import Library.Core.Math.Math;
+import Library.Core.Math;
 import Library.GPU.Blas;
 import Library.GPU.GPUBuffer;
 import Library.GPU.GPUCommandBatch;

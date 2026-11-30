@@ -440,7 +440,10 @@ def test_optional_generic_method_coalesce_is_lazy_and_preserves_protected_result
     """
     emitted = emit_c(source)
     main_c = emitted.split("int main(void)", 1)[1]
-    assert main_c.count(": scalarFallback()") == 2
+    # The fallback stays lazy: under error returns its guarded call is placed in
+    # the else arm of the receiver's presence test (G2), not inline.
+    lazy_fallbacks = re.findall(r": scalarFallback\(\)|\} else \{[^{}]*= scalarFallback\(\)", main_c)
+    assert len(lazy_fallbacks) == main_c.count("scalarFallback()") == 2
     assert "__btrc_call_result_handoff" in main_c
 
     c_path = tmp_path / "optional_generic_method.c"

@@ -9,7 +9,7 @@ import ./OpenType/FontLoader.btrc;
 ///
 /// @example Open a font from disk
 /// ```btrc no-run
-/// import Library.UI.Fonts.Fonts;
+/// import Library.UI.Fonts;
 ///
 /// var face = Fonts.load("Body.ttf", 16);
 /// if (face.glyph(65, true) == null) { return 1; }

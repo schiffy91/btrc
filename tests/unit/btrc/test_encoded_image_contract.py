@@ -79,7 +79,9 @@ def test_encoded_image_contract_is_content_only_bounded_and_owning() -> None:
     assert "maximumPixels" in source
     assert "decode(string" not in source
     assert "extension" in source.lower()
-    assert "failures own no image" in source
+    # The documented contract, read as prose across comment line breaks.
+    prose = " ".join(source.replace("//!", " ").replace("///", " ").split())
+    assert "a failure owns no image" in prose
     assert "encodedImageDecodeStatusMessage" in source
     assert "limits.allowsInput(inputBytes)" in source
     assert "class EncodedImageSignature" in source

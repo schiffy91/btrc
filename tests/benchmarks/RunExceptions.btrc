@@ -1,5 +1,5 @@
 // Generated-code speed: try frames, throws that unwind through cleanups, and
-// the error-message copy on catch. setjmp cost and cleanup-stack discipline
+// the error-message copy on catch. Error-return propagation and cleanup-pad discipline
 // are the two things that can regress here.
 import Library.Core.Text.Strings;
 

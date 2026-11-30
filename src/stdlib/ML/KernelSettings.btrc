@@ -5,7 +5,7 @@
  * expects is written once. Nothing here touches a GPU. */
 
 import Library.Core.Collections.Vector;
-import Library.Core.Math.Math;
+import Library.Core.Math;
 import Library.ML.Kernels;
 import Library.ML.TensorShape;
 

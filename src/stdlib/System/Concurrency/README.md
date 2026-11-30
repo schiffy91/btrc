@@ -36,8 +36,9 @@ must eventually return after cancellation.
 
 Queueing, cancellation and completion publication live in
 `BackgroundJobExecutor.btrc`; `Concurrency.btrc` is the group facade, which
-also re-exports the worker-pool contracts. The package imports pthread
-declarations through `NativeThreads.h`; it does not link a
+also re-exports the worker-pool contracts. Synchronization and threads use
+`NativeThreads.h` on Unix and Android (`pthread`) and `Windows/Win32Threads.h`
+on Windows (`SRWLOCK`, `CONDITION_VARIABLE`, `CreateThread`), without linking a
 separate background-jobs C runtime.
 
 `close()` currently blocks while joining workers. It is not a nonblocking UI
@@ -95,20 +96,19 @@ throws reaches `awaitReply()` as `RAISED` exactly as a forked worker's does,
 and it reports no usage.
 
 `ProcessThreads.count()` is the process's live thread count, or -1 where the
-host cannot tell: one `/proc/self/task` entry per thread on linux
-(`Linux/ProcessThreadsProvider`), `proc_pidinfo` task info on macOS
-(`MacOS/ProcessThreadsProvider`), and the threads Mach lists for the task on
-iOS and iPadOS, whose SDK has no libproc (`IOS/ProcessThreadsProvider` and
-`IOS/ProcessThreads.c`, a C file that provider imports). The macOS
-half uses system headers alone and has no native binding: the portable
-compiler imports the module, and its cross-release C must stand without a
-macOS SDK or a file of this tree.
+host cannot tell: one `/proc/self/task` entry per thread on linux and Android
+(`Linux/ProcessThreadsProvider` and `Android/ProcessThreadsProvider` sharing
+`LinuxKernel/ProcessThreads.h`), `proc_pidinfo` task info on macOS
+(`MacOS/ProcessThreadsProvider`), the threads Mach lists for the task on iOS
+and iPadOS, whose SDK has no libproc (`IOS/ProcessThreadsProvider` and
+`IOS/ProcessThreads.c`), and a Toolhelp snapshot on Windows
+(`Windows/ProcessThreadsProvider`).
 
 `HostWorkerPools` is the factory a host entry point hands to its owners. The
 `[[package.providers]]` entries in `btrc.toml` select its `WorkerPoolProvider`
 for the target: `Unix/WorkerPoolProvider` forks workers on linux and macOS,
 and the root `WorkerPoolProvider` opens a single `InlineWorkerPool` on
-windows, and on iOS and iPadOS, where an app may not start another process.
+windows, iOS and iPadOS, and Android, where apps may not start another process.
 Consumers never name a provider.
 
 One documented exception: the self-hosted compiler's `cli/WindowsMain.btrc`
@@ -160,9 +160,9 @@ on the caller once the units already running have finished. Thread safety of
 whatever `run()` touches is the caller's job: each index should write only its
 own part of the output, or guard shared state with `Atomic` or a mutex.
 
-The pool lives in `Unix/ParallelPoolProvider` on Linux, macOS and iOS: one
-`NativeWorker` per online CPU minus the caller, started by the first call that
-can use it and kept until the process exits. It does not reuse
+The shared pool lives in `ParallelPoolProvider` across Linux, macOS, iOS, Android
+and Windows: one `NativeWorker` per online CPU minus the caller, started by the
+first call that can use it and kept until the process exits. It does not reuse
 `BackgroundJobExecutor`, whose submissions, polls and close belong to the
 thread that opened it and whose jobs complete through polled tickets, while a
 `forRange` call may come from any thread and blocks until its range is done.
@@ -172,9 +172,7 @@ and slot integers, never a managed value, and it releases everything a job
 gave it before telling the caller it has left, so a caller returning from
 `main` never races a worker's release. Once the pool has started, the process
 stays multithreaded, so `HostWorkerPools`' forked workers, which refuse to fork
-beside other threads, are no longer available to it. On Windows and Android
-(`ParallelPoolProvider`) there is no pool yet: `machineCores()` is 1 and every
-call runs inline.
+beside other threads, are no longer available to it.
 
 ## Native completion-ready subscription
 
