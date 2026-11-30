@@ -9,6 +9,7 @@ import ../../syntax/Literals.btrc;
 import ../../syntax/Types.btrc;
 import ../Declarations.btrc;
 import ../Expressions.btrc;
+import ../GPU.btrc;
 import ../HostedAbi.btrc;
 import ../Models.btrc;
 import ../Operators.btrc;
@@ -63,11 +64,13 @@ class ExpressionValidator {
 	private OwnershipValidator ownership;
 	private BorrowValidator borrows;
 	private CallValidator calls;
+	private GpuValueSemantics gpuValues;
 	private Vector<InferredLiteralMismatch> literalMismatches = [];
 	private Map<string, bool> contextualLiterals = {};
 
-	public ExpressionValidator(SemanticValidationState state, OperatorSemantics operators, SourceMacroNamespace sourceMacros, SourceRuntimeSymbols sourceRuntimeSymbols, ExpressionTypeResolver expressionTypes, TypeValidator types, ConstantValidator constants, NameValidator names, StorageValidator storage, OwnershipValidator ownership, BorrowValidator borrows, CallValidator calls) {
+	public ExpressionValidator(SemanticValidationState state, OperatorSemantics operators, SourceMacroNamespace sourceMacros, SourceRuntimeSymbols sourceRuntimeSymbols, ExpressionTypeResolver expressionTypes, TypeValidator types, ConstantValidator constants, NameValidator names, StorageValidator storage, OwnershipValidator ownership, BorrowValidator borrows, CallValidator calls, GpuValueSemantics gpuValues) {
 		self.state = state;
+		self.gpuValues = gpuValues;
 		self.operators = operators;
 		self.sourceMacros = sourceMacros;
 		self.sourceRuntimeSymbols = sourceRuntimeSymbols;
@@ -354,11 +357,11 @@ class ExpressionValidator {
 	/* A built-in value type initializes as the C struct it is (gpu-native.md
 	 * 2.3): a vector's components in order; a matrix's one `columns` array. */
 	private bool validateGpuValueInitializer(Node canonical, Node value, string subject, Map<string, Node> vars) {
-		GpuType? gpuValue = self.state.gpuValues.valueType(canonical);
-		if (gpuValue == null) { return self.state.gpuValues.isStorage(canonical); }
+		GpuType? gpuValue = self.gpuValues.valueType(canonical);
+		if (gpuValue == null) { return self.gpuValues.isStorage(canonical); }
 		if (gpuValue.isMatrix()) {
 			if (value.elements().length == 1 && value.elements().get(0).kind == NK_BRACE_INITIALIZER) {
-				Node column = self.state.gpuValues.typeExpr(gpuValue.column());
+				Node column = self.gpuValues.typeExpr(gpuValue.column());
 				for element in value.elements().get(0).elements() { self.validateInitializerValue(column, element, subject + " field 'columns'", vars); }
 			}
 			return true;
@@ -366,7 +369,7 @@ class ExpressionValidator {
 		if (value.elements().length > gpuValue.rows) {
 			TypeValidator.fail(subject + " has " + Strings.fromInt(value.elements().length) + " initializer elements but struct '" + canonical.base + "' has " + Strings.fromInt(gpuValue.rows) + " fields", value);
 		}
-		Node component = self.state.gpuValues.typeExpr(gpuValue.component());
+		Node component = self.gpuValues.typeExpr(gpuValue.component());
 		for (int index = 0; index < value.elements().length; index++) {
 			self.validateInitializerValue(component, value.elements().get(index), subject + " field '" + "xyzw".substring(index, 1) + "'", vars);
 		}
@@ -648,8 +651,8 @@ class ExpressionValidator {
 
 	/* A member of a built-in value type: a component or swizzle of a vector, and nothing else (gpu-native.md 2.3). */
 	private bool gpuValueMemberFailure(Node expression, Node receiver, bool callTarget) {
-		if (self.state.gpuValues.valueType(receiver) == null && !self.state.gpuValues.isStorage(receiver)) { return false; }
-		if (callTarget || self.state.gpuValues.member(receiver, expression.field) == null) {
+		if (self.gpuValues.valueType(receiver) == null && !self.gpuValues.isStorage(receiver)) { return false; }
+		if (callTarget || self.gpuValues.member(receiver, expression.field) == null) {
 			TypeValidator.fail("'" + self.types.formatType(receiver) + "' has no member '" + expression.field + "'", expression);
 		}
 		return true;
@@ -696,12 +699,12 @@ class ExpressionValidator {
 		if (inferredLeft == null || inferredRight == null || self.types.typeContainsParams(inferredLeft, self.state.typeParams) || self.types.typeContainsParams(inferredRight, self.state.typeParams)) {
 			return;
 		}
-		if (self.state.gpuValues.involvesValue(inferredLeft, inferredRight)) {
-			if (self.state.gpuValues.binary(expression.op, inferredLeft, inferredRight, expression.left, expression.right) == null) { self.operatorFailure(expression, inferredLeft, inferredRight); }
+		if (self.gpuValues.involvesValue(inferredLeft, inferredRight)) {
+			if (self.gpuValues.binary(expression.op, inferredLeft, inferredRight, expression.left, expression.right) == null) { self.operatorFailure(expression, inferredLeft, inferredRight); }
 			return;
 		}
-		Node left = self.state.gpuValues.readValue(inferredLeft);
-		Node right = self.state.gpuValues.readValue(inferredRight);
+		Node left = self.gpuValues.readValue(inferredLeft);
+		Node right = self.gpuValues.readValue(inferredRight);
 		if (self.hasBinaryOverload(left, expression.op)) { return; }
 		self.validatePortableNumericMix(expression, left, right, "Operator '" + expression.op + "'");
 		string op = expression.op;
@@ -764,13 +767,13 @@ class ExpressionValidator {
 		if (inferredOperand == null || self.types.typeContainsParams(inferredOperand, self.state.typeParams)) {
 			return;
 		}
-		if (self.state.gpuValues.valueType(inferredOperand) != null && (expression.op == "-" || expression.op == "~" || expression.op == "+" || expression.op == "!")) {
-			if (self.state.gpuValues.unary(expression.op, inferredOperand) == null) {
+		if (self.gpuValues.valueType(inferredOperand) != null && (expression.op == "-" || expression.op == "~" || expression.op == "+" || expression.op == "!")) {
+			if (self.gpuValues.unary(expression.op, inferredOperand) == null) {
 				TypeValidator.fail("Unary operator '" + expression.op + "' is not defined for '" + self.types.formatType(inferredOperand) + "'", expression);
 			}
 			return;
 		}
-		Node operand = self.state.gpuValues.readValue(inferredOperand);
+		Node operand = self.gpuValues.readValue(inferredOperand);
 		if (self.hasUnaryOverload(operand, expression.op)) {
 			return;
 		}
@@ -1535,6 +1538,19 @@ class ExpressionValidator {
 		}
 	}
 
+	private void recordContextualCollectionType(Node expression, Node expected) {
+		Node literalType = expected;
+		if (!expected.isArray) {
+			Node normalized = Node();
+			normalized.kind = NK_TYPE_EXPR;
+			normalized.base = expected.base;
+			normalized.genericArgsStorage = expected.genericArgs();
+			literalType = normalized;
+		}
+		self.state.analyzed.recordGenericConstructorType(expression, literalType);
+		self.expressionTypes.forgetMemoizedType(expression);
+	}
+
 	public void contextualizeGenericConstructor(Node? expected, Node? expression, Map<string, Node> variables) {
 		if (expected == null || expression == null) { return; }
 		Node? resolved = SemanticTypeSystem.resolveOuterTypedefType(expected, self.state.analyzed.typedefTable);
@@ -1547,6 +1563,7 @@ class ExpressionValidator {
 		}
 		if (expression.kind == NK_MAP_LITERAL && concrete.base == "Map" && concrete.genericArgs().length == 2) {
 			self.markContextualLiteral(expression);
+			self.recordContextualCollectionType(expression, concrete);
 			int entryIndex = 0;
 			while (entryIndex < expression.entries().length) {
 				Node entry = expression.entries().get(entryIndex);
@@ -1560,6 +1577,7 @@ class ExpressionValidator {
 		if (aggregate) {
 			if (concrete.isArray) {
 				self.markContextualLiteral(expression);
+				if (expression.kind == NK_LIST_LITERAL) { self.recordContextualCollectionType(expression, concrete); }
 				Node elementType = TypeShape.withoutOuterArray(concrete);
 				self.contextualizeGenericElements(elementType, expression.elements(), variables);
 				return;
@@ -1574,7 +1592,14 @@ class ExpressionValidator {
 			}
 			if (concrete.genericArgs().length == 1 && (concrete.base == "Array" || concrete.base == "List" || concrete.base == "Set" || concrete.base == "Vector")) {
 				self.markContextualLiteral(expression);
+				if (expression.kind == NK_LIST_LITERAL || (expression.kind == NK_BRACE_INITIALIZER && expression.elements().length == 0)) {
+					self.recordContextualCollectionType(expression, concrete);
+				}
 				self.contextualizeGenericElements(concrete.genericArgs().get(0), expression.elements(), variables);
+				return;
+			}
+			if (expression.kind == NK_BRACE_INITIALIZER && expression.elements().length == 0 && concrete.base == "Map" && concrete.genericArgs().length == 2) {
+				self.recordContextualCollectionType(expression, concrete);
 				return;
 			}
 			if (self.state.analyzed.structTable.has(concrete.base)) {

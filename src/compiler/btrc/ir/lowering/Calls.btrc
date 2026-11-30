@@ -723,8 +723,8 @@ class CallTargetResolver {
 			return member == null ? null : member.returnType;
 		}
 		string current = receiver.base;
-		while (current != "" && self.analyzed.classTable.has(current)) {
-			Node declaration = self.analyzed.classTable.get(current);
+		while (current != "" && (self.analyzed.classTable.has(current) || self.analyzed.genericClassTable.has(current))) {
+			Node declaration = self.analyzed.classTable.has(current) ? self.analyzed.classTable.get(current) : self.analyzed.genericClassTable.get(current);
 			for member in declaration.members() {
 				if (member.kind == NK_METHOD_DECL && member.name == method) { return member.returnType; }
 			}
@@ -904,30 +904,6 @@ class CallLowerer implements IGpuArgumentHandles {
 			index = index + 1;
 		}
 		return result;
-	}
-
-	public IRNode materializeDefaultArgument(CallArgumentPlan plan, CallArgumentSlot slot, IRNode? receiver, Map<string, IRNode> parameterValues) {
-		if (!slot.usesDefault) {
-			self.fail("internal call-plan default materialization requires a default slot");
-		}
-		Vector<IRNode> arguments = [];
-		if (plan.target.selfType != null) {
-			if (receiver == null) {
-				self.fail("default argument method receiver was not evaluated");
-			}
-			IRNode concreteReceiver = receiver;
-			arguments.push(IRNode.cast(self.cTypes.lower(plan.target.selfType), concreteReceiver));
-		}
-		int prior = 0;
-		while (prior < slot.parameterIndex) {
-			string key = Strings.fromInt(prior);
-			if (!parameterValues.has(key)) {
-				self.fail("default argument parameter '" + plan.target.signature.parameters.get(prior).name + "' was not evaluated before use");
-			}
-			arguments.push(parameterValues.get(key));
-			prior = prior + 1;
-		}
-		return IRNode.call(self.ensureDefaultHelper(plan.target, slot.parameterIndex), arguments);
 	}
 
 	public Map<string, Node> beginDefaultTypeScope(Map<string, Node> substitutions) {

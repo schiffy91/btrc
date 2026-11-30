@@ -6,7 +6,7 @@
 
 import Library.Core.Collections.Array;
 import Library.Core.Collections.Vector;
-import Library.Core.Math.Math;
+import Library.Core.Math;
 import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUDevice;
 import Library.ML.Tape;

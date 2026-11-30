@@ -785,6 +785,12 @@ class ExpressionTypeResolver {
 			if (trueType != null) { return trueType; }
 			return falseType;
 		}
+		if (node.kind == NK_LIST_LITERAL || node.kind == NK_MAP_LITERAL || node.kind == NK_BRACE_INITIALIZER) {
+			string contextKey = AstIdentity.key(node);
+			if (a.genericConstructorTypes.has(contextKey)) {
+				return a.genericConstructorTypes.get(contextKey);
+			}
+		}
 		if (node.kind == NK_LIST_LITERAL) {
 			if (node.elements().length > 0) {
 				Node? et = self.inferSpecializationType(node.elements().get(0), a, operators, varTypes);
@@ -1064,6 +1070,14 @@ class ExpressionTypeResolver {
 		}
 		if (node.kind == NK_FIELD_ACCESS_EXPR || node.kind == NK_INDEX_EXPR) { return node.obj; }
 		return null;
+	}
+
+	public void forgetMemoizedType(Node? node) {
+		if (node == null) { return; }
+		self.memoKnown.remove(node);
+		self.memoValues.remove(node);
+		self.rawKnown.remove(node);
+		self.rawValues.remove(node);
 	}
 
 	private Node? inferSpecializationType(Node? node, Analyzed analyzed, OperatorSemantics operators, Map<string, Node> varTypes) {

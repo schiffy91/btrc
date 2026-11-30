@@ -35,6 +35,7 @@ from src.compiler.python.ir.nodes import (
     IRInitializerList,
     IRLabel,
     IRLiteral,
+    IRNode,
     IRParam,
     IRReturn,
     IRSizeof,
@@ -736,7 +737,7 @@ class ManagedValueSemantics:
     def destroy_symbol(self, type_expr: TypeExpr) -> str:
         """Return the terminal destroy callback for one managed value type."""
         if self.is_string(type_expr):
-            return "__btrc_string_release_cleanup"
+            raise ValueError("Managed strings do not have an ARC destructor")
         if self.is_mutex(type_expr):
             return "__btrc_mutex_arc_destroy"
         return f"{self.runtime_name(type_expr)}_destroy"
@@ -1007,6 +1008,32 @@ class CleanupScopeState:
 
     def contained(self, call: IRExpr) -> bool:
         return self._contained.get(id(call)) is call
+
+    @classmethod
+    def is_callback_capable_call(cls, call: IRExpr) -> bool:
+        """Whether an untyped call can synchronously invoke btrc code (D15): an
+        indirect call that is not typed realtime, a callback-capable hosted
+        function, or a call handed a btrc function value (a foreign-entry thunk)."""
+        if not isinstance(call, IRCall):
+            return False
+        if not isinstance(call.callee, str):
+            return call.realtime_provenance != "typed-realtime-function"
+        if HOSTED_ABI.callback_capable(call.callee):
+            return True
+        return any(
+            isinstance(node, IRFunctionRef) and node.name.startswith(cls.ENTRY_PREFIX)
+            for argument in call.args
+            for node in IRNode.walk_value(argument)
+        )
+
+    def contain_untyped_call(self, call: IRExpr) -> None:
+        """Leave an untyped foreign call unguarded only when it cannot invoke callbacks (D15)."""
+        if self.is_callback_capable_call(call):
+            callee = call.callee if isinstance(call, IRCall) and isinstance(call.callee, str) else "<indirect>"
+            raise CodegenError(
+                f"internal compiler error: untyped callback-capable call '{callee}' cannot be left unguarded"
+            )
+        self.contain(call)
 
     def contain(self, call: IRExpr) -> None:
         """Leave a call with no typed value unguarded: only a foreign function
@@ -1446,7 +1473,14 @@ class ManagedLifetimeLowerer:
         )
 
     def arc_type_descriptor(self, type_expr):
-        """Build the copied runtime descriptor for one concrete managed type."""
+        """Build the copied runtime descriptor for one concrete managed type.
+
+        The runtime reads this copy only for an object whose header has no
+        type, which an initialized object never is; the header points at the
+        process-lifetime descriptor, which carries the hook, guard and raise.
+        The copy stays local to the translation unit because that descriptor
+        and the hook have internal linkage in another module unit, and it has
+        no hook, so it needs neither guard nor raise."""
         type_expr = self._values.canonical(type_expr) or type_expr
         if type_expr.base in self._analyzed.interface_table:
             return IRLiteral(text="NULL")
@@ -1470,6 +1504,7 @@ class ManagedLifetimeLowerer:
         )
 
     def emitted_type_descriptor(self, emitted_name: str):
+        """The copied fallback descriptor of ``arc_type_descriptor``, by emitted name."""
         if emitted_name in self._analyzed.interface_table:
             return IRLiteral(text="NULL")
         if self._values.is_native_name(emitted_name):
@@ -1544,6 +1579,10 @@ class ManagedLifetimeLowerer:
     def record_value_type(self, value: IRExpr, c_type: str) -> None:
         """Note a generated call's C value type for guard placement (G1)."""
         self._cleanup_scope.record_value_type(value, c_type)
+
+    def contain_untyped_call(self, call: IRExpr) -> None:
+        """Mark an untyped foreign call unguarded after rejecting callback-capable ones (D15)."""
+        self._cleanup_scope.contain_untyped_call(call)
 
     def declare_direct_slot(self, declaration: IRVarDecl, release_function: str) -> None:
         """Under error returns: a slot whose pad passes its value to ``release_function``."""
@@ -2771,6 +2810,7 @@ class OwnershipLowerer:
         effective_type: TypeExpr | None = None,
         owned: bool = False,
         converted: bool = False,
+        moved_slot: str = "",
     ) -> list[IRStmt]:
         """Store an escaping return into ``frame`` and jump to its branch exit."""
         if frame.in_try_branch:
@@ -2824,6 +2864,8 @@ class OwnershipLowerer:
             force=True,
         )
         prefix: list[IRStmt] = [IRAssign(target=IRVar(name=frame.return_name), value=value)]
+        if moved_slot:
+            prefix.append(IRAssign(target=IRVar(name=moved_slot), value=IRLiteral(text="NULL")))
         if moved_branch_c_name is not None:
             # D13: the branch local moves into the return slot, which then
             # holds the only reference (section 2.7).
@@ -2842,6 +2884,8 @@ class OwnershipLowerer:
     def materialize_prepared_return(
         self,
         value: IRExpr | None,
+        *,
+        moved_slot: str = "",
     ) -> tuple[list[IRStmt], TryJumpFrame | None]:
         """Return an already-prepared owned return slot after a finally block."""
         if self._session.try_jump_stack and self._session.try_jump_stack[-1].intercept_return:
@@ -2859,6 +2903,7 @@ class OwnershipLowerer:
                     None,
                     effective_type=self._session.current_return_type,
                     owned=True,
+                    moved_slot=moved_slot,
                 ),
                 outer,
             )
@@ -2892,6 +2937,8 @@ class OwnershipLowerer:
         self._session.record_declaration(temporary)
         result = IRVar(name=temporary.name)
         prefix: list[IRStmt] = [temporary]
+        if moved_slot:
+            prefix.append(IRAssign(target=IRVar(name=moved_slot), value=IRLiteral(text="NULL")))
         return (
             [*prefix, *release_stmts, IRReturn(value=result)],
             None,

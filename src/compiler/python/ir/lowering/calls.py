@@ -335,14 +335,14 @@ class CallBoundaryLowerer:
         overrides[id(operand.node)] = call_value
         evaluation.ownership[id(operand.node)] = bool(operand.owned and operand.transferred)
 
-    @staticmethod
-    def _append_opaque_result(sequence, suffix, call, result: CallResultPlan) -> None:
+    def _append_opaque_result(self, sequence, suffix, call, result: CallResultPlan) -> None:
         if result.c_type is not None or result.type_expr is not None:
             raise ValueError("opaque call result cannot also have a concrete type")
         if result.source_site is None:
             raise ValueError("opaque call result requires a source site")
         if suffix:
             CallLowerer.reject_opaque_result_cleanup(result.source_site)
+        self._lifetime.contain_untyped_call(call)
         sequence.append(call)
 
     def _append_typed_result(self, sequence, suffix, declarations, call, plan: CallResultPlan) -> None:

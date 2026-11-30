@@ -41,7 +41,8 @@
  *     call.
  *   - A bound buffer's size is always forwarded resolved, never as zero.
  *
- * Strict C11 plus POSIX (mmap) on every host but Windows.
+ * Strict C11 plus POSIX (mmap) on every host but Windows, where files are
+ * mapped with CreateFileMappingW and MapViewOfFile.
  */
 #if !defined(_WIN32)
 #if !defined(_POSIX_C_SOURCE)
@@ -64,7 +65,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#include <windows.h>
+#else
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -950,17 +953,36 @@ static bool front_read_file(int file, const char* path, uint64_t offset, uint64_
 
 #else
 
-static bool front_read_stream(FILE* file, const char* path, uint64_t offset, uint64_t size, unsigned char* destination, BtrcGpuError* error) {
-    uint64_t done = 0u;
-    if (_fseeki64(file, (long long)offset, SEEK_SET) != 0) { return front_fail(error, BTRC_GPU_INTERNAL, "cannot seek in '%.120s'", path); }
-    while (done < size) {
-        uint64_t remaining = size - done;
-        size_t chunk = remaining > (1u << 30) ? (size_t)(1u << 30) : (size_t)remaining;
-        size_t count = fread(destination + done, 1u, chunk, file);
-        if (count == 0u) { return front_fail(error, BTRC_GPU_INTERNAL, "cannot read '%.120s': the file ended early", path); }
-        done += (uint64_t)count;
+typedef struct FrontMapping {
+    void* view;
+} FrontMapping;
+
+static void front_release_mapping(void* bytes, uint64_t size, void* context) {
+    FrontMapping* mapping = (FrontMapping*)context;
+    (void)bytes;
+    (void)size;
+    (void)UnmapViewOfFile(mapping->view);
+    free(mapping);
+}
+
+/* Opens `path`, UTF-8, for reading; the file may be read, written or
+ * deleted by others while it is open, as an open file descriptor allows. */
+static HANDLE front_open_file(const char* path) {
+    int units = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, NULL, 0);
+    wchar_t* wide = units > 0 ? (wchar_t*)malloc((size_t)units * sizeof(wchar_t)) : NULL;
+    HANDLE file = INVALID_HANDLE_VALUE;
+    if (wide != NULL && MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, units) == units) {
+        file = CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     }
-    return true;
+    free(wide);
+    return file;
+}
+
+/* Maps `size` bytes at `offset`, which must be a multiple of the allocation
+ * granularity, read-only. */
+static void* front_map_view(HANDLE mapping, uint64_t offset, uint64_t size) {
+    if (size == 0u || (uint64_t)(SIZE_T)size != size) { return NULL; }
+    return MapViewOfFile(mapping, FILE_MAP_READ, (DWORD)(offset >> 32), (DWORD)(offset & 0xFFFFFFFFu), (SIZE_T)size);
 }
 
 #endif
@@ -1073,35 +1095,90 @@ BtrcGpuBuffer* btrc_gpu_buffer_map_file(BtrcGpuDevice* handle, const char* path,
 #else
 
 typedef struct FrontFileSource {
-    FILE* file;
-    uint64_t offset;
+    const unsigned char* bytes;
 } FrontFileSource;
 
 static bool front_read_source(void* source, const char* path, uint64_t size, unsigned char* destination, BtrcGpuError* error) {
     FrontFileSource* file = (FrontFileSource*)source;
-    return front_read_stream(file->file, path, file->offset, size, destination, error);
+    (void)path;
+    (void)error;
+    memcpy(destination, file->bytes, (size_t)size);
+    return true;
 }
 
 BtrcGpuBuffer* btrc_gpu_buffer_map_file(BtrcGpuDevice* handle, const char* path, uint64_t offset, uint64_t size, uint32_t usage, BtrcGpuError* error) {
     FrontDevice* device = front_device(handle);
     BtrcGpuBufferDescriptor descriptor = {size, usage, BTRC_GPU_STORAGE_SHARED, path};
-    BtrcGpuBuffer* result;
-    FrontFileSource source;
-    FILE* file;
+    BtrcGpuBuffer* result = NULL;
+    LARGE_INTEGER length;
+    SYSTEM_INFO system;
+    HANDLE file;
+    HANDLE mapping;
+    uint64_t base;
+    uint64_t delta;
+    void* view;
     if (path == NULL) {
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "mapping a file into a GPU buffer needs a path");
         return NULL;
     }
     if (!front_check_buffer_descriptor(device, &descriptor, error)) { return NULL; }
-    file = fopen(path, "rb");
-    if (file == NULL) {
-        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "cannot open '%.120s'", path);
+    file = front_open_file(path);
+    if (file == INVALID_HANDLE_VALUE) {
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "cannot open '%.120s': Win32 error %lu", path, (unsigned long)GetLastError());
         return NULL;
     }
-    source.file = file;
-    source.offset = offset;
-    result = front_upload_file(handle, path, size, usage, front_read_source, &source, error);
-    (void)fclose(file);
+    if (GetFileType(file) != FILE_TYPE_DISK || !GetFileSizeEx(file, &length) || length.QuadPart < 0 || !front_range_fits(offset, size, (uint64_t)length.QuadPart)) {
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "bytes %llu to %llu lie outside '%.120s'", (unsigned long long)offset, (unsigned long long)(offset + size), path);
+        (void)CloseHandle(file);
+        return NULL;
+    }
+    /* A view stays valid after both handles close. */
+    mapping = CreateFileMappingW(file, NULL, PAGE_READONLY, 0, 0, NULL);
+    (void)CloseHandle(file);
+    if (mapping == NULL) {
+        front_fail(error, BTRC_GPU_INTERNAL, "cannot map '%.120s': Win32 error %lu", path, (unsigned long)GetLastError());
+        return NULL;
+    }
+    GetSystemInfo(&system);
+    /* MapViewOfFile requires `base` to sit on dwAllocationGranularity; offsetting
+     * into the view still yields a dwPageSize-aligned pointer when `offset` is
+     * page-aligned, and `owner->view` preserves the base for UnmapViewOfFile. */
+    base = system.dwAllocationGranularity > 0u ? offset - offset % system.dwAllocationGranularity : offset;
+    delta = offset - base;
+    view = size <= UINT64_MAX - delta ? front_map_view(mapping, base, size + delta) : NULL;
+    (void)CloseHandle(mapping);
+    if (view == NULL) {
+        front_fail(error, BTRC_GPU_INTERNAL, "cannot map '%.120s': Win32 error %lu", path, (unsigned long)GetLastError());
+        return NULL;
+    }
+    if ((device->info.features & BTRC_GPU_FEATURE_HOST_NO_COPY) != 0u && system.dwPageSize > 0u && (offset % system.dwPageSize) == 0u) {
+        /* The view covers whole pages, which a no-copy buffer needs; the
+         * tail of the last page reads as the file's next bytes or as zeros.
+         * The front keeps reporting the size that was asked for. */
+        uint64_t rem = size % system.dwPageSize;
+        uint64_t rounded = rem == 0u ? size : (size <= UINT64_MAX - (system.dwPageSize - rem) ? size + (system.dwPageSize - rem) : 0u);
+        FrontMapping* owner = rounded > 0u ? (FrontMapping*)malloc(sizeof *owner) : NULL;
+        if (owner != NULL) {
+            BtrcGpuBuffer* backend;
+            owner->view = view;
+            descriptor.size = rounded;
+            backend = device->driver->buffer_wrap_host(device->backend, &descriptor, (unsigned char*)view + delta, front_release_mapping, owner, NULL);
+            if (backend != NULL) {
+                descriptor.size = size;
+                result = front_wrap_buffer(device, backend, &descriptor, error);
+                if (result != NULL) { front_buffer(result)->readOnly = true; }
+                return result;
+            }
+            /* A backend that fails `buffer_wrap_host` has not taken the
+             * view and does not call `release`; the upload path still works. */
+            free(owner);
+        }
+    }
+    {
+        FrontFileSource source = {(const unsigned char*)view + delta};
+        result = front_upload_file(handle, path, size, usage, front_read_source, &source, error);
+    }
+    (void)UnmapViewOfFile(view);
     return result;
 }
 

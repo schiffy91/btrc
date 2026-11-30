@@ -9,7 +9,7 @@
  * rounded working copy back. */
 
 import Library.Core.Collections.Vector;
-import Library.Core.Math.Math;
+import Library.Core.Math;
 import Library.GPU.GPUCommandBatch;
 import Library.ML.KernelSettings;
 import Library.ML.Kernels;

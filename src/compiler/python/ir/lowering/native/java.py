@@ -1195,7 +1195,7 @@ class JavaNativeLowerer:
                 converted.append(value)
         admitted = IRVar("__btrc_java_admitted")
         if natives.failure == "throw":
-            body.append(IRVarDecl(CType("int"), admitted.name, init=IRLiteral("0"), is_volatile=True))
+            body.append(IRVarDecl(CType("int"), admitted.name, init=IRLiteral("0")))
         # Inside the boundary: owners and strings protected first, then the receiver.
         inner = []
         arguments = []

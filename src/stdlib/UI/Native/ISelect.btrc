@@ -19,7 +19,7 @@ class SelectTypography {
 ///
 /// @example Choose an item by index
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var select = GUI.createSelect();

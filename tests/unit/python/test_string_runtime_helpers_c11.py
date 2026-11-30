@@ -79,9 +79,6 @@ int main(void) {
     "__btrc_string_release": """
 int main(void) { const char value[] = "borrowed"; __btrc_string_release(value); return 0; }
 """,
-    "__btrc_string_release_cleanup": """
-int main(void) { char value[] = "borrowed"; __btrc_string_release_cleanup(value); return 0; }
-""",
     "__btrc_string_live_count": """
 int main(void) { return __btrc_string_live_count() == 0 ? 0 : 1; }
 """,

@@ -244,7 +244,7 @@ class ExpressionLowerer {
 		if (expression.valueNode != null) { ordered.push(expression.valueNode); }
 		bool forceOrder = projectionTarget && plan.expressions.length > 0 && self.operandPlanner.requiresOrder(ordered, environment);
 		if (!plan.requiresBoundary() && !forceOrder) { return null; }
-		OwnershipBoundary boundary = self.callOwnership.boundary();
+		OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
 		self.addAssignmentProjectionOperands(boundary, plan, expression, varTypes, callableFlow);
 		IRNode lowered = self.materializeAssignmentCore(assignmentPlan, varTypes, callableFlow);
 		boundary.restore();
@@ -274,7 +274,7 @@ class ExpressionLowerer {
 		OwnershipOperandEnvironment environment = self.context.ownershipEnvironment(varTypes);
 		OwnershipProjectionPlan plan = self.ownershipSemantics.unaryTargetOperands(expression.operand, environment, callableFlow);
 		if (!plan.requiresBoundary()) { return null; }
-		OwnershipBoundary boundary = self.callOwnership.boundary();
+		OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
 		self.addProjectionOperands(boundary, plan, "expression", varTypes, callableFlow);
 		IRNode lowered = self.lowerUnaryCore(expression, varTypes, callableFlow);
 		boundary.restore();
@@ -310,9 +310,10 @@ class ExpressionLowerer {
 		if (!receiverOwned && !receiverPinned && roots.length == 0) {
 			return self.lowerFieldAccessCore(expression, varTypes, callableFlow);
 		}
-		OwnershipBoundary boundary = self.callOwnership.boundary();
+		OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
 		self.addOwnedProjectionRoots(boundary, expression.obj, varTypes, callableFlow);
-		if (receiverOwned || receiverPinned) {
+		if (receiverOwned || receiverPinned || roots.length > 0) {
+			if (receiverType == null) { self.ownershipSemantics.failOpaqueOperand(expression.obj, "expression", false); }
 			Node concreteReceiverType = self.operandPlanner.requireType(receiverType, expression.obj);
 			boundary.addLoweredOperand(expression.obj, concreteReceiverType, self.lowerExpr(expression.obj, varTypes, callableFlow), receiverOwned, receiverPinned);
 		}
@@ -353,7 +354,7 @@ class ExpressionLowerer {
 		if (!objectOwned && !objectPinned && !indexOwned && !indexConverted && roots.length == 0 && !orderingRequired) {
 			return self.lowerIndexCore(expression, varTypes, callableFlow);
 		}
-		OwnershipBoundary boundary = self.callOwnership.boundary();
+		OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
 		self.addOwnedProjectionRoots(boundary, expression.obj, varTypes, callableFlow);
 		/* An opaque C receiver or key cannot be staged in a typed temporary,
 		 * as Python's _prepare_operand_evaluation refuses it. */
@@ -457,15 +458,15 @@ class ExpressionLowerer {
 		}
 		Node concreteLeftType = leftType;
 		self.operandPlanner.requireType(concreteLeftType, expression.left);
-		OwnershipBoundary boundary = self.callOwnership.boundary();
-		boundary.addLoweredOperand(expression.left, self.operandStorageType(expression.left, concreteLeftType, varTypes), self.lowerExpr(expression.left, varTypes, callableFlow), leftOwned, leftPinned);
+		OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
+		boundary.addLoweredOperand(expression.left, concreteLeftType, self.lowerExpr(expression.left, varTypes, callableFlow), leftOwned, leftPinned);
 		if (rightType != null || rightTargetType != null) {
 			/* The operand is staged at its own type; the overload call widens it
 			 * to the parameter where it is used, unless a string conversion needs
 			 * the parameter type first. */
 			Node? stagedTarget = (!rightConverted && rightType != null) ? rightType : rightTargetType;
 			PreparedValue prepared = self.prepareCallTargetValue(expression.right, stagedTarget, varTypes, callableFlow);
-			Node preparedType = self.operandStorageType(expression.right, self.operandPlanner.requireType(prepared.effectiveType, expression.right), varTypes);
+			Node preparedType = self.operandPlanner.requireType(prepared.effectiveType, expression.right);
 			boundary.addLoweredOperand(expression.right, preparedType, prepared.value, prepared.owned, rightKeep);
 		}
 		IRNode lowered = self.lowerBinaryCore(expression, varTypes, callableFlow);
@@ -559,7 +560,7 @@ class ExpressionLowerer {
 		/* A typed GPU call's pack calls driver* methods that can raise, so its
 		 * operands are evaluated into temporaries before them (G3). */
 		bool gpuResources = self.callTargets.gpuCallBindsResources(plan.call);
-		plan.forceOrder = mutexBoundary || gpuResources || languageCall && (materializeEffectfulCallee || (self.callOwnership.requiresOrder(plan.receiver, plan.operands, self.context.ownershipEnvironment(varTypes)) && plan.operands.length + (plan.receiver == null ? 0 : 1) > 1));
+		plan.forceOrder = mutexBoundary || gpuResources || (languageCall && materializeEffectfulCallee) || (self.callOwnership.requiresOrder(plan.receiver, plan.operands, self.context.ownershipEnvironment(varTypes)) && plan.operands.length + (plan.receiver == null ? 0 : 1) > 1);
 	}
 
 	private IRNode lowerDefaultArgumentCall(Node call, OwnershipCallPlan plan, OwnershipCallOperand operand, Map<string, Node> varTypes, CallableFlowState callableFlow) {
@@ -611,7 +612,7 @@ class ExpressionLowerer {
 		if (operand.defaultArgument) {
 			Node effectiveType = self.operandPlanner.requireType(operand.targetType, operand.expression);
 			bool managed = self.managedValues.isManaged(self.cTypes.resolveBodyType(effectiveType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
-			boundary.addLoweredCallOperand(operand.expression, effectiveType, self.lowerDefaultArgumentCall(call, plan, operand, varTypes, callableFlow), managed, operand.keepValue, managed && operand.transferred);
+			boundary.addLoweredCallOperand(operand.expression, effectiveType, self.lowerDefaultArgumentCall(call, plan, operand, varTypes, callableFlow), managed, operand.keepValue, managed && operand.transferred, false);
 			return false;
 		}
 		return true;
@@ -620,26 +621,8 @@ class ExpressionLowerer {
 	private void finishCallOperand(OwnershipBoundary boundary, OwnershipCallPlan plan, int index, Map<string, Node> varTypes, CallableFlowState callableFlow) {
 		OwnershipCallOperand operand = plan.operands.get(index);
 		PreparedValue prepared = self.prepareCallTargetValue(operand.expression, operand.targetType, varTypes, callableFlow);
-		Node storageType = self.operandStorageType(operand.expression, self.operandPlanner.requireType(prepared.effectiveType, operand.expression), varTypes);
+		Node storageType = self.operandPlanner.requireType(prepared.effectiveType, operand.expression);
 		boundary.addLoweredCallOperand(operand.expression, storageType, prepared.value, prepared.owned, operand.keepValue, prepared.owned && operand.transferred);
-	}
-
-	private Node operandStorageType(Node expression, Node effectiveType, Map<string, Node> varTypes) {
-		Node? declared = self.operandPlanner.expressionStorageType(expression, self.context.ownershipEnvironment(varTypes));
-		if (declared == null) { return effectiveType; }
-		Node sourceType = self.cTypes.resolveBodyType(declared, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
-		Node concreteEffective = self.cTypes.resolveBodyType(effectiveType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
-		Node? canonicalSource = SemanticTypeSystem.resolveTypedefType(sourceType, self.analyzed.typedefTable);
-		Node? canonicalEffective = SemanticTypeSystem.resolveTypedefType(concreteEffective, self.analyzed.typedefTable);
-		/* Managed local identifiers have canonical value types; field and call
-		 * results retain their declared storage spelling. */
-		if (expression.kind == NK_IDENTIFIER && self.managedValues.isManaged(canonicalSource)) { return effectiveType; }
-		if (canonicalSource != null && canonicalEffective != null && TypeIdentity.shapeKey(canonicalSource) == TypeIdentity.shapeKey(canonicalEffective)) {
-			/* A named alias can be the only spelling that retains qualifiers
-             * applied to an intermediate pointer layer. */
-			return sourceType;
-		}
-		return effectiveType;
 	}
 
 	private IRNode lowerImmediateLambdaCallWithOwnership(Node call, Map<string, Node> varTypes, CallableFlowState callableFlow) {
@@ -659,7 +642,8 @@ class ExpressionLowerer {
 		}
 
 		CallableLambdaPlan lambda = self.callableLowering.prepareLambda(call.callee, varTypes, self.callableContext(varTypes, callableFlow));
-		OwnershipBoundary boundary = self.callOwnership.boundary();
+		OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
+		int environmentSlot = boundary.declarations.length;
 		Vector<IRNode> captureValues = [];
 		int captureIndex = 0;
 		while (captureIndex < lambda.captures.length) {
@@ -679,7 +663,12 @@ class ExpressionLowerer {
 		}
 
 		CallableInvocationEnvironment invocation = self.callableLowering.prepareInvocationEnvironment(lambda, captureValues);
-		self.appendOwnershipNodes(boundary.declarations, invocation.declarations);
+		/* The invocation environment is declared before the capture temporaries. */
+		int environmentIndex = 0;
+		while (environmentIndex < invocation.declarations.length) {
+			boundary.declarations.insert(environmentSlot + environmentIndex, invocation.declarations.get(environmentIndex));
+			environmentIndex = environmentIndex + 1;
+		}
 		self.appendOwnershipNodes(boundary.prefix, invocation.prefix);
 
 		int argumentIndex = 0;
@@ -886,11 +875,11 @@ class ExpressionLowerer {
 		Node? plannedResult = plan.resultType;
 		/* A managed result the callee does not own is promoted to a +1 value
 		 * inside the boundary, as the reference's call lowering does. */
-		bool promoteBorrowed = plannedResult != null && !convertsHostedResult && !plan.resultOwned && self.ownershipSemantics.promotedBuiltinCall(call, self.context.ownershipEnvironment(varTypes)) && self.managedValues.isManaged(self.cTypes.resolveBodyType(plannedResult, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
+		bool promoteBorrowed = plannedResult != null && !convertsHostedResult && !plan.resultOwned && self.ownershipSemantics.normalizedCall(call, self.context.ownershipEnvironment(varTypes)) && self.managedValues.isManaged(self.cTypes.resolveBodyType(plannedResult, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
 		if (!plan.requiresBoundary() && !projectionRoots && !promoteBorrowed) {
 			return self.strings.lowerRequestedHostedStringResult(call, self.recordCallValue(self.lowerCallCore(call, varTypes, callableFlow), plan.resultType));
 		}
-		OwnershipBoundary boundary = self.callOwnership.boundary();
+		OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
 		Node? receiver = plan.receiver;
 		if (receiver != null) {
 			self.callProjectionRoot(boundary, receiver, varTypes, false, callableFlow);
@@ -907,6 +896,9 @@ class ExpressionLowerer {
 			index = index + 1;
 		}
 		IRNode lowered = self.strings.lowerRequestedHostedStringResult(call, self.lowerCallCore(call, varTypes, callableFlow));
+		if (plan.resultType == null && !convertsHostedResult) {
+			self.managedLifetime.contain(lowered);
+		}
 		boundary.resultOwned = convertsHostedResult || plan.resultOwned;
 		boundary.restore();
 		Node? resultType = plan.resultType;
@@ -926,7 +918,7 @@ class ExpressionLowerer {
 		if (!plan.requiresBoundary() && !projectionRoots) {
 			return self.recordCallValue(self.lowerNewCore(expression, varTypes, callableFlow), plan.resultType);
 		}
-		OwnershipBoundary boundary = self.callOwnership.boundary();
+		OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
 		int index = 0;
 		while (index < plan.operands.length) {
 			self.addCallOperand(boundary, expression, plan, index, varTypes, callableFlow);
@@ -963,7 +955,7 @@ class ExpressionLowerer {
 		callableFlow.restore(incoming);
 		if (!needsBoundary) { return null; }
 
-		OwnershipBoundary boundary = self.callOwnership.boundary();
+		OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
 		index = 0;
 		while (index < operands.length) {
 			Node operand = operands.get(index);
@@ -1033,43 +1025,27 @@ class ExpressionLowerer {
 		}
 	}
 
+	/* a?.m(args): the receiver is staged as a call operand, then one guarded,
+	 * ordinary call runs on a temporary holding it. Only the receiver is
+	 * sequenced here; the guarded call keeps its own boundary for its arguments. */
 	public IRNode lowerOptionalCallWithOwnership(Node call, Map<string, Node> varTypes, CallableFlowState callableFlow) {
 		Node receiverExpression = call.callee.obj;
 		Node? receiverType = self.resolvedExpressionType(receiverExpression, varTypes);
 		Node concreteReceiverType = self.operandPlanner.requireType(receiverType, receiverExpression);
 		OwnershipOperandEnvironment environment = self.context.ownershipEnvironment(varTypes);
 		bool receiverOwned = self.ownershipSemantics.unconsumedOwnedResult(receiverExpression, environment, callableFlow);
+		OwnershipCallPlan plan = self.callOwnership.plan(call, environment, callableFlow);
+		self.completeCallPlan(plan, varTypes);
+		Node? resultType = plan.resultType;
+
+		OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
+		boundary.addLoweredOperand(receiverExpression, concreteReceiverType, self.lowerExpr(receiverExpression, varTypes, callableFlow), receiverOwned, false);
 
 		string receiverName = self.context.freshTemporary("__btrc_optional_receiver");
 		IRNode receiverDeclaration = IRNode.variableDeclaration(self.cTypes.lower(concreteReceiverType), receiverName, null);
 		self.context.recordLocal(receiverDeclaration);
 		IRNode receiver = IRNode.variable(receiverName);
-		Vector<IRNode> declarations = [];
-		declarations.push(receiverDeclaration);
-		Vector<IRNode> sequence = [];
-		sequence.push(IRNode.binary(receiver, "=", self.lowerExpr(receiverExpression, varTypes, callableFlow)));
-
-		OwnershipCallPlan plan = self.callOwnership.plan(call, environment, callableFlow);
-		self.completeCallPlan(plan, varTypes);
-		bool operandsComplete = self.callOwnership.operandsHaveConcreteTypes(plan.operands);
-		bool operandEffect = self.callOwnership.operandsHaveEffect(plan.operands, environment);
-		bool receiverPinned = self.managedValues.isManaged(self.cTypes.resolveBodyType(concreteReceiverType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && !receiverOwned && receiverExpression.kind != NK_SELF_EXPR && receiverExpression.kind != NK_SUPER_EXPR && ((operandEffect && operandsComplete) || plan.declaration != null);
-		string receiverRuntimeType = "";
-		IRNode receiverSaved = IRNode.literal("NULL");
-		if (receiverOwned || receiverPinned) {
-			receiverRuntimeType = self.managedValues.runtimeType(self.cTypes.resolveBodyType(concreteReceiverType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
-			if (receiverPinned) {
-				sequence.push(self.managedLifetime.retainValue(receiver, self.cTypes.resolveBodyType(concreteReceiverType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)));
-			}
-			OwnershipBoundary receiverCleanup = self.callOwnership.boundary();
-			receiverCleanup.registerCleanup(receiverDeclaration, receiverName, receiverRuntimeType);
-			self.appendOwnershipNodes(sequence, receiverCleanup.prefix);
-			string savedName = self.context.freshTemporary("__btrc_optional_receiver_release");
-			IRNode savedDeclaration = IRNode.variableDeclaration(self.cTypes.lower(concreteReceiverType), savedName, IRNode.literal("NULL"));
-			self.context.recordLocal(savedDeclaration);
-			declarations.push(savedDeclaration);
-			receiverSaved = IRNode.variable(savedName);
-		}
+		IRNode receiverValue = self.lowerExpr(receiverExpression, varTypes, callableFlow);
 
 		string receiverKey = AstIdentity.key(receiverExpression);
 		bool receiverHadOverride = self.context.hasExpressionOverrideKey(receiverKey);
@@ -1078,108 +1054,28 @@ class ExpressionLowerer {
 			receiverPrevious = self.context.expressionOverrideStateForKey(receiverKey);
 		}
 		self.context.setExpressionOverrideKey(receiverKey, receiver, concreteReceiverType);
-
-		bool callableField = call.callee != null && call.callee.kind == NK_FIELD_ACCESS_EXPR && plan.target.kind == CALL_TARGET_CALLABLE_VALUE;
-		bool callableOrder = callableField && operandsComplete && self.callOwnership.requiresOrder(call.callee, plan.operands, environment);
-		bool forceArgumentOrder = operandsComplete && ((plan.operands.length > 1 && operandEffect) || callableOrder);
-		bool argumentBoundary = forceArgumentOrder;
-		int boundaryIndex = 0;
-		while (!argumentBoundary && boundaryIndex < plan.operands.length) {
-			OwnershipCallOperand operand = plan.operands.get(boundaryIndex);
-			argumentBoundary = operand.defaultArgument || operand.owned || operand.keepValue || operand.needsConversion;
-			boundaryIndex = boundaryIndex + 1;
-		}
-		OwnershipBoundary boundary = self.callOwnership.boundary();
-		if (argumentBoundary) {
-			if (callableField) {
-				Node? projectedType = self.resolvedExpressionType(call.callee, varTypes);
-				Node concreteProjectedType = self.operandPlanner.requireType(projectedType, call.callee);
-				bool wasOptional = call.callee.optional;
-				call.callee.optional = false;
-				IRNode projected = self.lowerExpr(call.callee, varTypes, callableFlow);
-				call.callee.optional = wasOptional;
-				boundary.addLoweredCallOperand(call.callee, concreteProjectedType, projected, false, false, false);
-			}
-			int operandIndex = 0;
-			while (operandIndex < plan.operands.length) {
-				self.addCallOperand(boundary, call, plan, operandIndex, varTypes, callableFlow);
-				operandIndex = operandIndex + 1;
-			}
-			self.appendOwnershipNodes(declarations, boundary.declarations);
-		}
-
-		IRNode lowered = self.lowerMethodCallCore(call, varTypes, callableFlow);
-		if (argumentBoundary) { boundary.restore(); }
+		bool wasOptional = call.callee.optional;
+		call.callee.optional = false;
+		IRNode guarded = self.lowerCallWithOwnership(call, varTypes, callableFlow);
+		call.callee.optional = wasOptional;
 		if (receiverHadOverride) {
 			self.context.restoreExpressionOverrideKey(receiverKey, receiverPrevious);
 		} else {
 			self.context.removeExpressionOverrideKey(receiverKey);
 		}
-		Vector<IRNode> trueSequence = [];
-		if (argumentBoundary) {
-			self.appendOwnershipNodes(trueSequence, boundary.prefix);
-			self.appendOwnershipNodes(trueSequence, boundary.handoffs);
-		}
-		Node? resultType = plan.resultType;
-		bool isVoid = resultType != null && resultType.base == "void" && resultType.pointerDepth == 0;
-		if (isVoid) {
-			trueSequence.push(lowered);
-			if (argumentBoundary) {
-				self.appendOwnershipNodes(trueSequence, boundary.suffix);
-			}
-			trueSequence.push(IRNode.cast("void", IRNode.literal("0")));
-			sequence.push(IRNode.ternary(IRNode.binary(receiver, "!=", IRNode.literal("NULL")), IRNode.commaExpression(trueSequence), IRNode.cast("void", IRNode.literal("0"))));
-			if (receiverRuntimeType != "") {
-				sequence.push(IRNode.binary(receiverSaved, "=", receiver));
-				sequence.push(IRNode.binary(receiver, "=", IRNode.literal("NULL")));
-				sequence.push(self.managedLifetime.optionalRelease(receiverSaved, receiverRuntimeType));
-			}
-			sequence.push(IRNode.cast("void", IRNode.literal("0")));
-			return IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
-		}
 
-		string resultC = "int";
-		if (resultType != null) {
-			resultC = self.cTypes.lower(resultType);
-		}
-		string resultName = self.context.freshTemporary("__btrc_optional_result");
-		IRNode resultDeclaration = IRNode.variableDeclaration(resultC, resultName, null);
-		self.context.recordLocal(resultDeclaration);
-		declarations.push(resultDeclaration);
-		trueSequence.push(IRNode.binary(IRNode.variable(resultName), "=", lowered));
-		bool protectResult = resultType != null && self.managedValues.isManaged(self.cTypes.resolveBodyType(resultType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && plan.resultOwned;
-		if (protectResult) {
-			string runtimeType = self.managedValues.runtimeType(self.cTypes.resolveBodyType(resultType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
-			OwnershipBoundary resultCleanup = self.callOwnership.boundary();
-			resultCleanup.registerCleanup(resultDeclaration, resultName, runtimeType);
-			self.appendOwnershipNodes(trueSequence, resultCleanup.prefix);
-		}
-		if (argumentBoundary) {
-			self.appendOwnershipNodes(trueSequence, boundary.suffix);
-		}
-		trueSequence.push(IRNode.variable(resultName));
-		sequence.push(IRNode.ternary(IRNode.binary(receiver, "!=", IRNode.literal("NULL")), IRNode.commaExpression(trueSequence), IRNode.binary(IRNode.variable(resultName), "=", self.optionalCallZero(resultType))));
-		if (receiverRuntimeType != "") {
-			sequence.push(IRNode.binary(receiverSaved, "=", receiver));
-			sequence.push(IRNode.binary(receiver, "=", IRNode.literal("NULL")));
-			sequence.push(self.managedLifetime.optionalRelease(receiverSaved, receiverRuntimeType));
-		}
-		if (protectResult) {
-			string handoffName = self.context.freshTemporary("__btrc_optional_result_handoff");
-			IRNode handoffDeclaration = IRNode.variableDeclaration(resultC, handoffName, IRNode.literal("NULL"));
-			self.context.recordLocal(handoffDeclaration);
-			declarations.push(handoffDeclaration);
-			sequence.push(IRNode.binary(IRNode.variable(handoffName), "=", IRNode.variable(resultName)));
-			sequence.push(IRNode.binary(IRNode.variable(resultName), "=", IRNode.literal("NULL")));
-			sequence.push(IRNode.variable(handoffName));
-		} else {
-			sequence.push(IRNode.variable(resultName));
-		}
-		return IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
+		IRNode conditional = IRNode.ternary(IRNode.binary(receiver, "!=", IRNode.literal("NULL")), guarded, self.optionalCallZero(resultType));
+		self.recordValueType(conditional, resultType);
+		Vector<IRNode> declarations = [receiverDeclaration];
+		Vector<IRNode> sequence = [IRNode.binary(receiver, "=", receiverValue), conditional];
+		IRNode lowered = IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
+		boundary.resultOwned = resultType != null && self.managedValues.isManaged(self.cTypes.resolveBodyType(resultType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
+		boundary.restore();
+		return boundary.finish(lowered, resultType, false);
 	}
 
 	public ManagedReleaseSlot lowerManagedReleaseSlot(ManagedReleaseSlotPlan plan, Map<string, Node> varTypes, Vector<IRNode> statements, CallableFlowState callableFlow) {
-		OwnershipBoundary boundary = self.callOwnership.boundary();
+		OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
 		ManagedReleaseSlot slot = ManagedReleaseSlot(plan, boundary);
 		MaterializedStorageTarget? indexedStorage = null;
 		if (plan.persistentOwner != null && plan.persistentOwnerType != null && plan.persistentOwner.kind == NK_SELF_EXPR) {
@@ -1348,7 +1244,7 @@ class ExpressionLowerer {
 			bool downcast = self.analyzed.objectiveCDowncast(target, source);
 			if ((query != "" || downcast) && self.context.unevaluatedDepth == 0) {
 				bool owned = self.ownershipSemantics.unconsumedOwnedResult(node.expr, self.context.ownershipEnvironment(varTypes), callableFlow);
-				OwnershipBoundary boundary = self.callOwnership.boundary();
+				OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
 				boundary.addLoweredOperand(node.expr, source, self.lowerExpr(node.expr, varTypes, callableFlow), owned, false);
 				Node queryType = Node(); queryType.kind = NK_TYPE_EXPR; queryType.base = downcast ? target.base : query; queryType.isNullable = true; queryType.pointerDepth = 1;
 				IRNode receiver = IRNode.cast(self.cTypes.lower(queryType), self.lowerExpr(node.expr, varTypes, callableFlow));
@@ -1359,7 +1255,7 @@ class ExpressionLowerer {
 			}
 			if (source != null && self.analyzed.isInterface(source.base) && self.analyzed.isInterface(target.base) && target.isNullable && self.context.unevaluatedDepth == 0) {
 				bool owned = self.ownershipSemantics.unconsumedOwnedResult(node.expr, self.context.ownershipEnvironment(varTypes), callableFlow);
-				OwnershipBoundary boundary = self.callOwnership.boundary();
+				OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
 				boundary.addLoweredOperand(node.expr, source, self.lowerExpr(node.expr, varTypes, callableFlow), owned, false);
 				IRNode receiver = self.lowerExpr(node.expr, varTypes, callableFlow);
 				self.context.referenceHelper("__btrc_interface_try_methods");
@@ -2321,7 +2217,7 @@ class ExpressionLowerer {
 	 * unguarded. */
 	private IRNode recordCallValue(IRNode lowered, Node? resultType) {
 		if (resultType == null) {
-			self.managedLifetime.contain(lowered);
+			self.managedLifetime.containUntypedCall(lowered);
 			return lowered;
 		}
 		self.managedLifetime.recordValueType(lowered, self.cTypes.lower(resultType));
@@ -2341,8 +2237,8 @@ class ExpressionLowerer {
 				Node? negate = self.analyzed.classMethod(negated.base, "__neg__");
 				OwnershipOperandEnvironment negateEnvironment = self.context.ownershipEnvironment(varTypes);
 				if (negate != null && negate.kind == NK_METHOD_DECL && self.ownershipSemantics.unconsumedOwnedResult(node.operand, negateEnvironment, callableFlow)) {
-					OwnershipBoundary boundary = self.callOwnership.boundary();
-					boundary.addLoweredOperand(node.operand, self.operandStorageType(node.operand, negated, varTypes), self.lowerExpr(node.operand, varTypes, callableFlow), true, false);
+					OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
+					boundary.addLoweredOperand(node.operand, negated, self.lowerExpr(node.operand, varTypes, callableFlow), true, false);
 					IRNode lowered = self.lowerUnaryCore(node, varTypes, callableFlow);
 					boundary.resultOwned = false;
 					boundary.restore();
@@ -2551,6 +2447,12 @@ class ExpressionLowerer {
 			}
 		}
 		OwnershipBoundary? boundary = self.prepareCollectionOperands(node.elements(), expectedTypes, varTypes, callableFlow);
+		Vector<IRNode> loweredLeaves = [];
+		int leafIndex = 0;
+		while (leafIndex < node.elements().length) {
+			loweredLeaves.push(self.lowerCollectionLeaf(node.elements().get(leafIndex), elementExpected, varTypes, callableFlow));
+			leafIndex = leafIndex + 1;
+		}
 		string tmp = self.context.freshTemporary("__list");
 		Vector<IRNode> declarations = [];
 		Vector<IRNode> newArgs = [];
@@ -2564,10 +2466,10 @@ class ExpressionLowerer {
 		Vector<IRNode> sequence = [];
 		sequence.push(IRNode.binary(IRNode.variable(tmp), "=", IRNode.call(mangled + "_new", newArgs)));
 		int i = 0;
-		while (i < node.elements().length) {
+		while (i < loweredLeaves.length) {
 			Vector<IRNode> arguments = [];
 			arguments.push(IRNode.variable(tmp));
-			arguments.push(self.lowerCollectionLeaf(node.elements().get(i), elementExpected, varTypes, callableFlow));
+			arguments.push(loweredLeaves.get(i));
 			sequence.push(IRNode.call(mangled + "_push", arguments));
 			i = i + 1;
 		}
@@ -2636,7 +2538,7 @@ class ExpressionLowerer {
 	}
 
 	public OwnershipBoundary prepareAggregateBoundary(AggregateEvaluationPlan plan, Map<string, Node> varTypes, CallableFlowState callableFlow) {
-		OwnershipBoundary boundary = self.callOwnership.boundary();
+		OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
 		int index = 0;
 		while (index < plan.operands.length) {
 			AggregateOperandPlan operand = plan.operands.get(index);
@@ -2743,6 +2645,15 @@ class ExpressionLowerer {
 			entryIndex = entryIndex + 1;
 		}
 		OwnershipBoundary? boundary = self.prepareCollectionOperands(operands, expectedTypes, varTypes, callableFlow);
+		Vector<IRNode> loweredKeys = [];
+		Vector<IRNode> loweredValues = [];
+		int leafIndex = 0;
+		while (leafIndex < node.entries().length) {
+			Node entry = node.entries().get(leafIndex);
+			loweredKeys.push(self.lowerCollectionLeaf(entry.key, keyExpected, varTypes, callableFlow));
+			loweredValues.push(self.lowerCollectionLeaf(entry.valueNode, valueExpected, varTypes, callableFlow));
+			leafIndex = leafIndex + 1;
+		}
 		string tmp = self.context.freshTemporary("__map");
 		Vector<IRNode> declarations = [];
 		Vector<IRNode> newArgs = [];
@@ -2757,11 +2668,10 @@ class ExpressionLowerer {
 		sequence.push(IRNode.binary(IRNode.variable(tmp), "=", IRNode.call(mangled + "_new", newArgs)));
 		int i = 0;
 		while (i < node.entries().length) {
-			Node entry = node.entries().get(i);
 			Vector<IRNode> arguments = [];
 			arguments.push(IRNode.variable(tmp));
-			arguments.push(self.lowerCollectionLeaf(entry.key, keyExpected, varTypes, callableFlow));
-			arguments.push(self.lowerCollectionLeaf(entry.valueNode, valueExpected, varTypes, callableFlow));
+			arguments.push(loweredKeys.get(i));
+			arguments.push(loweredValues.get(i));
 			sequence.push(IRNode.call(mangled + "_put", arguments));
 			i = i + 1;
 		}
@@ -2790,6 +2700,10 @@ class ExpressionLowerer {
 		IRNode result = self.lowerBraceInitPlain(node, varTypes, expected, callableFlow);
 		self.aggregateValues.endBuild();
 		boundary.restore();
+		Node? resultType = plan.resultType;
+		if (result.kind == IRK_INITIALIZER_LIST && resultType != null && self.aggregateValues.gpuValueAggregateType(resultType) != null) {
+			result = self.aggregateValues.compoundInitializer(result, resultType, self.cTypes);
+		}
 		if (plan.resultType == null || result.kind == IRK_INITIALIZER_LIST) {
 			fprintf(stderr, "error: ordered brace initializer at %d:%d " + "requires a concrete aggregate type\n", node.line, node.col);
 			exit(1);
@@ -2852,13 +2766,28 @@ class ExpressionLowerer {
 			}
 			return IRNode.literal("NULL");
 		}
+		bool gpuAggregate = canonical != null && self.aggregateValues.gpuValueAggregateType(canonical) != null;
 		Vector<IRNode> elements = [];
 		int i = 0;
 		while (i < node.elements().length) {
-			elements.push(self.lowerExpr(node.elements().get(i), varTypes, callableFlow));
+			Node? elementExpected = null;
+			if (canonical != null && canonical.isArray) {
+				elementExpected = TypeShape.withoutOuterArray(canonical);
+			} else if (gpuAggregate) {
+				elementExpected = self.aggregateValues.gpuElementExpectedType(canonical, i);
+			}
+			if (elementExpected != null) {
+				elements.push(self.lowerAssignedValue(node.elements().get(i), elementExpected, varTypes, callableFlow));
+			} else {
+				elements.push(self.lowerExpr(node.elements().get(i), varTypes, callableFlow));
+			}
 			i = i + 1;
 		}
-		return IRNode.initializerList(elements);
+		IRNode initializer = IRNode.initializerList(elements);
+		if (gpuAggregate && expected != null && expected.pointerDepth == 0) {
+			return self.aggregateValues.compoundInitializer(initializer, expected, self.cTypes);
+		}
+		return initializer;
 	}
 
 	public Node? intrinsicOperandType(Node expression, Map<string, Node> varTypes) { return self.resolvedExpressionType(expression, varTypes); }
@@ -2939,6 +2868,11 @@ class ExpressionLowerer {
 			}
 			if (expected == null && target.signature.variadic && !slot.usesDefault) {
 				value = self.strings.promoteVariadicArgument(sourceType, value);
+			}
+			if (expected != null) {
+				Node targetType = self.cTypes.resolveBodyType(expected, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+				IRNode? converted = self.cTypes.gpuValues.convert(value, sourceType, targetType);
+				if (converted != null) { value = converted; }
 			}
 			evaluated.push(self.strings.upcastClassPointer(expected, sourceType, value));
 			index = index + 1;
@@ -3688,6 +3622,8 @@ class ExpressionLowerer {
 			}
 			return null;
 		}
+		Node? gpuElement = self.aggregateValues.gpuElementExpectedType(canonical, index);
+		if (gpuElement != null) { return gpuElement; }
 		Node? declaration = self.staticInitializerRecord(canonical);
 		if (declaration == null) { return null; }
 		self.aggregateValues.initializerSlots(declaration, aggregate);
@@ -4055,7 +3991,7 @@ class ExpressionLowerer {
 		IRNode lowered = self.lowerAssignedValueRaw(expression, targetType, varTypes, callableFlow);
 		IRNode? stored = self.cTypes.gpuValues.convert(lowered, sourceType, targetType);
 		if (stored != null) { return PreparedValue(stored, targetType, false, true); }
-		bool owned = self.ownershipSemantics.promotedBuiltinCall(expression, self.context.ownershipEnvironment(varTypes)) || self.ownershipSemantics.contextualExpressionOwnsResult(expression, targetType, self.context.ownershipEnvironment(varTypes), callableFlow);
+		bool owned = self.ownershipSemantics.normalizedCall(expression, self.context.ownershipEnvironment(varTypes)) || self.ownershipSemantics.contextualExpressionOwnsResult(expression, targetType, self.context.ownershipEnvironment(varTypes), callableFlow);
 		return self.strings.prepareLoweredTargetValue(expression, targetType, sourceType, lowered, owned, varTypes);
 	}
 

@@ -15,6 +15,9 @@ import Library.System.FileSystem.ApplicationDirectories;
 import Library.System.FileSystem.FileSystemHandles;
 import Library.System.FileSystem.FileTree;
 import Library.System.FileSystem.IO;
+import Library.System.FileSystem.MappedFile;
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
 import Library.Core.Text.Strings;
 
 import ./WindowsFileSystemSupport.c
@@ -579,6 +582,9 @@ void caseHandleCount(string root) {
 		check(directory.ok() && !directory.value().next().isFailed() && directory.value().close().ok(), "directory cycle");
 		var snapshot = FileSystem.openRegularFileSnapshot(filePath, 64LL);
 		check(snapshot.ok() && snapshot.value().readExactAt(0LL, 7).ok() && snapshot.value().close().ok(), "snapshot cycle");
+		MappedFile mapped = MappedFile.openReadOnly(filePath);
+		check(mapped.size() == 7LL && mapped.matchesAscii(0LL, "handles"), "mapped cycle");
+		mapped.close();
 		var held = AdvisoryFileLock.acquire(join(directoryPath, "cycle.lock"));
 		check(held.ok() && held.value().close().ok(), "lock cycle");
 		PrivateDirectory privateRoot = privateDirectory(join(directoryPath, "private"));
@@ -590,6 +596,60 @@ void caseHandleCount(string root) {
 	check(before > 0 && after - before < 32, "the handle count returns to its baseline");
 	check(FileSystem.ownedHandleInventory().openCount() == 1, "only the temporary directory stays open");
 	print("case=handle-count ok");
+}
+
+void caseMappedFile(string root) {
+	string dir = join(root, "mapped");
+	check(FileSystem.mkdir(dir, 0o700) == 0, "create mapped dir");
+	string binPath = join(dir, "café-map.bin");
+	Bytes payload = Bytes();
+	payload.append((int)'B');
+	payload.append((int)'T');
+	payload.append((int)'R');
+	payload.append((int)'C');
+	payload.appendU16LE(0x1234);
+	payload.appendU16BE(0x5678);
+	payload.appendU32LE(0xDEADBEEFU);
+	payload.appendU32BE(0xCAFEBABEU);
+	payload.appendU64LE(0x0102030405060708ULL);
+	payload.appendU32LE(10U);
+	payload.appendU32LE(20U);
+	payload.append(0xFF);
+	payload.append(0xD8);
+	payload.append(0xAA);
+	payload.append(0xFF);
+	payload.append(0xD9);
+	check(FileSystem.writeBytes(binPath, payload), "write mapped payload");
+	MappedFile mapped = MappedFile.openReadOnly(binPath);
+	check(mapped.isOpen() && mapped.size() == 37LL, "mapped size");
+	check(mapped.matchesAscii(0LL, "BTRC") && mapped.readAscii(0LL, 4) == "BTRC", "mapped magic");
+	check(mapped.readU16LE(4LL) == 0x1234 && mapped.readU16BE(6LL) == 0x5678, "mapped u16");
+	check(mapped.readU32LE(8LL) == 0xDEADBEEFU && mapped.readU32BE(12LL) == 0xCAFEBABEU, "mapped u32");
+	check(mapped.readU64LE(16LL) == 0x0102030405060708ULL, "mapped u64");
+	Array<int> ints = Array(2);
+	mapped.copyToIntArray(24LL, ints, 2);
+	check(ints.get(0) == 10 && ints.get(1) == 20, "mapped int array");
+	long long soi = mapped.findPair(0LL, mapped.size(), 0xFF, 0xD8);
+	check(soi == 32LL, "mapped findPair");
+	Bytes slice = mapped.sliceBytes(32LL, 5);
+	check(slice.length == 5 && slice.get(0) == 0xFF && slice.get(4) == 0xD9, "mapped slice");
+	const unsigned char* pinned = mapped.pinBytes(0LL, 4LL);
+	mapped.close();
+	check(!mapped.isOpen() && pinned[0] == (unsigned char)'B' && pinned[3] == (unsigned char)'C', "pinned survives close");
+	mapped.unpinBytes();
+	string emptyPath = join(dir, "empty.bin");
+	check(FileSystem.writeBytes(emptyPath, Bytes()), "write empty");
+	MappedFile empty = MappedFile.openReadOnly(emptyPath);
+	check(empty.isOpen() && empty.size() == 0LL && empty.pinBytes(0LL, 0LL) == null, "empty mapped");
+	empty.unpinBytes();
+	empty.close();
+	bool rejectedDir = false;
+	try { MappedFile.openReadOnly(dir); } catch (string err) { rejectedDir = true; }
+	check(rejectedDir, "directory mapping rejected");
+	bool rejectedMissing = false;
+	try { MappedFile.openReadOnly(join(dir, "missing.bin")); } catch (string err) { rejectedMissing = true; }
+	check(rejectedMissing, "missing file mapping rejected");
+	print("case=mapped-file ok");
 }
 
 int main(int argc, char** argv) {
@@ -610,7 +670,7 @@ int main(int argc, char** argv) {
 	}
 	/* Each case runs to its first failed check, which is reported as that
 	 * case's verdict; later cases still run, so one run reports them all. */
-	Vector<string> names = ["long-paths", "unc", "non-ascii", "reparse-points", "junction-swap", "dacl-denied", "lock-processes", "interrupted-replace", "name-rules", "known-folders", "handle-count", "text-files"];
+	Vector<string> names = ["long-paths", "unc", "non-ascii", "reparse-points", "junction-swap", "dacl-denied", "lock-processes", "interrupted-replace", "name-rules", "known-folders", "handle-count", "text-files", "mapped-file"];
 	int failures = 0;
 	for (int index = 0; index < names.length; index++) {
 		try {
@@ -645,4 +705,5 @@ void runCase(int index, string root) {
 	if (index == 9) { caseKnownFolders(); }
 	if (index == 10) { caseHandleCount(root); }
 	if (index == 11) { caseTextFiles(root); }
+	if (index == 12) { caseMappedFile(root); }
 }

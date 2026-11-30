@@ -12,7 +12,7 @@ enum StackAlignment { STACK_ALIGN_START, STACK_ALIGN_CENTER, STACK_ALIGN_END };
 ///
 /// @example Lay out a row of buttons
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var row = GUI.createRow(8.0);

@@ -737,7 +737,6 @@ class CallableLambdaPlan {
 	public Vector<IRNode> bodyPrefix;
 	public bool hasEnvironment;
 	public bool materialized;
-	public int depth;
 
 	public CallableLambdaPlan(Node source, int identity, string functionName, string environmentName) {
 		self.source = source;
@@ -754,7 +753,6 @@ class CallableLambdaPlan {
 		self.bodyPrefix = [];
 		self.hasEnvironment = false;
 		self.materialized = false;
-		self.depth = 0;
 	}
 }
 
@@ -800,7 +798,6 @@ class CallableSpawnPlan {
 	public Vector<IRNode> bodyPrefix;
 	public bool hasEnvironment;
 	public bool materialized;
-	public int depth;
 
 	public CallableSpawnPlan(Node source, Node lambda, int identity, string wrapperName, string environmentName) {
 		self.source = source;
@@ -818,7 +815,6 @@ class CallableSpawnPlan {
 		self.bodyPrefix = [];
 		self.hasEnvironment = false;
 		self.materialized = false;
-		self.depth = 0;
 	}
 }
 
@@ -835,10 +831,6 @@ class CallableValueLowerer {
 	private int nextIdentity;
 	private Vector<CallableLambdaPlan> pendingLambdas;
 	private Vector<CallableSpawnPlan> pendingSpawns;
-	private Vector<CallableLambdaPlan> liftedLambdas;
-	private Vector<CallableSpawnPlan> liftedSpawns;
-	/* How many lifted bodies enclose the one being lowered. */
-	public int liftDepth;
 
 	public CallableValueLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, CallableValueSemantics values, CallableBoundaryPolicy boundaries, LoweringContext context, CTypeLowerer cTypes, ManagedValueSemantics managedValues, ManagedLifetimeLowerer managedLifetime, ConcurrencyLowerer concurrency) {
 		self.analyzed = analyzed;
@@ -853,9 +845,6 @@ class CallableValueLowerer {
 		self.nextIdentity = 0;
 		self.pendingLambdas = [];
 		self.pendingSpawns = [];
-		self.liftedLambdas = [];
-		self.liftedSpawns = [];
-		self.liftDepth = 0;
 	}
 
 	private string lexicalBindingCName(string name) { return self.hostedAbi.lexicalBindingCName(name, self.hostedAbi.typedefName(name) || self.analyzed.lexicalBindingConflictsType(name)); }
@@ -893,7 +882,6 @@ class CallableValueLowerer {
 		string environmentName = functionName + "_env";
 		self.context.localDefinitions.put(functionName, true);
 		CallableLambdaPlan plan = CallableLambdaPlan(lambda, identity, functionName, environmentName);
-		plan.depth = self.liftDepth;
 		plan.captures = self.values.captureNames(lambda, boundary);
 		plan.hasEnvironment = plan.captures.length > 0;
 		self.boundaries.rejectCapturedEnvironments(plan.captures, lambda, boundary);
@@ -1008,7 +996,6 @@ class CallableValueLowerer {
 		string suffix = Strings.fromInt(identity);
 		CallableSpawnPlan plan = CallableSpawnPlan(sourceSpawn, lambda, identity, "__btrc_spawn_wrapper_" + suffix, "__btrc_spawn_env_" + suffix);
 		self.context.localDefinitions.put(plan.wrapperName, true);
-		plan.depth = self.liftDepth;
 		plan.captures = self.values.captureNames(lambda, boundary);
 		plan.hasEnvironment = plan.captures.length > 0;
 		self.boundaries.rejectCapturedEnvironments(plan.captures, lambda, boundary);
@@ -1111,6 +1098,8 @@ class CallableValueLowerer {
 		return plan;
 	}
 
+	public bool hasPending() { return self.pendingLambdas.length > 0 || self.pendingSpawns.length > 0; }
+
 	public Vector<CallableLambdaPlan> takePendingLambdas() {
 		Vector<CallableLambdaPlan> pending = [];
 		int index = 0;
@@ -1165,7 +1154,8 @@ class CallableValueLowerer {
 			parameterIndex = parameterIndex + 1;
 		}
 		module.functionDecls.push(prototype);
-		self.liftedLambdas.push(plan);
+		if (plan.hasEnvironment) { module.structDefs.push(plan.environmentDefinition); }
+		module.functions.push(plan.liftedFunction);
 		plan.materialized = true;
 	}
 
@@ -1193,37 +1183,7 @@ class CallableValueLowerer {
 		IRFunctionDecl prototype = IRFunctionDecl(plan.wrapper.name, plan.wrapper.returnType, plan.wrapper.isStatic);
 		prototype.params.push(self.cTypes.copyParameter(plan.wrapper.params.get(0)));
 		module.functionDecls.push(prototype);
-		self.liftedSpawns.push(plan);
+		module.functions.push(plan.wrapper);
 		plan.materialized = true;
-	}
-
-	/* Place every lifted body after the declarations, lambdas before thread
-	 * wrappers, each breadth-first by nesting and then in creation order:
-	 * the order in which Python's queue lowers deferred callables. */
-	public void placeLifted(IRModule module) {
-		Vector<CallableLambdaPlan> lambdas = [];
-		for plan in self.liftedLambdas {
-			int at = lambdas.length;
-			while (at > 0 && self.liftedBefore(plan.depth, plan.identity, lambdas.get(at - 1).depth, lambdas.get(at - 1).identity)) { at = at - 1; }
-			lambdas.insert(at, plan);
-		}
-		for plan in lambdas {
-			if (plan.hasEnvironment) { module.structDefs.push(plan.environmentDefinition); }
-			module.functions.push(plan.liftedFunction);
-		}
-		Vector<CallableSpawnPlan> spawns = [];
-		for plan in self.liftedSpawns {
-			int at = spawns.length;
-			while (at > 0 && self.liftedBefore(plan.depth, plan.identity, spawns.get(at - 1).depth, spawns.get(at - 1).identity)) { at = at - 1; }
-			spawns.insert(at, plan);
-		}
-		for plan in spawns { module.functions.push(plan.wrapper); }
-		while (self.liftedLambdas.length > 0) { self.liftedLambdas.pop(); }
-		while (self.liftedSpawns.length > 0) { self.liftedSpawns.pop(); }
-	}
-
-	private bool liftedBefore(int depth, int identity, int otherDepth, int otherIdentity) {
-		if (depth != otherDepth) { return depth < otherDepth; }
-		return identity < otherIdentity;
 	}
 }

@@ -418,20 +418,6 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
     ),
     GeneratedRuntimeHelperRow(
         category='string_ownership',
-        name='__btrc_string_release_cleanup',
-        c_source=(
-            'static inline void __btrc_string_release_cleanup(void* value) {\n    __bt'
-            'rc_string_release((const char*)value);\n}'
-        ),
-        depends_on=('__btrc_string_release',),
-        required_headers=(),
-        provided_types=(),
-        provided_objects=(),
-        source_visible=False,
-        realtime_effect='unknown',
-    ),
-    GeneratedRuntimeHelperRow(
-        category='string_ownership',
         name='__btrc_string_live_count',
         c_source=(
             'static inline size_t __btrc_string_live_count(void) {\n    size_t result '

@@ -41,7 +41,11 @@ from src.compiler.python.ir.nodes import (
     IRVar,
     IRVarDecl,
 )
-from src.compiler.python.ir.optimization.exceptions.effects import ErrorClause, ErrorEffectAnalysis, ErrorEffectError
+from src.compiler.python.ir.optimization.exceptions.effects import (
+    ErrorClause,
+    ErrorEffectAnalysis,
+    ErrorEffectError,
+)
 from src.compiler.python.ir.optimization.exceptions.guards import ErrorGuardPruner
 from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from src.compiler.python.ir.verifier import IRVerifier
@@ -55,7 +59,9 @@ DRIVER = Path(__file__).resolve().parents[1] / "btrc/fixtures/ErrorEffectDriver.
 
 
 def state_decl() -> IRVarDecl:
-    return IRVarDecl(CType("__btrc_tls_record*"), STATE, IRAddressOf(IRVar("__btrc_tls")))
+    return IRVarDecl(
+        CType("__btrc_tls_record*"), STATE, IRAddressOf(IRVar("__btrc_tls"))
+    )
 
 
 def pending() -> IRFieldAccess:
@@ -75,7 +81,11 @@ def guarded(callee, label: str) -> list:
 
 
 def wait(operator: str) -> IRExprStmt:
-    return IRExprStmt(IRUnaryOp(operator, IRFieldAccess(obj=IRVar(STATE), field="foreign_wait", arrow=True)))
+    return IRExprStmt(
+        IRUnaryOp(
+            operator, IRFieldAccess(obj=IRVar(STATE), field="foreign_wait", arrow=True)
+        )
+    )
 
 
 def bracketed(callee, label: str) -> list:
@@ -83,16 +93,27 @@ def bracketed(callee, label: str) -> list:
 
 
 def raise_to(label: str, message: str = '"failure"') -> list:
-    return [IRExprStmt(IRCall("__btrc_error_raise", [IRLiteral(message)])), IRGoto(label)]
+    return [
+        IRExprStmt(IRCall("__btrc_error_raise", [IRLiteral(message)])),
+        IRGoto(label),
+    ]
 
 
 def frame_exit(value: str | None = "0") -> list:
     return [IRLabel(EXIT), IRReturn(IRLiteral(value) if value is not None else None)]
 
 
-def function(name: str, statements: list, *, result: str = "int", **fields: object) -> IRFunctionDef:
-    uses_state = any(isinstance(node, IRVar) and node.name == STATE for node in IRBlock(stmts=statements).walk())
-    has_exit = any(isinstance(node, IRLabel) and node.name == EXIT for node in IRBlock(stmts=statements).walk())
+def function(
+    name: str, statements: list, *, result: str = "int", **fields: object
+) -> IRFunctionDef:
+    uses_state = any(
+        isinstance(node, IRVar) and node.name == STATE
+        for node in IRBlock(stmts=statements).walk()
+    )
+    has_exit = any(
+        isinstance(node, IRLabel) and node.name == EXIT
+        for node in IRBlock(stmts=statements).walk()
+    )
     return IRFunctionDef(
         name=name,
         return_type=CType(result),
@@ -112,7 +133,9 @@ def thrower(name: str = "thrower") -> IRFunctionDef:
 
 
 def caller(callee: str, name: str = "caller") -> IRFunctionDef:
-    return function(name, [*guarded(callee, EXIT), IRReturn(IRLiteral("1")), *frame_exit()])
+    return function(
+        name, [*guarded(callee, EXIT), IRReturn(IRLiteral("1")), *frame_exit()]
+    )
 
 
 def module_of(*functions: IRFunctionDef) -> IRModule:
@@ -131,7 +154,9 @@ def run(module: IRModule):
 
 
 def body_of(module: IRModule, name: str) -> list:
-    return next(definition for definition in module.function_defs if definition.name == name).body.stmts
+    return next(
+        definition for definition in module.function_defs if definition.name == name
+    ).body.stmts
 
 
 def text(module: IRModule, name: str) -> str:
@@ -148,9 +173,16 @@ def test_a_guard_after_a_clean_callee_leaves_no_check_and_no_label() -> None:
     solution = run(module)
 
     assert solution.lines() == ()
-    assert text(module, "caller") == "int caller(void) {\n    (void)(quiet());\n    return 1;\n}\n"
+    assert (
+        text(module, "caller")
+        == "int caller(void) {\n    (void)(quiet());\n    return 1;\n}\n"
+    )
     survivor = module.function_defs[0]
-    assert (survivor.error_exit, survivor.error_state, survivor.may_throw) == ("", "", False)
+    assert (survivor.error_exit, survivor.error_state, survivor.may_throw) == (
+        "",
+        "",
+        False,
+    )
     assert body_of(module, "caller")[0].expr.unwind == ""
 
 
@@ -256,7 +288,10 @@ def test_a_handler_no_error_reaches_is_deleted_with_its_body() -> None:
 
     # The raise in the dead handler is still a raise source of the program.
     assert solution.lines() == ("E",)
-    assert text(module, "trying") == "int trying(void) {\n    (void)(quiet());\n    return 1;\n}\n"
+    assert (
+        text(module, "trying")
+        == "int trying(void) {\n    (void)(quiet());\n    return 1;\n}\n"
+    )
 
 
 def test_a_reached_handler_contains_the_error_unless_it_throws() -> None:
@@ -301,18 +336,30 @@ def try_finally(callee: str) -> IRFunctionDef:
         "finishing",
         [
             IRVarDecl(CType("bool"), flag, IRLiteral("false")),
-            IRVarDecl(CType("char"), message, IRLiteral('""'), array_size=IRLiteral("1024")),
+            IRVarDecl(
+                CType("char"), message, IRLiteral('""'), array_size=IRLiteral("1024")
+            ),
             *guarded(callee, "__btrc_finally_entry_6"),
             IRGoto("__btrc_finally_body_7"),
             IRLabel("__btrc_finally_entry_6"),
             IRAssign(target=IRVar(flag), value=IRLiteral("true")),
-            IRExprStmt(IRCall("__btrc_copy_error_message", [IRVar(message), IRLiteral("1024"), IRLiteral('""')])),
+            IRExprStmt(
+                IRCall(
+                    "__btrc_copy_error_message",
+                    [IRVar(message), IRLiteral("1024"), IRLiteral('""')],
+                )
+            ),
             IRExprStmt(IRCall("__btrc_error_caught", [])),
             IRLabel("__btrc_finally_body_7"),
             IRExprStmt(IRCall("quiet", [])),
             IRIf(
                 condition=IRVar(flag),
-                then_block=IRBlock(stmts=[IRExprStmt(IRCall("__btrc_error_raise", [IRVar(message)])), IRGoto(EXIT)]),
+                then_block=IRBlock(
+                    stmts=[
+                        IRExprStmt(IRCall("__btrc_error_raise", [IRVar(message)])),
+                        IRGoto(EXIT),
+                    ]
+                ),
             ),
             IRReturn(IRLiteral("1")),
             *frame_exit(),
@@ -342,16 +389,26 @@ def test_a_finally_an_error_enters_rethrows_it() -> None:
 def thunk(target: str) -> IRFunctionDef:
     """`__btrc_entry_F` of section 3.2."""
 
-    waiting = IRBinOp(IRFieldAccess(obj=IRVar(STATE), field="foreign_wait", arrow=True), "==", IRLiteral("0"))
+    waiting = IRBinOp(
+        IRFieldAccess(obj=IRVar(STATE), field="foreign_wait", arrow=True),
+        "==",
+        IRLiteral("0"),
+    )
     return function(
         f"__btrc_entry_{target}",
         [
-            IRIf(condition=pending(), then_block=IRBlock(stmts=[IRReturn(IRLiteral("0"))])),
+            IRIf(
+                condition=pending(),
+                then_block=IRBlock(stmts=[IRReturn(IRLiteral("0"))]),
+            ),
             IRVarDecl(CType("int"), "result", IRCall(target, [], unwind=EXIT)),
             guard(EXIT),
             IRReturn(IRVar("result")),
             IRLabel(EXIT),
-            IRIf(condition=waiting, then_block=IRBlock(stmts=[call("__btrc_error_unhandled")])),
+            IRIf(
+                condition=waiting,
+                then_block=IRBlock(stmts=[call("__btrc_error_unhandled")]),
+            ),
             IRReturn(IRLiteral("0")),
         ],
         role="foreign_entry",
@@ -360,7 +417,9 @@ def thunk(target: str) -> IRFunctionDef:
 
 
 def registering(target: str, *, indirect: bool = True) -> IRFunctionDef:
-    statements = [call("register_callback", "", IRFunctionRef(f"__btrc_entry_{target}"))]
+    statements = [
+        call("register_callback", "", IRFunctionRef(f"__btrc_entry_{target}"))
+    ]
     if indirect:
         statements += bracketed(IRVar("callback"), EXIT)
     statements += [IRReturn(IRLiteral("1"))]
@@ -369,15 +428,22 @@ def registering(target: str, *, indirect: bool = True) -> IRFunctionDef:
     return function("registering", statements)
 
 
-def test_a_thunk_for_a_clean_target_is_deleted_and_its_references_name_the_target() -> None:
+def test_a_thunk_for_a_clean_target_is_deleted_and_its_references_name_the_target() -> (
+    None
+):
     """Rule 5. With no thunk left, R is false and the indirect call's guard and bracket go too."""
 
     module = module_of(registering("quiet"), thunk("quiet"), clean())
-    module.function_decls.append(IRFunctionDecl("__btrc_entry_quiet", CType("int"), is_static=True))
+    module.function_decls.append(
+        IRFunctionDecl("__btrc_entry_quiet", CType("int"), is_static=True)
+    )
     solution = run(module)
 
     assert solution.lines() == ()
-    assert [definition.name for definition in module.function_defs] == ["registering", "quiet"]
+    assert [definition.name for definition in module.function_defs] == [
+        "registering",
+        "quiet",
+    ]
     assert module.function_decls == []
     assert text(module, "registering") == (
         "int registering(void) {\n    (void)(register_callback(quiet));\n    (void)(callback());\n    return 1;\n}\n"
@@ -389,7 +455,13 @@ def test_a_thunk_for_a_throwing_target_stays_and_keeps_indirect_guards_live() ->
     before = text(module, "registering") + text(module, "__btrc_entry_thrower")
     solution = run(module)
 
-    assert solution.lines() == ("E", "R", "T:__btrc_entry_thrower", "T:registering", "T:thrower")
+    assert solution.lines() == (
+        "E",
+        "R",
+        "T:__btrc_entry_thrower",
+        "T:registering",
+        "T:thrower",
+    )
     assert text(module, "registering") + text(module, "__btrc_entry_thrower") == before
 
 
@@ -397,7 +469,9 @@ def dispatcher() -> IRFunctionDef:
     return function(
         "Shape_area",
         [
-            *bracketed(IRFieldAccess(obj=IRVar("methods"), field="area", arrow=True), EXIT),
+            *bracketed(
+                IRFieldAccess(obj=IRVar("methods"), field="area", arrow=True), EXIT
+            ),
             IRReturn(IRLiteral("1")),
             *frame_exit(),
         ],
@@ -419,7 +493,10 @@ def test_interface_dispatch_follows_its_implementations_and_not_R() -> None:
     """D11: one atom per interface method, fed by every implementation, with no thunk in the program."""
 
     throwing = module_of(
-        caller("Shape_area"), dispatcher(), *implementation("Square", clean()), *implementation("Circle", thrower())
+        caller("Shape_area"),
+        dispatcher(),
+        *implementation("Square", clean()),
+        *implementation("Circle", thrower()),
     )
     before = text(throwing, "Shape_area")
     solution = run(throwing)
@@ -434,17 +511,33 @@ def test_interface_dispatch_follows_its_implementations_and_not_R() -> None:
     assert text(throwing, "Shape_area") == before
     assert "error_pending" not in text(throwing, "__btrc_interface_impl_Square_area")
 
-    quiet = module_of(caller("Shape_area"), dispatcher(), *implementation("Square", clean()))
+    quiet = module_of(
+        caller("Shape_area"), dispatcher(), *implementation("Square", clean())
+    )
     assert run(quiet).lines() == ()
-    assert text(quiet, "Shape_area") == "int Shape_area(void) {\n    (void)((methods->area)());\n    return 1;\n}\n"
-    assert text(quiet, "caller") == "int caller(void) {\n    (void)(Shape_area());\n    return 1;\n}\n"
+    assert (
+        text(quiet, "Shape_area")
+        == "int Shape_area(void) {\n    (void)((methods->area)());\n    return 1;\n}\n"
+    )
+    assert (
+        text(quiet, "caller")
+        == "int caller(void) {\n    (void)(Shape_area());\n    return 1;\n}\n"
+    )
 
 
 def program_entry(callee: str) -> IRFunctionDef:
-    unhandled = IRIf(condition=pending(), then_block=IRBlock(stmts=[call("__btrc_error_unhandled")]))
+    unhandled = IRIf(
+        condition=pending(), then_block=IRBlock(stmts=[call("__btrc_error_unhandled")])
+    )
     return function(
         "main",
-        [*guarded(callee, EXIT), unhandled, IRReturn(IRLiteral("0")), IRLabel(EXIT), call("__btrc_error_unhandled")],
+        [
+            *guarded(callee, EXIT),
+            unhandled,
+            IRReturn(IRLiteral("0")),
+            IRLabel(EXIT),
+            call("__btrc_error_unhandled"),
+        ],
         role="program_entry",
     )
 
@@ -454,7 +547,10 @@ def test_a_program_with_no_raise_source_keeps_no_epilogue_check() -> None:
 
     module = module_of(program_entry("quiet"), clean())
     assert run(module).lines() == ()
-    assert text(module, "main") == "int main(void) {\n    (void)(quiet());\n    return 0;\n}\n"
+    assert (
+        text(module, "main")
+        == "int main(void) {\n    (void)(quiet());\n    return 0;\n}\n"
+    )
 
 
 def test_a_program_entry_reports_at_its_frame_exit_and_no_error_leaves_it() -> None:
@@ -477,13 +573,19 @@ def test_callee_classification_is_data() -> None:
 
     foreign = module_of(one(bracketed("some_c_function", EXIT)))
     assert run(foreign).lines() == ()
-    assert "foreign_wait" not in text(foreign, "probe") and "error_pending" not in text(foreign, "probe")
+    assert "foreign_wait" not in text(foreign, "probe") and "error_pending" not in text(
+        foreign, "probe"
+    )
 
     with_thunk = module_of(
         one(bracketed("qsort", EXIT)),
         thunk("thrower"),
         thrower(),
-        function("keep", [call("use", "", IRFunctionRef("__btrc_entry_thrower"))], result="void"),
+        function(
+            "keep",
+            [call("use", "", IRFunctionRef("__btrc_entry_thrower"))],
+            result="void",
+        ),
     )
     assert "T:probe" in run(with_thunk).lines()
     assert "foreign_wait" in text(with_thunk, "probe")
@@ -492,7 +594,11 @@ def test_callee_classification_is_data() -> None:
         one(guarded("strlen", EXIT)),
         thunk("thrower"),
         thrower(),
-        function("keep", [call("use", "", IRFunctionRef("__btrc_entry_thrower"))], result="void"),
+        function(
+            "keep",
+            [call("use", "", IRFunctionRef("__btrc_entry_thrower"))],
+            result="void",
+        ),
     )
     assert "T:probe" not in run(hosted_clean).lines()
 
@@ -506,37 +612,61 @@ def test_callee_classification_is_data() -> None:
         ),
         (
             lambda: module_of(
-                function("unchecked", [call("thrower", EXIT), IRReturn(IRLiteral("1")), *frame_exit()]), thrower()
+                function(
+                    "unchecked",
+                    [call("thrower", EXIT), IRReturn(IRLiteral("1")), *frame_exit()],
+                ),
+                thrower(),
             ),
             "unpaired error guard '__btrc_error_exit_9' in 'unchecked'",
         ),
         (
-            lambda: module_of(function("plain", [*guarded("__btrc_arc_retain", EXIT), *frame_exit()])),
+            lambda: module_of(
+                function("plain", [*guarded("__btrc_arc_retain", EXIT), *frame_exit()])
+            ),
             "unpaired error guard '__btrc_error_exit_9' in 'plain'",
         ),
         (
-            lambda: module_of(function("audio", [*raise_to(EXIT), *frame_exit()], is_realtime=True)),
+            lambda: module_of(
+                function("audio", [*raise_to(EXIT), *frame_exit()], is_realtime=True)
+            ),
             "realtime function 'audio' has an error edge",
         ),
         (
-            lambda: module_of(function("helper", [*guarded("__btrc_arc_try_retain", EXIT), *frame_exit()])),
+            lambda: module_of(
+                function(
+                    "helper", [*guarded("__btrc_arc_try_retain", EXIT), *frame_exit()]
+                )
+            ),
             "try retain '__btrc_arc_try_retain' outside a destructor in 'helper'",
         ),
         (
             lambda: module_of(
-                function("Node_destroy", [call("__btrc_arc_try_retain"), IRReturn()], result="void", role="destroy")
+                function(
+                    "Node_destroy",
+                    [call("__btrc_arc_try_retain"), IRReturn()],
+                    result="void",
+                    role="destroy",
+                )
             ),
             "unpaired error guard '__btrc_arc_try_retain' in 'Node_destroy'",
         ),
         (
             lambda: module_of(
-                function("Node_visit", [*bracketed(IRVar("fn"), EXIT), *frame_exit(None)], result="void", role="visit")
+                function(
+                    "Node_visit",
+                    [*bracketed(IRVar("fn"), EXIT), *frame_exit(None)],
+                    result="void",
+                    role="visit",
+                )
             ),
             "visit function 'Node_visit' has an error edge",
         ),
     ],
 )
-def test_verification_failures_are_internal_compiler_errors(build, message: str) -> None:
+def test_verification_failures_are_internal_compiler_errors(
+    build, message: str
+) -> None:
     with pytest.raises(ErrorEffectError, match=f"internal compiler error: {message}"):
         run(build())
 
@@ -576,15 +706,29 @@ def test_the_solution_does_not_depend_on_clause_order() -> None:
     for _ in range(25):
         shuffler.shuffle(clauses)
         assert analysis.solve_clauses(tuple(clauses)).lines() == expected
-    assert ErrorEffectAnalysis.solve_clauses((ErrorClause("T:a", "T:b"), ErrorClause("T:b", "T:a"))).lines() == ()
+    assert (
+        ErrorEffectAnalysis.solve_clauses(
+            (ErrorClause("T:a", "T:b"), ErrorClause("T:b", "T:a"))
+        ).lines()
+        == ()
+    )
 
 
 def test_the_optimizer_records_effects_and_prunes_clean_calls() -> None:
-    raising = IRModule(function_defs=[function("main", [call("__btrc_thread_join"), IRReturn(IRLiteral("0"))])])
+    raising = IRModule(
+        function_defs=[
+            function("main", [call("__btrc_thread_join"), IRReturn(IRLiteral("0"))])
+        ]
+    )
     assert IROptimizer(raising, dce=False).optimize().error_effects == ("E",)
 
     guarded = module_of(caller("quiet", "main"), clean())
-    assert IROptimizer(guarded, dce=False, preserve_error_guards=True).optimize().error_effects == ()
+    assert (
+        IROptimizer(guarded, dce=False, preserve_error_guards=True)
+        .optimize()
+        .error_effects
+        == ()
+    )
     assert "error_pending" in text(guarded, "main")
 
     pruned = module_of(caller("quiet", "main"), clean())
@@ -596,8 +740,16 @@ def test_emit_error_effects_prints_the_solved_facts(capsys) -> None:
     """Print solved effect atoms in their canonical order."""
 
     corpus = Path(__file__).resolve().parents[2] / "corpus"
-    for program, expected in (("classes/NewDelete.btrc", "E\n"), ("basics/BoolToString.btrc", "")):
-        assert CompilerCommand(Compiler()).run([str(corpus / program), "--emit-error-effects", "--no-cache"]) == 0
+    for program, expected in (
+        ("classes/NewDelete.btrc", "E\n"),
+        ("basics/BoolToString.btrc", ""),
+    ):
+        assert (
+            CompilerCommand(Compiler()).run(
+                [str(corpus / program), "--emit-error-effects", "--no-cache"]
+            )
+            == 0
+        )
         facts = capsys.readouterr().out.splitlines()
         assert ("E" in facts) == bool(expected)
         assert facts == sorted(set(facts))
@@ -606,17 +758,28 @@ def test_emit_error_effects_prints_the_solved_facts(capsys) -> None:
 SCENARIOS = {
     "dead-guard": lambda: module_of(caller("quiet"), clean()),
     "live-guard": lambda: module_of(caller("thrower"), thrower()),
-    "dead-pads": lambda: module_of(scope_with_pad("quiet"), clean(), clean("release_slot")),
-    "live-pads": lambda: module_of(scope_with_pad("thrower"), thrower(), clean("release_slot")),
+    "dead-pads": lambda: module_of(
+        scope_with_pad("quiet"), clean(), clean("release_slot")
+    ),
+    "live-pads": lambda: module_of(
+        scope_with_pad("thrower"), thrower(), clean("release_slot")
+    ),
     "dead-handler": lambda: module_of(try_catch("quiet", catch_throws=True), clean()),
-    "live-handler": lambda: module_of(try_catch("thrower", catch_throws=True), thrower()),
+    "live-handler": lambda: module_of(
+        try_catch("thrower", catch_throws=True), thrower()
+    ),
     "fall-into-handler": lambda: module_of(falling_into_handler(), clean(), thrower()),
     "dead-finally": lambda: module_of(try_finally("quiet"), clean()),
     "live-finally": lambda: module_of(try_finally("thrower"), thrower(), clean()),
     "dead-thunk": lambda: module_of(registering("quiet"), thunk("quiet"), clean()),
-    "live-thunk": lambda: module_of(registering("thrower"), thunk("thrower"), thrower()),
+    "live-thunk": lambda: module_of(
+        registering("thrower"), thunk("thrower"), thrower()
+    ),
     "interface": lambda: module_of(
-        caller("Shape_area"), dispatcher(), *implementation("Square", clean()), *implementation("Circle", thrower())
+        caller("Shape_area"),
+        dispatcher(),
+        *implementation("Square", clean()),
+        *implementation("Circle", thrower()),
     ),
     "dead-entry": lambda: module_of(program_entry("quiet"), clean()),
     "live-entry": lambda: module_of(program_entry("thrower"), thrower()),
@@ -634,6 +797,23 @@ def reference_report() -> str:
         report.extend(f"{line}\n" for line in solution.lines())
         report.append("--\n")
         report.append(CEmitter().emit(module))
+    # Z4: the driver shuffles the same program's clauses itself and prints
+    # whether every order gave this solution.
+    module = module_of(
+        caller("Shape_area"),
+        dispatcher(),
+        *implementation("Circle", thrower()),
+        try_catch("thrower", catch_throws=True),
+        thrower(),
+        registering("thrower"),
+        thunk("thrower"),
+    )
+    analysis = ErrorEffectAnalysis(module, CATALOG, HOSTED_ABI)
+    report.append("== shuffled-clauses\n")
+    report.extend(
+        f"{line}\n" for line in analysis.solve_clauses(analysis.clauses()).lines()
+    )
+    report.append("order independent\ncycle 0\n")
     return "".join(report)
 
 
@@ -641,7 +821,9 @@ def test_both_compilers_print_the_same_effects_and_c(selfhost_driver) -> None:
     """tests/unit/btrc/fixtures/ErrorEffectDriver.btrc builds the same IR in the self-hosted model."""
 
     driver = selfhost_driver(DRIVER)
-    result = subprocess.run([str(driver)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
+    result = subprocess.run(
+        [str(driver)], capture_output=True, text=True, timeout=RUN_TIMEOUT
+    )
 
     assert result.returncode == 0, result.stderr
     assert result.stdout == reference_report()

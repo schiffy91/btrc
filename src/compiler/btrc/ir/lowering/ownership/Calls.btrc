@@ -35,8 +35,9 @@ class OwnershipBoundary {
 	private OwnershipSemantics semantics;
 	private Analyzed analyzed;
 	private CTypeLowerer cTypes;
+	private Map<string, Node>? variableTypes;
 
-	public OwnershipBoundary(Analyzed analyzed, LoweringContext context, ManagedValueSemantics managedValues, ManagedLifetimeLowerer lifetime, OwnershipOperandPlanner operandPlanner, OwnershipSemantics semantics, CTypeLowerer cTypes) {
+	public OwnershipBoundary(Analyzed analyzed, LoweringContext context, ManagedValueSemantics managedValues, ManagedLifetimeLowerer lifetime, OwnershipOperandPlanner operandPlanner, OwnershipSemantics semantics, CTypeLowerer cTypes, Map<string, Node>? variableTypes = null) {
 		self.declarations = [];
 		self.prefix = [];
 		self.handoffs = [];
@@ -52,6 +53,7 @@ class OwnershipBoundary {
 		self.semantics = semantics;
 		self.analyzed = analyzed;
 		self.cTypes = cTypes;
+		self.variableTypes = variableTypes;
 	}
 
 	public void rememberOverride(Node expression, IRNode value, Node? effectiveType = null) {
@@ -75,11 +77,32 @@ class OwnershipBoundary {
 		self.lifetime.declareSlot(declaration, runtimeType, "");
 	}
 
+	private Node operandStorageType(Node expression, Node effectiveType) {
+		Map<string, Node>? varTypes = self.variableTypes;
+		if (varTypes == null) { return effectiveType; }
+		Node? declared = self.operandPlanner.expressionStorageType(expression, self.context.ownershipEnvironment(varTypes));
+		if (declared == null) { return effectiveType; }
+		Node sourceType = self.cTypes.resolveBodyType(declared, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+		Node concreteEffective = self.cTypes.resolveBodyType(effectiveType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+		Node? canonicalSource = SemanticTypeSystem.resolveTypedefType(sourceType, self.analyzed.typedefTable);
+		Node? canonicalEffective = SemanticTypeSystem.resolveTypedefType(concreteEffective, self.analyzed.typedefTable);
+		/* Managed local identifiers have canonical value types; field and call
+		 * results retain their declared storage spelling. */
+		if (expression.kind == NK_IDENTIFIER && self.managedValues.isManaged(canonicalSource)) { return effectiveType; }
+		if (canonicalSource != null && canonicalEffective != null && TypeIdentity.shapeKey(canonicalSource) == TypeIdentity.shapeKey(canonicalEffective)) {
+			/* A named alias can be the only spelling that retains qualifiers
+			 * applied to an intermediate pointer layer. */
+			return sourceType;
+		}
+		return effectiveType;
+	}
+
 	public void addLoweredOperand(Node expression, Node resolvedType, IRNode lowered, bool owned, bool keepValue) { self.addLoweredCallOperand(expression, resolvedType, lowered, owned, keepValue, false); }
 
-	public void addLoweredCallOperand(Node expression, Node resolvedType, IRNode lowered, bool owned, bool keepValue, bool transferred) {
-		IRNode value = self.stageValue(resolvedType, self.operandPlanner.operandCType(expression, resolvedType), lowered, owned, keepValue, transferred);
-		self.rememberOverride(expression, value, resolvedType);
+	public void addLoweredCallOperand(Node expression, Node resolvedType, IRNode lowered, bool owned, bool keepValue, bool transferred, bool preserveStorage = true) {
+		Node storageType = preserveStorage ? self.operandStorageType(expression, resolvedType) : resolvedType;
+		IRNode value = self.stageValue(storageType, self.operandPlanner.operandCType(expression, storageType), lowered, owned, keepValue, transferred);
+		self.rememberOverride(expression, value, storageType);
 	}
 
 	public IRNode stageValue(Node resolvedType, string storageCType, IRNode lowered, bool owned, bool keepValue, bool transferred) {
@@ -159,6 +182,7 @@ class OwnershipBoundary {
 			if (self.suffix.length > 0) {
 				self.semantics.failOpaqueCallCleanup(opaqueResultSite);
 			}
+			self.lifetime.containUntypedCall(expression);
 			sequence.push(expression);
 			return IRNode.statementExpression(self.declarations, IRNode.commaExpression(sequence));
 		}
@@ -302,7 +326,7 @@ class CallOwnershipLowerer {
 		self.targets = targets;
 	}
 
-	public OwnershipBoundary boundary() { return OwnershipBoundary(self.analyzed, self.context, self.managedValues, self.lifetime, self.operandPlanner, self.semantics, self.cTypes); }
+	public OwnershipBoundary boundary(Map<string, Node>? variableTypes = null) { return OwnershipBoundary(self.analyzed, self.context, self.managedValues, self.lifetime, self.operandPlanner, self.semantics, self.cTypes, variableTypes); }
 
 	private CallableBoundaryContext callableContext(OwnershipOperandEnvironment environment, CallableFlowState callableFlow) { return callableFlow.boundaryContext(environment.variables(), environment.typeArguments(), environment.specializationActive()); }
 
@@ -451,8 +475,7 @@ class CallOwnershipLowerer {
 			result.receiverOwned = self.semantics.isManaged(receiverType, environment) && self.semantics.contextualUnconsumedOwnedResult(receiver, receiverType, environment, callableFlow);
 			result.receiverPinned = self.semantics.isManaged(receiverType, environment) && !result.receiverOwned && receiver.kind != NK_SELF_EXPR && receiver.kind != NK_SUPER_EXPR && operandEffect;
 		}
-		bool forceCandidate = result.target.resolved() || result.parameters.length > 0;
-		result.forceOrder = forceCandidate && self.requiresOrder(result.receiver, result.operands, environment) && result.operands.length + (result.receiver == null ? 0 : 1) > 1;
+		result.forceOrder = self.requiresOrder(result.receiver, result.operands, environment) && result.operands.length + (result.receiver == null ? 0 : 1) > 1;
 		return result;
 	}
 

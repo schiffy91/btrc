@@ -57,7 +57,7 @@ PORTABLE_STDLIB_RECORDS = {
         "declares only C11/POSIX pthread_*, sched_yield, and nanosleep-backed btrcCallbackSleepMicros"
     ),
     ("System/FileSystem", "source", "MappedFileNative.c"): (
-        "C11; it uses POSIX mmap only when _WIN32 is not defined and falls back to stdio fopen/fread on Windows"
+        "C11; it uses POSIX mmap when _WIN32 is not defined and Win32 CreateFileMappingW/MapViewOfFile on Windows"
     ),
     ("System/FileSystem", "binding", "MappedFileNative.h"): (
         "declares only BtrcMappedRegion and btrcMappedFile* C11 functions and includes only <stddef.h> and <stdint.h>"

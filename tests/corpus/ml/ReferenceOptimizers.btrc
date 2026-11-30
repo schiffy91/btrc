@@ -3,7 +3,7 @@
  * and SGD with momentum accumulates a geometric sum of the gradients. */
 
 import Library.Core.Collections.Vector;
-import Library.Core.Math.Math;
+import Library.Core.Math;
 import Library.Testing;
 
 import ./support/Reference.btrc

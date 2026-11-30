@@ -438,35 +438,6 @@ class FunctionLowerer {
 		return IRNode.block(body);
 	}
 
-	private void materializePendingCallables() {
-		Vector<CallableLambdaPlan> lambdas = self.callableLowering.takePendingLambdas();
-		Vector<CallableSpawnPlan> spawns = self.callableLowering.takePendingSpawns();
-		while (lambdas.length > 0 || spawns.length > 0) {
-			int index = 0;
-			while (index < lambdas.length) {
-				CallableLambdaPlan plan = lambdas.get(index);
-				int enclosingDepth = self.callableLowering.liftDepth;
-				self.callableLowering.liftDepth = plan.depth + 1;
-				IRNode body = self.lowerLiftedCallableBody(plan.source, plan.bodyVariableTypes, plan.captures, plan.returnCType, plan.returnType);
-				self.callableLowering.liftDepth = enclosingDepth;
-				self.callableLowering.materializeLifted(plan, body, self.context.activeModule());
-				index = index + 1;
-			}
-			index = 0;
-			while (index < spawns.length) {
-				CallableSpawnPlan plan = spawns.get(index);
-				int enclosingDepth = self.callableLowering.liftDepth;
-				self.callableLowering.liftDepth = plan.depth + 1;
-				IRNode body = self.lowerLiftedCallableBody(plan.lambda, plan.bodyVariableTypes, plan.captures, plan.returnCType, plan.returnType);
-				self.callableLowering.liftDepth = enclosingDepth;
-				self.callableLowering.materializeSpawn(plan, body, self.context.activeModule());
-				index = index + 1;
-			}
-			lambdas = self.callableLowering.takePendingLambdas();
-			spawns = self.callableLowering.takePendingSpawns();
-		}
-	}
-
 	private void materializeDefaultHelper(DefaultHelperPlan plan) {
 		if (plan.materialized) {
 			print("internal compiler error: default helper materialized twice");
@@ -534,18 +505,30 @@ class FunctionLowerer {
 	}
 
 	public void materializeDeferredClosure() {
-		self.materializePendingCallables();
-		Vector<DefaultHelperPlan> defaults = self.calls.takePendingDefaultHelpers();
-		while (defaults.length > 0) {
-			int index = 0;
-			while (index < defaults.length) {
-				self.materializeDefaultHelper(defaults.get(index));
-				index = index + 1;
+		while (true) {
+			Vector<DefaultHelperPlan> defaults = self.calls.takePendingDefaultHelpers();
+			if (defaults.length == 0 && !self.callableLowering.hasPending()) { break; }
+			while (defaults.length > 0) {
+				for plan in defaults { self.materializeDefaultHelper(plan); }
+				defaults = self.calls.takePendingDefaultHelpers();
 			}
-			self.materializePendingCallables();
-			defaults = self.calls.takePendingDefaultHelpers();
+			Vector<CallableLambdaPlan> lambdas = self.callableLowering.takePendingLambdas();
+			while (lambdas.length > 0) {
+				for plan in lambdas {
+					IRNode body = self.lowerLiftedCallableBody(plan.source, plan.bodyVariableTypes, plan.captures, plan.returnCType, plan.returnType);
+					self.callableLowering.materializeLifted(plan, body, self.context.activeModule());
+				}
+				lambdas = self.callableLowering.takePendingLambdas();
+			}
+			Vector<CallableSpawnPlan> spawns = self.callableLowering.takePendingSpawns();
+			while (spawns.length > 0) {
+				for plan in spawns {
+					IRNode body = self.lowerLiftedCallableBody(plan.lambda, plan.bodyVariableTypes, plan.captures, plan.returnCType, plan.returnType);
+					self.callableLowering.materializeSpawn(plan, body, self.context.activeModule());
+				}
+				spawns = self.callableLowering.takePendingSpawns();
+			}
 		}
-		self.callableLowering.placeLifted(self.context.activeModule());
 	}
 
 	public IRNode lowerBody(Node body, Map<string, Node> variableTypes, Node? vectorMainParam = null, Node? vectorMainType = null) {
@@ -573,11 +556,9 @@ class FunctionLowerer {
 			IRNode upd = IRNode.unary("++", IRNode.variable(argIdx), false);
 			Vector<IRNode> prologue = [IRNode.forStatement(init, cond, upd, IRNode.block(loopStmts))];
 			IRNode loweredMain = self.statements.lowerBlockWithBindings(body, variableTypes, declarations, sourceNames, types, owned, callableFlow, null, prologue);
-			self.materializePendingCallables();
 			return loweredMain;
 		}
 		IRNode lowered = self.statements.lowerBlock(body, variableTypes, callableFlow);
-		self.materializePendingCallables();
 		return lowered;
 	}
 

@@ -24,7 +24,7 @@ import Library.GPU.GPUReadback;
 ///
 /// @example Request a capturable GPU view
 /// ```btrc no-run
-/// import Library.UI.Native.Native;
+/// import Library.UI.Native;
 ///
 /// GUI.initialize();
 /// var view = GUI.createGPUView(true);

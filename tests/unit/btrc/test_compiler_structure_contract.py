@@ -175,6 +175,10 @@ INTENTIONAL_DEFINITION_ONLY_METHODS = frozenset(
         ("TypeIdentity", "symbolComponent"),
         # Called by the stdlib worker pool through IWorkerRequestHandler.
         ("ModuleUnitWorker", "handle"),
+        # Reached through the `!=` operator, which this walk does not count.
+        ("GpuType", "__ne__"),
+        # Exercised by fixtures/GpuCatalogValues.btrc.
+        ("GpuType", "matrixOf"),
     }
 )
 
@@ -963,6 +967,9 @@ def test_only_explicit_external_probes_are_definition_only(environment: Conditio
         for member in declaration.members:
             if type(member).__name__ == "MethodDecl" and member.body is not None:
                 count_callable(member.body, member.params, declaration.name)
+            elif type(member).__name__ == "FieldDecl" and member.initializer is not None:
+                # A field initializer runs in every constructor, so a call in it is a use.
+                count_callable(member.initializer, [], declaration.name)
     for relative in EXPECTED_BTRC_FILES:
         for declaration in _program(relative, environment).declarations:
             if type(declaration).__name__ == "FunctionDecl" and declaration.body is not None:
