@@ -392,16 +392,29 @@ class DeclarationValidator {
 		Node interfaceDeclaration = self.state.interfaces.get(interfaceName);
 		int needed = interfaceDeclaration.genericParams().length;
 		int declared = classDeclaration.genericParams().length;
-		if (declared < needed) {
-			/* `implements` names an interface, never its arguments, so nothing else could bind them. */
-			string count = declared == 0 ? "none" : Strings.fromInt(declared) + " of the " + Strings.fromInt(needed);
-			TypeValidator.fail("Class '" + classDeclaration.name + "' cannot implement generic interface '" + interfaceName + "<" + Strings.join(interfaceDeclaration.genericParams(), ", ") + ">': an interface's type parameters bind to the implementing class's own, in order, and '" + classDeclaration.name + "' declares " + count, classDeclaration);
-		}
 		Map<string, Node> substitutions = {};
-		int typeIndex = 0;
-		while (typeIndex < interfaceDeclaration.genericParams().length && typeIndex < classDeclaration.genericParams().length) {
-			substitutions.put(interfaceDeclaration.genericParams().get(typeIndex), SemanticTypeSystem.primitive(classDeclaration.genericParams().get(typeIndex)));
-			typeIndex = typeIndex + 1;
+		if (declared < needed) {
+			if (interfaceName == "Iterable" && declared == 0 && needed == 1 && self.interfaceMethod(interfaceName, "iterGet") != null) {
+				Node? implGet = self.state.analyzed.classMethod(classDeclaration.name, "iterGet");
+				if (implGet == null) {
+					TypeValidator.fail("Class '" + classDeclaration.name + "' does not implement interface method 'iterGet' from '" + interfaceName + "'", classDeclaration);
+				}
+				Node concreteGet = implGet;
+				if (concreteGet.returnType == null || TypeValidator.scalarVoid(self.types.resolveAliases(concreteGet.returnType))) {
+					TypeValidator.fail("Method '" + classDeclaration.name + ".iterGet' cannot return 'void' when implementing 'Iterable'", concreteGet);
+				}
+				substitutions.put(interfaceDeclaration.genericParams().get(0), concreteGet.returnType);
+			} else {
+				/* `implements` names an interface, never its arguments, so nothing else could bind them. */
+				string count = declared == 0 ? "none" : Strings.fromInt(declared) + " of the " + Strings.fromInt(needed);
+				TypeValidator.fail("Class '" + classDeclaration.name + "' cannot implement generic interface '" + interfaceName + "<" + Strings.join(interfaceDeclaration.genericParams(), ", ") + ">': an interface's type parameters bind to the implementing class's own, in order, and '" + classDeclaration.name + "' declares " + count, classDeclaration);
+			}
+		} else {
+			int typeIndex = 0;
+			while (typeIndex < interfaceDeclaration.genericParams().length && typeIndex < classDeclaration.genericParams().length) {
+				substitutions.put(interfaceDeclaration.genericParams().get(typeIndex), SemanticTypeSystem.primitive(classDeclaration.genericParams().get(typeIndex)));
+				typeIndex = typeIndex + 1;
+			}
 		}
 		if (interfaceDeclaration.parent != null) {
 			self.validateInterfaceRequirements(classDeclaration, interfaceDeclaration.parent, visited);

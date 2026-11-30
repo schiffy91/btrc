@@ -5,9 +5,9 @@
 //! `for item in object`. One that also has `V iterValueAt(int)` supports the
 //! two-variable form, `for key, value in object`, the way `Map` does. The
 //! loop looks for the methods, so declaring `implements Iterable` is
-//! optional; when a generic class declares it, the compiler checks the
-//! method signatures. `implements` takes no type arguments, so a class that
-//! is not generic provides the methods without naming the interface.
+//! optional; both generic classes (binding `T` by position) and non-generic
+//! classes (binding `T` from `iterGet`'s return type) may declare
+//! `implements Iterable`, and the compiler checks the method signatures.
 //!
 //! @example
 //!     import Library.Core.Collections.Iterable;

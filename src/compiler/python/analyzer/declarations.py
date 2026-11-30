@@ -588,23 +588,58 @@ class HierarchyValidator:
             self.context.error(f"Interface '{interface_name}' not found", declaration.line, declaration.col)
             return
         interface = self.index.interface_table[interface_name]
+        substitutions = {}
         if len(class_info.generic_params) < len(interface.generic_params):
-            # `implements` names an interface, never its arguments, so nothing else could bind them.
-            declared = len(class_info.generic_params)
-            self.context.error(
-                f"Class '{declaration.name}' cannot implement generic interface "
-                f"'{interface_name}<{', '.join(interface.generic_params)}>': an interface's type parameters bind "
-                f"to the implementing class's own, in order, and '{declaration.name}' declares "
-                + ("none" if declared == 0 else f"{declared} of the {len(interface.generic_params)}"),
-                declaration.line,
-                declaration.col,
-            )
-            return
-        substitutions = {
-            parameter: TypeExpr(base=class_info.generic_params[index])
-            for index, parameter in enumerate(interface.generic_params)
-            if index < len(class_info.generic_params)
-        }
+            if (
+                interface_name == "Iterable"
+                and len(class_info.generic_params) == 0
+                and len(interface.generic_params) == 1
+                and "iterGet" in interface.methods
+            ):
+                impl_get = class_info.methods.get("iterGet")
+                if impl_get is None:
+                    self.context.error(
+                        f"Class '{declaration.name}' does not implement interface method 'iterGet' from '{interface_name}'",
+                        declaration.line,
+                        declaration.col,
+                    )
+                    return
+                resolved_return = (
+                    self._signature_types.canonical(impl_get.return_type)
+                    if impl_get.return_type is not None
+                    else None
+                )
+                if resolved_return is None or (
+                    resolved_return.base == "void"
+                    and resolved_return.pointer_depth == 0
+                    and not resolved_return.is_array
+                    and not resolved_return.generic_args
+                ):
+                    self.context.error(
+                        f"Method '{declaration.name}.iterGet' cannot return 'void' when implementing 'Iterable'",
+                        getattr(impl_get, "line", declaration.line),
+                        getattr(impl_get, "col", declaration.col),
+                    )
+                    return
+                substitutions = {interface.generic_params[0]: impl_get.return_type}
+            else:
+                # `implements` names an interface, never its arguments, so nothing else could bind them.
+                declared = len(class_info.generic_params)
+                self.context.error(
+                    f"Class '{declaration.name}' cannot implement generic interface "
+                    f"'{interface_name}<{', '.join(interface.generic_params)}>': an interface's type parameters bind "
+                    f"to the implementing class's own, in order, and '{declaration.name}' declares "
+                    + ("none" if declared == 0 else f"{declared} of the {len(interface.generic_params)}"),
+                    declaration.line,
+                    declaration.col,
+                )
+                return
+        else:
+            substitutions = {
+                parameter: TypeExpr(base=class_info.generic_params[index])
+                for index, parameter in enumerate(interface.generic_params)
+                if index < len(class_info.generic_params)
+            }
         for method_name, signature in interface.methods.items():
             if method_name not in class_info.methods:
                 self.context.error(
@@ -613,13 +648,26 @@ class HierarchyValidator:
                     declaration.col,
                 )
                 continue
+            implementation = class_info.methods[method_name]
             self._validate_signature(
                 declaration.name,
-                class_info.methods[method_name],
+                implementation,
                 signature,
                 f"interface '{interface_name}'",
                 substitutions,
             )
+            if getattr(implementation, "access", "public") != "public":
+                self.context.error(
+                    f"Interface method implementation '{declaration.name}.{method_name}' must be public",
+                    getattr(implementation, "line", declaration.line),
+                    getattr(implementation, "col", declaration.col),
+                )
+            if not class_info.is_abstract and getattr(implementation, "is_abstract", False):
+                self.context.error(
+                    f"Concrete class '{declaration.name}' does not implement abstract method '{method_name}'",
+                    declaration.line,
+                    declaration.col,
+                )
 
     def _validate_abstract_parent(self, declaration, class_info) -> None:
         if not class_info.parent or class_info.parent not in self.index.class_table or class_info.is_abstract:

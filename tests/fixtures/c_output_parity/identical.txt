@@ -337,6 +337,7 @@ control_flow/ExceptionsTryInLoop.btrc
 control_flow/ExceptionsTryInWhileLoop.btrc
 control_flow/ForinControl.btrc
 control_flow/ForinCustomIterable.btrc
+control_flow/ForinNonGenericIterable.btrc
 control_flow/ForinShadowedLoopVar.btrc
 control_flow/IfchainLoopControl.btrc
 control_flow/IfchainNoElseFallthrough.btrc

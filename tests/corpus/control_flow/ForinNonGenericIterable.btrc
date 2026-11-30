@@ -1,0 +1,39 @@
+import Library.Core.Collections.Iterable;
+import Library.Testing.Expect;
+
+class Evens implements Iterable {
+	private int count;
+	public Evens(int count) { self.count = count; }
+	public int iterLen() { return self.count; }
+	public int iterGet(int i) { return i * 2; }
+}
+
+class Labels implements Iterable {
+	private int count;
+	public Labels(int count) { self.count = count; }
+	public int iterLen() { return self.count; }
+	public string iterGet(int i) { return f"item-{i}"; }
+}
+
+class SubEvens extends Evens {
+	public SubEvens(int count) { super.Evens(count); }
+}
+
+int main() {
+	int total = 0;
+	for x in Evens(4) { total += x; }
+	Expect.intEq((long long)total, 12LL, "Evens sum");
+
+	string last = "";
+	for s in Labels(3) {
+		if (s == "item-2") { break; }
+		last = s;
+	}
+	Expect.strEq(last, "item-1", "Labels break cleanup");
+
+	int subTotal = 0;
+	for y in SubEvens(3) { subTotal += y; }
+	Expect.intEq((long long)subTotal, 6LL, "SubEvens inherited Iterable");
+	print("PASS: ForinNonGenericIterable");
+	return 0;
+}

@@ -77,3 +77,72 @@ def test_a_generic_interface_needs_the_class_type_parameters_it_binds(
         assert f"cannot implement generic interface '{interface}'" in result.stderr
         assert "type parameters bind to the implementing class's own, in order" in result.stderr
         assert needed in result.stderr
+
+
+def test_non_generic_class_implements_iterable(semantic_btrcc: Path, tmp_path: Path) -> None:
+    source = """
+        #include <assert.h>
+        import Library.Core.Collections.Iterable;
+
+        class Evens implements Iterable {
+            private int count;
+            public Evens(int count) { self.count = count; }
+            public int iterLen() { return self.count; }
+            public int iterGet(int i) { return i * 2; }
+        }
+
+        class Labels implements Iterable {
+            private int count;
+            public Labels(int count) { self.count = count; }
+            public int iterLen() { return self.count; }
+            public string iterGet(int i) { return f"item-{i}"; }
+        }
+
+        class SubEvens extends Evens {
+            public SubEvens(int count) { super.Evens(count); }
+        }
+
+        int main() {
+            int total = 0;
+            for x in Evens(4) { total += x; }
+            assert(total == 12);
+            string last = "";
+            for s in Labels(3) {
+                if (s == "item-2") { break; }
+                last = s;
+            }
+            assert(last == "item-1");
+            int subTotal = 0;
+            for y in SubEvens(3) { subTotal += y; }
+            assert(subTotal == 6);
+            return 0;
+        }
+    """
+    strict_dual_frontend_runtime(semantic_btrcc, tmp_path, source, "non-generic-iterable")
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ("public int iterGet(int i) { return i; }", "iterLen"),
+        ("public int iterLen() { return 1; }", "iterGet"),
+        ("public int iterLen() { return 1; } public void iterGet(int i) {}", "cannot return 'void'"),
+        ('public string iterLen() { return "a"; } public int iterGet(int i) { return i; }', "iterLen"),
+        ("public int iterLen() { return 1; } public int iterGet() { return 0; }", "iterGet"),
+        ("public int iterLen() { return 1; } private int iterGet(int i) { return i; }", "public"),
+        ("public int iterLen() { return 1; } public class int iterGet(int i) { return i; }", "iterGet"),
+    ],
+)
+def test_non_generic_iterable_rejects_bad_contracts(
+    semantic_btrcc: Path, tmp_path: Path, body: str, expected: str
+) -> None:
+    source = f"""
+        import Library.Core.Collections.Iterable;
+        class BadSeq implements Iterable {{
+            {body}
+        }}
+        int main() {{ return 0; }}
+    """
+    for result, _ in compile_both(semantic_btrcc, tmp_path, source):
+        assert result.returncode != 0
+        assert expected in result.stderr
