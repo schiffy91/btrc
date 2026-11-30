@@ -14,4 +14,5 @@
 //!     if (executor.close().kind != BACKGROUND_JOBS_CLOSED) { return 1; }
 
 import Library.System.Concurrency.BackgroundJobExecutor;
+import Library.System.Concurrency.ConcurrentQueue;
 import Library.System.Concurrency.WorkerPools;

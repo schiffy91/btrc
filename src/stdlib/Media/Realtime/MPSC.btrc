@@ -1,0 +1,257 @@
+//! Bounded lock-free multi-producer, single-consumer queues that never lock
+//! or allocate after they are opened.
+//!
+//! Multiple producer threads may push concurrently while one consumer thread
+//! drains values without locks or heap allocation. Uses two bounded
+//! power-of-two `Atomic<uint>` sequence index rings so arbitrary capacities up
+//! to `1u << 29` work cleanly under 32-bit wraparound and `@realtime` rules.
+
+import Library.Media.Realtime.SPSC;
+
+/// The outcome of opening an MPSC queue.
+enum MPSCQueueOpenKind {
+	/// The queue is allocated and empty.
+	MPSC_QUEUE_OPENED = 0,
+	/// The output pointer was null or the value size was 0.
+	MPSC_QUEUE_INVALID_ARGUMENT = 1,
+	/// The capacity was 0 or exceeded `1u << 29`.
+	MPSC_QUEUE_CAPACITY_OUT_OF_RANGE = 2,
+	/// The slots' total size does not fit in a `size_t`.
+	MPSC_QUEUE_SIZE_OVERFLOW = 3,
+	/// An allocation failed.
+	MPSC_QUEUE_OUT_OF_MEMORY = 4
+};
+
+/// The outcome of a realtime borrowed push attempt.
+enum MPSCQueuePushKind {
+	/// The value was copied and published for the consumer.
+	MPSC_PUSH_OK = 0,
+	/// The queue was full at the time of the attempt.
+	MPSC_PUSH_FULL = 1,
+	/// The bounded CAS retry budget was exhausted under heavy producer contention.
+	MPSC_PUSH_CONTENDED = 2,
+	/// The queue or value pointer was null.
+	MPSC_PUSH_INVALID = 3
+};
+
+/// The indexes of the four atomic cursors in `MPSCQueueStorage.cursors`.
+enum MPSCQueueCursor {
+	MPSC_FREE_ENQUEUE = 0,
+	MPSC_FREE_DEQUEUE = 1,
+	MPSC_READY_ENQUEUE = 2,
+	MPSC_READY_DEQUEUE = 3,
+	MPSC_CURSOR_COUNT = 4
+};
+
+/// Opaque storage for one lock-free bounded MPSC queue.
+struct MPSCQueueStorage {
+	unsigned char* values;
+	size_t valueSize;
+	uint capacity;
+	uint ringSize;
+	uint ringMask;
+	Atomic<uint>* freeSeqs;
+	uint* freeSlots;
+	Atomic<uint>* readySeqs;
+	uint* readySlots;
+	Atomic<uint>* cursors;
+};
+
+/// Raw lock-free MPSC queue operations usable from `@realtime` callbacks.
+class MPSCQueues {
+	/// Smallest power of two >= `value`, bounded by `1u << 29`.
+	class uint nextPowerOfTwo(uint value) {
+		uint size = 1u;
+		while (size < value) { size = size << 1u; }
+		return size;
+	}
+
+	/// Allocates an empty MPSC queue holding up to `capacity` POD values of `valueSize` bytes.
+	class MPSCQueueOpenKind tryOpen(uint capacity, size_t valueSize, struct MPSCQueueStorage** output) {
+		if (output == null) { return MPSC_QUEUE_INVALID_ARGUMENT; }
+		*output = null;
+		uint maxCap = 1u << 29u;
+		if (capacity == 0u || capacity > maxCap) { return MPSC_QUEUE_CAPACITY_OUT_OF_RANGE; }
+		if (valueSize == (size_t)0) { return MPSC_QUEUE_INVALID_ARGUMENT; }
+		if ((size_t)capacity > (size_t)(-1) / valueSize) { return MPSC_QUEUE_SIZE_OVERFLOW; }
+
+		uint ringSize = MPSCQueues.nextPowerOfTwo(capacity);
+		struct MPSCQueueStorage* queue = (struct MPSCQueueStorage*)calloc((size_t)1, sizeof(struct MPSCQueueStorage));
+		if (queue == null) { return MPSC_QUEUE_OUT_OF_MEMORY; }
+
+		queue->values = (unsigned char*)calloc((size_t)capacity, valueSize);
+		queue->freeSeqs = (Atomic<uint>*)calloc((size_t)ringSize, sizeof(Atomic<uint>));
+		queue->freeSlots = (uint*)calloc((size_t)ringSize, sizeof(uint));
+		queue->readySeqs = (Atomic<uint>*)calloc((size_t)ringSize, sizeof(Atomic<uint>));
+		queue->readySlots = (uint*)calloc((size_t)ringSize, sizeof(uint));
+		queue->cursors = (Atomic<uint>*)calloc((size_t)MPSC_CURSOR_COUNT, sizeof(Atomic<uint>));
+
+		if (queue->values == null || queue->freeSeqs == null || queue->freeSlots == null || queue->readySeqs == null || queue->readySlots == null || queue->cursors == null) {
+			free(queue->values);
+			free(queue->freeSeqs);
+			free(queue->freeSlots);
+			free(queue->readySeqs);
+			free(queue->readySlots);
+			free(queue->cursors);
+			free(queue);
+			return MPSC_QUEUE_OUT_OF_MEMORY;
+		}
+
+		queue->valueSize = valueSize;
+		queue->capacity = capacity;
+		queue->ringSize = ringSize;
+		queue->ringMask = ringSize - 1u;
+
+		for (uint i = 0u; i < ringSize; i++) {
+			if (i < capacity) {
+				queue->freeSlots[i] = i;
+				queue->freeSeqs[i].init(i + 1u);
+			} else {
+				queue->freeSlots[i] = 0u;
+				queue->freeSeqs[i].init(i);
+			}
+			queue->readySlots[i] = 0u;
+			queue->readySeqs[i].init(i);
+		}
+		queue->cursors[MPSC_FREE_ENQUEUE].init(capacity);
+		queue->cursors[MPSC_FREE_DEQUEUE].init(0u);
+		queue->cursors[MPSC_READY_ENQUEUE].init(0u);
+		queue->cursors[MPSC_READY_DEQUEUE].init(0u);
+		*output = queue;
+		return MPSC_QUEUE_OPENED;
+	}
+
+	/// Realtime bounded-retry push from any producer thread.
+	class @realtime MPSCQueuePushKind tryPushBorrowedStatus(struct MPSCQueueStorage* queue, const void* value) {
+		if (queue == null || value == null) { return MPSC_PUSH_INVALID; }
+		uint mask = queue->ringMask;
+		uint ringSize = queue->ringSize;
+		uint claimedSlot = 0u;
+		bool gotSlot = false;
+		uint maxAttempts = 4096u;
+		for (uint attempt = 0u; attempt < maxAttempts; attempt++) {
+			uint pos = queue->cursors[MPSC_FREE_DEQUEUE].load(MemoryOrder.RELAXED);
+			uint cell = pos & mask;
+			uint seq = queue->freeSeqs[cell].load(MemoryOrder.ACQUIRE);
+			uint expected = pos + 1u;
+			if (seq == expected) {
+				uint expectedPos = pos;
+				if (queue->cursors[MPSC_FREE_DEQUEUE].compareExchangeStrong(&expectedPos, pos + 1u, MemoryOrder.RELAXED, MemoryOrder.RELAXED)) {
+					claimedSlot = queue->freeSlots[cell];
+					queue->freeSeqs[cell].store(pos + ringSize, MemoryOrder.RELEASE);
+					gotSlot = true;
+					break;
+				}
+			} else if ((int)(seq - expected) < 0) {
+				return MPSC_PUSH_FULL;
+			}
+		}
+		if (!gotSlot) { return MPSC_PUSH_CONTENDED; }
+
+		SPSCQueues.copyBytes(queue->values + (size_t)claimedSlot * queue->valueSize, (const unsigned char*)value, queue->valueSize);
+
+		uint readyPos = queue->cursors[MPSC_READY_ENQUEUE].fetchAdd(1u, MemoryOrder.RELAXED);
+		uint readyCell = readyPos & mask;
+		queue->readySlots[readyCell] = claimedSlot;
+		queue->readySeqs[readyCell].store(readyPos + 1u, MemoryOrder.RELEASE);
+		return MPSC_PUSH_OK;
+	}
+
+	/// Realtime boolean wrapper over `tryPushBorrowedStatus`.
+	class @realtime bool tryPushBorrowed(struct MPSCQueueStorage* queue, const void* value) {
+		return MPSCQueues.tryPushBorrowedStatus(queue, value) == MPSC_PUSH_OK;
+	}
+
+	/// Wait-free single-consumer pop usable from `@realtime` callbacks.
+	class @realtime bool tryPopBorrowed(struct MPSCQueueStorage* queue, void* output) {
+		if (queue == null || output == null) { return false; }
+		uint mask = queue->ringMask;
+		uint ringSize = queue->ringSize;
+		uint pos = queue->cursors[MPSC_READY_DEQUEUE].load(MemoryOrder.RELAXED);
+		uint cell = pos & mask;
+		uint seq = queue->readySeqs[cell].load(MemoryOrder.ACQUIRE);
+		if (seq != pos + 1u) { return false; }
+		uint slot = queue->readySlots[cell];
+		SPSCQueues.copyBytes((unsigned char*)output, queue->values + (size_t)slot * queue->valueSize, queue->valueSize);
+		queue->readySeqs[cell].store(pos + ringSize, MemoryOrder.RELEASE);
+		queue->cursors[MPSC_READY_DEQUEUE].store(pos + 1u, MemoryOrder.RELAXED);
+
+		uint freePos = queue->cursors[MPSC_FREE_ENQUEUE].load(MemoryOrder.RELAXED);
+		uint freeCell = freePos & mask;
+		queue->freeSlots[freeCell] = slot;
+		queue->freeSeqs[freeCell].store(freePos + 1u, MemoryOrder.RELEASE);
+		queue->cursors[MPSC_FREE_ENQUEUE].store(freePos + 1u, MemoryOrder.RELAXED);
+		return true;
+	}
+
+	/// Non-realtime count estimate of queued items.
+	class uint approximateLength(struct MPSCQueueStorage* queue) {
+		if (queue == null) { return 0u; }
+		uint enq = queue->cursors[MPSC_READY_ENQUEUE].load(MemoryOrder.ACQUIRE);
+		uint deq = queue->cursors[MPSC_READY_DEQUEUE].load(MemoryOrder.ACQUIRE);
+		uint diff = enq - deq;
+		return diff > queue->capacity ? queue->capacity : diff;
+	}
+
+	/// Frees a queue and nulls the caller's pointer. Call only after all threads finish using it.
+	class void close(struct MPSCQueueStorage** owner) {
+		if (owner == null) { return; }
+		struct MPSCQueueStorage* queue = *owner;
+		if (queue == null) { return; }
+		*owner = null;
+		free(queue->values);
+		free(queue->freeSeqs);
+		free(queue->freeSlots);
+		free(queue->readySeqs);
+		free(queue->readySlots);
+		free(queue->cursors);
+		free(queue);
+	}
+}
+
+/// Managed, typed lock-free bounded multi-producer, single-consumer queue for POD payloads.
+class MPSCQueue<T> {
+	private struct MPSCQueueStorage* storage;
+
+	/// Opens a queue holding up to `capacity` values.
+	public MPSCQueue(uint capacity) {
+		self.storage = null;
+		struct MPSCQueueStorage* storage = null;
+		MPSCQueueOpenKind opened = MPSCQueues.tryOpen(capacity, sizeof(T), &storage);
+		if (opened != MPSC_QUEUE_OPENED) {
+			throw "MPSCQueue open failed";
+		}
+		self.storage = storage;
+	}
+
+	/// Approximate number of items currently queued.
+	public uint length {
+		get { return MPSCQueues.approximateLength(self.storage); }
+	}
+
+	/// Maximum number of items the queue holds, or 0 if closed.
+	public uint capacity() { return self.storage == null ? 0u : self.storage->capacity; }
+
+	/// Lock-free push from any producer thread, retrying on contention until pushed or full.
+	public bool tryPush(T value) {
+		if (self.storage == null) { return false; }
+		while (true) {
+			MPSCQueuePushKind status = MPSCQueues.tryPushBorrowedStatus(self.storage, &value);
+			if (status == MPSC_PUSH_OK) { return true; }
+			if (status == MPSC_PUSH_FULL || status == MPSC_PUSH_INVALID) { return false; }
+		}
+		return false;
+	}
+
+	/// Pops the oldest value into `*output`, returning false when empty or closed.
+	public bool tryPop(T* output) { return MPSCQueues.tryPopBorrowed(self.storage, output); }
+
+	/// Releases queue storage. Call only after all threads have finished using the queue.
+	public void close() {
+		struct MPSCQueueStorage* q = self.storage;
+		self.storage = null;
+		MPSCQueues.close(&q);
+	}
+
+	public void __del__() { self.close(); }
+}

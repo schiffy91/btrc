@@ -1,0 +1,279 @@
+//! Bounded multi-producer, multi-consumer queue supporting arbitrary types `T`,
+//! including managed classes and strings, across all supported platforms.
+
+import Library.Core.Collections.Vector;
+
+/// The outcome of popping from a `ConcurrentQueue<T>`.
+enum ConcurrentQueuePollKind {
+	/// An item was dequeued and is available via `value()`.
+	CONCURRENT_QUEUE_READY = 0,
+	/// The queue was empty (nonblocking `tryPop` only).
+	CONCURRENT_QUEUE_EMPTY = 1,
+	/// The queue has been closed and drained.
+	CONCURRENT_QUEUE_CLOSED = 2
+};
+
+/// Internal boxed slot value so managed objects retain and release cleanly.
+class ConcurrentQueueEntry<T> {
+	/// The stored item.
+	public T value;
+
+	/// Wraps `value` in a queue slot entry.
+	public ConcurrentQueueEntry(T value) { self.value = value; }
+}
+
+/// Typed result of `ConcurrentQueue.tryPop()` or `ConcurrentQueue.awaitPop()`.
+class ConcurrentQueuePoll<T> {
+	/// Whether an item is ready, empty, or the queue is closed.
+	public ConcurrentQueuePollKind kind;
+	private ConcurrentQueueEntry<T>? entry;
+
+	/// Constructs a poll result.
+	public ConcurrentQueuePoll(ConcurrentQueuePollKind kind, ConcurrentQueueEntry<T>? entry) {
+		self.kind = kind;
+		self.entry = entry;
+	}
+
+	/// Returns the dequeued item, throwing when `kind != CONCURRENT_QUEUE_READY`.
+	public T value() {
+		if (self.kind != CONCURRENT_QUEUE_READY || self.entry == null) {
+			throw "ConcurrentQueuePoll has no value";
+		}
+		ConcurrentQueueEntry<T> boxed = self.entry;
+		return boxed.value;
+	}
+}
+
+/// Bounded multi-producer, multi-consumer queue for scalars, structs, strings,
+/// and managed class instances.
+class ConcurrentQueue<T> {
+	private BtrcSyncMutex* mutex;
+	private BtrcSyncCond* notFull;
+	private BtrcSyncCond* notEmpty;
+	private bool mutexReady;
+	private bool notFullReady;
+	private bool notEmptyReady;
+	private Vector<ConcurrentQueueEntry<T>?> slots;
+	private int cap;
+	private int head;
+	private int tail;
+	private int count;
+	private bool closed;
+	private Atomic<bool> retiring;
+	private Atomic<int> activeOps;
+
+	/// Opens a queue with capacity between 1 and 65536.
+	public ConcurrentQueue(int capacity) {
+		if (capacity < 1 || capacity > 65536) {
+			throw "ConcurrentQueue capacity must be 1..65536";
+		}
+		self.mutex = null;
+		self.notFull = null;
+		self.notEmpty = null;
+		self.mutexReady = false;
+		self.notFullReady = false;
+		self.notEmptyReady = false;
+		self.slots = [];
+		self.cap = capacity;
+		self.head = 0;
+		self.tail = 0;
+		self.count = 0;
+		self.closed = false;
+		self.retiring.init(false);
+		self.activeOps.init(0);
+
+		self.mutex = (BtrcSyncMutex*)calloc((size_t)1, sizeof(BtrcSyncMutex));
+		self.notFull = (BtrcSyncCond*)calloc((size_t)1, sizeof(BtrcSyncCond));
+		self.notEmpty = (BtrcSyncCond*)calloc((size_t)1, sizeof(BtrcSyncCond));
+		if (self.mutex == null || self.notFull == null || self.notEmpty == null) {
+			self.destroySync();
+			throw "ConcurrentQueue out of memory";
+		}
+		if (btrcSyncMutexInit(self.mutex) != 0) {
+			self.destroySync();
+			throw "ConcurrentQueue synchronization init failed";
+		}
+		self.mutexReady = true;
+		if (btrcSyncCondInit(self.notFull) != 0) {
+			self.destroySync();
+			throw "ConcurrentQueue synchronization init failed";
+		}
+		self.notFullReady = true;
+		if (btrcSyncCondInit(self.notEmpty) != 0) {
+			self.destroySync();
+			throw "ConcurrentQueue synchronization init failed";
+		}
+		self.notEmptyReady = true;
+		for (int i = 0; i < capacity; i++) { self.slots.push(null); }
+	}
+
+	private void destroySync() {
+		if (self.notEmptyReady && self.notEmpty != null) {
+			btrcSyncCondDestroy(self.notEmpty);
+			self.notEmptyReady = false;
+		}
+		if (self.notFullReady && self.notFull != null) {
+			btrcSyncCondDestroy(self.notFull);
+			self.notFullReady = false;
+		}
+		if (self.mutexReady && self.mutex != null) {
+			btrcSyncMutexDestroy(self.mutex);
+			self.mutexReady = false;
+		}
+		free(self.notEmpty);
+		free(self.notFull);
+		free(self.mutex);
+		self.notEmpty = null;
+		self.notFull = null;
+		self.mutex = null;
+	}
+
+	private bool enterOp() {
+		if (self.retiring.load(MemoryOrder.ACQUIRE)) { return false; }
+		self.activeOps.fetchAdd(1, MemoryOrder.ACQ_REL);
+		if (self.retiring.load(MemoryOrder.ACQUIRE)) {
+			self.activeOps.fetchSub(1, MemoryOrder.ACQ_REL);
+			return false;
+		}
+		return true;
+	}
+
+	private void leaveOp() { self.activeOps.fetchSub(1, MemoryOrder.ACQ_REL); }
+
+	/// Current number of queued items.
+	public int length {
+		get {
+			if (!self.enterOp()) { return 0; }
+			btrcSyncMutexLock(self.mutex);
+			int current = self.count;
+			btrcSyncMutexUnlock(self.mutex);
+			self.leaveOp();
+			return current;
+		}
+	}
+
+	/// Fixed queue capacity.
+	public int capacity() { return self.cap; }
+
+	/// Whether `close()` has been called.
+	public bool isClosed() {
+		if (!self.enterOp()) { return true; }
+		btrcSyncMutexLock(self.mutex);
+		bool state = self.closed;
+		btrcSyncMutexUnlock(self.mutex);
+		self.leaveOp();
+		return state;
+	}
+
+	/// Nonblocking push; returns false if full or closed.
+	public bool tryPush(T item) {
+		if (!self.enterOp()) { return false; }
+		ConcurrentQueueEntry<T> entry = ConcurrentQueueEntry(item);
+		btrcSyncMutexLock(self.mutex);
+		if (self.closed || self.count >= self.cap) {
+			btrcSyncMutexUnlock(self.mutex);
+			self.leaveOp();
+			return false;
+		}
+		self.slots.set(self.tail, entry);
+		self.tail = (self.tail + 1) % self.cap;
+		self.count = self.count + 1;
+		btrcSyncCondSignal(self.notEmpty);
+		btrcSyncMutexUnlock(self.mutex);
+		self.leaveOp();
+		return true;
+	}
+
+	/// Blocking push; waits until space is available or the queue closes.
+	/// Returns false iff the queue is closed.
+	public bool push(T item) {
+		if (!self.enterOp()) { return false; }
+		ConcurrentQueueEntry<T> entry = ConcurrentQueueEntry(item);
+		btrcSyncMutexLock(self.mutex);
+		while (!self.closed && self.count >= self.cap) {
+			btrcSyncCondWait(self.notFull, self.mutex);
+		}
+		if (self.closed) {
+			btrcSyncMutexUnlock(self.mutex);
+			self.leaveOp();
+			return false;
+		}
+		self.slots.set(self.tail, entry);
+		self.tail = (self.tail + 1) % self.cap;
+		self.count = self.count + 1;
+		btrcSyncCondSignal(self.notEmpty);
+		btrcSyncMutexUnlock(self.mutex);
+		self.leaveOp();
+		return true;
+	}
+
+	/// Nonblocking pop.
+	public ConcurrentQueuePoll<T> tryPop() {
+		if (!self.enterOp()) { return ConcurrentQueuePoll(CONCURRENT_QUEUE_CLOSED, null); }
+		btrcSyncMutexLock(self.mutex);
+		if (self.count == 0) {
+			ConcurrentQueuePollKind status = self.closed ? CONCURRENT_QUEUE_CLOSED : CONCURRENT_QUEUE_EMPTY;
+			btrcSyncMutexUnlock(self.mutex);
+			self.leaveOp();
+			return ConcurrentQueuePoll(status, null);
+		}
+		ConcurrentQueueEntry<T>? entry = self.slots.get(self.head);
+		self.slots.set(self.head, null);
+		self.head = (self.head + 1) % self.cap;
+		self.count = self.count - 1;
+		btrcSyncCondSignal(self.notFull);
+		btrcSyncMutexUnlock(self.mutex);
+		self.leaveOp();
+		return ConcurrentQueuePoll(CONCURRENT_QUEUE_READY, entry);
+	}
+
+	/// Blocking pop; returns `CONCURRENT_QUEUE_READY` with an item or
+	/// `CONCURRENT_QUEUE_CLOSED` once closed and drained.
+	public ConcurrentQueuePoll<T> awaitPop() {
+		if (!self.enterOp()) { return ConcurrentQueuePoll(CONCURRENT_QUEUE_CLOSED, null); }
+		btrcSyncMutexLock(self.mutex);
+		while (!self.closed && self.count == 0) {
+			btrcSyncCondWait(self.notEmpty, self.mutex);
+		}
+		if (self.count == 0) {
+			btrcSyncMutexUnlock(self.mutex);
+			self.leaveOp();
+			return ConcurrentQueuePoll(CONCURRENT_QUEUE_CLOSED, null);
+		}
+		ConcurrentQueueEntry<T>? entry = self.slots.get(self.head);
+		self.slots.set(self.head, null);
+		self.head = (self.head + 1) % self.cap;
+		self.count = self.count - 1;
+		btrcSyncCondSignal(self.notFull);
+		btrcSyncMutexUnlock(self.mutex);
+		self.leaveOp();
+		return ConcurrentQueuePoll(CONCURRENT_QUEUE_READY, entry);
+	}
+
+	/// Marks the queue closed, wakes every blocked caller, and clears queued entries.
+	public void close() {
+		if (self.mutex == null || !self.mutexReady) { return; }
+		btrcSyncMutexLock(self.mutex);
+		if (!self.closed) {
+			self.closed = true;
+			btrcSyncCondBroadcast(self.notFull);
+			btrcSyncCondBroadcast(self.notEmpty);
+		}
+		for (int i = 0; i < self.cap; i++) {
+			self.slots.set(i, null);
+		}
+		self.head = 0;
+		self.tail = 0;
+		self.count = 0;
+		btrcSyncMutexUnlock(self.mutex);
+	}
+
+	public void __del__() {
+		self.close();
+		self.retiring.store(true, MemoryOrder.RELEASE);
+		while (self.activeOps.load(MemoryOrder.ACQUIRE) > 0) {
+			btrcSyncThreadYield();
+		}
+		self.destroySync();
+	}
+}

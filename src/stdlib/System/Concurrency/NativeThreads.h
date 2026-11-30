@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <pthread.h>
+#include <sched.h>
 #include <unistd.h>
 
 typedef pthread_mutex_t BtrcSyncMutex;
@@ -50,5 +51,7 @@ static inline int btrcSyncCpuCount(void) {
 	if (online < 1L) { return 1; }
 	return online > 1024L ? 1024 : (int)online;
 }
+
+static inline void btrcSyncThreadYield(void) { (void)sched_yield(); }
 
 #endif

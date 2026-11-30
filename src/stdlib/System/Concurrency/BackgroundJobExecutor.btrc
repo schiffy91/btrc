@@ -1263,20 +1263,38 @@ class BackgroundJobQueue implements INativeWorkerBody {
 ///     if (executor.close().kind != BACKGROUND_JOBS_CLOSED || executor.isOpen()) { return 1; }
 class BackgroundJobExecutor {
 	private BtrcSyncThreadId owner;
+	private bool ownerBound;
 	private BackgroundJobQueue queue;
 	private Vector<NativeWorker> workers;
 	private int closingMode;
 	private bool closed;
 	private bool finishing;
+	private Atomic<bool> retiring;
+	private Atomic<int> activeOps;
 
-	private BackgroundJobExecutor(BackgroundJobQueue queue) {
+	private BackgroundJobExecutor(BackgroundJobQueue queue, bool ownerBound = true) {
 		self.owner = btrcSyncThreadCurrent();
+		self.ownerBound = ownerBound;
 		self.queue = queue;
 		self.workers = [];
 		self.closingMode = -1;
 		self.closed = false;
 		self.finishing = false;
+		self.retiring.init(false);
+		self.activeOps.init(0);
 	}
+
+	private bool enterOp() {
+		if (self.retiring.load(MemoryOrder.ACQUIRE)) { return false; }
+		self.activeOps.fetchAdd(1, MemoryOrder.ACQ_REL);
+		if (self.retiring.load(MemoryOrder.ACQUIRE)) {
+			self.activeOps.fetchSub(1, MemoryOrder.ACQ_REL);
+			return false;
+		}
+		return true;
+	}
+
+	private void leaveOp() { self.activeOps.fetchSub(1, MemoryOrder.ACQ_REL); }
 
 	/// Starts an executor whose owner is the calling thread.
 	///
@@ -1291,13 +1309,22 @@ class BackgroundJobExecutor {
 	/// and "partial worker startup requires close retry" when the workers
 	/// already started could not be stopped
 	class BackgroundJobsOpen open(int workerCount, int capacity) {
+		return BackgroundJobExecutor.openWithPolicy(workerCount, capacity, true);
+	}
+
+	/// Starts a shared executor callable from any thread (multi-producer / multi-consumer).
+	class BackgroundJobsOpen openShared(int workerCount, int capacity) {
+		return BackgroundJobExecutor.openWithPolicy(workerCount, capacity, false);
+	}
+
+	private class BackgroundJobsOpen openWithPolicy(int workerCount, int capacity, bool ownerBound) {
 		if (workerCount <= 0 || workerCount > 16 || capacity <= 0 || capacity > 4096) {
 			return BackgroundJobsOpen.Invalid("worker count must be 1..16 and capacity 1..4096");
 		}
 		BackgroundJobQueue queue = BackgroundJobQueue(capacity);
 		if (queue.status() == QUEUE_INIT_OOM) { return BackgroundJobsOpen.OutOfMemory("background job initialization failed"); }
 		if (queue.status() == QUEUE_INIT_THREAD_FAILED) { return BackgroundJobsOpen.ThreadFailed("background job initialization failed"); }
-		BackgroundJobExecutor executor = BackgroundJobExecutor(queue);
+		BackgroundJobExecutor executor = BackgroundJobExecutor(queue, ownerBound);
 		for (int index = 0; index < workerCount; index++) {
 			NativeWorker worker = NativeWorker();
 			NativeWorkerStartKind started = worker.start(queue);
@@ -1316,7 +1343,40 @@ class BackgroundJobExecutor {
 		return BackgroundJobsOpen.Opened(executor);
 	}
 
-	private bool onOwner() { return btrcSyncThreadEqual(self.owner, btrcSyncThreadCurrent()) != 0; }
+	private bool onOwner() { return !self.ownerBound || btrcSyncThreadEqual(self.owner, btrcSyncThreadCurrent()) != 0; }
+
+	/// Returns a thread-safe producer handle usable from any thread while the executor is open.
+	public BackgroundJobProducer producer() {
+		if (!self.isOpen()) { throw "background job executor is closed"; }
+		return BackgroundJobProducer(self);
+	}
+
+	/// Internal thread-safe submit helper used by `BackgroundJobProducer` from any thread.
+	public BackgroundJobSubmit submitShared(BackgroundJobGeneration generation, BackgroundJobWork work, BackgroundJobAction action) {
+		if (!self.enterOp()) { return BackgroundJobSubmit.Closed("background job executor is closed"); }
+		if (self.closed || self.closingMode >= 0) {
+			self.leaveOp();
+			return BackgroundJobSubmit.Closed("background job executor is closed");
+		}
+		if (generation == null || work == null || action == null) {
+			self.leaveOp();
+			return BackgroundJobSubmit.Invalid("background job submission is incomplete");
+		}
+		BackgroundJobSubmit res = self.queue.submit(generation, work, action);
+		self.leaveOp();
+		return res;
+	}
+
+	/// Internal thread-safe open check for `BackgroundJobProducer`.
+	public bool isOpenShared() { return !self.retiring.load(MemoryOrder.ACQUIRE) && !self.closed && self.closingMode < 0; }
+
+	/// Internal thread-safe outstanding count for `BackgroundJobProducer`.
+	public int outstandingShared() {
+		if (!self.enterOp()) { return 0; }
+		int n = (self.closed || self.closingMode >= 0) ? 0 : self.queue.outstanding();
+		self.leaveOp();
+		return n;
+	}
 
 	/// Whether the executor accepts calls: it is open, not closing, and the
 	/// caller is the owner.
@@ -1470,6 +1530,8 @@ class BackgroundJobExecutor {
 			if (worker.workerFailed()) { workerFailed = true; }
 		}
 		if (!joined) { return BackgroundJobsClose.JoinFailed(0, 0, 0, 0, "background job worker join failed"); }
+		self.retiring.store(true, MemoryOrder.RELEASE);
+		while (self.activeOps.load(MemoryOrder.ACQUIRE) > 0) { btrcSyncThreadYield(); }
 		self.finishing = true;
 		BackgroundJobsClose result = self.queue.finishClose(workerFailed);
 		self.finishing = false;
@@ -1484,5 +1546,27 @@ class BackgroundJobExecutor {
 		if (result.kind != BACKGROUND_JOBS_CLOSED && result.kind != BACKGROUND_JOBS_CLOSE_WORKER_FAILED) {
 			throw "BackgroundJobExecutor destruction did not join workers";
 		}
+	}
+}
+
+/// A thread-safe multi-producer handle bound to a `BackgroundJobExecutor`.
+///
+/// May be cloned or shared across any number of producer threads to submit jobs
+/// while the owner or shared callers drain completions.
+class BackgroundJobProducer {
+	private BackgroundJobExecutor executor;
+
+	/// Creates a producer handle referencing `executor`.
+	public BackgroundJobProducer(BackgroundJobExecutor executor) { self.executor = executor; }
+
+	/// Whether the underlying executor is still accepting submissions.
+	public bool isOpen() { return self.executor.isOpenShared(); }
+
+	/// How many jobs are currently outstanding in the underlying executor.
+	public int outstanding() { return self.executor.outstandingShared(); }
+
+	/// Queues a job from any thread.
+	public BackgroundJobSubmit submit(BackgroundJobGeneration generation, BackgroundJobWork work, BackgroundJobAction action) {
+		return self.executor.submitShared(generation, work, action);
 	}
 }

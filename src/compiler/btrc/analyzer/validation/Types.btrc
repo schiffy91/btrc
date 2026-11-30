@@ -1358,8 +1358,8 @@ class TypeValidator implements IGpuArgumentRules {
 		if (!SemanticTypeSystem.ownedClosureInvokeIsAdmissible(typeExpr, self.state.analyzed, self.state.typeParams)) {
 			TypeValidator.fail("OwnedClosure<Invoke> requires an exact " + "CFunction<Signature> invoke type", site);
 		}
-		if (canonical != null && canonical.base == "SPSCQueue" && canonical.genericArgs().length > 0 && !self.state.typeParams.has(canonical.genericArgs().get(0).base) && !self.realtimePod(canonical.genericArgs().get(0))) {
-			TypeValidator.fail("SPSCQueue<T> payload must be realtime POD without managed ownership", typeExpr.line != 0 ? typeExpr : site);
+		if (canonical != null && (canonical.base == "SPSCQueue" || canonical.base == "MPSCQueue") && canonical.genericArgs().length > 0 && !self.state.typeParams.has(canonical.genericArgs().get(0).base) && !self.realtimePod(canonical.genericArgs().get(0))) {
+			TypeValidator.fail(canonical.base + "<T> payload must be realtime POD without managed ownership", typeExpr.line != 0 ? typeExpr : site);
 		}
 		if (canonical != null && canonical.base == "OwnedBuffer" && canonical.genericArgs().length > 0 && !self.state.typeParams.has(canonical.genericArgs().get(0).base)) {
 			Node payload = canonical.genericArgs().get(0);
