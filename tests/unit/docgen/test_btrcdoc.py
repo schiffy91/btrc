@@ -243,8 +243,21 @@ def test_a_platform_without_a_compilation_target_is_unsupported_and_cannot_be_cl
         tmp_path / "root",
         "//! Sample.\n\n/// One.\n///\n/// @platform web partial Mostly.\nint one() { return 1; }\n",
     )
+    # With the real targets.toml, web has the web-wasm32 compilation target.
+    supported = _run(btrcdoc, "check", "--no-doctests", "--base", root, "--targets", TARGETS, root)
+    assert supported.returncode == 0, supported.stderr
 
-    result = _run(btrcdoc, "check", "--no-doctests", "--base", root, "--targets", TARGETS, root)
+    # With a target table that omits web, claiming web support is rejected.
+    targets_without_web = tmp_path / "targets.toml"
+    targets_without_web.write_text(
+        "".join(
+            line
+            for line in TARGETS.read_text(encoding="utf-8").splitlines(keepends=True)
+            if 'operating_system = "web"' not in line
+        ),
+        encoding="utf-8",
+    )
+    result = _run(btrcdoc, "check", "--no-doctests", "--base", root, "--targets", targets_without_web, root)
 
     assert result.returncode == 1
     assert result.stderr.splitlines() == [
@@ -333,7 +346,7 @@ def test_the_documented_stdlib_package_passes_every_rule_with_its_doctests(
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [
-        "coverage: 26/26 exported symbols documented (100.0%)",
+        "coverage: 30/30 exported symbols documented (100.0%)",
         "doctests: 2/2 passed",
         "btrcdoc: no problems",
     ]
