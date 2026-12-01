@@ -20,13 +20,22 @@ import ../frontend/SourceIo.btrc;
 import ../frontend/Timing.btrc;
 import ../analyzer/Reachability.btrc;
 
-/* Shape compiler IR into and out of plain persisted archive values (the
- * archive-shaping half of StdlibArchiveAdapter in application/pipeline.py;
- * the stdlib archive's own publication and consumption are not ported). */
+/* Shape compiler IR into and out of plain persisted archive values
+ * (mirrors StdlibArchiveAdapter in application/pipeline.py). */
 class StdlibArchiveAdapter {
 	private RuntimeHelperCatalog runtimeCatalog;
+	private IBtrccStdlibArchive? repository;
 
-	public StdlibArchiveAdapter(RuntimeHelperCatalog runtimeCatalog) { self.runtimeCatalog = runtimeCatalog; }
+	public StdlibArchiveAdapter(RuntimeHelperCatalog runtimeCatalog, IBtrccStdlibArchive? repository = null) {
+		self.runtimeCatalog = runtimeCatalog;
+		self.repository = repository;
+	}
+
+	private IBtrccStdlibArchive configured() {
+		IBtrccStdlibArchive? repository = self.repository;
+		if (repository == null) { throw "stdlib archive persistence is not configured"; }
+		return repository;
+	}
 
 	class Vector<string> helperGroupNames() { return ["error_state", "arc_runtime", "string_registry"]; }
 
@@ -395,6 +404,92 @@ class StdlibArchiveAdapter {
 		module.preprocessorDecls = preprocessorDecls;
 		return insertAt + 1;
 	}
+
+	/* Split helper sources between archive-owned definitions and header-local
+	 * inline helpers; appends header declarations in module order and returns
+	 * the names of helpers the archive defines once. */
+	public Vector<string> partitionHelpers(IRModule module, Map<string, bool> archiveHelpers, Vector<string> declarations) {
+		Vector<string> shared = [];
+		for (int index = 0; index < module.helpers.length; index++) {
+			string name = module.runtimeHelperNames.get(index);
+			string source = module.helpers.get(index);
+			if (!archiveHelpers.has(name)) {
+				declarations.push(self.inlineToplevelFunctions(source));
+				continue;
+			}
+			if (StdlibArchiveAdapter.archiveApiNames().contains(name)) {
+				declarations.push(self.deriveArchiveApiDeclarations(source, name));
+				module.helpers.set(index, self.deriveArchiveApiImplementation(source, name));
+			} else {
+				declarations.push(self.deriveSharedDeclarations(source));
+				module.helpers.set(index, self.deriveSharedImplementation(source));
+			}
+			shared.push(name);
+		}
+		return shared;
+	}
+
+	/* Give the stdlib module an archive's linkage and shared runtime state. */
+	private Vector<string> transformModule(IRModule module, Vector<string> declarations) {
+		RuntimeReferenceCollector references = RuntimeReferenceCollector(self.runtimeCatalog);
+		references.requiredBy(module);
+		Map<string, bool> archiveHelpers = self.completeHelpers(module, references.requiredHeaders());
+		Map<string, bool> exports = {};
+		for definition in module.functions {
+			if (definition.name.startsWith("btrc_") || definition.archiveExport) { exports.put(definition.name, true); }
+		}
+		for definition in module.functions {
+			if (definition.isStatic && exports.has(definition.name)) { definition.isStatic = false; }
+		}
+		for declaration in module.functionDecls {
+			if (declaration.isStatic && exports.has(declaration.name)) { declaration.isStatic = false; }
+		}
+		return self.partitionHelpers(module, archiveHelpers, declarations);
+	}
+
+	/* Transform, emit, and publish one precompiled stdlib archive. */
+	public JSONValue publish(string outDir, IRModule module, string stdlibSource, string target) {
+		IBtrccStdlibArchive repository = self.configured();
+		Vector<string> declarations = [];
+		Vector<string> shared = self.transformModule(module, declarations);
+		string header = CEmitter().emitHeader(module, declarations, "BTRC_STDLIB_H", false, false);
+		Vector<string> sharedSources = [];
+		for (int index = 0; index < module.helpers.length; index++) {
+			if (shared.contains(module.runtimeHelperNames.get(index))) { sharedSources.push(module.helpers.get(index)); }
+		}
+		string implementation = CEmitter().emitImpl(module, repository.headerName(), sharedSources, false);
+		return repository.publish(outDir, stdlibSource, header, implementation, self.metadata(module, shared), target);
+	}
+
+	private void rejectUserOverrides(Vector<string> declaredNames, JSONValue manifest) {
+		Map<string, bool> provided = {};
+		for field in ["types", "functions", "global_decl_names"] {
+			JSONValue names = manifest.get(field);
+			for (int index = 0; index < names.length; index++) { provided.put(names.at(index).asString(), true); }
+		}
+		Map<string, bool> conflicts = {};
+		for name in declaredNames {
+			if (provided.has(name)) { conflicts.put(name, true); }
+		}
+		if (conflicts.length == 0) { return; }
+		Vector<string> ordered = conflicts.keys();
+		ordered.sortBy((string left, string right) => Strings.lessThan(left, right));
+		string names = Strings.join(ordered, ", ");
+		throw f"program overrides archive-provided stdlib declarations ({names}); compile without --stdlib";
+	}
+
+	/* Partition `module` against one verified precompiled stdlib archive. */
+	public int consume(IRModule module, Vector<string> declaredNames, string archiveDir, string stdlibSource, string target, Map<string, bool> archiveHelpers) {
+		IBtrccStdlibArchive repository = self.configured();
+		JSONValue manifest = repository.load(archiveDir, stdlibSource, target);
+		self.rejectUserOverrides(declaredNames, manifest);
+		int nextIndex = self.partition(module, manifest, repository.headerName(), -1);
+		for field in ["helpers", "shared_helpers"] {
+			JSONValue names = manifest.get(field);
+			for (int index = 0; index < names.length; index++) { archiveHelpers.put(names.at(index).asString(), true); }
+		}
+		return nextIndex;
+	}
 }
 
 /* Adapt compiler IR to and from persisted user-package archive payloads
@@ -444,24 +539,7 @@ class PackageArchiveAdapter {
 			if (declaration.isStatic && !declaration.isExtern) { declaration.isStatic = false; }
 		}
 
-		Vector<string> shared = [];
-		for (int index = 0; index < module.helpers.length; index++) {
-			string name = module.runtimeHelperNames.get(index);
-			string source = module.helpers.get(index);
-			if (!archiveHelpers.has(name)) {
-				declarations.push(self.stdlibAdapter.inlineToplevelFunctions(source));
-				continue;
-			}
-			if (StdlibArchiveAdapter.archiveApiNames().contains(name)) {
-				declarations.push(self.stdlibAdapter.deriveArchiveApiDeclarations(source, name));
-				module.helpers.set(index, self.stdlibAdapter.deriveArchiveApiImplementation(source, name));
-			} else {
-				declarations.push(self.stdlibAdapter.deriveSharedDeclarations(source));
-				module.helpers.set(index, self.stdlibAdapter.deriveSharedImplementation(source));
-			}
-			shared.push(name);
-		}
-		return shared;
+		return self.stdlibAdapter.partitionHelpers(module, archiveHelpers, declarations);
 	}
 
 	/* Transform, emit, and publish one precompiled user-package archive. */
@@ -554,8 +632,10 @@ class CompilerPipeline {
 	private FeDirectiveCache? directiveCache;
 	private IBtrccArtifactCache? moduleUnitStore = null;
 	private IBtrccPackageArchive? packageArchive = null;
-	/* The package the next compileResolved publishes instead of emitting C. */
+	private IBtrccStdlibArchive? stdlibArchive = null;
+	/* The package or stdlib the next compileResolved publishes instead of emitting C. */
 	private BtrccPackageBuild? pendingPackage = null;
+	private BtrccStdlibBuild? pendingStdlib = null;
 	/* The last resolve's native bindings, read and digested but not imported. */
 	private FeNativeDeclarationImporter? pendingNatives = null;
 	private IWorkerPoolFactory? workerPools = null;
@@ -582,6 +662,9 @@ class CompilerPipeline {
 
 	/* Where package archives persist; null leaves the workflow unconfigured. */
 	public void setPackageArchive(IBtrccPackageArchive? repository) { self.packageArchive = repository; }
+
+	/* Where stdlib archives persist; null leaves the workflow unconfigured. */
+	public void setStdlibArchive(IBtrccStdlibArchive? repository) { self.stdlibArchive = repository; }
 
 	/* Starts module-unit worker processes; null lowers every group here. */
 	public void setWorkerPools(IWorkerPoolFactory? pools) { self.workerPools = pools; }
@@ -760,6 +843,57 @@ class CompilerPipeline {
 		return self.compileResolved(input, options);
 	}
 
+	/* The canonical relaxed stdlib source conditioned for `targetObj`. */
+	private FeResolvedSource resolveCanonicalStdlib(FePackageTarget targetObj, FeResolvedPackages resolvedPackages) {
+		FeConditionalEnvironment environment = self.conditionalEnvironment(resolvedPackages);
+		FeFrontendResolver resolver = FeFrontendResolver(self.grammar, self.stdlib, true, false, resolvedPackages, null, environment);
+		return resolver.resolve("", "<stdlib>");
+	}
+
+	/* Compile and publish the canonical standard library into a linkable
+	 * archive (mirrors CompilationPipeline.build_stdlib_archive). A
+	 * successful result's output is the completion message. */
+	public BtrccCompilationResult buildStdlibArchive(string outDir, string target) {
+		FeCanonicalPath.reset();
+		FePackageTarget targetObj = FePackageTarget.host();
+		if (!target.isEmpty()) {
+			try { targetObj = FePackageTarget.parse(target); }
+			catch (string error) { return self.failure("error: " + error); }
+		} else if (!targetObj.known()) {
+			return self.failure("error: " + FePackageTarget.unknownHostMessage());
+		}
+		Vector<FePackageNode> emptyPackages = [];
+		Vector<FeNativeDeclaration> emptyDecls = [];
+		Map<string, FePackageNode> emptyNodes = {};
+		FeNativeLinkPlan linkPlan = FeNativeLinkPlan(targetObj, emptyPackages, emptyDecls);
+		FeResolvedPackages resolvedPackages = FeResolvedPackages(false, "", "", emptyNodes, linkPlan);
+		FeResolvedSource raw = self.resolveCanonicalStdlib(targetObj, resolvedPackages);
+		string stdlibSource = raw.stdlibSource;
+		if (stdlibSource.trim().isEmpty()) { return self.failure("error: no stdlib sources found"); }
+		Vector<FeLine> emptyUserLines = [];
+		FeResolvedSource resolved = FeResolvedSource("", stdlibSource, stdlibSource, emptyUserLines, raw.dependencies, false, FeSourceText(stdlibSource).lineCount(), "<stdlib>", raw.stdlibSnapshot);
+		Vector<string> emptyInputs = [];
+		BtrccResolvedCompilation input = BtrccResolvedCompilation(resolved, resolvedPackages, "<stdlib>", "", "", emptyInputs);
+		BtrccOptions options = BtrccOptions();
+		options.includeStdlib = false;
+		options.strictImports = false;
+		options.useCache = false;
+		options.runDce = false;
+		options.target = targetObj.label();
+		self.pendingStdlib = BtrccStdlibBuild(outDir, stdlibSource, targetObj.label());
+		return self.compileResolved(input, options);
+	}
+
+	/* The stdlib's archive in place of emitted C. */
+	private BtrccCompilationResult publishStdlibArchive(BtrccStdlibBuild build, IRModule module, RuntimeHelperCatalog runtimeHelpers) {
+		try {
+			StdlibArchiveAdapter(runtimeHelpers, self.stdlibArchive).publish(build.outDir, module, build.stdlibSource, build.target);
+		} catch (string error) {
+			return self.failure("error: " + error);
+		}
+		return BtrccCompilationResult(true, f"Built stdlib archive → {build.outDir}", "", "");
+	}
+
 	/* The package's archive in place of emitted C: the sources that reached
 	 * the compile are digested and the adapter publishes the module. */
 	private BtrccCompilationResult publishPackageArchive(BtrccPackageBuild build, IRModule module, FeResolvedSource resolved, FeResolvedPackages packages, RuntimeHelperCatalog runtimeHelpers) {
@@ -785,10 +919,10 @@ class CompilerPipeline {
 		return BtrccCompilationResult(true, f"Built package archive '{build.packageName}' → {build.outDir}", "", "");
 	}
 
-	/* --package-archive: partition the module against each verified archive in
-	 * order, then drop what only archive-owned code reached. Returns "" or
-	 * the archive failure. */
-	private string consumePackageArchives(IRModule module, Vector<Node> sourceDeclarations, FeResolvedSource resolved, BtrccOptions options, IROptimizer optimizer, RuntimeHelperCatalog runtimeHelpers, string target) {
+	/* --stdlib / --package-archive: partition the module against each verified
+	 * archive in order, then drop what only archive-owned code reached.
+	 * Returns "" or the archive failure. */
+	private string consumeArchives(IRModule module, Vector<Node> sourceDeclarations, FeResolvedSource resolved, FePackageTarget packageTarget, BtrccOptions options, IROptimizer optimizer, RuntimeHelperCatalog runtimeHelpers, string target) {
 		Vector<string> declaredNames = [];
 		Vector<string> declaredFiles = [];
 		for declaration in sourceDeclarations {
@@ -797,19 +931,38 @@ class CompilerPipeline {
 			declaredNames.push(declaration.name);
 			declaredFiles.push(userLine > 0 && userLine <= resolved.userLines.length ? resolved.userLines.get(userLine - 1).sourceFile : "");
 		}
-		PackageArchiveAdapter adapter = PackageArchiveAdapter(self.packageArchive, runtimeHelpers);
 		Map<string, bool> archiveHelpers = {};
 		try {
 			int includeIndex = -1;
-			for archiveDir in options.packageArchives { includeIndex = adapter.consume(module, declaredNames, declaredFiles, archiveDir, target, includeIndex, archiveHelpers); }
+			if (options.stdlibArchiveGiven) {
+				Vector<FePackageNode> emptyPackages = [];
+				Vector<FeNativeDeclaration> emptyDecls = [];
+				Map<string, FePackageNode> emptyNodes = {};
+				FeNativeLinkPlan linkPlan = FeNativeLinkPlan(packageTarget, emptyPackages, emptyDecls);
+				FeResolvedPackages resolvedPackages = FeResolvedPackages(false, "", "", emptyNodes, linkPlan);
+				string stdlibSource = self.resolveCanonicalStdlib(packageTarget, resolvedPackages).stdlibSource;
+				includeIndex = StdlibArchiveAdapter(runtimeHelpers, self.stdlibArchive).consume(module, declaredNames, options.stdlibArchive, stdlibSource, target, archiveHelpers);
+			}
+			if (options.packageArchives.length > 0) {
+				PackageArchiveAdapter adapter = PackageArchiveAdapter(self.packageArchive, runtimeHelpers);
+				for archiveDir in options.packageArchives { includeIndex = adapter.consume(module, declaredNames, declaredFiles, archiveDir, target, includeIndex, archiveHelpers); }
+			}
 		} catch (string error) {
 			return error;
 		}
-		bool hasEntry = false;
-		for definition in module.functions {
-			if (definition.name == "main" || definition.name == "btrc_main") { hasEntry = true; }
+		if (options.packageArchives.length > 0) {
+			bool hasEntry = false;
+			for definition in module.functions {
+				if (definition.name == "main" || definition.name == "btrc_main") { hasEntry = true; }
+			}
+			optimizer.prunePostArchive(module, !(options.runDce && hasEntry), archiveHelpers);
+		} else {
+			RuntimeReferenceCollector references = RuntimeReferenceCollector(runtimeHelpers);
+			references.requiredBy(module);
+			Map<string, bool> keptHelpers = {};
+			for name in module.runtimeHelperNames { keptHelpers.put(name, true); }
+			runtimeHelpers.materializeInto(module, keptHelpers, references.requiredHeaders());
 		}
-		optimizer.prunePostArchive(module, !(options.runDce && hasEntry), archiveHelpers);
 		return "";
 	}
 
@@ -848,10 +1001,12 @@ class CompilerPipeline {
 		string sourcePath = input.sourcePath;
 		BtrccPackageBuild? packageBuild = self.pendingPackage;
 		self.pendingPackage = null;
+		BtrccStdlibBuild? stdlibBuild = self.pendingStdlib;
+		self.pendingStdlib = null;
 		/* A program linked against archives keeps every archive-owned
 		 * definition until the archives take their own, so nothing is pruned
 		 * before the partition and the module is one whole program. */
-		bool usesArchive = options.packageArchives.length > 0;
+		bool usesArchive = options.stdlibArchiveGiven || options.packageArchives.length > 0;
 
 		/* Every later stage reports at combined positions; the diagnostic
 		 * owner maps them back to their own files. */
@@ -1055,14 +1210,15 @@ class CompilerPipeline {
 			}
 		}
 		IROptimizer optimizer = IROptimizer(runtimeHelpers, ErrorEffectAnalysis(self.hostedAbi, runtimeHelpers));
-		optimizer.forArchive = packageBuild != null;
+		optimizer.forArchive = packageBuild != null || stdlibBuild != null;
 		if (usesArchive) { Map<IRNode, string> refs = {}; module.archiveEntryRefs = refs; }
 		if (usesArchive) { optimizer.optimize(module, false); }
 		else { optimizer.optimize(module, options.runDce); }
 		/* The surviving code may name only hosted names its row declares. An
-		 * archive build is checked after the partition instead. */
+		 * archive consumer is checked after the partition instead, and a stdlib
+		 * archive build carries the unpruned stdlib (matching pipeline.py). */
 		string target = packages.linkPlan.target.label();
-		string unavailable = usesArchive ? "" : IROptimizer.unavailableHostedDiagnostic(optimizer.unavailableHostedReferences(module, self.hostedAbi.platformUnavailableNames(target)), target);
+		string unavailable = (usesArchive || stdlibBuild != null) ? "" : IROptimizer.unavailableHostedDiagnostic(optimizer.unavailableHostedReferences(module, self.hostedAbi.platformUnavailableNames(target)), target);
 		BtrccPhaseTimer.mark("optimize");
 		if (!unavailable.isEmpty()) {
 			/* As below: the graphs stay alive until the process exits. */
@@ -1093,7 +1249,7 @@ class CompilerPipeline {
 			return self.errorEffectsDump(module, analyzed, resolved, input, packages);
 		}
 		if (usesArchive) {
-			string archiveFailure = self.consumePackageArchives(module, sourceDeclarations, resolved, options, optimizer, runtimeHelpers, target);
+			string archiveFailure = self.consumeArchives(module, sourceDeclarations, resolved, packages.linkPlan.target, options, optimizer, runtimeHelpers, target);
 			if (archiveFailure.isEmpty()) { archiveFailure = IROptimizer.unavailableHostedDiagnostic(optimizer.unavailableHostedReferences(module, self.hostedAbi.platformUnavailableNames(target)), target); }
 			BtrccPhaseTimer.mark("archive");
 			if (!archiveFailure.isEmpty()) {
@@ -1114,6 +1270,18 @@ class CompilerPipeline {
 			IRModule unit = module.nativeUnits.get(name);
 			if ((unit.language != "objective-c" && unit.language != "c++") || unit.nativeUnits.length > 0) { throw "native adapter must be a standalone Objective-C or C++ unit"; }
 			packages.linkPlan.generatedUnits.push(FeNativeGeneratedUnit(name, unit.language, unit.language == "c++" ? "c++17" : "c11", unit.language == "c++" ? "raii" : "arc", CEmitter().emit(unit)));
+		}
+		if (stdlibBuild != null) {
+			BtrccCompilationResult published = self.publishStdlibArchive(stdlibBuild, module, runtimeHelpers);
+			/* As below: the graphs stay alive until the process exits. */
+			keep program;
+			keep resolved;
+			keep analyzer;
+			keep analyzed;
+			keep lowerer;
+			keep module;
+			BtrccPhaseTimer.print();
+			return published;
 		}
 		if (packageBuild != null) {
 			BtrccCompilationResult published = self.publishPackageArchive(packageBuild, module, resolved, packages, runtimeHelpers);

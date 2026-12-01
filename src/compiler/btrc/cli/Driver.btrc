@@ -193,7 +193,7 @@ class BtrccCommandLine {
 
 	public string argument(int index) { return self.arguments.get(index); }
 
-	public string usage() { return "usage: btrcc [--strict-imports | --relaxed-imports] " + "[--no-stdlib] [--stdlib-strict] [--no-dce] [--no-cache] [--target OS-ARCH[-ENV]] " + "[--emit-link-plan PATH] [--emit-units PREFIX [--module-units [--jobs N]]] [--emit-c | --emit-ir | --emit-optimized-ir | --emit-error-effects | --emit-gpu-ir] [--gpu-unchecked] [--gpu-target LIST] [--gpu-metallib] [--debug] [--package-archive DIR]... [-o PATH] [--] <file.btrc>\n" + "       btrcc --build-package PKG_DIR -o DIR [--target OS-ARCH[-ENV]]\n" + "       btrcc --stdlib-dir\n\n" + "Strict imports are the default; --strict-imports explicitly " + "asserts that mode.\n" + "--relaxed-imports enables legacy implicit cross-file visibility " + "and stdlib composition.\n" + "--no-stdlib composes no stdlib implicitly: no Core prelude in strict mode, " + "no stdlib composition in relaxed mode; explicit imports still resolve.\n" + "--stdlib-strict checks all imported stdlib bodies, including unused functions and methods.\n" + "--emit-gpu-ir prints the canonical GPU IR of the program's entry points and stops.\n" + "--gpu-unchecked lowers no bounds guards in GPU code; out-of-range access is then undefined.\n" + "--gpu-target embeds the shader payloads of a comma-separated subset of msl, spirv, ptx and wgsl, or auto (default: the target platform's backends).\n" + "--gpu-metallib with msl embeds each MSL payload compiled by xcrun metal and metallib.\n" + "--target compiles for one of " + Strings.join(FePackageTarget.labels(), ", ") + " (x64 and arm64 are accepted architecture aliases; default: this host)."; }
+	public string usage() { return "usage: btrcc [--strict-imports | --relaxed-imports] " + "[--no-stdlib] [--stdlib DIR] [--stdlib-strict] [--no-dce] [--no-cache] [--target OS-ARCH[-ENV]] " + "[--emit-link-plan PATH] [--emit-units PREFIX [--module-units [--jobs N]]] [--emit-c | --emit-ir | --emit-optimized-ir | --emit-error-effects | --emit-gpu-ir] [--gpu-unchecked] [--gpu-target LIST] [--gpu-metallib] [--debug] [--package-archive DIR]... [-o PATH] [--] <file.btrc>\n" + "       btrcc --build-stdlib [-o] DIR [--target OS-ARCH[-ENV]]\n" + "       btrcc --build-package PKG_DIR -o DIR [--target OS-ARCH[-ENV]]\n" + "       btrcc --stdlib-dir\n\n" + "Strict imports are the default; --strict-imports explicitly " + "asserts that mode.\n" + "--relaxed-imports enables legacy implicit cross-file visibility " + "and stdlib composition.\n" + "--no-stdlib composes no stdlib implicitly: no Core prelude in strict mode, " + "no stdlib composition in relaxed mode; explicit imports still resolve.\n" + "--build-stdlib compiles the stdlib into a linkable archive (btrc_stdlib.h/.c/.manifest) in DIR and exits.\n" + "--stdlib references a prebuilt stdlib archive in DIR and emits program-only C.\n" + "--stdlib-strict checks all imported stdlib bodies, including unused functions and methods.\n" + "--emit-gpu-ir prints the canonical GPU IR of the program's entry points and stops.\n" + "--gpu-unchecked lowers no bounds guards in GPU code; out-of-range access is then undefined.\n" + "--gpu-target embeds the shader payloads of a comma-separated subset of msl, spirv, ptx and wgsl, or auto (default: the target platform's backends).\n" + "--gpu-metallib with msl embeds each MSL payload compiled by xcrun metal and metallib.\n" + "--target compiles for one of " + Strings.join(FePackageTarget.labels(), ", ") + " (x64 and arm64 are accepted architecture aliases; default: this host)."; }
 
 	/* Select the target after the argument errors and before any input is
 	 * read: the canonical label --target names, else the host's. Returns
@@ -331,6 +331,29 @@ class BtrccCommandLine {
 					return self.invalid(options, "--emit-units requires an output prefix");
 				}
 				options.unitsPrefix = self.arguments.get(index);
+			} else if (option == "--build-stdlib") {
+				if (options.buildStdlibGiven) {
+					return self.invalid(options, "--build-stdlib may be specified only once");
+				}
+				options.buildStdlibGiven = true;
+				if (index + 1 < self.arguments.length && !self.arguments.get(index + 1).startsWith("-")) {
+					index++;
+					string targetDir = self.arguments.get(index);
+					if (targetDir.isEmpty()) {
+						return self.invalid(options, "--build-stdlib requires an archive directory");
+					}
+					options.buildStdlib = targetDir;
+				}
+			} else if (option == "--stdlib") {
+				if (options.stdlibArchiveGiven) {
+					return self.invalid(options, "--stdlib may be specified only once");
+				}
+				index++;
+				if (index >= self.arguments.length || self.arguments.get(index).isEmpty() || self.arguments.get(index).startsWith("-")) {
+					return self.invalid(options, "--stdlib requires an archive directory");
+				}
+				options.stdlibArchiveGiven = true;
+				options.stdlibArchive = self.arguments.get(index);
 			} else if (option == "--build-package") {
 				if (options.buildPackageGiven) {
 					return self.invalid(options, "--build-package may be specified only once");
@@ -393,10 +416,38 @@ class BtrccCommandLine {
 		}
 		/* As in the reference CLI, an IR dump goes to standard output and -o
 		 * is ignored: no C is generated, published or cached. */
-		if (!options.irDump.isEmpty()) { options.outputPath = ""; }
+		if (!options.irDump.isEmpty() && !options.buildStdlibGiven) { options.outputPath = ""; }
+		if (options.stdlibArchiveGiven && !options.includeStdlib) {
+			return self.invalid(options, "--stdlib cannot be combined with --no-stdlib");
+		}
+		if (options.buildStdlibGiven && options.buildPackageGiven) {
+			return self.invalid(options, "--build-stdlib cannot be combined with --build-package");
+		}
+		if (options.buildStdlibGiven && options.stdlibArchiveGiven) {
+			return self.invalid(options, "--build-stdlib cannot be combined with --stdlib");
+		}
+		if (options.buildStdlibGiven && !options.irDump.isEmpty()) {
+			return self.invalid(options, "--build-stdlib cannot be combined with IR dump options");
+		}
 		if (options.showStdlibDirectory) {
 			if (inputIndex >= 0) {
 				return self.invalid(options, "--stdlib-dir does not accept an input file");
+			}
+			return options;
+		}
+		/* As in the reference CLI, a stdlib archive build reads no input file. */
+		if (options.buildStdlibGiven) {
+			if (inputIndex >= 0) {
+				return self.invalid(options, "--build-stdlib does not accept an input file");
+			}
+			if (!options.buildStdlib.isEmpty() && !options.outputPath.isEmpty()) {
+				return self.invalid(options, "--build-stdlib accepts either DIR or -o DIR, not both");
+			}
+			if (options.buildStdlib.isEmpty()) {
+				if (options.outputPath.isEmpty()) {
+					return self.invalid(options, "--build-stdlib requires an archive directory");
+				}
+				options.buildStdlib = options.outputPath;
 			}
 			return options;
 		}
@@ -2108,6 +2159,20 @@ class BtrccDriver {
 		return self.fail("cannot write standard output");
 	}
 
+	private BtrccCompilationResult compileProgram(GrammarInfo grammar, string stdlibDirectory, string source, string sourcePath, BtrccOptions options, IBtrccArtifactCache? cache, FeDirectiveCache? directiveCache, IBtrccPackageArchive? packageArchive, IBtrccStdlibArchive? stdlibArchive) {
+		if (options.stdlibArchiveGiven) {
+			/* A stored generation does not know the archives a compile links. */
+			CompilerPipeline pipeline = CompilerPipeline(grammar, stdlibDirectory, self.sourceFiles, self.nativeHeaderReader, directiveCache);
+			pipeline.setPackageArchive(packageArchive);
+			pipeline.setStdlibArchive(stdlibArchive);
+			pipeline.setWorkerPools(self.workerPools);
+			pipeline.setGpuMetallibCompiler(self.gpuMetallibCompiler);
+			return pipeline.compile(source, sourcePath, options);
+		}
+		Compiler compiler = Compiler(grammar, stdlibDirectory, self.sourceFiles, self.nativeHeaderReader, cache, directiveCache, self.workerPools, packageArchive, self.gpuMetallibCompiler);
+		return compiler.compile(source, sourcePath, options);
+	}
+
 	public int run() {
 		BtrccOptions options = self.commandLine.parse();
 		if (!options.valid) {
@@ -2122,8 +2187,8 @@ class BtrccDriver {
 				fprintf(stderr, "error: %s\n", targetDiagnostic);
 				return 1;
 			}
-			/* A package build embeds the payloads `auto` selects. */
-			string gpuDiagnostic = options.buildPackageGiven ? "" : self.commandLine.selectGpuTarget(options);
+			/* A package or stdlib archive build embeds the payloads `auto` selects. */
+			string gpuDiagnostic = (options.buildPackageGiven || options.buildStdlibGiven) ? "" : self.commandLine.selectGpuTarget(options);
 			if (!gpuDiagnostic.isEmpty()) {
 				fprintf(stderr, "error: %s\n", gpuDiagnostic);
 				return 1;
@@ -2147,10 +2212,28 @@ class BtrccDriver {
 
 		/* Archives carry the compiler build that made them, the identity the
 		 * module cache shares with the reference compiler. */
+		string archiveToolchain = "";
+		if (options.buildPackageGiven || options.packageArchives.length > 0 || options.buildStdlibGiven || options.stdlibArchiveGiven) {
+			string executablePath = runtimePaths.executablePath();
+			archiveToolchain = BtrccCompilerIdentity.resolve(executablePath, self.sourceFiles.binaryIdentity(executablePath), dataPaths.root, self.sourceFiles);
+		}
 		IBtrccPackageArchive? packageArchive = null;
 		if (options.buildPackageGiven || options.packageArchives.length > 0) {
-			string executablePath = runtimePaths.executablePath();
-			packageArchive = PackageArtifactRepository(BtrccArtifactPublisher(), BtrccCompilerIdentity.resolve(executablePath, self.sourceFiles.binaryIdentity(executablePath), dataPaths.root, self.sourceFiles));
+			packageArchive = PackageArtifactRepository(BtrccArtifactPublisher(), archiveToolchain);
+		}
+		IBtrccStdlibArchive? stdlibArchive = null;
+		if (options.buildStdlibGiven || options.stdlibArchiveGiven) {
+			stdlibArchive = StdlibArtifactRepository(BtrccArtifactPublisher(), archiveToolchain);
+		}
+		if (options.buildStdlibGiven) {
+			CompilerPipeline stdlibPipeline = CompilerPipeline(grammar, dataPaths.stdlib, self.sourceFiles, self.nativeHeaderReader, null);
+			stdlibPipeline.setStdlibArchive(stdlibArchive);
+			BtrccCompilationResult built = stdlibPipeline.buildStdlibArchive(options.buildStdlib, options.target);
+			if (!built.success) {
+				fprintf(stderr, "%s\n", built.diagnostic);
+				return 1;
+			}
+			return self.writeLine(built.output);
 		}
 		if (options.buildPackageGiven) {
 			Compiler packageCompiler = Compiler(grammar, dataPaths.stdlib, self.sourceFiles, self.nativeHeaderReader, null, null, self.workerPools, packageArchive);
@@ -2176,8 +2259,7 @@ class BtrccDriver {
 			cache = artifacts;
 			directiveCache = artifacts.directiveCache();
 		}
-		Compiler compiler = Compiler(grammar, dataPaths.stdlib, self.sourceFiles, self.nativeHeaderReader, cache, directiveCache, self.workerPools, packageArchive, self.gpuMetallibCompiler);
-		BtrccCompilationResult result = compiler.compile(source, sourcePath, options);
+		BtrccCompilationResult result = self.compileProgram(grammar, dataPaths.stdlib, source, sourcePath, options, cache, directiveCache, packageArchive, stdlibArchive);
 		if (!result.success) {
 			fprintf(stderr, "%s\n", result.diagnostic);
 			return 1;

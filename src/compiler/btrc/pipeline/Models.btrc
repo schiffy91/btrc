@@ -58,6 +58,30 @@ interface IBtrccPackageArchive {
 	JSONValue load(string archiveDir, string target);
 }
 
+/* Persistence boundary required by the precompiled stdlib archive workflow
+ * (StdlibArchivePort in application/pipeline.py). Manifests and metadata are
+ * JSON objects; a failure is thrown as its message. */
+interface IBtrccStdlibArchive {
+	string headerName();
+	/* Publish one stdlib archive generation and return its authenticated manifest. */
+	JSONValue publish(string outDir, string stdlibSource, string header, string implementation, JSONValue metadata, string target);
+	/* Load and authenticate the stdlib archive in one directory for `stdlibSource` and `target`. */
+	JSONValue load(string stdlibDir, string stdlibSource, string target);
+}
+
+/* One --build-stdlib request between its resolution and its publication. */
+class BtrccStdlibBuild {
+	public string outDir;
+	public string stdlibSource;
+	public string target;
+
+	public BtrccStdlibBuild(string outDir, string stdlibSource, string target) {
+		self.outDir = outDir;
+		self.stdlibSource = stdlibSource;
+		self.target = target;
+	}
+}
+
 /* One --build-package request between its resolution and its publication. */
 class BtrccPackageBuild {
 	public string outDir;
@@ -111,6 +135,12 @@ class BtrccOptions {
 	public string gpuTarget = "auto";
 	public bool gpuMetallib = false;
 	public bool useCache = true;
+	/* --build-stdlib [DIR] (or -o DIR): compile the stdlib into a linkable archive. */
+	public bool buildStdlibGiven = false;
+	public string buildStdlib = "";
+	/* --stdlib DIR: prebuilt stdlib archive this compile links. */
+	public bool stdlibArchiveGiven = false;
+	public string stdlibArchive = "";
 	/* --build-package PKG_DIR: compile that package into the archive -o names. */
 	public bool buildPackageGiven = false;
 	public string buildPackage = "";
