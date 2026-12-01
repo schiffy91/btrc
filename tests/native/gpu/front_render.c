@@ -395,6 +395,70 @@ static void test_surfaces(BtrcGpuDevice* device) {
     printf("PASS surfaces\n");
 }
 
+/* A6 retry regression: rejecting the zero specialization tuple does not poison
+ * the cache; a nonzero draw succeeds, and a later zero draw retries and installs
+ * exactly one more variant. */
+static void test_specialization_retry(BtrcGpuDevice* device) {
+    static const BtrcGpuBindingDescriptor spec_bindings[] = {
+        {"uniforms", 0u, BTRC_GPU_BINDING_UNIFORM_BLOCK, BTRC_GPU_ACCESS_READ, 0u, 0u, 0u, 0u, BTRC_GPU_NO_LENGTH, 16u},
+    };
+    static const uint32_t spec_type[] = {BTRC_GPU_SPECIALIZE_U32};
+    static BtrcGpuShaderDescriptor vertex;
+    static BtrcGpuShaderDescriptor pixel;
+    uint64_t zero = 0u, nonzero_v = 3u, nonzero_p = 5u;
+    unsigned char uniforms[16];
+    BtrcGpuTexture* target = front_new_texture(device, BTRC_GPU_TEXTURE_2D, BTRC_GPU_FORMAT_RGBA8_UNORM, 4u, 4u, 1u, BTRC_GPU_TEXTURE_RENDER_TARGET);
+    BtrcGpuRenderPassDescriptor pass = pass_on(target, NULL);
+    BtrcGpuRenderPipelineDescriptor state;
+    BtrcGpuArguments arguments;
+    BtrcGpuPipeline* pipeline = NULL;
+    BtrcGpuBatch* batch = front_new_batch(device);
+    uint32_t creates = btrc_gpu_fake_call_count("render_pipeline_create");
+    vertex = front_shader(BTRC_GPU_STAGE_VERTEX, "spec_v", spec_bindings, 1u, 16u);
+    pixel = front_shader(BTRC_GPU_STAGE_PIXEL, "spec_p", spec_bindings, 1u, 16u);
+    vertex.specializationTypes = pixel.specializationTypes = spec_type;
+    vertex.specializationCount = pixel.specializationCount = 1u;
+    memset(uniforms, 0, sizeof uniforms);
+    memset(&state, 0, sizeof state);
+    state.vertex = &vertex;
+    state.pixel = &pixel;
+    state.colorTargetCount = 1u;
+    state.colorFormats[0] = BTRC_GPU_FORMAT_RGBA8_UNORM;
+    state.blend[0] = BTRC_GPU_BLEND_PREMULTIPLIED;
+    state.topology = BTRC_GPU_TOPOLOGY_TRIANGLE_LIST;
+    state.cullMode = BTRC_GPU_CULL_BACK;
+    state.frontFace = BTRC_GPU_FRONT_COUNTER_CLOCKWISE;
+    state.sampleCount = 1u;
+    ACCEPTED((pipeline = btrc_gpu_render_pipeline_create(device, &state, &error_)) != NULL);
+    CHECK(btrc_gpu_fake_call_count("render_pipeline_create") == creates);
+    ACCEPTED(btrc_gpu_batch_render_begin(batch, &pass, &error_));
+    arguments = front_arguments(&vertex, &pixel, uniforms, uniforms, NULL, 0u);
+    arguments.specializationCount[0] = arguments.specializationCount[1] = 1u;
+    arguments.specializationValues[0] = &zero;
+    arguments.specializationValues[1] = &zero;
+    btrc_gpu_fake_set_reject_zero_specialization(true);
+    { BtrcGpuError retry_err = {0}; CHECK(!btrc_gpu_batch_draw(batch, pipeline, &arguments, 3u, 1u, 0u, 0u, &retry_err)); CHECK(retry_err.status == BTRC_GPU_SHADER_REJECTED && strstr(retry_err.message, "zero specialization") != NULL); }
+    CHECK(btrc_gpu_fake_call_count("render_pipeline_create") == creates + 1u);
+    arguments.specializationValues[0] = &nonzero_v;
+    arguments.specializationValues[1] = &nonzero_p;
+    ACCEPTED(btrc_gpu_batch_draw(batch, pipeline, &arguments, 3u, 1u, 0u, 0u, &error_));
+    CHECK(btrc_gpu_fake_call_count("render_pipeline_create") == creates + 2u);
+    ACCEPTED(btrc_gpu_batch_draw(batch, pipeline, &arguments, 3u, 1u, 0u, 0u, &error_));
+    CHECK(btrc_gpu_fake_call_count("render_pipeline_create") == creates + 2u);
+    btrc_gpu_fake_set_reject_zero_specialization(false);
+    arguments.specializationValues[0] = &zero;
+    arguments.specializationValues[1] = &zero;
+    ACCEPTED(btrc_gpu_batch_draw(batch, pipeline, &arguments, 3u, 1u, 0u, 0u, &error_));
+    CHECK(btrc_gpu_fake_call_count("render_pipeline_create") == creates + 3u);
+    ACCEPTED(btrc_gpu_batch_draw(batch, pipeline, &arguments, 3u, 1u, 0u, 0u, &error_));
+    CHECK(btrc_gpu_fake_call_count("render_pipeline_create") == creates + 3u);
+    btrc_gpu_batch_render_end(batch);
+    btrc_gpu_batch_discard(batch);
+    btrc_gpu_pipeline_destroy(pipeline);
+    btrc_gpu_texture_destroy(target);
+    printf("PASS specialization retry\n");
+}
+
 /* A compute-only device has no pipelines, passes or surfaces to offer. */
 static void test_without_render(void) {
     int window = 0;
@@ -425,6 +489,8 @@ int main(void) {
     test_render_passes(device);
     btrc_gpu_fake_reset();
     test_draws(device);
+    btrc_gpu_fake_reset();
+    test_specialization_retry(device);
     btrc_gpu_fake_reset();
     test_surfaces(device);
     btrc_gpu_device_close(device);

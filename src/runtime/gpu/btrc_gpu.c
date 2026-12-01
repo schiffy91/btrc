@@ -2533,19 +2533,7 @@ static FrontFusedEntry* front_fused_cache_get_or_create(
     return entry;
 }
 
-bool btrc_gpu_batch_dispatch_fused(
-    BtrcGpuBatch* batchHandle,
-    uint32_t stageCount,
-    const BtrcGpuShaderDescriptor** stages,
-    const BtrcGpuArguments* stageArgs,
-    BtrcGpuTexture* sourceTex,
-    BtrcGpuTexture* destTex,
-    BtrcGpuBuffer* sourceBuf,
-    BtrcGpuBuffer* destBuf,
-    uint32_t widthOrCount,
-    uint32_t height,
-    uint32_t elementByteSize,
-    BtrcGpuError* error) {
+bool btrc_gpu_batch_dispatch_fused( BtrcGpuBatch* batchHandle, uint32_t stageCount, const BtrcGpuShaderDescriptor** stages, const BtrcGpuArguments* stageArgs, BtrcGpuTexture* sourceTex, BtrcGpuTexture* destTex, BtrcGpuBuffer* sourceBuf, BtrcGpuBuffer* destBuf, uint32_t widthOrCount, uint32_t height, uint32_t elementByteSize, BtrcGpuError* error) {
     FrontBatch* batch = (FrontBatch*)batchHandle;
     if (batch == NULL || batch->device == NULL) {
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "fused dispatch requires a live GPU command batch");
@@ -2635,15 +2623,7 @@ bool btrc_gpu_batch_dispatch_fused(
     return ok;
 }
 
-bool btrc_gpu_stage_chain_execute_cpu_float4(
-    uint32_t stageCount,
-    const BtrcGpuShaderDescriptor** stages,
-    const BtrcGpuArguments* stageArgs,
-    const float* srcPixels,
-    float* dstPixels,
-    uint32_t width,
-    uint32_t height,
-    BtrcGpuError* error) {
+bool btrc_gpu_stage_chain_execute_cpu_float4( uint32_t stageCount, const BtrcGpuShaderDescriptor** stages, const BtrcGpuArguments* stageArgs, const float* srcPixels, float* dstPixels, uint32_t width, uint32_t height, BtrcGpuError* error) {
     if (srcPixels == NULL || dstPixels == NULL) {
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "CPU stage chain requires non-null source and destination pixel arrays");
         return false;
@@ -2685,15 +2665,7 @@ bool btrc_gpu_stage_chain_execute_cpu_float4(
     return true;
 }
 
-bool btrc_gpu_stage_chain_execute_cpu_elements(
-    uint32_t stageCount,
-    const BtrcGpuShaderDescriptor** stages,
-    const BtrcGpuArguments* stageArgs,
-    const void* srcData,
-    void* dstData,
-    uint32_t count,
-    uint32_t elementByteSize,
-    BtrcGpuError* error) {
+bool btrc_gpu_stage_chain_execute_cpu_elements( uint32_t stageCount, const BtrcGpuShaderDescriptor** stages, const BtrcGpuArguments* stageArgs, const void* srcData, void* dstData, uint32_t count, uint32_t elementByteSize, BtrcGpuError* error) {
     if (srcData == NULL || dstData == NULL || elementByteSize == 0u || elementByteSize > 256u) {
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "CPU element stage chain requires valid buffers and 1..256 byte elements");
         return false;

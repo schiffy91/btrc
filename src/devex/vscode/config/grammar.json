@@ -175,7 +175,7 @@
       "patterns": [
         {
           "comment": "@gpu and the words the grammar lets follow it",
-          "match": "(@gpu)\\s+(compute|vertex|pixel)\\b",
+          "match": "(@gpu)\\s+(compute|vertex|pixel|stage)\\b",
           "captures": {
             "1": {
               "name": "storage.modifier.annotation.btrc"

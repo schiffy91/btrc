@@ -1573,7 +1573,29 @@ class GpuPtxEmitter {
 		}
 		GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
 		GpuPtxValue first = arguments.get(0);
-		if (name == "dot") {
+		if (name == "pack4x8unorm") {
+			string packed = "";
+			for (int index = 0; index < 4; index++) {
+				string clamped = self.saturate(first.registers.get(index));
+				string scaled = self.op("mul.rn.f32", "f", clamped + ", 0f437f0000");
+				string rounded = self.op("cvt.rni.u32.f32", "r", scaled);
+				if (index == 0) {
+					packed = rounded;
+				} else {
+					string shifted = self.op("shl.b32", "r", rounded + ", " + f"{index * 8}");
+					packed = self.op("or.b32", "r", packed + ", " + shifted);
+				}
+			}
+			result.registers.push(packed);
+		} else if (name == "unpack4x8unorm") {
+			string sourceWord = first.registers.get(0);
+			for (int index = 0; index < 4; index++) {
+				string shifted = index == 0 ? sourceWord : self.op("shr.u32", "r", sourceWord + ", " + f"{index * 8}");
+				string masked = self.op("and.b32", "r", shifted + ", 255");
+				string asFloat = self.op("cvt.rn.f32.u32", "f", masked);
+				result.registers.push(self.op("div.rn.f32", "f", asFloat + ", 0f437f0000"));
+			}
+		} else if (name == "dot") {
 			result.registers.push(self.dot(first.registers, 0, 1, arguments.get(1).registers, 0, first.registers.length));
 		} else if (name == "cross") {
 			Vector<string> a = first.registers;

@@ -95,6 +95,8 @@ class MslEmitter:
         "isInf": "isinf",
         "countOneBits": "popcount",
         "reverseBits": "reverse_bits",
+        "pack4x8unorm": "pack_float_to_unorm4x8",
+        "unpack4x8unorm": "unpack_unorm4x8_to_float",
         "transpose": "transpose",
         "determinant": "determinant",
     }

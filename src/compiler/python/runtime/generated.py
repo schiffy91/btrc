@@ -3430,11 +3430,14 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             'lds of the\n * thread-local record __btrc_tls, and returns; the statement'
             ' after a call that\n * can leave the flag set tests it. This is the only '
             'function that sets the\n * flag. A raise while an error is already pendin'
-            'g is dropped: the first error\n * wins. */\nstatic inline void __btrc_erro'
-            'r_raise(const char* message) {\n    if (__btrc_tls.error_pending) return;'
-            '\n    __btrc_copy_error_message(\n        __btrc_tls.error_msg, sizeof __b'
-            'trc_tls.error_msg,\n        message ? message : "Unknown exception");\n   '
-            ' __btrc_tls.error_pending = 1;\n}'
+            'g is dropped: the first error\n * wins. */\n#ifndef __BTRC_COLD_NOINLINE\n#'
+            'if defined(__GNUC__) || defined(__clang__)\n#define __BTRC_COLD_NOINLINE '
+            '__attribute__((cold, noinline))\n#else\n#define __BTRC_COLD_NOINLINE\n#endi'
+            'f\n#endif\nstatic __BTRC_COLD_NOINLINE void __btrc_error_raise(const char*'
+            ' message) {\n    if (__btrc_tls.error_pending) return;\n    __btrc_copy_er'
+            'ror_message(\n        __btrc_tls.error_msg, sizeof __btrc_tls.error_msg,\n'
+            '        message ? message : "Unknown exception");\n    __btrc_tls.error_p'
+            'ending = 1;\n}'
         ),
         depends_on=('__btrc_tls_state', '__btrc_copy_error_message'),
         required_headers=(),
@@ -3464,11 +3467,13 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         category='errors',
         name='__btrc_error_unhandled',
         c_source=(
-            'static inline _Noreturn void __btrc_error_unhandled(void) {\n    char mes'
-            'sage[sizeof __btrc_tls.error_msg];\n    memcpy(message, __btrc_tls.error_'
-            'msg, sizeof message);\n    __btrc_tls.error_pending = 0;\n    (void)__btrc'
-            '_flush_cycles();\n    fprintf(stderr, "Unhandled exception: %s\\n", messag'
-            'e);\n    exit(1);\n}'
+            '#ifndef __BTRC_COLD_NOINLINE\n#if defined(__GNUC__) || defined(__clang__)'
+            '\n#define __BTRC_COLD_NOINLINE __attribute__((cold, noinline))\n#else\n#def'
+            'ine __BTRC_COLD_NOINLINE\n#endif\n#endif\nstatic __BTRC_COLD_NOINLINE _Nore'
+            'turn void __btrc_error_unhandled(void) {\n    char message[sizeof __btrc_'
+            'tls.error_msg];\n    memcpy(message, __btrc_tls.error_msg, sizeof message'
+            ');\n    __btrc_tls.error_pending = 0;\n    (void)__btrc_flush_cycles();\n  '
+            '  fprintf(stderr, "Unhandled exception: %s\\n", message);\n    exit(1);\n}'
         ),
         depends_on=('__btrc_tls_state', '__btrc_flush_cycles'),
         required_headers=('stdio.h', 'stdlib.h', 'string.h'),
@@ -12702,6 +12707,42 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         realtime_effect='unknown',
         error_effect=('raise',),
     ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_pack4x8unorm_Float4',
+        c_source=(
+            'static inline uint32_t __btrc_gpu_pack4x8unorm_Float4(btrc_Float4 value)'
+            ' {\n    float lanes[4] = { value.x, value.y, value.z, value.w };\n    uint'
+            '32_t packed = 0u;\n    for (int i = 0; i < 4; i++) {\n        float c = la'
+            'nes[i];\n        float clamped = c > 0.0f ? (c < 1.0f ? c : 1.0f) : 0.0f;'
+            '\n        uint32_t byte_val = (uint32_t)floorf(clamped * 255.0f + 0.5f);\n'
+            '        packed |= (byte_val & 0xFFu) << (unsigned)(i * 8);\n    }\n    ret'
+            'urn packed;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('math.h', 'stdint.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='gpu',
+        name='__btrc_gpu_unpack4x8unorm_uint',
+        c_source=(
+            'static inline btrc_Float4 __btrc_gpu_unpack4x8unorm_uint(uint32_t value)'
+            ' {\n    btrc_Float4 result;\n    result.x = (float)(value & 0xFFu) / 255.0'
+            'f;\n    result.y = (float)((value >> 8u) & 0xFFu) / 255.0f;\n    result.z '
+            '= (float)((value >> 16u) & 0xFFu) / 255.0f;\n    result.w = (float)((valu'
+            'e >> 24u) & 0xFFu) / 255.0f;\n    return result;\n}'
+        ),
+        depends_on=('__btrc_gpu_value_types',),
+        required_headers=('stdint.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
 )
 
 INTRINSIC_EFFECT_ROWS: tuple[GeneratedIntrinsicEffectRow, ...] = (
@@ -12833,389 +12874,392 @@ RUNTIME_HEADER = (
     '/struct code, no strings/collections/\n * try-catch) references NONE of t'
     'hese symbols, so its translation unit is fully\n * self-contained and nee'
     'ds nothing from this header beyond the base types.\n */\n#ifndef BTRC_RT_H'
-    '\n#define BTRC_RT_H\n\n/* Feature-test macros must precede every hosted sys'
-    'tem header: even stdint.h\n * may include the platform feature dispatcher'
-    '. */\n#ifndef BTRC_FREESTANDING\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_'
-    'SOURCE\n#endif\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE\n#endif\n#'
-    'endif\n\n/* --- Foundational types (needed by even the pure subset) ------'
-    '------------ */\n#include <stddef.h>   /* size_t, NULL — freestanding-con'
-    'forming per C11 7.19 */\n#include <stdint.h>   /* intN_t        — freesta'
-    'nding-conforming per C11 7.20 */\n#include <stdbool.h>  /* bool/true/fals'
-    'e — a macro header, no libc symbols    */\n#include <stdatomic.h> /* proc'
-    'ess-wide managed-value registries                */\n#include <limits.h> '
-    '  /* implementation-width integer bounds used by helpers   */\n#include <'
-    'float.h>    /* floating-point bounds; also freestanding-conforming    */'
-    '\n\n#ifndef BTRC_FREESTANDING\n/* ========================================='
-    '================================ *\n *  HOSTED DEFAULT — map the runtime '
-    'onto the C standard library.            *\n * ==========================='
-    '============================================== */\n#include <stdio.h>    '
-    '/* printf, fprintf, snprintf, stderr            */\n#include <stdlib.h>  '
-    ' /* malloc, calloc, realloc, free, abort, exit   */\n#include <string.h> '
-    '  /* mem*, str*                                   */\n#include <ctype.h> '
-    '   /* isspace, isdigit, isalpha, tolower, toupper  */\n#include <math.h> '
-    '    /* sqrt, sin, cos, pow, floor, ceil, round, ... */\n#ifdef BTRC_RT_NE'
-    'EDS_PTHREAD\n#include <pthread.h>  /* Thread<T>, Mutex<T>, spawn         '
-    '           */\n#endif\n\n#else\n/* ========================================='
-    '================================ *\n *  FREESTANDING TARGET — you provide'
-    ' every symbol below.                    *\n *                            '
-    '                                               *\n *  This is the core ex'
-    'ternal surface of the btrc runtime. Optional stdlib    *\n *  modules (fi'
-    'lesystem, sockets, native UI, etc.) come through the platform *\n *  head'
-    'er hook below. Anything unreachable can remain unimplemented.        *\n '
-    '* ======================================================================'
-    '=== */\n\n/* One target-owned umbrella header may provide POSIX/native typ'
-    'es, constants,\n * macros, and declarations used by the selected stdlib m'
-    'odules. */\n#ifdef BTRC_RT_PLATFORM_HEADER\n#include BTRC_RT_PLATFORM_HEAD'
-    'ER\n#endif\n\n/* -- Memory ------------------------------------------------'
-    '-------------- *\n *  malloc / calloc / realloc / free\n *  kernel:  kmall'
-    'oc(n, GFP_KERNEL) / kcalloc / krealloc / kfree\n *  Note: malloc must pro'
-    'vide max-align storage; calloc must zero it.         */\nvoid *malloc(siz'
-    'e_t);\nvoid *calloc(size_t, size_t);\nvoid *realloc(void *, size_t);\nvoid '
-    ' free(void *);\n\n/* -- Formatted output ---------------------------------'
-    '------------------- *\n *  print/println -> printf; f-strings & number->s'
-    'tring -> snprintf;\n *  uncaught-error & assert messages -> fprintf(stder'
-    'r, ...).\n *  kernel:  printf->printk; fprintf(stderr,...)->pr_err(...);\n'
-    ' *           snprintf is provided by the kernel as-is.                  '
-    '     */\nint printf(const char *, ...);\nint snprintf(char *, size_t, cons'
-    't char *, ...);\nint fprintf(void *, const char *, ...);   /* stream arg '
-    'is opaque here */\nextern void *stderr;                       /* unused i'
-    'f you remap fprintf */\n\n/* -- Memory & string ops (kernel provides all o'
-    'f these by the same name) - */\nvoid  *memcpy(void *, const void *, size_'
-    't);\nvoid  *memmove(void *, const void *, size_t);\nvoid  *memset(void *, '
-    'int, size_t);\nint    memcmp(const void *, const void *, size_t);\nsize_t '
-    'strlen(const char *);\nint    strcmp(const char *, const char *);\nint    '
-    'strncmp(const char *, const char *, size_t);\nchar  *strcpy(char *, const'
-    ' char *);\nchar  *strncpy(char *, const char *, size_t);\nchar  *strstr(co'
-    'nst char *, const char *);\nchar  *strchr(const char *, int);\nfloat  strt'
-    'of(const char *, char **);\ndouble strtod(const char *, char **);\n\n/* -- '
-    'Character classification (kernel: linux/ctype.h) -------------------- */'
-    '\nint isspace(int);\nint isdigit(int);\nint isalpha(int);\nint tolower(int);'
-    '\nint toupper(int);\n\n/* -- Abnormal termination -------------------------'
-    '----------------------- *\n *  Uncaught btrc errors call exit()/abort().\n'
-    ' *  kernel:  route to BUG()/panic() or a controlled module-unload path. '
-    '     */\n_Noreturn void abort(void);\n_Noreturn void exit(int);\n\n/* -- Flo'
-    'ating-point math (only if the program uses the Math module) ------ *\n * '
-    ' kernel: no libm — supply your own or avoid floating point in-kernel.   '
-    '  */\ndouble sqrt(double);\ndouble pow(double, double);\ndouble sin(double)'
-    ';\ndouble cos(double);\ndouble floor(double);\ndouble ceil(double);\ndouble '
-    'round(double);\ndouble fmod(double, double);\ndouble fabs(double);\n\n/* -- '
-    'Threads (Thread<T>/Mutex<T>) ---------------------------------------- *\n'
-    ' *  Backed by pthreads. A freestanding program using threads must name a'
-    '\n *  compatible shim header, for example:\n *    -DBTRC_RT_PTHREAD_HEADER'
-    '=\'"my_pthread_shim.h"\'\n *  The shim owns pthread_t/pthread_mutex_t and e'
-    'very pthread_* declaration.  */\n#ifdef BTRC_RT_NEEDS_PTHREAD\n#ifndef BTR'
-    'C_RT_PTHREAD_HEADER\n#error "threaded freestanding builds require BTRC_RT'
-    '_PTHREAD_HEADER"\n#endif\n#include BTRC_RT_PTHREAD_HEADER\n#endif\n\n#ifdef B'
-    'TRC_FREESTANDING_IMPL\n/* ==============================================='
-    '========= *\n * REFERENCE RUNTIME — a self-contained core implementation '
-    'with no libc.   *\n * Define BTRC_FREESTANDING_IMPL in exactly one transl'
-    'ation unit.            *\n * Replace BTRC_RT_PUTS/BTRC_RT_TRAP and the bu'
-    'mp allocator for real targets. *\n * Floating formatted-output precision '
-    'is intentionally bounded to 18 digits. *\n * Try/catch and threads intent'
-    'ionally require target-provided shims.         *\n * ===================='
-    '===================================================== */\n#include <stdar'
-    'g.h>   /* freestanding-conforming per C11 7.16 */\n\nvoid *memset(void *de'
-    'st, int value, size_t count) {\n    unsigned char *out = dest;\n    while '
-    '(count-- > 0U) *out++ = (unsigned char)value;\n    return dest;\n}\n\nvoid *'
-    'memcpy(void *dest, const void *source, size_t count) {\n    unsigned char'
-    ' *out = dest;\n    const unsigned char *in = source;\n    while (count-- >'
-    ' 0U) *out++ = *in++;\n    return dest;\n}\n\nvoid *memmove(void *dest, const'
-    ' void *source, size_t count) {\n    unsigned char *out = dest;\n    const '
-    'unsigned char *in = source;\n    uintptr_t out_address = (uintptr_t)dest;'
-    '\n    uintptr_t in_address = (uintptr_t)source;\n    if (out_address <= in'
-    '_address || out_address - in_address >= count) {\n        while (count-- '
-    '> 0U) *out++ = *in++;\n    } else {\n        out += count;\n        in += c'
-    'ount;\n        while (count-- > 0U) *--out = *--in;\n    }\n    return dest'
-    ';\n}\n\nint memcmp(const void *left, const void *right, size_t count) {\n   '
-    ' const unsigned char *a = left;\n    const unsigned char *b = right;\n    '
-    'while (count-- > 0U) {\n        if (*a != *b) return (int)*a - (int)*b;\n '
-    '       a++;\n        b++;\n    }\n    return 0;\n}\n\n#ifndef BTRC_RT_ARENA_BY'
-    'TES\n#define BTRC_RT_ARENA_BYTES (1u << 22)\n#endif\n#define BTRC_RT_ALIGNM'
-    'ENT ((size_t)_Alignof(max_align_t))\n#define BTRC_RT_HEADER_BYTES \\\n    ('
-    '(sizeof(size_t) + BTRC_RT_ALIGNMENT - 1U) / BTRC_RT_ALIGNMENT * BTRC_RT_'
-    'ALIGNMENT)\nstatic union {\n    max_align_t alignment;\n    unsigned char b'
-    'ytes[BTRC_RT_ARENA_BYTES];\n} __btrc_arena;\nstatic size_t __btrc_arena_of'
-    'fset = 0U;\n\nvoid *malloc(size_t size) {\n    if (size > SIZE_MAX - (BTRC_'
-    'RT_ALIGNMENT - 1U)) return (void *)0;\n    size_t aligned = (size + BTRC_'
-    'RT_ALIGNMENT - 1U)\n        / BTRC_RT_ALIGNMENT * BTRC_RT_ALIGNMENT;\n    '
-    'if (aligned > SIZE_MAX - BTRC_RT_HEADER_BYTES) return (void *)0;\n    siz'
-    'e_t total = BTRC_RT_HEADER_BYTES + aligned;\n    if (total > sizeof __btr'
-    'c_arena.bytes - __btrc_arena_offset) return (void *)0;\n    unsigned char'
-    ' *block = __btrc_arena.bytes + __btrc_arena_offset;\n    __btrc_arena_off'
-    'set += total;\n    memcpy(block, &size, sizeof size);\n    return block + '
-    'BTRC_RT_HEADER_BYTES;\n}\n\nvoid free(void *pointer) { (void)pointer; }\n\nvo'
-    'id *calloc(size_t count, size_t size) {\n    if (size != 0U && count > SI'
-    'ZE_MAX / size) return (void *)0;\n    size_t total = count * size;\n    vo'
-    'id *result = malloc(total);\n    if (result) memset(result, 0, total);\n  '
-    '  return result;\n}\n\nvoid *realloc(void *pointer, size_t size) {\n    if ('
-    '!pointer) return malloc(size);\n    size_t old_size = 0U;\n    memcpy(&old'
-    '_size, (unsigned char *)pointer - BTRC_RT_HEADER_BYTES, sizeof old_size)'
-    ';\n    void *result = malloc(size);\n    if (result) memcpy(result, pointe'
-    'r, old_size < size ? old_size : size);\n    return result;\n}\n\nsize_t strl'
-    'en(const char *value) {\n    const char *end = value;\n    while (*end) en'
-    'd++;\n    return (size_t)(end - value);\n}\n\nint strcmp(const char *left, c'
-    'onst char *right) {\n    while (*left && *left == *right) { left++; right'
-    '++; }\n    return (int)(unsigned char)*left - (int)(unsigned char)*right;'
-    '\n}\n\nint strncmp(const char *left, const char *right, size_t count) {\n   '
-    ' while (count > 0U && *left && *left == *right) { left++; right++; count'
-    '--; }\n    return count ? (int)(unsigned char)*left - (int)(unsigned char'
-    ')*right : 0;\n}\n\nchar *strcpy(char *dest, const char *source) {\n    char '
-    "*result = dest;\n    while ((*dest++ = *source++) != '\\0') {}\n    return "
-    'result;\n}\n\nchar *strncpy(char *dest, const char *source, size_t count) {'
-    "\n    size_t index = 0U;\n    while (index < count && source[index] != '\\0"
-    "') {\n        dest[index] = source[index];\n        index++;\n    }\n    whi"
-    "le (index < count) dest[index++] = '\\0';\n    return dest;\n}\n\nchar *strch"
-    'r(const char *value, int needle) {\n    do {\n        if (*value == (char)'
-    "needle) return (char *)value;\n    } while (*value++ != '\\0');\n    return"
-    ' (char *)0;\n}\n\nchar *strstr(const char *haystack, const char *needle) {\n'
-    '    if (!*needle) return (char *)haystack;\n    for (; *haystack; haystac'
-    'k++) {\n        const char *left = haystack;\n        const char *right = '
-    'needle;\n        while (*left && *right && *left == *right) { left++; rig'
-    'ht++; }\n        if (!*right) return (char *)haystack;\n    }\n    return ('
-    "char *)0;\n}\n\nint isspace(int value) {\n    return value == ' ' || value ="
-    "= '\\t' || value == '\\n'\n        || value == '\\r' || value == '\\v' || val"
-    "ue == '\\f';\n}\nint isdigit(int value) { return value >= '0' && value <= '"
-    "9'; }\nint isalpha(int value) {\n    return (value >= 'a' && value <= 'z')"
-    " || (value >= 'A' && value <= 'Z');\n}\nint tolower(int value) { return va"
-    "lue >= 'A' && value <= 'Z' ? value + 32 : value; }\nint toupper(int value"
-    ") { return value >= 'a' && value <= 'z' ? value - 32 : value; }\n\nstatic "
-    'long double __btrc_rt_parse_real(const char *text, char **end_pointer) {'
-    '\n    const char *start = text;\n    while (isspace((unsigned char)*text))'
-    " text++;\n    bool negative = false;\n    if (*text == '-' || *text == '+'"
-    ") { negative = *text == '-'; text++; }\n    long double value = 0.0L;\n   "
-    ' bool any = false;\n    while (isdigit((unsigned char)*text)) {\n        u'
-    "nsigned int digit = (unsigned int)(*text++ - '0');\n        any = true;\n "
-    '       value = value > (LDBL_MAX - (long double)digit) / 10.0L\n         '
-    '   ? LDBL_MAX : value * 10.0L + (long double)digit;\n    }\n    if (*text '
-    "== '.') {\n        const char *fraction_start = text++;\n        long doub"
-    'le scale = 0.1L;\n        while (isdigit((unsigned char)*text)) {\n       '
-    "     unsigned int digit = (unsigned int)(*text++ - '0');\n            any"
-    ' = true;\n            if (value < LDBL_MAX) value += (long double)digit *'
-    ' scale;\n            scale /= 10.0L;\n        }\n        if (!any) text = f'
-    "raction_start;\n    }\n    if (any && (*text == 'e' || *text == 'E')) {\n  "
-    '      const char *exponent_start = text++;\n        bool exponent_negativ'
-    "e = false;\n        if (*text == '-' || *text == '+') {\n            expon"
-    "ent_negative = *text == '-';\n            text++;\n        }\n        int e"
-    'xponent = 0;\n        bool exponent_any = false;\n        while (isdigit(('
-    'unsigned char)*text)) {\n            exponent_any = true;\n            if '
-    "(exponent <= 999) exponent = exponent * 10 + (*text - '0');\n            "
-    'else exponent = 10000;\n            text++;\n        }\n        if (!expone'
-    'nt_any) text = exponent_start;\n        else if (exponent_negative) while'
-    ' (exponent-- > 0 && value != 0.0L) value /= 10.0L;\n        else while (e'
-    'xponent-- > 0 && value < LDBL_MAX) {\n            value = value > LDBL_MA'
-    'X / 10.0L ? LDBL_MAX : value * 10.0L;\n        }\n    }\n    if (end_pointe'
-    'r) *end_pointer = (char *)(any ? text : start);\n    if (!any) return 0.0'
-    'L;\n    return negative ? -value : value;\n}\n\nfloat strtof(const char *tex'
-    't, char **end_pointer) {\n    return (float)__btrc_rt_parse_real(text, en'
-    'd_pointer);\n}\ndouble strtod(const char *text, char **end_pointer) {\n    '
-    'return (double)__btrc_rt_parse_real(text, end_pointer);\n}\n\n#ifndef BTRC_'
-    'RT_PUTS\nvoid __btrc_rt_puts(const char *text, size_t length) { (void)tex'
-    't; (void)length; }\n#define BTRC_RT_PUTS __btrc_rt_puts\n#endif\n#ifndef BT'
-    'RC_RT_TRAP\n_Noreturn void __btrc_rt_trap(void) { for (;;) {} }\n#define B'
-    'TRC_RT_TRAP __btrc_rt_trap\n#endif\n_Noreturn void abort(void) { BTRC_RT_T'
-    'RAP(); for (;;) {} }\n_Noreturn void exit(int code) { (void)code; BTRC_RT'
-    '_TRAP(); for (;;) {} }\nvoid *stderr = (void *)0;\n\ntypedef struct {\n    c'
-    'har *out;\n    size_t cap;\n    size_t pos;\n} __btrc_rt_sink;\n\nstatic void'
-    ' __btrc_rt_put(__btrc_rt_sink *sink, char value) {\n    if (sink->out && '
-    'sink->pos + 1U < sink->cap) sink->out[sink->pos] = value;\n    sink->pos+'
-    '+;\n}\n\nstatic void __btrc_rt_pad(__btrc_rt_sink *sink, char value, int co'
-    'unt) {\n    while (count-- > 0) __btrc_rt_put(sink, value);\n}\n\nstatic int'
-    ' __btrc_rt_digits(\n        char *reversed, uintmax_t value, unsigned int'
-    ' base, bool upper) {\n    const char *alphabet = upper\n        ? "0123456'
-    '789ABCDEFGHIJKLMNOPQRSTUVWXYZ"\n        : "0123456789abcdefghijklmnopqrst'
-    'uvwxyz";\n    int length = 0;\n    do {\n        reversed[length++] = alpha'
-    'bet[value % base];\n        value /= base;\n    } while (value != 0U);\n   '
-    ' return length;\n}\n\nstatic void __btrc_rt_emit_integer(\n        __btrc_rt'
-    '_sink *sink, uintmax_t value, bool negative,\n        unsigned int base, '
-    'bool upper, bool alternate, int width,\n        int precision, bool zero,'
-    ' bool left, bool plus, bool space) {\n    char reversed[sizeof(uintmax_t)'
-    ' * CHAR_BIT + 1U];\n    int digits = value == 0U && precision == 0\n      '
-    '  ? 0 : __btrc_rt_digits(reversed, value, base, upper);\n    char sign = '
-    "negative ? '-' : plus ? '+' : space ? ' ' : '\\0';\n    const char *prefix"
-    ' = "";\n    int prefix_length = sign ? 1 : 0;\n    if (alternate && value '
-    '!= 0U && base == 16U) {\n        prefix = upper ? "0X" : "0x";\n        pr'
-    'efix_length += 2;\n    } else if (alternate && base == 8U && (digits == 0'
-    ' || reversed[digits - 1] != \'0\')) {\n        prefix = "0";\n        prefix'
-    '_length += 1;\n    }\n    int leading_zeroes = precision > digits ? precis'
-    'ion - digits : 0;\n    int padding = width - prefix_length - leading_zero'
-    'es - digits;\n    if (!left && (!zero || precision >= 0)) __btrc_rt_pad(s'
-    "ink, ' ', padding);\n    if (sign) __btrc_rt_put(sink, sign);\n    while ("
-    '*prefix) __btrc_rt_put(sink, *prefix++);\n    if (!left && zero && precis'
-    "ion < 0) __btrc_rt_pad(sink, '0', padding);\n    __btrc_rt_pad(sink, '0',"
-    ' leading_zeroes);\n    while (digits-- > 0) __btrc_rt_put(sink, reversed['
-    "digits]);\n    if (left) __btrc_rt_pad(sink, ' ', padding);\n}\n\n\nstatic in"
-    't __btrc_rt_normalize(long double *value) {\n    int exponent = 0;\n    if'
-    ' (*value == 0.0L) return 0;\n    while (*value >= 10.0L) { *value /= 10.0'
-    'L; exponent++; }\n    while (*value < 1.0L) { *value *= 10.0L; exponent--'
-    '; }\n    return exponent;\n}\n\nstatic int __btrc_rt_next_digit(long double '
-    '*value) {\n    int digit = (int)*value;\n    if (digit < 0) digit = 0;\n   '
-    ' if (digit > 9) digit = 9;\n    *value = (*value - (long double)digit) * '
-    '10.0L;\n    if (*value < 0.0L) *value = 0.0L;\n    return digit;\n}\n\nstatic'
-    ' void __btrc_rt_emit_exponent(\n        __btrc_rt_sink *sink, int exponen'
-    't, bool upper) {\n    char reversed[16];\n    int length;\n    __btrc_rt_pu'
-    "t(sink, upper ? 'E' : 'e');\n    if (exponent < 0) { __btrc_rt_put(sink, "
-    "'-'); exponent = -exponent; }\n    else __btrc_rt_put(sink, '+');\n    len"
-    'gth = __btrc_rt_digits(reversed, (uintmax_t)exponent, 10U, false);\n    i'
-    "f (length < 2) __btrc_rt_put(sink, '0');\n    while (length-- > 0) __btrc"
-    '_rt_put(sink, reversed[length]);\n}\n\nstatic void __btrc_rt_emit_fixed_bod'
-    'y(\n        __btrc_rt_sink *sink, long double value, int precision) {\n   '
-    ' long double rounding = 0.5L;\n    for (int i = 0; i < precision; ++i) ro'
-    'unding /= 10.0L;\n    long double rounded = value + rounding;\n    if (rou'
-    'nded != 0.0L && rounded + rounded == rounded) rounded = value;\n    value'
-    ' = rounded;\n    int exponent = __btrc_rt_normalize(&value);\n    if (roun'
-    "ded == 0.0L || exponent < 0) {\n        __btrc_rt_put(sink, '0');\n    } e"
-    'lse {\n        for (int place = exponent; place >= 0; --place)\n          '
-    "  __btrc_rt_put(sink, (char)('0' + __btrc_rt_next_digit(&value)));\n    }"
-    "\n    if (precision <= 0) return;\n    __btrc_rt_put(sink, '.');\n    for ("
-    'int place = -1; place >= -precision; --place) {\n        int digit = plac'
-    'e > exponent || rounded == 0.0L\n            ? 0 : __btrc_rt_next_digit(&'
-    "value);\n        __btrc_rt_put(sink, (char)('0' + digit));\n    }\n}\n\nstati"
-    'c int __btrc_rt_significant_digits(\n        long double *value, int coun'
-    't, unsigned char *digits) {\n    if (*value == 0.0L) {\n        for (int i'
-    ' = 0; i < count; ++i) digits[i] = 0U;\n        return 0;\n    }\n    int ex'
-    'ponent = __btrc_rt_normalize(value);\n    long double rounding = 0.5L;\n  '
-    '  for (int i = 1; i < count; ++i) rounding /= 10.0L;\n    *value += round'
-    'ing;\n    if (*value >= 10.0L) { *value /= 10.0L; exponent++; }\n    for ('
-    'int i = 0; i < count; ++i)\n        digits[i] = (unsigned char)__btrc_rt_'
-    'next_digit(value);\n    return exponent;\n}\n\nstatic void __btrc_rt_emit_sc'
-    'ientific_body(\n        __btrc_rt_sink *sink, long double value, int prec'
-    'ision, bool upper) {\n    unsigned char digits[20];\n    int count = preci'
-    'sion + 1;\n    int exponent = __btrc_rt_significant_digits(&value, count,'
-    " digits);\n    __btrc_rt_put(sink, (char)('0' + digits[0]));\n    if (prec"
-    "ision > 0) {\n        __btrc_rt_put(sink, '.');\n        for (int i = 1; i"
-    " < count; ++i)\n            __btrc_rt_put(sink, (char)('0' + digits[i]));"
-    '\n    }\n    __btrc_rt_emit_exponent(sink, exponent, upper);\n}\n\nstatic voi'
-    'd __btrc_rt_emit_general_body(\n        __btrc_rt_sink *sink, long double'
-    ' value, int precision,\n        bool upper, bool alternate) {\n    unsigne'
-    'd char digits[18];\n    int exponent = __btrc_rt_significant_digits(&valu'
-    'e, precision, digits);\n    int last = precision - 1;\n    if (!alternate)'
-    ' while (last >= 0 && digits[last] == 0) last--;\n    if (last < 0) { __bt'
-    "rc_rt_put(sink, '0'); return; }\n    if (exponent < -4 || exponent >= pre"
-    "cision) {\n        __btrc_rt_put(sink, (char)('0' + digits[0]));\n        "
-    "if (last > 0 || alternate) {\n            __btrc_rt_put(sink, '.');\n     "
-    '       for (int i = 1; i <= last; ++i)\n                __btrc_rt_put(sin'
-    "k, (char)('0' + digits[i]));\n        }\n        __btrc_rt_emit_exponent(s"
-    'ink, exponent, upper);\n        return;\n    }\n    if (exponent < 0) {\n   '
-    "     __btrc_rt_put(sink, '0');\n        __btrc_rt_put(sink, '.');\n       "
-    " for (int place = -1; place > exponent; --place) __btrc_rt_put(sink, '0'"
-    ');\n        for (int i = 0; i <= last; ++i)\n            __btrc_rt_put(sin'
-    "k, (char)('0' + digits[i]));\n        return;\n    }\n    for (int place = "
-    '0; place <= exponent; ++place) {\n        int digit = place < precision ?'
-    " digits[place] : 0;\n        __btrc_rt_put(sink, (char)('0' + digit));\n  "
-    '  }\n    if (last > exponent || alternate) {\n        __btrc_rt_put(sink, '
-    "'.');\n        for (int i = exponent + 1; i <= last; ++i)\n            __b"
-    "trc_rt_put(sink, (char)('0' + digits[i]));\n    }\n}\n\nstatic void __btrc_r"
-    't_emit_real_body(\n        __btrc_rt_sink *sink, long double value, char '
-    'spec,\n        int precision, bool alternate) {\n    bool upper = spec == '
-    "'F' || spec == 'E' || spec == 'G';\n    char lower = upper ? (char)(spec "
-    "+ ('a' - 'A')) : spec;\n    if (value != value) {\n        const char *wor"
-    'd = upper ? "NAN" : "nan";\n        while (*word) __btrc_rt_put(sink, *wo'
-    'rd++);\n    } else if (value != 0.0L && value + value == value) {\n       '
-    ' const char *word = upper ? "INF" : "inf";\n        while (*word) __btrc_'
-    "rt_put(sink, *word++);\n    } else if (lower == 'f') {\n        __btrc_rt_"
-    "emit_fixed_body(sink, value, precision);\n    } else if (lower == 'e') {\n"
-    '        __btrc_rt_emit_scientific_body(sink, value, precision, upper);\n '
-    '   } else {\n        __btrc_rt_emit_general_body(sink, value, precision, '
-    'upper, alternate);\n    }\n}\n\nstatic void __btrc_rt_emit_real(\n        __b'
-    'trc_rt_sink *sink, long double value, char spec, int width,\n        int '
-    'precision, bool zero, bool left, bool plus, bool space,\n        bool alt'
-    'ernate) {\n    bool negative = value < 0.0L;\n    if (negative) value = -v'
-    "alue;\n    char sign = negative ? '-' : plus ? '+' : space ? ' ' : '\\0';\n"
-    '    __btrc_rt_sink count = {0};\n    __btrc_rt_emit_real_body(&count, val'
-    'ue, spec, precision, alternate);\n    int padding = width - (int)count.po'
-    "s - (sign ? 1 : 0);\n    if (!left && !zero) __btrc_rt_pad(sink, ' ', pad"
-    'ding);\n    if (sign) __btrc_rt_put(sink, sign);\n    if (!left && zero) _'
-    "_btrc_rt_pad(sink, '0', padding);\n    __btrc_rt_emit_real_body(sink, val"
-    "ue, spec, precision, alternate);\n    if (left) __btrc_rt_pad(sink, ' ', "
-    'padding);\n}\n\nstatic size_t __btrc_fmt(char *out, size_t cap, const char '
-    '*fmt, va_list ap) {\n    __btrc_rt_sink sink = {out, cap, 0U};\n    while '
-    "(*fmt) {\n        if (*fmt != '%') { __btrc_rt_put(&sink, *fmt++); contin"
-    'ue; }\n        fmt++;\n        bool left = false, plus = false, space = fa'
-    'lse, alternate = false, zero = false;\n        bool flags = true;\n       '
-    " while (flags) {\n            switch (*fmt) {\n            case '-': left "
-    "= true; fmt++; break;\n            case '+': plus = true; fmt++; break;\n "
-    "           case ' ': space = true; fmt++; break;\n            case '#': a"
-    "lternate = true; fmt++; break;\n            case '0': zero = true; fmt++;"
-    ' break;\n            default: flags = false; break;\n            }\n       '
-    " }\n        int width = 0;\n        if (*fmt == '*') {\n            width ="
-    ' va_arg(ap, int);\n            fmt++;\n            if (width < 0) {\n      '
-    '          left = true;\n                width = width == INT_MIN ? INT_MA'
-    "X : -width;\n            }\n        }\n        else while (*fmt >= '0' && *"
-    "fmt <= '9') {\n            if (width <= (INT_MAX - 9) / 10) width = width"
-    " * 10 + (*fmt - '0');\n            fmt++;\n        }\n        int precision"
-    " = -1;\n        if (*fmt == '.') {\n            fmt++; precision = 0;\n    "
-    "        if (*fmt == '*') { precision = va_arg(ap, int); fmt++; }\n       "
-    "     else while (*fmt >= '0' && *fmt <= '9') {\n                if (preci"
-    "sion <= (INT_MAX - 9) / 10) precision = precision * 10 + (*fmt - '0');\n "
-    '               fmt++;\n            }\n            if (precision < 0) preci'
-    "sion = -1;\n        }\n        int length = 0;\n        if (*fmt == 'h') { "
-    "fmt++; length = *fmt == 'h' ? (fmt++, -2) : -1; }\n        else if (*fmt "
-    "== 'l') { fmt++; length = *fmt == 'l' ? (fmt++, 2) : 1; }\n        else i"
-    "f (*fmt == 'j') { fmt++; length = 3; }\n        else if (*fmt == 'z') { f"
-    "mt++; length = 4; }\n        else if (*fmt == 't') { fmt++; length = 5; }"
-    "\n        else if (*fmt == 'L') { fmt++; length = 6; }\n        char spec "
-    "= *fmt;\n        if (!spec) break;\n        fmt++;\n        if (spec == 'd'"
-    " || spec == 'i') {\n            intmax_t signed_value = length == 1 ? (in"
-    'tmax_t)va_arg(ap, long)\n                : length == 2 ? (intmax_t)va_arg'
-    '(ap, long long)\n                : length == 3 ? va_arg(ap, intmax_t)\n   '
-    '             : length == 4 || length == 5 ? (intmax_t)va_arg(ap, ptrdiff'
-    '_t)\n                : (intmax_t)va_arg(ap, int);\n            bool negati'
-    've = signed_value < 0;\n            uintmax_t magnitude = negative\n      '
-    '          ? (uintmax_t)(-(signed_value + 1)) + 1U : (uintmax_t)signed_va'
-    'lue;\n            __btrc_rt_emit_integer(&sink, magnitude, negative, 10U,'
-    ' false,\n                false, width, precision, zero, left, plus, space'
-    ");\n        } else if (spec == 'u' || spec == 'o' || spec == 'x' || spec "
-    "== 'X') {\n            uintmax_t value = length == 1 ? (uintmax_t)va_arg("
-    'ap, unsigned long)\n                : length == 2 ? (uintmax_t)va_arg(ap,'
-    ' unsigned long long)\n                : length == 3 ? va_arg(ap, uintmax_'
-    't)\n                : length == 4 ? (uintmax_t)va_arg(ap, size_t)\n       '
-    '         : length == 5 ? (uintmax_t)va_arg(ap, uintptr_t)\n              '
-    '  : (uintmax_t)va_arg(ap, unsigned int);\n            unsigned int base ='
-    " spec == 'o' ? 8U : (spec == 'x' || spec == 'X' ? 16U : 10U);\n          "
-    "  __btrc_rt_emit_integer(&sink, value, false, base, spec == 'X',\n       "
-    '         alternate, width, precision, zero, left, false, false);\n       '
-    " } else if (spec == 'f' || spec == 'F' || spec == 'e' || spec == 'E'\n   "
-    "             || spec == 'g' || spec == 'G') {\n            long double va"
-    'lue = length == 6 ? va_arg(ap, long double)\n                            '
-    '                : (long double)va_arg(ap, double);\n            int real_'
-    "precision = precision < 0 ? 6 : precision;\n            if ((spec == 'g' "
-    "|| spec == 'G') && real_precision == 0) real_precision = 1;\n            "
-    'if (real_precision > 18) real_precision = 18;\n            __btrc_rt_emit'
-    '_real(&sink, value, spec, width, real_precision,\n                zero, l'
-    "eft, plus, space, alternate);\n        } else if (spec == 'c') {\n        "
-    '    int padding = width - 1;\n            if (!left) __btrc_rt_pad(&sink,'
-    " ' ', padding);\n            __btrc_rt_put(&sink, (char)va_arg(ap, int));"
-    "\n            if (left) __btrc_rt_pad(&sink, ' ', padding);\n        } els"
-    "e if (spec == 's') {\n            const char *value = va_arg(ap, const ch"
-    'ar *);\n            if (!value) value = "(null)";\n            size_t leng'
-    'th_value = strlen(value);\n            if (precision >= 0 && length_value'
-    ' > (size_t)precision) length_value = (size_t)precision;\n            int '
-    'padding = length_value < (size_t)width ? width - (int)length_value : 0;\n'
-    "            if (!left) __btrc_rt_pad(&sink, ' ', padding);\n            f"
-    'or (size_t i = 0; i < length_value; ++i) __btrc_rt_put(&sink, value[i]);'
-    "\n            if (left) __btrc_rt_pad(&sink, ' ', padding);\n        } els"
-    "e if (spec == 'p') {\n            uintptr_t value = (uintptr_t)va_arg(ap,"
-    ' void *);\n            __btrc_rt_emit_integer(&sink, (uintmax_t)value, fa'
-    'lse, 16U, false,\n                true, width, precision, zero, left, fal'
-    "se, false);\n        } else if (spec == '%') {\n            __btrc_rt_put("
-    "&sink, '%');\n        } else {\n            __btrc_rt_put(&sink, '%');\n   "
-    '         __btrc_rt_put(&sink, spec);\n        }\n    }\n    if (out && cap)'
-    " out[sink.pos < cap ? sink.pos : cap - 1U] = '\\0';\n    return sink.pos;\n"
-    '}\n\nint snprintf(char *out, size_t cap, const char *format, ...) {\n    va'
-    '_list args;\n    va_start(args, format);\n    size_t length = __btrc_fmt(o'
-    'ut, cap, format, args);\n    va_end(args);\n    return length > (size_t)IN'
-    'T_MAX ? -1 : (int)length;\n}\nstatic int __btrc_rt_vprint(const char *form'
-    'at, va_list args) {\n    va_list count_args;\n    va_copy(count_args, args'
-    ');\n    size_t length = __btrc_fmt((char *)0, 0U, format, count_args);\n  '
-    '  va_end(count_args);\n    if (length > (size_t)INT_MAX || length == SIZE'
-    '_MAX) return -1;\n    char *buffer = malloc(length + 1U);\n    if (!buffer'
-    ') return -1;\n    (void)__btrc_fmt(buffer, length + 1U, format, args);\n  '
-    '  BTRC_RT_PUTS(buffer, length);\n    free(buffer);\n    return (int)length'
-    ';\n}\nint printf(const char *format, ...) {\n    va_list args;\n    va_start'
-    '(args, format);\n    int result = __btrc_rt_vprint(format, args);\n    va_'
-    'end(args);\n    return result;\n}\nint fprintf(void *stream, const char *fo'
-    'rmat, ...) {\n    (void)stream;\n    va_list args;\n    va_start(args, form'
-    'at);\n    int result = __btrc_rt_vprint(format, args);\n    va_end(args);\n'
-    '    return result;\n}\n\n#endif /* BTRC_FREESTANDING_IMPL */\n\n#endif /* BTR'
-    'C_FREESTANDING */\n\n#endif /* BTRC_RT_H */\n'
+    '\n#define BTRC_RT_H\n\n#ifndef __BTRC_COLD_NOINLINE\n#if defined(__GNUC__) |'
+    '| defined(__clang__)\n#define __BTRC_COLD_NOINLINE __attribute__((cold, n'
+    'oinline))\n#else\n#define __BTRC_COLD_NOINLINE\n#endif\n#endif\n\n/* Feature-t'
+    'est macros must precede every hosted system header: even stdint.h\n * may'
+    ' include the platform feature dispatcher. */\n#ifndef BTRC_FREESTANDING\n#'
+    'ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE\n#endif\n#ifndef _DARWIN_C_'
+    'SOURCE\n#define _DARWIN_C_SOURCE\n#endif\n#endif\n\n/* --- Foundational types'
+    ' (needed by even the pure subset) ------------------ */\n#include <stddef'
+    '.h>   /* size_t, NULL — freestanding-conforming per C11 7.19 */\n#include'
+    ' <stdint.h>   /* intN_t        — freestanding-conforming per C11 7.20 */'
+    '\n#include <stdbool.h>  /* bool/true/false — a macro header, no libc symb'
+    'ols    */\n#include <stdatomic.h> /* process-wide managed-value registrie'
+    's                */\n#include <limits.h>   /* implementation-width intege'
+    'r bounds used by helpers   */\n#include <float.h>    /* floating-point bo'
+    'unds; also freestanding-conforming    */\n\n#ifndef BTRC_FREESTANDING\n/* ='
+    '========================================================================'
+    ' *\n *  HOSTED DEFAULT — map the runtime onto the C standard library.    '
+    '        *\n * ==========================================================='
+    '============== */\n#include <stdio.h>    /* printf, fprintf, snprintf, st'
+    'derr            */\n#include <stdlib.h>   /* malloc, calloc, realloc, fre'
+    'e, abort, exit   */\n#include <string.h>   /* mem*, str*                 '
+    '                  */\n#include <ctype.h>    /* isspace, isdigit, isalpha,'
+    ' tolower, toupper  */\n#include <math.h>     /* sqrt, sin, cos, pow, floo'
+    'r, ceil, round, ... */\n#ifdef BTRC_RT_NEEDS_PTHREAD\n#include <pthread.h>'
+    '  /* Thread<T>, Mutex<T>, spawn                    */\n#endif\n\n#else\n/* ='
+    '========================================================================'
+    ' *\n *  FREESTANDING TARGET — you provide every symbol below.            '
+    '        *\n *                                                            '
+    '               *\n *  This is the core external surface of the btrc runti'
+    'me. Optional stdlib    *\n *  modules (filesystem, sockets, native UI, et'
+    'c.) come through the platform *\n *  header hook below. Anything unreacha'
+    'ble can remain unimplemented.        *\n * =============================='
+    '=========================================== */\n\n/* One target-owned umbr'
+    'ella header may provide POSIX/native types, constants,\n * macros, and de'
+    'clarations used by the selected stdlib modules. */\n#ifdef BTRC_RT_PLATFO'
+    'RM_HEADER\n#include BTRC_RT_PLATFORM_HEADER\n#endif\n\n/* -- Memory --------'
+    '------------------------------------------------------ *\n *  malloc / ca'
+    'lloc / realloc / free\n *  kernel:  kmalloc(n, GFP_KERNEL) / kcalloc / kr'
+    'ealloc / kfree\n *  Note: malloc must provide max-align storage; calloc m'
+    'ust zero it.         */\nvoid *malloc(size_t);\nvoid *calloc(size_t, size_'
+    't);\nvoid *realloc(void *, size_t);\nvoid  free(void *);\n\n/* -- Formatted '
+    'output ---------------------------------------------------- *\n *  print/'
+    'println -> printf; f-strings & number->string -> snprintf;\n *  uncaught-'
+    'error & assert messages -> fprintf(stderr, ...).\n *  kernel:  printf->pr'
+    'intk; fprintf(stderr,...)->pr_err(...);\n *           snprintf is provide'
+    'd by the kernel as-is.                       */\nint printf(const char *,'
+    ' ...);\nint snprintf(char *, size_t, const char *, ...);\nint fprintf(void'
+    ' *, const char *, ...);   /* stream arg is opaque here */\nextern void *s'
+    'tderr;                       /* unused if you remap fprintf */\n\n/* -- Me'
+    'mory & string ops (kernel provides all of these by the same name) - */\nv'
+    'oid  *memcpy(void *, const void *, size_t);\nvoid  *memmove(void *, const'
+    ' void *, size_t);\nvoid  *memset(void *, int, size_t);\nint    memcmp(cons'
+    't void *, const void *, size_t);\nsize_t strlen(const char *);\nint    str'
+    'cmp(const char *, const char *);\nint    strncmp(const char *, const char'
+    ' *, size_t);\nchar  *strcpy(char *, const char *);\nchar  *strncpy(char *,'
+    ' const char *, size_t);\nchar  *strstr(const char *, const char *);\nchar '
+    ' *strchr(const char *, int);\nfloat  strtof(const char *, char **);\ndoubl'
+    'e strtod(const char *, char **);\n\n/* -- Character classification (kernel'
+    ': linux/ctype.h) -------------------- */\nint isspace(int);\nint isdigit(i'
+    'nt);\nint isalpha(int);\nint tolower(int);\nint toupper(int);\n\n/* -- Abnorm'
+    'al termination ------------------------------------------------ *\n *  Un'
+    'caught btrc errors call exit()/abort().\n *  kernel:  route to BUG()/pani'
+    'c() or a controlled module-unload path.      */\n_Noreturn void abort(voi'
+    'd);\n_Noreturn void exit(int);\n\n/* -- Floating-point math (only if the pr'
+    'ogram uses the Math module) ------ *\n *  kernel: no libm — supply your o'
+    'wn or avoid floating point in-kernel.     */\ndouble sqrt(double);\ndouble'
+    ' pow(double, double);\ndouble sin(double);\ndouble cos(double);\ndouble flo'
+    'or(double);\ndouble ceil(double);\ndouble round(double);\ndouble fmod(doubl'
+    'e, double);\ndouble fabs(double);\n\n/* -- Threads (Thread<T>/Mutex<T>) ---'
+    '------------------------------------- *\n *  Backed by pthreads. A freest'
+    'anding program using threads must name a\n *  compatible shim header, for'
+    ' example:\n *    -DBTRC_RT_PTHREAD_HEADER=\'"my_pthread_shim.h"\'\n *  The s'
+    'him owns pthread_t/pthread_mutex_t and every pthread_* declaration.  */\n'
+    '#ifdef BTRC_RT_NEEDS_PTHREAD\n#ifndef BTRC_RT_PTHREAD_HEADER\n#error "thre'
+    'aded freestanding builds require BTRC_RT_PTHREAD_HEADER"\n#endif\n#include'
+    ' BTRC_RT_PTHREAD_HEADER\n#endif\n\n#ifdef BTRC_FREESTANDING_IMPL\n/* ======='
+    '================================================= *\n * REFERENCE RUNTIME'
+    ' — a self-contained core implementation with no libc.   *\n * Define BTRC'
+    '_FREESTANDING_IMPL in exactly one translation unit.            *\n * Repl'
+    'ace BTRC_RT_PUTS/BTRC_RT_TRAP and the bump allocator for real targets. *'
+    '\n * Floating formatted-output precision is intentionally bounded to 18 d'
+    'igits. *\n * Try/catch and threads intentionally require target-provided '
+    'shims.         *\n * ===================================================='
+    '===================== */\n#include <stdarg.h>   /* freestanding-conformin'
+    'g per C11 7.16 */\n\nvoid *memset(void *dest, int value, size_t count) {\n '
+    '   unsigned char *out = dest;\n    while (count-- > 0U) *out++ = (unsigne'
+    'd char)value;\n    return dest;\n}\n\nvoid *memcpy(void *dest, const void *s'
+    'ource, size_t count) {\n    unsigned char *out = dest;\n    const unsigned'
+    ' char *in = source;\n    while (count-- > 0U) *out++ = *in++;\n    return '
+    'dest;\n}\n\nvoid *memmove(void *dest, const void *source, size_t count) {\n '
+    '   unsigned char *out = dest;\n    const unsigned char *in = source;\n    '
+    'uintptr_t out_address = (uintptr_t)dest;\n    uintptr_t in_address = (uin'
+    'tptr_t)source;\n    if (out_address <= in_address || out_address - in_add'
+    'ress >= count) {\n        while (count-- > 0U) *out++ = *in++;\n    } else'
+    ' {\n        out += count;\n        in += count;\n        while (count-- > 0'
+    'U) *--out = *--in;\n    }\n    return dest;\n}\n\nint memcmp(const void *left'
+    ', const void *right, size_t count) {\n    const unsigned char *a = left;\n'
+    '    const unsigned char *b = right;\n    while (count-- > 0U) {\n        i'
+    'f (*a != *b) return (int)*a - (int)*b;\n        a++;\n        b++;\n    }\n '
+    '   return 0;\n}\n\n#ifndef BTRC_RT_ARENA_BYTES\n#define BTRC_RT_ARENA_BYTES '
+    '(1u << 22)\n#endif\n#define BTRC_RT_ALIGNMENT ((size_t)_Alignof(max_align_'
+    't))\n#define BTRC_RT_HEADER_BYTES \\\n    ((sizeof(size_t) + BTRC_RT_ALIGNM'
+    'ENT - 1U) / BTRC_RT_ALIGNMENT * BTRC_RT_ALIGNMENT)\nstatic union {\n    ma'
+    'x_align_t alignment;\n    unsigned char bytes[BTRC_RT_ARENA_BYTES];\n} __b'
+    'trc_arena;\nstatic size_t __btrc_arena_offset = 0U;\n\nvoid *malloc(size_t '
+    'size) {\n    if (size > SIZE_MAX - (BTRC_RT_ALIGNMENT - 1U)) return (void'
+    ' *)0;\n    size_t aligned = (size + BTRC_RT_ALIGNMENT - 1U)\n        / BTR'
+    'C_RT_ALIGNMENT * BTRC_RT_ALIGNMENT;\n    if (aligned > SIZE_MAX - BTRC_RT'
+    '_HEADER_BYTES) return (void *)0;\n    size_t total = BTRC_RT_HEADER_BYTES'
+    ' + aligned;\n    if (total > sizeof __btrc_arena.bytes - __btrc_arena_off'
+    'set) return (void *)0;\n    unsigned char *block = __btrc_arena.bytes + _'
+    '_btrc_arena_offset;\n    __btrc_arena_offset += total;\n    memcpy(block, '
+    '&size, sizeof size);\n    return block + BTRC_RT_HEADER_BYTES;\n}\n\nvoid fr'
+    'ee(void *pointer) { (void)pointer; }\n\nvoid *calloc(size_t count, size_t '
+    'size) {\n    if (size != 0U && count > SIZE_MAX / size) return (void *)0;'
+    '\n    size_t total = count * size;\n    void *result = malloc(total);\n    '
+    'if (result) memset(result, 0, total);\n    return result;\n}\n\nvoid *reallo'
+    'c(void *pointer, size_t size) {\n    if (!pointer) return malloc(size);\n '
+    '   size_t old_size = 0U;\n    memcpy(&old_size, (unsigned char *)pointer '
+    '- BTRC_RT_HEADER_BYTES, sizeof old_size);\n    void *result = malloc(size'
+    ');\n    if (result) memcpy(result, pointer, old_size < size ? old_size : '
+    'size);\n    return result;\n}\n\nsize_t strlen(const char *value) {\n    cons'
+    't char *end = value;\n    while (*end) end++;\n    return (size_t)(end - v'
+    'alue);\n}\n\nint strcmp(const char *left, const char *right) {\n    while (*'
+    'left && *left == *right) { left++; right++; }\n    return (int)(unsigned '
+    'char)*left - (int)(unsigned char)*right;\n}\n\nint strncmp(const char *left'
+    ', const char *right, size_t count) {\n    while (count > 0U && *left && *'
+    'left == *right) { left++; right++; count--; }\n    return count ? (int)(u'
+    'nsigned char)*left - (int)(unsigned char)*right : 0;\n}\n\nchar *strcpy(cha'
+    'r *dest, const char *source) {\n    char *result = dest;\n    while ((*des'
+    "t++ = *source++) != '\\0') {}\n    return result;\n}\n\nchar *strncpy(char *d"
+    'est, const char *source, size_t count) {\n    size_t index = 0U;\n    whil'
+    "e (index < count && source[index] != '\\0') {\n        dest[index] = sourc"
+    'e[index];\n        index++;\n    }\n    while (index < count) dest[index++]'
+    " = '\\0';\n    return dest;\n}\n\nchar *strchr(const char *value, int needle)"
+    ' {\n    do {\n        if (*value == (char)needle) return (char *)value;\n  '
+    "  } while (*value++ != '\\0');\n    return (char *)0;\n}\n\nchar *strstr(cons"
+    't char *haystack, const char *needle) {\n    if (!*needle) return (char *'
+    ')haystack;\n    for (; *haystack; haystack++) {\n        const char *left '
+    '= haystack;\n        const char *right = needle;\n        while (*left && '
+    '*right && *left == *right) { left++; right++; }\n        if (!*right) ret'
+    'urn (char *)haystack;\n    }\n    return (char *)0;\n}\n\nint isspace(int val'
+    "ue) {\n    return value == ' ' || value == '\\t' || value == '\\n'\n        "
+    "|| value == '\\r' || value == '\\v' || value == '\\f';\n}\nint isdigit(int va"
+    "lue) { return value >= '0' && value <= '9'; }\nint isalpha(int value) {\n "
+    "   return (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z"
+    "');\n}\nint tolower(int value) { return value >= 'A' && value <= 'Z' ? val"
+    "ue + 32 : value; }\nint toupper(int value) { return value >= 'a' && value"
+    " <= 'z' ? value - 32 : value; }\n\nstatic long double __btrc_rt_parse_real"
+    '(const char *text, char **end_pointer) {\n    const char *start = text;\n '
+    '   while (isspace((unsigned char)*text)) text++;\n    bool negative = fal'
+    "se;\n    if (*text == '-' || *text == '+') { negative = *text == '-'; tex"
+    't++; }\n    long double value = 0.0L;\n    bool any = false;\n    while (is'
+    'digit((unsigned char)*text)) {\n        unsigned int digit = (unsigned in'
+    "t)(*text++ - '0');\n        any = true;\n        value = value > (LDBL_MAX"
+    ' - (long double)digit) / 10.0L\n            ? LDBL_MAX : value * 10.0L + '
+    "(long double)digit;\n    }\n    if (*text == '.') {\n        const char *fr"
+    'action_start = text++;\n        long double scale = 0.1L;\n        while ('
+    'isdigit((unsigned char)*text)) {\n            unsigned int digit = (unsig'
+    "ned int)(*text++ - '0');\n            any = true;\n            if (value <"
+    ' LDBL_MAX) value += (long double)digit * scale;\n            scale /= 10.'
+    '0L;\n        }\n        if (!any) text = fraction_start;\n    }\n    if (any'
+    " && (*text == 'e' || *text == 'E')) {\n        const char *exponent_start"
+    ' = text++;\n        bool exponent_negative = false;\n        if (*text == '
+    "'-' || *text == '+') {\n            exponent_negative = *text == '-';\n   "
+    '         text++;\n        }\n        int exponent = 0;\n        bool expone'
+    'nt_any = false;\n        while (isdigit((unsigned char)*text)) {\n        '
+    '    exponent_any = true;\n            if (exponent <= 999) exponent = exp'
+    "onent * 10 + (*text - '0');\n            else exponent = 10000;\n         "
+    '   text++;\n        }\n        if (!exponent_any) text = exponent_start;\n '
+    '       else if (exponent_negative) while (exponent-- > 0 && value != 0.0'
+    'L) value /= 10.0L;\n        else while (exponent-- > 0 && value < LDBL_MA'
+    'X) {\n            value = value > LDBL_MAX / 10.0L ? LDBL_MAX : value * 1'
+    '0.0L;\n        }\n    }\n    if (end_pointer) *end_pointer = (char *)(any ?'
+    ' text : start);\n    if (!any) return 0.0L;\n    return negative ? -value '
+    ': value;\n}\n\nfloat strtof(const char *text, char **end_pointer) {\n    ret'
+    'urn (float)__btrc_rt_parse_real(text, end_pointer);\n}\ndouble strtod(cons'
+    't char *text, char **end_pointer) {\n    return (double)__btrc_rt_parse_r'
+    'eal(text, end_pointer);\n}\n\n#ifndef BTRC_RT_PUTS\nvoid __btrc_rt_puts(cons'
+    't char *text, size_t length) { (void)text; (void)length; }\n#define BTRC_'
+    'RT_PUTS __btrc_rt_puts\n#endif\n#ifndef BTRC_RT_TRAP\n_Noreturn void __btrc'
+    '_rt_trap(void) { for (;;) {} }\n#define BTRC_RT_TRAP __btrc_rt_trap\n#endi'
+    'f\n_Noreturn void abort(void) { BTRC_RT_TRAP(); for (;;) {} }\n_Noreturn v'
+    'oid exit(int code) { (void)code; BTRC_RT_TRAP(); for (;;) {} }\nvoid *std'
+    'err = (void *)0;\n\ntypedef struct {\n    char *out;\n    size_t cap;\n    si'
+    'ze_t pos;\n} __btrc_rt_sink;\n\nstatic void __btrc_rt_put(__btrc_rt_sink *s'
+    'ink, char value) {\n    if (sink->out && sink->pos + 1U < sink->cap) sink'
+    '->out[sink->pos] = value;\n    sink->pos++;\n}\n\nstatic void __btrc_rt_pad('
+    '__btrc_rt_sink *sink, char value, int count) {\n    while (count-- > 0) _'
+    '_btrc_rt_put(sink, value);\n}\n\nstatic int __btrc_rt_digits(\n        char '
+    '*reversed, uintmax_t value, unsigned int base, bool upper) {\n    const c'
+    'har *alphabet = upper\n        ? "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"\n '
+    '       : "0123456789abcdefghijklmnopqrstuvwxyz";\n    int length = 0;\n   '
+    ' do {\n        reversed[length++] = alphabet[value % base];\n        value'
+    ' /= base;\n    } while (value != 0U);\n    return length;\n}\n\nstatic void _'
+    '_btrc_rt_emit_integer(\n        __btrc_rt_sink *sink, uintmax_t value, bo'
+    'ol negative,\n        unsigned int base, bool upper, bool alternate, int '
+    'width,\n        int precision, bool zero, bool left, bool plus, bool spac'
+    'e) {\n    char reversed[sizeof(uintmax_t) * CHAR_BIT + 1U];\n    int digit'
+    's = value == 0U && precision == 0\n        ? 0 : __btrc_rt_digits(reverse'
+    "d, value, base, upper);\n    char sign = negative ? '-' : plus ? '+' : sp"
+    'ace ? \' \' : \'\\0\';\n    const char *prefix = "";\n    int prefix_length = s'
+    'ign ? 1 : 0;\n    if (alternate && value != 0U && base == 16U) {\n        '
+    'prefix = upper ? "0X" : "0x";\n        prefix_length += 2;\n    } else if '
+    "(alternate && base == 8U && (digits == 0 || reversed[digits - 1] != '0')"
+    ') {\n        prefix = "0";\n        prefix_length += 1;\n    }\n    int lead'
+    'ing_zeroes = precision > digits ? precision - digits : 0;\n    int paddin'
+    'g = width - prefix_length - leading_zeroes - digits;\n    if (!left && (!'
+    "zero || precision >= 0)) __btrc_rt_pad(sink, ' ', padding);\n    if (sign"
+    ') __btrc_rt_put(sink, sign);\n    while (*prefix) __btrc_rt_put(sink, *pr'
+    "efix++);\n    if (!left && zero && precision < 0) __btrc_rt_pad(sink, '0'"
+    ", padding);\n    __btrc_rt_pad(sink, '0', leading_zeroes);\n    while (dig"
+    'its-- > 0) __btrc_rt_put(sink, reversed[digits]);\n    if (left) __btrc_r'
+    "t_pad(sink, ' ', padding);\n}\n\n\nstatic int __btrc_rt_normalize(long doubl"
+    'e *value) {\n    int exponent = 0;\n    if (*value == 0.0L) return 0;\n    '
+    'while (*value >= 10.0L) { *value /= 10.0L; exponent++; }\n    while (*val'
+    'ue < 1.0L) { *value *= 10.0L; exponent--; }\n    return exponent;\n}\n\nstat'
+    'ic int __btrc_rt_next_digit(long double *value) {\n    int digit = (int)*'
+    'value;\n    if (digit < 0) digit = 0;\n    if (digit > 9) digit = 9;\n    *'
+    'value = (*value - (long double)digit) * 10.0L;\n    if (*value < 0.0L) *v'
+    'alue = 0.0L;\n    return digit;\n}\n\nstatic void __btrc_rt_emit_exponent(\n '
+    '       __btrc_rt_sink *sink, int exponent, bool upper) {\n    char revers'
+    "ed[16];\n    int length;\n    __btrc_rt_put(sink, upper ? 'E' : 'e');\n    "
+    "if (exponent < 0) { __btrc_rt_put(sink, '-'); exponent = -exponent; }\n  "
+    "  else __btrc_rt_put(sink, '+');\n    length = __btrc_rt_digits(reversed,"
+    ' (uintmax_t)exponent, 10U, false);\n    if (length < 2) __btrc_rt_put(sin'
+    "k, '0');\n    while (length-- > 0) __btrc_rt_put(sink, reversed[length]);"
+    '\n}\n\nstatic void __btrc_rt_emit_fixed_body(\n        __btrc_rt_sink *sink,'
+    ' long double value, int precision) {\n    long double rounding = 0.5L;\n  '
+    '  for (int i = 0; i < precision; ++i) rounding /= 10.0L;\n    long double'
+    ' rounded = value + rounding;\n    if (rounded != 0.0L && rounded + rounde'
+    'd == rounded) rounded = value;\n    value = rounded;\n    int exponent = _'
+    '_btrc_rt_normalize(&value);\n    if (rounded == 0.0L || exponent < 0) {\n '
+    "       __btrc_rt_put(sink, '0');\n    } else {\n        for (int place = e"
+    "xponent; place >= 0; --place)\n            __btrc_rt_put(sink, (char)('0'"
+    ' + __btrc_rt_next_digit(&value)));\n    }\n    if (precision <= 0) return;'
+    "\n    __btrc_rt_put(sink, '.');\n    for (int place = -1; place >= -precis"
+    'ion; --place) {\n        int digit = place > exponent || rounded == 0.0L\n'
+    '            ? 0 : __btrc_rt_next_digit(&value);\n        __btrc_rt_put(si'
+    "nk, (char)('0' + digit));\n    }\n}\n\nstatic int __btrc_rt_significant_digi"
+    'ts(\n        long double *value, int count, unsigned char *digits) {\n    '
+    'if (*value == 0.0L) {\n        for (int i = 0; i < count; ++i) digits[i] '
+    '= 0U;\n        return 0;\n    }\n    int exponent = __btrc_rt_normalize(val'
+    'ue);\n    long double rounding = 0.5L;\n    for (int i = 1; i < count; ++i'
+    ') rounding /= 10.0L;\n    *value += rounding;\n    if (*value >= 10.0L) { '
+    '*value /= 10.0L; exponent++; }\n    for (int i = 0; i < count; ++i)\n     '
+    '   digits[i] = (unsigned char)__btrc_rt_next_digit(value);\n    return ex'
+    'ponent;\n}\n\nstatic void __btrc_rt_emit_scientific_body(\n        __btrc_rt'
+    '_sink *sink, long double value, int precision, bool upper) {\n    unsigne'
+    'd char digits[20];\n    int count = precision + 1;\n    int exponent = __b'
+    'trc_rt_significant_digits(&value, count, digits);\n    __btrc_rt_put(sink'
+    ", (char)('0' + digits[0]));\n    if (precision > 0) {\n        __btrc_rt_p"
+    "ut(sink, '.');\n        for (int i = 1; i < count; ++i)\n            __btr"
+    "c_rt_put(sink, (char)('0' + digits[i]));\n    }\n    __btrc_rt_emit_expone"
+    'nt(sink, exponent, upper);\n}\n\nstatic void __btrc_rt_emit_general_body(\n '
+    '       __btrc_rt_sink *sink, long double value, int precision,\n        b'
+    'ool upper, bool alternate) {\n    unsigned char digits[18];\n    int expon'
+    'ent = __btrc_rt_significant_digits(&value, precision, digits);\n    int l'
+    'ast = precision - 1;\n    if (!alternate) while (last >= 0 && digits[last'
+    "] == 0) last--;\n    if (last < 0) { __btrc_rt_put(sink, '0'); return; }\n"
+    '    if (exponent < -4 || exponent >= precision) {\n        __btrc_rt_put('
+    "sink, (char)('0' + digits[0]));\n        if (last > 0 || alternate) {\n   "
+    "         __btrc_rt_put(sink, '.');\n            for (int i = 1; i <= last"
+    "; ++i)\n                __btrc_rt_put(sink, (char)('0' + digits[i]));\n   "
+    '     }\n        __btrc_rt_emit_exponent(sink, exponent, upper);\n        r'
+    "eturn;\n    }\n    if (exponent < 0) {\n        __btrc_rt_put(sink, '0');\n "
+    "       __btrc_rt_put(sink, '.');\n        for (int place = -1; place > ex"
+    "ponent; --place) __btrc_rt_put(sink, '0');\n        for (int i = 0; i <= "
+    "last; ++i)\n            __btrc_rt_put(sink, (char)('0' + digits[i]));\n   "
+    '     return;\n    }\n    for (int place = 0; place <= exponent; ++place) {'
+    '\n        int digit = place < precision ? digits[place] : 0;\n        __bt'
+    "rc_rt_put(sink, (char)('0' + digit));\n    }\n    if (last > exponent || a"
+    "lternate) {\n        __btrc_rt_put(sink, '.');\n        for (int i = expon"
+    "ent + 1; i <= last; ++i)\n            __btrc_rt_put(sink, (char)('0' + di"
+    'gits[i]));\n    }\n}\n\nstatic void __btrc_rt_emit_real_body(\n        __btrc'
+    '_rt_sink *sink, long double value, char spec,\n        int precision, boo'
+    "l alternate) {\n    bool upper = spec == 'F' || spec == 'E' || spec == 'G"
+    "';\n    char lower = upper ? (char)(spec + ('a' - 'A')) : spec;\n    if (v"
+    'alue != value) {\n        const char *word = upper ? "NAN" : "nan";\n     '
+    '   while (*word) __btrc_rt_put(sink, *word++);\n    } else if (value != 0'
+    '.0L && value + value == value) {\n        const char *word = upper ? "INF'
+    '" : "inf";\n        while (*word) __btrc_rt_put(sink, *word++);\n    } els'
+    "e if (lower == 'f') {\n        __btrc_rt_emit_fixed_body(sink, value, pre"
+    "cision);\n    } else if (lower == 'e') {\n        __btrc_rt_emit_scientifi"
+    'c_body(sink, value, precision, upper);\n    } else {\n        __btrc_rt_em'
+    'it_general_body(sink, value, precision, upper, alternate);\n    }\n}\n\nstat'
+    'ic void __btrc_rt_emit_real(\n        __btrc_rt_sink *sink, long double v'
+    'alue, char spec, int width,\n        int precision, bool zero, bool left,'
+    ' bool plus, bool space,\n        bool alternate) {\n    bool negative = va'
+    'lue < 0.0L;\n    if (negative) value = -value;\n    char sign = negative ?'
+    " '-' : plus ? '+' : space ? ' ' : '\\0';\n    __btrc_rt_sink count = {0};\n"
+    '    __btrc_rt_emit_real_body(&count, value, spec, precision, alternate);'
+    '\n    int padding = width - (int)count.pos - (sign ? 1 : 0);\n    if (!lef'
+    "t && !zero) __btrc_rt_pad(sink, ' ', padding);\n    if (sign) __btrc_rt_p"
+    "ut(sink, sign);\n    if (!left && zero) __btrc_rt_pad(sink, '0', padding)"
+    ';\n    __btrc_rt_emit_real_body(sink, value, spec, precision, alternate);'
+    "\n    if (left) __btrc_rt_pad(sink, ' ', padding);\n}\n\nstatic size_t __btr"
+    'c_fmt(char *out, size_t cap, const char *fmt, va_list ap) {\n    __btrc_r'
+    "t_sink sink = {out, cap, 0U};\n    while (*fmt) {\n        if (*fmt != '%'"
+    ') { __btrc_rt_put(&sink, *fmt++); continue; }\n        fmt++;\n        boo'
+    'l left = false, plus = false, space = false, alternate = false, zero = f'
+    'alse;\n        bool flags = true;\n        while (flags) {\n            swi'
+    "tch (*fmt) {\n            case '-': left = true; fmt++; break;\n          "
+    "  case '+': plus = true; fmt++; break;\n            case ' ': space = tru"
+    "e; fmt++; break;\n            case '#': alternate = true; fmt++; break;\n "
+    "           case '0': zero = true; fmt++; break;\n            default: fla"
+    'gs = false; break;\n            }\n        }\n        int width = 0;\n      '
+    "  if (*fmt == '*') {\n            width = va_arg(ap, int);\n            fm"
+    't++;\n            if (width < 0) {\n                left = true;\n         '
+    '       width = width == INT_MIN ? INT_MAX : -width;\n            }\n      '
+    "  }\n        else while (*fmt >= '0' && *fmt <= '9') {\n            if (wi"
+    "dth <= (INT_MAX - 9) / 10) width = width * 10 + (*fmt - '0');\n          "
+    "  fmt++;\n        }\n        int precision = -1;\n        if (*fmt == '.') "
+    "{\n            fmt++; precision = 0;\n            if (*fmt == '*') { preci"
+    "sion = va_arg(ap, int); fmt++; }\n            else while (*fmt >= '0' && "
+    "*fmt <= '9') {\n                if (precision <= (INT_MAX - 9) / 10) prec"
+    "ision = precision * 10 + (*fmt - '0');\n                fmt++;\n          "
+    '  }\n            if (precision < 0) precision = -1;\n        }\n        int'
+    " length = 0;\n        if (*fmt == 'h') { fmt++; length = *fmt == 'h' ? (f"
+    "mt++, -2) : -1; }\n        else if (*fmt == 'l') { fmt++; length = *fmt ="
+    "= 'l' ? (fmt++, 2) : 1; }\n        else if (*fmt == 'j') { fmt++; length "
+    "= 3; }\n        else if (*fmt == 'z') { fmt++; length = 4; }\n        else"
+    " if (*fmt == 't') { fmt++; length = 5; }\n        else if (*fmt == 'L') {"
+    ' fmt++; length = 6; }\n        char spec = *fmt;\n        if (!spec) break'
+    ";\n        fmt++;\n        if (spec == 'd' || spec == 'i') {\n            i"
+    'ntmax_t signed_value = length == 1 ? (intmax_t)va_arg(ap, long)\n        '
+    '        : length == 2 ? (intmax_t)va_arg(ap, long long)\n                '
+    ': length == 3 ? va_arg(ap, intmax_t)\n                : length == 4 || le'
+    'ngth == 5 ? (intmax_t)va_arg(ap, ptrdiff_t)\n                : (intmax_t)'
+    'va_arg(ap, int);\n            bool negative = signed_value < 0;\n         '
+    '   uintmax_t magnitude = negative\n                ? (uintmax_t)(-(signed'
+    '_value + 1)) + 1U : (uintmax_t)signed_value;\n            __btrc_rt_emit_'
+    'integer(&sink, magnitude, negative, 10U, false,\n                false, w'
+    "idth, precision, zero, left, plus, space);\n        } else if (spec == 'u"
+    "' || spec == 'o' || spec == 'x' || spec == 'X') {\n            uintmax_t "
+    'value = length == 1 ? (uintmax_t)va_arg(ap, unsigned long)\n             '
+    '   : length == 2 ? (uintmax_t)va_arg(ap, unsigned long long)\n           '
+    '     : length == 3 ? va_arg(ap, uintmax_t)\n                : length == 4'
+    ' ? (uintmax_t)va_arg(ap, size_t)\n                : length == 5 ? (uintma'
+    'x_t)va_arg(ap, uintptr_t)\n                : (uintmax_t)va_arg(ap, unsign'
+    "ed int);\n            unsigned int base = spec == 'o' ? 8U : (spec == 'x'"
+    " || spec == 'X' ? 16U : 10U);\n            __btrc_rt_emit_integer(&sink, "
+    "value, false, base, spec == 'X',\n                alternate, width, preci"
+    "sion, zero, left, false, false);\n        } else if (spec == 'f' || spec "
+    "== 'F' || spec == 'e' || spec == 'E'\n                || spec == 'g' || s"
+    "pec == 'G') {\n            long double value = length == 6 ? va_arg(ap, l"
+    'ong double)\n                                            : (long double)v'
+    'a_arg(ap, double);\n            int real_precision = precision < 0 ? 6 : '
+    "precision;\n            if ((spec == 'g' || spec == 'G') && real_precisio"
+    'n == 0) real_precision = 1;\n            if (real_precision > 18) real_pr'
+    'ecision = 18;\n            __btrc_rt_emit_real(&sink, value, spec, width,'
+    ' real_precision,\n                zero, left, plus, space, alternate);\n  '
+    "      } else if (spec == 'c') {\n            int padding = width - 1;\n   "
+    "         if (!left) __btrc_rt_pad(&sink, ' ', padding);\n            __bt"
+    'rc_rt_put(&sink, (char)va_arg(ap, int));\n            if (left) __btrc_rt'
+    "_pad(&sink, ' ', padding);\n        } else if (spec == 's') {\n           "
+    ' const char *value = va_arg(ap, const char *);\n            if (!value) v'
+    'alue = "(null)";\n            size_t length_value = strlen(value);\n      '
+    '      if (precision >= 0 && length_value > (size_t)precision) length_val'
+    'ue = (size_t)precision;\n            int padding = length_value < (size_t'
+    ')width ? width - (int)length_value : 0;\n            if (!left) __btrc_rt'
+    "_pad(&sink, ' ', padding);\n            for (size_t i = 0; i < length_val"
+    'ue; ++i) __btrc_rt_put(&sink, value[i]);\n            if (left) __btrc_rt'
+    "_pad(&sink, ' ', padding);\n        } else if (spec == 'p') {\n           "
+    ' uintptr_t value = (uintptr_t)va_arg(ap, void *);\n            __btrc_rt_'
+    'emit_integer(&sink, (uintmax_t)value, false, 16U, false,\n               '
+    ' true, width, precision, zero, left, false, false);\n        } else if (s'
+    "pec == '%') {\n            __btrc_rt_put(&sink, '%');\n        } else {\n  "
+    "          __btrc_rt_put(&sink, '%');\n            __btrc_rt_put(&sink, sp"
+    'ec);\n        }\n    }\n    if (out && cap) out[sink.pos < cap ? sink.pos :'
+    " cap - 1U] = '\\0';\n    return sink.pos;\n}\n\nint snprintf(char *out, size_"
+    't cap, const char *format, ...) {\n    va_list args;\n    va_start(args, f'
+    'ormat);\n    size_t length = __btrc_fmt(out, cap, format, args);\n    va_e'
+    'nd(args);\n    return length > (size_t)INT_MAX ? -1 : (int)length;\n}\nstat'
+    'ic int __btrc_rt_vprint(const char *format, va_list args) {\n    va_list '
+    'count_args;\n    va_copy(count_args, args);\n    size_t length = __btrc_fm'
+    't((char *)0, 0U, format, count_args);\n    va_end(count_args);\n    if (le'
+    'ngth > (size_t)INT_MAX || length == SIZE_MAX) return -1;\n    char *buffe'
+    'r = malloc(length + 1U);\n    if (!buffer) return -1;\n    (void)__btrc_fm'
+    't(buffer, length + 1U, format, args);\n    BTRC_RT_PUTS(buffer, length);\n'
+    '    free(buffer);\n    return (int)length;\n}\nint printf(const char *forma'
+    't, ...) {\n    va_list args;\n    va_start(args, format);\n    int result ='
+    ' __btrc_rt_vprint(format, args);\n    va_end(args);\n    return result;\n}\n'
+    'int fprintf(void *stream, const char *format, ...) {\n    (void)stream;\n '
+    '   va_list args;\n    va_start(args, format);\n    int result = __btrc_rt_'
+    'vprint(format, args);\n    va_end(args);\n    return result;\n}\n\n#endif /* '
+    'BTRC_FREESTANDING_IMPL */\n\n#endif /* BTRC_FREESTANDING */\n\n#endif /* BTR'
+    'C_RT_H */\n'
 )

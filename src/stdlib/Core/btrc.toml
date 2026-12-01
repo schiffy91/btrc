@@ -150,8 +150,3 @@ standard = "c11"
 symbols = ["btrcCoreFopenUtf8"]
 read-only-borrows = ["btrcCoreFopenUtf8.path", "btrcCoreFopenUtf8.mode"]
 
-[[native.sources]]
-path = "Data/CoreUtf8Open.c"
-language = "c"
-standard = "c11"
-modules = ["Data.TOML"]

@@ -66,6 +66,7 @@ static const FakeLimits fake_default_limits = {16384u, 2048u, 2048u, (uint64_t)1
 static pthread_mutex_t fake_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t fake_released = PTHREAD_COND_INITIALIZER;
 static bool fake_is_available = true;
+static bool fake_reject_zero_specialization = false;
 static uint32_t fake_fence_mode = 0u;
 static uint32_t fake_features = FAKE_DEFAULT_FEATURES;
 static FakeLimits fake_limits = {16384u, 2048u, 2048u, (uint64_t)1 << 36, (uint64_t)1 << 32, (uint64_t)1 << 36};
@@ -469,9 +470,22 @@ static BtrcGpuPipeline* fake_compute_pipeline_create(BtrcGpuDevice* device, cons
     return fake_new_pipeline(shader, NULL, error);
 }
 
+static bool fake_has_zero_specialization(const BtrcGpuShaderDescriptor* shader) {
+    uint32_t index;
+    if (shader == NULL || shader->specializationCount == 0u || shader->specializationValues == NULL) { return false; }
+    for (index = 0u; index < shader->specializationCount; index++) {
+        if (shader->specializationValues[index] != 0u) { return false; }
+    }
+    return true;
+}
+
 static BtrcGpuPipeline* fake_render_pipeline_create(BtrcGpuDevice* device, const BtrcGpuRenderPipelineDescriptor* descriptor, BtrcGpuError* error) {
     (void)device;
     fake_note(FAKE_render_pipeline_create, "vertex=%s pixel=%s colors=%u depth=%u samples=%u", fake_shader(descriptor->vertex), fake_shader(descriptor->pixel), (unsigned)descriptor->colorTargetCount, (unsigned)descriptor->depthStencilFormat, (unsigned)descriptor->sampleCount);
+    if (fake_reject_zero_specialization && (fake_has_zero_specialization(descriptor->vertex) || fake_has_zero_specialization(descriptor->pixel))) {
+        fake_fail(error, BTRC_GPU_SHADER_REJECTED, "fake driver rejected zero specialization tuple");
+        return NULL;
+    }
     return fake_new_pipeline(descriptor->vertex, descriptor->pixel, error);
 }
 
@@ -961,6 +975,7 @@ static const BtrcGpuDriver fake_driver = {
     fake_surface_discard,
     fake_surface_destroy,
     fake_blas_gemm,
+    NULL,
 };
 
 static const BtrcGpuDriver* const fake_backends[] = {&fake_driver};
@@ -970,6 +985,7 @@ const BtrcGpuDriver* btrc_gpu_fake_driver(void) { return &fake_driver; }
 void btrc_gpu_fake_reset(void) {
     pthread_mutex_lock(&fake_lock);
     fake_is_available = true;
+    fake_reject_zero_specialization = false;
     fake_fence_mode = 0u;
     fake_features = FAKE_DEFAULT_FEATURES;
     fake_limits = fake_default_limits;
@@ -985,6 +1001,12 @@ void btrc_gpu_fake_reset(void) {
 void btrc_gpu_fake_install(void) {
     btrc_gpu_fake_reset();
     btrc_gpu_override_backends(fake_backends, 1u);
+}
+
+void btrc_gpu_fake_set_reject_zero_specialization(bool reject) {
+    pthread_mutex_lock(&fake_lock);
+    fake_reject_zero_specialization = reject;
+    pthread_mutex_unlock(&fake_lock);
 }
 
 void btrc_gpu_fake_set_available(bool available) {

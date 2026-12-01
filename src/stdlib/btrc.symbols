@@ -1,4 +1,4 @@
-btrc-symbols 1 ddf7b681-3336440-248
+btrc-symbols 1 c2556984-3387313-254
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -257,6 +257,7 @@ BackgroundJobExecutor	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundJobGeneration	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundJobPoll	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundJobPollKind	System/Concurrency/BackgroundJobExecutor.btrc
+BackgroundJobProducer	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundJobQueue	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundJobRing	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundJobSlot	System/Concurrency/BackgroundJobExecutor.btrc
@@ -322,6 +323,9 @@ COMMAND_OUTPUT_COLLECT	System/Process/Command.btrc
 COMMAND_OUTPUT_COMBINE	System/Process/Command.btrc
 COMMAND_OUTPUT_STREAM	System/Process/Command.btrc
 COMMAND_OUTPUT_SUPPRESS	System/Process/Command.btrc
+CONCURRENT_QUEUE_CLOSED	System/Concurrency/ConcurrentQueue.btrc
+CONCURRENT_QUEUE_EMPTY	System/Concurrency/ConcurrentQueue.btrc
+CONCURRENT_QUEUE_READY	System/Concurrency/ConcurrentQueue.btrc
 CONTAINER_BATCH_COMMITTED	UI/Native/IContainer.btrc
 CONTAINER_BATCH_FAILED_CONSISTENT	UI/Native/IContainer.btrc
 CONTAINER_BATCH_FAILED_QUARANTINED	UI/Native/IContainer.btrc
@@ -366,6 +370,10 @@ Collective	GPU/Collective.btrc
 Command	System/Process/Command.btrc
 CommandOutput	System/Process/Command.btrc
 CompiledRegex	Core/Text/Regex.btrc
+ConcurrentQueue	System/Concurrency/ConcurrentQueue.btrc
+ConcurrentQueueEntry	System/Concurrency/ConcurrentQueue.btrc
+ConcurrentQueuePoll	System/Concurrency/ConcurrentQueue.btrc
+ConcurrentQueuePollKind	System/Concurrency/ConcurrentQueue.btrc
 Console	System/Terminal/Console.btrc
 ConstantTime	Crypto/Primitives/ConstantTime.btrc
 Consumed	UI/Native/FilmstripScrubber.btrc
@@ -377,6 +385,7 @@ ControlCancelReason	UI/Native/ControlEvents.btrc
 ControlEventContext	UI/Native/ControlEvents.btrc
 ControlOrigin	UI/Native/ControlEvents.btrc
 ControlPhase	UI/Native/ControlEvents.btrc
+CursorImage	UI/Native/IView.btrc
 DBUS_MESSAGE_TYPE_ERROR	Interop/DBus/DBusMessage.btrc
 DBUS_MESSAGE_TYPE_INVALID	Interop/DBus/DBusMessage.btrc
 DBUS_MESSAGE_TYPE_METHOD_CALL	Interop/DBus/DBusMessage.btrc
@@ -560,6 +569,7 @@ FileWatchEvent	System/FileSystem/FileWatcher.btrc
 FileWatchEventKind	System/FileSystem/FileWatcher.btrc
 FileWatcher	System/FileSystem/FileWatcher.btrc
 FilmstripScrubber	UI/Native/FilmstripScrubber.btrc
+FixedArray	Core/Collections/FixedArray.btrc
 Float	Core/Math/Float.btrc
 FloatImage	Media/Image/FloatImage.btrc
 FloatImageDiff	Media/Image/FloatImage.btrc
@@ -634,6 +644,9 @@ GPURenderPipeline	GPU/GPURenderPipeline.btrc
 GPURenderState	GPU/GPURenderPipeline.btrc
 GPURenderTargets	GPU/GPURenderPass.btrc
 GPUSampler	GPU/GPUSampler.btrc
+GPUStageChain	GPU/GPUStageChain.btrc
+GPUStageStep	GPU/GPUStageChain.btrc
+GPUStageStepKind	GPU/GPUStageChain.btrc
 GPUStorageReadbackPage	GPU/GPUReadback.btrc
 GPUStorageReadbackSlot	GPU/GPUReadback.btrc
 GPUSurfaceRenderer	GPU/GPUSurfaceRenderer.btrc
@@ -724,6 +737,9 @@ GPU_READBACK_ENCODED	GPU/GPUReadback.btrc
 GPU_READBACK_FAILED	GPU/GPUReadback.btrc
 GPU_READBACK_MAPPING	GPU/GPUReadback.btrc
 GPU_READBACK_READY	GPU/GPUReadback.btrc
+GPU_STEP_COMPUTE_1D	GPU/GPUStageChain.btrc
+GPU_STEP_COMPUTE_2D	GPU/GPUStageChain.btrc
+GPU_STEP_STAGE	GPU/GPUStageChain.btrc
 GPU_SURFACE_FRAME_EMPTY	GPU/GPUSurfaceRenderer.btrc
 GPU_SURFACE_FRAME_READY	GPU/GPUSurfaceRenderer.btrc
 GPU_SURFACE_FRAME_RETRY	GPU/GPUSurfaceRenderer.btrc
@@ -916,6 +932,7 @@ IWindow	UI/Native/IWindow.btrc
 IWindowCloseRequestHandler	UI/Native/IWindow.btrc
 IWindowCloseTransaction	UI/Native/IWindow.btrc
 IWindowKeyHandler	UI/Native/IWindow.btrc
+IWindowScreenHandler	UI/Native/IWindow.btrc
 IWindowStateHandler	UI/Native/IWindow.btrc
 IWorkerPool	System/Concurrency/WorkerPools.btrc
 IWorkerPoolFactory	System/Concurrency/WorkerPools.btrc
@@ -1079,6 +1096,26 @@ ML_GELU_SCALE	ML/KernelMath.btrc
 ML_MAXIMUM_RANK	ML/Kernels.btrc
 ML_SQUARE_SUM_PARTIALS	ML/Kernels.btrc
 ML_SQUARE_SUM_SCALE	ML/Kernels.btrc
+MPSCQueue	Media/Realtime/MPSC.btrc
+MPSCQueueCursor	Media/Realtime/MPSC.btrc
+MPSCQueueOpenKind	Media/Realtime/MPSC.btrc
+MPSCQueuePushKind	Media/Realtime/MPSC.btrc
+MPSCQueueStorage	Media/Realtime/MPSC.btrc
+MPSCQueues	Media/Realtime/MPSC.btrc
+MPSC_CURSOR_COUNT	Media/Realtime/MPSC.btrc
+MPSC_FREE_DEQUEUE	Media/Realtime/MPSC.btrc
+MPSC_FREE_ENQUEUE	Media/Realtime/MPSC.btrc
+MPSC_PUSH_CONTENDED	Media/Realtime/MPSC.btrc
+MPSC_PUSH_FULL	Media/Realtime/MPSC.btrc
+MPSC_PUSH_INVALID	Media/Realtime/MPSC.btrc
+MPSC_PUSH_OK	Media/Realtime/MPSC.btrc
+MPSC_QUEUE_CAPACITY_OUT_OF_RANGE	Media/Realtime/MPSC.btrc
+MPSC_QUEUE_INVALID_ARGUMENT	Media/Realtime/MPSC.btrc
+MPSC_QUEUE_OPENED	Media/Realtime/MPSC.btrc
+MPSC_QUEUE_OUT_OF_MEMORY	Media/Realtime/MPSC.btrc
+MPSC_QUEUE_SIZE_OVERFLOW	Media/Realtime/MPSC.btrc
+MPSC_READY_DEQUEUE	Media/Realtime/MPSC.btrc
+MPSC_READY_ENQUEUE	Media/Realtime/MPSC.btrc
 MSB_FIRST	Core/Bytes/BitReader.btrc
 MacOSRunLoopContext	UI/Native/MacOS/MacOSRunLoop.btrc
 MacOSRunLoopSignal	UI/Native/MacOS/MacOSRunLoop.btrc
@@ -1124,6 +1161,14 @@ OwnedClosure	Interop/Callback/Callback.btrc
 PAGER_AXIS_HORIZONTAL	UI/Native/MediaPagerInteraction.btrc
 PAGER_AXIS_NONE	UI/Native/MediaPagerInteraction.btrc
 PAGER_AXIS_VERTICAL	UI/Native/MediaPagerInteraction.btrc
+PLURAL_CARDINAL	Core/Text/Plurals.btrc
+PLURAL_FEW	Core/Text/Plurals.btrc
+PLURAL_MANY	Core/Text/Plurals.btrc
+PLURAL_ONE	Core/Text/Plurals.btrc
+PLURAL_ORDINAL	Core/Text/Plurals.btrc
+PLURAL_OTHER	Core/Text/Plurals.btrc
+PLURAL_TWO	Core/Text/Plurals.btrc
+PLURAL_ZERO	Core/Text/Plurals.btrc
 PNG	Media/Image/PNG.btrc
 PNGHeader	Media/Image/PNG.btrc
 PRIVATE_FILE_DATA	System/FileSystem/FileSystemTypes.btrc
@@ -1160,6 +1205,11 @@ PinchGestureRecognizer	UI/Native/TouchGestures.btrc
 PipeProcess	System/Process/PipeProcess.btrc
 Platform	System/Platform/Platform.btrc
 PlatformAudioDeviceProvider	Media/Audio/AudioDevice.btrc
+PlatformLocale	System/Platform/Locale.btrc
+PluralCategory	Core/Text/Plurals.btrc
+PluralKind	Core/Text/Plurals.btrc
+PluralOperands	Core/Text/Plurals.btrc
+Plurals	Core/Text/Plurals.btrc
 PollSet	Net/Sockets/TCPStream.btrc
 Poly1305	Crypto/Primitives/Poly1305.btrc
 Poly1305Core	Crypto/Primitives/Poly1305.btrc
@@ -1783,7 +1833,14 @@ UserspaceSizeReply	System/FUSE/UserspaceRequest.btrc
 UserspaceStatistics	System/FUSE/UserspaceRequest.btrc
 UserspaceStatisticsReply	System/FUSE/UserspaceRequest.btrc
 UserspaceWriteReply	System/FUSE/UserspaceRequest.btrc
+VIEW_CURSOR_CROSSHAIR	UI/Native/IView.btrc
+VIEW_CURSOR_DEFAULT	UI/Native/IView.btrc
+VIEW_CURSOR_POINTER	UI/Native/IView.btrc
+VIEW_CURSOR_RESIZE_EW	UI/Native/IView.btrc
+VIEW_CURSOR_RESIZE_NS	UI/Native/IView.btrc
+VIEW_CURSOR_TEXT	UI/Native/IView.btrc
 Vector	Core/Collections/Vector.btrc
+ViewCursorKind	UI/Native/IView.btrc
 ViewInteractionState	UI/Native/IView.btrc
 WEB_NAVIGATION_ALLOWED	UI/Native/IWebView.btrc
 WEB_NAVIGATION_HANDED_TO_SYSTEM	UI/Native/IWebView.btrc

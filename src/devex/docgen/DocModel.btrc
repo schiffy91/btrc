@@ -650,8 +650,8 @@ class DocModel {
 	private void backends(DocPackage package) {
 		PackageManifest? manifest = package.manifest;
 		if (manifest == null) { return; }
-		Vector<string> names = ["Metal", "Vulkan", "CUDA", "WebGPU", "Direct3D 12"];
-		Vector<string> keywords = ["metal", "vulkan", "cuda|cublas|nvrtc", "wgpu|webgpu", "d3d12|direct3d"];
+		Vector<string> names = ["Metal", "Vulkan", "CUDA", "Direct3D 12"];
+		Vector<string> keywords = ["metal", "vulkan", "cuda|cublas|nvrtc", "d3d12|direct3d"];
 		for (int index = 0; index < names.length; index++) {
 			GpuBackend backend = GpuBackend(names.get(index));
 			bool found = false;

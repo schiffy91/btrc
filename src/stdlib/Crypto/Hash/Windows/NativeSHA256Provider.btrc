@@ -1,8 +1,7 @@
-//! Windows CNG (BCrypt) NativeSHA256 provider.
+//! The NativeSHA256 provider for Windows: CNG BCrypt SHA-256.
 
 import Library.Core.Bytes;
 import Library.Core.Text.StringBuilder;
-import Library.Crypto.Hash.SHA256;
 
 class NativeSHA256Provider {
 	class string render(unsigned char* output) {
@@ -17,19 +16,36 @@ class NativeSHA256Provider {
 
 	class string digest(string text) {
 		string input = text == null ? "" : text;
+		BtrcWin32SHA256Handle state = btrcWin32SHA256Create();
+		if (state == null) { throw "native SHA256 failed"; }
 		unsigned char output[32];
-		if (btrcWin32SHA256((const unsigned char*)input, (size_t)input.length, output) != 0) {
-			return NativeSHA256Provider.render(output);
-		}
-		return SHA256.digest(input);
+		bool ok = btrcWin32SHA256Update(state, (const unsigned char*)input, input.length) != 0
+			&& btrcWin32SHA256Finish(state, output) != 0;
+		btrcWin32SHA256Destroy(state);
+		if (!ok) { throw "native SHA256 failed"; }
+		return NativeSHA256Provider.render(output);
 	}
 
 	class string digestBytes(Bytes bytes) {
 		if (bytes == null) { return NativeSHA256Provider.digest(""); }
-		unsigned char output[32];
-		if (btrcWin32SHA256(bytes.raw(), (size_t)bytes.length, output) != 0) {
-			return NativeSHA256Provider.render(output);
+		int length = bytes.length;
+		if (length < 0) { throw "SHA256 message is too large"; }
+		BtrcWin32SHA256Handle state = btrcWin32SHA256Create();
+		if (state == null) { throw "native SHA256 failed"; }
+		unsigned char chunk[4096];
+		int offset = 0;
+		bool ok = true;
+		while (ok && offset < length) {
+			int count = length - offset;
+			if (count > 4096) { count = 4096; }
+			for (int index = 0; index < count; index++) { chunk[index] = (unsigned char)bytes.get(offset + index); }
+			if (btrcWin32SHA256Update(state, chunk, count) == 0) { ok = false; }
+			offset += count;
 		}
-		return SHA256.digestBytes(bytes);
+		unsigned char output[32];
+		if (ok && btrcWin32SHA256Finish(state, output) == 0) { ok = false; }
+		btrcWin32SHA256Destroy(state);
+		if (!ok) { throw "native SHA256 failed"; }
+		return NativeSHA256Provider.render(output);
 	}
 }

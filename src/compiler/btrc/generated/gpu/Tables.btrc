@@ -308,6 +308,7 @@ class GeneratedGpuData {
 		self.pushFunctions3();
 		self.pushFunctions4();
 		self.pushFunctions5();
+		self.pushFunctions6();
 		self.bfloat16ToFloat = ["wide = zero_extend value", "bits = shift_left wide 16", "result = bitcast_float bits"];
 		self.bfloat16FromFloat = ["bits = bitcast_uint value", "high = shift_right bits 16", "tie = and high 1", "bias = add tie 32767", "rounded = add bits bias", "nearest = shift_right rounded 16", "quiet = or high 64", "is_nan = is_nan value", "result = select is_nan quiet nearest"];
 		self.reservedWords = [];
@@ -595,6 +596,16 @@ class GeneratedGpuData {
 		}
 		{
 			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("uint", ["Float4"]));
+			self.functions.push(GeneratedGpuFunctionRow("pack4x8unorm", signatures, "", "builtin", ["default", "pack4x8unorm"], ["default", "pack_float_to_unorm4x8"], ["default", "GLSL.PackUnorm4x8"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
+			signatures.push(GeneratedGpuSignatureRow("Float4", ["uint"]));
+			self.functions.push(GeneratedGpuFunctionRow("unpack4x8unorm", signatures, "", "builtin", ["default", "unpack4x8unorm"], ["default", "unpack_unorm4x8_to_float"], ["default", "GLSL.UnpackUnorm4x8"], ["default", "soft"]));
+		}
+		{
+			Vector<GeneratedGpuSignatureRow> signatures = [];
 			signatures.push(GeneratedGpuSignatureRow("I", ["I"]));
 			self.functions.push(GeneratedGpuFunctionRow("countOneBits", signatures, "", "builtin", ["default", "countOneBits"], ["default", "popcount"], ["default", "OpBitCount"], ["default", "inst:popc"]));
 		}
@@ -613,6 +624,9 @@ class GeneratedGpuData {
 			signatures.push(GeneratedGpuSignatureRow("float", ["M"]));
 			self.functions.push(GeneratedGpuFunctionRow("determinant", signatures, "", "builtin", ["default", "determinant"], ["default", "determinant"], ["default", "GLSL.Determinant"], ["default", "soft"]));
 		}
+	}
+
+	private void pushFunctions6() {
 		{
 			Vector<GeneratedGpuSignatureRow> signatures = [];
 			signatures.push(GeneratedGpuSignatureRow("void", []));
@@ -847,6 +861,8 @@ class GeneratedGpuData {
 		self.reservedWords.push("or_eq");
 		self.reservedWords.push("out");
 		self.reservedWords.push("override");
+		self.reservedWords.push("pack4x8unorm");
+		self.reservedWords.push("pack_float_to_unorm4x8");
 		self.reservedWords.push("package");
 		self.reservedWords.push("packoffset");
 		self.reservedWords.push("partition");
@@ -966,6 +982,8 @@ class GeneratedGpuData {
 		self.reservedWords.push("union");
 		self.reservedWords.push("unless");
 		self.reservedWords.push("unorm");
+		self.reservedWords.push("unpack4x8unorm");
+		self.reservedWords.push("unpack_unorm4x8_to_float");
 		self.reservedWords.push("unsafe");
 		self.reservedWords.push("unsigned");
 		self.reservedWords.push("unsized");

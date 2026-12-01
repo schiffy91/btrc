@@ -5057,3 +5057,28 @@ static inline void __btrc_gpu_require_element_size(int actual, int expected, con
     if (actual != expected) __btrc_error_raise(message);
 }
 /* btrc-runtime-helper:end __btrc_gpu_require_element_size */
+
+/* btrc-runtime-helper:begin __btrc_gpu_pack4x8unorm_Float4 */
+static inline uint32_t __btrc_gpu_pack4x8unorm_Float4(btrc_Float4 value) {
+    float lanes[4] = { value.x, value.y, value.z, value.w };
+    uint32_t packed = 0u;
+    for (int i = 0; i < 4; i++) {
+        float c = lanes[i];
+        float clamped = c > 0.0f ? (c < 1.0f ? c : 1.0f) : 0.0f;
+        uint32_t byte_val = (uint32_t)floorf(clamped * 255.0f + 0.5f);
+        packed |= (byte_val & 0xFFu) << (unsigned)(i * 8);
+    }
+    return packed;
+}
+/* btrc-runtime-helper:end __btrc_gpu_pack4x8unorm_Float4 */
+
+/* btrc-runtime-helper:begin __btrc_gpu_unpack4x8unorm_uint */
+static inline btrc_Float4 __btrc_gpu_unpack4x8unorm_uint(uint32_t value) {
+    btrc_Float4 result;
+    result.x = (float)(value & 0xFFu) / 255.0f;
+    result.y = (float)((value >> 8u) & 0xFFu) / 255.0f;
+    result.z = (float)((value >> 16u) & 0xFFu) / 255.0f;
+    result.w = (float)((value >> 24u) & 0xFFu) / 255.0f;
+    return result;
+}
+/* btrc-runtime-helper:end __btrc_gpu_unpack4x8unorm_uint */

@@ -1575,7 +1575,26 @@ class PtxEmitter:
             self._fail("built-in '" + name + "' does not exist in a compute stage")
         result = PtxValue(self._result_type(instruction))
         first = arguments[0]
-        if name == "dot":
+        if name == "pack4x8unorm":
+            packed = ""
+            for index in range(4):
+                clamped = self._saturate(first.registers[index])
+                scaled = self._op("mul.rn.f32", "f", clamped + ", 0f437f0000")
+                rounded = self._op("cvt.rni.u32.f32", "r", scaled)
+                if index == 0:
+                    packed = rounded
+                else:
+                    shifted = self._op("shl.b32", "r", rounded + ", " + str(index * 8))
+                    packed = self._op("or.b32", "r", packed + ", " + shifted)
+            result.registers.append(packed)
+        elif name == "unpack4x8unorm":
+            source_word = first.registers[0]
+            for index in range(4):
+                shifted = source_word if index == 0 else self._op("shr.u32", "r", source_word + ", " + str(index * 8))
+                masked = self._op("and.b32", "r", shifted + ", 255")
+                as_float = self._op("cvt.rn.f32.u32", "f", masked)
+                result.registers.append(self._op("div.rn.f32", "f", as_float + ", 0f437f0000"))
+        elif name == "dot":
             result.registers.append(self._dot(first.registers, 0, 1, arguments[1].registers, 0, len(first.registers)))
         elif name == "cross":
             a = first.registers

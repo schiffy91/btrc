@@ -431,7 +431,7 @@ class GpuCatalog {
 				else { params.push(instantiated); }
 			}
 			if (!complete) { continue; }
-			if (row.op == "bitcast" && params.get(0) != arguments.get(0)) { continue; }
+			if ((row.op == "bitcast" || row.name == "pack4x8unorm" || row.name == "unpack4x8unorm") && params.get(0) != arguments.get(0)) { continue; }
 			GpuType? returns = self.instantiate(signature.returns, bound);
 			if (returns == null) { continue; }
 			return GpuFunctionMatch(row, index, params, returns);

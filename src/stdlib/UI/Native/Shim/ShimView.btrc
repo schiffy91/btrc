@@ -687,44 +687,6 @@ class ShimNodeView implements IShimView {
 		return btrcShimWindowSetPixelCursor(host.window, image.image.data, image.image.width, image.image.height, image.hotX, image.hotY);
 	}
 
-	public void setCursor(ViewCursorKind kind) {
-		self._node.requireOpen();
-		self._node.cursor = (int)kind;
-		self._node.pixelCursor = null;
-		var host = self._node.host;
-		if (host != null && host.window != null) { btrcShimWindowSetCursor(host.window, (int)kind); }
-	}
-
-	public bool setPixelCursor(CursorImage? image) {
-		self._node.requireOpen();
-		self._node.pixelCursor = image;
-		var host = self._node.host;
-		if (host == null || host.window == null) { return true; }
-		if (image == null || image.image == null || image.image.isEmpty() || image.image.data == null) {
-			return btrcShimWindowSetPixelCursor(host.window, null, 0, 0, 0, 0);
-		}
-		return btrcShimWindowSetPixelCursor(host.window, image.image.data, image.image.width, image.image.height, image.hotX, image.hotY);
-	}
-
-	public void setCursor(ViewCursorKind kind) {
-		self._node.requireOpen();
-		self._node.cursor = (int)kind;
-		self._node.pixelCursor = null;
-		var host = self._node.host;
-		if (host != null && host.window != null) { btrcShimWindowSetCursor(host.window, (int)kind); }
-	}
-
-	public bool setPixelCursor(CursorImage? image) {
-		self._node.requireOpen();
-		self._node.pixelCursor = image;
-		var host = self._node.host;
-		if (host == null || host.window == null) { return true; }
-		if (image == null || image.image == null || image.image.isEmpty() || image.image.data == null) {
-			return btrcShimWindowSetPixelCursor(host.window, null, 0, 0, 0, 0);
-		}
-		return btrcShimWindowSetPixelCursor(host.window, image.image.data, image.image.width, image.image.height, image.hotX, image.hotY);
-	}
-
 	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { return self._node.onPointer(handler, owner); }
 
 	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { return self._node.onScroll(handler, owner); }

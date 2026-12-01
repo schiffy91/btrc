@@ -40,7 +40,10 @@ from tests.unit.python.gpu_vulkan_kernels import kernels
 REPO = Path(__file__).resolve().parents[3]
 CORPUS = REPO / "tests" / "corpus"
 PROGRAM_DIRECTORIES = ("gpu", "ml")
-EXTRA_PROGRAMS = ("tests/fixtures/gpu/Triangle.btrc",)
+EXTRA_PROGRAMS = (
+    "tests/fixtures/gpu/Triangle.btrc",
+    "tests/fixtures/gpu/ImageGridShaders.btrc",
+)
 SPIRV_VAL = shutil.which("spirv-val")
 # The skip reason of docs/design/gpu-native.md, section 9.7.
 NO_SPIRV_VAL = "requires spirv-val"

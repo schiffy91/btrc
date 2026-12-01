@@ -1951,7 +1951,7 @@ class GeneratedRuntimeCatalogData {
 			"errors",
 			"__btrc_error_raise",
 			[
-			"/* Error-return exceptions (docs/design/error-return-exceptions.md). A throw\n * sets the calling thread's pending flag and its message, both fields of the\n * thread-local record __btrc_tls, and returns; the statement after a call that\n * can leave the flag set tests it. This is the only function that sets the\n * flag. A raise while an error is already pending is dropped: the first error\n * wins. */\nstatic inline void __btrc_error_raise(const char* message) {\n    if (__btrc_tls.error_pending) return;\n    __btrc_copy_error_message(\n        __btrc_tls.error_msg, sizeof __btrc_tls.error_msg,\n        message ? message : \"Unknown exception\");\n    __btrc_tls.error_pending = 1;\n}",
+			"/* Error-return exceptions (docs/design/error-return-exceptions.md). A throw\n * sets the calling thread's pending flag and its message, both fields of the\n * thread-local record __btrc_tls, and returns; the statement after a call that\n * can leave the flag set tests it. This is the only function that sets the\n * flag. A raise while an error is already pending is dropped: the first error\n * wins. */\n#ifndef __BTRC_COLD_NOINLINE\n#if defined(__GNUC__) || defined(__clang__)\n#define __BTRC_COLD_NOINLINE __attribute__((cold, noinline))\n#else\n#define __BTRC_COLD_NOINLINE\n#endif\n#endif\nstatic __BTRC_COLD_NOINLINE void __btrc_error_raise(const char* message) {\n    if (__btrc_tls.error_pending) return;\n    __btrc_copy_error_message(\n        __btrc_tls.error_msg, sizeof __btrc_tls.error_msg,\n        message ? message : \"Unknown exception\");\n    __btrc_tls.error_pending = 1;\n}",
 		],
 			["__btrc_tls_state", "__btrc_copy_error_message"],
 			null,
@@ -1977,7 +1977,7 @@ class GeneratedRuntimeCatalogData {
 			"errors",
 			"__btrc_error_unhandled",
 			[
-			"static inline _Noreturn void __btrc_error_unhandled(void) {\n    char message[sizeof __btrc_tls.error_msg];\n    memcpy(message, __btrc_tls.error_msg, sizeof message);\n    __btrc_tls.error_pending = 0;\n    (void)__btrc_flush_cycles();\n    fprintf(stderr, \"Unhandled exception: %s\\n\", message);\n    exit(1);\n}",
+			"#ifndef __BTRC_COLD_NOINLINE\n#if defined(__GNUC__) || defined(__clang__)\n#define __BTRC_COLD_NOINLINE __attribute__((cold, noinline))\n#else\n#define __BTRC_COLD_NOINLINE\n#endif\n#endif\nstatic __BTRC_COLD_NOINLINE _Noreturn void __btrc_error_unhandled(void) {\n    char message[sizeof __btrc_tls.error_msg];\n    memcpy(message, __btrc_tls.error_msg, sizeof message);\n    __btrc_tls.error_pending = 0;\n    (void)__btrc_flush_cycles();\n    fprintf(stderr, \"Unhandled exception: %s\\n\", message);\n    exit(1);\n}",
 		],
 			["__btrc_tls_state", "__btrc_flush_cycles"],
 			["stdio.h", "stdlib.h", "string.h"],
@@ -8948,5 +8948,45 @@ class GeneratedRuntimeCatalogData {
 			null));
 	}
 
-	private void pushRows81() { self.rows.push(GeneratedRuntimeHelperRow("gpu", "__btrc_gpu_require_element_size", ["/* A typed GPU call binds an erased IGPUBuffer only when its elements have the\n * shader's size; on a mismatch the call raises its message. */\nstatic inline void __btrc_gpu_require_element_size(int actual, int expected, const char* message) {\n    if (actual != expected) __btrc_error_raise(message);\n}",], ["__btrc_error_raise"], null, null, null, false, "unknown", ["raise"])); }
+	private void pushRows81() {
+		self.rows.push(GeneratedRuntimeHelperRow(
+			"gpu",
+			"__btrc_gpu_require_element_size",
+			[
+			"/* A typed GPU call binds an erased IGPUBuffer only when its elements have the\n * shader's size; on a mismatch the call raises its message. */\nstatic inline void __btrc_gpu_require_element_size(int actual, int expected, const char* message) {\n    if (actual != expected) __btrc_error_raise(message);\n}",
+		],
+			["__btrc_error_raise"],
+			null,
+			null,
+			null,
+			false,
+			"unknown",
+			["raise"]));
+		self.rows.push(GeneratedRuntimeHelperRow(
+			"gpu",
+			"__btrc_gpu_pack4x8unorm_Float4",
+			[
+			"static inline uint32_t __btrc_gpu_pack4x8unorm_Float4(btrc_Float4 value) {\n    float lanes[4] = { value.x, value.y, value.z, value.w };\n    uint32_t packed = 0u;\n    for (int i = 0; i < 4; i++) {\n        float c = lanes[i];\n        float clamped = c > 0.0f ? (c < 1.0f ? c : 1.0f) : 0.0f;\n        uint32_t byte_val = (uint32_t)floorf(clamped * 255.0f + 0.5f);\n        packed |= (byte_val & 0xFFu) << (unsigned)(i * 8);\n    }\n    return packed;\n}",
+		],
+			["__btrc_gpu_value_types"],
+			["math.h", "stdint.h"],
+			null,
+			null,
+			false,
+			"safe",
+			null));
+		self.rows.push(GeneratedRuntimeHelperRow(
+			"gpu",
+			"__btrc_gpu_unpack4x8unorm_uint",
+			[
+			"static inline btrc_Float4 __btrc_gpu_unpack4x8unorm_uint(uint32_t value) {\n    btrc_Float4 result;\n    result.x = (float)(value & 0xFFu) / 255.0f;\n    result.y = (float)((value >> 8u) & 0xFFu) / 255.0f;\n    result.z = (float)((value >> 16u) & 0xFFu) / 255.0f;\n    result.w = (float)((value >> 24u) & 0xFFu) / 255.0f;\n    return result;\n}",
+		],
+			["__btrc_gpu_value_types"],
+			["stdint.h"],
+			null,
+			null,
+			false,
+			"safe",
+			null));
+	}
 }

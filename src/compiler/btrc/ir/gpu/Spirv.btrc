@@ -383,11 +383,11 @@ class GpuSpirvEmitter {
 			"Round", "RoundEven", "Trunc", "FAbs", "SAbs", "FSign", "SSign", "Floor", "Ceil", "Fract", "Sin", "Cos",
 			"Tan", "Asin", "Acos", "Atan", "Sinh", "Cosh", "Tanh", "Atan2", "Pow", "Exp", "Log", "Exp2", "Log2",
 			"Sqrt", "InverseSqrt", "Determinant", "FMin", "UMin", "SMin", "FMax", "UMax", "SMax", "FClamp", "UClamp",
-			"SClamp", "FMix", "Step", "SmoothStep", "Fma", "Length", "Distance", "Cross", "Normalize", "Reflect"
+			"SClamp", "FMix", "Step", "SmoothStep", "Fma", "PackUnorm4x8", "UnpackUnorm4x8", "Length", "Distance", "Cross", "Normalize", "Reflect"
 		];
 		self.glslNumbers = [
 			1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20, 21, 25, 26, 27, 28, 29, 30, 31, 32, 33, 37,
-			38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 66, 67, 68, 69, 71
+			38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 55, 64, 66, 67, 68, 69, 71
 		];
 		self.coreNames = [
 			"OpFAdd", "OpFSub", "OpFMul", "OpFDiv", "OpDot", "OpIsNan", "OpIsInf", "OpBitCount", "OpBitReverse",
@@ -458,6 +458,8 @@ class GpuSpirvEmitter {
 			"reflect", "f", "OpFSub($0, OpFMul(OpFMul(OpFMul(2.0, $1), $1), $0))",
 			"isNan", "default", "OpIsNan",
 			"isInf", "default", "OpIsInf",
+			"pack4x8unorm", "default", "GLSL.PackUnorm4x8",
+			"unpack4x8unorm", "default", "GLSL.UnpackUnorm4x8",
 			"countOneBits", "default", "OpBitCount",
 			"reverseBits", "default", "OpBitReverse",
 			"transpose", "default", "OpTranspose",

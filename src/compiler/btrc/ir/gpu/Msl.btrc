@@ -691,6 +691,8 @@ class GpuMslEmitter {
 		if (name == "isInf") { return "isinf"; }
 		if (name == "countOneBits") { return "popcount"; }
 		if (name == "reverseBits") { return "reverse_bits"; }
+		if (name == "pack4x8unorm") { return "pack_float_to_unorm4x8"; }
+		if (name == "unpack4x8unorm") { return "unpack_unorm4x8_to_float"; }
 		Vector<string> same = [
 			"abs", "min", "max", "clamp", "sign", "floor", "ceil", "round", "trunc", "fract", "sqrt", "exp", "exp2", "log", "log2",
 			"pow", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "saturate", "mix", "step",

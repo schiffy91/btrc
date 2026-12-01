@@ -6,7 +6,7 @@ names `Net/HTTP/HTTPClient.btrc`.
 
 ## Domains
 
-The library has ten top-level domains. `ML` becomes the eleventh when it lands.
+The library has eleven top-level domains.
 
 | Domain | Packages | Covers |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ The library has ten top-level domains. `ML` becomes the eleventh when it lands.
 | `Net` | `HTTP`, `IPC`, `Sockets`, `TLS` | TCP sockets, first-party TLS 1.2 and 1.3, HTTP client and server, local application channels |
 | `Crypto` | `Channel`, `Hash`, `Keys`, `Primitives` | SHA-256 and checksums, Ed25519 signing keys, an encrypted channel, the primitives under them |
 | `GPU` | one package | Device, programs, buffers, textures, surface rendering, readback |
+| `ML` | one package | Tensors, autograd tape, GPU kernels, optimizers, Safetensors and GGUF model I/O |
 | `UI` | `Canvas`, `Fonts`, `Native`, `Native/Tray`, `Native/WebView` | Native windows and controls, a declarative element tree, font loading and rasterization, tray, embedded web view |
 | `Media` | `Audio`, `Image`, `Realtime`, `Transport` | Audio devices and realtime callbacks, PNG and JPEG codecs, DDS decoding, realtime buffers and queues, clip transport |
 | `Hardware` | `Bluetooth`, `HID`, `USB` | USB descriptors, hosts and gadgets, the HID contract, Bluetooth addresses, pairing and L2CAP |

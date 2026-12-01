@@ -421,7 +421,7 @@ class GpuCatalog:
             params = tuple(self._instantiate(param, bound) for param in signature.params)
             if any(param is None for param in params):
                 continue
-            if row.op == "bitcast" and params != tuple(arguments):
+            if (row.op == "bitcast" or row.name in ("pack4x8unorm", "unpack4x8unorm")) and params != tuple(arguments):
                 continue
             returns = self._instantiate(signature.returns, bound)
             if returns is None:

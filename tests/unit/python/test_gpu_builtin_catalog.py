@@ -53,6 +53,8 @@ def test_gpu_builtin_catalog():
             "reverseBits",
             "uintBitsToFloat",
             "floatBitsToUint",
+            "pack4x8unorm",
+            "unpack4x8unorm",
             "transpose",
             "determinant",
             "workgroupBarrier",

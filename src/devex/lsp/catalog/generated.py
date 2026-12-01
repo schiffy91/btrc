@@ -247,6 +247,14 @@ ARRAY_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("iterGet", "T", "method", (("int", "i"),), "Returns the element at index `i` during iteration."),
 )
 
+# Generated from src/stdlib/fixedarray.btrc
+FIXEDARRAY_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("length", "int", "method", (), "length"),
+    BuiltinMemberSpec("get", "T", "method", (("int", "index"),), "get"),
+    BuiltinMemberSpec("set", "void", "method", (("int", "index"), ("T", "value"),), "set"),
+    BuiltinMemberSpec("fill", "void", "method", (("T", "value"),), "fill"),
+)
+
 # Generated from src/stdlib/listnode.btrc
 LISTNODE_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("value", "T", "field", doc="The element this node holds."),
@@ -460,6 +468,15 @@ CALLBACKREGISTRATION_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("close", "bool", "method", (), "Cancels and blocks until callbacks in flight have left and the context is destroyed."),
 )
 
+# Generated from src/stdlib/mpscqueue.btrc
+MPSCQUEUE_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("length", "uint", "field", doc="length"),
+    BuiltinMemberSpec("capacity", "uint", "method", (), "capacity"),
+    BuiltinMemberSpec("tryPush", "bool", "method", (("T", "value"),), "tryPush"),
+    BuiltinMemberSpec("tryPop", "bool", "method", (("T*", "output"),), "tryPop"),
+    BuiltinMemberSpec("close", "void", "method", (), "close"),
+)
+
 # Generated from src/stdlib/ownedbuffer.btrc
 OWNEDBUFFER_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("length", "size_t", "field", doc="The number of elements, or 0 when the buffer is not open."),
@@ -495,11 +512,30 @@ SPSCQUEUE_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("close", "void", "method", (), "Frees the queue; later calls do nothing."),
 )
 
+# Generated from src/stdlib/concurrentqueuepoll.btrc
+CONCURRENTQUEUEPOLL_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("kind", "ConcurrentQueuePollKind", "field", doc="kind"),
+    BuiltinMemberSpec("value", "T", "method", (), "value"),
+)
+
+# Generated from src/stdlib/concurrentqueue.btrc
+CONCURRENTQUEUE_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("length", "int", "field", doc="length"),
+    BuiltinMemberSpec("capacity", "int", "method", (), "capacity"),
+    BuiltinMemberSpec("isClosed", "bool", "method", (), "isClosed"),
+    BuiltinMemberSpec("tryPush", "bool", "method", (("T", "item"),), "tryPush"),
+    BuiltinMemberSpec("push", "bool", "method", (("T", "item"),), "push"),
+    BuiltinMemberSpec("tryPop", "ConcurrentQueuePoll<T>", "method", (), "tryPop"),
+    BuiltinMemberSpec("awaitPop", "ConcurrentQueuePoll<T>", "method", (), "awaitPop"),
+    BuiltinMemberSpec("close", "void", "method", (), "close"),
+)
+
 MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("string", STRING_MEMBERS),
     ("Atomic", ATOMIC_MEMBERS),
     ("Span", SPAN_MEMBERS),
     ("Array", ARRAY_MEMBERS),
+    ("FixedArray", FIXEDARRAY_MEMBERS),
     ("ListNode", LISTNODE_MEMBERS),
     ("List", LIST_MEMBERS),
     ("Map", MAP_MEMBERS),
@@ -512,9 +548,12 @@ MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("CallbackRoot", CALLBACKROOT_MEMBERS),
     ("CallbackRequest", CALLBACKREQUEST_MEMBERS),
     ("CallbackRegistration", CALLBACKREGISTRATION_MEMBERS),
+    ("MPSCQueue", MPSCQUEUE_MEMBERS),
     ("OwnedBuffer", OWNEDBUFFER_MEMBERS),
     ("AtomicBuffer", ATOMICBUFFER_MEMBERS),
     ("SPSCQueue", SPSCQUEUE_MEMBERS),
+    ("ConcurrentQueuePoll", CONCURRENTQUEUEPOLL_MEMBERS),
+    ("ConcurrentQueue", CONCURRENTQUEUE_MEMBERS),
 )
 
 
@@ -673,6 +712,16 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     )),
     ("LineBreak", (
         BuiltinMemberSpec("opportunities", "Vector<LineBreakOpportunity>", "method", (("string", "text"),), "Lists every line break opportunity in a UTF-8 string, in text order."),
+    )),
+    ("Plurals", (
+        BuiltinMemberSpec("cardinalInt", "PluralCategory", "method", (("string", "localeTag"), ("long long", "count"),), "cardinalInt"),
+        BuiltinMemberSpec("ordinalInt", "PluralCategory", "method", (("string", "localeTag"), ("long long", "count"),), "ordinalInt"),
+        BuiltinMemberSpec("cardinalDecimal", "PluralCategory", "method", (("string", "localeTag"), ("string", "numberText"),), "cardinalDecimal"),
+        BuiltinMemberSpec("ordinalDecimal", "PluralCategory", "method", (("string", "localeTag"), ("string", "numberText"),), "ordinalDecimal"),
+        BuiltinMemberSpec("categoryName", "string", "method", (("PluralCategory", "category"),), "categoryName"),
+        BuiltinMemberSpec("normalizeTag", "string", "method", (("string", "tag"),), "normalizeTag"),
+        BuiltinMemberSpec("matchLocale", "string", "method", (("Vector<string>", "available"), ("Vector<string>", "preferred"), ("string", "fallback"),), "matchLocale"),
+        BuiltinMemberSpec("formatInt", "string", "method", (("string", "localeTag"), ("string", "pattern"), ("string", "varName"), ("long long", "count"), ("bool", "ordinal"),), "formatInt"),
     )),
     ("Regex", (
         BuiltinMemberSpec("isValid", "bool", "method", (("string", "pattern"),), "Whether `pattern` is a valid POSIX extended regular expression."),
@@ -1023,6 +1072,15 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("savePpm", "bool", "method", (("Image", "image"), ("string", "path"),), "Writes an image to a file as a binary PPM, replacing the file."),
         BuiltinMemberSpec("saveBmp", "bool", "method", (("Image", "image"), ("string", "path"), ("int", "bitsPerPixel"), ("bool", "topDown"),), "Writes an image to a file as an uncompressed BMP, replacing the file."),
     )),
+    ("MPSCQueues", (
+        BuiltinMemberSpec("nextPowerOfTwo", "uint", "method", (("uint", "value"),), "nextPowerOfTwo"),
+        BuiltinMemberSpec("tryOpen", "MPSCQueueOpenKind", "method", (("uint", "capacity"), ("size_t", "valueSize"), ("struct MPSCQueueStorage**", "output"),), "tryOpen"),
+        BuiltinMemberSpec("tryPushBorrowedStatus", "MPSCQueuePushKind", "method", (("struct MPSCQueueStorage*", "queue"), ("void*", "value"),), "tryPushBorrowedStatus"),
+        BuiltinMemberSpec("tryPushBorrowed", "bool", "method", (("struct MPSCQueueStorage*", "queue"), ("void*", "value"),), "tryPushBorrowed"),
+        BuiltinMemberSpec("tryPopBorrowed", "bool", "method", (("struct MPSCQueueStorage*", "queue"), ("void*", "output"),), "tryPopBorrowed"),
+        BuiltinMemberSpec("approximateLength", "uint", "method", (("struct MPSCQueueStorage*", "queue"),), "approximateLength"),
+        BuiltinMemberSpec("close", "void", "method", (("struct MPSCQueueStorage**", "owner"),), "close"),
+    )),
     ("OwnedBuffers", (
         BuiltinMemberSpec("tryOpen", "OwnedBufferOpenKind", "method", (("size_t", "count"), ("size_t", "valueSize"), ("struct OwnedBufferStorage**", "output"),), "Allocates a zeroed buffer of `count` elements of `valueSize` bytes."),
         BuiltinMemberSpec("borrow", "void*", "method", (("struct OwnedBufferStorage*", "storage"), ("size_t", "expectedValueSize"),), "Lends the buffer's first element."),
@@ -1325,6 +1383,9 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("parse", "ExecutionGraph", "method", (("string", "text"), ("string", "path"),), "Parses a graph from JSON text and validates it."),
         BuiltinMemberSpec("readFile", "ExecutionGraph", "method", (("string", "path"),), "Reads a graph file and parses it."),
     )),
+    ("PlatformLocale", (
+        BuiltinMemberSpec("preferredLanguages", "Vector<string>", "method", (), "preferredLanguages"),
+    )),
     ("Platform", (
         BuiltinMemberSpec("isMacOS", "bool", "method", (), "Whether the program was compiled for macOS."),
         BuiltinMemberSpec("isLinux", "bool", "method", (), "Whether the program was compiled for Linux."),
@@ -1346,6 +1407,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("unsetEnv", "bool", "method", (("string", "name"),), "Removes an environment variable of the running process."),
         BuiltinMemberSpec("currentDirectory", "string", "method", (), "The working directory of the process."),
         BuiltinMemberSpec("programName", "string", "method", (), "The name the program was started under."),
+        BuiltinMemberSpec("preferredLanguages", "Vector<string>", "method", (), "preferredLanguages"),
+        BuiltinMemberSpec("preferredLanguage", "string", "method", (("string", "fallback"),), "preferredLanguage"),
     )),
     ("Environment", (
         BuiltinMemberSpec("get", "string", "method", (("string", "name"), ("string", "fallback"),), "Reads a variable."),

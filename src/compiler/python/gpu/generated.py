@@ -835,6 +835,30 @@ GPU_FUNCTION_ROWS: tuple[GeneratedGpuFunctionRow, ...] = (
         (('default', 'inst:mov.b32'),),
     ),
     GeneratedGpuFunctionRow(
+        'pack4x8unorm',
+        (
+            GeneratedGpuSignatureRow('uint', ('Float4',)),
+        ),
+        '',
+        'builtin',
+        (('default', 'pack4x8unorm'),),
+        (('default', 'pack_float_to_unorm4x8'),),
+        (('default', 'GLSL.PackUnorm4x8'),),
+        (('default', 'soft'),),
+    ),
+    GeneratedGpuFunctionRow(
+        'unpack4x8unorm',
+        (
+            GeneratedGpuSignatureRow('Float4', ('uint',)),
+        ),
+        '',
+        'builtin',
+        (('default', 'unpack4x8unorm'),),
+        (('default', 'unpack_unorm4x8_to_float'),),
+        (('default', 'GLSL.UnpackUnorm4x8'),),
+        (('default', 'soft'),),
+    ),
+    GeneratedGpuFunctionRow(
         'countOneBits',
         (
             GeneratedGpuSignatureRow('I', ('I',)),
@@ -1148,6 +1172,8 @@ GPU_RESERVED_WORDS: tuple[str, ...] = (
     'or_eq',
     'out',
     'override',
+    'pack4x8unorm',
+    'pack_float_to_unorm4x8',
     'package',
     'packoffset',
     'partition',
@@ -1267,6 +1293,8 @@ GPU_RESERVED_WORDS: tuple[str, ...] = (
     'union',
     'unless',
     'unorm',
+    'unpack4x8unorm',
+    'unpack_unorm4x8_to_float',
     'unsafe',
     'unsigned',
     'unsized',

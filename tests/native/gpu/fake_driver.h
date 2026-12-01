@@ -72,6 +72,10 @@ const char* btrc_gpu_fake_log(void);
 /* The workgroup counts of the last `batch_dispatch`: axis 0, 1 or 2. */
 uint32_t btrc_gpu_fake_last_groups(uint32_t axis);
 
+/* When true, `render_pipeline_create` rejects descriptors whose vertex or
+ * pixel specialization values are all zero. */
+void btrc_gpu_fake_set_reject_zero_specialization(bool reject);
+
 #ifdef __cplusplus
 }
 #endif

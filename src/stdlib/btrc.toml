@@ -24,9 +24,6 @@ Media_Audio = { path = "Media/Audio" }
 Media_Image = { path = "Media/Image" }
 Media_Realtime = { path = "Media/Realtime" }
 Media_Transport = { path = "Media/Transport" }
-# Library.ML (btrc_stdlib_ml), slice 3E: uncommented in the commit that adds
-# src/stdlib/ML, because a dependency path must exist.
-# ML = { path = "ML" }
 Net_HTTP = { path = "Net/HTTP" }
 Net_IPC = { path = "Net/IPC" }
 Net_Sockets = { path = "Net/Sockets" }

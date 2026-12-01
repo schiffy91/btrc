@@ -1172,6 +1172,26 @@ spirv = "OpBitcast"
 ptx = "inst:mov.b32"
 
 [[functions]]
+name = "pack4x8unorm"
+signatures = ["uint(Float4)"]
+stage = ""
+op = "builtin"
+wgsl = "pack4x8unorm"
+msl = "pack_float_to_unorm4x8"
+spirv = "GLSL.PackUnorm4x8"
+ptx = "soft"
+
+[[functions]]
+name = "unpack4x8unorm"
+signatures = ["Float4(uint)"]
+stage = ""
+op = "builtin"
+wgsl = "unpack4x8unorm"
+msl = "unpack_unorm4x8_to_float"
+spirv = "GLSL.UnpackUnorm4x8"
+ptx = "soft"
+
+[[functions]]
 name = "countOneBits"
 signatures = ["I(I)"]
 stage = ""

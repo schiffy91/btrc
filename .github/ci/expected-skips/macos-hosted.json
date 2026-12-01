@@ -25,7 +25,7 @@
         "tests/unit/python/test_native_fskit.py"
       ],
       "reason": "^the FSKit extension requires the macOS 27 SDK$",
-      "category": "missing-sdk",
+      "category": "platform",
       "gating": {
         "tools": [
           "xcrun"
@@ -274,23 +274,6 @@
         "macos"
       ],
       "note": "CoreAudioDeviceConformance.btrc prints these when the host has no usable default output device (no output stream with a known 16 to 8,192 frame buffer) or the device refuses an output session (unavailable, busy or permission denied). A hosted image's audio device is not guaranteed; the acceptance Mac's built-in output runs the callback and drain barrier. The provider itself must still open: 'CoreAudio provider unavailable' stays unexpected here."
-    },
-    {
-      "id": "gpu-compute-adapter",
-      "files": [
-        "tests/unit/python/test_native_gpu_runtime.py"
-      ],
-      "reason": "^no native compute adapter is available$",
-      "category": "hardware",
-      "gating": {
-        "capabilities": [
-          "gpu-adapter"
-        ]
-      },
-      "covered_by": [
-        "macos"
-      ],
-      "note": "The harness exits 77 when Metal finds no compute adapter. Hosted macos-15 exposes a paravirtual Metal adapter, so these cases ran there in macOS runs 37110991739 and 37099829848; the rule keeps a runner image without one from failing the gate, and the acceptance Mac's GPU covers them. The native driver must link on every runner."
     },
     {
       "id": "e40-presented-frames",

@@ -182,18 +182,6 @@
       "note": "The macOS compiler wrapper ships no UBSan runtime."
     },
     {
-      "id": "gpu-async-thread-sanitizer",
-      "files": [
-        "tests/unit/python/test_gpu_async_runtime.py"
-      ],
-      "reason": "ThreadSanitizer",
-      "category": "runtime-probe",
-      "covered_by": [
-        "linux-devcontainer"
-      ],
-      "note": "ThreadSanitizer crashes on an independent exact-flags probe on this host."
-    },
-    {
       "id": "linux-native-reader-covered",
       "files": [
         "tests/unit/python/test_native_linux_providers.py",

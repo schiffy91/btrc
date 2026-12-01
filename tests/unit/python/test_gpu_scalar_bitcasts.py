@@ -66,3 +66,73 @@ def test_shader_bitcasts_reach_each_backend():
     for word in (0x3F800000, 0x80000000, 0x7FC12345, 1):
         bits = word.to_bytes(4, "little")
         assert machine.call_function("roundTrip", [bits]) == bits
+
+
+def test_pack4x8unorm_and_unpack4x8unorm_all_backends(tmp_path):
+    import shutil
+    import struct
+    import subprocess
+
+    catalog = GpuCatalog.shared()
+    float4 = GpuType("vector", "f32", 4)
+    assert catalog.resolve("pack4x8unorm", [float4]) is not None
+    assert catalog.resolve("unpack4x8unorm", [GpuType.UINT]) is not None
+    assert catalog.resolve("pack4x8unorm", [GpuType.FLOAT]) is None
+    assert catalog.resolve("unpack4x8unorm", [GpuType.FLOAT]) is None
+
+    source = (
+        "uint packColor(Float4 color) { return pack4x8unorm(color); }\n"
+        "Float4 unpackColor(uint packed) { return unpack4x8unorm(packed); }\n"
+        "@gpu compute void roundTripPack(ElementIndex element, ReadWriteBuffer<uint> dst, ReadBuffer<Float4> src) {\n"
+        "    uint p = packColor(src[element.index]);\n"
+        "    Float4 u = unpackColor(p);\n"
+        "    dst[element.index] = packColor(u);\n"
+        "}\n"
+        "int main() {\n"
+        "    GPUComputeShader shader = roundTripPack;\n"
+        "    if (shader != roundTripPack) { return 3; }\n"
+        "    Float4 clamped = Float4(-0.5f, 0.0f, 0.5f, 2.0f);\n"
+        "    uint p = pack4x8unorm(clamped);\n"
+        "    if (p != 0xFF800000u) { return 1; }\n"
+        "    Float4 u = unpack4x8unorm(0xFF804000u);\n"
+        "    if (pack4x8unorm(u) != 0xFF804000u) { return 2; }\n"
+        "    return 0;\n"
+        "}\n"
+    )
+    ir_result = Compiler().compile(source, "pack_unorm.btrc", CompilerOptions(output=CompilerOutput.GPU_IR, use_cache=False))
+    assert ir_result.successful, ir_result.diagnostics
+    module = ir_result.ir_module.gpu_module
+    (entry,) = module.entries
+
+    msl = MslEmitter.emit(module, entry)
+    wgsl = WgslEmitter.emit(module, entry)
+    assert "pack_float_to_unorm4x8(" in msl and "unpack_unorm4x8_to_float(" in msl
+    assert "pack4x8unorm(" in wgsl and "unpack4x8unorm(" in wgsl
+
+    words = SpirvEmitter.emit(module, entry)
+    spirv_val = shutil.which("spirv-val")
+    if spirv_val is not None:
+        spv = tmp_path / "pack_unorm.spv"
+        spv.write_bytes(struct.pack(f"<{len(words)}I", *words))
+        proc = subprocess.run([spirv_val, "--target-env", "vulkan1.2", str(spv)], capture_output=True, text=True, check=False)
+        assert proc.returncode == 0, proc.stderr
+
+    ptx = PtxEmitter.emit(module, entry)
+    machine = Machine(Module(ptx))
+    packed_bytes = machine.call_function("packColor", [struct.pack("<4f", -0.25, 0.0, 0.5, 1.5)])
+    assert struct.unpack("<I", packed_bytes)[0] == 0xFF800000
+    unpacked_bytes = machine.call_function("unpackColor", [struct.pack("<I", 0xFF804000)])
+    x, y, z, w = struct.unpack("<4f", unpacked_bytes)
+    assert abs(x - 0.0) < 1e-5 and abs(y - (0x40 / 255.0)) < 1e-5 and abs(z - (0x80 / 255.0)) < 1e-5 and abs(w - 1.0) < 1e-5
+
+    c_result = Compiler().compile(source, "pack_unorm.btrc", CompilerOptions(use_cache=False))
+    assert c_result.successful, c_result.diagnostics
+    c_file = tmp_path / "pack_unorm.c"
+    exe = tmp_path / "pack_unorm"
+    c_file.write_text(c_result.c_source)
+    cc = shutil.which("clang") or shutil.which("cc")
+    if cc is not None:
+        comp = subprocess.run([cc, "-std=c11", "-Wall", "-Wextra", "-Werror", str(c_file), "-lm", "-o", str(exe)], capture_output=True, text=True, check=False)
+        assert comp.returncode == 0, comp.stderr
+        run = subprocess.run([str(exe)], capture_output=True, text=True, check=False)
+        assert run.returncode == 0, run.stderr

@@ -6707,3 +6707,23 @@ headers = []
 source_visible = false
 error_effect = ["raise"]
 order = { python = 648, btrc = 648 }
+
+[[helpers]]
+name = "__btrc_gpu_pack4x8unorm_Float4"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["math.h", "stdint.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 649, btrc = 649 }
+
+[[helpers]]
+name = "__btrc_gpu_unpack4x8unorm_uint"
+category = "gpu"
+asset = "gpu.c"
+dependencies = ["__btrc_gpu_value_types"]
+headers = ["stdint.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 650, btrc = 650 }
