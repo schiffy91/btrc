@@ -9,6 +9,7 @@ from pathlib import Path
 
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions, CompilerOutput
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -114,7 +115,9 @@ def test_spirv_stitcher_passes_spirv_val() -> None:
         return
     with tempfile.TemporaryDirectory() as td:
         td_path = Path(td)
-        harness = c_code.replace("int main(void) {", "int btrc_orig_main(void) {") + """
+        harness = (
+            c_code.replace("int main(void) {", "int btrc_orig_main(void) {")
+            + """
 #include "btrc_gpu_spirv_fuse.h"
 #include <stdio.h>
 const BtrcGpuDriver* btrc_gpu_metal_driver(void) { return NULL; }
@@ -144,6 +147,7 @@ int main(void) {
     return 0;
 }
 """
+        )
         c_file = td_path / "fuse_test.c"
         bin_file = td_path / "fuse_test"
         spv_file = td_path / "fused.spv"
@@ -168,9 +172,10 @@ int main(void) {
                 str(bin_file),
             ],
             check=True,
+            timeout=C_COMPILE_TIMEOUT,
         )
-        subprocess.run([str(bin_file)], check=True)
+        subprocess.run([str(bin_file)], check=True, timeout=RUN_TIMEOUT)
         assert spv_file.exists() and spv_file.stat().st_size > 20
         spirv_val = shutil.which("spirv-val")
         if spirv_val is not None:
-            subprocess.run([spirv_val, str(spv_file)], check=True)
+            subprocess.run([spirv_val, str(spv_file)], check=True, timeout=TOOL_TIMEOUT)

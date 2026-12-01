@@ -10,6 +10,7 @@ from src.compiler.python.backend.spirv_emitter import SpirvEmitter
 from src.compiler.python.backend.wgsl_emitter import WgslEmitter
 from src.compiler.python.gpu.catalog import GpuCatalog, GpuType
 from src.compiler.python.ir.nodes import IRGpuOp
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.ptx_interpreter import Machine, Module
 
 SOURCE = Path(__file__).resolve().parents[2] / "corpus/gpu/GpuScalarBitcasts.btrc"
@@ -99,7 +100,9 @@ def test_pack4x8unorm_and_unpack4x8unorm_all_backends(tmp_path):
         "    return 0;\n"
         "}\n"
     )
-    ir_result = Compiler().compile(source, "pack_unorm.btrc", CompilerOptions(output=CompilerOutput.GPU_IR, use_cache=False))
+    ir_result = Compiler().compile(
+        source, "pack_unorm.btrc", CompilerOptions(output=CompilerOutput.GPU_IR, use_cache=False)
+    )
     assert ir_result.successful, ir_result.diagnostics
     module = ir_result.ir_module.gpu_module
     (entry,) = module.entries
@@ -114,7 +117,13 @@ def test_pack4x8unorm_and_unpack4x8unorm_all_backends(tmp_path):
     if spirv_val is not None:
         spv = tmp_path / "pack_unorm.spv"
         spv.write_bytes(struct.pack(f"<{len(words)}I", *words))
-        proc = subprocess.run([spirv_val, "--target-env", "vulkan1.2", str(spv)], capture_output=True, text=True, check=False)
+        proc = subprocess.run(
+            [spirv_val, "--target-env", "vulkan1.2", str(spv)],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=TOOL_TIMEOUT,
+        )
         assert proc.returncode == 0, proc.stderr
 
     ptx = PtxEmitter.emit(module, entry)
@@ -123,7 +132,12 @@ def test_pack4x8unorm_and_unpack4x8unorm_all_backends(tmp_path):
     assert struct.unpack("<I", packed_bytes)[0] == 0xFF800000
     unpacked_bytes = machine.call_function("unpackColor", [struct.pack("<I", 0xFF804000)])
     x, y, z, w = struct.unpack("<4f", unpacked_bytes)
-    assert abs(x - 0.0) < 1e-5 and abs(y - (0x40 / 255.0)) < 1e-5 and abs(z - (0x80 / 255.0)) < 1e-5 and abs(w - 1.0) < 1e-5
+    assert (
+        abs(x - 0.0) < 1e-5
+        and abs(y - (0x40 / 255.0)) < 1e-5
+        and abs(z - (0x80 / 255.0)) < 1e-5
+        and abs(w - 1.0) < 1e-5
+    )
 
     c_result = Compiler().compile(source, "pack_unorm.btrc", CompilerOptions(use_cache=False))
     assert c_result.successful, c_result.diagnostics
@@ -132,7 +146,13 @@ def test_pack4x8unorm_and_unpack4x8unorm_all_backends(tmp_path):
     c_file.write_text(c_result.c_source)
     cc = shutil.which("clang") or shutil.which("cc")
     if cc is not None:
-        comp = subprocess.run([cc, "-std=c11", "-Wall", "-Wextra", "-Werror", str(c_file), "-lm", "-o", str(exe)], capture_output=True, text=True, check=False)
+        comp = subprocess.run(
+            [cc, "-std=c11", "-Wall", "-Wextra", "-Werror", str(c_file), "-lm", "-o", str(exe)],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=C_COMPILE_TIMEOUT,
+        )
         assert comp.returncode == 0, comp.stderr
-        run = subprocess.run([str(exe)], capture_output=True, text=True, check=False)
+        run = subprocess.run([str(exe)], capture_output=True, text=True, check=False, timeout=RUN_TIMEOUT)
         assert run.returncode == 0, run.stderr

@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.python.native_ui_shell_fixtures import apple_environment, transpile
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -20,14 +21,16 @@ pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="FSKit requires
 
 def test_build_fskit_extension(tmp_path):
     env = apple_environment()
-    sdk_version = subprocess.check_output(["/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-version"], env=env)
+    sdk_version = subprocess.check_output(
+        ["/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-version"], env=env, timeout=TOOL_TIMEOUT
+    )
     if int(sdk_version.split(b".")[0]) < 27:
         pytest.skip("the FSKit extension requires the macOS 27 SDK")
     bundle = tmp_path / "BtrcFSKit.appex"
     subprocess.run([EXTENSION / "build.sh", bundle], env=env, check=True, timeout=180)
     binary = bundle / "Contents/MacOS/BtrcFSKit"
-    subprocess.run(["/usr/bin/lipo", binary, "-verify_arch", "arm64", "x86_64"], check=True)
-    subprocess.run(["/usr/bin/plutil", "-lint", bundle / "Contents/Info.plist"], check=True)
+    subprocess.run(["/usr/bin/lipo", binary, "-verify_arch", "arm64", "x86_64"], check=True, timeout=TOOL_TIMEOUT)
+    subprocess.run(["/usr/bin/plutil", "-lint", bundle / "Contents/Info.plist"], check=True, timeout=TOOL_TIMEOUT)
 
 
 @pytest.mark.parametrize("frontend", ["python", "selfhost"])
