@@ -6,7 +6,6 @@ import ../generated/ast/Node.btrc;
 import ../frontend/Models.btrc;
 import ../syntax/Identity.btrc;
 import ../syntax/Literals.btrc;
-#include <limits.h>
 import ../syntax/Types.btrc;
 import ./Models.btrc;
 
@@ -706,7 +705,7 @@ class SemanticTypeSystem {
 				slot = SemanticInitializerSlot(element, continuation.path, continuation.type);
 				slot.site = element;
 			} else {
-				if (cursor > (unsigned long long)LLONG_MAX || (bound >= 0LL && cursor >= (unsigned long long)bound)) {
+				if (cursor > (unsigned long long)9223372036854775807LL || (bound >= 0LL && cursor >= (unsigned long long)bound)) {
 					string name = SemanticTypeSystem.initializerStorageName(canonical, analyzed);
 					problems.push(SemanticInitializerProblem(f"Initializer element for index {cursor} is outside '{name}'", element));
 					cursor++;
@@ -770,7 +769,7 @@ class SemanticTypeSystem {
 				if (resolved != null) { canonical = resolved; }
 				long long previous = SemanticTypeSystem.initializerIndexValue(step, analyzed);
 				long long bound = SemanticTypeSystem.initializerArrayBound(canonical, analyzed);
-				if (previous < LLONG_MAX && (bound < 0LL || previous + 1LL < bound)) {
+				if (previous < 9223372036854775807LL && (bound < 0LL || previous + 1LL < bound)) {
 					Node literal = Node();
 					literal.kind = NK_INT_LITERAL;
 					literal.raw = f"{previous + 1LL}";
@@ -978,7 +977,7 @@ class SemanticTypeSystem {
 		if (analyzed.arrayBoundValues.has(key)) { return analyzed.arrayBoundValues.get(key); }
 		if (bound.kind == NK_INT_LITERAL) {
 			IntegerLiteralInfo literal = IntegerLiteral(bound.raw).details();
-			if (literal.valid && literal.magnitude <= (unsigned long long)LLONG_MAX) { return (long long)literal.magnitude; }
+			if (literal.valid && literal.magnitude <= (unsigned long long)9223372036854775807LL) { return (long long)literal.magnitude; }
 		}
 		return -1LL;
 	}

@@ -28,6 +28,37 @@ class RecordParseContext {
 	public RecordParseContext(string keyword) { self.keyword = keyword; }
 }
 
+const int EXPRESSION_FRAME_ROOT = 0;
+const int EXPRESSION_FRAME_PREFIX = 1;
+const int EXPRESSION_FRAME_CAST = 2;
+const int EXPRESSION_FRAME_BINARY = 3;
+const int EXPRESSION_FRAME_CONDITION_TRUE = 4;
+const int EXPRESSION_FRAME_CONDITION_FALSE = 5;
+const int EXPRESSION_FRAME_ASSIGN = 6;
+const int EXPRESSION_FRAME_GROUP = 7;
+const int EXPRESSION_FRAME_TUPLE = 8;
+const int EXPRESSION_FRAME_ARGUMENTS = 9;
+const int EXPRESSION_FRAME_LIST = 10;
+const int EXPRESSION_FRAME_INDEX = 11;
+const int EXPRESSION_FRAME_LAMBDA = 12;
+
+class ExpressionFrame {
+	public int kind;
+	public Node? node;
+	public Token? token;
+	public string text;
+	public int precedence;
+	public Node? second = null;
+
+	public ExpressionFrame(int kind, Node? node, Token? token, string text, int precedence) {
+		self.kind = kind;
+		self.node = node;
+		self.token = token;
+		self.text = text;
+		self.precedence = precedence;
+	}
+}
+
 class Parser {
 	public Vector<Token> tokens;
 	public int pos;
@@ -1579,7 +1610,7 @@ class Parser {
 				gp.valueType = vtype;
 				gp.line = ntok.line;
 				gp.col = ntok.col;
-				owner.genericValueParamsMut().push(gp);
+				owner.genericValueParams.push(gp);
 			} else {
 				owner.genericParamsMut().push(self.expect("IDENT").value);
 			}
@@ -3453,6 +3484,73 @@ class Parser {
 		concat.line = first.line;
 		concat.col = first.col;
 		return concat;
+	}
+
+	private Node openTuple(Token opening, Node first) {
+		Node tuple = Node();
+		tuple.kind = NK_TUPLE_LITERAL;
+		tuple.line = opening.line;
+		tuple.col = opening.col;
+		tuple.elementsMut().push(first);
+		return tuple;
+	}
+
+	public void parseArgListInto(Node target) {
+		if (self.check("RPAREN")) { return; }
+		bool more = true;
+		while (more) {
+			string name = self.argumentName();
+			Node a = self.parseExpression();
+			target.argsMut().push(a);
+			target.argNamesMut().push(name);
+			if (!self.matchTok("COMMA")) {
+				more = false;
+			} else if (self.check("RPAREN")) {
+				more = false;
+			}
+		}
+	}
+
+	private Node openNew() {
+		Token tok = self.expect("NEW");
+		Node typeExpr = self.parseType();
+		self.expect("LPAREN");
+		Node n = Node();
+		n.kind = NK_NEW_EXPR;
+		n.type = typeExpr;
+		n.line = tok.line;
+		n.col = tok.col;
+		return n;
+	}
+
+	private Node openList() {
+		Token tok = self.expect("LBRACKET");
+		Node n = Node();
+		n.kind = NK_LIST_LITERAL;
+		n.line = tok.line;
+		n.col = tok.col;
+		return n;
+	}
+
+	private Node openArrowLambda() {
+		Token tok = self.peek();
+		self.expect("LPAREN");
+		Vector<Node> params = self.parseParamList();
+		self.expect("RPAREN");
+		self.expect("FAT_ARROW");
+		Node n = Node();
+		n.kind = NK_LAMBDA_EXPR;
+		n.paramsStorage = params;
+		n.line = tok.line;
+		n.col = tok.col;
+		if (self.check("LBRACE")) {
+			Node body = self.parseBlock();
+			Node lb = Node();
+			lb.kind = NK_LAMBDA_BLOCK;
+			lb.bodyNode = body;
+			n.bodyNode = lb;
+		}
+		return n;
 	}
 
 	public Node parseNewExpr() {

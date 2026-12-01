@@ -4,9 +4,6 @@ import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 import ./Literals.btrc;
-#include <stdint.h>
-#include <stdio.h>
-#include <string.h>
 
 class AstIdentity {
 	/* Source positions are not unique for chained expressions. The self-host
@@ -905,9 +902,13 @@ class AstCanonicalRenderer {
 			/* Identity retains binary64 bits; inspection keeps display rounding. */
 			unsigned long long bits = 0;
 			memcpy(&bits, &f, sizeof(double));
-			char text[17];
-			snprintf(text, sizeof(text), "%016llx", bits);
-			return "binary64:" + Strings.copy(text);
+			string hex = "0123456789abcdef";
+			var out = StringBuilder();
+			out.append("binary64:");
+			for (int shift = 60; shift >= 0; shift -= 4) {
+				out.appendChar(hex[(int)((bits >> shift) & 15ULL)]);
+			}
+			return out.toString();
 		}
 		double overflow = 340282356779733661637539395458142568448.0;
 		if (f >= overflow) { return "inf"; }

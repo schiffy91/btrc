@@ -230,8 +230,7 @@ class DeclarationRegistry {
 
 	public void indexAnalyzedMembers(Analyzed analyzed) {
 		if (analyzed.memberIndexReady) {
-			fprintf(stderr, "internal compiler error: declaration member index built twice\n");
-			exit(1);
+			throw "internal compiler error: declaration member index built twice";
 		}
 		Vector<string> classNames = analyzed.classTable.keys();
 		int classIndex = 0;

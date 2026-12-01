@@ -306,8 +306,7 @@ class RealtimeAnalyzer {
 				Map<string, bool> visiting = {};
 				RealtimeWitness? witness = self.firstWitness(callable.key, unsafe, visiting);
 				if (witness == null) {
-					fprintf(stderr, "internal compiler error: realtime fixed-point lost witness for %s\n", callable.label);
-					exit(1);
+					throw f"internal compiler error: realtime fixed-point lost witness for {callable.label}";
 				}
 				self.fail(callable, witness);
 			}
@@ -1344,8 +1343,7 @@ class RealtimeAnalyzer {
 	/* A record names a callable its unchanged declaration no longer has:
 	 * the record key did not capture something it should have. */
 	private void replayMismatch(Node declaration) {
-		fprintf(stderr, "internal compiler error: realtime record does not match its declaration at %d:%d\n", declaration.line, declaration.col);
-		exit(1);
+		throw f"internal compiler error: realtime record does not match its declaration at {declaration.line}:{declaration.col}";
 	}
 
 	private ValidationJournal? beginJournal(Node declaration) {
@@ -1361,8 +1359,7 @@ class RealtimeAnalyzer {
 		self.analyzed.journal = null;
 		IValidationRecords? records = self.records;
 		if (records != null && !records.finish(RECORD_PHASE_REALTIME, declaration, journal)) {
-			fprintf(stderr, "error: realtime record disagrees with live analysis at %d:%d\n", declaration.line, declaration.col);
-			exit(1);
+			throw f"error: realtime record disagrees with live analysis at {declaration.line}:{declaration.col}";
 		}
 	}
 

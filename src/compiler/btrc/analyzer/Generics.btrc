@@ -354,8 +354,7 @@ class GenericSpecializer {
 		self.analyzed.journal = null;
 		IValidationRecords? records = self.records;
 		if (records != null && !records.finishInstance(template, self.instanceSection(context), journal)) {
-			fprintf(stderr, "error: generic instance record disagrees with live analysis for %s\n", context);
-			exit(1);
+			throw f"error: generic instance record disagrees with live analysis for {context}";
 		}
 	}
 
@@ -372,8 +371,7 @@ class GenericSpecializer {
 		self.analyzed.journal = null;
 		IValidationRecords? records = self.records;
 		if (records != null && !records.finish(phase, declaration, journal)) {
-			fprintf(stderr, "error: generic analysis record disagrees with live analysis at %d:%d\n", declaration.line, declaration.col);
-			exit(1);
+			throw f"error: generic analysis record disagrees with live analysis at {declaration.line}:{declaration.col}";
 		}
 	}
 

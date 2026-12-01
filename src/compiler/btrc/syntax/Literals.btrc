@@ -3,7 +3,6 @@
 import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
-#include <float.h>
 
 class IntegerLiteralInfo {
 	public bool valid;
@@ -307,7 +306,7 @@ class FloatLiteral {
 	 * through the double first would move a spelling just inside either edge
 	 * onto the midpoint, where ties-to-even leaves the range. */
 	public string narrowingProblem(double value) {
-		bool finite = value == value && value <= DBL_MAX && value >= -DBL_MAX;
+		bool finite = value == value && value <= 1.7976931348623157e+308 && value >= -1.7976931348623157e+308;
 		if (!finite) {
 			return "Floating literal '" + self.raw + "' is outside the finite float range";
 		}
@@ -330,7 +329,7 @@ class FloatLiteral {
 
 	public string problem() {
 		double value = self.doubleValue();
-		bool finite = value == value && value <= DBL_MAX && value >= -DBL_MAX;
+		bool finite = value == value && value <= 1.7976931348623157e+308 && value >= -1.7976931348623157e+308;
 		if (!finite) {
 			return "Floating literal '" + self.raw + "' is outside the finite double range";
 		}

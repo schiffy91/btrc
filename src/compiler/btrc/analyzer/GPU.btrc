@@ -238,8 +238,7 @@ class GpuFunctionInfo {
 	public GpuNode typedBody() {
 		GpuNode? body = self.body;
 		if (body == null) {
-			fprintf(stderr, "internal compiler error: GPU function '%s' has no typed body\n", self.name);
-			exit(1);
+			throw f"internal compiler error: GPU function '{self.name}' has no typed body";
 		}
 		return body;
 	}
@@ -312,8 +311,7 @@ class GpuEntryInfo {
 	public GpuFunctionInfo typedFunction() {
 		GpuFunctionInfo? typed = self.functionInfo;
 		if (typed == null) {
-			fprintf(stderr, "internal compiler error: GPU entry '%s' has no typed function\n", self.name);
-			exit(1);
+			throw f"internal compiler error: GPU entry '{self.name}' has no typed function";
 		}
 		return typed;
 	}
@@ -421,8 +419,7 @@ class GpuStructLayout {
 		if (gpuType.kind == "struct") {
 			GpuStructInfo? info = self.program.structNamed(gpuType.structName);
 			if (info == null) {
-				fprintf(stderr, "internal compiler error: GPU struct '%s' has no layout\n", gpuType.structName);
-				exit(1);
+				throw f"internal compiler error: GPU struct '{gpuType.structName}' has no layout";
 			}
 			return GpuSizeAlign(info.size, info.align);
 		}
@@ -1120,8 +1117,7 @@ class GpuAnalyzer {
 	public GpuStructInfo structInfo(GpuType gpuType) {
 		GpuStructInfo? info = self.program.structNamed(gpuType.structName);
 		if (info == null) {
-			fprintf(stderr, "internal compiler error: GPU struct '%s' is not registered\n", gpuType.structName);
-			exit(1);
+			throw f"internal compiler error: GPU struct '{gpuType.structName}' is not registered";
 		}
 		return info;
 	}
@@ -3742,8 +3738,7 @@ class GpuTypedCalls {
 			if (found == null && declared.name == parameter.name) { found = declared.type; }
 		}
 		if (found == null) {
-			fprintf(stderr, "internal compiler error: GPU entry '%s' has no parameter '%s'\n", entry.name, parameter.name);
-			exit(1);
+			throw f"internal compiler error: GPU entry '{entry.name}' has no parameter '{parameter.name}'";
 		}
 		return found;
 	}
@@ -3761,8 +3756,7 @@ class GpuTypedCalls {
 		}
 		GeneratedGpuResourceRow? found = self.catalog.resource(parameter.resource);
 		if (found == null) {
-			fprintf(stderr, "internal compiler error: GPU resource '%s' has no row\n", parameter.resource);
-			exit(1);
+			throw f"internal compiler error: GPU resource '{parameter.resource}' has no row";
 		}
 		GeneratedGpuResourceRow row = found;
 		string expected = row.binds;

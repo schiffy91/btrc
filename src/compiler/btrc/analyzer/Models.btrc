@@ -853,8 +853,7 @@ class Analyzed {
 
 	public void requireMemberIndex() {
 		if (self.memberIndexReady) { return; }
-		fprintf(stderr, "internal compiler error: declaration member index is not ready\n");
-		exit(1);
+		throw "internal compiler error: declaration member index is not ready";
 	}
 
 	/* Nominal ancestry includes class inheritance and implemented interfaces. */
