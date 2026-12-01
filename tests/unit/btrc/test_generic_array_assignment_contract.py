@@ -128,46 +128,6 @@ def test_array_typedefs_are_pointer_values_across_storage_boundaries(
         strict_build_and_run(generated, tmp_path / f"array-typedef-values-{index}")
 
 
-def test_gpu_outputs_accept_exact_element_storage_with_provable_capacity(
-    semantic_btrcc: Path,
-    tmp_path: Path,
-) -> None:
-    source = """
-        class Vector<T> {
-            public T* data;
-            public int len;
-            public Vector(T* data, int len) { self.data = data; self.len = len; }
-        }
-
-        class StaticOutput { class int[] values = {0, 0}; }
-
-        extern int externalOutput[2];
-
-        @gpu int[] copy(int[] values) {
-            int index = gpu_id();
-            return values[index];
-        }
-
-        int main() {
-            int input[2] = {1, 2};
-            int fixed[2];
-            int heapData[2];
-            Vector<int> heap = new Vector<int>(heapData, 2);
-            fixed = copy(input);
-            heap = copy(input);
-            StaticOutput.values = copy(input);
-            externalOutput = copy(input);
-            fixed = copy(heap);
-            fixed = copy(StaticOutput.values);
-            fixed = copy(externalOutput);
-            delete heap;
-            return 0;
-        }
-    """
-    for result, _ in _compile_both(semantic_btrcc, tmp_path, source):
-        assert result.returncode == 0, result.stderr
-
-
 @pytest.mark.parametrize(
     ("source", "diagnostic"),
     (
@@ -229,127 +189,20 @@ def test_gpu_outputs_accept_exact_element_storage_with_provable_capacity(
             "parameter",
         ),
         (
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); "
-            "return values[i]; } int run(int[] output) { int values[1] = {1}; "
-            "output = copy(values); return 0; } int main() { return 0; }",
-            "no provable writable capacity",
-        ),
-        (
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            "class Output { public int[] values { get; set; } } "
-            "int run(Output output) { int values[1] = {1}; "
-            "output.values = copy(values); return 0; } "
+            "@gpu compute int[] copy(ElementIndex e, ReadBuffer<int> values) { return values; } "
             "int main() { return 0; }",
-            "no provable writable capacity",
+            "a compute entry must return void",
         ),
         (
-            "class Vector<T> { public T* data; public int len; "
-            "public Vector(T* data, int len) { self.data = data; self.len = len; } } "
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            'int main() { string data[1] = {"x"}; int values[1] = {1}; '
-            "Vector<string> output = new Vector<string>(data, 1); "
-            "output = copy(values); return 0; }",
-            "output element type",
+            "@gpu compute void copy(ElementIndex e, ReadBuffer<int> src, ReadWriteBuffer<int> dst) { "
+            "dst[e.index] = src[e.index]; } "
+            "int main() { int values[1] = {1}; copy(values); return 0; }",
+            "cannot be called; dispatch it through gpucommandbatch",
         ),
         (
-            "class Vector<T> { public T* storage; public int count; "
-            "public Vector(T* storage, int count) { "
-            "self.storage = storage; self.count = count; } } "
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            "int main() { int data[1] = {1}; "
-            "Vector<int> output = new Vector<int>(data, 1); "
-            "output = copy(data); return 0; }",
-            "no provable writable capacity",
-        ),
-        (
-            "class Vector<T> { public T* data; public int len; "
-            "public Vector(T* data, int len) { self.data = data; self.len = len; } } "
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            "int main() { float data[2] = {1.0, 2.0}; "
-            "Vector<float> input = new Vector<float>(data, 2); int output[2]; "
-            "output = copy(input); return 0; }",
-            "abi-compatible gpu buffer element",
-        ),
-        (
-            "class Vector<T> { public T* storage; public int count; "
-            "public Vector(T* storage, int count) { "
-            "self.storage = storage; self.count = count; } } "
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            "int main() { int data[1] = {1}; int output[1]; "
-            "Vector<int> input = new Vector<int>(data, 1); "
-            "output = copy(input); return 0; }",
-            "no provable readable gpu buffer capacity",
-        ),
-        (
-            "typedef int[] Values; int backing[2] = {1, 2}; Values view = backing; "
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            "int main() { int output[2]; output = copy(view); return 0; }",
-            "no provable readable gpu buffer capacity",
-        ),
-        (
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            "int run(int input[2]) { int output[2]; output = copy(input); return 0; } "
+            "@gpu compute void inspect(ElementIndex e, int[] values) { int x = values[e.index]; } "
             "int main() { return 0; }",
-            "no provable readable gpu buffer capacity",
-        ),
-        (
-            "extern int input[]; "
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            "int main() { int output[2]; output = copy(input); return 0; }",
-            "no provable readable gpu buffer capacity",
-        ),
-        (
-            "volatile int input[2]; "
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            "int main() { int output[2]; output = copy(input); return 0; }",
-            "abi-compatible gpu buffer element",
-        ),
-        (
-            "@gpu void inspect(const int[] values) { int i = gpu_id(); "
-            "int value = values[i]; } int main() { return 0; }",
-            "gpu array buffers are read-write",
-        ),
-        (
-            "@gpu void inspect(volatile int[] values) { int i = gpu_id(); "
-            "int value = values[i]; } int main() { return 0; }",
-            "gpu array buffers are read-write",
-        ),
-        (
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); "
-            "return values[i]; } int run(int output[2]) { int values[1] = {1}; "
-            "output = copy(values); return 0; } int main() { return 0; }",
-            "no provable writable capacity",
-        ),
-        (
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            "int main() { int input[2] = {1, 2}; string output[2]; "
-            "output = copy(input); return 0; }",
-            "output element type",
-        ),
-        (
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            "int main() { int input[2] = {1, 2}; float output[2]; "
-            "output = copy(input); return 0; }",
-            "output element type",
-        ),
-        (
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            "int main() { int input[2] = {1, 2}; volatile int output[2]; "
-            "output = copy(input); return 0; }",
-            "output element type",
-        ),
-        (
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            "extern int output[]; int main() { int input[2] = {1, 2}; "
-            "output = copy(input); return 0; }",
-            "no provable writable capacity",
-        ),
-        (
-            "class Vector<T> { public T* data; public int len; } "
-            "@gpu int[] copy(int[] values) { int i = gpu_id(); return values[i]; } "
-            "class Sink<T> { public Vector<T> output; public void fill() { "
-            "int values[1] = {1}; self.output = copy(values); } } int main() { return 0; }",
-            "output element type",
+            "has the non-gpu type 'int[]'",
         ),
     ),
     ids=(
@@ -367,24 +220,9 @@ def test_gpu_outputs_accept_exact_element_storage_with_provable_capacity(
         "instance-field-aggregate-default",
         "typedef-aggregate-struct-element",
         "array-parameter-aggregate-default",
-        "gpu-pointer-target",
-        "gpu-property-target",
-        "gpu-vector-wrong-element",
-        "gpu-vector-missing-storage-output",
-        "gpu-vector-input-wrong-element",
-        "gpu-vector-missing-storage-input",
-        "gpu-typedef-pointer-input",
-        "gpu-fixed-bound-parameter-input",
-        "gpu-incomplete-extern-input",
-        "gpu-volatile-input",
-        "gpu-const-parameter",
-        "gpu-volatile-parameter",
-        "gpu-fixed-bound-parameter-output",
-        "gpu-fixed-wrong-element",
-        "gpu-fixed-numeric-layout-mismatch",
-        "gpu-volatile-target",
-        "gpu-incomplete-extern-target",
-        "gpu-unresolved-generic-target",
+        "gpu-compute-array-return",
+        "gpu-direct-call",
+        "gpu-raw-array-parameter",
     ),
 )
 def test_invalid_array_storage_operations_are_rejected_by_both_frontends(

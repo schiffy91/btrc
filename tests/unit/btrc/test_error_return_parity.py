@@ -184,6 +184,7 @@ def test_both_compilers_lower_try_alike(immutable_btrcc: Path, program: str) -> 
         ("ReturnCallThroughFinally", RETURN_CALL_THROUGH_FINALLY),
         ("NestedTry", e2_source(e2_cases())),
     ],
+    ids=["Try", "ReturnThroughFinally", "ReturnCallThroughFinally", "NestedTry"],
 )
 def test_both_compilers_emit_the_same_handlers(immutable_btrcc: Path, tmp_path: Path, name: str, text: str) -> None:
     source = tmp_path / f"{name}.btrc"
@@ -195,7 +196,11 @@ def test_both_compilers_emit_the_same_handlers(immutable_btrcc: Path, tmp_path: 
     assert COutputParitySurvey.normalize(compiled.stdout) == COutputParitySurvey.normalize(_reference_c(source))
 
 
-@pytest.mark.parametrize("name, text", [("Caught", A5_CAUGHT), ("Escapes", A5_ESCAPES), ("Plain", A5_PLAIN)])
+@pytest.mark.parametrize(
+    "name, text",
+    [("Caught", A5_CAUGHT), ("Escapes", A5_ESCAPES), ("Plain", A5_PLAIN)],
+    ids=["Caught", "Escapes", "Plain"],
+)
 def test_both_compilers_choose_the_same_retain_forms(
     immutable_btrcc: Path, tmp_path: Path, name: str, text: str
 ) -> None:

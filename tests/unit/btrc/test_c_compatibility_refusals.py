@@ -1025,8 +1025,13 @@ RECORD_REFUSALS = [
         id="r09-union-two-positional-elements",
     ),
     pytest.param(
-        "union U { int i; float f; };\n@gpu void k(U u) { }" + MAIN_LINE,
-        ("@gpu function 'k': type 'U' not allowed in parameter 'u' (use int, float, or bool)", 2, 6),
+        "union U { int i; float f; };\n@gpu compute void k(ElementIndex e, ReadWriteBuffer<U> u) { }" + MAIN_LINE,
+        (
+            "struct 'U' crosses the GPU boundary but is a union, is packed, or has an anonymous member, "
+            "a bit-field or a flexible array member",
+            1,
+            1,
+        ),
         id="r09-union-gpu",
     ),
     pytest.param(
@@ -1486,7 +1491,7 @@ IMPORT_PATH_REFUSALS = [
             1,
             17,
         ),
-        ("Expected IDENT, got SEMICOLON ';'", 1, 25),
+        ("Unexpected token '\"b.btrc\"' at top level", 1, 17),
         id="r05-import-path",
     ),
 ]

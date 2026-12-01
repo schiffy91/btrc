@@ -25,7 +25,6 @@ from tests.unit.btrc.diagnostic_harness import REFERENCE_DIAGNOSTIC, SELFHOST_DI
 
 REPO = Path(__file__).resolve().parents[3]
 INCLUDE = re.compile(r"^#include [<\"]([^>\"]+)[>\"]$", re.MULTILINE)
-FUNCTION = re.compile(r"^static void (k__gpu(?:item|cpu))\([^)]*\) \{\n.*?^\}$", re.MULTILINE | re.DOTALL)
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="requires the POSIX self-host driver")
 
@@ -253,13 +252,16 @@ INVALID_PROBES = (
     ),
     ParityProbe(
         "gpu-member-without-body",
-        "class C { public @gpu void k() }\nint main() { return 0; }\n",
-        GpuDiagnostic("Expected LBRACE, got RBRACE '}'", 1, 32),
+        "class C { public @gpu compute void k() }\nint main() { return 0; }\n",
+        GpuDiagnostic("Expected LBRACE, got RBRACE '}'", 1, 40),
     ),
     ParityProbe(
         "gpu-member",
-        "class C { public @gpu void k(int[] xs) { int i = gpu_id(); } }\nint main() { return 0; }\n",
-        GpuDiagnostic("@gpu is only supported on top-level functions; methods have no WGSL dispatch lowering", 1, 11),
+        "class C { public @gpu compute void k(ElementIndex e, ReadWriteBuffer<int> xs) { xs[e.index] = 1; } }\n"
+        "int main() { return 0; }\n",
+        GpuDiagnostic(
+            "@gpu function 'k': an entry point must be a free function or a static method with a body", 1, 11
+        ),
     ),
     ParityProbe(
         "fstring-expression-position",
@@ -919,29 +921,23 @@ def test_source_include_of_a_standard_header_is_emitted_once(harness: ParityHarn
         assert len(headers) == len(set(headers)), headers
 
 
-def test_gpu_float_division_cpu_fallback_matches_between_compilers(harness: ParityHarness) -> None:
-    """Both WGSL emitters flag a zero float divisor; the CPU worker must do the same."""
+def test_gpu_compute_entry_shader_descriptor_matches_between_compilers(harness: ParityHarness) -> None:
+    """Both compilers emit the same shader descriptor and no legacy CPU fallback for @gpu compute."""
     probe = ParityProbe(
-        "gpu-float-division-fallback",
-        "@gpu void k(float[] fs, float d) {\n    int i = gpu_id();\n    var half = 0.5;\n"
-        "    fs[i] = fs[i] / d * half;\n}\n"
-        "int main() { float[] fs = {1.0, -2.0}; k(fs, 0.0); return 0; }\n",
+        "gpu-compute-float-division",
+        "@gpu compute void k(ElementIndex e, ReadWriteBuffer<float> fs, float d) {\n"
+        "    var half = 0.5;\n"
+        "    fs[e.index] = fs[e.index] / d * half;\n}\n"
+        "int main() { return 0; }\n",
     )
-    reference, selfhost = harness.compile_probe(probe)
+    reference, selfhost = harness.compile_probe(probe, "--no-dce")
 
     assert reference.returncode == 0 and selfhost.returncode == 0
-    workers = []
     for outcome in (reference, selfhost):
-        functions = {match.group(1): match.group(0) for match in FUNCTION.finditer(outcome.generated)}
-        assert set(functions) == {"k__gpuitem", "k__gpucpu"}, outcome.generated
-        item = functions["k__gpuitem"]
-        # The kernel's `var` binds an f32 like its WGSL, and the division takes
-        # the checked helper whose float overload reports "Division by zero".
-        assert "float half = 0.5f;" in item
-        assert "__btrc_div(" in item
-        assert 'if (b == 0.0F) { fprintf(stderr, "Division by zero\\n"); exit(1); }' in outcome.generated
-        workers.append(item)
-    assert workers[0].count("__btrc_div(") == workers[1].count("__btrc_div(")
+        assert "btrc_k" in outcome.generated
+        assert "k__gpuitem" not in outcome.generated
+        assert "k__gpucpu" not in outcome.generated
+    assert reference.generated == selfhost.generated
 
 
 @pytest.mark.parametrize("name", ["generic-fan-of-three", "generic-fan-of-four", "generic-method-fan"])

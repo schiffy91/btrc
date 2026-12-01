@@ -23,5 +23,6 @@ int main() {
 	chain.reset();
 	int resetSegments = chain.segmentCount();
 	printf("pure=%d split=%d reset=%d\n", pureSegments, splitSegments, resetSegments);
+	print("PASS");
 	return 0;
 }

@@ -68,3 +68,4 @@ integers: 2 9 8 2147483648 -1
 int vector: 3 4
 tests: false false
 hosted: true
+PASS

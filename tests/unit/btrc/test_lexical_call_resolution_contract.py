@@ -427,41 +427,48 @@ def test_lexical_values_shadow_types_without_colliding_in_generated_c(
     run_strict_pair(compiled, tmp_path)
 
 
-def test_source_gpu_id_cannot_be_reinterpreted_as_a_gpu_builtin(
+def test_source_gpu_builtin_shadow_resolves_to_source_symbol(
     semantic_btrcc: Path,
     tmp_path: Path,
 ) -> None:
     source = """
-        int gpu_id() { return 0; }
-        @gpu void update(int[] values) { values[0] = gpu_id(); }
+        int workgroupBarrier() { print("sync"); return 1; }
+        @gpu compute void update(ElementIndex e, ReadWriteBuffer<int> values) {
+            values[e.index] = workgroupBarrier();
+        }
         int main() { return 0; }
     """
     for result in compile_diagnostic_pair(semantic_btrcc, tmp_path, source):
         assert result.returncode != 0
-        assert "resolves to a source symbol" in result.stderr
+        assert (
+            "function 'workgroupBarrier', called from @gpu function 'update': a string is not allowed in GPU code"
+            in result.stderr
+        )
 
 
 @pytest.mark.parametrize(
-    "source",
+    ("source", "callee"),
     [
         pytest.param(
             """
-                int helper(int value) { return value; }
-                @gpu void update(int[] values) {
-                    values[0] = helper(values[0]);
+                int helper(int value) { print("x"); return value; }
+                @gpu compute void update(ElementIndex e, ReadWriteBuffer<int> values) {
+                    values[e.index] = helper(values[e.index]);
                 }
                 int main() { return 0; }
             """,
+            "helper",
             id="ordinary-helper",
         ),
         pytest.param(
             """
-                float sqrt(float value) { return value; }
-                @gpu void update(float[] values) {
-                    values[0] = sqrt(values[0]);
+                float sqrt(float value) { print("x"); return value; }
+                @gpu compute void update(ElementIndex e, ReadWriteBuffer<float> values) {
+                    values[e.index] = sqrt(values[e.index]);
                 }
                 int main() { return 0; }
             """,
+            "sqrt",
             id="math-spelling",
         ),
     ],
@@ -470,53 +477,54 @@ def test_source_calls_are_rejected_in_dormant_gpu_bodies(
     semantic_btrcc: Path,
     tmp_path: Path,
     source: str,
+    callee: str,
 ) -> None:
     for result in compile_diagnostic_pair(semantic_btrcc, tmp_path, source):
         assert result.returncode != 0
-        assert "resolves to a source symbol" in result.stderr
+        assert (
+            f"function '{callee}', called from @gpu function 'update': a string is not allowed in GPU code"
+            in result.stderr
+        )
 
 
-def test_source_calls_in_gpu_defaults_remain_host_evaluated(
+def test_gpu_entry_default_parameter_is_rejected_with_frontend_parity(
     semantic_btrcc: Path,
     tmp_path: Path,
 ) -> None:
     source = """
         int defaultScale() { return 2; }
-        @gpu void update(int[] values, int scale = defaultScale()) {
-            int index = gpu_id();
-            values[index] *= scale;
+        @gpu compute void update(ElementIndex e, ReadWriteBuffer<int> values, int scale = defaultScale()) {
+            values[e.index] *= scale;
         }
         int main() { return 0; }
     """
-    compiled = compile_pair(
-        semantic_btrcc,
-        tmp_path,
-        source,
-        "host-evaluated-gpu-default",
-        include_stdlib=False,
-    )
-    run_strict_pair(compiled, tmp_path)
+    for result in compile_diagnostic_pair(semantic_btrcc, tmp_path, source):
+        assert result.returncode != 0
+        assert "an entry point must be a free function or a static method with a body" in result.stderr
 
 
 @pytest.mark.parametrize(
     ("call", "diagnostic"),
     [
-        pytest.param("gpu_id(1)", "gpu_id() takes no arguments", id="arity"),
+        pytest.param("workgroupBarrier(1)", "no built-in 'workgroupBarrier' takes ('int')", id="arity"),
         pytest.param(
-            "gpu_id(value=1)",
-            "WGSL built-ins do not accept named arguments",
+            "workgroupBarrier(value=1)",
+            "named arguments are not available in GPU code",
             id="named-argument",
         ),
     ],
 )
-def test_gpu_id_call_shape_is_checked_in_dormant_gpu_bodies(
+def test_gpu_builtin_call_shape_is_checked_in_dormant_gpu_bodies(
     semantic_btrcc: Path,
     tmp_path: Path,
     call: str,
     diagnostic: str,
 ) -> None:
     source = f"""
-        @gpu void update(int[] values) {{ values[0] = {call}; }}
+        @gpu compute void update(ElementIndex e, ReadWriteBuffer<int> values) {{
+            {call};
+            values[e.index] = 1;
+        }}
         int main() {{ return 0; }}
     """
     for result in compile_diagnostic_pair(semantic_btrcc, tmp_path, source):
@@ -524,14 +532,14 @@ def test_gpu_id_call_shape_is_checked_in_dormant_gpu_bodies(
         assert diagnostic in result.stderr
 
 
-def test_gpu_id_without_gpu_context_is_rejected(
+def test_gpu_only_builtin_without_gpu_context_is_rejected(
     semantic_btrcc: Path,
     tmp_path: Path,
 ) -> None:
-    source = "int main() { return gpu_id(); }"
+    source = "int main() { workgroupBarrier(); return 0; }"
     for result in compile_diagnostic_pair(semantic_btrcc, tmp_path, source):
         assert result.returncode != 0
-        assert "gpu_id() can only be called inside @gpu functions" in result.stderr
+        assert "'workgroupBarrier' is only available in GPU code" in result.stderr
 
 
 def test_source_gpu_id_remains_an_ordinary_call_outside_gpu(

@@ -28,8 +28,8 @@ from tests.unit.btrc.production_readiness_harness import compile_diagnostic_pair
             "reserved by C11",
         ),
         (
-            "@gpu void kernel(int[] values, int __gid) { "
-            "int i = gpu_id(); values[i] += __gid; } int main() { return 0; }",
+            "@gpu compute void kernel(ElementIndex e, ReadWriteBuffer<int> values, int __gid) { "
+            "values[e.index] += __gid; } int main() { return 0; }",
             "__gid",
             "reserved by C11",
         ),
@@ -175,7 +175,7 @@ from tests.unit.btrc.production_readiness_harness import compile_diagnostic_pair
             "token pasting",
         ),
         (
-            "@gpu void kernel(int[] values) { int i = gpu_id(); values[i] += 1; } "
+            "@gpu compute void kernel(ElementIndex e, ReadWriteBuffer<int> values) { values[e.index] += 1; } "
             "void kernel__gpuitem() {} int main() { return 0; }",
             "kernel__gpuitem",
             "collid",

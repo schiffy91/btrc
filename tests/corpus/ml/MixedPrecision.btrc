@@ -54,6 +54,7 @@ int main() {
 	Parameter weights = Parameter("weights", start, true);
 	Tensor? master = weights.master();
 	Expect.isTrue(master != null, "a BFloat16 parameter made with keepFloatMaster has a master");
+	if (master == null) { return 1; }
 	LinearFit fit = LinearFit(weights, MLChecks.tensor(device, x), MLChecks.tensor(device, y));
 	Vector<Parameter> parameters = [weights];
 	AdamW optimizer = AdamW(parameters, 1.0e-2f, 0.9f, 0.999f, 1.0e-8f, 0.0f);

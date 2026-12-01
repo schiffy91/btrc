@@ -1795,7 +1795,11 @@ class ProgramBuilder:
 
     def transpile_reference(self, program: CorpusProgram) -> tuple[str | NativeCorpusBuild, list[str]]:
         options = CompilerOptions(
-            map_stdlib_positions=True, use_cache=False, use_ast_cache=False, target=self.row.label
+            map_stdlib_positions=True,
+            use_cache=False,
+            use_ast_cache=False,
+            target=self.row.label,
+            gpu_target=_corpus_gpu_target(self.row.operating_system),
         )
         native_dir = self.configuration.work / "reference" / program.program_id("reference")
         try:
@@ -1823,6 +1827,7 @@ class ProgramBuilder:
             target=self.row.label,
             no_cache=True,
             timeout=TRANSPILE_TIMEOUT,
+            gpu_target=_corpus_gpu_target(self.row.operating_system),
         )
 
     @staticmethod
@@ -2611,6 +2616,7 @@ class CorpusTranspiler:
         target: str | None = None,
         no_cache: bool = False,
         timeout: float | None = None,
+        gpu_target: str | None = None,
     ) -> tuple[str | NativeCorpusBuild, list[str]]:
         artifact = None
         command: list[str] = [str(btrcc)]
@@ -2618,6 +2624,8 @@ class CorpusTranspiler:
             command.append("--no-cache")
         if target is not None:
             command.extend(["--target", target])
+        if gpu_target is not None and gpu_target != "auto":
+            command.extend(["--gpu-target", gpu_target])
         command.append(str(btrc_path))
         if native_directory is not None:
             directory = Path(native_directory)
@@ -2672,10 +2680,30 @@ BTRC_TRANSPILE_TIMEOUT = TRANSPILE_TIMEOUT
 BTRC_RUN_TIMEOUT = RUN_TIMEOUT
 
 
-def _python_options() -> CompilerOptions:
+def _corpus_gpu_target(operating_system: str | None = None) -> str:
+    """Shader payload targets embedded by runnable corpus builds.
+
+    Linux and Windows hosts may open CUDA at run time (for example through
+    ``GPUDevice.openForCompute()``), while ``--gpu-target auto`` embeds only
+    SPIR-V. Embed PTX alongside SPIR-V on Linux and Windows; leave other
+    targets on ``auto`` so Metal-only hosts and C-output parity stay unchanged.
+    """
+    if operating_system is None:
+        operating_system = {"Windows": "windows", "Darwin": "macos"}.get(platform.system(), "linux")
+    if operating_system in ("linux", "windows"):
+        return "spirv,ptx"
+    return "auto"
+
+
+def _python_options(gpu_target: str = "auto") -> CompilerOptions:
     """How the corpus asks the reference compiler for C: with line directives when lines are being counted."""
 
-    return CompilerOptions(map_stdlib_positions=True, use_cache=False, debug=LINE_COVERAGE is not None)
+    return CompilerOptions(
+        map_stdlib_positions=True,
+        use_cache=False,
+        debug=LINE_COVERAGE is not None,
+        gpu_target=gpu_target,
+    )
 
 
 def get_btrc_test_files():
@@ -2699,20 +2727,20 @@ def _transpile_python(btrc_path, btrc_file):
     return _transpile_python_with_warnings(btrc_path, btrc_file)[0]
 
 
-def _transpile_python_with_warnings(btrc_path, btrc_file, native_directory=None):
+def _transpile_python_with_warnings(btrc_path, btrc_file, native_directory=None, *, gpu_target="auto"):
     """The reference compiler's C for a .btrc file, and its sorted warning lines."""
     try:
         return CorpusTranspiler.reference(
             _PYTHON_COMPILER,
             btrc_path,
-            _python_options(),
+            _python_options(gpu_target=gpu_target),
             native_directory=native_directory,
         )
     except BuildFailure as failure:
         raise AssertionError(f"{btrc_file}: {failure}") from failure
 
 
-def _transpile_python_module_units(btrc_path, directory):
+def _transpile_python_module_units(btrc_path, directory, *, gpu_target="auto"):
     """Transpile through the public compiler API into module units, with the sorted warning lines."""
     with open(btrc_path) as f:
         source = f.read()
@@ -2722,6 +2750,7 @@ def _transpile_python_module_units(btrc_path, directory):
         use_cache=False,
         units_prefix=prefix,
         module_units=True,
+        gpu_target=gpu_target,
     )
     result = _PYTHON_COMPILER.compile(source, btrc_path, options)
     assert result.failure is None, f"module-unit compile failed: {result.failure}"
@@ -2736,7 +2765,7 @@ def _transpile_btrc(btrcc, btrc_path):
     return _transpile_btrc_with_warnings(btrcc, btrc_path)[0]
 
 
-def _transpile_btrc_with_warnings(btrcc, btrc_path, native_directory=None):
+def _transpile_btrc_with_warnings(btrcc, btrc_path, native_directory=None, *, gpu_target=None):
     """btrcc's C for a .btrc file, and its sorted warning lines.
 
     btrcc composes the stdlib + resolves includes itself (default mode) and
@@ -2744,19 +2773,26 @@ def _transpile_btrc_with_warnings(btrcc, btrc_path, native_directory=None):
     root; the repository cwd keeps test paths and diagnostics deterministic.
     """
     try:
-        return CorpusTranspiler.selfhost(btrcc, btrc_path, native_directory=native_directory)
+        return CorpusTranspiler.selfhost(
+            btrcc,
+            btrc_path,
+            native_directory=native_directory,
+            gpu_target=gpu_target,
+        )
     except BuildFailure as failure:
         raise AssertionError(f"btrcc failed to transpile: {failure}") from failure
 
 
-def _transpile_btrc_module_units(btrcc, btrc_path, directory):
+def _transpile_btrc_module_units(btrcc, btrc_path, directory, *, gpu_target=None):
     """Transpile with the self-hosted compiler into module units."""
     primary = os.path.join(directory, "program.c")
     plan = os.path.join(directory, "program.json")
+    gpu_flags = ["--gpu-target", gpu_target] if gpu_target is not None and gpu_target != "auto" else []
     r = subprocess.run(
         [
             btrcc,
             "--no-cache",
+            *gpu_flags,
             btrc_path,
             "-o",
             primary,
@@ -2889,14 +2925,15 @@ def _corpus_c(compiler, btrc_file, request, tmp_path):
         kept = shared.load(compiler, btrc_file, btrcc)
         if kept is not None:
             return kept
+    gpu_target = _corpus_gpu_target()
     if compiler == "python" and MODULE_UNITS:
-        c_source, warnings = _transpile_python_module_units(btrc_path, str(tmp_path))
+        c_source, warnings = _transpile_python_module_units(btrc_path, str(tmp_path), gpu_target=gpu_target)
     elif compiler == "python":
-        c_source, warnings = _transpile_python_with_warnings(btrc_path, btrc_file, tmp_path)
+        c_source, warnings = _transpile_python_with_warnings(btrc_path, btrc_file, tmp_path, gpu_target=gpu_target)
     elif MODULE_UNITS:
-        c_source, warnings = _transpile_btrc_module_units(btrcc, btrc_path, str(tmp_path))
+        c_source, warnings = _transpile_btrc_module_units(btrcc, btrc_path, str(tmp_path), gpu_target=gpu_target)
     else:
-        c_source, warnings = _transpile_btrc_with_warnings(btrcc, btrc_path, tmp_path)
+        c_source, warnings = _transpile_btrc_with_warnings(btrcc, btrc_path, tmp_path, gpu_target=gpu_target)
     if shared is not None and isinstance(c_source, str):
         shared.store(compiler, btrc_file, c_source, warnings, btrcc)
     return c_source, warnings
@@ -2948,7 +2985,7 @@ class GoldenGenerator:
 
     def generate_one(self, relative: str) -> None:
         btrc_path = os.path.join(self.corpus, relative)
-        c_source, warnings = _transpile_python_with_warnings(btrc_path, relative)
+        c_source, warnings = _transpile_python_with_warnings(btrc_path, relative, gpu_target=_corpus_gpu_target())
         with tempfile.TemporaryDirectory(prefix="btrc-golden-") as directory:
             c_path = os.path.join(directory, "program.c")
             binary = os.path.join(directory, "program")

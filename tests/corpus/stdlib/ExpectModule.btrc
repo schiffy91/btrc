@@ -12,5 +12,6 @@ int main() {
 	Expect.strEq("btrc", "btrc");
 	Expect.contains("structured assertions", "assert");
 	print(Expect.throws(failingSum, "sum"));
+	print("PASS");
 	return 0;
 }

@@ -40,5 +40,6 @@ int main() {
 	var off = new Offset<int, -4>();
 	var flg = new Flag<true>();
 	printf("%d %d %d %d %d\n", a.length(), total, boxes.get(2).value, off.shift(), flg.enabled() ? 1 : 0);
+	print("PASS");
 	return 0;
 }

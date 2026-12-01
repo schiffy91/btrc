@@ -70,10 +70,11 @@ int main(int argc, char** argv) {
 		SemanticInitializerPlan plan = SemanticTypeSystem.initializerSlots(analyzed.structTable.get("B"), brace, analyzed);
 		assert(plan.slots.get(0).member().name == "y");
 		assert(plan.slots.get(0).type.base == "double");
-		var operands = OwnershipOperandPlanner(analyzed, analyzer.operatorSemantics(), analyzer.gpuSemantics(), analyzer.expressionTypes(), CTypeLowerer(analyzed, abi));
+		var operands = OwnershipOperandPlanner(analyzed, analyzer.operatorSemantics(), analyzer.expressionTypes(), CTypeLowerer(analyzed, abi));
 		var aggregates = AggregateValueLowerer(analyzed, analyzer.managedValueSemantics(), operands);
 		Map<string, Node> empty = {};
-		var environment = OwnershipOperandEnvironment(empty, empty, false, false, false, "");
+		Map<string, string> emptyBindings = {};
+		var environment = OwnershipOperandEnvironment(empty, empty, emptyBindings, false, false, "");
 		Node expected = Node();
 		expected.kind = NK_TYPE_EXPR;
 		expected.base = "B";

@@ -16,5 +16,6 @@ int main() {
 
 	chain.executeCpuFloats(src, dst);
 	printf("seg=%d out=%.1f %.1f %.1f %.1f\n", chain.segmentCount(), dst.get(0), dst.get(1), dst.get(2), dst.get(3));
+	print("PASS");
 	return 0;
 }

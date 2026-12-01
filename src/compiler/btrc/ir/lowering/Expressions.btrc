@@ -2585,10 +2585,21 @@ class ExpressionLowerer {
 		int index = 0;
 		while (index < plan.operands.length) {
 			AggregateOperandPlan operand = plan.operands.get(index);
+			OwnershipOperandEnvironment environment = self.context.ownershipEnvironment(varTypes);
 			Node concreteType = self.operandPlanner.requireType(operand.effectiveType, operand.expression);
-			bool owned = self.ownershipSemantics.unconsumedOwnedResult(operand.expression, self.context.ownershipEnvironment(varTypes), callableFlow);
+			bool owned = self.ownershipSemantics.unconsumedOwnedResult(operand.expression, environment, callableFlow);
 			bool pinBorrowed = !owned && operand.pinBorrowed && operand.expression.kind != NK_STRING_LITERAL && operand.expression.kind != NK_NULL_LITERAL;
-			boundary.addLoweredOperand(operand.expression, concreteType, self.lowerAssignedValueRaw(operand.expression, concreteType, varTypes, callableFlow), owned, pinBorrowed);
+			IRNode lowered = self.lowerAssignedValueRaw(operand.expression, concreteType, varTypes, callableFlow);
+			Node stagedType = concreteType;
+			if (operand.contextualType != null) {
+				Node targetType = self.operandPlanner.resolveType(operand.contextualType, environment);
+				IRNode? converted = self.cTypes.gpuValues.convert(lowered, concreteType, targetType);
+				if (converted != null) {
+					lowered = converted;
+					stagedType = targetType;
+				}
+			}
+			boundary.addLoweredOperand(operand.expression, stagedType, lowered, owned, pinBorrowed);
 			index = index + 1;
 		}
 		return boundary;

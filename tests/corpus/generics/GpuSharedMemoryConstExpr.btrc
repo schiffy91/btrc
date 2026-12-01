@@ -9,5 +9,6 @@ const int TILE = 8;
 
 int main() {
 	printf("%d\n", TILE * 2);
+	print("PASS");
 	return 0;
 }

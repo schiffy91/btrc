@@ -172,3 +172,32 @@ def test_python_corpus_runner_uses_the_strict_import_default(
     assert observed["options"].strict_imports is True
     assert observed["options"].use_cache is False
     assert observed["source_path"] == str(program)
+
+
+@pytest.mark.parametrize(
+    ("operating_system", "expected"),
+    [
+        ("linux", "spirv,ptx"),
+        ("windows", "spirv,ptx"),
+        ("macos", "auto"),
+        ("ios", "auto"),
+        ("android", "auto"),
+    ],
+)
+def test_corpus_gpu_target_embeds_ptx_beside_spirv_on_linux_and_windows(operating_system: str, expected: str) -> None:
+    assert runner._corpus_gpu_target(operating_system) == expected
+
+
+def test_selfhost_transpile_forwards_explicit_gpu_target(monkeypatch: pytest.MonkeyPatch) -> None:
+    observed = {}
+
+    def run(command, **kwargs):
+        observed["command"] = command
+        return SimpleNamespace(returncode=0, stdout="int main(void) { return 0; }\n", stderr="")
+
+    monkeypatch.setattr(runner.subprocess, "run", run)
+
+    output, _ = runner.CorpusTranspiler.selfhost("/tmp/btrcc", "/tmp/program.btrc", gpu_target="spirv,ptx")
+
+    assert output.startswith("int main")
+    assert observed["command"] == ["/tmp/btrcc", "--gpu-target", "spirv,ptx", "/tmp/program.btrc"]

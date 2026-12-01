@@ -82,12 +82,12 @@ def test_name_validator_owns_closed_generated_symbol_policy() -> None:
         ("class Box {} int main() { Box_new(); return 0; }", "Box_new"),
         ("class Box {} int main() { Box_destroy(null); return 0; }", "Box_destroy"),
         (
-            "@gpu void kernel(int[] values) { int i = gpu_id(); values[i] += 1; } "
+            "@gpu compute void kernel(ElementIndex e, ReadWriteBuffer<int> values) { values[e.index] += 1; } "
             "int main() { kernel__gpuitem(); return 0; }",
             "kernel__gpuitem",
         ),
         (
-            "@gpu void kernel(int[] values) { int i = gpu_id(); values[i] += 1; } "
+            "@gpu compute void kernel(ElementIndex e, ReadWriteBuffer<int> values) { values[e.index] += 1; } "
             "int main() { kernel__gpucpu(); return 0; }",
             "kernel__gpucpu",
         ),
@@ -136,7 +136,7 @@ def test_generated_c_calls_are_rejected_with_frontend_parity(
     "source",
     (
         "class Box {} int main() { var value = Box_new(); return 0; }",
-        "@gpu void kernel(int[] values) { int i = gpu_id(); values[i] += 1; } "
+        "@gpu compute void kernel(ElementIndex e, ReadWriteBuffer<int> values) { values[e.index] += 1; } "
         "int main() { var value = kernel__gpuitem(); return 0; }",
     ),
     ids=("class-allocator", "gpu-worker"),
@@ -204,7 +204,7 @@ def test_generated_symbol_value_reference_fails_closed(
     ("source", "symbol"),
     (
         (
-            "@gpu void kernel(int[] values) { int i = gpu_id(); values[i] += 1; } "
+            "@gpu compute void kernel(ElementIndex e, ReadWriteBuffer<int> values) { values[e.index] += 1; } "
             "int main() { void* worker = (void*)&kernel__gpuitem; return 0; }",
             "kernel__gpuitem",
         ),
@@ -232,7 +232,7 @@ def test_call_owned_generated_symbol_values_are_rejected_with_frontend_parity(
     (
         (
             "#define CALL(value) kernel__gpuitem(value)\n"
-            "@gpu void kernel(int[] values) { int i = gpu_id(); values[i] += 1; } "
+            "@gpu compute void kernel(ElementIndex e, ReadWriteBuffer<int> values) { values[e.index] += 1; } "
             "int main() { return 0; }",
             "kernel__gpuitem",
         ),

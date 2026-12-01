@@ -123,8 +123,7 @@ int main() { return 0; }
         "struct 'U' crosses the GPU boundary but is a union, is packed, or has an anonymous member, a bit-field or a flexible array member",
     ),
     "D12": (
-        """const int N = 0;
-struct S { float ¦values[N]; float b; }
+        """struct S { float ¦values[sizeof(int)]; float b; }
 @gpu compute
 void k(ElementIndex e, ReadWriteBuffer<S> a) {
 	a[e.index].b = 1.0;
@@ -225,7 +224,7 @@ int main() { return 0; }
         "@gpu function 'k': a pointer is not allowed in GPU code",
     ),
     "D15": (
-        """float h(ReadBuffer<float> b) {
+        """float h(float b) {
 	return 1.0;
 }
 @gpu compute

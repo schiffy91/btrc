@@ -9,6 +9,7 @@ driver as through the reference compiler's --emit-tokens.
 from __future__ import annotations
 
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -21,12 +22,29 @@ REPO = Path(__file__).resolve().parents[3]
 CORPUS = REPO / "tests"
 LEXER_DRIVER = REPO / "src" / "compiler" / "btrc" / "tools" / "LexMain.btrc"
 
+
+def _has_package_provider(path: Path) -> bool:
+    """True when an enclosing package manifest attaches a provider to ``path``."""
+    for directory in path.parents:
+        if not directory.is_relative_to(CORPUS):
+            break
+        manifest = directory / "btrc.toml"
+        if manifest.is_file():
+            data = tomllib.loads(manifest.read_text(encoding="utf-8"))
+            module = ".".join(path.relative_to(directory).with_suffix("").parts)
+            providers = data.get("package", {}).get("providers", ())
+            return any(provider.get("module") == module for provider in providers)
+    return False
+
+
 # The verifier's own selection: a source that imports or includes another
-# btrc file is lexed as part of that program, not alone.
+# btrc file (or receives a manifest-declared provider) is lexed as part of
+# that program, not alone.
 SOURCES = sorted(
     path.relative_to(REPO).as_posix()
     for path in CORPUS.rglob("*.btrc")
     if not CompilerBoundaryVerifier._SOURCE_DEPENDENCY.search(path.read_text(encoding="utf-8"))
+    and not _has_package_provider(path)
 )
 
 

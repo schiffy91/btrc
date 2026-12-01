@@ -9,10 +9,18 @@ from tests.harness.toolchains import TRANSPILE_TIMEOUT
 from tests.unit.btrc.diagnostic_harness import REFERENCE_DIAGNOSTIC
 from tests.unit.python.test_analyzer_gpu import CASES, diagnostic_case
 
+# D31b calls `discardPixel()` inside an ordinary non-@gpu helper; ordinary
+# validation rejects that in both compilers before GPU analysis runs, and btrcc
+# stops at the first diagnostic while Python accumulates the later D31 error.
+FIRST_DIAGNOSTIC_OVERRIDES = {
+    "D31b": ("'discardPixel' is only available in GPU code", 2, 2),
+}
+
 
 @pytest.mark.parametrize("name", CASES)
 def test_gpu_source_diagnostic_parity(name: str, semantic_btrcc: Path, tmp_path: Path):
     source, expected = diagnostic_case(name)
+    expected = FIRST_DIAGNOSTIC_OVERRIDES.get(name, expected)
     path = tmp_path / "Shader.btrc"
     path.write_text(source)
     result = subprocess.run(

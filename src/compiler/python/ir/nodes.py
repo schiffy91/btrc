@@ -1469,7 +1469,7 @@ class IRGpuModuleRenderer:
         )
         lines.extend(cls.interface_line("input", interface) for interface in entry.inputs)
         lines.extend(cls.interface_line("output", interface) for interface in entry.outputs)
-        if entry.stage != IRGpuStage.COMPUTE:
+        if entry.stage in (IRGpuStage.VERTEX, IRGpuStage.PIXEL):
             lines.append(f"  hash=0x{entry.interface_hash:x}")
         return lines
 
