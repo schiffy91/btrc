@@ -167,6 +167,20 @@ class MacOSView implements IMacOSView, IMacOSViewEligibility {
 		return view.btrcSetPixelCursor(image.image.data, image.image.width, image.image.height, image.hotX, image.hotY);
 	}
 
+	public void setCursor(ViewCursorKind kind) {
+		self._state.requireMutation();
+		self.nativeView().btrcSetCursorKind((int)kind);
+	}
+
+	public bool setPixelCursor(CursorImage? image) {
+		self._state.requireMutation();
+		var view = self.nativeView();
+		if (image == null || image.image == null || image.image.isEmpty() || image.image.data == null) {
+			return view.btrcSetPixelCursor(null, 0, 0, 0, 0);
+		}
+		return view.btrcSetPixelCursor(image.image.data, image.image.width, image.image.height, image.hotX, image.hotY);
+	}
+
 	public void arrange(double x, double y, double width, double height) { self._state.requireMutation(); MacOSView.arrangeNative(self.nativeView(), x, y, width, height); }
 
 	/* For a label alone. A view with no parent has nothing to be placed in and

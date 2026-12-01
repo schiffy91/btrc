@@ -194,6 +194,8 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	private CursorImage? _pixelCursor = null;
 	private ControlEventChannel<IWindowScreenHandler, WindowState>? _screenChannel;
 	private CursorImage? _pixelCursor = null;
+	private ControlEventChannel<IWindowScreenHandler, WindowState>? _screenChannel;
+	private CursorImage? _pixelCursor = null;
 	private bool _callbacksClosing = false;
 	private bool _focused = false;
 	private bool _suspended = false;
@@ -258,11 +260,13 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	class void deliverState(IWindowStateHandler receiver, WindowState state) { receiver.stateChanged(ShimWindow.copyState(state)); }
 	class void deliverScreen(IWindowScreenHandler receiver, WindowState state) { receiver.screenChanged(ShimWindow.copyState(state)); }
 	class void deliverScreen(IWindowScreenHandler receiver, WindowState state) { receiver.screenChanged(ShimWindow.copyState(state)); }
+	class void deliverScreen(IWindowScreenHandler receiver, WindowState state) { receiver.screenChanged(ShimWindow.copyState(state)); }
 
 	public ControlEventDisposition admission(long long generation) { return self.isOpen() ? CONTROL_EVENT_DELIVERED : CONTROL_EVENT_CLOSED; }
 
 	class WindowState copyState(WindowState current) {
 		var state = WindowState(); state.width = current.width; state.height = current.height; state.backingScale = current.backingScale;
+		state.refreshRateMillihertz = current.refreshRateMillihertz; state.displayId = current.displayId;
 		state.refreshRateMillihertz = current.refreshRateMillihertz; state.displayId = current.displayId;
 		state.refreshRateMillihertz = current.refreshRateMillihertz; state.displayId = current.displayId;
 		state.requestedVisible = current.requestedVisible; state.nativeVisible = current.nativeVisible; state.minimized = current.minimized;
@@ -302,6 +306,15 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	}
 
 	public WindowState state() { self.refreshWindowState(); var state = self._state; if (state == null) { throw "Window state unavailable"; } return ShimWindow.copyState(state); }
+
+	public ICallbackRegistration onScreenChanged(IWindowScreenHandler receiver, CallbackScope owner) {
+		self.requireOpen(); self._context.requireSemanticRegistration();
+		if (self._screenChannel != null && self._screenChannel.pollCompletion() != CALLBACK_CANCELLATION_COMPLETE) { throw "Cancel the existing window screen handler first"; }
+		self.refreshWindowState();
+		var channel = new ControlEventChannel<IWindowScreenHandler, WindowState>(self._host.events, self, receiver, ShimWindow.deliverScreen, owner, self._context.eventRole(CONTROL_CAPTURE_OBSERVER));
+		try { self._callbacks.track(channel); } catch (string error) { channel.cancel(); throw error; }
+		self._screenChannel = channel; return channel;
+	}
 
 	public ICallbackRegistration onScreenChanged(IWindowScreenHandler receiver, CallbackScope owner) {
 		self.requireOpen(); self._context.requireSemanticRegistration();
@@ -812,6 +825,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		self._hoverTopId = 0;
 		self._pixelCursor = null;
 		self._pixelCursor = null;
+		self._pixelCursor = null;
 		self.applyCursor(0);
 	}
 
@@ -1075,7 +1089,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		if (self._window == null || self._closing || self._closed || event == null) { return; }
 		unsigned int type = event->type;
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_CLOSE_REQUESTED) { self._closeRequested = true; self._host.invalidation.mark(); return; }
-		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_RESIZED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_EXPOSED) {
+		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_RESIZED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_EXPOSED) {
 			self.layoutRoot(); self.refreshWindowState();
 			self._host.invalidation.mark();
 			return;
@@ -1268,6 +1282,18 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	public void showAlert(string title, string message) {
 		self.requireOpen(); self._context.requireNoCloseDecision();
 		ShimFeatures.showAlert(self._window, title, message);
+	}
+
+	public int confirm(string title, string message, Vector<string> buttons) {
+		self.requireOpen(); self._context.requireNoCloseDecision();
+		int count = buttons == null ? 0 : buttons.length;
+		if (count <= 0) { return btrcShimWindowConfirm(self._window, title, message, "OK", 1); }
+		string packed = "";
+		for (int index = 0; index < count; index++) {
+			if (index > 0) { packed = packed + "\x1f"; }
+			packed = packed + buttons.get(index);
+		}
+		return btrcShimWindowConfirm(self._window, title, message, packed, count);
 	}
 
 	public int confirm(string title, string message, Vector<string> buttons) {

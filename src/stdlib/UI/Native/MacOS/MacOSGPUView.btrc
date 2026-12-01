@@ -79,6 +79,8 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 	public void setVisible(bool visible) { self.requireOpen(); self._view.setVisible(visible); }
 	public void setCursor(ViewCursorKind kind) { self._view.setCursor(kind); }
 	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
+	public void setCursor(ViewCursorKind kind) { self._view.setCursor(kind); }
+	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
 
 	public double backingScale() { self.requireOpen(); self._target.refreshBackingSize(); return self._target.backingScale(); }
 

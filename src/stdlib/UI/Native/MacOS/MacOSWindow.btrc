@@ -200,6 +200,8 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 	private ControlEventChannel<IWindowStateHandler, WindowState>? _stateChannel;
 	private ControlEventChannel<IWindowScreenHandler, WindowState>? _screenChannel;
 	private bool _screenPending = false;
+	private ControlEventChannel<IWindowScreenHandler, WindowState>? _screenChannel;
+	private bool _screenPending = false;
 	private MacOSNativeSettlementRegistration? _stateSettlement;
 	private ControlEventChannel<MacOSWindowCloseReceiver, IWindowCloseTransaction>? _closeChannel;
 	private MacOSWindowCloseRegistration? _closeRegistration;
@@ -270,12 +272,14 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 	class WindowState copyState(WindowState current) {
 		var state = WindowState(); state.width = current.width; state.height = current.height; state.backingScale = current.backingScale;
 		state.refreshRateMillihertz = current.refreshRateMillihertz; state.displayId = current.displayId;
+		state.refreshRateMillihertz = current.refreshRateMillihertz; state.displayId = current.displayId;
 		state.requestedVisible = current.requestedVisible; state.nativeVisible = current.nativeVisible; state.minimized = current.minimized;
 		state.windowActive = current.windowActive; state.applicationActivity = current.applicationActivity; state.exposure = current.exposure;
 		state.notExposedReason = current.notExposedReason; state.presentable = current.presentable; state.stateRevision = current.stateRevision; return state;
 	}
 
 	class void deliverState(IWindowStateHandler receiver, WindowState state) { receiver.stateChanged(MacOSWindow.copyState(state)); }
+	class void deliverScreen(IWindowScreenHandler receiver, WindowState state) { receiver.screenChanged(MacOSWindow.copyState(state)); }
 	class void deliverScreen(IWindowScreenHandler receiver, WindowState state) { receiver.screenChanged(MacOSWindow.copyState(state)); }
 
 	private void refreshWindowState() {
@@ -311,7 +315,9 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 		if (self._stateInitialized && current.width == width && current.height == height && current.backingScale == backingScale && current.refreshRateMillihertz == refreshRateMillihertz && current.displayId == displayId && current.requestedVisible == requestedVisible && current.nativeVisible == nativeVisible && current.minimized == minimized && current.windowActive == windowActive && current.applicationActivity == applicationActivity && current.exposure == exposure && current.notExposedReason == notExposedReason && current.presentable == presentable) { return; }
 		if (self._stateInitialized && current.stateRevision == 9223372036854775807LL) { throw "Window state revisions exhausted"; }
 		bool screenChanged = self._stateInitialized && (current.backingScale != backingScale || current.refreshRateMillihertz != refreshRateMillihertz || current.displayId != displayId);
+		bool screenChanged = self._stateInitialized && (current.backingScale != backingScale || current.refreshRateMillihertz != refreshRateMillihertz || current.displayId != displayId);
 		current.width = width; current.height = height; current.backingScale = backingScale;
+		current.refreshRateMillihertz = refreshRateMillihertz; current.displayId = displayId;
 		current.refreshRateMillihertz = refreshRateMillihertz; current.displayId = displayId;
 		current.requestedVisible = requestedVisible; current.nativeVisible = nativeVisible; current.minimized = minimized;
 		current.windowActive = windowActive; current.applicationActivity = applicationActivity;
@@ -349,6 +355,19 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 		var queue = self._semantic;
 		if (queue == null) { throw "Window observation requires an application context"; }
 		return queue;
+	}
+
+	public ICallbackRegistration onScreenChanged(IWindowScreenHandler receiver, CallbackScope owner) {
+		self.nativeWindow(); var context = self.semanticContext(); context.requireSemanticRegistration();
+		var queue = self.semanticQueue();
+		if (self._screenChannel != null && self._screenChannel.pollCompletion() != CALLBACK_CANCELLATION_COMPLETE) { throw "Cancel the existing window screen handler first"; }
+		self.refreshWindowState(); self._screenPending = false;
+		if (self._stateSettlement == null) { self._stateSettlement = context.registerNativeSettlement(self, self._callbacks); }
+		var channel = new ControlEventChannel<IWindowScreenHandler, WindowState>(queue, self, receiver, MacOSWindow.deliverScreen, owner, queue.captureEnabled() ? CONTROL_CAPTURE_OBSERVER : CONTROL_CAPTURE_LEGACY);
+		try {
+			self._callbacks.track(channel); self._screenChannel = channel;
+		} catch (string error) { channel.cancel(); throw error; }
+		return channel;
 	}
 
 	public ICallbackRegistration onScreenChanged(IWindowScreenHandler receiver, CallbackScope owner) {
@@ -642,6 +661,27 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 		alert.setInformativeText(AppKitText.nativeValue(message));
 		alert.addButtonWithTitle(AppKitText.nativeValue("OK"));
 		alert.runModal();
+	}
+
+	public int confirm(string title, string message, Vector<string> buttons) {
+		self.nativeWindow();
+		if (self._viewContext != null) { self._viewContext.requireModalAllowed(); }
+		var alert = NSAlert.new();
+		if (alert == null) { throw "Cannot create native alert"; }
+		alert.setMessageText(AppKitText.nativeValue(title));
+		alert.setInformativeText(AppKitText.nativeValue(message));
+		int count = buttons == null ? 0 : buttons.length;
+		if (count <= 0) {
+			alert.addButtonWithTitle(AppKitText.nativeValue("OK"));
+			long response = alert.runModal();
+			return response == 1000L ? 0 : -1;
+		}
+		for (int index = 0; index < count; index++) {
+			alert.addButtonWithTitle(AppKitText.nativeValue(buttons.get(index)));
+		}
+		long response = alert.runModal();
+		int chosen = (int)(response - 1000L);
+		return chosen >= 0 && chosen < count ? chosen : -1;
 	}
 
 	public int confirm(string title, string message, Vector<string> buttons) {

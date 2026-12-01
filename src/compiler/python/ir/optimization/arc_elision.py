@@ -262,7 +262,7 @@ class ArcElisionPass:
                     if isinstance(tgt, (IRDeref, IRIndex)):
                         return True
                 elif isinstance(node, IRCall):
-                    if (not isinstance(node.callee, str) or (not isinstance(node.callee, str) or summary.call_may_modify_field(node.callee, field_name))):
+                    if (not isinstance(node.callee, str) or (not isinstance(node.callee, str) or (not isinstance(node.callee, str) or (not isinstance(node.callee, str) or summary.call_may_modify_field(node.callee, field_name))))):
                         return True
         return False
 
