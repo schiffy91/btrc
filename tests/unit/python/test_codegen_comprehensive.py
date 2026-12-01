@@ -3,7 +3,8 @@ in a single transpile each: vtables + globals + structs + try/catch + nested
 blocks + GPU kernels; a generic class touching every statement/expression form;
 and a rich GPU kernel for the WGSL expression emitter."""
 
-from tests.unit.python.reference_pipeline import emit_c
+from src.compiler.python.backend.wgsl_emitter import WgslEmitter
+from tests.unit.python.reference_pipeline import emit_c, lower_gpu_dispatch
 
 
 def test_emitter_vtables_globals_structs_trycatch_blocks():
@@ -12,7 +13,7 @@ def test_emitter_vtables_globals_structs_trycatch_blocks():
     struct Pt { int x; int y; };
     class Base { public int v; public Base() { self.v = 0; } public int f() { return 1; } }
     class Derived extends Base { public Derived() { self.v = 0; } public int f() { return 2; } }
-    @gpu void clear(float[] xs) { int i = gpu_id(); xs[i] = 0.0; }
+    @gpu compute void clear(ElementIndex e, ReadWriteBuffer<float> xs) { int i = e.index; xs[i] = 0.0f; }
     int compute() {
         Base b = new Derived();
         int s = 0;
@@ -70,27 +71,23 @@ def test_generic_class_every_construct():
 
 def test_gpu_kernel_all_wgsl_expression_forms():
     src = """
-    @gpu
-    void transform(float[] xs, int[] ks, float scale) {
-        int i = gpu_id();
+    @gpu compute
+    void transform(ElementIndex e, ReadWriteBuffer<float> xs, ReadBuffer<int> ks, float scale) {
+        int i = e.index;
         float v = xs[i];
         int count = ks[i];
-        for (int j = 0; j < count; j = j + 1) { v = v + 1.0; }
-        bool big = v > 10.0;
+        for (int j = 0; j < count; j = j + 1) { v = v + 1.0f; }
+        bool big = v > 10.0f;
         if (big) { v = -v; }
         else { v = v * scale; }
         xs[i] = v;
     }
-    int main() {
-        float[] xs = {1.0};
-        int[] ks = {1};
-        transform(xs, ks, 2.0);
-        return 0;
-    }
+    int main() { return 0; }
     """
-    c = emit_c(src)
-    assert "@compute" in c
-    assert "var" in c  # WGSL local declaration
+    module = lower_gpu_dispatch(src).gpu_module
+    wgsl = WgslEmitter.emit(module, module.entries[0])
+    assert "@compute" in wgsl
+    assert "var" in wgsl  # WGSL local declaration
 
 
 def test_inferred_collection_and_mutex_types():

@@ -30,8 +30,8 @@ def _errors(source: str) -> list[str]:
             "__tmp_1",
         ),
         (
-            "@gpu void kernel(int[] values, int __gid) { "
-            "int i = gpu_id(); values[i] += __gid; } int main() { return 0; }",
+            "@gpu compute void kernel(ElementIndex e, ReadWriteBuffer<int> values, int __gid) { "
+            "values[e.index] += __gid; } int main() { return 0; }",
             "__gid",
         ),
     ),
@@ -230,7 +230,7 @@ def test_read_only_scalar_hosted_macro_reference_is_allowed() -> None:
     ("source", "symbol"),
     (
         (
-            "@gpu void kernel(int[] values) { int i = gpu_id(); values[i] += 1; } "
+            "@gpu compute void kernel(ElementIndex e, ReadWriteBuffer<int> values) { values[e.index] += 1; } "
             "void kernel__gpuitem() {} int main() { return 0; }",
             "kernel__gpuitem",
         ),

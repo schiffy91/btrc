@@ -149,16 +149,13 @@ def test_fixed_array_assignment_is_rejected():
     assert _has(errors, "Fixed array 'int[]' is not assignable")
 
 
-def test_fixed_array_accepts_gpu_dispatch_output_assignment():
+def test_gpu_compute_uses_read_write_buffer_instead_of_fixed_array_assignment():
     result = _analyze("""
-        @gpu int[] dbl(int[] values) {
-            int index = gpu_id();
-            return values[index] * 2;
+        @gpu compute void dbl(ElementIndex element, ReadBuffer<int> values, ReadWriteBuffer<int> output) {
+            int index = element.index;
+            output[index] = values[index] * 2;
         }
         int main() {
-            int[] values = {1, 2};
-            int output[1];
-            output = dbl(values);
             return 0;
         }
     """)
@@ -186,11 +183,14 @@ def test_host_array_return_declarations_are_rejected(source: str, message: str):
     assert _has(_errors(source), message)
 
 
-def test_gpu_array_return_declaration_remains_valid():
-    result = _analyze("""
-        @gpu float[] identity(float[] values) { return values; }
+def test_gpu_compute_array_return_declaration_is_rejected():
+    errors = _errors("""
+        @gpu compute float[] identity(ElementIndex element, ReadBuffer<float> values) {
+            float out[1];
+            return out;
+        }
     """)
-    assert result.errors == []
+    assert _has(errors, "a compute entry must return void")
 
 
 def test_anonymous_enum_has_structured_unnamed_ir():

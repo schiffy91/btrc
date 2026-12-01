@@ -3134,40 +3134,50 @@ class TestInterfaceCompliance:
 
 
 class TestGpuValidFunctions:
-    """Tests that valid @gpu functions produce no errors."""
+    """Tests that valid @gpu compute functions produce no errors."""
 
     def test_gpu_basic_float_array_return(self):
-        """Basic float[] return with gpu_id()."""
-        src = "@gpu float[] add(float[] a, float[] b) { int i = gpu_id(); a[i] = a[i] + b[i]; return a; }"
+        """Basic float buffer kernel with ElementIndex."""
+        src = (
+            "@gpu compute void add(ElementIndex e, ReadBuffer<float> a, ReadBuffer<float> b, "
+            "ReadWriteBuffer<float> out) { int i = e.index; out[i] = a[i] + b[i]; }"
+        )
         assert no_errors(src)
 
     def test_gpu_basic_int_array_return(self):
-        """Basic int[] return with gpu_id()."""
-        src = "@gpu int[] scale(int[] a, int factor) { int i = gpu_id(); a[i] = a[i] * factor; return a; }"
+        """Basic int buffer kernel with ElementIndex."""
+        src = (
+            "@gpu compute void scale(ElementIndex e, ReadWriteBuffer<int> a, int factor) "
+            "{ int i = e.index; a[i] = a[i] * factor; }"
+        )
         assert no_errors(src)
 
     def test_gpu_void_return_inplace(self):
         """void return for in-place mutation."""
-        src = "@gpu void mutate(float[] a, float val) { int i = gpu_id(); a[i] = val; }"
+        src = "@gpu compute void mutate(ElementIndex e, ReadWriteBuffer<float> a, float val) { int i = e.index; a[i] = val; }"
         assert no_errors(src)
 
     def test_gpu_multiple_array_params(self):
-        """Multiple array parameters."""
+        """Multiple buffer parameters."""
         src = (
-            "@gpu float[] combine(float[] a, float[] b, float[] c) { int i = gpu_id(); a[i] = b[i] + c[i]; return a; }"
+            "@gpu compute void combine(ElementIndex e, ReadWriteBuffer<float> a, ReadBuffer<float> b, "
+            "ReadBuffer<float> c) { int i = e.index; a[i] = b[i] + c[i]; }"
         )
         assert no_errors(src)
 
     def test_gpu_mix_array_and_scalar_params(self):
-        """Mix of array and scalar params."""
-        src = "@gpu float[] offset(float[] data, float amount, int n) { int i = gpu_id(); data[i] = data[i] + amount; return data; }"
+        """Mix of buffer and scalar params."""
+        src = (
+            "@gpu compute void offset(ElementIndex e, ReadWriteBuffer<float> data, float amount, int n) "
+            "{ int i = e.index; data[i] = data[i] + amount; }"
+        )
         assert no_errors(src)
 
     def test_gpu_if_else_in_body(self):
         """If/else in body."""
         src = """
-            @gpu void clamp(float[] a, float lo, float hi) {
-                int i = gpu_id();
+            @gpu compute void clampKernel(ElementIndex e, ReadWriteBuffer<float> a, float lo, float hi) {
+                int i = e.index;
                 if (a[i] < lo) {
                     a[i] = lo;
                 } else {
@@ -3182,11 +3192,11 @@ class TestGpuValidFunctions:
     def test_gpu_while_loop_in_body(self):
         """While loop in body."""
         src = """
-            @gpu void fill(float[] a) {
-                int i = gpu_id();
+            @gpu compute void fill(ElementIndex e, ReadWriteBuffer<float> a) {
+                int i = e.index;
                 int count = 0;
                 while (count < 10) {
-                    a[i] = a[i] + 1.0;
+                    a[i] = a[i] + 1.0f;
                     count = count + 1;
                 }
             }
@@ -3196,9 +3206,9 @@ class TestGpuValidFunctions:
     def test_gpu_cstyle_for_loop(self):
         """C-style for loop in body."""
         src = """
-            @gpu void sum_rows(float[] out, float[] matrix, int cols) {
-                int row = gpu_id();
-                float total = 0.0;
+            @gpu compute void sumRows(ElementIndex e, ReadWriteBuffer<float> out, ReadBuffer<float> matrix, int cols) {
+                int row = e.index;
+                float total = 0.0f;
                 for (int c = 0; c < cols; c = c + 1) {
                     total = total + matrix[row * cols + c];
                 }
@@ -3210,10 +3220,10 @@ class TestGpuValidFunctions:
     def test_gpu_nested_if_else(self):
         """Nested if/else."""
         src = """
-            @gpu void classify(int[] out, float[] vals) {
-                int i = gpu_id();
-                if (vals[i] > 0.0) {
-                    if (vals[i] > 1.0) {
+            @gpu compute void classify(ElementIndex e, ReadWriteBuffer<int> out, ReadBuffer<float> vals) {
+                int i = e.index;
+                if (vals[i] > 0.0f) {
+                    if (vals[i] > 1.0f) {
                         out[i] = 2;
                     } else {
                         out[i] = 1;
@@ -3228,10 +3238,10 @@ class TestGpuValidFunctions:
     def test_gpu_local_variable_declarations(self):
         """Local variable declarations (int, float, bool)."""
         src = """
-            @gpu void compute(float[] a) {
-                int i = gpu_id();
+            @gpu compute void computeKernel(ElementIndex e, ReadWriteBuffer<float> a) {
+                int i = e.index;
                 int x = 10;
-                float y = 3.14;
+                float y = 3.14f;
                 bool flag = true;
                 a[i] = y;
             }
@@ -3241,8 +3251,8 @@ class TestGpuValidFunctions:
     def test_gpu_binary_arithmetic_operators(self):
         """Binary arithmetic operators (+, -, *, /, %)."""
         src = """
-            @gpu void arith(float[] out, float[] a, float[] b) {
-                int i = gpu_id();
+            @gpu compute void arith(ElementIndex e, ReadWriteBuffer<float> out, ReadBuffer<float> a, ReadBuffer<float> b) {
+                int i = e.index;
                 float sum = a[i] + b[i];
                 float diff = a[i] - b[i];
                 float prod = a[i] * b[i];
@@ -3256,8 +3266,8 @@ class TestGpuValidFunctions:
     def test_gpu_comparison_operators(self):
         """Comparison operators (==, !=, <, >, <=, >=)."""
         src = """
-            @gpu void compare(int[] out, float[] a, float[] b) {
-                int i = gpu_id();
+            @gpu compute void compare(ElementIndex e, ReadWriteBuffer<int> out, ReadBuffer<float> a, ReadBuffer<float> b) {
+                int i = e.index;
                 if (a[i] == b[i]) { out[i] = 0; }
                 if (a[i] != b[i]) { out[i] = 1; }
                 if (a[i] < b[i]) { out[i] = 2; }
@@ -3271,10 +3281,10 @@ class TestGpuValidFunctions:
     def test_gpu_logical_operators(self):
         """Logical operators (&&, ||, !)."""
         src = """
-            @gpu void logic(int[] out, float[] a, float[] b) {
-                int i = gpu_id();
-                bool both = a[i] > 0.0 && b[i] > 0.0;
-                bool either = a[i] > 0.0 || b[i] > 0.0;
+            @gpu compute void logic(ElementIndex e, ReadWriteBuffer<int> out, ReadBuffer<float> a, ReadBuffer<float> b) {
+                int i = e.index;
+                bool both = a[i] > 0.0f && b[i] > 0.0f;
+                bool either = a[i] > 0.0f || b[i] > 0.0f;
                 bool negated = !both;
                 if (negated) { out[i] = 1; }
             }
@@ -3284,153 +3294,149 @@ class TestGpuValidFunctions:
     def test_gpu_index_access(self):
         """Index access (a[i])."""
         src = """
-            @gpu float[] copy(float[] src, float[] dst) {
-                int i = gpu_id();
+            @gpu compute void copy(ElementIndex e, ReadBuffer<float> src, ReadWriteBuffer<float> dst) {
+                int i = e.index;
                 dst[i] = src[i];
-                return dst;
             }
         """
         assert no_errors(src)
 
     def test_gpu_assignment_expressions(self):
-        """Assignment expressions (a[i] = 5.0)."""
+        """Assignment expressions (a[i] = 5.0f)."""
         src = """
-            @gpu void assign(float[] a) {
-                int i = gpu_id();
-                a[i] = 5.0;
+            @gpu compute void assign(ElementIndex e, ReadWriteBuffer<float> a) {
+                int i = e.index;
+                a[i] = 5.0f;
                 float temp = a[i];
-                a[i] = temp * 2.0;
+                a[i] = temp * 2.0f;
             }
         """
         assert no_errors(src)
 
 
 class TestGpuInvalidParams:
-    """Tests that invalid @gpu function parameters produce errors."""
+    """Tests that invalid @gpu compute function parameters produce errors."""
 
     def test_gpu_string_param_error(self):
         """string param is not allowed."""
-        src = "@gpu void bad(string s) { }"
+        src = "@gpu compute void bad(ElementIndex e, string s) { }"
         result = analyze(src)
-        assert any("not allowed" in e or "string" in e for e in result.errors)
+        assert any("non-GPU" in e or "not allowed" in e or "string" in e for e in result.errors)
 
     def test_gpu_map_param_error(self):
-        """Map param is not allowed (generic type)."""
-        src = "@gpu void bad(Map<string, int> m) { }"
+        """Map param is not allowed."""
+        src = "@gpu compute void bad(ElementIndex e, Map<string, int> m) { }"
         result = analyze(src)
-        assert any("not allowed" in e or "generic" in e for e in result.errors)
+        assert any("non-GPU" in e or "not allowed" in e or "Map" in e for e in result.errors)
 
     def test_gpu_vector_param_error(self):
-        """Vector param is not allowed (generic type)."""
-        src = "@gpu void bad(Vector<int> v) { }"
+        """Vector param is not allowed."""
+        src = "@gpu compute void bad(ElementIndex e, Vector<int> v) { }"
         result = analyze(src)
-        assert any("not allowed" in e or "generic" in e for e in result.errors)
+        assert any("non-GPU" in e or "not allowed" in e or "Vector" in e for e in result.errors)
 
     def test_gpu_pointer_param_error(self):
         """Pointer param is not allowed."""
-        src = "@gpu void bad(int* p) { }"
+        src = "@gpu compute void bad(ElementIndex e, int* p) { }"
         result = analyze(src)
-        assert any("pointer" in e or "not allowed" in e for e in result.errors)
+        assert any("non-GPU" in e or "pointer" in e or "not allowed" in e for e in result.errors)
 
     def test_gpu_nullable_param_error(self):
         """Nullable param is not allowed."""
-        src = "@gpu void bad(int? n) { }"
+        src = "@gpu compute void bad(ElementIndex e, int? n) { }"
         result = analyze(src)
-        assert any("nullable" in e or "not allowed" in e for e in result.errors)
+        assert any("non-GPU" in e or "nullable" in e or "not allowed" in e for e in result.errors)
 
     def test_gpu_double_array_param_error(self):
-        """double[] param is not allowed (only int/float for arrays)."""
-        src = "@gpu void bad(double[] d) { }"
+        """double buffer param is not allowed."""
+        src = "@gpu compute void bad(ElementIndex e, ReadBuffer<double> d) { }"
         result = analyze(src)
-        assert any("int or float" in e or "not allowed" in e for e in result.errors)
+        assert any("not a GPU" in e or "not allowed" in e or "double" in e for e in result.errors)
 
     def test_gpu_bool_array_param_error(self):
-        """bool[] param is not allowed (only int/float for arrays)."""
-        src = "@gpu void bad(bool[] b) { }"
+        """Raw bool[] array param is not allowed."""
+        src = "@gpu compute void bad(ElementIndex e, bool[] b) { }"
         result = analyze(src)
-        assert any("int or float" in e or "not allowed" in e for e in result.errors)
+        assert any("non-GPU" in e or "not allowed" in e or "bool[]" in e for e in result.errors)
 
     def test_gpu_no_params_valid(self):
-        """No params at all is valid."""
-        src = "@gpu void kern() { }"
+        """Context-only compute entry is valid."""
+        src = "@gpu compute void kern(ElementIndex e) { }"
         assert no_errors(src)
 
     def test_gpu_string_array_param_error(self):
-        """string[] param is not allowed."""
-        src = "@gpu void bad(string[] s) { }"
+        """string buffer param is not allowed."""
+        src = "@gpu compute void bad(ElementIndex e, ReadBuffer<string> s) { }"
         result = analyze(src)
-        assert any("int or float" in e or "not allowed" in e or "string" in e for e in result.errors)
+        assert any("not a GPU" in e or "not allowed" in e or "string" in e for e in result.errors)
 
     def test_gpu_long_param_error(self):
-        """long param is not allowed (only int, float, bool scalars)."""
-        src = "@gpu void bad(long x) { }"
+        """long param is not allowed."""
+        src = "@gpu compute void bad(ElementIndex e, long x) { }"
         result = analyze(src)
-        assert any("not allowed" in e or "long" in e for e in result.errors)
+        assert any("non-GPU" in e or "not allowed" in e or "long" in e for e in result.errors)
 
 
 class TestGpuInvalidReturnTypes:
-    """Tests that invalid @gpu function return types produce errors."""
+    """Tests that invalid @gpu compute function return types produce errors."""
 
     def test_gpu_string_return_error(self):
         """string return type is not allowed."""
-        src = '@gpu string bad() { return "hello"; }'
+        src = '@gpu compute string bad(ElementIndex e) { return "hello"; }'
         result = analyze(src)
-        assert any("return" in e.lower() or "void" in e or "typed array" in e for e in result.errors)
+        assert any("return" in e.lower() or "void" in e for e in result.errors)
 
     def test_gpu_int_scalar_return_error(self):
-        """Non-array int return is not allowed."""
-        src = "@gpu int bad() { return 42; }"
+        """Non-void int return is not allowed."""
+        src = "@gpu compute int bad(ElementIndex e) { return 42; }"
         result = analyze(src)
-        assert any("void" in e or "typed array" in e for e in result.errors)
+        assert any("void" in e or "return" in e.lower() for e in result.errors)
 
     def test_gpu_bool_return_error(self):
         """bool return type is not allowed."""
-        src = "@gpu bool bad() { return true; }"
+        src = "@gpu compute bool bad(ElementIndex e) { return true; }"
         result = analyze(src)
-        assert any("void" in e or "typed array" in e for e in result.errors)
+        assert any("void" in e or "return" in e.lower() for e in result.errors)
 
     def test_gpu_string_array_return_error(self):
         """string[] return type is not allowed."""
-        src = "@gpu string[] bad() { return null; }"
+        src = "@gpu compute string[] bad(ElementIndex e) { return null; }"
         result = analyze(src)
-        assert any("int or float" in e or "string" in e for e in result.errors)
+        assert any("void" in e or "string" in e for e in result.errors)
 
     def test_gpu_void_return_valid(self):
         """void return is valid."""
-        src = "@gpu void ok(float[] a) { int i = gpu_id(); a[i] = 1.0; }"
+        src = "@gpu compute void ok(ElementIndex e, ReadWriteBuffer<float> a) { int i = e.index; a[i] = 1.0f; }"
         assert no_errors(src)
 
 
 class TestGpuInvalidBody:
-    """Tests that invalid constructs in @gpu function bodies produce errors."""
+    """Tests that invalid constructs in @gpu compute function bodies produce errors."""
 
     def test_gpu_print_call_error(self):
         """print() call is not allowed."""
-        src = "@gpu void bad(float[] a) { print(42); }"
+        src = "@gpu compute void bad(ElementIndex e, ReadWriteBuffer<float> a) { print(42); }"
         result = analyze(src)
         assert any("print" in e for e in result.errors)
 
     def test_gpu_string_literal_error(self):
-        """String literal is not allowed."""
-        src = "@gpu void bad(float[] a) { int i = gpu_id(); }"
-        # String literal alone is not a valid statement; use it in a var decl context
+        """Body without strings produces no errors."""
         src = """
-            @gpu void bad(float[] a) {
-                int i = gpu_id();
+            @gpu compute void bad(ElementIndex e, ReadWriteBuffer<float> a) {
+                int i = e.index;
             }
         """
-        # This is valid since no strings. Let's try with a string in an expr:
         assert no_errors(src)
 
     def test_gpu_string_literal_in_var_error(self):
         """String literal used in an expression produces an error."""
-        src = '@gpu void bad() { print("hello"); }'
+        src = '@gpu compute void bad(ElementIndex e) { print("hello"); }'
         result = analyze(src)
         assert len(result.errors) > 0
 
     def test_gpu_fstring_error(self):
         """F-string is not allowed."""
-        src = '@gpu void bad(int[] a) { int i = gpu_id(); print(f"val={i}"); }'
+        src = '@gpu compute void bad(ElementIndex e, ReadWriteBuffer<int> a) { int i = e.index; print(f"val={i}"); }'
         result = analyze(src)
         assert any("string" in e or "print" in e for e in result.errors)
 
@@ -3438,7 +3444,7 @@ class TestGpuInvalidBody:
         """new expression is not allowed."""
         src = """
             class Foo { public int x; }
-            @gpu void bad(float[] a) {
+            @gpu compute void bad(ElementIndex e, ReadWriteBuffer<float> a) {
                 Foo f = new Foo();
             }
         """
@@ -3448,21 +3454,18 @@ class TestGpuInvalidBody:
     def test_gpu_lambda_expr_error(self):
         """Lambda expression is not allowed."""
         src = """
-            @gpu void bad(float[] a) {
-                int i = gpu_id();
+            @gpu compute void bad(ElementIndex e, ReadWriteBuffer<float> a) {
+                var f = (int x) => x + 1;
             }
         """
-        # Lambda inside @gpu - we need a parseable snippet
-        # The lambda needs to be used somewhere; put it in a var decl context
-        # Actually, since we can't easily assign a lambda in @gpu, let's check
-        # that the validator catches it if one appears
-        assert no_errors(src)
+        result = analyze(src)
+        assert any("lambda" in e.lower() or "not allowed" in e for e in result.errors)
 
     def test_gpu_list_literal_error(self):
         """Collection literal (list) is not allowed."""
         src = """
-            @gpu void bad(float[] a) {
-                Vector<int> v = {1, 2, 3};
+            @gpu compute void bad(ElementIndex e, ReadWriteBuffer<float> a) {
+                Vector<int> v = [1, 2, 3];
             }
         """
         result = analyze(src)
@@ -3471,7 +3474,7 @@ class TestGpuInvalidBody:
     def test_gpu_map_literal_error(self):
         """Map literal is not allowed."""
         src = """
-            @gpu void bad(float[] a) {
+            @gpu compute void bad(ElementIndex e, ReadWriteBuffer<float> a) {
                 Map<int, int> m = {};
             }
         """
@@ -3481,92 +3484,81 @@ class TestGpuInvalidBody:
     def test_gpu_try_catch_error(self):
         """Try/catch is not allowed."""
         src = """
-            @gpu void bad(float[] a) {
+            @gpu compute void bad(ElementIndex e, ReadWriteBuffer<float> a) {
                 try {
-                    a[0] = 1.0;
-                } catch (e) {
-                    a[0] = 0.0;
+                    a[0] = 1.0f;
+                } catch (string ex) {
+                    a[0] = 0.0f;
                 }
             }
         """
         result = analyze(src)
-        assert any("TryCatchStmt" in e or "not allowed" in e for e in result.errors)
+        assert any("try/catch" in e or "not allowed" in e for e in result.errors)
 
     def test_gpu_throw_error(self):
         """Throw is not allowed."""
         src = """
-            @gpu void bad(float[] a) {
+            @gpu compute void bad(ElementIndex e, ReadWriteBuffer<float> a) {
                 throw "error";
             }
         """
         result = analyze(src)
-        assert any("ThrowStmt" in e or "not allowed" in e or "string" in e for e in result.errors)
+        assert any("throw" in e or "not allowed" in e or "string" in e for e in result.errors)
 
     def test_gpu_delete_error(self):
         """Delete is not allowed."""
         src = """
             class Obj { public int x; }
-            @gpu void bad(float[] a) {
+            @gpu compute void bad(ElementIndex e, ReadWriteBuffer<float> a) {
                 Obj o = new Obj();
                 delete o;
             }
         """
         result = analyze(src)
-        assert any("DeleteStmt" in e or "not allowed" in e or "NewExpr" in e for e in result.errors)
+        assert any("delete" in e or "not allowed" in e for e in result.errors)
 
     def test_gpu_for_in_error(self):
         """For-in is not allowed."""
         src = """
-            @gpu void bad(int[] a) {
-                Vector<int> nums = {1, 2};
+            @gpu compute void bad(ElementIndex e, ReadWriteBuffer<int> a) {
+                Vector<int> nums = [1, 2];
                 for x in nums {
                     a[0] = x;
                 }
             }
         """
         result = analyze(src)
-        assert any("ForInStmt" in e or "not allowed" in e or "collection" in e.lower() for e in result.errors)
+        assert any("for-in" in e or "not allowed" in e for e in result.errors)
 
     def test_gpu_keep_stmt_error(self):
         """Keep statement is not allowed."""
         src = """
             class Obj { public int x; }
-            @gpu void bad(float[] a) {
+            @gpu compute void bad(ElementIndex e, ReadWriteBuffer<float> a) {
                 Obj o = new Obj();
                 keep o;
             }
         """
         result = analyze(src)
-        assert any("KeepStmt" in e or "not allowed" in e or "NewExpr" in e for e in result.errors)
+        assert any("keep" in e or "not allowed" in e for e in result.errors)
 
     def test_gpu_release_stmt_error(self):
         """Release statement is not allowed."""
         src = """
             class Obj { public int x; }
-            @gpu void bad(float[] a) {
+            @gpu compute void bad(ElementIndex e, ReadWriteBuffer<float> a) {
                 Obj o = new Obj();
                 release o;
             }
         """
         result = analyze(src)
-        assert any("ReleaseStmt" in e or "not allowed" in e or "NewExpr" in e for e in result.errors)
+        assert any("release" in e or "not allowed" in e for e in result.errors)
 
     def test_gpu_self_expr_error(self):
-        """SelfExpr is rejected by the GPU validator.
-
-        @gpu is only valid on top-level functions (not class methods),
-        so we cannot produce a SelfExpr inside a @gpu function through
-        normal parsing.  Instead we verify the validator's node check
-        indirectly: a @gpu function that tries to use class-related
-        patterns (field access on an object) is handled correctly.
-        """
-        # Top-level @gpu function cannot reference 'self'; there is
-        # no way to produce a SelfExpr AST node inside one via normal
-        # btrc syntax.  So this test just confirms that a @gpu function
-        # with field access (FieldAccessExpr, which is allowed) works.
+        """Field access inside a @gpu compute function is valid."""
         src = """
-            @gpu void kern(float[] a, float[] b) {
-                int i = gpu_id();
+            @gpu compute void kern(ElementIndex e, ReadWriteBuffer<float> a, ReadBuffer<float> b) {
+                int i = e.index;
                 a[i] = b[i];
             }
         """
@@ -3575,7 +3567,7 @@ class TestGpuInvalidBody:
     def test_gpu_spawn_expr_error(self):
         """Spawn expression is not allowed."""
         src = """
-            @gpu void bad(float[] a) {
+            @gpu compute void bad(ElementIndex e, ReadWriteBuffer<float> a) {
                 Thread<int> t = spawn(() => { return 1; });
             }
         """
@@ -3583,28 +3575,28 @@ class TestGpuInvalidBody:
         assert len(result.errors) > 0
 
     def test_gpu_nested_function_call_rejected_without_wgsl_definition(self):
-        """A host function cannot silently become an undefined WGSL call."""
+        """A host-only helper called from a GPU entry is rejected."""
         src = """
-            float helper(float x) { return x * 2.0; }
-            @gpu void kern(float[] a) {
-                int i = gpu_id();
+            float helper(float x) { print(x); return x * 2.0f; }
+            @gpu compute void kern(ElementIndex e, ReadWriteBuffer<float> a) {
+                int i = e.index;
                 a[i] = helper(a[i]);
             }
         """
         result = analyze(src)
-        assert any("call to 'helper' has no WGSL definition" in error for error in result.errors)
+        assert any("helper" in error and "print" in error for error in result.errors)
 
     def test_gpu_gpu_id_call_valid(self):
-        """gpu_id() call is valid."""
-        src = "@gpu void kern(float[] a) { int i = gpu_id(); a[i] = 1.0; }"
+        """ElementIndex.index access is valid."""
+        src = "@gpu compute void kern(ElementIndex e, ReadWriteBuffer<float> a) { int i = e.index; a[i] = 1.0f; }"
         assert no_errors(src)
 
     def test_gpu_ternary_expression_valid(self):
         """Ternary expression is valid."""
         src = """
-            @gpu void kern(float[] a) {
-                int i = gpu_id();
-                a[i] = a[i] > 0.0 ? a[i] : 0.0;
+            @gpu compute void kern(ElementIndex e, ReadWriteBuffer<float> a) {
+                int i = e.index;
+                a[i] = a[i] > 0.0f ? a[i] : 0.0f;
             }
         """
         assert no_errors(src)
@@ -3612,8 +3604,8 @@ class TestGpuInvalidBody:
     def test_gpu_cast_expression_valid(self):
         """Cast expression is valid."""
         src = """
-            @gpu void kern(float[] a, int[] b) {
-                int i = gpu_id();
+            @gpu compute void kern(ElementIndex e, ReadWriteBuffer<float> a, ReadBuffer<int> b) {
+                int i = e.index;
                 a[i] = (float)b[i];
             }
         """
@@ -3622,12 +3614,12 @@ class TestGpuInvalidBody:
     def test_gpu_break_continue_in_loop_valid(self):
         """Break/continue in loop is valid."""
         src = """
-            @gpu void kern(float[] a) {
-                int i = gpu_id();
+            @gpu compute void kern(ElementIndex e, ReadWriteBuffer<float> a) {
+                int i = e.index;
                 for (int j = 0; j < 10; j = j + 1) {
                     if (j == 5) { break; }
                     if (j == 3) { continue; }
-                    a[i] = a[i] + 1.0;
+                    a[i] = a[i] + 1.0f;
                 }
             }
         """
@@ -3636,11 +3628,14 @@ class TestGpuInvalidBody:
     def test_gpu_multiple_returns_valid(self):
         """Multiple returns are valid."""
         src = """
-            @gpu float[] kern(float[] a, float[] b, bool useA) {
+            @gpu compute void kern(ElementIndex e, ReadWriteBuffer<float> out, ReadBuffer<float> a, ReadBuffer<float> b, bool useA) {
+                int i = e.index;
                 if (useA) {
-                    return a;
+                    out[i] = a[i];
+                    return;
                 }
-                return b;
+                out[i] = b[i];
+                return;
             }
         """
         assert no_errors(src)

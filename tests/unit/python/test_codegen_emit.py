@@ -50,13 +50,21 @@ def test_null_return_from_nullable_function():
 
 
 def test_gpu_result_assigned_to_existing_variable():
-    # `ys = dbl(xs)` (assignment, not declaration) routes the dispatch result
-    # through the assign-target readback path.
     c = emit_c(
-        "@gpu\nint[] dbl(int[] a) { int i = gpu_id(); return a[i] * 2; }\n"
-        "int main() { int[] xs = {1, 2, 3}; int[] ys = {0, 0, 0}; ys = dbl(xs); return 0; }"
+        "class GPUBuffer<T> { public BtrcGpuBuffer* driverBuffer() { return null; } }\n"
+        "class GPUCommandBatch { public void dispatch(GPUComputeShader kernel, int count, GPUArguments arguments) {} }\n"
+        "@gpu compute\n"
+        "void dbl(ElementIndex e, ReadBuffer<int> a, ReadWriteBuffer<int> out) { int i = e.index; out[i] = a[i] * 2; }\n"
+        "int main() {\n"
+        "    GPUBuffer<int> xs = new GPUBuffer<int>();\n"
+        "    GPUBuffer<int> ys = new GPUBuffer<int>();\n"
+        "    GPUCommandBatch batch = new GPUCommandBatch();\n"
+        "    batch.dispatch(dbl, 3, xs, ys);\n"
+        "    return 0;\n"
+        "}"
     )
-    assert "btrc_gpu" in c
+    assert "BtrcGpuShaderDescriptor dbl__gpu" in c
+    assert "BtrcGpuArguments" in c
 
 
 def test_string_concatenation_and_comparison():

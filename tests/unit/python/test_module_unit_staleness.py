@@ -144,23 +144,34 @@ def _lowered(build: _Build, groups: int) -> None:
 
 
 _GPU_PROGRAM = {
-    "Kernel.btrc": """@gpu float[] twice(float[] a) {
-	int i = gpu_id();
-	return a[i] * 2.0;
+    "Kernel.btrc": """@gpu compute void twice(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> out) {
+	int i = element.index;
+	out[i] = a[i] * 2.0f;
 }
 """,
     "Use.btrc": """import ./Kernel.btrc;
 
-float scaled(float value) {
-	float[] values = [value, value];
-	values = twice(values);
-	return values[0];
+class GPUBuffer<T> {
+	public GPUBuffer() {}
+	public BtrcGpuBuffer* driverBuffer() { return null; }
+}
+
+class GPUCommandBatch {
+	public GPUCommandBatch() {}
+	public void dispatch(GPUComputeShader kernel, int count, GPUArguments arguments) {}
+}
+
+void runTwice() {
+	GPUBuffer<float> input = new GPUBuffer<float>();
+	GPUBuffer<float> output = new GPUBuffer<float>();
+	GPUCommandBatch batch = new GPUCommandBatch();
+	batch.dispatch(twice, 2, input, output);
 }
 """,
     "Main.btrc": """import ./Use.btrc;
 
 int main() {
-	print(f"{scaled(1.0)}");
+	runTwice();
 	return 0;
 }
 """,
@@ -168,9 +179,9 @@ int main() {
 
 
 def test_gpu_kernel_body_edit_relowers_its_dispatcher(compiler: str, tmp_path, request):
-    """SB-D1: the dispatcher in `Use` embeds the kernel's WGSL, built from its body."""
+    """SB-D1: editing a GPU kernel's body relowers its unit and stays byte-identical to a clean build."""
     _, incremental, _ = _incremental_matches_clean(
-        compiler, request, tmp_path, _GPU_PROGRAM, {"Kernel.btrc": ("a[i] * 2.0", "a[i] * 3.0")}
+        compiler, request, tmp_path, _GPU_PROGRAM, {"Kernel.btrc": ("a[i] * 2.0f", "a[i] * 3.0f")}
     )
     _lowered(incremental, 2)
 
@@ -911,11 +922,11 @@ int main() { try { middle(1); } catch (string e) { print(e); } return independen
 def test_external_function_values_share_a_thunk_after_its_first_owner_changes(compiler, request, tmp_path, monkeypatch):
     files = {
         "Target.btrc": 'int target(int x) { if (x > 0) { throw "target"; } return x; }',
-        "A.btrc": "import ./Target.btrc;\nCFunction<int, int> pickA() { return target; }",
-        "B.btrc": "import ./Target.btrc;\nCFunction<int, int> pickB() { return target; }",
+        "A.btrc": "import ./Target.btrc;\nCFunction<int, int>? pickA() { return target; }",
+        "B.btrc": "import ./Target.btrc;\nCFunction<int, int>? pickB() { return target; }",
         "Main.btrc": """import ./A.btrc;
 import ./B.btrc;
-int main() { CFunction<int, int> a = pickA(); CFunction<int, int> b = pickB(); return a != b; }""",
+int main() { CFunction<int, int>? a = pickA(); CFunction<int, int>? b = pickB(); return a != b ? 1 : 0; }""",
     }
     cold, edited, _ = _incremental_matches_clean(
         compiler, request, tmp_path, files, {"A.btrc": ("return target;", "return null;")}, "--no-stdlib"

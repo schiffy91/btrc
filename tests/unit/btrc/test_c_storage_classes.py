@@ -50,8 +50,14 @@ def test_auto_local_storage(tmp_path, request, frontend, source):
 @pytest.mark.parametrize("frontend", ["python", "selfhost"])
 def test_auto_gpu_buffers_emit_the_same_dispatch(tmp_path, request, frontend):
     source = (
-        "@gpu int[] doubled(int[] values) { int index = gpu_id(); return values[index] * 2; } "
-        "int main() { auto int[] values = {1, 2}; auto int[] result = doubled(values); return result[0]; }"
+        "class GPUBuffer<T> { public BtrcGpuBuffer* driverBuffer() { return null; } } "
+        "class GPUCommandBatch { public void dispatch(GPUComputeShader kernel, int count, GPUArguments arguments) {} } "
+        "@gpu compute void doubled(ElementIndex element, ReadBuffer<int> values, ReadWriteBuffer<int> result) { "
+        "int index = element.index; result[index] = values[index] * 2; } "
+        "int main() { auto GPUBuffer<int> values = new GPUBuffer<int>(); "
+        "auto GPUBuffer<int> result = new GPUBuffer<int>(); "
+        "auto GPUCommandBatch batch = new GPUCommandBatch(); "
+        "batch.dispatch(doubled, 2, values, result); return 0; }"
     )
     success, actual, diagnostics = _compile(tmp_path, request, frontend, source)
     assert success and not diagnostics, diagnostics

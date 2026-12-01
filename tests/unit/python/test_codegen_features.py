@@ -8,83 +8,113 @@ wrappers, ARC edge cases), without needing a GPU or running the binary.
 
 import re
 
-from tests.unit.python.reference_pipeline import emit_c
+from src.compiler.python.backend.wgsl_emitter import WgslEmitter
+from tests.unit.python.reference_pipeline import emit_c, lower_gpu_dispatch
 
 # --------------------------------------------------------------------------- #
 # GPU: kernel emission (WGSL) + dispatch (C runtime calls)
 # --------------------------------------------------------------------------- #
 
+_GPU_BINDINGS = (
+    "class GPUBuffer<T> { public BtrcGpuBuffer* driverBuffer() { return null; } }\n"
+    "class GPUCommandBatch { public void dispatch(GPUComputeShader kernel, int count, GPUArguments arguments) {} }\n"
+)
+
+
+def _emit_wgsl(source: str) -> str:
+    module = lower_gpu_dispatch(source).gpu_module
+    return WgslEmitter.emit(module, module.entries[0])
+
 
 def test_gpu_array_kernel_emits_wgsl():
-    c = emit_c(
-        "@gpu\nint[] addv(int[] a, int[] b) { int i = gpu_id(); return a[i] + b[i]; }\n"
-        "int main() { int[] a = {1}; int[] b = {2}; int[] out = addv(a, b); return out[0]; }"
+    wgsl = _emit_wgsl(
+        "@gpu compute\n"
+        "void addv(ElementIndex e, ReadBuffer<int> a, ReadBuffer<int> b, ReadWriteBuffer<int> out) {\n"
+        "    int i = e.index; out[i] = a[i] + b[i];\n"
+        "}\n"
+        "int main() { return 0; }"
     )
-    assert "@compute" in c  # WGSL compute shader header
-    assert "@workgroup_size" in c
+    assert "@compute" in wgsl  # WGSL compute shader header
+    assert "@workgroup_size" in wgsl
 
 
 def test_gpu_void_kernel_in_place_buffer():
-    c = emit_c(
-        "@gpu\nvoid scale(float[] xs, float k) { int i = gpu_id(); xs[i] = xs[i] * k; }\n"
-        "int main() { float[] xs = {1.0}; scale(xs, 2.0); return 0; }"
+    wgsl = _emit_wgsl(
+        "@gpu compute\n"
+        "void scale(ElementIndex e, ReadWriteBuffer<float> xs, float k) {\n"
+        "    int i = e.index; xs[i] = xs[i] * k;\n"
+        "}\n"
+        "int main() { return 0; }"
     )
-    assert "@compute" in c
-    # a scalar param becomes a uniform; an array param a storage buffer
-    assert "var<storage" in c or "storage" in c
+    assert "@compute" in wgsl
+    # a scalar param becomes a uniform; a buffer param a storage buffer
+    assert "var<storage" in wgsl or "storage" in wgsl
 
 
 def test_gpu_dispatch_emits_runtime_calls():
     c = emit_c(
-        "@gpu\nint[] dbl(int[] a) { int i = gpu_id(); return a[i] * 2; }\n"
-        "int main() { int[] xs = {1, 2, 3}; int[] ys = dbl(xs); return 0; }"
+        _GPU_BINDINGS + "@gpu compute\n"
+        "void dbl(ElementIndex e, ReadBuffer<int> a, ReadWriteBuffer<int> out) { int i = e.index; out[i] = a[i] * 2; }\n"
+        "int main() {\n"
+        "    GPUBuffer<int> xs = new GPUBuffer<int>(); GPUBuffer<int> ys = new GPUBuffer<int>();\n"
+        "    GPUCommandBatch batch = new GPUCommandBatch(); batch.dispatch(dbl, 3, xs, ys); return 0;\n"
+        "}"
     )
-    # dispatching a kernel pulls in the GPU runtime header and a dispatch call
-    assert "btrc_gpu" in c
+    # dispatching a kernel emits the GPU shader descriptor and typed argument pack
+    assert "BtrcGpuShaderDescriptor dbl__gpu" in c
+    assert "BtrcGpuArguments" in c
 
 
 def test_gpu_kernel_with_control_flow():
-    c = emit_c(
-        "@gpu\nvoid clamp(int[] xs) {\n"
-        "    int i = gpu_id();\n"
+    wgsl = _emit_wgsl(
+        "@gpu compute\nvoid clampKernel(ElementIndex e, ReadWriteBuffer<int> xs) {\n"
+        "    int i = e.index;\n"
         "    if (xs[i] < 0) { xs[i] = 0; }\n"
         "    for (int k = 0; k < 2; k = k + 1) { xs[i] = xs[i] + 1; }\n"
         "}\n"
-        "int main() { int[] xs = {-1}; clamp(xs); return 0; }"
+        "int main() { return 0; }"
     )
-    assert "@compute" in c
-    assert "if" in c and "for" in c  # control flow translated to WGSL
+    assert "@compute" in wgsl
+    assert "if" in wgsl and "for" in wgsl  # control flow translated to WGSL
 
 
 def test_gpu_multiple_scalar_uniforms():
-    c = emit_c(
-        "@gpu\nvoid affine(float[] xs, float a, float b) {\n"
-        "    int i = gpu_id(); xs[i] = xs[i] * a + b;\n"
+    wgsl = _emit_wgsl(
+        "@gpu compute\nvoid affine(ElementIndex e, ReadWriteBuffer<float> xs, float a, float b) {\n"
+        "    int i = e.index; xs[i] = xs[i] * a + b;\n"
         "}\n"
-        "int main() { float[] xs = {1.0}; affine(xs, 2.0, 1.0); return 0; }"
+        "int main() { return 0; }"
     )
-    assert "@compute" in c
+    assert "@compute" in wgsl
 
 
 def test_gpu_void_kernel_dispatch_with_uniform_and_fallback():
-    # Dispatching a void in-place kernel exercises the CPU-fallback guard, the
-    # scalar-uniform upload, and the in-place buffer readback.
+    # Dispatching a compute kernel with a scalar uniform packs the uniform struct
+    # and references the entry's shader descriptor.
     c = emit_c(
-        "@gpu\nvoid scale(float[] xs, float k) { int i = gpu_id(); xs[i] = xs[i] * k; }\n"
-        "int main() { float[] xs = {1.0, 2.0, 3.0}; scale(xs, 2.0); return 0; }"
+        _GPU_BINDINGS + "@gpu compute\n"
+        "void scale(ElementIndex e, ReadWriteBuffer<float> xs, float k) { int i = e.index; xs[i] = xs[i] * k; }\n"
+        "int main() {\n"
+        "    GPUBuffer<float> xs = new GPUBuffer<float>();\n"
+        "    GPUCommandBatch batch = new GPUCommandBatch(); batch.dispatch(scale, 3, xs, 2.0f); return 0;\n"
+        "}"
     )
-    assert "btrc_gpu_acquire_compute" in c  # atomic singleton/fallback guard
-    assert "_uniforms" in c  # scalar uniform upload
-    assert "btrc_gpu_read_buffer_checked" in c  # in-place readback
+    assert "const BtrcGpuShaderDescriptor scale__gpu" in c
+    assert "GpuUniforms" in c
+    assert "driverBuffer" in c
 
 
 def test_gpu_array_kernel_dispatch_with_assignment():
     c = emit_c(
-        "@gpu\nint[] dbl(int[] a) { int i = gpu_id(); return a[i] * 2; }\n"
-        "int main() { int[] xs = {1, 2, 3}; int[] ys = dbl(xs); return ys[0]; }"
+        _GPU_BINDINGS + "@gpu compute\n"
+        "void dbl(ElementIndex e, ReadBuffer<int> a, ReadWriteBuffer<int> out) { int i = e.index; out[i] = a[i] * 2; }\n"
+        "int main() {\n"
+        "    GPUBuffer<int> xs = new GPUBuffer<int>(); GPUBuffer<int> ys = new GPUBuffer<int>();\n"
+        "    GPUCommandBatch batch = new GPUCommandBatch(); batch.dispatch(dbl, 3, xs, ys); return 0;\n"
+        "}"
     )
-    assert "btrc_gpu_read_buffer_checked" in c  # output buffer read back
-    assert "btrc_gpu_dispatch" in c
+    assert "const BtrcGpuShaderDescriptor dbl__gpu" in c
+    assert "GPUCommandBatch_dispatch" in c
 
 
 # --------------------------------------------------------------------------- #

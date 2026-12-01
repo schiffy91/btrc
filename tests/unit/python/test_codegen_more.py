@@ -2,7 +2,8 @@
 tuple literals/types, enum-value references, char formatting, and a rich GPU
 kernel exercising the WGSL emitter (local decls, void return, loops, literals)."""
 
-from tests.unit.python.reference_pipeline import emit_c
+from src.compiler.python.backend.wgsl_emitter import WgslEmitter
+from tests.unit.python.reference_pipeline import emit_c, lower_gpu_dispatch
 
 
 def test_vector_construction_and_methods():
@@ -93,22 +94,22 @@ def test_self_value_passed_as_argument():
 def test_gpu_kernel_rich_body_wgsl():
     # Drives the WGSL expression/statement emitter: a local var, an early void
     # return, a c-for loop, float/bool literals, and a comparison.
-    c = emit_c(
-        "@gpu\nvoid process(float[] xs, int[] flags, float k) {\n"
-        "    int i = gpu_id();\n"
+    module = lower_gpu_dispatch(
+        "@gpu compute\nvoid process(ElementIndex e, ReadWriteBuffer<float> xs, ReadBuffer<int> flags, float k) {\n"
+        "    int i = e.index;\n"
         "    float v = xs[i];\n"
         "    if (flags[i] == 0) { return; }\n"
-        "    for (int j = 0; j < 3; j = j + 1) { v = v + 1.0; }\n"
-        "    bool big = v > 10.0;\n"
-        "    if (big) { v = 0.0; }\n"
+        "    for (int j = 0; j < 3; j = j + 1) { v = v + 1.0f; }\n"
+        "    bool big = v > 10.0f;\n"
+        "    if (big) { v = 0.0f; }\n"
         "    xs[i] = v * k;\n"
         "}\n"
-        "int main() { float[] xs = {1.0}; int[] flags = {1}; "
-        "process(xs, flags, 2.0); return 0; }"
-    )
-    assert "@compute" in c
-    assert "var" in c  # WGSL local var declaration
-    assert "return;" in c  # early void return in kernel
+        "int main() { return 0; }"
+    ).gpu_module
+    wgsl = WgslEmitter.emit(module, module.entries[0])
+    assert "@compute" in wgsl
+    assert "var" in wgsl  # WGSL local var declaration
+    assert "return;" in wgsl  # early void return in kernel
 
 
 def test_sizeof_of_expression_lowers():

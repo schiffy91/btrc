@@ -13,17 +13,21 @@ def test_array_list_literal_initializer():
 
 
 def test_gpu_dispatch_over_runtime_sized_vector():
-    # Dispatching with a Vector<T> argument uses ->len / ->data at the call site.
-    # The snippet declares its own collection because emit_c composes no stdlib,
-    # and GPU dispatch requires a provable readable buffer capacity.
+    # Dispatching a compute entry with a buffer wrapper routes through driverBuffer().
     c = emit_c(
-        "class Vector<T> { public T* data; public int len;\n"
-        "  public Vector(T* data, int len) { self.data = data; self.len = len; } }\n"
-        "@gpu\nvoid scale(float[] xs, float k) { int i = gpu_id(); xs[i] = xs[i] * k; }\n"
-        "float raw[3] = {1.0, 2.0, 3.0};\n"
-        "int main() { Vector<float> v = new Vector<float>(raw, 3); scale(v, 2.0); return 0; }"
+        "class GPUBuffer<T> { public int len; public GPUBuffer(int len) { self.len = len; }\n"
+        "  public BtrcGpuBuffer* driverBuffer() { return null; } }\n"
+        "class GPUCommandBatch { public void dispatch(GPUComputeShader kernel, int count, GPUArguments arguments) {} }\n"
+        "@gpu compute\n"
+        "void scale(ElementIndex e, ReadWriteBuffer<float> xs, float k) { int i = e.index; xs[i] = xs[i] * k; }\n"
+        "int main() {\n"
+        "  GPUBuffer<float> v = new GPUBuffer<float>(3);\n"
+        "  GPUCommandBatch batch = new GPUCommandBatch();\n"
+        "  batch.dispatch(scale, v.len, v, 2.0f);\n"
+        "  return 0;\n"
+        "}"
     )
-    assert "->len" in c or "->data" in c
+    assert "->len" in c and "driverBuffer" in c
 
 
 def test_operator_overload_on_generic_instances():

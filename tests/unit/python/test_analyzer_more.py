@@ -19,13 +19,13 @@ def _has(msgs, sub):
     return any(sub.lower() in m.lower() for m in msgs)
 
 
-def test_gpu_id_outside_gpu_function_is_error():
-    assert _has(errors("int main() { int i = gpu_id(); return i; }"), "gpu")
+def test_gpu_builtin_outside_gpu_function_is_error():
+    assert _has(errors("int main() { workgroupBarrier(); return 0; }"), "gpu")
 
 
-def test_gpu_id_with_arguments_is_error():
-    src = "@gpu\nvoid f(int[] a) { int i = gpu_id(5); }\nint main() { return 0; }"
-    assert _has(errors(src), "gpu_id")
+def test_gpu_builtin_with_arguments_is_error():
+    src = "@gpu compute\nvoid f(ElementIndex e, ReadWriteBuffer<int> a) { workgroupBarrier(5); }\nint main() { return 0; }"
+    assert _has(errors(src), "workgroupBarrier")
 
 
 def test_self_outside_method_is_error():

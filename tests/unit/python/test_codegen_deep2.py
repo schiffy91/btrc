@@ -2,7 +2,8 @@
 collection of class instances and calling through a field, plus GPU kernels with
 unary operators, function calls, and integer locals with expression-init loops."""
 
-from tests.unit.python.reference_pipeline import emit_c
+from src.compiler.python.backend.wgsl_emitter import WgslEmitter
+from tests.unit.python.reference_pipeline import emit_c, lower_gpu_dispatch
 
 
 def test_generic_method_iterates_collection_of_class_instances():
@@ -32,23 +33,26 @@ def test_generic_method_calls_through_field():
 
 
 def test_gpu_kernel_unary_and_function_call():
-    c = emit_c(
-        "@gpu\nvoid f(float[] xs) { int i = gpu_id(); float v = -xs[i]; xs[i] = abs(v); }\n"
-        "int main() { float[] xs = {1.0}; f(xs); return 0; }"
-    )
-    assert "@compute" in c
+    module = lower_gpu_dispatch(
+        "@gpu compute\n"
+        "void f(ElementIndex e, ReadWriteBuffer<float> xs) { int i = e.index; float v = -xs[i]; xs[i] = abs(v); }\n"
+        "int main() { return 0; }"
+    ).gpu_module
+    wgsl = WgslEmitter.emit(module, module.entries[0])
+    assert "@compute" in wgsl
 
 
 def test_gpu_kernel_integer_local_and_expr_init_loop():
-    c = emit_c(
-        "@gpu\nvoid g(int[] xs, int n) {\n"
-        "    int i = gpu_id(); int acc = 0; int j;\n"
+    module = lower_gpu_dispatch(
+        "@gpu compute\nvoid g(ElementIndex e, ReadWriteBuffer<int> xs, int n) {\n"
+        "    int i = e.index; int acc = 0; int j;\n"
         "    for (j = 0; j < n; j = j + 1) { acc = acc + j; }\n"
         "    xs[i] = acc;\n"
         "}\n"
-        "int main() { int[] xs = {0}; g(xs, 2); return 0; }"
-    )
-    assert "@compute" in c
+        "int main() { return 0; }"
+    ).gpu_module
+    wgsl = WgslEmitter.emit(module, module.entries[0])
+    assert "@compute" in wgsl
 
 
 def test_generic_method_with_list_and_map_literals_as_expressions():
