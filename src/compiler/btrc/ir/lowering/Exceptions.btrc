@@ -1476,13 +1476,12 @@ class ExceptionLowerer {
 
 	private IRNode lowerNativeHandler(IRNode body, IRNode failure, Map<string, string> signatures, string returnType, Vector<NativeCallbackError> ambient, ITryBodyLowering statements) {
 		self.context.referenceHelper("__btrc_copy_error_message");
-		IRNode capacity = IRNode.sizeofExpression(IRNode.fieldAccess(self.managedLifetime.errorState(), "error_msg", true));
 		Vector<IRNode> result = [];
 		bool entry = ambient.length == 0;
 		if (entry) {
 			NativeCallbackError saved = NativeCallbackError(self.context.freshTemporary("__btrc_callback_pending"), self.context.freshTemporary("__btrc_callback_error"));
 			result.push(IRNode.variableDeclaration("bool", saved.pending, self.managedLifetime.pending()));
-			result.push(IRNode.arrayDeclaration("char", saved.message, capacity, null));
+			result.push(IRNode.arrayDeclaration("char", saved.message, IRNode.sizeofExpression(IRNode.fieldAccess(self.managedLifetime.errorState(), "error_msg", true)), null));
 			result.push(IRNode.ifStatement(IRNode.variable(saved.pending), IRNode.block([
 				self.captureNativeError(saved.message), IRNode.assignment(self.managedLifetime.pending(), IRNode.literal("0"))
 			]), null));
@@ -1501,7 +1500,7 @@ class ExceptionLowerer {
 			bool fallthrough = IRStatementSequence(body.stmts()).mayFallThrough();
 			if (fallthrough) { result.push(IRNode.gotoStatement(end)); }
 			result.push(IRNode.labelStatement(caught));
-			result.push(IRNode.arrayDeclaration("char", "__btrc_callback_failure", capacity, null));
+			result.push(IRNode.arrayDeclaration("char", "__btrc_callback_failure", IRNode.sizeofExpression(IRNode.fieldAccess(self.managedLifetime.errorState(), "error_msg", true)), null));
 			result.push(self.captureNativeError("__btrc_callback_failure"));
 			result.push(self.caught());
 			self.managedLifetime.pushCleanupScope();
