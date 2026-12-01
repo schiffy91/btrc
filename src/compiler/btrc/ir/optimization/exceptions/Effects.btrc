@@ -217,9 +217,43 @@ class ErrorEffectAnalysis {
 		return result;
 	}
 
+	/* Whether any surviving function can enter opaque foreign C/C++/ObjC code.
+	 * C headers and native adapters can call non-static BTRC functions directly
+	 * by C symbol without going through a foreign_entry thunk. */
+	private bool hasDirectForeignCall(Vector<ErrorFunctionFlow> flows) {
+		bool hasREdge = false;
+		for flow in flows {
+			for edge in flow.edges {
+				if (edge.condition != "R") { continue; }
+				hasREdge = true;
+				IRNode? call = edge.call;
+				if (call != null && call.kind == IRK_CALL) {
+					string callee = ((IRCallPayload)call.payload).callee;
+					if (!callee.isEmpty() && !self.hostedAbi.exactFunction(callee)) { return true; }
+				}
+			}
+		}
+		if (!hasREdge) { return false; }
+		for flow in flows {
+			IRNode? body = flow.owner.body;
+			if (body == null) { continue; }
+			Vector<IRNode> pending = [body];
+			while (pending.length > 0) {
+				IRNode node = IRNode.nextInPreorder(pending);
+				if (node.kind == IRK_FUNCTION_REF && !self.defined.has(node.name) && !self.runtimeHelpers.has(node.name) && !self.hostedAbi.exactFunction(node.name)) { return true; }
+			}
+		}
+		return false;
+	}
+
 	/* The program's clauses, in function order and then edge order. */
 	public Vector<ErrorClause> clauses(Vector<ErrorFunctionFlow> flows) {
 		Vector<ErrorClause> result = [];
+		Map<string, bool> thunkTargets = {};
+		for flow in flows {
+			if (!flow.thunkTarget.isEmpty()) { thunkTargets.put(flow.thunkTarget, true); }
+		}
+		bool hasForeignCall = self.hasDirectForeignCall(flows);
 		for flow in flows {
 			IRFunction owner = flow.owner;
 			for edge in flow.edges {
@@ -231,6 +265,7 @@ class ErrorEffectAnalysis {
 				}
 			}
 			if (!flow.thunkTarget.isEmpty()) { result.push(ErrorClause("R", "T:" + flow.thunkTarget)); }
+			if (hasForeignCall && !owner.isStatic && owner.body != null && owner.role.isEmpty() && !thunkTargets.has(owner.name)) { result.push(ErrorClause("R", "T:" + owner.name)); }
 			if (!owner.implementsDispatcher.isEmpty()) { result.push(ErrorClause("I:" + owner.implementsDispatcher, "T:" + owner.name)); }
 			if (flow.raises) { result.push(ErrorClause("E", "1")); }
 		}

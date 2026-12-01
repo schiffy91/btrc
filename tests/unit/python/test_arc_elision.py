@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 import ast
+import os
+import re
+import subprocess
+import sys
 from pathlib import Path
+
+import pytest
 
 from src.compiler.python.ir.nodes import (
     CType,
@@ -29,6 +35,8 @@ from src.compiler.python.ir.nodes import (
     IRVarDecl,
 )
 from src.compiler.python.ir.optimization.arc_elision import ArcElisionPass
+from src.compiler.python.main import Compiler
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler, sanitizer_clang
 
 
 def _build_pin_stmt_expr(source_expr, *, extra_stmts=None) -> IRStmtExpr:
@@ -584,3 +592,441 @@ def test_elision_skips_functions_reachable_from_destructor_hooks() -> None:
     hold_calls = [n.callee for n in fn_hold.body.walk() if isinstance(n, IRCall)]
     assert "__btrc_arc_retain" in hold_calls
     assert "__btrc_arc_release_acyclic" in hold_calls
+
+
+def _compiler_env(compiler: str) -> dict[str, str] | None:
+    if sys.platform != "darwin" or os.path.realpath(compiler) != "/usr/bin/clang":
+        return None
+    env = {
+        name: os.environ[name]
+        for name in ("HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE")
+        if name in os.environ
+    }
+    env.update({"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR": "/tmp"})
+    return env
+
+
+def _extract_c_function(c_source: str, signature_prefix: str) -> str:
+    pos = 0
+    while True:
+        start = c_source.index(signature_prefix, pos)
+        line_end = c_source.index("\n", start)
+        header = c_source[start:line_end]
+        if header.rstrip().endswith("{"):
+            brace = c_source.index("{", start)
+            break
+        pos = line_end + 1
+    depth = 0
+    for idx in range(brace, len(c_source)):
+        ch = c_source[idx]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return c_source[start : idx + 1]
+    raise AssertionError(f"unterminated function body for {signature_prefix}")
+
+
+def _build_and_run_c11(
+    tmp_path: Path,
+    c_source: str,
+    compiler: str,
+    label: str,
+    *,
+    opt_flag: str = "-O2",
+    extra_flags: tuple[str, ...] = (),
+    pthread: bool = False,
+    extra_env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    c_file = tmp_path / f"{label}.c"
+    binary = tmp_path / label
+    c_file.write_text(c_source, encoding="utf-8")
+    env = _compiler_env(compiler)
+    cmd = [
+        compiler,
+        "-std=c11",
+        "-pedantic-errors",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        opt_flag,
+        *extra_flags,
+        str(c_file),
+        *(("-pthread",) if pthread else ()),
+        "-o",
+        str(binary),
+    ]
+    built = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60)
+    assert built.returncode == 0, f"{compiler} {opt_flag} failed:\n{built.stderr}"
+    run_env = dict(os.environ if env is None else env)
+    if extra_env:
+        run_env.update(extra_env)
+    return subprocess.run([str(binary)], env=run_env, capture_output=True, text=True, timeout=60)
+
+
+_STACK_PROMO_SOURCE = """
+#include <assert.h>
+int destroyedCount = 0;
+int destroyedSum = 0;
+
+class Resource {
+    public int id;
+    public string tag;
+    public Resource(int id, string tag) {
+        self.id = id;
+        self.tag = tag;
+    }
+    public int score() {
+        return self.id * 2 + self.tag.length;
+    }
+    public void __del__() {
+        destroyedCount = destroyedCount + 1;
+        destroyedSum = destroyedSum + self.id;
+    }
+}
+
+int inspectResource(Resource r) {
+    return r.score();
+}
+
+int useNormal(int base) {
+    Resource a = new Resource(base, "ok");
+    return inspectResource(a);
+}
+
+int useThrowing(int base) {
+    int result = 0;
+    try {
+        Resource b = new Resource(base, "unwind");
+        result = b.score();
+        if (result > 0) {
+            throw "boom";
+        }
+    } catch (string err) {
+        result = result + 1;
+    }
+    return result;
+}
+
+int main() {
+    int s1 = useNormal(10);
+    assert(s1 == 22);
+    assert(destroyedCount == 1);
+    assert(destroyedSum == 10);
+
+    int s2 = useThrowing(25);
+    assert(s2 == 57);
+    assert(destroyedCount == 2);
+    assert(destroyedSum == 35);
+    return 0;
+}
+"""
+
+_STACK_PROMO_ESCAPE_SOURCE = """
+#include <assert.h>
+class Box {
+    public int v;
+    public Box(int v) { self.v = v; }
+    public int get() { return self.v; }
+}
+
+class Holder {
+    public Box? item;
+    public Holder() { self.item = null; }
+}
+
+class Fragile {
+    public int x;
+    public Fragile(int x) {
+        self.x = x;
+        if (x < 0) { throw "negative"; }
+    }
+}
+
+Box? gBox = null;
+Box? gSink = null;
+
+Box makeReturned(int v) {
+    Box b = new Box(v);
+    return b;
+}
+
+void sinkBox(Box b) {
+    gSink = b;
+}
+
+int storeInField() {
+    Holder h = new Holder();
+    Box f = new Box(2);
+    h.item = f;
+    return h.item.get();
+}
+
+int storeInVector() {
+    Vector<Box> items = [];
+    Box elem = new Box(3);
+    items.push(elem);
+    return items.get(0).get();
+}
+
+int storeInGlobal() {
+    Box g = new Box(4);
+    gBox = g;
+    return gBox.get();
+}
+
+int allocInLoop() {
+    int total = 0;
+    for (int i = 0; i < 3; i++) {
+        Box lp = new Box(i + 1);
+        total = total + lp.get();
+    }
+    return total;
+}
+
+int passToEscaping() {
+    Box p = new Box(5);
+    sinkBox(p);
+    return gSink.get();
+}
+
+int localNonEscaping() {
+    Box localOnly = new Box(99);
+    return localOnly.get();
+}
+
+int throwingCtor() {
+    Fragile ok = new Fragile(7);
+    return ok.x;
+}
+
+int main() {
+    Box r = makeReturned(1);
+    assert(r.get() == 1);
+    assert(storeInField() == 2);
+    assert(storeInVector() == 3);
+    assert(storeInGlobal() == 4);
+    assert(allocInLoop() == 6);
+    assert(passToEscaping() == 5);
+    assert(localNonEscaping() == 99);
+    assert(throwingCtor() == 7);
+    gBox = null;
+    gSink = null;
+    return 0;
+}
+"""
+
+_THREAD_LOCAL_AND_SHARED_SOURCE = """
+#include <assert.h>
+class LocalToken {
+    public int v;
+    public string label;
+    public LocalToken(int v, string label) {
+        self.v = v;
+        self.label = label;
+    }
+    public int value() {
+        return self.v + self.label.length;
+    }
+}
+
+class SharedCounter {
+    public int v;
+    public SharedCounter(int v) {
+        self.v = v;
+    }
+}
+
+LocalToken makeLocalToken(int v) {
+    LocalToken tok = new LocalToken(v, "local");
+    return tok;
+}
+
+int exerciseLocalTokens() {
+    LocalToken heapTok = makeLocalToken(10);
+    LocalToken alias = heapTok;
+    LocalToken stackTok = new LocalToken(20, "stack");
+    return alias.value() + stackTok.value();
+}
+
+int main() {
+    int localSum = exerciseLocalTokens();
+    assert(localSum == 40);
+
+    SharedCounter shared = new SharedCounter(7);
+    Thread<int> t1 = spawn(() => {
+        int acc = 0;
+        for (int i = 0; i < 50; i++) {
+            acc = acc + shared.v;
+        }
+        return acc;
+    });
+    Thread<int> t2 = spawn(() => {
+        int acc = 0;
+        for (int i = 0; i < 50; i++) {
+            acc = acc + shared.v;
+        }
+        return acc;
+    });
+    int r1 = t1.join();
+    int r2 = t2.join();
+    assert(r1 == 350);
+    assert(r2 == 350);
+    return 0;
+}
+"""
+
+
+@requires_host_c_compiler
+def test_stack_promotion_end_to_end_normal_and_exception_unwind(tmp_path: Path) -> None:
+    compiled = Compiler().compile(_STACK_PROMO_SOURCE, str(tmp_path / "stack_promo.btrc"))
+    assert compiled.successful, (compiled.failure, compiled.diagnostics)
+    c_source = compiled.c_source
+
+    assert "Resource __btrc_stack_obj_1 = {0};" in c_source
+    assert "__btrc_Resource_arc_type_stack" in c_source
+    destroy_stack = _extract_c_function(c_source, "static void Resource__btrc_destroy_stack(")
+    assert "free(" not in destroy_stack
+    assert "__btrc_string_release(" in destroy_stack
+
+    use_normal = _extract_c_function(c_source, "int useNormal(")
+    assert "Resource_new(" not in use_normal
+    assert "Resource_init(" in use_normal
+    assert "__btrc_Resource_arc_type_stack" in use_normal
+
+    use_throwing = _extract_c_function(c_source, "int useThrowing(")
+    assert "Resource_new(" not in use_throwing
+    assert "Resource_init(" in use_throwing
+    assert "Resource__btrc_destroy_stack" in use_throwing
+
+    for compiler in HOST_C_COMPILERS:
+        cc_name = Path(compiler).name
+        for opt_flag in ("-O0", "-O2"):
+            res = _build_and_run_c11(tmp_path, c_source, compiler, f"stack-{cc_name}-{opt_flag[1:]}", opt_flag=opt_flag)
+            assert res.returncode == 0, res.stderr
+
+    san = sanitizer_clang()
+    if san is not None:
+        res = _build_and_run_c11(
+            tmp_path,
+            c_source,
+            san,
+            "stack-asan-ubsan",
+            opt_flag="-O1",
+            extra_flags=("-fsanitize=address,undefined", "-fno-omit-frame-pointer"),
+            extra_env={"ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1", "UBSAN_OPTIONS": "halt_on_error=1"},
+        )
+        assert res.returncode == 0, res.stderr
+
+
+@requires_host_c_compiler
+def test_stack_promotion_rejects_escaping_and_loop_allocations(tmp_path: Path) -> None:
+    compiled = Compiler().compile(_STACK_PROMO_ESCAPE_SOURCE, str(tmp_path / "stack_escape.btrc"))
+    assert compiled.successful, (compiled.failure, compiled.diagnostics)
+    c_source = compiled.c_source
+
+    # Non-escaping local IS stack-promoted
+    local_fn = _extract_c_function(c_source, "int localNonEscaping(")
+    assert "Box __btrc_stack_obj_1 = {0};" in local_fn
+    assert "Box_new(" not in local_fn
+
+    # Every escaping / loop / throwing-constructor allocation MUST stay on the heap
+    for fn_sig, new_call in (
+        ("Box* makeReturned(", "Box_new("),
+        ("int storeInField(", "Box_new("),
+        ("int storeInVector(", "Box_new("),
+        ("int storeInGlobal(", "Box_new("),
+        ("int allocInLoop(", "Box_new("),
+        ("int passToEscaping(", "Box_new("),
+        ("int throwingCtor(", "Fragile_new("),
+    ):
+        body = _extract_c_function(c_source, fn_sig)
+        assert new_call in body, f"expected heap {new_call} in {fn_sig}"
+        assert "__btrc_stack_obj_" not in body, f"unexpected stack promotion in {fn_sig}"
+
+    res = _build_and_run_c11(tmp_path, c_source, HOST_C_COMPILERS[0], "stack-escape-c11", opt_flag="-O2")
+    assert res.returncode == 0, res.stderr
+
+    san = sanitizer_clang()
+    if san is not None:
+        res = _build_and_run_c11(
+            tmp_path,
+            c_source,
+            san,
+            "stack-escape-asan",
+            opt_flag="-O1",
+            extra_flags=("-fsanitize=address,undefined", "-fno-omit-frame-pointer"),
+            extra_env={"ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1", "UBSAN_OPTIONS": "halt_on_error=1"},
+        )
+        assert res.returncode == 0, res.stderr
+
+
+@requires_host_c_compiler
+def test_thread_local_arc_rewrites_local_and_keeps_shared_atomic_tsan(tmp_path: Path) -> None:
+    compiled = Compiler().compile(_THREAD_LOCAL_AND_SHARED_SOURCE, str(tmp_path / "thread_local.btrc"))
+    assert compiled.successful, (compiled.failure, compiled.diagnostics)
+    c_source = compiled.c_source
+
+    exercise_fn = _extract_c_function(c_source, "int exerciseLocalTokens(")
+    assert "__btrc_arc_retain_local(" in exercise_fn
+    assert "__btrc_arc_release_acyclic_local(" in exercise_fn
+    assert "__btrc_arc_retain(" not in exercise_fn
+    assert "__btrc_arc_release_acyclic(" not in exercise_fn
+    assert "LocalToken __btrc_stack_obj_1 = {0};" in exercise_fn
+
+    main_fn = _extract_c_function(c_source, "int main(")
+    assert re.search(r"__btrc_arc_retain\(shared\)", main_fn)
+    assert "__btrc_arc_release_acyclic(" in main_fn
+    assert "__btrc_arc_retain_local(" not in main_fn
+    assert "__btrc_arc_release_acyclic_local(" not in main_fn
+
+    for compiler in HOST_C_COMPILERS:
+        cc_name = Path(compiler).name
+        res = _build_and_run_c11(tmp_path, c_source, compiler, f"tl-arc-{cc_name}", opt_flag="-O2", pthread=True)
+        assert res.returncode == 0, res.stderr
+
+    san = sanitizer_clang()
+    if san is not None:
+        res = _build_and_run_c11(
+            tmp_path,
+            c_source,
+            san,
+            "tl-arc-tsan",
+            opt_flag="-O1",
+            extra_flags=("-fsanitize=thread",),
+            pthread=True,
+            extra_env={"TSAN_OPTIONS": "halt_on_error=1"},
+        )
+        assert res.returncode == 0, res.stderr
+
+
+@pytest.mark.parametrize(
+    ("name", "source"),
+    [
+        ("stack_promo", _STACK_PROMO_SOURCE),
+        ("stack_escape", _STACK_PROMO_ESCAPE_SOURCE),
+        ("thread_local_and_shared", _THREAD_LOCAL_AND_SHARED_SOURCE),
+    ],
+)
+def test_stack_promotion_and_thread_local_arc_dual_compiler_parity(
+    tmp_path: Path,
+    immutable_btrcc: Path,
+    name: str,
+    source: str,
+) -> None:
+    src_file = tmp_path / f"{name}.btrc"
+    src_file.write_text(source, encoding="utf-8")
+
+    ref_compiled = Compiler().compile(source, str(src_file))
+    assert ref_compiled.successful, (ref_compiled.failure, ref_compiled.diagnostics)
+
+    btrcc_out = tmp_path / f"{name}_btrcc.c"
+    proc = subprocess.run(
+        [str(immutable_btrcc), str(src_file), "--no-cache", "-o", str(btrcc_out)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert btrcc_out.read_text(encoding="utf-8") == ref_compiled.c_source

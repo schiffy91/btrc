@@ -32,6 +32,7 @@ from ...nodes import (
     IRFieldAccess,
     IRFor,
     IRFunctionDef,
+    IRFunctionRef,
     IRGoto,
     IRIf,
     IRLabel,
@@ -244,11 +245,48 @@ class ErrorEffectAnalysis:
     def flows(self) -> tuple[ErrorFunctionFlow, ...]:
         return tuple(self.flow(function) for function in self.functions())
 
+    def _has_direct_foreign_call(self, flows: tuple[ErrorFunctionFlow, ...]) -> bool:
+        """Whether any surviving function can enter opaque foreign C/C++/ObjC code.
+
+        C headers and native adapters can call non-static BTRC functions directly
+        by C symbol without going through a ``foreign_entry`` thunk. When such a
+        foreign call exists, any non-static BTRC definition with a body can feed
+        ``R``.
+        """
+        has_r_edge = False
+        for flow in flows:
+            for edge in flow.edges:
+                if edge.condition != "R":
+                    continue
+                has_r_edge = True
+                if edge.call is not None and isinstance(edge.call.callee, str):
+                    callee = edge.call.callee
+                    if callee and self._hosted_abi.function(callee) is None:
+                        return True
+        if not has_r_edge:
+            return False
+        for flow in flows:
+            body = flow.function.body
+            if body is None:
+                continue
+            for node in IRNode.walk_value(body):
+                if (
+                    isinstance(node, IRFunctionRef)
+                    and node.name not in self._defined
+                    and not self._runtime_catalog.contains(node.name)
+                    and self._hosted_abi.function(node.name) is None
+                ):
+                    return True
+        return False
+
     def clauses(self, flows: tuple[ErrorFunctionFlow, ...] | None = None) -> tuple[ErrorClause, ...]:
         """The program's clauses, in function order and then edge order."""
 
+        resolved_flows = self.flows() if flows is None else flows
+        thunk_targets = {flow.thunk_target for flow in resolved_flows if flow.thunk_target}
+        has_foreign_call = self._has_direct_foreign_call(resolved_flows)
         clauses: list[ErrorClause] = []
-        for flow in self.flows() if flows is None else flows:
+        for flow in resolved_flows:
             function = flow.function
             for edge in flow.edges:
                 if edge.target == self.EXIT:
@@ -259,6 +297,14 @@ class ErrorEffectAnalysis:
                     clauses.append(ErrorClause(edge.target, edge.condition, edge.region))
             if flow.thunk_target:
                 clauses.append(ErrorClause("R", f"T:{flow.thunk_target}"))
+            if (
+                has_foreign_call
+                and not function.is_static
+                and function.body is not None
+                and function.role == ""
+                and function.name not in thunk_targets
+            ):
+                clauses.append(ErrorClause("R", f"T:{function.name}"))
             if function.implements:
                 clauses.append(ErrorClause(f"I:{function.implements}", f"T:{function.name}"))
             if flow.raises:

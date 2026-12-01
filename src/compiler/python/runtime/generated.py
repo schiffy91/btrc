@@ -12747,6 +12747,66 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         source_visible=False,
         realtime_effect='safe',
     ),
+    GeneratedRuntimeHelperRow(
+        category='cycles',
+        name='__btrc_arc_retain_local',
+        c_source=(
+            '/* Non-atomic fast-path retain for acyclic objects proven thread-local b'
+            'y\n * Stage 5 escape analysis. Uses relaxed load/store (compiles to plain'
+            ' load,\n * add, store with no lock or atomic RMW) while keeping C11 _Atom'
+            'ic soundness. */\nstatic inline int __btrc_arc_retain_local(void* object)'
+            ' {\n    if (!object) return 0;\n    __btrc_arc_validate_unlocked(object);\n'
+            '    __btrc_arc_header* header = __btrc_arc_header_of(object);\n    if (at'
+            'omic_load_explicit(&header->state, memory_order_relaxed) != __BTRC_ARC_L'
+            'IVE) {\n        fprintf(stderr, "Unhandled exception: cannot retain destr'
+            'oying managed object\\n");\n        exit(1);\n    }\n    int prev = atomic_l'
+            'oad_explicit(&header->rc, memory_order_relaxed);\n    if (prev == INT_MAX'
+            ') {\n        fprintf(stderr, "btrc: reference count overflow\\n");\n       '
+            ' exit(1);\n    }\n    atomic_store_explicit(&header->rc, prev + 1, memory_'
+            'order_relaxed);\n    return 0;\n}'
+        ),
+        depends_on=('__btrc_arc_header_of', '__btrc_arc_validate_unlocked'),
+        required_headers=('limits.h', 'stdio.h', 'stdlib.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='unknown',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='cycles',
+        name='__btrc_arc_release_acyclic_local',
+        c_source=(
+            '/* Non-atomic fast-path release for acyclic objects proven thread-local '
+            'by\n * Stage 5 escape analysis. Avoids mutator stripe fences and atomic R'
+            'MWs. */\nstatic inline int __btrc_arc_release_acyclic_local(\n        void'
+            '* object, const __btrc_arc_type* type) {\n    if (!object) return 0;\n    '
+            '__btrc_arc_header* header = __btrc_arc_header_of(object);\n    const __bt'
+            'rc_arc_type* runtime_type = __btrc_arc_type_of(object, type);\n    if (!r'
+            'untime_type || !runtime_type->destroy) {\n        fprintf(stderr, "btrc: '
+            'untyped managed release\\n");\n        exit(1);\n    }\n    __btrc_arc_valid'
+            'ate_unlocked(object);\n    if (atomic_load_explicit(&header->state, memor'
+            'y_order_relaxed) != __BTRC_ARC_LIVE) {\n        fprintf(stderr, "btrc: re'
+            'lease of non-live managed object\\n");\n        exit(1);\n    }\n    int pre'
+            'v_rc = atomic_load_explicit(&header->rc, memory_order_relaxed);\n    if ('
+            'prev_rc <= 0) {\n        fprintf(stderr, "btrc: reference count underflow'
+            '\\n");\n        exit(1);\n    }\n    atomic_store_explicit(&header->rc, prev'
+            '_rc - 1, memory_order_relaxed);\n    if (prev_rc == 1) {\n        if (atom'
+            'ic_load_explicit(&header->edge_rc, memory_order_relaxed) != 0\n          '
+            '      || header->incoming != NULL) {\n            fprintf(stderr, "btrc: '
+            'terminal object retained an incoming edge\\n");\n            exit(1);\n    '
+            '    }\n        if (atomic_load_explicit(&header->in_suspects, memory_orde'
+            'r_relaxed)) {\n            __btrc_arc_suspect_lock();\n            __btrc_'
+            'forget_suspect(object);\n            __btrc_arc_suspect_unlock();\n       '
+            ' }\n        __btrc_arc_enqueue_locked(object);\n        __btrc_arc_drain_d'
+            'eferred(0);\n    }\n    return 0;\n}'
+        ),
+        depends_on=('__btrc_arc_header_of', '__btrc_arc_type_of', '__btrc_arc_validate_unlocked', '__btrc_arc_lock_state', '__btrc_forget_suspect', '__btrc_arc_deferred_state', '__btrc_arc_drain'),
+        required_headers=('stdio.h', 'stdlib.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='unknown',
+    ),
 )
 
 INTRINSIC_EFFECT_ROWS: tuple[GeneratedIntrinsicEffectRow, ...] = (

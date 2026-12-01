@@ -2876,3 +2876,64 @@ static void __btrc_program_cycle_boundary(void) {
     (void)__btrc_flush_cycles();
 }
 /* btrc-runtime-helper:end __btrc_program_cycle_boundary */
+/* btrc-runtime-helper:begin __btrc_arc_retain_local */
+/* Non-atomic fast-path retain for acyclic objects proven thread-local by
+ * Stage 5 escape analysis. Uses relaxed load/store (compiles to plain load,
+ * add, store with no lock or atomic RMW) while keeping C11 _Atomic soundness. */
+static inline int __btrc_arc_retain_local(void* object) {
+    if (!object) return 0;
+    __btrc_arc_validate_unlocked(object);
+    __btrc_arc_header* header = __btrc_arc_header_of(object);
+    if (atomic_load_explicit(&header->state, memory_order_relaxed) != __BTRC_ARC_LIVE) {
+        fprintf(stderr, "Unhandled exception: cannot retain destroying managed object\n");
+        exit(1);
+    }
+    int prev = atomic_load_explicit(&header->rc, memory_order_relaxed);
+    if (prev == INT_MAX) {
+        fprintf(stderr, "btrc: reference count overflow\n");
+        exit(1);
+    }
+    atomic_store_explicit(&header->rc, prev + 1, memory_order_relaxed);
+    return 0;
+}
+/* btrc-runtime-helper:end __btrc_arc_retain_local */
+/* btrc-runtime-helper:begin __btrc_arc_release_acyclic_local */
+/* Non-atomic fast-path release for acyclic objects proven thread-local by
+ * Stage 5 escape analysis. Avoids mutator stripe fences and atomic RMWs. */
+static inline int __btrc_arc_release_acyclic_local(
+        void* object, const __btrc_arc_type* type) {
+    if (!object) return 0;
+    __btrc_arc_header* header = __btrc_arc_header_of(object);
+    const __btrc_arc_type* runtime_type = __btrc_arc_type_of(object, type);
+    if (!runtime_type || !runtime_type->destroy) {
+        fprintf(stderr, "btrc: untyped managed release\n");
+        exit(1);
+    }
+    __btrc_arc_validate_unlocked(object);
+    if (atomic_load_explicit(&header->state, memory_order_relaxed) != __BTRC_ARC_LIVE) {
+        fprintf(stderr, "btrc: release of non-live managed object\n");
+        exit(1);
+    }
+    int prev_rc = atomic_load_explicit(&header->rc, memory_order_relaxed);
+    if (prev_rc <= 0) {
+        fprintf(stderr, "btrc: reference count underflow\n");
+        exit(1);
+    }
+    atomic_store_explicit(&header->rc, prev_rc - 1, memory_order_relaxed);
+    if (prev_rc == 1) {
+        if (atomic_load_explicit(&header->edge_rc, memory_order_relaxed) != 0
+                || header->incoming != NULL) {
+            fprintf(stderr, "btrc: terminal object retained an incoming edge\n");
+            exit(1);
+        }
+        if (atomic_load_explicit(&header->in_suspects, memory_order_relaxed)) {
+            __btrc_arc_suspect_lock();
+            __btrc_forget_suspect(object);
+            __btrc_arc_suspect_unlock();
+        }
+        __btrc_arc_enqueue_locked(object);
+        __btrc_arc_drain_deferred(0);
+    }
+    return 0;
+}
+/* btrc-runtime-helper:end __btrc_arc_release_acyclic_local */
