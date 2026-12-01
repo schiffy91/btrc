@@ -180,7 +180,7 @@ class NativeBoundaryLowerer {
 		}
 		IRNode call = IRNode.call(callback.interfaceName + "_invoke", arguments);
 		if (adapter.returnType == "void") { body.push(IRNode.expressionStatement(call)); }
-		else { body.push(IRNode.variableDeclaration(adapter.returnType, "__btrc_callback_result", call)); }
+		else { body.push(IRNode.variableDeclaration(adapter.returnType, "__btrc_callback_result", self.nativeValue(call, adapter.returnType))); }
 		for (int index = releases.length - 1; index >= 0; index--) { body.extend(releases.get(index)); }
 		body.push(IRNode.returnStatement(adapter.returnType == "void" ? null : IRNode.variable("__btrc_callback_result")));
 		Vector<IRNode> noArguments = [];
@@ -471,6 +471,7 @@ class NativeBoundaryLowerer {
 			arguments.push(value);
 		}
 		IRNode invocation = IRNode.call(callback.interfaceName + "_" + callback.methodName, arguments);
+		if (returnsValue) { invocation = self.nativeValue(invocation, thunk.returnType); }
 		body.push(IRNode.ifStatement(receiver, IRNode.block([
 			returnsValue ? IRNode.assignment(IRNode.variable("result"), invocation) : IRNode.expressionStatement(invocation),
 			IRNode.expressionStatement(IRNode.call(contextSymbol + "_leave", [context]))

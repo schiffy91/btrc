@@ -272,6 +272,8 @@ class NativeBoundaryLowerer:
                 *[argument for index, argument in enumerate(arguments) if index != callback.callback_context_index],
             ],
         )
+        if result_type.text != "void":
+            call = self._exceptions.native_value(call, result_type.text)
         body.extend(
             [IRExprStmt(expr=call)]
             if result_type.text == "void"
@@ -799,7 +801,10 @@ class NativeBoundaryLowerer:
                     [
                         IRAssign(
                             IRVar("result"),
-                            IRCall(f"{callback.interface}_{callback.method_name}", [receiver, *arguments]),
+                            self._exceptions.native_value(
+                                IRCall(f"{callback.interface}_{callback.method_name}", [receiver, *arguments]),
+                                result_type.text,
+                            ),
                         )
                         if returns_value
                         else IRExprStmt(IRCall(f"{callback.interface}_{callback.method_name}", [receiver, *arguments])),
