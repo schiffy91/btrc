@@ -1,0 +1,50 @@
+/* Windows ReadDirectoryChangesW provider for Library.System.FileSystem.FileWatcher. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.System.FileSystem.FileWatcher;
+
+class WindowsFileWatchSession implements IFileWatchSession {
+	private BtrcWin32FileWatcher? _handle;
+
+	public WindowsFileWatchSession(BtrcWin32FileWatcher handle) { self._handle = handle; }
+
+	public bool isOpen() { return self._handle != null; }
+
+	public void close() { self._handle = null; }
+
+	public Vector<FileWatchEvent> poll(int timeoutMs) {
+		Vector<FileWatchEvent> out = [];
+		if (self._handle == null) { return out; }
+		int count = btrcWin32WatcherWaitCount(self._handle, timeoutMs);
+		if (count <= 0) { return out; }
+		char buf[4096];
+		int kindCode = 0;
+		int isDir = 0;
+		size_t len = 0;
+		while (btrcWin32WatcherPop(self._handle, &kindCode, &isDir, buf, 4096, &len) != 0) {
+			int actualLen = (int)len;
+			if (actualLen > 4095) { actualLen = 4095; }
+			Bytes slice = actualLen > 0 ? Bytes.fromRaw(buf, actualLen) : Bytes();
+			FileWatchEventKind kind = FILE_WATCH_MODIFIED;
+			if (kindCode == 0) { kind = FILE_WATCH_CREATED; }
+			else if (kindCode == 1) { kind = FILE_WATCH_MODIFIED; }
+			else if (kindCode == 2) { kind = FILE_WATCH_REMOVED; }
+			else if (kindCode == 3) { kind = FILE_WATCH_RENAMED; }
+			else { kind = FILE_WATCH_RESCAN; }
+			out.push(FileWatchEvent(kind, slice.toString(), isDir != 0));
+		}
+		return out;
+	}
+}
+
+class FileWatcherProvider {
+	class bool supported() { return true; }
+
+	class IFileWatchSession open(string rootPath, int latencyMs) {
+		if (latencyMs < 0) { throw "Invalid latency"; }
+		var handle = btrcWin32WatcherOpen(rootPath);
+		if (handle == null) { throw "Windows FileWatcher failed to initialize ReadDirectoryChangesW"; }
+		return WindowsFileWatchSession(handle);
+	}
+}

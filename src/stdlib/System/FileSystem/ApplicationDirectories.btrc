@@ -22,9 +22,9 @@
 //!
 //! @platform windows full State uses LocalAppData, cache uses its Cache directory,
 //! and configuration uses RoamingAppData.
-//! @platform android unsupported Resolution always fails with `FS_UNSUPPORTED`:
-//! Android's per-app directories come from the Java `Context`, which no provider
-//! reaches.
+//! @platform android full Resolves `Context.getFilesDir()`, `Context.getCacheDir()`,
+//! and `Context.getNoBackupFilesDir()` through JNI when the Activity Context is
+//! registered (failing with `FS_UNSUPPORTED` only outside an Android Context).
 //!
 //! @example
 //!     import Library.System.FileSystem;
@@ -273,6 +273,14 @@ class ApplicationDirectoryResolver {
 		return ApplicationDirectoryResolve.Ok(ApplicationDirectoryRoots(resolved.localData(), resolved.cacheRoot(), resolved.roamingData()));
 	}
 
+	private ApplicationDirectoryResolve resolveAndroid(int maximumBytes) {
+		NativeAppDirResolve resolved = PlatformAppDirectoriesProvider.resolveAndroid(maximumBytes);
+		if (!resolved.ok()) {
+			return ApplicationDirectoryResolve.Err(resolved.error());
+		}
+		return ApplicationDirectoryResolve.Ok(ApplicationDirectoryRoots(resolved.localData(), resolved.cacheRoot(), resolved.roamingData()));
+	}
+
 	/// Resolves the three roots within a length budget.
 	///
 	/// @param limits the budget; it must not be null
@@ -286,6 +294,7 @@ class ApplicationDirectoryResolver {
 		if (Platform.isApple()) { return self.resolveMacOS(maximumBytes); }
 		if (Platform.isLinux()) { return self.resolveLinux(maximumBytes); }
 		if (Platform.isWindows()) { return self.resolveWindows(maximumBytes); }
+		if (Platform.isAndroid()) { return self.resolveAndroid(maximumBytes); }
 		return self.rejected(FS_UNSUPPORTED, 0, "Application directories are not supported on this platform.");
 	}
 }

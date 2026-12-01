@@ -13,6 +13,8 @@ class IOHostProvider {
 
 	class bool pathExists(string path) { return btrcWinPathExists(path) != 0; }
 
+	class FILE* openStream(string path, string mode) { return path == null || mode == null ? NULL : btrcWinOpenStream(path, mode); }
+
 	class int describeStream(FILE* handle, long long* fields) {
 		int status = btrcWinDescribeStream(handle, fields);
 		if (status != 0) { return status; }

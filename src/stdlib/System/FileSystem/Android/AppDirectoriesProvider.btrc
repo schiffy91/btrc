@@ -1,0 +1,25 @@
+import Library.Core.Text.Strings;
+import Library.System.FileSystem.FileSystemTypes;
+import Library.System.FileSystem.FileSystemHandles;
+
+class PlatformAppDirectoriesProvider {
+	class NativeAppDirResolve resolveAndroid(int maximumBytes) {
+		char stateBuf[4096];
+		char cacheBuf[4096];
+		char configBuf[4096];
+		int rc = btrcAndroidResolveAppDirs(stateBuf, (size_t)4096, cacheBuf, (size_t)4096, configBuf, (size_t)4096);
+		if (rc == 0) {
+			return NativeAppDirResolve.Err(FileSystemError(FS_UNSUPPORTED, "resolve application directories", "", 0, "Android application Context is not bound."));
+		}
+		if (rc < 0) {
+			return NativeAppDirResolve.Err(FileSystemError(FS_INVALID_ARGUMENT, "resolve application directories", "", 36, "Android application directory path exceeds buffer."));
+		}
+		string state = Strings.copy(stateBuf);
+		string cache = Strings.copy(cacheBuf);
+		string config = Strings.copy(configBuf);
+		if (state.length > maximumBytes || cache.length > maximumBytes || config.length > maximumBytes) {
+			return NativeAppDirResolve.Err(FileSystemError(FS_INVALID_ARGUMENT, "resolve application directories", "", 36, "Android application directory path exceeds configured limit."));
+		}
+		return NativeAppDirResolve.Ok(state, config, cache);
+	}
+}

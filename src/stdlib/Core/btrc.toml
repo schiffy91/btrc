@@ -141,3 +141,17 @@ path = "Text/Unicode/Plurals.c"
 language = "c"
 standard = "c11"
 modules = ["Text.Plurals"]
+
+[[native.bindings]]
+module = "Data.TOML"
+header = "Data/CoreUtf8Open.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcCoreFopenUtf8"]
+read-only-borrows = ["btrcCoreFopenUtf8.path", "btrcCoreFopenUtf8.mode"]
+
+[[native.sources]]
+path = "Data/CoreUtf8Open.c"
+language = "c"
+standard = "c11"
+modules = ["Data.TOML"]

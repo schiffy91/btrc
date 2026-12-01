@@ -438,7 +438,7 @@ class File {
 	public File(string path, string mode = "r") {
 		self.path = path == null ? "" : path;
 		self.mode = mode == null ? "" : mode;
-		self.handle = path == null || mode == null ? NULL : fopen(path, mode);
+		self.handle = IOHostProvider.openStream(path, mode);
 		self.isOpen = self.handle != NULL;
 		self.ownsHandle = self.isOpen;
 		self.ioFailed = !self.isOpen;

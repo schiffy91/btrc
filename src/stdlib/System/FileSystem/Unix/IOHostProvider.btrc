@@ -7,6 +7,8 @@ class IOHostProvider {
 
 	class bool pathExists(string path) { return btrcPosixPathExists(path) != 0; }
 
+	class FILE* openStream(string path, string mode) { return path == null || mode == null ? NULL : fopen(path, mode); }
+
 	class int describeStream(FILE* handle, long long* fields) {
 		int nativeErr = 0;
 		int kind = 3;

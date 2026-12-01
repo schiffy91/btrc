@@ -17,7 +17,9 @@
 
 import Library.Media.Realtime.OwnedBuffer;
 import Library.Core.Text.Strings;
+import Library.Core.Bytes;
 import Library.Media.Image;
+import Library.System.FileSystem.IO;
 import Library.UI.Fonts.Font;
 import Library.UI.Fonts.IFontFace;
 import Library.UI.Fonts.GUIInt;
@@ -376,21 +378,21 @@ class Surface {
 
 	/// Writes the surface's RGB pixels in PPM format.
 	public bool savePpm(string path) {
-		if (!self.opened() || path == null) { return false; }
-		FILE* output = fopen(path, "wb");
-		if (output == null) { return false; }
-		bool written = fprintf(output, "P6\n%d %d\n255\n", self.pixelWidth, self.pixelHeight) >= 0;
+		if (!self.opened() || path == null || path.isEmpty()) { return false; }
+		File output = File(path, "wb");
+		if (!output.ok()) { return false; }
+		bool written = output.write(f"P6\n{self.pixelWidth} {self.pixelHeight}\n255\n");
 		size_t count = (size_t)self.pixelWidth * (size_t)self.pixelHeight;
 		unsigned int* pixels = self.pixels();
-		unsigned char rgb[3];
+		Bytes body = Bytes();
 		for (size_t index = (size_t)0; written && index < count; index++) {
 			unsigned int pixel = pixels[index];
-			rgb[0] = (unsigned char)(pixel >> 24);
-			rgb[1] = (unsigned char)(pixel >> 16);
-			rgb[2] = (unsigned char)(pixel >> 8);
-			written = fwrite(rgb, (size_t)1, (size_t)3, output) == (size_t)3;
+			body.push((unsigned char)(pixel >> 24));
+			body.push((unsigned char)(pixel >> 16));
+			body.push((unsigned char)(pixel >> 8));
 		}
-		if (fclose(output) != 0) { written = false; }
+		if (written && !output.writeBytes(body)) { written = false; }
+		if (!output.close()) { written = false; }
 		return written;
 	}
 }

@@ -159,12 +159,8 @@ class ExecutionGraph {
 	/// @param value the path to resolve
 	/// @returns `value` itself when it starts with "/", otherwise `base` and
 	/// `value` joined
-	/// @platform windows partial Only a path that starts with "/" counts as
-	/// absolute, so a drive path such as `C:\specs\a.json` is joined onto the
-	/// base. Write absolute paths in a graph with forward slashes from the
-	/// root, or keep them relative.
 	public string resolvePath(string base, string value) {
-		if (value.startsWith("/")) { return value; }
+		if (PathTools.isAbsolute(value)) { return value; }
 		return PathTools.join(base, value);
 	}
 

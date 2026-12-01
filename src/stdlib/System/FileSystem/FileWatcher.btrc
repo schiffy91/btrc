@@ -22,18 +22,12 @@
 //! closed, and a rename gives a renamed event for the old name and another for
 //! the new one.
 //!
-//! @platform android partial No provider watches here: the placeholder's
-//! `supported()` is false, `open` succeeds without watching anything, and `poll`
-//! never returns an event. Compare `FileTreeSnapshot` revisions on a timer
-//! instead.
+//! @platform android full Uses Linux inotify recursively under the watched directory.
 //! @platform ios partial No provider watches here: the placeholder's
 //! `supported()` is false, `open` succeeds without watching anything, and `poll`
 //! never returns an event. Compare `FileTreeSnapshot` revisions on a timer
 //! instead.
-//! @platform windows partial No provider watches here: the placeholder's
-//! `supported()` is false, `open` succeeds without watching anything, and `poll`
-//! never returns an event. Compare `FileTreeSnapshot` revisions on a timer
-//! instead.
+//! @platform windows full Uses overlapped `ReadDirectoryChangesW` recursively under the watched directory.
 
 import Library.Core.Collections.Vector;
 

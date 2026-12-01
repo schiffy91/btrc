@@ -40,8 +40,9 @@ standard = "c11"
 symbols = [
 	"btrcWinPathExists",
 	"btrcWinDescribeStream",
+	"btrcWinOpenStream",
 ]
-read-only-borrows = ["btrcWinPathExists.path"]
+read-only-borrows = ["btrcWinPathExists.path", "btrcWinOpenStream.path", "btrcWinOpenStream.mode"]
 os = ["windows"]
 
 [[package.providers]]
@@ -235,13 +236,18 @@ os = ["macos"]
 
 [[package.providers]]
 module = "FileWatcher"
-implementation = "Linux.FileWatcherProvider"
-os = ["linux"]
+implementation = "LinuxKernel.FileWatcherProvider"
+os = ["android", "linux"]
+
+[[package.providers]]
+module = "FileWatcher"
+implementation = "Windows.FileWatcherProvider"
+os = ["windows"]
 
 [[package.providers]]
 module = "FileWatcher"
 implementation = "Portable.FileWatcherProvider"
-os = ["android", "ios", "windows"]
+os = ["ios"]
 
 [[native.bindings]]
 module = "MacOS.FileWatcherProvider"
@@ -276,26 +282,26 @@ modules = ["MacOS.FileWatcherProvider"]
 os = ["macos"]
 
 [[native.bindings]]
-module = "Linux.FileWatcherProvider"
-header = "Linux/LinuxFileWatcher.h"
+module = "LinuxKernel.FileWatcherProvider"
+header = "LinuxKernel/LinuxFileWatcher.h"
 language = "c"
 standard = "c11"
 symbols = ["BtrcLinuxFileWatcher", "btrcLinuxWatcherOpen", "btrcLinuxWatcherClose", "btrcLinuxWatcherWaitCount", "btrcLinuxWatcherPop"]
 owned-results = ["btrcLinuxWatcherOpen"]
 borrowed-parameters = ["btrcLinuxWatcherWaitCount.watcher", "btrcLinuxWatcherPop.watcher"]
 read-only-borrows = ["btrcLinuxWatcherOpen.rootPath"]
-os = ["linux"]
+os = ["android", "linux"]
 
 [native.bindings.resources.BtrcLinuxFileWatcher]
 ownership = "unique"
 release = "btrcLinuxWatcherClose"
 
 [[native.sources]]
-path = "Linux/LinuxFileWatcher.c"
+path = "LinuxKernel/LinuxFileWatcher.c"
 language = "c"
 standard = "c11"
-modules = ["Linux.FileWatcherProvider"]
-os = ["linux"]
+modules = ["LinuxKernel.FileWatcherProvider"]
+os = ["android", "linux"]
 
 [[native.bindings]]
 module = "Trash"
@@ -365,4 +371,51 @@ path = "Android/Trash.c"
 language = "c"
 standard = "c11"
 modules = ["Trash"]
+os = ["android"]
+
+[[native.bindings]]
+module = "Windows.FileWatcherProvider"
+header = "Windows/Win32FileWatcher.h"
+language = "c"
+standard = "c11"
+symbols = ["BtrcWin32FileWatcher", "btrcWin32WatcherOpen", "btrcWin32WatcherClose", "btrcWin32WatcherWaitCount", "btrcWin32WatcherPop"]
+owned-results = ["btrcWin32WatcherOpen"]
+borrowed-parameters = ["btrcWin32WatcherWaitCount.watcher", "btrcWin32WatcherPop.watcher"]
+read-only-borrows = ["btrcWin32WatcherOpen.rootPath"]
+os = ["windows"]
+
+[native.bindings.resources.BtrcWin32FileWatcher]
+ownership = "unique"
+release = "btrcWin32WatcherClose"
+
+[[native.sources]]
+path = "Windows/Win32FileWatcher.c"
+language = "c"
+standard = "c11"
+modules = ["Windows.FileWatcherProvider"]
+os = ["windows"]
+
+[[package.providers]]
+module = "ApplicationDirectories"
+implementation = "Android.AppDirectoriesProvider"
+os = ["android"]
+
+[[package.providers]]
+module = "ApplicationDirectories"
+implementation = "Portable.AppDirectoriesProvider"
+os = ["ios", "linux", "macos", "windows"]
+
+[[native.bindings]]
+module = "Android.AppDirectoriesProvider"
+header = "Android/AppDirectories.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcAndroidResolveAppDirs"]
+os = ["android"]
+
+[[native.sources]]
+path = "Android/AppDirectories.c"
+language = "c"
+standard = "c11"
+modules = ["Android.AppDirectoriesProvider"]
 os = ["android"]
