@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
 int liveItems = 0;
 
@@ -36,7 +36,7 @@ class GenericBoxCalls<T> {
 Item identity(Item value) { return value; }
 
 void throwWith(Item value) {
-	assert(value.id > 0);
+	Expect.isTrue(value.id > 0);
 	throw "expected";
 }
 
@@ -47,15 +47,15 @@ class GenericCalls<T> {
 
 	public void initializeLocal() {
 		Item item = self.factory.make(10);
-		assert(item.id == 10);
-		assert(liveItems == 1);
+		Expect.isTrue(item.id == 10);
+		Expect.isTrue(liveItems == 1);
 	}
 
 	public void assignLocal() {
 		Item item = new Item(19);
 		item = self.factory.make(20);
-		assert(item.id == 20);
-		assert(liveItems == 1);
+		Expect.isTrue(item.id == 20);
+		Expect.isTrue(liveItems == 1);
 	}
 
 	public Item returnValue() { return self.factory.make(30); }
@@ -67,10 +67,10 @@ class GenericCalls<T> {
 	public void throwAfterInitialization() {
 		try {
 			Item item = self.factory.make(60);
-			assert(item.id == 60);
+			Expect.isTrue(item.id == 60);
 			throw "expected";
 		} catch (string error) {
-			assert(error == "expected");
+			Expect.isTrue(error == "expected");
 		}
 	}
 
@@ -78,7 +78,7 @@ class GenericCalls<T> {
 		try {
 			throwWith(self.factory.make(70));
 		} catch (string error) {
-			assert(error == "expected");
+			Expect.isTrue(error == "expected");
 		}
 	}
 }
@@ -89,8 +89,8 @@ void exerciseGenericDeclaredReturn() {
 	GenericBoxCalls<Item> calls = new GenericBoxCalls<Item>(box);
 	{
 		Item result = calls.get();
-		assert(result == original);
-		assert(liveItems == 1);
+		Expect.isTrue(result == original);
+		Expect.isTrue(liveItems == 1);
 	}
 }
 
@@ -99,54 +99,54 @@ int main() {
 
 	{
 		Item item = factory.make(1);
-		assert(item.id == 1);
+		Expect.isTrue(item.id == 1);
 	}
-	assert(liveItems == 0);
+	Expect.isTrue(liveItems == 0);
 
 	{
 		Item item = new Item(19);
 		item = factory.make(2);
-		assert(item.id == 2);
+		Expect.isTrue(item.id == 2);
 	}
-	assert(liveItems == 0);
+	Expect.isTrue(liveItems == 0);
 
 	try {
 		throwWith(factory.make(3));
 	} catch (string error) {
-		assert(error == "expected");
+		Expect.isTrue(error == "expected");
 	}
-	assert(liveItems == 0);
+	Expect.isTrue(liveItems == 0);
 
 	GenericCalls<Factory> calls = new GenericCalls<Factory>(factory);
 	calls.initializeLocal();
-	assert(liveItems == 0);
+	Expect.isTrue(liveItems == 0);
 
 	calls.assignLocal();
-	assert(liveItems == 0);
+	Expect.isTrue(liveItems == 0);
 
 	{
 		Item item = calls.returnValue();
-		assert(item.id == 30);
+		Expect.isTrue(item.id == 30);
 	}
-	assert(liveItems == 0);
+	Expect.isTrue(liveItems == 0);
 
 	{
 		Item item = calls.nestedReturnValue();
-		assert(item.id == 40);
+		Expect.isTrue(item.id == 40);
 	}
-	assert(liveItems == 0);
+	Expect.isTrue(liveItems == 0);
 
 	calls.discardValue();
-	assert(liveItems == 0);
+	Expect.isTrue(liveItems == 0);
 
 	calls.throwAfterInitialization();
-	assert(liveItems == 0);
+	Expect.isTrue(liveItems == 0);
 
 	calls.throwAcrossNestedCall();
-	assert(liveItems == 0);
+	Expect.isTrue(liveItems == 0);
 
 	exerciseGenericDeclaredReturn();
-	assert(liveItems == 0);
+	Expect.isTrue(liveItems == 0);
 
 	print("PASS");
 	return 0;

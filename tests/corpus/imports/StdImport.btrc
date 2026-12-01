@@ -3,8 +3,8 @@ import Library.{Core.Data.JSON, Core.Data.TOML}
 int main() {
 	var json = JSONValue.makeObject();
 	json.set("format", JSONValue.makeString("json"));
-	assert(json.get("format").asString() == "json");
-	assert(TOML.value("name = \"btrc\"") == "btrc");
+	if (!(json.get("format").asString() == "json")) { return 1; }
+	if (!(TOML.value("name = \"btrc\"") == "btrc")) { return 1; }
 	print("PASS: test_std_import");
 	return 0;
 }

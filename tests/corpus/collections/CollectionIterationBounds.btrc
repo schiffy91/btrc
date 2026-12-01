@@ -2,7 +2,7 @@
  * so a body that shrinks the vector used to read past its end; it now
  * throws there. Map.merge(null) adds nothing. */
 
-#include <assert.h>
+import Library.Testing.Expect;
 
 bool refused(string error) { return error.contains("out of bounds"); }
 
@@ -19,32 +19,32 @@ int main() {
 			}
 		}
 	} catch (string error) { threw = refused(error); }
-	assert(threw && seen == 2);
+	Expect.isTrue(threw && seen == 2);
 
 	threw = false;
 	try { numbers.iterGet(2); } catch (string error) { threw = refused(error); }
-	assert(threw && numbers.iterGet(1) == 2);
+	Expect.isTrue(threw && numbers.iterGet(1) == 2);
 
 	Array<int> fixed = Array(3);
 	threw = false;
 	try { fixed.iterGet(3); } catch (string error) { threw = refused(error); }
-	assert(threw);
+	Expect.isTrue(threw);
 	threw = false;
 	try { fixed.iterGet(-1); } catch (string error) { threw = refused(error); }
-	assert(threw);
+	Expect.isTrue(threw);
 
 	List<string> names = List();
 	names.push("head");
 	names.push("tail");
 	threw = false;
 	try { names.iterGet(-1); } catch (string error) { threw = refused(error); }
-	assert(threw && names.iterGet(0) == "head" && names.iterGet(1) == "tail");
+	Expect.isTrue(threw && names.iterGet(0) == "head" && names.iterGet(1) == "tail");
 
 	Map<string, int> counts = {"a": 1};
 	Map<string, int>? nothing = null;
 	counts.merge(nothing);
 	counts.merge({"b": 2});
-	assert(counts.length == 2 && counts.get("b") == 2);
+	Expect.isTrue(counts.length == 2 && counts.get("b") == 2);
 	print("PASS iteration bounds");
 	return 0;
 }

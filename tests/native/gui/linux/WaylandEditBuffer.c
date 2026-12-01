@@ -1,4 +1,4 @@
-#include "../../../../src/stdlib/GUI/Linux/Wayland/EditBuffer.h"
+#include "../../../../src/stdlib/UI/Native/Linux/Wayland/EditBuffer.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>

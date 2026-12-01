@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing.Expect;
 
 int alive = 0;
 
@@ -18,24 +18,24 @@ int main() {
 	try {
 		{
 			Token nested = new Token(1);
-			assert(nested.value == 1);
+			Expect.isTrue(nested.value == 1);
 		}
-		assert(alive == 0);
+		Expect.isTrue(alive == 0);
 
 		for i in range(3) {
 			Token iteration = new Token(i);
 			if (i == 0) { continue; }
 			if (i == 1) { break; }
 		}
-		assert(alive == 0);
+		Expect.isTrue(alive == 0);
 
 		throw "after-normal-exits";
 	} catch (string message) {
 		caught = message;
 	}
 
-	assert(alive == 0);
-	assert(caught == "after-normal-exits");
+	Expect.isTrue(alive == 0);
+	Expect.isTrue(caught == "after-normal-exits");
 	print("PASS: test_exception_cleanup_scope_markers");
 	return 0;
 }

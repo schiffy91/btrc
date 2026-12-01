@@ -2,7 +2,8 @@
  * fields and locals: the inferred Vector<IPingable> instance must be emitted
  * as a reference vector, the same as for class elements. */
 
-#include <assert.h>
+import Library.Testing.Expect;
+
 #include <stdio.h>
 
 int pings = 0;
@@ -25,11 +26,11 @@ class Panel {
 int main() {
 	var panel = Panel();
 	panel.pingAll();
-	assert(pings == 4);
+	Expect.isTrue(pings == 4);
 	IPingable local = Pinger();
 	IPingable other = Pinger();
 	for target in [local, other] { target.ping(); }
-	assert(pings == 6);
+	Expect.isTrue(pings == 6);
 	printf("PASS: test_forin_interface_list_literal\n");
 	return 0;
 }

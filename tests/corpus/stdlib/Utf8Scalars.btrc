@@ -4,8 +4,7 @@
  * and advances one byte, and boundary walks agree with decoding. */
 import Library.Core.Text.Strings;
 import Library.UI.Canvas.Text;
-
-#include <assert.h>
+import Library.Testing.Expect;
 
 class Utf8ScalarsFixture {
 	class string bytes(Vector<int> values) {
@@ -29,9 +28,9 @@ class Utf8ScalarsFixture {
 		while (offset < length) {
 			int before = offset;
 			int codepoint = UTF8.decode(text, length, &offset);
-			assert(offset > before);
-			assert(offset == UTF8.next(text, length, before));
-			assert(UTF8.previous(text, length, offset) == before);
+			Expect.isTrue(offset > before);
+			Expect.isTrue(offset == UTF8.next(text, length, before));
+			Expect.isTrue(UTF8.previous(text, length, offset) == before);
 			parts.push(f"{codepoint}");
 		}
 		return parts.join(",");
@@ -40,119 +39,119 @@ class Utf8ScalarsFixture {
 
 int main() {
 	/* Well-formed widths at every range edge. */
-	assert(Utf8ScalarsFixture.width([0x41]) == 1);
-	assert(Utf8ScalarsFixture.width([0x7f]) == 1);
-	assert(Utf8ScalarsFixture.width([0xc2, 0x80]) == 2);
-	assert(Utf8ScalarsFixture.width([0xdf, 0xbf]) == 2);
-	assert(Utf8ScalarsFixture.width([0xe0, 0xa0, 0x80]) == 3);
-	assert(Utf8ScalarsFixture.width([0xed, 0x9f, 0xbf]) == 3);
-	assert(Utf8ScalarsFixture.width([0xee, 0x80, 0x80]) == 3);
-	assert(Utf8ScalarsFixture.width([0xef, 0xbf, 0xbf]) == 3);
-	assert(Utf8ScalarsFixture.width([0xf0, 0x90, 0x80, 0x80]) == 4);
-	assert(Utf8ScalarsFixture.width([0xf4, 0x8f, 0xbf, 0xbf]) == 4);
+	Expect.isTrue(Utf8ScalarsFixture.width([0x41]) == 1);
+	Expect.isTrue(Utf8ScalarsFixture.width([0x7f]) == 1);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xc2, 0x80]) == 2);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xdf, 0xbf]) == 2);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xe0, 0xa0, 0x80]) == 3);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xed, 0x9f, 0xbf]) == 3);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xee, 0x80, 0x80]) == 3);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xef, 0xbf, 0xbf]) == 3);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xf0, 0x90, 0x80, 0x80]) == 4);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xf4, 0x8f, 0xbf, 0xbf]) == 4);
 
 	/* Overlong forms, including E0 80 80, which once decoded as U+0000. */
-	assert(Utf8ScalarsFixture.width([0xc0, 0x80]) == 0);
-	assert(Utf8ScalarsFixture.width([0xc1, 0xbf]) == 0);
-	assert(Utf8ScalarsFixture.width([0xe0, 0x80, 0x80]) == 0);
-	assert(Utf8ScalarsFixture.width([0xe0, 0x9f, 0xbf]) == 0);
-	assert(Utf8ScalarsFixture.width([0xf0, 0x80, 0x80, 0x80]) == 0);
-	assert(Utf8ScalarsFixture.width([0xf0, 0x8f, 0xbf, 0xbf]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xc0, 0x80]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xc1, 0xbf]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xe0, 0x80, 0x80]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xe0, 0x9f, 0xbf]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xf0, 0x80, 0x80, 0x80]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xf0, 0x8f, 0xbf, 0xbf]) == 0);
 
 	/* Surrogates and scalars past U+10FFFF. */
-	assert(Utf8ScalarsFixture.width([0xed, 0xa0, 0x80]) == 0);
-	assert(Utf8ScalarsFixture.width([0xed, 0xbf, 0xbf]) == 0);
-	assert(Utf8ScalarsFixture.width([0xf4, 0x90, 0x80, 0x80]) == 0);
-	assert(Utf8ScalarsFixture.width([0xf5, 0x80, 0x80, 0x80]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xed, 0xa0, 0x80]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xed, 0xbf, 0xbf]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xf4, 0x90, 0x80, 0x80]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xf5, 0x80, 0x80, 0x80]) == 0);
 
 	/* Invalid leads, stray continuations, broken and truncated sequences. */
-	assert(Utf8ScalarsFixture.width([0xf8, 0x88, 0x80, 0x80]) == 0);
-	assert(Utf8ScalarsFixture.width([0xfe]) == 0);
-	assert(Utf8ScalarsFixture.width([0xff]) == 0);
-	assert(Utf8ScalarsFixture.width([0x80]) == 0);
-	assert(Utf8ScalarsFixture.width([0xbf]) == 0);
-	assert(Utf8ScalarsFixture.width([0xc3, 0x41]) == 0);
-	assert(Utf8ScalarsFixture.width([0xe2, 0x28, 0xa1]) == 0);
-	assert(Utf8ScalarsFixture.width([0xc3]) == 0);
-	assert(Utf8ScalarsFixture.width([0xe2, 0x82]) == 0);
-	assert(Utf8ScalarsFixture.width([0xf0, 0x9f, 0x98]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xf8, 0x88, 0x80, 0x80]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xfe]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xff]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0x80]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xbf]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xc3, 0x41]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xe2, 0x28, 0xa1]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xc3]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xe2, 0x82]) == 0);
+	Expect.isTrue(Utf8ScalarsFixture.width([0xf0, 0x9f, 0x98]) == 0);
 
 	/* Out-of-range offsets and null data are never well-formed. */
-	assert(UTF8.width("a", 1, 1) == 0);
-	assert(UTF8.width("a", 1, -1) == 0);
-	assert(UTF8.width(null, 4, 0) == 0);
+	Expect.isTrue(UTF8.width("a", 1, 1) == 0);
+	Expect.isTrue(UTF8.width("a", 1, -1) == 0);
+	Expect.isTrue(UTF8.width(null, 4, 0) == 0);
 
 	/* Decoding: each malformed byte is one U+FFFD (65533). */
-	assert(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0x41, 0xe0, 0x80, 0x80, 0x42])) == "65,65533,65533,65533,66");
-	assert(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0xed, 0xa0, 0x80])) == "65533,65533,65533");
-	assert(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0xc3, 0xa9, 0xf0, 0x9f, 0x98, 0x80])) == "233,128512");
-	assert(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0xf4, 0x8f, 0xbf, 0xbf, 0xf4, 0x90, 0x80, 0x80])) == "1114111,65533,65533,65533,65533");
-	assert(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0x7a, 0xe2, 0x82])) == "122,65533,65533");
-	assert(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0x80, 0xc3, 0xa9, 0xa9, 0xff])) == "65533,233,65533,65533");
-	assert(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0xf8, 0x88, 0x80, 0x80, 0x80])) == "65533,65533,65533,65533,65533");
+	Expect.isTrue(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0x41, 0xe0, 0x80, 0x80, 0x42])) == "65,65533,65533,65533,66");
+	Expect.isTrue(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0xed, 0xa0, 0x80])) == "65533,65533,65533");
+	Expect.isTrue(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0xc3, 0xa9, 0xf0, 0x9f, 0x98, 0x80])) == "233,128512");
+	Expect.isTrue(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0xf4, 0x8f, 0xbf, 0xbf, 0xf4, 0x90, 0x80, 0x80])) == "1114111,65533,65533,65533,65533");
+	Expect.isTrue(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0x7a, 0xe2, 0x82])) == "122,65533,65533");
+	Expect.isTrue(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0x80, 0xc3, 0xa9, 0xa9, 0xff])) == "65533,233,65533,65533");
+	Expect.isTrue(Utf8ScalarsFixture.scalars(Utf8ScalarsFixture.bytes([0xf8, 0x88, 0x80, 0x80, 0x80])) == "65533,65533,65533,65533,65533");
 	int end = 3;
-	assert(UTF8.decode("abc", 3, &end) == -1 && end == 3);
+	Expect.isTrue(UTF8.decode("abc", 3, &end) == -1 && end == 3);
 	int negative = -2;
-	assert(UTF8.decode("abc", 3, &negative) == -1 && negative == 3);
+	Expect.isTrue(UTF8.decode("abc", 3, &negative) == -1 && negative == 3);
 
 	/* Boundary walks: previous is the exact inverse of next, and clamps. */
 	string mixed = Utf8ScalarsFixture.bytes([0x61, 0xc3, 0xa9, 0x80, 0xe0, 0x80, 0x80, 0xf0, 0x9f, 0x98, 0x80, 0xed, 0xa0, 0x80, 0x7a]);
-	assert(Utf8ScalarsFixture.scalars(mixed) == "97,233,65533,65533,65533,65533,128512,65533,65533,65533,122");
-	assert(UTF8.previous(mixed, mixed.length, 3) == 1);
-	assert(UTF8.previous(mixed, mixed.length, 4) == 3);
-	assert(UTF8.previous(mixed, mixed.length, 11) == 7);
-	assert(UTF8.previous(mixed, mixed.length, 0) == 0);
-	assert(UTF8.previous(mixed, mixed.length, 99) == mixed.length - 1);
-	assert(UTF8.next(mixed, mixed.length, -5) == 0);
-	assert(UTF8.next(mixed, mixed.length, 99) == mixed.length);
+	Expect.isTrue(Utf8ScalarsFixture.scalars(mixed) == "97,233,65533,65533,65533,65533,128512,65533,65533,65533,122");
+	Expect.isTrue(UTF8.previous(mixed, mixed.length, 3) == 1);
+	Expect.isTrue(UTF8.previous(mixed, mixed.length, 4) == 3);
+	Expect.isTrue(UTF8.previous(mixed, mixed.length, 11) == 7);
+	Expect.isTrue(UTF8.previous(mixed, mixed.length, 0) == 0);
+	Expect.isTrue(UTF8.previous(mixed, mixed.length, 99) == mixed.length - 1);
+	Expect.isTrue(UTF8.next(mixed, mixed.length, -5) == 0);
+	Expect.isTrue(UTF8.next(mixed, mixed.length, 99) == mixed.length);
 
 	/* Whole-text validation. */
-	assert(UTF8.valid("", 0));
-	assert(UTF8.valid(Utf8ScalarsFixture.bytes([0x61, 0xc3, 0xa9, 0xf0, 0x9f, 0x98, 0x80]), 7));
-	assert(!UTF8.valid(mixed, mixed.length));
-	assert(!UTF8.valid(null, 0));
+	Expect.isTrue(UTF8.valid("", 0));
+	Expect.isTrue(UTF8.valid(Utf8ScalarsFixture.bytes([0x61, 0xc3, 0xa9, 0xf0, 0x9f, 0x98, 0x80]), 7));
+	Expect.isTrue(!UTF8.valid(mixed, mixed.length));
+	Expect.isTrue(!UTF8.valid(null, 0));
 
 	/* Word navigation over scalars: non-ASCII scalars are word scalars. */
 	string words = "hello, w" + Utf8ScalarsFixture.bytes([0xc3, 0xb6]) + "rld_1  x";
 	int length = words.length;
-	assert(length == 18);
-	assert(UTF8.nextWord(words, length, 0) == 5);
-	assert(UTF8.nextWord(words, length, 5) == 15);
-	assert(UTF8.nextWord(words, length, 15) == 18);
-	assert(UTF8.nextWord(words, length, -3) == 5);
-	assert(UTF8.previousWord(words, length, 18) == 17);
-	assert(UTF8.previousWord(words, length, 17) == 7);
-	assert(UTF8.previousWord(words, length, 7) == 0);
-	assert(UTF8.previousWord(words, length, 99) == 17);
-	assert(UTF8.wordScalar(words, length, 8));
-	assert(!UTF8.wordScalar(words, length, 5));
-	assert(!UTF8.wordScalar(words, length, 18));
+	Expect.isTrue(length == 18);
+	Expect.isTrue(UTF8.nextWord(words, length, 0) == 5);
+	Expect.isTrue(UTF8.nextWord(words, length, 5) == 15);
+	Expect.isTrue(UTF8.nextWord(words, length, 15) == 18);
+	Expect.isTrue(UTF8.nextWord(words, length, -3) == 5);
+	Expect.isTrue(UTF8.previousWord(words, length, 18) == 17);
+	Expect.isTrue(UTF8.previousWord(words, length, 17) == 7);
+	Expect.isTrue(UTF8.previousWord(words, length, 7) == 0);
+	Expect.isTrue(UTF8.previousWord(words, length, 99) == 17);
+	Expect.isTrue(UTF8.wordScalar(words, length, 8));
+	Expect.isTrue(!UTF8.wordScalar(words, length, 5));
+	Expect.isTrue(!UTF8.wordScalar(words, length, 18));
 
 	/* Consumers built on the primitive agree with it. */
 	string overlong = Utf8ScalarsFixture.bytes([0xe0, 0x80, 0x80]);
 	string surrogate = Utf8ScalarsFixture.bytes([0xed, 0xa0, 0x80]);
 	string emoji = Utf8ScalarsFixture.bytes([0xf0, 0x9f, 0x98, 0x80]);
-	assert(Bytes.fromString("plain ascii text, longer than eight bytes").isNulFreeUtf8());
-	assert(Bytes.fromString("abcdefghij" + emoji).isNulFreeUtf8());
-	assert(!Bytes.fromString("abcdefghij" + overlong).isNulFreeUtf8());
-	assert(!Bytes.fromString(surrogate).isNulFreeUtf8());
+	Expect.isTrue(Bytes.fromString("plain ascii text, longer than eight bytes").isNulFreeUtf8());
+	Expect.isTrue(Bytes.fromString("abcdefghij" + emoji).isNulFreeUtf8());
+	Expect.isTrue(!Bytes.fromString("abcdefghij" + overlong).isNulFreeUtf8());
+	Expect.isTrue(!Bytes.fromString(surrogate).isNulFreeUtf8());
 	char withNul[3];
 	withNul[0] = 'a';
 	withNul[1] = '\0';
 	withNul[2] = 'b';
-	assert(!Bytes.fromRaw(withNul, 3).isNulFreeUtf8());
-	assert(JSONValue.encodeString(overlong) == "\xef\xbf\xbd\xef\xbf\xbd\xef\xbf\xbd");
-	assert(JSONValue.encodeString(emoji) == emoji);
-	assert(!UIText.valid(overlong));
-	assert(!UIText.valid(surrogate));
-	assert(UIText.valid("a" + emoji, 5));
-	assert(!UIText.valid("a" + emoji, 4));
-	assert(UIText.floorBoundary(emoji, 2) == 0);
-	assert(UIText.floorBoundary(emoji, 3) == 0);
-	assert(UIText.previousBoundary(emoji, 4) == 0);
-	assert(UIText.nextBoundary(overlong, 0) == 0);
-	assert(UIText.scalarCount("a" + emoji + "b", 6) == 3);
-	assert(UIText.prefix("a" + emoji, 4) == "a");
+	Expect.isTrue(!Bytes.fromRaw(withNul, 3).isNulFreeUtf8());
+	Expect.isTrue(JSONValue.encodeString(overlong) == "\xef\xbf\xbd\xef\xbf\xbd\xef\xbf\xbd");
+	Expect.isTrue(JSONValue.encodeString(emoji) == emoji);
+	Expect.isTrue(!UIText.valid(overlong));
+	Expect.isTrue(!UIText.valid(surrogate));
+	Expect.isTrue(UIText.valid("a" + emoji, 5));
+	Expect.isTrue(!UIText.valid("a" + emoji, 4));
+	Expect.isTrue(UIText.floorBoundary(emoji, 2) == 0);
+	Expect.isTrue(UIText.floorBoundary(emoji, 3) == 0);
+	Expect.isTrue(UIText.previousBoundary(emoji, 4) == 0);
+	Expect.isTrue(UIText.nextBoundary(overlong, 0) == 0);
+	Expect.isTrue(UIText.scalarCount("a" + emoji + "b", 6) == 3);
+	Expect.isTrue(UIText.prefix("a" + emoji, 4) == "a");
 
 	print("PASS: test_stdlib_utf8_scalars");
 	return 0;

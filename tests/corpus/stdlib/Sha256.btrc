@@ -2,24 +2,23 @@
 
 import Library.Crypto.Hash.SHA256;
 import Library.Core.Text.Strings;
-
-#include <assert.h>
+import Library.Testing.Expect;
 
 int main() {
-	assert(SHA256.digest("") == "e3b0c44298fc1c149afbf4c8996fb924" + "27ae41e4649b934ca495991b7852b855");
-	assert(SHA256.digest("abc") == "ba7816bf8f01cfea414140de5dae2223" + "b00361a396177a9cb410ff61f20015ad");
-	assert(SHA256.digest("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") == "248d6a61d20638b8e5c026930c3e6039" + "a33ce45964ff2167f6ecedd419db06c1");
-	assert(SHA256.digest(Strings.repeat("a", 1000000)) == "cdc76e5c9914fb9281a1c7e284d73e67" + "f1809a48a497200e046d39ccc7112cd0");
+	Expect.isTrue(SHA256.digest("") == "e3b0c44298fc1c149afbf4c8996fb924" + "27ae41e4649b934ca495991b7852b855");
+	Expect.isTrue(SHA256.digest("abc") == "ba7816bf8f01cfea414140de5dae2223" + "b00361a396177a9cb410ff61f20015ad");
+	Expect.isTrue(SHA256.digest("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") == "248d6a61d20638b8e5c026930c3e6039" + "a33ce45964ff2167f6ecedd419db06c1");
+	Expect.isTrue(SHA256.digest(Strings.repeat("a", 1000000)) == "cdc76e5c9914fb9281a1c7e284d73e67" + "f1809a48a497200e046d39ccc7112cd0");
 
 	Bytes binary = Bytes();
 	binary.append(0);
 	binary.append(1);
 	binary.append(2);
 	binary.append(255);
-	assert(SHA256.digestBytes(binary) == "3d1f57c984978ef98a18378c8166c1cb" + "8ede02c03eeb6aee7e2f121dfeee3e56");
-	assert(binary.length == 4);
-	assert(binary.get(0) == 0);
-	assert(binary.get(3) == 255);
+	Expect.isTrue(SHA256.digestBytes(binary) == "3d1f57c984978ef98a18378c8166c1cb" + "8ede02c03eeb6aee7e2f121dfeee3e56");
+	Expect.isTrue(binary.length == 4);
+	Expect.isTrue(binary.get(0) == 0);
+	Expect.isTrue(binary.get(3) == 255);
 
 	Bytes lengthPrefixed = Bytes();
 	lengthPrefixed.append(0);
@@ -27,9 +26,8 @@ int main() {
 	lengthPrefixed.append(0);
 	lengthPrefixed.append(3);
 	lengthPrefixed.appendBytes(Bytes.fromString("abc"));
-	assert(SHA256.digestBytes(lengthPrefixed) == "d04b72a650ce0f8ce4963330a53ee283" + "2733d2baeffff3c1d8e256cca096d120");
-	assert(SHA256.digestBytes(Bytes.fromString("abc")) == SHA256.digest("abc"));
-
+	Expect.isTrue(SHA256.digestBytes(lengthPrefixed) == "d04b72a650ce0f8ce4963330a53ee283" + "2733d2baeffff3c1d8e256cca096d120");
+	Expect.isTrue(SHA256.digestBytes(Bytes.fromString("abc")) == SHA256.digest("abc"));
 
 	/* Independent hashlib answers for patterned binary messages, including
 	 * both padding-block boundaries and a full file-read chunk. */
@@ -55,25 +53,25 @@ int main() {
 		int length = lengths.get(index);
 		var source = Bytes();
 		for (int byteIndex = 0; byteIndex < length; byteIndex++) { source.append((byteIndex * 37 + 11) & 255); }
-		assert(SHA256.digestBytes(source) == expected.get(index));
+		Expect.isTrue(SHA256.digestBytes(source) == expected.get(index));
 		Vector<int> chunks = length < 130 ? [1, 7, 55, 64, 65] : [55, 64, 65, 4096, 65536];
 		for chunk in chunks {
 			var digest = SHA256();
 			digest.appendBytes(null);
 			for (int offset = 0; offset < length; offset = offset + chunk) { digest.appendBytes(source.slice(offset, offset + chunk)); }
-			assert(digest.finish() == expected.get(index));
-			assert(digest.finish() == expected.get(index));
+			Expect.isTrue(digest.finish() == expected.get(index));
+			Expect.isTrue(digest.finish() == expected.get(index));
 		}
 		if (length < 130) {
 			for (int split = 0; split <= length; split++) {
 				var digest = SHA256();
 				digest.appendBytes(source.slice(0, split));
 				digest.appendBytes(source.slice(split, length));
-				assert(digest.finish() == expected.get(index));
+				Expect.isTrue(digest.finish() == expected.get(index));
 			}
 		}
-		assert(source.length == length);
-		if (length > 0) { assert(source.get(0) == 11); }
+		Expect.isTrue(source.length == length);
+		if (length > 0) { Expect.isTrue(source.get(0) == 11); }
 	}
 
 	var borrowed = Bytes.fromString("abc");
@@ -81,14 +79,14 @@ int main() {
 	retained.appendBytes(borrowed);
 	borrowed.set(0, 'z');
 	borrowed.free();
-	assert(retained.finish() == SHA256.digest("abc"));
+	Expect.isTrue(retained.finish() == SHA256.digest("abc"));
 	bool bytesRejected = false;
 	try { retained.appendBytes(null); } catch (string error) { bytesRejected = error == "SHA256 is finalized"; }
-	assert(bytesRejected);
+	Expect.isTrue(bytesRejected);
 	bool textRejected = false;
 	try { retained.appendText(""); } catch (string error) { textRejected = error == "SHA256 is finalized"; }
-	assert(textRejected);
-	assert(retained.finish() == SHA256.digest("abc"));
+	Expect.isTrue(textRejected);
+	Expect.isTrue(retained.finish() == SHA256.digest("abc"));
 
 	var first = SHA256();
 	var second = SHA256();
@@ -97,10 +95,10 @@ int main() {
 	first.appendBytes(Bytes.fromString("b"));
 	first.appendText(null);
 	first.appendText("c");
-	assert(first.finish() == SHA256.digest("abc"));
-	assert(second.finish() == "9f9ce7bf6e75b055897605db83193fd11935acde9785cbc5cf2093c20125c4e7");
-	assert(SHA256.digest(null) == SHA256.digest(""));
-	assert(SHA256.digestBytes(null) == SHA256.digest(""));
+	Expect.isTrue(first.finish() == SHA256.digest("abc"));
+	Expect.isTrue(second.finish() == "9f9ce7bf6e75b055897605db83193fd11935acde9785cbc5cf2093c20125c4e7");
+	Expect.isTrue(SHA256.digest(null) == SHA256.digest(""));
+	Expect.isTrue(SHA256.digestBytes(null) == SHA256.digest(""));
 
 	print("PASS: SHA256");
 	return 0;

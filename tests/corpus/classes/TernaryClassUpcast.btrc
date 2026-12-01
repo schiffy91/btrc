@@ -1,7 +1,7 @@
 // A conditional whose arms are a class and an interface it implements, or a
 // subclass and its parent, has the wider type. C has no common type for two
 // different struct pointers, so the narrower arm converts to the wider one.
-#include <assert.h>
+import Library.Testing.Expect;
 
 interface IShape {
 	int area();
@@ -35,17 +35,17 @@ Base choose(bool derived, Base fallback) { return derived ? Derived() : fallback
 
 int main() {
 	IShape circle = Circle();
-	assert(pick(true, circle).area() == 4);
-	assert(pick(false, circle).area() == 3);
+	Expect.isTrue(pick(true, circle).area() == 4);
+	Expect.isTrue(pick(false, circle).area() == 3);
 
 	var mixed = false ? Square(5) : circle;
-	assert(mixed.area() == 3);
+	Expect.isTrue(mixed.area() == 3);
 	IShape flipped = true ? circle : Square(6);
-	assert(flipped.area() == 3);
+	Expect.isTrue(flipped.area() == 3);
 
 	Base base = Base();
-	assert(choose(true, base).tag() == 1);
-	assert(choose(false, base).tag() == 1);
+	Expect.isTrue(choose(true, base).tag() == 1);
+	Expect.isTrue(choose(false, base).tag() == 1);
 
 	print("PASS: test_ternary_class_upcast");
 	return 0;

@@ -1,5 +1,5 @@
+import Library.Testing.Expect;
 
-#include <assert.h>
 #include <string.h>
 #include <stdio.h>
 
@@ -74,73 +74,73 @@ int main() {
 	var a = Vec2(1.0, 2.0);
 	var b = Vec2(3.0, 4.0);
 	var c = a + b;
-	assert(c.x == 4.0);
-	assert(c.y == 6.0);
+	Expect.isTrue(c.x == 4.0);
+	Expect.isTrue(c.y == 6.0);
 
 	float d = a.dot(b);
-	assert(d == 11.0);
+	Expect.isTrue(d == 11.0);
 
 	// --- Inheritance ---
 	var circ = Circle(5.0);
-	assert(strcmp(circ.name, "circle") == 0);
+	Expect.isTrue(strcmp(circ.name, "circle") == 0);
 	float ca = circ.area();
 	// area should be ~78.54
-	assert(ca > 78.0 && ca < 79.0);
+	Expect.isTrue(ca > 78.0 && ca < 79.0);
 
 	var rect = Rect(3.0, 4.0);
-	assert(strcmp(rect.name, "rect") == 0);
-	assert(rect.area() == 12.0);
+	Expect.isTrue(strcmp(rect.name, "rect") == 0);
+	Expect.isTrue(rect.area() == 12.0);
 
 	// --- Generic collections ---
 	Vector<int> nums = [5, 3, 8, 1, 9, 2];
 	nums.sort();
-	assert(nums[0] == 1);
-	assert(nums[5] == 9);
-	assert(nums.indexOf(8) == 4);
-	assert(nums.contains(5));
-	assert(!nums.contains(99));
+	Expect.isTrue(nums[0] == 1);
+	Expect.isTrue(nums[5] == 9);
+	Expect.isTrue(nums.indexOf(8) == 4);
+	Expect.isTrue(nums.contains(5));
+	Expect.isTrue(!nums.contains(99));
 
 	Vector<int> middle = nums.slice(2, 4);
-	assert(middle.length == 2);
+	Expect.isTrue(middle.length == 2);
 
 	// --- Map ---
 	Map<string, int> scores = {"alice": 95, "bob": 87, "carol": 92};
-	assert(scores.has("alice"));
-	assert(scores.get("alice") == 95);
+	Expect.isTrue(scores.has("alice"));
+	Expect.isTrue(scores.get("alice") == 95);
 	scores.put("dave", 88);
-	assert(scores.length == 4);
+	Expect.isTrue(scores.length == 4);
 
 	Vector<string> keys = scores.keys();
-	assert(keys.length == 4);
+	Expect.isTrue(keys.length == 4);
 
 	scores.remove("bob");
-	assert(scores.length == 3);
-	assert(!scores.has("bob"));
+	Expect.isTrue(scores.length == 3);
+	Expect.isTrue(!scores.has("bob"));
 
 	// --- Static methods ---
-	assert(Math.abs(-42) == 42);
-	assert(Math.max(10, 20) == 20);
+	Expect.isTrue(Math.abs(-42) == 42);
+	Expect.isTrue(Math.max(10, 20) == 20);
 
 	// --- f-string as value ---
 	int x = 42;
 	string msg = f"The answer is {x}";
-	assert(strcmp(msg, "The answer is 42") == 0);
+	Expect.isTrue(strcmp(msg, "The answer is 42") == 0);
 
 	// --- Nullable (pointer) ---
 	int* maybe = null;
-	assert(maybe == null);
+	Expect.isTrue(maybe == null);
 	int val = 10;
 	maybe = &val;
-	assert(*maybe == 10);
+	Expect.isTrue(*maybe == 10);
 
 	// --- Range ---
 	int sum = 0;
 	for i in range(1, 6) { sum = sum + i; }
-	assert(sum == 15);
+	Expect.isTrue(sum == 15);
 
 	// --- Default params ---
-	assert(add(3, 4) == 7);
-	assert(add(3) == 13);
+	Expect.isTrue(add(3, 4) == 7);
+	Expect.isTrue(add(3) == 13);
 
 	// --- Try/catch ---
 	int caught = 0;
@@ -149,7 +149,7 @@ int main() {
 	} catch (string e) {
 		caught = 1;
 	}
-	assert(caught == 1);
+	Expect.isTrue(caught == 1);
 
 	// Cleanup
 	middle.free();

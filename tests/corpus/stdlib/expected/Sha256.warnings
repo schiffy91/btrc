@@ -1,5 +1,5 @@
-tests/corpus/stdlib/Sha256.btrc:102:23: Possibly-null value stored in non-nullable argument 1 of 'digest' of type 'string' — check for null first
-tests/corpus/stdlib/Sha256.btrc:103:28: Possibly-null value stored in non-nullable argument 1 of 'digestBytes' of type 'Bytes' — check for null first
-tests/corpus/stdlib/Sha256.btrc:62:23: Possibly-null value stored in non-nullable argument 1 of 'appendBytes' of type 'Bytes' — check for null first
-tests/corpus/stdlib/Sha256.btrc:86:29: Possibly-null value stored in non-nullable argument 1 of 'appendBytes' of type 'Bytes' — check for null first
-tests/corpus/stdlib/Sha256.btrc:98:19: Possibly-null value stored in non-nullable argument 1 of 'appendText' of type 'string' — check for null first
+tests/corpus/stdlib/Sha256.btrc:100:30: Possibly-null value stored in non-nullable argument 1 of 'digest' of type 'string' — check for null first
+tests/corpus/stdlib/Sha256.btrc:101:35: Possibly-null value stored in non-nullable argument 1 of 'digestBytes' of type 'Bytes' — check for null first
+tests/corpus/stdlib/Sha256.btrc:60:23: Possibly-null value stored in non-nullable argument 1 of 'appendBytes' of type 'Bytes' — check for null first
+tests/corpus/stdlib/Sha256.btrc:84:29: Possibly-null value stored in non-nullable argument 1 of 'appendBytes' of type 'Bytes' — check for null first
+tests/corpus/stdlib/Sha256.btrc:96:19: Possibly-null value stored in non-nullable argument 1 of 'appendText' of type 'string' — check for null first

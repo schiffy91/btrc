@@ -16,7 +16,7 @@ from tests.harness.process_limits import C_COMPILE_TIMEOUT
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux DMA-BUF socket")
 def test_discard_malformed_dma_bufs_without_leaking_fds(tmp_path):
-    source = Path(__file__).resolve().parents[3] / "src/stdlib/GUI/Linux/DmaBufReceiver.c"
+    source = Path(__file__).resolve().parents[3] / "src/stdlib/UI/Native/Linux/DmaBufReceiver.c"
     so = tmp_path / "receiver.so"
     subprocess.run(
         ["cc", "-std=c11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-fPIC", "-shared", source, "-o", so],

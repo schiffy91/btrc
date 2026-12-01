@@ -1,7 +1,7 @@
 // A conditional whose arms are both bool is bool. C's usual arithmetic
 // conversion would promote the two _Bool arms to int, which btrc refuses to
 // store in a bool.
-#include <assert.h>
+import Library.Testing.Expect;
 
 bool fallback() { return true; }
 
@@ -12,16 +12,16 @@ int main() {
 	bool off = false;
 
 	bool literal = on ? true : false;
-	assert(literal);
+	Expect.isTrue(literal);
 	bool variables = off ? on : off;
-	assert(!variables);
-	assert(choose(true, false) == false);
-	assert(choose(false, false) == true);
+	Expect.isTrue(!variables);
+	Expect.isTrue(choose(true, false) == false);
+	Expect.isTrue(choose(false, false) == true);
 
 	Map<int, bool> seen = {};
 	seen.put(1, true);
 	bool looked = on ? seen.get(1) : off;
-	assert(looked);
+	Expect.isTrue(looked);
 
 	var inferred = off ? on : fallback();
 	print(f"{inferred} {on ? off : on}");

@@ -1,6 +1,7 @@
 /* An empty collection literal in a ternary takes the other branch's type, or
  * the declared type when both branches are empty. */
 
+import Library.Testing.Expect;
 
 class Holder {
 	public Vector<string> names() {
@@ -43,11 +44,11 @@ int main() {
 	both.push("z");
 	Vector<string> nested = flag ? (missing != null ? missing.names() : []) : [];
 	print(f"{both.length} {both.get(0)} {nested.length}");
-	assert(chooseMap(false, false, true) == 0);
-	assert(chooseMap(true, true, true) == 0 && mapCalls == 0);
-	assert(chooseMap(true, false, false) == 1 && mapCalls == 1);
+	Expect.isTrue(chooseMap(false, false, true) == 0);
+	Expect.isTrue(chooseMap(true, true, true) == 0 && mapCalls == 0);
+	Expect.isTrue(chooseMap(true, false, false) == 1 && mapCalls == 1);
 	try { chooseMap(true, false, true); }
-	catch (string message) { assert(message == "selected map" && mapCalls == 2); print(message); }
+	catch (string message) { Expect.isTrue(message == "selected map" && mapCalls == 2); print(message); }
 	print("PASS: empty literal ternary");
 	return 0;
 }

@@ -1,6 +1,6 @@
 // `a ?? b` is non-null when its fallback is, so a `var` initialized from it
 // takes the non-null type: storing it or reading a member needs no null check.
-#include <assert.h>
+import Library.Testing.Expect;
 
 class Name {
 	public string text;
@@ -21,18 +21,18 @@ Name? named(int key) {
 int main() {
 	var missing = lookup(0) ?? "fallback";
 	string stored = missing;
-	assert(stored == "fallback");
+	Expect.isTrue(stored == "fallback");
 	var present = lookup(1) ?? "unused";
-	assert(present.length == 5);
+	Expect.isTrue(present.length == 5);
 
 	var person = named(0) ?? Name("default");
-	assert(person.text == "default");
+	Expect.isTrue(person.text == "default");
 	Name kept = person;
-	assert(kept.text.length == 7);
+	Expect.isTrue(kept.text.length == 7);
 
 	// a nullable fallback keeps the result nullable
 	var maybe = lookup(0) ?? lookup(0);
-	assert(maybe == null);
+	Expect.isTrue(maybe == null);
 
 	print("PASS: test_null_coalesce_nonnull_result");
 	return 0;

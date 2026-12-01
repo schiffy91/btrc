@@ -1,4 +1,5 @@
-#include <assert.h>
+import Library.Testing.Expect;
+
 #include <stdio.h>
 
 class Math {
@@ -32,30 +33,30 @@ class Counter {
 
 int main() {
 	// Math static methods
-	assert(Math.abs(-5) == 5);
-	assert(Math.abs(3) == 3);
-	assert(Math.abs(0) == 0);
+	Expect.isTrue(Math.abs(-5) == 5);
+	Expect.isTrue(Math.abs(3) == 3);
+	Expect.isTrue(Math.abs(0) == 0);
 
-	assert(Math.max(3, 7) == 7);
-	assert(Math.max(10, 2) == 10);
+	Expect.isTrue(Math.max(3, 7) == 7);
+	Expect.isTrue(Math.max(10, 2) == 10);
 
-	assert(Math.min(3, 7) == 3);
-	assert(Math.min(10, 2) == 2);
+	Expect.isTrue(Math.min(3, 7) == 3);
+	Expect.isTrue(Math.min(10, 2) == 2);
 
-	assert(Math.clamp(5, 0, 10) == 5);
-	assert(Math.clamp(-5, 0, 10) == 0);
-	assert(Math.clamp(15, 0, 10) == 10);
+	Expect.isTrue(Math.clamp(5, 0, 10) == 5);
+	Expect.isTrue(Math.clamp(-5, 0, 10) == 0);
+	Expect.isTrue(Math.clamp(15, 0, 10) == 10);
 
 	// Counter static methods
-	assert(Counter.add(3, 7) == 10);
-	assert(Counter.negate(5) == -5);
+	Expect.isTrue(Counter.add(3, 7) == 10);
+	Expect.isTrue(Counter.negate(5) == -5);
 
 	// Nested static calls
-	assert(Counter.negate(Counter.add(3, 7)) == -10);
+	Expect.isTrue(Counter.negate(Counter.add(3, 7)) == -10);
 
 	// Static call in expression
 	int x = Math.abs(-3) + Math.max(1, 2);
-	assert(x == 5);
+	Expect.isTrue(x == 5);
 
 	print("PASS: test_static_methods");
 	return 0;

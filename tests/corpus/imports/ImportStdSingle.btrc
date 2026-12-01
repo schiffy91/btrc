@@ -1,12 +1,10 @@
 import Library.Core.Math
 
-#include <assert.h>
-
 // `import Library.X` — single stdlib module, the sole import in the file.
 int main() {
-	assert(Math.abs(-7) == 7);
-	assert(Math.max(3, 9) == 9);
-	assert(Math.min(3, 9) == 3);
+	if (!(Math.abs(-7) == 7)) { return 1; }
+	if (!(Math.max(3, 9) == 9)) { return 1; }
+	if (!(Math.min(3, 9) == 3)) { return 1; }
 	print("PASS: test_import_std_single");
 	return 0;
 }

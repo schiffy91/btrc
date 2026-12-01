@@ -2,7 +2,7 @@
  * value was kept where nothing reads or writes it. makeIntegral throws for a
  * number with a fraction instead of writing it as an integer. */
 
-#include <assert.h>
+import Library.Testing.Expect;
 
 bool threw(string error, string expected) { return error.contains(expected); }
 
@@ -10,28 +10,28 @@ int main() {
 	JSONValue number = JSONValue.makeInt(1);
 	bool refused = false;
 	try { number.push(JSONValue.makeInt(2)); } catch (string error) { refused = threw(error, "array"); }
-	assert(refused && number.stringify() == "1");
+	Expect.isTrue(refused && number.stringify() == "1");
 
 	JSONValue list = JSONValue.makeArray();
 	refused = false;
 	try { list.set("key", JSONValue.makeInt(2)); } catch (string error) { refused = threw(error, "object"); }
-	assert(refused && list.stringify() == "[]");
+	Expect.isTrue(refused && list.stringify() == "[]");
 
 	JSONValue nothing = JSONValue.makeNull();
 	refused = false;
 	try { nothing.set("key", JSONValue.makeInt(2)); } catch (string error) { refused = threw(error, "object"); }
-	assert(refused && nothing.isNull());
+	Expect.isTrue(refused && nothing.isNull());
 
 	list.push(JSONValue.makeInt(3));
 	JSONValue object = JSONValue.makeObject();
 	object.set("list", list);
-	assert(object.stringify() == "{\"list\":[3]}");
+	Expect.isTrue(object.stringify() == "{\"list\":[3]}");
 
 	refused = false;
 	try { JSONValue.makeIntegral(2.5); } catch (string error) { refused = threw(error, "integral"); }
-	assert(refused);
-	assert(JSONValue.makeIntegral(4294967296.0).stringify() == "4294967296");
-	assert(JSONValue.makeIntegral(-3.0).isInt());
+	Expect.isTrue(refused);
+	Expect.isTrue(JSONValue.makeIntegral(4294967296.0).stringify() == "4294967296");
+	Expect.isTrue(JSONValue.makeIntegral(-3.0).isInt());
 	print("PASS JSON builder kinds");
 	return 0;
 }

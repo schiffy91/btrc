@@ -1,14 +1,14 @@
 /* StringBuilder owns its growth buffer while returned strings remain stable. */
 import Library.Core.Text.Strings;
+import Library.Testing.Expect;
 
-#include <assert.h>
 #include <string.h>
 
 int main() {
 	var builder = StringBuilder();
-	assert(builder.isEmpty());
-	assert(builder.length == 0);
-	assert(builder.toString() == "");
+	Expect.isTrue(builder.isEmpty());
+	Expect.isTrue(builder.length == 0);
+	Expect.isTrue(builder.toString() == "");
 
 	builder.append(null);
 	builder.append("");
@@ -18,29 +18,29 @@ int main() {
 	builder.appendRepeat('?', 0);
 	builder.appendRepeat('?', -1);
 	string snapshot = builder.toString();
-	assert(snapshot == "alpha:xxx");
+	Expect.isTrue(snapshot == "alpha:xxx");
 
 	builder.appendChar('!');
-	assert(snapshot == "alpha:xxx");
-	assert(builder.toString() == "alpha:xxx!");
+	Expect.isTrue(snapshot == "alpha:xxx");
+	Expect.isTrue(builder.toString() == "alpha:xxx!");
 	print("builder=" + builder.toString());
 
 	builder.clear();
-	assert(builder.isEmpty());
+	Expect.isTrue(builder.isEmpty());
 	for (int index = 0; index < 4096; index++) {
 		builder.append("0123456789abcdef");
 	}
 	string grown = builder.toString();
-	assert(builder.length == 65536);
-	assert(grown.length == 65536);
-	assert(grown.startsWith("0123456789abcdef"));
-	assert(grown.endsWith("0123456789abcdef"));
+	Expect.isTrue(builder.length == 65536);
+	Expect.isTrue(grown.length == 65536);
+	Expect.isTrue(grown.startsWith("0123456789abcdef"));
+	Expect.isTrue(grown.endsWith("0123456789abcdef"));
 	print(f"growth={builder.length}");
 
 	builder.clear();
 	builder.appendRepeat('z', 130);
-	assert(builder.length == 130);
-	assert(builder.toString() == Strings.repeat("z", 130));
+	Expect.isTrue(builder.length == 130);
+	Expect.isTrue(builder.toString() == Strings.repeat("z", 130));
 
 	print("PASS: test_stdlib_string_builder");
 	return 0;

@@ -2,7 +2,7 @@
  * monomorphized per call, as an instance generic method is, and a call from
  * inside a generic class body specializes with that class, also when the
  * class's type parameter has the callee's name. */
-#include <assert.h>
+import Library.Testing.Expect;
 
 class Util {
 	class T first<T>(Vector<T> items) { return items.get(0); }
@@ -33,21 +33,21 @@ class Box<T> {
 
 int main() {
 	Vector<int> numbers = [3, 4];
-	assert(Util.first(numbers) == 3);
+	Expect.isTrue(Util.first(numbers) == 3);
 	Vector<string> words = ["a", "b"];
 	var word = Util.first(words);
-	assert(word == "a");
-	assert(Util.second(1, "two") == "two");
-	assert(Util.second("one", 2) == 2);
+	Expect.isTrue(word == "a");
+	Expect.isTrue(Util.second(1, "two") == "two");
+	Expect.isTrue(Util.second("one", 2) == 2);
 	print(Util.describe(5));
 	print(Util.describe("five"));
 
 	Box<string> box = Box("boxed");
-	assert(box.forward() == "boxed");
+	Expect.isTrue(box.forward() == "boxed");
 	Box<int> count = Box(7);
-	assert(count.forward() == 7);
-	assert(box.echo() == "boxed");
-	assert(count.echo() == 7);
+	Expect.isTrue(count.forward() == 7);
+	Expect.isTrue(box.echo() == "boxed");
+	Expect.isTrue(count.echo() == 7);
 
 	print("PASS: test_method_generic_static");
 	return 0;

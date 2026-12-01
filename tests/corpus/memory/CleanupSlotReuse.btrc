@@ -5,7 +5,7 @@
  * the slot it read, so a superseded entry sees null and is skipped. This
  * exercises both — the reuse that keeps the cleanup stack bounded, and the
  * release-exactly-once behaviour that does not depend on it. */
-#include <assert.h>
+import Library.Testing.Expect;
 
 int alive = 0;
 
@@ -27,13 +27,13 @@ int main() {
 		Resource r = new Resource(0);
 		for (int i = 1; i < 5000; i++) {
 			r = new Resource(i);
-			assert(alive == 1);
+			Expect.isTrue(alive == 1);
 		}
-		assert(r.id == 4999);
+		Expect.isTrue(r.id == 4999);
 	} catch (string e) {
-		assert(false);
+		Expect.isTrue(false);
 	}
-	assert(alive == 0);
+	Expect.isTrue(alive == 0);
 
 	// Same shape, but leaving the block by throwing rather than falling out.
 	try {
@@ -44,9 +44,9 @@ int main() {
 		Resource b = new Resource(2);
 		throw "unwind";
 	} catch (string e) {
-		assert(alive == 0);
+		Expect.isTrue(alive == 0);
 	}
-	assert(alive == 0);
+	Expect.isTrue(alive == 0);
 
 	// Several distinct slots interleaved, so a reassignment is not always the
 	// most recent registration.
@@ -58,12 +58,12 @@ int main() {
 			p = new Resource(i);
 			q = new Resource(i);
 			s = new Resource(i);
-			assert(alive == 3);
+			Expect.isTrue(alive == 3);
 		}
 	} catch (string e) {
-		assert(false);
+		Expect.isTrue(false);
 	}
-	assert(alive == 0);
+	Expect.isTrue(alive == 0);
 
 	print("PASS: test_cleanup_slot_reuse");
 	return 0;

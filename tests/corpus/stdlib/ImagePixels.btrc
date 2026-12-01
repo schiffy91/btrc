@@ -1,7 +1,6 @@
 /* Typed pixels, crop/region geometry, and exact/tolerant diff statistics. */
 import Library.Media.Image;
-
-#include <assert.h>
+import Library.Testing.Expect;
 
 void verifyPremultipliedImport() {
 	Image source = Image(256, 256);
@@ -9,32 +8,32 @@ void verifyPremultipliedImport() {
 	for (int alpha = 0; alpha < 256; alpha++) {
 		for (int channel = 0; channel < 256; channel++) { source.setRGBA(channel, alpha, channel, channel, channel, alpha); }
 	}
-	assert(result.tryCopyPremultipliedRgba(source.data, 262144ULL));
+	Expect.isTrue(result.tryCopyPremultipliedRgba(source.data, 262144ULL));
 	for (int alpha = 0; alpha < 256; alpha++) {
 		for (int channel = 0; channel < 256; channel++) {
 			int offset = (alpha * 256 + channel) * 4;
 			int actual = (int)result.data[offset];
-			assert(result.data[offset + 1] == actual && result.data[offset + 2] == actual);
-			assert(result.data[offset + 3] == alpha && source.data[offset] == channel);
-			if (alpha == 0) { assert(actual == 0); }
-			else if (channel > alpha) { assert(actual == 255); }
+			Expect.isTrue(result.data[offset + 1] == actual && result.data[offset + 2] == actual);
+			Expect.isTrue(result.data[offset + 3] == alpha && source.data[offset] == channel);
+			if (alpha == 0) { Expect.isTrue(actual == 0); }
+			else if (channel > alpha) { Expect.isTrue(actual == 255); }
 			else {
 				/* Nearest integer reconstruction, with exact half-way ties up. */
 				int error = actual * alpha - channel * 255;
 				int distance = error < 0 ? -error : error;
-				assert(distance * 2 <= alpha);
-				if (distance * 2 == alpha) { assert(error >= 0); }
+				Expect.isTrue(distance * 2 <= alpha);
+				if (distance * 2 == alpha) { Expect.isTrue(error >= 0); }
 			}
 		}
 	}
 	Image before = result.crop(0, 0, result.width, result.height);
-	assert(!result.tryCopyPremultipliedRgba(source.data, 262143ULL));
-	assert(!result.tryCopyPremultipliedRgba(null, 262144ULL));
-	assert(result.diff(before).exact());
-	assert(Image.empty().tryCopyPremultipliedRgba(null, 0ULL));
-	assert(!Image.empty().tryCopyPremultipliedRgba(source.data, 0ULL));
-	assert(source.tryCopyPremultipliedRgba(source.data, 262144ULL));
-	assert(source.diff(before).exact());
+	Expect.isTrue(!result.tryCopyPremultipliedRgba(source.data, 262143ULL));
+	Expect.isTrue(!result.tryCopyPremultipliedRgba(null, 262144ULL));
+	Expect.isTrue(result.diff(before).exact());
+	Expect.isTrue(Image.empty().tryCopyPremultipliedRgba(null, 0ULL));
+	Expect.isTrue(!Image.empty().tryCopyPremultipliedRgba(source.data, 0ULL));
+	Expect.isTrue(source.tryCopyPremultipliedRgba(source.data, 262144ULL));
+	Expect.isTrue(source.diff(before).exact());
 }
 
 void fillPair(Image left, Image right) {
@@ -56,7 +55,7 @@ void assertRectangleFill(int x, int y, int width, int height, RGBA color) {
 		}
 	}
 	actual.fillRect(x, y, width, height, color);
-	assert(actual.diff(expected).exact());
+	Expect.isTrue(actual.diff(expected).exact());
 }
 
 void assertBulkPainting() {
@@ -80,7 +79,7 @@ void assertBulkPainting() {
 	Image empty = Image.empty();
 	empty.fill(color);
 	empty.fillRect(-1, -1, 5, 5, color);
-	assert(empty.isEmpty());
+	Expect.isTrue(empty.isEmpty());
 }
 
 void assertPixelComposition() {
@@ -100,7 +99,7 @@ void assertPixelComposition() {
 			int back = backgroundAlpha * (255 - foregroundAlpha);
 			int alpha = front + back;
 			RGBA expected = alpha == 0 ? RGBA(0, 0, 0, 0) : RGBA((203 * front + 19 * back) / alpha, (51 * front + 143 * back) / alpha, (117 * front + 239 * back) / alpha, alpha / 255);
-			assert(image.pixel(0, 0) == expected);
+			Expect.isTrue(image.pixel(0, 0) == expected);
 		}
 	}
 	for alpha in alphas {
@@ -113,7 +112,7 @@ void assertPixelComposition() {
 			int front = covered * 255;
 			int back = 83 * (255 - covered);
 			RGBA expected = RGBA((230 * front + 31 * back) / (front + back), (17 * front + 98 * back) / (front + back), (93 * front + 182 * back) / (front + back), (front + back) / 255);
-			assert(image.pixel(0, 0) == expected);
+			Expect.isTrue(image.pixel(0, 0) == expected);
 		}
 	}
 	for frontAlpha in alphas {
@@ -125,7 +124,7 @@ void assertPixelComposition() {
 				double back = (double)backAlpha * (1.0 - weight);
 				double alpha = front + back;
 				RGBA expected = alpha == 0.0 ? RGBA(0, 0, 0, 0) : RGBA((int)((203.0 * front + 19.0 * back) / alpha + 0.5), (int)((51.0 * front + 143.0 * back) / alpha + 0.5), (int)((117.0 * front + 239.0 * back) / alpha + 0.5), (int)(alpha + 0.5));
-				assert(image.pixel(0, 0) == expected);
+				Expect.isTrue(image.pixel(0, 0) == expected);
 			}
 		}
 	}
@@ -134,10 +133,10 @@ void assertPixelComposition() {
 	mutated.green = -9;
 	mutated.alpha = 512;
 	image.compositePixel(0, 0, mutated);
-	assert(image.pixel(0, 0) == RGBA(255, 0, 0));
+	Expect.isTrue(image.pixel(0, 0) == RGBA(255, 0, 0));
 	image.mixPixel(0, 0, mutated, 1.0);
-	assert(image.pixel(0, 0) == RGBA(255, 0, 0));
-	assert(image.pixel(1, 0) == sentinel);
+	Expect.isTrue(image.pixel(0, 0) == RGBA(255, 0, 0));
+	Expect.isTrue(image.pixel(1, 0) == sentinel);
 }
 
 void assertRegionFades() {
@@ -161,38 +160,38 @@ void assertRegionFades() {
 						expected.setPixel(left + x, top + y, background.pixel(x, y));
 						expected.mixPixel(left + x, top + y, foreground, weight);
 					} }
-				assert(paint.fadeRegion(background, left, top, weight));
-				assert(paint.diff(expected).exact());
-				assert(background.diff(original).exact());
+				Expect.isTrue(paint.fadeRegion(background, left, top, weight));
+				Expect.isTrue(paint.diff(expected).exact());
+				Expect.isTrue(background.diff(original).exact());
 			}
 		}
 	}
 	Image unchanged = paint.crop(0, 0, paint.width, paint.height);
-	assert(!paint.fadeRegion(background, -1, 0, 0.5));
-	assert(!paint.fadeRegion(background, 0, -1, 0.5));
-	assert(!paint.fadeRegion(background, 5, 0, 0.5));
-	assert(!paint.fadeRegion(background, 0, 5, 0.5));
-	assert(!paint.fadeRegion(background, 2147483647, 0, 0.5));
-	assert(!paint.fadeRegion(background, 0, 2147483647, 0.5));
-	assert(!paint.fadeRegion(background, 0, 0, -0.001));
-	assert(!paint.fadeRegion(background, 0, 0, 1.001));
-	assert(!paint.fadeRegion(null, 0, 0, 0.5));
-	assert(!paint.fadeRegion(Image.empty(), 0, 0, 0.5));
-	assert(!Image.empty().fadeRegion(background, 0, 0, 0.5));
-	assert(paint.diff(unchanged).exact());
+	Expect.isTrue(!paint.fadeRegion(background, -1, 0, 0.5));
+	Expect.isTrue(!paint.fadeRegion(background, 0, -1, 0.5));
+	Expect.isTrue(!paint.fadeRegion(background, 5, 0, 0.5));
+	Expect.isTrue(!paint.fadeRegion(background, 0, 5, 0.5));
+	Expect.isTrue(!paint.fadeRegion(background, 2147483647, 0, 0.5));
+	Expect.isTrue(!paint.fadeRegion(background, 0, 2147483647, 0.5));
+	Expect.isTrue(!paint.fadeRegion(background, 0, 0, -0.001));
+	Expect.isTrue(!paint.fadeRegion(background, 0, 0, 1.001));
+	Expect.isTrue(!paint.fadeRegion(null, 0, 0, 0.5));
+	Expect.isTrue(!paint.fadeRegion(Image.empty(), 0, 0, 0.5));
+	Expect.isTrue(!Image.empty().fadeRegion(background, 0, 0, 0.5));
+	Expect.isTrue(paint.diff(unchanged).exact());
 	paint.fill(RGBA(93, 45, 129, 127));
 	unchanged = paint.crop(0, 0, paint.width, paint.height);
-	assert(paint.fadeRegion(paint, 0, 0, 0.499));
-	assert(paint.diff(unchanged).exact());
+	Expect.isTrue(paint.fadeRegion(paint, 0, 0, 0.499));
+	Expect.isTrue(paint.diff(unchanged).exact());
 }
 
 int main() {
-	assert(Image.tryCreate(0, 0) == null);
-	assert(Image.tryCreate(-1, 2) == null);
-	assert(Image.tryCreate(2147483647, 2147483647) == null);
+	Expect.isTrue(Image.tryCreate(0, 0) == null);
+	Expect.isTrue(Image.tryCreate(-1, 2) == null);
+	Expect.isTrue(Image.tryCreate(2147483647, 2147483647) == null);
 	var allocated = Image.tryCreate(2, 3);
-	assert(allocated != null);
-	assert(allocated.width == 2 && allocated.height == 3 && allocated.pixel(1, 2) == RGBA(0, 0, 0, 0));
+	Expect.isTrue(allocated != null);
+	Expect.isTrue(allocated.width == 2 && allocated.height == 3 && allocated.pixel(1, 2) == RGBA(0, 0, 0, 0));
 	assertRegionFades();
 	assertPixelComposition();
 	assertBulkPainting();
@@ -201,84 +200,84 @@ int main() {
 	RGBA border = RGBA(12, 23, 34, 0);
 	for (int left = 0; left <= 2; left++) { for (int top = 0; top <= 2; top++) {
 			Image padded = source.padded(left, top, 2, 3, border);
-			assert(padded.width == source.width + left + 2 && padded.height == source.height + top + 3);
+			Expect.isTrue(padded.width == source.width + left + 2 && padded.height == source.height + top + 3);
 			for (int row = 0; row < padded.height; row++) { for (int column = 0; column < padded.width; column++) {
 					bool inside = column >= left && column < left + source.width && row >= top && row < top + source.height;
-					assert(padded.pixel(column, row) == (inside ? source.pixel(column - left, row - top) : border));
+					Expect.isTrue(padded.pixel(column, row) == (inside ? source.pixel(column - left, row - top) : border));
 				} }
 		} }
 	Image independent = source.padded(0, 0, 0, 0, border);
-	assert(independent.diff(source).exact());
+	Expect.isTrue(independent.diff(source).exact());
 	independent.setPixel(0, 0, RGBA(255, 255, 255));
-	assert(!independent.diff(source).exact());
-	assert(source.padded(-1, 0, 0, 0, border).isEmpty());
-	assert(source.padded(0, -1, 0, 0, border).isEmpty());
-	assert(source.padded(0, 0, -1, 0, border).isEmpty());
-	assert(source.padded(0, 0, 0, -1, border).isEmpty());
-	assert(source.padded(2147483647, 0, 2147483647, 0, border).isEmpty());
-	assert(source.padded(0, 2147483647, 0, 2147483647, border).isEmpty());
-	assert(Image.empty().padded(1, 1, 1, 1, border).isEmpty());
+	Expect.isTrue(!independent.diff(source).exact());
+	Expect.isTrue(source.padded(-1, 0, 0, 0, border).isEmpty());
+	Expect.isTrue(source.padded(0, -1, 0, 0, border).isEmpty());
+	Expect.isTrue(source.padded(0, 0, -1, 0, border).isEmpty());
+	Expect.isTrue(source.padded(0, 0, 0, -1, border).isEmpty());
+	Expect.isTrue(source.padded(2147483647, 0, 2147483647, 0, border).isEmpty());
+	Expect.isTrue(source.padded(0, 2147483647, 0, 2147483647, border).isEmpty());
+	Expect.isTrue(Image.empty().padded(1, 1, 1, 1, border).isEmpty());
 	RGBA clamped = RGBA(-1, 12, 300, 256);
-	assert(clamped.red == 0);
-	assert(clamped.green == 12);
-	assert(clamped.blue == 255);
-	assert(clamped.alpha == 255);
+	Expect.isTrue(clamped.red == 0);
+	Expect.isTrue(clamped.green == 12);
+	Expect.isTrue(clamped.blue == 255);
+	Expect.isTrue(clamped.alpha == 255);
 
 	Image actual = Image(2, 1);
 	Image expected = Image(2, 1);
 	unsigned char packed[8] = {10, 20, 30, 40, 50, 60, 70, 80};
-	assert(actual.tryCopyPackedRgba(packed, 8ULL));
-	assert(!actual.tryCopyPackedRgba(packed, 7ULL));
-	assert(actual.pixel(0, 0) == RGBA(10, 20, 30, 40));
+	Expect.isTrue(actual.tryCopyPackedRgba(packed, 8ULL));
+	Expect.isTrue(!actual.tryCopyPackedRgba(packed, 7ULL));
+	Expect.isTrue(actual.pixel(0, 0) == RGBA(10, 20, 30, 40));
 	fillPair(actual, expected);
-	assert(actual.width == 2 && actual.height == 1 && actual.area() == 2);
-	assert(actual.pixel(1, 0) == RGBA(50, 60, 70, 80));
+	Expect.isTrue(actual.width == 2 && actual.height == 1 && actual.area() == 2);
+	Expect.isTrue(actual.pixel(1, 0) == RGBA(50, 60, 70, 80));
 
 	ImageDiff exact = actual.diff(expected);
-	assert(exact.comparable);
-	assert(exact.pixelCount == 2);
-	assert(exact.changedPixels == 0);
-	assert(exact.maxChannelDelta == 0);
-	assert(exact.meanAbsoluteError == 0.0);
-	assert(exact.matches() && exact.exact());
+	Expect.isTrue(exact.comparable);
+	Expect.isTrue(exact.pixelCount == 2);
+	Expect.isTrue(exact.changedPixels == 0);
+	Expect.isTrue(exact.maxChannelDelta == 0);
+	Expect.isTrue(exact.meanAbsoluteError == 0.0);
+	Expect.isTrue(exact.matches() && exact.exact());
 
 	actual.setRGBA(1, 0, 53, 61, 70, 80);
 	ImageDiff onePixel = actual.diff(expected);
-	assert(onePixel.changedPixels == 1);
-	assert(onePixel.maxChannelDelta == 3);
+	Expect.isTrue(onePixel.changedPixels == 1);
+	Expect.isTrue(onePixel.maxChannelDelta == 3);
 	/* (3 + 1) / (2 pixels * 4 channels) */
-	assert(onePixel.meanAbsoluteError > 0.499);
-	assert(onePixel.meanAbsoluteError < 0.501);
-	assert(!onePixel.matches() && !onePixel.exact());
+	Expect.isTrue(onePixel.meanAbsoluteError > 0.499);
+	Expect.isTrue(onePixel.meanAbsoluteError < 0.501);
+	Expect.isTrue(!onePixel.matches() && !onePixel.exact());
 
 	ImageDiff toleranceTwo = actual.diff(expected, 2);
-	assert(toleranceTwo.changedPixels == 1);
-	assert(toleranceTwo.maxChannelDelta == 3);
+	Expect.isTrue(toleranceTwo.changedPixels == 1);
+	Expect.isTrue(toleranceTwo.maxChannelDelta == 3);
 	ImageDiff toleranceThree = actual.diff(expected, 3);
-	assert(toleranceThree.changedPixels == 0);
-	assert(toleranceThree.matches());
-	assert(!toleranceThree.exact());
-	assert(toleranceThree.meanAbsoluteError > 0.499);
+	Expect.isTrue(toleranceThree.changedPixels == 0);
+	Expect.isTrue(toleranceThree.matches());
+	Expect.isTrue(!toleranceThree.exact());
+	Expect.isTrue(toleranceThree.meanAbsoluteError > 0.499);
 
 	Image crop = actual.crop(1, 0, 1, 1);
-	assert(!crop.isEmpty());
-	assert(crop.width == 1 && crop.height == 1);
-	assert(crop.pixel(0, 0) == actual.pixel(1, 0));
-	assert(actual.crop(2, 0, 1, 1).isEmpty());
+	Expect.isTrue(!crop.isEmpty());
+	Expect.isTrue(crop.width == 1 && crop.height == 1);
+	Expect.isTrue(crop.pixel(0, 0) == actual.pixel(1, 0));
+	Expect.isTrue(actual.crop(2, 0, 1, 1).isEmpty());
 
 	Image strip = Image(3, 1);
 	strip.setRGBA(0, 0, 1, 1, 1, 1);
 	strip.setRGBA(1, 0, 53, 61, 70, 80);
 	strip.setRGBA(2, 0, 9, 9, 9, 9);
 	ImageDiff region = actual.diffRegion(strip, 1, 0, 1, 0, 1, 1);
-	assert(region.exact());
-	assert(region.pixelCount == 1);
-	assert(!actual.diffRegion(strip, 0, 0, 2, 0, 2, 1).comparable);
+	Expect.isTrue(region.exact());
+	Expect.isTrue(region.pixelCount == 1);
+	Expect.isTrue(!actual.diffRegion(strip, 0, 0, 2, 0, 2, 1).comparable);
 
 	Image differentSize = Image(1, 1);
 	ImageDiff incompatible = actual.diff(differentSize);
-	assert(!incompatible.comparable);
-	assert(!incompatible.error.isEmpty());
+	Expect.isTrue(!incompatible.comparable);
+	Expect.isTrue(!incompatible.error.isEmpty());
 
 	verifyPremultipliedImport();
 	print("PASS: test_stdlib_image_pixels");

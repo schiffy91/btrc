@@ -1,5 +1,5 @@
 #import "Producer.h"
-#import "../../../../../src/stdlib/GUI/IOS/SharedFrameXPC.h"
+#import "../../../../../src/stdlib/UI/Native/IOS/SharedFrameXPC.h"
 #include <unistd.h>
 
 /* The kernel supplies a real peer PID even for an anonymous XPC connection

@@ -3,8 +3,7 @@
  * serves calls from several threads at once. On a target without a pool
  * every call runs inline, and the same checks hold. */
 import Library.System.Concurrency.Parallel;
-
-#include <assert.h>
+import Library.Testing.Expect;
 
 /* Each index writes only its own slot; the counters are atomics. */
 class CoverageWork implements IParallelWork {
@@ -106,8 +105,8 @@ class NestedWork implements IParallelWork {
 	public void run(int index) {
 		SumWork inner = SumWork();
 		Parallel.forRange(50, ParallelBudget.all(), inner);
-		assert(inner.calls() == 50);
-		assert(inner.sum() == 1225u);
+		Expect.isTrue(inner.calls() == 50);
+		Expect.isTrue(inner.sum() == 1225u);
 		self._innerCalls.fetchAdd(inner.calls(), MemoryOrder.RELAXED);
 	}
 
@@ -118,31 +117,31 @@ uint triangle(int count) { return (uint)(((unsigned long long)count * (unsigned 
 
 int main() {
 	int machine = Parallel.machineCores();
-	assert(machine >= 1);
+	Expect.isTrue(machine >= 1);
 
 	var all = CoverageWork();
 	Parallel.forRange(4000, ParallelBudget.all(), all);
-	assert(all.ranEachOnce(4000));
-	assert(all.peak() >= 1 && all.peak() <= machine);
+	Expect.isTrue(all.ranEachOnce(4000));
+	Expect.isTrue(all.peak() >= 1 && all.peak() <= machine);
 
 	var two = CoverageWork();
 	Parallel.forRange(1000, ParallelBudget.cores(2), two);
-	assert(two.ranEachOnce(1000));
-	assert(two.peak() >= 1 && two.peak() <= 2);
+	Expect.isTrue(two.ranEachOnce(1000));
+	Expect.isTrue(two.peak() >= 1 && two.peak() <= 2);
 
 	var many = SumWork();
 	Parallel.forRange(1000000, ParallelBudget.all(), many);
-	assert(many.calls() == 1000000);
-	assert(many.sum() == triangle(1000000));
+	Expect.isTrue(many.calls() == 1000000);
+	Expect.isTrue(many.sum() == triangle(1000000));
 
 	var ordered = OrderWork();
 	Parallel.forRange(64, ParallelBudget.cores(1), ordered);
-	assert(ordered.inOrder(64));
+	Expect.isTrue(ordered.inOrder(64));
 
 	var none = SumWork();
 	Parallel.forRange(0, ParallelBudget.all(), none);
 	Parallel.forRange(-5, ParallelBudget.all(), none);
-	assert(none.calls() == 0);
+	Expect.isTrue(none.calls() == 0);
 
 	var failing = FailingWork();
 	string caught = "";
@@ -151,12 +150,12 @@ int main() {
 	} catch (string error) {
 		caught = error;
 	}
-	assert(caught == "unit 37 failed");
-	assert(failing.calls() >= 1 && failing.calls() <= 5000);
+	Expect.isTrue(caught == "unit 37 failed");
+	Expect.isTrue(failing.calls() >= 1 && failing.calls() <= 5000);
 
 	var nested = NestedWork();
 	Parallel.forRange(40, ParallelBudget.all(), nested);
-	assert(nested.innerCalls() == 2000);
+	Expect.isTrue(nested.innerCalls() == 2000);
 
 	/* Two other threads call forRange while this one does. */
 	var left = CoverageWork();
@@ -171,16 +170,16 @@ int main() {
 			return 0;
 		});
 	Parallel.forRange(200000, ParallelBudget.all(), middle);
-	assert(first.join() == 0);
-	assert(second.join() == 0);
-	assert(left.ranEachOnce(3000));
-	assert(left.peak() <= 3);
-	assert(right.ranEachOnce(3500));
-	assert(middle.sum() == triangle(200000));
+	Expect.isTrue(first.join() == 0);
+	Expect.isTrue(second.join() == 0);
+	Expect.isTrue(left.ranEachOnce(3000));
+	Expect.isTrue(left.peak() <= 3);
+	Expect.isTrue(right.ranEachOnce(3500));
+	Expect.isTrue(middle.sum() == triangle(200000));
 
 	string refused = "";
 	try { ParallelBudget.cores(0); } catch (string error) { refused = error; }
-	assert(refused == "ParallelBudget.cores needs at least one core, not 0");
+	Expect.isTrue(refused == "ParallelBudget.cores needs at least one core, not 0");
 
 	print("indices: each once, within budget");
 	print(f"first error: {caught}");

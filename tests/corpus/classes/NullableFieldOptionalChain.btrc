@@ -1,7 +1,7 @@
 // A nullable class-typed field, optional chaining (?.) through it, and the
 // null-coalescing operator (??) on the chained result. The classes/ corpus
 // never combined nullable class fields with ?. and ??.
-#include <assert.h>
+import Library.Testing.Expect;
 
 class Node {
 	public Node? next;
@@ -13,18 +13,18 @@ int main() {
 	Node n = Node(10);
 
 	// next is null by default: ?. short-circuits, ?? supplies the fallback
-	assert((n.next?.v ?? -1) == -1);
+	Expect.isTrue((n.next?.v ?? -1) == -1);
 
 	// link a second node and read through the chain
 	n.next = Node(20);
-	assert((n.next?.v ?? -1) == 20);
+	Expect.isTrue((n.next?.v ?? -1) == 20);
 
 	// two-deep optional chain, tail still null
-	assert((n.next?.next?.v ?? -7) == -7);
+	Expect.isTrue((n.next?.next?.v ?? -7) == -7);
 
 	// complete the chain
 	n.next.next = Node(30);
-	assert((n.next?.next?.v ?? -7) == 30);
+	Expect.isTrue((n.next?.next?.v ?? -7) == 30);
 
 	print("PASS: test_nullable_field_optional_chain");
 	return 0;

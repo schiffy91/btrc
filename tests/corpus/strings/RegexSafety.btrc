@@ -1,113 +1,113 @@
 /* Regex output growth: match slices are exact, large literal replacements grow
  * safely, and zero-width substitutions always progress. */
 import Library.Core.Text.Regex;
+import Library.Testing.Expect;
 
-#include <assert.h>
 #include <regex.h>
 #include <string.h>
 
 int main() {
-	assert(Regex.first("b+c", "abbcd") == "bbc");
+	Expect.isTrue(Regex.first("b+c", "abbcd") == "bbc");
 	Vector<string> runs = Regex.findAll("[0-9]+", "a1b22c333");
-	assert(runs.length == 3);
-	assert(runs.get(2) == "333");
+	Expect.isTrue(runs.length == 3);
+	Expect.isTrue(runs.get(2) == "333");
 
 	string replacement = "01234567890123456789012345678901234567890123456789";
 	string grown = Regex.replaceAll("x", "xxxx", replacement);
-	assert(grown.length == replacement.length * 4);
-	assert(grown.startsWith(replacement));
+	Expect.isTrue(grown.length == replacement.length * 4);
+	Expect.isTrue(grown.startsWith(replacement));
 
-	assert(Regex.replace("^", "abc", "X") == "Xabc");
-	assert(Regex.replaceAll("$", "abc", "X") == "abcX");
+	Expect.isTrue(Regex.replace("^", "abc", "X") == "Xabc");
+	Expect.isTrue(Regex.replaceAll("$", "abc", "X") == "abcX");
 
 #if defined(_WIN32)
 	/* Bracket expressions, KMP literals, intervals, anchors and alternation. */
-	assert(Regex.first("[a-z--@]+", "_ab7@_") == "ab7@");
+	Expect.isTrue(Regex.first("[a-z--@]+", "_ab7@_") == "ab7@");
 	CompiledRegex hyphen = new CompiledRegex("[[:alpha:]--9]+");
-	assert(hyphen.fullMatch("Az1-"));
-	assert(!hyphen.fullMatch("Az:"));
+	Expect.isTrue(hyphen.fullMatch("Az1-"));
+	Expect.isTrue(!hyphen.fullMatch("Az:"));
 	delete hyphen;
 	CompiledRegex prefix = new CompiledRegex("ababaca");
-	assert(prefix.find("abababaca") == 2);
-	assert(!prefix.test("abababab"));
+	Expect.isTrue(prefix.find("abababaca") == 2);
+	Expect.isTrue(!prefix.test("abababab"));
 	delete prefix;
-	assert(Regex.first("[0-9]{2,4}", "x1-123456") == "1234");
-	assert(Regex.find("[a-b]{3,}", "a-b-ab-baaba") == 7);
-	assert(Regex.replaceAll("[a-b]{2,4}", "a ababa abb", "X") == "a Xa X");
-	assert(Regex.fullMatch("z{0}", ""));
-	assert(Regex.replaceAll("^ab", "abab", "X") == "Xab");
-	assert(Regex.replaceAll("ab$", "abab", "X") == "abX");
-	assert(Regex.fullMatch("^$", ""));
-	assert(!Regex.fullMatch("^ab$", "ab\n"));
-	assert(Regex.first("ab$", "zzab") == "ab");
-	assert(Regex.first("[0-9]{2,4}$", "x12345") == "2345");
-	assert(Regex.fullMatch("^[0-9]{2,4}$", "1234"));
-	assert(!Regex.fullMatch("^[0-9]{2,4}$", "12345"));
-	assert(Regex.replaceAll("^[a-z]?", "abc", "X") == "Xbc");
-	assert(Regex.replace("[a-z]{0}$", "abc", "X") == "abcX");
-	assert(Regex.first("ab|abcd|abc", "xabcd") == "abcd");
-	assert(Regex.first("((ab|abcd|abc))", "xabcd") == "abcd");
-	assert(Regex.first("[a-z]{2}([0-9]{3})/([A-Z])", "!ab123/X") == "ab123/X");
-	assert(Regex.first("[a-z]+[0-9]{2}|abc", "abc12zz") == "abc12");
-	assert(Regex.replaceAll("[0-9]+|[a-z]+", "ab42-CD", "X") == "XX-CD");
-	assert(Regex.replaceAll("Content-Type", "Content-Type: Content-Type", "H") == "H: H");
+	Expect.isTrue(Regex.first("[0-9]{2,4}", "x1-123456") == "1234");
+	Expect.isTrue(Regex.find("[a-b]{3,}", "a-b-ab-baaba") == 7);
+	Expect.isTrue(Regex.replaceAll("[a-b]{2,4}", "a ababa abb", "X") == "a Xa X");
+	Expect.isTrue(Regex.fullMatch("z{0}", ""));
+	Expect.isTrue(Regex.replaceAll("^ab", "abab", "X") == "Xab");
+	Expect.isTrue(Regex.replaceAll("ab$", "abab", "X") == "abX");
+	Expect.isTrue(Regex.fullMatch("^$", ""));
+	Expect.isTrue(!Regex.fullMatch("^ab$", "ab\n"));
+	Expect.isTrue(Regex.first("ab$", "zzab") == "ab");
+	Expect.isTrue(Regex.first("[0-9]{2,4}$", "x12345") == "2345");
+	Expect.isTrue(Regex.fullMatch("^[0-9]{2,4}$", "1234"));
+	Expect.isTrue(!Regex.fullMatch("^[0-9]{2,4}$", "12345"));
+	Expect.isTrue(Regex.replaceAll("^[a-z]?", "abc", "X") == "Xbc");
+	Expect.isTrue(Regex.replace("[a-z]{0}$", "abc", "X") == "abcX");
+	Expect.isTrue(Regex.first("ab|abcd|abc", "xabcd") == "abcd");
+	Expect.isTrue(Regex.first("((ab|abcd|abc))", "xabcd") == "abcd");
+	Expect.isTrue(Regex.first("[a-z]{2}([0-9]{3})/([A-Z])", "!ab123/X") == "ab123/X");
+	Expect.isTrue(Regex.first("[a-z]+[0-9]{2}|abc", "abc12zz") == "abc12");
+	Expect.isTrue(Regex.replaceAll("[0-9]+|[a-z]+", "ab42-CD", "X") == "XX-CD");
+	Expect.isTrue(Regex.replaceAll("Content-Type", "Content-Type: Content-Type", "H") == "H: H");
 
 	/* Exact POSIX leftmost-longest matching on nested intervals and repeated captures. */
-	assert(!Regex.fullMatch("((a{2})?b)?", "ab"));
-	assert(Regex.fullMatch("((a{2})?b)?", "aab"));
-	assert(Regex.fullMatch("((a{2})?b)?", "b"));
-	assert(Regex.fullMatch("((a{2})?b)?", ""));
-	assert(!Regex.fullMatch("((a{4})?b)?", "aaab"));
-	assert(Regex.fullMatch("((a{4})?b)?", "aaaab"));
-	assert(Regex.first("((b{1,3}){2,3}|.x){0,2}", "ab") == "");
-	assert(Regex.replace("((b{1,3}){2,3}|.x){0,2}", "ab", "X") == "Xab");
-	assert(Regex.first("([[:digit:]])+.{2,4}", "1x12345") == "1x123");
-	assert(Regex.first("[[:digit:]]+.{2,4}", "1x12345") == "1x123");
-	assert(Regex.replace("([[:digit:]])+.{2,4}", "1x12345", "X") == "X45");
-	assert(Regex.first("((..){1,3})+", "abc") == "ab");
-	assert(Regex.first("((..){1,3})+", "abcde") == "abcd");
-	assert(Regex.first("(((b)?){2})?([abc]){2,4}", "abbba") == "abbb");
-	assert(Regex.first("((a|ab)b+)", "aabbb") == "abbb");
-	assert(Regex.first("(^)?a", "ba") == "a");
-	assert(Regex.first("($|^)a", "a") == "a");
+	Expect.isTrue(!Regex.fullMatch("((a{2})?b)?", "ab"));
+	Expect.isTrue(Regex.fullMatch("((a{2})?b)?", "aab"));
+	Expect.isTrue(Regex.fullMatch("((a{2})?b)?", "b"));
+	Expect.isTrue(Regex.fullMatch("((a{2})?b)?", ""));
+	Expect.isTrue(!Regex.fullMatch("((a{4})?b)?", "aaab"));
+	Expect.isTrue(Regex.fullMatch("((a{4})?b)?", "aaaab"));
+	Expect.isTrue(Regex.first("((b{1,3}){2,3}|.x){0,2}", "ab") == "");
+	Expect.isTrue(Regex.replace("((b{1,3}){2,3}|.x){0,2}", "ab", "X") == "Xab");
+	Expect.isTrue(Regex.first("([[:digit:]])+.{2,4}", "1x12345") == "1x123");
+	Expect.isTrue(Regex.first("[[:digit:]]+.{2,4}", "1x12345") == "1x123");
+	Expect.isTrue(Regex.replace("([[:digit:]])+.{2,4}", "1x12345", "X") == "X45");
+	Expect.isTrue(Regex.first("((..){1,3})+", "abc") == "ab");
+	Expect.isTrue(Regex.first("((..){1,3})+", "abcde") == "abcd");
+	Expect.isTrue(Regex.first("(((b)?){2})?([abc]){2,4}", "abbba") == "abbb");
+	Expect.isTrue(Regex.first("((a|ab)b+)", "aabbb") == "abbb");
+	Expect.isTrue(Regex.first("(^)?a", "ba") == "a");
+	Expect.isTrue(Regex.first("($|^)a", "a") == "a");
 
 	/* Shorthand escapes, word assertions, empty alternatives and captures. */
-	assert(Regex.first("\\w+\\s+\\d+", "id 42") == "id 42");
-	assert(Regex.replace("\\x41.", "aaA!", "X") == "aaX");
-	assert(Regex.first("\\bword\\b", "-word!") == "word");
-	assert(Regex.find("\\Bxy", "_xy") == 1);
-	assert(Regex.matches("\\<cat\\>", "a-cat!"));
-	assert(Regex.replace("a|", "bb", "X") == "Xbb");
-	assert(Regex.replaceAll("()", "ab", "X") == "XaXbX");
-	assert(Regex.first("(|a+)", "aaa") == "aaa");
-	assert(Regex.first("([a-z]+)-([0-9]+)", "!test-42.") == "test-42");
-	assert(Regex.first("((a*)b+):([0-9]*)", "bb:17") == "bb:17");
-	assert(Regex.fullMatch("item([[:digit:]])+", "item42"));
-	assert(Regex.first("((a){2,3})", "aaaa") == "aaa");
-	assert(Regex.first("((\\w\\d){1,3})+", "?!b7c8!") == "b7c8");
-	assert(Regex.first("(id([0-9])){2}", "!id7id8?") == "id7id8");
-	assert(Regex.find("(\\B){2}", "ab") == 1);
-	assert(!Regex.matches("(\\B){2}", "a"));
-	assert(Regex.replace("(\\B){0,2}", "a", "X") == "Xa");
-	assert(Regex.first("[[:space:]]*(cat|dog)", "xx dog") == " dog");
+	Expect.isTrue(Regex.first("\\w+\\s+\\d+", "id 42") == "id 42");
+	Expect.isTrue(Regex.replace("\\x41.", "aaA!", "X") == "aaX");
+	Expect.isTrue(Regex.first("\\bword\\b", "-word!") == "word");
+	Expect.isTrue(Regex.find("\\Bxy", "_xy") == 1);
+	Expect.isTrue(Regex.matches("\\<cat\\>", "a-cat!"));
+	Expect.isTrue(Regex.replace("a|", "bb", "X") == "Xbb");
+	Expect.isTrue(Regex.replaceAll("()", "ab", "X") == "XaXbX");
+	Expect.isTrue(Regex.first("(|a+)", "aaa") == "aaa");
+	Expect.isTrue(Regex.first("([a-z]+)-([0-9]+)", "!test-42.") == "test-42");
+	Expect.isTrue(Regex.first("((a*)b+):([0-9]*)", "bb:17") == "bb:17");
+	Expect.isTrue(Regex.fullMatch("item([[:digit:]])+", "item42"));
+	Expect.isTrue(Regex.first("((a){2,3})", "aaaa") == "aaa");
+	Expect.isTrue(Regex.first("((\\w\\d){1,3})+", "?!b7c8!") == "b7c8");
+	Expect.isTrue(Regex.first("(id([0-9])){2}", "!id7id8?") == "id7id8");
+	Expect.isTrue(Regex.find("(\\B){2}", "ab") == 1);
+	Expect.isTrue(!Regex.matches("(\\B){2}", "a"));
+	Expect.isTrue(Regex.replace("(\\B){0,2}", "a", "X") == "Xa");
+	Expect.isTrue(Regex.first("[[:space:]]*(cat|dog)", "xx dog") == " dog");
 
 	/* Linear-time safety on pathological backtracking inputs. */
-	assert(!Regex.matches("(a*)*b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
-	assert(!Regex.matches("(a|aa)*c", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
-	assert(Regex.fullMatch("(a?){25}a{25}", "aaaaaaaaaaaaaaaaaaaaaaaaa"));
+	Expect.isTrue(!Regex.matches("(a*)*b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+	Expect.isTrue(!Regex.matches("(a|aa)*c", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+	Expect.isTrue(Regex.fullMatch("(a?){25}a{25}", "aaaaaaaaaaaaaaaaaaaaaaaaa"));
 
 	/* Diagnostic strings and buffer sizing via regerror. */
 	regex_t broken;
 	int error = regcomp(&broken, "[", REG_EXTENDED);
-	assert(error == (int)REG_EBRACK);
+	Expect.isTrue(error == (int)REG_EBRACK);
 	char message[16];
-	assert((int)regerror(error, &broken, null, 0) == 12);
-	assert((int)regerror(error, &broken, message, 5) == 12);
-	assert(strcmp(message, "Miss") == 0);
-	assert((int)regerror(error, &broken, message, 16) == 12);
-	assert(strcmp(message, "Missing ']'") == 0);
-	assert((int)regerror(-1, null, message, 16) == 14);
-	assert(strcmp(message, "Unknown error") == 0);
+	Expect.isTrue((int)regerror(error, &broken, null, 0) == 12);
+	Expect.isTrue((int)regerror(error, &broken, message, 5) == 12);
+	Expect.isTrue(strcmp(message, "Miss") == 0);
+	Expect.isTrue((int)regerror(error, &broken, message, 16) == 12);
+	Expect.isTrue(strcmp(message, "Missing ']'") == 0);
+	Expect.isTrue((int)regerror(-1, null, message, 16) == 14);
+	Expect.isTrue(strcmp(message, "Unknown error") == 0);
 #endif
 
 	print("PASS: test_regex_safety");

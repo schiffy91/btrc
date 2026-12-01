@@ -2,7 +2,7 @@
  * object. A self-referential / mutually-referential node graph built in a try
  * block, then a throw, must be cleaned up by the exception cleanup path
  * (phased release + cycle collection) -- no leak, no use-after-free. */
-#include <assert.h>
+import Library.Testing.Expect;
 
 int nodeCount = 0;
 
@@ -26,22 +26,22 @@ int main() {
 		Node b = new Node(2);
 		a.next = b;
 		b.next = a;
-		assert(nodeCount == 2);
+		Expect.isTrue(nodeCount == 2);
 		throw "boom";
 	} catch (string e) {
 		// exception cleanup must reclaim the cycle.
 	}
-	assert(nodeCount == 0);
+	Expect.isTrue(nodeCount == 0);
 
 	// Self-loop unwound by a throw.
 	try {
 		Node n = new Node(3);
 		n.next = n;
-		assert(nodeCount == 1);
+		Expect.isTrue(nodeCount == 1);
 		throw "again";
 	} catch (string e) {
 	}
-	assert(nodeCount == 0);
+	Expect.isTrue(nodeCount == 0);
 
 	print("PASS: test_cycle_and_throw");
 	return 0;

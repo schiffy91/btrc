@@ -2,9 +2,9 @@
  * what clear and a shrinking resize left behind is secret too, and the
  * buffer still holds it until it is freed. */
 
-#include <assert.h>
-
 /* Whether the first `count` bytes of the allocation are zero. */
+import Library.Testing.Expect;
+
 bool zeroed(Bytes bytes, int count) {
 	char* raw = bytes.rawPointer();
 	for (int index = 0; index < count; index++) {
@@ -18,17 +18,17 @@ int main() {
 	int written = cleared.length;
 	cleared.clear();
 	cleared.wipe();
-	assert(cleared.length == 0 && zeroed(cleared, written));
+	Expect.isTrue(cleared.length == 0 && zeroed(cleared, written));
 
 	Bytes shrunk = Bytes.fromString("a passphrase");
 	int before = shrunk.length;
 	shrunk.resize(3);
 	shrunk.wipe();
-	assert(shrunk.length == 3 && shrunk.get(0) == 0 && zeroed(shrunk, before));
+	Expect.isTrue(shrunk.length == 3 && shrunk.get(0) == 0 && zeroed(shrunk, before));
 
 	Bytes empty = Bytes();
 	empty.wipe();
-	assert(empty.length == 0);
+	Expect.isTrue(empty.length == 0);
 	print("PASS Bytes.wipe");
 	return 0;
 }

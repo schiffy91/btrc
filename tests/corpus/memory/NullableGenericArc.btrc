@@ -2,7 +2,7 @@
  * non-nullable counterpart. A temporary passed to push transfers one retained
  * reference into the Vector; destroying the Vector releases it. */
 
-#include <assert.h>
+import Library.Testing.Expect;
 
 int alive = 0;
 
@@ -23,13 +23,13 @@ int main() {
 		boxes.push(null);
 		boxes.push(new Box(7));
 
-		assert(boxes[0] == null);
-		assert(boxes[1] != null);
-		assert(boxes[1].value == 7);
-		assert(alive == 1);
+		Expect.isTrue(boxes[0] == null);
+		Expect.isTrue(boxes[1] != null);
+		Expect.isTrue(boxes[1].value == 7);
+		Expect.isTrue(alive == 1);
 	}
 
-	assert(alive == 0);
+	Expect.isTrue(alive == 0);
 	print("PASS: test_nullable_generic_arc");
 	return 0;
 }

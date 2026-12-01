@@ -1,76 +1,76 @@
 /* Strings: built-in string methods + the Strings static helper surface. */
 import Library.Core.Text.Strings;
+import Library.Testing.Expect;
 
-#include <assert.h>
 #include <string.h>
 
 int main() {
 	/* built-in string methods */
 	string s = "Hello, World";
-	assert(s.length == 12);
-	assert(s.substring(0, 5) == "Hello");
-	assert(s.indexOf("World") == 7);
-	assert(s.startsWith("Hello"));
-	assert(s.endsWith("World"));
-	assert(s.contains("o, W"));
-	assert(s.toUpper() == "HELLO, WORLD");
-	assert(s.toLower() == "hello, world");
-	assert("  hi  ".trim() == "hi");
-	assert("".isEmpty());
-	assert(!s.isEmpty());
+	Expect.isTrue(s.length == 12);
+	Expect.isTrue(s.substring(0, 5) == "Hello");
+	Expect.isTrue(s.indexOf("World") == 7);
+	Expect.isTrue(s.startsWith("Hello"));
+	Expect.isTrue(s.endsWith("World"));
+	Expect.isTrue(s.contains("o, W"));
+	Expect.isTrue(s.toUpper() == "HELLO, WORLD");
+	Expect.isTrue(s.toLower() == "hello, world");
+	Expect.isTrue("  hi  ".trim() == "hi");
+	Expect.isTrue("".isEmpty());
+	Expect.isTrue(!s.isEmpty());
 
 	/* built-in transforms (the Strings class keeps only repeat/replace delegates) */
-	assert(Strings.repeat("ab", 3) == "ababab");
-	assert(Strings.replace("a.b.c", ".", "-") == "a-b-c");
-	assert("hello".capitalize() == "Hello");
-	assert("hello world".title() == "Hello World");
-	assert("Hello".swapCase() == "hELLO");
-	assert("7".padLeft(3, '0') == "007");
-	assert("7".padRight(3, '.') == "7..");
-	assert("  x".lstrip() == "x");
-	assert("x  ".rstrip() == "x");
-	assert("foobar".removePrefix("foo") == "bar");
+	Expect.isTrue(Strings.repeat("ab", 3) == "ababab");
+	Expect.isTrue(Strings.replace("a.b.c", ".", "-") == "a-b-c");
+	Expect.isTrue("hello".capitalize() == "Hello");
+	Expect.isTrue("hello world".title() == "Hello World");
+	Expect.isTrue("Hello".swapCase() == "hELLO");
+	Expect.isTrue("7".padLeft(3, '0') == "007");
+	Expect.isTrue("7".padRight(3, '.') == "7..");
+	Expect.isTrue("  x".lstrip() == "x");
+	Expect.isTrue("x  ".rstrip() == "x");
+	Expect.isTrue("foobar".removePrefix("foo") == "bar");
 
 	/* analysis */
-	assert(Strings.count("aXbXc", "X") == 2);
-	assert(Strings.find("hello", "ll", 0) == 2);
-	assert(Strings.find("hello", "", 5) == 5);
-	assert(Strings.find("hello", "", 6) == -1);
-	assert(Strings.rfind("a.b.c", ".") == 3);
-	assert(Strings.compare("a", "b") < 0);
-	assert(Strings.lessThan("apple", "banana"));
-	assert("123".isDigit() && !"12a".isDigit());
-	assert("abc".isAlpha() && !"ab1".isAlpha());
-	assert("   ".isBlank() && !" x ".isBlank());
+	Expect.isTrue(Strings.count("aXbXc", "X") == 2);
+	Expect.isTrue(Strings.find("hello", "ll", 0) == 2);
+	Expect.isTrue(Strings.find("hello", "", 5) == 5);
+	Expect.isTrue(Strings.find("hello", "", 6) == -1);
+	Expect.isTrue(Strings.rfind("a.b.c", ".") == 3);
+	Expect.isTrue(Strings.compare("a", "b") < 0);
+	Expect.isTrue(Strings.lessThan("apple", "banana"));
+	Expect.isTrue("123".isDigit() && !"12a".isDigit());
+	Expect.isTrue("abc".isAlpha() && !"ab1".isAlpha());
+	Expect.isTrue("   ".isBlank() && !" x ".isBlank());
 
 	/* numeric conversion */
-	assert(Strings.toInt("  -42 ") == -42);
-	assert(Strings.toInt("999999999999999999") == 2147483647);
-	assert(Strings.toInt("-999999999999999999") == -2147483647 - 1);
-	assert(Strings.fromInt(123) == "123");
+	Expect.isTrue(Strings.toInt("  -42 ") == -42);
+	Expect.isTrue(Strings.toInt("999999999999999999") == 2147483647);
+	Expect.isTrue(Strings.toInt("-999999999999999999") == -2147483647 - 1);
+	Expect.isTrue(Strings.fromInt(123) == "123");
 
 	/* char classifiers */
-	assert(Strings.isDigit('5') && !Strings.isDigit('x'));
-	assert(Strings.isAlpha('x') && !Strings.isAlpha('5'));
-	assert(Strings.isAlnum('9') && Strings.isAlnum('a') && !Strings.isAlnum(' '));
-	assert(Strings.isSpace(' ') && Strings.isSpace('\t') && !Strings.isSpace('a'));
-	assert(Strings.isSpace('\v') && Strings.isSpace('\f') && Strings.isSpace('\r'));
+	Expect.isTrue(Strings.isDigit('5') && !Strings.isDigit('x'));
+	Expect.isTrue(Strings.isAlpha('x') && !Strings.isAlpha('5'));
+	Expect.isTrue(Strings.isAlnum('9') && Strings.isAlnum('a') && !Strings.isAlnum(' '));
+	Expect.isTrue(Strings.isSpace(' ') && Strings.isSpace('\t') && !Strings.isSpace('a'));
+	Expect.isTrue(Strings.isSpace('\v') && Strings.isSpace('\f') && Strings.isSpace('\r'));
 
 	/* the delegates and built-ins share one null and whitespace contract */
 	string missing = null;
-	assert(Strings.replace("a.b", ".", missing) == "ab");
-	assert(Strings.replace("a.b", ".", missing) == "a.b".replace(".", missing));
-	assert(missing.padLeft(3, '0') == "");
-	assert(" \v\f\t".isBlank());
-	assert("\v\fx".lstrip() == "x");
-	assert("x\v\f".rstrip() == "x");
-	assert("a\vb".title() == "A\vB");
+	Expect.isTrue(Strings.replace("a.b", ".", missing) == "ab");
+	Expect.isTrue(Strings.replace("a.b", ".", missing) == "a.b".replace(".", missing));
+	Expect.isTrue(missing.padLeft(3, '0') == "");
+	Expect.isTrue(" \v\f\t".isBlank());
+	Expect.isTrue("\v\fx".lstrip() == "x");
+	Expect.isTrue("x\v\f".rstrip() == "x");
+	Expect.isTrue("a\vb".title() == "A\vB");
 
 	/* split + join round-trip */
 	Vector<string> parts = Strings.split("a,b,c", ",");
-	assert(parts.length == 3);
-	assert(parts.get(1) == "b");
-	assert(Strings.join(parts, "-") == "a-b-c");
+	Expect.isTrue(parts.length == 3);
+	Expect.isTrue(parts.get(1) == "b");
+	Expect.isTrue(Strings.join(parts, "-") == "a-b-c");
 
 	print("PASS: test_stdlib_strings");
 	return 0;
