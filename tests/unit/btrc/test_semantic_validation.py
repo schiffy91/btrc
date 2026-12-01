@@ -146,10 +146,28 @@ def test_optional_receiver_runs_once_and_fallback_stays_lazy(semantic_btrcc: Pat
     result, generated = compile_source(semantic_btrcc, tmp_path, source)
     assert result.returncode == 0, result.stderr
     main_c = generated.read_text().split("int main(void)", 1)[1]
-    assert main_c.count(": fallback()") == 4
-    # Each boundary releases its handed-off receiver, then yields its result.
+    assert main_c.count("makeBox(") == 4
+    assert main_c.count("fallback()") == 4
+    # Guard placement (G2) lowers each conditional with a guarded fallback into
+    # an if/else so fallback() stays lazy inside the null branch.
+    lazy_fallbacks = re.findall(
+        r"else \{\n"
+        r"\s*int (__btrc_call_result_\d+);\n"
+        r"\s*\(void\)\(\(\1 = fallback\(\)\)\);\n"
+        r"\s*__btrc_cond_value_\d+ = \1;\n"
+        r"\s*\}",
+        main_c,
+    )
+    assert len(lazy_fallbacks) == 4
+    # Each boundary stores the conditional result, releases its handed-off receiver,
+    # then yields that result into the local variable.
     released_then_result = re.findall(
-        r"__btrc_arc_release(?:_acyclic)?\(__btrc_released_operand_\d+, [^;]*?\), __btrc_call_result_\d+\);", main_c
+        r"\(void\)\(\((__btrc_call_result_\d+) = __btrc_cond_value_\d+\)\);\n"
+        r"\s*\(void\)\(\((__btrc_released_operand_\d+) = (__btrc_call_operand_\d+)\)\);\n"
+        r"\s*\(void\)\(\(\3 = NULL\)\);\n"
+        r"\s*\(void\)\(__btrc_arc_release(?:_acyclic)?(?:_local)?\(\2, [^;]*?\)\);\n"
+        r"\s*int (?:first|second|third|fourth) = \1;",
+        main_c,
     )
     assert len(released_then_result) == 4
     strict_build_and_run(generated, tmp_path / "optional-once")
@@ -222,7 +240,11 @@ def test_optional_generic_method_coalesce_keeps_result_and_cleanup_paths_separat
     assert result.returncode == 0, result.stderr
     main_c = generated.read_text().split("int main(void)", 1)[1]
     scalar_fallback_results = re.findall(
-        r": \((__btrc_optional_result_\d+) = scalarFallback\(\)\)",
+        r"else \{\n"
+        r"\s*int (__btrc_call_result_\d+);\n"
+        r"\s*\(void\)\(\(\1 = scalarFallback\(\)\)\);\n"
+        r"\s*__btrc_cond_value_\d+ = \1;\n"
+        r"\s*\}",
         main_c,
     )
     assert main_c.count("scalarFallback()") == 2
@@ -230,20 +252,27 @@ def test_optional_generic_method_coalesce_keeps_result_and_cleanup_paths_separat
     assert len(set(scalar_fallback_results)) == 2
 
     managed_handoffs = re.findall(
-        r"\((__btrc_optional_result_handoff_\d+) = (__btrc_optional_result_\d+)\), "
-        r"\(\2 = NULL\), \1",
+        r"\(void\)\(\((__btrc_call_result_handoff_\d+) = (__btrc_call_result_\d+)\)\);\n"
+        r"\s*\(void\)\(\(\2 = NULL\)\);\n"
+        r"\s*\(void\)\(\((__nc_\d+) = \1\)\);",
         main_c,
     )
     managed_coalesces = re.findall(
-        r"\(\((__nc_\d+) != NULL\) \? \1 : managedFallback\(\)\)",
+        r"if \((__nc_\d+) != NULL\) \{\n"
+        r"\s*(__btrc_cond_value_\d+) = \1;\n"
+        r"\s*\} else \{\n"
+        r"\s*Item\* (__btrc_call_result_\d+);\n"
+        r"\s*\(void\)\(\(\3 = managedFallback\(\)\)\);\n"
+        r"\s*\2 = \3;\n"
+        r"\s*\}",
         main_c,
     )
     assert len(managed_handoffs) == 2
-    assert len(set(managed_handoffs)) == 2
-    assert {result for _, result in managed_handoffs}.isdisjoint(scalar_fallback_results)
+    assert len(set(handoff for handoff, _, _ in managed_handoffs)) == 2
+    assert {result for _, result, _ in managed_handoffs}.isdisjoint(scalar_fallback_results)
     assert main_c.count("managedFallback()") == 2
     assert len(managed_coalesces) == 2
-    assert len(set(managed_coalesces)) == 2
+    assert {nc for nc, _, _ in managed_coalesces} == {nc for _, _, nc in managed_handoffs}
     strict_build_and_run(generated, tmp_path / "optional-generic-method")
 
 

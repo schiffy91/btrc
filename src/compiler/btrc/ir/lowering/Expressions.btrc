@@ -1763,6 +1763,16 @@ class ExpressionLowerer {
 		return IRNode.binary(IRNode.cast("const void*", left), op, IRNode.cast("const void*", right));
 	}
 
+	private void recordOverloadedReturnType(IRNode call, Node? returnType, Node receiverType) {
+		if (returnType == null) { return; }
+		Node resolved = returnType;
+		if (receiverType.genericArgs().length > 0 && self.analyzed.isGenericClass(receiverType.base)) {
+			resolved = SemanticTypeSystem.resolveGenericType(returnType, SemanticTypeSystem.genericTypeMap(self.analyzed, receiverType), self.analyzed);
+		}
+		Node? canonical = self.concreteCompoundType(resolved);
+		self.recordValueType(call, canonical != null ? canonical : resolved);
+	}
+
 	public IRNode? lowerOverloadedValues(string op, IRNode left, IRNode right, Node? leftType, Node? rightType) {
 		if (leftType == null) { return null; }
 		if ((op == "==" || op == "!=") && (leftType.base == "null" || (rightType != null && rightType.base == "null"))) { return null; }
@@ -1778,7 +1788,9 @@ class ExpressionLowerer {
 			Vector<IRNode> args = [];
 			args.push(left);
 			args.push(loweredRight);
-			return IRNode.call(leftType.base + "_" + magic, args);
+			IRNode call = IRNode.call(leftType.base + "_" + magic, args);
+			self.recordOverloadedReturnType(call, method.returnType, leftType);
+			return call;
 		}
 		if (leftType.genericArgs().length > 0 && self.analyzed.isGenericClass(leftType.base)) {
 			Node? method = self.analyzed.genericClassMethod(leftType.base, magic);
@@ -1786,7 +1798,9 @@ class ExpressionLowerer {
 			Vector<IRNode> args = [];
 			args.push(left);
 			args.push(right);
-			return IRNode.call(TypeIdentity.mangleGenericType(leftType.base, leftType.genericArgs()) + "_" + magic, args);
+			IRNode call = IRNode.call(TypeIdentity.mangleGenericType(leftType.base, leftType.genericArgs()) + "_" + magic, args);
+			self.recordOverloadedReturnType(call, method.returnType, leftType);
+			return call;
 		}
 		return null;
 	}
@@ -2187,19 +2201,21 @@ class ExpressionLowerer {
 		/* Null coalescing evaluates `a` once at the expression site. Only its
          * declaration may be hoisted out of an enclosing control expression. */
 		if (op == "??") {
+			Node? fallbackType = leftType;
+			if (self.operators.isNullType(leftType) || fallbackType == null) { fallbackType = rightType; }
+			Node? coalesceType = self.resolvedExpressionType(node, varTypes);
+			if (coalesceType == null) { coalesceType = fallbackType; }
 			if (self.operators.isOptionalValueCoalesce(node.left, leftType, rightType)) {
 				if (!self.replaceOptionalFallback(left, right)) {
 					self.typedOperatorFail("optional-chain coalescing requires a presence ternary");
 				}
-				self.recordValueType(left, self.resolvedExpressionType(node, varTypes));
+				self.recordValueType(left, coalesceType);
 				return left;
 			}
 			string tmp = self.context.freshTemporary("__nc");
-			Node? resultType = leftType;
-			if (self.operators.isNullType(leftType)) { resultType = rightType; }
 			string cType = "void*";
-			if (resultType != null) {
-				cType = self.cTypes.lower(resultType);
+			if (fallbackType != null) {
+				cType = self.cTypes.lower(fallbackType);
 			}
 			Vector<IRNode> declarations = [];
 			declarations.push(IRNode.variableDeclaration(cType, tmp, null));
@@ -2207,7 +2223,7 @@ class ExpressionLowerer {
 			sequence.push(IRNode.binary(IRNode.variable(tmp), "=", left));
 			sequence.push(IRNode.ternary(IRNode.binary(IRNode.variable(tmp), "!=", IRNode.literal("NULL")), IRNode.variable(tmp), right));
 			IRNode coalesced = IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
-			self.recordValueType(coalesced, self.resolvedExpressionType(node, varTypes));
+			self.recordValueType(coalesced, coalesceType);
 			return coalesced;
 		}
 		return IRNode.binary(left, op, right);
@@ -2323,7 +2339,9 @@ class ExpressionLowerer {
 				if (mm != null && mm.kind == NK_METHOD_DECL) {
 					Vector<IRNode> nargs = [];
 					nargs.push(operand);
-					return IRNode.call(ot.base + "___neg__", nargs);
+					IRNode call = IRNode.call(ot.base + "___neg__", nargs);
+					self.recordOverloadedReturnType(call, mm.returnType, ot);
+					return call;
 				}
 			}
 			/* Monomorphized generic-instance __neg__: -box -> <mangled>___neg__(box).
@@ -2334,7 +2352,9 @@ class ExpressionLowerer {
 					string gmangled = TypeIdentity.mangleGenericType(ot.base, ot.genericArgs());
 					Vector<IRNode> gnargs = [];
 					gnargs.push(operand);
-					return IRNode.call(gmangled + "___neg__", gnargs);
+					IRNode call = IRNode.call(gmangled + "___neg__", gnargs);
+					self.recordOverloadedReturnType(call, gmm.returnType, ot);
+					return call;
 				}
 			}
 		}
@@ -3496,7 +3516,8 @@ class ExpressionLowerer {
 		 * lower_typed_fstring sequences it through its call boundary. */
 		OwnershipOperandEnvironment environment = self.context.ownershipEnvironment(varTypes);
 		OwnershipBoundary boundary = self.callOwnership.boundary();
-		Vector<IRNode> arguments = [];
+		Vector<IRNode> measureAdapted = [];
+		Vector<IRNode> writeAdapted = [];
 		int index = 0;
 		while (index < interpolations.length) {
 			Node interpolation = interpolations.get(index);
@@ -3511,9 +3532,11 @@ class ExpressionLowerer {
 			}
 			bool pin = interpolation.kind != NK_SELF_EXPR && interpolation.kind != NK_SUPER_EXPR && interpolation.kind != NK_STRING_LITERAL && interpolation.kind != NK_NULL_LITERAL && !prepared.owned && self.managedValues.isManaged(operandType) && laterEffect;
 			IRNode value = boundary.stageValue(operandType, valueCTypes.get(index), prepared.value, prepared.owned, pin, false);
-			PrintfArg adapted = self.strings.adaptPrintfArg(value, prepared.effectiveType, specs.get(index));
-			formats.set(partIndexes.get(index), adapted.formatSpec);
-			arguments.push(adapted.value);
+			PrintfArg measured = self.strings.adaptPrintfArg(value, prepared.effectiveType, specs.get(index));
+			PrintfArg written = self.strings.adaptPrintfArg(value, prepared.effectiveType, specs.get(index));
+			formats.set(partIndexes.get(index), measured.formatSpec);
+			measureAdapted.push(measured.value);
+			writeAdapted.push(written.value);
 			index = index + 1;
 		}
 		self.context.referenceHelper("__btrc_string_alloc");
@@ -3539,10 +3562,8 @@ class ExpressionLowerer {
 		writeArguments.push(buffer);
 		writeArguments.push(IRNode.binary(IRNode.cast("size_t", length), "+", IRNode.literal("1")));
 		writeArguments.push(format);
-		for argument in arguments {
-			measureArguments.push(argument);
-			writeArguments.push(argument);
-		}
+		for argument in measureAdapted { measureArguments.push(argument); }
+		for argument in writeAdapted { writeArguments.push(argument); }
 		Vector<IRNode> sequence = [];
 		sequence.push(IRNode.binary(length, "=", IRNode.call("snprintf", measureArguments)));
 		/* __btrc_string_alloc already returns an adopted managed string. */

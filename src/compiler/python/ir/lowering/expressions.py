@@ -2633,21 +2633,22 @@ class ExpressionLowerer:
             else:
                 callee_prefix = obj_type.base
             if node.field in cls_info.properties:
+                result_type = self.resolved_expression_type(node)
                 if node.optional:
                     return self._lower_optional_access(
                         obj,
                         obj_type,
-                        self._session.type_of(node),
+                        result_type,
                         OptionalAccessPlan(callee=f"{callee_prefix}_get_{node.field}"),
                     )
                 getter = IRCall(callee=f"{callee_prefix}_get_{node.field}", args=[obj])
-                self._record_value_type(getter, self._session.type_of(node))
+                self._record_value_type(getter, result_type)
                 return getter
         if node.optional:
             return self._lower_optional_access(
                 obj,
                 obj_type,
-                self._session.type_of(node),
+                self.resolved_expression_type(node),
                 OptionalAccessPlan(field=field_name),
             )
         field = IRFieldAccess(obj=obj, field=field_name, arrow=self.receiver_uses_arrow(obj_type, explicit=node.arrow))
@@ -2877,16 +2878,24 @@ class ExpressionLowerer:
         string_type = TypeExpr(base="string")
 
         def build(overrides):
-            arguments = []
+            measure_arguments = []
+            write_arguments = []
             formats = list(format_parts)
             for expression, value_type, spec, part_index in argument_specs:
-                adapted = self._calls.adapt_printf_arg(
-                    overrides[id(expression)],
+                operand = overrides[id(expression)]
+                measured = self._calls.adapt_printf_arg(
+                    operand,
                     value_type,
                     spec,
                 )
-                formats[part_index] = adapted.format_spec
-                arguments.append(adapted.value)
+                written = self._calls.adapt_printf_arg(
+                    operand,
+                    value_type,
+                    spec,
+                )
+                formats[part_index] = measured.format_spec
+                measure_arguments.append(measured.value)
+                write_arguments.append(written.value)
             fmt = IRLiteral(text=f'''"{"".join(formats)}"''')
             length = self._session.fresh_temp("__fstr_len")
             buffer = self._session.fresh_temp("__fstr_buf")
@@ -2906,7 +2915,7 @@ class ExpressionLowerer:
                     left=IRVar(name=length),
                     op="=",
                     right=IRCall(
-                        callee="snprintf", args=[IRLiteral(text="NULL"), IRLiteral(text="0"), fmt, *arguments]
+                        callee="snprintf", args=[IRLiteral(text="NULL"), IRLiteral(text="0"), fmt, *measure_arguments]
                     ),
                 ),
                 IRBinOp(
@@ -2916,7 +2925,7 @@ class ExpressionLowerer:
                         callee="__btrc_string_alloc", args=[IRVar(name=length)], helper_ref="__btrc_string_alloc"
                     ),
                 ),
-                IRCall(callee="snprintf", args=[IRVar(name=buffer), size, fmt, *arguments]),
+                IRCall(callee="snprintf", args=[IRVar(name=buffer), size, fmt, *write_arguments]),
                 IRVar(name=buffer),
             ]
             return IRStmtExpr(stmts=declarations, result=IRCommaExpr(expressions=sequence))
@@ -3120,7 +3129,7 @@ class ExpressionLowerer:
             right,
         )
         if overloaded is not None:
-            self._record_value_type(overloaded, self._session.type_of(node))
+            self._record_value_type(overloaded, self.resolved_expression_type(node))
             return overloaded
         lowered = self._types.lower_typed_binary(
             op,
@@ -3133,7 +3142,7 @@ class ExpressionLowerer:
         )
         if lowered is not None:
             if op == "??":
-                self._record_value_type(lowered, self._session.type_of(node))
+                self._record_value_type(lowered, self.resolved_expression_type(node))
             return lowered
         return IRBinOp(left=left, op=op, right=right)
 
@@ -3166,7 +3175,9 @@ class ExpressionLowerer:
             if left_type.generic_args
             else left_type.base
         )
-        return IRCall(callee=f"{class_name}_{ExpressionLowerer._operator_method_name(op)}", args=[left, right])
+        call = IRCall(callee=f"{class_name}_{ExpressionLowerer._operator_method_name(op)}", args=[left, right])
+        self._record_value_type(call, self.resolved_operator_result_type(left_type, method))
+        return call
 
     def overloaded_binary_method(self, left_type, op: str, right_type=None):
         """Return the source method implementing an overloaded binary operator."""
@@ -3385,7 +3396,11 @@ class ExpressionLowerer:
                         )
                     else:
                         cls_c_name = operand_type.base
-                    return IRCall(callee=f"{cls_c_name}___neg__", args=[operand])
+                    call = IRCall(callee=f"{cls_c_name}___neg__", args=[operand])
+                    self._record_value_type(
+                        call, self.resolved_operator_result_type(operand_type, cls_info.methods["__neg__"])
+                    )
+                    return call
         return IRUnaryOp(op=op, operand=operand, prefix=node.prefix)
 
     def lower_optional_method_call(
@@ -3396,7 +3411,7 @@ class ExpressionLowerer:
         """Sequence one optional receiver before lazily lowering its guarded call."""
         if not isinstance(node.callee, FieldAccessExpr) or not node.callee.optional:
             raise ValueError("optional-call lowering requires an optional field callee")
-        result_type = self._session.type_of(node)
+        result_type = self.resolved_expression_type(node)
         sequenced = self._sequence_operands(
             [node.callee.obj],
             provenance,
@@ -3417,7 +3432,7 @@ class ExpressionLowerer:
         """Materialize a guarded call whose receiver lifetime is already bounded."""
         assert isinstance(node.callee, FieldAccessExpr) and node.callee.optional
         receiver_node = node.callee.obj
-        receiver_type = self._session.type_of(receiver_node)
+        receiver_type = self.resolved_expression_type(receiver_node)
         declaration = IRVarDecl(
             c_type=CType(text=self._types.render(receiver_type) if receiver_type is not None else "void*"),
             name=self._session.fresh_temp("__btrc_optional_receiver"),
@@ -3426,7 +3441,7 @@ class ExpressionLowerer:
         receiver = IRVar(name=declaration.name)
         plain_callee = replace(node.callee, optional=False)
         plain_call = replace(node, callee=plain_callee)
-        result_type = self._session.type_of(node)
+        result_type = self.resolved_expression_type(node)
         plain_types = {
             id(plain_callee): self._session.type_of(node.callee),
             id(plain_call): result_type,

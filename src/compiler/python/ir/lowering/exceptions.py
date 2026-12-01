@@ -173,6 +173,7 @@ class ErrorGuardPlacement:
     UNTYPED = "internal compiler error: the value of guarded call '{callee}' in '{function}' has no recorded type"
     SLOT_ORDER = "internal compiler error: error-return slots declared out of order in '{function}'"
     _ASSIGNMENTS = frozenset({"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="})
+    _ORDER_PURE_HELPERS = frozenset({"__btrc_string_or_empty"})
 
     def __init__(self, session: LoweringSession, cleanup_scope: CleanupScopeState) -> None:
         self._session = session
@@ -827,7 +828,11 @@ class ErrorGuardPlacement:
         A checked division or remainder is not one: it changes nothing a later call sees.
         """
         for node in cls._evaluated(expression):
-            if isinstance(node, IRCall) and scope.order_pure(node):
+            if isinstance(node, IRCall) and (
+                scope.order_pure(node)
+                or node.callee in cls._ORDER_PURE_HELPERS
+                or node.helper_ref in cls._ORDER_PURE_HELPERS
+            ):
                 continue
             if isinstance(node, (IRCall, IRObjectiveCMessage, IRCxxNew)):
                 return True

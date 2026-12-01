@@ -1141,6 +1141,14 @@ class ErrorGuardPlacement {
 		return current == null || current.kind == IRK_LITERAL;
 	}
 
+	/* Pure inline value wrappers that read their operand and change no state
+	 * a later guarded call can see (G3). */
+	class bool orderPureHelper(IRNode call) {
+		if (call.kind != IRK_CALL) { return false; }
+		IRCallPayload payload = (IRCallPayload)call.payload;
+		return payload.callee == "__btrc_string_or_empty" || payload.helperRef == "__btrc_string_or_empty";
+	}
+
 	/* Whether evaluating expression changes anything: a call, an assignment, ++ or --. */
 	class bool effect(IRNode? expression, ManagedLifetimeLowerer scope) {
 		if (expression == null) { return false; }
@@ -1148,8 +1156,8 @@ class ErrorGuardPlacement {
 		while (pending.length > 0) {
 			IRNode node = ErrorGuardPlacement.nextEvaluated(pending);
 			int kind = node.kind;
-			/* A checked division or remainder changes nothing a later call sees. */
-			if (kind == IRK_CALL && scope.orderPure(node)) { continue; }
+			/* A checked division, remainder, or pure null-string guard changes nothing a later call sees. */
+			if (kind == IRK_CALL && (scope.orderPure(node) || ErrorGuardPlacement.orderPureHelper(node))) { continue; }
 			if (kind == IRK_CALL || kind == IRK_OBJECTIVE_C_MESSAGE || kind == IRK_CXX_NEW) { return true; }
 			if (kind == IRK_BINOP) {
 				string op = node.op;
