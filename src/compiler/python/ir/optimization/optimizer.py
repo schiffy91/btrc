@@ -919,13 +919,9 @@ class IROptimizer:
         # The lock-free proofs guard `_Atomic` types the output still spells;
         # an Atomic<T> that only a pruned declaration used needs none.
         atomic_payloads = self._surviving_atomic_payloads(declarations, keep)
-        surviving_proofs = [
-            key for key in proofs if self._atomic_proof_needed(declarations[key], atomic_payloads)
-        ]
+        surviving_proofs = [key for key in proofs if self._atomic_proof_needed(declarations[key], atomic_payloads)]
         surviving_proof_set = set(surviving_proofs)
-        surviving_proof_names = {
-            declarations[key].values[0].name: declarations[key] for key in surviving_proofs
-        }
+        surviving_proof_names = {declarations[key].values[0].name: declarations[key] for key in surviving_proofs}
         for kind, field_name in _DECLARATION_GROUPS:
             values = getattr(self._module, field_name)
             if field_name == "enum_defs":
@@ -1445,8 +1441,7 @@ class IROptimizer:
         """The module's helpers closed over every structured live reference to the catalog."""
 
         known_names = {definition.name for definition in self._runtime_catalog.definitions}
-        roots = {helper.name for helper in self._module.helper_decls if helper.name in known_names}
-        roots.update(self._module.runtime_roots & known_names)
+        roots = set(self._module.runtime_roots & known_names)
         for root in (*self._module.function_defs, *self._module.global_decls, *self._module.objective_c_classes):
             self._collect_helper_references(root, known_names, roots)
         self._collect_runtime_provider_references(self._module, roots)
@@ -1464,7 +1459,11 @@ class IROptimizer:
         materialized_names = {helper.name for helper in materialized}
         return [
             *materialized,
-            *(helper for helper in self._module.helper_decls if helper.name not in materialized_names),
+            *(
+                helper
+                for helper in self._module.helper_decls
+                if helper.name not in known_names and helper.name not in materialized_names
+            ),
         ]
 
 

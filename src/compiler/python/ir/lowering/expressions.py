@@ -1003,9 +1003,6 @@ class ExpressionLowerer:
             arguments.append(self._span_extent(plan.source.args[0], provenance))
         call = self._calls.materialize(plan, lowered_callee, lowered_receiver, arguments)
         call = self._calls.materialize_requested_hosted_result(plan.source, call)
-        if result_type is None:
-            # An untyped call is a foreign function's: no frame waits under it.
-            self._cleanup_scope.contain(call)
         return self._call_boundary.materialize(
             evaluation,
             call,
@@ -1112,6 +1109,28 @@ class ExpressionLowerer:
             raise CodegenError("Span construction without an extent requires fixed-array storage")
         return IRCast(target_type=CType(text="size_t"), expr=self.lower_expr(source_type.array_size, provenance))
 
+    _HOSTED_PRINTF_FUNCTIONS = frozenset({"printf", "fprintf", "sprintf", "snprintf", "dprintf"})
+
+    def _should_null_guard_hosted_printf_string(
+        self,
+        plan,
+        source,
+        source_type: TypeExpr | None,
+    ) -> bool:
+        if (
+            plan.dispatch is not CallDispatch.DIRECT
+            or plan.declaration is not None
+            or id(plan.source) not in self._analyzed.hosted_call_ids
+            or not isinstance(plan.callee, Identifier)
+            or plan.callee.name not in self._HOSTED_PRINTF_FUNCTIONS
+            or isinstance(source, StringLiteral)
+        ):
+            return False
+        resolved = self._types.canonical_type(source_type)
+        return (
+            resolved is not None and resolved.base == "string" and resolved.pointer_depth == 0 and not resolved.is_array
+        )
+
     def _abi_call_arguments(self, plan, values, source_types) -> list[IRExpr]:
         ordered: dict[int, IRExpr] = {}
         unbound: list[IRExpr] = []
@@ -1129,6 +1148,17 @@ class ExpressionLowerer:
                     source_types[binding_index],
                     value,
                 )
+                if self._should_null_guard_hosted_printf_string(
+                    plan,
+                    binding.source,
+                    source_types[binding_index],
+                ):
+                    self._session.require_helper("__btrc_string_or_empty")
+                    value = IRCall(
+                        callee="__btrc_string_or_empty",
+                        args=[value],
+                        helper_ref="__btrc_string_or_empty",
+                    )
             if parameter is None:
                 unbound.append(value)
             else:
@@ -1657,6 +1687,7 @@ class ExpressionLowerer:
         result = IRCall(helper, [argument, *extra])
         if extra:
             # A COM query answers the target's IID with an untyped interface pointer.
+            self._cleanup_scope.record_value_type(result, "void*")
             result = IRCast(CType(self._cast_target_type(target)), result)
         return self._call_boundary.materialize(
             evaluation, result, CallResultPlan(c_type=self._cast_target_type(target), type_expr=target, owned=True)

@@ -33,8 +33,6 @@ class OwnershipOperandEnvironment {
 		self.propertyBacking = propertyBacking;
 	}
 
-	public bool hasVariable(string name) { return self.variableTypes.has(name); }
-
 	public bool hasLocalBinding(string name) { return self.localBindings.has(name); }
 
 	/* The tables are shared, not copied: type inference and call-target
@@ -67,8 +65,6 @@ class OwnershipOperandPlanner {
 	private ExpressionTypeResolver expressionTypes;
 	private CTypeLowerer cTypes;
 	private Map<Node, bool> effectCache;
-	private int effectEpoch;
-	private bool effectResolves;
 
 	public OwnershipOperandPlanner(Analyzed analyzed, OperatorSemantics operators, ExpressionTypeResolver expressionTypes, CTypeLowerer cTypes) {
 		self.analyzed = analyzed;
@@ -76,16 +72,6 @@ class OwnershipOperandPlanner {
 		self.expressionTypes = expressionTypes;
 		self.cTypes = cTypes;
 		self.effectCache = {};
-		self.effectEpoch = -1;
-		self.effectResolves = false;
-	}
-
-	public void syncEffectEpoch(int epoch, bool resolves) {
-		if (self.effectEpoch != epoch || self.effectResolves != resolves) {
-			self.effectCache.clear();
-			self.effectEpoch = epoch;
-			self.effectResolves = resolves;
-		}
 	}
 
 	public Node resolveType(Node? typeExpr, OwnershipOperandEnvironment environment) { return environment.resolveType(typeExpr, self.analyzed); }
@@ -131,6 +117,7 @@ class OwnershipOperandPlanner {
 			Node node = pending.pop();
 			int kind = node.kind;
 			if (kind == NK_IDENTIFIER) {
+				if (self.analyzed.isEnumValue(node.name) && !environment.hasLocalBinding(node.name)) { continue; }
 				if (self.analyzed.nativeGlobalReturnsOwned(node.name) && !environment.hasLocalBinding(node.name)) { return true; }
 				if (!environment.hasLocalBinding(node.name) && self.analyzed.funcTable.has(node.name)) { continue; }
 				if (self.expressionType(node, environment) == null) { return true; }
@@ -152,6 +139,7 @@ class OwnershipOperandPlanner {
 				for (int i = node.elements().length - 1; i >= 0; i--) { pending.push(node.elements().get(i)); }
 			} else if (kind == NK_FIELD_ACCESS_EXPR) {
 				if (self.richEnumVariantTag(node, environment)) { continue; }
+				if (!node.optional && node.obj != null && node.obj.kind == NK_IDENTIFIER && node.obj.name == "MemoryOrder" && !environment.hasLocalBinding("MemoryOrder")) { continue; }
 				if (node.optional) { return true; }
 				projections.push(node);
 				pending.push(node.obj);
@@ -184,7 +172,10 @@ class OwnershipOperandPlanner {
 		}
 		int kind = node.kind;
 		if (kind == NK_INT_LITERAL || kind == NK_FLOAT_LITERAL || kind == NK_STRING_LITERAL || kind == NK_STRING_CONCAT || kind == NK_CHAR_LITERAL || kind == NK_BOOL_LITERAL || kind == NK_NULL_LITERAL || kind == NK_SIZEOF_EXPR) { return true; }
-		if (kind == NK_FIELD_ACCESS_EXPR) { return self.richEnumVariantTag(node, environment); }
+		if (kind == NK_FIELD_ACCESS_EXPR) {
+			if (!node.optional && node.obj != null && node.obj.kind == NK_IDENTIFIER && node.obj.name == "MemoryOrder" && !environment.hasLocalBinding("MemoryOrder")) { return true; }
+			return self.richEnumVariantTag(node, environment);
+		}
 		return kind == NK_IDENTIFIER && (self.analyzed.isEnumValue(node.name) || (!environment.hasLocalBinding(node.name) && self.analyzed.funcTable.has(node.name)));
 	}
 

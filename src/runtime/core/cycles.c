@@ -1813,6 +1813,13 @@ static inline int __btrc_arc_destroy_edge(
     __btrc_arc_validate(owner);
     __btrc_arc_validate(object);
     const __btrc_arc_type* type = __btrc_arc_type_of(object, fallback);
+    if (!type || !type->destroy) {
+        __btrc_arc_unlock_objs(locks, lock_count);
+        __btrc_arc_slot_unlock(slot_s);
+        __btrc_arc_mutator_leave(stripe);
+        fprintf(stderr, "btrc: untyped managed destroy\n");
+        exit(1);
+    }
     __btrc_arc_header* owner_header = __btrc_arc_header_of(owner);
     __btrc_arc_header* header = __btrc_arc_header_of(object);
     int owner_state = atomic_load_explicit(&owner_header->state, memory_order_acquire);

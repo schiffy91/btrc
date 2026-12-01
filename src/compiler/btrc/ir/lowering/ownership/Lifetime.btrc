@@ -496,13 +496,6 @@ class ManagedLifetimeLowerer {
 		return self.cycles.typeMayCycle(resolvedType);
 	}
 
-	public IRNode optionalRelease(IRNode target, string runtimeType) {
-		Vector<IRNode> releaseBody = [];
-		releaseBody.push(IRNode.cast("void", self.releaseRuntime(target, runtimeType)));
-		Vector<IRNode> declarations = [];
-		return IRNode.statementExpression(declarations, IRNode.ternary(IRNode.binary(target, "!=", IRNode.literal("NULL")), IRNode.commaExpression(releaseBody), IRNode.cast("void", IRNode.literal("0"))));
-	}
-
 	public void declareNamedSlot(string variableName, string runtimeType, Vector<IRNode> statements) {
 		self.declareSlot(self.slotAdapters.requireDeclaration(statements, variableName), runtimeType, "");
 		return;
@@ -918,15 +911,12 @@ class ManagedLifetimeLowerer {
 		return false;
 	}
 
-	/* Leave an untyped foreign call unguarded only when it cannot invoke callbacks (D15). */
+	/* Leave an untyped foreign call unguarded only when it cannot invoke callbacks (D15).
+	 * A callback-capable untyped call stays guarded so ErrorGuardPlacement
+	 * places its guard directly in statement or assignment position and still
+	 * refuses it with UNTYPED if its value must be hoisted into a temporary. */
 	public void containUntypedCall(IRNode call) {
-		if (self.isCallbackCapableCall(call)) {
-			string callee = call.kind == IRK_CALL ? ((IRCallPayload)call.payload).callee : "";
-			if (callee.isEmpty()) { callee = "<indirect>"; }
-			fprintf(stderr, "error: internal compiler error: untyped callback-capable call '%s' cannot be left unguarded\n", callee);
-			exit(1);
-		}
-		self.contain(call);
+		if (!self.isCallbackCapableCall(call)) { self.contain(call); }
 	}
 
 	public void contain(IRNode call) { self.containedCalls.put(call, true); }

@@ -73,6 +73,7 @@ from src.compiler.python.syntax.ast.generated import (
     SelfExpr,
     SizeofExpr,
     SpawnExpr,
+    StringLiteral,
     SuperExpr,
     TernaryExpr,
     TupleLiteral,
@@ -1027,13 +1028,14 @@ class CleanupScopeState:
         )
 
     def contain_untyped_call(self, call: IRExpr) -> None:
-        """Leave an untyped foreign call unguarded only when it cannot invoke callbacks (D15)."""
-        if self.is_callback_capable_call(call):
-            callee = call.callee if isinstance(call, IRCall) and isinstance(call.callee, str) else "<indirect>"
-            raise CodegenError(
-                f"internal compiler error: untyped callback-capable call '{callee}' cannot be left unguarded"
-            )
-        self.contain(call)
+        """Leave an untyped foreign call unguarded only when it cannot invoke callbacks (D15).
+
+        An untyped callback-capable call stays guarded so ErrorGuardPlacement
+        places its guard directly in statement or assignment position and still
+        rejects it with UNTYPED if its value must be hoisted into a temporary.
+        """
+        if not self.is_callback_capable_call(call):
+            self.contain(call)
 
     def contain(self, call: IRExpr) -> None:
         """Leave a call with no typed value unguarded: only a foreign function
@@ -3170,7 +3172,7 @@ class OwnershipLowerer:
     @staticmethod
     def borrowed_value_can_be_pinned(node) -> bool:
         """Whether a borrowed expression may be retained for local stabilization."""
-        return not isinstance(node, (SelfExpr, SuperExpr))
+        return not isinstance(node, (SelfExpr, SuperExpr, StringLiteral, NullLiteral))
 
     def has_observable_effect(self, node) -> bool:
         """Whether evaluating an operand or one of its projections can change a sibling."""
@@ -3215,6 +3217,13 @@ class OwnershipLowerer:
             elif isinstance(node, FieldAccessExpr):
                 if self._rich_enum_variant_tag(node):
                     continue
+                if (
+                    not node.optional
+                    and isinstance(node.obj, Identifier)
+                    and node.obj.name == "MemoryOrder"
+                    and not self._session.local_is_declared("MemoryOrder")
+                ):
+                    continue
                 if node.optional:
                     return True
                 projections.append(node)
@@ -3252,7 +3261,15 @@ class OwnershipLowerer:
             return True
         if isinstance(node, Identifier):
             return self._enum_constant_identifier(node)
-        return isinstance(node, FieldAccessExpr) and self._rich_enum_variant_tag(node)
+        return isinstance(node, FieldAccessExpr) and (
+            self._rich_enum_variant_tag(node)
+            or (
+                not node.optional
+                and isinstance(node.obj, Identifier)
+                and node.obj.name == "MemoryOrder"
+                and not self._session.local_is_declared("MemoryOrder")
+            )
+        )
 
     def _canonical_receiver_type(self, type_expr):
         return self._types.canonical_type(type_expr)

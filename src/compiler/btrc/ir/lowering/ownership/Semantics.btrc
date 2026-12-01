@@ -380,7 +380,7 @@ class OwnershipSemantics {
 		bool receiverOwned = self.unconsumedOwnedResult(receiver, environment, callableFlow);
 		/* Unary updates have no RHS. Only a later index expression can
 		 * invalidate a borrowed receiver, as Python's source-order pins decide. */
-		bool receiverPinned = target.kind == NK_INDEX_EXPR && self.operandPlanner.hasEffect(target.index, environment) && !receiverOwned && self.isManaged(self.expressionType(receiver, environment), environment) && receiver.kind != NK_SELF_EXPR && receiver.kind != NK_SUPER_EXPR && !self.context.hasExpressionOverride(receiver);
+		bool receiverPinned = target.kind == NK_INDEX_EXPR && self.operandPlanner.hasEffect(target.index, environment) && !receiverOwned && self.isManaged(self.expressionType(receiver, environment), environment) && receiver.kind != NK_SELF_EXPR && receiver.kind != NK_SUPER_EXPR && receiver.kind != NK_STRING_LITERAL && receiver.kind != NK_NULL_LITERAL && !self.context.hasExpressionOverride(receiver);
 		result.expressions.push(receiver);
 		result.owned.push(receiverOwned);
 		result.retained.push(receiverPinned);

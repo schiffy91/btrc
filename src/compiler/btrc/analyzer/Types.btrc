@@ -285,8 +285,7 @@ class SemanticTypeSystem {
 			if (gp != null && gp.valueType != null) {
 				Node arg = t.genericArgs().get(idx);
 				if (!TypeIdentity.isConstGenericEncoded(arg.base)) {
-					bool hasUnresolved = (arg.genericValue == null && unresolved.has(arg.base))
-						|| (arg.genericValue != null && TypeIdentity.exprReferencesNames(arg.genericValue, unresolved));
+					bool hasUnresolved = (arg.genericValue == null && unresolved.has(arg.base)) || (arg.genericValue != null && TypeIdentity.exprReferencesNames(arg.genericValue, unresolved));
 					if (!hasUnresolved) {
 						Vector<long long> valOut = [];
 						Map<string, bool> visiting = {};
@@ -312,8 +311,10 @@ class SemanticTypeSystem {
 							Node? vt = SemanticTypeSystem.resolveTypedefType(gp.valueType, a.typedefTable);
 							string vbase = vt != null ? vt.base : gp.valueType.base;
 							bool isEnum = a.enumTable.has(vbase);
-							arg.base = TypeIdentity.encodeConstGenericBase(vbase, valOut.get(0), isEnum);
-							arg.genericValue = null;
+							Node encoded = SemanticTypeSystem.primitive(TypeIdentity.encodeConstGenericBase(vbase, valOut.get(0), isEnum));
+							encoded.line = arg.line;
+							encoded.col = arg.col;
+							t.genericArgsMut().set(idx, encoded);
 						}
 					}
 				}

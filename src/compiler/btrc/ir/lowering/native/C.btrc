@@ -335,7 +335,7 @@ class CNativeLowerer {
 			IRNode.assignment(receiver, receiverArgument), IRNode.expressionStatement(self.managedLifetime.retainValue(receiver, receiverType)), IRNode.assignment(IRNode.fieldAccess(context, "denied", true), deniedArgument),
 			IRNode.assignment(IRNode.fieldAccess(context, "invoke", true), IRNode.fieldAccess(IRNode.cast("const struct " + interfaceTable + "*", lookup), "invoke", true)),
 			IRNode.variableDeclaration("struct CallbackState*", "registration", IRNode.call("CallbackScope_createNative", [scopeArgument, context, IRNode.functionReference(prefix + "_destroy"), IRNode.functionReference(prefix + "_unregister")])),
-			IRNode.assignment(gate, IRNode.call("CallbackState_activationGate", [IRNode.variable("registration")])),
+			IRNode.assignment(gate, self.boundary.nativeValue(IRNode.call("CallbackState_activationGate", [IRNode.variable("registration")]), self.cTypes.lower(atomic))),
 			IRNode.variableDeclaration(callback.record, "record", IRNode.initializerList([IRNode.literal("0")])),
 			IRNode.assignment(IRNode.fieldAccess(IRNode.variable("record"), callback.field, false), IRNode.functionReference(prefix + "_invoke")), IRNode.assignment(IRNode.fieldAccess(IRNode.variable("record"), callback.contextFields.get(0), false), context)
 		];

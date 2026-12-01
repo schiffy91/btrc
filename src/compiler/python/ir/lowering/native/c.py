@@ -988,20 +988,14 @@ class CNativeLowerer:
         self._session.module.function_pointer_typedefs.append(
             IRFunctionPointerTypedef(fallback_name, result_type, [value.c_type for value in payload])
         )
+        gate_c_type = self._types.render(TypeExpr(base="Atomic", generic_args=[TypeExpr(base="uint")], pointer_depth=1))
         self._session.module.struct_defs.append(
             IRStructDef(
                 context_name,
                 [
                     IRStructField(CType(self._types.render(receiver_type)), "receiver"),
                     IRStructField(CType(self._types.render(owner_type)), "owner"),
-                    IRStructField(
-                        CType(
-                            self._types.render(
-                                TypeExpr(base="Atomic", generic_args=[TypeExpr(base="uint")], pointer_depth=1)
-                            )
-                        ),
-                        "gate",
-                    ),
+                    IRStructField(CType(gate_c_type), "gate"),
                     IRStructField(CType(fallback_name), "denied"),
                     IRStructField(CType(interface_table + "_invoke_fn"), "invoke"),
                 ],
@@ -1182,7 +1176,13 @@ class CNativeLowerer:
                     ],
                 ),
             ),
-            IRAssign(gate, IRCall("CallbackState_activationGate", [IRVar("registration")])),
+            IRAssign(
+                gate,
+                self._exceptions.native_value(
+                    IRCall("CallbackState_activationGate", [IRVar("registration")]),
+                    gate_c_type,
+                ),
+            ),
             IRVarDecl(CType(callback.record), "record", init=IRInitializerList([IRLiteral("0")])),
             IRAssign(IRFieldAccess(IRVar("record"), callback.field), IRFunctionRef(prefix + "_invoke")),
             IRAssign(IRFieldAccess(IRVar("record"), callback.context_fields[0]), context),

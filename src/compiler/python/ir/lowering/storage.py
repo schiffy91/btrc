@@ -250,6 +250,9 @@ class StorageLowerer:
             isinstance(target, IndexExpr)
             and kind is StorageKind.DIRECT
             and isinstance(target.obj, FieldAccessExpr)
+            and receiver_type is not None
+            and receiver_type.is_array
+            and receiver_type.array_size is not None
             and self._values.is_managed(target_type)
         ):
             managed_value_type = target_type
@@ -421,7 +424,10 @@ class StorageLowerer:
         """Perform one simple store and yield the language assignment value."""
         plan = target.plan
         self._reject_owned_shallow_store(plan, value_owned=value_owned)
-        if plan.kind in {StorageKind.OWNED_SLOT, StorageKind.STATIC_FIELD, StorageKind.DIRECT} and plan.managed_value_type is not None:
+        if (
+            plan.kind in {StorageKind.OWNED_SLOT, StorageKind.STATIC_FIELD, StorageKind.DIRECT}
+            and plan.managed_value_type is not None
+        ):
             assert target.target is not None
             stored = self._lifetime.replace_managed_slot(
                 target.target,
