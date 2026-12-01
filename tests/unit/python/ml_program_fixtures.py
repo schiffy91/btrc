@@ -31,6 +31,16 @@ BACKENDS = {
 }
 
 
+def _host_gpu_targets() -> str:
+    """Shader payload targets the multi-backend ML binary embeds on this host."""
+
+    if sys.platform == "darwin":
+        return "msl,spirv"
+    if sys.platform.startswith("linux") or sys.platform == "win32":
+        return "spirv,ptx"
+    return "auto"
+
+
 def build_program(name: str, directory: Path) -> Path:
     """Compile tests/corpus/ml/<name>.btrc with the reference compiler and link its native plan."""
 
@@ -45,6 +55,8 @@ def build_program(name: str, directory: Path) -> Path:
             "src.compiler.python.main",
             str(CORPUS / f"{name}.btrc"),
             "--no-cache",
+            "--gpu-target",
+            _host_gpu_targets(),
             "-o",
             str(artifact.primary),
             "--emit-link-plan",
@@ -68,6 +80,8 @@ def run_program(binary: Path, backend: str | None) -> subprocess.CompletedProces
 
     environment = dict(os.environ)
     environment.pop("BTRC_GPU_BACKEND", None)
+    if sys.platform == "darwin":
+        environment.setdefault("MVK_CONFIG_FAST_MATH_ENABLED", "0")
     if backend is not None:
         environment["BTRC_GPU_BACKEND"] = backend
     return subprocess.run(
