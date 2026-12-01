@@ -208,10 +208,13 @@ def test_native_jump_nullable_flow(jump_validation_driver, body, warnings):
         ("@realtime int f(int n) { if (n > 0) goto done; return 0; done: return n; }", None),
         ('@realtime int f(int n) { if (n > 0) { jump("done"); } return 0; label("done"); return n; }', None),
         (
-            '@gpu void f(int n) { jump("done"); label("done"); return; }',
-            "goto statement is not allowed in GPU functions",
+            '@gpu compute void f(ElementIndex e, int n) { jump("done"); label("done"); return; }',
+            "goto is not allowed in GPU code",
         ),
-        ('@gpu void f(int n) { label("unused"); return; }', "labeled statement is not allowed in GPU functions"),
+        (
+            '@gpu compute void f(ElementIndex e, int n) { label("unused"); return; }',
+            "a labeled statement is not allowed in GPU code",
+        ),
     ],
 )
 def test_native_jump_execution_domains(jump_validation_driver, source, diagnostic):

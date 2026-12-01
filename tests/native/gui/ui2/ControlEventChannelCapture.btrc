@@ -24,6 +24,36 @@ class BridgeReceiver {
 }
 class BridgeTarget implements IControlEventTarget { public ControlEventDisposition admission(long long generation) { return CONTROL_EVENT_DELIVERED; } }
 class BridgeWake implements IControlEventWake { public bool requestTurn() { return false; } }
+class FailingFinishRebind implements IControlEventRebind {
+	private IControlEventRebind _inner;
+	private string _failure;
+	public FailingFinishRebind(IControlEventRebind inner, string failure) { self._inner = inner; self._failure = failure; }
+
+	public bool isOpen() { return self._inner.isOpen(); }
+
+	public void validate() { self._inner.validate(); }
+
+	public void commit() { self._inner.commit(); }
+
+	public void finish() { self._inner.finish(); if (self._failure != "") { throw self._failure; } }
+
+	public void abort() { self._inner.abort(); }
+}
+class FailingFinishChannel implements IControlEventChannel {
+	private IControlEventChannel _inner;
+	private string _failure;
+	public FailingFinishChannel(IControlEventChannel inner, string failure) { self._inner = inner; self._failure = failure; }
+
+	public bool isOpen() { return self._inner.isOpen(); }
+
+	public CallbackCancellation cancel() { return self._inner.cancel(); }
+
+	public CallbackCancellation pollCompletion() { return self._inner.pollCompletion(); }
+
+	public void rebind(ControlEventQueue queue) { self._inner.rebind(queue); }
+
+	public IControlEventRebind? prepareRebind(ControlEventQueue queue) { var prepared = self._inner.prepareRebind(queue); return prepared == null ? null : FailingFinishRebind(prepared, self._failure); }
+}
 
 class BridgeChecks {
 	class ControlEventChannel<BridgeReceiver, BridgeSnapshot> channel(ControlEventQueue queue, BridgeReceiver receiver, CallbackScope scope, ControlEventCaptureRole role) { return new ControlEventChannel<BridgeReceiver, BridgeSnapshot> (queue, BridgeTarget(), receiver, BridgeReceiver.deliver, scope, role); }
@@ -88,10 +118,10 @@ class BridgeChecks {
 		var pool = ControlEventTerminalPool(4); var source = ControlEventCaptureOwner(2, pool); var destination = ControlEventCaptureOwner(2, pool);
 		var before = ControlEventQueue(1, pool, 0, source); var after = ControlEventQueue(1, pool, 0, destination); var scope = CallbackScope(); var receiver = BridgeReceiver();
 		var first = BridgeChecks.channel(before, receiver, scope, CONTROL_CAPTURE_OBSERVER); var second = BridgeChecks.channel(before, receiver, scope, CONTROL_CAPTURE_OBSERVER);
-		var firstWatch = BridgeWatch(); firstWatch.other = second; firstWatch.failure = "first cleanup failure";
-		var secondWatch = BridgeWatch(); secondWatch.other = first; secondWatch.failure = "second cleanup failure";
+		var firstWatch = BridgeWatch(); firstWatch.other = second;
+		var secondWatch = BridgeWatch(); secondWatch.other = first;
 		Expect.isTrue(first.publish(BridgeSnapshot(1, firstWatch), 1LL, 0LL, 1LL)); Expect.isTrue(second.publish(BridgeSnapshot(2, secondWatch), 1LL, 0LL, 1LL));
-		var batch = ControlEventRebindBatch(); Expect.isTrue(batch.prepare(first, after) && batch.prepare(second, after)); batch.commitRoutes(); firstWatch.generation = 2; secondWatch.generation = 2;
+		var batch = ControlEventRebindBatch(); Expect.isTrue(batch.prepare(FailingFinishChannel(first, "first cleanup failure"), after) && batch.prepare(FailingFinishChannel(second, "second cleanup failure"), after)); batch.commitRoutes(); firstWatch.generation = 2; secondWatch.generation = 2;
 		bool failed = false; try { batch.finish(); } catch (string error) { failed = error == "first cleanup failure"; }
 		Expect.isTrue(failed && firstWatch.calls == 1 && secondWatch.calls == 1 && source.used() == 0 && after.pendingCount() == 2);
 		batch.finish(); BridgeChecks.drain(after); Expect.isTrue(receiver.values.length == 2);

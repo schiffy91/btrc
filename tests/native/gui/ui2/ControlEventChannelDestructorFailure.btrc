@@ -1,0 +1,59 @@
+import Library.Interop.Callback;
+import Library.Testing.Expect;
+import Library.UI.Native.ControlEventQueue;
+
+class DestructorWatch {
+	public int generation = 1;
+	public ControlEventChannel<DestructorReceiver, DestructorSnapshot>? other = null;
+
+	public void observe() {
+		Expect.isTrue(self.generation == 2 && self.other != null);
+		Expect.isTrue(self.other.publish(DestructorSnapshot(99), 2LL, 0LL, 1LL));
+		throw "first cleanup failure";
+	}
+}
+
+class DestructorSnapshot {
+	public int value;
+	private DestructorWatch? _watch;
+
+	public DestructorSnapshot(int value, DestructorWatch? watch = null) {
+		self.value = value;
+		self._watch = watch;
+	}
+
+	public void __del__() {
+		if (self._watch != null) { self._watch.observe(); }
+	}
+}
+
+class DestructorReceiver {
+	class void deliver(DestructorReceiver receiver, DestructorSnapshot snapshot) {}
+}
+
+class DestructorTarget implements IControlEventTarget {
+	public ControlEventDisposition admission(long long generation) { return CONTROL_EVENT_DELIVERED; }
+}
+
+int main() {
+	var pool = ControlEventTerminalPool(4);
+	var source = ControlEventCaptureOwner(2, pool);
+	var destination = ControlEventCaptureOwner(2, pool);
+	var before = ControlEventQueue(1, pool, 0, source);
+	var after = ControlEventQueue(1, pool, 0, destination);
+	var scope = CallbackScope();
+	var receiver = DestructorReceiver();
+	var first = new ControlEventChannel<DestructorReceiver, DestructorSnapshot>(before, DestructorTarget(), receiver, DestructorReceiver.deliver, scope, CONTROL_CAPTURE_OBSERVER);
+	var second = new ControlEventChannel<DestructorReceiver, DestructorSnapshot>(before, DestructorTarget(), receiver, DestructorReceiver.deliver, scope, CONTROL_CAPTURE_OBSERVER);
+	var watch = DestructorWatch();
+	watch.other = second;
+	Expect.isTrue(first.publish(DestructorSnapshot(1, watch), 1LL, 0LL, 1LL));
+	var batch = ControlEventRebindBatch();
+	Expect.isTrue(batch.prepare(first, after) && batch.prepare(second, after));
+	batch.commitRoutes();
+	watch.generation = 2;
+	/* Under error-return D2, an error escaping __del__ is fatal at the hook. */
+	try { batch.finish(); } catch (string ignored) {}
+	print("UNEXPECTED: destructor failure returned");
+	return 2;
+}

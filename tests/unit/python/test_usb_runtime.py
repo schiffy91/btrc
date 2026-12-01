@@ -148,7 +148,7 @@ def test_usb_mobile_and_windows_provider_selection(
     target: str, compiler: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
     """Both frontends select the OS host shim and allow runtime gadget capability queries."""
-    from src.runtime.link_plan.native_plan import TargetToolchain
+    from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
     from tests.harness.runner import TargetEnvironment, TargetRows
 
     values = tmp_path / "Values.btrc"
@@ -158,7 +158,15 @@ def test_usb_mobile_and_windows_provider_selection(
         "int main() { return USBSetup(0x80, 6, 0x0100, 0, 18).deviceToHost() ? 0 : 1; }\n"
     )
     row = TargetRows.row(target)
-    with TargetEnvironment(row, TargetToolchain(row), tmp_path / "env").applied():
+    try:
+        toolchain = TargetToolchain(row)
+    except NativePlanError as error:
+        if row.sysroot_kind == "ndk":
+            pytest.skip(f"{row.label} is NDK-bound: {error}")
+        if row.sysroot_kind == "xcrun":
+            pytest.skip(f"{row.label} is Mac-bound: {error}")
+        raise
+    with TargetEnvironment(row, toolchain, tmp_path / "env").applied():
         environment = {**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache"), "BTRC_HOME": str(ROOT / "src")}
 
         def transpile(source: Path) -> subprocess.CompletedProcess[str]:

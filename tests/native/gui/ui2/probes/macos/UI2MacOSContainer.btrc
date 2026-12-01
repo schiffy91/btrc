@@ -81,6 +81,10 @@ class ContainerFaultView implements IMacOSView {
 
 	public void setVisible(bool visible) { self._view.setVisible(visible); }
 
+	public void setCursor(ViewCursorKind kind) { self._view.setCursor(kind); }
+
+	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
+
 	public CallbackCancellation close() { return self._view.close(); }
 
 	public CallbackCancellation pollClose() { return self._view.pollClose(); }

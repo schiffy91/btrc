@@ -103,8 +103,9 @@ class PortableGPUJourney implements IApplicationWork {
 		var pipeline = self._pipeline;
 		var texture = self._texture;
 		if (pipeline == null || texture == null) { throw "Missing pipeline"; }
-		renderer.pass().draw(pipeline, 6, 1, childQuad(1.0f, 0.0f, 0.0f, 1.0f, -0.5f), texture);
-		renderer.pass().draw(pipeline, 6, 1, childQuad(0.0f, 1.0f, 0.0f, 1.0f, 0.5f), texture);
+		GPUTexture2D boundTexture = texture;
+		renderer.pass().draw(pipeline, 6, 1, childQuad(1.0f, 0.0f, 0.0f, 1.0f, -0.5f), boundTexture);
+		renderer.pass().draw(pipeline, 6, 1, childQuad(0.0f, 1.0f, 0.0f, 1.0f, 0.5f), boundTexture);
 	}
 
 	private void beginClose() {

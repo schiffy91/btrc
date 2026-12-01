@@ -41,8 +41,8 @@ def test_callback_failure_returns_from_appkit_run(native_project, native_compile
         else:
             operations = {"!state._closed && !state.requestTurn()": "!state._closed"}
             message = "Native run-loop deadline wake failed"
-        setup = "var app = MacOSApplication(); var timer = app.postAfter(Wake(), 0.1);"
-        imports = "import Library.UI.Native.IApplication; import Library.UI.Native.MacOS.MacOSApplication;"
+        setup = "var app = MacOSApplication(); var timer = app.postAfter(0.1, Wake());"
+        imports = "import Library.UI.Native.IApplication;\nimport Library.UI.Native.MacOS.MacOSApplication;"
         work = 'class Wake implements IApplicationWork { public void run() { throw "missed callback"; } }'
     code = provider.read_text()
     for original, replacement in operations.items():

@@ -230,6 +230,10 @@ class ForeignView implements IView {
 
 	public void setVisible(bool visible) {}
 
+	public void setCursor(ViewCursorKind kind) {}
+
+	public bool setPixelCursor(CursorImage? image) { return false; }
+
 	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { throw "Foreign views take no input"; }
 
 	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { throw "Foreign views take no input"; }

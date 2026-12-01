@@ -531,5 +531,8 @@ class MacOSViewState implements IControlEventTarget {
 		self._closed = true; self._owner = null; self._observation = null; self._channels.clear(); return result;
 	}
 
-	public void __del__() { if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "View state destroyed before callback drain"; } }
+	public void __del__() {
+		if (!NSThread.isMainThread()) { return; }
+		if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "View state destroyed before callback drain"; }
+	}
 }

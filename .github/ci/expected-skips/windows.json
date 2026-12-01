@@ -254,7 +254,8 @@
       "id": "target-abi-ndk-bound",
       "files": [
         "tests/unit/btrc/test_target_abi_fixture.py",
-        "tests/unit/python/test_bluetooth_runtime.py"
+        "tests/unit/python/test_bluetooth_runtime.py",
+        "tests/unit/python/test_usb_runtime.py"
       ],
       "reason": "^android-(aarch64|x86_64) is NDK-bound: no toolchain for android-(aarch64|x86_64): ",
       "category": "missing-sdk",

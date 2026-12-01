@@ -145,6 +145,10 @@ class StuckView implements IMacOSView {
 
 	public void setVisible(bool visible) { self._view.setVisible(visible); }
 
+	public void setCursor(ViewCursorKind kind) { self._view.setCursor(kind); }
+
+	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
+
 	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { return self._view.onPointer(handler, owner); }
 
 	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { return self._view.onScroll(handler, owner); }

@@ -411,7 +411,13 @@ def e40_program(native_project, native_compile, gui_provider_root, sanitized, re
         manifest.read_text() + f'\n[[native.bindings]]\nmodule = "Main"\nheader = "{stem}.h"\n'
         f'language = "{language}"\nstandard = "c11"\nos = ["macos"]\n'
         f"symbols = {json.dumps(symbols)}\n"
-        f'[[native.sources]]\npath = "{stem}.m"\nlanguage = "objective-c"\nstandard = "c11"\n'
+        + (
+            'read-only-borrows = ["e40LoadObserveSurfaces.firstBackend", "e40LoadObserveSurfaces.firstAdapter", '
+            '"e40LoadObserveSurfaces.secondBackend", "e40LoadObserveSurfaces.secondAdapter"]\n'
+            if stem == "Load"
+            else ""
+        )
+        + f'[[native.sources]]\npath = "{stem}.m"\nlanguage = "objective-c"\nstandard = "c11"\n'
         '[[native.frameworks]]\nname = "QuartzCore"\nmodules = ["Main"]\nos = ["macos"]\n'
         '[[native.frameworks]]\nname = "Metal"\nmodules = ["Main"]\nos = ["macos"]\n'
         '[[native.frameworks]]\nname = "CoreGraphics"\nmodules = ["Main"]\nos = ["macos"]\n'
