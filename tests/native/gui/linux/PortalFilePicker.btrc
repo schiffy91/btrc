@@ -41,7 +41,7 @@ int main() {
 		Vector<string>? chosen = picker.chooseFile(request);
 		if (chosen != null) { printf("1 %s\n", chosen.join("|")); }
 		else { printf("2\n"); }
-		printf("pumps %d\n", host.pumps);
 	} catch (string error) { printf("exception %s\n", error); }
+	printf("pumps %d\n", host.pumps);
 	return 0;
 }

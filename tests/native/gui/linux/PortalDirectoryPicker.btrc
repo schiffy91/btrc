@@ -24,7 +24,7 @@ int main() {
 		string? chosen = picker.chooseDirectory(DirectoryPickerRequest(mode == "invalid" ? "" : mode, Environment.get("BTRC_PORTAL_INITIAL", "input folder")));
 		if (chosen != null) { printf("1 %s\n", chosen); }
 		else { printf("2\n"); }
-		printf("pumps %d\n", host.pumps);
 	} catch (string error) { printf("exception %s\n", error); }
+	printf("pumps %d\n", host.pumps);
 	return 0;
 }

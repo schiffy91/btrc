@@ -457,7 +457,6 @@ class PluralOperands {
 		if (ruleSet <= 0) { return PLURAL_OTHER; }
 		unsigned long long i = self.integerPart;
 		unsigned long long v = (unsigned long long)self.fracVisibleDigits;
-		unsigned long long w = (unsigned long long)self.fracNoZeroDigits;
 		unsigned long long f = self.fracVisible;
 		unsigned long long t = self.fracNoZero;
 		unsigned long long e = (unsigned long long)self.exponent;

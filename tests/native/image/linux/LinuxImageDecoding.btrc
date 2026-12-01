@@ -4,7 +4,6 @@
 import Library.Testing.Expect;
 import Library.Media.Image;
 import Library.Media.Image.EncodedImage;
-import Library.Media.Image.Linux.LinuxEncodedImageDecoder;
 import Library.Media.Image.PortableEncodedImageDecoder;
 import Library.Media.Image.SystemImageDecoder;
 import Library.System.Terminal.Console;
@@ -69,12 +68,11 @@ int main() {
 	Expect.isTrue(rejected.status() == ENCODED_IMAGE_DECODE_CORRUPT);
 	Expect.isTrue(!rejected.succeeded() && rejected.decodedBytes() == 0ULL && rejected.inputBytes() == 143);
 
-	/* The decoder under its own name and under the one Linux callers used. */
+	/* The decoder under its portable name and through the system contract. */
 	var portable = PortableEncodedImageDecoder().decode(pngBytes, limits);
-	var named = LinuxEncodedImageDecoder().decode(pngBytes, limits);
-	Expect.isTrue(portable.succeeded() && named.succeeded());
-	Expect.isTrue(portable.image().diff(pngImage).exact() && named.image().diff(pngImage).exact());
-	IEncodedImageDecoder contract = LinuxEncodedImageDecoder();
+	Expect.isTrue(portable.succeeded());
+	Expect.isTrue(portable.image().diff(pngImage).exact());
+	IEncodedImageDecoder contract = SystemImageDecoder();
 	Expect.isTrue(contract.decode(jpegBytes, limits).succeeded());
 	/* Display RGB from tagged linear 8-bit, untagged linear 16-bit and tagged sRGB. */
 	var linear8 = Bytes.fromHex("89504e470d0a1a0a0000000d494844520000000c000000010800000000cf8010e50000000467414d41000186a031e8965f0000001549444154789c63606014507048685870e0c187ff00151705812bfef5230000000049454e44ae426082");

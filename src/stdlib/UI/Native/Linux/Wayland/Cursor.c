@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 #endif
 #include "Cursor.h"
+#include <stdlib.h>
 #include <sys/mman.h>
 #include <unistd.h>
 

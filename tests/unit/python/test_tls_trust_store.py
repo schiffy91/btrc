@@ -32,6 +32,39 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
         if path.name.startswith("X509") or path.name in ("DER.btrc", "ECDSASignature.btrc"):
             shutil.copy(path, tmp_path / path.name)
     shutil.copytree(stdlib / "Linux", tmp_path / "Linux")
+    (tmp_path / "btrc.toml").write_text(
+        "manifest-version = 1\n\n"
+        "[package]\n"
+        'name = "tlsTrustStore"\n\n'
+        "[[native.bindings]]\n"
+        'module = "Linux.TrustFiles"\n'
+        'header = "Linux/TrustFiles.h"\n'
+        'language = "c"\n'
+        'standard = "c11"\n'
+        "symbols = [\n"
+        '\t"btrcTlsReadTrustFileOpen",\n'
+        '\t"btrcTlsReadTrustFd",\n'
+        '\t"btrcTlsCloseFd",\n'
+        '\t"btrcTlsIsDirectory",\n'
+        '\t"btrcTlsPathMissing",\n'
+        '\t"btrcTlsStatStatus",\n'
+        "]\n"
+        "read-only-borrows = [\n"
+        '\t"btrcTlsReadTrustFileOpen.path",\n'
+        '\t"btrcTlsIsDirectory.path",\n'
+        '\t"btrcTlsPathMissing.path",\n'
+        '\t"btrcTlsStatStatus.path",\n'
+        "]\n"
+        'os = ["linux"]\n\n'
+        "[[native.bindings]]\n"
+        'module = "Linux.PeerIdentity"\n'
+        'header = "Linux/PeerIdentity.h"\n'
+        'language = "c"\n'
+        'standard = "c11"\n'
+        'symbols = ["btrcTlsParseIPv6"]\n'
+        'read-only-borrows = ["btrcTlsParseIPv6.text"]\n'
+        'os = ["linux"]\n'
+    )
     source = tmp_path / "X509Trust.btrc"
     shutil.copy(ROOT / "tests/native/tls" / source.name, source)
     generated = tmp_path / "Program.c"
@@ -187,6 +220,8 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
         )
         (other_dir / (other_hash + ".0")).symlink_to(other)
 
+        certs_target = os.path.realpath("/etc/ssl/certs") if os.path.exists("/etc/ssl/certs") else "/etc/ssl/certs"
+
         def run_isolated(expected, environment):
             result = subprocess.run(
                 [
@@ -196,7 +231,7 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
                     "/",
                     "--ro-bind",
                     system_certs,
-                    "/etc/ssl/certs",
+                    certs_target,
                     "--",
                     client,
                     *selection,

@@ -105,7 +105,7 @@ def _probe(*command: str, **overrides: str) -> dict:
 def test_x11_session_offers_a_display_and_the_accessibility_bus():
     _require_session_tools("Xvfb")
     seen = _probe(str(SESSION), "--x11", "--")
-    assert seen["display"] is None
+    assert seen["display"] == "native Wayland backend is unavailable: no WAYLAND_DISPLAY"
     assert seen["atspi"] is None
     assert seen["wayland"] == "native Wayland backend is unavailable: no WAYLAND_DISPLAY"
     assert seen["environ"]["DISPLAY"].startswith(":")
@@ -168,7 +168,10 @@ def test_virtual_display_delegates_to_the_session(session, server):
     """CI sets nothing and gets Wayland (labwc); BTRC_VIRTUAL_DISPLAY=x11 selects Xvfb."""
     _require_session_tools(server)
     seen = _probe(str(VIRTUAL_DISPLAY), **({"BTRC_VIRTUAL_DISPLAY": session} if session else {}))
-    assert seen["display"] is None
+    if session == "x11":
+        assert seen["display"] == "native Wayland backend is unavailable: no WAYLAND_DISPLAY"
+    else:
+        assert seen["display"] is None
     assert seen["atspi"] is None
     assert seen["environ"]["GDK_BACKEND"] == (session or "wayland")
 

@@ -134,6 +134,7 @@ def public_case(binary, root, tmp, version, profile):
         thread = threading.Thread(target=serve, daemon=True)
         thread.start()
         public_mode = "ok" if alert is None else "reject"
+        hosts_target = os.path.realpath("/etc/hosts") if os.path.exists("/etc/hosts") else "/etc/hosts"
         run = subprocess.run(
             [
                 "bwrap",
@@ -142,7 +143,7 @@ def public_case(binary, root, tmp, version, profile):
                 "/",
                 "--ro-bind",
                 hosts,
-                "/etc/hosts",
+                hosts_target,
                 "--setenv",
                 "PATH",
                 "/no-curl",

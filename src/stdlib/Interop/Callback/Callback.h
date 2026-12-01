@@ -1,13 +1,13 @@
 #ifndef BTRC_STDLIB_INTEROP_CALLBACK_H
 #define BTRC_STDLIB_INTEROP_CALLBACK_H
 
-#include <stdint.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
 typedef struct BtrcCallbackThread {
-	uint64_t lo;
-	uint64_t hi;
+	unsigned long long lo;
+	unsigned long long hi;
 } BtrcCallbackThread;
 
 typedef struct BtrcCallbackMutex BtrcCallbackMutex;
@@ -19,7 +19,7 @@ typedef struct BtrcCallbackMutex BtrcCallbackMutex;
 #include <windows.h>
 
 static inline BtrcCallbackThread btrcCallbackCurrentThread(void) {
-	BtrcCallbackThread out = {(uint64_t)GetCurrentThreadId(), 0u};
+	BtrcCallbackThread out = {(unsigned long long)GetCurrentThreadId(), 0ULL};
 	return out;
 }
 
@@ -28,8 +28,11 @@ static inline int btrcCallbackThreadsEqual(BtrcCallbackThread a, BtrcCallbackThr
 }
 
 static inline BtrcCallbackMutex* btrcCallbackMutexCreate(void) {
-	SRWLOCK* lock = (SRWLOCK*)calloc(1, sizeof(SRWLOCK));
-	if (lock != NULL) { InitializeSRWLock(lock); }
+	SRWLOCK* lock = (SRWLOCK*)malloc(sizeof(SRWLOCK));
+	if (lock != NULL) {
+		memset(lock, 0, sizeof(SRWLOCK));
+		InitializeSRWLock(lock);
+	}
 	return (BtrcCallbackMutex*)lock;
 }
 
@@ -58,25 +61,32 @@ static inline void btrcCallbackSleepMicros(unsigned int micros) {
 #include <sched.h>
 #include <time.h>
 
+static inline void btrcCallbackCopyBytes(void* dst, const void* src, size_t n) {
+	unsigned char* out = (unsigned char*)dst;
+	const unsigned char* in = (const unsigned char*)src;
+	for (size_t i = 0; i < n; i++) { out[i] = in[i]; }
+}
+
 static inline BtrcCallbackThread btrcCallbackCurrentThread(void) {
-	BtrcCallbackThread out = {0u, 0u};
+	BtrcCallbackThread out = {0ULL, 0ULL};
 	pthread_t self = pthread_self();
 	_Static_assert(sizeof(pthread_t) <= sizeof(out), "pthread_t exceeds BtrcCallbackThread");
-	memcpy(&out, &self, sizeof(self));
+	btrcCallbackCopyBytes(&out, &self, sizeof(self));
 	return out;
 }
 
 static inline int btrcCallbackThreadsEqual(BtrcCallbackThread a, BtrcCallbackThread b) {
 	pthread_t pa;
 	pthread_t pb;
-	memcpy(&pa, &a, sizeof(pa));
-	memcpy(&pb, &b, sizeof(pb));
+	btrcCallbackCopyBytes(&pa, &a, sizeof(pa));
+	btrcCallbackCopyBytes(&pb, &b, sizeof(pb));
 	return pthread_equal(pa, pb) != 0 ? 1 : 0;
 }
 
 static inline BtrcCallbackMutex* btrcCallbackMutexCreate(void) {
-	pthread_mutex_t* lock = (pthread_mutex_t*)calloc(1, sizeof(pthread_mutex_t));
+	pthread_mutex_t* lock = (pthread_mutex_t*)malloc(sizeof(pthread_mutex_t));
 	if (lock == NULL) { return NULL; }
+	memset(lock, 0, sizeof(pthread_mutex_t));
 	if (pthread_mutex_init(lock, NULL) != 0) {
 		free(lock);
 		return NULL;

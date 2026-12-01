@@ -78,7 +78,7 @@ def run_case(program, mode, env, peer_python):
             assert lines[0] == expected, (mode, result.stdout)
         if peer and mode != "old":
             assert next_line(peer.stdout) == b"opened"
-            assert int(lines[-1].split()[1]) > 0
+            assert lines[-1].startswith("pumps ") and int(lines[-1].split()[1]) > 0, (mode, result.stdout)
         if mode == "quit":
             assert next_line(peer.stdout) == b"closed"
     finally:
@@ -177,7 +177,7 @@ def run_file_case(program, mode, env, peer_python):
             assert lines[0] == expected, (mode, result.stdout)
         if peer and mode != "old-dir":
             assert next_line(peer.stdout) == b"opened"
-            assert int(lines[-1].split()[1]) > 0
+            assert lines[-1].startswith("pumps ") and int(lines[-1].split()[1]) > 0, (mode, result.stdout)
     finally:
         if peer:
             peer.terminate()

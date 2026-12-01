@@ -95,7 +95,7 @@ class DBusMalformed {
 	class DBusMessage? parseExact(Bytes wire, int length) {
 		unsigned char* exact = (unsigned char*)malloc(length > 0 ? (size_t)length : (size_t)1);
 		if (exact == null) { throw "out of memory"; }
-		if (length > 0) { memcpy(exact, wire.data, (size_t)length); }
+		for (int i = 0; i < length; i++) { exact[i] = (unsigned char)wire.get(i); }
 		DBusMessage? parsed = DBusMessage.parse(exact, length);
 		free(exact);
 		return parsed;
@@ -263,7 +263,7 @@ class DBusMalformed {
 		/* The fixed header. */
 		Frame fine = DBusMalformed.callFields(false, "");
 		Bytes good = Frame.message(1, 1u, fine, Frame(false));
-		Expect.isTrue(DBusMalformed.accepted(good) && DBusMessage.frameLength((const unsigned char*)good.data, good.length) == good.length);
+		Expect.isTrue(DBusMalformed.accepted(good) && DBusMessage.frameLength((const unsigned char*)good.rawPointer(), good.length) == good.length);
 		Vector<int> patches = [0, 120, 0, 98, 1, 0, 3, 0, 3, 2];
 		for (int index = 0; index < 5; index++) {
 			Bytes bad = good.slice(0, good.length);
@@ -284,16 +284,16 @@ class DBusMalformed {
 				bad.set(at, way == 0 ? 255 : (way == 1 ? bad.get(at) + 1 : (way == 2 ? bad.get(at) + 8 : bad.get(at))));
 				bad.set(at + 3, way == 0 ? 255 : (way == 3 ? 127 : 0));
 				Expect.isTrue(!DBusMalformed.accepted(bad));
-				Expect.isTrue(at == 12 || DBusMessage.frameLength((const unsigned char*)bad.data, 16) != bad.length);
+				Expect.isTrue(at == 12 || DBusMessage.frameLength((const unsigned char*)bad.rawPointer(), 16) != bad.length);
 			}
 		}
 		Frame huge = Frame(false);
 		huge.byte((int)'l').byte(1).byte(0).byte(1).u32(134217729u).u32(1u).u32(0u);
-		Expect.isTrue(DBusMessage.frameLength((const unsigned char*)huge.bytes.data, 16) == -1);
+		Expect.isTrue(DBusMessage.frameLength((const unsigned char*)huge.bytes.rawPointer(), 16) == -1);
 		Frame most = Frame(false);
 		most.byte((int)'l').byte(1).byte(0).byte(1).u32(134217728u - 16u).u32(1u).u32(0u);
-		Expect.isTrue(DBusMessage.frameLength((const unsigned char*)most.bytes.data, 16) == 134217728);
-		Expect.isTrue(DBusMessage.frameLength((const unsigned char*)most.bytes.data, 15) == -1);
+		Expect.isTrue(DBusMessage.frameLength((const unsigned char*)most.bytes.rawPointer(), 16) == 134217728);
+		Expect.isTrue(DBusMessage.frameLength((const unsigned char*)most.bytes.rawPointer(), 15) == -1);
 
 		/* Each kind of message needs its fields. */
 		Frame fields = Frame(false);

@@ -1,6 +1,6 @@
 
 #if defined(__linux__) && !defined(__ANDROID__)
-import embedded.EmbeddedWeb;
+import Library.UI.Native.WebView.EmbeddedWeb;
 #endif
 
 import ./Buttons.btrc;

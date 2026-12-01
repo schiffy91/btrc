@@ -2052,9 +2052,9 @@ def test_activation_failure_releases_native_operation_guard(semantic_btrcc: Path
     probe.write_text(
         "#include <pthread.h>\n"
         "static int initialized = 0;\nstatic int disposed = 0;\n"
-        "static int tracked_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attributes) {\n"
+        "static inline int tracked_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attributes) {\n"
         " int result = pthread_mutex_init(mutex, attributes); if (!result) ++initialized; return result;\n}\n"
-        "static int tracked_destroy(pthread_mutex_t *mutex) {\n"
+        "static inline int tracked_destroy(pthread_mutex_t *mutex) {\n"
         " int result = pthread_mutex_destroy(mutex); if (!result) ++disposed; return result;\n}\n"
         "int operationGuardCount(void) { return initialized - disposed; }\n"
         "#define pthread_mutex_init tracked_init\n#define pthread_mutex_destroy tracked_destroy\n"
@@ -2294,6 +2294,18 @@ _GLIBC_STUB_HEADERS = {
         "int pthread_mutex_lock(pthread_mutex_t *mutex);\nint pthread_mutex_unlock(pthread_mutex_t *mutex);\n"
     ),
     "sched.h": "int sched_yield(void);\n",
+    "stdint.h": "typedef unsigned long long uint64_t;\n",
+    "stdlib.h": (
+        "#include <stddef.h>\n"
+        "void *malloc(size_t size);\n"
+        "void *calloc(size_t nmemb, size_t size);\n"
+        "void free(void *ptr);\n"
+    ),
+    "string.h": (
+        "#include <stddef.h>\n"
+        "void *memset(void *s, int c, size_t n);\n"
+        "void *memcpy(void *dst, const void *src, size_t n);\n"
+    ),
     "time.h": (
         "#include <stddef.h>\ntypedef long int time_t;\nstruct timespec { time_t tv_sec; long int tv_nsec; };\n"
         "#if defined(_GNU_SOURCE) || (defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 199309L)\n"

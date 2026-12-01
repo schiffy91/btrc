@@ -15,7 +15,6 @@ import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.unit.python.native_import_fixtures import apple_environment
-from tests.unit.python.test_network_runtime import _compile as compile_c
 from tests.unit.python.test_network_runtime import _transpile
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -30,8 +29,16 @@ def _require_host() -> None:
 
 
 def _compile(c_compiler: str, generated: Path, executable: Path, *, sanitized: bool = False) -> None:
+    flags = ("-fsanitize=address,undefined", "-fno-sanitize-recover=all") if sanitized else ()
     if sys.platform != "darwin":
-        compile_c(c_compiler, generated, executable, sanitized=sanitized)
+        NativePlanBuilder().build(
+            plan_path=generated.with_suffix(".json"),
+            generated_c=generated,
+            output=executable,
+            cc=c_compiler,
+            compile_flags=flags,
+            link_flags=flags,
+        )
         return
 
     def run(command, **options):
@@ -41,7 +48,6 @@ def _compile(c_compiler: str, generated: Path, executable: Path, *, sanitized: b
         environment = apple_environment() if driver == "/usr/bin/clang" else os.environ
         return subprocess.run([driver, *command[1:]], env=environment, **options)
 
-    flags = ("-fsanitize=address,undefined", "-fno-sanitize-recover=all") if sanitized else ()
     NativePlanBuilder(runner=run).build(
         plan_path=generated.with_suffix(".json"),
         generated_c=generated,

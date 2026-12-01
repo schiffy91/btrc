@@ -213,7 +213,7 @@ def test_automatic_key_update(tmp_path, request, compiler, local_server):
     def accelerate(stdlib):
         # Reserve the second application record for rekeying in this disposable
         # copy. Keep the production AEAD hard limit and all keys/nonces intact.
-        path = stdlib / "TLS/TLS13Records.btrc"
+        path = stdlib / "Net/TLS/TLS13Records.btrc"
         source = path.read_text()
         threshold = "self.sequence >= TLS13_RECORD_LIMIT - 1ULL"
         assert source.count(threshold) == 1

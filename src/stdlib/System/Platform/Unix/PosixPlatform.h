@@ -1,6 +1,10 @@
 #ifndef BTRC_SYSTEM_PLATFORM_POSIX_H
 #define BTRC_SYSTEM_PLATFORM_POSIX_H
 
+#if !defined(_WIN32) && !defined(_GNU_SOURCE) && !defined(_POSIX_C_SOURCE) && !defined(_DEFAULT_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -8,6 +12,15 @@
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#if defined(__linux__)
+/* When <stdlib.h> or <unistd.h> was included earlier under strict -std=c11
+ * before any POSIX/GNU feature macro (e.g. via -include), glibc omits these
+ * declarations even if _DEFAULT_SOURCE is defined later. */
+extern int gethostname(char *name, size_t len);
+extern ssize_t readlink(const char *pathname, char *buf, size_t bufsiz);
+extern int setenv(const char *name, const char *value, int overwrite);
+extern int unsetenv(const char *name);
+#endif
 #if defined(__APPLE__)
 #include <crt_externs.h>
 #include <stdint.h>
@@ -56,7 +69,14 @@ static inline char *btrcPosixCurrentDirectory(void) {
 
 static inline char *btrcPosixProgramName(void) {
 #if defined(__linux__)
-	int fd = open("/proc/self/cmdline", O_RDONLY | O_CLOEXEC);
+	int openFlags = O_RDONLY;
+#ifdef O_CLOEXEC
+	openFlags |= O_CLOEXEC;
+#endif
+	int fd = open("/proc/self/cmdline", openFlags);
+#ifndef O_CLOEXEC
+	if (fd >= 0) { (void)fcntl(fd, F_SETFD, FD_CLOEXEC); }
+#endif
 	if (fd >= 0) {
 		int capacity = 256;
 		int length = 0;

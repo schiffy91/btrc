@@ -11,6 +11,10 @@
 #ifndef BTRC_TEST_GPU_CUDA_HARNESS_H
 #define BTRC_TEST_GPU_CUDA_HARNESS_H
 
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "CudaBackend.h"
 
 #include <dlfcn.h>
