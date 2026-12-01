@@ -112,9 +112,10 @@ does not establish the MSVC GPU ABI route, and linking a probe does not establis
 usable GPU adapter or platform GUI implementation.
 
 At revision `957126d6`, [hosted run 37560567746](https://github.com/schiffy91/btrc/actions/runs/37560567746)
-passed the Linux cross-build and the native ARM64 MSVC/wgpu probe: Visual Studio
+passed the Linux cross-build and the historical ARM64 MSVC GPU probe (later
+superseded by `vulkan_link_smoke.c`): Visual Studio
 18.10.12217.157, MSVC 19.51.36260, SDK 10.0.26100.0, Clang 22.1.8, strict-C11
-hello, wgpu instance creation and adapter callback (adapter present). These are
+hello, GPU instance creation and adapter callback (adapter present). These are
 stand-in execution results, not GUI/rendering or physical GPU qualification.
 
 The native Python tooling suite passed 22/23 tests. Its missing-executable
@@ -124,7 +125,7 @@ The failed tooling step prevented native compiler/bootstrap execution, which
 remains unqualified until a new complete run passes.
 
 At `bd36d38b`, [run 37564453309](https://github.com/schiffy91/btrc/actions/runs/37564453309)
-passed the repaired tooling, Linux cross-build and MSVC/wgpu probe. Native
+passed the repaired tooling, Linux cross-build and MSVC GPU probe. Native
 Python transpilation succeeded, but Zig's native C build exited with
 `0xC0000005` and no stderr, before a native btrcc executable or bootstrap was
 produced. The Linux and Windows generated C files were byte-identical
@@ -137,7 +138,7 @@ events under a separate 20-second bound. Partial diagnostics and diagnostic
 failures cannot replace the original error or produce a passing report.
 
 At `347dca91`, [run 37567934632](https://github.com/schiffy91/btrc/actions/runs/37567934632)
-again passed the cross-build, native tooling and MSVC/wgpu checks. The native
+again passed the cross-build, native tooling and MSVC GPU checks. The native
 C build reached its unchanged 3,600-second deadline; no native btrcc execution
 or bootstrap occurred. Its generated C has the same hash above. Partial stderr
 contains one compiler-runtime archive command and does not identify the stalled
@@ -172,7 +173,7 @@ compiler/bootstrap lane must pass on the new revision.
 
 At `7cb3770b`, [run 37581720184](https://github.com/schiffy91/btrc/actions/runs/37581720184)
 passed all 31 native Python tooling tests, the deadline/PowerShell probes, and
-the native MSVC/wgpu lane. Capture disposal no longer blocked these checks.
+the native MSVC GPU lane. Capture disposal no longer blocked these checks.
 The GNU-route C build again exited with `0xC0000005`, with empty stderr despite
 `-v`; native btrcc execution and bootstrap did not run. The generated C hash is
 unchanged. The retained host report is now valid: roughly 12.8 GiB physical
@@ -189,7 +190,7 @@ stdio failure from one requiring the generated compiler input; it neither
 substitutes for bootstrap nor changes the compiler pin, flags or deadlines.
 
 At `f2476cc2`, [run 37584587972](https://github.com/schiffy91/btrc/actions/runs/37584587972)
-passed both version probes, 34 native Python tests and the separate MSVC/wgpu
+passed both version probes, 34 native Python tests and the separate MSVC GPU
 lane. The tiny C build exited with `0xC0000005` in 0.158 seconds and emitted no
 stderr, before compiler transpilation. The large generated input is therefore
 not required to reproduce the failure. Native GNU-route compilation and

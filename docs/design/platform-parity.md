@@ -270,7 +270,8 @@ Exit: all dependencies in the chosen product closure build for every required
 ABI and pass their existing package tests via both frontends.
 
 - Cross-build/pin SQLite, libyaml, zlib, miniz, pugixml, vgmstream and its selected
-  codecs, PSARC/Sloppak consumers, wgpu-native, image and font dependencies.
+  codecs, PSARC/Sloppak consumers, image and font dependencies (the GPU layer
+  uses first-party Metal, Vulkan, and CUDA drivers with no third-party GPU library).
   Record actual features, transitive libraries and disabled upstream options;
   do not drop a decoder/format from the parity denominator to get a build.
 - Test database schema migrations/locking, archive traversal/limits, invalid
@@ -344,7 +345,7 @@ parity additionally requires P5–P7; emulated x64 is supplementary on ARM.
    when the provider cannot prove release. Start with WASAPI; ASIO is an
    additional backend only if the existing product's qualified hardware needs
    it. [WASAPI source](https://learn.microsoft.com/en-us/windows/win32/coreaudio/wasapi).
-3. Reuse the GPU runtime's Windows paths; prove the pinned WebGPU backend,
+3. Reuse the GPU runtime's Windows paths; prove the native Vulkan backend,
    HWND surfaces, resize/DPI, async readback, device loss, compute and packaged
    shader/assets. Keep image/font decoding and text metrics consistent with
    the portable interfaces; layout must work at 100%, 150% and 200% scale.
@@ -467,8 +468,8 @@ and minimum/current supported OS coverage.
    free of allocations, blocking and JNI/UI work. Qualify audio focus,
    permission, route change, interruption and permitted background playback.
    [Android low-latency guidance](https://developer.android.com/games/sdk/oboe/low-latency-audio).
-2. Build the pinned WebGPU backend for the selected Android ABIs and native
-   surface, beginning with Vulkan where supported. Define capability failure
+2. Build the native Vulkan GPU backend for the selected Android ABIs and native
+   surface. Define capability failure
    for devices lacking required GPU features; an alternate backend needs the
    same tests. Exercise surface replacement, app pause/resume, orientation,
    memory pressure, driver/device loss, compute and readback.
@@ -659,7 +660,7 @@ one structured compiler pipeline and platform-selected providers throughout.
 
 P0 steps 3 and 4 are recorded in their own files. The toolchain matrix
 ([platform-toolchain-matrix.md](platform-toolchain-matrix.md)) pins every
-slice's OS floor, SDK, toolchain, wgpu-native archive and FreeType version
+slice's OS floor, SDK, toolchain, native GPU driver target and FreeType version
 with sources; Xcode is pinned by build number (27B52). The device registry
 ([../qualification/devices.toml](../qualification/devices.toml)) maps every
 physical gate to a device or an unavailable record. The desktop-only

@@ -45,7 +45,7 @@ not quit shared services while another survives (E16).
 | IWindow | Top-level HWND, per-monitor DPI awareness v2 established before creating windows | Move/resize/scale, activation and independent close; logical-to-device bounds recorded |
 | ITextField / IButton | Unicode EDIT/BUTTON controls with a ComCtl32 v6 activation context/manifest | Native focus and editing; one queued button action; setter-generated notifications suppressed |
 | IScrollView | Owned viewport/content HWND hierarchy with two-axis offsets | Child clipping and input coordinates after scroll and DPI changes |
-| IGPUView | Child HWND passed to the Windows WebGPU surface provider | Presented frame plus native editor/button overlap, hit testing and clipping |
+| IGPUView | Child HWND passed via `BtrcGpuSurfaceSource` (`WIN32`) to `Library.GPU` (Vulkan `VK_KHR_win32_surface`) | Presented frame plus native editor/button overlap, hit testing and clipping |
 
 The activation context belongs to the application construction owner and stays
 valid through native control creation; failure unwinds it without publishing a
@@ -114,7 +114,7 @@ hosted display remains stand-in evidence.
 | Target identity, ABI, SDK selection and safe provider imports | `platforms-p1-target-spec` (CL-P1-06), `platforms-p1-hosted-abi-targets`, `platforms-p1-native-import-targets`, `platforms-p1-native-plan-toolchain`, `platforms-p1-provider-filters` (CL-P1-14), `platforms-p1-cache-identity` (CL-P1-15); Stage 24 exit |
 | Executable Windows provider-test host | `platforms-p1-host-windows` (CX-P1-07); ARM64 tooling is `tooling-windows-ci-arm64-llvm` (CX-P1-03) |
 | Checked native callbacks and UIA | `platforms-interop-function-table-calls` (CL-P2-06), `platforms-w1-win32-com-imports` (CL-P2-10) |
-| WebGPU archives and compatible link route | `tooling-cross-gpu-deps` (CX-P2-25, CL-P2-29), `platforms-w1-toolchain-abi-route` |
+| Native Vulkan GPU driver and compatible link route | `tooling-cross-gpu-deps` (CX-P2-25, CL-P2-29), `platforms-w1-toolchain-abi-route` |
 | Shared fixture and approved portable contracts | `ui-1-shell-fixture` (CX-UIA-09); `ui-2-contract-review` / `ui-3-contract-input` for whichever surface has landed |
 
 Requested capabilities are already assigned, not newly discovered compiler
@@ -139,7 +139,7 @@ is a checked stored `SetWindowSubclass` registration.
 | DPI | `SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)` before the first window (a process that chose another awareness is refused); logical points scale by the window's own DPI; WM_DPICHANGED applies the suggested frame. |
 | Common Controls 6 | An activation context from the comctl32 v6 manifest that `shell32.dll` carries (resource 124) stays active on the UI thread for the application's lifetime; EDIT's cue banner (`EM_SETCUEBANNER`, v6 only) is the check. |
 | Views | Top-level `BtrcWindow`; `BtrcView` containers; a scroll view whose viewport (`WS_VSCROLL`) clips a document container; Unicode EDIT, BUTTON and STATIC. Detached views are parked under a hidden popup the application owns. |
-| GPU child | A `BtrcView` child HWND with its own WebGPU instance, surface (`WGPUSurfaceSourceWindowsHWND`) and device, as on macOS. Library.GPU's WebGPU binding reaches Windows through per-architecture pkg-config records naming wgpu-native v27.0.4.0's pinned prebuilt DLL: the MinGW import library on x64, the MSVC build's import library on ARM64 (the only ARM64 asset), so each program keeps its own C runtime. |
+| GPU child | A `BtrcView` child HWND handing a borrowed `BtrcGpuSurfaceSource` (`WIN32`: `HINSTANCE` and `HWND`, via `Windows/Win32Surface.c`) to `Library.GPU`'s native Vulkan driver (`VK_KHR_win32_surface`), as on macOS and Linux. Vulkan loads `vulkan-1.dll` at run time; no third-party GPU archive or import library is linked. |
 | UI Automation | A separate COM client process (`probes/windows/UIAutomationProbe.btrc`, through each compiler) reads the control-view tree with checked Library.Interop.COM claims while the shell's probe pumps messages. |
 
 Every other portable operation throws `unsupported: <operation> is not

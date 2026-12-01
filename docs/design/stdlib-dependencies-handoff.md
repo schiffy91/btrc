@@ -1,7 +1,9 @@
 # Handoff: a first-party standard library
 
 Goal (owner, 2026-11-23): the standard library uses only first-party code and
-APIs each target OS supplies. wgpu-native is the only third-party exception.
+APIs each target OS supplies. The earlier third-party GPU exception was removed
+when the native Metal, Vulkan, and CUDA drivers replaced it, so the standard
+library now carries no third-party exception.
 Every replacement is proven on its targets, and CI names the module, target
 and dependency whenever another third-party requirement appears. Land verified
 changes incrementally on `main`.

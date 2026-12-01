@@ -1,8 +1,7 @@
 # Native GPU: frozen interfaces for Checkpoint 3
 
-Status: **frozen interface specification**. Slices 3A to 3F implement against
-this document and do not renegotiate it with each other. A change goes through
-the "Decisions" section first.
+Status: **implemented specification (amendments A1 to A6 folded; Slices 3A through 3F complete in source)**.
+Slices 3A to 3F landed on `main` against this specification and amendments A1 to A6, which are now folded into the sections and "Decisions" table below. Slice 3F-b removed `wgpu-native`, `src/stdlib/GPU/Wgpu/`, `WebGPU.btrc`, and `WebGPUCompat.c` in `6db468f23`, leaving `WgslEmitter` behind `--gpu-target wgsl`. Remaining hardware qualification and E40 presented-frame trials are tracked in `PLAN.md`.
 
 Three files committed with this document are normative where they overlap it,
 because they are the declarations the slices compile against:
@@ -11,8 +10,7 @@ because they are the declarations the slices compile against:
 - `src/compiler/python/ir/nodes.py`, the `IRGpu*` records (section 3).
 - `src/compiler/btrc/ir/Model.btrc`, the same records in btrc spelling.
 
-`grammar.ebnf` and `ast.asdl` are not changed yet. Slice 3A lands the
-productions of section 2 together with both parsers.
+`grammar.ebnf` and `ast.asdl` carry the productions of section 2 (including `@specialize` from A6) in both parsers.
 
 ## 1. Shape of the system
 
@@ -1181,6 +1179,22 @@ barrier, a layout or a "compute pass".
 | Vulkan | Track the layout of every texture subresource and the last access of every buffer and texture per batch and across batches; emit the pipeline barrier before a command whose access conflicts with the previous one. Two consecutive commands that only read a resource need none. |
 | CUDA | Commands run in order on one stream, which serializes them. `SHARED` buffers are synchronized as the header states. |
 
+**Vulkan render-pass subpass draw ordering.** `bvk_render_pass`
+(`src/stdlib/GPU/Vulkan/VulkanDriver.c`) creates a single-subpass `VkRenderPass`
+with no subpass self-dependency (`subpassCount = 1`, `dependencyCount = 0`).
+Because Vulkan does not allow general `vkCmdPipelineBarrier` calls inside a
+render pass without a subpass self-dependency, `bvk_encode_render_begin`
+(`src/stdlib/GPU/Vulkan/VulkanBatch.h`) scans all attachments, draw bindings,
+and vertex, index, and indirect buffers in the pass ahead of time and flushes
+their layout transitions and memory barriers before `vkCmdBeginRenderPass`.
+Within one render pass, consecutive draws preserve Vulkan rasterization order
+for color and depth-stencil attachment operations (blending, depth, and stencil
+tests). Storage-buffer and storage-texture writes from one draw are not
+synchronized against reads or writes by a later draw in the same render pass.
+Callers that require write-to-read or write-to-write visibility on a storage
+resource between draws must end the render pass and begin a new one, or move
+the write into a compute dispatch outside the pass.
+
 ### 5.5 Waiting
 
 Every wait takes a time limit in nanoseconds on a monotonic clock. Running out
@@ -2121,27 +2135,34 @@ editing the file. Merge order: 3A and 3B first (either order), then 3C, 3D and
   `Safetensors.btrc`, `GGUF.btrc`.
 - Tests: section 9.5. Inventory: Python +1, btrc +1.
 
-**3F: GUI migration and `wgpu-native` removal.**
+**3F: GUI migration and `wgpu-native` removal (done; split into 3F-a and 3F-b under A4).**
 
-- Rewrites: `src/stdlib/UI/Native/ImageGrid.btrc` and
-  `Shim/ShimPainter.btrc` (inline WGSL to `@gpu vertex` and `@gpu pixel`
-  functions with settings structs).
-- Edits: `IGPUView.btrc` (`createProgram` becomes `createPipeline`),
-  `ImageGallery.btrc`, `ImageTileCache.btrc`, `MacOS/MacOSGPUSurface.btrc`,
-  `MacOS/MacOSGPUView.btrc`, `IOS/UIKitSurface.c`, `Shim/ShimSurface.h`,
-  `Shim/ShimGPUSurface.btrc`, `Shim/ShimGPUView.btrc`, `Shim/ShimWindow.btrc`,
-  `Shim/ShimView.btrc`, `Shim/DialogPump.btrc`, `Linux/Wayland/Surface.c`,
-  `Android/AndroidSurface.c`, `Windows/Win32Surface.c`, `UI/Native/btrc.toml`,
-  `UI/Native/README.md`; `flake.nix` (the `btrc-gpu` and `wgpu-native`
-  packages, `GPU_CFLAGS`, `GPU_LDFLAGS` and the lavapipe variables that exist
-  for `wgpu-native`), `nix/containerfile.nix`, `Makefile`; `tests/stdlib-dependencies.toml`
-  (the `wgpu-native` exception is removed and the stdlib has none);
-  `.github/**`.
-- Deletes: `UI/Native/MacOS/WebGPUSurface.btrc`, `WebGPUSurface.h`,
-  `Linux/Wayland/GPUWire.c` (it exists to feed `wgpu-native` a proxied
-  display), `nix/wgpu-native-prebuilt.nix`,
-  `tests/targets/windows_toolchain/wgpu_link_smoke.c`,
-  `tests/native/gpu/webgpu.h`.
+Amendments A1 through A5 sequenced the transition so `main` stayed buildable while UI consumers migrated: during intermediate integration before 3F-b, `wgpu-native` stayed temporarily behind a `GPU/Wgpu/` driver backend consuming WGSL payloads from `IRGpuModule` (A1), and the legacy WGSL-string classes stayed compiling until their last in-tree UI users were ported (A3). Before 3F-b deleted `wgpu-native`, `btrsmith` golden frames were captured on M1 Max (A5).
+
+- **3F-a (done):** ported `src/stdlib/UI/Native/ImageGrid.btrc` and
+  `Shim/ShimPainter.btrc` from inline WGSL to `@gpu vertex` and `@gpu pixel`
+  functions with settings structs; updated `IGPUView.btrc` (`createProgram` to
+  `createPipeline`), `ImageGallery.btrc`, `ImageTileCache.btrc`,
+  `MacOS/MacOSGPUSurface.btrc`, `MacOS/MacOSGPUView.btrc`,
+  `IOS/UIKitSurface.c`, `Shim/ShimSurface.h`, `Shim/ShimGPUSurface.btrc`,
+  `Shim/ShimGPUView.btrc`, `Shim/ShimWindow.btrc`, `Shim/ShimView.btrc`,
+  `Shim/DialogPump.btrc`, `Linux/Wayland/Surface.c`, `Android/AndroidSurface.c`,
+  `Windows/Win32Surface.c`, `UI/Native/btrc.toml`, and `UI/Native/README.md`;
+  deleted the legacy WGSL-string classes (`GPUProgram.btrc`,
+  `GPUComputeProgram.btrc`, `GPUUniformBuffer.btrc`, `GPUStorageBuffer.btrc`,
+  `GPUImageTexture.btrc`, `GPUOffscreenTarget.btrc`, `GPUCompletionPump.btrc`).
+- **3F-b (done in `6db468f23`):** deleted `src/stdlib/GPU/Wgpu/`,
+  `WebGPU.btrc`, `WebGPUCompat.c`, `WebGPUImports.h`,
+  `UI/Native/MacOS/WebGPUSurface.btrc`, `WebGPUSurface.h`,
+  `Linux/Wayland/GPUWire.c`, `nix/wgpu-native-prebuilt.nix`,
+  `tests/targets/windows_toolchain/wgpu_link_smoke.c`, and
+  `tests/native/gpu/webgpu.h`; flipped Linux, Windows, and Android platform
+  defaults to `vulkan` in `src/language/gpu.toml` (A2); removed `wgpu-native`
+  packages and flags from `flake.nix`, `nix/containerfile.nix`, `Makefile`,
+  `tests/stdlib-dependencies.toml`, and `.github/**`; retained `WgslEmitter`
+  behind `--gpu-target wgsl`; added `tests/unit/python/test_no_wgpu_native.py`.
+  Remaining hardware qualification and E40 presented-frame trials are tracked
+  in `PLAN.md`.
 - Tests: section 9.6. Inventory: none.
 
 ### 8.3 Structure inventory
@@ -2313,13 +2334,13 @@ defensible and changing it later is expensive.
 | 13 | "Typed SSA" means single-assignment values plus explicit local slots, in a flat instruction list with structured regions and pre-assigned labels. No phi nodes, no loop continuing section. | Text emitters need no out-of-SSA pass, SPIR-V needs only `OpVariable` and the given labels, and both IR models are plain records, so the dump can be identical across compilers. |
 | 14 | Payloads and binding slots are per entry; stages get separate descriptor sets; a pipeline's stages are matched by an interface hash. | A vertex and a pixel entry can come from different packages and be paired later without re-emitting either. |
 | 15 | Shader text is embedded as byte arrays, not string literals. | Strict C11 guarantees only 4095 characters per literal and `-pedantic-errors` enforces it. |
-| 16 | **Amended (A2).** `--gpu-target auto` embeds SPIR-V on Linux, Windows and Android after the native cutover. | Request `--gpu-target ptx` for CUDA, or `--gpu-target spirv,ptx` to ship both payloads. |
+| 16 | **Amended (A2).** Platform default backends are data in `src/language/gpu.toml` (`metal` on macOS/iOS, `vulkan` on Linux/Windows/Android after 3F-b, CUDA opt-in). `--gpu-target auto` embeds `msl` on Apple targets and `spirv` on Linux, Windows, and Android. | Request `--gpu-target ptx` for CUDA, or `--gpu-target spirv,ptx` to ship both payloads. |
 | 17 | The SPIR-V emitter negates clip-space y; the driver uses a positive viewport. | The plan assigns normalization to emitters, and it keeps the driver's viewport, scissor and winding mapping identical across backends. A negative viewport height in the driver is the usual alternative. |
 | 18 | One driver header; the front is the only validator; one translation unit per backend; a static table per platform; CUDA only on request (`preferCompute`, an explicit backend, or `BTRC_GPU_BACKEND`). | Backends stay thin and a wrong argument has one message. Weak symbols and constructor registration are not strict C11. |
 | 19 | Errors are caller-owned out-records; every wait is bounded by monotonic time and reports a timeout distinctly; `device_open` requests adapter maxima. Public waits default to 30 s. | Required by the profiling of photo-editor: pump-count waits expired under load, and default limits capped 2D textures at 8192. |
 | 20 | Devices are not bound to their creating thread. | Metal is thread-safe, Vulkan is externally synchronized, and the CUDA driver pushes its context per call. The old affinity came from `wgpu-native`'s callback pump. |
-| 21 | The WGSL-string classes are removed with no shim, in 3B, together with `WebGPU.btrc` (the plan removes those files in 3F). | Nothing can compile WGSL once `wgpu-native` is gone, and nothing in the rewritten package can import the binding. Section 6.4 lists what survives. |
-| 22 | `Library.UI.Native` only hands over a `BtrcGpuSurfaceSource`; every UI file is 3F's, and 3C and 3D never edit the UI package (the plan has them wire surfaces). | It removes the only file overlap between the backend slices and the GUI slice. |
+| 21 | **Amended (A1, A3, A4).** Legacy WGSL-string classes stayed compiling over a temporary `GPU/Wgpu/` driver backend through 3B, were deleted in 3F-a once in-tree UI users were ported, and `GPU/Wgpu/`, `WebGPU.btrc`, `WebGPUCompat.c`, and `wgpu-native` were deleted in 3F-b (`6db468f23`). | Keeping the temporary bridge kept `main` buildable while UI consumers migrated; once 3F-a finished, 3F-b removed the third-party dependency cleanly while retaining `WgslEmitter` behind `--gpu-target wgsl`. Section 6.4 lists what survives. |
+| 22 | **Amended (A4, A5).** `Library.UI.Native` only hands over a `BtrcGpuSurfaceSource`; every UI file belonged to 3F (split into 3F-a for UI migration and 3F-b for `wgpu-native` removal, preceded by M1 Max `btrsmith` golden captures under A5). | It removed file overlap between backend slices and the GUI slice and kept visual regression baselines in place before the cutover. |
 | 23 | Built-in types, functions, formats, reserved words and backend spellings are one shared spec, `src/language/gpu.toml`. | Two compilers and four emitters would otherwise each hold a table. |
 | 24 | **challenge.** Vulkan's headers are vendored from Khronos under `src/stdlib/GPU/Vulkan/khronos/`; CUDA's entry points are declared by hand. | The plan wants no SDK dependency at compile time. Khronos's headers are Apache-2.0 OR MIT. This is third-party text in the stdlib tree, which the dependency check must be taught to allow as declarations of an OS interface. |
 | 25 | `Tensor` is not generic; a typed call accepts an `IGPUBuffer` with a run-time element-size check. | A tensor's element type is data (a file says it), and an autograd graph mixes types. Without the `IGPUBuffer` rule no ML code could dispatch. |
@@ -2327,6 +2348,7 @@ defensible and changing it later is expensive.
 | 27 | Indices and counts are `int`. Byte sizes and offsets are 64-bit. | A buffer may exceed 4 GiB (this Mac allows 41 GiB) but not 2^31 elements; `int` matches every other collection's `length`. |
 | 28 | Left out of this checkpoint: pixel-shader depth output, `compareExchangeStrong`, vectors of `bool`, `double` on any backend, textures on CUDA, user-visible `simdgroup_matrix` and warp-shuffle intrinsics. | None has a construct in the locked language surface, and none is needed by the tests the plan names. |
 | 29 | 3A commits placeholder emitters; this document is edited only by the coordinator. | It lets every slice's tree resolve its imports while the slices are written apart. |
+| 30 | **Added (A6).** `@specialize` scalar and enum entry parameters are compile-time pipeline specialization constants, not uniform-block fields. They lower to MSL function constants, SPIR-V specialization constants, WGSL `override` constants, and PTX constant substitution; the driver front caches one pipeline per `(descriptor, value tuple)`. | Keeps compile-time branching and tiling parameters out of runtime uniform buffers without duplicating shader declarations. Stage-chain fusion and neighborhood stages live in a separate design (`stage-fusion.md`). |
 
 ## 11. Where the plans contradict themselves or cannot be built as written
 

@@ -30,7 +30,7 @@ laid out, clipped, hidden, reparented and closed by the same contract.
 | Kind | Interface | Who draws it | Use it for |
 | --- | --- | --- | --- |
 | Native control | `IButton`, `ITextField`, `ISelect`, ... (exist) | The OS toolkit | Forms, lists, anything a screen reader or IME must handle |
-| GPU surface | `IGPUView` (exists) | The program, through WebGPU (wgpu-native) | Tablature, meters, the note highway, emulator frames |
+| GPU surface | `IGPUView` (exists) | The program, through `Library.GPU` (Metal on Apple; Vulkan on Linux, Windows, and Android) | Tablature, meters, the note highway, emulator frames |
 | Web surface | `IWebView` (new) | The OS web engine | HTML/CSS/JS screens, rich text, help, embedded tools |
 
 ### `IWebView`
@@ -100,21 +100,20 @@ and open-URI, StatusNotifierItem for the tray (done), AT-SPI for accessibility.
 
 **The gate.** The plain-C spike (`linux-gtk4-feasibility.md`) found CPU
 readback composes correctly, an X11 child window breaks clipping, and the
-pinned wgpu-native C API cannot export a dmabuf. So before any provider work,
-a btrc-hosted GTK4 window must show a WebGPU surface with a native button
+earlier GPU C API could not export a dmabuf. So before any provider work,
+a btrc-hosted GTK4 window had to show a GPU surface with a native button
 above it, inside a scroll view, next to a web view, at frame p95 of 16.7 ms or
-better on this desktop's display. Try the routes in this order:
+better on this desktop's display. Routes were tried in this order:
 
 1. A Wayland subsurface placed below the GTK surface, with GTK transparent
-   over that rectangle. wgpu already renders to a `wl_surface`. **Passed
+   over that rectangle, rendering directly to a `wl_surface` (now handed to the
+   native Vulkan driver through `BtrcGpuSurfaceSource`). **Passed
    2026-11-18** ([the record](native-ui-gtk4-gate/README.md)): the button
    draws over the surface, the scroll view clips it, the web view sits beside
    it, and thirty seconds at 60 Hz missed no frame on lavapipe or on the RTX
    4090.
-2. A dmabuf texture handed to `GtkGraphicsOffload` (GTK 4.14 or newer), if a
-   newer wgpu-native release exports one. No fork of wgpu-native. Checked
-   2026-11-18: v29.0.1.1, the newest release, has no such export in its C
-   API, so this route is closed.
+2. A dmabuf texture handed to `GtkGraphicsOffload` (GTK 4.14 or newer). Checked
+   2026-11-18 and closed because route 1 passed without requiring dmabuf export.
 3. CPU readback, as the spike proved, for X11 and as the correctness fallback.
 
 **Decided: Linux moves to GTK4** (D23). The record names what the spike did
@@ -257,12 +256,12 @@ and resume at any of them:
 
 6. **One provider for every platform a shim can reach. Done 2026-11-18.**
    The provider's BTRC layer never named GTK: it called a C contract of a
-   hundred-odd functions and WebGPU. It is now `GUI/Shim` (classes `Shim*`,
+   hundred-odd functions and `Library.GPU`. It is now `GUI/Shim` (classes `Shim*`,
    contract `Shim.h`, `ShimControls.h`, `ShimSurface.h`, `ShimWeb.h`), and
    GTK4 is one implementation of the contract (`GUI/Linux/Gtk*.c`). Two
    things that were BTRC over Linux libraries became contract functions, so
-   no platform branch is left above the contract: the window's WebGPU
-   surface, and one line of system text (Pango on Linux; fontconfig and the
+   no platform branch is left above the contract: the window's GPU
+   surface (`BtrcGpuSurfaceSource`), and one line of system text (Pango on Linux; fontconfig and the
    provider's own FreeType path are gone). Windows and Android implement
    the same contract, in section 6 steps 6 and 7, instead of each getting a
    provider of its own.
@@ -335,8 +334,9 @@ Notes that shape the work:
   USER object count after teardown is one higher in about a fifth of the
   cycles.
 - **The Deck needed the Vulkan loader.** Its driver directory holds Mesa's
-  drivers and no `libvulkan.so.1`, so wgpu-native found no backend. The flake's
-  wgpu-native now names nixpkgs' loader after the driver prefix. Game Mode's
+  drivers and no `libvulkan.so.1`, so the Vulkan driver found no loader. The
+  Nix runtime closure now names nixpkgs' `libvulkan.so.1` loader after the
+  driver prefix. Game Mode's
   own Wayland socket (`gamescope-0`) does not serve ordinary clients: a program
   pointed at it hangs. Programs run on its X servers.
 - **Gamescope gives the screen and its input to one application.** Steam
@@ -543,9 +543,10 @@ Each step ends with something that runs.
      wants the button events only the system can make; the probe presses
      with a finger, as a phone's user does.
    - On API 29 Vulkan connects a native window the moment a surface is
-     asked for, which leaves none for OpenGL ES, the only API that image
-     has an adapter for: the shim now makes the WebGPU instance, with one
-     graphics API (`btrcShimCreateInstance`).
+     asked for, which leaves none for OpenGL ES on that older emulator image.
+     On the native GPU path, `Android/AndroidSurface.c` supplies an
+     `ANativeWindow` through `BtrcGpuSurfaceSource` directly to the Vulkan
+     driver (replacing the earlier `btrcShimCreateInstance` bridge).
    - The soft keyboard takes Escape to hide itself before a text field
      hears it; the field takes it first.
    - A point is 2.625 pixels on the emulator's phone, so a window whose
@@ -617,7 +618,7 @@ Each step ends with something that runs.
      pictures needed two things of this provider, both fixed here: a
      capture is the view it was asked for and not the whole window, and a
      capture taken straight after `show()` has the controls in it (the
-     case `capture.subtree`). The player's GPU check and the shared WebGPU
+     case `capture.subtree`). The player's GPU check and the shared GPU
      smoke count bright pixels against thresholds set on a display of
      scale 2, and fail on BTRSmith's `main` with the old provider too; the
      playback session check reaches into `Library.Realtime`'s private

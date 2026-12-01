@@ -166,7 +166,7 @@ Nothing below is met. Each row names the item that has to close first.
 | Native Windows 11 x64 and ARM64 hardware runs | `tooling-windows-physical` | no hardware (D8) |
 | A local Windows 11 ARM VM (`ssh winvm`) | `tooling-windows-vm` | D8 declines a local Windows VM |
 | `windows-11-arm` runner access and an `aarch64-windows-msvc` GPU link | `tooling-windows-ci-arm64-llvm` | blocked on a pushed `ci/**` job (D4) |
-| An extracted, linked wgpu-native archive per slice | `tooling-cross-gpu-deps` | the digests are pinned (above); linking waits for Stage 28 |
+| Native Vulkan driver link and runtime loader validation per slice | `tooling-cross-gpu-deps` | first-party Metal, Vulkan, and CUDA drivers replaced the retired third-party GPU archive; cross-target Vulkan validation waits for Stage 28 |
 | `wine` for supplementary Windows runs | `platforms-p1-toolchains` | not in `.#platforms` (see [the shell](#the-platforms-shell)); supplementary only (platform-parity.md §2) |
 | The D21 target spec in `src/language` carrying these values | `platforms-p1-target-spec` | Stage 24 |
 

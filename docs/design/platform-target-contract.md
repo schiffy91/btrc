@@ -74,7 +74,7 @@ This document is Stage 24's serial **Spec** step: the design that the fan-out im
 
 | Item | Decision |
 |------|----------|
-| Rows | **Eleven rows** (table in §1.2): the six desktop rows of today, plus `windows-aarch64-msvc`, `ios-aarch64`, `ios-aarch64-simulator`, `android-aarch64` and `android-x86_64`. There is no `ios-x86_64-simulator` (the matrix makes it optional; it needs Rosetta) and no `windows-x86_64-msvc` (D21: MSVC only where wgpu-native forces it). |
+| Rows | **Eleven rows** (table in §1.2): the six desktop rows of today, plus `windows-aarch64-msvc`, `ios-aarch64`, `ios-aarch64-simulator`, `android-aarch64` and `android-x86_64`. There is no `ios-x86_64-simulator` (the matrix makes it optional; it needs Rosetta) and no `windows-x86_64-msvc` (D21: MSVC only where an MSVC-only Windows ARM64 dependency forces it). |
 | Label grammar | `OS-ARCH[-ENVIRONMENT]`. The environment suffix is omitted when it is the OS's default (`gnu` for linux and windows; none for the others). The existing aliases `x64` → `x86_64` and `arm64` → `aarch64` stay. An explicit default (`windows-x86_64-gnu`) is accepted, and the canonical label omits it. |
 | Environment axis | `environment` ∈ {`""`, `gnu`, `msvc`, `simulator`}. linux and windows rows are `gnu` or `msvc`; macOS, iOS device and Android are `""`; the iOS simulator is `simulator`. |
 | Deployment minimum | One `minimum_version` column. It is fixed by the row, appears in the triple, and drives the derived version macros. There is no per-build override in Stage 24 (§1.6). |
@@ -362,7 +362,7 @@ Both compilers infer the host only when `--target` is absent. Both reduce the ho
 
 ### 1.9 MSVC
 
-D21 adopts MSVC only where wgpu-native forces it. The Stage 22 matrix (lane `stage22/p0-matrix`) records that it does for Windows ARM64: wgpu-native v27.0.4.0 and v29.0.1.1 publish no `windows-aarch64-gnu` asset, only `wgpu-windows-aarch64-msvc-release.zip` ("Windows builds are built using MSVC on all architectures and GNU on x64"). So `windows-aarch64-msvc` is a row, the environment axis is real, and C4's deferred "`__STDC__` row, if MSVC is adopted" is decided in §1.3.
+D21 adopts MSVC only where a Windows ARM64 dependency requires the MSVC ABI. The Stage 22 matrix (lane `stage22/p0-matrix`) added `windows-aarch64-msvc` for an MSVC-only third-party GPU dependency that the native Vulkan driver has since replaced. The `windows-aarch64-msvc` row stays provisional so the environment axis, C4's "`__STDC__` row" (§1.3), and the cache matrix remain exercised until Stage 28 confirms or removes it.
 
 **The row is provisional.** PLAN Stage 28's `platforms-w1-toolchain-abi-route` owns the Windows ABI-route decision. Stage 24 adds the row so the environment axis, the `__STDC__` row and the cache matrix are exercised by a real second environment; Stage 28 confirms or removes it. Removing it is one row, its macro selections and its availability table; no consumer names it. This is recorded as a PLAN.md amendment in the Stage 24 progress entry.
 
@@ -915,7 +915,7 @@ Every blocking finding is resolved below. Findings that two reviewers raised app
 | (T, P, R, blocking) Empty `target_arguments` blocked every cross build, and §1.1 cited a §4.4 that does not exist. | `target_arguments` is non-empty on every row. The builder keeps the host `cc` exactly when the plan's row is the host row. Otherwise it takes the driver from the row and refuses when none is found (§4.2). |
 | (R, blocking) The `TARGET_*` rows escape C4's reserved-name rule for `#define`/`#undef`. | M3 refuses every predefined and derived name (§1.3), with a test, and it is listed as a C4 amendment. |
 | (R, P, blocking) The environment had two spellings: `""` in the spec and `device` in manifests. | One vocabulary: `TARGET_ENVIRONMENTS`, generated from `targets.toml`, and `""` is written explicitly (§1.3, §5.1). |
-| (R, blocking) The MSVC row decides Stage 28's ABI route early. | The row is provisional, and Stage 28's `platforms-w1-toolchain-abi-route` confirms or removes it (§1.9). The wgpu-native asset evidence is cited. A PLAN amendment is recorded in the progress log. |
+| (R, blocking) The MSVC row decides Stage 28's ABI route early. | The row is provisional, and Stage 28's `platforms-w1-toolchain-abi-route` confirms or removes it (§1.9). The Stage 22 MSVC-ABI evidence is cited (the original third-party GPU dependency has since been replaced by the native Vulkan driver). A PLAN amendment is recorded in the progress log. |
 | (R, blocking) The availability check could refuse calls that runtime branches make reachable on Windows. | Extraction uses each row's real build flags, including the compat overlay. Availability therefore equals what that C compile declares (§2.3). The sub-batch 2 gate adds the Windows, Linux and macOS self-host transpiles and a zig-compiled Windows corpus pass. |
 | (R, blocking) "BTRSmith needs no change" had no evidence; `--target` would change the macOS minimum OS. | Host-row builds keep today's driver and flags. A deployment-target mismatch is a warning. The evidence is a before/after comparison of the Mac objects (§4.3), and Q1 holds the policy. |
 | (P, blocking) The alias count was 18, not 19. | Corrected, and the test lists all 30 spellings (§1.5). |
