@@ -1,0 +1,30 @@
+import Library.Core.Bytes;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image.Pixels;
+import Library.Media.Image.PortableEncodedImageDecoder;
+
+class SystemImageDecoderProvider {
+	class EncodedImageDecodeResult decode(Bytes encoded, EncodedImageDecodeLimits limits) {
+		var rejected = EncodedImageSignature.admit(encoded, limits);
+		if (rejected != null) { return rejected; }
+		if (EncodedImageSignature.sniff(encoded) == ENCODED_IMAGE_FORMAT_DDS) {
+			return PortableEncodedImageDecoder().decode(encoded, limits);
+		}
+		int w = 0;
+		int h = 0;
+		int status = 0;
+		unsigned char* raw = btrcWicDecodeRGBA8(encoded.raw(), (size_t)encoded.length, limits.maxWidth(), limits.maxHeight(), (unsigned long long)limits.maxPixels(), &w, &h, &status);
+		if (raw != null && status == 0 && w > 0 && h > 0) {
+			Image out = Image(w, h);
+			size_t total = (size_t)w * (size_t)h * (size_t)4;
+			memcpy(out.data, raw, total);
+			btrcWicFree(raw);
+			return EncodedImageSignature.decoded(out, encoded.length);
+		}
+		if (raw != null) { btrcWicFree(raw); }
+		if (status == 2) {
+			return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED, encoded.length);
+		}
+		return PortableEncodedImageDecoder().decode(encoded, limits);
+	}
+}

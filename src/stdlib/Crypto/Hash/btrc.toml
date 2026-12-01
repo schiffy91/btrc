@@ -15,8 +15,13 @@ os = ["macos", "ios"]
 
 [[package.providers]]
 module = "NativeSHA256"
-implementation = "NativeSHA256Provider"
-os = ["linux", "windows"]
+implementation = "LinuxKernel.NativeSHA256Provider"
+os = ["linux", "android"]
+
+[[package.providers]]
+module = "NativeSHA256"
+implementation = "Windows.NativeSHA256Provider"
+os = ["windows"]
 
 [[native.bindings]]
 module = "Apple.NativeSHA256Provider"
@@ -36,3 +41,38 @@ os = ["macos", "ios"]
 [native.bindings.resources.BtrcAppleSHA256Handle]
 ownership = "unique"
 release = "btrcAppleSHA256Destroy"
+
+[[native.bindings]]
+module = "LinuxKernel.NativeSHA256Provider"
+header = "LinuxKernel/AfAlgSHA256.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcLinuxKernelSHA256"]
+os = ["linux", "android"]
+
+[[native.sources]]
+path = "LinuxKernel/AfAlgSHA256.c"
+language = "c"
+standard = "c11"
+modules = ["LinuxKernel.NativeSHA256Provider"]
+os = ["linux", "android"]
+
+[[native.bindings]]
+module = "Windows.NativeSHA256Provider"
+header = "Windows/Win32SHA256.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcWin32SHA256"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Windows/Win32SHA256.c"
+language = "c"
+standard = "c11"
+modules = ["Windows.NativeSHA256Provider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "bcrypt"
+modules = ["Windows.NativeSHA256Provider"]
+os = ["windows"]

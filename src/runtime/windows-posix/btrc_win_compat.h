@@ -13,7 +13,9 @@
    first-party POSIX implementations (see README.md), and Library.Terminal has its own
    Win32 console provider. */
 #pragma once
+#ifndef _MSC_VER
 #include <dirent.h>
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <locale.h>
@@ -26,7 +28,23 @@
 #include <time.h>
 #include <io.h>      /* _mktemp_s */
 #include <direct.h>  /* _mkdir   */
+#ifndef _MSC_VER
 #include <unistd.h>
+#endif
+#if defined(_MSC_VER) && !defined(BTRC_WIN_COMPAT_MSVC_CLOCK)
+#define BTRC_WIN_COMPAT_MSVC_CLOCK 1
+#ifndef CLOCK_REALTIME
+#define CLOCK_REALTIME 0
+#endif
+#ifndef CLOCK_MONOTONIC
+#define CLOCK_MONOTONIC 1
+#endif
+static inline int clock_gettime(int clk_id, struct timespec* tp) {
+	if (!tp) { return -1; }
+	if (clk_id == CLOCK_REALTIME) { return timespec_get(tp, TIME_UTC) == TIME_UTC ? 0 : -1; }
+	return timespec_get(tp, TIME_UTC) == TIME_UTC ? 0 : -1;
+}
+#endif
 
 #include "btrc_win_errors.h"
 

@@ -18,8 +18,18 @@ os = ["macos", "ios"]
 # The other systems decode through BTRC's PNG, JPEG and linear TIFF codecs.
 [[package.providers]]
 module = "SystemImageDecoder"
+implementation = "Windows.SystemImageDecoderProvider"
+os = ["windows"]
+
+[[package.providers]]
+module = "SystemImageDecoder"
+implementation = "Android.SystemImageDecoderProvider"
+os = ["android"]
+
+[[package.providers]]
+module = "SystemImageDecoder"
 implementation = "Portable.SystemImageDecoderProvider"
-os = ["android", "linux", "windows"]
+os = ["linux"]
 
 # Scene-referred linear float decode, HDR gain maps, and hardware export.
 [[package.providers]]
@@ -29,8 +39,18 @@ os = ["macos", "ios"]
 
 [[package.providers]]
 module = "ImageCodec"
+implementation = "Windows.ImageCodecProvider"
+os = ["windows"]
+
+[[package.providers]]
+module = "ImageCodec"
+implementation = "Android.ImageCodecProvider"
+os = ["android"]
+
+[[package.providers]]
+module = "ImageCodec"
 implementation = "Portable.ImageCodecProvider"
-os = ["android", "linux", "windows"]
+os = ["linux"]
 
 [[native.bindings]]
 module = "Apple.AppleEncodedImageDecoder"
@@ -219,3 +239,48 @@ os = ["macos", "ios"]
 name = "Vision"
 modules = ["Apple.ImageCodecProvider"]
 os = ["macos", "ios"]
+
+[[native.bindings]]
+module = "Windows.SystemImageDecoderProvider"
+header = "Windows/WicDecoder.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcWicDecodeRGBA8", "btrcWicFree"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Windows/WicDecoder.c"
+language = "c"
+standard = "c11"
+modules = ["Windows.SystemImageDecoderProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "windowscodecs"
+modules = ["Windows.SystemImageDecoderProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "ole32"
+modules = ["Windows.SystemImageDecoderProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "uuid"
+modules = ["Windows.SystemImageDecoderProvider"]
+os = ["windows"]
+
+[[native.bindings]]
+module = "Android.SystemImageDecoderProvider"
+header = "Android/AndroidImageDecoder.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcAndroidDecodeRGBA8", "btrcAndroidImageFree"]
+os = ["android"]
+
+[[native.sources]]
+path = "Android/AndroidImageDecoder.c"
+language = "c"
+standard = "c11"
+modules = ["Android.SystemImageDecoderProvider"]
+os = ["android"]

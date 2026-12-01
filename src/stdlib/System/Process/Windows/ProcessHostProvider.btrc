@@ -153,10 +153,6 @@ class ProcessHostProvider {
 		if (foreground) {
 			return ProcessHostProvider.failure(command, "ChildProcess.run is unavailable on Windows: a console has no controlling-terminal foreground handoff; use a background child\n");
 		}
-#if !defined(__MINGW32__)
-		if (executable == null || arguments == null || cwd == null || environment == null || unsetEnvironment == null || timeoutMilliseconds < 0 || maxStdoutBytes < 0 || maxStderrBytes < 0 || stdinData == null || stdout < COMMAND_OUTPUT_COLLECT || stderr < COMMAND_OUTPUT_COLLECT || stdinMode < CHILD_STDIN_NULL || stdinBytes == null) {}
-		return ProcessHostProvider.failure(command, "ChildProcess.run is unavailable on windows-msvc: the launch seam is qualified only for the MinGW (gnu) rows\n");
-#else
 		Vector<string> vector = [executable];
 		for argument in arguments {
 			vector.push(argument);
@@ -243,7 +239,6 @@ class ProcessHostProvider {
 		execResult.captureExceeded = captureExceeded;
 		execResult.captureFailed = captureFailed;
 		return execResult;
-#endif
 	}
 
 	class NativePipeState openPipeSession(string executable, Vector<string> arguments, string errorLog, string cwd, Vector<string> environment, Vector<string> unsetEnvironment) {

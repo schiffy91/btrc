@@ -1,0 +1,136 @@
+/* Android OS-backed ImageCodec provider with Portable linear TIFF / fallback. */
+
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image.FloatImage;
+import Library.Media.Image.ImageCodec;
+import Library.Media.Image.JPEG;
+import Library.Media.Image.PNG;
+import Library.Media.Image.Pixels;
+import Library.Media.Image.PortableEncodedImageDecoder;
+import Library.Media.Image.Android.SystemImageDecoderProvider;
+
+import ../LinearTIFF.btrc;
+
+class ImageCodecProvider {
+	class bool supportsHEIC() { return false; }
+
+	class EncodedImageDecodeLimits defaultLimits() { return EncodedImageDecodeLimits(256 * 1024 * 1024, 32768, 32768, 250000000LL); }
+
+	class Image downscaleNearest(Image src, int maxEdge) {
+		if (maxEdge <= 0 || (src.width <= maxEdge && src.height <= maxEdge)) { return src; }
+		int dstW = src.width >= src.height ? maxEdge : (int)((long long)src.width * (long long)maxEdge / (long long)src.height);
+		int dstH = src.height > src.width ? maxEdge : (int)((long long)src.height * (long long)maxEdge / (long long)src.width);
+		if (dstW < 1) { dstW = 1; }
+		if (dstH < 1) { dstH = 1; }
+		Image out = Image(dstW, dstH);
+		for (int y = 0; y < dstH; y++) {
+			int sy = (int)((long long)y * (long long)src.height / (long long)dstH);
+			for (int x = 0; x < dstW; x++) {
+				int sx = (int)((long long)x * (long long)src.width / (long long)dstW);
+				out.setPixel(x, y, src.pixel(sx, sy));
+			}
+		}
+		return out;
+	}
+
+	class Image decodeRGBA8(Bytes encoded, int maxEdge) {
+		var result = SystemImageDecoderProvider.decode(encoded, ImageCodecProvider.defaultLimits());
+		if (!result.succeeded()) { throw "Portable ImageCodec failed to decode image"; }
+		return ImageCodecProvider.downscaleNearest(result.image(), maxEdge);
+	}
+
+	class DecodedPhoto decodeLinear(Bytes encoded, int maxEdge, bool linearRec2020) {
+		var limits = ImageCodecProvider.defaultLimits();
+		int origW = 0;
+		int origH = 0;
+		int orientation = 1;
+		FloatImage linear;
+		if (EncodedImageSignature.sniff(encoded) == ENCODED_IMAGE_FORMAT_TIFF) {
+			var tiff = LinearTIFF(encoded, limits);
+			origW = tiff.width;
+			origH = tiff.height;
+			orientation = tiff.orientation;
+			linear = tiff.decode(maxEdge);
+		} else {
+			var result = SystemImageDecoderProvider.decode(encoded, limits);
+			if (!result.succeeded()) { throw "Portable ImageCodec failed to decode image"; }
+			Image full = result.image();
+			origW = full.width;
+			origH = full.height;
+			linear = FloatImage.fromRGBA8(ImageCodecProvider.downscaleNearest(full, maxEdge), true);
+		}
+		if (linearRec2020) { ImageCodecProvider.toLinearRec2020(linear); }
+		return DecodedPhoto(linear, origW, origH, orientation, linearRec2020, null);
+	}
+
+	/* D65 linear-light sRGB -> XYZ -> Rec. 2020, from the matrices in
+	 * https://www.w3.org/TR/css-color-4/#color-conversion-code */
+	private class void toLinearRec2020(FloatImage image) {
+		Array<float> channels = image.pixels;
+		for (int i = 0; i < channels.length; i += 4) {
+			float r = channels.get(i);
+			float g = channels.get(i + 1);
+			float b = channels.get(i + 2);
+			channels.set(i, 0.627403896f * r + 0.329283038f * g + 0.043313066f * b);
+			channels.set(i + 1, 0.069097289f * r + 0.919540395f * g + 0.011362316f * b);
+			channels.set(i + 2, 0.016391439f * r + 0.088013308f * g + 0.895595253f * b);
+		}
+	}
+
+	class Bytes encode(FloatImage image, ImageExportFormat format, int quality) {
+		if (image == null || image.isEmpty()) { throw "ImageCodec.encode requires a non-empty FloatImage"; }
+		if (format == IMAGE_EXPORT_JPEG) { return JPEG.encode(image.toRGBA8(true), quality); }
+		if (format == IMAGE_EXPORT_PNG) { return PNG.encode(image.toRGBA8(true)); }
+		if (format == IMAGE_EXPORT_TIFF16) { return LinearTIFF.encode(image); }
+		throw "HEIC export is only supported on Apple platforms";
+	}
+
+	class Bytes segmentForegroundMask(Image image, int dstW, int dstH) {
+		Bytes out = Bytes.zeros(dstW * dstH);
+		if (image == null || image.isEmpty() || dstW <= 0 || dstH <= 0) { return out; }
+		double br = 0.0;
+		double bg = 0.0;
+		double bb = 0.0;
+		int bCount = 0;
+		int stepX = image.width > 16 ? image.width / 16 : 1;
+		int stepY = image.height > 16 ? image.height / 16 : 1;
+		for (int x = 0; x < image.width; x += stepX) {
+			var t = image.pixel(x, 0);
+			var b = image.pixel(x, image.height - 1);
+			br += (double)t.red + (double)b.red;
+			bg += (double)t.green + (double)b.green;
+			bb += (double)t.blue + (double)b.blue;
+			bCount += 2;
+		}
+		for (int y = 0; y < image.height; y += stepY) {
+			var l = image.pixel(0, y);
+			var r = image.pixel(image.width - 1, y);
+			br += (double)l.red + (double)r.red;
+			bg += (double)l.green + (double)r.green;
+			bb += (double)l.blue + (double)r.blue;
+			bCount += 2;
+		}
+		if (bCount > 0) { br /= (double)bCount; bg /= (double)bCount; bb /= (double)bCount; }
+		for (int y = 0; y < dstH; y++) {
+			int sy = (int)((long long)y * (long long)image.height / (long long)dstH);
+			double ny = ((double)y + 0.5) / (double)dstH - 0.5;
+			for (int x = 0; x < dstW; x++) {
+				int sx = (int)((long long)x * (long long)image.width / (long long)dstW);
+				double nx = ((double)x + 0.5) / (double)dstW - 0.5;
+				var p = image.pixel(sx, sy);
+				double dr = ((double)p.red - br) / 255.0;
+				double dg = ((double)p.green - bg) / 255.0;
+				double db = ((double)p.blue - bb) / 255.0;
+				double dist = dr * dr + dg * dg + db * db;
+				double center = 1.0 - (nx * nx * 2.2 + ny * ny * 2.2);
+				if (center < 0.0) { center = 0.0; }
+				double score = (dist * 3.8 + center * 0.45);
+				double m = (score - 0.25) * 2.4;
+				if (m < 0.0) { m = 0.0; }
+				if (m > 1.0) { m = 1.0; }
+				out.set(y * dstW + x, (int)(m * 255.0 + 0.5));
+			}
+		}
+		return out;
+	}
+}

@@ -1,0 +1,35 @@
+//! Windows CNG (BCrypt) NativeSHA256 provider.
+
+import Library.Core.Bytes;
+import Library.Core.Text.StringBuilder;
+import Library.Crypto.Hash.SHA256;
+
+class NativeSHA256Provider {
+	class string render(unsigned char* output) {
+		string digits = "0123456789abcdef";
+		var result = StringBuilder();
+		for (int index = 0; index < 32; index++) {
+			result.appendChar(digits[(int)(output[index] >> 4)]);
+			result.appendChar(digits[(int)(output[index] & 15)]);
+		}
+		return result.toString();
+	}
+
+	class string digest(string text) {
+		string input = text == null ? "" : text;
+		unsigned char output[32];
+		if (btrcWin32SHA256((const unsigned char*)input, (size_t)input.length, output) != 0) {
+			return NativeSHA256Provider.render(output);
+		}
+		return SHA256.digest(input);
+	}
+
+	class string digestBytes(Bytes bytes) {
+		if (bytes == null) { return NativeSHA256Provider.digest(""); }
+		unsigned char output[32];
+		if (btrcWin32SHA256(bytes.raw(), (size_t)bytes.length, output) != 0) {
+			return NativeSHA256Provider.render(output);
+		}
+		return SHA256.digestBytes(bytes);
+	}
+}

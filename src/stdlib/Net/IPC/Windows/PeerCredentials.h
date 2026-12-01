@@ -3,4 +3,5 @@
 
 unsigned int btrcIpcNamedPipeClientSid(unsigned long long pipe, char *text, unsigned int capacity);
 
+unsigned long long btrcIpcCurrentUser(void);
 #endif

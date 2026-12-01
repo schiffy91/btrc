@@ -85,8 +85,9 @@ module = "Windows.LocalPeerCredentialsProvider"
 header = "Windows/PeerCredentials.h"
 language = "c"
 standard = "c11"
-symbols = ["btrcIpcNamedPipeClientSid"]
+symbols = ["btrcIpcNamedPipeClientSid", "btrcIpcCurrentUser"]
 os = ["windows"]
+
 
 [[native.sources]]
 path = "Windows/PeerCredentials.c"
@@ -97,5 +98,53 @@ os = ["windows"]
 
 [[native.libraries]]
 name = "advapi32"
-modules = ["Windows.LocalPeerCredentialsProvider"]
+modules = ["Windows.LocalPeerCredentialsProvider", "LocalApplicationChannel"]
 os = ["windows"]
+
+[[native.bindings]]
+module = "LocalApplicationChannel"
+header = "Windows/Win32Socket.h"
+language = "c"
+standard = "c11"
+symbols = [
+    "btrcIpcClassifyErrno",
+    "btrcIpcErrnoValue",
+    "btrcIpcPathFits",
+    "btrcIpcCurrentUser",
+    "btrcIpcInspectPath",
+    "btrcIpcCheckPrivateSockIgnoreMode",
+    "btrcIpcUnlinkEndpoint",
+    "btrcIpcCreateSocket",
+    "btrcIpcConnectStart",
+    "btrcIpcFinishConnect",
+    "btrcIpcProbe",
+    "btrcIpcBindAndSecure",
+    "btrcIpcAccept",
+    "btrcIpcPollOne",
+    "btrcIpcRecv",
+    "btrcIpcSend",
+    "btrcIpcClose",
+]
+read-only-borrows = [
+    "btrcIpcPathFits.path",
+    "btrcIpcInspectPath.path",
+    "btrcIpcCheckPrivateSockIgnoreMode.path",
+    "btrcIpcUnlinkEndpoint.path",
+    "btrcIpcConnectStart.path",
+    "btrcIpcProbe.path",
+    "btrcIpcBindAndSecure.path",
+]
+os = ["windows"]
+
+[[native.sources]]
+path = "Windows/Win32Socket.c"
+language = "c"
+standard = "c11"
+modules = ["LocalApplicationChannel", "Windows.LocalPeerCredentialsProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "ws2_32"
+modules = ["LocalApplicationChannel"]
+os = ["windows"]
+
