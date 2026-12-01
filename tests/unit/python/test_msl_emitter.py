@@ -291,3 +291,22 @@ def test_every_gpu_corpus_entry_compiles_on_the_metal_device(compile_probe, tmp_
             sources.update(corpus_payloads(corpus / relative, tmp_path))
     assert sources, "the GPU corpus embeds no MSL payload"
     compile_sources(compile_probe, tmp_path, sources)
+
+
+def test_msl_and_cpp_reserved_keywords_are_escaped_consistently(compile_probe, tmp_path):
+    """Reserved C++14 and MSL names in buffers, locals, params, and fields compile cleanly."""
+    module = MslFixtures.module("saxpy")
+    module.structs[0].fields[0].name = "const"
+    module.entries[0].resources[1].name = "unsigned"
+    module.entries[0].resources[2].name = "device"
+    module.functions[0].locals.append(IRGpuSlot(name="thread", type=GpuTypes.F32))
+    text = MslEmitter.emit(module, module.entries[0])
+    assert "float const_;" in text
+    assert "const device float* unsigned_ [[buffer(1)]]" in text
+    assert "device float* device_ [[buffer(2)]]" in text
+    assert "float thread_;" in text
+    assert "unsigned_[__v2]" in text
+    assert "device_[__v2]" in text
+    assert "uniforms.scale.const_" in text
+    functions = compile_sources(compile_probe, tmp_path, {"keywords": (text, "3.0")})
+    assert functions["keywords"] == [module.entries[0].symbol]

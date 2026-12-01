@@ -14,6 +14,7 @@ import Library.Core.Text.Strings;
 import ../Model.btrc;
 
 class GpuMslEmitter {
+	class Map<string, bool>? reservedCache = null;
 	private IRGpuModule module;
 	private IRGpuEntry entry;
 	private Vector<string> lines;
@@ -28,6 +29,44 @@ class GpuMslEmitter {
 	/* Open regions, innermost last: "if", "loop", "switch" or "case". */
 	private Vector<string> regions;
 	private int previous;
+
+	/* C++14 keywords, MSL address-space/stage qualifiers, and `metal::` type
+	 * names that cannot appear bare as an identifier in emitted MSL. Escaped
+	 * with a trailing `_` to match `GpuCatalog.safeName` and `GpuWgslEmitter`. */
+	class Map<string, bool> reservedTable() {
+		Map<string, bool>? cached = GpuMslEmitter.reservedCache;
+		if (cached != null) { return cached; }
+		Map<string, bool> table = {};
+		Vector<string> words = [
+			"access", "alignas", "alignof", "and", "and_eq", "asm", "atomic_bool", "atomic_float", "atomic_int", "atomic_uint",
+			"auto", "bfloat", "bfloat2", "bfloat3", "bfloat4", "bitand", "bitor", "bool", "bool2", "bool3", "bool4", "break",
+			"case", "catch", "char", "char16_t", "char2", "char3", "char32_t", "char4", "class", "compl", "const", "const_cast",
+			"constant", "constexpr", "continue", "decltype", "default", "delete", "depth2d", "depth2d_array", "depthcube",
+			"depthcube_array", "device", "do", "double", "dynamic_cast", "else", "enum", "explicit", "export", "extern", "false",
+			"float", "float2", "float2x2", "float2x3", "float2x4", "float3", "float3x2", "float3x3", "float3x4", "float4",
+			"float4x2", "float4x3", "float4x4", "for", "fragment", "friend", "goto", "half", "half2", "half2x2", "half2x3",
+			"half2x4", "half3", "half3x2", "half3x3", "half3x4", "half4", "half4x2", "half4x3", "half4x4", "if", "inline", "int",
+			"int16_t", "int2", "int3", "int32_t", "int4", "int64_t", "int8_t", "intersection", "intptr_t", "kernel", "long",
+			"long2", "long3", "long4", "mem_flags", "memory_order", "mesh", "metal", "mutable", "namespace", "new", "noexcept",
+			"not", "not_eq", "nullptr", "object", "object_data", "operator", "or", "or_eq", "private", "protected", "ptrdiff_t",
+			"public", "ray_data", "register", "reinterpret_cast", "return", "sampler", "short", "short2", "short3", "short4",
+			"signed", "size_t", "sizeof", "static", "static_assert", "static_cast", "stitchable", "struct", "switch", "template",
+			"texture1d", "texture1d_array", "texture2d", "texture2d_array", "texture2d_ms", "texture2d_ms_array", "texture3d",
+			"texturecube", "texturecube_array", "this", "thread", "thread_local", "threadgroup", "threadgroup_imageblock", "throw",
+			"true", "try", "typedef", "typeid", "typename", "uchar", "uchar2", "uchar3", "uchar4", "uint", "uint16_t", "uint2",
+			"uint3", "uint32_t", "uint4", "uint64_t", "uint8_t", "uintptr_t", "ulong", "ulong2", "ulong3", "ulong4", "union",
+			"unsigned", "ushort", "ushort2", "ushort3", "ushort4", "using", "vertex", "virtual", "visible", "void", "volatile",
+			"wchar_t", "while", "xor", "xor_eq",
+		];
+		for word in words { table.put(word, true); }
+		GpuMslEmitter.reservedCache = table;
+		return table;
+	}
+
+	private string ident(string name) {
+		if (GpuMslEmitter.reservedTable().has(name)) { return name + "_"; }
+		return name;
+	}
 
 	public GpuMslEmitter() {
 		self.untyped = IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE);
@@ -109,9 +148,9 @@ class GpuMslEmitter {
 	}
 
 	private void structDeclaration(IRGpuStruct record) {
-		self.line("struct " + record.name + " {");
+		self.line("struct " + self.ident(record.name) + " {");
 		self.depth += 1;
-		for field in record.fields { self.line(self.declarator(field.type, field.name) + ";"); }
+		for field in record.fields { self.line(self.declarator(field.type, self.ident(field.name)) + ";"); }
 		self.depth -= 1;
 		self.line("};");
 	}
@@ -179,7 +218,7 @@ class GpuMslEmitter {
 			return self.scalarName(type.scalar) + Strings.fromInt(type.columns) + "x" + Strings.fromInt(type.rows);
 		}
 		if (type.kind == IRGPU_TYPE_ARRAY) { return self.typeName(self.orUntyped(type.element)); }
-		if (type.kind == IRGPU_TYPE_STRUCT) { return type.structName; }
+		if (type.kind == IRGPU_TYPE_STRUCT) { return self.ident(type.structName); }
 		if (type.scalar == IRGPU_SCALAR_INT) { return "atomic_int"; }
 		return "atomic_uint";
 	}
@@ -190,8 +229,9 @@ class GpuMslEmitter {
 	}
 
 	private string declarator(IRGpuType type, string name) {
-		if (type.kind == IRGPU_TYPE_ARRAY) { return self.typeName(type) + " " + name + "[" + Strings.fromInt(type.length) + "]"; }
-		return self.typeName(type) + " " + name;
+		string safe = self.ident(name);
+		if (type.kind == IRGPU_TYPE_ARRAY) { return self.typeName(type) + " " + safe + "[" + Strings.fromInt(type.length) + "]"; }
+		return self.typeName(type) + " " + safe;
 	}
 
 	private IRGpuType scalarType(int scalar) { return IRGpuType(IRGPU_TYPE_SCALAR, scalar); }
@@ -251,27 +291,28 @@ class GpuMslEmitter {
 			self.entrySignature();
 		} else {
 			Vector<string> parameters = [];
-			for slot in body.params { parameters.push(self.declarator(slot.type, slot.name)); }
-			self.line("static " + self.typeName(body.returnType) + " " + body.name + "(" + Strings.join(parameters, ", ") + ") {");
+			for slot in body.params { parameters.push(self.declarator(slot.type, self.ident(slot.name))); }
+			self.line("static " + self.typeName(body.returnType) + " " + self.ident(body.name) + "(" + Strings.join(parameters, ", ") + ") {");
 		}
 		self.depth += 1;
 		if (isEntry) {
 			for shared in self.entry.shared {
-				self.line("threadgroup " + self.typeName(shared.element) + " " + shared.name + "[" + Strings.fromInt(shared.length) + "];");
+				self.line("threadgroup " + self.typeName(shared.element) + " " + self.ident(shared.name) + "[" + Strings.fromInt(shared.length) + "];");
 			}
 		}
 		if (isEntry && (self.entry.stage == IRGPU_STAGE_POINTWISE || self.entry.stage == IRGPU_STAGE_ELEMENT)) {
 			if (!self.entry.uniformStruct.isEmpty()) {
-				self.line("constant " + self.entry.uniformStruct + "& " + self.uniformName() + " = *(constant " + self.entry.uniformStruct + "*)__raw_uniforms;");
+				string uniformType = self.ident(self.entry.uniformStruct);
+				self.line("constant " + uniformType + "& " + self.uniformName() + " = *(constant " + uniformType + "*)__raw_uniforms;");
 			}
 			for resource in self.entry.resources {
 				if (resource.kind == IRGPU_RESOURCE_BUFFER) {
 					string et = self.typeName(self.orUntyped(resource.element));
-					self.line("const device " + et + "* " + resource.name + " = (const device " + et + "*)__raw_buf_" + resource.name + ";");
+					self.line("const device " + et + "* " + self.ident(resource.name) + " = (const device " + et + "*)__raw_buf_" + resource.name + ";");
 				}
 			}
 		}
-		for slot in body.locals { self.line(self.declarator(slot.type, slot.name) + ";"); }
+		for slot in body.locals { self.line(self.declarator(slot.type, self.ident(slot.name)) + ";"); }
 		for instruction in body.instructions {
 			self.instruction(instruction);
 			self.previous = instruction.op;
@@ -284,9 +325,9 @@ class GpuMslEmitter {
 		if (resource.kind == IRGPU_RESOURCE_BUFFER) {
 			parameters.push("const device uint8_t* __raw_buf_" + resource.name);
 		} else if (resource.kind == IRGPU_RESOURCE_SAMPLER) {
-			parameters.push("sampler " + resource.name);
+			parameters.push("sampler " + self.ident(resource.name));
 		} else {
-			parameters.push(self.textureType(resource) + " " + resource.name);
+			parameters.push(self.textureType(resource) + " " + self.ident(resource.name));
 			if (resource.kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) {
 				parameters.push("sampler " + self.ownSamplerName(resource));
 			}
@@ -353,15 +394,16 @@ class GpuMslEmitter {
 
 	private void resourceParameters(IRGpuResource resource, Vector<string> parameters) {
 		string slot = Strings.fromInt(resource.slot);
+		string name = self.ident(resource.name);
 		if (resource.kind == IRGPU_RESOURCE_UNIFORM_BLOCK) {
-			parameters.push("constant " + self.entry.uniformStruct + "& " + resource.name + " [[buffer(" + slot + ")]]");
+			parameters.push("constant " + self.ident(self.entry.uniformStruct) + "& " + name + " [[buffer(" + slot + ")]]");
 		} else if (resource.kind == IRGPU_RESOURCE_BUFFER) {
 			string qualifier = resource.access == IRGPU_ACCESS_READ ? "const device " : "device ";
-			parameters.push(qualifier + self.typeName(self.orUntyped(resource.element)) + "* " + resource.name + " [[buffer(" + slot + ")]]");
+			parameters.push(qualifier + self.typeName(self.orUntyped(resource.element)) + "* " + name + " [[buffer(" + slot + ")]]");
 		} else if (resource.kind == IRGPU_RESOURCE_SAMPLER) {
-			parameters.push("sampler " + resource.name + " [[sampler(" + slot + ")]]");
+			parameters.push("sampler " + name + " [[sampler(" + slot + ")]]");
 		} else {
-			parameters.push(self.textureType(resource) + " " + resource.name + " [[texture(" + slot + ")]]");
+			parameters.push(self.textureType(resource) + " " + name + " [[texture(" + slot + ")]]");
 			if (resource.kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) {
 				parameters.push("sampler " + self.ownSamplerName(resource) + " [[sampler(" + Strings.fromInt(resource.slot + 1) + ")]]");
 			}
@@ -400,7 +442,7 @@ class GpuMslEmitter {
 	/* The parameter that holds the sampler bound at a slot, given in decimal. */
 	private string samplerName(string slot) {
 		for resource in self.entry.resources {
-			if (Strings.fromInt(resource.slot) == slot && resource.kind == IRGPU_RESOURCE_SAMPLER) { return resource.name; }
+			if (Strings.fromInt(resource.slot) == slot && resource.kind == IRGPU_RESOURCE_SAMPLER) { return self.ident(resource.name); }
 			if (Strings.fromInt(resource.slot + 1) == slot && resource.kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) {
 				return self.ownSamplerName(resource);
 			}
@@ -411,7 +453,7 @@ class GpuMslEmitter {
 
 	private string uniformName() {
 		for resource in self.entry.resources {
-			if (resource.kind == IRGPU_RESOURCE_UNIFORM_BLOCK) { return resource.name; }
+			if (resource.kind == IRGPU_RESOURCE_UNIFORM_BLOCK) { return self.ident(resource.name); }
 		}
 		self.fail("a uniform is read but the entry has no uniform block");
 		return "";
@@ -497,14 +539,14 @@ class GpuMslEmitter {
 	private void param(IRGpuInstruction instruction) {
 		IRGpuSlot slot = self.body.params.get(instruction.index);
 		if (!self.isEntry || self.entry.stage == IRGPU_STAGE_POINTWISE || self.entry.stage == IRGPU_STAGE_ELEMENT) {
-			self.bind(instruction.result, slot.name, slot.type);
+			self.bind(instruction.result, self.ident(slot.name), slot.type);
 			return;
 		}
 		/* A stage input struct, rebuilt from the attributed members of __in. */
 		IRGpuStruct record = self.structNamed(slot.type.structName);
 		Vector<string> members = [];
 		for index in range(record.fields.length) { members.push("__in." + self.interfaceName(self.stageInput(instruction.index, index))); }
-		self.define(instruction, record.name + "{" + Strings.join(members, ", ") + "}");
+		self.define(instruction, self.ident(record.name) + "{" + Strings.join(members, ", ") + "}");
 	}
 
 	private IRGpuInterfaceField stageInput(int parameter, int fieldIndex) {
@@ -520,17 +562,17 @@ class GpuMslEmitter {
 		int op = instruction.op;
 		if (op == IRGPU_OP_REF_LOCAL) {
 			IRGpuSlot slot = self.body.locals.get(instruction.index);
-			self.bind(instruction.result, slot.name, slot.type);
+			self.bind(instruction.result, self.ident(slot.name), slot.type);
 		} else if (op == IRGPU_OP_REF_UNIFORM) {
 			IRGpuField field = self.structNamed(self.entry.uniformStruct).fields.get(instruction.index);
-			self.bind(instruction.result, self.uniformName() + "." + field.name, field.type);
+			self.bind(instruction.result, self.uniformName() + "." + self.ident(field.name), field.type);
 		} else if (op == IRGPU_OP_REF_BUFFER) {
 			IRGpuResource resource = self.resourceAt(instruction.index);
-			string text = resource.name + "[" + self.value(instruction.operands.get(0)) + "]";
+			string text = self.ident(resource.name) + "[" + self.value(instruction.operands.get(0)) + "]";
 			self.bind(instruction.result, text, self.orUntyped(resource.element));
 		} else if (op == IRGPU_OP_REF_SHARED) {
 			IRGpuSharedMemory shared = self.entry.shared.get(instruction.index);
-			string text = shared.name + "[" + self.value(instruction.operands.get(0)) + "]";
+			string text = self.ident(shared.name) + "[" + self.value(instruction.operands.get(0)) + "]";
 			self.bind(instruction.result, text, shared.element);
 		} else if (op == IRGPU_OP_REF_FIELD) {
 			IRGpuType base = self.typeOf(instruction.operands.get(0));
@@ -539,7 +581,7 @@ class GpuMslEmitter {
 				return;
 			}
 			IRGpuField field = self.structNamed(base.structName).fields.get(instruction.index);
-			self.bind(instruction.result, self.value(instruction.operands.get(0)) + "." + field.name, field.type);
+			self.bind(instruction.result, self.value(instruction.operands.get(0)) + "." + self.ident(field.name), field.type);
 		} else if (op == IRGPU_OP_REF_INDEX) {
 			string text = self.value(instruction.operands.get(0)) + "[" + self.value(instruction.operands.get(1)) + "]";
 			self.bind(instruction.result, text, self.elementType(self.typeOf(instruction.operands.get(0))));
@@ -659,7 +701,7 @@ class GpuMslEmitter {
 		if (type.kind == IRGPU_TYPE_ARRAY) {
 			self.define(instruction, "{" + values + "}");
 		} else if (type.kind == IRGPU_TYPE_STRUCT) {
-			self.define(instruction, type.structName + "{" + values + "}");
+			self.define(instruction, self.ident(type.structName) + "{" + values + "}");
 		} else {
 			self.define(instruction, self.typeName(type) + "(" + values + ")");
 		}
@@ -674,7 +716,7 @@ class GpuMslEmitter {
 			return;
 		}
 		if (source.kind == IRGPU_TYPE_STRUCT) {
-			text = operand + "." + self.structNamed(source.structName).fields.get(instruction.index).name;
+			text = operand + "." + self.ident(self.structNamed(source.structName).fields.get(instruction.index).name);
 		} else if (source.kind == IRGPU_TYPE_VECTOR) {
 			text = operand + "." + self.component(instruction.index);
 		}
@@ -742,7 +784,7 @@ class GpuMslEmitter {
 	private void texture(IRGpuInstruction instruction) {
 		int op = instruction.op;
 		IRGpuResource resource = self.resourceAt(instruction.index);
-		string name = resource.name;
+		string name = self.ident(resource.name);
 		Vector<string> operands = [];
 		for operand in instruction.operands { operands.push(self.value(operand)); }
 		if (op == IRGPU_OP_TEXTURE_SIZE) {
@@ -920,7 +962,7 @@ class GpuMslEmitter {
 		}
 		IRGpuStruct record = self.structNamed(type.structName);
 		Vector<string> members = [];
-		for field in self.entry.outputs { members.push(value + "." + record.fields.get(field.fieldIndex).name); }
+		for field in self.entry.outputs { members.push(value + "." + self.ident(record.fields.get(field.fieldIndex).name)); }
 		self.line("return __StageOut{" + Strings.join(members, ", ") + "};");
 	}
 
@@ -966,7 +1008,7 @@ class GpuMslEmitter {
 		} else if (op == IRGPU_OP_SWIZZLE) {
 			self.define(instruction, self.value(instruction.operands.get(0)) + "." + instruction.text);
 		} else if (op == IRGPU_OP_CALL) {
-			string callee = self.module.functions.get(instruction.index).name;
+			string callee = self.ident(self.module.functions.get(instruction.index).name);
 			self.defineOrRun(instruction, callee + "(" + self.arguments(instruction) + ")");
 		} else if (op == IRGPU_OP_BUILTIN) {
 			self.builtin(instruction);

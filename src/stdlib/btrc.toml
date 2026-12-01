@@ -28,6 +28,7 @@ Net_HTTP = { path = "Net/HTTP" }
 Net_IPC = { path = "Net/IPC" }
 Net_Sockets = { path = "Net/Sockets" }
 Net_TLS = { path = "Net/TLS" }
+Scripting = { path = "Scripting" }
 System_CLI = { path = "System/CLI" }
 System_Concurrency = { path = "System/Concurrency" }
 System_Daemon = { path = "System/Daemon" }

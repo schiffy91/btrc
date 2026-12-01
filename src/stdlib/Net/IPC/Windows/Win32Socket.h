@@ -24,15 +24,15 @@ enum {
 	BTRC_IPC_ERR_NOMEM = 8
 };
 
-static inline bool btrcIpcWsaStarted = false;
 static inline void btrcIpcEnsureWsa(void) {
+	static bool btrcIpcWsaStarted = false;
 	if (!btrcIpcWsaStarted) {
 		WSADATA data;
 		if (WSAStartup(MAKEWORD(2, 2), &data) == 0) { btrcIpcWsaStarted = true; }
 	}
 }
 
-static wchar_t *btrcIpcUtf8ToWide(const char *s) {
+static inline wchar_t *btrcIpcUtf8ToWide(const char *s) {
 	if (!s) { return NULL; }
 	int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0);
 	if (n <= 0) { return NULL; }
@@ -190,6 +190,8 @@ static inline int btrcIpcFinishConnect(int fd, int *errOut) {
 	if (soErr != 0) { if (errOut) *errOut = soErr; return -1; }
 	return 1;
 }
+
+static inline int btrcIpcPollOne(int fd, int writing, int waitMillis, int *errOut);
 
 static inline int btrcIpcProbe(int fd, const char *path, int *errOut) {
 	int st = btrcIpcConnectStart(fd, path, errOut);

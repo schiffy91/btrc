@@ -2,6 +2,7 @@
  * operation crosses threads, as permitted by the wire transport. */
 #define _POSIX_C_SOURCE 200809L
 #include "Platform.h"
+#include "WaylandAlert.h"
 #include "Accessibility.h"
 #include "WirePrivate.h"
 #include "Client.h"

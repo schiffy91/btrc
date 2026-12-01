@@ -28,14 +28,15 @@ class WindowsTray implements ITray {
 			if (item.isSubmenu) { continue; }
 			bool checked = false;
 			if (item.stateCommand != "") {
-				var res = Shell.run(item.stateCommand);
-				checked = res.succeeded();
+				var res = Process.run("cmd.exe", ["/C", item.stateCommand]);
+				checked = res.ok();
 			}
 			string label = item.label;
 			if (item.textCommand != "") {
-				var out = Shell.run(item.textCommand);
-				if (out.succeeded() && out.stdout != "") {
-					label = label + " " + out.stdout.trim();
+				var out = Process.run("cmd.exe", ["/C", item.textCommand]);
+				string text = out.trimmed();
+				if (out.ok() && text != "") {
+					label = label + " " + text;
 				}
 			}
 			btrcWin32TrayAddMenuItem(self._tray, i, label, item.enabled, checked);
@@ -45,7 +46,7 @@ class WindowsTray implements ITray {
 	private void handleCommand(string command) {
 		if (command == "") { return; }
 		if (command == TraySignal.quit()) { self.quit(); return; }
-		Shell.run(command);
+		Process.run("cmd.exe", ["/C", command]);
 	}
 
 	/// Processes pending tray window messages for up to `timeoutMs` milliseconds.

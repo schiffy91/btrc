@@ -120,7 +120,7 @@ symbols = [
 	"BTRC_SHIM_SCANCODE_END", "BTRC_SHIM_MOD_SHIFT", "BTRC_SHIM_MOD_CTRL", "BTRC_SHIM_MOD_ALT", "BTRC_SHIM_MOD_GUI", "BTRC_SHIM_CURSOR_DEFAULT",
 	"BTRC_SHIM_CURSOR_TEXT"
 ]
-read-only-borrows = ["btrcShimMenuAdd.title", "btrcShimMenuAdd.key", "btrcShimMenuAdd.shortcut", "btrcShimWindowCreate.title", "btrcShimWindowSetTitle.title", "btrcShimWindowShowMessage.title", "btrcShimWindowShowMessage.message", "btrcShimWindowShowPicture.pixels", "btrcShimSetClipboardText.text", "btrcShimRasterizeText.text", "btrcShimFolderDialogOpen.initialDirectory", "btrcShimFolderDialogOpen.title", "btrcShimFileDialogOpen.title", "btrcShimFileDialogOpen.initialDirectory", "btrcShimFileDialogOpen.defaultName", "btrcShimFileDialogOpen.filters"]
+read-only-borrows = ["btrcShimMenuAdd.title", "btrcShimMenuAdd.key", "btrcShimMenuAdd.shortcut", "btrcShimWindowCreate.title", "btrcShimWindowSetTitle.title", "btrcShimWindowShowMessage.title", "btrcShimWindowShowMessage.message", "btrcShimWindowConfirm.title", "btrcShimWindowConfirm.message", "btrcShimWindowConfirm.packedButtons", "btrcShimWindowShowPicture.pixels", "btrcShimSetClipboardText.text", "btrcShimRasterizeText.text", "btrcShimFolderDialogOpen.initialDirectory", "btrcShimFolderDialogOpen.title", "btrcShimFileDialogOpen.title", "btrcShimFileDialogOpen.initialDirectory", "btrcShimFileDialogOpen.defaultName", "btrcShimFileDialogOpen.filters"]
 os = ["linux", "windows", "android", "ios"]
 
 [[native.bindings]]

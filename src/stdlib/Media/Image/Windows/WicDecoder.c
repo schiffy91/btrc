@@ -24,7 +24,7 @@ unsigned char* btrcWicDecodeRGBA8(const unsigned char* encoded, size_t len, int 
 		hr = IWICImagingFactory_CreateStream(factory, &stream);
 	}
 	if (SUCCEEDED(hr) && stream) {
-		hr = IWICStream_InitializeFromMemory(stream, (WICInProcPointer)encoded, (DWORD)len);
+		hr = IWICStream_InitializeFromMemory(stream, (BYTE*)encoded, (DWORD)len);
 	}
 	if (SUCCEEDED(hr) && stream) {
 		hr = IWICImagingFactory_CreateDecoderFromStream(factory, (IStream*)stream, NULL, WICDecodeMetadataCacheOnDemand, &decoder);

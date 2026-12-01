@@ -145,6 +145,207 @@ class MslEmitter:
         ("instance_index", "uint", "instance_id"),
     )
 
+    # C++14 keywords, MSL address-space/stage qualifiers, and `metal::` type
+    # names that cannot appear bare as an identifier in emitted MSL. Escaped
+    # with a trailing `_` to match `GpuCatalog.safe_name` and `WgslEmitter`.
+    _RESERVED: ClassVar[frozenset[str]] = frozenset(
+        {
+            "access",
+            "alignas",
+            "alignof",
+            "and",
+            "and_eq",
+            "asm",
+            "atomic_bool",
+            "atomic_float",
+            "atomic_int",
+            "atomic_uint",
+            "auto",
+            "bfloat",
+            "bfloat2",
+            "bfloat3",
+            "bfloat4",
+            "bitand",
+            "bitor",
+            "bool",
+            "bool2",
+            "bool3",
+            "bool4",
+            "break",
+            "case",
+            "catch",
+            "char",
+            "char16_t",
+            "char2",
+            "char3",
+            "char32_t",
+            "char4",
+            "class",
+            "compl",
+            "const",
+            "const_cast",
+            "constant",
+            "constexpr",
+            "continue",
+            "decltype",
+            "default",
+            "delete",
+            "depth2d",
+            "depth2d_array",
+            "depthcube",
+            "depthcube_array",
+            "device",
+            "do",
+            "double",
+            "dynamic_cast",
+            "else",
+            "enum",
+            "explicit",
+            "export",
+            "extern",
+            "false",
+            "float",
+            "float2",
+            "float2x2",
+            "float2x3",
+            "float2x4",
+            "float3",
+            "float3x2",
+            "float3x3",
+            "float3x4",
+            "float4",
+            "float4x2",
+            "float4x3",
+            "float4x4",
+            "for",
+            "fragment",
+            "friend",
+            "goto",
+            "half",
+            "half2",
+            "half2x2",
+            "half2x3",
+            "half2x4",
+            "half3",
+            "half3x2",
+            "half3x3",
+            "half3x4",
+            "half4",
+            "half4x2",
+            "half4x3",
+            "half4x4",
+            "if",
+            "inline",
+            "int",
+            "int16_t",
+            "int2",
+            "int3",
+            "int32_t",
+            "int4",
+            "int64_t",
+            "int8_t",
+            "intersection",
+            "intptr_t",
+            "kernel",
+            "long",
+            "long2",
+            "long3",
+            "long4",
+            "mem_flags",
+            "memory_order",
+            "mesh",
+            "metal",
+            "mutable",
+            "namespace",
+            "new",
+            "noexcept",
+            "not",
+            "not_eq",
+            "nullptr",
+            "object",
+            "object_data",
+            "operator",
+            "or",
+            "or_eq",
+            "private",
+            "protected",
+            "ptrdiff_t",
+            "public",
+            "ray_data",
+            "register",
+            "reinterpret_cast",
+            "return",
+            "sampler",
+            "short",
+            "short2",
+            "short3",
+            "short4",
+            "signed",
+            "size_t",
+            "sizeof",
+            "static",
+            "static_assert",
+            "static_cast",
+            "stitchable",
+            "struct",
+            "switch",
+            "template",
+            "texture1d",
+            "texture1d_array",
+            "texture2d",
+            "texture2d_array",
+            "texture2d_ms",
+            "texture2d_ms_array",
+            "texture3d",
+            "texturecube",
+            "texturecube_array",
+            "this",
+            "thread",
+            "thread_local",
+            "threadgroup",
+            "threadgroup_imageblock",
+            "throw",
+            "true",
+            "try",
+            "typedef",
+            "typeid",
+            "typename",
+            "uchar",
+            "uchar2",
+            "uchar3",
+            "uchar4",
+            "uint",
+            "uint16_t",
+            "uint2",
+            "uint3",
+            "uint32_t",
+            "uint4",
+            "uint64_t",
+            "uint8_t",
+            "uintptr_t",
+            "ulong",
+            "ulong2",
+            "ulong3",
+            "ulong4",
+            "union",
+            "unsigned",
+            "ushort",
+            "ushort2",
+            "ushort3",
+            "ushort4",
+            "using",
+            "vertex",
+            "virtual",
+            "visible",
+            "void",
+            "volatile",
+            "wchar_t",
+            "while",
+            "xor",
+            "xor_eq",
+        }
+    )
+
     def __init__(self, module: IRGpuModule, entry: IRGpuEntry) -> None:
         self._module = module
         self._entry = entry
@@ -239,11 +440,15 @@ class MslEmitter:
     def _fail(self, message: str) -> None:
         raise GpuEmissionError(f"MSL emitter: {self._entry.name}: {message}")
 
+    def _ident(self, name: str) -> str:
+        """Escape a C++14 or MSL reserved identifier with a trailing '_'."""
+        return name + "_" if name in self._RESERVED else name
+
     def _struct_declaration(self, struct: IRGpuStruct) -> None:
-        self._line("struct " + struct.name + " {")
+        self._line("struct " + self._ident(struct.name) + " {")
         self._depth += 1
         for field in struct.fields:
-            self._line(self._declarator(field.type, field.name) + ";")
+            self._line(self._declarator(field.type, self._ident(field.name)) + ";")
         self._depth -= 1
         self._line("};")
 
@@ -328,15 +533,16 @@ class MslEmitter:
         if type.kind is IRGpuTypeKind.ARRAY:
             return self._type_name(type.element)
         if type.kind is IRGpuTypeKind.STRUCT:
-            return type.struct_name
+            return self._ident(type.struct_name)
         if type.scalar is IRGpuScalar.INT:
             return "atomic_int"
         return "atomic_uint"
 
     def _declarator(self, type: IRGpuType | None, name: str) -> str:
+        safe = self._ident(name)
         if type is not None and type.kind is IRGpuTypeKind.ARRAY:
-            return self._type_name(type) + " " + name + "[" + str(type.length) + "]"
-        return self._type_name(type) + " " + name
+            return self._type_name(type) + " " + safe + "[" + str(type.length) + "]"
+        return self._type_name(type) + " " + safe
 
     def _scalar_type(self, scalar: IRGpuScalar | None) -> IRGpuType:
         return IRGpuType(kind=IRGpuTypeKind.SCALAR, scalar=scalar)
@@ -393,12 +599,12 @@ class MslEmitter:
         if is_entry:
             self._entry_signature()
         else:
-            parameters = [self._declarator(slot.type, slot.name) for slot in function.params]
+            parameters = [self._declarator(slot.type, self._ident(slot.name)) for slot in function.params]
             self._line(
                 "static "
                 + self._type_name(function.return_type)
                 + " "
-                + function.name
+                + self._ident(function.name)
                 + "("
                 + ", ".join(parameters)
                 + ") {"
@@ -410,7 +616,7 @@ class MslEmitter:
                     "threadgroup "
                     + self._type_name(shared.element)
                     + " "
-                    + shared.name
+                    + self._ident(shared.name)
                     + "["
                     + str(shared.length)
                     + "];"
@@ -422,7 +628,7 @@ class MslEmitter:
                         "const device "
                         + self._type_name(resource.element)
                         + "* "
-                        + resource.name
+                        + self._ident(resource.name)
                         + " = (const device "
                         + self._type_name(resource.element)
                         + "*)__raw_buf_"
@@ -430,7 +636,7 @@ class MslEmitter:
                         + ";"
                     )
         for slot in function.locals:
-            self._line(self._declarator(slot.type, slot.name) + ";")
+            self._line(self._declarator(slot.type, self._ident(slot.name)) + ";")
         for instruction in function.instructions:
             self._instruction(instruction)
             self._previous = instruction.op
@@ -458,13 +664,14 @@ class MslEmitter:
             self._depth -= 1
             if self._entry.uniform_struct:
                 self._depth += 1
+                uniform_type = self._ident(self._entry.uniform_struct)
                 self._line(
                     "constant "
-                    + self._entry.uniform_struct
+                    + uniform_type
                     + "& "
                     + self._uniform_name()
                     + " = *(constant "
-                    + self._entry.uniform_struct
+                    + uniform_type
                     + "*)__raw_uniforms;"
                 )
                 self._depth -= 1
@@ -502,33 +709,32 @@ class MslEmitter:
         if resource.kind is IRGpuResourceKind.BUFFER:
             parameters.append("const device uint8_t* __raw_buf_" + resource.name)
         elif resource.kind is IRGpuResourceKind.SAMPLER:
-            parameters.append("sampler " + resource.name)
+            parameters.append("sampler " + self._ident(resource.name))
         elif resource.kind is IRGpuResourceKind.SAMPLED_TEXTURE:
             sample = self._sample_type_name(resource)
             tex = self._texture_kind(resource)
-            parameters.append(tex + "<" + sample + ", access::sample> " + resource.name)
+            parameters.append(tex + "<" + sample + ", access::sample> " + self._ident(resource.name))
             parameters.append("sampler " + self._own_sampler_name(resource))
         else:
             sample = self._sample_type_name(resource)
             tex = self._texture_kind(resource)
             access = "access::read" if resource.kind is IRGpuResourceKind.TEXTURE else "access::sample"
-            parameters.append(tex + "<" + sample + ", " + access + "> " + resource.name)
+            parameters.append(tex + "<" + sample + ", " + access + "> " + self._ident(resource.name))
 
     def _resource_parameters(self, resource: IRGpuResource, parameters: list[str]) -> None:
         slot = str(resource.slot)
+        name = self._ident(resource.name)
         if resource.kind is IRGpuResourceKind.UNIFORM_BLOCK:
             parameters.append(
-                "constant " + self._entry.uniform_struct + "& " + resource.name + " [[buffer(" + slot + ")]]"
+                "constant " + self._ident(self._entry.uniform_struct) + "& " + name + " [[buffer(" + slot + ")]]"
             )
         elif resource.kind is IRGpuResourceKind.BUFFER:
             qualifier = "const device " if resource.access is IRGpuAccess.READ else "device "
-            parameters.append(
-                qualifier + self._type_name(resource.element) + "* " + resource.name + " [[buffer(" + slot + ")]]"
-            )
+            parameters.append(qualifier + self._type_name(resource.element) + "* " + name + " [[buffer(" + slot + ")]]")
         elif resource.kind is IRGpuResourceKind.SAMPLER:
-            parameters.append("sampler " + resource.name + " [[sampler(" + slot + ")]]")
+            parameters.append("sampler " + name + " [[sampler(" + slot + ")]]")
         else:
-            parameters.append(self._texture_type(resource) + " " + resource.name + " [[texture(" + slot + ")]]")
+            parameters.append(self._texture_type(resource) + " " + name + " [[texture(" + slot + ")]]")
             if resource.kind is IRGpuResourceKind.SAMPLED_TEXTURE:
                 parameters.append(
                     "sampler " + self._own_sampler_name(resource) + " [[sampler(" + str(resource.slot + 1) + ")]]"
@@ -568,7 +774,7 @@ class MslEmitter:
         """The parameter that holds the sampler bound at a slot, given in decimal."""
         for resource in self._entry.resources:
             if str(resource.slot) == slot and resource.kind is IRGpuResourceKind.SAMPLER:
-                return resource.name
+                return self._ident(resource.name)
             if str(resource.slot + 1) == slot and resource.kind is IRGpuResourceKind.SAMPLED_TEXTURE:
                 return self._own_sampler_name(resource)
         self._fail("no sampler at slot " + slot)
@@ -577,7 +783,7 @@ class MslEmitter:
     def _uniform_name(self) -> str:
         for resource in self._entry.resources:
             if resource.kind is IRGpuResourceKind.UNIFORM_BLOCK:
-                return resource.name
+                return self._ident(resource.name)
         self._fail("a uniform is read but the entry has no uniform block")
         return ""
 
@@ -652,14 +858,14 @@ class MslEmitter:
     def _param(self, instruction: IRGpuInstruction) -> None:
         slot = self._function.params[instruction.index]
         if not self._is_entry or self._entry.stage in (IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
-            self._bind(instruction.result, slot.name, slot.type)
+            self._bind(instruction.result, self._ident(slot.name), slot.type)
             return
         # A stage input struct, rebuilt from the attributed members of __in.
         struct = self._struct_named(slot.type.struct_name)
         members: list[str] = []
         for index in range(len(struct.fields)):
             members.append("__in." + self._interface_name(self._stage_input(instruction.index, index)))
-        self._define(instruction, struct.name + "{" + ", ".join(members) + "}")
+        self._define(instruction, self._ident(struct.name) + "{" + ", ".join(members) + "}")
 
     def _stage_input(self, parameter: int, field_index: int) -> IRGpuInterfaceField:
         for field in self._entry.inputs:
@@ -674,24 +880,26 @@ class MslEmitter:
         op = instruction.op
         if op is IRGpuOp.REF_LOCAL:
             slot = self._function.locals[instruction.index]
-            self._bind(instruction.result, slot.name, slot.type)
+            self._bind(instruction.result, self._ident(slot.name), slot.type)
         elif op is IRGpuOp.REF_UNIFORM:
             field = self._struct_named(self._entry.uniform_struct).fields[instruction.index]
-            self._bind(instruction.result, self._uniform_name() + "." + field.name, field.type)
+            self._bind(instruction.result, self._uniform_name() + "." + self._ident(field.name), field.type)
         elif op is IRGpuOp.REF_BUFFER:
             resource = self._resource(instruction.index)
-            text = resource.name + "[" + self._value(instruction.operands[0]) + "]"
+            text = self._ident(resource.name) + "[" + self._value(instruction.operands[0]) + "]"
             self._bind(instruction.result, text, resource.element)
         elif op is IRGpuOp.REF_SHARED:
             shared = self._entry.shared[instruction.index]
-            text = shared.name + "[" + self._value(instruction.operands[0]) + "]"
+            text = self._ident(shared.name) + "[" + self._value(instruction.operands[0]) + "]"
             self._bind(instruction.result, text, shared.element)
         elif op is IRGpuOp.REF_FIELD:
             base = self._type_of(instruction.operands[0])
             if base is None or base.kind is not IRGpuTypeKind.STRUCT:
                 self._fail("ref.field needs a struct reference")
             field = self._struct_named(base.struct_name).fields[instruction.index]
-            self._bind(instruction.result, self._value(instruction.operands[0]) + "." + field.name, field.type)
+            self._bind(
+                instruction.result, self._value(instruction.operands[0]) + "." + self._ident(field.name), field.type
+            )
         elif op is IRGpuOp.REF_INDEX:
             text = self._value(instruction.operands[0]) + "[" + self._value(instruction.operands[1]) + "]"
             self._bind(instruction.result, text, self._element_type(self._type_of(instruction.operands[0])))
@@ -777,7 +985,7 @@ class MslEmitter:
         if type is not None and type.kind is IRGpuTypeKind.ARRAY:
             self._define(instruction, "{" + values + "}")
         elif type is not None and type.kind is IRGpuTypeKind.STRUCT:
-            self._define(instruction, type.struct_name + "{" + values + "}")
+            self._define(instruction, self._ident(type.struct_name) + "{" + values + "}")
         else:
             self._define(instruction, self._type_name(type) + "(" + values + ")")
 
@@ -787,7 +995,7 @@ class MslEmitter:
         if source is None:
             self._fail("extract needs a typed aggregate")
         if source.kind is IRGpuTypeKind.STRUCT:
-            text = operand + "." + self._struct_named(source.struct_name).fields[instruction.index].name
+            text = operand + "." + self._ident(self._struct_named(source.struct_name).fields[instruction.index].name)
         elif source.kind is IRGpuTypeKind.VECTOR:
             text = operand + "." + self._COMPONENTS[instruction.index]
         else:
@@ -828,7 +1036,7 @@ class MslEmitter:
     def _texture(self, instruction: IRGpuInstruction) -> None:
         op = instruction.op
         resource = self._resource(instruction.index)
-        name = resource.name
+        name = self._ident(resource.name)
         operands = [self._value(operand) for operand in instruction.operands]
         if op is IRGpuOp.TEXTURE_SIZE:
             size = name + ".get_width(), " + name + ".get_height()"
@@ -976,7 +1184,7 @@ class MslEmitter:
             self._line("return __StageOut{" + value + "};")
             return
         struct = self._struct_named(type.struct_name)
-        members = [value + "." + struct.fields[field.field_index].name for field in self._entry.outputs]
+        members = [value + "." + self._ident(struct.fields[field.field_index].name) for field in self._entry.outputs]
         self._line("return __StageOut{" + ", ".join(members) + "};")
 
     # ------------------------------------------------------------------
@@ -1031,7 +1239,7 @@ class MslEmitter:
         elif op is IRGpuOp.SWIZZLE:
             self._define(instruction, self._value(instruction.operands[0]) + "." + instruction.text)
         elif op is IRGpuOp.CALL:
-            callee = self._module.functions[instruction.index].name
+            callee = self._ident(self._module.functions[instruction.index].name)
             self._define_or_run(instruction, callee + "(" + self._arguments(instruction) + ")")
         elif op is IRGpuOp.BUILTIN:
             self._builtin(instruction)
