@@ -717,9 +717,13 @@ def test_initializers_and_compound_literals_remain_structured():
     """)
 
     assert isinstance(module.global_decls[0].init, IRLiteral)
-    declarations = [statement for statement in module.function_defs[-1].body.stmts if isinstance(statement, IRVarDecl)]
-    assert isinstance(declarations[0].init, IRInitializerList)
-    assert isinstance(declarations[1].init, IRCompoundLiteral)
+    declarations = {
+        statement.name: statement
+        for statement in module.function_defs[-1].body.stmts
+        if isinstance(statement, IRVarDecl)
+    }
+    assert isinstance(declarations["values"].init, IRInitializerList)
+    assert isinstance(declarations["pair"].init, IRCompoundLiteral)
 
 
 @requires_host_c_compiler

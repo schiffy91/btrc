@@ -70,7 +70,14 @@ HAND_BUILT = (
 def environment() -> dict[str, str]:
     if not KernelRunner.available():
         pytest.skip(NO_BOTH)
-    return VulkanRuntime.discover().environment
+    # MoltenVK defaults to MVK_CONFIG_FAST_MATH_ON_DEMAND, which compiles
+    # SPIRV-Cross MSL with Metal fast-math on unless SignedZeroInfNanPreserve
+    # is set. MetalDriver compiles with fastMathEnabled = NO / MTLMathModeSafe
+    # so contraction is off and Kahan reductions hold (docs/design/gpu-native.md
+    # 4.4, 9.4); disable MoltenVK fast-math so both backends honor NoContraction.
+    env = dict(VulkanRuntime.discover().environment)
+    env.setdefault("MVK_CONFIG_FAST_MATH_ENABLED", "0")
+    return env
 
 
 def _agree(runner: KernelRunner, compared: list[Kernel], environment: dict[str, str]) -> None:

@@ -16,6 +16,7 @@ from src.compiler.python.ir.lowering.lowerer import IRLowerer
 from src.compiler.python.ir.lowering.types import CodegenError
 from src.compiler.python.ir.nodes import (
     CType,
+    IRBinOp,
     IRCall,
     IRCast,
     IRFieldAccess,
@@ -248,7 +249,18 @@ def test_complex_function_pointer_member_calls_preserve_receiver_structure():
         member = member_call.callee
         assert member.arrow is arrow
         assert member.field == "apply"
-        assert member.obj == IRCall(callee=factory_name, args=[])
+        assert isinstance(member.obj, IRVar)
+        factory_assignments = [
+            node
+            for node in IRNode.walk_value(functions[function_name])
+            if isinstance(node, IRBinOp)
+            and node.op == "="
+            and node.left == member.obj
+            and isinstance(node.right, IRCall)
+            and node.right.callee == factory_name
+            and node.right.args == []
+        ]
+        assert len(factory_assignments) == 1
         assert member_call.args == [IRLiteral(text="1")]
 
         factory_calls = [
@@ -256,7 +268,7 @@ def test_complex_function_pointer_member_calls_preserve_receiver_structure():
             for node in IRNode.walk_value(functions[function_name])
             if isinstance(node, IRCall) and node.callee == factory_name
         ]
-        assert factory_calls == [member.obj]
+        assert factory_calls == [factory_assignments[0].right]
 
 
 @requires_host_c_compiler

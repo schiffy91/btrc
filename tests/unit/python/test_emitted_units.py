@@ -180,8 +180,13 @@ def test_both_compilers_map_the_same_lines_without_restating(tmp_path, request):
 
 @pytest.mark.skipif(os.name == "nt" or TOOLCHAIN is None, reason="POSIX filenames and a C toolchain")
 @pytest.mark.parametrize("frontend", ["btrcpy", "btrcc"])
-def test_debug_split_build_preserves_escaped_source_and_output_paths(tmp_path, request, frontend):
+def test_debug_split_build_preserves_escaped_source_and_output_paths(tmp_path, request, monkeypatch, frontend):
     from src.compiler.python.backend.c_emitter import CEmitter
+
+    # Nixpkgs' cc-wrapper encodes arguments into a @responseFile with bash
+    # `printf %q`, which turns embedded newlines into `$'...\n...'` that clang
+    # does not unescape. Bypass the wrapper response file so clang gets argv.
+    monkeypatch.setenv("NIX_CC_USE_RESPONSE_FILE", "0")
 
     directory = tmp_path / 'quoted" backslash\\ question?? newline\n'
     directory.mkdir()
@@ -393,11 +398,11 @@ def test_split_units_link_and_run_like_one(tmp_path, request, frontend):
     ]
     assert json.loads(plan_text)["schema"] == 5
     primary = out.read_text()
-    assert "\n_Thread_local __btrc_tls_record __btrc_tls = {" in primary
+    assert "\n_Thread_local __btrc_tls_record __btrc_tls;" in primary
     assert "static _Thread_local __btrc_tls_record __btrc_tls" not in primary
     secondary = units[0].read_text()
     assert "\nextern _Thread_local __btrc_tls_record __btrc_tls;" in secondary
-    assert "__btrc_tls = {" not in secondary
+    assert "\n_Thread_local __btrc_tls_record __btrc_tls;" not in secondary
     assert "static void* __btrc_cleanup_take" not in secondary
     executable = tmp_path / "program"
     NativePlanBuilder().build(plan_path=plan, generated_c=out, output=executable, cc=TOOLCHAIN[0], cxx=TOOLCHAIN[1])
@@ -424,7 +429,7 @@ def test_single_unit_output_keeps_static_runtime_state(tmp_path):
     completed = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=600)
     assert completed.returncode == 0, completed.stderr
     text = out.read_text()
-    assert "static _Thread_local __btrc_tls_record __btrc_tls = {" in text
+    assert "static _Thread_local __btrc_tls_record __btrc_tls;" in text
     assert "extern _Thread_local" not in text
     assert not list(tmp_path.glob("program.c.unit-*.c"))
 

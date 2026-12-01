@@ -160,6 +160,7 @@ def test_capturing_iife_materializes_typed_call_site_environment():
         r"\((__btrc_call_operand_\d+) = offset\).*?"
         r"\(__btrc_lambda_1_call_env\.offset = \1\)",
         c,
+        flags=re.DOTALL,
     )
     assert capture is not None
     assert "(&__btrc_lambda_1_call_env)" in c
@@ -179,7 +180,10 @@ def test_nested_lambda_block_uses_inner_callable_return_type():
         }
     """)
     assert "static int __btrc_lambda_1(" in c
-    assert "return __btrc_lambda_2(100" in c
+    assert re.search(
+        r"int (__btrc_call_result_\d+);\s*\(void\)\(\(\1 = __btrc_lambda_2\(100,[^\n]+\)\);\s*return \1;",
+        c,
+    )
 
 
 @pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
@@ -241,4 +245,7 @@ def test_nested_lambda_environment_mapping_is_function_local():
     assert outer_call < inner_call
     assert "__inner_env" not in main
     assert "struct __btrc_lambda_3_env __inner_env;" in c
-    assert "return __btrc_lambda_3(((void*)(&__inner_env)));" in c
+    assert re.search(
+        r"int (__btrc_call_result_\d+);\s*\(void\)\(\(\1 = __btrc_lambda_3\(\(\(void\*\)\(&__inner_env\)\)\)\)\);\s*return \1;",
+        c,
+    )

@@ -7,6 +7,9 @@ while emitting far less C.
 """
 
 import ast
+import hashlib
+import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -23,7 +26,10 @@ from src.compiler.python.artifacts.stdlib import StdlibArchivePublisher
 from src.compiler.python.cli.compiler import CompilerCommand
 from src.compiler.python.frontend.packages import PackageTarget
 from src.compiler.python.frontend.sources import CompilerStdlibSource, ConditionalEnvironment, StdlibRepository
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.harness.toolchains import host_c_compiler
+
+REPO = Path(__file__).resolve().parents[3]
 
 
 def _archive_publisher() -> StdlibArchivePublisher:
@@ -543,3 +549,137 @@ def test_relaxed_composition_never_drops_a_module_it_composes() -> None:
     assert not dropped, (
         f"relaxed stdlib composition strips these dependencies; move each importer into a group folder: {dropped}"
     )
+
+
+def test_btrcc_build_stdlib_and_reference_compile_end_to_end(tmp_path: Path, immutable_btrcc: Path) -> None:
+    cc = host_c_compiler()
+    if cc is None:
+        pytest.skip("no C compiler available")
+
+    state_dir = tmp_path / ".btrc-state"
+    state_dir.mkdir(mode=0o700)
+    if os.name != "nt":
+        os.chmod(state_dir, 0o700)
+    env = {
+        **os.environ,
+        "BTRC_HOME": str(REPO / "src"),
+        "BTRC_STATE_DIR": str(state_dir),
+    }
+
+    std = tmp_path / "std"
+    built = subprocess.run(
+        [str(immutable_btrcc), "--build-stdlib", str(std)],
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=TRANSPILE_TIMEOUT,
+        check=False,
+    )
+    assert built.returncode == 0, built.stderr
+    assert "Built stdlib archive" in built.stdout
+    for name in (sa.HEADER_NAME, sa.IMPL_NAME, sa.MANIFEST_NAME):
+        assert (std / name).is_file(), name
+
+    manifest = json.loads((std / sa.MANIFEST_NAME).read_text(encoding="utf-8"))
+    assert manifest["schema"] == sa.MANIFEST_SCHEMA == 7
+    assert manifest["error_return"] is True
+    assert len(manifest["functions"]) > 100
+    for artifact in (sa.HEADER_NAME, sa.IMPL_NAME):
+        actual = hashlib.sha256((std / artifact).read_bytes()).hexdigest()
+        assert manifest["artifacts"][artifact] == actual
+
+    subprocess.run(
+        [
+            *cc,
+            "-std=c11",
+            "-O1",
+            "-ffunction-sections",
+            "-fdata-sections",
+            "-c",
+            str(std / sa.IMPL_NAME),
+            "-o",
+            str(std / "btrc_stdlib.o"),
+        ],
+        check=True,
+        cwd=str(std),
+        timeout=C_COMPILE_TIMEOUT,
+    )
+    subprocess.run(
+        ["ar", "rcs", str(std / "libbtrc.a"), str(std / "btrc_stdlib.o")],
+        check=True,
+        timeout=TOOL_TIMEOUT,
+    )
+
+    prog = tmp_path / "cross_boundary.btrc"
+    prog.write_text(CROSS_BOUNDARY_PROG, encoding="utf-8")
+
+    inline_c = tmp_path / "inline.c"
+    inline_compile = subprocess.run(
+        [str(immutable_btrcc), "--no-cache", str(prog), "-o", str(inline_c)],
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=TRANSPILE_TIMEOUT,
+        check=False,
+    )
+    assert inline_compile.returncode == 0, inline_compile.stderr
+    inline_bin = tmp_path / "inline_bin"
+    subprocess.run(
+        [*cc, "-std=c11", str(inline_c), "-o", str(inline_bin), "-lm", "-lpthread"],
+        check=True,
+        timeout=C_COMPILE_TIMEOUT,
+    )
+    inline_out = subprocess.run([str(inline_bin)], capture_output=True, text=True, timeout=RUN_TIMEOUT, check=False)
+    assert inline_out.returncode == 0, inline_out.stderr
+
+    ref_c = tmp_path / "ref.c"
+    ref_compile = subprocess.run(
+        [str(immutable_btrcc), "--no-cache", "--stdlib", str(std), str(prog), "-o", str(ref_c)],
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=TRANSPILE_TIMEOUT,
+        check=False,
+    )
+    assert ref_compile.returncode == 0, ref_compile.stderr
+    ref_bin = tmp_path / "ref_bin"
+    subprocess.run(
+        [*cc, "-std=c11", f"-I{std}", str(ref_c), str(std / "libbtrc.a"), "-o", str(ref_bin), "-lm", "-lpthread"],
+        check=True,
+        timeout=C_COMPILE_TIMEOUT,
+    )
+    ref_out = subprocess.run([str(ref_bin)], capture_output=True, text=True, timeout=RUN_TIMEOUT, check=False)
+    assert ref_out.returncode == 0, ref_out.stderr
+    assert ref_out.stdout == inline_out.stdout
+    assert "tags=2" in ref_out.stdout and "eq=true" in ref_out.stdout
+
+    ref_src = ref_c.read_text(encoding="utf-8")
+    assert sa.HEADER_NAME in ref_src
+    ref_defs = sum(1 for ln in ref_src.splitlines() if "btrc_Vector_string_push(" in ln and ln.rstrip().endswith("{"))
+    assert ref_defs == 0, "stdlib function should be linked from the archive, not inlined"
+
+    throw_prog = tmp_path / "throw.btrc"
+    throw_prog.write_text(ARCHIVE_THROW_PROG, encoding="utf-8")
+    throw_c = tmp_path / "throw.c"
+    throw_compile = subprocess.run(
+        [str(immutable_btrcc), "--no-cache", "--stdlib", str(std), str(throw_prog), "-o", str(throw_c)],
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=TRANSPILE_TIMEOUT,
+        check=False,
+    )
+    assert throw_compile.returncode == 0, throw_compile.stderr
+    throw_bin = tmp_path / "throw_bin"
+    subprocess.run(
+        [*cc, "-std=c11", f"-I{std}", str(throw_c), str(std / "libbtrc.a"), "-o", str(throw_bin), "-lm", "-lpthread"],
+        check=True,
+        timeout=C_COMPILE_TIMEOUT,
+    )
+    throw_out = subprocess.run([str(throw_bin)], capture_output=True, text=True, timeout=RUN_TIMEOUT, check=False)
+    assert throw_out.returncode == 0, throw_out.stderr
+    assert throw_out.stdout.strip() == "caught"

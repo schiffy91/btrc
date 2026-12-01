@@ -77,7 +77,7 @@ def test_stage_one_is_the_suites_cached_compiler_unless_the_run_builds_it_differ
         assert [step for step, _, _ in built] == ["transpile", "compile"]
         assert built[0][1] == ("project", "data", "source", stage1_prefix)
         assert built[1][1] == (f"{stage1_prefix}.c", f"{stage1_prefix}.link.json", own)
-        assert built[1][2] == {"compiler": True}
+        assert built[1][2] == {}
         monkeypatch.delenv(name)
     # So is a host composition the cache does not build.
     built.clear()

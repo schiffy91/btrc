@@ -31,6 +31,7 @@ from src.compiler.python.ir.nodes import (
 )
 from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.btrc.allocation_tracking_harness import (
     ALLOCATION_REDIRECTS,
@@ -272,9 +273,7 @@ def run(
         timeout=300,
     )
     assert built.returncode == 0, built.stderr
-    return subprocess.run(
-        [str(binary), *args], capture_output=True, text=True, timeout=60
-    )
+    return subprocess.run([str(binary), *args], capture_output=True, text=True, timeout=60)
 
 
 def test_a_throw_raises_and_jumps_to_the_stage_covering_it() -> None:
@@ -283,11 +282,7 @@ def test_a_throw_raises_and_jumps_to_the_stage_covering_it() -> None:
     assert "__btrc_error_raise(" in main
     assert "__btrc_throw" not in main and "setjmp" not in main
     # Registrations and runtime markers are gone: slots are plain locals.
-    assert (
-        "__btrc_register" not in main
-        and "__btrc_cleanup_mark" not in main
-        and "volatile" not in main
-    )
+    assert "__btrc_register" not in main and "__btrc_cleanup_mark" not in main and "volatile" not in main
     # Every managed local and temporary is a slot: NULL or owned from its declaration.
     assert re.search(r"char\* __btrc_terminal_operand_\d+ = ", main)
     # Each scope's pad continues at its parent's stage; the last ends at
@@ -313,9 +308,7 @@ def test_a_function_that_can_throw_returns_zero_at_its_frame_exit() -> None:
 def test_a_program_entry_checks_the_flag_before_returning() -> None:
     main = function_text(compile_c(CALLEE_THROW), "int main(void)")
 
-    assert re.search(
-        r"__btrc_tls_record\* __btrc_error_state_\d+ = \(&__btrc_tls\);", main
-    )
+    assert re.search(r"__btrc_tls_record\* __btrc_error_state_\d+ = \(&__btrc_tls\);", main)
     assert re.search(
         r"if \(__btrc_error_state_\d+->error_pending\) \{\n\s+\(void\)\(__btrc_error_unhandled\(\)\);",
         main,
@@ -333,9 +326,7 @@ def test_a_program_that_cannot_throw_has_no_error_structure() -> None:
 def test_a_try_body_unwinds_to_its_handler() -> None:
     main = function_text(compile_c(TRY), "int main(void)")
 
-    assert (
-        "setjmp" not in main and "__btrc_push_try" not in main and "try_top" not in main
-    )
+    assert "setjmp" not in main and "__btrc_push_try" not in main and "try_top" not in main
     # The guard after the call in the body jumps to the catch label, past the
     # body's pad; the catch binding copies the message before the handler entry.
     assert re.search(r"goto __btrc_catch_\d+;", main)
@@ -361,11 +352,7 @@ def test_a_try_body_unwinds_to_its_handler() -> None:
 def test_a_handler_no_error_reaches_is_not_emitted() -> None:
     main = function_text(compile_c(TRY_CLEAN), "int main(void)")
 
-    assert (
-        "__btrc_catch" not in main
-        and "__btrc_try_end" not in main
-        and "__btrc_error_caught" not in main
-    )
+    assert "__btrc_catch" not in main and "__btrc_try_end" not in main and "__btrc_error_caught" not in main
     assert "error_pending" not in main
 
 
@@ -380,9 +367,7 @@ def test_a_return_through_finally_moves_its_local_into_the_slot() -> None:
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize(
-    "c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name
-)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
 def test_try_catch_and_finally_run_in_order(c_compiler: str, tmp_path: Path) -> None:
     result = run(compile_c(TRY), c_compiler, tmp_path)
 
@@ -394,12 +379,8 @@ def test_try_catch_and_finally_run_in_order(c_compiler: str, tmp_path: Path) -> 
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize(
-    "c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name
-)
-def test_a_return_through_finally_releases_each_reference_once(
-    c_compiler: str, tmp_path: Path
-) -> None:
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
+def test_a_return_through_finally_releases_each_reference_once(c_compiler: str, tmp_path: Path) -> None:
     result = run(compile_c(RETURN_THROUGH_FINALLY), c_compiler, tmp_path)
 
     assert (result.returncode, result.stderr) == (0, "")
@@ -412,19 +393,12 @@ def test_a_return_through_finally_releases_each_reference_once(
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize(
-    "c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name
-)
-def test_a_returned_call_through_finally_builds_and_releases_once(
-    c_compiler: str, tmp_path: Path
-) -> None:
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
+def test_a_returned_call_through_finally_builds_and_releases_once(c_compiler: str, tmp_path: Path) -> None:
     result = run(compile_c(RETURN_CALL_THROUGH_FINALLY), c_compiler, tmp_path)
 
     assert (result.returncode, result.stderr) == (0, "")
-    assert (
-        result.stdout
-        == "closed\na 1\nclosed\ncaught too big\ncaught negative\nrelease 1\n"
-    )
+    assert result.stdout == "closed\na 1\nclosed\ncaught too big\ncaught negative\nrelease 1\n"
 
 
 def test_checked_division_is_not_an_ordering_effect() -> None:
@@ -434,18 +408,12 @@ def test_checked_division_is_not_an_ordering_effect() -> None:
         LoweringSession(module=IRModule(), node_types={}),
         runtime_catalog=RuntimeHelperCatalog(),
     )
-    division = IRCall(
-        "__btrc_div", [IRVar("n"), IRLiteral("8")], helper_ref="__btrc_div"
-    )
-    remainder = IRCall(
-        "__btrc_mod", [IRVar("n"), IRLiteral("8")], helper_ref="__btrc_mod"
-    )
+    division = IRCall("__btrc_div", [IRVar("n"), IRLiteral("8")], helper_ref="__btrc_div")
+    remainder = IRCall("__btrc_mod", [IRVar("n"), IRLiteral("8")], helper_ref="__btrc_mod")
 
     assert not ErrorGuardPlacement._effect(IRBinOp(division, "+", remainder), scope)
     assert ErrorGuardPlacement._effect(IRCall("record", [division]), scope)
-    assert ErrorGuardPlacement._effect(
-        IRCall("__btrc_div", [IRUnaryOp("++", IRVar("n")), IRLiteral("8")]), scope
-    )
+    assert ErrorGuardPlacement._effect(IRCall("__btrc_div", [IRUnaryOp("++", IRVar("n")), IRLiteral("8")]), scope)
     assert not RuntimeHelperCatalog().order_pure("__btrc_error_raise")
 
 
@@ -489,21 +457,15 @@ A5_CAUGHT = A5_NODE.replace(
         print(f"hook done {self.id}");""",
 )
 # The same retain with no catch: the error leaves the hook, which is fatal (D2).
-A5_ESCAPES = A5_NODE.replace(
-    "BODY", 'Node me = self;\n        print(f"not reached {me.id}");'
-)
+A5_ESCAPES = A5_NODE.replace("BODY", 'Node me = self;\n        print(f"not reached {me.id}");')
 # A function the hook calls retains in the plain form: fatal even under the hook's catch.
-A5_PLAIN = A5_NODE.replace(
-    "BODY", 'try { hold(self); } catch (string e) { print(f"caught {e}"); }'
-)
+A5_PLAIN = A5_NODE.replace("BODY", 'try { hold(self); } catch (string e) { print(f"caught {e}"); }')
 RETAIN_FAILURE = "Unhandled exception: cannot retain destroying managed object\n"
 
 
 def test_a_retain_in_a_destructor_takes_the_try_form() -> None:
     c_source = compile_c(A5_CAUGHT)
-    hook = function_text(
-        c_source, "static void __btrc_Node_destructor_hook(void* object)"
-    )
+    hook = function_text(c_source, "static void __btrc_Node_destructor_hook(void* object)")
 
     # Slot rule 2: the borrowed value is out of its slot while the retain can fail.
     assert re.search(
@@ -523,9 +485,7 @@ def test_a_retain_in_a_destructor_takes_the_try_form() -> None:
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize(
-    "c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name
-)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
 @pytest.mark.parametrize(
     "name, expected",
     [
@@ -768,9 +728,7 @@ int main() {
 """
 
 
-def run_with_harness(
-    c_source: str, c_compiler: str, directory: Path
-) -> subprocess.CompletedProcess[str]:
+def run_with_harness(c_source: str, c_compiler: str, directory: Path) -> subprocess.CompletedProcess[str]:
     path = directory / "program.c"
     path.write_text(c_source)
     harness = directory / "harness.c"
@@ -810,10 +768,7 @@ def test_a_function_value_names_a_foreign_entry_thunk() -> None:
         thunk,
     )
     main = function_text(c_source, "int main(void)")
-    assert (
-        "apply(__btrc_entry_risky, 2)" in main
-        and "apply(__btrc_entry_Util_twice, 4)" in main
-    )
+    assert "apply(__btrc_entry_risky, 2)" in main and "apply(__btrc_entry_Util_twice, 4)" in main
     # A clean target's thunk only forwards: Stage 5 deleted it and renamed its references.
     assert "__btrc_entry_clean" not in c_source and "apply(clean, 5)" in main
     # The indirect call in apply is bracketed by the wait count.
@@ -822,9 +777,7 @@ def test_a_function_value_names_a_foreign_entry_thunk() -> None:
 
 
 def test_the_dispatcher_of_a_throwing_implementation_keeps_its_guard() -> None:
-    dispatcher = function_text(
-        compile_c(INTERFACE_DISPATCH), "static int IShape_area(IShape* self)"
-    )
+    dispatcher = function_text(compile_c(INTERFACE_DISPATCH), "static int IShape_area(IShape* self)")
 
     assert re.search(
         r"if \(__btrc_error_state_\d+->error_pending\) \{\n\s+goto __btrc_error_exit_\d+;",
@@ -857,9 +810,7 @@ def test_thread_and_mutex_records_raise_through_the_pending_error() -> None:
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize(
-    "c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name
-)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
 @pytest.mark.parametrize(
     "name, expected",
     [
@@ -899,32 +850,21 @@ def test_foreign_entries_threads_interfaces_and_arrays_run(
     NO_C11 or sys.platform == "win32",
     reason="requires a host C11 compiler and pthreads",
 )
-@pytest.mark.parametrize(
-    "c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name
-)
-def test_a_callback_entered_with_an_error_pending_does_not_run(
-    c_compiler: str, tmp_path: Path
-) -> None:
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
+def test_a_callback_entered_with_an_error_pending_does_not_run(c_compiler: str, tmp_path: Path) -> None:
     """Gate B4: the second callback's body does not run and its catch does not see the first's error."""
     result = run_with_harness(compile_c(TWO_CALLBACKS), c_compiler, tmp_path)
 
     assert (result.returncode, result.stderr) == (0, "")
-    assert (
-        result.stdout
-        == "main caught first failed secondRan 0\nsecond body\nsecondRan 1\n"
-    )
+    assert result.stdout == "main caught first failed secondRan 0\nsecond body\nsecondRan 1\n"
 
 
 @pytest.mark.skipif(
     NO_C11 or sys.platform == "win32",
     reason="requires a host C11 compiler and pthreads",
 )
-@pytest.mark.parametrize(
-    "c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name
-)
-def test_a_foreign_thread_reports_its_callback_error(
-    c_compiler: str, tmp_path: Path
-) -> None:
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
+def test_a_foreign_thread_reports_its_callback_error(c_compiler: str, tmp_path: Path) -> None:
     """Gate B3: no btrc frame waits on that thread, so the thunk reports the error."""
     result = run_with_harness(compile_c(FOREIGN_THREAD), c_compiler, tmp_path)
 
@@ -959,9 +899,7 @@ def e2_cases() -> list[tuple[tuple[str, ...], str, bool]]:
 
 def e2_source(cases: list[tuple[tuple[str, ...], str, bool]]) -> str:
     lines = [
-        *TOKEN.strip()
-        .replace('print(f"release {self.id}")', 'print(f"rel {self.id}")')
-        .splitlines(),
+        *TOKEN.strip().replace('print(f"release {self.id}")', 'print(f"rel {self.id}")').splitlines(),
         "",
     ]
     for number, (kinds, action, rethrow) in enumerate(cases):
@@ -1096,19 +1034,13 @@ def test_nested_try_statements_match_the_model(tmp_path: Path) -> None:
         ),
     ],
 )
-def test_the_frame_exit_returns_zero_by_return_type(
-    spelling: str, zero: object
-) -> None:
+def test_the_frame_exit_returns_zero_by_return_type(spelling: str, zero: object) -> None:
     assert ExceptionLowerer.frame_zero(CType(text=spelling)) == zero
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize(
-    "c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name
-)
-def test_an_uncaught_throw_releases_every_scope_then_reports(
-    c_compiler: str, tmp_path: Path
-) -> None:
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
+def test_an_uncaught_throw_releases_every_scope_then_reports(c_compiler: str, tmp_path: Path) -> None:
     result = run(compile_c(NESTED_THROW), c_compiler, tmp_path)
 
     assert result.returncode == 1
@@ -1118,12 +1050,8 @@ def test_an_uncaught_throw_releases_every_scope_then_reports(
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize(
-    "c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name
-)
-def test_an_error_that_leaves_a_callee_unwinds_its_caller(
-    c_compiler: str, tmp_path: Path
-) -> None:
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
+def test_an_error_that_leaves_a_callee_unwinds_its_caller(c_compiler: str, tmp_path: Path) -> None:
     result = run(compile_c(CALLEE_THROW), c_compiler, tmp_path)
 
     # The guard after risky(2) jumps to main's frame exit: nothing after the call runs.
@@ -1133,12 +1061,8 @@ def test_an_error_that_leaves_a_callee_unwinds_its_caller(
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize(
-    "c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name
-)
-def test_a_program_that_does_not_throw_runs_as_before(
-    c_compiler: str, tmp_path: Path
-) -> None:
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
+def test_a_program_that_does_not_throw_runs_as_before(c_compiler: str, tmp_path: Path) -> None:
     result = run(compile_c(NO_THROW), c_compiler, tmp_path)
 
     assert (result.returncode, result.stdout, result.stderr) == (
@@ -1227,9 +1151,7 @@ int main(int argc, char** argv) {{
     )
 
 
-def run_with(
-    c_source: str, c_compiler: str, directory: Path, stop: int
-) -> subprocess.CompletedProcess[str]:
+def run_with(c_source: str, c_compiler: str, directory: Path, stop: int) -> subprocess.CompletedProcess[str]:
     path = directory / "program.c"
     binary = directory / f"program-{Path(c_compiler).name}"
     if not binary.exists():
@@ -1241,9 +1163,7 @@ def run_with(
             timeout=300,
         )
         assert built.returncode == 0, built.stderr
-    return subprocess.run(
-        [str(binary), str(stop)], capture_output=True, text=True, timeout=60
-    )
+    return subprocess.run([str(binary), str(stop)], capture_output=True, text=True, timeout=60)
 
 
 def test_every_guarded_call_is_followed_by_its_guard() -> None:
@@ -1255,17 +1175,13 @@ def test_every_guarded_call_is_followed_by_its_guard() -> None:
     # Each operand's call sits in its own statement, followed by a guard
     # read through the function's error-state local (D14). Stage 5 deleted
     # the guard after pair(), which cannot throw.
-    guards = re.findall(
-        r"if \(__btrc_error_state_\d+->error_pending\) \{\n\s+goto (__btrc_\w+);", main
-    )
+    guards = re.findall(r"if \(__btrc_error_state_\d+->error_pending\) \{\n\s+goto (__btrc_\w+);", main)
     assert len(guards) == 2
     assert re.search(
         r"\(void\)\(\(__btrc_call_result_\d+ = pair\(__btrc_call_operand_\d+, __btrc_call_operand_\d+\)\)\);\n\s+int b = ",
         main,
     )
-    assert re.search(
-        r"__btrc_call_operand_\d+ = step\(1\)\)\);\n\s+if \(__btrc_error_state_", main
-    )
+    assert re.search(r"__btrc_call_operand_\d+ = step\(1\)\)\);\n\s+if \(__btrc_error_state_", main)
 
 
 def test_a_nested_guarded_call_is_held_in_a_temporary() -> None:
@@ -1417,20 +1333,14 @@ EXPECTED_LOGS = {
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize(
-    "c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name
-)
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
 @pytest.mark.parametrize("row", sorted(PLACEMENT_ROWS))
-def test_each_placement_row_stops_where_its_call_throws(
-    row: str, c_compiler: str, tmp_path: Path
-) -> None:
+def test_each_placement_row_stops_where_its_call_throws(row: str, c_compiler: str, tmp_path: Path) -> None:
     body, calls = PLACEMENT_ROWS[row]
     c_source = compile_c(placement_program(body))
     for stop in range(calls + 1):
         result = run_with(c_source, c_compiler, tmp_path, stop)
-        assert (result.stdout, result.stderr, result.returncode) == _expected_log(
-            row, stop
-        ), (row, stop)
+        assert (result.stdout, result.stderr, result.returncode) == _expected_log(row, stop), (row, stop)
 
 
 def prune_differential(
@@ -1448,16 +1358,10 @@ def prune_differential(
             functools.partialmethod(IROptimizer.__init__, preserve_error_guards=True),
         )
         conservative = compile_c(source, filename)
-    link = (
-        (*ALLOCATION_REDIRECTS, str(ALLOCATION_TRACKER))
-        if "arc_test_allocation_checkpoint" in source
-        else ()
-    )
+    link = (*ALLOCATION_REDIRECTS, str(ALLOCATION_TRACKER)) if "arc_test_allocation_checkpoint" in source else ()
     outputs = []
     for generated in (optimized, conservative):
-        completed = run(
-            generated, HOST_C_COMPILERS[0], tmp_path, extra_args=link, args=args
-        )
+        completed = run(generated, HOST_C_COMPILERS[0], tmp_path, extra_args=link, args=args)
         outputs.append((completed.returncode, completed.stdout, completed.stderr))
     assert outputs[0] == outputs[1]
 
@@ -1481,9 +1385,7 @@ def exception_fixture_paths() -> list[Path]:
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize(
-    "source", exception_fixture_paths(), ids=lambda path: path.stem
-)
+@pytest.mark.parametrize("source", exception_fixture_paths(), ids=lambda path: path.stem)
 def test_guard_pruning_preserves_exception_and_lifetime_fixtures(
     source: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -1526,21 +1428,15 @@ def test_guard_pruning_preserves_throws_and_owned_temporaries(
     prune_differential(source, "ErrorReturn.btrc", monkeypatch, tmp_path, args)
 
 
-@pytest.mark.skipif(
-    NO_C11 or not shutil.which("nm"), reason="requires a host C11 compiler and nm"
-)
+@pytest.mark.skipif(NO_C11 or not shutil.which("nm"), reason="requires a host C11 compiler and nm")
 def test_linked_exception_program_has_no_nonlocal_jump_dependency(
     tmp_path: Path,
 ) -> None:
     compiler = HOST_C_COMPILERS[0]
     assert run(compile_c(TRY), compiler, tmp_path).returncode == 0
     binary = tmp_path / f"program-{Path(compiler).name}"
-    symbols = subprocess.check_output(["nm", "-u", str(binary)], text=True)
-    undefined = {
-        line.split()[-1].lstrip("_").partition("@")[0]
-        for line in symbols.splitlines()
-        if line.split()
-    }
+    symbols = subprocess.check_output(["nm", "-u", str(binary)], text=True, timeout=TOOL_TIMEOUT)
+    undefined = {line.split()[-1].lstrip("_").partition("@")[0] for line in symbols.splitlines() if line.split()}
     assert undefined.isdisjoint({"setjmp", "longjmp", "sigsetjmp", "siglongjmp"})
 
 
@@ -1655,9 +1551,7 @@ int main() {
 
 
 @pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
-@pytest.mark.parametrize(
-    ("source", "expected_stdout", "expected_stderr"), GATE_E3_CASES
-)
+@pytest.mark.parametrize(("source", "expected_stdout", "expected_stderr"), GATE_E3_CASES)
 def test_uncaught_throws_release_and_report_across_entry_shapes(
     source: str, expected_stdout: str, expected_stderr: str, tmp_path: Path
 ) -> None:
