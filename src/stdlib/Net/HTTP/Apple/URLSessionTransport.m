@@ -1,10 +1,12 @@
 #import <Foundation/Foundation.h>
 #import <TargetConditionals.h>
 #import <Security/Security.h>
-#if TARGET_OS_OSX
 #import <CFNetwork/CFNetwork.h>
-#endif
 #import <dispatch/dispatch.h>
+
+/* Call the out-of-line dispatch_once so clang 21 arm64 UBSan does not abort on
+ * the SDK macro's __builtin_assume(*predicate == ~0l). */
+#undef dispatch_once
 #include <ctype.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -359,10 +361,10 @@ int btrcURLSessionRequestWithTrust(const char *method, const char *url, const ch
             [request addValue:value forHTTPHeaderField:key];
         }
         NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
-#if TARGET_OS_OSX
         /* The caller has already evaluated HTTPS_PROXY and NO_PROXY, including
          * an explicit bypass. A nil dictionary would consult system settings. */
         if (proxyPort) {
+#if TARGET_OS_OSX
             config.connectionProxyDictionary = @{
                 (__bridge NSString *)kCFNetworkProxiesHTTPSEnable: @YES,
                 (__bridge NSString *)kCFNetworkProxiesHTTPSProxy: [NSString stringWithUTF8String:proxyHost],
@@ -370,13 +372,19 @@ int btrcURLSessionRequestWithTrust(const char *method, const char *url, const ch
                 (__bridge NSString *)kCFNetworkProxiesExcludeSimpleHostnames: @NO,
                 (__bridge NSString *)kCFNetworkProxiesExceptionsList: @[]
             };
+#else
+            config.connectionProxyDictionary = @{
+                @"HTTPSEnable": @YES,
+                @"HTTPSProxy": [NSString stringWithUTF8String:proxyHost],
+                @"HTTPSPort": @(proxyPort),
+                (__bridge NSString *)kCFNetworkProxiesHTTPEnable: @YES,
+                (__bridge NSString *)kCFNetworkProxiesHTTPProxy: [NSString stringWithUTF8String:proxyHost],
+                (__bridge NSString *)kCFNetworkProxiesHTTPPort: @(proxyPort)
+            };
+#endif
         } else {
             config.connectionProxyDictionary = @{};
         }
-#else
-        (void)proxyHost;
-        (void)proxyPort;
-#endif
         config.timeoutIntervalForResource = timeoutSeconds;
         config.URLCache = nil;
         config.URLCredentialStorage = nil;
@@ -421,4 +429,54 @@ int btrcURLSessionRequest(const char *method, const char *url, const char *heade
                           int timeoutSeconds, int limit, const char *proxyHost, int proxyPort, const char *bundle, char **received, int *receivedLength) {
     return btrcURLSessionRequestWithTrust(method, url, headers, body, length, timeoutSeconds, limit,
                                           proxyHost, proxyPort, bundle, "", received, receivedLength);
+}
+
+int btrcAppleSystemProxy(const char *url, char **proxyOut, int *proxyLength) {
+    if (proxyOut != NULL) { *proxyOut = NULL; }
+    if (proxyLength != NULL) { *proxyLength = 0; }
+    if (url == NULL || url[0] == '\0' || proxyOut == NULL || proxyLength == NULL) { return 0; }
+    @autoreleasepool {
+        NSString *urlString = [NSString stringWithUTF8String:url];
+        NSURL *target = urlString ? [NSURL URLWithString:urlString] : nil;
+        if (!target) { return 0; }
+        CFDictionaryRef settings = CFNetworkCopySystemProxySettings();
+        if (settings == NULL) { return 0; }
+        CFArrayRef proxies = CFNetworkCopyProxiesForURL((__bridge CFURLRef)target, settings);
+        CFRelease(settings);
+        if (proxies == NULL) { return 0; }
+        int found = 0;
+        CFIndex count = CFArrayGetCount(proxies);
+        for (CFIndex i = 0; i < count; i++) {
+            CFDictionaryRef entry = (CFDictionaryRef)CFArrayGetValueAtIndex(proxies, i);
+            if (entry == NULL) { continue; }
+            CFStringRef type = (CFStringRef)CFDictionaryGetValue(entry, kCFProxyTypeKey);
+            if (type == NULL || CFEqual(type, kCFProxyTypeNone)) { break; }
+            const char *scheme = NULL;
+            if (CFEqual(type, kCFProxyTypeHTTP)) { scheme = "http"; }
+            else if (CFEqual(type, kCFProxyTypeHTTPS)) { scheme = "https"; }
+            else if (CFEqual(type, kCFProxyTypeSOCKS)) { scheme = "socks5"; }
+            else { continue; }
+            CFStringRef hostRef = (CFStringRef)CFDictionaryGetValue(entry, kCFProxyHostNameKey);
+            CFNumberRef portRef = (CFNumberRef)CFDictionaryGetValue(entry, kCFProxyPortNumberKey);
+            if (hostRef == NULL || portRef == NULL) { continue; }
+            NSString *hostStr = (__bridge NSString *)hostRef;
+            int portVal = 0;
+            if (!CFNumberGetValue(portRef, kCFNumberIntType, &portVal) || portVal <= 0 || portVal > 65535) { continue; }
+            NSString *formatted = [hostStr containsString:@":"]
+                ? [NSString stringWithFormat:@"%s://[%@]:%d", scheme, hostStr, portVal]
+                : [NSString stringWithFormat:@"%s://%@:%d", scheme, hostStr, portVal];
+            const char *utf8 = formatted.UTF8String;
+            if (utf8 == NULL) { continue; }
+            size_t len = strlen(utf8);
+            char *copy = (char *)malloc(len + 1u);
+            if (copy == NULL) { break; }
+            memcpy(copy, utf8, len + 1u);
+            *proxyOut = copy;
+            *proxyLength = (int)len;
+            found = 1;
+            break;
+        }
+        CFRelease(proxies);
+        return found;
+    }
 }

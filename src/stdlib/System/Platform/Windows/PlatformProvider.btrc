@@ -10,9 +10,9 @@ class PlatformProvider {
 	class int euid() { return 0; }
 
 	class string hostname() {
-		char* value = getenv("COMPUTERNAME");
-		if (value == NULL || value[0] == '\0') { return ""; }
-		return Strings.copy(value);
+		char* value = btrcWinHostname();
+		if (value == NULL) { return ""; }
+		return __btrc_string_adopt(value);
 	}
 
 	class int setUmask(int mask) { return btrcWinSetUmask(mask); }

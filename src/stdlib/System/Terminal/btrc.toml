@@ -86,11 +86,45 @@ module = "PTYProcess"
 header = "Unix/PTY.h"
 language = "c"
 standard = "c11"
-os = ["linux", "macos"]
+os = ["linux", "macos", "android"]
 symbols = ["BtrcPTY", "ptyCreate", "ptyRelease", "ptyAppend", "ptyStart", "ptyRead", "ptyOutput", "ptyOutputLength", "ptyWrite", "ptyEchoDisabled", "ptyWait"]
 owned-results = ["ptyCreate"]
 read-only-borrows = ["ptyAppend.value", "ptyStart.executable", "ptyWrite.bytes"]
 borrowed-parameters = ["ptyAppend.session", "ptyStart.session", "ptyRead.session", "ptyOutput.session", "ptyOutputLength.session", "ptyWrite.session", "ptyEchoDisabled.session", "ptyWait.session"]
+
+[native.bindings.resources.BtrcPTY]
+ownership = "unique"
+release = "ptyRelease"
+
+[native.bindings.copied-results.ptyOutput]
+kind = "bytes"
+owner = "session"
+length-function = "ptyOutputLength"
+length-arguments = ["session"]
+length-preserves-result = true
+
+[[native.include-directories]]
+path = "Windows"
+modules = ["PTYProcess"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Windows/ConPTY.c"
+language = "c"
+standard = "c11"
+modules = ["PTYProcess"]
+os = ["windows"]
+
+[[native.bindings]]
+module = "PTYProcess"
+header = "Windows/ConPTY.h"
+language = "c"
+standard = "c11"
+os = ["windows"]
+symbols = ["BtrcPTY", "ptyCreate", "ptyRelease", "ptyAppend", "ptyStart", "ptyRead", "ptyOutput", "ptyOutputLength", "ptyWrite", "ptyEchoDisabled", "ptyWait", "ptyResize"]
+owned-results = ["ptyCreate"]
+read-only-borrows = ["ptyAppend.value", "ptyStart.executable", "ptyWrite.bytes"]
+borrowed-parameters = ["ptyAppend.session", "ptyStart.session", "ptyRead.session", "ptyOutput.session", "ptyOutputLength.session", "ptyWrite.session", "ptyEchoDisabled.session", "ptyWait.session", "ptyResize.session"]
 
 [native.bindings.resources.BtrcPTY]
 ownership = "unique"

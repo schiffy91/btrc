@@ -1,0 +1,136 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+
+import ./X509PeerName.btrc;
+
+/* Portable reference identity parser (DNS, legacy IPv4, RFC 4291 IPv6 with
+ * optional brackets and zone identifier). Pure BTRC with zero native bindings. */
+class TLSPeerIdentity {
+	class Bytes? legacyIPv4(string host) {
+		var parts = Strings.split(host, ".");
+		if (parts.length < 1 || parts.length > 4) { return null; }
+		uint address = 0u;
+		for (int i = 0; i < parts.length; i++) {
+			string part = parts.get(i);
+			if (part.isEmpty()) { return null; }
+			bool hex = part.startsWith("0x") || part.startsWith("0X");
+			uint radix = hex ? 16u : (part.length > 1 && part[0] == '0' ? 8u : 10u);
+			if (hex && part.length == 2) { return null; }
+			uint limit = i + 1 == parts.length ? 0xffffffffu >> (8 * i) : 255u;
+			uint value = 0u;
+			for (int j = hex ? 2 : 0; j < part.length; j++) {
+				int c = part[j];
+				int digit = c >= '0' && c <= '9' ? c - (int)'0' : (c >= 'a' && c <= 'f' ? c - (int)'a' + 10 : (c >= 'A' && c <= 'F' ? c - (int)'A' + 10 : -1));
+				if (digit < 0 || (uint)digit >= radix || value > (limit - (uint)digit) / radix) { return null; }
+				value = value * radix + (uint)digit;
+			}
+			address |= i + 1 == parts.length ? value : value << (24 - 8 * i);
+		}
+		var bytes = Bytes();
+		bytes.appendU32BE(address);
+		return bytes;
+	}
+
+	private class int parseDecimalOctet(string part) {
+		if (part.isEmpty() || part.length > 3) { return -1; }
+		if (part.length > 1 && part[0] == '0') { return -1; }
+		int value = 0;
+		for (int i = 0; i < part.length; i++) {
+			int c = part[i];
+			if (c < '0' || c > '9') { return -1; }
+			value = value * 10 + (c - (int)'0');
+		}
+		return value <= 255 ? value : -1;
+	}
+
+	private class bool parseHexGroup(string part, Vector<int> groups) {
+		if (part.isEmpty() || part.length > 4) { return false; }
+		int value = 0;
+		for (int i = 0; i < part.length; i++) {
+			int c = part[i];
+			int digit = c >= '0' && c <= '9' ? c - (int)'0' : (c >= 'a' && c <= 'f' ? c - (int)'a' + 10 : (c >= 'A' && c <= 'F' ? c - (int)'A' + 10 : -1));
+			if (digit < 0) { return false; }
+			value = (value << 4) | digit;
+		}
+		groups.push(value);
+		return true;
+	}
+
+	private class bool parseIPv6Half(string half, Vector<int> groups, bool allowIPv4Tail) {
+		if (half.isEmpty()) { return true; }
+		var parts = Strings.split(half, ":");
+		for (int i = 0; i < parts.length; i++) {
+			string part = parts.get(i);
+			if (part.contains(".")) {
+				if (!allowIPv4Tail || i + 1 != parts.length) { return false; }
+				var octets = Strings.split(part, ".");
+				if (octets.length != 4) { return false; }
+				int a = TLSPeerIdentity.parseDecimalOctet(octets.get(0));
+				int b = TLSPeerIdentity.parseDecimalOctet(octets.get(1));
+				int c = TLSPeerIdentity.parseDecimalOctet(octets.get(2));
+				int d = TLSPeerIdentity.parseDecimalOctet(octets.get(3));
+				if (a < 0 || b < 0 || c < 0 || d < 0) { return false; }
+				groups.push((a << 8) | b);
+				groups.push((c << 8) | d);
+				return true;
+			}
+			if (!TLSPeerIdentity.parseHexGroup(part, groups)) { return false; }
+		}
+		return true;
+	}
+
+	class Bytes? parseIPv6(string text) {
+		if (text.isEmpty() || text.length > 45) { return null; }
+		int doubleColon = text.indexOf("::");
+		Vector<int> left = [];
+		Vector<int> right = [];
+		if (doubleColon >= 0) {
+			string after = text.substring(doubleColon + 2, text.length - (doubleColon + 2));
+			if (after.contains("::")) { return null; }
+			string before = text.substring(0, doubleColon);
+			if (!before.isEmpty() && (before.startsWith(":") || before.endsWith(":"))) { return null; }
+			if (!after.isEmpty() && (after.startsWith(":") || after.endsWith(":"))) { return null; }
+			if (!TLSPeerIdentity.parseIPv6Half(before, left, false)) { return null; }
+			if (!TLSPeerIdentity.parseIPv6Half(after, right, true)) { return null; }
+			if (left.length + right.length >= 8) { return null; }
+		} else {
+			if (text.startsWith(":") || text.endsWith(":")) { return null; }
+			if (!TLSPeerIdentity.parseIPv6Half(text, left, true)) { return null; }
+			if (left.length != 8) { return null; }
+		}
+		int zeros = 8 - left.length - right.length;
+		var out = Bytes();
+		for g in left { out.appendU16BE(g); }
+		for (int i = 0; i < zeros; i++) { out.appendU16BE(0); }
+		for g in right { out.appendU16BE(g); }
+		return out.length == 16 ? out : null;
+	}
+
+	class X509PeerName? parse(string host) {
+		if (host == null || host.isEmpty() || host.length > 254) { return null; }
+		bool brackets = host.startsWith("[");
+		if (brackets && !host.endsWith("]")) { return null; }
+		string text = brackets ? host.substring(1, host.length - 2) : host;
+		if (text.contains(":")) {
+			int percent = text.indexOf("%");
+			if (percent >= 0) {
+				int zone = percent + 1;
+				if (brackets && text.substring(zone, text.length - zone).startsWith("25")) { zone += 2; }
+				if (zone >= text.length) { return null; }
+				for (int i = zone; i < text.length; i++) {
+					int c = text[i];
+					bool alnum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+					if (!alnum && c != '.' && c != '_' && c != '~' && c != '-') { return null; }
+				}
+				text = text.substring(0, percent);
+			}
+			var ipv6 = TLSPeerIdentity.parseIPv6(text);
+			if (ipv6 == null) { return null; }
+			return X509PeerName.ip(ipv6);
+		}
+		if (brackets) { return null; }
+		var ipv4 = TLSPeerIdentity.legacyIPv4(text);
+		return ipv4 == null ? X509PeerName.dns(text) : X509PeerName.ip(ipv4);
+	}
+}

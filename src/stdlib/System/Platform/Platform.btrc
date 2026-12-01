@@ -110,9 +110,6 @@ class Platform {
 	/// The name of the machine.
 	///
 	/// @returns the host name, or "" when it cannot be read
-	/// @platform windows partial Reads the `COMPUTERNAME` environment variable
-	/// instead of asking the system, so the result is "" in a process whose
-	/// environment was cleared.
 	class string hostname() { return PlatformProvider.hostname(); }
 
 	/// Replaces the mask that removes permission bits from the files and

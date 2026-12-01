@@ -33,4 +33,17 @@ class HTTPURLSession {
 		btrcURLSessionRelease(received);
 		return HTTPExchangeResult(status, content, "");
 	}
+
+	class string systemProxy(string url) {
+		char* proxy = NULL;
+		int length = 0;
+		if (btrcAppleSystemProxy(url, &proxy, &length) == 0 || proxy == NULL || length <= 0) {
+			if (proxy != NULL) { btrcURLSessionRelease(proxy); }
+			return "";
+		}
+		Bytes content = Bytes();
+		content.appendRaw(proxy, length);
+		btrcURLSessionRelease(proxy);
+		return content.toStringLossy();
+	}
 }

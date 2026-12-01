@@ -30,8 +30,6 @@ import Library.System.Process.ChildProcess;
 /// not been waited for, so call `closeInput` and `wait` first to let it
 /// finish. One thread should use a session at a time.
 ///
-/// @platform windows unsupported The constructor always throws "PipeProcess
-/// is unavailable on Windows": the Windows provider has no pipe session.
 /// @platform ios unsupported Does not build: the Unix provider starts
 /// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
 /// marks unavailable, and an iOS app cannot start a child process.

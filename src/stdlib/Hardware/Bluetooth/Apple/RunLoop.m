@@ -1,5 +1,9 @@
 #import "RunLoop.h"
 
+/* Clang 21 arm64 UBSan traps inside Apple's inline dispatch_once macro; call
+ * libdispatch's exported dispatch_once directly. */
+#undef dispatch_once
+
 static CFRunLoopRef events;
 
 

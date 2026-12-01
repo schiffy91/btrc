@@ -16,6 +16,8 @@
 #if defined(__APPLE__)
 #include <util.h>
 #include <sys/sysctl.h>
+#elif defined(__ANDROID__)
+#include <sys/ioctl.h>
 #else
 #include <pty.h>
 #endif
@@ -76,6 +78,44 @@ static inline int ptyAppend(BtrcPTY session, const char *value, int environment)
     return 1;
 }
 
+#if defined(__ANDROID__)
+static inline pid_t btrcAndroidForkPty(int *amaster) {
+    int master = open("/dev/ptmx", O_RDWR | O_NOCTTY);
+    if (master < 0) return -1;
+    if (grantpt(master) != 0 || unlockpt(master) != 0) {
+        close(master);
+        return -1;
+    }
+    char *slaveName = ptsname(master);
+    if (!slaveName) {
+        close(master);
+        return -1;
+    }
+    int slave = open(slaveName, O_RDWR | O_NOCTTY);
+    if (slave < 0) {
+        close(master);
+        return -1;
+    }
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(slave);
+        close(master);
+        return -1;
+    }
+    if (pid == 0) {
+        close(master);
+        if (setsid() < 0) _exit(126);
+        if (ioctl(slave, TIOCSCTTY, 0) < 0) _exit(126);
+        if (dup2(slave, 0) < 0 || dup2(slave, 1) < 0 || dup2(slave, 2) < 0) _exit(126);
+        if (slave > 2) close(slave);
+        return 0;
+    }
+    close(slave);
+    *amaster = master;
+    return pid;
+}
+#endif
+
 static inline int ptyStart(BtrcPTY session, const char *executable) {
     if (!executable || !*executable || session->child || session->master >= 0 || !session->argument_count) return 0;
     struct rlimit limit;
@@ -93,7 +133,11 @@ static inline int ptyStart(BtrcPTY session, const char *executable) {
     char *empty_environment[] = {NULL};
     char **environment = session->environment ? session->environment : empty_environment;
     int master = -1;
+#if defined(__ANDROID__)
+    pid_t child = btrcAndroidForkPty(&master);
+#else
     pid_t child = forkpty(&master, NULL, NULL, NULL);
+#endif
     if (child == 0) {
         /* Cover inherited descriptors above a lowered soft limit as well. */
         for (int descriptor = 3; descriptor < (int)bound; ++descriptor) {

@@ -681,6 +681,16 @@ NS_RETURNS_RETAINED static id<MTLFunction> btrcMetalFunction(BtrcGpuDevice* devi
 	id<MTLFunction> function = nil;
 	if (shader->specializationCount == 0u) {
 		function = [library newFunctionWithName:name];
+		if (function != nil && function.functionConstantsDictionary.count > 0u) {
+			MTLFunctionConstantValues* constants = [[MTLFunctionConstantValues alloc] init];
+			const uint64_t zero[2] = {0u, 0u};
+			for (MTLFunctionConstant* fc in function.functionConstantsDictionary.allValues) {
+				[constants setConstantValue:zero type:fc.type atIndex:fc.index];
+			}
+			BTRC_METAL_DROP(function);
+			function = [library newFunctionWithName:name constantValues:constants error:&failure];
+			BTRC_METAL_DROP(constants);
+		}
 	} else {
 		MTLFunctionConstantValues* constants = [[MTLFunctionConstantValues alloc] init];
 		for (uint32_t index = 0; index < shader->specializationCount; index++) {

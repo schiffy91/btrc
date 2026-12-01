@@ -34,4 +34,6 @@ static inline int btrcWinUnsetEnv(const char *name) {
 	return unsetenv(name) == 0 ? 1 : 0;
 }
 
+char *btrcWinHostname(void);
+
 #endif

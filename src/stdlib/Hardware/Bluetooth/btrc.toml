@@ -82,7 +82,7 @@ module = "MacOS.L2CAPProvider"
 header = "MacOS/Classic.h"
 language = "c"
 standard = "c11"
-symbols = ["btrcMacClassicAvailable", "btrcMacClassicBound", "btrcMacClassicListen", "btrcMacClassicAccept", "btrcMacClassicConnect", "btrcMacClassicSecure", "btrcMacClassicUnsent"]
+symbols = ["btrcMacClassicAvailable", "btrcMacClassicBound", "btrcMacClassicListen", "btrcMacClassicAccept", "btrcMacClassicConnect", "btrcMacClassicSecure", "btrcMacClassicError", "btrcMacClassicUnsent"]
 os = ["macos"]
 
 [[native.bindings]]

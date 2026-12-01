@@ -71,7 +71,7 @@ language = "c"
 standard = "c11"
 symbols = ["btrcHttpProxyNetwork"]
 read-only-borrows = ["btrcHttpProxyNetwork.host", "btrcHttpProxyNetwork.entry"]
-os = ["android", "linux", "macos"]
+os = ["android", "ios", "linux", "macos"]
 
 [[native.bindings]]
 module = "Windows.HTTPSocketProvider"
@@ -121,7 +121,7 @@ module = "Apple.HTTPURLSession"
 header = "Apple/URLSessionTransport.h"
 language = "c"
 standard = "c11"
-symbols = ["btrcURLSessionRequestWithTrust", "btrcURLSessionRelease"]
+symbols = ["btrcURLSessionRequestWithTrust", "btrcURLSessionRelease", "btrcAppleSystemProxy"]
 read-only-borrows = [
     "btrcURLSessionRequestWithTrust.method",
     "btrcURLSessionRequestWithTrust.url",
@@ -130,6 +130,7 @@ read-only-borrows = [
     "btrcURLSessionRequestWithTrust.proxyHost",
     "btrcURLSessionRequestWithTrust.bundle",
     "btrcURLSessionRequestWithTrust.certDir",
+    "btrcAppleSystemProxy.url",
 ]
 os = ["macos", "ios"]
 
@@ -153,7 +154,7 @@ read-only-borrows = [
     "btrcAppleTLSOpen.bundlePath",
     "btrcAppleTLSOpen.certDirPath",
 ]
-os = ["macos"]
+os = ["macos", "ios"]
 
 [[native.sources]]
 path = "Unix/ClientResolver.c"
@@ -167,7 +168,7 @@ path = "Unix/ProxyBypass.c"
 language = "c"
 standard = "c11"
 modules = ["Unix.HTTPProxy"]
-os = ["android", "linux", "macos"]
+os = ["android", "ios", "linux", "macos"]
 
 # glibc declares the resolver only under a POSIX feature macro.
 [[native.defines]]
@@ -248,7 +249,7 @@ os = ["macos", "ios"]
 [[native.frameworks]]
 name = "CFNetwork"
 modules = ["Apple.HTTPURLSession"]
-os = ["macos"]
+os = ["macos", "ios"]
 
 [[native.sources]]
 path = "Apple/URLSessionTrust.m"
@@ -267,9 +268,9 @@ path = "Apple/NetworkTLSTransport.m"
 language = "objective-c"
 standard = "c11"
 modules = ["Apple.HTTPNetworkTLS"]
-os = ["macos"]
+os = ["macos", "ios"]
 
 [[native.frameworks]]
 name = "Network"
 modules = ["Apple.HTTPNetworkTLS"]
-os = ["macos"]
+os = ["macos", "ios"]

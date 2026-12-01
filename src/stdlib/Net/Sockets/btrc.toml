@@ -121,6 +121,7 @@ symbols = [
 	"btrcWinSocketSetNoDelay",
 	"btrcWinSocketSetKeepAlive",
 	"btrcWinSocketSetKeepAliveTiming",
+	"btrcWinSocketSetUnacknowledgedTimeout",
 	"btrcWinSocketReceive",
 	"btrcWinSocketSend",
 	"btrcWinSocketLive",

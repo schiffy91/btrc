@@ -16,6 +16,7 @@ int btrcWinSocketSend(void** registry, int token, char* data, int length, int* s
 int btrcWinSocketSetNoDelay(void** registry, int token, int enabled);
 int btrcWinSocketSetKeepAlive(void** registry, int token, int enabled);
 int btrcWinSocketSetKeepAliveTiming(void** registry, int token, int idleSeconds, int intervalSeconds, int probes);
+int btrcWinSocketSetUnacknowledgedTimeout(void** registry, int token, int milliseconds);
 int btrcWinSocketIsOpen(void** registry, int token);
 int btrcWinSocketShutdownSend(void** registry, int token);
 int btrcWinSocketClose(void** registry, int token);

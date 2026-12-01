@@ -226,6 +226,10 @@ class USBHostDevice {
 /// controller.
 /// @platform ios unsupported `attach` throws: iOS and iPadOS have no USB/IP
 /// host controller.
+/// @platform windows unsupported `attach` throws: Windows has no Linux
+/// `vhci_hcd` USB/IP host controller.
+/// @platform android unsupported `attach` throws: Android has no public
+/// USB/IP host controller.
 /// @example Attaching an imported device
 /// ```btrc no-run
 /// import Library.Hardware.USB.USBHost;

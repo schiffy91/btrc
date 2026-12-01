@@ -1,0 +1,91 @@
+/* Windows provider for TLSClientStream. */
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Core.Time.Timer;
+import Library.Net.TLS.TLSStream;
+import Library.System.Platform;
+
+import ../ClientSession.btrc;
+import ../SubjectHash.btrc;
+import ../X509Certificate.btrc;
+import ../X509TrustBundle.btrc;
+
+class WindowsTrustLoader implements ITLSTrustLoader {
+	private class X509TrustBundle? readBundle(string path, long long deadline) {
+		if (path.isEmpty() || !MonotonicClock.before(deadline)) { return null; }
+		var buf = btrcTlsWinReadFile(path);
+		if (buf == null) { return null; }
+		return X509TrustBundle.parse(btrcTlsWinBufferBytes(buf), deadline);
+	}
+
+	private class bool lookupDirectory(string directory, Bytes wanted, X509TrustBundle target, long long deadline) {
+		if (directory.isEmpty() || !MonotonicClock.before(deadline)) { return false; }
+		if (btrcTlsWinIsDirectory(directory) == 0) { return false; }
+		string prefix = f"{directory}/{TLSSubjectHash.of(wanted)}.";
+		for (int index = 0; index < 256; index++) {
+			string path = prefix + Strings.fromInt(index);
+			int status = btrcTlsWinStatStatus(path);
+			if (status <= 0) { return status == 0; }
+			var file = WindowsTrustLoader.readBundle(path, deadline);
+			if (file == null) { return false; }
+			for entry in file.entries {
+				if (entry.certificate.subjectName() == wanted) {
+					if (target.entries.length >= 4096) { return false; }
+					target.entries.push(entry);
+				}
+			}
+		}
+		return false;
+	}
+
+	private class X509TrustBundle? loadFromFiles(string file, string directories, Vector<X509Certificate> peers, long long deadline) {
+		if (peers.length < 1 || peers.length > 17) { return null; }
+		var result = file.isEmpty() ? X509TrustBundle() : WindowsTrustLoader.readBundle(file, deadline);
+		if (result == null) { return null; }
+		if (!directories.isEmpty()) {
+			var paths = Strings.split(directories, ";");
+			if (paths.length > 64) { return null; }
+			Vector<Bytes> names = [];
+			for peer in peers {
+				if (peer == null) { return null; }
+				for (int part = 0; part < 2; part++) {
+					var wanted = part == 0 ? peer.issuerName() : peer.subjectName();
+					bool seen = false;
+					for previous in names { if (previous == wanted) { seen = true; break; } }
+					if (seen) { continue; }
+					names.push(wanted);
+					for path in paths {
+						if (!WindowsTrustLoader.lookupDirectory(path, wanted, result, deadline)) { return null; }
+					}
+				}
+			}
+		}
+		return result.entries.length > 0 && MonotonicClock.before(deadline) ? result : null;
+	}
+
+	public X509TrustBundle? load(Vector<X509Certificate> peers, string host, long long at, long long deadline, bool proxyTrust) {
+		string file = "";
+		string directories = "";
+		bool explicit = false;
+		if (!proxyTrust) {
+			string custom = Environment.get("CURL_CA_BUNDLE", "");
+			if (!custom.isEmpty()) {
+				file = custom;
+				explicit = true;
+			} else {
+				file = Environment.get("SSL_CERT_FILE", "");
+				directories = Environment.get("SSL_CERT_DIR", "");
+				explicit = !file.isEmpty() || !directories.isEmpty();
+			}
+		}
+		if (explicit) { return WindowsTrustLoader.loadFromFiles(file, directories, peers, deadline); }
+		var anchors = btrcTlsWinSystemAnchors();
+		if (anchors == null) { return null; }
+		return TLSDERBundle.unpack(btrcTlsWinBufferBytes(anchors), deadline);
+	}
+}
+
+class TLSClientProvider {
+	class ITLSByteStream? connect(ITLSByteStream transport, string host, long long deadline, bool proxyTrust = false) { return PortableTLSStream.connect(transport, host, deadline, proxyTrust, WindowsTrustLoader()); }
+}

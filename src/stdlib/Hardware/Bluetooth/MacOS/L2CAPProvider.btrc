@@ -10,7 +10,7 @@ class L2CAPProvider {
 
 	class int connect(int descriptor, unsigned char* peer, int psm, int timeout, int* errOut) { return btrcMacClassicConnect(descriptor, peer, psm, timeout, errOut); }
 
-	class int failure(int descriptor) { return 0; }
+	class int failure(int descriptor) { return btrcMacClassicError(descriptor); }
 
 	class bool secure(int descriptor, int level, int* errOut) { return btrcMacClassicSecure(descriptor, level, errOut) != 0; }
 

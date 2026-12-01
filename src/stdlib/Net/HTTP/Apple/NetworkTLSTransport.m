@@ -2,6 +2,10 @@
 #import <Network/Network.h>
 #import <Security/Security.h>
 #import <dispatch/dispatch.h>
+
+/* Call the out-of-line dispatch_once so clang 21 arm64 UBSan does not abort on
+ * the SDK macro's __builtin_assume(*predicate == ~0l). */
+#undef dispatch_once
 #include <arpa/inet.h>
 #include <errno.h>
 #include <stdatomic.h>

@@ -1,0 +1,7 @@
+/* Linux provider for TLSClientStream. */
+import Library.Net.TLS.Linux.ClientStream;
+import Library.Net.TLS.TLSStream;
+
+class TLSClientProvider {
+	class ITLSByteStream? connect(ITLSByteStream transport, string host, long long deadline, bool proxyTrust = false) { return LinuxTLSStream.connect(transport, host, deadline, proxyTrust); }
+}

@@ -1,14 +1,25 @@
 /* HTTPClient's transport provider on iOS. */
 import Library.Core.Collections.Vector;
+import Library.Net.HTTP.Apple.HTTPNetworkTLS;
 import Library.Net.HTTP.Apple.HTTPURLSession;
 import Library.Net.HTTP.HTTPExchange;
 import Library.Net.HTTP.Unix.HTTPPlainTransport;
+import Library.Net.HTTP.Unix.HTTPProxy;
+import Library.Net.HTTP.Unix.HTTPSocks;
 import Library.System.Platform;
 
 class HTTPTransportProvider {
+	class string resolvedProxy(HTTPClientAddress address, string url) {
+		string setting = HTTPProxy.setting(address);
+		if (!setting.isEmpty()) { return setting; }
+		if (HTTPProxy.bypasses(address)) { return ""; }
+		return HTTPURLSession.systemProxy(url);
+	}
+
 	class HTTPExchangeResult request(string method, string url, Vector<string> headers, string body, int timeoutSecs, int maxResponseBytes) {
 		HTTPClientAddress? address = HTTPClientAddress.parse(url);
 		if (address == null) { return HTTPExchangeResult.failed("invalid URL"); }
+		string setting = HTTPTransportProvider.resolvedProxy(address, url);
 		if (address.secure) {
 			string bundle = Environment.get("CURL_CA_BUNDLE", "");
 			string certDir = "";
@@ -16,7 +27,47 @@ class HTTPTransportProvider {
 				bundle = Environment.get("SSL_CERT_FILE", "");
 				certDir = Environment.get("SSL_CERT_DIR", "");
 			}
+			bool bodyOnGet = !body.isEmpty() && (method.toUpper() == "GET" || method.toUpper() == "HEAD");
+			if (!setting.isEmpty()) {
+				string socks = HTTPSocks.scheme(setting);
+				if (!socks.isEmpty()) {
+					HTTPClientAddress? endpoint = HTTPSocks.endpoint(setting, socks);
+					if (endpoint == null) { return HTTPExchangeResult.failed("invalid proxy URL"); }
+					return HTTPNetworkTLS.request(method, address, headers, body, timeoutSecs, maxResponseBytes, endpoint, socks, bundle, certDir);
+				}
+				string proxyUrl = setting.contains("://") ? setting : "http://" + setting;
+				HTTPClientAddress? proxy = HTTPClientAddress.parse(proxyUrl, 1080);
+				if (proxy == null) { return HTTPExchangeResult.failed("invalid proxy URL"); }
+				if (proxy.secure || !proxy.userInfo.isEmpty() || proxy.target != "/" || HTTPExchange.names(headers, "proxy-authorization") || bodyOnGet) {
+					return HTTPNetworkTLS.request(method, address, headers, body, timeoutSecs, maxResponseBytes, proxy, "", bundle, certDir);
+				}
+				return HTTPURLSession.request(method, address, headers, body, timeoutSecs, maxResponseBytes, proxy, bundle, certDir);
+			}
+			if (bodyOnGet) {
+				return HTTPNetworkTLS.request(method, address, headers, body, timeoutSecs, maxResponseBytes, null, "", bundle, certDir);
+			}
 			return HTTPURLSession.request(method, address, headers, body, timeoutSecs, maxResponseBytes, null, bundle, certDir);
+		}
+		if (!setting.isEmpty()) {
+			string socks = HTTPSocks.scheme(setting);
+			if (!socks.isEmpty()) {
+				HTTPClientAddress? endpoint = HTTPSocks.endpoint(setting, socks);
+				if (endpoint == null) { return HTTPExchangeResult.failed("invalid proxy URL"); }
+				return HTTPPlainTransport.request(method, address, headers, body, timeoutSecs, maxResponseBytes, endpoint, socks);
+			}
+			string proxyUrl = setting.contains("://") ? setting : "http://" + setting;
+			HTTPClientAddress? proxy = HTTPClientAddress.parse(proxyUrl, 1080);
+			if (proxy == null) { return HTTPExchangeResult.failed("invalid proxy URL"); }
+			if (proxy.secure) {
+				string bundle = Environment.get("CURL_CA_BUNDLE", "");
+				string certDir = "";
+				if (bundle.isEmpty()) {
+					bundle = Environment.get("SSL_CERT_FILE", "");
+					certDir = Environment.get("SSL_CERT_DIR", "");
+				}
+				return HTTPNetworkTLS.request(method, address, headers, body, timeoutSecs, maxResponseBytes, proxy, "", bundle, certDir);
+			}
+			return HTTPPlainTransport.request(method, address, headers, body, timeoutSecs, maxResponseBytes, proxy);
 		}
 		return HTTPPlainTransport.request(method, address, headers, body, timeoutSecs, maxResponseBytes);
 	}

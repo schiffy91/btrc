@@ -10,6 +10,26 @@ System_Platform = { path = "../../System/Platform" }
 Crypto_Hash = { path = "../../Crypto/Hash" }
 Crypto_Primitives = { path = "../../Crypto/Primitives" }
 
+[[package.providers]]
+module = "ClientStream"
+implementation = "Linux.ClientStreamProvider"
+os = ["linux"]
+
+[[package.providers]]
+module = "ClientStream"
+implementation = "Apple.ClientStreamProvider"
+os = ["macos", "ios"]
+
+[[package.providers]]
+module = "ClientStream"
+implementation = "Android.ClientStreamProvider"
+os = ["android"]
+
+[[package.providers]]
+module = "ClientStream"
+implementation = "Windows.ClientStreamProvider"
+os = ["windows"]
+
 [[native.bindings]]
 module = "Linux.TrustFiles"
 header = "Linux/TrustFiles.h"
@@ -39,3 +59,131 @@ standard = "c11"
 symbols = ["btrcTlsParseIPv6"]
 read-only-borrows = ["btrcTlsParseIPv6.text"]
 os = ["linux"]
+
+[[native.bindings]]
+module = "Apple.ClientStreamProvider"
+header = "Apple/TrustStore.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BtrcTlsAppleBuffer",
+	"btrcTlsAppleBufferRelease",
+	"btrcTlsAppleBufferLength",
+	"btrcTlsAppleBufferBytes",
+	"btrcTlsAppleReadFile",
+	"btrcTlsAppleIsDirectory",
+	"btrcTlsAppleStatStatus",
+	"btrcTlsAppleSystemAnchors",
+]
+owned-results = ["btrcTlsAppleReadFile", "btrcTlsAppleSystemAnchors"]
+read-only-borrows = [
+	"btrcTlsAppleReadFile.path",
+	"btrcTlsAppleIsDirectory.path",
+	"btrcTlsAppleStatStatus.path",
+	"btrcTlsAppleSystemAnchors.peerChainHex",
+	"btrcTlsAppleSystemAnchors.host",
+]
+borrowed-parameters = [
+	"btrcTlsAppleBufferLength.buf",
+	"btrcTlsAppleBufferBytes.buf",
+]
+os = ["macos", "ios"]
+
+[native.bindings.resources.BtrcTlsAppleBuffer]
+ownership = "unique"
+release = "btrcTlsAppleBufferRelease"
+
+[native.bindings.copied-results.btrcTlsAppleBufferBytes]
+kind = "bytes"
+owner = "buf"
+length-function = "btrcTlsAppleBufferLength"
+length-arguments = ["buf"]
+length-preserves-result = true
+
+[[native.bindings]]
+module = "Android.ClientStreamProvider"
+header = "Android/TrustStore.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BtrcTlsAndroidBuffer",
+	"btrcTlsAndroidBufferRelease",
+	"btrcTlsAndroidBufferLength",
+	"btrcTlsAndroidBufferBytes",
+	"btrcTlsAndroidReadFile",
+	"btrcTlsAndroidIsDirectory",
+	"btrcTlsAndroidStatStatus",
+	"btrcTlsAndroidSystemCacerts",
+]
+owned-results = ["btrcTlsAndroidReadFile", "btrcTlsAndroidSystemCacerts"]
+read-only-borrows = [
+	"btrcTlsAndroidReadFile.path",
+	"btrcTlsAndroidIsDirectory.path",
+	"btrcTlsAndroidStatStatus.path",
+]
+borrowed-parameters = [
+	"btrcTlsAndroidBufferLength.buf",
+	"btrcTlsAndroidBufferBytes.buf",
+]
+os = ["android"]
+
+[native.bindings.resources.BtrcTlsAndroidBuffer]
+ownership = "unique"
+release = "btrcTlsAndroidBufferRelease"
+
+[native.bindings.copied-results.btrcTlsAndroidBufferBytes]
+kind = "bytes"
+owner = "buf"
+length-function = "btrcTlsAndroidBufferLength"
+length-arguments = ["buf"]
+length-preserves-result = true
+
+[[native.include-directories]]
+path = "Windows"
+modules = ["Windows.ClientStreamProvider"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Windows/TrustStore.c"
+language = "c"
+standard = "c11"
+modules = ["Windows.ClientStreamProvider"]
+os = ["windows"]
+
+[[native.bindings]]
+module = "Windows.ClientStreamProvider"
+header = "Windows/TrustStore.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BtrcTlsWinBuffer",
+	"btrcTlsWinBufferRelease",
+	"btrcTlsWinBufferLength",
+	"btrcTlsWinBufferBytes",
+	"btrcTlsWinReadFile",
+	"btrcTlsWinIsDirectory",
+	"btrcTlsWinStatStatus",
+	"btrcTlsWinSystemAnchors",
+]
+owned-results = ["btrcTlsWinReadFile", "btrcTlsWinSystemAnchors"]
+read-only-borrows = [
+	"btrcTlsWinReadFile.path",
+	"btrcTlsWinIsDirectory.path",
+	"btrcTlsWinStatStatus.path",
+]
+borrowed-parameters = [
+	"btrcTlsWinBufferLength.buf",
+	"btrcTlsWinBufferBytes.buf",
+]
+os = ["windows"]
+
+[native.bindings.resources.BtrcTlsWinBuffer]
+ownership = "unique"
+release = "btrcTlsWinBufferRelease"
+
+[native.bindings.copied-results.btrcTlsWinBufferBytes]
+kind = "bytes"
+owner = "buf"
+length-function = "btrcTlsWinBufferLength"
+length-arguments = ["buf"]
+length-preserves-result = true

@@ -75,10 +75,11 @@ class HTTPClientResponse {
 /// if (!response.ok()) { print(response.error.isEmpty() ? f"HTTP {response.status}" : response.error); }
 /// ```
 ///
-/// @platform ios partial Proxy variables are not read: `http://` always
-/// connects directly, and `https://` goes through URL loading with the
-/// system's proxy settings. Set an HTTPS proxy in the system settings; plain
-/// HTTP has no proxy.
+/// @platform ios partial Reads the environment proxy variables (`http_proxy`,
+/// `https_proxy`, `all_proxy`, `no_proxy`) first; when none apply and
+/// `no_proxy` does not name the host, falls back to the system proxy settings
+/// reported by `CFNetworkCopySystemProxySettings`. Uses `Network.framework`
+/// for SOCKS, HTTPS proxies, authenticated proxies and GET/HEAD bodies.
 /// @platform android partial `https://` works only inside an Android
 /// application, whose VM supplies JSSE; elsewhere it fails with "HTTPS on
 /// Android requires an Android application VM". When no proxy variable is

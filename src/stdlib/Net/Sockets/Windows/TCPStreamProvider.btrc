@@ -77,7 +77,7 @@ class TCPStreamProvider {
 
 	class bool setKeepAliveTiming(int descriptor, int idleSeconds, int intervalSeconds, int probes) { return descriptor >= 0 && btrcWinSocketSetKeepAliveTiming(btrcWinSocketDefaultRegistry(), descriptor, idleSeconds, intervalSeconds, probes) == 0; }
 
-	class bool setUnacknowledgedTimeout(int descriptor, int milliseconds) { return false; }
+	class bool setUnacknowledgedTimeout(int descriptor, int milliseconds) { return descriptor >= 0 && btrcWinSocketSetUnacknowledgedTimeout(btrcWinSocketDefaultRegistry(), descriptor, milliseconds) == 0; }
 
 	class int readRaw(int descriptor, unsigned char* buffer, int capacity, int timeoutMilliseconds) {
 		if (descriptor < 0 || buffer == NULL || capacity <= 0) { return -2; }

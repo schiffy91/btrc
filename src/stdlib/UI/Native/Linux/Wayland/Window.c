@@ -42,7 +42,13 @@ struct BtrcWaylandOutput {
     int pendingScale;
     int refreshMhz;
     int pendingRefreshMhz;
+    uint32_t colorOutput;
+    uint32_t imageDesc;
+    uint32_t imageDescInfo;
     double maxLuminance;
+    double referenceLuminance;
+    double pendingMaxLuminance;
+    double pendingReferenceLuminance;
 };
 
 struct BtrcWaylandEntered {
@@ -63,6 +69,8 @@ struct BtrcWaylandQueuedEvent {
 };
 
 static bool redraw(BtrcWaylandWindow *window);
+static const BtrcWaylandOutput *windowPrimaryOutput(const BtrcWaylandWindow *w);
+static double outputHeadroom(const BtrcWaylandOutput *out);
 
 bool btrcWaylandQueueEvent(BtrcWaylandDisplay *d, BtrcShimEvent event) {
     pthread_mutex_lock(&d->queueLock);
@@ -301,6 +309,7 @@ static bool surfaceEvent(void *owner, uint32_t object, unsigned opcode, BtrcWayl
             break;
         }
     }
+    w->edrHeadroom = outputHeadroom(windowPrimaryOutput(w));
     BtrcShimEvent ev = {.type = BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED, .window = w->id};
     (void)btrcWaylandQueueEvent(w->display, ev);
     return outputScale(w);
@@ -356,6 +365,170 @@ static bool shmEvent(void *owner, uint32_t object, unsigned opcode, BtrcWaylandE
     return true;
 }
 
+static bool queryOutputImageDescription(BtrcWaylandOutput *out);
+
+static bool colorManagerEvent(void *owner, uint32_t object, unsigned opcode, BtrcWaylandEvent *event) {
+    (void)owner;
+    (void)object;
+    switch (opcode) {
+    case 0: /* supported_intent */
+    case 1: /* supported_feature */
+    case 2: /* supported_tf_named */
+    case 3: /* supported_primaries_named */
+        (void)btrcWaylandUint(event);
+        return true;
+    case 4: /* done */
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool imageDescInfoEvent(void *owner, uint32_t object, unsigned opcode, BtrcWaylandEvent *event) {
+    BtrcWaylandOutput *out = owner;
+    switch (opcode) {
+    case 0: { /* done (destructor) */
+        if (out->imageDescInfo == object) { out->imageDescInfo = 0; }
+        btrcWaylandRetire(event->wire, object);
+        if (out->imageDesc) {
+            destroyRequest(event->wire, out->imageDesc, 0);
+            out->imageDesc = 0;
+        }
+        bool changed = out->maxLuminance != out->pendingMaxLuminance ||
+                       out->referenceLuminance != out->pendingReferenceLuminance;
+        out->maxLuminance = out->pendingMaxLuminance;
+        out->referenceLuminance = out->pendingReferenceLuminance;
+        for (BtrcWaylandWindow *w = out->display->windows; w; w = w->next) {
+            const BtrcWaylandOutput *primary = windowPrimaryOutput(w);
+            if (primary == out) {
+                w->edrHeadroom = outputHeadroom(out);
+                if (changed) {
+                    BtrcShimEvent ev = {.type = BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED, .window = w->id};
+                    (void)btrcWaylandQueueEvent(out->display, ev);
+                }
+            }
+        }
+        return true;
+    }
+    case 1: { /* icc_file(fd icc, uint icc_size) */
+        int fd = btrcWaylandFd(event);
+        (void)btrcWaylandUint(event);
+        if (fd >= 0) { close(fd); }
+        return true;
+    }
+    case 2: /* primaries(8 ints) */
+    case 7: /* target_primaries(8 ints) */
+        for (unsigned i = 0; i < 8; i++) { (void)btrcWaylandInt(event); }
+        return true;
+    case 3: /* primaries_named */
+    case 4: /* tf_power */
+    case 5: /* tf_named */
+    case 9: /* target_max_cll */
+    case 10: /* target_max_fall */
+        (void)btrcWaylandUint(event);
+        return true;
+    case 6: { /* luminances(uint min_lum, uint max_lum, uint reference_lum) */
+        (void)btrcWaylandUint(event);
+        uint32_t maxLum = btrcWaylandUint(event);
+        uint32_t refLum = btrcWaylandUint(event);
+        out->pendingMaxLuminance = (double)maxLum;
+        out->pendingReferenceLuminance = (double)refLum;
+        return true;
+    }
+    case 8: /* target_luminance(uint min_lum, uint max_lum) */
+        (void)btrcWaylandUint(event);
+        (void)btrcWaylandUint(event);
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool imageDescEvent(void *owner, uint32_t object, unsigned opcode, BtrcWaylandEvent *event) {
+    BtrcWaylandOutput *out = owner;
+    switch (opcode) {
+    case 0: /* failed(uint cause, string msg) */
+        (void)btrcWaylandUint(event);
+        (void)btrcWaylandString(event);
+        if (out->imageDesc == object) {
+            out->imageDesc = 0;
+            out->maxLuminance = 0.0;
+            out->referenceLuminance = 0.0;
+        }
+        destroyRequest(event->wire, object, 0);
+        return true;
+    case 1: /* ready(uint identity) */
+    case 2: /* ready2(uint identity_hi, uint identity_lo) */
+        (void)btrcWaylandUint(event);
+        if (opcode == 2) { (void)btrcWaylandUint(event); }
+        if (out->imageDesc != object) {
+            destroyRequest(event->wire, object, 0);
+            return true;
+        }
+        out->pendingMaxLuminance = 0.0;
+        out->pendingReferenceLuminance = 0.0;
+        if (out->imageDescInfo) {
+            btrcWaylandRetire(event->wire, out->imageDescInfo);
+            out->imageDescInfo = 0;
+        }
+        /* Opcode 1 (icc_file) carries a file descriptor. */
+        out->imageDescInfo = btrcWaylandObject(event->wire, "wp_image_description_info_v1", out, imageDescInfoEvent, 1u << 1);
+        if (!out->imageDescInfo) { return false; }
+        if (!btrcWaylandSend(event->wire, object, 1, "u", out->imageDescInfo)) {
+            btrcWaylandRetire(event->wire, out->imageDescInfo);
+            out->imageDescInfo = 0;
+            return false;
+        }
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool queryOutputImageDescription(BtrcWaylandOutput *out) {
+    if (!out || !out->display || !out->colorOutput) { return true; }
+    BtrcWaylandWire *wire = out->display->wire;
+    if (out->imageDescInfo) {
+        btrcWaylandRetire(wire, out->imageDescInfo);
+        out->imageDescInfo = 0;
+    }
+    if (out->imageDesc) {
+        destroyRequest(wire, out->imageDesc, 0);
+        out->imageDesc = 0;
+    }
+    out->imageDesc = btrcWaylandObject(wire, "wp_image_description_v1", out, imageDescEvent, 0);
+    if (!out->imageDesc) { return false; }
+    if (!btrcWaylandSend(wire, out->colorOutput, 1, "u", out->imageDesc)) {
+        btrcWaylandRetire(wire, out->imageDesc);
+        out->imageDesc = 0;
+        return false;
+    }
+    return true;
+}
+
+static bool colorOutputEvent(void *owner, uint32_t object, unsigned opcode, BtrcWaylandEvent *event) {
+    (void)object;
+    (void)event;
+    BtrcWaylandOutput *out = owner;
+    if (opcode == 0) { /* image_description_changed */
+        return queryOutputImageDescription(out);
+    }
+    return false;
+}
+
+static bool bindColorOutput(BtrcWaylandOutput *out) {
+    if (!out || !out->display || !out->display->colorManager || !out->object || out->colorOutput) { return true; }
+    BtrcWaylandWire *wire = out->display->wire;
+    out->colorOutput = btrcWaylandObject(wire, "wp_color_management_output_v1", out, colorOutputEvent, 0);
+    if (!out->colorOutput) { return false; }
+    if (!btrcWaylandSend(wire, out->display->colorManager, 1, "uu", out->colorOutput, out->object)) {
+        btrcWaylandRetire(wire, out->colorOutput);
+        out->colorOutput = 0;
+        return false;
+    }
+    return queryOutputImageDescription(out);
+}
+
 static uint32_t bindGlobal(BtrcWaylandDisplay *d, uint32_t name, const char *interface, uint32_t version, void *owner, BtrcWaylandDispatch dispatch) {
     uint32_t id = btrcWaylandObject(d->wire, interface, owner, dispatch, 0);
     return id && btrcWaylandSend(d->wire, d->registry, 0, "usuu", name, interface, version, id) ? id : 0;
@@ -377,6 +550,9 @@ static void removeOutput(BtrcWaylandDisplay *d, uint32_t name) {
             if (!outputScale(w)) { d->failed = true; }
         }
     }
+    if (out->imageDescInfo) { btrcWaylandRetire(d->wire, out->imageDescInfo); }
+    if (out->imageDesc) { destroyRequest(d->wire, out->imageDesc, 0); }
+    if (out->colorOutput) { destroyRequest(d->wire, out->colorOutput, 0); }
     if (out->version >= 3) { destroyRequest(d->wire, out->object, 0); }
     else { btrcWaylandRetire(d->wire, out->object); }
     free(out);
@@ -453,10 +629,14 @@ static bool registryEvent(void *owner, uint32_t id, unsigned opcode, BtrcWayland
         out->object = bindGlobal(d, name, "wl_output", out->version, out, outputEvent);
         out->next = d->outputs;
         d->outputs = out;
-        return out->object != 0;
+        return out->object != 0 && bindColorOutput(out);
     }
     if (!strcmp(interface, "wp_color_manager_v1") && !d->colorManager) {
-        d->colorManager = bindGlobal(d, name, interface, 1, d, NULL);
+        d->colorManager = bindGlobal(d, name, interface, 1, d, colorManagerEvent);
+        if (!d->colorManager) { return false; }
+        for (BtrcWaylandOutput *out = d->outputs; out; out = out->next) {
+            if (!bindColorOutput(out)) { return false; }
+        }
         return true;
     }
     if (!strcmp(interface, "wl_seat")) { return btrcWaylandSeatBind(d, name, version); }
@@ -471,7 +651,8 @@ BtrcWaylandDisplay *btrcWaylandDisplayOpen(void) {
     if (!d->wire) { pthread_mutex_destroy(&d->queueLock); free(d); return NULL; }
     d->registry = btrcWaylandObject(d->wire, "wl_registry", d, registryEvent, 0);
     if (!d->registry || !btrcWaylandSend(d->wire, 1, 1, "u", d->registry) || !btrcWaylandRoundtrip(d->wire, 5000) ||
-        !d->compositor || !d->shm || !d->shell || !btrcWaylandRoundtrip(d->wire, 5000)) {
+        !d->compositor || !d->shm || !d->shell || !btrcWaylandRoundtrip(d->wire, 5000) ||
+        (d->colorManager && !btrcWaylandRoundtrip(d->wire, 5000))) {
         btrcWaylandDisplayClose(d);
         errno = EPROTO;
         return NULL;
@@ -1091,6 +1272,7 @@ void btrcWaylandDisplayClose(BtrcWaylandDisplay *d) {
     if (!d) { return; }
     while (d->windows) { btrcWaylandWindowDestroy(d->windows); }
     while (d->outputs) { removeOutput(d, d->outputs->name); }
+    destroyRequest(d->wire, d->colorManager, 0);
     btrcWaylandSeatsClose(d);
     btrcWaylandClipboardStop(d);
     BtrcShimEvent event;
@@ -1121,10 +1303,17 @@ void btrcWaylandWindowSetEdr(BtrcWaylandWindow *w, bool enabled) {
     if (w) { w->edrEnabled = enabled; }
 }
 
+static double outputHeadroom(const BtrcWaylandOutput *out) {
+    if (!out || out->maxLuminance <= 0.0) { return 1.0; }
+    double ref = out->referenceLuminance > 0.0 ? out->referenceLuminance : 80.0;
+    double ratio = out->maxLuminance / ref;
+    return ratio >= 1.0 ? ratio : 1.0;
+}
+
 double btrcWaylandWindowPotentialEdrHeadroom(const BtrcWaylandWindow *w) {
     if (!w || !w->display || !w->display->colorManager) { return 1.0; }
     const BtrcWaylandOutput *out = windowPrimaryOutput(w);
-    if (out && out->maxLuminance > 80.0) { return out->maxLuminance / 80.0; }
+    if (out && out->maxLuminance > 0.0) { return outputHeadroom(out); }
     return w->edrHeadroom >= 1.0 ? w->edrHeadroom : 1.0;
 }
 

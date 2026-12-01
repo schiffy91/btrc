@@ -7,29 +7,7 @@
 //! retry) and TLS 1.2 (ECDHE with AES-GCM or ChaCha20-Poly1305 only) in one
 //! ClientHello, with ALPN `http/1.1`. There is no session resumption and no
 //! early data. One session should be used by one thread at a time.
-//!
-//! @platform macos unsupported The client reads its trust anchors and parses
-//! IPv6 names through Linux-only native bindings (`Linux/TrustFiles.h`,
-//! `Linux/PeerIdentity.h`), so a program that calls
-//! `TLSClientStream.connect` does not link. `Library.Net.HTTP.HTTPClient`
-//! uses the system's TLS for HTTPS there.
-//! @platform ios unsupported The client reads its trust anchors and parses
-//! IPv6 names through Linux-only native bindings (`Linux/TrustFiles.h`,
-//! `Linux/PeerIdentity.h`), so a program that calls
-//! `TLSClientStream.connect` does not link. `Library.Net.HTTP.HTTPClient`
-//! uses the system's TLS for HTTPS there.
-//! @platform android unsupported The client reads its trust anchors and
-//! parses IPv6 names through Linux-only native bindings
-//! (`Linux/TrustFiles.h`, `Linux/PeerIdentity.h`), so a program that calls
-//! `TLSClientStream.connect` does not link. `Library.Net.HTTP.HTTPClient`
-//! uses the platform's JSSE for HTTPS there.
-//! @platform windows unsupported The client reads its trust anchors and
-//! parses IPv6 names through Linux-only native bindings
-//! (`Linux/TrustFiles.h`, `Linux/PeerIdentity.h`), so a program that calls
-//! `TLSClientStream.connect` does not link. `Library.Net.HTTP.HTTPClient`
-//! uses WinHTTP for HTTPS there.
 
-import Library.Net.TLS.Linux.ClientStream;
 import Library.Net.TLS.TLSStream;
 
 /// A client TLS session over a connected byte stream, which it owns.
@@ -54,14 +32,13 @@ import Library.Net.TLS.TLSStream;
 /// ```
 ///
 /// `SocketTransport` there is the `ITLSByteStream` adapter shown with that
-/// interface. The code is not compiled with the documentation, because it
-/// links only on Linux.
+/// interface.
 ///
 /// @see ITLSByteStream
 class TLSClientStream implements ITLSByteStream {
-	private LinuxTLSStream inner;
+	private ITLSByteStream inner;
 
-	private TLSClientStream(LinuxTLSStream inner) { self.inner = inner; }
+	private TLSClientStream(ITLSByteStream inner) { self.inner = inner; }
 
 	/// Runs the client handshake over `transport` and verifies the server.
 	///
@@ -78,16 +55,14 @@ class TLSClientStream implements ITLSByteStream {
 	///
 	/// The trust anchors come from, in order of preference: the file named by
 	/// `CURL_CA_BUNDLE`; or the file named by `SSL_CERT_FILE` and the
-	/// directories in the colon-separated `SSL_CERT_DIR`, when either is set;
-	/// or the first of `/etc/ssl/certs/ca-certificates.crt`,
-	/// `/etc/pki/tls/certs/ca-bundle.crt`,
-	/// `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`,
-	/// `/etc/ssl/ca-bundle.pem` and `/etc/ssl/cert.pem` that exists, with the
-	/// directory `/etc/ssl/certs`. A configured choice is used alone, never
-	/// merged with the system's. In a directory only files named by OpenSSL's
-	/// subject hash (`<hash>.0`, `<hash>.1`, ...) count. A store that cannot
-	/// be read, or holds no anchor for the server's chain, fails the
-	/// handshake.
+	/// directories in `SSL_CERT_DIR` (colon-separated on Unix, semicolon-separated
+	/// on Windows), when either is set; or the operating system's root trust
+	/// store (Linux distribution bundles and `/etc/ssl/certs`, macOS and iOS
+	/// `Security.framework`, Windows `ROOT` certificate store via `crypt32.dll`,
+	/// or Android `/apex/com.android.conscrypt/cacerts` and
+	/// `/system/etc/security/cacerts`). A configured choice is used alone, never
+	/// merged with the system's. A store that cannot be read, or holds no anchor
+	/// for the server's chain, fails the handshake.
 	///
 	/// @param transport the connected stream to the server; the session owns
 	/// it from now on and closes it on failure
@@ -101,7 +76,7 @@ class TLSClientStream implements ITLSByteStream {
 	/// @returns the established session, or null when `host` is not a valid
 	/// identity, the deadline passed, or the handshake or any check failed
 	class TLSClientStream? connect(ITLSByteStream transport, string host, long long deadline, bool proxyTrust = false) {
-		var connected = LinuxTLSStream.connect(transport, host, deadline, proxyTrust);
+		var connected = TLSClientProvider.connect(transport, host, deadline, proxyTrust);
 		if (connected == null) { return null; }
 		return TLSClientStream(connected);
 	}

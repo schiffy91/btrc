@@ -37,9 +37,8 @@ enum TCPStreamRead {
 /// descriptor (sockets, devices, pipes) and any poll event mask.
 ///
 /// @platform windows partial Only handles of this package can be waited on,
-/// and only the readable (1) and writable (4) events. `wait` checks each
-/// handle about every 10 ms instead of sleeping in the kernel, a negative
-/// timeout does not wait at all, and an empty set returns at once.
+/// and only the readable (1) and writable (4) events. `wait` blocks on the
+/// Winsock `WSAEventSelect` event handles via `WaitForMultipleObjects`.
 ///
 /// @example Waiting until the other end writes
 ///     import Library.Core.Bytes;
@@ -409,9 +408,9 @@ class TCPStream {
 	///
 	/// @returns whether the system accepted every value; false on a closed
 	/// stream or when any argument is 0 or less
-	/// @platform windows partial `probes` is ignored: Windows sets only the
-	/// idle time and the interval and uses its own probe count. Setting the
-	/// timing also turns keep-alive on.
+	/// @platform windows partial Sets idle time and interval via
+	/// `SIO_KEEPALIVE_VALS` (which also turns keep-alive on) and sets `probes`
+	/// via `TCP_KEEPCNT` on Windows 10 1709+.
 	public bool setKeepAliveTiming(int idleSeconds, int intervalSeconds, int probes) { return TCPStreamProvider.setKeepAliveTiming(self.descriptor, idleSeconds, intervalSeconds, probes); }
 
 	/// Drops the connection when data it sent stays unacknowledged for
@@ -426,8 +425,7 @@ class TCPStream {
 	/// have no `TCP_USER_TIMEOUT`, so this sets `TCP_RXT_CONNDROPTIME`.
 	/// @platform ios partial Rounded up to whole seconds: Apple's systems have
 	/// no `TCP_USER_TIMEOUT`, so this sets `TCP_RXT_CONNDROPTIME`.
-	/// @platform windows partial Always false: the Windows provider has no
-	/// such option. Use `setKeepAliveTiming` to notice a dead peer.
+	/// @platform windows partial Rounded up to whole seconds: sets `TCP_MAXRT`.
 	public bool setUnacknowledgedTimeout(int milliseconds) { return TCPStreamProvider.setUnacknowledgedTimeout(self.descriptor, milliseconds); }
 
 	/// Reads what has arrived into a buffer, waiting at most

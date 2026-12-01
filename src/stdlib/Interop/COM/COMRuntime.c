@@ -13,7 +13,6 @@
  * Locking: comLock guards every field below. It is held across CoInitializeEx
  * and CoUninitialize, neither of which calls back into this file. */
 #include "COM.h"
-#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,17 +21,36 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <objbase.h>
+static SRWLOCK comLock = SRWLOCK_INIT;
+static DWORD comThread;
 #else
+#include <pthread.h>
 /* The program's stand-ins for ole32, with the Windows ABI's types. */
 int32_t CoInitializeEx(void* reserved, uint32_t model);
 void CoUninitialize(void);
 #define COINIT_APARTMENTTHREADED 0x2
+static pthread_mutex_t comLock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_t comThread;
 #endif
 
-static pthread_mutex_t comLock = PTHREAD_MUTEX_INITIALIZER;
 static int comActive;
-static pthread_t comThread;
 static long long comClaims;
+
+static void comLockAcquire(void) {
+#ifdef _WIN32
+	AcquireSRWLockExclusive(&comLock);
+#else
+	pthread_mutex_lock(&comLock);
+#endif
+}
+
+static void comLockRelease(void) {
+#ifdef _WIN32
+	ReleaseSRWLockExclusive(&comLock);
+#else
+	pthread_mutex_unlock(&comLock);
+#endif
+}
 
 static void comAbort(const char* message) {
 	fprintf(stderr, "Library.COM: %s\n", message);
@@ -40,75 +58,85 @@ static void comAbort(const char* message) {
 }
 
 /* With comLock held: whether the calling thread is the apartment's. */
-static int comOnApartment(void) { return comActive && pthread_equal(comThread, pthread_self()); }
+static int comOnApartment(void) {
+#ifdef _WIN32
+	return comActive && comThread == GetCurrentThreadId();
+#else
+	return comActive && pthread_equal(comThread, pthread_self());
+#endif
+}
 
 int btrcCOMInitialize(void) {
-	pthread_mutex_lock(&comLock);
+	comLockAcquire();
 	if (comActive) {
-		pthread_mutex_unlock(&comLock);
+		comLockRelease();
 		comAbort("a COM apartment is already initialized");
 	}
 	int status = (int)CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 	if (status >= 0) {
 		comActive = 1;
+#ifdef _WIN32
+		comThread = GetCurrentThreadId();
+#else
 		comThread = pthread_self();
+#endif
 	}
-	pthread_mutex_unlock(&comLock);
+	comLockRelease();
 	return status;
 }
 
 int btrcCOMInitialized(void) {
-	pthread_mutex_lock(&comLock);
+	comLockAcquire();
 	int active = comActive;
-	pthread_mutex_unlock(&comLock);
+	comLockRelease();
 	return active;
 }
 
 long long btrcCOMLiveClaims(void) {
-	pthread_mutex_lock(&comLock);
+	comLockAcquire();
 	long long claims = comClaims;
-	pthread_mutex_unlock(&comLock);
+	comLockRelease();
 	return claims;
 }
 
 void btrcCOMUninitialize(void) {
-	pthread_mutex_lock(&comLock);
+	comLockAcquire();
 	if (!comOnApartment()) {
-		pthread_mutex_unlock(&comLock);
+		comLockRelease();
 		comAbort("uninitialize outside the COM apartment's thread");
 	}
 	if (comClaims != 0) {
 		long long claims = comClaims;
-		pthread_mutex_unlock(&comLock);
+		comLockRelease();
 		fprintf(stderr, "Library.COM: uninitialize with %lld live COM claims\n", claims);
 		abort();
 	}
 	comActive = 0;
 	CoUninitialize();
-	pthread_mutex_unlock(&comLock);
+	comLockRelease();
 }
 
 void btrcCOMRequireApartment(void) {
-	pthread_mutex_lock(&comLock);
+	comLockAcquire();
 	int onApartment = comOnApartment();
-	pthread_mutex_unlock(&comLock);
+	comLockRelease();
 	if (!onApartment) { comAbort("COM call outside its apartment"); }
 }
 
 void btrcCOMClaim(void) {
-	pthread_mutex_lock(&comLock);
+	comLockAcquire();
 	comClaims++;
-	pthread_mutex_unlock(&comLock);
+	comLockRelease();
 }
 
 void btrcCOMUnclaim(void) {
-	pthread_mutex_lock(&comLock);
+	comLockAcquire();
 	if (comClaims == 0) {
-		pthread_mutex_unlock(&comLock);
+		comLockRelease();
 		comAbort("COM release without a claim");
 	}
 	comClaims--;
-	pthread_mutex_unlock(&comLock);
+	comLockRelease();
 }
 
 /* Sink holders the generated COM sinks have allocated and not yet freed. A
@@ -116,26 +144,26 @@ void btrcCOMUnclaim(void) {
 static long long comSinks;
 
 long long btrcCOMLiveSinks(void) {
-	pthread_mutex_lock(&comLock);
+	comLockAcquire();
 	long long sinks = comSinks;
-	pthread_mutex_unlock(&comLock);
+	comLockRelease();
 	return sinks;
 }
 
 void btrcCOMSinkOpened(void) {
-	pthread_mutex_lock(&comLock);
+	comLockAcquire();
 	comSinks++;
-	pthread_mutex_unlock(&comLock);
+	comLockRelease();
 }
 
 void btrcCOMSinkClosed(void) {
-	pthread_mutex_lock(&comLock);
+	comLockAcquire();
 	if (comSinks == 0) {
-		pthread_mutex_unlock(&comLock);
+		comLockRelease();
 		comAbort("COM sink freed twice");
 	}
 	comSinks--;
-	pthread_mutex_unlock(&comLock);
+	comLockRelease();
 }
 
 /* UTF-16 text of copied-outputs. A BSTR's length prefix counts bytes, in the

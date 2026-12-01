@@ -242,8 +242,6 @@ class ChildProcess {
 	/// file of that name, or the current directory cannot be read
 	/// @throws "executable cannot be empty" for a null or empty `executable`
 	/// @throws the messages of `validateEnvironment` for a bad entry
-	/// @platform windows unsupported Always throws
-	/// "ChildProcess.findExecutable is unavailable on Windows".
 	class string? findExecutable(string executable, string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) {
 		if (executable == null || executable.isEmpty()) {
 			throw "executable cannot be empty";
@@ -481,9 +479,6 @@ class UnixShell {
 	/// @platform ios unsupported Does not build: the Unix provider starts
 	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
 	/// marks unavailable, and an iOS app cannot start a child process.
-	/// @platform android unsupported Runs `/bin/sh`, and Android's shell is
-	/// `/system/bin/sh`, so the result is code 127; run `/system/bin/sh` with
-	/// `ChildProcess.run` instead.
 	public ExecResult run(string command, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COMBINE, bool logCommand = false, bool logFailure = true, bool throwOnFailure = false, string redactSubstring = "", string stdin = "", string cwd = "", Vector<string> env = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, bool foreground = false, Bytes? stdinBytes = null) {
 		if (command == null) { throw "shell command cannot be null"; }
 		string visible = ShellWords.redact(command, redactSubstring == null ? "" : redactSubstring);
@@ -498,7 +493,8 @@ class UnixShell {
 			child = ChildProcess.failure(visible, "UnixShell.run is unavailable on Windows: there is no POSIX /bin/sh; use ChildProcess.run with an argument vector\n");
 		} else {
 			bool hasStdin = (stdin != null && !stdin.isEmpty()) || stdinBytes != null;
-			child = ChildProcess.run("/bin/sh", ["-c", command], cwd=cwd, environment=env, timeoutMilliseconds=timeoutMilliseconds, maxStdoutBytes=maxStdoutBytes, maxStderrBytes=maxStderrBytes, stdinData=stdin, stdout=stdout, stderr=stderr, foreground=foreground, stdinMode=hasStdin ? CHILD_STDIN_NULL : CHILD_STDIN_INHERIT, stdinBytes=stdinBytes);
+			string shellPath = Platform.isAndroid() ? "/system/bin/sh" : "/bin/sh";
+			child = ChildProcess.run(shellPath, ["-c", command], cwd=cwd, environment=env, timeoutMilliseconds=timeoutMilliseconds, maxStdoutBytes=maxStdoutBytes, maxStderrBytes=maxStderrBytes, stdinData=stdin, stdout=stdout, stderr=stderr, foreground=foreground, stdinMode=hasStdin ? CHILD_STDIN_NULL : CHILD_STDIN_INHERIT, stdinBytes=stdinBytes);
 		}
 		var code = child.code;
 
@@ -526,9 +522,6 @@ class UnixShell {
 /// with `killOnDrop`, the child keeps running after the handle is gone, and
 /// it is not reaped. One thread should use a handle at a time.
 ///
-/// @platform windows unsupported `start` always throws
-/// "BackgroundProcess.start is unavailable on Windows", so there is never a
-/// handle to use.
 /// @platform ios unsupported Does not build: the Unix provider starts
 /// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
 /// marks unavailable, and an iOS app cannot start a child process.
@@ -615,9 +608,7 @@ class BackgroundProcess {
 		if (self.exitStatus != null) { return true; }
 		int raw = 0;
 		if (!ProcessHostProvider.reapBackground(self.childPid, blocking, &raw)) { return false; }
-		if (!Platform.isWindows()) {
-			self.exitStatus = ProcessStatus(raw);
-		}
+		self.exitStatus = ProcessStatus(raw);
 		return true;
 	}
 
@@ -627,10 +618,7 @@ class BackgroundProcess {
 	/// @returns false once the child has exited
 	/// @throws "Cannot wait for child <pid>: <reason>" when `waitpid` fails,
 	/// as when something else reaped the child
-	public bool running() {
-		if (Platform.isWindows()) { return false; }
-		return !self.reap(false);
-	}
+	public bool running() { return !self.reap(false); }
 
 	/// Whether the child is still running; the same as `running`.
 	///
@@ -644,7 +632,7 @@ class BackgroundProcess {
 	/// while it runs
 	/// @throws what `running` throws
 	public ProcessStatus? tryWait() {
-		if (!Platform.isWindows()) { self.reap(false); }
+		self.reap(false);
 		return self.exitStatus;
 	}
 
@@ -677,7 +665,7 @@ class BackgroundProcess {
 	/// @throws "Cannot signal child <pid>: <reason>" when the signal cannot be
 	/// sent for a reason other than the child being gone
 	public void terminate() {
-		if (Platform.isWindows() || !self.running()) { return; }
+		if (!self.running()) { return; }
 		ProcessHostProvider.signalBackground(self.childPid, 0);
 	}
 
@@ -688,7 +676,7 @@ class BackgroundProcess {
 	/// @throws "Cannot signal child <pid>: <reason>" when the signal cannot be
 	/// sent for a reason other than the child being gone
 	public void kill() {
-		if (Platform.isWindows() || !self.running()) { return; }
+		if (!self.running()) { return; }
 		ProcessHostProvider.signalBackground(self.childPid, 1);
 	}
 
@@ -698,7 +686,7 @@ class BackgroundProcess {
 	/// @param graceMilliseconds how long to wait after `SIGTERM`
 	/// @throws what `running` and `terminate` throw
 	public void stop(int graceMilliseconds = 2000) {
-		if (Platform.isWindows() || !self.running()) { return; }
+		if (!self.running()) { return; }
 		ProcessHostProvider.signalBackground(self.childPid, 0);
 		if (self.waitUntil(MonotonicClock.deadlineAfter((long long)graceMilliseconds))) { return; }
 		ProcessHostProvider.signalBackground(self.childPid, 1);
@@ -706,7 +694,7 @@ class BackgroundProcess {
 	}
 
 	public void __del__() {
-		if (!Platform.isWindows() && self.killOnDrop && self.exitStatus == null && self.childPid > 0) {
+		if (self.killOnDrop && self.exitStatus == null && self.childPid > 0) {
 			ProcessHostProvider.killAndReapBackground(self.childPid);
 		}
 	}

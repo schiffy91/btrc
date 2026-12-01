@@ -216,6 +216,22 @@ int btrcMacClassicSecure(int fd, int level, int *error) {
     return ok;
 }
 
+int btrcMacClassicError(int fd) {
+    if (atomic_load(&started)) {
+        __block BOOL found = NO;
+        __block int err = 0;
+        btrcBluetoothOnRunLoop(^{
+            BTRCClassicEndpoint *entry = endpoints[@(fd)];
+            if (entry) { found = YES; err = entry.error; }
+        });
+        if (found) return err;
+    }
+    int soerr = 0;
+    socklen_t len = sizeof(soerr);
+    if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &soerr, &len) == 0) return soerr;
+    return errno;
+}
+
 int btrcMacClassicUnsent(int fd) {
     if (!atomic_load(&started)) return 0;
     __block int bytes = 0;

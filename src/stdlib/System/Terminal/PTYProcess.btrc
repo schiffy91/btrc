@@ -18,13 +18,11 @@
 //! Deadlines are `MonotonicClock` readings in milliseconds, such as
 //! `MonotonicClock.deadlineAfter(3000)`.
 //!
-//! @platform windows unsupported No provider: the binding to `Unix/PTY.h`,
-//! which is built on `forkpty`, is declared only for Linux and macOS, and no
-//! provider wraps a Windows pseudo console.
-//! @platform ios unsupported The binding to `Unix/PTY.h` is declared only for
-//! Linux and macOS, so the module does not build for iOS.
-//! @platform android unsupported The binding to `Unix/PTY.h` is declared only
-//! for Linux and macOS, so the module does not build for Android.
+//! @platform windows partial Uses Windows ConPTY (`CreatePseudoConsole` /
+//! `ResizePseudoConsole` / `ClosePseudoConsole`, Windows 10 1809+); `echoDisabled`
+//! always returns false because the pseudoconsole manages child console mode.
+//! @platform ios unsupported The iOS app sandbox forbids creating child
+//! processes and pseudo-terminals.
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;

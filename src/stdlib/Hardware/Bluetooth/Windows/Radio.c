@@ -58,6 +58,7 @@ char *btrcBluetoothRadioText(long long handle, const char *property) {
 int btrcBluetoothRadioFlag(long long handle, const char *property) {
     HANDLE radio = (HANDLE)(intptr_t)handle;
     if (!strcmp(property, "Discoverable")) return BluetoothIsDiscoverable(radio);
+    if (!strcmp(property, "Pairable")) return BluetoothIsConnectable(radio);
     if (!strcmp(property, "Powered")) {
         BOOL powered = FALSE;
         return GetDevicePowerState(radio, &powered) && powered;
@@ -66,7 +67,10 @@ int btrcBluetoothRadioFlag(long long handle, const char *property) {
 }
 
 int btrcBluetoothRadioSetFlag(long long handle, const char *property, int value) {
-    return !strcmp(property, "Discoverable") && BluetoothEnableDiscovery((HANDLE)(intptr_t)handle, value != 0);
+    HANDLE radio = (HANDLE)(intptr_t)handle;
+    if (!strcmp(property, "Discoverable")) return BluetoothEnableDiscovery(radio, value != 0);
+    if (!strcmp(property, "Pairable")) return BluetoothEnableIncomingConnections(radio, value != 0);
+    return 0;
 }
 
 static int addressOf(const char *text, BLUETOOTH_ADDRESS *address) {

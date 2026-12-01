@@ -45,12 +45,20 @@ standard = "c11"
 symbols = [
 	"btrcWinProgramName",
 	"btrcWinPid",
+	"btrcWinHostname",
 	"btrcWinSetUmask",
 	"btrcWinCurrentDirectory",
 	"btrcWinSetEnv",
 	"btrcWinUnsetEnv",
 ]
 read-only-borrows = ["btrcWinSetEnv.name", "btrcWinSetEnv.value", "btrcWinUnsetEnv.name"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Windows/Win32Platform.c"
+language = "c"
+standard = "c11"
+modules = ["Windows.PlatformProvider"]
 os = ["windows"]
 
 [[package.providers]]
@@ -102,4 +110,11 @@ header = "Windows/Win32Locale.h"
 language = "c"
 standard = "c11"
 symbols = ["btrcWinPreferredLanguages"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Windows/Win32Locale.c"
+language = "c"
+standard = "c11"
+modules = ["Windows.LocaleProvider"]
 os = ["windows"]

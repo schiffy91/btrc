@@ -21,3 +21,8 @@ int btrcURLSessionRequest(const char *method, const char *url, const char *heade
 int btrcURLSessionRequestWithTrust(const char *method, const char *url, const char *headers, const char *body, int length,
                                    int timeoutSeconds, int limit, const char *proxyHost, int proxyPort,
                                    const char *bundle, const char *certDir, char **received, int *receivedLength);
+
+/* Queries CFNetwork system proxy settings for `url`. Writes a newly allocated
+ * proxy URL string (freed via btrcURLSessionRelease) to *proxyOut when a
+ * manual HTTP/HTTPS/SOCKS proxy applies; returns 1 if found, 0 otherwise. */
+int btrcAppleSystemProxy(const char *url, char **proxyOut, int *proxyLength);

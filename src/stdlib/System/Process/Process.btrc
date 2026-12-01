@@ -102,9 +102,6 @@ class Process {
 	/// @platform ios unsupported Does not build: the Unix provider starts
 	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
 	/// marks unavailable, and an iOS app cannot start a child process.
-	/// @platform android unsupported Runs `/bin/sh`, and Android's shell is
-	/// `/system/bin/sh`, so the result is code 127; run `/system/bin/sh` with
-	/// `ChildProcess.run` instead.
 	/// @see UnixShell.run
 	class ExecResult shell(string command, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COMBINE, bool logCommand = false, bool logFailure = false, bool check = false, string redactSubstring = "", string stdin = "", Bytes? stdinBytes = null, string cwd = "", Vector<string> env = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, bool foreground = false) { return UnixShell().run(command, stdout=stdout, stderr=stderr, logCommand=logCommand, logFailure=logFailure, throwOnFailure=check, redactSubstring=redactSubstring, stdin=stdin, cwd=cwd, env=env, timeoutMilliseconds=timeoutMilliseconds, maxStdoutBytes=maxStdoutBytes, maxStderrBytes=maxStderrBytes, foreground=foreground, stdinBytes=stdinBytes); }
 
@@ -120,8 +117,6 @@ class Process {
 	/// waited for kills the child's process group
 	/// @returns the handle of the running child
 	/// @throws the messages `BackgroundProcess.start` throws
-	/// @platform windows unsupported Always throws "BackgroundProcess.start is
-	/// unavailable on Windows".
 	/// @platform ios unsupported Does not build: the Unix provider starts
 	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
 	/// marks unavailable, and an iOS app cannot start a child process.
@@ -139,8 +134,6 @@ class Process {
 	/// @returns the path; null when no `PATH` directory holds an executable
 	/// file of that name
 	/// @throws the messages `ChildProcess.findExecutable` throws
-	/// @platform windows unsupported Always throws
-	/// "ChildProcess.findExecutable is unavailable on Windows".
 	/// @see ChildProcess.findExecutable
 	class string? findExecutable(string executable, string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) { return ChildProcess.findExecutable(executable, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment); }
 
@@ -155,8 +148,6 @@ class Process {
 	/// stderr
 	/// @returns the open session
 	/// @throws the messages the `PipeProcess` constructor throws
-	/// @platform windows unsupported Always throws "PipeProcess is unavailable
-	/// on Windows".
 	/// @platform ios unsupported Does not build: the Unix provider starts
 	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
 	/// marks unavailable, and an iOS app cannot start a child process.

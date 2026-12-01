@@ -73,6 +73,7 @@ headers = [
 loads = [
 	"/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
 	"/System/Library/Frameworks/Foundation.framework/Foundation",
+	"/System/Library/Frameworks/Security.framework/Security",
 	"/usr/lib/libobjc.A.dylib",
 ]
 programs = ["/bin/sh"]
@@ -100,6 +101,7 @@ headers = [
 loads = [
 	"/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
 	"/System/Library/Frameworks/Foundation.framework/Foundation",
+	"/System/Library/Frameworks/Security.framework/Security",
 	"/usr/lib/libobjc.A.dylib",
 ]
 binaries = ["/usr/lib/*", "/System/Library/*"]

@@ -93,7 +93,7 @@ import Library.Media.Realtime.OwnedBuffer;
 uint callbackBackoff(uint attempt) {
 	if (attempt < 64u) { return attempt + 1u; }
 	if (attempt < 128u) {
-		sched_yield();
+		btrcCallbackYield();
 		return attempt + 1u;
 	}
 	btrcCallbackSleepMicros(50u);
@@ -178,7 +178,7 @@ class OwnedClosure<Invoke> implements ICallbackContext {
 	private void* _unregisterContext;
 	private Atomic<uint> _state;
 	private Atomic<bool> _closingThreadReady;
-	private pthread_t _closingThread;
+	private BtrcCallbackThread _closingThread;
 
 	/// Pairs a callback and its context with the context's destroy function.
 	///
@@ -258,13 +258,13 @@ class OwnedClosure<Invoke> implements ICallbackContext {
 					}
 					attempt = callbackBackoff(attempt);
 				}
-				if (pthread_equal(self._closingThread, pthread_self()) != 0) { throw "OwnedClosure.close cannot re-enter its destroy callback"; }
+				if (btrcCallbackThreadsEqual(self._closingThread, btrcCallbackCurrentThread()) != 0) { throw "OwnedClosure.close cannot re-enter its destroy callback"; }
 				while (self._state.load(MemoryOrder.ACQUIRE) == 1u) { attempt = callbackBackoff(attempt); }
 			}
 			return self._state.load(MemoryOrder.ACQUIRE) == 2u;
 		}
 
-		self._closingThread = pthread_self();
+		self._closingThread = btrcCallbackCurrentThread();
 		self._closingThreadReady.store(true, MemoryOrder.RELEASE);
 		void* context = self._context;
 		self._context = null;
@@ -382,12 +382,9 @@ class CallbackState implements ICallbackRegistration {
 	private bool _retryableUnregister;
 	private AtomicBuffer<uint> _gateState;
 	private Atomic<uint> _state;
-	/* Heap storage behind a pointer: glibc's pthread_mutex_t is a union, and a
-	 * native union is usable only as an opaque pointee, never as a value. */
-	private pthread_mutex_t* _closingThreadMutex = null;
-	private bool _closingMutexInitialized;
+	private BtrcCallbackMutex* _closingThreadMutex = null;
 	private bool _closingThreadReady;
-	private pthread_t _closingThread;
+	private BtrcCallbackThread _closingThread;
 
 	/// Makes the state of a registration that is about to be published.
 	///
@@ -406,14 +403,10 @@ class CallbackState implements ICallbackRegistration {
 		if (!self._gateState.opened()) { throw "CallbackRegistration cannot allocate its gate"; }
 		self._gateState.borrow()->init(0u);
 		self._state.init(6u);
-		self._closingThread = pthread_self();
+		self._closingThread = btrcCallbackCurrentThread();
 		self._closingThreadReady = true;
-		self._closingThreadMutex = (pthread_mutex_t*)calloc(1, sizeof(pthread_mutex_t));
-		if (self._closingThreadMutex == null) { throw "CallbackRegistration cannot allocate its operation guard"; }
-		self._closingMutexInitialized = pthread_mutex_init(self._closingThreadMutex, null) == 0;
-		if (!self._closingMutexInitialized) {
-			free(self._closingThreadMutex);
-			self._closingThreadMutex = null;
+		self._closingThreadMutex = btrcCallbackMutexCreate();
+		if (self._closingThreadMutex == null) {
 			throw "CallbackRegistration cannot initialize its operation guard";
 		}
 	}
@@ -470,23 +463,23 @@ class CallbackState implements ICallbackRegistration {
 	/* Only thread identity is protected here. Never hold this guard across an
 	 * adapter call or drain: reentrant cancellation must be able to return. */
 	private void beginOperation() {
-		pthread_mutex_lock(self._closingThreadMutex);
-		self._closingThread = pthread_self();
+		btrcCallbackMutexLock(self._closingThreadMutex);
+		self._closingThread = btrcCallbackCurrentThread();
 		self._closingThreadReady = true;
-		pthread_mutex_unlock(self._closingThreadMutex);
+		btrcCallbackMutexUnlock(self._closingThreadMutex);
 	}
 
 	private void endOperation(uint state) {
-		pthread_mutex_lock(self._closingThreadMutex);
+		btrcCallbackMutexLock(self._closingThreadMutex);
 		self._closingThreadReady = false;
 		self._state.store(state, MemoryOrder.RELEASE);
-		pthread_mutex_unlock(self._closingThreadMutex);
+		btrcCallbackMutexUnlock(self._closingThreadMutex);
 	}
 
 	private void rejectReentrantClose() {
-		pthread_mutex_lock(self._closingThreadMutex);
-		bool reentrant = self._closingThreadReady && pthread_equal(self._closingThread, pthread_self()) != 0;
-		pthread_mutex_unlock(self._closingThreadMutex);
+		btrcCallbackMutexLock(self._closingThreadMutex);
+		bool reentrant = self._closingThreadReady && btrcCallbackThreadsEqual(self._closingThread, btrcCallbackCurrentThread()) != 0;
+		btrcCallbackMutexUnlock(self._closingThreadMutex);
 		if (reentrant) { throw "CallbackRegistration.close cannot re-enter unregister or destroy"; }
 	}
 
@@ -573,12 +566,10 @@ class CallbackState implements ICallbackRegistration {
 			if (observed != 2u && observed != 4u && (self._context == null || self._gateState == null)) { throw "CallbackRegistration collected before its owning scope cancelled it"; }
 			if (!self.close()) { throw "CallbackRegistration destruction did not complete"; }
 		} finally {
-			if (self._closingMutexInitialized) {
-				pthread_mutex_destroy(self._closingThreadMutex);
-				self._closingMutexInitialized = false;
+			if (self._closingThreadMutex != null) {
+				btrcCallbackMutexDestroy(self._closingThreadMutex);
+				self._closingThreadMutex = null;
 			}
-			free(self._closingThreadMutex);
-			self._closingThreadMutex = null;
 		}
 	}
 }
@@ -621,13 +612,13 @@ class CallbackState implements ICallbackRegistration {
 ///     }
 class CallbackScope implements ICallbackRegistration {
 	private Vector<ICallbackRegistration> _registrations = [];
-	private pthread_t _executor;
+	private BtrcCallbackThread _executor;
 	private bool _closing = false;
 	private bool _dispatching = false;
 	private int _retained = 0;
 
 	/// Makes an open scope owned by the calling thread.
-	public CallbackScope() { self._executor = pthread_self(); }
+	public CallbackScope() { self._executor = btrcCallbackCurrentThread(); }
 
 	/// Checks that the caller runs on the scope's thread.
 	///
@@ -636,7 +627,7 @@ class CallbackScope implements ICallbackRegistration {
 	/// @throws "Callback scope requires its creating thread" on any other
 	/// thread
 	public void requireExecutor() {
-		if (pthread_equal(self._executor, pthread_self()) == 0) { throw "Callback scope requires its creating thread"; }
+		if (btrcCallbackThreadsEqual(self._executor, btrcCallbackCurrentThread()) == 0) { throw "Callback scope requires its creating thread"; }
 	}
 
 	private void requireAdmission() {
@@ -765,7 +756,7 @@ class CallbackScope implements ICallbackRegistration {
 	public CallbackCancellation pollCompletion() { return self.advance(false); }
 
 	public void __del__() {
-		if (pthread_equal(self._executor, pthread_self()) == 0) {
+		if (btrcCallbackThreadsEqual(self._executor, btrcCallbackCurrentThread()) == 0) {
 			fprintf(stderr, "Callback scope destruction requires its creating thread\n");
 			fflush(stderr);
 			abort();
@@ -888,7 +879,7 @@ class CallbackContext<TReceiver, TToken> implements ICallbackContext, ICallbackR
 	private TToken _token;
 	private CFunction<bool, TToken> _unregister;
 	private CallbackState _registration;
-	private pthread_t _executor;
+	private BtrcCallbackThread _executor;
 	private bool _activated = false;
 	private bool _published = false;
 	private bool _barrier = false;
@@ -903,14 +894,14 @@ class CallbackContext<TReceiver, TToken> implements ICallbackContext, ICallbackR
 	/// @throws "Callback context requires a receiver and unregister operation"
 	/// when either is null
 	public CallbackContext(TReceiver receiver, CFunction<bool, TToken> unregister) {
-		self._executor = pthread_self();
+		self._executor = btrcCallbackCurrentThread();
 		if (receiver == (TReceiver)null || unregister == null) { throw "Callback context requires a receiver and unregister operation"; }
 		self._receiver = receiver;
 		self._unregister = unregister;
 	}
 
 	private void requireExecutor() {
-		if (pthread_equal(self._executor, pthread_self()) == 0) { throw "Callback context requires its creating thread"; }
+		if (btrcCallbackThreadsEqual(self._executor, btrcCallbackCurrentThread()) == 0) { throw "Callback context requires its creating thread"; }
 	}
 
 	/// Registers the context in a scope, before the native registration call.
@@ -1040,7 +1031,7 @@ class CallbackContext<TReceiver, TToken> implements ICallbackContext, ICallbackR
 	}
 
 	public void __del__() {
-		if (pthread_equal(self._executor, pthread_self()) == 0) {
+		if (btrcCallbackThreadsEqual(self._executor, btrcCallbackCurrentThread()) == 0) {
 			fprintf(stderr, "Callback context destruction requires its creating thread\n");
 			fflush(stderr);
 			abort();
@@ -1094,20 +1085,20 @@ class CallbackContext<TReceiver, TToken> implements ICallbackContext, ICallbackR
 ///     }
 class CallbackRoot<TReceiver> {
 	private TReceiver? _receiver;
-	private pthread_t _executor;
+	private BtrcCallbackThread _executor;
 
 	/// Roots a receiver on the calling thread.
 	///
 	/// @param receiver the object the adapter delivers to
 	/// @throws "Callback root requires a receiver" when it is null
 	public CallbackRoot(TReceiver receiver) {
-		self._executor = pthread_self();
+		self._executor = btrcCallbackCurrentThread();
 		if (receiver == (TReceiver)null) { throw "Callback root requires a receiver"; }
 		self._receiver = receiver;
 	}
 
 	private void requireExecutor() {
-		if (pthread_equal(self._executor, pthread_self()) == 0) { throw "Callback root requires its creating thread"; }
+		if (btrcCallbackThreadsEqual(self._executor, btrcCallbackCurrentThread()) == 0) { throw "Callback root requires its creating thread"; }
 	}
 
 	/// Whether deliveries are admitted.
@@ -1189,7 +1180,7 @@ class CallbackResult<TValue, TRequest> {
 class CallbackRequest<TReceiver> implements ICallbackContext, ICallbackRegistration {
 	private TReceiver? _receiver;
 	private CallbackState _registration;
-	private pthread_t _executor;
+	private BtrcCallbackThread _executor;
 	private bool _activated = false;
 	private bool _published = false;
 	private bool _nativePending = false;
@@ -1204,13 +1195,13 @@ class CallbackRequest<TReceiver> implements ICallbackContext, ICallbackRegistrat
 	/// @param receiver the object the answer is delivered to
 	/// @throws "Callback request requires a receiver" when it is null
 	public CallbackRequest(TReceiver receiver) {
-		self._executor = pthread_self();
+		self._executor = btrcCallbackCurrentThread();
 		if (receiver == (TReceiver)null) { throw "Callback request requires a receiver"; }
 		self._receiver = receiver;
 	}
 
 	private void requireExecutor() {
-		if (pthread_equal(self._executor, pthread_self()) == 0) { throw "Callback request requires its creating thread"; }
+		if (btrcCallbackThreadsEqual(self._executor, btrcCallbackCurrentThread()) == 0) { throw "Callback request requires its creating thread"; }
 	}
 
 	/// Registers the request in a scope and takes its native lease, before the
@@ -1366,7 +1357,7 @@ class CallbackRequest<TReceiver> implements ICallbackContext, ICallbackRegistrat
 	}
 
 	public void __del__() {
-		if (pthread_equal(self._executor, pthread_self()) == 0) {
+		if (btrcCallbackThreadsEqual(self._executor, btrcCallbackCurrentThread()) == 0) {
 			fprintf(stderr, "Callback request destruction requires its creating thread\n");
 			fflush(stderr);
 			abort();
