@@ -649,3 +649,6 @@ __btrc_gpu_floatBitsToUint_float
 __btrc_gpu_require_element_size
 __btrc_gpu_pack4x8unorm_Float4
 __btrc_gpu_unpack4x8unorm_uint
+__btrc_arc_retain_local
+__btrc_arc_release_acyclic_local
+__btrc_arc_release_stack

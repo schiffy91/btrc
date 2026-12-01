@@ -71,7 +71,6 @@
       }
     ],
     "freestanding": false,
-    "error_return": false,
     "runtime_roots": {
       "$set": []
     },
@@ -392,10 +391,10 @@
               "is_volatile": false,
               "is_static": false,
               "is_extern": false,
-              "cleanup_slot": null,
               "is_cycle_return_temp": false,
               "effective_is_volatile": false,
-              "is_register": false
+              "is_register": false,
+              "native_slot": false
             },
             {
               "$type": "IRExprStmt",
@@ -412,7 +411,6 @@
                 ],
                 "helper_ref": "__btrc_string_retain",
                 "realtime_provenance": "",
-                "cleanup_slot": null,
                 "never_returns": false,
                 "unwind": ""
               }
@@ -434,16 +432,19 @@
                       "text": "char*"
                     },
                     "name": "__btrc_call_operand_1",
-                    "init": null,
+                    "init": {
+                      "$type": "IRLiteral",
+                      "text": "NULL"
+                    },
                     "array_size": null,
                     "is_unsized_array": false,
                     "is_volatile": false,
                     "is_static": false,
                     "is_extern": false,
-                    "cleanup_slot": null,
                     "is_cycle_return_temp": false,
                     "effective_is_volatile": false,
-                    "is_register": false
+                    "is_register": false,
+                    "native_slot": false
                   },
                   {
                     "$type": "IRVarDecl",
@@ -458,10 +459,10 @@
                     "is_volatile": false,
                     "is_static": false,
                     "is_extern": false,
-                    "cleanup_slot": null,
                     "is_cycle_return_temp": false,
                     "effective_is_volatile": false,
-                    "is_register": false
+                    "is_register": false,
+                    "native_slot": false
                   },
                   {
                     "$type": "IRVarDecl",
@@ -470,16 +471,37 @@
                       "text": "char*"
                     },
                     "name": "__btrc_call_result_3",
+                    "init": {
+                      "$type": "IRLiteral",
+                      "text": "NULL"
+                    },
+                    "array_size": null,
+                    "is_unsized_array": false,
+                    "is_volatile": false,
+                    "is_static": false,
+                    "is_extern": false,
+                    "is_cycle_return_temp": false,
+                    "effective_is_volatile": false,
+                    "is_register": false,
+                    "native_slot": false
+                  },
+                  {
+                    "$type": "IRVarDecl",
+                    "c_type": {
+                      "$type": "CType",
+                      "text": "char*"
+                    },
+                    "name": "__btrc_call_result_handoff_4",
                     "init": null,
                     "array_size": null,
                     "is_unsized_array": false,
                     "is_volatile": false,
                     "is_static": false,
                     "is_extern": false,
-                    "cleanup_slot": null,
                     "is_cycle_return_temp": false,
                     "effective_is_volatile": false,
-                    "is_register": false
+                    "is_register": false,
+                    "native_slot": false
                   }
                 ],
                 "result": {
@@ -519,14 +541,12 @@
                             ],
                             "helper_ref": "__btrc_substring",
                             "realtime_provenance": "",
-                            "cleanup_slot": null,
                             "never_returns": false,
                             "unwind": ""
                           }
                         ],
                         "helper_ref": "__btrc_string_adopt",
                         "realtime_provenance": "",
-                        "cleanup_slot": null,
                         "never_returns": false,
                         "unwind": ""
                       }
@@ -557,14 +577,12 @@
                             ],
                             "helper_ref": "__btrc_toUpper",
                             "realtime_provenance": "",
-                            "cleanup_slot": null,
                             "never_returns": false,
                             "unwind": ""
                           }
                         ],
                         "helper_ref": "__btrc_string_adopt",
                         "realtime_provenance": "",
-                        "cleanup_slot": null,
                         "never_returns": false,
                         "unwind": ""
                       }
@@ -612,13 +630,42 @@
                       ],
                       "helper_ref": "__btrc_string_release",
                       "realtime_provenance": "",
-                      "cleanup_slot": null,
                       "never_returns": false,
                       "unwind": ""
                     },
                     {
+                      "$type": "IRBinOp",
+                      "left": {
+                        "$type": "IRVar",
+                        "name": "__btrc_call_result_handoff_4",
+                        "array_storage_root": "",
+                        "array_storage_known": false
+                      },
+                      "op": "=",
+                      "right": {
+                        "$type": "IRVar",
+                        "name": "__btrc_call_result_3",
+                        "array_storage_root": "",
+                        "array_storage_known": false
+                      }
+                    },
+                    {
+                      "$type": "IRBinOp",
+                      "left": {
+                        "$type": "IRVar",
+                        "name": "__btrc_call_result_3",
+                        "array_storage_root": "",
+                        "array_storage_known": false
+                      },
+                      "op": "=",
+                      "right": {
+                        "$type": "IRLiteral",
+                        "text": "NULL"
+                      }
+                    },
+                    {
                       "$type": "IRVar",
-                      "name": "__btrc_call_result_3",
+                      "name": "__btrc_call_result_handoff_4",
                       "array_storage_root": "",
                       "array_storage_known": false
                     }
@@ -630,10 +677,10 @@
               "is_volatile": false,
               "is_static": false,
               "is_extern": false,
-              "cleanup_slot": null,
               "is_cycle_return_temp": false,
               "effective_is_volatile": false,
-              "is_register": false
+              "is_register": false,
+              "native_slot": false
             },
             {
               "$type": "IRVarDecl",
@@ -641,7 +688,7 @@
                 "$type": "CType",
                 "text": "bool"
               },
-              "name": "__btrc_assert_condition_4",
+              "name": "__btrc_assert_condition_5",
               "init": {
                 "$type": "IRBinOp",
                 "left": {
@@ -661,7 +708,6 @@
                   ],
                   "helper_ref": "",
                   "realtime_provenance": "",
-                  "cleanup_slot": null,
                   "never_returns": false,
                   "unwind": ""
                 },
@@ -676,10 +722,10 @@
               "is_volatile": false,
               "is_static": false,
               "is_extern": false,
-              "cleanup_slot": null,
               "is_cycle_return_temp": false,
               "effective_is_volatile": false,
-              "is_register": false
+              "is_register": false,
+              "native_slot": false
             },
             {
               "$type": "IRExprStmt",
@@ -691,7 +737,7 @@
                 },
                 "expr": {
                   "$type": "IRVar",
-                  "name": "__btrc_assert_condition_4",
+                  "name": "__btrc_assert_condition_5",
                   "array_storage_root": "",
                   "array_storage_known": false
                 },
@@ -706,14 +752,13 @@
                 "args": [
                   {
                     "$type": "IRVar",
-                    "name": "__btrc_assert_condition_4",
+                    "name": "__btrc_assert_condition_5",
                     "array_storage_root": "",
                     "array_storage_known": false
                   }
                 ],
                 "helper_ref": "",
                 "realtime_provenance": "",
-                "cleanup_slot": null,
                 "never_returns": false,
                 "unwind": ""
               }
@@ -739,14 +784,12 @@
                     ],
                     "helper_ref": "__btrc_string_or_empty",
                     "realtime_provenance": "",
-                    "cleanup_slot": null,
                     "never_returns": false,
                     "unwind": ""
                   }
                 ],
                 "helper_ref": "",
                 "realtime_provenance": "",
-                "cleanup_slot": null,
                 "never_returns": false,
                 "unwind": ""
               }
@@ -757,7 +800,7 @@
                 "$type": "CType",
                 "text": "int"
               },
-              "name": "__btrc_ret_7",
+              "name": "__btrc_ret_8",
               "init": {
                 "$type": "IRLiteral",
                 "text": "0"
@@ -767,66 +810,10 @@
               "is_volatile": false,
               "is_static": false,
               "is_extern": false,
-              "cleanup_slot": null,
               "is_cycle_return_temp": false,
               "effective_is_volatile": false,
-              "is_register": false
-            },
-            {
-              "$type": "IRVarDecl",
-              "c_type": {
-                "$type": "CType",
-                "text": "const char*"
-              },
-              "name": "__btrc_scope_released_5",
-              "init": {
-                "$type": "IRVar",
-                "name": "result",
-                "array_storage_root": "",
-                "array_storage_known": false
-              },
-              "array_size": null,
-              "is_unsized_array": false,
-              "is_volatile": false,
-              "is_static": false,
-              "is_extern": false,
-              "cleanup_slot": null,
-              "is_cycle_return_temp": false,
-              "effective_is_volatile": false,
-              "is_register": false
-            },
-            {
-              "$type": "IRAssign",
-              "target": {
-                "$type": "IRVar",
-                "name": "result",
-                "array_storage_root": "",
-                "array_storage_known": false
-              },
-              "value": {
-                "$type": "IRLiteral",
-                "text": "NULL"
-              }
-            },
-            {
-              "$type": "IRExprStmt",
-              "expr": {
-                "$type": "IRCall",
-                "callee": "__btrc_string_release",
-                "args": [
-                  {
-                    "$type": "IRVar",
-                    "name": "__btrc_scope_released_5",
-                    "array_storage_root": "",
-                    "array_storage_known": false
-                  }
-                ],
-                "helper_ref": "__btrc_string_release",
-                "realtime_provenance": "",
-                "cleanup_slot": null,
-                "never_returns": false,
-                "unwind": ""
-              }
+              "is_register": false,
+              "native_slot": false
             },
             {
               "$type": "IRVarDecl",
@@ -837,7 +824,7 @@
               "name": "__btrc_scope_released_6",
               "init": {
                 "$type": "IRVar",
-                "name": "text",
+                "name": "result",
                 "array_storage_root": "",
                 "array_storage_known": false
               },
@@ -846,16 +833,16 @@
               "is_volatile": false,
               "is_static": false,
               "is_extern": false,
-              "cleanup_slot": null,
               "is_cycle_return_temp": false,
               "effective_is_volatile": false,
-              "is_register": false
+              "is_register": false,
+              "native_slot": false
             },
             {
               "$type": "IRAssign",
               "target": {
                 "$type": "IRVar",
-                "name": "text",
+                "name": "result",
                 "array_storage_root": "",
                 "array_storage_known": false
               },
@@ -879,7 +866,61 @@
                 ],
                 "helper_ref": "__btrc_string_release",
                 "realtime_provenance": "",
-                "cleanup_slot": null,
+                "never_returns": false,
+                "unwind": ""
+              }
+            },
+            {
+              "$type": "IRVarDecl",
+              "c_type": {
+                "$type": "CType",
+                "text": "const char*"
+              },
+              "name": "__btrc_scope_released_7",
+              "init": {
+                "$type": "IRVar",
+                "name": "text",
+                "array_storage_root": "",
+                "array_storage_known": false
+              },
+              "array_size": null,
+              "is_unsized_array": false,
+              "is_volatile": false,
+              "is_static": false,
+              "is_extern": false,
+              "is_cycle_return_temp": false,
+              "effective_is_volatile": false,
+              "is_register": false,
+              "native_slot": false
+            },
+            {
+              "$type": "IRAssign",
+              "target": {
+                "$type": "IRVar",
+                "name": "text",
+                "array_storage_root": "",
+                "array_storage_known": false
+              },
+              "value": {
+                "$type": "IRLiteral",
+                "text": "NULL"
+              }
+            },
+            {
+              "$type": "IRExprStmt",
+              "expr": {
+                "$type": "IRCall",
+                "callee": "__btrc_string_release",
+                "args": [
+                  {
+                    "$type": "IRVar",
+                    "name": "__btrc_scope_released_7",
+                    "array_storage_root": "",
+                    "array_storage_known": false
+                  }
+                ],
+                "helper_ref": "__btrc_string_release",
+                "realtime_provenance": "",
                 "never_returns": false,
                 "unwind": ""
               }
@@ -893,7 +934,7 @@
               "name": "__btrc_cycle_return_1",
               "init": {
                 "$type": "IRVar",
-                "name": "__btrc_ret_7",
+                "name": "__btrc_ret_8",
                 "array_storage_root": "",
                 "array_storage_known": false
               },
@@ -902,10 +943,10 @@
               "is_volatile": false,
               "is_static": false,
               "is_extern": false,
-              "cleanup_slot": null,
               "is_cycle_return_temp": true,
               "effective_is_volatile": false,
-              "is_register": false
+              "is_register": false,
+              "native_slot": false
             },
             {
               "$type": "IRReturn",
@@ -923,7 +964,7 @@
         "is_realtime": false,
         "c_linkage": false,
         "source_file": "$REPOSITORY/build/verification/compiler-boundaries/workspace/sources/managed/managed.btrc",
-        "role": "",
+        "role": "program_entry",
         "implements": "",
         "error_exit": "",
         "error_state": "",

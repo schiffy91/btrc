@@ -910,6 +910,9 @@ channels = [
     "helper.__btrc_gpu_xor_UInt2",
     "helper.__btrc_gpu_xor_UInt3",
     "helper.__btrc_gpu_xor_UInt4",
+    "helper.__btrc_arc_retain_local",
+    "helper.__btrc_arc_release_acyclic_local",
+    "helper.__btrc_arc_release_stack",
 ]
 
 [[capabilities]]
@@ -1050,9 +1053,9 @@ channel = "artifact"
 baseline_path = "baseline/surface.python.ast.artifact.bin"
 baseline_sha256 = "d4391bc21cf3b1fe58345444199e2401d9c6414f2fdff088473a4f2259427a89"
 accepted_path = "accepted/surface.python.ast.artifact.bin"
-accepted_sha256 = "0069d39e9c8c2077ea4fdcafbccdf4dc2bd7d644dbfeacfc745e505ae1ccfef0"
-reason = "TypeExpr carries inner array extents and outer pointers for C2/r17 Issue #17 adds explicit register and auto storage flags to TypeExpr; both default to false in this fixture. Both frontends render identical ASTs and generated C is unchanged. The GPU entry annotation replaces the is_gpu flag. Both AST renderers print gpu=nil for each ordinary declaration in this fixture."
-regressions = ["tests/unit/btrc/test_c_storage_classes.py", "tests/unit/btrc/test_ast_structure_contract.py", "tests/unit/btrc/test_parser_diagnostics.py", "tests/unit/python/test_boundary_renderers.py"]
+accepted_sha256 = "73cca8305743a1e841d86306cecbe0af11ab4cbce3a729eecb6b915d3caf4a57"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "surface.python.ast.status"
@@ -1074,9 +1077,9 @@ channel = "artifact"
 baseline_path = "baseline/surface.python.raw-ir.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/surface.python.raw-ir.artifact.bin"
-accepted_sha256 = "d6505544d1f1dde7783dcf49cc009d69a8f675bb20cf5786e5c062803eab7aa7"
-reason = "IR function definitions carry requires_cycle_boundary (whether the function's cleanup must run a cycle boundary), added when public collection release boundaries were aligned between the compilers; the reference IR dumps gain that field and nothing else changes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary with the __btrc_program_cycle_boundary drain before it, so the raw IR gains both. This fixture releases no cyclable value, so Stage 5 deletes the drain and the temporary stays in the optimized IR and the C. IRFunctionDef.requires_cycle_boundary is gone from the IR dumps. Error-return exceptions step 6 (error-return-exceptions.md 2.3): the IR gains the fields error returns use. The reference dump prints every field, so each module gains error_return, each function definition role, implements, error_exit, error_state and may_throw, each prototype may_throw and each call unwind, all at their defaults; no other value moves and the emitted C is unchanged. GPU IR now uses an optional typed gpu_module. This host-only fixture omits it, removing its empty gpu_kernels field."
-regressions = ["tests/unit/python/test_emitted_units.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_error_return_ir.py"]
+accepted_sha256 = "67e19ba59ffa10ac5c8ae16e311dffde7108131c5ef59f6948f32ccc109dea62"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "surface.python.raw-ir.status"
@@ -1102,9 +1105,9 @@ channel = "artifact"
 baseline_path = "baseline/surface.python.optimized-ir.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/surface.python.optimized-ir.artifact.bin"
-accepted_sha256 = "4998fd1e65d2f7cd55d24a6d9ac4fd13527f9d9433054edd72cc266827851797"
-reason = "IR function definitions carry requires_cycle_boundary (whether the function's cleanup must run a cycle boundary), added when public collection release boundaries were aligned between the compilers; the reference IR dumps gain that field and nothing else changes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary with the __btrc_program_cycle_boundary drain before it, so the raw IR gains both. This fixture releases no cyclable value, so Stage 5 deletes the drain and the temporary stays in the optimized IR and the C. IRFunctionDef.requires_cycle_boundary is gone from the IR dumps. Error-return exceptions step 6 (error-return-exceptions.md 2.3): the IR gains the fields error returns use. The reference dump prints every field, so each module gains error_return, each function definition role, implements, error_exit, error_state and may_throw, each prototype may_throw and each call unwind, all at their defaults; no other value moves and the emitted C is unchanged. GPU IR now uses an optional typed gpu_module. This host-only fixture omits it, removing its empty gpu_kernels field."
-regressions = ["tests/unit/python/test_emitted_units.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_error_return_ir.py"]
+accepted_sha256 = "4d5b2cd4bd94450f07e803644a00e621361ed501bc0cf430c7e0c65b5521234e"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "surface.python.optimized-ir.status"
@@ -1186,9 +1189,9 @@ channel = "artifact"
 baseline_path = "baseline/surface.btrc.ast.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/surface.btrc.ast.artifact.bin"
-accepted_sha256 = "0069d39e9c8c2077ea4fdcafbccdf4dc2bd7d644dbfeacfc745e505ae1ccfef0"
-reason = "TypeExpr carries inner array extents and outer pointers for C2/r17 Issue #17 adds explicit register and auto storage flags to TypeExpr; both default to false in this fixture. Both frontends render identical ASTs and generated C is unchanged. The GPU entry annotation replaces the is_gpu flag. Both AST renderers print gpu=nil for each ordinary declaration in this fixture."
-regressions = ["tests/unit/btrc/test_c_storage_classes.py", "tests/unit/btrc/test_ast_structure_contract.py", "tests/unit/btrc/test_parser_diagnostics.py", "tests/unit/python/test_boundary_renderers.py"]
+accepted_sha256 = "73cca8305743a1e841d86306cecbe0af11ab4cbce3a729eecb6b915d3caf4a57"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "surface.btrc.ast.status"
@@ -1242,9 +1245,9 @@ channel = "artifact"
 baseline_path = "baseline/managed.python.raw-ir.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/managed.python.raw-ir.artifact.bin"
-accepted_sha256 = "fe25f7149825d37b3935584d4694005884549975fc78af373013059f041e6190"
-reason = "IR function definitions carry requires_cycle_boundary (whether the function's cleanup must run a cycle boundary), added when public collection release boundaries were aligned between the compilers; the reference IR dumps gain that field and nothing else changes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary with the __btrc_program_cycle_boundary drain before it, so the raw IR gains both. This fixture releases no cyclable value, so Stage 5 deletes the drain and the temporary stays in the optimized IR and the C. IRFunctionDef.requires_cycle_boundary is gone from the IR dumps. Error-return exceptions step 6 (error-return-exceptions.md 2.3): the IR gains the fields error returns use. The reference dump prints every field, so each module gains error_return, each function definition role, implements, error_exit, error_state and may_throw, each prototype may_throw and each call unwind, all at their defaults; no other value moves and the emitted C is unchanged. Runtime string registry performance fix: __btrc_string_hash takes a string's bucket from the mixed pointer bits above the eight that pick its shard (bits >> 14). It took them from the lowest bits, which include the shard bits once a shard has more than 64 buckets, so each shard reached only 64 of its buckets and a lookup among two million strings walked about 60 entries. The helper's text gains a four-line comment and that one changed return; the IR dumps carry the text as the helper's c_source, and the metadata row carries its new digest and size. Behavior is unchanged apart from lookup cost. GPU IR now uses an optional typed gpu_module. This host-only fixture omits it, removing its empty gpu_kernels field."
-regressions = ["tests/unit/btrc/test_c_storage_classes.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_string_helpers_runtime.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_analyzer_parity_battery.py", "tests/unit/btrc/test_c_output_parity.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_error_return_ir.py"]
+accepted_sha256 = "83bb43c81e0343b7ca6bfac78bdf4530e85546c8a1277c185468a2fdb0360d9f"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "managed.python.raw-ir.status"
@@ -1270,9 +1273,9 @@ channel = "artifact"
 baseline_path = "baseline/managed.python.optimized-ir.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/managed.python.optimized-ir.artifact.bin"
-accepted_sha256 = "b731ea4e223ac3d7f255ce8fd7b0a0bd822c1225af09d866e9c087fffea92b64"
-reason = "IR function definitions carry requires_cycle_boundary (whether the function's cleanup must run a cycle boundary), added when public collection release boundaries were aligned between the compilers; the reference IR dumps gain that field and nothing else changes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary with the __btrc_program_cycle_boundary drain before it, so the raw IR gains both. This fixture releases no cyclable value, so Stage 5 deletes the drain and the temporary stays in the optimized IR and the C. IRFunctionDef.requires_cycle_boundary is gone from the IR dumps. Error-return exceptions step 6 (error-return-exceptions.md 2.3): the IR gains the fields error returns use. The reference dump prints every field, so each module gains error_return, each function definition role, implements, error_exit, error_state and may_throw, each prototype may_throw and each call unwind, all at their defaults; no other value moves and the emitted C is unchanged. Runtime string registry performance fix: __btrc_string_hash takes a string's bucket from the mixed pointer bits above the eight that pick its shard (bits >> 14). It took them from the lowest bits, which include the shard bits once a shard has more than 64 buckets, so each shard reached only 64 of its buckets and a lookup among two million strings walked about 60 entries. The helper's text gains a four-line comment and that one changed return; the IR dumps carry the text as the helper's c_source, and the metadata row carries its new digest and size. Behavior is unchanged apart from lookup cost. GPU IR now uses an optional typed gpu_module. This host-only fixture omits it, removing its empty gpu_kernels field."
-regressions = ["tests/unit/btrc/test_c_storage_classes.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_string_helpers_runtime.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_analyzer_parity_battery.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_error_return_ir.py"]
+accepted_sha256 = "61c14a04c26eb70235ae06880b56d76ddd602d4d12d43bfaa461b2f2ee8e8007"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "managed.python.optimized-ir.status"
@@ -1298,9 +1301,9 @@ channel = "artifact"
 baseline_path = "baseline/managed.python.c.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/managed.python.c.artifact.bin"
-accepted_sha256 = "3e1200d8ee5f24b86096f66ff7f49646c8d62903af47b46b812a0112bc4d7d35"
-reason = "Stage 4 analyzer-parity lane (PLAN.md D14): the Python lowerer deduplicates includes when it produces them, as btrcc always did, so this fixture's source #include <assert.h> no longer repeats the prelude's include. The include list loses one duplicate line; behavior is unchanged. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary with the __btrc_program_cycle_boundary drain before it, so the raw IR gains both. This fixture releases no cyclable value, so Stage 5 deletes the drain and the temporary stays in the optimized IR and the C. IRFunctionDef.requires_cycle_boundary is gone from the IR dumps. Runtime string registry performance fix: __btrc_string_hash takes a string's bucket from the mixed pointer bits above the eight that pick its shard (bits >> 14). It took them from the lowest bits, which include the shard bits once a shard has more than 64 buckets, so each shard reached only 64 of its buckets and a lookup among two million strings walked about 60 entries. The helper's text gains a four-line comment and that one changed return; the IR dumps carry the text as the helper's c_source, and the metadata row carries its new digest and size. Behavior is unchanged apart from lookup cost."
-regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_string_helpers_runtime.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_analyzer_parity_battery.py", "tests/unit/python/test_cycle_boundaries.py"]
+accepted_sha256 = "21ea17bbcfdcafedfeda9722410a0b2ab5d0ab078b1d353a14abcccbff293831"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "managed.python.c.status"
@@ -1326,9 +1329,9 @@ channel = "artifact"
 baseline_path = "baseline/managed.btrc.c.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/managed.btrc.c.artifact.bin"
-accepted_sha256 = "3e1200d8ee5f24b86096f66ff7f49646c8d62903af47b46b812a0112bc4d7d35"
-reason = "Stage 4 D060 (PLAN.md D14): the runtime drops its legacy aliases. The seven never-emitted __btrc_math_* helpers and the __btrc_str_track forwarder and no-op __btrc_str_flush leave core.c, strings.c and the manifest, every adoption is spelled __btrc_string_adopt, and the remaining helpers' catalog orders close up contiguously. Generated C loses only the forwarder definition; behavior is unchanged. Stage 4 C-output parity (PLAN.md D14): btrcc's C for this fixture follows the converged emission -- runtime headers sorted after source includes, prototypes in definition order, unreachable typed declarations and externs pruned, call-boundary temporaries spelled __btrc_call_operand/__btrc_call_result with an unconditional release, explicit variadic promotions and (void) C-for updates. Behavior is unchanged. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary; this fixture releases no cyclable value, so Stage 5 deletes the __btrc_program_cycle_boundary drain and the temporary stays. The C is byte-identical to the reference compiler's. Runtime string registry performance fix: __btrc_string_hash takes a string's bucket from the mixed pointer bits above the eight that pick its shard (bits >> 14). It took them from the lowest bits, which include the shard bits once a shard has more than 64 buckets, so each shard reached only 64 of its buckets and a lookup among two million strings walked about 60 entries. The helper's text gains a four-line comment and that one changed return; the IR dumps carry the text as the helper's c_source, and the metadata row carries its new digest and size. Behavior is unchanged apart from lookup cost."
-regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_string_helpers_runtime.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_c_output_parity.py", "tests/unit/python/test_cycle_boundaries.py"]
+accepted_sha256 = "21ea17bbcfdcafedfeda9722410a0b2ab5d0ab078b1d353a14abcccbff293831"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "managed.btrc.c.status"
@@ -1876,9 +1879,9 @@ channel = "asset.cycles_c"
 baseline_path = "baseline/runtime-catalog.shared.runtime-source.asset.cycles_c.bin"
 baseline_sha256 = "6a0d034d5d19ee0ab69b789a82d6898c5060a3d095dc1145f82c90248ad074a2"
 accepted_path = "accepted/runtime-catalog.shared.runtime-source.asset.cycles_c.bin"
-accepted_sha256 = "c5374fd977cc213b540d8026de85f96d7b1b8ec5e64557b59afa34d0aedafe80"
-reason = "Per-thread runtime state is named directly as fields of the thread-local record __btrc_tls (the field-accessor macros that kept the old variable names are gone); both emitters lower try frames, error messages and cleanup levels as record fields, so every generated unit and the trycatch, cycles and threads assets change text without changing behaviour. Issue #266 unifies lock-free !type->visit edge/release handling via __btrc_arc_release_leaf_obj, locks visit != NULL objects in __btrc_arc_release_acyclic without pulling cycle-suspect machinery (__btrc_arc_release_impl / __btrc_suspect_locked), unlocks obj_lock before unpinning in __btrc_arc_maybe_suspect_pinned, uses atomic edge_rc updates, and waits on full pin_lock != 0u in __btrc_arc_drain_deferred. In __btrc_arc_retain, acquire __btrc_arc_obj_lock around state/rc validation and increment so concurrent __btrc_arc_destroy_slot cannot expose a torn (LIVE, rc=0) state or invalid enqueue under TSan. Error-return exceptions step 4 (error-return-exceptions.md 2.9): the helper __btrc_program_cycle_boundary joins cycles.c as the last row of both catalog orders. It is the cycle drain at each exit of a program entry, a call to __btrc_flush_cycles under its own name so the optimizer can delete it by callee when the program releases no cyclable value. No other helper's text or order changes. Error-return exceptions step 5 (error-return-exceptions.md 2.2): the error-return runtime joins beside the setjmp one. errors.c holds __btrc_error_raise, __btrc_error_caught, __btrc_error_unhandled, __btrc_error_guard, __btrc_arc_hook_guard and __btrc_error_reraise. The thread record gains error_pending, foreign_wait and native_entry_depth, and its section defaults the BTRC_ERROR_RETURN switch to 0. Each retain that can meet a destroying object is split into a _checked core and its plain form, with a try form that raises. The drain, the delete helpers, the thread helpers and the Mutex helpers test the switch with an ordinary if, so both branches compile in both modes. Fourteen rows enter both catalog orders ahead of their first dependent, so every later row moves by 1 to 14 places, and the rows that reach __btrc_error_raise spell error_effect. With the switch off no helper changes behaviour. Error-return exceptions step 9 (error-return-exceptions.md 2.5): __btrc_arc_validate_unlocked becomes a row of its own after __btrc_arc_validate, and the drain, the cycle poll and the two thread-state cleanups stop depending on __btrc_arc_mutation_lock, whose functions none of them calls. A unit can now carry the collector without any ARC mutation, as a raise-only program under BTRC_ERROR_RETURN does, and clang rejected the orphaned static inline functions there and in threads/NativeThreadInvoke. Every later row's order moves by one; no helper text changes. Retire setjmp exception ABI (5ac0d1fa2) and __btrc_string_cleanup (18bc8c45c); add native GPU CPU value helpers, bitcasts, pack/unpack4x8unorm, and element-size check to gpu.c and the shared runtime manifest."
-regressions = ["tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_mutex_value_contract.py", "tests/unit/python/test_arc_concurrency_regressions.py", "tests/unit/btrc/test_interface_release_cyclicity.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_error_return_runtime_c11.py", "tests/unit/python/test_error_return_codegen_contracts.py", "tests/unit/python/test_gpu_cpu_builtins.py"]
+accepted_sha256 = "8dcbba26af5e842f087bd23fb746bb0f941af753c3d3e402af34ebe27f147192"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "runtime-catalog.shared.runtime-source.asset.gpu_c"
@@ -2324,9 +2327,9 @@ channel = "helper.__btrc_arc_destroy_edge"
 baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0025.bin"
 baseline_sha256 = "0abc39f8d26a93683d9dc2c612fe2208ca664d34046183a15aebbe6ed16c8159"
 accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0025.bin"
-accepted_sha256 = "729d965a2343da1c5e424187d649f6630b2e2b3088a904b9439a4624e139d449"
-reason = "Stage 4 D060 (PLAN.md D14): the runtime drops its legacy aliases. The seven never-emitted __btrc_math_* helpers and the __btrc_str_track forwarder and no-op __btrc_str_flush leave core.c, strings.c and the manifest, every adoption is spelled __btrc_string_adopt, and the remaining helpers' catalog orders close up contiguously. Generated C loses only the forwarder definition; behavior is unchanged. Stage 4 D051 (PLAN.md D14): the unused __btrc_join helper leaves strings.c and the manifest (Strings.join delegates to Vector.join), and the later helpers' catalog orders close up contiguously; generated C is unchanged because no lowering ever selected it. Stage 4 C-output parity (PLAN.md D14): both catalogs share one dependency-first order -- the btrc order is the Python order restricted to its members, and the generator rejects a helper ordered before a dependency -- and both compilers materialize a selection's dependency closure in that order, whichever members were roots, so the two compilers emit shared runtime helpers in the same sequence. Helper sources are unchanged; only their order in generated C moves. Stage 4 C-output parity (PLAN.md D14): __btrc_gpu_index_check joins the btrc catalog at its Python position, so btrcc's @gpu CPU fallback calls the pre-authored bounds check instead of lowering its own __btrc_gpu_checked_index; every later btrc order moves up by one. Helper sources are unchanged. Error-return exceptions step 5 (error-return-exceptions.md 2.2): the error-return runtime joins beside the setjmp one. errors.c holds __btrc_error_raise, __btrc_error_caught, __btrc_error_unhandled, __btrc_error_guard, __btrc_arc_hook_guard and __btrc_error_reraise. The thread record gains error_pending, foreign_wait and native_entry_depth, and its section defaults the BTRC_ERROR_RETURN switch to 0. Each retain that can meet a destroying object is split into a _checked core and its plain form, with a try form that raises. The drain, the delete helpers, the thread helpers and the Mutex helpers test the switch with an ordinary if, so both branches compile in both modes. Fourteen rows enter both catalog orders ahead of their first dependent, so every later row moves by 1 to 14 places, and the rows that reach __btrc_error_raise spell error_effect. With the switch off no helper changes behaviour. Error-return exceptions step 9 (error-return-exceptions.md 2.5): __btrc_arc_validate_unlocked becomes a row of its own after __btrc_arc_validate, and the drain, the cycle poll and the two thread-state cleanups stop depending on __btrc_arc_mutation_lock, whose functions none of them calls. A unit can now carry the collector without any ARC mutation, as a raise-only program under BTRC_ERROR_RETURN does, and clang rejected the orphaned static inline functions there and in threads/NativeThreadInvoke. Every later row's order moves by one; no helper text changes. Retire setjmp exception ABI (5ac0d1fa2) and __btrc_string_cleanup (18bc8c45c); add native GPU CPU value helpers, bitcasts, pack/unpack4x8unorm, and element-size check to gpu.c and the shared runtime manifest."
-regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_string_helpers_runtime.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_c_output_parity.py", "tests/unit/python/test_error_return_runtime_c11.py", "tests/unit/python/test_error_return_codegen_contracts.py", "tests/unit/python/test_gpu_cpu_builtins.py"]
+accepted_sha256 = "19fa07c38757be97a638a079c29a3c46640d831f279113ac0f0fc804f86ec684"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "runtime-catalog.shared.runtime-metadata.0026"
@@ -5172,9 +5175,9 @@ channel = "python"
 baseline_path = "baseline/runtime-catalog.shared.runtime-order.python.bin"
 baseline_sha256 = "37e2442001713cb436302de380466e70ae4d1c6123368fbd0b4e30f5021b422a"
 accepted_path = "accepted/runtime-catalog.shared.runtime-order.python.bin"
-accepted_sha256 = "4871e3a98175794a23974c93624137de9c94974e06a26fc376ff5adf90a6f899"
-reason = "Issue 113: capture full file identity while the exclusive publication writer is held, so cleanup cannot remove a replacement. Native Windows execution remains pending. Error-return exceptions step 4 (error-return-exceptions.md 2.9): the helper __btrc_program_cycle_boundary joins cycles.c as the last row of both catalog orders. It is the cycle drain at each exit of a program entry, a call to __btrc_flush_cycles under its own name so the optimizer can delete it by callee when the program releases no cyclable value. No other helper's text or order changes. Error-return exceptions step 5 (error-return-exceptions.md 2.2): the error-return runtime joins beside the setjmp one. errors.c holds __btrc_error_raise, __btrc_error_caught, __btrc_error_unhandled, __btrc_error_guard, __btrc_arc_hook_guard and __btrc_error_reraise. The thread record gains error_pending, foreign_wait and native_entry_depth, and its section defaults the BTRC_ERROR_RETURN switch to 0. Each retain that can meet a destroying object is split into a _checked core and its plain form, with a try form that raises. The drain, the delete helpers, the thread helpers and the Mutex helpers test the switch with an ordinary if, so both branches compile in both modes. Fourteen rows enter both catalog orders ahead of their first dependent, so every later row moves by 1 to 14 places, and the rows that reach __btrc_error_raise spell error_effect. With the switch off no helper changes behaviour. Error-return exceptions step 9 (error-return-exceptions.md 2.5): __btrc_arc_validate_unlocked becomes a row of its own after __btrc_arc_validate, and the drain, the cycle poll and the two thread-state cleanups stop depending on __btrc_arc_mutation_lock, whose functions none of them calls. A unit can now carry the collector without any ARC mutation, as a raise-only program under BTRC_ERROR_RETURN does, and clang rejected the orphaned static inline functions there and in threads/NativeThreadInvoke. Every later row's order moves by one; no helper text changes. Retire setjmp exception ABI (5ac0d1fa2) and __btrc_string_cleanup (18bc8c45c); add native GPU CPU value helpers, bitcasts, pack/unpack4x8unorm, and element-size check to gpu.c and the shared runtime manifest."
-regressions = ["tests/unit/python/test_windows_launch_seam.py", "tests/unit/python/test_windows_process.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_error_return_runtime_c11.py", "tests/unit/python/test_error_return_codegen_contracts.py", "tests/unit/python/test_gpu_cpu_builtins.py"]
+accepted_sha256 = "b9cabe8ff1152f77877486b60b6c6e0cc0808d48a98990782964516577a9d5e5"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "runtime-catalog.shared.runtime-order.btrc"
@@ -5186,9 +5189,51 @@ channel = "btrc"
 baseline_path = "baseline/runtime-catalog.shared.runtime-order.btrc.bin"
 baseline_sha256 = "213371cc7e12185e6643930ec91b4a3016d51ab6add711a63cd7d41b6c85dea2"
 accepted_path = "accepted/runtime-catalog.shared.runtime-order.btrc.bin"
-accepted_sha256 = "4871e3a98175794a23974c93624137de9c94974e06a26fc376ff5adf90a6f899"
-reason = "Issue 113: capture full file identity while the exclusive publication writer is held, so cleanup cannot remove a replacement. Native Windows execution remains pending. Error-return exceptions step 4 (error-return-exceptions.md 2.9): the helper __btrc_program_cycle_boundary joins cycles.c as the last row of both catalog orders. It is the cycle drain at each exit of a program entry, a call to __btrc_flush_cycles under its own name so the optimizer can delete it by callee when the program releases no cyclable value. No other helper's text or order changes. Error-return exceptions step 5 (error-return-exceptions.md 2.2): the error-return runtime joins beside the setjmp one. errors.c holds __btrc_error_raise, __btrc_error_caught, __btrc_error_unhandled, __btrc_error_guard, __btrc_arc_hook_guard and __btrc_error_reraise. The thread record gains error_pending, foreign_wait and native_entry_depth, and its section defaults the BTRC_ERROR_RETURN switch to 0. Each retain that can meet a destroying object is split into a _checked core and its plain form, with a try form that raises. The drain, the delete helpers, the thread helpers and the Mutex helpers test the switch with an ordinary if, so both branches compile in both modes. Fourteen rows enter both catalog orders ahead of their first dependent, so every later row moves by 1 to 14 places, and the rows that reach __btrc_error_raise spell error_effect. With the switch off no helper changes behaviour. Error-return exceptions step 9 (error-return-exceptions.md 2.5): __btrc_arc_validate_unlocked becomes a row of its own after __btrc_arc_validate, and the drain, the cycle poll and the two thread-state cleanups stop depending on __btrc_arc_mutation_lock, whose functions none of them calls. A unit can now carry the collector without any ARC mutation, as a raise-only program under BTRC_ERROR_RETURN does, and clang rejected the orphaned static inline functions there and in threads/NativeThreadInvoke. Every later row's order moves by one; no helper text changes. Retire setjmp exception ABI (5ac0d1fa2) and __btrc_string_cleanup (18bc8c45c); add native GPU CPU value helpers, bitcasts, pack/unpack4x8unorm, and element-size check to gpu.c and the shared runtime manifest."
-regressions = ["tests/unit/python/test_windows_launch_seam.py", "tests/unit/python/test_windows_process.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_error_return_runtime_c11.py", "tests/unit/python/test_error_return_codegen_contracts.py", "tests/unit/python/test_gpu_cpu_builtins.py"]
+accepted_sha256 = "b9cabe8ff1152f77877486b60b6c6e0cc0808d48a98990782964516577a9d5e5"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0713"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_arc_retain_local"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0713.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0713.bin"
+accepted_sha256 = "12dccd3dc01cd765527843c89944ec90b2ca5432d16ef843ae07119cef8e75ea"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0714"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_arc_release_acyclic_local"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0714.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0714.bin"
+accepted_sha256 = "b4d8f2a1a57604368972ddd4f9fc25aacc209a5c772f1b3e1b223bddbe24be00"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0715"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_arc_release_stack"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0715.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0715.bin"
+accepted_sha256 = "8e183ddeea0adc6eecc2048af46d9a22302e8e5e3a60cb2ec12ab63ecc357187"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
+regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[equalities]]
 id = "surface.tokens.artifact"

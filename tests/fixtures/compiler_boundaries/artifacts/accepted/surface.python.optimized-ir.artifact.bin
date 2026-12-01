@@ -66,7 +66,6 @@
       }
     ],
     "freestanding": false,
-    "error_return": false,
     "runtime_roots": {
       "$set": []
     },
@@ -219,14 +218,12 @@
                     ],
                     "helper_ref": "__btrc_string_or_empty",
                     "realtime_provenance": "",
-                    "cleanup_slot": null,
                     "never_returns": false,
                     "unwind": ""
                   }
                 ],
                 "helper_ref": "",
                 "realtime_provenance": "",
-                "cleanup_slot": null,
                 "never_returns": false,
                 "unwind": ""
               }
@@ -247,10 +244,10 @@
               "is_volatile": false,
               "is_static": false,
               "is_extern": false,
-              "cleanup_slot": null,
               "is_cycle_return_temp": true,
               "effective_is_volatile": false,
-              "is_register": false
+              "is_register": false,
+              "native_slot": false
             },
             {
               "$type": "IRReturn",
@@ -268,7 +265,7 @@
         "is_realtime": false,
         "c_linkage": false,
         "source_file": "$REPOSITORY/build/verification/compiler-boundaries/workspace/sources/surface/surface.btrc",
-        "role": "",
+        "role": "program_entry",
         "implements": "",
         "error_exit": "",
         "error_state": "",

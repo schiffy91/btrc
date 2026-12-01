@@ -17,6 +17,7 @@
         is_extern=false
         is_volatile=false
         array_pointer_depth=0
+        generic_value=nil
         line=1
         col=1)
       name="dead"
@@ -59,6 +60,7 @@
         is_extern=false
         is_volatile=false
         array_pointer_depth=0
+        generic_value=nil
         line=5
         col=1)
       name="main"
