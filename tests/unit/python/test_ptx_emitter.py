@@ -29,7 +29,11 @@ from src.compiler.python.ir.nodes import (
     IRGpuOp,
     IRGpuResource,
     IRGpuResourceKind,
+    IRGpuScalar,
+    IRGpuSlot,
     IRGpuStage,
+    IRGpuType,
+    IRGpuTypeKind,
 )
 from tests.unit.python import ptx_emitter_fixtures as fixtures
 from tests.unit.python.ptx_interpreter import Machine, Module, bits_f16, bits_f32, f16_bits, f32_bits
@@ -208,6 +212,24 @@ def test_the_fixtures_cover_every_compute_opcode():
         for function in module.functions
         for instruction in function.instructions
     }
+    spec_type = IRGpuType(kind=IRGpuTypeKind.SCALAR, scalar=IRGpuScalar.INT)
+    spec_module = fixtures.scale_module()
+    spec_entry = spec_module.entries[0]
+    spec_entry.specializations.append(IRGpuSlot(name="mode", type=spec_type))
+    spec_fn = spec_module.functions[spec_entry.function_index]
+    spec_fn.value_count += 1
+    spec_fn.instructions.insert(
+        0,
+        IRGpuInstruction(
+            op=IRGpuOp.SPECIALIZATION,
+            result=spec_fn.value_count,
+            type=spec_type,
+            index=0,
+        ),
+    )
+    spec_ptx = PtxEmitter.emit(spec_module, spec_entry)
+    assert ".const .align 8 .u64 __btrc_spec_0 = 0x0000000000000000;" in spec_ptx
+    used.update(instruction.op for instruction in spec_fn.instructions)
     assert COMPUTE_OPCODES - used == set()
 
 

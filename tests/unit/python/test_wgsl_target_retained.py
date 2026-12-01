@@ -74,7 +74,7 @@ def test_ui_shaders_compile_to_wgsl_naga_accepts(program, provider_root, tmp_pat
         "ImageGridShaders": {"imageGridVertex", "imageGridPixel", "imagePreviewVertex", "imagePreviewPixel"},
         "ShimPainterShaders": {"shimPainterVertex", "shimPainterPixel"},
     }[program]
-    found = {name for name in payloads if any(name.endswith(entry) for entry in expected)}
+    found = {name for name in payloads if any(name.removesuffix("__gpu").endswith(entry) for entry in expected)}
     assert len(found) == len(expected), f"{program}: WGSL payloads {sorted(payloads)} lack one of {sorted(expected)}"
     for name, wgsl in payloads.items():
         validate(name, wgsl, tmp_path)

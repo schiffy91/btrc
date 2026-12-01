@@ -129,16 +129,16 @@ def test_gpu_stage_words_appear_when_the_grammar_declares_them():
     annotations = {annotation.name: annotation.words for annotation in vocabulary.annotations}
     words = {word.text: (word.before, word.after) for word in vocabulary.contextual_words}
 
-    assert annotations["gpu"] == ("compute", "pixel", "vertex")
+    assert annotations["gpu"] == ("compute", "pixel", "stage", "vertex")
     assert annotations["vertex_input"] == annotations["position"] == annotations["flat"] == ()
     assert words["workgroup"] == (("(",), ("=",))
     assert words["instance"] == (("(",), (")",))
     # Stage words are contextual: they never become keywords.
-    assert {"compute", "vertex", "pixel"}.isdisjoint(word.text for word in vocabulary.keywords)
+    assert {"compute", "vertex", "pixel", "stage"}.isdisjoint(word.text for word in vocabulary.keywords)
 
     grammar = json.loads(TextMateGrammarRenderer(vocabulary).render())
     stage = grammar["repository"]["annotations"]["patterns"][0]
-    assert stage["match"] == r"(@gpu)\s+(compute|vertex|pixel)\b"
+    assert stage["match"] == r"(@gpu)\s+(compute|vertex|pixel|stage)\b"
     assert re.search(r"@\(\?:.*vertex_input", grammar["repository"]["annotations"]["patterns"][-1]["match"])
 
 

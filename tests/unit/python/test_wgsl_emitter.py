@@ -1785,14 +1785,46 @@ def test_every_opcode_is_emitted_by_some_fixture():
     for module in WgslFixtures.all().values():
         for function in module.functions:
             used.update(instruction.op for instruction in function.instructions)
+    spec_module = WgslFixtures.module("saxpy")
+    spec_entry = spec_module.entries[0]
+    spec_entry.specializations.append(IRGpuSlot(name="mode", type=GpuTypes.I32))
+    spec_fn = spec_module.functions[spec_entry.function_index]
+    spec_fn.value_count += 1
+    spec_fn.instructions.insert(
+        0,
+        IRGpuInstruction(op=IRGpuOp.SPECIALIZATION, result=spec_fn.value_count, type=GpuTypes.I32, index=0),
+    )
+    spec_wgsl = WgslEmitter.emit(spec_module, spec_entry)
+    assert "@id(0) override btrc_spec_0: i32" in spec_wgsl
+    used.update(instruction.op for instruction in spec_fn.instructions)
     assert used == set(IRGpuOp)
 
 
 def test_every_value_builtin_and_wgsl_spelling_is_emitted_by_some_fixture():
     """Each built-in row and each key of its WGSL spelling table reaches the emitter."""
     catalog = GpuCatalog.shared()
+    pack_module = WgslFixtures.module("saxpy")
+    pack_fn = pack_module.functions[0]
+    color = pack_fn.value_count + 1
+    packed = pack_fn.value_count + 2
+    unpacked = pack_fn.value_count + 3
+    pack_fn.value_count = unpacked
+    pack_fn.instructions[-1:-1] = [
+        IRGpuInstruction(
+            op=IRGpuOp.SPLAT,
+            result=color,
+            type=GpuTypes.F32X4,
+            operands=[pack_fn.instructions[0].result],
+        ),
+        IRGpuInstruction(op=IRGpuOp.BUILTIN, result=packed, type=GpuTypes.U32, operands=[color], text="pack4x8unorm"),
+        IRGpuInstruction(
+            op=IRGpuOp.BUILTIN, result=unpacked, type=GpuTypes.F32X4, operands=[packed], text="unpack4x8unorm"
+        ),
+    ]
+    pack_wgsl = WgslEmitter.emit(pack_module, pack_module.entries[0])
+    assert "pack4x8unorm(" in pack_wgsl and "unpack4x8unorm(" in pack_wgsl
     reached: set[tuple[str, str]] = set()
-    for module in WgslFixtures.all().values():
+    for module in (*WgslFixtures.all().values(), pack_module):
         for function in module.functions:
             types = {instruction.result: instruction.type for instruction in function.instructions}
             for instruction in function.instructions:

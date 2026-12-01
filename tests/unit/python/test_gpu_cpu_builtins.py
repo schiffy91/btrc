@@ -358,6 +358,16 @@ def reference(name: str, params: list[Value], returns: Value, operands: list):
         return struct.unpack("<f", struct.pack("<I", operands[0]))[0]
     if operation == "floatBitsToUint":
         return bits(operands[0])
+    if operation == "pack4x8unorm":
+        packed = 0
+        for index, lane in enumerate(operands[0]):
+            clamped = (lane if lane < 1.0 else 1.0) if lane > 0.0 else 0.0
+            byte_val = math.floor(f32(f32(clamped * 255.0) + 0.5))
+            packed |= (byte_val & 0xFF) << (index * 8)
+        return packed
+    if operation == "unpack4x8unorm":
+        word = operands[0]
+        return [f32(float((word >> (index * 8)) & 0xFF) / 255.0) for index in range(4)]
     if gpu.kind == "matrix":
         return matrix_reference(operation, gpu, operands)
     if operation in ("make", "splat"):
@@ -476,7 +486,7 @@ def helpers() -> list[tuple[str, list[Value], Value, bool]]:
         if match is None:
             continue
         name = match.group("name")
-        if name != definition.name or name == "__btrc_gpu_index_check":
+        if name != definition.name or name in ("__btrc_gpu_index_check", "__btrc_gpu_require_element_size"):
             continue
         returns = match.group("returns").strip()
         pointer = returns.endswith("*")
@@ -559,7 +569,12 @@ def test_every_cpu_value_helper_is_covered() -> None:
     declared = {
         definition.name
         for definition in RUNTIME.definitions_in_category("gpu")
-        if definition.name not in ("__btrc_gpu_index_check", "__btrc_gpu_value_types")
+        if definition.name
+        not in (
+            "__btrc_gpu_index_check",
+            "__btrc_gpu_require_element_size",
+            "__btrc_gpu_value_types",
+        )
     }
     assert covered == declared
     for row in GPU_FUNCTION_ROWS:

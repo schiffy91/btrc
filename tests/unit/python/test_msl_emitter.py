@@ -17,7 +17,7 @@ import pytest
 
 from src.compiler.python.backend.gpu_shaders import GpuEmissionError
 from src.compiler.python.backend.msl_emitter import MslEmitter
-from src.compiler.python.ir.nodes import IRGpuInstruction, IRGpuOp
+from src.compiler.python.ir.nodes import IRGpuInstruction, IRGpuOp, IRGpuSlot
 from tests.harness.corpus import language_test_files
 from tests.unit.python.metal_native_fixtures import CLANG, NO_DEVICE, REQUIRES_METAL, STRICT, MetalNativeBuild
 from tests.unit.python.msl_module_fixtures import GpuFunctionBuilder, GpuTypes, MslFixtures
@@ -101,6 +101,18 @@ def test_every_opcode_is_emitted_by_some_fixture():
     for module in MslFixtures.all().values():
         for function in module.functions:
             used.update(instruction.op for instruction in function.instructions)
+    spec_module = MslFixtures.module("saxpy")
+    spec_entry = spec_module.entries[0]
+    spec_entry.specializations.append(IRGpuSlot(name="mode", type=GpuTypes.I32))
+    spec_fn = spec_module.functions[spec_entry.function_index]
+    spec_fn.value_count += 1
+    spec_fn.instructions.insert(
+        0,
+        IRGpuInstruction(op=IRGpuOp.SPECIALIZATION, result=spec_fn.value_count, type=GpuTypes.I32, index=0),
+    )
+    spec_msl = MslEmitter.emit(spec_module, spec_entry)
+    assert "constant int __btrc_spec_0 [[function_constant(0)]]" in spec_msl
+    used.update(instruction.op for instruction in spec_fn.instructions)
     assert used == set(IRGpuOp)
 
 

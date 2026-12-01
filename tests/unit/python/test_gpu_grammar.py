@@ -21,6 +21,7 @@ from src.compiler.python.syntax.ast.generated import (
     MethodDecl,
     StructDecl,
     TypeExpr,
+    UnaryExpr,
     VarDeclStmt,
 )
 
@@ -272,7 +273,6 @@ RELATED_REFUSALS = (
         1,
         7,
     ),
-    ("generic-negative-integer", "Block<-1> b;", "Expected '>', got INT_LIT '1'", 1, 8),
 )
 
 # (id, source, directive, line, col): a directive inside an item is B1, whatever
@@ -543,6 +543,15 @@ class TestIntegerGenericArgument:
     def test_comparison_is_still_a_comparison(self):
         f = function("bool less(int a, int b) { return a < 4 && b > 2; }")
         assert isinstance(f.body.statements[0].value, BinaryExpr)
+
+    def test_negative_integer_generic_argument_parses_as_const_expr(self):
+        declaration = parse("Block<-1> block;").declarations[0]
+        (argument,) = declaration.type.generic_args
+        assert argument.base == "__const_expr"
+        assert isinstance(argument.generic_value, UnaryExpr)
+        assert argument.generic_value.op == "-"
+        assert isinstance(argument.generic_value.operand, IntLiteral)
+        assert argument.generic_value.operand.value == 1
 
 
 class TestContextualWords:
