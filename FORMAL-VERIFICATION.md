@@ -12,6 +12,18 @@ Mainstream programming languages (C, C++, Python, TypeScript, Go, Java, and unve
 4. Specifications drift from code. Design docs, comments, and `README` guarantees go stale because the compiler never checks them against implementations.
 5. Multi-module edits cause silent breakage. Changing an implementation detail in a dependency can violate an undocumented behavioral assumption in a downstream consumer even when types and signatures still match.
 
+## Why vertical integration and a batteries-included stdlib matter
+
+Formal verification breaks down in fragmented ecosystems at every trust boundary. In most languages, even if an application proves its own business logic, the proof stops at the first third-party package, C/C++ binding, HTTP/TLS stack, JSON parser, UI toolkit, database driver, GPU shader compiler, or build script. Every unverified dependency becomes an opaque assumption (`@trusted` hole) that can still corrupt memory, violate invariants, or diverge silently from what the caller assumed.
+
+`btrc` avoids that trust cliff because it is both vertically integrated and batteries-included:
+
+1. One compiler, IR, and verifier across the full stack. `btrc` owns the language grammar, type system, ownership model, structured IR, optimizer, strict-C11 emitter, GPU shader emitters (MSL, SPIR-V, PTX, WGSL), package manager, and `btrc.lock` receipts. Verification metadata, effect checking, and proof receipts flow through one pipeline from application code down to GPU kernels and system bindings instead of stopping at separate external toolchains.
+2. Zero third-party native libraries in `src/stdlib/`. Because the 11 stdlib domains (`Core`, `System`, `Net`, `Crypto`, `GPU`, `ML`, `UI`, `Media`, `Hardware`, `Testing`, `Interop`) are authored in pure `btrc` first with thin OS shims only where the OS SDK requires them (`tests/stdlib-dependencies.toml`), the bulk of a real application stack (collections, parsers, TLS 1.3, crypto primitives, HTTP, SQLite/storage wrappers, sandboxed scripting, UI layout, audio/image decoding, ML kernels) can carry real `--formal` specifications and `btrc.proof` receipts rather than wrapping unverified third-party C/C++ libraries.
+3. Thin, auditable OS boundaries. When the entire middleware layer is first-party `btrc`, the only `@trusted` assumptions left in a binary are the minimal OS syscall and SDK shims declared in `[[native.bindings]]`. `--trusted-report` shrinks from hundreds of opaque vendor libraries down to a small, inspectable list of OS entry points.
+4. Portable contracts over multi-OS providers. `btrc`'s `[[package.providers]]` architecture lets one formal interface contract govern every platform implementation (macOS, Linux, Windows, iOS, Android, Web), keeping full-stack guarantees intact across targets.
+5. Compounding optimizer wins. Because the compiler controls both the standard library and the optimizer, statically proved `unique`, `readonly`, `@pure`, bounds, and non-null facts propagate across application-to-stdlib boundaries into `ArcElisionPass` and `ErrorGuardPruner`, turning full-stack formality into both stronger guarantees and faster strict C11.
+
 ## Core problems to solve
 
 Extending `btrc` from a memory-safe, strict-C11 compiled language to a formally verifiable one requires solving seven concrete technical problems:
