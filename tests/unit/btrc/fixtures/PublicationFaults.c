@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -72,13 +73,35 @@ static void after_operation(const char *kind, const char *path) {
     _exit(91);
 }
 
+static int in_rename;
+
 int rename(const char *source, const char *destination) {
     int (*native_rename)(const char *, const char *);
     void *symbol = dlsym(RTLD_NEXT, "rename");
     if (!symbol || sizeof(native_rename) != sizeof(symbol)) _exit(92);
     memcpy(&native_rename, &symbol, sizeof(native_rename));
+    in_rename++;
     int result = native_rename(source, destination);
+    in_rename--;
     if (result == 0) after_operation("rename", destination);
+    return result;
+}
+
+int renameat(int source_directory, const char *source, int destination_directory, const char *destination) {
+    int (*native_renameat)(int, const char *, int, const char *);
+    void *symbol = dlsym(RTLD_NEXT, "renameat");
+    if (!symbol || sizeof(native_renameat) != sizeof(symbol)) _exit(92);
+    memcpy(&native_renameat, &symbol, sizeof(native_renameat));
+    int result = native_renameat(source_directory, source, destination_directory, destination);
+    if (result == 0 && !in_rename) {
+        const char *requested_path = getenv("BTRC_PUBLICATION_FAULT_PATH");
+        struct stat opened, named;
+        if (requested_path && fstatat(destination_directory, destination, &opened, AT_SYMLINK_NOFOLLOW) == 0 &&
+            lstat(requested_path, &named) == 0 &&
+            opened.st_dev == named.st_dev && opened.st_ino == named.st_ino) {
+            after_operation("rename", requested_path);
+        }
+    }
     return result;
 }
 

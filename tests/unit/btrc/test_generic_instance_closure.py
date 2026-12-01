@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +14,28 @@ from tests.unit.btrc.selfhost_snippet_harness import compile_source, strict_buil
 
 REPO = Path(__file__).resolve().parents[3]
 FIXTURES = Path(__file__).with_name("fixtures")
+
+
+def _initializer_calls_symbol(emitted: str, marker: str, callee: str) -> bool:
+    lines = emitted.splitlines()
+    idx = next(i for i, line in enumerate(lines) if marker in line)
+    if callee in lines[idx]:
+        return True
+    match = re.search(r"=\s*(__btrc_call_result(?:_handoff)?_\d+)\s*;", lines[idx])
+    if match is None:
+        return False
+    temp = match.group(1)
+    for line in reversed(lines[:idx]):
+        assign = re.search(rf"\b{re.escape(temp)}\s*=\s*(.+)", line)
+        if assign is None:
+            continue
+        rhs = assign.group(1)
+        if callee in rhs:
+            return True
+        chained = re.match(r"\(?(__btrc_call_result(?:_handoff)?_\d+)\b", rhs.strip())
+        if chained is not None:
+            temp = chained.group(1)
+    return False
 
 
 def _compile_reference(tmp_path: Path, fixture: Path) -> tuple[subprocess.CompletedProcess[str], Path]:
@@ -115,10 +138,8 @@ def test_transitive_generic_instances_match_and_run_strictly(
 
     if fixture_name == "GenericCallTargetBindingRuntime.btrc":
         emitted = selfhost_source.read_text()
-        direct_size = next(line for line in emitted.splitlines() if "directBareSize =" in line)
-        direct_pair = next(line for line in emitted.splitlines() if "directBarePair =" in line)
-        assert "btrc_Sized_int_new(" in direct_size
-        assert "btrc_Pair_Base_p1_new(" in direct_pair
+        assert _initializer_calls_symbol(emitted, "directBareSize =", "btrc_Sized_int_new(")
+        assert _initializer_calls_symbol(emitted, "directBarePair =", "btrc_Pair_Base_p1_new(")
         assert "__btrc_arc_retain(directBareSize)" not in emitted
         assert "__btrc_arc_retain(directBarePair)" not in emitted
 
@@ -142,7 +163,7 @@ def test_transitive_generic_instances_match_and_run_strictly(
     if fixture_name == "GenericTypedefConstructorRuntime.btrc":
         for emitted in (selfhost_source.read_text(), reference_source.read_text()):
             constructor_line = next(line for line in emitted.splitlines() if "BoxAlias box =" in line)
-            assert "btrc_Box_int_new(" in constructor_line
+            assert _initializer_calls_symbol(emitted, "BoxAlias box =", "btrc_Box_int_new(")
             assert "BoxAlias(" not in constructor_line
 
     strict_build_and_run(selfhost_source, tmp_path / f"selfhost-{fixture.stem}")

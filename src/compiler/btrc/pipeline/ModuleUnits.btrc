@@ -1466,8 +1466,9 @@ class ModuleUnitCompiler {
 	private void appendErrorRules(string owner, Vector<ErrorClause> rules, Vector<ErrorClause> all, Map<string, string> entryOwners) {
 		for rule in rules {
 			all.push(rule);
-			if (rule.head != "R" || !rule.first.startsWith("T:")) { continue; }
+			if (!rule.head.startsWith("T:__btrc_entry_") || !rule.first.startsWith("T:")) { continue; }
 			string target = rule.first.substring(2, rule.first.length - 2);
+			if (rule.head != "T:__btrc_entry_" + target) { continue; }
 			if (self.facts.errorDefinitions.has(target) && !entryOwners.has(target)) { entryOwners.put(target, owner); }
 		}
 	}

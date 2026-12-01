@@ -380,7 +380,7 @@ class CallTargetResolver {
 		if (callee.kind != NK_LAMBDA_EXPR) {
 			target.receiver = callee;
 		}
-		int abi = self.callableValues.expressionAbi(callee, boundary);
+		int abi = boundary.evaluatedAbi(callee, self.callableValues);
 		if (abi == 2) {
 			self.fail("managed-return callable target has ambiguous ownership ABI");
 		}

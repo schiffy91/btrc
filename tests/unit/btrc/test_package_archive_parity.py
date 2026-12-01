@@ -466,12 +466,10 @@ def test_archive_helper_is_compiled_into_the_consumers_shader(immutable_btrcc: P
     assert build.returncode == 0, build.stderr
     ref_c = tmp_path / "app.c"
     assert (
-        _reference().run(
-            [str(main), "--gpu-target", "wgsl", "--package-archive", str(native_archive), "-o", str(ref_c)]
-        )
+        _reference().run([str(main), "--gpu-target", "wgsl", "--package-archive", str(ref_archive), "-o", str(ref_c)])
         == 0
     )
-    consume = _btrcc(immutable_btrcc, str(main), "--gpu-target", "wgsl", "--package-archive", str(ref_archive))
+    consume = _btrcc(immutable_btrcc, str(main), "--gpu-target", "wgsl", "--package-archive", str(native_archive))
     assert consume.returncode == 0, consume.stderr
     for text in [ref_c.read_text(), consume.stdout]:
         assert "shaderhelpers.h" in text

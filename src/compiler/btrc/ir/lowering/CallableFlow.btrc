@@ -104,7 +104,7 @@ class CallableEvaluationFrame {
 	}
 }
 
-class CallableFlowState {
+class CallableFlowState implements ICallableAbiEvaluator {
 	private Map<string, bool> ownedBindings;
 	private Map<string, bool> ambiguousBindings;
 	private Map<string, string> environmentFunctions;
@@ -137,7 +137,7 @@ class CallableFlowState {
 
 	public bool isEmpty() { return self.ownedBindings.length == 0 && self.ambiguousBindings.length == 0 && self.environmentFunctions.length == 0; }
 
-	public CallableBoundaryContext boundaryContext(Map<string, Node> variableTypes, Map<string, Node> typeParameters, bool resolvesTypeParameters) { return CallableBoundaryContext(variableTypes, typeParameters, resolvesTypeParameters, self.ownedBindings, self.ambiguousBindings, self.declarations, self.environmentFunctions, self.environmentStorage); }
+	public CallableBoundaryContext boundaryContext(Map<string, Node> variableTypes, Map<string, Node> typeParameters, bool resolvesTypeParameters) { return CallableBoundaryContext(variableTypes, typeParameters, resolvesTypeParameters, self.ownedBindings, self.ambiguousBindings, self.declarations, self.environmentFunctions, self.environmentStorage, self); }
 
 	/* 0 = borrowed C callback, 1 = source-owned +1, 2 = ambiguous join. */
 

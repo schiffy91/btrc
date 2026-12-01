@@ -220,7 +220,7 @@ _COMMENT = re.compile(r"^\s*(?:/\*|\*|//)")
 
 _PYTHON_ROOTS = ("src/compiler/python", "src/devex/lsp")
 # IR modules hold IRStructDef.fields, never the AST record.
-_PYTHON_IR_ONLY = ("backend", "verifier.py", "optimizer.py", "nodes.py")
+_PYTHON_IR_ONLY = ("backend", "verifier.py", "arc_elision.py", "optimizer.py", "nodes.py")
 _DICT_METHODS = frozenset({"get", "items", "keys", "values"})
 
 

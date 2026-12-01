@@ -31,7 +31,12 @@ def _compile_both(semantic_btrcc: Path, tmp_path: Path):
         for cleanup, slot in ((inner, "nested"), (outer, "outer")):
             release = re.search(rf"struct Token\* (\w+) = {slot};", cleanup)
             assert release is not None
-            assert cleanup.index(f"{slot} = NULL;") < cleanup.index(f"__btrc_arc_release_acyclic({release[1]},")
+            release_call = re.search(
+                rf"__btrc_arc_release_(?:acyclic(?:_local)?|stack)\({re.escape(release[1])},",
+                cleanup,
+            )
+            assert release_call is not None
+            assert cleanup.index(f"{slot} = NULL;") < release_call.start()
     return selfhost_source, reference_source
 
 

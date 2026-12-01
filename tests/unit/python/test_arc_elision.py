@@ -1140,3 +1140,71 @@ def test_stack_promotion_and_thread_local_arc_dual_compiler_parity(
     )
     assert proc.returncode == 0, proc.stderr
     assert btrcc_out.read_text(encoding="utf-8") == ref_compiled.c_source
+
+
+def test_native_adapter_cleanup_cast_runs_even_when_destructor_reachable() -> None:
+    """Destructor-reachable native adapters still cast raw native outputs (e.g. CFTypeRef)
+    to `struct __btrc_native_*` when initializing cleanup temps under strict C11."""
+    from src.compiler.python.ir.nodes import IRCast
+
+    adapter = IRFunctionDef(
+        name="__btrc_native_adapter_1",
+        return_type=CType(text="int"),
+        params=[IRParam(c_type=CType(text="CFTypeRef"), name="input_ref")],
+        role="native_adapter",
+        body=IRBlock(
+            stmts=[
+                IRVarDecl(
+                    c_type=CType(text="CFTypeRef"),
+                    name="__btrc_native_output_value",
+                    init=IRLiteral(text="NULL"),
+                ),
+                IRVarDecl(
+                    c_type=CType(text="struct __btrc_native_CFTypeRef*"),
+                    name="__btrc_scope_released_4",
+                    init=IRVar(name="__btrc_native_output_value"),
+                ),
+                IRVarDecl(
+                    c_type=CType(text="struct __btrc_native_CFTypeRef*"),
+                    name="__btrc_scope_released_5",
+                    init=IRVar(name="input_ref"),
+                ),
+            ]
+        ),
+    )
+    dtor = IRFunctionDef(
+        name="AudioDevice___del__",
+        return_type=CType(text="void"),
+        params=[IRParam(c_type=CType(text="AudioDevice*"), name="self")],
+        body=IRBlock(
+            stmts=[
+                IRExprStmt(expr=IRCall(callee="__btrc_native_adapter_1", args=[IRLiteral(text="NULL")])),
+            ]
+        ),
+    )
+    module = IRModule(function_defs=[adapter, dtor])
+    ArcElisionPass(module).run()
+    for index in (1, 2):
+        init = adapter.body.stmts[index].init
+        assert isinstance(init, IRCast), init
+        assert init.target_type.text == "struct __btrc_native_CFTypeRef*"
+
+
+def test_volatile_local_is_not_stack_promoted() -> None:
+    """Stack promotion must not strip `volatile` from a local class variable."""
+    source = """
+class Box {
+    public int value;
+    public Box(int v) { self.value = v; }
+}
+
+int main() {
+    volatile Box box = new Box(7);
+    return box.value - 7;
+}
+"""
+    compiled = Compiler().compile(source, "volatile_box.btrc")
+    assert compiled.successful, (compiled.failure, compiled.diagnostics)
+    main_fn = _extract_c_function(compiled.c_source, "int main(")
+    assert "volatile" in main_fn
+    assert "__btrc_stack_obj_" not in main_fn

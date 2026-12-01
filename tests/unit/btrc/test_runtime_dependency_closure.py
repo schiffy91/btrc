@@ -12,17 +12,20 @@ from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.unit.btrc.selfhost_snippet_harness import compile_source
 
 # The ordinary retain helper documents the recoverable retain in a C comment.
-# An alias outside a destructor needs only the ordinary retain.
+# Publishing a reference to a global outside a destructor needs only the ordinary retain.
 RETAIN_SOURCE = """
 class Item {
     public int value;
 }
 
+Item? saved = null;
+
 int main() {
     Item original = new Item();
-    Item alias = original;
-    alias.value = 7;
-    if (original.value != 7) { return 1; }
+    saved = original;
+    original.value = 7;
+    if (saved == null || saved.value != 7) { return 1; }
+    saved = null;
     print("PASS");
     return 0;
 }

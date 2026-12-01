@@ -156,9 +156,10 @@ IDENTIFIER_SOURCE = """
 def _assert_callable_is_frozen(source: str) -> None:
     main = source.split("int main(void) {", 1)[1]
     frozen_call = re.compile(
-        r"\((?P<callable>__btrc_(?:call_operand|operand)_\d+)\s*=\s*"
-        r"[^;\n]*?->callback\).*?mutateCallback\(.*?observeArgument\(.*?"
-        r"(?P=callable)\(",
+        r"(?:\((?P<stage>__btrc_call_result_\d+)\s*=\s*[^;\n]*?->callback\).*?"
+        r"\((?P<staged_callable>__btrc_(?:call_operand|operand)_\d+)\s*=\s*(?P=stage)\)"
+        r"|\((?P<direct_callable>__btrc_(?:call_operand|operand)_\d+)\s*=\s*[^;\n]*?->callback\))"
+        r".*?mutateCallback\(.*?observeArgument\(.*?(?:(?P=staged_callable)|(?P=direct_callable))\(",
         re.DOTALL,
     )
     matches = list(frozen_call.finditer(main))

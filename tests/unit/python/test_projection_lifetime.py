@@ -192,13 +192,18 @@ def test_borrowed_hosted_projection_keeps_guard_before_later_effect() -> None:
     emitted = emit_c(r"""
         #include <string.h>
 
-        string needle() { return "x"; }
+        string currentText = "ax";
 
-        bool matchesAt(string text, int offset) {
-            return strncmp((char*)text + offset, needle(), 1) == 0;
+        string needle() {
+            currentText = "zz";
+            return "x";
         }
 
-        int main() { return matchesAt("ax", 1) ? 0 : 1; }
+        bool matchesAt(int offset) {
+            return strncmp((char*)currentText + offset, needle(), 1) == 0;
+        }
+
+        int main() { return matchesAt(1) ? 0 : 1; }
     """)
 
     start = emitted.rindex("bool matchesAt(")

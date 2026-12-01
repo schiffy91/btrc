@@ -290,7 +290,9 @@ class StdlibArchiveAdapter {
 			macros.push(macro);
 		}
 		Vector<string> globals = [];
-		for declaration in module.globalDecls { globals.push(declaration.name); }
+		for declaration in module.globalDecls {
+			if (!declaration.isStatic) { globals.push(declaration.name); }
+		}
 		JSONValue result = JSONValue.makeObject();
 		result.set("types", StdlibArchiveAdapter.sortedNames(types.keys()));
 		result.set("functions", StdlibArchiveAdapter.sortedNames(functions));
@@ -556,7 +558,7 @@ class PackageArchiveAdapter {
 			if (declaration.isStatic && exports.has(declaration.name)) { declaration.isStatic = false; }
 		}
 		for declaration in module.globalDecls {
-			if (declaration.isStatic && !declaration.isExtern) { declaration.isStatic = false; }
+			if (declaration.isStatic && !declaration.isExtern && !declaration.name.endsWith("_arc_type_stack")) { declaration.isStatic = false; }
 		}
 
 		return self.stdlibAdapter.partitionHelpers(module, archiveHelpers, declarations);

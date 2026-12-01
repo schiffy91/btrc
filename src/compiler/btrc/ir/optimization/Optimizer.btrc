@@ -101,9 +101,7 @@ class IROptimizer {
 		ArcElisionPass(module).run();
 		self.deleteUnneededProgramBoundaries(module, CycleReturnBoundaryLowerer().releasesCyclableValues(module));
 		if (eliminateDeadCode) {
-			self.eliminateUnreachable(module, true);
 			self.eliminateDeadDeclarations(module);
-			self.pruneUnusedGpuIncludes(module);
 		}
 		BtrccPhaseTimer.mark("o-dce");
 		self.normalizeUnusedParameters(module);
@@ -160,10 +158,10 @@ class IROptimizer {
 		GpuModuleVerifier.validate(module.gpuModule);
 		/* Inert here until module units are lowered with error returns. */
 		self.applyErrorEffects(module);
+		ArcElisionPass(module).run();
 		self.deleteUnneededProgramBoundaries(module, programCyclableRelease);
 		if (eliminateDeadCode) {
 			self.eliminateDeadDeclarations(module);
-			self.pruneUnusedGpuIncludes(module);
 		}
 		self.normalizeUnusedParameters(module);
 		self.orderPrototypes(module);
@@ -335,9 +333,12 @@ class IROptimizer {
 		if (gpuEntries) { self.pruneGpuEntries(module); }
 	}
 
-	/* Step 4: prototypes and type declarations the surviving code no longer
-	 * names. It follows every pass that removes statements from a live body. */
+	/* Step 4: definitions, prototypes, and type declarations the surviving code
+	 * no longer names. Re-running reachability here drops functions, globals,
+	 * and GPU entries left unreferenced by step 3 (error-guard pruning and ARC
+	 * elision). */
 	private void eliminateDeadDeclarations(IRModule module) {
+		self.eliminateUnreachable(module, !self.moduleUnit);
 		self.eliminateDeadExterns(module);
 		self.eliminateDeadTypeDeclarations(module);
 	}
@@ -531,6 +532,7 @@ class IROptimizer {
 	/* Whether `name` is a unit-numbered private helper that must keep internal
 	 * linkage in an archive (mirrors IROptimizer.is_unit_local_adapter). */
 	class bool isUnitLocalAdapter(string name) {
+		if (name.endsWith("__btrc_destroy_stack") || name.endsWith("__btrc_borrowed")) { return true; }
 		Vector<string> prefixes = ["__btrc_arc_slot_access_", "__btrc_mutex_value_access_", "__btrc_store_", "__btrc_lambda_", "__btrc_spawn_wrapper_"];
 		for prefix in prefixes {
 			if (!name.startsWith(prefix)) { continue; }
@@ -649,7 +651,7 @@ class IROptimizer {
 			functionNames.push(fn.name);
 			knownFunctions.put(fn.name, true);
 			functionByName.put(fn.name, functionIndex);
-			if (fn.name == "main" || fn.name == "btrc_main") {
+			if (fn.name == "main" || fn.name == "btrc_main" || (self.moduleUnit && !fn.isStatic && !self.droppedInvalid.has(fn.name) && !self.unneededInstances.has(fn.name))) {
 				liveFunctions.put(fn.name, true);
 				functionWorklist.push(fn.name);
 			}
@@ -1309,7 +1311,10 @@ class IROptimizer {
 			self.provideDeclarationName(typeProviders, m.structDefs.get(index).name, "s:" + Strings.fromInt(index));
 			declarationCount = declarationCount + 1;
 		}
-		if (declarationCount == 0) { return; }
+		if (declarationCount == 0) {
+			self.pruneUnusedGpuIncludes(m);
+			return;
+		}
 		Map<string, bool> typeNames = {};
 		for name in typeProviders.keys() { typeNames.put(name, true); }
 		/* The lock-free proofs guard the `_Atomic` types the output still
@@ -1376,7 +1381,10 @@ class IROptimizer {
 				survivingProofs.insert(at, proof);
 			}
 		}
-		if (keepSet.length == declarationCount && survivingProofs.length == proofKeys.length && proofKeys.length <= 1) { return; }
+		if (keepSet.length == declarationCount && survivingProofs.length == proofKeys.length && proofKeys.length <= 1) {
+			self.pruneUnusedGpuIncludes(m);
+			return;
+		}
 
 		/* A module unit's dropped declarations are the program's shared
 		 * declaration IR, alive in other units: releasing this unit's lists
@@ -1417,6 +1425,7 @@ class IROptimizer {
 		m.typedefDefs = typedefs;
 		m.taggedUnionDefs = tagged;
 		m.structDefs = structs;
+		self.pruneUnusedGpuIncludes(m);
 	}
 
 	/* Recognize generated adapter names by their numeric family suffix. */

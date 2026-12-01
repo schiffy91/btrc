@@ -1736,7 +1736,12 @@ class ModuleUnitCompiler:
         owners = {}
         for owner, rules in units:
             for rule in rules:
-                if rule.head == "R" and rule.first.startswith("T:") and rule.first[2:] in facts.error_definitions:
+                if (
+                    rule.head.startswith("T:__btrc_entry_")
+                    and rule.first.startswith("T:")
+                    and rule.head == "T:__btrc_entry_" + rule.first[2:]
+                    and rule.first[2:] in facts.error_definitions
+                ):
                     owners.setdefault(rule.first[2:], owner)
         entries: dict[str, set[str]] = {}
         for target, owner in owners.items():

@@ -41,12 +41,15 @@ WITNESS = FIXTURES / "arc_declarator_witness.c"
 SLOT_READ = "    void* object = access(slot_storage, NULL, NULL, 0);\n"
 WITNESSED_HELPERS = (
     ("__btrc_arc_retain", 0, "object", None),
+    ("__btrc_arc_retain_local", 0, "object", None),
     ("__btrc_arc_retain_edge", 0, "object", None),
     ("__btrc_arc_release", 1, "object", None),
     ("__btrc_arc_release_edge", 1, "object", None),
     ("__btrc_arc_release_acyclic", 1, "object", None),
+    ("__btrc_arc_release_acyclic_local", 1, "object", None),
+    ("__btrc_arc_release_stack", 1, "object", None),
     ("__btrc_arc_replace_edge", 2, "replacement", None),
-    ("__btrc_arc_replace_edge", 5, "object", SLOT_READ),
+    ("__btrc_arc_replace_edge_checked", 5, "object", SLOT_READ),
     ("__btrc_arc_adopt_edge", 2, "object", None),
     ("__btrc_arc_unlink_edge", 5, "object", None),
     ("__btrc_arc_destroy_edge", 5, "object", SLOT_READ),
@@ -105,7 +108,8 @@ def test_each_declarator_owns_exactly_its_own_references(semantic_btrcc: Path, t
         witnessed = _witness(generated)
         # The program exercises every counted family, so a renamed helper
         # cannot silently drop out of the witness.
-        assert {"__btrc_arc_retain", "__btrc_arc_release", "__btrc_arc_replace_edge"} <= witnessed, frontend
+        assert {"__btrc_arc_retain", "__btrc_arc_replace_edge"} <= witnessed, frontend
+        assert witnessed & {"__btrc_arc_release", "__btrc_arc_release_acyclic", "__btrc_arc_release_stack"}, frontend
         assert {"__btrc_string_retain", "__btrc_string_release"} <= witnessed, frontend
         tracked_strict_matrix(
             (frontend, generated),

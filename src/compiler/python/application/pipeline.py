@@ -368,7 +368,9 @@ class StdlibArchiveAdapter:
                 if isinstance(declaration, IRMacroDef)
             ],
             "helpers": sorted(helper.name for helper in module.helper_decls),
-            "global_decl_names": sorted(declaration.name for declaration in module.global_decls),
+            "global_decl_names": sorted(
+                declaration.name for declaration in module.global_decls if not declaration.is_static
+            ),
             "shared_helpers": sorted(shared_helpers),
         }
 
@@ -687,7 +689,7 @@ class PackageArchiveAdapter:
             if declaration.is_static and declaration.name in exports:
                 declaration.is_static = False
         for declaration in module.global_decls:
-            if declaration.is_static and not declaration.is_extern:
+            if declaration.is_static and not declaration.is_extern and not declaration.name.endswith("_arc_type_stack"):
                 declaration.is_static = False
 
         shared = []

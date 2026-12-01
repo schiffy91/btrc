@@ -939,16 +939,22 @@ class DeclarationLowerer {
 		Map<string, bool> callees = {};
 		for definition in module.functions { self.collectCallees(definition.body, callees); }
 		for global in module.globalDecls { self.collectCallees(global.init, callees); }
+		for objcClass in module.objectiveCClasses {
+			for method in objcClass.methods { self.collectCallees(method.body, callees); }
+		}
 		StdlibReachability? reachability = self.context.reachability;
+		bool programUnit = self.context.ownedGroup.isEmpty();
 		for declaration in program.declarations() {
 			if (declaration.kind != NK_INTERFACE_DECL) { continue; }
 			string name = declaration.name;
 			if (reachability != null && !reachability.reachesName(name)) { continue; }
-			bool referenced = false;
-			for method in self.analyzed.interfaceMethods(name) {
-				if (callees.has(name + "_" + method.name)) {
-					referenced = true;
-					break;
+			bool referenced = programUnit && self.analyzed.isNativeDeclaration(declaration);
+			if (!referenced) {
+				for method in self.analyzed.interfaceMethods(name) {
+					if (callees.has(name + "_" + method.name)) {
+						referenced = true;
+						break;
+					}
 				}
 			}
 			if (referenced) { self.emitInterface(name, module); }

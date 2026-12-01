@@ -192,7 +192,7 @@ class PackageArchiveManifest {
 			if (!manifest.has(field)) { return false; }
 		}
 		if (!manifest.get("schema").isInt() || manifest.get("schema").asInt() != PackageArchiveManifest.schema()) { return false; }
-		if (!manifest.get("error_return").isBool()) { return false; }
+		if (!manifest.get("error_return").isBool() || !manifest.get("error_return").asBool()) { return false; }
 		if (!PackageArchiveManifest.validCIdentifier(manifest.get("package"))) { return false; }
 		if (!manifest.get("package_root").isString() || manifest.get("package_root").asString().isEmpty()) { return false; }
 		if (!PackageArchiveManifest.validSha256(manifest.get("package_source"))) { return false; }

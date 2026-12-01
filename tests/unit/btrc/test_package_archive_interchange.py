@@ -151,11 +151,15 @@ def test_repositories_publish_the_same_archive(tmp_path: Path, archive_driver: P
     for name in expected:
         assert (tmp_path / "nested" / "selfhost" / name).stat().st_mode & 0o777 == 0o644, name
 
-    # A second publication of the same generation leaves the same bytes and no control file.
+    # A second publication of the same generation leaves the same bytes and no transient control file.
     again = _drive(archive_driver, tmp_path, selfhost)
     assert (again.returncode, again.stdout) == (0, "ok\n")
     assert _files(tmp_path / "nested" / "selfhost") == expected
-    assert [path.name for path in (tmp_path / "nested" / "selfhost").iterdir() if ".publish." in path.name] == []
+    assert [
+        path.name
+        for path in (tmp_path / "nested" / "selfhost").iterdir()
+        if ".publish." in path.name and not path.name.endswith(".publish.lock")
+    ] == []
 
 
 def test_each_repository_loads_the_archive_of_the_other(tmp_path: Path, archive_driver: Path) -> None:

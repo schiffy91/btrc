@@ -174,11 +174,8 @@ class IROptimizer:
         ArcElisionPass(self._module).run()
         self._delete_unneeded_program_boundaries()
         if self._dce:
-            self._prune_program_reachability()
-            self._prune_gpu_entries()
             helpers = self._live_helpers(self._rematerialized_helpers())
             self._prune_declarations(helpers)
-            self._prune_unused_gpu_includes()
         self._normalize_unused_parameters()
         self._order_prototypes()
         self._renumber_adapters()
@@ -201,6 +198,8 @@ class IROptimizer:
     @classmethod
     def is_unit_local_adapter(cls, name: str) -> bool:
         """Whether ``name`` is a TU-numbered private helper that must keep internal linkage."""
+        if name.endswith(("__btrc_destroy_stack", "__btrc_borrowed")):
+            return True
         for prefix in cls._UNIT_LOCAL_PREFIXES:
             if name.startswith(prefix):
                 suffix = name[len(prefix) :]
@@ -839,11 +838,16 @@ class IROptimizer:
         return keep
 
     def _prune_declarations(self, helpers: list[IRHelperDecl]) -> None:
-        """Step 4: prototypes and type declarations the surviving code no longer names.
+        """Step 4: definitions, prototypes, and type declarations surviving code no longer names.
 
         ``helpers`` are the helpers whose C would be emitted for the module as
-        it stands; a dead helper's source roots nothing.
+        it stands; a dead helper's source roots nothing. Re-running reachability
+        here drops functions, globals, and GPU entries left unreferenced by
+        step 3 (error-guard pruning and ARC elision).
         """
+        self._prune_program_reachability()
+        self._prune_gpu_entries()
+        helpers = self._live_helpers(helpers)
         self._prune_externs(helpers)
         self._prune_types(helpers)
 
@@ -878,6 +882,7 @@ class IROptimizer:
     def _prune_types(self, helpers: list[IRHelperDecl]) -> None:
         declarations = self._reachable_type_declarations()
         if not declarations:
+            self._prune_unused_gpu_includes()
             return
         type_providers: dict[str, set[DeclarationKey]] = {}
         value_providers: dict[str, set[DeclarationKey]] = {}
@@ -948,6 +953,7 @@ class IROptimizer:
                     field_name,
                     [value for index, value in enumerate(values) if (kind, index) in keep],
                 )
+        self._prune_unused_gpu_includes()
 
     @staticmethod
     def _extract_atomic_payloads(text: str, out: set[str]) -> None:

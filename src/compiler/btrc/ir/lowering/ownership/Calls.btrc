@@ -6,6 +6,7 @@ import ../../../analyzer/Types.btrc;
 import ../../../analyzer/validation/Calls.btrc;
 import ../../../generated/ast/Node.btrc;
 import ../../../syntax/Identity.btrc;
+import ../../../syntax/Literals.btrc;
 import ../../../syntax/Types.btrc;
 import ../../Model.btrc;
 import ../CallableFlow.btrc;
@@ -416,7 +417,7 @@ class CallOwnershipLowerer {
 		return result;
 	}
 
-	public bool canPinBorrowedOperand(OwnershipCallOperand operand, OwnershipOperandEnvironment environment) { return !operand.owned && operand.expression.kind != NK_SELF_EXPR && operand.expression.kind != NK_SUPER_EXPR && operand.expression.kind != NK_STRING_LITERAL && operand.expression.kind != NK_NULL_LITERAL && self.semantics.isManaged(operand.typeExpr, environment); }
+	public bool canPinBorrowedOperand(OwnershipCallOperand operand, OwnershipOperandEnvironment environment) { return !operand.owned && operand.expression.kind != NK_SELF_EXPR && operand.expression.kind != NK_SUPER_EXPR && !StringConstant.isNode(operand.expression) && operand.expression.kind != NK_NULL_LITERAL && self.semantics.isManaged(operand.typeExpr, environment); }
 
 	public bool operandsHaveEffect(Vector<OwnershipCallOperand> operands, OwnershipOperandEnvironment environment) {
 		int index = 0;
@@ -464,7 +465,7 @@ class CallOwnershipLowerer {
 			if (receiverType == null) { receiverType = result.target.receiverType; }
 			result.receiverType = receiverType;
 			result.receiverOwned = self.semantics.isManaged(receiverType, environment) && self.semantics.contextualUnconsumedOwnedResult(receiver, receiverType, environment, callableFlow);
-			result.receiverPinned = self.semantics.isManaged(receiverType, environment) && !result.receiverOwned && receiver.kind != NK_SELF_EXPR && receiver.kind != NK_SUPER_EXPR && receiver.kind != NK_STRING_LITERAL && receiver.kind != NK_NULL_LITERAL && operandEffect;
+			result.receiverPinned = self.semantics.isManaged(receiverType, environment) && !result.receiverOwned && receiver.kind != NK_SELF_EXPR && receiver.kind != NK_SUPER_EXPR && !StringConstant.isNode(receiver) && receiver.kind != NK_NULL_LITERAL && operandEffect;
 		}
 		result.forceOrder = self.requiresOrder(result.receiver, result.operands, environment) && result.operands.length + (result.receiver == null ? 0 : 1) > 1;
 		return result;

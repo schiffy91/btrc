@@ -28,6 +28,10 @@ import ./Types.btrc;
  * lowering environment while the explicit flow snapshots below already own
  * every branch/exception transaction. */
 
+interface ICallableAbiEvaluator {
+	int evaluatedAbi(Node? expression, CallableValueSemantics values, CallableBoundaryContext context);
+}
+
 class CallableBoundaryContext {
 	private Map<string, Node> variableTypes;
 	private Map<string, Node> typeParameters;
@@ -37,8 +41,9 @@ class CallableBoundaryContext {
 	private Vector<string> lexicalCallableDeclarations;
 	private Map<string, string> environmentFunctions;
 	private Map<string, string> environmentStorage;
+	private ICallableAbiEvaluator? evaluator;
 
-	public CallableBoundaryContext(Map<string, Node> variableTypes, Map<string, Node> typeParameters, bool resolvesTypeParameters, Map<string, bool> ownedCallables, Map<string, bool> ambiguousCallables, Vector<string> lexicalCallableDeclarations, Map<string, string> environmentFunctions, Map<string, string> environmentStorage) {
+	public CallableBoundaryContext(Map<string, Node> variableTypes, Map<string, Node> typeParameters, bool resolvesTypeParameters, Map<string, bool> ownedCallables, Map<string, bool> ambiguousCallables, Vector<string> lexicalCallableDeclarations, Map<string, string> environmentFunctions, Map<string, string> environmentStorage, ICallableAbiEvaluator? evaluator = null) {
 		self.variableTypes = variableTypes;
 		self.typeParameters = typeParameters;
 		self.resolvesTypeParameters = resolvesTypeParameters;
@@ -47,6 +52,14 @@ class CallableBoundaryContext {
 		self.lexicalCallableDeclarations = lexicalCallableDeclarations;
 		self.environmentFunctions = environmentFunctions;
 		self.environmentStorage = environmentStorage;
+		self.evaluator = evaluator;
+	}
+
+	public int evaluatedAbi(Node? expression, CallableValueSemantics values) {
+		if (self.evaluator != null) {
+			return self.evaluator.evaluatedAbi(expression, values, self);
+		}
+		return values.expressionAbi(expression, self);
 	}
 
 	public bool resolvesParameters() { return self.resolvesTypeParameters; }

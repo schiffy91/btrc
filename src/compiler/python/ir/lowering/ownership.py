@@ -73,7 +73,6 @@ from src.compiler.python.syntax.ast.generated import (
     SelfExpr,
     SizeofExpr,
     SpawnExpr,
-    StringLiteral,
     SuperExpr,
     TernaryExpr,
     TupleLiteral,
@@ -3176,7 +3175,7 @@ class OwnershipLowerer:
     @staticmethod
     def borrowed_value_can_be_pinned(node) -> bool:
         """Whether a borrowed expression may be retained for local stabilization."""
-        return not isinstance(node, (SelfExpr, SuperExpr, StringLiteral, NullLiteral))
+        return not isinstance(node, (SelfExpr, SuperExpr, *STRING_CONSTANT_NODES, NullLiteral))
 
     def has_observable_effect(self, node) -> bool:
         """Whether evaluating an operand or one of its projections can change a sibling."""

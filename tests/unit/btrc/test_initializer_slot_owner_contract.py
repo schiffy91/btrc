@@ -112,6 +112,7 @@ def test_python_pairs_elements_with_members_only_in_the_owner() -> None:
         if relative.startswith("backend/") or relative in {
             "ir/nodes.py",
             "ir/verifier.py",
+            "ir/optimization/arc_elision.py",
             "ir/optimization/optimizer.py",
         }:
             continue

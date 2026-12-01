@@ -470,17 +470,31 @@ class TranslationUnitLowerer:
         """Emit the dispatchers of every interface this module unit calls."""
         module = self._session.module
         callees = set()
-        for root in (*module.function_defs, *module.global_decls):
+        for root in (*module.function_defs, *module.global_decls, *module.objective_c_classes):
             for node in root.walk():
                 if isinstance(node, IRCall) and isinstance(node.callee, str):
                     callees.add(node.callee)
                 elif isinstance(node, IRFunctionRef):
                     callees.add(node.name)
+        # Native callback adapters defer their guarded bodies into
+        # `self._exceptions` until `finish_error_frames`; emit native-declared
+        # interfaces in the program unit before `finish_error_frames` so their
+        # dispatchers receive error frames too. Stage 5 DCE prunes unused ones.
+        native_interfaces = (
+            {
+                decl.name
+                for decl in self._analyzed.program.declarations
+                if isinstance(decl, InterfaceDecl)
+                and isinstance(getattr(decl, "source_file", None), NativeHeaderSource)
+            }
+            if self._session.owned_group == CompilationGroups.PROGRAM
+            else set()
+        )
         reachability = self._session.stdlib_reachability
         for name, info in self._analyzed.interface_table.items():
             if reachability is not None and not reachability.reaches_name(name):
                 continue
-            if any(f"{name}_{method}" in callees for method in info.methods):
+            if name in native_interfaces or any(f"{name}_{method}" in callees for method in info.methods):
                 self._classes.emit_interface(name)
 
     def _emit_declarations(self):

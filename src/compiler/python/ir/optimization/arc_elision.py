@@ -597,11 +597,13 @@ class ArcElisionPass:
     def run(self) -> IRModule:
         summary = FieldModSummary.build(self._module)
         for fn in self._module.function_defs:
-            if fn.body is None or fn.name in summary.destructor_reachable:
+            if fn.body is None:
                 continue
-            self._optimize_function(fn, summary)
             if fn.role == "native_adapter":
                 self._normalize_native_cleanup_casts(fn)
+            if fn.name in summary.destructor_reachable:
+                continue
+            self._optimize_function(fn, summary)
         self._specialize_borrowed_getters(summary)
         self._promote_stack_allocations(summary)
         self._rewrite_thread_local_arc(summary)
@@ -1491,7 +1493,7 @@ class ArcElisionPass:
         has a different C type (e.g. ``const void*`` typedef into ``struct __btrc_native_*``)."""
         if fn.body is None:
             return
-        local_types: dict[str, str] = {}
+        local_types: dict[str, str] = {param.name: param.c_type.text for param in fn.params}
         for node in IRNode.walk_value(fn.body):
             if isinstance(node, IRVarDecl):
                 t = node.c_type.text
@@ -2833,6 +2835,9 @@ class ArcElisionPass:
                         isinstance(st, IRVarDecl)
                         and not st.is_static
                         and not st.is_extern
+                        and not st.is_volatile
+                        and not st.effective_is_volatile
+                        and not st.is_register
                         and st.name
                         and not st.name.startswith("__btrc_")
                         and isinstance(st.init, IRCall)
@@ -2901,6 +2906,9 @@ class ArcElisionPass:
                                             and self.is_null_literal(a_clear[1])
                                             and not decl_x.is_static
                                             and not decl_x.is_extern
+                                            and not decl_x.is_volatile
+                                            and not decl_x.effective_is_volatile
+                                            and not decl_x.is_register
                                             and decl_x.name
                                             and not decl_x.name.startswith("__btrc_")
                                             and self._strip_class_ptr_type(decl_x.c_type.text) == cand_cls

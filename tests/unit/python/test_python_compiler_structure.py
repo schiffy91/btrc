@@ -119,6 +119,9 @@ def test_stage_five_runs_the_normative_order() -> None:
         "_refresh_hosted_runtime_headers",
     ]
     assert _self_calls(_owner_method(relative, "IROptimizer", "_prune_declarations")) == [
+        "_prune_program_reachability",
+        "_prune_gpu_entries",
+        "_live_helpers",
         "_prune_externs",
         "_prune_types",
     ]
