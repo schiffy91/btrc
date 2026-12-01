@@ -196,6 +196,24 @@ class DeclExtractor {
 		return index;
 	}
 
+	/* The index of the callable's name before the "(" at `open`, skipping any
+	 * trailing generic parameter list `<...>` attached to the name. */
+	private int callableName(int cursor, int open) {
+		int index = open - 1;
+		if (index <= cursor || !self.symbolAt(index, ">")) { return index; }
+		int depth = 0;
+		while (index > cursor) {
+			if (self.symbolAt(index, ">")) {
+				depth = depth + 1;
+			} else if (self.symbolAt(index, "<")) {
+				depth = depth - 1;
+				if (depth == 0) { return index - 1; }
+			}
+			index = index - 1;
+		}
+		return open - 1;
+	}
+
 	/* The end of the parameter that starts at `from` in a list closed at
 	 * `close`: its "," outside brackets and outside a type's angle brackets.
 	 * A default value's "<" and ">" are operators, so they are not counted. */
@@ -327,9 +345,10 @@ class DeclExtractor {
 			member.signature = self.render(start, self.pos);
 			self.pos = self.pos + 1;
 		} else if (self.symbolAt(end, "(")) {
-			bool constructor = end - 1 == cursor && self.text(cursor) == className;
-			member = Declaration(constructor ? DECL_CONSTRUCTOR : DECL_METHOD, self.text(end - 1), self.lineAt(end - 1));
-			if (!constructor) { member.returnType = self.render(cursor, end - 1); }
+			int name = self.callableName(cursor, end);
+			bool constructor = name == cursor && self.text(cursor) == className;
+			member = Declaration(constructor ? DECL_CONSTRUCTOR : DECL_METHOD, self.text(name), self.lineAt(name));
+			if (!constructor) { member.returnType = self.render(cursor, name); }
 			self.callable(member, start, end);
 		} else if (self.symbolAt(end, "{")) {
 			member = Declaration(DECL_PROPERTY, self.text(end - 1), self.lineAt(end - 1));
@@ -399,8 +418,9 @@ class DeclExtractor {
 				self.pos = memberStart + 1;
 				continue;
 			}
-			Declaration member = Declaration(DECL_METHOD, self.text(end - 1), self.lineAt(end - 1));
-			member.returnType = self.render(cursor, end - 1);
+			int name = self.callableName(cursor, end);
+			Declaration member = Declaration(DECL_METHOD, self.text(name), self.lineAt(name));
+			member.returnType = self.render(cursor, name);
 			member.access = "public";
 			self.callable(member, memberStart, end);
 			member.doc = self.source.claim(memberStart);
@@ -527,12 +547,13 @@ class DeclExtractor {
 			return null;
 		}
 		if (self.symbolAt(end, "(") && !self.symbolAt(end + 1, "*")) {
-			if (!self.wordAt(end - 1) || end - 1 == cursor) {
+			int name = self.callableName(cursor, end);
+			if (!self.wordAt(name) || name == cursor) {
 				self.pos = self.afterGroup(end);
 				return null;
 			}
-			Declaration routine = Declaration(DECL_FUNCTION, self.text(end - 1), self.lineAt(end - 1));
-			routine.returnType = self.render(cursor, end - 1);
+			Declaration routine = Declaration(DECL_FUNCTION, self.text(name), self.lineAt(name));
+			routine.returnType = self.render(cursor, name);
 			self.callable(routine, start, end);
 			return routine;
 		}
