@@ -339,7 +339,7 @@ test('runtime source contains no synchronous child-process probes', () => {
     const source = fs.readFileSync(
         path.resolve(
             __dirname,
-            '..', '..', 'devex', 'vscode', 'src', 'runtime', 'python.ts',
+            '..', '..', '..', 'src', 'devex', 'vscode', 'src', 'runtime', 'python.ts',
         ),
         'utf8',
     );

@@ -422,7 +422,7 @@ def test_adapter_drives_a_stand_in_bluez_over_the_bus(
 def test_native_radio_and_classic_channel_selection(
     compiler: str, target: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
-    from src.runtime.link_plan.native_plan import TargetToolchain
+    from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
     from tests.harness.target_runner import TargetEnvironment, TargetRows
 
     source = tmp_path / "Radio.btrc"
@@ -436,7 +436,15 @@ def test_native_radio_and_classic_channel_selection(
     )
     plan = source.with_suffix(".json")
     row = TargetRows.row(target)
-    with TargetEnvironment(row, TargetToolchain(row), tmp_path / "env").applied():
+    try:
+        toolchain = TargetToolchain(row)
+    except NativePlanError as error:
+        if row.sysroot_kind == "ndk":
+            pytest.skip(f"{row.label} is NDK-bound: {error}")
+        if row.sysroot_kind == "xcrun":
+            pytest.skip(f"{row.label} is Mac-bound: {error}")
+        raise
+    with TargetEnvironment(row, toolchain, tmp_path / "env").applied():
         if compiler == "python":
             command = [
                 sys.executable,

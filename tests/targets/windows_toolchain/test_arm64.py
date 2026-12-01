@@ -81,8 +81,11 @@ class Arm64EvidenceTests(unittest.TestCase):
         with patch("tests.targets.windows_toolchain.arm64.run_process", side_effect=execute):
             evidence.build()
         generated = (evidence.output / "btrcc-windows.c").read_text()
-        self.assertIn("return 314;", generated)
-        self.assertNotIn("return 271;", generated)
+        self.assertRegex(
+            generated,
+            r"(?s)int main\(void\)\s*\{[^}]*(?:return 314;|int (__btrc_cycle_return_\d+) = 314;\s*return \1;)",
+        )
+        self.assertNotIn("271", generated)
         self.assertEqual(evidence.report["native_execution"], "not-run")
 
     def test_native_refuses_linux_before_compilation(self):

@@ -45,7 +45,7 @@ jobs:
           use-flakehub: false
       - name: Portable host tests
         run: |
-          nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -p tests.conftest tests/targets/windows/test_executor.py -q -rs --skip-report=build/skip-report-host-windows.json
+          nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. tests/targets/windows/test_executor.py -q -rs --skip-report=build/skip-report-host-windows.json
           nix develop --command python3 -m tests.harness.skips skip-gate build/skip-report-host-windows.json
       - name: Build btrcc and record its provenance
         # The receipt binds the binary just built to this checkout, so record it

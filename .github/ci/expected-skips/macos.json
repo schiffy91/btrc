@@ -400,7 +400,8 @@
     {
       "id": "target-abi-ndk-bound",
       "files": [
-        "tests/unit/btrc/test_target_abi_fixture.py"
+        "tests/unit/btrc/test_target_abi_fixture.py",
+        "tests/unit/python/test_bluetooth_runtime.py"
       ],
       "reason": "^android-(aarch64|x86_64) is NDK-bound: no toolchain for android-(aarch64|x86_64): ",
       "category": "missing-sdk",
@@ -619,6 +620,88 @@
         "linux-devcontainer"
       ],
       "note": "The Linux XDG portal directory and file picker suite requires the Linux native header reader and runs in the devcontainer."
+    },
+    {
+      "id": "gpu-cuda-nvidia",
+      "files": [
+        "tests/unit/python/test_gpu_cuda_driver.py",
+        "tests/unit/python/test_ptx_assembles.py",
+        "tests/unit/python/test_ml_numerical_parity.py",
+        "tests/unit/python/test_ml_gradients.py",
+        "tests/unit/python/test_ml_training.py",
+        "tests/unit/python/test_gpu_blas.py"
+      ],
+      "reason": "^requires an NVIDIA GPU with libcuda$",
+      "category": "platform",
+      "gating": {
+        "capabilities": [
+          "nvidia-cuda"
+        ]
+      },
+      "covered_by": [],
+      "note": "docs/design/gpu-native.md §9.7: CUDA compute tests require an NVIDIA GPU with libcuda; macOS has no NVIDIA driver."
+    },
+    {
+      "id": "gpu-nccl-multi-nvidia",
+      "files": [
+        "tests/unit/python/test_gpu_collective.py"
+      ],
+      "reason": "^requires libnccl and two NVIDIA GPUs$",
+      "category": "platform",
+      "gating": {
+        "capabilities": [
+          "multi-nvidia-nccl"
+        ]
+      },
+      "covered_by": [],
+      "note": "docs/design/gpu-native.md §9.7: multi-GPU collective tests require libnccl and two NVIDIA GPUs."
+    },
+    {
+      "id": "gpu-metal-compiler",
+      "files": [
+        "tests/unit/python/test_gpu_metallib.py"
+      ],
+      "nodes": [
+        "tests/unit/python/test_gpu_metallib.py::test_the_driver_loads_a_compiled_library"
+      ],
+      "reason": "^requires Xcode's metal compiler \\(xcrun metal\\)$",
+      "category": "missing-tool",
+      "gating": {
+        "tools": [
+          "xcrun"
+        ]
+      },
+      "covered_by": [],
+      "note": "docs/design/gpu-native.md §9.7: offline .metallib compilation requires Xcode's Metal Toolchain (xcrun metal), which command-line-tools-only setups and the nix xcrun omit."
+    },
+    {
+      "id": "gpu-vulkan-device",
+      "files": [
+        "tests/unit/python/test_gpu_vulkan_driver.py",
+        "tests/unit/python/test_gpu_vulkan_surface.py",
+        "tests/unit/python/test_ml_numerical_parity.py",
+        "tests/unit/python/test_ml_gradients.py",
+        "tests/unit/python/test_ml_training.py",
+        "tests/unit/python/test_gpu_blas.py"
+      ],
+      "reason": "^requires a Vulkan loader and device$",
+      "category": "platform",
+      "covered_by": [
+        "linux-devcontainer"
+      ],
+      "note": "docs/design/gpu-native.md §9.7: Library.GPU links Metal only on macOS so ML/BLAS vulkan rows skip here, and direct Vulkan probes skip without MoltenVK; Linux CI runs Vulkan on Mesa lavapipe."
+    },
+    {
+      "id": "gpu-wayland-compositor",
+      "files": [
+        "tests/unit/python/test_gpu_vulkan_surface.py"
+      ],
+      "reason": "^requires a Wayland compositor$",
+      "category": "platform",
+      "covered_by": [
+        "linux-devcontainer"
+      ],
+      "note": "docs/design/gpu-native.md §9.7: Wayland Vulkan surface presentation is Linux-only and runs in the devcontainer under .github/ci/virtual-display.sh."
     }
   ]
 }

@@ -252,13 +252,33 @@ def test_the_macos_manifest_expects_a_dap_session_skip_only_for_developer_mode()
 def test_no_macos_rule_expects_a_naga_gated_skip():
     """Every naga-gated test runs in the dev shell, so the macOS manifest must not explain one away."""
 
-    gated = re.compile(r'@pytest\.mark\.skipif\(NAGA is None, reason="([^"]+)"\)\s*\ndef (test_\w+)')
+    gated = re.compile(r'@pytest\.mark\.skipif\(NAGA is None, reason="([^"]+)"\)\s*(?:@[^\n]+\n\s*)*def (test_\w+)')
     manifest = ExpectedSkipManifest.load(MANIFEST_ROOT / "macos.json")
     skips = [
         (f"{path.relative_to(REPO).as_posix()}::{name}", reason)
         for path in sorted((REPO / "tests").rglob("test_*.py"))
         for reason, name in gated.findall(path.read_text(encoding="utf-8"))
     ]
+    emitter = REPO / "tests/unit/python/test_wgsl_emitter.py"
+    emitter_tree = ast.parse(emitter.read_text(encoding="utf-8"))
+    requires_naga = next(
+        node.value.value
+        for node in emitter_tree.body
+        if isinstance(node, ast.Assign)
+        and isinstance(node.value, ast.Constant)
+        and any(isinstance(target, ast.Name) and target.id == "REQUIRES_NAGA" for target in node.targets)
+    )
+    for node in emitter_tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+            calls_naga = any(
+                isinstance(child, ast.Attribute)
+                and isinstance(child.value, ast.Name)
+                and child.value.id == "Naga"
+                and child.attr in {"require", "validate"}
+                for child in ast.walk(node)
+            )
+            if calls_naga:
+                skips.append((f"{emitter.relative_to(REPO).as_posix()}::{node.name}", requires_naga))
 
     assert len(skips) >= 5, skips
     assert {nodeid: manifest.classify(nodeid, reason) for nodeid, reason in skips} == dict.fromkeys(
@@ -342,9 +362,9 @@ HOSTED_SKIPS = {
         "tests/unit/python/test_core_audio_device_runtime.py::test_core_audio_provider_on_both_frontends[btrc]",
         "SKIP: CoreAudio output session unavailable",
     ),
-    "gpu-compute-adapter": (
-        "tests/unit/python/test_native_gpu_runtime.py::test_native_gpu_rejects_malformed_wgsl_without_aborting",
-        "no native compute adapter is available",
+    "gpu-device": (
+        "tests/unit/python/test_gpu_device_limits.py::test_real_device_grants_the_adapters_maxima[python]",
+        "requires a GPU device",
     ),
     "e40-presented-frames": (
         "tests/unit/python/test_native_ui2_macos_e40.py::test_macos_ui2_e40[sanitized-selfhost-host-sheet]",
@@ -429,7 +449,7 @@ def test_the_hosted_macos_manifest_expects_only_platform_and_hardware_skips():
     assert HOSTED_RUNNERS == {"macos-hosted": "macos", "linux-hosted": "linux"}
     assert {rule.category for rule in manifest.rules} == set(HOSTED_CATEGORIES)
     hardware = {rule_id: rule for rule_id, rule in rules.items() if rule.category == "hardware"}
-    assert set(hardware) == {"coreaudio-output-device", "gpu-compute-adapter", "e40-presented-frames"}
+    assert set(hardware) == {"coreaudio-output-device", "gpu-device", "e40-presented-frames"}
     for rule in hardware.values():
         assert rule.covered_by == ("macos",), rule.id
         assert rule.gating_capabilities and set(rule.gating_capabilities) <= set(HARDWARE_CAPABILITIES), rule.id
@@ -535,7 +555,7 @@ def test_the_native_linux_manifest_qualifies_the_headless_gate_and_leaves_the_de
             rule.reason.pattern,
             rule.category,
         ), name
-    assert set(rules) - set(shared) == {"native-gui-no-display"}
+    assert set(rules) - set(shared) == {"native-gui-no-display", "gpu-wayland-compositor"}
 
     # Without a display the Linux GUI suites skip here; the container runs every one of them under Xvfb.
     no_display = "native GUI backend is unavailable: no WAYLAND_DISPLAY or DISPLAY"
@@ -546,6 +566,14 @@ def test_the_native_linux_manifest_qualifies_the_headless_gate_and_leaves_the_de
         container.classify("tests/unit/python/test_native_ui_linux_spike.py::test_case[plain-python]", no_display)
         is None
     )
+    no_wayland = "requires a Wayland compositor"
+    surface_node = (
+        "tests/unit/python/test_gpu_vulkan_surface.py::test_a_wayland_surface_presents_a_frame_that_reads_back"
+    )
+    surface = native.classify(surface_node, no_wayland)
+    assert surface is rules["gpu-wayland-compositor"] and surface.category == "capability"
+    assert surface.covered_by == ("linux-devcontainer",) and surface.gating_env == ("WAYLAND_DISPLAY",)
+    assert container.classify(surface_node, no_wayland) is None
     assert not any("linux" in rule.covered_by for rule in native.rules)
 
 
@@ -592,9 +620,13 @@ def test_the_linux_manifest_names_coverage_for_every_tool_the_mac_alone_has():
     uncovered = {rule_id for rule_id, rule in rules.items() if not rule.covered_by}
     assert uncovered == {
         "android-device-bound",
+        "gpu-cuda-nvidia",
+        "gpu-nccl-multi-nvidia",
         "ios-simulator-bound",
         "linux-snd-aloop",
         "linux-pulse-monitor",
+        "macos-only-fskit",
+        "vulkan-metal-parity-needs-macos",
         "windows-daemon-native",
         "apple-target-macro-oracle",
         "linux-tray-session-bus",
@@ -1459,7 +1491,7 @@ def test_every_windows_pytest_step_writes_its_own_skip_report_and_gates_it():
         if line.startswith("python -m tests.harness.skips skip-gate")
     ]
 
-    assert len(sessions) == 6 and len(set(reports)) == len(reports)
+    assert len(sessions) == 8 and len(set(reports)) == len(reports)
     assert any("tests/unit/python/test_windows_http.py" in session for session in sessions)
     assert all(report.startswith("build/skip-report-windows-") for report in reports)
     assert gated == reports
@@ -1660,3 +1692,74 @@ def test_linux_ui2_platform_skip_does_not_cover_other_tests(runner):
     ):
         rule = manifest.classify(node, reason)
         assert rule is None or rule.id != "linux-ui2-native-reader"
+
+
+def test_section_9_7_gpu_skip_rules_cover_the_right_runners_and_never_admit_spirv_val():
+    """Every docs/design/gpu-native.md §9.7 reason matches only its intended runners, and spirv-val never skips."""
+
+    runners = ("macos", "macos-hosted", "linux", "linux-hosted", "linux-devcontainer", "windows")
+    manifests = {runner: ExpectedSkipManifest.load(MANIFEST_ROOT / f"{runner}.json") for runner in runners}
+
+    cases = (
+        (
+            "tests/unit/python/test_gpu_cuda_driver.py::test_cuda_driver",
+            "requires an NVIDIA GPU with libcuda",
+            set(runners),
+        ),
+        (
+            "tests/unit/python/test_gpu_collective.py::test_two_gpu_all_reduce",
+            "requires libnccl and two NVIDIA GPUs",
+            set(runners),
+        ),
+        (
+            "tests/unit/python/test_gpu_metal_driver.py::test_metal_driver",
+            "requires a Metal device",
+            {"linux", "linux-hosted", "linux-devcontainer", "windows"},
+        ),
+        (
+            "tests/unit/python/test_gpu_metallib.py::test_the_driver_loads_a_compiled_library",
+            "requires Xcode's metal compiler (xcrun metal)",
+            {"macos", "macos-hosted"},
+        ),
+        (
+            "tests/unit/python/test_gpu_vulkan_driver.py::test_vulkan_driver",
+            "requires a Vulkan loader and device",
+            {"macos", "macos-hosted", "windows"},
+        ),
+        (
+            "tests/unit/python/test_gpu_vulkan_metal_parity.py::test_hand_built_kernels_agree",
+            "requires both a Metal and a Vulkan device",
+            {"macos-hosted", "linux", "linux-hosted", "linux-devcontainer", "windows"},
+        ),
+        (
+            "tests/unit/python/test_gpu_vulkan_surface.py::test_a_wayland_surface_presents_a_frame_that_reads_back",
+            "requires a Wayland compositor",
+            {"macos", "macos-hosted", "linux", "windows"},
+        ),
+        (
+            "tests/harness/runner.py::test_program[gpu/GpuVectorMath.btrc]",
+            "requires a GPU device",
+            {"macos-hosted", "windows"},
+        ),
+        (
+            "tests/unit/python/test_gpu_spirv_validation.py::test_corpus_spirv_validates",
+            "requires spirv-val",
+            set(),
+        ),
+    )
+
+    for nodeid, reason, expected_runners in cases:
+        matched = {runner for runner, manifest in manifests.items() if manifest.classify(nodeid, reason) is not None}
+        assert matched == expected_runners, (nodeid, reason, matched)
+
+    ndk_node = "tests/unit/python/test_bluetooth_runtime.py::test_native_radio_and_classic_channel_selection[python-android-aarch64]"
+    ndk_reason = "android-aarch64 is NDK-bound: no toolchain for android-aarch64: missing NDK"
+    for runner in ("macos", "macos-hosted", "linux", "linux-devcontainer", "windows"):
+        rule = manifests[runner].classify(ndk_node, ndk_reason)
+        assert rule is not None and rule.id == "target-abi-ndk-bound", runner
+
+    ios_node = "tests/unit/python/test_bluetooth_runtime.py::test_native_radio_and_classic_channel_selection[python-ios-aarch64-simulator]"
+    ios_reason = "ios-aarch64-simulator is Mac-bound: no toolchain for ios-aarch64-simulator: requires xcrun"
+    for runner in ("linux", "linux-devcontainer", "windows"):
+        rule = manifests[runner].classify(ios_node, ios_reason)
+        assert rule is not None and rule.id == "target-abi-mac-bound", runner

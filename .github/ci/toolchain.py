@@ -192,7 +192,7 @@ class HostProbe:
                 timeout=COMMAND_TIMEOUT_SECONDS,
                 check=False,
             )
-        except OSError, subprocess.TimeoutExpired:
+        except (OSError, subprocess.TimeoutExpired):  # fmt: skip
             return CommandResult(None, "")
         return CommandResult(completed.returncode, completed.stdout + completed.stderr)
 

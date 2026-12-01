@@ -221,7 +221,7 @@ jobs:
           use-flakehub: false
       - name: Portable host tests
         run: |
-          nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -p tests.conftest tests/targets/ios/test_executor.py -q -rs --skip-report=build/skip-report-host-ios-portable.json
+          nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. tests/targets/ios/test_executor.py -q -rs --skip-report=build/skip-report-host-ios-portable.json
           nix develop --command python3 -m tests.harness.skips skip-gate build/skip-report-host-ios-portable.json
       - name: Retain the skip report
         if: always()

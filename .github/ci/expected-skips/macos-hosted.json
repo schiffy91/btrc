@@ -31,10 +31,8 @@
           "xcrun"
         ]
       },
-      "covered_by": [
-        "macos"
-      ],
-      "note": "The extension builds its cache and sparse-seek handlers against FSKit v3."
+      "covered_by": [],
+      "note": "The extension builds its cache and sparse-seek handlers against FSKit v3 in the macOS 27 SDK. Hosted macos-15 carries an older SDK; the acceptance Mac builds it, and a hosted platform rule cannot name macos in covered_by."
     },
     {
       "id": "windows-artifact-storage",
@@ -276,6 +274,29 @@
       "note": "CoreAudioDeviceConformance.btrc prints these when the host has no usable default output device (no output stream with a known 16 to 8,192 frame buffer) or the device refuses an output session (unavailable, busy or permission denied). A hosted image's audio device is not guaranteed; the acceptance Mac's built-in output runs the callback and drain barrier. The provider itself must still open: 'CoreAudio provider unavailable' stays unexpected here."
     },
     {
+      "id": "gpu-device",
+      "files": [
+        "tests/harness/runner.py",
+        "tests/unit/python/test_gpu_device_limits.py",
+        "tests/unit/python/test_shim_painter_shaders.py",
+        "tests/unit/python/test_ml_numerical_parity.py",
+        "tests/unit/python/test_ml_gradients.py",
+        "tests/unit/python/test_ml_training.py",
+        "tests/unit/python/test_gpu_blas.py"
+      ],
+      "reason": "^requires a GPU device$",
+      "category": "hardware",
+      "gating": {
+        "capabilities": [
+          "gpu-adapter"
+        ]
+      },
+      "covered_by": [
+        "macos"
+      ],
+      "note": "docs/design/gpu-native.md §9.7: a hosted macOS runner image without an active Metal adapter skips GPU dispatch and draw programs with exit 77; the acceptance Mac's GPU covers them."
+    },
+    {
       "id": "e40-presented-frames",
       "files": [
         "tests/unit/python/test_native_ui2_macos_e40.py"
@@ -415,7 +436,8 @@
     {
       "id": "target-abi-ndk-bound",
       "files": [
-        "tests/unit/btrc/test_target_abi_fixture.py"
+        "tests/unit/btrc/test_target_abi_fixture.py",
+        "tests/unit/python/test_bluetooth_runtime.py"
       ],
       "reason": "^android-(aarch64|x86_64) is NDK-bound: no toolchain for android-(aarch64|x86_64): ",
       "category": "platform",
@@ -628,6 +650,102 @@
         "linux-devcontainer"
       ],
       "note": "The Linux XDG portal directory and file picker suite requires the Linux native header reader and runs in the devcontainer."
+    },
+    {
+      "id": "gpu-cuda-nvidia",
+      "files": [
+        "tests/unit/python/test_gpu_cuda_driver.py",
+        "tests/unit/python/test_ptx_assembles.py",
+        "tests/unit/python/test_ml_numerical_parity.py",
+        "tests/unit/python/test_ml_gradients.py",
+        "tests/unit/python/test_ml_training.py",
+        "tests/unit/python/test_gpu_blas.py"
+      ],
+      "reason": "^requires an NVIDIA GPU with libcuda$",
+      "category": "platform",
+      "gating": {
+        "capabilities": [
+          "nvidia-cuda"
+        ]
+      },
+      "covered_by": [],
+      "note": "docs/design/gpu-native.md §9.7: CUDA compute tests require an NVIDIA GPU with libcuda; macOS has no NVIDIA driver."
+    },
+    {
+      "id": "gpu-nccl-multi-nvidia",
+      "files": [
+        "tests/unit/python/test_gpu_collective.py"
+      ],
+      "reason": "^requires libnccl and two NVIDIA GPUs$",
+      "category": "platform",
+      "gating": {
+        "capabilities": [
+          "multi-nvidia-nccl"
+        ]
+      },
+      "covered_by": [],
+      "note": "docs/design/gpu-native.md §9.7: multi-GPU collective tests require libnccl and two NVIDIA GPUs."
+    },
+    {
+      "id": "gpu-metal-compiler",
+      "files": [
+        "tests/unit/python/test_gpu_metallib.py"
+      ],
+      "nodes": [
+        "tests/unit/python/test_gpu_metallib.py::test_the_driver_loads_a_compiled_library"
+      ],
+      "reason": "^requires Xcode's metal compiler \\(xcrun metal\\)$",
+      "category": "platform",
+      "gating": {
+        "tools": [
+          "xcrun"
+        ]
+      },
+      "covered_by": [],
+      "note": "docs/design/gpu-native.md §9.7: offline .metallib compilation requires Xcode's Metal Toolchain (xcrun metal), which command-line-tools-only setups and the nix xcrun omit."
+    },
+    {
+      "id": "gpu-vulkan-device",
+      "files": [
+        "tests/unit/python/test_gpu_vulkan_driver.py",
+        "tests/unit/python/test_gpu_vulkan_surface.py",
+        "tests/unit/python/test_ml_numerical_parity.py",
+        "tests/unit/python/test_ml_gradients.py",
+        "tests/unit/python/test_ml_training.py",
+        "tests/unit/python/test_gpu_blas.py"
+      ],
+      "reason": "^requires a Vulkan loader and device$",
+      "category": "platform",
+      "covered_by": [
+        "linux-devcontainer"
+      ],
+      "note": "docs/design/gpu-native.md §9.7: Library.GPU links Metal only on macOS so ML/BLAS vulkan rows skip here, and direct Vulkan probes skip without MoltenVK; Linux CI runs Vulkan on Mesa lavapipe."
+    },
+    {
+      "id": "vulkan-metal-parity-needs-macos",
+      "files": [
+        "tests/unit/python/test_gpu_vulkan_metal_parity.py"
+      ],
+      "nodes": [
+        "*::test_hand_built_kernels_agree",
+        "*::test_corpus_kernels_agree*"
+      ],
+      "reason": "^requires both a Metal and a Vulkan device$",
+      "category": "platform",
+      "covered_by": [],
+      "note": "docs/design/gpu-native.md §9.7: Metal-vs-Vulkan parity runs on the acceptance Mac with MoltenVK; a hosted platform rule cannot name macos in covered_by."
+    },
+    {
+      "id": "gpu-wayland-compositor",
+      "files": [
+        "tests/unit/python/test_gpu_vulkan_surface.py"
+      ],
+      "reason": "^requires a Wayland compositor$",
+      "category": "platform",
+      "covered_by": [
+        "linux-devcontainer"
+      ],
+      "note": "docs/design/gpu-native.md §9.7: Wayland Vulkan surface presentation is Linux-only and runs in the devcontainer under .github/ci/virtual-display.sh."
     }
   ]
 }

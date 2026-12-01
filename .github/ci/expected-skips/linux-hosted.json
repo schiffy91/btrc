@@ -98,6 +98,61 @@
       },
       "covered_by": [],
       "note": "The GUI conformance suite's iOS and iPadOS rows, the triangle example and the screen-order fixture build apps for the simulator, boot one iPhone and one iPad simulator and send them real input through the simulated device's HID service (src/stdlib/GUI/README.md, the UIKit shim). The stdlib packages' native conformance programs are spawned in the same simulators (test_stdlib_ios_programs.py). They run where BTRC_IOS_UI_DEVICES asks for them, on the acceptance Mac; their evidence is that run's output, not a skip report, and is never physical-device evidence."
+    },
+    {
+      "id": "gpu-metal-device",
+      "files": [
+        "tests/unit/python/test_gpu_metal_driver.py",
+        "tests/unit/python/test_gpu_blas_metal.py",
+        "tests/unit/python/test_gpu_metallib.py",
+        "tests/unit/python/test_msl_emitter.py",
+        "tests/unit/python/test_msl_struct_layout.py",
+        "tests/unit/python/test_ml_numerical_parity.py",
+        "tests/unit/python/test_ml_gradients.py",
+        "tests/unit/python/test_ml_training.py",
+        "tests/unit/python/test_gpu_blas.py"
+      ],
+      "reason": "^requires a Metal device$",
+      "category": "platform",
+      "covered_by": [
+        "macos-hosted"
+      ],
+      "note": "docs/design/gpu-native.md §9.7: Metal driver, MSL compilation, metallib, MPS BLAS, and ML Metal rows require macOS; macos.yml runs them on macos-hosted."
+    },
+    {
+      "id": "gpu-cuda-nvidia",
+      "files": [
+        "tests/unit/python/test_gpu_cuda_driver.py",
+        "tests/unit/python/test_ptx_assembles.py",
+        "tests/unit/python/test_ml_numerical_parity.py",
+        "tests/unit/python/test_ml_gradients.py",
+        "tests/unit/python/test_ml_training.py",
+        "tests/unit/python/test_gpu_blas.py"
+      ],
+      "reason": "^requires an NVIDIA GPU with libcuda$",
+      "category": "platform",
+      "gating": {
+        "capabilities": [
+          "nvidia-cuda"
+        ]
+      },
+      "covered_by": [],
+      "note": "docs/design/gpu-native.md §9.7: CUDA compute tests require an NVIDIA GPU with libcuda."
+    },
+    {
+      "id": "gpu-nccl-multi-nvidia",
+      "files": [
+        "tests/unit/python/test_gpu_collective.py"
+      ],
+      "reason": "^requires libnccl and two NVIDIA GPUs$",
+      "category": "platform",
+      "gating": {
+        "capabilities": [
+          "multi-nvidia-nccl"
+        ]
+      },
+      "covered_by": [],
+      "note": "docs/design/gpu-native.md §9.7: multi-GPU collective tests require libnccl and two NVIDIA GPUs."
     }
   ]
 }
