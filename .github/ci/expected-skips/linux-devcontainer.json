@@ -608,16 +608,36 @@
     {
       "id": "vulkan-metal-parity-needs-macos",
       "files": [
-        "tests/unit/python/test_gpu_vulkan_metal_parity.py"
+        "tests/unit/python/test_gpu_vulkan_metal_parity.py",
+        "tests/unit/python/test_stdlib_platform_gaps_runtime.py"
       ],
       "nodes": [
         "*::test_hand_built_kernels_agree",
-        "*::test_corpus_kernels_agree*"
+        "*::test_corpus_kernels_agree*",
+        "*::test_metal_rotate_specialization_constant_parity"
       ],
       "reason": "^requires both a Metal and a Vulkan device$",
       "category": "platform",
       "covered_by": [],
       "note": "docs/design/gpu-native.md §9.7: Metal-vs-Vulkan parity runs on the acceptance Mac with MoltenVK, whose reports CI does not upload."
+    },
+    {
+      "id": "macos-stdlib-platform-gaps-runtime",
+      "files": [
+        "tests/unit/python/test_stdlib_platform_gaps_runtime.py"
+      ],
+      "nodes": [
+        "*::test_macos_tls_client_stream_loopback_and_zero_framework_leakage",
+        "*::test_apple_http_and_bluetooth_ubsan_and_ios_sdk_compile",
+        "*::test_macos_slice_b2_utf8_toml_io_watcher_and_callback_runtime",
+        "*::test_ios_simulator_tls_and_http_provider_wiring"
+      ],
+      "reason": "^(runs native macOS (TLS client and Security\\.framework dlopen check|Slice B2 \\+ GAP-21 Callback execution test)|tests macOS/iOS Apple HTTP & Bluetooth ObjC shims with UBSan|requires toolchain/sysroot for ios-aarch64-simulator: .*)$",
+      "category": "platform",
+      "covered_by": [
+        "macos-hosted"
+      ],
+      "note": "Native macOS TLS/HTTP/Bluetooth/Callback runtime tests and iOS simulator SDK checks run on macOS."
     },
     {
       "id": "gpu-cuda-nvidia",

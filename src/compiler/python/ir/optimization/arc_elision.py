@@ -68,6 +68,7 @@ _ARC_RELEASE_HELPERS = frozenset(
         "__btrc_arc_release",
         "__btrc_arc_release_acyclic",
         "__btrc_arc_release_acyclic_local",
+        "__btrc_arc_release_stack",
         "__btrc_arc_release_nonnull",
         "__btrc_arc_release_acyclic_nonnull",
     }
@@ -2675,6 +2676,9 @@ class ArcElisionPass:
         stack_destroy_name: str,
     ) -> None:
         for _s0, _s1, _s2, _tmp, call in triples:
+            call.callee = "__btrc_arc_release_stack"
+            if call.helper_ref == "__btrc_arc_release_acyclic":
+                call.helper_ref = "__btrc_arc_release_stack"
             if len(call.args) < 2:
                 continue
             desc = cls.unwrap_cast(call.args[1])
@@ -3346,6 +3350,7 @@ class ArcElisionPass:
                         "__btrc_arc_release_acyclic",
                         "__btrc_arc_retain_local",
                         "__btrc_arc_release_acyclic_local",
+                        "__btrc_arc_release_stack",
                     )
                     and node.args
                     and isinstance(node.args[0], IRCast)
@@ -3395,6 +3400,7 @@ class ArcElisionPass:
                         "__btrc_arc_release_acyclic",
                         "__btrc_arc_retain_local",
                         "__btrc_arc_release_acyclic_local",
+                        "__btrc_arc_release_stack",
                     ):
                         for arg in node.args[1:]:
                             self._mark_subtree_candidate_classes(

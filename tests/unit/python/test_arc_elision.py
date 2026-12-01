@@ -1001,11 +1001,121 @@ def test_thread_local_arc_rewrites_local_and_keeps_shared_atomic_tsan(tmp_path: 
         assert res.returncode == 0, res.stderr
 
 
+_STACK_PROMO_REENTRANT_SOURCE = """
+#include <assert.h>
+
+int gStackHookRuns = 0;
+
+class StackScratch {
+    public string label;
+    public int value;
+
+    public StackScratch(string label, int value) {
+        self.label = label;
+        self.value = value;
+    }
+
+    public int score() {
+        return self.value + self.label.length;
+    }
+
+    public void __del__() {
+        gStackHookRuns = gStackHookRuns + 1;
+    }
+}
+
+int helperWithStackObj(string label, int base) {
+    StackScratch scratch = new StackScratch(label, base);
+    return scratch.score();
+}
+
+interface ITearDown {
+    int runTearDown();
+}
+
+class TearDownWorker implements ITearDown {
+    public int runTearDown() {
+        return helperWithStackObj("drain", 10);
+    }
+}
+
+class CyclicOwner {
+    public CyclicOwner? peer;
+    public ITearDown? worker;
+    public int initScore;
+
+    public CyclicOwner(ITearDown? worker) {
+        self.peer = null;
+        self.worker = worker;
+        self.initScore = helperWithStackObj("topology", 20);
+    }
+
+    public void __del__() {
+        if (self.worker != null) {
+            int s = self.worker.runTearDown();
+            assert(s == 15);
+        }
+    }
+}
+
+int runReentrantStackCases() {
+    ITearDown worker = new TearDownWorker();
+    CyclicOwner owner = new CyclicOwner(worker);
+    return owner.initScore;
+}
+
+int main() {
+    int score = runReentrantStackCases();
+    assert(score == 28);
+    assert(gStackHookRuns == 2);
+    return 0;
+}
+"""
+
+
+@requires_host_c_compiler
+def test_stack_promotion_inside_cyclic_constructor_and_virtual_destructor(tmp_path: Path) -> None:
+    compiled = Compiler().compile(_STACK_PROMO_REENTRANT_SOURCE, str(tmp_path / "stack_reentrant.btrc"))
+    assert compiled.successful, (compiled.failure, compiled.diagnostics)
+    c_source = compiled.c_source
+
+    helper_fn = _extract_c_function(c_source, "int helperWithStackObj(")
+    assert "StackScratch __btrc_stack_obj_1 = {0};" in helper_fn
+    assert "__btrc_arc_release_stack(" in helper_fn
+    assert "__btrc_arc_release_acyclic(" not in helper_fn
+
+    for compiler in HOST_C_COMPILERS:
+        cc_name = Path(compiler).name
+        for opt_flag in ("-O0", "-O2"):
+            res = _build_and_run_c11(
+                tmp_path,
+                c_source,
+                compiler,
+                f"stack-reentrant-{cc_name}-{opt_flag[1:]}",
+                opt_flag=opt_flag,
+            )
+            assert res.returncode == 0, res.stderr
+
+    san = sanitizer_clang()
+    if san is not None:
+        res = _build_and_run_c11(
+            tmp_path,
+            c_source,
+            san,
+            "stack-reentrant-asan",
+            opt_flag="-O1",
+            extra_flags=("-fsanitize=address,undefined", "-fno-omit-frame-pointer"),
+            extra_env={"ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1", "UBSAN_OPTIONS": "halt_on_error=1"},
+        )
+        assert res.returncode == 0, res.stderr
+
+
 @pytest.mark.parametrize(
     ("name", "source"),
     [
         ("stack_promo", _STACK_PROMO_SOURCE),
         ("stack_escape", _STACK_PROMO_ESCAPE_SOURCE),
+        ("stack_reentrant", _STACK_PROMO_REENTRANT_SOURCE),
         ("thread_local_and_shared", _THREAD_LOCAL_AND_SHARED_SOURCE),
     ],
 )

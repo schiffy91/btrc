@@ -12807,6 +12807,67 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         source_visible=False,
         realtime_effect='unknown',
     ),
+    GeneratedRuntimeHelperRow(
+        category='cycles',
+        name='__btrc_arc_release_stack',
+        c_source=(
+            '/* Synchronous release for stack-promoted non-escaping acyclic objects.\n'
+            ' * Never enqueues a stack address onto __btrc_tls.arc_deferred_head so t'
+            'he\n * object is always destroyed before its stack frame unwinds, even wh'
+            'en called\n * dynamically during an outer ARC drain or topology guard. */'
+            '\nstatic inline int __btrc_arc_release_stack(\n        void* object, const'
+            ' __btrc_arc_type* type) {\n    if (!object) return 0;\n    if (atomic_load'
+            '_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {\n        fprintf'
+            '(stderr, "btrc: ARC operation after shutdown\\n");\n        exit(1);\n    }'
+            '\n    __btrc_arc_header* header = __btrc_arc_header_of(object);\n    const'
+            ' __btrc_arc_type* runtime_type = __btrc_arc_type_of(object, type);\n    i'
+            'f (!runtime_type || !runtime_type->destroy) {\n        fprintf(stderr, "b'
+            'trc: untyped managed release\\n");\n        exit(1);\n    }\n    __btrc_arc_'
+            'validate_unlocked(object);\n    if (atomic_load_explicit(&header->state, '
+            'memory_order_acquire) != __BTRC_ARC_LIVE) {\n        fprintf(stderr, "btr'
+            'c: release of non-live managed object\\n");\n        exit(1);\n    }\n    in'
+            't prev_rc = atomic_fetch_sub_explicit(&header->rc, 1, memory_order_acq_r'
+            'el);\n    if (prev_rc != 1) {\n        fprintf(stderr, prev_rc <= 0\n      '
+            '          ? "btrc: reference count underflow\\n"\n                : "btrc:'
+            ' stack-promoted object retained past frame exit\\n");\n        exit(1);\n  '
+            '  }\n    if (atomic_load_explicit(&header->edge_rc, memory_order_acquire)'
+            ' != 0\n            || header->incoming != NULL) {\n        fprintf(stderr,'
+            ' "btrc: terminal object retained an incoming edge\\n");\n        exit(1);\n'
+            '    }\n    if (atomic_load_explicit(&header->in_suspects, memory_order_ac'
+            'quire)) {\n        __btrc_arc_suspect_lock();\n        __btrc_forget_suspe'
+            'ct(object);\n        __btrc_arc_suspect_unlock();\n    }\n    int suppress_'
+            'hook = header->suppress_hook;\n    header->suppress_hook = 0;\n    atomic_'
+            'store_explicit(&header->live_witness, NULL, memory_order_relaxed);\n    a'
+            'tomic_store_explicit(&header->state, __BTRC_ARC_DESTROYING, memory_order'
+            '_release);\n    while (atomic_load_explicit(&header->pin_lock, memory_ord'
+            'er_acquire) != 0u)\n        __btrc_arc_lock_relax();\n    char parked_erro'
+            'r[sizeof __btrc_tls.error_msg];\n    int has_parked = __btrc_tls.error_pe'
+            "nding;\n    parked_error[0] = '\\0';\n    if (has_parked) {\n        memcpy("
+            'parked_error, __btrc_tls.error_msg, sizeof parked_error);\n        __btrc'
+            '_tls.error_pending = 0;\n    }\n    int prev_draining = __btrc_tls.arc_dra'
+            'ining;\n    size_t stripe = 0;\n    if (!prev_draining) {\n        stripe ='
+            ' __btrc_arc_my_stripe();\n        atomic_fetch_add_explicit(\n            '
+            '&__btrc_arc_shared.stripes[stripe].drains, 1, memory_order_relaxed);\n   '
+            '     __btrc_tls.arc_draining = 1;\n    }\n    if (runtime_type->hook && !s'
+            'uppress_hook)\n        (void)runtime_type->guard(runtime_type->hook, obje'
+            'ct, NULL, 0);\n    runtime_type->destroy(object);\n    if (__btrc_tls.erro'
+            'r_pending)\n        __btrc_arc_raise_unlocked(runtime_type, __btrc_tls.er'
+            'ror_msg);\n    if (!prev_draining) {\n        __btrc_tls.arc_draining = 0;'
+            '\n        if (atomic_fetch_sub_explicit(\n                &__btrc_arc_shar'
+            'ed.stripes[stripe].drains, 1, memory_order_release) <= 0) {\n            '
+            'fprintf(stderr, "btrc: invalid ARC drain count\\n");\n            exit(1);'
+            '\n        }\n    }\n    if (has_parked) {\n        memcpy(__btrc_tls.error_m'
+            'sg, parked_error, sizeof parked_error);\n        __btrc_tls.error_pending'
+            ' = 1;\n    }\n    if (!prev_draining && __btrc_tls.arc_topology_depth == 0'
+            ')\n        __btrc_arc_drain_deferred(0);\n    return 0;\n}'
+        ),
+        depends_on=('__btrc_arc_header_of', '__btrc_arc_type_of', '__btrc_arc_validate_unlocked', '__btrc_arc_lock_state', '__btrc_arc_shutdown_state', '__btrc_arc_active_drains_state', '__btrc_arc_topology_depth_state', '__btrc_forget_suspect', '__btrc_arc_deferred_state', '__btrc_arc_drain'),
+        required_headers=('stdio.h', 'stdlib.h', 'string.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='unknown',
+    ),
 )
 
 INTRINSIC_EFFECT_ROWS: tuple[GeneratedIntrinsicEffectRow, ...] = (

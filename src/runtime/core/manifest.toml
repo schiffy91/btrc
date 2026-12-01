@@ -2487,6 +2487,26 @@ source_visible = false
 order = { python = 652, btrc = 652 }
 
 [[helpers]]
+name = "__btrc_arc_release_stack"
+category = "cycles"
+asset = "cycles.c"
+dependencies = [
+  "__btrc_arc_header_of",
+  "__btrc_arc_type_of",
+  "__btrc_arc_validate_unlocked",
+  "__btrc_arc_lock_state",
+  "__btrc_arc_shutdown_state",
+  "__btrc_arc_active_drains_state",
+  "__btrc_arc_topology_depth_state",
+  "__btrc_forget_suspect",
+  "__btrc_arc_deferred_state",
+  "__btrc_arc_drain",
+]
+headers = ["stdio.h", "stdlib.h", "string.h"]
+source_visible = false
+order = { python = 653, btrc = 653 }
+
+[[helpers]]
 name = "__btrc_gpu_value_types"
 category = "gpu"
 asset = "gpu.c"

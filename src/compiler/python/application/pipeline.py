@@ -156,6 +156,7 @@ class StdlibArchiveAdapter:
             "arc_runtime": frozenset(
                 {
                     "__btrc_arc_retain",
+                    "__btrc_arc_retain_local",
                     "__btrc_arc_retain_edge",
                     "__btrc_arc_adopt_edge",
                     "__btrc_arc_unlink_edge",
@@ -163,6 +164,8 @@ class StdlibArchiveAdapter:
                     "__btrc_arc_release",
                     "__btrc_arc_release_edge",
                     "__btrc_arc_release_acyclic",
+                    "__btrc_arc_release_acyclic_local",
+                    "__btrc_arc_release_stack",
                     "__btrc_arc_destroy_slot",
                     "__btrc_arc_destroy_edge",
                     "__btrc_arc_abandon",

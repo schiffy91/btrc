@@ -2937,3 +2937,86 @@ static inline int __btrc_arc_release_acyclic_local(
     return 0;
 }
 /* btrc-runtime-helper:end __btrc_arc_release_acyclic_local */
+/* btrc-runtime-helper:begin __btrc_arc_release_stack */
+/* Synchronous release for stack-promoted non-escaping acyclic objects.
+ * Never enqueues a stack address onto __btrc_tls.arc_deferred_head so the
+ * object is always destroyed before its stack frame unwinds, even when called
+ * dynamically during an outer ARC drain or topology guard. */
+static inline int __btrc_arc_release_stack(
+        void* object, const __btrc_arc_type* type) {
+    if (!object) return 0;
+    if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {
+        fprintf(stderr, "btrc: ARC operation after shutdown\n");
+        exit(1);
+    }
+    __btrc_arc_header* header = __btrc_arc_header_of(object);
+    const __btrc_arc_type* runtime_type = __btrc_arc_type_of(object, type);
+    if (!runtime_type || !runtime_type->destroy) {
+        fprintf(stderr, "btrc: untyped managed release\n");
+        exit(1);
+    }
+    __btrc_arc_validate_unlocked(object);
+    if (atomic_load_explicit(&header->state, memory_order_acquire) != __BTRC_ARC_LIVE) {
+        fprintf(stderr, "btrc: release of non-live managed object\n");
+        exit(1);
+    }
+    int prev_rc = atomic_fetch_sub_explicit(&header->rc, 1, memory_order_acq_rel);
+    if (prev_rc != 1) {
+        fprintf(stderr, prev_rc <= 0
+                ? "btrc: reference count underflow\n"
+                : "btrc: stack-promoted object retained past frame exit\n");
+        exit(1);
+    }
+    if (atomic_load_explicit(&header->edge_rc, memory_order_acquire) != 0
+            || header->incoming != NULL) {
+        fprintf(stderr, "btrc: terminal object retained an incoming edge\n");
+        exit(1);
+    }
+    if (atomic_load_explicit(&header->in_suspects, memory_order_acquire)) {
+        __btrc_arc_suspect_lock();
+        __btrc_forget_suspect(object);
+        __btrc_arc_suspect_unlock();
+    }
+    int suppress_hook = header->suppress_hook;
+    header->suppress_hook = 0;
+    atomic_store_explicit(&header->live_witness, NULL, memory_order_relaxed);
+    atomic_store_explicit(&header->state, __BTRC_ARC_DESTROYING, memory_order_release);
+    while (atomic_load_explicit(&header->pin_lock, memory_order_acquire) != 0u)
+        __btrc_arc_lock_relax();
+    char parked_error[sizeof __btrc_tls.error_msg];
+    int has_parked = __btrc_tls.error_pending;
+    parked_error[0] = '\0';
+    if (has_parked) {
+        memcpy(parked_error, __btrc_tls.error_msg, sizeof parked_error);
+        __btrc_tls.error_pending = 0;
+    }
+    int prev_draining = __btrc_tls.arc_draining;
+    size_t stripe = 0;
+    if (!prev_draining) {
+        stripe = __btrc_arc_my_stripe();
+        atomic_fetch_add_explicit(
+            &__btrc_arc_shared.stripes[stripe].drains, 1, memory_order_relaxed);
+        __btrc_tls.arc_draining = 1;
+    }
+    if (runtime_type->hook && !suppress_hook)
+        (void)runtime_type->guard(runtime_type->hook, object, NULL, 0);
+    runtime_type->destroy(object);
+    if (__btrc_tls.error_pending)
+        __btrc_arc_raise_unlocked(runtime_type, __btrc_tls.error_msg);
+    if (!prev_draining) {
+        __btrc_tls.arc_draining = 0;
+        if (atomic_fetch_sub_explicit(
+                &__btrc_arc_shared.stripes[stripe].drains, 1, memory_order_release) <= 0) {
+            fprintf(stderr, "btrc: invalid ARC drain count\n");
+            exit(1);
+        }
+    }
+    if (has_parked) {
+        memcpy(__btrc_tls.error_msg, parked_error, sizeof parked_error);
+        __btrc_tls.error_pending = 1;
+    }
+    if (!prev_draining && __btrc_tls.arc_topology_depth == 0)
+        __btrc_arc_drain_deferred(0);
+    return 0;
+}
+/* btrc-runtime-helper:end __btrc_arc_release_stack */

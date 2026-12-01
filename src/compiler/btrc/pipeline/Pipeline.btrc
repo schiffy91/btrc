@@ -54,7 +54,7 @@ class StdlibArchiveAdapter {
 	/// Returns the public runtime entry points that access state `group`.
 	class Vector<string> apiRoots(string group) {
 		if (group == "error_state") { return ["__btrc_error_raise", "__btrc_error_caught", "__btrc_error_unhandled", "__btrc_error_guard", "__btrc_arc_hook_guard", "__btrc_error_reraise"]; }
-		if (group == "arc_runtime") { return ["__btrc_arc_retain", "__btrc_arc_retain_edge", "__btrc_arc_adopt_edge", "__btrc_arc_unlink_edge", "__btrc_arc_replace_edge", "__btrc_arc_release", "__btrc_arc_release_edge", "__btrc_arc_release_acyclic", "__btrc_arc_destroy_slot", "__btrc_arc_destroy_edge", "__btrc_arc_abandon", "__btrc_arc_invalidate", "__btrc_suspect", "__btrc_collect_cycles", "__btrc_poll_cycles", "__btrc_flush_cycles", "__btrc_arc_thread_state_cleanup", "__btrc_cycle_state_cleanup", "__btrc_arc_topology_begin", "__btrc_arc_topology_complete", "__btrc_arc_topology_cleanup"]; }
+		if (group == "arc_runtime") { return ["__btrc_arc_retain", "__btrc_arc_retain_local", "__btrc_arc_retain_edge", "__btrc_arc_adopt_edge", "__btrc_arc_unlink_edge", "__btrc_arc_replace_edge", "__btrc_arc_release", "__btrc_arc_release_edge", "__btrc_arc_release_acyclic", "__btrc_arc_release_acyclic_local", "__btrc_arc_release_stack", "__btrc_arc_destroy_slot", "__btrc_arc_destroy_edge", "__btrc_arc_abandon", "__btrc_arc_invalidate", "__btrc_suspect", "__btrc_collect_cycles", "__btrc_poll_cycles", "__btrc_flush_cycles", "__btrc_arc_thread_state_cleanup", "__btrc_cycle_state_cleanup", "__btrc_arc_topology_begin", "__btrc_arc_topology_complete", "__btrc_arc_topology_cleanup"]; }
 		return ["__btrc_string_retain", "__btrc_string_release", "__btrc_string_live_count"];
 	}
 

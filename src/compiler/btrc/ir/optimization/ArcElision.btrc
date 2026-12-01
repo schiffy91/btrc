@@ -102,7 +102,7 @@ class ArcElisionPass {
 
 	class bool isStringRetainHelper(string name) { return name == "__btrc_string_retain"; }
 
-	class bool isArcReleaseHelper(string name) { return name == "__btrc_arc_release" || name == "__btrc_arc_release_acyclic" || name == "__btrc_arc_release_acyclic_local" || name == "__btrc_arc_release_nonnull" || name == "__btrc_arc_release_acyclic_nonnull"; }
+	class bool isArcReleaseHelper(string name) { return name == "__btrc_arc_release" || name == "__btrc_arc_release_acyclic" || name == "__btrc_arc_release_acyclic_local" || name == "__btrc_arc_release_stack" || name == "__btrc_arc_release_nonnull" || name == "__btrc_arc_release_acyclic_nonnull"; }
 
 	class bool isStringReleaseHelper(string name) { return name == "__btrc_string_release"; }
 
@@ -1715,6 +1715,9 @@ class ArcElisionPass {
 	class void updateCleanupDestroyTarget(Vector<ArcFullTriple> triples, string stackDestroyName) {
 		for t in triples {
 			IRNode call = t.callNode;
+			IRCallPayload callPayload = (IRCallPayload)call.payload;
+			callPayload.callee = "__btrc_arc_release_stack";
+			if (callPayload.helperRef == "__btrc_arc_release_acyclic") { callPayload.helperRef = "__btrc_arc_release_stack"; }
 			if (call.args().length < 2) { continue; }
 			IRNode? desc = ArcElisionPass.unwrapCast(call.args().get(1));
 			if (desc != null && desc.kind == IRK_ADDRESS_OF) { desc = ArcElisionPass.unwrapCast(desc.expr); }
@@ -2362,7 +2365,7 @@ class ArcElisionPass {
 				IRNode cur = cwalk.pop();
 				if (cur.kind == IRK_CALL && cur.args().length > 0) {
 					string callee = ((IRCallPayload)cur.payload).callee;
-					if ((callee == "__btrc_arc_retain" || callee == "__btrc_arc_release_acyclic" || callee == "__btrc_arc_retain_local" || callee == "__btrc_arc_release_acyclic_local") && cur.args().get(0).kind == IRK_CAST) {
+					if ((callee == "__btrc_arc_retain" || callee == "__btrc_arc_release_acyclic" || callee == "__btrc_arc_retain_local" || callee == "__btrc_arc_release_acyclic_local" || callee == "__btrc_arc_release_stack") && cur.args().get(0).kind == IRK_CAST) {
 						safeArcArgCasts.put(cur.args().get(0), true);
 					}
 				}
@@ -2416,7 +2419,7 @@ class ArcElisionPass {
 					Vector<IRNode> args = cur.args();
 					if (callee.isEmpty()) {
 						for arg in args { ArcElisionPass.markSubtreeCandidateClasses(arg, varClass, stackValClass, definedFns, candidates, escaping); }
-					} else if (callee == "__btrc_arc_retain" || callee == "__btrc_arc_release_acyclic" || callee == "__btrc_arc_retain_local" || callee == "__btrc_arc_release_acyclic_local") {
+					} else if (callee == "__btrc_arc_retain" || callee == "__btrc_arc_release_acyclic" || callee == "__btrc_arc_retain_local" || callee == "__btrc_arc_release_acyclic_local" || callee == "__btrc_arc_release_stack") {
 						for (int i = 1; i < args.length; i++) { ArcElisionPass.markSubtreeCandidateClasses(args.get(i), varClass, stackValClass, definedFns, candidates, escaping); }
 					} else if (definedFns.has(callee)) {
 						IRFunction calleeFn = definedFns.get(callee);

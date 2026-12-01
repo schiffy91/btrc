@@ -536,16 +536,26 @@ def test_macos_panel_and_progress_controls(
             factory_retained_fields = int(completed.stdout.split("Factory retained fields: ", 1)[1].split("\n", 1)[0])
             assert 0 <= factory_retained_fields <= native_retained_fields
     if fixture_name == "NativeContainers":
-        failed_shutdown = subprocess.run(
-            [str(executable), "--shutdown-failure"],
-            cwd=root,
-            env=apple_environment(),
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        assert failed_shutdown.returncode == 0, (failed_shutdown.stdout, failed_shutdown.stderr)
-        assert "application shutdown failure closes siblings without retry" in failed_shutdown.stdout
+        for flag, checkpoint in (
+            ("--container-close-failure", "READY: container close failure verified before scope exit"),
+            ("--window-close-failure", "READY: window close failure verified before scope exit"),
+            ("--shutdown-failure", "READY: application shutdown failure closes siblings without retry"),
+        ):
+            failed_shutdown = subprocess.run(
+                [str(executable), flag],
+                cwd=root,
+                env=apple_environment(),
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            assert failed_shutdown.returncode == 1, (flag, failed_shutdown.stdout, failed_shutdown.stderr)
+            assert checkpoint in failed_shutdown.stdout, (flag, failed_shutdown.stdout, failed_shutdown.stderr)
+            assert "Unhandled exception: Injected container child close failure\n" in failed_shutdown.stderr, (
+                flag,
+                failed_shutdown.stdout,
+                failed_shutdown.stderr,
+            )
 
 
 @pytest.mark.parametrize("sanitize", [False, True])
