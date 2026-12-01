@@ -485,7 +485,44 @@ class DeclarationValidator {
 		self.validateClassInheritanceCycle(declaration);
 	}
 
+	public void validateValueGenericParams(Node owner, string ownerLabel) {
+		int index = 0;
+		while (index < owner.genericValueParams.length) {
+			Node gp = owner.genericValueParams.get(index);
+			if (!SemanticTypeSystem.isValidValueGenericType(gp.valueType, self.state.analyzed)) {
+				TypeValidator.fail("Value generic parameter '" + gp.name + "' on " + ownerLabel + " must have an integral, bool, or plain enum type", gp);
+			}
+			index = index + 1;
+		}
+	}
+
+	public void validateClassFieldArrayBounds(Node declaration, Map<string, Node> globals) {
+		Map<string, Node> fieldVars = globals;
+		if (declaration.genericValueParams.length > 0) {
+			fieldVars = TypeValidator.cloneTypes(globals);
+			int vgIdx = 0;
+			while (vgIdx < declaration.genericValueParams.length) {
+				Node gp = declaration.genericValueParams.get(vgIdx);
+				if (gp.valueType != null) {
+					Node ct = TypeShape.clone(gp.valueType);
+					ct.isConst = true;
+					fieldVars.put(gp.name, ct);
+				}
+				vgIdx = vgIdx + 1;
+			}
+		}
+		Map<string, bool> previousParams = self.types.cloneFlags(self.state.typeParams);
+		self.state.typeParams = self.types.typeParamSet(declaration.genericParams());
+		for member in declaration.members() {
+			if (member.kind == NK_FIELD_DECL) {
+				self.controlFlow.validateArrayBound(member.type, "Field '" + declaration.name + "." + member.name + "'", "field", member, fieldVars);
+			}
+		}
+		self.state.typeParams = previousParams;
+	}
+
 	public void validateClassContracts(Node declaration) {
+		self.validateValueGenericParams(declaration, "class '" + declaration.name + "'");
 		self.validateClassInheritance(declaration);
 		self.validateConcreteAbstractMethods(declaration);
 		Map<string, bool> visited = {};
@@ -512,6 +549,7 @@ class DeclarationValidator {
 		int interfaceIndex = 0;
 		while (interfaceIndex < names.length) {
 			Node declaration = self.state.interfaces.get(names.get(interfaceIndex));
+			self.validateValueGenericParams(declaration, "interface '" + declaration.name + "'");
 			string? declaredParent = declaration.parent;
 			if (declaredParent != null) {
 				string parent = declaredParent;
@@ -666,6 +704,8 @@ class DeclarationValidator {
 	public void validateClassBodies(Node declaration) {
 		Map<string, Node> fieldVars = self.globalTypes(self.state.analyzed);
 		fieldVars.put("self", self.selfType(declaration));
+		Map<string, bool> previousConstGenericParams = self.types.cloneFlags(self.state.constGenericParams);
+		self.state.constGenericParams = {};
 		int vgIdx = 0;
 		while (vgIdx < declaration.genericValueParams.length) {
 			Node gp = declaration.genericValueParams.get(vgIdx);
@@ -673,6 +713,7 @@ class DeclarationValidator {
 				Node ct = TypeShape.clone(gp.valueType);
 				ct.isConst = true;
 				fieldVars.put(gp.name, ct);
+				self.state.constGenericParams.put(gp.name, true);
 			}
 			vgIdx = vgIdx + 1;
 		}
@@ -690,7 +731,8 @@ class DeclarationValidator {
 				Node? canonicalField = self.types.resolveAliases(member.type);
 				if (canonicalField != null && canonicalField.isArray && canonicalField.arraySize != null) {
 					Node elementType = TypeShape.withoutOuterArray(canonicalField);
-					if (self.ownership.managedOwnershipType(elementType) && declaration.genericValueParams.length == 0) {
+					bool potentiallyManaged = self.state.typeParams.has(elementType.base) && declaration.genericValueParams.length == 0;
+					if ((self.ownership.managedOwnershipType(elementType) && declaration.genericValueParams.length == 0) || potentiallyManaged) {
 						TypeValidator.fail("Field '" + declaration.name + "." + member.name + "' cannot contain managed elements " + "without elementwise ownership support", member);
 					}
 				}
@@ -748,6 +790,7 @@ class DeclarationValidator {
 			index = index + 1;
 		}
 		self.state.typeParams = previousParams;
+		self.state.constGenericParams = previousConstGenericParams;
 		self.controlFlow.flow.ownerClass = previousFlowOwner;
 	}
 
@@ -861,6 +904,7 @@ class DeclarationValidator {
 		Node? previousReturn = self.state.returnType;
 		string previousOwner = self.state.owner;
 		Map<string, bool> previousParams = self.types.cloneFlags(self.state.typeParams);
+		Map<string, bool> previousConstGenericParams = self.types.cloneFlags(self.state.constGenericParams);
 		int previousLoop = self.state.loopDepth;
 		int previousBreak = self.state.breakDepth;
 		Node? previousCallable = self.state.callable;
@@ -889,6 +933,7 @@ class DeclarationValidator {
 		} else {
 			self.state.owner = callable.name;
 		}
+		self.state.constGenericParams = {};
 		if (classDeclaration != null) {
 			int cvg = 0;
 			while (cvg < classDeclaration.genericValueParams.length) {
@@ -898,6 +943,7 @@ class DeclarationValidator {
 					ct.isConst = true;
 					vars.put(gp.name, ct);
 					self.controlFlow.flow.bind(gp.name);
+					self.state.constGenericParams.put(gp.name, true);
 				}
 				cvg = cvg + 1;
 			}
@@ -910,6 +956,7 @@ class DeclarationValidator {
 				ct.isConst = true;
 				vars.put(gp.name, ct);
 				self.controlFlow.flow.bind(gp.name);
+				self.state.constGenericParams.put(gp.name, true);
 			}
 			mvg = mvg + 1;
 		}
@@ -952,6 +999,7 @@ class DeclarationValidator {
 		self.state.returnType = previousReturn;
 		self.state.owner = previousOwner;
 		self.state.typeParams = previousParams;
+		self.state.constGenericParams = previousConstGenericParams;
 		self.state.loopDepth = previousLoop;
 		self.state.breakDepth = previousBreak;
 		self.state.callable = previousCallable;

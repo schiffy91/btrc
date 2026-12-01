@@ -380,6 +380,8 @@ class ManagedTypeLowerer {
 
 	public IRNode materializeStaticFieldStore(ManagedStaticFieldStorePlan plan, IRNode loweredValue, bool valueOwned) { return self.materializeStrongSlotStore(plan.fieldType, plan.storageCType, plan.storageName, loweredValue, valueOwned); }
 
+	public IRNode materializeDirectSlotStore(IRNode slot, Node valueType, string storageCType, IRNode loweredValue, bool valueOwned) { return self.replaceManagedSlot(slot, valueType, storageCType, loweredValue, valueOwned); }
+
 	/* Classify the one physical storage shape whose assignment mutates ARC
      * topology. Virtual properties remain calls; only the active accessor may
      * address its compiler-owned backing as an instance field. Class-access

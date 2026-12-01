@@ -6,6 +6,7 @@ import ../../../analyzer/ownership/Cycles.btrc;
 import ../../../analyzer/ownership/Values.btrc;
 import ../../../analyzer/Types.btrc;
 import ../../../generated/ast/Node.btrc;
+import ../../../syntax/Types.btrc;
 import ../../Model.btrc;
 import ../Context.btrc;
 import ../Statements.btrc;
@@ -317,7 +318,7 @@ class CycleBoundaryLowerer {
 		return true;
 	}
 
-	public void emitGenericVisitor(GenInstance instance, Node declaration, Map<string, Node> substitutions, IRModule module) {
+	public void emitGenericVisitor(GenInstance instance, Node declaration, Map<string, Node> substitutions, Map<string, IRNode> arrayBounds, IRModule module) {
 		if (!self.cycles.genericInstanceNeedsVisitor(instance)) { return; }
 		self.context.referenceHelper("__btrc_arc_callback_types");
 		IRFunctionDecl visitorDeclaration = IRFunctionDecl(self.cycles.visitorName(instance.mangled), "void", true);
@@ -347,7 +348,19 @@ class CycleBoundaryLowerer {
 				string storageName = DeclarationRegistry.instanceStorageName(member);
 				if (storageName != "") {
 					Node resolved = SemanticTypeSystem.resolveGenericType(member.type, substitutions, self.analyzed);
-					if (self.cycles.isGraphManaged(resolved)) {
+					if (resolved.isArray && resolved.arraySize != null) {
+						Node elemType = TypeShape.withoutOuterArray(resolved);
+						string idxName = self.context.freshTemporary("__btrc_visit_i");
+						IRNode field = IRNode.fieldAccess(IRNode.variable("self"), storageName, true);
+						Vector<IRNode> elemVisits = [];
+						if (self.appendGenericFieldVisit(elemType, IRNode.indexAccess(field, IRNode.variable(idxName)), elemVisits) && arrayBounds.has(storageName)) {
+							IRNode init = IRNode.variableDeclaration("int", idxName, IRNode.literal("0"));
+							IRNode condition = IRNode.binary(IRNode.variable(idxName), "<", arrayBounds.get(storageName));
+							IRNode update = IRNode.unary("++", IRNode.variable(idxName), false);
+							body.push(IRNode.forStatement(init, condition, update, IRNode.block(elemVisits)));
+							visited = true;
+						}
+					} else if (self.cycles.isGraphManaged(resolved)) {
 						IRNode field = IRNode.fieldAccess(IRNode.variable("self"), storageName, true);
 						if (self.appendGenericFieldVisit(resolved, field, body)) {
 							visited = true;

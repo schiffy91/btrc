@@ -117,11 +117,7 @@ class SemanticValidator {
 		 * which are constant whatever the declaration order. */
 		for declaration in self.program.declarations() {
 			if (declaration.kind == NK_CLASS_DECL) {
-				for member in declaration.members() {
-					if (member.kind == NK_FIELD_DECL) {
-						self.controlFlow.validateArrayBound(member.type, "Field '" + declaration.name + "." + member.name + "'", "field", member, globals);
-					}
-				}
+				self.declarations.validateClassFieldArrayBounds(declaration, globals);
 			} else if (declaration.kind == NK_STRUCT_DECL && !declaration.isForward) {
 				for field in SemanticTypeSystem.recordFields(declaration) {
 					self.controlFlow.validateArrayBound(field.type, SemanticTypeSystem.recordKeyword(declaration) + " field '" + declaration.name + "." + field.name + "'", "field", field, globals);

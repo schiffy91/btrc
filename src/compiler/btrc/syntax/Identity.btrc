@@ -1228,9 +1228,7 @@ class TypeIdentity {
 		return out.toString();
 	}
 
-	class bool isConstGenericEncoded(string base) {
-		return base.startsWith("__btrc_vg_");
-	}
+	class bool isConstGenericEncoded(string base) { return base.startsWith("__btrc_vg_"); }
 
 	class string constGenericKindCode(string base, bool isEnum) {
 		if (base == "bool") { return "b"; }
@@ -1286,6 +1284,39 @@ class TypeIdentity {
 		return rest.substring(sep + 1, rest.length);
 	}
 
+	class bool constGenericLegacyPossible(string base) {
+		string kind = TypeIdentity.constGenericKindPart(base);
+		string tok = TypeIdentity.constGenericTokPart(base);
+		if (kind == "" || tok == "") { return false; }
+		int index = 0;
+		while (index < kind.length) {
+			char c = kind.charAt(index);
+			bool alnum = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+			if (!alnum) { return false; }
+			index = index + 1;
+		}
+		return true;
+	}
+
+	class bool decodeConstGenericValue(string base, Vector<long long> outVal) {
+		string kind = TypeIdentity.constGenericKindPart(base);
+		string tok = TypeIdentity.constGenericTokPart(base);
+		if (kind == "" || tok == "") { return false; }
+		bool neg = tok.startsWith("m");
+		int start = neg ? 1 : 0;
+		if (start >= tok.length) { return false; }
+		long long acc = 0;
+		int index = start;
+		while (index < tok.length) {
+			char c = tok.charAt(index);
+			if (c < '0' || c > '9') { return false; }
+			acc = acc * 10 + (long long)(c - '0');
+			index = index + 1;
+		}
+		outVal.push(neg ? -acc : acc);
+		return true;
+	}
+
 	class string legacyConstGenericComponent(string base) {
 		string kind = TypeIdentity.constGenericKindPart(base);
 		string tok = TypeIdentity.constGenericTokPart(base);
@@ -1327,6 +1358,8 @@ class TypeIdentity {
 				if (cur.expr != null) { stack.push(cur.expr); }
 			} else if (cur.kind == NK_FIELD_ACCESS_EXPR) {
 				if (cur.obj != null) { stack.push(cur.obj); }
+			} else if (cur.kind == NK_COMMA_EXPR) {
+				for part in cur.elements() { stack.push(part); }
 			}
 		}
 		return false;
@@ -1413,7 +1446,10 @@ class TypeIdentity {
 		}
 	}
 
-	class bool legacyComponentPossible(Node typeExpr) { if (TypeIdentity.isConstGenericEncoded(typeExpr.base)) { return true; } return typeExpr.genericArgs().length == 0 && TypeIdentity.safeBase(typeExpr.base) && typeExpr.nullableOuterDepth == 0 && !typeExpr.isConst && !typeExpr.isStatic && !typeExpr.isExtern && !typeExpr.isVolatile && !typeExpr.isRegister && !typeExpr.isAuto; }
+	class bool legacyComponentPossible(Node typeExpr) {
+		if (TypeIdentity.isConstGenericEncoded(typeExpr.base)) { return TypeIdentity.constGenericLegacyPossible(typeExpr.base); }
+		return typeExpr.genericArgs().length == 0 && TypeIdentity.safeBase(typeExpr.base) && typeExpr.nullableOuterDepth == 0 && !typeExpr.isConst && !typeExpr.isStatic && !typeExpr.isExtern && !typeExpr.isVolatile && !typeExpr.isRegister && !typeExpr.isAuto;
+	}
 
 	class string legacyComponent(Node typeExpr) {
 		if (TypeIdentity.isConstGenericEncoded(typeExpr.base)) { return TypeIdentity.legacyConstGenericComponent(typeExpr.base); }

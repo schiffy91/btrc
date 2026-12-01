@@ -848,14 +848,14 @@ class DeclarationLowerer {
 		 * 2.8); its field releases make none (D10). */
 		dFn.role = "destroy";
 		self.managedLifetime.destructorBody = true;
-		if (!foreign) { self.functions.emitGenericFieldReleases(decl, typeMap, dbody); }
+		if (!foreign) { self.functions.emitGenericFieldReleases(decl, typeMap, self.lowerGenericArrayFieldBounds(decl, typeMap), dbody); }
 		self.managedLifetime.destructorBody = false;
 		Vector<IRNode> freeArgs = [];
 		freeArgs.push(IRNode.variable("self"));
 		dbody.push(IRNode.expressionStatement(IRNode.call("free", freeArgs)));
 		dFn.body = IRNode.block(dbody);
 		m.functions.push(dFn);
-		self.cycleBoundaries.emitGenericVisitor(inst, decl, typeMap, m);
+		self.cycleBoundaries.emitGenericVisitor(inst, decl, typeMap, self.lowerGenericArrayFieldBounds(decl, typeMap), m);
 		int interfaceCount = self.emitInterfaceBindings(mangled, decl, m);
 		self.managedTypes.emitDescriptor(m, mangled, self.cycles.genericInstanceNeedsVisitor(inst), hasDestructorHook, interfaceCount);
 
@@ -1435,7 +1435,18 @@ class DeclarationLowerer {
 			Node ft = fd.type;
 			if (ft != null) {
 				IRNode field = IRNode.fieldAccess(IRNode.variable("self"), DeclarationRegistry.instanceStorageName(fd), true);
-				if (self.cycleBoundaries.appendClassFieldVisit(ft, field, body)) {
+				if (ft.isArray && ft.arraySize != null) {
+					Node elemType = TypeShape.withoutOuterArray(ft);
+					string idxName = self.context.freshTemporary("__btrc_visit_i");
+					Vector<IRNode> elemVisits = [];
+					if (self.cycleBoundaries.appendClassFieldVisit(elemType, IRNode.indexAccess(field, IRNode.variable(idxName)), elemVisits)) {
+						IRNode init = IRNode.variableDeclaration("int", idxName, IRNode.literal("0"));
+						IRNode condition = IRNode.binary(IRNode.variable(idxName), "<", self.lowerArrayFieldBound(ft.arraySize));
+						IRNode update = IRNode.unary("++", IRNode.variable(idxName), false);
+						body.push(IRNode.forStatement(init, condition, update, IRNode.block(elemVisits)));
+						visited = true;
+					}
+				} else if (self.cycleBoundaries.appendClassFieldVisit(ft, field, body)) {
 					visited = true;
 				}
 			}
@@ -1463,15 +1474,61 @@ class DeclarationLowerer {
 		while (i < fields.length) {
 			Node fd = fields.get(i);
 			Node ft = fd.type;
-			if (self.managedValues.isManaged(self.cTypes.resolveBodyType(ft, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
+			Node resolved = self.cTypes.resolveBodyType(ft, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+			if (resolved.isArray && resolved.arraySize != null) {
+				Node elemType = TypeShape.withoutOuterArray(resolved);
+				if (self.managedValues.isManaged(elemType)) {
+					string storage = DeclarationRegistry.instanceStorageName(fd);
+					string idxName = self.context.freshTemporary("__btrc_arr_i");
+					string oldName = self.context.freshTemporary("__btrc_destroy_elem");
+					IRNode readSlot = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("self"), storage, true), IRNode.variable(idxName));
+					IRNode writeSlot = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("self"), storage, true), IRNode.variable(idxName));
+					Vector<IRNode> loopStmts = [
+						IRNode.variableDeclaration(self.cTypes.lower(elemType), oldName, readSlot),
+						IRNode.assignment(writeSlot, IRNode.literal("NULL")),
+						IRNode.expressionStatement(self.managedLifetime.releaseValue(IRNode.variable(oldName), elemType)),
+					];
+					IRNode init = IRNode.variableDeclaration("int", idxName, IRNode.literal("0"));
+					IRNode condition = IRNode.binary(IRNode.variable(idxName), "<", self.lowerArrayFieldBound(resolved.arraySize));
+					IRNode update = IRNode.unary("++", IRNode.variable(idxName), false);
+					body.push(IRNode.forStatement(init, condition, update, IRNode.block(loopStmts)));
+					if (self.managedValues.isArc(elemType)) { any = true; }
+					i = i + 1;
+					continue;
+				}
+			}
+			if (self.managedValues.isManaged(resolved)) {
 				body.push(self.managedTypes.releaseField(DeclarationRegistry.instanceStorageName(fd), ft));
-				if (self.managedValues.isArc(self.cTypes.resolveBodyType(ft, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
+				if (self.managedValues.isArc(resolved)) {
 					any = true;
 				}
 			}
 			i = i + 1;
 		}
 		return any;
+	}
+
+	private IRNode lowerArrayFieldBound(Node arraySize) {
+		Map<string, Node> noVariables = {};
+		CallableFlowState callableFlow = CallableFlowState();
+		return self.expressions.lowerExpr(arraySize, noVariables, callableFlow);
+	}
+
+	private Map<string, IRNode> lowerGenericArrayFieldBounds(Node decl, Map<string, Node> typeMap) {
+		Map<string, IRNode> bounds = {};
+		int index = 0;
+		while (index < decl.members().length) {
+			Node member = decl.members().get(index);
+			string storage = DeclarationRegistry.instanceStorageName(member);
+			if (storage != "") {
+				Node resolved = SemanticTypeSystem.resolveGenericType(member.type, typeMap, self.analyzed);
+				if (resolved.isArray && resolved.arraySize != null) {
+					bounds.put(storage, self.lowerArrayFieldBound(resolved.arraySize));
+				}
+			}
+			index = index + 1;
+		}
+		return bounds;
 	}
 
 	/* Lower a method to X_method(self, params...) (mirrors emit_method). */
@@ -2092,6 +2149,9 @@ class DeclarationLowerer {
 
 	private Map<string, Node> genericPropertyVarTypes(GenInstance instance, Node property, Map<string, Node> typeMap, bool includeValue) {
 		Map<string, Node> variables = self.functions.seededVarTypes();
+		if (self.analyzed.genericClassTable.has(instance.base)) {
+			self.functions.bindValueGenericVarTypes(self.analyzed.genericClassTable.get(instance.base), variables);
+		}
 		Node selfType = Node();
 		selfType.kind = NK_TYPE_EXPR;
 		selfType.base = instance.base;
@@ -2248,6 +2308,9 @@ class DeclarationLowerer {
 
 	private Map<string, Node> genericInitializerVarTypes(GenInstance instance, Node? constructor) {
 		Map<string, Node> variables = self.functions.seededVarTypes();
+		if (self.analyzed.genericClassTable.has(instance.base)) {
+			self.functions.bindValueGenericVarTypes(self.analyzed.genericClassTable.get(instance.base), variables);
+		}
 		Node selfType = Node();
 		selfType.kind = NK_TYPE_EXPR;
 		selfType.base = instance.base;

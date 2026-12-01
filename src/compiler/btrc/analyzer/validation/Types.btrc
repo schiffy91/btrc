@@ -22,6 +22,7 @@ class SemanticValidationState {
 	public Node? returnType;
 	public string owner;
 	public Map<string, bool> typeParams;
+	public Map<string, bool> constGenericParams;
 	public Map<string, Node> interfaces;
 	public int loopDepth;
 	public int breakDepth;
@@ -63,6 +64,7 @@ class SemanticValidationState {
 		self.returnType = null;
 		self.owner = "";
 		self.typeParams = {};
+		self.constGenericParams = {};
 		self.interfaces = {};
 		self.loopDepth = 0;
 		self.breakDepth = 0;

@@ -9,6 +9,7 @@ import ../../analyzer/ownership/Values.btrc;
 import ../../analyzer/Types.btrc;
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
+import ../../syntax/Types.btrc;
 import ../Model.btrc;
 import ./CallableFlow.btrc;
 import ./Callables.btrc;
@@ -287,6 +288,14 @@ class FunctionLowerer {
 		/* var-type map: self -> the receiver instance type, each param -> its
          * resolved type. */
 		Map<string, Node> vt = self.bodyVarTypes();
+		Node? ownerDecl = null;
+		if (self.analyzed.genericClassTable.has(inst.classBase)) {
+			ownerDecl = self.analyzed.genericClassTable.get(inst.classBase);
+		} else if (self.analyzed.classTable.has(inst.classBase)) {
+			ownerDecl = self.analyzed.classTable.get(inst.classBase);
+		}
+		self.bindValueGenericVarTypes(ownerDecl, vt);
+		self.bindValueGenericVarTypes(method, vt);
 		Node selfT = Node();
 		selfT.kind = NK_TYPE_EXPR;
 		selfT.base = inst.classBase;
@@ -332,11 +341,29 @@ class FunctionLowerer {
 		self.context.activeTypeMap = {};
 	}
 
+	public void bindValueGenericVarTypes(Node? ownerDecl, Map<string, Node> vt) {
+		if (ownerDecl == null) { return; }
+		int i = 0;
+		while (i < ownerDecl.genericValueParams.length) {
+			Node gp = ownerDecl.genericValueParams.get(i);
+			if (gp.valueType != null) {
+				Node ct = TypeShape.clone(gp.valueType);
+				ct.isConst = true;
+				vt.put(gp.name, ct);
+			}
+			i = i + 1;
+		}
+	}
+
 	/* Var types retain source templates; resolvedExpressionType applies the
      * active map for semantic queries while C lowering can still distinguish
      * `T*` with `T = int?` from direct `int*?`. */
 	public Map<string, Node> genericMethodVarTypes(GenInstance inst, Node method) {
 		Map<string, Node> vt = self.bodyVarTypes();
+		if (self.analyzed.genericClassTable.has(inst.base)) {
+			self.bindValueGenericVarTypes(self.analyzed.genericClassTable.get(inst.base), vt);
+		}
+		self.bindValueGenericVarTypes(method, vt);
 		Node selfT = Node();
 		selfT.kind = NK_TYPE_EXPR;
 		selfT.base = inst.base;
@@ -365,7 +392,7 @@ class FunctionLowerer {
 
 	/* Emit compiler-owned ARC field releases for a generic instance using
      * resolved field types. The source __del__ lives in a separate hook. */
-	public bool emitGenericFieldReleases(Node decl, Map<string, Node> typeMap, Vector<IRNode> body) {
+	public bool emitGenericFieldReleases(Node decl, Map<string, Node> typeMap, Map<string, IRNode> arrayBounds, Vector<IRNode> body) {
 		bool emitted = false;
 		int i = 0;
 		while (i < decl.members().length) {
@@ -373,6 +400,28 @@ class FunctionLowerer {
 			string storage = DeclarationRegistry.instanceStorageName(mem);
 			if (storage != "") {
 				Node rt = SemanticTypeSystem.resolveGenericType(mem.type, typeMap, self.analyzed);
+				if (rt.isArray && rt.arraySize != null && arrayBounds.has(storage)) {
+					Node elemType = TypeShape.withoutOuterArray(rt);
+					Node elemConcrete = self.cTypes.resolveBodyType(elemType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+					if (self.managedValues.isManaged(elemConcrete)) {
+						string idxName = self.context.freshTemporary("__btrc_arr_i");
+						string oldName = self.context.freshTemporary("__btrc_destroy_elem");
+						IRNode readSlot = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("self"), storage, true), IRNode.variable(idxName));
+						IRNode writeSlot = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("self"), storage, true), IRNode.variable(idxName));
+						Vector<IRNode> loopStmts = [
+							IRNode.variableDeclaration(self.cTypes.lower(elemType), oldName, readSlot),
+							IRNode.assignment(writeSlot, IRNode.literal("NULL")),
+							IRNode.expressionStatement(self.managedLifetime.releaseValue(IRNode.variable(oldName), elemConcrete)),
+						];
+						IRNode init = IRNode.variableDeclaration("int", idxName, IRNode.literal("0"));
+						IRNode condition = IRNode.binary(IRNode.variable(idxName), "<", arrayBounds.get(storage));
+						IRNode update = IRNode.unary("++", IRNode.variable(idxName), false);
+						body.push(IRNode.forStatement(init, condition, update, IRNode.block(loopStmts)));
+						if (self.managedValues.isArc(elemConcrete)) { emitted = true; }
+						i = i + 1;
+						continue;
+					}
+				}
 				Node concrete = self.cTypes.resolveBodyType(rt, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
 				if (self.managedValues.isManaged(concrete)) {
 					body.push(self.managedTypes.releaseField(storage, rt));

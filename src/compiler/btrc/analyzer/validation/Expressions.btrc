@@ -747,6 +747,9 @@ class ExpressionValidator {
 
 	public void validateUnary(Node expression, Map<string, Node> vars) {
 		if (expression.op == "&") {
+			if (expression.operand.kind == NK_IDENTIFIER && self.state.constGenericParams.has(expression.operand.name) && !self.state.localBindings.has(expression.operand.name)) {
+				TypeValidator.fail("Cannot take the address of constant generic parameter '" + expression.operand.name + "'", expression);
+			}
 			if (expression.operand.kind == NK_IDENTIFIER && vars.has(expression.operand.name) && vars.get(expression.operand.name).isRegister) {
 				TypeValidator.fail("Cannot take the address of register object '" + expression.operand.name + "'", expression);
 			}
@@ -781,6 +784,9 @@ class ExpressionValidator {
 		if (expression.op == "*") {
 			valid = operand.pointerDepth > 0 || operand.isArray;
 		} else if (expression.op == "++" || expression.op == "--") {
+			if (expression.operand.kind == NK_IDENTIFIER && self.state.constGenericParams.has(expression.operand.name) && !self.state.localBindings.has(expression.operand.name)) {
+				TypeValidator.fail("Cannot assign to constant generic parameter '" + expression.operand.name + "'", expression);
+			}
 			valid = self.storage.isLvalue(expression.operand, vars) && ((NumericSemantics.isType(operand, self.state.analyzed) && operand.base != "bool") || operand.pointerDepth > 0);
 			if (valid) {
 				self.storage.validatePropertyMutation(expression.operand, true, false, vars, expression);
@@ -851,6 +857,9 @@ class ExpressionValidator {
 			self.validateExpr(expression.operand,  vars);
 			self.validateUnary(expression,  vars);
 		} else if (expression.kind == NK_ASSIGN_EXPR) {
+			if (expression.target != null && expression.target.kind == NK_IDENTIFIER && self.state.constGenericParams.has(expression.target.name) && !self.state.localBindings.has(expression.target.name)) {
+				TypeValidator.fail("Cannot assign to constant generic parameter '" + expression.target.name + "'", expression);
+			}
 			if (expression.target != null && expression.target.kind == NK_INDEX_EXPR) {
 				self.validateExpr(expression.target.obj,  vars);
 				self.validateExpr(expression.target.index,  vars);

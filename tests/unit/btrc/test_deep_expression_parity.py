@@ -27,15 +27,8 @@ TOO_DEEP_DIAGNOSTIC = "error: expression or declaration nested too deeply to com
 
 
 def _program(expression: str, prelude: str = "") -> str:
-    setup = "\tLink link = new Link();\n" if "class Link" in prelude else ""
-    return (
-        prelude
-        + "int main() {\n\tint k = 1;\n"
-        + setup
-        + "\tint total = "
-        + expression
-        + ";\n\tprint(total);\n\treturn 0;\n}\n"
-    )
+    setup = "\tLink link = new Link();\n" if "class Link" in prelude else "\tint k = 1;\n"
+    return prelude + "int main() {\n" + setup + "\tint total = " + expression + ";\n\tprint(total);\n\treturn 0;\n}\n"
 
 
 def _left_chain(terms: int) -> str:

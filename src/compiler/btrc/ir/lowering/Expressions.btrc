@@ -440,7 +440,7 @@ class ExpressionLowerer {
 		}
 		bool rightOwned = self.ownershipSemantics.contextualUnconsumedOwnedResult(expression.right, rightTargetType, environment, callableFlow);
 		bool rightConverted = self.strings.requiresTargetStringConversion(rightTargetType, rightType);
-		bool leftPinned = !leftOwned && self.managedValues.isManaged(self.cTypes.resolveBodyType(leftType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && (overload != null || self.operandPlanner.hasEffect(expression.right, environment));
+		bool leftPinned = !leftOwned && expression.left.kind != NK_SELF_EXPR && expression.left.kind != NK_SUPER_EXPR && expression.left.kind != NK_STRING_LITERAL && expression.left.kind != NK_NULL_LITERAL && self.managedValues.isManaged(self.cTypes.resolveBodyType(leftType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && (overload != null || self.operandPlanner.hasEffect(expression.right, environment));
 		bool rightKeep = leftType != null && rightType != null && self.managedValues.isManaged(self.cTypes.resolveBodyType(rightType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && self.ownershipSemantics.managedCompoundKeepsRhs(leftType, expression.op);
 		bool lifetimeRequired = leftOwned || rightOwned || rightConverted || leftPinned || rightKeep;
 		bool leftEffect = self.operandPlanner.hasEffect(expression.left, environment);
@@ -4246,6 +4246,17 @@ class ExpressionLowerer {
 		if (assignment.op != "=" && assignment.op.length > 1) {
 			IRNode value = self.lowerExpr(assignment.valueNode, variableTypes, callableFlow);
 			return self.materializeStorageUpdate(storage, assignment.op, value, plan.targetType, plan.valueType);
+		}
+		if (assignment.op == "=" && assignment.target != null && assignment.target.kind == NK_INDEX_EXPR && assignment.target.obj != null && assignment.target.obj.kind == NK_FIELD_ACCESS_EXPR && plan.targetType != null) {
+			Node? indexedReceiver = self.resolvedExpressionType(assignment.target.obj, variableTypes);
+			Node physicalElem = self.cTypes.resolveBodyType(plan.targetType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+			Node? canonicalElem = SemanticTypeSystem.resolveOuterTypedefType(physicalElem, self.analyzed.typedefTable);
+			if (indexedReceiver != null && indexedReceiver.isArray && indexedReceiver.arraySize != null && canonicalElem != null && self.managedValues.isManaged(canonicalElem)) {
+				PreparedValue prepared = self.prepareTargetValue(assignment.valueNode, canonicalElem, variableTypes, callableFlow);
+				IRNode value = self.strings.upcastClassPointer(canonicalElem, prepared.effectiveType, prepared.value);
+				IRNode stored = self.managedTypes.materializeDirectSlotStore(target, canonicalElem, self.cTypes.lower(physicalElem), value, prepared.owned);
+				return self.assignments.wrapStorage(storage, stored);
+			}
 		}
 
 		/* A typed `=` coerces its value against the target type. Lowering has

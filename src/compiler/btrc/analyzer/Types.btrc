@@ -141,9 +141,60 @@ class SemanticTypeSystem {
 		return acc;
 	}
 
-	class bool tryEvalConstGenericExpr(Node? expr, Analyzed a, Vector<long long> outVal, Map<string, bool> visiting) {
+	class bool isValidValueGenericBase(string base, Analyzed a) {
+		if (base == "bool" || base == "char" || base == "signed char" || base == "unsigned char" || base == "short" || base == "unsigned short" || base == "int" || base == "uint" || base == "unsigned int" || base == "long" || base == "unsigned long" || base == "long long" || base == "unsigned long long" || base == "size_t" || base == "int8_t" || base == "uint8_t" || base == "int16_t" || base == "uint16_t" || base == "int32_t" || base == "uint32_t" || base == "int64_t" || base == "uint64_t") {
+			return true;
+		}
+		return a.enumTable.has(base);
+	}
+
+	class bool isValidValueGenericType(Node? typeExpr, Analyzed a) {
+		Node? canonical = SemanticTypeSystem.resolveTypedefType(typeExpr, a.typedefTable);
+		if (canonical == null) { return false; }
+		if (canonical.pointerDepth > 0 || canonical.isArray || canonical.isNullable || canonical.genericArgs().length > 0) {
+			return false;
+		}
+		return SemanticTypeSystem.isValidValueGenericBase(canonical.base, a);
+	}
+
+	class bool valueGenericInRange(string base, long long val, Analyzed a) {
+		if (base == "bool") { return val >= 0 && val <= 1; }
+		if (base == "char") { return val >= -128 && val <= 255; }
+		if (base == "signed char" || base == "int8_t") { return val >= -128 && val <= 127; }
+		if (base == "unsigned char" || base == "uint8_t") { return val >= 0 && val <= 255; }
+		if (base == "short" || base == "int16_t") { return val >= -32768 && val <= 32767; }
+		if (base == "unsigned short" || base == "uint16_t") { return val >= 0 && val <= 65535; }
+		if (base == "int" || base == "int32_t" || a.enumTable.has(base)) { return val >= -2147483648LL && val <= 2147483647LL; }
+		if (base == "uint" || base == "unsigned int" || base == "uint32_t") { return val >= 0 && val <= 4294967295LL; }
+		if (base == "unsigned long" || base == "unsigned long long" || base == "size_t" || base == "uint64_t") { return val >= 0; }
+		return true;
+	}
+
+	class long long charLiteralConstValue(string raw) {
+		string body = raw;
+		if (raw.length >= 2 && raw.charAt(0) == '\'' && raw.charAt(raw.length - 1) == '\'') {
+			body = raw.substring(1, raw.length - 2);
+		}
+		if (body == "\\n") { return 10; }
+		if (body == "\\t") { return 9; }
+		if (body == "\\r") { return 13; }
+		if (body == "\\0") { return 0; }
+		if (body == "\\\\") { return 92; }
+		if (body == "\\'") { return 39; }
+		if (body == "\\\"") { return 34; }
+		return body.length > 0 ? (long long)body.charAt(0) : 0;
+	}
+
+	class bool tryEvalConstGenericExprWithError(Node? expr, Analyzed a, Vector<long long> outVal, Vector<string> outErr, Map<string, bool> visiting) {
 		if (expr == null) { return false; }
 		if (expr.kind == NK_INT_LITERAL) {
+			if (expr.raw != "") {
+				IntegerLiteralInfo info = IntegerLiteral(expr.raw).details();
+				if (info.valid) {
+					outVal.push((long long)info.magnitude);
+					return true;
+				}
+			}
 			outVal.push((long long)expr.valueInt);
 			return true;
 		}
@@ -152,20 +203,18 @@ class SemanticTypeSystem {
 			return true;
 		}
 		if (expr.kind == NK_CHAR_LITERAL) {
-			string raw = expr.valueString;
-			if (raw.length >= 3) {
-				outVal.push((long long)raw.charAt(1));
-				return true;
-			}
-			return false;
+			outVal.push(SemanticTypeSystem.charLiteralConstValue(expr.valueString));
+			return true;
 		}
+		if (expr.kind == NK_COMMA_EXPR) { return false; }
 		if (expr.kind == NK_IDENTIFIER) {
 			string nm = expr.name;
 			if (a.globalVarTypes.has(nm) && a.globalInitializers.has(nm) && !visiting.has(nm)) {
 				Node gtype = a.globalVarTypes.get(nm);
 				if (gtype.isConst && !gtype.isArray && gtype.pointerDepth == 0) {
 					visiting.put(nm, true);
-					bool ok = SemanticTypeSystem.tryEvalConstGenericExpr(a.globalInitializers.get(nm), a, outVal, visiting);
+					bool ok = SemanticTypeSystem.tryEvalConstGenericExprWithError(a.globalInitializers.get(nm), a, outVal, outErr, visiting);
+					visiting.remove(nm);
 					return ok;
 				}
 			}
@@ -179,7 +228,8 @@ class SemanticTypeSystem {
 						Node ev = ed.values().get(ei);
 						if (ev.valueNode != null) {
 							Vector<long long> evOut = [];
-							if (SemanticTypeSystem.tryEvalConstGenericExpr(ev.valueNode, a, evOut, visiting)) {
+							Vector<string> evErr = [];
+							if (SemanticTypeSystem.tryEvalConstGenericExprWithError(ev.valueNode, a, evOut, evErr, visiting) && evOut.length > 0) {
 								curVal = evOut.get(0);
 							}
 						}
@@ -201,7 +251,8 @@ class SemanticTypeSystem {
 					Node ev = ed.values().get(ei);
 					if (ev.valueNode != null) {
 						Vector<long long> evOut = [];
-						if (SemanticTypeSystem.tryEvalConstGenericExpr(ev.valueNode, a, evOut, visiting)) {
+						Vector<string> evErr = [];
+						if (SemanticTypeSystem.tryEvalConstGenericExprWithError(ev.valueNode, a, evOut, evErr, visiting) && evOut.length > 0) {
 							curVal = evOut.get(0);
 						}
 					}
@@ -213,36 +264,55 @@ class SemanticTypeSystem {
 			return false;
 		}
 		if (expr.kind == NK_CAST_EXPR) {
-			return SemanticTypeSystem.tryEvalConstGenericExpr(expr.expr, a, outVal, visiting);
+			return SemanticTypeSystem.tryEvalConstGenericExprWithError(expr.expr, a, outVal, outErr, visiting);
 		}
 		if (expr.kind == NK_UNARY_EXPR) {
 			Vector<long long> sub = [];
-			if (!SemanticTypeSystem.tryEvalConstGenericExpr(expr.operand, a, sub, visiting)) { return false; }
+			if (!SemanticTypeSystem.tryEvalConstGenericExprWithError(expr.operand, a, sub, outErr, visiting)) { return false; }
 			long long v = sub.get(0);
 			if (expr.op == "+") { outVal.push(v); return true; }
 			if (expr.op == "-") { outVal.push(-v); return true; }
 			if (expr.op == "~") { outVal.push(~v); return true; }
 			if (expr.op == "!") { outVal.push(v == 0 ? 1 : 0); return true; }
+			outErr.push("Unsupported unary operator '" + expr.op + "' in constant generic expression");
 			return false;
 		}
 		if (expr.kind == NK_BINARY_EXPR) {
 			Vector<long long> lv = [];
 			Vector<long long> rv = [];
-			if (!SemanticTypeSystem.tryEvalConstGenericExpr(expr.left, a, lv, visiting)) { return false; }
-			if (!SemanticTypeSystem.tryEvalConstGenericExpr(expr.right, a, rv, visiting)) { return false; }
+			if (!SemanticTypeSystem.tryEvalConstGenericExprWithError(expr.left, a, lv, outErr, visiting)) { return false; }
+			if (!SemanticTypeSystem.tryEvalConstGenericExprWithError(expr.right, a, rv, outErr, visiting)) { return false; }
 			long long l = lv.get(0);
 			long long r = rv.get(0);
 			string op = expr.op;
 			if (op == "+") { outVal.push(l + r); return true; }
 			if (op == "-") { outVal.push(l - r); return true; }
 			if (op == "*") { outVal.push(l * r); return true; }
-			if (op == "/") { if (r == 0) { return false; } outVal.push(l / r); return true; }
-			if (op == "%") { if (r == 0) { return false; } outVal.push(l % r); return true; }
+			if (op == "/") {
+				if (r == 0) { outErr.push("Division by zero in constant generic expression"); return false; }
+				if (l == (-9223372036854775807LL - 1) && r == -1) { return false; }
+				outVal.push(l / r);
+				return true;
+			}
+			if (op == "%") {
+				if (r == 0) { outErr.push("Division by zero in constant generic expression"); return false; }
+				if (l == (-9223372036854775807LL - 1) && r == -1) { outVal.push(0); return true; }
+				outVal.push(l % r);
+				return true;
+			}
 			if (op == "&") { outVal.push(l & r); return true; }
 			if (op == "|") { outVal.push(l | r); return true; }
 			if (op == "^") { outVal.push(l ^ r); return true; }
-			if (op == "<<") { if (r < 0 || r >= 64) { return false; } outVal.push(l << r); return true; }
-			if (op == ">>") { if (r < 0 || r >= 64) { return false; } outVal.push(l >> r); return true; }
+			if (op == "<<") {
+				if (r < 0 || r >= 64) { outErr.push("Shift count " + f"{r}" + " out of range in constant generic expression"); return false; }
+				outVal.push(l << r);
+				return true;
+			}
+			if (op == ">>") {
+				if (r < 0 || r >= 64) { outErr.push("Shift count " + f"{r}" + " out of range in constant generic expression"); return false; }
+				outVal.push(l >> r);
+				return true;
+			}
 			if (op == "==") { outVal.push(l == r ? 1 : 0); return true; }
 			if (op == "!=") { outVal.push(l != r ? 1 : 0); return true; }
 			if (op == "<") { outVal.push(l < r ? 1 : 0); return true; }
@@ -251,14 +321,20 @@ class SemanticTypeSystem {
 			if (op == ">=") { outVal.push(l >= r ? 1 : 0); return true; }
 			if (op == "&&") { outVal.push((l != 0 && r != 0) ? 1 : 0); return true; }
 			if (op == "||") { outVal.push((l != 0 || r != 0) ? 1 : 0); return true; }
+			outErr.push("Unsupported operator '" + op + "' in constant generic expression");
 			return false;
 		}
 		if (expr.kind == NK_TERNARY_EXPR) {
 			Vector<long long> cv = [];
-			if (!SemanticTypeSystem.tryEvalConstGenericExpr(expr.condition, a, cv, visiting)) { return false; }
-			return SemanticTypeSystem.tryEvalConstGenericExpr(cv.get(0) != 0 ? expr.trueExpr : expr.falseExpr, a, outVal, visiting);
+			if (!SemanticTypeSystem.tryEvalConstGenericExprWithError(expr.condition, a, cv, outErr, visiting)) { return false; }
+			return SemanticTypeSystem.tryEvalConstGenericExprWithError(cv.get(0) != 0 ? expr.trueExpr : expr.falseExpr, a, outVal, outErr, visiting);
 		}
 		return false;
+	}
+
+	class bool tryEvalConstGenericExpr(Node? expr, Analyzed a, Vector<long long> outVal, Map<string, bool> visiting) {
+		Vector<string> outErr = [];
+		return SemanticTypeSystem.tryEvalConstGenericExprWithError(expr, a, outVal, outErr, visiting);
 	}
 
 	class Node? findValueGenericParam(Node ownerDecl, string paramName) {
@@ -271,57 +347,103 @@ class SemanticTypeSystem {
 		return null;
 	}
 
-	class void normalizeValueGenericArgs(Node? t, Analyzed a, Map<string, bool> unresolved) {
+	class void normalizeValueGenericArgsChecked(Node? t, Analyzed a, Map<string, bool> unresolved, bool reportErrors) {
 		if (t == null || t.genericArgs().length == 0) { return; }
 		Node? ownerDecl = null;
 		if (a.genericClassTable.has(t.base)) { ownerDecl = a.genericClassTable.get(t.base); }
 		else if (a.classTable.has(t.base)) { ownerDecl = a.classTable.get(t.base); }
-		if (ownerDecl == null || ownerDecl.genericValueParams.length == 0) { return; }
-		if (ownerDecl.genericParams().length != t.genericArgs().length) { return; }
+		else if (a.interfaceTable.has(t.base)) { ownerDecl = a.interfaceTable.get(t.base); }
+		if (ownerDecl == null || ownerDecl.genericParams().length != t.genericArgs().length) { return; }
+		if (ownerDecl.genericValueParams.length == 0) {
+			if (reportErrors) {
+				int idx = 0;
+				while (idx < t.genericArgs().length) {
+					Node arg = t.genericArgs().get(idx);
+					if (arg.base == "__const_expr" || arg.genericValue != null || SemanticTypeSystem.isDecimalDigits(arg.base)) {
+						Node site = arg.line > 0 ? arg : t;
+						SemanticTypeSystem.typedefSemanticFail("Generic argument " + Strings.fromInt(idx + 1) + " for '" + t.base + "' must be a type", site);
+					}
+					idx = idx + 1;
+				}
+			}
+			return;
+		}
 		int idx = 0;
 		while (idx < t.genericArgs().length) {
 			string pname = ownerDecl.genericParams().get(idx);
 			Node? gp = SemanticTypeSystem.findValueGenericParam(ownerDecl, pname);
-			if (gp != null && gp.valueType != null) {
-				Node arg = t.genericArgs().get(idx);
-				if (!TypeIdentity.isConstGenericEncoded(arg.base)) {
-					bool hasUnresolved = (arg.genericValue == null && unresolved.has(arg.base)) || (arg.genericValue != null && TypeIdentity.exprReferencesNames(arg.genericValue, unresolved));
-					if (!hasUnresolved) {
-						Vector<long long> valOut = [];
-						Map<string, bool> visiting = {};
-						bool ok = false;
-						if (arg.genericValue != null) {
-							ok = SemanticTypeSystem.tryEvalConstGenericExpr(arg.genericValue, a, valOut, visiting);
-						} else if (SemanticTypeSystem.isDecimalDigits(arg.base)) {
-							valOut.push(SemanticTypeSystem.parseDecimalLong(arg.base));
-							ok = true;
-						} else if (arg.base == "true") {
-							valOut.push(1);
-							ok = true;
-						} else if (arg.base == "false") {
-							valOut.push(0);
-							ok = true;
-						} else {
-							Node idNode = Node();
-							idNode.kind = NK_IDENTIFIER;
-							idNode.name = arg.base;
-							ok = SemanticTypeSystem.tryEvalConstGenericExpr(idNode, a, valOut, visiting);
-						}
-						if (ok && valOut.length > 0) {
-							Node? vt = SemanticTypeSystem.resolveTypedefType(gp.valueType, a.typedefTable);
-							string vbase = vt != null ? vt.base : gp.valueType.base;
-							bool isEnum = a.enumTable.has(vbase);
-							Node encoded = SemanticTypeSystem.primitive(TypeIdentity.encodeConstGenericBase(vbase, valOut.get(0), isEnum));
-							encoded.line = arg.line;
-							encoded.col = arg.col;
-							t.genericArgsMut().set(idx, encoded);
-						}
-					}
+			Node arg = t.genericArgs().get(idx);
+			Node site = arg.line > 0 ? arg : t;
+			if (gp == null || gp.valueType == null) {
+				if (reportErrors && (arg.base == "__const_expr" || arg.genericValue != null || SemanticTypeSystem.isDecimalDigits(arg.base) || TypeIdentity.isConstGenericEncoded(arg.base))) {
+					SemanticTypeSystem.typedefSemanticFail("Generic argument " + Strings.fromInt(idx + 1) + " for '" + t.base + "' must be a type", site);
 				}
+				idx = idx + 1;
+				continue;
+			}
+			if (TypeIdentity.isConstGenericEncoded(arg.base)) {
+				idx = idx + 1;
+				continue;
+			}
+			if (arg.pointerDepth > 0 || arg.isArray || arg.isNullable || arg.genericArgs().length > 0) {
+				if (reportErrors) {
+					SemanticTypeSystem.typedefSemanticFail("Generic argument " + Strings.fromInt(idx + 1) + " for '" + t.base + "' must be a constant value", site);
+				}
+				idx = idx + 1;
+				continue;
+			}
+			bool hasUnresolved = (arg.genericValue == null && unresolved.has(arg.base)) || (arg.genericValue != null && TypeIdentity.exprReferencesNames(arg.genericValue, unresolved));
+			if (!hasUnresolved) {
+				Vector<long long> valOut = [];
+				Vector<string> errOut = [];
+				Map<string, bool> visiting = {};
+				bool ok = false;
+				if (arg.genericValue != null) {
+					ok = SemanticTypeSystem.tryEvalConstGenericExprWithError(arg.genericValue, a, valOut, errOut, visiting);
+				} else if (SemanticTypeSystem.isDecimalDigits(arg.base)) {
+					valOut.push(SemanticTypeSystem.parseDecimalLong(arg.base));
+					ok = true;
+				} else if (arg.base == "true") {
+					valOut.push(1);
+					ok = true;
+				} else if (arg.base == "false") {
+					valOut.push(0);
+					ok = true;
+				} else {
+					Node idNode = Node();
+					idNode.kind = NK_IDENTIFIER;
+					idNode.name = arg.base;
+					ok = SemanticTypeSystem.tryEvalConstGenericExprWithError(idNode, a, valOut, errOut, visiting);
+				}
+				if (!ok || errOut.length > 0 || valOut.length == 0) {
+					if (reportErrors) {
+						string message = errOut.length > 0 ? errOut.get(0) : (arg.genericValue != null ? "Generic argument " + Strings.fromInt(idx + 1) + " for '" + t.base + "' must be a compile-time constant expression" : "Generic argument " + Strings.fromInt(idx + 1) + " for '" + t.base + "' must be a compile-time constant value");
+						SemanticTypeSystem.typedefSemanticFail(message, site);
+					}
+					idx = idx + 1;
+					continue;
+				}
+				Node? vt = SemanticTypeSystem.resolveTypedefType(gp.valueType, a.typedefTable);
+				string vbase = vt != null ? vt.base : gp.valueType.base;
+				long long val = valOut.get(0);
+				if (!SemanticTypeSystem.valueGenericInRange(vbase, val, a)) {
+					if (reportErrors) {
+						SemanticTypeSystem.typedefSemanticFail("Constant generic value " + f"{val}" + " is out of range for '" + vbase + "'", site);
+					}
+					idx = idx + 1;
+					continue;
+				}
+				bool isEnum = a.enumTable.has(vbase);
+				Node encoded = SemanticTypeSystem.primitive(TypeIdentity.encodeConstGenericBase(vbase, val, isEnum));
+				encoded.line = arg.line;
+				encoded.col = arg.col;
+				t.genericArgsMut().set(idx, encoded);
 			}
 			idx = idx + 1;
 		}
 	}
+
+	class void normalizeValueGenericArgs(Node? t, Analyzed a, Map<string, bool> unresolved) { SemanticTypeSystem.normalizeValueGenericArgsChecked(t, a, unresolved, false); }
 
 	class void upgradeTypeGenericArgs(Node? t, Analyzed a, Map<string, bool> unresolved) {
 		if (t == null) { return; }
@@ -1318,6 +1440,90 @@ class SemanticTypeSystem {
 
 	class bool genericSubstitutionReferenceShape(Node typeExpr, Analyzed analyzed) { return TypeComposition.resolvedReferenceShape(typeExpr) || analyzed.isClass(typeExpr.base) || analyzed.isGenericClass(typeExpr.base) || analyzed.isInterface(typeExpr.base); }
 
+	class Node substituteConstGenericExpr(Node expr, Map<string, long long> valueEnv) {
+		if (valueEnv.length == 0) { return expr; }
+		if (expr.kind == NK_IDENTIFIER) {
+			if (valueEnv.has(expr.name)) {
+				long long val = valueEnv.get(expr.name);
+				if (val < 0) {
+					unsigned long long mag = (unsigned long long)(-(val + 1)) + 1ULL;
+					Node lit = Node();
+					lit.kind = NK_INT_LITERAL;
+					lit.valueInt = (int)mag;
+					lit.raw = f"{mag}";
+					lit.line = expr.line;
+					lit.col = expr.col;
+					Node neg = Node();
+					neg.kind = NK_UNARY_EXPR;
+					neg.op = "-";
+					neg.operand = lit;
+					neg.prefix = true;
+					neg.line = expr.line;
+					neg.col = expr.col;
+					return neg;
+				}
+				Node lit = Node();
+				lit.kind = NK_INT_LITERAL;
+				lit.valueInt = (int)val;
+				lit.raw = f"{val}";
+				lit.line = expr.line;
+				lit.col = expr.col;
+				return lit;
+			}
+			return expr;
+		}
+		if (expr.kind == NK_UNARY_EXPR && expr.operand != null) {
+			Node copy = Node();
+			copy.kind = NK_UNARY_EXPR;
+			copy.op = expr.op;
+			copy.operand = SemanticTypeSystem.substituteConstGenericExpr(expr.operand, valueEnv);
+			copy.prefix = expr.prefix;
+			copy.line = expr.line;
+			copy.col = expr.col;
+			return copy;
+		}
+		if (expr.kind == NK_BINARY_EXPR && expr.left != null && expr.right != null) {
+			Node copy = Node();
+			copy.kind = NK_BINARY_EXPR;
+			copy.left = SemanticTypeSystem.substituteConstGenericExpr(expr.left, valueEnv);
+			copy.op = expr.op;
+			copy.right = SemanticTypeSystem.substituteConstGenericExpr(expr.right, valueEnv);
+			copy.line = expr.line;
+			copy.col = expr.col;
+			return copy;
+		}
+		if (expr.kind == NK_TERNARY_EXPR && expr.condition != null && expr.trueExpr != null && expr.falseExpr != null) {
+			Node copy = Node();
+			copy.kind = NK_TERNARY_EXPR;
+			copy.condition = SemanticTypeSystem.substituteConstGenericExpr(expr.condition, valueEnv);
+			copy.trueExpr = SemanticTypeSystem.substituteConstGenericExpr(expr.trueExpr, valueEnv);
+			copy.falseExpr = SemanticTypeSystem.substituteConstGenericExpr(expr.falseExpr, valueEnv);
+			copy.line = expr.line;
+			copy.col = expr.col;
+			return copy;
+		}
+		if (expr.kind == NK_CAST_EXPR && expr.expr != null) {
+			Node copy = Node();
+			copy.kind = NK_CAST_EXPR;
+			copy.targetType = expr.targetType;
+			copy.expr = SemanticTypeSystem.substituteConstGenericExpr(expr.expr, valueEnv);
+			copy.line = expr.line;
+			copy.col = expr.col;
+			return copy;
+		}
+		if (expr.kind == NK_COMMA_EXPR) {
+			Node copy = Node();
+			copy.kind = NK_COMMA_EXPR;
+			for part in expr.elements() {
+				copy.elementsMut().push(SemanticTypeSystem.substituteConstGenericExpr(part, valueEnv));
+			}
+			copy.line = expr.line;
+			copy.col = expr.col;
+			return copy;
+		}
+		return expr;
+	}
+
 	class Node resolveGenericType(Node? typeExpr, Map<string, Node> substitutions, Analyzed analyzed) {
 		if (typeExpr == null) {
 			return SemanticTypeSystem.primitive("void");
@@ -1331,6 +1537,21 @@ class SemanticTypeSystem {
 				TypeIdentity.fail("nested array composition for type parameter '" + typeExpr.base + "' is not supported");
 			}
 			return TypeComposition.compose(typeExpr, resolved, SemanticTypeSystem.genericSubstitutionReferenceShape(referenceShape, analyzed));
+		}
+		if (typeExpr.genericValue != null) {
+			Map<string, long long> valueEnv = {};
+			for pname in substitutions.keys() {
+				Vector<long long> decoded = [];
+				if (TypeIdentity.decodeConstGenericValue(substitutions.get(pname).base, decoded) && decoded.length > 0) {
+					valueEnv.put(pname, decoded.get(0));
+				}
+			}
+			if (valueEnv.length > 0) {
+				Node copy = TypeShape.clone(typeExpr);
+				copy.genericValue = SemanticTypeSystem.substituteConstGenericExpr(typeExpr.genericValue, valueEnv);
+				return copy;
+			}
+			return typeExpr;
 		}
 		if (typeExpr.genericArgs().length > 0) {
 			Node result = Node();
