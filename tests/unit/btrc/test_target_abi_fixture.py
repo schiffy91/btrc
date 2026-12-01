@@ -52,6 +52,7 @@ BOUNDS = {
     "windows-sdk": "runner-bound",
     "zig-mingw": "zig-bound",
     "none": "zig-bound",
+    "emscripten": "Emscripten-bound",
 }
 # The Stage 25 executor capability each mobile or Windows row runs under.
 EXECUTORS = {"windows": "windows-native", "ios": "ios-simulator", "android": "android-emulator"}
@@ -78,6 +79,8 @@ def _reader_arguments(row: GeneratedTargetRow, sysroot: Path) -> list[str]:
         arguments += ["-isystem", str(sysroot / "usr" / "include")]
     elif row.operating_system == "windows":
         arguments += ["-isystem", str(sysroot / "include" / "any-windows-any")]
+    elif row.sysroot_kind == "emscripten":
+        arguments += ["-isystem", str(sysroot / "include")]
     return arguments
 
 

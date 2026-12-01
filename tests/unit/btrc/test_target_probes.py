@@ -19,8 +19,9 @@ from src.compiler.python.abi.generated import TARGET_ROWS
 
 REPO = Path(__file__).resolve().parents[3]
 CORE = REPO / "src/runtime/core/core.c"
-PLATFORM_CODES = {"macos": 1, "linux": 2, "windows": 3, "ios": 4, "android": 5}
-ARCHITECTURE_CODES = {"x86_64": 1, "aarch64": 2}
+# Web/wasm32 are not native OS/CPU compiler hosts, so the runtime probes report 0 (other).
+PLATFORM_CODES = {"macos": 1, "linux": 2, "windows": 3, "ios": 4, "android": 5, "web": 0}
+ARCHITECTURE_CODES = {"x86_64": 1, "aarch64": 2, "wasm32": 0}
 
 
 def _helper(name: str) -> str:

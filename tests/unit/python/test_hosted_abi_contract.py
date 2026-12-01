@@ -761,6 +761,7 @@ TARGET_LABELS = (
     "linux-x86_64",
     "macos-aarch64",
     "macos-x86_64",
+    "web-wasm32",
     "windows-aarch64",
     "windows-aarch64-msvc",
     "windows-x86_64",
@@ -1061,6 +1062,7 @@ def test_target_spec_loads_and_satisfies_the_generator_rules() -> None:
     assert {"__CHAR_BIT__", "__STDC_VERSION__", "__BYTE_ORDER__"} <= {macro.name for macro in targets.predefined_macros}
     assert dict(targets.architecture_aliases) == {"arm64": "aarch64", "x64": "x86_64"}
     assert dict(targets.default_environments) == {"linux": "gnu", "windows": "gnu"}
+    assert dict(targets.label_aliases) == {"wasm32-web": "web-wasm32"}
     assert [target.label for target in targets.targets if target.compiler_host] == [
         "linux-aarch64",
         "linux-x86_64",
@@ -1092,6 +1094,7 @@ def test_generated_target_rows_equal_the_spec() -> None:
     assert [row.label for row in generated_abi.TARGET_ROWS] == sorted(TARGET_LABELS)
     assert dict(generated_abi.TARGET_ARCHITECTURE_ALIASES) == dict(targets.architecture_aliases)
     assert dict(generated_abi.TARGET_DEFAULT_ENVIRONMENTS) == dict(targets.default_environments)
+    assert dict(generated_abi.TARGET_LABEL_ALIASES) == dict(targets.label_aliases)
     assert generated_abi.TARGET_ENVIRONMENTS == ("", "gnu", "msvc", "simulator")
     with pytest.raises(TypeError):
         generated_abi.TARGET_ARCHITECTURE_ALIASES["amd64"] = "x86_64"  # type: ignore[index]
@@ -1237,8 +1240,8 @@ def test_target_union_merges_targets_and_names_a_disagreement() -> None:
 
 # Every OS-ARCH pair either compiler might be asked for: the spec's rows and
 # near misses on each axis.
-_CANDIDATE_OPERATING_SYSTEMS = ("linux", "macos", "windows", "ios", "android")
-_CANDIDATE_ARCHITECTURES = ("x86_64", "aarch64", "riscv64")
+_CANDIDATE_OPERATING_SYSTEMS = ("linux", "macos", "windows", "ios", "android", "web")
+_CANDIDATE_ARCHITECTURES = ("x86_64", "aarch64", "wasm32", "riscv64")
 
 
 def _two_part_labels() -> set[str]:

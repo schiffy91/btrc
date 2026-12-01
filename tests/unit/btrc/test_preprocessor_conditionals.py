@@ -407,6 +407,7 @@ SELECTED_BRANCH = {
     "macos": ("stdlib.h", "2"),
     "ios": ("stdlib.h", "2"),
     "windows": ("string.h", "3"),
+    "web": ("string.h", "3"),
 }
 
 

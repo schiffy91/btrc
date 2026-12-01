@@ -1,7 +1,7 @@
 """One accepted target set, one message and one host inference in both compilers.
 
-platform-target-contract.md §1.4-§1.7 and §1.11: both compilers accept the 11
-canonical labels and their 19 alias spellings, reject everything else with the
+platform-target-contract.md §1.4-§1.7 and §1.11: both compilers accept the 12
+canonical labels and their 20 alias spellings, reject everything else with the
 same message at the same point (after argument errors, before any input is
 read), and infer the same host row from the same normalized tokens.
 """
@@ -45,20 +45,22 @@ LABELS = (
     "linux-x86_64",
     "macos-aarch64",
     "macos-x86_64",
+    "web-wasm32",
     "windows-aarch64",
     "windows-aarch64-msvc",
     "windows-x86_64",
 )
 UNSUPPORTED = (
     "unsupported target '{raw}'; expected one of android-aarch64, android-x86_64, ios-aarch64, "
-    "ios-aarch64-simulator, linux-aarch64, linux-x86_64, macos-aarch64, macos-x86_64, windows-aarch64, "
-    "windows-aarch64-msvc, windows-x86_64"
+    "ios-aarch64-simulator, linux-aarch64, linux-x86_64, macos-aarch64, macos-x86_64, web-wasm32, "
+    "windows-aarch64, windows-aarch64-msvc, windows-x86_64"
 )
 UNKNOWN_HOST = "cannot infer a supported target from this host; pass --target"
 REPEATED = "--target may be specified only once"
 
-# §1.5: the 11 labels, then x64/arm64 on each row (11), -gnu on the four
-# linux and windows-gnu rows (4), and both forms together there (4).
+# §1.5: the 12 labels, then x64/arm64 on each row (11), -gnu on the four
+# linux and windows-gnu rows (4), both forms together there (4), and the
+# whole-label aliases (1).
 ACCEPTED = {
     **{label: label for label in LABELS},
     "android-arm64": "android-aarch64",
@@ -80,6 +82,7 @@ ACCEPTED = {
     "linux-x64-gnu": "linux-x86_64",
     "windows-arm64-gnu": "windows-aarch64",
     "windows-x64-gnu": "windows-x86_64",
+    "wasm32-web": "web-wasm32",
 }
 REJECTED = (
     "linux-x86",
@@ -127,6 +130,7 @@ SLICE_ROWS = {
     "ios-simulator": ("ios-aarch64-simulator",),
     "android-arm64": ("android-aarch64",),
     "android-x86_64": ("android-x86_64",),
+    "web-wasm32": ("web-wasm32",),
 }
 
 
@@ -176,8 +180,8 @@ def _driver(driver: Path, *arguments: str) -> list[str]:
 # -- the accepted set and the message ---------------------------------------
 
 
-def test_the_accepted_set_is_the_rows_and_their_thirty_spellings() -> None:
-    assert len(ACCEPTED) == 30
+def test_the_accepted_set_is_the_rows_and_their_thirty_two_spellings() -> None:
+    assert len(ACCEPTED) == 32
     assert TargetRepository.labels() == LABELS == tuple(sorted(row.label for row in TARGET_ROWS))
     assert Compiler.target_labels() == LABELS
     assert set(ACCEPTED.values()) == set(LABELS)
@@ -368,6 +372,7 @@ def test_slices_map_to_rows() -> None:
         "ios-simulator": "ios",
         "android-arm64": "android",
         "android-x86_64": "android",
+        "web-wasm32": "web",
     }
     assert set(SLICE_ROWS) == set(slice_platforms)
     named = set()
@@ -388,7 +393,7 @@ def test_only_compiler_host_rows_reach_the_release_catalog() -> None:
         assert catalog.spec(name).machine
     # Release names spell no environment, so the MSVC row shares windows-arm64.
     others = {TargetCatalog.release_name(row) for row in TARGET_ROWS if not row.compiler_host} - names
-    assert others == {"android-arm64", "android-x64", "ios-arm64"}
+    assert others == {"android-arm64", "android-x64", "ios-arm64", "web-wasm32"}
     for name in others:
         with pytest.raises(ValueError, match="unsupported bundle target"):
             catalog.spec(name)

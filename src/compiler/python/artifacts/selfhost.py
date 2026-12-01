@@ -644,9 +644,30 @@ class SelfhostBundlePublisher:
 
 FORMAT_VERSION = 1
 MAX_ARCHIVE_EPOCH = 0xFFFFFFFF
-# The stdlib package graph ships its lock beside the group manifests.
+# The stdlib package graph ships its lock beside the group manifests, along
+# with native platform extension assets (for example Apple FSKit plist,
+# entitlements, Swift, and build script files).
 RUNTIME_SUFFIXES = frozenset(
-    {".btrc", ".c", ".cc", ".cpp", ".cxx", ".h", ".java", ".lock", ".m", ".md", ".mm", ".symbols", ".toml", ".txt"}
+    {
+        ".btrc",
+        ".c",
+        ".cc",
+        ".cpp",
+        ".cxx",
+        ".entitlements",
+        ".h",
+        ".java",
+        ".lock",
+        ".m",
+        ".md",
+        ".mm",
+        ".plist",
+        ".sh",
+        ".swift",
+        ".symbols",
+        ".toml",
+        ".txt",
+    }
 )
 EXCLUDED_DIRECTORIES = frozenset({"__pycache__", "build", ".cache"})
 TARGET_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")

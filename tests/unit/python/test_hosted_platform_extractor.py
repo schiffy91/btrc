@@ -19,6 +19,7 @@ from src.compiler.python.ir.lowering import translation_unit
 from src.runtime.link_plan.hosted_platform import (
     CONSERVATIVE_SOURCE,
     DEFAULT_LABELS,
+    EMSCRIPTEN_LABELS,
     KINDS,
     PROBE_HEADERS,
     PROLOGUE_DEFINES,
@@ -483,16 +484,22 @@ def test_xcrun_rows_use_the_sdk_path(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 
 def test_the_msvc_row_cannot_be_extracted_directly(tmp_path: Path) -> None:
+    extractor = fixture_extractor(tmp_path, clang="/toolchain/clang")
     with pytest.raises(HostedPlatformError, match="windows-sdk"):
-        fixture_extractor(tmp_path, clang="/toolchain/clang").plan(ROWS["windows-aarch64-msvc"])
+        extractor.plan(ROWS["windows-aarch64-msvc"])
+    with pytest.raises(HostedPlatformError, match="emscripten"):
+        extractor.plan(ROWS["web-wasm32"])
     with pytest.raises(HostedPlatformError, match="unknown target"):
         fixture_extractor(tmp_path).row("linux-x86")
 
 
 def test_every_row_is_in_exactly_one_extraction_set() -> None:
-    assert sorted(DEFAULT_LABELS + XCRUN_LABELS) == sorted(ROWS)
+    all_labels = (*DEFAULT_LABELS, *XCRUN_LABELS, *EMSCRIPTEN_LABELS)
+    assert len(all_labels) == len(set(all_labels))
+    assert sorted(all_labels) == sorted(ROWS)
     assert {ROWS[label].sysroot_kind for label in XCRUN_LABELS} == {"xcrun"}
-    assert "xcrun" not in {ROWS[label].sysroot_kind for label in DEFAULT_LABELS}
+    assert {ROWS[label].sysroot_kind for label in EMSCRIPTEN_LABELS} == {"emscripten"}
+    assert not {"xcrun", "emscripten"} & {ROWS[label].sysroot_kind for label in DEFAULT_LABELS}
 
 
 def test_conservative_msvc_refuses_whatever_the_msvc_toolchain_may_lack(tmp_path: Path) -> None:

@@ -329,6 +329,8 @@ DEFAULT_LABELS = (
     "android-x86_64",
 )
 XCRUN_LABELS = ("macos-x86_64", "macos-aarch64", "ios-aarch64", "ios-aarch64-simulator")
+# Emscripten rows are maintained pending dedicated emsdk extraction.
+EMSCRIPTEN_LABELS = ("web-wasm32",)
 
 _LINEMARKER = re.compile(r'^#\s*(?:line\s+)?\d+\s+"((?:[^"\\]|\\.)*)"')
 _DEFINE = re.compile(r"^#\s*define\s+([A-Za-z_]\w*)")

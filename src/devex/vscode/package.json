@@ -218,6 +218,7 @@
             "linux-x86_64",
             "macos-aarch64",
             "macos-x86_64",
+            "web-wasm32",
             "windows-aarch64",
             "windows-aarch64-msvc",
             "windows-x86_64"
@@ -232,6 +233,7 @@
             "The linux-x86_64 target row.",
             "The macos-aarch64 target row.",
             "The macos-x86_64 target row.",
+            "The web-wasm32 target row.",
             "The windows-aarch64 target row.",
             "The windows-aarch64-msvc target row.",
             "The windows-x86_64 target row."

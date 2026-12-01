@@ -70,6 +70,8 @@ IOS_SDK = "iphoneos"
 APPLE_TARGET_NAME = re.compile(r"TARGET_(?:OS_[A-Z0-9_]+|IPHONE_SIMULATOR)\Z")
 # Predefined by clang on Apple targets but never by GCC.
 CLANG_ONLY = frozenset({"__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__"})
+# Predefined by btrc itself rather than by clang's built-in target table.
+BTRC_ONLY = frozenset({"BTRC_PLATFORM_WEB"})
 
 _DEFINE = re.compile(r"#define ([A-Za-z_][A-Za-z0-9_]*) (.*)\Z")
 _INTEGER = re.compile(r"([0-9]+)[uUlL]*\Z")
@@ -202,7 +204,7 @@ def test_apple_toolchain_uses_selected_xcode_when_shell_points_to_nix(monkeypatc
 
 
 def test_every_spec_row_has_a_clang_triple() -> None:
-    assert len(TARGET_ROWS) == 11
+    assert len(TARGET_ROWS) == 12
     for row in TARGET_ROWS:
         assert row.target_arguments == (f"--target={row.triple}",), row.label
 
@@ -216,7 +218,15 @@ def test_clang_defines_exactly_the_selected_table_rows(label: str) -> None:
     clang = _unwrapped_clang()
     if clang is None:
         pytest.skip("requires clang to dump each target's predefined macros")
-    _assert_agrees(label, _predefines([clang, *_row(label).target_arguments]))
+    row = _row(label)
+    predefined = _predefines([clang, *row.target_arguments])
+    _assert_agrees(label, predefined, _checked_names() - BTRC_ONLY)
+    assert not BTRC_ONLY & predefined.keys()
+    selected = _selected(label)
+    if row.operating_system == "web":
+        assert selected["BTRC_PLATFORM_WEB"] == 1
+    else:
+        assert "BTRC_PLATFORM_WEB" not in selected
 
 
 @pytest.mark.parametrize("label", tuple(row.label for row in TARGET_ROWS))

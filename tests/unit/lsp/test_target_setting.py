@@ -38,7 +38,7 @@ INVALID_LABEL = "windows-x86_64-msvc"
 INVALID_MESSAGE = (
     "unsupported target 'windows-x86_64-msvc'; expected one of android-aarch64, android-x86_64, "
     "ios-aarch64, ios-aarch64-simulator, linux-aarch64, linux-x86_64, macos-aarch64, macos-x86_64, "
-    "windows-aarch64, windows-aarch64-msvc, windows-x86_64"
+    "web-wasm32, windows-aarch64, windows-aarch64-msvc, windows-x86_64"
 )
 
 
