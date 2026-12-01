@@ -446,6 +446,16 @@
       "note": "The Android rows compile with the NDK's clang, which the default dev shell does not carry: nix develop .#platforms pins NDK 29.0.14206865 (Stage 23). TargetToolchain finds it through ANDROID_NDK_HOME or ANDROID_HOME/ndk/29.0.14206865 and otherwise refuses the row, never building it with the host compiler (platform-target-contract.md section 7.1: android is NDK-bound)."
     },
     {
+      "id": "target-abi-emscripten-bound",
+      "files": [
+        "tests/unit/btrc/test_target_abi_fixture.py"
+      ],
+      "reason": "^web-wasm32 is Emscripten-bound: no toolchain for web-wasm32: ",
+      "category": "platform",
+      "covered_by": [],
+      "note": "The web-wasm32 row compiles with Emscripten's emcc, which the hosted macOS runner does not carry. TargetToolchain finds it via PATH, EMSDK or EMSCRIPTEN and otherwise refuses the row."
+    },
+    {
       "id": "target-abi-msvc-runner-bound",
       "files": [
         "tests/unit/btrc/test_target_abi_fixture.py"

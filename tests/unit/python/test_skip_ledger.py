@@ -631,6 +631,7 @@ def test_the_linux_manifest_names_coverage_for_every_tool_the_mac_alone_has():
         "apple-target-macro-oracle",
         "linux-tray-session-bus",
         "target-abi-ndk-bound",
+        "target-abi-emscripten-bound",
         "target-abi-msvc-runner-bound",
         "target-abi-stage25-host-lane",
     }
@@ -1763,3 +1764,9 @@ def test_section_9_7_gpu_skip_rules_cover_the_right_runners_and_never_admit_spir
     for runner in ("linux", "linux-devcontainer", "windows"):
         rule = manifests[runner].classify(ios_node, ios_reason)
         assert rule is not None and rule.id == "target-abi-mac-bound", runner
+
+    web_node = "tests/unit/btrc/test_target_abi_fixture.py::test_target_abi_fixture_compiles_for_every_available_target[python-web-wasm32]"
+    web_reason = "web-wasm32 is Emscripten-bound: no toolchain for web-wasm32: emcc is not on PATH"
+    for runner in ("macos", "macos-hosted", "linux", "linux-devcontainer", "windows"):
+        rule = manifests[runner].classify(web_node, web_reason)
+        assert rule is not None and rule.id == "target-abi-emscripten-bound", runner

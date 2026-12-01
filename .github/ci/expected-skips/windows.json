@@ -269,6 +269,22 @@
       "note": "The Android rows compile with the NDK's clang, which hosted Windows runners do not carry."
     },
     {
+      "id": "target-abi-emscripten-bound",
+      "files": [
+        "tests/unit/btrc/test_target_abi_fixture.py"
+      ],
+      "reason": "^web-wasm32 is Emscripten-bound: no toolchain for web-wasm32: ",
+      "category": "missing-sdk",
+      "gating": {
+        "env": [
+          "EMSDK",
+          "EMSCRIPTEN"
+        ]
+      },
+      "covered_by": [],
+      "note": "The web-wasm32 row compiles with Emscripten's emcc, which hosted Windows runners do not carry."
+    },
+    {
       "id": "target-abi-mac-bound",
       "files": [
         "tests/unit/btrc/test_target_abi_fixture.py",

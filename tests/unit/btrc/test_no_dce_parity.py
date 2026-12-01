@@ -155,7 +155,7 @@ ANDROID_POSIX_STUBS = {
     "dirent.h": "typedef struct DIR DIR;\nstruct dirent { char d_name[256]; };\n",
     "errno.h": (
         "extern int errno;\n"
-        "#define EINTR 4\n#define EAGAIN 11\n#define EWOULDBLOCK 11\n"
+        "#define EINTR 4\n#define EAGAIN 11\n#define EWOULDBLOCK 11\n#define EBUSY 16\n"
         "#define EPIPE 32\n#define ERANGE 34\n#define ENOENT 2\n#define EEXIST 17\n"
         "#define ECONNABORTED 103\n#define ETIMEDOUT 110\n#define EINPROGRESS 115\n"
     ),
@@ -165,6 +165,7 @@ ANDROID_POSIX_STUBS = {
         "#define O_RDONLY 0\n#define O_WRONLY 1\n#define O_CREAT 0100\n"
         "#define O_EXCL 0200\n#define O_APPEND 02000\n#define O_NOFOLLOW 0400000\n"
         "#define O_CLOEXEC 02000000\n#define O_PATH 010000000\n"
+        "#define AT_REMOVEDIR 0x200\n"
         "int fcntl(int fd, int cmd, ...);\n"
         "int open(const char *pathname, int flags, ...);\n"
     ),
@@ -234,6 +235,7 @@ ANDROID_POSIX_STUBS = {
     "stdlib.h": (
         "#include <stddef.h>\n"
         "void *malloc(size_t size);\n"
+        "void *calloc(size_t nmemb, size_t size);\n"
         "void *realloc(void *ptr, size_t size);\n"
         "void free(void *ptr);\n"
         "char *realpath(const char *path, char *resolved_path);\n"
@@ -249,7 +251,9 @@ ANDROID_POSIX_STUBS = {
     ),
     "sys/resource.h": (
         "#define RLIMIT_CORE 4\n"
+        "#define RLIMIT_NOFILE 7\n"
         "struct rlimit { unsigned long long rlim_cur; unsigned long long rlim_max; };\n"
+        "int getrlimit(int resource, struct rlimit *rlim);\n"
         "int setrlimit(int resource, const struct rlimit *rlim);\n"
     ),
     "sys/socket.h": (
@@ -321,6 +325,7 @@ ANDROID_POSIX_STUBS = {
         "int fsync(int fd);\n"
         "int isatty(int fd);\n"
         "int unlink(const char *pathname);\n"
+        "int unlinkat(int dirfd, const char *pathname, int flags);\n"
         "int getpid(void);\n"
         "uid_t getuid(void);\n"
         "uid_t geteuid(void);\n"
