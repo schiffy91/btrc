@@ -948,8 +948,8 @@ class TargetToolchain:
         self,
         row: GeneratedTargetRow,
         *,
-        cc: str | Sequence[str] = "cc",
-        cxx: str | Sequence[str] = "c++",
+        cc: str | Sequence[str] | None = None,
+        cxx: str | Sequence[str] | None = None,
         runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
         environment: Mapping[str, str] | None = None,
     ) -> None:
@@ -958,12 +958,18 @@ class TargetToolchain:
         self._runner = runner
         self._environment = dict(os.environ if environment is None else environment)
         self._sysroot: object = self._UNRESOLVED
+        self._gnu_gcc_cache: dict[str, bool] = {}
         # Arguments after each unit's language and standard, also used to link.
         self.arguments: list[str] = []
         # Arguments only btrc-generated C units receive.
         self.generated_arguments: list[str] = []
         if self.host:
-            self.drivers = {"cc": self._driver(cc, "C compiler"), "cxx": self._driver(cxx, "C++ compiler")}
+            resolved_cc = self.default_host_driver("cc", self._environment) if cc is None else cc
+            resolved_cxx = self.default_host_driver("cxx", self._environment) if cxx is None else cxx
+            self.drivers = {
+                "cc": self._driver(resolved_cc, "C compiler"),
+                "cxx": self._driver(resolved_cxx, "C++ compiler"),
+            }
         elif row.sysroot_kind == "windows-sdk":
             self.drivers = self._windows_sdk_drivers()
             self.arguments = list(row.target_arguments)
@@ -1010,6 +1016,82 @@ class TargetToolchain:
             PlanJson.text(argument, context)
         return [self._executable(arguments[0], context), *arguments[1:]]
 
+    @classmethod
+    def default_host_driver(cls, kind: str, environment: Mapping[str, str] | None = None) -> str | list[str]:
+        """Default host C or C++ driver when the caller omits cc/cxx.
+
+        Honors CC/CXX from the environment when set; otherwise prefers
+        clang/clang++ on Darwin (matching Apple SDK, Objective-C and native
+        TLS requirements) before falling back to cc/c++.
+        """
+        env = os.environ if environment is None else environment
+        configured = env.get("CC" if kind == "cc" else "CXX", "").strip()
+        if configured:
+            parts = shlex.split(configured)
+            if parts:
+                return parts
+        if sys.platform == "darwin":
+            preferred = "clang" if kind == "cc" else "clang++"
+            if shutil.which(preferred):
+                return preferred
+        return "cc" if kind == "cc" else "c++"
+
+    def _is_gnu_gcc(self, executable: str) -> bool:
+        cached = self._gnu_gcc_cache.get(executable)
+        if cached is not None:
+            return cached
+        is_gcc = False
+        try:
+            completed = self._runner(
+                [executable, "--version"],
+                capture_output=True,
+                text=True,
+                check=False,
+                shell=False,
+                env=self._environment,
+                timeout=30,
+            )
+            if completed.returncode == 0:
+                banner = f"{completed.stdout}\n{completed.stderr}".lower()
+                is_gcc = "clang" not in banner and ("gcc" in banner or "free software foundation" in banner)
+        except OSError, subprocess.TimeoutExpired:
+            is_gcc = False
+        self._gnu_gcc_cache[executable] = is_gcc
+        return is_gcc
+
+    def _objc_clang_driver(self, language: str) -> list[str]:
+        name = "clang++" if language == "objective-c++" else "clang"
+        env_key = "CXX" if language == "objective-c++" else "CC"
+        configured = self._environment.get(env_key, "").strip()
+        if configured:
+            parts = shlex.split(configured)
+            if parts:
+                resolved = shutil.which(parts[0])
+                if resolved is not None and not self._is_gnu_gcc(resolved):
+                    return [resolved, *parts[1:]]
+        for candidate in (name, f"/usr/bin/{name}"):
+            resolved = shutil.which(candidate)
+            if resolved is not None and not self._is_gnu_gcc(resolved):
+                return [resolved]
+        raise NativePlanError(f"{language} compiler requires clang on macOS, but {name} is unavailable")
+
+    def driver_for(self, language: str) -> list[str]:
+        """The compiler driver for one source language.
+
+        C and C++ always keep the row's configured drivers. On a macOS host,
+        Objective-C and Objective-C++ require Clang (Apple SDK headers and ARC
+        fail under GNU GCC), so a GNU GCC host driver falls back to Clang.
+        """
+        driver = self.drivers[SOURCE_DRIVERS[language]]
+        if (
+            self.host
+            and self.row.operating_system == "macos"
+            and language in {"objective-c", "objective-c++"}
+            and self._is_gnu_gcc(driver[0])
+        ):
+            return self._objc_clang_driver(language)
+        return driver
+
     def runtime_libraries(self) -> list[str]:
         """The libraries every btrc program links: libm, and threads off Windows."""
         if self.row.sysroot_kind == "windows-sdk":
@@ -1028,7 +1110,7 @@ class TargetToolchain:
     ) -> list[str]:
         """One compile-only command for this row, as the builder spells it."""
         return [
-            *self.drivers[SOURCE_DRIVERS[language]],
+            *self.driver_for(language),
             *SOURCE_LANGUAGE_ARGUMENTS[language],
             f"-std={standard}",
             *self.arguments,
@@ -1592,8 +1674,8 @@ class NativePlanBuilder:
         plan_path: Path,
         generated_c: Path,
         output: Path,
-        cc: str | Sequence[str] = "cc",
-        cxx: str | Sequence[str] = "c++",
+        cc: str | Sequence[str] | None = None,
+        cxx: str | Sequence[str] | None = None,
         pkg_config: str = "pkg-config",
         optimization: int = 2,
         jobs: int | None = None,
@@ -1653,8 +1735,8 @@ class NativePlanBuilder:
         shared: bool = False,
         install_name: str | None = None,
         ar: str = "ar",
-        cc: str | Sequence[str] = "cc",
-        cxx: str | Sequence[str] = "c++",
+        cc: str | Sequence[str] | None = None,
+        cxx: str | Sequence[str] | None = None,
         pkg_config: str = "pkg-config",
         optimization: int = 2,
         jobs: int | None = None,
@@ -1973,8 +2055,8 @@ class NativePlanBuilder:
         plan_path: Path,
         generated_c: Path,
         output: Path,
-        cc: str | Sequence[str] = "cc",
-        cxx: str | Sequence[str] = "c++",
+        cc: str | Sequence[str] | None = None,
+        cxx: str | Sequence[str] | None = None,
         pkg_config: str = "pkg-config",
         optimization: int = 2,
         jobs: int | None = None,
@@ -2081,6 +2163,15 @@ class NativePlanBuilder:
             if warning is not None:
                 report.warnings.append(warning)
             tools = toolchain.drivers
+            has_objc = any(
+                unit.language in {"objective-c", "objective-c++"}
+                for unit in (*active_native_units, *active_generated_units)
+            )
+            link_driver = (
+                toolchain.driver_for("objective-c++" if plan.linker_language == "c++" else "objective-c")
+                if has_objc
+                else tools["cxx" if plan.linker_language == "c++" else "cc"]
+            )
             apple = plan.operating_system in APPLE_OPERATING_SYSTEMS
             pic_flags = ("-fPIC",) if output_kind == "shared" and plan.operating_system != "windows" else ()
             # The link receipt's toolchain queries do not depend on the objects:
@@ -2095,7 +2186,7 @@ class NativePlanBuilder:
                 and apple
                 and self._runner is subprocess.run
             ):
-                driver = tools["cxx" if plan.linker_language == "c++" else "cc"][0]
+                driver = link_driver[0]
                 prefetch = threading.Thread(
                     target=_DarwinLinkReceipt.prefetch, args=(self._runner, driver), daemon=True
                 )
@@ -2122,12 +2213,24 @@ class NativePlanBuilder:
             # Objects are keyed by the row's label and, when the plan read
             # native headers, the sysroot identity they were read through.
             cache_target = f"{plan.label}+{plan.sysroot_identity}" if plan.sysroot_identity else plan.label
+            cache_drivers = tuple(
+                dict.fromkeys(
+                    (
+                        *(tuple(driver) for driver in tools.values()),
+                        *(
+                            tuple(toolchain.driver_for(unit.language))
+                            for unit in (*active_native_units, *active_generated_units)
+                        ),
+                        tuple(link_driver),
+                    )
+                )
+            )
             cache = (
                 _ObjectCache(
                     object_cache,
                     self._runner,
                     target=cache_target,
-                    drivers=tuple(dict.fromkeys(tuple(driver) for driver in tools.values())),
+                    drivers=cache_drivers,
                 )
                 if object_cache is not None
                 else None
@@ -2230,7 +2333,7 @@ class NativePlanBuilder:
                     commands.append(
                         (
                             [
-                                *tools[SOURCE_DRIVERS[unit.language]],
+                                *toolchain.driver_for(unit.language),
                                 *SOURCE_LANGUAGE_ARGUMENTS[unit.language],
                                 f"-std={unit.standard}",
                                 *toolchain.arguments,
@@ -2355,7 +2458,7 @@ class NativePlanBuilder:
                             else:
                                 shared_flags = ["-shared", f"-Wl,-soname,{install_name or output.name}"]
                         report.link_command = [
-                            *tools["cxx" if plan.linker_language == "c++" else "cc"],
+                            *link_driver,
                             *toolchain.arguments,
                             *shared_flags,
                             *(str(path) for path in objects),
@@ -3840,8 +3943,8 @@ def main(argv: Sequence[str] | None = None, *, process_workers: bool = False) ->
     parser.add_argument("--plan", required=True, type=Path)
     parser.add_argument("--generated-c", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--cc", default="cc")
-    parser.add_argument("--cxx", default="c++")
+    parser.add_argument("--cc", default=None)
+    parser.add_argument("--cxx", default=None)
     parser.add_argument(
         "--frontend-command", help="the consumer's BTRC frontend argv, quoted as one argument; no shell is used"
     )

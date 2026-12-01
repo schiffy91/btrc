@@ -11,6 +11,14 @@
 
 extern void android_main(struct android_app *app);
 
+/* host_main.c declares this weak; provide a no-op stub so Mach-O links cleanly too. */
+int btrcAudioAndroidInstall(JavaVM *vm, jobject clazz);
+int btrcAudioAndroidInstall(JavaVM *vm, jobject clazz) {
+    (void)vm;
+    (void)clazz;
+    return 0;
+}
+
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
 static int entered[3], destroy[3], retired[3], finished[3];
@@ -91,7 +99,7 @@ int main(int argc, char **argv) {
     struct android_app apps[3];
     pthread_t threads[3];
     for (int i = 0; i < 3; ++i) {
-        activities[i] = (ANativeActivity){argv[1], i};
+        activities[i] = (ANativeActivity){.internalDataPath = argv[1], .identity = i};
         apps[i] = (struct android_app){&activities[i], 0};
     }
     assert(pthread_create(&threads[0], NULL, activity_main, &apps[0]) == 0);

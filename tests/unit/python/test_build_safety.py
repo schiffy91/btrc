@@ -638,9 +638,9 @@ def test_flake_exports_no_alias_outputs_or_unused_ports():
     devcontainer = (DEVCONTAINER_CONFIG / "devcontainer.nix").read_text()
 
     assert "btrcpy = self.apps" not in flake
-    assert "inherit btrcpy btrcc btrc-format btrc-lsp;" in flake
+    assert "inherit btrcpy btrcc btrc-format btrc-lsp btrcdoc;" in flake
     assert "btrc-vscode-extension = btrc-vscode;" in flake
-    assert "ports = [" not in flake and "forwardPorts" not in devcontainer
+    assert re.search(r"\bports\s*=\s*\[", flake) is None and "forwardPorts" not in devcontainer
 
 
 def test_ci_devcontainer_omits_claude_code():

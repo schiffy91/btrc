@@ -169,7 +169,8 @@ gpu: ## Build the GPU driver front and the platform's backends into libbtrc_gpu.
 		archive="$$O/libbtrc_gpu.a" && rm -f "$$archive" && \
 		trap "rm -f \"$$archive\"" EXIT && \
 		$(CC) $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -O2 -c "$$D/btrc_gpu.c" -o "$$O/btrc_gpu.o" && \
-		objects=("$$O/btrc_gpu.o") && \
+		$(CC) $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -O2 -c "$$D/btrc_gpu_spirv_fuse.c" -o "$$O/btrc_gpu_spirv_fuse.o" && \
+		objects=("$$O/btrc_gpu.o" "$$O/btrc_gpu_spirv_fuse.o") && \
 		if [ "$$(uname -s)" = Darwin ]; then \
 			$(CC) $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -Isrc/runtime/gpu -O2 -c src/stdlib/GPU/Metal/MetalDriver.m -o "$$O/metal_driver.o" && \
 			objects+=("$$O/metal_driver.o"); \

@@ -2,9 +2,14 @@
 #define BTRC_TEST_ANDROID_GLUE_H
 
 /* Lifecycle simulator boundary; host_main.c itself is compiled unchanged. */
+typedef struct JavaVM JavaVM;
+typedef void *jobject;
+
 typedef struct ANativeActivity {
     const char *internalDataPath;
     int identity;
+    JavaVM *vm;
+    jobject clazz;
 } ANativeActivity;
 
 struct android_app {

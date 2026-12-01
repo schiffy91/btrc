@@ -23,6 +23,7 @@ from tests.harness.gpu import (
     DRIVER_HEADER_DIRECTORY,
     NO_VULKAN,
     PROBE_TIMEOUT,
+    SPIRV_FUSE,
     STRICT_C11,
     VulkanRuntime,
 )
@@ -58,6 +59,7 @@ def presentation(tmp_path_factory: pytest.TempPathFactory) -> Path:
             f"-I{DRIVER_HEADER_DIRECTORY}",
             str(PROBE),
             str(DRIVER),
+            str(SPIRV_FUSE),
             *flags.stdout.split(),
             "-ldl",
             "-lpthread",

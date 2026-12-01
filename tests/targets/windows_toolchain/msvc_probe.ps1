@@ -120,6 +120,7 @@ int main(void) { puts("PASS: Windows ARM64 MSVC CRT"); return 0; }'
     $root = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
     Invoke-Bounded 'clang.exe' ($flags + @('-I', (Join-Path $root 'src/runtime/gpu'),
         (Join-Path $PSScriptRoot 'vulkan_link_smoke.c'), (Join-Path $root 'src/stdlib/GPU/Vulkan/VulkanDriver.c'),
+        (Join-Path $root 'src/runtime/gpu/btrc_gpu_spirv_fuse.c'),
         '-o', $smoke)) | Out-Null
     $result = Invoke-Bounded $smoke @() -TimeoutSeconds 30 -AllowedExitCodes @(0, 2)
     $report.vulkan_exit_code = $result.exit_code

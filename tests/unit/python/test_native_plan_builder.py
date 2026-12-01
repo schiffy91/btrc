@@ -564,9 +564,14 @@ def _native_plan_import_closure() -> set[str]:
     return closure
 
 
-# The runtime objects RuntimeObjects builds, and the Windows overlay TargetToolchain
-# force-includes into every windows-gnu unit: C assets the adapter reads, never imports.
-NATIVE_PLAN_ASSET_PREFIXES = ["src/runtime/core/", "src/runtime/windows-win32/", "src/runtime/windows-posix/"]
+# The runtime objects RuntimeObjects builds, the GPU driver header directory, and
+# the Windows overlay TargetToolchain force-includes: C assets the adapter reads, never imports.
+NATIVE_PLAN_ASSET_PREFIXES = [
+    "src/runtime/core/",
+    "src/runtime/gpu/",
+    "src/runtime/windows-win32/",
+    "src/runtime/windows-posix/",
+]
 
 
 def _flake_native_plan_files(flake: str) -> set[str]:
@@ -1615,8 +1620,11 @@ def test_native_build_report_covers_generated_cpp_adapter_and_link(tmp_path):
     assert report["native_units"] == 0
     assert len(report["units"]) == 2
     assert "-fexceptions" in report["units"][1]["command"]
-    # The CLI ran without --cxx, so the link uses the builder's own default `c++`.
-    assert Path(report["link_command"][0]).name == Path(shutil.which("c++")).name
+    # The CLI ran without --cxx, so the link uses the builder's default C++ driver.
+    from src.runtime.link_plan.native_plan import TargetToolchain
+
+    expected_cxx = TargetToolchain(_row(HOST_LABEL)).drivers["cxx"][0]
+    assert Path(report["link_command"][0]).name == Path(expected_cxx).name
     assert report["wall_s"] >= report["link_s"] > 0
     subprocess.run([str(output)], check=True, timeout=RUN_TIMEOUT)
 
@@ -2540,3 +2548,34 @@ def test_ios_simulator_row_builds_through_xcode(tmp_path):
     # LC_BUILD_VERSION names platform 7, the iOS simulator.
     described = subprocess.run(["/usr/bin/otool", "-l", str(output)], capture_output=True, text=True, timeout=60)
     assert "platform 7" in described.stdout, described.stdout
+
+
+def test_host_default_driver_honors_cc_cxx_and_prefers_clang_on_darwin():
+    from src.runtime.link_plan.native_plan import TargetToolchain
+
+    assert TargetToolchain.default_host_driver("cc", {"CC": "clang -v"}) == ["clang", "-v"]
+    assert TargetToolchain.default_host_driver("cxx", {"CXX": "clang++"}) == ["clang++"]
+    if sys.platform == "darwin" and shutil.which("clang") and shutil.which("clang++"):
+        assert TargetToolchain.default_host_driver("cc", {}) == "clang"
+        assert TargetToolchain.default_host_driver("cxx", {}) == "clang++"
+    elif sys.platform != "darwin":
+        assert TargetToolchain.default_host_driver("cc", {}) == "cc"
+        assert TargetToolchain.default_host_driver("cxx", {}) == "c++"
+
+
+def test_macos_host_uses_clang_for_objective_c_when_cc_is_gnu_gcc(tmp_path):
+    from src.runtime.link_plan.native_plan import TargetToolchain
+
+    if sys.platform != "darwin":
+        pytest.skip("requires a macOS host")
+    gcc = shutil.which("gcc")
+    clang = shutil.which("clang")
+    if gcc is None or clang is None:
+        pytest.skip("requires both gcc and clang on PATH")
+    toolchain = TargetToolchain(_row(HOST_LABEL), cc=gcc, cxx="c++")
+    assert toolchain.driver_for("c") == [gcc]
+    objc = toolchain.driver_for("objective-c")
+    assert Path(objc[0]).name == "clang"
+    assert objc[0] != gcc
+    command = toolchain.compile_command(tmp_path / "Probe.m", tmp_path / "Probe.o", language="objective-c")
+    assert command[0] == objc[0] and command[1:3] == ["-x", "objective-c"]

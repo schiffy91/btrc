@@ -41,6 +41,7 @@ from tests.harness.toolchains import configured_c_compiler
 
 REPO = Path(__file__).resolve().parents[2]
 DRIVER = REPO / "src" / "stdlib" / "GPU" / "Vulkan" / "VulkanDriver.c"
+SPIRV_FUSE = REPO / "src" / "runtime" / "gpu" / "btrc_gpu_spirv_fuse.c"
 DRIVER_HEADER_DIRECTORY = REPO / "src" / "runtime" / "gpu"
 PROBES = REPO / "tests" / "native" / "gpu" / "vulkan"
 STRICT_C11 = ("-std=c11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror")
@@ -338,6 +339,7 @@ class VulkanProbe:
             f"-I{DRIVER_HEADER_DIRECTORY}",
             str(source),
             str(DRIVER),
+            str(SPIRV_FUSE),
             "-o",
             str(binary),
             "-lm",
@@ -875,7 +877,7 @@ class KernelRunner:
         directory.mkdir(parents=True, exist_ok=True)
         (directory / "RunnerKernels.h").write_text(header.text())
         objects = []
-        for source, language in ((RUNNER, "c"), (DRIVER, "c"), (METAL_DRIVER, "objective-c")):
+        for source, language in ((RUNNER, "c"), (DRIVER, "c"), (SPIRV_FUSE, "c"), (METAL_DRIVER, "objective-c")):
             output = directory / f"{source.stem}.o"
             # The Objective-C flags of src/runtime/link_plan/native_plan.py.
             flags = [*STRICT_C11] if language == "c" else ["-x", "objective-c", "-fobjc-arc", "-fblocks", "-Wall"]
@@ -898,7 +900,18 @@ class KernelRunner:
             assert compiled.returncode == 0, compiled.stderr
             objects.append(str(output))
         binary = directory / "KernelRunner"
-        frameworks = ["-framework", "Metal", "-framework", "Foundation", "-framework", "QuartzCore"]
+        frameworks = [
+            "-framework",
+            "Metal",
+            "-framework",
+            "MetalPerformanceShaders",
+            "-framework",
+            "Foundation",
+            "-framework",
+            "QuartzCore",
+            "-framework",
+            "CoreGraphics",
+        ]
         linked = subprocess.run(
             [*configured_c_compiler(), *objects, "-o", str(binary), *frameworks, "-lobjc"],
             capture_output=True,

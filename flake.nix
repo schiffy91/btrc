@@ -4,6 +4,16 @@
   outputs = { self, nixpkgs }:
     let
       lib = nixpkgs.lib;
+      # On Darwin, expose only the named gcc/g++/gcov tools so gcc-wrapper's
+      # setup-hook and generic cc/c++ symlinks do not override stdenv's clang.
+      darwinGcc = pkgs: pkgs.runCommand "gcc-named-${pkgs.gcc.version}" { } ''
+        mkdir -p "$out/bin"
+        ln -s "${pkgs.gcc}/bin/gcc" "$out/bin/gcc"
+        ln -s "${pkgs.gcc}/bin/g++" "$out/bin/g++"
+        if [ -e "${pkgs.gcc.cc}/bin/gcov" ]; then
+          ln -s "${pkgs.gcc.cc}/bin/gcov" "$out/bin/gcov"
+        fi
+      '';
       # nixpkgs builds the AT-SPI bus launcher against NixOS's
       # /run/current-system dbus-daemon, which no container or other Linux
       # host has; this one spawns the store's dbus-daemon instead. It is not
@@ -37,7 +47,7 @@
             # AT-SPI tree dumps of a headless GUI session (.github/ci/headless-session.sh).
             ps.pyatspi ps.pygobject3
           ]))
-            ruff gcc clang zig gnumake git jq gh nodejs_22 nixd
+            ruff zig gnumake git jq gh nodejs_22 nixd
             # naga validates generated WGSL in the GPU tests. wgpu-utils builds
             # the whole wgpu workspace; expose only its naga CLI, so its example
             # and xtask binaries stay off PATH and out of the container's bin.
@@ -53,11 +63,14 @@
             # macOS's LibreSSL /usr/bin/openssl; only its bin output, the CLI.
             openssl.bin
           ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
+            # Keep Darwin's cc/c++/CC/CXX on clang; expose gcc/g++/gcov by name only.
+            clang (darwinGcc pkgs)
             # Real SDKs the macOS-only native-interop proofs link through
             # pkg-config: the C++ owner proof (pugixml) and the owned-output
             # proof (sqlite3). Both suites skip off macOS before probing them.
             pugixml sqlite.dev
           ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+            gcc clang
             bubblewrap
             wayland.dev pkg-config            # Wayland test probes (WaylandInput.c etc.) and GPUConnection.c runtime dlopen
             openssh   # ssh-keygen: writes the key files the Library.Crypto driver reads back
@@ -248,7 +261,7 @@
         # without realizing pytest, LSP, GPU or editor development packages.
         macos-release = pkgs.mkShell ({
           inherit (defaultShell) hardeningDisable;
-          packages = with pkgs; [ python314 gcc clang zig gnumake git ];
+          packages = (with pkgs; [ python314 clang zig gnumake git ]) ++ [ (darwinGcc pkgs) ];
         } // nativeEnvironment);
       } // lib.optionalAttrs (system != "aarch64-linux") {
         # The default shell plus the Android SDK, NDK r29 and JDK 17
@@ -501,7 +514,8 @@
             runHook preBuild
             strict="-std=c11 -pedantic-errors -Wall -Wextra -Werror -O2 -pthread -Isrc/runtime/gpu -Isrc/runtime/core"
             $CC $strict -c src/runtime/gpu/btrc_gpu.c -o btrc_gpu.o
-            objects="btrc_gpu.o"
+            $CC $strict -c src/runtime/gpu/btrc_gpu_spirv_fuse.c -o btrc_gpu_spirv_fuse.o
+            objects="btrc_gpu.o btrc_gpu_spirv_fuse.o"
             ${if isDarwin then ''
               $CC $strict -x objective-c -c src/stdlib/GPU/Metal/MetalDriver.m -o metal_driver.o
               objects="$objects metal_driver.o"
